@@ -13,23 +13,24 @@
 
 shipyard_sdk_versions() { printf '%s\n' 10.9 11.3 26.1; }
 
-shipyard_sdk_pin_version() {
+# spec: MavericksSDKMetadata.cmake and MavericksHostTools.cmake read the "<arch>) echo" lines as text.
+shipyard_sdk_pin() {
   case "$1" in
-    10.9) echo "https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX10.9.sdk.tar.xz fcf88ce8ff0dd3248b97f4eb81c7909f2cc786725de277f4d05a2b935cc49de0 MacOSX10.9.sdk.tar.xz MacOSX10.9.sdk" ;;
+    x86_64) echo "https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX10.9.sdk.tar.xz fcf88ce8ff0dd3248b97f4eb81c7909f2cc786725de277f4d05a2b935cc49de0 MacOSX10.9.sdk.tar.xz MacOSX10.9.sdk" ;;
     # platform: phracker publishes no checksum; this one was recorded on first download (2026-09-24)
     #           and cross-checked against joseluisq/macosx-sdks 11.3, whose published sha256 verified:
     #           every .tbd and framework header in the two was identical.
-    11.3) echo "https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX11.3.sdk.tar.xz cd4f08a75577145b8f05245a2975f7c81401d75e9535dcffbb879ee1deefcbf4 MacOSX11.3.sdk.tar.xz MacOSX11.3.sdk" ;;
-    # platform: fetch-only, no arch's build target; the sha256 is the one joseluisq's release sha256sum.txt publishes.
-    26.1) echo "https://github.com/joseluisq/macosx-sdks/releases/download/26.1/MacOSX26.1.sdk.tar.xz beee7212d265a6d2867d0236cc069314b38d5fb3486a6515734e76fa210c784c MacOSX26.1.sdk.tar.xz MacOSX26.1.sdk" ;;
+    arm64)  echo "https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX11.3.sdk.tar.xz cd4f08a75577145b8f05245a2975f7c81401d75e9535dcffbb879ee1deefcbf4 MacOSX11.3.sdk.tar.xz MacOSX11.3.sdk" ;;
     *) return 1 ;;
   esac
 }
 
-shipyard_sdk_pin() {
+shipyard_sdk_pin_version() {
   case "$1" in
-    x86_64) shipyard_sdk_pin_version 10.9 ;;
-    arm64)  shipyard_sdk_pin_version 11.3 ;;
+    10.9) shipyard_sdk_pin x86_64 ;;
+    11.3) shipyard_sdk_pin arm64 ;;
+    # platform: fetch-only, no arch's build target; the sha256 is the one joseluisq's release sha256sum.txt publishes.
+    26.1) echo "https://github.com/joseluisq/macosx-sdks/releases/download/26.1/MacOSX26.1.sdk.tar.xz beee7212d265a6d2867d0236cc069314b38d5fb3486a6515734e76fa210c784c MacOSX26.1.sdk.tar.xz MacOSX26.1.sdk" ;;
     *) return 1 ;;
   esac
 }
