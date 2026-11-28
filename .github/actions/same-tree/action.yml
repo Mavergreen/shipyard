@@ -1,0 +1,61 @@
+name: Same tree
+description: >
+  Lets a run that will not publish skip its build jobs when an earlier run of the same tree, workflow
+  and shipyard version is already green. Call it in the `version` job after install@v1, expose the
+  `reuse` output, and put `if: needs.version.outputs.reuse == ''` on each build job. A run that
+  builds leaves a stamp artifact for the next run to find.
+
+inputs:
+  publish:
+    description: The string "true" when this run will publish; such a run always builds.
+    required: true
+  require-jobs:
+    description: >
+      Newline-separated job names, one exact name per line, as the jobs API shows them (a matrix job
+      is `build (x86_64)`). Each must have concluded success in the run being reused.
+    required: true
+  retention-days:
+    description: How long the stamp artifact lives.
+    required: false
+    default: '30'
+
+outputs:
+  reuse:
+    description: The ID of the earlier green run to reuse, or empty.
+    value: ${{ steps.find.outputs.reuse }}
+
+runs:
+  using: composite
+  steps:
+    - id: stamp
+      shell: bash
+      run: |
+        stamp="$(sh "$SHIPYARD_SCRIPTS/same-tree-green.sh" stamp)"
+        echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
+        if [ -n "$stamp" ]; then printf x > "$RUNNER_TEMP/same-tree-stamp"; fi
+    - id: find
+      if: ${{ inputs.publish != 'true' && steps.stamp.outputs.stamp != '' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REQUIRE_JOBS: ${{ inputs.require-jobs }}
+      run: |
+        reuse="$(sh "$SHIPYARD_SCRIPTS/same-tree-green.sh" find "$GITHUB_REPOSITORY" "$REQUIRE_JOBS")"
+        echo "reuse=$reuse" >> "$GITHUB_OUTPUT"
+    - if: ${{ steps.find.outputs.reuse != '' }}
+      shell: bash
+      env:
+        STAMP: ${{ steps.stamp.outputs.stamp }}
+        REUSE: ${{ steps.find.outputs.reuse }}
+        RUN_URL_BASE: ${{ github.server_url }}/${{ github.repository }}/actions/runs
+      run: |
+        tree="${STAMP#same-tree.}"
+        tree="${tree%%.*}"
+        echo "Skipped: tree $tree already green in run $RUN_URL_BASE/$REUSE" >> "$GITHUB_STEP_SUMMARY"
+    - if: ${{ steps.find.outputs.reuse == '' && steps.stamp.outputs.stamp != '' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.stamp.outputs.stamp }}
+        path: ${{ runner.temp }}/same-tree-stamp
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error

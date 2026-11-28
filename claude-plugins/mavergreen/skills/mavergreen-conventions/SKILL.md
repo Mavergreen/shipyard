@@ -1304,6 +1304,40 @@ that has moved to Linux needs no gating; check 36 drives the rest there. **Revis
 changes macOS runner availability or pricing, or a release fails modern-smoke on something a PR run
 would have caught a day earlier.
 
+### Skip a build of a tree that is already green
+
+**A run that will not publish skips its build jobs when an earlier run of the same tree is already
+green; a publishing run always builds.** The `same-tree` action, called in the `version` job after
+`install@v1`, stamps the run `same-tree.<tree>.<workflow blob>.<shipyard version>`. A push or PR run
+that concluded success, carries that stamp and has every required job green is reused; a run that
+builds leaves the stamp as an artifact. Any doubt, an API error included, builds.
+
+```yaml
+  version:
+    outputs:
+      reuse: ${{ steps.same-tree.outputs.reuse }}
+    steps:
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - id: same-tree
+        uses: Mavergreen/shipyard/.github/actions/same-tree@v1
+        with:
+          publish: ${{ steps.ver.outputs.publish == 'yes' }}
+          require-jobs: |
+            build-cross
+            build (x86_64)
+  build:
+    needs: version
+    if: ${{ needs.version.outputs.reuse == '' }}
+```
+
+`require-jobs` is one exact job name per line; a matrix job is spelled as the jobs API shows it, such as
+`build (x86_64)`. A job that `needs:` a skipped build uses `!cancelled()` and treats `skipped` as success
+where it gates on results. **What is lost:** main's caches refresh only on building runs. **Limits:**
+the run and job lists are not paginated past 100, so a huge matrix fails safe by building; an empty
+`require-jobs` accepts any green run of the stamp; the match cannot see what lives outside the tree
+(a newer runner image), which is accepted because the run does not publish. **Revisit when** a skipped run
+hides a failure that a full main build would have caught.
+
 ### A release is a declared state, not an event
 
 A release is the realisation of a declared state, not the side effect of an event. The design spec
