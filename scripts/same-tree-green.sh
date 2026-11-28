@@ -16,7 +16,7 @@
 # spec: tests/same-tree-green-test.sh
 set -eu
 
-usage() { echo "usage: same-tree-green.sh stamp | find OWNER/REPO \"JOB...\"" >&2; exit 2; }
+usage() { echo "usage: same-tree-green.sh stamp | find OWNER/REPO \"JOB-LINES\"" >&2; exit 2; }
 
 stamp() {
   [ -n "${SHIPYARD_VERSION:-}" ] || return 0
