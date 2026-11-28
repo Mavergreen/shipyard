@@ -790,6 +790,11 @@ differs from the derived one; a publishing run is also refused without committed
 notes"). A version chosen by hand, a check that runs only on macOS, and a pushed tag as a trigger are
 what this forbids.
 
+At package time, conformance holds the version to the declared scheme's shape (`versioning.sh --shape`;
+the version is the tag, with or without its `v`): the scheme of each product the release's manifests
+name, else any declared scheme. A repo with no `## Versioning` is held to `<upstream>-mavericks.N`.
+A declared scheme needs no `- scheme:` deviation; one still excuses a version its scheme refuses.
+
 | Scheme | Form | Deriver | What moves N or the date |
 |---|---|---|---|
 | `port` | `<upstream>-mavericks.N` | `version.sh` in the mode the release uses, via `release-version.sh` | N resets to 1 when the upstream moves; `auto` keeps the current N, `local` (a `local_release` dispatch) cuts max N+1 |
@@ -2545,7 +2550,7 @@ disagree is incoherent however it was built.
 |---|---|
 | Itself | `.pkg` / appcast / tag versions match; the enclosure names a published asset at its real length, and points into THIS release |
 | Neighbours | every `.pkg` of one release agrees on the version; **variants agree about their ingredients** |
-| Siblings | version scheme `<upstream>-mavericks.N`; pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
+| Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
 
 **This constrains outputs, not methods.** Products here build in genuinely different ways — a Go
 toolchain, a boot2docker iso, libswiftCore, an openssh — and making those look alike would buy

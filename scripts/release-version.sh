@@ -15,9 +15,9 @@
 #                              release-notes/[<short>/]next or <step tag> names, from the newest
 #                              semver tag merged into REV (none: v0.0.0); no kind is the patch step.
 #          --previous prints instead the newest tag of the scheme's shape merged into REV, excluding
-#          the derived tag (semver excludes none), or nothing. Shapes: port *-mavericks.N; self-upstream-date YYYYMMDD.N;
-#          date-semver v0.0.YYYYMMDD.N; counter vX.Y.Z; semver vX.Y.Z or X.Y.Z. Order is lib.sh's
-#          comparison_key/ver_cmp.
+#          the derived tag (semver excludes none), or nothing. A tag's shape is versioning.sh --shape's:
+#          port *-mavericks.N; self-upstream-date YYYYMMDD.N; date-semver v0.0.YYYYMMDD.N; counter
+#          vX.Y.Z; semver vX.Y.Z or X.Y.Z. Order is lib.sh's comparison_key/ver_cmp.
 #          Exit 2 on a usage error, a non-repo, a shallow clone, an unknown REV, or a REV other than
 #          HEAD for a scheme that reads the tree (port, counter, semver); 1 when versioning.sh refuses
 #          or the scheme cannot derive.
@@ -84,7 +84,7 @@ case "$scheme" in
 esac
 
 [ -n "$upfile" ] || upfile=UPSTREAM_VERSION
-shape=""
+shape="$(sh "$SELF/versioning.sh" --shape "$scheme")"
 case "$scheme" in
   port)
     ROOT_ABS="$(cd "$ROOT" && pwd)"
@@ -109,7 +109,6 @@ case "$scheme" in
       auto) if [ "${tag##*.}" = 1 ] && [ -z "$(git -C "$ROOT" tag --list "$tag")" ]; then why="upstream $up has no -mavericks tag yet"; else why="upstream $up, current $tag"; fi ;;
       local) why="upstream $up, one past the newest -mavericks tag" ;;
     esac
-    shape='-mavericks\.[0-9]+$'
     ;;
   self-upstream-date|date-semver)
     pfx=""; [ "$scheme" = date-semver ] && pfx="v0.0."
@@ -117,7 +116,6 @@ case "$scheme" in
     [ "$_rc" = 0 ] || { cat "$work/e" >&2; exit "$_rc"; }
     tag="$(cat "$work/v")"
     why="$(tail -n 1 "$work/e" | sed "s/^self-upstream-version: $tag: //")"
-    if [ "$scheme" = date-semver ]; then shape='^v0\.0\.[0-9]{8}\.[0-9]+$'; else shape='^[0-9]{8}\.[0-9]+$'; fi
     ;;
   counter)
     [ -f "$ROOT/$upfile" ] || { echo "release-version: counter: $upfile does not exist" >&2; exit 1; }
@@ -137,10 +135,9 @@ case "$scheme" in
       END { print max }' "$work/tags")"
     tag="v$line.$((maxn + 1))"
     if [ "$maxn" = 0 ]; then why="no v$line tag merged into $REF yet"; else why="v$line.$maxn is the newest v$line tag merged into $REF"; fi
-    shape='^v[0-9]+\.[0-9]+\.[0-9]+$'
     ;;
   semver)
-    git -C "$ROOT" tag --merged "$rev" | grep -E -- '^v?[0-9]+\.[0-9]+\.[0-9]+$' > "$work/shape" || true
+    git -C "$ROOT" tag --merged "$rev" | grep -E -- "$shape" > "$work/shape" || true
     base="$(newest_tag "$work/shape" "")"
     if [ "$PREVIOUS" = yes ]; then [ -z "$base" ] || printf '%s\n' "$base"; exit 0; fi
     pfx=""; case "$base" in v*) pfx=v ;; esac

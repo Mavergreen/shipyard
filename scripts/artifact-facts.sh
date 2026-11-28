@@ -280,6 +280,11 @@ if [ -f "$root/INGREDIENTS.md" ]; then
   printf '%s\n' "$_devs" | shipyard_deviation_facts > "$sa_tmp/devs"
   cat "$sa_tmp/devs"
 fi
+TAB="$(printf '\t')"
+_vers="$(sh "$SELF/versioning.sh" --root "$root" 2>"$sa_tmp/verr")" || abort "INGREDIENTS.md's ## Versioning is malformed: $(head -1 "$sa_tmp/verr")"
+printf '%s\n' "$_vers" | while IFS="$TAB" read -r _vs _vsch _; do
+  [ -z "$_vs" ] || printf 'versioning %s %s\n' "$_vs" "$_vsch"
+done
 
 for f in "$dist"/*; do
   [ -f "$f" ] || continue

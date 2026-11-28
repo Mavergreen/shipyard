@@ -70,14 +70,10 @@ two subsystems share one namespace under one header.
 
 ## Conformance deviations
 
-`check-artifact-conformance.sh` holds each release's artifacts to the family's schemes. One of them,
-`scheme`, assumes a version of the form `<upstream>-mavericks.N`; shipyard's is not, on purpose.
-Machine-read by `artifact-facts.sh` as `- <check>[:<glob>]: <reason>` (the reason is the rest of that
-one line):
+`check-artifact-conformance.sh` holds each release's artifacts to the family's schemes; the version
+fits the `counter` scheme declared above. Machine-read by `artifact-facts.sh` as
+`- <check>[:<glob>]: <reason>` (the reason is the rest of that one line):
 
-- scheme: shipyard ports nothing, so there is no upstream to suffix -- its version is <line>.N by its declared counter scheme (scripts/release-version.sh), one past the largest N released on that line, cut on every push to main.
-  Every artifact still carries that one version: the pkg, the appcast and the tag agree, and conformance
-  checks that they do.
 - pin:scripts/*.pin: each is a KEY=VERSION pin a Renovate customManager bumps (ed25519, recaulk, renovate, stevedore), so a bump is a pins-only release whose generated notes say what moved. Reconsider if a .pin file ever holds anything but pins.
 - unpinned:scripts/cut-release.sh: it reads a repo's newest release tag before and after the run it dispatched, to report what that run published; it fetches nothing and builds nothing. Reconsider if it ever downloads an asset.
 - unpinned:scripts/audit-release-sdks.sh: the SDK-pinning acceptance audit exists to judge what each repo has shipped most recently, so it downloads each repo's newest release (verified against its SHA256SUMS). It builds and signs nothing. Reconsider if it is ever wired into a release path.

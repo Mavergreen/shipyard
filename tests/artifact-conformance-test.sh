@@ -396,6 +396,95 @@ no "a version outside the family scheme" "scheme" 'expected 1.0.0
 pkg p.pkg 1.0.0 10.9.5 dev.mavergreen.x
 asset p.pkg 10'
 
+# spec: SKILL.md "Versioning" -- a declared scheme sets the version's shape; per-product entries
+#       apply to the products the release's manifests name.
+scheme_ok() {
+  out="$(printf '%s\nend-of-facts\n' "$2" | sh "$S" 2>&1)" || :
+  printf '%s\n' "$out" | grep -q '^conformance: scheme: version' && { echo "FAIL $1: scheme should pass, got: $out"; exit 1; }
+  :
+}
+scheme_no() {
+  out="$(printf '%s\nend-of-facts\n' "$3" | sh "$S" 2>&1)" && { echo "FAIL $1: expected failure"; exit 1; }
+  printf '%s\n' "$out" | grep '^conformance: scheme: ' | grep -qF -- "$2" || { echo "FAIL $1: the scheme check should say '$2', got: $out"; exit 1; }
+}
+ok "a declared self-upstream-date version needs no deviation" 'expected 20261128.1
+versioning * self-upstream-date
+pkg p.pkg 20261128.1 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
+scheme_no "a port version in a self-upstream-date repo" "version '1.0.0-mavericks.1' does not fit the scheme INGREDIENTS.md declares for what it ships: self-upstream-date" 'expected 1.0.0-mavericks.1
+versioning * self-upstream-date
+pkg p.pkg 1.0.0-mavericks.1 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
+ok "a declared port version passes" 'expected 1.0.0-mavericks.1
+versioning * port
+pkg p.pkg 1.0.0-mavericks.1 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
+scheme_no "a self-upstream-date version in a port repo" "does not fit the scheme INGREDIENTS.md declares for what it ships: port" 'expected 20261128.1
+versioning * port
+pkg p.pkg 20261128.1 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
+for v in 1.0.974 v1.0.974; do
+  ok "a counter version $v, with or without its v" "expected $v
+versioning * counter
+pkg p.pkg $v 10.9.5 dev.mavergreen.x
+asset p.pkg 10"
+done
+scheme_no "a counter version is three numbers" "counter" 'expected 1.0
+versioning * counter
+pkg p.pkg 1.0 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
+for v in 0.0.20261128.1 v0.0.20261128.1; do
+  ok "a date-semver version $v" "expected $v
+versioning * date-semver
+pkg p.pkg $v 10.9.5 dev.mavergreen.x
+asset p.pkg 10"
+done
+scheme_no "a bare date is not date-semver" "date-semver" 'expected 20261128.1
+versioning * date-semver
+pkg p.pkg 20261128.1 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
+for v in 2.3.4 v2.3.4; do
+  ok "a semver version $v" "expected $v
+versioning * semver
+pkg p.pkg $v 10.9.5 dev.mavergreen.x
+asset p.pkg 10"
+done
+scheme_no "a self-upstream-date version takes no v" "self-upstream-date" 'expected v20261128.1
+versioning * self-upstream-date
+pkg p.pkg v20261128.1 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
+ok "a scheme deviation still excuses a version its declared scheme refuses" 'expected 1.0.0-mavericks.1
+versioning * self-upstream-date
+deviation scheme this release is a one-off repackage
+pkg p.pkg 1.0.0-mavericks.1 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
+PER='versioning go126 port
+versioning tool self-upstream-date'
+scheme_ok "a per-product entry holds the product its manifest names" "expected 20261128.1
+$PER
+pkg tool.pkg 20261128.1 10.9.5 dev.mavergreen.tool
+manifest tool.pkg tool dev.mavergreen.tool tool"
+scheme_no "and refuses another product's shape" "version '1.26.5-mavericks.5' does not fit the scheme INGREDIENTS.md declares for what it ships: self-upstream-date" "expected 1.26.5-mavericks.5
+$PER
+pkg tool.pkg 1.26.5-mavericks.5 10.9.5 dev.mavergreen.tool
+manifest tool.pkg tool dev.mavergreen.tool tool"
+scheme_ok "the port product takes the port shape" "expected 1.26.5-mavericks.5
+$PER
+pkg go.pkg 1.26.5-mavericks.5 10.9.5 dev.mavergreen.golang.go126
+manifest go.pkg go126 dev.mavergreen.golang.go126 go126"
+scheme_no "and not the date shape" "port" "expected 20261128.1
+$PER
+pkg go.pkg 20261128.1 10.9.5 dev.mavergreen.golang.go126
+manifest go.pkg go126 dev.mavergreen.golang.go126 go126"
+ok "with no manifest naming a declared product, any declared scheme's shape passes" "expected 20261128.1
+$PER
+pkg p.pkg 20261128.1 10.9.5 dev.mavergreen.x
+asset p.pkg 10"
+scheme_no "and one that fits none fails" "version '2.3.4' fits none of the schemes INGREDIENTS.md declares: port self-upstream-date" "expected 2.3.4
+$PER
+pkg p.pkg 2.3.4 10.9.5 dev.mavergreen.x
+asset p.pkg 10"
+
 no "two pkgs of one release disagree about the version" "version" 'expected 1.0.0-mavericks.1
 pkg native.pkg 1.0.0-mavericks.1 10.9.5 dev.mavergreen.x
 pkg cross.pkg 1.0.0-mavericks.2 10.9.5 dev.mavergreen.x-cross

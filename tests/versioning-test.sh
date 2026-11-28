@@ -64,4 +64,24 @@ eq "$(sh "$S" --root "$w/none")" "" "no section"
 fails "$w/none" 'declares no versioning scheme for x' --product x
 if sh "$S" --bogus >/dev/null 2>&1; then echo "FAIL: usage error"; exit 1; else [ $? -eq 2 ] || { echo "FAIL: usage exit not 2"; exit 1; }; fi
 
+fits() { printf '%s\n' "$2" | grep -Eq -- "$(sh "$S" --shape "$1")"; }
+for t in 'port 1.26.5-mavericks.5' 'self-upstream-date 20261128.1' 'date-semver v0.0.20261128.12' \
+         'counter v1.0.973' 'semver v2.3.4' 'semver 2.3.4'; do
+  set -- $t; fits "$1" "$2" || { echo "FAIL: --shape $1 refuses $2"; exit 1; }
+done
+for t in 'port 1.26.5' 'self-upstream-date v20261128.1' 'self-upstream-date 2026112.1' 'date-semver 20261128.1' \
+         'counter 1.0.973' 'counter v1.0' 'semver v2.3'; do
+  set -- $t; fits "$1" "$2" && { echo "FAIL: --shape $1 accepts $2"; exit 1; }
+done
+if sh "$S" --shape calver >/dev/null 2>&1; then echo "FAIL: --shape of no scheme"; exit 1; else [ $? -eq 2 ] || { echo "FAIL: --shape calver exit not 2"; exit 1; }; fi
+
+# spec: SKILL.md "Artifact conformance" -- artifact-facts.sh puts each declared entry on the fact stream.
+mkdir -p "$w/dist"
+ing "$w/af" '- go126: port' '- tool: self-upstream-date'
+got="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 20261128.1 "$w/af" | grep '^versioning ')"
+eq "$got" "$(printf 'versioning go126 port\nversioning tool self-upstream-date')" "artifact-facts versioning facts"
+ing "$w/afbad" '- calver'
+got="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1 "$w/afbad" 2>/dev/null || :)"
+printf '%s\n' "$got" | grep -q '^abort .*calver' || { echo "FAIL: a malformed section aborts the fact stream: $got"; exit 1; }
+
 echo "PASS: versioning"

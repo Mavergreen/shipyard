@@ -1,6 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: versioning.sh [--root DIR] [--product SHORT]
+#          versioning.sh --shape SCHEME
 #          Reads INGREDIENTS.md's "## Versioning" section: "- <scheme>" (one product, short "*") or
 #          "- <short>: <scheme>" per product; port and counter may add an upstream file:
 #          "- [<short>: ]port <file>". Schemes: port, self-upstream-date, semver, date-semver, counter.
@@ -8,8 +9,23 @@
 #          --product: "<scheme><TAB><upstream-file>" for SHORT's entry, else the "*" entry.
 #          Exit 0 with no output when there is no INGREDIENTS.md or no section (without --product);
 #          1 for a malformed section or an undeclared product; 2 for a usage error.
+#          --shape prints the extended regex a release tag of SCHEME matches: port -mavericks\.N at
+#          the end; self-upstream-date YYYYMMDD.N; date-semver v0.0.YYYYMMDD.N; counter vX.Y.Z;
+#          semver vX.Y.Z or X.Y.Z. Exit 2 for an unknown scheme.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Versioning"
 set -eu
+if [ "${1:-}" = --shape ]; then
+  [ $# -eq 2 ] || { echo "usage: versioning.sh --shape SCHEME" >&2; exit 2; }
+  case "$2" in
+    port) printf '%s\n' '-mavericks\.[0-9]+$' ;;
+    self-upstream-date) printf '%s\n' '^[0-9]{8}\.[0-9]+$' ;;
+    date-semver) printf '%s\n' '^v0\.0\.[0-9]{8}\.[0-9]+$' ;;
+    counter) printf '%s\n' '^v[0-9]+\.[0-9]+\.[0-9]+$' ;;
+    semver) printf '%s\n' '^v?[0-9]+\.[0-9]+\.[0-9]+$' ;;
+    *) echo "versioning.sh: '$2' is not a scheme -- use port, self-upstream-date, semver, date-semver or counter" >&2; exit 2 ;;
+  esac
+  exit 0
+fi
 root=.
 product=
 while [ $# -gt 0 ]; do

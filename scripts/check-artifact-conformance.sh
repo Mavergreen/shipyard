@@ -38,6 +38,7 @@
 #            kext-exception <file> <id>                           one per id stage_product.sh --boot-kext lists
 #            excludelist-script <file> <script>                   a pre/postinstall touching AppleKextExcludeList itself
 #            deviation     <check> <reason...>                    a declared, reasoned departure
+#            versioning    <short|*> <scheme>                     one per INGREDIENTS.md ## Versioning entry (versioning.sh)
 #            abort         <reason...>                            the producer gave up here, and why
 #            end-of-facts                                         the producer ran to completion (LAST line)
 #          Facts rather than files: the agreement logic is testable without fabricating real .pkg
@@ -112,11 +113,34 @@ fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (option
 expected="$(sed -n 's/^expected \(..*\)$/\1/p' "$facts" | head -1)"
 [ -n "$expected" ] || { echo "conformance: no expected version in the fact stream" >&2; exit 2; }
 
-# spec: SKILL.md "Artifact conformance" axis table -- SIBLINGS: version scheme <upstream>-mavericks.N.
-case "$expected" in
-  *-mavericks.[0-9]*) : ;;
-  *) fail scheme "version '$expected' is not <upstream>-mavericks.N" ;;
-esac
+# spec: SKILL.md "Artifact conformance" axis table -- SIBLINGS: the version has the shape of the
+#       scheme INGREDIENTS.md's ## Versioning declares for each product the release ships, else of
+#       any declared scheme when no manifest names a declared product; <upstream>-mavericks.N with none.
+awk '$1 == "versioning" { print $2, $3 }' "$facts" > "$tmp/versioning"
+if [ ! -s "$tmp/versioning" ]; then
+  case "$expected" in
+    *-mavericks.[0-9]*) : ;;
+    *) fail scheme "version '$expected' is not <upstream>-mavericks.N" ;;
+  esac
+else
+  awk 'NR == FNR { if ($1 == "manifest") shipped[$3] = 1; next }
+       $1 == "*" || ($1 in shipped) { print $2 }' "$facts" "$tmp/versioning" | sort -u > "$tmp/schemes"
+  all=no
+  if [ ! -s "$tmp/schemes" ]; then awk '{ print $2 }' "$tmp/versioning" | sort -u > "$tmp/schemes"; all=yes; fi
+  fits() {
+    _shape="$(sh "$SELF/versioning.sh" --shape "$1")" || return 1
+    printf '%s\n%s\n' "$expected" "v$expected" | grep -Eq -- "$_shape"
+  }
+  fit=""; misfit=""
+  while read -r _sch; do
+    if fits "$_sch"; then fit="$fit $_sch"; else misfit="$misfit $_sch"; fi
+  done < "$tmp/schemes"
+  if [ "$all" = yes ]; then
+    [ -n "$fit" ] || fail scheme "version '$expected' fits none of the schemes INGREDIENTS.md declares:$misfit"
+  else
+    [ -z "$misfit" ] || fail scheme "version '$expected' does not fit the scheme INGREDIENTS.md declares for what it ships:$misfit"
+  fi
+fi
 
 # spec: SKILL.md "Artifact conformance" axis table -- ITSELF/NEIGHBOURS: every .pkg agrees with the
 #       tag, floor and identifier scheme.

@@ -1,0 +1,1 @@
+Package-time checks now accept a version in the scheme a repo declares under Versioning, so dated, counter and semver releases need no scheme exception.
