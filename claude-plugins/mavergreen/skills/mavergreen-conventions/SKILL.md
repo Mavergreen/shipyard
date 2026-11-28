@@ -1314,6 +1314,7 @@ builds leaves the stamp as an artifact. Any doubt, an API error included, builds
 
 ```yaml
   version:
+    permissions: { contents: read, actions: read }
     outputs:
       reuse: ${{ steps.same-tree.outputs.reuse }}
     steps:
@@ -1336,15 +1337,24 @@ The `same-tree` step runs after `actions/checkout` (the tree must be checked out
 needed; without a checkout the stamp is empty and nothing ever skips) and after the step that sets the publish
 decision. It takes that step's raw `publish` output and looks for a green run only when it is exactly
 `false` or `no`; `true`, `yes`, empty or anything else builds. The build jobs' new `if:` is ANDed with any
-condition they already have.
+condition they already have. A job-level `permissions:` block replaces the workflow-level one, so keep
+whatever else the `version` job needs beside `actions: read`.
+
+**Forcing a build:** any `publish` value other than exactly `false` or `no` builds, so pass a forcing
+value in front of the real one:
+`publish: ${{ (github.event_name == 'schedule' || inputs.full-build) && 'build' || steps.ver.outputs.publish }}`.
+A scheduled run should force a build like this, so main's caches stay fresh.
 
 `require-jobs` is one exact job name per line; a matrix job is spelled as the jobs API shows it, such as
-`build (x86_64)`. A job that `needs:` a skipped build uses `!cancelled()` and treats `skipped` as success
-where it gates on results. **What is lost:** main's caches refresh only on building runs. **Limits:**
-the run and job lists are not paginated past 100, so a huge matrix fails safe by building; an empty
-`require-jobs` accepts any green run of the stamp; the match cannot see what lives outside the tree
-(a newer runner image), which is accepted because the run does not publish. **Revisit when** a skipped run
-hides a failure that a full main build would have caught, or when #20's proof lands (then reconsider approach 2).
+`build (x86_64)`, and a reusable-workflow job is named `caller / callee` there. List your build jobs. A gate
+job that `needs:` a skipped build (the family `required` gate) uses `!cancelled()` and treats `skipped` as
+success; a collect or publish job never treats a skipped build as success. **What is lost:** main's caches
+refresh only on building runs. **Limits:** the run and job lists are not paginated past 100, so a huge
+matrix fails safe by building; an empty `require-jobs` never skips; the match cannot see what lives outside
+the tree (a newer runner image, toolchain releases fetched at build time), which is accepted because the run
+does not publish. **Revisit when** a skipped run hides a failure that a full main build would have caught, or
+when codex's #20 (the build-twice proof) lands: then reconsider reusing a branch run's artifacts for the
+publish itself.
 
 ### A release is a declared state, not an event
 

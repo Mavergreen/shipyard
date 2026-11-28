@@ -46,6 +46,27 @@ else:
         bad.append("the upload must happen only when reuse is empty")
     if str((u.get("with") or {}).get("if-no-files-found")) != "error":
         bad.append("the upload must set if-no-files-found: error")
+    if not u.get("continue-on-error"):
+        bad.append("the upload must set continue-on-error: true")
+    if (u.get("with") or {}).get("overwrite") is not True:
+        bad.append("the upload must set overwrite: true")
+stamps = [s for s in steps if s.get("id") == "stamp"]
+if len(stamps) != 1:
+    bad.append("expected exactly one stamp step")
+else:
+    r = stamps[0].get("run") or ""
+    if '2>/dev/null)" || stamp=""' not in r:
+        bad.append("the stamp step must tolerate a failing script")
+    if "${SHIPYARD_SCRIPTS:-}" not in r:
+        bad.append("the stamp step must guard an unset SHIPYARD_SCRIPTS")
+    if "::warning::" not in r:
+        bad.append("the stamp step must warn when it has no stamp")
+if finds:
+    r = finds[0].get("run") or ""
+    if '|| reuse=""' not in r:
+        bad.append("the find step must tolerate a failing script")
+    if "${SHIPYARD_SCRIPTS:-}" not in r:
+        bad.append("the find step must guard an unset SHIPYARD_SCRIPTS")
 for s in steps:
     if "${{ inputs." in (s.get("run") or ""):
         bad.append("inputs must reach run steps through env, not the script text")

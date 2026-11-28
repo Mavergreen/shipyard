@@ -4,13 +4,15 @@
 #          same-tree-green.sh find OWNER/REPO "JOB-LINES"     (find needs gh, authenticated via GH_TOKEN)
 #          stamp prints same-tree.<tree>.<blob>.<ver>: <tree> is HEAD's git tree, <blob> the git
 #          blob of the running workflow file (named by GITHUB_WORKFLOW_REF), <ver> is
-#          $SHIPYARD_VERSION. It prints nothing, and exits 0, when any part is unknown.
+#          $SHIPYARD_VERSION. It prints nothing, and exits 0, when any part is unknown or when
+#          GITHUB_SHA is set and HEAD is not that commit.
 #          find prints the ID of the newest earlier run whose artifact carries that stamp, or
-#          nothing. A run qualifies only when it is in this repo, was a push or pull_request that
-#          concluded success, is not $GITHUB_RUN_ID, and its artifact has not expired; every
-#          JOB line (JOB-LINES is newline-separated, one job name per line) must also have
-#          concluded success in it, matched exactly against the jobs API name. Any doubt, an API error included, prints nothing and exits 0: only a
-#          usage error exits non-zero.
+#          nothing. A run qualifies only when it is in this repo, ran the same workflow file path, was a
+#          push or pull_request that concluded success, is not $GITHUB_RUN_ID, and its artifact has
+#          not expired; at least one non-blank JOB line must be given (JOB-LINES is newline-separated,
+#          one job name per line) and every one must have concluded success in it, matched exactly
+#          against the jobs API name. Any doubt, an API error included, prints nothing and exits 0:
+#          only a usage error exits non-zero.
 # spec: tests/same-tree-green-test.sh
 set -eu
 
@@ -22,6 +24,10 @@ stamp() {
   wf="${wf%%@*}"
   case "$wf" in (*/*/.github/*) ;; (*) return 0 ;; esac
   wf="${wf#*/*/}"
+  if [ -n "${GITHUB_SHA:-}" ]; then
+    head="$(git rev-parse HEAD 2>/dev/null)" || return 0
+    [ "$head" = "$GITHUB_SHA" ] || return 0
+  fi
   tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null)" || return 0
   blob="$(git rev-parse "HEAD:$wf" 2>/dev/null)" || return 0
   echo "same-tree.$tree.$blob.$SHIPYARD_VERSION"
@@ -42,6 +48,9 @@ find_run() {
   repo="$1"; jobs_wanted="$2"
   s="$(stamp)"
   [ -n "$s" ] || return 0
+  wfpath="${GITHUB_WORKFLOW_REF:-}"
+  wfpath="${wfpath%%@*}"
+  wfpath="${wfpath#*/*/}"
   ids="$(api "repos/$repo/actions/artifacts?name=$s&per_page=100" \
     -q '[.artifacts[] | select(.expired|not)] | sort_by(.created_at) | reverse | .[] | .workflow_run.id')" || return 0
   [ -n "$ids" ] || return 0
@@ -49,21 +58,22 @@ find_run() {
   for id in $ids; do
     [ "$id" != "${GITHUB_RUN_ID:-}" ] || continue
     facts="$(api "repos/$repo/actions/runs/$id" \
-      -q '"\(.head_repository.id) \(.event) \(.conclusion)"')" || return 0
+      -q '"\(.head_repository.id) \(.event) \(.conclusion) \(.path)"')" || return 0
     case "$facts" in
-      ("$repo_id push success"|"$repo_id pull_request success") ;;
+      ("$repo_id push success $wfpath"|"$repo_id pull_request success $wfpath") ;;
       (*) continue ;;
     esac
     names="$(api "repos/$repo/actions/runs/$id/jobs?per_page=100" \
       -q '.jobs[] | select(.conclusion=="success") | .name')" || return 0
-    ok=1
+    ok=1; any=0
     while IFS= read -r j; do
       [ -n "$j" ] || continue
+      any=1
       printf '%s\n' "$names" | grep -Fxq -- "$j" || { ok=0; break; }
     done <<EOF
 $jobs_wanted
 EOF
-    if [ "$ok" = 1 ]; then echo "$id"; return 0; fi
+    if [ "$ok" = 1 ] && [ "$any" = 1 ]; then echo "$id"; return 0; fi
   done
   return 0
 }

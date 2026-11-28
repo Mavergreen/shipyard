@@ -7,7 +7,6 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/same-tree.XXXXXX")"; trap 'rm -rf "$work"' EX
 
 # platform: the stub applies the script's own -q filter with jq, as real gh does, to JSON
 #           fixtures in $GH_DIR; the fixtures are what vary per case.
-command -v jq >/dev/null 2>&1 || { echo "SKIP: jq not installed"; exit 0; }
 mkdir -p "$work/bin" "$work/fx"
 cat > "$work/bin/gh" <<'SH'
 #!/bin/sh
@@ -41,6 +40,7 @@ git add . && git -c user.name=t -c user.email=t@t commit -q -m c
 GITHUB_WORKFLOW_REF=o/r/.github/workflows/release.yml@refs/heads/main
 SHIPYARD_VERSION=1.0.941
 GITHUB_RUN_ID=999
+unset GITHUB_SHA
 export GITHUB_WORKFLOW_REF SHIPYARD_VERSION GITHUB_RUN_ID
 
 want="same-tree.$(git rev-parse 'HEAD^{tree}').$(git rev-parse HEAD:.github/workflows/release.yml).1.0.941"
@@ -50,12 +50,20 @@ got="$(SHIPYARD_VERSION= sh "$S" stamp)"
 [ -z "$got" ] || { echo "FAIL stamp with no SHIPYARD_VERSION must print nothing: $got"; exit 1; }
 got="$(GITHUB_WORKFLOW_REF=garbage sh "$S" stamp)"
 [ -z "$got" ] || { echo "FAIL stamp with unparseable GITHUB_WORKFLOW_REF must print nothing: $got"; exit 1; }
+head="$(git rev-parse HEAD)"
+got="$(GITHUB_SHA=0000000000000000000000000000000000000000 sh "$S" stamp)"
+[ -z "$got" ] || { echo "FAIL stamp must print nothing when HEAD is not GITHUB_SHA: $got"; exit 1; }
+got="$(GITHUB_SHA=$head sh "$S" stamp)"
+[ "$got" = "$want" ] || { echo "FAIL stamp when HEAD is GITHUB_SHA: expected $want, got: $got"; exit 1; }
+
+# platform: the find cases pipe the stub's fixtures through jq; without it only the stamp cases ran.
+command -v jq >/dev/null 2>&1 || { echo "SKIP: jq not installed (stamp cases passed)"; exit 77; }
 
 setup() {
   echo "{\"id\": 7}" > "$GH_DIR/repo"
   echo "{\"artifacts\": [{\"expired\": $5, \"created_at\": \"2026-11-01T00:00:00Z\", \"workflow_run\": {\"id\": $1}}]}" > "$GH_DIR/artifacts"
   if [ "$4" = null ]; then c=null; else c="\"$4\""; fi
-  echo "{\"head_repository\": {\"id\": $2}, \"event\": \"$3\", \"conclusion\": $c}" > "$GH_DIR/run-$1"
+  echo "{\"head_repository\": {\"id\": $2}, \"event\": \"$3\", \"conclusion\": $c, \"path\": \"${7:-.github/workflows/release.yml}\"}" > "$GH_DIR/run-$1"
   echo "{\"jobs\": [{\"name\": \"build\", \"conclusion\": \"success\"}, {\"name\": \"vm-test\", \"conclusion\": \"$6\"}]}" > "$GH_DIR/jobs-$1"
 }
 expect_none() {
@@ -70,7 +78,7 @@ cat > "$GH_DIR/artifacts" <<'JSON'
  {"expired": false, "created_at": "2026-11-02T00:00:00Z", "workflow_run": {"id": 101}}]}
 JSON
 for id in 100 101; do
-  echo '{"head_repository": {"id": 7}, "event": "push", "conclusion": "success"}' > "$GH_DIR/run-$id"
+  echo '{"head_repository": {"id": 7}, "event": "push", "conclusion": "success", "path": ".github/workflows/release.yml"}' > "$GH_DIR/run-$id"
   echo '{"jobs": [{"name": "build", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-$id"
 done
 got="$(sh "$S" find o/r "$JOBS")"
@@ -87,7 +95,14 @@ setup 999 7 push success false success;           expect_none "the current run"
 setup 101 7 push success true success;            expect_none "expired artifact"
 setup 101 7 push success false skipped;           expect_none "skipped job"
 setup 101 7 workflow_dispatch success false success; expect_none "workflow_dispatch"
+setup 101 7 push success false success .github/workflows/other.yml; expect_none "another workflow file"
 setup 101 7 push success false success
+got="$(sh "$S" find o/r "")"
+[ -z "$got" ] || { echo "FAIL an empty job list must print nothing: $got"; exit 1; }
+got="$(sh "$S" find o/r "
+
+")"
+[ -z "$got" ] || { echo "FAIL a blank-only job list must print nothing: $got"; exit 1; }
 got="$(sh "$S" find o/r "$JOBS
 lint")"
 [ -z "$got" ] || { echo "FAIL a required job absent from the run must print nothing: $got"; exit 1; }
