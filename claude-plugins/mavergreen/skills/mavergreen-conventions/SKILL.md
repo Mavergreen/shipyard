@@ -2049,6 +2049,18 @@ repo-local manager. Two things to wire deliberately:
   hash pin keeps builds reproducible even when nothing is watching upstream. Don't invent a fragile
   tracker (scraping a download page for a date) just to fill a cell.
 
+### One copy of a product per build
+
+When two copies of one Mavergreen product are both visible to a build, the build uses only the copy its
+pins chose. A product never stacks with another copy of itself. A product that detects a second copy
+fails loudly and names the fix; it never picks one silently. A product that bundles another (clang22
+ships Recaulk) leads with its bundled copy: its consumers add no include or library path for the
+bundled product, and they get newer copies by bumping the bundling product's pin.
+Evidence: iterm built with clang22 plus `-isystem /usr/local/mavergreen/recaulk/include/recaulk` while
+clang.cfg already added the bundled overlay. The overlays' guarded `#include_next` made the second copy
+swallow the SDK's `sys/cdefs.h`, leaving `__BEGIN_DECLS` undefined (2026-11-28).
+Revisit trigger: a product legitimately needs two copies of itself visible at once.
+
 ## Verifying the fetched upstream (deviation axis)
 
 Upstream source is **fetched by tag at build time, not vendored**. How you verify it depends on what
