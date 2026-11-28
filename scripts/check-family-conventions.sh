@@ -1216,7 +1216,7 @@ else:
         for l in re.sub(r"\\\n", " ", text).splitlines():
             for m in pattern.finditer(l):
                 yield re.split(r"&&|\|\||[;|]", l[m.end():])[0]
-    if any(MODE.search(c) for c in calls(RV)) and any(not MODE.search(c) for c in calls(CRV)):
+    if any(MODE.search(c) for c in calls(RV)) and any(not MODE.search(c) and re.search(r"(^|\s)--version(\s|=|$)", c) for c in calls(CRV)):
         print("nomode")
 pubs = [j for j, b in jobs.items() if isinstance(b.get("uses"), str) and "publish-release.yml" in b["uses"]]
 if not pubs and "publish" in jobs:
@@ -1256,7 +1256,7 @@ PY
                     "$_fix40c, and add it to the needs: of every macOS job and of the publish job (see the conventions skill, check 40c)" ;;
       offlinux) fail "version-check version-check: that job runs on $_j, not an ubuntu-* runner — the check is host-agnostic and must not wait for a scarce macOS runner" \
                      "give version-check runs-on: ubuntu-latest (see the conventions skill, check 40c)" ;;
-      nomode) fail "version-check version-check: release-version.sh there takes --mode but a check-release-version.sh call does not — it checks against auto, so every local-mode release is refused" \
+      nomode) fail "version-check version-check: release-version.sh there takes --mode but a check-release-version.sh --version call does not — it checks against auto, so every local-mode release is refused" \
                    "pass check-release-version.sh the same --mode \"\$mode\" that release-version.sh gets (see the conventions skill, check 40c)" ;;
       nopublishing) fail "version-check version-check: no step runs check-release-version.sh with --publishing — the job checks neither the version nor, in a run that publishes, its notes" \
                          "$_fix40c (see the conventions skill, check 40c)" ;;

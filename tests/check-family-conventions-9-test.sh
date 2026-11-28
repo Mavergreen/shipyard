@@ -72,7 +72,7 @@ fails "check 40c: version-check without --publishing" "$d" 'version-check versio
 
 case_dir vcnomode
 edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode "$(sh "$SHIPYARD_SCRIPTS\/release-mode.sh")")/'; add "$d"
-fails "check 40c: release-version.sh takes --mode, check-release-version.sh does not" "$d" 'version-check version-check: release-version.sh there takes --mode'
+fails "check 40c: release-version.sh takes --mode, check-release-version.sh --version does not" "$d" 'version-check version-check: release-version.sh there takes --mode but a check-release-version.sh --version call does not'
 
 case_dir vcmode
 edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode "$m")/'
@@ -90,7 +90,7 @@ edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product
 edit "$d" 's/ --publishing yes/ --mode "$m" --publishing yes/'
 edit "$d" 's/^\(          V=.*\)$/\1\
           p="$(sh "$SHIPYARD_SCRIPTS\/check-release-version.sh" --shipping --product widget --sha "$GITHUB_SHA")"/'; add "$d"
-fails "check 40c: a --shipping call without --mode" "$d" 'takes --mode but a check-release-version.sh call does not'
+lacks "check 40c: a --shipping call needs no --mode" "$d" 'takes --mode'
 
 LINT='  lint:
     runs-on: ubuntu-latest
