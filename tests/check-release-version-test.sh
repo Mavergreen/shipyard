@@ -109,10 +109,10 @@ sentence_case() {   # $1 = case, $2 = notes path under release-notes/, $3 = its 
   chk 0 "not publishing" "$1, not publishing" --product x --version 20261124.1 --sha HEAD --publishing no
 }
 sentence_case longnote 20261124.1/changes/long "$(printf 'word %.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31)end." "32 words; at most 30 words"
-sentence_case termnote 20261124.1/changes/term "The CI now passes." "internal term is not allowed"
+sentence_case termnote 20261124.1/changes/term "The CI now passes." "internal term 'CI' is not allowed"
 sentence_case anglenote 20261124.1/changes/angle "Accepts <tags> now." "contains formatting character '<'"
 sentence_case rebuildnote 20261124.1/rebuild "rebuild everything" "must end with '.', '!' or '?'"
-sentence_case noticenote notice "Uses the shipyard updater." "internal term is not allowed"
+sentence_case noticenote notice "Uses the shipyard updater." "internal term 'shipyard' is not allowed"
 
 selfdate_repo shipyardword
 at 2026-11-24T12:00:00Z payload/x
@@ -121,7 +121,7 @@ echo "The shipyard updater relaunches cleanly." > "$R/release-notes/20261124.1/c
 git -C "$R" add -A; git -C "$R" commit -qm notes
 chk 0 "check-release-version: ok — 20261124.1" "shipyard may name itself, as release-notes.sh allows" \
   --product shipyard --version 20261124.1 --sha HEAD --publishing yes
-chk 1 "internal term is not allowed" "another product may not" --product x --version 20261124.1 --sha HEAD --publishing yes
+chk 1 "internal term 'shipyard' is not allowed" "another product may not" --product x --version 20261124.1 --sha HEAD --publishing yes
 
 port_repo() {   # $1 = case, $2 = the "## Versioning" entry, $3 = upstream file
   empty "$1"
