@@ -41,6 +41,7 @@ python315 dev.mavergreen.python.python315 python-315
 make dev.mavergreen.make make
 ninja dev.mavergreen.ninja ninja
 sdk113 dev.mavergreen.longboat.sdk113 longboat
+sdk261 dev.mavergreen.longboat.sdk261 longboat
 cmake dev.mavergreen.cmake cmake
 stevedore dev.mavergreen.stevedore stevedore
 jdk25 dev.mavergreen.jdk.jdk25 jdk-25

@@ -1,6 +1,8 @@
 # platform: host-agnostic
-#   usage: . sdk-pins.sh     (sourced; defines the five functions below)
-#          shipyard_sdk_pin <arch>                            "<url> <sha256> <tarball> <sdk-dir>"; 1 if unknown
+#   usage: . sdk-pins.sh     (sourced; defines the seven functions below)
+#          shipyard_sdk_versions                              every fetchable SDK version, one per line
+#          shipyard_sdk_pin_version <version>                 "<url> <sha256> <tarball> <sdk-dir>"; 1 if unknown
+#          shipyard_sdk_pin <arch>                            <arch>'s build-target pin, same shape; 1 if unknown
 #          shipyard_sdk_floor <arch>                          the minos an <arch> slice records; 1 if unknown
 #          shipyard_sdk_settings_json <arch>                  the SDKSettings.json fetch_sdk.sh puts in the SDK sibling; 1 if none
 #          shipyard_sdk_rule <arch> <filetype> <minos> <sdk>  0 if compliant, else prints why and returns 1
@@ -9,13 +11,25 @@
 #       the pins and the per-arch rule live; fetch_sdk.sh, assert_binary_compatible.sh and
 #       check-artifact-conformance.sh all source it, so the three cannot disagree.
 
-shipyard_sdk_pin() {
+shipyard_sdk_versions() { printf '%s\n' 10.9 11.3 26.1; }
+
+shipyard_sdk_pin_version() {
   case "$1" in
-    x86_64) echo "https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX10.9.sdk.tar.xz fcf88ce8ff0dd3248b97f4eb81c7909f2cc786725de277f4d05a2b935cc49de0 MacOSX10.9.sdk.tar.xz MacOSX10.9.sdk" ;;
+    10.9) echo "https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX10.9.sdk.tar.xz fcf88ce8ff0dd3248b97f4eb81c7909f2cc786725de277f4d05a2b935cc49de0 MacOSX10.9.sdk.tar.xz MacOSX10.9.sdk" ;;
     # platform: phracker publishes no checksum; this one was recorded on first download (2026-09-24)
     #           and cross-checked against joseluisq/macosx-sdks 11.3, whose published sha256 verified:
     #           every .tbd and framework header in the two was identical.
-    arm64)  echo "https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX11.3.sdk.tar.xz cd4f08a75577145b8f05245a2975f7c81401d75e9535dcffbb879ee1deefcbf4 MacOSX11.3.sdk.tar.xz MacOSX11.3.sdk" ;;
+    11.3) echo "https://github.com/phracker/MacOSX-SDKs/releases/download/11.3/MacOSX11.3.sdk.tar.xz cd4f08a75577145b8f05245a2975f7c81401d75e9535dcffbb879ee1deefcbf4 MacOSX11.3.sdk.tar.xz MacOSX11.3.sdk" ;;
+    # platform: fetch-only, no arch's build target; the sha256 is the one joseluisq's release sha256sum.txt publishes.
+    26.1) echo "https://github.com/joseluisq/macosx-sdks/releases/download/26.1/MacOSX26.1.sdk.tar.xz beee7212d265a6d2867d0236cc069314b38d5fb3486a6515734e76fa210c784c MacOSX26.1.sdk.tar.xz MacOSX26.1.sdk" ;;
+    *) return 1 ;;
+  esac
+}
+
+shipyard_sdk_pin() {
+  case "$1" in
+    x86_64) shipyard_sdk_pin_version 10.9 ;;
+    arm64)  shipyard_sdk_pin_version 11.3 ;;
     *) return 1 ;;
   esac
 }

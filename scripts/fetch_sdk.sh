@@ -1,8 +1,9 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: fetch_sdk.sh [--arch x86_64|arm64]
+#   usage: fetch_sdk.sh [--arch x86_64|arm64 | --version VERSION]
 #          Fetches + caches + checksum-verifies the family's PINNED SDK for one arch (sdk-pins.sh):
-#          MacOSX10.9.sdk for x86_64 (the default), MacOSX11.3.sdk for arm64. Prints the SDK root on
+#          MacOSX10.9.sdk for x86_64 (the default), MacOSX11.3.sdk for arm64. --version fetches any
+#          version shipyard_sdk_versions lists, build target or not (26.1 is fetch-only). Prints the SDK root on
 #          stdout, exactly as its archive shipped it. A native 10.9
 #          build uses this pin too, never xcrun's own SDK (MavericksToolchain.cmake).
 #          MAVERICKS_SDK_SETTINGS_JSON=1 prints instead, for an arch whose pin has none (x86_64), a sibling
@@ -21,17 +22,23 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$SELF/sdk-pins.sh" ] || { echo "fetch_sdk: sdk-pins.sh is missing beside $0 -- copy it with fetch_sdk.sh and mavericks_fetch.sh (SKILL.md \"SDK pinning\")" >&2; exit 2; }
 . "$SELF/mavericks_fetch.sh"
 . "$SELF/sdk-pins.sh"
-ARCH=x86_64
+ARCH=x86_64; VERSION=
 case "$#:${1:-}" in
   0:) ;;
   2:--arch) ARCH="$2" ;;
-  *) echo "usage: fetch_sdk.sh [--arch x86_64|arm64]" >&2; exit 2 ;;
+  2:--version) VERSION="$2"; ARCH= ;;
+  *) echo "usage: fetch_sdk.sh [--arch x86_64|arm64 | --version VERSION]" >&2; exit 2 ;;
 esac
 case "${MAVERICKS_SDK_SETTINGS_JSON:-}" in
   ""|1) ;;
   *) echo "fetch_sdk: MAVERICKS_SDK_SETTINGS_JSON must be unset, empty or 1" >&2; exit 2 ;;
 esac
-pin="$(shipyard_sdk_pin "$ARCH")" || { echo "fetch_sdk: no pinned SDK for arch '$ARCH' (x86_64 and arm64 have one)" >&2; exit 2; }
+if [ -n "$VERSION" ]; then
+  [ "${MAVERICKS_SDK_SETTINGS_JSON:-}" != 1 ] || { echo "fetch_sdk: MAVERICKS_SDK_SETTINGS_JSON=1 takes --arch, not --version" >&2; exit 2; }
+  pin="$(shipyard_sdk_pin_version "$VERSION")" || { echo "fetch_sdk: no pinned SDK version '$VERSION' (pinned: $(shipyard_sdk_versions | tr '\n' ' '))" >&2; exit 2; }
+else
+  pin="$(shipyard_sdk_pin "$ARCH")" || { echo "fetch_sdk: no pinned SDK for arch '$ARCH' (x86_64 and arm64 have one)" >&2; exit 2; }
+fi
 # shellcheck disable=SC2086  # the pin is four space-free words by construction
 set -- $pin
 CACHE="${MAVERICKS_SDK_CACHE:-$HOME/Library/Caches/mavericks-sdk}"
@@ -46,7 +53,7 @@ fi
 [ -d "$SDK/usr/lib" ] || { echo "SDK missing usr/lib: $SDK" >&2; exit 1; }
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the pinned
 #       SDK stays as its archive shipped it; the SDKSettings.json v1.0.544 wrote into it goes, any other stays.
-json="$(shipyard_sdk_settings_json "$ARCH" || true)"
+json="$( [ -z "$ARCH" ] || shipyard_sdk_settings_json "$ARCH" || true)"
 if [ -n "$json" ] && [ -f "$SDK/SDKSettings.json" ] && printf '%s\n' "$json" | cmp -s - "$SDK/SDKSettings.json"; then
   rm -f "$SDK/SDKSettings.json" || { echo "fetch_sdk: cannot remove the stale SDKSettings.json from $SDK" >&2; exit 1; }
 fi

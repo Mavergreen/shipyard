@@ -101,6 +101,19 @@ fi
 [ ! -e "$w/c3/MacOSX11.3.sdk.tar.xz" ] \
   || { echo "FAIL: a checksum mismatch must not keep the bad tarball, or every later run fails on it"; exit 1; }
 
+set -- $(fixture MacOSX26.1.sdk); t261="$1"; s261="$2"
+out="$(MAVERICKS_SDK_CACHE="$w/c11" MAVERICKS_SDK_URL="file://$t261" MAVERICKS_SDK_SHA256="$s261" sh "$S" --version 26.1)" \
+  || { echo "FAIL: --version 26.1 with a verifying fixture must succeed"; exit 1; }
+[ "$out" = "$w/c11/MacOSX26.1.sdk" ] || { echo "FAIL: --version 26.1 must print the 26.1 SDK dir, got: $out"; exit 1; }
+out="$(MAVERICKS_SDK_CACHE="$w/c12" MAVERICKS_SDK_URL="file://$t109" MAVERICKS_SDK_SHA256="$s109" sh "$S" --version 10.9)" \
+  || { echo "FAIL: --version 10.9 must succeed"; exit 1; }
+[ "$out" = "$w/c12/MacOSX10.9.sdk" ] || { echo "FAIL: --version 10.9 must print the 10.9 SDK dir, got: $out"; exit 1; }
+rc=0; sh "$S" --version 10.8 >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || { echo "FAIL: an unpinned version is a usage error (2), got $rc"; exit 1; }
+rc=0; MAVERICKS_SDK_SETTINGS_JSON=1 sh "$S" --version 10.9 >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || { echo "FAIL: MAVERICKS_SDK_SETTINGS_JSON=1 with --version is a usage error (2), got $rc"; exit 1; }
+rc=0; sh "$S" --version >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || { echo "FAIL: --version with no value is a usage error (2), got $rc"; exit 1; }
 rc=0; sh "$S" --arch i386 >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL: an arch with no pin is a usage error (2), got $rc"; exit 1; }
 rc=0; sh "$S" --arch >/dev/null 2>&1 || rc=$?

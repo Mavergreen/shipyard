@@ -43,6 +43,19 @@ if shipyard_sdk_pin i386 >/dev/null; then echo "FAIL: i386 has no pin"; exit 1; 
 if shipyard_sdk_settings_json arm64 >/dev/null; then echo "FAIL: the 11.3 SDK ships its own SDKSettings.json"; exit 1; fi
 if shipyard_sdk_settings_json i386 >/dev/null; then echo "FAIL: i386 has no pin"; exit 1; fi
 
+[ "$(shipyard_sdk_versions | tr '\n' ' ')" = "10.9 11.3 26.1 " ] || { echo "FAIL: versions: $(shipyard_sdk_versions)"; exit 1; }
+for v in $(shipyard_sdk_versions); do
+  shipyard_sdk_pin_version "$v" >/dev/null || { echo "FAIL: listed version $v has no pin"; exit 1; }
+done
+[ "$(shipyard_sdk_pin x86_64)" = "$(shipyard_sdk_pin_version 10.9)" ] || { echo "FAIL: x86_64 pin is not 10.9's"; exit 1; }
+[ "$(shipyard_sdk_pin arm64)" = "$(shipyard_sdk_pin_version 11.3)" ] || { echo "FAIL: arm64 pin is not 11.3's"; exit 1; }
+set -- $(shipyard_sdk_pin_version 26.1)
+[ "$2" = beee7212d265a6d2867d0236cc069314b38d5fb3486a6515734e76fa210c784c ] || { echo "FAIL: 26.1 pin sha: $2"; exit 1; }
+[ "$4" = MacOSX26.1.sdk ] || { echo "FAIL: 26.1 sdk dir: $4"; exit 1; }
+if shipyard_sdk_pin_version 10.8 >/dev/null; then echo "FAIL: 10.8 has no pin"; exit 1; fi
+no  x86_64 EXECUTE 10.9 26.1      # a fetch-only SDK is no arch's build target
+no  arm64 EXECUTE 11.0 26.1
+
 shipyard_sdk_exempt_sha256 4ea4718635b69a7746078674aba2af31249d20e3155010bd06f1e9d5487c94b2 || { echo "FAIL: Sparkle fileop is exempt"; exit 1; }
 if shipyard_sdk_exempt_sha256 0000000000000000000000000000000000000000000000000000000000000000; then echo "FAIL: arbitrary bytes are not exempt"; exit 1; fi
 if shipyard_sdk_exempt_sha256 ''; then echo "FAIL: an empty digest is not exempt"; exit 1; fi

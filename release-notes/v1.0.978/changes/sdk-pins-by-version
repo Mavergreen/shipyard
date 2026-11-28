@@ -1,0 +1,1 @@
+SDKs that are not a build target, starting with macOS 26.1, can now be pinned and fetched by version.

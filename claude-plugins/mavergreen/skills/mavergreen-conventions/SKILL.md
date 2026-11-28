@@ -2345,6 +2345,13 @@ is worse than none.
 
 This covers every toolchain's host slices too (clang22's and the cmake product's arm64 slices). The pins and the rule live in exactly one place, `scripts/sdk-pins.sh`.
 
+**Fetch-only SDKs** are pinned by version beside the build targets: `shipyard_sdk_versions` lists every
+fetchable SDK, `shipyard_sdk_pin_version <ver>` gives its pin, and `fetch_sdk.sh --version <ver>` fetches it with
+the same cache and checksum check. A fetch-only SDK (26.1, for Longboat to offer) is no arch's build target, so
+`shipyard_sdk_rule` never accepts it. Each pin records where its sha256 came from: the mirror's published
+digest, or a cross-check against a second mirror when the first publishes none.
+Revisit trigger: a family product needs a fetch-only SDK as a build target.
+
 **Why:** a 2026-09-24 audit of every family release found builds that go through `mavericks-clang`, the
 Go wrapper or an explicit sysroot recorded 10.9, while plain CMake builds with AppleClang silently linked
 the runner's SDK (26.5). That included every Sparkle updater and every arm64 slice in the family, and
