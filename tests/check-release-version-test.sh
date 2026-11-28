@@ -23,7 +23,11 @@ at() {   # $1 = committer date, $2... = paths to change in $R, committed togethe
   _d="$1"; shift
   for _p in "$@"; do
     mkdir -p "$(dirname "$R/$_p")"
-    n=$((n + 1)); echo "$n" >> "$R/$_p"
+    n=$((n + 1))
+    case "$_p" in
+      release-notes/*/changes/*|release-notes/*/rebuild|release-notes/notice) echo "Fixes problem number $n." > "$R/$_p" ;;
+      *) echo "$n" >> "$R/$_p" ;;
+    esac
   done
   git -C "$R" add -A
   GIT_AUTHOR_DATE="$_d" GIT_COMMITTER_DATE="$_d" git -C "$R" commit -qm "change $*"
@@ -79,7 +83,7 @@ selfdate_repo() {
 selfdate_repo mismatch
 at 2026-11-24T12:00:00Z payload/x
 at 2026-11-24T13:00:00Z menubar/y
-chk 1 "version 20261025.20 but own code changed on 2026-11-24 (menubar/, payload/): this release is 20261124.1 — release.yml must take its version from release-version.sh" \
+chk 1 "version 20261025.20 but own code changed on 2026-11-24 (menubar/, payload/): this release is 20261124.1 under --mode auto — release.yml must take its version from release-version.sh" \
   "mismatch" --product x --version 20261025.20 --sha HEAD --publishing no
 
 selfdate_repo manydirs
@@ -92,6 +96,32 @@ chk 1 "no release notes for 20261124.1 — add release-notes/20261124.1/changes/
   "notes" --product x --version 20261124.1 --sha HEAD --publishing yes
 at 2026-11-24T14:00:00Z release-notes/20261124.1/changes/stop-stays
 chk 0 "check-release-version: ok — 20261124.1" "committed notes pass" --product x --version 20261124.1 --sha HEAD --publishing yes
+
+# spec: SKILL.md "Release notes" -- a publishing run refuses at version-check the sentences
+#       release-notes.sh would refuse at the build's notes step.
+sentence_case() {   # $1 = case, $2 = notes path under release-notes/, $3 = its text, $4 = the complaint
+  selfdate_repo "$1"
+  at 2026-11-24T12:00:00Z payload/x release-notes/20261124.1/changes/fine
+  mkdir -p "$(dirname "$R/release-notes/$2")"
+  printf '%s\n' "$3" > "$R/release-notes/$2"
+  git -C "$R" add -A; git -C "$R" commit -qm "notes $2"
+  chk 1 "release-notes/$2: $4 — release-notes.sh would refuse it" "$1" --product x --version 20261124.1 --sha HEAD --publishing yes
+  chk 0 "not publishing" "$1, not publishing" --product x --version 20261124.1 --sha HEAD --publishing no
+}
+sentence_case longnote 20261124.1/changes/long "$(printf 'word %.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31)end." "32 words; at most 30 words"
+sentence_case termnote 20261124.1/changes/term "The CI now passes." "internal term is not allowed"
+sentence_case anglenote 20261124.1/changes/angle "Accepts <tags> now." "contains formatting character '<'"
+sentence_case rebuildnote 20261124.1/rebuild "rebuild everything" "must end with '.', '!' or '?'"
+sentence_case noticenote notice "Uses the shipyard updater." "internal term is not allowed"
+
+selfdate_repo shipyardword
+at 2026-11-24T12:00:00Z payload/x
+mkdir -p "$R/release-notes/20261124.1/changes"
+echo "The shipyard updater relaunches cleanly." > "$R/release-notes/20261124.1/changes/word"
+git -C "$R" add -A; git -C "$R" commit -qm notes
+chk 0 "check-release-version: ok — 20261124.1" "shipyard may name itself, as release-notes.sh allows" \
+  --product shipyard --version 20261124.1 --sha HEAD --publishing yes
+chk 1 "internal term is not allowed" "another product may not" --product x --version 20261124.1 --sha HEAD --publishing yes
 
 port_repo() {   # $1 = case, $2 = the "## Versioning" entry, $3 = upstream file
   empty "$1"
@@ -218,6 +248,16 @@ chk 0 "only pins moved" "mixed" --product x --version 1.2-mavericks.2 --sha HEAD
 port_repo workflowonly "- port" UPSTREAM_VERSION
 at 2026-10-13T12:00:00Z .github/workflows/ci.yml
 chk 1 ".github/ changed other than an action's ref" "workflowonly" --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
+
+port_repo modes "- port" UPSTREAM_VERSION
+at 2026-10-13T12:00:00Z src/main.c
+chk 1 "this release is 1.2-mavericks.1 under --mode auto, and 1.2-mavericks.2 under --mode local — pass check-release-version.sh the --mode local that release-version.sh used" \
+  "a local release checked without --mode names --mode local" --product x --version 1.2-mavericks.2 --sha HEAD --publishing no
+chk 1 "and 1.2-mavericks.1 under --mode auto — pass check-release-version.sh the --mode auto" \
+  "an auto release checked under --mode local names --mode auto" --product x --version 1.2-mavericks.1 --sha HEAD --mode local --publishing no
+chk 1 "this release is 1.2-mavericks.1 under --mode auto — release.yml must take its version from release-version.sh" \
+  "a version neither mode derives names no mode" --product x --version 1.2-mavericks.7 --sha HEAD --publishing no
+chk 0 "ok — 1.2-mavericks.2" "the local release under --mode local" --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing no
 
 port_repo rename "- port" UPSTREAM_VERSION
 mkdir -p "$R/ingredients"; git -C "$R" mv payload/a ingredients/a

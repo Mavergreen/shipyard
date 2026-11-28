@@ -1208,6 +1208,16 @@ else:
     if not any(isinstance(s, dict) and "check-release-version.sh" in live(s.get("run", ""))
                and "--publishing" in live(s.get("run", "")) for s in steps):
         print("nopublishing")
+    RV = re.compile(r"(^|[^-\w])release-version\.sh")
+    CRV = re.compile(r"check-release-version\.sh")
+    MODE = re.compile(r"(^|\s)--mode(\s|=|$)")
+    def calls(pattern):
+        text = "\n".join(live(s.get("run", "")) for s in steps if isinstance(s, dict))
+        for l in re.sub(r"\\\n", " ", text).splitlines():
+            for m in pattern.finditer(l):
+                yield re.split(r"&&|\|\||[;|]", l[m.end():])[0]
+    if any(MODE.search(c) for c in calls(RV)) and any(not MODE.search(c) for c in calls(CRV)):
+        print("nomode")
 pubs = [j for j, b in jobs.items() if isinstance(b.get("uses"), str) and "publish-release.yml" in b["uses"]]
 if not pubs and "publish" in jobs:
     pubs = ["publish"]
@@ -1239,13 +1249,15 @@ for name, job in jobs.items():
         print("%s %s" % (kind, name))
 PY
 )" || fail "check 40c could not read $REL's jobs (python3 failed)" "run python3 -c 'import yaml' and make sure it works"
-  _fix40c="add a job version-check to $REL, runs-on: ubuntu-latest, whose step runs V=\"\$(sh \"\$SHIPYARD_SCRIPTS/release-version.sh\" --product <short>)\" and sh \"\$SHIPYARD_SCRIPTS/check-release-version.sh\" --product <short> --version \"\$V\" --sha \"\$GITHUB_SHA\" --publishing <yes|no>"
+  _fix40c="add a job version-check to $REL, runs-on: ubuntu-latest, whose step runs V=\"\$(sh \"\$SHIPYARD_SCRIPTS/release-version.sh\" --product <short>)\" and sh \"\$SHIPYARD_SCRIPTS/check-release-version.sh\" --product <short> --version \"\$V\" --sha \"\$GITHUB_SHA\" --publishing <yes|no>, both with the same --mode when release-version.sh takes one"
   while read -r _k _j; do
     case "$_k" in
       missing) fail "version-check: $REL has no job named version-check — nothing proves the release's version, and its notes, on Linux before a macOS runner or the publish spends anything" \
                     "$_fix40c, and add it to the needs: of every macOS job and of the publish job (see the conventions skill, check 40c)" ;;
       offlinux) fail "version-check version-check: that job runs on $_j, not an ubuntu-* runner — the check is host-agnostic and must not wait for a scarce macOS runner" \
                      "give version-check runs-on: ubuntu-latest (see the conventions skill, check 40c)" ;;
+      nomode) fail "version-check version-check: release-version.sh there takes --mode but a check-release-version.sh call does not — it checks against auto, so every local-mode release is refused" \
+                   "pass check-release-version.sh the same --mode \"\$mode\" that release-version.sh gets (see the conventions skill, check 40c)" ;;
       nopublishing) fail "version-check version-check: no step runs check-release-version.sh with --publishing — the job checks neither the version nor, in a run that publishes, its notes" \
                          "$_fix40c (see the conventions skill, check 40c)" ;;
       mac) fail "version-check $_j: that job runs on a macOS runner and does not reach version-check through needs: — it can spend a scarce runner on a release whose version or notes are wrong" \

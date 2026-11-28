@@ -70,6 +70,28 @@ case_dir vcnopub
 edit "$d" 's/ --publishing yes//'; add "$d"
 fails "check 40c: version-check without --publishing" "$d" 'version-check version-check: .*--publishing'
 
+case_dir vcnomode
+edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode "$(sh "$SHIPYARD_SCRIPTS\/release-mode.sh")")/'; add "$d"
+fails "check 40c: release-version.sh takes --mode, check-release-version.sh does not" "$d" 'version-check version-check: release-version.sh there takes --mode'
+
+case_dir vcmode
+edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode "$m")/'
+edit "$d" 's/ --publishing yes/ --mode "$m" --publishing yes/'; add "$d"
+lacks "check 40c: both calls take --mode" "$d" 'takes --mode'
+
+case_dir vcmodecont
+edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode=local)/'
+edit "$d" 's/ --publishing yes/ \\\
+            --publishing yes --mode local/'; add "$d"
+lacks "check 40c: --mode on a continuation line counts" "$d" 'takes --mode'
+
+case_dir vcshipmode
+edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode "$m")/'
+edit "$d" 's/ --publishing yes/ --mode "$m" --publishing yes/'
+edit "$d" 's/^\(          V=.*\)$/\1\
+          p="$(sh "$SHIPYARD_SCRIPTS\/check-release-version.sh" --shipping --product widget --sha "$GITHUB_SHA")"/'; add "$d"
+fails "check 40c: a --shipping call without --mode" "$d" 'takes --mode but a check-release-version.sh call does not'
+
 LINT='  lint:
     runs-on: ubuntu-latest
     steps:

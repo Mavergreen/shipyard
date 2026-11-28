@@ -4,17 +4,21 @@
 #                                   [--mode auto|local] [--root DIR] [--notes-file FILE]
 #          Exit 0 passes, 1 refuses, 2 is a usage or checkout error. In order:
 #            1. --publishing is yes or no, --mode auto or local, and the checkout at DIR is SHA.
-#            2. V is the version release-version.sh derives (D), else it says why D differs.
+#            2. V is the version release-version.sh derives (D) under MODE, else it says why D differs,
+#               and names the --mode to pass when the other mode derives V.
 #            3. --publishing no passes here: notes are only required of a publishing run.
 #            4. NR/next is gone (NR is release-notes/, or release-notes/SHORT/ when that exists).
 #            5. semver: NR/D/kind exists.
-#            6. NR/D/changes/ commits a file named [a-z0-9-]+, or only pins moved since --previous
+#            6. Unless D is a tag on another commit, each NR/D/changes/ file, NR/D/rebuild and NR/notice
+#               passes check-release-sentence.sh, as release-notes.sh requires (shipyard may say
+#               shipyard).
+#            7. NR/D/changes/ commits a file named [a-z0-9-]+, or only pins moved since --previous
 #               (no own code, nothing in .github/ but action refs, a pin or an action ref, and FILE,
 #               when given, has "### Build ingredients", "### Pinned actions" or "- New upstream: ").
 #               The pins are own-code-pathspecs.sh --pins, less any upstream outside port (a
 #               counter's line is no upstream bump); a "path:KEY" pin file from ingredient-pins.sh
 #               is a pin only when its diff changes literal KEY=VALUE lines alone.
-#            7. Prints "check-release-version: ok — D" and why it passed.
+#            8. Prints "check-release-version: ok — D" and why it passed.
 #   usage: check-release-version.sh --shipping --product SHORT --sha SHA [--mode auto|local] [--root DIR]
 #          Prints yes when something ships changed since --previous (or there is none), else no:
 #          top-level *.md, tests/**, release-notes/** and the self-upstream-exclude globs ship nothing.
@@ -172,7 +176,12 @@ if [ "$V" != "$D" ]; then
         fi
       fi ;;
   esac
-  refuse "version $V but $reason: this release is $D — release.yml must take its version from release-version.sh"
+  other=local; [ "$MODE" = auto ] || other=auto
+  _o="$(sh "$SELF/release-version.sh" --product "$PRODUCT" --root "$ROOT" --mode "$other" 2>/dev/null)" || _o=""
+  if [ "$_o" = "$V" ]; then
+    refuse "version $V but $reason: this release is $D under --mode $MODE, and $V under --mode $other — pass check-release-version.sh the --mode $other that release-version.sh used"
+  fi
+  refuse "version $V but $reason: this release is $D under --mode $MODE — release.yml must take its version from release-version.sh"
 fi
 
 if [ "$PUBLISHING" = no ]; then
@@ -187,6 +196,22 @@ NR="${nr#"$ROOT"/}"
 
 if [ "$scheme" = semver ] && [ ! -f "$nr/$D/kind" ]; then
   refuse "semver release $D has no kind — write major, minor or patch to $NR/$D/kind"
+fi
+
+_t="$(git -C "$ROOT" rev-parse -q --verify "refs/tags/$D^{commit}" 2>/dev/null)" || _t=""
+if [ -z "$_t" ] || [ "$_t" = "$sha" ]; then
+  ALLOW=""; [ "$PRODUCT" != shipyard ] || ALLOW="--allow shipyard"
+  set --
+  for _e in "$nr/$D/changes"/* "$nr/$D/changes"/.* "$nr/$D/rebuild" "$nr/notice"; do
+    case "${_e##*/}" in .|..) continue ;; esac
+    [ -f "$_e" ] || continue
+    set -- "$@" "${_e#"$ROOT"/}"
+  done
+  for _e in "$@"; do
+    # shellcheck disable=SC2086  # ALLOW is empty or one flag and its word
+    (cd "$ROOT" && sh "$SELF/check-release-sentence.sh" $ALLOW "$_e") 2>"$work/sentence" \
+      || refuse "$(sed -n '1s/^check-release-sentence: //p' "$work/sentence") — release-notes.sh would refuse it; see SKILL.md \"Release notes\""
+  done
 fi
 
 TAB="$(printf '\t')"
