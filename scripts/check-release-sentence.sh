@@ -94,7 +94,8 @@ for t in $terms; do
   $skip || pattern="$pattern|$t"
 done
 pattern="(${pattern#|})s?|base recipes?|check [0-9]+"
-printf '%s\n' "$first" | tr _ ' ' | grep -iwE "$pattern" >/dev/null 2>&1 && fail "internal term is not allowed"
+term="$(printf '%s\n' "$first" | tr _ ' ' | grep -iowE "$pattern" 2>/dev/null | head -n 1)"
+[ -z "$term" ] || fail "internal term '$term' is not allowed"
 has -i '\.yml' && fail "internal term '.yml' is not allowed"
 
 has -i '^(this release|this version|we |i |cut to|note:)' && fail "opens with process talk"
