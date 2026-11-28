@@ -12,6 +12,8 @@ mkdir -p "$work/bin" "$work/fx"
 cat > "$work/bin/gh" <<'SH'
 #!/bin/sh
 [ "${GH_FAIL:-}" = 1 ] && { echo "gh: HTTP 502" >&2; exit 1; }
+echo "$*" >> "$GH_CALLS"
+[ -z "${GH_NOTICE:-}" ] || echo "$GH_NOTICE" >&2
 [ "$1" = api ] || { echo "stub gh: unexpected: $*" >&2; exit 3; }
 path="$2"; shift 2
 [ "$1" = -q ] || { echo "stub gh: expected -q: $*" >&2; exit 3; }
@@ -25,7 +27,10 @@ esac
 jq -r "$2" "$GH_DIR/$f"
 SH
 chmod +x "$work/bin/gh"
-export GH_DIR="$work/fx"
+export GH_DIR="$work/fx" GH_CALLS="$work/calls"
+JOBS="build
+vm-test"
+: > "$GH_CALLS"
 PATH="$work/bin:$PATH"; export PATH
 
 mkdir -p "$work/repo/.github/workflows"
@@ -54,7 +59,7 @@ setup() {
   echo "{\"jobs\": [{\"name\": \"build\", \"conclusion\": \"success\"}, {\"name\": \"vm-test\", \"conclusion\": \"$6\"}]}" > "$GH_DIR/jobs-$1"
 }
 expect_none() {
-  got="$(sh "$S" find o/r "build vm-test")"
+  got="$(sh "$S" find o/r "$JOBS")"
   [ -z "$got" ] || { echo "FAIL $1: must print nothing, got: $got"; exit 1; }
 }
 
@@ -68,11 +73,11 @@ for id in 100 101; do
   echo '{"head_repository": {"id": 7}, "event": "push", "conclusion": "success"}' > "$GH_DIR/run-$id"
   echo '{"jobs": [{"name": "build", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-$id"
 done
-got="$(sh "$S" find o/r "build vm-test")"
+got="$(sh "$S" find o/r "$JOBS")"
 [ "$got" = 101 ] || { echo "FAIL find: newest matching run is 101, got: $got"; exit 1; }
 
 setup 101 7 pull_request success false success
-got="$(sh "$S" find o/r "build vm-test")"
+got="$(sh "$S" find o/r "$JOBS")"
 [ "$got" = 101 ] || { echo "FAIL a pull_request run qualifies, got: $got"; exit 1; }
 
 setup 101 8 push success false success;           expect_none "fork"
@@ -83,13 +88,36 @@ setup 101 7 push success true success;            expect_none "expired artifact"
 setup 101 7 push success false skipped;           expect_none "skipped job"
 setup 101 7 workflow_dispatch success false success; expect_none "workflow_dispatch"
 setup 101 7 push success false success
-got="$(sh "$S" find o/r "build vm-test lint")"
+got="$(sh "$S" find o/r "$JOBS
+lint")"
 [ -z "$got" ] || { echo "FAIL a required job absent from the run must print nothing: $got"; exit 1; }
 
 setup 101 7 push success false success
-got="$(GH_FAIL=1 sh "$S" find o/r "build vm-test" 2>"$work/err")" || { echo "FAIL an API error must exit 0"; exit 1; }
+got="$(GH_FAIL=1 sh "$S" find o/r "$JOBS" 2>"$work/err")" || { echo "FAIL an API error must exit 0"; exit 1; }
 [ -z "$got" ] || { echo "FAIL an API error must print nothing: $got"; exit 1; }
 grep -q '::warning::' "$work/err" || { echo "FAIL an API error must warn on stderr: $(cat "$work/err")"; exit 1; }
+
+setup 101 7 push success false success
+got="$(GH_NOTICE='A new release of gh is available' sh "$S" find o/r "$JOBS")"
+[ "$got" = 101 ] || { echo "FAIL a stderr notice on a successful call must not break the match, got: $got"; exit 1; }
+
+echo '{"jobs": [{"name": "build (x86_64)", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-101"
+got="$(sh "$S" find o/r "build (x86_64)
+vm-test")"
+[ "$got" = 101 ] || { echo "FAIL a job name with spaces must match whole, got: $got"; exit 1; }
+got="$(sh "$S" find o/r "build (x86_64)
+
+vm-test")"
+[ "$got" = 101 ] || { echo "FAIL blank lines in the job list must be skipped, got: $got"; exit 1; }
+echo '{"jobs": [{"name": "build", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-101"
+got="$(sh "$S" find o/r "build (x86_64)
+vm-test")"
+[ -z "$got" ] || { echo "FAIL build (x86_64) absent, only build present, must print nothing: $got"; exit 1; }
+
+: > "$GH_CALLS"
+got="$(env -u SHIPYARD_VERSION sh "$S" find o/r "$JOBS")" || { echo "FAIL an empty stamp must exit 0"; exit 1; }
+[ -z "$got" ] || { echo "FAIL an empty stamp must print nothing: $got"; exit 1; }
+[ ! -s "$GH_CALLS" ] || { echo "FAIL an empty stamp must make no gh call: $(cat "$GH_CALLS")"; exit 1; }
 
 if sh "$S" >/dev/null 2>"$work/err"; then echo "FAIL no arguments must exit non-zero"; exit 1; fi
 grep -q 'usage:' "$work/err" || { echo "FAIL no arguments must print usage"; exit 1; }

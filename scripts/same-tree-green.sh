@@ -1,15 +1,15 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: same-tree-green.sh stamp
-#          same-tree-green.sh find OWNER/REPO "JOB..."     (find needs gh, authenticated via GH_TOKEN)
+#          same-tree-green.sh find OWNER/REPO "JOB-LINES"     (find needs gh, authenticated via GH_TOKEN)
 #          stamp prints same-tree.<tree>.<blob>.<ver>: <tree> is HEAD's git tree, <blob> the git
 #          blob of the running workflow file (named by GITHUB_WORKFLOW_REF), <ver> is
 #          $SHIPYARD_VERSION. It prints nothing, and exits 0, when any part is unknown.
 #          find prints the ID of the newest earlier run whose artifact carries that stamp, or
 #          nothing. A run qualifies only when it is in this repo, was a push or pull_request that
 #          concluded success, is not $GITHUB_RUN_ID, and its artifact has not expired; every
-#          JOB in the list must also have concluded success in it, matched exactly against the
-#          jobs API name. Any doubt, an API error included, prints nothing and exits 0: only a
+#          JOB line (JOB-LINES is newline-separated, one job name per line) must also have
+#          concluded success in it, matched exactly against the jobs API name. Any doubt, an API error included, prints nothing and exits 0: only a
 #          usage error exits non-zero.
 # spec: tests/same-tree-green-test.sh
 set -eu
@@ -28,10 +28,13 @@ stamp() {
 }
 
 api() {
-  if ! out="$(gh api "$@" 2>&1)"; then
-    echo "::warning::same-tree-green: gh api $1 failed: $out" >&2
+  errf="$(mktemp "${TMPDIR:-/tmp}/same-tree-green.XXXXXX")"
+  if ! out="$(gh api "$@" 2>"$errf")"; then
+    echo "::warning::same-tree-green: gh api $1 failed: $out $(cat "$errf")" >&2
+    rm -f "$errf"
     return 1
   fi
+  rm -f "$errf"
   printf '%s\n' "$out"
 }
 
@@ -54,9 +57,12 @@ find_run() {
     names="$(api "repos/$repo/actions/runs/$id/jobs?per_page=100" \
       -q '.jobs[] | select(.conclusion=="success") | .name')" || return 0
     ok=1
-    for j in $jobs_wanted; do
+    while IFS= read -r j; do
+      [ -n "$j" ] || continue
       printf '%s\n' "$names" | grep -Fxq -- "$j" || { ok=0; break; }
-    done
+    done <<EOF
+$jobs_wanted
+EOF
     if [ "$ok" = 1 ]; then echo "$id"; return 0; fi
   done
   return 0
