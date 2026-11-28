@@ -1,0 +1,1 @@
+A family repo can now skip the builds of a run that will not publish when the same tree, workflow and shipyard version already built green: call the new same-tree action in the version job and condition the build jobs on its reuse output.
