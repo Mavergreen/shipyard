@@ -2,7 +2,7 @@
 # platform: host-agnostic
 #   usage: same-tree-action-test.sh
 #          The same-tree action declares its inputs and the reuse output, looks for a green run only
-#          when the run will not publish, uploads the stamp only when nothing is reused, and passes
+#          when publish is exactly false or no, uploads the stamp only when nothing is reused, and passes
 #          every input to its scripts through env. Exit 0 clean, 1 on failure.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Skip a build of a tree that is already green"
 set -eu
@@ -25,8 +25,14 @@ if len(finds) != 1:
     bad.append("expected exactly one find call, got %d" % len(finds))
 else:
     f = finds[0]
-    if "inputs.publish != 'true'" not in (f.get("if") or ""):
-        bad.append("find must run only under inputs.publish != 'true'")
+    cond = f.get("if") or ""
+    if "inputs.publish == 'false'" not in cond or "inputs.publish == 'no'" not in cond:
+        bad.append("find's if must admit inputs.publish == 'false' and == 'no'")
+    if "!=" in cond.replace("steps.stamp.outputs.stamp != ''", ""):
+        bad.append("find's if must admit only the exact strings 'false' and 'no' (no != test on publish)")
+    import re
+    if set(re.findall(r"inputs\.publish == '([^']*)'", cond)) != {"false", "no"}:
+        bad.append("find's if must compare publish to exactly 'false' and 'no'")
     if (f.get("env") or {}).get("GH_TOKEN") != "${{ github.token }}":
         bad.append("find must set GH_TOKEN from github.token")
     if "REQUIRE_JOBS" not in (f.get("env") or {}):

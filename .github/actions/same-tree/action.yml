@@ -7,7 +7,9 @@ description: >
 
 inputs:
   publish:
-    description: The string "true" when this run will publish; such a run always builds.
+    description: >
+      The version job's raw publish value. Only the exact strings `false` and `no` mean the run will
+      not publish and may reuse; any other value, empty included, builds.
     required: true
   require-jobs:
     description: >
@@ -34,7 +36,7 @@ runs:
         echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
         if [ -n "$stamp" ]; then printf x > "$RUNNER_TEMP/same-tree-stamp"; fi
     - id: find
-      if: ${{ inputs.publish != 'true' && steps.stamp.outputs.stamp != '' }}
+      if: ${{ (inputs.publish == 'false' || inputs.publish == 'no') && steps.stamp.outputs.stamp != '' }}
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
