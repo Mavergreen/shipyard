@@ -1317,10 +1317,9 @@ builds leaves the stamp as an artifact. Any doubt, an API error included, builds
     outputs:
       reuse: ${{ steps.same-tree.outputs.reuse }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Mavergreen/shipyard/.github/actions/install@v1
-      - id: ver
-        run: ...   # sets the publish output
+      # ... the step with id: ver that sets outputs.publish (true/false or yes/no) ...
       - id: same-tree
         uses: Mavergreen/shipyard/.github/actions/same-tree@v1
         with:
@@ -1333,8 +1332,8 @@ builds leaves the stamp as an artifact. Any doubt, an API error included, builds
     if: ${{ needs.version.outputs.reuse == '' }}
 ```
 
-The `same-tree` step runs after `actions/checkout` (full history is not needed, the tree must be
-checked out; without it the stamp is empty and nothing ever skips) and after the step that sets the publish
+The `same-tree` step runs after `actions/checkout` (the tree must be checked out, full history is not
+needed; without a checkout the stamp is empty and nothing ever skips) and after the step that sets the publish
 decision. It takes that step's raw `publish` output and looks for a green run only when it is exactly
 `false` or `no`; `true`, `yes`, empty or anything else builds. The build jobs' new `if:` is ANDed with any
 condition they already have.
