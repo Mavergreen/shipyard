@@ -19,7 +19,7 @@ passes() {  # $1 = label, $2 = dir
   out="$(gate "$2")" || { echo "FAIL: $1 must pass: $out"; exit 1; }
 }
 add() { (cd "$1" && git add -A) >/dev/null 2>&1; }
-mkrepo9() { mkrepo "$1"; printf '# Build ingredients\n' > "$1/INGREDIENTS.md"; printf 'CMakeUserPresets.json\n' >> "$1/.gitignore"; }
+mkrepo9() { mkrepo "$1"; printf '# Build ingredients\n\n## Versioning\n\n- counter\n' > "$1/INGREDIENTS.md"; printf 'CMakeUserPresets.json\n' >> "$1/.gitignore"; }
 with() {  # $1 = label, $2 = tracked path, $3 = its content
   d="$work/rn-$1"; mkrepo9 "$d"; mkdir -p "$d/$(dirname "$2")"
   printf '%s\n' "$3" > "$d/$2"; add "$d"
