@@ -123,7 +123,7 @@ no "base64 needs letter and digit mix" "base64" <<'X'
 The key gHiJkLmNoPqRsTuVwXyZ12 is gone.
 X
 for term in runners commits ingredients pins agents workflows plans Renovates SHAs; do
-  printf 'The %s stay stopped.\n' "$term" | no "plural internal term: $term" "internal term"
+  printf 'The %s stay stopped.\n' "$term" | no "plural internal term: $term" "internal term '$term'"
 done
 for word in planes pines; do
   printf 'The %s stay stopped.\n' "$word" | ok "not a plural internal term: $word"
@@ -134,7 +134,7 @@ X
 
 for term in CI runner workflow conformance dogfood agent subagent plan QUEUE commit SHA shipyard Renovate ingredient pin \
   "base recipe" "check 22" ".yml" "ci"; do
-  printf 'The %s stays stopped.\n' "$term" | no "internal term: $term" "internal term"
+  printf 'The %s stays stopped.\n' "$term" | no "internal term: $term" "internal term '$term'"
 done
 for snake in "Run the release_workflow now." "The CI_runner stays." "Automatically cut via workflow_dispatch local_release."; do
   printf '%s\n' "$snake" | no "internal term inside an identifier: $snake" "internal term"
@@ -148,7 +148,7 @@ X
 ok "check without number" <<'X'
 Stop now checks the disk.
 X
-no "internal term, mixed case" "internal term" <<'X'
+no "internal term, mixed case" "internal term 'RUNNER'" <<'X'
 Stop stays RUNNER.
 X
 
@@ -167,10 +167,10 @@ X
 ok "short all-caps" <<'X'
 Stop now works with the SDK.
 X
-no "internal term without allow" "internal term" <<'X'
+no "internal term without allow" "internal term 'Shipyard'" <<'X'
 Shipyard now installs beside cmake.
 X
-OPTS="--allow shipyard"; no "allow does not exempt others" "internal term" <<'X'
+OPTS="--allow shipyard"; no "allow does not exempt others" "internal term 'runner'" <<'X'
 Shipyard now installs beside the runner.
 X
 OPTS=
