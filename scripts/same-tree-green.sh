@@ -1,0 +1,69 @@
+#!/bin/sh
+# platform: host-agnostic
+#   usage: same-tree-green.sh stamp
+#          same-tree-green.sh find OWNER/REPO "JOB..."     (find needs gh, authenticated via GH_TOKEN)
+#          stamp prints same-tree.<tree>.<blob>.<ver>: <tree> is HEAD's git tree, <blob> the git
+#          blob of the running workflow file (named by GITHUB_WORKFLOW_REF), <ver> is
+#          $SHIPYARD_VERSION. It prints nothing, and exits 0, when any part is unknown.
+#          find prints the ID of the newest earlier run whose artifact carries that stamp, or
+#          nothing. A run qualifies only when it is in this repo, was a push or pull_request that
+#          concluded success, is not $GITHUB_RUN_ID, and its artifact has not expired; every
+#          JOB in the list must also have concluded success in it, matched exactly against the
+#          jobs API name. Any doubt, an API error included, prints nothing and exits 0: only a
+#          usage error exits non-zero.
+# spec: tests/same-tree-green-test.sh
+set -eu
+
+usage() { echo "usage: same-tree-green.sh stamp | find OWNER/REPO \"JOB...\"" >&2; exit 2; }
+
+stamp() {
+  [ -n "${SHIPYARD_VERSION:-}" ] || return 0
+  wf="${GITHUB_WORKFLOW_REF:-}"
+  wf="${wf%%@*}"
+  case "$wf" in (*/*/.github/*) ;; (*) return 0 ;; esac
+  wf="${wf#*/*/}"
+  tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null)" || return 0
+  blob="$(git rev-parse "HEAD:$wf" 2>/dev/null)" || return 0
+  echo "same-tree.$tree.$blob.$SHIPYARD_VERSION"
+}
+
+api() {
+  if ! out="$(gh api "$@" 2>&1)"; then
+    echo "::warning::same-tree-green: gh api $1 failed: $out" >&2
+    return 1
+  fi
+  printf '%s\n' "$out"
+}
+
+find_run() {
+  repo="$1"; jobs_wanted="$2"
+  s="$(stamp)"
+  [ -n "$s" ] || return 0
+  ids="$(api "repos/$repo/actions/artifacts?name=$s&per_page=100" \
+    -q '[.artifacts[] | select(.expired|not)] | sort_by(.created_at) | reverse | .[] | .workflow_run.id')" || return 0
+  [ -n "$ids" ] || return 0
+  repo_id="$(api "repos/$repo" -q .id)" || return 0
+  for id in $ids; do
+    [ "$id" != "${GITHUB_RUN_ID:-}" ] || continue
+    facts="$(api "repos/$repo/actions/runs/$id" \
+      -q '"\(.head_repository.id) \(.event) \(.conclusion)"')" || return 0
+    case "$facts" in
+      ("$repo_id push success"|"$repo_id pull_request success") ;;
+      (*) continue ;;
+    esac
+    names="$(api "repos/$repo/actions/runs/$id/jobs?per_page=100" \
+      -q '.jobs[] | select(.conclusion=="success") | .name')" || return 0
+    ok=1
+    for j in $jobs_wanted; do
+      printf '%s\n' "$names" | grep -Fxq -- "$j" || { ok=0; break; }
+    done
+    if [ "$ok" = 1 ]; then echo "$id"; return 0; fi
+  done
+  return 0
+}
+
+case "${1:-}" in
+  (stamp) [ $# -eq 1 ] || usage; stamp ;;
+  (find) [ $# -eq 3 ] || usage; find_run "$2" "$3" ;;
+  (*) usage ;;
+esac

@@ -1,0 +1,97 @@
+#!/bin/sh
+# platform: host-agnostic
+set -eu
+here="$(cd "$(dirname "$0")" && pwd)"
+S="$here/../scripts/same-tree-green.sh"
+work="$(mktemp -d "${TMPDIR:-/tmp}/same-tree.XXXXXX")"; trap 'rm -rf "$work"' EXIT  # template: 10.9 BSD mktemp requires one
+
+# platform: the stub applies the script's own -q filter with jq, as real gh does, to JSON
+#           fixtures in $GH_DIR; the fixtures are what vary per case.
+command -v jq >/dev/null 2>&1 || { echo "SKIP: jq not installed"; exit 0; }
+mkdir -p "$work/bin" "$work/fx"
+cat > "$work/bin/gh" <<'SH'
+#!/bin/sh
+[ "${GH_FAIL:-}" = 1 ] && { echo "gh: HTTP 502" >&2; exit 1; }
+[ "$1" = api ] || { echo "stub gh: unexpected: $*" >&2; exit 3; }
+path="$2"; shift 2
+[ "$1" = -q ] || { echo "stub gh: expected -q: $*" >&2; exit 3; }
+case "$path" in
+  repos/o/r/actions/artifacts\?name=same-tree.*\&per_page=100) f=artifacts ;;
+  repos/o/r/actions/runs/*/jobs\?per_page=100) f="jobs-$(echo "$path" | cut -d/ -f6)" ;;
+  repos/o/r/actions/runs/*) f="run-${path##*/}" ;;
+  repos/o/r) f=repo ;;
+  *) echo "stub gh: unexpected: $path" >&2; exit 3 ;;
+esac
+jq -r "$2" "$GH_DIR/$f"
+SH
+chmod +x "$work/bin/gh"
+export GH_DIR="$work/fx"
+PATH="$work/bin:$PATH"; export PATH
+
+mkdir -p "$work/repo/.github/workflows"
+cd "$work/repo"
+git init -q .
+echo "on: push" > .github/workflows/release.yml
+git add . && git -c user.name=t -c user.email=t@t commit -q -m c
+GITHUB_WORKFLOW_REF=o/r/.github/workflows/release.yml@refs/heads/main
+SHIPYARD_VERSION=1.0.941
+GITHUB_RUN_ID=999
+export GITHUB_WORKFLOW_REF SHIPYARD_VERSION GITHUB_RUN_ID
+
+want="same-tree.$(git rev-parse 'HEAD^{tree}').$(git rev-parse HEAD:.github/workflows/release.yml).1.0.941"
+got="$(sh "$S" stamp)"
+[ "$got" = "$want" ] || { echo "FAIL stamp: expected $want, got: $got"; exit 1; }
+got="$(SHIPYARD_VERSION= sh "$S" stamp)"
+[ -z "$got" ] || { echo "FAIL stamp with no SHIPYARD_VERSION must print nothing: $got"; exit 1; }
+got="$(GITHUB_WORKFLOW_REF=garbage sh "$S" stamp)"
+[ -z "$got" ] || { echo "FAIL stamp with unparseable GITHUB_WORKFLOW_REF must print nothing: $got"; exit 1; }
+
+setup() {
+  echo "{\"id\": 7}" > "$GH_DIR/repo"
+  echo "{\"artifacts\": [{\"expired\": $5, \"created_at\": \"2026-11-01T00:00:00Z\", \"workflow_run\": {\"id\": $1}}]}" > "$GH_DIR/artifacts"
+  if [ "$4" = null ]; then c=null; else c="\"$4\""; fi
+  echo "{\"head_repository\": {\"id\": $2}, \"event\": \"$3\", \"conclusion\": $c}" > "$GH_DIR/run-$1"
+  echo "{\"jobs\": [{\"name\": \"build\", \"conclusion\": \"success\"}, {\"name\": \"vm-test\", \"conclusion\": \"$6\"}]}" > "$GH_DIR/jobs-$1"
+}
+expect_none() {
+  got="$(sh "$S" find o/r "build vm-test")"
+  [ -z "$got" ] || { echo "FAIL $1: must print nothing, got: $got"; exit 1; }
+}
+
+echo '{"id": 7}' > "$GH_DIR/repo"
+cat > "$GH_DIR/artifacts" <<'JSON'
+{"artifacts": [
+ {"expired": false, "created_at": "2026-11-01T00:00:00Z", "workflow_run": {"id": 100}},
+ {"expired": false, "created_at": "2026-11-02T00:00:00Z", "workflow_run": {"id": 101}}]}
+JSON
+for id in 100 101; do
+  echo '{"head_repository": {"id": 7}, "event": "push", "conclusion": "success"}' > "$GH_DIR/run-$id"
+  echo '{"jobs": [{"name": "build", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-$id"
+done
+got="$(sh "$S" find o/r "build vm-test")"
+[ "$got" = 101 ] || { echo "FAIL find: newest matching run is 101, got: $got"; exit 1; }
+
+setup 101 7 pull_request success false success
+got="$(sh "$S" find o/r "build vm-test")"
+[ "$got" = 101 ] || { echo "FAIL a pull_request run qualifies, got: $got"; exit 1; }
+
+setup 101 8 push success false success;           expect_none "fork"
+setup 101 7 push failure false success;           expect_none "failed conclusion"
+setup 101 7 push null false success;              expect_none "in-progress run"
+setup 999 7 push success false success;           expect_none "the current run"
+setup 101 7 push success true success;            expect_none "expired artifact"
+setup 101 7 push success false skipped;           expect_none "skipped job"
+setup 101 7 workflow_dispatch success false success; expect_none "workflow_dispatch"
+setup 101 7 push success false success
+got="$(sh "$S" find o/r "build vm-test lint")"
+[ -z "$got" ] || { echo "FAIL a required job absent from the run must print nothing: $got"; exit 1; }
+
+setup 101 7 push success false success
+got="$(GH_FAIL=1 sh "$S" find o/r "build vm-test" 2>"$work/err")" || { echo "FAIL an API error must exit 0"; exit 1; }
+[ -z "$got" ] || { echo "FAIL an API error must print nothing: $got"; exit 1; }
+grep -q '::warning::' "$work/err" || { echo "FAIL an API error must warn on stderr: $(cat "$work/err")"; exit 1; }
+
+if sh "$S" >/dev/null 2>"$work/err"; then echo "FAIL no arguments must exit non-zero"; exit 1; fi
+grep -q 'usage:' "$work/err" || { echo "FAIL no arguments must print usage"; exit 1; }
+
+echo "PASS: same-tree-green"
