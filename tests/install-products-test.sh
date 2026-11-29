@@ -488,6 +488,32 @@ INSTALL_PRODUCTS_HOST=linux plan_stdout a@1
 [ "$rc" -eq 0 ] && [ "$out" = "$(lines 'provision sdk-10-9 via fetch_sdk.sh --arch x86_64' 'provision sdk-11-3 via fetch_sdk.sh --arch arm64' 'install a 1')" ] \
   || fail "linux_provisions_both_sdks: sdk-10-9 is fetched as x86_64 and sdk-11-3 as arm64: $out"
 
+fresh; printf '%s\n' 'sdk109 dev.mavergreen.longboat.sdk109 lbrepo' 'sdk113 dev.mavergreen.longboat.sdk113 lbrepo' >> "$w/names"
+release a 1 sdk109 sdk113
+INSTALL_PRODUCTS_HOST=linux plan_stdout a@1
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'provision sdk109 via fetch_sdk.sh --arch x86_64' 'provision sdk113 via fetch_sdk.sh --arch arm64' 'install a 1')" ] \
+  || fail "linux_old_sdk_names: a released product requiring sdk109 and sdk113 still gets them, fetched as x86_64 and arm64: $out"
+
+fresh; printf '%s\n' 'sdk109 dev.mavergreen.longboat.sdk109 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
+printf '%s\n' 'sdk109 lb sdk install 10.9' > "$w/provisioners"; latest lb 20261027.13
+mkdir -p "$w/sdksrc/MacOSX10.9.sdk/usr/lib"; : > "$w/sdksrc/MacOSX10.9.sdk/usr/lib/libSystem.tbd"
+( cd "$w/sdksrc" && tar -czf "$w/sdk.tar" MacOSX10.9.sdk ) || exit 1; cp "$w/sdk.tar" "$top/sdk.tar"
+export MAVERICKS_SDK_URL="file://$w/sdk.tar" MAVERICKS_SDK_SHA256="$(shasum -a 256 "$w/sdk.tar" | awk '{print $1}')" MAVERICKS_SDK_CACHE="$w/sdkcache"
+release a 1 sdk109; linux; printf '%s\n' 'sdk109 lb sdk install 10.9' > "$w/provisioners"
+run a@1
+[ "$rc" -eq 0 ] && [ -f "$(mg sdk109)/SDKs/MacOSX10.9.sdk/SDKSettings.json" ] && [ "$(pget sdk109 identifier)" = dev.mavergreen.longboat.sdk109 ] \
+  && [ "$(cat "$w/installed")" = "$(lines 'sdk109 20261027.13' 'a 1')" ] \
+  || fail "linux_old_sdk_installs: a released product requiring sdk109 installs, its SDK fetched into sdk109"
+unset MAVERICKS_SDK_URL MAVERICKS_SDK_SHA256 MAVERICKS_SDK_CACHE
+
+fresh; printf '%s\n' 'sdk109 dev.mavergreen.longboat.sdk109 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
+release lb 20261027.13; latest lb 20261027.13; release a 1 sdk109; real; export INSTALL_PRODUCTS_HOST=mac
+printf '%s\n' 'sdk109 lb sdk install 10.9' > "$w/provisioners"
+plan_stdout a@1
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'install lb 20261027.13' 'provision sdk109 via lb sdk install 10.9' 'install a 1')" ] \
+  || fail "mac_old_sdk_name: a Mac still provisions a released product's sdk109 through longboat: $out"
+unset INSTALL_PRODUCTS_HOST
+
 fresh; printf '%s\n' 'sdk-10-9 dev.mavergreen.longboat.sdk-10-9 lbrepo' 'sdk-11-3 dev.mavergreen.sdk-11-3 sdk-11-3repo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
 release lb 20261027.13; latest lb 20261027.13; release sdk-11-3 20261027.13; latest sdk-11-3 20261027.13
 release a 1 sdk-10-9 sdk-11-3; real; export INSTALL_PRODUCTS_HOST=mac

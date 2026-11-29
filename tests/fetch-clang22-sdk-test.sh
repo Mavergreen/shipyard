@@ -67,6 +67,15 @@ out="$(CLANG22_INSTALLED="$inst" CLANG22_HOST=linux sh "$H" "$w/pin")" || fail "
 [ "$out" = "$inst" ] || fail "the installed prefix must be printed, got: $out"
 [ -L "$inst/SDKs" ] && [ "$(readlink "$inst/SDKs")" = ../sdk-10-9/SDKs ] \
   || fail "an installed Linux prefix must link SDKs to the sdk-10-9 product beside it, as its pkg does"
+old="$w/old/usr/local/mavergreen/clang22"
+tools "$old"
+printf '<plist><dict>\n<key>version</key>\n<string>%s</string>\n</dict></plist>\n' "$V" > "$old/mavergreen.plist"
+mkdir -p "$w/old/usr/local/mavergreen/sdk109/SDKs/MacOSX10.9.sdk/usr/include"
+out="$(CLANG22_INSTALLED="$old" CLANG22_HOST=linux sh "$H" "$w/pin" 2> "$w/err")" || fail "an installed prefix beside only an sdk109 product must be used: $(cat "$w/err")"
+[ "$out" = "$old" ] && [ "$(readlink "$old/SDKs")" = ../sdk109/SDKs ] \
+  || fail "an installed prefix beside only an sdk109 product links SDKs to it"
+out="$(CLANG22_INSTALLED="$old" CLANG22_HOST=mac sh "$H" "$w/pin" 2> "$w/err")" && [ "$out" = "$old" ] \
+  || fail "an installed prefix whose SDKs is ../sdk109/SDKs, as an older clang22 pkg ships, must be used: $(cat "$w/err")"
 if [ "$(id -u)" -ne 0 ]; then
   before="$(ls -ilR "$inst")"
   chmod 555 "$inst"

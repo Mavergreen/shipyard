@@ -35,7 +35,7 @@
 #          any other its pkg's usr/local/mavergreen/SHORT payload (fetch_product_pkg.sh), and either way
 #          the pkg's own mavergreen.plist marks it. An archive holding opt/mavergreen/SHORT/mavergreen.plist
 #          supplies that manifest itself, the version and requires included, and its pkg is never
-#          fetched; the archive is cached in ${MAVERGREEN_TAR_CACHE:-$HOME/.cache/mavergreen-tars}/REPO/TAG. An SDK product, shipyard_sdk_short of a pin in sdk-pins.sh,
+#          fetched; the archive is cached in ${MAVERGREEN_TAR_CACHE:-$HOME/.cache/mavergreen-tars}/REPO/TAG. An SDK product, shipyard_sdk_short of a pin in sdk-pins.sh (or its old sdk<digits> name),
 #          is provisioned `via fetch_sdk.sh --arch ARCH` instead of by its provider: the pinned SDK,
 #          with the SDKSettings.json longboat adds, lands in SHORT/SDKs/, marked as longboat's pkg
 #          marks it at the latest release of SHORT's repo. An installed SDK product whose SDK has no
@@ -134,7 +134,9 @@ sdkarch() {
   for _a in x86_64 arm64; do
     _pin="$(shipyard_sdk_pin "$_a")" || continue
     _sd="${_pin##* }"; _sv="${_sd#MacOSX}"; _sv="${_sv%.sdk}"
-    if [ "$(shipyard_sdk_short "$_sv")" = "$1" ]; then
+    _sk_old="sdk$(printf '%s' "$_sv" | tr -d .)"
+    # platform: sdk109/sdk113 install until every released toolchain requires sdk-10-9 (QUEUE #174 step 5 removes this)
+    if [ "$(shipyard_sdk_short "$_sv")" = "$1" ] || [ "$_sk_old" = "$1" ]; then
       _sdir=$_sd; _sver=$_sv; [ "$HOST" != linux ] || _sa=$_a; return 0
     fi
   done

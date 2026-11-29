@@ -25,7 +25,7 @@
 #          mac109) replaces the host's own answer. Whatever the path, the printed prefix holds each SDK
 #          its bin/clang.cfg and bin/clang++.cfg name as -isysroot <CFGDIR>/../SDKs/NAME: an installed
 #          prefix with no SDKs links it to ../SHORT/SDKs, SHORT the SDK product beside it that
-#          shipyard_sdk_short names, as its pkg does; a
+#          shipyard_sdk_short names (or, failing that, its old sdk<digits> name), as its pkg does; a
 #          tree this script unpacked gets fetch_sdk.sh's pin for NAME, through its own bin/setup-sdk
 #          when it ships one, else through its SDKs link or a link in SDKs/. Exit 1 on a failed fetch or
 #          install, an archive SHA256SUMS does not list, or an SDK the prefix cannot be given, 2 on a
@@ -79,9 +79,12 @@ wire_sdk() {
   done
   [ -n "$_ws" ] || die "$1/bin/clang.cfg names SDKs/$2, which no pin in sdk-pins.sh provides"
   _wv="${2#MacOSX}"; _wv="${_wv%.sdk}"; _wprod="$(shipyard_sdk_short "$_wv")"
+  # platform: sdk109/sdk113 install until every released toolchain requires sdk-10-9 (QUEUE #174 step 5 removes this)
+  _wold="sdk$(printf '%s' "$_wv" | tr -d .)"
   case "$1" in
     "$W"/*) : ;;
     *)
+      if [ ! -d "$1/../$_wprod/SDKs/$2" ] && [ -d "$1/../$_wold/SDKs/$2" ]; then _wprod=$_wold; fi
       [ -d "$1/../$_wprod/SDKs/$2" ] \
         || die "$1 has no SDKs/$2, which its clang.cfg names, and no $_wprod product beside it holds one: install $_wprod (install-products.sh $_wprod@TAG)"
       if [ ! -e "$1/SDKs" ] && [ ! -L "$1/SDKs" ]; then

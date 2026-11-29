@@ -2,3 +2,4 @@
 #       The product is set up by running the command, whose first word is the registered product
 #       that provides it, rather than by installing a release pkg.
 sdk-10-9 longboat sdk install 10.9
+sdk109 longboat sdk install 10.9
