@@ -1,0 +1,1 @@
+Release notes no longer list a product's unreleased candidate patches, so patches promoted from a candidate read as added rather than removed.

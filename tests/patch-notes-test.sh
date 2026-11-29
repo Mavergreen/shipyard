@@ -70,4 +70,22 @@ printf '%s\n' "$out" | grep -q 'old.patch' || { echo "FAIL exclude: dropped a no
 # spec: scripts/patch-notes.sh usage -- a baseline git cannot diff against must be fatal, never an empty (= "no changes") answer.
 if sh "$S" no-such-tag >/dev/null 2>&1; then echo "FAIL badprev: must fail"; exit 1; fi
 
+# spec: scripts/patch-notes.sh usage -- candidates/ does not ship: a next upstream's patches there are
+#       not ours, and one promoted into patches/ reads as Added (iTerm2 3.2.9 listed shipped patches as Removed).
+mkdir -p candidates/9.9/patches
+printf 'c1\n' > candidates/9.9/patches/0001-x.patch
+printf 'p\nq\nr\ns\nt\nu\nv\n' > candidates/9.9/patches/0013-y.patch
+git add -A; git commit -qm candidate; git tag 1.0-mavericks.2
+printf 'c1\n' > patches/0001-x.patch
+git rm -q candidates/9.9/patches/0001-x.patch
+git mv candidates/9.9/patches/0013-y.patch patches/0013-y.patch
+git add -A; git commit -qm promote
+out="$(sh "$S" 1.0-mavericks.2)"
+want="$(printf '%s\n' '### Our patches' '' 'Changed since 1.0-mavericks.2:' '' '- Added `patches/0001-x.patch`' '- Added `patches/0013-y.patch`')"
+[ "$out" = "$want" ] || { printf 'FAIL candidates:\n%s\n--- want:\n%s\n' "$out" "$want"; exit 1; }
+printf 'c2\n' > candidates/9.9/patches/0002-z.patch
+git add -A; git commit -qm "candidate only"; git tag 1.0-mavericks.3
+out="$(sh "$S" 1.0-mavericks.3)"
+[ -z "$out" ] || { echo "FAIL candidates-only: expected nothing, got '$out'"; exit 1; }
+
 echo "PASS: patch-notes"
