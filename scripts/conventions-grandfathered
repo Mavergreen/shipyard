@@ -78,7 +78,6 @@ standalone codex-cli codex-cli
 standalone ed25519 ed25519
 standalone fd fd
 standalone icu icu
-standalone iterm2 iterm2
 standalone jdk-25 jdk25
 standalone longboat longboat
 standalone longboat sdk10-9
