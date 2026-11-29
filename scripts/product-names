@@ -32,6 +32,7 @@ sdl3 dev.mavergreen.sdl3 sdl3
 prospero dev.mavergreen.prospero prospero
 longboat dev.mavergreen.longboat longboat
 sdk109 dev.mavergreen.longboat.sdk109 longboat
+sdk10-9 dev.mavergreen.longboat.sdk10-9 longboat
 fd dev.mavergreen.fd fd
 rg dev.mavergreen.rg rg
 gh dev.mavergreen.gh gh
@@ -41,7 +42,8 @@ python315 dev.mavergreen.python.python315 python-315
 make dev.mavergreen.make make
 ninja dev.mavergreen.ninja ninja
 sdk113 dev.mavergreen.longboat.sdk113 longboat
-sdk261 dev.mavergreen.longboat.sdk261 longboat
+sdk11-3 dev.mavergreen.longboat.sdk11-3 longboat
+sdk26-1 dev.mavergreen.longboat.sdk26-1 longboat
 cmake dev.mavergreen.cmake cmake
 stevedore dev.mavergreen.stevedore stevedore
 jdk25 dev.mavergreen.jdk.jdk25 jdk-25

@@ -1,7 +1,10 @@
 # platform: host-agnostic
-#   usage: . sdk-pins.sh     (sourced; defines the seven functions below)
+#   usage: . sdk-pins.sh     (sourced; defines the eight functions below)
 #          shipyard_sdk_versions                              every fetchable SDK version, one per line
 #          shipyard_sdk_pin_version <version>                 "<url> <sha256> <tarball> <sdk-dir>"; 1 if unknown
+#          shipyard_sdk_short <version>                       the SDK product's short name: sdk, then the version
+#                                                             with dots as hyphens, lowercased (10.4u -> sdk10-4u);
+#                                                             1 and nothing printed unless [0-9]+(.[0-9]+)*[a-zA-Z]?
 #          shipyard_sdk_pin <arch>                            <arch>'s build-target pin, same shape; 1 if unknown
 #          shipyard_sdk_floor <arch>                          the minos an <arch> slice records; 1 if unknown
 #          shipyard_sdk_settings_json <arch>                  the SDKSettings.json fetch_sdk.sh puts in the SDK sibling; 1 if none
@@ -12,6 +15,15 @@
 #       check-artifact-conformance.sh all source it, so the three cannot disagree.
 
 shipyard_sdk_versions() { printf '%s\n' 10.9 11.3 26.1; }
+
+shipyard_sdk_short() {
+  case "$1" in
+    *[a-zA-Z]) _sk_num="${1%?}"; _sk_suf="${1#"$_sk_num"}" ;;
+    *) _sk_num="$1"; _sk_suf="" ;;
+  esac
+  case "$_sk_num" in ''|.*|*.|*..*|*[!0-9.]*) return 1 ;; esac
+  printf 'sdk%s%s\n' "$(printf '%s' "$_sk_num" | tr . -)" "$(printf '%s' "$_sk_suf" | tr 'A-Z' 'a-z')"
+}
 
 # spec: MavericksSDKMetadata.cmake and MavericksHostTools.cmake read the "<arch>) echo" lines as text.
 shipyard_sdk_pin() {

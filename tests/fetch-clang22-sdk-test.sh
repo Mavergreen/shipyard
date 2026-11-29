@@ -62,11 +62,11 @@ out="$(MAVERICKS_SDK_CACHE="$w/sdkcache2" MAVERGREEN_CLANG22_CACHE="$w/c1" CLANG
 inst="$w/root/usr/local/mavergreen/clang22"
 tools "$inst"
 printf '<plist><dict>\n<key>version</key>\n<string>%s</string>\n</dict></plist>\n' "$V" > "$inst/mavergreen.plist"
-mkdir -p "$w/root/usr/local/mavergreen/sdk109/SDKs/MacOSX10.9.sdk/usr/include"
+mkdir -p "$w/root/usr/local/mavergreen/sdk10-9/SDKs/MacOSX10.9.sdk/usr/include"
 out="$(CLANG22_INSTALLED="$inst" CLANG22_HOST=linux sh "$H" "$w/pin")" || fail "an installed prefix must be used"
 [ "$out" = "$inst" ] || fail "the installed prefix must be printed, got: $out"
-[ -L "$inst/SDKs" ] && [ "$(readlink "$inst/SDKs")" = ../sdk109/SDKs ] \
-  || fail "an installed Linux prefix must link SDKs to the sdk109 product beside it, as its pkg does"
+[ -L "$inst/SDKs" ] && [ "$(readlink "$inst/SDKs")" = ../sdk10-9/SDKs ] \
+  || fail "an installed Linux prefix must link SDKs to the sdk10-9 product beside it, as its pkg does"
 if [ "$(id -u)" -ne 0 ]; then
   before="$(ls -ilR "$inst")"
   chmod 555 "$inst"
@@ -79,7 +79,7 @@ if SD="$(sh "$here/../scripts/fetch_stevedore.sh" 2>/dev/null)"; then
   export STEVEDORE="$SD"
   CROSS="$w/stage/root/usr/local/mavergreen/clang22-cross"
   tools "$CROSS"
-  ln -s ../sdk109/SDKs "$CROSS/SDKs"
+  ln -s ../sdk10-9/SDKs "$CROSS/SDKs"
   sh "$here/../scripts/render-manifest.sh" --stage "$w/stage/root" --product clang22-cross --name clang22-cross --version "$V" > /dev/null 2>&1 \
     || fail "the Mac pkg fixture's manifest must render"
   SOURCE_DATE_EPOCH=1700000000 sh "$here/../scripts/build_component_pkg.sh" --root "$w/stage/root" --identifier dev.mavergreen.clang.clang22-cross \
@@ -96,7 +96,7 @@ if SD="$(sh "$here/../scripts/fetch_stevedore.sh" 2>/dev/null)"; then
   out="$(MAVERGREEN_PKG_CACHE="$w/pkgs" MAVERGREEN_CLANG22_CACHE="$w/mc" CLANG22_INSTALLED="$w/absent" CLANG22_HOST=mac sh "$H" "$w/pin" 2> "$w/err")" \
     || fail "the Mac pkg fetch must succeed: $(cat "$w/err")"
   [ "$out" = "$w/mc/$V/clang22-cross" ] || fail "the Mac per-user cache prefix must be printed, got: $out"
-  [ -L "$out/SDKs" ] && [ "$(readlink "$out/SDKs")" = ../sdk109/SDKs ] || fail "the pkg's own SDKs link must stay as it shipped"
+  [ -L "$out/SDKs" ] && [ "$(readlink "$out/SDKs")" = ../sdk10-9/SDKs ] || fail "the pkg's own SDKs link must stay as it shipped"
   [ -d "$out/SDKs/MacOSX10.9.sdk/usr/include" ] || fail "the Mac per-user cache prefix must hold SDKs/MacOSX10.9.sdk through its SDKs link"
   [ "$(real "$out/SDKs/MacOSX10.9.sdk")" = "$(real "$SDK")" ] || fail "the Mac per-user cache's SDK must be fetch_sdk.sh's pinned SDK"
 
@@ -112,23 +112,23 @@ fi
 bare="$w/bare/usr/local/mavergreen/clang22-cross"
 tools "$bare"
 printf '<plist><dict>\n<key>version</key>\n<string>%s</string>\n</dict></plist>\n' "$V" > "$bare/mavergreen.plist"
-ln -s ../sdk109/SDKs "$bare/SDKs"
+ln -s ../sdk10-9/SDKs "$bare/SDKs"
 if CLANG22_INSTALLED="$bare" CLANG22_HOST=mac sh "$H" "$w/pin" > "$w/out" 2> "$w/err"; then
-  fail "an installed prefix whose sdk109 product is absent must fail, not be handed back without its SDK"
+  fail "an installed prefix whose sdk10-9 product is absent must fail, not be handed back without its SDK"
 fi
-grep -q "fetch_clang22: $bare.*MacOSX10.9.sdk.*sdk109" "$w/err" || fail "the failure must name the prefix, the SDK and sdk109, got: $(cat "$w/err")"
-[ ! -e "$w/bare/usr/local/mavergreen/sdk109" ] || fail "an installed prefix's sdk109 product must not be made up"
-grep -q 'no sdk109 product beside it' "$w/err" || fail "a missing sdk109 must be named as missing, got: $(cat "$w/err")"
+grep -q "fetch_clang22: $bare.*MacOSX10.9.sdk.*sdk10-9" "$w/err" || fail "the failure must name the prefix, the SDK and sdk10-9, got: $(cat "$w/err")"
+[ ! -e "$w/bare/usr/local/mavergreen/sdk10-9" ] || fail "an installed prefix's sdk10-9 product must not be made up"
+grep -q 'no sdk10-9 product beside it' "$w/err" || fail "a missing sdk10-9 must be named as missing, got: $(cat "$w/err")"
 if [ "$(id -u)" -ne 0 ]; then
   ro="$w/ro/usr/local/mavergreen/clang22"
   tools "$ro"
   printf '<plist><dict>\n<key>version</key>\n<string>%s</string>\n</dict></plist>\n' "$V" > "$ro/mavergreen.plist"
-  mkdir -p "$w/ro/usr/local/mavergreen/sdk109/SDKs/MacOSX10.9.sdk"
+  mkdir -p "$w/ro/usr/local/mavergreen/sdk10-9/SDKs/MacOSX10.9.sdk"
   chmod 555 "$ro"
   if CLANG22_INSTALLED="$ro" CLANG22_HOST=linux sh "$H" "$w/pin" > "$w/out" 2> "$w/err"; then chmod 755 "$ro"; fail "an unwritable prefix with no SDKs must fail"; fi
   chmod 755 "$ro"
-  grep -q "fetch_clang22: $ro.*cannot be written" "$w/err" && ! grep -q 'no sdk109 product' "$w/err" \
-    || fail "an unwritable prefix must be named as unwritable, not as missing sdk109, got: $(cat "$w/err")"
+  grep -q "fetch_clang22: $ro.*cannot be written" "$w/err" && ! grep -q 'no sdk10-9 product' "$w/err" \
+    || fail "an unwritable prefix must be named as unwritable, not as missing sdk10-9, got: $(cat "$w/err")"
 fi
 
 plain="$w/plain/usr/local/mavergreen/clang22"

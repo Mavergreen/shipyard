@@ -24,7 +24,8 @@
 #          and kept, so a CI cache of that directory skips the download. CLANG22_HOST (linux, mac or
 #          mac109) replaces the host's own answer. Whatever the path, the printed prefix holds each SDK
 #          its bin/clang.cfg and bin/clang++.cfg name as -isysroot <CFGDIR>/../SDKs/NAME: an installed
-#          prefix with no SDKs links it to ../sdkNNN/SDKs, the SDK product beside it, as its pkg does; a
+#          prefix with no SDKs links it to ../SHORT/SDKs, SHORT the SDK product beside it that
+#          shipyard_sdk_short names, as its pkg does; a
 #          tree this script unpacked gets fetch_sdk.sh's pin for NAME, through its own bin/setup-sdk
 #          when it ships one, else through its SDKs link or a link in SDKs/. Exit 1 on a failed fetch or
 #          install, an archive SHA256SUMS does not list, or an SDK the prefix cannot be given, 2 on a
@@ -77,7 +78,7 @@ wire_sdk() {
     [ "${_wp##* }" != "$2" ] || { _ws=$_wa; break; }
   done
   [ -n "$_ws" ] || die "$1/bin/clang.cfg names SDKs/$2, which no pin in sdk-pins.sh provides"
-  _wv="${2#MacOSX}"; _wv="${_wv%.sdk}"; _wprod="sdk$(printf '%s' "$_wv" | tr -d .)"
+  _wv="${2#MacOSX}"; _wv="${_wv%.sdk}"; _wprod="$(shipyard_sdk_short "$_wv")"
   case "$1" in
     "$W"/*) : ;;
     *)

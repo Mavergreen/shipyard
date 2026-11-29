@@ -81,8 +81,8 @@ standalone icu icu
 standalone iterm2 iterm2
 standalone jdk-25 jdk25
 standalone longboat longboat
-standalone longboat sdk109
-standalone longboat sdk113
+standalone longboat sdk10-9
+standalone longboat sdk11-3
 standalone magic-trackpad2 trackpad2
 standalone make make
 standalone ninja ninja

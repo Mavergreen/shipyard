@@ -56,6 +56,23 @@ if shipyard_sdk_pin_version 10.8 >/dev/null; then echo "FAIL: 10.8 has no pin"; 
 no  x86_64 EXECUTE 10.9 26.1      # a fetch-only SDK is no arch's build target
 no  arm64 EXECUTE 11.0 26.1
 
+short() { [ "$(shipyard_sdk_short "$1")" = "$2" ] || { echo "FAIL: short name of $1 must be $2, got: $(shipyard_sdk_short "$1" 2>&1)"; exit 1; }; }
+noshort() {
+  if out="$(shipyard_sdk_short "$1")"; then echo "FAIL: [$1] must have no short name, got: $out"; exit 1; fi
+  [ -z "$out" ] || { echo "FAIL: a refused [$1] must print nothing, got: $out"; exit 1; }
+}
+short 10.9 sdk10-9
+short 11.3 sdk11-3
+short 26.1 sdk26-1
+short 10.15 sdk10-15
+short 10.1.5 sdk10-1-5
+short 10.4u sdk10-4u
+short 10.4U sdk10-4u
+short 27 sdk27
+for v in '' . .10.9 10.9. 10..9 '10 9' ' 10.9' '10.9 ' 10.9uu 10.9- u 10_9 1x.9 10.9/ 'sdk10.9' '10.9
+'; do noshort "$v"; done
+for v in $(shipyard_sdk_versions); do shipyard_sdk_short "$v" >/dev/null || { echo "FAIL: listed version $v has no short name"; exit 1; }; done
+
 shipyard_sdk_exempt_sha256 4ea4718635b69a7746078674aba2af31249d20e3155010bd06f1e9d5487c94b2 || { echo "FAIL: Sparkle fileop is exempt"; exit 1; }
 if shipyard_sdk_exempt_sha256 0000000000000000000000000000000000000000000000000000000000000000; then echo "FAIL: arbitrary bytes are not exempt"; exit 1; fi
 if shipyard_sdk_exempt_sha256 ''; then echo "FAIL: an empty digest is not exempt"; exit 1; fi
