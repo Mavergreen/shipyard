@@ -3064,9 +3064,8 @@ default target 10.9 x86_64".
 
 Require what you use, at the version that has it. The 10.9 SDK is installed once, by
 `sudo longboat sdk install 10.9`, as the product `sdk10-9`, and each toolchain's `SDKs` links to
-`../sdk10-9/SDKs` instead of shipping a copy. So clang-22's toolchains require `sdk10-9`. A product
-that reads the installed SDK's `SDKSettings.json` requires `sdk10-9>=20261024.3`, the first Longboat
-to write it; an `sdk10-9` from an older Longboat gets `sudo longboat sdk install 10.9` again. The old
+`../sdk10-9/SDKs` instead of shipping a copy. So clang-22's toolchains require `sdk10-9`, with no floor: every
+Longboat that installs `sdk10-9` (20261129.1 on) writes its `SDKSettings.json`. The old
 `sdk109` and `sdk113` stay installable and uninstallable, and an installed toolchain's `../sdk109/SDKs`
 still resolves, until every released toolchain requires `sdk10-9`. A `--requires`
 binds every repo whose CI installs that pkg, too: a 10.9 test that installs a toolchain first
