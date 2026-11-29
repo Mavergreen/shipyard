@@ -81,3 +81,5 @@ alacritty dev.mavergreen.alacritty alacritty
 linuxfs dev.mavergreen.linuxfs linuxfs
 dmg-codecs dev.mavergreen.dmg-codecs dmg-codecs
 vintagefs dev.mavergreen.vintagefs vintagefs
+xcode6-2 dev.mavergreen.longboat.xcode6-2 longboat
+clt6-2 dev.mavergreen.longboat.clt6-2 longboat
