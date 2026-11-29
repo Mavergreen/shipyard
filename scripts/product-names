@@ -43,6 +43,14 @@ make dev.mavergreen.make make
 ninja dev.mavergreen.ninja ninja
 sdk113 dev.mavergreen.longboat.sdk113 longboat
 sdk11-3 dev.mavergreen.longboat.sdk11-3 longboat
+sdk10-1-5 dev.mavergreen.longboat.sdk10-1-5 longboat
+sdk10-2-8 dev.mavergreen.longboat.sdk10-2-8 longboat
+sdk10-3-9 dev.mavergreen.longboat.sdk10-3-9 longboat
+sdk10-4u dev.mavergreen.longboat.sdk10-4u longboat
+sdk10-5 dev.mavergreen.longboat.sdk10-5 longboat
+sdk10-6 dev.mavergreen.longboat.sdk10-6 longboat
+sdk10-7 dev.mavergreen.longboat.sdk10-7 longboat
+sdk10-8 dev.mavergreen.longboat.sdk10-8 longboat
 sdk10-10 dev.mavergreen.longboat.sdk10-10 longboat
 sdk10-11 dev.mavergreen.longboat.sdk10-11 longboat
 sdk10-12 dev.mavergreen.longboat.sdk10-12 longboat

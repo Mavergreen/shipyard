@@ -14,7 +14,7 @@
 #       the pins and the per-arch rule live; fetch_sdk.sh, assert_binary_compatible.sh and
 #       check-artifact-conformance.sh all source it, so the three cannot disagree.
 
-shipyard_sdk_versions() { printf '%s\n' 10.9 10.10 10.11 10.12 10.13 10.14 10.15 11.1 11.3 12.0 12.1 12.3 13.0 13.1 13.3 \
+shipyard_sdk_versions() { printf '%s\n' 10.1.5 10.2.8 10.3.9 10.4u 10.5 10.6 10.7 10.8 10.9 10.10 10.11 10.12 10.13 10.14 10.15 11.1 11.3 12.0 12.1 12.3 13.0 13.1 13.3 \
   14.0 14.2 14.4 14.5 15.0 15.1 15.2 15.4 15.5 26.0 26.1; }
 
 shipyard_sdk_short() {
@@ -40,6 +40,22 @@ shipyard_sdk_pin() {
 
 shipyard_sdk_pin_version() {
   case "$1" in
+    # platform: alexey-lysiuk; the sha256 is recorded on download; every file matches Apple's Xcode 1.0 CD (7B85).
+    10.1.5) echo "https://github.com/alexey-lysiuk/macos-sdk/releases/download/10.1.5/MacOSX10.1.5.tar.bz2 ca8234946c84223c3ba48825ff8059633d4d3380715c22f1de90bbf698413b75 MacOSX10.1.5.tar.bz2 MacOSX10.1.5.sdk" ;;
+    # platform: alexey-lysiuk; the sha256 is recorded on download; every file matches Apple's Xcode 2.5 DVD.
+    10.2.8) echo "https://github.com/alexey-lysiuk/macos-sdk/releases/download/10.2.8/MacOSX10.2.8.tar.bz2 632ba763412f8b26d596e6b9c35a50027360536bcb4aabe8d50879ee1a8749f1 MacOSX10.2.8.tar.bz2 MacOSX10.2.8.sdk" ;;
+    # platform: alexey-lysiuk; the sha256 is recorded on download; every file matches Apple's Xcode 3.1.4 (7W98), except four AppleDouble ._ resource-fork files of CFM stubs.
+    10.3.9) echo "https://github.com/alexey-lysiuk/macos-sdk/releases/download/10.3.9/MacOSX10.3.9.tar.bz2 7a626f3005e1ec56bb6a5295139186ce978c29b6824c36ee22d845343eac3bda MacOSX10.3.9.tar.bz2 MacOSX10.3.9.sdk" ;;
+    # platform: alexey-lysiuk; the sha256 is recorded on download; every file matches Apple's Xcode 3.2.1 and 3.2.6 (10.4.11), except four AppleDouble ._ files.
+    10.4u) echo "https://github.com/alexey-lysiuk/macos-sdk/releases/download/10.4u/MacOSX10.4u.tar.bz2 592721c6e3490f4216221794f3d79f0bfc0f7e2ef72020eaeddd3610bcba4ee1 MacOSX10.4u.tar.bz2 MacOSX10.4u.sdk" ;;
+    # platform: alexey-lysiuk; the sha256 is recorded on download; every file matches Apple's Xcode 3.2.6 (10.5.8 9L31a).
+    10.5) echo "https://github.com/alexey-lysiuk/macos-sdk/releases/download/10.5/MacOSX10.5.tar.bz2 4dd02a43626d6552cae69664e776bede7bafbe0707ba8a0ce39a1e046f42d65e MacOSX10.5.tar.bz2 MacOSX10.5.sdk" ;;
+    # platform: alexey-lysiuk; the sha256 is recorded on download; every file matches Apple's Xcode 4.3 (10.6.8 10K549).
+    10.6) echo "https://github.com/alexey-lysiuk/macos-sdk/releases/download/10.6/MacOSX10.6.tar.bz2 d21434680b451b86aaaa9c1e56a0ce5f6da30256d3b872574dfe9055e9634a5c MacOSX10.6.tar.bz2 MacOSX10.6.sdk" ;;
+    # platform: alexey-lysiuk; the sha256 is recorded on download; every file matches Apple's Xcode 4.4.1 and 4.6.3 (10.7.4 11E52).
+    10.7) echo "https://github.com/alexey-lysiuk/macos-sdk/releases/download/10.7/MacOSX10.7.tar.bz2 2ad189eac14c6e2096be2e17475203b16f60b3fdb946d493d902c7bb064e79d3 MacOSX10.7.tar.bz2 MacOSX10.7.sdk" ;;
+    # platform: alexey-lysiuk; the sha256 is recorded on download; every file matches Apple's Xcode 5.0.2 (10.8.5 12F37).
+    10.8) echo "https://github.com/alexey-lysiuk/macos-sdk/releases/download/10.8/MacOSX10.8.tar.bz2 dbae2a96e163826851f7af8cd4a6ad501fb614011cdf7b80304cd5da8c84cd79 MacOSX10.8.tar.bz2 MacOSX10.8.sdk" ;;
     10.9) shipyard_sdk_pin x86_64 ;;
     # platform: every version but 10.9 and 11.3 is fetch-only, no arch's build target; each sha256 is the one its
     #           joseluisq/macosx-sdks release's sha256sum.txt publishes.

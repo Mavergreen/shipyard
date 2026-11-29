@@ -43,7 +43,7 @@ if shipyard_sdk_pin i386 >/dev/null; then echo "FAIL: i386 has no pin"; exit 1; 
 if shipyard_sdk_settings_json arm64 >/dev/null; then echo "FAIL: the 11.3 SDK ships its own SDKSettings.json"; exit 1; fi
 if shipyard_sdk_settings_json i386 >/dev/null; then echo "FAIL: i386 has no pin"; exit 1; fi
 
-[ "$(shipyard_sdk_versions | tr '\n' ' ')" = "10.9 10.10 10.11 10.12 10.13 10.14 10.15 11.1 11.3 12.0 12.1 12.3 13.0 13.1 13.3 14.0 14.2 14.4 14.5 15.0 15.1 15.2 15.4 15.5 26.0 26.1 " ] \
+[ "$(shipyard_sdk_versions | tr '\n' ' ')" = "10.1.5 10.2.8 10.3.9 10.4u 10.5 10.6 10.7 10.8 10.9 10.10 10.11 10.12 10.13 10.14 10.15 11.1 11.3 12.0 12.1 12.3 13.0 13.1 13.3 14.0 14.2 14.4 14.5 15.0 15.1 15.2 15.4 15.5 26.0 26.1 " ] \
   || { echo "FAIL: versions: $(shipyard_sdk_versions)"; exit 1; }
 for v in $(shipyard_sdk_versions); do
   pin="$(shipyard_sdk_pin_version "$v")" || { echo "FAIL: listed version $v has no pin"; exit 1; }
@@ -67,10 +67,15 @@ set -- $(shipyard_sdk_pin_version 26.0)
 [ "$2" = 07ccaa2891454713c3a230dd87283f76124193309d9a7617ebee45354c9302d2 ] && [ "$4" = MacOSX26.0.sdk ] || { echo "FAIL: 26.0 pin: $*"; exit 1; }
 [ "$(shipyard_sdk_pin x86_64)" = "$(shipyard_sdk_pin_version 10.9)" ] || { echo "FAIL: x86_64 pin is not 10.9's"; exit 1; }
 [ "$(shipyard_sdk_pin arm64)" = "$(shipyard_sdk_pin_version 11.3)" ] || { echo "FAIL: arm64 pin is not 11.3's"; exit 1; }
+set -- $(shipyard_sdk_pin_version 10.6)
+[ "$*" = "https://github.com/alexey-lysiuk/macos-sdk/releases/download/10.6/MacOSX10.6.tar.bz2 d21434680b451b86aaaa9c1e56a0ce5f6da30256d3b872574dfe9055e9634a5c MacOSX10.6.tar.bz2 MacOSX10.6.sdk" ] \
+  || { echo "FAIL: 10.6 pin: $*"; exit 1; }
+set -- $(shipyard_sdk_pin_version 10.4u)
+[ "$2" = 592721c6e3490f4216221794f3d79f0bfc0f7e2ef72020eaeddd3610bcba4ee1 ] && [ "$4" = MacOSX10.4u.sdk ] || { echo "FAIL: 10.4u pin: $*"; exit 1; }
 set -- $(shipyard_sdk_pin_version 26.1)
 [ "$2" = beee7212d265a6d2867d0236cc069314b38d5fb3486a6515734e76fa210c784c ] || { echo "FAIL: 26.1 pin sha: $2"; exit 1; }
 [ "$4" = MacOSX26.1.sdk ] || { echo "FAIL: 26.1 sdk dir: $4"; exit 1; }
-if shipyard_sdk_pin_version 10.8 >/dev/null; then echo "FAIL: 10.8 has no pin"; exit 1; fi
+if shipyard_sdk_pin_version 10.0 >/dev/null; then echo "FAIL: 10.0 has no pin"; exit 1; fi
 no  x86_64 EXECUTE 10.9 26.1      # a fetch-only SDK is no arch's build target
 no  arm64 EXECUTE 11.0 26.1
 

@@ -108,7 +108,7 @@ out="$(MAVERICKS_SDK_CACHE="$w/c11" MAVERICKS_SDK_URL="file://$t261" MAVERICKS_S
 out="$(MAVERICKS_SDK_CACHE="$w/c12" MAVERICKS_SDK_URL="file://$t109" MAVERICKS_SDK_SHA256="$s109" sh "$S" --version 10.9)" \
   || { echo "FAIL: --version 10.9 must succeed"; exit 1; }
 [ "$out" = "$w/c12/MacOSX10.9.sdk" ] || { echo "FAIL: --version 10.9 must print the 10.9 SDK dir, got: $out"; exit 1; }
-rc=0; sh "$S" --version 10.8 >/dev/null 2>&1 || rc=$?
+rc=0; sh "$S" --version 10.0 >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL: an unpinned version is a usage error (2), got $rc"; exit 1; }
 rc=0; MAVERICKS_SDK_SETTINGS_JSON=1 sh "$S" --version 10.9 >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL: MAVERICKS_SDK_SETTINGS_JSON=1 with --version is a usage error (2), got $rc"; exit 1; }
