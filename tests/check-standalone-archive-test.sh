@@ -92,7 +92,7 @@ plist() {  # $1 = file, then each require
     printf '</dict>\n</plist>\n'; } > "$_f"
 }
 P="$w/mavergreen.plist"
-plist "$P" clang22 'sdk10-9>=1.0'
+plist "$P" clang22 'sdk-10-9>=1.0'
 with() {  # $1 = expected exit, $2 = label, $3 = phrase (or -)
   rc=0; sh "$C" --plist "$P" "$A" > "$w/out" 2>&1 || rc=$?
   [ "$rc" -eq "$1" ] || fail "$2: --plist: exit $rc, want $1: $(cat "$w/out")"
@@ -101,12 +101,12 @@ with() {  # $1 = expected exit, $2 = label, $3 = phrase (or -)
 go() {  # $1 = the extra path the wrapper names (or -)
   fresh go126-1.26.5; G="$w/t/go126-1.26.5"
   { printf '#!/bin/sh\nCC=/usr/local/mavergreen/clang22/bin/clang\n'
-    printf 'SDKROOT=/usr/local/mavergreen/sdk10-9/SDKs/MacOSX10.9.sdk\n'
+    printf 'SDKROOT=/usr/local/mavergreen/sdk-10-9/SDKs/MacOSX10.9.sdk\n'
     [ "$1" = - ] || printf 'X=%s\n' "$1"
     printf 'exec "$(dirname "$0")/../libexec/go" "$@"\n'; } > "$G/bin/tool"
 }
 go -; mk go126-1.26.5-macos-x86_64.tar.gz
-with 0 "a wrapper naming its declared requires" "requires clang22 sdk10-9"
+with 0 "a wrapper naming its declared requires" "requires clang22 sdk-10-9"
 fails "a wrapper naming requires, without --plist" "bin/tool is a script naming /usr/local/mavergreen"
 go /usr/local/mavergreen/go126/lib/x; mk go126-1.26.5-macos-x86_64.tar.gz
 with 1 "a wrapper naming its own prefix" "bin/tool names /usr/local/mavergreen/go126.*self-reference (relocation bug)"
@@ -133,10 +133,10 @@ rc=0; sh "$C" --plist > /dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || fail "--plis
 go /usr/local/mavergreen/b/bin/b; mk go126-1.26.5-macos-x86_64.tar.gz
 plist "$P"; with 1 "a wrapper naming a product only a host arch requires, undeclared" "bin/tool names /usr/local/mavergreen/b.*undeclared dependency"
 { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n  <key>product</key>\n  <string>go126</string>\n'
-  printf '  <key>requires</key>\n  <array>\n    <string>clang22</string>\n    <string>sdk10-9</string>\n  </array>\n'
+  printf '  <key>requires</key>\n  <array>\n    <string>clang22</string>\n    <string>sdk-10-9</string>\n  </array>\n'
   printf '  <key>requires-on-host</key>\n  <array>\n    <string>x86_64:b</string>\n  </array>\n</dict>\n</plist>\n'; } > "$P"
-with 0 "a wrapper naming a requires-on-host product" "requires clang22 sdk10-9 b"
-plist "$P" clang22 'sdk10-9>=1.0'
+with 0 "a wrapper naming a requires-on-host product" "requires clang22 sdk-10-9 b"
+plist "$P" clang22 'sdk-10-9>=1.0'
 echo "ok: --plist: scripts and text files may name declared requires, never the product itself"
 
 repo() {  # $1 = directory, then each deviation line

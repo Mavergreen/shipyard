@@ -61,14 +61,14 @@ noshort() {
   if out="$(shipyard_sdk_short "$1")"; then echo "FAIL: [$1] must have no short name, got: $out"; exit 1; fi
   [ -z "$out" ] || { echo "FAIL: a refused [$1] must print nothing, got: $out"; exit 1; }
 }
-short 10.9 sdk10-9
-short 11.3 sdk11-3
-short 26.1 sdk26-1
-short 10.15 sdk10-15
-short 10.1.5 sdk10-1-5
-short 10.4u sdk10-4u
-short 10.4U sdk10-4u
-short 27 sdk27
+short 10.9 sdk-10-9
+short 11.3 sdk-11-3
+short 26.1 sdk-26-1
+short 10.15 sdk-10-15
+short 10.1.5 sdk-10-1-5
+short 10.4u sdk-10-4u
+short 10.4U sdk-10-4u
+short 27 sdk-27
 for v in '' . .10.9 10.9. 10..9 '10 9' ' 10.9' '10.9 ' 10.9uu 10.9- u 10_9 1x.9 10.9/ 'sdk10.9' '10.9
 '; do noshort "$v"; done
 for v in $(shipyard_sdk_versions); do shipyard_sdk_short "$v" >/dev/null || { echo "FAIL: listed version $v has no short name"; exit 1; }; done

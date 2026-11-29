@@ -519,13 +519,13 @@ done
 
 SCRR="$w/scr-porthole-rec"
 sh "$S" --stage "$stp" --product porthole --name Porthole --version 1 --scripts-out "$SCRR" \
-  --requires 'longboat>=20261019.1' --requires sdk10-9 \
+  --requires 'longboat>=20261019.1' --requires sdk-10-9 \
   || fail "staging porthole with a minimum and a bare requirement must succeed"
 MP="$stp/usr/local/mavergreen/porthole/mavergreen.plist"
-[ "$("$SD" plist get "$MP" requires:0)" = 'longboat>=20261019.1' ] && [ "$("$SD" plist get "$MP" requires:1)" = sdk10-9 ] \
+[ "$("$SD" plist get "$MP" requires:0)" = 'longboat>=20261019.1' ] && [ "$("$SD" plist get "$MP" requires:1)" = sdk-10-9 ] \
   || fail "stage_product records each --requires in the manifest, in order, as given"
 "$SD" plist get "$MP" requires:2 >/dev/null 2>&1 && fail "the manifest's requires has only the entries given"
-grep -q 'longboat' "$SCRR/preinstall" && grep -q 'sdk10-9' "$SCRR/preinstall" \
+grep -q 'longboat' "$SCRR/preinstall" && grep -q 'sdk-10-9' "$SCRR/preinstall" \
   || fail "recording requires in the manifest leaves the preinstall checking them"
 SCRM2="$w/scr-porthole-min2"
 sh "$S" --stage "$stp" --product porthole --name Porthole --version 1 --scripts-out "$SCRM2" \

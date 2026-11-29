@@ -22,11 +22,11 @@ vol() {  # $1 = volume; products named after it are installed, with an old tree 
   for p in "$@"; do mkdir -p "$shift_v/usr/local/mavergreen/$p"; : > "$shift_v/usr/local/mavergreen/$p/mavergreen.plist"; done
 }
 
-stage "$w/scr" --requires sdk10-9 --requires-on-host x86_64:swift-runtime || fail "staging with --requires-on-host must succeed"
+stage "$w/scr" --requires sdk-10-9 --requires-on-host x86_64:swift-runtime || fail "staging with --requires-on-host must succeed"
 sh -n "$w/scr/preinstall" || fail "the generated preinstall must be valid sh"
 
 test_x86_64_host_missing_runtime_refuses() {
-  stub 'exit 1'; V="$w/v1"; vol "$V" sdk10-9
+  stub 'exit 1'; V="$w/v1"; vol "$V" sdk-10-9
   rc=0; sh "$w/scr/preinstall" /x.pkg "$V/" "$V/" 2>"$w/err" || rc=$?
   [ "$rc" -eq 1 ] || fail "a missing swift-runtime on an x86_64 host must exit 1, got $rc"
   grep -q swift-runtime "$w/err" || fail "the refusal names swift-runtime: $(cat "$w/err")"
@@ -42,18 +42,18 @@ test_arm64_host_skips_it() {
     || fail "the swift-runtime check must come after the guard"
 }
 test_non_root_volume_enforces_on_arm64() {
-  stub 'echo 1'; V="$w/v3"; vol "$V" sdk10-9
+  stub 'echo 1'; V="$w/v3"; vol "$V" sdk-10-9
   rc=0; sh "$w/scr/preinstall" /x.pkg "$V/" "$V/" 2>"$w/err" || rc=$?
   [ "$rc" -eq 1 ] || fail "an x86_64 requirement is enforced on a non-/ volume even on an arm64 host, got $rc"
   grep -q swift-runtime "$w/err" || fail "the refusal names swift-runtime: $(cat "$w/err")"
-  V="$w/v3b"; vol "$V" sdk10-9 swift-runtime
+  V="$w/v3b"; vol "$V" sdk-10-9 swift-runtime
   sh "$w/scr/preinstall" /x.pkg "$V/" "$V/" 2>"$w/err" || fail "with swift-runtime installed the preinstall proceeds: $(cat "$w/err")"
 }
 test_both_unmet_reported() {
   stub 'exit 1'; V="$w/v4"; vol "$V"
   rc=0; sh "$w/scr/preinstall" /x.pkg "$V/" "$V/" 2>"$w/err" || rc=$?
   [ "$rc" -eq 1 ] || fail "two unmet requirements must exit 1, got $rc"
-  grep -q 'needs sdk10-9' "$w/err" && grep -q 'needs swift-runtime' "$w/err" \
+  grep -q 'needs sdk-10-9' "$w/err" && grep -q 'needs swift-runtime' "$w/err" \
     || fail "both unmet requirements are reported: $(cat "$w/err")"
 }
 test_versioned_form() {
@@ -74,14 +74,14 @@ test_refusals() {
     [ "$rc" -eq 2 ] || fail "staging with $* must exit 2, got $rc"
     grep -q -- "$_want" "$w/err" || fail "staging with $* must say '$_want': $(cat "$w/err")"
   }
-  _r 'names no arch x86_64 or arm64' --requires-on-host ppc:sdk10-9
+  _r 'names no arch x86_64 or arm64' --requires-on-host ppc:sdk-10-9
   _r 'cannot require itself' --requires-on-host x86_64:swift-toolchain
   _r 'not in shipyard' --requires-on-host x86_64:nosuch
-  _r 'both --requires and --requires-on-host' --requires sdk10-9 --requires-on-host x86_64:sdk10-9
-  _r 'both --requires and --requires-on-host' --requires sdk10-9 --requires-on-host 'x86_64:sdk10-9>=1'
-  _r 'both --requires and --requires-on-host' --requires 'sdk10-9>=2' --requires-on-host 'x86_64:sdk10-9>=1'
-  _r 'both --requires and --requires-on-host' --requires 'sdk10-9>=2' --requires-on-host x86_64:sdk10-9
-  _r 'not an orderable version' --requires-on-host 'x86_64:sdk10-9>=x.y'
+  _r 'both --requires and --requires-on-host' --requires sdk-10-9 --requires-on-host x86_64:sdk-10-9
+  _r 'both --requires and --requires-on-host' --requires sdk-10-9 --requires-on-host 'x86_64:sdk-10-9>=1'
+  _r 'both --requires and --requires-on-host' --requires 'sdk-10-9>=2' --requires-on-host 'x86_64:sdk-10-9>=1'
+  _r 'both --requires and --requires-on-host' --requires 'sdk-10-9>=2' --requires-on-host x86_64:sdk-10-9
+  _r 'not an orderable version' --requires-on-host 'x86_64:sdk-10-9>=x.y'
 }
 test_x86_64_host_missing_runtime_refuses; test_arm64_host_skips_it; test_non_root_volume_enforces_on_arm64
 test_both_unmet_reported; test_versioned_form; test_refusals

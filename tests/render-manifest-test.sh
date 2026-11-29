@@ -59,14 +59,14 @@ for bad in /Applications/X.app Applications/../X.app ./Applications/X.app usr/lo
 done
 sh "$S" --stage "$st" --product openssh --name x --version 1 --generated "$(printf 'Applications/A.app\nusr/local/mavergreen/sib')" 2>/dev/null \
   && fail "a generated entry with a newline must be refused -- it would render as two entries"
-sh "$S" --stage "$st" --product openssh --name x --version 1 --requires 'longboat>=20261019.1' --requires sdk10-9
-[ "$(p requires:0)" = 'longboat>=20261019.1' ] && [ "$(p requires:1)" = sdk10-9 ] \
+sh "$S" --stage "$st" --product openssh --name x --version 1 --requires 'longboat>=20261019.1' --requires sdk-10-9
+[ "$(p requires:0)" = 'longboat>=20261019.1' ] && [ "$(p requires:1)" = sdk-10-9 ] \
   || fail "requires entries are written verbatim, in the order given"
 p requires:2 >/dev/null 2>&1 && fail "requires has exactly the entries given"
 sh "$S" --stage "$st" --product openssh --name x --version 1
 p requires:0 >/dev/null 2>&1 && fail "a product with no requires has no requires key"
-sh "$S" --stage "$st" --product openssh --name x --version 1 --requires-on-host x86_64:swift-runtime --requires-on-host 'arm64:sdk11-3>=1'
-[ "$(p requires-on-host:0)" = x86_64:swift-runtime ] && [ "$(p requires-on-host:1)" = 'arm64:sdk11-3>=1' ] \
+sh "$S" --stage "$st" --product openssh --name x --version 1 --requires-on-host x86_64:swift-runtime --requires-on-host 'arm64:sdk-11-3>=1'
+[ "$(p requires-on-host:0)" = x86_64:swift-runtime ] && [ "$(p requires-on-host:1)" = 'arm64:sdk-11-3>=1' ] \
   || fail "requires-on-host entries are written verbatim, in the order given"
 p requires-on-host:2 >/dev/null 2>&1 && fail "requires-on-host has exactly the entries given"
 p requires:0 >/dev/null 2>&1 && fail "requires-on-host does not write requires"

@@ -232,7 +232,7 @@ FAKE
 cat > "$top/bin/lb" <<'FAKE'
 #!/bin/sh
 echo "lb $*" >> "$FAKE_LOG"
-d="$FAKE_ROOT/usr/local/mavergreen/sdk10-9"
+d="$FAKE_ROOT/usr/local/mavergreen/sdk-10-9"
 mkdir -p "$d/SDKs/MacOSX10.9.sdk/usr/lib"
 [ -z "${FAKE_LB_JSON:-}" ] || echo '{}' > "$d/SDKs/MacOSX10.9.sdk/SDKSettings.json"
 printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n  <key>version</key>\n  <string>20261027.13</string>\n</dict>\n</plist>\n' \
@@ -460,74 +460,74 @@ run a@1
 [ "$rc" -eq 0 ] && [ "$(cat "$w/installed")" = "$(lines 'b 2' 'a 1')" ] && [ ! -e "$(mg b)/file" ] \
   || fail "linux_keep_at_floor: an installed require at its floor is kept, read from its marker"
 
-fresh; printf '%s\n' 'sdk10-9 dev.mavergreen.longboat.sdk10-9 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
-printf '%s\n' 'sdk10-9 lb sdk install 10.9' > "$w/provisioners"; latest lb 20261027.13
+fresh; printf '%s\n' 'sdk-10-9 dev.mavergreen.longboat.sdk-10-9 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
+printf '%s\n' 'sdk-10-9 lb sdk install 10.9' > "$w/provisioners"; latest lb 20261027.13
 mkdir -p "$w/sdksrc/MacOSX10.9.sdk/usr/lib"; : > "$w/sdksrc/MacOSX10.9.sdk/usr/lib/libSystem.tbd"
 ( cd "$w/sdksrc" && tar -czf "$w/sdk.tar" MacOSX10.9.sdk ) || exit 1; cp "$w/sdk.tar" "$top/sdk.tar"
 export MAVERICKS_SDK_URL="file://$w/sdk.tar" MAVERICKS_SDK_SHA256="$(shasum -a 256 "$w/sdk.tar" | awk '{print $1}')" MAVERICKS_SDK_CACHE="$w/sdkcache"
-release a 1 'sdk10-9>=20261027'
+release a 1 'sdk-10-9>=20261027'
 INSTALL_PRODUCTS_HOST=linux plan_stdout a@1
-[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'provision sdk10-9 via fetch_sdk.sh --arch x86_64' 'install a 1')" ] \
-  || fail "linux_sdk: the plan provisions sdk10-9 with fetch_sdk.sh, and needs no longboat"
-linux; printf '%s\n' 'sdk10-9 lb sdk install 10.9' > "$w/provisioners"
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'provision sdk-10-9 via fetch_sdk.sh --arch x86_64' 'install a 1')" ] \
+  || fail "linux_sdk: the plan provisions sdk-10-9 with fetch_sdk.sh, and needs no longboat"
+linux; printf '%s\n' 'sdk-10-9 lb sdk install 10.9' > "$w/provisioners"
 run a@1
-sdk="$(mg sdk10-9)/SDKs/MacOSX10.9.sdk"
+sdk="$(mg sdk-10-9)/SDKs/MacOSX10.9.sdk"
 [ "$rc" -eq 0 ] && [ -f "$sdk/usr/lib/libSystem.tbd" ] || fail "linux_sdk: the pinned SDK lands at the prefix's SDKs/"
 [ "$(cat "$sdk/SDKSettings.json")" = '{"CanonicalName":"macosx10.9","MaximumDeploymentTarget":"10.9","Version":"10.9"}' ] \
   || fail "linux_sdk: the SDK carries the SDKSettings.json longboat writes into it"
-[ "$(pget sdk10-9 version)" = 20261027.13 ] && [ "$(pget sdk10-9 name)" = "Mac OS X 10.9 SDK" ] \
-  && [ "$(pget sdk10-9 identifier)" = dev.mavergreen.longboat.sdk10-9 ] \
+[ "$(pget sdk-10-9 version)" = 20261027.13 ] && [ "$(pget sdk-10-9 name)" = "Mac OS X 10.9 SDK" ] \
+  && [ "$(pget sdk-10-9 identifier)" = dev.mavergreen.longboat.sdk-10-9 ] \
   || fail "linux_sdk: the marker is the one longboat's pkg installs, at longboat's latest version"
-[ "$(cat "$w/installed")" = "$(lines 'sdk10-9 20261027.13' 'a 1')" ] && [ ! -s "$w/log" ] \
+[ "$(cat "$w/installed")" = "$(lines 'sdk-10-9 20261027.13' 'a 1')" ] && [ ! -s "$w/log" ] \
   || fail "linux_sdk: neither longboat nor an installer runs ($(cat "$w/log"))"
 unset MAVERICKS_SDK_URL MAVERICKS_SDK_SHA256 MAVERICKS_SDK_CACHE
 
-fresh; printf '%s\n' 'sdk10-9 dev.mavergreen.longboat.sdk10-9 lbrepo' 'sdk11-3 dev.mavergreen.longboat.sdk11-3 lbrepo' >> "$w/names"
-release a 1 sdk10-9 sdk11-3
+fresh; printf '%s\n' 'sdk-10-9 dev.mavergreen.longboat.sdk-10-9 lbrepo' 'sdk-11-3 dev.mavergreen.longboat.sdk-11-3 lbrepo' >> "$w/names"
+release a 1 sdk-10-9 sdk-11-3
 INSTALL_PRODUCTS_HOST=linux plan_stdout a@1
-[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'provision sdk10-9 via fetch_sdk.sh --arch x86_64' 'provision sdk11-3 via fetch_sdk.sh --arch arm64' 'install a 1')" ] \
-  || fail "linux_provisions_both_sdks: sdk10-9 is fetched as x86_64 and sdk11-3 as arm64: $out"
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'provision sdk-10-9 via fetch_sdk.sh --arch x86_64' 'provision sdk-11-3 via fetch_sdk.sh --arch arm64' 'install a 1')" ] \
+  || fail "linux_provisions_both_sdks: sdk-10-9 is fetched as x86_64 and sdk-11-3 as arm64: $out"
 
-fresh; printf '%s\n' 'sdk10-9 dev.mavergreen.longboat.sdk10-9 lbrepo' 'sdk11-3 dev.mavergreen.sdk11-3 sdk11-3repo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
-release lb 20261027.13; latest lb 20261027.13; release sdk11-3 20261027.13; latest sdk11-3 20261027.13
-release a 1 sdk10-9 sdk11-3; real; export INSTALL_PRODUCTS_HOST=mac
-printf '%s\n' 'sdk10-9 lb sdk install 10.9' > "$w/provisioners"
+fresh; printf '%s\n' 'sdk-10-9 dev.mavergreen.longboat.sdk-10-9 lbrepo' 'sdk-11-3 dev.mavergreen.sdk-11-3 sdk-11-3repo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
+release lb 20261027.13; latest lb 20261027.13; release sdk-11-3 20261027.13; latest sdk-11-3 20261027.13
+release a 1 sdk-10-9 sdk-11-3; real; export INSTALL_PRODUCTS_HOST=mac
+printf '%s\n' 'sdk-10-9 lb sdk install 10.9' > "$w/provisioners"
 plan_stdout a@1
-[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'install lb 20261027.13' 'provision sdk10-9 via lb sdk install 10.9' 'install sdk11-3 20261027.13' 'install a 1')" ] \
-  || fail "mac_resolves_both_sdks: a Mac provisions sdk10-9 and installs sdk11-3 before a: $out"
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'install lb 20261027.13' 'provision sdk-10-9 via lb sdk install 10.9' 'install sdk-11-3 20261027.13' 'install a 1')" ] \
+  || fail "mac_resolves_both_sdks: a Mac provisions sdk-10-9 and installs sdk-11-3 before a: $out"
 unset INSTALL_PRODUCTS_HOST
 
-stalesdk() {  # $1 = installed sdk10-9 version: an sdk10-9 whose SDK lacks SDKSettings.json, as Longboat 20261012.2 laid down
-  installed sdk10-9 "$1"
-  mkdir -p "$(mg sdk10-9)/SDKs/MacOSX10.9.sdk/usr/lib"; : > "$(mg sdk10-9)/SDKs/MacOSX10.9.sdk/usr/lib/libSystem.tbd"
+stalesdk() {  # $1 = installed sdk-10-9 version: an sdk-10-9 whose SDK lacks SDKSettings.json, as Longboat 20261012.2 laid down
+  installed sdk-10-9 "$1"
+  mkdir -p "$(mg sdk-10-9)/SDKs/MacOSX10.9.sdk/usr/lib"; : > "$(mg sdk-10-9)/SDKs/MacOSX10.9.sdk/usr/lib/libSystem.tbd"
 }
-stalemsg() { printf '%s' "install-products: sdk10-9: $w/root/usr/local/mavergreen/sdk10-9/SDKs/MacOSX10.9.sdk has no SDKSettings.json, so it is stale: sudo longboat sdk install 10.9"; }
+stalemsg() { printf '%s' "install-products: sdk-10-9: $w/root/usr/local/mavergreen/sdk-10-9/SDKs/MacOSX10.9.sdk has no SDKSettings.json, so it is stale: sudo longboat sdk install 10.9"; }
 for iv in 20261012.2 20261027.13; do
-  fresh; printf '%s\n' 'sdk10-9 dev.mavergreen.longboat.sdk10-9 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
+  fresh; printf '%s\n' 'sdk-10-9 dev.mavergreen.longboat.sdk-10-9 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
   latest lb 20261027.13
   export MAVERICKS_SDK_URL="file://$w/sdk.tar" MAVERICKS_SDK_SHA256="$(shasum -a 256 "$top/sdk.tar" | awk '{print $1}')" MAVERICKS_SDK_CACHE="$w/sdkcache"
   cp "$top/sdk.tar" "$w/sdk.tar"
-  release a 1 sdk10-9; linux; printf '%s\n' 'sdk10-9 lb sdk install 10.9' > "$w/provisioners"; stalesdk "$iv"
+  release a 1 sdk-10-9; linux; printf '%s\n' 'sdk-10-9 lb sdk install 10.9' > "$w/provisioners"; stalesdk "$iv"
   run a@1
-  sdk="$(mg sdk10-9)/SDKs/MacOSX10.9.sdk"
-  [ "$rc" -eq 0 ] && [ -f "$sdk/SDKSettings.json" ] && [ "$(pget sdk10-9 version)" = 20261027.13 ] \
+  sdk="$(mg sdk-10-9)/SDKs/MacOSX10.9.sdk"
+  [ "$rc" -eq 0 ] && [ -f "$sdk/SDKSettings.json" ] && [ "$(pget sdk-10-9 version)" = 20261027.13 ] \
     && [ "$(printf '%s\n' "$out" | grep -cF "$(stalemsg)")" = 1 ] \
-    || fail "linux_stale_sdk ($iv): an installed sdk10-9 with no SDKSettings.json is not kept: the pinned SDK replaces it, saying once that it was stale"
+    || fail "linux_stale_sdk ($iv): an installed sdk-10-9 with no SDKSettings.json is not kept: the pinned SDK replaces it, saying once that it was stale"
   unset MAVERICKS_SDK_URL MAVERICKS_SDK_SHA256 MAVERICKS_SDK_CACHE
 done
 
-fresh; printf '%s\n' 'sdk10-9 dev.mavergreen.longboat.sdk10-9 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
-release lb 20261027.13; latest lb 20261027.13; release a 1 sdk10-9; real; export INSTALL_PRODUCTS_HOST=mac
-printf '%s\n' 'sdk10-9 lb sdk install 10.9' > "$w/provisioners"; stalesdk 20261012.2
+fresh; printf '%s\n' 'sdk-10-9 dev.mavergreen.longboat.sdk-10-9 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
+release lb 20261027.13; latest lb 20261027.13; release a 1 sdk-10-9; real; export INSTALL_PRODUCTS_HOST=mac
+printf '%s\n' 'sdk-10-9 lb sdk install 10.9' > "$w/provisioners"; stalesdk 20261012.2
 plan_stdout a@1
-[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'install lb 20261027.13' 'provision sdk10-9 via lb sdk install 10.9' 'install a 1')" ] \
-  || fail "mac_stale_sdk: an installed sdk10-9 with no SDKSettings.json is provisioned again, not kept"
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'install lb 20261027.13' 'provision sdk-10-9 via lb sdk install 10.9' 'install a 1')" ] \
+  || fail "mac_stale_sdk: an installed sdk-10-9 with no SDKSettings.json is provisioned again, not kept"
 run a@1
 [ "$rc" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'SDKSettings.json')" = 1 ] && has "$(stalemsg)" && ! has "install a 1" \
   && [ "$(cat "$w/installed")" = "lb 20261027.13" ] \
   || fail "mac_stale_sdk: a provisioner that leaves the SDK stale fails in one line naming it and the fix"
 FAKE_LB_JSON=1 run a@1
-[ "$rc" -eq 0 ] && [ -f "$(mg sdk10-9)/SDKs/MacOSX10.9.sdk/SDKSettings.json" ] \
+[ "$rc" -eq 0 ] && [ -f "$(mg sdk-10-9)/SDKs/MacOSX10.9.sdk/SDKSettings.json" ] \
   || fail "mac_stale_sdk: a provisioner that writes SDKSettings.json fixes it"
 
 fresh; release x 1 --no-appcast; linux
@@ -584,16 +584,16 @@ if [ "$(id -u)" -ne 0 ]; then
   [ "$rc" -eq 1 ] && has "needs root, sudo, or a writable" && [ "$(cat "$w/log")" = "sudo -n true" ] \
     || fail "linux_sudo_needs_password: a sudo that cannot run without a password is probed once and not used ($(cat "$w/log"))"
 
-  fresh; printf '%s\n' 'sdk10-9 dev.mavergreen.longboat.sdk10-9 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
-  printf '%s\n' 'sdk10-9 lb sdk install 10.9' > "$w/provisioners"; latest lb 20261027.13
-  release a 1 'sdk10-9>=20261027'; linux; unset SUDO; printf '%s\n' 'sdk10-9 lb sdk install 10.9' > "$w/provisioners"
+  fresh; printf '%s\n' 'sdk-10-9 dev.mavergreen.longboat.sdk-10-9 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
+  printf '%s\n' 'sdk-10-9 lb sdk install 10.9' > "$w/provisioners"; latest lb 20261027.13
+  release a 1 'sdk-10-9>=20261027'; linux; unset SUDO; printf '%s\n' 'sdk-10-9 lb sdk install 10.9' > "$w/provisioners"
   export MAVERICKS_SDK_URL="file://$w/nosuch.tar" MAVERICKS_SDK_SHA256=0 MAVERICKS_SDK_CACHE="$w/sdkcache"
   chmod 555 "$w/root"
   rc=0; out="$(PATH="$nosudo" sh "$S" --root "$w/root" a@1 2>&1)" || rc=$?
   chmod 755 "$w/root"
-  [ "$rc" -eq 1 ] && has "sdk10-9: cannot make $w/root/usr/local/mavergreen/sdk10-9: install-products needs root, sudo, or a writable" \
+  [ "$rc" -eq 1 ] && has "sdk-10-9: cannot make $w/root/usr/local/mavergreen/sdk-10-9: install-products needs root, sudo, or a writable" \
     && ! has "fetch_sdk.sh --arch x86_64 failed" && [ ! -e "$w/sdkcache" ] && ! has "not found" && [ ! -s "$w/installed" ] \
-    || fail "linux_sdk_no_sudo: sdk10-9 needs the same root, sudo or writable prefix, checked before the SDK is fetched"
+    || fail "linux_sdk_no_sudo: sdk-10-9 needs the same root, sudo or writable prefix, checked before the SDK is fetched"
   unset MAVERICKS_SDK_URL MAVERICKS_SDK_SHA256 MAVERICKS_SDK_CACHE
 fi
 
