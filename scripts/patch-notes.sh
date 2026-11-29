@@ -7,7 +7,8 @@
 #          any depth, or anything under a directory named patches/ or overlays/ at any depth
 #          (golang/openssh/swift-runtime's root patches/, container-tools'
 #          components/boot2docker/patches/, tailscale's overlays/) -- except release-notes/, which
-#          is hand-written prose. An exclude-path (an ingredient pin, in ingredient-pins.sh's
+#          is hand-written prose, and candidates/, which holds a next upstream's work that does not
+#          ship; a file promoted out of candidates/ reads as Added. An exclude-path (an ingredient pin, in ingredient-pins.sh's
 #          "path" or "path:KEY" form) is left out, since ingredient-notes.sh already reports it.
 #          Prints NOTHING when nothing matched or there is no previous release, so callers append
 #          unconditionally. Exits non-zero when git cannot diff against <prev-tag>: an empty answer
@@ -37,7 +38,7 @@ git -c core.quotePath=false diff --no-ext-diff --name-status -M "$prev" HEAD -- 
 
 is_ours() {
   case "$1" in
-    release-notes/*) return 1 ;;
+    release-notes/*|candidates/*) return 1 ;;
   esac
   grep -Fqx -- "$1" "$tmp/exclude" && return 1
   case "$1" in
@@ -51,8 +52,11 @@ is_ours() {
 while IFS="$TAB" read -r st a b; do
   case "$st" in
     R*)
-      is_ours "$a" || is_ours "$b" || continue
-      printf '%s\t- Renamed `%s` to `%s`\n' "$a" "$a" "$b" >> "$tmp/lines" ;;
+      if is_ours "$a"; then
+        printf '%s\t- Renamed `%s` to `%s`\n' "$a" "$a" "$b" >> "$tmp/lines"
+      elif is_ours "$b"; then
+        printf '%s\t- Added `%s`\n' "$b" "$b" >> "$tmp/lines"
+      fi ;;
     C*)
       is_ours "$b" || continue
       printf '%s\t- Added `%s`\n' "$b" "$b" >> "$tmp/lines" ;;
