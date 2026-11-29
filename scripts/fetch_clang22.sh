@@ -79,7 +79,7 @@ wire_sdk() {
   done
   [ -n "$_ws" ] || die "$1/bin/clang.cfg names SDKs/$2, which no pin in sdk-pins.sh provides"
   _wv="${2#MacOSX}"; _wv="${_wv%.sdk}"; _wprod="$(shipyard_sdk_short "$_wv")"
-  # platform: sdk109/sdk113 install until every released toolchain requires sdk-10-9 (QUEUE #174 step 5 removes this)
+  # platform: sdk109/sdk113 install until every released toolchain requires sdk-10-9; then this goes
   _wold="sdk$(printf '%s' "$_wv" | tr -d .)"
   case "$1" in
     "$W"/*) : ;;

@@ -135,7 +135,7 @@ sdkarch() {
     _pin="$(shipyard_sdk_pin "$_a")" || continue
     _sd="${_pin##* }"; _sv="${_sd#MacOSX}"; _sv="${_sv%.sdk}"
     _sk_old="sdk$(printf '%s' "$_sv" | tr -d .)"
-    # platform: sdk109/sdk113 install until every released toolchain requires sdk-10-9 (QUEUE #174 step 5 removes this)
+    # platform: sdk109/sdk113 install until every released toolchain requires sdk-10-9; then this goes
     if [ "$(shipyard_sdk_short "$_sv")" = "$1" ] || [ "$_sk_old" = "$1" ]; then
       _sdir=$_sd; _sver=$_sv; [ "$HOST" != linux ] || _sa=$_a; return 0
     fi

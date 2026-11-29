@@ -3059,7 +3059,7 @@ Require what you use, at the version that has it. The 10.9 SDK is installed once
 that reads the installed SDK's `SDKSettings.json` requires `sdk-10-9>=20261024.3`, the first Longboat
 to write it; an `sdk-10-9` from an older Longboat gets `sudo longboat sdk install 10.9` again. The old
 `sdk109` and `sdk113` stay installable and uninstallable, and an installed toolchain's `../sdk109/SDKs`
-still resolves, until every released toolchain requires `sdk-10-9` (QUEUE #174 step 5). A `--requires`
+still resolves, until every released toolchain requires `sdk-10-9`. A `--requires`
 binds every repo whose CI installs that pkg, too: a 10.9 test that installs a toolchain first
 installs Longboat's pinned release and runs that command, as clang-22's and swift's
 `on-mavericks` jobs do. Pin it as clang-22 does: a `components/longboat/version` labelled CI only
