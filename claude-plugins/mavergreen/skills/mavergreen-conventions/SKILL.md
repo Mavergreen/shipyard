@@ -108,7 +108,7 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   with it, so never hand-roll a `gh release download` plus `installer`. On Linux each product lands at
   the same `/usr/local/mavergreen/SHORT` as its pkg, owned by the runner user and marked by the pkg's
   own `mavergreen.plist`: its release's `SHORT-TAG-linux-x86_64.tar.gz` when it has one, else its pkg's
-  host-neutral payload, and `sdk-10-9`/`sdk-11-3` from `fetch_sdk.sh`; `fetch_clang22.sh` uses that same
+  host-neutral payload, and `sdk10-9`/`sdk11-3` from `fetch_sdk.sh`; `fetch_clang22.sh` uses that same
   clang22 prefix. Path parity is the point (Go build IDs hash absolute toolchain paths). A prefix holds
   **one version**, and nothing swaps the version a caller already resolved: `install-products.sh`
   stages a replacement beside the prefix and renames it in whole, and `fetch_clang22.sh` never
@@ -305,7 +305,7 @@ consumer's main product is a modern-Mac binary.
 arch it names. Until clang-22 merges, shipyard still passes arm64 its own flags (`--no-default-config`,
 `ld64.lld` and the 11.3 SDK's libc++ headers; see "SDK pinning"). On Apple Silicon "the
 host" means arm64 at 11.0 with the 11.3 SDK, the family's arm64, never the running macOS with Xcode's
-SDK. So a toolchain requires `sdk-10-9` and `sdk-11-3` on every host.
+SDK. So a toolchain requires `sdk10-9` and `sdk11-3` on every host.
 
 **One toolchain is one product.** No product, prefix, command, archive or preset is named for the host
 it runs on. The merged product keeps the plain name's identity (`clang22`: its prefix, identifier,
@@ -2352,8 +2352,8 @@ the same cache and checksum check. A fetch-only SDK (26.1, for Longboat to offer
 digest, or a cross-check against a second mirror when the first publishes none.
 Revisit trigger: a family product needs a fetch-only SDK as a build target.
 
-**An SDK product's short name** is `sdk-` and its version with dots as hyphens, lowercased: 10.9 is
-`sdk-10-9`, 11.3 `sdk-11-3`, 26.1 `sdk-26-1`, 10.4u `sdk-10-4u`, and its pkg identifier is
+**An SDK product's short name** is `sdk` and its version with dots as hyphens, lowercased: 10.9 is
+`sdk10-9`, 11.3 `sdk11-3`, 26.1 `sdk26-1`, 10.4u `sdk10-4u`, and its pkg identifier is
 `dev.mavergreen.longboat.<short name>`. `shipyard_sdk_short` is the one place that rule lives;
 anything naming an SDK product calls it.
 
@@ -3054,16 +3054,16 @@ manifest. `--requires-on-host ARCH:SHORT[>=VERSION]` is the same requirement for
 default target 10.9 x86_64".
 
 Require what you use, at the version that has it. The 10.9 SDK is installed once, by
-`sudo longboat sdk install 10.9`, as the product `sdk-10-9`, and each toolchain's `SDKs` links to
-`../sdk-10-9/SDKs` instead of shipping a copy. So clang-22's toolchains require `sdk-10-9`. A product
-that reads the installed SDK's `SDKSettings.json` requires `sdk-10-9>=20261024.3`, the first Longboat
-to write it; an `sdk-10-9` from an older Longboat gets `sudo longboat sdk install 10.9` again. The old
+`sudo longboat sdk install 10.9`, as the product `sdk10-9`, and each toolchain's `SDKs` links to
+`../sdk10-9/SDKs` instead of shipping a copy. So clang-22's toolchains require `sdk10-9`. A product
+that reads the installed SDK's `SDKSettings.json` requires `sdk10-9>=20261024.3`, the first Longboat
+to write it; an `sdk10-9` from an older Longboat gets `sudo longboat sdk install 10.9` again. The old
 `sdk109` and `sdk113` stay installable and uninstallable, and an installed toolchain's `../sdk109/SDKs`
-still resolves, until every released toolchain requires `sdk-10-9`. A `--requires`
+still resolves, until every released toolchain requires `sdk10-9`. A `--requires`
 binds every repo whose CI installs that pkg, too: a 10.9 test that installs a toolchain first
 installs Longboat's pinned release and runs that command, as clang-22's and swift's
 `on-mavericks` jobs do. Pin it as clang-22 does: a `components/longboat/version` labelled CI only
-in `INGREDIENTS.md`, released by nothing. Longboat refuses to uninstall `sdk-10-9` while a toolchain
+in `INGREDIENTS.md`, released by nothing. Longboat refuses to uninstall `sdk10-9` while a toolchain
 links into it.
 
 Both anchor on Installer's target volume and never on `/`: with none, the preinstall removes nothing

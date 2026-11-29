@@ -10,14 +10,14 @@ fail() { echo "FAIL: $1"; exit 1; }
 st="$w/stage"; mkdir -p "$st/usr/local/mavergreen/openssh/bin"; touch "$st/usr/local/mavergreen/openssh/bin/ssh"
 M="$st/usr/local/mavergreen/openssh/mavergreen.plist"
 render() { sh "$here/../scripts/render-manifest.sh" --stage "$st" --product openssh --name x --version 1 "$@"; }
-render --requires sdk-10-9 --requires-on-host x86_64:swift-runtime --requires-on-host 'arm64:sdk-11-3>=1'
-[ "$(mavergreen_requires "$SD" "$M" "$w/err")" = sdk-10-9 ] || fail "without ARCH only requires is read"
-[ "$(mavergreen_requires "$SD" "$M" "$w/err" x86_64)" = "$(printf 'sdk-10-9\nswift-runtime')" ] || fail "x86_64 reads its entries"
-[ "$(mavergreen_requires "$SD" "$M" "$w/err" arm64)" = "$(printf 'sdk-10-9\nsdk-11-3>=1')" ] || fail "arm64 reads its entries"
-[ "$(mavergreen_requires "$SD" "$M" "$w/err" all)" = "$(printf 'sdk-10-9\nswift-runtime\nsdk-11-3>=1')" ] || fail "all reads every entry"
+render --requires sdk10-9 --requires-on-host x86_64:swift-runtime --requires-on-host 'arm64:sdk11-3>=1'
+[ "$(mavergreen_requires "$SD" "$M" "$w/err")" = sdk10-9 ] || fail "without ARCH only requires is read"
+[ "$(mavergreen_requires "$SD" "$M" "$w/err" x86_64)" = "$(printf 'sdk10-9\nswift-runtime')" ] || fail "x86_64 reads its entries"
+[ "$(mavergreen_requires "$SD" "$M" "$w/err" arm64)" = "$(printf 'sdk10-9\nsdk11-3>=1')" ] || fail "arm64 reads its entries"
+[ "$(mavergreen_requires "$SD" "$M" "$w/err" all)" = "$(printf 'sdk10-9\nswift-runtime\nsdk11-3>=1')" ] || fail "all reads every entry"
 render
 [ -z "$(mavergreen_requires "$SD" "$M" "$w/err" all)" ] || fail "a manifest without the key has none"
-render --requires-on-host ppc:sdk-10-9
+render --requires-on-host ppc:sdk10-9
 rc=0; mavergreen_requires "$SD" "$M" "$w/err" all >/dev/null || rc=$?
-[ "$rc" -eq 1 ] && grep -qF " requires-on-host 'ppc:sdk-10-9' names no arch" "$w/err" || fail "an entry with no known arch is an error: $(cat "$w/err")"
+[ "$rc" -eq 1 ] && grep -qF " requires-on-host 'ppc:sdk10-9' names no arch" "$w/err" || fail "an entry with no known arch is an error: $(cat "$w/err")"
 echo "PASS: requires-reader"

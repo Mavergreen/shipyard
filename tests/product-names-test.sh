@@ -58,14 +58,16 @@ sh "$S" identifier legacysupport >/dev/null 2>&1 \
 for q in repo updater-bundle-id agent-label updater-app feed; do
   sh "$S" "$q" no-such-product >/dev/null 2>&1 && fail "$q of an unregistered name must exit non-zero"
 done
-[ "$(sh "$S" provisioner sdk-10-9)" = 'longboat sdk install 10.9' ] \
-  || fail "sdk-10-9 is provisioned by running longboat, not by installing a release pkg"
+[ "$(sh "$S" provisioner sdk10-9)" = 'longboat sdk install 10.9' ] \
+  || fail "sdk10-9 is provisioned by running longboat, not by installing a release pkg"
 for v in $(sh -c '. "$1/sdk-pins.sh"; shipyard_sdk_versions' x "$here/../scripts"); do
   n="$(sh -c '. "$1/sdk-pins.sh"; shipyard_sdk_short "$2"' x "$here/../scripts" "$v")"
   [ "$(sh "$S" identifier "$n")" = "dev.mavergreen.longboat.$n" ] && [ "$(sh "$S" repo "$n")" = longboat ] \
     || fail "SDK $v is registered as $n, the name shipyard_sdk_short gives it, shipped by longboat"
 done
-sh "$S" identifier sdk261 >/dev/null 2>&1 && fail "sdk261 was never released, so sdk-26-1 replaces it outright"
+sh "$S" identifier sdk261 >/dev/null 2>&1 && fail "sdk261 was never released, so sdk26-1 replaces it outright"
+[ "$(sh "$S" provisioner sdk109)" = 'longboat sdk install 10.9 --as sdk109' ] \
+  || fail "sdk109 is still provisioned by longboat, under its own registered name"
 sh "$S" provisioner longboat >/dev/null 2>&1 && fail "a product with no provisioner must exit 1"
 sh "$S" provisioner no-such-product >/dev/null 2>&1 && fail "an unregistered name has no provisioner"
 rc=0; sh "$S" provisioner >/dev/null 2>&1 || rc=$?
@@ -130,23 +132,23 @@ for q in repo feed; do
     || fail "$q of a registered name whose row has no repo must exit 2 and say why: rc $rc [$err]"
 done
 
-printf 'sdk-10-9 longboat sdk install 10.9\n' > "$w/prov-good"
+printf 'sdk10-9 longboat sdk install 10.9\n' > "$w/prov-good"
 MAVERGREEN_PRODUCT_PROVISIONERS="$w/prov-good" sh "$S" check || fail "the committed provisioner row is valid"
-printf 'sdk-10-9 nosuchprovider sdk install 10.9\n' > "$w/prov-bad-provider"
+printf 'sdk10-9 nosuchprovider sdk install 10.9\n' > "$w/prov-bad-provider"
 MAVERGREEN_PRODUCT_PROVISIONERS="$w/prov-bad-provider" sh "$S" check 2>/dev/null \
   && fail "a provisioner whose provider is not a registered short name must be refused"
 printf 'nosuchproduct longboat sdk install 10.9\n' > "$w/prov-bad-short"
 MAVERGREEN_PRODUCT_PROVISIONERS="$w/prov-bad-short" sh "$S" check 2>/dev/null \
   && fail "a provisioner for an unregistered product must be refused"
-printf 'sdk-10-9\n' > "$w/prov-no-cmd"
+printf 'sdk10-9\n' > "$w/prov-no-cmd"
 MAVERGREEN_PRODUCT_PROVISIONERS="$w/prov-no-cmd" sh "$S" check 2>/dev/null \
   && fail "a provisioner row with no command must be refused"
-printf 'sdk-10-9 longboat a\nsdk-10-9 longboat b\n' > "$w/prov-dup"
+printf 'sdk10-9 longboat a\nsdk10-9 longboat b\n' > "$w/prov-dup"
 MAVERGREEN_PRODUCT_PROVISIONERS="$w/prov-dup" sh "$S" check 2>/dev/null \
   && fail "two provisioners for one product must be refused"
-MAVERGREEN_PRODUCT_PROVISIONERS="$w/prov-no-cmd" sh "$S" provisioner sdk-10-9 >/dev/null 2>&1 \
+MAVERGREEN_PRODUCT_PROVISIONERS="$w/prov-no-cmd" sh "$S" provisioner sdk10-9 >/dev/null 2>&1 \
   && fail "a provisioner row with no command must not answer"
-MAVERGREEN_PRODUCT_PROVISIONERS="$w/absent" sh "$S" provisioner sdk-10-9 >/dev/null 2>&1 \
+MAVERGREEN_PRODUCT_PROVISIONERS="$w/absent" sh "$S" provisioner sdk10-9 >/dev/null 2>&1 \
   && fail "a missing provisioner file must fail, not read as empty"
 MAVERGREEN_PRODUCT_PROVISIONERS="$w/absent" sh "$S" check >/dev/null 2>&1 \
   && fail "check must fail when the provisioner file is missing"
