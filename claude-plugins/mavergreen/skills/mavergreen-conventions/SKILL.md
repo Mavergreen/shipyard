@@ -2347,8 +2347,8 @@ This covers every toolchain's host slices too (clang22's and the cmake product's
 
 **Fetch-only SDKs** are pinned by version beside the build targets: `shipyard_sdk_versions` lists every
 fetchable SDK, `shipyard_sdk_pin_version <ver>` gives its pin, and `fetch_sdk.sh --version <ver>` fetches it with
-the same cache and checksum check. A fetch-only SDK (26.1, for Longboat to offer) is no arch's build target, so
-`shipyard_sdk_rule` never accepts it. Each pin records where its sha256 came from: the mirror's published
+the same cache and checksum check. A fetch-only SDK (every listed version but 10.9 and 11.3, for Longboat
+to offer) is no arch's build target, so `shipyard_sdk_rule` never accepts it. Each pin records where its sha256 came from: the mirror's published
 digest, or a cross-check against a second mirror when the first publishes none.
 Revisit trigger: a family product needs a fetch-only SDK as a build target.
 
@@ -2388,8 +2388,9 @@ everywhere: lld orders a `.tbd`'s exports by name and a stub's in export-trie or
 different symbol tables. It used to convert wherever tapi existed, which meant only on a modern Mac, so
 that host alone linked C differently from 10.9 and Linux (measured 2026-10-13). The cost is that Apple's
 ld from Xcode 15 on warns once per stub it reads, but the family links with lld. The pinned SDK is never
-modified (clang22's `setup-sdk` verifies the tree against the archive). Swift needs an `SDKSettings.json`
-that Apple's 10.9 SDK lacks (swiftc reads the SDK version only from the JSON), so with
+modified (clang22's `setup-sdk` verifies the tree against the archive). Restoring Apple's framework links
+over byte-identical copies (some mirrors' archives flatten them) is the only change `fetch_sdk.sh` makes,
+and it changes no file's content. Swift needs an `SDKSettings.json` that Apple's 10.9 SDK lacks (swiftc reads the SDK version only from the JSON), so with
 `MAVERICKS_SDK_SETTINGS_JSON=1` `fetch_sdk.sh` prints a sibling, `<cache>/with-sdk-settings-json/MacOSX10.9.sdk`:
 symlinks to the pinned SDK's entries plus that file (`shipyard_sdk_settings_json`, the three keys LLVM's
 `DarwinSDKInfo` needs). The 11.3 SDK ships its own, so the opt-in is a no-op for arm64. The sibling is

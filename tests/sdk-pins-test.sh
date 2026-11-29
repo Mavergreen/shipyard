@@ -43,10 +43,28 @@ if shipyard_sdk_pin i386 >/dev/null; then echo "FAIL: i386 has no pin"; exit 1; 
 if shipyard_sdk_settings_json arm64 >/dev/null; then echo "FAIL: the 11.3 SDK ships its own SDKSettings.json"; exit 1; fi
 if shipyard_sdk_settings_json i386 >/dev/null; then echo "FAIL: i386 has no pin"; exit 1; fi
 
-[ "$(shipyard_sdk_versions | tr '\n' ' ')" = "10.9 11.3 26.1 " ] || { echo "FAIL: versions: $(shipyard_sdk_versions)"; exit 1; }
+[ "$(shipyard_sdk_versions | tr '\n' ' ')" = "10.9 10.10 10.11 10.12 10.13 10.14 10.15 11.1 11.3 12.0 12.1 12.3 13.0 13.1 13.3 14.0 14.2 14.4 14.5 15.0 15.1 15.2 15.4 15.5 26.0 26.1 " ] \
+  || { echo "FAIL: versions: $(shipyard_sdk_versions)"; exit 1; }
 for v in $(shipyard_sdk_versions); do
-  shipyard_sdk_pin_version "$v" >/dev/null || { echo "FAIL: listed version $v has no pin"; exit 1; }
+  pin="$(shipyard_sdk_pin_version "$v")" || { echo "FAIL: listed version $v has no pin"; exit 1; }
+  set -- $pin
+  [ "$#" -eq 4 ] || { echo "FAIL: $v's pin must be four words: $pin"; exit 1; }
+  case "$1" in https://*/"$3") ;; *) echo "FAIL: $v's URL must end in its tarball $3: $1"; exit 1 ;; esac
+  printf '%s\n' "$2" | grep -qx '[0-9a-f]\{64\}' || { echo "FAIL: $v's sha256 must be 64 hex digits: $2"; exit 1; }
+  case "$4" in MacOSX*.sdk) ;; *) echo "FAIL: $v's SDK dir must be a MacOSX*.sdk: $4"; exit 1 ;; esac
+  case "$v" in
+    10.9|11.3) ;;
+    *) for a in x86_64 arm64; do no "$a" EXECUTE "$(shipyard_sdk_floor "$a")" "$v"; no "$a" OBJECT "$(shipyard_sdk_floor "$a")" "$v"; done ;;
+  esac
 done
+set -- $(shipyard_sdk_pin_version 10.14)
+[ "$*" = "https://github.com/joseluisq/macosx-sdks/releases/download/10.14/MacOSX10.14.sdk.tar.bz2 c70022ac6561a700d5d1348e675c5b0bcc29d13e6a6cee764a1de222248b882e MacOSX10.14.sdk.tar.bz2 MacOSX10.14.sdk" ] \
+  || { echo "FAIL: 10.14 pin: $*"; exit 1; }
+set -- $(shipyard_sdk_pin_version 13.0)
+[ "$*" = "https://github.com/joseluisq/macosx-sdks/releases/download/13.0/MacOSX13.0.sdk.tar.xz 6e9bd8683866afb310f538757744c606a924f5ba9baa71550ce337eb2695d1a2 MacOSX13.0.sdk.tar.xz MacOSX13.sdk" ] \
+  || { echo "FAIL: 13.0 pin: $*"; exit 1; }
+set -- $(shipyard_sdk_pin_version 26.0)
+[ "$2" = 07ccaa2891454713c3a230dd87283f76124193309d9a7617ebee45354c9302d2 ] && [ "$4" = MacOSX26.0.sdk ] || { echo "FAIL: 26.0 pin: $*"; exit 1; }
 [ "$(shipyard_sdk_pin x86_64)" = "$(shipyard_sdk_pin_version 10.9)" ] || { echo "FAIL: x86_64 pin is not 10.9's"; exit 1; }
 [ "$(shipyard_sdk_pin arm64)" = "$(shipyard_sdk_pin_version 11.3)" ] || { echo "FAIL: arm64 pin is not 11.3's"; exit 1; }
 set -- $(shipyard_sdk_pin_version 26.1)

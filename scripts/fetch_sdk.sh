@@ -4,7 +4,9 @@
 #          Fetches + caches + checksum-verifies the family's PINNED SDK for one arch (sdk-pins.sh):
 #          MacOSX10.9.sdk for x86_64 (the default), MacOSX11.3.sdk for arm64. --version fetches any
 #          version shipyard_sdk_versions lists, build target or not (26.1 is fetch-only). Prints the SDK root on
-#          stdout, exactly as its archive shipped it. A native 10.9
+#          stdout, exactly as its archive shipped it, except that inside each *.framework a copy byte-identical
+#          (mode included) to its Apple link target becomes that relative link again: Versions/Current to the
+#          one Versions/<X> it equals, and a top-level entry to Versions/Current/<entry>. A native 10.9
 #          build uses this pin too, never xcrun's own SDK (MavericksToolchain.cmake).
 #          MAVERICKS_SDK_SETTINGS_JSON=1 prints instead, for an arch whose pin has none (x86_64), a sibling
 #          <cache>/with-sdk-settings-json/<SDK dir>: symlinks to the pinned SDK's entries plus the
@@ -45,10 +47,47 @@ CACHE="${MAVERICKS_SDK_CACHE:-$HOME/Library/Caches/mavericks-sdk}"
 URL="${MAVERICKS_SDK_URL:-$1}"
 SHA="${MAVERICKS_SDK_SHA256:-$2}"
 SDK="$CACHE/$4"
+_fl_mode() { ls -ld "$1" | cut -c1-10; }
+_fl_list() {
+  ( cd "$1" && _fl_mode . && LC_ALL=C ls -lRA . ) | awk '/^\./ { print; next } /^total / || NF == 0 { next }
+    { m = substr($1, 1, 10); sub(/^[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ /, ""); print m, $0 }'
+}
+_fl_same() {
+  if [ -d "$1" ] && [ -d "$2" ]; then
+    [ "$(_fl_list "$1")" = "$(_fl_list "$2")" ] && diff -r "$1" "$2" >/dev/null 2>&1
+  elif [ -f "$1" ] && [ -f "$2" ]; then
+    [ "$(_fl_mode "$1")" = "$(_fl_mode "$2")" ] && cmp -s "$1" "$2"
+  else
+    return 1
+  fi
+}
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- Apple's
+#       framework links replace copies only where the copy is byte-identical, mode included, to its target.
+restore_framework_links() {
+  find "$1" -type d -name '*.framework' | LC_ALL=C sort -r | while IFS= read -r fw; do
+    v="$fw/Versions"
+    if [ -d "$v/Current" ] && [ ! -L "$v/Current" ] && [ ! -L "$v" ]; then
+      match=; n=0
+      for x in "$v"/*; do
+        [ "${x##*/}" != Current ] && [ -d "$x" ] && [ ! -L "$x" ] || continue
+        if _fl_same "$v/Current" "$x"; then match="${x##*/}"; n=$((n + 1)); fi
+      done
+      if [ "$n" -eq 1 ]; then rm -rf "$v/Current" && ln -s "$match" "$v/Current" || exit 1; fi
+    fi
+    [ -d "$v/Current" ] || continue
+    for e in "$fw"/* "$fw"/.[!.]* "$fw"/..?*; do
+      [ -e "$e" ] && [ ! -L "$e" ] && [ "${e##*/}" != Versions ] || continue
+      _fl_same "$e" "$v/Current/${e##*/}" || continue
+      rm -rf "$e" && ln -s "Versions/Current/${e##*/}" "$e" || exit 1
+    done
+  done
+}
 if [ ! -d "$SDK" ]; then
   # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the SDK is
   #       published as shipped, stubs and all, on every host: never converted to .tbd.
-  shipyard_fetch_pinned "$URL" "$SHA" "$CACHE" "$3"
+  x="$(shipyard_fetch_extract "$URL" "$SHA" "$CACHE" "$3")"
+  restore_framework_links "$x" || { rm -rf "$x"; echo "fetch_sdk: cannot restore the framework links in $x" >&2; exit 1; }
+  shipyard_fetch_publish "$CACHE" "$x"
 fi
 [ -d "$SDK/usr/lib" ] || { echo "SDK missing usr/lib: $SDK" >&2; exit 1; }
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the pinned

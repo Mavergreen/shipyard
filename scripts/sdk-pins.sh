@@ -14,7 +14,8 @@
 #       the pins and the per-arch rule live; fetch_sdk.sh, assert_binary_compatible.sh and
 #       check-artifact-conformance.sh all source it, so the three cannot disagree.
 
-shipyard_sdk_versions() { printf '%s\n' 10.9 11.3 26.1; }
+shipyard_sdk_versions() { printf '%s\n' 10.9 10.10 10.11 10.12 10.13 10.14 10.15 11.1 11.3 12.0 12.1 12.3 13.0 13.1 13.3 \
+  14.0 14.2 14.4 14.5 15.0 15.1 15.2 15.4 15.5 26.0 26.1; }
 
 shipyard_sdk_short() {
   case "$1" in
@@ -40,8 +41,33 @@ shipyard_sdk_pin() {
 shipyard_sdk_pin_version() {
   case "$1" in
     10.9) shipyard_sdk_pin x86_64 ;;
+    # platform: every version but 10.9 and 11.3 is fetch-only, no arch's build target; each sha256 is the one its
+    #           joseluisq/macosx-sdks release's sha256sum.txt publishes.
+    10.10) echo "https://github.com/joseluisq/macosx-sdks/releases/download/10.10/MacOSX10.10.sdk.tar.xz bfc056a5ad80403d72d7a50319bdd106545ea5936af2c343a517f96bdec4caee MacOSX10.10.sdk.tar.xz MacOSX10.10.sdk" ;;
+    10.11) echo "https://github.com/joseluisq/macosx-sdks/releases/download/10.11/MacOSX10.11.sdk.tar.xz 994b7a737a9f5e797af62463e1d540fca99e33b4c1448ad11ba1548424d26807 MacOSX10.11.sdk.tar.xz MacOSX10.11.sdk" ;;
+    10.12) echo "https://github.com/joseluisq/macosx-sdks/releases/download/10.12/MacOSX10.12.sdk.tar.xz 53f552170d0789bef2cd6d3dfa8f710b84843d7601175f041f302618b51d5a13 MacOSX10.12.sdk.tar.xz MacOSX10.12.sdk" ;;
+    10.13) echo "https://github.com/joseluisq/macosx-sdks/releases/download/10.13/MacOSX10.13.sdk.tar.xz 9d3eddc34a510198694f5ec7cfbdebaee4c0c7ba68ad1d957cb566649c9a0f84 MacOSX10.13.sdk.tar.xz MacOSX10.13.sdk" ;;
+    10.14) echo "https://github.com/joseluisq/macosx-sdks/releases/download/10.14/MacOSX10.14.sdk.tar.bz2 c70022ac6561a700d5d1348e675c5b0bcc29d13e6a6cee764a1de222248b882e MacOSX10.14.sdk.tar.bz2 MacOSX10.14.sdk" ;;
+    10.15) echo "https://github.com/joseluisq/macosx-sdks/releases/download/10.15/MacOSX10.15.sdk.tar.xz aee7b132a4b10cc26ab9904706412fd0907f5b8b660251e465647d8763f9f009 MacOSX10.15.sdk.tar.xz MacOSX10.15.sdk" ;;
+    11.1) echo "https://github.com/joseluisq/macosx-sdks/releases/download/11.1/MacOSX11.1.sdk.tar.xz 97a916b0b68aae9dcd32b7d12422ede3e5f34db8e169fa63bfb18ec410b8f5d9 MacOSX11.1.sdk.tar.xz MacOSX11.1.sdk" ;;
     11.3) shipyard_sdk_pin arm64 ;;
-    # platform: fetch-only, no arch's build target; the sha256 is the one joseluisq's release sha256sum.txt publishes.
+    12.0) echo "https://github.com/joseluisq/macosx-sdks/releases/download/12.0/MacOSX12.0.sdk.tar.xz ac07f28c09e6a3b09a1c01f1535ee71abe8017beaedd09181c8f08936a510ffd MacOSX12.0.sdk.tar.xz MacOSX12.0.sdk" ;;
+    12.1) echo "https://github.com/joseluisq/macosx-sdks/releases/download/12.1/MacOSX12.1.sdk.tar.xz a1a6d4340faa7d2744f1fc63b093226da90681288507446b98795a26a6ade4bb MacOSX12.1.sdk.tar.xz MacOSX12.1.sdk" ;;
+    12.3) echo "https://github.com/joseluisq/macosx-sdks/releases/download/12.3/MacOSX12.3.sdk.tar.xz 3abd261ceb483c44295a6623fdffe5d44fc4ac2c872526576ec5ab5ad0f6e26c MacOSX12.3.sdk.tar.xz MacOSX12.3.sdk" ;;
+    # platform: joseluisq's 13.0 archive unpacks to MacOSX13.sdk; its sha256sum.txt names it MacOSX13.sdk.tar.xz.
+    13.0) echo "https://github.com/joseluisq/macosx-sdks/releases/download/13.0/MacOSX13.0.sdk.tar.xz 6e9bd8683866afb310f538757744c606a924f5ba9baa71550ce337eb2695d1a2 MacOSX13.0.sdk.tar.xz MacOSX13.sdk" ;;
+    13.1) echo "https://github.com/joseluisq/macosx-sdks/releases/download/13.1/MacOSX13.1.sdk.tar.xz efa167d0e463e40f9a3f3e95a2d4f265552834442872341d5669d3264ba9b702 MacOSX13.1.sdk.tar.xz MacOSX13.1.sdk" ;;
+    13.3) echo "https://github.com/joseluisq/macosx-sdks/releases/download/13.3/MacOSX13.3.sdk.tar.xz 518e35eae6039b3f64e8025f4525c1c43786cc5cf39459d609852faf091e34be MacOSX13.3.sdk.tar.xz MacOSX13.3.sdk" ;;
+    14.0) echo "https://github.com/joseluisq/macosx-sdks/releases/download/14.0/MacOSX14.0.sdk.tar.xz 5e4d3be6b445f0eacc0333ff2117e93e4433d8c4fe44053a14f735033a98aaa9 MacOSX14.0.sdk.tar.xz MacOSX14.0.sdk" ;;
+    14.2) echo "https://github.com/joseluisq/macosx-sdks/releases/download/14.2/MacOSX14.2.sdk.tar.xz f8d1eef4657df91d3ea8a8ee810d3e14e0291032a64d6643e8add4c5155e6f60 MacOSX14.2.sdk.tar.xz MacOSX14.2.sdk" ;;
+    14.4) echo "https://github.com/joseluisq/macosx-sdks/releases/download/14.4/MacOSX14.4.sdk.tar.xz 5170364da96521a8cfeb4c7b8ffa810f82bd7494bd7a93653b6054101ac6cbe7 MacOSX14.4.sdk.tar.xz MacOSX14.4.sdk" ;;
+    14.5) echo "https://github.com/joseluisq/macosx-sdks/releases/download/14.5/MacOSX14.5.sdk.tar.xz 6e146275d19f027faa2e8354da5e0267513abf013b8f16ad65a231653a2b1c5d MacOSX14.5.sdk.tar.xz MacOSX14.5.sdk" ;;
+    15.0) echo "https://github.com/joseluisq/macosx-sdks/releases/download/15.0/MacOSX15.0.sdk.tar.xz 9df0293776fdc8a2060281faef929bf2fe1874c1f9368993e7a4ef87b1207f98 MacOSX15.0.sdk.tar.xz MacOSX15.0.sdk" ;;
+    15.1) echo "https://github.com/joseluisq/macosx-sdks/releases/download/15.1/MacOSX15.1.sdk.tar.xz 8792422534fec12b7237bca3988ff1033fc73f718bb2751493778247b5bf0d2d MacOSX15.1.sdk.tar.xz MacOSX15.1.sdk" ;;
+    15.2) echo "https://github.com/joseluisq/macosx-sdks/releases/download/15.2/MacOSX15.2.sdk.tar.xz b090a2bd6b0566616da8bdb9a88ab84e842fd3f44ff4be6a3d795a599d462a0e MacOSX15.2.sdk.tar.xz MacOSX15.2.sdk" ;;
+    15.4) echo "https://github.com/joseluisq/macosx-sdks/releases/download/15.4/MacOSX15.4.sdk.tar.xz a0b7b66912ac0da0e45b304a332bacdbe58ca172220820d425edb28213962f81 MacOSX15.4.sdk.tar.xz MacOSX15.4.sdk" ;;
+    15.5) echo "https://github.com/joseluisq/macosx-sdks/releases/download/15.5/MacOSX15.5.sdk.tar.xz c15cf0f3f17d714d1aa5a642da8e118db53d79429eb015771ba816aa7c6c1cbd MacOSX15.5.sdk.tar.xz MacOSX15.5.sdk" ;;
+    26.0) echo "https://github.com/joseluisq/macosx-sdks/releases/download/26.0/MacOSX26.0.sdk.tar.xz 07ccaa2891454713c3a230dd87283f76124193309d9a7617ebee45354c9302d2 MacOSX26.0.sdk.tar.xz MacOSX26.0.sdk" ;;
     26.1) echo "https://github.com/joseluisq/macosx-sdks/releases/download/26.1/MacOSX26.1.sdk.tar.xz beee7212d265a6d2867d0236cc069314b38d5fb3486a6515734e76fa210c784c MacOSX26.1.sdk.tar.xz MacOSX26.1.sdk" ;;
     *) return 1 ;;
   esac

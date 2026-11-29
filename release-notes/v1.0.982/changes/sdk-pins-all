@@ -1,0 +1,1 @@
+macOS SDKs 10.10 through 26.0 can now be fetched by version, with Apple's framework links restored wherever a download had flattened them into identical copies.

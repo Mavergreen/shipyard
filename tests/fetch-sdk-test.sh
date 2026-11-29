@@ -158,6 +158,65 @@ for os in 10.9.5 13.0; do
   ! grep -qi 'tbd\|stub' "$w/err-$os" || { echo "FAIL: progress on $os must say nothing about converting, got: $(cat "$w/err-$os")"; exit 1; }
 done
 
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- an archive
+#       that flattened Apple's framework links into copies gets them back, only over byte-identical copies.
+tree_of() { ( cd "$1" && find . | LC_ALL=C sort | while IFS= read -r p; do
+  if [ -L "$p" ]; then echo "$p -> $(readlink "$p")"; else echo "$p $(ls -ld "$p" | cut -c1-10)"; fi; done ); }
+fw() {  # $1 sdk root, $2 framework path, $3 its name: Versions/A, flattened into Current and the top level
+  mkdir -p "$1/$2/Versions/A/Headers"
+  printf '%s\n' "$3 stub" > "$1/$2/Versions/A/$3.tbd"; printf '%s\n' "int $3;" > "$1/$2/Versions/A/Headers/$3.h"
+  chmod 644 "$1/$2/Versions/A/$3.tbd" "$1/$2/Versions/A/Headers/$3.h"
+}
+flatten() {  # $1 framework dir: copy Versions/A to Current and its entries to the top level
+  cp -Rp "$1/Versions/A" "$1/Versions/Current"
+  for e in "$1/Versions/A"/*; do cp -Rp "$e" "$1/${e##*/}"; done
+}
+r="$w/flat/MacOSX26.1.sdk"; F="$r/System/Library/Frameworks"
+mkdir -p "$r/usr/lib"; : > "$r/usr/lib/libSystem.tbd"
+fw "$r" System/Library/Frameworks/Foo.framework Foo
+fw "$r" System/Library/Frameworks/Foo.framework/Versions/A/Frameworks/Bar.framework Bar
+flatten "$F/Foo.framework/Versions/A/Frameworks/Bar.framework"
+flatten "$F/Foo.framework"
+fw "$r" System/Library/Frameworks/Diff.framework Diff
+flatten "$F/Diff.framework"
+printf 'other\n' > "$F/Diff.framework/Versions/Current/Diff.tbd"
+fw "$r" System/Library/Frameworks/Mode.framework Mode
+flatten "$F/Mode.framework"
+chmod 755 "$F/Mode.framework/Versions/Current/Mode.tbd" "$F/Mode.framework/Mode.tbd"
+( cd "$w/flat" && tar -czf "$w/flat.tar" MacOSX26.1.sdk ) || exit 1
+sflat="$(shasum -a 256 "$w/flat.tar" | awk '{print $1}')"
+out="$(MAVERICKS_SDK_CACHE="$w/c13" MAVERICKS_SDK_URL="file://$w/flat.tar" MAVERICKS_SDK_SHA256="$sflat" sh "$S" --version 26.1)" \
+  || { echo "FAIL: a flattened SDK must fetch"; exit 1; }
+G="$out/System/Library/Frameworks"
+link() { [ -L "$1" ] && [ "$(readlink "$1")" = "$2" ] || { echo "FAIL: $1 must link to $2, got: $(ls -ld "$1")"; exit 1; }; }
+link "$G/Foo.framework/Versions/Current" A
+link "$G/Foo.framework/Foo.tbd" Versions/Current/Foo.tbd
+link "$G/Foo.framework/Headers" Versions/Current/Headers
+link "$G/Foo.framework/Frameworks" Versions/Current/Frameworks
+link "$G/Foo.framework/Versions/A/Frameworks/Bar.framework/Versions/Current" A
+link "$G/Foo.framework/Versions/A/Frameworks/Bar.framework/Bar.tbd" Versions/Current/Bar.tbd
+[ "$(cat "$G/Foo.framework/Headers/Foo.h")" = 'int Foo;' ] || { echo "FAIL: a restored link must reach the same header"; exit 1; }
+[ -d "$G/Diff.framework/Versions/Current" ] && [ ! -L "$G/Diff.framework/Versions/Current" ] \
+  || { echo "FAIL: a Versions/Current that differs from every sibling must stay a directory"; exit 1; }
+[ "$(cat "$G/Diff.framework/Versions/Current/Diff.tbd")" = other ] || { echo "FAIL: a differing Current must keep its own bytes"; exit 1; }
+[ ! -L "$G/Diff.framework/Diff.tbd" ] || { echo "FAIL: a top-level copy that differs from Current's must stay a file"; exit 1; }
+[ -d "$G/Mode.framework/Versions/Current" ] && [ ! -L "$G/Mode.framework/Versions/Current" ] \
+  || { echo "FAIL: a mode difference must keep Versions/Current a directory"; exit 1; }
+link "$G/Mode.framework/Mode.tbd" Versions/Current/Mode.tbd
+[ ! -L "$G/Mode.framework/Versions/Current/Mode.tbd" ] || { echo "FAIL: nothing inside a kept Current is linked"; exit 1; }
+[ -z "$(leftovers "$w/c13")" ] || { echo "FAIL: restoring links left temp entries: $(leftovers "$w/c13")"; exit 1; }
+( cd "$w/c13" && tar -czf "$w/linked.tar" MacOSX26.1.sdk ) || exit 1
+slinked="$(shasum -a 256 "$w/linked.tar" | awk '{print $1}')"
+out2="$(MAVERICKS_SDK_CACHE="$w/c14" MAVERICKS_SDK_URL="file://$w/linked.tar" MAVERICKS_SDK_SHA256="$slinked" sh "$S" --version 26.1)" \
+  || { echo "FAIL: an already-linked SDK must fetch"; exit 1; }
+[ "$(tree_of "$out2")" = "$(tree_of "$out")" ] || { echo "FAIL: an already-linked SDK must come out unchanged"; exit 1; }
+chmod 755 "$F/Mode.framework/Versions/A/Mode.tbd"
+( cd "$w/flat" && tar -cjf "$w/flat.tar.bz2" MacOSX26.1.sdk ) || exit 1
+sbz="$(shasum -a 256 "$w/flat.tar.bz2" | awk '{print $1}')"
+out3="$(MAVERICKS_SDK_CACHE="$w/c15" MAVERICKS_SDK_URL="file://$w/flat.tar.bz2" MAVERICKS_SDK_SHA256="$sbz" sh "$S" --version 26.1)" \
+  || { echo "FAIL: a .tar.bz2 SDK must fetch"; exit 1; }
+link "$out3/System/Library/Frameworks/Mode.framework/Versions/Current" A
+
 # platform: concurrent fetches into one cache (six test files share it once they run in parallel) must
 #           each print the SDK, with no half-written tarball or half-moved tree left behind.
 MAVERICKS_SDK_CACHE="$w/c6" MAVERICKS_SDK_URL="file://$t109" MAVERICKS_SDK_SHA256="$s109" sh "$S" > "$w/o1" & p1=$!
