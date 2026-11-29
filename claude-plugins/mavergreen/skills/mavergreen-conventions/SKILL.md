@@ -3005,6 +3005,14 @@ or upgraded `/usr/local/bin/mavergreen` before the product's postinstall runs it
 *preinstall* runs before the base's payload lands, so it uses the helper only if one is already
 installed). The product postinstall also falls back to the newest helper staged under `.base/`.
 
+**A product over 4 GiB ships as several components in one archive**, since a component's BOM records
+its total size in 32 bits. `set_install_floor.sh` takes `--component` once per component, in order,
+after the base. The first carries the product identifier, `mavergreen.plist` and the scripts; each
+further one is a part, `<identifier>.part-<N>` from N = 2, script-free, with a payload disjoint
+from the others and unregistered with the helper. `mavergreen uninstall` forgets the parts'
+receipts with the product's.
+Revisit trigger: 10.9's installer is shown to accept a component over 4 GiB.
+
 **The base never downgrades.** Its payload is only staged, under `.base/<version>/`; its postinstall
 installs the helper and the `paths.d`/`manpaths.d` entries only over a missing helper, a missing or malformed
 `installed-version`, or an older one, compared numerically (`1.0.10` is newer than `1.0.9`), and

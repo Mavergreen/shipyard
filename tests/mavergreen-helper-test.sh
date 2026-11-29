@@ -107,6 +107,13 @@ mkproduct go127 go 127 bin/go bin/gofmt
 
 stub="$w/stub"; mkdir -p "$stub"
 for c in launchctl pkgutil sudo; do printf '#!/bin/sh\necho "%s $*" >> "%s/calls"\n' "$c" "$w" > "$stub/$c"; chmod +x "$stub/$c"; done
+cat > "$stub/pkgutil" <<EOF
+#!/bin/sh
+echo "pkgutil \$*" >> "$w/calls"
+case "\$*" in *--pkgs*) printf '%s\\n' dev.mavergreen.base dev.mavergreen.go127 dev.mavergreen.go127.part-2 dev.mavergreen.go127.part-13 \\
+  dev.mavergreen.go127.part-x dev.mavergreen.go127.sdk10-9 dev.mavergreen.go127.part-2.extra dev.mavergreen.go1270.part-2 dev.mavergreen.go127Xpart-3 ;; esac
+EOF
+chmod +x "$stub/pkgutil"
 mkdir -p "$V/Applications/Go.app/Contents" "$V/Library/LaunchAgents" "$T/var/go127" "$V/Library/Java/JavaVirtualMachines/go.jdk/Contents"
 ln -s "$T/go127" "$V/Library/Java/JavaVirtualMachines/go.jdk/Contents/Home"
 touch "$V/Library/LaunchAgents/dev.mavergreen.go127-updatecheck.plist"
@@ -121,7 +128,11 @@ PATH="$stub:$PATH" mg uninstall go127 || fail "uninstall must succeed"
 [ ! -e "$V/Library/Java/JavaVirtualMachines/go.jdk" ] && [ ! -L "$V/Library/Java/JavaVirtualMachines/go.jdk" ] \
   || fail "uninstall removes an outside .jdk bundle whole"
 [ "$(target bin/go)" = ../go126/bin/go ] || fail "uninstalling the selected member selects the one member left"
-grep -q "pkgutil --volume $V --forget dev.mavergreen.go127" "$w/calls" || fail "uninstall forgets the receipt on the named volume: $(cat "$w/calls")"
+grep -qx "pkgutil --volume $V --forget dev.mavergreen.go127" "$w/calls" || fail "uninstall forgets the receipt on the named volume: $(cat "$w/calls")"
+for p in part-2 part-13; do
+  grep -qx "pkgutil --volume $V --forget dev.mavergreen.go127.$p" "$w/calls" || fail "uninstall forgets the product's $p receipt: $(cat "$w/calls")"
+done
+[ "$(grep -c -- '--forget' "$w/calls")" -eq 3 ] || fail "uninstall forgets only the product and its .part-N receipts, never a look-alike: $(cat "$w/calls")"
 grep -q launchctl "$w/calls" && fail "uninstall on a non-boot volume must not touch launchd: $(cat "$w/calls")"
 [ "$(sh "$MG" version)" = "@MAVERGREEN_VERSION@" ] || fail "version prints the stamped version (unstamped in the source tree)"
 

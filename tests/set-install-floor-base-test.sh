@@ -19,6 +19,48 @@ grep -q 'os-version min="10.9.5"' "$w/x/Distribution" || fail "the floor is stil
 awk '{ n += gsub(/<line choice=/, "&"); if (gsub(/<line choice=/, "&") > 1) bad = 1 } END { exit !(n == 3 && !bad) }' "$w/x/Distribution" \
   || fail "the Distribution carries one <line choice=...> per line, so a line-oriented parse never depends on the packager reformatting it: $(grep -n 'line choice' "$w/x/Distribution")"
 
+mkpart() { "$SD" component --root "$w/root" --identifier "$1" --version 1.0 --install-location / --mtime "$SOURCE_DATE_EPOCH" ${3:+--scripts "$3"} --out "$w/c/$2"; }
+choices() { sed -n 's/.*<line choice="\([^"]*\)".*/\1/p' "$1" | grep -v '^default$' | tr '\n' ' '; }
+mkpart dev.mavergreen.x.part-2 x-2.pkg; mkpart dev.mavergreen.x.part-3 x-3.pkg
+sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
+  --component "$w/c/x-2.pkg" --out "$w/two.pkg" --base-version 1.0.9 >/dev/null 2>&1 || fail "an archive with two components must build"
+"$SD" expand "$w/two.pkg" "$w/x2"
+[ "$(choices "$w/x2/Distribution")" = "dev.mavergreen.base dev.mavergreen.x dev.mavergreen.x.part-2 " ] \
+  || fail "two components follow the base in the order given: $(choices "$w/x2/Distribution")"
+[ -d "$w/x2/x-2.pkg" ] || fail "the part ships in the archive"
+sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
+  --component "$w/c/x-2.pkg" --component "$w/c/x-3.pkg" --out "$w/three.pkg" --base-version 1.0.9 >/dev/null 2>&1 \
+  || fail "an archive with three components must build"
+"$SD" expand "$w/three.pkg" "$w/x3"
+[ "$(choices "$w/x3/Distribution")" = "dev.mavergreen.base dev.mavergreen.x dev.mavergreen.x.part-2 dev.mavergreen.x.part-3 " ] \
+  || fail "three components follow the base in the order given: $(choices "$w/x3/Distribution")"
+
+rc=0
+sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
+  --component "$w/c/x-3.pkg" --component "$w/c/x-2.pkg" --out "$w/bad-order.pkg" >"$w/err" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || fail "parts out of order are refused (exit 2); got $rc"
+grep -q 'x-3.pkg.*expected dev.mavergreen.x.part-2' "$w/err" || fail "the refusal names the component and the identifier expected: $(cat "$w/err")"
+[ ! -e "$w/bad-order.pkg" ] || fail "a refused part order writes no output pkg"
+
+mkpart dev.mavergreen.x.extra x-extra.pkg; mkpart dev.mavergreen.xy.part-2 xy-2.pkg
+for bad in x-extra.pkg xy-2.pkg; do
+  rc=0
+  sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
+    --component "$w/c/$bad" --out "$w/bad-id.pkg" >"$w/err" 2>&1 || rc=$?
+  [ "$rc" -eq 2 ] || fail "a part named other than <identifier>.part-2 is refused (exit 2): $bad got $rc"
+  grep -q "$bad.*expected dev.mavergreen.x.part-2" "$w/err" || fail "the refusal names $bad and the identifier expected: $(cat "$w/err")"
+  [ ! -e "$w/bad-id.pkg" ] || fail "a refused part identifier writes no output pkg"
+done
+
+mkdir -p "$w/scripts"; printf '#!/bin/sh\nexit 0\n' > "$w/scripts/postinstall"; chmod 755 "$w/scripts/postinstall"
+mkpart dev.mavergreen.x.part-2 x-2s.pkg "$w/scripts"
+rc=0
+sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
+  --component "$w/c/x-2s.pkg" --out "$w/bad-s.pkg" >"$w/err" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || fail "a part carrying scripts is refused (exit 2); got $rc"
+grep -q 'x-2s.pkg.*scripts' "$w/err" || fail "the refusal names the part: $(cat "$w/err")"
+[ ! -e "$w/bad-s.pkg" ] || fail "a refused part with scripts writes no output pkg"
+
 rc=0
 sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.base --title Base --component "$w/c/x.pkg" \
   --out "$w/out2.pkg" >/dev/null 2>&1 || rc=$?

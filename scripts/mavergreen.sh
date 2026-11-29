@@ -462,6 +462,12 @@ do_uninstall() {
   if [ -n "$_id" ] && command -v pkgutil >/dev/null 2>&1; then
     # platform: guarded macOS-only call -- only where command -v finds pkgutil
     pkgutil --volume "$ROOT" --forget "$_id" >/dev/null 2>&1 || true
+    _re="^$(printf '%s' "$_id" | sed 's/\./\\./g')\\.part-[0-9]+\$"
+    # platform: guarded macOS-only call -- only where command -v finds pkgutil
+    for _part in $(pkgutil --volume "$ROOT" --pkgs 2>/dev/null | grep -E "$_re" || true); do
+      # platform: guarded macOS-only call -- only where command -v finds pkgutil
+      pkgutil --volume "$ROOT" --forget "$_part" >/dev/null 2>&1 || true
+    done
   fi
   [ "$_failed" -eq 0 ]
 }

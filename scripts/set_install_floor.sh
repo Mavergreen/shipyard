@@ -1,6 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: set_install_floor.sh --identifier ID --title T --component COMP.pkg --out OUT.pkg
+#   usage: set_install_floor.sh --identifier ID --title T --component COMP.pkg [--component PART.pkg]...
+#            --out OUT.pkg
 #            [--resources DIR] [--welcome FILE] [--license FILE] [--conclusion FILE]
 #            [--require-scripts] [--host-arch x86_64] [--min-os 10.9.5] [--base-version V]
 #          FILE for --welcome, --license and --conclusion names a file inside --resources.
@@ -15,6 +16,9 @@
 #          the product's postinstall runs the helper. The base component is built into a private
 #          temp directory, not the caller's --component directory, so a caller that globs that
 #          directory afterward never sees it.
+#          --component repeats: the first is the product's own component; each further one is a part,
+#          listed after it in the order given, whose identifier must be <first's identifier>.part-N
+#          with N = 2, 3, ... and which must carry no scripts.
 # spec: tests/shipyard-package-pkg-test.sh -- package-pkg.sh's own integration coverage exercises
 #       --host-arch end to end (both architectures must reach the Distribution).
 # spec: tests/set-install-floor-base-test.sh -- the base component must be first in the
@@ -24,7 +28,7 @@
 set -eu
 
 MIN_OS="${MAVERICKS_MIN_OS:-10.9.5}"
-ID=""; TITLE=""; COMPONENT=""; OUT=""; RES=""; WELCOME=""; LICENSE=""; CONCLUSION=""
+ID=""; TITLE=""; COMPONENT=""; PARTS=""; OUT=""; RES=""; WELCOME=""; LICENSE=""; CONCLUSION=""
 REQSCRIPTS="false"; HOSTARCH=""; BASEVER=""
 
 while [ $# -gt 0 ]; do
@@ -35,7 +39,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --identifier) ID="$2"; shift 2;;
     --title) TITLE="$2"; shift 2;;
-    --component) COMPONENT="$2"; shift 2;;
+    --component) if [ -z "$COMPONENT" ]; then COMPONENT="$2"; else PARTS="$PARTS$2
+"; fi; shift 2;;
     --out) OUT="$2"; shift 2;;
     --resources) RES="$2"; shift 2;;
     --welcome) WELCOME="$2"; shift 2;;
@@ -73,6 +78,43 @@ esac
 
 COMP_BASE=$(basename "$COMPONENT")
 [ "$COMP_BASE" != mavergreen-base.pkg ] || { echo "productbuild_floor: the product component may not be named mavergreen-base.pkg" >&2; exit 2; }
+PART_LINES=""; PART_REFS=""
+if [ -n "$PARTS" ]; then
+  _facts() { sh "$(dirname "$0")/pkg_read.sh" facts "$1" || { echo "productbuild_floor: cannot read $1" >&2; exit 1; }; }
+  _ids() { sed -n 's/^component \([^ ]*\) version .*/\1/p'; }
+  _f="$(_facts "$COMPONENT")"
+  MAINID="$(printf '%s\n' "$_f" | _ids)"
+  case "$MAINID" in
+    ''|*' '*|*'
+'*) echo "productbuild_floor: $COMPONENT must hold exactly one component" >&2; exit 2;;
+  esac
+  _seen="$COMP_BASE"; _n=1
+  _oifs=$IFS; IFS='
+'
+  set -f
+  for _p in $PARTS; do
+    _n=$((_n + 1)); _want="$MAINID.part-$_n"
+    [ -f "$_p" ] || { echo "productbuild_floor: no component pkg: $_p" >&2; exit 1; }
+    _pb=$(basename "$_p")
+    case "$_pb" in
+      mavergreen-base.pkg|*'"'*|*'&'*|*'<'*) echo "productbuild_floor: part $_p may not be named mavergreen-base.pkg or hold \" & or <" >&2; exit 2;;
+    esac
+    for _s in $_seen; do
+      [ "$_s" != "$_pb" ] || { echo "productbuild_floor: two components share the file name $_pb" >&2; exit 2; }
+    done
+    _seen="$_seen
+$_pb"
+    _f="$(_facts "$_p")"
+    _pid="$(printf '%s\n' "$_f" | _ids)"
+    [ "$_pid" = "$_want" ] \
+      || { echo "productbuild_floor: component $_p has identifier ${_pid:-none}, expected $_want" >&2; exit 2; }
+    ! printf '%s\n' "$_f" | grep -q "^component $_pid script " \
+      || { echo "productbuild_floor: part $_p ($_pid) carries scripts; only the first component may" >&2; exit 2; }
+    PART_LINES="$PART_LINES$_pid $_pb
+"
+  done
+  set +f; IFS=$_oifs
+fi
 BASEDIR=$(mktemp -d "${TMPDIR:-/tmp}/mavergreen-base.XXXXXX")
 DIST="$BASEDIR/distribution.xml"
 trap 'rm -rf "$BASEDIR"' EXIT
@@ -102,17 +144,26 @@ _opts="customize=\"never\" require-scripts=\"$REQSCRIPTS\""
   echo '        <line choice="default">'
   echo '            <line choice="dev.mavergreen.base"/>'
   echo "            <line choice=\"$ID\"/>"
+  printf '%s' "$PART_LINES" | while read -r _pid _pb; do echo "            <line choice=\"$_pid\"/>"; done
   echo '        </line>'
   echo '    </choices-outline>'
   echo '    <choice id="default"/>'
   echo '    <choice id="dev.mavergreen.base" visible="false"><pkg-ref id="dev.mavergreen.base"/></choice>'
   echo "    <choice id=\"$ID\" visible=\"false\"><pkg-ref id=\"$ID\"/></choice>"
+  printf '%s' "$PART_LINES" | while read -r _pid _pb; do echo "    <choice id=\"$_pid\" visible=\"false\"><pkg-ref id=\"$_pid\"/></choice>"; done
   echo '    <pkg-ref id="dev.mavergreen.base" version="0" onConclusion="none">mavergreen-base.pkg</pkg-ref>'
   echo "    <pkg-ref id=\"$ID\" version=\"0\" onConclusion=\"none\">$COMP_BASE</pkg-ref>"
+  printf '%s' "$PART_LINES" | while read -r _pid _pb; do echo "    <pkg-ref id=\"$_pid\" version=\"0\" onConclusion=\"none\">$_pb</pkg-ref>"; done
   echo '</installer-gui-script>'
 } > "$DIST"
 
-set -- product --distribution "$DIST" --package "$BASE" --package "$COMPONENT" --mtime "$EPOCH"
+set -- product --distribution "$DIST" --package "$BASE" --package "$COMPONENT"
+_oifs=$IFS; IFS='
+'
+set -f
+for _p in $PARTS; do set -- "$@" --package "$_p"; done
+set +f; IFS=$_oifs
+set -- "$@" --mtime "$EPOCH"
 [ -z "$RES" ] || set -- "$@" --resources "$RES"
 "$STEVEDORE" "$@" --out "$OUT" >&2
 
