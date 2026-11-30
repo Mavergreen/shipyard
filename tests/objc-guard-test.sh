@@ -46,9 +46,10 @@ fails() { guard "$@"; [ "$rc" = "$want" ] || fail "$label: exit $rc, want $want"
 says() { grep -F -- "$1" "$T/out" >/dev/null || fail "$label: the guard does not say '$1'"; }
 
 cc "$FX/plain.c" -o "$T/root/bin/plain"
-cc -DFORM=1 "$FX/guard.c" -o "$T/root/bin/later" -lobjc
+cc -DFORM=1 "$FX/guard.c" -o "$T/root/bin/later" -framework Foundation
+cc -DFORM=1 "$FX/guard.c" -o "$T/root/bin/unloaded" -lobjc
 cc -DFORM=2 "$FX/guard.c" -o "$T/root/bin/outside" -lobjc
-cc -DFORM=3 "$FX/guard.c" -o "$T/root/bin/prose" -lobjc
+cc -DFORM=3 "$FX/guard.c" -o "$T/root/bin/prose" -framework AppKit
 cc "$FX/provider-consumer.m" -o "$T/root/bin/consumer" -framework AppKit
 cc -DFORM=1 "$FX/unsupported.c" -o "$T/root/bin/computed" -lobjc
 BIN2=
@@ -63,6 +64,10 @@ passes X=1; says 'binaries clean'; says 'Objective-C sends'
 # spec: scripts/assert_binary_compatible.sh header -- an analogous later method, cataloged by the reference set, on no list.
 label='later method'; BIN="$T/root/bin/later"; want=1
 fails X=1; says 'containsString:'; says 'unsupported'
+# spec: scripts/assert_binary_compatible.sh header -- a class is credited only through the libraries the artifact loads:
+#       the same send from a binary that loads no Foundation is unresolved.
+label='class outside the closure'; BIN="$T/root/bin/unloaded"; want=1
+fails X=1; says 'containsString:'; says 'unresolved'; says "outside the artifact's floor closure"
 # spec: scripts/assert_binary_compatible.sh header -- unresolved blocks too.
 label='unresolved send'; BIN="$T/root/bin/outside"; want=1
 fails X=1; says 'unresolved'
@@ -270,7 +275,7 @@ fails MAVERGREEN_OBJC_ROOT="$T/fx/root" MAVERGREEN_OBJC_PROVIDER_PREFIX="$T/fixt
 #       not given, is cannot-measure, naming why.
 CK="$T/ck"
 mkdir -p "$CK/root/bin" "$CK/src/tui" "$CK/crates/fixture-0.1.0/src"
-cc -DFORM=4 "$FX/guard.c" -o "$CK/root/bin/g" -lobjc
+cc -DFORM=4 "$FX/guard.c" -o "$CK/root/bin/g" -framework AppKit
 printf 'if !ws.respondsToSelector(sel) { return 0; }\n' >"$CK/src/tui/motion.rs"
 printf 'pub fn guarded() {}\n' >"$CK/crates/fixture-0.1.0/src/lib.rs"
 HDR=System/Library/Frameworks/AppKit.framework/Headers/NSWorkspace.h
