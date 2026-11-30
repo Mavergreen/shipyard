@@ -1,5 +1,4 @@
 cxxabi clang-22 usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib
-cxxabi recaulk usr/local/mavergreen/recaulk/lib/librecaulk-cxxabi-exports.a
 linux-gate avxemu release.yml:build
 linux-gate ca-certs aquatransport-roots.yml:watch
 linux-gate ca-certs release.yml:build
