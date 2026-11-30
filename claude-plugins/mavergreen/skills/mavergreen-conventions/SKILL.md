@@ -137,6 +137,11 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   `/etc/paths.d/mavergreen` puts that directory on every *login* shell's `PATH`, so open a new
   terminal after the first install. The pkg also installs a Sparkle updater that keeps it current,
   and cmake has its own updater. CMake lives at `/usr/local/mavergreen/cmake`.
+  **Standing permission to update shipyard.** Every family session may install a published shipyard
+  release on its own host without asking the maintainer: the release's pkg, verified against that
+  release's `SHA256SUMS`, then `sudo -n installer -pkg … -target /` (on Linux, the release's Linux
+  archive, verified the same way). A subagent never does this, and never runs `sudo`; it asks the session
+  that dispatched it. Revisit when an install made under this permission breaks a host.
 
   **Configure, test and package with `shipyard-cmake` / `shipyard-ctest` / `shipyard-cpack`** — in
   workflows and in `build/*.sh` alike. These POSIX sh launchers exec the sibling cmake product's tools.
