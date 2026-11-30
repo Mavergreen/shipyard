@@ -3750,9 +3750,10 @@ from main (`cut-release.sh`), as publish-release's error says.
 An agent may create the GitHub repo, with the maintainer's permission for that repo, and only
 through `scripts/setup-family-repo.sh`, so every repo starts with the same settings:
 
-1. `sh scripts/setup-family-repo.sh create NAME "DESCRIPTION"` makes `Mavergreen/NAME`, empty and
-   **public**, and writes the family's settings: issues and projects on, wiki off, every merge method
-   and auto-merge allowed, and Actions' token read-only and unable to approve pull requests.
+1. `sh scripts/setup-family-repo.sh create NAME "DESCRIPTION" KIND SUBJECT...` makes
+   `Mavergreen/NAME`, empty and **public**, and writes the family's settings: issues and projects on,
+   wiki off, every merge method and auto-merge allowed, Actions' token read-only and unable to approve
+   pull requests, and its topics (see "Repository topics", below).
    Public is not a preference: on the org's free plan an organization secret never reaches a private
    repo, so a private product's `vm-test` gets an empty `MAVERICKS_VM_KEY` and its publish has no
    `SPARKLE_PRIVATE_KEY` (python-315 and make, 2026-10-18).
@@ -3777,6 +3778,34 @@ through `scripts/setup-family-repo.sh`, so every repo starts with the same setti
 
 `settle` is idempotent, so it also brings an existing repo back in line;
 `sh scripts/audit-repo-settings.sh` lists every repo that has drifted.
+
+### Repository topics
+
+**Every family repo carries GitHub topics that say it is ours, what kind of thing it is, and what it
+is**, so someone searching GitHub for a Mavericks build of a tool finds it. GitHub itself holds each
+repo's topics; shipyard holds only the rule, in `scripts/repo-topics.sh`, which prints the lists below
+and checks a repo's set.
+
+- **Required, all five family topics:** `mavergreen`, `mavericks`, `macos`, `osx`, `retrocomputing`
+  (the spellings people search; `mavericks` is the one 10.9 spelling in use).
+- **Required, exactly one kind topic:** `toolchain` (a compiler, runtime or build tool others build
+  with), `library` (linked into other programs), `cli` (a command a user runs), `desktop-app` (a GUI
+  or menu-bar app), `system-extension` (extends the OS: a kext, filesystem, codec, root certificates,
+  CPU emulation), `build-infrastructure` (the family's own build, packaging, CI and mirror machinery).
+- **Expected, two to six subject topics** saying what the software is: the upstream's name, its
+  language, its domain (`openssh` `ssh` `sftp`; `ripgrep` `grep` `rust`). Not a product short name
+  (`go126`). A repo with none passes with a warning.
+- **Refused:** a retired spelling of a family topic (`macosx`, `mac-os-x`, `osx-mavericks`,
+  `macos-mavericks`, `macosx-mavericks`, `osx-10-9`, `macos-10-9`), and anything outside GitHub's form:
+  `a-z`, `0-9` and `-`, starting with a letter or digit, at most 50 characters, at most 20 per repo.
+- **Exempt:** `.github`, the org's profile repo.
+
+`create` takes the kind and the subjects and adds the family topics, refusing before it creates
+anything when the set breaks the rule. `settle` ends by reading the repo's topics and exits 1, naming
+`gh repo edit Mavergreen/NAME --add-topic ...`, when they break it. `audit-repo-settings.sh` reports
+every repo whose topics break it, from the one `gh repo list` it already makes. **Revisit when** a
+repo fits no kind, or two kinds equally (add a kind, or split the repo), or when GitHub's own topic
+search shows the family topics are not the ones people use.
 
 ## New-project checklist
 
