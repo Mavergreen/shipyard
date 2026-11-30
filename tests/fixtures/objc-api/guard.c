@@ -1,8 +1,9 @@
 /* Fixture: one program per guard case (-DFORM=N), each sending with literal sel_registerName /
  * objc_getClass producers so every receiver the analyzer can close closes by measurement.
  * Linked against the pinned 10.9 SDK, read as bytes, never executed.
- *   1  a later method (-[NSString containsString:], 10.10) on no list anywhere: unsupported
- *   2  a class outside the reference closure: unresolved
+ *   1  a later method (-[NSString containsString:], 10.10) on no list anywhere: unsupported when
+ *      linked with Foundation, unresolved when not
+ *   2  a class in a library the program does not load (AVPlayer, without AVFoundation): unresolved
  *   3  a floor method, plus prose that spells a later selector: passes
  *   4  a later method (-[NSWorkspace accessibilityDisplayShouldReduceMotion], 10.10) sent only after
  *      respondsToSelector:, in fixture::guarded (a Rust v0 symbol, crate fixture, disambiguator 1Fx):
