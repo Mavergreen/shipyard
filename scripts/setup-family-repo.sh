@@ -1,21 +1,25 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: setup-family-repo.sh create NAME DESCRIPTION
+#   usage: setup-family-repo.sh create NAME DESCRIPTION KIND SUBJECT...
 #          setup-family-repo.sh settle NAME [CHECK...]
-#          create makes Mavergreen/NAME, empty and public, then settles it. settle writes the family's
+#          create makes Mavergreen/NAME, empty and public, with the family topics, the kind topic KIND
+#          and each SUBJECT topic (repo-topics.sh check refuses them, and nothing is created, unless
+#          they meet the rule), then settles it. settle writes the family's
 #          repo settings, idempotently: public; issues and projects on, wiki off; every merge method and
 #          auto-merge allowed; Actions' token read-only and unable to approve pull requests; once main
 #          exists, main as the default branch, after moving the open PRs based on the old default to
 #          main (deleting a PR's base closes it, and Renovate then ignores that update), and its branch
 #          protection. The protection requires each CHECK, or else what required-checks.sh prints for a
 #          clone of the repo's main: the conventions job and each PR workflow's required gate. If that
-#          fails, settle dies. Prints what GitHub's API cannot set. Needs gh with admin on the repo.
+#          fails, settle dies. Prints what GitHub's API cannot set. Last, settle reads the repo's
+#          topics and exits 1, naming the fix, when repo-topics.sh check refuses them. Needs gh with
+#          admin on the repo.
 # spec: SKILL.md "Creating a family repo"
 set -eu
 org=Mavergreen
 SELF="$(cd "$(dirname "$0")" && pwd)"
 die() { echo "setup-family-repo: $*" >&2; exit 1; }
-usage() { echo "usage: setup-family-repo.sh create NAME DESCRIPTION | settle NAME [CHECK...]" >&2; exit 2; }
+usage() { echo "usage: setup-family-repo.sh create NAME DESCRIPTION KIND SUBJECT... | settle NAME [CHECK...]" >&2; exit 2; }
 command -v gh >/dev/null 2>&1 || die "needs the gh CLI"
 [ $# -ge 2 ] || usage
 cmd=$1; name=$2; shift 2
@@ -81,14 +85,27 @@ setup-family-repo: by hand, since GitHub's API cannot set them:
   - if a workflow runs the pins bot, add $name to the mavergreen-pins-bot installation:
     https://github.com/organizations/$org/settings/installations
 EOF
+  topics="$(gh api "repos/$repo/topics" --jq '.names[]')" || die "could not read $repo's topics"
+  if ! sh "$SELF/repo-topics.sh" check "$name" $topics; then
+    echo "setup-family-repo: $repo's topics do not meet the family rule; fix them, then settle again:" >&2
+    echo "  gh repo edit $repo --add-topic <topic> --remove-topic <topic>" >&2
+    exit 1
+  fi
 }
 
 case "$cmd" in
   create)
-    [ $# -eq 1 ] && [ -n "$1" ] || usage
+    [ $# -ge 3 ] && [ -n "$1" ] || usage
+    desc=$1; shift
+    topics="$(sh "$SELF/repo-topics.sh" family | paste -sd' ' -) $*"
+    sh "$SELF/repo-topics.sh" check "$name" $topics || die "fix the topics; nothing was created"
     if gh repo view "$repo" --json name >/dev/null 2>&1; then die "$repo already exists; settle it instead"; fi
-    gh repo create "$repo" --public --description "$1" --disable-wiki >/dev/null || die "could not create $repo"
+    gh repo create "$repo" --public --description "$desc" --disable-wiki >/dev/null || die "could not create $repo"
     echo "setup-family-repo: created $repo (empty)"
+    names="$(for t in $topics; do json_string "$t"; echo; done | paste -sd, -)"
+    printf '{"names":[%s]}\n' "$names" | gh api -X PUT "repos/$repo/topics" --input - >/dev/null \
+      || die "could not write $repo's topics"
+    echo "setup-family-repo: $repo's topics: $topics"
     settle ;;
   settle)
     settle "$@" ;;

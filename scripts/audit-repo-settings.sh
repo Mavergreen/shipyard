@@ -2,9 +2,9 @@
 # platform: host-agnostic
 #   usage: audit-repo-settings.sh [org]        (default: Mavergreen)
 #          Prints a verdict line and exits non-zero when anything is off (a private repo, which on the
-#          org's free plan gets no org secrets; auto-merge off; main without a required check, or
-#          without its release.yml's Mavergreen/mavericks-vm job among them), to be usable from a
-#          scheduled job with a PAT later.
+#          org's free plan gets no org secrets; topics that repo-topics.sh check refuses; auto-merge
+#          off; main without a required check, or without its release.yml's Mavergreen/mavericks-vm
+#          job among them), to be usable from a scheduled job with a PAT later.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "These two
 #       settings are the only conventions the gate cannot check -- audit them" -- "Allow auto-merge"
 #       (OFF by GitHub default) and branch protection on main requiring the PR build check are GitHub
@@ -15,14 +15,24 @@
 #       GITHUB_TOKEN does not have, so this runs with a human's `gh` credentials instead.
 set -eu
 org="${1:-Mavergreen}"
+SELF="$(cd "$(dirname "$0")" && pwd)"
 command -v gh >/dev/null 2>&1 || { echo "audit-repo-settings: needs the gh CLI" >&2; exit 1; }
 
 bad=0
 printf '%-28s %-10s %-10s %s\n' REPO VISIBILITY AUTO-MERGE 'REQUIRED CHECKS ON main'
-for repo in $(gh repo list "$org" --limit 100 --json name --jq '.[].name' | sort); do
+repos="$(gh repo list "$org" --limit 100 --json name,repositoryTopics \
+  --jq '.[] | ([.name] + [(.repositoryTopics // [])[].name]) | join(" ")' | sort)" \
+  || { echo "audit-repo-settings: could not list $org's repos" >&2; exit 1; }
+while read -r repo topics <&3; do
   am="$(gh api "repos/$org/$repo" --jq '.allow_auto_merge' 2>/dev/null || echo '?')"
   vis="$(gh api "repos/$org/$repo" --jq '.visibility' 2>/dev/null || echo '?')"
   [ "$vis" = public ] || bad=$((bad + 1))
+  if ! why="$(sh "$SELF/repo-topics.sh" check "$repo" $topics 2>&1 >/dev/null)"; then
+    printf '%s\n' "$why" | sed "s/^repo-topics: $repo: /-> topics: /" | while IFS= read -r l; do
+      printf '%-28s %s\n' "$repo" "$l"
+    done
+    bad=$((bad + 1))
+  fi
 
   if ! gh api "repos/$org/$repo/contents/.github/workflows/release.yml" --jq '.name' >/dev/null 2>&1; then
     printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(no release.yml — not a product repo)'
@@ -81,16 +91,19 @@ for j, b in jobs_of(yaml.safe_load(sys.stdin) or {}):
   done <<EOF
 $vmjobs
 EOF
-done
+done 3<<EOF
+$repos
+EOF
 
 echo
 if [ "$bad" -eq 0 ]; then
-  echo "audit-repo-settings: ok — every repo is public, and every product repo can automerge a green bump and requires its 10.9 acceptance job"
+  echo "audit-repo-settings: ok — every repo is public with the family's topics, and every product repo can automerge a green bump and requires its 10.9 acceptance job"
   exit 0
 fi
-echo "audit-repo-settings: $bad setting(s) keep org secrets from a private repo, would stop a green Renovate bump from merging, or let a PR merge without its 10.9 acceptance job" >&2
+echo "audit-repo-settings: $bad setting(s) keep org secrets from a private repo, miss the family's topics, would stop a green Renovate bump from merging, or let a PR merge without its 10.9 acceptance job" >&2
 echo "    fix: sh scripts/setup-family-repo.sh settle <repo>   (writes every family repo setting, idempotently)" >&2
 echo "    or by hand: gh api -X PATCH repos/$org/<repo> -F allow_auto_merge=true" >&2
+echo "    topics: gh repo edit $org/<repo> --add-topic <topic>   (sh scripts/repo-topics.sh family | kinds)" >&2
 echo "    fix: printf '{\"required_status_checks\":{\"strict\":false,\"contexts\":[\"<job>\"]},\"enforce_admins\":false,\"required_pull_request_reviews\":null,\"restrictions\":null}' | gh api -X PUT repos/$org/<repo>/branches/main/protection --input -" >&2
 echo "    the context is the build JOB NAME; read it from a real run first:" >&2
 echo "    gh api repos/$org/<repo>/commits/main/check-runs --jq '[.check_runs[].name]|unique'" >&2

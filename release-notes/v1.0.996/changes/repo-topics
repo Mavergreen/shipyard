@@ -1,0 +1,1 @@
+setup-family-repo.sh create now takes a kind topic and subject topics, and settle and audit-repo-settings.sh now flag a repo missing the family topics.

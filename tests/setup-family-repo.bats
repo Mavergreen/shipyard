@@ -24,7 +24,10 @@ if [ "$1 $2" = "api repos/Mavergreen/newthing" ]; then cat "$STUB/default" 2>/de
 if [ "$1" = api ] && [ "$2" = -X ]; then
   printf '%s %s ' "$3" "$4" >> "$STUB/log"; cat >> "$STUB/log"; exit 0
 fi
-case "$2" in */branches/main) [ -e "$STUB/main" ]; exit ;; esac
+case "$2" in
+  */branches/main) [ -e "$STUB/main" ]; exit ;;
+  */topics) printf '%s\n' mavergreen mavericks macos osx retrocomputing cli thing; exit 0 ;;
+esac
 echo "stub gh: unexpected $*" >&2; exit 1
 EOF
   chmod +x "$WORK/bin/gh"
@@ -33,7 +36,7 @@ EOF
 teardown() { rm -rf "$WORK"; }
 
 @test "create makes an empty public repo, wiki off, and settles it without protecting a main it lacks" {
-  run sh "$HELPER" create newthing "GNU Thing for Mavericks"
+  run sh "$HELPER" create newthing "GNU Thing for Mavericks" cli thing
   [ "$status" -eq 0 ]
   grep -qx 'create repo create Mavergreen/newthing --public --description GNU Thing for Mavericks --disable-wiki' "$STUB/log"
   grep -q '^PATCH repos/Mavergreen/newthing {"visibility":"public","has_issues":true,"has_projects":true,"has_wiki":false,"allow_squash_merge":true,"allow_merge_commit":true,"allow_rebase_merge":true,"allow_auto_merge":true,"delete_branch_on_merge":false}$' "$STUB/log"
@@ -45,7 +48,7 @@ teardown() { rm -rf "$WORK"; }
 
 @test "create refuses a repo that already exists, and writes nothing" {
   : > "$STUB/exists"
-  run sh "$HELPER" create newthing "desc"
+  run sh "$HELPER" create newthing "desc" cli thing
   [ "$status" -eq 1 ]
   [[ "$output" == *"already exists; settle it instead"* ]] || false
   [ ! -e "$STUB/log" ]
@@ -119,10 +122,12 @@ teardown() { rm -rf "$WORK"; }
   [[ "$output" == *"main is NOT protected"* ]] || false
 }
 
-@test "a name with a slash or a missing description is a usage error" {
-  run sh "$HELPER" create Mavergreen/x "desc"
+@test "a name with a slash, or a missing description, kind or subject, is a usage error" {
+  run sh "$HELPER" create Mavergreen/x "desc" cli thing
   [ "$status" -eq 1 ]
   run sh "$HELPER" create newthing
+  [ "$status" -eq 2 ]
+  run sh "$HELPER" create newthing "desc" cli
   [ "$status" -eq 2 ]
   run sh "$HELPER" frobnicate newthing
   [ "$status" -eq 2 ]
