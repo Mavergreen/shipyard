@@ -1,7 +1,8 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: check-comments.sh [path...]
-#          with no paths, scans every tracked *.sh and *.yml. A path named on
+#          with no paths, scans every tracked *.sh and *.yml outside a vendored
+#          tree (lib/vendored.sh). A path named on
 #          the command line that is not a readable file is a usage error, not
 #          a silent skip -- a caller's typo'd glob must not read as "clean".
 #          Violations print <file>:<line>: <line> plus a fix hint; when any
@@ -46,7 +47,11 @@ else
     echo "check-comments: git ls-files failed in $ROOT -- refusing to report clean having examined nothing" >&2
     exit 2
   fi
-  : > "$listfile"
+  if ! sh "$(dirname "$0")/lib/vendored.sh" "$ROOT" < "$rawfile" > "$listfile"; then
+    echo "check-comments: cannot tell which tracked files are vendored -- refusing to skip any" >&2
+    exit 2
+  fi
+  mv "$listfile" "$rawfile"; : > "$listfile"
   while IFS= read -r rel; do
     printf '%s/%s\n' "${ROOT%/}" "$rel" >> "$listfile"
   done < "$rawfile"

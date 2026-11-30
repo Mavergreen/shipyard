@@ -22,6 +22,15 @@ ci_mentions() {  # $1 = pattern. -e so a pattern starting with '-' (--notes-file
 
 status=0
 fail() { echo "check-family-conventions: $1" >&2; echo "    fix: $2" >&2; status=1; }
+# spec: SKILL.md "Vendored upstream trees" -- every content scan below lists tracked files through
+#       lib/vendored.sh, which drops a declared vendored tree; on a refusal it drops nothing.
+if [ -f "$SELF/lib/vendored.sh" ]; then
+  tracked() { git ls-files -- "$@" 2>/dev/null | sh "$SELF/lib/vendored.sh" . 2>/dev/null; }
+else
+  fail "cannot find lib/vendored.sh next to this gate -- the shipyard checkout is incomplete" \
+       "check out the whole repo (family-conventions.yml does), not just this one script"
+  tracked() { git ls-files -- "$@" 2>/dev/null; }
+fi
 
 # spec: SKILL.md "Family conventions" check 1 -- release.yml must declare concurrency:; two publishes
 #       racing the same tag is a corrupt release, not a flaky build.
@@ -153,7 +162,7 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
   bdirs="$(
     {
       [ -n "$CI_FILES" ] && cat $CI_FILES 2>/dev/null
-      git ls-files -z '*.sh' 2>/dev/null | xargs -0 cat 2>/dev/null
+      tracked '*.sh' | tr '\n' '\000' | xargs -0 cat 2>/dev/null
       :
     } | sed -e 's/^[[:space:]]*#.*$//' \
       | grep -oE 'cmake[^;|&]*-B[[:space:]]*[^[:space:];|&)]+' \
@@ -443,6 +452,21 @@ fi
 if ! DEVS="$(sh "$SELF/deviations.sh" .)"; then
   fail "INGREDIENTS.md declares a conformance deviation that deviations.sh refuses (it says why, above)" "give every '- <check>[:<glob>]:' entry its reason on the same line, and fix any scope deviations.sh names"
 fi
+# spec: SKILL.md "Vendored upstream trees" -- a vendored:<path> is a tracked directory whose component's
+#       version file names its TREE_SHA256, so a skipped tree is always a pinned one.
+for _vt in $(printf '%s\n' "$DEVS" | awk '$1 == "vendored" { c = $3; sub(/:$/, "", c); print $2 "=" c }'); do
+  _vp="${_vt%%=*}"; _vc="${_vt#*=}"; _vpin="components/$_vc/version"
+  if [ ! -d "$_vp" ] || [ -z "$(git ls-files -- "$_vp/" 2>/dev/null | head -1)" ]; then
+    fail "vendored:$_vp is declared, but $_vp is not a tracked directory" \
+         "commit the vendored tree at $_vp, or correct or remove the declaration in INGREDIENTS.md"
+  elif ! git ls-files --error-unmatch -- "$_vpin" >/dev/null 2>&1; then
+    fail "vendored:$_vp names component $_vc, but $_vpin is not tracked" \
+         "pin the tree in $_vpin (REF, DIGEST and TREE_SHA256), or name the component that pins it"
+  elif ! grep -Eq '^TREE_SHA256=[0-9a-f]{64}$' "$_vpin"; then
+    fail "vendored:$_vp is not pinned: $_vpin names no TREE_SHA256" \
+         "add TREE_SHA256=<the tree's sha256> to $_vpin, written by the script that refreshes the tree"
+  fi
+done
 deviated() {  # $1 = check name, $2 = path: 0 if a declared deviation covers it
   printf '%s\n' "$DEVS" | { while read -r c g _; do
     [ "$c" = "$1" ] || continue
@@ -475,7 +499,7 @@ excused() {  # $1 = check name, $2 = job or path: a declared deviation or a gran
 #       the registry is prose, not a read. This check's own fail message may not spell the full path
 #       either, or the gate matches itself -- a first draft reported shipyard as the family's worst
 #       offender that way.
-for f in $(git ls-files -- '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' 2>/dev/null | grep -v '^tests/'); do
+for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' | grep -v '^tests/'); do
   # platform: the pattern must not be a literal occurrence of itself, or this gate is its own first
   #           offender. "package[s]" is the `ps | grep [f]oo` idiom; the bracket changes nothing about
   #           what it matches.
@@ -571,7 +595,7 @@ for p in sys.argv[1:]:
                 print("%s\t%s" % (p, line))
 PYEOF
   fi
-  for f in $(git ls-files -- '*.sh' 2>/dev/null | grep -v '^tests/'); do
+  for f in $(tracked '*.sh' | grep -v '^tests/'); do
     sed "s|^|$f$TAB|" "$f"
   done
 } > "$cmdlist"
@@ -632,7 +656,7 @@ fi
 _stv_call='(^|[^A-Za-z0-9_.-])stevedore[[:space:]]+(component|product)([[:space:]]|$)'
 _stv_call="$_stv_call"'|(^|[;&|`]|[$]\(|[[:space:]]then|[[:space:]]do|^[[:space:]]*-?[[:space:]]*run:)[[:space:]]*((/bin/)?sh([[:space:]]+-[A-Za-z]+)*[[:space:]]+)?"?[^[:space:]=]*(build_component_pkg|set_install_floor)\.sh'
 builds_pkg=""; stv_pkg=""
-for f in $(git ls-files -- '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' 2>/dev/null | grep -Ev '^tests?/'); do
+for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -Ev '^tests?/'); do
   body="$(grep -v '^[[:space:]]*#' "$f" 2>/dev/null || true)"
   printf '%s\n' "$body" | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)' && { builds_pkg="$f"; break; }
   [ -z "$stv_pkg" ] || continue
@@ -653,7 +677,7 @@ if [ -n "$builds_pkg" ] && deviated pkg-builder-library "$REL"; then
   ci_mentions 'sign_and_appcast' && _lib_why="a workflow signs an appcast"
   _lib_set="$(mktemp "${TMPDIR:-/tmp}/conventions-lib.XXXXXX")"
   _lib_names="$(mktemp "${TMPDIR:-/tmp}/conventions-lib.XXXXXX")"
-  _lib_files="$(git ls-files -- '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' 2>/dev/null | grep -Ev '^tests?/' || true)"
+  _lib_files="$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -Ev '^tests?/' || true)"
   for f in $_lib_files; do
     grep -v '^[[:space:]]*#' "$f" 2>/dev/null \
       | grep -qE "(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|\$)|$_stv_call" && echo "$f"
@@ -726,7 +750,7 @@ for _sb in $(printf '%s\n' "$DEVS" | awk '$1 == "staged-by" { print $2 }'); do
 done
 if [ -n "$builds_pkg" ] && [ -z "$staged_by" ] && ! deviated product-layout "$REL"; then
   staged=""
-  for f in $(git ls-files -- '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' 2>/dev/null | grep -v '^tests/'); do
+  for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -v '^tests/'); do
     grep -v '^[[:space:]]*#' "$f" 2>/dev/null \
       | grep -Eq '(^|[;&|`]|[$]\(|[[:space:]]then|[[:space:]]do|[[:space:]]exec|^then|^do|^exec|^[[:space:]]*-?[[:space:]]*run:|[[:space:](]COMMAND)[[:space:]]*((if|elif|while|until|!)[[:space:]]+)*((/bin/)?sh([[:space:]]+-[A-Za-z]+)*[[:space:]]+[^[:space:]=]*stage_product\.sh|[^[:space:]=]*/stage_product\.sh)"*([[:space:]]|$)' \
       && { staged="$f"; break; }
@@ -756,7 +780,7 @@ fi
 #       check 16 avoids by writing "package[s]" -- or this check is its own first offender. tests/
 #       is scanned too: a best-effort test that SKIPs (77) without Rosetta still runs translated
 #       when it doesn't skip, so it still needs a declaration -- see "Rosetta", above.
-for f in $(git ls-files -- '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' 2>/dev/null); do
+for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats'); do
   # spec: SKILL.md "Family conventions" check 25 -- a trailing " #..." remark is stripped (a "#"
   #       preceded by whitespace) before matching, so it cannot force a bogus declaration.
   hit="$(grep -v '^[[:space:]]*#' "$f" 2>/dev/null \
@@ -781,7 +805,7 @@ _unp="$_unp"'|(curl|wget|shipyard_curl)[[:space:]][^|;]*/releases/lates[t]'
 _unp="$_unp"'|(^|[^A-Za-z0-9_.-])gh[[:space:]]+api[[:space:]]+[^[:space:]]*/releases/lates[t]'
 _unp="$_unp"'|((npm|pnpm|yarn|bun)[[:space:]]+(install|i|add|exec|x|dlx)|npx|go[[:space:]]+(install|run|get)|pipx[[:space:]]+(install|run)|cargo[[:space:]]+install|uvx)[[:space:]][^|;]*@lates[t]([^A-Za-z0-9_.-]|$)'
 _unp="$_unp"'|(FROM|image:|docker[[:space:]]+(pull|run))[[:space:]]+[^[:space:]]+:lates[t]([^A-Za-z0-9_.-]|$)'
-for f in $(git ls-files -- '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' 'Dockerfile*' '*/Dockerfile*' 2>/dev/null); do
+for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' 'Dockerfile*' '*/Dockerfile*'); do
   hit="$(grep -v '^[[:space:]]*#' "$f" 2>/dev/null \
     | sed 's/[[:space:]]#.*$//' \
     | grep -E "$_unp" \
@@ -858,7 +882,7 @@ fi
 # spec: SKILL.md "Family conventions" check 35 -- a pkg is built by stevedore, which runs on any host;
 #       a direct call to the system packager ties the build to a macOS runner. tests/ and test/ build
 #       throwaway pkgs on purpose, as in check 21.
-for f in $(git ls-files -- '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' 2>/dev/null | grep -Ev '^tests?/'); do
+for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -Ev '^tests?/'); do
   grep -v '^[[:space:]]*#' "$f" 2>/dev/null | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)' || continue
   excused packager "$f" && continue
   fail "packager $f: builds a pkg with the system packager directly, which only a macOS host has" \
@@ -872,7 +896,7 @@ done
 _tn_mode='(MAVERICKS_MOD[E]|mavericks_mod[e])[^A-Za-z0-9_]'
 _tn_fn="mavericks_require_expected_""mode"; _tn_var="MAVERICKS_EXPECTED_""MODE"
 _tn_pre="mavericks-""native and mavericks-""cross"
-for f in $(git ls-files -- '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' '*CMakePresets.json' 2>/dev/null | grep -Ev '^tests?/'); do
+for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' '*CMakePresets.json' | grep -Ev '^tests?/'); do
   _tn="$(grep -v '^[[:space:]]*#' "$f" 2>/dev/null | sed 's/[[:space:]]#.*$//' || :)"
   [ -n "$_tn" ] || continue
   _why=""
@@ -1312,7 +1336,7 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
            "git rm -r --cached $_d (the files stay on disk), and make sure .gitignore ignores it"
     fi
   done
-  _backlogs="$(git ls-files | grep -v '^\.superpowers/' | grep -iE '(^|/)(backlog|queue|todo)(\.(md|markdown|txt))?$' || :)"
+  _backlogs="$(tracked | grep -v '^\.superpowers/' | grep -iE '(^|/)(backlog|queue|todo)(\.(md|markdown|txt))?$' || :)"
   [ -z "$_backlogs" ] || while IFS= read -r _f; do
     fail "$_f is a tracked backlog, which is never committed" \
          "move its entries into QUEUE.md under the gitignored .superpowers/, git rm $_f, and write inline the reason any tracked file cited one of its entries for"

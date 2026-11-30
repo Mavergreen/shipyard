@@ -4,9 +4,9 @@
 #          Scans the WHOLE tracked tree, tests/ included: every *.sh, *.bats, *.bash and *.py,
 #          every file git tracks as executable but a compiled one (no "#!", and a NUL byte), and
 #          every file whose first line is "#!".
-#          scripts/templates/ is skipped -- msc.sh there is compared byte for byte by check 17,
-#          and base-postinstall.sh is a template build-base-component.sh renders, never run as itself --
-#          and so is any tracked script that is byte-identical to
+#          A vendored tree (lib/vendored.sh) is skipped. scripts/templates/ is skipped -- msc.sh there
+#          is compared byte for byte by check 17, and base-postinstall.sh is a template
+#          build-base-component.sh renders, never run as itself -- and so is any tracked script that is byte-identical to
 #          $SELF/templates/<its basename>: that is a consumer's copy of one, and check 17 owns it
 #          too. Each script must declare its host in its header (host-of.sh), and
 #          a host-agnostic one may not run a macOS-only tool (host-tools.awk) unless the comment
@@ -31,6 +31,9 @@ undeclared="$(mktemp "${_tmp%/}/host-tools-undeclared.XXXXXX")"
 trap 'rm -f "$list" "$hits" "$undeclared"' EXIT
 git ls-files -s > "$list" 2>/dev/null \
   || { echo "check-host-tools: git ls-files failed in $(pwd) -- refusing to report clean having examined nothing" >&2; exit 2; }
+sh "$SELF/lib/vendored.sh" . < "$list" > "$hits" \
+  || { echo "check-host-tools: cannot tell which tracked files are vendored -- refusing to skip any" >&2; exit 2; }
+mv "$hits" "$list"
 
 status=0
 fail() { echo "check-host-tools: $1" >&2; echo "    fix: $2" >&2; status=1; }

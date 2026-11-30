@@ -1,0 +1,1 @@
+A project can now declare an unmodified upstream source tree it carries, and the family checks skip that tree once its exact contents are recorded.

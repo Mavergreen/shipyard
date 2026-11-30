@@ -2,8 +2,8 @@
 # platform: host-agnostic
 #   usage: check-shell-portability.sh [file ...]
 #          Gate: no shell construct that the 10.9 base system lacks, in the scripts this family
-#          ships. Scans the repo's git-TRACKED *.sh and *.bats (so vendored or fetched upstream
-#          trees, which we do not get to rewrite, are out of scope) and the run:/prepare: text of
+#          ships. Scans the repo's git-TRACKED *.sh and *.bats outside a vendored tree
+#          (lib/vendored.sh: upstream's, which we do not rewrite) and the run:/prepare: text of
 #          every workflow step that runs in the 10.9 guest (uses: Mavergreen/mavericks-vm, or
 #          shell: mavericks), or exactly the files named on the command line. The rule table below
 #          is one row per construct:
@@ -613,6 +613,10 @@ if [ "$#" -gt 0 ]; then
   files="$*"
 elif git rev-parse --git-dir >/dev/null 2>&1; then
   files="$(git ls-files '*.sh' '*.bats' '.github/workflows/*.yml' '.github/workflows/*.yaml' 2>/dev/null || true)"
+  files="$(printf '%s\n' "$files" | sh "$SELF/lib/vendored.sh" .)" || {
+    echo "check-shell-portability: cannot tell which tracked files are vendored -- refusing to skip any" >&2
+    exit 1
+  }
 else
   echo "check-shell-portability: not a git checkout and no files named -- nothing scanned" >&2
   echo "    fix: run it in the repo, or pass the files to scan" >&2

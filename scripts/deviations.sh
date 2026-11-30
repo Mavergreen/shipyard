@@ -116,6 +116,15 @@ sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" | awk '
       print "deviations.sh: \"packager\" names one path: \"- packager:<path>: <reason, exit>\", never a wildcard" > "/dev/stderr"
       bad = 1; next
     }
+    # spec: SKILL.md "Vendored upstream trees" -- vendored names one tracked directory and the component
+    #       whose version file pins its TREE_SHA256; a glob or a missing component would skip what nothing pins.
+    if (check == "vendored") {
+      sub(/\/+$/, "", glob)
+      if (!scoped || glob == "" || index(glob, "*") || index(glob, "?") || index(glob, "[") || glob ~ /^\// || glob ~ /(^|\/)\.\.(\/|$)/ || rest !~ /^ +[A-Za-z0-9._-]+: +[^ ]/) {
+        print "deviations.sh: \"vendored\" names one path and its component: \"- vendored:<path>: <component>: <reason>\", never a wildcard" > "/dev/stderr"
+        bad = 1; next
+      }
+    }
     sub(/^ */, "", rest)
     # spec: scripts/assert_binary_compatible.sh header -- objc-api:<artifact glob> excuses reviewed findings of one
     #       artifact scope, each through one evidence record, evidence=<file>#<record id>, then the review reason.
