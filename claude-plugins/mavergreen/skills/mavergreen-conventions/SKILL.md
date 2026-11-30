@@ -1128,6 +1128,15 @@ the build, not a property of the product. **Revisit when** a product's build can
 in principle: it declares that as its `macos-runner` deviation, with the reason, and this rule names
 the exception.
 
+**Book macOS runner time with the shipyard session first.** A session asks the shipyard session (the
+family's coordinator) before anything that starts a `macos-*` job: a push to a branch or to `main` whose
+workflows run one, a workflow dispatch, or a re-run. It names the repo, the commit, the jobs and their
+expected minutes, and waits for "go now" or "go after X". A release that a merged ingredient bump starts on
+its own is booked along with that merge. Linux jobs, and 10.9 guest jobs on Linux runners, need no booking.
+GitHub's hosted macOS capacity runs out on busy days; when it cancels a job for capacity, the session
+reports to the shipyard session and does not re-dispatch on its own. **Revisit when** the family has its
+own macOS runners, or GitHub's hosted capacity stops running out.
+
 ### Linux gate first
 
 **Every macOS job has a Linux job in its `needs:`** (check 38), directly or through another job. That
