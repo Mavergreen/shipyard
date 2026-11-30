@@ -152,11 +152,11 @@ manifest() {
   _cache="${MAVERGREEN_PKG_CACHE:-$HOME/Library/Caches/mavergreen-pkgs}/$2/$3"
   _w="$T/w/$1@$3"
   rm -rf "$_w"; mkdir -p "$_w" "$_cache" || die "$1 $3: cannot make $_w or $_cache"
-  shipyard_curl --quiet "$_base/SHA256SUMS" "$_w/SHA256SUMS" || die "$1 $3: could not fetch $_base/SHA256SUMS"
+  shipyard_curl --quiet "$_base/SHA256SUMS" "$_w/SHA256SUMS" || die "$1 $3: could not fetch $_base/SHA256SUMS: $shipyard_curl_why"
   _tar="$1-$3-linux-x86_64.tar.gz"
   if [ "$HOST" = linux ] && [ "$(uname -m)" = x86_64 ] && listed "$_w/SHA256SUMS" "$_tar"; then
     _tc="${MAVERGREEN_TAR_CACHE:-$HOME/.cache/mavergreen-tars}/$2/$3"
-    shipyard_fetch_verified "$_base/$_tar" "$_ls" "$_tc" "$_tar" || die "$1 $3: could not fetch and verify $_base/$_tar"
+    shipyard_fetch_verified "$_base/$_tar" "$_ls" "$_tc" "$_tar" || die "$1 $3: could not fetch and verify $_base/$_tar${shipyard_fetch_why:+: $shipyard_fetch_why}"
     mkdir "$_w/t" || die "$1 $3: cannot make $_w/t"
     if tar -xzf "$_tc/$_tar" -C "$_w/t" "opt/mavergreen/$1/mavergreen.plist" 2>/dev/null \
       && [ -f "$_w/t/opt/mavergreen/$1/mavergreen.plist" ]; then
@@ -171,14 +171,14 @@ manifest() {
   fi
   reg feed "$1"; _xml="${_rv##*/}"
   if listed "$_w/SHA256SUMS" "$_xml"; then
-    shipyard_fetch_verified "$_base/$_xml" "$_ls" "$_cache" "$_xml" || die "$1 $3: could not fetch and verify $_base/$_xml"
+    shipyard_fetch_verified "$_base/$_xml" "$_ls" "$_cache" "$_xml" || die "$1 $3: could not fetch and verify $_base/$_xml${shipyard_fetch_why:+: $shipyard_fetch_why}"
     cp "$_cache/$_xml" "$_w/appcast" || die "$1 $3: cannot copy $_xml"
   elif shipyard_curl --quiet "$_base/$_xml" "$_w/appcast" 2>/dev/null; then
     die "$1 $3: $_xml is not listed (once) in $_base/SHA256SUMS"
   else
     case "$?:$shipyard_curl_http" in
       22:404|37:*) rm -f "$_w/appcast" ;;
-      *) die "$1 $3: could not fetch $_base/$_xml" ;;
+      *) die "$1 $3: could not fetch $_base/$_xml: $shipyard_curl_why" ;;
     esac
   fi
   if [ -f "$_w/appcast" ]; then
@@ -200,7 +200,7 @@ manifest() {
   _pc="$_cache/$_asset.$1.$_ls.mavergreen.plist"
   if [ -f "$_pc" ] && [ "$("$STEVEDORE" plist get "$_pc" identifier 2>/dev/null || :)" = "$4" ]; then
     [ "$HOST" = linux ] || shipyard_fetch_verified "$_base/$_asset" "$_ls" "$_cache" "$_asset" \
-      || die "$1 $3: could not fetch and verify $_base/$_asset"
+      || die "$1 $3: could not fetch and verify $_base/$_asset${shipyard_fetch_why:+: $shipyard_fetch_why}"
     cp "$_pc" "$_mf" || die "$1 $3: cannot copy $_pc"
     printf '%s\n' "$_cache/$_asset" > "${_mf%.plist}.pkgpath"
     cp "$_w/SHA256SUMS" "${_mf%.plist}.sums" || die "$1 $3: cannot keep $_base/SHA256SUMS"
@@ -210,7 +210,7 @@ manifest() {
     command -v "$_tool" > /dev/null 2>&1 || die "$1 $3: needs $_tool to read the mavergreen.plist in $_asset; install the $_tool package"
   done
   shipyard_fetch_verified "$_base/$_asset" "$_ls" "$_cache" "$_asset" \
-    || die "$1 $3: could not fetch and verify $_base/$_asset"
+    || die "$1 $3: could not fetch and verify $_base/$_asset${shipyard_fetch_why:+: $shipyard_fetch_why}"
   sh "$SELF/pkg_read.sh" expand "$_cache/$_asset" "$_w/x" || die "$1 $3: could not expand $_cache/$_asset"
   printf '%s\n' "$_cache/$_asset" > "${_mf%.plist}.pkgpath"
   cp "$_w/SHA256SUMS" "${_mf%.plist}.sums" || die "$1 $3: cannot keep $_base/SHA256SUMS"

@@ -163,7 +163,7 @@ jobs:
           if shipyard_curl "$url" first-release-readme.md; then
             :
           else
-            echo "::error::could not fetch $url -- refusing to publish a first release without seeing its README."
+            echo "::error::could not fetch $url ($shipyard_curl_why) -- refusing to publish a first release without seeing its README."
             exit 1
           fi
           sh .shipyard/scripts/check-readme-reviewed.sh first-release-readme.md

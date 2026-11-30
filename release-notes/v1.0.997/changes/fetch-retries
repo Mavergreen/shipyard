@@ -1,0 +1,1 @@
+Downloads now retry an unexpected HTTP status such as 618, a 408 or a dropped connection, and a failed download names curl's exit code and the HTTP status.

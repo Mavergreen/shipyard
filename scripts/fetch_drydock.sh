@@ -70,7 +70,7 @@ case "$host" in
       locked=1
     fi
     if ! kept; then
-      shipyard_fetch_verified "$BASE/$asset" "$sha" "$W" "$asset" >&2 || die "could not fetch and verify $BASE/$asset"
+      shipyard_fetch_verified "$BASE/$asset" "$sha" "$W" "$asset" >&2 || die "could not fetch and verify $BASE/$asset${shipyard_fetch_why:+: $shipyard_fetch_why}"
       tmp="$(mktemp -d "$W/linux.tmp.XXXXXX")"
       tar -xzf "$W/$asset" -C "$tmp" "drydock-$N" || die "could not unpack drydock-$N from $asset"
       has_objc "$tmp/drydock-$N" || die "$asset holds no drydock-$N/bin/drydock-objc"

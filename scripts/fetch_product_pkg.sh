@@ -61,7 +61,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 tmp="$(mktemp -d "$DEST.tmp.XXXXXX")"
 shipyard_curl "$BASE/SHA256SUMS" "$tmp/SHA256SUMS" || {
-  echo "fetch_product_pkg: could not fetch $BASE/SHA256SUMS" >&2; exit 1; }
+  echo "fetch_product_pkg: could not fetch $BASE/SHA256SUMS: $shipyard_curl_why" >&2; exit 1; }
 SHA="$(awk -v f="$ASSET" '$2 == f || $2 == "*" f { print $1 }' "$tmp/SHA256SUMS")"
 case "$SHA" in
   *[!0-9a-f]*|'') echo "fetch_product_pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1 ;;
@@ -77,7 +77,7 @@ if [ -d "$DEST" ] && [ "$(cat "$DEST.stamp" 2>/dev/null || :)" = "$stamp" ]; the
 fi
 rm -f "$DEST.stamp"
 shipyard_fetch_verified "$BASE/$ASSET" "$SHA" "$CACHE" "$ASSET" || {
-  echo "fetch_product_pkg: could not fetch and verify $BASE/$ASSET" >&2; exit 1; }
+  echo "fetch_product_pkg: could not fetch and verify $BASE/$ASSET${shipyard_fetch_why:+: $shipyard_fetch_why}" >&2; exit 1; }
 
 sh "$SELF/pkg_read.sh" expand "$CACHE/$ASSET" "$tmp/expanded" || {
   echo "fetch_product_pkg: could not expand $CACHE/$ASSET" >&2; exit 1; }

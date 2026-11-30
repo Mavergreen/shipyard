@@ -90,7 +90,7 @@ retries
 URL="$(sed -n 's/.*<enclosure[^>]* url="\([^"]*\)".*/\1/p' "$T/feed.xml" | head -1)"
 [ -n "$URL" ] || { say "the live feed $FEED offers no enclosure -- cannot tell which key installed clients trust"; exit 1; }
 shipyard_curl "$URL" "$T/live.pkg" 2>"$T/curl.err" \
-  || { say "cannot download the live release's pkg $URL: $(cat "$T/curl.err")"; exit 1; }
+  || { say "cannot download the live release's pkg $URL ($shipyard_curl_why): $(cat "$T/curl.err")"; exit 1; }
 retries
 sh "$SELF/updater_pubkey.sh" "$T/live.pkg" > "$T/live" \
   || { say "the live release's pkg ($URL) has no readable Sparkle updater"; exit 1; }

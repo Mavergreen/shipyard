@@ -25,7 +25,8 @@ dest="$base/$cv-pic"
 complete() { [ -f "$1/lib/libc++.a" ] && [ -f "$1/lib/libc++abi.a" ] && [ -f "$1/include/c++/v1/__config_site" ]; }
 if complete "$dest"; then echo "$dest"; exit 0; fi
 asset="llvm-project-$v.src.tar.xz"
-shipyard_fetch_verified "https://github.com/llvm/llvm-project/releases/download/llvmorg-$v/$asset" "$sha" "$base/dl" "$asset" >&2
+shipyard_fetch_verified "https://github.com/llvm/llvm-project/releases/download/llvmorg-$v/$asset" "$sha" "$base/dl" "$asset" >&2 \
+  || die "could not fetch and verify $asset${shipyard_fetch_why:+: $shipyard_fetch_why}"
 work="$(mktemp -d "${TMPDIR:-/tmp}/host-libcxx.XXXXXX")"; trap 'rm -rf "$work"' EXIT
 tar -xJf "$base/dl/$asset" -C "$work"
 s="$work/llvm-project-$v.src"

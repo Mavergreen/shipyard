@@ -316,8 +316,8 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   printf 'shipyard_curl: %s: curl exit 56; retry 1 of 5 in 2s\nshipyard_curl: %s: curl exit 56; retry 2 of 5 in 4s\n' "$SURL" "$SURL" > "$WORK/want"
   cmp "$WORK/want" "$WORK/err"
   [ "$(calls)" -eq 3 ]
-  grep -qE -- "-fL -sS --connect-timeout 20 --speed-limit 1024 --speed-time 60 -w %\\{http_code\\} -o $WORK/x.tar.part.[A-Za-z0-9]+ $SURL\$" "$WORK/stub/calls"
-  run grep -c -- '-C' "$WORK/stub/calls"
+  grep -qE -- "-fL -sS --connect-timeout 20 --speed-limit 1024 --speed-time 60 -H Cache-Control: no-cache -w %\\{http_code\\} %\\{url_effective\\} -o $WORK/x.tar.part.[A-Za-z0-9]+ $SURL\$" "$WORK/stub/calls"
+  run grep -c -- ' -C ' "$WORK/stub/calls"
   [ "$output" = 0 ]
 }
 
@@ -375,6 +375,35 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   grep -qx "shipyard_curl: $SURL: HTTP 503; retry 1 of 5 in 2s" "$WORK/err"
   grep -qx "shipyard_curl: $SURL: HTTP 429; retry 2 of 5 in 4s" "$WORK/err"
   [ "$(cat "$WORK/x.tar")" = "the body" ]
+}
+
+@test "shipyard_curl: HTTP 618 and 408 are retried, and then the download passes" {
+  stub_curl "22 618" "22 408" "0 200"
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  [ "$(calls)" -eq 3 ]
+  grep -qx "shipyard_curl: $SURL: HTTP 618; retry 1 of 5 in 2s" "$WORK/err"
+  grep -qx "shipyard_curl: $SURL: HTTP 408; retry 2 of 5 in 4s" "$WORK/err"
+  [ "$(cat "$WORK/x.tar")" = "the body" ]
+}
+
+@test "shipyard_curl: a 403 is not retried, and the cause names the exit and the status" {
+  stub_curl "22 403" "0 200"
+  rc=0
+  env PATH="$WORK/stub:$PATH" STUB_DIR="$WORK/stub" SHIPYARD_FETCH_BACKOFF=0 \
+    sh -c '. "$1"; shipyard_curl --quiet "$2" "$3"; r=$?; printf "%s\n" "$shipyard_curl_why"; exit $r' \
+    x "$BATS_TEST_DIRNAME/../scripts/mavericks_fetch.sh" "$SURL" "$WORK/x.tar" >"$WORK/out" 2>"$WORK/err" || rc=$?
+  [ "$rc" -eq 22 ]
+  [ "$(calls)" -eq 1 ]
+  [ "$(cat "$WORK/out")" = "curl exit 22, HTTP 403" ]
+}
+
+@test "shipyard_curl: an HTTP/2 stream error (exit 92) is retried" {
+  stub_curl "92 000" "0 200"
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  [ "$(calls)" -eq 2 ]
+  grep -qx "shipyard_curl: $SURL: curl exit 92; retry 1 of 5 in 2s" "$WORK/err"
 }
 
 @test "shipyard_curl: a stalled transfer (exit 28) is retried" {
@@ -521,17 +550,17 @@ bare_path() {  # $1 = dir: the tools a fetch uses, without shasum or sha256sum
   [ "$status" -eq 1 ]
 }
 
-@test "shipyard_latest_tag: retries an https 429 or 5xx, then reads the redirect" {
+@test "shipyard_latest_tag: retries an https 429, 5xx or 618, then reads the redirect" {
   mkdir -p "$WORK/bin"
   cat > "$WORK/bin/curl" <<'SH'
 #!/bin/sh
 n=$(cat "$CURL_N" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$CURL_N"
-case "$n" in 1) printf '429 ' ;; 2) printf '503 ' ;; *) printf '302 https://github.com/Mavergreen/longboat/releases/tag/20261027.15' ;; esac
+case "$n" in 1) printf '429 ' ;; 2) printf '503 ' ;; 3) printf '618 ' ;; *) printf '302 https://github.com/Mavergreen/longboat/releases/tag/20261027.15' ;; esac
 SH
   chmod +x "$WORK/bin/curl"
   SHIPYARD_FETCH_BACKOFF=0 CURL_N="$WORK/n" PATH="$WORK/bin:$PATH" MAVERGREEN_RELEASES=https://github.com run shipyard_latest_tag longboat
   [ "$status" -eq 0 ]; [ "${lines[${#lines[@]}-1]}" = 20261027.15 ]
-  [ "$(cat "$WORK/n")" = 3 ]
+  [ "$(cat "$WORK/n")" = 4 ]
 }
 
 @test "shipyard_latest_tag: an https 429 that never clears names the status" {

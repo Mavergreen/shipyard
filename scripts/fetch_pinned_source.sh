@@ -53,7 +53,7 @@ esac
 CACHE="${MAVERICKS_SOURCE_CACHE:-$HOME/Library/Caches/mavericks-sources}"
 TOP="$NAME-$DIGEST"
 shipyard_fetch_verified "$URL" "$SHA256" "$CACHE" "$TOP.tar.gz" || {
-  echo "fetch_pinned_source: could not fetch and verify $URL" >&2; exit 1; }
+  echo "fetch_pinned_source: could not fetch and verify $URL${shipyard_fetch_why:+: $shipyard_fetch_why}" >&2; exit 1; }
 mkdir -p "$(dirname "$DEST")"
 tmp=""; old=""
 cleanup() {  # whatever ends this: the old DEST back if the new one is not in place, then no temp dirs
