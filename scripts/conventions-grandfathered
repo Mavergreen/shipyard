@@ -88,7 +88,6 @@ standalone nodejs-24 node24
 standalone openssh openssh
 standalone pi pi
 standalone python-315 python315
-standalone recaulk recaulk
 standalone rg rg
 standalone rust rust
 standalone rust rust-cross
