@@ -125,7 +125,7 @@ link-farm	runtime	declared	-	typed	scoped	link-farm.md	planned	check	runtime	leg
 link-ownership	runtime	declared	-	typed	scoped	link-ownership.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 linux-build	workflow	declared	-	typed	scoped	linux-build.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 linux-gate-first	workflow	declared	-	typed	scoped	linux-gate-first.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-local-compat-decision	decision	declared	-	typed	scoped	local-compat-decision.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
+local-compat-decision	checkout	declared	decisions.sh	typed	none	local-compat-decision.md	implemented	check	decision	source-snapshot	tests/policy-decisions-test.sh
 macos-blocker	workflow	declared	-	typed	scoped	macos-blocker.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 manifest	artifact	declared	-	typed	scoped	manifest.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 manifest-generated	artifact	declared	-	typed	scoped	manifest-generated.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending
