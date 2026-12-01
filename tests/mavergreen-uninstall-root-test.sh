@@ -26,6 +26,7 @@ for c in cmake ctest cpack; do
   printf '#!/bin/sh\n' > "$sp/bin/shipyard-$c"; chmod +x "$sp/bin/shipyard-$c"
   ln -s "shipyard-$c" "$sp/bin/$c"
 done
+printf '#!/bin/sh\n' > "$sp/bin/shipyard-check"; chmod +x "$sp/bin/shipyard-check"
 : > "$sp/share/cmake/MavericksShipyard/MavericksShipyardConfig.cmake"
 _tc=/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/MavericksToolchain.cmake
 printf '{ "configurePresets": [ { "name": "a",\n    "toolchainFile": "%s" } ] }\n' "$_tc" \
@@ -78,8 +79,8 @@ run_uninstall() {  # $1 = label  $2 = root  [env assignments...]: uninstall ship
   install_into "$_r" > /dev/null 2>&1 || { fail "$_l: the fixture did not install"; return 0; }
   [ -d "$_r/$app_rel" ] && [ -f "$_r/$agent" ] || fail "$_l: the fixture installs the updater app and its LaunchAgent"
   _farm="$(cd "$_r/usr/local/mavergreen/bin" && ls | tr '\n' ' ')"
-  [ "$_farm" = "shipyard-cmake shipyard-cpack shipyard-ctest " ] \
-    || fail "$_l: link reads exports-exclude, so the farm holds only shipyard-cmake, -cpack, -ctest; got '$_farm'"
+  [ "$_farm" = "shipyard-check shipyard-cmake shipyard-cpack shipyard-ctest " ] \
+    || fail "$_l: link reads exports-exclude, so the farm holds only shipyard-check, -cmake, -cpack, -ctest; got '$_farm'"
   _rc=0
   env "$@" "$_r/usr/local/bin/mavergreen" --root "$_r" uninstall shipyard > "$w/un.out" 2>&1 || _rc=$?
   [ "$_rc" -eq 0 ] || { fail "$_l: uninstall exited $_rc:"; sed 's/^/    | /' "$w/un.out"; }

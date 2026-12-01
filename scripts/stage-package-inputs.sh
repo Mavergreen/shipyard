@@ -5,7 +5,7 @@ set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 OUT=
 w="$(mktemp -d "${TMPDIR:-/tmp}/package-stage-plan.XXXXXX")"
-trap 'st=$?; rm -rf "$w"; [ -z "${stage:-}" ] || rm -rf "$stage"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
+trap 'st=$?; rm -rf "$w"; [ -z "${stage:-}" ] || rm -rf "$stage"; [ -z "${publish_lock:-}" ] || rmdir "$publish_lock"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
 : > "$w/copies"
 die() { printf 'stage-package-inputs: %s\n' "$*" >&2; exit 2; }
 while [ $# -gt 0 ]; do
@@ -67,6 +67,10 @@ while IFS="$tab" read -r source destination; do
   case "$OUT/" in "$source/"*) die "output is inside original input: $source" ;; esac
 done < "$w/copies"
 parent=${OUT%/*}; mkdir -p "$parent" || die 'cannot create output parent'
+proposed_lock="$OUT.package-stage-lock"
+(umask 077; mkdir "$proposed_lock") || die "output is reserved by another staging operation: $OUT"
+publish_lock=$proposed_lock
+[ ! -e "$OUT" ] && [ ! -L "$OUT" ] || die 'output appeared before staging reservation'
 stage="$(mktemp -d "$parent/.package-stage.XXXXXX")" || die 'cannot stage beside output'
 mkdir "$stage/root"
 COPYFILE_DISABLE=1; export COPYFILE_DISABLE

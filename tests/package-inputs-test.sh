@@ -59,4 +59,24 @@ rm "$w/prefix/bin/escape"
 ln -s .. "$w/prefix/bin/parent"
 run 0 sh "$S" --out "$w/internal-dir-link" --copy "$w/prefix" .
 [ "$(readlink "$w/internal-dir-link/bin/parent")" = .. ] || fail 'internal directory link changed'
+mkdir "$w/publish-stub"
+mkfifo "$w/publish-ready" "$w/publish-release"
+cat > "$w/publish-stub/mv" <<'STUB'
+#!/bin/sh
+printf 'ready\n' > "$POLICY_READY"
+IFS= read -r release < "$POLICY_RELEASE"
+exec "$POLICY_REAL_MV" "$@"
+STUB
+chmod +x "$w/publish-stub/mv"
+POLICY_REAL_MV="$(command -v mv)" POLICY_READY="$w/publish-ready" POLICY_RELEASE="$w/publish-release" PATH="$w/publish-stub:$PATH" sh "$S" --out "$w/concurrent" --copy "$w/prefix" . > "$w/first-out" 2> "$w/first-err" &
+publisher=$!
+IFS= read -r ready < "$w/publish-ready"
+second=0; sh "$S" --out "$w/concurrent" --copy "$w/prefix" . > "$w/second-out" 2> "$w/second-err" || second=$?
+printf 'go\n' > "$w/publish-release"
+first=0; wait "$publisher" || first=$?
+[ "$second" = 2 ] && [ "$first" = 0 ] || fail "concurrent publisher results $first/$second, want 0/2"
+[ ! -d "$w/concurrent/root" ] || fail 'second publisher nested a stage into the complete output'
+mkdir "$w/held.package-stage-lock"
+run 2 sh "$S" --out "$w/held" --copy "$w/prefix" .
+[ -d "$w/held.package-stage-lock" ] || fail 'foreign publication reservation was removed'
 printf 'PASS: package-inputs\n'
