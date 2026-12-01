@@ -19,3 +19,5 @@ golden-gate tests/resource-inputs-test.sh
 golden-gate tests/objc-guard-test.sh
 10.9 tests/mavergreen-slim-ditto-test.sh
 golden-gate tests/mavergreen-slim-ditto-test.sh
+10.9 tests/policy-parity-test.sh
+golden-gate tests/policy-parity-test.sh
