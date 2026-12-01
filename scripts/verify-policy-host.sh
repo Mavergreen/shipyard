@@ -12,7 +12,6 @@ root="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-host.XXXXXX")"
 finished=no
 trap 'rc=$?; rm -rf "$w"; if [ "$finished" != yes ]; then exit 2; fi; exit "$rc"' EXIT
-# A report identifies committed bytes, so refuse uncommitted source before freezing it.
 git -C "$root" status --porcelain --untracked-files=normal > "$w/status" || exit 2
 [ ! -s "$w/status" ] || { echo 'policy-host: commit source changes before host verification' >&2; exit 2; }
 commit="$(git -C "$root" rev-parse HEAD)"
