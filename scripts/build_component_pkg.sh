@@ -45,6 +45,9 @@ done
   || { echo "build_component_pkg: need --root --identifier --version --install-location --out" >&2; exit 2; }
 [ -d "$ROOT" ] || { echo "build_component_pkg: no payload root: $ROOT" >&2; exit 1; }
 
+SELF="$(cd "$(dirname "$0")" && pwd)"
+sh "$SELF/validate-package-inputs.sh" "$ROOT" || exit $?
+
 nw="$(cd "$ROOT" && find . ! -name . ! -type l \( -perm -020 -o -perm -002 \) -print -exec chmod go-w {} + | wc -l | tr -d ' ')"
 chmod 0755 "$ROOT"
 echo "build_component_pkg: normalised $nw payload entries to no group or world write, and the root to 0755" >&2

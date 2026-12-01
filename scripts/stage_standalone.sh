@@ -31,8 +31,7 @@ TREE="$ROOT/usr/local/mavergreen/$P"
 EPOCH="$(sh "$SELF/source-date-epoch.sh")"
 stamp="$(date -u -d "@$EPOCH" +%Y%m%d%H%M.%S 2>/dev/null || date -u -r "$EPOCH" +%Y%m%d%H%M.%S)"
 
-ad="$(cd "$ROOT" && find "usr/local/mavergreen/$P" Applications -name '._*' 2>/dev/null | LC_ALL=C sort | head -1)"
-[ -z "$ad" ] || { echo "stage_standalone: an AppleDouble file, $ROOT/$ad: a staged root holds none" >&2; exit 1; }
+sh "$SELF/validate-package-inputs.sh" "$ROOT" || exit $?
 work="$(mktemp -d "${TMPDIR:-/tmp}/stage-standalone.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 top="$P-$V"
