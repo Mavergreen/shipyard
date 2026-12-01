@@ -1,0 +1,1 @@
+Builds can now read APFS and HFS disk images on Linux without mounting them, so projects that consume upstream Mac installers can move their builds off macOS runners.
