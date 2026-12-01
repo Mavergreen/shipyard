@@ -1,0 +1,54 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/policy-check-test.sh -- only complete registered runners can contribute a successful verdict.
+set -eu
+SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
+ROOT=.; TIER=checkout; SNAPSHOT=; REPORT=; KIND=auto
+while [ $# -gt 0 ]; do
+  [ $# -ge 2 ] || exit 2
+  case "$1" in --root) ROOT=$2 ;; --tier) TIER=$2 ;; --snapshot) SNAPSHOT=$2 ;; --report) REPORT=$2 ;; --kind) KIND=$2 ;; *) exit 2 ;; esac
+  shift 2
+done
+[ "$TIER" = checkout ] || { echo "policy-evaluate: $TIER tier not implemented; later proof is required" >&2; exit 2; }
+[ -n "$REPORT" ] && [ -r "$SNAPSHOT" ] || exit 2
+sh "$SELF/format.sh" validate "$SNAPSHOT" || exit 2
+sh "$SELF/registry.sh" validate > /dev/null || exit 2
+w="$(mktemp -d "${TMPDIR:-/tmp}/policy-evaluate.XXXXXX")"
+trap 'st=$?; rm -rf "$w"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
+printf 'schema\tshipyard-policy/v1\n' > "$w/report"
+status=0; deferred=0
+awk -F '\t' '$0 !~ /^#/ && NF {print}' "$SELF/registry.tsv" > "$w/rules"
+tab="$(printf '\t')"
+while IFS="$tab" read -r id tier applicability runner subjects exception explanation state operation trigger prerequisite fixture; do
+  if [ "$state" = planned ]; then
+    printf 'deferred\t%s\t%s\n' "$id" "$prerequisite" >> "$w/report"
+    deferred=$((deferred+1)); continue
+  fi
+  [ "$tier" = "$TIER" ] || continue
+  rc=0
+  sh "$SELF/$runner" "$id" --root "$ROOT" --snapshot "$SNAPSHOT" --kind "$KIND" > "$w/runner" || rc=$?
+  if [ "$rc" != 0 ] || ! sh "$SELF/format.sh" validate "$w/runner" 2> "$w/runner-error"; then
+    printf 'result\t%s\tblocked\t.\trunner did not produce complete evidence\trepair the rule runner\n' "$id" >> "$w/report"
+    status=2; continue
+  fi
+  if ! awk -F '\t' -v id="$id" '$1=="result" {if($2!=id)bad=1; n++} END {exit bad || !n}' "$w/runner"; then
+    printf 'result\t%s\tblocked\t.\trunner returned no matching verdict\trepair the rule runner\n' "$id" >> "$w/report"
+    status=2; continue
+  fi
+  awk '$0 !~ /^schema\t|^end\t/' "$w/runner" >> "$w/report"
+done < "$w/rules"
+pass=0; fail=0; exempt=0; blocked=0; na=0
+awk -F '\t' '$1=="result" {n[$3]++} END {printf "%d %d %d %d %d\n", n["pass"],n["fail"],n["exempt-with-record"],n["blocked"],n["not-applicable"]}' "$w/report" > "$w/counts"
+read -r pass fail exempt blocked na < "$w/counts"
+[ "$fail" = 0 ] || status=1
+[ "$blocked" = 0 ] || status=2
+policy_version=dev
+[ ! -f "$SELF/version" ] || IFS= read -r policy_version < "$SELF/version"
+subjects="$(awk -F '\t' '$1=="subject" {n++} END {print n+0}' "$SNAPSHOT")"
+printf 'summary\t%s\tcheckout\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$policy_version" "$subjects" "$pass" "$fail" "$exempt" "$blocked" "$na" "$deferred" >> "$w/report"
+records="$(($(wc -l < "$w/report") - 1))"
+printf 'end\t%s\n' "$records" >> "$w/report"
+sh "$SELF/format.sh" validate "$w/report" || exit 2
+cp "$w/report" "$REPORT"
+finished=1
+exit "$status"
