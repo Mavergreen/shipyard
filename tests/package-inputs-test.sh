@@ -48,4 +48,15 @@ run 1 sh "$here/scripts/build_component_pkg.sh" --root "$w/prefix" --identifier 
 mode="$(stat -f '%Lp' "$w/prefix/bin/program" 2>/dev/null || stat -c '%a' "$w/prefix/bin/program")"
 [ "$mode" = 777 ] || fail 'component normalized permissions before refusing contamination'
 [ ! -e "$w/no.pkg" ] || fail 'component produced a contaminated package'
+rm "$w/prefix/._contamination"
+ln -s /etc/passwd "$w/prefix/escape"
+run 2 sh "$S" --out "$w/link-escape" --copy "$w/prefix" .
+[ ! -e "$w/link-escape" ] || fail 'escaping symlink was published'
+rm "$w/prefix/escape"
+ln -s ../../elsewhere "$w/prefix/bin/escape"
+run 2 sh "$S" --out "$w/relative-escape" --copy "$w/prefix" .
+rm "$w/prefix/bin/escape"
+ln -s .. "$w/prefix/bin/parent"
+run 0 sh "$S" --out "$w/internal-dir-link" --copy "$w/prefix" .
+[ "$(readlink "$w/internal-dir-link/bin/parent")" = .. ] || fail 'internal directory link changed'
 printf 'PASS: package-inputs\n'

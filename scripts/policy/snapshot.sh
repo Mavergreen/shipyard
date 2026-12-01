@@ -77,7 +77,8 @@ if [ -n "$IMPORT" ]; then
     printf '%s\n' "$ep" >> "$w/seen"
     inspect "$p"
     [ "$kind" = "$ek" ] && [ "$mode" = "$em" ] && [ "$digest" = "$eh" ] && [ "$(encode "$target")" = "$et" ] || die "export changed: $p"
-    printf 'subject\t%s\t%s\t%s\t%s\t%s\texport\n' "$ep" "$kind" "$mode" "$digest" "$et" >> "$w/result"
+    case "$origin" in tracked|candidate) ;; *) die "export lacks tracked/candidate provenance: $p" ;; esac
+    printf 'subject\t%s\t%s\t%s\t%s\t%s\t%s\n' "$ep" "$kind" "$mode" "$digest" "$et" "$origin" >> "$w/result"
     count=$((count+1))
   done < "$IMPORT"
 else

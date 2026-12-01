@@ -416,3 +416,15 @@ Repeat `--copy` for multiple inputs. The helper refuses AppleDouble contaminatio
 before copying, preserves originals, validates the staged result and publishes a
 complete new root. `sh tests/policy-parity-test.sh` runs the same fast semantic
 fixtures used in Linux CI and the Mavericks/modern macOS maintainer lists.
+
+The source-to-contract inventory is provisional. Structural coverage does not
+establish semantic approval. Its acceptance gate is:
+
+```sh
+sh scripts/policy/review-inventory.sh --ledger scripts/policy/obligations.tsv \
+  --reviews scripts/policy/inventory-reviews.tsv --evidence-root .
+```
+
+This deliberately blocks until every source unit has a current review record and
+review evidence. The gate verifies the records, not the quality of that judgment.
+Do not retire convention prose or claim complete extraction while it blocks.

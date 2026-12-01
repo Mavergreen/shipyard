@@ -3,7 +3,7 @@
 # spec: tests/policy-check-test.sh -- only complete registered runners can contribute a successful verdict.
 set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
-ROOT=.; TIER=checkout; SNAPSHOT=; REPORT=; KIND=auto
+ROOT=.; TIER=checkout; SNAPSHOT=; REPORT=; KIND=auto; pending=
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || exit 2
   case "$1" in --root) ROOT=$2 ;; --tier) TIER=$2 ;; --snapshot) SNAPSHOT=$2 ;; --report) REPORT=$2 ;; --kind) KIND=$2 ;; *) exit 2 ;; esac
@@ -14,7 +14,7 @@ done
 sh "$SELF/format.sh" validate "$SNAPSHOT" || exit 2
 sh "$SELF/registry.sh" validate > /dev/null || exit 2
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-evaluate.XXXXXX")"
-trap 'st=$?; rm -rf "$w"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
+trap 'st=$?; rm -rf "$w"; [ -z "$pending" ] || rm -f "$pending"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
 printf 'schema\tshipyard-policy/v1\n' > "$w/report"
 status=0; deferred=0
 awk -F '\t' '$0 !~ /^#/ && NF {print}' "$SELF/registry.tsv" > "$w/rules"
@@ -51,6 +51,10 @@ printf 'summary\t%s\tcheckout\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$policy_version" "
 records="$(($(wc -l < "$w/report") - 1))"
 printf 'end\t%s\n' "$records" >> "$w/report"
 sh "$SELF/format.sh" validate "$w/report" || exit 2
-cp "$w/report" "$REPORT"
+[ ! -d "$REPORT" ] || exit 2
+pending="$(mktemp "$REPORT.pending.XXXXXX")" || exit 2
+cp "$w/report" "$pending" || exit 2
+mv -f "$pending" "$REPORT" || exit 2
+pending=
 finished=1
 exit "$status"
