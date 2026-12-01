@@ -4,14 +4,68 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `groups-lines-and-selection:1` (lines 2911–2911): ### Groups, lines and selection
-- `groups-lines-and-selection:2` (lines 2913–2917): Every product belongs to a **group** (by default, just itself) and may declare a **line**. A line member always exports `<cmd>-<line>` (`go-126`; a manpage gets the line before its section, `go-126.1.gz`). A group's bare names (`go`, `gofmt
-- `groups-lines-and-selection:3` (lines 2919–2920): - **Installing never takes a selection.** The first member linked into a group with no selection (or whose selected member is gone) is selected; installing a second leaves the first selected.
-- `groups-lines-and-selection:4` (lines 2921–2923): - **`unlink` never changes a selection.** Every upgrade's preinstall runs it, and re-selecting there would flip `go` to another line on every upgrade of the selected one; the postinstall's `link` puts the bare names back.
-- `groups-lines-and-selection:5` (lines 2924–2927): - **`select` moves it.** Besides `select`, and a `link` into a group with no selection or whose selected member is gone, **only `uninstall` changes a selection**: uninstalling the selected member selects the one member left, if exactly one 
-- `groups-lines-and-selection:6` (lines 2928–2929): - **A name owned by another group is an error, never an overwrite.** `link` and `select` refuse, naming the owner — and refuse a farm path that is not the helper's link at all.
-- `groups-lines-and-selection:7` (lines 2931–2935): Ownership is derived from each link's target, not recorded, so there is no database to drift: the selection files are the only state the link farm depends on (system-replace keeps its own, under `var/system-replace/<product>/`). A product w
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### multiple-upstream-lines:5 (929–934)
+
+Binding: Finding:  line-group/selection-preserved: same group and unique line, always export suffixed commands; selected member owns bare names, first install selects, installs/upgrades do not change selection, explicit select moves it.
+
+> **The lines of one upstream share a group.** Each line repo stages with the same `--group` (`go`)
+> and its own `--line` (`126`, `127`). Every member always exports `<cmd>-<line>` (`go-126`,
+> `gofmt-127`); the bare names (`go`, `gofmt`) belong to the one member the group has **selected**.
+> The first member installed is selected; installing another never takes the selection, and neither
+> does upgrading one; `mavergreen select go go127` moves it. The mechanism is in "Install layout and
+> identity".
+
+### groups-lines-and-selection:2 (2913–2917)
+
+Binding: Finding:  line-group/selection-preserved: every product in group, optional line; line commands/man suffixed, only selected owns bare names; unselected unlined exports nothing, so multi-member lines needed.
+
+> Every product belongs to a **group** (by default, just itself) and may declare a **line**. A line
+> member always exports `<cmd>-<line>` (`go-126`; a manpage gets the line before its section,
+> `go-126.1.gz`). A group's bare names (`go`, `gofmt`) belong to the member the group has
+> **selected**, and to nobody else — a member with no line that is not selected exports nothing, so
+> the members of a multi-member group each declare a line.
+
+### groups-lines-and-selection:3 (2919–2920)
+
+Binding: Finding:  selection-preserved: first link selects when none or selected missing; installing another does not take selection.
+
+> - **Installing never takes a selection.** The first member linked into a group with no selection (or
+>   whose selected member is gone) is selected; installing a second leaves the first selected.
+
+### groups-lines-and-selection:4 (2921–2923)
+
+Binding: Finding:  selection-preserved: unlink never changes selection, upgrade preinstall unlink followed by postinstall relink.
+
+> - **`unlink` never changes a selection.** Every upgrade's preinstall runs it, and re-selecting there
+>   would flip `go` to another line on every upgrade of the selected one; the postinstall's `link`
+>   puts the bare names back.
+
+### groups-lines-and-selection:7 (2931–2935)
+
+Binding: Finding:  link-ownership/selection-preserved: derive link owner from target with only selection files as farm state; system-replace own state separate; revisit independent bare-name selections.
+
+> Ownership is derived from each link's target, not recorded, so there is no database to drift: the
+> selection files are the only state the link farm depends on (system-replace keeps its own, under
+> `var/system-replace/<product>/`). A product with one line is a group of one, so adding a
+> second line later is a new product joining the group, not a rename. Reconsider when a group's
+> members need different bare names selected independently (one line's `go` with another's `gofmt`).
+
+### the-helper-mavergreen:5 (2945–2945)
+
+Binding: Finding:  link-farm/selection-preserved: link creates line-suffixed and selected bare links idempotently.
+
+> | `link <product>` | creates its `<cmd>-<line>` links, and the bare names if it is (or becomes) selected; idempotent |
+
+### the-helper-mavergreen:6 (2946–2946)
+
+Binding: Finding:  selection-preserved: unlink removes links into product but never selection.
+
+> | `unlink <product>` | removes every farm link into it; never changes a selection |
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

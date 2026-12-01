@@ -4,23 +4,75 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `versioning:1` (lines 780–780): ## Versioning
-- `versioning:2` (lines 782–792): **Each product declares exactly one scheme, and its version is derived, never chosen.** INGREDIENTS.md's `## Versioning` holds `- <scheme>`, or `- <short>: <scheme>` per product when products version separately (golang's lines); `port` and 
-- `versioning:3` (lines 794–797): At package time, conformance holds the version to the declared scheme's shape (`versioning.sh --shape`; the version is the tag, with or without its `v`): the scheme of each product the release's manifests name, else any declared scheme. A r
-- `versioning:4` (lines 799–799): | Scheme | Form | Deriver | What moves N or the date |
-- `versioning:5` (lines 800–800): |---|---|---|---|
-- `versioning:6` (lines 801–801): | `port` | `<upstream>-mavericks.N` | `version.sh` in the mode the release uses, via `release-version.sh` | N resets to 1 when the upstream moves; `auto` keeps the current N, `local` (a `local_release` dispatch) cuts max N+1 |
-- `versioning:7` (lines 802–802): | `self-upstream-date` | `YYYYMMDD.N` | `self-upstream-version.sh` | the date is the UTC day own code last changed, never before the last tag's, and N restarts at 1 with it; an ingredient-only release, or own code last changed on or before 
-- `versioning:8` (lines 803–803): | `semver` | `vX.Y.Z` or `X.Y.Z` | the newest semver tag, stepped | the step the version's notes declare in `kind` (see "Release notes") |
-- `versioning:9` (lines 804–804): | `date-semver` | `v0.0.YYYYMMDD.N` (dimmit) | `self-upstream-version.sh --prefix v0.0.` | as `self-upstream-date` |
-- `versioning:10` (lines 805–805): | `counter` | `vMAJOR.MINOR.N` (shipyard's `v1.0.N`) | the last tag's N+1 | N counts releases; MAJOR.MINOR move only by editing the upstream file |
-- `versioning:11` (lines 807–812): - **A push that ships nothing does not publish.** When everything changed since the last release tag is top-level `*.md`, `tests/**`, `release-notes/**` or a `- self-upstream-exclude:<glob>` path, `check-release-version.sh --shipping` print
-- `versioning:12` (lines 813–816): - **`counter`: two quick pushes can derive the same N.** Both runs see the same last tag; the later one is refused at publish (the tag exists), and the next shipping push releases both changes under the next N. Notes committed under the ref
-- `versioning:13` (lines 817–819): - A mislabeled published release is accepted as-is; the next version is whatever the deriver prints (container-tools continues at 20261025.20). No recovery rewrites history; no notes are back-filled. Revisit if a mislabel breaks a consumer'
-- `versioning:14` (lines 820–821): - No grandfather list: adoption is a flag-day wave (2026-11-25), and a repo not yet adopted cannot publish until it does. Revisit if a wave cannot finish the day it starts.
-- `versioning:15` (lines 822–824): - Revisit when a product's versioning fits no declared scheme (add the scheme, never an exception), or when `kind` misclassifications mislead users about compatibility often enough to warrant a human gate for `major`.
-- `family-conventions-checked-not-just-written-down:43` (lines 3396–3396): | **40b.** `release.yml` calls `release-version.sh` and none of `resolve-version.sh`, `self-upstream-version.sh`, `shipyard-version.sh` or `version.sh` on a non-comment line. No deviation or grandfathered line excuses it | A version compute
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### versioning:2 (782–792)
+
+Binding: Finding:  version-scheme: exactly one declared scheme per product and optional upstream file; version-derived: release-version once then distribute same result; version-linux-gate: Ubuntu version-check before macOS/publish, same mode, second check before upload; notes-required on publishing, no tag trigger.
+
+> **Each product declares exactly one scheme, and its version is derived, never chosen.** INGREDIENTS.md's
+> `## Versioning` holds `- <scheme>`, or `- <short>: <scheme>` per product when products version
+> separately (golang's lines); `port` and `counter` may name their upstream file (`- <short>: port <file>`).
+> `sh "$SHIPYARD_SCRIPTS/release-version.sh" --product <short> --mode "$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")"`
+> is the only source of a release's version: `release.yml` calls it once and passes the result to every
+> job. Two gates run `check-release-version.sh`, with the same `--mode`: `version-check`, an ubuntu
+> job that every macOS job and the publish job `needs:`, and `publish-release.yml` before any upload.
+> Each refuses a version that differs from the derived one, naming the mode it derived under and the
+> `--mode` to pass when the other mode derives the version given; a publishing run is also refused
+> without committed notes (see "Release notes"). A version chosen by hand, a check that runs only on
+> macOS, and a pushed tag as a trigger are what this forbids.
+
+### versioning:19 (853–859)
+
+Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-publisher-only: own upstream file is own version with no datasource, release-version with full history, semver from notes kind, ignore VERSION, publish shared; port-only mechanics below do not apply. VERSION ignore policy is separate from the implemented tracked-membership verdict.
+
+> Mechanics for a self-upstream repo: `UPSTREAM_VERSION` (if used) is the repo's OWN version, with no
+> Renovate datasource — nothing external to track. There is **no `resolve-version.sh`** (it hardcodes
+> `-mavericks.`), so `release.yml` takes its version from `release-version.sh` (`fetch-depth: 0`); a semver
+> release's step is the `kind` its notes declare (see "Release notes"). `VERSION` stays a gitignored build product; the family-conventions
+> gate still applies unchanged (committed `UPSTREAM_VERSION` + uncommitted `VERSION` passes it), and you
+> still publish via `publish-release.yml@v1`. **Everything below — the two bump axes, `resolve-version.sh`,
+> `build/version.sh`, the `-mavericks.N` suffix — is for the PORT case.**
+
+### version-scaffolding-shared-wrapped:3 (1479–1480)
+
+Binding: Finding: version-wrapper/version-derived: release workflow writes derived tag VERSION; resolve-version reads build-time value for agreement.
+
+> - **`resolve-version.sh` stays the build-time reader of `VERSION`**, and `release.yml` writes `VERSION`
+>   from the tag `release-version.sh` derived, so every build job agrees with the gates.
+
+### release-notes:24 (1737–1739)
+
+Binding: Finding: version-derived/notes-next-resolved: derive TAG at release commit, counter collision requires directory rename, notes commits do not move date version.
+
+>   **Naming `<TAG>` before the release exists:** run `sh "$SHIPYARD_SCRIPTS/release-version.sh" --product
+>   <short>` at the commit that will be released; for `counter`, rename the directory if another release
+>   lands first. `release-notes/` is not own code, so committing the notes does not move a date version.
+
+### the-manifest-product-mavergreen-plist:10 (2900–2900)
+
+Binding: Finding:  manifest-generated/version-derived: version value from --version.
+
+> | `version` | `--version` | |
+
+### family-conventions-checked-not-just-written-down:43 (3396–3396)
+
+Binding: Finding:  version-derived: check40b release.yml calls shared release-version only, disallows alternate derivers on noncomment lines, no exemption.
+
+> | **40b.** `release.yml` calls `release-version.sh` and none of `resolve-version.sh`, `self-upstream-version.sh`, `shipyard-version.sh` or `version.sh` on a non-comment line. No deviation or grandfathered line excuses it | A version computed any other way is a hand-chosen version, however automatic it looks; the gates re-derive it with `release-version.sh`, so a second deriver can only disagree |
+
+### new-project-checklist:6 (3766–3770)
+
+Binding: Finding:  release-model-declared/version-derived/version-linux-gate/release-concurrency: shared version, nonmain publish guard, Linux gate and run_id/PR concurrency. RULING old gh release create superseded by shared publish-release action, preserve token/no PAT.
+
+> 5. `release.yml`: pick a release model; three triggers; a `ver` step that takes the version from
+>    `release-version.sh` with the non-main guard; a `version-check` job on `ubuntu-latest`, in the
+>    `needs:` of every macOS job and the publish job (checks 40b, 40c); `gh release create`; the `concurrency:` block from "Release workflow" above — group keyed on `github.run_id`,
+>    `cancel-in-progress` naming `pull_request`. (Not `cancel-in-progress: false`: it protects the
+>    RUNNING run, not the QUEUED one, and the gate rejects it.)
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

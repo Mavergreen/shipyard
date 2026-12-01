@@ -4,18 +4,68 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `renovate-automerge:25` (lines 662–665): **Automerge policy: if it builds and passes, it ships** — patch, minor **and** major alike. The build is the gate (`ignoreTests: false`), and breakage that gets through is fixed forward in a `-mavericks.N+1` release, which costs less than a
-- `renovate-automerge:26` (lines 667–669): **Restrict automerge only where a bad bump would BUILD FINE AND BE WRONG** — the case a green build cannot catch — and say so in the rule's `description`. `check-family-conventions.sh` fails an automerge rule with no description: unexplaine
-- `renovate-automerge:27` (lines 671–675): The live example: swift-toolchain gates minor/major Swift bumps because `LLVM_BRANCH` is `swift/release/<minor>` and must follow, which no regex can infer; left alone it builds the new Swift against the old LLVM build support and succeeds. 
-- `renovate-automerge:28` (lines 677–677): **Manager rules** (what to track, not whether to automerge):
-- `renovate-automerge:29` (lines 679–692): ```json "customManagers": [{ "customType": "regex", "managerFilePatterns": ["/^UPSTREAM_VERSION$/"], "matchStrings": ["^(?<currentValue>.+?)\\s*$"], "depNameTemplate": "acme/foo", "datasourceTemplate": "github-tags", "extractVersionTemplate
-- `renovate-automerge:30` (lines 694–694): - Use **`managerFilePatterns`** (regex-delimited `"/^UPSTREAM_VERSION$/"`), not the deprecated `fileMatch`.
-- `renovate-automerge:31` (lines 695–696): - Pick the datasource for how upstream ships: `github-tags` (+`extractVersionTemplate` to strip `v`), `golang-version`, `git-refs`/`currentDigest` for a raw commit, etc.
-- `renovate-automerge:32` (lines 697–698): - Track the pin in a dedicated bare file (`UPSTREAM_VERSION` = `1.4.2`) matched whole-file, **or** an inline value carrying a marker comment (`… # some-marker`) when it lives in a shared file.
-- `renovate-automerge:33` (lines 699–705): - **A pin on a sibling's `-mavericks.N` release needs versioning that compares N:** `"versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-mavericks\\.(?<build>\\d+)$"`. Renovate's default versioning coerces the suf
-- `renovate-automerge:34` (lines 707–713): **This customManager is the release trigger** — it's how the package auto-updates when upstream does: Renovate bumps the pin → the green-gated build merges → the workflow cuts the release. Author it to fit how upstream publishes; if no stan
-- `family-conventions-checked-not-just-written-down:20` (lines 3373–3373): | **4b.** A `packageRules` entry touching `automerge` carries a `description` saying why | The family default is ship-if-green. An exception is legitimate only where a bad bump would BUILD FINE AND BE WRONG (swift-toolchain: a minor Swift b
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### renovate-automerge:10 (600–601)
+
+Binding: Finding:  automerge-exception: ignoreTests true only when no build exists to gate; explicit override.
+
+> - A repo with **no build to gate** must set `ignoreTests: true` locally (opt back into blind automerge)
+>   — this is the one legitimate use; shipyard itself does it.
+
+### renovate-automerge:26 (667–669)
+
+Binding: Finding:  automerge-exception: restrict only build-green-but-wrong cases; description explains why, every automerge rule requires description.
+
+> **Restrict automerge only where a bad bump would BUILD FINE AND BE WRONG** — the case a green build
+> cannot catch — and say so in the rule's `description`. `check-family-conventions.sh` fails an
+> automerge rule with no description: unexplained, an exception is indistinguishable from drift.
+
+### renovate-automerge:27 (671–675)
+
+Binding: Finding:  automerge-exception: swift LLVM branch example qualifies; golang allowedVersions cap is separate line policy, no unnecessary automerge exception.
+
+> The live example: swift-toolchain gates minor/major Swift bumps because `LLVM_BRANCH` is
+> `swift/release/<minor>` and must follow, which no regex can infer; left alone it builds the new Swift
+> against the old LLVM build support and succeeds. By contrast golang needs no exception — the Renovate
+> cap on `go-126` (`allowedVersions: "<1.27"`) already stops it, so a Go minor that needs a new line
+> never reaches this repo's automerge at all; it becomes a new repo (`golang-127`) instead.
+
+### renovate-automerge:29 (679–692)
+
+Binding: Finding: EXAMPLE JSON illustrates custom manager and conditional exception, canonical :30–:33 and automerge-exception; sample patch-only automerge is not family default; inspect manager semantics rather than treating unrelated :20 ingredient tracking as duplicate.
+
+> ```json
+> "customManagers": [{
+>   "customType": "regex",
+>   "managerFilePatterns": ["/^UPSTREAM_VERSION$/"],
+>   "matchStrings": ["^(?<currentValue>.+?)\\s*$"],
+>   "depNameTemplate": "acme/foo",
+>   "datasourceTemplate": "github-tags",
+>   "extractVersionTemplate": "^v(?<version>.+)$"
+> }],
+> "packageRules": [
+>   {"matchDepNames": ["acme/foo"], "matchUpdateTypes": ["patch"], "automerge": true},
+>   {"matchDepNames": ["acme/foo"], "matchUpdateTypes": ["minor","major"], "automerge": false}
+> ]
+> ```
+
+### family-conventions-checked-not-just-written-down:20 (3373–3373)
+
+Binding: Finding:  automerge-exception: check4b every automerge package rule description explains build-green-but-wrong exception.
+
+> | **4b.** A `packageRules` entry touching `automerge` carries a `description` saying why | The family default is ship-if-green. An exception is legitimate only where a bad bump would BUILD FINE AND BE WRONG (swift-toolchain: a minor Swift bump needs `LLVM_BRANCH` to follow, which no regex can infer). Unexplained, an exception is indistinguishable from drift |
+
+### consolidation-backlog:7 (3879–3881)
+
+Binding: Finding:  automerge-policy/automerge-exception: completed preset ship-if-green all severities, only build-green-but-wrong reasoned exception.
+
+> - [x] Automerge policy stated in the preset — done 2026-07-30. **Ship-if-green**: patch, minor and
+>       major automerge once the build passes; fix forward in a `-mavericks.N+1` release. Exceptions
+>       only where a bad bump would build fine and be wrong, and the gate demands the reason
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

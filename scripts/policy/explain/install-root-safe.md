@@ -4,14 +4,55 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/stage_product.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `stage-product-sh-the-one-way-to-get-install-scripts:1` (lines 3014–3014): ### `stage_product.sh`: the one way to get install scripts
-- `stage-product-sh-the-one-way-to-get-install-scripts:2` (lines 3016–3020): Stage the product's files under `<stage>/usr/local/mavergreen/<product>/` (and anything the OS dictates elsewhere), then call `sh "$SHIPYARD_SCRIPTS/stage_product.sh"`. It refuses a stage with nothing in it; a product whose every file lives
-- `stage-product-sh-the-one-way-to-get-install-scripts:3` (lines 3022–3038): - **preinstall**: first, for every `--requires <short>` (repeatable), refuses to proceed — before `mavergreen unlink`, before anything else — if `usr/local/mavergreen/<short>/mavergreen.plist` is missing on the target volume, naming this pr
-- `stage-product-sh-the-one-way-to-get-install-scripts:4` (lines 3039–3042): - **postinstall**: `mavergreen link <product>`, failing the install if it fails; then, on the boot volume only, `mavergreen slim apply <product>`, whose failure prints `<product>: could not slim; the universal tree stays` and never fails th
-- `stage-product-sh-the-one-way-to-get-install-scripts:5` (lines 3044–3054): `--requires` replaces a hand-written "is product X installed?" or "is it new enough?" check in a preinstall hook: 1password once checked for Porthole and Container Tools, signal-desktop only for Porthole, and Porthole for nothing, and the t
-- `stage-product-sh-the-one-way-to-get-install-scripts:6` (lines 3056–3067): Require what you use, at the version that has it. The 10.9 SDK is installed once, by `sudo longboat sdk install 10.9`, as the product `sdk10-9`, and each toolchain's `SDKs` links to `../sdk10-9/SDKs` instead of shipping a copy. So clang-22'
-- `stage-product-sh-the-one-way-to-get-install-scripts:7` (lines 3069–3086): Both anchor on Installer's target volume and never on `/`: with none, the preinstall removes nothing and the postinstall fails. **A product's own steps go in the hooks**, appended to the generated scripts, never in a hand-written script: th
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### stage-product-sh-the-one-way-to-get-install-scripts:3 (3022–3038)
+
+Binding: Finding: install-requires/install-order/install-root-safe: preinstall checks all registered requirements and minimum versions on target before any change, reports all; unlink existing helper, run outgoing-tree hook, remove valid prior outside bundles and own tree not var, skip unsafe/no-manifest entries, report cleanup failures nonfatal.
+
+> - **preinstall**: first, for every `--requires <short>` (repeatable), refuses to proceed — before
+>   `mavergreen unlink`, before anything else — if `usr/local/mavergreen/<short>/mavergreen.plist` is
+>   missing on the target volume, naming this product's display name, `<short>`, and its releases URL
+>   (from the registry) on stderr, and exits 1 having changed nothing. `--requires <short>>=<version>`
+>   also refuses when that manifest's `version` is older than `<version>`, or is missing or
+>   unorderable (`1.0-rc1`), naming the minimum and the installed version; every unmet requirement
+>   is reported before it exits. Then `mavergreen unlink
+>   <product>` if a helper exists; then the product's
+>   `--preinstall-hook`, which still sees the outgoing version's tree and bundles; then removes each
+>   bundle directory (`.app`, `.kext`, `.prefPane`, `.plugin`, `.bundle`, `.framework`, `.jdk`) that the
+>   installed manifest lists in `outside`, so a file the new version drops (from Sparkle, say) cannot
+>   linger inside a bundle and break its code-signature seal; then removes
+>   `/usr/local/mavergreen/<product>` (never `var/`). Listed files are left for the payload to
+>   overwrite, and an entry the helper's uninstall would refuse (absolute, `.`/`..`, in the tree, a
+>   symlink, or under a parent that resolves off the volume) is left alone. With no readable manifest,
+>   no bundle is removed. A bundle or tree it cannot remove is reported, never failing the install:
+>   files the new version dropped may linger.
+
+### stage-product-sh-the-one-way-to-get-install-scripts:7 (3069–3086)
+
+Binding: Finding: install-root-safe/install-hook-status/stage-product-only: scripts require Installer target, product hooks only and running-system operations boot-only; validate sh syntax, subshell last status, pre failure stops before removal/relinks outgoing helper with remedy, post failure leaves installed state, explicitly aggregate essential errors; avoid exit/set -e and final guard &&.
+
+> Both anchor on Installer's target volume and never on `/`: with none, the preinstall removes nothing
+> and the postinstall fails. **A product's own steps go in the hooks**, appended to the generated
+> scripts, never in a hand-written script: that is what keeps unlink-remove-link the same in every
+> product, and check 23 enforces the call. Hooks see the volume as `$ROOT` (empty for the boot
+> volume), and **a hook touches the running system (`launchctl`, `kextload`, `open`, …) only inside
+> `if [ -z "$ROOT" ]; then … fi`**: an install to another volume must not load that volume's jobs or
+> kexts into the system doing the installing. The updater's agent load follows the same rule. **Each
+> hook runs in a subshell, and its last command's status is its verdict.** `stage_product.sh` refuses
+> to stage a hook that `sh -n` rejects. A failing preinstall hook stops the install before the tree is
+> removed, which is how a preset refuses a missing dependency. When a helper is installed, the
+> outgoing version is relinked; if that relink fails, the preinstall says so and names
+> `mavergreen link <product>` as the remedy. A failing postinstall hook fails the install, but
+> Installer does not roll back: the product stays installed and linked, and whatever the hook did
+> before it failed stays done. So a best-effort step ends `|| true`, and an essential one records its
+> failure: the hook starts `_rc=0`, the step ends `|| _rc=1`, and the hook ends `[ "$_rc" -eq 0 ]`. A
+> guard is written as `if [ -z "$ROOT" ]; then …; fi`, never as `[ -z "$ROOT" ] && …` on the last line
+> (that line is false on another volume). A hook contains no `exit` and no `set -e`: the subshell sits
+> left of `||`, so `set -e` inside it is silently ignored, not enforced.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

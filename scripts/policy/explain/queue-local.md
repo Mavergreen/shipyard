@@ -4,11 +4,31 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `where-superpowers-working-files-go:1` (lines 3294–3294): ## Where superpowers working files go
-- `where-superpowers-working-files-go:2` (lines 3296–3299): Specs go in `.superpowers/specs/`, plans in `.superpowers/plans/`, subagent-driven-development ledgers in `.superpowers/sdd/` (its default), and a repo's backlog in `.superpowers/QUEUE.md`. All of `.superpowers/` is gitignored and never com
-- `where-superpowers-working-files-go:3` (lines 3301–3307): **Work items go in `.superpowers/QUEUE.md`, never in GitHub issues.** "Queue it", "add it to the backlog", "note that for later" all mean a new entry there, with its evidence. Issues are for the product's users to file; an agent opens an is
-- `where-superpowers-working-files-go:4` (lines 3309–3313): They are ephemeral: a plan describes a transition, not a system, and is wrong about the system it produced once the transition lands. So no tracked file cites one of them, or a plan task, review finding or round: write the reason in, where 
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### preamble:1 (1–4)
+
+Binding: Invoke the conventions skill for its declared task scope; route queued work into ignored local working files rather than GitHub issues.
+
+> ---
+> name: mavergreen-conventions
+> description: Use when creating or modifying a Mavergreen project — its release workflow, Renovate/automerge config, versioning, shipyard usage, or Sparkle updater — when deciding whether a deviation from the family conventions is warranted, or when asked to queue, track or note a work item, backlog entry, todo, bug or feature for later (it goes in .superpowers/QUEUE.md, never a GitHub issue).
+> ---
+
+### where-superpowers-working-files-go:3 (3301–3307)
+
+Binding: Finding:  queue-local: work items with evidence in local QUEUE not GitHub issues; agent issue/PR creation only explicit maintainer permission, hook requests it, read ignored queue by name; session instructions govern authorization.
+
+> **Work items go in `.superpowers/QUEUE.md`, never in GitHub issues.** "Queue it", "add it to the
+> backlog", "note that for later" all mean a new entry there, with its evidence. Issues are for the
+> product's users to file; an agent opens an issue or a pull request only with the maintainer's express
+> permission for that one. The plugin's PreToolUse hook (`hooks/work-items-go-in-the-queue.sh`) asks the
+> maintainer before any `gh issue create`, `gh pr create` or MCP create_issue/create_pull_request on a
+> Mavergreen repo. A `grep` for an existing backlog skips the gitignored `.superpowers/`, so read
+> `.superpowers/QUEUE.md` by name (container-tools filed two issues on 2026-10-18 after such a grep).
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -4,9 +4,24 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `mavergreen-project-conventions:3` (lines 14–16): **Core rule: match the family unless the upstream or product genuinely differs — and when you deviate, say so in a comment or PR describing why.** A silent deviation reads as a mistake; a documented one reads as a decision.
-- `mavergreen-project-conventions:4` (lines 18–24): **Each product leaves Mavericks easier to target than it found it.** Mavergreen is not only making things for Mavericks; it is making it systematically, incrementally and persistently easier to make things for Mavericks. A fix a product nee
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### mavergreen-project-conventions:3 (14–16)
+
+Binding: Match family conventions unless upstream/product genuinely differs; document that reason in the decision comment or PR.
+
+> **Core rule: match the family unless the upstream or product genuinely differs — and when you deviate,
+> say so in a comment or PR describing why.** A silent deviation reads as a mistake; a documented one reads
+> as a decision.
+
+### new-project-checklist:8 (3777–3777)
+
+Binding: Finding:  source-verified/deviation-reason: choose strongest upstream verification and document deviations from sibling.
+
+> 7. Choose the upstream-verification method; note it if it deviates from a sibling.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

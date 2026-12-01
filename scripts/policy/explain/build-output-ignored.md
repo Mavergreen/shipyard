@@ -4,8 +4,16 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `family-conventions-checked-not-just-written-down:22` (lines 3375–3375): | **7d.** Every build output dir the repo writes IS ignored | The mirror of the above. tailscale configured its updater with `cmake -S updater -B build/updater`, a path the shared presets never name, so nothing connected it to `.gitignore`:
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### family-conventions-checked-not-just-written-down:22 (3375–3375)
+
+Binding: Finding:  build-output-ignored: check7d discovers each written CMake -B and tracked preset binaryDir and requires ignore.
+
+> | **7d.** Every build output dir the repo writes IS ignored | The mirror of the above. tailscale configured its updater with `cmake -S updater -B build/updater`, a path the shared presets never name, so nothing connected it to `.gitignore`: 7.4MB of CMake output sat untracked AND unignored, one `git add -A` from being committed, its stale `CMakeCache.txt` still resolving a package renamed away months earlier. The family will not agree on one spelling and does not need to — the gate asks the REPO where it writes (every `cmake … -B <dir>` in its workflows and committed shell, plus every `binaryDir` in a committed `CMakePresets.json`) |
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -4,16 +4,50 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-shell-portability.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `the-build-must-also-run-natively-on-10-9:1` (lines 359–359): ## The build must also run natively ON 10.9
-- `the-build-must-also-run-natively-on-10-9:2` (lines 361–364): CI and day-to-day development happen on modern macOS, but a Mavergreen product's build must generally still work **natively on a real Mavericks box**, with occasional deliberate exceptions. That is not sentiment: a 10.9 build is the check t
-- `the-build-must-also-run-natively-on-10-9:3` (lines 366–367): Practically, for anything a **native 10.9 build executes** — `versions.sh`, `version.sh`, the `build/*.sh` chain, packaging:
-- `the-build-must-also-run-natively-on-10-9:4` (lines 369–369): - **POSIX `/bin/sh` only.** No bashisms; 10.9's `/bin/sh` is old.
-- `the-build-must-also-run-natively-on-10-9:5` (lines 370–373): - **Assume 10.9-vintage tools.** 10.9's `patch` is GNU patch 2.5.8 (a modern Mac's is BSD patch 2.0): both have `-F` fuzz and neither has `--merge`, and both leave a `.orig` beside a file a hunk reached at an offset unless given `-V none`. 
-- `the-build-must-also-run-natively-on-10-9:6` (lines 374–374): - **No `python3`.** 10.9 ships Python 2 only.
-- `the-build-must-also-run-natively-on-10-9:7` (lines 375–382): - **No git, and none of Xcode's tools, unless the Command Line Tools are installed.** 10.9's own `/usr/bin/git`, `otool`, `lipo`, `nm`, `strings`, `ar`, `libtool`, `ranlib`, `install_name_tool`, `make` and `clang` are stubs that need them (
-- `the-build-must-also-run-natively-on-10-9:8` (lines 383–383): - Otherwise prefer plain shell over anything that arrived with Homebrew.
-- `the-build-must-also-run-natively-on-10-9:9` (lines 385–387): Scripts that only ever run **in CI** (the conventions gate, release-notes generation, the publish path) may use `python3`, `sort -V`, and modern tools freely — but say so, so the next person knows which side of the line a script is on. When
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### the-compiler-clang22-on-every-host:2 (272–281)
+
+Binding: Finding: clang22-every-host and no-clt-native: host-specific pinned clang22 and llvm tools, no Xcode/CLT tools; NEW clang-default-config: librecaulk tail before -lSystem, Recaulk-free probes use --no-default-config, never .bin or stripped flags.
+
+> **Products build with clang22 on every host, and nothing a build needs comes from the Command Line
+> Tools.** `fetch_clang22.sh` gives the host's clang22: the pinned Linux archive at `/usr/local/mavergreen/clang22` on Linux, `clang22-cross`
+> on a modern Mac until clang-22 merges, `clang22` on 10.9. Its `clang.cfg` is part of the compiler: it places
+> `librecaulk.a` at the tail of the inputs, before the driver's `-lSystem`, so a Recaulk fix to a 10.9
+> function (posix_spawn; pselect in 20261107.1) reaches every product at its next build, with no
+> per-product plumbing. A link that must stay Recaulk-free (a toolchain's own test fixtures, a probe)
+> passes `--no-default-config` (through rustc, `-C link-arg=--no-default-config`) rather than stripping
+> flags or calling the driver's `.bin` directly. clang22's `llvm-*` tools stand in for Xcode's: no `xcrun`, no Command Line Tools
+> `ld64`, `libtool`, `ar`, `otool`, `lipo` or `nm`, on any host. This is the step toward a family-owned
+> distribution that replaces the Command Line Tools.
+
+### the-build-must-also-run-natively-on-10-9:7 (375–382)
+
+Binding: Finding:  no-clt-native/source-tarball-pinned: no git or Xcode stubs absent CLT; pinned source tarballs and clang22 llvm readers. objc-send-proof: strict analyzer fetched/built from verified pins and unavailable prereq fails exit 4, never skip; preserve opt-in and explicit tool overrides.
+
+> - **No git, and none of Xcode's tools, unless the Command Line Tools are installed.** 10.9's own
+>   `/usr/bin/git`, `otool`, `lipo`, `nm`, `strings`, `ar`, `libtool`, `ranlib`, `install_name_tool`,
+>   `make` and `clang` are stubs that need them (Xcode 6.2's, which takes an Apple ID to download). A
+>   native build that must not need them fetches its sources with `fetch_pinned_source.sh`, and reads
+>   Mach-O with mavericks-clang-22's `llvm-otool`, `llvm-lipo`, `llvm-nm` and `llvm-strings` (the compat
+>   guard takes them as `OTOOL`, `LIPO`, `NM` and `STRINGS`). Opted in (`MAVERGREEN_OBJC_STRICT=1`), the guard's Objective-C analyzer is built on first use with the pinned mavericks-clang-22 package (fetched and verified, never installed) and Drydock's pinned, SHA-256-verified commit tarball, so a guarded native build needs neither git nor the Command Line Tools; a prerequisite it cannot fetch or verify makes the guard fail (exit 4), never skip. The OS itself has `curl` (7.30, TLS that
+>   reaches GitHub), `tar` (bsdtar 2.8.3, which reads `.tar.gz` and `.tar.xz`), `patch`, `shasum` and
+>   `python` 2.7.
+
+### acceptance-on-real-10-9:11 (2522–2528)
+
+Binding: Finding:  no-python-native/no-clt-native/target-suites: stock guest lacks python3 and git/Mach-O CLT tools; argument-dependent bare shell test exits77, helper actual /usr/local/bin path, export pinned llvm tool overrides.
+
+> **Known traps on stock 10.9:** there is no `python3`; `git` is a CLT stub, so no `git ls-files`; and
+> a test that needs arguments only ctest passes must exit 77 without them, not 1, since
+> `run-repo-tests.sh` runs every `tests/*.sh` bare. The `mavergreen` helper is
+> `/usr/local/bin/mavergreen`, not under `/usr/local/mavergreen/bin` (longboat's first VM run, 2026-10-19).
+> `otool`, `lipo`, `nm` and `strings` are CLT stubs there too: export clang22's `llvm-otool`, `llvm-lipo`,
+> `llvm-nm` and `llvm-strings` as OTOOL, LIPO, NM and STRINGS, which the compat guard and shipyard's
+> Mach-O scripts read (clang-22's first VM run, 2026-10-19).
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

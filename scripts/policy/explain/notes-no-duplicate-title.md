@@ -4,12 +4,29 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `release-notes:32` (lines 1760–1773): - **The shape, in order:** title; a minted tag's legacy `.md` prose; `### Before you update` when `requires/` or `rebuild` exists (one `- Install <short> <min> or later first.` bullet per requirement, then the `rebuild` line); `### What cha
-- `release-notes:33` (lines 1774–1774): - clang: `22.1.1-mavericks.1.md` (own `## ` title)
-- `release-notes:34` (lines 1775–1775): - swift-toolchain: `6.3.3-mavericks.1.md` (own `# ` title — one level off, same defect)
-- `release-notes:35` (lines 1777–1779): The family's per-repo `release-notes/README.md` files still describe the old convention; each is replaced by one generated line pointing here in the migration of that repo's next release, not by a sweep.
-- `release-notes:36` (lines 1780–1796): - **Three generator defects surfaced by this migration's family sweep, fixed before any product push** (`f54a0cd`, `a566a06`, `26d6139`): `ingredient-notes.sh` dispatched per-key vs. opaque-blob rendering by filename extension (`*.sh`), so 
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### release-notes:32 (1760–1773)
+
+Binding: Finding: notes-order/notes-patch-inventory/notes-no-duplicate-title: exact title, legacy prose, before-update requires then rebuild, changed bullets/upstream, patches, ingredients, notice/floor/compare; patch inventory includes .patch/.diff and patches/overlays anywhere excluding notes/pins; minted legacy prose must not include title.
+
+> - **The shape, in order:** title; a minted tag's legacy `.md` prose; `### Before you update` when `requires/` or `rebuild` exists (one
+>   `- Install <short> <min> or later first.` bullet per requirement, then the `rebuild` line); `### What
+>   changed` (the `changes/` bullets first, then the generated upstream line, which with `changes/`
+>   present never says "packaging changes only": a port's repackage that moved no pin and no patch
+>   says `- Built on upstream <P> <UP> (no upstream change).`); `### Our patches` when one of our modifications
+>   changed; `### Build ingredients` when a pin moved; then a footer (`notice` first, then the floor
+>   line and a compare link). A release with no `release-notes/<TAG>/` still says what changed.
+>   `patch-notes.sh` finds "our patches" as any `*.patch`/`*.diff`, or anything under a `patches/` or
+>   `overlays/` directory, at any depth (never `release-notes/`, and never a pin `ingredient-notes.sh`
+>   already reports), changed since the previous tag — so a repackage that adds one (tailscale's
+>   `darwin-exit-nodes.patch`) no longer claims "packaging changes only". **A minted legacy `.md` must
+>   NOT carry its own title**: the generator emits the title itself and slots the prose verbatim after
+>   it, so a note beginning with a heading produces two. **Two files still do** (historical, so a
+>   regeneration of one of these exact tags would be a surprise without this list):
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

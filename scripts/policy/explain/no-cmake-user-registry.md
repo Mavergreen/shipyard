@@ -4,8 +4,32 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `family-conventions-checked-not-just-written-down:26` (lines 3379–3379): | **16.** Nothing tracked reads the CMake **user package registry** (`~/.cmake/packages`) | the `shipyard-cmake` launcher supplies shipyard's prefix and nothing writes that registry any more, so a script reading it reads a file that is no l
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### version-scaffolding-shared-wrapped:2 (1475–1478)
+
+Binding: Finding: version-wrapper/msc-template: shared implementations, thin repo wrappers and product noun only local; RULING current byte-identical msc template and launcher discovery supersede stale CMake user registry discovery; current direct generator replaces old notes wrapper for new workflow callers only, wrapper retained for compatibility/tests. Adjudication: Use the current byte-identical msc launcher discovery, not the retired CMake user registry. Keep version wrappers; new workflow notes callers invoke the generator directly, retaining the old notes wrapper for compatibility only.
+
+> - **`version.sh`, `lib.sh`, and `release-notes-file.sh` live in shipyard.** A repo carries only
+>   thin wrappers: `build/msc.sh` locates the installed scripts (`$SHIPYARD_SCRIPTS` → CMake user package
+>   registry → sibling checkout), and `build/version.sh` / `build/release-notes-file.sh` exec the shared
+>   implementation. Only the product name passed to the notes builder is genuinely per-repo.
+
+### family-conventions-checked-not-just-written-down:26 (3379–3379)
+
+Binding: Finding:  no-cmake-user-registry: check16 forbids tracked reads ~/.cmake/packages; current launcher discovery supersedes old wrapper prose.
+
+> | **16.** Nothing tracked reads the CMake **user package registry** (`~/.cmake/packages`) | the `shipyard-cmake` launcher supplies shipyard's prefix and nothing writes that registry any more, so a script reading it reads a file that is no longer there — and reads it *silently*, resolving to an empty path rather than failing |
+
+### new-project-checklist:17 (3815–3816)
+
+Binding: Finding:  launcher-only/no-cmake-user-registry: use shipyard cmake/ctest/cpack in workflows/build scripts and never read ~/.cmake/packages.
+
+> 12. Use `shipyard-cmake` / `shipyard-ctest` / `shipyard-cpack` everywhere — workflows and `build/*.sh`.
+>    No plain `cmake`, and nothing that reads `~/.cmake/packages`; both are gate failures.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

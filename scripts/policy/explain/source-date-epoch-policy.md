@@ -1,0 +1,34 @@
+# source-date-epoch-policy
+
+State: planned; no executable enforcement is claimed.
+
+Contract: Package mtime is explicit SOURCE_DATE_EPOCH, else exported MAVERICKS_ROOT commit time, else current repository commit time with diagnostic, else failure. Builds export the same epoch, and callers without Git or outside a product repository supply the explicit epoch/root.
+
+Intended home: `scripts/source-date-epoch.sh`.
+
+## Source context
+
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
+
+### shipyard-consume-its-facilities-never-hand-roll-them:40 (241–254)
+
+Binding: Portable stevedore seams use staged tree/args/shared epoch; builds export that epoch, no-Git/outside-repo callers set epoch/root. Root cache home, override isolation, pinned binary/network behavior and off-macOS Mach-O tool overrides stay explicit.
+
+> **Seam hosts.** `build_component_pkg.sh`, `set_install_floor.sh`, `build-base-component.sh`,
+> `package-system-replace.sh` and the pkg readers (`artifact-facts.sh`, `fetch_product_pkg.sh`)
+> run on any host, through stevedore, the C packager that `fetch_stevedore.sh` fetches at the version
+> `scripts/stevedore.pin` names. None of them needs `pkgbuild`, `productbuild`, `pkgutil` or `PlistBuddy`, or a
+> macOS host. A pkg's bytes depend only on the staged tree, the arguments and the mtime. The mtime is
+> `SOURCE_DATE_EPOCH`, else the commit time of `$MAVERICKS_ROOT` when that is a git work tree, else the current
+> directory's repo (saying on stderr which one), else the seam fails (`source-date-epoch.sh`). A product's own build exports that same value as `SOURCE_DATE_EPOCH` too: vendored builds stamp the clock otherwise (OpenSSL's `mkbuildinf.pl`, through `openssl-src` or its own Configure, writes "built on: <date>" and so a new LC_UUID), and build-equivalence reports the difference as bytes. A 10.9 box
+> without the Command Line Tools has no git, so a caller there sets `SOURCE_DATE_EPOCH`; one that runs a seam
+> from outside the product repo sets `SOURCE_DATE_EPOCH` or `MAVERICKS_ROOT`. `MAVERICKS_ROOT` must be exported to reach the seams; a bare shell variable does not. As root (euid 0, so `sudo` too)
+> `fetch_stevedore.sh` caches in root's own home (from the passwd entry, not the caller's `$HOME`) unless `STEVEDORE_CACHE` is given. Reading a Mach-O
+> off macOS takes `LIPO`, `OTOOL` and `NM` overrides (`macho-slices.sh`, `macho-cxxabi.sh`). The seams fetch stevedore over the
+> network on first use, cached, unless `STEVEDORE` names a binary of the pinned version;
+> `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
+> `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

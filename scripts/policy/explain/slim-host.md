@@ -4,33 +4,64 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `the-toolchain-one-product-default-target-10-9-x86-64:9` (lines 335–340): **Slimming thins only a product's host payload.** `mavergreen slim apply <product>`, run by every postinstall on the boot volume and never fatally, strips the other host arch's slice from the programs that run on this Mac and the libraries 
-- `the-toolchain-one-product-default-target-10-9-x86-64:10` (lines 342–345): - **A product declares its host payload** with `stage_product.sh --slim-host GLOB` (repeatable; manifest array `slim-host`), and slim touches only files matching those globs. A product with none is never slimmed. A glob matches one path com
-- `the-toolchain-one-product-default-target-10-9-x86-64:11` (lines 346–347): - **Target libraries are never slimmed**, including a library both host programs load and output links against (openssl's `lib/*.dylib`): such a product declares only its programs.
-- `the-toolchain-one-product-default-target-10-9-x86-64:12` (lines 348–351): - **Slim never touches** a file inside a signed bundle, a hard-linked file, an archive, or a non-Mach-O file. It writes its marker, `var/mavergreen/slimmed/<product>`, before it changes anything. The postinstall never slims a volume other t
-- `the-toolchain-one-product-default-target-10-9-x86-64:13` (lines 352–353): - **Conformance check `slim-host`** fails a product with fat Mach-O under `bin/` or `libexec/` that declares no `slim-host`; a deviation can excuse it.
-- `the-toolchain-one-product-default-target-10-9-x86-64:14` (lines 355–357): **Revisit when** a product's host and target files share paths so that no glob separates them (the slimming rule); GitHub changes macOS runner availability or pricing; a toolchain's slices cannot share a target set; or storage limits bite o
-- `where-a-product-may-install:1` (lines 3127–3127): ### Where a product may install
-- `where-a-product-may-install:2` (lines 3129–3131): **Everything a pkg installs says it is ours, and lands where the family puts things.** Read from the payload itself (`artifact-facts.sh` expands each pkg; a filename or a recipe is a claim, the payload is the fact), twelve checks, each excu
-- `where-a-product-may-install:3` (lines 3133–3133): | Check | Default rule | Deviation scoped to |
-- `where-a-product-may-install:4` (lines 3134–3134): |---|---|---|
-- `where-a-product-may-install:5` (lines 3135–3135): | `identifier` | the pkg's identifier is `dev.mavergreen.*` | the pkg filename |
-- `where-a-product-may-install:6` (lines 3136–3136): | `bundle-id` | every TOP-LEVEL bundle (`.app`, `.prefPane`, `.kext`, `.bundle`, `.framework`, `.jdk`, …; not one nested inside another, so Sparkle.framework inside an updater is not asked) has a `CFBundleIdentifier` under `dev.mavergreen.*
-- `where-a-product-may-install:7` (lines 3137–3137): | `launchd-label` | every `Library/Launch{Agents,Daemons}/*.plist` has a `Label` under `dev.mavergreen.*`, and is named `<Label>.plist` | the Label |
-- `where-a-product-may-install:8` (lines 3138–3138): | `install-path` | every installed file or link is under `usr/local/mavergreen/<the product its manifest names>/`, `Applications/` or `Library/Application Support/Mavergreen/`, or is a `dev.mavergreen.*` launchd plist — or is under `usr/loc
-- `where-a-product-may-install:9` (lines 3139–3139): | `manifest` | a pkg that installs anything besides the base's staged helper carries exactly one manifest; its `product` is its directory; its `identifier` is the one the registry gives that product, and one of the pkg's components; its `ou
-- `where-a-product-may-install:10` (lines 3140–3140): | `base` | a pkg carrying a manifest lists `dev.mavergreen.base` as its first component | the pkg filename |
-- `where-a-product-may-install:11` (lines 3141–3141): | `updater` | a Sparkle updater (a top-level bundle with `SUFeedURL`) is `Library/Application Support/Mavergreen/<short>-updater.app` with bundle id `<pkg identifier>.updater`; a pkg with an updater installs the LaunchAgent `<pkg identifier
-- `where-a-product-may-install:12` (lines 3142–3142): | `feed` | an updater's `SUFeedURL` is `https://github.com/Mavergreen/<repo>/releases/latest/download/<short>.xml`; the dist carries `<short>.xml` for every updater its pkgs install (a build that does not sign runs `stand-in-feeds.sh`, whic
-- `where-a-product-may-install:13` (lines 3143–3143): | `line` | a product of a line repo (one whose registered repo ends in `-<number>`) declares a line; a lined product's line, minus a `-cross` suffix (which goes when `scripts/retiring-cross-names` is empty, at the last pair family's merge),
-- `where-a-product-may-install:14` (lines 3144–3144): | `repository` | with `$GITHUB_REPOSITORY` set, every product a release ships is registered to that repo (by name; the owner is not compared) | the pkg filename |
-- `where-a-product-may-install:15` (lines 3145–3145): | `requires-on-host` | every manifest `requires-on-host` entry names `x86_64` or `arm64`, and a product the registry names that is not the manifest's own (see "The toolchain: one product, default target 10.9 x86_64") | the pkg filename |
-- `where-a-product-may-install:16` (lines 3146–3146): | `slim-host` | a product with fat Mach-O under `bin/` or `libexec/` declares `slim-host` globs (see "The toolchain: one product, default target 10.9 x86_64") | the pkg filename |
-- `where-a-product-may-install:17` (lines 3148–3149): Paths are relative to `/`, after each component's `install-location`; a manifest is read only from a component installed at `/`, since a product tree always is.
-- `where-a-product-may-install:18` (lines 3151–3161): **Why a default, and why deviations stay legal.** An identifier or path that isn't ours collides with someone else's: tailscale once installed its daemon as `com.tailscale.tailscaled`, the Label upstream's own `tailscaled install-system-dae
-- `where-a-product-may-install:19` (lines 3163–3168): ```markdown ## Conformance deviations - install-path:Library/Extensions/*: 10.9 loads third-party kexts only from here - bundle-id:as.acidanthera.*: upstream's kext, shipped unmodified under upstream's identity ```
-- `where-a-product-may-install:20` (lines 3170–3178): **No upgrade migrations while the family has no users.** The 2026-09-22 flag day moved every identifier from `dev.modernmavericks.*` to `dev.mavergreen.*` without shipping code to retire the old names from existing installs, because there w
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### the-toolchain-one-product-default-target-10-9-x86-64:9 (335–340)
+
+Binding: Finding:  slim-host: boot-volume postinstall nonfatal, x86 default on/Apple Silicon off, durable on/off/status; off does not restore, reinstall required, delete thin arm64-only host payload on x86.
+
+> **Slimming thins only a product's host payload.** `mavergreen slim apply <product>`, run by every
+> postinstall on the boot volume and never fatally, strips the other host arch's slice from the programs
+> that run on this Mac and the libraries they load. It is on by default on an x86_64 Mac and off on
+> Apple Silicon; `mavergreen slim on|off|status` sets and shows it, and the setting survives updates.
+> `slim off` restores nothing: reinstall a slimmed product to get its other slices back. On an x86_64
+> Mac a thin arm64-only Mach-O file in the host payload is deleted outright, not thinned.
+
+### the-toolchain-one-product-default-target-10-9-x86-64:10 (342–345)
+
+Binding: Finding:  slim-host: repeatable declared globs only, none means no slimming; component-wise * and ? never slash and no **.
+
+> - **A product declares its host payload** with `stage_product.sh --slim-host GLOB` (repeatable;
+>   manifest array `slim-host`), and slim touches only files matching those globs. A product with none
+>   is never slimmed. A glob matches one path component at a time, as many components as it has: `*`
+>   and `?` never match `/`, and there is no `**`.
+
+### the-toolchain-one-product-default-target-10-9-x86-64:13 (352–353)
+
+Binding: Finding:  slim-host: fail fat host Mach-O in bin/libexec without declared globs, deviation may excuse.
+
+> - **Conformance check `slim-host`** fails a product with fat Mach-O under `bin/` or `libexec/` that
+>   declares no `slim-host`; a deviation can excuse it.
+
+### the-helper-mavergreen:12 (2952–2952)
+
+Binding: Finding:  slim-host: status/on/off Mac only, x86 default on and Apple Silicon off, on slims installed products now, off restores nothing and names products needing reinstall.
+
+> | `slim status\|on\|off` | shows or sets whether installed products are thinned to this Mac's arch (default on for an x86_64 Mac, off on Apple Silicon); `on` slims every installed product now; `off` restores nothing and names the products to reinstall. A Mac only |
+
+### the-helper-mavergreen:13 (2953–2953)
+
+Binding: Finding:  slim-host: slim apply product thins declared host globs, every postinstall calls it.
+
+> | `slim apply <product>` | thins that product's `slim-host` files now (see "The toolchain: one product, default target 10.9 x86_64"); every postinstall calls it |
+
+### stage-product-sh-the-one-way-to-get-install-scripts:4 (3039–3042)
+
+Binding: Finding: install-order/install-hook-status/slim-host: postinstall link fatal, boot-only slim nonfatal warning, registry-derived agent load then product hook.
+
+> - **postinstall**: `mavergreen link <product>`, failing the install if it fails; then, on the boot
+>   volume only, `mavergreen slim apply <product>`, whose failure prints `<product>: could not slim; the
+>   universal tree stays` and never fails the install; then the updater's agent load (`--updater-app`,
+>   whose place and label come from the registry); then the `--postinstall-hook`.
+
+### where-a-product-may-install:16 (3146–3146)
+
+Binding: Finding: slim-host: fat bin/libexec host Mach-O needs slim globs; exception pkg filename.
+
+> | `slim-host` | a product with fat Mach-O under `bin/` or `libexec/` declares `slim-host` globs (see "The toolchain: one product, default target 10.9 x86_64") | the pkg filename |
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

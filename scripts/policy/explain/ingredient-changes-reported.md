@@ -4,17 +4,50 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `.github/workflows/repackage-on-ingredient-bump.yml`. Tier: workflow.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `consuming-a-mavergreen-toolchain-auto-propagation:1` (lines 1977–1977): ## Consuming a Mavergreen toolchain + auto-propagation
-- `consuming-a-mavergreen-toolchain-auto-propagation:2` (lines 1979–1983): A repo built WITH another MM product (e.g. the go126 toolchain) pins it in a **file** (not workflow env), e.g. `components/golang/version`, tracked by a Renovate customManager (`github-releases` on `Mavergreen/golang`). Renovate bumps the p
-- `consuming-a-mavergreen-toolchain-auto-propagation:3` (lines 1985–1987): - **Download the toolchain asset prefix-tolerantly.** golang's cross `.pkg` was renamed `go126-` → `golang-` at 1.26.5-mavericks.1. Read the pinned release's `SHA256SUMS` and accept EITHER prefix (try `golang-…`, fall back to `go126-…`) so 
-- `consuming-a-mavergreen-toolchain-auto-propagation:4` (lines 1988–1990): - **Auto-propagation via the shared reusable workflow (dispatch, NOT tag).** A toolchain bump alone does NOT auto-cut a consumer release: the consumer's own auto-cut is driven by ITS upstream (N=1), not a dependency. To ship the rebuilt pro
-- `consuming-a-mavergreen-toolchain-auto-propagation:5` (lines 1991–1998): ```yaml on: { push: { branches: [main], paths: [ <ingredient pin files, e.g. components/golang/version> ] } } jobs: repackage: permissions: { actions: write } # dispatch release.yml — reusable perms can't be elevated by the callee uses: Mav
-- `consuming-a-mavergreen-toolchain-auto-propagation:6` (lines 1999–2007): The reusable workflow decides "ingredient changed and not the own upstream?" and, if so, **dispatches** the consumer's `release.yml` via `gh workflow run … -f local_release=true`. It does NOT push a tag: a `GITHUB_TOKEN`-pushed tag can't tr
-- `consuming-a-mavergreen-toolchain-auto-propagation:7` (lines 2008–2018): - **Name that caller `.github/workflows/repackage-on-ingredient-bump.yml`.** The notes generator reads the caller to learn this repo's ingredient pins, and the conventional path wins outright — a repo that names it something else falls thro
-- `consuming-a-mavergreen-toolchain-auto-propagation:8` (lines 2019–2024): - **In a committed-`VERSION` repo, derive the repackage's N from TAGS, not from `VERSION`.** A dispatch-cut version is published without being committed back (the tag is minted by `action-gh-release` via `tag_name` + `target_commitish`), so
-- `consuming-a-mavergreen-toolchain-auto-propagation:9` (lines 2025–2043): - **Say which ingredient moved.** A repackage exists to ship a new input, so its notes must name that input — "rebuilt with the current ingredients (see components/)" tells a reader nothing. `ingredient-notes.sh <prev-tag> <pin>...` renders
-- `consuming-a-mavergreen-toolchain-auto-propagation:10` (lines 2044–2050): - **Track every trackable ingredient; document the ones you can't.** An ingredient with neither a Renovate customManager nor a written reason is a silent staleness hole — the product ships built from an input nobody is watching. Give each r
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### consuming-a-mavergreen-toolchain-auto-propagation:9 (2025–2043)
+
+Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-tracked: notes show each changed pin and component/key, literal/removal/patch/blob distinctions, previous tags via portable ver_cmp and trigger-derived pin list minus own-upstream; same body appcast/release, globs must match. RULING blanket ingredient-notes || true is superseded by current generator/publisher fail-closed path; preserve identities, per-key/patch/blob and portable baseline clauses. Adjudication: Ingredient identities, per-key/patch/blob changes, portable comparison and caller-derived pin ownership are retained. The older blanket || true clause is superseded by current generator/publisher fail-closed validation.
+
+> - **Say which ingredient moved.** A repackage exists to ship a new input, so its notes must name that
+>   input — "rebuilt with the current ingredients (see components/)" tells a reader nothing.
+>   `ingredient-notes.sh <prev-tag> <pin>...` renders `- **name**: old -> new` for whole-file pins,
+>   per-key bullets for `KEY=VALUE` pins (literals only — a rewritten `$(...)` is a code change, not an
+>   ingredient change — and it reports keys that were *removed*), subject + `+N/-M lines` for `*.patch`
+>   pins (a patch is baked into the product, and a byte count says nothing about one), and a size delta
+>   for other opaque blobs. A pin under `components/<name>/` is **always** prefixed with its component
+>   name (`- **golang / REF**: …`), never only when this run happens to be ambiguous: those files share
+>   one set of key names (`REPO`/`REF`/`DIGEST`/`BASE`), so a bare `REF` bullet that reads fine today is
+>   silently misattributed the day a second component moves in the same release.
+>   `previous-release-tag.sh` supplies the baseline (ordering by `lib.sh`'s `ver_cmp`, so 1.102.0 >
+>   1.98.8 and N=10 > N=9 — **not `sort -V`**, which 10.9's BSD sort does not have: with `-V` the script
+>   worked in CI and died on the platform the family targets) and
+>   `ingredient-pins.sh` the pin list — **derived from the caller's own `paths:` minus
+>   `own-upstream-paths`**, so the repackage trigger and the notes cannot drift. Append the section to the
+>   notes file and publish that ONE file as both the appcast `--notes-file` and the Release `body_path`
+>   (an empty Release body is easy to ship without noticing — tailscale did, for every release).
+>   `check-ingredient-pins.sh` in CI fails a declaration whose globs match nothing. Notes are prose:
+>   every call site uses `|| true`, but warn on stderr rather than dropping the section in silence.
+
+### new-project-checklist:9 (3778–3788)
+
+Binding: Finding:  ingredient-tracked/repackage-caller/ingredient-changes-reported/fetch-pinned: file pins + managers for baked inputs, documented untracked reason, repackage caller only if file pins; CI-only tools pinned and managed without repackage, exclude them from trigger/cache, wire pin check and notes.
+
+> 8. If the repo bakes in build ingredients (anything it's built WITH, not the upstream it ports): make
+>    each pin a **file**, give each a Renovate customManager, add the `repackage-on-ingredient-bump`
+>    caller, and record the lot in `INGREDIENTS.md` — including any ingredient you deliberately left
+>    untracked and why. No file-based ingredient pins → no caller (say that in `INGREDIENTS.md` too).
+>    A tool a build or test only installs (a test's compiler, longboat) is pinned the same way, with a
+>    Renovate manager but no repackage, and listed as CI only; check 28 fails a fetch of whatever is
+>    newest. Where a repackage trigger or a cache key watches `components/**`, exclude that pin
+>    (`'!components/longboat/**'`), or its every bump cuts a release and empties the cache (rust,
+>    2026-10-18).
+>    Wire `ingredient-notes.sh` into the notes step and `check-ingredient-pins.sh` into CI so releases
+>    state which ingredient moved.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

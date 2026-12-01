@@ -4,21 +4,54 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `.github/workflows/publish-release.yml`. Tier: workflow.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `publishing-a-release:1` (lines 1491–1491): ## Publishing a release
-- `publishing-a-release:2` (lines 1493–1493): - **Publish with the shared workflow, never by hand.** A publish job is:
-- `publishing-a-release:3` (lines 1494–1505): ```yaml publish: needs: [version-check, build] if: needs.build.outputs.publish == 'true' permissions: { contents: write } uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1 with: version: "${{ needs.build.outputs.version }}"
-- `publishing-a-release:4` (lines 1506–1507): `publish-release.yml` re-derives the version at the commit it publishes and refuses a mismatch, or a version with no committed notes, before any upload.
-- `publishing-a-release:5` (lines 1508–1510): - **A repo's FIRST EVER release needs a README a human has read.** `publish-release.yml` refuses it while the README still carries the generated marker line — plain visible prose under the heading, not an HTML comment, so it renders on the 
-- `publishing-a-release:6` (lines 1511–1516): ```markdown # <project> **This README has not been read or edited by a human yet.** Until it has, this project cannot cut its first release. ```
-- `publishing-a-release:7` (lines 1517–1535): A new repo ships that line; a human reads the README, makes it say what the project is, and deletes it. The gate keys on the substring `not been read or edited by a human`, so the wording around it is yours. Only the first release is gated 
-- `publishing-a-release:8` (lines 1537–1541): - Put the assets **and** `RELEASE_NOTES.md` in that artifact. The workflow regenerates `SHA256SUMS` (so drop any local `shasum` step), uses the notes as the Release body, and **fails if the notes are missing or empty**. An empty body is not
-- `publishing-a-release:9` (lines 1542–1547): - **A product with nothing to attach publishes its notes alone: `assets: none`.** A GitHub Action (mavericks-vm) is consumed by its tag, so a tarball of its tree only duplicates GitHub's own source downloads. `with: { ..., assets: none }` k
-- `publishing-a-release:10` (lines 1548–1549): - It publishes with `action-gh-release` (`tag_name` + `target_commitish`), which mints the tag inline. The dispatch-cut repos need that: a `GITHUB_TOKEN`-pushed tag triggers nothing.
-- `publishing-a-release:11` (lines 1550–1565): - **A failed upload must not strand a draft.** `action-gh-release` creates the release as a *draft*, uploads, and publishes (minting the tag) only once every upload succeeds — and it does not retry a failed upload. golang's `1.26.8-maverick
-- `publishing-a-release:12` (lines 1566–1571): - **A repo that ships the tooling publishes itself with the commit under test, not with `@v1`.** shipyard's own `release.yml` reaches `publish-release.yml` and `scan-for-key.yml` by a local `uses:` path, and pins their inner checkout to the
-- `an-existing-tag-refuses-the-publish:1` (lines 1573–1573): ### An existing tag refuses the publish
-- `an-existing-tag-refuses-the-publish:2` (lines 1575–1578): Any existing tag refuses the publish, with no exception for the run's own tag. Two runs can derive the same version and both build it; the loser publishes nothing and re-dispatches, since the version is already baked into its pkg and appcas
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### publishing-a-release:8 (1537–1541)
+
+Binding: Finding: release-assets-complete/notes-required: artifact contains assets and nonempty RELEASE_NOTES.md; shared publisher regenerates SHA256SUMS and uses notes as release body.
+
+> - Put the assets **and** `RELEASE_NOTES.md` in that artifact. The workflow regenerates `SHA256SUMS`
+>   (so drop any local `shasum` step), uses the notes as the Release body, and **fails if the notes are
+>   missing or empty**. An empty body is not a degraded release, it is the defect this removes: tailscale
+>   shipped one on every release — including hand-tagged ones that had a committed notes file — and
+>   swift-runtime set no body at all, because that wiring was per-repo.
+
+### publishing-a-release:9 (1542–1547)
+
+Binding: Finding: release-assets-complete: assets:none only with reasoned release-assets deviation, keep notes checks, omit SHA256SUMS, refuse extra artifacts; default required fails no assets.
+
+> - **A product with nothing to attach publishes its notes alone: `assets: none`.** A GitHub Action
+>   (mavericks-vm) is consumed by its tag, so a tarball of its tree only duplicates GitHub's own source
+>   downloads. `with: { ..., assets: none }` keeps every notes check, makes no `SHA256SUMS`, and refuses
+>   an artifact that holds anything besides the notes. The default, `required`, is unchanged: an
+>   artifact with no assets still fails, because for every other product that is a broken build. Say
+>   so as a deviation in INGREDIENTS.md (`release-assets: none`, with its reason).
+
+### sparkle-updater:5 (2151–2168)
+
+Binding: Finding: updater-identity/feed/release-assets-complete: derive bundle id/app/agent/feed from registry, reject caller NAME/BUNDLE_ID/FEED_URL and staging overrides, expose derived caller variables, attach short.xml every updater release and reject appcast.xml; no updater means no feed and empty appcast.
+
+> - **An updater's identity is derived, never chosen.** From the product's registry line (`<short>
+>   <pkg identifier> <repo>`), `product-name.sh` derives the bundle id `<pkg identifier>.updater`, the app
+>   `Library/Application Support/Mavergreen/<short>-updater.app` (installed under `/`), the
+>   update-check LaunchAgent `<pkg identifier>-updatecheck` (plist `<label>.plist`), and the feed
+>   `https://github.com/Mavergreen/<repo>/releases/latest/download/<short>.xml`.
+>   `mavericks_add_updater_app(PRODUCT <short> …)` builds the app with that bundle id and feed and refuses
+>   `NAME`, `BUNDLE_ID` and `FEED_URL`. Its CMake target and the app it builds are both `<short>-updater`,
+>   and the bundle id is also the updater's defaults (prefs) domain: product code that launches the
+>   updater, names its app path or reads its defaults takes them from `MAVERICKS_UPDATER_TARGET` and
+>   `MAVERICKS_UPDATER_BUNDLE_ID`, which `mavericks_add_updater_app` sets in the caller's scope (or from
+>   `product-name.sh`), and never hardcodes them. `stage_product.sh --updater-app` stages it, refuses one built with
+>   another identity, and refuses `--appcast`, `--app-dir` and `--agent-label`.
+>   `sign_and_appcast.sh --product <short> --feed-dir dist` writes the feed as `dist/<short>.xml`, and
+>   `publish-release.yml` attaches it with the other assets, publishing only after every upload, so
+>   `/latest/` always has it. There is no `appcast.xml`: every release carries `<short>.xml` for every
+>   updater its pkgs install, and `release-assets.sh` refuses the retired name. A product with no updater
+>   has no feed, and its manifest's `appcast` is empty. Conformance's `updater` and `feed` checks hold
+>   what ships to all of it.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

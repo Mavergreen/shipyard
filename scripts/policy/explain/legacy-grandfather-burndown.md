@@ -4,14 +4,72 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `family-conventions-checked-not-just-written-down:1` (lines 3335–3335): ## Family conventions (checked, not just written down)
-- `family-conventions-checked-not-just-written-down:2` (lines 3337–3340): `sh "$SHIPYARD_SCRIPTS/check-family-conventions.sh"` runs in every product repo's CI and **fails the build** on any of these. It exists because seven repos started from one shape and drifted into two publishers, four concurrency policies, t
-- `family-conventions-checked-not-just-written-down:3` (lines 3342–3350): **"On a non-comment line" matters, and it is checked for, not assumed:** every presence question below goes through a shared `ci_mentions()`/`strip_arg()` helper that drops whole-line comments first (a trailing inline comment on a line that
-- `family-conventions-checked-not-just-written-down:4` (lines 3352–3356): **This table is the checks' authority, not the script's comments.** `check-family-conventions.sh` used to label each check with its own numbered `# 1.`, `# 2.` header; the comments sweep (2026-09-13) removed them along with every other unre
-- `family-conventions-checked-not-just-written-down:5` (lines 3358–3358): | Check | Why it is a gate |
-- `family-conventions-checked-not-just-written-down:6` (lines 3359–3359): |---|---|
-- `family-conventions-checked-not-just-written-down:47` (lines 3401–3424): **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per finding that predates checks 21 (widened), 35, 36, 37, 38, 39 and 41, conformance's `cxxabi` and `no-standalone`, and check 10's 
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### artifact-conformance-checked-at-package-time:24 (2663–2666)
+
+Binding: Finding:  legacy-grandfather-burndown/cxxabi-single: registered repo/path including %20 spaces warns; remove line after linking libcxx22 or declaring copy.
+
+> - **Grandfathered paths warn.** A `cxxabi <repo> <path>` line in `scripts/conventions-grandfathered`
+>   (the path as the facts spell it, spaces as `%20`) turns that path's failure into a `::warning::` for
+>   that repo, known from `$GITHUB_REPOSITORY` (see "Grandfathered findings", below). Linking libcxx22, or
+>   declaring the copy, retires the line.
+
+### standalone-archive:8 (2726–2734)
+
+Binding: Finding:  archive-primary/legacy-grandfather-burndown: new adoption archive-first, existing pkg-first migrates next release; report old flow not yet fail; reopen if unchanged pkg cannot derive.
+
+> - **New adopters go archive-first; a product already shipping pkg-first converts at its next
+>   release.** Until then pkg-first keeps working: `stage_standalone.sh STAGED_PKG_ROOT ...` reads the
+>   root `stage_product.sh` filled for the pkg, leaving out the manifest, the updater, its LaunchAgent
+>   and anything else staged outside the tree, and naming what it left out. `artifact-facts.sh` emits a
+>   `standalone-flow <archive> archive-first|pkg-first` fact, archive-first when the repo declares
+>   `packaging/<short>.standalone-bundled`; conformance names a pkg-first archive and does not fail it
+>   yet. **Revisit** when a product's pkg cannot be reproduced unchanged by the derivation (static
+>   dependencies linked into its binaries, say): that product declares it, and the rule is reopened
+>   rather than bent.
+
+### standalone-archive:19 (2793–2797)
+
+Binding: Finding:  legacy-grandfather-burndown/standalone-required: standalone repo/short grandfather line warns, ceiling tracked, remove on archive adoption by next release or Linux conversion whichever first.
+
+> - **Adoption is grandfathered.** A `standalone <repo> <short>` line in `scripts/conventions-grandfathered`
+>   turns the missing archive into a `::warning::`. Seeded 2026-11-22 with every registered product but
+>   Drydock's; `MAX_STANDALONE` in `tests/check-family-conventions-7-test.sh` is the ceiling. A repo
+>   deletes its line in the change that adopts the archive: at the product's next release or its
+>   Linux-runner conversion, whichever comes first.
+
+### family-conventions-checked-not-just-written-down:47 (3401–3424)
+
+Binding: Finding:  legacy-grandfather-burndown: sorted unique well-formed per-check/repo/path or job records, ceiling may only decrease; distinguish unchecked-subshell path, cxxabi installed path %20, standalone product registry repo, modern-smoke repo and local-conformance behavior; regeneration owns clone directory, lists all callers, checks shipped artifacts and fails unreadable release; remove records on conversion.
+
+> **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
+> finding that predates checks 21 (widened), 35, 36, 37, 38, 39 and 41, conformance's `cxxabi` and `no-standalone`, and check 10's unchecked subshell, under the check names `artifact-conformance`,
+> `packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `smoke-gate`, `toolchain-names`, `cxxabi`, `standalone` and `unchecked-subshell`; a line, like a declared deviation, excuses its finding. An
+> `unchecked-subshell` line is keyed per tracked path (`unchecked-subshell <repo> <path>`): that path's findings warn, and a new path fails, but a path already listed may gain one unnoticed. A
+> `cxxabi` line is keyed per installed path (`cxxabi <repo> <path>`, spaces as `%20`), so a new path with a
+> second runtime in a grandfathered repo still fails. A `standalone` line is keyed per product
+> (`standalone <repo> <short>`, the short registered to that repo; see "Standalone archive"), and
+> conformance reads its repo from the registry, so it warns in a local run too. A
+> `modern-smoke` line is keyed per repo (`modern-smoke <repo> release.yml:modern-smoke`): it skips check 37's
+> job check, and conformance warns about that repo's undeclared arm64 slices instead of failing them.
+> Conformance knows the repo only from `$GITHUB_REPOSITORY`, so a local conformance run without it fails a
+> grandfathered repo's slices and paths rather than warning. A repo is its
+> `$GITHUB_REPOSITORY`, else the name in `origin`'s URL (https or ssh), so a local run agrees with CI. It exists so moving `@v1` turns no repo red without a push per repo; converting a
+> runner or a packager call deletes that repo's line. `tests/check-family-conventions-7-test.sh` asserts it
+> is sorted, free of duplicates and well-formed (the repo set is every org repo whose workflows call `family-conventions.yml`, registered or not), and pins each check's line count as a
+> ceiling that may only go down. Regenerate with `sh scripts/gen-conventions-grandfathered.sh <clones-dir> > scripts/conventions-grandfathered`
+> (an empty or new `<clones-dir>`, which it marks and owns; it lists the org's repos with `gh`, clones or refreshes each, keeps those calling `family-conventions.yml`, runs the gate
+> without the file in each). For `modern-smoke`, `cxxabi` and `standalone` it also downloads each repo's latest release's pkgs and standalone archives into
+> `<clones-dir>/.releases/` and runs `artifact-facts.sh` and conformance on them, since a repo that ships an
+> undeclared arm64 slice and has no `modern-smoke` job passes the gate, and `cxxabi` is found only in what
+> shipped (each undeclared path with a `cxxabi-*` fact), as is `standalone` (each product conformance
+> finds with no archive); that needs `lipo`, `otool` and `nm`
+> (or `LIPO`, `OTOOL` and `NM`), and a release it cannot read fails the run. A new check that needs the
+> treatment adds its name to that script, the test and this paragraph.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

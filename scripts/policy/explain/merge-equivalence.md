@@ -4,14 +4,46 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `the-toolchain-one-product-default-target-10-9-x86-64:1` (lines 295–295): ## The toolchain: one product, default target 10.9 x86_64
-- `the-toolchain-one-product-default-target-10-9-x86-64:2` (lines 297–301): **With no target named, every host slice and every entry point yields 10.9 x86_64; building for the host needs an explicit target.** Entry points are the cfgs, the built-in default triple, go.env, rust's default target and swift's default, 
-- `the-toolchain-one-product-default-target-10-9-x86-64:3` (lines 303–308): **A merged toolchain's explicit target works with no extra flags on every host.** `clang --target=arm64-apple-macos11` (and each family's equivalent) takes its floor and SDK from the arch it names. Until clang-22 merges, shipyard still pass
-- `the-toolchain-one-product-default-target-10-9-x86-64:4` (lines 310–314): **One toolchain is one product.** No product, prefix, command, archive or preset is named for the host it runs on. The merged product keeps the plain name's identity (`clang22`: its prefix, identifier, feed, updater and standalone archive n
-- `the-toolchain-one-product-default-target-10-9-x86-64:5` (lines 316–319): - **The merge.** Each host slice is built on its own, on Linux, and the slices are merged with `lipo-merge-tree.sh --require-archs "x86_64 arm64"`. Target payload (files that are not host Mach-O, and target libraries already fat) is laid do
-- `the-toolchain-one-product-default-target-10-9-x86-64:6` (lines 320–323): - **The proofs a merge needs, before it ships:** a diff of the installed `bin/` between the two pkgs of the family's last release; a report of what the AArch64 backend costs the x86_64 slice in build time and size (a report, not a gate, unl
-- `the-toolchain-one-product-default-target-10-9-x86-64:7` (lines 324–325): - **The pairs still registered** are listed in `scripts/retiring-cross-names` (see "Short names: the registry").
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### the-toolchain-one-product-default-target-10-9-x86-64:5 (316–319)
+
+Binding: Finding:  merge-equivalence: build slices independently on Linux, merge require x86_64 and arm64, retain target payload once and reject different non-Mach-O content.
+
+> - **The merge.** Each host slice is built on its own, on Linux, and the slices are merged with
+>   `lipo-merge-tree.sh --require-archs "x86_64 arm64"`. Target payload (files that are not host Mach-O,
+>   and target libraries already fat) is laid down once; the merge refuses a non-Mach-O file that differs
+>   between slices, and that refusal is the proof the payloads agree.
+
+### the-toolchain-one-product-default-target-10-9-x86-64:6 (320–323)
+
+Binding: Finding:  merge-equivalence and merge-cost-recorded: compare installed bin between last pkgs; report backend cost and gate only >6h; build-equivalence compares merged x86_64 to last 10.9-hosted release.
+
+> - **The proofs a merge needs, before it ships:** a diff of the installed `bin/` between the two
+>   pkgs of the family's last release; a report of what the AArch64 backend costs the x86_64 slice in build time and size (a
+>   report, not a gate, unless it breaks the 6-hour job cap); and `build-equivalence.sh` comparing the
+>   merged x86_64 slice with the family's last 10.9-hosted release.
+
+### arm64-is-built-on-linux:2 (1247–1259)
+
+Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named blocker for Mac runner; preset/build_universal/cargo entries; merge requires both arch, equal non-Mach-O and new out; Rust target-scoped variables no global SDKROOT, fail missing aarch64 stdlib (currently unproven); build-root-default for unset root and launcher.
+
+> **An arm64 slice is built on Linux, never on a macOS runner without a named blocker.** Three entries
+> produce it; on Linux all use clang22 and `ld64.lld` against the pinned 11.3 SDK at deployment target 11.0 (on a modern Mac the `macos-arm64` preset uses Apple clang):
+> the hidden `macos-arm64` preset (a product's preset inherits it as `arm64`, binary directory
+> `$env{MAVERICKS_BUILD_ROOT}/${sourceDirName}-arm64`), `scripts/build_universal.sh --source DIR --out DIR
+> [--x86_64-preset NAME] [--arm64-preset NAME]` (each arch built with its preset, merged by
+> `lipo-merge-tree.sh --require-archs "x86_64 arm64"`; it refuses a non-Mach-O file that differs between
+> the arches and an existing `--out`), and `cargo-env.sh --arch arm64` (target-scoped `aarch64_apple_darwin`
+> variables, the 11.3 SDK, `MACOSX_DEPLOYMENT_TARGET=11.0`, `CARGO_BUILD_TARGET`, never a global
+> `SDKROOT`; it refuses a rust with no `lib/rustlib/aarch64-apple-darwin`). Rust arm64 waits on rust
+> shipping the aarch64 standard library: the released pin has none, so that path is unproven end to end.
+> A bare `cmake --preset` with `MAVERICKS_BUILD_ROOT` unset fails: as non-root, CMake cannot create
+> `/<checkout>-<arch>`; as root, the toolchain refuses after CMake creates it. `shipyard-cmake` is the entry
+> point that works everywhere (see "Build OUT of the source tree").
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

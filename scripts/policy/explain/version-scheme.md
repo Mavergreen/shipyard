@@ -4,55 +4,111 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `versioning:1` (lines 780–780): ## Versioning
-- `versioning:2` (lines 782–792): **Each product declares exactly one scheme, and its version is derived, never chosen.** INGREDIENTS.md's `## Versioning` holds `- <scheme>`, or `- <short>: <scheme>` per product when products version separately (golang's lines); `port` and 
-- `versioning:3` (lines 794–797): At package time, conformance holds the version to the declared scheme's shape (`versioning.sh --shape`; the version is the tag, with or without its `v`): the scheme of each product the release's manifests name, else any declared scheme. A r
-- `versioning:4` (lines 799–799): | Scheme | Form | Deriver | What moves N or the date |
-- `versioning:5` (lines 800–800): |---|---|---|---|
-- `versioning:6` (lines 801–801): | `port` | `<upstream>-mavericks.N` | `version.sh` in the mode the release uses, via `release-version.sh` | N resets to 1 when the upstream moves; `auto` keeps the current N, `local` (a `local_release` dispatch) cuts max N+1 |
-- `versioning:7` (lines 802–802): | `self-upstream-date` | `YYYYMMDD.N` | `self-upstream-version.sh` | the date is the UTC day own code last changed, never before the last tag's, and N restarts at 1 with it; an ingredient-only release, or own code last changed on or before 
-- `versioning:8` (lines 803–803): | `semver` | `vX.Y.Z` or `X.Y.Z` | the newest semver tag, stepped | the step the version's notes declare in `kind` (see "Release notes") |
-- `versioning:9` (lines 804–804): | `date-semver` | `v0.0.YYYYMMDD.N` (dimmit) | `self-upstream-version.sh --prefix v0.0.` | as `self-upstream-date` |
-- `versioning:10` (lines 805–805): | `counter` | `vMAJOR.MINOR.N` (shipyard's `v1.0.N`) | the last tag's N+1 | N counts releases; MAJOR.MINOR move only by editing the upstream file |
-- `versioning:11` (lines 807–812): - **A push that ships nothing does not publish.** When everything changed since the last release tag is top-level `*.md`, `tests/**`, `release-notes/**` or a `- self-upstream-exclude:<glob>` path, `check-release-version.sh --shipping` print
-- `versioning:12` (lines 813–816): - **`counter`: two quick pushes can derive the same N.** Both runs see the same last tag; the later one is refused at publish (the tag exists), and the next shipping push releases both changes under the next N. Notes committed under the ref
-- `versioning:13` (lines 817–819): - A mislabeled published release is accepted as-is; the next version is whatever the deriver prints (container-tools continues at 20261025.20). No recovery rewrites history; no notes are back-filled. Revisit if a mislabel breaks a consumer'
-- `versioning:14` (lines 820–821): - No grandfather list: adoption is a flag-day wave (2026-11-25), and a repo not yet adopted cannot publish until it does. Revisit if a wave cannot finish the day it starts.
-- `versioning:15` (lines 822–824): - Revisit when a product's versioning fits no declared scheme (add the scheme, never an exception), or when `kind` misclassifications mislead users about compatibility often enough to warrant a human gate for `major`.
-- `versioning:16` (lines 826–833): **First decide: does this repo PORT an external upstream, or is it its OWN upstream?** The `-mavericks.N` suffix means "our Nth repackage of *someone else's* thing." Most repos port an upstream and use the `<upstream>-mavericks.N` machinery
-- `versioning:17` (lines 835–850): - **date-based `YYYYMMDD.N`** (porthole, longboat) — the family's date form but *without* `-mavericks`, precisely because it is not a port. The date is the UTC day the repo's own code last changed, never earlier than the last release tag's:
-- `versioning:18` (lines 851–851): - **semver `vX.Y.Z`** and dimmit's `v0.0.YYYYMMDD.N` (`date-semver`): see the table above.
-- `versioning:19` (lines 853–859): Mechanics for a self-upstream repo: `UPSTREAM_VERSION` (if used) is the repo's OWN version, with no Renovate datasource — nothing external to track. There is **no `resolve-version.sh`** (it hardcodes `-mavericks.`), so `release.yml` takes i
-- `artifact-conformance-checked-at-package-time:1` (lines 2554–2554): ## Artifact conformance (checked at package time)
-- `artifact-conformance-checked-at-package-time:2` (lines 2556–2557): The conventions gate constrains the REPO. `check-artifact-conformance.sh` constrains what comes OUT, and runs at package time — before publish, where the artifacts exist.
-- `artifact-conformance-checked-at-package-time:3` (lines 2559–2561): **It runs on any host.** It reads Mach-O through `LIPO`, `OTOOL` and `NM` (default `lipo`, `otool` and `nm`). Off macOS, and on a 10.9 box without the Command Line Tools, export clang22's, and the stream aborts naming whichever is missing:
-- `artifact-conformance-checked-at-package-time:4` (lines 2563–2568): ```sh CL="$(sh build/fetch-clang22.sh)" export LIPO="$CL/bin/llvm-lipo" OTOOL="$CL/bin/llvm-otool" NM="$CL/bin/llvm-nm" facts="$(sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" "$DIST" "$VER")" printf '%s\n' "$facts" | sh "$SHIPYARD_SCRIPTS/check-
-- `artifact-conformance-checked-at-package-time:5` (lines 2570–2573): It exists because every piece was already checked in isolation — the compat guard reads binaries, `set_install_floor` stamps a floor, `sign_and_appcast` signs, `publish-release` checksums — and **nothing asserted they agree with each other*
-- `artifact-conformance-checked-at-package-time:6` (lines 2575–2575): | Axis | Checked |
-- `artifact-conformance-checked-at-package-time:7` (lines 2576–2576): |---|---|
-- `artifact-conformance-checked-at-package-time:8` (lines 2577–2577): | Itself | `.pkg` / appcast / tag versions match; the enclosure names a published asset at its real length, and points into THIS release |
-- `artifact-conformance-checked-at-package-time:9` (lines 2578–2578): | Neighbours | every `.pkg` of one release agrees on the version; **variants agree about their ingredients** |
-- `artifact-conformance-checked-at-package-time:10` (lines 2579–2579): | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files 
-- `artifact-conformance-checked-at-package-time:11` (lines 2581–2584): **This constrains outputs, not methods.** Products here build in genuinely different ways — a Go toolchain, a boot2docker iso, libswiftCore, an openssh — and making those look alike would buy uniformity by inventing a bespoke "kind" per pro
-- `artifact-conformance-checked-at-package-time:12` (lines 2586–2594): **Every Go binary is built with `-trimpath`.** Conformance reads the Go build info of every Mach-O in a pkg or archive, any arch, and fails one that does not record `-trimpath=true`: without it Go stamps `CGO_*` flags and host paths into th
-- `artifact-conformance-checked-at-package-time:13` (lines 2596–2599): **Structure matters more than it looks.** A product archive (`Distribution`) declares an install floor; a component package (`PackageInfo`) cannot — a floor belongs to a product archive — so its minimum lives in the appcast instead. `go126-
-- `artifact-conformance-checked-at-package-time:14` (lines 2601–2604): **Record what a variant was built FROM.** `sh "$SHIPYARD_SCRIPTS/build-info.sh" dist/build-info-<variant>.txt key=value …` at package time, and ship it as a release asset. Conformance compares any key appearing in more than one variant, exc
-- `artifact-conformance-checked-at-package-time:15` (lines 2606–2610): This exists because **artifacts cannot answer the question**: `go126`'s `.pkg` carries the CA bundle and the legacy-support shim, and `go126-cross`'s legitimately does not (apps it builds look at `go126`'s prefix). "Both variants used the s
-- `artifact-conformance-checked-at-package-time:16` (lines 2612–2612): **Deviations are declared in `INGREDIENTS.md`, with a reason, scoped to a filename glob:**
-- `artifact-conformance-checked-at-package-time:17` (lines 2614–2618): ```markdown ## Conformance deviations - version:upstream-swift-*.pkg: mirrored verbatim from swift.org, so the version is upstream's own ```
-- `artifact-conformance-checked-at-package-time:18` (lines 2620–2622): Scoping is the point: swift-toolchain republishing swift.org's `.pkg` must not license the build-support tarball it *does* build to drift. An unscoped deviation quietly covers artifacts nobody meant to excuse.
-- `artifact-conformance-checked-at-package-time:19` (lines 2624–2637): **The same block, and the same parser (`deviations.sh`), covers twelve of the family-conventions checks, under thirteen names** — name the check and scope it to the file: `registry-read:<path>` (check 16), `msc-template:<path>` (check 17), 
-- `artifact-conformance-checked-at-package-time:20` (lines 2639–2643): Beyond the gate and the artifact checker, `ingredient-notes.sh` reads `unlinked:<pin path>[:KEY]` ("Release notes", above): a moved pin with no change notes to link. It is the one kind whose scope may end in `:KEY` (uppercase, as the pin's 
-- `artifact-conformance-checked-at-package-time:21` (lines 2645–2653): **One C++ runtime per process (`cxxabi`).** Two copies of libc++abi in one process each keep their own exception and type-info state, so a throw that passes from one to the other is not caught, or terminates. `artifact-facts.sh` reads every
-- `artifact-conformance-checked-at-package-time:22` (lines 2655–2660): - **The allow-list is what the pinned Recaulk defines.** `cxxabi-allowlist.sh` reads `lib/librecaulk.a` of the release `scripts/recaulk.pin` names (Renovate bumps it), so a back-fill Recaulk adds is allowed the day the pin moves. It is fetc
-- `artifact-conformance-checked-at-package-time:23` (lines 2661–2662): - **A deliberate copy is declared**, scoped to the installed path: `- cxxabi:<glob>: <reason>; exit: <how it goes away>`. The failure message prints the line to add.
-- `artifact-conformance-checked-at-package-time:24` (lines 2663–2666): - **Grandfathered paths warn.** A `cxxabi <repo> <path>` line in `scripts/conventions-grandfathered` (the path as the facts spell it, spaces as `%20`) turns that path's failure into a `::warning::` for that repo, known from `$GITHUB_REPOSIT
-- `artifact-conformance-checked-at-package-time:25` (lines 2667–2669): - **Revisit** if Recaulk starts exporting the pointer-catch vtables visibly from the programs it links (each such program then fails until declared), or if a product needs a second runtime that no path-scoped declaration can describe.
-- `artifact-conformance-checked-at-package-time:26` (lines 2671–2671): **A product moving its build host proves equivalence with the tool (`build-equivalence`).** Run `sh "$SHIPYARD_SCRIPTS/build-equivalence.sh" [--repo DIR] A B`, where A and B are each a flat pkg or a staged payload tree, and `--repo DIR` is 
-- `artifact-conformance-checked-at-package-time:27` (lines 2673–2682): **A truncated fact stream fails.** The two scripts run as a pipeline (`artifact-facts.sh dist "$v" | check-artifact-conformance.sh`); a pipeline's exit status is its LAST command's and no workflow sets `pipefail`, so the producer dying does
-- `artifact-conformance-checked-at-package-time:28` (lines 2684–2691): **The general rule, because this bites anywhere, not only here: never let a fallible producer's exit status travel through a pipe you rely on.** POSIX `sh` has no `pipefail` and GitHub's default `run:` shell is `bash -e {0}` — errexit *with
-- `family-conventions-checked-not-just-written-down:42` (lines 3395–3395): | **40.** INGREDIENTS.md has a `## Versioning` section: one `- <scheme>` line (or `- <short>: <scheme>` per product) whose scheme is `port`, `self-upstream-date`, `semver`, `date-semver` or `counter`, read by `versioning.sh`; an unknown sch
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:16 (177–188)
+
+Binding: Moving @v1 is native Renovate-managed, not SHA/custom manager/marker/manual moves. Counter release publishes before fast-forward, requiring build/key scan/Linux tests; shipyard has no macOS/VM CI and required per-box maintainer release tests.
+
+> - `@v1` is the **moving major tag**; Renovate's native github-actions manager tracks it — **no custom
+>   manager, no SHA pin, no marker comment** for it. It moves **automatically**: shipyard's `release.yml`
+>   runs on every push to `main`, derives the version with `scripts/release-version.sh` (shipyard declares `counter`:
+>   `v1.0.N`, the last tag's N+1), publishes a GitHub Release for the immutable
+>   `vX.Y.Z`, and fast-forwards `@v1` to that commit. So a shipyard change reaches consumers by **pushing
+>   `main`** — never move `@v1` by hand, and there's no separate "publish" step to run.
+>   **The fast-forward happens only AFTER publish succeeds**, and publish needs the build, the key scan
+>   and the Linux suites (`linux`): `@v1` must never name a version that failed to release, because
+>   fifteen repos would consume it within minutes of the move. shipyard runs no macOS job and no 10.9 VM
+>   job: it is unlikely to break on 10.9, and a break is found quickly. Its tests that need a 10.9 box or
+>   a modern Mac are listed in `tests/maintainer-tests`, by box, and run by hand: after a release that
+>   changes the installer, the updater or the 10.9 path, run `sh scripts/maintainer-tests.sh BOX` on each box.
+
+### versioning:2 (782–792)
+
+Binding: Finding:  version-scheme: exactly one declared scheme per product and optional upstream file; version-derived: release-version once then distribute same result; version-linux-gate: Ubuntu version-check before macOS/publish, same mode, second check before upload; notes-required on publishing, no tag trigger.
+
+> **Each product declares exactly one scheme, and its version is derived, never chosen.** INGREDIENTS.md's
+> `## Versioning` holds `- <scheme>`, or `- <short>: <scheme>` per product when products version
+> separately (golang's lines); `port` and `counter` may name their upstream file (`- <short>: port <file>`).
+> `sh "$SHIPYARD_SCRIPTS/release-version.sh" --product <short> --mode "$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")"`
+> is the only source of a release's version: `release.yml` calls it once and passes the result to every
+> job. Two gates run `check-release-version.sh`, with the same `--mode`: `version-check`, an ubuntu
+> job that every macOS job and the publish job `needs:`, and `publish-release.yml` before any upload.
+> Each refuses a version that differs from the derived one, naming the mode it derived under and the
+> `--mode` to pass when the other mode derives the version given; a publishing run is also refused
+> without committed notes (see "Release notes"). A version chosen by hand, a check that runs only on
+> macOS, and a pushed tag as a trigger are what this forbids.
+
+### versioning:3 (794–797)
+
+Binding: Finding:  version-scheme: package shape checked per manifest product else any scheme, fallback port shape without declaration; scheme deviation may excuse invalid shape, declared scheme needs none.
+
+> At package time, conformance holds the version to the declared scheme's shape (`versioning.sh --shape`;
+> the version is the tag, with or without its `v`): the scheme of each product the release's manifests
+> name, else any declared scheme. A repo with no `## Versioning` is held to `<upstream>-mavericks.N`.
+> A declared scheme needs no `- scheme:` deviation; one still excuses a version its scheme refuses.
+
+### versioning:6 (801–801)
+
+Binding: Finding:  version-scheme/version-mode-shared: port upstream-mavericks.N, reset N=1 on upstream bump, auto retains N, local dispatch max N+1.
+
+> | `port` | `<upstream>-mavericks.N` | `version.sh` in the mode the release uses, via `release-version.sh` | N resets to 1 when the upstream moves; `auto` keeps the current N, `local` (a `local_release` dispatch) cuts max N+1 |
+
+### versioning:9 (804–804)
+
+Binding: Finding:  self-upstream-date/version-scheme: date-semver v0.0.YYYYMMDD.N derives same date logic with prefix.
+
+> | `date-semver` | `v0.0.YYYYMMDD.N` (dimmit) | `self-upstream-version.sh --prefix v0.0.` | as `self-upstream-date` |
+
+### versioning:10 (805–805)
+
+Binding: Finding:  version-scheme: counter vMAJOR.MINOR.N increments last tag N, major/minor only by upstream file edit.
+
+> | `counter` | `vMAJOR.MINOR.N` (shipyard's `v1.0.N`) | the last tag's N+1 | N counts releases; MAJOR.MINOR move only by editing the upstream file |
+
+### versioning:14 (820–821)
+
+Binding: Finding:  version-scheme: no grandfather list; nonadopted repo cannot publish, flag-day wave and revisit stalled adoption.
+
+> - No grandfather list: adoption is a flag-day wave (2026-11-25), and a repo not yet adopted cannot
+>   publish until it does. Revisit if a wave cannot finish the day it starts.
+
+### versioning:15 (822–824)
+
+Binding: Finding:  version-scheme/semver-kind: add scheme rather than exception when none fits; revisit human gate for repeated misleading major kind.
+
+> - Revisit when a product's versioning fits no declared scheme (add the scheme, never an exception), or
+>   when `kind` misclassifications mislead users about compatibility often enough to warrant a human gate
+>   for `major`.
+
+### versioning:18 (851–851)
+
+Binding: Finding:  version-scheme: self-upstream semver and date-semver forms refer to table :8/:9; avoid assigning port suffix.
+
+> - **semver `vX.Y.Z`** and dimmit's `v0.0.YYYYMMDD.N` (`date-semver`): see the table above.
+
+### artifact-conformance-checked-at-package-time:10 (2579–2579)
+
+Binding: Finding:  version-scheme/identifier/bundle-id/launchd-label/install-path/manifest/base/sdk-pin/cxxabi-single: enforce declared version shape, family identifiers/layout/base order, archive floor10.9.5, pinned per-slice SDK and single C++ runtime; split into atomic contracts.
+
+> | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
+
+### family-conventions-checked-not-just-written-down:42 (3395–3395)
+
+Binding: Finding:  version-scheme: check40 requires exactly one valid scheme per product in Versioning section, no grandfather/deviation.
+
+> | **40.** INGREDIENTS.md has a `## Versioning` section: one `- <scheme>` line (or `- <short>: <scheme>` per product) whose scheme is `port`, `self-upstream-date`, `semver`, `date-semver` or `counter`, read by `versioning.sh`; an unknown scheme, a malformed entry or no section fails. No deviation or grandfathered line excuses it | Which scheme a product follows was implied by the script its workflow happened to call, so nothing could say a release broke it: container-tools shipped own-code changes as `20261025.17` and `.19`. A declaration is what the gates compare a version against. See "Versioning", above |
+
+### new-project-checklist:4 (3760–3762)
+
+Binding: Finding:  version-scheme/upstream-pin/version-untracked/working-files-private: declare version scheme, bare upstream pin, ignore /VERSION and private superpowers/idea.
+
+> 3. `INGREDIENTS.md` `## Versioning` declaring the product's scheme (check 40; see "Versioning");
+>    `UPSTREAM_VERSION` (bare); `/VERSION` in `.gitignore`, and `.superpowers/` and `.idea/` there too (check 27;
+>    see "Where superpowers working files go").
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -4,17 +4,52 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/stage_pkg_from_archive.sh`. Tier: artifact.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `standalone-archive:1` (lines 2693–2693): ## Standalone archive
-- `standalone-archive:2` (lines 2695–2700): **A release that publishes a product `.pkg` also publishes `<short>-<version>-macos-<arch>.tar.gz`** (`<arch>` is `universal`, `x86_64` or `arm64`, as the product ships): one top directory `<short>-<version>/` holding the product's tree, be
-- `standalone-archive:3` (lines 2702–2704): **The archive is the primary artifact, and the pkg is derived from it** (ruling 2026-11-23). The derivation is three declared steps and nothing else, so what separates the two forms can be read without building either:
-- `standalone-archive:4` (lines 2706–2708): 1. **Drop the bundled requirements.** `packaging/<short>.standalone-bundled` has one `SHORT PATH` line per requirement the archive carries in its tree (PATH relative to `<short>-<version>/`); the pkg leaves each out, with any directory that
-- `standalone-archive:5` (lines 2709–2711): 2. **Keep `requires`.** Every bundled SHORT must be one of the product's `requires`, since the pkg installs that product instead of carrying it; the same `--requires` go to the derivation and to `stage_product.sh`.
-- `standalone-archive:6` (lines 2712–2713): 3. **Add the pkg-only paths**, `--pkg-only SRC=DEST`, where the archive has nothing: an uninstall hook that names the install location, say.
-- `standalone-archive:7` (lines 2715–2725): - **Archive first, then the pkg.** Stage the tree and its apps in a root holding nothing else and archive it with `sh "$SHIPYARD_SCRIPTS/stage_standalone.sh" ROOT SHORT VERSION ARCH dist/<archive>`. Then `sh "$SHIPYARD_SCRIPTS/stage_pkg_fro
-- `standalone-archive:8` (lines 2726–2734): - **New adopters go archive-first; a product already shipping pkg-first converts at its next release.** Until then pkg-first keeps working: `stage_standalone.sh STAGED_PKG_ROOT ...` reads the root `stage_product.sh` filled for the pkg, leav
-- `standalone-archive:9` (lines 2735–2739): - **A script in the archive never names `/usr/local/mavergreen`**, not in a comment, not in a fallback. It finds its own files from its own location, and a bundled sibling product relative to the tree, so the one script runs from wherever t
-- `standalone-archive:10` (lines 2740–2745): - **The bytes repeat.** `stage_standalone.sh` runs on Linux, 10.9 or modern macOS. Entries are sorted, stamped at `source-date-epoch.sh`'s time, root:wheel where the tar can say so (10.9's bsdtar 2.8 cannot, and it says so), and gzipped wit
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### standalone-archive:9 (2735–2739)
+
+Binding: Finding:  standalone-relocatable: archive scripts must not name product install prefix even comments/fallback; locate own/bundled files relative to archive. Later requires exception and standalone-text exception qualify.
+
+> - **A script in the archive never names `/usr/local/mavergreen`**, not in a comment, not in a
+>   fallback. It finds its own files from its own location, and a bundled sibling product relative to
+>   the tree, so the one script runs from wherever the archive is unpacked and from the pkg's install
+>   location alike. codex-cli's finding: `check-standalone-archive.sh` reads a comment or a fallback as it
+>   reads any other line, and a fallback to the product's own install location is a self-reference.
+
+### standalone-archive:13 (2753–2759)
+
+Binding: Finding:  standalone-shape/standalone-relocatable: validate single root and excluded install artifacts/AppleDouble, no forbidden symlink/text paths or non-system/non-relative Mach-O loads; --run only native Mac tests relocated bin, facts and conformance require archive beside product pkg; checksum all assets.
+
+> - **Judged by `check-standalone-archive.sh`**: the one top directory; no manifest, updater, launchd job,
+>   pkg scripts or AppleDouble entry; no symlink, `#!` script or text file naming `/usr/local/mavergreen`; every
+>   Mach-O's loads, rpaths and install name under `/usr/lib`, `/System`, `@rpath`, `@loader_path` or
+>   `@executable_path`. `--run`, on a Mac that runs the arch natively, starts each `bin/` entry with
+>   `--version` from a relocated copy. `artifact-facts.sh` runs it on every `*-macos-<arch>.tar.gz` in
+>   the dist (a `standalone` fact); conformance fails a refused archive, and a product pkg with no
+>   archive beside it (check `no-standalone`). The publish step's `SHA256SUMS` lists every asset.
+
+### standalone-archive:14 (2760–2767)
+
+Binding: Finding:  standalone-requires/standalone-relocatable: scripts/text can reference declared requires prefix but never own prefix; no Mach-O prefix loads, docs and Mach-O strings warn, read configuration fails; notes name requirements.
+
+> - **Standalone means no install of the product itself; its requires stay dependencies.** Given the
+>   pkg's `mavergreen.plist` (`--plist`, which `artifact-facts.sh` passes, and `stage_pkg_from_archive.sh`
+>   writes from its `--requires`), scripts and text files may
+>   name `/usr/local/mavergreen/<require>`; naming the product's own prefix never passes (a relocation
+>   bug), nor does a Mach-O load, rpath or install name into any Mavergreen prefix. Documentation
+>   (`share/man`, `share/doc`, `share/info`, `README*`, `LICENSE*`, `NOTICE*`, `CHANGELOG*`) and Mach-O
+>   strings naming a prefix only warn; configuration a program reads keeps failing. The release notes
+>   name the products the archive requires.
+
+### standalone-archive:21 (2801–2802)
+
+Binding: Finding:  standalone-relocatable: revisit relocation requiring upstream patches or CLI fetching design.
+
+> - **Revisit** when a product cannot be relocated without patching upstream, or when the Mavergreen
+>   CLI's design reaches how it fetches products.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

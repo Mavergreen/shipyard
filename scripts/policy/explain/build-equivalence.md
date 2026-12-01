@@ -4,43 +4,81 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:1` (lines 476–476): ## Build equivalence: a 10.9 build ≡ a build elsewhere (core invariant)
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:2` (lines 478–480): The product must run on **10.9**, but **there is no 10.9 build runner in CI** — every project builds on Linux or a modern Mac. So each project MUST establish that that build equals one made on 10.9, via shipyard's facilities rather than tru
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:3` (lines 482–485): - Build through the same preset (`mavericks-x86_64`) on every host, so a 10.9 build and a build elsewhere are one recipe against the same pinned 10.9 SDK and floor — not two divergent paths. `mavericks_build_mode` tells a script which host 
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:4` (lines 486–488): - **Gate on the compat guard** (`mavericks_assert_binary_compatible`): fail the build if any shipped binary declares a floor above 10.9 or links a symbol 10.9 lacks. This is the in-CI equivalence proof — every project needs it (or an equiva
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:5` (lines 489–512): - **Objective-C sends are measured, not listed (opt-in until every product is measured).** By default the guard's Objective-C check is a short selector list (`labelColor` and friends): it catches only what it names, and Codex 0.165.0 aborte
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:6` (lines 513–522): - **`MAVERICKS_REQUIRE_DEFINED_SYMBOLS` is product-specific — do NOT copy golang's blindly.** The guard already denies the common post-10.9 symbols (`_clock_gettime`, `_os_unfair_lock_*`, `_os_log*`, …) as *undefined imports* by default. `R
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:7` (lines 523–525): - Where a stronger proof fits, keep a **characterization reference**: commit a trusted 10.9-built artifact and compare the CI build against it (magic-trackpad2's kext characterization), and/or an emulated smoke on real 10.9 in the acceptanc
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:8` (lines 526–526): - Back it with **out-of-band re-validation on real 10.9 hardware** before trusting a release.
-- `artifact-conformance-checked-at-package-time:1` (lines 2554–2554): ## Artifact conformance (checked at package time)
-- `artifact-conformance-checked-at-package-time:2` (lines 2556–2557): The conventions gate constrains the REPO. `check-artifact-conformance.sh` constrains what comes OUT, and runs at package time — before publish, where the artifacts exist.
-- `artifact-conformance-checked-at-package-time:3` (lines 2559–2561): **It runs on any host.** It reads Mach-O through `LIPO`, `OTOOL` and `NM` (default `lipo`, `otool` and `nm`). Off macOS, and on a 10.9 box without the Command Line Tools, export clang22's, and the stream aborts naming whichever is missing:
-- `artifact-conformance-checked-at-package-time:4` (lines 2563–2568): ```sh CL="$(sh build/fetch-clang22.sh)" export LIPO="$CL/bin/llvm-lipo" OTOOL="$CL/bin/llvm-otool" NM="$CL/bin/llvm-nm" facts="$(sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" "$DIST" "$VER")" printf '%s\n' "$facts" | sh "$SHIPYARD_SCRIPTS/check-
-- `artifact-conformance-checked-at-package-time:5` (lines 2570–2573): It exists because every piece was already checked in isolation — the compat guard reads binaries, `set_install_floor` stamps a floor, `sign_and_appcast` signs, `publish-release` checksums — and **nothing asserted they agree with each other*
-- `artifact-conformance-checked-at-package-time:6` (lines 2575–2575): | Axis | Checked |
-- `artifact-conformance-checked-at-package-time:7` (lines 2576–2576): |---|---|
-- `artifact-conformance-checked-at-package-time:8` (lines 2577–2577): | Itself | `.pkg` / appcast / tag versions match; the enclosure names a published asset at its real length, and points into THIS release |
-- `artifact-conformance-checked-at-package-time:9` (lines 2578–2578): | Neighbours | every `.pkg` of one release agrees on the version; **variants agree about their ingredients** |
-- `artifact-conformance-checked-at-package-time:10` (lines 2579–2579): | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files 
-- `artifact-conformance-checked-at-package-time:11` (lines 2581–2584): **This constrains outputs, not methods.** Products here build in genuinely different ways — a Go toolchain, a boot2docker iso, libswiftCore, an openssh — and making those look alike would buy uniformity by inventing a bespoke "kind" per pro
-- `artifact-conformance-checked-at-package-time:12` (lines 2586–2594): **Every Go binary is built with `-trimpath`.** Conformance reads the Go build info of every Mach-O in a pkg or archive, any arch, and fails one that does not record `-trimpath=true`: without it Go stamps `CGO_*` flags and host paths into th
-- `artifact-conformance-checked-at-package-time:13` (lines 2596–2599): **Structure matters more than it looks.** A product archive (`Distribution`) declares an install floor; a component package (`PackageInfo`) cannot — a floor belongs to a product archive — so its minimum lives in the appcast instead. `go126-
-- `artifact-conformance-checked-at-package-time:14` (lines 2601–2604): **Record what a variant was built FROM.** `sh "$SHIPYARD_SCRIPTS/build-info.sh" dist/build-info-<variant>.txt key=value …` at package time, and ship it as a release asset. Conformance compares any key appearing in more than one variant, exc
-- `artifact-conformance-checked-at-package-time:15` (lines 2606–2610): This exists because **artifacts cannot answer the question**: `go126`'s `.pkg` carries the CA bundle and the legacy-support shim, and `go126-cross`'s legitimately does not (apps it builds look at `go126`'s prefix). "Both variants used the s
-- `artifact-conformance-checked-at-package-time:16` (lines 2612–2612): **Deviations are declared in `INGREDIENTS.md`, with a reason, scoped to a filename glob:**
-- `artifact-conformance-checked-at-package-time:17` (lines 2614–2618): ```markdown ## Conformance deviations - version:upstream-swift-*.pkg: mirrored verbatim from swift.org, so the version is upstream's own ```
-- `artifact-conformance-checked-at-package-time:18` (lines 2620–2622): Scoping is the point: swift-toolchain republishing swift.org's `.pkg` must not license the build-support tarball it *does* build to drift. An unscoped deviation quietly covers artifacts nobody meant to excuse.
-- `artifact-conformance-checked-at-package-time:19` (lines 2624–2637): **The same block, and the same parser (`deviations.sh`), covers twelve of the family-conventions checks, under thirteen names** — name the check and scope it to the file: `registry-read:<path>` (check 16), `msc-template:<path>` (check 17), 
-- `artifact-conformance-checked-at-package-time:20` (lines 2639–2643): Beyond the gate and the artifact checker, `ingredient-notes.sh` reads `unlinked:<pin path>[:KEY]` ("Release notes", above): a moved pin with no change notes to link. It is the one kind whose scope may end in `:KEY` (uppercase, as the pin's 
-- `artifact-conformance-checked-at-package-time:21` (lines 2645–2653): **One C++ runtime per process (`cxxabi`).** Two copies of libc++abi in one process each keep their own exception and type-info state, so a throw that passes from one to the other is not caught, or terminates. `artifact-facts.sh` reads every
-- `artifact-conformance-checked-at-package-time:22` (lines 2655–2660): - **The allow-list is what the pinned Recaulk defines.** `cxxabi-allowlist.sh` reads `lib/librecaulk.a` of the release `scripts/recaulk.pin` names (Renovate bumps it), so a back-fill Recaulk adds is allowed the day the pin moves. It is fetc
-- `artifact-conformance-checked-at-package-time:23` (lines 2661–2662): - **A deliberate copy is declared**, scoped to the installed path: `- cxxabi:<glob>: <reason>; exit: <how it goes away>`. The failure message prints the line to add.
-- `artifact-conformance-checked-at-package-time:24` (lines 2663–2666): - **Grandfathered paths warn.** A `cxxabi <repo> <path>` line in `scripts/conventions-grandfathered` (the path as the facts spell it, spaces as `%20`) turns that path's failure into a `::warning::` for that repo, known from `$GITHUB_REPOSIT
-- `artifact-conformance-checked-at-package-time:25` (lines 2667–2669): - **Revisit** if Recaulk starts exporting the pointer-catch vtables visibly from the programs it links (each such program then fails until declared), or if a product needs a second runtime that no path-scoped declaration can describe.
-- `artifact-conformance-checked-at-package-time:26` (lines 2671–2671): **A product moving its build host proves equivalence with the tool (`build-equivalence`).** Run `sh "$SHIPYARD_SCRIPTS/build-equivalence.sh" [--repo DIR] A B`, where A and B are each a flat pkg or a staged payload tree, and `--repo DIR` is 
-- `artifact-conformance-checked-at-package-time:27` (lines 2673–2682): **A truncated fact stream fails.** The two scripts run as a pipeline (`artifact-facts.sh dist "$v" | check-artifact-conformance.sh`); a pipeline's exit status is its LAST command's and no workflow sets `pipefail`, so the producer dying does
-- `artifact-conformance-checked-at-package-time:28` (lines 2684–2691): **The general rule, because this bites anywhere, not only here: never let a fallible producer's exit status travel through a pipe you rely on.** POSIX `sh` has no `pipefail` and GitHub's default `run:` shell is `bash -e {0}` — errexit *with
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:40 (241–254)
+
+Binding: Portable stevedore seams use staged tree/args/shared epoch; builds export that epoch, no-Git/outside-repo callers set epoch/root. Root cache home, override isolation, pinned binary/network behavior and off-macOS Mach-O tool overrides stay explicit.
+
+> **Seam hosts.** `build_component_pkg.sh`, `set_install_floor.sh`, `build-base-component.sh`,
+> `package-system-replace.sh` and the pkg readers (`artifact-facts.sh`, `fetch_product_pkg.sh`)
+> run on any host, through stevedore, the C packager that `fetch_stevedore.sh` fetches at the version
+> `scripts/stevedore.pin` names. None of them needs `pkgbuild`, `productbuild`, `pkgutil` or `PlistBuddy`, or a
+> macOS host. A pkg's bytes depend only on the staged tree, the arguments and the mtime. The mtime is
+> `SOURCE_DATE_EPOCH`, else the commit time of `$MAVERICKS_ROOT` when that is a git work tree, else the current
+> directory's repo (saying on stderr which one), else the seam fails (`source-date-epoch.sh`). A product's own build exports that same value as `SOURCE_DATE_EPOCH` too: vendored builds stamp the clock otherwise (OpenSSL's `mkbuildinf.pl`, through `openssl-src` or its own Configure, writes "built on: <date>" and so a new LC_UUID), and build-equivalence reports the difference as bytes. A 10.9 box
+> without the Command Line Tools has no git, so a caller there sets `SOURCE_DATE_EPOCH`; one that runs a seam
+> from outside the product repo sets `SOURCE_DATE_EPOCH` or `MAVERICKS_ROOT`. `MAVERICKS_ROOT` must be exported to reach the seams; a bare shell variable does not. As root (euid 0, so `sudo` too)
+> `fetch_stevedore.sh` caches in root's own home (from the passwd entry, not the caller's `$HOME`) unless `STEVEDORE_CACHE` is given. Reading a Mach-O
+> off macOS takes `LIPO`, `OTOOL` and `NM` overrides (`macho-slices.sh`, `macho-cxxabi.sh`). The seams fetch stevedore over the
+> network on first use, cached, unless `STEVEDORE` names a binary of the pinned version;
+> `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
+> `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
+
+### the-toolchain-one-product-default-target-10-9-x86-64:6 (320–323)
+
+Binding: Finding:  merge-equivalence and merge-cost-recorded: compare installed bin between last pkgs; report backend cost and gate only >6h; build-equivalence compares merged x86_64 to last 10.9-hosted release.
+
+> - **The proofs a merge needs, before it ships:** a diff of the installed `bin/` between the two
+>   pkgs of the family's last release; a report of what the AArch64 backend costs the x86_64 slice in build time and size (a
+>   report, not a gate, unless it breaks the 6-hour job cap); and `build-equivalence.sh` comparing the
+>   merged x86_64 slice with the family's last 10.9-hosted release.
+
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:2 (478–480)
+
+Binding: Finding:  build-equivalence: every product establishes off-target build equivalence to 10.9 with shared facilities; no 10.9 CI build runner.
+
+> The product must run on **10.9**, but **there is no 10.9 build runner in CI** — every project builds
+> on Linux or a modern Mac. So each project MUST establish that that build equals one made on 10.9, via
+> shipyard's facilities rather than trusting the runner:
+
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:3 (482–485)
+
+Binding: Finding:  build-equivalence: same mavericks-x86_64 recipe and pinned SDK/floor across hosts; host mode must not select divergent recipe.
+
+> - Build through the same preset (`mavericks-x86_64`) on every host, so a 10.9 build and a build
+>   elsewhere are one recipe against the same pinned 10.9 SDK and floor — not two divergent paths.
+>   `mavericks_build_mode` tells a script which host it is on (`mavericks` or `modern`), never which
+>   recipe to run.
+
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:7 (523–525)
+
+Binding: Finding:  build-equivalence: when stronger proof fits, committed trusted 10.9 characterization artifact and/or 10.9 acceptance smoke; conditional, not universal mandatory artifact.
+
+> - Where a stronger proof fits, keep a **characterization reference**: commit a trusted 10.9-built artifact
+>   and compare the CI build against it (magic-trackpad2's kext characterization), and/or an emulated
+>   smoke on real 10.9 in the acceptance job (see "Acceptance on real 10.9").
+
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:8 (554–560)
+
+Binding: Finding:  backfill-forwarding: forward to system where available, exclude header-inline and data symbols; NEW backfill-api-behavior: match documented real API; build-equivalence and clang22-every-host for Recaulk cross-host bytes; NEW recaulk-clang-cycle-break: exclude clang22 pin from declared state and repackage trigger to prevent reciprocal releases.
+
+>    Every back-fill defers to the system's implementation when the running macOS has one, through a
+>    generated forwarding layer, so a back-fill source holds only the 10.9 implementation; header-inline
+>    functions and data symbols are not forwarded. A back-fill matches the real API's documented behaviour;
+>    a deviation is a bug. Recaulk builds with clang22 and the pinned SDK, and its Linux and native 10.9
+>    builds are byte-identical. clang-22 ships Recaulk, so Recaulk keeps its clang22 pin out of its declared
+>    state and its repackage trigger: a clang22 bump reaches Recaulk at its next release for another
+>    reason, and the two never release each other.
+
+### artifact-conformance-checked-at-package-time:26 (2671–2671)
+
+Binding: Finding:  build-equivalence: moving host compares pkg/tree bytes/mode and Mach-O interface, scripts under .pkg/component/scripts; meta and one-sided paths never exempt; scoped bytes versus interface deviations with reason/revisit and unused fail, path normalization and rust/LLVM symbol hash rules, glob constraints, tool override/fetch precedence and known normalization collisions; revisit weekly reproduction or new difference class.
+
+> **A product moving its build host proves equivalence with the tool (`build-equivalence`).** Run `sh "$SHIPYARD_SCRIPTS/build-equivalence.sh" [--repo DIR] A B`, where A and B are each a flat pkg or a staged payload tree, and `--repo DIR` is the directory whose `INGREDIENTS.md` supplies the entries (default `.`). A pkg's paths are relative to `/`, and each component's install scripts compare under `.pkg/<component identifier>/scripts/`; its PackageInfo and Distribution are not compared. The readers are the pinned clang22's `llvm-nm`, `llvm-otool` and `llvm-lipo`: `NM`, `OTOOL` and `LIPO` override them, else an installed clang22 or clang22-cross, else the tool fetches shipyard's pin with `fetch_clang22.sh`. It pairs files by path and compares two levels: `bytes` (the contents or the file mode differ; a mode difference prints `mode: A <octal>, B <octal>` beneath it) and `interface` (a Mach-O or archive whose exports, imports, linked dylibs, install name, rpaths, deployment target, SDK or section names differ). A `meta` difference (a symlink target or the executable bit) and a path in only one build (`only-a`, `only-b`) are never excusable. The product declares what remains in `INGREDIENTS.md`, under `## Conformance deviations`: `- build-equivalence:<glob>: <reason; revisit: ...>` excuses `bytes` differences on the matching paths, and `- build-equivalence-interface:<glob>: <reason; revisit: ...>` excuses `interface` differences too (and `bytes`). A glob is a shell `case` pattern over the normalised path relative to the install root, with `*` matching `/`: a `-<16 hex>.` in a file name reads `-H.` (`lib/libstd-H.rlib`), and in symbols rustc's `_rust_metadata_<crate>_<hash>` (1 to 16 hex digits, unpadded; the hash follows the last underscore) reads `_rust_metadata_<crate>_H`, LLVM's `_anon.<32 hex>.<n>` reads `_anon.H.<n>`, and LLVM's per-build `.llvm.<decimal>` suffix on any symbol reads `.llvm.N`; it cannot name a path holding a space or a colon (`deviations.sh` reads the glob as `[^ :]*`), so spell such a character `?` or `*`. A bare form, or a glob of nothing but wildcards, is refused. A broad `build-equivalence-interface:` glob excuses every interface change under it, so name the files it means. An entry that excuses nothing in the comparison **fails** as `unused`, so a fixed cause forces its entry out and each revisit trigger is mechanical. Crate-hash and legacy Rust symbol-hash normalisation can merge symbols from two versions of one crate, and `.llvm.N` two LLVM-promoted locals of one name; that is accepted. Revisit it when the weekly recurring reproduce check is designed (it calls this same tool), or when a difference arises that two levels cannot express.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -4,12 +4,41 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `MavericksSparkle.cmake`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `sparkle-updater:15` (lines 2200–2205): `mavericks_add_updater_app` gives the updater `--no-default-config` (clang22's `clang.cfg` would add Recaulk and libc++ to it) and `-fuse-ld=lld`. Given one arch and a deployment target, it also gives it `--target=<arch>-apple-macos<floor>`
-- `sparkle-updater:16` (lines 2206–2209): - **The updater is `LSUIElement`, so the silent probe is invisible from launch: no Dock icon and no focus change;** only `--user` and the post-install alerts become a normal app (`mav_foreground()`) and come forward, before they show any UI
-- `sparkle-updater:17` (lines 2210–2216): - **Pane-hint mode tells a pane "no update" from "couldn't check".** With `PANE_HINT_KEY <key>`, a found update writes the version to `<key>` and no update removes it; either also writes `<key>CheckedAt`, an `NSDate`, in the same defaults d
-- `sparkle-updater:18` (lines 2217–2223): - `mavericks_add_updater_app()` self-fetches the Sparkle framework at configure time; signing/appcast use the shared `sign_and_appcast.sh`. **The signer is per-host, and signing may run on Linux.** With no `--signer` it takes `ed25519-sign`
-- `sparkle-updater:19` (lines 2224–2228): - **The app's `Info.plist` is refreshed on every build**, from the configured `<short>-updater-Info.plist`, by a target the updater depends on. The version lives only there, not in the executable, so when the copy ran only on relink, a rebu
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:33 (233–233)
+
+Binding: Use shared EdDSA signing/appcast generation with the fetched signer.
+
+> | `sign_and_appcast.sh` · `gen_appcast.sh` | EdDSA-signs + renders the appcast (fetches `ed25519-sign` via `gh`) | rolling your own signing |
+
+### renovate-automerge:23 (655–656)
+
+Binding: Finding:  signer-pinned/fetch-verified: signature plus stable signer identity when upstream lacks published checksums; do not conflate signature and digest.
+
+> - **Verify by signature** where upstream publishes no checksums file: swift-toolchain checks the
+>   swift.org `.pkg` against its **signer identity**, which is stable across releases.
+
+### verifying-the-fetched-upstream-deviation-axis:6 (2072–2072)
+
+Binding: Finding: signer-pinned/source-verified: verify signature and signer identity when upstream signs artifacts.
+
+> | signed artifacts | signature/identity (verifies a version that doesn't exist yet) | swift-toolchain → Apple installer signer |
+
+### sparkle-updater:18 (2217–2223)
+
+Binding: Finding: signer-pinned/portable-readers: shared Sparkle fetch and signer from ed25519 pin verified SHA256SUMS, Linux tarball or other-host pkg via stevedore, fail missing Linux asset; trust verifier portable.
+
+> - `mavericks_add_updater_app()` self-fetches the Sparkle framework at configure time; signing/appcast use
+>   the shared `sign_and_appcast.sh`. **The signer is per-host, and signing may run on Linux.** With no
+>   `--signer` it takes `ed25519-sign` and `ed25519-verify` from the ed25519 release `ed25519.pin` names,
+>   verified against that release's `SHA256SUMS`: the `linux-x86_64` tarball on Linux, the `.pkg` (read by
+>   stevedore, no `pkgutil`) elsewhere. A pin older than the first release with a tarball fails on Linux,
+>   naming the asset. `assert_update_trusted.sh` reads pkgs with stevedore too, so the whole signing step,
+>   trust check included, runs on either host.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

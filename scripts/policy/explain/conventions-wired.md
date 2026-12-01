@@ -4,12 +4,52 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `family-conventions-checked-not-just-written-down:88` (lines 3611–3614): **20. A repo that commits `CMakePresets.json` must gitignore `CMakeUserPresets.json`.** That file is the per-developer build-location override, beside an exported `MAVERICKS_BUILD_ROOT`. Left unignored it sits in `git status` and gets commi
-- `family-conventions-checked-not-just-written-down:89` (lines 3616–3616): Wire it with the reusable workflow — three lines, and it never changes when a check is added:
-- `family-conventions-checked-not-just-written-down:90` (lines 3618–3622): ```yaml jobs: conventions: uses: Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1 ```
-- `family-conventions-checked-not-just-written-down:91` (lines 3624–3626): It checks out shipyard itself rather than expecting `$SHIPYARD_SCRIPTS`, so it also gates repos that do not consume shipyard's CMake side at all (swift-toolchain builds and mirrors — no install step, no updater, no `.pkg`). A gate only some
-- `family-conventions-checked-not-just-written-down:92` (lines 3628–3629): Adding a check is cheap; adding one **without its rule here** is a trap for the next person. Land both in the same commit.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:8 (123–127)
+
+Binding: Make PyYAML importable in the existing job Python only when missing, without interpreter swap. Consumers neither provision it themselves nor skip the release conventions gate.
+
+>   On every runner it also makes **PyYAML** importable for the job's own `python3` (`pip --user`,
+>   only when missing; it never swaps in another interpreter). The conventions gate needs it to parse
+>   workflows, and a product repo's suite runs that gate in its release job. So a repo neither
+>   provisions PyYAML itself nor skips the gate for want of it: both were tried (drydock and pi
+>   provisioned their own, fd and rg skipped), and a skipped gate checks nothing.
+
+### family-conventions-checked-not-just-written-down:2 (3337–3340)
+
+Binding: Finding:  conventions-wired: shared family checker runs in every product CI and fails violations.
+
+> `sh "$SHIPYARD_SCRIPTS/check-family-conventions.sh"` runs in every product repo's CI and **fails the build**
+> on any of these. It exists because seven repos started from one shape and drifted into two publishers,
+> four concurrency policies, three repos not running their own tests, and 11 copies of one incantation —
+> none of which anything detected. A convention that is not checked is a convention that drifts.
+
+### family-conventions-checked-not-just-written-down:89 (3616–3616)
+
+Binding: Finding:  conventions-wired: call reusable family-conventions workflow rather than duplicating check wiring.
+
+> Wire it with the reusable workflow — three lines, and it never changes when a check is added:
+
+### family-conventions-checked-not-just-written-down:91 (3624–3626)
+
+Binding: Finding:  conventions-wired: reusable workflow checks out shipyard itself and works for repos not installing shipyard CMake.
+
+> It checks out shipyard itself rather than expecting `$SHIPYARD_SCRIPTS`, so it also gates repos that do
+> not consume shipyard's CMake side at all (swift-toolchain builds and mirrors — no install step, no
+> updater, no `.pkg`). A gate only some repos can run is not a family convention.
+
+### new-project-checklist:10 (3789–3792)
+
+Binding: Finding:  conventions-wired/tests-discovered/notes-generator-only: run family gate and shared suite in CI, gate checks listed constraints including generator body.
+
+> 9. Call `check-family-conventions.sh` in CI, and run the suite with `run-repo-tests.sh`. The gate fails
+>    on: no `concurrency:`; test files nothing runs; no `INGREDIENTS.md`; a Renovate key the preset
+>    already sets; a release that publishes no notes body; a release body not built by `release-notes.sh`
+>    (check 14 — `--generate-notes` no longer passes).
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

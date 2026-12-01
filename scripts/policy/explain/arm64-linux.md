@@ -4,12 +4,41 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `MavericksToolchain.cmake`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `arm64-is-built-on-linux:1` (lines 1245–1245): ### arm64 is built on Linux
-- `arm64-is-built-on-linux:2` (lines 1247–1259): **An arm64 slice is built on Linux, never on a macOS runner without a named blocker.** Three entries produce it; on Linux all use clang22 and `ld64.lld` against the pinned 11.3 SDK at deployment target 11.0 (on a modern Mac the `macos-arm64
-- `arm64-is-built-on-linux:3` (lines 1261–1266): **arm64 must not link `/usr/lib/libc++.1.dylib` with mismatched headers.** Linux arm64 C and Objective-C compile with clang22 and `--no-default-config`; C++ and Objective-C++ also get `-nostdinc++ -isystem <SDK>/usr/include/c++/v1`, the 11.
-- `arm64-is-built-on-linux:4` (lines 1268–1271): **Where it is smoked.** Pure-Go arm64 is proven statically, with no macOS ("Pure-Go arm64 slices are proven on Linux"). Every other arm64 slice keeps one late `modern-smoke` on a macOS arm64 runner, which check 39 gates to publishing runs o
-- `arm64-is-built-on-linux:5` (lines 1273–1280): **Why:** the family's own toolchain targets arm64 from Linux, so the macOS runner bought only the launch, and that is the smoke's job. A scarce runner is spent once per release instead of once per build. **What it costs:** a Linux build is 
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### arm64-is-built-on-linux:2 (1247–1259)
+
+Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named blocker for Mac runner; preset/build_universal/cargo entries; merge requires both arch, equal non-Mach-O and new out; Rust target-scoped variables no global SDKROOT, fail missing aarch64 stdlib (currently unproven); build-root-default for unset root and launcher.
+
+> **An arm64 slice is built on Linux, never on a macOS runner without a named blocker.** Three entries
+> produce it; on Linux all use clang22 and `ld64.lld` against the pinned 11.3 SDK at deployment target 11.0 (on a modern Mac the `macos-arm64` preset uses Apple clang):
+> the hidden `macos-arm64` preset (a product's preset inherits it as `arm64`, binary directory
+> `$env{MAVERICKS_BUILD_ROOT}/${sourceDirName}-arm64`), `scripts/build_universal.sh --source DIR --out DIR
+> [--x86_64-preset NAME] [--arm64-preset NAME]` (each arch built with its preset, merged by
+> `lipo-merge-tree.sh --require-archs "x86_64 arm64"`; it refuses a non-Mach-O file that differs between
+> the arches and an existing `--out`), and `cargo-env.sh --arch arm64` (target-scoped `aarch64_apple_darwin`
+> variables, the 11.3 SDK, `MACOSX_DEPLOYMENT_TARGET=11.0`, `CARGO_BUILD_TARGET`, never a global
+> `SDKROOT`; it refuses a rust with no `lib/rustlib/aarch64-apple-darwin`). Rust arm64 waits on rust
+> shipping the aarch64 standard library: the released pin has none, so that path is unproven end to end.
+> A bare `cmake --preset` with `MAVERICKS_BUILD_ROOT` unset fails: as non-root, CMake cannot create
+> `/<checkout>-<arch>`; as root, the toolchain refuses after CMake creates it. `shipyard-cmake` is the entry
+> point that works everywhere (see "Build OUT of the source tree").
+
+### arm64-is-built-on-linux:5 (1273–1280)
+
+Binding: Finding: NEW verified-tree-cache: fetch scripts stamp pin SHA256 plus tree identity after verification before trusting cache; arm64-linux revisit runner costs, 10.9 AArch64 backend or Linux-only smoke failure; no claim Linux/Mac builds byte-identical.
+
+> **Why:** the family's own toolchain targets arm64 from Linux, so the macOS runner bought only the
+> launch, and that is the smoke's job. A scarce runner is spent once per release instead of once per
+> build. **What it costs:** a Linux build is not proven to match a Mac build bit for bit; the smoke is the
+> backstop. Fetch scripts also stamp a verified unpacked pin (`.mavergreen-tree-verified`, keyed on the pin
+> sha256 plus the tree's identity) and trust it afterwards, which took a Linux three-language configure
+> from 57-74 s to 3-4 s. **Revisit when** GitHub changes macOS arm64 runner availability or pricing;
+> clang22 gains a 10.9-hosted AArch64 backend (the universal toolchain has shipped); or a Linux-built
+> arm64 binary fails `modern-smoke` in a way a Mac build would not have.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

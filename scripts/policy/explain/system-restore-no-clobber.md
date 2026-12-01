@@ -4,13 +4,45 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/package-system-replace.sh`. Tier: runtime.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `system-replacement-10-9-only:1` (lines 2974–2974): ### System replacement (10.9 only)
-- `system-replacement-10-9-only:2` (lines 2976–2980): A product that makes a sensible drop-in for a system tool declares it: `--replaces /usr/bin/ssh=bin/ssh` (openssh is the first). The product's own pkg never touches system files. A separate, payload-free **System Replace** pkg (`package-sys
-- `system-replacement-10-9-only:3` (lines 2982–2984): - **10.9 only.** On modern macOS `/usr/bin` is on the sealed system volume, so the helper reads the target volume's version and refuses, saying why. That is the OS forbidding it, not a parity failure. Reconsider when a modern-macOS use appe
-- `system-replacement-10-9-only:4` (lines 2985–2986): - **Files and symlinks only**: a real directory on either side — the system path or the tree path — is refused.
-- `system-replacement-10-9-only:5` (lines 2987–2990): - **Everything is validated before anything changes** — each entry's shape (the key absolute, the value tree-relative, no `.` or `..`), that the target exists in the tree, and that no path saved once has since changed (that one says to run 
-- `system-replacement-10-9-only:6` (lines 2991–2993): - **`system-restore` puts back what was saved**, and never clobbers: a path that is no longer our link is reported and its saved original kept. The saved state is cleared only when everything came back. `check` reports any replacement that 
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### install-layout-and-identity:3 (2811–2826)
+
+Binding: Finding: EXAMPLE directory layout carries independent obligations: helper only family file /usr/local/bin, paths.d/manpaths.d, helper-owned farm, per-product manifest/tree and surviving state, selection/system-replace/base state; map product-single-prefix/link-farm/manifest/system-restore-no-clobber/base separately, not generic duplicate.
+
+> ```
+> /usr/local/bin/mavergreen                  the helper; the only family file in /usr/local/bin
+> /etc/paths.d/mavergreen                    /usr/local/mavergreen/bin and /usr/local/mavergreen/sbin
+> /etc/manpaths.d/mavergreen                 /usr/local/mavergreen/share/man
+>
+> /usr/local/mavergreen/
+>   bin/  sbin/  share/man/man*/             link farm; written only by the helper
+>   <product>/                               owned by one pkg; its preinstall removes it on every upgrade
+>     mavergreen.plist                       the manifest
+>     bin/ sbin/ lib/ libexec/ share/ etc/   the product's own layout
+>   var/<product>/                           state that survives an upgrade; uninstall removes it
+>   var/mavergreen/selections/<group>        which member owns the group's bare names
+>   var/system-replace/<product>/            system files saved by system-replace, and its marker
+>   .base/<version>/                         the staged helper, removed by the base postinstall
+>   .base/installed-version                  the helper version last installed
+> ```
+
+### the-helper-mavergreen:11 (2951–2951)
+
+Binding: Finding:  system-replace-target/system-restore-no-clobber: command behavior specified below, row points to that section.
+
+> | `system-replace <product>` / `system-restore <product>` | below |
+
+### system-replacement-10-9-only:6 (2991–2993)
+
+Binding: Finding: system-restore-no-clobber: restore originals only over own links, report and retain saved originals for drift, clear state only after all restored; helper check reports drift.
+
+> - **`system-restore` puts back what was saved**, and never clobbers: a path that is no longer our link
+>   is reported and its saved original kept. The saved state is cleared only when everything came
+>   back. `check` reports any replacement that has drifted.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

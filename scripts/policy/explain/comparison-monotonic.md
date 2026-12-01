@@ -4,13 +4,52 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `updater/main.m.in`. Tier: runtime.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `sparkle-updater:24` (lines 2267–2275): - **A menu/systray "Check for Updates" MUST launch the updater via LaunchServices, not fork+exec.** Run `/usr/bin/open "/Library/Application Support/Mavergreen/<short>-updater.app" --args --user`, NOT `NSTask`/`exec.Command` on the executab
-- `sparkle-updater:25` (lines 2276–2283): - **The Sparkle comparison version must be dotted-numeric AND monotonic — the shared derivation makes it so; never hand-roll it per product.** `SUStandardVersionComparator` only totally orders `X.Y.Z.N`, and it reads the `-mavericks.N` suff
-- `sparkle-updater:26` (lines 2284–2284): - `-mavericks.N` → `.N` (the packaging axis);
-- `sparkle-updater:27` (lines 2285–2287): - a **monotonic** in-version patch letter → `.` — the only one in the family is OpenSSH-portable `X.YpZ` → `X.Y.Z` (`p2` is *newer* than `p1`, so `9.9p2` → `9.9.2` is order-preserving, and `9.9p2 < 9.10p1` stays `9.9.2 < 9.10.1`);
-- `sparkle-updater:28` (lines 2288–2291): - the result must be purely dotted-numeric, or the appcast step **fails closed**. Most upstreams need no special case: semver (`1.26.5`), bare date (`20260727`), and self-upstream dates/semver are all already dotted-numeric — variable lengt
-- `sparkle-updater:29` (lines 2292–2298): - **Adding a new non-numeric upstream shape:** put the transform in the shared derivation (both files, identically) — never in a product's build, or the appcast and the updater's `CFBundleVersion` drift. Fold in a separator ONLY if it is mo
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### sparkle-updater:25 (2276–2283)
+
+Binding: Finding: comparison-shared/comparison-monotonic: shared numeric comparison derived identically appcast and updater CFBundleVersion, preserve human short string separately.
+
+> - **The Sparkle comparison version must be dotted-numeric AND monotonic — the shared derivation makes
+>   it so; never hand-roll it per product.** `SUStandardVersionComparator` only totally orders `X.Y.Z.N`,
+>   and it reads the `-mavericks.N` suffix (or any stray letter) as EQUAL — so a same-upstream repackage
+>   would be invisible to auto-update ("you're up to date"). The human string (`9.9p2-mavericks.3`) stays
+>   in `<sparkle:shortVersionString>` / `CFBundleShortVersionString`; the *compared* value
+>   (`<sparkle:version>` / `CFBundleVersion`) is derived to a numeric-only form by **both**
+>   `scripts/gen_appcast.sh` and `MavericksSparkle.cmake`, which MUST stay identical (a mismatch means the
+>   updater silently believes it's current). The derivation, in order:
+
+### sparkle-updater:27 (2285–2287)
+
+Binding: Finding: comparison-monotonic: OpenSSH pN maps to dotted component preserving ordering.
+
+>   - a **monotonic** in-version patch letter → `.` — the only one in the family is OpenSSH-portable
+>     `X.YpZ` → `X.Y.Z` (`p2` is *newer* than `p1`, so `9.9p2` → `9.9.2` is order-preserving, and
+>     `9.9p2 < 9.10p1` stays `9.9.2 < 9.10.1`);
+
+### sparkle-updater:28 (2288–2291)
+
+Binding: Finding: comparison-monotonic: fail appcast if resulting comparison version not dotted numeric, variable component count allowed.
+
+>   - the result must be purely dotted-numeric, or the appcast step **fails closed**.
+>   Most upstreams need no special case: semver (`1.26.5`), bare date (`20260727`), and self-upstream
+>   dates/semver are all already dotted-numeric — variable length is fine (a date is one component, semver
+>   three). Only a **letter** needs a rule, and openssh's `pN` is the family's first.
+
+### sparkle-updater:29 (2292–2298)
+
+Binding: Finding: comparison-shared/comparison-monotonic: add nonnumeric transforms to both shared derivations identically; only monotonic suffix joins, prereleases require explicit lower ordering not naive dot join.
+
+>   - **Adding a new non-numeric upstream shape:** put the transform in the shared derivation (both files,
+>     identically) — never in a product's build, or the appcast and the updater's `CFBundleVersion` drift.
+>     Fold in a separator ONLY if it is monotonic (a higher suffix = *newer*, like `pN`). A **non-monotonic**
+>     prerelease suffix (`-rc1`, `beta` — the suffix means *older* than the release) must NOT be dot-joined
+>     (`1.2.3rc1` → `1.2.3.1` would sort ABOVE `1.2.3`); leave the fail-closed check to force an explicit
+>     decision (e.g. map the prerelease into a lower band like `1.2.2.9001`). The fail-closed gate is the
+>     point — it catches exactly the "compares EQUAL / compares backwards" bugs before they ship.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

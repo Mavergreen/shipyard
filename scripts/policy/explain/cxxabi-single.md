@@ -4,60 +4,80 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/sdk-pins.sh`. Tier: artifact.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `sdk-pinning-checked-on-what-ships:1` (lines 2337–2337): ## SDK pinning (checked on what ships)
-- `sdk-pinning-checked-on-what-ships:2` (lines 2339–2339): **Every Mach-O we compile that is installed on anyone's Mac records a PINNED SDK, never the runner's:**
-- `sdk-pinning-checked-on-what-ships:3` (lines 2341–2341): | Slice | Records | SDK comes from |
-- `sdk-pinning-checked-on-what-ships:4` (lines 2342–2342): |---|---|---|
-- `sdk-pinning-checked-on-what-ships:5` (lines 2343–2343): | x86_64 | minos 10.9, sdk 10.9 | `fetch_sdk.sh` (MacOSX10.9.sdk) |
-- `sdk-pinning-checked-on-what-ships:6` (lines 2344–2344): | arm64 | minos 11.0, sdk 11.3 | `fetch_sdk.sh --arch arm64` (MacOSX11.3.sdk) |
-- `sdk-pinning-checked-on-what-ships:7` (lines 2346–2346): This covers every toolchain's host slices too (clang22's and the cmake product's arm64 slices). The pins and the rule live in exactly one place, `scripts/sdk-pins.sh`.
-- `sdk-pinning-checked-on-what-ships:8` (lines 2348–2353): **Fetch-only SDKs** are pinned by version beside the build targets: `shipyard_sdk_versions` lists every fetchable SDK, `shipyard_sdk_pin_version <ver>` gives its pin, and `fetch_sdk.sh --version <ver>` fetches it with the same cache and che
-- `sdk-pinning-checked-on-what-ships:9` (lines 2355–2358): **An SDK product's short name** is `sdk` and its version with dots as hyphens, lowercased: 10.9 is `sdk10-9`, 11.3 `sdk11-3`, 26.1 `sdk26-1`, 10.4u `sdk10-4u`, and its pkg identifier is `dev.mavergreen.longboat.<short name>`. `shipyard_sdk_
-- `sdk-pinning-checked-on-what-ships:10` (lines 2360–2365): **Why:** a 2026-09-24 audit of every family release found builds that go through `mavericks-clang`, the Go wrapper or an explicit sysroot recorded 10.9, while plain CMake builds with AppleClang silently linked the runner's SDK (26.5). That 
-- `sdk-pinning-checked-on-what-ships:11` (lines 2367–2382): **How a build complies:** configure through the shipyard presets (`mavericks-x86_64` / `macos-arm64`), or pass `-DCMAKE_TOOLCHAIN_FILE=<shipyard>/MavericksToolchain.cmake`. That sets the pinned SDK, the arch and the deployment target **befo
-- `sdk-pinning-checked-on-what-ships:12` (lines 2384–2398): **The SDK stays as Apple shipped it, on every host.** `fetch_sdk.sh` never converts the 10.9 SDK's `MH_DYLIB_STUB` libraries to `.tbd`. Stubs are the one form every family linker reads: lld reads both forms, but CLT 6.2's ld64-241.9 can't r
-- `sdk-pinning-checked-on-what-ships:13` (lines 2400–2400): **Where it is enforced:**
-- `sdk-pinning-checked-on-what-ships:14` (lines 2401–2403): - **At package time, on everything the release contains (the gate).** `artifact-facts.sh` emits a `macho` fact for every Mach-O slice in every pkg payload and shipped tarball, and conformance's `sdk-pin` rule checks each one. Check 21 alrea
-- `sdk-pinning-checked-on-what-ships:15` (lines 2404–2406): - **Right after each build (early feedback).** The compat guard checks each slice against its arch's rule. `MAVERICKS_ALLOW_ARCHS` gives the exact arch set (`mavericks_assert_binary_compatible` passes `CMAKE_OSX_ARCHITECTURES`).
-- `sdk-pinning-checked-on-what-ships:16` (lines 2408–2408): **Exemptions are declared, never implicit:**
-- `sdk-pinning-checked-on-what-ships:17` (lines 2409–2413): - Prebuilt third-party files and build-only files that are never installed go under INGREDIENTS.md `## Conformance deviations` as `- sdk-pin:<glob>: <reason>`. The glob matches the path in the pkg payload, or the path inside the archive for
-- `sdk-pinning-checked-on-what-ships:18` (lines 2414–2418): - The compat guard honours the same globs at build time. It matches each glob against the path exactly as its command line gives it, and reads INGREDIENTS.md from `MAVERICKS_DEVIATIONS_ROOT` (default: the current directory; `mavericks_asser
-- `sdk-pinning-checked-on-what-ships:19` (lines 2419–2420): - An excuse covers the minos/SDK rule only. The guard still checks the file's arches and its post-10.9 imports and its Objective-C sends (by list, or measured when opted in). A malformed entry fails the guard, as it fails packaging.
-- `sdk-pinning-checked-on-what-ships:20` (lines 2422–2431): **A vendor's prebuilt C++ archive may carry its own C++ runtime.** The family allows one libc++abi per process, the system's. Before linking a prebuilt `.a` that holds C++ (rusty_v8's V8, say), check it with `llvm-nm` for `___cxa_throw` or 
-- `sdk-pinning-checked-on-what-ships:21` (lines 2432–2433): - Sparkle 1.27.3 is exempt **by content**: `sdk-pins.sh` lists the sha256 of its three Mach-O files, so only the exact pinned bytes pass.
-- `sdk-pinning-checked-on-what-ships:22` (lines 2435–2435): **Known limits, stated rather than hidden:**
-- `sdk-pinning-checked-on-what-ships:23` (lines 2436–2437): - **A kext records no version load command.** It is checked for arch only (x86_64), and its build must pass the 10.9 SDK.
-- `sdk-pinning-checked-on-what-ships:24` (lines 2438–2440): - **A static archive's members compiled against the 10.9 SDK may record sdk `n/a`,** because the pinned SDK has no SDKSettings.json (only the opt-in sibling does). They must match minos, and `n/a` is accepted for x86_64 `OBJECT` files only 
-- `sdk-pinning-checked-on-what-ships:25` (lines 2441–2444): - **A static archive built natively on 10.9 records no version at all.** 10.9's own clang (pre-Xcode 7) writes no version-min load command into a `.o`, only into what it links. So an x86_64 `OBJECT` that records neither minos nor SDK is acc
-- `artifact-conformance-checked-at-package-time:1` (lines 2554–2554): ## Artifact conformance (checked at package time)
-- `artifact-conformance-checked-at-package-time:2` (lines 2556–2557): The conventions gate constrains the REPO. `check-artifact-conformance.sh` constrains what comes OUT, and runs at package time — before publish, where the artifacts exist.
-- `artifact-conformance-checked-at-package-time:3` (lines 2559–2561): **It runs on any host.** It reads Mach-O through `LIPO`, `OTOOL` and `NM` (default `lipo`, `otool` and `nm`). Off macOS, and on a 10.9 box without the Command Line Tools, export clang22's, and the stream aborts naming whichever is missing:
-- `artifact-conformance-checked-at-package-time:4` (lines 2563–2568): ```sh CL="$(sh build/fetch-clang22.sh)" export LIPO="$CL/bin/llvm-lipo" OTOOL="$CL/bin/llvm-otool" NM="$CL/bin/llvm-nm" facts="$(sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" "$DIST" "$VER")" printf '%s\n' "$facts" | sh "$SHIPYARD_SCRIPTS/check-
-- `artifact-conformance-checked-at-package-time:5` (lines 2570–2573): It exists because every piece was already checked in isolation — the compat guard reads binaries, `set_install_floor` stamps a floor, `sign_and_appcast` signs, `publish-release` checksums — and **nothing asserted they agree with each other*
-- `artifact-conformance-checked-at-package-time:6` (lines 2575–2575): | Axis | Checked |
-- `artifact-conformance-checked-at-package-time:7` (lines 2576–2576): |---|---|
-- `artifact-conformance-checked-at-package-time:8` (lines 2577–2577): | Itself | `.pkg` / appcast / tag versions match; the enclosure names a published asset at its real length, and points into THIS release |
-- `artifact-conformance-checked-at-package-time:9` (lines 2578–2578): | Neighbours | every `.pkg` of one release agrees on the version; **variants agree about their ingredients** |
-- `artifact-conformance-checked-at-package-time:10` (lines 2579–2579): | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files 
-- `artifact-conformance-checked-at-package-time:11` (lines 2581–2584): **This constrains outputs, not methods.** Products here build in genuinely different ways — a Go toolchain, a boot2docker iso, libswiftCore, an openssh — and making those look alike would buy uniformity by inventing a bespoke "kind" per pro
-- `artifact-conformance-checked-at-package-time:12` (lines 2586–2594): **Every Go binary is built with `-trimpath`.** Conformance reads the Go build info of every Mach-O in a pkg or archive, any arch, and fails one that does not record `-trimpath=true`: without it Go stamps `CGO_*` flags and host paths into th
-- `artifact-conformance-checked-at-package-time:13` (lines 2596–2599): **Structure matters more than it looks.** A product archive (`Distribution`) declares an install floor; a component package (`PackageInfo`) cannot — a floor belongs to a product archive — so its minimum lives in the appcast instead. `go126-
-- `artifact-conformance-checked-at-package-time:14` (lines 2601–2604): **Record what a variant was built FROM.** `sh "$SHIPYARD_SCRIPTS/build-info.sh" dist/build-info-<variant>.txt key=value …` at package time, and ship it as a release asset. Conformance compares any key appearing in more than one variant, exc
-- `artifact-conformance-checked-at-package-time:15` (lines 2606–2610): This exists because **artifacts cannot answer the question**: `go126`'s `.pkg` carries the CA bundle and the legacy-support shim, and `go126-cross`'s legitimately does not (apps it builds look at `go126`'s prefix). "Both variants used the s
-- `artifact-conformance-checked-at-package-time:16` (lines 2612–2612): **Deviations are declared in `INGREDIENTS.md`, with a reason, scoped to a filename glob:**
-- `artifact-conformance-checked-at-package-time:17` (lines 2614–2618): ```markdown ## Conformance deviations - version:upstream-swift-*.pkg: mirrored verbatim from swift.org, so the version is upstream's own ```
-- `artifact-conformance-checked-at-package-time:18` (lines 2620–2622): Scoping is the point: swift-toolchain republishing swift.org's `.pkg` must not license the build-support tarball it *does* build to drift. An unscoped deviation quietly covers artifacts nobody meant to excuse.
-- `artifact-conformance-checked-at-package-time:19` (lines 2624–2637): **The same block, and the same parser (`deviations.sh`), covers twelve of the family-conventions checks, under thirteen names** — name the check and scope it to the file: `registry-read:<path>` (check 16), `msc-template:<path>` (check 17), 
-- `artifact-conformance-checked-at-package-time:20` (lines 2639–2643): Beyond the gate and the artifact checker, `ingredient-notes.sh` reads `unlinked:<pin path>[:KEY]` ("Release notes", above): a moved pin with no change notes to link. It is the one kind whose scope may end in `:KEY` (uppercase, as the pin's 
-- `artifact-conformance-checked-at-package-time:21` (lines 2645–2653): **One C++ runtime per process (`cxxabi`).** Two copies of libc++abi in one process each keep their own exception and type-info state, so a throw that passes from one to the other is not caught, or terminates. `artifact-facts.sh` reads every
-- `artifact-conformance-checked-at-package-time:22` (lines 2655–2660): - **The allow-list is what the pinned Recaulk defines.** `cxxabi-allowlist.sh` reads `lib/librecaulk.a` of the release `scripts/recaulk.pin` names (Renovate bumps it), so a back-fill Recaulk adds is allowed the day the pin moves. It is fetc
-- `artifact-conformance-checked-at-package-time:23` (lines 2661–2662): - **A deliberate copy is declared**, scoped to the installed path: `- cxxabi:<glob>: <reason>; exit: <how it goes away>`. The failure message prints the line to add.
-- `artifact-conformance-checked-at-package-time:24` (lines 2663–2666): - **Grandfathered paths warn.** A `cxxabi <repo> <path>` line in `scripts/conventions-grandfathered` (the path as the facts spell it, spaces as `%20`) turns that path's failure into a `::warning::` for that repo, known from `$GITHUB_REPOSIT
-- `artifact-conformance-checked-at-package-time:25` (lines 2667–2669): - **Revisit** if Recaulk starts exporting the pointer-catch vtables visibly from the programs it links (each such program then fails until declared), or if a product needs a second runtime that no path-scoped declaration can describe.
-- `artifact-conformance-checked-at-package-time:26` (lines 2671–2671): **A product moving its build host proves equivalence with the tool (`build-equivalence`).** Run `sh "$SHIPYARD_SCRIPTS/build-equivalence.sh" [--repo DIR] A B`, where A and B are each a flat pkg or a staged payload tree, and `--repo DIR` is 
-- `artifact-conformance-checked-at-package-time:27` (lines 2673–2682): **A truncated fact stream fails.** The two scripts run as a pipeline (`artifact-facts.sh dist "$v" | check-artifact-conformance.sh`); a pipeline's exit status is its LAST command's and no workflow sets `pipefail`, so the producer dying does
-- `artifact-conformance-checked-at-package-time:28` (lines 2684–2691): **The general rule, because this bites anywhere, not only here: never let a fallible producer's exit status travel through a pipe you rely on.** POSIX `sh` has no `pipefail` and GitHub's default `run:` shell is `bash -e {0}` — errexit *with
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### sdk-pinning-checked-on-what-ships:20 (2422–2431)
+
+Binding: Finding: cxxabi-single: inspect prebuilt C++ archives llvm-nm for runtime definitions, strip/rebuild or scoped reason+exit; artifact checker covers shipped binaries but stripped/fetched binaries can escape, so prelink check matters.
+
+> **A vendor's prebuilt C++ archive may carry its own C++ runtime.** The family allows one libc++abi per
+> process, the system's. Before linking a prebuilt `.a` that holds C++ (rusty_v8's V8, say), check it
+> with `llvm-nm` for `___cxa_throw` or `___gxx_personality_v0`. If it defines either, do one of three
+> things: strip those members from the archive, rebuild it against the family runtime, or declare
+> `- cxxabi:<path>: <reason>; exit: <how it goes away>`. The link will not tell you: codex-cli shipped
+> two runtimes in 0.161.0-mavericks.1, and the only signal was an accidental duplicate symbol against
+> Recaulk, which clang-22 22.1.8-mavericks.12 removed by linking Recaulk last. Artifact conformance's
+> `cxxabi` check ("One C++ runtime per process", under "Artifact conformance") catches such a binary
+> in a pkg it reads, unless the binary is stripped. It does not read a binary fetched from another
+> release at build time, which is how codex-cli's two-runtime `codex-code-mode-host` arrives.
+
+### artifact-conformance-checked-at-package-time:10 (2579–2579)
+
+Binding: Finding:  version-scheme/identifier/bundle-id/launchd-label/install-path/manifest/base/sdk-pin/cxxabi-single: enforce declared version shape, family identifiers/layout/base order, archive floor10.9.5, pinned per-slice SDK and single C++ runtime; split into atomic contracts.
+
+> | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
+
+### artifact-conformance-checked-at-package-time:21 (2645–2653)
+
+Binding: Finding:  cxxabi-single: scan every shipped Mach-O including archive members except non-Mach-O, fail defined C++ runtime machinery (visible or hidden) beyond allowlist or loaded non-system/non-libcxx22 runtime, once per path.
+
+> **One C++ runtime per process (`cxxabi`).** Two copies of libc++abi in one process each keep their own
+> exception and type-info state, so a throw that passes from one to the other is not caught, or
+> terminates. `artifact-facts.sh` reads every shipped Mach-O, archives member by member (a member that is not Mach-O, such as an rlib's `lib.rmeta`, is skipped), with
+> `macho-cxxabi.sh`, and emits two facts: `cxxabi-defines <artifact> <path> <arch> <symbol>
+> <visible|hidden>` for each C++ runtime symbol (`scripts/cxxabi-machinery.txt`) a slice defines beyond the
+> allow-list, and `cxxabi-loads <artifact> <path> <arch> <load path>` for each libc++abi it loads other
+> than `/usr/lib/libc++abi.dylib` or libcxx22's `libc++abi.1.dylib`. Conformance fails either, once per
+> path. Hidden definitions count: codex-cli's `bin/codex-code-mode-host` carried a whole libc++abi as
+> private externals, and it is still a second runtime.
+
+### artifact-conformance-checked-at-package-time:22 (2655–2660)
+
+Binding: Finding:  cxxabi-single: allowlist derives pinned Recaulk archive, fetch only when definitions found; pointer-catch vtables allowed hidden only, visible only libcxx22 runtime by declaration.
+
+> - **The allow-list is what the pinned Recaulk defines.** `cxxabi-allowlist.sh` reads `lib/librecaulk.a`
+>   of the release `scripts/recaulk.pin` names (Renovate bumps it), so a back-fill Recaulk adds is allowed
+>   the day the pin moves. It is fetched only when a slice defines machinery. The two pointer-catch
+>   vtables (`__ZTVN10__cxxabiv119__pointer_type_infoE`, `__ZTVN10__cxxabiv129__pointer_to_member_type_infoE`)
+>   are allowed only hidden, as `librecaulk.a` links them; a visible one is a runtime's, which only libcxx22's
+>   `libc++abi.1.dylib` may define, by declaration.
+
+### artifact-conformance-checked-at-package-time:23 (2661–2662)
+
+Binding: Finding:  compat-exception-scoped/cxxabi-single: deliberate second runtime requires installed-path scoped cxxabi glob reason and exit.
+
+> - **A deliberate copy is declared**, scoped to the installed path:
+>   `- cxxabi:<glob>: <reason>; exit: <how it goes away>`. The failure message prints the line to add.
+
+### artifact-conformance-checked-at-package-time:24 (2663–2666)
+
+Binding: Finding:  legacy-grandfather-burndown/cxxabi-single: registered repo/path including %20 spaces warns; remove line after linking libcxx22 or declaring copy.
+
+> - **Grandfathered paths warn.** A `cxxabi <repo> <path>` line in `scripts/conventions-grandfathered`
+>   (the path as the facts spell it, spaces as `%20`) turns that path's failure into a `::warning::` for
+>   that repo, known from `$GITHUB_REPOSITORY` (see "Grandfathered findings", below). Linking libcxx22, or
+>   declaring the copy, retires the line.
+
+### artifact-conformance-checked-at-package-time:25 (2667–2669)
+
+Binding: Finding:  cxxabi-single: revisit visible Recaulk pointer vtables or need runtime exception not expressible per path.
+
+> - **Revisit** if Recaulk starts exporting the pointer-catch vtables visibly from the programs it links
+>   (each such program then fails until declared), or if a product needs a second runtime that no
+>   path-scoped declaration can describe.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

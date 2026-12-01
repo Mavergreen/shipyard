@@ -4,11 +4,43 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `MavericksToolchain.cmake`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `the-compiler-clang22-on-every-host:1` (lines 270–270): ## The compiler: clang22 on every host
-- `the-compiler-clang22-on-every-host:2` (lines 272–281): **Products build with clang22 on every host, and nothing a build needs comes from the Command Line Tools.** `fetch_clang22.sh` gives the host's clang22: the pinned Linux archive at `/usr/local/mavergreen/clang22` on Linux, `clang22-cross` o
-- `the-compiler-clang22-on-every-host:3` (lines 283–288): **Linux's C++ library is built, not shipped.** clang22's Linux archive carries a libc++ for Darwin targets only, so a Linux build's own host tools (Rust's `LINUX_HOST_CXX`) take `fetch_host_libcxx.sh PIN_DIR CLANG22_PREFIX`: static `libc++.
-- `the-compiler-clang22-on-every-host:4` (lines 290–293): **Apple's clang is a declared deviation, never a default.** `/usr/bin/clang`, AppleClang, or a configure that keeps `RequireAppleClang`, is allowed only where clang22 cannot do the job. Its comment names that reason and the shared fix that 
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:28 (228–228)
+
+Binding: RequireAppleClang callers are migration leftovers, not implicit approved compiler exceptions.
+
+> | `RequireAppleClang` | enforces Apple `/usr/bin/clang` for a configure that still declares it; every caller is a leftover, not an exception (see "The compiler: clang22 on every host") | assuming the toolchain |
+
+### the-compiler-clang22-on-every-host:2 (272–281)
+
+Binding: Finding: clang22-every-host and no-clt-native: host-specific pinned clang22 and llvm tools, no Xcode/CLT tools; NEW clang-default-config: librecaulk tail before -lSystem, Recaulk-free probes use --no-default-config, never .bin or stripped flags.
+
+> **Products build with clang22 on every host, and nothing a build needs comes from the Command Line
+> Tools.** `fetch_clang22.sh` gives the host's clang22: the pinned Linux archive at `/usr/local/mavergreen/clang22` on Linux, `clang22-cross`
+> on a modern Mac until clang-22 merges, `clang22` on 10.9. Its `clang.cfg` is part of the compiler: it places
+> `librecaulk.a` at the tail of the inputs, before the driver's `-lSystem`, so a Recaulk fix to a 10.9
+> function (posix_spawn; pselect in 20261107.1) reaches every product at its next build, with no
+> per-product plumbing. A link that must stay Recaulk-free (a toolchain's own test fixtures, a probe)
+> passes `--no-default-config` (through rustc, `-C link-arg=--no-default-config`) rather than stripping
+> flags or calling the driver's `.bin` directly. clang22's `llvm-*` tools stand in for Xcode's: no `xcrun`, no Command Line Tools
+> `ld64`, `libtool`, `ar`, `otool`, `lipo` or `nm`, on any host. This is the step toward a family-owned
+> distribution that replaces the Command Line Tools.
+
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:8 (554–560)
+
+Binding: Finding:  backfill-forwarding: forward to system where available, exclude header-inline and data symbols; NEW backfill-api-behavior: match documented real API; build-equivalence and clang22-every-host for Recaulk cross-host bytes; NEW recaulk-clang-cycle-break: exclude clang22 pin from declared state and repackage trigger to prevent reciprocal releases.
+
+>    Every back-fill defers to the system's implementation when the running macOS has one, through a
+>    generated forwarding layer, so a back-fill source holds only the 10.9 implementation; header-inline
+>    functions and data symbols are not forwarded. A back-fill matches the real API's documented behaviour;
+>    a deviation is a bug. Recaulk builds with clang22 and the pinned SDK, and its Linux and native 10.9
+>    builds are byte-identical. clang-22 ships Recaulk, so Recaulk keeps its clang22 pin out of its declared
+>    state and its repackage trigger: a clang22 bump reaches Recaulk at its next release for another
+>    reason, and the two never release each other.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

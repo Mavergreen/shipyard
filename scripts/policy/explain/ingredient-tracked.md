@@ -4,33 +4,144 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-ingredient-pins.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `renovate-automerge:20` (lines 638–642): **Every build ingredient must be able to auto-update — wire a customManager when the standard managers don't reach it.** An ingredient nobody tracks goes stale silently and nothing reports it: swift-runtime pinned `swift-toolchain` at `6.3.
-- `renovate-automerge:21` (lines 644–646): **A pinned hash is usually what blocks the bot.** A hash can only vouch for bytes someone has already seen, so every bump needs a human to paste a new one — which is exactly the step automation cannot take. Two ways out, both in use here:
-- `renovate-automerge:22` (lines 648–654): - **Verify against upstream's own published `SHA256SUMS`** for the pinned release. That vouches for a version that does not exist yet, so Renovate only has to move the *ref*. container-tools does this for the golang toolchain; swift-runtime
-- `renovate-automerge:23` (lines 655–656): - **Verify by signature** where upstream publishes no checksums file: swift-toolchain checks the swift.org `.pkg` against its **signer identity**, which is stable across releases.
-- `renovate-automerge:24` (lines 658–660): **Derive, never repeat, anything computable from a pin.** `SWIFT_TAG="swift-${SWIFT_VERSION}-RELEASE"`, not a second literal — Renovate rewrites one line, and a repeated value left behind builds something other than what the pin names. Both
-- `renovate-automerge:25` (lines 662–665): **Automerge policy: if it builds and passes, it ships** — patch, minor **and** major alike. The build is the gate (`ignoreTests: false`), and breakage that gets through is fixed forward in a `-mavericks.N+1` release, which costs less than a
-- `renovate-automerge:26` (lines 667–669): **Restrict automerge only where a bad bump would BUILD FINE AND BE WRONG** — the case a green build cannot catch — and say so in the rule's `description`. `check-family-conventions.sh` fails an automerge rule with no description: unexplaine
-- `renovate-automerge:27` (lines 671–675): The live example: swift-toolchain gates minor/major Swift bumps because `LLVM_BRANCH` is `swift/release/<minor>` and must follow, which no regex can infer; left alone it builds the new Swift against the old LLVM build support and succeeds. 
-- `renovate-automerge:28` (lines 677–677): **Manager rules** (what to track, not whether to automerge):
-- `renovate-automerge:29` (lines 679–692): ```json "customManagers": [{ "customType": "regex", "managerFilePatterns": ["/^UPSTREAM_VERSION$/"], "matchStrings": ["^(?<currentValue>.+?)\\s*$"], "depNameTemplate": "acme/foo", "datasourceTemplate": "github-tags", "extractVersionTemplate
-- `renovate-automerge:30` (lines 694–694): - Use **`managerFilePatterns`** (regex-delimited `"/^UPSTREAM_VERSION$/"`), not the deprecated `fileMatch`.
-- `renovate-automerge:31` (lines 695–696): - Pick the datasource for how upstream ships: `github-tags` (+`extractVersionTemplate` to strip `v`), `golang-version`, `git-refs`/`currentDigest` for a raw commit, etc.
-- `renovate-automerge:32` (lines 697–698): - Track the pin in a dedicated bare file (`UPSTREAM_VERSION` = `1.4.2`) matched whole-file, **or** an inline value carrying a marker comment (`… # some-marker`) when it lives in a shared file.
-- `renovate-automerge:33` (lines 699–705): - **A pin on a sibling's `-mavericks.N` release needs versioning that compares N:** `"versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-mavericks\\.(?<build>\\d+)$"`. Renovate's default versioning coerces the suf
-- `renovate-automerge:34` (lines 707–713): **This customManager is the release trigger** — it's how the package auto-updates when upstream does: Renovate bumps the pin → the green-gated build merges → the workflow cuts the release. Author it to fit how upstream publishes; if no stan
-- `consuming-a-mavergreen-toolchain-auto-propagation:1` (lines 1977–1977): ## Consuming a Mavergreen toolchain + auto-propagation
-- `consuming-a-mavergreen-toolchain-auto-propagation:2` (lines 1979–1983): A repo built WITH another MM product (e.g. the go126 toolchain) pins it in a **file** (not workflow env), e.g. `components/golang/version`, tracked by a Renovate customManager (`github-releases` on `Mavergreen/golang`). Renovate bumps the p
-- `consuming-a-mavergreen-toolchain-auto-propagation:3` (lines 1985–1987): - **Download the toolchain asset prefix-tolerantly.** golang's cross `.pkg` was renamed `go126-` → `golang-` at 1.26.5-mavericks.1. Read the pinned release's `SHA256SUMS` and accept EITHER prefix (try `golang-…`, fall back to `go126-…`) so 
-- `consuming-a-mavergreen-toolchain-auto-propagation:4` (lines 1988–1990): - **Auto-propagation via the shared reusable workflow (dispatch, NOT tag).** A toolchain bump alone does NOT auto-cut a consumer release: the consumer's own auto-cut is driven by ITS upstream (N=1), not a dependency. To ship the rebuilt pro
-- `consuming-a-mavergreen-toolchain-auto-propagation:5` (lines 1991–1998): ```yaml on: { push: { branches: [main], paths: [ <ingredient pin files, e.g. components/golang/version> ] } } jobs: repackage: permissions: { actions: write } # dispatch release.yml — reusable perms can't be elevated by the callee uses: Mav
-- `consuming-a-mavergreen-toolchain-auto-propagation:6` (lines 1999–2007): The reusable workflow decides "ingredient changed and not the own upstream?" and, if so, **dispatches** the consumer's `release.yml` via `gh workflow run … -f local_release=true`. It does NOT push a tag: a `GITHUB_TOKEN`-pushed tag can't tr
-- `consuming-a-mavergreen-toolchain-auto-propagation:7` (lines 2008–2018): - **Name that caller `.github/workflows/repackage-on-ingredient-bump.yml`.** The notes generator reads the caller to learn this repo's ingredient pins, and the conventional path wins outright — a repo that names it something else falls thro
-- `consuming-a-mavergreen-toolchain-auto-propagation:8` (lines 2019–2024): - **In a committed-`VERSION` repo, derive the repackage's N from TAGS, not from `VERSION`.** A dispatch-cut version is published without being committed back (the tag is minted by `action-gh-release` via `tag_name` + `target_commitish`), so
-- `consuming-a-mavergreen-toolchain-auto-propagation:9` (lines 2025–2043): - **Say which ingredient moved.** A repackage exists to ship a new input, so its notes must name that input — "rebuilt with the current ingredients (see components/)" tells a reader nothing. `ingredient-notes.sh <prev-tag> <pin>...` renders
-- `consuming-a-mavergreen-toolchain-auto-propagation:10` (lines 2044–2050): - **Track every trackable ingredient; document the ones you can't.** An ingredient with neither a Renovate customManager nor a written reason is a silent staleness hole — the product ships built from an input nobody is watching. Give each r
-- `family-conventions-checked-not-just-written-down:14` (lines 3367–3367): | **9.** No `INGREDIENTS.md` row marked ❌ unless it says **untrackable** | An ingredient nobody tracks goes stale silently; a bare ❌ reads as an oversight rather than a decision |
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### renovate-automerge:20 (638–642)
+
+Binding: Finding:  ingredient-tracked: every build ingredient auto-updatable, custom manager where native managers do not reach; ❌ row needs untrackable reason.
+
+> **Every build ingredient must be able to auto-update — wire a customManager when the standard managers
+> don't reach it.** An ingredient nobody tracks goes stale silently and nothing reports it: swift-runtime
+> pinned `swift-toolchain` at `6.3.3-mavericks.1` while that repo shipped `.3`, for months, because
+> moving the pin meant a human fetching and pasting two SHA256s. `check-family-conventions.sh` fails an
+> `INGREDIENTS.md` row marked ❌ unless it says **untrackable**.
+
+### renovate-automerge:29 (679–692)
+
+Binding: Finding: EXAMPLE JSON illustrates custom manager and conditional exception, canonical :30–:33 and automerge-exception; sample patch-only automerge is not family default; inspect manager semantics rather than treating unrelated :20 ingredient tracking as duplicate.
+
+> ```json
+> "customManagers": [{
+>   "customType": "regex",
+>   "managerFilePatterns": ["/^UPSTREAM_VERSION$/"],
+>   "matchStrings": ["^(?<currentValue>.+?)\\s*$"],
+>   "depNameTemplate": "acme/foo",
+>   "datasourceTemplate": "github-tags",
+>   "extractVersionTemplate": "^v(?<version>.+)$"
+> }],
+> "packageRules": [
+>   {"matchDepNames": ["acme/foo"], "matchUpdateTypes": ["patch"], "automerge": true},
+>   {"matchDepNames": ["acme/foo"], "matchUpdateTypes": ["minor","major"], "automerge": false}
+> ]
+> ```
+
+### renovate-automerge:32 (697–698)
+
+Binding: Finding:  ingredient-tracked: dedicated bare pin whole-file match or marker on inline shared file, not blanket ban on inline pins.
+
+> - Track the pin in a dedicated bare file (`UPSTREAM_VERSION` = `1.4.2`) matched whole-file, **or** an
+>   inline value carrying a marker comment (`… # some-marker`) when it lives in a shared file.
+
+### renovate-automerge:34 (707–713)
+
+Binding: Finding:  ingredient-tracked/renovate-manager-current: custom manager tracks upstream through green-gated bump/release; adapt datasource; native github-actions manager tracks uses pins without custom manager.
+
+> **This customManager is the release trigger** — it's how the package auto-updates when upstream does:
+> Renovate bumps the pin → the green-gated build merges → the workflow cuts the release. Author it to fit how
+> upstream publishes; if no standard datasource fits (a versioned download URL, a components file), write a
+> custom regex manager + the closest datasource (`git-refs`, a `custom.regex` match) — container-tools tracks
+> a `components/*/version` file this way. **GitHub Actions pins** (`uses: …@vN`, including `shipyard/…@v1`)
+> need no custom config: Renovate's built-in github-actions manager updates them through the same green-gate +
+> patch-automerge — that's the intended auto-update for the workflow's actions.
+
+### consuming-a-mavergreen-toolchain-auto-propagation:2 (1979–1983)
+
+Binding: Finding: ingredient-tracked/toolchain-pinned: pin consumed product in tracked file with Renovate github-releases, not workflow env; recaulk manager comes from shared preset, no local duplicate.
+
+> A repo built WITH another MM product (e.g. the go126 toolchain) pins it in a **file** (not workflow env),
+> e.g. `components/golang/version`, tracked by a Renovate customManager (`github-releases` on
+> `Mavergreen/golang`). Renovate bumps the pin; the green-gated build rebuilds the product with the new
+> toolchain and automerges. A pin on `components/recaulk/version` is tracked by the shared preset; add no
+> repo-local manager. Two things to wire deliberately:
+
+### consuming-a-mavergreen-toolchain-auto-propagation:9 (2025–2043)
+
+Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-tracked: notes show each changed pin and component/key, literal/removal/patch/blob distinctions, previous tags via portable ver_cmp and trigger-derived pin list minus own-upstream; same body appcast/release, globs must match. RULING blanket ingredient-notes || true is superseded by current generator/publisher fail-closed path; preserve identities, per-key/patch/blob and portable baseline clauses. Adjudication: Ingredient identities, per-key/patch/blob changes, portable comparison and caller-derived pin ownership are retained. The older blanket || true clause is superseded by current generator/publisher fail-closed validation.
+
+> - **Say which ingredient moved.** A repackage exists to ship a new input, so its notes must name that
+>   input — "rebuilt with the current ingredients (see components/)" tells a reader nothing.
+>   `ingredient-notes.sh <prev-tag> <pin>...` renders `- **name**: old -> new` for whole-file pins,
+>   per-key bullets for `KEY=VALUE` pins (literals only — a rewritten `$(...)` is a code change, not an
+>   ingredient change — and it reports keys that were *removed*), subject + `+N/-M lines` for `*.patch`
+>   pins (a patch is baked into the product, and a byte count says nothing about one), and a size delta
+>   for other opaque blobs. A pin under `components/<name>/` is **always** prefixed with its component
+>   name (`- **golang / REF**: …`), never only when this run happens to be ambiguous: those files share
+>   one set of key names (`REPO`/`REF`/`DIGEST`/`BASE`), so a bare `REF` bullet that reads fine today is
+>   silently misattributed the day a second component moves in the same release.
+>   `previous-release-tag.sh` supplies the baseline (ordering by `lib.sh`'s `ver_cmp`, so 1.102.0 >
+>   1.98.8 and N=10 > N=9 — **not `sort -V`**, which 10.9's BSD sort does not have: with `-V` the script
+>   worked in CI and died on the platform the family targets) and
+>   `ingredient-pins.sh` the pin list — **derived from the caller's own `paths:` minus
+>   `own-upstream-paths`**, so the repackage trigger and the notes cannot drift. Append the section to the
+>   notes file and publish that ONE file as both the appcast `--notes-file` and the Release `body_path`
+>   (an empty Release body is easy to ship without noticing — tailscale did, for every release).
+>   `check-ingredient-pins.sh` in CI fails a declaration whose globs match nothing. Notes are prose:
+>   every call site uses `|| true`, but warn on stderr rather than dropping the section in silence.
+
+### consuming-a-mavergreen-toolchain-auto-propagation:10 (2044–2050)
+
+Binding: Finding: ingredients-present/ingredient-tracked: record every baked input, pin, Renovate status and bump effect; track every trackable input, explain untrackable and compensating reproducibility controls, never fragile tracker just to fill cell.
+
+> - **Track every trackable ingredient; document the ones you can't.** An ingredient with neither a
+>   Renovate customManager nor a written reason is a silent staleness hole — the product ships built from
+>   an input nobody is watching. Give each repo an `INGREDIENTS.md`: every input baked into the artifact,
+>   where it's pinned, its Renovate status, and what a bump does. Where no clean datasource exists (a
+>   rolling URL with no version, a moving `@v1` tag), say so and say what compensates — vendoring plus a
+>   hash pin keeps builds reproducible even when nothing is watching upstream. Don't invent a fragile
+>   tracker (scraping a download page for a date) just to fill a cell.
+
+### git-sources-digest-pin-don-t-tofu-and-don-t-hand-roll-the-clone:3 (2087–2088)
+
+Binding: Finding: ingredient-tracked/source-digest-pinned: Renovate git-refs/currentDigest manager moves REF and DIGEST together in pin file.
+
+> Renovate keeps `REF` + `DIGEST` in sync with a `git-refs`/`currentDigest` customManager, so a bump
+> updates both and the pin auto-advances. The pin file carries both, e.g. `components/foo/version`:
+
+### git-sources-digest-pin-don-t-tofu-and-don-t-hand-roll-the-clone:5 (2095–2100)
+
+Binding: Finding: EXAMPLE manager JSON canonical same section :3; managerFilePatterns and currentValue/currentDigest capture same pin, not unrelated section.
+
+> ```json
+> { "customType": "regex",
+>   "managerFilePatterns": ["/^components/[^/]+/version$/"],
+>   "matchStrings": ["REPO=(?<packageName>\\S+?)\\.git\\s+REF=(?<currentValue>\\S+)\\s+DIGEST=(?<currentDigest>[0-9a-f]{40})"],
+>   "datasourceTemplate": "git-refs" }
+> ```
+
+### family-conventions-checked-not-just-written-down:14 (3367–3367)
+
+Binding: Finding:  ingredient-tracked: check9 ❌ requires untrackable explanation.
+
+> | **9.** No `INGREDIENTS.md` row marked ❌ unless it says **untrackable** | An ingredient nobody tracks goes stale silently; a bare ❌ reads as an oversight rather than a decision |
+
+### new-project-checklist:9 (3778–3788)
+
+Binding: Finding:  ingredient-tracked/repackage-caller/ingredient-changes-reported/fetch-pinned: file pins + managers for baked inputs, documented untracked reason, repackage caller only if file pins; CI-only tools pinned and managed without repackage, exclude them from trigger/cache, wire pin check and notes.
+
+> 8. If the repo bakes in build ingredients (anything it's built WITH, not the upstream it ports): make
+>    each pin a **file**, give each a Renovate customManager, add the `repackage-on-ingredient-bump`
+>    caller, and record the lot in `INGREDIENTS.md` — including any ingredient you deliberately left
+>    untracked and why. No file-based ingredient pins → no caller (say that in `INGREDIENTS.md` too).
+>    A tool a build or test only installs (a test's compiler, longboat) is pinned the same way, with a
+>    Renovate manager but no repackage, and listed as CI only; check 28 fails a fetch of whatever is
+>    newest. Where a repackage trigger or a cache key watches `components/**`, exclude that pin
+>    (`'!components/longboat/**'`), or its every bump cuts a release and empties the cache (rust,
+>    2026-10-18).
+>    Wire `ingredient-notes.sh` into the notes step and `check-ingredient-pins.sh` into CI so releases
+>    state which ingredient moved.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

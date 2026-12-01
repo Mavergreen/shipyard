@@ -4,18 +4,66 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `release-notes:15` (lines 1669–1671): - **Release notes are files, not prose.** What a release says beyond the generated sections is a few small files, each one checkable fact or one checkable sentence; an agent may write them, a check that passes is the approval, and nothing i
-- `release-notes:16` (lines 1673–1681): ``` release-notes/<TAG>/ changes/<slug> one per user-visible change; <slug> is [a-z0-9-]+ and orders them by ls line 1: one sentence; no other lines rebuild OPTIONAL: present means users must rebuild something; line 1 says what requires/<sh
-- `release-notes:17` (lines 1683–1700): **Every published version has `release-notes/<TAG>/changes/<slug>`**, at least one, checked by `check-release-version.sh` in `version-check` and again in `publish-release.yml`. Only a run that publishes needs them; a feedback push does not.
-- `release-notes:18` (lines 1702–1705): **semver adds `release-notes/<TAG>/kind`**: one word, `major`, `minor` or `patch`, and the version is exactly that step from the newest semver tag. The agent writing the notes classifies from the diff since that tag: removed or changed publ
-- `release-notes:19` (lines 1707–1709): **The `next/` workflow** (the directory is named for a version that does not exist yet): write `release-notes/next/kind` (semver only), run `release-version.sh --product <short>`, rename `release-notes/next` to the tag it prints, then write
-- `release-notes:20` (lines 1711–1720): A repo that tags products separately (swift) nests the same under `release-notes/<short>/`, `notice` included, and passes `--short <short>` to `release-notes.sh`; given it, and when that directory exists, only the nested tree is read. An un
-- `release-notes:21` (lines 1722–1726): **Every sentence is checked by `check-release-sentence.sh`** (`changes/*`, `rebuild`, `notice`; its header lists every rule, one per line, and its test holds the cases, so they are not restated here), and `requires/<short>` is checked as a 
-- `release-notes:22` (lines 1728–1730): ```sh sh "$SHIPYARD_SCRIPTS/check-release-sentence.sh" release-notes/<TAG>/changes/<slug> ```
-- `release-notes:23` (lines 1732–1735): (shipyard's own notes add `--allow shipyard`). To see the whole body, render it from the repo root with tags fetched, as the release would: `sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag <TAG> --version <VERSION> --product <noun> --out "$TM
-- `release-notes:24` (lines 1737–1739): **Naming `<TAG>` before the release exists:** run `sh "$SHIPYARD_SCRIPTS/release-version.sh" --product <short>` at the commit that will be released; for `counter`, rename the directory if another release lands first. `release-notes/` is not
-- `release-notes:25` (lines 1741–1747): **Legacy `.md` prose.** A tag is *minted* when it exists locally on a commit other than `HEAD` (checkouts are fetch-depth 0; publish-release.yml mints the tag after the notes are built). A `release-notes/<TAG>.md` for a tag not minted is re
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### versioning:2 (782–792)
+
+Binding: Finding:  version-scheme: exactly one declared scheme per product and optional upstream file; version-derived: release-version once then distribute same result; version-linux-gate: Ubuntu version-check before macOS/publish, same mode, second check before upload; notes-required on publishing, no tag trigger.
+
+> **Each product declares exactly one scheme, and its version is derived, never chosen.** INGREDIENTS.md's
+> `## Versioning` holds `- <scheme>`, or `- <short>: <scheme>` per product when products version
+> separately (golang's lines); `port` and `counter` may name their upstream file (`- <short>: port <file>`).
+> `sh "$SHIPYARD_SCRIPTS/release-version.sh" --product <short> --mode "$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")"`
+> is the only source of a release's version: `release.yml` calls it once and passes the result to every
+> job. Two gates run `check-release-version.sh`, with the same `--mode`: `version-check`, an ubuntu
+> job that every macOS job and the publish job `needs:`, and `publish-release.yml` before any upload.
+> Each refuses a version that differs from the derived one, naming the mode it derived under and the
+> `--mode` to pass when the other mode derives the version given; a publishing run is also refused
+> without committed notes (see "Release notes"). A version chosen by hand, a check that runs only on
+> macOS, and a pushed tag as a trigger are what this forbids.
+
+### publishing-a-release:4 (1506–1507)
+
+Binding: Finding: version-rechecked/notes-required: publisher rederives version at target commit and rejects mismatch or missing committed notes before upload.
+
+>   `publish-release.yml` re-derives the version at the commit it publishes and refuses a mismatch, or a
+>   version with no committed notes, before any upload.
+
+### publishing-a-release:8 (1537–1541)
+
+Binding: Finding: release-assets-complete/notes-required: artifact contains assets and nonempty RELEASE_NOTES.md; shared publisher regenerates SHA256SUMS and uses notes as release body.
+
+> - Put the assets **and** `RELEASE_NOTES.md` in that artifact. The workflow regenerates `SHA256SUMS`
+>   (so drop any local `shasum` step), uses the notes as the Release body, and **fails if the notes are
+>   missing or empty**. An empty body is not a degraded release, it is the defect this removes: tailscale
+>   shipped one on every release — including hand-tagged ones that had a committed notes file — and
+>   swift-runtime set no body at all, because that wiring was per-repo.
+
+### release-notes:17 (1683–1700)
+
+Binding: Finding: notes-required/pins-only-notes: every publishing tag needs changes except actual pins-only (no own code, at least one tracked pin moved and generated notes explain it); precise path classes, port upstream distinction, action uses ref-only lines, non-ref workflow changes require notes, explicit pin deviations and revisit triggers.
+
+>   **Every published version has `release-notes/<TAG>/changes/<slug>`**, at least one, checked by
+>   `check-release-version.sh` in `version-check` and again in `publish-release.yml`. Only a run that
+>   publishes needs them; a feedback push does not. The one exception is a **pins-only release**: since
+>   the last release tag no own code changed (`own-code-pathspecs.sh`'s list, with the declared upstream
+>   file excluded), at least one pin did (for `port`, `UPSTREAM_VERSION` and the declared upstream file;
+>   `components/*/version`, `ingredients/**`, a declared-state file, an ingredient pin, a
+>   `- pin:<glob>: <reason>` file, an action's ref), and the generated notes say what moved
+>   (`### Build ingredients`, `### Pinned actions` or `- New upstream: `). `release-notes.sh` writes
+>   `### Build ingredients` for every such pin but an upstream, with or without a repackage caller, so
+>   `version-check` and the publish gate agree. A repo declares pins outside that list under
+>   `## Conformance deviations` as `- pin:<glob>: <reason>` (shipyard: `scripts/*.pin`). Outside `port`,
+>   `UPSTREAM_VERSION` is no pin: a `counter`'s line moves by a committed edit with notes. An action's
+>   ref is a step's or job's `uses: OWNER/REPO[/PATH]@REF` line under `.github/` whose `@REF` changed,
+>   with at most its trailing `# VERSION` comment beside it; any other change under `.github/` needs
+>   committed notes. A Renovate upstream bump, an ingredient's `.N+1` and an action's ref bump are this
+>   case, covered by the generated notes. Committed notes are required whenever own code or packaging
+>   changed. Revisit if generated notes mislead about what changed, or a ref bump that changes behaviour
+>   users notice ships with no committed note.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

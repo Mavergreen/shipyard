@@ -4,40 +4,76 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `release-workflow:1` (lines 1005–1005): ## Release workflow
-- `release-workflow:2` (lines 1007–1007): Two release models — **pick by how you publish**:
-- `release-workflow:3` (lines 1009–1011): - **Auto-cut on main** — a push to `main` whose upstream has no release yet cuts `<upstream>-mavericks.1` by itself. The publish decision lives in the build job (`steps.ver.outputs.release`). Use this when Renovate merging the bump should *
-- `release-workflow:4` (lines 1012–1014): - **Deliberate publish** — build and gate on every push/PR, but publish only from an explicit `workflow_dispatch`. Use this when a human decides when to cut, or the build is too heavy or too risky to release unattended.
-- `release-workflow:5` (lines 1016–1018): **Which repo is which** (checked 2026-09-22; a repo's `release.yml` **`ver`/version step is the authority, not its header comment** — a header can drift out of sync with what the step actually does, as clang's did):
-- `release-workflow:6` (lines 1020–1020): | auto-cut on a push to `main` | publishes only from a dispatch (or a legacy tag trigger) |
-- `release-workflow:7` (lines 1021–1021): |---|---|
-- `release-workflow:8` (lines 1022–1022): | golang, openssh, 1password, signal-desktop, swift, ed25519, clang, ca-certs | macho-tools, container-tools, tailscale, porthole, magic-trackpad2, recaulk |
-- `release-workflow:9` (lines 1024–1028): tailscale's `release.yml` has no `push: branches:[main]` trigger at all — only tags and `workflow_dispatch` — but a push to its `main` that moves `components/**` is still a release: `release-on-bump.yml` dispatches it with `upstream_release
-- `release-workflow:10` (lines 1030–1031): If you cannot say from memory which column a repo is in, read its `release.yml` `ver`/version step before you push to its `main` — in the left column, that push is a release.
-- `release-workflow:11` (lines 1033–1033): **Shared shape (both models):**
-- `release-workflow:12` (lines 1035–1040): - Three entry points: `push: branches:[main]`, `pull_request: branches:[main]` (the automerge gate), `workflow_dispatch` with a `local_release` boolean (repackage escape hatch). **A new repo adds no `tags:` trigger** — tags are retired as a
-- `release-workflow:13` (lines 1041–1041): - `checkout` with `fetch-depth: 0` (version.sh counts tags).
-- `release-workflow:14` (lines 1042–1044): - A **`ver` step** (id `ver`) runs `version.sh auto|local`, then **forces `rel=no` unless this run is a push to `refs/heads/main` or an explicit `workflow_dispatch`** (so PRs and non-main-branch pushes never publish); writes `VERSION`; sets
-- `release-workflow:15` (lines 1045–1047): - **`gh release create "$TAG" dist/* …` mints the tag itself** — no `git tag`/push, **no PAT**. A `GITHUB_TOKEN`-created tag can't retrigger the workflow, so no second-hop/loop. (Don't reach for `softprops/action-gh-release` + a PAT; `gh re
-- `release-workflow:16` (lines 1048–1051): - **`concurrency` — a run that can publish is alone in its group and is cancelled by nothing.** Only a `pull_request` supersedes, keyed per ref so a force-push replaces its own predecessor. Everything else — a branch push, a `*-mavericks.*`
-- `release-workflow:17` (lines 1052–1057): ```yaml concurrency: group: >- release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }} cancel-in-progress: ${{ github.event_name == 'pull_request' }} ```
-- `release-workflow:18` (lines 1058–1064): **`cancel-in-progress: false` was never the protection it looked like.** It protects the run that is EXECUTING and not one that is QUEUED: GitHub keeps only the newest pending run per group and cancels the rest. So the old shape — one share
-- `release-workflow:19` (lines 1065–1069): - **Nothing replaced that lock, and nothing needed to.** Two dispatches can now compute the same `-mavericks.(N+1)`; both build, and shipyard's `publish-release.yml` refuses the loser at publish time with a message naming the tag. A wasted 
-- `release-workflow:20` (lines 1070–1078): - **Why branch pushes do not supersede, even though superseding would be cheaper.** In every repo in the table's left column (and tailscale, via its bump dispatchers) a push to `main` can publish. Concurrency is resolved when a run is queue
-- `release-workflow:21` (lines 1079–1080): - Sign/appcast and publish steps gate on `steps.ver.outputs.release == 'yes'`. Fork PRs never touch `SPARKLE_PRIVATE_KEY` (they resolve `release=no`).
-- `release-workflow:22` (lines 1081–1082): - Build jobs run on Linux (`ubuntu-latest`); a macOS job (below) uses `macos-26` (fallback `macos-15`); `actions/*@v7` on new repos.
-- `common-mistakes:1` (lines 3919–3919): ## Common mistakes
-- `common-mistakes:2` (lines 3921–3922): - Telling the maintainer to add `SPARKLE_PRIVATE_KEY` or `MAVERICKS_VM_KEY` to a repo → they are org secrets every public repo already has; a repo-level copy would shadow the org's.
-- `common-mistakes:3` (lines 3923–3923): - Hardcoding the upstream version in a test → self-blocks the next Renovate automerge.
-- `common-mistakes:4` (lines 3924–3925): - `ignoreTests: false` (default) but no PR check → automerge **stalls forever**. Add the `pull_request` gate or set `ignoreTests: true`.
-- `common-mistakes:5` (lines 3926–3926): - Auto-cutting on main with `cancel-in-progress: true` → a rapid second push cancels the release mid-flight.
-- `common-mistakes:6` (lines 3927–3929): - Copying an older repo's **shared-group** `concurrency:` block → a queued publishing run is evicted by the next arrival and its release silently never happens: no tag, nothing red. Key the group on `github.run_id` so a run that can publish
-- `common-mistakes:7` (lines 3930–3930): - Adding a PR trigger without the `rel=no unless main` guard → a PR build tries to publish.
-- `common-mistakes:8` (lines 3931–3931): - Committing `VERSION`, or building assuming it exists → it's gitignored/workflow-written.
-- `common-mistakes:9` (lines 3932–3932): - Reaching for a PAT to create the release tag → `gh release create` mints it under `GITHUB_TOKEN`.
-- `common-mistakes:10` (lines 3933–3937): - Pushing a workflow change to a product while one of its release runs is in flight → that run's publish fails `403 Resource not accessible by integration` creating the release. `GITHUB_TOKEN` may not create a tag on a commit whose `.github
-- `common-mistakes:11` (lines 3938–3938): - Vendoring shipyard or pinning its action to a SHA → consume `@v1` via the install action.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### release-workflow:3 (1009–1011)
+
+Binding: Finding:  release-model-declared/publish-eligible: auto-cut on main new upstream with build-derived decision, when Renovate merge itself should release.
+
+> - **Auto-cut on main** — a push to `main` whose upstream has no release yet cuts
+>   `<upstream>-mavericks.1` by itself. The publish decision lives in the build job
+>   (`steps.ver.outputs.release`). Use this when Renovate merging the bump should *itself* release.
+
+### release-workflow:14 (1042–1044)
+
+Binding: Finding:  publish-eligible/version-mode-shared: version step computes version and rel; force rel=no except main push or explicit dispatch, output full/tag/release; reconcile later release-version shared derivation.
+
+> - A **`ver` step** (id `ver`) runs `version.sh auto|local`, then **forces `rel=no` unless this run is a
+>   push to `refs/heads/main` or an explicit `workflow_dispatch`** (so PRs and non-main-branch pushes never
+>   publish); writes `VERSION`; sets outputs `full`/`tag`/`release`.
+
+### release-workflow:21 (1079–1080)
+
+Binding: Finding:  publish-eligible/signing-no-key-exposure: sign/appcast and publish only when release=yes, fork PR resolves no and cannot access private signing key.
+
+> - Sign/appcast and publish steps gate on `steps.ver.outputs.release == 'yes'`. Fork PRs never touch
+>   `SPARKLE_PRIVATE_KEY` (they resolve `release=no`).
+
+### skip-a-build-of-a-tree-that-is-already-green:3 (1321–1340)
+
+Binding: Finding: EXAMPLE YAML canonical skip-a-build-of-a-tree-that-is-already-green:2; checkout/install/publish decision precede action, read permissions and exact jobs, build guarded by reuse.
+
+> ```yaml
+>   version:
+>     permissions: { contents: read, actions: read }
+>     outputs:
+>       reuse: ${{ steps.same-tree.outputs.reuse }}
+>     steps:
+>       - uses: actions/checkout@v7
+>       - uses: Mavergreen/shipyard/.github/actions/install@v1
+>       # ... the step with id: ver that sets outputs.publish (true/false or yes/no) ...
+>       - id: same-tree
+>         uses: Mavergreen/shipyard/.github/actions/same-tree@v1
+>         with:
+>           publish: ${{ steps.ver.outputs.publish }}
+>           require-jobs: |
+>             build-cross
+>             build (x86_64)
+>   build:
+>     needs: version
+>     if: ${{ needs.version.outputs.reuse == '' }}
+> ```
+
+### a-release-is-a-declared-state-not-an-event:7 (1461–1467)
+
+Binding: Finding: publish-eligible/release-wire-migration: automatic publishing main only, human dispatch any ref; wire format bump recomputes and rerecords tag digests, never republish; unreadable marker blocks until migration.
+
+> - **Two rules an implementer otherwise gets wrong.** An automatic publish also requires
+>   `refs/heads/main` — the digest says whether a state *should* be released, not whether it is
+>   *declared*; a `workflow_dispatch` may target any ref, because a human choosing one IS the
+>   declaration. And the rendering is a **wire format**: changing it invalidates every recorded digest,
+>   so a format bump means recompute, never republish — recompute each affected release's digest with
+>   `--ref <tag>` and re-record it. Until then `release-needed.sh` refuses to publish rather than read
+>   an unreadable marker as an absent one.
+
+### common-mistakes:7 (3930–3930)
+
+Binding: PR builds resolve release=no and do not publish.
+
+> - Adding a PR trigger without the `rel=no unless main` guard → a PR build tries to publish.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

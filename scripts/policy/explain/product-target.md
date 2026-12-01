@@ -4,10 +4,20 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: decision.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `preamble:1` (lines 1–4): --- name: mavergreen-conventions description: Use when creating or modifying a Mavergreen project — its release workflow, Renovate/automerge config, versioning, shipyard usage, or Sparkle updater — when deciding whether a deviation from the
-- `mavergreen-project-conventions:1` (lines 6–6): # Mavergreen project conventions
-- `mavergreen-project-conventions:2` (lines 8–12): Mavergreen repos (`github.com/Mavergreen/*`, checked out as `mavergreen-*`) each build one upstream thing into a **Mac OS X 10.9 (Mavericks)**-compatible `.pkg` with a **Sparkle** auto-updater, on a Linux or modern-Mac runner, with **no 10.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### mavergreen-project-conventions:2 (8–12)
+
+Binding: One upstream becomes a 10.9-compatible package with Sparkle through the shared helper/release shape. Linux or modern-Mac CI builds exclude a 10.9 build runner; local developer builds remain first-class.
+
+> Mavergreen repos (`github.com/Mavergreen/*`, checked out as `mavergreen-*`) each build one upstream thing into a **Mac OS X 10.9
+> (Mavericks)**-compatible `.pkg` with a **Sparkle** auto-updater, on a Linux or modern-Mac runner,
+> with **no 10.9 build runner anywhere**. They share a CMake/Renovate helper (`Mavergreen/shipyard`)
+> and a common release/versioning shape. This skill is the family's conventions plus the judgment calls
+> that copying one repo can't teach.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

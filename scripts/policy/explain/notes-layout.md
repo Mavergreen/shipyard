@@ -4,18 +4,81 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `release-notes:15` (lines 1669–1671): - **Release notes are files, not prose.** What a release says beyond the generated sections is a few small files, each one checkable fact or one checkable sentence; an agent may write them, a check that passes is the approval, and nothing i
-- `release-notes:16` (lines 1673–1681): ``` release-notes/<TAG>/ changes/<slug> one per user-visible change; <slug> is [a-z0-9-]+ and orders them by ls line 1: one sentence; no other lines rebuild OPTIONAL: present means users must rebuild something; line 1 says what requires/<sh
-- `release-notes:17` (lines 1683–1700): **Every published version has `release-notes/<TAG>/changes/<slug>`**, at least one, checked by `check-release-version.sh` in `version-check` and again in `publish-release.yml`. Only a run that publishes needs them; a feedback push does not.
-- `release-notes:18` (lines 1702–1705): **semver adds `release-notes/<TAG>/kind`**: one word, `major`, `minor` or `patch`, and the version is exactly that step from the newest semver tag. The agent writing the notes classifies from the diff since that tag: removed or changed publ
-- `release-notes:19` (lines 1707–1709): **The `next/` workflow** (the directory is named for a version that does not exist yet): write `release-notes/next/kind` (semver only), run `release-version.sh --product <short>`, rename `release-notes/next` to the tag it prints, then write
-- `release-notes:20` (lines 1711–1720): A repo that tags products separately (swift) nests the same under `release-notes/<short>/`, `notice` included, and passes `--short <short>` to `release-notes.sh`; given it, and when that directory exists, only the nested tree is read. An un
-- `release-notes:21` (lines 1722–1726): **Every sentence is checked by `check-release-sentence.sh`** (`changes/*`, `rebuild`, `notice`; its header lists every rule, one per line, and its test holds the cases, so they are not restated here), and `requires/<short>` is checked as a 
-- `release-notes:22` (lines 1728–1730): ```sh sh "$SHIPYARD_SCRIPTS/check-release-sentence.sh" release-notes/<TAG>/changes/<slug> ```
-- `release-notes:23` (lines 1732–1735): (shipyard's own notes add `--allow shipyard`). To see the whole body, render it from the repo root with tags fetched, as the release would: `sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag <TAG> --version <VERSION> --product <noun> --out "$TM
-- `release-notes:24` (lines 1737–1739): **Naming `<TAG>` before the release exists:** run `sh "$SHIPYARD_SCRIPTS/release-version.sh" --product <short>` at the commit that will be released; for `counter`, rename the directory if another release lands first. `release-notes/` is not
-- `release-notes:25` (lines 1741–1747): **Legacy `.md` prose.** A tag is *minted* when it exists locally on a commit other than `HEAD` (checkouts are fetch-depth 0; publish-release.yml mints the tag after the notes are built). A `release-notes/<TAG>.md` for a tag not minted is re
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### release-notes:16 (1673–1681)
+
+Binding: Finding: notes-layout/notes-sentence: changes slug grammar and one sentence/line, optional rebuild/registered requires, standing notice; fenced layout is actionable schema, not generic duplicate.
+
+>   ```
+>   release-notes/<TAG>/
+>     changes/<slug>      one per user-visible change; <slug> is [a-z0-9-]+ and orders them by ls
+>                         line 1: one sentence; no other lines
+>     rebuild             OPTIONAL: present means users must rebuild something; line 1 says what
+>     requires/<short>    OPTIONAL: a dependency newly required or raised; <short> is a registered
+>                         product short name; line 1 is its minimum version
+>   release-notes/notice  OPTIONAL, standing: line 1 opens every release's footer
+>   ```
+
+### release-notes:20 (1711–1720)
+
+Binding: Finding: notes-layout/notes-only-declared: separately versioned product nests and --short, ignore outer tree when nest exists; refuse unknown entries and unmatched future tag dirs except existing tags/registered nests; retain planned .mavergreen migration and derived requires/notice destinations.
+
+>   A repo that tags products separately (swift) nests the same under `release-notes/<short>/`, `notice`
+>   included, and passes `--short <short>` to `release-notes.sh`; given it, and when that directory
+>   exists, only the nested tree is read. An unknown entry in `release-notes/<TAG>/` fails the release,
+>   naming it; nothing else from the directory reaches the body. A directory beside it named for any
+>   other tag fails a new release too, naming the tag it expected: only `<TAG>`, an existing tag's
+>   directory, or a registered product's nest may sit there (a minted tag's regeneration leaves notes
+>   staged for a later release alone). At the flag day the tree moves under
+>   `.mavergreen/`: `changes/` and `rebuild` to `.mavergreen/release-notes/<TAG>/`, `requires/` is derived
+>   from `products/<short>/requires/<dep>/min` changing since the previous tag, and `notice` becomes
+>   `products/<short>/notice`.
+
+### release-notes:48 (1896–1908)
+
+Binding: Finding: notes-generator-only/notes-layout/artifact-coherent: three independent layers check generator wiring, publisher body shape, and shipped appcast/body equality; none substitutes for another.
+
+> - **Three enforcement layers, because each catches what the others structurally cannot.** The **gate**
+>   (`check-family-conventions.sh` check 14, on every PR) asks whether a repo's `release.yml` actually
+>   calls `release-notes.sh` — wiring, checked before anything ships, where a human can still fix it
+>   cheaply. The **publisher** (`check-release-notes.sh`, run from `publish-release.yml` at release time)
+>   asks whether the body about to be published has the family shape, which the gate cannot see: a
+>   workflow can be correctly wired and still hand the generator arguments that yield a malformed body.
+>   The **conformance** check (`check-artifact-conformance.sh`'s `notes` check, at package time, see
+>   "Artifact conformance" below) asks whether the Sparkle appcast's `<description>` and the GitHub
+>   Release body actually agree, which neither the gate nor the publisher can see, since both run before
+>   the appcast exists. Passing any two of these leaves a real gap: it is exactly how six products used
+>   to publish "Automated release for Mac OS X 10.9 (Mavericks)." as their entire notes, tailscale shipped
+>   an empty body, and a 10.9 user's update dialog could quietly show different words than the Release
+>   page. Each layer sits at the one point in the pipeline where its failure is visible.
+
+### release-notes:49 (1909–1917)
+
+Binding: Finding: notes-fail-closed/notes-layout: title exact version after safe leading-v stripping, What changed, nonempty sections/body; generator and publisher run checker with no swallowed status or set +e.
+
+> - **`check-release-notes.sh <file> <version>`** is the publisher's shape check: a title naming this
+>   exact version, a `### What changed`, no empty section, a non-empty body. **A leading `v` is not part
+>   of the version** — shipyard tags `v1.0.209` but its generated title reads `## Shipyard 1.0.209` — so
+>   the check strips a leading `v` before comparing (guarded against the degenerate case where the
+>   version literally IS `v`, where stripping would leave an empty string that glob-matches anything).
+>   The generator self-checks what it just wrote with it, and `publish-release.yml` calls it again at
+>   release time — checked structurally (the call carries no `||`/`&&`/`;`/pipe fallback and no `set +e`
+>   precedes it), not by grepping for a token list, so `|| true`, `|| exit 0`, or wrapping the call in
+>   `set +e` are all caught the same as an outright missing call.
+
+### consolidation-backlog:12 (3899–3903)
+
+Binding: Finding:  notes-generator-only/notes-layout/artifact-coherent: completed three independent release-note layers, retain wiring/body/appcast agreement.
+
+> - [x] **The three enforcement layers** — gate (`check-family-conventions.sh` check 14: does a repo's
+>       PR actually wire `release-notes.sh`), publisher (`check-release-notes.sh` inside
+>       `publish-release.yml`: does the body about to publish have the family shape), conformance
+>       (`check-artifact-conformance.sh`'s `notes` check: does the appcast agree with the body) — done
+>       2026-09-12. See Release notes, "Three enforcement layers", above
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

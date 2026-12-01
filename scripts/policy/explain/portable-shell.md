@@ -4,17 +4,58 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-shell-portability.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `the-build-must-also-run-natively-on-10-9:1` (lines 359–359): ## The build must also run natively ON 10.9
-- `the-build-must-also-run-natively-on-10-9:2` (lines 361–364): CI and day-to-day development happen on modern macOS, but a Mavergreen product's build must generally still work **natively on a real Mavericks box**, with occasional deliberate exceptions. That is not sentiment: a 10.9 build is the check t
-- `the-build-must-also-run-natively-on-10-9:3` (lines 366–367): Practically, for anything a **native 10.9 build executes** — `versions.sh`, `version.sh`, the `build/*.sh` chain, packaging:
-- `the-build-must-also-run-natively-on-10-9:4` (lines 369–369): - **POSIX `/bin/sh` only.** No bashisms; 10.9's `/bin/sh` is old.
-- `the-build-must-also-run-natively-on-10-9:5` (lines 370–373): - **Assume 10.9-vintage tools.** 10.9's `patch` is GNU patch 2.5.8 (a modern Mac's is BSD patch 2.0): both have `-F` fuzz and neither has `--merge`, and both leave a `.orig` beside a file a hunk reached at an offset unless given `-V none`. 
-- `the-build-must-also-run-natively-on-10-9:6` (lines 374–374): - **No `python3`.** 10.9 ships Python 2 only.
-- `the-build-must-also-run-natively-on-10-9:7` (lines 375–382): - **No git, and none of Xcode's tools, unless the Command Line Tools are installed.** 10.9's own `/usr/bin/git`, `otool`, `lipo`, `nm`, `strings`, `ar`, `libtool`, `ranlib`, `install_name_tool`, `make` and `clang` are stubs that need them (
-- `the-build-must-also-run-natively-on-10-9:8` (lines 383–383): - Otherwise prefer plain shell over anything that arrived with Homebrew.
-- `the-build-must-also-run-natively-on-10-9:9` (lines 385–387): Scripts that only ever run **in CI** (the conventions gate, release-notes generation, the publish path) may use `python3`, `sort -V`, and modern tools freely — but say so, so the next person knows which side of the line a script is on. When
-- `family-conventions-checked-not-just-written-down:24` (lines 3377–3377): | **10.** No shell construct the 10.9 base system lacks, and no `( … )` subshell whose status nothing reads, in tracked scripts and in the guest steps' `run:`/`prepare:` text (`check-shell-portability.sh`; see "A subshell's failure must be 
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### the-build-must-also-run-natively-on-10-9:4 (369–369)
+
+Binding: Finding:  portable-shell: native-executed scripts POSIX /bin/sh, no bashisms.
+
+> - **POSIX `/bin/sh` only.** No bashisms; 10.9's `/bin/sh` is old.
+
+### the-build-must-also-run-natively-on-10-9:5 (370–373)
+
+Binding: Finding:  portable-shell: use 10.9/BSD-compatible tools; patch 2.5.8/BSD 2.0 no --merge, -V none prevents .orig, no sort -V assumption.
+
+> - **Assume 10.9-vintage tools.** 10.9's `patch` is GNU patch 2.5.8 (a modern Mac's is BSD patch 2.0):
+>   both have `-F` fuzz and neither has `--merge`, and both leave a `.orig` beside a file a hunk reached
+>   at an offset unless given `-V none`. Do not assume GNU behaviour from coreutils flags — `sort -V` in
+>   particular is not something to rely on there.
+
+### the-build-must-also-run-natively-on-10-9:9 (385–387)
+
+Binding: Finding:  host-guard-explicit: mark CI-only modern-tool scripts; portable-shell/no-python-native apply to scripts shared with native 10.9. CI-only scope permits modern tools.
+
+> Scripts that only ever run **in CI** (the conventions gate, release-notes generation, the publish path)
+> may use `python3`, `sort -V`, and modern tools freely — but say so, so the next person knows which side
+> of the line a script is on. When a script must work in both places, the 10.9 constraint wins.
+
+### a-new-upstream-links-upstream-s-own-notes:10 (1966–1971)
+
+Binding: Finding: hook-fixture-tested/portable-shell: dynamic hook 10.9-safe sh, test real-page fixture not network; when exact entry absent or network down provide less specific working URL and stderr reason; reconcile with broken-hook fatal rule.
+
+> - **A script, not a URL template, because some upstreams cannot be addressed by version.** Tailscale's
+>   changelog is anchored by *date* (`#2026-08-19-client`), so its hook fetches the page, finds the
+>   client entry titled exactly `Tailscale v<version>`, and links that anchor. A hook like that: stays
+>   10.9-safe sh (BWK awk — it runs wherever notes are generated); is tested against a **fixture** of the
+>   real page, not the network; and when it cannot find the specific entry (no entry for that release,
+>   page unreachable) prints a less specific but working URL and says why on stderr.
+
+### the-helper-mavergreen:2 (2939–2941)
+
+Binding: Finding:  helper-root-safe/portable-shell: POSIX 10.9-safe commands take --root default /, installer passes target; nonboot root never launchctl, forget only target receipts.
+
+> POSIX `sh`, 10.9-safe. Every command takes `--root <volume>` (default `/`), and the install scripts
+> pass Installer's target volume rather than assuming `/`; with any other root it never runs
+> `launchctl`, and it forgets receipts on that volume only.
+
+### family-conventions-checked-not-just-written-down:24 (3377–3377)
+
+Binding: Finding:  portable-shell/subshell-status-read: check10 rejects unsupported 10.9 shell constructs and unread subshell statuses in tracked scripts and guest run/prepare.
+
+> | **10.** No shell construct the 10.9 base system lacks, and no `( … )` subshell whose status nothing reads, in tracked scripts and in the guest steps' `run:`/`prepare:` text (`check-shell-portability.sh`; see "A subshell's failure must be read") | These are invisible to CI by construction: they work on the runner and fail on the platform every repo here targets, so the machine that would catch them is the one machine CI never uses. shipyard shipped two (`sort -V`, a bare `mktemp -d`) and reached all seven repos through `@v1` before anyone noticed — one of them turning release notes silently empty rather than erroring |
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

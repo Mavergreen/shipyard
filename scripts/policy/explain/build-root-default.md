@@ -4,21 +4,49 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/shipyard-launcher.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `build-out-of-the-source-tree-onto-fast-local-storage:14` (lines 430–438): - **`shipyard-cmake`, `shipyard-ctest`, `shipyard-cpack` and `build_universal.sh` default an unset or empty `MAVERICKS_BUILD_ROOT` to `$TMPDIR/mm-build`** (`/tmp` when `TMPDIR` is unset; GitHub's Linux runners leave it unset, so `install@v1
-- `build-out-of-the-source-tree-onto-fast-local-storage:15` (lines 439–442): - **The old preset names are gone, with no stand-ins.** A consumer still inheriting a preset shipyard removed on 2026-11-25 (`mavericks-native`, `mavericks-cross`) gets CMake's own "Could not find inherited preset" error; inherit `mavericks
-- `build-out-of-the-source-tree-onto-fast-local-storage:16` (lines 443–443): - **What else the unified toolchains removed or renamed (2026-11-25):**
-- `build-out-of-the-source-tree-onto-fast-local-storage:17` (lines 444–444): - `mavericks_require_expected_mode()` is removed. CMake stops with "Unknown CMake command"; delete the call.
-- `build-out-of-the-source-tree-onto-fast-local-storage:18` (lines 445–445): - `MAVERICKS_EXPECTED_MODE` is gone, as above; delete it.
-- `build-out-of-the-source-tree-onto-fast-local-storage:19` (lines 446–448): - The build mode's values are renamed: `native` is now `mavericks`, and `cross` is now `modern` (`mavericks_build_mode`, `MAVERICKS_MODE`, `mavericks_mode.sh`). A comparison against an old value fails nothing by itself; it is simply false e
-- `build-out-of-the-source-tree-onto-fast-local-storage:20` (lines 449–450): - The presets `mavericks-native` and `mavericks-cross` are now `mavericks-x86_64` and, for an arm64 build, `macos-arm64`.
-- `build-out-of-the-source-tree-onto-fast-local-storage:21` (lines 452–452): Conventions check 41 refuses each of these by name.
-- `build-out-of-the-source-tree-onto-fast-local-storage:22` (lines 453–454): - **A script-driven repo (no CMake presets) reads `$MAVERICKS_BUILD_ROOT` from the environment directly**, with the same `${TMPDIR}/mm-build` fallback if it is unset.
-- `build-out-of-the-source-tree-onto-fast-local-storage:23` (lines 455–456): - **To move the build, export `MAVERICKS_BUILD_ROOT`, or repoint it in a gitignored `CMakeUserPresets.json`** that inherits and sets the variable:
-- `build-out-of-the-source-tree-onto-fast-local-storage:24` (lines 457–462): ```json {"version": 6, "configurePresets": [ {"name": "x86_64-local", "inherits": "x86_64", "environment": {"MAVERICKS_BUILD_ROOT": "/private/tmp/build/$env{USER}"}}]} ```
-- `build-out-of-the-source-tree-onto-fast-local-storage:25` (lines 463–464): Preset names must be unique across both files, so a local preset takes a new name rather than shadowing the shared one.
-- `build-out-of-the-source-tree-onto-fast-local-storage:26` (lines 465–469): - **Do not "fix" this with a symlink** at `${sourceDir}/build-x86_64`. It works — CMake writes through it and the objects land locally — but a `.gitignore` entry written as `build-x86_64/` (with the trailing slash) matches a DIRECTORY and N
-- `build-out-of-the-source-tree-onto-fast-local-storage:27` (lines 470–474): - **`scripts/assert-tree-clean.sh` is what actually enforces this**, not the presets themselves. It asks only what the source tree looks like before and after a build — never how the build was run — so it holds for CMake, make, a shell scri
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### build-out-of-the-source-tree-onto-fast-local-storage:14 (430–438)
+
+Binding: Finding:  build-root-default: launchers/build_universal default empty or unset root to TMPDIR/mm-build, TMPDIR falls back /tmp; Linux install exports RUNNER_TEMP or /tmp; exported root wins, bare cmake needs exported root or launcher. NEW unset-root-refusal for toolchain failure rather than root-directory build.
+
+> - **`shipyard-cmake`, `shipyard-ctest`, `shipyard-cpack` and `build_universal.sh` default an unset or
+>   empty `MAVERICKS_BUILD_ROOT` to `$TMPDIR/mm-build`** (`/tmp` when `TMPDIR` is unset; GitHub's
+>   Linux runners leave it unset, so `install@v1` exports `TMPDIR` as `$RUNNER_TEMP` or `/tmp` there). An exported
+>   value wins. A bare `cmake --preset` with it unset puts `binaryDir` at `/<checkout>-x86_64`, and CMake
+>   creates that directory before the toolchain file runs. As a non-root user, CMake fails first ("Unable
+>   to (re)create the private pkgRedirects directory: /<checkout>-x86_64/..."). As root, the directory is
+>   created at `/` and the toolchain then refuses: `MAVERICKS_BUILD_ROOT is unset: set it, or configure
+>   through shipyard-cmake`. Either way, export `MAVERICKS_BUILD_ROOT` or use `shipyard-cmake`. Presets
+>   cannot express a default, so the launchers are the entry point that works everywhere.
+
+### build-out-of-the-source-tree-onto-fast-local-storage:22 (453–454)
+
+Binding: Finding:  build-root-default: non-CMake scripts read exported root, same TMPDIR/mm-build fallback.
+
+> - **A script-driven repo (no CMake presets) reads `$MAVERICKS_BUILD_ROOT` from the
+>   environment directly**, with the same `${TMPDIR}/mm-build` fallback if it is unset.
+
+### arm64-is-built-on-linux:2 (1247–1259)
+
+Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named blocker for Mac runner; preset/build_universal/cargo entries; merge requires both arch, equal non-Mach-O and new out; Rust target-scoped variables no global SDKROOT, fail missing aarch64 stdlib (currently unproven); build-root-default for unset root and launcher.
+
+> **An arm64 slice is built on Linux, never on a macOS runner without a named blocker.** Three entries
+> produce it; on Linux all use clang22 and `ld64.lld` against the pinned 11.3 SDK at deployment target 11.0 (on a modern Mac the `macos-arm64` preset uses Apple clang):
+> the hidden `macos-arm64` preset (a product's preset inherits it as `arm64`, binary directory
+> `$env{MAVERICKS_BUILD_ROOT}/${sourceDirName}-arm64`), `scripts/build_universal.sh --source DIR --out DIR
+> [--x86_64-preset NAME] [--arm64-preset NAME]` (each arch built with its preset, merged by
+> `lipo-merge-tree.sh --require-archs "x86_64 arm64"`; it refuses a non-Mach-O file that differs between
+> the arches and an existing `--out`), and `cargo-env.sh --arch arm64` (target-scoped `aarch64_apple_darwin`
+> variables, the 11.3 SDK, `MACOSX_DEPLOYMENT_TARGET=11.0`, `CARGO_BUILD_TARGET`, never a global
+> `SDKROOT`; it refuses a rust with no `lib/rustlib/aarch64-apple-darwin`). Rust arm64 waits on rust
+> shipping the aarch64 standard library: the released pin has none, so that path is unproven end to end.
+> A bare `cmake --preset` with `MAVERICKS_BUILD_ROOT` unset fails: as non-root, CMake cannot create
+> `/<checkout>-<arch>`; as root, the toolchain refuses after CMake creates it. `shipyard-cmake` is the entry
+> point that works everywhere (see "Build OUT of the source tree").
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

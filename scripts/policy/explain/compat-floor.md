@@ -4,15 +4,41 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:1` (lines 476–476): ## Build equivalence: a 10.9 build ≡ a build elsewhere (core invariant)
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:2` (lines 478–480): The product must run on **10.9**, but **there is no 10.9 build runner in CI** — every project builds on Linux or a modern Mac. So each project MUST establish that that build equals one made on 10.9, via shipyard's facilities rather than tru
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:3` (lines 482–485): - Build through the same preset (`mavericks-x86_64`) on every host, so a 10.9 build and a build elsewhere are one recipe against the same pinned 10.9 SDK and floor — not two divergent paths. `mavericks_build_mode` tells a script which host 
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:4` (lines 486–488): - **Gate on the compat guard** (`mavericks_assert_binary_compatible`): fail the build if any shipped binary declares a floor above 10.9 or links a symbol 10.9 lacks. This is the in-CI equivalence proof — every project needs it (or an equiva
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:5` (lines 489–512): - **Objective-C sends are measured, not listed (opt-in until every product is measured).** By default the guard's Objective-C check is a short selector list (`labelColor` and friends): it catches only what it names, and Codex 0.165.0 aborte
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:6` (lines 513–522): - **`MAVERICKS_REQUIRE_DEFINED_SYMBOLS` is product-specific — do NOT copy golang's blindly.** The guard already denies the common post-10.9 symbols (`_clock_gettime`, `_os_unfair_lock_*`, `_os_log*`, …) as *undefined imports* by default. `R
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:7` (lines 523–525): - Where a stronger proof fits, keep a **characterization reference**: commit a trusted 10.9-built artifact and compare the CI build against it (magic-trackpad2's kext characterization), and/or an emulated smoke on real 10.9 in the acceptanc
-- `build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:8` (lines 526–526): - Back it with **out-of-band re-validation on real 10.9 hardware** before trusting a release.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:29 (229–229)
+
+Binding: Use the shared compatibility guard for floor, recorded SDK and symbols, with Objective-C sends when OBJC_STRICT is requested.
+
+> | `mavericks_assert_binary_compatible` · `MavericksCompatGuard` · `assert_binary_compatible.sh` | proves a built binary is 10.9-safe (floor + recorded SDK + symbol set; with `OBJC_STRICT`, every Objective-C send) | a bespoke compat check |
+
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:4 (486–488)
+
+Binding: Finding:  compat-floor/compat-symbols: gate every shipped binary for 10.9 floor and unavailable imports using shared guard or equivalent.
+
+> - **Gate on the compat guard** (`mavericks_assert_binary_compatible`): fail the build if any shipped binary
+>   declares a floor above 10.9 or links a symbol 10.9 lacks. This is the in-CI equivalence proof — every
+>   project needs it (or an equivalent gate), since no 10.9 runner validates the output.
+
+### sdk-pinning-checked-on-what-ships:15 (2404–2406)
+
+Binding: Finding: sdk-pin/compat-floor: post-build guard checks each arch against sdk rule and exact MAVERICKS_ALLOW_ARCHS.
+
+> - **Right after each build (early feedback).** The compat guard checks each slice against its arch's
+>   rule. `MAVERICKS_ALLOW_ARCHS` gives the exact arch set (`mavericks_assert_binary_compatible` passes
+>   `CMAKE_OSX_ARCHITECTURES`).
+
+### artifact-conformance-checked-at-package-time:13 (2596–2599)
+
+Binding: Finding:  compat-floor: product archive Distribution holds floor, component PackageInfo cannot; appcast describes actual component host minimum e.g. cross toolchain target versus host distinction.
+
+> **Structure matters more than it looks.** A product archive (`Distribution`) declares an install
+> floor; a component package (`PackageInfo`) cannot — a floor belongs to a product archive — so its
+> minimum lives in the appcast instead. `go126-cross` is exactly that: it TARGETS 10.9 but RUNS
+> on 11.0+, so demanding 10.9.5 of it would be wrong.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.
