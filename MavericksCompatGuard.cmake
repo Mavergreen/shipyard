@@ -33,6 +33,7 @@ set(MAVERICKS_SHARED_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "mavericks-s
 #   MAVERGREEN_OBJC_ROOT_KIND          tree (default) or volume
 #   MAVERGREEN_OBJC_LINK_MAP           the link map the build evidence names
 #   MAVERGREEN_OBJC_OBJECT_DIRS        colon-separated directories holding the archives it placed
+#   MAVERGREEN_OBJC_DSYM               the artifact's dSYM, through which inlined sends resolve
 # With OBJC_STRICT, MAVERICKS_POST_10_9_SELECTORS and MAVERICKS_ALLOW_SELECTORS, raw selector
 # lists the analyzer replaces, stop the configure with what replaces them. Without it, an analyzer
 # knob set in CMake stops the configure, rather than be silently ignored.
@@ -44,7 +45,7 @@ function(mavericks_assert_binary_compatible tgt)
   set(_objc_knobs MAVERGREEN_OBJC_REFERENCES MAVERGREEN_OBJC_ROOT MAVERGREEN_OBJC_BUILD_EVIDENCE
     MAVERGREEN_OBJC_PROVIDER_PREFIX MAVERGREEN_OBJC_SOURCE_RECEIPT MAVERGREEN_OBJC_SOURCE_ROOT
     MAVERGREEN_OBJC_CRATE_SOURCES MAVERGREEN_OBJC_SDK_ROOT MAVERGREEN_OBJC_ROOT_KIND MAVERGREEN_OBJC_LINK_MAP
-    MAVERGREEN_OBJC_OBJECT_DIRS)
+    MAVERGREEN_OBJC_OBJECT_DIRS MAVERGREEN_OBJC_DSYM)
   if(_mabc_OBJC_STRICT)
     # spec: scripts/assert_binary_compatible.sh header -- retired knobs fail, never silently ignored.
     foreach(_retired MAVERICKS_POST_10_9_SELECTORS MAVERICKS_ALLOW_SELECTORS)

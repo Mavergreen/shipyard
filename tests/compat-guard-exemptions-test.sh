@@ -41,7 +41,7 @@ PATH="$w/bin:$PATH"; NM="$w/bin/nm"; OBJC_COMPAT="$w/bin/objc-compat"; export PA
 unset MAVERICKS_DEVIATIONS_ROOT MAVERICKS_ALLOW_ARCHS MAVERICKS_ALLOW_SELECTORS MAVERICKS_POST_10_9_SELECTORS MAVERICKS_ALLOW_GUARDED_WEAK \
   MAVERGREEN_OBJC_ROOT MAVERGREEN_OBJC_BUILD_EVIDENCE MAVERGREEN_OBJC_PROVIDER_PREFIX MAVERGREEN_OBJC_SOURCE_RECEIPT MAVERGREEN_OBJC_REPORT_DIR \
   MAVERGREEN_OBJC_SOURCE_ROOT MAVERGREEN_OBJC_CRATE_SOURCES MAVERGREEN_OBJC_SDK_ROOT MAVERGREEN_OBJC_ROOT_KIND \
-  MAVERGREEN_OBJC_LINK_MAP MAVERGREEN_OBJC_OBJECT_DIRS
+  MAVERGREEN_OBJC_LINK_MAP MAVERGREEN_OBJC_OBJECT_DIRS MAVERGREEN_OBJC_DSYM
 MAVERGREEN_OBJC_STRICT=1; export MAVERGREEN_OBJC_STRICT
 G="$w/scripts/assert_binary_compatible.sh"
 
@@ -121,6 +121,14 @@ grep -x -- '--root-kind' "$w/bin/argv" >/dev/null && grep -x volume "$w/bin/argv
   { echo "FAIL ($label): argv lacks --root-kind volume:"; cat "$w/bin/argv"; exit 1; }
 passes "$w/build/bin/good"
 ! grep -x -- '--root-kind' "$w/bin/argv" >/dev/null || { echo "FAIL ($label): --root-kind passed when unset"; exit 1; }
+# spec: scripts/assert_binary_compatible.sh header -- MAVERGREEN_OBJC_DSYM reaches the analyzer as --dsym.
+label="MAVERGREEN_OBJC_DSYM is passed to the analyzer as --dsym"
+MAVERGREEN_OBJC_DSYM='/d s.dSYM'; export MAVERGREEN_OBJC_DSYM
+passes "$w/build/bin/good"; unset MAVERGREEN_OBJC_DSYM
+grep -A1 -x -- '--dsym' "$w/bin/argv" | tail -1 | grep -x '/d s.dSYM' >/dev/null ||
+  { echo "FAIL ($label): argv lacks --dsym:"; cat "$w/bin/argv"; exit 1; }
+passes "$w/build/bin/good"
+! grep -x -- '--dsym' "$w/bin/argv" >/dev/null || { echo "FAIL ($label): --dsym passed when unset"; exit 1; }
 # spec: scripts/assert_binary_compatible.sh header -- MAVERGREEN_OBJC_LINK_MAP reaches the analyzer as --link-map, and each
 #       entry of the colon-separated MAVERGREEN_OBJC_OBJECT_DIRS as its own --object-dir, in order; both need build evidence,
 #       and object dirs need the link map.

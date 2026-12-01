@@ -61,6 +61,8 @@
 #            MAVERGREEN_OBJC_OBJECT_DIRS        colon-separated directories holding the archives the
 #                                               link placed, each passed to the analyzer as an
 #                                               --object-dir, in order; needs MAVERGREEN_OBJC_LINK_MAP.
+#            MAVERGREEN_OBJC_DSYM               the artifact's dSYM, passed to the analyzer as its --dsym,
+#                                               through which it resolves inlined sends.
 #            MAVERGREEN_OBJC_ROOT_KIND          tree (default) or volume: MAVERGREEN_OBJC_ROOT is a
 #                                               staged volume as installed at /, passed to the analyzer
 #                                               as its --root-kind.
@@ -126,7 +128,7 @@ if [ -n "$OBJC_STRICT" ]; then
 else
   for _k in MAVERGREEN_OBJC_ROOT MAVERGREEN_OBJC_REFERENCES MAVERGREEN_OBJC_BUILD_EVIDENCE MAVERGREEN_OBJC_PROVIDER_PREFIX \
             MAVERGREEN_OBJC_SOURCE_RECEIPT MAVERGREEN_OBJC_SOURCE_ROOT MAVERGREEN_OBJC_CRATE_SOURCES MAVERGREEN_OBJC_SDK_ROOT \
-            MAVERGREEN_OBJC_ROOT_KIND MAVERGREEN_OBJC_LINK_MAP MAVERGREEN_OBJC_OBJECT_DIRS MAVERGREEN_OBJC_REPORT_DIR OBJC_COMPAT; do
+            MAVERGREEN_OBJC_ROOT_KIND MAVERGREEN_OBJC_LINK_MAP MAVERGREEN_OBJC_OBJECT_DIRS MAVERGREEN_OBJC_REPORT_DIR MAVERGREEN_OBJC_DSYM OBJC_COMPAT; do
     eval "_v=\${$_k:-}"
     [ -z "$_v" ] || shipyard_misuse "$_k needs MAVERGREEN_OBJC_STRICT=1: it is the strict Objective-C analyzer's"
   done
@@ -219,6 +221,7 @@ shipyard_objc() {  # $1 binary, $2 report
   [ -z "${MAVERGREEN_OBJC_SDK_ROOT:-}" ] || set -- "$@" --sdk-root "$MAVERGREEN_OBJC_SDK_ROOT"
   [ -z "${MAVERGREEN_OBJC_ROOT_KIND:-}" ] || set -- "$@" --root-kind "$MAVERGREEN_OBJC_ROOT_KIND"
   [ -z "${MAVERGREEN_OBJC_LINK_MAP:-}" ] || set -- "$@" --link-map "$MAVERGREEN_OBJC_LINK_MAP"
+  [ -z "${MAVERGREEN_OBJC_DSYM:-}" ] || set -- "$@" --dsym "$MAVERGREEN_OBJC_DSYM"
   if [ -n "${MAVERGREEN_OBJC_OBJECT_DIRS:-}" ]; then
     _dirs=$MAVERGREEN_OBJC_OBJECT_DIRS
     while :; do
