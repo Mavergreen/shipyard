@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-workflow:16 (1048–1051)
+### release-workflow:16 (1054–1057)
 
 Binding: Finding:  release-concurrency: only PR runs cancel per ref; all publish-capable/non-PR events isolated by github.run_id, never cancel or evict.
 
@@ -19,7 +19,7 @@ Binding: Finding:  release-concurrency: only PR runs cancel per ref; all publish
 >   a branch push, a `*-mavericks.*` tag, a `workflow_dispatch` — is keyed on `github.run_id`, which puts it
 >   in a group of one: never queued, never evicted, never cancelled.
 
-### release-workflow:20 (1070–1078)
+### release-workflow:20 (1076–1084)
 
 Binding: Finding:  release-concurrency: no branch push superseding; check both run_id group and PR cancel-in-progress; rationale is publish can occur after queuing.
 
@@ -33,13 +33,13 @@ Binding: Finding:  release-concurrency: no branch push superseding; check both r
 >   `pull_request`. Either one alone lets the old shape back in — it mentions `github.event_name`, so a
 >   gate that only asks "does the group distinguish events?" waves it straight through.
 
-### family-conventions-checked-not-just-written-down:7 (3360–3360)
+### family-conventions-checked-not-just-written-down:7 (3392–3392)
 
 Binding: Finding:  release-concurrency: check1/1b requires run_id group and PR-only cancellation; both required.
 
 > | **1, 1b.** `release.yml` declares `concurrency:`, its group IS keyed on `github.run_id`, and `cancel-in-progress` names `pull_request` | A run that can publish must be alone in its group. `cancel-in-progress: false` protects the RUNNING job and not the QUEUED one, so a shared group silently discards releases — golang lost one 13 seconds after the run that evicted it. Both halves are checked, because either alone lets the old shape back in |
 
-### new-project-checklist:6 (3766–3770)
+### new-project-checklist:6 (3827–3831)
 
 Binding: Finding:  release-model-declared/version-derived/version-linux-gate/release-concurrency: shared version, nonmain publish guard, Linux gate and run_id/PR concurrency. RULING old gh release create superseded by shared publish-release action, preserve token/no PAT.
 
@@ -49,13 +49,13 @@ Binding: Finding:  release-model-declared/version-derived/version-linux-gate/rel
 >    `cancel-in-progress` naming `pull_request`. (Not `cancel-in-progress: false`: it protects the
 >    RUNNING run, not the QUEUED one, and the gate rejects it.)
 
-### common-mistakes:5 (3926–3926)
+### common-mistakes:5 (3987–3987)
 
 Binding: A main auto-cut must not cancel in-progress publishing runs.
 
 > - Auto-cutting on main with `cancel-in-progress: true` → a rapid second push cancels the release mid-flight.
 
-### common-mistakes:6 (3927–3929)
+### common-mistakes:6 (3988–3990)
 
 Binding: Use github.run_id isolation so a pending publishing run cannot be evicted by a later arrival.
 

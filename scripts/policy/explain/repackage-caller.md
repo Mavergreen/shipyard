@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:5 (1991–1998)
+### consuming-a-mavergreen-toolchain-auto-propagation:5 (2006–2013)
 
 Binding: Finding: EXAMPLE YAML canonical consuming-a-mavergreen-toolchain-auto-propagation:4; main pin paths, actions write, shared caller and own-upstream exclusions are substantive requirements.
 
@@ -23,7 +23,7 @@ Binding: Finding: EXAMPLE YAML canonical consuming-a-mavergreen-toolchain-auto-p
 >       with: { own-upstream-paths: <path(s) meaning a NEW own upstream → N=1, excluded; omit if none> }
 >   ```
 
-### consuming-a-mavergreen-toolchain-auto-propagation:6 (1999–2007)
+### consuming-a-mavergreen-toolchain-auto-propagation:6 (2014–2022)
 
 Binding: Finding: repackage-caller/ingredient-propagation: reusable workflow dispatches local_release=true only for ingredient not own upstream, release workflow computes N+1 and publishes inline; no token tag push, CI-only action changes excluded from caller paths.
 
@@ -37,7 +37,7 @@ Binding: Finding: repackage-caller/ingredient-propagation: reusable workflow dis
 >   `uses:`) aren't in the caller's `paths:`, so they never repackage. This automates the `-mavericks.N` axis,
 >   driven by a dependency instead of a hand-run `local_release`.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:7 (2008–2018)
+### consuming-a-mavergreen-toolchain-auto-propagation:7 (2023–2033)
 
 Binding: Finding: repackage-caller/notes-fail-closed: conventional caller path, content must name reusable workflow on noncomment continuation-capable line; placeholder falls through, ambiguous alternate callers fatal.
 
@@ -53,7 +53,7 @@ Binding: Finding: repackage-caller/notes-fail-closed: conventional caller path, 
 >   Existence at the conventional path is only a name: a scaffolded placeholder that calls nothing falls
 >   through the same content test rather than claiming this repo is wired up when it is not.
 
-### new-project-checklist:9 (3778–3788)
+### new-project-checklist:9 (3839–3849)
 
 Binding: Finding:  ingredient-tracked/repackage-caller/ingredient-changes-reported/fetch-pinned: file pins + managers for baked inputs, documented untracked reason, repackage caller only if file pins; CI-only tools pinned and managed without repackage, exclude them from trigger/cache, wire pin check and notes.
 

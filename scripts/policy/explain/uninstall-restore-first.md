@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-helper-mavergreen:15 (2956–2972)
+### the-helper-mavergreen:15 (2981–2997)
 
 Binding: Finding: uninstall-dependents/uninstall-hook/uninstall-restore-first/uninstall-complete/helper-root-safe: refuse dependent tree symlinks even dangling, list remedies; own links exempt; validate hook parent/root, executable and no symlink, propagate/cancel status; restore before any removal and stop on failure; validate outside/generated paths and parent containment, unload boot-volume jobs, remove product/state, reselect/forget; after restore best-effort all actions then fail on any error.
 

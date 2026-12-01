@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:24 (2267–2275)
+### sparkle-updater:24 (2282–2290)
 
 Binding: Finding: updater-launchservices: launch app via /usr/bin/open --args --user, updater self-relaunch NSWorkspace, never fork/exec/NSTask; background agent remains separate.
 

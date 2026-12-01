@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:14 (2760–2767)
+### standalone-archive:14 (2785–2792)
 
 Binding: Finding:  standalone-requires/standalone-relocatable: scripts/text can reference declared requires prefix but never own prefix; no Mach-O prefix loads, docs and Mach-O strings warn, read configuration fails; notes name requirements.
 

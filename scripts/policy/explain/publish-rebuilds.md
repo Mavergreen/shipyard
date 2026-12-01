@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### skip-a-build-of-a-tree-that-is-already-green:2 (1315–1319)
+### skip-a-build-of-a-tree-that-is-already-green:2 (1330–1334)
 
 Binding: Finding: same-tree-reuse/publish-rebuilds: only nonpublish may reuse matching tree, workflow blob, shipyard version and all required green jobs; successful push/PR stamp artifact; any uncertainty/API error builds.
 

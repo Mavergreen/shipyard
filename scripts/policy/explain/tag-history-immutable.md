@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:13 (817–819)
+### versioning:13 (823–825)
 
 Binding: Finding:  tag-history-immutable: do not rewrite mislabeled published release or backfill notes; derive next version, revisit on broken consumer pin.
 

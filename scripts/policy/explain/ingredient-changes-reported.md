@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:9 (2025–2043)
+### consuming-a-mavergreen-toolchain-auto-propagation:9 (2040–2058)
 
 Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-tracked: notes show each changed pin and component/key, literal/removal/patch/blob distinctions, previous tags via portable ver_cmp and trigger-derived pin list minus own-upstream; same body appcast/release, globs must match. RULING blanket ingredient-notes || true is superseded by current generator/publisher fail-closed path; preserve identities, per-key/patch/blob and portable baseline clauses. Adjudication: Ingredient identities, per-key/patch/blob changes, portable comparison and caller-derived pin ownership are retained. The older blanket || true clause is superseded by current generator/publisher fail-closed validation.
 
@@ -34,7 +34,7 @@ Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-track
 >   `check-ingredient-pins.sh` in CI fails a declaration whose globs match nothing. Notes are prose:
 >   every call site uses `|| true`, but warn on stderr rather than dropping the section in silence.
 
-### new-project-checklist:9 (3778–3788)
+### new-project-checklist:9 (3839–3849)
 
 Binding: Finding:  ingredient-tracked/repackage-caller/ingredient-changes-reported/fetch-pinned: file pins + managers for baked inputs, documented untracked reason, repackage caller only if file pins; CI-only tools pinned and managed without repackage, exclude them from trigger/cache, wire pin check and notes.
 

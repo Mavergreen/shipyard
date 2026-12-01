@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:5 (2709–2711)
+### standalone-archive:5 (2734–2736)
 
 Binding: Finding:  bundled-requires/install-requires: every bundled short is declared requirement, same requires given to derivation and stage_product.
 
@@ -18,7 +18,7 @@ Binding: Finding:  bundled-requires/install-requires: every bundled short is dec
 >    installs that product instead of carrying it; the same `--requires` go to the derivation and to
 >    `stage_product.sh`.
 
-### stage-product-sh-the-one-way-to-get-install-scripts:3 (3022–3038)
+### stage-product-sh-the-one-way-to-get-install-scripts:3 (3055–3071)
 
 Binding: Finding: install-requires/install-order/install-root-safe: preinstall checks all registered requirements and minimum versions on target before any change, reports all; unlink existing helper, run outgoing-tree hook, remove valid prior outside bundles and own tree not var, skip unsafe/no-manifest entries, report cleanup failures nonfatal.
 
@@ -40,7 +40,7 @@ Binding: Finding: install-requires/install-order/install-root-safe: preinstall c
 >   no bundle is removed. A bundle or tree it cannot remove is reported, never failing the install:
 >   files the new version dropped may linger.
 
-### stage-product-sh-the-one-way-to-get-install-scripts:5 (3044–3054)
+### stage-product-sh-the-one-way-to-get-install-scripts:5 (3077–3087)
 
 Binding: Finding: install-requires/requires-on-host: require distinct registered nonself product, reject invalid/unorderable minimum at staging, shared comparator; stage-only requirements not manifest; host-specific requirements and slim globs have separate rules.
 
@@ -56,15 +56,14 @@ Binding: Finding: install-requires/requires-on-host: require distinct registered
 > `--slim-host GLOB` names the host payload slim may thin; both are in "The toolchain: one product,
 > default target 10.9 x86_64".
 
-### stage-product-sh-the-one-way-to-get-install-scripts:6 (3056–3067)
+### stage-product-sh-the-one-way-to-get-install-scripts:6 (3089–3099)
 
-Binding: Finding: install-requires/sdk-short-derived: toolchains require shared sdk10-9 and SDKSettings consumers minimum Longboat version; preserve legacy sdk109 links until migration; VM installs pinned CI-only Longboat before sdk install, sdk uninstall refuses dependent links.
+Binding: Require shared sdk10-9 without a version floor; every Longboat supporting that short writes SDKSettings.json. Retire the old20261024.3 floor/reinstall remedy; preserve relative links, sdk109/sdk113 transition, pinned CI-only Longboat guest setup and dependent uninstall refusal.
 
 > Require what you use, at the version that has it. The 10.9 SDK is installed once, by
 > `sudo longboat sdk install 10.9`, as the product `sdk10-9`, and each toolchain's `SDKs` links to
-> `../sdk10-9/SDKs` instead of shipping a copy. So clang-22's toolchains require `sdk10-9`. A product
-> that reads the installed SDK's `SDKSettings.json` requires `sdk10-9>=20261024.3`, the first Longboat
-> to write it; an `sdk10-9` from an older Longboat gets `sudo longboat sdk install 10.9` again. The old
+> `../sdk10-9/SDKs` instead of shipping a copy. So clang-22's toolchains require `sdk10-9`, with no floor: every
+> Longboat that installs `sdk10-9` (20261129.1 on) writes its `SDKSettings.json`. The old
 > `sdk109` and `sdk113` stay installable and uninstallable, and an installed toolchain's `../sdk109/SDKs`
 > still resolves, until every released toolchain requires `sdk10-9`. A `--requires`
 > binds every repo whose CI installs that pkg, too: a 10.9 test that installs a toolchain first

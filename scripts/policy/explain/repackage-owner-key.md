@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:29 (894–897)
+### versioning:29 (900–903)
 
 Binding: Finding: NEW repackage-owner-key: own-upstream-paths may specify file:KEY when shared pin file contains own and ingredient pins, avoiding skipped or duplicate repackage.
 
@@ -21,7 +21,7 @@ Binding: Finding: NEW repackage-owner-key: own-upstream-paths may specify file:K
 >   one file — declaring the whole file own-upstream skips every repackage, and declaring it not-own
 >   publishes twice (`-mavericks.1` from the push, `.2` from the dispatched repackage).
 
-### consuming-a-mavergreen-toolchain-auto-propagation:5 (1991–1998)
+### consuming-a-mavergreen-toolchain-auto-propagation:5 (2006–2013)
 
 Binding: Finding: EXAMPLE YAML canonical consuming-a-mavergreen-toolchain-auto-propagation:4; main pin paths, actions write, shared caller and own-upstream exclusions are substantive requirements.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-transitional-decision-without-an-exit-task-is-a-permanent-one:8 (3215–3216)
+### a-transitional-decision-without-an-exit-task-is-a-permanent-one:8 (3247–3248)
 
 Binding: Finding:  contract-wording: specify library function call when required rather than ambiguous delegation.
 

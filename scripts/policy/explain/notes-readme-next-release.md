@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:35 (1777–1779)
+### release-notes:35 (1792–1794)
 
 Binding: Finding: NEW notes-readme-next-release: replace per-repo stale release-notes README with generated pointer in that repo next release migration, not family sweep.
 

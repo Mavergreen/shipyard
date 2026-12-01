@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:12 (605–605)
+### renovate-automerge:12 (611–611)
 
 Binding: Finding:  automerge-enabled/branch-checks-real: both repo auto-merge and required PR check necessary for prompt native auto-merge; lead-in to :13/:14.
 
 > - **For a green-gated PR to merge *promptly*, native auto-merge needs BOTH** (either alone is inert):
 
-### renovate-automerge:14 (608–610)
+### renovate-automerge:14 (614–616)
 
 Binding: Finding:  branch-checks-real: require actual PR build check on main, strict false and enforce_admins false for classic protection.
 
@@ -24,7 +24,7 @@ Binding: Finding:  branch-checks-real: require actual PR build check on main, st
 >      required check is pending. Set `strict:false` (no forced rebases) + `enforce_admins:false`
 >      (maintainers keep direct-push):
 
-### renovate-automerge:16 (615–618)
+### renovate-automerge:16 (621–624)
 
 Binding: Finding:  branch-checks-real: required context is exact real check-run job name; discover rather than guess; no required check makes prompt auto-merge inert.
 
@@ -33,7 +33,7 @@ Binding: Finding:  branch-checks-real: required context is exact real check-run 
 >   check that never reports and **blocks every merge**. Without the required check, `allow_auto_merge` is
 >   inert and the PR merges only on Renovate's next scan (still gated, just not instant).
 
-### renovate-automerge:19 (631–636)
+### renovate-automerge:19 (637–642)
 
 Binding: Finding:  branch-checks-real: choose a real check-run that runs on PR, not push-only build; shipyard example required (ci), discover exact name.
 
@@ -44,7 +44,7 @@ Binding: Finding:  branch-checks-real: choose a real check-run that runs on PR, 
 > `package` (`sh scripts/required-checks.sh` prints it). Check first:
 > `gh api repos/OWNER/REPO/commits/main/check-runs --jq '[.check_runs[].name]|unique'`
 
-### acceptance-on-real-10-9:12 (2530–2535)
+### acceptance-on-real-10-9:12 (2546–2551)
 
 Binding: Finding:  target-required/branch-checks-real: required main check names actual job or local caller/callee, settle requires PR gates and conventions; required aggregate gate fails on VM failure even if skipped check itself passes.
 
@@ -55,7 +55,7 @@ Binding: Finding:  target-required/branch-checks-real: required main check names
 > that is SKIPPED passes on GitHub. That is harmless here: the `required` gate fails when a job it
 > needs fails, so the VM job's failure fails the PR.
 
-### new-project-checklist:2 (3752–3755)
+### new-project-checklist:2 (3813–3816)
 
 Binding: Finding:  renovate-path/renovate-shared-preset/pr-build-required/automerge-enabled/branch-checks-real: canonical config extends preset and upstream manager, PR check or true if no build; prompt automerge needs both repo setting and real required check. Preserve later policy exception to narrow patch/minor rules.
 

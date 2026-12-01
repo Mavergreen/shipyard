@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:43 (1841–1847)
+### release-notes:43 (1856–1862)
 
 Binding: Finding: ingredient-links/notes-fail-closed: unlinked moved bullet fails generator self-check and publisher; removed or still-used-computed exempt; CI python reader and packaged default.json required.
 
@@ -22,7 +22,7 @@ Binding: Finding: ingredient-links/notes-fail-closed: unlinked moved bullet fail
 >   container-tools 20260727-mavericks.37's whole ingredient section was
 >   `- **docker-cli / REF**: v29.9.0 -> v29.9.1`, with docker/cli's notes left for the reader to find.
 
-### release-notes:47 (1886–1895)
+### release-notes:47 (1901–1910)
 
 Binding: Finding: notes-fail-closed: no tags when history implied, missing required/broken new-upstream hook, unreadable repackage pins, ambiguous caller, or empty output stop release and name cause; absence reason may excuse missing hook. Conflicts with warning-only older rule; explicit ruling needed.
 
@@ -37,7 +37,7 @@ Binding: Finding: notes-fail-closed: no tags when history implied, missing requi
 >   ingredient pins cannot be read, an ambiguous caller (the conventional-path workflow isn't the one
 >   calling `repackage-on-ingredient-bump.yml`, and more than one other workflow does), an empty result.
 
-### release-notes:49 (1909–1917)
+### release-notes:49 (1924–1932)
 
 Binding: Finding: notes-fail-closed/notes-layout: title exact version after safe leading-v stripping, What changed, nonempty sections/body; generator and publisher run checker with no swallowed status or set +e.
 
@@ -51,7 +51,7 @@ Binding: Finding: notes-fail-closed/notes-layout: title exact version after safe
 >   precedes it), not by grepping for a token list, so `|| true`, `|| exit 0`, or wrapping the call in
 >   `set +e` are all caught the same as an outright missing call.
 
-### a-new-upstream-links-upstream-s-own-notes:3 (1932–1939)
+### a-new-upstream-links-upstream-s-own-notes:3 (1947–1954)
 
 Binding: Finding: upstream-notes-due/notes-fail-closed: hook via --url-only returns 3 repackage benign, 4 missing excusable only with reason, 5 broken fatal; determine due before looking for hook; older standalone mode still available.
 
@@ -64,7 +64,7 @@ Binding: Finding: upstream-notes-due/notes-fail-closed: hook via --url-only retu
 >   standalone `### Upstream` section by calling `sh "$SHIPYARD_SCRIPTS/upstream-notes.sh" "$VER"`
 >   (no `--url-only`) and appending what it prints (tailscale's `release.yml`).
 
-### a-new-upstream-links-upstream-s-own-notes:4 (1940–1944)
+### a-new-upstream-links-upstream-s-own-notes:4 (1955–1959)
 
 Binding: Finding: upstream-notes-due/history-complete: new upstream only based on other same-upstream tags; repackage none. RULING standalone upstream-notes mode warns on unavailable tags, whereas current generator --url-only treats inability to decide as fatal; preserve mode scope. Adjudication: Tag-list uncertainty warns only in legacy standalone section mode and blocks the current generator mode; no false new-upstream claim in either mode.
 
@@ -74,7 +74,7 @@ Binding: Finding: upstream-notes-due/history-complete: new upstream only based o
 >   whose tags it cannot list gets no section and a warning — never a false "new" — so the notes job
 >   needs `fetch-depth: 0`.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:7 (2008–2018)
+### consuming-a-mavergreen-toolchain-auto-propagation:7 (2023–2033)
 
 Binding: Finding: repackage-caller/notes-fail-closed: conventional caller path, content must name reusable workflow on noncomment continuation-capable line; placeholder falls through, ambiguous alternate callers fatal.
 
@@ -90,7 +90,7 @@ Binding: Finding: repackage-caller/notes-fail-closed: conventional caller path, 
 >   Existence at the conventional path is only a name: a scaffolded placeholder that calls nothing falls
 >   through the same content test rather than claiming this repo is wired up when it is not.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:9 (2025–2043)
+### consuming-a-mavergreen-toolchain-auto-propagation:9 (2040–2058)
 
 Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-tracked: notes show each changed pin and component/key, literal/removal/patch/blob distinctions, previous tags via portable ver_cmp and trigger-derived pin list minus own-upstream; same body appcast/release, globs must match. RULING blanket ingredient-notes || true is superseded by current generator/publisher fail-closed path; preserve identities, per-key/patch/blob and portable baseline clauses. Adjudication: Ingredient identities, per-key/patch/blob changes, portable comparison and caller-derived pin ownership are retained. The older blanket || true clause is superseded by current generator/publisher fail-closed validation.
 
@@ -114,7 +114,7 @@ Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-track
 >   `check-ingredient-pins.sh` in CI fails a declaration whose globs match nothing. Notes are prose:
 >   every call site uses `|| true`, but warn on stderr rather than dropping the section in silence.
 
-### consolidation-backlog:10 (3891–3892)
+### consolidation-backlog:10 (3952–3953)
 
 Binding: Finding:  notes-generator-only/notes-fail-closed: completed shared generator, gaps fatal rather than silently shortened body.
 

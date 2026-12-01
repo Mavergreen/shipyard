@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### short-names-the-registry:2 (2857–2885)
+### short-names-the-registry:2 (2882–2910)
 
 Binding: Finding:  registry-unique/registry-name-safe/registry-line-identity/registry-no-new-cross/ca-trust-contract: exactly one short/id/repo row, safe nonreserved names and IDs, reserved base, exception list of retiring cross pairs only shrinks, lookups reject bad names, line id pattern, new registry release before packaging; CA path fixed/root-owned and keychain denial veto honored by consumers. Split distinct checks.
 

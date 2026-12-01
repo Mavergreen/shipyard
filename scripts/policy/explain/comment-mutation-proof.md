@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### comments-cite-a-reason-or-they-don-t-exist:4 (3228–3232)
+### comments-cite-a-reason-or-they-don-t-exist:4 (3260–3264)
 
 Binding: Finding:  comment-mutation-proof: replace load-bearing redundancy rationale with test proven red by mutation, then delete comment.
 

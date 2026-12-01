@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:23 (455–456)
+### build-out-of-the-source-tree-onto-fast-local-storage:23 (460–461)
 
 Binding: Finding:  user-presets-private and preset-root-derived: override root via env or ignored CMakeUserPresets.json.
 
 > - **To move the build, export `MAVERICKS_BUILD_ROOT`, or repoint it in a gitignored
 >   `CMakeUserPresets.json`** that inherits and sets the variable:
 
-### build-out-of-the-source-tree-onto-fast-local-storage:24 (457–462)
+### build-out-of-the-source-tree-onto-fast-local-storage:24 (462–467)
 
 Binding: Finding: EXAMPLE JSON local preset inherits x86_64 and overrides root; canonical :23 and :25; do not require this exact user path.
 
@@ -28,7 +28,7 @@ Binding: Finding: EXAMPLE JSON local preset inherits x86_64 and overrides root; 
 >       "environment": {"MAVERICKS_BUILD_ROOT": "/private/tmp/build/$env{USER}"}}]}
 >   ```
 
-### family-conventions-checked-not-just-written-down:88 (3611–3614)
+### family-conventions-checked-not-just-written-down:88 (3643–3646)
 
 Binding: Finding:  user-presets-private: committed CMakePresets requires ignored CMakeUserPresets; no committed presets no requirement.
 

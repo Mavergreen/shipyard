@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:28 (891–893)
+### versioning:28 (897–899)
 
 Binding: Finding: root-derived/version-wrapper: scripts derive REPO_ROOT and source lib.sh; versions.sh reads upstream pin and falls back to version.sh auto if VERSION absent.
 
@@ -18,7 +18,7 @@ Binding: Finding: root-derived/version-wrapper: scripts derive REPO_ROOT and sou
 >   from `UPSTREAM_VERSION` and falls back to `version.sh auto` when `VERSION` is absent (so a fresh checkout
 >   builds without a committed `VERSION`).
 
-### version-scaffolding-shared-wrapped:5 (1483–1486)
+### version-scaffolding-shared-wrapped:5 (1498–1501)
 
 Binding: Finding: root-derived/shared-helper-only: wrapper sets MAVERICKS_ROOT from own location, lib only defaults it; repo helpers follow shared sourcing, never copy shared functions.
 

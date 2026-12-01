@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### running-a-repo-s-tests:7 (3658–3662)
+### running-a-repo-s-tests:7 (3690–3694)
 
 Binding: Finding:  assertions-fail: protect nonfinal [[ ]] under 10.9 bash and bare ! assertions with explicit failure (|| false or run !), portability checker bans unsafe forms.
 

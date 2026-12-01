@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### artifact-conformance-checked-at-package-time:16 (2612–2612)
+### artifact-conformance-checked-at-package-time:16 (2628–2628)
 
 Binding: Finding:  exception-scoped: artifact deviations documented INGREDIENTS with reason and filename glob.
 
 > **Deviations are declared in `INGREDIENTS.md`, with a reason, scoped to a filename glob:**
 
-### artifact-conformance-checked-at-package-time:17 (2614–2618)
+### artifact-conformance-checked-at-package-time:17 (2630–2634)
 
 Binding: Finding: EXAMPLE deviation markdown canonical artifact-conformance-checked-at-package-time:16/:18; version glob covers only mirrored artifact, not others.
 
@@ -26,7 +26,7 @@ Binding: Finding: EXAMPLE deviation markdown canonical artifact-conformance-chec
 > - version:upstream-swift-*.pkg: mirrored verbatim from swift.org, so the version is upstream's own
 > ```
 
-### artifact-conformance-checked-at-package-time:18 (2620–2622)
+### artifact-conformance-checked-at-package-time:18 (2636–2638)
 
 Binding: Finding:  exception-scoped: scope exceptions to intended artifacts; no unintended blanket drift.
 
@@ -34,7 +34,7 @@ Binding: Finding:  exception-scoped: scope exceptions to intended artifacts; no 
 > build-support tarball it *does* build to drift. An unscoped deviation quietly covers artifacts nobody
 > meant to excuse.
 
-### artifact-conformance-checked-at-package-time:19 (2624–2637)
+### artifact-conformance-checked-at-package-time:19 (2640–2653)
 
 Binding: Finding:  exception-scoped: preserve exact gate-only exception names and scopes, no wildcard for packager/macos-runner, bare on-target versus coverage part, staged-by excuses only 23, comments uses own unscoped parser; facts may carry entries but artifact checks consult own names, every reason required.
 
@@ -53,7 +53,7 @@ Binding: Finding:  exception-scoped: preserve exact gate-only exception names an
 > checks table are the record. An entry with no reason **fails** regardless of which check declares it:
 > an exception without one is indistinguishable from drift.
 
-### where-a-product-may-install:2 (3129–3131)
+### where-a-product-may-install:2 (3161–3163)
 
 Binding: Finding: install-path/exception-scoped: inspect actual expanded pkg payload and twelve identity/layout checks; deviations scoped and reasoned.
 
@@ -61,7 +61,7 @@ Binding: Finding: install-path/exception-scoped: inspect actual expanded pkg pay
 > payload itself (`artifact-facts.sh` expands each pkg; a filename or a recipe is a claim, the payload
 > is the fact), twelve checks, each excusable only by a scoped, reasoned deviation:
 
-### where-a-product-may-install:19 (3163–3168)
+### where-a-product-may-install:19 (3195–3200)
 
 Binding: Finding: EXAMPLE scoped install-path and bundle-id deviations canonical where-a-product-may-install:18 and :2; not literal universal exceptions.
 

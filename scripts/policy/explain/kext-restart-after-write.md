@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### kexts-that-load-at-boot:2 (3090–3094)
+### kexts-that-load-at-boot:2 (3122–3126)
 
 Binding: Finding: kext-exception-exact/kext-restart-after-write: unsigned 10.9 kext requires declared exception in Apple list absent kext-dev-mode; restart kextd after list changes.
 
@@ -20,7 +20,7 @@ Binding: Finding: kext-exception-exact/kext-restart-after-write: unsigned 10.9 k
 > `/System/Library/Extensions/AppleKextExcludeList.kext/Contents/Info.plist` (Wowfunhappy's mechanism,
 > proven in Recaulk). kextd reads that list once, so it is restarted after the list changes.
 
-### kexts-that-load-at-boot:6 (3110–3115)
+### kexts-that-load-at-boot:6 (3142–3147)
 
 Binding: Finding: kext-restart-after-write/install-order: after link before agent/hook update target volume list at installed version; restart kextd boot-only; report failure with fallback but install succeeds, absent list quietly skips.
 

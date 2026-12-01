@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:26 (883–886)
+### versioning:26 (889–892)
 
 Binding: Finding: derived-upstream: if upstream derives from pin, tracked build/ or scripts/derive-upstream-version.sh writes UPSTREAM_VERSION before any CMake configure.
 

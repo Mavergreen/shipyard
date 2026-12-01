@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:8 (526–526)
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:8 (532–532)
 
 Binding: Finding:  target-revalidation: out-of-band real 10.9 hardware revalidation before trusting release.
 

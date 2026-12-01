@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:31 (900–902)
+### versioning:31 (906–908)
 
 Binding: Finding:  line-repo/retired-lines-dir: separately supported lines users pin independently each get their own repo, no folded track or lines directory.
 
@@ -18,7 +18,7 @@ Binding: Finding:  line-repo/retired-lines-dir: separately supported lines users
 >   Node majors), each line is its own REPO — never a track folded into one `UPSTREAM_VERSION`, and
 >   never a `lines/` directory either. See the next section.
 
-### multiple-upstream-lines:2 (906–909)
+### multiple-upstream-lines:2 (912–915)
 
 Binding: Finding:  line-repo: single-line latest products keep one UPSTREAM_VERSION; multiple independently supported lines are separate products and repos.
 
@@ -27,7 +27,7 @@ Binding: Finding:  line-repo: single-line latest products keep one UPSTREAM_VERS
 > that users legitimately pin to independently — Go minors (`1.26.x`, `1.27.x`), Node majors (`24.x`,
 > `26.x`), an LLVM release series. For those, **a line is a product, and a product is a repo.**
 
-### multiple-upstream-lines:4 (915–927)
+### multiple-upstream-lines:4 (921–933)
 
 Binding: Finding:  line-repo/registry-line-identity: lined repo named product-line, root version and patches; derive line from UPSTREAM_VERSION and cap Renovate at next line; distinct short-name-derived identifier/updater/feed per line, latest release on line repo; ask before flag-day rename.
 
@@ -45,13 +45,13 @@ Binding: Finding:  line-repo/registry-line-identity: lined repo named product-li
 > that line's, so no line needs a fixed per-line feed release. Renaming a line repo is a flag-day step
 > and is asked for, never done in passing.
 
-### multiple-upstream-lines:9 (955–955)
+### multiple-upstream-lines:9 (961–961)
 
 Binding: Finding:  line-repo: fork prior line into product-line repository.
 
 > 1. Fork the previous line's repo as `<product>-<line>` (`golang-127`).
 
-### multiple-upstream-lines:17 (969–969)
+### multiple-upstream-lines:17 (975–975)
 
 Binding: Finding:  line-repo: consumers manually migrate repo and short name only when their own bump needs new line.
 

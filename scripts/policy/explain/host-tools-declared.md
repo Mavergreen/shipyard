@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:29 (3382–3382)
+### family-conventions-checked-not-just-written-down:29 (3414–3414)
 
 Binding: Finding:  host-tools-declared: check22 opt-in on any declaration; all tracked scripts host header, host-agnostic calls no Mac-only tools, undeclared fails.
 
 > | **22.** Every tracked script declares its host in its header — `# platform: host-agnostic` or `# platform: macOS-only -- <why>` — and a host-agnostic one runs no macOS-only tool at command position (`check-host-tools.sh`); **opt-in**, in a repo where at least one script declares | Nothing stopped a script that a Linux job depends on from growing an `otool` or `sw_vers`: it passed every gate and broke on the runner. `check-shell-portability.sh` cannot see it — flawless POSIX sh can still call `lipo`. An undeclared script **fails** rather than defaulting to host-agnostic, because a default makes the gate silently incomplete. Opt-in, like 15, so `@v1` reaching fourteen consumers reddens none of them |
 
-### family-conventions-checked-not-just-written-down:67 (3526–3535)
+### family-conventions-checked-not-just-written-down:67 (3558–3567)
 
 Binding: Finding:  host-tools-declared: scans tracked sh/bats/bash/py, executable or shebang including tests; binary executable with NUL no shebang excluded, template and byte-identical copies excluded.
 
@@ -31,7 +31,7 @@ Binding: Finding:  host-tools-declared: scans tracked sh/bats/bash/py, executabl
 > (`build/msc.sh`, e.g.), which check 17 requires to stay byte-identical and which therefore cannot
 > carry its own declaration.
 
-### family-conventions-checked-not-just-written-down:68 (3537–3539)
+### family-conventions-checked-not-just-written-down:68 (3569–3571)
 
 Binding: Finding:  host-tools-declared: exactly one header host-agnostic or macOS-only reason after shebang before code; late/missing declaration fails.
 
@@ -39,7 +39,7 @@ Binding: Finding:  host-tools-declared: exactly one header host-agnostic or macO
 >   `# platform: host-agnostic` or `# platform: macOS-only -- <why>`. The reason is required. A
 >   declaration further down does not count, and the check says so.
 
-### family-conventions-checked-not-just-written-down:69 (3540–3543)
+### family-conventions-checked-not-just-written-down:69 (3572–3575)
 
 Binding: Finding:  host-tools-declared: host-agnostic files cannot call listed macOS tools at command position, extend rather than trim list.
 
@@ -48,7 +48,7 @@ Binding: Finding:  host-tools-declared: host-agnostic files cannot call listed m
 >   PlistBuddy` at command position. Extend that list, never trim it. A tool that slips through is caught
 >   when shipyard's Linux job fails, which is why the job exists.
 
-### family-conventions-checked-not-just-written-down:76 (3563–3565)
+### family-conventions-checked-not-just-written-down:76 (3595–3597)
 
 Binding: Finding:  host-tools-declared/self-tooling-tested: opt-in if any script declares, otherwise print unadopted; --required fails unadopted and shipyard uses it.
 
@@ -56,7 +56,7 @@ Binding: Finding:  host-tools-declared/self-tooling-tested: opt-in if any script
 >   adopted the split. `--required` makes that a failure. shipyard's own test suite runs it that way, so
 >   shipyard cannot quietly un-adopt.
 
-### running-a-repo-s-tests:5 (3647–3653)
+### running-a-repo-s-tests:5 (3679–3685)
 
 Binding: Finding:  host-tools-declared/skip-accounted: macOS-only header skips off host; strict-host all declared, host-agnostic skip fails and at least one runs, incompatible ctest preset.
 

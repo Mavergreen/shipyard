@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:21 (866–867)
+### versioning:21 (872–873)
 
 Binding: Finding:  upstream-pin: committed bare UPSTREAM_VERSION without v, Renovate edits, read through upstream_version helper.
 
 > - **`UPSTREAM_VERSION`** — committed, bare (`1.4.2`, no `v`), Renovate-edits it. Read by `build/lib.sh`'s
 >   `upstream_version()`.
 
-### new-project-checklist:4 (3760–3762)
+### new-project-checklist:4 (3821–3823)
 
 Binding: Finding:  version-scheme/upstream-pin/version-untracked/working-files-private: declare version scheme, bare upstream pin, ignore /VERSION and private superpowers/idea.
 

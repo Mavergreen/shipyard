@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### artifact-conformance-checked-at-package-time:4 (2563–2568)
+### artifact-conformance-checked-at-package-time:4 (2579–2584)
 
 Binding: Finding: EXAMPLE shell facts/checker canonical artifact-conformance-checked-at-package-time:3; reader overrides pinned clang, pipeline requires completion contract later.
 
@@ -21,7 +21,7 @@ Binding: Finding: EXAMPLE shell facts/checker canonical artifact-conformance-che
 > printf '%s\n' "$facts" | sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"
 > ```
 
-### artifact-conformance-checked-at-package-time:27 (2673–2682)
+### artifact-conformance-checked-at-package-time:28 (2698–2707)
 
 Binding: Finding:  producer-complete: artifact-facts emits end-of-facts only on success, consumer rejects missing sentinel without deviation, abort reason for deliberate give-up; failed producer in pipeline cannot pass.
 
@@ -36,7 +36,7 @@ Binding: Finding:  producer-complete: artifact-facts emits end-of-facts only on 
 > other notes and pointed at another release's file — one added `exit 1` had switched the whole
 > conformance layer off in the 8 repos that run it.
 
-### artifact-conformance-checked-at-package-time:28 (2684–2691)
+### artifact-conformance-checked-at-package-time:29 (2709–2716)
 
 Binding: Finding:  producer-complete: fallible producer status must be checked before consumer or sentinel validated; POSIX pipelines and bash -e alone do not propagate upstream failure; reject empty capture when required.
 
@@ -49,7 +49,7 @@ Binding: Finding:  producer-complete: fallible producer status must be checked b
 > pass) or **end the stream with a sentinel** the consumer refuses to do without. A check that can go
 > quiet without going red is not a check.
 
-### family-conventions-checked-not-just-written-down:61 (3493–3501)
+### family-conventions-checked-not-just-written-down:61 (3525–3533)
 
 Binding: Finding:  cannot-verify-blocked/producer-complete: unavailable prerequisites fail with remedy, report compared subjects not empty success, guard runtime patterns against empty glob alternative.
 

@@ -70,9 +70,9 @@ Binding: Shared products input brings transitive requires; preserve Linux instal
 >   a bare uid) has `fetch_clang22.sh` fall back to its per-user cache, saying so on stderr: that trigger
 >   firing in a container, not on a runner, so it is not yet the revisit.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:9 (129–139)
+### shipyard-consume-its-facilities-never-hand-roll-them:9 (129–144)
 
-Binding: Interactive installation puts pinned-minimum cmake before shipyard; reject missing/older cmake. Whole prefixes, launcher-only farm, login PATH and independent updaters retain the stated layout.
+Binding: Preserve installed layout/minimum cmake and separate updaters. Standing update authority is controller-session/own-host/published-verified-release only, never subagent sudo or a bypass of higher execution permissions; revisit after a host-breaking update.
 
 >   **Installing shipyard: cmake first, then the pkg.** Install the [cmake product](https://github.com/Mavergreen/cmake/releases)
 >   at or above `components/cmake/version`; shipyard's preinstall refuses an absent or older product.
@@ -85,8 +85,13 @@ Binding: Interactive installation puts pinned-minimum cmake before shipyard; rej
 >   `/etc/paths.d/mavergreen` puts that directory on every *login* shell's `PATH`, so open a new
 >   terminal after the first install. The pkg also installs a Sparkle updater that keeps it current,
 >   and cmake has its own updater. CMake lives at `/usr/local/mavergreen/cmake`.
+>   **Standing permission to update shipyard.** Every family session may install a published shipyard
+>   release on its own host without asking the maintainer: the release's pkg, verified against that
+>   release's `SHA256SUMS`, then `sudo -n installer -pkg … -target /` (on Linux, the release's Linux
+>   archive, verified the same way). A subagent never does this, and never runs `sudo`; it asks the session
+>   that dispatched it. Revisit when an install made under this permission breaks a host.
 
-### a-rust-product-builds-on-linux:3 (1179–1196)
+### a-rust-product-builds-on-linux:3 (1194–1211)
 
 Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shipyard-install, build-outside-source and package gates; specific runner timeout is example unless separately required.
 
@@ -109,13 +114,13 @@ Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shi
 >       # ... tests, notes, feed, artifact conformance and upload, unchanged ...
 > ```
 
-### version-scaffolding-shared-wrapped:6 (1487–1487)
+### version-scaffolding-shared-wrapped:6 (1502–1502)
 
 Binding: Finding: shipyard-install/version-wrapper: CI installs shipyard before wrapper computes version.
 
 > - **Install shipyard before computing the version** in CI: the wrapper needs `$SHIPYARD_SCRIPTS`.
 
-### common-mistakes:11 (3938–3938)
+### common-mistakes:11 (3999–3999)
 
 Binding: Use installed @v1 normally rather than vendoring shipyard or SHA-pinning the action.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### product-naming:3 (754–756)
+### product-naming:3 (760–762)
 
 Binding: Finding:  display-register: Mavericks Foo for bundle filename, CFBundleName/DisplayName, Sparkle PRODUCT_NAME and CONFIRM_TITLE.
 
@@ -18,7 +18,7 @@ Binding: Finding:  display-register: Mavericks Foo for bundle filename, CFBundle
 >   Use for: the `.app` bundle filename, `CFBundleName`/`CFBundleDisplayName`, the Sparkle updater
 >   `PRODUCT_NAME` (drives "A new version of ___ is available"), and the updater `CONFIRM_TITLE`.
 
-### product-naming:4 (757–759)
+### product-naming:4 (763–765)
 
 Binding: Finding:  display-register: Foo for Mavericks for pkg title, appcast channel title, README prose and release notes.
 
@@ -26,7 +26,7 @@ Binding: Finding:  display-register: Foo for Mavericks for pkg title, appcast ch
 >   Mavericks OS"). Use for: the `.pkg` installer `--title`, the appcast `--channel-title`, README prose,
 >   and release notes.
 
-### product-naming:5 (761–762)
+### product-naming:5 (767–768)
 
 Binding: Finding:  display-register: line version in prose and updater display names; explicitly not gated.
 

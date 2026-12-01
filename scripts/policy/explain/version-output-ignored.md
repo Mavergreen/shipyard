@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:19 (853–859)
+### versioning:19 (859–865)
 
 Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-publisher-only: own upstream file is own version with no datasource, release-version with full history, semver from notes kind, ignore VERSION, publish shared; port-only mechanics below do not apply. VERSION ignore policy is separate from the implemented tracked-membership verdict.
 
@@ -24,7 +24,7 @@ Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-p
 > still publish via `publish-release.yml@v1`. **Everything below — the two bump axes, `resolve-version.sh`,
 > `build/version.sh`, the `-mavericks.N` suffix — is for the PORT case.**
 
-### versioning:22 (868–872)
+### versioning:22 (874–878)
 
 Binding: Finding:  version-untracked/version-wrapper: VERSION generated and ignored, never tracked; CMake uses mavericks_resolve_version through find_package, never reads VERSION directly. VERSION ignore policy is separate from the implemented tracked-membership verdict.
 
@@ -34,7 +34,7 @@ Binding: Finding:  version-untracked/version-wrapper: VERSION generated and igno
 >   no `include(Mavericks)` needed) rather than `file(STRINGS VERSION …)`, which only ever worked because
 >   four repos committed the file.
 
-### new-project-checklist:4 (3760–3762)
+### new-project-checklist:4 (3821–3823)
 
 Binding: Finding:  version-scheme/upstream-pin/version-untracked/working-files-private: declare version scheme, bare upstream pin, ignore /VERSION and private superpowers/idea.
 

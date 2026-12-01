@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-manifest-product-mavergreen-plist:2 (2889–2891)
+### the-manifest-product-mavergreen-plist:2 (2914–2916)
 
 Binding: Finding:  manifest-generated: stage_product renders manifest, never manual; installed discovery globs product manifests and absent tree disappears.
 
@@ -18,67 +18,67 @@ Binding: Finding:  manifest-generated: stage_product renders manifest, never man
 > helper, conformance — globs `/usr/local/mavergreen/*/mavergreen.plist`, so a product that is gone
 > has nothing left to prune.
 
-### the-manifest-product-mavergreen-plist:5 (2895–2895)
+### the-manifest-product-mavergreen-plist:5 (2920–2920)
 
 Binding: Finding:  manifest-generated/registry-line-identity: identifier comes from registry and receipt, not user flag.
 
 > | `identifier` | the registry | the pkg receipt; not a flag, so it cannot disagree with the registry |
 
-### the-manifest-product-mavergreen-plist:6 (2896–2896)
+### the-manifest-product-mavergreen-plist:6 (2921–2921)
 
 Binding: Finding:  manifest-generated: name from --name display.
 
 > | `name` | `--name` | display |
 
-### the-manifest-product-mavergreen-plist:7 (2897–2897)
+### the-manifest-product-mavergreen-plist:7 (2922–2922)
 
 Binding: Finding:  manifest-generated/product-single-prefix: product short from --product equals containing tree directory.
 
 > | `product` | `--product` | the short name; must equal the tree's directory name |
 
-### the-manifest-product-mavergreen-plist:8 (2898–2898)
+### the-manifest-product-mavergreen-plist:8 (2923–2923)
 
 Binding: Finding:  manifest-generated/line-group: group from --group defaults product.
 
 > | `group` | `--group` | defaults to `product` |
 
-### the-manifest-product-mavergreen-plist:9 (2899–2899)
+### the-manifest-product-mavergreen-plist:9 (2924–2924)
 
 Binding: Finding:  manifest-generated/line-group: line from --line, empty for single-line product.
 
 > | `line` | `--line` | empty for a product with one line |
 
-### the-manifest-product-mavergreen-plist:10 (2900–2900)
+### the-manifest-product-mavergreen-plist:10 (2925–2925)
 
 Binding: Finding:  manifest-generated/version-derived: version value from --version.
 
 > | `version` | `--version` | |
 
-### the-manifest-product-mavergreen-plist:11 (2901–2901)
+### the-manifest-product-mavergreen-plist:11 (2926–2926)
 
 Binding: Finding:  manifest-generated/feed: appcast from registry when updater staged, otherwise empty; reject --appcast.
 
 > | `appcast` | the registry | the product's feed (`product-name.sh feed <product>`) when it stages an updater, else empty; `--appcast` is refused |
 
-### the-manifest-product-mavergreen-plist:12 (2902–2902)
+### the-manifest-product-mavergreen-plist:12 (2927–2927)
 
 Binding: Finding:  manifest-generated/export-exclusions: repeatable --exclude tree-relative paths omitted from farm.
 
 > | `exports-exclude` | `--exclude`, repeatable | tree-relative paths kept out of the farm |
 
-### the-manifest-product-mavergreen-plist:13 (2903–2903)
+### the-manifest-product-mavergreen-plist:13 (2928–2928)
 
 Binding: Finding:  manifest-generated/system-replace-target: repeatable --replaces absolute system path to tree path.
 
 > | `replaces` | `--replaces /abs/path=tree/path`, repeatable | system-replace, below |
 
-### the-manifest-product-mavergreen-plist:15 (2905–2905)
+### the-manifest-product-mavergreen-plist:15 (2930–2930)
 
 Binding: Finding:  manifest-generated: --generated names install-created outside files without payload, same outside shape and not required to exist.
 
 > | `generated` | `--generated REL`, repeatable | files the product creates at install time outside its tree, which no payload carries (a preset's materialized viewer app); same shape rules as `outside`, never required to exist |
 
-### stage-product-sh-the-one-way-to-get-install-scripts:2 (3016–3020)
+### stage-product-sh-the-one-way-to-get-install-scripts:2 (3049–3053)
 
 Binding: Finding: stage-product-only/manifest-generated: stage product tree and OS-mandated extras, reject empty stage; outside-only product retains tree+manifest, generate both scripts.
 

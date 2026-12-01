@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:32 (232–232)
+### shipyard-consume-its-facilities-never-hand-roll-them:32 (237–237)
 
 Binding: Use shared component/floor operations, not native packagers or manual Distribution edits; product install floor is 10.9.5.
 
 > | `build_component_pkg.sh` · `set_install_floor.sh` | builds a component `.pkg`; stamps the 10.9.5 install floor on a product `.pkg` (see "Seam hosts", below) | `pkgbuild`, `productbuild`, editing the pkg Distribution |
 
-### shipyard-consume-its-facilities-never-hand-roll-them:40 (241–254)
+### shipyard-consume-its-facilities-never-hand-roll-them:40 (246–259)
 
 Binding: Portable stevedore seams use staged tree/args/shared epoch; builds export that epoch, no-Git/outside-repo callers set epoch/root. Root cache home, override isolation, pinned binary/network behavior and off-macOS Mach-O tool overrides stay explicit.
 

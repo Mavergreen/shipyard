@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:11 (602–604)
+### renovate-automerge:11 (608–610)
 
 Binding: Finding:  automerge-preset-no-repeat: do not restate preset ignoreTests false; different true exception permitted.
 
@@ -18,7 +18,7 @@ Binding: Finding:  automerge-preset-no-repeat: do not restate preset ignoreTests
 >   tracking the preset the day the preset changes. `check-family-conventions.sh` fails on it. Overriding
 >   with a *different* value (`true`, above) stays legal: that is a decision, not a duplicate.
 
-### family-conventions-checked-not-just-written-down:10 (3363–3363)
+### family-conventions-checked-not-just-written-down:10 (3395–3395)
 
 Binding: Finding:  automerge-preset-no-repeat: check4 disallows locally repeated preset keys.
 

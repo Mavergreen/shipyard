@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:40 (241–254)
+### shipyard-consume-its-facilities-never-hand-roll-them:40 (246–259)
 
 Binding: Portable stevedore seams use staged tree/args/shared epoch; builds export that epoch, no-Git/outside-repo callers set epoch/root. Root cache home, override isolation, pinned binary/network behavior and off-macOS Mach-O tool overrides stay explicit.
 
@@ -29,7 +29,7 @@ Binding: Portable stevedore seams use staged tree/args/shared epoch; builds expo
 > `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
 > `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:2 (1979–1983)
+### consuming-a-mavergreen-toolchain-auto-propagation:2 (1994–1998)
 
 Binding: Finding: ingredient-tracked/toolchain-pinned: pin consumed product in tracked file with Renovate github-releases, not workflow env; recaulk manager comes from shared preset, no local duplicate.
 
@@ -39,7 +39,7 @@ Binding: Finding: ingredient-tracked/toolchain-pinned: pin consumed product in t
 > toolchain and automerges. A pin on `components/recaulk/version` is tracked by the shared preset; add no
 > repo-local manager. Two things to wire deliberately:
 
-### sparkle-updater:6 (2169–2173)
+### sparkle-updater:6 (2184–2188)
 
 Binding: Finding: updater-clang22/toolchain-pinned: same updater function across Linux/Mac, pin clang22 Renovate and verify release SHA256SUMS, fetch host toolchain root.
 

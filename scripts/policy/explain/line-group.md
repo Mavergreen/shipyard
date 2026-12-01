@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### multiple-upstream-lines:5 (929–934)
+### multiple-upstream-lines:5 (935–940)
 
 Binding: Finding:  line-group/selection-preserved: same group and unique line, always export suffixed commands; selected member owns bare names, first install selects, installs/upgrades do not change selection, explicit select moves it.
 
@@ -21,19 +21,19 @@ Binding: Finding:  line-group/selection-preserved: same group and unique line, a
 > does upgrading one; `mavergreen select go go127` moves it. The mechanism is in "Install layout and
 > identity".
 
-### the-manifest-product-mavergreen-plist:8 (2898–2898)
+### the-manifest-product-mavergreen-plist:8 (2923–2923)
 
 Binding: Finding:  manifest-generated/line-group: group from --group defaults product.
 
 > | `group` | `--group` | defaults to `product` |
 
-### the-manifest-product-mavergreen-plist:9 (2899–2899)
+### the-manifest-product-mavergreen-plist:9 (2924–2924)
 
 Binding: Finding:  manifest-generated/line-group: line from --line, empty for single-line product.
 
 > | `line` | `--line` | empty for a product with one line |
 
-### groups-lines-and-selection:2 (2913–2917)
+### groups-lines-and-selection:2 (2938–2942)
 
 Binding: Finding:  line-group/selection-preserved: every product in group, optional line; line commands/man suffixed, only selected owns bare names; unselected unlined exports nothing, so multi-member lines needed.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:46 (1877–1885)
+### release-notes:46 (1892–1900)
 
 Binding: Finding: derived-pin-not-removal: literal becoming computed is still used, report computed not removed; does not create ingredient section alone, accompanies real moved pin.
 
@@ -24,7 +24,7 @@ Binding: Finding: derived-pin-not-removal: literal becoming computed is still us
 >   moving must still produce no section and no "rebuilt because build ingredients moved" claim — only
 >   a real move earns the section, and the derived-pin bullet rides along with it when one does.
 
-### consolidation-backlog:14 (3907–3910)
+### consolidation-backlog:14 (3968–3971)
 
 Binding: Finding:  derived-pin-not-removal: completed derived pin rendering, never opens ingredients section by itself.
 

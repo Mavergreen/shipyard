@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:32 (232–232)
+### shipyard-consume-its-facilities-never-hand-roll-them:32 (237–237)
 
 Binding: Use shared component/floor operations, not native packagers or manual Distribution edits; product install floor is 10.9.5.
 
 > | `build_component_pkg.sh` · `set_install_floor.sh` | builds a component `.pkg`; stamps the 10.9.5 install floor on a product `.pkg` (see "Seam hosts", below) | `pkgbuild`, `productbuild`, editing the pkg Distribution |
 
-### shipyard-consume-its-facilities-never-hand-roll-them:40 (241–254)
+### shipyard-consume-its-facilities-never-hand-roll-them:40 (246–259)
 
 Binding: Portable stevedore seams use staged tree/args/shared epoch; builds export that epoch, no-Git/outside-repo callers set epoch/root. Root cache home, override isolation, pinned binary/network behavior and off-macOS Mach-O tool overrides stay explicit.
 
@@ -35,13 +35,13 @@ Binding: Portable stevedore seams use staged tree/args/shared epoch; builds expo
 > `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
 > `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
 
-### a-rust-product-builds-on-linux:10 (1211–1211)
+### a-rust-product-builds-on-linux:10 (1226–1226)
 
 Binding: Finding: packager-shared: use stage_product, build_component_pkg and set_install_floor as Linux alternatives to native packaging tools.
 
 > | `ditto`, `pkgbuild`, `productbuild` | `stage_product.sh`, `build_component_pkg.sh`, `set_install_floor.sh` |
 
-### family-conventions-checked-not-just-written-down:37 (3390–3390)
+### family-conventions-checked-not-just-written-down:37 (3422–3422)
 
 Binding: Finding:  packager-shared: check35 no native pkgbuild/productbuild in tracked nontest scripts/workflows unless grandfathered or scoped reason+exit.
 

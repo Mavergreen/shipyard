@@ -10,19 +10,19 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-manifest-product-mavergreen-plist:13 (2903–2903)
+### the-manifest-product-mavergreen-plist:13 (2928–2928)
 
 Binding: Finding:  manifest-generated/system-replace-target: repeatable --replaces absolute system path to tree path.
 
 > | `replaces` | `--replaces /abs/path=tree/path`, repeatable | system-replace, below |
 
-### the-helper-mavergreen:11 (2951–2951)
+### the-helper-mavergreen:11 (2976–2976)
 
 Binding: Finding:  system-replace-target/system-restore-no-clobber: command behavior specified below, row points to that section.
 
 > | `system-replace <product>` / `system-restore <product>` | below |
 
-### system-replacement-10-9-only:2 (2976–2980)
+### system-replacement-10-9-only:2 (3001–3005)
 
 Binding: Finding: system-replace-target: product declares absolute system to relative tree mapping, own pkg leaves system untouched; separate payload-free system-replace pkg invokes helper and requires installed product.
 
@@ -32,7 +32,7 @@ Binding: Finding: system-replace-target: product declares absolute system to rel
 > `<product identifier>.system-replace`) does, by running `mavergreen system-replace <product>`, and
 > fails unless the product is installed.
 
-### system-replacement-10-9-only:3 (2982–2984)
+### system-replacement-10-9-only:3 (3007–3009)
 
 Binding: Finding: system-replace-target: allow target volume 10.9 only, report modern volume refusal; reconsider non-system-volume modern use.
 

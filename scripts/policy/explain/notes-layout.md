@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:16 (1673–1681)
+### release-notes:16 (1688–1696)
 
 Binding: Finding: notes-layout/notes-sentence: changes slug grammar and one sentence/line, optional rebuild/registered requires, standing notice; fenced layout is actionable schema, not generic duplicate.
 
@@ -24,7 +24,7 @@ Binding: Finding: notes-layout/notes-sentence: changes slug grammar and one sent
 >   release-notes/notice  OPTIONAL, standing: line 1 opens every release's footer
 >   ```
 
-### release-notes:20 (1711–1720)
+### release-notes:20 (1726–1735)
 
 Binding: Finding: notes-layout/notes-only-declared: separately versioned product nests and --short, ignore outer tree when nest exists; refuse unknown entries and unmatched future tag dirs except existing tags/registered nests; retain planned .mavergreen migration and derived requires/notice destinations.
 
@@ -39,7 +39,7 @@ Binding: Finding: notes-layout/notes-only-declared: separately versioned product
 >   from `products/<short>/requires/<dep>/min` changing since the previous tag, and `notice` becomes
 >   `products/<short>/notice`.
 
-### release-notes:48 (1896–1908)
+### release-notes:48 (1911–1923)
 
 Binding: Finding: notes-generator-only/notes-layout/artifact-coherent: three independent layers check generator wiring, publisher body shape, and shipped appcast/body equality; none substitutes for another.
 
@@ -57,7 +57,7 @@ Binding: Finding: notes-generator-only/notes-layout/artifact-coherent: three ind
 >   an empty body, and a 10.9 user's update dialog could quietly show different words than the Release
 >   page. Each layer sits at the one point in the pipeline where its failure is visible.
 
-### release-notes:49 (1909–1917)
+### release-notes:49 (1924–1932)
 
 Binding: Finding: notes-fail-closed/notes-layout: title exact version after safe leading-v stripping, What changed, nonempty sections/body; generator and publisher run checker with no swallowed status or set +e.
 
@@ -71,7 +71,7 @@ Binding: Finding: notes-fail-closed/notes-layout: title exact version after safe
 >   precedes it), not by grepping for a token list, so `|| true`, `|| exit 0`, or wrapping the call in
 >   `set +e` are all caught the same as an outright missing call.
 
-### consolidation-backlog:12 (3899–3903)
+### consolidation-backlog:12 (3960–3964)
 
 Binding: Finding:  notes-generator-only/notes-layout/artifact-coherent: completed three independent release-note layers, retain wiring/body/appcast agreement.
 

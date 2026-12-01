@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:6 (513–522)
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:6 (519–528)
 
 Binding: Finding:  required-symbol-purpose: REQUIRE_DEFINED only when linked shim must define used post-10.9 symbol; leave empty for SDK fallback; normal undefined import denylist remains separate.
 
@@ -25,7 +25,7 @@ Binding: Finding:  required-symbol-purpose: REQUIRE_DEFINED only when linked shi
 >     into such a repo makes the guard demand a shim that isn't there (every binary fails "required symbol
 >     not DEFINED"). Decide it from *your* build (do you link a legacy-support shim?), not from the template.
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:3 (535–538)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:3 (541–544)
 
 Binding: Finding:  required-symbol-purpose/shared-fix-ownership: upstream MacPorts clock_gettime differs from family-authored backfill; three-tier policy contextual to :4–:9.
 

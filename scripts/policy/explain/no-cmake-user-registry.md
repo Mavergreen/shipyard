@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### version-scaffolding-shared-wrapped:2 (1475–1478)
+### version-scaffolding-shared-wrapped:2 (1490–1493)
 
 Binding: Finding: version-wrapper/msc-template: shared implementations, thin repo wrappers and product noun only local; RULING current byte-identical msc template and launcher discovery supersede stale CMake user registry discovery; current direct generator replaces old notes wrapper for new workflow callers only, wrapper retained for compatibility/tests. Adjudication: Use the current byte-identical msc launcher discovery, not the retired CMake user registry. Keep version wrappers; new workflow notes callers invoke the generator directly, retaining the old notes wrapper for compatibility only.
 
@@ -19,13 +19,13 @@ Binding: Finding: version-wrapper/msc-template: shared implementations, thin rep
 >   registry → sibling checkout), and `build/version.sh` / `build/release-notes-file.sh` exec the shared
 >   implementation. Only the product name passed to the notes builder is genuinely per-repo.
 
-### family-conventions-checked-not-just-written-down:26 (3379–3379)
+### family-conventions-checked-not-just-written-down:26 (3411–3411)
 
 Binding: Finding:  no-cmake-user-registry: check16 forbids tracked reads ~/.cmake/packages; current launcher discovery supersedes old wrapper prose.
 
 > | **16.** Nothing tracked reads the CMake **user package registry** (`~/.cmake/packages`) | the `shipyard-cmake` launcher supplies shipyard's prefix and nothing writes that registry any more, so a script reading it reads a file that is no longer there — and reads it *silently*, resolving to an empty path rather than failing |
 
-### new-project-checklist:17 (3815–3816)
+### new-project-checklist:17 (3876–3877)
 
 Binding: Finding:  launcher-only/no-cmake-user-registry: use shipyard cmake/ctest/cpack in workflows/build scripts and never read ~/.cmake/packages.
 

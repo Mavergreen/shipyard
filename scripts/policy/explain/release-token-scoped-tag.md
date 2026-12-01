@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-workflow:15 (1045–1047)
+### release-workflow:15 (1051–1053)
 
 Binding: Finding:  SUPERSEDED shared-publisher-only: older hand-written gh release create mechanism is superseded by current shared publisher/action-gh-release; retain GITHUB_TOKEN tag mint and no PAT. Adjudication: The historical hand-written gh command is superseded by the shared publisher, while GITHUB_TOKEN/no-PAT tag creation remains required.
 
@@ -20,14 +20,14 @@ Binding: Finding:  SUPERSEDED shared-publisher-only: older hand-written gh relea
 >   `GITHUB_TOKEN`-created tag can't retrigger the workflow, so no second-hop/loop. (Don't reach for
 >   `softprops/action-gh-release` + a PAT; `gh release create` is the family way.)
 
-### publishing-a-release:10 (1548–1549)
+### publishing-a-release:10 (1563–1564)
 
 Binding: Finding: RULING shared-publisher-only: current shared publish-release workflow uses action-gh-release and supersedes older hand-written gh release create; preserve GITHUB_TOKEN and no PAT. Adjudication: The current shared action-gh-release implementation owns the release operation; its token creates the tag, without a separate PAT tag push.
 
 > - It publishes with `action-gh-release` (`tag_name` + `target_commitish`), which mints the tag inline.
 >   The dispatch-cut repos need that: a `GITHUB_TOKEN`-pushed tag triggers nothing.
 
-### new-project-checklist:6 (3766–3770)
+### new-project-checklist:6 (3827–3831)
 
 Binding: Finding:  release-model-declared/version-derived/version-linux-gate/release-concurrency: shared version, nonmain publish guard, Linux gate and run_id/PR concurrency. RULING old gh release create superseded by shared publish-release action, preserve token/no PAT.
 
@@ -37,7 +37,7 @@ Binding: Finding:  release-model-declared/version-derived/version-linux-gate/rel
 >    `cancel-in-progress` naming `pull_request`. (Not `cancel-in-progress: false`: it protects the
 >    RUNNING run, not the QUEUED one, and the gate rejects it.)
 
-### common-mistakes:9 (3932–3932)
+### common-mistakes:9 (3993–3993)
 
 Binding: Create release tags through the shared publisher using GITHUB_TOKEN rather than a PAT.
 

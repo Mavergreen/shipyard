@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:45 (1863–1876)
+### release-notes:45 (1878–1891)
 
 Binding: Finding: notes-baseline/comparison-shared: generator derives self-upstream tag glob, no repo --tag-glob for notes; strip leading v only under tag-glob so default port tags do not collide.
 
@@ -29,7 +29,7 @@ Binding: Finding: notes-baseline/comparison-shared: generator derives self-upstr
 >   `v1.5.2-mavericks.1` tag beside the real `1.5.2-mavericks.1`, and stripping `v` on the default path
 >   would let the two collide.
 
-### release-notes:50 (1918–1922)
+### release-notes:50 (1933–1937)
 
 Binding: Finding: comparison-shared: one comparison_key derives Sparkle-comparable mavericks/mavergreen suffixes and OpenSSH p revisions for both appcast and previous-tag baseline.
 
@@ -39,7 +39,7 @@ Binding: Finding: comparison-shared: one comparison_key derives Sparkle-comparab
 >   ingredient — the appcast's `<sparkle:version>` folded `p2` and found a baseline; the notes generator's
 >   own numeric comparison didn't, and silently found none.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:9 (2025–2043)
+### consuming-a-mavergreen-toolchain-auto-propagation:9 (2040–2058)
 
 Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-tracked: notes show each changed pin and component/key, literal/removal/patch/blob distinctions, previous tags via portable ver_cmp and trigger-derived pin list minus own-upstream; same body appcast/release, globs must match. RULING blanket ingredient-notes || true is superseded by current generator/publisher fail-closed path; preserve identities, per-key/patch/blob and portable baseline clauses. Adjudication: Ingredient identities, per-key/patch/blob changes, portable comparison and caller-derived pin ownership are retained. The older blanket || true clause is superseded by current generator/publisher fail-closed validation.
 
@@ -63,7 +63,7 @@ Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-track
 >   `check-ingredient-pins.sh` in CI fails a declaration whose globs match nothing. Notes are prose:
 >   every call site uses `|| true`, but warn on stderr rather than dropping the section in silence.
 
-### sparkle-updater:25 (2276–2283)
+### sparkle-updater:25 (2291–2298)
 
 Binding: Finding: comparison-shared/comparison-monotonic: shared numeric comparison derived identically appcast and updater CFBundleVersion, preserve human short string separately.
 
@@ -76,13 +76,13 @@ Binding: Finding: comparison-shared/comparison-monotonic: shared numeric compari
 >   `scripts/gen_appcast.sh` and `MavericksSparkle.cmake`, which MUST stay identical (a mismatch means the
 >   updater silently believes it's current). The derivation, in order:
 
-### sparkle-updater:26 (2284–2284)
+### sparkle-updater:26 (2299–2299)
 
 Binding: Finding: comparison-shared: map -mavericks.N to .N for packaging axis.
 
 >   - `-mavericks.N` → `.N` (the packaging axis);
 
-### sparkle-updater:29 (2292–2298)
+### sparkle-updater:29 (2307–2313)
 
 Binding: Finding: comparison-shared/comparison-monotonic: add nonnumeric transforms to both shared derivations identically; only monotonic suffix joins, prereleases require explicit lower ordering not naive dot join.
 

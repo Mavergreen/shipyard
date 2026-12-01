@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### running-a-repo-s-tests:9 (3683–3689)
+### running-a-repo-s-tests:9 (3715–3721)
 
 Binding: Finding:  crash-not-pass: runner recognizes test shell unset/null/bad substitution death despite EXIT trap causing zero, including sourced tests/lib; checked child death not parent crash; runner self-held, manual test inspect final line.
 

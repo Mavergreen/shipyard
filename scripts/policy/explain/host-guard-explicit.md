@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-build-must-also-run-natively-on-10-9:9 (385–387)
+### the-build-must-also-run-natively-on-10-9:9 (390–392)
 
 Binding: Finding:  host-guard-explicit: mark CI-only modern-tool scripts; portable-shell/no-python-native apply to scripts shared with native 10.9. CI-only scope permits modern tools.
 
@@ -18,7 +18,7 @@ Binding: Finding:  host-guard-explicit: mark CI-only modern-tool scripts; portab
 > may use `python3`, `sort -V`, and modern tools freely — but say so, so the next person knows which side
 > of the line a script is on. When a script must work in both places, the 10.9 constraint wins.
 
-### family-conventions-checked-not-just-written-down:70 (3544–3546)
+### family-conventions-checked-not-just-written-down:70 (3576–3578)
 
 Binding: Finding:  host-guard-explicit: one guarded macOS-only call marker directly above applies only next line with named guard.
 

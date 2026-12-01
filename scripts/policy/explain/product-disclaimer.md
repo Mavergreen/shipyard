@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### product-naming:6 (764–768)
+### product-naming:6 (770–774)
 
 Binding: Finding:  product-disclaimer: retain unofficial-community-build/non-affiliation disclaimer; brand-forward name describes OS; nominative trademark distinctions contextual, not legal certification.
 

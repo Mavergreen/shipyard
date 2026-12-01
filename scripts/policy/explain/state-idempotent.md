@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-release-is-a-declared-state-not-an-event:2 (1367–1370)
+### a-release-is-a-declared-state-not-an-event:2 (1382–1385)
 
 Binding: Finding: declared-state/state-idempotent: release realizes exact declared state, not event alone; publishing should avoid duplicating already realized state.
 
@@ -19,7 +19,7 @@ Binding: Finding: declared-state/state-idempotent: release realizes exact declar
 > publish" means: not "did something happen" but "does a release already carry this exact state" —
 > which is why publishing is idempotent rather than triggered.
 
-### a-release-is-a-declared-state-not-an-event:5 (1413–1450)
+### a-release-is-a-declared-state-not-an-event:5 (1428–1465)
 
 Binding: Finding: state-marker-format/state-idempotent: canonical render/hash v1 marker appended as own paragraph before signing, common marker reader, appcast/release equality; release-needed excludes drafts, blocks unreadable marker/API failure; nightly reconcile read/dispatch only and inexpensive; dispatching release rechecks digest for race safety, human local_release remains deliberately ungated.
 
@@ -62,7 +62,7 @@ Binding: Finding: state-marker-format/state-idempotent: canonical render/hash v1
 >   then publishes only if `release-needed.sh` still says `PUBLISH`. A human's `local_release=true`
 >   stays ungated, because choosing it by hand is the decision to publish.
 
-### new-project-checklist:23 (3831–3852)
+### new-project-checklist:23 (3892–3913)
 
 Binding: Finding:  declared-state/upstream-state-agrees/state-marker-format/state-idempotent/no-tag-trigger: add declaration, record digest before signing and backfill existing tagged release from tag values; align upstream file in release/reconcile or tracked derive exception; reconcile caller contents read/actions write, no tag trigger.
 

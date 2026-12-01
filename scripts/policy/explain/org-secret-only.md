@@ -21,14 +21,14 @@ Binding: Organization secrets require public visibility; do not prescribe setup 
 > wrong. Never add a repo-level secret of those names either: it shadows the org one, so a key rotation
 > would miss that repo. The repo must be public for them to arrive (see "Creating a family repo").
 
-### multiple-upstream-lines:14 (965–966)
+### multiple-upstream-lines:14 (971–972)
 
 Binding: Finding:  org-secret-only/repo-public: org SPARKLE_PRIVATE_KEY already visible to public repo; no repo secret setup.
 
 > 6. Nothing to set for `SPARKLE_PRIVATE_KEY`: it is an org secret every public repo already sees (see
 >    Sparkle updater).
 
-### sparkle-updater:4 (2145–2150)
+### sparkle-updater:4 (2160–2165)
 
 Binding: Finding: org-secret-only/repo-public: SPARKLE_PRIVATE_KEY organization secret visible to public repos, private may list but receive empty; never configure or shadow repo secret.
 
@@ -39,14 +39,14 @@ Binding: Finding: org-secret-only/repo-public: SPARKLE_PRIVATE_KEY organization 
 >   the same: so check the repo is public (see "Creating a family repo"). Never add a
 >   repo-level secret of the same name: it shadows the org one, so a key rotation would miss that repo.
 
-### creating-a-family-repo:7 (3744–3745)
+### creating-a-family-repo:7 (3777–3778)
 
 Binding: Finding:  org-secret-only/repo-public: no repo setup for org Sparkle/VM/pins secrets, public access.
 
 > 5. No secrets: the repo already sees the org's `SPARKLE_PRIVATE_KEY`, `MAVERICKS_VM_KEY` and
 >    `PINS_BOT_PRIVATE_KEY`, because it is public. Do not tell the maintainer to set any.
 
-### new-project-checklist:7 (3771–3776)
+### new-project-checklist:7 (3832–3837)
 
 Binding: Finding:  upstream-notes-hook/notes-files/notes-sentence/updater/org-secret-only: port hook, per-tag one-sentence changes files, no new legacy prose README, updater target, no repo secret setup.
 
@@ -57,7 +57,7 @@ Binding: Finding:  upstream-notes-hook/notes-files/notes-sentence/updater/org-se
 >    `release-notes/<TAG>.md`; Sparkle updater target. (`SPARKLE_PRIVATE_KEY` is an org secret the
 >    new repo already sees, being public -- set nothing; see Sparkle updater.)
 
-### common-mistakes:2 (3921–3922)
+### common-mistakes:2 (3982–3983)
 
 Binding: Organization secrets must not be listed as repository setup.
 

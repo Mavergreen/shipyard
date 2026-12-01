@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### comments-cite-a-reason-or-they-don-t-exist:6 (3236–3238)
+### comments-cite-a-reason-or-they-don-t-exist:6 (3268–3270)
 
 Binding: Finding:  comment-why-retained: preserve rationale in new test failure message when converting.
 

@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### system-replacement-10-9-only:4 (2985–2986)
+### system-replacement-10-9-only:4 (3010–3011)
 
 Binding: Finding: system-replace-validated: refuse real directory on system or tree side; files/symlinks only.
 
 > - **Files and symlinks only**: a real directory on either side — the system path or the tree path
 >   — is refused.
 
-### system-replacement-10-9-only:5 (2987–2990)
+### system-replacement-10-9-only:5 (3012–3015)
 
 Binding: Finding: system-replace-validated: validate every entry shape, contained target existence and saved-path drift before any mutation; save originals then link, changed saved target requires restore first.
 

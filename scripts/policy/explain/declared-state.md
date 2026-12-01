@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:17 (835–850)
+### versioning:17 (841–856)
 
 Binding: Finding:  self-upstream-date: own-code UTC date, monotonic and .N always; full git history, exact listed exclusions and path:KEY diff-only rule, git pathspec glob semantics; UPSTREAM_VERSION contributes state digest but not date; declared state/dispatch controls publish. Split classification, date and release triggers.
 
@@ -31,7 +31,7 @@ Binding: Finding:  self-upstream-date: own-code UTC date, monotonic and .N alway
 >   this rule a version says whether our code moved (container-tools shipped 37 releases
 >   as `20260727-mavericks.N`, 21 of them its own code, two of them breaking, all under one date);
 
-### a-release-is-a-declared-state-not-an-event:2 (1367–1370)
+### a-release-is-a-declared-state-not-an-event:2 (1382–1385)
 
 Binding: Finding: declared-state/state-idempotent: release realizes exact declared state, not event alone; publishing should avoid duplicating already realized state.
 
@@ -40,7 +40,7 @@ Binding: Finding: declared-state/state-idempotent: release realizes exact declar
 > publish" means: not "did something happen" but "does a release already carry this exact state" —
 > which is why publishing is idempotent rather than triggered.
 
-### a-release-is-a-declared-state-not-an-event:3 (1372–1374)
+### a-release-is-a-declared-state-not-an-event:3 (1387–1389)
 
 Binding: Finding: declared-state: source tree excluded, ordinary unrelated commits leave state digest unchanged.
 
@@ -48,7 +48,7 @@ Binding: Finding: declared-state: source tree excluded, ordinary unrelated commi
 > almost never a release" a *property of the design* rather than a rule somebody has to remember: an
 > ordinary commit moves no declared input, so it renders the same digest and publishes nothing.
 
-### a-release-is-a-declared-state-not-an-event:4 (1376–1412)
+### a-release-is-a-declared-state-not-an-event:4 (1391–1427)
 
 Binding: Finding: declared-state/upstream-state-agrees: canonical name:path[:KEY] authoritative subset, exactly one upstream, match version input with both state/version callers setting same override; derived pin exception only tracked derive script naming both pin and output read at ref; ignore nonbullet and no-colon dash but parse colon bullets, fail bad name/missing path, never dash explanatory prose.
 
@@ -90,7 +90,7 @@ Binding: Finding: declared-state/upstream-state-agrees: canonical name:path[:KEY
 >   always reads as an entry, but because when it does, the failure can be the silent kind this whole
 >   design exists to prevent.
 
-### a-release-is-a-declared-state-not-an-event:8 (1468–1471)
+### a-release-is-a-declared-state-not-an-event:8 (1483–1486)
 
 Binding: Finding: declared-state: shipyard counter product explicitly exempt from adoption; its no-section exception is not general precedent. RULING shipyard declared-state exception does not waive nonshipping change filter. Adjudication: Shipyard is exempt from declared-state adoption, not from its separately specified nonshipping-change publication filter.
 
@@ -99,7 +99,7 @@ Binding: Finding: declared-state: shipyard counter product explicitly exempt fro
 >   workflow" above and shipyard's own `INGREDIENTS.md`). That is shipyard's declared exception, not a
 >   pattern to copy — shipyard has no `## Declared state` section of its own.
 
-### new-project-checklist:23 (3831–3852)
+### new-project-checklist:23 (3892–3913)
 
 Binding: Finding:  declared-state/upstream-state-agrees/state-marker-format/state-idempotent/no-tag-trigger: add declaration, record digest before signing and backfill existing tagged release from tag values; align upstream file in release/reconcile or tracked derive exception; reconcile caller contents read/actions write, no tag trigger.
 

@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### acceptance-on-real-10-9:6 (2511–2511)
+### acceptance-on-real-10-9:6 (2527–2527)
 
 Binding: Finding:  target-executables: execute every shipped executable at least version or equivalent.
 
 > - every executable the pkg ships runs, at least `--version` or an equivalent;
 
-### acceptance-on-real-10-9:10 (2519–2520)
+### acceptance-on-real-10-9:10 (2535–2536)
 
 Binding: Finding:  target-required/target-no-skip: openssh example downloads own artifact, installs, runs guest smoke failing 77, publish needs guest. Canonical acceptance-on-real-10-9:3–:8, example only.
 

@@ -10,26 +10,26 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:33 (233–233)
+### shipyard-consume-its-facilities-never-hand-roll-them:33 (238–238)
 
 Binding: Use shared EdDSA signing/appcast generation with the fetched signer.
 
 > | `sign_and_appcast.sh` · `gen_appcast.sh` | EdDSA-signs + renders the appcast (fetches `ed25519-sign` via `gh`) | rolling your own signing |
 
-### renovate-automerge:23 (655–656)
+### renovate-automerge:23 (661–662)
 
 Binding: Finding:  signer-pinned/fetch-verified: signature plus stable signer identity when upstream lacks published checksums; do not conflate signature and digest.
 
 > - **Verify by signature** where upstream publishes no checksums file: swift-toolchain checks the
 >   swift.org `.pkg` against its **signer identity**, which is stable across releases.
 
-### verifying-the-fetched-upstream-deviation-axis:6 (2072–2072)
+### verifying-the-fetched-upstream-deviation-axis:6 (2087–2087)
 
 Binding: Finding: signer-pinned/source-verified: verify signature and signer identity when upstream signs artifacts.
 
 > | signed artifacts | signature/identity (verifies a version that doesn't exist yet) | swift-toolchain → Apple installer signer |
 
-### sparkle-updater:18 (2217–2223)
+### sparkle-updater:18 (2232–2238)
 
 Binding: Finding: signer-pinned/portable-readers: shared Sparkle fetch and signer from ed25519 pin verified SHA256SUMS, Linux tarball or other-host pkg via stevedore, fail missing Linux asset; trust verifier portable.
 

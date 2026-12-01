@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:22 (2253–2261)
+### sparkle-updater:22 (2268–2276)
 
 Binding: Finding: installed-client-trust: verify new signature with key of updater in live feed enclosure pkg before emitting appcast; 404 first release uses new pkg key, unreadable feed fails closed.
 

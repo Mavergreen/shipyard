@@ -181,4 +181,8 @@ for line in '- staged-by: the library stages it' '- staged-by:*: every library' 
 done
 printf '## Conformance deviations\n- staged-by:golang-port: its build/package.sh stages the pkg\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qx 'staged-by golang-port its build/package.sh stages the pkg' || { echo "FAIL: a library name is a staged-by scope; got: $(sh "$S" "$w" 2>&1)"; exit 1; }
+mkdir "$w/failing-reader"
+printf '#!/bin/sh\nexit 42\n' > "$w/failing-reader/sed"; chmod +x "$w/failing-reader/sed"
+rc=0; PATH="$w/failing-reader:$PATH" sh "$S" "$w" > "$w/failed-out" 2> "$w/failed-err" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/failed-out" ] || { echo "FAIL: failed deviation reader became empty success ($rc)"; exit 1; }
 echo "PASS: deviations"

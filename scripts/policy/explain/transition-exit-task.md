@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:21 (210–216)
+### shipyard-consume-its-facilities-never-hand-roll-them:21 (215–221)
 
 Binding: On breakage choose a real prior immutable release, document why and how the pin exits back to @v1; look up the current patch rather than copying a stale literal.
 
@@ -22,7 +22,7 @@ Binding: On breakage choose a real prior immutable release, document why and how
 > Never copy a specific `<N>` from this doc: the count advances on every push to shipyard's `main`, so
 > any literal written here is stale by the time you read it — always look up the current one.
 
-### a-transitional-decision-without-an-exit-task-is-a-permanent-one:2 (3182–3186)
+### a-transitional-decision-without-an-exit-task-is-a-permanent-one:2 (3214–3218)
 
 Binding: Finding:  transition-exit-task: accepting transitional compromise creates task with explicit exit condition at acceptance time.
 
@@ -32,7 +32,7 @@ Binding: Finding:  transition-exit-task: accepting transitional compromise creat
 > becomes the permanent state, silently, and the reasoning that justified it is
 > buried in a review nobody re-reads.
 
-### a-transitional-decision-without-an-exit-task-is-a-permanent-one:5 (3206–3208)
+### a-transitional-decision-without-an-exit-task-is-a-permanent-one:5 (3238–3240)
 
 Binding: Finding:  transition-exit-task: specify concrete condition and action when compromise accepted, not vague for-now.
 

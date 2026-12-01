@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:25 (1741–1747)
+### release-notes:25 (1756–1762)
 
 Binding: Finding: notes-legacy-regeneration: unminted tag .md refused; minted means tag locally exists on commit other than HEAD, render old prose verbatim minus retired human marker; minted directories skip new sentence checks, old files preserved.
 

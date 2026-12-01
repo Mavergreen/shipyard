@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-compiler-clang22-on-every-host:3 (283–288)
+### the-compiler-clang22-on-every-host:3 (288–293)
 
 Binding: Finding: host-libcxx-built: build static host libc++/libc++abi from matched pinned llvm source with clang22, cache and reject version mismatch; revisit when Linux archive ships it.
 

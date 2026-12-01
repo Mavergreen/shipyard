@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### running-a-repo-s-tests:3 (3637–3641)
+### running-a-repo-s-tests:3 (3669–3673)
 
 Binding: Finding:  tests-parallel: one test file per CPU, results file order, stdin /dev/null, own process group; no perl serial fallback, jobs=1 serial, invalid nonpositive/noninteger exit2.
 

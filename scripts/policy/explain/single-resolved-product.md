@@ -30,7 +30,7 @@ Binding: Shared products input brings transitive requires; preserve Linux instal
 >   a bare uid) has `fetch_clang22.sh` fall back to its per-user cache, saying so on stderr: that trigger
 >   firing in a container, not on a runner, so it is not yet the revisit.
 
-### one-copy-of-a-product-per-build:2 (2054–2062)
+### one-copy-of-a-product-per-build:2 (2069–2077)
 
 Binding: Finding: single-resolved-product/bundled-requires: only pin-selected copy visible; detect second and fail with fix; bundled copy leads, consumers add no second include/library path, update via bundler pin; revisit legitimate simultaneous copies.
 

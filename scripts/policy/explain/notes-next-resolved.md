@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:19 (1707–1709)
+### release-notes:19 (1722–1724)
 
 Binding: Finding: notes-next-resolved: write next/kind for semver, derive release version, rename next directory to tag then write changes; remaining next fails.
 
@@ -18,7 +18,7 @@ Binding: Finding: notes-next-resolved: write next/kind for semver, derive releas
 >   `release-notes/next/kind` (semver only), run `release-version.sh --product <short>`, rename
 >   `release-notes/next` to the tag it prints, then write `changes/`. A `next/` left in place is refused.
 
-### release-notes:24 (1737–1739)
+### release-notes:24 (1752–1754)
 
 Binding: Finding: version-derived/notes-next-resolved: derive TAG at release commit, counter collision requires directory rename, notes commits do not move date version.
 

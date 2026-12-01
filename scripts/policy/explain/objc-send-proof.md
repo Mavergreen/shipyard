@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:29 (229–229)
+### shipyard-consume-its-facilities-never-hand-roll-them:29 (234–234)
 
 Binding: Use the shared compatibility guard for floor, recorded SDK and symbols, with Objective-C sends when OBJC_STRICT is requested.
 
 > | `mavericks_assert_binary_compatible` · `MavericksCompatGuard` · `assert_binary_compatible.sh` | proves a built binary is 10.9-safe (floor + recorded SDK + symbol set; with `OBJC_STRICT`, every Objective-C send) | a bespoke compat check |
 
-### the-build-must-also-run-natively-on-10-9:7 (375–382)
+### the-build-must-also-run-natively-on-10-9:7 (380–387)
 
 Binding: Finding:  no-clt-native/source-tarball-pinned: no git or Xcode stubs absent CLT; pinned source tarballs and clang22 llvm readers. objc-send-proof: strict analyzer fetched/built from verified pins and unavailable prereq fails exit 4, never skip; preserve opt-in and explicit tool overrides.
 
@@ -29,9 +29,9 @@ Binding: Finding:  no-clt-native/source-tarball-pinned: no git or Xcode stubs ab
 >   reaches GitHub), `tar` (bsdtar 2.8.3, which reads `.tar.gz` and `.tar.xz`), `patch`, `shasum` and
 >   `python` 2.7.
 
-### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:5 (489–512)
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:5 (494–518)
 
-Binding: Finding:  objc-send-proof: strict opt-in on x86_64 Mac/Linux, pinned analyzer/reference; unsupported/unresolved/cannot-measure fail; bind build evidence to cited file hashes and configured roots, link map/object dirs for undecodable bytes; reject selector overrides when strict and ignored analyzer knobs when off; reviewed objc-api scoped deviation only; flip default after all products measured with grandfathering.
+Binding: Retain all strict analyzer, bound schema2/build/link-map/object evidence, opt-in and exception/migration conditions; named artifact dSYM additionally resolves inlined sends, without unconditional dSYM requirement.
 
 >   - **Objective-C sends are measured, not listed (opt-in until every product is measured).** By default
 >     the guard's Objective-C check is a short selector list (`labelColor` and friends): it catches only what
@@ -51,7 +51,8 @@ Binding: Finding:  objc-send-proof: strict opt-in on x86_64 Mac/Linux, pinned an
 >     `MAVERGREEN_OBJC_SDK_ROOT`, so a bump that leaves them unchanged keeps its review. `MAVERGREEN_OBJC_ROOT_KIND=volume` says
 >     `MAVERGREEN_OBJC_ROOT` is a staged volume as installed at `/` (default `tree`). Bytes the analyzer cannot decode
 >     are read from their objects when `MAVERGREEN_OBJC_LINK_MAP` (the map the evidence names) and
->     `MAVERGREEN_OBJC_OBJECT_DIRS` (colon-separated directories of the placed archives) are set. Opted in,
+>     `MAVERGREEN_OBJC_OBJECT_DIRS` (colon-separated directories of the placed archives) are set, and inlined sends
+>     resolve through the artifact's dSYM when `MAVERGREEN_OBJC_DSYM` names it. Opted in,
 >     `MAVERICKS_POST_10_9_SELECTORS` and `MAVERICKS_ALLOW_SELECTORS` fail when set (a selector string neither
 >     proves a send nor proves a guard), and a guarded send is excused only by a reviewed
 >     `- objc-api:<glob>: evidence=<file>#<record id> <reason>` deviation; not opted in, an analyzer knob fails

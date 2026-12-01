@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### running-a-repo-s-tests:6 (3654–3657)
+### running-a-repo-s-tests:6 (3686–3689)
 
 Binding: Finding:  bats-required: missing bats with .bats tests fails, install action provisions it; never skip.
 

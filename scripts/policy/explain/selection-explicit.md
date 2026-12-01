@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### groups-lines-and-selection:5 (2924–2927)
+### groups-lines-and-selection:5 (2949–2952)
 
 Binding: Finding:  selection-explicit/uninstall-complete: select explicitly moves; uninstall selected selects sole remaining member else clears, link may fill missing selection.
 
@@ -19,7 +19,7 @@ Binding: Finding:  selection-explicit/uninstall-complete: select explicitly move
 >   member selects the one member left, if exactly one is, and otherwise clears the selection for the
 >   user to choose.
 
-### the-helper-mavergreen:7 (2947–2947)
+### the-helper-mavergreen:7 (2972–2972)
 
 Binding: Finding:  selection-explicit: select group prints or moves selection and swaps bare links.
 

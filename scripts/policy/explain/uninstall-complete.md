@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### groups-lines-and-selection:5 (2924–2927)
+### groups-lines-and-selection:5 (2949–2952)
 
 Binding: Finding:  selection-explicit/uninstall-complete: select explicitly moves; uninstall selected selects sole remaining member else clears, link may fill missing selection.
 
@@ -19,13 +19,13 @@ Binding: Finding:  selection-explicit/uninstall-complete: select explicitly move
 >   member selects the one member left, if exactly one is, and otherwise clears the selection for the
 >   user to choose.
 
-### the-helper-mavergreen:10 (2950–2950)
+### the-helper-mavergreen:10 (2975–2975)
 
 Binding: Finding:  uninstall-complete: uninstall behavior specified below, row is contextual pointer rather than unrelated duplicate.
 
 > | `uninstall <product>` | below |
 
-### the-helper-mavergreen:15 (2956–2972)
+### the-helper-mavergreen:15 (2981–2997)
 
 Binding: Finding: uninstall-dependents/uninstall-hook/uninstall-restore-first/uninstall-complete/helper-root-safe: refuse dependent tree symlinks even dangling, list remedies; own links exempt; validate hook parent/root, executable and no symlink, propagate/cancel status; restore before any removal and stop on failure; validate outside/generated paths and parent containment, unload boot-volume jobs, remove product/state, reselect/forget; after restore best-effort all actions then fail on any error.
 
@@ -46,5 +46,17 @@ Binding: Finding: uninstall-dependents/uninstall-hook/uninstall-restore-first/un
 > receipt. Past the restore it is **best-effort-then-fail**: every step runs, each failure is reported,
 > and it exits non-zero at the end — neither a silent success nor a half-uninstall that stopped at
 > the first error.
+
+### the-base-component-dev-mavergreen-base:3 (3032–3038)
+
+Binding: Over4GiB uses ordered disjoint product components after base; first owns ID/manifest/scripts, later part-N from2 is script-free/unregistered; uninstall forgets receipts. Revisit demonstrated10.9 support for larger single component. Old base-no-downgrade unit remains unchanged at new:4.
+
+> **A product over 4 GiB ships as several components in one archive**, since a component's BOM records
+> its total size in 32 bits. `set_install_floor.sh` takes `--component` once per component, in order,
+> after the base. The first carries the product identifier, `mavergreen.plist` and the scripts; each
+> further one is a part, `<identifier>.part-<N>` from N = 2, script-free, with a payload disjoint
+> from the others and unregistered with the helper. `mavergreen uninstall` forgets the parts'
+> receipts with the product's.
+> Revisit trigger: 10.9's installer is shown to accept a component over 4 GiB.
 
 Run `shipyard-check --list` for migration state. A source binding is not executable proof.

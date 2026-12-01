@@ -19,14 +19,14 @@ Binding: Invoke the conventions skill for its declared task scope; route queued 
 > description: Use when creating or modifying a Mavergreen project — its release workflow, Renovate/automerge config, versioning, shipyard usage, or Sparkle updater — when deciding whether a deviation from the family conventions is warranted, or when asked to queue, track or note a work item, backlog entry, todo, bug or feature for later (it goes in .superpowers/QUEUE.md, never a GitHub issue).
 > ---
 
-### new-project-checklist:11 (3793–3794)
+### new-project-checklist:11 (3854–3855)
 
 Binding: Finding:  skill-discovery/plugin-install-user: commit project settings for marketplace and enabled plugin, never copy SKILL.md.
 
 > 10. Check in `.claude/settings.json` pointing at the `mavergreen` marketplace (hosted in
 >    `mavericks-shipyard`) so contributors' agents load these conventions — do NOT copy the SKILL.md:
 
-### executable-convention-discovery:2 (3942–3947)
+### executable-convention-discovery:2 (4003–4008)
 
 Binding: Discover the implemented checkout slice and its limits; retain existing gates until their replacements are implemented and adopted.
 

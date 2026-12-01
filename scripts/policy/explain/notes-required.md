@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:2 (782–792)
+### versioning:2 (788–798)
 
 Binding: Finding:  version-scheme: exactly one declared scheme per product and optional upstream file; version-derived: release-version once then distribute same result; version-linux-gate: Ubuntu version-check before macOS/publish, same mode, second check before upload; notes-required on publishing, no tag trigger.
 
@@ -26,14 +26,14 @@ Binding: Finding:  version-scheme: exactly one declared scheme per product and o
 > without committed notes (see "Release notes"). A version chosen by hand, a check that runs only on
 > macOS, and a pushed tag as a trigger are what this forbids.
 
-### publishing-a-release:4 (1506–1507)
+### publishing-a-release:4 (1521–1522)
 
 Binding: Finding: version-rechecked/notes-required: publisher rederives version at target commit and rejects mismatch or missing committed notes before upload.
 
 >   `publish-release.yml` re-derives the version at the commit it publishes and refuses a mismatch, or a
 >   version with no committed notes, before any upload.
 
-### publishing-a-release:8 (1537–1541)
+### publishing-a-release:8 (1552–1556)
 
 Binding: Finding: release-assets-complete/notes-required: artifact contains assets and nonempty RELEASE_NOTES.md; shared publisher regenerates SHA256SUMS and uses notes as release body.
 
@@ -43,7 +43,7 @@ Binding: Finding: release-assets-complete/notes-required: artifact contains asse
 >   shipped one on every release — including hand-tagged ones that had a committed notes file — and
 >   swift-runtime set no body at all, because that wiring was per-repo.
 
-### release-notes:17 (1683–1700)
+### release-notes:17 (1698–1715)
 
 Binding: Finding: notes-required/pins-only-notes: every publishing tag needs changes except actual pins-only (no own code, at least one tracked pin moved and generated notes explain it); precise path classes, port upstream distinction, action uses ref-only lines, non-ref workflow changes require notes, explicit pin deviations and revisit triggers.
 

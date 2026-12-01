@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### pushing-is-a-request-for-ci-feedback-not-a-save-button:12 (994–1001)
+### pushing-is-a-request-for-ci-feedback-not-a-save-button:12 (1000–1007)
 
 Binding: Finding:  branch-before-ci-only/history-fast-forward/pr-explicit: explain proposed CI-only branch and obtain maintainer agreement, green then rebase/fast-forward no merge commit; PR only when protection requires PR checks and permission each time. Session instructions prevail.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sdk-pinning-checked-on-what-ships:17 (2409–2413)
+### sdk-pinning-checked-on-what-ships:17 (2425–2429)
 
 Binding: Finding: compat-exception-scoped: prebuilt/build-only sdk-pin reason and payload/archive path glob, no space/colon; bare form applies release-wide only if intended.
 
@@ -20,7 +20,7 @@ Binding: Finding: compat-exception-scoped: prebuilt/build-only sdk-pin reason an
 >   for one, as in `Application*Support`) or a colon. A bare `- sdk-pin: <reason>`, with no glob,
 >   excuses the rule for **every** file in the release: use it only when that is what you mean.
 
-### sdk-pinning-checked-on-what-ships:18 (2414–2418)
+### sdk-pinning-checked-on-what-ships:18 (2430–2434)
 
 Binding: Finding: compat-exception-scoped: guard matches CLI path and deviations root; leading */ globs cover build and payload paths, * spans slash.
 
@@ -30,14 +30,14 @@ Binding: Finding: compat-exception-scoped: guard matches CLI path and deviations
 >   with a leading `*/`**, as in `- sdk-pin:*/lib/libswiftCore.dylib: <reason>`, so that one glob matches
 >   both the payload path and the staged or build path the guard sees. `*` spans `/`.
 
-### sdk-pinning-checked-on-what-ships:19 (2419–2420)
+### sdk-pinning-checked-on-what-ships:19 (2435–2436)
 
 Binding: Finding: compat-exception-scoped: SDK exception only minos/SDK, not arches/imports/ObjC; malformed fails both guard and packaging.
 
 > - An excuse covers the minos/SDK rule only. The guard still checks the file's arches and its post-10.9
 >   imports and its Objective-C sends (by list, or measured when opted in). A malformed entry fails the guard, as it fails packaging.
 
-### artifact-conformance-checked-at-package-time:23 (2661–2662)
+### artifact-conformance-checked-at-package-time:24 (2686–2687)
 
 Binding: Finding:  compat-exception-scoped/cxxabi-single: deliberate second runtime requires installed-path scoped cxxabi glob reason and exit.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:29 (679–692)
+### renovate-automerge:29 (685–698)
 
 Binding: Finding: EXAMPLE JSON illustrates custom manager and conditional exception, canonical :30–:33 and automerge-exception; sample patch-only automerge is not family default; inspect manager semantics rather than treating unrelated :20 ingredient tracking as duplicate.
 
@@ -29,20 +29,20 @@ Binding: Finding: EXAMPLE JSON illustrates custom manager and conditional except
 > ]
 > ```
 
-### renovate-automerge:30 (694–694)
+### renovate-automerge:30 (700–700)
 
 Binding: Finding:  renovate-manager-current: managerFilePatterns regex instead of deprecated fileMatch.
 
 > - Use **`managerFilePatterns`** (regex-delimited `"/^UPSTREAM_VERSION$/"`), not the deprecated `fileMatch`.
 
-### renovate-automerge:31 (695–696)
+### renovate-automerge:31 (701–702)
 
 Binding: Finding:  renovate-manager-current: choose appropriate datasource and extraction for actual upstream tags, versions or raw commits.
 
 > - Pick the datasource for how upstream ships: `github-tags` (+`extractVersionTemplate` to strip `v`),
 >   `golang-version`, `git-refs`/`currentDigest` for a raw commit, etc.
 
-### renovate-automerge:34 (707–713)
+### renovate-automerge:34 (713–719)
 
 Binding: Finding:  ingredient-tracked/renovate-manager-current: custom manager tracks upstream through green-gated bump/release; adapt datasource; native github-actions manager tracks uses pins without custom manager.
 
@@ -54,7 +54,7 @@ Binding: Finding:  ingredient-tracked/renovate-manager-current: custom manager t
 > need no custom config: Renovate's built-in github-actions manager updates them through the same green-gate +
 > patch-automerge — that's the intended auto-update for the workflow's actions.
 
-### git-sources-digest-pin-don-t-tofu-and-don-t-hand-roll-the-clone:5 (2095–2100)
+### git-sources-digest-pin-don-t-tofu-and-don-t-hand-roll-the-clone:5 (2110–2115)
 
 Binding: Finding: EXAMPLE manager JSON canonical same section :3; managerFilePatterns and currentValue/currentDigest capture same pin, not unrelated section.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:16 (177–188)
+### shipyard-consume-its-facilities-never-hand-roll-them:16 (182–193)
 
 Binding: Moving @v1 is native Renovate-managed, not SHA/custom manager/marker/manual moves. Counter release publishes before fast-forward, requiring build/key scan/Linux tests; shipyard has no macOS/VM CI and required per-box maintainer release tests.
 
@@ -27,7 +27,7 @@ Binding: Moving @v1 is native Renovate-managed, not SHA/custom manager/marker/ma
 >   a modern Mac are listed in `tests/maintainer-tests`, by box, and run by hand: after a release that
 >   changes the installer, the updater or the 10.9 path, run `sh scripts/maintainer-tests.sh BOX` on each box.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:20 (205–208)
+### shipyard-consume-its-facilities-never-hand-roll-them:20 (210–213)
 
 Binding: Prefer moving @v1; an immutable released version is a justified exception when standing still is needed.
 
@@ -36,7 +36,7 @@ Binding: Prefer moving @v1; an immutable released version is a justified excepti
 > is what makes a shared fix propagate for free. The cost is that a bad shipyard reaches everyone just as
 > fast: on 2026-09-09 a defect in conventions check 7d reddened two repos within the hour.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:21 (210–216)
+### shipyard-consume-its-facilities-never-hand-roll-them:21 (215–221)
 
 Binding: On breakage choose a real prior immutable release, document why and how the pin exits back to @v1; look up the current patch rather than copying a stale literal.
 
@@ -48,7 +48,7 @@ Binding: On breakage choose a real prior immutable release, document why and how
 > Never copy a specific `<N>` from this doc: the count advances on every push to shipyard's `main`, so
 > any literal written here is stale by the time you read it — always look up the current one.
 
-### common-mistakes:11 (3938–3938)
+### common-mistakes:11 (3999–3999)
 
 Binding: Use installed @v1 normally rather than vendoring shipyard or SHA-pinning the action.
 

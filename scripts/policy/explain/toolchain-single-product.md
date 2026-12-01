@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:4 (310–314)
+### the-toolchain-one-product-default-target-10-9-x86-64:4 (315–319)
 
 Binding: Finding:  toolchain-single-product: no host-suffixed identities, preserve plain prefix/id/feed/updater/archive; NEW toolchain-fat-host: fat host binaries x86_64 10.9 SDK10.9 and arm64 11.0 SDK11.3, same target set, pkg floor 10.9.5.
 

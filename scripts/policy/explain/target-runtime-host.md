@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### rosetta-none-ci-included-x86-64-runs-on-10-9:3 (2456–2459)
+### rosetta-none-ci-included-x86-64-runs-on-10-9:3 (2472–2475)
 
 Binding: Finding:  target-runtime-host: shipped x86 tests execute installed product in 10.9 guest; modern host runs static half and skips executing half 77.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:31 (900–902)
+### versioning:31 (906–908)
 
 Binding: Finding:  line-repo/retired-lines-dir: separately supported lines users pin independently each get their own repo, no folded track or lines directory.
 
@@ -18,7 +18,7 @@ Binding: Finding:  line-repo/retired-lines-dir: separately supported lines users
 >   Node majors), each line is its own REPO — never a track folded into one `UPSTREAM_VERSION`, and
 >   never a `lines/` directory either. See the next section.
 
-### multiple-upstream-lines:3 (911–913)
+### multiple-upstream-lines:3 (917–919)
 
 Binding: Finding:  retired-lines-dir: no root lines/<id>/; prior shape retired and check 7b fails it.
 
@@ -26,7 +26,7 @@ Binding: Finding:  retired-lines-dir: no root lines/<id>/; prior shape retired a
 > line (2026-09-22); no family repo carries `lines/` any more. `check-family-conventions.sh`'s check 7b
 > fails the build if one reappears.
 
-### family-conventions-checked-not-just-written-down:17 (3370–3370)
+### family-conventions-checked-not-just-written-down:17 (3402–3402)
 
 Binding: Finding:  retired-lines-dir: check7b forbids root lines directory.
 

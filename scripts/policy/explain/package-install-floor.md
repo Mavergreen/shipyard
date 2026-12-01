@@ -12,13 +12,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:32 (232–232)
+### shipyard-consume-its-facilities-never-hand-roll-them:32 (237–237)
 
 Binding: Use shared component/floor operations, not native packagers or manual Distribution edits; product install floor is 10.9.5.
 
 > | `build_component_pkg.sh` · `set_install_floor.sh` | builds a component `.pkg`; stamps the 10.9.5 install floor on a product `.pkg` (see "Seam hosts", below) | `pkgbuild`, `productbuild`, editing the pkg Distribution |
 
-### the-toolchain-one-product-default-target-10-9-x86-64:4 (310–314)
+### the-toolchain-one-product-default-target-10-9-x86-64:4 (315–319)
 
 Binding: Finding:  toolchain-single-product: no host-suffixed identities, preserve plain prefix/id/feed/updater/archive; NEW toolchain-fat-host: fat host binaries x86_64 10.9 SDK10.9 and arm64 11.0 SDK11.3, same target set, pkg floor 10.9.5.
 
@@ -28,7 +28,7 @@ Binding: Finding:  toolchain-single-product: no host-suffixed identities, preser
 > arm64 at 11.0 with the 11.3 SDK, both configured with the same target set. The pkg's floor is the
 > x86_64 slice's, 10.9.5; no arm64 Mac runs below 11.0. Download size roughly doubles, accepted.
 
-### artifact-conformance-checked-at-package-time:10 (2579–2579)
+### artifact-conformance-checked-at-package-time:10 (2595–2595)
 
 Binding: Finding:  version-scheme/identifier/bundle-id/launchd-label/install-path/manifest/base/sdk-pin/cxxabi-single: enforce declared version shape, family identifiers/layout/base order, archive floor10.9.5, pinned per-slice SDK and single C++ runtime; split into atomic contracts.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### new-project-checklist:26 (3861–3865)
+### new-project-checklist:26 (3922–3926)
 
 Binding: Finding:  history-first-push-approved: before first push rewrite local history to clean sequential passing commits, show maintainer log and obtain explicit approval; never rewrite already-pushed repo; session instructions govern authorization.
 

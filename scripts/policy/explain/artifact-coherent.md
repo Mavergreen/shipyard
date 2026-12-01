@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:48 (1896–1908)
+### release-notes:48 (1911–1923)
 
 Binding: Finding: notes-generator-only/notes-layout/artifact-coherent: three independent layers check generator wiring, publisher body shape, and shipped appcast/body equality; none substitutes for another.
 
@@ -28,7 +28,7 @@ Binding: Finding: notes-generator-only/notes-layout/artifact-coherent: three ind
 >   an empty body, and a 10.9 user's update dialog could quietly show different words than the Release
 >   page. Each layer sits at the one point in the pipeline where its failure is visible.
 
-### artifact-conformance-checked-at-package-time:5 (2570–2573)
+### artifact-conformance-checked-at-package-time:5 (2586–2589)
 
 Binding: Finding:  artifact-coherent: package/appcast/checksums/tag must agree, independent checks do not prove cross-artifact coherence.
 
@@ -37,19 +37,19 @@ Binding: Finding:  artifact-coherent: package/appcast/checksums/tag must agree, 
 > **nothing asserted they agree with each other**. A release whose `.pkg`, appcast, checksums and tag
 > disagree is incoherent however it was built.
 
-### artifact-conformance-checked-at-package-time:8 (2577–2577)
+### artifact-conformance-checked-at-package-time:8 (2593–2593)
 
 Binding: Finding:  artifact-coherent: pkg/appcast/tag versions match; enclosure is published asset of real length in same release.
 
 > | Itself | `.pkg` / appcast / tag versions match; the enclosure names a published asset at its real length, and points into THIS release |
 
-### artifact-conformance-checked-at-package-time:9 (2578–2578)
+### artifact-conformance-checked-at-package-time:9 (2594–2594)
 
 Binding: Finding:  artifact-coherent/variant-inputs-agree: pkgs in release share version and variants agree on declared shared ingredients.
 
 > | Neighbours | every `.pkg` of one release agrees on the version; **variants agree about their ingredients** |
 
-### consolidation-backlog:12 (3899–3903)
+### consolidation-backlog:12 (3960–3964)
 
 Binding: Finding:  notes-generator-only/notes-layout/artifact-coherent: completed three independent release-note layers, retain wiring/body/appcast agreement.
 

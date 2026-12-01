@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### comments-cite-a-reason-or-they-don-t-exist:9 (3248–3254)
+### comments-cite-a-reason-or-they-don-t-exist:9 (3280–3286)
 
 Binding: Finding:  comment-citation: spec tag first line includes locatable path/known file extension/date/numbered decision; indented continuation free prose.
 
@@ -22,7 +22,7 @@ Binding: Finding:  comment-citation: spec tag first line includes locatable path
 >   bolted on — the closed set drifting into the catch-all it exists to prevent — and the tag-line rule
 >   closed it (2026-09-13).
 
-### comments-cite-a-reason-or-they-don-t-exist:13 (3276–3279)
+### comments-cite-a-reason-or-they-don-t-exist:13 (3308–3311)
 
 Binding: Finding:  comment-citation: gate checks cited reason not truth; reviewer verifies factual accuracy.
 

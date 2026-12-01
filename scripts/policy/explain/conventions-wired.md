@@ -20,7 +20,7 @@ Binding: Make PyYAML importable in the existing job Python only when missing, wi
 >   provisions PyYAML itself nor skips the gate for want of it: both were tried (drydock and pi
 >   provisioned their own, fd and rg skipped), and a skipped gate checks nothing.
 
-### family-conventions-checked-not-just-written-down:2 (3337–3340)
+### family-conventions-checked-not-just-written-down:2 (3369–3372)
 
 Binding: Finding:  conventions-wired: shared family checker runs in every product CI and fails violations.
 
@@ -29,13 +29,13 @@ Binding: Finding:  conventions-wired: shared family checker runs in every produc
 > four concurrency policies, three repos not running their own tests, and 11 copies of one incantation —
 > none of which anything detected. A convention that is not checked is a convention that drifts.
 
-### family-conventions-checked-not-just-written-down:89 (3616–3616)
+### family-conventions-checked-not-just-written-down:89 (3648–3648)
 
 Binding: Finding:  conventions-wired: call reusable family-conventions workflow rather than duplicating check wiring.
 
 > Wire it with the reusable workflow — three lines, and it never changes when a check is added:
 
-### family-conventions-checked-not-just-written-down:91 (3624–3626)
+### family-conventions-checked-not-just-written-down:91 (3656–3658)
 
 Binding: Finding:  conventions-wired: reusable workflow checks out shipyard itself and works for repos not installing shipyard CMake.
 
@@ -43,7 +43,7 @@ Binding: Finding:  conventions-wired: reusable workflow checks out shipyard itse
 > not consume shipyard's CMake side at all (swift-toolchain builds and mirrors — no install step, no
 > updater, no `.pkg`). A gate only some repos can run is not a family convention.
 
-### new-project-checklist:10 (3789–3792)
+### new-project-checklist:10 (3850–3853)
 
 Binding: Finding:  conventions-wired/tests-discovered/notes-generator-only: run family gate and shared suite in CI, gate checks listed constraints including generator body.
 

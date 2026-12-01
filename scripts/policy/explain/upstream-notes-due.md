@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-new-upstream-links-upstream-s-own-notes:3 (1932–1939)
+### a-new-upstream-links-upstream-s-own-notes:3 (1947–1954)
 
 Binding: Finding: upstream-notes-due/notes-fail-closed: hook via --url-only returns 3 repackage benign, 4 missing excusable only with reason, 5 broken fatal; determine due before looking for hook; older standalone mode still available.
 
@@ -23,7 +23,7 @@ Binding: Finding: upstream-notes-due/notes-fail-closed: hook via --url-only retu
 >   standalone `### Upstream` section by calling `sh "$SHIPYARD_SCRIPTS/upstream-notes.sh" "$VER"`
 >   (no `--url-only`) and appending what it prints (tailscale's `release.yml`).
 
-### a-new-upstream-links-upstream-s-own-notes:4 (1940–1944)
+### a-new-upstream-links-upstream-s-own-notes:4 (1955–1959)
 
 Binding: Finding: upstream-notes-due/history-complete: new upstream only based on other same-upstream tags; repackage none. RULING standalone upstream-notes mode warns on unavailable tags, whereas current generator --url-only treats inability to decide as fatal; preserve mode scope. Adjudication: Tag-list uncertainty warns only in legacy standalone section mode and blocks the current generator mode; no false new-upstream claim in either mode.
 

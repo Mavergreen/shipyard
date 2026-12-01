@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:12 (2749–2752)
+### standalone-archive:12 (2774–2777)
 
 Binding: Finding:  payload-modes: component builder clears group/world write except symlinks preserving setuid/setgid, root0755; mode changes count as bytes in comparison.
 

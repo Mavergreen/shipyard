@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:29 (1754–1754)
+### release-notes:29 (1769–1769)
 
 Binding: Finding: notes-concrete: name concrete command/menu/program, avoid vague various/some/improvements.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### rosetta-none-ci-included-x86-64-runs-on-10-9:2 (2448–2454)
+### rosetta-none-ci-included-x86-64-runs-on-10-9:2 (2464–2470)
 
 Binding: Finding: rosetta-none: no new translated build/test on developer or CI Mac; x86_64 executes native 10.9 or VM guest.
 
@@ -22,7 +22,7 @@ Binding: Finding: rosetta-none: no new translated build/test on developer or CI 
 > libSystem or frameworks, so it proves less than the guest does and adds a dependency the family is
 > removing.
 
-### rosetta-none-ci-included-x86-64-runs-on-10-9:4 (2461–2466)
+### rosetta-none-ci-included-x86-64-runs-on-10-9:4 (2477–2482)
 
 Binding: Finding: rosetta-none: hardware sysctl hw.optional.arm64, not execution probe or uname, detects translated Apple Silicon; Darwin absence means Intel, Linux skips Mach-O execution.
 
@@ -33,7 +33,7 @@ Binding: Finding: rosetta-none: hardware sysctl hw.optional.arm64, not execution
 > on 10.9 and on Intel Macs, so absent on Darwin means a native x86_64 host; off Darwin (a Linux job),
 > nothing executes a Mach-O, so the executing half SKIPs there too.
 
-### rosetta-none-ci-included-x86-64-runs-on-10-9:7 (2485–2487)
+### rosetta-none-ci-included-x86-64-runs-on-10-9:7 (2501–2503)
 
 Binding: Finding: rosetta-none: inventory every family declaration; once empty change undeclared-only gate into hard failure for any use.
 
@@ -41,13 +41,13 @@ Binding: Finding: rosetta-none: inventory every family declaration; once empty c
 > the family's checkouts, or read check 25's output. When the inventory is empty, make any Rosetta use a
 > hard failure, not just an undeclared one.
 
-### rosetta-none-ci-included-x86-64-runs-on-10-9:8 (2489–2489)
+### rosetta-none-ci-included-x86-64-runs-on-10-9:8 (2505–2505)
 
 Binding: Finding: rosetta-none: native 10.9 leg does not use Rosetta.
 
 > **Parity:** the native 10.9 leg never uses Rosetta, because it already targets and runs x86_64.
 
-### family-conventions-checked-not-just-written-down:32 (3385–3385)
+### family-conventions-checked-not-just-written-down:32 (3417–3417)
 
 Binding: Finding:  rosetta-none: check25 tracks spelled uses even quoted outside comments across scripts/workflows/tests, requires matching path exception; preserve listed misses and no test exemption.
 

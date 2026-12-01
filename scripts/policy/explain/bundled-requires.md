@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### one-copy-of-a-product-per-build:2 (2054–2062)
+### one-copy-of-a-product-per-build:2 (2069–2077)
 
 Binding: Finding: single-resolved-product/bundled-requires: only pin-selected copy visible; detect second and fail with fix; bundled copy leads, consumers add no second include/library path, update via bundler pin; revisit legitimate simultaneous copies.
 
@@ -24,7 +24,7 @@ Binding: Finding: single-resolved-product/bundled-requires: only pin-selected co
 > swallow the SDK's `sys/cdefs.h`, leaving `__BEGIN_DECLS` undefined (2026-11-28).
 > Revisit trigger: a product legitimately needs two copies of itself visible at once.
 
-### standalone-archive:4 (2706–2708)
+### standalone-archive:4 (2731–2733)
 
 Binding: Finding:  bundled-requires: packaging/<short>.standalone-bundled records SHORT PATH pairs, drop each bundled tree path and empty parent directories for pkg.
 
@@ -32,7 +32,7 @@ Binding: Finding:  bundled-requires: packaging/<short>.standalone-bundled record
 >    per requirement the archive carries in its tree (PATH relative to `<short>-<version>/`); the pkg
 >    leaves each out, with any directory that leaves empty. An empty list bundles nothing.
 
-### standalone-archive:5 (2709–2711)
+### standalone-archive:5 (2734–2736)
 
 Binding: Finding:  bundled-requires/install-requires: every bundled short is declared requirement, same requires given to derivation and stage_product.
 

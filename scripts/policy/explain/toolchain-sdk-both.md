@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:3 (303–308)
+### the-toolchain-one-product-default-target-10-9-x86-64:3 (308–313)
 
 Binding: Finding: explicit-target-complete: target sets floor/SDK without extra flags on every host after merge; arm64-cxx-header-floor for temporary flags, host arm64 11.0 with SDK 11.3; requires-on-host or NEW toolchain-sdk-both: sdk10-9 and sdk11-3 required on all hosts.
 

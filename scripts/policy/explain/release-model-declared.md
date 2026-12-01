@@ -16,13 +16,13 @@ Binding: Use the deliberate-publish examples when main does not auto-cut release
 
 > | macho-tools, container-tools | the **deliberate-publish** release model (see below) | when you don't auto-cut on main |
 
-### release-workflow:2 (1007–1007)
+### release-workflow:2 (1013–1013)
 
 Binding: Finding:  release-model-declared: choose auto-cut or deliberate model based on publishing intent.
 
 > Two release models — **pick by how you publish**:
 
-### release-workflow:3 (1009–1011)
+### release-workflow:3 (1015–1017)
 
 Binding: Finding:  release-model-declared/publish-eligible: auto-cut on main new upstream with build-derived decision, when Renovate merge itself should release.
 
@@ -30,7 +30,7 @@ Binding: Finding:  release-model-declared/publish-eligible: auto-cut on main new
 >   `<upstream>-mavericks.1` by itself. The publish decision lives in the build job
 >   (`steps.ver.outputs.release`). Use this when Renovate merging the bump should *itself* release.
 
-### release-workflow:4 (1012–1014)
+### release-workflow:4 (1018–1020)
 
 Binding: Finding:  release-model-declared: deliberate model builds/gates on push and PR, publishes only explicit workflow_dispatch.
 
@@ -38,7 +38,7 @@ Binding: Finding:  release-model-declared: deliberate model builds/gates on push
 >   `workflow_dispatch`. Use this when a human decides when to cut, or the build is too heavy or too risky
 >   to release unattended.
 
-### release-workflow:5 (1016–1018)
+### release-workflow:5 (1022–1024)
 
 Binding: Finding:  release-model-declared: inspect workflow actual version step, not stale header; historical repo list not a permanent requirement.
 
@@ -46,7 +46,7 @@ Binding: Finding:  release-model-declared: inspect workflow actual version step,
 > authority, not its header comment** — a header can drift out of sync with what the step actually does,
 > as clang's did):
 
-### new-project-checklist:6 (3766–3770)
+### new-project-checklist:6 (3827–3831)
 
 Binding: Finding:  release-model-declared/version-derived/version-linux-gate/release-concurrency: shared version, nonmain publish guard, Linux gate and run_id/PR concurrency. RULING old gh release create superseded by shared publish-release action, preserve token/no PAT.
 

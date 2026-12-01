@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### acceptance-on-real-10-9:9 (2515–2517)
+### acceptance-on-real-10-9:9 (2531–2533)
 
 Binding: Finding:  target-suites: run repository tests in guest using copied shipyard scripts, where tests exist.
 
@@ -18,7 +18,7 @@ Binding: Finding:  target-suites: run repository tests in guest using copied shi
 >   runner, then `SHIPYARD_SCRIPTS=$PWD/.shipyard-scripts sh .shipyard-scripts/run-repo-tests.sh` in
 >   the guest.
 
-### acceptance-on-real-10-9:11 (2522–2528)
+### acceptance-on-real-10-9:11 (2538–2544)
 
 Binding: Finding:  no-python-native/no-clt-native/target-suites: stock guest lacks python3 and git/Mach-O CLT tools; argument-dependent bare shell test exits77, helper actual /usr/local/bin path, export pinned llvm tool overrides.
 

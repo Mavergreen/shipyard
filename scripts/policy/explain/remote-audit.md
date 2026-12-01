@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:17 (620–625)
+### renovate-automerge:17 (626–631)
 
 Binding: Finding:  remote-audit: audit auto-merge setting and branch protection through API, checkout-only checker cannot certify remote state.
 
@@ -21,7 +21,7 @@ Binding: Finding:  remote-audit: audit auto-merge setting and branch protection 
 > 08-04 had neither, so their Renovate bumps never merged — signal-desktop's Signal 8.26.0 sat green
 > and unmerged for a month with nothing anywhere going red.
 
-### renovate-automerge:18 (627–629)
+### renovate-automerge:18 (633–635)
 
 Binding: Finding:  remote-audit: run shared audit-repo-settings with gh/admin, nonzero when green bump cannot merge; actual permissions are prerequisite.
 
@@ -29,7 +29,7 @@ Binding: Finding:  remote-audit: run shared audit-repo-settings with gh/admin, n
 > admin-only, which is why this is not a CI gate). It prints both settings for every product repo and
 > exits non-zero when a green bump could not merge.
 
-### creating-a-family-repo:8 (3747–3748)
+### creating-a-family-repo:8 (3780–3781)
 
 Binding: Finding:  repo-settle-complete/remote-audit: settle idempotent on existing repo, audit settings detects drift.
 

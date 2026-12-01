@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### arm64-is-built-on-linux:2 (1247–1259)
+### arm64-is-built-on-linux:2 (1262–1274)
 
 Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named blocker for Mac runner; preset/build_universal/cargo entries; merge requires both arch, equal non-Mach-O and new out; Rust target-scoped variables no global SDKROOT, fail missing aarch64 stdlib (currently unproven); build-root-default for unset root and launcher.
 
@@ -28,7 +28,7 @@ Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named b
 > `/<checkout>-<arch>`; as root, the toolchain refuses after CMake creates it. `shipyard-cmake` is the entry
 > point that works everywhere (see "Build OUT of the source tree").
 
-### arm64-is-built-on-linux:5 (1273–1280)
+### arm64-is-built-on-linux:5 (1288–1295)
 
 Binding: Finding: NEW verified-tree-cache: fetch scripts stamp pin SHA256 plus tree identity after verification before trusting cache; arm64-linux revisit runner costs, 10.9 AArch64 backend or Linux-only smoke failure; no claim Linux/Mac builds byte-identical.
 

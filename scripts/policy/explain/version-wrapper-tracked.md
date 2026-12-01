@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:21 (3374–3374)
+### family-conventions-checked-not-just-written-down:21 (3406–3406)
 
 Binding: Finding:  version-wrapper-tracked: check7c wrapper build/version.sh not gitignored where used; ignore outputs not source build directory.
 

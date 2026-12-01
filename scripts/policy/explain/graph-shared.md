@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:60 (3489–3491)
+### family-conventions-checked-not-just-written-down:60 (3521–3523)
 
 Binding: Finding:  graph-shared: family-graph prints consumer-to-ingredient plus diamond/cycle; incomplete skipped/unmapped graph still prints but exits3 and reports omissions.
 

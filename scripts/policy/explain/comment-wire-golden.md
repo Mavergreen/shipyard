@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### comments-cite-a-reason-or-they-don-t-exist:5 (3233–3234)
+### comments-cite-a-reason-or-they-don-t-exist:5 (3265–3266)
 
 Binding: Finding:  comment-wire-golden: replace wire/compat warning with golden format test, then delete comment.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:42 (261–268)
+### shipyard-consume-its-facilities-never-hand-roll-them:42 (266–273)
 
 Binding: Finding: progress-observable: enabled only =1, stderr stages, terminal bar versus line-only nonterminal, stdout untouched, retry diagnostics always; interactive fetch clients enable, build scripts do not.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### multiple-upstream-lines:5 (929–934)
+### multiple-upstream-lines:5 (935–940)
 
 Binding: Finding:  line-group/selection-preserved: same group and unique line, always export suffixed commands; selected member owns bare names, first install selects, installs/upgrades do not change selection, explicit select moves it.
 
@@ -21,7 +21,7 @@ Binding: Finding:  line-group/selection-preserved: same group and unique line, a
 > does upgrading one; `mavergreen select go go127` moves it. The mechanism is in "Install layout and
 > identity".
 
-### groups-lines-and-selection:2 (2913–2917)
+### groups-lines-and-selection:2 (2938–2942)
 
 Binding: Finding:  line-group/selection-preserved: every product in group, optional line; line commands/man suffixed, only selected owns bare names; unselected unlined exports nothing, so multi-member lines needed.
 
@@ -31,14 +31,14 @@ Binding: Finding:  line-group/selection-preserved: every product in group, optio
 > **selected**, and to nobody else — a member with no line that is not selected exports nothing, so
 > the members of a multi-member group each declare a line.
 
-### groups-lines-and-selection:3 (2919–2920)
+### groups-lines-and-selection:3 (2944–2945)
 
 Binding: Finding:  selection-preserved: first link selects when none or selected missing; installing another does not take selection.
 
 > - **Installing never takes a selection.** The first member linked into a group with no selection (or
 >   whose selected member is gone) is selected; installing a second leaves the first selected.
 
-### groups-lines-and-selection:4 (2921–2923)
+### groups-lines-and-selection:4 (2946–2948)
 
 Binding: Finding:  selection-preserved: unlink never changes selection, upgrade preinstall unlink followed by postinstall relink.
 
@@ -46,7 +46,7 @@ Binding: Finding:  selection-preserved: unlink never changes selection, upgrade 
 >   would flip `go` to another line on every upgrade of the selected one; the postinstall's `link`
 >   puts the bare names back.
 
-### groups-lines-and-selection:7 (2931–2935)
+### groups-lines-and-selection:7 (2956–2960)
 
 Binding: Finding:  link-ownership/selection-preserved: derive link owner from target with only selection files as farm state; system-replace own state separate; revisit independent bare-name selections.
 
@@ -56,13 +56,13 @@ Binding: Finding:  link-ownership/selection-preserved: derive link owner from ta
 > second line later is a new product joining the group, not a rename. Reconsider when a group's
 > members need different bare names selected independently (one line's `go` with another's `gofmt`).
 
-### the-helper-mavergreen:5 (2945–2945)
+### the-helper-mavergreen:5 (2970–2970)
 
 Binding: Finding:  link-farm/selection-preserved: link creates line-suffixed and selected bare links idempotently.
 
 > | `link <product>` | creates its `<cmd>-<line>` links, and the bare names if it is (or becomes) selected; idempotent |
 
-### the-helper-mavergreen:6 (2946–2946)
+### the-helper-mavergreen:6 (2971–2971)
 
 Binding: Finding:  selection-preserved: unlink removes links into product but never selection.
 

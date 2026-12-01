@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### executable-convention-discovery:2 (3942–3947)
+### executable-convention-discovery:2 (4003–4008)
 
 Binding: Discover the implemented checkout slice and its limits; retain existing gates until their replacements are implemented and adopted.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### app-icons-forced-decision-no-unopted-placeholders:3 (2308–2313)
+### app-icons-forced-decision-no-unopted-placeholders:3 (2323–2328)
 
 Binding: Finding: placeholder-registered: generated placeholder sha256 added in same change, shared rejector covers main and updater icon paths.
 

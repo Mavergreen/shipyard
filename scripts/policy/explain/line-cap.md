@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:27 (671–675)
+### renovate-automerge:27 (677–681)
 
 Binding: Finding:  automerge-exception: swift LLVM branch example qualifies; golang allowedVersions cap is separate line policy, no unnecessary automerge exception.
 
@@ -20,7 +20,7 @@ Binding: Finding:  automerge-exception: swift LLVM branch example qualifies; gol
 > cap on `go-126` (`allowedVersions: "<1.27"`) already stops it, so a Go minor that needs a new line
 > never reaches this repo's automerge at all; it becomes a new repo (`golang-127`) instead.
 
-### multiple-upstream-lines:4 (915–927)
+### multiple-upstream-lines:4 (921–933)
 
 Binding: Finding:  line-repo/registry-line-identity: lined repo named product-line, root version and patches; derive line from UPSTREAM_VERSION and cap Renovate at next line; distinct short-name-derived identifier/updater/feed per line, latest release on line repo; ask before flag-day rename.
 
@@ -38,7 +38,7 @@ Binding: Finding:  line-repo/registry-line-identity: lined repo named product-li
 > that line's, so no line needs a fixed per-line feed release. Renaming a line repo is a flag-day step
 > and is asked for, never done in passing.
 
-### multiple-upstream-lines:11 (959–959)
+### multiple-upstream-lines:11 (965–965)
 
 Binding: Finding:  line-cap: cap Renovate to next line.
 

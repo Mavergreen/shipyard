@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:15 (1669–1671)
+### release-notes:15 (1684–1686)
 
 Binding: Finding: notes-files: release notes are checkable files/facts, agent may write, passing check approves, no human release hold.
 
@@ -18,7 +18,7 @@ Binding: Finding: notes-files: release notes are checkable files/facts, agent ma
 >   small files, each one checkable fact or one checkable sentence; an agent may write them, a check that
 >   passes is the approval, and nothing in a release waits on a human. Today's layout:
 
-### new-project-checklist:7 (3771–3776)
+### new-project-checklist:7 (3832–3837)
 
 Binding: Finding:  upstream-notes-hook/notes-files/notes-sentence/updater/org-secret-only: port hook, per-tag one-sentence changes files, no new legacy prose README, updater target, no repo secret setup.
 

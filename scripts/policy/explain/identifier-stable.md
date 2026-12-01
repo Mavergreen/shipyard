@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### product-naming:7 (770–778)
+### product-naming:7 (776–784)
 
 Binding: Finding:  identifier-stable: do not rename functional IDs/executables/labels/hostinfo/helpers/assets for display; updater identity derived from registry; quote spaced app paths; registry short name identifies product directory/helper selection.
 

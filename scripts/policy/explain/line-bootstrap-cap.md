@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### multiple-upstream-lines:12 (960–960)
+### multiple-upstream-lines:12 (966–966)
 
 Binding: Finding:  NEW line-bootstrap-cap: set bootstrap cap where product has one.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:4 (3352–3356)
+### family-conventions-checked-not-just-written-down:4 (3384–3388)
 
 Binding: Finding:  rule-explanation-fixtures: source table is check authority, use fail messages and explicit SKILL check citation, not removed script headers.
 
@@ -20,7 +20,7 @@ Binding: Finding:  rule-explanation-fixtures: source table is check authority, u
 > message and, where it needs to cite an authority, a `# spec: SKILL.md "Family conventions" check N`
 > pointing back into the row below — so this table, not the script, is where a check number is defined.
 
-### family-conventions-checked-not-just-written-down:92 (3628–3629)
+### family-conventions-checked-not-just-written-down:92 (3660–3661)
 
 Binding: Finding:  rule-explanation-fixtures: add new check and its source rule in same commit.
 

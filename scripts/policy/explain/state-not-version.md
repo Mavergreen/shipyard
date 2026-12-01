@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-release-is-a-declared-state-not-an-event:6 (1451–1460)
+### a-release-is-a-declared-state-not-an-event:6 (1466–1475)
 
 Binding: Finding: state-not-version: version match never proves state; migrate prior tags by computing digest with current declaration and values at tag then record once, never infer or guess.
 

@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:14 (430–438)
+### build-out-of-the-source-tree-onto-fast-local-storage:14 (435–443)
 
 Binding: Finding:  build-root-default: launchers/build_universal default empty or unset root to TMPDIR/mm-build, TMPDIR falls back /tmp; Linux install exports RUNNER_TEMP or /tmp; exported root wins, bare cmake needs exported root or launcher. NEW unset-root-refusal for toolchain failure rather than root-directory build.
 

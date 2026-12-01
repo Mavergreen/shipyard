@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-build-must-also-run-natively-on-10-9:6 (374–374)
+### the-build-must-also-run-natively-on-10-9:6 (379–379)
 
 Binding: Finding:  no-python-native: native 10.9-executed operations cannot require python3.
 
 > - **No `python3`.** 10.9 ships Python 2 only.
 
-### the-build-must-also-run-natively-on-10-9:9 (385–387)
+### the-build-must-also-run-natively-on-10-9:9 (390–392)
 
 Binding: Finding:  host-guard-explicit: mark CI-only modern-tool scripts; portable-shell/no-python-native apply to scripts shared with native 10.9. CI-only scope permits modern tools.
 
@@ -24,7 +24,7 @@ Binding: Finding:  host-guard-explicit: mark CI-only modern-tool scripts; portab
 > may use `python3`, `sort -V`, and modern tools freely — but say so, so the next person knows which side
 > of the line a script is on. When a script must work in both places, the 10.9 constraint wins.
 
-### acceptance-on-real-10-9:11 (2522–2528)
+### acceptance-on-real-10-9:11 (2538–2544)
 
 Binding: Finding:  no-python-native/no-clt-native/target-suites: stock guest lacks python3 and git/Mach-O CLT tools; argument-dependent bare shell test exits77, helper actual /usr/local/bin path, export pinned llvm tool overrides.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### where-superpowers-working-files-go:4 (3309–3313)
+### where-superpowers-working-files-go:4 (3341–3345)
 
 Binding: Finding:  no-queue-citations/working-files-private: no tracked reference to ephemeral working artifacts/task/review; explain underlying reason, ignore and untrack .idea and .superpowers, no tracked backlog or queue-number references.
 
@@ -20,7 +20,7 @@ Binding: Finding:  no-queue-citations/working-files-private: no tracked referenc
 > per-user state) is likewise ignored and never tracked. Check 27 below enforces both, and fails a tracked
 > backlog by any of its usual names, and a tracked line citing a queue entry by number.
 
-### family-conventions-checked-not-just-written-down:34 (3387–3387)
+### family-conventions-checked-not-just-written-down:34 (3419–3419)
 
 Binding: Finding:  working-files-private/no-queue-citations: check27 explicit .superpowers/.idea ignore, no tracked private directories/backlog or numbered queue references including wrapped lines.
 

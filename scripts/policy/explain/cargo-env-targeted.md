@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-rust-product-builds-on-linux:2 (1171–1177)
+### a-rust-product-builds-on-linux:2 (1186–1192)
 
 Binding: Finding: rust-linux/cargo-env-targeted: cargo-env selects pinned Rust, clang22, SDK10.9; installed matching Rust else verified archive in user cache; rustc wrapper sets floor/isysroot and clang cfg links Recaulk. Preserve resulting defined symbols as evidence, not indiscriminate global requirement.
 
@@ -22,7 +22,7 @@ Binding: Finding: rust-linux/cargo-env-targeted: cargo-env selects pinned Rust, 
 > 10.9 floor and hands `SDKROOT` to the link as `-isysroot`; clang22's `clang.cfg` links Recaulk, so the binary
 > defines `_clock_gettime` and `_CCRandomGenerateBytes` itself. The build job:
 
-### a-rust-product-builds-on-linux:4 (1198–1204)
+### a-rust-product-builds-on-linux:4 (1213–1219)
 
 Binding: Finding: cargo-env-targeted/host-generator-native: cargo --release --locked Darwin target, separate Linux host build for executing generators; target-specific CC/CXX/AR/RANLIB, no global RUSTFLAGS/CC/CXX; do not install products: rust when archive lacks manifest.
 
@@ -34,13 +34,13 @@ Binding: Finding: cargo-env-targeted/host-generator-native: cargo --release --lo
 > host's build scripts and proc macros on the host's `cc`. Never pass `products: rust@…` to install@v1
 > for this: the rust archive carries no manifest, so it fetches the 200 MB pkg only to read one.
 
-### a-rust-product-builds-on-linux:9 (1210–1210)
+### a-rust-product-builds-on-linux:9 (1225–1225)
 
 Binding: Finding: cargo-env-targeted/portable-readers: clang22 llvm Mach-O tool overrides on Linux instead of native Mac binaries.
 
 > | `otool`, `lipo`, `nm`, `ar`, `strip`, `install_name_tool` | `$OTOOL`, `$LIPO`, `$NM`, `$AR`, `$STRIP`, `$INSTALL_NAME_TOOL` (clang22's `llvm-*`, which `cargo-env.sh` sets) |
 
-### a-rust-product-builds-on-linux:16 (1232–1235)
+### a-rust-product-builds-on-linux:16 (1247–1250)
 
 Binding: Finding: portable-readers: off Mac Mach-O readers default clang22 llvm tools, never GNU ar/nm; cargo-env-targeted: arm64 entry waits on aarch64 Rust stdlib.
 
@@ -49,7 +49,7 @@ Binding: Finding: portable-readers: off Mac Mach-O readers default clang22 llvm 
 > archives whose members share a name. `cargo-env.sh --arch arm64` is the arm64 entry point ("arm64 is
 > built on Linux", below); it waits on rust shipping the aarch64 standard library.
 
-### arm64-is-built-on-linux:2 (1247–1259)
+### arm64-is-built-on-linux:2 (1262–1274)
 
 Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named blocker for Mac runner; preset/build_universal/cargo entries; merge requires both arch, equal non-Mach-O and new out; Rust target-scoped variables no global SDKROOT, fail missing aarch64 stdlib (currently unproven); build-root-default for unset root and launcher.
 

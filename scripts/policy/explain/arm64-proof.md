@@ -30,7 +30,7 @@ Binding: Default x86_64; require meaningful install-path scope and eligible cons
 > A pure-Go arm64 slice is declared `- arm64-pure-go:<glob>: <reason>` instead, and conformance proves it
 > on Linux in place of the job (see "Pure-Go arm64 slices are proven on Linux", below).
 
-### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:2 (1086–1089)
+### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:2 (1092–1095)
 
 Binding: Finding:  linux-build/arm64-proof: all pkg/payload/slices built on Linux through shared clang22/stevedore/readers; only late modern-smoke on macOS absent named blocker.
 
@@ -39,7 +39,7 @@ Binding: Finding:  linux-build/arm64-proof: all pkg/payload/slices built on Linu
 > release is for. Only a late `modern-smoke` job, the arm64 and Apple Silicon proof (check 37), stays
 > on macOS.
 
-### arm64-is-built-on-linux:4 (1268–1271)
+### arm64-is-built-on-linux:4 (1283–1286)
 
 Binding: Finding: arm64-pure-go-proof/arm64-proof/smoke-only-publishing: pure Go static Linux proof, others late macOS arm64 smoke only on publishing; macos-blocker for Mac builds.
 
@@ -48,7 +48,7 @@ Binding: Finding: arm64-pure-go-proof/arm64-proof/smoke-only-publishing: pure Go
 > check 39 gates to publishing runs only. Check 36 keeps pushing build jobs to Linux: an arm64 build on
 > macOS needs a named blocker.
 
-### smoke-only-in-a-publishing-run:3 (1290–1299)
+### smoke-only-in-a-publishing-run:3 (1305–1314)
 
 Binding: Finding: EXAMPLE YAML canonical smoke-only-in-a-publishing-run:2; shared publish term and publish needs smoke, acceptance and scan; names/runner are illustrative.
 
@@ -63,7 +63,7 @@ Binding: Finding: EXAMPLE YAML canonical smoke-only-in-a-publishing-run:2; share
 >     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
 > ```
 
-### family-conventions-checked-not-just-written-down:39 (3392–3392)
+### family-conventions-checked-not-just-written-down:39 (3424–3424)
 
 Binding: Finding:  arm64-proof/arm64-pure-go-proof: check37 ordinary scoped arm64 needs macOS modern-smoke in publish needs, pure-Go-only forbids it; per-slice declarations, updater exception, nontrivial glob and grandfathered warning behavior.
 

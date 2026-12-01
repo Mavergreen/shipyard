@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-workflow:22 (1081–1082)
+### release-workflow:22 (1087–1088)
 
 Binding: Finding:  linux-build/macos-blocker: build on ubuntu, macOS late job uses specified runner/fallback; NEW action-version-current: new repos actions/*@v7 as source snapshot policy.
 
 > - Build jobs run on Linux (`ubuntu-latest`); a macOS job (below) uses `macos-26` (fallback
 >   `macos-15`); `actions/*@v7` on new repos.
 
-### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:3 (1091–1094)
+### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:3 (1097–1100)
 
 Binding: Finding:  macos-blocker: grandfathered entry or INGREDIENTS workflow:job deviation with reason and exit; no blocker fails.
 
@@ -26,7 +26,7 @@ Binding: Finding:  macos-blocker: grandfathered entry or INGREDIENTS workflow:jo
 > `- macos-runner:<workflow file>:<job>: <reason, exit>` deviation whose exit says what lets it leave
 > (check 36). A job with neither fails the gate; a blocker with no exit is a permanent one.
 
-### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:6 (1120–1124)
+### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:6 (1126–1130)
 
 Binding: Finding:  macos-blocker/linux-build: named reason+exit for builds impossible on Linux in principle; treat blocker as explicit exception and revisit.
 
@@ -36,7 +36,7 @@ Binding: Finding:  macos-blocker/linux-build: named reason+exit for builds impos
 > in principle: it declares that as its `macos-runner` deviation, with the reason, and this rule names
 > the exception.
 
-### arm64-is-built-on-linux:2 (1247–1259)
+### arm64-is-built-on-linux:2 (1262–1274)
 
 Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named blocker for Mac runner; preset/build_universal/cargo entries; merge requires both arch, equal non-Mach-O and new out; Rust target-scoped variables no global SDKROOT, fail missing aarch64 stdlib (currently unproven); build-root-default for unset root and launcher.
 
@@ -54,7 +54,7 @@ Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named b
 > `/<checkout>-<arch>`; as root, the toolchain refuses after CMake creates it. `shipyard-cmake` is the entry
 > point that works everywhere (see "Build OUT of the source tree").
 
-### arm64-is-built-on-linux:4 (1268–1271)
+### arm64-is-built-on-linux:4 (1283–1286)
 
 Binding: Finding: arm64-pure-go-proof/arm64-proof/smoke-only-publishing: pure Go static Linux proof, others late macOS arm64 smoke only on publishing; macos-blocker for Mac builds.
 
@@ -63,7 +63,7 @@ Binding: Finding: arm64-pure-go-proof/arm64-proof/smoke-only-publishing: pure Go
 > check 39 gates to publishing runs only. Check 36 keeps pushing build jobs to Linux: an arm64 build on
 > macOS needs a named blocker.
 
-### family-conventions-checked-not-just-written-down:38 (3391–3391)
+### family-conventions-checked-not-just-written-down:38 (3423–3423)
 
 Binding: Finding:  macos-blocker: check36 every macos job including matrix resolves grandfathered or workflow:job reason+exit.
 

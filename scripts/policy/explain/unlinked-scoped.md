@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:41 (1825–1830)
+### release-notes:41 (1840–1845)
 
 Binding: Finding: unlinked-scoped: scoped path or path:KEY glob and reason yields no-change-notes; shell glob spans colon, exact path does not cover key; reject unscoped or wildcard-only declaration.
 
@@ -21,7 +21,7 @@ Binding: Finding: unlinked-scoped: scoped path or path:KEY glob and reason yield
 >      every KEY of every file under `components/`). An unscoped `- unlinked: …` or `- unlinked:*: …`
 >      would switch the rule off for the whole repo, so `deviations.sh` refuses it.
 
-### artifact-conformance-checked-at-package-time:20 (2639–2643)
+### artifact-conformance-checked-at-package-time:21 (2664–2668)
 
 Binding: Finding:  unlinked-scoped: only unlinked pin scope can end uppercase :KEY; other kinds reject KEY, unlinked bare/* refused.
 

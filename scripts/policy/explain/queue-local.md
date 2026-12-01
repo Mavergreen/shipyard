@@ -19,7 +19,7 @@ Binding: Invoke the conventions skill for its declared task scope; route queued 
 > description: Use when creating or modifying a Mavergreen project — its release workflow, Renovate/automerge config, versioning, shipyard usage, or Sparkle updater — when deciding whether a deviation from the family conventions is warranted, or when asked to queue, track or note a work item, backlog entry, todo, bug or feature for later (it goes in .superpowers/QUEUE.md, never a GitHub issue).
 > ---
 
-### where-superpowers-working-files-go:3 (3301–3307)
+### where-superpowers-working-files-go:3 (3333–3339)
 
 Binding: Finding:  queue-local: work items with evidence in local QUEUE not GitHub issues; agent issue/PR creation only explicit maintainer permission, hook requests it, read ignored queue by name; session instructions govern authorization.
 

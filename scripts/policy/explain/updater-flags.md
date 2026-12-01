@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:11 (2182–2185)
+### sparkle-updater:11 (2197–2200)
 
 Binding: Finding: EXAMPLE compiler flags canonical sparkle-updater:10/:12: pinned clang target, no-default-config and lld, not a shell command to execute literally.
 
@@ -19,7 +19,7 @@ Binding: Finding: EXAMPLE compiler flags canonical sparkle-updater:10/:12: pinne
 >   -DCMAKE_OBJC_FLAGS=--no-default-config -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
 >   ```
 
-### sparkle-updater:15 (2200–2205)
+### sparkle-updater:15 (2215–2220)
 
 Binding: Finding: updater-flags: no-default-config, lld and target matching arch/floor; reject other LLVM clang and mismatched target; existing AppleClang transitional warning until migrated.
 

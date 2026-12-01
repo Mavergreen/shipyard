@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### before-you-plan-or-execute-open-issues-and-pull-requests:5 (3329–3330)
+### before-you-plan-or-execute-open-issues-and-pull-requests:5 (3361–3362)
 
 Binding: Finding:  reply-suggested-only: propose reply for person waiting, never post it yourself absent explicit authorization.
 

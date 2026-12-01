@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:11 (2746–2748)
+### standalone-archive:11 (2771–2773)
 
 Binding: Finding:  package-inputs-clean: refuse rather than strip AppleDouble in staged tree/apps, archive and pkg payload, report first finding.
 

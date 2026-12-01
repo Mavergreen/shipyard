@@ -28,7 +28,7 @@ Binding: Use the deliberate-publish examples when main does not auto-cut release
 
 > | macho-tools, container-tools | the **deliberate-publish** release model (see below) | when you don't auto-cut on main |
 
-### renovate-automerge:4 (577–581)
+### renovate-automerge:4 (583–587)
 
 Binding: Finding:  scaffold-drift/renovate-path: configure scaffolds missing shared config unless opt-out, explaining duplicate/dead configs and dirty tree; preserve opt-out.
 

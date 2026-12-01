@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:10 (141–148)
+### shipyard-consume-its-facilities-never-hand-roll-them:10 (146–153)
 
 Binding: Use launchers everywhere; append installed prefix after developer entries, enforce paired/minimum cmake on macOS only, retain compatibility links and give a missing-product hint.
 
@@ -23,7 +23,7 @@ Binding: Use launchers everywhere; append installed prefix after developer entri
 >   Compatibility links at `shipyard/bin/{cmake,ctest,cpack}` keep existing build directories
 >   regenerating. A missing cmake product produces an installation hint, not a dangling farm link.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:15 (174–176)
+### shipyard-consume-its-facilities-never-hand-roll-them:15 (179–181)
 
 Binding: Develop shipyard with an own-prefix install and CMAKE_PREFIX_PATH first; the dev copy needs no paired sibling cmake.
 
@@ -31,7 +31,7 @@ Binding: Develop shipyard with an own-prefix install and CMAKE_PREFIX_PATH first
 >   one configure with `CMAKE_PREFIX_PATH=<that prefix> shipyard-cmake …`; it is searched first, so the
 >   launcher appends the installed prefix after yours. The dev copy needs no cmake beside it.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:17 (189–196)
+### shipyard-consume-its-facilities-never-hand-roll-them:17 (194–201)
 
 Binding: Use exported SHIPYARD_SCRIPTS after install action; otherwise use byte-identical shared msc discovery with documented PATH/absolute fallback and coordinated dev-prefix behavior.
 

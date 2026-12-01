@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:5 (2151–2168)
+### sparkle-updater:5 (2166–2183)
 
 Binding: Finding: updater-identity/feed/release-assets-complete: derive bundle id/app/agent/feed from registry, reject caller NAME/BUNDLE_ID/FEED_URL and staging overrides, expose derived caller variables, attach short.xml every updater release and reject appcast.xml; no updater means no feed and empty appcast.
 
@@ -33,13 +33,13 @@ Binding: Finding: updater-identity/feed/release-assets-complete: derive bundle i
 >   has no feed, and its manifest's `appcast` is empty. Conformance's `updater` and `feed` checks hold
 >   what ships to all of it.
 
-### the-manifest-product-mavergreen-plist:11 (2901–2901)
+### the-manifest-product-mavergreen-plist:11 (2926–2926)
 
 Binding: Finding:  manifest-generated/feed: appcast from registry when updater staged, otherwise empty; reject --appcast.
 
 > | `appcast` | the registry | the product's feed (`product-name.sh feed <product>`) when it stages an updater, else empty; `--appcast` is refused |
 
-### where-a-product-may-install:12 (3142–3142)
+### where-a-product-may-install:12 (3174–3174)
 
 Binding: Finding: feed: derived URL and short.xml per installed updater, unsigned stand-in when no signing, manifest appcast matches presence; deviation pkg or feed filename.
 

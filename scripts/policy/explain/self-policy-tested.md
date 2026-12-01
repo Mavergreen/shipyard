@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:62 (3503–3506)
+### family-conventions-checked-not-just-written-down:62 (3535–3538)
 
 Binding: Finding:  self-policy-tested: shipyard itself satisfies each convention it exports; gate early-exit without release workflow had hidden defect.
 

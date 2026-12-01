@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:8 (327–333)
+### the-toolchain-one-product-default-target-10-9-x86-64:8 (332–338)
 
 Binding: Finding:  requires-on-host: repeatable x86_64/arm64 ARCH:registered SHORT, no self or duplicate plain require, deviations scoped; use hw.optional.arm64 on /, enforce other target volumes, Linux ignores Mac requirement. Inspect exact off-root meaning in existing rule.
 
@@ -22,7 +22,7 @@ Binding: Finding:  requires-on-host: repeatable x86_64/arm64 ARCH:registered SHO
 > plain `--requires`. Conformance check `requires-on-host` fails an ARCH other than those two, an
 > unregistered SHORT, or the product itself; a deviation can excuse it.
 
-### stage-product-sh-the-one-way-to-get-install-scripts:5 (3044–3054)
+### stage-product-sh-the-one-way-to-get-install-scripts:5 (3077–3087)
 
 Binding: Finding: install-requires/requires-on-host: require distinct registered nonself product, reject invalid/unorderable minimum at staging, shared comparator; stage-only requirements not manifest; host-specific requirements and slim globs have separate rules.
 
@@ -38,7 +38,7 @@ Binding: Finding: install-requires/requires-on-host: require distinct registered
 > `--slim-host GLOB` names the host payload slim may thin; both are in "The toolchain: one product,
 > default target 10.9 x86_64".
 
-### where-a-product-may-install:15 (3145–3145)
+### where-a-product-may-install:15 (3177–3177)
 
 Binding: Finding: requires-on-host: manifest entries valid arch and registered nonself product, exception pkg filename.
 

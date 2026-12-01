@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:19 (198–203)
+### shipyard-consume-its-facilities-never-hand-roll-them:19 (203–208)
 
 Binding: Copy the transitive shared scripts/data closure via the closure tool; computed siblings and outside-scripts resources remain explicit limitations.
 
@@ -21,7 +21,7 @@ Binding: Copy the transitive shared scripts/data closure via the closure tool; c
 >   `fetch-release-pkg.sh`, `source-date-epoch.sh`) arrives with it. It is a static scan of non-comment lines,
 >   so a sibling named through a computed path is missed, and so is a file outside `scripts/` (`../components`, `../updater`).
 
-### sdk-pinning-checked-on-what-ships:11 (2367–2382)
+### sdk-pinning-checked-on-what-ships:11 (2382–2397)
 
 Binding: Finding: sdk-pin/script-closure/arm64-cxx-header-floor: set SDK/arch/floor before project via shared preset/toolchain or compiler isysroot; ship fetch dependencies, reject unpinned sysroot, clang22/ld64.lld on Linux, 10.9 never xcrun and same with/without CLT.
 

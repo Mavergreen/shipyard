@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-rust-product-builds-on-linux:2 (1171–1177)
+### a-rust-product-builds-on-linux:2 (1186–1192)
 
 Binding: Finding: rust-linux/cargo-env-targeted: cargo-env selects pinned Rust, clang22, SDK10.9; installed matching Rust else verified archive in user cache; rustc wrapper sets floor/isysroot and clang cfg links Recaulk. Preserve resulting defined symbols as evidence, not indiscriminate global requirement.
 
@@ -22,7 +22,7 @@ Binding: Finding: rust-linux/cargo-env-targeted: cargo-env selects pinned Rust, 
 > 10.9 floor and hands `SDKROOT` to the link as `-isysroot`; clang22's `clang.cfg` links Recaulk, so the binary
 > defines `_clock_gettime` and `_CCRandomGenerateBytes` itself. The build job:
 
-### a-rust-product-builds-on-linux:3 (1179–1196)
+### a-rust-product-builds-on-linux:3 (1194–1211)
 
 Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shipyard-install, build-outside-source and package gates; specific runner timeout is example unless separately required.
 
@@ -45,7 +45,7 @@ Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shi
 >       # ... tests, notes, feed, artifact conformance and upload, unchanged ...
 > ```
 
-### a-rust-product-builds-on-linux:17 (1237–1243)
+### a-rust-product-builds-on-linux:17 (1252–1258)
 
 Binding: Finding: rust-linux: record non-byte-identical Linux/Mac dylib differences, not unsupported bitwise equivalence; revisit archive manifest or crate requiring Mac.
 

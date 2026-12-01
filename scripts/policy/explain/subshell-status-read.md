@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:24 (3377–3377)
+### family-conventions-checked-not-just-written-down:24 (3409–3409)
 
 Binding: Finding:  portable-shell/subshell-status-read: check10 rejects unsupported 10.9 shell constructs and unread subshell statuses in tracked scripts and guest run/prepare.
 
 > | **10.** No shell construct the 10.9 base system lacks, and no `( … )` subshell whose status nothing reads, in tracked scripts and in the guest steps' `run:`/`prepare:` text (`check-shell-portability.sh`; see "A subshell's failure must be read") | These are invisible to CI by construction: they work on the runner and fail on the platform every repo here targets, so the machine that would catch them is the one machine CI never uses. shipyard shipped two (`sort -V`, a bare `mktemp -d`) and reached all seven repos through `@v1` before anyone noticed — one of them turning release notes silently empty rather than erroring |
 
-### running-a-repo-s-tests:8 (3663–3682)
+### running-a-repo-s-tests:8 (3695–3714)
 
 Binding: Finding:  subshell-status-read: check unread subshell failures in tracked scripts/bats and guest run/prepare; 10.9 bash 3.2 errexit failure cases, distinguish single && chain || exit from sequences requiring next-line $? because || disables errexit inside; grandfather per path and retain revisit triggers.
 

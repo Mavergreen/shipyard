@@ -401,6 +401,9 @@ checks a product even when its marker files are missing; `--kind non-product`
 explicitly classifies another repository. Unknown classification blocks. Artifact,
 runtime and remote checks remain separate pending tiers requiring built inputs,
 target evidence and Fleet's authenticated observations respectively.
+Declared vendored trees need the later verified ownership adapter. The affected
+checkout rules report blocked while that source scope cannot be established;
+they do not apply authored-source rules to upstream files.
 
 Local compatibility changes use `compatibility-decisions.tsv`: eight tab-separated
 fields, `subject`, `sha256`, `kind`, `reason`, `evidence`, `revisit`, `destination`,

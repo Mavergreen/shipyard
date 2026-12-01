@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:41 (256–259)
+### shipyard-consume-its-facilities-never-hand-roll-them:41 (261–264)
 
 Binding: Finding: NEW shell-helper-names: use shipyard_* rather than removed mav_*; NEW historical-rebuild-pin: rebuild historical tags with their original compatible shipyard, not latest.
 

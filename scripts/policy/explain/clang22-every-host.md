@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:28 (228–228)
+### shipyard-consume-its-facilities-never-hand-roll-them:28 (233–233)
 
 Binding: RequireAppleClang callers are migration leftovers, not implicit approved compiler exceptions.
 
 > | `RequireAppleClang` | enforces Apple `/usr/bin/clang` for a configure that still declares it; every caller is a leftover, not an exception (see "The compiler: clang22 on every host") | assuming the toolchain |
 
-### the-compiler-clang22-on-every-host:2 (272–281)
+### the-compiler-clang22-on-every-host:2 (277–286)
 
 Binding: Finding: clang22-every-host and no-clt-native: host-specific pinned clang22 and llvm tools, no Xcode/CLT tools; NEW clang-default-config: librecaulk tail before -lSystem, Recaulk-free probes use --no-default-config, never .bin or stripped flags.
 
@@ -31,7 +31,7 @@ Binding: Finding: clang22-every-host and no-clt-native: host-specific pinned cla
 > `ld64`, `libtool`, `ar`, `otool`, `lipo` or `nm`, on any host. This is the step toward a family-owned
 > distribution that replaces the Command Line Tools.
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:8 (554–560)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:8 (560–566)
 
 Binding: Finding:  backfill-forwarding: forward to system where available, exclude header-inline and data symbols; NEW backfill-api-behavior: match documented real API; build-equivalence and clang22-every-host for Recaulk cross-host bytes; NEW recaulk-clang-cycle-break: exclude clang22 pin from declared state and repackage trigger to prevent reciprocal releases.
 

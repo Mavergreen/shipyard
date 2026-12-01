@@ -10,37 +10,48 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:27 (227–227)
+### shipyard-consume-its-facilities-never-hand-roll-them:27 (232–232)
 
 Binding: Fetch the integrity-checked pinned 10.9 SDK via the shared SDK facility.
 
 > | `mavericks_fetch_sdk` · `fetch_sdk.sh` | the pinned, integrity-checked MacOSX10.9 SDK | fetching an SDK yourself |
 
-### sdk-pinning-checked-on-what-ships:2 (2339–2339)
+### sdk-pinning-checked-on-what-ships:2 (2354–2354)
 
 Binding: Finding: sdk-pin: every installed compiled Mach-O records pinned SDK, never runner SDK, including all host slices.
 
 > **Every Mach-O we compile that is installed on anyone's Mac records a PINNED SDK, never the runner's:**
 
-### sdk-pinning-checked-on-what-ships:5 (2343–2343)
+### sdk-pinning-checked-on-what-ships:5 (2358–2358)
 
 Binding: Finding: sdk-pin: x86_64 records minos10.9/sdk10.9 from shared fetch.
 
 > | x86_64 | minos 10.9, sdk 10.9 | `fetch_sdk.sh` (MacOSX10.9.sdk) |
 
-### sdk-pinning-checked-on-what-ships:6 (2344–2344)
+### sdk-pinning-checked-on-what-ships:6 (2359–2359)
 
 Binding: Finding: sdk-pin: arm64 records minos11.0/sdk11.3 from shared fetch.
 
 > | arm64 | minos 11.0, sdk 11.3 | `fetch_sdk.sh --arch arm64` (MacOSX11.3.sdk) |
 
-### sdk-pinning-checked-on-what-ships:7 (2346–2346)
+### sdk-pinning-checked-on-what-ships:7 (2361–2361)
 
 Binding: Finding: sdk-pin: rule covers toolchain host slices and centralized sdk-pins.sh.
 
 > This covers every toolchain's host slices too (clang22's and the cmake product's arm64 slices). The pins and the rule live in exactly one place, `scripts/sdk-pins.sh`.
 
-### sdk-pinning-checked-on-what-ships:11 (2367–2382)
+### sdk-pinning-checked-on-what-ships:8 (2363–2368)
+
+Binding: Every enumerated SDK except10.9/11.3 is fetch-only, never a build target. Preserve common verified cache/pin enumeration and checksum-source evidence; revisit need for another build target.
+
+> **Fetch-only SDKs** are pinned by version beside the build targets: `shipyard_sdk_versions` lists every
+> fetchable SDK, `shipyard_sdk_pin_version <ver>` gives its pin, and `fetch_sdk.sh --version <ver>` fetches it with
+> the same cache and checksum check. A fetch-only SDK (every listed version but 10.9 and 11.3, for Longboat
+> to offer) is no arch's build target, so `shipyard_sdk_rule` never accepts it. Each pin records where its sha256 came from: the mirror's published
+> digest, or a cross-check against a second mirror when the first publishes none.
+> Revisit trigger: a family product needs a fetch-only SDK as a build target.
+
+### sdk-pinning-checked-on-what-ships:11 (2382–2397)
 
 Binding: Finding: sdk-pin/script-closure/arm64-cxx-header-floor: set SDK/arch/floor before project via shared preset/toolchain or compiler isysroot; ship fetch dependencies, reject unpinned sysroot, clang22/ld64.lld on Linux, 10.9 never xcrun and same with/without CLT.
 
@@ -61,7 +72,7 @@ Binding: Finding: sdk-pin/script-closure/arm64-cxx-header-floor: set SDK/arch/fl
 > same with or without the Command Line Tools (vision area 18 A; swift-gg found the old xcrun probe
 > running ten times in one ninja build, 2026-10-18).
 
-### sdk-pinning-checked-on-what-ships:14 (2401–2403)
+### sdk-pinning-checked-on-what-ships:14 (2417–2419)
 
 Binding: Finding: sdk-pin/artifact-gate-wired: package facts enumerate each slice in pkg and shipped archive, conformance checks every one.
 
@@ -69,7 +80,7 @@ Binding: Finding: sdk-pin/artifact-gate-wired: package facts enumerate each slic
 >   `macho` fact for every Mach-O slice in every pkg payload and shipped tarball, and conformance's
 >   `sdk-pin` rule checks each one. Check 21 already makes every pkg-building repo run conformance.
 
-### sdk-pinning-checked-on-what-ships:15 (2404–2406)
+### sdk-pinning-checked-on-what-ships:15 (2420–2422)
 
 Binding: Finding: sdk-pin/compat-floor: post-build guard checks each arch against sdk rule and exact MAVERICKS_ALLOW_ARCHS.
 
@@ -77,21 +88,21 @@ Binding: Finding: sdk-pin/compat-floor: post-build guard checks each arch agains
 >   rule. `MAVERICKS_ALLOW_ARCHS` gives the exact arch set (`mavericks_assert_binary_compatible` passes
 >   `CMAKE_OSX_ARCHITECTURES`).
 
-### sdk-pinning-checked-on-what-ships:21 (2432–2433)
+### sdk-pinning-checked-on-what-ships:21 (2448–2449)
 
 Binding: Finding: sdk-pin: Sparkle exemption content-bound to exact hashes of three pinned Mach-O files, never blanket path.
 
 > - Sparkle 1.27.3 is exempt **by content**: `sdk-pins.sh` lists the sha256 of its three Mach-O files, so
 >   only the exact pinned bytes pass.
 
-### sdk-pinning-checked-on-what-ships:23 (2436–2437)
+### sdk-pinning-checked-on-what-ships:23 (2452–2453)
 
 Binding: Finding: sdk-pin: kext has no version command, check arch x86_64 and require 10.9 SDK build.
 
 > - **A kext records no version load command.** It is checked for arch only (x86_64), and its build must
 >   pass the 10.9 SDK.
 
-### sdk-pinning-checked-on-what-ships:24 (2438–2440)
+### sdk-pinning-checked-on-what-ships:24 (2454–2456)
 
 Binding: Finding: sdk-pin: x86_64 archive OBJECT may have SDK n/a with matching minos; arm64 must record SDK11.3.
 
@@ -99,7 +110,7 @@ Binding: Finding: sdk-pin: x86_64 archive OBJECT may have SDK n/a with matching 
 >   SDK has no SDKSettings.json (only the opt-in sibling does). They must match minos, and `n/a` is accepted for x86_64
 >   `OBJECT` files only (the 11.3 SDK ships SDKSettings.json, so arm64 members must record 11.3).
 
-### sdk-pinning-checked-on-what-ships:25 (2441–2444)
+### sdk-pinning-checked-on-what-ships:25 (2457–2460)
 
 Binding: Finding: sdk-pin: x86_64 OBJECT may lack both minos and SDK as produced by native 10.9 toolchain; not blanket exception for other slices.
 
@@ -108,13 +119,13 @@ Binding: Finding: sdk-pin: x86_64 OBJECT may lack both minos and SDK as produced
 >   records neither minos nor SDK is accepted. Every modern toolchain writes one, so only a 10.9-era build
 >   produces that absence.
 
-### artifact-conformance-checked-at-package-time:10 (2579–2579)
+### artifact-conformance-checked-at-package-time:10 (2595–2595)
 
 Binding: Finding:  version-scheme/identifier/bundle-id/launchd-label/install-path/manifest/base/sdk-pin/cxxabi-single: enforce declared version shape, family identifiers/layout/base order, archive floor10.9.5, pinned per-slice SDK and single C++ runtime; split into atomic contracts.
 
 > | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
 
-### new-project-checklist:25 (3858–3860)
+### new-project-checklist:25 (3919–3921)
 
 Binding: Finding:  sdk-pin: configure shared presets/toolchain or direct compiler isysroot shared fetched SDK, never hand-selected SDK.
 

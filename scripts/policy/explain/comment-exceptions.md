@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### comments-cite-a-reason-or-they-don-t-exist:12 (3264–3274)
+### comments-cite-a-reason-or-they-don-t-exist:12 (3296–3306)
 
 Binding: Finding:  comment-exceptions: shebang/directives/usage/heredoc exempt structurally; trailing inline comments outside scanner due parser limit, not sanctioned hiding places; usage contract only, do not infer prose correctness.
 
@@ -26,7 +26,7 @@ Binding: Finding:  comment-exceptions: shebang/directives/usage/heredoc exempt s
 > absorbed some anyway, and nothing mechanical catches it. Say it plainly: this is the one exemption
 > nobody can police.
 
-### comments-cite-a-reason-or-they-don-t-exist:14 (3281–3292)
+### comments-cite-a-reason-or-they-don-t-exist:14 (3313–3324)
 
 Binding: Finding:  comment-reason/comment-exceptions: explicit paths or tracked sh/yml default, 0 clean 1 violations 2 unreadable named path; opt-in local comment-reasons, repo-wide reasoned comments deviation only, scoped form fails.
 
@@ -43,7 +43,7 @@ Binding: Finding:  comment-reason/comment-exceptions: explicit paths or tracked 
 > the deviation is repo-wide, takes no glob, and a scoped form (`- comments:vendor/* …`) fails the gate
 > rather than narrowing it.
 
-### family-conventions-checked-not-just-written-down:25 (3378–3378)
+### family-conventions-checked-not-just-written-down:25 (3410–3410)
 
 Binding: Finding:  comment-reason/comment-exceptions: check15 opt-in comment-reasons, platform/spec tags, repo-wide comments deviation.
 

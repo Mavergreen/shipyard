@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### artifact-conformance-checked-at-package-time:10 (2579–2579)
+### artifact-conformance-checked-at-package-time:10 (2595–2595)
 
 Binding: Finding:  version-scheme/identifier/bundle-id/launchd-label/install-path/manifest/base/sdk-pin/cxxabi-single: enforce declared version shape, family identifiers/layout/base order, archive floor10.9.5, pinned per-slice SDK and single C++ runtime; split into atomic contracts.
 
 > | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
 
-### install-layout-and-identity:3 (2811–2826)
+### install-layout-and-identity:3 (2836–2851)
 
 Binding: Finding: EXAMPLE directory layout carries independent obligations: helper only family file /usr/local/bin, paths.d/manpaths.d, helper-owned farm, per-product manifest/tree and surviving state, selection/system-replace/base state; map product-single-prefix/link-farm/manifest/system-restore-no-clobber/base separately, not generic duplicate.
 
@@ -37,13 +37,13 @@ Binding: Finding: EXAMPLE directory layout carries independent obligations: help
 >   .base/installed-version                  the helper version last installed
 > ```
 
-### where-a-product-may-install:9 (3139–3139)
+### where-a-product-may-install:9 (3171–3171)
 
 Binding: Finding: manifest/manifest-outside-complete: exactly one manifest for nonbase payload, product matches tree, registry identifier in pkg, outside complete/used/safe and generated safe but need not exist; exception pkg filename.
 
 > | `manifest` | a pkg that installs anything besides the base's staged helper carries exactly one manifest; its `product` is its directory; its `identifier` is the one the registry gives that product, and one of the pkg's components; its `outside` names everything installed outside the tree, exactly as uninstall would remove it (the entry itself, or a bundle directory and what is inside it), with no entry left unused and none in a shape the helper refuses; every `generated` entry has a shape the helper accepts, and need not be in the payload | the pkg filename |
 
-### where-a-product-may-install:17 (3148–3149)
+### where-a-product-may-install:17 (3180–3181)
 
 Binding: Finding: install-path/manifest: paths resolved relative / after component install-location, manifest only from component installed at /.
 

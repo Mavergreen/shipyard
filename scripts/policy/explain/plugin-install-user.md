@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### new-project-checklist:11 (3793–3794)
+### new-project-checklist:11 (3854–3855)
 
 Binding: Finding:  skill-discovery/plugin-install-user: commit project settings for marketplace and enabled plugin, never copy SKILL.md.
 
 > 10. Check in `.claude/settings.json` pointing at the `mavergreen` marketplace (hosted in
 >    `mavericks-shipyard`) so contributors' agents load these conventions — do NOT copy the SKILL.md:
 
-### new-project-checklist:13 (3799–3802)
+### new-project-checklist:13 (3860–3863)
 
 Binding: Finding:  plugin-install-user: project settings register/enable but do not install external plugin; each contributor installs once at user scope.
 
@@ -26,7 +26,7 @@ Binding: Finding:  plugin-install-user: project settings register/enable but do 
 >    fresh clone, a new repo and a new contributor all get no conventions, silently. Each contributor
 >    installs once, at **user** scope, which then covers every family repo:
 
-### new-project-checklist:15 (3806–3812)
+### new-project-checklist:15 (3867–3873)
 
 Binding: Finding:  plugin-install-user/plugin-refresh: enable third-party auto-update, never project-scope install, plugin manifest intentionally has no version so pushes update; project uninstall mutates settings.
 
@@ -38,7 +38,7 @@ Binding: Finding:  plugin-install-user/plugin-refresh: enable third-party auto-u
 >    with one pinned, contributors got an update only when someone remembered to bump it (three bumps
 >    against ten-plus skill edits left installs 200 lines behind).
 
-### new-project-checklist:19 (3824–3824)
+### new-project-checklist:19 (3885–3885)
 
 Binding: Finding:  plugin-install-user/plugin-refresh: new contributor installs and enables auto-update once.
 

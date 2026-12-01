@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### groups-lines-and-selection:6 (2928–2929)
+### groups-lines-and-selection:6 (2953–2954)
 
 Binding: Finding:  link-ownership: link/select refuse another group owner or non-helper farm path, identify owner; never overwrite.
 
 > - **A name owned by another group is an error, never an overwrite.** `link` and `select` refuse,
 >   naming the owner — and refuse a farm path that is not the helper's link at all.
 
-### groups-lines-and-selection:7 (2931–2935)
+### groups-lines-and-selection:7 (2956–2960)
 
 Binding: Finding:  link-ownership/selection-preserved: derive link owner from target with only selection files as farm state; system-replace own state separate; revisit independent bare-name selections.
 

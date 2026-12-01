@@ -10,19 +10,19 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:7 (802–802)
+### versioning:7 (808–808)
 
 Binding: Finding:  self-upstream-date: UTC own-code date monotonic against last tag, reset N=1 on new date else increment N for ingredient-only or old own-code date.
 
 > | `self-upstream-date` | `YYYYMMDD.N` | `self-upstream-version.sh` | the date is the UTC day own code last changed, never before the last tag's, and N restarts at 1 with it; an ingredient-only release, or own code last changed on or before the last tag's date, keeps the tag's date with N+1 |
 
-### versioning:9 (804–804)
+### versioning:9 (810–810)
 
 Binding: Finding:  self-upstream-date/version-scheme: date-semver v0.0.YYYYMMDD.N derives same date logic with prefix.
 
 > | `date-semver` | `v0.0.YYYYMMDD.N` (dimmit) | `self-upstream-version.sh --prefix v0.0.` | as `self-upstream-date` |
 
-### versioning:17 (835–850)
+### versioning:17 (841–856)
 
 Binding: Finding:  self-upstream-date: own-code UTC date, monotonic and .N always; full git history, exact listed exclusions and path:KEY diff-only rule, git pathspec glob semantics; UPSTREAM_VERSION contributes state digest but not date; declared state/dispatch controls publish. Split classification, date and release triggers.
 

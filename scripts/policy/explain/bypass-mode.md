@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### contributor-access-who-may-push-to-main:6 (730–732)
+### contributor-access-who-may-push-to-main:6 (736–738)
 
 Binding: Finding:  bypass-mode/contributor-role: ruleset least privilege Maintain role with Always bypass, not Admin; scope correctly.
 
@@ -18,7 +18,7 @@ Binding: Finding:  bypass-mode/contributor-role: ruleset least privilege Maintai
 >     add them to the ruleset's **bypass list**. Least privilege: give the **Maintain** role a bypass
 >     entry with mode **Always**, then grant Maintain — not admin.
 
-### contributor-access-who-may-push-to-main:7 (733–738)
+### contributor-access-who-may-push-to-main:7 (739–744)
 
 Binding: Finding: EXAMPLE adds Maintain, discovers/inspects ruleset then adds Always bypass. Canonical :6, not generic :2; never replace existing bypass actors blindly.
 
@@ -29,7 +29,7 @@ Binding: Finding: EXAMPLE adds Maintain, discovers/inspects ruleset then adds Al
 >     #   Maintain-role entry (mode Always) via Settings → Rules, or PATCH this ruleset's bypass_actors
 >     ```
 
-### contributor-access-who-may-push-to-main:9 (742–743)
+### contributor-access-who-may-push-to-main:9 (748–749)
 
 Binding: Finding:  bypass-mode: Always permits raw push; PR-only bypass does not. Preserve modes.
 

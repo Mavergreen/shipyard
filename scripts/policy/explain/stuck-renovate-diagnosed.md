@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### before-you-plan-or-execute-open-issues-and-pull-requests:6 (3331–3332)
+### before-you-plan-or-execute-open-issues-and-pull-requests:6 (3363–3364)
 
 Binding: Finding:  stuck-renovate-diagnosed: identify failing check/conflict/bot/code blocker and suggest fix.
 

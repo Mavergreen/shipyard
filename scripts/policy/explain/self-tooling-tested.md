@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### publishing-a-release:12 (1566–1571)
+### publishing-a-release:12 (1581–1586)
 
 Binding: Finding: self-tooling-tested: release tooling product publishes using local workflows at same tested commit, including inner shipyard-ref checkout, not previous @v1.
 
@@ -21,7 +21,7 @@ Binding: Finding: self-tooling-tested: release tooling product publishes using l
 >   defect in the tooling being shipped. The same reasoning applies to any repo whose release artifacts
 >   are what the release process runs on.
 
-### family-conventions-checked-not-just-written-down:76 (3563–3565)
+### family-conventions-checked-not-just-written-down:76 (3595–3597)
 
 Binding: Finding:  host-tools-declared/self-tooling-tested: opt-in if any script declares, otherwise print unadopted; --required fails unadopted and shipyard uses it.
 

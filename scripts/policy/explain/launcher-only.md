@@ -39,7 +39,7 @@ Binding: Prerequisites/failures belong to the shared action; package/tree parity
 >   on stderr. Revisit when the cmake product ships a Linux build, or a family Linux build needs a
 >   tool the list lacks (add it there, not to the product).
 
-### shipyard-consume-its-facilities-never-hand-roll-them:10 (141–148)
+### shipyard-consume-its-facilities-never-hand-roll-them:10 (146–153)
 
 Binding: Use launchers everywhere; append installed prefix after developer entries, enforce paired/minimum cmake on macOS only, retain compatibility links and give a missing-product hint.
 
@@ -52,13 +52,13 @@ Binding: Use launchers everywhere; append installed prefix after developer entri
 >   Compatibility links at `shipyard/bin/{cmake,ctest,cpack}` keep existing build directories
 >   regenerating. A missing cmake product produces an installation hint, not a dangling farm link.
 
-### family-conventions-checked-not-just-written-down:28 (3381–3381)
+### family-conventions-checked-not-just-written-down:28 (3413–3413)
 
 Binding: Finding:  launcher-only: check18 no bare cmake/ctest/cpack command in workflow run and tracked non-test shell.
 
 > | **18.** No plain `cmake` / `ctest` / `cpack` at command position — in workflow `run:` bodies or in committed `*.sh` outside `tests/` | `MavericksShipyardConfig.cmake` refuses foreign or too-old cmakes on macOS; this finds the call in the PR instead of in the release. `tests/` is excluded because fixtures quote the command on purpose |
 
-### family-conventions-checked-not-just-written-down:64 (3510–3513)
+### family-conventions-checked-not-just-written-down:64 (3542–3545)
 
 Binding: Finding:  launcher-only: line checker ignores whole comments and bare parenthesis; real bare-subshell call is known false negative, not permission.
 
@@ -67,7 +67,7 @@ Binding: Finding:  launcher-only: line checker ignores whole comments and bare p
 >   `echo "not built (cmake --build <dir>)"` through, which was the only hit in three compliant files.
 >   The cost is that a real `(cmake -S . -B x)` subshell is missed too; see the false negatives below.
 
-### family-conventions-checked-not-just-written-down:65 (3514–3518)
+### family-conventions-checked-not-just-written-down:65 (3546–3550)
 
 Binding: Finding:  launcher-only: semicolon/&&/pipe/backtick forms are matched even quoted/heredoc, yielding false positives; reword as comment or declare scoped exception.
 
@@ -77,7 +77,7 @@ Binding: Finding:  launcher-only: semicolon/&&/pipe/backtick forms are matched e
 >   those from a real call needs a shell parser. Write such prose as a `#` comment, or declare a
 >   `shipyard-cmake-only:<path>` deviation with the reason.
 
-### family-conventions-checked-not-just-written-down:66 (3519–3524)
+### family-conventions-checked-not-just-written-down:66 (3551–3556)
 
 Binding: Finding:  launcher-only: bare subshell, path, variable and prefix-command forms are known misses; config refusal provides later protection, do not claim static coverage.
 
@@ -88,7 +88,7 @@ Binding: Finding:  launcher-only: bare subshell, path, variable and prefix-comma
 >   at configure time, where the config refuses the foreign cmake by name however it was spelled. The
 >   gate moves the common case earlier; it is not the only thing standing there.
 
-### new-project-checklist:17 (3815–3816)
+### new-project-checklist:17 (3876–3877)
 
 Binding: Finding:  launcher-only/no-cmake-user-registry: use shipyard cmake/ctest/cpack in workflows/build scripts and never read ~/.cmake/packages.
 

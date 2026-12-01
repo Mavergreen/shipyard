@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### cutting-a-release:2 (3697–3703)
+### cutting-a-release:2 (3729–3735)
 
 Binding: Finding:  cut-release-shared/release-run-lock: helper refuses queued/running release same ref, chooses workflow input true or plain, main/default ref override, waits and reports tag URL, failure names jobs or missing publish; --if-needed lets repo decide.
 
@@ -22,7 +22,7 @@ Binding: Finding:  cut-release-shared/release-run-lock: helper refuses queued/ru
 > the run fails, naming the failed jobs, and when a requested publish published nothing. `--if-needed`
 > dispatches plainly and lets the repo's own logic decide whether anything needs publishing.
 
-### cutting-a-release:3 (3705–3709)
+### cutting-a-release:3 (3737–3741)
 
 Binding: Finding:  cut-release-shared: use helper rather than manual dispatch due varying inputs/ref preservation; future force_publish plus reason is planned, not current.
 

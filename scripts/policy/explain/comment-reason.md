@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### comments-cite-a-reason-or-they-don-t-exist:7 (3240–3241)
+### comments-cite-a-reason-or-they-don-t-exist:7 (3272–3273)
 
 Binding: Finding:  comment-reason: surviving reason set platform/spec closed, only maintainer extends it.
 
 > **When a comment survives that question, it cites one of two reasons — the set is closed, and only
 > Amitai extends it:**
 
-### comments-cite-a-reason-or-they-don-t-exist:8 (3243–3247)
+### comments-cite-a-reason-or-they-don-t-exist:8 (3275–3279)
 
 Binding: Finding:  comment-reason: platform tag cites external platform/tool fact only, decision goes in test failure or separately cited spec, not fact tag.
 
@@ -27,14 +27,14 @@ Binding: Finding:  comment-reason: platform tag cites external platform/tool fac
 >   it belongs in a `fail()`/FAIL message, its own separately-cited `# spec:`, or nowhere. Packing "…and
 >   that's why we do X" onto the same line is exactly how a closed set drifts into a catch-all.
 
-### comments-cite-a-reason-or-they-don-t-exist:10 (3256–3257)
+### comments-cite-a-reason-or-they-don-t-exist:10 (3288–3289)
 
 Binding: Finding:  comment-reason: unknown tag fails and asks to propose new reason to maintainer, not invent tag.
 
 > An unrecognised tag fails the gate, and the failure says so directly: **propose a new reason to Amitai,
 > do not invent a tag.**
 
-### comments-cite-a-reason-or-they-don-t-exist:14 (3281–3292)
+### comments-cite-a-reason-or-they-don-t-exist:14 (3313–3324)
 
 Binding: Finding:  comment-reason/comment-exceptions: explicit paths or tracked sh/yml default, 0 clean 1 violations 2 unreadable named path; opt-in local comment-reasons, repo-wide reasoned comments deviation only, scoped form fails.
 
@@ -51,13 +51,13 @@ Binding: Finding:  comment-reason/comment-exceptions: explicit paths or tracked 
 > the deviation is repo-wide, takes no glob, and a scoped form (`- comments:vendor/* …`) fails the gate
 > rather than narrowing it.
 
-### family-conventions-checked-not-just-written-down:25 (3378–3378)
+### family-conventions-checked-not-just-written-down:25 (3410–3410)
 
 Binding: Finding:  comment-reason/comment-exceptions: check15 opt-in comment-reasons, platform/spec tags, repo-wide comments deviation.
 
 > | **15.** Every comment cites `# platform:` or `# spec:`, delegated to `check-comments.sh`; **opt-in**, only in a repo with its own `comment-reasons` file | See "Comments cite a reason", above, for the full rule. Three false claims that reached review — each confidently wrong, each living in a comment rather than in code — are the reason this check exists at all: a comment is the one artifact that stays wrong while every test passes. Opt-in so `@v1` reaching all fourteen consumers doesn't redden a repo that hasn't swept yet; a swept repo states one declared exception under `INGREDIENTS.md`'s `## Conformance deviations` (`- comments: <reason>`) |
 
-### new-project-checklist:3 (3756–3759)
+### new-project-checklist:3 (3817–3820)
 
 Binding: Finding:  comment-reason: new projects commit comment-reasons platform/spec from first commit, opt in gate rather than incur comment debt.
 

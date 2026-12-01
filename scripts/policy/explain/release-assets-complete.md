@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### publishing-a-release:8 (1537–1541)
+### publishing-a-release:8 (1552–1556)
 
 Binding: Finding: release-assets-complete/notes-required: artifact contains assets and nonempty RELEASE_NOTES.md; shared publisher regenerates SHA256SUMS and uses notes as release body.
 
@@ -20,7 +20,7 @@ Binding: Finding: release-assets-complete/notes-required: artifact contains asse
 >   shipped one on every release — including hand-tagged ones that had a committed notes file — and
 >   swift-runtime set no body at all, because that wiring was per-repo.
 
-### publishing-a-release:9 (1542–1547)
+### publishing-a-release:9 (1557–1562)
 
 Binding: Finding: release-assets-complete: assets:none only with reasoned release-assets deviation, keep notes checks, omit SHA256SUMS, refuse extra artifacts; default required fails no assets.
 
@@ -31,7 +31,7 @@ Binding: Finding: release-assets-complete: assets:none only with reasoned releas
 >   artifact with no assets still fails, because for every other product that is a broken build. Say
 >   so as a deviation in INGREDIENTS.md (`release-assets: none`, with its reason).
 
-### sparkle-updater:5 (2151–2168)
+### sparkle-updater:5 (2166–2183)
 
 Binding: Finding: updater-identity/feed/release-assets-complete: derive bundle id/app/agent/feed from registry, reject caller NAME/BUNDLE_ID/FEED_URL and staging overrides, expose derived caller variables, attach short.xml every updater release and reject appcast.xml; no updater means no feed and empty appcast.
 

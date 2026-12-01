@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:15 (2768–2777)
+### standalone-archive:15 (2793–2802)
 
 Binding: Finding:  standalone-text: scoped archive text/script exception warns for named self/dependency references only, never Mach-O loads/rpaths/names, symlink or excluded artifacts; reject bare/all-wildcard and unused across release.
 

@@ -10,20 +10,20 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:82 (3593–3593)
+### family-conventions-checked-not-just-written-down:82 (3625–3625)
 
 Binding: Finding:  intree-narrow: one entry per line; reason after # comment.
 
 > - One entry per line. Everything after `#` is a comment; the reason for the entry belongs there.
 
-### family-conventions-checked-not-just-written-down:84 (3596–3597)
+### family-conventions-checked-not-just-written-down:84 (3628–3629)
 
 Binding: Finding:  intree-narrow: trailing slash entry permits whole matching subtree.
 
 > - An entry ending in `/` is a **prefix** match. `dist/` exempts the entire subtree beneath it, and
 >   nothing written anywhere under it is ever reported.
 
-### family-conventions-checked-not-just-written-down:85 (3598–3601)
+### family-conventions-checked-not-just-written-down:85 (3630–3633)
 
 Binding: Finding:  intree-narrow: no trailing slash exact single path, existing directory without slash warns and does not permit contents.
 
@@ -32,13 +32,13 @@ Binding: Finding:  intree-narrow: no trailing slash exact single path, existing 
 >   written without its slash allows nothing at all. The script warns when an entry names a directory
 >   that exists on disk, for exactly this reason.
 
-### family-conventions-checked-not-just-written-down:86 (3602–3602)
+### family-conventions-checked-not-just-written-down:86 (3634–3634)
 
 Binding: Finding:  intree-narrow: absent allowlist permits nothing.
 
 > - A repo with no such file allows nothing, which is the right default.
 
-### family-conventions-checked-not-just-written-down:87 (3604–3609)
+### family-conventions-checked-not-just-written-down:87 (3636–3641)
 
 Binding: Finding:  intree-narrow: choose narrowest effective allowlist; subtree exemptions hide all later writes, including packaging outputs.
 

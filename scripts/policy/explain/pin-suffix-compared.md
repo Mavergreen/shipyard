@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:29 (679–692)
+### renovate-automerge:29 (685–698)
 
 Binding: Finding: EXAMPLE JSON illustrates custom manager and conditional exception, canonical :30–:33 and automerge-exception; sample patch-only automerge is not family default; inspect manager semantics rather than treating unrelated :20 ingredient tracking as duplicate.
 
@@ -29,7 +29,7 @@ Binding: Finding: EXAMPLE JSON illustrates custom manager and conditional except
 > ]
 > ```
 
-### renovate-automerge:33 (699–705)
+### renovate-automerge:33 (705–711)
 
 Binding: Finding:  pin-suffix-compared: custom versioning must compare -mavericks.N as build component; no silent default suffix coercion.
 
@@ -41,7 +41,7 @@ Binding: Finding:  pin-suffix-compared: custom versioning must compare -maverick
 >   manager was wired. The golang consumers (container-tools, tailscale) do this; `check-family-conventions.sh` fails a manager whose
 >   captured pin ends in `-mavericks.N` without it.
 
-### family-conventions-checked-not-just-written-down:18 (3371–3371)
+### family-conventions-checked-not-just-written-down:18 (3403–3403)
 
 Binding: Finding:  pin-suffix-compared: check13 captures mavericks suffix N in Renovate regex versioning.
 

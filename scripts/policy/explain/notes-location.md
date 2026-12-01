@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:31 (1757–1759)
+### release-notes:31 (1772–1774)
 
 Binding: Finding: notes-location/notes-generator-only: limits/install/usage belong in README, retired human-edit marker neither required nor written and body containing it refused.
 

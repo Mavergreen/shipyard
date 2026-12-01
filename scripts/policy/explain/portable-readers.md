@@ -19,19 +19,19 @@ Binding: Updater builds with clang22 on all three hosts; package tests use the p
 >   `plist`, `payload`), never `pkgutil`, `lsbom` or PlistBuddy, so they run on Linux too.
 >   The package test runs in full on Linux, uninstall included: export `STEVEDORE` (from `fetch_stevedore.sh`) and the pkg's postinstall and `$ROOT/usr/local/bin/mavergreen --root "$ROOT" uninstall SHORT` read the manifest with it.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:37 (237–237)
+### shipyard-consume-its-facilities-never-hand-roll-them:37 (242–242)
 
 Binding: Use pkg_read for all listed package operations across hosts; no native package readers or hand-rolled payload extraction in package tests.
 
 > | `pkg_read.sh` | a family `.pkg` read the same way on every host: `expand`, one component's `payload`, its `list` (the format of `lsbom -p fmug`), the manifest's `plist` keys, and `facts` (identifiers, versions, install-location, `hostArchitectures`, the OS floor, scripts) | `pkgutil`, `lsbom` or PlistBuddy in a package test, or a hand-rolled `gzip -dc Payload \| cpio` |
 
-### shipyard-consume-its-facilities-never-hand-roll-them:39 (239–239)
+### shipyard-consume-its-facilities-never-hand-roll-them:39 (244–244)
 
 Binding: Fetch pinned release package verified against its release SHA256SUMS, select registry-derived component identifier and extract freshly through portable pkg_read on 10.9/Linux.
 
 > | `fetch_product_pkg.sh` | one component of a pinned Mavergreen release's `.pkg` (`librecaulk.a` out of Recaulk's, say), verified against that release's `SHA256SUMS`, picked by the identifier the registry gives its short name, extracted afresh through `pkg_read.sh`; runs on 10.9 and Linux | `pkgutil --expand-full` (absent on 10.9), or a per-repo copy of this fetch |
 
-### shipyard-consume-its-facilities-never-hand-roll-them:40 (241–254)
+### shipyard-consume-its-facilities-never-hand-roll-them:40 (246–259)
 
 Binding: Portable stevedore seams use staged tree/args/shared epoch; builds export that epoch, no-Git/outside-repo callers set epoch/root. Root cache home, override isolation, pinned binary/network behavior and off-macOS Mach-O tool overrides stay explicit.
 
@@ -50,25 +50,25 @@ Binding: Portable stevedore seams use staged tree/args/shared epoch; builds expo
 > `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
 > `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
 
-### a-rust-product-builds-on-linux:7 (1208–1208)
+### a-rust-product-builds-on-linux:7 (1223–1223)
 
 Binding: Finding: portable-readers: use fetch_rust/fetch_product_pkg/pkg_read instead of pkgutil expansion on Linux.
 
 > | `pkgutil --expand` + `tar` of a toolchain pkg (`build/fetch-rust.sh`) | `fetch_rust.sh`, `fetch_product_pkg.sh`, `pkg_read.sh` |
 
-### a-rust-product-builds-on-linux:8 (1209–1209)
+### a-rust-product-builds-on-linux:8 (1224–1224)
 
 Binding: Finding: portable-readers: use stevedore plist or pkg_read plist in place of Mac plist tools on Linux.
 
 > | `plutil`, `PlistBuddy` | `stevedore plist get`, `pkg_read.sh plist` |
 
-### a-rust-product-builds-on-linux:9 (1210–1210)
+### a-rust-product-builds-on-linux:9 (1225–1225)
 
 Binding: Finding: cargo-env-targeted/portable-readers: clang22 llvm Mach-O tool overrides on Linux instead of native Mac binaries.
 
 > | `otool`, `lipo`, `nm`, `ar`, `strip`, `install_name_tool` | `$OTOOL`, `$LIPO`, `$NM`, `$AR`, `$STRIP`, `$INSTALL_NAME_TOOL` (clang22's `llvm-*`, which `cargo-env.sh` sets) |
 
-### a-rust-product-builds-on-linux:16 (1232–1235)
+### a-rust-product-builds-on-linux:16 (1247–1250)
 
 Binding: Finding: portable-readers: off Mac Mach-O readers default clang22 llvm tools, never GNU ar/nm; cargo-env-targeted: arm64 entry waits on aarch64 Rust stdlib.
 
@@ -77,7 +77,7 @@ Binding: Finding: portable-readers: off Mac Mach-O readers default clang22 llvm 
 > archives whose members share a name. `cargo-env.sh --arch arm64` is the arm64 entry point ("arm64 is
 > built on Linux", below); it waits on rust shipping the aarch64 standard library.
 
-### sparkle-updater:18 (2217–2223)
+### sparkle-updater:18 (2232–2238)
 
 Binding: Finding: signer-pinned/portable-readers: shared Sparkle fetch and signer from ed25519 pin verified SHA256SUMS, Linux tarball or other-host pkg via stevedore, fail missing Linux asset; trust verifier portable.
 
@@ -89,7 +89,7 @@ Binding: Finding: signer-pinned/portable-readers: shared Sparkle fetch and signe
 >   naming the asset. `assert_update_trusted.sh` reads pkgs with stevedore too, so the whole signing step,
 >   trust check included, runs on either host.
 
-### artifact-conformance-checked-at-package-time:3 (2559–2561)
+### artifact-conformance-checked-at-package-time:3 (2575–2577)
 
 Binding: Finding:  portable-readers: artifact facts/checker host-portable, LIPO/OTOOL/NM overrides off Mac/no-CLT, missing reader aborts naming it.
 
@@ -97,7 +97,7 @@ Binding: Finding:  portable-readers: artifact facts/checker host-portable, LIPO/
 > and `nm`). Off macOS, and on a 10.9 box without the Command Line Tools, export clang22's, and the
 > stream aborts naming whichever is missing:
 
-### artifact-conformance-checked-at-package-time:4 (2563–2568)
+### artifact-conformance-checked-at-package-time:4 (2579–2584)
 
 Binding: Finding: EXAMPLE shell facts/checker canonical artifact-conformance-checked-at-package-time:3; reader overrides pinned clang, pipeline requires completion contract later.
 
