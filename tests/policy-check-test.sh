@@ -48,4 +48,13 @@ printf '#!/bin/sh\nexit 0\n' > "$w/broken/scripts/policy/rules/checkout.sh"
 rc=0; sh "$w/broken/scripts/policy-check.sh" --root "$p" > "$w/crash" || rc=$?
 [ "$rc" = 2 ] || fail 'empty runner success must block'
 grep -q 'blocked' "$w/crash" || fail 'incomplete runner must give blocked evidence'
+printf '1\n' > "$p/VERSION"; git -C "$p" add VERSION
+sh "$here/scripts/policy/snapshot.sh" --root "$p" --write-export "$w/export-tracked"
+run 1 --root "$p" --export-manifest "$w/export-tracked"
+grep -q 'version-untracked: fail' "$w/out" || fail 'export hid tracked VERSION'
+git -C "$p" rm -q --cached VERSION; rm "$p/VERSION"
+printf 'work\n' > "$p/QUEUE.md"; git -C "$p" add QUEUE.md
+sh "$here/scripts/policy/snapshot.sh" --root "$p" --write-export "$w/export-private"
+run 1 --root "$p" --export-manifest "$w/export-private"
+grep -q 'working-files-private: fail' "$w/out" || fail 'export hid tracked queue'
 printf 'PASS: policy-check\n'

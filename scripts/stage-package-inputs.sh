@@ -21,6 +21,27 @@ while [ $# -gt 0 ]; do
       rc=0; sh "$SELF/validate-package-inputs.sh" "$source" || rc=$?
       [ "$rc" = 0 ] || exit "$rc"
       source="$(CDPATH='' cd "$source" && pwd -P)"
+      find "$source" -type l -print > "$w/links" || die 'cannot enumerate source links'
+      while IFS= read -r link; do
+        [ -L "$link" ] || die "unsupported link path: $link"
+        hops=0; current=$link
+        while [ -L "$current" ]; do
+          hops=$((hops+1)); [ "$hops" -le 40 ] || die "cyclic source link: $link"
+          readlink "$current" > "$w/target" || die "unreadable source link: $link"
+          [ "$(wc -l < "$w/target" | tr -d ' ')" = 1 ] || die "unsupported link target: $link"
+          IFS= read -r target < "$w/target"
+          case "$target" in ''|/*) die "non-relative source link: $link" ;; esac
+          proposed="${current%/*}/$target"
+          physical_parent="$(CDPATH='' cd "${proposed%/*}" && pwd -P)" || die "unresolved source link: $link"
+          case "$physical_parent/" in "$source/"*) ;; *) die "source link escapes input: $link" ;; esac
+          case "${proposed##*/}" in
+            .|..) physical_target="$(CDPATH='' cd "$proposed" && pwd -P)" || die "unresolved directory link: $link"
+              case "$physical_target/" in "$source/"*) ;; *) die "source link escapes input: $link" ;; esac
+              current=$physical_target ;;
+            *) current="$physical_parent/${proposed##*/}" ;;
+          esac
+        done
+      done < "$w/links"
       printf '%s\t%s\n' "$source" "$destination" >> "$w/copies"
       shift 3 ;;
     *) die "unknown option $1" ;;
