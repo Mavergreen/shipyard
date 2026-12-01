@@ -1,1 +1,1 @@
-Builds can now read APFS and HFS disk images on Linux without mounting them, so projects that consume upstream Mac installers can move their builds off macOS runners.
+You can now extract modern and older Mac disk images on Linux without mounting them or running their contents. Installers inside the images are preserved unchanged.
