@@ -73,4 +73,6 @@ printf '# Nested\n\n  ```sh\n  - example\n  ```\n' > "$w/nested.md"
 awk -f "$here/scripts/policy/source-units.awk" "$w/nested.md" > "$w/nested.units"
 printf 'nested:1\t1\t1\nnested:2\t3\t5\n' > "$w/nested.want"
 cmp -s "$w/nested.units" "$w/nested.want" || fail 'indented code fences must stay one complete source unit'
+printf 'schema\tshipyard-policy/v1\nresult\texample-rule\tpass\t.\tok\tfix\000hidden\nend\t1\n' > "$w/nul-stream"
+expect 2 sh "$F" validate "$w/nul-stream"
 printf 'PASS: policy-registry\n'

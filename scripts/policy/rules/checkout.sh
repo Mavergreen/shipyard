@@ -36,24 +36,47 @@ case "$id" in
       result fail .gitignore "$dir is not explicitly ignored" "add $dir/ to .gitignore"
     fi
   done
-  awk -F '\t' '$1=="subject" && $7=="tracked" {print $2}' "$SNAPSHOT" > "$w/tracked"
-  while IFS= read -r encoded; do
-    p="$(printf '%s' "$encoded" | sh "$SELF/format.sh" decode)"
-    case "$p" in .superpowers/*|docs/superpowers/*|.idea/*)
-      result fail "$p" 'private work is tracked' 'remove this working file from the index'; continue ;;
+  awk -F '\t' '
+    $1=="subject" && $7=="tracked" {
+      p=$2; base=p; sub(/^.*\//,"",base)
+      category="other"
+      if(p ~ /^([.]superpowers|docs\/superpowers|[.]idea)\//)category="private"
+      else if(tolower(base) ~ /^(backlog|queue|todo)([.](md|markdown|txt))?$/)category="queue"
+      else if($3=="file")category="source"
+      print category "\t" p
+    }' "$SNAPSHOT" > "$w/tracked"
+  : > "$w/sources0"
+  tab="$(printf '\t')"
+  while IFS="$tab" read -r category encoded; do
+    case "$encoded" in *%*) p="$(printf '%s' "$encoded" | sh "$SELF/format.sh" decode)" ;; *) p=$encoded ;; esac
+    case "$category" in
+      private) result fail "$p" 'private work is tracked' 'remove this working file from the index' ;;
+      queue) result fail "$p" 'tracked work queue' 'move work items into the ignored working queue' ;;
+      source)
+        [ -f "$ROOT/$p" ] && [ ! -L "$ROOT/$p" ] || exit 2
+        printf './%s\000' "$p" >> "$w/sources0" ;;
     esac
-    base=${p##*/}
-    if printf '%s\n' "$base" | grep -qiE '^(backlog|queue|todo)([.](md|markdown|txt))?$'; then
-      result fail "$p" 'tracked work queue' 'move work items into ignored .superpowers/QUEUE.md'; continue
-    fi
-    if [ -f "$ROOT/$p" ] && LC_ALL=C awk '
+  done < "$w/tracked"
+  : > "$w/possible-citations"
+  if [ -s "$w/sources0" ]; then
+    (cd "$ROOT" && xargs -0 sh -c '
+      rc=0
+      LC_ALL=C grep -IlE "(BACKLOG|QUEUE)([.]md)?( ?#[0-9]|[[:space:]]*$)" "$@" || rc=$?
+      case "$rc" in 0|1) exit 0 ;; *) exit 2 ;; esac
+    ' sh < "$w/sources0" > "$w/possible-citations") || exit 2
+  fi
+  while IFS= read -r file; do
+    p=${file#./}; rc=0
+    LC_ALL=C awk '
       held && /^[[:space:]]*#[0-9]/ {found=1}
       /(BACKLOG|QUEUE)([.]md)? ?#[0-9]/ {found=1}
       {held=/(BACKLOG|QUEUE)([.]md)?[[:space:]]*$/}
-      END {exit !found}' "$ROOT/$p"; then
-      result fail "$p" 'reference to an inaccessible queue entry' 'write the underlying reason in the tracked file'
-    fi
-  done < "$w/tracked"
+      END {exit !found}' "$ROOT/$p" || rc=$?
+    case "$rc" in
+      0) result fail "$p" 'reference to an inaccessible queue entry' 'write the underlying reason in the tracked file' ;;
+      1) ;; *) exit 2 ;;
+    esac
+  done < "$w/possible-citations"
   [ -s "$w/results" ] || result pass . 'working files are private' '-'
   ;;
  *) result blocked . 'unknown checkout rule' 'repair the trusted rule registry' ;;
