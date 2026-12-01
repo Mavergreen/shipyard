@@ -58,4 +58,12 @@ grep -q "ignored reference" "$w/stderr" || fail "must diagnose ignored reference
 run 0 --root "$r" --write-export "$w/fresh-export"
 run 2 --root "$r" --export-manifest "$w/fresh-export" --require omitted-file --out "$w/export-required"
 grep -q 'required reference' "$w/stderr" || fail 'export must check required membership'
+mkdir "$w/faults"
+printf '#!/bin/sh\nexit 0\n' > "$w/faults/shasum"; chmod +x "$w/faults/shasum"
+rc=0; PATH="$w/faults:$PATH" sh "$S" --root "$r" --out "$w/empty-hash" > /dev/null 2> "$w/stderr" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/empty-hash" ] || fail 'empty-success digest producer must block without output'
+rm "$w/faults/shasum"
+printf '#!/bin/sh\nexit 0\n' > "$w/faults/stat"; chmod +x "$w/faults/stat"
+rc=0; PATH="$w/faults:$PATH" sh "$S" --root "$r" --out "$w/empty-mode" > /dev/null 2> "$w/stderr" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/empty-mode" ] || fail 'empty-success mode producer must block without output'
 printf 'PASS: policy-snapshot\n'

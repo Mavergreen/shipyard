@@ -41,6 +41,10 @@ printf 'Reason: QUEUE.md\n#123\n' > "$p/reason.txt"; git -C "$p" add reason.txt
 run 1 --root "$p"
 grep -q 'working-files-private' "$w/out" || fail 'wrapped queue citation was missed'
 rm "$p/reason.txt"; git -C "$p" rm -q --cached reason.txt
+printf '%s %s\n' 'QUEUE.md' '#123' > "$w/outside-document"
+ln -s "$w/outside-document" "$p/linked-document"; git -C "$p" add linked-document
+run 0 --root "$p"
+git -C "$p" rm -q --cached linked-document; rm "$p/linked-document"
 mkdir -p "$w/broken/scripts"
 cp -R "$here/scripts/policy" "$w/broken/scripts/policy"
 cp "$C" "$w/broken/scripts/policy-check.sh"

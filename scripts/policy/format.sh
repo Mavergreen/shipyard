@@ -35,6 +35,10 @@ decode)
   ;;
 validate)
   [ $# = 2 ] && [ -r "$2" ] || { echo 'policy-format: needs a readable stream' >&2; exit 2; }
+  stream=$2; case "$stream" in /*) ;; *) stream="$PWD/$stream" ;; esac
+  filtered="$(mktemp "${TMPDIR:-/tmp}/policy-stream.XXXXXX")"; trap 'rm -f "$filtered"' EXIT
+  LC_ALL=C tr -d '\000' < "$stream" > "$filtered" || exit 2
+  cmp -s "$stream" "$filtered" || { echo 'policy-format: NUL bytes or unreadable stream' >&2; exit 2; }
   LC_ALL=C awk -F '\t' '
     function fail(s) { print "policy-format: " FNR ": " s > "/dev/stderr"; bad=1 }
     function field(s, t) { t=s; gsub(/%25|%09|%0A|%0D/, "", t); return t !~ /%|[\r\001-\010\013\014\016-\037]/ }
@@ -54,7 +58,7 @@ validate)
       else fail("unknown record " $1)
     }
     END { if(NR==0 || !done) fail("missing completion"); exit bad ? 2 : 0 }
-  ' "$2"
+  ' "$filtered"
   ;;
 *) echo 'usage: format.sh encode|decode|validate FILE' >&2; exit 2 ;;
 esac
