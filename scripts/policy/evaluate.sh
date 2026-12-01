@@ -12,6 +12,13 @@ done
 [ "$TIER" = checkout ] || { echo "policy-evaluate: $TIER tier not implemented; later proof is required" >&2; exit 2; }
 [ -n "$REPORT" ] && [ -r "$SNAPSHOT" ] || exit 2
 sh "$SELF/format.sh" validate "$SNAPSHOT" || exit 2
+awk -F '\t' '
+  $1=="subject" {subjects++; if($7 !~ /^(tracked|candidate)$/)bad=1; next}
+  $1=="identity" {if($2=="mode") {modes++; if($3 !~ /^(git|export)$/)bad=1}; next}
+  $1=="schema" || $1=="end" || $1=="index-diff" {next}
+  {bad=1}
+  END {exit (bad || !subjects || modes!=1) ? 2 : 0}
+' "$SNAPSHOT" || { echo 'policy-evaluate: source subjects, known provenance and one source mode are required' >&2; exit 2; }
 sh "$SELF/registry.sh" validate > /dev/null || exit 2
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-evaluate.XXXXXX")"
 trap 'st=$?; rm -rf "$w"; [ -z "$pending" ] || rm -f "$pending"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
