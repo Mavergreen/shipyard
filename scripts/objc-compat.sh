@@ -4,7 +4,7 @@
 #                         [--build-evidence FILE [--source-root DIR] [--crate-sources DIR] [--sdk-root DIR]
 #                         [--link-map FILE [--object-dir DIR]...]]
 #                         [--provider-prefix DIR [--source-receipt FILE]] [--mode inventory|strict] [--exceptions FILE]
-#                         [--root-kind tree|volume]
+#                         [--root-kind tree|volume] [--dsym DSYM]
 #          Runs `drydock-objc analyze` from the pinned Drydock release (components/drydock, through
 #          scripts/fetch_drydock.sh) with these arguments, and exits with its status. The analyzer is Drydock's,
 #          and its README and drydock-objc's header say what it does: it classifies every Objective-C message send
@@ -20,14 +20,15 @@
 #          default) reports what was measured; strict also fails on any unsupported or unresolved finding but
 #          one a reviewed objc-api record listed in --exceptions names exactly (scripts/assert_binary_compatible.sh
 #          writes the list). --root-kind volume says SHIPPED_ROOT is a staged volume as installed at /, not a tree
-#          (default tree). The report's analyzer id names the Drydock release and its analyzer source.
+#          (default tree). --dsym is the artifact's dSYM, through which the analyzer resolves inlined sends.
+#          The report's analyzer id names the Drydock release and its analyzer source.
 #          Nothing is executed: the artifact is read, never run or loaded.
 #          Exit 0 measured (strict: and no blocking finding), 1 strict with a blocking finding,
 #          2 usage, 4 cannot measure (including a Drydock that could not be fetched).
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
-usage() { echo "usage: objc-compat.sh --artifact FILE --root SHIPPED_ROOT --references REF_DIR --report NEW_FILE [--build-evidence FILE [--source-root DIR] [--crate-sources DIR] [--sdk-root DIR] [--link-map FILE [--object-dir DIR]...]] [--provider-prefix DIR [--source-receipt FILE]] [--mode inventory|strict] [--exceptions FILE] [--root-kind tree|volume]" >&2; exit 2; }
+usage() { echo "usage: objc-compat.sh --artifact FILE --root SHIPPED_ROOT --references REF_DIR --report NEW_FILE [--build-evidence FILE [--source-root DIR] [--crate-sources DIR] [--sdk-root DIR] [--link-map FILE [--object-dir DIR]...]] [--provider-prefix DIR [--source-receipt FILE]] [--mode inventory|strict] [--exceptions FILE] [--root-kind tree|volume] [--dsym DSYM]" >&2; exit 2; }
 n=$#
 [ "$n" -ge 8 ] || usage
 i=0
@@ -37,7 +38,7 @@ for a in "$@"; do
   if [ $((i % 2)) = 1 ]; then
     case "$a" in
       --artifact|--root|--references|--report|--build-evidence|--mode|--provider-prefix|--source-receipt|--exceptions) ;;
-      --source-root|--crate-sources|--sdk-root|--root-kind|--link-map|--object-dir) ;;
+      --source-root|--crate-sources|--sdk-root|--root-kind|--link-map|--object-dir|--dsym) ;;
       *) usage ;;
     esac
   fi

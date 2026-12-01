@@ -53,6 +53,10 @@ wrap objc-compat.sh 0 --artifact "$A" --root /r --references /refs --report /rep
   --link-map '/m m' --object-dir /o1 --object-dir '/o 2' &&
   pass 'objc-compat.sh passes --link-map and every --object-dir to drydock-objc analyze' ||
   fail "objc-compat.sh with --link-map and --object-dir: exit $rc, argv $(cat "$T/argv" 2>/dev/null)"
+wrap objc-compat.sh 0 --artifact "$A" --root /r --references /refs --report /rep --dsym '/d s.dSYM' --mode strict
+[ "$rc" = 0 ] && argv_is analyze --artifact "$A" --root /r --references /refs --report /rep --dsym '/d s.dSYM' --mode strict &&
+  pass 'objc-compat.sh passes --dsym to drydock-objc analyze' ||
+  fail "objc-compat.sh with --dsym: exit $rc, argv $(cat "$T/argv" 2>/dev/null)"
 wrap objc-compat.sh 0 --artifact "$A" --root /r
 [ "$rc" = 2 ] && [ ! -e "$T/argv" ] && pass 'objc-compat.sh refuses a short call' || fail "objc-compat.sh short: exit $rc"
 
@@ -110,12 +114,16 @@ done
 wrap objc-resolve.sh 0 --artifact "$A" --reviewed /rev --output /o
 [ "$rc" = 0 ] && argv_is resolve --artifact "$A" --reviewed /rev --output /o &&
   pass 'objc-resolve.sh runs drydock-objc resolve with its arguments' || fail "objc-resolve.sh: exit $rc, argv $(cat "$T/argv" 2>/dev/null)"
+wrap objc-resolve.sh 0 --artifact "$A" --reviewed /rev --dsym '/d s.dSYM' --output /o
+[ "$rc" = 0 ] && argv_is resolve --artifact "$A" --reviewed /rev --dsym '/d s.dSYM' --output /o &&
+  pass 'objc-resolve.sh passes --dsym to drydock-objc resolve' || fail "objc-resolve.sh with --dsym: exit $rc, argv $(cat "$T/argv" 2>/dev/null)"
 for want in 2 4; do
   wrap objc-resolve.sh "$want" --output /o --artifact "$A" --reviewed /rev
   [ "$rc" = "$want" ] && pass "objc-resolve.sh exits $want when drydock-objc does" || fail "objc-resolve.sh: exit $rc, want $want"
 done
 for bad in '--artifact /a --reviewed /rev' '--artifact /a --reviewed /rev --report /o' '--artifact /a --artifact /b --output /o' \
-           '--artifact /a --reviewed /rev --output /o --mode strict'; do
+           '--artifact /a --reviewed /rev --output /o --mode strict' '--artifact /a --reviewed /rev --output /o --dsym' \
+           '--artifact /a --reviewed /rev --output /o --dsym /d --dsym /e' '--artifact /a --reviewed /rev --dsym /d'; do
   # shellcheck disable=SC2086
   wrap objc-resolve.sh 0 $bad
   [ "$rc" = 2 ] && [ ! -e "$T/argv" ] && pass "objc-resolve.sh refuses '$bad'" || fail "objc-resolve.sh '$bad': exit $rc"

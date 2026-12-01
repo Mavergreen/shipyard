@@ -1,0 +1,1 @@
+The Objective-C compatibility check accepts a product's dSYM (--dsym), so Drydock 0.10.0 and later can follow inlined code when it judges a binary.
