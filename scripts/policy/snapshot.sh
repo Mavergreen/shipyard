@@ -73,7 +73,7 @@ if [ -n "$IMPORT" ]; then
     esac
     p="$(decode "$ep")" || die 'invalid path encoding'
     valid_path "$p" || die "unsafe export path: $p"
-    if grep -qxF "$ep" "$w/seen"; then die "duplicate export path: $p"; fi
+    if grep -qxF -e "$ep" "$w/seen"; then die "duplicate export path: $p"; fi
     printf '%s\n' "$ep" >> "$w/seen"
     inspect "$p"
     [ "$kind" = "$ek" ] && [ "$mode" = "$em" ] && [ "$digest" = "$eh" ] && [ "$(encode "$target")" = "$et" ] || die "export changed: $p"
@@ -110,6 +110,15 @@ else
     printf 'index-diff\t%s\tworktree differs from index\n' "$ep" >> "$w/result"
     count=$((count+1))
   done < "$w/changed"
+fi
+if [ -n "$IMPORT" ]; then
+  printf '%s' "$REQUIRED" > "$w/required"
+  while IFS= read -r required; do
+    [ -n "$required" ] || continue
+    valid_path "$required" || die "unsafe required reference: $required"
+    encoded_required="$(encode "$required")"
+    grep -qxF -e "$encoded_required" "$w/seen" || die "required reference absent from export: $required"
+  done < "$w/required"
 fi
 [ "$count" -gt 0 ] || die 'no source subjects examined'
 source_mode=git; [ -z "$IMPORT" ] || source_mode=export
