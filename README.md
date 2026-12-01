@@ -385,3 +385,19 @@ An absent or empty destination is accepted; populated directories and symlinks a
 with unresolved partitions, multiple APFS volumes, unsupported filesystems or reader warnings fail
 without publishing a partial tree. `fetch_7zz.sh` takes no arguments and prints the verified reader's
 absolute path; `SEVENZIP_CACHE` changes its cache directory.
+
+`scripts/set_install_floor.sh` accepts optional Installer conclusion metadata for the primary component:
+`--on-conclusion none|None|RequireRestart|RecommendRestart|RequireLogout` (default `none`) and
+`--on-conclusion-script FILE`. Base and additional components keep their existing defaults.
+The file supplies a JavaScript function body, wrapped as `mavergreenOnConclusion()`; use ES5 for 10.9.
+The helper enables `require-scripts` and escapes XML characters while preserving the decoded body.
+Missing, empty or unreadable files are refused before producing an archive. Without the options,
+the generated Distribution remains unchanged.
+
+Apple documents `onConclusionScript` as overriding the static action in Installer's GUI, available
+since 10.7. A body must catch errors and return its own conservative action if needed; the static
+attribute is not a callback-error fallback. On native 10.9, the read-only command
+`installer -query RestartAction -pkg FILE` reports only the static action, even when a script returns
+the opposite value. That query proves static metadata parsing, not callback execution or live
+activation. GUI scripting semantics are documented in Apple's
+[Distribution XML reference](https://developer.apple.com/library/archive/documentation/DeveloperTools/Reference/DistributionDefinitionRef/Chapters/Distribution_XML_Ref.html).

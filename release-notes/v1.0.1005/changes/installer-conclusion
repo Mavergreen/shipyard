@@ -1,0 +1,1 @@
+Product packages can now set Installer restart/logout metadata and supply a conditional GUI completion action, while existing package defaults stay unchanged. Mavericks' command-line restart query reports only the static action.

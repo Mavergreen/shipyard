@@ -3,8 +3,20 @@
 #   usage: set_install_floor.sh --identifier ID --title T --component COMP.pkg [--component PART.pkg]...
 #            --out OUT.pkg
 #            [--resources DIR] [--welcome FILE] [--license FILE] [--conclusion FILE]
+#            [--on-conclusion ACTION] [--on-conclusion-script FILE]
 #            [--require-scripts] [--host-arch x86_64] [--min-os 10.9.5] [--base-version V]
 #          FILE for --welcome, --license and --conclusion names a file inside --resources.
+#          --on-conclusion sets only the primary component: none (legacy default), None,
+#          RequireRestart, RecommendRestart or RequireLogout. --on-conclusion-script reads a
+#          nonempty readable regular file of JavaScript function BODY, embeds it in
+#          mavergreenOnConclusion(), and enables require-scripts. That function must return an
+#          Apple conclusion string (canonical None, RequireRestart, RecommendRestart or RequireLogout).
+#          Apple documents GUI evaluation instead of the static action; static is not an error
+#          fallback. The body must catch errors and return its own conservative value when needed.
+#          Native 10.9 installer -query RestartAction reads only static metadata, not this callback.
+#          A missing/empty/unreadable body is a usage error before any output. The body is escaped
+#          as XML text (including literal ]]>), preserving the decoded JavaScript.
+#          Without these options the Distribution is unchanged; base/part actions stay none.
 #          Wraps a flat component pkg into a distributable product archive that enforces a hard OS
 #          install floor (default MAVERICKS_MIN_OS, the single source of truth for "the Mavericks
 #          install floor" across the family) via a Distribution -- a bare component
@@ -30,10 +42,11 @@ set -eu
 MIN_OS="${MAVERICKS_MIN_OS:-10.9.5}"
 ID=""; TITLE=""; COMPONENT=""; PARTS=""; OUT=""; RES=""; WELCOME=""; LICENSE=""; CONCLUSION=""
 REQSCRIPTS="false"; HOSTARCH=""; BASEVER=""
+ON_CONCLUSION="none"; ON_CONCLUSION_SCRIPT=""; HAS_CONCLUSION_SCRIPT=false
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --identifier|--title|--component|--out|--resources|--welcome|--license|--conclusion|--host-arch|--min-os|--base-version)
+    --identifier|--title|--component|--out|--resources|--welcome|--license|--conclusion|--host-arch|--min-os|--base-version|--on-conclusion|--on-conclusion-script)
       [ $# -ge 2 ] || { echo "productbuild_floor: $1 needs a value" >&2; exit 2; } ;;
   esac
   case "$1" in
@@ -46,6 +59,8 @@ while [ $# -gt 0 ]; do
     --welcome) WELCOME="$2"; shift 2;;
     --license) LICENSE="$2"; shift 2;;
     --conclusion) CONCLUSION="$2"; shift 2;;
+    --on-conclusion) ON_CONCLUSION="$2"; shift 2;;
+    --on-conclusion-script) ON_CONCLUSION_SCRIPT="$2"; HAS_CONCLUSION_SCRIPT=true; shift 2;;
     --require-scripts) REQSCRIPTS="true"; shift;;
     --host-arch) HOSTARCH="$2"; shift 2;;
     --min-os) MIN_OS="$2"; shift 2;;
@@ -53,6 +68,15 @@ while [ $# -gt 0 ]; do
     *) echo "productbuild_floor: unknown arg: $1" >&2; exit 2;;
   esac
 done
+case "$ON_CONCLUSION" in
+  none|None|RequireRestart|RecommendRestart|RequireLogout) ;;
+  *) echo "productbuild_floor: invalid --on-conclusion action: $ON_CONCLUSION" >&2; exit 2;;
+esac
+if [ "$HAS_CONCLUSION_SCRIPT" = true ]; then
+  [ -f "$ON_CONCLUSION_SCRIPT" ] && [ -r "$ON_CONCLUSION_SCRIPT" ] && [ -s "$ON_CONCLUSION_SCRIPT" ] \
+    || { echo "productbuild_floor: --on-conclusion-script needs a nonempty readable regular file: $ON_CONCLUSION_SCRIPT" >&2; exit 2; }
+  REQSCRIPTS=true
+fi
 [ -n "$ID" ] && [ -n "$TITLE" ] && [ -n "$COMPONENT" ] && [ -n "$OUT" ] \
   || { echo "productbuild_floor: need --identifier --title --component --out" >&2; exit 2; }
 [ "$ID" != dev.mavergreen.base ] \
@@ -151,8 +175,17 @@ _opts="customize=\"never\" require-scripts=\"$REQSCRIPTS\""
   echo '    <choice id="dev.mavergreen.base" visible="false"><pkg-ref id="dev.mavergreen.base"/></choice>'
   echo "    <choice id=\"$ID\" visible=\"false\"><pkg-ref id=\"$ID\"/></choice>"
   printf '%s' "$PART_LINES" | while read -r _pid _pb; do echo "    <choice id=\"$_pid\" visible=\"false\"><pkg-ref id=\"$_pid\"/></choice>"; done
+  if [ "$HAS_CONCLUSION_SCRIPT" = true ]; then
+    printf '    <script>\nfunction mavergreenOnConclusion() {\n'
+    # platform: pinned stevedore rejects CDATA; Apple permits escaped script text. awk prints a final
+    #           newline even for an unterminated input line, so // cannot consume the wrapper brace.
+    LC_ALL=C awk '{ gsub(/&/, "\\&amp;"); gsub(/</, "\\&lt;"); gsub(/>/, "\\&gt;"); print }' < "$ON_CONCLUSION_SCRIPT" || exit 1
+    printf '}\n</script>\n'
+  fi
   echo '    <pkg-ref id="dev.mavergreen.base" version="0" onConclusion="none">mavergreen-base.pkg</pkg-ref>'
-  echo "    <pkg-ref id=\"$ID\" version=\"0\" onConclusion=\"none\">$COMP_BASE</pkg-ref>"
+  _on_script=""
+  [ "$HAS_CONCLUSION_SCRIPT" = false ] || _on_script=' onConclusionScript="mavergreenOnConclusion()"'
+  echo "    <pkg-ref id=\"$ID\" version=\"0\" onConclusion=\"$ON_CONCLUSION\"$_on_script>$COMP_BASE</pkg-ref>"
   printf '%s' "$PART_LINES" | while read -r _pid _pb; do echo "    <pkg-ref id=\"$_pid\" version=\"0\" onConclusion=\"none\">$_pb</pkg-ref>"; done
   echo '</installer-gui-script>'
 } > "$DIST"

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<installer-gui-script minSpecVersion="1">
+    <title>Conclusion</title>
+    <allowed-os-versions>
+        <os-version min="10.9.5"/>
+    </allowed-os-versions>
+    <options customize="never" require-scripts="false"/>
+    <choices-outline>
+        <line choice="default">
+            <line choice="dev.mavergreen.base"/>
+            <line choice="dev.mavergreen.conclusion"/>
+        </line>
+    </choices-outline>
+    <choice id="default"/>
+    <choice id="dev.mavergreen.base" visible="false">
+        <pkg-ref id="dev.mavergreen.base"/>
+    </choice>
+    <choice id="dev.mavergreen.conclusion" visible="false">
+        <pkg-ref id="dev.mavergreen.conclusion"/>
+    </choice>
+    <pkg-ref id="dev.mavergreen.base" version="1.0.9" onConclusion="none" installKBytes="30" updateKBytes="0">#mavergreen-base.pkg</pkg-ref>
+    <pkg-ref id="dev.mavergreen.conclusion" version="1.0" onConclusion="none" installKBytes="3" updateKBytes="0">#main.pkg</pkg-ref>
+    <pkg-ref id="dev.mavergreen.base">
+        <bundle-version/>
+    </pkg-ref>
+    <pkg-ref id="dev.mavergreen.conclusion">
+        <bundle-version/>
+    </pkg-ref>
+</installer-gui-script>
