@@ -55,6 +55,7 @@ mkfixture() {  # $1 = dir: a shipyard prefix and an app that pass every other ch
     printf '#!/bin/sh\n' > "$1/sp/bin/shipyard-$c"; chmod +x "$1/sp/bin/shipyard-$c"
     ln -s "shipyard-$c" "$1/sp/bin/$c"
   done
+  printf '#!/bin/sh\nexit 0\n' > "$1/sp/bin/shipyard-check"; chmod +x "$1/sp/bin/shipyard-check"
   : > "$1/sp/share/cmake/MavericksShipyard/MavericksShipyardConfig.cmake"
   presets "$1" /usr/local/mavergreen/shipyard
   : > "$1/notadir"
@@ -109,3 +110,10 @@ printf '%s\n' "$err" | grep -q 'mavericks-presets.json' \
   || { echo "FAIL: a --shipyard-prefix with no mavericks-presets.json must be refused, naming it; got '$err'"; exit 1; }
 
 echo "PASS: shipyard-package-pkg"
+
+mkfixture "$w/no-check"; rm "$w/no-check/sp/bin/shipyard-check"; run_pkg "$w/no-check"
+printf '%s\n' "$err" | grep -q 'bin/shipyard-check' || { echo 'FAIL: package must require the shipped policy launcher'; exit 1; }
+mkfixture "$w/dirty-prefix"; printf 'sidecar\n' > "$w/dirty-prefix/sp/._payload"; run_pkg "$w/dirty-prefix"
+printf '%s\n' "$err" | grep -q AppleDouble || { echo 'FAIL: dirty original prefix must be refused'; exit 1; }
+[ -f "$w/dirty-prefix/sp/._payload" ] || { echo 'FAIL: original contamination was stripped'; exit 1; }
+echo 'PASS: policy launcher shipping and original-input refusal'

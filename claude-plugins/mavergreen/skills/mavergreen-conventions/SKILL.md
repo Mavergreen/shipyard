@@ -3997,3 +3997,12 @@ it here.** A silently dropped increment is how the family drifted in the first p
   your push just made them differ. Nothing is published and no tag is left; re-dispatch from the new
   `main`. (openssh 9.9p2-mavericks.4, 2026-09-11: re-running the failed job fails the same way.)
 - Vendoring shipyard or pinning its action to a SHA → consume `@v1` via the install action.
+
+## Executable convention discovery
+
+`shipyard-check --root .` (source: `sh scripts/policy-check.sh --root .`) exposes
+the executable checkout slice. `--list` reports implemented and deferred contracts;
+`--explain RULE` gives rationale. README's Executable conventions entry documents
+inputs, compatibility decisions and original-input staging. Keep the existing
+gates until their replacements are implemented and adopted; the inventory alone
+does not enforce a contract.

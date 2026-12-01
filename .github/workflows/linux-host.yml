@@ -28,6 +28,9 @@ jobs:
       - name: Record the pre-build tree
         run: sh scripts/assert-tree-clean.sh --record
 
+      - name: Shared policy fixture corpus
+        run: sh tests/policy-parity-test.sh
+
       - name: Host-agnostic suites, strictly
         run: sh scripts/run-repo-tests.sh --strict-host
 

@@ -1,0 +1,39 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy-check.sh -- one semantic corpus for Linux, 10.9 and modern macOS.
+set -eu
+root="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)"
+. "$root/tests/lib/policy_fixture.sh"
+w="$(mktemp -d "${TMPDIR:-/tmp}/policy-parity.XXXXXX")"; trap 'rm -rf "$w"' EXIT
+r="$w/repo"; policy_fixture "$r"
+fail() { printf 'FAIL: policy-parity: %s\n' "$*" >&2; exit 1; }
+run_case() {
+ name=$1; want=$2
+ rc=0; sh "$root/scripts/policy-check.sh" --root "$r" --format records > "$w/$name" || rc=$?
+ [ "$rc" = "$want" ] || fail "$name exit $rc, want $want"
+ sh "$root/scripts/policy/format.sh" validate "$w/$name" || fail "$name incomplete"
+ awk -F '\t' -v c="$name" '$1=="result" {print c "\t" $2 "\t" $3}' "$w/$name" | LC_ALL=C sort >> "$w/observed"
+}
+: > "$w/observed"
+run_case clean 0
+printf '1.0\n' > "$r/VERSION"; git -C "$r" add VERSION
+run_case tracked-version 1
+git -C "$r" rm -q --cached VERSION; rm "$r/VERSION"
+mkdir -p "$r/.superpowers"; printf 'private\n' > "$r/.superpowers/QUEUE.md"; git -C "$r" add -f .superpowers/QUEUE.md
+run_case tracked-work 1
+cat > "$w/expected" <<'DATA'
+clean	ingredients-present	pass
+clean	local-compat-decision	pass
+clean	version-untracked	pass
+clean	working-files-private	pass
+tracked-version	ingredients-present	pass
+tracked-version	local-compat-decision	pass
+tracked-version	version-untracked	fail
+tracked-version	working-files-private	pass
+tracked-work	ingredients-present	pass
+tracked-work	local-compat-decision	pass
+tracked-work	version-untracked	pass
+tracked-work	working-files-private	fail
+DATA
+cmp -s "$w/expected" "$w/observed" || { cat "$w/observed"; fail 'host changed semantic verdicts'; }
+printf 'PASS: policy-parity (three complete semantic cases)\n'

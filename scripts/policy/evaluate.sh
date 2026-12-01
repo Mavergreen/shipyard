@@ -42,7 +42,9 @@ awk -F '\t' '$1=="result" {n[$3]++} END {printf "%d %d %d %d %d\n", n["pass"],n[
 read -r pass fail exempt blocked na < "$w/counts"
 [ "$fail" = 0 ] || status=1
 [ "$blocked" = 0 ] || status=2
-policy_version=dev
+shasum -a 256 "$SELF/registry.tsv" > "$w/policy-hash" || exit 2
+read -r registry_hash rest < "$w/policy-hash"
+policy_version="dev-$registry_hash"
 [ ! -f "$SELF/version" ] || IFS= read -r policy_version < "$SELF/version"
 subjects="$(awk -F '\t' '$1=="subject" {n++} END {print n+0}' "$SNAPSHOT")"
 printf 'summary\t%s\tcheckout\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$policy_version" "$subjects" "$pass" "$fail" "$exempt" "$blocked" "$na" "$deferred" >> "$w/report"

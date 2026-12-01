@@ -148,6 +148,13 @@ install(CODE "${_msc_presets_code}")
 # Scripts keep their executable bit (they are run via `sh` but stay +x for direct use).
 # scripts/ carries the Sparkle fetch scripts + native signer/keygen sources too.
 install(DIRECTORY scripts DESTINATION "${_dest}" USE_SOURCE_PERMISSIONS)
+# spec: tests/policy-installed-test.sh -- a standalone component verifies the installed fast checker without build-tool downloads.
+install(PROGRAMS scripts/shipyard-check-launcher.sh DESTINATION bin RENAME shipyard-check COMPONENT policy)
+install(PROGRAMS scripts/policy-check.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
+install(DIRECTORY scripts/policy DESTINATION "${_dest}/scripts" USE_SOURCE_PERMISSIONS COMPONENT policy)
+configure_file(scripts/policy/version.in "${CMAKE_CURRENT_BINARY_DIR}/policy-version" @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/policy-version" DESTINATION "${_dest}/scripts/policy" RENAME version COMPONENT policy)
+
 # spec: scripts/objc-reference-dir.sh header -- the guard's strict Objective-C analyzer is the pinned Drydock's
 #       drydock-objc, which the objc-*.sh wrappers fetch on first use (scripts/fetch_drydock.sh components/drydock),
 #       and an install stages that release's reference set beside the scripts, as reference/objc, so an installed

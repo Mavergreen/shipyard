@@ -385,3 +385,34 @@ An absent or empty destination is accepted; populated directories and symlinks a
 with unresolved partitions, multiple APFS volumes, unsupported filesystems or reader warnings fail
 without publishing a partial tree. `fetch_7zz.sh` takes no arguments and prints the verified reader's
 absolute path; `SEVENZIP_CACHE` changes its cache directory.
+
+### Executable conventions
+
+Run `shipyard-check --root .` after installing shipyard, or
+`sh scripts/policy-check.sh --root .` from this checkout. `--list` shows each
+contract's migration state; `--explain RULE` reads its rationale. The current
+checkout slice checks ingredient presence, untracked VERSION, private working
+files, and scoped compatibility decisions. Other contracts are explicitly
+deferred; continue running the existing family gate and test suites.
+
+The checkout command needs POSIX shell, Git (or a verified snapshot export),
+standard host tools and SHA-256, with no credentials or build. `--kind product`
+checks a product even when its marker files are missing; `--kind non-product`
+explicitly classifies another repository. Unknown classification blocks. Artifact,
+runtime and remote checks remain separate pending tiers requiring built inputs,
+target evidence and Fleet's authenticated observations respectively.
+
+Local compatibility changes use `compatibility-decisions.tsv`: eight tab-separated
+fields, `subject`, `sha256`, `kind`, `reason`, `evidence`, `revisit`, `destination`,
+`exit-task`. Fields use the policy percent codec for percent/tab/newline/CR.
+Kinds are `product-specific`, `shared`, and `temporary-local`; temporary
+changes require a destination and exit task. Evidence names an existing source
+file. These checks establish scope and evidence presence; they do not certify a
+technical argument or a live upstream task. See `--explain local-compat-decision`.
+
+Package original build outputs with
+`sh scripts/stage-package-inputs.sh --out NEW_ROOT --copy ORIGINAL_DIR REL_DEST`.
+Repeat `--copy` for multiple inputs. The helper refuses AppleDouble contamination
+before copying, preserves originals, validates the staged result and publishes a
+complete new root. `sh tests/policy-parity-test.sh` runs the same fast semantic
+fixtures used in Linux CI and the Mavericks/modern macOS maintainer lists.

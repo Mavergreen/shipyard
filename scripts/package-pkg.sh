@@ -5,7 +5,7 @@
 #          Packages shipyard as ONE prefix -- /usr/local/mavergreen/shipyard holding shipyard itself
 #          (share/cmake/MavericksShipyard), the launchers bin/shipyard-{cmake,ctest,cpack} into the
 #          cmake product, and bin/{cmake,ctest,cpack} linked to them -- plus one universal updater and
-#          the dev.mavergreen.base component. The mavergreen helper exports the three shipyard-* names
+#          the dev.mavergreen.base component. The mavergreen helper exports the four shipyard-* names
 #          into /usr/local/mavergreen/bin, never the bare cmake/ctest/cpack; nothing is installed into
 #          /usr/local/bin. The install scripts come from stage_product.sh, and its preinstall refuses
 #          a box without the cmake product at components/cmake/version. The updater is a stopgap
@@ -67,7 +67,6 @@ require_only() {  # $1 = flag  $2 = dir  $3 = allowed top-level names, space-sep
     _b="$(basename "$_e")"
     case "$_b" in
       .|..) continue ;;
-      ._*) continue ;;                              # stripped from the stage below, so it never ships
     esac
     _ok=no
     for _a in $_allowed; do
@@ -87,8 +86,13 @@ require_only() {  # $1 = flag  $2 = dir  $3 = allowed top-level names, space-sep
 # spec: 2026-09-11 decision 1 -- the prefix BECOMES the product prefix verbatim, so the enumeration of
 #       the payload is a gate rather than a description: a stray shipyard-cmake-tree.tar.gz once
 #       shipped a copy of the whole payload inside the payload, and nothing complained.
+if [ -n "$TREE" ]; then
+  sh "$SELF/validate-package-inputs.sh" "$SPREFIX" || exit $?
+else
+  sh "$SELF/validate-package-inputs.sh" "$SPREFIX" "$APP" || exit $?
+fi
 require_only --shipyard-prefix "$SPREFIX" "bin share"
-require_only --shipyard-prefix "$SPREFIX/bin" "cmake ctest cpack shipyard-cmake shipyard-ctest shipyard-cpack"
+require_only --shipyard-prefix "$SPREFIX/bin" "cmake ctest cpack shipyard-cmake shipyard-ctest shipyard-cpack shipyard-check"
 # spec: 2026-10-09 C4 -- the compatibility links keep a build directory configured before the cmake
 #       product regenerating, so each must name its launcher.
 for c in cmake ctest cpack; do
@@ -97,6 +101,8 @@ for c in cmake ctest cpack; do
   [ -L "$SPREFIX/bin/$c" ] && [ "$(readlink "$SPREFIX/bin/$c")" = "shipyard-$c" ] \
     || { echo "package-pkg: --shipyard-prefix bin/$c must be a link to shipyard-$c: $SPREFIX" >&2; exit 1; }
 done
+[ -x "$SPREFIX/bin/shipyard-check" ] && [ ! -L "$SPREFIX/bin/shipyard-check" ] \
+  || { echo "package-pkg: --shipyard-prefix has no launcher bin/shipyard-check: $SPREFIX" >&2; exit 1; }
 # spec: tests/installed-presets-test.sh -- the install bakes its --prefix into the presets' toolchainFile, so this prefix
 #       must have been installed AS $PREFIX_DIR (staged under DESTDIR), or every consumer's
 #       `cmake --preset` looks for the toolchain file in a directory that exists only on the runner.
@@ -116,23 +122,19 @@ fi
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/shipyard-pkg.XXXXXX")"; trap 'rm -rf "$WORK"' EXIT
 STAGE="$WORK/stage"; SCR="$WORK/scripts"
-mkdir -p "$STAGE$PREFIX_DIR" "$SCR" "$WORK/component"
+mkdir -p "$SCR" "$WORK/component"
 # platform: ubuntu-latest's mkdir says only "mkdir: Already exists", naming no path, so this names it.
 [ -n "$TREE" ] || mkdir -p "$(dirname "$OUT")" || { echo "package-pkg: cannot make the --out directory $(dirname "$OUT")" >&2; exit 1; }
-COPYFILE_DISABLE=1 cp -R "$SPREFIX"/. "$STAGE$PREFIX_DIR/"
-
-# platform: an NFS or otherwise shared stage sprays AppleDouble "._*" sidecars, which would ship as
-#           payload -- and, left in place while the manifest is rendered, be listed in its `outside`.
-strip_appledouble() { find "$STAGE" -name '._*' -delete 2>/dev/null || true; }
-strip_appledouble
+COPYFILE_DISABLE=1; export COPYFILE_DISABLE
+sh "$SELF/stage-package-inputs.sh" --out "$STAGE" --copy "$SPREFIX" "${PREFIX_DIR#/}" > /dev/null
 set -- --stage "$STAGE" --product shipyard --name "Mavericks Shipyard" \
   --version "$VER" --exclude bin/cmake --exclude bin/ctest --exclude bin/cpack \
   --requires "cmake>=$cmake_pin" --scripts-out "$SCR"
 [ -n "$TREE" ] || set -- "$@" --updater-app "$APP"
 sh "$SELF/stage_product.sh" "$@"
-strip_appledouble
+sh "$SELF/validate-package-inputs.sh" "$STAGE" || exit $?
 if [ -n "$TREE" ]; then
-  mkdir -p "$TREE" && cp -R "$STAGE$PREFIX_DIR"/. "$TREE/" || { echo "package-pkg: cannot copy the staged prefix to $TREE" >&2; exit 1; }
+  sh "$SELF/stage-package-inputs.sh" --out "$TREE" --copy "$STAGE$PREFIX_DIR" . > /dev/null
   echo "staged $TREE" >&2
   exit 0
 fi
