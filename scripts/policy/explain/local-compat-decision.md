@@ -1,6 +1,6 @@
 # local-compat-decision
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented structural decision validation in the checkout slice. Semantic judgment and live task verification remain separate.
 
 Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
 
