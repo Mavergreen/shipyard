@@ -22,6 +22,11 @@ grep -q 'unclassified' "$w/report" || fail 'the refusal must name missing classi
 digest="$(shasum -a 256 "$r/patches/mavericks.patch" | cut -d' ' -f1)"
 printf 'patches/mavericks.patch\t%s\tproduct-specific\tOnly this build needs the adaptation\tevidence.txt\tupstream fixes its build\t-\t-\n' "$digest" > "$r/compatibility-decisions.tsv"
 run 0
+cp "$r/.gitignore" "$w/ignore-before"
+printf '/compatibility-decisions.tsv\n' >> "$r/.gitignore"
+run 2
+grep -q 'decision input' "$w/report" || fail 'ignored decisions must not escape snapshot provenance'
+cp "$w/ignore-before" "$r/.gitignore"
 printf 'changed\n' >> "$r/patches/mavericks.patch"
 run 1
 grep -q 'digest' "$w/report" || fail 'changed code must invalidate its decision'

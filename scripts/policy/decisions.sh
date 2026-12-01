@@ -16,8 +16,24 @@ sh "$SELF/format.sh" validate "$SNAPSHOT" || exit 2
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-decisions.XXXXXX")"
 trap 'st=$?; rm -rf "$w"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
 DATA="$ROOT/compatibility-decisions.tsv"
-if [ ! -f "$DATA" ]; then DATA="$w/empty"; : > "$DATA"; fi
+input_issue=
+if [ -e "$DATA" ] || [ -L "$DATA" ]; then
+  expected="$(awk -F '\t' '$1=="subject" && $2=="compatibility-decisions.tsv" && $3=="file" {print $5}' "$SNAPSHOT")"
+  if [ -z "$expected" ] || [ ! -f "$DATA" ] || [ ! -r "$DATA" ]; then
+    input_issue='decision input is absent from the complete snapshot or is not a readable regular file'
+  else
+    cp "$DATA" "$w/decision-input" || exit 2
+    DATA="$w/decision-input"
+    shasum -a 256 "$DATA" > "$w/data-hash" || exit 2
+    read -r actual remainder < "$w/data-hash"
+    [ "$expected" = "$actual" ] || input_issue='decision input changed after snapshot collection'
+  fi
+else DATA="$w/empty"; : > "$DATA"; fi
 rc=0
+if [ -n "$input_issue" ]; then
+  printf 'result\tlocal-compat-decision\tblocked\tcompatibility-decisions.tsv\t%s\tinclude the unchanged decision input in the source snapshot\n' "$input_issue" > "$w/rows"
+  rc=2
+else
 LC_ALL=C awk -F '\t' '
   function result(status,path,observed,fix) {
     print "result\tlocal-compat-decision\t" status "\t" path "\t" observed "\t" fix
@@ -53,6 +69,7 @@ LC_ALL=C awk -F '\t' '
     exit code
   }
 ' "$SNAPSHOT" "$DATA" > "$w/rows" || rc=$?
+fi
 printf 'schema\tshipyard-policy/v1\n' > "$w/report"
 cat "$w/rows" >> "$w/report"
 printf 'end\t%s\n' "$(wc -l < "$w/rows" | tr -d ' ')" >> "$w/report"
