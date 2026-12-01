@@ -82,6 +82,19 @@
       "matchStrings": ["RENOVATE_VERSION=(?<currentValue>\\S+)"],
       "depNameTemplate": "renovatebot/renovate",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "The official Linux x64 DMG/APFS/HFS reader (scripts/7zz.pin). fetch_7zz.sh verifies the release archive against the committed SEVENZIP_SHA256 before running 7zz.",
+      "managerFilePatterns": [
+        "/^scripts/7zz\\.pin$/"
+      ],
+      "matchStrings": [
+        "SEVENZIP_VERSION=(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "ip7z/7zip",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
     }
   ],
   "packageRules": [
@@ -110,6 +123,15 @@
       "matchFileNames": [".github/workflows/linux-host.yml"],
       "matchDepNames": ["node"],
       "allowedVersions": "24"
+    },
+    {
+      "description": "7-Zip releases use a version-derived Linux x64 asset name; the committed digest must move with the version.",
+      "matchDepNames": [
+        "ip7z/7zip"
+      ],
+      "prBodyNotes": [
+        "Before merging, update SEVENZIP_SHA256 in scripts/7zz.pin to the SHA-256 of 7z<VERSION without dots>-linux-x64.tar.xz from https://github.com/ip7z/7zip/releases/tag/<VERSION>, checking GitHub's release asset digest against the downloaded bytes. Run tests/fetch-7zz-test.sh, tests/extract-dmg-test.sh and a real Linux DMG extraction; a stale digest deliberately refuses the bump."
+      ]
     }
   ]
 }

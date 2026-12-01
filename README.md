@@ -371,3 +371,17 @@ configured arch (x86_64 against the pinned 10.9 SDK, arm64 against the pinned 11
 deployment target 11.0) before compiler detection. Use host-native
 CMake and build tools. Target executables must be tested on Mavericks, not run as
 Linux configure probes. Apple SDK bytes remain separately fetched by `fetch_sdk.sh`.
+
+Linux x86_64 builds can read a disk image without mounting it:
+
+```sh
+sh "$SHIPYARD_SCRIPTS/extract_dmg.sh" upstream.dmg extracted-files
+```
+
+The destination is the single APFS or HFS filesystem's root. Contained packages retain their bytes;
+extracting them is a separate step. The helper fetches the official checksum-pinned 7-Zip release
+(`scripts/7zz.pin`), executes only that Linux reader, and publishes the tree after successful extraction.
+An absent or empty destination is accepted; populated directories and symlinks are refused. Images
+with unresolved partitions, multiple APFS volumes, unsupported filesystems or reader warnings fail
+without publishing a partial tree. `fetch_7zz.sh` takes no arguments and prints the verified reader's
+absolute path; `SEVENZIP_CACHE` changes its cache directory.

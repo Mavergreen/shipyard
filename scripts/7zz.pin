@@ -1,0 +1,4 @@
+# The official ip7z/7zip Linux x64 asset, verified against GitHub release asset metadata and downloaded bytes.
+# Renovate tracks VERSION; refresh SHA256 from that release's asset digest before merging a bump.
+SEVENZIP_VERSION=26.06
+SEVENZIP_SHA256=2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e
