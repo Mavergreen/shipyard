@@ -37,4 +37,15 @@ run 2 --root "$w/nonproduct"
 mkdir "$w/stubs"
 for cmd in python3 curl gh mavericks-vm; do printf '#!/bin/sh\nexit 99\n' > "$w/stubs/$cmd"; chmod +x "$w/stubs/$cmd"; done
 PATH="$w/stubs:$PATH" sh "$C" --root "$p" > "$w/offline" || fail 'fast checks must not require Python/network/GitHub'
+printf 'Reason: QUEUE.md\n#123\n' > "$p/reason.txt"; git -C "$p" add reason.txt
+run 1 --root "$p"
+grep -q 'working-files-private' "$w/out" || fail 'wrapped queue citation was missed'
+rm "$p/reason.txt"; git -C "$p" rm -q --cached reason.txt
+mkdir -p "$w/broken/scripts"
+cp -R "$here/scripts/policy" "$w/broken/scripts/policy"
+cp "$C" "$w/broken/scripts/policy-check.sh"
+printf '#!/bin/sh\nexit 0\n' > "$w/broken/scripts/policy/rules/checkout.sh"
+rc=0; sh "$w/broken/scripts/policy-check.sh" --root "$p" > "$w/crash" || rc=$?
+[ "$rc" = 2 ] || fail 'empty runner success must block'
+grep -q 'blocked' "$w/crash" || fail 'incomplete runner must give blocked evidence'
 printf 'PASS: policy-check\n'

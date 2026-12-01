@@ -320,13 +320,15 @@ grep -q 'comments cite no reason' "$w/shebang.out" \
 # spec: scripts/check-family-conventions.sh check 27 -- a CITATION is a path INTO those directories; a bare directory name (a gate that checks they
 #       are ignored and untracked) cites nothing. The sample lines are built at run time so this file
 #       holds no citation itself.
-dangling_re='(docs/superpower[s]|[.]superpower[s])/[A-Za-z0-9_]'
+dangling_re='^[[:space:]]*#.*(docs/superpower[s]|[.]superpower[s])/[A-Za-z0-9_]'
 cite_a="docs/superpowers"; cite_b=".superpowers"
 for base in "$cite_a" "$cite_b"; do
   printf '# see %s/specs/x.md\n' "$base" | grep -q -E "$dangling_re" \
     || { echo "FAIL dangling-citation control: a path into $base must be flagged"; exit 1; }
   printf '# nothing may be tracked under %s/ or %s\n' "$base" "$base" | grep -q -E "$dangling_re" \
     && { echo "FAIL dangling-citation control: a bare $base directory name must not be flagged"; exit 1; }
+  printf 'mkdir -p "$root/%s/fixtures"\n' "$base" | grep -q -E "$dangling_re" \
+    && { echo 'FAIL dangling-citation control: executable paths are not prose citations'; exit 1; }
 done
 dangling="$( (cd "$here/.." && git ls-files -z '*.sh' '*.yml' | xargs -0 grep -n -E "$dangling_re") || true )"
 [ -z "$dangling" ] \

@@ -46,7 +46,11 @@ case "$id" in
     if printf '%s\n' "$base" | grep -qiE '^(backlog|queue|todo)([.](md|markdown|txt))?$'; then
       result fail "$p" 'tracked work queue' 'move work items into ignored .superpowers/QUEUE.md'; continue
     fi
-    if [ -f "$ROOT/$p" ] && LC_ALL=C grep -qIE '(BACKLOG|QUEUE)([.]md)? ?#[0-9]' "$ROOT/$p"; then
+    if [ -f "$ROOT/$p" ] && LC_ALL=C awk '
+      held && /^[[:space:]]*#[0-9]/ {found=1}
+      /(BACKLOG|QUEUE)([.]md)? ?#[0-9]/ {found=1}
+      {held=/(BACKLOG|QUEUE)([.]md)?[[:space:]]*$/}
+      END {exit !found}' "$ROOT/$p"; then
       result fail "$p" 'reference to an inaccessible queue entry' 'write the underlying reason in the tracked file'
     fi
   done < "$w/tracked"

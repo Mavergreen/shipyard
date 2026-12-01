@@ -55,4 +55,7 @@ printf 'schema\tshipyard-policy/v1\nend\t0\n' > "$w/empty-export"
 run 2 --root "$r" --export-manifest "$w/empty-export" --out "$w/empty-import"
 run 2 --root "$r" --require ignored-work/no --out "$w/required-ignored"
 grep -q "ignored reference" "$w/stderr" || fail "must diagnose ignored reference, not an unrecognized option"
+run 0 --root "$r" --write-export "$w/fresh-export"
+run 2 --root "$r" --export-manifest "$w/fresh-export" --require omitted-file --out "$w/export-required"
+grep -q 'required reference' "$w/stderr" || fail 'export must check required membership'
 printf 'PASS: policy-snapshot\n'
