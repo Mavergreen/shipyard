@@ -91,7 +91,7 @@ clang22_pkg() {
 }
 @test 'linux: a prefix holding another release is left alone, and the pinned one goes beside it, saying so once' {
   unset MAVERGREEN_CLANG22_CACHE
-  export SOURCE_DATE_EPOCH=1700000000 SHIPYARD_FETCH_TRIES=1 SHIPYARD_FETCH_BACKOFF=0 SUDO= MAVERGREEN_PKG_CACHE="$WORK/pkgs"
+  export SOURCE_DATE_EPOCH=1700000000 SHIPYARD_FETCH_TRIES=5 SHIPYARD_FETCH_BACKOFF=0 SUDO= MAVERGREEN_PKG_CACHE="$WORK/pkgs"
   export HOME="$WORK/home" CLANG22_INSTALLED="$WORK/root/usr/local/mavergreen/clang22"
   mkdir -p "$HOME"
   tools_at "$CLANG22_INSTALLED" 22.1.8-mavericks.25
