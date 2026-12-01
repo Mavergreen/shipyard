@@ -1,0 +1,80 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/policy-registry-test.sh -- registry structure and source coverage, never semantic certification.
+set -eu
+SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
+mode=${1:-}; [ $# -gt 0 ] && shift
+registry="$SELF/registry.tsv"; ledger=; source=
+while [ $# -gt 0 ]; do
+  [ $# -ge 2 ] || { echo 'policy-registry: option needs a value' >&2; exit 2; }
+  case "$1" in
+    --registry) registry=$2 ;;
+    --ledger) ledger=$2 ;;
+    --source) source=$2 ;;
+    *) echo "policy-registry: unknown option $1" >&2; exit 2 ;;
+  esac
+  shift 2
+done
+case "$mode" in validate|list) ;; *) echo 'usage: registry.sh validate|list [--registry FILE] [--ledger FILE --source FILE]' >&2; exit 2 ;; esac
+[ -r "$registry" ] || { echo "policy-registry: cannot read $registry" >&2; exit 2; }
+w="$(mktemp -d "${TMPDIR:-/tmp}/policy-registry.XXXXXX")"; trap 'rm -rf "$w"' EXIT
+awk -F '\t' '
+  /^[[:space:]]*#/ || NF==0 { next }
+  function bad(s) { print "policy-registry: " FNR ": " s > "/dev/stderr"; errors=1 }
+  {
+    if(NF!=12) { bad("expected 12 fields"); next }
+    if($1 !~ /^[a-z][a-z0-9-]*$/ || seen[$1]++) bad("invalid or duplicate id " $1)
+    if($2 !~ /^(checkout|artifact|runtime|remote|workflow|operation|decision)$/) bad("unknown tier")
+    if($8 !~ /^(planned|implemented)$/) bad("unknown state")
+    if($8=="planned" && $4!="-") bad("planned rule cannot have an active runner")
+    if($8=="implemented" && $4=="-") bad("implemented rule needs runner")
+    if($7 !~ /^[a-z][a-z0-9-]*[.]md$/) bad("explanation must be a local named file")
+    for(i=1;i<=NF;i++) if($i=="") bad("empty field")
+    print $0
+  }
+  END { exit errors ? 2 : 0 }
+' "$registry" > "$w/rows" || exit 2
+[ -s "$w/rows" ] || { echo 'policy-registry: empty registry' >&2; exit 2; }
+registry_dir="$(dirname "$registry")"
+tab="$(printf '\t')"
+while IFS="$tab" read -r id tier applies runner subjects exceptions explain state operation trigger prereqs fixtures; do
+  [ -s "$registry_dir/explain/$explain" ] || { echo "policy-registry: $id missing explanation $explain" >&2; exit 2; }
+  if [ "$state" = implemented ]; then
+    case "$runner" in /*|*..*) echo "policy-registry: $id unsafe runner" >&2; exit 2 ;; esac
+    [ -r "$registry_dir/$runner" ] || { echo "policy-registry: $id missing runner $runner" >&2; exit 2; }
+  fi
+done < "$w/rows"
+if [ "$mode" = list ]; then awk -F '\t' '{print $1 "\t" $8}' "$w/rows"; exit 0; fi
+if [ -n "$ledger$source" ]; then
+  [ -r "$ledger" ] && [ -r "$source" ] || { echo 'policy-registry: ledger and source must both be readable' >&2; exit 2; }
+  awk -f "$SELF/source-units.awk" "$source" > "$w/units" || exit 2
+  : > "$w/digests"
+  while IFS="$tab" read -r key start end; do
+    sed -n "${start},${end}p" "$source" > "$w/span" || exit 2
+    shasum -a 256 "$w/span" > "$w/sha" || exit 2
+    read -r digest rest < "$w/sha"
+    printf '%s\t%s\n' "$key" "$digest" >> "$w/digests"
+  done < "$w/units"
+  awk -F '\t' '
+    FILENAME==ARGV[1] { rules[$1]=1; next }
+    FILENAME==ARGV[2] { hashes[$1]=$2; next }
+    /^[[:space:]]*#/ || NF==0 { next }
+    function bad(s) { print "policy-registry: " FNR ": " s > "/dev/stderr"; errors=1 }
+    {
+      if(NF!=8) { bad("expected eight ledger fields"); next }
+      if(seen[$1]++) bad("duplicate source unit " $1)
+      if($6!="prose-retired" && hashes[$1]!=$2) bad("missing or changed source unit " $1)
+      if($3 !~ /^(action|philosophy|duplicate|superseded)$/) bad("unknown disposition")
+      if($6 !~ /^(inventoried|implemented|verified|adopted|prose-retired)$/) bad("unknown migration state")
+      if($3=="duplicate") duplicates[$1]=$4
+      if($3=="action") {
+        n=split($4, ids, ","); for(i=1;i<=n;i++) if(!rules[ids[i]]) bad("unknown rule " ids[i])
+      }
+      for(i=1;i<=NF;i++) if($i=="") bad("empty ledger field")
+    }
+    END { for(k in hashes) if(!seen[k]) bad("unaccounted source unit " k)
+      for(k in duplicates) if(!seen[duplicates[k]] || duplicates[k]==k) bad("dangling canonical source " duplicates[k])
+      exit errors ? 2 : 0 }
+  ' "$w/rows" "$w/digests" "$ledger" || exit 2
+fi
+printf 'policy-registry: structural validation passed; semantic review required\n'
