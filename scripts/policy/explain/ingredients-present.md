@@ -1,6 +1,6 @@
 # ingredients-present
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the portable checkout slice. Existing gates remain active.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
