@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### common-mistakes:8 (3931–3931)
+### common-mistakes:8 (3992–3992)
 
 Binding: VERSION is untracked/generated and a build must not assume it already exists.
 

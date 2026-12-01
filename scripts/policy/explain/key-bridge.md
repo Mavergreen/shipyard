@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:23 (2262–2266)
+### sparkle-updater:23 (2277–2281)
 
 Binding: Finding: key-bridge: ship new public key signed with old secret first, switch secret after publish; allow-key-change only deliberate documented decision to strand installed clients.
 

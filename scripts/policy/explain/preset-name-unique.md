@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:24 (457–462)
+### build-out-of-the-source-tree-onto-fast-local-storage:24 (462–467)
 
 Binding: Finding: EXAMPLE JSON local preset inherits x86_64 and overrides root; canonical :23 and :25; do not require this exact user path.
 
@@ -21,7 +21,7 @@ Binding: Finding: EXAMPLE JSON local preset inherits x86_64 and overrides root; 
 >       "environment": {"MAVERICKS_BUILD_ROOT": "/private/tmp/build/$env{USER}"}}]}
 >   ```
 
-### build-out-of-the-source-tree-onto-fast-local-storage:25 (463–464)
+### build-out-of-the-source-tree-onto-fast-local-storage:25 (468–469)
 
 Binding: Finding:  preset-name-unique: local preset name must not shadow shared preset.
 

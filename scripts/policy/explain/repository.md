@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### where-a-product-may-install:14 (3144–3144)
+### where-a-product-may-install:14 (3176–3176)
 
 Binding: Finding: repository: with GITHUB_REPOSITORY every release product registry repo name matches, owner not compared; exception pkg filename.
 

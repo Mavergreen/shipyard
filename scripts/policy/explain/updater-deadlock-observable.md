@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:2 (2135–2142)
+### sparkle-updater:2 (2150–2157)
 
 Binding: Finding: updater-deadlock-observable: if installed receipt is new but updater stalls due unread installer output, quit Autoupdate; replacement Engine must drain output; existing Sparkle not fixed before retirement.
 

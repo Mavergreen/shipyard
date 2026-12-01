@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-new-upstream-links-upstream-s-own-notes:2 (1926–1930)
+### a-new-upstream-links-upstream-s-own-notes:2 (1941–1945)
 
 Binding: Finding: upstream-notes-hook: each port has tracked build/ or scripts hook for bare upstream version returning exactly one version-specific URL.
 
@@ -20,7 +20,7 @@ Binding: Finding: upstream-notes-hook: each port has tracked build/ or scripts h
 > which prints ONE URL: upstream's notes for exactly that version (the bare upstream version, `1.102.3`,
 > not the `-mavericks.N` tag).
 
-### a-new-upstream-links-upstream-s-own-notes:9 (1959–1965)
+### a-new-upstream-links-upstream-s-own-notes:9 (1974–1980)
 
 Binding: Finding: upstream-notes-hook: missing hook requires INGREDIENTS No upstream release notes reason, own-upstream/no-single-upstream examples; existing hook must be tracked.
 
@@ -32,13 +32,13 @@ Binding: Finding: upstream-notes-hook: missing hook requires INGREDIENTS No upst
 >   `.gitignore` ignores `build/`, so `git add -A` skipped its hook silently; it is force-added, like the
 >   repo's other `build/*.sh`).
 
-### family-conventions-checked-not-just-written-down:15 (3368–3368)
+### family-conventions-checked-not-just-written-down:15 (3400–3400)
 
 Binding: Finding:  upstream-notes-hook: check11 tracked hook in build/scripts or explicit no upstream notes reason.
 
 > | **11.** A **committed** `build/` or `scripts/upstream-release-notes-url.sh`, or an `INGREDIENTS.md` line `No upstream release notes: <reason>` | A `-mavericks.1` exists to ship someone else's changes; notes that name the version without linking what changed leave the reader to go find it |
 
-### new-project-checklist:7 (3771–3776)
+### new-project-checklist:7 (3832–3837)
 
 Binding: Finding:  upstream-notes-hook/notes-files/notes-sentence/updater/org-secret-only: port hook, per-tag one-sentence changes files, no new legacy prose README, updater target, no repo secret setup.
 

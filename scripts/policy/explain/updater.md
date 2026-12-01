@@ -20,9 +20,9 @@ Binding: One upstream becomes a 10.9-compatible package with Sparkle through the
 > and a common release/versioning shape. This skill is the family's conventions plus the judgment calls
 > that copying one repo can't teach.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:9 (129–139)
+### shipyard-consume-its-facilities-never-hand-roll-them:9 (129–144)
 
-Binding: Interactive installation puts pinned-minimum cmake before shipyard; reject missing/older cmake. Whole prefixes, launcher-only farm, login PATH and independent updaters retain the stated layout.
+Binding: Preserve installed layout/minimum cmake and separate updaters. Standing update authority is controller-session/own-host/published-verified-release only, never subagent sudo or a bypass of higher execution permissions; revisit after a host-breaking update.
 
 >   **Installing shipyard: cmake first, then the pkg.** Install the [cmake product](https://github.com/Mavergreen/cmake/releases)
 >   at or above `components/cmake/version`; shipyard's preinstall refuses an absent or older product.
@@ -35,20 +35,25 @@ Binding: Interactive installation puts pinned-minimum cmake before shipyard; rej
 >   `/etc/paths.d/mavergreen` puts that directory on every *login* shell's `PATH`, so open a new
 >   terminal after the first install. The pkg also installs a Sparkle updater that keeps it current,
 >   and cmake has its own updater. CMake lives at `/usr/local/mavergreen/cmake`.
+>   **Standing permission to update shipyard.** Every family session may install a published shipyard
+>   release on its own host without asking the maintainer: the release's pkg, verified against that
+>   release's `SHA256SUMS`, then `sudo -n installer -pkg … -target /` (on Linux, the release's Linux
+>   archive, verified the same way). A subagent never does this, and never runs `sudo`; it asks the session
+>   that dispatched it. Revisit when an install made under this permission breaks a host.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:30 (230–230)
+### shipyard-consume-its-facilities-never-hand-roll-them:30 (235–235)
 
 Binding: Use the shared Sparkle builder/stager with framework self-fetch, not bespoke Sparkle wiring.
 
 > | `mavericks_add_updater_app` · `MavericksSparkle` · `stage_updater.sh` | builds/stages the Sparkle updater (self-fetches the framework) | wiring Sparkle by hand |
 
-### where-a-product-may-install:11 (3141–3141)
+### where-a-product-may-install:11 (3173–3173)
 
 Binding: Finding: updater/updater-identity: top-level SUFeedURL updater path/id/agent registry-derived and every updatecheck label matches; exception pkg filename.
 
 > | `updater` | a Sparkle updater (a top-level bundle with `SUFeedURL`) is `Library/Application Support/Mavergreen/<short>-updater.app` with bundle id `<pkg identifier>.updater`; a pkg with an updater installs the LaunchAgent `<pkg identifier>-updatecheck`; every launchd Label containing `updatecheck` is that one | the pkg filename |
 
-### new-project-checklist:7 (3771–3776)
+### new-project-checklist:7 (3832–3837)
 
 Binding: Finding:  upstream-notes-hook/notes-files/notes-sentence/updater/org-secret-only: port hook, per-tag one-sentence changes files, no new legacy prose README, updater target, no repo secret setup.
 

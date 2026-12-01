@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### multiple-upstream-lines:13 (961–964)
+### multiple-upstream-lines:13 (967–970)
 
 Binding: Finding:  repo-settle-complete: after main workflows settle family settings, auto-merge, required gates for each PR workflow and conventions where called.
 
@@ -19,7 +19,7 @@ Binding: Finding:  repo-settle-complete: after main workflows settle family sett
 >    job where a caller exists (read from `main`'s tracked workflow files), and the rest of the family's
 >    settings.
 
-### creating-a-family-repo:5 (3733–3740)
+### creating-a-family-repo:5 (3766–3773)
 
 Binding: Finding:  repo-settle-complete: settle after main moves PR base, sets default/protection requiring PR workflow gates/conventions or explicit checks, fail missing gate; delete bootstrap branch only after retarget.
 
@@ -32,7 +32,7 @@ Binding: Finding:  repo-settle-complete: settle after main moves PR base, sets d
 >    Delete the first-push branch only after this: deleting a PR's base closes the PR, and Renovate
 >    reads that as a rejection and ignores the update (python-315 and make, 2026-10-18).
 
-### creating-a-family-repo:8 (3747–3748)
+### creating-a-family-repo:8 (3780–3781)
 
 Binding: Finding:  repo-settle-complete/remote-audit: settle idempotent on existing repo, audit settings detects drift.
 

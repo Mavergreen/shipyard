@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:61 (3493–3501)
+### family-conventions-checked-not-just-written-down:61 (3525–3533)
 
 Binding: Finding:  cannot-verify-blocked/producer-complete: unavailable prerequisites fail with remedy, report compared subjects not empty success, guard runtime patterns against empty glob alternative.
 

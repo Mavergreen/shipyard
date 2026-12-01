@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:10 (2044–2050)
+### consuming-a-mavergreen-toolchain-auto-propagation:10 (2059–2065)
 
 Binding: Finding: ingredients-present/ingredient-tracked: record every baked input, pin, Renovate status and bump effect; track every trackable input, explain untrackable and compensating reproducibility controls, never fragile tracker just to fill cell.
 
@@ -24,7 +24,7 @@ Binding: Finding: ingredients-present/ingredient-tracked: record every baked inp
 >   hash pin keeps builds reproducible even when nothing is watching upstream. Don't invent a fragile
 >   tracker (scraping a download page for a date) just to fill a cell.
 
-### family-conventions-checked-not-just-written-down:9 (3362–3362)
+### family-conventions-checked-not-just-written-down:9 (3394–3394)
 
 Binding: Finding:  ingredients-present: check3 requires INGREDIENTS.md.
 

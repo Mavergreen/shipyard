@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### kexts-that-load-at-boot:3 (3096–3098)
+### kexts-that-load-at-boot:3 (3128–3130)
 
 Binding: Finding: kext-exception-exact/kext-exception-remove/kext-no-bespoke-edit: add only declared IDs at installed CFBundleVersion, remove on uninstall, never alter unrelated Apple keys or hand-edit.
 
@@ -18,7 +18,7 @@ Binding: Finding: kext-exception-exact/kext-exception-remove/kext-no-bespoke-edi
 > own `CFBundleVersion`; remove them at uninstall; never touch any other key of Apple's file.** The
 > facility does all three; no product edits the file itself.
 
-### kexts-that-load-at-boot:5 (3104–3109)
+### kexts-that-load-at-boot:5 (3136–3141)
 
 Binding: Finding: kext-exception-remove/uninstall-hook: stage shared exception helper and generated pre-uninstall; prior product hook preserved as pre-uninstall.product and runs first, failure stops.
 

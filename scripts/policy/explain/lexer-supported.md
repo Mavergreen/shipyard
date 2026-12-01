@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:71 (3547–3550)
+### family-conventions-checked-not-just-written-down:71 (3579–3582)
 
 Binding: Finding:  lexer-supported: shell lexer recognizes listed command positions/prefixes, command -v query, ignores heredoc bodies/single-quoted multiline/comments/function header.
 
@@ -19,7 +19,7 @@ Binding: Finding:  lexer-supported: shell lexer recognizes listed command positi
 >   backticks, `case` patterns and `{ ...; }` all put a word at command position. `command -v tool` is a
 >   query. A heredoc body, a multi-line single-quoted string, a comment and `name() {` are not calls.
 
-### family-conventions-checked-not-just-written-down:72 (3551–3553)
+### family-conventions-checked-not-just-written-down:72 (3583–3585)
 
 Binding: Finding:  lexer-supported: known blind spots variable tool names, eval, Python subprocess, CMake and workflow run; ok output names last omission.
 
@@ -27,7 +27,7 @@ Binding: Finding:  lexer-supported: known blind spots variable tool names, eval,
 >   `subprocess` calls (a `.py` is lexed as if it were shell), and `*.cmake` and workflow `run:` blocks,
 >   which are not scripts. The check's ok line says the last one out loud.
 
-### family-conventions-checked-not-just-written-down:73 (3554–3557)
+### family-conventions-checked-not-just-written-down:73 (3586–3589)
 
 Binding: Finding:  lexer-supported: documented false positives case patterns, spaced function definitions and shell-shaped Python lines require reword or macOS-only declaration.
 
@@ -36,7 +36,7 @@ Binding: Finding:  lexer-supported: documented false positives case patterns, sp
 >   shell (`defaults = {...}`); each is fixed by rewording the line, or by declaring the file
 >   macOS-only.
 
-### family-conventions-checked-not-just-written-down:74 (3558–3560)
+### family-conventions-checked-not-just-written-down:74 (3590–3592)
 
 Binding: Finding:  lexer-supported: documented misses redirection prefix, certain case patterns/wrappers, nested default substitutions, find -exec.
 

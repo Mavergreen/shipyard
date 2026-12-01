@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:16 (2206–2209)
+### sparkle-updater:16 (2221–2224)
 
 Binding: Finding: updater-ui-mode: LSUIElement silent/background no Dock/focus; --user and postinstall become foreground before UI; revisit 10.9 authorization/hang/behind-window issues.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-new-upstream-links-upstream-s-own-notes:12 (1974–1975)
+### a-new-upstream-links-upstream-s-own-notes:12 (1989–1990)
 
 Binding: Finding: notes-link-rendering: use markdown [text](scheme:url) and ### headings, not bare URLs in appcast notes.
 

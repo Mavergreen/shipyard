@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:14 (355–357)
+### the-toolchain-one-product-default-target-10-9-x86-64:14 (360–362)
 
 Binding: Finding:  slim-revisit: preserve four triggers host/target inseparability, macOS runner economics, divergent target sets, release pkg storage limits.
 

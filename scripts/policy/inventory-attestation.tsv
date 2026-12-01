@@ -1,8 +1,10 @@
-# inventory-review-attestation/v1 — review evidence metadata, not runtime proof
-reviewer	Codex fresh-context whole-branch reviewer (gpt-6.1-terra)
+# inventory-review-attestation/v1 — source/mapping judgment evidence, not runtime proof
+reviewer	Codex fresh-context source inventory reviewer (gpt-6.1-terra)
 adjudicator	Codex native executor
-scope	851 original source units plus 2 new discovery units; composite clauses and contextual/historical limits individually reconciled
-source-sha256	3f1f03cd02d73d2a1b70cd568824fa07e4d61b2509ec2ee53ab476229c404a3c
-mapping-sha256	79d9b6e62f3a651787a56bf5746b74ba3af44d58132d8c721e27176782a6c9ab
-review-artifact-sha256	6bd335d7c18107a34b3978f3e44e5ad853ddcea55d35981c6d4f729c4ae80ca7
-review-kind	source extraction and mapping judgment only; implementation and host verification are separate states
+published-upstream	ad0f826ad5205a7c34e02933060288c711c6732d (v1.0.1004)
+scope	845 unchanged original units reanchored by section and exact bytes;17 new/changed upstream units separately reviewed;2 branch discovery units adjudicated;6 replaced original units retired in history
+source-sha256	e87d36cb513428fca98b4977e04a4ffb694f0e670bdfae212940174ebf92b9a6
+mapping-sha256	af39e0e319c17c2eca2107f91b3153938d3a2a8f6f2d1a728c700f20b1df791d
+original-review-artifact-sha256	6bd335d7c18107a34b3978f3e44e5ad853ddcea55d35981c6d4f729c4ae80ca7
+upstream-review-artifact-sha256	9a711af860109262bdb7a02f5f90cf566a675438ff2aa3c2dff0744b38efcc36
+review-kind	extraction and mapping only; implementation, host verification and adoption remain separate

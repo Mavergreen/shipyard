@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:32 (1760–1773)
+### release-notes:32 (1775–1788)
 
 Binding: Finding: notes-order/notes-patch-inventory/notes-no-duplicate-title: exact title, legacy prose, before-update requires then rebuild, changed bullets/upstream, patches, ingredients, notice/floor/compare; patch inventory includes .patch/.diff and patches/overlays anywhere excluding notes/pins; minted legacy prose must not include title.
 

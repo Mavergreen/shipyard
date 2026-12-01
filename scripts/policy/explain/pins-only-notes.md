@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:17 (1683–1700)
+### release-notes:17 (1698–1715)
 
 Binding: Finding: notes-required/pins-only-notes: every publishing tag needs changes except actual pins-only (no own code, at least one tracked pin moved and generated notes explain it); precise path classes, port upstream distinction, action uses ref-only lines, non-ref workflow changes require notes, explicit pin deviations and revisit triggers.
 

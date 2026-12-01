@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:16 (177–188)
+### shipyard-consume-its-facilities-never-hand-roll-them:16 (182–193)
 
 Binding: Moving @v1 is native Renovate-managed, not SHA/custom manager/marker/manual moves. Counter release publishes before fast-forward, requiring build/key scan/Linux tests; shipyard has no macOS/VM CI and required per-box maintainer release tests.
 
@@ -27,7 +27,7 @@ Binding: Moving @v1 is native Renovate-managed, not SHA/custom manager/marker/ma
 >   a modern Mac are listed in `tests/maintainer-tests`, by box, and run by hand: after a release that
 >   changes the installer, the updater or the 10.9 path, run `sh scripts/maintainer-tests.sh BOX` on each box.
 
-### versioning:2 (782–792)
+### versioning:2 (788–798)
 
 Binding: Finding:  version-scheme: exactly one declared scheme per product and optional upstream file; version-derived: release-version once then distribute same result; version-linux-gate: Ubuntu version-check before macOS/publish, same mode, second check before upload; notes-required on publishing, no tag trigger.
 
@@ -43,7 +43,7 @@ Binding: Finding:  version-scheme: exactly one declared scheme per product and o
 > without committed notes (see "Release notes"). A version chosen by hand, a check that runs only on
 > macOS, and a pushed tag as a trigger are what this forbids.
 
-### versioning:3 (794–797)
+### versioning:3 (800–803)
 
 Binding: Finding:  version-scheme: package shape checked per manifest product else any scheme, fallback port shape without declaration; scheme deviation may excuse invalid shape, declared scheme needs none.
 
@@ -52,32 +52,32 @@ Binding: Finding:  version-scheme: package shape checked per manifest product el
 > name, else any declared scheme. A repo with no `## Versioning` is held to `<upstream>-mavericks.N`.
 > A declared scheme needs no `- scheme:` deviation; one still excuses a version its scheme refuses.
 
-### versioning:6 (801–801)
+### versioning:6 (807–807)
 
 Binding: Finding:  version-scheme/version-mode-shared: port upstream-mavericks.N, reset N=1 on upstream bump, auto retains N, local dispatch max N+1.
 
 > | `port` | `<upstream>-mavericks.N` | `version.sh` in the mode the release uses, via `release-version.sh` | N resets to 1 when the upstream moves; `auto` keeps the current N, `local` (a `local_release` dispatch) cuts max N+1 |
 
-### versioning:9 (804–804)
+### versioning:9 (810–810)
 
 Binding: Finding:  self-upstream-date/version-scheme: date-semver v0.0.YYYYMMDD.N derives same date logic with prefix.
 
 > | `date-semver` | `v0.0.YYYYMMDD.N` (dimmit) | `self-upstream-version.sh --prefix v0.0.` | as `self-upstream-date` |
 
-### versioning:10 (805–805)
+### versioning:10 (811–811)
 
 Binding: Finding:  version-scheme: counter vMAJOR.MINOR.N increments last tag N, major/minor only by upstream file edit.
 
 > | `counter` | `vMAJOR.MINOR.N` (shipyard's `v1.0.N`) | the last tag's N+1 | N counts releases; MAJOR.MINOR move only by editing the upstream file |
 
-### versioning:14 (820–821)
+### versioning:14 (826–827)
 
 Binding: Finding:  version-scheme: no grandfather list; nonadopted repo cannot publish, flag-day wave and revisit stalled adoption.
 
 > - No grandfather list: adoption is a flag-day wave (2026-11-25), and a repo not yet adopted cannot
 >   publish until it does. Revisit if a wave cannot finish the day it starts.
 
-### versioning:15 (822–824)
+### versioning:15 (828–830)
 
 Binding: Finding:  version-scheme/semver-kind: add scheme rather than exception when none fits; revisit human gate for repeated misleading major kind.
 
@@ -85,25 +85,25 @@ Binding: Finding:  version-scheme/semver-kind: add scheme rather than exception 
 >   when `kind` misclassifications mislead users about compatibility often enough to warrant a human gate
 >   for `major`.
 
-### versioning:18 (851–851)
+### versioning:18 (857–857)
 
 Binding: Finding:  version-scheme: self-upstream semver and date-semver forms refer to table :8/:9; avoid assigning port suffix.
 
 > - **semver `vX.Y.Z`** and dimmit's `v0.0.YYYYMMDD.N` (`date-semver`): see the table above.
 
-### artifact-conformance-checked-at-package-time:10 (2579–2579)
+### artifact-conformance-checked-at-package-time:10 (2595–2595)
 
 Binding: Finding:  version-scheme/identifier/bundle-id/launchd-label/install-path/manifest/base/sdk-pin/cxxabi-single: enforce declared version shape, family identifiers/layout/base order, archive floor10.9.5, pinned per-slice SDK and single C++ runtime; split into atomic contracts.
 
 > | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
 
-### family-conventions-checked-not-just-written-down:42 (3395–3395)
+### family-conventions-checked-not-just-written-down:42 (3427–3427)
 
 Binding: Finding:  version-scheme: check40 requires exactly one valid scheme per product in Versioning section, no grandfather/deviation.
 
 > | **40.** INGREDIENTS.md has a `## Versioning` section: one `- <scheme>` line (or `- <short>: <scheme>` per product) whose scheme is `port`, `self-upstream-date`, `semver`, `date-semver` or `counter`, read by `versioning.sh`; an unknown scheme, a malformed entry or no section fails. No deviation or grandfathered line excuses it | Which scheme a product follows was implied by the script its workflow happened to call, so nothing could say a release broke it: container-tools shipped own-code changes as `20261025.17` and `.19`. A declaration is what the gates compare a version against. See "Versioning", above |
 
-### new-project-checklist:4 (3760–3762)
+### new-project-checklist:4 (3821–3823)
 
 Binding: Finding:  version-scheme/upstream-pin/version-untracked/working-files-private: declare version scheme, bare upstream pin, ignore /VERSION and private superpowers/idea.
 

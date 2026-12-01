@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### multiple-upstream-lines:15 (967–967)
+### multiple-upstream-lines:15 (973–973)
 
 Binding: Finding:  first-readme-reviewed: human-reviewed README before first release.
 
 > 7. Get a README a human has read (`publish-release.yml` refuses a first release without one).
 
-### publishing-a-release:5 (1508–1510)
+### publishing-a-release:5 (1523–1525)
 
 Binding: Finding: first-readme-reviewed: first release refused while human-review marker remains visible prose under README heading, not HTML comment.
 
@@ -24,7 +24,7 @@ Binding: Finding: first-readme-reviewed: first release refused while human-revie
 >   while the README still carries the generated marker line — plain visible prose under the heading,
 >   not an HTML comment, so it renders on the repo's front page:
 
-### publishing-a-release:7 (1517–1535)
+### publishing-a-release:7 (1532–1550)
 
 Binding: Finding: first-readme-reviewed: new README marker removed after human reads/edits; existing release not arbitrary tag exempts first-release check; authenticated Releases API and README at target commit, missing README fails, no git-author proof.
 

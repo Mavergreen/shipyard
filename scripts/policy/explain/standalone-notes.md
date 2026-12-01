@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:18 (2788–2792)
+### standalone-archive:18 (2813–2817)
 
 Binding: Finding:  standalone-notes: generator --standalone reads actual archive and lists filename, relocatable/no root/no updater, up to five commands and apps; no flag means no section, notes generated not handwritten.
 

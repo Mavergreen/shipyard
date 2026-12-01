@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-compiler-clang22-on-every-host:2 (272–281)
+### the-compiler-clang22-on-every-host:2 (277–286)
 
 Binding: Finding: clang22-every-host and no-clt-native: host-specific pinned clang22 and llvm tools, no Xcode/CLT tools; NEW clang-default-config: librecaulk tail before -lSystem, Recaulk-free probes use --no-default-config, never .bin or stripped flags.
 
@@ -25,7 +25,7 @@ Binding: Finding: clang22-every-host and no-clt-native: host-specific pinned cla
 > `ld64`, `libtool`, `ar`, `otool`, `lipo` or `nm`, on any host. This is the step toward a family-owned
 > distribution that replaces the Command Line Tools.
 
-### the-build-must-also-run-natively-on-10-9:7 (375–382)
+### the-build-must-also-run-natively-on-10-9:7 (380–387)
 
 Binding: Finding:  no-clt-native/source-tarball-pinned: no git or Xcode stubs absent CLT; pinned source tarballs and clang22 llvm readers. objc-send-proof: strict analyzer fetched/built from verified pins and unavailable prereq fails exit 4, never skip; preserve opt-in and explicit tool overrides.
 
@@ -38,7 +38,7 @@ Binding: Finding:  no-clt-native/source-tarball-pinned: no git or Xcode stubs ab
 >   reaches GitHub), `tar` (bsdtar 2.8.3, which reads `.tar.gz` and `.tar.xz`), `patch`, `shasum` and
 >   `python` 2.7.
 
-### acceptance-on-real-10-9:11 (2522–2528)
+### acceptance-on-real-10-9:11 (2538–2544)
 
 Binding: Finding:  no-python-native/no-clt-native/target-suites: stock guest lacks python3 and git/Mach-O CLT tools; argument-dependent bare shell test exits77, helper actual /usr/local/bin path, export pinned llvm tool overrides.
 

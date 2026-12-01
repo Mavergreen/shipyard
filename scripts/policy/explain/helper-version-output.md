@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-helper-mavergreen:14 (2954–2954)
+### the-helper-mavergreen:14 (2979–2979)
 
 Binding: Finding: NEW helper-version-output: version command prints helper version.
 

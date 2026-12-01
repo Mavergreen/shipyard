@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### stage-product-sh-the-one-way-to-get-install-scripts:3 (3022–3038)
+### stage-product-sh-the-one-way-to-get-install-scripts:3 (3055–3071)
 
 Binding: Finding: install-requires/install-order/install-root-safe: preinstall checks all registered requirements and minimum versions on target before any change, reports all; unlink existing helper, run outgoing-tree hook, remove valid prior outside bundles and own tree not var, skip unsafe/no-manifest entries, report cleanup failures nonfatal.
 
@@ -32,7 +32,7 @@ Binding: Finding: install-requires/install-order/install-root-safe: preinstall c
 >   no bundle is removed. A bundle or tree it cannot remove is reported, never failing the install:
 >   files the new version dropped may linger.
 
-### stage-product-sh-the-one-way-to-get-install-scripts:7 (3069–3086)
+### stage-product-sh-the-one-way-to-get-install-scripts:7 (3101–3118)
 
 Binding: Finding: install-root-safe/install-hook-status/stage-product-only: scripts require Installer target, product hooks only and running-system operations boot-only; validate sh syntax, subshell last status, pre failure stops before removal/relinks outgoing helper with remedy, post failure leaves installed state, explicitly aggregate essential errors; avoid exit/set -e and final guard &&.
 

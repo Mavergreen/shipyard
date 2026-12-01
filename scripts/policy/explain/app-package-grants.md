@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### creating-a-family-repo:6 (3741–3743)
+### creating-a-family-repo:6 (3774–3776)
 
 Binding: Finding:  app-package-grants: maintainer manually grants VM images package write for VM users and pins-bot installation for pins workflow where API cannot.
 

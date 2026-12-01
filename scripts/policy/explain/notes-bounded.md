@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### multiple-upstream-lines:16 (968–968)
+### multiple-upstream-lines:16 (974–974)
 
 Binding: Finding:  notes-bounded: release-notes --line uses actual tag prefix, e.g. 1.27.
 
 > 8. Pass `--line <tag prefix>` to `release-notes.sh` (`--line 1.27`, the prefix the tags carry).
 
-### release-notes:4 (1590–1597)
+### release-notes:4 (1605–1612)
 
 Binding: Finding: notes-product-noun/notes-floor-agrees/notes-bounded: bare noun, min-os only relevant 10.9 pkg, --line accepts tag-prefix form; NEW notes-output-root: relative --out resolves from repo root, use absolute/rooted path from elsewhere.
 
@@ -29,7 +29,7 @@ Binding: Finding: notes-product-noun/notes-floor-agrees/notes-bounded: bare noun
 >   not the caller's cwd — a relative path from a subdirectory (a `build/` step, say) will not land where
 >   you typed it; pass an absolute path or one rooted at `$MAVERICKS_ROOT` from anywhere but the root.
 
-### release-notes:10 (1629–1642)
+### release-notes:10 (1644–1657)
 
 Binding: Finding: notes-bounded/notes-baseline: --line is actual tag prefix, not short ID; unmatched glob fatal for repackage with actionable fix, new upstream mavericks.1 exempt; verify tag shape.
 
@@ -48,7 +48,7 @@ Binding: Finding: notes-bounded/notes-baseline: --line is actual tag prefix, not
 >   before it was corrected against the real tags; verify a line's actual tag shape, never assume it
 >   matches its directory name.
 
-### release-notes:28 (1753–1753)
+### release-notes:28 (1768–1768)
 
 Binding: Finding: notes-bounded: one bounded change per sentence, separate file for second.
 

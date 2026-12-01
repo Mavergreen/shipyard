@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### acceptance-on-real-10-9:14 (2539–2545)
+### acceptance-on-real-10-9:14 (2555–2561)
 
 Binding: Finding:  target-gap-scoped: bare on-target reason alone excuses job, legitimate hardware/library/tooling reasons or temporary gap with exit; scoped forms do not excuse.
 
@@ -22,7 +22,7 @@ Binding: Finding:  target-gap-scoped: bare on-target reason alone excuses job, l
 >   a to-do and says so, with its exit: `- on-target: no 10.9 acceptance job yet; exit: a vm-test job
 >   that installs and runs the pkg`.
 
-### acceptance-on-real-10-9:15 (2546–2549)
+### acceptance-on-real-10-9:15 (2562–2565)
 
 Binding: Finding:  target-gap-scoped: on-target:<part> records exact one-word uncovered part, no space/colon/globs, never excuses required job.
 
@@ -31,7 +31,7 @@ Binding: Finding:  target-gap-scoped: on-target:<part> records exact one-word un
 >   glob (`- on-target:*: …`) loudly rather than read it as the bare form (container-tools: `docker-vm`, since Fusion cannot nest inside QEMU;
 >   `menubar-gui`, its menu-bar app's GUI). It does not exempt the repo: the job still has to exist.
 
-### family-conventions-checked-not-just-written-down:36 (3389–3389)
+### family-conventions-checked-not-just-written-down:36 (3421–3421)
 
 Binding: Finding:  target-required/target-gap-scoped: check29 release-local VM job and publish needs it, bare on-target exception only; scoped part records gap and no globs.
 

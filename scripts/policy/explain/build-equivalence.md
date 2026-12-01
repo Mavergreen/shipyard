@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:40 (241–254)
+### shipyard-consume-its-facilities-never-hand-roll-them:40 (246–259)
 
 Binding: Portable stevedore seams use staged tree/args/shared epoch; builds export that epoch, no-Git/outside-repo callers set epoch/root. Root cache home, override isolation, pinned binary/network behavior and off-macOS Mach-O tool overrides stay explicit.
 
@@ -29,7 +29,7 @@ Binding: Portable stevedore seams use staged tree/args/shared epoch; builds expo
 > `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
 > `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:6 (320–323)
+### the-toolchain-one-product-default-target-10-9-x86-64:6 (325–328)
 
 Binding: Finding:  merge-equivalence and merge-cost-recorded: compare installed bin between last pkgs; report backend cost and gate only >6h; build-equivalence compares merged x86_64 to last 10.9-hosted release.
 
@@ -38,7 +38,7 @@ Binding: Finding:  merge-equivalence and merge-cost-recorded: compare installed 
 >   report, not a gate, unless it breaks the 6-hour job cap); and `build-equivalence.sh` comparing the
 >   merged x86_64 slice with the family's last 10.9-hosted release.
 
-### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:2 (478–480)
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:2 (483–485)
 
 Binding: Finding:  build-equivalence: every product establishes off-target build equivalence to 10.9 with shared facilities; no 10.9 CI build runner.
 
@@ -46,7 +46,7 @@ Binding: Finding:  build-equivalence: every product establishes off-target build
 > on Linux or a modern Mac. So each project MUST establish that that build equals one made on 10.9, via
 > shipyard's facilities rather than trusting the runner:
 
-### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:3 (482–485)
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:3 (487–490)
 
 Binding: Finding:  build-equivalence: same mavericks-x86_64 recipe and pinned SDK/floor across hosts; host mode must not select divergent recipe.
 
@@ -55,7 +55,7 @@ Binding: Finding:  build-equivalence: same mavericks-x86_64 recipe and pinned SD
 >   `mavericks_build_mode` tells a script which host it is on (`mavericks` or `modern`), never which
 >   recipe to run.
 
-### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:7 (523–525)
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:7 (529–531)
 
 Binding: Finding:  build-equivalence: when stronger proof fits, committed trusted 10.9 characterization artifact and/or 10.9 acceptance smoke; conditional, not universal mandatory artifact.
 
@@ -63,7 +63,7 @@ Binding: Finding:  build-equivalence: when stronger proof fits, committed truste
 >   and compare the CI build against it (magic-trackpad2's kext characterization), and/or an emulated
 >   smoke on real 10.9 in the acceptance job (see "Acceptance on real 10.9").
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:8 (554–560)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:8 (560–566)
 
 Binding: Finding:  backfill-forwarding: forward to system where available, exclude header-inline and data symbols; NEW backfill-api-behavior: match documented real API; build-equivalence and clang22-every-host for Recaulk cross-host bytes; NEW recaulk-clang-cycle-break: exclude clang22 pin from declared state and repackage trigger to prevent reciprocal releases.
 
@@ -75,7 +75,7 @@ Binding: Finding:  backfill-forwarding: forward to system where available, exclu
 >    state and its repackage trigger: a clang22 bump reaches Recaulk at its next release for another
 >    reason, and the two never release each other.
 
-### artifact-conformance-checked-at-package-time:26 (2671–2671)
+### artifact-conformance-checked-at-package-time:27 (2696–2696)
 
 Binding: Finding:  build-equivalence: moving host compares pkg/tree bytes/mode and Mach-O interface, scripts under .pkg/component/scripts; meta and one-sided paths never exempt; scoped bytes versus interface deviations with reason/revisit and unused fail, path normalization and rust/LLVM symbol hash rules, glob constraints, tool override/fetch precedence and known normalization collisions; revisit weekly reproduction or new difference class.
 

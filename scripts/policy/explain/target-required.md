@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### acceptance-on-real-10-9:2 (2493–2495)
+### acceptance-on-real-10-9:2 (2509–2511)
 
 Binding: Finding:  target-required: every pkg installs/runs on real 10.9 before publish; check29 verifies job and publish dependency, not its coverage.
 
@@ -18,7 +18,7 @@ Binding: Finding:  target-required: every pkg installs/runs on real 10.9 before 
 > (see the family-conventions checks table, further below) enforces that the job exists and that publish
 > waits for it; what the job covers is the convention below, not a check.
 
-### acceptance-on-real-10-9:3 (2497–2506)
+### acceptance-on-real-10-9:3 (2513–2522)
 
 Binding: Finding:  target-required: release.yml own job or called local reusable invokes VM and installs own pkg without CLT, publish directly needs it; uncalled/remote workflows do not count, publishing-only job valid.
 
@@ -33,14 +33,14 @@ Binding: Finding:  target-required: release.yml own job or called local reusable
 > that runs only on publishing runs (`if:` publish, as container-tools' `on-mavericks` does) still
 > satisfies it, since publish needs it.
 
-### acceptance-on-real-10-9:10 (2519–2520)
+### acceptance-on-real-10-9:10 (2535–2536)
 
 Binding: Finding:  target-required/target-no-skip: openssh example downloads own artifact, installs, runs guest smoke failing 77, publish needs guest. Canonical acceptance-on-real-10-9:3–:8, example only.
 
 > openssh's `on-mavericks` is the model: download the dist artifact, install the pkg, run
 > `tests/smoke-mavericks.sh` in the guest, fail on 77, and publish needs it.
 
-### acceptance-on-real-10-9:12 (2530–2535)
+### acceptance-on-real-10-9:12 (2546–2551)
 
 Binding: Finding:  target-required/branch-checks-real: required main check names actual job or local caller/callee, settle requires PR gates and conventions; required aggregate gate fails on VM failure even if skipped check itself passes.
 
@@ -51,14 +51,14 @@ Binding: Finding:  target-required/branch-checks-real: required main check names
 > that is SKIPPED passes on GitHub. That is harmless here: the `required` gate fails when a job it
 > needs fails, so the VM job's failure fails the PR.
 
-### acceptance-on-real-10-9:16 (2551–2552)
+### acceptance-on-real-10-9:16 (2567–2568)
 
 Binding: Finding:  target-required: revisit when standardized on-target job names permit direct check rather than inference.
 
 > **Revisit** when the flag day renames the jobs to `on-target`: check 29 can then ask for the name, and
 > the audit can stop inferring the check name from the job.
 
-### family-conventions-checked-not-just-written-down:36 (3389–3389)
+### family-conventions-checked-not-just-written-down:36 (3421–3421)
 
 Binding: Finding:  target-required/target-gap-scoped: check29 release-local VM job and publish needs it, bare on-target exception only; scoped part records gap and no globs.
 

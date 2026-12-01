@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:8 (803–803)
+### versioning:8 (809–809)
 
 Binding: Finding:  semver-kind: newest semver tag stepped according to version notes kind.
 
 > | `semver` | `vX.Y.Z` or `X.Y.Z` | the newest semver tag, stepped | the step the version's notes declare in `kind` (see "Release notes") |
 
-### versioning:15 (822–824)
+### versioning:15 (828–830)
 
 Binding: Finding:  version-scheme/semver-kind: add scheme rather than exception when none fits; revisit human gate for repeated misleading major kind.
 
@@ -24,7 +24,7 @@ Binding: Finding:  version-scheme/semver-kind: add scheme rather than exception 
 >   when `kind` misclassifications mislead users about compatibility often enough to warrant a human gate
 >   for `major`.
 
-### versioning:19 (853–859)
+### versioning:19 (859–865)
 
 Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-publisher-only: own upstream file is own version with no datasource, release-version with full history, semver from notes kind, ignore VERSION, publish shared; port-only mechanics below do not apply. VERSION ignore policy is separate from the implemented tracked-membership verdict.
 
@@ -36,7 +36,7 @@ Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-p
 > still publish via `publish-release.yml@v1`. **Everything below — the two bump axes, `resolve-version.sh`,
 > `build/version.sh`, the `-mavericks.N` suffix — is for the PORT case.**
 
-### release-notes:18 (1702–1705)
+### release-notes:18 (1717–1720)
 
 Binding: Finding: semver-kind: kind one of major/minor/patch derived from diff and exact step from latest semver tag, missing kind refuses release.
 

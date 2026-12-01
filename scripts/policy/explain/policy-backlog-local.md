@@ -22,7 +22,7 @@ Binding: Route fixes to their shared/upstream home, not sideways; scope local de
 > something hard, record it where the family will act on it (shipyard's queue, or a spec), not only in
 > the product's own notes.
 
-### consolidation-backlog:2 (3869–3872)
+### consolidation-backlog:2 (3930–3933)
 
 Binding: Finding:  policy-backlog-local: when landing a listed shared consolidation increment strike it in durable list; do not silently drop work.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### smoke-only-in-a-publishing-run:3 (1290–1299)
+### smoke-only-in-a-publishing-run:3 (1305–1314)
 
 Binding: Finding: EXAMPLE YAML canonical smoke-only-in-a-publishing-run:2; shared publish term and publish needs smoke, acceptance and scan; names/runner are illustrative.
 
@@ -25,7 +25,7 @@ Binding: Finding: EXAMPLE YAML canonical smoke-only-in-a-publishing-run:2; share
 >     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
 > ```
 
-### family-conventions-checked-not-just-written-down:48 (3426–3428)
+### family-conventions-checked-not-just-written-down:48 (3458–3460)
 
 Binding: Finding:  required-gate-complete: proposed checks30–34 not yet landed, adopted per repo; each PR workflow has required(stem) final gate needing all other jobs and branch protection requires it.
 
@@ -33,7 +33,7 @@ Binding: Finding:  required-gate-complete: proposed checks30–34 not yet landed
 > per PR-triggered workflow, `required (<stem>)`, so a job added later is covered without touching the
 > protection. Each such workflow ends in this job, which lists every other job in its `needs:`:
 
-### family-conventions-checked-not-just-written-down:50 (3441–3446)
+### family-conventions-checked-not-just-written-down:50 (3473–3478)
 
 Binding: Finding:  required-gate-complete/required-skip-policy/publish-retry-scoped: needed failure/cancel fails, skipped passes, empty needs exit2; required-checks derives protection; failed publish retry dispatch only main, tag taken, not reconcile.
 
@@ -44,7 +44,7 @@ Binding: Finding:  required-gate-complete/required-skip-policy/publish-retry-sco
 > gated, when publish lost its tag to another run (`retry-decision.sh` decides: on `main`, not already a
 > reconcile run, tag taken):
 
-### family-conventions-checked-not-just-written-down:59 (3487–3487)
+### family-conventions-checked-not-just-written-down:59 (3519–3519)
 
 Binding: Finding:  required-gate-complete: workflow whose every job is settled reusable call needs no required aggregate job.
 

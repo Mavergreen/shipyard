@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-compiler-clang22-on-every-host:2 (272–281)
+### the-compiler-clang22-on-every-host:2 (277–286)
 
 Binding: Finding: clang22-every-host and no-clt-native: host-specific pinned clang22 and llvm tools, no Xcode/CLT tools; NEW clang-default-config: librecaulk tail before -lSystem, Recaulk-free probes use --no-default-config, never .bin or stripped flags.
 

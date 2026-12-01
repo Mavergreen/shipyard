@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:20 (2798–2800)
+### standalone-archive:20 (2823–2825)
 
 Binding: Finding:  standalone-exception: no-standalone scoped short glob or bare reason for inherently meaningless kext/system extension/daemon/SDK/data/preset; conflicting archive fails.
 

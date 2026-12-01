@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:37 (1797–1799)
+### release-notes:37 (1812–1814)
 
 Binding: Finding: ingredient-links: each moved ingredient bullet links change explanation, lookup by path and key in specified priority order :38–:41.
 
@@ -18,7 +18,7 @@ Binding: Finding: ingredient-links: each moved ingredient bullet links change ex
 >   ends each `### Build ingredients` bullet with a link, resolved per pin (the file plus its KEY), the
 >   first source that answers winning:
 
-### release-notes:40 (1817–1824)
+### release-notes:40 (1832–1839)
 
 Binding: Finding: ingredient-links: own repo compare for whole-file pins or unowned keys; owned-but-unlinkable goes to scoped deviation; GITHUB_REPOSITORY then registry noun else no own compare.
 
@@ -31,7 +31,7 @@ Binding: Finding: ingredient-links: own repo compare for whole-file pins or unow
 >      describe and goes on to 4. `<owner>/<repo>` is `GITHUB_REPOSITORY`, else the registry entry for
 >      the lowercased product noun; with neither, this source does not apply;
 
-### release-notes:43 (1841–1847)
+### release-notes:43 (1856–1862)
 
 Binding: Finding: ingredient-links/notes-fail-closed: unlinked moved bullet fails generator self-check and publisher; removed or still-used-computed exempt; CI python reader and packaged default.json required.
 

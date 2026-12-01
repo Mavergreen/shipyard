@@ -31,6 +31,9 @@ case "$id" in
     result fail VERSION 'tracked build product' 'remove VERSION from the index and ignore /VERSION'
   else result pass VERSION 'no tracked version build product' '-'; fi ;;
  working-files-private)
+  if ! sh "$SELF/source-scope.sh" "$ROOT" "$SNAPSHOT"; then
+    result blocked . 'authored-source ownership is unavailable' 'verify declared vendored ownership with the pending source adapter; keep existing gates'
+  else
   for dir in .superpowers .idea; do
     if [ ! -f "$ROOT/.gitignore" ] || ! grep -qxE "/?\\$dir/?" "$ROOT/.gitignore"; then
       result fail .gitignore "$dir is not explicitly ignored" "add $dir/ to .gitignore"
@@ -42,6 +45,7 @@ case "$id" in
       category="other"
       if(p ~ /^([.]superpowers|docs\/superpowers|[.]idea)\//)category="private"
       else if(tolower(base) ~ /^(backlog|queue|todo)([.](md|markdown|txt))?$/)category="queue"
+      else if($3=="symlink" && $6 ~ /(BACKLOG|QUEUE)([.]md)? ?#[0-9]/)category="link-citation"
       else if($3=="file")category="source"
       print category "\t" p
     }' "$SNAPSHOT" > "$w/tracked"
@@ -52,6 +56,7 @@ case "$id" in
     case "$category" in
       private) result fail "$p" 'private work is tracked' 'remove this working file from the index' ;;
       queue) result fail "$p" 'tracked work queue' 'move work items into the ignored working queue' ;;
+      link-citation) result fail "$p" 'tracked link references an inaccessible queue entry' 'write the underlying reason in the tracked file' ;;
       source)
         [ -f "$ROOT/$p" ] && [ ! -L "$ROOT/$p" ] || exit 2
         printf './%s\000' "$p" >> "$w/sources0" ;;
@@ -78,6 +83,7 @@ case "$id" in
     esac
   done < "$w/possible-citations"
   [ -s "$w/results" ] || result pass . 'working files are private' '-'
+  fi
   ;;
  *) result blocked . 'unknown checkout rule' 'repair the trusted rule registry' ;;
 esac

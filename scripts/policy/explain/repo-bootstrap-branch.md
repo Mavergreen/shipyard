@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### creating-a-family-repo:4 (3728–3732)
+### creating-a-family-repo:4 (3761–3765)
 
 Binding: Finding:  repo-bootstrap-branch: push history first to branch and prove only workflows that trigger there, then main; workflow list/dispatch may be absent before main, not stuck.
 

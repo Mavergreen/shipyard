@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### skip-a-build-of-a-tree-that-is-already-green:2 (1315–1319)
+### skip-a-build-of-a-tree-that-is-already-green:2 (1330–1334)
 
 Binding: Finding: same-tree-reuse/publish-rebuilds: only nonpublish may reuse matching tree, workflow blob, shipyard version and all required green jobs; successful push/PR stamp artifact; any uncertainty/API error builds.
 
@@ -20,7 +20,7 @@ Binding: Finding: same-tree-reuse/publish-rebuilds: only nonpublish may reuse ma
 > that concluded success, carries that stamp and has every required job green is reused; a run that
 > builds leaves the stamp as an artifact. Any doubt, an API error included, builds.
 
-### skip-a-build-of-a-tree-that-is-already-green:3 (1321–1340)
+### skip-a-build-of-a-tree-that-is-already-green:3 (1336–1355)
 
 Binding: Finding: EXAMPLE YAML canonical skip-a-build-of-a-tree-that-is-already-green:2; checkout/install/publish decision precede action, read permissions and exact jobs, build guarded by reuse.
 
@@ -45,7 +45,7 @@ Binding: Finding: EXAMPLE YAML canonical skip-a-build-of-a-tree-that-is-already-
 >     if: ${{ needs.version.outputs.reuse == '' }}
 > ```
 
-### skip-a-build-of-a-tree-that-is-already-green:4 (1342–1347)
+### skip-a-build-of-a-tree-that-is-already-green:4 (1357–1362)
 
 Binding: Finding: same-tree-reuse: checkout then publish decision, only exact false/no allows reuse, all other values build; AND existing job conditions, preserve other job permissions alongside actions read.
 
@@ -56,7 +56,7 @@ Binding: Finding: same-tree-reuse: checkout then publish decision, only exact fa
 > condition they already have. A job-level `permissions:` block replaces the workflow-level one, so keep
 > whatever else the `version` job needs beside `actions: read`.
 
-### skip-a-build-of-a-tree-that-is-already-green:6 (1354–1363)
+### skip-a-build-of-a-tree-that-is-already-green:6 (1369–1378)
 
 Binding: Finding: required-skip-policy/same-tree-reuse: exact API job names, include matrix/reusable names; required gate accepts skipped with !cancelled, collect/publish never; empty required-jobs or >100 listings fail safe by building; preserve external-input limitation and revisit hidden failure/build-twice proof.
 

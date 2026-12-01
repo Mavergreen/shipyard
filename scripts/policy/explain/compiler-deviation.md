@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:28 (228–228)
+### shipyard-consume-its-facilities-never-hand-roll-them:28 (233–233)
 
 Binding: RequireAppleClang callers are migration leftovers, not implicit approved compiler exceptions.
 
 > | `RequireAppleClang` | enforces Apple `/usr/bin/clang` for a configure that still declares it; every caller is a leftover, not an exception (see "The compiler: clang22 on every host") | assuming the toolchain |
 
-### the-compiler-clang22-on-every-host:4 (290–293)
+### the-compiler-clang22-on-every-host:4 (295–298)
 
 Binding: Finding: compiler-deviation: Apple clang only when clang22 cannot, declare in INGREDIENTS, comment reason and shared retirement fix; existing uses are not precedents.
 
@@ -25,7 +25,7 @@ Binding: Finding: compiler-deviation: Apple clang only when clang22 cannot, decl
 > reason and the shared fix that would retire it, and INGREDIENTS.md declares it. The products that use it
 > today are leftovers from before this rule, queued to move, not exceptions to copy.
 
-### sparkle-updater:10 (2178–2181)
+### sparkle-updater:10 (2193–2196)
 
 Binding: Finding: updater-clang22/compiler-deviation: use matching installed Mac toolchain; updater-only configure disables RequireAppleClang before include while other callers retain gate, one configure per arch.
 

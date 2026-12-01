@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:19 (2224–2228)
+### sparkle-updater:19 (2239–2243)
 
 Binding: Finding: updater-plist-refreshed: configured Info.plist recopied every build through updater dependency so VERSION changes without relink.
 

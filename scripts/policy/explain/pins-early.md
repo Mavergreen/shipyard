@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### linux-gate-first:2 (1128–1134)
+### linux-gate-first:2 (1143–1149)
 
 Binding: Finding:  linux-gate-first/notes-early/pins-early: every macOS job transitively needs Linux gate running version/publish decision, release notes plus sentence/body checks, ingredient pins and family conventions before Mac.
 
@@ -22,7 +22,7 @@ Binding: Finding:  linux-gate-first/notes-early/pins-early: every macOS job tran
 > inside its macOS `build` moves them into a Linux `ver` job, the shape cmake, golang and most of the
 > family already use, and hands their outputs on:
 
-### linux-gate-first:3 (1136–1158)
+### linux-gate-first:3 (1151–1173)
 
 Binding: Finding: EXAMPLE ver/conventions/build YAML illustrates linux-gate-first:2; additionally checkout credentials false and full history; no literal job name mandatory if semantics hold.
 

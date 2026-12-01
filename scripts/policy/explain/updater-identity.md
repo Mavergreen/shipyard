@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:5 (2151–2168)
+### sparkle-updater:5 (2166–2183)
 
 Binding: Finding: updater-identity/feed/release-assets-complete: derive bundle id/app/agent/feed from registry, reject caller NAME/BUNDLE_ID/FEED_URL and staging overrides, expose derived caller variables, attach short.xml every updater release and reject appcast.xml; no updater means no feed and empty appcast.
 
@@ -33,7 +33,7 @@ Binding: Finding: updater-identity/feed/release-assets-complete: derive bundle i
 >   has no feed, and its manifest's `appcast` is empty. Conformance's `updater` and `feed` checks hold
 >   what ships to all of it.
 
-### sparkle-updater:13 (2191–2196)
+### sparkle-updater:13 (2206–2211)
 
 Binding: Finding: EXAMPLE builder invocation canonical sparkle-updater:12/:14: product/display/confirmation/key/version/pin/arch/icon/out options, one or both archs as decided.
 
@@ -44,7 +44,7 @@ Binding: Finding: EXAMPLE builder invocation canonical sparkle-updater:12/:14: p
 >     --generic-icon --out-dir "$OUT")"
 >   ```
 
-### where-a-product-may-install:11 (3141–3141)
+### where-a-product-may-install:11 (3173–3173)
 
 Binding: Finding: updater/updater-identity: top-level SUFeedURL updater path/id/agent registry-derived and every updatecheck label matches; exception pkg filename.
 

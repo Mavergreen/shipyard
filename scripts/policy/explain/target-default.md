@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:2 (297–301)
+### the-toolchain-one-product-default-target-10-9-x86-64:2 (302–306)
 
 Binding: Finding:  target-default: every host/entry point defaults 10.9 x86_64, explicit target for host; NEW target-default-triple-agrees: built-in triple matches cfg even without default config; revisit modern-Mac main consumer.
 
@@ -20,7 +20,7 @@ Binding: Finding:  target-default: every host/entry point defaults 10.9 x86_64, 
 > the cfgs, so `--no-default-config` changes nothing about the target. **Revisit when** a family
 > consumer's main product is a modern-Mac binary.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:11 (415–417)
+### build-out-of-the-source-tree-onto-fast-local-storage:11 (420–422)
 
 Binding: Finding:  target-default/preset-root-derived: shared preset target semantics; consumer x86_64/arm64 inherits shared names without binaryDir or root. NEW consumer-preset-inheritance if no exact contract.
 

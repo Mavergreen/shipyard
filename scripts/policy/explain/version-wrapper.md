@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:22 (868–872)
+### versioning:22 (874–878)
 
 Binding: Finding:  version-untracked/version-wrapper: VERSION generated and ignored, never tracked; CMake uses mavericks_resolve_version through find_package, never reads VERSION directly. VERSION ignore policy is separate from the implemented tracked-membership verdict.
 
@@ -20,7 +20,7 @@ Binding: Finding:  version-untracked/version-wrapper: VERSION generated and igno
 >   no `include(Mavericks)` needed) rather than `file(STRINGS VERSION …)`, which only ever worked because
 >   four repos committed the file.
 
-### versioning:23 (873–875)
+### versioning:23 (879–881)
 
 Binding: Finding:  version-wrapper: resolve-version reuses existing VERSION or derives+writes one so job artifacts agree, empty VERSION fails closed; build-time seam distinct from release-version source.
 
@@ -28,7 +28,7 @@ Binding: Finding:  version-wrapper: resolve-version reuses existing VERSION or d
 >   reuses an existing `VERSION` so **every job in one run agrees**, and derives+writes one otherwise.
 >   An empty `VERSION` fails loudly: artifacts named `-mavericks.` with nothing in front look almost right.
 
-### versioning:27 (887–890)
+### versioning:27 (893–896)
 
 Binding: Finding: version-mode-shared/version-wrapper: exact auto/local N and RELEASE algorithm, upstream changes reset N, output FULL/TAG/RELEASE; copy shared wrapper verbatim.
 
@@ -37,7 +37,7 @@ Binding: Finding: version-mode-shared/version-wrapper: exact auto/local N and RE
 >   `local` → N=max+1/`RELEASE=yes` (a packaging-only repackage). N resets to 1 whenever `UPSTREAM_VERSION`
 >   changes. Emits `FULL=`/`TAG=`/`RELEASE=` lines.
 
-### versioning:28 (891–893)
+### versioning:28 (897–899)
 
 Binding: Finding: root-derived/version-wrapper: scripts derive REPO_ROOT and source lib.sh; versions.sh reads upstream pin and falls back to version.sh auto if VERSION absent.
 
@@ -45,7 +45,7 @@ Binding: Finding: root-derived/version-wrapper: scripts derive REPO_ROOT and sou
 >   from `UPSTREAM_VERSION` and falls back to `version.sh auto` when `VERSION` is absent (so a fresh checkout
 >   builds without a committed `VERSION`).
 
-### version-scaffolding-shared-wrapped:2 (1475–1478)
+### version-scaffolding-shared-wrapped:2 (1490–1493)
 
 Binding: Finding: version-wrapper/msc-template: shared implementations, thin repo wrappers and product noun only local; RULING current byte-identical msc template and launcher discovery supersede stale CMake user registry discovery; current direct generator replaces old notes wrapper for new workflow callers only, wrapper retained for compatibility/tests. Adjudication: Use the current byte-identical msc launcher discovery, not the retired CMake user registry. Keep version wrappers; new workflow notes callers invoke the generator directly, retaining the old notes wrapper for compatibility only.
 
@@ -54,27 +54,27 @@ Binding: Finding: version-wrapper/msc-template: shared implementations, thin rep
 >   registry → sibling checkout), and `build/version.sh` / `build/release-notes-file.sh` exec the shared
 >   implementation. Only the product name passed to the notes builder is genuinely per-repo.
 
-### version-scaffolding-shared-wrapped:3 (1479–1480)
+### version-scaffolding-shared-wrapped:3 (1494–1495)
 
 Binding: Finding: version-wrapper/version-derived: release workflow writes derived tag VERSION; resolve-version reads build-time value for agreement.
 
 > - **`resolve-version.sh` stays the build-time reader of `VERSION`**, and `release.yml` writes `VERSION`
 >   from the tag `release-version.sh` derived, so every build job agrees with the gates.
 
-### version-scaffolding-shared-wrapped:4 (1481–1482)
+### version-scaffolding-shared-wrapped:4 (1496–1497)
 
 Binding: Finding: version-wrapper: maintain existing developer/tests/versions/workflow call sites through wrappers, not deleting them.
 
 > - Wrapping rather than deleting keeps every call site working: `sh build/version.sh auto` on a dev
 >   box, the repo's own tests, `versions.sh`, and the release workflow.
 
-### version-scaffolding-shared-wrapped:6 (1487–1487)
+### version-scaffolding-shared-wrapped:6 (1502–1502)
 
 Binding: Finding: shipyard-install/version-wrapper: CI installs shipyard before wrapper computes version.
 
 > - **Install shipyard before computing the version** in CI: the wrapper needs `$SHIPYARD_SCRIPTS`.
 
-### new-project-checklist:5 (3763–3765)
+### new-project-checklist:5 (3824–3826)
 
 Binding: Finding:  version-wrapper/notes-generator-only: build lib/version wrappers from shared family pattern, direct generator in release workflow; no new legacy release-notes-file wrapper.
 

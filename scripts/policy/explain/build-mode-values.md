@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:26 (226–226)
+### shipyard-consume-its-facilities-never-hand-roll-them:26 (231–231)
 
 Binding: Use shared host mode detection with mavericks only on 10.9.x and modern elsewhere.
 

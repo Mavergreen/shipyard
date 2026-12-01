@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:5 (316–319)
+### the-toolchain-one-product-default-target-10-9-x86-64:5 (321–324)
 
 Binding: Finding:  merge-equivalence: build slices independently on Linux, merge require x86_64 and arm64, retain target payload once and reject different non-Mach-O content.
 
@@ -19,7 +19,7 @@ Binding: Finding:  merge-equivalence: build slices independently on Linux, merge
 >   and target libraries already fat) is laid down once; the merge refuses a non-Mach-O file that differs
 >   between slices, and that refusal is the proof the payloads agree.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:6 (320–323)
+### the-toolchain-one-product-default-target-10-9-x86-64:6 (325–328)
 
 Binding: Finding:  merge-equivalence and merge-cost-recorded: compare installed bin between last pkgs; report backend cost and gate only >6h; build-equivalence compares merged x86_64 to last 10.9-hosted release.
 
@@ -28,7 +28,7 @@ Binding: Finding:  merge-equivalence and merge-cost-recorded: compare installed 
 >   report, not a gate, unless it breaks the 6-hour job cap); and `build-equivalence.sh` comparing the
 >   merged x86_64 slice with the family's last 10.9-hosted release.
 
-### arm64-is-built-on-linux:2 (1247–1259)
+### arm64-is-built-on-linux:2 (1262–1274)
 
 Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named blocker for Mac runner; preset/build_universal/cargo entries; merge requires both arch, equal non-Mach-O and new out; Rust target-scoped variables no global SDKROOT, fail missing aarch64 stdlib (currently unproven); build-root-default for unset root and launcher.
 

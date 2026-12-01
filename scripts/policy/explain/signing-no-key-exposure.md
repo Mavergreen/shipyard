@@ -10,21 +10,21 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-workflow:21 (1079–1080)
+### release-workflow:21 (1085–1086)
 
 Binding: Finding:  publish-eligible/signing-no-key-exposure: sign/appcast and publish only when release=yes, fork PR resolves no and cannot access private signing key.
 
 > - Sign/appcast and publish steps gate on `steps.ver.outputs.release == 'yes'`. Fork PRs never touch
 >   `SPARKLE_PRIVATE_KEY` (they resolve `release=no`).
 
-### sparkle-updater:3 (2143–2144)
+### sparkle-updater:3 (2158–2159)
 
 Binding: Finding: updater-independent/signing-no-key-exposure: every product updater must not link product updated, verify loads; EdDSA secret org key signs.
 
 > - Every product ships a Sparkle updater `.app` that **must not link the product it updates** (self-update
 >   circularity — assert with `otool -L`). EdDSA-signed; private key is the `SPARKLE_PRIVATE_KEY` secret.
 
-### sparkle-updater:20 (2229–2237)
+### sparkle-updater:20 (2244–2252)
 
 Binding: Finding: signing-no-key-exposure: feed secret via printenv pipe to signer stdin, never argv/trace/expansion/slice/encoding/file; sh -x fixture checks 16-character fragments.
 
@@ -38,7 +38,7 @@ Binding: Finding: signing-no-key-exposure: feed secret via printenv pipe to sign
 >   and never decode, slice, or write it anywhere. Until 2026-09-10 the key was an argv to
 >   `ed25519-sign -s`, beside a comment saying it never was.
 
-### consolidation-backlog:8 (3882–3885)
+### consolidation-backlog:8 (3943–3946)
 
 Binding: Finding:  signing-no-key-exposure: completed removal of signer -s secret argv, stdin -f - path; historical release detail is evidence.
 

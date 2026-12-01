@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### artifact-conformance-checked-at-package-time:24 (2663–2666)
+### artifact-conformance-checked-at-package-time:25 (2688–2691)
 
 Binding: Finding:  legacy-grandfather-burndown/cxxabi-single: registered repo/path including %20 spaces warns; remove line after linking libcxx22 or declaring copy.
 
@@ -19,7 +19,7 @@ Binding: Finding:  legacy-grandfather-burndown/cxxabi-single: registered repo/pa
 >   that repo, known from `$GITHUB_REPOSITORY` (see "Grandfathered findings", below). Linking libcxx22, or
 >   declaring the copy, retires the line.
 
-### standalone-archive:8 (2726–2734)
+### standalone-archive:8 (2751–2759)
 
 Binding: Finding:  archive-primary/legacy-grandfather-burndown: new adoption archive-first, existing pkg-first migrates next release; report old flow not yet fail; reopen if unchanged pkg cannot derive.
 
@@ -33,7 +33,7 @@ Binding: Finding:  archive-primary/legacy-grandfather-burndown: new adoption arc
 >   dependencies linked into its binaries, say): that product declares it, and the rule is reopened
 >   rather than bent.
 
-### standalone-archive:19 (2793–2797)
+### standalone-archive:19 (2818–2822)
 
 Binding: Finding:  legacy-grandfather-burndown/standalone-required: standalone repo/short grandfather line warns, ceiling tracked, remove on archive adoption by next release or Linux conversion whichever first.
 
@@ -43,7 +43,7 @@ Binding: Finding:  legacy-grandfather-burndown/standalone-required: standalone r
 >   deletes its line in the change that adopts the archive: at the product's next release or its
 >   Linux-runner conversion, whichever comes first.
 
-### family-conventions-checked-not-just-written-down:47 (3401–3424)
+### family-conventions-checked-not-just-written-down:47 (3433–3456)
 
 Binding: Finding:  legacy-grandfather-burndown: sorted unique well-formed per-check/repo/path or job records, ceiling may only decrease; distinguish unchecked-subshell path, cxxabi installed path %20, standalone product registry repo, modern-smoke repo and local-conformance behavior; regeneration owns clone directory, lists all callers, checks shipped artifacts and fails unreadable release; remove records on conversion.
 

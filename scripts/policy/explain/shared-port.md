@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### multiple-upstream-lines:6 (936–946)
+### multiple-upstream-lines:6 (942–952)
 
 Binding: Finding:  shared-port: multiline shared changes in self-upstream semver port repo, source tarball/SHA256SUMS, no pkg/updater/short name; line pins verified immutable release with Renovate/repackage, keeps line-specific material; tracked PORT.md explains what/why/invariant/revisit; extract port on second line.
 

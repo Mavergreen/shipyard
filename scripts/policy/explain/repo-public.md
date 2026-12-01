@@ -21,14 +21,14 @@ Binding: Organization secrets require public visibility; do not prescribe setup 
 > wrong. Never add a repo-level secret of those names either: it shadows the org one, so a key rotation
 > would miss that repo. The repo must be public for them to arrive (see "Creating a family repo").
 
-### multiple-upstream-lines:14 (965–966)
+### multiple-upstream-lines:14 (971–972)
 
 Binding: Finding:  org-secret-only/repo-public: org SPARKLE_PRIVATE_KEY already visible to public repo; no repo secret setup.
 
 > 6. Nothing to set for `SPARKLE_PRIVATE_KEY`: it is an org secret every public repo already sees (see
 >    Sparkle updater).
 
-### sparkle-updater:4 (2145–2150)
+### sparkle-updater:4 (2160–2165)
 
 Binding: Finding: org-secret-only/repo-public: SPARKLE_PRIVATE_KEY organization secret visible to public repos, private may list but receive empty; never configure or shadow repo secret.
 
@@ -39,18 +39,19 @@ Binding: Finding: org-secret-only/repo-public: SPARKLE_PRIVATE_KEY organization 
 >   the same: so check the repo is public (see "Creating a family repo"). Never add a
 >   repo-level secret of the same name: it shadows the org one, so a key rotation would miss that repo.
 
-### creating-a-family-repo:3 (3722–3727)
+### creating-a-family-repo:3 (3754–3760)
 
-Binding: Finding:  repo-public/repo-create-approved: create empty public repo with issues/projects on, wiki off, all merge methods and automerge, Actions token readonly/no PR approval; org secrets require public.
+Binding: Create uses NAME DESCRIPTION KIND SUBJECT..., validates topics before external creation, and preserves public/org-secret eligibility and all existing repository settings/authority.
 
-> 1. `sh scripts/setup-family-repo.sh create NAME "DESCRIPTION"` makes `Mavergreen/NAME`, empty and
->    **public**, and writes the family's settings: issues and projects on, wiki off, every merge method
->    and auto-merge allowed, and Actions' token read-only and unable to approve pull requests.
+> 1. `sh scripts/setup-family-repo.sh create NAME "DESCRIPTION" KIND SUBJECT...` makes
+>    `Mavergreen/NAME`, empty and **public**, and writes the family's settings: issues and projects on,
+>    wiki off, every merge method and auto-merge allowed, Actions' token read-only and unable to approve
+>    pull requests, and its topics (see "Repository topics", below).
 >    Public is not a preference: on the org's free plan an organization secret never reaches a private
 >    repo, so a private product's `vm-test` gets an empty `MAVERICKS_VM_KEY` and its publish has no
 >    `SPARKLE_PRIVATE_KEY` (python-315 and make, 2026-10-18).
 
-### creating-a-family-repo:7 (3744–3745)
+### creating-a-family-repo:7 (3777–3778)
 
 Binding: Finding:  org-secret-only/repo-public: no repo setup for org Sparkle/VM/pins secrets, public access.
 

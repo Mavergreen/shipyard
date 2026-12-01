@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sdk-pinning-checked-on-what-ships:20 (2422–2431)
+### sdk-pinning-checked-on-what-ships:20 (2438–2447)
 
 Binding: Finding: cxxabi-single: inspect prebuilt C++ archives llvm-nm for runtime definitions, strip/rebuild or scoped reason+exit; artifact checker covers shipped binaries but stripped/fetched binaries can escape, so prelink check matters.
 
@@ -25,13 +25,13 @@ Binding: Finding: cxxabi-single: inspect prebuilt C++ archives llvm-nm for runti
 > in a pkg it reads, unless the binary is stripped. It does not read a binary fetched from another
 > release at build time, which is how codex-cli's two-runtime `codex-code-mode-host` arrives.
 
-### artifact-conformance-checked-at-package-time:10 (2579–2579)
+### artifact-conformance-checked-at-package-time:10 (2595–2595)
 
 Binding: Finding:  version-scheme/identifier/bundle-id/launchd-label/install-path/manifest/base/sdk-pin/cxxabi-single: enforce declared version shape, family identifiers/layout/base order, archive floor10.9.5, pinned per-slice SDK and single C++ runtime; split into atomic contracts.
 
 > | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
 
-### artifact-conformance-checked-at-package-time:21 (2645–2653)
+### artifact-conformance-checked-at-package-time:22 (2670–2678)
 
 Binding: Finding:  cxxabi-single: scan every shipped Mach-O including archive members except non-Mach-O, fail defined C++ runtime machinery (visible or hidden) beyond allowlist or loaded non-system/non-libcxx22 runtime, once per path.
 
@@ -45,7 +45,7 @@ Binding: Finding:  cxxabi-single: scan every shipped Mach-O including archive me
 > path. Hidden definitions count: codex-cli's `bin/codex-code-mode-host` carried a whole libc++abi as
 > private externals, and it is still a second runtime.
 
-### artifact-conformance-checked-at-package-time:22 (2655–2660)
+### artifact-conformance-checked-at-package-time:23 (2680–2685)
 
 Binding: Finding:  cxxabi-single: allowlist derives pinned Recaulk archive, fetch only when definitions found; pointer-catch vtables allowed hidden only, visible only libcxx22 runtime by declaration.
 
@@ -56,14 +56,14 @@ Binding: Finding:  cxxabi-single: allowlist derives pinned Recaulk archive, fetc
 >   are allowed only hidden, as `librecaulk.a` links them; a visible one is a runtime's, which only libcxx22's
 >   `libc++abi.1.dylib` may define, by declaration.
 
-### artifact-conformance-checked-at-package-time:23 (2661–2662)
+### artifact-conformance-checked-at-package-time:24 (2686–2687)
 
 Binding: Finding:  compat-exception-scoped/cxxabi-single: deliberate second runtime requires installed-path scoped cxxabi glob reason and exit.
 
 > - **A deliberate copy is declared**, scoped to the installed path:
 >   `- cxxabi:<glob>: <reason>; exit: <how it goes away>`. The failure message prints the line to add.
 
-### artifact-conformance-checked-at-package-time:24 (2663–2666)
+### artifact-conformance-checked-at-package-time:25 (2688–2691)
 
 Binding: Finding:  legacy-grandfather-burndown/cxxabi-single: registered repo/path including %20 spaces warns; remove line after linking libcxx22 or declaring copy.
 
@@ -72,7 +72,7 @@ Binding: Finding:  legacy-grandfather-burndown/cxxabi-single: registered repo/pa
 >   that repo, known from `$GITHUB_REPOSITORY` (see "Grandfathered findings", below). Linking libcxx22, or
 >   declaring the copy, retires the line.
 
-### artifact-conformance-checked-at-package-time:25 (2667–2669)
+### artifact-conformance-checked-at-package-time:26 (2692–2694)
 
 Binding: Finding:  cxxabi-single: revisit visible Recaulk pointer vtables or need runtime exception not expressible per path.
 

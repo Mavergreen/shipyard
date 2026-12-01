@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:2 (782–792)
+### versioning:2 (788–798)
 
 Binding: Finding:  version-scheme: exactly one declared scheme per product and optional upstream file; version-derived: release-version once then distribute same result; version-linux-gate: Ubuntu version-check before macOS/publish, same mode, second check before upload; notes-required on publishing, no tag trigger.
 
@@ -26,7 +26,7 @@ Binding: Finding:  version-scheme: exactly one declared scheme per product and o
 > without committed notes (see "Release notes"). A version chosen by hand, a check that runs only on
 > macOS, and a pushed tag as a trigger are what this forbids.
 
-### versioning:19 (853–859)
+### versioning:19 (859–865)
 
 Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-publisher-only: own upstream file is own version with no datasource, release-version with full history, semver from notes kind, ignore VERSION, publish shared; port-only mechanics below do not apply. VERSION ignore policy is separate from the implemented tracked-membership verdict.
 
@@ -38,14 +38,14 @@ Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-p
 > still publish via `publish-release.yml@v1`. **Everything below — the two bump axes, `resolve-version.sh`,
 > `build/version.sh`, the `-mavericks.N` suffix — is for the PORT case.**
 
-### version-scaffolding-shared-wrapped:3 (1479–1480)
+### version-scaffolding-shared-wrapped:3 (1494–1495)
 
 Binding: Finding: version-wrapper/version-derived: release workflow writes derived tag VERSION; resolve-version reads build-time value for agreement.
 
 > - **`resolve-version.sh` stays the build-time reader of `VERSION`**, and `release.yml` writes `VERSION`
 >   from the tag `release-version.sh` derived, so every build job agrees with the gates.
 
-### release-notes:24 (1737–1739)
+### release-notes:24 (1752–1754)
 
 Binding: Finding: version-derived/notes-next-resolved: derive TAG at release commit, counter collision requires directory rename, notes commits do not move date version.
 
@@ -53,19 +53,19 @@ Binding: Finding: version-derived/notes-next-resolved: derive TAG at release com
 >   <short>` at the commit that will be released; for `counter`, rename the directory if another release
 >   lands first. `release-notes/` is not own code, so committing the notes does not move a date version.
 
-### the-manifest-product-mavergreen-plist:10 (2900–2900)
+### the-manifest-product-mavergreen-plist:10 (2925–2925)
 
 Binding: Finding:  manifest-generated/version-derived: version value from --version.
 
 > | `version` | `--version` | |
 
-### family-conventions-checked-not-just-written-down:43 (3396–3396)
+### family-conventions-checked-not-just-written-down:43 (3428–3428)
 
 Binding: Finding:  version-derived: check40b release.yml calls shared release-version only, disallows alternate derivers on noncomment lines, no exemption.
 
 > | **40b.** `release.yml` calls `release-version.sh` and none of `resolve-version.sh`, `self-upstream-version.sh`, `shipyard-version.sh` or `version.sh` on a non-comment line. No deviation or grandfathered line excuses it | A version computed any other way is a hand-chosen version, however automatic it looks; the gates re-derive it with `release-version.sh`, so a second deriver can only disagree |
 
-### new-project-checklist:6 (3766–3770)
+### new-project-checklist:6 (3827–3831)
 
 Binding: Finding:  release-model-declared/version-derived/version-linux-gate/release-concurrency: shared version, nonmain publish guard, Linux gate and run_id/PR concurrency. RULING old gh release create superseded by shared publish-release action, preserve token/no PAT.
 

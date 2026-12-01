@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:22 (3375–3375)
+### family-conventions-checked-not-just-written-down:22 (3407–3407)
 
 Binding: Finding:  build-output-ignored: check7d discovers each written CMake -B and tracked preset binaryDir and requires ignore.
 

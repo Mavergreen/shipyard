@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### git-sources-a-10-9-build-fetches-the-commit-s-tarball-by-sha-256:3 (2116–2131)
+### git-sources-a-10-9-build-fetches-the-commit-s-tarball-by-sha-256:3 (2131–2146)
 
 Binding: Finding: pin-bot-token-separated/source-tarball-pinned: bot verifies tarball equals commit tree on Renovate branch in read-only job, separate job writes checked hash using token and dispatches required branch build; gitIgnoredAuthors keeps bot commit; source bytes never run next to write token, build permissions separate; mismatch fails.
 

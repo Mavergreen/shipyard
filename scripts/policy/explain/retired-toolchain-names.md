@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:15 (439–442)
+### build-out-of-the-source-tree-onto-fast-local-storage:15 (444–447)
 
 Binding: Finding:  retired-toolchain-names: removed presets have no aliases, migrate to mavericks-x86_64; reject MAVERICKS_EXPECTED_MODE and refresh old cache.
 
@@ -19,19 +19,19 @@ Binding: Finding:  retired-toolchain-names: removed presets have no aliases, mig
 >   inherit `mavericks-x86_64`. `MAVERICKS_EXPECTED_MODE` is gone: defining it anywhere stops the
 >   configure, and a build directory from an older shipyard that cached it reconfigures with `--fresh`.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:17 (444–444)
+### build-out-of-the-source-tree-onto-fast-local-storage:17 (449–449)
 
 Binding: Finding:  retired-toolchain-names: remove mavericks_require_expected_mode call; no replacement shim.
 
 >   - `mavericks_require_expected_mode()` is removed. CMake stops with "Unknown CMake command"; delete the call.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:18 (445–445)
+### build-out-of-the-source-tree-onto-fast-local-storage:18 (450–450)
 
 Binding: Finding:  retired-toolchain-names: delete MAVERICKS_EXPECTED_MODE.
 
 >   - `MAVERICKS_EXPECTED_MODE` is gone, as above; delete it.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:19 (446–448)
+### build-out-of-the-source-tree-onto-fast-local-storage:19 (451–453)
 
 Binding: Finding:  retired-toolchain-names: use mavericks/modern mode values, not native/cross; avoid silent false comparisons.
 
@@ -39,20 +39,20 @@ Binding: Finding:  retired-toolchain-names: use mavericks/modern mode values, no
 >     (`mavericks_build_mode`, `MAVERICKS_MODE`, `mavericks_mode.sh`). A comparison against an old value
 >     fails nothing by itself; it is simply false everywhere, so compare against the new values.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:20 (449–450)
+### build-out-of-the-source-tree-onto-fast-local-storage:20 (454–455)
 
 Binding: Finding:  retired-toolchain-names: replace native/cross presets with mavericks-x86_64 and macos-arm64 for arm64.
 
 >   - The presets `mavericks-native` and `mavericks-cross` are now `mavericks-x86_64` and, for an arm64
 >     build, `macos-arm64`.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:21 (452–452)
+### build-out-of-the-source-tree-onto-fast-local-storage:21 (457–457)
 
 Binding: Finding:  retired-toolchain-names: check 41 refuses removed names; canonical :17–:20.
 
 >   Conventions check 41 refuses each of these by name.
 
-### family-conventions-checked-not-just-written-down:46 (3399–3399)
+### family-conventions-checked-not-just-written-down:46 (3431–3431)
 
 Binding: Finding:  retired-toolchain-names: check41 rejects specified retired function/variable/presets and old mode comparisons in tracked nontest files, scoped path grandfather or reason+exit; names replacements and documents parser misses, retire after clean release cycle.
 

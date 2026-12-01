@@ -10,7 +10,12 @@
 set -eu
 root="${1:-.}"
 [ -f "$root/INGREDIENTS.md" ] || exit 0
-sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" | awk '
+# spec: tests/deviations-test.sh -- a failed source read cannot become an empty declaration set.
+input="$(mktemp "${TMPDIR:-/tmp}/deviations-input.XXXXXX")"; finished=0
+trap 'st=$?; rm -f "$input"; if [ "$st" = 0 ] && [ "$finished" != 1 ]; then exit 2; fi' EXIT
+sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" > "$input" \
+  || { echo "deviations.sh: cannot read $root/INGREDIENTS.md" >&2; exit 2; }
+awk '
   /^- *[a-z][a-z0-9_-]*(:[^ :]*)? *:/ {
     line = $0; sub(/^- */, "", line)
     i = index(line, ":"); check = substr(line, 1, i - 1); rest = substr(line, i + 1)
@@ -142,4 +147,5 @@ sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" | awk '
     if (rest == "") { print "deviations.sh: \"" check "\" declares no reason" > "/dev/stderr"; bad = 1; next }
     print check " " glob " " rest
   }
-  END { exit bad }'
+  END { exit bad }' "$input"
+finished=1

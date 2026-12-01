@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-base-component-dev-mavergreen-base:2 (2997–3005)
+### the-base-component-dev-mavergreen-base:2 (3022–3030)
 
 Binding: Finding: base-first/install-order: each product archive includes shipyard-versioned base first, reject product using base ID; base postinstall installs helper before product postinstall, preinstall only uses existing helper, product postinstall can fall back to newest staged helper.
 
@@ -24,7 +24,7 @@ Binding: Finding: base-first/install-order: each product archive includes shipya
 > *preinstall* runs before the base's payload lands, so it uses the helper only if one is already
 > installed). The product postinstall also falls back to the newest helper staged under `.base/`.
 
-### stage-product-sh-the-one-way-to-get-install-scripts:3 (3022–3038)
+### stage-product-sh-the-one-way-to-get-install-scripts:3 (3055–3071)
 
 Binding: Finding: install-requires/install-order/install-root-safe: preinstall checks all registered requirements and minimum versions on target before any change, reports all; unlink existing helper, run outgoing-tree hook, remove valid prior outside bundles and own tree not var, skip unsafe/no-manifest entries, report cleanup failures nonfatal.
 
@@ -46,7 +46,7 @@ Binding: Finding: install-requires/install-order/install-root-safe: preinstall c
 >   no bundle is removed. A bundle or tree it cannot remove is reported, never failing the install:
 >   files the new version dropped may linger.
 
-### stage-product-sh-the-one-way-to-get-install-scripts:4 (3039–3042)
+### stage-product-sh-the-one-way-to-get-install-scripts:4 (3072–3075)
 
 Binding: Finding: install-order/install-hook-status/slim-host: postinstall link fatal, boot-only slim nonfatal warning, registry-derived agent load then product hook.
 
@@ -55,7 +55,7 @@ Binding: Finding: install-order/install-hook-status/slim-host: postinstall link 
 >   universal tree stays` and never fails the install; then the updater's agent load (`--updater-app`,
 >   whose place and label come from the registry); then the `--postinstall-hook`.
 
-### kexts-that-load-at-boot:6 (3110–3115)
+### kexts-that-load-at-boot:6 (3142–3147)
 
 Binding: Finding: kext-restart-after-write/install-order: after link before agent/hook update target volume list at installed version; restart kextd boot-only; report failure with fallback but install succeeds, absent list quietly skips.
 

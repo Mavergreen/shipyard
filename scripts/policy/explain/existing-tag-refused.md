@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:12 (813–816)
+### versioning:12 (819–822)
 
 Binding: Finding:  existing-tag-refused/version-rechecked: concurrent counter derivations can collide; later publish refuses, next shipping push includes both, rename notes to new N; retain unreleased-change revisit.
 
@@ -19,7 +19,7 @@ Binding: Finding:  existing-tag-refused/version-rechecked: concurrent counter de
 >   the next N. Notes committed under the refused N must then be renamed to the N that push derives.
 >   Revisit if a refused run ever leaves a change unreleased after the next shipping push.
 
-### release-workflow:19 (1065–1069)
+### release-workflow:19 (1071–1075)
 
 Binding: Finding:  existing-tag-refused: concurrent dispatches colliding N cause losing publish refusal and rebuild/re-dispatch; never relabel baked pkg/appcast version.
 
@@ -29,7 +29,7 @@ Binding: Finding:  existing-tag-refused: concurrent dispatches colliding N cause
 >   The version is baked into the pkg's version, the pkg filename and the appcast's `<sparkle:version>`,
 >   so a collision must **rebuild** — re-dispatch — and must never be relabeled.
 
-### an-existing-tag-refuses-the-publish:2 (1575–1578)
+### an-existing-tag-refuses-the-publish:2 (1590–1593)
 
 Binding: Finding: existing-tag-refused/no-tag-trigger: any existing tag blocks including own, collision requires rebuild and redispatch, never tag trigger; revisit if needed release path returns.
 

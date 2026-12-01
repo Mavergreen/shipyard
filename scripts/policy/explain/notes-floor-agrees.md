@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:4 (1590–1597)
+### release-notes:4 (1605–1612)
 
 Binding: Finding: notes-product-noun/notes-floor-agrees/notes-bounded: bare noun, min-os only relevant 10.9 pkg, --line accepts tag-prefix form; NEW notes-output-root: relative --out resolves from repo root, use absolute/rooted path from elsewhere.
 
@@ -23,7 +23,7 @@ Binding: Finding: notes-product-noun/notes-floor-agrees/notes-bounded: bare noun
 >   not the caller's cwd — a relative path from a subdirectory (a `build/` step, say) will not land where
 >   you typed it; pass an absolute path or one rooted at `$MAVERICKS_ROOT` from anywhere but the root.
 
-### release-notes:11 (1643–1645)
+### release-notes:11 (1658–1660)
 
 Binding: Finding: notes-floor-agrees: --min-os reflects shipped pkg actual floor verified from artifact, not survey.
 
@@ -31,7 +31,7 @@ Binding: Finding: notes-floor-agrees: --min-os reflects shipped pkg actual floor
 >   — not assumed from a survey.** A survey got this wrong twice before each repo's real build was
 >   checked. As migrated:
 
-### release-notes:12 (1647–1649)
+### release-notes:12 (1662–1664)
 
 Binding: Finding: notes-floor-agrees: dated floor table is examples to verify against artifacts, not permanent blanket 10.9.5 assumption.
 
@@ -39,7 +39,7 @@ Binding: Finding: notes-floor-agrees: dated floor table is examples to verify ag
 >   |---|---|
 >     | `10.9.5` | 1password, signal-desktop, porthole (bare `10.9` until the 2026-09-22 flag day, which found it was drift), openssh, container-tools, clang, golang, macports-legacy-support, ed25519, tailscale, swift, magic-trackpad2, ca-certs, shipyard |
 
-### release-notes:13 (1651–1659)
+### release-notes:13 (1666–1674)
 
 Binding: Finding: notes-floor-agrees: transitional dual-product release notes describe plain product pkg; each appcast independently enforces own artifact floor, intentional disagreement until merge.
 

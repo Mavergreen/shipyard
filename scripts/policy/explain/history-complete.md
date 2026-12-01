@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:17 (835–850)
+### versioning:17 (841–856)
 
 Binding: Finding:  self-upstream-date: own-code UTC date, monotonic and .N always; full git history, exact listed exclusions and path:KEY diff-only rule, git pathspec glob semantics; UPSTREAM_VERSION contributes state digest but not date; declared state/dispatch controls publish. Split classification, date and release triggers.
 
@@ -31,7 +31,7 @@ Binding: Finding:  self-upstream-date: own-code UTC date, monotonic and .N alway
 >   this rule a version says whether our code moved (container-tools shipped 37 releases
 >   as `20260727-mavericks.N`, 21 of them its own code, two of them breaking, all under one date);
 
-### versioning:19 (853–859)
+### versioning:19 (859–865)
 
 Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-publisher-only: own upstream file is own version with no datasource, release-version with full history, semver from notes kind, ignore VERSION, publish shared; port-only mechanics below do not apply. VERSION ignore policy is separate from the implemented tracked-membership verdict.
 
@@ -43,20 +43,20 @@ Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-p
 > still publish via `publish-release.yml@v1`. **Everything below — the two bump axes, `resolve-version.sh`,
 > `build/version.sh`, the `-mavericks.N` suffix — is for the PORT case.**
 
-### versioning:25 (881–882)
+### versioning:25 (887–888)
 
 Binding: Finding: history-complete: every version-resolving job fetches full tag history (fetch-depth 0), not only publishing.
 
 > - **Any job that resolves a version needs `fetch-depth: 0`** — N comes from the tags. Without them CI
 >   labels every build `-mavericks.1` and hides what it is really building.
 
-### release-workflow:13 (1041–1041)
+### release-workflow:13 (1047–1047)
 
 Binding: Finding:  history-complete: release checkout fetch-depth 0 for tags.
 
 > - `checkout` with `fetch-depth: 0` (version.sh counts tags).
 
-### linux-gate-first:3 (1136–1158)
+### linux-gate-first:3 (1151–1173)
 
 Binding: Finding: EXAMPLE ver/conventions/build YAML illustrates linux-gate-first:2; additionally checkout credentials false and full history; no literal job name mandatory if semantics hold.
 
@@ -84,7 +84,7 @@ Binding: Finding: EXAMPLE ver/conventions/build YAML illustrates linux-gate-firs
 >     runs-on: macos-26
 > ```
 
-### a-rust-product-builds-on-linux:3 (1179–1196)
+### a-rust-product-builds-on-linux:3 (1194–1211)
 
 Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shipyard-install, build-outside-source and package gates; specific runner timeout is example unless separately required.
 
@@ -107,7 +107,7 @@ Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shi
 >       # ... tests, notes, feed, artifact conformance and upload, unchanged ...
 > ```
 
-### a-new-upstream-links-upstream-s-own-notes:4 (1940–1944)
+### a-new-upstream-links-upstream-s-own-notes:4 (1955–1959)
 
 Binding: Finding: upstream-notes-due/history-complete: new upstream only based on other same-upstream tags; repackage none. RULING standalone upstream-notes mode warns on unavailable tags, whereas current generator --url-only treats inability to decide as fatal; preserve mode scope. Adjudication: Tag-list uncertainty warns only in legacy standalone section mode and blocks the current generator mode; no false new-upstream claim in either mode.
 
@@ -117,7 +117,7 @@ Binding: Finding: upstream-notes-due/history-complete: new upstream only based o
 >   whose tags it cannot list gets no section and a warning — never a false "new" — so the notes job
 >   needs `fetch-depth: 0`.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:8 (2019–2024)
+### consuming-a-mavergreen-toolchain-auto-propagation:8 (2034–2039)
 
 Binding: Finding: version-mode-shared/history-complete: committed VERSION legacy repo derives next repackage N from highest matching tags with full history, never stale VERSION or commit-back; reconcile with version-untracked migration.
 

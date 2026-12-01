@@ -36,14 +36,14 @@ Binding: Example independently prescribes install@v1 and the shared configure/bu
 >   - run: shipyard-ctest --preset x86_64
 >   ```
 
-### release-workflow:22 (1081–1082)
+### release-workflow:22 (1087–1088)
 
 Binding: Finding:  linux-build/macos-blocker: build on ubuntu, macOS late job uses specified runner/fallback; NEW action-version-current: new repos actions/*@v7 as source snapshot policy.
 
 > - Build jobs run on Linux (`ubuntu-latest`); a macOS job (below) uses `macos-26` (fallback
 >   `macos-15`); `actions/*@v7` on new repos.
 
-### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:2 (1086–1089)
+### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:2 (1092–1095)
 
 Binding: Finding:  linux-build/arm64-proof: all pkg/payload/slices built on Linux through shared clang22/stevedore/readers; only late modern-smoke on macOS absent named blocker.
 
@@ -52,7 +52,7 @@ Binding: Finding:  linux-build/arm64-proof: all pkg/payload/slices built on Linu
 > release is for. Only a late `modern-smoke` job, the arm64 and Apple Silicon proof (check 37), stays
 > on macOS.
 
-### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:6 (1120–1124)
+### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:6 (1126–1130)
 
 Binding: Finding:  macos-blocker/linux-build: named reason+exit for builds impossible on Linux in principle; treat blocker as explicit exception and revisit.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:2 (571–573)
+### renovate-automerge:2 (577–579)
 
 Binding: Finding:  renovate-path and renovate-shared-preset: config at .github/renovate.json, schema/extends plus own upstream manager/rules; shared preset sets recommended and automerge.
 
@@ -18,14 +18,14 @@ Binding: Finding:  renovate-path and renovate-shared-preset: config at .github/r
 > ["github>Mavergreen/shipyard"]}` plus your upstream manager and rules. The shared preset provides
 > `config:recommended` + `automerge: true`.
 
-### renovate-automerge:3 (575–576)
+### renovate-automerge:3 (581–582)
 
 Binding: Finding:  renovate-path: one allowed config location, alternatives prohibited, scoped path deviations elsewhere apply.
 
 > **That path, and no other.** Renovate itself accepts a config at the repo root, in `.github/`,
 > `.gitlab/` or as `.renovaterc*`, but the family uses exactly one:
 
-### renovate-automerge:4 (577–581)
+### renovate-automerge:4 (583–587)
 
 Binding: Finding:  scaffold-drift/renovate-path: configure scaffolds missing shared config unless opt-out, explaining duplicate/dead configs and dirty tree; preserve opt-out.
 
@@ -35,7 +35,7 @@ Binding: Finding:  scaffold-drift/renovate-path: configure scaffolds missing sha
 >   written beside it by its first build. That dirties the tree `assert-tree-clean.sh` checks, and
 >   Renovate reads only the first config it finds, so one of the two is silently dead.
 
-### renovate-automerge:5 (582–585)
+### renovate-automerge:5 (588–591)
 
 Binding: Finding:  renovate-path: tracked config elsewhere fails even alongside canonical file; checks 4/4b/13 see only canonical location.
 
@@ -44,20 +44,20 @@ Binding: Finding:  renovate-path: tracked config elsewhere fails even alongside 
 >   be. The gate now enforces the location (check 26): a tracked Renovate config at any other
 >   path, with or without `.github/renovate.json` beside it, fails.
 
-### renovate-automerge:6 (587–588)
+### renovate-automerge:6 (593–594)
 
 Binding: Finding:  renovate-path: git mv misplaced config, do not copy and leave duplicate.
 
 > When you find a root `renovate.json`, move it (`git mv renovate.json .github/renovate.json`); do not
 > copy it.
 
-### family-conventions-checked-not-just-written-down:33 (3386–3386)
+### family-conventions-checked-not-just-written-down:33 (3418–3418)
 
 Binding: Finding:  renovate-path: check26 only .github/renovate.json tracked, scoped path exception and git mv remedy.
 
 > | **26.** No tracked Renovate config other than `.github/renovate.json` (`renovate.json`, `renovate.json5`, `.renovaterc`, `.renovaterc.json`, `.renovaterc.json5`, `.github/renovate.json5`, `.gitlab/renovate.json`, `.gitlab/renovate.json5`), alone **or** beside it; a path is excused by `- renovate-path:<path>: <reason>` | Checks 4, 4b and 13 read only `.github/renovate.json`, and shipyard's configure step scaffolds it when absent, so a config kept elsewhere exempts its repo from them without anyone deciding it should, and beside the scaffold is dead config (Renovate takes one by precedence). Fix: `git mv <path> .github/renovate.json` |
 
-### new-project-checklist:2 (3752–3755)
+### new-project-checklist:2 (3813–3816)
 
 Binding: Finding:  renovate-path/renovate-shared-preset/pr-build-required/automerge-enabled/branch-checks-real: canonical config extends preset and upstream manager, PR check or true if no build; prompt automerge needs both repo setting and real required check. Preserve later policy exception to narrow patch/minor rules.
 

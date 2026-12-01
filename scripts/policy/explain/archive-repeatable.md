@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:10 (2740–2745)
+### standalone-archive:10 (2765–2770)
 
 Binding: Finding:  archive-repeatable: sorted entries, source-date-epoch, gzip no name/time, root:wheel when supported; Linux archive reproducible, 10.9 tar limitation reported; resolve bin links within root and rewrite app links relative, dangling fails.
 

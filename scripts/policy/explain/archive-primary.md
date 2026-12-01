@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:3 (2702–2704)
+### standalone-archive:3 (2727–2729)
 
 Binding: Finding:  archive-primary/pkg-derivation: archive primary, derive pkg in exactly three declared operations.
 
@@ -18,7 +18,7 @@ Binding: Finding:  archive-primary/pkg-derivation: archive primary, derive pkg i
 > derivation is three declared steps and nothing else, so what separates the two forms can be read
 > without building either:
 
-### standalone-archive:7 (2715–2725)
+### standalone-archive:7 (2740–2750)
 
 Binding: Finding:  archive-primary/pkg-derivation: stage archive then validate before deriving pkg tree, restore applications and absolute pkg bin links, reject undeclared bundle/missing bundle/path collision, failure leaves no output.
 
@@ -34,7 +34,7 @@ Binding: Finding:  archive-primary/pkg-derivation: stage archive then validate b
 >   a bundle that is not a declared requires, a bundled path the tree lacks, or a pkg-only path the tree
 >   already has fails, and a failed run leaves no output. codex-cli is the worked example.
 
-### standalone-archive:8 (2726–2734)
+### standalone-archive:8 (2751–2759)
 
 Binding: Finding:  archive-primary/legacy-grandfather-burndown: new adoption archive-first, existing pkg-first migrates next release; report old flow not yet fail; reopen if unchanged pkg cannot derive.
 

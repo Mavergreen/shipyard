@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-manifest-product-mavergreen-plist:14 (2904–2904)
+### the-manifest-product-mavergreen-plist:14 (2929–2929)
 
 Binding: Finding:  manifest-outside-complete: outside derived from all staged files/links outside tree, collapsed to enclosing app/kext/prefPane/plugin/bundle/framework/jdk.
 
 > | `outside` | **the stage itself** | every file or link staged outside the tree, collapsed to its enclosing `.app`, `.kext`, `.prefPane`, `.plugin`, `.bundle`, `.framework` or `.jdk` |
 
-### the-manifest-product-mavergreen-plist:16 (2907–2909)
+### the-manifest-product-mavergreen-plist:16 (2932–2934)
 
 Binding: Finding:  manifest-outside-complete/manifest-roundtrip: render manifest last after updater staging and require each scalar roundtrips exactly.
 
@@ -24,13 +24,13 @@ Binding: Finding:  manifest-outside-complete/manifest-roundtrip: render manifest
 > `stage_product.sh` renders it last, after the updater is staged. Every scalar value must read back
 > exactly as written, or rendering fails: a manifest quietly missing its `name` is worse than a failed build.
 
-### where-a-product-may-install:9 (3139–3139)
+### where-a-product-may-install:9 (3171–3171)
 
 Binding: Finding: manifest/manifest-outside-complete: exactly one manifest for nonbase payload, product matches tree, registry identifier in pkg, outside complete/used/safe and generated safe but need not exist; exception pkg filename.
 
 > | `manifest` | a pkg that installs anything besides the base's staged helper carries exactly one manifest; its `product` is its directory; its `identifier` is the one the registry gives that product, and one of the pkg's components; its `outside` names everything installed outside the tree, exactly as uninstall would remove it (the entry itself, or a bundle directory and what is inside it), with no entry left unused and none in a shape the helper refuses; every `generated` entry has a shape the helper accepts, and need not be in the payload | the pkg filename |
 
-### where-a-product-may-install:18 (3151–3161)
+### where-a-product-may-install:18 (3183–3193)
 
 Binding: Finding: install-path/manifest-outside-complete: OS-mandated locations allowed with scoped reason, outside still lists them and even outside-only product retains manifest tree; updater support path remains until retirement.
 

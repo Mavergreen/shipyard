@@ -22,7 +22,7 @@ Binding: Route fixes to their shared/upstream home, not sideways; scope local de
 > something hard, record it where the family will act on it (shipyard's queue, or a spec), not only in
 > the product's own notes.
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:2 (530–533)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:2 (536–539)
 
 Binding: Finding:  shared-fix-ownership: MacPorts pinned unmodified ingredient, family-authored missing symbol/header alongside it, not inside it.
 
@@ -31,7 +31,7 @@ Binding: Finding:  shared-fix-ownership: MacPorts pinned unmodified ingredient, 
 > commit-pinned ingredient of Recaulk, and that is what keeps its bumps clean: our code lives beside it,
 > never inside it.
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:3 (535–538)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:3 (541–544)
 
 Binding: Finding:  required-symbol-purpose/shared-fix-ownership: upstream MacPorts clock_gettime differs from family-authored backfill; three-tier policy contextual to :4–:9.
 
@@ -40,7 +40,7 @@ Binding: Finding:  required-symbol-purpose/shared-fix-ownership: upstream MacPor
 > carries it -- golang just *links* it (now through Recaulk). Our *own* back-fill is a different thing
 > (upstream doesn't have it) and needs a different home. Three tiers, in order:
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:4 (540–543)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:4 (546–549)
 
 Binding: Finding:  backfill-forwarding/shared-fix-ownership: first offer generally useful C symbol backfill upstream MacPorts; accepted fix propagates via Recaulk ingredient bump.
 
@@ -49,7 +49,7 @@ Binding: Finding:  backfill-forwarding/shared-fix-ownership: first offer general
 >    normal Recaulk ingredient bump, zero family maintenance. Best for a genuinely-general C
 >    symbol back-fill.
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:5 (544–548)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:5 (550–554)
 
 Binding: Finding:  shared-fix-ownership: Recaulk is default family home for own backfills, not mavericks-compat; backfills in librecaulk.a, overrides only libRecaulkSystem.dylib; self-upstream versioning. Follow :6/:7 distinct tests.
 
@@ -59,7 +59,7 @@ Binding: Finding:  shared-fix-ownership: Recaulk is default family home for own 
 >    Back-fills go into `librecaulk.a`, which every family product links plainly; overrides go only into
 >    `libRecaulkSystem.dylib`. Two rules, each enforced by a Recaulk test:
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:9 (561–563)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:9 (567–569)
 
 Binding: Finding:  local-compat-decision/shared-fix-ownership: per-repo backfill last resort genuinely local, recorded baked input in INGREDIENTS, delete when Recaulk gains symbol.
 
@@ -67,7 +67,7 @@ Binding: Finding:  local-compat-decision/shared-fix-ownership: per-repo backfill
 >    alone needs), recorded in that repo's `INGREDIENTS.md` as a baked-in input. Delete it when Recaulk
 >    gains the symbol.
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:10 (565–567)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:10 (571–573)
 
 Binding: Finding:  shared-fix-ownership: no private generic backfill and no runtime backfill symbol in shipyard (build-only facilities).
 

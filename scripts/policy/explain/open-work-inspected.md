@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### before-you-plan-or-execute-open-issues-and-pull-requests:2 (3317–3319)
+### before-you-plan-or-execute-open-issues-and-pull-requests:2 (3349–3351)
 
 Binding: Finding:  open-work-inspected: when session starts and before superpowers planning/execution for pushed repo, list open issues excluding Dependency Dashboard and all PRs including Renovate.
 
@@ -18,14 +18,14 @@ Binding: Finding:  open-work-inspected: when session starts and before superpowe
 > executing superpowers work in it, list its open issues (except Renovate's Dependency Dashboard) and its
 > open pull requests, Renovate's included:
 
-### before-you-plan-or-execute-open-issues-and-pull-requests:4 (3326–3327)
+### before-you-plan-or-execute-open-issues-and-pull-requests:4 (3358–3359)
 
 Binding: Finding:  open-work-inspected: tell maintainer each open item before starting; stuck Renovate is signal not backlog.
 
 > Renovate pull requests should merge themselves; one that stays open is a symptom, not a backlog. For
 > each item, tell the maintainer before starting the work:
 
-### before-you-plan-or-execute-open-issues-and-pull-requests:7 (3333–3333)
+### before-you-plan-or-execute-open-issues-and-pull-requests:7 (3365–3365)
 
 Binding: Finding:  open-work-inspected: report other open items and relevance to work.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### cutting-a-release:2 (3697–3703)
+### cutting-a-release:2 (3729–3735)
 
 Binding: Finding:  cut-release-shared/release-run-lock: helper refuses queued/running release same ref, chooses workflow input true or plain, main/default ref override, waits and reports tag URL, failure names jobs or missing publish; --if-needed lets repo decide.
 

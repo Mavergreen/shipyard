@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### cutting-a-release:4 (3711–3715)
+### cutting-a-release:4 (3743–3747)
 
 Binding: Finding:  workflow-no-inflight-change: do not update main workflow while publishing run in flight, await completion or redispatch main after resulting 403.
 
@@ -20,7 +20,7 @@ Binding: Finding:  workflow-no-inflight-change: do not update main workflow whil
 > run (2026-10-18). Let the release finish first; if it already failed that way, dispatch it again
 > from main (`cut-release.sh`), as publish-release's error says.
 
-### common-mistakes:10 (3933–3937)
+### common-mistakes:10 (3994–3998)
 
 Binding: Do not push product workflow changes during an in-flight release; dispatch from new main when that mismatch has caused a failed publish.
 

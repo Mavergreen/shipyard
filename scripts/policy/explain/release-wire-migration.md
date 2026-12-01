@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-release-is-a-declared-state-not-an-event:7 (1461–1467)
+### a-release-is-a-declared-state-not-an-event:7 (1476–1482)
 
 Binding: Finding: publish-eligible/release-wire-migration: automatic publishing main only, human dispatch any ref; wire format bump recomputes and rerecords tag digests, never republish; unreadable marker blocks until migration.
 

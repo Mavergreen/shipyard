@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-workflow:3 (1009–1011)
+### release-workflow:3 (1015–1017)
 
 Binding: Finding:  release-model-declared/publish-eligible: auto-cut on main new upstream with build-derived decision, when Renovate merge itself should release.
 
@@ -18,7 +18,7 @@ Binding: Finding:  release-model-declared/publish-eligible: auto-cut on main new
 >   `<upstream>-mavericks.1` by itself. The publish decision lives in the build job
 >   (`steps.ver.outputs.release`). Use this when Renovate merging the bump should *itself* release.
 
-### release-workflow:14 (1042–1044)
+### release-workflow:14 (1048–1050)
 
 Binding: Finding:  publish-eligible/version-mode-shared: version step computes version and rel; force rel=no except main push or explicit dispatch, output full/tag/release; reconcile later release-version shared derivation.
 
@@ -26,14 +26,14 @@ Binding: Finding:  publish-eligible/version-mode-shared: version step computes v
 >   push to `refs/heads/main` or an explicit `workflow_dispatch`** (so PRs and non-main-branch pushes never
 >   publish); writes `VERSION`; sets outputs `full`/`tag`/`release`.
 
-### release-workflow:21 (1079–1080)
+### release-workflow:21 (1085–1086)
 
 Binding: Finding:  publish-eligible/signing-no-key-exposure: sign/appcast and publish only when release=yes, fork PR resolves no and cannot access private signing key.
 
 > - Sign/appcast and publish steps gate on `steps.ver.outputs.release == 'yes'`. Fork PRs never touch
 >   `SPARKLE_PRIVATE_KEY` (they resolve `release=no`).
 
-### skip-a-build-of-a-tree-that-is-already-green:3 (1321–1340)
+### skip-a-build-of-a-tree-that-is-already-green:3 (1336–1355)
 
 Binding: Finding: EXAMPLE YAML canonical skip-a-build-of-a-tree-that-is-already-green:2; checkout/install/publish decision precede action, read permissions and exact jobs, build guarded by reuse.
 
@@ -58,7 +58,7 @@ Binding: Finding: EXAMPLE YAML canonical skip-a-build-of-a-tree-that-is-already-
 >     if: ${{ needs.version.outputs.reuse == '' }}
 > ```
 
-### a-release-is-a-declared-state-not-an-event:7 (1461–1467)
+### a-release-is-a-declared-state-not-an-event:7 (1476–1482)
 
 Binding: Finding: publish-eligible/release-wire-migration: automatic publishing main only, human dispatch any ref; wire format bump recomputes and rerecords tag digests, never republish; unreadable marker blocks until migration.
 
@@ -70,7 +70,7 @@ Binding: Finding: publish-eligible/release-wire-migration: automatic publishing 
 >   `--ref <tag>` and re-record it. Until then `release-needed.sh` refuses to publish rather than read
 >   an unreadable marker as an absent one.
 
-### common-mistakes:7 (3930–3930)
+### common-mistakes:7 (3991–3991)
 
 Binding: PR builds resolve release=no and do not publish.
 

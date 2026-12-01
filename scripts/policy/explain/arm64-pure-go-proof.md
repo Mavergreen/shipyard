@@ -30,7 +30,7 @@ Binding: Default x86_64; require meaningful install-path scope and eligible cons
 > A pure-Go arm64 slice is declared `- arm64-pure-go:<glob>: <reason>` instead, and conformance proves it
 > on Linux in place of the job (see "Pure-Go arm64 slices are proven on Linux", below).
 
-### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:4 (1096–1114)
+### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:4 (1102–1120)
 
 Binding: Finding:  arm64-pure-go-proof: scoped install glob, recorded CGO_ENABLED=0, internal Go linker/no LC tool, allowed dylibs only, macOS arm64 LC floor and scoped SDK exception, fat x86 companion, validate ad-hoc SHA256 page hashes through codeLimit; failure blocks, drop exemption and smoke; no smoke if only pure Go; other languages require smoke; no periodic real launch, revisit launch failure.
 
@@ -54,7 +54,7 @@ Binding: Finding:  arm64-pure-go-proof: scoped install glob, recorded CGO_ENABLE
 > **Revisit when** any family release is found not launching on Apple Silicon: that product goes back to
 > `- arm64:` and `modern-smoke`, and this rule needs a real launch beside the static proof.
 
-### arm64-is-built-on-linux:4 (1268–1271)
+### arm64-is-built-on-linux:4 (1283–1286)
 
 Binding: Finding: arm64-pure-go-proof/arm64-proof/smoke-only-publishing: pure Go static Linux proof, others late macOS arm64 smoke only on publishing; macos-blocker for Mac builds.
 
@@ -63,7 +63,7 @@ Binding: Finding: arm64-pure-go-proof/arm64-proof/smoke-only-publishing: pure Go
 > check 39 gates to publishing runs only. Check 36 keeps pushing build jobs to Linux: an arm64 build on
 > macOS needs a named blocker.
 
-### family-conventions-checked-not-just-written-down:39 (3392–3392)
+### family-conventions-checked-not-just-written-down:39 (3424–3424)
 
 Binding: Finding:  arm64-proof/arm64-pure-go-proof: check37 ordinary scoped arm64 needs macOS modern-smoke in publish needs, pure-Go-only forbids it; per-slice declarations, updater exception, nontrivial glob and grandfathered warning behavior.
 

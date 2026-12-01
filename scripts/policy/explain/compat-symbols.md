@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:29 (229–229)
+### shipyard-consume-its-facilities-never-hand-roll-them:29 (234–234)
 
 Binding: Use the shared compatibility guard for floor, recorded SDK and symbols, with Objective-C sends when OBJC_STRICT is requested.
 
 > | `mavericks_assert_binary_compatible` · `MavericksCompatGuard` · `assert_binary_compatible.sh` | proves a built binary is 10.9-safe (floor + recorded SDK + symbol set; with `OBJC_STRICT`, every Objective-C send) | a bespoke compat check |
 
-### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:4 (486–488)
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:4 (491–493)
 
 Binding: Finding:  compat-floor/compat-symbols: gate every shipped binary for 10.9 floor and unavailable imports using shared guard or equivalent.
 

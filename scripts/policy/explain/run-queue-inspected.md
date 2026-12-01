@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### pushing-is-a-request-for-ci-feedback-not-a-save-button:4 (979–981)
+### pushing-is-a-request-for-ci-feedback-not-a-save-button:4 (985–987)
 
 Binding: Finding:  run-queue-inspected: inspect existing main runs before pushing to avoid queueing needless builds.
 

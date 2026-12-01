@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-base-component-dev-mavergreen-base:3 (3007–3012)
+### the-base-component-dev-mavergreen-base:4 (3040–3045)
 
 Binding: Finding: base-no-downgrade: stage .base/version, install helper/paths only if missing/malformed/older numeric installed version, clean stage either way; revisit Installer shared component order/refusal.
 

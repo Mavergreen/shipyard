@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### app-icons-forced-decision-no-unopted-placeholders:4 (2315–2320)
+### app-icons-forced-decision-no-unopted-placeholders:4 (2330–2335)
 
 Binding: Finding: preset-icon-current: preset references vendor PNG URL and package icon glob rather than shipping vendor icon; call shared weekly and push check, invalid URL/glob fails.
 

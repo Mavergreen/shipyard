@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### arm64-is-built-on-linux:4 (1268–1271)
+### arm64-is-built-on-linux:4 (1283–1286)
 
 Binding: Finding: arm64-pure-go-proof/arm64-proof/smoke-only-publishing: pure Go static Linux proof, others late macOS arm64 smoke only on publishing; macos-blocker for Mac builds.
 
@@ -19,7 +19,7 @@ Binding: Finding: arm64-pure-go-proof/arm64-proof/smoke-only-publishing: pure Go
 > check 39 gates to publishing runs only. Check 36 keeps pushing build jobs to Linux: an arm64 build on
 > macOS needs a named blocker.
 
-### smoke-only-in-a-publishing-run:2 (1284–1288)
+### smoke-only-in-a-publishing-run:2 (1299–1303)
 
 Binding: Finding: smoke-only-publishing: smoke only when shared publish decision true, including dispatch/reconcile/releasing main; never nonrelease PR/branch; same publish condition.
 
@@ -29,7 +29,7 @@ Binding: Finding: smoke-only-publishing: smoke only when shared publish decision
 > the `ver` step, and read as an output; modern-smoke's `if:` repeats the publish job's term, never a
 > condition of its own:
 
-### smoke-only-in-a-publishing-run:3 (1290–1299)
+### smoke-only-in-a-publishing-run:3 (1305–1314)
 
 Binding: Finding: EXAMPLE YAML canonical smoke-only-in-a-publishing-run:2; shared publish term and publish needs smoke, acceptance and scan; names/runner are illustrative.
 
@@ -44,7 +44,7 @@ Binding: Finding: EXAMPLE YAML canonical smoke-only-in-a-publishing-run:2; share
 >     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
 > ```
 
-### smoke-only-in-a-publishing-run:4 (1301–1311)
+### smoke-only-in-a-publishing-run:4 (1316–1326)
 
 Binding: Finding: smoke-only-publishing/required-skip-policy: mirror every extra publish if term, skipped smoke passes required only when publish skips; macOS build itself remains PR gate and must not be similarly skipped; retain two revisit triggers.
 
@@ -60,7 +60,7 @@ Binding: Finding: smoke-only-publishing/required-skip-policy: mirror every extra
 > changes macOS runner availability or pricing, or a release fails modern-smoke on something a PR run
 > would have caught a day earlier.
 
-### family-conventions-checked-not-just-written-down:41 (3394–3394)
+### family-conventions-checked-not-just-written-down:41 (3426–3426)
 
 Binding: Finding:  smoke-only-publishing: check39 smoke if includes all top-level publish if terms ignoring status functions/wrappers; missing publish condition fails; separate smoke-gate grandfather.
 

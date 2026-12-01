@@ -20,13 +20,13 @@ Binding: One upstream becomes a 10.9-compatible package with Sparkle through the
 > and a common release/versioning shape. This skill is the family's conventions plus the judgment calls
 > that copying one repo can't teach.
 
-### versioning:6 (801–801)
+### versioning:6 (807–807)
 
 Binding: Finding:  version-scheme/version-mode-shared: port upstream-mavericks.N, reset N=1 on upstream bump, auto retains N, local dispatch max N+1.
 
 > | `port` | `<upstream>-mavericks.N` | `version.sh` in the mode the release uses, via `release-version.sh` | N resets to 1 when the upstream moves; `auto` keeps the current N, `local` (a `local_release` dispatch) cuts max N+1 |
 
-### versioning:20 (861–864)
+### versioning:20 (867–870)
 
 Binding: Finding:  version-mode-shared: external upstream bump resets N=1; local dispatch packaging bump N+1, never hand-edit VERSION.
 
@@ -35,7 +35,7 @@ Binding: Finding:  version-mode-shared: external upstream bump resets N=1; local
 > suffix** moves for a packaging-only re-release (recipe/patch/updater/CA change, upstream unchanged): via
 > `workflow_dispatch local_release=true`, which cuts N+1. Never hand-edit `VERSION` for either — it's computed.
 
-### versioning:24 (876–880)
+### versioning:24 (882–886)
 
 Binding: Finding:  version-mode-shared: release-mode derives event repackage once, all jobs resolving versions use same mode; avoid serializing independent builds merely to share decision.
 
@@ -45,7 +45,7 @@ Binding: Finding:  version-mode-shared: release-mode derives event repackage onc
 >   a parallel job has no way to know a repackage is in progress. Making one job `needs:` the other fixes
 >   it by serialising builds that have no reason to wait; a shared decision does not.
 
-### versioning:27 (887–890)
+### versioning:27 (893–896)
 
 Binding: Finding: version-mode-shared/version-wrapper: exact auto/local N and RELEASE algorithm, upstream changes reset N, output FULL/TAG/RELEASE; copy shared wrapper verbatim.
 
@@ -54,7 +54,7 @@ Binding: Finding: version-mode-shared/version-wrapper: exact auto/local N and RE
 >   `local` → N=max+1/`RELEASE=yes` (a packaging-only repackage). N resets to 1 whenever `UPSTREAM_VERSION`
 >   changes. Emits `FULL=`/`TAG=`/`RELEASE=` lines.
 
-### release-workflow:14 (1042–1044)
+### release-workflow:14 (1048–1050)
 
 Binding: Finding:  publish-eligible/version-mode-shared: version step computes version and rel; force rel=no except main push or explicit dispatch, output full/tag/release; reconcile later release-version shared derivation.
 
@@ -62,7 +62,7 @@ Binding: Finding:  publish-eligible/version-mode-shared: version step computes v
 >   push to `refs/heads/main` or an explicit `workflow_dispatch`** (so PRs and non-main-branch pushes never
 >   publish); writes `VERSION`; sets outputs `full`/`tag`/`release`.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:8 (2019–2024)
+### consuming-a-mavergreen-toolchain-auto-propagation:8 (2034–2039)
 
 Binding: Finding: version-mode-shared/history-complete: committed VERSION legacy repo derives next repackage N from highest matching tags with full history, never stale VERSION or commit-back; reconcile with version-untracked migration.
 

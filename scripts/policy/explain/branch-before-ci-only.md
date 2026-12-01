@@ -10,37 +10,37 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### pushing-is-a-request-for-ci-feedback-not-a-save-button:7 (988–988)
+### pushing-is-a-request-for-ci-feedback-not-a-save-button:7 (994–994)
 
 Binding: Finding:  branch-before-ci-only: propose branch when only GitHub CI can prove change; examples follow.
 
 > - **Propose a branch when only GitHub CI can prove the change.** Examples:
 
-### pushing-is-a-request-for-ci-feedback-not-a-save-button:8 (989–989)
+### pushing-is-a-request-for-ci-feedback-not-a-save-button:8 (995–995)
 
 Binding: Finding:  branch-before-ci-only: workflow changes are CI-only branch example, contextual to :7.
 
 >   - a `release.yml` or other workflow change;
 
-### pushing-is-a-request-for-ci-feedback-not-a-save-button:9 (990–990)
+### pushing-is-a-request-for-ci-feedback-not-a-save-button:9 (996–996)
 
 Binding: Finding:  branch-before-ci-only: new job is CI-only branch example.
 
 >   - a new job;
 
-### pushing-is-a-request-for-ci-feedback-not-a-save-button:10 (991–991)
+### pushing-is-a-request-for-ci-feedback-not-a-save-button:10 (997–997)
 
 Binding: Finding:  branch-before-ci-only: opposite host job when unavailable locally is CI-only branch example.
 
 >   - a job for the other kind of host (macOS-only work from a Linux box, or the reverse);
 
-### pushing-is-a-request-for-ci-feedback-not-a-save-button:11 (992–992)
+### pushing-is-a-request-for-ci-feedback-not-a-save-button:11 (998–998)
 
 Binding: Finding:  branch-before-ci-only: first real run being release is CI-only branch example.
 
 >   - anything whose first real run is a release.
 
-### pushing-is-a-request-for-ci-feedback-not-a-save-button:12 (994–1001)
+### pushing-is-a-request-for-ci-feedback-not-a-save-button:12 (1000–1007)
 
 Binding: Finding:  branch-before-ci-only/history-fast-forward/pr-explicit: explain proposed CI-only branch and obtain maintainer agreement, green then rebase/fast-forward no merge commit; PR only when protection requires PR checks and permission each time. Session instructions prevail.
 

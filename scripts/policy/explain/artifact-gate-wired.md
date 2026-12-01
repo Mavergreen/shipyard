@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-rust-product-builds-on-linux:3 (1179–1196)
+### a-rust-product-builds-on-linux:3 (1194–1211)
 
 Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shipyard-install, build-outside-source and package gates; specific runner timeout is example unless separately required.
 
@@ -33,7 +33,7 @@ Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shi
 >       # ... tests, notes, feed, artifact conformance and upload, unchanged ...
 > ```
 
-### sdk-pinning-checked-on-what-ships:14 (2401–2403)
+### sdk-pinning-checked-on-what-ships:14 (2417–2419)
 
 Binding: Finding: sdk-pin/artifact-gate-wired: package facts enumerate each slice in pkg and shipped archive, conformance checks every one.
 
@@ -41,14 +41,14 @@ Binding: Finding: sdk-pin/artifact-gate-wired: package facts enumerate each slic
 >   `macho` fact for every Mach-O slice in every pkg payload and shipped tarball, and conformance's
 >   `sdk-pin` rule checks each one. Check 21 already makes every pkg-building repo run conformance.
 
-### artifact-conformance-checked-at-package-time:2 (2556–2557)
+### artifact-conformance-checked-at-package-time:2 (2572–2573)
 
 Binding: Finding:  artifact-gate-wired: repo gate and package-time output conformance distinct; run artifact checker before publish when artifacts exist.
 
 > The conventions gate constrains the REPO. `check-artifact-conformance.sh` constrains what comes OUT,
 > and runs at package time — before publish, where the artifacts exist.
 
-### family-conventions-checked-not-just-written-down:23 (3376–3376)
+### family-conventions-checked-not-just-written-down:23 (3408–3408)
 
 Binding: Finding:  artifact-gate-wired: check21 identifies pkg producers and requires noncomment conformance or reasoned exemption; library-only exemption refused if actual package publication detected, legacy stevedore paths grandfathered.
 

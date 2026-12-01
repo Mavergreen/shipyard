@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-helper-mavergreen:9 (2949–2949)
+### the-helper-mavergreen:9 (2974–2974)
 
 Binding: Finding:  NEW helper-check-drift: check detects dangling or unowned farm links, product-directory mismatch, missing links and system-replace drift, reports stderr and nonzero; assert-installed-shipyard invokes it.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:52 (3457–3459)
+### family-conventions-checked-not-just-written-down:52 (3489–3491)
 
 Binding: Finding:  ingredient-settled: optional caller for coalescing downstream bumps; not an unconditional requirement for every repo.
 
@@ -18,7 +18,7 @@ Binding: Finding:  ingredient-settled: optional caller for coalescing downstream
 > family repos would otherwise merge a bump of X before the product between them has taken X. A repo
 > that wants the check adds this caller, as `.github/workflows/ingredients-settled.yml`:
 
-### family-conventions-checked-not-just-written-down:54 (3473–3477)
+### family-conventions-checked-not-just-written-down:54 (3505–3509)
 
 Binding: Finding:  ingredient-settled: head status success for non-Renovate/no family input/all caught up/label, pending names lag and duration, failure on unreadable state or job failure; never silent pass.
 
@@ -28,13 +28,13 @@ Binding: Finding:  ingredient-settled: head status success for non-Renovate/no f
 >   `failure`: it could not tell (a registry or Declared state it cannot read, or the job itself could not
 >   run). Never a silent pass.
 
-### family-conventions-checked-not-just-written-down:55 (3478–3478)
+### family-conventions-checked-not-just-written-down:55 (3510–3510)
 
 Binding: Finding:  ingredient-settled: urgent or security label immediately settles PR.
 
 > - **A PR labelled `urgent` or `security` is settled at once.**
 
-### family-conventions-checked-not-just-written-down:57 (3481–3485)
+### family-conventions-checked-not-just-written-down:57 (3513–3517)
 
 Binding: Finding:  ingredient-settled: hourly base-repo sweep rechecks same-repo Renovate and posts success for other open PRs including forks; PR mode only same-repo because fork cannot post.
 

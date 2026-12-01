@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### rosetta-none-ci-included-x86-64-runs-on-10-9:5 (2468–2475)
+### rosetta-none-ci-included-x86-64-runs-on-10-9:5 (2484–2491)
 
 Binding: Finding: rosetta-build-alternative: replace translated build generator/host tool with arm64-native equal-output alternative, including implicit make execution, and guard it with tests.
 

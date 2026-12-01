@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:5 (544–548)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:5 (550–554)
 
 Binding: Finding:  shared-fix-ownership: Recaulk is default family home for own backfills, not mavericks-compat; backfills in librecaulk.a, overrides only libRecaulkSystem.dylib; self-upstream versioning. Follow :6/:7 distinct tests.
 
@@ -20,7 +20,7 @@ Binding: Finding:  shared-fix-ownership: Recaulk is default family home for own 
 >    Back-fills go into `librecaulk.a`, which every family product links plainly; overrides go only into
 >    `libRecaulkSystem.dylib`. Two rules, each enforced by a Recaulk test:
 
-### versioning:16 (826–833)
+### versioning:16 (832–839)
 
 Binding: Finding:  self-upstream-kind: decide external port versus own upstream; date-versioned external port still mavericks suffix, own product drops suffix even if bundling ingredients.
 
@@ -33,7 +33,7 @@ Binding: Finding:  self-upstream-kind: decide external port versus own upstream;
 > components but whose product is its own code) — has no "repackage-of-someone-else" axis, so
 > it **drops the `-mavericks` suffix** and versions itself directly:
 
-### versioning:19 (853–859)
+### versioning:19 (859–865)
 
 Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-publisher-only: own upstream file is own version with no datasource, release-version with full history, semver from notes kind, ignore VERSION, publish shared; port-only mechanics below do not apply. VERSION ignore policy is separate from the implemented tracked-membership verdict.
 

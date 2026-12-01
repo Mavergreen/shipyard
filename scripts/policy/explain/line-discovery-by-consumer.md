@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### multiple-upstream-lines:7 (948–952)
+### multiple-upstream-lines:7 (954–958)
 
 Binding: Finding:  NEW line-discovery-by-consumer: do not use watch file or notification-only PR; capped consumer Renovate build failure signals need for next line.
 

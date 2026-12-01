@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:7 (551–552)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:7 (557–558)
 
 Binding: Finding:  backfill-no-duplicate: MacPorts and family source must never define same symbol; delete family copy when upstream gains it.
 

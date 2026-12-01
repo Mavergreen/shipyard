@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:3 (3342–3350)
+### family-conventions-checked-not-just-written-down:3 (3374–3382)
 
 Binding: Finding:  NEW workflow-mentions-comment-boundary: presence helpers ignore whole-comment lines but retain real code with trailing comments, prevent both false presence and false rejection.
 

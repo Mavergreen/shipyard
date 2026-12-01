@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### pushing-is-a-request-for-ci-feedback-not-a-save-button:5 (982–983)
+### pushing-is-a-request-for-ci-feedback-not-a-save-button:5 (988–989)
 
 Binding: Finding:  publish-predicted: determine whether auto-cut main push releases before push, including upstream without release.
 
 > - **Before pushing to `main` in an auto-cut repo, know whether this push releases.** If `UPSTREAM_VERSION`
 >   has no release yet, it does.
 
-### release-workflow:9 (1024–1028)
+### release-workflow:9 (1030–1034)
 
 Binding: Finding:  publish-predicted/ingredient-propagation: tailscale historical bump/repackage dispatches can release despite release.yml lacking main push; inspect effective triggers, do not infer solely from direct trigger.
 
@@ -27,7 +27,7 @@ Binding: Finding:  publish-predicted/ingredient-propagation: tailscale historica
 > `upstream_release=true` the moment `components/tailscale/version` moves, so a new upstream still ships
 > automatically there; `repackage-on-ingredient-bump.yml` does the same for an ingredient-only bump.
 
-### release-workflow:10 (1030–1031)
+### release-workflow:10 (1036–1037)
 
 Binding: Finding:  publish-predicted: inspect actual version step before main push if release model unknown.
 

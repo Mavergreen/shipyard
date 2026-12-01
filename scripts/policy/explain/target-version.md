@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### acceptance-on-real-10-9:7 (2512–2513)
+### acceptance-on-real-10-9:7 (2528–2529)
 
 Binding: Finding:  target-version: smoke asserts installed manifest equals version just installed to catch stale install.
 

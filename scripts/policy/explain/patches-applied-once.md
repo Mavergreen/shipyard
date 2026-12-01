@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:31 (231–231)
+### shipyard-consume-its-facilities-never-hand-roll-them:31 (236–236)
 
 Binding: Apply sorted patches without fuzz once per recorded SHA set; same-set no-op and changed-set refusal belong to the shared operation.
 

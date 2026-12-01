@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:2 (571–573)
+### renovate-automerge:2 (577–579)
 
 Binding: Finding:  renovate-path and renovate-shared-preset: config at .github/renovate.json, schema/extends plus own upstream manager/rules; shared preset sets recommended and automerge.
 
@@ -18,7 +18,7 @@ Binding: Finding:  renovate-path and renovate-shared-preset: config at .github/r
 > ["github>Mavergreen/shipyard"]}` plus your upstream manager and rules. The shared preset provides
 > `config:recommended` + `automerge: true`.
 
-### new-project-checklist:2 (3752–3755)
+### new-project-checklist:2 (3813–3816)
 
 Binding: Finding:  renovate-path/renovate-shared-preset/pr-build-required/automerge-enabled/branch-checks-real: canonical config extends preset and upstream manager, PR check or true if no build; prompt automerge needs both repo setting and real required check. Preserve later policy exception to narrow patch/minor rules.
 

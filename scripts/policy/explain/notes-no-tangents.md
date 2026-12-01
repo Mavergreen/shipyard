@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:30 (1755–1755)
+### release-notes:30 (1770–1770)
 
 Binding: Finding: notes-no-tangents: no reasons/history/tangents, use before-to-now when prior behavior visible.
 

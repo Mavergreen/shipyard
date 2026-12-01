@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:6 (549–550)
+### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:6 (555–556)
 
 Binding: Finding:  NEW recaulk-no-sdk-symbol: librecaulk.a defines no pinned 10.9 SDK-exported symbol; such overrides go src/overrides.
 

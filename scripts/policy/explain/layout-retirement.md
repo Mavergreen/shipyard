@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### where-a-product-may-install:20 (3170–3178)
+### where-a-product-may-install:20 (3202–3210)
 
 Binding: Finding: layout-retirement: while no users old identity/layout migration cleaned manually, installers upgrade current layout only; once real users exist rename/move needs retirement plan and exit.
 
@@ -24,7 +24,7 @@ Binding: Finding: layout-retirement: while no users old identity/layout migratio
 > plan, written with its exit condition (see "A "transitional" decision without an exit task is a
 > permanent one", below).
 
-### consolidation-backlog:15 (3911–3912)
+### consolidation-backlog:15 (3972–3973)
 
 Binding: Finding:  layout-retirement: historical no-users flag-day retirement code removed; future real-user migration condition elsewhere.
 

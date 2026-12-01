@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:19 (853–859)
+### versioning:19 (859–865)
 
 Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-publisher-only: own upstream file is own version with no datasource, release-version with full history, semver from notes kind, ignore VERSION, publish shared; port-only mechanics below do not apply. VERSION ignore policy is separate from the implemented tracked-membership verdict.
 
@@ -22,7 +22,7 @@ Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-p
 > still publish via `publish-release.yml@v1`. **Everything below — the two bump axes, `resolve-version.sh`,
 > `build/version.sh`, the `-mavericks.N` suffix — is for the PORT case.**
 
-### release-workflow:15 (1045–1047)
+### release-workflow:15 (1051–1053)
 
 Binding: Finding:  SUPERSEDED shared-publisher-only: older hand-written gh release create mechanism is superseded by current shared publisher/action-gh-release; retain GITHUB_TOKEN tag mint and no PAT. Adjudication: The historical hand-written gh command is superseded by the shared publisher, while GITHUB_TOKEN/no-PAT tag creation remains required.
 
@@ -30,26 +30,26 @@ Binding: Finding:  SUPERSEDED shared-publisher-only: older hand-written gh relea
 >   `GITHUB_TOKEN`-created tag can't retrigger the workflow, so no second-hop/loop. (Don't reach for
 >   `softprops/action-gh-release` + a PAT; `gh release create` is the family way.)
 
-### publishing-a-release:2 (1493–1493)
+### publishing-a-release:2 (1508–1508)
 
 Binding: Finding: shared-publisher-only: publish through shared workflow, not hand-run publishing.
 
 > - **Publish with the shared workflow, never by hand.** A publish job is:
 
-### publishing-a-release:10 (1548–1549)
+### publishing-a-release:10 (1563–1564)
 
 Binding: Finding: RULING shared-publisher-only: current shared publish-release workflow uses action-gh-release and supersedes older hand-written gh release create; preserve GITHUB_TOKEN and no PAT. Adjudication: The current shared action-gh-release implementation owns the release operation; its token creates the tag, without a separate PAT tag push.
 
 > - It publishes with `action-gh-release` (`tag_name` + `target_commitish`), which mints the tag inline.
 >   The dispatch-cut repos need that: a `GITHUB_TOKEN`-pushed tag triggers nothing.
 
-### family-conventions-checked-not-just-written-down:44 (3397–3397)
+### family-conventions-checked-not-just-written-down:44 (3429–3429)
 
 Binding: Finding:  version-linux-gate/shared-publisher-only: check40c Ubuntu version-check --publishing, consistent --mode for version checks, all Mac/Xcode and publish depend transitively, publishing restricted to publish job or its called local reusable; no exemption.
 
 > | **40c.** `release.yml` has a job named `version-check` on an `ubuntu-*` runner (every matrix entry) with a step running `check-release-version.sh` with `--publishing`; when that job's `release-version.sh` call takes `--mode`, every `check-release-version.sh --version` call there takes it too (else it checks against `auto` and refuses every local-mode release; a `--shipping` call need not, until a repo's `--shipping` answer differs between modes); every job on a `macos-*` or `xcode-*` runner (or calling a local reusable workflow holding one) and the publish job reach it through `needs:`; and no job but the publish job (nor a local reusable workflow it calls) publishes a release itself, through an `action-gh-release` step or `gh release create` or `upload`. No deviation or grandfathered line excuses it | The version and notes check needs no Mac, and a macOS job that starts before it spends the family's scarcest minute on a release `publish-release.yml` will refuse. A release published any other way skips the publish gate's second check. See "Linux gate first" and "Release notes" |
 
-### new-project-checklist:6 (3766–3770)
+### new-project-checklist:6 (3827–3831)
 
 Binding: Finding:  release-model-declared/version-derived/version-linux-gate/release-concurrency: shared version, nonmain publish guard, Linux gate and run_id/PR concurrency. RULING old gh release create superseded by shared publish-release action, preserve token/no PAT.
 

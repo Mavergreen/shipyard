@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:56 (3479–3480)
+### family-conventions-checked-not-just-written-down:56 (3511–3512)
 
 Binding: Finding:  settled-backstop: after 24h since newest bumped ingredient release proceed with warning naming laggards.
 

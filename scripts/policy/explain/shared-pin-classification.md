@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:36 (1780–1796)
+### release-notes:36 (1795–1811)
 
 Binding: Finding: shared-pin-classification/notes-footer-spacing: shared own-upstream path:KEY decision across trigger and notes, content-aware KEY=VALUE detection not filename/naive base64 padding, footer separator only when needed; historical defects motivate one shared decision.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:5 (1116–1118)
+### a-release-builds-on-linux-macos-keeps-only-the-late-modern-smoke:5 (1122–1124)
 
 Binding: Finding:  darwin-guest: tests needing Darwin but not modern macOS run 10.9 VM guest on Linux, not macOS runner.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### contributor-access-who-may-push-to-main:2 (717–720)
+### contributor-access-who-may-push-to-main:2 (723–726)
 
 Binding: Finding:  contributor-role: Write alone allows branches/PRs, direct main push blocked by required check unless explicit exemption.
 
@@ -19,7 +19,7 @@ Binding: Finding:  contributor-role: Write alone allows branches/PRs, direct mai
 > push to `main` is rejected — the required check is unmet and they are not exempt. Direct push is a
 > separate, deliberate grant. Decide per person:
 
-### contributor-access-who-may-push-to-main:3 (722–724)
+### contributor-access-who-may-push-to-main:3 (728–730)
 
 Binding: Finding:  contributor-role/pr-build-required: outside contributors default Write, branch to PR to green build and merge.
 
@@ -27,7 +27,7 @@ Binding: Finding:  contributor-role/pr-build-required: outside contributors defa
 >   branch → PR → green build → merge (auto-merge lands it once green). Their changes stay behind the
 >   build gate.
 
-### contributor-access-who-may-push-to-main:6 (730–732)
+### contributor-access-who-may-push-to-main:6 (736–738)
 
 Binding: Finding:  bypass-mode/contributor-role: ruleset least privilege Maintain role with Always bypass, not Admin; scope correctly.
 
@@ -35,7 +35,7 @@ Binding: Finding:  bypass-mode/contributor-role: ruleset least privilege Maintai
 >     add them to the ruleset's **bypass list**. Least privilege: give the **Maintain** role a bypass
 >     entry with mode **Always**, then grant Maintain — not admin.
 
-### contributor-access-who-may-push-to-main:7 (733–738)
+### contributor-access-who-may-push-to-main:7 (739–744)
 
 Binding: Finding: EXAMPLE adds Maintain, discovers/inspects ruleset then adds Always bypass. Canonical :6, not generic :2; never replace existing bypass actors blindly.
 
@@ -46,7 +46,7 @@ Binding: Finding: EXAMPLE adds Maintain, discovers/inspects ruleset then adds Al
 >     #   Maintain-role entry (mode Always) via Settings → Rules, or PATCH this ruleset's bypass_actors
 >     ```
 
-### contributor-access-who-may-push-to-main:8 (739–741)
+### contributor-access-who-may-push-to-main:8 (745–747)
 
 Binding: Finding:  contributor-role/bypass-scope: classic protection enforce_admins false permits admins direct push; distinct from ruleset least privilege.
 
@@ -54,7 +54,7 @@ Binding: Finding:  contributor-role/bypass-scope: classic protection enforce_adm
 >     admins are already exempt, so granting **Admin** gives direct push — that is the "maintainers keep
 >     direct-push" this doc means.
 
-### contributor-access-who-may-push-to-main:11 (746–747)
+### contributor-access-who-may-push-to-main:11 (752–753)
 
 Binding: Finding:  contributor-role: default Write + PR; reserve bypass/Admin for trusted maintainers, since it removes build gate for own direct commits.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:11 (346–347)
+### the-toolchain-one-product-default-target-10-9-x86-64:11 (351–352)
 
 Binding: Finding:  slim-target-preserved: never slim target libraries including dual-use host/target; declare programs only.
 

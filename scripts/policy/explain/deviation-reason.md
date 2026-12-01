@@ -18,7 +18,7 @@ Binding: Match family conventions unless upstream/product genuinely differs; doc
 > say so in a comment or PR describing why.** A silent deviation reads as a mistake; a documented one reads
 > as a decision.
 
-### new-project-checklist:8 (3777–3777)
+### new-project-checklist:8 (3838–3838)
 
 Binding: Finding:  source-verified/deviation-reason: choose strongest upstream verification and document deviations from sibling.
 

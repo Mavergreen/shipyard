@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-rust-product-builds-on-linux:4 (1198–1204)
+### a-rust-product-builds-on-linux:4 (1213–1219)
 
 Binding: Finding: cargo-env-targeted/host-generator-native: cargo --release --locked Darwin target, separate Linux host build for executing generators; target-specific CC/CXX/AR/RANLIB, no global RUSTFLAGS/CC/CXX; do not install products: rust when archive lacks manifest.
 

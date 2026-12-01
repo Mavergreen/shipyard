@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### artifact-conformance-checked-at-package-time:12 (2586–2594)
+### artifact-conformance-checked-at-package-time:12 (2602–2610)
 
 Binding: Finding:  go-trimpath: every shipped Go Mach-O pkg/archive any arch records -trimpath=true, unparseable info fails; scoped nontrivial install glob reason+exit may excuse, no bare/all-wildcard; retain revisit triggers.
 

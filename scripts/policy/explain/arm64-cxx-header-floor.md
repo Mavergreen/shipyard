@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:3 (303–308)
+### the-toolchain-one-product-default-target-10-9-x86-64:3 (308–313)
 
 Binding: Finding: explicit-target-complete: target sets floor/SDK without extra flags on every host after merge; arm64-cxx-header-floor for temporary flags, host arm64 11.0 with SDK 11.3; requires-on-host or NEW toolchain-sdk-both: sdk10-9 and sdk11-3 required on all hosts.
 
@@ -21,7 +21,7 @@ Binding: Finding: explicit-target-complete: target sets floor/SDK without extra 
 > host" means arm64 at 11.0 with the 11.3 SDK, the family's arm64, never the running macOS with Xcode's
 > SDK. So a toolchain requires `sdk10-9` and `sdk11-3` on every host.
 
-### arm64-is-built-on-linux:3 (1261–1266)
+### arm64-is-built-on-linux:3 (1276–1281)
 
 Binding: Finding: arm64-cxx-header-floor: Linux C/ObjC no-default-config, C++/ObjC++ use SDK11.3 libc++12 headers via nostdinc++/isystem to match 11.0 library; availability annotations stop newer API.
 
@@ -32,7 +32,7 @@ Binding: Finding: arm64-cxx-header-floor: Linux C/ObjC no-default-config, C++/Ob
 > the SDK's availability annotations (proven with `std::atomic::wait`) instead of at launch with a missing
 > symbol. clang22's newer libc++ headers would compile and then break on 11.0.
 
-### sdk-pinning-checked-on-what-ships:11 (2367–2382)
+### sdk-pinning-checked-on-what-ships:11 (2382–2397)
 
 Binding: Finding: sdk-pin/script-closure/arm64-cxx-header-floor: set SDK/arch/floor before project via shared preset/toolchain or compiler isysroot; ship fetch dependencies, reject unpinned sysroot, clang22/ld64.lld on Linux, 10.9 never xcrun and same with/without CLT.
 

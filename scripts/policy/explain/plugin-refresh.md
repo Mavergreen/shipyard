@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### new-project-checklist:15 (3806–3812)
+### new-project-checklist:15 (3867–3873)
 
 Binding: Finding:  plugin-install-user/plugin-refresh: enable third-party auto-update, never project-scope install, plugin manifest intentionally has no version so pushes update; project uninstall mutates settings.
 
@@ -22,7 +22,7 @@ Binding: Finding:  plugin-install-user/plugin-refresh: enable third-party auto-u
 >    with one pinned, contributors got an update only when someone remembered to bump it (three bumps
 >    against ten-plus skill edits left installs 200 lines behind).
 
-### new-project-checklist:18 (3818–3823)
+### new-project-checklist:18 (3879–3884)
 
 Binding: Finding:  plugin-refresh: third-party auto-update is user-managed; catalog refresh via background, explicit marketplace update or install; repo cannot set nonmanaged autoUpdate.
 
@@ -33,26 +33,26 @@ Binding: Finding:  plugin-refresh: third-party auto-update is user-managed; cata
 >    which is why the toggle is a step at all. It cannot be set from a repo: the per-marketplace
 >    `autoUpdate` field is honoured only in MANAGED (enterprise) settings. So someone must act when:
 
-### new-project-checklist:19 (3824–3824)
+### new-project-checklist:19 (3885–3885)
 
 Binding: Finding:  plugin-install-user/plugin-refresh: new contributor installs and enables auto-update once.
 
 >    - a contributor is new to the marketplace (install once, enable auto-update once);
 
-### new-project-checklist:20 (3825–3825)
+### new-project-checklist:20 (3886–3886)
 
 Binding: Finding:  plugin-refresh: declared plugin version requires bump; family deliberately omits version.
 
 >    - the plugin declares a `version` (nothing ships until it is bumped — hence ours has none);
 
-### new-project-checklist:21 (3826–3827)
+### new-project-checklist:21 (3887–3888)
 
 Binding: Finding:  plugin-refresh: current session requires refresh then reload/restart; headless reload requires stated version threshold.
 
 >    - a change is needed in the CURRENT session (refresh, then `/reload-plugins` or restart; `-p`
 >      sessions can reload only on 2.1.260+);
 
-### new-project-checklist:22 (3828–3830)
+### new-project-checklist:22 (3889–3891)
 
 Binding: Finding:  plugin-refresh: disabled updater/network, seeded directory, managed blocks or offline suppress refresh and require intervention.
 

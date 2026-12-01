@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-workflow:9 (1024–1028)
+### release-workflow:9 (1030–1034)
 
 Binding: Finding:  publish-predicted/ingredient-propagation: tailscale historical bump/repackage dispatches can release despite release.yml lacking main push; inspect effective triggers, do not infer solely from direct trigger.
 
@@ -20,7 +20,7 @@ Binding: Finding:  publish-predicted/ingredient-propagation: tailscale historica
 > `upstream_release=true` the moment `components/tailscale/version` moves, so a new upstream still ships
 > automatically there; `repackage-on-ingredient-bump.yml` does the same for an ingredient-only bump.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:4 (1988–1990)
+### consuming-a-mavergreen-toolchain-auto-propagation:4 (2003–2005)
 
 Binding: Finding: ingredient-propagation: ingredient bump dispatches shared repackage workflow, not tag push, since own upstream auto-cut alone does not publish dependency changes.
 
@@ -28,7 +28,7 @@ Binding: Finding: ingredient-propagation: ingredient bump dispatches shared repa
 >   NOT auto-cut a consumer release: the consumer's own auto-cut is driven by ITS upstream (N=1), not a
 >   dependency. To ship the rebuilt product automatically, add a ~10-line caller:
 
-### consuming-a-mavergreen-toolchain-auto-propagation:5 (1991–1998)
+### consuming-a-mavergreen-toolchain-auto-propagation:5 (2006–2013)
 
 Binding: Finding: EXAMPLE YAML canonical consuming-a-mavergreen-toolchain-auto-propagation:4; main pin paths, actions write, shared caller and own-upstream exclusions are substantive requirements.
 
@@ -41,7 +41,7 @@ Binding: Finding: EXAMPLE YAML canonical consuming-a-mavergreen-toolchain-auto-p
 >       with: { own-upstream-paths: <path(s) meaning a NEW own upstream → N=1, excluded; omit if none> }
 >   ```
 
-### consuming-a-mavergreen-toolchain-auto-propagation:6 (1999–2007)
+### consuming-a-mavergreen-toolchain-auto-propagation:6 (2014–2022)
 
 Binding: Finding: repackage-caller/ingredient-propagation: reusable workflow dispatches local_release=true only for ingredient not own upstream, release workflow computes N+1 and publishes inline; no token tag push, CI-only action changes excluded from caller paths.
 

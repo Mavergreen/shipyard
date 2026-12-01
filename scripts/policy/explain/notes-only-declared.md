@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:2 (1582–1585)
+### release-notes:2 (1597–1600)
 
 Binding: Finding: notes-generator-only/notes-only-declared: directly invoke release-notes.sh in release.yml; one generated file feeds appcast description and GitHub body.
 
@@ -19,7 +19,7 @@ Binding: Finding: notes-generator-only/notes-only-declared: directly invoke rele
 >   straight from `release.yml`. It writes the ONE file that becomes both the Sparkle appcast
 >   `<description>` and the GitHub Release body, so the two cannot disagree:
 
-### release-notes:20 (1711–1720)
+### release-notes:20 (1726–1735)
 
 Binding: Finding: notes-layout/notes-only-declared: separately versioned product nests and --short, ignore outer tree when nest exists; refuse unknown entries and unmatched future tag dirs except existing tags/registered nests; retain planned .mavergreen migration and derived requires/notice destinations.
 

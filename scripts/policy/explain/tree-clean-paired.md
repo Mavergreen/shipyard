@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:27 (470–474)
+### build-out-of-the-source-tree-onto-fast-local-storage:27 (475–479)
 
 Binding: Finding:  tree-clean-paired: assert-tree-clean compares tree before and after independent of build mechanism; presets alone do not enforce cleanliness.
 
@@ -20,14 +20,14 @@ Binding: Finding:  tree-clean-paired: assert-tree-clean compares tree before and
 >   build system nobody has invented yet. A check that named specific build mechanisms
 >   would exempt every new one by default; this one cannot be outgrown that way.
 
-### family-conventions-checked-not-just-written-down:77 (3567–3568)
+### family-conventions-checked-not-just-written-down:77 (3599–3600)
 
 Binding: Finding:  tree-clean-paired: CI builds call assert-tree-clean --record before and bare after.
 
 > **19. A repo whose CI builds must CALL the out-of-tree assertion.** `--record` before the build,
 > a bare call after it:
 
-### family-conventions-checked-not-just-written-down:79 (3576–3584)
+### family-conventions-checked-not-just-written-down:79 (3608–3616)
 
 Binding: Finding:  tree-clean-paired: compare source tree after build independent of build mechanism; no baseline uses stricter untracked/ignored check and says so.
 
@@ -41,7 +41,7 @@ Binding: Finding:  tree-clean-paired: compare source tree after build independen
 > assertion *stricter*, not weaker: with no manifest it falls back to "nothing untracked or ignored
 > may exist outside the allowlist" and says so.
 
-### family-conventions-checked-not-just-written-down:80 (3586–3589)
+### family-conventions-checked-not-just-written-down:80 (3618–3621)
 
 Binding: Finding:  tree-clean-paired: check actual calls for both record and assertion, names/comments alone do not count; record alone cannot fail.
 

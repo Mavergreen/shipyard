@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:20 (638–642)
+### renovate-automerge:20 (644–648)
 
 Binding: Finding:  ingredient-tracked: every build ingredient auto-updatable, custom manager where native managers do not reach; ❌ row needs untrackable reason.
 
@@ -20,7 +20,7 @@ Binding: Finding:  ingredient-tracked: every build ingredient auto-updatable, cu
 > moving the pin meant a human fetching and pasting two SHA256s. `check-family-conventions.sh` fails an
 > `INGREDIENTS.md` row marked ❌ unless it says **untrackable**.
 
-### renovate-automerge:29 (679–692)
+### renovate-automerge:29 (685–698)
 
 Binding: Finding: EXAMPLE JSON illustrates custom manager and conditional exception, canonical :30–:33 and automerge-exception; sample patch-only automerge is not family default; inspect manager semantics rather than treating unrelated :20 ingredient tracking as duplicate.
 
@@ -39,14 +39,14 @@ Binding: Finding: EXAMPLE JSON illustrates custom manager and conditional except
 > ]
 > ```
 
-### renovate-automerge:32 (697–698)
+### renovate-automerge:32 (703–704)
 
 Binding: Finding:  ingredient-tracked: dedicated bare pin whole-file match or marker on inline shared file, not blanket ban on inline pins.
 
 > - Track the pin in a dedicated bare file (`UPSTREAM_VERSION` = `1.4.2`) matched whole-file, **or** an
 >   inline value carrying a marker comment (`… # some-marker`) when it lives in a shared file.
 
-### renovate-automerge:34 (707–713)
+### renovate-automerge:34 (713–719)
 
 Binding: Finding:  ingredient-tracked/renovate-manager-current: custom manager tracks upstream through green-gated bump/release; adapt datasource; native github-actions manager tracks uses pins without custom manager.
 
@@ -58,7 +58,7 @@ Binding: Finding:  ingredient-tracked/renovate-manager-current: custom manager t
 > need no custom config: Renovate's built-in github-actions manager updates them through the same green-gate +
 > patch-automerge — that's the intended auto-update for the workflow's actions.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:2 (1979–1983)
+### consuming-a-mavergreen-toolchain-auto-propagation:2 (1994–1998)
 
 Binding: Finding: ingredient-tracked/toolchain-pinned: pin consumed product in tracked file with Renovate github-releases, not workflow env; recaulk manager comes from shared preset, no local duplicate.
 
@@ -68,7 +68,7 @@ Binding: Finding: ingredient-tracked/toolchain-pinned: pin consumed product in t
 > toolchain and automerges. A pin on `components/recaulk/version` is tracked by the shared preset; add no
 > repo-local manager. Two things to wire deliberately:
 
-### consuming-a-mavergreen-toolchain-auto-propagation:9 (2025–2043)
+### consuming-a-mavergreen-toolchain-auto-propagation:9 (2040–2058)
 
 Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-tracked: notes show each changed pin and component/key, literal/removal/patch/blob distinctions, previous tags via portable ver_cmp and trigger-derived pin list minus own-upstream; same body appcast/release, globs must match. RULING blanket ingredient-notes || true is superseded by current generator/publisher fail-closed path; preserve identities, per-key/patch/blob and portable baseline clauses. Adjudication: Ingredient identities, per-key/patch/blob changes, portable comparison and caller-derived pin ownership are retained. The older blanket || true clause is superseded by current generator/publisher fail-closed validation.
 
@@ -92,7 +92,7 @@ Binding: Finding: ingredient-changes-reported/comparison-shared/ingredient-track
 >   `check-ingredient-pins.sh` in CI fails a declaration whose globs match nothing. Notes are prose:
 >   every call site uses `|| true`, but warn on stderr rather than dropping the section in silence.
 
-### consuming-a-mavergreen-toolchain-auto-propagation:10 (2044–2050)
+### consuming-a-mavergreen-toolchain-auto-propagation:10 (2059–2065)
 
 Binding: Finding: ingredients-present/ingredient-tracked: record every baked input, pin, Renovate status and bump effect; track every trackable input, explain untrackable and compensating reproducibility controls, never fragile tracker just to fill cell.
 
@@ -104,14 +104,14 @@ Binding: Finding: ingredients-present/ingredient-tracked: record every baked inp
 >   hash pin keeps builds reproducible even when nothing is watching upstream. Don't invent a fragile
 >   tracker (scraping a download page for a date) just to fill a cell.
 
-### git-sources-digest-pin-don-t-tofu-and-don-t-hand-roll-the-clone:3 (2087–2088)
+### git-sources-digest-pin-don-t-tofu-and-don-t-hand-roll-the-clone:3 (2102–2103)
 
 Binding: Finding: ingredient-tracked/source-digest-pinned: Renovate git-refs/currentDigest manager moves REF and DIGEST together in pin file.
 
 > Renovate keeps `REF` + `DIGEST` in sync with a `git-refs`/`currentDigest` customManager, so a bump
 > updates both and the pin auto-advances. The pin file carries both, e.g. `components/foo/version`:
 
-### git-sources-digest-pin-don-t-tofu-and-don-t-hand-roll-the-clone:5 (2095–2100)
+### git-sources-digest-pin-don-t-tofu-and-don-t-hand-roll-the-clone:5 (2110–2115)
 
 Binding: Finding: EXAMPLE manager JSON canonical same section :3; managerFilePatterns and currentValue/currentDigest capture same pin, not unrelated section.
 
@@ -122,13 +122,13 @@ Binding: Finding: EXAMPLE manager JSON canonical same section :3; managerFilePat
 >   "datasourceTemplate": "git-refs" }
 > ```
 
-### family-conventions-checked-not-just-written-down:14 (3367–3367)
+### family-conventions-checked-not-just-written-down:14 (3399–3399)
 
 Binding: Finding:  ingredient-tracked: check9 ❌ requires untrackable explanation.
 
 > | **9.** No `INGREDIENTS.md` row marked ❌ unless it says **untrackable** | An ingredient nobody tracks goes stale silently; a bare ❌ reads as an oversight rather than a decision |
 
-### new-project-checklist:9 (3778–3788)
+### new-project-checklist:9 (3839–3849)
 
 Binding: Finding:  ingredient-tracked/repackage-caller/ingredient-changes-reported/fetch-pinned: file pins + managers for baked inputs, documented untracked reason, repackage caller only if file pins; CI-only tools pinned and managed without repackage, exclude them from trigger/cache, wire pin check and notes.
 

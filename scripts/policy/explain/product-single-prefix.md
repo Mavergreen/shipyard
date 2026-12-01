@@ -10,9 +10,9 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:9 (129–139)
+### shipyard-consume-its-facilities-never-hand-roll-them:9 (129–144)
 
-Binding: Interactive installation puts pinned-minimum cmake before shipyard; reject missing/older cmake. Whole prefixes, launcher-only farm, login PATH and independent updaters retain the stated layout.
+Binding: Preserve installed layout/minimum cmake and separate updaters. Standing update authority is controller-session/own-host/published-verified-release only, never subagent sudo or a bypass of higher execution permissions; revisit after a host-breaking update.
 
 >   **Installing shipyard: cmake first, then the pkg.** Install the [cmake product](https://github.com/Mavergreen/cmake/releases)
 >   at or above `components/cmake/version`; shipyard's preinstall refuses an absent or older product.
@@ -25,8 +25,13 @@ Binding: Interactive installation puts pinned-minimum cmake before shipyard; rej
 >   `/etc/paths.d/mavergreen` puts that directory on every *login* shell's `PATH`, so open a new
 >   terminal after the first install. The pkg also installs a Sparkle updater that keeps it current,
 >   and cmake has its own updater. CMake lives at `/usr/local/mavergreen/cmake`.
+>   **Standing permission to update shipyard.** Every family session may install a published shipyard
+>   release on its own host without asking the maintainer: the release's pkg, verified against that
+>   release's `SHA256SUMS`, then `sudo -n installer -pkg … -target /` (on Linux, the release's Linux
+>   archive, verified the same way). A subagent never does this, and never runs `sudo`; it asks the session
+>   that dispatched it. Revisit when an install made under this permission breaks a host.
 
-### install-layout-and-identity:2 (2806–2809)
+### install-layout-and-identity:2 (2831–2834)
 
 Binding: Finding:  product-single-prefix: product owns one /usr/local/mavergreen/<product> tree, upgrade replaces whole tree and uninstall removes it; commands/man discovery through farm.
 
@@ -35,7 +40,7 @@ Binding: Finding:  product-single-prefix: product owns one /usr/local/mavergreen
 > payload stopped carrying is gone rather than left behind (Installer itself never removes one); and
 > uninstall is complete. Commands and manpages are still found without the user doing anything.
 
-### install-layout-and-identity:3 (2811–2826)
+### install-layout-and-identity:3 (2836–2851)
 
 Binding: Finding: EXAMPLE directory layout carries independent obligations: helper only family file /usr/local/bin, paths.d/manpaths.d, helper-owned farm, per-product manifest/tree and surviving state, selection/system-replace/base state; map product-single-prefix/link-farm/manifest/system-restore-no-clobber/base separately, not generic duplicate.
 
@@ -56,13 +61,13 @@ Binding: Finding: EXAMPLE directory layout carries independent obligations: help
 >   .base/installed-version                  the helper version last installed
 > ```
 
-### the-manifest-product-mavergreen-plist:7 (2897–2897)
+### the-manifest-product-mavergreen-plist:7 (2922–2922)
 
 Binding: Finding:  manifest-generated/product-single-prefix: product short from --product equals containing tree directory.
 
 > | `product` | `--product` | the short name; must equal the tree's directory name |
 
-### new-project-checklist:24 (3853–3857)
+### new-project-checklist:24 (3914–3918)
 
 Binding: Finding:  registry-member/product-single-prefix/stage-product-only/base-first: register product first, stage own tree and hooks via shared helper, product archive includes base via set_install_floor.
 

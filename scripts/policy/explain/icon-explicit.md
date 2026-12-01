@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:13 (2191–2196)
+### sparkle-updater:13 (2206–2211)
 
 Binding: Finding: EXAMPLE builder invocation canonical sparkle-updater:12/:14: product/display/confirmation/key/version/pin/arch/icon/out options, one or both archs as decided.
 
@@ -21,7 +21,7 @@ Binding: Finding: EXAMPLE builder invocation canonical sparkle-updater:12/:14: p
 >     --generic-icon --out-dir "$OUT")"
 >   ```
 
-### app-icons-forced-decision-no-unopted-placeholders:2 (2302–2306)
+### app-icons-forced-decision-no-unopted-placeholders:2 (2317–2321)
 
 Binding: Finding: icon-explicit: every shipped app/updater has explicit icon, missing or hash-registered placeholder fails configure unless explicit generic opt-in.
 

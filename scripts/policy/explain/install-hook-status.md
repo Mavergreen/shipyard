@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### stage-product-sh-the-one-way-to-get-install-scripts:4 (3039–3042)
+### stage-product-sh-the-one-way-to-get-install-scripts:4 (3072–3075)
 
 Binding: Finding: install-order/install-hook-status/slim-host: postinstall link fatal, boot-only slim nonfatal warning, registry-derived agent load then product hook.
 
@@ -19,7 +19,7 @@ Binding: Finding: install-order/install-hook-status/slim-host: postinstall link 
 >   universal tree stays` and never fails the install; then the updater's agent load (`--updater-app`,
 >   whose place and label come from the registry); then the `--postinstall-hook`.
 
-### stage-product-sh-the-one-way-to-get-install-scripts:7 (3069–3086)
+### stage-product-sh-the-one-way-to-get-install-scripts:7 (3101–3118)
 
 Binding: Finding: install-root-safe/install-hook-status/stage-product-only: scripts require Installer target, product hooks only and running-system operations boot-only; validate sh syntax, subshell last status, pre failure stops before removal/relinks outgoing helper with remedy, post failure leaves installed state, explicitly aggregate essential errors; avoid exit/set -e and final guard &&.
 

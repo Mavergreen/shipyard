@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:14 (168–172)
+### shipyard-consume-its-facilities-never-hand-roll-them:14 (173–177)
 
 Binding: Use shared pinned fetch/clone helpers and offline FetchContent; the product cmake has no HTTPS downloader.
 
@@ -20,13 +20,13 @@ Binding: Use shared pinned fetch/clone helpers and offline FetchContent; the pro
 >   (tarball, pinned SHA-256), `clone_pinned.sh` (git, pinned digest), or `fetch_pinned_source.sh`
 >   (a commit's tarball, pinned SHA-256).
 
-### shipyard-consume-its-facilities-never-hand-roll-them:36 (236–236)
+### shipyard-consume-its-facilities-never-hand-roll-them:36 (241–241)
 
 Binding: Fetch a commit tarball with pinned digest and fresh extraction, without Git or curl-to-tar.
 
 > | `fetch_pinned_source.sh` | a GitHub source at its pinned commit, as GitHub's tarball of it, verified by a pinned SHA-256 and extracted afresh: no git | `curl … \| tar` of an archive URL |
 
-### the-build-must-also-run-natively-on-10-9:7 (375–382)
+### the-build-must-also-run-natively-on-10-9:7 (380–387)
 
 Binding: Finding:  no-clt-native/source-tarball-pinned: no git or Xcode stubs absent CLT; pinned source tarballs and clang22 llvm readers. objc-send-proof: strict analyzer fetched/built from verified pins and unavailable prereq fails exit 4, never skip; preserve opt-in and explicit tool overrides.
 
@@ -39,13 +39,13 @@ Binding: Finding:  no-clt-native/source-tarball-pinned: no git or Xcode stubs ab
 >   reaches GitHub), `tar` (bsdtar 2.8.3, which reads `.tar.gz` and `.tar.xz`), `patch`, `shasum` and
 >   `python` 2.7.
 
-### verifying-the-fetched-upstream-deviation-axis:8 (2074–2074)
+### verifying-the-fetched-upstream-deviation-axis:8 (2089–2089)
 
 Binding: Finding: source-tarball-pinned/source-digest-pinned: no-CLT 10.9 native fetch pins commit plus SHA256 of GitHub commit tarball.
 
 > | a git source a native 10.9 build fetches (no git there) | pin the commit digest **and** the SHA-256 of GitHub's tarball of that commit (`fetch_pinned_source.sh`) | swift → llvm-project, swift, swift-cmark |
 
-### git-sources-a-10-9-build-fetches-the-commit-s-tarball-by-sha-256:2 (2109–2114)
+### git-sources-a-10-9-build-fetches-the-commit-s-tarball-by-sha-256:2 (2124–2129)
 
 Binding: Finding: source-tarball-pinned/fetch-verified: shared fetch verifies pinned SHA256, fail mismatch naming observed hash, replaces destination with fresh extraction and source stamp; --url prints canonical URL.
 
@@ -56,7 +56,7 @@ Binding: Finding: source-tarball-pinned/fetch-verified: shared fetch verifies pi
 > replaced by a fresh extraction of it, with a `.mavergreen-source` stamp, so a build that patches the
 > tree starts from upstream's bytes every time. `--url REPO DIGEST` prints the tarball's URL.
 
-### git-sources-a-10-9-build-fetches-the-commit-s-tarball-by-sha-256:3 (2116–2131)
+### git-sources-a-10-9-build-fetches-the-commit-s-tarball-by-sha-256:3 (2131–2146)
 
 Binding: Finding: pin-bot-token-separated/source-tarball-pinned: bot verifies tarball equals commit tree on Renovate branch in read-only job, separate job writes checked hash using token and dispatches required branch build; gitIgnoredAuthors keeps bot commit; source bytes never run next to write token, build permissions separate; mismatch fails.
 

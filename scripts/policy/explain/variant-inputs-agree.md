@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### artifact-conformance-checked-at-package-time:9 (2578–2578)
+### artifact-conformance-checked-at-package-time:9 (2594–2594)
 
 Binding: Finding:  artifact-coherent/variant-inputs-agree: pkgs in release share version and variants agree on declared shared ingredients.
 
 > | Neighbours | every `.pkg` of one release agrees on the version; **variants agree about their ingredients** |
 
-### artifact-conformance-checked-at-package-time:14 (2601–2604)
+### artifact-conformance-checked-at-package-time:14 (2617–2620)
 
 Binding: Finding:  variant-inputs-agree: generate release asset build-info-<variant> from package-time key=value inputs, compare shared keys excluding variant/arch/prefix/pkg/identifier.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:12 (813–816)
+### versioning:12 (819–822)
 
 Binding: Finding:  existing-tag-refused/version-rechecked: concurrent counter derivations can collide; later publish refuses, next shipping push includes both, rename notes to new N; retain unreleased-change revisit.
 
@@ -19,7 +19,7 @@ Binding: Finding:  existing-tag-refused/version-rechecked: concurrent counter de
 >   the next N. Notes committed under the refused N must then be renamed to the N that push derives.
 >   Revisit if a refused run ever leaves a change unreleased after the next shipping push.
 
-### publishing-a-release:4 (1506–1507)
+### publishing-a-release:4 (1521–1522)
 
 Binding: Finding: version-rechecked/notes-required: publisher rederives version at target commit and rejects mismatch or missing committed notes before upload.
 

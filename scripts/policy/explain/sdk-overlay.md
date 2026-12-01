@@ -10,9 +10,9 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sdk-pinning-checked-on-what-ships:12 (2384–2398)
+### sdk-pinning-checked-on-what-ships:12 (2399–2414)
 
-Binding: Finding: sdk-bytes-immutable/sdk-overlay: never mutate SDK or convert 10.9 stubs to tbd; opt-in Swift SDKSettings sibling symlink overlay on 10.9 only, 11.3 no-op; cache key includes fetch script and pin data.
+Binding: No stub-to-tbd conversion or changed SDK file content. Narrow explicit exception restores Apple framework links over byte-identical mirror copies. Preserve opt-in SDKSettings sibling overlay,11.3 no-op, exit trigger and cache identity.
 
 > **The SDK stays as Apple shipped it, on every host.** `fetch_sdk.sh` never converts the 10.9 SDK's
 > `MH_DYLIB_STUB` libraries to `.tbd`. Stubs are the one form every family linker reads: lld reads both
@@ -21,8 +21,9 @@ Binding: Finding: sdk-bytes-immutable/sdk-overlay: never mutate SDK or convert 1
 > different symbol tables. It used to convert wherever tapi existed, which meant only on a modern Mac, so
 > that host alone linked C differently from 10.9 and Linux (measured 2026-10-13). The cost is that Apple's
 > ld from Xcode 15 on warns once per stub it reads, but the family links with lld. The pinned SDK is never
-> modified (clang22's `setup-sdk` verifies the tree against the archive). Swift needs an `SDKSettings.json`
-> that Apple's 10.9 SDK lacks (swiftc reads the SDK version only from the JSON), so with
+> modified (clang22's `setup-sdk` verifies the tree against the archive). Restoring Apple's framework links
+> over byte-identical copies (some mirrors' archives flatten them) is the only change `fetch_sdk.sh` makes,
+> and it changes no file's content. Swift needs an `SDKSettings.json` that Apple's 10.9 SDK lacks (swiftc reads the SDK version only from the JSON), so with
 > `MAVERICKS_SDK_SETTINGS_JSON=1` `fetch_sdk.sh` prints a sibling, `<cache>/with-sdk-settings-json/MacOSX10.9.sdk`:
 > symlinks to the pinned SDK's entries plus that file (`shipyard_sdk_settings_json`, the three keys LLVM's
 > `DarwinSDKInfo` needs). The 11.3 SDK ships its own, so the opt-in is a no-op for arm64. The sibling is

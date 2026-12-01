@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:42 (1832–1839)
+### release-notes:42 (1847–1854)
 
 Binding: Finding: ingredient-bullet-folding: in same file linked moved/added key absorbs moved/added unowned keys, independently owned keys keep bullets; if no linked key nothing folds, digest-only change stays own compare.
 

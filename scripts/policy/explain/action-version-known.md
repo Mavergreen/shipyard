@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:11 (150–157)
+### shipyard-consume-its-facilities-never-hand-roll-them:11 (155–162)
 
 Binding: Resolve action version from the consumer-pinned remote ref rather than missing action-checkout Git metadata.
 

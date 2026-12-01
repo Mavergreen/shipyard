@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:75 (3561–3562)
+### family-conventions-checked-not-just-written-down:75 (3593–3594)
 
 Binding: Finding:  skip-accounted: strict-host cannot detect partial internal skip without exit77 or bats skip, report limitation rather than full coverage.
 
 > - **`--strict-host` cannot see a host-agnostic suite that skips PART of itself internally** without
 >   exiting 77 or using bats' `# skip`.
 
-### running-a-repo-s-tests:4 (3642–3646)
+### running-a-repo-s-tests:4 (3674–3678)
 
 Binding: Finding:  skip-accounted: genuinely unavailable artifact/host test exits77, not arbitrary CI choice; x86 execution skip on arm64 by CPU and acceptance on 10.9.
 
@@ -27,7 +27,7 @@ Binding: Finding:  skip-accounted: genuinely unavailable artifact/host test exit
 >   a choice CI makes:** a test that executes x86_64 binaries SKIPs that half on any arm64 host,
 >   decided from the CPU and never by trying (see "Rosetta", above), and the acceptance job runs it on 10.9.
 
-### running-a-repo-s-tests:5 (3647–3653)
+### running-a-repo-s-tests:5 (3679–3685)
 
 Binding: Finding:  host-tools-declared/skip-accounted: macOS-only header skips off host; strict-host all declared, host-agnostic skip fails and at least one runs, incompatible ctest preset.
 

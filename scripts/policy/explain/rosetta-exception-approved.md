@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### rosetta-none-ci-included-x86-64-runs-on-10-9:6 (2477–2483)
+### rosetta-none-ci-included-x86-64-runs-on-10-9:6 (2493–2499)
 
 Binding: Finding: rosetta-exception-approved: existing use gets scoped reason and exit in INGREDIENTS; test exit guest now, build exit native alternative; new declarations require maintainer explicit approval and why alternatives unavailable.
 

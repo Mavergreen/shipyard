@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### multiple-upstream-lines:4 (915–927)
+### multiple-upstream-lines:4 (921–933)
 
 Binding: Finding:  line-repo/registry-line-identity: lined repo named product-line, root version and patches; derive line from UPSTREAM_VERSION and cap Renovate at next line; distinct short-name-derived identifier/updater/feed per line, latest release on line repo; ask before flag-day rename.
 
@@ -28,7 +28,7 @@ Binding: Finding:  line-repo/registry-line-identity: lined repo named product-li
 > that line's, so no line needs a fixed per-line feed release. Renaming a line repo is a flag-day step
 > and is asked for, never done in passing.
 
-### short-names-the-registry:2 (2857–2885)
+### short-names-the-registry:2 (2882–2910)
 
 Binding: Finding:  registry-unique/registry-name-safe/registry-line-identity/registry-no-new-cross/ca-trust-contract: exactly one short/id/repo row, safe nonreserved names and IDs, reserved base, exception list of retiring cross pairs only shrinks, lookups reject bad names, line id pattern, new registry release before packaging; CA path fixed/root-owned and keychain denial veto honored by consumers. Split distinct checks.
 
@@ -62,7 +62,7 @@ Binding: Finding:  registry-unique/registry-name-safe/registry-line-identity/reg
 > `render-manifest.sh` reads the registry beside it and refuses an unregistered name, so the product
 > cannot package until it builds with a shipyard release that carries its line. Anything packaged separately is a product of its own (`libcxx22`).
 
-### the-manifest-product-mavergreen-plist:5 (2895–2895)
+### the-manifest-product-mavergreen-plist:5 (2920–2920)
 
 Binding: Finding:  manifest-generated/registry-line-identity: identifier comes from registry and receipt, not user flag.
 

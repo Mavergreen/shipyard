@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### version-scaffolding-shared-wrapped:7 (1488–1489)
+### version-scaffolding-shared-wrapped:7 (1503–1504)
 
 Binding: Finding: wrapper-closure: tests copying build into temporary tree include every build/*.sh, not handpicked subset.
 

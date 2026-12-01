@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:3 (2702–2704)
+### standalone-archive:3 (2727–2729)
 
 Binding: Finding:  archive-primary/pkg-derivation: archive primary, derive pkg in exactly three declared operations.
 
@@ -18,14 +18,14 @@ Binding: Finding:  archive-primary/pkg-derivation: archive primary, derive pkg i
 > derivation is three declared steps and nothing else, so what separates the two forms can be read
 > without building either:
 
-### standalone-archive:6 (2712–2713)
+### standalone-archive:6 (2737–2738)
 
 Binding: Finding:  pkg-derivation: add declared --pkg-only SRC=DEST paths only where archive has nothing.
 
 > 3. **Add the pkg-only paths**, `--pkg-only SRC=DEST`, where the archive has nothing: an uninstall
 >    hook that names the install location, say.
 
-### standalone-archive:7 (2715–2725)
+### standalone-archive:7 (2740–2750)
 
 Binding: Finding:  archive-primary/pkg-derivation: stage archive then validate before deriving pkg tree, restore applications and absolute pkg bin links, reject undeclared bundle/missing bundle/path collision, failure leaves no output.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:13 (3366–3366)
+### family-conventions-checked-not-just-written-down:13 (3398–3398)
 
 Binding: Finding:  workflow-duplicate-keys: check8 parses workflows rejecting duplicate keys.
 

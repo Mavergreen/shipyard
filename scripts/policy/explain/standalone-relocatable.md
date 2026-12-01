@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:9 (2735–2739)
+### standalone-archive:9 (2760–2764)
 
 Binding: Finding:  standalone-relocatable: archive scripts must not name product install prefix even comments/fallback; locate own/bundled files relative to archive. Later requires exception and standalone-text exception qualify.
 
@@ -20,7 +20,7 @@ Binding: Finding:  standalone-relocatable: archive scripts must not name product
 >   location alike. codex-cli's finding: `check-standalone-archive.sh` reads a comment or a fallback as it
 >   reads any other line, and a fallback to the product's own install location is a self-reference.
 
-### standalone-archive:13 (2753–2759)
+### standalone-archive:13 (2778–2784)
 
 Binding: Finding:  standalone-shape/standalone-relocatable: validate single root and excluded install artifacts/AppleDouble, no forbidden symlink/text paths or non-system/non-relative Mach-O loads; --run only native Mac tests relocated bin, facts and conformance require archive beside product pkg; checksum all assets.
 
@@ -32,7 +32,7 @@ Binding: Finding:  standalone-shape/standalone-relocatable: validate single root
 >   the dist (a `standalone` fact); conformance fails a refused archive, and a product pkg with no
 >   archive beside it (check `no-standalone`). The publish step's `SHA256SUMS` lists every asset.
 
-### standalone-archive:14 (2760–2767)
+### standalone-archive:14 (2785–2792)
 
 Binding: Finding:  standalone-requires/standalone-relocatable: scripts/text can reference declared requires prefix but never own prefix; no Mach-O prefix loads, docs and Mach-O strings warn, read configuration fails; notes name requirements.
 
@@ -45,7 +45,7 @@ Binding: Finding:  standalone-requires/standalone-relocatable: scripts/text can 
 >   strings naming a prefix only warn; configuration a program reads keeps failing. The release notes
 >   name the products the archive requires.
 
-### standalone-archive:21 (2801–2802)
+### standalone-archive:21 (2826–2827)
 
 Binding: Finding:  standalone-relocatable: revisit relocation requiring upstream patches or CLI fetching design.
 

@@ -16,8 +16,11 @@ sh "$SELF/format.sh" validate "$SNAPSHOT" || exit 2
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-decisions.XXXXXX")"
 trap 'st=$?; rm -rf "$w"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
 DATA="$ROOT/compatibility-decisions.tsv"
-input_issue=
-if [ -e "$DATA" ] || [ -L "$DATA" ]; then
+input_issue=; input_location=compatibility-decisions.tsv; input_remedy='include the unchanged decision input in the source snapshot'
+if ! sh "$SELF/source-scope.sh" "$ROOT" "$SNAPSHOT"; then
+  input_issue='authored-source ownership is unavailable'; input_location=.
+  input_remedy='verify declared vendored ownership with the pending source adapter; keep existing gates'
+elif [ -e "$DATA" ] || [ -L "$DATA" ]; then
   expected="$(awk -F '\t' '$1=="subject" && $2=="compatibility-decisions.tsv" && $3=="file" {print $5}' "$SNAPSHOT")"
   if [ -z "$expected" ] || [ ! -f "$DATA" ] || [ ! -r "$DATA" ]; then
     input_issue='decision input is absent from the complete snapshot or is not a readable regular file'
@@ -25,13 +28,13 @@ if [ -e "$DATA" ] || [ -L "$DATA" ]; then
     cp "$DATA" "$w/decision-input" || exit 2
     DATA="$w/decision-input"
     shasum -a 256 "$DATA" > "$w/data-hash" || exit 2
-    read -r actual remainder < "$w/data-hash"
+    read -r actual remainder < "$w/data-hash" || exit 2
     [ "$expected" = "$actual" ] || input_issue='decision input changed after snapshot collection'
   fi
 else DATA="$w/empty"; : > "$DATA"; fi
 rc=0
 if [ -n "$input_issue" ]; then
-  printf 'result\tlocal-compat-decision\tblocked\tcompatibility-decisions.tsv\t%s\tinclude the unchanged decision input in the source snapshot\n' "$input_issue" > "$w/rows"
+  printf 'result\tlocal-compat-decision\tblocked\t%s\t%s\t%s\n' "$input_location" "$input_issue" "$input_remedy" > "$w/rows"
   rc=2
 else
 LC_ALL=C awk -F '\t' '

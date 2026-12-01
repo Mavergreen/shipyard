@@ -10,9 +10,9 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:9 (129–139)
+### shipyard-consume-its-facilities-never-hand-roll-them:9 (129–144)
 
-Binding: Interactive installation puts pinned-minimum cmake before shipyard; reject missing/older cmake. Whole prefixes, launcher-only farm, login PATH and independent updaters retain the stated layout.
+Binding: Preserve installed layout/minimum cmake and separate updaters. Standing update authority is controller-session/own-host/published-verified-release only, never subagent sudo or a bypass of higher execution permissions; revisit after a host-breaking update.
 
 >   **Installing shipyard: cmake first, then the pkg.** Install the [cmake product](https://github.com/Mavergreen/cmake/releases)
 >   at or above `components/cmake/version`; shipyard's preinstall refuses an absent or older product.
@@ -25,8 +25,13 @@ Binding: Interactive installation puts pinned-minimum cmake before shipyard; rej
 >   `/etc/paths.d/mavergreen` puts that directory on every *login* shell's `PATH`, so open a new
 >   terminal after the first install. The pkg also installs a Sparkle updater that keeps it current,
 >   and cmake has its own updater. CMake lives at `/usr/local/mavergreen/cmake`.
+>   **Standing permission to update shipyard.** Every family session may install a published shipyard
+>   release on its own host without asking the maintainer: the release's pkg, verified against that
+>   release's `SHA256SUMS`, then `sudo -n installer -pkg … -target /` (on Linux, the release's Linux
+>   archive, verified the same way). A subagent never does this, and never runs `sudo`; it asks the session
+>   that dispatched it. Revisit when an install made under this permission breaks a host.
 
-### install-layout-and-identity:5 (2836–2838)
+### install-layout-and-identity:5 (2861–2863)
 
 Binding: Finding:  export-exclusions: product bin/sbin/man exported by default, repeatable tree-relative --exclude suppresses entries; shipyard excludes bare cmake tools.
 
@@ -34,7 +39,7 @@ Binding: Finding:  export-exclusions: product bin/sbin/man exported by default, 
 > <path in the tree>` keeps one out (shipyard excludes `bin/cmake`, `bin/ctest` and `bin/cpack`, so
 > only its `shipyard-*` launchers reach the farm; the cmake product excludes those bare names too).
 
-### the-manifest-product-mavergreen-plist:12 (2902–2902)
+### the-manifest-product-mavergreen-plist:12 (2927–2927)
 
 Binding: Finding:  manifest-generated/export-exclusions: repeatable --exclude tree-relative paths omitted from farm.
 

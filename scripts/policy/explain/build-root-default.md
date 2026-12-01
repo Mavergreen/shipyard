@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:14 (430–438)
+### build-out-of-the-source-tree-onto-fast-local-storage:14 (435–443)
 
 Binding: Finding:  build-root-default: launchers/build_universal default empty or unset root to TMPDIR/mm-build, TMPDIR falls back /tmp; Linux install exports RUNNER_TEMP or /tmp; exported root wins, bare cmake needs exported root or launcher. NEW unset-root-refusal for toolchain failure rather than root-directory build.
 
@@ -24,14 +24,14 @@ Binding: Finding:  build-root-default: launchers/build_universal default empty o
 >   through shipyard-cmake`. Either way, export `MAVERICKS_BUILD_ROOT` or use `shipyard-cmake`. Presets
 >   cannot express a default, so the launchers are the entry point that works everywhere.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:22 (453–454)
+### build-out-of-the-source-tree-onto-fast-local-storage:22 (458–459)
 
 Binding: Finding:  build-root-default: non-CMake scripts read exported root, same TMPDIR/mm-build fallback.
 
 > - **A script-driven repo (no CMake presets) reads `$MAVERICKS_BUILD_ROOT` from the
 >   environment directly**, with the same `${TMPDIR}/mm-build` fallback if it is unset.
 
-### arm64-is-built-on-linux:2 (1247–1259)
+### arm64-is-built-on-linux:2 (1262–1274)
 
 Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named blocker for Mac runner; preset/build_universal/cargo entries; merge requires both arch, equal non-Mach-O and new out; Rust target-scoped variables no global SDKROOT, fail missing aarch64 stdlib (currently unproven); build-root-default for unset root and launcher.
 

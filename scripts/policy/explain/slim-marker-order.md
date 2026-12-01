@@ -12,7 +12,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-toolchain-one-product-default-target-10-9-x86-64:12 (348–351)
+### the-toolchain-one-product-default-target-10-9-x86-64:12 (353–356)
 
 Binding: Finding:  slim-exclusions: exclude signed bundle files, hardlinks, archives, non-Mach-O; NEW slim-marker-order: marker precedes mutation; automatic boot-only, explicit --root uses running Mac arch.
 

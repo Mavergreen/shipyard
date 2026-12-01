@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### renovate-automerge:22 (648–654)
+### renovate-automerge:22 (654–660)
 
 Binding: Finding:  fetch-verified/derived-pins: verify family release assets against published SHA256SUMS, fail missing entry, ref alone updates; preferred for Mavergreen upstream.
 
@@ -22,7 +22,7 @@ Binding: Finding:  fetch-verified/derived-pins: verify family release assets aga
 >   listed**, rather than passing an empty expectation to `shasum` — unverified must never look like a
 >   pass.
 
-### renovate-automerge:24 (658–660)
+### renovate-automerge:24 (664–666)
 
 Binding: Finding:  derived-pins: derive all computable pin values rather than duplicate literals.
 

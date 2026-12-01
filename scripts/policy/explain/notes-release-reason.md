@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:44 (1848–1862)
+### release-notes:44 (1863–1877)
 
 Binding: Finding: notes-release-reason/notes-baseline: self-upstream first/same-date ingredient/packaging/new release wording conditioned on changes and moved pins, compare URL only known repo, fail false first release when version/API implies history; port no-change wording with changes and no pin/patch.
 

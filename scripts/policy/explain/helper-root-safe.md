@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### install-layout-and-identity:6 (2840–2853)
+### install-layout-and-identity:6 (2865–2878)
 
 Binding: Finding:  uninstall-hook/helper-root-safe: fixed non-symlink pre-uninstall path runs by shebang before restore/unlink/removal for every root, passes root/product env and stdio; nonzero aborts naming status, SIGINT is reported cancelled, hook itself handles nonboot root and no-op success, host header required.
 
@@ -29,7 +29,7 @@ Binding: Finding:  uninstall-hook/helper-root-safe: fixed non-symlink pre-uninst
 > `[ "${MAVERGREEN_ROOT:-/}" = / ] || exit 0`. Like any tracked script it is host-declared on line 2,
 > and it exits 0 when it has nothing to do.
 
-### the-helper-mavergreen:2 (2939–2941)
+### the-helper-mavergreen:2 (2964–2966)
 
 Binding: Finding:  helper-root-safe/portable-shell: POSIX 10.9-safe commands take --root default /, installer passes target; nonboot root never launchctl, forget only target receipts.
 
@@ -37,7 +37,7 @@ Binding: Finding:  helper-root-safe/portable-shell: POSIX 10.9-safe commands tak
 > pass Installer's target volume rather than assuming `/`; with any other root it never runs
 > `launchctl`, and it forgets receipts on that volume only.
 
-### the-helper-mavergreen:15 (2956–2972)
+### the-helper-mavergreen:15 (2981–2997)
 
 Binding: Finding: uninstall-dependents/uninstall-hook/uninstall-restore-first/uninstall-complete/helper-root-safe: refuse dependent tree symlinks even dangling, list remedies; own links exempt; validate hook parent/root, executable and no symlink, propagate/cancel status; restore before any removal and stop on failure; validate outside/generated paths and parent containment, unload boot-volume jobs, remove product/state, reselect/forget; after restore best-effort all actions then fail on any error.
 

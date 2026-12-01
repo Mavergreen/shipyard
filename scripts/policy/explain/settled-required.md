@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:58 (3486–3486)
+### family-conventions-checked-not-just-written-down:58 (3518–3518)
 
 Binding: Finding:  settled-required: settle requires ingredients-settled status once caller exists.
 

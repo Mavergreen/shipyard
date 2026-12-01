@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### smoke-only-in-a-publishing-run:4 (1301–1311)
+### smoke-only-in-a-publishing-run:4 (1316–1326)
 
 Binding: Finding: smoke-only-publishing/required-skip-policy: mirror every extra publish if term, skipped smoke passes required only when publish skips; macOS build itself remains PR gate and must not be similarly skipped; retain two revisit triggers.
 
@@ -26,7 +26,7 @@ Binding: Finding: smoke-only-publishing/required-skip-policy: mirror every extra
 > changes macOS runner availability or pricing, or a release fails modern-smoke on something a PR run
 > would have caught a day earlier.
 
-### skip-a-build-of-a-tree-that-is-already-green:6 (1354–1363)
+### skip-a-build-of-a-tree-that-is-already-green:6 (1369–1378)
 
 Binding: Finding: required-skip-policy/same-tree-reuse: exact API job names, include matrix/reusable names; required gate accepts skipped with !cancelled, collect/publish never; empty required-jobs or >100 listings fail safe by building; preserve external-input limitation and revisit hidden failure/build-twice proof.
 
@@ -41,7 +41,7 @@ Binding: Finding: required-skip-policy/same-tree-reuse: exact API job names, inc
 > when codex's #20 (the build-twice proof) lands: then reconsider reusing a branch run's artifacts for the
 > publish itself.
 
-### family-conventions-checked-not-just-written-down:50 (3441–3446)
+### family-conventions-checked-not-just-written-down:50 (3473–3478)
 
 Binding: Finding:  required-gate-complete/required-skip-policy/publish-retry-scoped: needed failure/cancel fails, skipped passes, empty needs exit2; required-checks derives protection; failed publish retry dispatch only main, tag taken, not reconcile.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### publishing-a-release:11 (1550–1565)
+### publishing-a-release:11 (1565–1580)
 
 Binding: Finding: publish-retry-cleanup: three attempts, delete only same-tag drafts before retries and after final failure, never published releases; cleanup uses first attempt outcome plus failure() to catch intermediate failure; re-run failed jobs unless main workflow changed, then redispatch.
 

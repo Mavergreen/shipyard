@@ -151,6 +151,8 @@ install(DIRECTORY scripts DESTINATION "${_dest}" USE_SOURCE_PERMISSIONS)
 # spec: tests/policy-installed-test.sh -- a standalone component verifies the installed fast checker without build-tool downloads.
 install(PROGRAMS scripts/shipyard-check-launcher.sh DESTINATION bin RENAME shipyard-check COMPONENT policy)
 install(PROGRAMS scripts/policy-check.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
+install(PROGRAMS scripts/deviations.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
+install(PROGRAMS scripts/lib/vendored.sh DESTINATION "${_dest}/scripts/lib" COMPONENT policy)
 install(DIRECTORY scripts/policy DESTINATION "${_dest}/scripts" USE_SOURCE_PERMISSIONS COMPONENT policy)
 configure_file(scripts/policy/version.in "${CMAKE_CURRENT_BINARY_DIR}/policy-version" @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/policy-version" DESTINATION "${_dest}/scripts/policy" RENAME version COMPONENT policy)

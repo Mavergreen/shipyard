@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:17 (189–196)
+### shipyard-consume-its-facilities-never-hand-roll-them:17 (194–201)
 
 Binding: Use exported SHIPYARD_SCRIPTS after install action; otherwise use byte-identical shared msc discovery with documented PATH/absolute fallback and coordinated dev-prefix behavior.
 
@@ -23,7 +23,7 @@ Binding: Use exported SHIPYARD_SCRIPTS after install action; otherwise use byte-
 >   template **byte for byte**: eleven hand-kept copies had already drifted into three variants. Change
 >   it in shipyard, not in your repo.
 
-### version-scaffolding-shared-wrapped:2 (1475–1478)
+### version-scaffolding-shared-wrapped:2 (1490–1493)
 
 Binding: Finding: version-wrapper/msc-template: shared implementations, thin repo wrappers and product noun only local; RULING current byte-identical msc template and launcher discovery supersede stale CMake user registry discovery; current direct generator replaces old notes wrapper for new workflow callers only, wrapper retained for compatibility/tests. Adjudication: Use the current byte-identical msc launcher discovery, not the retired CMake user registry. Keep version wrappers; new workflow notes callers invoke the generator directly, retaining the old notes wrapper for compatibility only.
 
@@ -32,13 +32,13 @@ Binding: Finding: version-wrapper/msc-template: shared implementations, thin rep
 >   registry → sibling checkout), and `build/version.sh` / `build/release-notes-file.sh` exec the shared
 >   implementation. Only the product name passed to the notes builder is genuinely per-repo.
 
-### family-conventions-checked-not-just-written-down:27 (3380–3380)
+### family-conventions-checked-not-just-written-down:27 (3412–3412)
 
 Binding: Finding:  msc-template: check17 committed build/msc.sh or root msc.sh byte-identical shared template; untracked scratch exempt, report first difference.
 
 > | **17.** A repo's **committed** `build/msc.sh` (or `./msc.sh`) equals `$SHIPYARD_SCRIPTS/templates/msc.sh` **byte for byte** | It is the one piece each product carries in order to find shipyard. Eleven hand-kept copies had drifted into three variants, so "the incantation" meant three different things depending on which repo you opened. Tracked copies only — an untracked scratch copy in your worktree is not what the repo ships, and the failure shows the first differing line |
 
-### new-project-checklist:16 (3813–3814)
+### new-project-checklist:16 (3874–3875)
 
 Binding: Finding:  msc-template: commit byte-identical shared build/msc.sh and fix shared template rather than local copy.
 

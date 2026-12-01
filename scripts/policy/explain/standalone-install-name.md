@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:16 (2778–2785)
+### standalone-archive:16 (2803–2810)
 
 Binding: Finding:  standalone-install-name: scoped dylib may retain own pkg install path only, not arbitrary install name; loads/rpaths still fail, reject unused/bare/wildcards, revisit Drydock checker.
 

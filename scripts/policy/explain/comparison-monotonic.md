@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:25 (2276–2283)
+### sparkle-updater:25 (2291–2298)
 
 Binding: Finding: comparison-shared/comparison-monotonic: shared numeric comparison derived identically appcast and updater CFBundleVersion, preserve human short string separately.
 
@@ -23,7 +23,7 @@ Binding: Finding: comparison-shared/comparison-monotonic: shared numeric compari
 >   `scripts/gen_appcast.sh` and `MavericksSparkle.cmake`, which MUST stay identical (a mismatch means the
 >   updater silently believes it's current). The derivation, in order:
 
-### sparkle-updater:27 (2285–2287)
+### sparkle-updater:27 (2300–2302)
 
 Binding: Finding: comparison-monotonic: OpenSSH pN maps to dotted component preserving ordering.
 
@@ -31,7 +31,7 @@ Binding: Finding: comparison-monotonic: OpenSSH pN maps to dotted component pres
 >     `X.YpZ` → `X.Y.Z` (`p2` is *newer* than `p1`, so `9.9p2` → `9.9.2` is order-preserving, and
 >     `9.9p2 < 9.10p1` stays `9.9.2 < 9.10.1`);
 
-### sparkle-updater:28 (2288–2291)
+### sparkle-updater:28 (2303–2306)
 
 Binding: Finding: comparison-monotonic: fail appcast if resulting comparison version not dotted numeric, variable component count allowed.
 
@@ -40,7 +40,7 @@ Binding: Finding: comparison-monotonic: fail appcast if resulting comparison ver
 >   dates/semver are all already dotted-numeric — variable length is fine (a date is one component, semver
 >   three). Only a **letter** needs a rule, and openssh's `pN` is the family's first.
 
-### sparkle-updater:29 (2292–2298)
+### sparkle-updater:29 (2307–2313)
 
 Binding: Finding: comparison-shared/comparison-monotonic: add nonnumeric transforms to both shared derivations identically; only monotonic suffix joins, prereleases require explicit lower ordering not naive dot join.
 

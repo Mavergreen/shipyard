@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### install-layout-and-identity:3 (2811–2826)
+### install-layout-and-identity:3 (2836–2851)
 
 Binding: Finding: EXAMPLE directory layout carries independent obligations: helper only family file /usr/local/bin, paths.d/manpaths.d, helper-owned farm, per-product manifest/tree and surviving state, selection/system-replace/base state; map product-single-prefix/link-farm/manifest/system-restore-no-clobber/base separately, not generic duplicate.
 
@@ -31,13 +31,13 @@ Binding: Finding: EXAMPLE directory layout carries independent obligations: help
 >   .base/installed-version                  the helper version last installed
 > ```
 
-### the-helper-mavergreen:11 (2951–2951)
+### the-helper-mavergreen:11 (2976–2976)
 
 Binding: Finding:  system-replace-target/system-restore-no-clobber: command behavior specified below, row points to that section.
 
 > | `system-replace <product>` / `system-restore <product>` | below |
 
-### system-replacement-10-9-only:6 (2991–2993)
+### system-replacement-10-9-only:6 (3016–3018)
 
 Binding: Finding: system-restore-no-clobber: restore originals only over own links, report and retain saved originals for drift, clear state only after all restored; helper check reports drift.
 

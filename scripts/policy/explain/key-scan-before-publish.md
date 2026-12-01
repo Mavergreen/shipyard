@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:21 (2238–2252)
+### sparkle-updater:21 (2253–2267)
 
 Binding: Finding: key-scan-before-publish: scan finished logs and release files every 12-byte secret-half window raw/hex/base64 variants; always() plus publish condition even failed-after-signing, hit blocks, record required by publisher, PR gate verifies wiring; report location not secret.
 
@@ -30,13 +30,13 @@ Binding: Finding: key-scan-before-publish: scan finished logs and release files 
 >   (`require_key_scan.sh`) and **refuses to publish** without it; `check-family-conventions.sh` fails a
 >   repo whose workflows sign without calling `scan-for-key.yml`, so the gap shows on a PR first.
 
-### family-conventions-checked-not-just-written-down:16 (3369–3369)
+### family-conventions-checked-not-just-written-down:16 (3401–3401)
 
 Binding: Finding:  key-scan-before-publish: check12 signing workflow needs scan call, signer calls require product/feed-dir and no stdout redirect except stderr, continuation-aware.
 
 > | **12.** A workflow that runs `sign_and_appcast.sh` has some workflow calling `scan-for-key.yml`, on a non-comment line; and every call to `sign_and_appcast.sh` passes `--product` and `--feed-dir` and redirects nothing (`>`, other than `2>`), read as one command across lines that end in `\` | A signing run's logs are public and GitHub masks only the literal secret; `publish-release.yml` refuses a signed release with no scan record, and this catches the missing job on a PR instead — a commented-out mention no longer vouches for the job existing. `sign_and_appcast.sh` writes `<feed-dir>/<product>.xml` itself, so the retired `--pkg … > dist/appcast.xml` call fails here on a PR rather than at signing time |
 
-### consolidation-backlog:9 (3886–3890)
+### consolidation-backlog:9 (3947–3951)
 
 Binding: Finding:  key-scan-before-publish: completed scan adoption, publisher scan record and check12 enforcement, non-GitHub compat outside scope.
 

@@ -10,14 +10,14 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-transitional-decision-without-an-exit-task-is-a-permanent-one:6 (3209–3210)
+### a-transitional-decision-without-an-exit-task-is-a-permanent-one:6 (3241–3242)
 
 Binding: Finding:  transition-plan-current: put exit task in plan, not only review.
 
 > - **Put it in the plan, not only in the review.** Reviews are read once;
 >   plans are executed.
 
-### a-transitional-decision-without-an-exit-task-is-a-permanent-one:7 (3211–3214)
+### a-transitional-decision-without-an-exit-task-is-a-permanent-one:7 (3243–3246)
 
 Binding: Finding:  transition-plan-current: later plans inspect actual implementation, not assume prior transitional state is complete; whole-branch review catches drift.
 

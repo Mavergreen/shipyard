@@ -35,7 +35,7 @@ Binding: Updater builds with clang22 on all three hosts; package tests use the p
 >   `plist`, `payload`), never `pkgutil`, `lsbom` or PlistBuddy, so they run on Linux too.
 >   The package test runs in full on Linux, uninstall included: export `STEVEDORE` (from `fetch_stevedore.sh`) and the pkg's postinstall and `$ROOT/usr/local/bin/mavergreen --root "$ROOT" uninstall SHORT` read the manifest with it.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:38 (238–238)
+### shipyard-consume-its-facilities-never-hand-roll-them:38 (243–243)
 
 Binding: Shared updater builder configures each arch with clang22 and merges on all three hosts; no per-repo duplicate.
 

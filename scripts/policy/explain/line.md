@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### where-a-product-may-install:13 (3143–3143)
+### where-a-product-may-install:13 (3175–3175)
 
 Binding: Finding: line: registered line repo requires line matching repo suffix and first one/two version components, allowing retiring -cross suffix; exception pkg filename.
 

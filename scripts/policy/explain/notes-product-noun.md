@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:4 (1590–1597)
+### release-notes:4 (1605–1612)
 
 Binding: Finding: notes-product-noun/notes-floor-agrees/notes-bounded: bare noun, min-os only relevant 10.9 pkg, --line accepts tag-prefix form; NEW notes-output-root: relative --out resolves from repo root, use absolute/rooted path from elsewhere.
 
@@ -23,7 +23,7 @@ Binding: Finding: notes-product-noun/notes-floor-agrees/notes-bounded: bare noun
 >   not the caller's cwd — a relative path from a subdirectory (a `build/` step, say) will not land where
 >   you typed it; pass an absolute path or one rooted at `$MAVERICKS_ROOT` from anywhere but the root.
 
-### release-notes:7 (1608–1610)
+### release-notes:7 (1623–1625)
 
 Binding: Finding: notes-product-noun: repo-specific product noun is explicit decision, not derived mechanically from upstream name.
 
@@ -31,7 +31,7 @@ Binding: Finding: notes-product-noun: repo-specific product noun is explicit dec
 >   register or brand from a bare upstream name, so each repo's choice is recorded here — read it before
 >   re-litigating "Linux 1Password" or "Container Tools":
 
-### release-notes:8 (1612–1626)
+### release-notes:8 (1627–1641)
 
 Binding: Finding: notes-product-noun: preserve listed per-repo selected nouns, including Linux descriptors, bare Container Tools, ed25519 lowercase and CA Certificates. Table is source of decisions, not structural filler.
 
@@ -51,7 +51,7 @@ Binding: Finding: notes-product-noun: preserve listed per-repo selected nouns, i
 >   | magic-trackpad2 | `Mavericks Trackpad 2` | genuinely self-upstream (`vX.Y.Z`, no `-mavericks.N`) |
 >   | ca-certs | `CA Certificates` | the version is NSS's (`3.130.0`); the roots are Mozilla's data, not a product of ours |
 
-### release-notes:9 (1628–1628)
+### release-notes:9 (1643–1643)
 
 Binding: Finding: notes-product-noun: shipyard passes Shipyard even though it is caller not product.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-release-is-a-declared-state-not-an-event:4 (1376–1412)
+### a-release-is-a-declared-state-not-an-event:4 (1391–1427)
 
 Binding: Finding: declared-state/upstream-state-agrees: canonical name:path[:KEY] authoritative subset, exactly one upstream, match version input with both state/version callers setting same override; derived pin exception only tracked derive script naming both pin and output read at ref; ignore nonbullet and no-colon dash but parse colon bullets, fail bad name/missing path, never dash explanatory prose.
 
@@ -52,7 +52,7 @@ Binding: Finding: declared-state/upstream-state-agrees: canonical name:path[:KEY
 >   always reads as an entry, but because when it does, the failure can be the silent kind this whole
 >   design exists to prevent.
 
-### new-project-checklist:23 (3831–3852)
+### new-project-checklist:23 (3892–3913)
 
 Binding: Finding:  declared-state/upstream-state-agrees/state-marker-format/state-idempotent/no-tag-trigger: add declaration, record digest before signing and backfill existing tagged release from tag values; align upstream file in release/reconcile or tracked derive exception; reconcile caller contents read/actions write, no tag trigger.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:2 (391–394)
+### build-out-of-the-source-tree-onto-fast-local-storage:2 (396–399)
 
 Binding: Finding:  build-outside-source: never place build directory under sourceDir; NFS rationale.
 
@@ -19,7 +19,7 @@ Binding: Finding:  build-outside-source: never place build directory under sourc
 > 10.9 box; every `.o`, every link, and every test fixture written under the
 > source tree goes over the network.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:13 (421–429)
+### build-out-of-the-source-tree-onto-fast-local-storage:13 (426–434)
 
 Binding: Finding:  preset-root-derived and build-outside-source: checkout-specific binary dirs; no hardcoded developer paths or sourceDir/build-*; protect distinct checkout caches.
 
@@ -33,7 +33,7 @@ Binding: Finding:  preset-root-derived and build-outside-source: checkout-specif
 >   NOT hardcode a developer's local path here, and do NOT use `${sourceDir}/build-*`
 >   — both put the build back inside the (possibly NFS) source tree.
 
-### build-out-of-the-source-tree-onto-fast-local-storage:26 (465–469)
+### build-out-of-the-source-tree-onto-fast-local-storage:26 (470–474)
 
 Binding: Finding:  build-outside-source: no sourceDir/build-x86_64 symlink; slash ignore does not ignore link.
 
@@ -43,7 +43,7 @@ Binding: Finding:  build-outside-source: no sourceDir/build-x86_64 symlink; slas
 >   DIRECTORY and NOT a symlink, so the link shows up as untracked and pollutes
 >   `git status` for everyone. Verified, not assumed.
 
-### a-rust-product-builds-on-linux:3 (1179–1196)
+### a-rust-product-builds-on-linux:3 (1194–1211)
 
 Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shipyard-install, build-outside-source and package gates; specific runner timeout is example unless separately required.
 

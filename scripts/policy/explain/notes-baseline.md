@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### release-notes:10 (1629–1642)
+### release-notes:10 (1644–1657)
 
 Binding: Finding: notes-bounded/notes-baseline: --line is actual tag prefix, not short ID; unmatched glob fatal for repackage with actionable fix, new upstream mavericks.1 exempt; verify tag shape.
 
@@ -29,7 +29,7 @@ Binding: Finding: notes-bounded/notes-baseline: --line is actual tag prefix, not
 >   before it was corrected against the real tags; verify a line's actual tag shape, never assume it
 >   matches its directory name.
 
-### release-notes:44 (1848–1862)
+### release-notes:44 (1863–1877)
 
 Binding: Finding: notes-release-reason/notes-baseline: self-upstream first/same-date ingredient/packaging/new release wording conditioned on changes and moved pins, compare URL only known repo, fail false first release when version/API implies history; port no-change wording with changes and no pin/patch.
 
@@ -49,7 +49,7 @@ Binding: Finding: notes-release-reason/notes-baseline: self-upstream first/same-
 >   A port with `changes/` and no moved pin or patch says
 >   `- Built on upstream <product> <upstream> (no upstream change).` instead.
 
-### release-notes:45 (1863–1876)
+### release-notes:45 (1878–1891)
 
 Binding: Finding: notes-baseline/comparison-shared: generator derives self-upstream tag glob, no repo --tag-glob for notes; strip leading v only under tag-glob so default port tags do not collide.
 
@@ -68,7 +68,7 @@ Binding: Finding: notes-baseline/comparison-shared: generator derives self-upstr
 >   `v1.5.2-mavericks.1` tag beside the real `1.5.2-mavericks.1`, and stripping `v` on the default path
 >   would let the two collide.
 
-### consolidation-backlog:13 (3904–3906)
+### consolidation-backlog:13 (3965–3967)
 
 Binding: Finding:  notes-baseline: completed self-upstream previous-tag glob for compare and ingredients, exact per-tag behavior elsewhere.
 

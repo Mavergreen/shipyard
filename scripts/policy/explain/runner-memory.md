@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### a-rust-product-builds-on-linux:13 (1215–1218)
+### a-rust-product-builds-on-linux:13 (1230–1233)
 
 Binding: Finding: runner-memory: Linux OOM job adds 8 GB swap on a unique /mnt path and uses /mnt build root after removing unused runner material; recommended for large builds, conditional on memory pressure.
 
@@ -19,7 +19,7 @@ Binding: Finding: runner-memory: Linux OOM job adds 8 GB swap on a unique /mnt p
 > build does not use, it adds 8 GB of swap on `/mnt` at a path of its own (the image may already run a
 > swapfile at `/mnt/swapfile`) and puts the build root there, in place of the "Build out of tree" step:
 
-### a-rust-product-builds-on-linux:15 (1229–1230)
+### a-rust-product-builds-on-linux:15 (1244–1245)
 
 Binding: Finding: runner-memory: revisit on sufficient Linux runner memory, shared replacement action, or demonstrated better family recipe.
 

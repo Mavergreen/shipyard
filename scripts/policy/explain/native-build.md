@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-build-must-also-run-natively-on-10-9:2 (361–364)
+### the-build-must-also-run-natively-on-10-9:2 (366–369)
 
 Binding: Finding:  native-build: generally support real 10.9 native product builds with deliberate exceptions; CI modern-host only does not prohibit native developer builds.
 
@@ -19,7 +19,7 @@ Binding: Finding:  native-build: generally support real 10.9 native product buil
 > is not sentiment: a 10.9 build is the check that a Linux or modern-Mac build's inputs and assumptions are honest,
 > and it is how the family avoids depending on a runner it can never reproduce.
 
-### the-build-must-also-run-natively-on-10-9:8 (383–383)
+### the-build-must-also-run-natively-on-10-9:8 (388–388)
 
 Binding: Finding:  native-build: prefer plain shell over Homebrew dependency for native execution; preference rather than absolute prohibition.
 

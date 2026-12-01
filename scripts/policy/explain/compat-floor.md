@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:29 (229–229)
+### shipyard-consume-its-facilities-never-hand-roll-them:29 (234–234)
 
 Binding: Use the shared compatibility guard for floor, recorded SDK and symbols, with Objective-C sends when OBJC_STRICT is requested.
 
 > | `mavericks_assert_binary_compatible` · `MavericksCompatGuard` · `assert_binary_compatible.sh` | proves a built binary is 10.9-safe (floor + recorded SDK + symbol set; with `OBJC_STRICT`, every Objective-C send) | a bespoke compat check |
 
-### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:4 (486–488)
+### build-equivalence-a-10-9-build-a-build-elsewhere-core-invariant:4 (491–493)
 
 Binding: Finding:  compat-floor/compat-symbols: gate every shipped binary for 10.9 floor and unavailable imports using shared guard or equivalent.
 
@@ -24,7 +24,7 @@ Binding: Finding:  compat-floor/compat-symbols: gate every shipped binary for 10
 >   declares a floor above 10.9 or links a symbol 10.9 lacks. This is the in-CI equivalence proof — every
 >   project needs it (or an equivalent gate), since no 10.9 runner validates the output.
 
-### sdk-pinning-checked-on-what-ships:15 (2404–2406)
+### sdk-pinning-checked-on-what-ships:15 (2420–2422)
 
 Binding: Finding: sdk-pin/compat-floor: post-build guard checks each arch against sdk rule and exact MAVERICKS_ALLOW_ARCHS.
 
@@ -32,7 +32,7 @@ Binding: Finding: sdk-pin/compat-floor: post-build guard checks each arch agains
 >   rule. `MAVERICKS_ALLOW_ARCHS` gives the exact arch set (`mavericks_assert_binary_compatible` passes
 >   `CMAKE_OSX_ARCHITECTURES`).
 
-### artifact-conformance-checked-at-package-time:13 (2596–2599)
+### artifact-conformance-checked-at-package-time:13 (2612–2615)
 
 Binding: Finding:  compat-floor: product archive Distribution holds floor, component PackageInfo cannot; appcast describes actual component host minimum e.g. cross toolchain target versus host distinction.
 

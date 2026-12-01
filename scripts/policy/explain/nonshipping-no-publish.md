@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### versioning:11 (807–812)
+### versioning:11 (813–818)
 
 Binding: Finding:  nonshipping-no-publish: top-level markdown/tests/notes/deviation exclusions mean no publish or major tag, still build/test; .github ships; retain delayed tests-only-fix revisit.
 
@@ -21,7 +21,7 @@ Binding: Finding:  nonshipping-no-publish: top-level markdown/tests/notes/deviat
 >   push releases it. `.github/` ships: a workflow is packaging, and shipyard's are consumed at `@v1`.
 >   Revisit if a tests-only fix to shipped behaviour waits too long for its release.
 
-### a-release-is-a-declared-state-not-an-event:8 (1468–1471)
+### a-release-is-a-declared-state-not-an-event:8 (1483–1486)
 
 Binding: Finding: declared-state: shipyard counter product explicitly exempt from adoption; its no-section exception is not general precedent. RULING shipyard declared-state exception does not waive nonshipping change filter. Adjudication: Shipyard is exempt from declared-state adoption, not from its separately specified nonshipping-change publication filter.
 

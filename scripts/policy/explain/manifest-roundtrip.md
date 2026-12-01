@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### the-manifest-product-mavergreen-plist:16 (2907–2909)
+### the-manifest-product-mavergreen-plist:16 (2932–2934)
 
 Binding: Finding:  manifest-outside-complete/manifest-roundtrip: render manifest last after updater staging and require each scalar roundtrips exactly.
 

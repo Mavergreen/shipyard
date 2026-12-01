@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### shipyard-consume-its-facilities-never-hand-roll-them:12 (159–163)
+### shipyard-consume-its-facilities-never-hand-roll-them:12 (164–168)
 
 Binding: GUI/IDE/launchd use the absolute shared launcher path rather than a login-shell PATH or bundled foreign cmake.
 

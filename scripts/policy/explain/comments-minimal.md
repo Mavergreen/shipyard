@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### comments-cite-a-reason-or-they-don-t-exist:2 (3220–3223)
+### comments-cite-a-reason-or-they-don-t-exist:2 (3252–3255)
 
 Binding: Finding:  comments-minimal: default no comment; prefer expressive code and informative test failure.
 
@@ -19,14 +19,14 @@ Binding: Finding:  comments-minimal: default no comment; prefer expressive code 
 > artifact in a repo that can be confidently wrong while every test stays green: code that's wrong fails
 > something, a comment that's wrong misleads the next reader indefinitely and no gate ever looks at it.
 
-### comments-cite-a-reason-or-they-don-t-exist:3 (3225–3226)
+### comments-cite-a-reason-or-they-don-t-exist:3 (3257–3258)
 
 Binding: Finding:  comments-minimal: comments only for knowledge not expressible as tests; next rows give conversions.
 
 > **The test that decides: only things that can't be expressed as tests.** Two shapes an author reaches
 > for a comment to justify, and the conversion for each:
 
-### comments-cite-a-reason-or-they-don-t-exist:11 (3259–3262)
+### comments-cite-a-reason-or-they-don-t-exist:11 (3291–3294)
 
 Binding: Finding:  comments-minimal: no comment count or density caps; justified comments judged by reason and review.
 

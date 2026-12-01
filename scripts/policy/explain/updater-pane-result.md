@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### sparkle-updater:17 (2210–2216)
+### sparkle-updater:17 (2225–2231)
 
 Binding: Finding: updater-pane-result: PANE_HINT_KEY success writes version or removes and CheckedAt, error/abort/watchdog writes neither and exits1; without key no markers and exit0; retire when Engine replaces Sparkle.
 

@@ -10,7 +10,7 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### standalone-archive:2 (2695–2700)
+### standalone-archive:2 (2720–2725)
 
 Binding: Finding:  standalone-required/standalone-shape: product pkg accompanied by short-version-macos-arch archive, single top directory with tree and apps, relative bin links, no manifest/updater/launchagent/install scripts; intended unpack-anywhere independence, later scoped requires qualify.
 
@@ -21,7 +21,7 @@ Binding: Finding:  standalone-required/standalone-shape: product pkg accompanied
 > LaunchAgent or install scripts. Unpacked anywhere, it needs nothing else from Mavergreen. Drydock
 > shipped it first (0.6.3), and a user outside the family confirmed it works for them.
 
-### standalone-archive:19 (2793–2797)
+### standalone-archive:19 (2818–2822)
 
 Binding: Finding:  legacy-grandfather-burndown/standalone-required: standalone repo/short grandfather line warns, ceiling tracked, remove on archive adoption by next release or Linux conversion whichever first.
 

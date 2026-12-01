@@ -10,13 +10,13 @@ These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
 
-### family-conventions-checked-not-just-written-down:8 (3361–3361)
+### family-conventions-checked-not-just-written-down:8 (3393–3393)
 
 Binding: Finding:  tests-discovered: check2 test files imply workflow executes them on noncomment line.
 
 > | **2.** Test files exist ⇒ some workflow runs them, on a non-comment line | Nine unrun tests, two silently rotted, is what "we'll wire it up later" looks like — a commented-out `run-repo-tests.sh` line must not read as wired |
 
-### running-a-repo-s-tests:2 (3633–3636)
+### running-a-repo-s-tests:2 (3665–3668)
 
 Binding: Finding:  tests-discovered: shared runner discovers every top-level tests/*.sh and *.bats or ctest driver; nested dirs fixtures/subsuite entrypoints.
 
@@ -25,7 +25,7 @@ Binding: Finding:  tests-discovered: shared runner discovers every top-level tes
 >   test file runs the day it lands. Subdirectories are fixtures and sub-suites with their own entry
 >   points, not tests to run.
 
-### running-a-repo-s-tests:10 (3690–3693)
+### running-a-repo-s-tests:10 (3722–3725)
 
 Binding: Finding:  tests-discovered: never hand-enumerate test files in CI; discovery catches new and stale tests.
 
@@ -34,7 +34,7 @@ Binding: Finding:  tests-discovered: never hand-enumerate test files in CI; disc
 >   pre-migration `fileMatch` key, one checking an `.icns` filename that changed when the repo was
 >   renamed. Neither was a product bug; both were invisible because nothing ran them.
 
-### new-project-checklist:10 (3789–3792)
+### new-project-checklist:10 (3850–3853)
 
 Binding: Finding:  conventions-wired/tests-discovered/notes-generator-only: run family gate and shared suite in CI, gate checks listed constraints including generator body.
 
