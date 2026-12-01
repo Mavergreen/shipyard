@@ -4,13 +4,54 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `release-notes:26` (lines 1749–1750): **Writing rules** for the sentences, which the check cannot test (from the `i-have-adhd` skill, MIT; its file disables model invocation, so agents cannot load it):
-- `release-notes:27` (lines 1751–1752): - Lead with the effect on the user, or the action they take: "Stop now stays stopped until you start Docker again." not "Fixed an issue where...".
-- `release-notes:28` (lines 1753–1753): - One bounded thing per sentence; a second change is a second file.
-- `release-notes:29` (lines 1754–1754): - Concrete: name the menu item, command or program; no "various", "some", "improvements".
-- `release-notes:30` (lines 1755–1755): - No tangents, no reasons, no history; before → now when the old behaviour was visible.
-- `release-notes:31` (lines 1757–1759): Known limits, install steps and usage belong in the repo's README, not in a release. The human-edit mark `<!-- edited by a human -->` is retired: `release-notes.sh` neither requires nor writes it, and `check-release-notes.sh` still refuses 
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### multiple-upstream-lines:16 (968–968)
+
+Binding: Finding:  notes-bounded: release-notes --line uses actual tag prefix, e.g. 1.27.
+
+> 8. Pass `--line <tag prefix>` to `release-notes.sh` (`--line 1.27`, the prefix the tags carry).
+
+### release-notes:4 (1590–1597)
+
+Binding: Finding: notes-product-noun/notes-floor-agrees/notes-bounded: bare noun, min-os only relevant 10.9 pkg, --line accepts tag-prefix form; NEW notes-output-root: relative --out resolves from repo root, use absolute/rooted path from elsewhere.
+
+>   `--product` is the BARE product noun; the script composes the family's prose register
+>   (`## OpenSSH 9.9p2 for Mavericks (9.9p2-mavericks.6)`, and `## Porthole 20260802.6` for a
+>   self-upstream product that is its own upstream). `--min-os` emits the install-floor line — omit it
+>   for a product that is not a 10.9 `.pkg`. `--line` scopes the baseline for a repo shipping parallel
+>   lines (golang's `1.26`); it is normalized internally, so both `1.26` and `1.26.*` work.
+>   The generator `cd`s to the repo root before it runs, so **`--out` resolves against the repo root**,
+>   not the caller's cwd — a relative path from a subdirectory (a `build/` step, say) will not land where
+>   you typed it; pass an absolute path or one rooted at `$MAVERICKS_ROOT` from anywhere but the root.
+
+### release-notes:10 (1629–1642)
+
+Binding: Finding: notes-bounded/notes-baseline: --line is actual tag prefix, not short ID; unmatched glob fatal for repackage with actionable fix, new upstream mavericks.1 exempt; verify tag shape.
+
+> - **`--line` takes the prefix the TAGS carry, not the repo's own product id or any other per-repo
+>   identifier.** golang's product id is `126` (tree `/usr/local/mavergreen/go126`), but its release
+>   tags are `1.26.7-mavericks.N`, so `--line` must be `1.26` (derived in `release.yml` as
+>   `printf '%s' "$VER" | cut -d. -f1,2`) — the identifier used elsewhere (`126`) matches nothing against
+>   `previous-release-tag.sh`'s glob (it compares to real tags like `1.26.*-mavericks.*`). **An unmatched
+>   glob is now fatal for a repackage**, not a silent drop: `release-notes.sh` refuses to ship a
+>   repackage with no compare link and no ingredient section, naming the fix in the failure ("pass the
+>   prefix the tags actually carry (1.26, not 126)") rather than publishing a body that only looks
+>   complete because the title and `### What changed` are still there. (A brand-new upstream,
+>   `-mavericks.1`, has no baseline to be missing and is unaffected.) clang's `--line 22`
+>   (`${CLANG_LINE:-22}`) is correct only because its own tags happen to start `22.1.1-…` — the directory
+>   name and the version prefix coincide there by chance, not by rule. This bit the migration plan itself
+>   before it was corrected against the real tags; verify a line's actual tag shape, never assume it
+>   matches its directory name.
+
+### release-notes:28 (1753–1753)
+
+Binding: Finding: notes-bounded: one bounded change per sentence, separate file for second.
+
+>   - One bounded thing per sentence; a second change is a second file.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

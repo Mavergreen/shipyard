@@ -4,12 +4,32 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `release-notes:32` (lines 1760–1773): - **The shape, in order:** title; a minted tag's legacy `.md` prose; `### Before you update` when `requires/` or `rebuild` exists (one `- Install <short> <min> or later first.` bullet per requirement, then the `rebuild` line); `### What cha
-- `release-notes:33` (lines 1774–1774): - clang: `22.1.1-mavericks.1.md` (own `## ` title)
-- `release-notes:34` (lines 1775–1775): - swift-toolchain: `6.3.3-mavericks.1.md` (own `# ` title — one level off, same defect)
-- `release-notes:35` (lines 1777–1779): The family's per-repo `release-notes/README.md` files still describe the old convention; each is replaced by one generated line pointing here in the migration of that repo's next release, not by a sweep.
-- `release-notes:36` (lines 1780–1796): - **Three generator defects surfaced by this migration's family sweep, fixed before any product push** (`f54a0cd`, `a566a06`, `26d6139`): `ingredient-notes.sh` dispatched per-key vs. opaque-blob rendering by filename extension (`*.sh`), so 
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### release-notes:36 (1780–1796)
+
+Binding: Finding: shared-pin-classification/notes-footer-spacing: shared own-upstream path:KEY decision across trigger and notes, content-aware KEY=VALUE detection not filename/naive base64 padding, footer separator only when needed; historical defects motivate one shared decision.
+
+> - **Three generator defects surfaced by this migration's family sweep, fixed before any product push**
+>   (`f54a0cd`, `a566a06`, `26d6139`): `ingredient-notes.sh` dispatched per-key vs. opaque-blob rendering
+>   by filename extension (`*.sh`), so a `KEY=VALUE` pin file under any other name (swift-toolchain's
+>   `pins.env`) fell into the byte-delta fallback and reported a rewritten DERIVED expression as an
+>   ingredient move that never happened; `ingredient-pins.sh` understood only a whole-path
+>   `own-upstream-paths` entry, so `repackage-decision.sh`'s `path:KEY` form (`pins.env:SWIFT_VERSION`)
+>   was silently ignored there, leaving the repackage trigger and the release notes free to disagree on
+>   the swift repos' own-upstream bump; and the footer's `---` rule printed even with nothing after it.
+>   Switching the first defect's dispatch from extension to content (does this file contain a
+>   `KEY=VALUE` line?) then needed two more review rounds to hold: an uppercase-only key class still
+>   matched a base64 CA-bundle padding line (`MK9=`) as a one-line "assignment", which would have
+>   published base64 fragments as a build ingredient on golang's next CA-bundle refresh had the first
+>   round shipped alone — caught before it ever reached a real release. **The shape worth remembering:
+>   two scripts were answering the same question differently** — `repackage-decision.sh` decides
+>   whether a pin is the repo's own upstream, and `ingredient-pins.sh` had to re-derive that same answer
+>   from the same YAML and, until this fix, got it wrong. A future split of "decide X" from "act on X
+>   already decided" needs one shared decision, never two independent parses of the same input.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

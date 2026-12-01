@@ -4,11 +4,24 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/sign_and_appcast.sh`. Tier: runtime.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `sparkle-updater:20` (lines 2229–2237): - **The signing key never meets a command line or a trace.** A public repo's Actions logs are public, and GitHub masks only the *literal* secret: a trace, a slice or a re-encoding goes out as-is. `sign_and_appcast.sh` feeds the key to `ed25
-- `sparkle-updater:21` (lines 2238–2252): - **Every signing run proves its logs don't carry the key — before publishing.** A signing product's `release.yml` calls `scan-for-key.yml` between the job that signs and `publish-release.yml` (the snippet is at the top of that workflow): i
-- `sparkle-updater:22` (lines 2253–2261): - **A signature must satisfy the clients ALREADY INSTALLED — checked before the appcast exists.** A Sparkle client verifies against the `SUPublicEDKey` of the updater it has, which came from the pkg the feed offered last time: not the repo'
-- `sparkle-updater:23` (lines 2262–2266): - **Changing a product's key** (e.g. moving to the org-wide key): ship the new `.pub` in a **bridge release signed with the OLD key** — the check passes and says the next release needs the new key — then switch `SPARKLE_PRIVATE_KEY` after i
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### sparkle-updater:22 (2253–2261)
+
+Binding: Finding: installed-client-trust: verify new signature with key of updater in live feed enclosure pkg before emitting appcast; 404 first release uses new pkg key, unreadable feed fails closed.
+
+> - **A signature must satisfy the clients ALREADY INSTALLED — checked before the appcast exists.** A
+>   Sparkle client verifies against the `SUPublicEDKey` of the updater it has, which came from the pkg
+>   the feed offered last time: not the repo's `.pub`, and not the key the new pkg ships.
+>   `ed25519-sign`'s self-check can't see a mismatch (it checks against the public half of the key it
+>   was handed), so `sign_and_appcast.sh` runs `assert_update_trusted.sh` after signing: it reads the
+>   new pkg's `SUFeedURL`, fetches that live feed's enclosure pkg, and `ed25519-verify`s the new
+>   signature against *that* pkg's updater key (`updater_pubkey.sh` reads a pkg's key and feed). No
+>   appcast is emitted on a refusal. A first release (feed 404) is checked against the new pkg's own
+>   key; a feed that can't be *read* fails closed rather than pretend to be a first release.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

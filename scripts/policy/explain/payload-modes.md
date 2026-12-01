@@ -4,9 +4,19 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/stage-package-inputs.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `standalone-archive:11` (lines 2746–2748): - **AppleDouble files are refused, never stripped.** `stage_standalone.sh` fails on a `._*` file in the tree or a staged app, `check-standalone-archive.sh` on a `._*` entry, and `fetch_product_pkg.sh` on a pkg whose Payload holds one, each 
-- `standalone-archive:12` (lines 2749–2752): - **Nothing in a payload is group- or world-writable.** `build_component_pkg.sh` clears group and world write on every entry but a symlink, keeping setuid and setgid (macfuse ships setuid helpers), and makes the payload root 0755, so a umas
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### standalone-archive:12 (2749–2752)
+
+Binding: Finding:  payload-modes: component builder clears group/world write except symlinks preserving setuid/setgid, root0755; mode changes count as bytes in comparison.
+
+> - **Nothing in a payload is group- or world-writable.** `build_component_pkg.sh` clears group and world
+>   write on every entry but a symlink, keeping setuid and setgid (macfuse ships setuid helpers), and
+>   makes the payload root 0755, so a umask-002 stage (Ubuntu's default) cannot make the installer chmod
+>   `/` group-writable; `build-equivalence.sh` counts a mode difference as `bytes`.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -4,31 +4,39 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-host-tools.sh`. Tier: checkout.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `family-conventions-checked-not-just-written-down:63` (lines 3508–3508): **Check 18** reads **lines, not shell syntax**, so know its edges before you write around it:
-- `family-conventions-checked-not-just-written-down:64` (lines 3510–3513): - **Not *treated* as a call:** a whole comment line, and a bare `(` before the command. A comment genuinely is not a call; the bare `(` is a **deliberate blind spot** — it is what lets `echo "not built (cmake --build <dir>)"` through, which
-- `family-conventions-checked-not-just-written-down:65` (lines 3514–3518): - **Still a call, even in a quoted string or a heredoc:** anything with `;`, `&&`/`|` or a backtick immediately before the command. `echo "to rebuild: cmake -S . -B b; cmake --build b"` and an ordinary ``usage() { cat <<EOF … EOF }`` block 
-- `family-conventions-checked-not-just-written-down:66` (lines 3519–3524): - **Known false negatives**, all deliberate, because widening would flag far more prose than calls: a bare subshell (`(cmake -S . -B x)`, the cost of the blind spot above), a path (`/usr/local/bin/cmake`), a variable (`"$CMAKE"`), and anyth
-- `family-conventions-checked-not-just-written-down:67` (lines 3526–3535): **Check 22** is `check-host-tools.sh`. It scans the **whole tracked tree**, `tests/` included: every `*.sh`, `*.bats`, `*.bash` and `*.py`, every file tracked executable, and every file starting `#!`. Those three shapes are exactly where ch
-- `family-conventions-checked-not-just-written-down:68` (lines 3537–3539): - **Declare in the header**, meaning after any `#!` and before the first line of code, exactly one of `# platform: host-agnostic` or `# platform: macOS-only -- <why>`. The reason is required. A declaration further down does not count, and t
-- `family-conventions-checked-not-just-written-down:69` (lines 3540–3543): - **A host-agnostic file may not run** any of `otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil PlistBuddy` at command position. Extend 
-- `family-conventions-checked-not-just-written-down:70` (lines 3544–3546): - **A guarded call** in a host-agnostic file carries `# platform: guarded macOS-only call -- <the guard>` on the line directly above it. The comment covers that one line only: not the next one, and not across a blank line.
-- `family-conventions-checked-not-just-written-down:71` (lines 3547–3550): - **It reads shell with a lexer, not a line regex.** A bare `(`, a path (`/usr/bin/lipo`), a prefix (`sudo -u x`, `env A=1`, `command`, `exec`, `time`, `xargs`, bats' `run`), `VAR=value`, `$(`, backticks, `case` patterns and `{ ...; }` all 
-- `family-conventions-checked-not-just-written-down:72` (lines 3551–3553): - **Known blind spots:** a tool named through a variable (`"$LIPO"`), `eval`, a `.py` file's `subprocess` calls (a `.py` is lexed as if it were shell), and `*.cmake` and workflow `run:` blocks, which are not scripts. The check's ok line say
-- `family-conventions-checked-not-just-written-down:73` (lines 3554–3557): - **Known false positives:** a `case` pattern at the start of a line (` otool)`, ` otool|lipo)`), a function defined with a space (`otool () {`), and a `.py` line that merely happens to shape like shell (`defaults = {...}`); each is fixed b
-- `family-conventions-checked-not-just-written-down:74` (lines 3558–3560): - **Known false negatives:** a redirection before the command (`2>/dev/null otool`), a `(a)`-style case pattern, a prefix wrapper other than the ones listed above (`nice`, `timeout`, `env -u X`, `xargs -n 1`), a `$(...)` inside a `${x:-...}
-- `family-conventions-checked-not-just-written-down:75` (lines 3561–3562): - **`--strict-host` cannot see a host-agnostic suite that skips PART of itself internally** without exiting 77 or using bats' `# skip`.
-- `family-conventions-checked-not-just-written-down:76` (lines 3563–3565): - **Opt-in by declaring.** A repo where no script declares a host passes and prints that it has not adopted the split. `--required` makes that a failure. shipyard's own test suite runs it that way, so shipyard cannot quietly un-adopt.
-- `running-a-repo-s-tests:1` (lines 3631–3631): ## Running a repo's tests
-- `running-a-repo-s-tests:2` (lines 3633–3636): - **Use the shared runner: `sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh" [ctest-preset]`.** It runs every top-level `tests/*.sh` and `tests/*.bats` — or `ctest` where that is the driver — so a newly added test file runs the day it lands. Subdir
-- `running-a-repo-s-tests:3` (lines 3637–3641): - **The runner runs test files in parallel, one per CPU, and prints results in file order.** A test file gets stdin from `/dev/null` and runs in its own process group. Parallelism needs `perl` (every macOS and Ubuntu runner has it); without
-- `running-a-repo-s-tests:4` (lines 3642–3646): - **A test that cannot run yet exits 77 to SKIP**, the same idiom as ctest's `SKIP_RETURN_CODE 77`. Guard on the artifact you need (`[ -d "$OUT" ] || { echo "not built — skipping"; exit 77; }`) rather than failing a CI run that was never go
-- `running-a-repo-s-tests:5` (lines 3647–3653): - **A test declares where it can run** (check 22's header line). One declared `# platform: macOS-only -- <why>` is not run off macOS: the runner prints `SKIP <file> (macOS-only)` instead. `run-repo-tests.sh --strict-host` is for a job whose
-- `running-a-repo-s-tests:6` (lines 3654–3657): - **`bats` is required, not optional.** `install@v1` installs it on any runner that lacks it, so a `.bats` file with no bats means a broken environment — `run-repo-tests.sh` reports **FAIL**, not SKIP. A skipped assertion is one nobody is c
-- `running-a-repo-s-tests:7` (lines 3658–3662): - **An assertion must be able to fail — on 10.9 too.** On bash < 4.1 (10.9's `/bin/bash`, which pkgsrc's bats runs under) a failing `[[ ]]` that is not a test's last command does not fail the test, and on any bash a bare `! cmd` never trips
-- `running-a-repo-s-tests:8` (lines 3663–3682): - **A subshell's failure must be read, or 10.9 ignores it.** 10.9's `/bin/sh` is Apple's bash 3.2.53. Under `-e` it does not stop when a `( … )` subshell or a `(( ))` command fails and nothing reads its status, and no ERR trap fires: at the
-- `running-a-repo-s-tests:9` (lines 3683–3689): - **A crash is not a pass, even when it exits 0.** On 10.9, whose `sh` is bash 3.2, a script under `set -eu` that dies on an unset variable (or a null `${x:?}`, or a bad substitution) exits **0** if an EXIT trap then succeeds, as every test
-- `running-a-repo-s-tests:10` (lines 3690–3693): - **Never hand-enumerate test files in CI.** That is how `macports-legacy-support` ended up with nine test files it had not run since each was written — two of which had rotted: one asserting Renovate's pre-migration `fileMatch` key, one ch
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### family-conventions-checked-not-just-written-down:75 (3561–3562)
+
+Binding: Finding:  skip-accounted: strict-host cannot detect partial internal skip without exit77 or bats skip, report limitation rather than full coverage.
+
+> - **`--strict-host` cannot see a host-agnostic suite that skips PART of itself internally** without
+>   exiting 77 or using bats' `# skip`.
+
+### running-a-repo-s-tests:4 (3642–3646)
+
+Binding: Finding:  skip-accounted: genuinely unavailable artifact/host test exits77, not arbitrary CI choice; x86 execution skip on arm64 by CPU and acceptance on 10.9.
+
+> - **A test that cannot run yet exits 77 to SKIP**, the same idiom as ctest's `SKIP_RETURN_CODE 77`.
+>   Guard on the artifact you need (`[ -d "$OUT" ] || { echo "not built — skipping"; exit 77; }`) rather
+>   than failing a CI run that was never going to have it. **"Cannot run" is a fact about the host, never
+>   a choice CI makes:** a test that executes x86_64 binaries SKIPs that half on any arm64 host,
+>   decided from the CPU and never by trying (see "Rosetta", above), and the acceptance job runs it on 10.9.
+
+### running-a-repo-s-tests:5 (3647–3653)
+
+Binding: Finding:  host-tools-declared/skip-accounted: macOS-only header skips off host; strict-host all declared, host-agnostic skip fails and at least one runs, incompatible ctest preset.
+
+> - **A test declares where it can run** (check 22's header line). One declared `# platform: macOS-only --
+>   <why>` is not run off macOS: the runner prints `SKIP <file> (macOS-only)` instead.
+>   `run-repo-tests.sh --strict-host` is for a job whose purpose is proving the host-agnostic half works
+>   on its host, as shipyard's Linux job does. Under it, every test must declare. A host-agnostic test
+>   that skips, whether by exit 77 or a bats `# skip`, **fails**, because "needs a Mac" is already
+>   declared and any other skip means broken. A run that ran no host-agnostic test fails too. It cannot be
+>   combined with a ctest preset.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

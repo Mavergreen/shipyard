@@ -4,16 +4,36 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-shell-portability.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `the-build-must-also-run-natively-on-10-9:1` (lines 359–359): ## The build must also run natively ON 10.9
-- `the-build-must-also-run-natively-on-10-9:2` (lines 361–364): CI and day-to-day development happen on modern macOS, but a Mavergreen product's build must generally still work **natively on a real Mavericks box**, with occasional deliberate exceptions. That is not sentiment: a 10.9 build is the check t
-- `the-build-must-also-run-natively-on-10-9:3` (lines 366–367): Practically, for anything a **native 10.9 build executes** — `versions.sh`, `version.sh`, the `build/*.sh` chain, packaging:
-- `the-build-must-also-run-natively-on-10-9:4` (lines 369–369): - **POSIX `/bin/sh` only.** No bashisms; 10.9's `/bin/sh` is old.
-- `the-build-must-also-run-natively-on-10-9:5` (lines 370–373): - **Assume 10.9-vintage tools.** 10.9's `patch` is GNU patch 2.5.8 (a modern Mac's is BSD patch 2.0): both have `-F` fuzz and neither has `--merge`, and both leave a `.orig` beside a file a hunk reached at an offset unless given `-V none`. 
-- `the-build-must-also-run-natively-on-10-9:6` (lines 374–374): - **No `python3`.** 10.9 ships Python 2 only.
-- `the-build-must-also-run-natively-on-10-9:7` (lines 375–382): - **No git, and none of Xcode's tools, unless the Command Line Tools are installed.** 10.9's own `/usr/bin/git`, `otool`, `lipo`, `nm`, `strings`, `ar`, `libtool`, `ranlib`, `install_name_tool`, `make` and `clang` are stubs that need them (
-- `the-build-must-also-run-natively-on-10-9:8` (lines 383–383): - Otherwise prefer plain shell over anything that arrived with Homebrew.
-- `the-build-must-also-run-natively-on-10-9:9` (lines 385–387): Scripts that only ever run **in CI** (the conventions gate, release-notes generation, the publish path) may use `python3`, `sort -V`, and modern tools freely — but say so, so the next person knows which side of the line a script is on. When
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### the-build-must-also-run-natively-on-10-9:6 (374–374)
+
+Binding: Finding:  no-python-native: native 10.9-executed operations cannot require python3.
+
+> - **No `python3`.** 10.9 ships Python 2 only.
+
+### the-build-must-also-run-natively-on-10-9:9 (385–387)
+
+Binding: Finding:  host-guard-explicit: mark CI-only modern-tool scripts; portable-shell/no-python-native apply to scripts shared with native 10.9. CI-only scope permits modern tools.
+
+> Scripts that only ever run **in CI** (the conventions gate, release-notes generation, the publish path)
+> may use `python3`, `sort -V`, and modern tools freely — but say so, so the next person knows which side
+> of the line a script is on. When a script must work in both places, the 10.9 constraint wins.
+
+### acceptance-on-real-10-9:11 (2522–2528)
+
+Binding: Finding:  no-python-native/no-clt-native/target-suites: stock guest lacks python3 and git/Mach-O CLT tools; argument-dependent bare shell test exits77, helper actual /usr/local/bin path, export pinned llvm tool overrides.
+
+> **Known traps on stock 10.9:** there is no `python3`; `git` is a CLT stub, so no `git ls-files`; and
+> a test that needs arguments only ctest passes must exit 77 without them, not 1, since
+> `run-repo-tests.sh` runs every `tests/*.sh` bare. The `mavergreen` helper is
+> `/usr/local/bin/mavergreen`, not under `/usr/local/mavergreen/bin` (longboat's first VM run, 2026-10-19).
+> `otool`, `lipo`, `nm` and `strings` are CLT stubs there too: export clang22's `llvm-otool`, `llvm-lipo`,
+> `llvm-nm` and `llvm-strings` as OTOOL, LIPO, NM and STRINGS, which the compat guard and shipyard's
+> Mach-O scripts read (clang-22's first VM run, 2026-10-19).
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -4,21 +4,50 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/build_updater.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `sparkle-updater:1` (lines 2133–2133): ## Sparkle updater
-- `sparkle-updater:2` (lines 2135–2142): - **An update of a large pkg can sit forever after it has installed** (Sparkle 1.27.3, measured 2026-10-18 updating clang22-cross on Golden Gate). The privileged helper runs `installer -verboseR`, whose output goes to an 8 KB socket nothing
-- `sparkle-updater:3` (lines 2143–2144): - Every product ships a Sparkle updater `.app` that **must not link the product it updates** (self-update circularity — assert with `otool -L`). EdDSA-signed; private key is the `SPARKLE_PRIVATE_KEY` secret.
-- `sparkle-updater:4` (lines 2145–2150): - **`SPARKLE_PRIVATE_KEY` is an ORGANIZATION secret, visible to every public Mavergreen repo: a new repo sets nothing.** It keeps being listed as a per-repo setup step; it is not one. A private repo gets it empty, on the org's free plan, th
-- `sparkle-updater:5` (lines 2151–2168): - **An updater's identity is derived, never chosen.** From the product's registry line (`<short> <pkg identifier> <repo>`), `product-name.sh` derives the bundle id `<pkg identifier>.updater`, the app `Library/Application Support/Mavergreen/
-- `sparkle-updater:6` (lines 2169–2173): - **The updater builds with clang22 on every host, Linux and Mac alike, through the same function.** Pin clang22 in `components/clang22/version` (a Renovate `github-releases` manager on `Mavergreen/clang-22`); its Linux archive is verified 
-- `sparkle-updater:7` (lines 2174–2174): - Linux: the pinned `linux-x86_64` archive, verified against the release's `SHA256SUMS`.
-- `sparkle-updater:8` (lines 2175–2175): - A Mac: the `clang22-cross` pkg, through stevedore, until clang-22 merges.
-- `sparkle-updater:9` (lines 2176–2177): - Mac OS X 10.9: the `clang22` pkg, since `clang22-cross` does not run there and 10.9 has no AArch64 backend, so x86_64 only.
-- `sparkle-updater:10` (lines 2178–2181): - Either Mac: an installed `clang22-cross` (`clang22` on 10.9) at the pinned release. An updater-only configure sets `MAVERICKS_REQUIRE_APPLECLANG OFF` before `include(Mavericks)`. The AppleClang gate is per configure, not per target, and i
-- `sparkle-updater:11` (lines 2182–2185): ```sh -DCMAKE_OBJC_COMPILER="$CL/bin/clang" -DCMAKE_OBJC_COMPILER_TARGET=<arch>-apple-macos<floor> -DCMAKE_OBJC_FLAGS=--no-default-config -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld ```
-- `sparkle-updater:12` (lines 2186–2190): x86_64 is at 10.9 and arm64 at 11.0. CMake's own compiler checks need these flags on Linux. Merge the two apps with `lipo-merge-tree.sh` under `LIPO="$CL/bin/llvm-lipo"`, and give the compat guard clang22's `OTOOL`, `LIPO`, `NM` and `STRING
-- `sparkle-updater:13` (lines 2191–2196): ```sh app="$(sh "$SHIPYARD_SCRIPTS/build_updater.sh" --product <short> --display-name "<name>" \ --confirm-title "<title>" --confirm-body "<body>" --pubkey updater/ed25519_key.pub \ --version "$VERSION" --clang22-pin components/clang22 --ar
-- `sparkle-updater:14` (lines 2197–2198): which configures shipyard's `updater/product` project per arch, merges, and prints the `.app`. The arches are the product's decision; arm64 is built on Linux or a modern Mac, not 10.9.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### sparkle-updater:5 (2151–2168)
+
+Binding: Finding: updater-identity/feed/release-assets-complete: derive bundle id/app/agent/feed from registry, reject caller NAME/BUNDLE_ID/FEED_URL and staging overrides, expose derived caller variables, attach short.xml every updater release and reject appcast.xml; no updater means no feed and empty appcast.
+
+> - **An updater's identity is derived, never chosen.** From the product's registry line (`<short>
+>   <pkg identifier> <repo>`), `product-name.sh` derives the bundle id `<pkg identifier>.updater`, the app
+>   `Library/Application Support/Mavergreen/<short>-updater.app` (installed under `/`), the
+>   update-check LaunchAgent `<pkg identifier>-updatecheck` (plist `<label>.plist`), and the feed
+>   `https://github.com/Mavergreen/<repo>/releases/latest/download/<short>.xml`.
+>   `mavericks_add_updater_app(PRODUCT <short> …)` builds the app with that bundle id and feed and refuses
+>   `NAME`, `BUNDLE_ID` and `FEED_URL`. Its CMake target and the app it builds are both `<short>-updater`,
+>   and the bundle id is also the updater's defaults (prefs) domain: product code that launches the
+>   updater, names its app path or reads its defaults takes them from `MAVERICKS_UPDATER_TARGET` and
+>   `MAVERICKS_UPDATER_BUNDLE_ID`, which `mavericks_add_updater_app` sets in the caller's scope (or from
+>   `product-name.sh`), and never hardcodes them. `stage_product.sh --updater-app` stages it, refuses one built with
+>   another identity, and refuses `--appcast`, `--app-dir` and `--agent-label`.
+>   `sign_and_appcast.sh --product <short> --feed-dir dist` writes the feed as `dist/<short>.xml`, and
+>   `publish-release.yml` attaches it with the other assets, publishing only after every upload, so
+>   `/latest/` always has it. There is no `appcast.xml`: every release carries `<short>.xml` for every
+>   updater its pkgs install, and `release-assets.sh` refuses the retired name. A product with no updater
+>   has no feed, and its manifest's `appcast` is empty. Conformance's `updater` and `feed` checks hold
+>   what ships to all of it.
+
+### sparkle-updater:13 (2191–2196)
+
+Binding: Finding: EXAMPLE builder invocation canonical sparkle-updater:12/:14: product/display/confirmation/key/version/pin/arch/icon/out options, one or both archs as decided.
+
+>   ```sh
+>   app="$(sh "$SHIPYARD_SCRIPTS/build_updater.sh" --product <short> --display-name "<name>" \
+>     --confirm-title "<title>" --confirm-body "<body>" --pubkey updater/ed25519_key.pub \
+>     --version "$VERSION" --clang22-pin components/clang22 --arch x86_64 [--arch arm64] \
+>     --generic-icon --out-dir "$OUT")"
+>   ```
+
+### where-a-product-may-install:11 (3141–3141)
+
+Binding: Finding: updater/updater-identity: top-level SUFeedURL updater path/id/agent registry-derived and every updatecheck label matches; exception pkg filename.
+
+> | `updater` | a Sparkle updater (a top-level bundle with `SUFeedURL`) is `Library/Application Support/Mavergreen/<short>-updater.app` with bundle id `<pkg identifier>.updater`; a pkg with an updater installs the LaunchAgent `<pkg identifier>-updatecheck`; every launchd Label containing `updatecheck` is that one | the pkg filename |
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

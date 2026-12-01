@@ -4,12 +4,30 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `MavericksSparkle.cmake`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `sparkle-updater:15` (lines 2200–2205): `mavericks_add_updater_app` gives the updater `--no-default-config` (clang22's `clang.cfg` would add Recaulk and libc++ to it) and `-fuse-ld=lld`. Given one arch and a deployment target, it also gives it `--target=<arch>-apple-macos<floor>`
-- `sparkle-updater:16` (lines 2206–2209): - **The updater is `LSUIElement`, so the silent probe is invisible from launch: no Dock icon and no focus change;** only `--user` and the post-install alerts become a normal app (`mav_foreground()`) and come forward, before they show any UI
-- `sparkle-updater:17` (lines 2210–2216): - **Pane-hint mode tells a pane "no update" from "couldn't check".** With `PANE_HINT_KEY <key>`, a found update writes the version to `<key>` and no update removes it; either also writes `<key>CheckedAt`, an `NSDate`, in the same defaults d
-- `sparkle-updater:18` (lines 2217–2223): - `mavericks_add_updater_app()` self-fetches the Sparkle framework at configure time; signing/appcast use the shared `sign_and_appcast.sh`. **The signer is per-host, and signing may run on Linux.** With no `--signer` it takes `ed25519-sign`
-- `sparkle-updater:19` (lines 2224–2228): - **The app's `Info.plist` is refreshed on every build**, from the configured `<short>-updater-Info.plist`, by a target the updater depends on. The version lives only there, not in the executable, so when the copy ran only on relink, a rebu
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### sparkle-updater:11 (2182–2185)
+
+Binding: Finding: EXAMPLE compiler flags canonical sparkle-updater:10/:12: pinned clang target, no-default-config and lld, not a shell command to execute literally.
+
+>   ```sh
+>   -DCMAKE_OBJC_COMPILER="$CL/bin/clang" -DCMAKE_OBJC_COMPILER_TARGET=<arch>-apple-macos<floor>
+>   -DCMAKE_OBJC_FLAGS=--no-default-config -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
+>   ```
+
+### sparkle-updater:15 (2200–2205)
+
+Binding: Finding: updater-flags: no-default-config, lld and target matching arch/floor; reject other LLVM clang and mismatched target; existing AppleClang transitional warning until migrated.
+
+>   `mavericks_add_updater_app` gives the updater `--no-default-config` (clang22's `clang.cfg` would add
+>   Recaulk and libc++ to it) and `-fuse-ld=lld`. Given one arch and a deployment target, it also gives it
+>   `--target=<arch>-apple-macos<floor>`. So the updater's compile and link lines are the same on every
+>   host. The function refuses any other LLVM clang, and a compiler target that disagrees with the
+>   configure's arch and floor. An updater still configured with AppleClang builds as before, with a
+>   warning naming this rule, until its product moves to clang22.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

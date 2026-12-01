@@ -4,22 +4,58 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/shipyard-launcher.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `build-out-of-the-source-tree-onto-fast-local-storage:14` (lines 430–438): - **`shipyard-cmake`, `shipyard-ctest`, `shipyard-cpack` and `build_universal.sh` default an unset or empty `MAVERICKS_BUILD_ROOT` to `$TMPDIR/mm-build`** (`/tmp` when `TMPDIR` is unset; GitHub's Linux runners leave it unset, so `install@v1
-- `build-out-of-the-source-tree-onto-fast-local-storage:15` (lines 439–442): - **The old preset names are gone, with no stand-ins.** A consumer still inheriting a preset shipyard removed on 2026-11-25 (`mavericks-native`, `mavericks-cross`) gets CMake's own "Could not find inherited preset" error; inherit `mavericks
-- `build-out-of-the-source-tree-onto-fast-local-storage:16` (lines 443–443): - **What else the unified toolchains removed or renamed (2026-11-25):**
-- `build-out-of-the-source-tree-onto-fast-local-storage:17` (lines 444–444): - `mavericks_require_expected_mode()` is removed. CMake stops with "Unknown CMake command"; delete the call.
-- `build-out-of-the-source-tree-onto-fast-local-storage:18` (lines 445–445): - `MAVERICKS_EXPECTED_MODE` is gone, as above; delete it.
-- `build-out-of-the-source-tree-onto-fast-local-storage:19` (lines 446–448): - The build mode's values are renamed: `native` is now `mavericks`, and `cross` is now `modern` (`mavericks_build_mode`, `MAVERICKS_MODE`, `mavericks_mode.sh`). A comparison against an old value fails nothing by itself; it is simply false e
-- `build-out-of-the-source-tree-onto-fast-local-storage:20` (lines 449–450): - The presets `mavericks-native` and `mavericks-cross` are now `mavericks-x86_64` and, for an arm64 build, `macos-arm64`.
-- `build-out-of-the-source-tree-onto-fast-local-storage:21` (lines 452–452): Conventions check 41 refuses each of these by name.
-- `build-out-of-the-source-tree-onto-fast-local-storage:22` (lines 453–454): - **A script-driven repo (no CMake presets) reads `$MAVERICKS_BUILD_ROOT` from the environment directly**, with the same `${TMPDIR}/mm-build` fallback if it is unset.
-- `build-out-of-the-source-tree-onto-fast-local-storage:23` (lines 455–456): - **To move the build, export `MAVERICKS_BUILD_ROOT`, or repoint it in a gitignored `CMakeUserPresets.json`** that inherits and sets the variable:
-- `build-out-of-the-source-tree-onto-fast-local-storage:24` (lines 457–462): ```json {"version": 6, "configurePresets": [ {"name": "x86_64-local", "inherits": "x86_64", "environment": {"MAVERICKS_BUILD_ROOT": "/private/tmp/build/$env{USER}"}}]} ```
-- `build-out-of-the-source-tree-onto-fast-local-storage:25` (lines 463–464): Preset names must be unique across both files, so a local preset takes a new name rather than shadowing the shared one.
-- `build-out-of-the-source-tree-onto-fast-local-storage:26` (lines 465–469): - **Do not "fix" this with a symlink** at `${sourceDir}/build-x86_64`. It works — CMake writes through it and the objects land locally — but a `.gitignore` entry written as `build-x86_64/` (with the trailing slash) matches a DIRECTORY and N
-- `build-out-of-the-source-tree-onto-fast-local-storage:27` (lines 470–474): - **`scripts/assert-tree-clean.sh` is what actually enforces this**, not the presets themselves. It asks only what the source tree looks like before and after a build — never how the build was run — so it holds for CMake, make, a shell scri
-- `family-conventions-checked-not-just-written-down:46` (lines 3399–3399): | **41.** No tracked `*.sh`, `*.yml`, `*.yaml`, `*.cmake`, `CMakeLists.txt`, `*.bats` or `CMakePresets.json` outside `tests/` and `test/` names, outside a whole comment line or a trailing ` #…` remark, `mavericks_require_expected_mode`, `MA
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### build-out-of-the-source-tree-onto-fast-local-storage:15 (439–442)
+
+Binding: Finding:  retired-toolchain-names: removed presets have no aliases, migrate to mavericks-x86_64; reject MAVERICKS_EXPECTED_MODE and refresh old cache.
+
+> - **The old preset names are gone, with no stand-ins.** A consumer still inheriting
+>   a preset shipyard removed on 2026-11-25 (`mavericks-native`, `mavericks-cross`) gets CMake's own "Could not find inherited preset" error;
+>   inherit `mavericks-x86_64`. `MAVERICKS_EXPECTED_MODE` is gone: defining it anywhere stops the
+>   configure, and a build directory from an older shipyard that cached it reconfigures with `--fresh`.
+
+### build-out-of-the-source-tree-onto-fast-local-storage:17 (444–444)
+
+Binding: Finding:  retired-toolchain-names: remove mavericks_require_expected_mode call; no replacement shim.
+
+>   - `mavericks_require_expected_mode()` is removed. CMake stops with "Unknown CMake command"; delete the call.
+
+### build-out-of-the-source-tree-onto-fast-local-storage:18 (445–445)
+
+Binding: Finding:  retired-toolchain-names: delete MAVERICKS_EXPECTED_MODE.
+
+>   - `MAVERICKS_EXPECTED_MODE` is gone, as above; delete it.
+
+### build-out-of-the-source-tree-onto-fast-local-storage:19 (446–448)
+
+Binding: Finding:  retired-toolchain-names: use mavericks/modern mode values, not native/cross; avoid silent false comparisons.
+
+>   - The build mode's values are renamed: `native` is now `mavericks`, and `cross` is now `modern`
+>     (`mavericks_build_mode`, `MAVERICKS_MODE`, `mavericks_mode.sh`). A comparison against an old value
+>     fails nothing by itself; it is simply false everywhere, so compare against the new values.
+
+### build-out-of-the-source-tree-onto-fast-local-storage:20 (449–450)
+
+Binding: Finding:  retired-toolchain-names: replace native/cross presets with mavericks-x86_64 and macos-arm64 for arm64.
+
+>   - The presets `mavericks-native` and `mavericks-cross` are now `mavericks-x86_64` and, for an arm64
+>     build, `macos-arm64`.
+
+### build-out-of-the-source-tree-onto-fast-local-storage:21 (452–452)
+
+Binding: Finding:  retired-toolchain-names: check 41 refuses removed names; canonical :17–:20.
+
+>   Conventions check 41 refuses each of these by name.
+
+### family-conventions-checked-not-just-written-down:46 (3399–3399)
+
+Binding: Finding:  retired-toolchain-names: check41 rejects specified retired function/variable/presets and old mode comparisons in tracked nontest files, scoped path grandfather or reason+exit; names replacements and documents parser misses, retire after clean release cycle.
+
+> | **41.** No tracked `*.sh`, `*.yml`, `*.yaml`, `*.cmake`, `CMakeLists.txt`, `*.bats` or `CMakePresets.json` outside `tests/` and `test/` names, outside a whole comment line or a trailing ` #…` remark, `mavericks_require_expected_mode`, `MAVERICKS_EXPECTED_MODE`, the preset `mavericks-native` or `mavericks-cross`, or compares `MAVERICKS_MODE` or `mavericks_mode` (the variable, the function or `mavericks_mode.sh`) with `native` or `cross` on the same line (`= cross`, `!= cross`, `STREQUAL "cross"`, a quoted `"native"`, a `native|cross` case list), unless the path is grandfathered or INGREDIENTS.md declares `- toolchain-names:<path>: <reason, exit>`. Each message names the replacement: delete the call or the variable; `mavericks-x86_64` or `macos-arm64`; the values `mavericks` and `modern`. **Known false negatives:** a mode copied into another variable first, and a `case` whose patterns sit on later lines. Revisit (and retire the check) when no family repo has needed it for one release cycle after the unified-toolchains wave | The unified toolchains (2026-11-25) removed these names, and `@v1` carries the removal to every consumer at once. A removed preset or function fails loudly, but a comparison against an old mode value is simply false everywhere, so a repo builds the wrong way and can ship it. This turns that silent break into a named one, with the fix. It refuses; it is not a shim |
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

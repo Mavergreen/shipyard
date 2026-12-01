@@ -4,33 +4,108 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/install-products.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `shipyard-consume-its-facilities-never-hand-roll-them:1` (lines 70–70): ## shipyard: consume its facilities, never hand-roll them
-- `shipyard-consume-its-facilities-never-hand-roll-them:2` (lines 72–77): - Install via its **action**: `uses: Mavergreen/shipyard/.github/actions/install@v1`. On a macOS runner it verifies and installs the pinned cmake product first, then shipyard's released `.pkg`. It adds `/usr/local/mavergreen/bin` to `$GITHU
-- `shipyard-consume-its-facilities-never-hand-roll-them:3` (lines 79–79): **Linux build: the same steps as on macOS, nothing product-specific.**
-- `shipyard-consume-its-facilities-never-hand-roll-them:4` (lines 81–85): ```yaml - uses: Mavergreen/shipyard/.github/actions/install@v1 - run: shipyard-cmake --preset x86_64 && shipyard-cmake --build --preset x86_64 - run: shipyard-ctest --preset x86_64 ```
-- `shipyard-consume-its-facilities-never-hand-roll-them:5` (lines 87–100): On Linux install@v1 first checks every tool shipyard and a build need (`linux-prerequisites.sh`: cmake, make, curl, git, tar, gzip, cpio, xz, python3 with PyYAML, CA certificates), installing the missing ones with apt as root or under `sudo
-- `shipyard-consume-its-facilities-never-hand-roll-them:6` (lines 102–105): The updater is no exception: `build_updater.sh` builds it on Linux, a modern Mac and 10.9 alike ("The updater builds with clang22"). Package tests read the pkg with `pkg_read.sh` (`list`, `facts`, `plist`, `payload`), never `pkgutil`, `lsbo
-- `shipyard-consume-its-facilities-never-hand-roll-them:7` (lines 107–121): To install another family product, pass `with: { products: "SHORT@TAG ..." }`: its requires come with it, so never hand-roll a `gh release download` plus `installer`. On Linux each product lands at the same `/usr/local/mavergreen/SHORT` as 
-- `shipyard-consume-its-facilities-never-hand-roll-them:8` (lines 123–127): On every runner it also makes **PyYAML** importable for the job's own `python3` (`pip --user`, only when missing; it never swaps in another interpreter). The conventions gate needs it to parse workflows, and a product repo's suite runs that
-- `shipyard-consume-its-facilities-never-hand-roll-them:9` (lines 129–139): **Installing shipyard: cmake first, then the pkg.** Install the [cmake product](https://github.com/Mavergreen/cmake/releases) at or above `components/cmake/version`; shipyard's preinstall refuses an absent or older product. Download shipyar
-- `a-rust-product-builds-on-linux:1` (lines 1169–1169): ### A Rust product builds on Linux
-- `a-rust-product-builds-on-linux:2` (lines 1171–1177): **A Rust product's 10.9 binary is built by cargo on `ubuntu-latest`, with the environment `cargo-env.sh` prints.** It names the pinned Mavergreen/rust (`fetch_rust.sh components/rust`: an installed `/usr/local/mavergreen/rust` at the pin, e
-- `a-rust-product-builds-on-linux:3` (lines 1179–1196): ```yaml build: runs-on: ubuntu-latest timeout-minutes: 60 steps: - uses: actions/checkout@v7 with: { fetch-depth: 0, persist-credentials: false } - uses: Mavergreen/shipyard/.github/actions/install@v1 - name: Build out of tree run: echo "MA
-- `a-rust-product-builds-on-linux:4` (lines 1198–1204): `build.sh` runs `"$CARGO" build --release --locked`: `CARGO_BUILD_TARGET` is `x86_64-apple-darwin`, so the binary lands in `$CARGO_TARGET_DIR/x86_64-apple-darwin/release/`. Anything that must **run** at build time (man pages, completions) c
-- `a-rust-product-builds-on-linux:5` (lines 1206–1206): | On a Mac | On Linux |
-- `a-rust-product-builds-on-linux:6` (lines 1207–1207): |---|---|
-- `a-rust-product-builds-on-linux:7` (lines 1208–1208): | `pkgutil --expand` + `tar` of a toolchain pkg (`build/fetch-rust.sh`) | `fetch_rust.sh`, `fetch_product_pkg.sh`, `pkg_read.sh` |
-- `a-rust-product-builds-on-linux:8` (lines 1209–1209): | `plutil`, `PlistBuddy` | `stevedore plist get`, `pkg_read.sh plist` |
-- `a-rust-product-builds-on-linux:9` (lines 1210–1210): | `otool`, `lipo`, `nm`, `ar`, `strip`, `install_name_tool` | `$OTOOL`, `$LIPO`, `$NM`, `$AR`, `$STRIP`, `$INSTALL_NAME_TOOL` (clang22's `llvm-*`, which `cargo-env.sh` sets) |
-- `a-rust-product-builds-on-linux:10` (lines 1211–1211): | `ditto`, `pkgbuild`, `productbuild` | `stage_product.sh`, `build_component_pkg.sh`, `set_install_floor.sh` |
-- `a-rust-product-builds-on-linux:11` (lines 1212–1212): | the updater from `/usr/bin/clang` and RequireAppleClang | `build_updater.sh ... --clang22-pin "$SHIPYARD_SCRIPTS/../components/clang22" --arch x86_64` |
-- `a-rust-product-builds-on-linux:12` (lines 1213–1213): | `codesign` | nothing: a 10.9 x86_64 binary needs no signature |
-- `a-rust-product-builds-on-linux:13` (lines 1215–1218): **A Linux job that runs out of memory adds swap and builds on `/mnt`** (recommended, for a big Rust build on `ubuntu-latest` especially). After a step that removes what the runner preinstalls and the build does not use, it adds 8 GB of swap
-- `a-rust-product-builds-on-linux:14` (lines 1220–1227): ```yaml - name: Swap and build root on /mnt run: | sudo fallocate -l 8G /mnt/mavergreen-swap && sudo chmod 600 /mnt/mavergreen-swap sudo mkswap /mnt/mavergreen-swap && sudo swapon /mnt/mavergreen-swap sudo mkdir -p /mnt/mm-build && sudo cho
-- `a-rust-product-builds-on-linux:15` (lines 1229–1230): **Revisit when** GitHub's Linux runners have enough memory for the family's largest Rust build, a shared shipyard action replaces this recipe, or a family workflow proves a different recipe.
-- `a-rust-product-builds-on-linux:16` (lines 1232–1235): Off macOS, shipyard's own Mach-O readers default to clang22's `llvm-*` even with none of those variables set, and never to the host's GNU `ar` or `nm`, which cannot read Mach-O and mangle Darwin archives whose members share a name. `cargo-e
-- `a-rust-product-builds-on-linux:17` (lines 1237–1243): **Why:** the rust release ships a Linux-hosted toolchain that targets 10.9, so a Rust product's macOS runner bought nothing a Linux one cannot do. ripgrep 16.0.0 built this way passes the compat guard and artifact conformance and runs on 10
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:6 (102–105)
+
+Binding: Updater builds with clang22 on all three hosts; package tests use the portable reader and include Linux postinstall/uninstall with STEVEDORE.
+
+>   The updater is no exception: `build_updater.sh` builds it on Linux, a modern Mac and 10.9 alike
+>   ("The updater builds with clang22"). Package tests read the pkg with `pkg_read.sh` (`list`, `facts`,
+>   `plist`, `payload`), never `pkgutil`, `lsbom` or PlistBuddy, so they run on Linux too.
+>   The package test runs in full on Linux, uninstall included: export `STEVEDORE` (from `fetch_stevedore.sh`) and the pkg's postinstall and `$ROOT/usr/local/bin/mavergreen --root "$ROOT" uninstall SHORT` read the manifest with it.
+
+### shipyard-consume-its-facilities-never-hand-roll-them:37 (237–237)
+
+Binding: Use pkg_read for all listed package operations across hosts; no native package readers or hand-rolled payload extraction in package tests.
+
+> | `pkg_read.sh` | a family `.pkg` read the same way on every host: `expand`, one component's `payload`, its `list` (the format of `lsbom -p fmug`), the manifest's `plist` keys, and `facts` (identifiers, versions, install-location, `hostArchitectures`, the OS floor, scripts) | `pkgutil`, `lsbom` or PlistBuddy in a package test, or a hand-rolled `gzip -dc Payload \| cpio` |
+
+### shipyard-consume-its-facilities-never-hand-roll-them:39 (239–239)
+
+Binding: Fetch pinned release package verified against its release SHA256SUMS, select registry-derived component identifier and extract freshly through portable pkg_read on 10.9/Linux.
+
+> | `fetch_product_pkg.sh` | one component of a pinned Mavergreen release's `.pkg` (`librecaulk.a` out of Recaulk's, say), verified against that release's `SHA256SUMS`, picked by the identifier the registry gives its short name, extracted afresh through `pkg_read.sh`; runs on 10.9 and Linux | `pkgutil --expand-full` (absent on 10.9), or a per-repo copy of this fetch |
+
+### shipyard-consume-its-facilities-never-hand-roll-them:40 (241–254)
+
+Binding: Portable stevedore seams use staged tree/args/shared epoch; builds export that epoch, no-Git/outside-repo callers set epoch/root. Root cache home, override isolation, pinned binary/network behavior and off-macOS Mach-O tool overrides stay explicit.
+
+> **Seam hosts.** `build_component_pkg.sh`, `set_install_floor.sh`, `build-base-component.sh`,
+> `package-system-replace.sh` and the pkg readers (`artifact-facts.sh`, `fetch_product_pkg.sh`)
+> run on any host, through stevedore, the C packager that `fetch_stevedore.sh` fetches at the version
+> `scripts/stevedore.pin` names. None of them needs `pkgbuild`, `productbuild`, `pkgutil` or `PlistBuddy`, or a
+> macOS host. A pkg's bytes depend only on the staged tree, the arguments and the mtime. The mtime is
+> `SOURCE_DATE_EPOCH`, else the commit time of `$MAVERICKS_ROOT` when that is a git work tree, else the current
+> directory's repo (saying on stderr which one), else the seam fails (`source-date-epoch.sh`). A product's own build exports that same value as `SOURCE_DATE_EPOCH` too: vendored builds stamp the clock otherwise (OpenSSL's `mkbuildinf.pl`, through `openssl-src` or its own Configure, writes "built on: <date>" and so a new LC_UUID), and build-equivalence reports the difference as bytes. A 10.9 box
+> without the Command Line Tools has no git, so a caller there sets `SOURCE_DATE_EPOCH`; one that runs a seam
+> from outside the product repo sets `SOURCE_DATE_EPOCH` or `MAVERICKS_ROOT`. `MAVERICKS_ROOT` must be exported to reach the seams; a bare shell variable does not. As root (euid 0, so `sudo` too)
+> `fetch_stevedore.sh` caches in root's own home (from the passwd entry, not the caller's `$HOME`) unless `STEVEDORE_CACHE` is given. Reading a Mach-O
+> off macOS takes `LIPO`, `OTOOL` and `NM` overrides (`macho-slices.sh`, `macho-cxxabi.sh`). The seams fetch stevedore over the
+> network on first use, cached, unless `STEVEDORE` names a binary of the pinned version;
+> `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
+> `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
+
+### a-rust-product-builds-on-linux:7 (1208–1208)
+
+Binding: Finding: portable-readers: use fetch_rust/fetch_product_pkg/pkg_read instead of pkgutil expansion on Linux.
+
+> | `pkgutil --expand` + `tar` of a toolchain pkg (`build/fetch-rust.sh`) | `fetch_rust.sh`, `fetch_product_pkg.sh`, `pkg_read.sh` |
+
+### a-rust-product-builds-on-linux:8 (1209–1209)
+
+Binding: Finding: portable-readers: use stevedore plist or pkg_read plist in place of Mac plist tools on Linux.
+
+> | `plutil`, `PlistBuddy` | `stevedore plist get`, `pkg_read.sh plist` |
+
+### a-rust-product-builds-on-linux:9 (1210–1210)
+
+Binding: Finding: cargo-env-targeted/portable-readers: clang22 llvm Mach-O tool overrides on Linux instead of native Mac binaries.
+
+> | `otool`, `lipo`, `nm`, `ar`, `strip`, `install_name_tool` | `$OTOOL`, `$LIPO`, `$NM`, `$AR`, `$STRIP`, `$INSTALL_NAME_TOOL` (clang22's `llvm-*`, which `cargo-env.sh` sets) |
+
+### a-rust-product-builds-on-linux:16 (1232–1235)
+
+Binding: Finding: portable-readers: off Mac Mach-O readers default clang22 llvm tools, never GNU ar/nm; cargo-env-targeted: arm64 entry waits on aarch64 Rust stdlib.
+
+> Off macOS, shipyard's own Mach-O readers default to clang22's `llvm-*` even with none of those
+> variables set, and never to the host's GNU `ar` or `nm`, which cannot read Mach-O and mangle Darwin
+> archives whose members share a name. `cargo-env.sh --arch arm64` is the arm64 entry point ("arm64 is
+> built on Linux", below); it waits on rust shipping the aarch64 standard library.
+
+### sparkle-updater:18 (2217–2223)
+
+Binding: Finding: signer-pinned/portable-readers: shared Sparkle fetch and signer from ed25519 pin verified SHA256SUMS, Linux tarball or other-host pkg via stevedore, fail missing Linux asset; trust verifier portable.
+
+> - `mavericks_add_updater_app()` self-fetches the Sparkle framework at configure time; signing/appcast use
+>   the shared `sign_and_appcast.sh`. **The signer is per-host, and signing may run on Linux.** With no
+>   `--signer` it takes `ed25519-sign` and `ed25519-verify` from the ed25519 release `ed25519.pin` names,
+>   verified against that release's `SHA256SUMS`: the `linux-x86_64` tarball on Linux, the `.pkg` (read by
+>   stevedore, no `pkgutil`) elsewhere. A pin older than the first release with a tarball fails on Linux,
+>   naming the asset. `assert_update_trusted.sh` reads pkgs with stevedore too, so the whole signing step,
+>   trust check included, runs on either host.
+
+### artifact-conformance-checked-at-package-time:3 (2559–2561)
+
+Binding: Finding:  portable-readers: artifact facts/checker host-portable, LIPO/OTOOL/NM overrides off Mac/no-CLT, missing reader aborts naming it.
+
+> **It runs on any host.** It reads Mach-O through `LIPO`, `OTOOL` and `NM` (default `lipo`, `otool`
+> and `nm`). Off macOS, and on a 10.9 box without the Command Line Tools, export clang22's, and the
+> stream aborts naming whichever is missing:
+
+### artifact-conformance-checked-at-package-time:4 (2563–2568)
+
+Binding: Finding: EXAMPLE shell facts/checker canonical artifact-conformance-checked-at-package-time:3; reader overrides pinned clang, pipeline requires completion contract later.
+
+> ```sh
+> CL="$(sh build/fetch-clang22.sh)"
+> export LIPO="$CL/bin/llvm-lipo" OTOOL="$CL/bin/llvm-otool" NM="$CL/bin/llvm-nm"
+> facts="$(sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" "$DIST" "$VER")"
+> printf '%s\n' "$facts" | sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"
+> ```
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

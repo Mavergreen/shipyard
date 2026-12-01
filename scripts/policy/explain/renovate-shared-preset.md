@@ -4,13 +4,27 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `renovate-automerge:1` (lines 569–569): ## Renovate & automerge
-- `renovate-automerge:2` (lines 571–573): A consumer's Renovate config is **`.github/renovate.json`**: `{"$schema", "extends": ["github>Mavergreen/shipyard"]}` plus your upstream manager and rules. The shared preset provides `config:recommended` + `automerge: true`.
-- `renovate-automerge:3` (lines 575–576): **That path, and no other.** Renovate itself accepts a config at the repo root, in `.github/`, `.gitlab/` or as `.renovaterc*`, but the family uses exactly one:
-- `renovate-automerge:4` (lines 577–581): - `MavericksShipyardConfig.cmake` scaffolds `.github/renovate.json` on every configure when it is absent (opt out with `-DMAVERICKS_NO_RENOVATE_SCAFFOLD=ON`). So a repo that keeps its config anywhere else, and configures through shipyard's 
-- `renovate-automerge:5` (lines 582–585): - `check-family-conventions.sh` reads only `.github/renovate.json`. Checks 4, 4b and 13 never see a config kept at the root, so such a repo is exempt from them without anyone deciding it should be. The gate now enforces the location (check 
-- `renovate-automerge:6` (lines 587–588): When you find a root `renovate.json`, move it (`git mv renovate.json .github/renovate.json`); do not copy it.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### renovate-automerge:2 (571–573)
+
+Binding: Finding:  renovate-path and renovate-shared-preset: config at .github/renovate.json, schema/extends plus own upstream manager/rules; shared preset sets recommended and automerge.
+
+> A consumer's Renovate config is **`.github/renovate.json`**: `{"$schema", "extends":
+> ["github>Mavergreen/shipyard"]}` plus your upstream manager and rules. The shared preset provides
+> `config:recommended` + `automerge: true`.
+
+### new-project-checklist:2 (3752–3755)
+
+Binding: Finding:  renovate-path/renovate-shared-preset/pr-build-required/automerge-enabled/branch-checks-real: canonical config extends preset and upstream manager, PR check or true if no build; prompt automerge needs both repo setting and real required check. Preserve later policy exception to narrow patch/minor rules.
+
+> 1. `.github/renovate.json` (that path; see "Renovate & automerge"): extend shipyard; add the upstream `customManager` + patch/minor rules; ensure a
+>    PR check exists (or set `ignoreTests: true` if no build). For *prompt* automerge, enable **Allow
+>    auto-merge** AND add **branch protection requiring the build check** — both are needed, and
+>    `setup-family-repo.sh settle` writes both (see "Creating a family repo").
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -417,14 +417,16 @@ before copying, preserves originals, validates the staged result and publishes a
 complete new root. `sh tests/policy-parity-test.sh` runs the same fast semantic
 fixtures used in Linux CI and the Mavericks/modern macOS maintainer lists.
 
-The source-to-contract inventory is provisional. Structural coverage does not
-establish semantic approval. Its acceptance gate is:
+Source-to-contract acceptance is separate from structural coverage. The current
+source was reviewed clause by clause; its digest-bound acceptance gate is:
 
 ```sh
 sh scripts/policy/review-inventory.sh --ledger scripts/policy/obligations.tsv \
+  --source claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md \
   --reviews scripts/policy/inventory-reviews.tsv --evidence-root .
 ```
 
-This deliberately blocks until every source unit has a current review record and
-review evidence. The gate verifies the records, not the quality of that judgment.
-Do not retire convention prose or claim complete extraction while it blocks.
+This blocks whenever a source unit or mapping changes without a current review
+record and evidence. It verifies those records, not the quality of that judgment.
+Inventory acceptance does not prove runtime enforcement or authorize prose
+retirement; implementation, host evidence and adoption remain separate states.

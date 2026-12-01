@@ -4,8 +4,41 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `mavergreen-project-conventions:5` (lines 26–36): **On-target/off-target parity: developing UNDER Mavericks and developing under modern macOS are equally first-class, and a design that degrades either side is rejected on those grounds.** This is a standing constraint on designs, not a pref
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### mavergreen-project-conventions:5 (26–36)
+
+Binding: Equal 10.9/modern developer support is a design constraint; when variants differ one artifact chooses the appropriate variant automatically.
+
+> **On-target/off-target parity: developing UNDER Mavericks and developing under modern macOS are
+> equally first-class, and a design that degrades either side is rejected on those grounds.** This is a
+> standing constraint on designs, not a preference to trade away when one side is cheaper — and the
+> cheaper option is usually the one that degrades. It applies wherever a design could serve one kind of
+> developer better than the other: what a `.pkg` installs, what a script assumes about its host, which
+> box a test can run on, which arch an artifact carries. Where the two genuinely cannot be served by one
+> artifact, ship one artifact that decides *for* the developer rather than two that make them choose:
+> **choosing wrong is silent**, and the person who chose wrong is the one least able to notice. shipyard's
+> own `.pkg` is the worked example — it carries both updater slices and a postinstall that picks by
+> hardware, because an x86_64-only updater would be cheaper and match every other family product while
+> prompting for Rosetta on Apple Silicon.
+
+### shipyard-consume-its-facilities-never-hand-roll-them:6 (102–105)
+
+Binding: Updater builds with clang22 on all three hosts; package tests use the portable reader and include Linux postinstall/uninstall with STEVEDORE.
+
+>   The updater is no exception: `build_updater.sh` builds it on Linux, a modern Mac and 10.9 alike
+>   ("The updater builds with clang22"). Package tests read the pkg with `pkg_read.sh` (`list`, `facts`,
+>   `plist`, `payload`), never `pkgutil`, `lsbom` or PlistBuddy, so they run on Linux too.
+>   The package test runs in full on Linux, uninstall included: export `STEVEDORE` (from `fetch_stevedore.sh`) and the pkg's postinstall and `$ROOT/usr/local/bin/mavergreen --root "$ROOT" uninstall SHORT` read the manifest with it.
+
+### shipyard-consume-its-facilities-never-hand-roll-them:38 (238–238)
+
+Binding: Shared updater builder configures each arch with clang22 and merges on all three hosts; no per-repo duplicate.
+
+> | `build_updater.sh` | a product's Sparkle updater `.app` from its inputs, per arch with clang22 and merged, on Linux, a modern Mac or 10.9 | a per-repo copy of the per-arch configure and `lipo-merge-tree.sh` merge |
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

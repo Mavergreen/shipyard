@@ -46,7 +46,7 @@ else
       print "shipyard-check: policy " $2 "; checkout subjects " $4
       if($6==0 && $8==0) print "shipyard-check: checkout slice passed"
       else print "shipyard-check: checkout slice failed or blocked"
-      print "shipyard-check: " $10 " obligations deferred; existing gates remain required (--list for coverage)"
+      print "shipyard-check: " $10 " rule contracts deferred; existing gates remain required (--list for coverage)"
     }
   ' "$w/report"
 fi

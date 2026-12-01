@@ -4,10 +4,21 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/build-base-component.sh`. Tier: runtime.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `the-base-component-dev-mavergreen-base:1` (lines 2995–2995): ### The base component, `dev.mavergreen.base`
-- `the-base-component-dev-mavergreen-base:2` (lines 2997–3005): **Every product archive carries the helper, as the component `dev.mavergreen.base`, listed first**, so any single product installs on a clean box. `set_install_floor.sh` adds it — built by `build-base-component.sh` from the packaging shipya
-- `the-base-component-dev-mavergreen-base:3` (lines 3007–3012): **The base never downgrades.** Its payload is only staged, under `.base/<version>/`; its postinstall installs the helper and the `paths.d`/`manpaths.d` entries only over a missing helper, a missing or malformed `installed-version`, or an ol
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### the-base-component-dev-mavergreen-base:3 (3007–3012)
+
+Binding: Finding: base-no-downgrade: stage .base/version, install helper/paths only if missing/malformed/older numeric installed version, clean stage either way; revisit Installer shared component order/refusal.
+
+> **The base never downgrades.** Its payload is only staged, under `.base/<version>/`; its postinstall
+> installs the helper and the `paths.d`/`manpaths.d` entries only over a missing helper, a missing or malformed
+> `installed-version`, or an older one, compared numerically (`1.0.10` is newer than `1.0.9`), and
+> removes the staged copy either way. An old product installer run on a box with a newer helper keeps
+> the newer helper. Reconsider if Installer turns out to refuse or mis-order a shared component across
+> product archives.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

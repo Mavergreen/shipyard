@@ -4,16 +4,53 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lib/host-arch.sh`. Tier: runtime.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `rosetta-none-ci-included-x86-64-runs-on-10-9:1` (lines 2446–2446): ## Rosetta: none, CI included; x86_64 runs on 10.9
-- `rosetta-none-ci-included-x86-64-runs-on-10-9:2` (lines 2448–2454): **The family is getting rid of Rosetta before Apple does.** macOS 28 removes it. The maintainer's rule: **no new use of Rosetta, in a build or in a test, on a developer's Mac or on a CI runner.** x86_64 code runs in exactly two places: nati
-- `rosetta-none-ci-included-x86-64-runs-on-10-9:3` (lines 2456–2459): **A test of the shipped x86_64 product belongs in the acceptance job.** Whatever a test asserts by executing the product (it starts, its defaults, what its own tools read), assert it in the guest, against the INSTALLED product, in the scrip
-- `rosetta-none-ci-included-x86-64-runs-on-10-9:4` (lines 2461–2466): **A test decides "cannot execute x86_64 here" from the host's CPU, never by trying.** GitHub's arm64 macOS runners have Rosetta installed, so a probe that runs the binary and SKIPs on "Bad CPU type" silently runs it translated there. Ask th
-- `rosetta-none-ci-included-x86-64-runs-on-10-9:5` (lines 2468–2475): **A build step that runs translated** (an x86_64 code generator, a host tool, a stage-0) has an arm64-native alternative that produces the same output; find it. A Rosetta dependency need not spell `arch -x86_64` anywhere: an Apple Silicon b
-- `rosetta-none-ci-included-x86-64-runs-on-10-9:6` (lines 2477–2483): **Existing uses are debt, declared until they are gone.** A repo that still runs something translated declares it in `INGREDIENTS.md` under `## Conformance deviations` as `- rosetta:<scope>: <what runs translated>; exit: <where it moves>`, 
-- `rosetta-none-ci-included-x86-64-runs-on-10-9:7` (lines 2485–2487): **Inventory:** list every declaration family-wide with `grep -h '^- rosetta:' */INGREDIENTS.md` across the family's checkouts, or read check 25's output. When the inventory is empty, make any Rosetta use a hard failure, not just an undeclar
-- `rosetta-none-ci-included-x86-64-runs-on-10-9:8` (lines 2489–2489): **Parity:** the native 10.9 leg never uses Rosetta, because it already targets and runs x86_64.
-- `family-conventions-checked-not-just-written-down:32` (lines 3385–3385): | **25.** A tracked `*.sh`, `*.yml`, `*.yaml`, `*.cmake`, `CMakeLists.txt` or `*.bats` file, `tests/` included, whose content — outside a whole comment line or a trailing ` #…` remark — contains `arch -x86_64`, `arch -arch x86_64`, `/usr/bi
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### rosetta-none-ci-included-x86-64-runs-on-10-9:2 (2448–2454)
+
+Binding: Finding: rosetta-none: no new translated build/test on developer or CI Mac; x86_64 executes native 10.9 or VM guest.
+
+> **The family is getting rid of Rosetta before Apple does.** macOS 28 removes it. The maintainer's
+> rule: **no new use of Rosetta, in a build or in a test, on a developer's Mac or on a CI runner.**
+> x86_64 code runs in exactly two places: natively on a 10.9 box, and in the mavericks-vm guest of the
+> acceptance job (see "Acceptance on real 10.9", below), which is the family's high-fidelity on-target
+> test. A translated run on an arm64 runner is lower fidelity than either: it is not 10.9's kernel,
+> libSystem or frameworks, so it proves less than the guest does and adds a dependency the family is
+> removing.
+
+### rosetta-none-ci-included-x86-64-runs-on-10-9:4 (2461–2466)
+
+Binding: Finding: rosetta-none: hardware sysctl hw.optional.arm64, not execution probe or uname, detects translated Apple Silicon; Darwin absence means Intel, Linux skips Mach-O execution.
+
+> **A test decides "cannot execute x86_64 here" from the host's CPU, never by trying.** GitHub's arm64
+> macOS runners have Rosetta installed, so a probe that runs the binary and SKIPs on "Bad CPU type"
+> silently runs it translated there. Ask the hardware: `sysctl -n hw.optional.arm64` is `1` on Apple
+> Silicon, including inside a translated process, whose `uname -m` says `x86_64`. The sysctl is absent
+> on 10.9 and on Intel Macs, so absent on Darwin means a native x86_64 host; off Darwin (a Linux job),
+> nothing executes a Mach-O, so the executing half SKIPs there too.
+
+### rosetta-none-ci-included-x86-64-runs-on-10-9:7 (2485–2487)
+
+Binding: Finding: rosetta-none: inventory every family declaration; once empty change undeclared-only gate into hard failure for any use.
+
+> **Inventory:** list every declaration family-wide with `grep -h '^- rosetta:' */INGREDIENTS.md` across
+> the family's checkouts, or read check 25's output. When the inventory is empty, make any Rosetta use a
+> hard failure, not just an undeclared one.
+
+### rosetta-none-ci-included-x86-64-runs-on-10-9:8 (2489–2489)
+
+Binding: Finding: rosetta-none: native 10.9 leg does not use Rosetta.
+
+> **Parity:** the native 10.9 leg never uses Rosetta, because it already targets and runs x86_64.
+
+### family-conventions-checked-not-just-written-down:32 (3385–3385)
+
+Binding: Finding:  rosetta-none: check25 tracks spelled uses even quoted outside comments across scripts/workflows/tests, requires matching path exception; preserve listed misses and no test exemption.
+
+> | **25.** A tracked `*.sh`, `*.yml`, `*.yaml`, `*.cmake`, `CMakeLists.txt` or `*.bats` file, `tests/` included, whose content — outside a whole comment line or a trailing ` #…` remark — contains `arch -x86_64`, `arch -arch x86_64`, `/usr/bin/arch -x86_64` or `softwareupdate --install-rosetta`, carries a matching `rosetta:<path>` deviation | The family is retiring Rosetta (see "Rosetta", above) — an undeclared use is invisible until someone has to sweep every repo by hand the day macOS 28 ships. There is no exemption for `tests/`: a test that still runs the shipped x86_64 product under Rosetta runs translated, so it needs a declaration until it moves to the acceptance job. This is a text match, not a command-position check like 23's: a quoted MENTION on an otherwise-unrelated line (`echo "… arch -x86_64 …"`) still counts, because excluding quotes reliably is not practical in BWK awk/sed. **Known limits:** `arch -e VAR=… -x86_64` (something between `arch` and its flag) and `arch "-x86_64"` (the flag itself quoted) are both invisible, since the match needs the literal flag text directly after `arch`; so is a build that runs an x86_64 binary it built earlier some other way (an Apple Silicon build whose `make` just executes x86_64 host tools it compiled). Both still need a declaration and rely on it alone, not on being caught |
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -4,11 +4,47 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/sign_and_appcast.sh`. Tier: runtime.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `sparkle-updater:20` (lines 2229–2237): - **The signing key never meets a command line or a trace.** A public repo's Actions logs are public, and GitHub masks only the *literal* secret: a trace, a slice or a re-encoding goes out as-is. `sign_and_appcast.sh` feeds the key to `ed25
-- `sparkle-updater:21` (lines 2238–2252): - **Every signing run proves its logs don't carry the key — before publishing.** A signing product's `release.yml` calls `scan-for-key.yml` between the job that signs and `publish-release.yml` (the snippet is at the top of that workflow): i
-- `sparkle-updater:22` (lines 2253–2261): - **A signature must satisfy the clients ALREADY INSTALLED — checked before the appcast exists.** A Sparkle client verifies against the `SUPublicEDKey` of the updater it has, which came from the pkg the feed offered last time: not the repo'
-- `sparkle-updater:23` (lines 2262–2266): - **Changing a product's key** (e.g. moving to the org-wide key): ship the new `.pub` in a **bridge release signed with the OLD key** — the check passes and says the next release needs the new key — then switch `SPARKLE_PRIVATE_KEY` after i
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### release-workflow:21 (1079–1080)
+
+Binding: Finding:  publish-eligible/signing-no-key-exposure: sign/appcast and publish only when release=yes, fork PR resolves no and cannot access private signing key.
+
+> - Sign/appcast and publish steps gate on `steps.ver.outputs.release == 'yes'`. Fork PRs never touch
+>   `SPARKLE_PRIVATE_KEY` (they resolve `release=no`).
+
+### sparkle-updater:3 (2143–2144)
+
+Binding: Finding: updater-independent/signing-no-key-exposure: every product updater must not link product updated, verify loads; EdDSA secret org key signs.
+
+> - Every product ships a Sparkle updater `.app` that **must not link the product it updates** (self-update
+>   circularity — assert with `otool -L`). EdDSA-signed; private key is the `SPARKLE_PRIVATE_KEY` secret.
+
+### sparkle-updater:20 (2229–2237)
+
+Binding: Finding: signing-no-key-exposure: feed secret via printenv pipe to signer stdin, never argv/trace/expansion/slice/encoding/file; sh -x fixture checks 16-character fragments.
+
+> - **The signing key never meets a command line or a trace.** A public repo's Actions logs are public,
+>   and GitHub masks only the *literal* secret: a trace, a slice or a re-encoding goes out as-is.
+>   `sign_and_appcast.sh` feeds the key to `ed25519-sign -f -` with `printenv SPARKLE_PRIVATE_KEY |`, so
+>   the shell never expands it — neither `ps` nor `sh -x` can show it — and
+>   `tests/sign_and_appcast_key.bats` runs it under `sh -x` and fails on any 16-character piece of the
+>   key. In anything of your own: never put `$SPARKLE_PRIVATE_KEY` in a command, not even
+>   `[ -n "$SPARKLE_PRIVATE_KEY" ]` (a trace prints it — use `printenv SPARKLE_PRIVATE_KEY | grep -q .`),
+>   and never decode, slice, or write it anywhere. Until 2026-09-10 the key was an argv to
+>   `ed25519-sign -s`, beside a comment saying it never was.
+
+### consolidation-backlog:8 (3882–3885)
+
+Binding: Finding:  signing-no-key-exposure: completed removal of signer -s secret argv, stdin -f - path; historical release detail is evidence.
+
+> - [x] **Remove `ed25519-sign -s`** (the key as an argv) — done 2026-09-11 (mavericks-ed25519
+>       3efe029), once `sign_and_appcast.sh` passed the key with `-f -` on `main` (7369bd2) and
+>       ed25519 20221003-mavericks.4 had shipped `-f`; shipyard v1.0.151 signed through that path.
+>       The *release* dropping `-s` is the next ed25519 release after 3efe029
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

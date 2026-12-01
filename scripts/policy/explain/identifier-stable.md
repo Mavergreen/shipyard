@@ -4,14 +4,24 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/render-manifest.sh`. Tier: decision.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `product-naming:1` (lines 749–749): ## Product naming
-- `product-naming:2` (lines 751–752): Two registers, so the app reads as a recognizable "Mavericks ___" product while longer strings stay natural (and, for a repackaged third-party product, nominative rather than co-branded):
-- `product-naming:3` (lines 754–756): - **App identity — "Mavericks Foo"** (brand-forward, discoverable, matches the `mavericks-foo` repo name). Use for: the `.app` bundle filename, `CFBundleName`/`CFBundleDisplayName`, the Sparkle updater `PRODUCT_NAME` (drives "A new version 
-- `product-naming:4` (lines 757–759): - **Prose / longer strings — "Foo for Mavericks"** (descriptive; reads as "the real Foo, for the Mavericks OS"). Use for: the `.pkg` installer `--title`, the appcast `--channel-title`, README prose, and release notes.
-- `product-naming:5` (lines 761–762): **A line's display names carry its line version.** Prose: "Go 1.27 for Mavericks". The updater's `CFBundleName` (`PRODUCT_NAME`): "Mavericks Go 1.27". Not gated.
-- `product-naming:6` (lines 764–768): "Mavericks" here is the **OS** (10.9), so "Mavericks Tailscale" = "the Mavericks build of Tailscale" — which helps rather than hurts on the trademark front; keep the "unofficial community build, not affiliated with <upstream>" disclaimer re
-- `product-naming:7` (lines 770–778): Never rename **functional identifiers** to match the display name: bundle IDs, executable names, `launchd` labels, `hostinfo.SetPackage`/equivalent, internal helper bundles, and asset filenames stay as they are. A Sparkle updater's function
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### product-naming:7 (770–778)
+
+Binding: Finding:  identifier-stable: do not rename functional IDs/executables/labels/hostinfo/helpers/assets for display; updater identity derived from registry; quote spaced app paths; registry short name identifies product directory/helper selection.
+
+> Never rename **functional identifiers** to match the display name: bundle IDs, executable names,
+> `launchd` labels, `hostinfo.SetPackage`/equivalent, internal helper bundles, and asset filenames stay
+> as they are. A Sparkle updater's functional identifiers are not chosen at all: its bundle id, app name,
+> update-check label and feed are derived from the product's registry line (see "Sparkle updater").
+> A `.app` name with a space is fine; quote the path in shell/plists.
+> What those identifiers must LOOK like — `dev.mavergreen.*`, and where a product may install — is
+> checked at package time: see "Install layout and identity" below. A product's registered **short
+> name** (`go126`, `openssh`, `shipyard`) is a third register, and a functional one: it names the
+> product's directory and is what people type to the `mavergreen` helper.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

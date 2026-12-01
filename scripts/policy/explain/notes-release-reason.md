@@ -4,14 +4,30 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `release-notes:44` (lines 1848–1862): - **REQUIRED: a self-upstream release says why it was cut**, mirroring a port's repackage wording: `- First release of <product> <version>.` with no earlier release; for a `YYYYMMDD.N` version on the same date as the previous one, `- Rebuil
-- `release-notes:45` (lines 1863–1876): - **A self-upstream repo gets a real baseline too, via `--tag-glob`.** `previous-release-tag.sh`'s default glob is `*-mavericks.*`, which never matches a self-upstream repo's own tags — shipyard (`vX.Y.Z`), porthole (`YYYYMMDD.N`), magic-tr
-- `release-notes:46` (lines 1877–1885): - **A pin that stops being a literal is still a real ingredient — just no longer a movable one.** swift-runtime's `build.sh` pin `SWIFT_TAG` used to be a literal `KEY=VALUE` line and is now a DERIVED expression (`SWIFT_TAG="swift-${SWIFT_VE
-- `release-notes:47` (lines 1886–1895): - **Every gap is FATAL, and names its cause.** Notes used to be prose that must never fail a release, so every generated fragment was appended with `|| true` and `2>/dev/null` — which meant a broken hook, an unreadable pin, or a shallow che
-- `release-notes:48` (lines 1896–1908): - **Three enforcement layers, because each catches what the others structurally cannot.** The **gate** (`check-family-conventions.sh` check 14, on every PR) asks whether a repo's `release.yml` actually calls `release-notes.sh` — wiring, che
-- `release-notes:49` (lines 1909–1917): - **`check-release-notes.sh <file> <version>`** is the publisher's shape check: a title naming this exact version, a `### What changed`, no empty section, a non-empty body. **A leading `v` is not part of the version** — shipyard tags `v1.0.
-- `release-notes:50` (lines 1918–1922): - **`comparison_key()` in `lib/vercmp.sh` (sourced by `lib.sh`) is the one Sparkle-comparable-version derivation** (`-mavericks.N` and `-mavergreen.N` → `.N`, and OpenSSH-portable's `9.9p2` → `9.9.2`), now shared by `gen_appcast.sh` and `pr
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### release-notes:44 (1848–1862)
+
+Binding: Finding: notes-release-reason/notes-baseline: self-upstream first/same-date ingredient/packaging/new release wording conditioned on changes and moved pins, compare URL only known repo, fail false first release when version/API implies history; port no-change wording with changes and no pin/patch.
+
+> - **REQUIRED: a self-upstream release says why it was cut**, mirroring a port's repackage wording:
+>   `- First release of <product> <version>.` with no earlier release; for a `YYYYMMDD.N` version on
+>   the same date as the previous one, `- Rebuilt because build ingredients moved (below); no change to
+>   <product> itself.` when a pin moved, else `- Repackage of <product> <date>; packaging changes only.`;
+>   with `changes/` present, a pin that moved gives `- Rebuilt because build ingredients moved (below).`
+>   (the changes say what changed in the product), and none gives the `New release` line below;
+>   otherwise `- New release of <product> <version> (was <prev>).` and a
+>   `[Changes since <prev>](https://github.com/<owner>/<repo>/compare/<prev tag>...<tag>)` line, the
+>   repo from `GITHUB_REPOSITORY`, else the registry entry for the lowercased product noun; with
+>   neither, the link line is left out rather than guessed. It used to say "Release of <product>
+>   <version>." for every one, so an ingredient-only repackage read like new code. "First release" is
+>   a claim, so a checkout with no tags at all stops instead of making it when the repo evidently has
+>   earlier releases: a `YYYYMMDD.N` with N > 1, or, in CI, any release `gh release list` finds.
+>   A port with `changes/` and no moved pin or patch says
+>   `- Built on upstream <product> <upstream> (no upstream change).` instead.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

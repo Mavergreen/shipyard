@@ -4,8 +4,27 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `.github/workflows/release.yml`. Tier: workflow.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `shipyard-consume-its-facilities-never-hand-roll-them:16` (lines 177–188): - `@v1` is the **moving major tag**; Renovate's native github-actions manager tracks it — **no custom manager, no SHA pin, no marker comment** for it. It moves **automatically**: shipyard's `release.yml` runs on every push to `main`, derive
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:16 (177–188)
+
+Binding: Moving @v1 is native Renovate-managed, not SHA/custom manager/marker/manual moves. Counter release publishes before fast-forward, requiring build/key scan/Linux tests; shipyard has no macOS/VM CI and required per-box maintainer release tests.
+
+> - `@v1` is the **moving major tag**; Renovate's native github-actions manager tracks it — **no custom
+>   manager, no SHA pin, no marker comment** for it. It moves **automatically**: shipyard's `release.yml`
+>   runs on every push to `main`, derives the version with `scripts/release-version.sh` (shipyard declares `counter`:
+>   `v1.0.N`, the last tag's N+1), publishes a GitHub Release for the immutable
+>   `vX.Y.Z`, and fast-forwards `@v1` to that commit. So a shipyard change reaches consumers by **pushing
+>   `main`** — never move `@v1` by hand, and there's no separate "publish" step to run.
+>   **The fast-forward happens only AFTER publish succeeds**, and publish needs the build, the key scan
+>   and the Linux suites (`linux`): `@v1` must never name a version that failed to release, because
+>   fifteen repos would consume it within minutes of the move. shipyard runs no macOS job and no 10.9 VM
+>   job: it is unlikely to break on 10.9, and a break is found quickly. Its tests that need a 10.9 box or
+>   a modern Mac are listed in `tests/maintainer-tests`, by box, and run by hand: after a release that
+>   changes the installer, the updater or the 10.9 path, run `sh scripts/maintainer-tests.sh BOX` on each box.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

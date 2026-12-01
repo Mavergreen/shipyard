@@ -4,15 +4,44 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-preset-icons.sh`. Tier: artifact.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `app-icons-forced-decision-no-unopted-placeholders:1` (lines 2300–2300): ## App icons (forced decision — no unopted placeholders)
-- `app-icons-forced-decision-no-unopted-placeholders:2` (lines 2302–2306): Every shipped app — **including the Sparkle updater** — must make an EXPLICIT icon decision. `mavericks_require_icon(TARGET t ICNS <path>)` and `mavericks_add_updater_app(… ICON <path>)` both FATAL at configure time if the icon is missing O
-- `app-icons-forced-decision-no-unopted-placeholders:3` (lines 2308–2313): This gate exists because an agent-generated solid-colour stand-in once shipped in a product as if it were real artwork, waved off as a "minor" follow-up. **If you generate a placeholder icon, register its sha256 in `placeholder-icons.sha256
-- `app-icons-forced-decision-no-unopted-placeholders:4` (lines 2315–2320): **Porthole presets' vendor icons.** A preset never ships its app's icon; it names where the user's Mac gets it: `ICON_URL` (a vendor-hosted PNG, fetched at install) and `ICON_GLOB` (the icon's path in the vendor's package, extracted from th
-- `app-icons-forced-decision-no-unopted-placeholders:5` (lines 2322–2326): **A preset records what its accepted icon was, so a change is noticed and a replacement judged.** 1Password's `ICON_URL` began redirecting, then 404'd, and the check stayed red for 11 days with no record of what the old icon looked like; th
-- `app-icons-forced-decision-no-unopted-placeholders:6` (lines 2327–2327): - `ICON_URL_FINGERPRINT`: sha256, difference hash, size and colour.
-- `app-icons-forced-decision-no-unopted-placeholders:7` (lines 2328–2329): - `ICON_URL_SOURCE`: the closest icon in the vendor's package, or `none ...` when the web icon is another design.
-- `app-icons-forced-decision-no-unopted-placeholders:8` (lines 2330–2335): - `ICON_URL_ARCHIVE`: a Wayback Machine capture, recorded only once its bytes match. These are derived data and links, never the vendor's PNG. Each run then warns, naming the accepted icon, on a redirect, new bytes, a substantial change, or
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### app-icons-forced-decision-no-unopted-placeholders:5 (2322–2326)
+
+Binding: Finding: preset-icon-evidence: accepting icon runs --accept CONF (optional history search) and commits resulting evidence lines.
+
+> **A preset records what its accepted icon was, so a change is noticed and a replacement judged.**
+> 1Password's `ICON_URL` began redirecting, then 404'd, and the check stayed red for 11 days with no
+> record of what the old icon looked like; the Wayback Machine had only its redirects. So when you
+> choose an icon, run `check-preset-icons.sh --accept CONF` (`--search-back N` also looks in the last N
+> versions the preset shipped, from the apt pool) and commit the lines it prints:
+
+### app-icons-forced-decision-no-unopted-placeholders:6 (2327–2327)
+
+Binding: Finding: preset-icon-evidence: fingerprint records sha256, difference hash, size and color.
+
+> - `ICON_URL_FINGERPRINT`: sha256, difference hash, size and colour.
+
+### app-icons-forced-decision-no-unopted-placeholders:7 (2328–2329)
+
+Binding: Finding: preset-icon-evidence: source records closest packaged icon or explicit none if different design.
+
+> - `ICON_URL_SOURCE`: the closest icon in the vendor's package, or `none ...` when the web icon is
+>   another design.
+
+### app-icons-forced-decision-no-unopted-placeholders:8 (2330–2335)
+
+Binding: Finding: preset-icon-evidence: archive capture recorded only if bytes match; no vendor PNG committed, warn on changes and show side-by-side/artifact, fail stale recorded source/archive.
+
+> - `ICON_URL_ARCHIVE`: a Wayback Machine capture, recorded only once its bytes match.
+> These are derived data and links, never the vendor's PNG. Each run then warns, naming the accepted
+> icon, on a redirect, new bytes, a substantial change, or an icon unlike the package's. The job
+> summary shows the accepted and current icons side by side, and the fetched icon is kept as an
+> artifact. A recorded source or archive that no longer holds the accepted icon fails: a wrong record
+> is worse than none.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

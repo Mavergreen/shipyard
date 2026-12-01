@@ -4,21 +4,54 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `shipyard-consume-its-facilities-never-hand-roll-them:20` (lines 205–208): **Pinning shipyard: `@v1` normally, `@vX.Y.Z` when you need to stand still.** `@v1` is a *moving* tag — it advances on every push to shipyard's `main` and reaches every consumer within minutes, which is what makes a shared fix propagate for
-- `shipyard-consume-its-facilities-never-hand-roll-them:21` (lines 210–216): Since shipyard cuts `v1.0.N` on every push (`scripts/release-version.sh`, scheme `counter`), every one of those pushes is a real, downloadable, pinnable release. So when `@v1` breaks you and you cannot wait for a fix, pin the previous versi
-- `shipyard-consume-its-facilities-never-hand-roll-them:22` (lines 218–219): `gh release list -R Mavergreen/shipyard` shows what is available; `gh api repos/Mavergreen/shipyard/git/ref/tags/v1 --jq .object.sha` says where `@v1` points now.
-- `common-mistakes:1` (lines 3919–3919): ## Common mistakes
-- `common-mistakes:2` (lines 3921–3922): - Telling the maintainer to add `SPARKLE_PRIVATE_KEY` or `MAVERICKS_VM_KEY` to a repo → they are org secrets every public repo already has; a repo-level copy would shadow the org's.
-- `common-mistakes:3` (lines 3923–3923): - Hardcoding the upstream version in a test → self-blocks the next Renovate automerge.
-- `common-mistakes:4` (lines 3924–3925): - `ignoreTests: false` (default) but no PR check → automerge **stalls forever**. Add the `pull_request` gate or set `ignoreTests: true`.
-- `common-mistakes:5` (lines 3926–3926): - Auto-cutting on main with `cancel-in-progress: true` → a rapid second push cancels the release mid-flight.
-- `common-mistakes:6` (lines 3927–3929): - Copying an older repo's **shared-group** `concurrency:` block → a queued publishing run is evicted by the next arrival and its release silently never happens: no tag, nothing red. Key the group on `github.run_id` so a run that can publish
-- `common-mistakes:7` (lines 3930–3930): - Adding a PR trigger without the `rel=no unless main` guard → a PR build tries to publish.
-- `common-mistakes:8` (lines 3931–3931): - Committing `VERSION`, or building assuming it exists → it's gitignored/workflow-written.
-- `common-mistakes:9` (lines 3932–3932): - Reaching for a PAT to create the release tag → `gh release create` mints it under `GITHUB_TOKEN`.
-- `common-mistakes:10` (lines 3933–3937): - Pushing a workflow change to a product while one of its release runs is in flight → that run's publish fails `403 Resource not accessible by integration` creating the release. `GITHUB_TOKEN` may not create a tag on a commit whose `.github
-- `common-mistakes:11` (lines 3938–3938): - Vendoring shipyard or pinning its action to a SHA → consume `@v1` via the install action.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:16 (177–188)
+
+Binding: Moving @v1 is native Renovate-managed, not SHA/custom manager/marker/manual moves. Counter release publishes before fast-forward, requiring build/key scan/Linux tests; shipyard has no macOS/VM CI and required per-box maintainer release tests.
+
+> - `@v1` is the **moving major tag**; Renovate's native github-actions manager tracks it — **no custom
+>   manager, no SHA pin, no marker comment** for it. It moves **automatically**: shipyard's `release.yml`
+>   runs on every push to `main`, derives the version with `scripts/release-version.sh` (shipyard declares `counter`:
+>   `v1.0.N`, the last tag's N+1), publishes a GitHub Release for the immutable
+>   `vX.Y.Z`, and fast-forwards `@v1` to that commit. So a shipyard change reaches consumers by **pushing
+>   `main`** — never move `@v1` by hand, and there's no separate "publish" step to run.
+>   **The fast-forward happens only AFTER publish succeeds**, and publish needs the build, the key scan
+>   and the Linux suites (`linux`): `@v1` must never name a version that failed to release, because
+>   fifteen repos would consume it within minutes of the move. shipyard runs no macOS job and no 10.9 VM
+>   job: it is unlikely to break on 10.9, and a break is found quickly. Its tests that need a 10.9 box or
+>   a modern Mac are listed in `tests/maintainer-tests`, by box, and run by hand: after a release that
+>   changes the installer, the updater or the 10.9 path, run `sh scripts/maintainer-tests.sh BOX` on each box.
+
+### shipyard-consume-its-facilities-never-hand-roll-them:20 (205–208)
+
+Binding: Prefer moving @v1; an immutable released version is a justified exception when standing still is needed.
+
+> **Pinning shipyard: `@v1` normally, `@vX.Y.Z` when you need to stand still.** `@v1` is a *moving*
+> tag — it advances on every push to shipyard's `main` and reaches every consumer within minutes, which
+> is what makes a shared fix propagate for free. The cost is that a bad shipyard reaches everyone just as
+> fast: on 2026-09-09 a defect in conventions check 7d reddened two repos within the hour.
+
+### shipyard-consume-its-facilities-never-hand-roll-them:21 (210–216)
+
+Binding: On breakage choose a real prior immutable release, document why and how the pin exits back to @v1; look up the current patch rather than copying a stale literal.
+
+> Since shipyard cuts `v1.0.N` on every push (`scripts/release-version.sh`, scheme `counter`), every one of those
+> pushes is a real, downloadable, pinnable release. So when `@v1` breaks you and you cannot wait for a
+> fix, pin the previous version — `uses: Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1.0.<N>`,
+> where `<N>` is a real patch number from `gh release list -R Mavergreen/shipyard` (pick the release
+> before the bad one) — and move back to `@v1` afterwards. Say why in the diff, so the pin has an exit.
+> Never copy a specific `<N>` from this doc: the count advances on every push to shipyard's `main`, so
+> any literal written here is stale by the time you read it — always look up the current one.
+
+### common-mistakes:11 (3938–3938)
+
+Binding: Use installed @v1 normally rather than vendoring shipyard or SHA-pinning the action.
+
+> - Vendoring shipyard or pinning its action to a SHA → consume `@v1` via the install action.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

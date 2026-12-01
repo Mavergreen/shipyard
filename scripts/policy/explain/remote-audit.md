@@ -4,10 +4,36 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `fleet:configure`. Tier: remote.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `renovate-automerge:17` (lines 620–625): **These two settings are the only conventions the gate cannot check — audit them.** `check-family-conventions.sh` reads a checkout, so every rule it enforces is file-shaped. "Allow auto-merge" and branch protection are GitHub repo state, re
-- `renovate-automerge:18` (lines 627–629): Run `sh scripts/audit-repo-settings.sh` (needs `gh`, and admin — reading branch protection is admin-only, which is why this is not a CI gate). It prints both settings for every product repo and exits non-zero when a green bump could not mer
-- `renovate-automerge:19` (lines 631–636): **Read the required context from a real check-run, never by analogy.** The context is the build job name, and the right one is a job that runs *on pull requests*. shipyard's own release job is named `build` but its workflow is push-only, so
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### renovate-automerge:17 (620–625)
+
+Binding: Finding:  remote-audit: audit auto-merge setting and branch protection through API, checkout-only checker cannot certify remote state.
+
+> **These two settings are the only conventions the gate cannot check — audit them.**
+> `check-family-conventions.sh` reads a checkout, so every rule it enforces is file-shaped. "Allow
+> auto-merge" and branch protection are GitHub repo state, reachable only through the API, and no
+> `renovate.json` preset can set them. They drifted exactly that way: four repos created 2026-08-02 to
+> 08-04 had neither, so their Renovate bumps never merged — signal-desktop's Signal 8.26.0 sat green
+> and unmerged for a month with nothing anywhere going red.
+
+### renovate-automerge:18 (627–629)
+
+Binding: Finding:  remote-audit: run shared audit-repo-settings with gh/admin, nonzero when green bump cannot merge; actual permissions are prerequisite.
+
+> Run `sh scripts/audit-repo-settings.sh` (needs `gh`, and admin — reading branch protection is
+> admin-only, which is why this is not a CI gate). It prints both settings for every product repo and
+> exits non-zero when a green bump could not merge.
+
+### creating-a-family-repo:8 (3747–3748)
+
+Binding: Finding:  repo-settle-complete/remote-audit: settle idempotent on existing repo, audit settings detects drift.
+
+> `settle` is idempotent, so it also brings an existing repo back in line;
+> `sh scripts/audit-repo-settings.sh` lists every repo that has drifted.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

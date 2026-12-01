@@ -4,34 +4,128 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/release-version.sh`. Tier: checkout.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `versioning:20` (lines 861–864): **Two independent bump axes.** The **upstream component** moves when upstream releases: Renovate edits `UPSTREAM_VERSION`, and `version.sh auto` cuts `<new>-mavericks.1` (N resets to 1). The **`-mavericks.N` suffix** moves for a packaging-o
-- `versioning:21` (lines 866–867): - **`UPSTREAM_VERSION`** — committed, bare (`1.4.2`, no `v`), Renovate-edits it. Read by `build/lib.sh`'s `upstream_version()`.
-- `versioning:22` (lines 868–872): - **`VERSION`** — `<upstream>-mavericks.N`, **a BUILD PRODUCT**: gitignored (`/VERSION`), written by `resolve-version.sh`, never committed. `check-family-conventions.sh` fails a *tracked* one. In CMake use `mavericks_resolve_version(MYVAR)`
-- `versioning:23` (lines 873–875): - **`scripts/resolve-version.sh [auto|local]`** — the one way to learn the version at build time. It reuses an existing `VERSION` so **every job in one run agrees**, and derives+writes one otherwise. An empty `VERSION` fails loudly: artifac
-- `versioning:24` (lines 876–880): - **`scripts/release-mode.sh`** — answers "is this run a repackage?" once, from the event. Every job that resolves a version must use it. container-tools built one `.pkg` from two jobs that disagreed — `build-macos` resolved `-mavericks.15`
-- `versioning:25` (lines 881–882): - **Any job that resolves a version needs `fetch-depth: 0`** — N comes from the tags. Without them CI labels every build `-mavericks.1` and hides what it is really building.
-- `versioning:26` (lines 883–886): - **Where the upstream comes from a pin rather than a committed file**, the repo has `build/derive-upstream-version.sh` or `scripts/derive-upstream-version.sh` writing `UPSTREAM_VERSION` (ed25519: the pinned commit's date; tailscale: upstre
-- `versioning:27` (lines 887–890): - **`build/version.sh <auto|local>`** computes the full version + release decision (copy verbatim): `auto` → N=1/`RELEASE=yes` for a new upstream (no tag yet), else current N/`RELEASE=no`; `local` → N=max+1/`RELEASE=yes` (a packaging-only r
-- `versioning:28` (lines 891–893): - Scripts derive `REPO_ROOT` themselves and source `lib.sh`; `versions.sh` reads `GO_VERSION`-equivalent from `UPSTREAM_VERSION` and falls back to `version.sh auto` when `VERSION` is absent (so a fresh checkout builds without a committed `V
-- `versioning:29` (lines 894–897): - **Repackage ownership can be declared by KEY, not just by path**: `own-upstream-paths: "pins.env:SWIFT_VERSION"`. Use it when a repo keeps its own-upstream pin and its ingredient pins in one file — declaring the whole file own-upstream sk
-- `versioning:30` (lines 898–899): - **A test that encodes the upstream version MUST read it from `UPSTREAM_VERSION`, never hardcode** — a hardcoded version fails its own CI on the next Renovate bump and blocks the automerge.
-- `versioning:31` (lines 900–902): - **When upstream ships several concurrently-supported lines** users want independently (Go minors, Node majors), each line is its own REPO — never a track folded into one `UPSTREAM_VERSION`, and never a `lines/` directory either. See the n
-- `release-workflow:1` (lines 1005–1005): ## Release workflow
-- `release-workflow:2` (lines 1007–1007): Two release models — **pick by how you publish**:
-- `release-workflow:3` (lines 1009–1011): - **Auto-cut on main** — a push to `main` whose upstream has no release yet cuts `<upstream>-mavericks.1` by itself. The publish decision lives in the build job (`steps.ver.outputs.release`). Use this when Renovate merging the bump should *
-- `release-workflow:4` (lines 1012–1014): - **Deliberate publish** — build and gate on every push/PR, but publish only from an explicit `workflow_dispatch`. Use this when a human decides when to cut, or the build is too heavy or too risky to release unattended.
-- `release-workflow:5` (lines 1016–1018): **Which repo is which** (checked 2026-09-22; a repo's `release.yml` **`ver`/version step is the authority, not its header comment** — a header can drift out of sync with what the step actually does, as clang's did):
-- `release-workflow:6` (lines 1020–1020): | auto-cut on a push to `main` | publishes only from a dispatch (or a legacy tag trigger) |
-- `release-workflow:7` (lines 1021–1021): |---|---|
-- `release-workflow:8` (lines 1022–1022): | golang, openssh, 1password, signal-desktop, swift, ed25519, clang, ca-certs | macho-tools, container-tools, tailscale, porthole, magic-trackpad2, recaulk |
-- `release-workflow:9` (lines 1024–1028): tailscale's `release.yml` has no `push: branches:[main]` trigger at all — only tags and `workflow_dispatch` — but a push to its `main` that moves `components/**` is still a release: `release-on-bump.yml` dispatches it with `upstream_release
-- `release-workflow:10` (lines 1030–1031): If you cannot say from memory which column a repo is in, read its `release.yml` `ver`/version step before you push to its `main` — in the left column, that push is a release.
-- `release-workflow:11` (lines 1033–1033): **Shared shape (both models):**
-- `release-workflow:12` (lines 1035–1040): - Three entry points: `push: branches:[main]`, `pull_request: branches:[main]` (the automerge gate), `workflow_dispatch` with a `local_release` boolean (repackage escape hatch). **A new repo adds no `tags:` trigger** — tags are retired as a
-- `release-workflow:13` (lines 1041–1041): - `checkout` with `fetch-depth: 0` (version.sh counts tags).
-- `release-workflow:14` (lines 1042–1044): - A **`ver` step** (id `ver`) runs `version.sh auto|local`, then **forces `rel=no` unless this run is a push to `refs/heads/main` or an explicit `workflow_dispatch`** (so PRs and non-main-branch pushes never publish); writes `VERSION`; sets
-- `release-workflow:15` (lines 1045–1047): - **`gh release create "$TAG" dist/* …` mints the tag itself** — no `git tag`/push, **no PAT**. A `GITHUB_TOKEN`-created tag can't retrigger the workflow, so no second-hop/loop. (Don't reach for `softprops/action-gh-release` + a PAT; `gh re
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### versioning:17 (835–850)
+
+Binding: Finding:  self-upstream-date: own-code UTC date, monotonic and .N always; full git history, exact listed exclusions and path:KEY diff-only rule, git pathspec glob semantics; UPSTREAM_VERSION contributes state digest but not date; declared state/dispatch controls publish. Split classification, date and release triggers.
+
+> - **date-based `YYYYMMDD.N`** (porthole, longboat) — the family's date form but *without*
+>   `-mavericks`, precisely because it is not a port. The date is the UTC day the repo's own code last
+>   changed, never earlier than the last release tag's: a release carrying an own-code change takes
+>   that day and starts again at `.1`; an ingredient-only release keeps the date and takes `.N+1`. `.N`
+>   is never omitted. `$SHIPYARD_SCRIPTS/self-upstream-version.sh` derives it from git history
+>   (`fetch-depth: 0`). Own code is every path but `UPSTREAM_VERSION`, `components/*/version`,
+>   `ingredients/**`, `.github/**`, `tests/**`, `release-notes/**`, top-level `*.md`, each file
+>   `## Declared state` names, each ingredient pin (`ingredient-pins.sh`, below; a `path:KEY` pin file only
+>   where its diff moves literal `KEY=VALUE` lines alone), and each `## Conformance deviations` entry
+>   `- pin:<glob>: <reason>` or `- self-upstream-exclude:<glob>: <reason>` (a git pathspec glob: `*`
+>   stays in one directory, `**/` spans any). It sets the version only; publishing
+>   is unchanged — declared state or a `workflow_dispatch`, which is how own code ships on purpose.
+>   `UPSTREAM_VERSION` stays the declared `upstream` entry but is no longer read for the date: editing
+>   it changes the digest, so it cuts a release by itself, the other lever besides a dispatch. Under
+>   this rule a version says whether our code moved (container-tools shipped 37 releases
+>   as `20260727-mavericks.N`, 21 of them its own code, two of them breaking, all under one date);
+
+### versioning:19 (853–859)
+
+Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-publisher-only: own upstream file is own version with no datasource, release-version with full history, semver from notes kind, ignore VERSION, publish shared; port-only mechanics below do not apply. VERSION ignore policy is separate from the implemented tracked-membership verdict.
+
+> Mechanics for a self-upstream repo: `UPSTREAM_VERSION` (if used) is the repo's OWN version, with no
+> Renovate datasource — nothing external to track. There is **no `resolve-version.sh`** (it hardcodes
+> `-mavericks.`), so `release.yml` takes its version from `release-version.sh` (`fetch-depth: 0`); a semver
+> release's step is the `kind` its notes declare (see "Release notes"). `VERSION` stays a gitignored build product; the family-conventions
+> gate still applies unchanged (committed `UPSTREAM_VERSION` + uncommitted `VERSION` passes it), and you
+> still publish via `publish-release.yml@v1`. **Everything below — the two bump axes, `resolve-version.sh`,
+> `build/version.sh`, the `-mavericks.N` suffix — is for the PORT case.**
+
+### versioning:25 (881–882)
+
+Binding: Finding: history-complete: every version-resolving job fetches full tag history (fetch-depth 0), not only publishing.
+
+> - **Any job that resolves a version needs `fetch-depth: 0`** — N comes from the tags. Without them CI
+>   labels every build `-mavericks.1` and hides what it is really building.
+
+### release-workflow:13 (1041–1041)
+
+Binding: Finding:  history-complete: release checkout fetch-depth 0 for tags.
+
+> - `checkout` with `fetch-depth: 0` (version.sh counts tags).
+
+### linux-gate-first:3 (1136–1158)
+
+Binding: Finding: EXAMPLE ver/conventions/build YAML illustrates linux-gate-first:2; additionally checkout credentials false and full history; no literal job name mandatory if semantics hold.
+
+> ```yaml
+>   ver:
+>     runs-on: ubuntu-latest
+>     outputs:
+>       version: ${{ steps.ver.outputs.full }}
+>       publish: ${{ steps.ver.outputs.release }}
+>     steps:
+>       - uses: actions/checkout@v7
+>         with: { fetch-depth: 0, persist-credentials: false }
+>       - uses: Mavergreen/shipyard/.github/actions/install@v1
+>       - id: ver
+>         run: <the repo's version + publish decision, as before>
+>       - run: |
+>           sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "${{ steps.ver.outputs.full }}" \
+>             --version "${{ steps.ver.outputs.full }}" --product <Product> --min-os 10.9.5 \
+>             --out "$RUNNER_TEMP/RELEASE_NOTES.md"
+>       - run: sh "$SHIPYARD_SCRIPTS/check-ingredient-pins.sh"
+>   conventions:
+>     uses: Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1
+>   build:
+>     needs: [ver, conventions]
+>     runs-on: macos-26
+> ```
+
+### a-rust-product-builds-on-linux:3 (1179–1196)
+
+Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shipyard-install, build-outside-source and package gates; specific runner timeout is example unless separately required.
+
+> ```yaml
+>   build:
+>     runs-on: ubuntu-latest
+>     timeout-minutes: 60
+>     steps:
+>       - uses: actions/checkout@v7
+>         with: { fetch-depth: 0, persist-credentials: false }
+>       - uses: Mavergreen/shipyard/.github/actions/install@v1
+>       - name: Build out of tree
+>         run: echo "MAVERICKS_BUILD_ROOT=$RUNNER_TEMP/mm-build" >> "$GITHUB_ENV"
+>       - name: The 10.9 cargo environment (pinned rust, clang22, SDK)
+>         run: sh "$SHIPYARD_SCRIPTS/cargo-env.sh" components/rust >> "$GITHUB_ENV"
+>       - name: Build and gate
+>         run: sh build/build.sh
+>       - name: Package
+>         run: sh build/package.sh
+>       # ... tests, notes, feed, artifact conformance and upload, unchanged ...
+> ```
+
+### a-new-upstream-links-upstream-s-own-notes:4 (1940–1944)
+
+Binding: Finding: upstream-notes-due/history-complete: new upstream only based on other same-upstream tags; repackage none. RULING standalone upstream-notes mode warns on unavailable tags, whereas current generator --url-only treats inability to decide as fatal; preserve mode scope. Adjudication: Tag-list uncertainty warns only in legacy standalone section mode and blocks the current generator mode; no false new-upstream claim in either mode.
+
+> - **Only for a NEW upstream.** `upstream-notes.sh` links when no *other* `<upstream>-mavericks.*` tag
+>   exists, so a repackage gets nothing. It decides from the tags rather than the previous release,
+>   because with parallel lines the previous release can be another line's. A shallow clone or a repo
+>   whose tags it cannot list gets no section and a warning — never a false "new" — so the notes job
+>   needs `fetch-depth: 0`.
+
+### consuming-a-mavergreen-toolchain-auto-propagation:8 (2019–2024)
+
+Binding: Finding: version-mode-shared/history-complete: committed VERSION legacy repo derives next repackage N from highest matching tags with full history, never stale VERSION or commit-back; reconcile with version-untracked migration.
+
+> - **In a committed-`VERSION` repo, derive the repackage's N from TAGS, not from `VERSION`.** A
+>   dispatch-cut version is published without being committed back (the tag is minted by
+>   `action-gh-release` via `tag_name` + `target_commitish`), so reading N from the file recomputes the
+>   same N+1 on the next ingredient bump and **overwrites that release** instead of cutting the next one.
+>   Take the highest existing `<upstream>-mavericks.*` tag (needs `fetch-depth: 0`) — idempotent, no
+>   commit-back. Repos deriving from tags already (`version.sh local`) are fine by construction.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

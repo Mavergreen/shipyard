@@ -4,21 +4,106 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/build_updater.sh`. Tier: operation.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `sparkle-updater:1` (lines 2133–2133): ## Sparkle updater
-- `sparkle-updater:2` (lines 2135–2142): - **An update of a large pkg can sit forever after it has installed** (Sparkle 1.27.3, measured 2026-10-18 updating clang22-cross on Golden Gate). The privileged helper runs `installer -verboseR`, whose output goes to an 8 KB socket nothing
-- `sparkle-updater:3` (lines 2143–2144): - Every product ships a Sparkle updater `.app` that **must not link the product it updates** (self-update circularity — assert with `otool -L`). EdDSA-signed; private key is the `SPARKLE_PRIVATE_KEY` secret.
-- `sparkle-updater:4` (lines 2145–2150): - **`SPARKLE_PRIVATE_KEY` is an ORGANIZATION secret, visible to every public Mavergreen repo: a new repo sets nothing.** It keeps being listed as a per-repo setup step; it is not one. A private repo gets it empty, on the org's free plan, th
-- `sparkle-updater:5` (lines 2151–2168): - **An updater's identity is derived, never chosen.** From the product's registry line (`<short> <pkg identifier> <repo>`), `product-name.sh` derives the bundle id `<pkg identifier>.updater`, the app `Library/Application Support/Mavergreen/
-- `sparkle-updater:6` (lines 2169–2173): - **The updater builds with clang22 on every host, Linux and Mac alike, through the same function.** Pin clang22 in `components/clang22/version` (a Renovate `github-releases` manager on `Mavergreen/clang-22`); its Linux archive is verified 
-- `sparkle-updater:7` (lines 2174–2174): - Linux: the pinned `linux-x86_64` archive, verified against the release's `SHA256SUMS`.
-- `sparkle-updater:8` (lines 2175–2175): - A Mac: the `clang22-cross` pkg, through stevedore, until clang-22 merges.
-- `sparkle-updater:9` (lines 2176–2177): - Mac OS X 10.9: the `clang22` pkg, since `clang22-cross` does not run there and 10.9 has no AArch64 backend, so x86_64 only.
-- `sparkle-updater:10` (lines 2178–2181): - Either Mac: an installed `clang22-cross` (`clang22` on 10.9) at the pinned release. An updater-only configure sets `MAVERICKS_REQUIRE_APPLECLANG OFF` before `include(Mavericks)`. The AppleClang gate is per configure, not per target, and i
-- `sparkle-updater:11` (lines 2182–2185): ```sh -DCMAKE_OBJC_COMPILER="$CL/bin/clang" -DCMAKE_OBJC_COMPILER_TARGET=<arch>-apple-macos<floor> -DCMAKE_OBJC_FLAGS=--no-default-config -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld ```
-- `sparkle-updater:12` (lines 2186–2190): x86_64 is at 10.9 and arm64 at 11.0. CMake's own compiler checks need these flags on Linux. Merge the two apps with `lipo-merge-tree.sh` under `LIPO="$CL/bin/llvm-lipo"`, and give the compat guard clang22's `OTOOL`, `LIPO`, `NM` and `STRING
-- `sparkle-updater:13` (lines 2191–2196): ```sh app="$(sh "$SHIPYARD_SCRIPTS/build_updater.sh" --product <short> --display-name "<name>" \ --confirm-title "<title>" --confirm-body "<body>" --pubkey updater/ed25519_key.pub \ --version "$VERSION" --clang22-pin components/clang22 --ar
-- `sparkle-updater:14` (lines 2197–2198): which configures shipyard's `updater/product` project per arch, merges, and prints the `.app`. The arches are the product's decision; arm64 is built on Linux or a modern Mac, not 10.9.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:6 (102–105)
+
+Binding: Updater builds with clang22 on all three hosts; package tests use the portable reader and include Linux postinstall/uninstall with STEVEDORE.
+
+>   The updater is no exception: `build_updater.sh` builds it on Linux, a modern Mac and 10.9 alike
+>   ("The updater builds with clang22"). Package tests read the pkg with `pkg_read.sh` (`list`, `facts`,
+>   `plist`, `payload`), never `pkgutil`, `lsbom` or PlistBuddy, so they run on Linux too.
+>   The package test runs in full on Linux, uninstall included: export `STEVEDORE` (from `fetch_stevedore.sh`) and the pkg's postinstall and `$ROOT/usr/local/bin/mavergreen --root "$ROOT" uninstall SHORT` read the manifest with it.
+
+### shipyard-consume-its-facilities-never-hand-roll-them:38 (238–238)
+
+Binding: Shared updater builder configures each arch with clang22 and merges on all three hosts; no per-repo duplicate.
+
+> | `build_updater.sh` | a product's Sparkle updater `.app` from its inputs, per arch with clang22 and merged, on Linux, a modern Mac or 10.9 | a per-repo copy of the per-arch configure and `lipo-merge-tree.sh` merge |
+
+### a-rust-product-builds-on-linux:11 (1212–1212)
+
+Binding: Finding: updater-clang22: build_updater with pinned clang22 and arch, no Apple clang/RequireAppleClang as default.
+
+> | the updater from `/usr/bin/clang` and RequireAppleClang | `build_updater.sh ... --clang22-pin "$SHIPYARD_SCRIPTS/../components/clang22" --arch x86_64` |
+
+### sparkle-updater:6 (2169–2173)
+
+Binding: Finding: updater-clang22/toolchain-pinned: same updater function across Linux/Mac, pin clang22 Renovate and verify release SHA256SUMS, fetch host toolchain root.
+
+> - **The updater builds with clang22 on every host, Linux and Mac alike, through the same function.**
+>   Pin clang22 in `components/clang22/version` (a Renovate `github-releases` manager on
+>   `Mavergreen/clang-22`); its Linux archive is verified against that release's own `SHA256SUMS`, so
+>   the version is the only pin. `CL="$(sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22)"`
+>   prints the toolchain root for this host, fetched, verified and cached:
+
+### sparkle-updater:7 (2174–2174)
+
+Binding: Finding: updater-clang22/fetch-verified: Linux uses pinned verified linux-x86_64 archive.
+
+>   - Linux: the pinned `linux-x86_64` archive, verified against the release's `SHA256SUMS`.
+
+### sparkle-updater:8 (2175–2175)
+
+Binding: Finding: updater-clang22: modern Mac uses clang22-cross pkg via stevedore until merge.
+
+>   - A Mac: the `clang22-cross` pkg, through stevedore, until clang-22 merges.
+
+### sparkle-updater:9 (2176–2177)
+
+Binding: Finding: updater-clang22: 10.9 uses clang22 pkg, x86_64 only until AArch64 backend exists.
+
+>   - Mac OS X 10.9: the `clang22` pkg, since `clang22-cross` does not run there and 10.9 has no
+>     AArch64 backend, so x86_64 only.
+
+### sparkle-updater:10 (2178–2181)
+
+Binding: Finding: updater-clang22/compiler-deviation: use matching installed Mac toolchain; updater-only configure disables RequireAppleClang before include while other callers retain gate, one configure per arch.
+
+>   - Either Mac: an installed `clang22-cross` (`clang22` on 10.9) at the pinned release.
+>   An updater-only configure sets `MAVERICKS_REQUIRE_APPLECLANG OFF` before `include(Mavericks)`. The
+>   AppleClang gate is per configure, not per target, and it stays for every other caller. Configure once
+>   per arch through `MavericksToolchain.cmake` with:
+
+### sparkle-updater:11 (2182–2185)
+
+Binding: Finding: EXAMPLE compiler flags canonical sparkle-updater:10/:12: pinned clang target, no-default-config and lld, not a shell command to execute literally.
+
+>   ```sh
+>   -DCMAKE_OBJC_COMPILER="$CL/bin/clang" -DCMAKE_OBJC_COMPILER_TARGET=<arch>-apple-macos<floor>
+>   -DCMAKE_OBJC_FLAGS=--no-default-config -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
+>   ```
+
+### sparkle-updater:12 (2186–2190)
+
+Binding: Finding: updater-clang22: x86_64 floor10.9, arm64 floor11.0, merge via pinned llvm-lipo, off-Mac compat tools overrides; products call shared updater builder.
+
+>   x86_64 is at 10.9 and arm64 at 11.0. CMake's own compiler checks need these flags on Linux. Merge the
+>   two apps with `lipo-merge-tree.sh` under `LIPO="$CL/bin/llvm-lipo"`, and give the compat guard
+>   clang22's `OTOOL`, `LIPO`, `NM` and `STRINGS` off macOS. shipyard's own updater is built this way by
+>   `tests/lib/build-updater.sh`, in `release.yml`, in `ci.yml` and on Linux.
+>   A product does none of this itself: it calls
+
+### sparkle-updater:13 (2191–2196)
+
+Binding: Finding: EXAMPLE builder invocation canonical sparkle-updater:12/:14: product/display/confirmation/key/version/pin/arch/icon/out options, one or both archs as decided.
+
+>   ```sh
+>   app="$(sh "$SHIPYARD_SCRIPTS/build_updater.sh" --product <short> --display-name "<name>" \
+>     --confirm-title "<title>" --confirm-body "<body>" --pubkey updater/ed25519_key.pub \
+>     --version "$VERSION" --clang22-pin components/clang22 --arch x86_64 [--arch arm64] \
+>     --generic-icon --out-dir "$OUT")"
+>   ```
+
+### sparkle-updater:14 (2197–2198)
+
+Binding: Finding: updater-clang22: shared builder configures per arch, merges and prints app; arm64 Linux or modern Mac, never 10.9.
+
+>   which configures shipyard's `updater/product` project per arch, merges, and prints the `.app`. The
+>   arches are the product's decision; arm64 is built on Linux or a modern Mac, not 10.9.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

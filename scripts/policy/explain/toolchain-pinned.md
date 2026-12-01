@@ -4,17 +4,49 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `.github/workflows/repackage-on-ingredient-bump.yml`. Tier: workflow.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `consuming-a-mavergreen-toolchain-auto-propagation:1` (lines 1977–1977): ## Consuming a Mavergreen toolchain + auto-propagation
-- `consuming-a-mavergreen-toolchain-auto-propagation:2` (lines 1979–1983): A repo built WITH another MM product (e.g. the go126 toolchain) pins it in a **file** (not workflow env), e.g. `components/golang/version`, tracked by a Renovate customManager (`github-releases` on `Mavergreen/golang`). Renovate bumps the p
-- `consuming-a-mavergreen-toolchain-auto-propagation:3` (lines 1985–1987): - **Download the toolchain asset prefix-tolerantly.** golang's cross `.pkg` was renamed `go126-` → `golang-` at 1.26.5-mavericks.1. Read the pinned release's `SHA256SUMS` and accept EITHER prefix (try `golang-…`, fall back to `go126-…`) so 
-- `consuming-a-mavergreen-toolchain-auto-propagation:4` (lines 1988–1990): - **Auto-propagation via the shared reusable workflow (dispatch, NOT tag).** A toolchain bump alone does NOT auto-cut a consumer release: the consumer's own auto-cut is driven by ITS upstream (N=1), not a dependency. To ship the rebuilt pro
-- `consuming-a-mavergreen-toolchain-auto-propagation:5` (lines 1991–1998): ```yaml on: { push: { branches: [main], paths: [ <ingredient pin files, e.g. components/golang/version> ] } } jobs: repackage: permissions: { actions: write } # dispatch release.yml — reusable perms can't be elevated by the callee uses: Mav
-- `consuming-a-mavergreen-toolchain-auto-propagation:6` (lines 1999–2007): The reusable workflow decides "ingredient changed and not the own upstream?" and, if so, **dispatches** the consumer's `release.yml` via `gh workflow run … -f local_release=true`. It does NOT push a tag: a `GITHUB_TOKEN`-pushed tag can't tr
-- `consuming-a-mavergreen-toolchain-auto-propagation:7` (lines 2008–2018): - **Name that caller `.github/workflows/repackage-on-ingredient-bump.yml`.** The notes generator reads the caller to learn this repo's ingredient pins, and the conventional path wins outright — a repo that names it something else falls thro
-- `consuming-a-mavergreen-toolchain-auto-propagation:8` (lines 2019–2024): - **In a committed-`VERSION` repo, derive the repackage's N from TAGS, not from `VERSION`.** A dispatch-cut version is published without being committed back (the tag is minted by `action-gh-release` via `tag_name` + `target_commitish`), so
-- `consuming-a-mavergreen-toolchain-auto-propagation:9` (lines 2025–2043): - **Say which ingredient moved.** A repackage exists to ship a new input, so its notes must name that input — "rebuilt with the current ingredients (see components/)" tells a reader nothing. `ingredient-notes.sh <prev-tag> <pin>...` renders
-- `consuming-a-mavergreen-toolchain-auto-propagation:10` (lines 2044–2050): - **Track every trackable ingredient; document the ones you can't.** An ingredient with neither a Renovate customManager nor a written reason is a silent staleness hole — the product ships built from an input nobody is watching. Give each r
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:40 (241–254)
+
+Binding: Portable stevedore seams use staged tree/args/shared epoch; builds export that epoch, no-Git/outside-repo callers set epoch/root. Root cache home, override isolation, pinned binary/network behavior and off-macOS Mach-O tool overrides stay explicit.
+
+> **Seam hosts.** `build_component_pkg.sh`, `set_install_floor.sh`, `build-base-component.sh`,
+> `package-system-replace.sh` and the pkg readers (`artifact-facts.sh`, `fetch_product_pkg.sh`)
+> run on any host, through stevedore, the C packager that `fetch_stevedore.sh` fetches at the version
+> `scripts/stevedore.pin` names. None of them needs `pkgbuild`, `productbuild`, `pkgutil` or `PlistBuddy`, or a
+> macOS host. A pkg's bytes depend only on the staged tree, the arguments and the mtime. The mtime is
+> `SOURCE_DATE_EPOCH`, else the commit time of `$MAVERICKS_ROOT` when that is a git work tree, else the current
+> directory's repo (saying on stderr which one), else the seam fails (`source-date-epoch.sh`). A product's own build exports that same value as `SOURCE_DATE_EPOCH` too: vendored builds stamp the clock otherwise (OpenSSL's `mkbuildinf.pl`, through `openssl-src` or its own Configure, writes "built on: <date>" and so a new LC_UUID), and build-equivalence reports the difference as bytes. A 10.9 box
+> without the Command Line Tools has no git, so a caller there sets `SOURCE_DATE_EPOCH`; one that runs a seam
+> from outside the product repo sets `SOURCE_DATE_EPOCH` or `MAVERICKS_ROOT`. `MAVERICKS_ROOT` must be exported to reach the seams; a bare shell variable does not. As root (euid 0, so `sudo` too)
+> `fetch_stevedore.sh` caches in root's own home (from the passwd entry, not the caller's `$HOME`) unless `STEVEDORE_CACHE` is given. Reading a Mach-O
+> off macOS takes `LIPO`, `OTOOL` and `NM` overrides (`macho-slices.sh`, `macho-cxxabi.sh`). The seams fetch stevedore over the
+> network on first use, cached, unless `STEVEDORE` names a binary of the pinned version;
+> `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
+> `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
+
+### consuming-a-mavergreen-toolchain-auto-propagation:2 (1979–1983)
+
+Binding: Finding: ingredient-tracked/toolchain-pinned: pin consumed product in tracked file with Renovate github-releases, not workflow env; recaulk manager comes from shared preset, no local duplicate.
+
+> A repo built WITH another MM product (e.g. the go126 toolchain) pins it in a **file** (not workflow env),
+> e.g. `components/golang/version`, tracked by a Renovate customManager (`github-releases` on
+> `Mavergreen/golang`). Renovate bumps the pin; the green-gated build rebuilds the product with the new
+> toolchain and automerges. A pin on `components/recaulk/version` is tracked by the shared preset; add no
+> repo-local manager. Two things to wire deliberately:
+
+### sparkle-updater:6 (2169–2173)
+
+Binding: Finding: updater-clang22/toolchain-pinned: same updater function across Linux/Mac, pin clang22 Renovate and verify release SHA256SUMS, fetch host toolchain root.
+
+> - **The updater builds with clang22 on every host, Linux and Mac alike, through the same function.**
+>   Pin clang22 in `components/clang22/version` (a Renovate `github-releases` manager on
+>   `Mavergreen/clang-22`); its Linux archive is verified against that release's own `SHA256SUMS`, so
+>   the version is the only pin. `CL="$(sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22)"`
+>   prints the toolchain root for this host, fetched, verified and cached:
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

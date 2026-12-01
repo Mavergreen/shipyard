@@ -4,10 +4,37 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: decision.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `preamble:1` (lines 1–4): --- name: mavergreen-conventions description: Use when creating or modifying a Mavergreen project — its release workflow, Renovate/automerge config, versioning, shipyard usage, or Sparkle updater — when deciding whether a deviation from the
-- `mavergreen-project-conventions:1` (lines 6–6): # Mavergreen project conventions
-- `mavergreen-project-conventions:2` (lines 8–12): Mavergreen repos (`github.com/Mavergreen/*`, checked out as `mavergreen-*`) each build one upstream thing into a **Mac OS X 10.9 (Mavericks)**-compatible `.pkg` with a **Sparkle** auto-updater, on a Linux or modern-Mac runner, with **no 10.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### preamble:1 (1–4)
+
+Binding: Invoke the conventions skill for its declared task scope; route queued work into ignored local working files rather than GitHub issues.
+
+> ---
+> name: mavergreen-conventions
+> description: Use when creating or modifying a Mavergreen project — its release workflow, Renovate/automerge config, versioning, shipyard usage, or Sparkle updater — when deciding whether a deviation from the family conventions is warranted, or when asked to queue, track or note a work item, backlog entry, todo, bug or feature for later (it goes in .superpowers/QUEUE.md, never a GitHub issue).
+> ---
+
+### new-project-checklist:11 (3793–3794)
+
+Binding: Finding:  skill-discovery/plugin-install-user: commit project settings for marketplace and enabled plugin, never copy SKILL.md.
+
+> 10. Check in `.claude/settings.json` pointing at the `mavergreen` marketplace (hosted in
+>    `mavericks-shipyard`) so contributors' agents load these conventions — do NOT copy the SKILL.md:
+
+### executable-convention-discovery:2 (3942–3947)
+
+Binding: Discover the implemented checkout slice and its limits; retain existing gates until their replacements are implemented and adopted.
+
+> `shipyard-check --root .` (source: `sh scripts/policy-check.sh --root .`) exposes
+> the executable checkout slice. `--list` reports implemented and deferred contracts;
+> `--explain RULE` gives rationale. README's Executable conventions entry documents
+> inputs, compatibility decisions and original-input staging. Keep the existing
+> gates until their replacements are implemented and adopted; the inventory alone
+> does not enforce a contract.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.

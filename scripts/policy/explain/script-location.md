@@ -4,17 +4,32 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `.github/workflows/release.yml`. Tier: workflow.
 
-Source obligations (frozen skill at 49620af0):
+## Source context
 
-- `shipyard-consume-its-facilities-never-hand-roll-them:16` (lines 177–188): - `@v1` is the **moving major tag**; Renovate's native github-actions manager tracks it — **no custom manager, no SHA pin, no marker comment** for it. It moves **automatically**: shipyard's `release.yml` runs on every push to `main`, derive
-- `shipyard-consume-its-facilities-never-hand-roll-them:17` (lines 189–196): - **After `install@v1`, use `$SHIPYARD_SCRIPTS`** — the action exports the installed scripts dir. **Everywhere else, source `msc.sh`**: copy `$SHIPYARD_SCRIPTS/templates/msc.sh` to your repo's `build/msc.sh` and `. build/msc.sh`. It honours
-- `shipyard-consume-its-facilities-never-hand-roll-them:18` (lines 197–197): - Reuse a sibling checkout of shipyard locally; don't duplicate its logic.
-- `version-scaffolding-shared-wrapped:1` (lines 1473–1473): ## Version scaffolding (shared, wrapped)
-- `version-scaffolding-shared-wrapped:2` (lines 1475–1478): - **`version.sh`, `lib.sh`, and `release-notes-file.sh` live in shipyard.** A repo carries only thin wrappers: `build/msc.sh` locates the installed scripts (`$SHIPYARD_SCRIPTS` → CMake user package registry → sibling checkout), and `build/v
-- `version-scaffolding-shared-wrapped:3` (lines 1479–1480): - **`resolve-version.sh` stays the build-time reader of `VERSION`**, and `release.yml` writes `VERSION` from the tag `release-version.sh` derived, so every build job agrees with the gates.
-- `version-scaffolding-shared-wrapped:4` (lines 1481–1482): - Wrapping rather than deleting keeps every call site working: `sh build/version.sh auto` on a dev box, the repo's own tests, `versions.sh`, and the release workflow.
-- `version-scaffolding-shared-wrapped:5` (lines 1483–1486): - **`$MAVERICKS_ROOT` is the family-wide root variable** the shared logic reads. The wrapper sets it from its own location (a wrapper knows its repo definitively); `lib.sh` only defaults it, since it may be sourced where the root is already
-- `version-scaffolding-shared-wrapped:6` (lines 1487–1487): - **Install shipyard before computing the version** in CI: the wrapper needs `$SHIPYARD_SCRIPTS`.
-- `version-scaffolding-shared-wrapped:7` (lines 1488–1489): - If a repo's test copies `build/` into a temp dir, copy **all** of `build/*.sh`. Cherry-picking a named subset silently breaks a wrapper that sources `msc.sh` — it caught two repos.
+These are source contexts for this named contract. Composite units also map to
+other contracts; their other clauses are outside this contract. The source ledger
+records those bindings. Implementation state above remains authoritative.
 
-Run `shipyard-check --list` for implementation state. Structural accounting does not prove semantic completeness; complex passages must be split/reviewed before adopting their runner.
+### shipyard-consume-its-facilities-never-hand-roll-them:17 (189–196)
+
+Binding: Use exported SHIPYARD_SCRIPTS after install action; otherwise use byte-identical shared msc discovery with documented PATH/absolute fallback and coordinated dev-prefix behavior.
+
+> - **After `install@v1`, use `$SHIPYARD_SCRIPTS`** — the action exports the installed scripts dir.
+>   **Everywhere else, source `msc.sh`**: copy `$SHIPYARD_SCRIPTS/templates/msc.sh` to your repo's
+>   `build/msc.sh` and `. build/msc.sh`. It honours `SHIPYARD_SCRIPTS` when CI has set it, and otherwise
+>   asks `shipyard-cmake` (from `PATH`, else `/usr/local/mavergreen/bin/shipyard-cmake`, so a shell
+>   that predates the install still works) where `find_package(MavericksShipyard)` lands — so a
+>   `CMAKE_PREFIX_PATH` dev override moves the scripts together with the modules. The gate requires your copy to match the
+>   template **byte for byte**: eleven hand-kept copies had already drifted into three variants. Change
+>   it in shipyard, not in your repo.
+
+### version-scaffolding-shared-wrapped:2 (1475–1478)
+
+Binding: Finding: version-wrapper/msc-template: shared implementations, thin repo wrappers and product noun only local; RULING current byte-identical msc template and launcher discovery supersede stale CMake user registry discovery; current direct generator replaces old notes wrapper for new workflow callers only, wrapper retained for compatibility/tests. Adjudication: Use the current byte-identical msc launcher discovery, not the retired CMake user registry. Keep version wrappers; new workflow notes callers invoke the generator directly, retaining the old notes wrapper for compatibility only.
+
+> - **`version.sh`, `lib.sh`, and `release-notes-file.sh` live in shipyard.** A repo carries only
+>   thin wrappers: `build/msc.sh` locates the installed scripts (`$SHIPYARD_SCRIPTS` → CMake user package
+>   registry → sibling checkout), and `build/version.sh` / `build/release-notes-file.sh` exec the shared
+>   implementation. Only the product name passed to the notes builder is genuinely per-repo.
+
+Run `shipyard-check --list` for migration state. A source binding is not executable proof.
