@@ -100,15 +100,15 @@ build() {
   [ "$status" -eq 1 ]
 }
 
-@test "build_component_pkg: AppleDouble files never reach the pkg" {
-  mkdir -p "$WORK/dirty/x" "$WORK/clean/x"
+@test "build_component_pkg: rejects AppleDouble without stripping the original" {
+  mkdir -p "$WORK/dirty/x"
   printf 'data\n' > "$WORK/dirty/x/f"; printf 'junk\n' > "$WORK/dirty/x/._f"
-  printf 'data\n' > "$WORK/clean/x/f"
-  for v in dirty clean; do
-    sh "$BUILD" --root "$WORK/$v" --identifier dev.mavergreen.fake --version 1 \
-      --install-location / --out "$WORK/$v.pkg" >/dev/null 2>&1
-  done
-  cmp "$WORK/dirty.pkg" "$WORK/clean.pkg"
+  run sh "$BUILD" --root "$WORK/dirty" --identifier dev.mavergreen.fake --version 1 \
+    --install-location / --out "$WORK/dirty.pkg"
+  [ "$status" -eq 1 ]
+  [ -f "$WORK/dirty/x/._f" ]
+  [ ! -e "$WORK/dirty.pkg" ]
+  [[ "$output" == *AppleDouble* ]] || false
 }
 
 @test "gate: missing pkg fails loudly rather than passing vacuously" {
