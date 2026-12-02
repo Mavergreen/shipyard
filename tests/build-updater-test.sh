@@ -18,7 +18,9 @@ T="$(mktemp -d "${_tmp%/}/build-updater.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 CL="$(sh "$ROOT/scripts/fetch_clang22.sh" "$ROOT/components/clang22")"
 SD="$(sh "$ROOT/scripts/fetch_stevedore.sh")"
-printf 'widget dev.mavergreen.widget widget-repo\n' > "$T/names"
+# platform: fetch_clang22.sh resolves its own product through the same registry as the updater.
+cat "$ROOT/scripts/product-names" > "$T/names"
+printf 'widget dev.mavergreen.widget widget-repo\n' >> "$T/names"
 MAVERGREEN_PRODUCT_NAMES="$T/names"; export MAVERGREEN_PRODUCT_NAMES
 printf 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n' > "$T/key.pub"
 NAME='Mavericks Widget & <Co> "Q"'
