@@ -7,7 +7,7 @@ function fail(message) {print "workflow-closure: " source ":" line ": " message 
 $1=="map" && $2=="$/jobs" {jobs_map=1}
 $1=="map" && $2~/^\$\/jobs\/[^\/]+$/ {jobs++}
 $1=="map" && $2=="$/on" {on_map=1}
-$1=="scalar" && $2=="$/on/workflow_call" {callable=1}
+$1=="scalar" && $2=="$/on/workflow_call" {if($3!="null")fail("workflow_call options must be a mapping or null");else callable=1}
 $1=="map" && $2=="$/on/workflow_call" {callable=1}
 $1=="scalar" && $2=="$/on" && $3=="string" && $4=="workflow_call" {callable=1}
 $1=="scalar" && $2~/^\$\/on\/[0-9]+$/ && $3=="string" && $4=="workflow_call" {callable=1}

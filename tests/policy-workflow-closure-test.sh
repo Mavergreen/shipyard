@@ -27,6 +27,9 @@ run 2 cycle
 printf 'on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n' > "$r/.github/workflows/lib.yml"
 run 2 not-reusable
 [ ! -e "$w/not-reusable" ] || exit 1
+printf 'on:\n  workflow_call: false\njobs:\n  test:\n    runs-on: ubuntu-latest\n' > "$r/.github/workflows/lib.yml"
+run 2 invalid-call-declaration
+[ ! -e "$w/invalid-call-declaration" ] || { echo 'FAIL: invalid workflow_call was accepted';exit 1; }
 printf 'on: push\njobs:\n  ci:\n    uses: Mavergreen/shipyard/.github/workflows/linux-host.yml@v1\n' > "$r/.github/workflows/ci.yml"
 run 2 unbound-remote
 awk -F '\t' '$1=="gap" && $4=="remote-producer-contract" {gap=1} $1=="end" {end=1} END {exit !(gap && end)}' "$w/unbound-remote/manifest.tsv"
