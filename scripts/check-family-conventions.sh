@@ -10,7 +10,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"   # siblings live here (.shipyard/scripts 
 REL=".github/workflows/release.yml"
 [ -f "$REL" ] || { echo "check-family-conventions: no $REL — not a product repo, nothing to check"; exit 0; }
 
-CI_FILES="$(ls .github/workflows/*.yml 2>/dev/null || true)"
+CI_FILES="$(ls .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null || true)"
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md, "Family
 #       conventions" -- "mentions" means on a non-comment line, and why; same test, same spelling, as
 #       scripts/release-notes.sh's is_caller().
@@ -192,48 +192,21 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
   done
 fi
 
-# spec: SKILL.md "Family conventions" check 8 -- every workflow must PARSE with duplicate keys
-#       rejected; GitHub silently refuses to run a workflow with one, so nothing else in CI can catch
-#       it. Cannot-verify (no python3, no PyYAML) still FAILS -- SKILL.md "Cannot-verify is a FAILURE,
-#       never a pass."
-if [ -n "$CI_FILES" ] && ! command -v python3 >/dev/null 2>&1; then
-  fail "no python3 — cannot verify that the workflows parse, so a duplicate key would ship unseen" \
-       "install python3 with PyYAML (10.9 ships only Python 2)"
-elif [ -n "$CI_FILES" ]; then
-  # platform: GitHub's macOS runner python3 ships without PyYAML.
-  if ! python3 -c 'import yaml' >/dev/null 2>&1; then
-    fail "$(command -v python3) has no PyYAML — cannot verify that the workflows parse, so a duplicate key would ship unseen" \
-         "put a python3 that has PyYAML first on PATH (python-315's python3 has none until phase 2), or install it there (python3 -m pip install pyyaml); in CI, Mavergreen/shipyard/.github/actions/install@v1 provisions it"
+# spec: tests/check-family-conventions-1-test.sh -- use the shared complete native
+#       workflow model for malformed YAML and duplicate keys; missing code cannot pass.
+if [ -n "$CI_FILES" ];then
+  if [ ! -f "$SELF/policy/workflow/model.sh" ];then
+    fail "native workflow reader is missing" "install the complete Shipyard scripts/policy tree"
   else
-  # shellcheck disable=SC2086  # deliberate word-split list of paths
-  python3 - $CI_FILES <<'PYEOF' || status=1
-import sys, yaml
-
-class Strict(yaml.SafeLoader):
-    pass
-
-def no_duplicate_keys(loader, node, deep=False):
-    seen = set()
-    for key_node, _ in node.value:
-        key = loader.construct_object(key_node, deep=deep)
-        if key in seen:
-            raise ValueError("duplicate key %r on line %d" % (key, key_node.start_mark.line + 1))
-        seen.add(key)
-    return yaml.SafeLoader.construct_mapping(loader, node, deep)
-
-Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, no_duplicate_keys)
-
-rc = 0
-for path in sys.argv[1:]:
-    try:
-        with open(path) as fh:
-            yaml.load(fh, Strict)
-    except Exception as exc:
-        sys.stderr.write("check-family-conventions: %s does not parse: %s\n" % (path, exc))
-        sys.stderr.write("    fix: GitHub rejects the whole workflow -- it never runs, so no other gate sees this\n")
-        rc = 1
-sys.exit(rc)
-PYEOF
+    _yaml_work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-yaml.XXXXXX") || exit 2
+    for _yaml_file in .github/workflows/*.yml .github/workflows/*.yaml;do
+      [ -f "$_yaml_file" ] || continue
+      if ! sh "$SELF/policy/workflow/model.sh" read "$_yaml_file" --out "$_yaml_work/model";then
+        fail "$_yaml_file does not parse with the native workflow reader" "fix the reported syntax or add a tested reader adapter for unsupported syntax"
+      fi
+      rm -f "$_yaml_work/model"
+    done
+    rm -rf "$_yaml_work"
   fi
 fi
 

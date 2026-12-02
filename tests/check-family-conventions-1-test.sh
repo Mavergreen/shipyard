@@ -321,36 +321,21 @@ printf 'name: x\non: [push]\njobs:\n  a:\n   steps:\n  - bad indent\n' > "$work/
 if out="$(cd "$work/y2" && sh "$S" 2>&1)"; then echo "FAIL: malformed YAML should fail too, naming the file"; exit 1; fi
 printf '%s\n' "$out" | grep -q 'broken.yml' || { echo "FAIL should name the file: $out"; exit 1; }
 
-# spec: scripts/check-family-conventions.sh -- when PyYAML itself is missing, the gate must NAME the absent dependency rather than dump
-#       a ModuleNotFoundError traceback at a repo that is fully compliant. GitHub's macOS runner
-#       python3 ships without PyYAML, so this reported a bare "FAIL compliant repo should pass" on
-#       every CI run for a month, pointing at the repo instead of at the one `pip install` that
-#       fixes it.
+# spec: scripts/check-family-conventions.sh -- workflow syntax uses the native model;
+#       an unrelated broken Python YAML installation cannot disable that check.
 mkrepo "$work/y3"
 noyaml="$work/noyaml"; mkdir -p "$noyaml"
 printf 'raise ImportError("No module named yaml")\n' > "$noyaml/yaml.py"
-if out="$(cd "$work/y3" && PYTHONPATH="$noyaml" sh "$S" 2>&1)"; then
-  echo "FAIL missing PyYAML should fail (cannot-verify is not a pass)"; exit 1
+if ! out="$(cd "$work/y3" && PYTHONPATH="$noyaml" sh "$S" 2>&1)"; then
+  echo "FAIL native workflow parsing must not require PyYAML: $out"; exit 1
 fi
-printf '%s\n' "$out" | grep -qi 'PyYAML' || { echo "FAIL should name PyYAML: $out"; exit 1; }
-if printf '%s\n' "$out" | grep -qi 'Traceback'; then
-  echo "FAIL should not dump a traceback: $out"; exit 1
+# Deleting the trusted reader must fail closed rather than silently omit syntax checks.
+sc="$work/missing-reader";cp -R "$here/../scripts" "$sc"
+rm "$sc/policy/workflow/model.sh"
+if out="$(cd "$work/y3" && sh "$sc/check-family-conventions.sh" 2>&1)";then
+ echo "FAIL missing native reader must fail";exit 1
 fi
-
-# spec: 2026-10-03 -- with no python3 at all, the parse check was skipped and the gate passed.
-#       A PATH holding every command but python3 stands in for a 10.9 box without pkgsrc's.
-nopy="$work/nopy"; mkdir -p "$nopy"
-for d in $(printf '%s' "$PATH" | tr ':' ' '); do
-  for f in "$d"/*; do
-    case "${f##*/}" in python3*) continue ;; esac
-    if [ -x "$f" ] && [ ! -e "$nopy/${f##*/}" ]; then ln -s "$f" "$nopy/${f##*/}"; fi
-  done
-done
-PATH="$nopy" sh -c 'command -v python3' >/dev/null 2>&1 && { echo "FAIL the no-python3 PATH still finds python3"; exit 1; }
-if out="$(cd "$work/y3" && PATH="$nopy" sh "$S" 2>&1)"; then
-  echo "FAIL missing python3 should fail (cannot-verify is not a pass)"; exit 1
-fi
-printf '%s\n' "$out" | grep -q 'no python3' || { echo "FAIL should name python3: $out"; exit 1; }
+printf '%s\n' "$out" | grep -qi 'workflow.*reader' || { echo "FAIL missing reader diagnostic: $out";exit 1; }
 
 # spec: scripts/check-family-conventions.sh -- the 10.9-portability lint runs as part of this gate, so every consumer gets it from the
 #       @v1 they already pin. Asserted HERE and not only in shell-portability-test.sh because the
