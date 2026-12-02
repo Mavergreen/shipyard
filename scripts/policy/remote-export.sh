@@ -13,6 +13,7 @@ printf '%s\n' "$revision" | awk 'length($0)==40 && /^[0-9a-f]+$/ {ok=1} END{exit
 w=$(mktemp -d "${TMPDIR:-/tmp}/remote-export.XXXXXX");trap 'rm -rf "$w"' EXIT
 sh "$SELF/snapshot.sh" --root "$root" --out "$w/source" || exit 2
 sh "$SELF/../required-checks.sh" "$root" > "$w/checks" || exit 2
+sh "$SELF/workflow/model.sh" capabilities --root "$root" --snapshot "$w/source" --out "$w/capabilities" || exit 2
 # Check names remain declarations; evaluator blocks until producer trust is established.
 printf 'declared-contexts\n' > "$w/check-declaration"
 cat "$w/checks" >> "$w/check-declaration"
@@ -25,4 +26,6 @@ printf 'desired\tgithub-automerge\t%s\tgithub-automerge\ttrue\trepository\t%s\n'
 printf 'desired\tgithub-required-checks\t%s\tgithub-required-checks\t%s\trepository\t%s\n' "$repo" "$checks" "$revision"
 printf 'desired\tgithub-actions-policy\t%s\tgithub-actions-policy\tread-no-approve\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-topics\t%s\tgithub-topics\tvalid\trepository\t%s\n' "$repo" "$revision"
-printf 'end\t9\n'
+awk -F '\t' -v repo="$repo" -v revision="$revision" '$1=="requirement" {print "desired\t" $2 "\t" repo "\t" $2 "\t" $3 "\trepository\t" revision}' "$w/capabilities"
+extra=$(awk -F '\t' '$1=="requirement" {n++} END{print n+0}' "$w/capabilities")
+printf 'end\t%s\n' "$((9+extra))"
