@@ -28,6 +28,39 @@ function verify_gate_liveness(wf,instance,j,invoked,selected, step,passing) {
  gate_verdict("required-gate-liveness",case_name,instance "/" j,passing,"invoked workflow must execute its aggregate check")
 }
 
+function validate_graph_strategy(wf,j, base,i,path,field) {
+ base="$/jobs/" j "/strategy"
+ if(!((wf SUBSEP base) in kind))return
+ if(kind[wf,base]!="map" || !((wf SUBSEP base "/matrix") in kind))fail("strategy requires a supported matrix mapping")
+ if(scope!="job-conditions")fail("matrix tuple execution requires an explicit graph adapter")
+ if(call[wf,j]!="")fail("reusable matrix invocation requires tuple-specific input/result bindings")
+ for(i=0;i<node_count[wf];i++) {
+  path=nodes[wf,i];if(index(path,base "/")!=1)continue
+  field=substr(path,length(base)+2)
+  if(index(field,"/")==0 && field!~/^(matrix|fail-fast|max-parallel)$/)fail("unsupported strategy field")
+  if(kind[wf,path]=="scalar" && type[wf,path]=="string")inspect_field(value[wf,path],"^(github|needs|vars|inputs)$")
+ }
+}
+function graph_matrix_declaration(wf,instance,j,selected, base,i,path,field,id,n) {
+ base="$/jobs/" j "/strategy"
+ if(!((wf SUBSEP base) in kind))return
+ if(!selected) {print "matrix-skipped\t" enc(case_name) "\t" enc(instance "/" j) "\tcondition-before-expansion";return}
+ matrix_source_begin(base "/matrix")
+ for(i=0;i<node_count[wf];i++) {path=nodes[wf,i];matrix_source_add(kind[wf,path],path,type[wf,path],value[wf,path])}
+ if(!matrix_definition)fail("matrix source declaration unavailable")
+ matrix_expand(matrix_definition)
+ print "matrix-declaration\t" enc(case_name) "\t" enc(instance "/" j) "\t" matrix_tuple_count "\taggregate-outcome-facts-only"
+ for(n=0;n<matrix_tuple_count;n++)print "matrix-tuple\t" enc(case_name) "\t" enc(instance "/" j) "\t" n "\t" enc(json(matrix_tuple[n]))
+ for(n=0;n<2;n++) {
+  field=(n==0?"fail-fast":"max-parallel");path=base "/" field
+  if(!((wf SUBSEP path) in kind))continue
+  if(kind[wf,path]!="scalar")fail("strategy option must be a scalar or typed expression")
+  id=(type[wf,path]=="string" && index(value[wf,path],"${{")?matrix_source_value(value[wf,path]):make(type[wf,path],value[wf,path]))
+  if(field=="fail-fast" && types[id]!="boolean")fail("fail-fast must resolve to a boolean")
+  if(field=="max-parallel" && (types[id]!="number" || values[id]!~/^[1-9][0-9]*$/ || values[id]+0>256))fail("max-parallel exceeds the supported positive integer bound")
+  print "matrix-option\t" enc(case_name) "\t" enc(instance "/" j) "\t" field "\t" types[id] "\t" enc(values[id])
+ }
+}
 function clone_object(object, id,i,key) {id=make("map","");for(i=0;i<sizes[object];i++) {key=order[object,i];put(id,labels[object,key],members[object,key])};return id}
 function unknown_outputs() {unknown=make("map","");unavailable[unknown]="failed/cancelled output requires an explicit producer/status contract";return unknown}
 function inspect_field(text,allowed, start,part,j,r,key) {
@@ -183,6 +216,7 @@ function run_frame(wf,instance,invoked,input_object,depth, base_context,context,
   text=condition_text(wf,"$/jobs/" j "/if");explicit_status=inspect_condition(text)
   selected=0
   if(invoked && (explicit_status || (all_success && !truth(cancelled_fact))))selected=truth(evaluate_expression(text))
+  graph_matrix_declaration(wf,instance,j,selected)
   declared=values[required_member(outcomes,instance "/" j,"string")];state=(selected?declared:"skipped")
   target=call[wf,j]
   if(target!="") {
@@ -268,7 +302,8 @@ END {
   if(!job_count[wf])fail("workflow has no jobs")
   for(i=0;i<job_count[wf];i++) {
    j=jobs[wf,i];path="$/jobs/" j
-   if((wf SUBSEP path "/strategy") in kind || (wf SUBSEP path "/continue-on-error") in kind)fail("matrix/job continuation requires an explicit graph adapter")
+   if((wf SUBSEP path "/continue-on-error") in kind)fail("job continuation requires an explicit graph adapter")
+   validate_graph_strategy(wf,j)
    inspect_condition(condition_text(wf,path "/if"));validate_output_map(wf,path "/outputs")
    target=call[wf,j]
    if(target!="")for(k=0;k<node_count[wf];k++)if(index(nodes[wf,k],path "/with/")==1)inspect_field(value[wf,nodes[wf,k]],"^(github|needs|vars|inputs)$")
