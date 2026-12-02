@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: release-version.sh --product SHORT [--root DIR] [--ref REV] [--mode auto|local] [--previous] [--no-derive]
+#   usage: release-version.sh --product SHORT [--root DIR] [--ref REV] [--mode auto|local] [--previous] [--no-derive] [--metadata-out NEW_FILE]
 #          Prints the release tag the product's declared versioning scheme gives for REV (default
 #          HEAD) in the repo at DIR (default .), and on stderr one line "release-version: <tag>: <why>".
 #            port              <upstream>-mavericks.N from the declared upstream file (else
@@ -16,6 +16,8 @@
 #                              semver tag merged into REV (none: v0.0.0); no kind is the patch step.
 #          --no-derive reads an already prepared upstream file and never runs product derivation scripts.
 #          A missing prepared upstream file exits 1 with no version output.
+#          --metadata-out writes a new typed sidecar from this same calculation; stdout stays the version.
+#          The release decision is version.sh RELEASE for ports, not-applicable for other schemes.
 #          --previous prints instead the newest tag of the scheme's shape merged into REV, excluding
 #          the derived tag (semver excludes none), or nothing. A tag's shape is versioning.sh --shape's:
 #          port *-mavericks.N; self-upstream-date YYYYMMDD.N; date-semver v0.0.YYYYMMDD.N; counter
@@ -29,9 +31,9 @@ set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib.sh"          # numeric(), ver_cmp(), comparison_key()
 
-usage() { echo "usage: release-version.sh --product SHORT [--root DIR] [--ref REV] [--mode auto|local] [--previous] [--no-derive]" >&2; exit 2; }
+usage() { echo "usage: release-version.sh --product SHORT [--root DIR] [--ref REV] [--mode auto|local] [--previous] [--no-derive] [--metadata-out NEW_FILE]" >&2; exit 2; }
 
-ROOT="."; REF="HEAD"; MODE="auto"; PRODUCT=""; PREVIOUS=no; DERIVE=yes
+ROOT="."; REF="HEAD"; MODE="auto"; PRODUCT=""; PREVIOUS=no; DERIVE=yes; METADATA=; release_decision=not-applicable
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) [ $# -ge 2 ] || usage; ROOT="${2%/}"; shift 2 ;;
@@ -40,10 +42,18 @@ while [ $# -gt 0 ]; do
     --product) [ $# -ge 2 ] || usage; PRODUCT="$2"; shift 2 ;;
     --previous) PREVIOUS=yes; shift ;;
     --no-derive) DERIVE=no; shift ;;
+    --metadata-out) [ $# -ge 2 ] && [ -n "$2" ] || usage; METADATA=$2; shift 2 ;;
     *) echo "release-version: unknown option $1" >&2; usage ;;
   esac
 done
 [ -n "$PRODUCT" ] || usage
+if [ -n "$METADATA" ]; then
+  [ "$PREVIOUS" = no ] || usage
+  [ ! -e "$METADATA" ] && [ ! -L "$METADATA" ] || { echo 'release-version: metadata output already exists' >&2;exit 2; }
+  case "$METADATA" in /*);;*)METADATA=$PWD/$METADATA;;esac
+  metadata_parent=$(CDPATH='' cd "$(dirname "$METADATA")" && pwd -P) || exit 2
+  METADATA=$metadata_parent/$(basename "$METADATA")
+fi
 case "$MODE" in auto|local) : ;; *) echo "release-version: --mode must be auto or local" >&2; usage ;; esac
 
 git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || {
@@ -72,7 +82,8 @@ newest_tag() {   # $1 = file of tags, $2 = a tag to skip; prints the newest by l
 }
 
 _tmp="${TMPDIR:-/tmp}"
-work="$(mktemp -d "${_tmp%/}/release-version.XXXXXX")"; trap 'rm -rf "$work"' EXIT
+work="$(mktemp -d "${_tmp%/}/release-version.XXXXXX")"; pending_meta=
+trap 'rc=$?;rm -rf "$work";[ -z "$pending_meta" ] || rm -f "$pending_meta";exit "$rc"' EXIT
 
 sh "$SELF/versioning.sh" --root "$ROOT" --product "$PRODUCT" > "$work/decl" || exit 1
 scheme="$(cut -f1 "$work/decl")"
@@ -112,6 +123,10 @@ case "$scheme" in
     ( unset MAVERICKS_TAGS; MAVERICKS_ROOT="$ROOT_ABS" MAVERICKS_UPSTREAM_FILE="$ROOT_ABS/$upfile" sh "$SELF/version.sh" "$MODE" ) > "$work/v" || exit 1
     tag="$(sed -n 's/^FULL=//p' "$work/v")"
     [ -n "$tag" ] || { echo "release-version: $PRODUCT: version.sh printed no FULL= line" >&2; exit 1; }
+    if [ -n "$METADATA" ]; then
+      release_decision=$(sed -n 's/^RELEASE=//p' "$work/v")
+      case "$release_decision" in yes|no);;*)echo 'release-version: version.sh did not return one valid RELEASE decision' >&2;exit 1;;esac
+    fi
     case "$MODE" in
       auto) if [ "${tag##*.}" = 1 ] && [ -z "$(git -C "$ROOT" tag --list "$tag")" ]; then why="upstream $up has no -mavericks tag yet"; else why="upstream $up, current $tag"; fi ;;
       local) why="upstream $up, one past the newest -mavericks tag" ;;
@@ -195,5 +210,27 @@ if [ "$PREVIOUS" = yes ]; then
   exit 0
 fi
 
+# spec: tests/release-version-test.sh -- publish metadata only after successful resolution; do not derive a second version or infer RELEASE from a tag name.
+if [ -n "$METADATA" ]; then
+  printf 'schema\tshipyard-policy/v1\n' > "$work/metadata"
+  metadata_identity() {
+    printf 'identity\t%s\t' "$1" >> "$work/metadata"
+    printf '%s' "$2" | sh "$SELF/policy/format.sh" encode >> "$work/metadata"
+    printf '\n' >> "$work/metadata"
+  }
+  metadata_identity scope release-version-result
+  metadata_identity scheme "$scheme"
+  metadata_identity mode "$MODE"
+  metadata_identity version "$tag"
+  metadata_identity release "$release_decision"
+  printf 'end\t5\n' >> "$work/metadata"
+  sh "$SELF/policy/format.sh" validate "$work/metadata" || exit 2
+  pending_meta=$(mktemp "$METADATA.pending.XXXXXX") || exit 2
+  cp "$work/metadata" "$pending_meta" || exit 2
+  [ ! -e "$METADATA" ] && [ ! -L "$METADATA" ] || exit 2
+  ln "$pending_meta" "$METADATA" || exit 2
+  rm -f "$pending_meta"
+  pending_meta=
+fi
 echo "release-version: $tag: $why" >&2
 printf '%s\n' "$tag"
