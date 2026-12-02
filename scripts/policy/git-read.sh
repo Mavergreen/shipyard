@@ -1,0 +1,38 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/policy-git-boundary-test.sh -- source observation disables repository hooks and external conversion programs before reading the index/worktree.
+set -eu
+LC_ALL=C;export LC_ALL
+[ $# -ge 2 ] && [ -d "$1" ] || exit 2
+reader=$(command -v git) || exit 2
+case "$reader" in /*);;*)echo 'policy-git: Git must resolve to an absolute trusted tool path' >&2;exit 2;;esac
+root=$1;shift;command=$1;shift
+case "$command" in ls-files|check-ignore|rev-parse|ls-tree|status);;diff|show)set -- --no-ext-diff --no-textconv "$@";;*)echo 'policy-git: unsupported read operation' >&2;exit 2;;esac
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
+cd "$root"
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-git.XXXXXX");trap 'rm -rf "$w"' EXIT
+rc=0
+# Config enumeration reads only names; never print or evaluate configured command values.
+"$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null config --null --get-regexp '^filter\..*\.(clean|smudge|process|required)$' > "$w/config" || rc=$?
+case "$rc" in 0|1);;*)exit 2;;esac
+# Git's long-established --null protocol separates name/value with newline and
+# records with NUL. Extract only names, so multiline values never become code.
+od -An -v -tu1 < "$w/config" > "$w/bytes"
+awk '
+ BEGIN {reading_key=1}
+ {for(i=1;i<=NF;i++) {
+   b=$i+0
+   if(b==0) {if(reading_key || key=="")bad=1;else print key;key="";reading_key=1;active=0}
+   else {active=1;if(reading_key) {if(b==10)reading_key=0;else key=key sprintf("%c",b)}}
+ }}
+ END {if(active)bad=1;exit bad?2:0}
+' "$w/bytes" > "$w/keys" || exit 2
+set -- "$command" "$@"
+while IFS= read -r key;do
+ printf '%s\n' "$key" | awk '/^filter\.[A-Za-z0-9_.-]+\.(clean|smudge|process|required)$/ {ok=1} END {exit !ok}' || { echo 'policy-git: unsupported filter configuration name' >&2;exit 2; }
+ case "$key" in *.required)value=false;;*)value=;;esac
+ set -- -c "$key=$value" "$@"
+done < "$w/keys"
+# check-ignore accepts literal filesystem names, not Git pathspec magic.
+case "$command" in check-ignore);;*)set -- --literal-pathspecs "$@";;esac
+"$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false "$@"
