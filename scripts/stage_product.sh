@@ -190,7 +190,22 @@ sh "$SELF/render-manifest.sh" "$@"
   if [ -n "$REQ$REQH" ]; then
     printf '_reqs_missing=0\n'
     # platform: inline the comparator: a product's preinstall runs before the base component's postinstall.
-    case "$REQ$REQH" in *'>='*) cat "$SELF/lib/vercmp.sh"; printf '\n' ;; esac
+    case "$REQ$REQH" in
+      *'>='*)
+        cat "$SELF/lib/vercmp.sh"
+        cat <<'READER'
+
+installed_version() {
+  _pb="${MAVERGREEN_PLISTBUDDY:-/usr/libexec/PlistBuddy}"
+  if [ -x "$_pb" ]; then
+    "$_pb" -c 'Print :version' "$1"
+  else
+    "${STEVEDORE:-stevedore}" plist get "$1" version
+  fi
+}
+READER
+        ;;
+    esac
     if [ -n "$REQH" ]; then cat "$SELF/lib/host-arch.sh"; printf '\n'; fi
     emit_require() {
       _rs="${1%%>=*}"
@@ -204,7 +219,7 @@ sh "$SELF/render-manifest.sh" "$@"
         *'>='*)
           _rmin="${1#*>=}"
           printf 'else\n'
-          printf '  _req_v="$(/usr/libexec/PlistBuddy -c '"'"'Print :version'"'"' "$ROOT/usr/local/mavergreen/%s/mavergreen.plist" 2>/dev/null | sed -n 1p)"\n' "$_rs"
+          printf '  _req_v="$(installed_version "$ROOT/usr/local/mavergreen/%s/mavergreen.plist" 2>/dev/null | sed -n 1p)"\n' "$_rs"
           printf "  _req_rc=0; _req_c=\"\$(mavergreen_vercmp \"\$_req_v\" '%s')\" || _req_rc=\$?\n" "$(shq "$_rmin")"
           printf '  if [ "$_req_rc" -ne 0 ]; then\n'
           printf "    printf '%%s%%s%%s\\\\n' '%s' \"\${_req_v:-none}\" '%s' >&2\n" \
