@@ -1,0 +1,169 @@
+# platform: host-agnostic
+# spec: tests/policy-workflow-expressions-test.sh -- evaluate typed workflow expressions without executing producer or product code.
+BEGIN {FS="\t";for(byte=1;byte<=255;byte++)ordinal[sprintf("%c",byte)]=byte}
+function fail(message) {failed=1;print "workflow-expression: " message > "/dev/stderr";exit 2}
+function decode(s) {gsub(/%09/,"\t",s);gsub(/%0A/,"\n",s);gsub(/%0D/,"\r",s);gsub(/%25/,"%",s);return s}
+function enc(s) {gsub(/%/,"%25",s);gsub(/\t/,"%09",s);gsub(/\n/,"%0A",s);gsub(/\r/,"%0D",s);return s}
+function pointer_decode(s) {gsub(/~1/,"/",s);gsub(/~0/,"~",s);return s}
+function make(t,v, id) {id=++serial;types[id]=t;values[id]=v;return id}
+function put(object,key,value,canonical) {
+ canonical=fold(key)
+ if(!((object SUBSEP canonical) in members))order[object,sizes[object]++]=canonical
+ members[object,canonical]=value;labels[object,canonical]=key
+}
+function truth(id) {return !(types[id]=="null" || (types[id]=="boolean" && values[id]=="false") || (types[id]=="number" && values[id]+0==0) || (types[id]=="string" && values[id]==""))}
+function string(id) {
+ if(types[id]=="null")return ""
+ if(types[id]=="map" || types[id]=="list")fail("object/array cannot be implicitly converted to a string")
+ if(types[id]=="number")return sprintf("%.15g",values[id]+0)
+ return values[id]
+}
+function fold(s) {if(s ~ /[\200-\377]/)fail("non-ASCII case comparison requires a registered adapter");return tolower(s)}
+function numeric(id, s,base,i,d,n) {
+ if(types[id]=="null")return 0
+ if(types[id]=="boolean")return values[id]=="true"?1:0
+ if(types[id]=="number")return values[id]+0
+ if(types[id]!="string") {nan=1;return 0}
+ s=values[id];sub(/^[ \t\r\n]+/,"",s);sub(/[ \t\r\n]+$/,"",s);if(s=="")return 0
+ if(s ~ /^0x[0-9a-fA-F]+$/ || s ~ /^0o[0-7]+$/) {
+  base=(substr(s,2,1)=="x"?16:8);n=0
+  for(i=3;i<=length(s);i++) {d=index("0123456789abcdef",tolower(substr(s,i,1)))-1;n=n*base+d;if(n>4294967295) {nan=1;return 0}}
+  return n>=2147483648?n-4294967296:n
+ }
+ if(s!~/^[+-]?(([0-9]+([.][0-9]*)?)|([.][0-9]+))([eE][+-]?[0-9]+)?$/) {nan=1;return 0}
+ return s+0
+}
+function equal(a,b, x,y) {
+ if(types[a]==types[b]) {
+  if(types[a]=="map" || types[a]=="list")return a==b
+  if(types[a]=="string")return fold(values[a])==fold(values[b])
+  if(types[a]=="number")return values[a]+0==values[b]+0
+  return values[a]==values[b]
+ }
+ nan=0;x=numeric(a);y=numeric(b);return !nan && x==y
+}
+function boolean(value) {return make("boolean",value?"true":"false")}
+function lookup(id,key, out,i,child,n) {
+ if(types[id]=="projection") {
+  out=make("projection","");n=0
+  for(i=0;i<sizes[id];i++) {
+   child=members[id,i]
+   if(types[child]=="map" || types[child]=="list")if((child SUBSEP fold(key)) in members)members[out,n++]=members[child,fold(key)]
+  }
+  sizes[out]=n;return out
+ }
+ if(types[id]!~/^(map|list)$/)fail("property access requires a supplied object")
+ if((id SUBSEP fold(key)) in members)return members[id,fold(key)]
+ return make("string","")
+}
+function project(id, out,i) {
+ if(types[id]!~/^(map|list|projection)$/)fail("wildcard projection requires an object/array")
+ out=make("projection","")
+ for(i=0;i<sizes[id];i++)members[out,i]=members[id,types[id]=="projection"?i:order[id,i]]
+ sizes[out]=sizes[id];return out
+}
+function quote_json(s, out,i,c,n) {
+ out="\"";for(i=1;i<=length(s);i++) {c=substr(s,i,1);n=ordinal[c];if(c=="\"" || c=="\\")out=out "\\" c;else if(c=="\n")out=out "\\n";else if(c=="\r")out=out "\\r";else if(c=="\t")out=out "\\t";else if(n<32)fail("unsupported JSON control");else out=out c};return out "\""
+}
+function json(id, depth,out,i,key,indent,childindent) {
+ if(types[id]=="string")return quote_json(values[id])
+ if(types[id] ~ /^(number|boolean|null)$/)return values[id]
+ indent="";for(i=0;i<depth;i++)indent=indent "  ";childindent=indent "  "
+ out=(types[id]=="map"?"{":"[")
+ for(i=0;i<sizes[id];i++) {key=(types[id]=="projection"?i:order[id,i]);if(i)out=out ",";out=out "\n" childindent;if(types[id]=="map")out=out quote_json(labels[id,key]) ": ";out=out json(members[id,key],depth+1)}
+ if(sizes[id])out=out "\n" indent
+ return out (types[id]=="map"?"}":"]")
+}
+function token( c,start,n,s) {
+ while(position<=length(expression) && substr(expression,position,1) ~ /[ \r\n\t]/)position++
+ c=substr(expression,position,1);lexeme="";lexvalue=""
+ if(c=="") {lexeme="end";return}
+ if(c=="\047") {
+  position++;s=""
+  while(position<=length(expression)) {c=substr(expression,position++,1);if(c=="\047") {if(substr(expression,position,1)=="\047") {s=s c;position++;continue};lexeme="literal";lexvalue=make("string",s);return};s=s c}
+  fail("unterminated single-quoted string")
+ }
+ if(match(substr(expression,position),/^-?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?/)) {
+  n=RLENGTH;s=substr(expression,position,n);position+=n;lexeme="literal";lexvalue=make("number",s);return
+ }
+ if(match(substr(expression,position),/^[A-Za-z_][A-Za-z_0-9-]*/)) {
+  n=RLENGTH;s=substr(expression,position,n);position+=n
+  if(s=="true" || s=="false") {lexeme="literal";lexvalue=make("boolean",s)}else if(s=="null") {lexeme="literal";lexvalue=make("null","null")}else {lexeme="identifier";lexvalue=s};return
+ }
+ s=substr(expression,position,2)
+ if(s ~ /^(==|!=|&&|\|\||<=|>=)$/) {lexeme=s;position+=2;return}
+ if(c ~ /^[!().,\[\]*<>]$/) {lexeme=c;position++;return}
+ fail("unsupported expression token at byte " position)
+}
+function require(want) {if(lexeme!=want)fail("expected " want ", found " lexeme);token()}
+function primary(depth, id,name,key,call_id,count) {
+ if(depth>128)fail("expression nesting exceeds limit")
+ if(lexeme=="literal") {id=lexvalue;token()}
+ else if(lexeme=="(") {token();id=logical_or(depth+1);require(")")}
+ else if(lexeme=="identifier") {
+  name=lexvalue;token()
+  if(lexeme=="(") {
+   token();call_id=++calls;count=0
+   if(lexeme!=")")while(1) {args[call_id,count++]=logical_or(depth+1);if(lexeme!=",")break;token()}
+   require(")");id=invoke(name,call_id,count)
+  } else {
+   if(!(root SUBSEP fold(name) in members))fail("context producer is unavailable: " name)
+   id=members[root,fold(name)]
+  }
+ } else fail("expected expression value")
+ while(lexeme=="." || lexeme=="[") {
+  if(lexeme==".") {token();if(lexeme=="*") {id=project(id);token();continue};if(lexeme!="identifier")fail("expected property name");key=lexvalue;token()}
+  else {token();if(lexeme=="*") {id=project(id);token();require("]");continue};key=string(logical_or(depth+1));require("]")}
+  id=lookup(id,key)
+ }
+ return id
+}
+function unary(depth, id) {if(lexeme=="!") {token();id=unary(depth+1);return boolean(!truth(id))};return primary(depth+1)}
+function relational(depth, a,b,op,x,y,result) {
+ a=unary(depth+1)
+ while(lexeme ~ /^(<|>|<=|>=)$/) {
+  op=lexeme;token();b=unary(depth+1)
+  if(types[a]=="string" && types[b]=="string") {x=fold(values[a]);y=fold(values[b]);nan=0}
+  else {nan=0;x=numeric(a);y=numeric(b)}
+  result=!nan && (op=="<"?x<y:op==">"?x>y:op=="<="?x<=y:x>=y);a=boolean(result)
+ }
+ return a
+}
+function equality(depth, a,b,op) {a=relational(depth+1);while(lexeme=="==" || lexeme=="!=") {op=lexeme;token();b=relational(depth+1);a=boolean(op=="=="?equal(a,b):!equal(a,b))};return a}
+function logical_and(depth, a,b) {a=equality(depth+1);while(lexeme=="&&") {token();b=equality(depth+1);if(truth(a))a=b};return a}
+function logical_or(depth, a,b) {a=logical_and(depth+1);while(lexeme=="||") {token();b=logical_and(depth+1);if(!truth(a))a=b};return a}
+function invoke(name,call_id,count, a,b,s,out,i,c,j,key,id,result) {
+ name=tolower(name);a=args[call_id,0];b=args[call_id,1]
+ if(name ~ /^(always|success|failure|cancelled)$/) {
+  if(count)fail("status function takes no arguments");has_status=1
+  if(name=="always")return boolean(1)
+  if(!(root SUBSEP "status" in members))fail("status producer is unavailable")
+  id=lookup(members[root,"status"],name);if(types[id]!="boolean")fail("status fact must be boolean");return id
+ }
+ if(name ~ /^(startswith|endswith|contains)$/) {
+  if(count!=2)fail(name " requires two arguments")
+  if(name=="contains" && types[a] ~ /^(list|projection)$/) {for(i=0;i<sizes[a];i++)if(equal(members[a,i],b))return boolean(1);return boolean(0)}
+  s=fold(string(a));out=fold(string(b))
+  return boolean(name=="startswith"?index(s,out)==1:name=="endswith"?substr(s,length(s)-length(out)+1)==out:index(s,out)>0)
+ }
+ if(name=="join") {
+  if(count<1 || count>2)fail("join requires one or two arguments")
+  if(types[a]!~/^(list|projection)$/)return make("string",string(a))
+  s=(count==2?string(b):",");out=""
+  for(i=0;i<sizes[a];i++)out=out (i?s:"") string(members[a,i])
+  return make("string",out)
+ }
+ if(name=="format") {
+  if(count<1)fail("format requires a template");s=string(a);out=""
+  for(i=1;i<=length(s);i++) {
+   c=substr(s,i,1)
+   if((c=="{" || c=="}") && substr(s,i+1,1)==c) {out=out c;i++;continue}
+   if(c=="{") {j=index(substr(s,i+1),"}");if(!j)fail("unclosed format placeholder");key=substr(s,i+1,j-1);if(key!~/^(0|[1-9][0-9]*)$/ || key+1>=count)fail("invalid format argument");out=out string(args[call_id,key+1]);i+=j}
+   else if(c=="}")fail("unescaped format brace");else out=out c
+  }
+  return make("string",out)
+ }
+ if(name=="tojson") {if(count!=1)fail("toJSON requires one argument");return make("string",json(a))}
+ if(name=="hashfiles")fail("hashFiles requires an explicit trusted producer contract")
+ fail("unknown or unsupported expression function: " name)
+}
