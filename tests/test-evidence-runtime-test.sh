@@ -17,6 +17,7 @@ PROGRAM
 printf '#!/bin/sh\n# platform: host-agnostic\n"$SHIPYARD_TEST_INPUT"\n' > "$r/tests/native.sh"
 printf 'native\tcompiled native behavior succeeds\tartifact,native-target\tartifact:program\ttests/native.sh\t-\n' > "$r/test-plan.tsv"
 host=$(uname -s)/$(uname -m);minimum=-
+# platform: guarded macOS-only call -- Darwin host branch
 case "$host" in */aarch64)host=Linux/arm64;;Darwin/*)minimum=$(sw_vers -productVersion);;esac
 printf 'target\t%s\t%s\n' "$host" "$minimum" > "$r/test-target.tsv"
 git -C "$r" add .
