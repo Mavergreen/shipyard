@@ -20,7 +20,7 @@ while IFS="$(printf '\t')" read -r repo rev path sha fixture model_sha;do
  [ "$actual" = "$model_sha" ] || { echo "FAIL: changed semantic model $fixture";exit 1; }
  rm "$w/model";count=$((count+1))
 done < "$corpus/index.tsv"
-(cd "$corpus" && find . ! -type d -print) > "$w/found"
+(cd "$corpus" && find . ! -type d -print) > "$w/found" || exit 1
 awk '{sub(/^[.]\//, "");print}' "$w/found" | LC_ALL=C sort > "$w/actual"
 LC_ALL=C sort "$w/expected" > "$w/expected-sorted"
 [ "$count" -gt 0 ] && cmp -s "$w/expected-sorted" "$w/actual" || { echo 'FAIL: incomplete workflow corpus';exit 1; }
