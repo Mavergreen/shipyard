@@ -8,7 +8,7 @@ LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 dir=${1:-.}
 w=$(mktemp -d "${TMPDIR:-/tmp}/required-checks.XXXXXX");trap 'rm -rf "$w"' EXIT
- git -c core.quotePath=false -C "$dir" ls-files -- .github/workflows > "$w/files" || { echo "required-checks: cannot list $dir workflows" >&2;exit 2; }
+ sh "$SELF/policy/git-read.sh" "$dir" ls-files -- .github/workflows > "$w/files" || { echo "required-checks: cannot list $dir workflows" >&2;exit 2; }
 dir=$(CDPATH='' cd "$dir" && pwd -P) || exit 2
 : > "$w/checks";status=0
 while IFS= read -r path;do

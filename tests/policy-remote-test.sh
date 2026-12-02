@@ -1,0 +1,78 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy/remote.sh -- wrong metadata is drift, unreadable metadata is blocked, and secret metadata never becomes runtime validity or key generation.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-remote.XXXXXX");trap 'rm -rf "$w"' EXIT
+S=$here/scripts/policy/remote.sh
+version=$(sh "$S" version)
+revision=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+source=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+input() {
+ rule=$1;cap=$2;desired=$3;status=$4;value=$5
+ { printf 'schema\tshipyard-remote/v1\nidentity\tkind\tobservations\nidentity\tpolicy-version\t%s\nidentity\trepository\tMavergreen/demo\nidentity\tsource-revision\t%s\nidentity\tsource-sha256\t%s\n' "$version" "$revision" "$source"
+ printf 'desired\t%s\tMavergreen/demo\t%s\t%s\trepository\t%s\n' "$rule" "$cap" "$desired" "$revision"
+ printf 'observation\t%s\tMavergreen/demo\toperator\t%s\t%s\trepos/Mavergreen/demo\t2026-12-02T00:00:00Z\nend\t7\n' "$rule" "$status" "$value"; } > "$w/input"
+}
+run() {
+ want=$1;rc=0
+ sh "$S" evaluate < "$w/input" > "$w/report" 2> "$w/error" || rc=$?
+ [ "$rc" = "$want" ] || { echo "FAIL: remote exit $rc expected $want";cat "$w/error";cat "$w/report";exit 1; }
+}
+input github-automerge github-automerge true observed false
+run 1
+awk -F '\t' '$1=="result" && $3=="fail" {drift=1} $1=="intent" && $4=="api" && $5=="set-repository-automerge" {intent=1} $1=="end" {end=1} END {exit !(drift && intent && end)}' "$w/report"
+input github-actions-policy github-actions-policy read-no-approve observed write-approve
+run 1
+awk -F '\t' '$1=="intent" && $5=="set-actions-policy" {ok=1} END{exit !ok}' "$w/report"
+input github-actions-policy github-actions-policy read-no-approve observed read-no-approve
+run 0
+input github-secret-eligibility github-secret-eligibility organization missing -
+run 1
+awk -F '\t' '$1=="intent" && $4=="interaction" && $5=="request-existing-signing-key" {ok=1} $1=="intent" && $5~/create|generate|rotate/ {bad=1} END {exit !(ok && !bad)}' "$w/report"
+input github-secret-eligibility github-secret-eligibility organization observed '{"name":"SPARKLE_PRIVATE_KEY","visibility":"selected","repository_id":123,"repository_private":false,"selected_repository":true,"repository_shadow":false}'
+run 0
+input github-secret-eligibility github-secret-eligibility organization observed '{"name":"SPARKLE_PRIVATE_KEY","visibility":"selected","repository_id":123,"repository_private":false,"selected_repository":false,"repository_shadow":false}'
+run 1
+awk -F '\t' '$1=="intent" && $5=="grant-secret-repository" {ok=1} END{exit !ok}' "$w/report"
+input github-secret-eligibility github-secret-eligibility organization observed '{"name":"SPARKLE_PRIVATE_KEY","visibility":"selected","repository_id":123,"repository_private":false,"selected_repository":true,"repository_shadow":true}'
+run 1
+[ "$(awk -F '\t' '$1=="intent" {n++} END{print n+0}' "$w/report")" = 0 ] || { echo 'FAIL: shadowed key generated replacement action';exit 1; }
+input github-automerge github-automerge true unsupported-token -
+run 2
+if grep '^intent' "$w/report" >/dev/null;then echo 'FAIL: unsupported token produced mutation';exit 1;fi
+input github-secret-eligibility github-secret-runtime valid observed configured
+run 2
+awk -F '\t' '$1=="result" && $3=="blocked" {ok=1} END {exit !ok}' "$w/report"
+input github-automerge unknown-capability true observed true
+run 2
+sed '$d' "$w/input" > "$w/partial";cp "$w/partial" "$w/input"
+run 2
+[ ! -s "$w/report" ] || { echo 'FAIL: truncated input published evaluation';exit 1; }
+printf 'schema\tunknown/v99\nend\t0\n' > "$w/input"
+run 2
+[ ! -s "$w/report" ] || exit 1
+# Invalid UTF-8 cannot cross the same protocol that Fleet validates strictly.
+invalid=$(printf '\377')
+input github-automerge github-automerge true observed "$invalid"
+run 2
+[ ! -s "$w/report" ] || { echo 'FAIL: invalid UTF-8 published evaluation';exit 1; }
+# Topic vocabulary and advisory behavior belong to the existing shared helper.
+input github-topics github-topics valid observed '["mavergreen","mavericks","macos","osx","retrocomputing","cli"]'
+run 0
+# Export observes a real checkout and binds the complete source snapshot.
+. "$here/tests/lib/policy_fixture.sh"
+policy_fixture "$w/product";r=$w/product
+mkdir -p "$r/.github/workflows"
+printf 'on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
+git -C "$r" add .;git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
+rev=$(git -C "$r" rev-parse HEAD)
+sh "$S" export --root "$r" --repo Mavergreen/demo --revision "$rev" > "$w/desired"
+awk -F '\t' '$1=="identity" && $2=="kind" && $3=="desired" {kind=1} $1=="desired" && $4=="github-required-checks" {checks=1} $1=="end" {complete=1} END{exit !(kind && checks && complete)}' "$w/desired"
+rc=0;sh "$S" export --root "$r" --repo Mavergreen/demo --revision "$revision" > "$w/wrong" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/wrong" ] || { echo 'FAIL: wrong source revision exported';exit 1; }
+
+# The remote reader query consumes workflow bytes as data and shares trigger semantics.
+printf 'on:\n  push:\n    branches-ignore: [main]\njobs: {}\n' | sh "$S" workflow-applicable --event push --ref refs/heads/main --default-ref refs/heads/main > "$w/applicable"
+awk -F '\t' '$1=="applicable" && $2=="no" {ok=1} END{exit !ok}' "$w/applicable"
+printf 'PASS: policy-remote\n'
