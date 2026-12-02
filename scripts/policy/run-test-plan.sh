@@ -29,7 +29,8 @@ evidence_context || exit 2
 awk -F '\t' '$1=="observation" && $3=="selected" {if($5!~/^(portable-files|artifact|prepared-source|native-target)(,(portable-files|artifact|prepared-source|native-target))*$/ || $7!~/^(fixture|artifact|source):/ || ($2!~/^ctest:/ && $8!~/[.](sh|bats|bash)$/))bad=1;print} END{exit bad ? 2 : 0}' "$evidence_plan" > "$evidence_work/selected" || { evidence_fail 'selected observation requires an unregistered execution adapter';exit 2; }
 if [ -n "$evidence_ctest_json" ];then
  [ -d "$evidence_ctest_dir" ] && [ -f "$evidence_ctest_dir/CMakeCache.txt" ] || exit 2
- evidence_ctest_dir=$(CDPATH='' cd "$evidence_ctest_dir" && pwd -P)
+ # spec: tests/test-evidence-ctest-deferred-test.sh -- native CTest JSON binds its declared directory spelling, including default working directories.
+ case "$evidence_ctest_dir" in /*);;*)evidence_ctest_dir=$PWD/$evidence_ctest_dir;;esac
  cache_root=$(awk '/^CMAKE_HOME_DIRECTORY:INTERNAL=/ {n++;print substr($0,index($0,"=")+1)} END{if(n!=1)exit 2}' "$evidence_ctest_dir/CMakeCache.txt") || exit 2
  cache_root=$(CDPATH='' cd "$cache_root" && pwd -P) || exit 2
  [ "$cache_root" = "$evidence_root" ] || { evidence_fail 'configured CTest belongs to another source root';exit 2; }

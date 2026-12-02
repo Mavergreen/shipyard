@@ -8,8 +8,8 @@ ordinal=${suite#ctest:};ordinal=${ordinal%%:*}
 case "$ordinal" in ''|*[!0-9]*)exit 2;;esac
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/ctest-contract.XXXXXX");trap 'rm -rf "$w"' EXIT
-awk -F '\t' '
- $1=="scalar" && $2~/^[$]\/tests\/[0-9]+\/properties\/[0-9]+\/name$/ {
+awk -F '\t' -v ordinal="$ordinal" '
+ $1=="scalar" && index($2,"$/tests/" ordinal "/properties/")==1 && $2~/^[$]\/tests\/[0-9]+\/properties\/[0-9]+\/name$/ {
   if($3!="string" || $4!~/^(WORKING_DIRECTORY|SKIP_RETURN_CODE|SKIP_REGULAR_EXPRESSION|PASS_REGULAR_EXPRESSION|FAIL_REGULAR_EXPRESSION|WILL_FAIL|TIMEOUT|COST|PROCESSORS|LABELS|DISABLED)$/)bad=1
  } END{exit bad ? 2 : 0}
 ' "$model" || { echo 'test-evidence: CTest execution property requires a registered adapter' >&2;exit 2; }
