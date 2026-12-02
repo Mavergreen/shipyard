@@ -5,10 +5,10 @@ set -eu
 case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
 SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
 evidence_scripts=$(CDPATH='' cd "$SELF/.." && pwd -P)
-evidence_root=;evidence_plan=;evidence_dir=;evidence_artifacts=;evidence_dist=;evidence_ctest_json=;evidence_ctest_dir=
+evidence_root=;evidence_plan=;evidence_dir=;evidence_artifacts=;evidence_dist=;evidence_ctest_json=;evidence_ctest_dir=;evidence_prepared=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)evidence_root=$2;;--plan)evidence_plan=$2;;--evidence)evidence_dir=$2;;--artifacts)evidence_artifacts=$2;;--dist)evidence_dist=$2;;--ctest-json)evidence_ctest_json=$2;;--ctest-dir)evidence_ctest_dir=$2;;*)exit 2;;esac
+ case "$1" in --prepared)evidence_prepared=$2;;--root)evidence_root=$2;;--plan)evidence_plan=$2;;--evidence)evidence_dir=$2;;--artifacts)evidence_artifacts=$2;;--dist)evidence_dist=$2;;--ctest-json)evidence_ctest_json=$2;;--ctest-dir)evidence_ctest_dir=$2;;*)exit 2;;esac
  shift 2
 done
 [ -d "$evidence_root" ] && [ -f "$evidence_plan" ] && [ -n "$evidence_dir" ] && [ ! -e "$evidence_dir" ] && [ ! -L "$evidence_dir" ] || exit 2
@@ -26,7 +26,7 @@ cp "$evidence_plan" "$evidence_work/plan"
 evidence_plan=$evidence_work/plan
 evidence_context || exit 2
 # spec: tests/test-evidence-test.sh -- an unsupported selection must not execute even an earlier supported observation.
-awk -F '\t' '$1=="observation" && $3=="selected" {if($5!~/^(portable-files|artifact|artifact,portable-files|portable-files,artifact)$/ || $7!~/^(fixture|artifact):/ || ($2!~/^ctest:/ && $8!~/[.](sh|bats|bash)$/))bad=1;print} END{exit bad ? 2 : 0}' "$evidence_plan" > "$evidence_work/selected" || { evidence_fail 'selected observation requires an unregistered execution adapter';exit 2; }
+awk -F '\t' '$1=="observation" && $3=="selected" {if($5!~/^(portable-files|artifact|prepared-source)(,(portable-files|artifact|prepared-source))*$/ || $7!~/^(fixture|artifact|source):/ || ($2!~/^ctest:/ && $8!~/[.](sh|bats|bash)$/))bad=1;print} END{exit bad ? 2 : 0}' "$evidence_plan" > "$evidence_work/selected" || { evidence_fail 'selected observation requires an unregistered execution adapter';exit 2; }
 if [ -n "$evidence_ctest_json" ];then
  [ -d "$evidence_ctest_dir" ] && [ -f "$evidence_ctest_dir/CMakeCache.txt" ] || exit 2
  evidence_ctest_dir=$(CDPATH='' cd "$evidence_ctest_dir" && pwd -P)
@@ -53,6 +53,7 @@ while IFS="$tab" read -r record suite selected property capabilities owner input
  i=$((i+1));log=logs/$i.log
  entry=$(printf '%s' "$encoded_entry" | sh "$SELF/format.sh" decode) || exit 2
  case "$input" in
+  source:*)observation_input=$evidence_prepared/${input#source:};;
   fixture:*)fixture=$(printf '%s' "${input#fixture:}" | sh "$SELF/format.sh" decode) || exit 2;observation_input=$evidence_root/$fixture;;
   artifact:*)encoded_path=$(awk -F '\t' -v role="${input#artifact:}" '$1==role {print $3}' "$evidence_work/artifact-facts");observation_input=$(printf '%s' "$encoded_path" | sh "$SELF/format.sh" decode) || exit 2;;
   *)exit 2;;

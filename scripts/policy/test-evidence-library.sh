@@ -26,10 +26,13 @@ evidence_context() {
  sh "$evidence_scripts/policy/test-plan-format.sh" "$evidence_plan" || return 2
  [ "$(evidence_plan_identity policy-code-sha256)" = "$(sh "$evidence_scripts/policy/code-digest.sh")" ] && [ "$(evidence_plan_identity helper-tree-sha256)" = "$(sh "$evidence_scripts/policy/helper-digest.sh")" ] || { evidence_fail 'test selection belongs to another trusted implementation';return 2; }
  evidence_tier=$(evidence_plan_identity tier)
- case "$evidence_tier" in checkout|artifact);;*)evidence_fail 'this tier requires a registered execution adapter';return 2;;esac
- for evidence_key in prepared-manifest-sha256;do
-  [ "$(evidence_plan_identity "$evidence_key")" = - ] || { evidence_fail 'a bound non-checkout provider is required';return 2; }
- done
+ case "$evidence_tier" in checkout|source|artifact);;*)evidence_fail 'this tier requires a registered execution adapter';return 2;;esac
+ prepared_identity=$(evidence_plan_identity prepared-manifest-sha256)
+ if [ "$prepared_identity" != - ];then
+  [ -n "$evidence_prepared" ] && [ -d "$evidence_prepared" ] && [ ! -L "$evidence_prepared" ] && [ -f "$evidence_prepared/.shipyard-sources.tsv" ] && [ ! -L "$evidence_prepared/.shipyard-sources.tsv" ] || return 2
+  evidence_prepared=$(CDPATH='' cd "$evidence_prepared" && pwd -P) || return 2
+  [ "$(evidence_hash "$evidence_prepared/.shipyard-sources.tsv")" = "$prepared_identity" ] || return 2
+ elif [ -n "$evidence_prepared" ];then evidence_fail 'prepared input was not selected by this plan';return 2;fi
  evidence_os=$(uname -s);evidence_arch=$(uname -m)
  case "$evidence_arch" in aarch64)evidence_arch=arm64;;esac
  evidence_host=$evidence_os/$evidence_arch
@@ -78,6 +81,7 @@ evidence_context() {
   done < "$evidence_work/ctest-suites"
  elif [ -n "$evidence_ctest_json" ];then return 2;fi
  set -- sh "$evidence_scripts/test-plan.sh" --root "$evidence_root" --snapshot "$evidence_source" --tier "$evidence_tier" --host "$evidence_host" --out "$evidence_work/replanned"
+ [ -z "$evidence_prepared" ] || set -- "$@" --prepared "$evidence_prepared"
  [ -z "$evidence_artifacts" ] || set -- "$@" --artifacts "$evidence_artifacts"
  [ -z "$evidence_ctest_json" ] || set -- "$@" --ctest-json "$evidence_ctest_json"
  "$@" || return 2
