@@ -17,7 +17,7 @@ context() {
  printf 'identity\tmodel\t%s\nidentity\tevent\t%s\nidentity\tref\t%s\n' "$model" "$event" "$ref"
  printf 'identity\tlocal-release\t%s\nidentity\treconcile\t%s\n' "$local_release" "$reconcile"
  printf 'identity\tpackage\tfalse\nidentity\tmodern-smoke\ttrue\nidentity\treleases-complete\t%s\n' "$completeness"
- if [ -n "${released:-}" ];then printf 'release\told-tag\t%s\n' "$released";fi
+ if [ -n "${released:-}" ];then printf '%s\told-tag\t%s\n' "${release_record:-release}" "$released";fi
  printf 'end\t%s\n' "$((10+${released_count:-0}))"
  } > "$w/context"
 }
@@ -76,6 +76,18 @@ context auto-cut push refs/heads/main false false true
 run existing-state 0
 identity_is publish no
 identity_is reason already-released
+# Fleet transports original bodies; only Shipyard's existing marker reader interprets them.
+release_record=release-body
+released=$(printf 'notes with %% and a tab\tvalue\n\nMavergreen-State: %s\n' "$(sh "$here/scripts/release-state.sh" --root "$r")" | sh "$here/scripts/policy/format.sh" encode)
+context auto-cut push refs/heads/main false false true
+run original-release-body 0
+identity_is publish no
+identity_is reason already-released
+released=$(printf 'Mavergreen-State: v2:unknown\n' | sh "$here/scripts/policy/format.sh" encode)
+context auto-cut push refs/heads/main false false true
+run unreadable-body-marker 0
+identity_is publish blocked
+release_record=release
 released=v2:unknown
 context auto-cut push refs/heads/main false false true
 run unreadable-state 0

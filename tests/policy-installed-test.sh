@@ -12,6 +12,14 @@ prefix="$w/custom prefix"
 cmake --install "$w/build" --prefix "$prefix" --component policy > "$w/install.log" 2>&1 || { cat "$w/install.log"; fail install; }
 rm "$w/source"
 [ -x "$prefix/bin/shipyard-check" ] || fail 'the command must actually be installed'
+# Install-as-data runs first; PROGRAMS must establish its declared executable modes afterwards.
+mode() { ls -ld "$1" | cut -c1-10; }
+for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
+ [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
+done
+for path in release-plan.sh release-version.sh lib/vercmp.sh policy/release-plan-format.sh policy/version-git.sh;do
+ [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
+done
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
 grep -q 'version-untracked.*implemented' "$w/list" || fail 'implemented rule not shipped'
 policy_fixture "$w/product"
@@ -34,6 +42,25 @@ remote=$prefix/share/cmake/MavericksShipyard/scripts/policy/remote.sh
 sh "$remote" export --root "$w/product" --repo Mavergreen/demo --revision "$revision" > "$w/remote-desired" || fail 'installed remote export closure'
 printf 'on: push\njobs: {}\n' | sh "$remote" workflow-applicable --event push --ref refs/heads/main --default-ref refs/heads/main > "$w/remote-applies" || fail 'installed workflow reader closure'
 awk -F '\t' '$1=="applicable" && $2=="yes" {ok=1} END{exit !ok}' "$w/remote-applies" || fail 'installed applicability omitted decision'
+printf '# Ingredients\n\n## Versioning\n\n- port\n\n## Declared state\n\n- upstream: UPSTREAM_VERSION\n' > "$w/product/INGREDIENTS.md"
+printf '1.2\n' > "$w/product/UPSTREAM_VERSION"
+cat > "$w/release-context" <<'CONTEXT'
+schema	shipyard-release-context/v1
+identity	product	widget
+identity	repository	Mavergreen/demo
+identity	model	deliberate
+identity	event	pull_request
+identity	ref	refs/pull/1/merge
+identity	local-release	false
+identity	reconcile	false
+identity	package	false
+identity	modern-smoke	true
+identity	releases-complete	false
+end	10
+CONTEXT
+sh "$remote" release-plan --root "$w/product" < "$w/release-context" > "$w/release-plan" || fail 'installed release planner dependency closure'
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/release-plan-format.sh" "$w/release-plan" || fail 'installed release plan validator'
+awk -F '\t' '$1=="identity" {v[$2]=$3} END{exit !(v["publish"]=="no" && v["version"]=="1.2-mavericks.1" && v["execution-authority"]=="none")}' "$w/release-plan" || fail 'installed release planner changed source semantics'
 NEEDS_JSON='{"build":{"result":"success"}}' sh "$prefix/share/cmake/MavericksShipyard/scripts/required-gate.sh" > "$w/gate.log" 2>&1 || fail 'installed native runtime gate dependency closure'
 policy_fixture "$w/native-gate-source"
 for path in .github/actions/required-gate/action.yml scripts/required-gate.sh scripts/policy/required-gate-library.awk scripts/policy/required-gate-runtime.awk scripts/policy/structured/read.sh scripts/policy/structured/json-library.awk scripts/policy/structured/json.awk scripts/policy/structured/validate.awk scripts/policy/format.sh;do
