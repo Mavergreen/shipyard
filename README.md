@@ -608,6 +608,16 @@ consuming an unavailable failed output blocks. These scopes remain simulations
 with supplied result facts, separate from execution evidence, full secret and
 permission flow, trusted producer contracts and complete scenario coverage.
 
+`graph --scope workflow-contracts --contracts INDEX` applies the shared
+publication and proof-ordering predicates across local reusable calls. INDEX is
+a source-tracked JSON map from each workflow containing executable steps to its
+reviewed operation-contract file. Every leaf step must be classified; missing,
+stale or unrelated records block. Caller entry and completion dependencies connect
+callee proofs to downstream publication. A local call is accepted by the binding
+reader only with a freshly rederived canonical closure. The report binds all
+operation bindings. These reviewed roles constrain simulated eligibility and
+ordering; they remain separate from actual execution and trusted remote producers.
+
 The pure `policy/remote.sh check-coverage` verb accepts a strict JSON observation
 with `head_sha`, `complete`, `required`, `checks` and latest-per-context `statuses`.
 Every required `{name, app_id}` needs successful evidence on that head; a positive

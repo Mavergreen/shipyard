@@ -1,6 +1,6 @@
 # platform: host-agnostic
 # spec: tests/policy-workflow-graph-test.sh -- explicit result facts, local call instances and source-declared outputs form a condition simulation, never execution proof.
-BEGIN {FS="\t";manifest=ENVIRON["SHIPYARD_GRAPH_MANIFEST"];bundle=ENVIRON["SHIPYARD_GRAPH_BUNDLE"];context_file=ENVIRON["SHIPYARD_GRAPH_CONTEXT"];frame_count=0;total_nodes=0;leaf_total=0;scope=ENVIRON["SHIPYARD_GRAPH_SCOPE"];strict_step_outputs=1}
+BEGIN {FS="\t";manifest=ENVIRON["SHIPYARD_GRAPH_MANIFEST"];bundle=ENVIRON["SHIPYARD_GRAPH_BUNDLE"];context_file=ENVIRON["SHIPYARD_GRAPH_CONTEXT"];frame_count=0;total_nodes=0;leaf_total=0;scope=ENVIRON["SHIPYARD_GRAPH_SCOPE"];strict_step_outputs=1;bindings_file=ENVIRON["SHIPYARD_GRAPH_BINDINGS"]}
 function clone_object(object, id,i,key) {id=make("map","");for(i=0;i<sizes[object];i++) {key=order[object,i];put(id,labels[object,key],members[object,key])};return id}
 function unknown_outputs() {unknown=make("map","");unavailable[unknown]="failed/cancelled output requires an explicit producer/status contract";return unknown}
 function inspect_field(text,allowed, start,part,j,r,key) {
@@ -61,6 +61,36 @@ function instances(wf,instance,depth, i,j,target) {
   target=call[wf,j];if(target!="")instances(target,instance "/" j,depth+1);else {leaf_known[fold(instance "/" j)]=1;leaf_workflow[fold(instance "/" j)]=wf;leaf_job[fold(instance "/" j)]=j;leaf_total++}
  }
 }
+function proof_edge(node,dep) {if(!edge_seen[node,dep]++)proof_needs[node,proof_need_count[node]++]=dep;proof_node[node]=1;proof_node[dep]=1}
+function proof_visit(node, i,dep,other) {
+ if(proof_mark[node]==1)fail("recursive proof dependency cycle")
+ if(proof_mark[node]==2)return
+ proof_mark[node]=1
+ for(i=0;i<proof_need_count[node];i++) {dep=proof_needs[node,i];proof_visit(dep);reaches[node,dep]=1;for(other in proof_node)if(reaches[dep,other])reaches[node,other]=1}
+ proof_mark[node]=2
+}
+function precedes(pjob,pstep,cjob,cstep) {return pjob==cjob?pstep+0<cstep+0:reaches[cjob,pjob]}
+function build_proof_graph( f,instance,wf,i,j,k,node,guard,target,step,key,path) {
+ for(f=0;f<frame_count;f++) {
+  instance=frame_order[f];wf=frame_workflow[instance]
+  for(i=0;i<job_count[wf];i++) {
+   j=jobs[wf,i];node=instance "/" j;target=call[wf,j];guard=(target!=""?node "/@entry":node)
+   if(instance!="root")proof_edge(guard,instance "/@entry")
+   for(k=0;k<need_count[wf,j];k++)proof_edge(guard,instance "/" needs[wf,j,k])
+   if(target!="") {
+    for(k=0;k<job_count[target];k++)proof_edge(node,node "/" jobs[target,k])
+   }else {
+    path="$/jobs/" j "/steps";step=0
+    while((wf SUBSEP path "/" step) in kind) {
+     if(!((wf SUBSEP j SUBSEP step) in bound_role))fail("missing reviewed recursive operation role")
+     key=node SUBSEP step;operation_order[operation_count++]=key;operation_role[key]=bound_role[wf,j,step];role_count[operation_role[key]]++;step++
+    }
+   }
+  }
+ }
+ for(node in proof_node)proof_visit(node)
+ if(!operation_count || !role_count["publish"])fail("reviewed recursive publication roles are unavailable")
+}
 function load_step_model(wf,full_job,local_job, p,i) {
  for(p in kinds)delete kinds[p];for(p in types_model)delete types_model[p];for(p in value_model)delete value_model[p];for(p in source_line)delete source_line[p]
  model_count=0
@@ -68,7 +98,7 @@ function load_step_model(wf,full_job,local_job, p,i) {
  job_path[full_job]="$/jobs/" local_job
 }
 function inspect_caller_secrets(wf,j,full_job, i,path,name) {
- if(scope!="signing-key-isolation" || case_event!~/^pull_request(_target)?$/)return
+ if((scope!="signing-key-isolation" && scope!="workflow-contracts") || case_event!~/^pull_request(_target)?$/)return
  path="$/jobs/" j "/secrets"
  if(!((wf SUBSEP path) in kind))return
  if(kind[wf,path]!="map")fail("bulk secret inheritance requires a secret-flow contract")
@@ -175,6 +205,7 @@ function run_frame(wf,instance,invoked,input_object,depth, base_context,context,
  frame_outputs[instance]=output_object
  return aggregate
 }
+FILENAME==bindings_file {if($1=="classification")bound_role[$2,$3,$4]=$5;next}
 FILENAME==context_file {
  if($1~/^(map|list|scalar)$/) {
   path=decode($2);id=make($1=="scalar"?$3:$1,$1=="scalar"?decode($4):"");context_paths[path]=id
@@ -225,6 +256,7 @@ END {
  for(wf in workflow)for(i=0;i<job_count[wf];i++) {j=jobs[wf,i];if(call[wf,j]!="")bind_input_args(wf,call[wf,j],j,make("map",""),"declaration",1)}
  if(violations)exit 1
  instances(entry,"root",0)
+ if(scope=="workflow-contracts")build_proof_graph()
  for(i=0;i<frame_count;i++)print "frame\t" enc(frame_order[i]) "\t" frame_workflow[frame_order[i]]
  cases=required_member(contexts_root,"cases","list");if(!sizes[cases])fail("empty scenario set")
  for(case_index=0;case_index<sizes[cases];case_index++) {
@@ -234,15 +266,20 @@ END {
   for(i=0;i<sizes[case_context];i++) {key=order[case_context,i];if(key!~/^(github|vars|inputs)$/ || types[members[case_context,key]]!="map")fail("unsupported scenario root context")}
   if(sizes[outcomes]!=total_nodes)fail("complete instance/job result facts are required")
   for(i=0;i<sizes[outcomes];i++) {key=order[outcomes,i];if(!node_known[key] || types[members[outcomes,key]]!="string" || values[members[outcomes,key]]!~/^(success|failure|cancelled|skipped)$/)fail("unknown/invalid instance result fact")}
-  isolation_fail=0
+  isolation_fail=0;case_fail=0
   if(scope!="job-conditions") {step_outcomes=required_member(scenario,"step_outcomes","map");step_outputs=required_member(scenario,"step_outputs","map");validate_step_facts()}
-  if(scope=="signing-key-isolation") {github=required_member(case_context,"github","map");case_event=values[required_member(github,"event_name","string")]}
+  if(scope=="signing-key-isolation" || scope=="workflow-contracts") {github=required_member(case_context,"github","map");case_event=values[required_member(github,"event_name","string")];if(scope=="workflow-contracts")case_ref=values[required_member(github,"ref","string")]}
   run_frame(entry,"root",1,0,0)
+  if(scope=="workflow-contracts") {
+   root=clone_object(case_context);github_context=required_member(root,"github","map");load_step_model(entry,"root","-")
+   if(isolation_fail)emit_verdict("signing-key-pr-isolation","-","fail","eligible PR fields request the signing key")
+   workflow_contracts()
+  }
   if(scope=="signing-key-isolation") {
    status=(case_event!~/^pull_request(_target)?$/?"not-applicable":isolation_fail?"fail":"pass")
    print "verdict\tsigning-key-pr-isolation\t" enc(case_name) "\t-\t" status "\teligible expression fields and caller bindings must not request the signing key on PRs"
    if(isolation_fail)violations=1
   }
  }
- exit violations?1:0
+ exit (violations || policy_fail)?1:0
 }
