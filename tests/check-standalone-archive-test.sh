@@ -278,6 +278,38 @@ grep -q 'standalone-install-name used' "$w/out" && fail "--defer-unused: an unus
 macho /usr/local/mavergreen/w/lib/libx.dylib -; mk w-1.0-macos-x86_64.tar.gz
 withrepo 1 "standalone-install-name never excuses a load" "bin/tool .*loads /usr/local/mavergreen/w/lib/libx.dylib" "$w/r-in"
 echo "ok: standalone-install-name excuses an install name equal to the file's own pkg install path, and nothing else"
+repo "$w/r-bundled" "standalone-install-name:deps/audio/lib/libx.dylib: reuse the required product's process-wide ID"
+mkdir -p "$w/r-bundled/packaging"
+echo 'audio deps/audio' > "$w/r-bundled/packaging/w.standalone-bundled"
+bundled_id() {
+  fresh w-1.0
+  mkdir -p "$w/t/w-1.0/deps/audio/lib"
+  cc -dynamiclib -install_name "$1" "$w/lib.c" -o "$w/t/w-1.0/deps/audio/lib/libx.dylib"
+  mk w-1.0-macos-x86_64.tar.gz
+}
+judge_bundle() {
+  _want=$1; shift
+  rc=0; sh "$C" --repo "$w/r-bundled" "$@" "$A" > "$w/out" 2>&1 || rc=$?
+  [ "$rc" = "$_want" ] || fail "bundled canonical ID: expected $_want, got $rc: $(cat "$w/out")"
+}
+bundled_id /usr/local/mavergreen/audio/lib/libx.dylib
+plist "$P" audio
+judge_bundle 0 --plist "$P"
+judge_bundle 1
+plist "$P" other
+judge_bundle 1 --plist "$P"
+plist "$P" audio
+bundled_id /usr/local/mavergreen/audio/lib/other.dylib
+judge_bundle 1 --plist "$P"
+bundled_id /usr/local/mavergreen/other/lib/libx.dylib
+judge_bundle 1 --plist "$P"
+bundled_id /usr/local/mavergreen/audio/lib/libx.dylib
+cc "$w/main.c" "$w/t/w-1.0/deps/audio/lib/libx.dylib" -o "$w/t/w-1.0/bin/tool"
+mk w-1.0-macos-x86_64.tar.gz
+judge_bundle 1 --plist "$P"
+grep -q 'bin/tool .*loads /usr/local/mavergreen/audio/lib/libx.dylib' "$w/out" || fail "absolute load was excused"
+echo "ok: a bundled require retains its own canonical install ID alone"
+
 
 macho @rpath/libx.dylib @loader_path/../lib
 "$CL/bin/clang" --no-default-config -target x86_64-apple-macos10.13 -isysroot "$SDK" "$w/main.c" "$w/t/w-1.0/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -o "$w/t/w-1.0/bin/new" \

@@ -55,7 +55,7 @@ TP="$(shipyard_standalone_pkg_path "$P" "")"; T="$ROOT/$TP"
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/stage-pkg-from-archive.XXXXXX")"
 trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
-set -- --repo "$repo" --defer-unused
+set -- --repo "$repo" --bundled-list "$LIST" --defer-unused
 if [ -n "$REQ" ]; then
   {
     printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n'

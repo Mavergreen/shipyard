@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- Mach-O is read with the pinned clang22's llvm tools; --run starts programs only on a Mac of the archive's arch
-#   usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] ARCHIVE
+#   usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--bundled-list FILE] [--defer-unused] ARCHIVE
 #          Judges a standalone archive, SHORT-VERSION-macos-ARCH.tar.gz (ARCH universal, x86_64 or
 #          arm64; SHORT runs to the first hyphen before a digit). Findings, each on its own line:
 #          an entry outside the one top directory SHORT-VERSION/; the pkg's manifest
@@ -26,7 +26,8 @@
 #          entry used is named on stdout instead, "standalone-text used: <glob>", for a caller judging
 #          several archives (artifact-facts.sh). "- standalone-install-name:<glob>: <reason>", matched
 #          the same ways, turns a dylib's install-name finding into a warning when the name is the path
-#          the pkg installs that file at, /usr/local/mavergreen/SHORT/<path>; any other name stays a
+#          the pkg installs that file at. A required product declared in the bundled list owns
+#          its mapped files at /usr/local/mavergreen/REQUIRE/<relative path>. Any other name stays a
 #          finding, and its unused entries are judged as standalone-text's, "standalone-install-name
 #          used: <glob>" with --defer-unused. "- sdk-pin:<glob>: <reason>" turns the SDK finding of a
 #          Mach-O into a warning when <glob> matches SHORT-VERSION/<path>, as conformance spells it, or
@@ -42,12 +43,13 @@
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/standalone-tree.sh"
-usage='usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] ARCHIVE'
-run=no; plist=""; repo=.; defer=no
+usage='usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--bundled-list FILE] [--defer-unused] ARCHIVE'
+run=no; plist=""; repo=.; bundled=""; defer=no
 while [ $# -gt 1 ]; do
   case "$1" in
     --run) run=yes; shift ;;
     --defer-unused) defer=yes; shift ;;
+    --bundled-list) [ -f "${2:-}" ] || { echo "$usage" >&2; exit 2; }; bundled="$2"; shift 2 ;;
     --plist) [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }; plist="$2"; shift 2 ;;
     --repo) [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }; repo="$2"; shift 2 ;;
     *) break ;;
@@ -85,6 +87,7 @@ if [ -n "$plist" ]; then
   reqs="$(sed 's/>=.*//' "$t/requires" | tr '\n' ' ' | sed 's/ $//')"
 fi
 [ -d "$repo" ] || { echo "check-standalone-archive: --repo $repo is not a directory" >&2; exit 2; }
+bundled=${bundled:-$repo/packaging/$short.standalone-bundled}
 _devs="$(sh "$SELF/deviations.sh" "$repo")" || { echo "check-standalone-archive: $repo/INGREDIENTS.md declares an entry deviations.sh refuses" >&2; exit 2; }
 printf '%s\n' "$_devs" | awk '$1 == "standalone-text" { print ++n " " $2 }' > "$t/textdevs"
 printf '%s\n' "$_devs" | awk '$1 == "standalone-install-name" { print ++n " " $2 }' > "$t/namedevs"
@@ -258,7 +261,24 @@ while IFS= read -r r; do
     _nn="$_en"; _ng="$_eg"; break
   done < "$t/namedevs"
   set +f
-  awk -v r="$r" -v dg="$_ng" -v own="/$pr" '
+  own="/$pr"
+  # spec: a bundled requirement's files are installed by its own pkg. Keep its exact
+  #       LC_ID_DYLIB when both the manifest and bundled-list declare that ownership.
+  if [ -n "$_ng" ] && [ -n "$reqs" ] && [ -f "$bundled" ]; then
+    mapped=""
+    while read -r dep dir extra || [ -n "$dep" ]; do
+      [ -n "$dep" ] && [ -n "$dir" ] && [ -z "$extra" ] || continue
+      case "$dep" in -*|*[!a-z0-9-]*) continue ;; esac
+      case "/$dir/" in *//*|*/./*|*/../*) continue ;; esac
+      case " $reqs " in *" $dep "*) ;; *) continue ;; esac
+      case "$r" in "$dir"/*)
+        [ -z "$mapped" ] || { echo "check-standalone-archive: $r has overlapping bundled owners" >&2; exit 2; }
+        mapped="/$(shipyard_standalone_pkg_path "$dep" "${r#"$dir"/}")" ;;
+      esac
+    done < "$bundled"
+    own=${mapped:-$own}
+  fi
+  awk -v r="$r" -v dg="$_ng" -v own="$own" '
     function ok(p) { return p ~ /^(\/usr\/lib\/|\/System\/|@rpath\/|@loader_path(\/|$)|@executable_path(\/|$))/ }
     function rest(k,   s, i) { s = ""; for (i = k; i <= NF; i++) s = s (s == "" ? "" : " ") $i; return s }
     $2 == "dylib" { p = rest(5); w = "loads " p }

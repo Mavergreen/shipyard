@@ -1,0 +1,1 @@
+The standalone-archive check now accepts a bundled requirement's dylib keeping the install name its own package gives it.
