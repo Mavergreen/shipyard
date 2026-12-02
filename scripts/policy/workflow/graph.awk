@@ -1,0 +1,200 @@
+# platform: host-agnostic
+# spec: tests/policy-workflow-graph-test.sh -- explicit result facts, local call instances and source-declared outputs form a condition simulation, never execution proof.
+BEGIN {FS="\t";manifest=ENVIRON["SHIPYARD_GRAPH_MANIFEST"];bundle=ENVIRON["SHIPYARD_GRAPH_BUNDLE"];context_file=ENVIRON["SHIPYARD_GRAPH_CONTEXT"];frame_count=0;total_nodes=0}
+function clone_object(object, id,i,key) {id=make("map","");for(i=0;i<sizes[object];i++) {key=order[object,i];put(id,labels[object,key],members[object,key])};return id}
+function unknown_outputs() {unknown=make("map","");unavailable[unknown]="failed/cancelled output requires an explicit producer/status contract";return unknown}
+function inspect_field(text,allowed, start,part,j,r,key) {
+ for(r in references)delete references[r];reference_count=0;has_status=0
+ inspection=1
+ while((start=index(text,"${{"))>0) {
+  text=substr(text,start+3);j=template_end(text);part=substr(text,1,j-1);evaluate_expression(part);text=substr(text,j+2)
+ }
+ inspection=0
+ for(r=0;r<reference_count;r++) {key=reference_order[r];sub(/\/.*$/,"",key);if(key!~allowed)fail("expression context requires a registered producer adapter: " key)}
+}
+function condition_text(wf,path) {
+ if(!((wf SUBSEP path) in kind) || type[wf,path]=="null")return "success()"
+ if(kind[wf,path]!="scalar" || type[wf,path]!~/^(string|boolean)$/)fail("unsupported job condition")
+ return value[wf,path]
+}
+function inspect_condition(text, r,key) {
+ for(r in references)delete references[r];reference_count=0;inspection=1;evaluate_expression(text);inspection=0
+ for(r=0;r<reference_count;r++) {key=reference_order[r];sub(/\/.*$/,"",key);if(key!~/^(github|needs|vars|inputs)$/)fail("unsupported job-condition context: " key)}
+ return has_status
+}
+function validate_output_map(wf,path, i,p,name,rest) {
+ if(!((wf SUBSEP path) in kind))return
+ if(kind[wf,path]!="map")fail("job outputs must be a mapping")
+ for(i=0;i<node_count[wf];i++) {
+  p=nodes[wf,i];if(index(p,path "/")!=1)continue
+  name=substr(p,length(path)+2)
+  if(!identifier(name) || kind[wf,p]!="scalar" || type[wf,p]!="string")fail("unsupported job output identity/type")
+  inspect_field(value[wf,p],"^(github|needs|vars|inputs)$")
+ }
+}
+function validate_workflow_outputs(wf, base,i,path,rest,n,pieces,name) {
+ base="$/on/workflow_call/outputs"
+ if(!((wf SUBSEP base) in kind))return
+ if(kind[wf,base]!="map")fail("workflow outputs must be a mapping")
+ for(i=0;i<node_count[wf];i++) {
+  path=nodes[wf,i];if(index(path,base "/")!=1)continue
+  rest=substr(path,length(base)+2);n=split(rest,pieces,"/");name=pieces[1]
+  if(!identifier(name))fail("unsupported workflow output identity")
+  if(n==1) {if(kind[wf,path]!="map" || kind[wf,path "/value"]!="scalar" || type[wf,path "/value"]!="string")fail("workflow output needs a string value")}
+  else if(n==2 && pieces[2]~/^(value|description)$/ && kind[wf,path]=="scalar" && type[wf,path]=="string") {
+   if(pieces[2]=="value")inspect_field(value[wf,path],"^(github|jobs|vars|inputs)$")
+  }else fail("unsupported workflow output declaration")
+ }
+}
+function visit_job(wf,j, i,dep) {
+ if(mark[wf,j]==1)fail("workflow dependency cycle")
+ if(mark[wf,j]==2)return
+ mark[wf,j]=1
+ for(i=0;i<need_count[wf,j];i++) {dep=needs[wf,j,i];if(!((wf SUBSEP dep) in known_job))fail("unknown needs job " dep);visit_job(wf,dep)}
+ mark[wf,j]=2;topology[wf,top_count[wf]++]=j
+}
+function instances(wf,instance,depth, i,j,target) {
+ if(depth>64 || instance in frame_workflow)fail("unsupported/repeated call instance")
+ frame_workflow[instance]=wf;frame_order[frame_count++]=instance
+ for(i=0;i<job_count[wf];i++) {
+  j=jobs[wf,i];node_known[fold(instance "/" j)]=1;total_nodes++
+  target=call[wf,j];if(target!="")instances(target,instance "/" j,depth+1)
+ }
+}
+function job_outputs(wf,j,state, i,path,name,id,out) {
+ if(state=="skipped")return make("map","")
+ if(state!="success")return unknown_outputs()
+ out=make("map","");path="$/jobs/" j "/outputs"
+ for(i=0;i<node_count[wf];i++) {
+  if(index(nodes[wf,i],path "/")!=1)continue
+  name=substr(nodes[wf,i],length(path)+2);id=template_value(value[wf,nodes[wf,i]])
+  put(out,name,make("string",string(id)))
+  print "output\t" enc(case_name) "\t" enc(active_instance) "\t" j "\t" name "\tstring\tdeclared-expression"
+ }
+ return out
+}
+function run_frame(wf,instance,invoked,input_object,depth, base_context,context,i,j,k,dep,dep_object,need_object,status_object,all_success,any_failure,text,explicit_status,selected,state,target,args,aggregate,declared,output_object,all_skipped,any_failed,any_cancelled,jobs_object,path,name,id) {
+ if(depth>64)fail("graph nesting exceeds limit")
+ base_context=clone_object(case_context)
+ if(instance!="root")put(base_context,"inputs",input_object?input_object:make("map",""))
+ all_skipped=1;any_failed=0;any_cancelled=0
+ for(i=0;i<top_count[wf];i++) {
+  j=topology[wf,i];root=clone_object(base_context);context=root
+  need_object=make("map","");all_success=1;any_failure=0
+  for(k=0;k<need_count[wf,j];k++) {
+   dep=needs[wf,j,k];state=states[instance,dep]
+   if(state!="success")all_success=0
+   if(state=="failure" || ancestor_failure[instance,dep])any_failure=1
+   dep_object=make("map","");put(dep_object,"result",make("string",state));put(dep_object,"outputs",outputs[instance,dep]);put(need_object,dep,dep_object)
+  }
+  ancestor_failure[instance,j]=any_failure
+  status_object=make("map","");put(status_object,"success",boolean(all_success && !truth(cancelled_fact)));put(status_object,"failure",boolean(any_failure));put(status_object,"cancelled",cancelled_fact)
+  put(root,"needs",need_object);put(root,"status",status_object)
+  text=condition_text(wf,"$/jobs/" j "/if");explicit_status=inspect_condition(text)
+  selected=0
+  if(invoked && (explicit_status || (all_success && !truth(cancelled_fact))))selected=truth(evaluate_expression(text))
+  declared=values[required_member(outcomes,instance "/" j,"string")];state=(selected?declared:"skipped")
+  target=call[wf,j]
+  if(target!="") {
+   args=0
+   if(selected) {
+    if(truth(cancelled_fact))fail("cancelled reusable invocation requires an explicit engine-result adapter")
+    args=bind_input_args(wf,target,j,context,case_name "/" instance,0)
+    if(!args)state="failure"
+   }
+   aggregate=run_frame(target,instance "/" j,selected && args,args,depth+1)
+   root=context
+   if(selected && args) {
+    if(aggregate=="all-skipped") {
+     if(declared!~/^(success|skipped)$/)fail("caller result contradicts skipped callee jobs")
+     print "assumption\t" enc(case_name) "\t" enc(instance) "\t" j "\t" declared "\tall-skipped-engine-result"
+    }else if(declared!=aggregate)fail("caller result contradicts simulated callee jobs")
+   }
+   output_object=(state=="skipped"?make("map",""):frame_outputs[instance "/" j])
+  }else {
+   root=context;active_instance=instance;output_object=job_outputs(wf,j,state)
+  }
+  states[instance,j]=state;outputs[instance,j]=output_object
+  if(state!="skipped")all_skipped=0
+  if(state=="failure")any_failed=1
+  if(state=="cancelled")any_cancelled=1
+  print "job\t" enc(case_name) "\t" enc(instance) "\t" j "\t" state "\t" (selected?"eligible":"condition-or-prerequisite")
+ }
+ if(instance=="root")return "entry"
+ if(!invoked) {frame_outputs[instance]=make("map","");return "skipped"}
+ if(any_failed && any_cancelled)fail("mixed callee failure/cancellation requires an engine-result adapter")
+ aggregate=(any_failed?"failure":any_cancelled?"cancelled":all_skipped?"all-skipped":"success")
+ if(any_failed || any_cancelled) {frame_outputs[instance]=unknown_outputs();return aggregate}
+ root=clone_object(base_context);jobs_object=make("map","")
+ for(i=0;i<job_count[wf];i++) {j=jobs[wf,i];id=make("map","");put(id,"result",make("string",states[instance,j]));put(id,"outputs",outputs[instance,j]);put(jobs_object,j,id)}
+ put(root,"jobs",jobs_object);output_object=make("map","");path="$/on/workflow_call/outputs"
+ for(i=0;i<node_count[wf];i++) {
+  name=nodes[wf,i];if(index(name,path "/")!=1)continue
+  name=substr(name,length(path)+2);if(index(name,"/"))continue
+  id=template_value(value[wf,path "/" name "/value"]);put(output_object,name,make("string",string(id)))
+ }
+ frame_outputs[instance]=output_object
+ return aggregate
+}
+FILENAME==context_file {
+ if($1~/^(map|list|scalar)$/) {
+  path=decode($2);id=make($1=="scalar"?$3:$1,$1=="scalar"?decode($4):"");context_paths[path]=id
+  if(path=="$")contexts_root=id
+  else {parent=path;sub(/\/[^\/]*$/,"",parent);key=pointer_decode(substr(path,length(parent)+2));pid=context_paths[parent];if((pid SUBSEP fold(key)) in members)fail("case-insensitive context collision");put(pid,key,id)}
+ }
+ next
+}
+FILENAME==manifest {
+ if($1=="identity" && $2=="entry")entry=$3
+ if($1=="workflow") {workflow[$2]=1;file_workflow[bundle "/" $5]=$2}
+ if($1=="call") {if($4!="local")fail("remote producer graph contract unavailable");call[$2,$3]=$5}
+ next
+}
+{
+ wf=file_workflow[FILENAME];if(wf=="")fail("unregistered workflow model")
+ if($1!~/^(map|list|scalar)$/)next
+ path=decode($2);kind[wf,path]=$1;type[wf,path]=$3;value[wf,path]=decode($4);nodes[wf,node_count[wf]++]=path
+ n=split(path,pieces,"/")
+ if(n==3 && pieces[2]=="jobs") {
+  j=pieces[3];if(!identifier(j) || $1!="map" || folded_job[wf,fold(j)]++)fail("invalid/colliding job identity")
+  jobs[wf,job_count[wf]++]=j;known_job[wf,j]=1
+ }
+}
+END {
+ if(failed)exit 2
+ if(!workflow[entry])fail("missing graph entry")
+ for(wf in workflow) {
+  signature(wf);validate_workflow_outputs(wf)
+  if(!job_count[wf])fail("workflow has no jobs")
+  for(i=0;i<job_count[wf];i++) {
+   j=jobs[wf,i];path="$/jobs/" j
+   if((wf SUBSEP path "/strategy") in kind || (wf SUBSEP path "/continue-on-error") in kind)fail("matrix/job continuation requires an explicit graph adapter")
+   inspect_condition(condition_text(wf,path "/if"));validate_output_map(wf,path "/outputs")
+   target=call[wf,j]
+   if(target!="")for(k=0;k<node_count[wf];k++)if(index(nodes[wf,k],path "/with/")==1)inspect_field(value[wf,nodes[wf,k]],"^(github|needs|vars|inputs)$")
+   path=path "/needs"
+   if((wf SUBSEP path) in kind) {
+    if(kind[wf,path]=="scalar" && type[wf,path]=="string" && value[wf,path]!="")needs[wf,j,need_count[wf,j]++]=value[wf,path]
+    else if(kind[wf,path]=="list")for(k=0;(wf SUBSEP path "/" k) in kind;k++) {
+     if(type[wf,path "/" k]!="string" || duplicate_need[wf,j,value[wf,path "/" k]]++)fail("invalid/repeated needs entry")
+     needs[wf,j,need_count[wf,j]++]=value[wf,path "/" k]
+    }else fail("unsupported needs declaration")
+   }
+  }
+  for(i=0;i<job_count[wf];i++)visit_job(wf,jobs[wf,i])
+ }
+ for(wf in workflow)for(i=0;i<job_count[wf];i++) {j=jobs[wf,i];if(call[wf,j]!="")bind_input_args(wf,call[wf,j],j,make("map",""),"declaration",1)}
+ if(violations)exit 1
+ instances(entry,"root",0)
+ cases=required_member(contexts_root,"cases","list");if(!sizes[cases])fail("empty scenario set")
+ for(case_index=0;case_index<sizes[cases];case_index++) {
+  scenario=members[cases,case_index];if(types[scenario]!="map")fail("scenario must be an object")
+  case_name=values[required_member(scenario,"name","string")];if(case_name=="" || case_names[case_name]++)fail("invalid/repeated scenario name")
+  case_context=required_member(scenario,"context","map");cancelled_fact=required_member(scenario,"cancelled","boolean");outcomes=required_member(scenario,"outcomes","map")
+  for(i=0;i<sizes[case_context];i++) {key=order[case_context,i];if(key!~/^(github|vars|inputs)$/ || types[members[case_context,key]]!="map")fail("unsupported scenario root context")}
+  if(sizes[outcomes]!=total_nodes)fail("complete instance/job result facts are required")
+  for(i=0;i<sizes[outcomes];i++) {key=order[outcomes,i];if(!node_known[key] || types[members[outcomes,key]]!="string" || values[members[outcomes,key]]!~/^(success|failure|cancelled|skipped)$/)fail("unknown/invalid instance result fact")}
+  run_frame(entry,"root",1,0,0)
+ }
+ exit violations?1:0
+}

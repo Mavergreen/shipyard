@@ -577,3 +577,23 @@ and malformed source prevent publication. Model identities use stable logical
 source paths and the snapshot digest. A remote call without a trusted producer
 contract produces a complete manifest with a named gap and exits 2; it neither
 fetches that caller nor silently accepts its URL as proof.
+
+`model.sh call-inputs --root ROOT --snapshot FILE --entry WORKFLOW --closure DIR
+--out NEW` checks recursive input signatures/defaults and literal or input-bound
+expression types. `model.sh permissions` takes the same source arguments and an
+optional `--defaults JSON`; it models requested permission ceilings per call
+instance. Unknown defaults, scopes and origin-sensitive OIDC flows block.
+These requested permissions do not establish actual token authority.
+
+`model.sh graph --root ROOT --snapshot FILE --entry WORKFLOW --closure DIR
+--contexts JSON --out NEW` simulates local reusable job conditions and declared
+outputs. Each case supplies `name`, `context`, `cancelled`, and a complete flat
+`outcomes` map keyed by instance/job, such as `root/build`, `root/call`, and
+`root/call/test`. Inputs use the same signature/binding implementation as
+`call-inputs`. The graph checks caller result consistency, isolates repeated
+calls, preserves implicit status gating, and keeps skipped caller outputs empty.
+A supplied all-skipped engine result is recorded as an explicit assumption.
+Opaque step outputs, matrices, unsupported engine-result cases and remote
+producers require adapters; consuming an unavailable failed output blocks.
+This remains a condition simulation with supplied result facts, separate from
+execution evidence, permission/secret analysis and complete scenario coverage.

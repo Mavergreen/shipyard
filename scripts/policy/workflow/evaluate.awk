@@ -8,10 +8,6 @@ function visit(job, i,dep) {
  for(i=0;i<need_count[job];i++) {dep=needs[job,i];reaches[job,dep]=1;for(reachable in job_path)if(reaches[dep,reachable])reaches[job,reachable]=1}
  mark[job]=2;topology[top_count++]=job
 }
-function required_member(object,key,type, id) {
- if(!((object SUBSEP fold(key)) in members))fail("missing scenario fact " key)
- id=members[object,fold(key)];if(types[id]!=type)fail("invalid scenario fact type " key);return id
-}
 function load_context_node( path,id,parent,key,pid) {
  path=decode($2);id=make($1=="scalar"?$3:$1,$1=="scalar"?decode($4):"");paths[path]=id
  if(path=="$")contexts_root=id
