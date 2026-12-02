@@ -57,15 +57,28 @@ test_both_unmet_reported() {
     || fail "both unmet requirements are reported: $(cat "$w/err")"
 }
 test_versioned_form() {
-  [ -x /usr/libexec/PlistBuddy ] || { echo skip; return 0; }
   stage "$w/scr2" --requires-on-host 'x86_64:swift-runtime>=6.1' || fail "staging a versioned --requires-on-host must succeed"
   stub 'exit 1'; V="$w/v5"; vol "$V"
   mkdir -p "$V/usr/local/mavergreen/swift-runtime"
   printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n<key>version</key>\n<string>6.0</string>\n</dict>\n</plist>\n' \
     > "$V/usr/local/mavergreen/swift-runtime/mavergreen.plist"
-  rc=0; sh "$w/scr2/preinstall" /x.pkg "$V/" "$V/" 2>"$w/err" || rc=$?
+  cat > "$w/bin/stevedore-reader" <<'READER'
+#!/bin/sh
+printf '%s\n' "$1 $2" >> "$READER_LOG"
+exec "$REAL_STEVEDORE" "$@"
+READER
+  chmod +x "$w/bin/stevedore-reader"
+  run_floor_check() {
+    MAVERGREEN_PLISTBUDDY="$w/missing-PlistBuddy" REAL_STEVEDORE="$SD" READER_LOG="$w/reader.log" STEVEDORE="$w/bin/stevedore-reader" sh "$w/scr2/preinstall" "$@"
+  }
+  rc=0; run_floor_check /x.pkg "$V/" "$V/" 2>"$w/err" || rc=$?
   [ "$rc" -eq 1 ] || fail "swift-runtime 6.0 against >=6.1 must exit 1, got $rc"
-  grep -q '6.1 or newer' "$w/err" || fail "the refusal says 6.1 or newer: $(cat "$w/err")"
+  grep -q '6.1 or newer (installed: 6.0)' "$w/err" || fail "the refusal must identify the installed version: $(cat "$w/err")"
+  grep -qx 'plist get' "$w/reader.log" || fail "the staged check must read its dependency manifest with stevedore"
+  manifest="$V/usr/local/mavergreen/swift-runtime/mavergreen.plist"
+  sed 's|<string>6.0</string>|<string>6.1</string>|' "$manifest" > "$manifest.new"
+  mv "$manifest.new" "$manifest"
+  run_floor_check /x.pkg "$V/" "$V/" 2>"$w/err" || fail "the installed version meets its floor: $(cat "$w/err")"
 }
 test_refusals() {
   _r() {  # $1 = wanted text; rest = options
