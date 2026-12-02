@@ -11,7 +11,7 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/policy-code.XXXXXX");trap 'rm -rf "$w"' EXIT
 [ ! -s "$w/special" ] || { echo 'policy-code: implementation must contain regular files and directories' >&2;exit 2; }
 (cd "$SELF" && find . -type f \( -name '*.sh' -o -name '*.awk' -o -name '*.tsv' \) -print) > "$w/found" || exit 2
 LC_ALL=C sort "$w/found" > "$w/files" || exit 2
-printf '../repo-topics.sh\n../required-checks.sh\n' >> "$w/files"
+printf '../repo-topics.sh\n../required-checks.sh\n../required-gate.sh\n' >> "$w/files"
 # spec: tests/policy-remote-test.sh -- hash in one process while preserving literal argv and location-independent paths.
 (cd "$SELF";set --;while IFS= read -r file;do set -- "$@" "$file";done < "$w/files";shasum -a 256 "$@") > "$w/code" || exit 2
 [ "$(awk 'END{print NR}' "$w/files")" = "$(awk 'END{print NR}' "$w/code")" ] || exit 2
