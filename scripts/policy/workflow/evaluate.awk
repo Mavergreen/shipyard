@@ -82,7 +82,7 @@ END {
    condition=condition_value(base "/if","success()")
    eligible=truth(condition) && (has_status || (all_success && !truth(cancelled_fact)))
    if(eligible)state=values[members[outcomes,fold(job)]];else state="skipped"
-   states[case_index,job]=state
+   states[case_index,job]=state;proof_job_state[job]=state
    if(scope!="job-conditions") {
     if(eligible) {inspect_fields("$/env",case_name,job,"job");inspect_fields(base "/env",case_name,job,"job")}
     simulate_steps(job,eligible,state,case_name)

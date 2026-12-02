@@ -121,6 +121,13 @@ cat > "$w/contexts" <<'JSON'
 {"cases":[{"name":"shipping-main","context":{"github":{"event_name":"push","ref":"refs/heads/main","run_id":"7"},"inputs":{"publish":true}},"policy":{"publish":true,"reuse":false,"required_roles":["build","portable-proof","artifact-proof","modern-smoke"]},"cancelled":false,"outcomes":{"build":"success","publish":"success"},"outputs":{},"step_outcomes":{"build":["success","success","success","success","success","success"],"publish":["success"]},"step_outputs":{}}]}
 JSON
 run 0 separate-publish
+cp "$r/.github/workflows/release.yml" "$w/separate-workflow";cp "$w/contexts" "$w/separate-contexts"
+awk '/^  publish:/ {publisher=1} publisher && /    if: inputs.publish/ {print "    if: always() && inputs.publish";next} {print}' "$w/separate-workflow" > "$r/.github/workflows/release.yml"
+for outcome in failure cancelled;do
+ sed "s/\"build\":\"success\"/\"build\":\"$outcome\"/" "$w/separate-contexts" > "$w/contexts"
+ run 1 "publication-outlives-$outcome-after-successful-steps"
+done
+cp "$w/separate-workflow" "$r/.github/workflows/release.yml";cp "$w/separate-contexts" "$w/contexts"
 sed '/needs: build/d' "$r/.github/workflows/release.yml" > "$w/no-edge";cp "$w/no-edge" "$r/.github/workflows/release.yml"
 run 1 missing-proof-edge
 awk -F '\t' '$1=="verdict" && $2=="publish-required-proof" && $5=="fail" {ok=1} END {exit !ok}' "$w/missing-proof-edge.results"

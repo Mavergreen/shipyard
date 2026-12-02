@@ -212,7 +212,7 @@ function run_frame(wf,instance,invoked,input_object,depth, base_context,context,
    active_instance=instance;output_object=job_outputs(wf,j,state)
   }
   if(scope=="required-gates" || scope=="workflow-contracts")verify_gate_liveness(wf,instance,j,invoked,selected)
-  states[instance,j]=state;outputs[instance,j]=output_object
+  states[instance,j]=state;proof_job_state[instance "/" j]=state;outputs[instance,j]=output_object
   if(state!="skipped")all_skipped=0
   if(state=="failure")any_failed=1
   if(state=="cancelled")any_cancelled=1
