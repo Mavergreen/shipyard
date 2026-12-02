@@ -87,8 +87,12 @@ done
 IFS=$old_ifs
 [ -n "$trusted_path" ] && [ -x "$SELF/version-git.sh" ] || exit 2
 ln -s "$SELF/version-git.sh" "$w/bin/git"
-sh "$SELF/git-read.sh" "$root" version-refs > "$w/tags-before" || fail 'release tags cannot be observed'
-sh "$SELF/git-read.sh" "$root" version-history > "$w/history-before" || fail 'release history cannot be observed'
+# spec: tests/policy-release-inputs-test.sh -- observed refs/history and the version authority use the same minimal Git environment.
+source_git() {
+ env -i PATH="$trusted_path" LC_ALL=C TZ=UTC TMPDIR="$w/tmp" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null sh "$SELF/git-read.sh" "$root" "$@"
+}
+source_git version-refs > "$w/tags-before" || fail 'release tags cannot be observed'
+source_git version-history > "$w/history-before" || fail 'release history cannot be observed'
 mode=$(env -i PATH="$trusted_path" GITHUB_EVENT_NAME="$event" LOCAL_RELEASE="$local_release" sh "$SCRIPTS/release-mode.sh") || exit 2
 : > "$w/git-errors"
 # spec: tests/policy-release-inputs-test.sh -- discarded Git errors in legacy helpers still invalidate the enclosing pure operation.
@@ -97,9 +101,9 @@ env -i PATH="$w/bin:$trusted_path" LC_ALL=C TZ=UTC TMPDIR="$w/tmp" GIT_CONFIG_NO
 [ "$(wc -l < "$w/version" | tr -d ' ')" = 1 ] || fail 'version authority did not return exactly one version'
 version=$(cat "$w/version")
 printf '%s\n' "$version" | awk '/^[A-Za-z0-9][A-Za-z0-9._+-]*$/ {ok=1} END{exit !ok}' || fail 'version contains unsupported characters'
-sh "$SELF/git-read.sh" "$root" version-refs > "$w/tags-after" || exit 2
+source_git version-refs > "$w/tags-after" || exit 2
 cmp -s "$w/tags-before" "$w/tags-after" || fail 'release tags changed during version resolution'
-sh "$SELF/git-read.sh" "$root" version-history > "$w/history-after" || exit 2
+source_git version-history > "$w/history-after" || exit 2
 cmp -s "$w/history-before" "$w/history-after" || fail 'release history changed during version resolution'
 sh "$SELF/snapshot.sh" --root "$root" --out "$w/after" || exit 2
 cmp -s "$w/snapshot" "$w/after" || fail 'source changed during version resolution'

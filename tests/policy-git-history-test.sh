@@ -62,7 +62,7 @@ rc=0;sh "$S" "$r" version-log -1 --format=%h HEAD --output="$w/escaped-output" >
 [ "$rc" = 2 ] && [ ! -e "$w/escaped-output" ] || { echo 'FAIL: version query accepted output redirection';exit 1; }
 # spec: scripts/policy/git-read.sh -- replacement refs also affect history and cannot be omitted from the version context.
 tree=$(git -C "$r" -c core.fsmonitor= rev-parse 'HEAD^{tree}')
-other=$(printf 'replacement\n' | git -C "$r" -c core.fsmonitor= -c core.hooksPath=/dev/null -c user.name=fixture -c user.email=fixture@example.invalid commit-tree "$tree")
+other=$(printf 'replacement\n' | git -C "$r" -c core.fsmonitor= -c core.hooksPath=/dev/null -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null commit-tree "$tree")
 git -C "$r" -c core.fsmonitor= -c core.hooksPath=/dev/null replace "$head" "$other"
 sh "$S" "$r" version-refs > "$w/replaced-refs"
 awk -F '\t' -v ref="refs/replace/$head" -v target="$other" '$1==ref && $2==target {ok=1} END{exit !ok}' "$w/replaced-refs" || { echo 'FAIL: replacement refs disappeared from version identity';exit 1; }

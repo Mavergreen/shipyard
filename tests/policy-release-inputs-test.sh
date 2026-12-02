@@ -50,7 +50,7 @@ mkdir "$w/tools"
 ln -s "$(command -v git)" "$w/tools/realgit"
 printf '%s\n' "$r" > "$w/tools/root"
 tree=$(git -C "$r" -c core.fsmonitor= rev-parse 'HEAD^{tree}')
-printf 'unrelated\n' | git -C "$r" -c core.fsmonitor= -c user.name=fixture -c user.email=fixture@example.invalid commit-tree "$tree" > "$w/tools/other"
+printf 'unrelated\n' | git -C "$r" -c core.fsmonitor= -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null commit-tree "$tree" > "$w/tools/other"
 cat > "$w/tools/git" <<'GIT'
 #!/bin/sh
 set -eu
@@ -68,6 +68,17 @@ chmod +x "$w/tools/git"
 sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/race.snapshot"
 rc=0;PATH="$w/tools:$PATH" sh "$S" --root "$r" --snapshot "$w/race.snapshot" --product widget --event push --local-release false --out "$w/race.facts" > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/race.facts" ] && [ -f "$w/tools/repointed" ] || { echo 'FAIL: moving tag target was accepted as stable version evidence';cat "$w/error";exit 1; }
+# spec: scripts/policy/release-inputs.sh -- ambient graft configuration must not alter the metadata identity of a calculation run in the minimal Git environment.
+git -C "$r" -c core.fsmonitor= config advice.graftFileDeprecated false
+run 0 clean-environment push false
+head=$(git -C "$r" -c core.fsmonitor= rev-parse HEAD)
+other=$(cat "$w/tools/other")
+printf '%s %s\n' "$head" "$other" > "$w/host-graft"
+GIT_GRAFT_FILE="$w/host-graft" sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/ambient.snapshot"
+cmp "$w/clean-environment.snapshot" "$w/ambient.snapshot" || { echo 'FAIL: graft fixture changed the source subject snapshot';exit 1; }
+rc=0;GIT_GRAFT_FILE="$w/host-graft" sh "$S" --root "$r" --snapshot "$w/ambient.snapshot" --product widget --event push --local-release false --out "$w/ambient.facts" > "$w/out" 2> "$w/error" || rc=$?
+[ "$rc" = 0 ] || { echo 'FAIL: irrelevant ambient graft prevented pure version resolution';cat "$w/error";exit 1; }
+cmp "$w/clean-environment.facts" "$w/ambient.facts" || { echo 'FAIL: ambient graft changed hermetic version facts';exit 1; }
 # spec: scripts/policy/release-inputs.sh -- a legacy helper's successful fallback cannot hide a failed Git read.
 cp "$r/INGREDIENTS.md" "$w/before-error-declaration"
 printf '# Ingredients\n\n## Versioning\n\n- port\n' > "$r/INGREDIENTS.md"
