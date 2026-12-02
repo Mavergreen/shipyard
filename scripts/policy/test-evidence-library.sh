@@ -26,7 +26,7 @@ evidence_context() {
  sh "$evidence_scripts/policy/test-plan-format.sh" "$evidence_plan" || return 2
  [ "$(evidence_plan_identity policy-code-sha256)" = "$(sh "$evidence_scripts/policy/code-digest.sh")" ] && [ "$(evidence_plan_identity helper-tree-sha256)" = "$(sh "$evidence_scripts/policy/helper-digest.sh")" ] || { evidence_fail 'test selection belongs to another trusted implementation';return 2; }
  evidence_tier=$(evidence_plan_identity tier)
- case "$evidence_tier" in checkout|source|artifact);;*)evidence_fail 'this tier requires a registered execution adapter';return 2;;esac
+ case "$evidence_tier" in checkout|source|artifact|runtime);;*)evidence_fail 'this tier requires a registered execution adapter';return 2;;esac
  prepared_identity=$(evidence_plan_identity prepared-manifest-sha256)
  if [ "$prepared_identity" != - ];then
   [ -n "$evidence_prepared" ] && [ -d "$evidence_prepared" ] && [ ! -L "$evidence_prepared" ] && [ -f "$evidence_prepared/.shipyard-sources.tsv" ] && [ ! -L "$evidence_prepared/.shipyard-sources.tsv" ] || return 2
