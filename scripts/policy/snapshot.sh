@@ -3,11 +3,12 @@
 # spec: tests/policy-snapshot-test.sh -- complete current Git subjects or a verified export, never an empty fallback.
 set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
-ROOT=.; OUT=; IMPORT=; EXPORT=; REQUIRED=
+ROOT=.; OUT=; IMPORT=; EXPORT=; REQUIRED=; TREE=0
 nl='
 '
 tab="$(printf '\t')"; cr="$(printf '\r')"
 while [ $# -gt 0 ]; do
+  if [ "$1" = --tree ]; then TREE=1; shift; continue; fi
   [ $# -ge 2 ] || { echo 'policy-snapshot: option needs value' >&2; exit 2; }
   case "$1" in
     --require) REQUIRED="$REQUIRED$2$nl" ;;
@@ -16,6 +17,7 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
+[ "$TREE" = 0 ] || [ -z "$IMPORT$EXPORT$REQUIRED" ] || exit 2
 [ -z "$EXPORT" ] || { [ -z "$OUT$IMPORT" ] || { echo 'policy-snapshot: conflicting export options' >&2; exit 2; }; OUT=$EXPORT; }
 [ -n "$OUT" ] && [ -d "$ROOT" ] || { echo 'policy-snapshot: needs --root DIR and --out FILE (or --write-export FILE)' >&2; exit 2; }
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
@@ -34,7 +36,12 @@ valid_path() {
   case "$1" in *'\'*|*'"'*|*"$tab"*|*"$cr"*|*"$nl"*) return 1 ;; esac
 }
 : > "$w/changed"; : > "$w/expected"
-if [ -n "$IMPORT" ]; then
+if [ "$TREE" = 1 ]; then
+  find . \( -type f -o -type l \) -print > "$w/found" || die 'cannot enumerate prepared tree'
+  LC_ALL=C sed 's|^[.]/||' "$w/found" > "$w/relative" || die 'cannot name prepared subjects'
+  LC_ALL=C sort "$w/relative" > "$w/paths" || die 'cannot sort prepared subjects'
+  awk '{print $0 "\tcandidate"}' "$w/paths" > "$w/input" || die 'cannot classify prepared subjects'
+elif [ -n "$IMPORT" ]; then
   sh "$SELF/format.sh" validate "$IMPORT" || die 'invalid export manifest'
   : > "$w/input"
   while IFS="$tab" read -r tag ep kind mode hash target origin; do
@@ -69,7 +76,9 @@ done < "$w/required"
 : > "$w/subjects"; : > "$w/files0"; previous_parent=
 while IFS="$tab" read -r p origin; do
   [ -n "$p" ] || continue
-  case "$origin:$p" in candidate:.superpowers/*|candidate:.idea/*|candidate:._*|candidate:*/._*) continue ;; esac
+  if [ "$TREE" = 0 ]; then
+    case "$origin:$p" in candidate:.superpowers/*|candidate:.idea/*|candidate:._*|candidate:*/._*) continue ;; esac
+  fi
   valid_path "$p" || die "unsupported or unsafe path: $p"
   parent=${p%/*}; [ "$parent" != "$p" ] || parent=.
   if [ "$parent" != "$previous_parent" ]; then
@@ -146,6 +155,7 @@ while IFS= read -r p; do
   printf 'index-diff\t%s\tworktree differs from index\n' "$(encode "$p")" >> "$w/result"
 done < "$w/changed"
 source_mode=git; [ -z "$IMPORT" ] || source_mode=export
+[ "$TREE" = 0 ] || source_mode=tree
 printf 'identity\tmode\t%s\n' "$source_mode" >> "$w/result"
 printf 'end\t%s\n' "$(($(wc -l < "$w/result") - 1))" >> "$w/result"
 sh "$SELF/format.sh" validate "$w/result" || die 'incomplete snapshot'

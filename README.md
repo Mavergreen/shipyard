@@ -401,9 +401,12 @@ checks a product even when its marker files are missing; `--kind non-product`
 explicitly classifies another repository. Unknown classification blocks. Artifact,
 runtime and remote checks remain separate pending tiers requiring built inputs,
 target evidence and Fleet's authenticated observations respectively.
-Declared vendored trees need the later verified ownership adapter. The affected
-checkout rules report blocked while that source scope cannot be established;
-they do not apply authored-source rules to upstream files.
+Declared vendored trees are excluded from authored-source privacy and patch rules
+only after their tracked pin and observed files match `TREE_SHA256` using the
+`shipyard-tree/v1` profile (`TREE_FORMAT=shipyard-tree/v1` records that profile).
+`sh scripts/policy/tree-digest.sh DIRECTORY` computes it. Missing, changed,
+unsupported, ignored or untracked inputs block the exclusion. Older hash formats
+remain blocked until a matching verifier is available.
 
 Local compatibility changes use `compatibility-decisions.tsv`: eight tab-separated
 fields, `subject`, `sha256`, `kind`, `reason`, `evidence`, `revisit`, `destination`,
@@ -433,3 +436,38 @@ This blocks whenever a source unit or mapping changes without a current review
 record and evidence. It verifies those records, not the quality of that judgment.
 Inventory acceptance does not prove runtime enforcement or authorize prose
 retirement; implementation, host evidence and adoption remain separate states.
+
+### Prepare and verify product sources
+
+Run the shared operation before compilation, with outputs outside the source
+checkout:
+
+```sh
+sh "$SHIPYARD_SCRIPTS/prepare-product-sources.sh" --root . --inputs sources.tsv \
+  --out "$BUILD_ROOT/prepared" --manifest "$BUILD_ROOT/sources.tsv"
+shipyard-check --root . --sources "$BUILD_ROOT/prepared"
+```
+
+`sources.tsv` has codec-escaped, tab-separated data rows:
+
+```text
+source<TAB>upstream<TAB>github-tarball<TAB>pins/upstream.pin
+patch-set<TAB>upstream<TAB>patches
+```
+
+Registered modes are `github-tarball` (`REPO`, `DIGEST`, `SHA256` key/value pin)
+and `git` (`REPO`, `REF`, `DIGEST`, using HTTPS or a local file URL). Pins are
+parsed as data; shell expressions, custom executable Git transports, TOFU and
+unaccounted Git submodules are unsupported. Every snapshot pin candidate
+(`components/*/version`, `*.pin`, or `pinned*`) and every `.patch` must be declared
+or explicitly excluded by an `exclude<TAB>path` row backed by a current scoped
+compatibility decision. Every applied patch needs such a decision too.
+
+Preparation verifies all pins, copies inputs against their snapshot digests,
+combines patch sets in declared order with each set in filename order, and calls
+the shared no-fuzz patch operation. Changed inputs or a failed producer leave no
+published result. A complete manifest and its generated provenance live inside
+the new prepared directory; the external manifest is a mirror. Independent
+`--sources` checks reobserve the actual trees, current source snapshot and derived
+provenance. These checks certify source identity and accounting, not the behavior
+or architectural merit of the patches. Existing broader gates remain required.

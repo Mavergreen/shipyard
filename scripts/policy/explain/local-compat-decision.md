@@ -4,7 +4,7 @@ State: implemented structural decision validation in the checkout slice. Semanti
 
 Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
 
-Contract: Require digest-bound classification, reason, revisit condition and existing evidence for each discovered patch or declared compatibility file. Temporary rows require destination and stable exit-task shape. Technical merit and live task existence are separate proof obligations. Authored ownership must be established; declared vendored trees currently block until the verified ownership adapter is available.
+Contract: Require digest-bound classification, reason, revisit condition and existing evidence for each discovered patch or declared compatibility file. Temporary rows require destination and stable exit-task shape. Technical merit and live task existence are separate proof obligations. Authored ownership must be established; only observed tracked vendored trees matching their pinned supported tree identity are excluded. Missing or changed ownership evidence blocks the affected check.
 
 ## Source context
 

@@ -19,13 +19,18 @@ if [ "$rc" -ne 0 ]; then
   [ "$list" = yes ] || cat
   exit 2
 fi
-trees="$(printf '%s\n' "$devs" | awk '$1 == "vendored" { c = $3; sub(/:$/, "", c); print $2 " " c }')"
+trees="$(printf '%s\n' "$devs" | awk '$1 == "vendored" {
+  line=$0; sub(/^vendored /,"",line); i=index(line,":"); head=substr(line,1,i-1)
+  component=head; sub(/^.* /,"",component)
+  path=substr(head,1,length(head)-length(component)-1)
+  print path " " component
+}')"
 if [ "$list" = yes ]; then
   [ -z "$trees" ] || printf '%s\n' "$trees"
   exit 0
 fi
 TREES="$trees" awk '
-  BEGIN { n = split(ENVIRON["TREES"], t, "\n"); for (i = 1; i <= n; i++) { split(t[i], f, " "); if (f[1] != "") p[f[1]] = 1 } }
+  BEGIN { n = split(ENVIRON["TREES"], t, "\n"); for (i = 1; i <= n; i++) { sub(/ [^ ]+$/, "", t[i]); if (t[i] != "") p[t[i]] = 1 } }
   {
     path = $0; k = index(path, "\t")
     while (k > 0) { path = substr(path, k + 1); k = index(path, "\t") }

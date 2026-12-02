@@ -69,10 +69,10 @@ teardown() { rm -rf "$WORK"; }
 }
 
 @test "--url prints the codeload URL of the commit, with or without .git" {
-  run env -u MAVERICKS_CODELOAD sh "$HELPER" --url "$REPO" "$D"
+  run sh -c 'unset MAVERICKS_CODELOAD; exec sh "$@"' _ "$HELPER" --url "$REPO" "$D"
   [ "$status" -eq 0 ]
   [ "$output" = "https://codeload.github.com/acme/widget/tar.gz/$D" ]
-  run env -u MAVERICKS_CODELOAD sh "$HELPER" --url https://github.com/acme/widget "$D"
+  run sh -c 'unset MAVERICKS_CODELOAD; exec sh "$@"' _ "$HELPER" --url https://github.com/acme/widget "$D"
   [ "$output" = "https://codeload.github.com/acme/widget/tar.gz/$D" ]
 }
 
