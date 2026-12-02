@@ -61,15 +61,15 @@ run 2
 printf 'schema\tunknown/v99\nend\t0\n' > "$w/input"
 run 2
 [ ! -s "$w/report" ] || exit 1
-# Invalid UTF-8 cannot cross the same protocol that Fleet validates strictly.
+# spec: scripts/policy/remote.sh -- invalid UTF-8 cannot cross the same protocol that Fleet validates strictly.
 invalid=$(printf '\377')
 input github-automerge github-automerge true observed "$invalid"
 run 2
 [ ! -s "$w/report" ] || { echo 'FAIL: invalid UTF-8 published evaluation';exit 1; }
-# Topic vocabulary and advisory behavior belong to the existing shared helper.
+# spec: scripts/repo-topics.sh -- topic vocabulary and advisory behavior belong to the existing shared helper.
 input github-topics github-topics valid observed '["mavergreen","mavericks","macos","osx","retrocomputing","cli"]'
 run 0
-# Export observes a real checkout and binds the complete source snapshot.
+# spec: scripts/policy/remote-export.sh -- export observes a real checkout and binds the complete source snapshot.
 . "$here/tests/lib/policy_fixture.sh"
 policy_fixture "$w/product";r=$w/product
 mkdir -p "$r/.github/workflows"
@@ -83,13 +83,15 @@ cmp -s "$w/desired" "$w/current-desired" || { echo 'FAIL: current export did not
 rc=0;sh "$S" export --root "$r" --repo Mavergreen/demo --revision "$revision" > "$w/wrong" || rc=$?
 [ "$rc" = 2 ] && [ ! -s "$w/wrong" ] || { echo 'FAIL: wrong source revision exported';exit 1; }
 
-# The remote reader query consumes workflow bytes as data and shares trigger semantics.
+# spec: scripts/policy/workflow/applicable.sh -- the remote reader query consumes workflow bytes as data and shares trigger semantics.
 printf 'on:\n  push:\n    branches-ignore: [main]\njobs: {}\n' | sh "$S" workflow-applicable --event push --ref refs/heads/main --default-ref refs/heads/main > "$w/applicable"
 awk -F '\t' '$1=="applicable" && $2=="no" {ok=1} END{exit !ok}' "$w/applicable"
-# Implementation identity includes code bytes and cannot silently omit linked code.
-mkdir -p "$w/trusted"
+# spec: scripts/policy/code-digest.sh -- implementation identity includes code bytes and cannot silently omit linked code.
+mkdir -p "$w/trusted/lib"
 cp -R "$here/scripts/policy" "$w/trusted/policy"
 cp "$here/scripts/repo-topics.sh" "$here/scripts/required-checks.sh" "$here/scripts/required-gate.sh" "$w/trusted/"
+cp "$here/scripts/deviations.sh" "$w/trusted/"
+cp "$here/scripts/lib/vendored.sh" "$w/trusted/lib/"
 old_version=$(sh "$w/trusted/policy/remote.sh" version)
 printf '\n# identity mutation\n' >> "$w/trusted/policy/workflow/expressions.awk"
 new_version=$(sh "$w/trusted/policy/remote.sh" version)
