@@ -19,7 +19,13 @@ filtered="$(printf 'upstream tree/QUEUE.md\noutside.txt\n' | sh "$here/scripts/l
 S="$here/scripts/policy-check.sh"
 run() { want=$1; rc=0; sh "$S" --root "$w/repo" --format records > "$w/report" 2> "$w/error" || rc=$?; [ "$rc" = "$want" ] || { echo "FAIL: ownership exit $rc, want $want: $(cat "$w/error")"; exit 1; }; sh "$here/scripts/policy/format.sh" validate "$w/report"; }
 run 0
-awk -F '\t' '$1=="result" && $3!="pass" {bad=1} END {exit bad}' "$w/report"
+awk -F '\t' '
+ $1=="result" {
+  if($3!~/^(pass|not-applicable)$/)bad=1
+  if($2=="working-files-private" && $3=="pass")private_proof++
+  if($2=="local-compat-decision" && $3=="pass")decision_proof++
+ }
+ END {exit bad || private_proof!=1 || decision_proof!=1}' "$w/report"
 printf 'local edit\n' >> "$w/repo/upstream tree/QUEUE.md"
 run 2
 printf 'upstream work queue\n' > "$w/repo/upstream tree/QUEUE.md"
