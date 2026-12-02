@@ -17,6 +17,8 @@ trap 'rc=$?; rm -rf "$w"; [ -z "$pending" ] || rm -f "$pending"; if [ "$rc" = 0 
 sh "$SELF/policy/format.sh" validate "$SNAPSHOT" || exit 2
 cp "$SNAPSHOT" "$w/snapshot" || exit 2
 hash_file() { shasum -a 256 < "$1" > "$w/hash" || exit 2; read -r digest rest < "$w/hash" || exit 2; [ "${#digest}" = 64 ] || exit 2; printf '%s\n' "$digest"; }
+policy_code=$(sh "$SELF/policy/code-digest.sh") || exit 2
+helper_tree=$(sh "$SELF/policy/helper-digest.sh") || exit 2
 copy_input() {
   encoded=$1; destination=$2
   path="$(printf '%s' "$encoded" | sh "$SELF/policy/format.sh" decode)" || exit 2
@@ -142,6 +144,7 @@ bats_ready=0; command -v bats > /dev/null 2>&1 && bats_ready=1
 printf 'schema\tshipyard-test-plan/v1\nidentity\thost\t%s\nidentity\ttier\t%s\nidentity\tsource-snapshot-sha256\t%s\nidentity\tcapabilities-sha256\t%s\n' "$HOST" "$TIER" "$(hash_file "$w/snapshot")" "$(hash_file "$SELF/policy/capabilities.tsv")" > "$w/report"
 printf 'identity\tctest-json-sha256\t%s\nidentity\tartifact-bindings-sha256\t%s\nidentity\tprepared-manifest-sha256\t%s\n' "$ctest_hash" "$artifact_bindings_hash" "$prepared_manifest_hash" >> "$w/report"
 printf 'identity\texemptions-sha256\t%s\nidentity\tsource-context-sha256\t%s\n' "$exemptions_hash" "$source_context_hash" >> "$w/report"
+printf 'identity\tpolicy-code-sha256\t%s\nidentity\thelper-tree-sha256\t%s\n' "$policy_code" "$helper_tree" >> "$w/report"
 status=0
 LC_ALL=C awk -F '\t' -v tier="$TIER" -v host="$HOST" -v bats="$bats_ready" -v configured="${CTEST_JSON:+yes}" -v native="$native_ready" -v darwin="$darwin_ready" -v macho="$macho_ready" -v plist="$plist_ready" -v package_reader="$package_ready" -v native_gap="$native_gap_known" -v darwin_gap="$darwin_gap_known" -v context="$source_context_hash" '
   function field(s,t) {t=s; gsub(/%25|%09|%0A|%0D/,"",t); return t !~ /%|[\r\001-\010\013\014\016-\037]/}
@@ -251,6 +254,7 @@ LC_ALL=C awk -F '\t' -v tier="$TIER" -v host="$HOST" -v bats="$bats_ready" -v co
 ' "$SELF/policy/capabilities.tsv" "$w/snapshot" "$w/decisions" "$w/headers" "$w/discovered" "$w/ctest" "$w/artifacts" "$w/sources" "$w/exemptions" "$w/declarations" >> "$w/report" || status=$?
 printf 'end\t%s\n' "$(awk 'END {print NR-1}' "$w/report")" >> "$w/report"
 sh "$SELF/policy/test-plan-format.sh" "$w/report" || exit 2
+[ "$policy_code" = "$(sh "$SELF/policy/code-digest.sh")" ] && [ "$helper_tree" = "$(sh "$SELF/policy/helper-digest.sh")" ] || { echo 'test-plan: trusted implementation changed during planning' >&2;exit 2; }
 pending="$(mktemp "$OUT.pending.XXXXXX")" || exit 2
 cp "$w/report" "$pending" || exit 2
 [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || exit 2
