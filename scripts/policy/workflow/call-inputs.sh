@@ -25,7 +25,7 @@ set -- "$w/verified/manifest.tsv"
 while IFS= read -r model;do set -- "$@" "$w/verified/$model";done < "$w/models"
 rc=0
 SHIPYARD_INPUT_MANIFEST=$w/verified/manifest.tsv SHIPYARD_INPUT_BUNDLE=$w/verified \
- awk -f "$SELF/expressions.awk" -f "$SELF/call-inputs.awk" "$@" > "$w/rows" || rc=$?
+ awk -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/call-inputs.awk" "$@" > "$w/rows" || rc=$?
 case "$rc" in 0|1);;*)exit 2;;esac
 [ -s "$w/rows" ] || exit 2
 sh "$SELF/../snapshot.sh" --root "$root" --out "$w/current" || exit 2

@@ -9,7 +9,7 @@ w="$(mktemp -d "${TMPDIR:-/tmp}/structured-read.XXXXXX")"; pending=;finished=0
 trap 'rc=$?; rm -rf "$w"; [ -z "$pending" ] || rm -f "$pending"; if [ "$rc" = 0 ] && [ "$finished" != 1 ]; then exit 2; fi; exit "$rc"' EXIT
 LC_ALL=C tr -d '\000' < "$INPUT" > "$w/input" || exit 2
 cmp -s "$INPUT" "$w/input" || exit 2
-LC_ALL=C awk -v source="$INPUT" -f "$SELF/json.awk" "$w/input" > "$w/nodes" || exit 2
+LC_ALL=C awk -v source="$INPUT" -f "$SELF/json-library.awk" -f "$SELF/json.awk" "$w/input" > "$w/nodes" || exit 2
 [ -s "$w/nodes" ] || exit 2
 printf 'schema\tshipyard-structured/v1\n' > "$w/model"
 printf 'identity\tsource-file\t' >> "$w/model"

@@ -83,6 +83,15 @@ function json(id, depth,out,i,key,indent,childindent) {
  if(sizes[id])out=out "\n" indent
  return out (types[id]=="map"?"}":"]")
 }
+function json_emit(kind,path,type,value,line, id,parent,key,pid) {
+ id=make(kind=="scalar"?type:kind,kind=="scalar"?value:"");json_expression_paths[path]=id
+ if(path=="$")json_expression_result=id
+ else {
+  parent=path;sub(/\/[^\/]*$/,"",parent);key=pointer_decode(substr(path,length(parent)+2));pid=json_expression_paths[parent]
+  if((pid SUBSEP fold(key)) in members)fail("case-insensitive JSON key collision")
+  put(pid,key,id)
+ }
+}
 function token( c,start,n,s) {
  while(position<=length(expression) && substr(expression,position,1) ~ /[ \r\n\t]/)position++
  c=substr(expression,position,1);lexeme="";lexvalue=""
@@ -190,6 +199,11 @@ function invoke(name,call_id,count, a,b,s,out,i,c,j,key,id,result,identity_depen
   id=make("string",out);symbolic[id]=identity_dependent;return id
  }
  if(name=="tojson") {if(count!=1)fail("toJSON requires one argument");id=make("string",json(a));symbolic[id]=has_symbol(a);return id}
+ if(name=="fromjson") {
+  if(count!=1)fail("fromJSON requires one argument")
+  if(has_symbol(a))fail("identity-dependent JSON decoding requires a registered adapter")
+  json_parse(string(a));return json_expression_result
+ }
  if(name=="hashfiles")fail("hashFiles requires an explicit trusted producer contract")
  fail("unknown or unsupported expression function: " name)
 }

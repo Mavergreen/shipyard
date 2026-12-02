@@ -41,10 +41,25 @@ check "needs.build.outputs.absent == ''" boolean true
 check "toJSON(inputs.MixedCase)" string '"retained"'
 check "toJSON(inputs)" string '{%0A  "publish": false,%0A  "MixedCase": "retained"%0A}'
 check "toJSON(inputs.publish)" string false
+check "fromJSON('true')" boolean true
+check "fromJSON('false')" boolean false
+check "fromJSON('3')" number 3
+check "fromJSON('null')" null null
+check "fromJSON('[true,false]')[1]" boolean false
+check "fromJSON('{\"present\":true}').present" boolean true
+check "fromJSON(toJSON(inputs)).publish" boolean false
+check "fromJSON('true') && fromJSON('true')" boolean true
+check "fromJSON('{\"nested\":[{\"ok\":true}]}').nested[0].ok" boolean true
+
 check "toJSON(needs.build.outputs)" string '{%0A  "publish": "yes"%0A}'
 for expr in 'unknownFunction()' 'undeclared.producer == true' "github.ref == 'unterminated" 'true trailing' 'success(1)' 'hashFiles('"'**/*.pin'"')';do
  printf '%s\n' "$expr" > "$w/expression";rc=0
  sh "$S" --expression "$w/expression" --context "$w/context" --out "$w/no" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = 2 ] && [ ! -e "$w/no" ] || { echo "FAIL: unsupported expression accepted: $expr";exit 1; }
+done
+for payload in '' 'true trailing' '01' '{"a":1,"a":2}' '{"a":1,"A":2}' '"\u0000"' '"\uD800"' '[true,]' '{"a":}';do
+ printf "fromJSON('%s')\n" "$payload" > "$w/expression";rc=0
+ sh "$S" --expression "$w/expression" --context "$w/context" --out "$w/no" > "$w/out" 2> "$w/error" || rc=$?
+ [ "$rc" = 2 ] && [ ! -e "$w/no" ] || { echo 'FAIL: invalid or ambiguous JSON value published';exit 1; }
 done
 printf 'PASS: policy-workflow-expressions\n'

@@ -19,7 +19,7 @@ if [ "$inspect" = 1 ];then printf '{}\n' > "$w/context";else cp "$context" "$w/c
 tr -d '\000' < "$w/expression" > "$w/nonul";cmp -s "$w/expression" "$w/nonul" || exit 2
 sh "$SELF/../structured/read.sh" read-json "$w/context" --out "$w/context-model"
 awk -f "$SELF/../structured/validate.awk" "$w/context-model"
-awk -v inspection="$inspect" -v context="$w/context-model" -f "$SELF/expressions.awk" -f "$SELF/expression-main.awk" "$w/context-model" "$w/expression" > "$w/value" || exit 2
+awk -v inspection="$inspect" -v context="$w/context-model" -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/expression-main.awk" "$w/context-model" "$w/expression" > "$w/value" || exit 2
 [ -s "$w/value" ] || exit 2
 if [ "$inspect" = 1 ];then schema=shipyard-expression-references/v1;else schema=shipyard-expression/v1;fi
 printf 'schema\t%s\n' "$schema" > "$w/result"
