@@ -2,6 +2,8 @@
 # platform: host-agnostic
 #   usage: run-repo-tests.sh [ctest-preset]
 #          run-repo-tests.sh --strict-host
+#          run-repo-tests.sh --plan PLAN --evidence NEW_DIR
+#          Plan mode captures selected observations with bound inputs and producer status.
 #          Runs this repo's tests the same way every repo does. With a preset and a CMakeLists.txt
 #          declaring `add_test`, drives ctest (container-tools, tailscale); otherwise runs every
 #          top-level tests/*.sh and tests/*.bats. Subdirectories are fixtures and sub-suites with
@@ -20,6 +22,32 @@
 #       a CI line (macports-legacy-support had 9 test files CI never ran; two had silently rotted).
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
+# spec: scripts/run-repo-tests.sh header -- the line in which a shell says the test's own shell died on an
+#       expansion error: it names the file as the runner ran it (or a tests/lib helper the file
+#       sources), so a child that died, and whose status the test checked, is not the test's death.
+# platform: on 10.9 (bash 3.2 as sh) a test under `set -eu` with an EXIT trap exits 0 from that death,
+#           so its status alone cannot be believed: a crash halfway through read as a PASS.
+own_death() {
+  awk -v t="$1" '
+    (index($0, t ":") == 1 || $0 ~ /^([^:]*\/)?tests\/lib\/[^:\/]*:/) &&
+      $0 ~ /: (line )?[0-9]+: / &&
+      $0 ~ /: (unbound variable|parameter (null or )?not set|[Bb]ad substitution)$/ { print; exit }' "$2"
+}
+
+tap_skips() { grep -Eq '^[[:space:]]*((not[[:space:]]+)?ok([[:space:]]|$).*#[[:space:]]*[sS][kK][iI][pP]|1[.][.]0([[:space:]]|$))' "$1"; }
+case "${1-}" in
+ --plan)shift;exec sh "$SELF/policy/run-test-plan.sh" --root "$PWD" --plan "$@";;
+ --classify)
+  [ $# = 4 ] && [ -f "$4" ] || exit 2
+  case "$3" in ''|*[!0-9]*)exit 2;;esac
+  [ "$3" -le 255 ] || exit 2
+  if [ "$3" != 0 ];then printf 'fail\n';exit 0;fi
+  tap_status=0;tap_skips "$4" || tap_status=$?
+  case "$tap_status" in 0)printf 'fail\n';exit 0;;1);;*)exit 2;;esac
+  shell_death=$(own_death "$2" "$4") || exit 2
+  if [ -n "$shell_death" ];then printf 'fail\n';else printf 'pass\n';fi
+  exit 0;;
+esac
 preset=""; strict=0
 for a in "$@"; do
   case "$a" in
@@ -146,14 +174,17 @@ drain_oldest() {
   if [ "$strict" -eq 1 ] && [ "$dhost" = host-agnostic ]; then
     case "$rc" in
       77) echo "FAIL $dt (skipped, but it declares itself host-agnostic, so it must run on $os)"; sed 's/^/    | /' "$log"; status=1; return 0 ;;
-      0) if grep -q '^ok [0-9][0-9]* .*# skip' "$log"; then
-           echo "FAIL $dt (skipped some of its cases, but it declares itself host-agnostic, so they must run on $os)"; sed 's/^/    | /' "$log"; status=1; return 0
-         fi ;;
+      0) tap_status=0;tap_skips "$log" || tap_status=$?
+         case "$tap_status" in
+          0)echo "FAIL $dt (skipped some of its cases, but it declares itself host-agnostic, so they must run on $os)"; sed 's/^/    | /' "$log"; status=1; return 0;;
+          1);;
+          *)echo "FAIL $dt (cannot inspect skipped-case results)";status=1;return 0;;
+         esac ;;
     esac
   fi
   case "$dt:$rc" in
     *.sh:0|*.sh:77)
-      died="$(own_death "$dt" "$log")"
+      died="$(own_death "$dt" "$log")" || { echo "FAIL $dt (cannot inspect shell outcome)";status=1;return 0; }
       if [ -n "$died" ]; then
         echo "FAIL $dt (exit $rc, but its shell died: $died)"; sed 's/^/    | /' "$log"; status=1; return 0
       fi ;;
@@ -163,17 +194,6 @@ drain_oldest() {
     77) echo "SKIP $dt (unmet prerequisites)" ;;
     *)  echo "FAIL $dt (exit $rc)"; sed 's/^/    | /' "$log"; status=1 ;;
   esac
-}
-
-# spec: scripts/run-repo-tests.sh header -- the line in which bash says the test's own shell died on an
-#       expansion error: it names the file as the runner ran it (or a tests/lib helper the file
-#       sources), so a child that died, and whose status the test checked, is not the test's death.
-# platform: on 10.9 (bash 3.2 as sh) a test under `set -eu` with an EXIT trap exits 0 from that death,
-#           so its status alone cannot be believed: a crash halfway through read as a PASS.
-own_death() {
-  awk -v t="$1" '
-    (index($0, t ": line ") == 1 || $0 ~ /^([^:]*\/)?tests\/lib\/[^:\/]*: line /) &&
-      $0 ~ /: line [0-9]+: .*: (unbound variable|parameter null or not set|bad substitution)$/ { print; exit }' "$2"
 }
 
 # spec: scripts/run-repo-tests.sh header -- results print in file order, so this prints every leading
