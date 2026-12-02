@@ -1,0 +1,20 @@
+# scope read write contract
+# GitHub workflow syntax, observed2026-12-02: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions
+# Unknown scopes/levels require an adapter; this is a requested-permission model, not a runtime capability assertion.
+actions	1	1	resource
+artifact-metadata	1	1	resource
+attestations	1	1	resource
+checks	1	1	resource
+code-quality	1	1	resource
+contents	1	1	resource
+copilot-requests	0	1	resource
+deployments	1	1	resource
+discussions	1	1	resource
+id-token	0	1	oidc
+issues	1	1	resource
+packages	1	1	resource
+pages	1	1	resource
+pull-requests	1	1	resource
+security-events	1	1	resource
+statuses	1	1	resource
+vulnerability-alerts	1	0	resource
