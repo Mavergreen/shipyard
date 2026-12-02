@@ -36,7 +36,7 @@ setup() {
 }
 
 @test "unset needs is a misconfiguration" {
-  run env -u NEEDS_JSON sh "$GATE"
+  run sh -c 'unset NEEDS_JSON; exec sh "$1"' sh "$GATE"
   [ "$status" -eq 2 ]
 }
 

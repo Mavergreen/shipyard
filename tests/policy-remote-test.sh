@@ -89,7 +89,7 @@ awk -F '\t' '$1=="applicable" && $2=="no" {ok=1} END{exit !ok}' "$w/applicable"
 # Implementation identity includes code bytes and cannot silently omit linked code.
 mkdir -p "$w/trusted"
 cp -R "$here/scripts/policy" "$w/trusted/policy"
-cp "$here/scripts/repo-topics.sh" "$here/scripts/required-checks.sh" "$w/trusted/"
+cp "$here/scripts/repo-topics.sh" "$here/scripts/required-checks.sh" "$here/scripts/required-gate.sh" "$w/trusted/"
 old_version=$(sh "$w/trusted/policy/remote.sh" version)
 printf '\n# identity mutation\n' >> "$w/trusted/policy/workflow/expressions.awk"
 new_version=$(sh "$w/trusted/policy/remote.sh" version)

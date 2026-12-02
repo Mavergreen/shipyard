@@ -34,6 +34,7 @@ remote=$prefix/share/cmake/MavericksShipyard/scripts/policy/remote.sh
 sh "$remote" export --root "$w/product" --repo Mavergreen/demo --revision "$revision" > "$w/remote-desired" || fail 'installed remote export closure'
 printf 'on: push\njobs: {}\n' | sh "$remote" workflow-applicable --event push --ref refs/heads/main --default-ref refs/heads/main > "$w/remote-applies" || fail 'installed workflow reader closure'
 awk -F '\t' '$1=="applicable" && $2=="yes" {ok=1} END{exit !ok}' "$w/remote-applies" || fail 'installed applicability omitted decision'
+NEEDS_JSON='{"build":{"result":"success"}}' sh "$prefix/share/cmake/MavericksShipyard/scripts/required-gate.sh" > "$w/gate.log" 2>&1 || fail 'installed native runtime gate dependency closure'
 rm "$prefix/share/cmake/MavericksShipyard/scripts/policy/registry.tsv"
 rc=0; "$prefix/bin/shipyard-check" --list > /dev/null 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] || fail 'missing installed data must block, not fall back to source'
