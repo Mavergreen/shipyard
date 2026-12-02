@@ -25,6 +25,7 @@ fail() { printf 'release-plan: %s\n' "$1" >&2;exit 2; }
 cp "$context" "$w/context"
 tr -d '\000' < "$w/context" > "$w/no-nul";cmp -s "$w/context" "$w/no-nul" || fail 'NUL in context'
 awk -F '\t' '
+ function field(s,t) {t=s;gsub(/%25|%09|%0A|%0D/,"",t);return t !~ /%|[\r\001-\010\013\014\016-\037]/}
  NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-release-context/v1")bad=1;next}
  {if(done)bad=1
   if($1=="end") {if(NF!=2 || $2!~/^[0-9]+$/ || $2+0!=n)bad=1;done=1;next};n++
@@ -37,8 +38,10 @@ awk -F '\t' '
    else if($2=="ref") {if($3!~/^refs\/[A-Za-z0-9._\/-]+$/)bad=1}
    else if($2~/^(local-release|reconcile|package|modern-smoke|releases-complete)$/) {if($3!~/^(true|false)$/)bad=1}
    else bad=1
-  } else if($1=="release") {
-   if(NF!=3 || $2!~/^[A-Za-z0-9][A-Za-z0-9._+-]*$/ || tags[$2]++ || $3!~/^[A-Za-z0-9:._+-]+$/)bad=1
+  } else if($1=="release" || $1=="release-body") {
+   if(NF!=3 || $2!~/^[A-Za-z0-9][A-Za-z0-9._+-]*$/ || tags[$2]++)bad=1
+   if($1=="release" && $3!~/^[A-Za-z0-9:._+-]+$/)bad=1
+   if($1=="release-body" && !field($3))bad=1
   } else bad=1
  }
  END {split("product repository model event ref local-release reconcile package modern-smoke releases-complete",keys," ");for(i=1;i<=10;i++)if(seen[keys[i]]!=1)bad=1;if(!done)bad=1;exit bad ? 2 : 0}
@@ -84,7 +87,16 @@ esac
 if [ "$publish" = yes ] && { [ "$local_release" != true ] || [ "$reconcile" = true ]; };then
  if [ "$(value releases-complete)" != true ];then publish=blocked;reason=release-observation-unavailable
  else
-  awk -F '\t' '$1=="release" {printf "%s\t%s\n",$2,($3=="-" ? "" : $3)}' "$w/context" > "$w/releases"
+  . "$SELF/lib.sh"
+  awk -F '\t' '$1=="release" || $1=="release-body" {print}' "$w/context" > "$w/release-rows"
+  : > "$w/releases"
+  while IFS="$tab" read -r record tag payload;do
+   if [ "$record" = release-body ];then
+    printf '%s' "$payload" | sh "$P/format.sh" decode > "$w/release-body" || fail 'malformed release body encoding'
+    marker=$(state_marker < "$w/release-body") || fail 'release marker could not be read'
+   else marker=$payload;[ "$marker" != - ] || marker=;fi
+   printf '%s\t%s\n' "$tag" "$marker" >> "$w/releases"
+  done < "$w/release-rows"
   decision=$(env -i PATH="$PATH" LC_ALL=C MAVERICKS_RELEASES="$(cat "$w/releases")" sh "$SELF/release-needed.sh" --digest "$digest" --version "$version") || fail 'release state decision failed'
   case "$decision" in
    PUBLISH);;

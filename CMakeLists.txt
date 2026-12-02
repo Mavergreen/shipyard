@@ -150,6 +150,8 @@ install(CODE "${_msc_presets_code}")
 install(DIRECTORY scripts DESTINATION "${_dest}" USE_SOURCE_PERMISSIONS)
 # spec: tests/policy-installed-test.sh -- a standalone component verifies the installed fast checker without build-tool downloads.
 install(PROGRAMS scripts/shipyard-check-launcher.sh DESTINATION bin RENAME shipyard-check COMPONENT policy)
+# spec: tests/policy-installed-test.sh -- pure planning shares version/state operations and their transitive helper closure; copied helpers are data, not install-time commands.
+install(DIRECTORY scripts DESTINATION "${_dest}" USE_SOURCE_PERMISSIONS COMPONENT policy)
 install(PROGRAMS scripts/policy-check.sh scripts/repo-topics.sh scripts/required-checks.sh scripts/required-gate.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
 install(PROGRAMS scripts/source-provenance.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
 install(PROGRAMS scripts/deviations.sh DESTINATION "${_dest}/scripts" COMPONENT policy)

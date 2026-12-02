@@ -8,7 +8,13 @@ SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 verb=$1;shift
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-remote.XXXXXX");trap 'rm -rf "$w"' EXIT
 version=$(sh "$SELF/code-digest.sh") || exit 2
-case "$verb" in check-coverage)sh "$SELF/check-coverage.sh" "$@";exit $?;;version)[ $# = 0 ] || exit 2;printf '%s\n' "$version";exit 0;;workflow-applicable)
+case "$verb" in release-plan)
+ [ $# = 2 ] && [ "$1" = --root ] || exit 2
+ cat > "$w/context"
+ sh "$SELF/../release-plan.sh" --root "$2" --context "$w/context" --out "$w/release-plan" || exit 2
+ sh "$SELF/release-plan-format.sh" "$w/release-plan" || exit 2
+ cat "$w/release-plan"
+ exit 0;;check-coverage)sh "$SELF/check-coverage.sh" "$@";exit $?;;version)[ $# = 0 ] || exit 2;printf '%s\n' "$version";exit 0;;workflow-applicable)
  [ $# = 6 ] && [ "$1" = --event ] && [ "$3" = --ref ] && [ "$5" = --default-ref ] || exit 2
  cat > "$w/workflow.yml"
  sh "$SELF/workflow/model.sh" read "$w/workflow.yml" --out "$w/model" || exit 2
