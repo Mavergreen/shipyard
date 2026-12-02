@@ -11,20 +11,28 @@ function put(object,key,value,canonical) {
  if(!((object SUBSEP canonical) in members))order[object,sizes[object]++]=canonical
  members[object,canonical]=value;labels[object,canonical]=key
 }
+function require_available(id) {if(unavailable[id]!="")fail(unavailable[id]);return id}
+function required_member(object,key,type, id) {
+ if(!((object SUBSEP fold(key)) in members))fail("missing scenario fact " key)
+ id=members[object,fold(key)];if(types[id]!=type)fail("invalid scenario fact type " key);return id
+}
 function has_symbol(id, i,key) {
+ require_available(id)
  if(symbolic[id])return 1
  if(types[id]~/^(map|list|projection)$/)for(i=0;i<sizes[id];i++) {key=(types[id]=="projection"?i:order[id,i]);if(has_symbol(members[id,key]))return 1}
  return 0
 }
-function truth(id) {return !(types[id]=="null" || (types[id]=="boolean" && values[id]=="false") || (types[id]=="number" && values[id]+0==0) || (types[id]=="string" && values[id]==""))}
+function truth(id) {require_available(id);return !(types[id]=="null" || (types[id]=="boolean" && values[id]=="false") || (types[id]=="number" && values[id]+0==0) || (types[id]=="string" && values[id]==""))}
 function string(id) {
+ require_available(id)
  if(types[id]=="null")return ""
- if(types[id]=="map" || types[id]=="list")fail("object/array cannot be implicitly converted to a string")
+ if(types[id]~/^(map|list|projection)$/)fail("object/array cannot be implicitly converted to a string")
  if(types[id]=="number")return sprintf("%.15g",values[id]+0)
  return values[id]
 }
 function fold(s) {if(s ~ /[\200-\377]/)fail("non-ASCII case comparison requires a registered adapter");return tolower(s)}
 function numeric(id, s,base,i,d,n) {
+ require_available(id)
  if(has_symbol(id))fail("identity-dependent numeric conversion is unsupported")
  if(types[id]=="null")return 0
  if(types[id]=="boolean")return values[id]=="true"?1:0
@@ -40,9 +48,10 @@ function numeric(id, s,base,i,d,n) {
  return s+0
 }
 function equal(a,b, x,y) {
+ require_available(a);require_available(b)
  if(has_symbol(a) || has_symbol(b))fail("identity-dependent comparison is unsupported")
  if(types[a]==types[b]) {
-  if(types[a]=="map" || types[a]=="list")return a==b
+  if(types[a]~/^(map|list|projection)$/)return a==b
   if(types[a]=="string")return fold(values[a])==fold(values[b])
   if(types[a]=="number")return values[a]+0==values[b]+0
   return values[a]==values[b]
@@ -51,6 +60,7 @@ function equal(a,b, x,y) {
 }
 function boolean(value) {return make("boolean",value?"true":"false")}
 function lookup(id,key, out,i,child,n) {
+ require_available(id)
  if(inspection) {out=make("string","");if(reference_path[id]!="")reference_path[out]=reference_path[id] "/" (key==""?"*":fold(key));return out}
  if(types[id]=="projection") {
   out=make("projection","");n=0
@@ -65,6 +75,7 @@ function lookup(id,key, out,i,child,n) {
  return make("string","")
 }
 function project(id, out,i) {
+ require_available(id)
  if(inspection) {out=make("string","");if(reference_path[id]!="")reference_path[out]=reference_path[id] "/*";return out}
  if(types[id]!~/^(map|list|projection)$/)fail("wildcard projection requires an object/array")
  out=make("projection","")
@@ -75,6 +86,7 @@ function quote_json(s, out,i,c,n) {
  out="\"";for(i=1;i<=length(s);i++) {c=substr(s,i,1);n=ordinal[c];if(c=="\"" || c=="\\")out=out "\\" c;else if(c=="\n")out=out "\\n";else if(c=="\r")out=out "\\r";else if(c=="\t")out=out "\\t";else if(n<32)fail("unsupported JSON control");else out=out c};return out "\""
 }
 function json(id, depth,out,i,key,indent,childindent) {
+ require_available(id)
  if(types[id]=="string")return quote_json(values[id])
  if(types[id] ~ /^(number|boolean|null)$/)return values[id]
  indent="";for(i=0;i<depth;i++)indent=indent "  ";childindent=indent "  "
@@ -158,7 +170,7 @@ function primary(depth, id,name,key,call_id,count) {
    require(")");id=invoke(name,call_id,count)
   } else {
    if(inspection) {
-    if(fold(name)!~/^(github|env|inputs|vars|needs|strategy|matrix|steps|job|runner|secrets)$/)fail("unsupported expression context: " name)
+    if(fold(name)!~/^(github|env|inputs|vars|needs|strategy|matrix|steps|job|jobs|runner|secrets)$/)fail("unsupported expression context: " name)
     id=make("string","");reference_path[id]=fold(name)
    } else {
     if(!(root SUBSEP fold(name) in members))fail("context producer is unavailable: " name)
@@ -192,7 +204,7 @@ function logical_or(depth, a,b) {a=logical_and(depth+1);while(lexeme=="||") {tok
 function invoke(name,call_id,count, a,b,s,out,i,c,j,key,id,result,identity_dependent) {
  name=tolower(name);a=args[call_id,0];b=args[call_id,1]
  if(inspection) {
-  if(name ~ /^(always|success|failure|cancelled)$/ && count==0)return make("string","")
+  if(name ~ /^(always|success|failure|cancelled)$/ && count==0) {has_status=1;return make("string","")}
   if(name ~ /^(startswith|endswith|contains)$/ && count==2)return make("string","")
   if(name=="join" && count>=1 && count<=2)return make("string","")
   if(name ~ /^(tojson|fromjson)$/ && count==1)return make("string","")

@@ -34,6 +34,7 @@ check "'not a number' == 0" boolean false
 check "always() && !cancelled() && !success() && !failure()" boolean true
 check "startsWith(github.ref, 'refs/PULL/')" boolean true
 check "contains(needs.*.result, 'skipped')" boolean true
+check "needs.*.result == needs.*.result" boolean false
 check "join(needs.*.result, ',')" string success,skipped
 check "format('release-{0}-{1}', github.event_name, needs.build.outputs.publish)" string release-pull_request-yes
 check "needs['build'].outputs['publish']" string yes
@@ -52,7 +53,7 @@ check "fromJSON('true') && fromJSON('true')" boolean true
 check "fromJSON('{\"nested\":[{\"ok\":true}]}').nested[0].ok" boolean true
 
 check "toJSON(needs.build.outputs)" string '{%0A  "publish": "yes"%0A}'
-for expr in 'unknownFunction()' 'undeclared.producer == true' "github.ref == 'unterminated" 'true trailing' 'success(1)' 'hashFiles('"'**/*.pin'"')';do
+for expr in "format('{0}', needs.*.result)" 'unknownFunction()'  'undeclared.producer == true' "github.ref == 'unterminated" 'true trailing' 'success(1)' 'hashFiles('"'**/*.pin'"')';do
  printf '%s\n' "$expr" > "$w/expression";rc=0
  sh "$S" --expression "$w/expression" --context "$w/context" --out "$w/no" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = 2 ] && [ ! -e "$w/no" ] || { echo "FAIL: unsupported expression accepted: $expr";exit 1; }
