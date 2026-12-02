@@ -292,4 +292,4 @@ kind w/v1.3.0/kind 'minor\n'
 want v1.3.0 "semver reads release-notes/<short>/ when it exists" --product w
 
 
-echo "release-version-test: ok"
+printf 'release-version-test: ok\nPASS: release-version\n'
