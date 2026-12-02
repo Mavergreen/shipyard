@@ -171,6 +171,9 @@ mkpkg "$w/b.pkg" 2 /opt/q || fail "could not build the B fixture pkg"
 run --repo "$w/none" "$w/a.pkg" "$w/b.pkg"
 want "two products, two components each" 1 "bytes${T}opt/q/share/data${T}-"
 mkdir -p "$w/staged/opt/p/bin" "$w/staged/opt/q/share"; printf 'tool\n' > "$w/staged/opt/p/bin/tool"; printf '1\n' > "$w/staged/opt/q/share/data"
+# spec: scripts/build_component_pkg.sh -- package fixtures remove group/world write;
+#       the independently staged matching fixture needs the same explicit modes under umask 0002.
+chmod 644 "$w/staged/opt/p/bin/tool" "$w/staged/opt/q/share/data"
 run --repo "$w/none" "$w/a.pkg" "$w/staged"; want "a pkg against a staged tree pairs by install path" 0 ""
 mkpkg "$w/c.pkg" 1 /opt/p dup || fail "could not build the colliding fixture pkg"
 run --repo "$w/none" "$w/c.pkg" "$w/staged"; [ "$rc" -eq 2 ] || fail "two components installing one path: exit $rc, want 2"

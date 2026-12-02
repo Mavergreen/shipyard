@@ -116,8 +116,11 @@ left="$(ls -A "$w/r/usr/local/mavergreen/.install-products/shipyard")"
 if [ "$(id -u)" -ne 0 ]; then
   mkdir -p "$w/ro" "$w/home"; chmod 555 "$w/ro"
   rc=0
-  env -u MAVERGREEN_USER_PREFIX SUDO= HOME="$w/home" sh "$S/install-shipyard-prefix.sh" --root "$w/ro" --version 1.2.3 \
-    > "$w/out" 2> "$w/err" || rc=$?
+  # platform: Mavericks env has no -u; a subshell unsets this optional override without changing the caller.
+  (
+    unset MAVERGREEN_USER_PREFIX || exit 1
+    SUDO= HOME="$w/home" sh "$S/install-shipyard-prefix.sh" --root "$w/ro" --version 1.2.3
+  ) > "$w/out" 2> "$w/err" || rc=$?
   up="$w/home/.local/mavergreen/shipyard"
   [ "$rc" -eq 0 ] || { fail "with no root, sudo or writable root it must install per user; exit $rc:"; sed 's/^/    | /' "$w/err"; }
   [ "$(cat "$w/out")" = "$up" ] || fail "the per-user install must print its prefix, $up; got $(cat "$w/out")"
