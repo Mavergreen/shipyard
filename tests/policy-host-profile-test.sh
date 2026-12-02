@@ -35,8 +35,10 @@ run 2 changed-code
 printf '#!/bin/sh\nprintf "PASS: policy-new\\n"\n' > "$r/tests/policy-new-test.sh"
 printf '#!/bin/sh\nprintf "PASS: policy-later\\n"\n' > "$r/tests/policy-later-test.sh"
 printf '#!/bin/sh\nprintf "PASS: test-plan-later\\n"\n' > "$r/tests/test-plan-later-test.sh"
+printf '#!/bin/sh\nprintf "PASS: release-plan\\n"\n' > "$r/tests/release-plan-test.sh"
+printf '#!/bin/sh\nprintf "PASS: release-version\\n"\n' > "$r/tests/release-version-test.sh"
 run 0 new-suites
-awk -F '\t' '$1=="result" {n++;if($3!="pass")bad=1} END{exit bad || n!=3}' "$w/new-suites.report"
-rm "$r/tests/policy-new-test.sh" "$r/tests/policy-later-test.sh" "$r/tests/test-plan-later-test.sh"
+awk -F '\t' '$1=="result" {n++;if($3!="pass")bad=1} END{exit bad || n!=5}' "$w/new-suites.report" || { echo 'FAIL: host profile omitted release planner/version suites';exit 1; }
+rm "$r/tests/policy-new-test.sh" "$r/tests/policy-later-test.sh" "$r/tests/test-plan-later-test.sh" "$r/tests/release-plan-test.sh" "$r/tests/release-version-test.sh"
 run 2 no-suites
 printf 'PASS: policy-host-profile\n'
