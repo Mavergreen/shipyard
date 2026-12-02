@@ -44,26 +44,14 @@ awk -F '\t' '$0 !~ /^#/ && NF==6 {print $5}' "$w/declarations" > "$w/declared-en
 cat "$w/discovered" "$w/declared-entries" > "$w/all-entries" || exit 2
 LC_ALL=C sort -u "$w/all-entries" > "$w/entries" || exit 2
 : > "$w/ctest"
-ctest_hash=-
+ctest_hash=-;ctest_executables_hash=-
 if [ -n "$CTEST_JSON" ]; then
-  sh "$SELF/policy/structured/read.sh" read-json "$CTEST_JSON" --out "$w/ctest-model" || exit 2
-  LC_ALL=C awk -f "$SELF/policy/structured/ctest.awk" "$w/ctest-model" > "$w/ctest-declarations" || exit 2
-  tab="$(printf '\t')"
-  while IFS="$tab" read -r suite availability encoded_command encoded_directory; do
-    if [ "$availability" = ready ]; then
-      command_path="$(printf '%s' "$encoded_command" | sh "$SELF/policy/format.sh" decode)" || exit 2
-      case "$command_path" in
-        /*) resolved_command=$command_path ;;
-        */*) directory="$(printf '%s' "$encoded_directory" | sh "$SELF/policy/format.sh" decode)" || exit 2
-             case "$directory" in /*) resolved_command=$directory/$command_path ;; *) resolved_command= ;; esac ;;
-        *) resolved_command="$(command -v "$command_path" 2>/dev/null)" || resolved_command= ;;
-      esac
-      if [ -z "$resolved_command" ] || [ ! -f "$resolved_command" ] || [ ! -x "$resolved_command" ]; then availability=unavailable;fi
-    fi
-    printf '%s\t%s\n' "$suite" "$availability" >> "$w/ctest"
-  done < "$w/ctest-declarations"
-  ctest_hash="$(awk -F '\t' '$1=="identity" && $2=="source-sha256" {print $3}' "$w/ctest-model")"
+  sh "$SELF/policy/ctest-inputs.sh" "$CTEST_JSON" "$w/ctest-inputs" || exit 2
+  cp "$w/ctest-inputs/availability" "$w/ctest"
+  ctest_hash=$(awk -F '\t' '$1=="identity" && $2=="source-sha256" {print $3}' "$w/ctest-inputs/model")
+  ctest_executables_hash=$(hash_file "$w/ctest-inputs/executables") || exit 2
 fi
+
 : > "$w/headers"
 while IFS= read -r entry; do
   [ -n "$entry" ] || continue
@@ -143,6 +131,7 @@ if command -v stevedore > /dev/null 2>&1; then plist_ready=1;package_ready=1;fi
 bats_ready=0; command -v bats > /dev/null 2>&1 && bats_ready=1
 printf 'schema\tshipyard-test-plan/v1\nidentity\thost\t%s\nidentity\ttier\t%s\nidentity\tsource-snapshot-sha256\t%s\nidentity\tcapabilities-sha256\t%s\n' "$HOST" "$TIER" "$(hash_file "$w/snapshot")" "$(hash_file "$SELF/policy/capabilities.tsv")" > "$w/report"
 printf 'identity\tctest-json-sha256\t%s\nidentity\tartifact-bindings-sha256\t%s\nidentity\tprepared-manifest-sha256\t%s\n' "$ctest_hash" "$artifact_bindings_hash" "$prepared_manifest_hash" >> "$w/report"
+printf 'identity\tctest-executables-sha256\t%s\n' "$ctest_executables_hash" >> "$w/report"
 printf 'identity\texemptions-sha256\t%s\nidentity\tsource-context-sha256\t%s\n' "$exemptions_hash" "$source_context_hash" >> "$w/report"
 printf 'identity\tpolicy-code-sha256\t%s\nidentity\thelper-tree-sha256\t%s\n' "$policy_code" "$helper_tree" >> "$w/report"
 status=0
