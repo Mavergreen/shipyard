@@ -34,6 +34,29 @@ while IFS="$tab" read -r suite availability encoded_command encoded_directory;do
   else availability=unavailable;resolved=-;fi
  fi
  [ -n "$resolved" ] || resolved=-
+ # spec: tests/test-plan-ctest-command-test.sh -- shell script arguments are executable inputs, not just stable path strings.
+ case "${resolved##*/}" in sh|bash|dash)
+  ordinal=${suite#ctest:};ordinal=${ordinal%%:*}
+  encoded_script=$(awk -F '\t' -v p="$/tests/$ordinal/command/1" '$1=="scalar" && $2==p {print $4}' "$out/model")
+  script_path=$(printf '%s' "$encoded_script" | sh "$SELF/format.sh" decode) || exit 2
+  case "$script_path" in ''|-*) ;; *)
+   case "$script_path" in /*) ;; *)
+    directory=$(printf '%s' "$encoded_directory" | sh "$SELF/format.sh" decode) || exit 2
+    case "$directory" in /*)script_path=$directory/$script_path;;*)script_path=;;esac;;
+   esac
+   script_digest=-
+   if [ -n "$script_path" ] && [ -f "$script_path" ] && [ -r "$script_path" ];then
+    shasum -a 256 < "$script_path" > "$out/hash" || exit 2
+    read -r script_digest rest < "$out/hash" || exit 2
+    [ "${#script_digest}" = 64 ] || exit 2
+    case "$script_digest" in *[!a-f0-9]*)exit 2;;esac
+   else availability=unavailable;script_path=-;fi
+   printf 'script\t%s\t%s\t' "$suite" "$availability" >> "$out/executables"
+   printf '%s' "$script_path" | sh "$SELF/format.sh" encode >> "$out/executables" || exit 2
+   printf '\t%s\n' "$script_digest" >> "$out/executables"
+   n=$((n+1));;
+  esac;;
+ esac
  printf '%s\t%s\n' "$suite" "$availability" >> "$out/availability"
  printf 'command\t%s\t%s\t' "$suite" "$availability" >> "$out/executables"
  printf '%s' "$resolved" | sh "$SELF/format.sh" encode >> "$out/executables" || exit 2
