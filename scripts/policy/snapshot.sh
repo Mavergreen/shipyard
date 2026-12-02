@@ -53,9 +53,9 @@ elif [ -n "$IMPORT" ]; then
     printf 'subject\t%s\t%s\t%s\t%s\t%s\t%s\n' "$ep" "$kind" "$mode" "$hash" "$target" "$origin" >> "$w/expected"
   done < "$IMPORT"
 else
-  git -c core.precomposeunicode=false -c core.quotePath=false ls-files --cached > "$w/tracked" || die 'Git cannot enumerate tracked files (use a verified export without Git)'
-  git -c core.precomposeunicode=false -c core.quotePath=false ls-files --others --exclude-standard > "$w/candidates" || die 'Git cannot enumerate candidate files'
-  git -c core.precomposeunicode=false -c core.quotePath=false diff --name-only > "$w/changed" || die 'Git cannot compare the index'
+  sh "$SELF/git-read.sh" "$ROOT" ls-files --cached > "$w/tracked" || die 'Git cannot enumerate tracked files (use a verified export without Git)'
+  sh "$SELF/git-read.sh" "$ROOT" ls-files --others --exclude-standard > "$w/candidates" || die 'Git cannot enumerate candidate files'
+  sh "$SELF/git-read.sh" "$ROOT" diff --name-only > "$w/changed" || die 'Git cannot compare the index'
   cat "$w/tracked" "$w/candidates" > "$w/raw" || die 'cannot combine subjects'
   LC_ALL=C sort -u "$w/raw" > "$w/paths" || die 'cannot sort subjects'
   awk 'FILENAME==ARGV[1] {tracked[$0]=1; next} {print $0 "\t" (tracked[$0] ? "tracked" : "candidate")}' "$w/tracked" "$w/paths" > "$w/input" || die 'cannot classify subjects'
@@ -68,7 +68,7 @@ while IFS= read -r required; do
   if [ -n "$IMPORT" ]; then
     awk -F '\t' -v p="$required" '$1==p {found=1} END {exit !found}' "$w/input" || die "required reference absent from export: $required"
   else
-    ignored=0; git check-ignore -q -- "$required" || ignored=$?
+    ignored=0; sh "$SELF/git-read.sh" "$ROOT" check-ignore -q -- "$required" || ignored=$?
     case "$ignored" in 0) die "ignored reference: $required" ;; 1) ;; *) die "cannot inspect ignored reference: $required" ;; esac
     [ -f "$required" ] || [ -L "$required" ] || die "missing reference: $required"
   fi
