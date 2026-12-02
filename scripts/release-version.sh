@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: release-version.sh --product SHORT [--root DIR] [--ref REV] [--mode auto|local] [--previous]
+#   usage: release-version.sh --product SHORT [--root DIR] [--ref REV] [--mode auto|local] [--previous] [--no-derive]
 #          Prints the release tag the product's declared versioning scheme gives for REV (default
 #          HEAD) in the repo at DIR (default .), and on stderr one line "release-version: <tag>: <why>".
 #            port              <upstream>-mavericks.N from the declared upstream file (else
@@ -14,6 +14,8 @@
 #            semver            the step (major, minor or patch) that the one-word kind file in
 #                              release-notes/[<short>/]next or <step tag> names, from the newest
 #                              semver tag merged into REV (none: v0.0.0); no kind is the patch step.
+#          --no-derive reads an already prepared upstream file and never runs product derivation scripts.
+#          A missing prepared upstream file exits 1 with no version output.
 #          --previous prints instead the newest tag of the scheme's shape merged into REV, excluding
 #          the derived tag (semver excludes none), or nothing. A tag's shape is versioning.sh --shape's:
 #          port *-mavericks.N; self-upstream-date YYYYMMDD.N; date-semver v0.0.YYYYMMDD.N; counter
@@ -27,9 +29,9 @@ set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib.sh"          # numeric(), ver_cmp(), comparison_key()
 
-usage() { echo "usage: release-version.sh --product SHORT [--root DIR] [--ref REV] [--mode auto|local] [--previous]" >&2; exit 2; }
+usage() { echo "usage: release-version.sh --product SHORT [--root DIR] [--ref REV] [--mode auto|local] [--previous] [--no-derive]" >&2; exit 2; }
 
-ROOT="."; REF="HEAD"; MODE="auto"; PRODUCT=""; PREVIOUS=no
+ROOT="."; REF="HEAD"; MODE="auto"; PRODUCT=""; PREVIOUS=no; DERIVE=yes
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) [ $# -ge 2 ] || usage; ROOT="${2%/}"; shift 2 ;;
@@ -37,6 +39,7 @@ while [ $# -gt 0 ]; do
     --mode) [ $# -ge 2 ] || usage; MODE="$2"; shift 2 ;;
     --product) [ $# -ge 2 ] || usage; PRODUCT="$2"; shift 2 ;;
     --previous) PREVIOUS=yes; shift ;;
+    --no-derive) DERIVE=no; shift ;;
     *) echo "release-version: unknown option $1" >&2; usage ;;
   esac
 done
@@ -88,7 +91,7 @@ shape="$(sh "$SELF/versioning.sh" --shape "$scheme")"
 case "$scheme" in
   port)
     ROOT_ABS="$(cd "$ROOT" && pwd)"
-    if ! git -C "$ROOT" ls-files --error-unmatch -- "$upfile" >/dev/null 2>&1; then
+    if [ "$DERIVE" = yes ] && ! git -C "$ROOT" ls-files --error-unmatch -- "$upfile" >/dev/null 2>&1; then
       for d in build/derive-upstream-version.sh scripts/derive-upstream-version.sh; do
         if git -C "$ROOT" ls-files --error-unmatch -- "$d" >/dev/null 2>&1; then
           (cd "$ROOT_ABS" && MAVERICKS_ROOT="$ROOT_ABS" SHIPYARD_SCRIPTS="$SELF" sh "$d" >"$work/derive" 2>&1) || { cat "$work/derive" >&2; exit 1; }
@@ -97,7 +100,11 @@ case "$scheme" in
       done
     fi
     [ -f "$ROOT_ABS/$upfile" ] || {
-      echo "release-version: $PRODUCT is a port and $upfile does not exist, and no tracked derive-upstream-version.sh makes it" >&2
+      if [ "$DERIVE" = no ]; then
+        echo "release-version: prepared upstream input $upfile is missing; --no-derive does not run product derivation scripts" >&2
+      else
+        echo "release-version: $PRODUCT is a port and $upfile does not exist, and no tracked derive-upstream-version.sh makes it" >&2
+      fi
       exit 1
     }
     up="$(tr -d '[:space:]' < "$ROOT_ABS/$upfile")"

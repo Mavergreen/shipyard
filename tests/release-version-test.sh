@@ -95,12 +95,30 @@ empty portderived
 at 2026-10-12T12:00:00Z src/main.c
 decl "- port"
 mkdir -p "$R/build"
-printf '#!/bin/sh\necho 9.9 > "$MAVERICKS_ROOT/UPSTREAM_VERSION"\n' > "$R/build/derive-upstream-version.sh"
+printf '#!/bin/sh\necho executed > "$MAVERICKS_ROOT/derived-executed"\necho 9.9 > "$MAVERICKS_ROOT/UPSTREAM_VERSION"\n' > "$R/build/derive-upstream-version.sh"
 git -C "$R" add build
 git -C "$R" commit -qm "derive"
+# spec: scripts/release-version.sh -- pure planning cannot run a product recipe or rewrite a prepared version input.
+printf '8.8\n' > "$R/UPSTREAM_VERSION"
+want 8.8-mavericks.1 "no-derive reads prepared data without running the tracked recipe" --product x --mode local --no-derive
+[ "$(cat "$R/UPSTREAM_VERSION")" = 8.8 ] || { echo 'FAIL: no-derive rewrote prepared version input';exit 1; }
+[ ! -e "$R/derived-executed" ] || { echo 'FAIL: prepared mode executed product hook';exit 1; }
+rm "$R/UPSTREAM_VERSION"
+_rc=0; sh "$S" --root "$R" --product x --no-derive > "$w/pure-out" 2> "$w/pure-error" || _rc=$?
+[ "$_rc" = 1 ] && [ ! -s "$w/pure-out" ] && [ ! -e "$R/UPSTREAM_VERSION" ] || { echo 'FAIL: no-derive failed to refuse missing prepared input without running the recipe';exit 1; }
+grep 'prepared upstream input UPSTREAM_VERSION is missing' "$w/pure-error" >/dev/null || { echo 'FAIL: missing prepared input had no clear diagnosis';cat "$w/pure-error";exit 1; }
+[ ! -e "$R/derived-executed" ] || { echo 'FAIL: missing-input planner mode executed product hook';exit 1; }
 want 9.9-mavericks.1 "port runs the tracked derive script when the upstream file is untracked" --product x --mode local
 oneline
 [ ! -e "$R/VERSION" ] || { echo "FAIL: port must not write VERSION"; exit 1; }
+[ -f "$R/derived-executed" ] || { echo 'FAIL: default mode stopped executing its derivation hook';exit 1; }
+rm "$R/derived-executed"
+mkdir -p "$R/scripts"
+git -C "$R" mv build/derive-upstream-version.sh scripts/derive-upstream-version.sh
+git -C "$R" commit -qm 'use fallback derivation location'
+printf '7.7\n' > "$R/UPSTREAM_VERSION"
+want 7.7-mavericks.1 "no-derive skips fallback product recipe too" --product x --mode local --no-derive
+[ ! -e "$R/derived-executed" ] || { echo 'FAIL: planner mode executed fallback product hook';exit 1; }
 
 mkdir -p "$w/stub"
 cp "$here/../scripts/"*.sh "$w/stub/"
