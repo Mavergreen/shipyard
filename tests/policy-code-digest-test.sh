@@ -7,4 +7,21 @@ a=$(sh "$here/scripts/policy/code-digest.sh")
 b=$(sh "$here/scripts/policy/remote.sh" version)
 [ "$a" = "$b" ] && [ "${#a}" = 64 ] || { echo 'FAIL: policy consumers use different code identities';exit 1; }
 printf '%s\n' "$a" | awk '/^[0-9a-f]+$/ {ok=1} END{exit !ok}'
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-code-dependencies.XXXXXX");trap 'rm -rf "$w"' EXIT
+cp -R "$here/scripts" "$w/scripts"
+bad=0
+for helper in lib/vendored.sh deviations.sh;do
+ before=$(sh "$w/scripts/policy/code-digest.sh")
+ cp "$w/scripts/$helper" "$w/helper"
+ printf '\n' >> "$w/scripts/$helper"
+ after=$(sh "$w/scripts/policy/code-digest.sh")
+ if [ "$before" = "$after" ];then echo "FAIL: changing $helper did not invalidate policy identity";bad=1;fi
+ cp "$w/helper" "$w/scripts/$helper"
+done
+cp "$w/scripts/lib/vendored.sh" "$w/external-helper"
+rm "$w/scripts/lib/vendored.sh"
+ln -s "$w/external-helper" "$w/scripts/lib/vendored.sh"
+rc=0;sh "$w/scripts/policy/code-digest.sh" > "$w/out" 2> "$w/error" || rc=$?
+if [ "$rc" != 2 ] || [ -s "$w/out" ];then echo 'FAIL: external symlink dependency was accepted';bad=1;fi
+[ "$bad" = 0 ] || exit 1
 printf 'PASS: policy-code-digest\n'
