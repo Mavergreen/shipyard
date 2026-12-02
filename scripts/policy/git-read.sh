@@ -3,6 +3,9 @@
 # spec: tests/policy-git-boundary-test.sh -- source observation disables repository hooks and external conversion programs before reading the index/worktree.
 set -eu
 LC_ALL=C;export LC_ALL
+# spec: tests/policy-git-offline-test.sh -- observation cannot fetch missing objects, invoke transports, prompt for credentials or refresh the index.
+GIT_NO_LAZY_FETCH=1;GIT_ALLOW_PROTOCOL=;GIT_PROTOCOL_FROM_USER=0;GIT_TERMINAL_PROMPT=0;GIT_OPTIONAL_LOCKS=0
+export GIT_NO_LAZY_FETCH GIT_ALLOW_PROTOCOL GIT_PROTOCOL_FROM_USER GIT_TERMINAL_PROMPT GIT_OPTIONAL_LOCKS
 [ $# -ge 2 ] && [ -d "$1" ] || exit 2
 reader=$(command -v git) || exit 2
 case "$reader" in /*);;*)echo 'policy-git: Git must resolve to an absolute trusted tool path' >&2;exit 2;;esac
