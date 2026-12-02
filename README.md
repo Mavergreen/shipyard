@@ -536,3 +536,29 @@ context blocks verification. Applicability describes configured trigger filters;
 it does not prove that a run or any required check succeeded. Fleet must use
 current trigger applicability before selecting historical main runs, and missing
 check evidence must never become proven green.
+
+Workflow expression and scenario operations also use this native model.
+`policy/workflow/expressions.sh --expression FILE --context JSON --out NEW`
+returns a typed value bound to both input digests. `--inspect` replaces context
+loading with AST reference inspection and emits no credential values. Unknown
+functions or missing value producers block evaluation.
+
+`model.sh evaluate --model MODEL --contexts JSON --scope SCOPE --out NEW`
+currently supports `job-conditions`, `steps`, `signing-key-isolation`, and
+`workflow-contracts`. Scenarios provide explicit potential job/step outcomes,
+producer outputs, cancellation and typed expression contexts. Step scope keeps
+outcome separate from conclusion and applies implicit success gating. These are
+scenario simulations; they are not evidence that a product test executed, nor
+proof that the supplied scenarios cover every possible event and producer.
+
+The `workflow-contracts` scope additionally takes `--root ROOT --snapshot FILE
+--contracts ROOT_REL_FILE`. Its versioned operation classifications must cover
+every executable step, match the actual reparsed workflow and have a current
+source-bound decision with tracked evidence. Classifications retain reviewed
+status; their semantic honesty and actual behavior remain distinct questions.
+The scope checks publication eligibility, successful ordered proofs, fresh builds,
+scan eligibility after signing attempts, publishing-only smoke and concurrency
+identity preservation in each supplied scenario. Unsupported identity-dependent
+comparisons and unresolved reusable producers block instead of becoming passes.
+The registry continues to show planned workflow rules until complete trusted
+producer coverage, scenario generation and adoption have been demonstrated.

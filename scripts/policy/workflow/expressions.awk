@@ -11,6 +11,11 @@ function put(object,key,value,canonical) {
  if(!((object SUBSEP canonical) in members))order[object,sizes[object]++]=canonical
  members[object,canonical]=value;labels[object,canonical]=key
 }
+function has_symbol(id, i,key) {
+ if(symbolic[id])return 1
+ if(types[id]~/^(map|list|projection)$/)for(i=0;i<sizes[id];i++) {key=(types[id]=="projection"?i:order[id,i]);if(has_symbol(members[id,key]))return 1}
+ return 0
+}
 function truth(id) {return !(types[id]=="null" || (types[id]=="boolean" && values[id]=="false") || (types[id]=="number" && values[id]+0==0) || (types[id]=="string" && values[id]==""))}
 function string(id) {
  if(types[id]=="null")return ""
@@ -20,6 +25,7 @@ function string(id) {
 }
 function fold(s) {if(s ~ /[\200-\377]/)fail("non-ASCII case comparison requires a registered adapter");return tolower(s)}
 function numeric(id, s,base,i,d,n) {
+ if(has_symbol(id))fail("identity-dependent numeric conversion is unsupported")
  if(types[id]=="null")return 0
  if(types[id]=="boolean")return values[id]=="true"?1:0
  if(types[id]=="number")return values[id]+0
@@ -34,6 +40,7 @@ function numeric(id, s,base,i,d,n) {
  return s+0
 }
 function equal(a,b, x,y) {
+ if(has_symbol(a) || has_symbol(b))fail("identity-dependent comparison is unsupported")
  if(types[a]==types[b]) {
   if(types[a]=="map" || types[a]=="list")return a==b
   if(types[a]=="string")return fold(values[a])==fold(values[b])
@@ -131,6 +138,7 @@ function relational(depth, a,b,op,x,y,result) {
  a=unary(depth+1)
  while(lexeme ~ /^(<|>|<=|>=)$/) {
   op=lexeme;token();b=unary(depth+1)
+  if(has_symbol(a) || has_symbol(b))fail("identity-dependent comparison is unsupported")
   if(types[a]=="string" && types[b]=="string") {x=fold(values[a]);y=fold(values[b]);nan=0}
   else {nan=0;x=numeric(a);y=numeric(b)}
   result=!nan && (op=="<"?x<y:op==">"?x>y:op=="<="?x<=y:x>=y);a=boolean(result)
@@ -140,7 +148,7 @@ function relational(depth, a,b,op,x,y,result) {
 function equality(depth, a,b,op) {a=relational(depth+1);while(lexeme=="==" || lexeme=="!=") {op=lexeme;token();b=relational(depth+1);a=boolean(op=="=="?equal(a,b):!equal(a,b))};return a}
 function logical_and(depth, a,b) {a=equality(depth+1);while(lexeme=="&&") {token();b=equality(depth+1);if(truth(a))a=b};return a}
 function logical_or(depth, a,b) {a=logical_and(depth+1);while(lexeme=="||") {token();b=logical_and(depth+1);if(!truth(a))a=b};return a}
-function invoke(name,call_id,count, a,b,s,out,i,c,j,key,id,result) {
+function invoke(name,call_id,count, a,b,s,out,i,c,j,key,id,result,identity_dependent) {
  name=tolower(name);a=args[call_id,0];b=args[call_id,1]
  if(inspection) {
   if(name ~ /^(always|success|failure|cancelled)$/ && count==0)return make("string","")
@@ -158,28 +166,30 @@ function invoke(name,call_id,count, a,b,s,out,i,c,j,key,id,result) {
  }
  if(name ~ /^(startswith|endswith|contains)$/) {
   if(count!=2)fail(name " requires two arguments")
+  if(has_symbol(a) || has_symbol(b))fail("identity-dependent string comparison is unsupported")
   if(name=="contains" && types[a] ~ /^(list|projection)$/) {for(i=0;i<sizes[a];i++)if(equal(members[a,i],b))return boolean(1);return boolean(0)}
   s=fold(string(a));out=fold(string(b))
   return boolean(name=="startswith"?index(s,out)==1:name=="endswith"?substr(s,length(s)-length(out)+1)==out:index(s,out)>0)
  }
  if(name=="join") {
   if(count<1 || count>2)fail("join requires one or two arguments")
-  if(types[a]!~/^(list|projection)$/)return make("string",string(a))
+  if(types[a]!~/^(list|projection)$/) {id=make("string",string(a));symbolic[id]=has_symbol(a);return id}
   s=(count==2?string(b):",");out=""
+  identity_dependent=has_symbol(a) || (count==2 && sizes[a]>1 && has_symbol(b))
   for(i=0;i<sizes[a];i++)out=out (i?s:"") string(members[a,i])
-  return make("string",out)
+  id=make("string",out);symbolic[id]=identity_dependent;return id
  }
  if(name=="format") {
-  if(count<1)fail("format requires a template");s=string(a);out=""
+  if(count<1)fail("format requires a template");s=string(a);out="";identity_dependent=has_symbol(a)
   for(i=1;i<=length(s);i++) {
    c=substr(s,i,1)
    if((c=="{" || c=="}") && substr(s,i+1,1)==c) {out=out c;i++;continue}
-   if(c=="{") {j=index(substr(s,i+1),"}");if(!j)fail("unclosed format placeholder");key=substr(s,i+1,j-1);if(key!~/^(0|[1-9][0-9]*)$/ || key+1>=count)fail("invalid format argument");out=out string(args[call_id,key+1]);i+=j}
+   if(c=="{") {j=index(substr(s,i+1),"}");if(!j)fail("unclosed format placeholder");key=substr(s,i+1,j-1);if(key!~/^(0|[1-9][0-9]*)$/ || key+1>=count)fail("invalid format argument");out=out string(args[call_id,key+1]);if(has_symbol(args[call_id,key+1]))identity_dependent=1;i+=j}
    else if(c=="}")fail("unescaped format brace");else out=out c
   }
-  return make("string",out)
+  id=make("string",out);symbolic[id]=identity_dependent;return id
  }
- if(name=="tojson") {if(count!=1)fail("toJSON requires one argument");return make("string",json(a))}
+ if(name=="tojson") {if(count!=1)fail("toJSON requires one argument");id=make("string",json(a));symbolic[id]=has_symbol(a);return id}
  if(name=="hashfiles")fail("hashFiles requires an explicit trusted producer contract")
  fail("unknown or unsupported expression function: " name)
 }
