@@ -3,14 +3,20 @@
 BEGIN {call_count=0;FS="\t";manifest=ENVIRON["SHIPYARD_INPUT_MANIFEST"];bundle=ENVIRON["SHIPYARD_INPUT_BUNDLE"]}
 function identifier(s) {return s~/^[A-Za-z_][A-Za-z_0-9-]*$/}
 function verdict(caller,job,input,status,message,instance) {print "verdict\t" caller "\t" job "\t" input "\t" status "\t" enc(message) "\t" enc(instance);if(status=="fail")violations=1}
-function signature(wf, base,i,path,name,rest,t,required,default_path) {
+function signature(wf, base,i,path,name,rest,t,required,default_path,parts,n) {
  base="$/on/workflow_call/inputs"
  if(!((wf SUBSEP base) in kind))return
  if(kind[wf,base]!="map")fail("callee inputs must be a mapping")
  for(i=0;i<node_count[wf];i++) {
   path=nodes[wf,i]
   if(index(path,base "/")!=1)continue
-  rest=substr(path,length(base)+2);if(index(rest,"/"))continue
+  rest=substr(path,length(base)+2)
+  if(index(rest,"/")) {
+   n=split(rest,parts,"/")
+   if(n!=2 || parts[2]!~/^(type|required|default|description)$/ || kind[wf,path]!="scalar")fail("unknown or unsupported input declaration field")
+   if(parts[2]=="description" && type[wf,path]!="string")fail("input description must be a string")
+   continue
+  }
   name=rest
   if(!identifier(name) || kind[wf,path]!="map" || signature_names[wf,tolower(name)]++)fail("unsupported or colliding input identity")
   t=value[wf,path "/type"]
@@ -38,14 +44,9 @@ FILENAME==manifest {
  wf=file_workflow[FILENAME];if(wf=="")fail("unregistered source model")
  if($1~/^(map|list|scalar)$/) {path=decode($2);kind[wf,path]=$1;type[wf,path]=$3;value[wf,path]=decode($4);nodes[wf,node_count[wf]++]=path}
 }
-function expression_value(text, input_object, result) {
- expression=text
- sub(/^[ \r\n\t]+/,"",expression);sub(/[ \r\n\t]+$/,"",expression)
- if(substr(expression,1,3)!="${{" || substr(expression,length(expression)-1)!="}}")fail("mixed expression template requires an explicit adapter")
- expression=substr(expression,4,length(expression)-5)
+function expression_value(text, input_object) {
  root=make("map","");if(input_object)put(root,"inputs",input_object)
- position=1;has_status=0;token();result=logical_or(0);if(lexeme!="end")fail("trailing input expression tokens")
- return result
+ return template_value(text)
 }
 function walk(from,instance,input_object,depth, c,to,j,base,i,path,rest,name,n,bad,arguments,binding,id,t,key) {
  if(depth>64)fail("input graph nesting exceeds limit")

@@ -25,31 +25,6 @@ function condition_value(path, default_expression, text) {
  }
  return evaluate_expression(text)
 }
-function evaluate_expression(text, result) {
- expression=text
- sub(/^[ \r\n\t]+/,"",expression);sub(/[ \r\n\t]+$/,"",expression)
- if(substr(expression,1,3)=="${{") {if(substr(expression,length(expression)-1)!="}}")fail("unclosed condition");expression=substr(expression,4,length(expression)-5)}
- position=1;has_status=0;token();result=logical_or(0);if(lexeme!="end")fail("trailing condition tokens")
- return result
-}
-function template_end(text, j,c,quoted) {
- for(j=1;j<=length(text);j++) {
-  c=substr(text,j,1)
-  if(c=="\047") {if(quoted && substr(text,j+1,1)=="\047") {j++;continue};quoted=!quoted}
-  if(!quoted && substr(text,j,2)=="}}")return j
- }
- fail("unclosed expression template")
-}
-function render_template(text, out,start,j,part,value,dependent,id) {
- out=""
- while((start=index(text,"${{"))>0) {
-  out=out substr(text,1,start-1);text=substr(text,start+3);j=template_end(text)
-  part=substr(text,1,j-1);value=evaluate_expression(part)
-  out=out string(value);if(has_symbol(value))dependent=1
-  text=substr(text,j+2)
- }
- id=make("string",out text);symbolic[id]=dependent;return id
-}
 function inspect_template(path,case_name,job,step, text,start,j,c,quoted,part,r,reference) {
  text=value_model[path]
  while((start=index(text,"${{"))>0) {
