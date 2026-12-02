@@ -1,0 +1,20 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/policy-code-digest-test.sh and tests/policy-remote-test.sh -- bind actual regular implementation/data bytes and shared predicate dependencies.
+set -eu
+LC_ALL=C;export LC_ALL
+[ $# = 0 ] || exit 2
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-code.XXXXXX");trap 'rm -rf "$w"' EXIT
+# spec: tests/policy-code-digest-test.sh -- content identity of this implementation and its actual shared predicate dependencies.
+(cd "$SELF" && find . ! -type d ! -type f -print) > "$w/special" || exit 2
+[ ! -s "$w/special" ] || { echo 'policy-code: implementation must contain regular files and directories' >&2;exit 2; }
+(cd "$SELF" && find . -type f \( -name '*.sh' -o -name '*.awk' -o -name '*.tsv' \) -print) > "$w/found" || exit 2
+LC_ALL=C sort "$w/found" > "$w/files" || exit 2
+printf '../repo-topics.sh\n../required-checks.sh\n' >> "$w/files"
+# spec: tests/policy-remote-test.sh -- hash in one process while preserving literal argv and location-independent paths.
+(cd "$SELF";set --;while IFS= read -r file;do set -- "$@" "$file";done < "$w/files";shasum -a 256 "$@") > "$w/code" || exit 2
+[ "$(awk 'END{print NR}' "$w/files")" = "$(awk 'END{print NR}' "$w/code")" ] || exit 2
+shasum -a 256 < "$w/code" > "$w/hash";read -r digest rest < "$w/hash"
+[ "${#digest}" = 64 ] || exit 2
+printf '%s\n' "$digest"

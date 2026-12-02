@@ -30,6 +30,10 @@ run 2 not-reusable
 printf 'on:\n  workflow_call: false\njobs:\n  test:\n    runs-on: ubuntu-latest\n' > "$r/.github/workflows/lib.yml"
 run 2 invalid-call-declaration
 [ ! -e "$w/invalid-call-declaration" ] || { echo 'FAIL: invalid workflow_call was accepted';exit 1; }
+printf 'on: workflow_call\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps: [{run: "true"}]\n' > "$r/.github/workflows/lib.yml"
+printf 'on: push\njobs:\n  ci:\n    uses: ./.github/workflows/lib.yml\n    steps: [{run: "true"}]\n' > "$r/.github/workflows/ci.yml"
+run 2 invalid-caller-shape
+[ ! -e "$w/invalid-caller-shape" ] || { echo 'FAIL: reusable caller also accepted executable steps';exit 1; }
 printf 'on: push\njobs:\n  ci:\n    uses: Mavergreen/shipyard/.github/workflows/linux-host.yml@v1\n' > "$r/.github/workflows/ci.yml"
 run 2 unbound-remote
 awk -F '\t' '$1=="gap" && $4=="remote-producer-contract" {gap=1} $1=="end" {end=1} END {exit !(gap && end)}' "$w/unbound-remote/manifest.tsv"

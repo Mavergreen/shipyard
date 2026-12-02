@@ -5,7 +5,7 @@ set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 w=$(mktemp -d "${TMPDIR:-/tmp}/workflow-applies.XXXXXX");trap 'rm -rf "$w"' EXIT
 S=$here/scripts/policy/workflow/model.sh
-sh "$S" read "$here/tests/fixtures/policy/workflows/shipyard--ci.yml" --revision frozen-ci --out "$w/ci"
+sh "$S" read "$here/tests/fixtures/policy/workflows/shipyard--ci.workflow" --revision frozen-ci --out "$w/ci"
 check() {
  expected=$1;shift;rc=0
  sh "$S" applicable --model "$w/current" "$@" > "$w/result" || rc=$?

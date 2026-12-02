@@ -66,6 +66,11 @@ shipping_context() {
  printf '{"cases":[{"name":"shipping-main","context":{"github":{"event_name":"push","ref":"refs/heads/main","run_id":"7"},"inputs":{"publish":true}},"policy":{"publish":true,"reuse":%s,"required_roles":["build","portable-proof","artifact-proof","modern-smoke"]},"cancelled":false,"outcomes":{"build":"%s"},"outputs":{},"step_outcomes":{"build":[%s]},"step_outputs":{}}]}\n' "$3" "$1" "$2" > "$w/contexts"
 }
 cp "$w/original" "$r/.github/workflows/release.yml"
+shipping_context success '"success","failure","success","success","success","success","success"' false
+awk '{print} /run: portable-test$/ {print "        continue-on-error: true"}' "$w/original" > "$r/.github/workflows/release.yml"
+run 1 tolerated-proof-is-not-success
+awk -F '\t' '$1=="verdict" && $2=="publish-required-proof" && $5=="fail" {ok=1} END{exit !ok}' "$w/tolerated-proof-is-not-success.results"
+cp "$w/original" "$r/.github/workflows/release.yml"
 shipping_context failure '"success","success","success","failure","success","success","success"' false
 run 0 scan-after-failed-sign
 sed 's/always() && inputs.publish/inputs.publish/' "$w/original" > "$r/.github/workflows/release.yml"

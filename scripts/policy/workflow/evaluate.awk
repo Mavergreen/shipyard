@@ -105,7 +105,7 @@ function simulate_steps(job,job_eligible,job_state,case_name, parent,list,facts,
    outputs_object=(selected && ((outputs_facts SUBSEP fold(step_id)) in members)?required_member(outputs_facts,step_id,"map"):make("map",""))
    put(status_object,"outputs",outputs_object);put(steps_object,step_id,status_object)
   }
-  step_selected[case_index,job,i]=selected;step_conclusions[case_index,job,i]=conclusion
+  step_selected[case_index,job,i]=selected;step_conclusions[case_index,job,i]=conclusion;step_actual_outcomes[case_index,job,i]=outcome
   if(selected)inspect_fields(step,case_name,job,i)
   print "step\t" enc(case_name) "\t" enc(job) "\t" i "\t" outcome "\t" conclusion "\t" (selected?"eligible":"condition-or-prerequisite")
  }
@@ -157,7 +157,7 @@ function workflow_contracts( policy,publishing,reuse,required,n,i,j,key,proof,pa
    if(operation_role[proof] !~/^(source|version|build|portable-proof|artifact-proof|native-proof|modern-smoke|sign|key-scan)$/)continue
    if(operation_role[proof]=="build")builds++
    if(operation_role[proof]=="portable-proof")portable++
-   valid=precedes(proofparts[1],proofparts[2],job,step) && step_selected[case_index,proofparts[1],proofparts[2]] && step_conclusions[case_index,proofparts[1],proofparts[2]]=="success"
+   valid=precedes(proofparts[1],proofparts[2],job,step) && step_selected[case_index,proofparts[1],proofparts[2]] && step_actual_outcomes[case_index,proofparts[1],proofparts[2]]=="success"
    if(!valid)emit_verdict(operation_role[proof]=="build"?"publish-rebuilds":"publish-required-proof",job "/" step,"fail","required " operation_role[proof] " did not successfully precede publication: " proofparts[1] "/" proofparts[2])
   }
   if(!builds || !portable)emit_verdict("publish-required-proof",job "/" step,"fail","publication lacks a fresh build and portable proof")

@@ -10,3 +10,7 @@ The YAML reader is intentionally a workflow subset, not a general YAML implement
 Unsupported forms fail with source location and no published model. Anchors, aliases, merges,
 tags, directives, complex keys and multi-document streams are currently unsupported; none
 occurs in this corpus. Supporting new caller syntax requires a regression and an adapter.
+
+The .workflow extension marks frozen source as test data, keeping historical upstream
+comments out of gates for authored runnable .yml files. Source bytes remain exact.
+The corpus test checks the entire directory inventory as well as every digest.
