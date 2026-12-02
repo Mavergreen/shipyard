@@ -107,7 +107,7 @@ sh "$SELF/policy/source-inputs.sh" validate-manifest "$w/manifest" || exit 2
 cp "$w/manifest" "$w/publish/.shipyard-sources.tsv" || exit 2
 sh "$SELF/source-provenance.sh" --manifest "$w/manifest" --out "$w/publish/.shipyard-provenance.txt" || exit 2
 sh "$SELF/policy/snapshot.sh" --root "$ROOT" --require "$INPUTS" --out "$w/final-snapshot" || exit 2
-cmp -s "$w/snapshot" "$w/final-snapshot" || fail 2 'source inputs changed during preparation' 
+cmp -s "$w/snapshot" "$w/final-snapshot" || fail 2 'source inputs changed during preparation'
 pending="$(mktemp "$MANIFEST.pending.XXXXXX")" || exit 2
 cp "$w/manifest" "$pending" || exit 2
 [ ! -e "$OUT" ] && [ ! -L "$OUT" ] && [ ! -e "$MANIFEST" ] && [ ! -L "$MANIFEST" ] || exit 2
