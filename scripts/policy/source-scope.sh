@@ -1,14 +1,17 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: tests/policy-check-test.sh -- authored-source checks block when declared vendor ownership needs an unimplemented proof adapter.
+# spec: tests/policy-ownership-test.sh -- authored-source checks exclude only observed immutable vendored namespaces.
 set -eu
-[ $# = 2 ] && [ -d "$1" ] && [ -r "$2" ] || exit 2
+OUT=
+[ $# = 2 ] || { [ $# = 4 ] && [ "$3" = --out ] || exit 2; OUT=$4; }
+[ -d "$1" ] && [ -r "$2" ] || exit 2
 ROOT=$1; SNAPSHOT=$2; w=; finished=0
 trap 'st=$?; [ -z "$w" ] || rm -rf "$w"; if [ "$st" = 0 ] && [ "$finished" != 1 ]; then exit 2; fi' EXIT
 SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 expected="$(awk -F '\t' '$1=="subject" && $2=="INGREDIENTS.md" && $3=="file" {print $5}' "$SNAPSHOT")"
 if [ ! -e "$ROOT/INGREDIENTS.md" ] && [ ! -L "$ROOT/INGREDIENTS.md" ]; then
   [ -z "$expected" ] || exit 2
+  if [ -n "$OUT" ]; then [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || exit 2; cp "$SNAPSHOT" "$OUT" || exit 2; fi
   finished=1; exit 0
 fi
 [ ! -L "$ROOT/INGREDIENTS.md" ] && [ -f "$ROOT/INGREDIENTS.md" ] && [ -n "$expected" ] || exit 2
@@ -19,5 +22,26 @@ shasum -a 256 "$w/root/INGREDIENTS.md" > "$w/hash" || exit 2
 read -r actual remainder < "$w/hash" || exit 2
 [ "$expected" = "$actual" ] || { echo 'source-scope: ingredient declarations changed after snapshot' >&2; exit 2; }
 sh "$SELF/../lib/vendored.sh" --list "$w/root" > "$w/vendors" || exit 2
-[ ! -s "$w/vendors" ] || { echo 'source-scope: declared vendored source needs the pending verified ownership adapter; existing gates remain required' >&2; exit 2; }
+awk 'NF {component=$NF; sub(/ [^ ]+$/, ""); print $0 "\t" component}' "$w/vendors" > "$w/vendor-fields" || exit 2
+: > "$w/verified"
+tab="$(printf '\t')"
+while IFS="$tab" read -r path component; do
+  [ -n "$path" ] || continue
+  sh "$SELF/ownership.sh" "$ROOT" "$SNAPSHOT" "$path" "$component" > "$w/tree-hash" || exit 2
+  printf '%s/' "$path" | sh "$SELF/format.sh" encode >> "$w/verified" || exit 2
+  printf '\n' >> "$w/verified"
+done < "$w/vendor-fields"
+if [ -n "$OUT" ]; then
+  [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || exit 2
+  awk -F '\t' '
+    FILENAME==ARGV[1] {prefix[++np]=$0; next}
+    $1=="schema" {print; next}
+    $1=="end" {print "end\t" n; next}
+    {
+      if($1=="subject" || $1=="index-diff")for(i=1;i<=np;i++)if(index($2,prefix[i])==1)next
+      print; n++
+    }' "$w/verified" "$SNAPSHOT" > "$w/scoped" || exit 2
+  sh "$SELF/format.sh" validate "$w/scoped" || exit 2
+  cp "$w/scoped" "$OUT" || exit 2
+fi
 finished=1

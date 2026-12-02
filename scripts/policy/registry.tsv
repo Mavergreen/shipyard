@@ -414,3 +414,5 @@ workflow-no-inflight-change	remote	declared	-	typed	scoped	workflow-no-inflight-
 working-files-private	checkout	declared	rules/checkout.sh	typed	none	working-files-private.md	implemented	check	checkout	source-snapshot;verified-ownership-if-vendored	tests/policy-check-test.sh
 wrapper-closure	checkout	declared	-	typed	scoped	wrapper-closure.md	planned	check	checkout	legacy-home=scripts/templates/msc.sh	pending
 x86-signature-optional	artifact	declared	-	typed	scoped	x86-signature-optional.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
+source-inputs-verified	operation	declared	rules/sources.sh	typed	none	source-inputs-verified.md	implemented	prepare	operation	complete-source-snapshot;prepared-sources/v1	tests/policy-prepared-sources-test.sh
+source-provenance-complete	operation	declared	rules/sources.sh	typed	none	source-provenance-complete.md	implemented	prepare	operation	complete-source-snapshot;prepared-sources/v1	tests/policy-prepared-sources-test.sh

@@ -31,8 +31,8 @@ case "$id" in
     result fail VERSION 'tracked build product' 'remove VERSION from the index and ignore /VERSION'
   else result pass VERSION 'no tracked version build product' '-'; fi ;;
  working-files-private)
-  if ! sh "$SELF/source-scope.sh" "$ROOT" "$SNAPSHOT"; then
-    result blocked . 'authored-source ownership is unavailable' 'verify declared vendored ownership with the pending source adapter; keep existing gates'
+  if ! sh "$SELF/source-scope.sh" "$ROOT" "$SNAPSHOT" --out "$w/authored-snapshot"; then
+    result blocked . 'authored-source ownership is unavailable' 'restore matching tracked vendored tree pins and supported ownership evidence; keep existing gates'
   else
   for dir in .superpowers .idea; do
     if [ ! -f "$ROOT/.gitignore" ] || ! grep -qxE "/?\\$dir/?" "$ROOT/.gitignore"; then
@@ -48,7 +48,7 @@ case "$id" in
       else if($3=="symlink" && $6 ~ /(BACKLOG|QUEUE)([.]md)? ?#[0-9]/)category="link-citation"
       else if($3=="file")category="source"
       print category "\t" p
-    }' "$SNAPSHOT" > "$w/tracked"
+    }' "$w/authored-snapshot" > "$w/tracked"
   : > "$w/sources0"
   tab="$(printf '\t')"
   while IFS="$tab" read -r category encoded; do

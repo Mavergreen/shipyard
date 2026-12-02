@@ -4,7 +4,7 @@ State: implemented in the portable checkout slice. Existing gates remain active.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
-Contract: Require explicit .superpowers/.idea ignore entries; refuse tracked private work, tracked queues and inaccessible queue-number citations, including wrapped citations. Authored ownership must be established; declared vendored trees currently block until the verified ownership adapter is available.
+Contract: Require explicit .superpowers/.idea ignore entries; refuse tracked private work, tracked queues and inaccessible queue-number citations, including wrapped citations. Authored ownership must be established; only observed tracked vendored trees matching their pinned supported tree identity are excluded. Missing or changed ownership evidence blocks the affected check.
 
 ## Source context
 

@@ -23,6 +23,11 @@ done
 cmp -s "$w/installed.semantic" "$w/source-report.semantic" || fail 'installed and source rules disagree'
 mkdir "$w/farm"; ln -s "$prefix/bin/shipyard-check" "$w/farm/shipyard-check"
 "$w/farm/shipyard-check" --root "$w/product" > /dev/null || fail 'link-farm invocation failed'
+. "$root/tests/lib/source_fixture.sh"
+source_fixture "$w/source-case"
+sh "$root/scripts/prepare-product-sources.sh" --root "$w/source-case/repo" --inputs inputs.tsv --out "$w/prepared" --manifest "$w/manifest" > "$w/preparation.log" 2>&1 || fail 'source fixture preparation'
+"$prefix/bin/shipyard-check" --root "$w/source-case/repo" --sources "$w/prepared" --format records > "$w/installed-sources" || fail 'installed source-operation dependency closure'
+awk -F '\t' '$1=="result" {n++; if($3!="pass")bad=1} END {exit bad || n!=2}' "$w/installed-sources" || fail 'installed operation omitted a proof'
 rm "$prefix/share/cmake/MavericksShipyard/scripts/policy/registry.tsv"
 rc=0; "$prefix/bin/shipyard-check" --list > /dev/null 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] || fail 'missing installed data must block, not fall back to source'

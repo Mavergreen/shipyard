@@ -99,10 +99,11 @@ outside() {  # $1 = mavergreen.plist: its outside array, one entry a line
   || fail "the pkg's manifest must list the updater app and LaunchAgent as outside; got $(outside "$w/p/$rel/mavergreen.plist")"
 
 farm="$(cd "$w/r/usr/local/mavergreen/bin" && for f in *; do printf '%s -> %s\n' "$f" "$(readlink "$f")"; done)"
-want="shipyard-cmake -> ../shipyard/bin/shipyard-cmake
+want="shipyard-check -> ../shipyard/bin/shipyard-check
+shipyard-cmake -> ../shipyard/bin/shipyard-cmake
 shipyard-cpack -> ../shipyard/bin/shipyard-cpack
 shipyard-ctest -> ../shipyard/bin/shipyard-ctest"
-[ "$farm" = "$want" ] || fail "usr/local/mavergreen/bin must link exactly the three launchers, never bare cmake/ctest/cpack; got
+[ "$farm" = "$want" ] || fail "usr/local/mavergreen/bin must link exactly the four launchers, never bare cmake/ctest/cpack; got
 $farm"
 
 SUDO= sh "$S/install-shipyard-prefix.sh" --root "$w/r" --version 1.2.4 > /dev/null 2> "$w/err" \

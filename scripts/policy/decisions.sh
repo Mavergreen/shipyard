@@ -17,9 +17,9 @@ w="$(mktemp -d "${TMPDIR:-/tmp}/policy-decisions.XXXXXX")"
 trap 'st=$?; rm -rf "$w"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
 DATA="$ROOT/compatibility-decisions.tsv"
 input_issue=; input_location=compatibility-decisions.tsv; input_remedy='include the unchanged decision input in the source snapshot'
-if ! sh "$SELF/source-scope.sh" "$ROOT" "$SNAPSHOT"; then
+if ! sh "$SELF/source-scope.sh" "$ROOT" "$SNAPSHOT" --out "$w/authored-snapshot"; then
   input_issue='authored-source ownership is unavailable'; input_location=.
-  input_remedy='verify declared vendored ownership with the pending source adapter; keep existing gates'
+  input_remedy='restore matching tracked vendored tree pins and supported ownership evidence; keep existing gates'
 elif [ -e "$DATA" ] || [ -L "$DATA" ]; then
   expected="$(awk -F '\t' '$1=="subject" && $2=="compatibility-decisions.tsv" && $3=="file" {print $5}' "$SNAPSHOT")"
   if [ -z "$expected" ] || [ ! -f "$DATA" ] || [ ! -r "$DATA" ]; then
@@ -71,7 +71,7 @@ LC_ALL=C awk -F '\t' '
     if(!results) result("pass","compatibility-decisions.tsv","decisions structurally valid; live task existence not verified","-")
     exit code
   }
-' "$SNAPSHOT" "$DATA" > "$w/rows" || rc=$?
+' "$w/authored-snapshot" "$DATA" > "$w/rows" || rc=$?
 fi
 printf 'schema\tshipyard-policy/v1\n' > "$w/report"
 cat "$w/rows" >> "$w/report"

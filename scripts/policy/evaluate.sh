@@ -3,13 +3,13 @@
 # spec: tests/policy-check-test.sh -- only complete registered runners can contribute a successful verdict.
 set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
-ROOT=.; TIER=checkout; SNAPSHOT=; REPORT=; KIND=auto; pending=
+ROOT=.; TIER=checkout; SNAPSHOT=; REPORT=; KIND=auto; PREPARED=; pending=
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || exit 2
-  case "$1" in --root) ROOT=$2 ;; --tier) TIER=$2 ;; --snapshot) SNAPSHOT=$2 ;; --report) REPORT=$2 ;; --kind) KIND=$2 ;; *) exit 2 ;; esac
+  case "$1" in --root) ROOT=$2 ;; --tier) TIER=$2 ;; --snapshot) SNAPSHOT=$2 ;; --report) REPORT=$2 ;; --kind) KIND=$2 ;; --prepared) PREPARED=$2 ;; *) exit 2 ;; esac
   shift 2
 done
-[ "$TIER" = checkout ] || { echo "policy-evaluate: $TIER tier not implemented; later proof is required" >&2; exit 2; }
+case "$TIER" in checkout) ;; operation) [ -n "$PREPARED" ] || exit 2 ;; *) echo "policy-evaluate: $TIER tier not implemented; later proof is required" >&2; exit 2 ;; esac
 [ -n "$REPORT" ] && [ -r "$SNAPSHOT" ] || exit 2
 sh "$SELF/format.sh" validate "$SNAPSHOT" || exit 2
 awk -F '\t' '
@@ -33,7 +33,9 @@ while IFS="$tab" read -r id tier applicability runner subjects exception explana
   fi
   [ "$tier" = "$TIER" ] || continue
   rc=0
-  sh "$SELF/$runner" "$id" --root "$ROOT" --snapshot "$SNAPSHOT" --kind "$KIND" > "$w/runner" || rc=$?
+  set -- "$id" --root "$ROOT" --snapshot "$SNAPSHOT" --kind "$KIND"
+  [ "$TIER" = checkout ] || set -- "$@" --prepared "$PREPARED"
+  sh "$SELF/$runner" "$@" > "$w/runner" || rc=$?
   if [ "$rc" != 0 ] || ! sh "$SELF/format.sh" validate "$w/runner" 2> "$w/runner-error"; then
     printf 'result\t%s\tblocked\t.\trunner did not produce complete evidence\trepair the rule runner\n' "$id" >> "$w/report"
     status=2; continue
@@ -54,7 +56,7 @@ read -r registry_hash rest < "$w/policy-hash"
 policy_version="dev-$registry_hash"
 [ ! -f "$SELF/version" ] || IFS= read -r policy_version < "$SELF/version"
 subjects="$(awk -F '\t' '$1=="subject" {n++} END {print n+0}' "$SNAPSHOT")"
-printf 'summary\t%s\tcheckout\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$policy_version" "$subjects" "$pass" "$fail" "$exempt" "$blocked" "$na" "$deferred" >> "$w/report"
+printf 'summary\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$policy_version" "$TIER" "$subjects" "$pass" "$fail" "$exempt" "$blocked" "$na" "$deferred" >> "$w/report"
 records="$(($(wc -l < "$w/report") - 1))"
 printf 'end\t%s\n' "$records" >> "$w/report"
 sh "$SELF/format.sh" validate "$w/report" || exit 2
