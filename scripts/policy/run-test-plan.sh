@@ -26,7 +26,7 @@ cp "$evidence_plan" "$evidence_work/plan"
 evidence_plan=$evidence_work/plan
 evidence_context || exit 2
 # spec: tests/test-evidence-test.sh -- an unsupported selection must not execute even an earlier supported observation.
-awk -F '\t' '$1=="observation" && $3=="selected" {if($5!~/^(portable-files|artifact|prepared-source)(,(portable-files|artifact|prepared-source))*$/ || $7!~/^(fixture|artifact|source):/ || ($2!~/^ctest:/ && $8!~/[.](sh|bats|bash)$/))bad=1;print} END{exit bad ? 2 : 0}' "$evidence_plan" > "$evidence_work/selected" || { evidence_fail 'selected observation requires an unregistered execution adapter';exit 2; }
+awk -F '\t' '$1=="observation" && $3=="selected" {if($5!~/^(portable-files|artifact|prepared-source|native-target)(,(portable-files|artifact|prepared-source|native-target))*$/ || $7!~/^(fixture|artifact|source):/ || ($2!~/^ctest:/ && $8!~/[.](sh|bats|bash)$/))bad=1;print} END{exit bad ? 2 : 0}' "$evidence_plan" > "$evidence_work/selected" || { evidence_fail 'selected observation requires an unregistered execution adapter';exit 2; }
 if [ -n "$evidence_ctest_json" ];then
  [ -d "$evidence_ctest_dir" ] && [ -f "$evidence_ctest_dir/CMakeCache.txt" ] || exit 2
  evidence_ctest_dir=$(CDPATH='' cd "$evidence_ctest_dir" && pwd -P)
