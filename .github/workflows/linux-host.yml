@@ -28,6 +28,9 @@ jobs:
       - name: Record the pre-build tree
         run: sh scripts/assert-tree-clean.sh --record
 
+      - name: Shared checkout policy from this source version
+        run: sh scripts/policy-check.sh --root . --kind product
+
       - name: Shared policy fixture corpus
         run: sh tests/policy-parity-test.sh
 

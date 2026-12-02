@@ -627,6 +627,13 @@ requirement. The framed result binds the exact input SHA-256. Incomplete input,
 unknown fields and an unavailable requirement set block verification. This checks
 observed context coverage; it does not certify the check producer's behavior.
 
+The checkout command now enforces `workflow-duplicate-keys` with the shared native
+reader for tracked and untracked workflow files. Duplicate keys, unsupported YAML,
+links and changed inputs block; absent workflows are explicitly not applicable.
+The Linux CI/release host workflow runs that same checkout command on its own
+source, alongside the retained conventions gate and semantic parity fixtures.
+Other planned contracts remain listed as deferred; this is partial adoption.
+
 `model.sh producer --contract required-gate/v1 --root ROOT --snapshot FILE
 --out NEW` verifies the local native gate action and all eight helper/parser
 files against the installed versioned source catalog. It executes no product

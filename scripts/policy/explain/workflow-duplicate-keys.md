@@ -1,8 +1,14 @@
 # workflow-duplicate-keys
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented checkout rule in `scripts/policy/rules/workflow.sh`.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+`shipyard-check` parses every tracked or candidate workflow through the shared native
+reader. Duplicate keys, unsupported syntax, links, unavailable files and stale source
+block with exit 2; no source is executed. No workflows is explicitly not applicable.
+This proves supported YAML syntax, separate from workflow event or runtime behavior.
+Local and CI callers use the same installed checker and implementation.
+
+Shared implementation: `scripts/policy/workflow/model.sh`. Tier: checkout.
 
 ## Source context
 
