@@ -562,3 +562,11 @@ identity preservation in each supplied scenario. Unsupported identity-dependent
 comparisons and unresolved reusable producers block instead of becoming passes.
 The registry continues to show planned workflow rules until complete trusted
 producer coverage, scenario generation and adoption have been demonstrated.
+
+`model.sh closure --root ROOT --snapshot FILE --entry WORKFLOW --out NEW_DIR`
+freezes reachable local reusable workflow sources and models into an atomic
+closure outside the source root. Callees must declare `workflow_call`; cycles
+and malformed source prevent publication. Model identities use stable logical
+source paths and the snapshot digest. A remote call without a trusted producer
+contract produces a complete manifest with a named gap and exits 2; it neither
+fetches that caller nor silently accepts its URL as proof.

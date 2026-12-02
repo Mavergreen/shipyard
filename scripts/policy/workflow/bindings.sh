@@ -18,7 +18,8 @@ sh "$SELF/../format.sh" validate "$w/snapshot"
 awk -f "$SELF/../structured/validate.awk" "$w/model"
 sh "$SELF/../snapshot.sh" --root "$root" --out "$w/current"
 cmp -s "$w/current" "$w/snapshot" || { echo 'workflow-bindings: source changed after snapshot' >&2;exit 2; }
-sh "$SELF/../freeze-input.sh" "$root" "$w/snapshot" "$contracts" "$w/contracts"
+contracts_ep=$(printf '%s' "$contracts" | sh "$SELF/../format.sh" encode)
+sh "$SELF/../freeze-input.sh" "$root" "$w/snapshot" "$contracts_ep" "$w/contracts"
 tr -d '\000' < "$w/contracts" > "$w/nonul";cmp -s "$w/contracts" "$w/nonul" || exit 2
 awk -F '\t' '
  function fail(message) {print "workflow-bindings: " message > "/dev/stderr";bad=1}
@@ -55,7 +56,7 @@ cmp -s "$w/expected-nodes" "$w/observed-nodes" || exit 2
 sh "$SELF/../decisions.sh" --root "$root" --snapshot "$w/snapshot" --out "$w/decisions" || { echo 'workflow-bindings: scoped review decisions are unavailable' >&2;exit 2; }
 sh "$SELF/../freeze-input.sh" "$root" "$w/snapshot" compatibility-decisions.tsv "$w/review"
 shasum -a 256 < "$w/contracts" > "$w/hash";read -r contract_sha rest < "$w/hash"
-evidence=$(awk -F '\t' -v subject="$contracts" -v digest="$contract_sha" '$1==subject && $2==digest {print $5;n++} END {if(n!=1)exit 2}' "$w/review") || { echo 'workflow-bindings: reviewed classification is missing or stale' >&2;exit 2; }
+evidence=$(awk -F '\t' -v subject="$contracts_ep" -v digest="$contract_sha" '$1==subject && $2==digest {print $5;n++} END {if(n!=1)exit 2}' "$w/review") || { echo 'workflow-bindings: reviewed classification is missing or stale' >&2;exit 2; }
 sh "$SELF/../freeze-input.sh" "$root" "$w/snapshot" "$evidence" "$w/evidence"
 shasum -a 256 < "$w/evidence" > "$w/hash";read -r evidence_sha rest < "$w/hash"
 awk -F '\t' '
