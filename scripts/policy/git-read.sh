@@ -10,8 +10,35 @@ export GIT_NO_LAZY_FETCH GIT_ALLOW_PROTOCOL GIT_PROTOCOL_FROM_USER GIT_TERMINAL_
 reader=$(command -v git) || exit 2
 case "$reader" in /*);;*)echo 'policy-git: Git must resolve to an absolute trusted tool path' >&2;exit 2;;esac
 root=$1;shift;command=$1;shift
+# spec: tests/policy-git-history-test.sh -- the version authority uses three metadata formats; arbitrary formatting, signature evaluation and writer flags are unavailable.
+version_log_args() {
+ [ "${1-}" = -1 ] || return 2;shift
+ version_log_first=no;version_log_date=no
+ if [ "${1-}" = --first-parent ];then version_log_first=yes;shift;fi
+ if [ "${1-}" = --date=format-local:%Y%m%d ];then version_log_date=yes;shift;fi
+ case "${1-}" in
+  --format=%h)[ "$version_log_date" = no ] || return 2;;
+  --format=%cd)[ "$version_log_date:$version_log_first" = yes:no ] || return 2;;
+  '--format=%cd %h')[ "$version_log_date:$version_log_first" = yes:yes ] || return 2;;
+  *)return 2;;
+ esac
+ shift
+ [ $# -ge 1 ] || return 2
+ case "$1" in ''|-*)return 2;;esac
+ shift
+ [ $# = 0 ] || [ "$1" = -- ]
+}
 case "$command" in
  ls-files|check-ignore|rev-parse|ls-tree|status);;
+ version-log)
+  version_log_args "$@" || exit 2
+  command=log;set -- --no-show-signature --no-notes --no-ext-diff --no-textconv --no-patch "$@";;
+ version-refs)
+  [ $# = 0 ] || exit 2
+  command=for-each-ref;set -- '--format=%(refname)%09%(objectname)%09%(*objectname)' refs/tags refs/replace;;
+ version-history)
+  [ $# = 0 ] || exit 2
+  command=rev-list;set -- --parents --format=raw --no-abbrev-commit HEAD --tags;;
  diff|show)set -- --no-ext-diff --no-textconv "$@";;
  tag)
   # spec: tests/policy-git-history-test.sh -- tag is also a writer; accept only the exact query shapes version helpers use.
@@ -48,5 +75,5 @@ while IFS= read -r key;do
  set -- -c "$key=$value" "$@"
 done < "$w/keys"
 # spec: tests/policy-git-boundary-test.sh -- check-ignore accepts literal filesystem names, not Git pathspec magic.
-case "$command" in check-ignore);;*)set -- --literal-pathspecs "$@";;esac
+case "$command" in check-ignore|log);;*)set -- --literal-pathspecs "$@";;esac
 "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false "$@"
