@@ -6,8 +6,9 @@ set -eu
 version=$1;root=$3;repo=$5;revision=$7
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 printf '%s\n' "$repo" | awk '/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/ {ok=1} END{exit !ok}' || exit 2
-printf '%s\n' "$revision" | awk 'length($0)==40 && /^[0-9a-f]+$/ {ok=1} END{exit !ok}' || exit 2
 actual=$(sh "$SELF/git-read.sh" "$root" rev-parse --verify HEAD) || exit 2
+[ "$revision" != HEAD ] || revision=$actual
+printf '%s\n' "$revision" | awk 'length($0)==40 && /^[0-9a-f]+$/ {ok=1} END{exit !ok}' || exit 2
 [ "$actual" = "$revision" ] || { echo 'policy-remote: source revision mismatch' >&2;exit 2; }
 w=$(mktemp -d "${TMPDIR:-/tmp}/remote-export.XXXXXX");trap 'rm -rf "$w"' EXIT
 sh "$SELF/snapshot.sh" --root "$root" --out "$w/source" || exit 2

@@ -22,6 +22,15 @@ run() {
 input github-automerge github-automerge true observed false
 run 1
 awk -F '\t' '$1=="result" && $3=="fail" {drift=1} $1=="intent" && $4=="api" && $5=="set-repository-automerge" {intent=1} $1=="end" {end=1} END {exit !(drift && intent && end)}' "$w/report"
+original_intent=$(awk -F '\t' '$1=="intent" {print $7}' "$w/report")
+sed 's/2026-12-02T00:00:00Z/2026-12-02T00:00:01Z/' "$w/input" > "$w/later";cp "$w/later" "$w/input"
+run 1
+later_intent=$(awk -F '\t' '$1=="intent" {print $7}' "$w/report")
+[ "$original_intent" = "$later_intent" ] || { echo 'FAIL: unchanged freshly observed state invalidated repair binding';exit 1; }
+sed 's/operator/another-principal/' "$w/input" > "$w/other";cp "$w/other" "$w/input"
+run 1
+other_intent=$(awk -F '\t' '$1=="intent" {print $7}' "$w/report")
+[ "$original_intent" != "$other_intent" ] || { echo 'FAIL: principal change retained repair binding';exit 1; }
 input github-actions-policy github-actions-policy read-no-approve observed write-approve
 run 1
 awk -F '\t' '$1=="intent" && $5=="set-actions-policy" {ok=1} END{exit !ok}' "$w/report"
@@ -69,10 +78,24 @@ git -C "$r" add .;git -C "$r" -c user.name=fixture -c user.email=fixture@example
 rev=$(git -C "$r" rev-parse HEAD)
 sh "$S" export --root "$r" --repo Mavergreen/demo --revision "$rev" > "$w/desired"
 awk -F '\t' '$1=="identity" && $2=="kind" && $3=="desired" {kind=1} $1=="desired" && $4=="github-required-checks" {checks=1} $1=="end" {complete=1} END{exit !(kind && checks && complete)}' "$w/desired"
+sh "$S" export --root "$r" --repo Mavergreen/demo --revision HEAD > "$w/current-desired"
+cmp -s "$w/desired" "$w/current-desired" || { echo 'FAIL: current export did not bind actual HEAD';exit 1; }
 rc=0;sh "$S" export --root "$r" --repo Mavergreen/demo --revision "$revision" > "$w/wrong" || rc=$?
 [ "$rc" = 2 ] && [ ! -s "$w/wrong" ] || { echo 'FAIL: wrong source revision exported';exit 1; }
 
 # The remote reader query consumes workflow bytes as data and shares trigger semantics.
 printf 'on:\n  push:\n    branches-ignore: [main]\njobs: {}\n' | sh "$S" workflow-applicable --event push --ref refs/heads/main --default-ref refs/heads/main > "$w/applicable"
 awk -F '\t' '$1=="applicable" && $2=="no" {ok=1} END{exit !ok}' "$w/applicable"
+# Implementation identity includes code bytes and cannot silently omit linked code.
+mkdir -p "$w/trusted"
+cp -R "$here/scripts/policy" "$w/trusted/policy"
+cp "$here/scripts/repo-topics.sh" "$here/scripts/required-checks.sh" "$w/trusted/"
+old_version=$(sh "$w/trusted/policy/remote.sh" version)
+printf '\n# identity mutation\n' >> "$w/trusted/policy/workflow/expressions.awk"
+new_version=$(sh "$w/trusted/policy/remote.sh" version)
+[ "$old_version" != "$new_version" ] || { echo 'FAIL: changed policy code retained its identity';exit 1; }
+printf '# external code\n' > "$w/outside.sh"
+ln -s "$w/outside.sh" "$w/trusted/policy/workflow/linked.sh"
+rc=0;sh "$w/trusted/policy/remote.sh" version > "$w/linked-version" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/linked-version" ] || { echo 'FAIL: linked code silently omitted from policy identity';exit 1; }
 printf 'PASS: policy-remote\n'
