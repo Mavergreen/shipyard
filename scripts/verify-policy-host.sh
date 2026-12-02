@@ -81,6 +81,12 @@ for suite in $suites; do
   else
     (cd "$root" && sh "tests/$suite-test.sh") > "$w/log" 2>&1 || rc=$?
   fi
+  # spec: tests/policy-host-profile-test.sh -- a PASS marker cannot hide shell death or a required TAP skip.
+  if [ "$rc" = 0 ];then
+    classifier_status=0
+    classification=$(sh "$root/scripts/run-repo-tests.sh" --classify "tests/$suite-test.sh" 0 "$w/log") || classifier_status=$?
+    case "$classifier_status:$classification" in 0:pass);;0:fail)rc=1;;*)rc=2;;esac
+  fi
   verdict=blocked
   case "$rc" in
     0) if grep -E "^PASS: $suite( |$)" "$w/log" > /dev/null; then verdict=pass; else rc=2; fi ;;

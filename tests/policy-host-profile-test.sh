@@ -6,7 +6,7 @@ here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-host-profile.XXXXXX");trap 'rm -rf "$w"' EXIT
 r=$w/repo
 mkdir -p "$r/scripts/policy" "$r/scripts/lib" "$r/tests"
-cp "$here/scripts/verify-policy-host.sh" "$r/scripts/"
+cp "$here/scripts/verify-policy-host.sh" "$here/scripts/run-repo-tests.sh" "$r/scripts/"
 cp -R "$here/scripts/policy/." "$r/scripts/policy/"
 cp "$here/scripts/repo-topics.sh" "$here/scripts/required-checks.sh" "$here/scripts/required-gate.sh" "$r/scripts/"
 cp "$here/scripts/lib/host-arch.sh" "$here/scripts/lib/vendored.sh" "$r/scripts/lib/"
@@ -24,6 +24,18 @@ awk -F '\t' '$1=="identity" && $2=="profile" && $3=="policy-host-enforcement/v2"
 printf '#!/bin/sh\nexit 0\n' > "$r/tests/policy-new-test.sh"
 run 2 missing-completion-marker
 awk -F '\t' '$1=="result" && $2=="host-policy-new" && $3=="blocked" {found=1} END{exit !found}' "$w/missing-completion-marker.report"
+cat > "$r/tests/policy-new-test.sh" <<'SCRIPT'
+#!/bin/sh
+set -eu
+trap 'exit 0' EXIT
+printf 'PASS: policy-new\n'
+unset HOST_PROFILE_REQUIRED_VALUE
+: "$HOST_PROFILE_REQUIRED_VALUE"
+SCRIPT
+run 1 masked-shell-death
+awk -F '\t' '$1=="result" && $2=="host-policy-new" && $3=="fail" {found=1} END{exit !found}' "$w/masked-shell-death.report"
+printf '#!/bin/sh\nprintf "PASS: policy-new\\n1..1\\nok 1 required behavior # SKIP unavailable\\n"\n' > "$r/tests/policy-new-test.sh"
+run 1 required-tap-skip
 cat > "$r/tests/policy-new-test.sh" <<'SCRIPT'
 #!/bin/sh
 root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
