@@ -33,6 +33,9 @@ verify() {
 make_plan measured "$w/dist/program"
 run measured 0
 verify measured measured actual-built-bytes 0 "$w/dist"
+mkfifo "$w/dist/unmeasurable"
+verify measured measured unsupported-dist-entry 2 "$w/dist"
+rm "$w/dist/unmeasurable"
 printf '#!/bin/sh\nprintf "PASS token is not proof\\n"\nexit 1\n' > "$w/dist/program"
 verify measured measured changed-binary 2 "$w/dist"
 # spec: scripts/test-evidence.sh -- Both artifacts contain PASS; only their actual behavior differs.
