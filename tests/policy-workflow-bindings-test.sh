@@ -12,17 +12,19 @@ sha=$(shasum -a 256 < "$r/.github/workflows/release.yml" | cut -c1-64)
 printf 'schema\tshipyard-workflow-contracts/v1\nidentity\tsource-path\t.github/workflows/release.yml\nidentity\tsource-sha256\t%s\noperation\tbuild\t0\tbuild\treviewed-product\noperation\tbuild\t1\tportable-proof\treviewed-product\nend\t4\n' "$sha" > "$r/workflow-contracts.tsv"
 printf 'Review classifies both opaque commands. Actual execution evidence is separate.\n' > "$r/workflow-review.txt"
 review() {
- digest=$(shasum -a 256 < "$r/workflow-contracts.tsv" | cut -c1-64)
- printf 'workflow-contracts.tsv\t%s\tproduct-specific\tclassifies both opaque product operations\tworkflow-review.txt\twhen source or classifications change\t-\t-\n' "$digest" > "$r/compatibility-decisions.tsv"
+ digest=$(shasum -a 256 < "$r/${contract_name:-workflow-contracts.tsv}" | cut -c1-64)
+ contract_ep=$(printf '%s' "${contract_name:-workflow-contracts.tsv}" | sh "$here/scripts/policy/format.sh" encode)
+ printf '%s\t%s\tproduct-specific\tclassifies both opaque product operations\tworkflow-review.txt\twhen source or classifications change\t-\t-\n' "$contract_ep" "$digest" > "$r/compatibility-decisions.tsv"
  git -C "$r" add .
 }
 review
+contract_name=workflow-contracts.tsv
 S=$here/scripts/policy/workflow/bindings.sh
 run() {
  want=$1;name=$2
  sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/$name.snapshot"
  sh "$here/scripts/policy/workflow/model.sh" read "$r/.github/workflows/release.yml" --out "$w/$name.model"
- rc=0;sh "$S" --root "$r" --snapshot "$w/$name.snapshot" --model "$w/$name.model" --contracts workflow-contracts.tsv --out "$w/$name.bindings" > "$w/out" 2> "$w/error" || rc=$?
+ rc=0;sh "$S" --root "$r" --snapshot "$w/$name.snapshot" --model "$w/$name.model" --contracts "$contract_name" --out "$w/$name.bindings" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$want" ] || { echo "FAIL: $name returned $rc expected $want";cat "$w/error";exit 1; }
 }
 run 0 complete
@@ -55,4 +57,8 @@ grep -q 'reusable' "$w/error" || { cat "$w/error";exit 1; }
 reset_source
 sed 's/portable-proof/artifact-proof/' "$r/workflow-contracts.tsv" > "$w/new-roles";cp "$w/new-roles" "$r/workflow-contracts.tsv"
 run 2 stale-review
+reset_source
+contract_name='contract data%file.tsv'
+git -C "$r" mv workflow-contracts.tsv "$contract_name"
+review;run 0 encoded-contract-path
 printf 'PASS: policy-workflow-bindings\n'

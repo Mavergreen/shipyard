@@ -4,7 +4,7 @@
 set -eu
 LC_ALL=C; export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
-case "${1:-}" in applicable|evaluate) command=$1;shift;exec sh "$SELF/$command.sh" "$@";;esac
+case "${1:-}" in applicable|evaluate|closure) command=$1;shift;exec sh "$SELF/$command.sh" "$@";;esac
 [ $# -ge 4 ] && [ "$1" = read ] || exit 2
 INPUT=$2;shift 2
 OUT=;revision=
