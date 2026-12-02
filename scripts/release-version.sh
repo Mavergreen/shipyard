@@ -124,6 +124,7 @@ case "$scheme" in
     tag="$(sed -n 's/^FULL=//p' "$work/v")"
     [ -n "$tag" ] || { echo "release-version: $PRODUCT: version.sh printed no FULL= line" >&2; exit 1; }
     if [ -n "$METADATA" ]; then
+      [ "$(grep -c '^RELEASE=' "$work/v")" = 1 ] || { echo 'release-version: version.sh did not return one valid RELEASE decision' >&2;exit 1; }
       release_decision=$(sed -n 's/^RELEASE=//p' "$work/v")
       case "$release_decision" in yes|no);;*)echo 'release-version: version.sh did not return one valid RELEASE decision' >&2;exit 1;;esac
     fi
