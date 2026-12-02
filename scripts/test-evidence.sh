@@ -7,10 +7,10 @@ SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
 evidence_scripts=$SELF
 [ "${1-}" = verify ] || exit 2
 shift
-evidence_root=$PWD;evidence_plan=;evidence_dir=;dist=;out=;evidence_artifacts=;evidence_dist=;evidence_ctest_json=
+evidence_root=$PWD;evidence_plan=;evidence_dir=;dist=;out=;evidence_artifacts=;evidence_dist=;evidence_ctest_json=;evidence_prepared=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)evidence_root=$2;;--plan)evidence_plan=$2;;--evidence)evidence_dir=$2;;--dist)dist=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in --prepared)evidence_prepared=$2;;--root)evidence_root=$2;;--plan)evidence_plan=$2;;--evidence)evidence_dir=$2;;--dist)dist=$2;;--out)out=$2;;*)exit 2;;esac
  shift 2
 done
 [ -d "$evidence_root" ] && [ -f "$evidence_plan" ] && [ -d "$evidence_dir" ] && [ -d "$dist" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
