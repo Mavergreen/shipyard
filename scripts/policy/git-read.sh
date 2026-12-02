@@ -7,16 +7,27 @@ LC_ALL=C;export LC_ALL
 reader=$(command -v git) || exit 2
 case "$reader" in /*);;*)echo 'policy-git: Git must resolve to an absolute trusted tool path' >&2;exit 2;;esac
 root=$1;shift;command=$1;shift
-case "$command" in ls-files|check-ignore|rev-parse|ls-tree|status);;diff|show)set -- --no-ext-diff --no-textconv "$@";;*)echo 'policy-git: unsupported read operation' >&2;exit 2;;esac
+case "$command" in
+ ls-files|check-ignore|rev-parse|ls-tree|status);;
+ diff|show)set -- --no-ext-diff --no-textconv "$@";;
+ tag)
+  # spec: tests/policy-git-history-test.sh -- tag is also a writer; accept only the exact query shapes version helpers use.
+  case "${1-}" in
+   --list) [ $# -le 2 ] || exit 2;case "${2-}" in -*)exit 2;;esac;;
+   --merged) [ $# = 2 ] || exit 2;case "$2" in ''|-*)exit 2;;esac;;
+   *)echo 'policy-git: tag requires a supported read-only query' >&2;exit 2;;
+  esac;;
+ *)echo 'policy-git: unsupported read operation' >&2;exit 2;;
+esac
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
 cd "$root"
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-git.XXXXXX");trap 'rm -rf "$w"' EXIT
 rc=0
-# Config enumeration reads only names; never print or evaluate configured command values.
+# spec: tests/policy-git-boundary-test.sh -- config enumeration reads only names; never print or evaluate configured command values.
 "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null config --null --get-regexp '^filter\..*\.(clean|smudge|process|required)$' > "$w/config" || rc=$?
 case "$rc" in 0|1);;*)exit 2;;esac
-# Git's long-established --null protocol separates name/value with newline and
-# records with NUL. Extract only names, so multiline values never become code.
+# platform: Git's long-established --null protocol separates name/value with newline and
+#           records with NUL. Extract only names, so multiline values never become code.
 od -An -v -tu1 < "$w/config" > "$w/bytes"
 awk '
  BEGIN {reading_key=1}
@@ -33,6 +44,6 @@ while IFS= read -r key;do
  case "$key" in *.required)value=false;;*)value=;;esac
  set -- -c "$key=$value" "$@"
 done < "$w/keys"
-# check-ignore accepts literal filesystem names, not Git pathspec magic.
+# spec: tests/policy-git-boundary-test.sh -- check-ignore accepts literal filesystem names, not Git pathspec magic.
 case "$command" in check-ignore);;*)set -- --literal-pathspecs "$@";;esac
 "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false "$@"
