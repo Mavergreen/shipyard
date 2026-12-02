@@ -4,16 +4,20 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
-root=;snapshot=;model=;contracts=;out=
+root=;snapshot=;model=;contracts=;out=;closure=;entry=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--model)model=$2;;--contracts)contracts=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--model)model=$2;;--contracts)contracts=$2;;--out)out=$2;;--closure)closure=$2;;--entry)entry=$2;;*)exit 2;;esac
  shift 2
 done
 [ -d "$root" ] && [ -f "$snapshot" ] && [ -f "$model" ] && [ -n "$contracts" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/workflow-bindings.XXXXXX");pending=;finished=0
 trap 'rc=$?; rm -rf "$w"; [ -z "$pending" ] || rm -f "$pending"; if [ "$rc" = 0 ] && [ "$finished" != 1 ]; then exit 2; fi; exit "$rc"' EXIT
 cp "$snapshot" "$w/snapshot";cp "$model" "$w/model"
+resolved_calls=/dev/null
+if [ -n "$closure" ] || [ -n "$entry" ];then
+ sh "$SELF/validate-closure.sh" --root "$root" --snapshot "$w/snapshot" --entry "$entry" --closure "$closure" --out "$w/closure" || exit 2
+fi
 sh "$SELF/../format.sh" validate "$w/snapshot"
 awk -f "$SELF/../structured/validate.awk" "$w/model"
 sh "$SELF/../snapshot.sh" --root "$root" --out "$w/current"
@@ -43,12 +47,17 @@ awk -F '\t' '
 ' "$w/contracts" > "$w/operations"
 source_path=$(awk -F '\t' '$1=="identity" && $2=="source-path" {print $3}' "$w/contracts")
 source_sha=$(awk -F '\t' '$1=="identity" && $2=="source-sha256" {print $3}' "$w/contracts")
+if [ -n "$closure" ];then
+ awk -F '\t' -v source="$source_path" '$1=="workflow" && $2==source {found=1} END{exit !found}' "$w/closure/manifest.tsv" || exit 2
+ awk -F '\t' -v source="$source_path" '$1=="call" && $2==source {if($4!="local")exit 2;print $3 "\t" $5}' "$w/closure/manifest.tsv" > "$w/resolved-calls" || exit 2
+ resolved_calls=$w/resolved-calls
+fi
 model_sha=$(awk -F '\t' '$1=="identity" && $2=="source-sha256" {print $3}' "$w/model")
 [ "$source_sha" = "$model_sha" ] || { echo 'workflow-bindings: stale workflow source identity' >&2;exit 2; }
 sh "$SELF/../freeze-input.sh" "$root" "$w/snapshot" "$source_path" "$w/source"
 shasum -a 256 < "$w/source" > "$w/hash";read -r actual rest < "$w/hash"
 [ "$actual" = "$source_sha" ] || exit 2
-# Reparse frozen bytes, so a fabricated model cannot assign unrelated steps to reviewed source.
+# spec: tests/policy-workflow-bindings-test.sh -- reparse frozen bytes so fabricated models cannot assign unrelated steps to reviewed source.
 sh "$SELF/model.sh" read "$w/source" --out "$w/observed-model"
 awk -F '\t' '$1~/^(map|list|scalar)$/' "$w/model" > "$w/expected-nodes"
 awk -F '\t' '$1~/^(map|list|scalar)$/' "$w/observed-model" > "$w/observed-nodes"
@@ -60,8 +69,9 @@ evidence=$(awk -F '\t' -v subject="$contracts_ep" -v digest="$contract_sha" '$1=
 sh "$SELF/../freeze-input.sh" "$root" "$w/snapshot" "$evidence" "$w/evidence"
 shasum -a 256 < "$w/evidence" > "$w/hash";read -r evidence_sha rest < "$w/hash"
 awk -F '\t' '
- FILENAME==ARGV[1] {if($1=="operation") {roles[$2,$3]=$4;producers[$2,$3]=$5;order[++n]=$2 SUBSEP $3};next}
- $1=="scalar" && $2~/^\$\/jobs\/[^\/]+\/uses$/ {print "workflow-bindings: unresolved reusable workflow operation" > "/dev/stderr";bad=1}
+ FILENAME==ARGV[1] {calls[$1]=$2;next}
+ FILENAME==ARGV[2] {if($1=="operation") {roles[$2,$3]=$4;producers[$2,$3]=$5;order[++n]=$2 SUBSEP $3};next}
+ $1=="scalar" && $2~/^\$\/jobs\/[^\/]+\/uses$/ {split($2,p,"/");if(calls[p[3]]=="" || $4!="./" calls[p[3]]) {print "workflow-bindings: unresolved reusable workflow operation" > "/dev/stderr";bad=1}}
  $1=="scalar" && $2~/^\$\/jobs\/[^\/]+\/steps\/[0-9]+\/(run|uses)$/ {split($2,p,"/");executables[p[3],p[5]]++}
  $1=="map" && $2~/^\$\/jobs\/[^\/]+\/steps\/[0-9]+$/ {split($2,p,"/");job=p[3];i=p[5];actual[job,i]=1;if(!((job SUBSEP i) in roles)) {print "workflow-bindings: unclassified operation " job "/" i > "/dev/stderr";bad=1}}
  END {
@@ -70,7 +80,7 @@ awk -F '\t' '
   if(bad)exit 2
   for(i=1;i<=n;i++) {split(order[i],p,SUBSEP);print "classification\t" p[1] "\t" p[2] "\t" roles[order[i]] "\treviewed\t" producers[order[i]]}
  }
-' "$w/operations" "$w/observed-model" > "$w/classifications"
+' "$resolved_calls" "$w/operations" "$w/observed-model" > "$w/classifications"
 printf 'schema\tshipyard-workflow-bindings/v1\n' > "$w/result"
 for kind in snapshot contracts review evidence;do
  shasum -a 256 < "$w/$kind" > "$w/hash";read -r digest rest < "$w/hash"
