@@ -537,6 +537,13 @@ it does not prove that a run or any required check succeeded. Fleet must use
 current trigger applicability before selecting historical main runs, and missing
 check evidence must never become proven green.
 
+For host parity, run `sh scripts/verify-policy-host.sh --profile enforcement --out NEW.tsv`
+from a clean committed checkout. Its `policy-host-enforcement/v2` profile discovers the
+tracked policy and test-planner shell suites and their source/native-gate dependencies.
+The report binds the commit, tree, policy code and host identities; each selected suite
+must finish with its PASS marker. Empty coverage, missing tools and code changes during
+the run block the report. This profile supplements the full repository test runner.
+
 Workflow expression and scenario operations also use this native model.
 `policy/workflow/expressions.sh --expression FILE --context JSON --out NEW`
 returns a typed value bound to both input digests. `--inspect` replaces context
