@@ -137,7 +137,7 @@ stage publish "$late" "$prereqs" success
 identity package "$package";identity modern-smoke "$modern"
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/plan")" >> "$w/plan"
 sh "$P/release-plan-format.sh" "$w/plan" || fail 'invalid generated plan'
-[ "$(fact helper-tree-sha256)" = "$(sh "$P/tree-digest.sh" "$SELF")" ] && [ "$(fact policy-code-sha256)" = "$(sh "$P/code-digest.sh")" ] || fail 'trusted implementation changed during planning'
+[ "$(fact helper-tree-sha256)" = "$(sh "$P/helper-digest.sh")" ] && [ "$(fact policy-code-sha256)" = "$(sh "$P/code-digest.sh")" ] || fail 'trusted implementation changed during planning'
 pending=$(mktemp "$out.pending.XXXXXX");cp "$w/plan" "$pending"
 ln "$pending" "$out" || exit 2
 rm -f "$pending";pending=

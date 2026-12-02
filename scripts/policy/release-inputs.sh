@@ -25,13 +25,8 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/release-inputs.XXXXXX");w=$(CDPATH='' cd "$w" && 
 trap 'rc=$?;rm -rf "$w";[ -z "$pending" ] || rm -f "$pending";if [ "$rc" = 0 ] && [ "$finished" != 1 ];then exit 2;fi;exit "$rc"' EXIT
 fail() { printf 'release-inputs: %s\n' "$1" >&2;exit 2; }
 hash_file() { shasum -a 256 < "$1" > "$w/hash";read -r digest rest < "$w/hash";printf '%s\n' "$digest"; }
-helper_identity() {
- (cd "$SCRIPTS" && find . ! -type f ! -type d -print) > "$w/special" || exit 2
- [ ! -s "$w/special" ] || fail 'trusted helper tree contains a special file'
- sh "$SELF/tree-digest.sh" "$SCRIPTS"
-}
 # spec: tests/policy-release-inputs-test.sh -- bind the whole trusted helper tree so newly introduced helper dependencies cannot be omitted.
-helpers=$(helper_identity)
+helpers=$(sh "$SELF/helper-digest.sh")
 code=$(sh "$SELF/code-digest.sh")
 cp "$snapshot" "$w/snapshot"
 sh "$SELF/format.sh" validate "$w/snapshot" || exit 2
@@ -114,7 +109,7 @@ source_git version-history > "$w/history-after" || exit 2
 cmp -s "$w/history-before" "$w/history-after" || fail 'release history changed during version resolution'
 sh "$SELF/snapshot.sh" --root "$root" --out "$w/after" || exit 2
 cmp -s "$w/snapshot" "$w/after" || fail 'source changed during version resolution'
-[ "$helpers" = "$(helper_identity)" ] && [ "$code" = "$(sh "$SELF/code-digest.sh")" ] || fail 'trusted implementation changed during version resolution'
+[ "$helpers" = "$(sh "$SELF/helper-digest.sh")" ] && [ "$code" = "$(sh "$SELF/code-digest.sh")" ] || fail 'trusted implementation changed during version resolution'
 printf 'schema\tshipyard-policy/v1\n' > "$w/facts"
 identity() { printf 'identity\t%s\t' "$1" >> "$w/facts";printf '%s' "$2" | sh "$SELF/format.sh" encode >> "$w/facts";printf '\n' >> "$w/facts"; }
 identity scope prepared-release-version-facts
