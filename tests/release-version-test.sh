@@ -91,10 +91,11 @@ done
 # Exercise the producer boundary using a private helper tree, leaving production helpers untouched.
 mkdir "$w/helper-copy"
 cp -R "$here/../scripts/." "$w/helper-copy/"
-for bad_release in absent duplicate invalid;do
+for bad_release in absent duplicate duplicate-empty invalid;do
   case "$bad_release" in
     absent)printf "printf 'FULL=1.2-mavericks.1\\n'\n" > "$w/helper-copy/version.sh";;
     duplicate)printf "printf 'FULL=1.2-mavericks.1\\nRELEASE=yes\\nRELEASE=yes\\n'\n" > "$w/helper-copy/version.sh";;
+    duplicate-empty)printf "printf 'FULL=1.2-mavericks.1\\nRELEASE=yes\\nRELEASE=\\n'\n" > "$w/helper-copy/version.sh";;
     invalid)printf "printf 'FULL=1.2-mavericks.1\\nRELEASE=maybe\\n'\n" > "$w/helper-copy/version.sh";;
   esac
   # Legacy invocations retain their FULL/stdout contract without validating a new field.
