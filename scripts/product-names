@@ -102,3 +102,10 @@ antigravity-cli dev.mavergreen.antigravity-cli antigravity-cli
 darkmode dev.mavergreen.darkmode darkmode
 agent-command-shims dev.mavergreen.agent-command-shims agent-command-shims
 binary-backports dev.mavergreen.binary-backports binary-backports
+brotli dev.mavergreen.brotli brotli
+libpng dev.mavergreen.libpng libpng
+harfbuzz dev.mavergreen.harfbuzz harfbuzz
+freetype dev.mavergreen.freetype freetype
+openal-soft dev.mavergreen.openal-soft openal-soft
+shaderc dev.mavergreen.shaderc shaderc
+minecraft dev.mavergreen.minecraft minecraft
