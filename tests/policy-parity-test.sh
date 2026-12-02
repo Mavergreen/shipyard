@@ -25,14 +25,17 @@ cat > "$w/expected" <<'DATA'
 clean	ingredients-present	pass
 clean	local-compat-decision	pass
 clean	version-untracked	pass
+clean	workflow-duplicate-keys	not-applicable
 clean	working-files-private	pass
 tracked-version	ingredients-present	pass
 tracked-version	local-compat-decision	pass
 tracked-version	version-untracked	fail
+tracked-version	workflow-duplicate-keys	not-applicable
 tracked-version	working-files-private	pass
 tracked-work	ingredients-present	pass
 tracked-work	local-compat-decision	pass
 tracked-work	version-untracked	pass
+tracked-work	workflow-duplicate-keys	not-applicable
 tracked-work	working-files-private	fail
 DATA
 cmp -s "$w/expected" "$w/observed" || { cat "$w/observed"; fail 'host changed semantic verdicts'; }

@@ -1,0 +1,10 @@
+# inventory-implementation-adjudication/v1; native executor review, not independent execution proof
+unit	family-conventions-checked-not-just-written-down:13
+reviewer	Codex native executor
+source-sha256	52ca9b3fef07b2445ac2a89b8297f923efa34d457554f117dc4e2fb6f3bb21b9
+prior-mapping-sha256	b01a497ac9a15b9f3ba6024452d9390606be1742ed6d1ca04a28633068bfe0b5
+mapping-sha256	8cef12b780fff8fd5e94d924e628d8300d8888dc28b26565a622224c7021ea62
+contract	workflow-duplicate-keys
+runner	scripts/policy/rules/workflow.sh
+validation	tests/policy-workflow-syntax-test.sh; tests/policy-parity-test.sh; checkout self-audit
+scope	Lifecycle state and implementation location changed; source disposition and contract binding unchanged. Full branch independent review remains required.

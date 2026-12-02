@@ -408,7 +408,7 @@ version-scheme	operation	declared	-	typed	scoped	version-scheme.md	planned	check
 version-untracked	checkout	declared	rules/checkout.sh	typed	none	version-untracked.md	implemented	check	checkout	source-snapshot	tests/policy-check-test.sh
 version-wrapper	checkout	declared	-	typed	scoped	version-wrapper.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
 version-wrapper-tracked	checkout	declared	-	typed	scoped	version-wrapper-tracked.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-workflow-duplicate-keys	checkout	declared	-	typed	scoped	workflow-duplicate-keys.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+workflow-duplicate-keys	checkout	declared	rules/workflow.sh	typed	none	workflow-duplicate-keys.md	implemented	check	checkout	complete-source-snapshot;native-workflow-reader	tests/policy-workflow-syntax-test.sh
 workflow-mentions-comment-boundary	checkout	declared	-	typed	scoped	workflow-mentions-comment-boundary.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 workflow-no-inflight-change	remote	declared	-	typed	scoped	workflow-no-inflight-change.md	planned	check	remote	legacy-home=scripts/cut-release.sh	pending
 working-files-private	checkout	declared	rules/checkout.sh	typed	none	working-files-private.md	implemented	check	checkout	source-snapshot;verified-ownership-if-vendored	tests/policy-check-test.sh
