@@ -607,3 +607,12 @@ Matrices, unsupported engine-result cases and remote producers require adapters;
 consuming an unavailable failed output blocks. These scopes remain simulations
 with supplied result facts, separate from execution evidence, full secret and
 permission flow, trusted producer contracts and complete scenario coverage.
+
+The pure `policy/remote.sh check-coverage` verb accepts a strict JSON observation
+with `head_sha`, `complete`, `required`, `checks` and latest-per-context `statuses`.
+Every required `{name, app_id}` needs successful evidence on that head; a positive
+App ID binds the producer identity, while null allows any producer. Skipped,
+neutral, pending, missing and wrong-head or wrong-App results cannot satisfy a
+requirement. The framed result binds the exact input SHA-256. Incomplete input,
+unknown fields and an unavailable requirement set block verification. This checks
+observed context coverage; it does not certify the check producer's behavior.
