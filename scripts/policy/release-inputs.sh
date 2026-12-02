@@ -96,11 +96,18 @@ source_git version-history > "$w/history-before" || fail 'release history cannot
 mode=$(env -i PATH="$trusted_path" GITHUB_EVENT_NAME="$event" LOCAL_RELEASE="$local_release" sh "$SCRIPTS/release-mode.sh") || exit 2
 : > "$w/git-errors"
 # spec: tests/policy-release-inputs-test.sh -- discarded Git errors in legacy helpers still invalidate the enclosing pure operation.
-env -i PATH="$w/bin:$trusted_path" LC_ALL=C TZ=UTC TMPDIR="$w/tmp" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null MAVERICKS_ROOT="$w/metadata" SHIPYARD_VERSION_SOURCE_ROOT="$root" SHIPYARD_VERSION_METADATA_ROOT="$w/metadata" SHIPYARD_VERSION_READER="$SELF/git-read.sh" SHIPYARD_VERSION_REAL_PATH="$trusted_path" SHIPYARD_VERSION_GIT_ERRORS="$w/git-errors" sh "$SCRIPTS/release-version.sh" --root "$w/metadata" --product "$product" --mode "$mode" --no-derive > "$w/version" 2> "$w/version-error" || fail 'prepared version authority failed'
+env -i PATH="$w/bin:$trusted_path" LC_ALL=C TZ=UTC TMPDIR="$w/tmp" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null MAVERICKS_ROOT="$w/metadata" SHIPYARD_VERSION_SOURCE_ROOT="$root" SHIPYARD_VERSION_METADATA_ROOT="$w/metadata" SHIPYARD_VERSION_READER="$SELF/git-read.sh" SHIPYARD_VERSION_REAL_PATH="$trusted_path" SHIPYARD_VERSION_GIT_ERRORS="$w/git-errors" sh "$SCRIPTS/release-version.sh" --root "$w/metadata" --product "$product" --mode "$mode" --no-derive --metadata-out "$w/version-metadata" > "$w/version" 2> "$w/version-error" || fail 'prepared version authority failed'
 [ ! -s "$w/git-errors" ] || fail 'version authority suppressed a Git observation failure'
 [ "$(wc -l < "$w/version" | tr -d ' ')" = 1 ] || fail 'version authority did not return exactly one version'
 version=$(cat "$w/version")
 printf '%s\n' "$version" | awk '/^[A-Za-z0-9][A-Za-z0-9._+-]*$/ {ok=1} END{exit !ok}' || fail 'version contains unsupported characters'
+sh "$SELF/format.sh" validate "$w/version-metadata" || fail 'version authority returned malformed metadata'
+awk -F '\t' -v scheme="$scheme" -v mode="$mode" -v version="$version" '
+ $1=="identity" {if(seen[$2]++) bad=1;v[$2]=$3;n++}
+ $1!="identity" && $1!="schema" && $1!="end" {bad=1}
+ END {exit (bad || n!=5 || v["scope"]!="release-version-result" || v["scheme"]!=scheme || v["mode"]!=mode || v["version"]!=version || (scheme=="port" ? v["release"]!~/^(yes|no)$/ : v["release"]!="not-applicable")) ? 2 : 0}
+' "$w/version-metadata" || fail 'version metadata does not match the single version calculation'
+release=$(awk -F '\t' '$1=="identity" && $2=="release" {print $3}' "$w/version-metadata")
 source_git version-refs > "$w/tags-after" || exit 2
 cmp -s "$w/tags-before" "$w/tags-after" || fail 'release tags changed during version resolution'
 source_git version-history > "$w/history-after" || exit 2
@@ -122,6 +129,7 @@ identity event "$event"
 identity local-release "$local_release"
 identity version-mode "$mode"
 identity release-version "$version"
+identity release "$release"
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/facts")" >> "$w/facts"
 sh "$SELF/format.sh" validate "$w/facts" || exit 2
 pending=$(mktemp "$out.pending.XXXXXX");cp "$w/facts" "$pending"

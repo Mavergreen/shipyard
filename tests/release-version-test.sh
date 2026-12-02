@@ -72,6 +72,38 @@ decl "- port"
 upstream UPSTREAM_VERSION 1.2
 want 1.2-mavericks.1 "port, no tags, auto" --product x --mode auto
 oneline
+want 1.2-mavericks.1 "metadata keeps stdout and records the existing new-upstream decision" --product x --mode auto --metadata-out "$w/new-upstream.meta"
+sh "$here/../scripts/policy/format.sh" validate "$w/new-upstream.meta"
+awk -F '\t' '$1=="identity" {v[$2]=$3} END{exit !(v["scope"]=="release-version-result" && v["version"]=="1.2-mavericks.1" && v["release"]=="yes")}' "$w/new-upstream.meta"
+printf 'preserve\n' > "$w/existing.meta"
+_rc=0;sh "$S" --root "$R" --product x --metadata-out "$w/existing.meta" > "$w/meta-out" 2> "$w/meta-error" || _rc=$?
+[ "$_rc" = 2 ] && [ ! -s "$w/meta-out" ] && [ "$(cat "$w/existing.meta")" = preserve ] || { echo 'FAIL: sidecar overwrote existing output or returned a version on error';exit 1; }
+# Invalid opt-in arguments never print a version or leave a partial sidecar.
+for meta_case in empty previous missing-parent;do
+  case "$meta_case" in
+    empty)set -- --metadata-out '';;
+    previous)set -- --metadata-out "$w/previous.meta" --previous;;
+    missing-parent)set -- --metadata-out "$w/absent/result.meta";;
+  esac
+  _rc=0;sh "$S" --root "$R" --product x "$@" > "$w/meta-out" 2> "$w/meta-error" || _rc=$?
+  [ "$_rc" = 2 ] && [ ! -s "$w/meta-out" ] && [ ! -e "$w/previous.meta" ] || { echo "FAIL: invalid metadata argument $meta_case returned $_rc or produced output";exit 1; }
+done
+# Exercise the producer boundary using a private helper tree, leaving production helpers untouched.
+mkdir "$w/helper-copy"
+cp -R "$here/../scripts/." "$w/helper-copy/"
+for bad_release in absent duplicate invalid;do
+  case "$bad_release" in
+    absent)printf "printf 'FULL=1.2-mavericks.1\\n'\n" > "$w/helper-copy/version.sh";;
+    duplicate)printf "printf 'FULL=1.2-mavericks.1\\nRELEASE=yes\\nRELEASE=yes\\n'\n" > "$w/helper-copy/version.sh";;
+    invalid)printf "printf 'FULL=1.2-mavericks.1\\nRELEASE=maybe\\n'\n" > "$w/helper-copy/version.sh";;
+  esac
+  # Legacy invocations retain their FULL/stdout contract without validating a new field.
+  sh "$w/helper-copy/release-version.sh" --root "$R" --product x > "$w/meta-out" 2> "$w/meta-error"
+  [ "$(cat "$w/meta-out")" = 1.2-mavericks.1 ] || exit 1
+  _rc=0;sh "$w/helper-copy/release-version.sh" --root "$R" --product x --metadata-out "$w/$bad_release.meta" > "$w/meta-out" 2> "$w/meta-error" || _rc=$?
+  [ "$_rc" = 1 ] && [ ! -s "$w/meta-out" ] && [ ! -e "$w/$bad_release.meta" ] || { echo "FAIL: $bad_release RELEASE result accepted or left output";exit 1; }
+  grep 'one valid RELEASE decision' "$w/meta-error" >/dev/null || exit 1
+done
 want 1.2-mavericks.1 "port, no tags, local" --product x --mode local
 [ ! -e "$R/VERSION" ] || { echo "FAIL: port must not write VERSION"; exit 1; }
 
@@ -82,6 +114,10 @@ upstream UPSTREAM_VERSION 1.2
 git -C "$R" tag 1.2-mavericks.1
 git -C "$R" tag 1.2-mavericks.2
 want 1.2-mavericks.2 "port, auto keeps the current N" --product x --mode auto
+want 1.2-mavericks.2 "metadata records no release from existing auto result" --product x --mode auto --metadata-out "$w/current-upstream.meta"
+awk -F '\t' '$1=="identity" && $2=="release" && $3=="no" {ok=1} END{exit !ok}' "$w/current-upstream.meta"
+want 1.2-mavericks.3 "metadata records deliberate local release result" --product x --mode local --metadata-out "$w/local-release.meta"
+awk -F '\t' '$1=="identity" && $2=="release" && $3=="yes" {ok=1} END{exit !ok}' "$w/local-release.meta"
 want 1.2-mavericks.3 "port, local takes N+1" --product x --mode local
 want 1.2-mavericks.2 "port --previous is the newest tag" --product x --mode local --previous
 
@@ -108,6 +144,8 @@ _rc=0; sh "$S" --root "$R" --product x --no-derive > "$w/pure-out" 2> "$w/pure-e
 [ "$_rc" = 1 ] && [ ! -s "$w/pure-out" ] && [ ! -e "$R/UPSTREAM_VERSION" ] || { echo 'FAIL: no-derive failed to refuse missing prepared input without running the recipe';exit 1; }
 grep 'prepared upstream input UPSTREAM_VERSION is missing' "$w/pure-error" >/dev/null || { echo 'FAIL: missing prepared input had no clear diagnosis';cat "$w/pure-error";exit 1; }
 [ ! -e "$R/derived-executed" ] || { echo 'FAIL: missing-input planner mode executed product hook';exit 1; }
+_rc=0;sh "$S" --root "$R" --product x --no-derive --metadata-out "$w/missing-input.meta" > "$w/meta-out" 2> "$w/meta-error" || _rc=$?
+[ "$_rc" = 1 ] && [ ! -s "$w/meta-out" ] && [ ! -e "$w/missing-input.meta" ] && [ ! -e "$R/derived-executed" ] || { echo 'FAIL: failed version resolution produced a sidecar or ran a hook';exit 1; }
 want 9.9-mavericks.1 "port runs the tracked derive script when the upstream file is untracked" --product x --mode local
 oneline
 [ ! -e "$R/VERSION" ] || { echo "FAIL: port must not write VERSION"; exit 1; }

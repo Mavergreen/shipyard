@@ -28,10 +28,15 @@ run() {
 version_is() {
  awk -F '\t' -v scheme="$2" -v mode="$3" -v version="$4" '$1=="identity" {v[$2]=$3} END{exit !(v["product"]=="widget" && v["scheme"]==scheme && v["version-mode"]==mode && v["release-version"]==version)}' "$w/$1.facts" || { echo "FAIL: $1 returned the wrong version or mode";cat "$w/$1.facts";exit 1; }
 }
+release_is() {
+ awk -F '\t' -v expected="$2" '$1=="identity" && $2=="release" {n++;value=$3} END{exit !(n==1 && value==expected)}' "$w/$1.facts" || { echo "FAIL: $1 has wrong or missing release decision";exit 1; }
+}
 run 0 push push true
 version_is push port auto 8.8-mavericks.3
+release_is push no
 run 0 dispatch workflow_dispatch true
 version_is dispatch port local 8.8-mavericks.4
+release_is dispatch yes
 [ "$(cat "$r/UPSTREAM_VERSION")" = 8.8 ] || { echo 'FAIL: planning rewrote prepared version input';exit 1; }
 # spec: scripts/policy/release-inputs.sh -- stale source data cannot reuse prior version facts.
 printf '8.9\n' > "$r/UPSTREAM_VERSION"
@@ -45,6 +50,7 @@ cp "$w/counter" "$r/INGREDIENTS.md"
 git -C "$r" -c core.fsmonitor= -c tag.gpgSign=false tag v8.8.4
 run 0 counter push false
 version_is counter counter auto v8.8.5
+release_is counter not-applicable
 # spec: scripts/policy/release-inputs.sh -- a tag target moving during a successful query invalidates facts even when every tag name stays the same.
 mkdir "$w/tools"
 ln -s "$(command -v git)" "$w/tools/realgit"
