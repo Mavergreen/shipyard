@@ -14,6 +14,7 @@ END {
  sub(/^[ \r\n\t]+/,"",expression);sub(/[ \r\n\t]+$/,"",expression)
  if(substr(expression,1,3)=="${{") {if(substr(expression,length(expression)-1)!="}}")fail("unclosed expression wrapper");expression=substr(expression,4,length(expression)-5)}
  position=1;token();result=logical_or(0);if(lexeme!="end")fail("trailing expression tokens")
+ if(inspection) {for(reference=0;reference<reference_count;reference++)print "reference\t" enc(reference_order[reference]);print "reference-count\t" (reference_count+0);exit 0}
  if(types[result] ~ /^(map|list|projection)$/) {value=json(result);kind="json"}else {value=values[result];kind=types[result]}
  print "value\t" kind "\t" enc(value)
  print "truth\t" (truth(result)?"true":"false")
