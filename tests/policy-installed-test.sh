@@ -28,6 +28,12 @@ source_fixture "$w/source-case"
 sh "$root/scripts/prepare-product-sources.sh" --root "$w/source-case/repo" --inputs inputs.tsv --out "$w/prepared" --manifest "$w/manifest" > "$w/preparation.log" 2>&1 || fail 'source fixture preparation'
 "$prefix/bin/shipyard-check" --root "$w/source-case/repo" --sources "$w/prepared" --format records > "$w/installed-sources" || fail 'installed source-operation dependency closure'
 awk -F '\t' '$1=="result" {n++; if($3!="pass")bad=1} END {exit bad || n!=2}' "$w/installed-sources" || fail 'installed operation omitted a proof'
+git -C "$w/product" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
+revision=$(git -C "$w/product" rev-parse HEAD)
+remote=$prefix/share/cmake/MavericksShipyard/scripts/policy/remote.sh
+sh "$remote" export --root "$w/product" --repo Mavergreen/demo --revision "$revision" > "$w/remote-desired" || fail 'installed remote export closure'
+printf 'on: push\njobs: {}\n' | sh "$remote" workflow-applicable --event push --ref refs/heads/main --default-ref refs/heads/main > "$w/remote-applies" || fail 'installed workflow reader closure'
+awk -F '\t' '$1=="applicable" && $2=="yes" {ok=1} END{exit !ok}' "$w/remote-applies" || fail 'installed applicability omitted decision'
 rm "$prefix/share/cmake/MavericksShipyard/scripts/policy/registry.tsv"
 rc=0; "$prefix/bin/shipyard-check" --list > /dev/null 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] || fail 'missing installed data must block, not fall back to source'

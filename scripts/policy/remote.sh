@@ -1,0 +1,108 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/policy-remote-test.sh -- pure remote policy; authenticated collection and mutation belong to Fleet.
+set -eu
+LC_ALL=C;export LC_ALL
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+[ $# -ge 1 ] || exit 2
+verb=$1;shift
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-remote.XXXXXX");trap 'rm -rf "$w"' EXIT
+# Content identity of this implementation and its actual shared predicate dependencies.
+(cd "$SELF" && find . -type f \( -name '*.sh' -o -name '*.awk' -o -name '*.tsv' \) -print) > "$w/found" || exit 2
+LC_ALL=C sort "$w/found" > "$w/files" || exit 2
+printf '../repo-topics.sh\n../required-checks.sh\n' >> "$w/files"
+while IFS= read -r file;do
+ shasum -a 256 < "$SELF/$file" > "$w/hash" || exit 2
+ read -r hash rest < "$w/hash"
+ printf '%s\t%s\n' "$file" "$hash"
+done < "$w/files" > "$w/code"
+shasum -a 256 < "$w/code" > "$w/hash";read -r version rest < "$w/hash"
+case "$verb" in version)[ $# = 0 ] || exit 2;printf '%s\n' "$version";exit 0;;workflow-applicable)
+ [ $# = 6 ] && [ "$1" = --event ] && [ "$3" = --ref ] && [ "$5" = --default-ref ] || exit 2
+ cat > "$w/workflow.yml"
+ sh "$SELF/workflow/model.sh" read "$w/workflow.yml" --out "$w/model" || exit 2
+ sh "$SELF/workflow/model.sh" applicable --model "$w/model" "$@"
+ exit $?;;export)sh "$SELF/remote-export.sh" "$version" "$@";exit $?;;evaluate)[ $# = 0 ] || exit 2;;*)exit 2;;esac
+cat > "$w/input"
+tr -d '\000' < "$w/input" > "$w/clean"
+cmp -s "$w/input" "$w/clean" || exit 2
+awk -v version="$version" -f "$SELF/remote-input.awk" "$w/input" || exit 2
+printf 'schema\tshipyard-remote/v1\n' > "$w/report"
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" {if($2=="kind")$3="evaluation";print}' "$w/input" >> "$w/report"
+# A non-whitespace separator preserves empty fields. It cannot occur in a validated frame.
+sep=$(printf '\037')
+awk -F '\t' 'BEGIN{OFS=sprintf("%c",31)} $1=="desired" {print $2,$3,$4,$5,$6,$7}' "$w/input" > "$w/requirements"
+pass=0;fail=0;blocked=0;intents=0
+while IFS="$sep" read -r rule subject cap desired scope revision;do
+ REMOTE_RULE=$rule REMOTE_SUBJECT=$subject awk -F '\t' 'BEGIN{OFS=sprintf("%c",31)} $1=="observation" && $2==ENVIRON["REMOTE_RULE"] && $3==ENVIRON["REMOTE_SUBJECT"] {print $4,$5,$6,$7,$8}' "$w/input" > "$w/observation"
+ status=cannot-read;value=;principal=;locator=;sampled=
+ if [ -s "$w/observation" ];then IFS="$sep" read -r principal status value locator sampled < "$w/observation";fi
+ verdict=blocked;remedy=collect-readable-observation;provider=;operation=
+ case "$status" in
+ observed|missing)
+  case "$cap" in
+   github-automerge)
+    if [ "$desired" = true ] || [ "$desired" = false ];then
+     if [ "$status" = observed ] && [ "$value" = "$desired" ];then verdict=pass;remedy=-
+     elif [ "$status" = missing ] || [ "$value" = true ] || [ "$value" = false ];then verdict=fail;provider=api;operation=set-repository-automerge;remedy=$operation
+     else remedy=malformed-automerge-observation;fi
+    else remedy=unsupported-automerge-requirement;fi;;
+   github-secret-eligibility)
+    # Eligibility and runtime validity are distinct capabilities.
+    if [ "$desired" != organization ];then remedy=unsupported-secret-scope
+    elif [ "$status" = missing ];then verdict=fail;provider=interaction;operation=request-existing-signing-key;remedy=$operation
+    else
+     printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/secret.json" || exit 2
+     rm -f "$w/secret.model"
+     if sh "$SELF/structured/read.sh" read-json "$w/secret.json" --out "$w/secret.model" 2> "$w/secret.error";then
+      awk -f "$SELF/remote-secret.awk" "$w/secret.model" > "$w/secret.result" || exit 2
+      tr '\011' '\037' < "$w/secret.result" > "$w/secret.verdict" || exit 2
+      IFS="$sep" read -r verdict remedy secret_operation < "$w/secret.verdict"
+      if [ "$secret_operation" != - ];then provider=api;operation=$secret_operation;fi
+     else remedy=secret-eligibility-needs-scope-evidence;fi
+    fi;;
+   github-topics)
+    if [ "$desired" != valid ] || [ "$status" != observed ];then remedy=topics-need-observation
+    else
+     printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/topics.json" || exit 2
+     rm -f "$w/topics.model"
+     if sh "$SELF/structured/read.sh" read-json "$w/topics.json" --out "$w/topics.model" 2> "$w/topics.error" &&
+      awk -F '\t' '$1=="list" && $2=="$" {root=1;next} $1=="scalar" && $2~/^\$\/[0-9]+$/ && $3=="string" && $4~/^[a-z0-9-]+$/ {print $4;next} $1~/^(map|list|scalar)$/ {bad=1} END{exit (!root || bad)?2:0}' "$w/topics.model" > "$w/topics";then
+      set --;while IFS= read -r topic;do set -- "$@" "$topic";done < "$w/topics"
+      name=${subject##*/}
+      if sh "$SELF/../repo-topics.sh" check "$name" "$@" > "$w/topics.out" 2> "$w/topics.error";then verdict=pass;remedy=-
+      else verdict=fail;remedy=repair-topic-vocabulary;fi
+     else remedy=malformed-topics-observation;fi
+    fi;;
+   github-actions-policy)
+    if [ "$desired" != read-no-approve ];then remedy=unsupported-actions-requirement
+    elif [ "$status" != observed ];then remedy=actions-policy-needs-observation
+    else
+     case "$value" in
+      read-no-approve)verdict=pass;remedy=-;;
+      read-approve|write-no-approve|write-approve)verdict=fail;provider=api;operation=set-actions-policy;remedy=$operation;;
+      *)remedy=malformed-actions-observation;;
+     esac
+    fi;;
+   github-secret-runtime)remedy=runtime-proof-required;;
+   github-required-checks)remedy=trusted-check-producer-contract-required;;
+   github-app-access|github-package-access)remedy=capability-adapter-required;;
+  esac;;
+ esac
+ printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$rule" "$verdict" "$subject" "$value" "$remedy" >> "$w/report"
+ case "$verdict" in pass)pass=$((pass+1));;fail)fail=$((fail+1));;blocked)blocked=$((blocked+1));;esac
+ if [ -n "$operation" ];then
+  # Bind every suggested action to the complete actual observation row, including principal/time.
+  shasum -a 256 < "$w/observation" > "$w/hash";read -r observed rest < "$w/hash"
+  printf 'intent\t%s\t%s\t%s\t%s\t%s\t%s\tpolicy\n' "$rule" "$subject" "$provider" "$operation" "$desired" "$observed" >> "$w/report"
+  intents=$((intents+1))
+ fi
+done < "$w/requirements"
+complete=true;rc=0
+[ "$fail" = 0 ] || rc=1
+if [ "$blocked" != 0 ];then complete=false;rc=2;fi
+printf 'summary\t%s\t%s\t%s\t%s\t0\t0\t%s\n' "$complete" "$pass" "$fail" "$blocked" "$intents" >> "$w/report"
+count=$(awk 'END{print NR-1}' "$w/report")
+printf 'end\t%s\n' "$count" >> "$w/report"
+cat "$w/report"
+exit "$rc"

@@ -32,4 +32,6 @@ POLICY_MONITOR_MARKER=$w/monitor-ran;export POLICY_MONITOR_MARKER
 sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/monitored.snapshot"
 [ ! -e "$w/monitor-ran" ] || { echo 'FAIL: policy inspection executed a product fsmonitor hook';exit 1; }
 grep -q '^index-diff.*input' "$w/monitored.snapshot" || { echo 'FAIL: disabling hooks hid changed source';exit 1; }
+sh "$here/scripts/required-checks.sh" "$r" > "$w/checks"
+[ ! -e "$w/monitor-ran" ] || { echo 'FAIL: required-check discovery executed a product fsmonitor hook';exit 1; }
 printf 'PASS: policy-git-boundary\n'
