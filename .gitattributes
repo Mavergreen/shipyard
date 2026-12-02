@@ -1,0 +1,2 @@
+# Frozen upstream bytes are digest-bound, including original final blank lines.
+tests/fixtures/policy/workflows/*.yml whitespace=-blank-at-eof

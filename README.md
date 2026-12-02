@@ -516,3 +516,23 @@ destination and stable exit task. `scripts/policy/test-context-digest.sh SNAPSHO
 computes its context without a self-reference. These records cannot waive
 unsupported analysis, missing inputs/tools, or translated execution, and are
 reported as `exempt-with-record`, never as executed test proof.
+
+The portable workflow model is available through
+`sh scripts/policy/workflow/model.sh read FILE --revision REVISION --out NEW_MODEL`.
+It emits complete `shipyard-structured/v1` typed paths with original line numbers,
+source bytes digest and optional caller-supplied Git revision. Unsupported YAML
+fails with a source location; it never publishes a partial model. The supported
+workflow subset and immutable public corpus are documented in
+`tests/fixtures/policy/workflows/README.txt`. No Python is needed by this reader.
+
+`model.sh applicable --model MODEL --event EVENT --ref REF` emits
+`shipyard-workflow-applicability/v1` with `yes`, `no` or `cannot-verify`; the latter
+exits 2. Supply `--base-ref refs/heads/BRANCH` for pull requests,
+`--paths FILE` for path filters (literal repository-relative changed paths, one
+per line), and `--default-ref REF` for default-branch events such as schedules.
+Dispatch declaration does not imply push applicability. A query binds the source
+revision/digest and supplied path digest. Missing event activity or unsupported
+context blocks verification. Applicability describes configured trigger filters;
+it does not prove that a run or any required check succeeded. Fleet must use
+current trigger applicability before selecting historical main runs, and missing
+check evidence must never become proven green.
