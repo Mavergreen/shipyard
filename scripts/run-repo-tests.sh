@@ -21,7 +21,8 @@
 #       tests" -- a newly added test file must run the day it lands, not wait for someone to remember
 #       a CI line (macports-legacy-support had 9 test files CI never ran; two had silently rotted).
 set -eu
-SELF="$(cd "$(dirname "$0")" && pwd)"
+case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
+SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
 # spec: scripts/run-repo-tests.sh header -- the line in which a shell says the test's own shell died on an
 #       expansion error: it names the file as the runner ran it (or a tests/lib helper the file
 #       sources), so a child that died, and whose status the test checked, is not the test's death.
@@ -36,7 +37,7 @@ own_death() {
 
 tap_skips() { grep -Eq '^[[:space:]]*((not[[:space:]]+)?ok([[:space:]]|$).*#[[:space:]]*[sS][kK][iI][pP]|1[.][.]0([[:space:]]|$))' "$1"; }
 case "${1-}" in
- --plan)shift;exec sh "$SELF/policy/run-test-plan.sh" --root "$PWD" --plan "$@";;
+ --plan)shift;exec /bin/sh "$SELF/policy/run-test-plan.sh" --root "$PWD" --plan "$@";;
  --classify)
   [ $# = 4 ] && [ -f "$4" ] || exit 2
   case "$3" in ''|*[!0-9]*)exit 2;;esac

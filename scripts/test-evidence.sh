@@ -2,11 +2,12 @@
 # platform: host-agnostic
 # spec: tests/test-evidence-test.sh -- verify complete execution records against fresh inputs, selected subjects and actual producer logs.
 set -eu
-SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
+SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
 evidence_scripts=$SELF
 [ "${1-}" = verify ] || exit 2
 shift
-evidence_root=$PWD;evidence_plan=;evidence_dir=;dist=;out=;evidence_artifacts=;evidence_dist=
+evidence_root=$PWD;evidence_plan=;evidence_dir=;dist=;out=;evidence_artifacts=;evidence_dist=;evidence_ctest_json=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
  case "$1" in --root)evidence_root=$2;;--plan)evidence_plan=$2;;--evidence)evidence_dir=$2;;--dist)dist=$2;;--out)out=$2;;*)exit 2;;esac
@@ -14,15 +15,17 @@ while [ $# -gt 0 ];do
 done
 [ -d "$evidence_root" ] && [ -f "$evidence_plan" ] && [ -d "$evidence_dir" ] && [ -d "$dist" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 evidence_root=$(CDPATH='' cd "$evidence_root" && pwd -P)
+. "$SELF/policy/test-evidence-library.sh"
+evidence_prepare_path || exit 2
 evidence_dir=$(CDPATH='' cd "$evidence_dir" && pwd -P)
 evidence_dist=$dist
+if [ -e "$evidence_dir/ctest.json" ] || [ -L "$evidence_dir/ctest.json" ];then evidence_ctest_json=$evidence_dir/ctest.json;fi
 if [ -e "$evidence_dir/artifact-bindings.tsv" ] || [ -L "$evidence_dir/artifact-bindings.tsv" ];then evidence_artifacts=$evidence_dir/artifact-bindings.tsv;fi
 case "$out" in /*);;*)out=$PWD/$out;;esac
 parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P);out=$parent/$(basename "$out")
 case "$out/" in "$evidence_root/"*)exit 2;;esac
 evidence_work=$(mktemp -d "${TMPDIR:-/tmp}/test-evidence-verify.XXXXXX");pending=
 trap 'rc=$?;rm -rf "$evidence_work";[ -z "$pending" ] || rm -f "$pending";exit "$rc"' EXIT
-. "$SELF/policy/test-evidence-library.sh"
 cp "$evidence_plan" "$evidence_work/plan"
 evidence_plan=$evidence_work/plan
 [ -f "$evidence_dir/plan.tsv" ] && [ ! -L "$evidence_dir/plan.tsv" ] && cmp -s "$evidence_plan" "$evidence_dir/plan.tsv" || exit 2
@@ -38,7 +41,10 @@ while IFS="$tab" read -r record suite reported rc entry_hash args_hash input_has
  [ -f "$evidence_dir/$log" ] && [ ! -L "$evidence_dir/$log" ] && [ "$(evidence_hash "$evidence_dir/$log")" = "$log_hash" ] || exit 2
  encoded_entry=$(awk -F '\t' -v suite="$suite" '$1=="observation" && $2==suite {print $8}' "$evidence_plan")
  entry=$(printf '%s' "$encoded_entry" | sh "$SELF/policy/format.sh" decode) || exit 2
- actual=$(sh "$SELF/run-repo-tests.sh" --classify "$entry" "$rc" "$evidence_dir/$log") || exit 2
+ case "$suite" in
+  ctest:*)actual=$(evidence_classify_ctest "$suite" "$rc" "$evidence_dir/$log") || exit 2;;
+  *)actual=$(sh "$SELF/run-repo-tests.sh" --classify "$entry" "$rc" "$evidence_dir/$log") || exit 2;;
+ esac
  [ "$actual" = "$reported" ] || exit 2
  [ "$actual" = pass ] || status=1
 done < "$evidence_work/observations"
