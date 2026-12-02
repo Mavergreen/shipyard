@@ -64,3 +64,54 @@ function bind_input_args(from,to,j,context,instance,shape_only, base,i,path,rest
   }
  return bad?0:arguments
 }
+
+# spec: tests/policy-workflow-secret-bindings-test.sh -- validate binding shape, never resolve credential values.
+function secret_signature(wf, base,i,path,rest,name,parts,n,required) {
+ base="$/on/workflow_call/secrets"
+ if(!((wf SUBSEP base) in kind))return
+ if(kind[wf,base]!="map")fail("callee secrets must be a mapping")
+ for(i=0;i<node_count[wf];i++) {
+  path=nodes[wf,i];if(index(path,base "/")!=1)continue
+  rest=substr(path,length(base)+2)
+  if(index(rest,"/")) {
+   n=split(rest,parts,"/")
+   if(n!=2 || parts[2]!~/^(required|description)$/ || kind[wf,path]!="scalar")fail("unsupported secret declaration field")
+   if(parts[2]=="description" && type[wf,path]!="string")fail("secret description must be a string")
+   continue
+  }
+  name=rest
+  if(!identifier(name) || kind[wf,path]!="map" || secret_folded[wf,tolower(name)]++)fail("unsupported or colliding secret identity")
+  secret_declared[wf,name]=1;secret_order[wf,secret_count[wf]++]=name
+  required=path "/required"
+  if((wf SUBSEP required) in kind) {
+   if(type[wf,required]!="boolean")fail("secret required must be a boolean")
+   secret_required[wf,name]=(value[wf,required]=="true")
+  }
+ }
+}
+function validate_secret_bindings(from,to,j,instance, base,i,path,name,n,provided) {
+ base="$/jobs/" j "/secrets"
+ if((from SUBSEP base) in kind) {
+  if(kind[from,base]=="scalar" && type[from,base]=="string" && value[from,base]=="inherit") {
+   print "secret-binding\t" from "\t" j "\t" to "\tinherit\tavailability-unproven\t" enc(instance)
+   return
+  }
+  if(kind[from,base]!="map")fail("caller secrets must be a named mapping or inherit")
+  for(i=0;i<node_count[from];i++) {
+   path=nodes[from,i];if(index(path,base "/")!=1)continue
+   name=substr(path,length(base)+2)
+   if(!identifier(name) || kind[from,path]!="scalar" || type[from,path]!="string")fail("secret bindings must be named scalar strings")
+   if(!secret_declared[to,name]) {
+    for(n=0;n<secret_count[to];n++)if(tolower(secret_order[to,n])==tolower(name))fail("secret name case requires an explicit adapter")
+    verdict(from,j,name,"fail","caller supplies an undeclared secret",instance)
+   }else {
+    provided[name]=1
+    print "secret-binding\t" from "\t" j "\t" to "\t" name "\tavailability-unproven\t" enc(instance)
+   }
+  }
+ }
+ for(i=0;i<secret_count[to];i++) {
+  name=secret_order[to,i]
+  if(secret_required[to,name] && !provided[name])verdict(from,j,name,"fail","required secret binding is absent",instance)
+ }
+}

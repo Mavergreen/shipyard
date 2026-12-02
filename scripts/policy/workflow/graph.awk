@@ -298,7 +298,7 @@ END {
  if(failed)exit 2
  if(!workflow[entry])fail("missing graph entry")
  for(wf in workflow) {
-  signature(wf);validate_workflow_outputs(wf)
+  signature(wf);secret_signature(wf);validate_workflow_outputs(wf)
   if(!job_count[wf])fail("workflow has no jobs")
   for(i=0;i<job_count[wf];i++) {
    j=jobs[wf,i];path="$/jobs/" j
@@ -318,7 +318,7 @@ END {
   }
   for(i=0;i<job_count[wf];i++)visit_job(wf,jobs[wf,i])
  }
- for(wf in workflow)for(i=0;i<job_count[wf];i++) {j=jobs[wf,i];if(call[wf,j]!="")bind_input_args(wf,call[wf,j],j,make("map",""),"declaration",1)}
+ for(wf in workflow)for(i=0;i<job_count[wf];i++) {j=jobs[wf,i];if(call[wf,j]!="") {bind_input_args(wf,call[wf,j],j,make("map",""),"declaration",1);validate_secret_bindings(wf,call[wf,j],j,"declaration")}}
  if(violations)exit 1
  if(scope=="required-gates" || scope=="workflow-contracts")verify_gate_coverage(scope=="required-gates")
  instances(entry,"root",0)
