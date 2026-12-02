@@ -1,6 +1,33 @@
 # platform: host-agnostic
 # spec: tests/policy-workflow-graph-test.sh -- explicit result facts, local call instances and source-declared outputs form a condition simulation, never execution proof.
 BEGIN {FS="\t";manifest=ENVIRON["SHIPYARD_GRAPH_MANIFEST"];bundle=ENVIRON["SHIPYARD_GRAPH_BUNDLE"];context_file=ENVIRON["SHIPYARD_GRAPH_CONTEXT"];frame_count=0;total_nodes=0;leaf_total=0;scope=ENVIRON["SHIPYARD_GRAPH_SCOPE"];strict_step_outputs=1;bindings_file=ENVIRON["SHIPYARD_GRAPH_BINDINGS"];producer_file=ENVIRON["SHIPYARD_GRAPH_PRODUCERS"]}
+function verify_gate_coverage(require_entry, wf,j,i,k,dep,step,found,covered,count,passing) {
+ for(wf in workflow) {
+  count=0
+  for(i=0;i<job_count[wf];i++) {
+   j=jobs[wf,i];found=0
+   for(step=0;(wf SUBSEP "$/jobs/" j "/steps/" step) in kind;step++)if(bound_producer[wf,j,step]=="required-gate/v1")found=1
+   if(!found)continue
+   gate_job[wf,j]=1;count++;passing=1
+   for(k=0;k<job_count[wf];k++) {
+    dep=jobs[wf,k];if(dep==j)continue
+    covered=0;for(step=0;step<need_count[wf,j];step++)if(needs[wf,j,step]==dep)covered=1
+    if(!covered)passing=0
+   }
+   gate_verdict("required-gate-coverage","-",wf "/" j,passing,"aggregate gate must directly need every other workflow job")
+  }
+  if(wf==entry && require_entry)gate_verdict("required-gate-registered","-",wf,count>0,"entry requires a source-verified aggregate gate")
+ }
+}
+function verify_gate_liveness(wf,instance,j,invoked,selected, step,passing) {
+ if(!gate_job[wf,j] || !invoked)return
+ passing=selected
+ for(step=0;(wf SUBSEP "$/jobs/" j "/steps/" step) in kind;step++)if(bound_producer[wf,j,step]=="required-gate/v1") {
+  if(!step_selected[case_index,instance "/" j,step] || step_actual_outcomes[case_index,instance "/" j,step]=="skipped")passing=0
+ }
+ gate_verdict("required-gate-liveness",case_name,instance "/" j,passing,"invoked workflow must execute its aggregate check")
+}
+
 function clone_object(object, id,i,key) {id=make("map","");for(i=0;i<sizes[object];i++) {key=order[object,i];put(id,labels[object,key],members[object,key])};return id}
 function unknown_outputs() {unknown=make("map","");unavailable[unknown]="failed/cancelled output requires an explicit producer/status contract";return unknown}
 function inspect_field(text,allowed, start,part,j,r,key) {
