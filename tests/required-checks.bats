@@ -167,3 +167,40 @@ required (release)" ]
   [ "$status" -eq 1 ]
   [[ "$output" == *"ingredients-settled.yml"* ]] || false
 }
+
+@test "native discovery is independent of a broken PyYAML installation" {
+  { printf 'on: pull_request\njobs:\n'; gate native; } | wf native.yml
+  mkdir "$REPO/no-yaml"
+  printf 'raise ImportError("blocked reference parser")\n' > "$REPO/no-yaml/yaml.py"
+  run env PYTHONPATH="$REPO/no-yaml" sh "$CHECKS" "$REPO"
+  [ "$status" -eq 0 ]
+  [ "$output" = "required (native)" ]
+}
+
+@test "duplicate workflow keys cannot silently replace required-check wiring" {
+  { printf 'on: push\non: pull_request\njobs:\n'; gate duplicate; } | wf duplicate.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"duplicate"* ]] || false
+}
+
+@test "another organization's similarly named workflow cannot exempt the required gate" {
+  printf 'on: pull_request\njobs:\n  bypass:\n    uses: Elsewhere/untrusted/.github/workflows/family-conventions.yml@v1\n' | wf impostor.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"impostor.yml"* ]] || false
+}
+
+@test "invalid trigger types cannot turn the required set into empty success" {
+  printf 'on: false\njobs:\n  build:\n    runs-on: ubuntu-latest\n' | wf invalid.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"invalid.yml"* ]] || false
+}
+
+@test "an empty job mapping cannot certify an empty check set" {
+  printf 'on: push\njobs: {}\n' | wf empty.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"empty.yml"* ]] || false
+}
