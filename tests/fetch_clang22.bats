@@ -196,3 +196,16 @@ unwritable_prefix() {
   run sh "$HELPER" "$PIN"
   [ "$status" -eq 2 ]
 }
+
+@test 'linux: the caller registry cannot hide the compiler dependency' {
+  printf 'widget dev.mavergreen.widget widget-repo\n' > "$WORK/widget-names"
+  run env CLANG22_HOST=linux MAVERGREEN_PRODUCT_NAMES="$WORK/widget-names" sh "$HELPER" "$PIN"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [[ "$output" == *"$WORK/clang22/22.1.8-mavericks.99/linux"* ]]
+  [ -x "$WORK/clang22/22.1.8-mavericks.99/linux/bin/clang" ]
+}
+@test 'linux: the caller registry may be unreadable while resolving the compiler dependency' {
+  run env CLANG22_HOST=linux MAVERGREEN_PRODUCT_NAMES="$WORK/missing-registry" sh "$HELPER" "$PIN"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ -x "$WORK/clang22/22.1.8-mavericks.99/linux/bin/clang" ]
+}
