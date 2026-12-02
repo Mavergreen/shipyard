@@ -2,12 +2,25 @@
 # platform: host-agnostic
 # spec: tests/policy-parity-test.sh -- focused host proof supplements the full conventions gate.
 set -eu
-out=
-case $# in
-  0) ;;
-  2) [ "$1" = --out ] || exit 2; out=$2; case "$out" in /*) ;; *) out="$PWD/$out" ;; esac; [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2 ;;
-  *) echo 'usage: verify-policy-host.sh [--out NEW_FILE]' >&2; exit 2 ;;
+out=;profile=foundation
+while [ $# -gt 0 ];do
+ [ $# -ge 2 ] || { echo 'usage: verify-policy-host.sh [--profile foundation|enforcement] [--out NEW_FILE]' >&2;exit 2; }
+ case "$1" in
+  --out)out=$2;case "$out" in /*);;*)out="$PWD/$out";;esac;;
+  --profile)profile=$2;;
+  *)exit 2;;
+ esac
+ shift 2
+done
+suites='policy-registry policy-inventory-review policy-snapshot policy-check policy-decisions policy-report package-inputs policy-installed policy-parity deviations'
+case "$profile" in
+ foundation)profile_id=policy-host-verification/v1;;
+ enforcement)
+  profile_id=policy-host-enforcement/v1
+  suites="$suites policy-source-inputs policy-tree-snapshot prepare-product-sources source-provenance policy-prepared-sources policy-ownership test-plan test-plan-tools test-plan-artifact test-plan-source test-plan-ctest test-plan-exemptions policy-json-reader policy-workflow-reader policy-workflow-scalars policy-workflow-globs policy-workflow-applicable policy-workflow-corpus policy-workflow-expressions policy-workflow-events";;
+ *)echo 'policy-host: unsupported profile' >&2;exit 2;;
 esac
+[ -z "$out" ] || { [ ! -e "$out" ] && [ ! -L "$out" ]; } || exit 2
 root="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-host.XXXXXX")"
 finished=no
@@ -22,7 +35,7 @@ format=$root/scripts/policy/format.sh
 field() { printf '%s' "$1" | sh "$format" encode; }
 identity() { printf 'identity\t%s\t' "$1" >> "$w/report"; field "$2" >> "$w/report"; printf '\n' >> "$w/report"; }
 printf 'schema\tshipyard-policy/v1\n' > "$w/report"
-identity profile policy-host-verification/v1
+identity profile "$profile_id"
 identity commit "$commit"
 identity tree "$(git -C "$root" rev-parse HEAD^{tree})"
 identity registry-sha256 "$(shasum -a 256 "$root/scripts/policy/registry.tsv" | awk '{print $1}')"
@@ -51,7 +64,7 @@ if [ -n "$cmake_provider" ]; then
   PATH="$w/bin:$PATH"; export PATH
 fi
 status=0
-for suite in policy-registry policy-inventory-review policy-snapshot policy-check policy-decisions policy-report package-inputs policy-installed policy-parity deviations; do
+for suite in $suites; do
   rc=0
   if [ "$suite" = policy-installed ] && [ -z "$cmake_provider" ]; then
     rc=2; echo 'CMake is required for the installed-policy fixture' > "$w/log"
