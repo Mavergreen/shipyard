@@ -47,7 +47,7 @@ set -- "$w/context-model" "$w/verified/manifest.tsv" "$bindings_file" "$producer
 while IFS= read -r model;do set -- "$@" "$w/verified/$model";done < "$w/models"
 rc=0
 SHIPYARD_GRAPH_MANIFEST=$w/verified/manifest.tsv SHIPYARD_GRAPH_BUNDLE=$w/verified SHIPYARD_GRAPH_CONTEXT=$w/context-model SHIPYARD_GRAPH_SCOPE=$scope SHIPYARD_GRAPH_BINDINGS=$bindings_file SHIPYARD_GRAPH_PRODUCERS=$producer_file \
- awk -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/input-library.awk" -f "$SELF/../required-gate-library.awk" -f "$SELF/producer-library.awk" -f "$SELF/step-library.awk" -f "$SELF/proof-library.awk" -f "$SELF/graph.awk" "$@" > "$w/rows" || rc=$?
+ awk -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/input-library.awk" -f "$SELF/matrix-library.awk" -f "$SELF/../required-gate-library.awk" -f "$SELF/producer-library.awk" -f "$SELF/step-library.awk" -f "$SELF/proof-library.awk" -f "$SELF/graph.awk" "$@" > "$w/rows" || rc=$?
 case "$rc" in 0|1);;*)exit 2;;esac
 [ -s "$w/rows" ] || exit 2
 sh "$SELF/../snapshot.sh" --root "$root" --out "$w/current" || exit 2
