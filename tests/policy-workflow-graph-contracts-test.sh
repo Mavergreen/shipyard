@@ -80,6 +80,10 @@ run 1 missing-cleanup-after-attempt
 cp "$w/library" "$r/.github/workflows/lib.yml"
 sed "s/if: github.event_name == 'push'/if: always() \&\& github.event_name == 'push'/" "$w/caller" > "$r/.github/workflows/ci.yml"
 run 1 publish-outlives-callee-proof
+for outcome in failure cancelled;do
+ sed -e "s/\"root\\/call\":\"success\"/\"root\\/call\":\"$outcome\"/g" -e "s/\"root\\/call\\/work\":\"success\"/\"root\\/call\\/work\":\"$outcome\"/g" "$w/original-contexts" > "$w/contexts"
+ run 1 "publication-outlives-$outcome-after-successful-steps"
+done
 cp "$w/caller" "$r/.github/workflows/ci.yml";cp "$w/original-contexts" "$w/contexts"
 sed "s/if: github.event_name == 'push'/if: true/" "$w/caller" > "$r/.github/workflows/ci.yml"
 run 1 pr-publication

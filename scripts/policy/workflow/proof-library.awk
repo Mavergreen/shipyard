@@ -46,6 +46,7 @@ function workflow_contracts( policy,publishing,reuse,required,n,i,j,key,proof,pa
   }
   if(operation_role[key]!="publish" || !selected)continue
   pubs++
+  for(proof in proof_job_state)if(reaches[job,proof] && proof_job_state[proof]~/^(failure|cancelled)$/)emit_verdict("publish-required-proof",job "/" step,"fail","publication bypasses failed or cancelled prerequisite: " proof)
   if(!publishing || !(case_event=="workflow_dispatch" || (case_event=="push" && case_ref=="refs/heads/main")))emit_verdict("publish-eligible",job "/" step,"fail","publishing is not authorized by this event/ref/decision")
   if(reuse)emit_verdict("publish-rebuilds",job "/" step,"fail","publishing scenario reuses earlier build evidence")
   builds=0;portable=0
