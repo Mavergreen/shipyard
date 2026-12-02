@@ -30,11 +30,24 @@ if [ "$scope" = workflow-contracts ];then
  sh "$SELF/graph-bindings.sh" --root "$root" --snapshot "$w/snapshot" --entry "$entry" --closure "$w/verified" --contracts "$contracts" --out "$w/bindings" || exit 2
  bindings_file=$w/bindings
 fi
-set -- "$w/context-model" "$w/verified/manifest.tsv" "$bindings_file"
+producer_file=$w/producers
+: > "$producer_file"
+if [ "$scope" != job-conditions ];then
+ while IFS= read -r model;do
+  workflow=$(awk -F '\t' -v model="$model" '$1=="workflow" && $5==model {print $2}' "$w/verified/manifest.tsv")
+  awk -F '\t' -v source="$workflow" '$1=="scalar" && $2~/^\$\/jobs\/[^\/]+\/steps\/[0-9]+\/uses$/ && $3=="string" && $4=="./.github/actions/required-gate" {split($2,p,"/");print "producer\t" source "\t" p[3] "\t" p[5] "\trequired-gate/v1"}' "$w/verified/$model" >> "$producer_file"
+ done < "$w/models"
+ if [ -s "$producer_file" ];then
+  sh "$SELF/producer.sh" --root "$root" --snapshot "$w/snapshot" --contract required-gate/v1 --out "$w/producer-source" || exit 2
+  shasum -a 256 < "$w/producer-source" > "$w/hash";read -r producer_sha rest < "$w/hash"
+  printf 'identity\tproducer-source-sha256\t%s\n' "$producer_sha" >> "$producer_file"
+ fi
+fi
+set -- "$w/context-model" "$w/verified/manifest.tsv" "$bindings_file" "$producer_file"
 while IFS= read -r model;do set -- "$@" "$w/verified/$model";done < "$w/models"
 rc=0
-SHIPYARD_GRAPH_MANIFEST=$w/verified/manifest.tsv SHIPYARD_GRAPH_BUNDLE=$w/verified SHIPYARD_GRAPH_CONTEXT=$w/context-model SHIPYARD_GRAPH_SCOPE=$scope SHIPYARD_GRAPH_BINDINGS=$bindings_file \
- awk -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/input-library.awk" -f "$SELF/step-library.awk" -f "$SELF/proof-library.awk" -f "$SELF/graph.awk" "$@" > "$w/rows" || rc=$?
+SHIPYARD_GRAPH_MANIFEST=$w/verified/manifest.tsv SHIPYARD_GRAPH_BUNDLE=$w/verified SHIPYARD_GRAPH_CONTEXT=$w/context-model SHIPYARD_GRAPH_SCOPE=$scope SHIPYARD_GRAPH_BINDINGS=$bindings_file SHIPYARD_GRAPH_PRODUCERS=$producer_file \
+ awk -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/input-library.awk" -f "$SELF/../required-gate-library.awk" -f "$SELF/producer-library.awk" -f "$SELF/step-library.awk" -f "$SELF/proof-library.awk" -f "$SELF/graph.awk" "$@" > "$w/rows" || rc=$?
 case "$rc" in 0|1);;*)exit 2;;esac
 [ -s "$w/rows" ] || exit 2
 sh "$SELF/../snapshot.sh" --root "$root" --out "$w/current" || exit 2
@@ -47,6 +60,10 @@ printf 'identity\tcontexts-sha256\t%s\n' "$contexts_sha" >> "$w/report"
 if [ "$scope" = workflow-contracts ];then
  shasum -a 256 < "$w/bindings" > "$w/hash";read -r bindings_sha rest < "$w/hash"
  printf 'identity\toperation-bindings-sha256\t%s\n' "$bindings_sha" >> "$w/report"
+fi
+if [ -s "$producer_file" ];then
+ shasum -a 256 < "$producer_file" > "$w/hash";read -r producer_bindings_sha rest < "$w/hash"
+ printf 'identity\tproducer-bindings-sha256\t%s\n' "$producer_bindings_sha" >> "$w/report"
 fi
 cat "$w/rows" >> "$w/report"
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/report")" >> "$w/report"

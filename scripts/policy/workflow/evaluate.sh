@@ -25,7 +25,7 @@ if [ "$scope" = workflow-contracts ];then
  bindings_file=$w/bindings
 fi
 rc=0
-awk -v bindings="$bindings_file" -v scope="$scope" -v context="$w/context-model" -v model="$w/model" -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/step-library.awk" -f "$SELF/proof-library.awk" -f "$SELF/evaluate.awk" "$w/context-model" "$w/model" "$bindings_file" > "$w/rows" || rc=$?
+awk -v bindings="$bindings_file" -v scope="$scope" -v context="$w/context-model" -v model="$w/model" -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/../required-gate-library.awk" -f "$SELF/producer-library.awk" -f "$SELF/step-library.awk" -f "$SELF/proof-library.awk" -f "$SELF/evaluate.awk" "$w/context-model" "$w/model" "$bindings_file" > "$w/rows" || rc=$?
 case "$rc" in 0|1);;*)exit 2;;esac
 [ -s "$w/rows" ] || exit 2
 printf 'schema\tshipyard-workflow-evaluation/v1\nidentity\tscope\t%s\n' "$scope" > "$w/result"

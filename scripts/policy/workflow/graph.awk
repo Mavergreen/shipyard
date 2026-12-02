@@ -1,6 +1,6 @@
 # platform: host-agnostic
 # spec: tests/policy-workflow-graph-test.sh -- explicit result facts, local call instances and source-declared outputs form a condition simulation, never execution proof.
-BEGIN {FS="\t";manifest=ENVIRON["SHIPYARD_GRAPH_MANIFEST"];bundle=ENVIRON["SHIPYARD_GRAPH_BUNDLE"];context_file=ENVIRON["SHIPYARD_GRAPH_CONTEXT"];frame_count=0;total_nodes=0;leaf_total=0;scope=ENVIRON["SHIPYARD_GRAPH_SCOPE"];strict_step_outputs=1;bindings_file=ENVIRON["SHIPYARD_GRAPH_BINDINGS"]}
+BEGIN {FS="\t";manifest=ENVIRON["SHIPYARD_GRAPH_MANIFEST"];bundle=ENVIRON["SHIPYARD_GRAPH_BUNDLE"];context_file=ENVIRON["SHIPYARD_GRAPH_CONTEXT"];frame_count=0;total_nodes=0;leaf_total=0;scope=ENVIRON["SHIPYARD_GRAPH_SCOPE"];strict_step_outputs=1;bindings_file=ENVIRON["SHIPYARD_GRAPH_BINDINGS"];producer_file=ENVIRON["SHIPYARD_GRAPH_PRODUCERS"]}
 function clone_object(object, id,i,key) {id=make("map","");for(i=0;i<sizes[object];i++) {key=order[object,i];put(id,labels[object,key],members[object,key])};return id}
 function unknown_outputs() {unknown=make("map","");unavailable[unknown]="failed/cancelled output requires an explicit producer/status contract";return unknown}
 function inspect_field(text,allowed, start,part,j,r,key) {
@@ -96,6 +96,7 @@ function load_step_model(wf,full_job,local_job, p,i) {
  model_count=0
  for(i=0;i<node_count[wf];i++) {p=nodes[wf,i];model_paths[model_count++]=p;kinds[p]=kind[wf,p];types_model[p]=type[wf,p];value_model[p]=value[wf,p];source_line[p]=lines[wf,p]}
  job_path[full_job]="$/jobs/" local_job
+ for(i=0;(wf SUBSEP "$/jobs/" local_job "/steps/" i) in kind;i++)trusted_step_producer[full_job,i]=bound_producer[wf,local_job,i]
 }
 function inspect_caller_secrets(wf,j,full_job, i,path,name) {
  if((scope!="signing-key-isolation" && scope!="workflow-contracts") || case_event!~/^pull_request(_target)?$/)return
@@ -205,6 +206,7 @@ function run_frame(wf,instance,invoked,input_object,depth, base_context,context,
  frame_outputs[instance]=output_object
  return aggregate
 }
+FILENAME==producer_file {if($1=="producer")bound_producer[$2,$3,$4]=$5;next}
 FILENAME==bindings_file {if($1=="classification")bound_role[$2,$3,$4]=$5;next}
 FILENAME==context_file {
  if($1~/^(map|list|scalar)$/) {
