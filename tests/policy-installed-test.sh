@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in release-plan.sh release-version.sh lib/vercmp.sh policy/release-plan-format.sh policy/version-git.sh;do
+for path in release-plan.sh release-version.sh lib/vercmp.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
@@ -61,6 +61,15 @@ CONTEXT
 sh "$remote" release-plan --root "$w/product" < "$w/release-context" > "$w/release-plan" || fail 'installed release planner dependency closure'
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/release-plan-format.sh" "$w/release-plan" || fail 'installed release plan validator'
 awk -F '\t' '$1=="identity" {v[$2]=$3} END{exit !(v["publish"]=="no" && v["version"]=="1.2-mavericks.1" && v["execution-authority"]=="none")}' "$w/release-plan" || fail 'installed release planner changed source semantics'
+# New planning adapters must execute from the installed helper tree too.
+printf 'program\tprogram\twidget-{version}\tx86_64\n' > "$w/product/release-artifacts.tsv"
+git -C "$w/product" add release-artifacts.tsv
+sh "$remote" release-plan --root "$w/product" < "$w/release-context" > "$w/inventory-release-plan" || fail 'installed inventory release planner'
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/release-inventory.sh" --root "$w/product" --plan "$w/inventory-release-plan" --out "$w/expected-inventory" || fail 'installed expected inventory dependency closure'
+mkdir "$w/distribution"
+printf 'fixture distribution bytes\n' > "$w/distribution/widget-1.2-mavericks.1"
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/artifact-inventory.sh" --root "$w/product" --plan "$w/inventory-release-plan" --dist "$w/distribution" --out "$w/measured-inventory" || fail 'installed artifact inventory dependency closure'
+awk -F '\t' '$1=="artifact" {n++;if($2!="program" || $4!="widget-1.2-mavericks.1" || length($7)!=64)bad=1} END{exit bad || n!=1}' "$w/measured-inventory" || fail 'installed artifact inventory omitted the source-planned subject'
 NEEDS_JSON='{"build":{"result":"success"}}' sh "$prefix/share/cmake/MavericksShipyard/scripts/required-gate.sh" > "$w/gate.log" 2>&1 || fail 'installed native runtime gate dependency closure'
 policy_fixture "$w/native-gate-source"
 for path in .github/actions/required-gate/action.yml scripts/required-gate.sh scripts/policy/required-gate-library.awk scripts/policy/required-gate-runtime.awk scripts/policy/structured/read.sh scripts/policy/structured/json-library.awk scripts/policy/structured/json.awk scripts/policy/structured/validate.awk scripts/policy/format.sh;do

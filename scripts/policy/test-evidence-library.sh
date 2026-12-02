@@ -47,6 +47,7 @@ evidence_context() {
   [ -n "$evidence_artifacts" ] && [ -f "$evidence_artifacts" ] && [ ! -L "$evidence_artifacts" ] && [ -d "$evidence_dist" ] || return 2
   [ "$(evidence_hash "$evidence_artifacts")" = "$artifact_identity" ] || return 2
   evidence_dist=$(CDPATH='' cd "$evidence_dist" && pwd -P) || return 2
+  sh "$evidence_scripts/policy/regular-output-tree.sh" "$evidence_dist" || return 2
   rm -f "$evidence_work/artifact-facts" "$evidence_work/dist-snapshot"
   sh "$evidence_scripts/policy/artifact-bindings.sh" "$evidence_artifacts" "$(evidence_plan_identity source-snapshot-sha256)" "$evidence_work/artifact-facts" || return 2
   # spec: tests/test-evidence-artifact-test.sh -- artifact roles come from source-bound observations, rather than a producer-selected inventory.
