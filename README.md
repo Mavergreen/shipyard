@@ -593,7 +593,17 @@ outputs. Each case supplies `name`, `context`, `cancelled`, and a complete flat
 `call-inputs`. The graph checks caller result consistency, isolates repeated
 calls, preserves implicit status gating, and keeps skipped caller outputs empty.
 A supplied all-skipped engine result is recorded as an explicit assumption.
-Opaque step outputs, matrices, unsupported engine-result cases and remote
-producers require adapters; consuming an unavailable failed output blocks.
-This remains a condition simulation with supplied result facts, separate from
-execution evidence, permission/secret analysis and complete scenario coverage.
+With `--scope steps`, each case also supplies complete `step_outcomes` lists
+keyed by leaf instance/job and a `step_outputs` map keyed by instance/job, step
+ID and output name. The shared step engine models implicit status conditions,
+`always()`, cancellation and continue-on-error. Source-declared job outputs may
+consume those step values; every supplied output is an explicit assumption row.
+Missing output facts remain unavailable when consumed. Source bodies are never
+executed. `--scope signing-key-isolation` additionally checks eligible PR fields
+and named reusable caller secret bindings for signing-key requests; bulk secret
+inheritance requires a secret-flow adapter and blocks this scope.
+
+Matrices, unsupported engine-result cases and remote producers require adapters;
+consuming an unavailable failed output blocks. These scopes remain simulations
+with supplied result facts, separate from execution evidence, full secret and
+permission flow, trusted producer contracts and complete scenario coverage.

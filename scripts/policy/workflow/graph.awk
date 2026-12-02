@@ -1,6 +1,6 @@
 # platform: host-agnostic
 # spec: tests/policy-workflow-graph-test.sh -- explicit result facts, local call instances and source-declared outputs form a condition simulation, never execution proof.
-BEGIN {FS="\t";manifest=ENVIRON["SHIPYARD_GRAPH_MANIFEST"];bundle=ENVIRON["SHIPYARD_GRAPH_BUNDLE"];context_file=ENVIRON["SHIPYARD_GRAPH_CONTEXT"];frame_count=0;total_nodes=0}
+BEGIN {FS="\t";manifest=ENVIRON["SHIPYARD_GRAPH_MANIFEST"];bundle=ENVIRON["SHIPYARD_GRAPH_BUNDLE"];context_file=ENVIRON["SHIPYARD_GRAPH_CONTEXT"];frame_count=0;total_nodes=0;leaf_total=0;scope=ENVIRON["SHIPYARD_GRAPH_SCOPE"];strict_step_outputs=1}
 function clone_object(object, id,i,key) {id=make("map","");for(i=0;i<sizes[object];i++) {key=order[object,i];put(id,labels[object,key],members[object,key])};return id}
 function unknown_outputs() {unknown=make("map","");unavailable[unknown]="failed/cancelled output requires an explicit producer/status contract";return unknown}
 function inspect_field(text,allowed, start,part,j,r,key) {
@@ -29,7 +29,7 @@ function validate_output_map(wf,path, i,p,name,rest) {
   p=nodes[wf,i];if(index(p,path "/")!=1)continue
   name=substr(p,length(path)+2)
   if(!identifier(name) || kind[wf,p]!="scalar" || type[wf,p]!="string")fail("unsupported job output identity/type")
-  inspect_field(value[wf,p],"^(github|needs|vars|inputs)$")
+  inspect_field(value[wf,p],(scope=="job-conditions"?"^(github|needs|vars|inputs)$":"^(github|needs|vars|inputs|steps)$"))
  }
 }
 function validate_workflow_outputs(wf, base,i,path,rest,n,pieces,name) {
@@ -58,7 +58,39 @@ function instances(wf,instance,depth, i,j,target) {
  frame_workflow[instance]=wf;frame_order[frame_count++]=instance
  for(i=0;i<job_count[wf];i++) {
   j=jobs[wf,i];node_known[fold(instance "/" j)]=1;total_nodes++
-  target=call[wf,j];if(target!="")instances(target,instance "/" j,depth+1)
+  target=call[wf,j];if(target!="")instances(target,instance "/" j,depth+1);else {leaf_known[fold(instance "/" j)]=1;leaf_workflow[fold(instance "/" j)]=wf;leaf_job[fold(instance "/" j)]=j;leaf_total++}
+ }
+}
+function load_step_model(wf,full_job,local_job, p,i) {
+ for(p in kinds)delete kinds[p];for(p in types_model)delete types_model[p];for(p in value_model)delete value_model[p];for(p in source_line)delete source_line[p]
+ model_count=0
+ for(i=0;i<node_count[wf];i++) {p=nodes[wf,i];model_paths[model_count++]=p;kinds[p]=kind[wf,p];types_model[p]=type[wf,p];value_model[p]=value[wf,p];source_line[p]=lines[wf,p]}
+ job_path[full_job]="$/jobs/" local_job
+}
+function inspect_caller_secrets(wf,j,full_job, i,path,name) {
+ if(scope!="signing-key-isolation" || case_event!~/^pull_request(_target)?$/)return
+ path="$/jobs/" j "/secrets"
+ if(!((wf SUBSEP path) in kind))return
+ if(kind[wf,path]!="map")fail("bulk secret inheritance requires a secret-flow contract")
+ load_step_model(wf,full_job,j);inspect_fields(path,case_name,full_job,"caller")
+ for(i=0;i<node_count[wf];i++)if(index(nodes[wf,i],path "/")==1) {
+  name=substr(nodes[wf,i],length(path)+2)
+  if(fold(name)=="sparkle_private_key")isolation_fail=1
+ }
+}
+function validate_step_facts( i,key,object,j,step_id,wf,local_job,k,path,found,output,name) {
+ if(sizes[step_outcomes]!=leaf_total)fail("complete leaf step-result facts are required")
+ for(i=0;i<sizes[step_outcomes];i++) {key=order[step_outcomes,i];if(!leaf_known[key] || types[members[step_outcomes,key]]!="list")fail("unknown/invalid leaf step-result facts")}
+ for(i=0;i<sizes[step_outputs];i++) {
+  key=order[step_outputs,i];if(!leaf_known[key])fail("outputs for unknown/caller job")
+  object=required_member(step_outputs,key,"map");wf=leaf_workflow[key];local_job=leaf_job[key]
+  for(j=0;j<sizes[object];j++) {
+   step_id=order[object,j];found=0
+   for(k=0;k<node_count[wf];k++) {path=nodes[wf,k];if(path~("^\\$/jobs/" local_job "/steps/[0-9]+/id$") && type[wf,path]=="string" && fold(value[wf,path])==step_id)found=1}
+   if(!found)fail("outputs for unknown step identity")
+   output=required_member(object,step_id,"map")
+   for(k=0;k<sizes[output];k++) {name=order[output,k];if(!identifier(name) || types[members[output,name]]!="string")fail("step outputs require supported names and string values");print "assumption\t" enc(case_name) "\t" enc(labels[step_outputs,key]) "\t" enc(labels[object,step_id]) "\t" enc(labels[output,name]) "\tsupplied-step-output"}
+  }
  }
 }
 function job_outputs(wf,j,state, i,path,name,id,out) {
@@ -98,6 +130,7 @@ function run_frame(wf,instance,invoked,input_object,depth, base_context,context,
   if(target!="") {
    args=0
    if(selected) {
+    inspect_caller_secrets(wf,j,instance "/" j)
     if(truth(cancelled_fact))fail("cancelled reusable invocation requires an explicit engine-result adapter")
     args=bind_input_args(wf,target,j,context,case_name "/" instance,0)
     if(!args)state="failure"
@@ -112,7 +145,13 @@ function run_frame(wf,instance,invoked,input_object,depth, base_context,context,
    }
    output_object=(state=="skipped"?make("map",""):frame_outputs[instance "/" j])
   }else {
-   root=context;active_instance=instance;output_object=job_outputs(wf,j,state)
+   root=context
+   if(scope!="job-conditions") {
+    load_step_model(wf,instance "/" j,j)
+    if(selected) {inspect_fields("$/env",case_name,instance "/" j,"job");inspect_fields("$/jobs/" j "/env",case_name,instance "/" j,"job")}
+    simulate_steps(instance "/" j,selected,state,case_name)
+   }
+   active_instance=instance;output_object=job_outputs(wf,j,state)
   }
   states[instance,j]=state;outputs[instance,j]=output_object
   if(state!="skipped")all_skipped=0
@@ -153,7 +192,7 @@ FILENAME==manifest {
 {
  wf=file_workflow[FILENAME];if(wf=="")fail("unregistered workflow model")
  if($1!~/^(map|list|scalar)$/)next
- path=decode($2);kind[wf,path]=$1;type[wf,path]=$3;value[wf,path]=decode($4);nodes[wf,node_count[wf]++]=path
+ path=decode($2);kind[wf,path]=$1;type[wf,path]=$3;value[wf,path]=decode($4);lines[wf,path]=$NF;nodes[wf,node_count[wf]++]=path
  n=split(path,pieces,"/")
  if(n==3 && pieces[2]=="jobs") {
   j=pieces[3];if(!identifier(j) || $1!="map" || folded_job[wf,fold(j)]++)fail("invalid/colliding job identity")
@@ -186,6 +225,7 @@ END {
  for(wf in workflow)for(i=0;i<job_count[wf];i++) {j=jobs[wf,i];if(call[wf,j]!="")bind_input_args(wf,call[wf,j],j,make("map",""),"declaration",1)}
  if(violations)exit 1
  instances(entry,"root",0)
+ for(i=0;i<frame_count;i++)print "frame\t" enc(frame_order[i]) "\t" frame_workflow[frame_order[i]]
  cases=required_member(contexts_root,"cases","list");if(!sizes[cases])fail("empty scenario set")
  for(case_index=0;case_index<sizes[cases];case_index++) {
   scenario=members[cases,case_index];if(types[scenario]!="map")fail("scenario must be an object")
@@ -194,7 +234,15 @@ END {
   for(i=0;i<sizes[case_context];i++) {key=order[case_context,i];if(key!~/^(github|vars|inputs)$/ || types[members[case_context,key]]!="map")fail("unsupported scenario root context")}
   if(sizes[outcomes]!=total_nodes)fail("complete instance/job result facts are required")
   for(i=0;i<sizes[outcomes];i++) {key=order[outcomes,i];if(!node_known[key] || types[members[outcomes,key]]!="string" || values[members[outcomes,key]]!~/^(success|failure|cancelled|skipped)$/)fail("unknown/invalid instance result fact")}
+  isolation_fail=0
+  if(scope!="job-conditions") {step_outcomes=required_member(scenario,"step_outcomes","map");step_outputs=required_member(scenario,"step_outputs","map");validate_step_facts()}
+  if(scope=="signing-key-isolation") {github=required_member(case_context,"github","map");case_event=values[required_member(github,"event_name","string")]}
   run_frame(entry,"root",1,0,0)
+  if(scope=="signing-key-isolation") {
+   status=(case_event!~/^pull_request(_target)?$/?"not-applicable":isolation_fail?"fail":"pass")
+   print "verdict\tsigning-key-pr-isolation\t" enc(case_name) "\t-\t" status "\teligible expression fields and caller bindings must not request the signing key on PRs"
+   if(isolation_fail)violations=1
+  }
  }
  exit violations?1:0
 }
