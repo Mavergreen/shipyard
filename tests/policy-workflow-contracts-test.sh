@@ -58,6 +58,9 @@ run() {
 run 0 valid
 cp "$w/contexts" "$w/original-contexts"
 cp "$r/.github/workflows/release.yml" "$w/original"
+awk 'prev && /run: publish/ {prev="      - if: false"} prev {print prev} {prev=$0} END {print prev}' "$w/original" > "$r/.github/workflows/release.yml"
+run 1 publishing-scenario-must-reach-publisher
+awk -F '\t' '$1=="verdict" && $2=="publish-eligible" && $3=="shipping-main" && $5=="fail" {ok=1} END{exit !ok}' "$w/publishing-scenario-must-reach-publisher.results"
 sed 's/if: inputs.publish/if: true/g' "$w/original" > "$r/.github/workflows/release.yml"
 run 1 pr-publishes
 awk -F '\t' '$1=="verdict" && $2=="publish-eligible" && $5=="fail" {ok=1} END {exit !ok}' "$w/pr-publishes.results"

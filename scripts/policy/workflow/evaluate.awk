@@ -104,6 +104,15 @@ function check_concurrency( key,original,tagged,group,cancel,is_pr) {
  if(truth(cancel)!=is_pr)emit_verdict("release-concurrency","concurrency","fail",is_pr?"PR runs do not supersede their ref":"a non-PR run can be cancelled")
  put(github_context,key,original)
 }
+function healthy_publication_case(i,j,list,fact) {
+ if(truth(cancelled_fact))return 0
+ for(i=0;i<job_count;i++) {
+  if(values[members[outcomes,fold(jobs[i])]]!="success")return 0
+  list=required_member(step_outcomes,jobs[i],"list")
+  for(j=0;j<sizes[list];j++) {fact=members[list,j];if(types[fact]!="string" || values[fact]!="success")return 0}
+ }
+ return 1
+}
 function workflow_contracts( policy,publishing,reuse,required,n,i,j,key,proof,parts,proofparts,job,step,selected,pubs,builds,portable,valid,scanned) {
  check_concurrency()
  policy=required_member(scenario,"policy","map");publishing=truth(required_member(policy,"publish","boolean"));reuse=truth(required_member(policy,"reuse","boolean"))
@@ -137,6 +146,7 @@ function workflow_contracts( policy,publishing,reuse,required,n,i,j,key,proof,pa
   }
   if(!builds || !portable)emit_verdict("publish-required-proof",job "/" step,"fail","publication lacks a fresh build and portable proof")
  }
+ if(publishing && !pubs && healthy_publication_case())emit_verdict("publish-eligible","-","fail","all supplied outcome facts succeed, but the publishing scenario reaches no publisher")
  if(!case_fail)emit_verdict("workflow-case-contracts","-","pass","reviewed roles satisfy this explicit scenario; execution and complete scenario coverage are separate proof")
 }
 FILENAME==bindings {
