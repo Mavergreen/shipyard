@@ -1,0 +1,11 @@
+# id	first-tier	prerequisite	later-owner
+portable-files	checkout	portable source files	-
+prepared-source	source	verified prepared source binding	source-preparation
+artifact	artifact	bound built artifact bytes	artifact-stage
+macho-reader	checkout	portable native Mach-O reader	artifact-stage
+native-target	runtime	actual compatible target host	target-observation
+darwin-services	runtime	Darwin service observation	target-observation
+gui	runtime	graphical session observation	gui-observation
+hardware	runtime	actual named hardware observation	hardware-observation
+plist-reader	checkout	portable native plist reader	reader-installation
+package-reader	checkout	portable native package reader	reader-installation

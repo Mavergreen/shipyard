@@ -471,3 +471,48 @@ the new prepared directory; the external manifest is a mirror. Independent
 `--sources` checks reobserve the actual trees, current source snapshot and derived
 provenance. These checks certify source identity and accounting, not the behavior
 or architectural merit of the patches. Existing broader gates remain required.
+
+### Plan test observations
+
+`sh scripts/test-plan.sh --root ROOT --snapshot SNAPSHOT --tier TIER \
+--host OS/ARCH --out NEW_PLAN` selects observations from the complete source
+snapshot. Tiers are `checkout`, `source`, `artifact`, and `runtime`. The output is
+`shipyard-test-plan/v1`: selected observations, named later prerequisites,
+blocked observations, uncovered suites, and separately recorded exceptions.
+A selection plan is distinct from execution evidence.
+
+Product `test-plan.tsv` rows have six codec-escaped tab-separated fields:
+`suite`, `observation`, `capabilities`, `input`, `entry-file`, `args-file`.
+Capabilities come from `scripts/policy/capabilities.tsv`; argv files contain one
+codec-escaped argument per line and are never evaluated as shell text. Every
+top-level shell/Bats suite must be accounted for. A missing Bats installation
+blocks selected Bats observations.
+
+Use `fixture:PATH` for a snapshot file, `source:NAME` with `--prepared DIR` for
+independently verified prepared sources, and `artifact:NAME` with `--artifacts
+FILE` for built files. Artifact bindings use `shipyard-artifact-bindings/v1`, a
+`source-snapshot-sha256` identity and `artifact NAME ABSOLUTE_PATH SHA256` records,
+followed by the complete record count. The loader verifies actual file bytes.
+Portable Mach-O, plist and package readers are tool prerequisites; their use does
+not require Darwin. Native observations require an actual compatible process and
+hardware architecture, with product floors from `test-target.tsv` rows
+`target OS/ARCH MINIMUM_VERSION`. Linux `-` declares no OS-version constraint;
+unsupported floor analysis blocks verification. No target is trial-executed.
+
+Configured CTest discovery is supplied through `--ctest-json FILE`, collected in
+the configured build phase with `ctest --show-only=json-v1`. The planner reads it
+as data and never evaluates product CMake or runs a test. Each configured test is
+identified as `ctest:ORDINAL:NAME`; all must have declarations. Disabled or unbuilt
+selected commands block readiness. Missing configured discovery remains a named
+prerequisite. Duplicate JSON keys, malformed/truncated data and trailing warning
+text are errors, even if the producing command returned success.
+
+A legacy `macOS-only` header needs a current capability replacement record in
+`test-capability-decisions.tsv`: entry path, entry digest, capability set, reason,
+and snapshot evidence path. It cannot silently exclude a portable inspection.
+A temporary known host gap can use `test-exemptions.tsv`: suite, entry digest,
+source-context digest, exact host, reason, evidence, revisit condition,
+destination and stable exit task. `scripts/policy/test-context-digest.sh SNAPSHOT`
+computes its context without a self-reference. These records cannot waive
+unsupported analysis, missing inputs/tools, or translated execution, and are
+reported as `exempt-with-record`, never as executed test proof.
