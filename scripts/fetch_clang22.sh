@@ -32,6 +32,9 @@
 #          usage error or a malformed pin.
 set -eu
 S="$(cd "$(dirname "$0")" && pwd)"
+# spec: tests/fetch_clang22.bats -- the caller's product registry does not rename
+#       Shipyard's compiler dependencies or prevent resolving their release assets.
+MAVERGREEN_PRODUCT_NAMES="$S/product-names"; export MAVERGREEN_PRODUCT_NAMES
 die() { echo "fetch_clang22: $*" >&2; exit 1; }
 [ $# -eq 1 ] && [ -d "$1" ] || { echo "usage: fetch_clang22.sh PIN_DIR (a components/clang22 directory)" >&2; exit 2; }
 P="$(cd "$1" && pwd)"
