@@ -44,6 +44,7 @@ function equal(a,b, x,y) {
 }
 function boolean(value) {return make("boolean",value?"true":"false")}
 function lookup(id,key, out,i,child,n) {
+ if(inspection) {out=make("string","");if(reference_path[id]!="")reference_path[out]=reference_path[id] "/" (key==""?"*":fold(key));return out}
  if(types[id]=="projection") {
   out=make("projection","");n=0
   for(i=0;i<sizes[id];i++) {
@@ -57,6 +58,7 @@ function lookup(id,key, out,i,child,n) {
  return make("string","")
 }
 function project(id, out,i) {
+ if(inspection) {out=make("string","");if(reference_path[id]!="")reference_path[out]=reference_path[id] "/*";return out}
  if(types[id]!~/^(map|list|projection)$/)fail("wildcard projection requires an object/array")
  out=make("projection","")
  for(i=0;i<sizes[id];i++)members[out,i]=members[id,types[id]=="projection"?i:order[id,i]]
@@ -107,8 +109,13 @@ function primary(depth, id,name,key,call_id,count) {
    if(lexeme!=")")while(1) {args[call_id,count++]=logical_or(depth+1);if(lexeme!=",")break;token()}
    require(")");id=invoke(name,call_id,count)
   } else {
-   if(!(root SUBSEP fold(name) in members))fail("context producer is unavailable: " name)
-   id=members[root,fold(name)]
+   if(inspection) {
+    if(fold(name)!~/^(github|env|inputs|vars|needs|strategy|matrix|steps|job|runner|secrets)$/)fail("unsupported expression context: " name)
+    id=make("string","");reference_path[id]=fold(name)
+   } else {
+    if(!(root SUBSEP fold(name) in members))fail("context producer is unavailable: " name)
+    id=members[root,fold(name)]
+   }
   }
  } else fail("expected expression value")
  while(lexeme=="." || lexeme=="[") {
@@ -116,6 +123,7 @@ function primary(depth, id,name,key,call_id,count) {
   else {token();if(lexeme=="*") {id=project(id);token();require("]");continue};key=string(logical_or(depth+1));require("]")}
   id=lookup(id,key)
  }
+ if(inspection && reference_path[id]!="") {if(!(reference_path[id] in references))reference_order[reference_count++]=reference_path[id];references[reference_path[id]]=1}
  return id
 }
 function unary(depth, id) {if(lexeme=="!") {token();id=unary(depth+1);return boolean(!truth(id))};return primary(depth+1)}
@@ -134,6 +142,14 @@ function logical_and(depth, a,b) {a=equality(depth+1);while(lexeme=="&&") {token
 function logical_or(depth, a,b) {a=logical_and(depth+1);while(lexeme=="||") {token();b=logical_and(depth+1);if(!truth(a))a=b};return a}
 function invoke(name,call_id,count, a,b,s,out,i,c,j,key,id,result) {
  name=tolower(name);a=args[call_id,0];b=args[call_id,1]
+ if(inspection) {
+  if(name ~ /^(always|success|failure|cancelled)$/ && count==0)return make("string","")
+  if(name ~ /^(startswith|endswith|contains)$/ && count==2)return make("string","")
+  if(name=="join" && count>=1 && count<=2)return make("string","")
+  if(name ~ /^(tojson|fromjson)$/ && count==1)return make("string","")
+  if(name ~ /^(format|hashfiles)$/ && count>=1)return make("string","")
+  fail("unknown function or invalid function arity: " name)
+ }
  if(name ~ /^(always|success|failure|cancelled)$/) {
   if(count)fail("status function takes no arguments");has_status=1
   if(name=="always")return boolean(1)
