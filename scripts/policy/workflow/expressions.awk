@@ -92,6 +92,38 @@ function json_emit(kind,path,type,value,line, id,parent,key,pid) {
   put(pid,key,id)
  }
 }
+function evaluate_expression(text, result) {
+ expression=text
+ sub(/^[ \r\n\t]+/,"",expression);sub(/[ \r\n\t]+$/,"",expression)
+ if(substr(expression,1,3)=="${{") {if(substr(expression,length(expression)-1)!="}}")fail("unclosed condition");expression=substr(expression,4,length(expression)-5)}
+ position=1;has_status=0;token();result=logical_or(0);if(lexeme!="end")fail("trailing condition tokens")
+ return result
+}
+function template_end(text, j,c,quoted) {
+ for(j=1;j<=length(text);j++) {
+  c=substr(text,j,1)
+  if(c=="\047") {if(quoted && substr(text,j+1,1)=="\047") {j++;continue};quoted=!quoted}
+  if(!quoted && substr(text,j,2)=="}}")return j
+ }
+ fail("unclosed expression template")
+}
+function render_template(text, out,start,j,part,value,dependent,id) {
+ out=""
+ while((start=index(text,"${{"))>0) {
+  out=out substr(text,1,start-1);text=substr(text,start+3);j=template_end(text)
+  part=substr(text,1,j-1);value=evaluate_expression(part)
+  out=out string(value);if(has_symbol(value))dependent=1
+  text=substr(text,j+2)
+ }
+ id=make("string",out text);symbolic[id]=dependent;return id
+}
+function template_value(text,part,end) {
+ if(substr(text,1,3)=="${{") {
+  part=substr(text,4);end=template_end(part)
+  if(end+1==length(part))return evaluate_expression(substr(part,1,end-1))
+ }
+ return render_template(text)
+}
 function token( c,start,n,s) {
  while(position<=length(expression) && substr(expression,position,1) ~ /[ \r\n\t]/)position++
  c=substr(expression,position,1);lexeme="";lexvalue=""
