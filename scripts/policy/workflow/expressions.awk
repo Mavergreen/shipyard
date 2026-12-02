@@ -105,7 +105,7 @@ function json_emit(kind,path,type,value,line, id,parent,key,pid) {
  }
 }
 function evaluate_expression(text, result) {
- expression=text
+ expression=text;expression_operations=0;expression_calls=0
  sub(/^[ \r\n\t]+/,"",expression);sub(/[ \r\n\t]+$/,"",expression)
  if(substr(expression,1,3)=="${{") {if(substr(expression,length(expression)-1)!="}}")fail("unclosed condition");expression=substr(expression,4,length(expression)-5)}
  position=1;has_status=0;token();result=logical_or(0);if(lexeme!="end")fail("trailing condition tokens")
@@ -186,11 +186,11 @@ function primary(depth, id,name,key,call_id,count) {
  if(inspection && reference_path[id]!="") {if(!(reference_path[id] in references))reference_order[reference_count++]=reference_path[id];references[reference_path[id]]=1}
  return id
 }
-function unary(depth, id) {if(lexeme=="!") {token();id=unary(depth+1);return boolean(!truth(id))};return primary(depth+1)}
+function unary(depth, id) {if(lexeme=="!") {expression_operations++;token();id=unary(depth+1);return boolean(!truth(id))};return primary(depth+1)}
 function relational(depth, a,b,op,x,y,result) {
  a=unary(depth+1)
  while(lexeme ~ /^(<|>|<=|>=)$/) {
-  op=lexeme;token();b=unary(depth+1)
+  expression_operations++;op=lexeme;token();b=unary(depth+1)
   if(has_symbol(a) || has_symbol(b))fail("identity-dependent comparison is unsupported")
   if(types[a]=="string" && types[b]=="string") {x=fold(values[a]);y=fold(values[b]);nan=0}
   else {nan=0;x=numeric(a);y=numeric(b)}
@@ -198,16 +198,17 @@ function relational(depth, a,b,op,x,y,result) {
  }
  return a
 }
-function equality(depth, a,b,op) {a=relational(depth+1);while(lexeme=="==" || lexeme=="!=") {op=lexeme;token();b=relational(depth+1);a=boolean(op=="=="?equal(a,b):!equal(a,b))};return a}
-function logical_and(depth, a,b) {a=equality(depth+1);while(lexeme=="&&") {token();b=equality(depth+1);if(truth(a))a=b};return a}
-function logical_or(depth, a,b) {a=logical_and(depth+1);while(lexeme=="||") {token();b=logical_and(depth+1);if(!truth(a))a=b};return a}
+function equality(depth, a,b,op) {a=relational(depth+1);while(lexeme=="==" || lexeme=="!=") {expression_operations++;op=lexeme;token();b=relational(depth+1);a=boolean(op=="=="?equal(a,b):!equal(a,b))};return a}
+function logical_and(depth, a,b) {a=equality(depth+1);while(lexeme=="&&") {expression_operations++;token();b=equality(depth+1);if(truth(a))a=b};return a}
+function logical_or(depth, a,b) {a=logical_and(depth+1);while(lexeme=="||") {expression_operations++;token();b=logical_and(depth+1);if(!truth(a))a=b};return a}
 function invoke(name,call_id,count, a,b,s,out,i,c,j,key,id,result,identity_dependent) {
- name=tolower(name);a=args[call_id,0];b=args[call_id,1]
+ expression_calls++;name=tolower(name);a=args[call_id,0];b=args[call_id,1]
  if(inspection) {
   if(name ~ /^(always|success|failure|cancelled)$/ && count==0) {has_status=1;return make("string","")}
   if(name ~ /^(startswith|endswith|contains)$/ && count==2)return make("string","")
   if(name=="join" && count>=1 && count<=2)return make("string","")
-  if(name ~ /^(tojson|fromjson)$/ && count==1)return make("string","")
+  if(name=="tojson" && count==1) {id=make("string","");serialized_reference[id]=reference_path[a];return id}
+  if(name=="fromjson" && count==1)return make("string","")
   if(name ~ /^(format|hashfiles)$/ && count>=1)return make("string","")
   fail("unknown function or invalid function arity: " name)
  }

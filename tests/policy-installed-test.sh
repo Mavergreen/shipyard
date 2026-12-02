@@ -35,6 +35,14 @@ sh "$remote" export --root "$w/product" --repo Mavergreen/demo --revision "$revi
 printf 'on: push\njobs: {}\n' | sh "$remote" workflow-applicable --event push --ref refs/heads/main --default-ref refs/heads/main > "$w/remote-applies" || fail 'installed workflow reader closure'
 awk -F '\t' '$1=="applicable" && $2=="yes" {ok=1} END{exit !ok}' "$w/remote-applies" || fail 'installed applicability omitted decision'
 NEEDS_JSON='{"build":{"result":"success"}}' sh "$prefix/share/cmake/MavericksShipyard/scripts/required-gate.sh" > "$w/gate.log" 2>&1 || fail 'installed native runtime gate dependency closure'
+policy_fixture "$w/native-gate-source"
+for path in .github/actions/required-gate/action.yml scripts/required-gate.sh scripts/policy/required-gate-library.awk scripts/policy/required-gate-runtime.awk scripts/policy/structured/read.sh scripts/policy/structured/json-library.awk scripts/policy/structured/json.awk scripts/policy/structured/validate.awk scripts/policy/format.sh;do
+ mkdir -p "$w/native-gate-source/$(dirname "$path")"
+ cp "$root/$path" "$w/native-gate-source/$path"
+done
+git -C "$w/native-gate-source" add .
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/snapshot.sh" --root "$w/native-gate-source" --out "$w/native-gate.snapshot" || fail 'installed native producer snapshot'
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/workflow/model.sh" producer --root "$w/native-gate-source" --snapshot "$w/native-gate.snapshot" --contract required-gate/v1 --out "$w/native-gate.producer" || fail 'installed trusted producer dependency closure'
 rm "$prefix/share/cmake/MavericksShipyard/scripts/policy/registry.tsv"
 rc=0; "$prefix/bin/shipyard-check" --list > /dev/null 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] || fail 'missing installed data must block, not fall back to source'

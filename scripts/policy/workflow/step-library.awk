@@ -51,6 +51,7 @@ function simulate_steps(job,job_eligible,job_state,case_name, parent,list,facts,
   put(root,"status",status_object);put(root,"steps",steps_object)
   condition=condition_value(step "/if","success()")
   selected=job_eligible && truth(condition) && (has_status || (!prior_failure && !prior_cancelled && !truth(cancelled_fact)))
+  if(selected)verify_step_producer(job,i,step,declared)
   outcome=(selected?values[declared]:"skipped");conclusion=outcome
   if(outcome=="failure") {
    coe=condition_value(step "/continue-on-error","false")

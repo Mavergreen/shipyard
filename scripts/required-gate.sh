@@ -15,23 +15,4 @@ if ! sh "$SELF/policy/structured/read.sh" read-json "$w/input" --out "$w/model" 
  exit 2
 fi
 awk -f "$SELF/policy/structured/validate.awk" "$w/model" || exit 2
-awk -F '\t' '
- function invalid(message) {print "::error::required-gate: " message;exit 2}
- $1~/^(map|list|scalar)$/ {
-  path=$2;kind[path]=$1;type[path]=$3;value[path]=$4
-  n=split(path,parts,"/")
-  if(n==2) {jobs[count++]=parts[2];if(parts[2]!~/^[A-Za-z_][A-Za-z_0-9-]*$/ || $1!="map")bad_job=1}
- }
- END {
-  if(kind["$"]!="map")invalid("NEEDS_JSON must be a JSON object keyed by job")
-  if(!count)invalid("the gate needs nothing -- wire every other job into needs:")
-  if(bad_job)invalid("every dependency must have a valid job identity and an object value")
-  for(i=0;i<count;i++) {
-   job=jobs[i];path="$/" job "/result";present=(path in kind)
-   if(kind[path]=="scalar" && type[path]=="string" && value[path]~/^(success|skipped)$/)continue
-   result=(!present || type[path]=="null"?"no result":(kind[path]=="scalar"?value[path]:"invalid result"))
-   print "::error::" job " " result;failed=1
-  }
-  exit failed?1:0
- }
-' "$w/model"
+awk -f "$SELF/policy/required-gate-library.awk" -f "$SELF/policy/required-gate-runtime.awk" "$w/model"

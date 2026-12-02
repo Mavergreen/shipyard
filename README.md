@@ -626,3 +626,14 @@ neutral, pending, missing and wrong-head or wrong-App results cannot satisfy a
 requirement. The framed result binds the exact input SHA-256. Incomplete input,
 unknown fields and an unavailable requirement set block verification. This checks
 observed context coverage; it does not certify the check producer's behavior.
+
+`model.sh producer --contract required-gate/v1 --root ROOT --snapshot FILE
+--out NEW` verifies the local native gate action and all eight helper/parser
+files against the installed versioned source catalog. It executes no product
+code. Recursive step scopes bind this contract for the local required-gate action
+and use the runtime's shared result predicate. The expression reader verifies
+that its input directly serializes the complete actual `needs` object; fabricated
+or transformed inputs block. A supplied successful result contradicting that
+predicate blocks. Passing the predicate is a necessary condition for success;
+execution can still fail. This source contract does not establish actual runtime
+success, complete gate dependencies, remote action identity or token authority.
