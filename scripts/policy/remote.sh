@@ -8,14 +8,14 @@ SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 verb=$1;shift
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-remote.XXXXXX");trap 'rm -rf "$w"' EXIT
 # Content identity of this implementation and its actual shared predicate dependencies.
+(cd "$SELF" && find . ! -type d ! -type f -print) > "$w/special" || exit 2
+[ ! -s "$w/special" ] || { echo 'policy-remote: implementation must contain regular files and directories' >&2;exit 2; }
 (cd "$SELF" && find . -type f \( -name '*.sh' -o -name '*.awk' -o -name '*.tsv' \) -print) > "$w/found" || exit 2
 LC_ALL=C sort "$w/found" > "$w/files" || exit 2
 printf '../repo-topics.sh\n../required-checks.sh\n' >> "$w/files"
-while IFS= read -r file;do
- shasum -a 256 < "$SELF/$file" > "$w/hash" || exit 2
- read -r hash rest < "$w/hash"
- printf '%s\t%s\n' "$file" "$hash"
-done < "$w/files" > "$w/code"
+# Hash in one process while preserving literal argv and location-independent paths.
+(cd "$SELF";set --;while IFS= read -r file;do set -- "$@" "$file";done < "$w/files";shasum -a 256 "$@") > "$w/code" || exit 2
+[ "$(awk 'END{print NR}' "$w/files")" = "$(awk 'END{print NR}' "$w/code")" ] || exit 2
 shasum -a 256 < "$w/code" > "$w/hash";read -r version rest < "$w/hash"
 case "$verb" in version)[ $# = 0 ] || exit 2;printf '%s\n' "$version";exit 0;;workflow-applicable)
  [ $# = 6 ] && [ "$1" = --event ] && [ "$3" = --ref ] && [ "$5" = --default-ref ] || exit 2
@@ -92,8 +92,10 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
  printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$rule" "$verdict" "$subject" "$value" "$remedy" >> "$w/report"
  case "$verdict" in pass)pass=$((pass+1));;fail)fail=$((fail+1));;blocked)blocked=$((blocked+1));;esac
  if [ -n "$operation" ];then
-  # Bind every suggested action to the complete actual observation row, including principal/time.
-  shasum -a 256 < "$w/observation" > "$w/hash";read -r observed rest < "$w/hash"
+  # Reobservation changes sampling time without changing the resource facts.
+  # Bind rule/subject/principal/status/value/locator; freshness is checked separately.
+  REMOTE_RULE=$rule REMOTE_SUBJECT=$subject awk -F '\t' 'BEGIN{OFS="\t"} $1=="observation" && $2==ENVIRON["REMOTE_RULE"] && $3==ENVIRON["REMOTE_SUBJECT"] {print $1,$2,$3,$4,$5,$6,$7}' "$w/input" > "$w/observation.identity" || exit 2
+  shasum -a 256 < "$w/observation.identity" > "$w/hash";read -r observed rest < "$w/hash"
   printf 'intent\t%s\t%s\t%s\t%s\t%s\t%s\tpolicy\n' "$rule" "$subject" "$provider" "$operation" "$desired" "$observed" >> "$w/report"
   intents=$((intents+1))
  fi
