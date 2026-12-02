@@ -10,7 +10,7 @@ while [ $# -gt 0 ];do
  case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--entry)entry=$2;;--closure)closure=$2;;--contexts)contexts=$2;;--scope)scope=$2;;--out)out=$2;;--contracts)contracts=$2;;*)exit 2;;esac
  shift 2
 done
-case "$scope" in job-conditions)scope_name=local-job-condition-simulation;;steps)scope_name=local-step-simulation;;signing-key-isolation)scope_name=local-signing-key-isolation-simulation;;workflow-contracts)scope_name=local-workflow-contract-simulation;;*)exit 2;;esac
+case "$scope" in job-conditions)scope_name=local-job-condition-simulation;;steps)scope_name=local-step-simulation;;required-gates)scope_name=local-required-gate-simulation;;signing-key-isolation)scope_name=local-signing-key-isolation-simulation;;workflow-contracts)scope_name=local-workflow-contract-simulation;;*)exit 2;;esac
 [ -f "$contexts" ] && [ -d "$root" ] && [ -f "$snapshot" ] && [ -d "$closure" ] && [ -n "$entry" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
 case "$out" in /*);;*)out=$PWD/$out;;esac

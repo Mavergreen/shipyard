@@ -184,6 +184,7 @@ function run_frame(wf,instance,invoked,input_object,depth, base_context,context,
    }
    active_instance=instance;output_object=job_outputs(wf,j,state)
   }
+  if(scope=="required-gates" || scope=="workflow-contracts")verify_gate_liveness(wf,instance,j,invoked,selected)
   states[instance,j]=state;outputs[instance,j]=output_object
   if(state!="skipped")all_skipped=0
   if(state=="failure")any_failed=1
@@ -257,6 +258,7 @@ END {
  }
  for(wf in workflow)for(i=0;i<job_count[wf];i++) {j=jobs[wf,i];if(call[wf,j]!="")bind_input_args(wf,call[wf,j],j,make("map",""),"declaration",1)}
  if(violations)exit 1
+ if(scope=="required-gates" || scope=="workflow-contracts")verify_gate_coverage(scope=="required-gates")
  instances(entry,"root",0)
  if(scope=="workflow-contracts")build_proof_graph()
  for(i=0;i<frame_count;i++)print "frame\t" enc(frame_order[i]) "\t" frame_workflow[frame_order[i]]
