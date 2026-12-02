@@ -12,7 +12,7 @@ printf 'fixture\n' > "$w/repo/input"
 printf '$(touch %s/executed)\n' "$w" > "$w/repo/argv"
 printf 'shell\tfixture remains inspectable\tportable-files\tfixture:input\ttests/portable.sh\targv\nbats\tBats fixture remains inspectable\tportable-files\tfixture:input\ttests/portable.bats\t-\n' > "$w/repo/test-plan.tsv"
 git -C "$w/repo" add .
-for tool in awk sh tr cmp shasum dirname mktemp cp mv rm sort cat sed perl; do ln -s "$(command -v "$tool")" "$w/tools/$tool"; done
+for tool in awk sh tr cmp shasum dirname mktemp cp mv rm sort cat sed perl find stat xargs wc mkdir; do ln -s "$(command -v "$tool")" "$w/tools/$tool"; done
 S="$here/scripts/test-plan.sh"
 run() {
  want=$1; name=$2
