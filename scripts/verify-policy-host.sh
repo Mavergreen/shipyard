@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: tests/policy-parity-test.sh -- focused host proof supplements the full conventions gate.
+# spec: tests/policy-parity-test.sh and tests/policy-host-profile-test.sh -- complete discovered policy-host proof supplements the full repo gate.
 set -eu
 out=;profile=foundation
 while [ $# -gt 0 ];do
@@ -16,8 +16,8 @@ suites='policy-registry policy-inventory-review policy-snapshot policy-check pol
 case "$profile" in
  foundation)profile_id=policy-host-verification/v1;;
  enforcement)
-  profile_id=policy-host-enforcement/v1
-  suites="$suites policy-source-inputs policy-tree-snapshot prepare-product-sources source-provenance policy-prepared-sources policy-ownership test-plan test-plan-tools test-plan-artifact test-plan-source test-plan-ctest test-plan-exemptions policy-json-reader policy-workflow-reader policy-workflow-scalars policy-workflow-globs policy-workflow-applicable policy-workflow-corpus policy-workflow-expressions policy-workflow-events";;
+  profile_id=policy-host-enforcement/v2
+  suites=discover;;
  *)echo 'policy-host: unsupported profile' >&2;exit 2;;
 esac
 [ -z "$out" ] || { [ ! -e "$out" ] && [ ! -L "$out" ]; } || exit 2
@@ -31,6 +31,14 @@ commit="$(git -C "$root" rev-parse HEAD)"
 git clone --quiet --no-checkout --no-hardlinks "$root" "$w/source" || exit 2
 git -C "$w/source" checkout --quiet --detach "$commit" || exit 2
 root=$w/source
+if [ "$suites" = discover ];then
+ git -C "$root" ls-files -- 'tests/policy-*-test.sh' 'tests/test-plan*-test.sh' tests/prepare-product-sources-test.sh tests/source-provenance-test.sh tests/required-gate-native-test.sh tests/package-inputs-test.sh tests/deviations-test.sh tests/check-host-tools-test.sh tests/check-comments-test.sh > "$w/catalog" || exit 2
+ awk '
+  {if($0!~/^tests\/[a-z][a-z0-9-]*-test[.]sh$/)exit 2;sub(/^tests\//, "");sub(/-test[.]sh$/, "");print}
+ ' "$w/catalog" > "$w/suites" || exit 2
+ [ -s "$w/suites" ] || { echo 'policy-host: no enforcement suites discovered' >&2;exit 2; }
+ suites=$(LC_ALL=C sort -u "$w/suites")
+fi
 format=$root/scripts/policy/format.sh
 field() { printf '%s' "$1" | sh "$format" encode; }
 identity() { printf 'identity\t%s\t' "$1" >> "$w/report"; field "$2" >> "$w/report"; printf '\n' >> "$w/report"; }
@@ -39,6 +47,8 @@ identity profile "$profile_id"
 identity commit "$commit"
 identity tree "$(git -C "$root" rev-parse HEAD^{tree})"
 identity registry-sha256 "$(shasum -a 256 "$root/scripts/policy/registry.tsv" | awk '{print $1}')"
+policy_code=$(sh "$root/scripts/policy/code-digest.sh") || exit 2
+identity policy-code-sha256 "$policy_code"
 os="$(uname -s)"
 identity os "$os"
 identity kernel "$(uname -r)"
@@ -85,6 +95,7 @@ for suite in $suites; do
   field "fixture exit $rc; complete PASS marker required" >> "$w/report"
   printf '\trun this suite on the identified host\n' >> "$w/report"
 done
+[ "$policy_code" = "$(sh "$root/scripts/policy/code-digest.sh")" ] || { echo 'policy-host: policy code changed during verification' >&2;exit 2; }
 count="$(awk 'END {print NR-1}' "$w/report")"
 printf 'end\t%s\n' "$count" >> "$w/report"
 sh "$format" validate "$w/report" || exit 2

@@ -1,0 +1,41 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/verify-policy-host.sh -- the enforcement host profile discovers new policy suites and never accepts empty coverage or a bare exit zero.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-host-profile.XXXXXX");trap 'rm -rf "$w"' EXIT
+r=$w/repo
+mkdir -p "$r/scripts/policy" "$r/scripts/lib" "$r/tests"
+cp "$here/scripts/verify-policy-host.sh" "$r/scripts/"
+cp -R "$here/scripts/policy/." "$r/scripts/policy/"
+cp "$here/scripts/repo-topics.sh" "$here/scripts/required-checks.sh" "$here/scripts/required-gate.sh" "$r/scripts/"
+cp "$here/scripts/lib/host-arch.sh" "$r/scripts/lib/"
+printf '#!/bin/sh\nprintf "PASS: policy-new\\n"\n' > "$r/tests/policy-new-test.sh"
+git -C "$r" init -q
+commit() { git -C "$r" add .;git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm fixture; }
+run() {
+ want=$1;name=$2;commit;rc=0
+ sh "$r/scripts/verify-policy-host.sh" --profile enforcement --out "$w/$name.report" > "$w/out" 2> "$w/error" || rc=$?
+ [ "$rc" = "$want" ] || { echo "FAIL: $name returned $rc expected $want";cat "$w/error";exit 1; }
+}
+run 0 discovered
+awk -F '\t' '$1=="identity" && $2=="profile" && $3=="policy-host-enforcement/v2" {profile=1} $1=="identity" && $2=="policy-code-sha256" && length($3)==64 && $3!~/[^0-9a-f]/ {code=1} $1=="result" && $2=="host-policy-new" && $3=="pass" {found=1} END{exit !(profile && code && found)}' "$w/discovered.report"
+printf '#!/bin/sh\nexit 0\n' > "$r/tests/policy-new-test.sh"
+run 2 missing-completion-marker
+awk -F '\t' '$1=="result" && $2=="host-policy-new" && $3=="blocked" {found=1} END{exit !found}' "$w/missing-completion-marker.report"
+cat > "$r/tests/policy-new-test.sh" <<'SCRIPT'
+#!/bin/sh
+root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+printf '\n# changed during test\n' >> "$root/scripts/policy/registry.tsv"
+printf 'PASS: policy-new\n'
+SCRIPT
+run 2 changed-code
+[ ! -e "$w/changed-code.report" ] || { echo 'FAIL: changed policy code published host proof';exit 1; }
+printf '#!/bin/sh\nprintf "PASS: policy-new\\n"\n' > "$r/tests/policy-new-test.sh"
+printf '#!/bin/sh\nprintf "PASS: policy-later\\n"\n' > "$r/tests/policy-later-test.sh"
+printf '#!/bin/sh\nprintf "PASS: test-plan-later\\n"\n' > "$r/tests/test-plan-later-test.sh"
+run 0 new-suites
+awk -F '\t' '$1=="result" {n++;if($3!="pass")bad=1} END{exit bad || n!=3}' "$w/new-suites.report"
+rm "$r/tests/policy-new-test.sh" "$r/tests/policy-later-test.sh" "$r/tests/test-plan-later-test.sh"
+run 2 no-suites
+printf 'PASS: policy-host-profile\n'
