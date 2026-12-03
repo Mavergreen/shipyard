@@ -12,14 +12,16 @@ prefix="$w/custom prefix"
 cmake --install "$w/build" --prefix "$prefix" --component policy > "$w/install.log" 2>&1 || { cat "$w/install.log"; fail install; }
 rm "$w/source"
 [ -x "$prefix/bin/shipyard-check" ] || fail 'the command must actually be installed'
-# Install-as-data runs first; PROGRAMS must establish its declared executable modes afterwards.
+# spec: tests/policy-installed-test.sh -- data installs first; the following assertions require PROGRAMS executable modes.
 mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/regular-output-tree.sh;do
+for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
+[ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
+cmp -s "$root/components/drydock/version" "$prefix/share/cmake/MavericksShipyard/components/drydock/version" || fail 'installed analyzer pin bytes'
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
 grep -q 'version-untracked.*implemented' "$w/list" || fail 'implemented rule not shipped'
 policy_fixture "$w/product"
@@ -61,7 +63,7 @@ CONTEXT
 sh "$remote" release-plan --root "$w/product" < "$w/release-context" > "$w/release-plan" || fail 'installed release planner dependency closure'
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/release-plan-format.sh" "$w/release-plan" || fail 'installed release plan validator'
 awk -F '\t' '$1=="identity" {v[$2]=$3} END{exit !(v["publish"]=="no" && v["version"]=="1.2-mavericks.1" && v["execution-authority"]=="none")}' "$w/release-plan" || fail 'installed release planner changed source semantics'
-# New planning adapters must execute from the installed helper tree too.
+# spec: scripts/release-plan.sh -- planning adapters execute from the installed helper tree.
 printf 'program\tprogram\twidget-{version}\tx86_64\n' > "$w/product/release-artifacts.tsv"
 git -C "$w/product" add release-artifacts.tsv
 sh "$remote" release-plan --root "$w/product" < "$w/release-context" > "$w/inventory-release-plan" || fail 'installed inventory release planner'
@@ -87,6 +89,17 @@ sh "$prefix/share/cmake/MavericksShipyard/scripts/build-equivalence.sh" --repo "
 printf 'schema\tshipyard-equivalence-inputs/v1\npair\tinstalled\t%s\t%s\nend\t1\n' "$w/equiv-a" "$w/equiv-b" > "$w/equivalence-pairs"
 sh "$prefix/share/cmake/MavericksShipyard/scripts/build-equivalence.sh" --repo "$w/equiv-source" --pairs "$w/equivalence-pairs" --observations "$w/equivalence-observations" > "$w/equivalence" 2> "$w/equivalence-error" || fail 'installed batch measurement'
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/equivalence-result.sh" "$w/equivalence-pairs" "$w/equivalence-observations" 0 || fail 'installed equivalence consumer dependency closure'
+mkdir "$w/compat-input"
+printf 'not a Mach-O fixture\n' > "$w/compat-input/program"
+printf 'schema\tshipyard-compatibility-inputs/v1\nartifact\tinstalled\t%s\tx86_64\t%s\nend\t1\n' "$w/compat-input/program" "$w/compat-input" > "$w/compat-frame"
+rc=0
+MAVERICKS_DEVIATIONS_ROOT="$w/equiv-source" sh "$prefix/share/cmake/MavericksShipyard/scripts/assert_binary_compatible.sh" --subjects "$w/compat-frame" --observations "$w/compat-observations" > "$w/compat-out" 2> "$w/compat-error" || rc=$?
+[ "$rc" = 1 ] && [ -f "$w/compat-observations" ] || { cat "$w/compat-error";fail "installed native batch dependency closure ($rc)"; }
+awk -F '\t' '$1=="observation" && $2=="installed" && $3=="fail" {measured=1} END{exit !measured}' "$w/compat-observations" || fail 'installed native guard did not complete its actual invalid-artifact check'
+rm "$prefix/share/cmake/MavericksShipyard/components/drydock/version"
+rc=0
+MAVERICKS_DEVIATIONS_ROOT="$w/equiv-source" sh "$prefix/share/cmake/MavericksShipyard/scripts/assert_binary_compatible.sh" --subjects "$w/compat-frame" --observations "$w/missing-compat-pin" > "$w/compat-out" 2> "$w/compat-error" || rc=$?
+[ "$rc" = 4 ] && [ ! -e "$w/missing-compat-pin" ] || fail 'installed analyzer pin was not a runtime dependency'
 rm "$prefix/share/cmake/MavericksShipyard/scripts/policy/registry.tsv"
 rc=0; "$prefix/bin/shipyard-check" --list > /dev/null 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] || fail 'missing installed data must block, not fall back to source'

@@ -2,6 +2,8 @@
 # platform: host-agnostic
 #   usage: assert_binary_compatible.sh <binary>...
 #          assert_binary_compatible.sh --observations NEW_FILE BINARY
+#          assert_binary_compatible.sh --subjects FRAME [--observations NEW_FILE]
+#          Subject frames select per-artifact strict contexts; unused SDK/ObjC declarations fail after all checks.
 #          The optional single-artifact measurement records completion and actual deviation use;
 #          it preserves stdout and exits 0/1 for completed checks, 2 for output misuse, 4 if unmeasurable.
 #          10.9 userland compat guard for one or more shipped Mach-O binaries. Per binary:
@@ -98,6 +100,7 @@
 #           an assertion that the runtime guards the call with a NULL-check.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
+case "${1-}" in --subjects)exec sh "$SELF/lib/compatibility-batch.sh" "$@";;esac
 compat_observations=;compat_pending=
 if [ "${1-}" = --observations ];then
  [ $# = 3 ] || { echo 'compat guard: --observations needs a new file and exactly one binary' >&2;exit 2; }
