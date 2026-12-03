@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
+for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
@@ -100,6 +100,17 @@ awk -F '\t' '$1=="observation" && $2=="installed" && $3=="fail" {measured=1} END
 rc=0
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/compatibility-result.sh" "$w/compat-frame" "$w/compat-facts" "$w/compat-observations" 1 || rc=$?
 [ "$rc" = 1 ] || fail 'installed strict batch result consumer dependency closure'
+mkdir "$w/volume-source"
+chmod 755 "$w/volume-source"
+printf 'installed volume\n' > "$w/volume-source/data"
+chmod 444 "$w/volume-source/data"
+SOURCE_DATE_EPOCH=1700000000 sh "$prefix/share/cmake/MavericksShipyard/scripts/build_component_pkg.sh" --root "$w/volume-source" --identifier dev.mavergreen.installed-fixture --version 1.0 --install-location /opt/installed-fixture --out "$w/installed-reader.pkg" > "$w/volume-build.log" 2>&1 || fail 'installed package writer fixture'
+sh "$prefix/share/cmake/MavericksShipyard/scripts/pkg_read.sh" volume "$w/installed-reader.pkg" "$w/installed-volume" > "$w/volume-out" 2> "$w/volume-error" || { cat "$w/volume-error";fail 'installed volume reader dependency closure'; }
+cmp -s "$w/volume-source/data" "$w/installed-volume/opt/installed-fixture/data" && [ "$(mode "$w/installed-volume/opt/installed-fixture/data")" = -r--r--r-- ] || fail 'installed volume bytes or mode'
+rm "$prefix/share/cmake/MavericksShipyard/scripts/lib/pkg-volume-namespace.awk"
+rc=0
+sh "$prefix/share/cmake/MavericksShipyard/scripts/pkg_read.sh" volume "$w/installed-reader.pkg" "$w/missing-volume-reader" > "$w/volume-out" 2> "$w/volume-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/missing-volume-reader" ] || fail "missing installed volume reader returned $rc expected 2"
 rm "$prefix/share/cmake/MavericksShipyard/components/drydock/version"
 rc=0
 MAVERICKS_DEVIATIONS_ROOT="$w/equiv-source" sh "$prefix/share/cmake/MavericksShipyard/scripts/assert_binary_compatible.sh" --subjects "$w/compat-frame" --observations "$w/missing-compat-pin" > "$w/compat-out" 2> "$w/compat-error" || rc=$?

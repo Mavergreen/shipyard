@@ -631,6 +631,15 @@ It refuses existing outputs, missing or ambiguous manifests and payload links.
 The exported XML can be supplied to standalone validation's `--plist` argument
 without reconstructing array values.
 
+`pkg_read.sh volume PKG NEW_DIR` exports every registered component payload into
+one installed-volume tree, applying the existing install-location parser. It
+preserves ordinary file/directory modes and leaf symlink targets, including paths
+with spaces. Conflicting ownership, unsafe or ambiguous names, unsupported modes
+and unresolved entity-looking install paths block. The reader freezes inputs,
+checks native gzip/cpio completion, and publishes the destination only after
+complete membership/type/mode/link and input validation. Existing destinations
+are refused. Neither payload programs nor installer scripts are run.
+
 `check-standalone-archive.sh --extract-out NEW_DIR ARCHIVE` exposes the validated
 archive top directory for later static comparisons. It validates one private
 archive snapshot and publishes the directory after all checks succeed, preserving

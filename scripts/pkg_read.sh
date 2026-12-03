@@ -5,6 +5,7 @@
 #          pkg_read.sh list PKG COMPONENT_ID
 #          pkg_read.sh plist PKG KEY...
 #          pkg_read.sh manifest PKG NEW_FILE
+#          pkg_read.sh volume PKG NEW_DIR
 #          pkg_read.sh facts PKG
 #          Reads a family .pkg, a product archive or a flat component, the same way on Linux, a modern
 #          Mac and 10.9, with no pkgutil, lsbom or PlistBuddy. Every PKG may instead be a directory that
@@ -37,7 +38,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 SELF="$(cd "$(dirname "$0")" && pwd)"
 usage() {
-  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | manifest PKG NEW_FILE | facts PKG" >&2
+  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | manifest PKG NEW_FILE | volume PKG NEW_DIR | facts PKG" >&2
   exit 2
 }
 die() { echo "pkg_read: $*" >&2; exit 1; }
@@ -48,12 +49,12 @@ case "$cmd" in
   payload) [ $# -ge 2 ] || usage ;;
   list) [ $# -eq 1 ] || usage ;;
   plist) [ $# -ge 1 ] || usage ;;
-  manifest) [ $# = 1 ] || usage ;;
+  manifest|volume) [ $# = 1 ] || usage ;;
   facts) [ $# -eq 0 ] || usage ;;
   *) usage ;;
 esac
 case "$cmd" in
-  payload|list|plist|manifest)
+  payload|list|plist|manifest|volume)
     for tool in gzip cpio; do
       command -v "$tool" > /dev/null 2>&1 || { echo "pkg_read: needs $tool to read a Payload; install the $tool package" >&2; exit 2; }
     done ;;
@@ -61,6 +62,7 @@ esac
 [ -e "$PKG" ] || die "no pkg $PKG"
 _tmp="${TMPDIR:-/tmp}"
 T="$(mktemp -d "${_tmp%/}/pkg_read.XXXXXX")" || die "cannot make a temporary directory"
+volume_links=
 manifest_pending=
 trap 'rc=$?;rm -rf "$T";[ -z "$manifest_pending" ] || rm -f "$manifest_pending";exit "$rc"' EXIT
 trap 'exit 130' INT
@@ -135,13 +137,17 @@ cpio_from() {
 }
 list_component() {
   cpio_from "$1" -itvn --quiet > "$T/tv"
-  awk '
+  awk -v links="$volume_links" '
     BEGIN { split("- d l p c b s", t, " "); split("8 4 10 1 2 6 12", tv, " "); for (i in t) ty[t[i]] = tv[i] }
     {
       p = $1; name = $0
       sub(/^[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ /, "", name)
       c = substr(p, 1, 1)
-      if (c == "l") sub(/ -> .*$/, "", name)
+      if (c == "l") {
+        at=index(name," -> ")
+        if(links!="" && at)print substr(name,1,at-1) "\t" substr(name,at+4) > links
+        sub(/ -> .*$/, "", name)
+      }
       m = ty[c] * 4096
       for (i = 0; i < 3; i++) {
         r = substr(p, 2 + 3 * i, 1); w = substr(p, 3 + 3 * i, 1); x = substr(p, 4 + 3 * i, 1)
@@ -158,6 +164,13 @@ list_component() {
 }
 
 case "$cmd" in
+  volume)
+    for volume_dependency in lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk lib/tree-entries.sh policy/snapshot.sh policy/regular-output-tree.sh policy/format.sh;do
+      [ -f "$SELF/$volume_dependency" ] && [ -r "$SELF/$volume_dependency" ] && [ ! -L "$SELF/$volume_dependency" ] || { echo "pkg_read: volume needs reader data $volume_dependency" >&2;exit 2; }
+    done
+    . "$SELF/lib/pkg-volume.sh"
+    shipyard_pkg_volume "$1"
+    ;;
   expand)
     [ ! -e "$1" ] && [ ! -L "$1" ] || die "$1 already exists"
     [ -f "$PKG" ] || die "$PKG is not a pkg file"
