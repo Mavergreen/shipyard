@@ -14,7 +14,7 @@ while [ $# -gt 0 ];do
  shift 2
 done
 [ -d "$root" ] && [ -f "$snapshot" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
-printf '%s\n' "$product" | awk '/^[a-z][a-z0-9-]*$/ {ok=1} END{exit !ok}' || exit 2
+printf '%s\n' "$product" | awk '/^[a-z0-9][a-z0-9-]*$/ {ok=1} END{exit !ok}' || exit 2
 case "$event" in push|pull_request|workflow_dispatch|repository_dispatch|schedule);;*)exit 2;;esac
 case "$local_release" in true|false);;*)exit 2;;esac
 root=$(CDPATH='' cd "$root" && pwd -P)

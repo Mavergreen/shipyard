@@ -14,7 +14,7 @@ LC_ALL=C awk -F '\t' '
   if($1=="identity") {
    if(NF!=3 || ids[$2]++)bad=1;v[$2]=$3
    if($2~/^(source-snapshot-sha256|context-sha256|version-facts-sha256|helper-tree-sha256|policy-code-sha256)$/) {if(!hash($3))bad=1}
-   else if($2=="product") {if($3!~/^[a-z][a-z0-9-]*$/)bad=1}
+   else if($2=="product") {if($3!~/^[a-z0-9][a-z0-9-]*$/)bad=1}
    else if($2=="repository") {if($3!~/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)bad=1}
    else if($2=="model") {if($3!~/^(auto-cut|deliberate)$/)bad=1}
    else if($2=="state") {s=$3;sub(/^v1:sha256:/,"",s);if(s==$3 || !hash(s))bad=1}
