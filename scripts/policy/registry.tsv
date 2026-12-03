@@ -165,7 +165,7 @@ no-clt-native	operation	declared	-	typed	scoped	no-clt-native.md	planned	check	o
 no-cmake-user-registry	checkout	declared	-	typed	scoped	no-cmake-user-registry.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 no-python-native	operation	declared	-	typed	scoped	no-python-native.md	planned	check	operation	legacy-home=scripts/check-shell-portability.sh	pending
 no-queue-citations	checkout	declared	-	typed	scoped	no-queue-citations.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-no-tag-trigger	checkout	declared	-	typed	scoped	no-tag-trigger.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+no-tag-trigger	checkout	workflow-source	rules/workflow.sh	path	none	no-tag-trigger.md	implemented	check	checkout	native-workflow-reader	tests/policy-no-tag-trigger-test.sh
 no-vendored-shipyard	checkout	declared	-	typed	scoped	no-vendored-shipyard.md	planned	check	checkout	legacy-home=scripts/policy/workflow/model.sh	pending
 nonshipping-no-publish	operation	declared	-	typed	scoped	nonshipping-no-publish.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
 notes-baseline	operation	declared	-	typed	scoped	notes-baseline.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending

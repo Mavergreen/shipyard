@@ -15,28 +15,28 @@ run() {
  sh "$here/scripts/policy/format.sh" validate "$w/out"
 }
 run 0 no-workflows not-applicable
-printf 'on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps: [{run: echo test}]\n' > "$r/.github/workflows/CI.yml"
+printf 'on: {push: {branches: [main]}}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps: [{run: echo test}]\n' > "$r/.github/workflows/CI.yml"
 git -C "$r" add .github
 run 0 tracked-valid pass
 cp "$r/.github/workflows/CI.yml" "$w/valid"
-printf 'on: push\non: pull_request\njobs: {}\n' > "$r/.github/workflows/CI.yml"
+printf 'on: {push: {branches: [main]}}\non: pull_request\njobs: {}\n' > "$r/.github/workflows/CI.yml"
 run 2 duplicate-top-level blocked
-printf 'on: push\njobs:\n  build:\n    env: {KEY: one, KEY: two}\n' > "$r/.github/workflows/CI.yml"
+printf 'on: {push: {branches: [main]}}\njobs:\n  build:\n    env: {KEY: one, KEY: two}\n' > "$r/.github/workflows/CI.yml"
 run 2 duplicate-flow-key blocked
 cp "$w/valid" "$r/.github/workflows/CI.yml"
-printf 'on: push\njobs:\n  build:\n    steps:\n      - run: |\n          on: first\n          on: second\n' > "$r/.github/workflows/candidate.yaml"
+printf 'on: {push: {branches: [main]}}\njobs:\n  build:\n    steps:\n      - run: |\n          on: first\n          on: second\n' > "$r/.github/workflows/candidate.yaml"
 run 0 candidate-block-scalar pass
 sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/candidate.snapshot"
 rc=0;sh "$here/scripts/policy/freeze-input.sh" "$r" "$w/candidate.snapshot" .github/workflows/candidate.yaml "$w/candidate-default" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/candidate-default" ] || { echo 'FAIL: untracked metadata became trusted by default';exit 1; }
 sh "$here/scripts/policy/freeze-input.sh" "$r" "$w/candidate.snapshot" .github/workflows/candidate.yaml "$w/candidate-explicit" --allow-candidate
-printf 'on: push\njobs: {}\njobs: {}\n' > "$r/.github/workflows/candidate.yaml"
+printf 'on: {push: {branches: [main]}}\njobs: {}\njobs: {}\n' > "$r/.github/workflows/candidate.yaml"
 run 2 candidate-duplicate blocked
 rm "$r/.github/workflows/candidate.yaml"
 printf 'on: &events [push]\njobs: {}\n' > "$r/.github/workflows/CI.yml"
 run 2 unsupported-anchor blocked
 cp "$w/valid" "$r/.github/workflows/CI.yml"
-printf 'on: push\non: pull_request\n' > "$r/not-a-workflow.txt"
+printf 'on: {push: {branches: [main]}}\non: pull_request\n' > "$r/not-a-workflow.txt"
 run 0 nonworkflow-ignored pass
 cp "$w/valid" "$r/.github/workflows/candidate %25.yaml"
 run 0 encoded-candidate-path pass

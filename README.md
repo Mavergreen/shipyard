@@ -393,6 +393,7 @@ Run `shipyard-check --root .` after installing shipyard, or
 contract's migration state; `--explain RULE` reads its rationale. The current
 checkout slice checks ingredient presence, untracked and explicitly ignored VERSION,
 private local CMake preset overrides when shared presets are tracked,
+workflow push triggers that exclude tags,
 private working files, scoped compatibility decisions, canonical discovery copies,
 Renovate config locations/shared metadata, workflow syntax and release queue identity. Other contracts are explicitly
 deferred; continue running the existing family gate and test suites.

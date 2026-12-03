@@ -4,7 +4,7 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-case "${1:-}" in workflow-duplicate-keys|release-concurrency);;*)exit 2;;esac
+case "${1:-}" in workflow-duplicate-keys|release-concurrency|no-tag-trigger);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=;kind=
 while [ $# -gt 0 ];do
@@ -19,7 +19,7 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/workflow-syntax.XXXXXX");trap 'rm -rf "$w"' EXIT
 : > "$w/results"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode;}
 result() { printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$2" "$(field "$3")" "$(field "$4")" >> "$w/results";}
-awk -F '\t' -v id="$id" '$1=="subject" && $2~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/ && (id=="workflow-duplicate-keys" || $2~/^[.]github\/workflows\/release[.]ya?ml$/) {print $2 "\t" $3}' "$snapshot" > "$w/subjects"
+awk -F '\t' -v id="$id" '$1=="subject" && $2~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/ && (id!="release-concurrency" || $2~/^[.]github\/workflows\/release[.]ya?ml$/) {print $2 "\t" $3}' "$snapshot" > "$w/subjects"
 n=0;tab=$(printf '\t')
 while IFS="$tab" read -r path type;do
  n=$((n+1))
@@ -32,6 +32,18 @@ while IFS="$tab" read -r path type;do
  if sh "$SELF/workflow/model.sh" read "$w/source" --out "$w/model" > "$w/out" 2> "$w/error" && sh "$SELF/structured/bind-source.sh" "$w/model" "$w/source" yaml 2>> "$w/error";then
   if [ "$id" = workflow-duplicate-keys ];then
    result pass "$path" 'strict native YAML parse rejects duplicate keys' '-'
+  elif [ "$id" = no-tag-trigger ];then
+   tag_rc=0
+   awk -f "$SELF/workflow/no-tag-trigger.awk" "$w/model" > "$w/tag-result" 2> "$w/error" || tag_rc=$?
+   if ! awk 'NF{n++} END{exit NR!=1 || n!=1}' "$w/tag-result" || [ ! -s "$w/tag-result" ];then
+    result blocked "$path" 'native tag-trigger inspection did not complete' 'restore the complete native trigger predicate'
+   else
+    case "$tag_rc" in
+     0) result pass "$path" "$(cat "$w/tag-result")" '-' ;;
+     1) result fail "$path" "$(cat "$w/tag-result")" 'use branch-only push or dispatch; remove tags and tags-ignore' ;;
+     *) result blocked "$path" "$(cat "$w/tag-result")" 'restore a supported explicit event/filter structure' ;;
+    esac
+   fi
   else
    query_rc=0
    if sh "$SELF/workflow/model.sh" concurrency --catalog --model "$w/model" --out "$w/catalog" > "$w/out" 2> "$w/error";then

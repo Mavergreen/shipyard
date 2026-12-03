@@ -9,7 +9,10 @@ policy_fixture "$w/product";r=$w/product
 checker=$here/scripts/policy-check.sh
 mkdir -p "$r/.github/workflows"
 cat > "$w/original" <<'WORKFLOW'
-on: [push, pull_request, workflow_dispatch]
+on:
+  push: {branches: [main]}
+  pull_request:
+  workflow_dispatch:
 concurrency:
   group: release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
