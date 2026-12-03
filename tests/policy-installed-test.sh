@@ -25,6 +25,10 @@ cmp -s "$root/components/drydock/version" "$prefix/share/cmake/MavericksShipyard
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
 grep -q 'version-untracked.*implemented' "$w/list" || fail 'implemented rule not shipped'
 policy_fixture "$w/product"
+git -C "$w/product" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture
+installed_head=$(git -C "$w/product" rev-parse HEAD)
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/git-read.sh" "$w/product" ancestor "$installed_head" "$installed_head" > "$w/installed-ancestry" 2> "$w/installed-ancestry-error" || fail 'installed offline ancestry reader'
+[ ! -s "$w/installed-ancestry" ] || fail 'installed ancestry reader changed stdout contract'
 printf '{}\n' > "$w/product/CMakePresets.json";git -C "$w/product" add CMakePresets.json
 rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-user-presets-fail" || rc=$?
 [ "$rc" = 1 ] || fail 'installed checker accepted unprotected local presets'
