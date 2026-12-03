@@ -16,7 +16,7 @@ awk -F '\t' '$1=="artifact" {
  if($3!~/^(program|package|standalone|feed|notes|build-info|data)$/)bad=1
  if($3~/^(program|package|standalone)$/){if($5!~/^(x86_64|arm64|universal)$/)bad=1;n++}
  print $2 "\t" $3 "\t" $4 "\t" $5
-} END{exit bad || !n ? 2 : 0}' "$inventory" > "$out/assets" || exit 2
+} END{if(!bad && !n)print "compatibility-members: no program or container compatibility subjects were declared" > "/dev/stderr";exit bad || !n ? 2 : 0}' "$inventory" > "$out/assets" || exit 2
 : > "$out/programs.tsv";: > "$out/trees.tsv";: > "$out/actual-facts"
 while IFS="$tab" read -r role kind asset target;do
  prefix=;root_kind=tree
@@ -62,4 +62,5 @@ done < "$out/assets"
 awk '$1=="macho" {print}' "$facts" | LC_ALL=C sort > "$out/expected-facts"
 LC_ALL=C sort "$out/actual-facts" > "$out/sorted-facts"
 cmp -s "$out/expected-facts" "$out/sorted-facts" || { echo 'compatibility-members: complete native inventory differs from conformance' >&2;exit 2; }
+[ -s "$out/programs.tsv" ] || { echo 'compatibility-members: no native compatibility subjects were discovered' >&2;exit 2; }
 awk -F '\t' 'NF!=8 || seen[$1]++ {bad=1} END{exit bad || !NR ? 2 : 0}' "$out/programs.tsv" || exit 2
