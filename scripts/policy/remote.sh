@@ -8,7 +8,7 @@ SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 verb=$1;shift
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-remote.XXXXXX");trap 'rm -rf "$w"' EXIT
 version=$(sh "$SELF/code-digest.sh") || exit 2
-case "$verb" in release-plan)
+case "$verb" in lifecycle-plan)sh "$SELF/lifecycle-plan.sh" "$@";exit $?;;release-plan)
  [ $# = 2 ] && [ "$1" = --root ] || exit 2
  cat > "$w/context"
  sh "$SELF/../release-plan.sh" --root "$2" --context "$w/context" --out "$w/release-plan" || exit 2
@@ -26,7 +26,7 @@ cmp -s "$w/input" "$w/clean" || exit 2
 awk -v version="$version" -f "$SELF/remote-input.awk" "$w/input" || exit 2
 printf 'schema\tshipyard-remote/v1\n' > "$w/report"
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" {if($2=="kind")$3="evaluation";print}' "$w/input" >> "$w/report"
-# A non-whitespace separator preserves empty fields. It cannot occur in a validated frame.
+# spec: tests/policy-remote-test.sh -- A non-whitespace separator preserves empty fields. It cannot occur in a validated frame.
 sep=$(printf '\037')
 awk -F '\t' 'BEGIN{OFS=sprintf("%c",31)} $1=="desired" {print $2,$3,$4,$5,$6,$7}' "$w/input" > "$w/requirements"
 pass=0;fail=0;blocked=0;intents=0
@@ -45,7 +45,7 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
      else remedy=malformed-automerge-observation;fi
     else remedy=unsupported-automerge-requirement;fi;;
    github-secret-eligibility)
-    # Eligibility and runtime validity are distinct capabilities.
+    # spec: tests/policy-remote-test.sh -- Eligibility and runtime validity are distinct capabilities.
     if [ "$desired" != organization ];then remedy=unsupported-secret-scope
     elif [ "$status" = missing ];then verdict=fail;provider=interaction;operation=request-existing-signing-key;remedy=$operation
     else
@@ -89,8 +89,8 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
  printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$rule" "$verdict" "$subject" "$value" "$remedy" >> "$w/report"
  case "$verdict" in pass)pass=$((pass+1));;fail)fail=$((fail+1));;blocked)blocked=$((blocked+1));;esac
  if [ -n "$operation" ];then
-  # Reobservation changes sampling time without changing the resource facts.
-  # Bind rule/subject/principal/status/value/locator; freshness is checked separately.
+  # spec: tests/policy-remote-test.sh -- Reobservation changes sampling time without changing the resource facts.
+  # spec: tests/policy-remote-test.sh -- Bind rule/subject/principal/status/value/locator; freshness is checked separately.
   REMOTE_RULE=$rule REMOTE_SUBJECT=$subject awk -F '\t' 'BEGIN{OFS="\t"} $1=="observation" && $2==ENVIRON["REMOTE_RULE"] && $3==ENVIRON["REMOTE_SUBJECT"] {print $1,$2,$3,$4,$5,$6,$7}' "$w/input" > "$w/observation.identity" || exit 2
   shasum -a 256 < "$w/observation.identity" > "$w/hash";read -r observed rest < "$w/hash"
   printf 'intent\t%s\t%s\t%s\t%s\t%s\t%s\tpolicy\n' "$rule" "$subject" "$provider" "$operation" "$desired" "$observed" >> "$w/report"

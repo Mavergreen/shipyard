@@ -71,11 +71,15 @@ while IFS="$tab" read -r tag a b c d e f;do
     result open-work-inspected blocked "$d" "open $tag by $b: $title" 'present relevance and any proposed reply to the maintainer; do not post automatically'
     items=$((items+1))
    fi;;
-  run)
+  run|run-head)
    if [ "$b" != completed ];then
     url=https://github.com/$repository/actions/runs/$a
-    [ "$d" != refs/heads/main ] || active=$((active+1))
-    result lifecycle-active-run pass "$url" "active run observed on $d: $b ($c); this observation does not classify publication behavior" '-'
+    case "$tag:$d" in run:refs/heads/main|run-head:main)active=$((active+1));;esac
+    if [ "$tag" = run-head ];then
+     branch=$(printf '%s' "$d" | sh "$P/format.sh" decode)
+     context="API head_branch=$branch"
+    else context="ref=$d";fi
+    result lifecycle-active-run pass "$url" "active run metadata: $context; $b ($c); publication context is unverified" '-'
     if [ "$operation" = release ] || { [ "$ref" = refs/heads/main ] && [ -s "$w/workflow-changes" ]; };then
      result workflow-no-inflight-change blocked "$url" 'active run publication behavior requires its source-bound workflow classification' 'wait for completion or supply the verified publishing-role observation through Fleet'
     fi
@@ -89,7 +93,7 @@ if [ "$items" = 0 ];then
  else result open-work-inspected blocked "$repository" 'open work could not be completely enumerated' 'obtain complete issue and pull-request observations before review';fi
 fi
 if [ "$(coverage runs)" = complete ];then
- result run-queue-inspected pass "$repository" "complete input contains $active active main runs; inspect the enumerated run contexts before approving an operation" '-'
+ result run-queue-inspected pass "$repository" "complete input contains $active active main-associated runs; inspect the enumerated run contexts before approving an operation" '-'
 else result run-queue-inspected blocked "$repository" 'run queue could not be completely enumerated' 'obtain a complete current run observation';fi
 sh "$P/snapshot.sh" --root "$root" --out "$w/after" || exit 2
 cmp -s "$w/source" "$w/after" || fail 'source changed during preflight'
