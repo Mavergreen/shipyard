@@ -45,7 +45,7 @@ declare_prefix() {
     "artifact_role" : "shipping",
     "minimum_macos" : "10.9",
     "sdk_settings_sha256" : "$(sha "$SDK/SDKSettings.plist")",
-    "compiler_identity" : "$(/usr/bin/clang --version 2>&1 | head -1)",
+    "compiler_identity" : "${FIXTURE_COMPILER_IDENTITY:-$(/usr/bin/clang --version 2>&1 | head -1)}",
     "source_inputs_receipt" : "$(sed 's/$/\\n/' "$2" | tr -d '\n')",
     "source_inputs_sha256" : "$(sha "$2")"
   }
