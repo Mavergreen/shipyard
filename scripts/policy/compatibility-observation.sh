@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: tests/policy-compatibility-artifact-test.sh -- raw-program compatibility observations require fresh full conformance, actual native strict results and source/artifact/reader/analyzer/reference bindings; packed images need their own adapter.
+# spec: tests/policy-compatibility-artifact-test.sh -- compatibility observations require fresh full conformance, complete native member discovery, actual strict results and source/artifact/reader/analyzer/reference bindings.
 set -eu
 case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
 SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
@@ -48,7 +48,6 @@ sh "$SELF/regular-output-tree.sh" "$prerequisite" || exit 2
 sh "$SELF/snapshot.sh" --tree --root "$prerequisite" --out "$w/prerequisite.tsv" || exit 2
 sh "$SELF/artifact-observation.sh" verify --root "$root" --plan "$w/plan.tsv" --dist "$dist" --evidence "$prerequisite" --out "$w/conformance.tsv" || fail 'fresh passing artifact conformance is required'
 cp "$prerequisite/inventory.tsv" "$w/inventory.tsv"
-awk -F '\t' '$1=="artifact" {if($3~/^(package|standalone)$/)bad=1;if($3=="program") {if($5!~/^(x86_64|arm64|universal)$/)bad=1;n++}} END{exit bad || !n ? 2 : 0}' "$w/inventory.tsv" || fail 'raw programs require known targets and packed-image adapters are not implemented'
 mkdir "$w/dist";cp -pR "$dist/." "$w/dist/" || exit 2
 sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan.tsv" --dist "$w/dist" --expected "$w/inventory.tsv" --out "$w/frozen-inventory" || fail 'distribution changed while freezing inputs'
 host_home=${HOME:-$w/home}
@@ -79,6 +78,10 @@ analyzer_context() {
  cp "$scripts/../components/drydock/version" "$context_dir/pin" || return 2
  printf '%s' "$references" | sh "$SELF/format.sh" encode > "$context_dir/reference-path" || return 2
 }
+native "$SELF/compatibility-members.sh" "$w/inventory.tsv" "$prerequisite/facts.txt" "$w/dist" "$root" "$w/members" || exit "$?"
+cp "$w/members/programs.tsv" "$w/programs.tsv";cp "$w/members/trees.tsv" "$w/trees.tsv"
+observation_kind=raw-program
+if awk -F '\t' '$3~/^(package|standalone)$/ {found=1} END{exit !found}' "$w/programs.tsv";then observation_kind=packed-program;fi
 analyzer_context "$w/context" || exit "$?"
 cp "$w/context/readers/profile.tsv" "$w/analyzer-readers.tsv"
 for file in analyzer.tsv references.tsv pin reference-path;do cp "$w/context/$file" "$w/$file";done
@@ -88,16 +91,16 @@ source_facts() {
  printf '%s\n' "$declarations" | shipyard_deviation_facts > "$1"
 }
 source_facts "$w/declarations.tsv" || exit 2
-awk -F '\t' '$1=="artifact" && $3=="program" {print $2 "\t" $4 "\t" $5}' "$w/inventory.tsv" > "$w/programs"
 : > "$w/required-source"
 tab=$(printf '\t')
-while IFS="$tab" read -r role asset target;do
- shipyard_deviation_reasons "$w/declarations.tsv" objc-api "$asset" > "$w/exception-locators"
+while IFS="$tab" read -r id role kind asset encoded_member target root_kind member_digest;do
+ member=$(printf '%s' "$encoded_member" | sh "$SELF/format.sh" decode) || exit 2
+ shipyard_deviation_reasons "$w/declarations.tsv" objc-api "$member" > "$w/exception-locators"
  while IFS= read -r reason;do
   locator=${reason%% *};exception_path=${locator#evidence=};exception_path=${exception_path%#*}
   printf '%s\n' "$exception_path" >> "$w/required-source"
  done < "$w/exception-locators"
-done < "$w/programs"
+done < "$w/programs.tsv"
 source_context() {
  set -- --root "$root" --out "$1"
  while IFS= read -r required;do set -- "$@" --require "$required";done < "$w/required-source"
@@ -108,16 +111,19 @@ source_context "$w/source.tsv" || exit 2
 tab=$(printf '\t')
 printf 'schema\tshipyard-compatibility-inputs/v1\n' > "$w/subjects.tsv"
 subjects=0
-while IFS="$tab" read -r role asset target;do
+while IFS="$tab" read -r id role kind asset encoded_member target root_kind member_digest;do
+ member=$(printf '%s' "$encoded_member" | sh "$SELF/format.sh" decode) || exit 2
+ case "$kind" in program)member_root=$w/dist;;*)member_root=$w/members/roots/$role;;esac
  case "$target" in universal)archs='arm64 x86_64';;*)archs=$target;;esac
- printf 'artifact\t%s\t' "$role" >> "$w/subjects.tsv"
- printf '%s' "$w/dist/$asset" | sh "$SELF/format.sh" encode >> "$w/subjects.tsv";printf '\t%s\t' "$archs" >> "$w/subjects.tsv"
- printf '%s' "$w/dist" | sh "$SELF/format.sh" encode >> "$w/subjects.tsv";printf '\ncontext\t%s\treferences\t' "$role" >> "$w/subjects.tsv"
+ printf 'artifact\t%s\t' "$id" >> "$w/subjects.tsv"
+ printf '%s' "$member_root/$member" | sh "$SELF/format.sh" encode >> "$w/subjects.tsv";printf '\t%s\t' "$archs" >> "$w/subjects.tsv"
+ printf '%s' "$member_root" | sh "$SELF/format.sh" encode >> "$w/subjects.tsv";printf '\ncontext\t%s\treferences\t' "$id" >> "$w/subjects.tsv"
  printf '%s' "$references" | sh "$SELF/format.sh" encode >> "$w/subjects.tsv";printf '\n' >> "$w/subjects.tsv"
  subjects=$((subjects+2))
-done < "$w/programs"
+ if [ "$root_kind" = volume ];then printf 'context\t%s\troot-kind\tvolume\n' "$id" >> "$w/subjects.tsv";subjects=$((subjects+1));fi
+done < "$w/programs.tsv"
 printf 'end\t%s\n' "$subjects" >> "$w/subjects.tsv"
-files='source.tsv plan.tsv inventory.tsv prerequisite.tsv conformance.tsv declarations.tsv analyzer-readers.tsv analyzer.tsv references.tsv pin reference-path'
+files='programs.tsv trees.tsv source.tsv plan.tsv inventory.tsv prerequisite.tsv conformance.tsv declarations.tsv analyzer-readers.tsv analyzer.tsv references.tsv pin reference-path'
 if [ "$mode" = produce ];then
  mkdir -m 700 "$evidence"
  for file in $files subjects.tsv;do cp "$w/$file" "$evidence/$file";done
@@ -147,6 +153,12 @@ if [ "$mode" = verify ];then
   case "$source" in "$evidence/native.tsv")cp "$w/normalized" "$w/original-normalized";;*)cmp -s "$w/original-normalized" "$w/normalized" || fail 'fresh strict observations differ';;esac
  done
 fi
+: > "$w/trees-after.tsv"
+while IFS="$tab" read -r role tree_digest;do
+ sh "$SELF/snapshot.sh" --tree --root "$w/members/roots/$role" --out "$w/$role-after.tree" || exit 2
+ printf '%s\t%s\n' "$role" "$(sha "$w/$role-after.tree")" >> "$w/trees-after.tsv"
+done < "$w/trees.tsv"
+cmp -s "$w/trees.tsv" "$w/trees-after.tsv" || fail 'extracted members changed during analysis'
 for selection in original frozen;do
  case "$selection" in original)current_dist=$dist;;*)current_dist=$w/dist;;esac
  sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan.tsv" --dist "$current_dist" --expected "$w/inventory.tsv" --out "$w/$selection-after" || exit 2
@@ -161,12 +173,12 @@ source_context "$w/source-after" || exit 2
 cmp -s "$w/source.tsv" "$w/source-after" || fail 'source context changed during analysis'
 source_facts "$w/declarations-after" || exit 2
 cmp -s "$w/declarations.tsv" "$w/declarations-after" || fail 'source declarations changed during analysis'
-printf 'schema\tshipyard-policy/v1\nidentity\tscope\traw-program-compatibility-observation\nidentity\texecution-authority\tnone\nidentity\tproducer-status\t%s\n' "$producer_status" > "$w/report"
+printf 'schema\tshipyard-policy/v1\nidentity\tscope\t%s-compatibility-observation\nidentity\texecution-authority\tnone\nidentity\tproducer-status\t%s\n' "$observation_kind" "$producer_status" > "$w/report"
 for file in $files subjects.tsv readers.tsv native.tsv stdout.log stderr.log;do
  printf 'identity\t%s-sha256\t%s\n' "$file" "$(sha "$evidence/$file")" >> "$w/report"
 done
 verdict=pass;[ "$producer_status" = 0 ] || verdict=fail
-printf 'result\traw-program-compatibility\t%s\tcomplete-source-programs\tnative-strict-analysis\t\n' "$verdict" >> "$w/report"
+printf 'result\t%s-compatibility\t%s\tcomplete-source-programs\tnative-strict-analysis\t\n' "$observation_kind" "$verdict" >> "$w/report"
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/report")" >> "$w/report"
 sh "$SELF/format.sh" validate "$w/report" || exit 2
 if [ "$mode" = produce ];then cp "$w/report" "$evidence/observation.tsv";else

@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in shipyard-scaffold.sh policy/scaffold-facts.awk policy/rules/layout.sh check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
+for path in shipyard-scaffold.sh policy/scaffold-facts.awk policy/rules/layout.sh check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/compatibility-members.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
@@ -199,6 +199,19 @@ awk -F '\t' '$1=="observation" && $2=="installed" && $3=="fail" {measured=1} END
 rc=0
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/compatibility-result.sh" "$w/compat-frame" "$w/compat-facts" "$w/compat-observations" 1 || rc=$?
 [ "$rc" = 1 ] || fail 'installed strict batch result consumer dependency closure'
+# spec: scripts/policy/compatibility-members.sh -- installed complete discovery uses the installed slice reader and codec on an actual linked image.
+cl=$(sh "$root/scripts/fetch_clang22.sh" "$root/components/clang22")
+printf 'int main(void){return 99;}\n' > "$w/installed-member.c"
+"$cl/bin/clang" --no-default-config -w -nostdlib -fuse-ld=lld --ld-path="$cl/bin/ld64.lld" -target x86_64-apple-macos10.9 -Wl,-e,_main -Wl,-platform_version,macos,10.9,10.9 "$w/installed-member.c" -o "$w/compat-input/program"
+LIPO=$cl/bin/llvm-lipo;OTOOL=$cl/bin/llvm-otool;export LIPO OTOOL
+sh "$prefix/share/cmake/MavericksShipyard/scripts/macho-slices.sh" --require-readable "$w/compat-input/program" > "$w/installed-member.slices" || fail 'installed complete slice reader'
+shasum -a 256 < "$w/compat-input/program" > "$w/member-hash";read -r member_sha rest < "$w/member-hash"
+printf 'artifact\tinstalled\tprogram\tprogram\tx86_64\n' > "$w/member-inventory"
+while read -r member_arch member_type member_min member_sdk;do
+ printf 'macho program program %s %s %s %s %s\n' "$member_arch" "$member_type" "$member_min" "$member_sdk" "$member_sha"
+done < "$w/installed-member.slices" > "$w/member-facts"
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/compatibility-members.sh" "$w/member-inventory" "$w/member-facts" "$w/compat-input" "$w/equiv-source" "$w/installed-members" > "$w/member-out" 2> "$w/member-error" || { cat "$w/member-error";fail 'installed member discovery dependency closure'; }
+awk -F '\t' 'NF==8 && $1=="installed" && $5=="program" {n++} END{exit n!=1}' "$w/installed-members/programs.tsv" || fail 'installed member discovery did not measure the program'
 mkdir "$w/volume-source"
 chmod 755 "$w/volume-source"
 printf 'installed volume\n' > "$w/volume-source/data"

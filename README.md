@@ -681,7 +681,7 @@ inventory; inspection does not execute them. The fact producer's optional
 Unmeasurable subjects block, including kinds the existing fact producer cannot
 inspect. Output files/directories must be new and outside the product source.
 
-Raw-program compatibility can be produced and freshly verified after passing
+Native-program compatibility can be produced and freshly verified after passing
 artifact conformance:
 
 ```sh
@@ -692,16 +692,20 @@ sh "$SHIPYARD/scripts/policy/compatibility-observation.sh" verify --root . --pla
   --out "$NEW_COMPATIBILITY_REPORT"
 ```
 
-This observer derives every raw program and its expected architectures from the
-source inventory, freezes the complete distribution, runs the real strict native
-batch, and binds source, conformance, reader invocations, pinned analyzer and
-reference bytes before and after analysis. Referenced exception files must belong
+This observer derives raw programs and package/archive contents from the source
+inventory, freezes the complete distribution, expands packages with the shared
+volume reader and archives with validated extraction, and independently reconciles
+every native slice against conformance. It runs the complete strict native batch
+and binds source, conformance, reader invocations, pinned analyzer and reference
+bytes before and after analysis. Referenced exception files must belong
 to the source snapshot. Verification replays analysis with freshly prepared paths;
 it never executes paths loaded from saved evidence. Complete incompatibility
 returns 1; native inability to measure returns 4 without a complete report.
-Package/archive images, provider/build context inputs and a zero-program selection
-require further adapters and currently block this operation. Unframed ambient
-context overrides are rejected. The report identifies its raw-program scope.
+Expected architectures come from the declared parent artifact. Extracted bytes,
+modes and the stable member map are bound and rechecked. Provider/build context
+inputs and a zero-program selection require further adapters and currently block
+this operation. Unframed ambient context overrides are rejected. The report
+identifies its raw-program or packed-program scope.
 
 These local measurements carry `execution-authority=none`. Complete public
 `shipyard-check --dist/--runtime` enforcement and publisher adoption remain under
