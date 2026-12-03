@@ -43,6 +43,29 @@ rc=0
 printf 'context-before\n' > "$w/tools/kernel"
 sh "$here/scripts/test-evidence.sh" verify --root "$r" --plan "$w/plan" --evidence "$w/evidence" --dist "$w/dist" --out "$w/restored"
 awk -F '\t' '$1=="identity" && $2=="runtime-kernel" && $3=="context-before" {ok=1} END {exit !ok}' "$w/restored" || { echo 'FAIL: verified report omits measured kernel';exit 1; }
+# Simulate a host update while the verifier classifies an actual observation log.
+# The wrapper delegates all parsing to the real awk and changes only host context.
+real_awk=$(command -v awk)
+printf '%s\n' "$real_awk" > "$w/tools/awk-path"
+cat > "$w/tools/awk" <<'CLASSIFIER'
+#!/bin/sh
+case "$0" in */*)d=${0%/*};;*)exit 2;;esac
+IFS= read -r program < "$d/awk-path"
+rc=0
+"$program" "$@" || rc=$?
+if [ "${1-}" = -v ] && [ "${2-}" = t=tests/observe.sh ] && [ -f "$d/update-during-verification" ];then
+ printf 'context-after\n' > "$d/kernel"
+ rm "$d/update-during-verification"
+fi
+exit "$rc"
+CLASSIFIER
+chmod 755 "$w/tools/awk"
+: > "$w/tools/update-during-verification"
+rc=0
+sh "$here/scripts/test-evidence.sh" verify --root "$r" --plan "$w/plan" --evidence "$w/evidence" --dist "$w/dist" --out "$w/updated-during-verification" > "$w/out" 2> "$w/error" || rc=$?
+[ "$(cat "$w/tools/kernel")" = context-after ] || { echo 'FAIL: verifier host update was not exercised';exit 1; }
+[ "$rc" = 2 ] && [ ! -e "$w/updated-during-verification" ] || { echo "FAIL: host update during verification published report ($rc)";exit 1; }
+printf 'context-before\n' > "$w/tools/kernel"
 # A host change while an actual selected subject runs must prevent a final receipt.
 cat > "$r/tests/observe.sh" <<'SUBJECT'
 #!/bin/sh
