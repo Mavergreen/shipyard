@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/regular-output-tree.sh;do
+for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
@@ -84,6 +84,9 @@ printf 'installed comparison bytes\n' > "$w/equiv-a/value"
 cp "$w/equiv-a/value" "$w/equiv-b/value"
 sh "$prefix/share/cmake/MavericksShipyard/scripts/build-equivalence.sh" --repo "$w/equiv-source" "$w/equiv-a" "$w/equiv-b" > "$w/equivalence" 2> "$w/equivalence-error" || fail 'installed equivalence runtime dependency closure'
 [ ! -s "$w/equivalence" ] || fail 'installed equivalent trees differ'
+printf 'schema\tshipyard-equivalence-inputs/v1\npair\tinstalled\t%s\t%s\nend\t1\n' "$w/equiv-a" "$w/equiv-b" > "$w/equivalence-pairs"
+sh "$prefix/share/cmake/MavericksShipyard/scripts/build-equivalence.sh" --repo "$w/equiv-source" --pairs "$w/equivalence-pairs" --observations "$w/equivalence-observations" > "$w/equivalence" 2> "$w/equivalence-error" || fail 'installed batch measurement'
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/equivalence-result.sh" "$w/equivalence-pairs" "$w/equivalence-observations" 0 || fail 'installed equivalence consumer dependency closure'
 rm "$prefix/share/cmake/MavericksShipyard/scripts/policy/registry.tsv"
 rc=0; "$prefix/bin/shipyard-check" --list > /dev/null 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] || fail 'missing installed data must block, not fall back to source'
