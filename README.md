@@ -703,7 +703,9 @@ bytes before and after analysis. Referenced exception files must belong
 to the source snapshot. Verification replays analysis with freshly prepared paths;
 it never executes paths loaded from saved evidence. Complete incompatibility
 returns 1; native inability to measure returns 4 without a complete report.
-Expected architectures come from the declared parent artifact. Extracted bytes,
+Every outer artifact is inspected too; a native image declared as data or another
+nonprogram role blocks rather than disappearing from the subject set. Expected
+architectures come from the declared parent artifact. Extracted bytes,
 modes and the stable member map are bound and rechecked. Provider/build context
 inputs and a zero-program selection require further adapters and currently block
 this operation. Unframed ambient context overrides are rejected. The report
