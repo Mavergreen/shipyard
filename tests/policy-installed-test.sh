@@ -17,9 +17,29 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in shipyard-scaffold.sh policy/scaffold-facts.awk policy/rules/layout.sh check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/compatibility-members.sh policy/regular-output-tree.sh;do
+for path in product-name.sh lib/product-registry.awk policy/registry-observation.awk policy/rules/product-registry.sh shipyard-scaffold.sh policy/scaffold-facts.awk policy/rules/layout.sh check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/compatibility-members.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
+# spec: scripts/product-name.sh -- installed observations use the one row validator and completed-frame consumer, without requiring product code.
+printf 'installed dev.mavergreen.installed installed\n' > "$w/registry-names"
+printf '# none\n' > "$w/registry-retiring"
+MAVERGREEN_PRODUCT_NAMES="$w/registry-names" MAVERGREEN_RETIRING_CROSS_NAMES="$w/registry-retiring" sh "$prefix/share/cmake/MavericksShipyard/scripts/product-name.sh" observe > "$w/registry-observations" 2> "$w/registry-error" || { cat "$w/registry-error";fail 'installed registry observer dependency closure'; }
+awk -F '\t' -v producer_status=0 -v selected=registry-name-safe -f "$prefix/share/cmake/MavericksShipyard/scripts/policy/registry-observation.awk" "$w/registry-observations" > "$w/registry-verdict" || fail 'installed registry frame consumer'
+[ "$(cat "$w/registry-verdict")" = pass ] || fail 'installed registry observation verdict'
+mv "$prefix/share/cmake/MavericksShipyard/scripts/lib/product-registry.awk" "$w/registry-validator"
+rc=0
+MAVERGREEN_PRODUCT_NAMES="$w/registry-names" MAVERGREEN_RETIRING_CROSS_NAMES="$w/registry-retiring" sh "$prefix/share/cmake/MavericksShipyard/scripts/product-name.sh" observe > "$w/registry-missing" 2> "$w/registry-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/registry-missing" ] || fail 'missing installed registry validator supplied observations'
+mv "$w/registry-validator" "$prefix/share/cmake/MavericksShipyard/scripts/lib/product-registry.awk"
+# spec: scripts/policy/rules/product-registry.sh -- installed checkout enforcement reaches the real shared registry validator and completed-frame adapter.
+policy_fixture "$w/registry-product"
+mkdir "$w/registry-product/scripts"
+printf 'widget dev.mavergreen.widget widget\nwidget dev.mavergreen.other widget\n' > "$w/registry-product/scripts/product-names"
+git -C "$w/registry-product" add scripts/product-names
+rc=0
+"$prefix/bin/shipyard-check" --root "$w/registry-product" --format records > "$w/registry-checkout" 2> "$w/registry-error" || rc=$?
+[ "$rc" = 1 ] || { cat "$w/registry-error";fail 'installed source registry validation'; }
+awk -F '\t' '$1=="result" && $2=="registry-unique" && $3=="fail" {n++} END{exit n!=1}' "$w/registry-checkout" || fail 'installed registry duplicate was not measured'
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
 cmp -s "$root/components/drydock/version" "$prefix/share/cmake/MavericksShipyard/components/drydock/version" || fail 'installed analyzer pin bytes'
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'

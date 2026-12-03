@@ -239,11 +239,11 @@ push-purpose	decision	declared	-	typed	scoped	push-purpose.md	planned	check	deci
 queue-local	checkout	declared	-	typed	scoped	queue-local.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 recaulk-clang-cycle-break	operation	declared	-	typed	scoped	recaulk-clang-cycle-break.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
 recaulk-no-sdk-symbol	artifact	declared	-	typed	scoped	recaulk-no-sdk-symbol.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
-registry-line-identity	checkout	declared	-	typed	scoped	registry-line-identity.md	planned	check	checkout	legacy-home=scripts/product-name.sh	pending
+registry-line-identity	checkout	declared	rules/product-registry.sh	typed	none	registry-line-identity.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
 registry-member	checkout	declared	-	typed	scoped	registry-member.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-registry-name-safe	checkout	declared	-	typed	scoped	registry-name-safe.md	planned	check	checkout	legacy-home=scripts/product-name.sh	pending
+registry-name-safe	checkout	declared	rules/product-registry.sh	typed	none	registry-name-safe.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
 registry-no-new-cross	checkout	declared	-	typed	scoped	registry-no-new-cross.md	planned	check	checkout	legacy-home=scripts/product-name.sh	pending
-registry-unique	operation	declared	-	typed	scoped	registry-unique.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
+registry-unique	checkout	declared	rules/product-registry.sh	typed	none	registry-unique.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
 release-assets-complete	workflow	declared	-	typed	scoped	release-assets-complete.md	planned	check	workflow	legacy-home=.github/workflows/publish-release.yml	pending
 release-concurrency	checkout	release-workflow-source	rules/workflow.sh	path	none	release-concurrency.md	implemented	check	checkout	native-workflow-reader-and-expression-engine	tests/policy-release-concurrency-test.sh
 release-model-declared	workflow	declared	-	typed	scoped	release-model-declared.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
