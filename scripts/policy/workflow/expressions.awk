@@ -158,7 +158,7 @@ function token( c,start,n,s) {
  fail("unsupported expression token at byte " position)
 }
 function require(want) {if(lexeme!=want)fail("expected " want ", found " lexeme);token()}
-function primary(depth, id,name,key,call_id,count) {
+function primary(depth, id,name,key,call_id,count,key_literal,key_operations,key_calls) {
  if(depth>128)fail("expression nesting exceeds limit")
  if(lexeme=="literal") {id=lexvalue;token()}
  else if(lexeme=="(") {token();id=logical_or(depth+1);require(")")}
@@ -180,7 +180,13 @@ function primary(depth, id,name,key,call_id,count) {
  } else fail("expected expression value")
  while(lexeme=="." || lexeme=="[") {
   if(lexeme==".") {token();if(lexeme=="*") {id=project(id);token();continue};if(lexeme!="identifier")fail("expected property name");key=lexvalue;token()}
-  else {token();if(lexeme=="*") {id=project(id);token();require("]");continue};key=string(logical_or(depth+1));require("]")}
+  else {
+   token();if(lexeme=="*") {id=project(id);token();require("]");continue}
+   key_literal=(lexeme=="literal" && types[lexvalue]=="string");key_operations=expression_operations;key_calls=expression_calls
+   key=string(logical_or(depth+1))
+   if(!key_literal || expression_operations!=key_operations || expression_calls!=key_calls)computed_reference=1
+   require("]")
+  }
   id=lookup(id,key)
  }
  if(inspection && reference_path[id]!="") {if(!(reference_path[id] in references))reference_order[reference_count++]=reference_path[id];references[reference_path[id]]=1}

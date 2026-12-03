@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
+for path in policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
@@ -25,6 +25,27 @@ cmp -s "$root/components/drydock/version" "$prefix/share/cmake/MavericksShipyard
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
 grep -q 'version-untracked.*implemented' "$w/list" || fail 'implemented rule not shipped'
 policy_fixture "$w/product"
+mkdir -p "$w/product/.github/workflows"
+cat > "$w/product/.github/workflows/release.yml" <<'WORKFLOW'
+on: [push, pull_request, workflow_dispatch]
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps: [{run: ':'}]
+WORKFLOW
+cp "$w/product/.github/workflows/release.yml" "$w/good-release"
+git -C "$w/product" add .github/workflows/release.yml
+"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-concurrency" || fail 'installed queue-property dependency closure'
+awk -F '\t' '$1=="result" && $2=="release-concurrency" {n++;if($3!="pass")bad=1} END{exit bad || n!=3}' "$w/installed-concurrency" || fail 'installed checker omitted queue cases'
+sed 's/^  cancel-in-progress:.*/  cancel-in-progress: true/' "$w/product/.github/workflows/release.yml" > "$w/bad-release"
+cp "$w/bad-release" "$w/product/.github/workflows/release.yml"
+rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-concurrency-fail" || rc=$?
+[ "$rc" = 1 ] || fail 'installed checker accepted cancellable publication'
+cp "$w/good-release" "$w/product/.github/workflows/release.yml"
+git -C "$w/product" rm -q --cached .github/workflows/release.yml;rm "$w/product/.github/workflows/release.yml"
 printf '{}\n' > "$w/product/renovate.json";git -C "$w/product" add renovate.json
 rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-renovate-path" || rc=$?
 [ "$rc" = 1 ] || fail 'installed checker accepted a misplaced Renovate config'
