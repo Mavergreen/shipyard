@@ -828,7 +828,9 @@ The checkout command now enforces `workflow-duplicate-keys` with the shared nati
 reader for tracked and untracked workflow files. Duplicate keys, unsupported YAML,
 links and changed inputs block; absent workflows are explicitly not applicable.
 The Linux CI/release host workflow runs that same checkout command on its own
-source, alongside the retained conventions gate and semantic parity fixtures.
+source. The discoverable `policy-self-check` suite also checks Shipyard’s actual
+checkout through the shared local/CI test runner, alongside the retained
+conventions gate and semantic parity fixtures.
 Other planned contracts remain listed as deferred; this is partial adoption.
 
 `model.sh producer --contract required-gate/v1 --root ROOT --snapshot FILE
