@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- Mach-O is read with the pinned clang22's llvm tools; --run starts programs only on a Mac of the archive's arch
-#   usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] ARCHIVE
+#   usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] [--extract-out NEW_DIR] ARCHIVE
 #          Judges a standalone archive, SHORT-VERSION-macos-ARCH.tar.gz (ARCH universal, x86_64 or
 #          arm64; SHORT runs to the first hyphen before a digit). Findings, each on its own line:
 #          an entry outside the one top directory SHORT-VERSION/; the pkg's manifest
@@ -37,14 +37,17 @@
 #          Exit 0 with no findings, 1 with any, 2 on a usage or naming error, a PLIST that cannot be
 #          read, a DIR that is not one or declares an entry deviations.sh refuses, or a reader that
 #          cannot read a Mach-O.
-# spec: tests/check-standalone-archive-test.sh
+#          --extract-out exposes the validated top directory only after all checks succeed,
+#          preserving extracted modes; an existing destination is never replaced.
+# spec: tests/check-standalone-archive-test.sh and tests/policy-standalone-extract-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/standalone-tree.sh"
-usage='usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] ARCHIVE'
-run=no; plist=""; repo=.; defer=no
+usage='usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] [--extract-out NEW_DIR] ARCHIVE'
+run=no; plist=""; repo=.; defer=no; extract_out=;out_lock=
 while [ $# -gt 1 ]; do
   case "$1" in
+    --extract-out) [ -n "${2:-}" ] && [ -z "$extract_out" ] || { echo "$usage" >&2;exit 2; };extract_out=$2;shift 2;;
     --run) run=yes; shift ;;
     --defer-unused) defer=yes; shift ;;
     --plist) [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }; plist="$2"; shift 2 ;;
@@ -70,8 +73,23 @@ case "$short" in ''|-*|*[!a-z0-9-]*) short="" ;; esac
 [ -n "$short" ] && [ "$short" != "$top" ] && [ -n "$ver" ] \
   || { echo "check-standalone-archive: $b does not read as <short>-<version>: the short name is lowercase, and the version follows the first hyphen before a digit" >&2; exit 2; }
 
-t="$(mktemp -d "${TMPDIR:-/tmp}/check-standalone.XXXXXX")"
-trap 'chmod -R u+w "$t" 2>/dev/null; rm -rf "$t"' EXIT
+if [ -n "$extract_out" ];then
+  case "$extract_out" in /*);;*)extract_out=$PWD/$extract_out;;esac
+  out_parent=$(CDPATH='' cd "$(dirname "$extract_out")" && pwd -P) || exit 2
+  extract_out=$out_parent/$(basename "$extract_out")
+  [ ! -e "$extract_out" ] && [ ! -L "$extract_out" ] || { echo 'check-standalone-archive: extraction output already exists' >&2;exit 2; }
+  t=$(mktemp -d "$out_parent/.standalone-validated.XXXXXX") || exit 2
+else t="$(mktemp -d "${TMPDIR:-/tmp}/check-standalone.XXXXXX")";fi
+trap 'rc=$?;chmod -R u+w "$t" 2>/dev/null || :;rm -rf "$t";[ -z "$out_lock" ] || rmdir "$out_lock";exit "$rc"' EXIT
+if [ -n "$extract_out" ];then
+  mkdir "$extract_out.standalone-extract-lock" 2>/dev/null || { echo 'check-standalone-archive: extraction output is reserved' >&2;exit 2; }
+  out_lock=$extract_out.standalone-extract-lock
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  [ ! -e "$extract_out" ] && [ ! -L "$extract_out" ] || exit 2
+  cp "$archive" "$t/observed.tar.gz" || exit 2
+  archive=$t/observed.tar.gz
+fi
 : > "$t/findings"
 : > "$t/warnings"
 reqs=""
@@ -133,6 +151,7 @@ u="$t/with space"
 mkdir "$u"
 tar -xzf "$archive" -C "$u" 2> "$t/err" || { finding "tar cannot unpack it: $(head -1 "$t/err")"; report; }
 X="$u/$top"
+if [ ! -d "$X" ] || [ -L "$X" ];then finding "top directory $top is not a real directory";report;fi
 if [ -d "$X" ]; then
   (cd "$X" && find . -type l | LC_ALL=C sort) > "$t/links" || exit 1
   while IFS= read -r l; do
@@ -344,4 +363,8 @@ if [ "$run" = yes ]; then
 fi
 
 report
+if [ -n "$extract_out" ];then
+  [ -d "$X" ] && [ ! -L "$X" ] && [ ! -e "$extract_out" ] && [ ! -L "$extract_out" ] || exit 2
+  mv "$X" "$extract_out" || exit 2
+fi
 echo "check-standalone-archive: ok — $b: $short $ver ($arch), $entries entries, $nmacho Mach-O files read$ran${reqs:+, requires $reqs}"
