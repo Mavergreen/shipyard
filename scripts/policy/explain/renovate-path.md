@@ -1,8 +1,10 @@
 # renovate-path
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented checkout rule; adoption and prose retirement remain separate.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/renovate.sh`. Tier: checkout.
+
+The same eight alternative tracked filenames as legacy check 26 fail even beside `.github/renovate.json`. Untracked scratch is not a shipped subject. Existing shared deviation declarations retain their matcher semantics and produce an actual `exempt-with-record` reason for each matching path. Every tracked config is inspected independently. Missing configs are not applicable to this location rule; presence, scaffolding, JSON schema and the shared preset retain separate obligations. Changed or unbound declarations block inspection; a canonical symlink is not regular source. Exported tracked provenance uses the same path set.
 
 ## Source context
 

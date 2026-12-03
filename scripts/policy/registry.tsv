@@ -252,7 +252,7 @@ release-token-scoped-tag	workflow	declared	-	typed	scoped	release-token-scoped-t
 release-wire-migration	operation	declared	-	typed	scoped	release-wire-migration.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
 remote-audit	remote	declared	-	typed	scoped	remote-audit.md	planned	check	remote	legacy-home=fleet:configure	pending
 renovate-manager-current	checkout	declared	-	typed	scoped	renovate-manager-current.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-renovate-path	checkout	declared	-	typed	scoped	renovate-path.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+renovate-path	checkout	tracked-config-paths	rules/renovate.sh	path	scoped	renovate-path.md	implemented	check	checkout	shared-deviation-parser	tests/policy-renovate-path-test.sh
 renovate-shared-preset	checkout	declared	-	typed	scoped	renovate-shared-preset.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 repackage-caller	workflow	declared	-	typed	scoped	repackage-caller.md	planned	check	workflow	legacy-home=.github/workflows/repackage-on-ingredient-bump.yml	pending
 repackage-owner-key	operation	declared	-	typed	scoped	repackage-owner-key.md	planned	check	operation	legacy-home=scripts/ingredient-pins.sh	pending

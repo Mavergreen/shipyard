@@ -25,6 +25,11 @@ cmp -s "$root/components/drydock/version" "$prefix/share/cmake/MavericksShipyard
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
 grep -q 'version-untracked.*implemented' "$w/list" || fail 'implemented rule not shipped'
 policy_fixture "$w/product"
+printf '{}\n' > "$w/product/renovate.json";git -C "$w/product" add renovate.json
+rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-renovate-path" || rc=$?
+[ "$rc" = 1 ] || fail 'installed checker accepted a misplaced Renovate config'
+awk -F '\t' '$1=="result" && $2=="renovate-path" && $3=="fail" && $4=="renovate.json" {n++} END{exit n!=1}' "$w/installed-renovate-path" || fail 'installed config-location runner missing'
+git -C "$w/product" rm -q --cached renovate.json;rm "$w/product/renovate.json"
 cp "$root/scripts/templates/msc.sh" "$w/product/msc.sh"
 git -C "$w/product" add msc.sh
 "$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-template" || fail 'installed canonical discovery template closure'
