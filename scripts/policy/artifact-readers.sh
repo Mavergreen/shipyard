@@ -25,10 +25,10 @@ parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P);out=$parent/$(basename "$ou
 case "$out/" in "$root/"*)exit 2;;esac
 w=$(mktemp -d "${TMPDIR:-/tmp}/artifact-readers.XXXXXX")
 trap 'rc=$?;rm -rf "$w";exit "$rc"' EXIT
-printf 'schema\tshipyard-artifact-readers/v1\nidentity\texecution-authority\tnone\n' > "$w/profile"
+printf 'schema\tshipyard-artifact-readers/v2\nidentity\texecution-authority\tnone\n' > "$w/profile"
 : > "$w/environment"
 reader_count=0
-reader_roles="STEVEDORE NM LIPO OTOOL AR STRINGS PYTHON3"
+reader_roles="STEVEDORE NM LIPO OTOOL AR STRINGS PYTHON3 GZIP CPIO TAR"
 if [ -n "$drydock" ];then
  [ -f "$drydock" ] && [ -x "$drydock" ] || exit 2
  reader_roles="$reader_roles DRYDOCK"
@@ -42,6 +42,7 @@ for reader_role in $reader_roles;do
   AR)reader_name=$(shipyard_mach_tool ar);;
   STRINGS)reader_name=$(shipyard_mach_tool strings);;
   PYTHON3)reader_name=python3;;
+  GZIP)reader_name=gzip;;CPIO)reader_name=cpio;;TAR)reader_name=tar;;
  esac
  reader_invocation=$(command -v "$reader_name" 2>/dev/null) || reader_invocation=
  reader_status=absent;reader_digest=-;reader_invocation=${reader_invocation:--}
