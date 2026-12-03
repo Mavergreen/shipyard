@@ -32,7 +32,7 @@ printf 'Review classifies opaque fixture commands; this is not real product beha
 review() {
  sha=$(shasum -a 256 < "$r/.github/workflows/release.yml" | cut -c1-64)
  { printf 'schema\tshipyard-workflow-contracts/v1\nidentity\tsource-path\t.github/workflows/release.yml\nidentity\tsource-sha256\t%s\n' "$sha"
-  i=0;for role in build portable-proof artifact-proof sign key-scan modern-smoke publish;do if [ "$role" = publish ] && [ "${separate_publish:-no}" = yes ];then
+  i=0;for role in "${build_role:-build}" "${portable_role:-portable-proof}" artifact-proof sign key-scan modern-smoke publish;do if [ "$role" = publish ] && [ "${separate_publish:-no}" = yes ];then
    printf 'operation\tpublish\t0\tpublish\treviewed-product\n'
   else printf 'operation\tbuild\t%s\t%s\treviewed-product\n' "$i" "$role";fi;i=$((i+1));done
   printf 'end\t9\n'; } > "$r/workflow-contracts.tsv"
@@ -58,6 +58,35 @@ run() {
 run 0 valid
 cp "$w/contexts" "$w/original-contexts"
 cp "$r/.github/workflows/release.yml" "$w/original"
+# spec: scripts/policy/workflow/proof-library.awk -- feedback must actually select its declared proofs even when no publisher is eligible.
+for feedback in same-repo-pr fork-pr nonshipping-main branch-push;do
+ event=pull_request;ref=refs/pull/1/merge;fork=false
+ case "$feedback" in fork-pr)fork=true;;nonshipping-main)event=push;ref=refs/heads/main;;branch-push)event=push;ref=refs/heads/topic;;esac
+ printf '{"cases":[{"name":"%s","context":{"github":{"event_name":"%s","ref":"%s","run_id":"7","event":{"pull_request":{"head":{"repo":{"fork":%s}}}}},"inputs":{"publish":false}},"policy":{"publish":false,"reuse":false,"required_roles":["build","portable-proof","artifact-proof"]},"cancelled":false,"outcomes":{"build":"success"},"outputs":{},"step_outcomes":{"build":["success","success","success","success","success","success","success"]},"step_outputs":{}}]}\n' "$feedback" "$event" "$ref" "$fork" > "$w/contexts"
+ for operation in build portable-test artifact-test;do
+  awk -v operation="$operation" '$0=="      - run: " operation {print "      - if: inputs.publish";print "        run: " operation;next} {print}' "$w/original" > "$r/.github/workflows/release.yml"
+  run 1 "$feedback-missing-$operation"
+  awk -F '\t' -v scenario="$feedback" '$1=="verdict" && $2=="feedback-required-proof" && $3==scenario && $5=="fail" {found=1} END{exit !found}' "$w/$feedback-missing-$operation.results" || { echo 'FAIL: unrelated verdict hid missing feedback proof';exit 1; }
+ done
+ cp "$w/original" "$r/.github/workflows/release.yml"
+ run 0 "$feedback-complete"
+done
+# spec: scripts/policy/workflow/proof-library.awk -- required feedback build/test floors cannot be removed by a weaker scenario list.
+sed 's/"build","portable-proof","artifact-proof"/"artifact-proof"/' "$w/contexts" > "$w/weak-contexts"
+cp "$w/weak-contexts" "$w/contexts"
+for missing in build portable;do
+ build_role=build;portable_role=portable-proof
+ case "$missing" in build)build_role=auxiliary;;portable)portable_role=auxiliary;;esac
+ run 1 "feedback-missing-$missing-role"
+ awk -F '\t' '$1=="verdict" && $2=="feedback-required-proof" && $5=="fail" {found=1} END{exit !found}' "$w/feedback-missing-$missing-role.results" || exit 1
+done
+build_role=build;portable_role=portable-proof
+# spec: scripts/policy/workflow/proof-library.awk -- ordinary failed/cancelled feedback attempts may skip subsequent dependent proofs.
+for outcome in failure cancelled;do
+ printf '{"cases":[{"name":"feedback-%s","context":{"github":{"event_name":"pull_request","ref":"refs/pull/1/merge","run_id":"7"},"inputs":{"publish":false}},"policy":{"publish":false,"reuse":false,"required_roles":["build","portable-proof","artifact-proof"]},"cancelled":false,"outcomes":{"build":"%s"},"outputs":{},"step_outcomes":{"build":["%s","success","success","success","success","success","success"]},"step_outputs":{}}]}\n' "$outcome" "$outcome" "$outcome" > "$w/contexts"
+ run 0 "feedback-$outcome"
+done
+cp "$w/original-contexts" "$w/contexts"
 awk 'prev && /run: publish/ {prev="      - if: false"} prev {print prev} {prev=$0} END {print prev}' "$w/original" > "$r/.github/workflows/release.yml"
 run 1 publishing-scenario-must-reach-publisher
 awk -F '\t' '$1=="verdict" && $2=="publish-eligible" && $3=="shipping-main" && $5=="fail" {ok=1} END{exit !ok}' "$w/publishing-scenario-must-reach-publisher.results"

@@ -26,6 +26,15 @@ function healthy_publication_case(i,j,list,fact) {
  }
  return 1
 }
+function feedback_required_role(role, i,key,parts,n) {
+ for(i=0;i<operation_count;i++) {
+  key=operation_order[i]
+  if(operation_role[key]!=role)continue
+  n++;split(key,parts,SUBSEP)
+  if(!step_selected[case_index,parts[1],parts[2]] || step_actual_outcomes[case_index,parts[1],parts[2]]!="success")emit_verdict("feedback-required-proof",parts[1] "/" parts[2],"fail","healthy nonpublishing scenario did not select required " role)
+ }
+ if(!n)emit_verdict("feedback-required-proof","-","fail","nonpublishing scenario has no required " role " operation")
+}
 function workflow_contracts( policy,publishing,reuse,required,n,i,j,key,proof,parts,proofparts,job,step,selected,pubs,builds,portable,valid,scanned) {
  check_concurrency()
  policy=required_member(scenario,"policy","map");publishing=truth(required_member(policy,"publish","boolean"));reuse=truth(required_member(policy,"reuse","boolean"))
@@ -33,6 +42,13 @@ function workflow_contracts( policy,publishing,reuse,required,n,i,j,key,proof,pa
  for(i=0;i<sizes[required];i++) {
   proof=members[required,i]
   if(types[proof]!="string" || values[proof]!~/^(source|version|build|portable-proof|artifact-proof|native-proof|modern-smoke|sign|key-scan)$/ || !role_count[values[proof]])fail("required role has no operation: " values[proof])
+ }
+ if(!publishing && healthy_publication_case()) {
+  feedback_required_role("build");feedback_required_role("portable-proof")
+  for(i=0;i<sizes[required];i++) {
+   proof=values[members[required,i]]
+   if(proof!="build" && proof!="portable-proof")feedback_required_role(proof)
+  }
  }
  for(i=0;i<operation_count;i++) {
   key=operation_order[i];split(key,parts,SUBSEP);job=parts[1];step=parts[2]
