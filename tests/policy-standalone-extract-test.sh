@@ -35,8 +35,8 @@ cmp -s "$w/input/widget-1.2/bin/widget" "$w/extracted/bin/widget" || { echo 'FAI
 rm "$w/tools/grep"
 [ "$(ls -ld "$w/extracted/data" | cut -c1-10)" = -r--r--r-- ] || { echo 'FAIL: extraction made read-only data writable';exit 1; }
 [ ! -e "$w/target-ran" ] || { echo 'FAIL: static extraction executed target';exit 1; }
-# Change the caller's archive after tar has listed it. Validation/extraction must
-# consume one private snapshot, rather than expose content from a later archive.
+# spec: scripts/check-standalone-archive.sh -- Change the caller's archive after tar has listed it. Validation/extraction must consume one private snapshot, rather than expose content from a later archive.
+
 mkdir -p "$w/freeze-dist" "$w/changed-source/widget-1.2"
 cp "$w/widget-1.2-macos-x86_64.tar.gz" "$w/freeze-dist/widget-1.2-macos-x86_64.tar.gz"
 printf 'contamination\n' > "$w/changed-source/widget-1.2/._bad"

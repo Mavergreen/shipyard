@@ -30,7 +30,7 @@ cp "$w/closure/manifest.tsv" "$w/manifest.saved"
 cp "$w/closure/models/00000002.tsv" "$w/model.saved"
 sed 's/touch /false /' "$w/model.saved" > "$w/closure/models/00000002.tsv"
 shasum -a 256 < "$w/closure/models/00000002.tsv" > "$w/hash";read -r hash rest < "$w/hash"
-# Recomputing the attacker's manifest hash cannot make a forged model trusted.
+# spec: scripts/policy/workflow/validate-closure.sh -- Recomputing the attacker's manifest hash cannot make a forged model trusted.
 awk -F '\t' -v hash="$hash" 'BEGIN{OFS="\t"} $1=="workflow" && $5=="models/00000002.tsv" {$6=hash} {print}' "$w/manifest.saved" > "$w/closure/manifest.tsv"
 validate 2
 cp "$w/model.saved" "$w/closure/models/00000002.tsv";cp "$w/manifest.saved" "$w/closure/manifest.tsv"

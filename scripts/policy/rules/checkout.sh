@@ -18,8 +18,8 @@ trap 'st=$?; rm -rf "$w"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exi
 result() {
   printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$(encode "$2")" "$(encode "$3")" "$(encode "$4")" >> "$w/results"
 }
-# Evaluate only the frozen root declaration; ambient user/repository excludes
-# cannot satisfy a family source contract. Git owns pattern/negation semantics.
+# spec: tests/policy-user-presets-test.sh -- Evaluate only the frozen root declaration; ambient user/repository excludes cannot satisfy a family source contract. Git owns pattern/negation semantics.
+
 effective_ignore() {
   mkdir "$w/empty-template" "$w/ignore-repo" || return 2
   ignore_git() {

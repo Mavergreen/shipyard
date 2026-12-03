@@ -22,7 +22,7 @@ cat > "$w/contexts" <<'JSON'
 JSON
 sh "$S" read "$w/workflow" --out "$w/good"
 sh "$S" evaluate --model "$w/good" --contexts "$w/contexts" --scope signing-key-isolation --out "$w/pass"
-# Removing the guard changes actual eligibility, not just a string-presence heuristic.
+# spec: scripts/policy/workflow/evaluate.sh -- Removing the guard changes actual eligibility, not just a string-presence heuristic.
 sed "s/- if: github.event_name.*/- name: unconditional/" "$w/workflow" > "$w/unconditional"
 sh "$S" read "$w/unconditional" --out "$w/bad"
 rc=0;sh "$S" evaluate --model "$w/bad" --contexts "$w/contexts" --scope signing-key-isolation --out "$w/fail" || rc=$?

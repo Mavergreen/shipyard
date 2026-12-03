@@ -155,7 +155,7 @@ echo "ok: readers are the pinned clang22's, never PATH's"
 
 mkdir -p "$w/sy/scripts/lib" "$w/sy/components/clang22"
 cp "$BE" "$here/../scripts/deviations.sh" "$w/sy/scripts/"
-# Mirror the installed scripts-tree library closure before substituting the fetch seam.
+# spec: scripts/lib/mach-interface.sh -- Mirror the installed scripts-tree library closure before substituting the fetch seam.
 cp -R "$here/../scripts/lib/." "$w/sy/scripts/lib/"
 printf '#!/bin/sh\nprintf "%%s\\n" "$1" >> "%s/fetched"\nprintf "%%s\\n" "%s"\n' "$w" "$CL" > "$w/sy/scripts/fetch_clang22.sh"
 rm -rf "$w/A" "$w/B"; mkdir -p "$w/A/lib" "$w/B/lib"; cp "$w/base.dylib" "$w/A/lib/x.dylib"; cp "$w/import.dylib" "$w/B/lib/x.dylib"

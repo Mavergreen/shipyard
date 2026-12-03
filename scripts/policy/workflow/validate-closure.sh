@@ -17,8 +17,8 @@ parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P);out=$parent/$(basename "$ou
 case "$out/" in "$root/"*|"$closure/"*)exit 2;;esac
 w=$(mktemp -d "${TMPDIR:-/tmp}/closure-consumer.XXXXXX");pending=;finished=0
 trap 'rc=$?;rm -rf "$w";[ -z "$pending" ] || rm -rf "$pending";if [ "$rc" = 0 ] && [ "$finished" != 1 ];then exit 2;fi;exit "$rc"' EXIT
-# Neither the caller's manifest hashes nor its parsed models confer trust.
-# Reuse the sole closure builder and source reader to derive the expected bundle.
+# spec: tests/policy-workflow-closure-validation-test.sh -- Neither the caller's manifest hashes nor its parsed models confer trust. Reuse the sole closure builder and source reader to derive the expected bundle.
+
 sh "$SELF/closure.sh" --root "$root" --snapshot "$snapshot" --entry "$entry" --out "$w/expected" || exit 2
 (cd "$closure" && find . ! -type d ! -type f -print) > "$w/special" || exit 2
 [ ! -s "$w/special" ] || exit 2

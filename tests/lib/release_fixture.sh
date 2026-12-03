@@ -1,6 +1,6 @@
 # platform: host-agnostic
 # spec: tests/release-inventory-test.sh -- a real source-bound port release plan and complete artifact declarations.
-# Caller sources policy_fixture.sh first.
+
 release_fixture() {
 release_fixture_root=$1
 policy_fixture "$release_fixture_root/product"

@@ -14,8 +14,8 @@ printf 'observe\tactual runtime context\tportable-files\tfixture:INGREDIENTS.md\
 git -C "$r" add .
 sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/source"
 real_uname=$(command -v uname)
-# The trusted host probe is controlled outside the candidate tree. All other
-# uname operations use the real host; only a kernel update is simulated.
+# spec: scripts/test-evidence.sh -- The trusted host probe is controlled outside the candidate tree. All other uname operations use the real host; only a kernel update is simulated.
+
 printf '%s\n' "$real_uname" > "$w/tools/uname-path"
 printf 'context-before\n' > "$w/tools/kernel"
 cat > "$w/tools/uname" <<'PROBE'
@@ -43,8 +43,8 @@ rc=0
 printf 'context-before\n' > "$w/tools/kernel"
 sh "$here/scripts/test-evidence.sh" verify --root "$r" --plan "$w/plan" --evidence "$w/evidence" --dist "$w/dist" --out "$w/restored"
 awk -F '\t' '$1=="identity" && $2=="runtime-kernel" && $3=="context-before" {ok=1} END {exit !ok}' "$w/restored" || { echo 'FAIL: verified report omits measured kernel';exit 1; }
-# Simulate a host update while the verifier classifies an actual observation log.
-# The wrapper delegates all parsing to the real awk and changes only host context.
+# spec: scripts/test-evidence.sh -- Simulate a host update while the verifier classifies an actual observation log. The wrapper delegates all parsing to the real awk and changes only host context.
+
 real_awk=$(command -v awk)
 printf '%s\n' "$real_awk" > "$w/tools/awk-path"
 cat > "$w/tools/awk" <<'CLASSIFIER'
@@ -66,7 +66,7 @@ sh "$here/scripts/test-evidence.sh" verify --root "$r" --plan "$w/plan" --eviden
 [ "$(cat "$w/tools/kernel")" = context-after ] || { echo 'FAIL: verifier host update was not exercised';exit 1; }
 [ "$rc" = 2 ] && [ ! -e "$w/updated-during-verification" ] || { echo "FAIL: host update during verification published report ($rc)";exit 1; }
 printf 'context-before\n' > "$w/tools/kernel"
-# A host change while an actual selected subject runs must prevent a final receipt.
+# spec: scripts/test-evidence.sh -- A host change while an actual selected subject runs must prevent a final receipt.
 cat > "$r/tests/observe.sh" <<'SUBJECT'
 #!/bin/sh
 # platform: host-agnostic

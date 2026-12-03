@@ -25,7 +25,7 @@ plan changed
 [ "$before" != "$(identity changed ctest-executables-sha256)" ] || { echo 'FAIL: changed configured executable retained old plan identity';exit 1; }
 [ "$(identity before ctest-json-sha256)" = "$(identity changed ctest-json-sha256)" ] && [ "$(identity before source-snapshot-sha256)" = "$(identity changed source-snapshot-sha256)" ] || { echo 'FAIL: command binding depended on changing source or configuration';exit 1; }
 [ ! -e "$w/command-ran" ] || { echo 'FAIL: planning ran changed configured command';exit 1; }
-# An interpreter's script is executable input too, even outside the source tree.
+# spec: scripts/test-plan.sh -- An interpreter's script is executable input too, even outside the source tree.
 printf '#!/bin/sh\nprintf script-ran > "%s"\nexit 0\n' "$w/script-ran" > "$w/script.sh"
 printf '{"kind":"ctestInfo","version":{"major":1,"minor":0},"tests":[{"name":"actual-command","command":["/bin/sh","%s"]}]}\n' "$w/script.sh" > "$w/ctest.json"
 plan script-before

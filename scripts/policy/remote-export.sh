@@ -14,7 +14,7 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/remote-export.XXXXXX");trap 'rm -rf "$w"' EXIT
 sh "$SELF/snapshot.sh" --root "$root" --out "$w/source" || exit 2
 sh "$SELF/../required-checks.sh" "$root" > "$w/checks" || exit 2
 sh "$SELF/workflow/model.sh" capabilities --root "$root" --snapshot "$w/source" --out "$w/capabilities" || exit 2
-# Check names remain declarations; evaluator blocks until producer trust is established.
+# spec: scripts/policy/remote.sh -- Check names remain declarations; evaluator blocks until producer trust is established.
 printf 'declared-contexts\n' > "$w/check-declaration"
 cat "$w/checks" >> "$w/check-declaration"
 shasum -a 256 < "$w/check-declaration" > "$w/hash";read -r checks rest < "$w/hash"
