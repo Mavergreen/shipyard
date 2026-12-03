@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
+for path in check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
@@ -44,6 +44,23 @@ sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/format.sh" validate "$w
 awk -F '\t' '$1=="identity" && $2=="execution-authority" && $3=="none" {n++} END{exit n!=1}' "$w/lifecycle-report" || fail 'installed lifecycle planner claimed authority'
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/remote.sh" lifecycle-plan --root "$w/product" --operation push --repo Mavergreen/installed-fixture --repository-id 1 --ref refs/heads/main < "$w/lifecycle-observed" > "$w/installed-lifecycle-plan" || fail 'installed remote lifecycle bridge closure'
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/format.sh" validate "$w/installed-lifecycle-plan" || fail 'installed remote lifecycle completion'
+# spec: scripts/check-readme-reviewed.sh -- an installed release preflight must actually run its shared first-README dependency.
+policy_fixture "$w/first-release-product"
+printf '# Widget\n\nReviewed fixture description.\n' > "$w/first-release-product/README.md"
+git -C "$w/first-release-product" add README.md
+git -C "$w/first-release-product" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture
+first_head=$(git -C "$w/first-release-product" rev-parse HEAD)
+{
+ printf 'schema\tshipyard-lifecycle-observation/v1\nidentity\trepository\tMavergreen/installed-fixture\nidentity\trepository-id\t1\nidentity\tref\trefs/heads/main\nidentity\trevision\t%s\nidentity\tsampled-at\t%s\n' "$first_head" "$(date +%s)"
+ printf 'coverage\tpulls\tcomplete\ncoverage\tissues\tcomplete\ncoverage\truns\tcomplete\ncoverage\treleases\tcomplete\nend\t9\n'
+} > "$w/first-release-observed"
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/remote.sh" lifecycle-plan --root "$w/first-release-product" --operation release --repo Mavergreen/installed-fixture --repository-id 1 --ref refs/heads/main < "$w/first-release-observed" > "$w/first-release-report" || fail 'installed first-release README dependency closure'
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/format.sh" validate "$w/first-release-report" || fail 'installed first-release completion'
+grep -q 'result.*first-readme-reviewed.*pass' "$w/first-release-report" || fail 'installed first-release check was not invoked'
+mv "$prefix/share/cmake/MavericksShipyard/scripts/check-readme-reviewed.sh" "$w/installed-readme-check"
+rc=0;sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/remote.sh" lifecycle-plan --root "$w/first-release-product" --operation release --repo Mavergreen/installed-fixture --repository-id 1 --ref refs/heads/main < "$w/first-release-observed" > "$w/missing-readme-check" 2> "$w/missing-readme-error" || rc=$?
+[ "$rc" = 2 ] && grep -q 'result.*first-readme-reviewed.*blocked' "$w/missing-readme-check" || fail 'missing installed README checker was accepted'
+mv "$w/installed-readme-check" "$prefix/share/cmake/MavericksShipyard/scripts/check-readme-reviewed.sh"
 mv "$prefix/share/cmake/MavericksShipyard/scripts/policy/lifecycle-frame.awk" "$w/installed-lifecycle-parser"
 rc=0;sh "$prefix/share/cmake/MavericksShipyard/scripts/lifecycle-preflight.sh" --operation push --root "$w/product" --proposal "$w/lifecycle-proposal" --observed "$w/lifecycle-observed" --out "$w/missing-lifecycle-parser" > "$w/lifecycle-out" 2> "$w/lifecycle-error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/missing-lifecycle-parser" ] || fail 'missing lifecycle parser was accepted'
