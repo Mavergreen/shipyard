@@ -28,7 +28,17 @@ version_log_args() {
  shift
  [ $# = 0 ] || [ "$1" = -- ]
 }
+ancestry=0
 case "$command" in
+ ancestor)
+  [ $# = 2 ] || exit 2
+  for revision in "$@";do
+   case "${#revision}" in 40|64);;*)exit 2;;esac
+   case "$revision" in *[!0-9a-f]*)exit 2;;esac
+  done
+  ancestry=1;command=merge-base;set -- --is-ancestor "$@"
+  GIT_NO_REPLACE_OBJECTS=1;GIT_GRAFT_FILE=/dev/null
+  export GIT_NO_REPLACE_OBJECTS GIT_GRAFT_FILE;;
  ls-files|check-ignore|rev-parse|ls-tree|status);;
  version-log)
   version_log_args "$@" || exit 2
@@ -76,4 +86,17 @@ while IFS= read -r key;do
 done < "$w/keys"
 # spec: tests/policy-git-boundary-test.sh -- check-ignore accepts literal filesystem names, not Git pathspec magic.
 case "$command" in check-ignore|log);;*)set -- --literal-pathspecs "$@";;esac
+# spec: tests/policy-git-ancestry-test.sh -- a shallow boundary cannot turn unavailable original history into a negative ancestry answer.
+if [ "$ancestry" = 1 ];then
+ set -- --shallow-file /dev/null "$@"
+ rc=0
+ "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false -c advice.graftFileDeprecated=false "$@" > "$w/ancestry-out" 2> "$w/ancestry-error" || rc=$?
+ # spec: tests/policy-git-ancestry-test.sh -- Git 2.43 may return 1 after diagnosing an unreadable intermediate commit.
+ if [ ! -s "$w/ancestry-out" ] && [ ! -s "$w/ancestry-error" ];then
+  case "$rc" in 0|1)exit "$rc";;esac
+ fi
+ cat "$w/ancestry-error" >&2
+ echo 'policy-git: ancestry could not be measured without diagnostics or unexpected output' >&2
+ exit 2
+fi
 "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false "$@"
