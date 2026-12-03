@@ -16,7 +16,7 @@ run_case() {
 }
 : > "$w/observed"
 run_case clean 0
-printf '1.0\n' > "$r/VERSION"; git -C "$r" add VERSION
+printf '1.0\n' > "$r/VERSION"; git -C "$r" add -f VERSION
 run_case tracked-version 1
 git -C "$r" rm -q --cached VERSION; rm "$r/VERSION"
 mkdir -p "$r/.superpowers"; printf 'private\n' > "$r/.superpowers/QUEUE.md"; git -C "$r" add -f .superpowers/QUEUE.md
@@ -24,16 +24,19 @@ run_case tracked-work 1
 cat > "$w/expected" <<'DATA'
 clean	ingredients-present	pass
 clean	local-compat-decision	pass
+clean	version-output-ignored	pass
 clean	version-untracked	pass
 clean	workflow-duplicate-keys	not-applicable
 clean	working-files-private	pass
 tracked-version	ingredients-present	pass
 tracked-version	local-compat-decision	pass
+tracked-version	version-output-ignored	pass
 tracked-version	version-untracked	fail
 tracked-version	workflow-duplicate-keys	not-applicable
 tracked-version	working-files-private	pass
 tracked-work	ingredients-present	pass
 tracked-work	local-compat-decision	pass
+tracked-work	version-output-ignored	pass
 tracked-work	version-untracked	pass
 tracked-work	workflow-duplicate-keys	not-applicable
 tracked-work	working-files-private	fail

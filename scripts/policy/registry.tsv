@@ -402,7 +402,7 @@ version-derived	operation	declared	-	typed	scoped	version-derived.md	planned	che
 version-input-optional	operation	declared	-	typed	scoped	version-input-optional.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
 version-linux-gate	workflow	declared	-	typed	scoped	version-linux-gate.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 version-mode-shared	operation	declared	-	typed	scoped	version-mode-shared.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
-version-output-ignored	checkout	declared	-	typed	scoped	version-output-ignored.md	planned	check	checkout	legacy-home=scripts/policy/rules/checkout.sh	pending
+version-output-ignored	checkout	product	rules/checkout.sh	path	none	version-output-ignored.md	implemented	check	checkout	git	tests/policy-version-ignore-test.sh
 version-rechecked	workflow	declared	-	typed	scoped	version-rechecked.md	planned	check	workflow	legacy-home=.github/workflows/publish-release.yml	pending
 version-scheme	operation	declared	-	typed	scoped	version-scheme.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
 version-untracked	checkout	declared	rules/checkout.sh	typed	none	version-untracked.md	implemented	check	checkout	source-snapshot	tests/policy-check-test.sh

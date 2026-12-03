@@ -26,6 +26,35 @@ case "$id" in
              else result fail INGREDIENTS.md missing 'document the product inputs in INGREDIENTS.md'; fi ;;
     *) result blocked . 'product classification unavailable' 'declare --kind product or --kind non-product' ;;
   esac ;;
+ version-output-ignored)
+  case "$KIND" in
+   non-product) result not-applicable VERSION 'explicit non-product context' '-' ;;
+   product)
+    if ! awk -F '\t' '$1=="subject" && $2==".gitignore" {found=1} END{exit !found}' "$SNAPSHOT";then
+      result fail .gitignore 'generated VERSION has no tracked ignore declaration' 'add /VERSION to the tracked root .gitignore'
+    elif ! sh "$SELF/freeze-input.sh" "$ROOT" "$SNAPSHOT" .gitignore "$w/ignore-input";then
+      result blocked .gitignore 'ignore declarations are not unchanged regular tracked source' 'restore the source-bound root .gitignore'
+    elif ! grep -qxE '/?VERSION' "$w/ignore-input";then
+      result fail .gitignore 'generated VERSION has no explicit root-file ignore declaration' 'add /VERSION to the tracked root .gitignore'
+    else
+      mkdir "$w/empty-template" "$w/ignore-repo"
+      ignore_git() {
+        env -i PATH="$PATH" HOME="$w" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TEMPLATE_DIR="$w/empty-template" git -c core.excludesFile=/dev/null -C "$w/ignore-repo" "$@"
+      }
+      if ! ignore_git init -q;then
+        result blocked .gitignore 'native Git ignore evaluation is unavailable' 'restore Git for the checkout check'
+      else
+        cp "$w/ignore-input" "$w/ignore-repo/.gitignore"
+        ignore_status=0;ignore_git check-ignore -q --no-index -- VERSION || ignore_status=$?
+        case "$ignore_status" in
+         0) result pass VERSION 'explicit source-bound declaration effectively ignores generated VERSION' '-' ;;
+         1) result fail .gitignore 'generated VERSION is re-included by the ignore rules' 'keep /VERSION effective after all negated patterns' ;;
+         *) result blocked .gitignore 'native Git could not evaluate ignore declarations' 'restore readable supported ignore declarations and Git' ;;
+        esac
+      fi
+    fi ;;
+   *) result blocked VERSION 'product classification unavailable' 'declare --kind product or --kind non-product' ;;
+  esac ;;
  version-untracked)
   if awk -F '\t' '$1=="subject" && $2=="VERSION" && $7=="tracked" {found=1} END {exit !found}' "$SNAPSHOT"; then
     result fail VERSION 'tracked build product' 'remove VERSION from the index and ignore /VERSION'
