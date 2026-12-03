@@ -28,7 +28,7 @@ conformance left left-evidence
 conformance right right-evidence
 rc=0
 sh "$here/scripts/policy/compatibility-observation.sh" produce --root "$r" --plan "$w/plan" --dist "$w/left" --artifact-evidence "$w/left-evidence" --evidence "$w/packed-compatibility" > "$w/out" 2> "$w/error" || rc=$?
-[ "$rc" = 2 ] && [ ! -e "$w/packed-compatibility" ] && grep -q 'packed-image adapters are not implemented' "$w/error" || { echo 'FAIL: packed images silently omitted from raw compatibility';cat "$w/error";exit 1; }
+[ "$rc" = 2 ] && [ ! -e "$w/packed-compatibility" ] && [ ! -s "$w/out" ] && grep -q 'no native compatibility subjects were discovered' "$w/error" || { echo 'FAIL: data-only packed set did not refuse empty native compatibility';cat "$w/error";exit 1; }
 run() {
  mode=$1;name=$2;expected=$3;rc=0;shift 3
  sh "$here/scripts/policy/equivalence-observation.sh" "$mode" --root "$r" --plan "$w/plan" --left "$w/left" --right "$w/right" --left-evidence "$w/left-evidence" --right-evidence "$w/$right_evidence" --evidence "$w/$name" "$@" > "$w/out" 2> "$w/error" || rc=$?
