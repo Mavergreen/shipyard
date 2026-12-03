@@ -31,7 +31,7 @@ export PATH
 host=$(uname -s)/$(uname -m)
 case "$host" in Linux/aarch64)host=Linux/arm64;;esac
 sh "$here/scripts/test-plan.sh" --root "$r" --snapshot "$w/source" --tier runtime --host "$host" --out "$w/plan"
-(cd "$r" && sh "$here/scripts/run-repo-tests.sh" --plan "$w/plan" --evidence "$w/evidence")
+(cd "$r" && sh "$here/scripts/run-repo-tests.sh" --plan "$w/plan" --evidence "$w/evidence") || exit 1
 sh "$here/scripts/test-evidence.sh" verify --root "$r" --plan "$w/plan" --evidence "$w/evidence" --dist "$w/dist" --out "$w/current"
 printf 'context-after\n' > "$w/tools/kernel"
 rc=0
