@@ -17,8 +17,8 @@ done
 root=$(CDPATH='' cd "$root" && pwd -P)
 evidence_root=$root
 . "$SELF/test-evidence-library.sh"
-evidence_prepare_path || exit 2
 dist=$(CDPATH='' cd "$dist" && pwd -P)
+evidence_prepare_path "$dist" || exit 2
 case "$evidence" in /*);;*)evidence=$PWD/$evidence;;esac
 parent=$(CDPATH='' cd "$(dirname "$evidence")" && pwd -P);evidence=$parent/$(basename "$evidence")
 case "$evidence/" in "$root/"*|"$dist/"*)exit 2;;esac
@@ -46,25 +46,17 @@ stevedore=$(env -i PATH="$trusted_path" LC_ALL=C HOME="$host_home" GIT_CONFIG_NO
 stevedore_parent=$(CDPATH='' cd "$(dirname "$stevedore")" && pwd -P)
 case "$stevedore_parent/" in "$root/"*)fail 'package reader belongs to the candidate source';;esac
 stevedore_digest=$(sha "$stevedore")
-sh "$SELF/artifact-readers.sh" --root "$root" --stevedore "$stevedore" --out "$w/readers" || exit 2
+sh "$SELF/artifact-readers.sh" --root "$root" --artifact-root "$dist" --stevedore "$stevedore" --out "$w/readers" || exit 2
 reader_profile=$(sha "$w/readers/profile.tsv")
-tab=$(printf '\t')
-while IFS="$tab" read -r reader_role encoded_path;do
- reader_path=$(printf '%s' "$encoded_path" | sh "$SELF/format.sh" decode) || exit 2
- [ "$reader_path" != - ] || reader_path=
- case "$reader_role" in
-  STEVEDORE)[ -n "$reader_path" ] || exit 2;stevedore=$reader_path;;
-  NM)NM=$reader_path;;LIPO)LIPO=$reader_path;;OTOOL)OTOOL=$reader_path;;AR)AR=$reader_path;;STRINGS)STRINGS=$reader_path;;PYTHON3):;;*)exit 2;;
- esac
-done < "$w/readers/environment.tsv"
-export NM LIPO OTOOL AR STRINGS
+. "$SELF/artifact-reader-environment.sh"
+artifact_reader_environment "$w/readers" || exit 2
 if [ "$mode" = produce ];then
  sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan" --dist "$dist" --out "$w/inventory" || exit 2
  # spec: tests/policy-artifact-test.sh -- the legacy fact protocol has flat whitespace-delimited asset names; unsupported names are not silently omitted.
  awk -F '\t' '$1=="artifact" && $4~/[[:space:]\/]/ {bad=1} END{exit bad ? 2 : 0}' "$w/inventory" || fail 'conformance protocol requires a registered asset-path adapter'
  mkdir -m 700 "$evidence"
  cp "$w/plan" "$evidence/plan.tsv";cp "$w/inventory" "$evidence/inventory.tsv";cp "$w/readers/profile.tsv" "$evidence/readers.tsv"
- # Program subjects come from the complete source inventory, never file extension guesses.
+ # spec: tests/policy-artifact-program-test.sh -- program subjects come from the complete source inventory.
  awk -F '\t' '$1=="artifact" && $3=="program" {print $4}' "$w/inventory" > "$w/programs" || exit 2
  producer_status=0
  (cd "$root" && env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GITHUB_REPOSITORY="$repository" STEVEDORE="$stevedore" NM="$NM" LIPO="$LIPO" OTOOL="$OTOOL" AR="$AR" STRINGS="$STRINGS" sh "$scripts/artifact-facts.sh" "$dist" "$version" "$root" --programs "$w/programs") > "$evidence/facts.txt" 2> "$evidence/producer.log" < /dev/null || producer_status=$?
@@ -97,7 +89,7 @@ if [ "$producer_class" = pass ];then
 fi
 sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan" --dist "$dist" --expected "$evidence/inventory.tsv" --out "$w/after" || exit 2
 [ "$stevedore_digest" = "$(sha "$stevedore")" ] || fail 'package reader changed during observation'
-sh "$SELF/artifact-readers.sh" --root "$root" --stevedore "$stevedore" --out "$w/readers-after" || exit 2
+sh "$SELF/artifact-readers.sh" --root "$root" --artifact-root "$dist" --stevedore "$stevedore" --out "$w/readers-after" || exit 2
 cmp -s "$w/readers/profile.tsv" "$w/readers-after/profile.tsv" || fail 'selected reader context changed during observation'
 printf 'schema\tshipyard-policy/v1\n' > "$w/report"
 identity() { printf 'identity\t%s\t%s\n' "$1" "$2" >> "$w/report"; }

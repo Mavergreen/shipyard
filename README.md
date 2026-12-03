@@ -573,6 +573,24 @@ that sidecar against the original frame and captured process status. It returns
 for missing, inconsistent or incomplete evidence. It reads recorded paths as data;
 it does not establish fresh artifact bindings or build provenance.
 
+`policy/equivalence-observation.sh produce --root ROOT --plan RELEASE_PLAN
+--left DIST_A --right DIST_B --left-evidence CONFORMANCE_A
+--right-evidence CONFORMANCE_B --evidence NEW_DIR` compares every source-planned
+package, standalone archive and raw program role. Both distributions need fresh
+passing artifact-conformance observations. It freezes the complete distribution
+inputs, uses the shared package and validated standalone readers, and invokes the
+native batch comparison. A standalone archive requires a uniquely associated
+package manifest with the same declared target. An empty comparable set blocks.
+
+The corresponding `verify` operation adds `--out NEW_FILE`. It revalidates both
+prerequisites and current inputs, then replays static comparisons through fresh
+host readers. Saved execution paths are read only as data; replay uses newly
+prepared paths and compares complete outcomes against canonical input bindings.
+Exit 0 means all comparable roles pass, 1 means a completed comparison fails, and
+2 means evidence is incomplete or stale. These measurements carry no execution
+or publication authority, establish no independent-build provenance, and do not
+close the separate requirements for other release roles or runtime behavior.
+
 `pkg_read.sh manifest PKG NEW_FILE` exports the uniquely selected manifest's
 original bytes, using the same component and install-location parser as `plist`.
 It refuses existing outputs, missing or ambiguous manifests and payload links.

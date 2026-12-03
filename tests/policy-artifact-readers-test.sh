@@ -13,7 +13,9 @@ READER
 chmod +x "$w/custom-nm";cp "$w/custom-nm" "$w/stevedore"
 run() {
  name=$1;nm=$2;expected=$3;rc=0
- NM="$nm" sh "$here/scripts/policy/artifact-readers.sh" --root "$w/product" --stevedore "$w/stevedore" --out "$w/$name" > "$w/out" 2> "$w/error" || rc=$?
+ set -- --root "$w/product" --stevedore "$w/stevedore" --out "$w/$name"
+ [ -z "${artifact_root-}" ] || set -- "$@" --artifact-root "$artifact_root"
+ NM="$nm" sh "$here/scripts/policy/artifact-readers.sh" "$@" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: $name readers returned $rc expected $expected";cat "$w/error";exit 1; }
 }
 run original "$w/custom-nm" 0
@@ -28,4 +30,16 @@ run candidate-alias "$w/alias" 2
 [ ! -e "$w/candidate-alias" ] && [ ! -e "$w/product/candidate-reader.ran" ] || { echo 'FAIL: candidate-owned alias entered the host-reader context';exit 1; }
 run missing "$w/missing-reader" 0
 awk -F '\t' '$1=="reader" && $2=="NM" && $3=="absent" && $4=="-" {ok=1} END{exit !ok}' "$w/missing/profile.tsv" || { echo 'FAIL: absent reader was reported present';exit 1; }
+ln -s "$w/custom-nm" "$w/product/host-reader-alias"
+run candidate-invocation "$w/product/host-reader-alias" 2
+[ ! -e "$w/candidate-invocation" ] || { echo 'FAIL: candidate-owned invocation was accepted as a host reader';exit 1; }
+mkdir "$w/artifacts"
+artifact_root=$w/artifacts
+run outside-artifact "$w/custom-nm" 0
+cp "$w/custom-nm" "$w/artifacts/owned-reader"
+run artifact-reader "$w/artifacts/owned-reader" 2
+ln -s "$w/artifacts/owned-reader" "$w/artifact-alias"
+run artifact-target-alias "$w/artifact-alias" 2
+ln -s "$w/custom-nm" "$w/artifacts/host-reader-alias"
+run artifact-invocation "$w/artifacts/host-reader-alias" 2
 printf 'PASS: policy-artifact-readers\n'
