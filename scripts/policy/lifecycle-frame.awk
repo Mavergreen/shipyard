@@ -5,6 +5,7 @@ function field(s,t) {t=s;gsub(/%25|%09|%0A|%0D/,"",t);return t !~ /%|[\r\001-\01
 function sha(s) {return (length(s)==40 || length(s)==64) && s~/^[a-f0-9]+$/}
 function number(s) {return s~/^[1-9][0-9]*$/}
 function ref(s) {return s~/^refs\/[A-Za-z0-9._\/-]+$/}
+function head_branch(s) {return s!="" && s!~/%09|%0A|%0D/}
 function actor(s) {return s~/^[A-Za-z0-9_-]+(\[bot\])?$/}
 FNR==1 {
  s=(FILENAME==ARGV[1]?"proposal":"observation")
@@ -33,13 +34,13 @@ FNR==1 {
  } else if(s=="observation" && $1=="coverage") {
   if(NF!=3 || $2!~/^(pulls|issues|runs)$/ || coverage_seen[$2]++ || $3!~/^(complete|cannot-read|denied|transient|unsupported-token)$/)bad=1
   coverage[$2]=$3
- } else if(s=="observation" && $1~/^(pull|issue|run)$/) {
-  if(!number($2) || item_seen[$1,$2]++)bad=1
+ } else if(s=="observation" && $1~/^(pull|issue|run|run-head)$/) {
+  if(!number($2) || item_seen[($1~/^run/?"run":$1),$2]++)bad=1
   if($1=="pull") {if(NF!=7 || !actor($3) || $4=="" || !sha($6) || !ref($7))bad=1}
   else if($1=="issue") {if(NF!=5 || !actor($3) || $4=="")bad=1}
-  else if(NF!=7 || $3!~/^(queued|in_progress|waiting|requested|pending|completed)$/ || $4!~/^[a-z_]+$/ || !ref($5) || !sha($6) || $7!~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/)bad=1
+  else if(NF!=7 || $3!~/^(queued|in_progress|waiting|requested|pending|completed)$/ || $4!~/^[a-z_]+$/ || ($1=="run"?!ref($5):!head_branch($5)) || !sha($6) || $7!~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/)bad=1
   rows[++items]=$0
-  if($1!="run") {item_kind[items]=$1;item_number[items]=$2;item_url[items]=$5}
+  if($1!~/^run/) {item_kind[items]=$1;item_number[items]=$2;item_url[items]=$5}
  } else bad=1
 }
 END {

@@ -857,10 +857,22 @@ base commit, sampling time, and explicit collection coverage for issues, pull
 requests and runs. Both inputs use versioned, completed data frames; unknown
 fields, stale observations and changed source fail verification.
 
+Fleet's `preflight --operation push --repo OWNER/NAME --root ROOT` obtains
+fresh repository identity, remote base, open issues, pull requests and active
+runs. The trusted native `policy/remote.sh lifecycle-plan` adapter derives the
+proposed commit and snapshot from the actual checkout, prepares the closed
+proposal and invokes the same preflight. It accepts no saved approval. Fleet
+preserves blocked reports and checks their observation digest, operation,
+completion and absence of execution authority. Unreadable or changing provider
+collections yield no partial plan. This command does not execute the proposed
+operation; operation-specific review and authorization remain separate.
+
 The report enumerates open work and active runs. Only Renovate's issue titled
 Dependency Dashboard is excluded; Renovate pull requests remain visible. Missing
 collection access cannot establish an empty work list or run queue. The run
-observation covers active runs on every ref; main-queue counts are separate.
+observation covers all active runs. API `head_branch` association labels use
+`run-head` records and remain distinct from full-ref `run` records; neither
+authenticates publication eligibility. Main-queue counts are separate.
 Release proposals and main workflow changes with an active run require its
 verified publication classification. A local `approved` field cannot satisfy a
 review or permission boundary.

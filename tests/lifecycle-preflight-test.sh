@@ -23,6 +23,28 @@ sh "$here/scripts/lifecycle-preflight.sh" --operation push --root "$r" --observe
 [ "$rc" = 0 ] || { echo "FAIL: complete lifecycle readiness returned $rc";cat "$w/error";exit 1; }
 sh "$here/scripts/policy/format.sh" validate "$w/report"
 awk -F '\t' '$1=="identity" && $2=="execution-authority" && $3=="none" {n++} END{exit n!=1}' "$w/report" || { echo 'FAIL: lifecycle planner claimed execution authority';exit 1; }
+# spec: scripts/lifecycle-preflight.sh -- The remote adapter prepares its own source-bound proposal, never a saved approval.
+rc=0
+sh "$here/scripts/policy/remote.sh" lifecycle-plan --root "$r" --operation push --repo Mavergreen/widget --repository-id 42 --ref refs/heads/main < "$w/observed" > "$w/remote-report" 2> "$w/remote-error" || rc=$?
+[ "$rc" = 0 ] || { echo "FAIL: remote lifecycle readiness returned $rc";cat "$w/remote-error";exit 1; }
+sh "$here/scripts/policy/format.sh" validate "$w/remote-report"
+awk -F '\t' '$1=="identity" && $2=="execution-authority" && $3=="none" {n++} END{exit n!=1}' "$w/remote-report"
+# spec: scripts/lifecycle-preflight.sh -- Malformed or differently bound metadata cannot produce a partial remote report.
+for mode in truncated wrong-repository denied contributor;do
+ case "$mode" in
+  truncated)sed '$d' "$w/observed" > "$w/remote-input";want=2;;
+  wrong-repository)sed 's@Mavergreen/widget@Mavergreen/other@g' "$w/observed" > "$w/remote-input";want=2;;
+  denied)sed 's/coverage	issues	complete/coverage	issues	denied/' "$w/observed" > "$w/remote-input";want=2;;
+  contributor)sed '$d' "$w/observed" > "$w/remote-input";printf 'issue\t7\talice\tWork\thttps://github.com/Mavergreen/widget/issues/7\nend\t9\n' >> "$w/remote-input";want=2;;
+ esac
+ rc=0
+ sh "$here/scripts/policy/remote.sh" lifecycle-plan --root "$r" --operation push --repo Mavergreen/widget --repository-id 42 --ref refs/heads/main < "$w/remote-input" > "$w/remote-$mode" 2> "$w/remote-error" || rc=$?
+ [ "$rc" = "$want" ] || { echo "FAIL: remote $mode returned $rc";cat "$w/remote-error";exit 1; }
+ case "$mode" in
+  truncated|wrong-repository)[ ! -s "$w/remote-$mode" ] || { echo 'FAIL: invalid metadata produced a report';exit 1; };;
+  *)sh "$here/scripts/policy/format.sh" validate "$w/remote-$mode";grep -q 'identity.*disposition.*blocked' "$w/remote-$mode" || exit 1;;
+ esac
+done
 cp "$w/proposal" "$w/proposal-base";cp "$w/observed" "$w/observed-base"
 recount() {
  awk -F '\t' 'BEGIN{OFS="\t"} $1!="end" {print;n++} END{print "end",n-1}' "$1" > "$w/recount"
@@ -77,7 +99,7 @@ awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="operation" {$3="release"} $1
 run conflicting-release 2
 [ -f "$w/conflicting-release.report" ] || { echo 'FAIL: release conflict was malformed rather than reported';exit 1; }
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="run" {$4="workflow_dispatch";$5="refs/heads/topic"} {print}' "$w/observed" > "$w/topic";mv "$w/topic" "$w/observed"
-# Keep the remote target observation bound to main; the active run is on a branch.
+# spec: scripts/lifecycle-preflight.sh -- Keep the remote target observation bound to main; the active run is on a branch.
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="ref" {$3="refs/heads/main"} {print}' "$w/observed" > "$w/main";mv "$w/main" "$w/observed"
 run branch-dispatch-conflict 2
 reset
@@ -106,7 +128,7 @@ reset
 before=$(shasum -a 256 < "$w/report")
 rc=0;sh "$here/scripts/lifecycle-preflight.sh" --operation push --root "$r" --observed "$w/observed" --proposal "$w/proposal" --out "$w/report" > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ "$(shasum -a 256 < "$w/report")" = "$before" ] || { echo 'FAIL: existing report was overwritten';exit 1; }
-# An empty commit changes the approved revision without changing snapshot bytes.
+# spec: scripts/lifecycle-preflight.sh -- An empty commit changes the approved revision without changing snapshot bytes.
 git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm next
 next=$(git -C "$r" rev-parse HEAD)
 sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/same-source"
@@ -121,7 +143,7 @@ awk -F '\t' -v base="$orphan" 'BEGIN{OFS="\t"} $1=="identity" && $2=="base-revis
 awk -F '\t' -v base="$orphan" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=base} {print}' "$w/observed" > "$w/base";mv "$w/base" "$w/observed"
 run unrelated-base 1
 awk -F '\t' '$1=="result" && $2=="history-fast-forward" && $3=="fail" {n++} END{exit n!=1}' "$w/unrelated-base.report" || { echo 'FAIL: unrelated base was not rejected';exit 1; }
-# A clean status must not hide source edits from the proposed immutable commit.
+# spec: scripts/lifecycle-preflight.sh -- A clean status must not hide source edits from the proposed immutable commit.
 reset
 git -C "$r" update-index --assume-unchanged INGREDIENTS.md
 printf 'uncommitted hidden edit\n' > "$r/INGREDIENTS.md"
@@ -130,4 +152,17 @@ sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/hidden-source"
 shasum -a 256 < "$w/hidden-source" > "$w/hash";read -r hidden rest < "$w/hash"
 awk -F '\t' -v revision="$next" -v snapshot="$hidden" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=revision} $1=="identity" && $2=="snapshot-sha256" {$3=snapshot} {print}' "$w/proposal" > "$w/hidden";mv "$w/hidden" "$w/proposal"
 run hidden-uncommitted-source 2
+# spec: scripts/lifecycle-preflight.sh -- API head_branch labels remain distinct from an execution ref.
+git -C "$r" update-index --no-assume-unchanged INGREDIENTS.md
+printf 'ingredients\n' > "$r/INGREDIENTS.md"
+reset
+awk -F '\t' -v revision="$next" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=revision} {print}' "$w/proposal" > "$w/next";mv "$w/next" "$w/proposal"
+printf 'run-head\t29\tin_progress\tworkflow_dispatch\tmain\t%s\t.github/workflows/release.yml\n' "$revision" >> "$w/observed";recount "$w/observed"
+run api-head-association 0
+grep -q 'API head_branch' "$w/api-head-association.report" || { echo 'FAIL: API head metadata was treated as execution context';exit 1; }
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="run-head" {$5="topic/%25branch+"} {print}' "$w/observed" > "$w/raw-head";mv "$w/raw-head" "$w/observed"
+run api-head-encoded 0
+grep -q 'API head_branch=topic/%25branch+' "$w/api-head-encoded.report" || { echo 'FAIL: head branch bytes changed';exit 1; }
+printf 'run\t29\tin_progress\tworkflow_dispatch\trefs/heads/main\t%s\t.github/workflows/release.yml\n' "$revision" >> "$w/observed";recount "$w/observed"
+run duplicate-run-kind 2
 printf 'PASS: lifecycle-preflight\n'
