@@ -7,7 +7,12 @@ evidence_prepare_path() {
  for directory in $PATH;do
   case "$directory" in /*);;*)continue;;esac
   directory=$(CDPATH='' cd "$directory" 2>/dev/null && pwd -P) || continue
-  case "$directory/" in "${evidence_root%/}/"*)continue;;esac
+  evidence_owned=no
+  for evidence_boundary in "$evidence_root" "$@";do
+   [ -n "$evidence_boundary" ] || continue
+   case "$directory/" in "${evidence_boundary%/}/"*)evidence_owned=yes;;esac
+  done
+  [ "$evidence_owned" = no ] || continue
   trusted_path=${trusted_path:+$trusted_path:}$directory
  done
  IFS=$evidence_path_ifs

@@ -4,17 +4,21 @@
 set -eu
 case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
 SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
-root=;stevedore=;out=
+root=;stevedore=;out=;artifact_root=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)root=$2;;--stevedore)stevedore=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in --root)root=$2;;--artifact-root)artifact_root=$2;;--stevedore)stevedore=$2;;--out)out=$2;;*)exit 2;;esac
  shift 2
 done
 [ -d "$root" ] && [ -f "$stevedore" ] && [ -x "$stevedore" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
+if [ -n "$artifact_root" ];then
+ [ -d "$artifact_root" ] || exit 2
+ artifact_root=$(CDPATH='' cd "$artifact_root" && pwd -P) || exit 2
+fi
 evidence_root=$root
 . "$SELF/test-evidence-library.sh"
-evidence_prepare_path || exit 2
+evidence_prepare_path "$artifact_root" || exit 2
 . "$SELF/../lib/mach-nm.sh"
 case "$out" in /*);;*)out=$PWD/$out;;esac
 parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P);out=$parent/$(basename "$out")
@@ -38,6 +42,12 @@ for reader_role in STEVEDORE NM LIPO OTOOL AR STRINGS PYTHON3;do
  reader_status=absent;reader_digest=-;reader_invocation=${reader_invocation:--}
  if [ "$reader_invocation" != - ] && [ -f "$reader_invocation" ] && [ -x "$reader_invocation" ];then
   case "$reader_invocation" in /*);;*)exit 2;;esac
+  reader_invocation_parent=$(CDPATH='' cd "${reader_invocation%/*}" && pwd -P) || exit 2
+  reader_invocation_owned=$reader_invocation_parent/${reader_invocation##*/}
+  for reader_boundary in "$root" "$artifact_root";do
+   [ -n "$reader_boundary" ] || continue
+   case "$reader_invocation_owned" in "$reader_boundary"/*)printf 'artifact-readers: candidate-owned invocation is not a host provider\n' >&2;exit 2;;esac
+  done
   reader_cursor=$reader_invocation;reader_links=0
   while [ -L "$reader_cursor" ];do
    reader_links=$((reader_links+1));[ "$reader_links" -le 40 ] || exit 2
@@ -46,7 +56,10 @@ for reader_role in STEVEDORE NM LIPO OTOOL AR STRINGS PYTHON3;do
   done
   reader_parent=$(CDPATH='' cd "${reader_cursor%/*}" && pwd -P) || exit 2
   reader_physical=$reader_parent/${reader_cursor##*/}
-  case "$reader_physical" in "$root"/*)printf 'artifact-readers: candidate-owned reader is not a host provider\n' >&2;exit 2;;esac
+  for reader_boundary in "$root" "$artifact_root";do
+   [ -n "$reader_boundary" ] || continue
+   case "$reader_physical" in "$reader_boundary"/*)printf 'artifact-readers: candidate-owned reader is not a host provider\n' >&2;exit 2;;esac
+  done
   [ -f "$reader_physical" ] && [ -x "$reader_physical" ] || exit 2
   shasum -a 256 < "$reader_physical" > "$w/hash" || exit 2
   read -r reader_digest rest < "$w/hash" || exit 2
@@ -60,7 +73,7 @@ for reader_role in STEVEDORE NM LIPO OTOOL AR STRINGS PYTHON3;do
  printf '\n' >> "$w/environment"
  reader_count=$((reader_count+1))
 done
-# Invocation aliases can change argv[0] behavior even when their target bytes match.
+# spec: tests/policy-artifact-program-test.sh -- invocation aliases can change behavior despite identical target bytes.
 shasum -a 256 < "$w/environment" > "$w/environment.hash" || exit 2
 read -r environment_digest rest < "$w/environment.hash" || exit 2
 [ "${#environment_digest}" = 64 ] || exit 2

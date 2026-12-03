@@ -33,8 +33,10 @@ for floor in 10.9 10.10;do
  sh "$here/scripts/policy/artifact-observation.sh" verify --root "$r" --plan "$w/$floor.plan" --dist "$w/dist" --evidence "$w/$floor.evidence" --out "$w/$floor.report" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: raw program verification returned $rc expected $expected";cat "$w/error";exit 1; }
  if [ "$floor" = 10.9 ];then
-  # Both aliases have the same actual program bytes, but argv[0] changes its
-  # behavior: one delegates to genuine LLVM nm, the other cannot measure.
+  sh "$here/scripts/policy/equivalence-observation.sh" produce --root "$r" --plan "$w/$floor.plan" --left "$w/dist" --right "$w/dist" --left-evidence "$w/$floor.evidence" --right-evidence "$w/$floor.evidence" --evidence "$w/program-equivalence" > "$w/out" 2> "$w/error" || { cat "$w/error";echo 'FAIL: no-package raw program equivalence';exit 1; }
+  sh "$here/scripts/policy/equivalence-observation.sh" verify --root "$r" --plan "$w/$floor.plan" --left "$w/dist" --right "$w/dist" --left-evidence "$w/$floor.evidence" --right-evidence "$w/$floor.evidence" --evidence "$w/program-equivalence" --out "$w/program-equivalence.report" > "$w/out" 2> "$w/error" || { cat "$w/error";echo 'FAIL: no-package raw program equivalence verification';exit 1; }
+  # spec: scripts/policy/artifact-readers.sh -- identical target bytes can behave
+  #       differently through invocation aliases; only one delegates to genuine LLVM nm.
   NM=$w/nm-broken;export NM
   rc=0
   sh "$here/scripts/policy/artifact-observation.sh" produce --root "$r" --plan "$w/$floor.plan" --dist "$w/dist" --evidence "$w/changed-invocation.evidence" > "$w/out" 2> "$w/error" || rc=$?
