@@ -105,10 +105,11 @@ cmp -s "$w/data" "$w/rechecked" || fail 'planning inputs changed during prefligh
 disposition=ready-for-host-review;[ "$status" = 0 ] || disposition=blocked
 {
  printf 'schema\tshipyard-policy/v1\nidentity\tscope\tlifecycle-preflight-observations\nidentity\texecution-authority\tnone\nidentity\tdisposition\t%s\nidentity\toperation\t%s\n' "$disposition" "$operation"
+ printf 'identity\trepository\t%s\nidentity\trepository-id\t%s\nidentity\tref\t%s\nidentity\tbase-revision\t%s\nidentity\tmutation-scope\t%s\n' "$repository" "$(value repository-id)" "$ref" "$base" "$(value mutation-scope)"
  printf 'identity\trevision\t%s\nidentity\tsnapshot-sha256\t%s\nidentity\thelper-sha256\t%s\n' "$revision" "$snapshot" "$code"
  printf 'identity\tproposal-sha256\t%s\nidentity\tobservation-sha256\t%s\n' "$(sha "$w/proposal")" "$(sha "$w/observed")"
  cat "$w/results"
- printf 'end\t%s\n' "$(awk 'END{print NR+9}' "$w/results")"
+ printf 'end\t%s\n' "$(awk 'END{print NR+14}' "$w/results")"
 } > "$w/report"
 sh "$P/format.sh" validate "$w/report" || exit 2
 pending=$(mktemp "$out.pending.XXXXXX");cp "$w/report" "$pending"
