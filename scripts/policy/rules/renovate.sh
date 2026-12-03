@@ -57,21 +57,6 @@ while IFS="$tab" read -r path type;do
  fi
 done < "$w/subjects"
 else
- model_bound() {
-  shasum -a 256 < "$w/config" > "$w/config-hash" || return 2
-  read -r expected_hash rest < "$w/config-hash" || return 2
-  expected_source=$(field "$w/config") || return 2
-  awk -F '\t' -v digest="$expected_hash" -v source="$expected_source" '
-   $1=="identity" {
-    n++
-    if($2=="source-file") {files++;if($3!=source)bad=1}
-    else if($2=="source-sha256") {hashes++;if($3!=digest)bad=1}
-    else if($2=="format") {formats++;if($3!="json")bad=1}
-    else bad=1
-   }
-   END{exit bad || n!=3 || files!=1 || hashes!=1 || formats!=1}
-  ' "$w/model"
- }
  path=.github/renovate.json
  type=$(awk -F '\t' '$1=="subject" && $2==".github/renovate.json" {print $3}' "$snapshot")
  if [ "$type" != file ] || ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$path" "$w/config";then
@@ -80,7 +65,7 @@ else
   result blocked "$path" "strict native JSON reader cannot complete: $(cat "$w/reader-error")" 'restore the reader dependencies and valid JSON with unique keys'
  elif ! LC_ALL=C awk -f "$SELF/structured/validate.awk" "$w/model" > "$w/model-validation" 2>&1;then
   result blocked "$path" 'native JSON reader returned an incomplete or invalid structured model' 'restore the complete shared reader and model validator'
- elif ! model_bound;then
+ elif ! sh "$SELF/structured/bind-source.sh" "$w/model" "$w/config" json;then
   result blocked "$path" 'native JSON model belongs to different source bytes, path, or format' 'parse the exact frozen canonical config through the shared native reader'
  elif awk -F '\t' '
   $1=="map" && $2=="$" {root++}

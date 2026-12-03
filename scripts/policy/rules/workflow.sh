@@ -4,7 +4,7 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-[ "${1:-}" = workflow-duplicate-keys ] || exit 2
+case "${1:-}" in workflow-duplicate-keys|release-concurrency);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=;kind=
 while [ $# -gt 0 ];do
@@ -19,7 +19,7 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/workflow-syntax.XXXXXX");trap 'rm -rf "$w"' EXIT
 : > "$w/results"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode;}
 result() { printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$2" "$(field "$3")" "$(field "$4")" >> "$w/results";}
-awk -F '\t' '$1=="subject" && $2~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/ {print $2 "\t" $3}' "$snapshot" > "$w/subjects"
+awk -F '\t' -v id="$id" '$1=="subject" && $2~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/ && (id=="workflow-duplicate-keys" || $2~/^[.]github\/workflows\/release[.]ya?ml$/) {print $2 "\t" $3}' "$snapshot" > "$w/subjects"
 n=0;tab=$(printf '\t')
 while IFS="$tab" read -r path type;do
  n=$((n+1))
@@ -29,14 +29,28 @@ while IFS="$tab" read -r path type;do
  if ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$path" "$w/source" --allow-candidate;then
   result blocked "$path" 'workflow source is unavailable or changed' 'restore the complete source snapshot';continue
  fi
- if sh "$SELF/workflow/model.sh" read "$w/source" --out "$w/model" > "$w/out" 2> "$w/error";then
-  result pass "$path" 'strict native YAML parse rejects duplicate keys' '-'
+ if sh "$SELF/workflow/model.sh" read "$w/source" --out "$w/model" > "$w/out" 2> "$w/error" && sh "$SELF/structured/bind-source.sh" "$w/model" "$w/source" yaml 2>> "$w/error";then
+  if [ "$id" = workflow-duplicate-keys ];then
+   result pass "$path" 'strict native YAML parse rejects duplicate keys' '-'
+  else
+   query_rc=0
+   if sh "$SELF/workflow/model.sh" concurrency --catalog --model "$w/model" --out "$w/catalog" > "$w/out" 2> "$w/error";then
+    sh "$SELF/workflow/model.sh" concurrency --model "$w/model" --out "$w/proof" > "$w/out" 2> "$w/error" || query_rc=$?
+    case "$query_rc" in
+     0|1)
+      if shasum -a 256 < "$w/catalog" > "$w/hash" && read -r catalog_hash rest < "$w/hash" && sh "$SELF/format.sh" validate "$w/proof" 2>> "$w/error" && awk -v catalog_hash="$catalog_hash" -v expected_exit="$query_rc" -f "$SELF/workflow/concurrency-result.awk" "$w/catalog" "$w/proof" 2>> "$w/error";then
+       awk -F '\t' -v prefix="$path" 'BEGIN{OFS="\t"} $1=="result" {$4=prefix ":" $4;print}' "$w/proof" >> "$w/results"
+      else result blocked "$path" "queue proof is incomplete or unbound: $(cat "$w/error")" 'restore the complete native queue-property checker and expected case catalog';fi ;;
+     *) result blocked "$path" "queue identity cannot be proven: $(cat "$w/error")" 'use the canonical ref/run-ID concurrency contract or extend its registered proof adapter' ;;
+    esac
+   else result blocked "$path" "queue event coverage is unavailable: $(cat "$w/error")" 'restore a closed source event set and supported caller context';fi
+  fi
  else
-  result blocked "$path" "$(cat "$w/error")" 'remove duplicate keys or unsupported YAML syntax; the native reader must complete'
+  result blocked "$path" "$(cat "$w/error")" 'restore valid unchanged workflow source and the complete matching native reader'
  fi
- rm -f "$w/source" "$w/model"
+ rm -f "$w/source" "$w/model" "$w/catalog" "$w/proof"
 done < "$w/subjects"
-[ "$n" != 0 ] || result not-applicable . 'no workflow YAML subjects in this source snapshot' '-'
+[ "$n" != 0 ] || result not-applicable . 'no applicable workflow source subjects for this contract' '-'
 mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$snapshot")
 case "$mode" in
  git)sh "$SELF/snapshot.sh" --root "$root" --out "$w/current";;

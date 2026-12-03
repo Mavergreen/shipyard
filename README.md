@@ -391,8 +391,9 @@ absolute path; `SEVENZIP_CACHE` changes its cache directory.
 Run `shipyard-check --root .` after installing shipyard, or
 `sh scripts/policy-check.sh --root .` from this checkout. `--list` shows each
 contract's migration state; `--explain RULE` reads its rationale. The current
-checkout slice checks ingredient presence, untracked VERSION, private working
-files, and scoped compatibility decisions. Other contracts are explicitly
+checkout slice checks ingredient presence, untracked and explicitly ignored VERSION,
+private working files, scoped compatibility decisions, canonical discovery copies,
+Renovate config locations/shared metadata, workflow syntax and release queue identity. Other contracts are explicitly
 deferred; continue running the existing family gate and test suites.
 
 The checkout command needs POSIX shell, Git (or a verified snapshot export),
@@ -754,8 +755,17 @@ The scope checks publication eligibility, successful ordered proofs, fresh build
 scan eligibility after signing attempts, publishing-only smoke and concurrency
 identity preservation in each supplied scenario. Unsupported identity-dependent
 comparisons and unresolved reusable producers block instead of becoming passes.
-The registry continues to show planned workflow rules until complete trusted
-producer coverage, scenario generation and adoption have been demonstrated.
+The dedicated `model.sh concurrency --model MODEL --out NEW` query proves queue
+identity separately from job execution. It covers the declared event set plus the
+family PR/push/dispatch contract using symbolic refs and run IDs. Unknown queue
+values, computed property access, unsupported numeric identity arrangements and
+open reusable callers block inspection. `--catalog` emits the source/model-bound
+expected cases; an independent consumer rejects missing cases, stale bindings and
+process/verdict mismatches. The default source checker applies this query to release
+workflow YAML. Parser models must match the actual frozen source path, bytes and
+format before either syntax or queue proof can pass.
+Other workflow contracts remain planned until complete trusted producer coverage,
+scenario generation and adoption have been demonstrated.
 
 `model.sh closure --root ROOT --snapshot FILE --entry WORKFLOW --out NEW_DIR`
 freezes reachable local reusable workflow sources and models into an atomic
