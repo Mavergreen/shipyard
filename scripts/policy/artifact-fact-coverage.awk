@@ -1,0 +1,26 @@
+# platform: host-agnostic
+# spec: tests/policy-artifact-test.sh -- expected file membership and expected content observations are distinct obligations; a complete list of names cannot stand in for package/archive/feed measurements.
+FILENAME==ARGV[1] {
+ if($1=="artifact") {expected[$4]=$3;n++}
+ next
+}
+$1=="asset" {
+ if(NF!=3 || !($2 in expected) || assets[$2]++ || $3!~/^[0-9]+$/)bad=1
+ next
+}
+$1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
+ kind=($1=="pkg" ? "package" : ($1=="appcast" ? "feed" : ($1=="notes-render" ? "notes" : $1)))
+ if(!($2 in expected) || expected[$2]!=kind)bad=1
+ if(($1=="pkg" && NF!=5) || ($1=="standalone" && (NF<3 || $3!~/^(ok|fail)$/)) || ($1=="appcast" && NF!=6) || ($1=="notes-render" && (NF!=3 || length($3)!=64 || $3~/[^a-f0-9]/)) || ($1=="build-info" && NF<4))bad=1
+ typed[$2]++
+ next
+}
+$1=="macho" && expected[$2]=="program" {if(NF!=8 || length($8)!=64 || $8~/[^a-f0-9]/)bad=1;typed[$2]++}
+END {
+ for(p in expected) {
+  if(!assets[p])bad=1
+  if(expected[p]!="data" && !typed[p])bad=1
+  if(expected[p]~/^(package|standalone|feed|notes)$/ && typed[p]!=1)bad=1
+ }
+ exit (bad || !n) ? 2 : 0
+}
