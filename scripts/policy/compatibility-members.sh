@@ -12,12 +12,16 @@ trap 'rc=$?;[ "$rc" = 0 ] || rm -rf "$out";exit "$rc"' EXIT
 encode() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
 sha() { shasum -a 256 < "$1" > "$out/hash" || exit 2;read -r digest rest < "$out/hash" || exit 2;printf '%s\n' "$digest"; }
 tab=$(printf '\t')
-awk -F '\t' '$1=="artifact" && $3~/^(program|package|standalone)$/ {if($5!~/^(x86_64|arm64|universal)$/)bad=1;print $2 "\t" $3 "\t" $4 "\t" $5;n++} END{exit bad || !n ? 2 : 0}' "$inventory" > "$out/assets" || exit 2
+awk -F '\t' '$1=="artifact" {
+ if($3!~/^(program|package|standalone|feed|notes|build-info|data)$/)bad=1
+ if($3~/^(program|package|standalone)$/){if($5!~/^(x86_64|arm64|universal)$/)bad=1;n++}
+ print $2 "\t" $3 "\t" $4 "\t" $5
+} END{exit bad || !n ? 2 : 0}' "$inventory" > "$out/assets" || exit 2
 : > "$out/programs.tsv";: > "$out/trees.tsv";: > "$out/actual-facts"
 while IFS="$tab" read -r role kind asset target;do
  prefix=;root_kind=tree
  case "$kind" in
-  program)member_root=$dist;printf '%s\n' "$asset" > "$out/files";;
+  program|feed|notes|build-info|data)member_root=$dist;printf '%s\n' "$asset" > "$out/files";;
   package)
    member_root=$out/roots/$role;root_kind=volume
    sh "$scripts/pkg_read.sh" volume "$dist/$asset" "$member_root" > "$out/$role.reader.log" 2>&1 || { cat "$out/$role.reader.log" >&2;exit 2; };;
@@ -26,7 +30,7 @@ while IFS="$tab" read -r role kind asset target;do
    sh "$scripts/check-standalone-archive.sh" --repo "$root" --defer-unused --extract-out "$member_root" "$dist/$asset" > "$out/$role.reader.log" 2>&1 || { cat "$out/$role.reader.log" >&2;exit 2; }
    prefix=${asset%-macos-*.tar.gz}/;;
  esac
- if [ "$kind" != program ];then
+ if [ "$kind" = package ] || [ "$kind" = standalone ];then
   sh "$SELF/snapshot.sh" --tree --root "$member_root" --out "$out/$role.tree" || exit 2
   tree_digest=$(sha "$out/$role.tree") || exit 2
   printf '%s\t%s\n' "$role" "$tree_digest" >> "$out/trees.tsv"
@@ -37,6 +41,10 @@ while IFS="$tab" read -r role kind asset target;do
   rc=0
   sh "$scripts/macho-slices.sh" --require-readable "$member_root/$member" > "$out/slices" || rc=$?
   case "$rc" in 0);;1)[ "$kind" != program ] || exit 2;continue;;4)exit 4;;*)exit 2;;esac
+  case "$kind" in
+   program|package|standalone);;
+   *)echo "compatibility-members: native image $asset is declared as $kind; declare a measured program" >&2;exit 2;;
+  esac
   [ -s "$out/slices" ] || exit 2
   member_digest=$(sha "$member_root/$member")
   legacy_path=$(printf '%s' "$prefix$member" | sed -e 's/%/%25/g' -e 's/ /%20/g')
