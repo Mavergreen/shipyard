@@ -1538,6 +1538,8 @@ repository someone/golang-126"
 SD="$(sh "$here/../scripts/fetch_stevedore.sh")" || { echo "FAIL: fetch_stevedore.sh failed -- the real-pkg block is the only gate for artifact-facts reading a pkg, so it cannot be skipped"; exit 1; }
 export STEVEDORE="$SD"
 {
+  _package_fixture_umask=$(umask)
+  umask 022
   _pk="$(mktemp -d "${TMPDIR:-/tmp}/conformance-pkg.XXXXXX")"   # template: 10.9 BSD mktemp requires one
   _st="$_pk/stage"; _ap="$_st/Library/Application Support/Mavergreen/x-updater.app/Contents"
   mkdir -p "$_ap/Frameworks/Sparkle.framework/Resources" "$_st/Library/LaunchAgents" "$_st/usr/local/mavergreen/x/bin" "$_pk/dist" "$_pk/comp" "$_pk/archive"
@@ -1666,6 +1668,7 @@ PLIST
     && printf "%s\n" "$_fu" | grep -qxF end-of-facts && ! printf "%s\n" "$_fu" | grep -q "^abort" \
     && printf "%s\n" "$_fu" | grep -q "^pkg good.pkg 1 none dev.mavergreen.ok$" \
     || { echo "FAIL: unreadable pkg is a fact, not an abort: $_fu"; exit 1; }
+  umask "$_package_fixture_umask"
 }
 
 {
