@@ -7,12 +7,13 @@ SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
 scripts=$(CDPATH='' cd "$SELF/.." && pwd -P)
 mode=${1-};[ $# -gt 0 ] && shift
 case "$mode" in produce|verify);;*)exit 2;;esac
-root=;plan=;dist=;evidence=;out=
+root=;plan=;dist=;evidence=;out=;phase=final
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)root=$2;;--plan)plan=$2;;--dist)dist=$2;;--evidence)evidence=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in --root)root=$2;;--plan)plan=$2;;--dist)dist=$2;;--evidence)evidence=$2;;--out)out=$2;;--phase)phase=$2;;*)exit 2;;esac
  shift 2
 done
+case "$phase" in before-sign|final);;*)exit 2;;esac
 [ -d "$root" ] && [ -f "$plan" ] && [ ! -L "$plan" ] && [ -d "$dist" ] && [ -n "$evidence" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
 evidence_root=$root
@@ -35,10 +36,14 @@ trap 'rc=$?;rm -rf "$w";[ -z "$pending" ] || rm -f "$pending";exit "$rc"' EXIT
 mkdir "$w/home" "$w/tmp"
 sha() { shasum -a 256 < "$1" > "$w/hash" || exit 2;read -r digest rest < "$w/hash" || exit 2;printf '%s\n' "$digest"; }
 fail() { printf 'artifact-observation: %s\n' "$1" >&2;exit 2; }
+artifact_inventory() { sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan" --dist "$dist" --phase "$phase" "$@"; }
 cp "$plan" "$w/plan"
 sh "$SELF/release-plan-format.sh" "$w/plan" || exit 2
 value() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/plan"; }
 version=$(value version);repository=$(value repository)
+if [ "$phase" = before-sign ];then
+ sh "$SELF/release-phase-inventory.sh" --root "$root" --plan "$w/plan" --phase before-sign --out "$w/phase-request.tsv" || exit 2
+fi
 host_home=${HOME:-$w/home}
 case "$host_home/" in "$root/"*)host_home=$w/home;;esac
 stevedore=$(env -i PATH="$trusted_path" LC_ALL=C HOME="$host_home" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 sh "$scripts/fetch_stevedore.sh") || fail 'pinned native package reader is unavailable'
@@ -56,23 +61,28 @@ collect_facts() {
  (cd "$root" && env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GITHUB_REPOSITORY="$repository" STEVEDORE="$stevedore" NM="$NM" LIPO="$LIPO" OTOOL="$OTOOL" AR="$AR" STRINGS="$STRINGS" sh "$scripts/artifact-facts.sh" "$dist" "$version" "$root" --programs "$w/programs") < /dev/null
 }
 if [ "$mode" = produce ];then
- sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan" --dist "$dist" --out "$w/inventory" || exit 2
+ artifact_inventory --out "$w/inventory" || exit 2
  # spec: tests/policy-artifact-test.sh -- the legacy fact protocol has flat whitespace-delimited asset names; unsupported names are not silently omitted.
  awk -F '\t' '$1=="artifact" && $4~/[[:space:]\/]/ {bad=1} END{exit bad ? 2 : 0}' "$w/inventory" || fail 'conformance protocol requires a registered asset-path adapter'
  mkdir -m 700 "$evidence"
  cp "$w/plan" "$evidence/plan.tsv";cp "$w/inventory" "$evidence/inventory.tsv";cp "$w/readers/profile.tsv" "$evidence/readers.tsv"
+ [ "$phase" != before-sign ] || cp "$w/phase-request.tsv" "$evidence/phase-request.tsv"
  # spec: tests/policy-artifact-program-test.sh -- program subjects come from the complete source inventory.
  producer_status=0
  collect_facts > "$evidence/facts.txt" 2> "$evidence/producer.log" || producer_status=$?
 else
  for file in plan.tsv inventory.tsv readers.tsv facts.txt producer.log consumer.log observation.tsv;do [ -f "$evidence/$file" ] && [ ! -L "$evidence/$file" ] || exit 2;done
  cmp -s "$w/plan" "$evidence/plan.tsv" || exit 2
+ if [ "$phase" = before-sign ];then
+  [ -f "$evidence/phase-request.tsv" ] && [ ! -L "$evidence/phase-request.tsv" ] || exit 2
+  cmp -s "$w/phase-request.tsv" "$evidence/phase-request.tsv" || fail 'before-sign request no longer matches complete source intent'
+ fi
  cmp -s "$w/readers/profile.tsv" "$evidence/readers.tsv" || fail 'selected reader context changed since observation'
  sh "$SELF/format.sh" validate "$evidence/observation.tsv" || exit 2
  producer_status=$(awk -F '\t' '$1=="identity" && $2=="producer-status" {print $3}' "$evidence/observation.tsv")
  case "$producer_status" in ''|*[!0-9]*)exit 2;;esac
  [ "$producer_status" -le 255 ] || exit 2
- sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan" --dist "$dist" --expected "$evidence/inventory.tsv" --out "$w/inventory" || exit 2
+ artifact_inventory --expected "$evidence/inventory.tsv" --out "$w/inventory" || exit 2
 fi
 consumer_status=not-run;verdict=blocked;reason=fact-producer-failed;status=2
 [ "$mode" != produce ] || : > "$evidence/consumer.log"
@@ -89,7 +99,9 @@ if [ "$producer_class" = pass ];then
  fi
  if awk -F '\t' -f "$SELF/artifact-fact-coverage.awk" "$w/inventory" FS=' ' "$evidence/facts.txt";then
   consumer_status=0
-  env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GITHUB_REPOSITORY="$repository" sh "$scripts/check-artifact-conformance.sh" < "$evidence/facts.txt" > "$w/consumer.log" 2>&1 || consumer_status=$?
+  set -- "$scripts/check-artifact-conformance.sh"
+  if [ "$phase" = before-sign ];then set -- "$@" --before-sign-request "$w/phase-request.tsv" --inventory "$w/inventory";fi
+  env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GITHUB_REPOSITORY="$repository" sh "$@" < "$evidence/facts.txt" > "$w/consumer.log" 2>&1 || consumer_status=$?
   if [ "$mode" = produce ];then cp "$w/consumer.log" "$evidence/consumer.log";fi
   case "$consumer_status" in
    0)consumer_class=$(sh "$scripts/run-repo-tests.sh" --classify "$scripts/check-artifact-conformance.sh" 0 "$w/consumer.log") || exit 2
@@ -99,20 +111,26 @@ if [ "$producer_class" = pass ];then
   esac
  else reason=fact-coverage-incomplete;fi
 fi
-sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan" --dist "$dist" --expected "$evidence/inventory.tsv" --out "$w/after" || exit 2
+artifact_inventory --expected "$evidence/inventory.tsv" --out "$w/after" || exit 2
 [ "$stevedore_digest" = "$(sha "$stevedore")" ] || fail 'package reader changed during observation'
 sh "$SELF/artifact-readers.sh" --root "$root" --artifact-root "$dist" --stevedore "$stevedore" --out "$w/readers-after" || exit 2
 cmp -s "$w/readers/profile.tsv" "$w/readers-after/profile.tsv" || fail 'selected reader context changed during observation'
 printf 'schema\tshipyard-policy/v1\n' > "$w/report"
 identity() { printf 'identity\t%s\t%s\n' "$1" "$2" >> "$w/report"; }
-identity scope artifact-conformance-observation;identity execution-authority none
+scope=artifact-conformance-observation;rule_id=artifact-conformance
+if [ "$phase" = before-sign ];then scope=artifact-conformance-before-sign-observation;rule_id=artifact-conformance-before-sign;fi
+identity scope "$scope";identity execution-authority none
+if [ "$phase" = before-sign ];then
+ identity phase before-sign;identity phase-request-sha256 "$(sha "$w/phase-request.tsv")"
+ identity complete-inventory-sha256 "$(awk -F '\t' '$1=="identity" && $2=="complete-inventory-sha256" {print $3}' "$w/inventory")"
+fi
 identity release-plan-sha256 "$(sha "$w/plan")";identity inventory-sha256 "$(sha "$w/inventory")"
 for key in source-snapshot-sha256 policy-code-sha256 helper-tree-sha256;do identity "$key" "$(value "$key")";done
 identity host "$(uname -s)/$(uname -m)";identity stevedore-sha256 "$stevedore_digest"
 identity reader-profile-sha256 "$reader_profile"
 identity producer-status "$producer_status";identity consumer-status "$consumer_status"
 identity facts-sha256 "$(sha "$evidence/facts.txt")";identity producer-log-sha256 "$(sha "$evidence/producer.log")";identity consumer-log-sha256 "$(sha "$evidence/consumer.log")"
-printf 'result\tartifact-conformance\t%s\tdist\t%s\t-\n' "$verdict" "$reason" >> "$w/report"
+printf 'result\t%s\t%s\tdist\t%s\t-\n' "$rule_id" "$verdict" "$reason" >> "$w/report"
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/report")" >> "$w/report"
 sh "$SELF/format.sh" validate "$w/report" || exit 2
 if [ "$mode" = produce ];then out=$evidence/observation.tsv
