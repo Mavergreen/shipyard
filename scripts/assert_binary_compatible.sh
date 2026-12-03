@@ -216,6 +216,25 @@ shipyard_undefs() {
 
 command -v shasum >/dev/null 2>&1 \
   || shipyard_die "no shasum on PATH, so no binary can be matched to a pinned third-party one (on Linux, shasum is perl's)"
+# spec: tests/policy-compatibility-pattern-test.sh -- malformed extensions cannot erase the built-in denial set through a swallowed grep error.
+shipyard_validate_pattern() {
+ [ -n "$2" ] || return 0
+ _pattern_status=0
+ printf '\n' | grep -E -- "$2" > /dev/null 2>&1 || _pattern_status=$?
+ case "$_pattern_status" in
+  0|1)return 0;;
+  2)shipyard_misuse "$1 is not a valid extended regular expression";;
+  *)shipyard_die "cannot validate $1 with grep";;
+ esac
+}
+shipyard_validate_pattern MAVERICKS_POST_10_9_SYMBOLS "${MAVERICKS_POST_10_9_SYMBOLS:-}"
+shipyard_validate_pattern post-10.9-imports "($POST_10_9)"
+shipyard_validate_pattern MAVERICKS_ALLOW_GUARDED_WEAK "$ALLOW_WEAK"
+if [ -z "$OBJC_STRICT" ];then
+ shipyard_validate_pattern MAVERICKS_POST_10_9_SELECTORS "${MAVERICKS_POST_10_9_SELECTORS:-}"
+ shipyard_validate_pattern post-10.9-selectors "($POST_10_9_SEL)"
+ shipyard_validate_pattern MAVERICKS_ALLOW_SELECTORS "$ALLOW_SEL"
+fi
 # spec: scripts/objc-compat.sh header -- strict mode on the binary as shipped (its x86_64 slice, fat or
 #       not, so the evidence's artifact hash is the shipped file's), a fresh report each time. Sets
 #       objc_rc; the analyzer's stderr, which names each blocking finding, is in $work/objc.err.
