@@ -5,10 +5,18 @@ set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/policy_fixture.sh"
 . "$here/tests/lib/release_fixture.sh"
+phase=${SHIPYARD_TEST_ANALYSIS_PHASE:-final}
+case "$phase" in final|before-sign);;*)exit 2;;esac
+phase_command() {
+ if [ "$phase" = final ];then "$@";else "$@" --phase "$phase";fi
+}
 w=$(mktemp -d "${TMPDIR:-/tmp}/compatibility-packed.XXXXXX");trap 'rm -rf "$w"' EXIT
 release_fixture "$w";r=$w/product
 sed 's/widget/sdl3/g' "$w/context" > "$w/sdl3-context"
 printf 'package\tpackage\tsdl3-{version}.pkg\tx86_64\nstandalone\tstandalone\tsdl3-{version}-macos-x86_64.tar.gz\tx86_64\n' > "$r/release-artifacts.tsv"
+if [ "$phase" = before-sign ];then
+ printf 'feed\tfeed\tsdl3.xml\t-\nnotes\tnotes\tRELEASE_NOTES.md\t-\n' >> "$r/release-artifacts.tsv"
+fi
 mkdir -p "$w/payload/usr/local/mavergreen/sdl3/bin" "$w/dist"
 cl=$(sh "$here/scripts/fetch_clang22.sh" "$here/components/clang22")
 sdk=$(sh "$here/scripts/fetch_sdk.sh")
@@ -30,12 +38,12 @@ pack() {
 pack
 sh "$here/scripts/release-plan.sh" --root "$r" --context "$w/sdl3-context" --out "$w/plan"
 conformance() {
- sh "$here/scripts/policy/artifact-observation.sh" produce --root "$r" --plan "$w/plan" --dist "$w/dist" --evidence "$w/$1" > "$w/out" 2> "$w/error" || { cat "$w/error";echo 'FAIL: real program conformance prerequisite';exit 1; }
+ phase_command sh "$here/scripts/policy/artifact-observation.sh" produce --root "$r" --plan "$w/plan" --dist "$w/dist" --evidence "$w/$1" > "$w/out" 2> "$w/error" || { cat "$w/error";echo 'FAIL: real program conformance prerequisite';exit 1; }
  prerequisite=$w/$1
 }
 run() {
  mode=$1;name=$2;expected=$3;rc=0;shift 3
- sh "$here/scripts/policy/compatibility-observation.sh" "$mode" --root "$r" --plan "$w/plan" --dist "$w/dist" --artifact-evidence "$prerequisite" --evidence "$w/$name" "$@" > "$w/out" 2> "$w/error" || rc=$?
+ phase_command sh "$here/scripts/policy/compatibility-observation.sh" "$mode" --root "$r" --plan "$w/plan" --dist "$w/dist" --artifact-evidence "$prerequisite" --evidence "$w/$name" "$@" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: compatibility $mode $name returned $rc expected $expected";cat "$w/out" "$w/error";exit 1; }
 }
 conformance clean-conformance
@@ -54,9 +62,15 @@ chmod 755 "$w/hash-tools/shasum"
 rc=0
 PATH="$w/hash-tools:$PATH" sh "$here/scripts/policy/compatibility-members.sh" "$prerequisite/inventory.tsv" "$prerequisite/facts.txt" "$w/dist" "$r" "$w/hash-failed-members" > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/hash-failed-members" ] || { echo "FAIL: failed expanded-tree hash returned $rc expected 2 without output";cat "$w/error";exit 1; }
+saved_phase=$phase;phase=unknown
+run produce unknown-phase 2
+[ ! -e "$w/unknown-phase" ] || { echo 'FAIL: unknown phase created evidence';exit 1; }
+phase=$saved_phase
 run produce clean 0
 run verify clean 0 --out "$w/clean-verified"
-awk -F '\t' '$1=="identity" && $2=="execution-authority" && $3=="none" {authority=1} $1=="result" && $2=="packed-program-compatibility" && $3=="pass" {pass=1} END{exit !(authority && pass)}' "$w/clean-verified" || { echo 'FAIL: packed observation scope/authority';exit 1; }
+rule_id=packed-program-compatibility
+[ "$phase" != before-sign ] || rule_id=$rule_id-before-sign
+awk -F '\t' -v rule="$rule_id" '$1=="identity" && $2=="scope" && $3==rule "-observation" {scope=1} $1=="identity" && $2=="execution-authority" && $3=="none" {authority=1} $1=="result" && $2==rule && $3=="pass" {pass=1} END{exit !(scope && authority && pass)}' "$w/clean-verified" || { echo 'FAIL: packed observation scope/authority';exit 1; }
 # spec: scripts/policy/compatibility-observation.sh -- saved member identities and expanded-tree mode/content witnesses cannot replace fresh extraction.
 cp "$w/clean/programs.tsv" "$w/programs-saved"
 sed '1d' "$w/programs-saved" > "$w/clean/programs.tsv"

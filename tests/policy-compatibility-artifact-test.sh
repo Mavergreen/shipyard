@@ -5,9 +5,17 @@ set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/policy_fixture.sh"
 . "$here/tests/lib/release_fixture.sh"
+phase=${SHIPYARD_TEST_ANALYSIS_PHASE:-final}
+case "$phase" in final|before-sign);;*)exit 2;;esac
+phase_command() {
+ if [ "$phase" = final ];then "$@";else "$@" --phase "$phase";fi
+}
 w=$(mktemp -d "${TMPDIR:-/tmp}/compatibility-artifact.XXXXXX");trap 'rm -rf "$w"' EXIT
 release_fixture "$w";r=$w/product
 printf 'one\tprogram\tfirst-{version}\tx86_64\ntwo\tprogram\tsecond-{version}\tx86_64\n' > "$r/release-artifacts.tsv"
+if [ "$phase" = before-sign ];then
+ printf 'feed\tfeed\twidget.xml\t-\nnotes\tnotes\tRELEASE_NOTES.md\t-\n' >> "$r/release-artifacts.tsv"
+fi
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="package" {$3="false"} {print}' "$w/context" > "$w/no-package"
 mkdir "$w/dist"
 cl=$(sh "$here/scripts/fetch_clang22.sh" "$here/components/clang22")
@@ -23,18 +31,30 @@ compile "$w/main.c" "$w/dist/first-1.2-mavericks.1"
 compile "$w/main.c" "$w/dist/second-1.2-mavericks.1"
 sh "$here/scripts/release-plan.sh" --root "$r" --context "$w/no-package" --out "$w/plan"
 conformance() {
- sh "$here/scripts/policy/artifact-observation.sh" produce --root "$r" --plan "$w/plan" --dist "$w/dist" --evidence "$w/$1" > "$w/out" 2> "$w/error" || { cat "$w/error";echo 'FAIL: real program conformance prerequisite';exit 1; }
+ phase_command sh "$here/scripts/policy/artifact-observation.sh" produce --root "$r" --plan "$w/plan" --dist "$w/dist" --evidence "$w/$1" > "$w/out" 2> "$w/error" || { cat "$w/error";echo 'FAIL: real program conformance prerequisite';exit 1; }
  prerequisite=$w/$1
 }
 run() {
  mode=$1;name=$2;expected=$3;rc=0;shift 3
- sh "$here/scripts/policy/compatibility-observation.sh" "$mode" --root "$r" --plan "$w/plan" --dist "$w/dist" --artifact-evidence "$prerequisite" --evidence "$w/$name" "$@" > "$w/out" 2> "$w/error" || rc=$?
+ phase_command sh "$here/scripts/policy/compatibility-observation.sh" "$mode" --root "$r" --plan "$w/plan" --dist "$w/dist" --artifact-evidence "$prerequisite" --evidence "$w/$name" "$@" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: compatibility $mode $name returned $rc expected $expected";cat "$w/out" "$w/error";exit 1; }
 }
 conformance clean-conformance
+saved_phase=$phase;phase=unknown
+run produce unknown-phase 2
+[ ! -e "$w/unknown-phase" ] || { echo 'FAIL: unknown phase created evidence';exit 1; }
+phase=$saved_phase
 run produce clean 0
 run verify clean 0 --out "$w/clean-verified"
-awk -F '\t' '$1=="identity" && $2=="execution-authority" && $3=="none" {authority=1} $1=="result" && $2=="raw-program-compatibility" && $3=="pass" {pass=1} END{exit !(authority && pass)}' "$w/clean-verified" || { echo 'FAIL: raw observation scope/authority';exit 1; }
+rule_id=raw-program-compatibility
+[ "$phase" != before-sign ] || rule_id=$rule_id-before-sign
+awk -F '\t' -v rule="$rule_id" '$1=="identity" && $2=="scope" && $3==rule "-observation" {scope=1} $1=="identity" && $2=="execution-authority" && $3=="none" {authority=1} $1=="result" && $2==rule && $3=="pass" {pass=1} END{exit !(scope && authority && pass)}' "$w/clean-verified" || { echo 'FAIL: raw observation scope/authority';exit 1; }
+if [ "$phase" = before-sign ];then
+ saved_phase=$phase;phase=final
+ run verify clean 2 --out "$w/wrong-phase"
+ [ ! -e "$w/wrong-phase" ] || { echo 'FAIL: unsigned analysis verified as final';exit 1; }
+ phase=$saved_phase
+fi
 compile "$w/forbidden.c" "$w/dist/second-1.2-mavericks.1"
 run verify clean 2 --out "$w/stale"
 [ ! -e "$w/stale" ] || { echo 'FAIL: changed artifact retained proof';exit 1; }
