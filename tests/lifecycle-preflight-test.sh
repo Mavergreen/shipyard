@@ -1,0 +1,133 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/lifecycle-preflight.sh -- complete source-bound lifecycle planning never authenticates approval from repository data.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+. "$here/tests/lib/policy_fixture.sh"
+w=$(mktemp -d "${TMPDIR:-/tmp}/lifecycle-preflight.XXXXXX");trap 'rm -rf "$w"' EXIT
+policy_fixture "$w/product";r=$w/product
+git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
+revision=$(git -C "$r" rev-parse HEAD)
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/source"
+shasum -a 256 < "$w/source" > "$w/hash";read -r snapshot rest < "$w/hash"
+{
+ printf 'schema\tshipyard-lifecycle-proposal/v1\nidentity\toperation\tpush\nidentity\trepository\tMavergreen/widget\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\n'
+ printf 'identity\tbase-revision\t%s\nidentity\trevision\t%s\nidentity\tsnapshot-sha256\t%s\nidentity\tmutation-scope\tgit-push\nend\t8\n' "$revision" "$revision" "$snapshot"
+} > "$w/proposal"
+{
+ printf 'schema\tshipyard-lifecycle-observation/v1\nidentity\trepository\tMavergreen/widget\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\nidentity\trevision\t%s\nidentity\tsampled-at\t%s\n' "$revision" "$(date +%s)"
+ printf 'coverage\tpulls\tcomplete\ncoverage\tissues\tcomplete\ncoverage\truns\tcomplete\nend\t8\n'
+} > "$w/observed"
+rc=0
+sh "$here/scripts/lifecycle-preflight.sh" --operation push --root "$r" --observed "$w/observed" --proposal "$w/proposal" --out "$w/report" > "$w/out" 2> "$w/error" || rc=$?
+[ "$rc" = 0 ] || { echo "FAIL: complete lifecycle readiness returned $rc";cat "$w/error";exit 1; }
+sh "$here/scripts/policy/format.sh" validate "$w/report"
+awk -F '\t' '$1=="identity" && $2=="execution-authority" && $3=="none" {n++} END{exit n!=1}' "$w/report" || { echo 'FAIL: lifecycle planner claimed execution authority';exit 1; }
+cp "$w/proposal" "$w/proposal-base";cp "$w/observed" "$w/observed-base"
+recount() {
+ awk -F '\t' 'BEGIN{OFS="\t"} $1!="end" {print;n++} END{print "end",n-1}' "$1" > "$w/recount"
+ mv "$w/recount" "$1"
+}
+run() {
+ name=$1;want=$2;keep_time=${3:-no}
+ if [ "$keep_time" != yes ];then
+  awk -F '\t' -v epoch="$(date +%s)" 'BEGIN{OFS="\t"} $1=="identity" && $2=="sampled-at" {$3=epoch} {print}' "$w/observed" > "$w/refreshed"
+  mv "$w/refreshed" "$w/observed"
+ fi
+ rc=0
+ sh "$here/scripts/lifecycle-preflight.sh" --operation "${operation:-push}" --root "$r" --observed "$w/observed" --proposal "$w/proposal" --out "$w/$name.report" > "$w/out" 2> "$w/error" || rc=$?
+ [ "$rc" = "$want" ] && [ ! -s "$w/out" ] || { echo "FAIL: $name returned $rc, want $want";cat "$w/out" "$w/error" "$w/observed" "$w/$name.report";exit 1; }
+ if [ -e "$w/$name.report" ];then
+  sh "$here/scripts/policy/format.sh" validate "$w/$name.report"
+  awk -F '\t' '$1=="identity" && $2=="execution-authority" && $3=="none" {n++} END{exit n!=1}' "$w/$name.report" || { echo 'FAIL: lifecycle report claimed authority';exit 1; }
+ fi
+}
+reset() { cp "$w/proposal-base" "$w/proposal";cp "$w/observed-base" "$w/observed";operation=push; }
+reset
+printf 'identity\tapproved\tyes\n' >> "$w/proposal";recount "$w/proposal"
+run forged-approval 2
+[ ! -e "$w/forged-approval.report" ] || { echo 'FAIL: unknown approval field was accepted';exit 1; }
+reset
+awk -F '\t' '$1!="coverage" || $2!="issues"' "$w/observed" > "$w/cut";mv "$w/cut" "$w/observed";recount "$w/observed"
+run missing-collection 2
+reset
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="coverage" && $2=="issues" {$3="denied"} {print}' "$w/observed" > "$w/denied";mv "$w/denied" "$w/observed"
+run denied-collection 2
+[ -f "$w/denied-collection.report" ] || { echo 'FAIL: denied collection was malformed rather than reported';exit 1; }
+awk -F '\t' '$1=="result" && $2=="open-work-inspected" && $3=="pass" {bad=1} END{exit bad}' "$w/denied-collection.report" || { echo 'FAIL: unread open work was reported empty';cat "$w/denied-collection.report";exit 1; }
+reset
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="repository-id" {$3=43} {print}' "$w/observed" > "$w/wrong";mv "$w/wrong" "$w/observed"
+run wrong-repository-id 2
+reset
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="sampled-at" {$3=1} {print}' "$w/observed" > "$w/old";mv "$w/old" "$w/observed"
+run stale-observation 2 yes
+reset
+printf 'pull\t7\talice\tContributor%%09work\thttps://github.com/Mavergreen/widget/pull/7\t%s\trefs/heads/main\n' "$revision" >> "$w/observed";recount "$w/observed"
+run contributor-work 2
+grep -q 'https://github.com/Mavergreen/widget/pull/7' "$w/contributor-work.report" || { echo 'FAIL: contributor item omitted';exit 1; }
+reset
+printf 'issue\t1\trenovate[bot]\tDependency Dashboard\thttps://github.com/Mavergreen/widget/issues/1\n' >> "$w/observed";recount "$w/observed"
+run dashboard-excluded 0
+reset
+printf 'run\t19\tin_progress\tpush\trefs/heads/main\t%s\t.github/workflows/release.yml\n' "$revision" >> "$w/observed";recount "$w/observed"
+run main-queue-reported 0
+grep -q 'https://github.com/Mavergreen/widget/actions/runs/19' "$w/main-queue-reported.report" || { echo 'FAIL: active run omitted';exit 1; }
+operation=release
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="operation" {$3="release"} $1=="identity" && $2=="mutation-scope" {$3="release-publish"} {print}' "$w/proposal" > "$w/release";mv "$w/release" "$w/proposal"
+run conflicting-release 2
+[ -f "$w/conflicting-release.report" ] || { echo 'FAIL: release conflict was malformed rather than reported';exit 1; }
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="run" {$4="workflow_dispatch";$5="refs/heads/topic"} {print}' "$w/observed" > "$w/topic";mv "$w/topic" "$w/observed"
+# Keep the remote target observation bound to main; the active run is on a branch.
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="ref" {$3="refs/heads/main"} {print}' "$w/observed" > "$w/main";mv "$w/main" "$w/observed"
+run branch-dispatch-conflict 2
+reset
+printf 'pull\t8\trenovate[bot]\tDependency Dashboard\thttps://github.com/Mavergreen/widget/pull/8\t%s\trefs/heads/main\n' "$revision" >> "$w/observed";recount "$w/observed"
+run renovate-pull-not-excluded 2
+reset
+printf 'issue\t2\talice\tDependency Dashboard\thttps://github.com/Mavergreen/widget/issues/2\n' >> "$w/observed";recount "$w/observed"
+run human-dashboard-not-excluded 2
+reset
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="coverage" && $2=="runs" {$3="denied"} {print}' "$w/observed" > "$w/no-runs";mv "$w/no-runs" "$w/observed"
+run unread-run-queue 2
+awk -F '\t' '$1=="result" && $2=="run-queue-inspected" && $3=="pass" {bad=1} END{exit bad}' "$w/unread-run-queue.report" || { echo 'FAIL: unread run queue was reported clean';exit 1; }
+reset
+awk -F '\t' -v epoch="$(($(date +%s)+3600))" 'BEGIN{OFS="\t"} $1=="identity" && $2=="sampled-at" {$3=epoch} {print}' "$w/observed" > "$w/future";mv "$w/future" "$w/observed"
+run future-observation 2 yes
+reset
+awk -F '\t' '$1!="end"' "$w/observed" > "$w/truncated";mv "$w/truncated" "$w/observed"
+run truncated-observation 2
+reset
+printf '\000' >> "$w/proposal"
+run nul-proposal 2
+reset
+operation=release
+run wrong-operation 2
+reset
+before=$(shasum -a 256 < "$w/report")
+rc=0;sh "$here/scripts/lifecycle-preflight.sh" --operation push --root "$r" --observed "$w/observed" --proposal "$w/proposal" --out "$w/report" > "$w/out" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && [ "$(shasum -a 256 < "$w/report")" = "$before" ] || { echo 'FAIL: existing report was overwritten';exit 1; }
+# An empty commit changes the approved revision without changing snapshot bytes.
+git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm next
+next=$(git -C "$r" rev-parse HEAD)
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/same-source"
+cmp -s "$w/source" "$w/same-source" || { echo 'FAIL: empty-commit control changed source bytes';exit 1; }
+run stale-revision 2
+awk -F '\t' -v revision="$next" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=revision} {print}' "$w/proposal" > "$w/next";mv "$w/next" "$w/proposal"
+run fast-forward-proposal 0
+awk -F '\t' '$1=="result" && $2=="history-fast-forward" && $3=="pass" {n++} END{exit n!=1}' "$w/fast-forward-proposal.report" || { echo 'FAIL: original fast-forward proof missing';exit 1; }
+tree=$(git -C "$r" rev-parse HEAD^{tree})
+orphan=$(printf 'unrelated\n' | git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit-tree "$tree")
+awk -F '\t' -v base="$orphan" 'BEGIN{OFS="\t"} $1=="identity" && $2=="base-revision" {$3=base} {print}' "$w/proposal" > "$w/base";mv "$w/base" "$w/proposal"
+awk -F '\t' -v base="$orphan" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=base} {print}' "$w/observed" > "$w/base";mv "$w/base" "$w/observed"
+run unrelated-base 1
+awk -F '\t' '$1=="result" && $2=="history-fast-forward" && $3=="fail" {n++} END{exit n!=1}' "$w/unrelated-base.report" || { echo 'FAIL: unrelated base was not rejected';exit 1; }
+# A clean status must not hide source edits from the proposed immutable commit.
+reset
+git -C "$r" update-index --assume-unchanged INGREDIENTS.md
+printf 'uncommitted hidden edit\n' > "$r/INGREDIENTS.md"
+[ -z "$(git -C "$r" status --porcelain)" ] || { echo 'FAIL: assume-unchanged control did not hide the edit';exit 1; }
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/hidden-source"
+shasum -a 256 < "$w/hidden-source" > "$w/hash";read -r hidden rest < "$w/hash"
+awk -F '\t' -v revision="$next" -v snapshot="$hidden" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=revision} $1=="identity" && $2=="snapshot-sha256" {$3=snapshot} {print}' "$w/proposal" > "$w/hidden";mv "$w/hidden" "$w/proposal"
+run hidden-uncommitted-source 2
+printf 'PASS: lifecycle-preflight\n'   

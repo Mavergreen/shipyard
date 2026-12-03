@@ -845,3 +845,30 @@ or transformed inputs block. A supplied successful result contradicting that
 predicate blocks. Passing the predicate is a necessary condition for success;
 execution can still fail. This source contract does not establish actual runtime
 success, complete gate dependencies, remote action identity or token authority.
+
+`sh scripts/lifecycle-preflight.sh --operation push --root ROOT --proposal FILE
+--observed FILE --out NEW_REPORT` checks source and observation bindings before
+host review. `release` uses the same interface. Proposals bind the operation,
+repository name and numeric ID, ref, base and proposed commits, source snapshot,
+and mutation scope. Original Git tree contents, symlink bytes and executable
+kinds are compared with the actual snapshot; index hints cannot hide an edit.
+Observations bind the same repository and target ref, remote
+base commit, sampling time, and explicit collection coverage for issues, pull
+requests and runs. Both inputs use versioned, completed data frames; unknown
+fields, stale observations and changed source fail verification.
+
+The report enumerates open work and active runs. Only Renovate's issue titled
+Dependency Dashboard is excluded; Renovate pull requests remain visible. Missing
+collection access cannot establish an empty work list or run queue. The run
+observation covers active runs on every ref; main-queue counts are separate.
+Release proposals and main workflow changes with an active run require its
+verified publication classification. A local `approved` field cannot satisfy a
+review or permission boundary.
+
+Reports bind the captured inputs and trusted helper bytes and carry
+`execution-authority=none`. Success means the covered observations are ready for
+host review, with execution, authenticated approval and operation-specific proofs
+still owned by their supported operation. Setup and review require their further
+scoped context adapters. This pure command performs no GitHub writes or product
+hook execution. The shared host profile includes its fixtures, including the
+installed helper and parser dependency checks.

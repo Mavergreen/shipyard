@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
+for path in lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
@@ -29,6 +29,23 @@ git -C "$w/product" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.
 installed_head=$(git -C "$w/product" rev-parse HEAD)
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/git-read.sh" "$w/product" ancestor "$installed_head" "$installed_head" > "$w/installed-ancestry" 2> "$w/installed-ancestry-error" || fail 'installed offline ancestry reader'
 [ ! -s "$w/installed-ancestry" ] || fail 'installed ancestry reader changed stdout contract'
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/snapshot.sh" --root "$w/product" --out "$w/lifecycle-source" || fail 'installed lifecycle snapshot reader'
+shasum -a 256 < "$w/lifecycle-source" > "$w/lifecycle-hash";read -r lifecycle_sha rest < "$w/lifecycle-hash"
+{
+ printf 'schema\tshipyard-lifecycle-proposal/v1\nidentity\toperation\tpush\nidentity\trepository\tMavergreen/installed-fixture\nidentity\trepository-id\t1\nidentity\tref\trefs/heads/main\n'
+ printf 'identity\tbase-revision\t%s\nidentity\trevision\t%s\nidentity\tsnapshot-sha256\t%s\nidentity\tmutation-scope\tgit-push\nend\t8\n' "$installed_head" "$installed_head" "$lifecycle_sha"
+} > "$w/lifecycle-proposal"
+{
+ printf 'schema\tshipyard-lifecycle-observation/v1\nidentity\trepository\tMavergreen/installed-fixture\nidentity\trepository-id\t1\nidentity\tref\trefs/heads/main\nidentity\trevision\t%s\nidentity\tsampled-at\t%s\n' "$installed_head" "$(date +%s)"
+ printf 'coverage\tpulls\tcomplete\ncoverage\tissues\tcomplete\ncoverage\truns\tcomplete\nend\t8\n'
+} > "$w/lifecycle-observed"
+sh "$prefix/share/cmake/MavericksShipyard/scripts/lifecycle-preflight.sh" --operation push --root "$w/product" --proposal "$w/lifecycle-proposal" --observed "$w/lifecycle-observed" --out "$w/lifecycle-report" > "$w/lifecycle-out" 2> "$w/lifecycle-error" || { cat "$w/lifecycle-error";fail 'installed lifecycle dependency closure'; }
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/format.sh" validate "$w/lifecycle-report" || fail 'installed lifecycle report completion'
+awk -F '\t' '$1=="identity" && $2=="execution-authority" && $3=="none" {n++} END{exit n!=1}' "$w/lifecycle-report" || fail 'installed lifecycle planner claimed authority'
+mv "$prefix/share/cmake/MavericksShipyard/scripts/policy/lifecycle-frame.awk" "$w/installed-lifecycle-parser"
+rc=0;sh "$prefix/share/cmake/MavericksShipyard/scripts/lifecycle-preflight.sh" --operation push --root "$w/product" --proposal "$w/lifecycle-proposal" --observed "$w/lifecycle-observed" --out "$w/missing-lifecycle-parser" > "$w/lifecycle-out" 2> "$w/lifecycle-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/missing-lifecycle-parser" ] || fail 'missing lifecycle parser was accepted'
+mv "$w/installed-lifecycle-parser" "$prefix/share/cmake/MavericksShipyard/scripts/policy/lifecycle-frame.awk"
 printf '{}\n' > "$w/product/CMakePresets.json";git -C "$w/product" add CMakePresets.json
 rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-user-presets-fail" || rc=$?
 [ "$rc" = 1 ] || fail 'installed checker accepted unprotected local presets'
