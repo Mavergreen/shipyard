@@ -30,6 +30,15 @@ rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/ins
 [ "$rc" = 1 ] || fail 'installed checker accepted a misplaced Renovate config'
 awk -F '\t' '$1=="result" && $2=="renovate-path" && $3=="fail" && $4=="renovate.json" {n++} END{exit n!=1}' "$w/installed-renovate-path" || fail 'installed config-location runner missing'
 git -C "$w/product" rm -q --cached renovate.json;rm "$w/product/renovate.json"
+mkdir -p "$w/product/.github"
+preset_config='{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}'
+printf '%s\n' "$preset_config" > "$w/product/.github/renovate.json";git -C "$w/product" add .github/renovate.json
+"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-preset" || fail 'installed native preset-reader closure'
+awk -F '\t' '$1=="result" && $2=="renovate-shared-preset" && $3=="pass" {n++} END{exit n!=1}' "$w/installed-preset" || fail 'installed checker did not inspect preset metadata'
+printf '{}\n' > "$w/product/.github/renovate.json"
+rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-preset-drift" || rc=$?
+[ "$rc" = 1 ] || fail 'installed checker accepted missing preset metadata'
+printf '%s\n' "$preset_config" > "$w/product/.github/renovate.json"
 cp "$root/scripts/templates/msc.sh" "$w/product/msc.sh"
 git -C "$w/product" add msc.sh
 "$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-template" || fail 'installed canonical discovery template closure'

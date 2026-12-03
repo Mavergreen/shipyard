@@ -1,8 +1,10 @@
 # renovate-shared-preset
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented checkout rule; adoption and prose retirement remain separate.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/renovate.sh`, using the shared strict native JSON model. Tier: checkout.
+
+For a tracked canonical config, the top level is an object with the canonical `https://docs.renovatebot.com/renovate-schema.json` schema string and an `extends` array of strings containing `github>Mavergreen/shipyard`. Extra product managers, rules and presets remain allowed. Equivalent JSON escapes and property order have the same meaning; nested fields or incidental source strings cannot substitute for the top-level metadata. The complete structured model is independently validated and bound to the frozen file path, SHA-256 and JSON format; truncated output or a model for another input blocks inspection. Malformed or duplicate JSON and stale/nonregular input block inspection; measured missing or invalid metadata fails. Missing tracked canonical config is not applicable here. Presence, alternate config locations, external schema validation, effective inherited settings and remote automerge retain separate contracts. No candidate config code is executed.
 
 ## Source context
 

@@ -17,7 +17,7 @@ verdict() {
 printf '{}\n' > "$r/renovate.json";git -C "$r" add renovate.json
 run 1;verdict renovate.json fail
 mkdir -p "$r/.github"
-printf '{}\n' > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
+printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}' > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
 run 1;verdict renovate.json fail;verdict .github/renovate.json pass
 sh "$here/scripts/policy/snapshot.sh" --root "$r" --write-export "$w/duplicate-export"
 run 1 --export-manifest "$w/duplicate-export";verdict renovate.json fail
