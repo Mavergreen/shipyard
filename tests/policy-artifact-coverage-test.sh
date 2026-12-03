@@ -26,6 +26,9 @@ run() {
  [ "$rc" = "$expected" ] || { echo "FAIL: $name coverage returned $rc expected $expected";exit 1; }
 }
 run 0 "$w/facts" complete
+cat "$w/facts" > "$w/payload-macho"
+printf 'macho p.pkg bin/program x86_64 MH_EXECUTE 10.9 10.9 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\nmacho p.tar.gz bin/program x86_64 MH_EXECUTE 10.9 10.9 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n' >> "$w/payload-macho"
+run 0 "$w/payload-macho" inner-payload-digests
 awk '$1=="asset"' "$w/facts" > "$w/names"
 run 2 "$w/names" names-only
 awk '$1!="pkg"' "$w/facts" > "$w/missing-pkg"
@@ -49,4 +52,10 @@ run 2 "$w/wrong-program-path" wrong-program-subject
 cat "$w/facts" > "$w/duplicate-program"
 printf 'macho program program x86_64 MH_EXECUTE 10.9 10.9 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' >> "$w/duplicate-program"
 run 2 "$w/duplicate-program" duplicate-program-slice
+cat "$w/facts" > "$w/unplanned-macho"
+printf 'macho unplanned unplanned x86_64 MH_EXECUTE 10.9 10.9 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' >> "$w/unplanned-macho"
+run 2 "$w/unplanned-macho" unplanned-artifact-observation
+cat "$w/facts" > "$w/truncated-payload-macho"
+printf 'macho p.pkg\n' >> "$w/truncated-payload-macho"
+run 2 "$w/truncated-payload-macho" truncated-package-mach-o
 printf 'PASS: policy-artifact-coverage\n'
