@@ -15,9 +15,12 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  typed[$2]++
  next
 }
-$1=="macho" && expected[$2]=="program" {
- if(NF!=8 || $3!=$2 || $8!=digest[$2] || length($8)!=64 || $8~/[^a-f0-9]/ || slices[$2 SUBSEP $4]++)bad=1
- typed[$2]++
+$1=="macho" {
+ if(!($2 in expected) || NF!=8 || length($8)!=64 || $8~/[^a-f0-9]/)bad=1
+ if(expected[$2]=="program") {
+  if($3!=$2 || $8!=digest[$2] || slices[$2 SUBSEP $4]++)bad=1
+  typed[$2]++
+ }
 }
 END {
  for(p in expected) {
