@@ -25,7 +25,7 @@ query 2 0000000000000000000000000000000000000000 "$b"
 query 2 HEAD "$b"
 query 2 --is-ancestor "$b"
 query 2 "$a" "$b" extra
-# Actual unguarded replacement proves a false ancestry answer is possible.
+# spec: scripts/policy/git-read.sh -- Actual unguarded replacement proves a false ancestry answer is possible.
 tree=$(git -C "$r" rev-parse HEAD^{tree})
 c=$(printf 'orphan\n' | commit commit-tree "$tree")
 git -C "$r" replace "$c" "$b"

@@ -2,8 +2,8 @@
 # platform: host-agnostic
 # usage: release-plan.sh --root ROOT --context FILE --out NEW_PLAN
 # spec: tests/release-plan-test.sh -- pure, source-bound release decisions and prerequisite requests.
-# Context release rows are explicit planning observations, never credentials or execution authority.
-# A Fleet producer/runtime attestation must independently establish their authority before execution.
+# spec: tests/release-plan-test.sh -- Context release rows are explicit planning observations, never credentials or execution authority. A Fleet producer/runtime attestation must independently establish their authority before execution.
+
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
@@ -56,7 +56,7 @@ sh "$P/snapshot.sh" --root "$root" --out "$w/source" || exit 2
 sh "$P/release-inputs.sh" --root "$root" --snapshot "$w/source" --product "$product" --event "$event" --local-release "$version_local" --out "$w/version-facts" || exit 2
 fact() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/version-facts"; }
 version=$(fact release-version);mode=$(fact version-mode);release=$(fact release);scheme=$(fact scheme)
-# Freeze state inputs as data. The existing shared renderer remains the state/digest authority.
+# spec: tests/release-plan-test.sh -- Freeze state inputs as data. The existing shared renderer remains the state/digest authority.
 mkdir "$w/state"
 sh "$P/freeze-input.sh" "$root" "$w/source" INGREDIENTS.md "$w/state/INGREDIENTS.md" || exit 2
 sh "$SELF/declared-state.sh" "$w/state" > "$w/declarations" || exit 2
@@ -66,7 +66,7 @@ upfile=$(cut -f2 "$w/versioning");[ -n "$upfile" ] || upfile=UPSTREAM_VERSION
 tab=$(printf '\t')
 while IFS="$tab" read -r name spec;do
  path=${spec%%:*}
- # Derived-pin bindings require the prepared-source adapter; never execute a derivation hook here.
+ # spec: tests/release-plan-test.sh -- Derived-pin bindings require the prepared-source adapter; never execute a derivation hook here.
  [ "$name" != upstream ] || [ "$spec" = "$upfile" ] || fail 'derived upstream state requires a prepared-source binding'
  case "$path" in ''|/*|.|..|../*|*/../*|*/..|*/./*|./*|*//*)fail 'unsafe declared state path';;esac
  [ ! -e "$w/state/$path" ] || continue
@@ -83,7 +83,7 @@ case "$event" in
   if [ "$release" = yes ];then publish=yes;reason=new-upstream;else reason=existing-upstream;fi
  fi;;
 esac
-# Human local release stays ungated. Automated reconcile must still test declared state.
+# spec: tests/release-plan-test.sh -- Human local release stays ungated. Automated reconcile must still test declared state.
 if [ "$publish" = yes ] && { [ "$local_release" != true ] || [ "$reconcile" = true ]; };then
  if [ "$(value releases-complete)" != true ];then publish=blocked;reason=release-observation-unavailable
  else
@@ -127,7 +127,7 @@ late=skipped;[ "$publish" != yes ] || late=required
 stage notes "$late" build success
 stage state "$late" notes success
 stage sign "$late" artifact,state success
-# The security scan follows every signing attempt, including a failed attempt.
+# spec: tests/release-plan-test.sh -- The security scan follows every signing attempt, including a failed attempt.
 stage scan "$late" sign after-attempt
 smoke=skipped;[ "$publish:$modern" != yes:true ] || smoke=required
 stage modern-smoke "$smoke" sign success

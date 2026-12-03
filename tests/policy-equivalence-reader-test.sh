@@ -10,8 +10,8 @@ printf 'left\n' > "$w/a/value"
 printf 'right\n' > "$w/b/value"
 printf '# Ingredients\n\n## Conformance deviations\n\n- build-equivalence:value: genuine reviewed byte variation\n' > "$w/repo/INGREDIENTS.md"
 chmod 000 "$w/a/value"
-# Privileged hosts can still read mode 000. Inject the same cmp I/O status only
-# for this real pair there; all metadata checks delegate to the actual cmp.
+# platform: privileged hosts can read mode 000; inject cmp I/O failure only for this pair and use real cmp for metadata.
+
 if [ -r "$w/a/value" ];then
  mkdir "$w/tools"
  command -v cmp > "$w/tools/real-cmp"

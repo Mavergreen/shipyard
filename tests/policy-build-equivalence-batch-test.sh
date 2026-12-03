@@ -37,7 +37,7 @@ cmp -s "$w/expected-batch" "$w/out" || { echo 'FAIL: batch stdout lost pair or d
 sh "$here/scripts/build-equivalence.sh" --repo "$w/repo" "$w/a two" "$w/b two" > "$w/out" 2> "$w/error"
 printf 'bytes\tbin/variable\tbin/variable\n' > "$w/expected-legacy"
 cmp -s "$w/expected-legacy" "$w/out" || { echo 'FAIL: two-positional stdout changed';exit 1; }
-# The very same declaration is unused when the subject which needs it is absent.
+# spec: scripts/build-equivalence.sh -- The very same declaration is unused when the subject which needs it is absent.
 frame first first
 run 1 first
 grep -q '^unused' "$w/out" || { echo 'FAIL: missing pair hid unused deviation';exit 1; }
@@ -55,8 +55,8 @@ mv "$w/b two" "$w/moved"
 run 2 all
 [ ! -s "$w/out" ] || { echo 'FAIL: missing later input exposed partial batch stdout';exit 1; }
 mv "$w/moved" "$w/b two"
-# Include real package unpacking after a directory comparison so glob state from
-# the first pair cannot silently hide later package components.
+# spec: scripts/build-equivalence.sh -- Include real package unpacking after a directory comparison so glob state from the first pair cannot silently hide later package components.
+
 mkdir "$w/package-root"
 cp -pR "$w/a one/." "$w/package-root"
 chmod -R go-w "$w/package-root"

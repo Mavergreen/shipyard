@@ -29,7 +29,7 @@ run 0 prepared
 [ "$(cat "$w/prepared/alpha/value.txt")" = 'alpha patched' ] && [ "$(cat "$w/prepared/beta/value.txt")" = 'beta patched' ] || { echo 'FAIL: release source patches were not applied';exit 1; }
 sh "$here/scripts/policy/source-inputs.sh" validate-manifest "$w/prepared.tsv"
 awk -F '\t' '$1=="source" {n++;if($4!="release-archive")bad=1} $1=="release-pin" {pins++;if($6!="1.2.0" || $8!=$2 "-1.2.0")bad=1} $1=="pin" {bad=1} END{exit bad || n!=2 || pins!=2}' "$w/prepared.tsv" || { echo 'FAIL: archive manifest invented a commit or lost a release';exit 1; }
-# A release source cannot acquire a forged Git commit through an alternate pin row.
+# spec: scripts/prepare-product-sources.sh -- A release source cannot acquire a forged Git commit through an alternate pin row.
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="release-pin" {$1="pin";$6="0123456789abcdef0123456789abcdef01234567";$8="-"} {print}' "$w/prepared.tsv" > "$w/forged-commit.tsv"
 rc=0
 sh "$here/scripts/policy/source-inputs.sh" validate-manifest "$w/forged-commit.tsv" || rc=$?
@@ -59,7 +59,7 @@ printf 'keep existing destination\n' > "$w/direct/keep"
 rc=0
 sh "$here/scripts/fetch_pinned_source.sh" --release-archive "$url" 1.2.0 "$sha" wrong-top "$w/direct" > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 1 ] && [ "$(cat "$w/direct/keep")" = 'keep existing destination' ] || { echo 'FAIL: failed archive replacement changed existing destination';exit 1; }
-# A tar which writes a member through an earlier symlink must not modify its target.
+# spec: scripts/prepare-product-sources.sh -- A tar which writes a member through an earlier symlink must not modify its target.
 mkdir -p "$w/attack-a/top" "$w/attack-b/top/alias" "$w/outside"
 printf 'original\n' > "$w/outside/target"
 ln -s "$w/outside" "$w/attack-a/top/alias"

@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: approved executable-conventions release planning -- PRs never publish, version decisions have one authority, state identity is not version equality.
+# spec: scripts/release-plan.sh -- PRs never publish, version decisions have one authority, state identity is not version equality.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/policy_fixture.sh"
@@ -36,12 +36,12 @@ run new-upstream 0
 identity_is version 1.2-mavericks.1
 identity_is publish yes
 identity_is execution-authority none
-# No package does not bypass source, test, artifact or runtime proofs.
+# spec: scripts/release-plan.sh -- No package does not bypass source, test, artifact or runtime proofs.
 for stage in source build portable-tests artifact runtime notes state sign scan modern-smoke publish;do
  awk -F '\t' -v stage="$stage" '$1=="stage" && $2==stage && $3=="required" {ok=1} END{exit !ok}' "$w/plan" || { echo "FAIL: missing $stage prerequisite";exit 1; }
 done
 awk -F '\t' '$1=="stage" && $2=="scan" && $4=="sign" && $5=="after-attempt" {ok=1} END{exit !ok}' "$w/plan"
-# Consumers must reject a plan that weakens publication prerequisites or the post-sign scan.
+# spec: scripts/release-plan.sh -- Consumers must reject a plan that weakens publication prerequisites or the post-sign scan.
 cp "$w/plan" "$w/good-plan"
 for mutation in sign scan runtime;do
  awk -F '\t' -v mutation="$mutation" 'BEGIN{OFS="\t"}
@@ -70,13 +70,13 @@ context deliberate workflow_dispatch refs/heads/topic false true true
 run reconcile 0
 identity_is publish yes
 identity_is mode local
-# A matching declared-state marker suppresses a release regardless of its tag/version.
+# spec: scripts/release-plan.sh -- A matching declared-state marker suppresses a release regardless of its tag/version.
 released=$(sh "$here/scripts/release-state.sh" --root "$r");released_count=1
 context auto-cut push refs/heads/main false false true
 run existing-state 0
 identity_is publish no
 identity_is reason already-released
-# Fleet transports original bodies; only Shipyard's existing marker reader interprets them.
+# spec: scripts/release-plan.sh -- Fleet transports original bodies; only Shipyard's existing marker reader interprets them.
 release_record=release-body
 released=$(printf 'notes with %% and a tab\tvalue\n\nMavergreen-State: %s\n' "$(sh "$here/scripts/release-state.sh" --root "$r")" | sh "$here/scripts/policy/format.sh" encode)
 context auto-cut push refs/heads/main false false true
@@ -96,13 +96,13 @@ released=;released_count=0
 context auto-cut push refs/heads/main false false false
 run unavailable-releases 0
 identity_is publish blocked
-# An existing .1 has RELEASE=no; its suffix must never be used as a release decision.
+# spec: scripts/release-plan.sh -- An existing .1 has RELEASE=no; its suffix must never be used as a release decision.
 git -C "$r" -c tag.gpgSign=false tag 1.2-mavericks.1
 context auto-cut push refs/heads/main false false true
 run existing-first-tag 0
 identity_is publish no
 identity_is reason existing-upstream
-# Manual local release bypasses state gating; reconcile with the same input does not.
+# spec: scripts/release-plan.sh -- Manual local release bypasses state gating; reconcile with the same input does not.
 released=$(sh "$here/scripts/release-state.sh" --root "$r");released_count=1
 context deliberate workflow_dispatch refs/heads/topic true false true
 run manual-existing-state 0
@@ -115,7 +115,7 @@ identity_is mode local
 released=;released_count=0
 context unknown push refs/heads/main false false true
 run unknown-model 2
-# Closed schemas reject duplicate and incomplete context instead of defaulting release eligibility.
+# spec: scripts/release-plan.sh -- Closed schemas reject duplicate and incomplete context instead of defaulting release eligibility.
 context auto-cut push refs/heads/main false false true
 sed '/^end/d' "$w/context" > "$w/truncated";cp "$w/truncated" "$w/context"
 run truncated 2

@@ -27,7 +27,7 @@ rc=0
 sh "$here/scripts/build-equivalence.sh" --repo "$w/repo" --pairs "$w/pairs" --observations "$w/a/created" > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/a/created" ] || { echo 'FAIL: observation output polluted comparison input';exit 1; }
 cp -R "$here/scripts" "$w/trusted"
-# Simulate loss of the second comparison while the driver still reaches success.
+# spec: scripts/policy/equivalence-observation.sh -- Simulate loss of the second comparison while the driver still reaches success.
 awk '/^    compare_pair "\$pair_a" "\$pair_b" "\$pair_id"/ {print "    [ \"$pair_id\" != two ] || continue"} {print}' "$w/trusted/build-equivalence.sh" > "$w/mutant"
 cp "$w/mutant" "$w/trusted/build-equivalence.sh"
 rc=0

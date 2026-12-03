@@ -47,7 +47,7 @@ for mode in pass failure skip tap-skip masked;do
  awk -F '\t' '$1=="observation" {n++} END{exit n!=2}' "$w/$mode.evidence/results.tsv" || { echo 'FAIL: configured and shell subjects not both accounted';exit 1; }
  rm "$w/shell-ran"
 done
-# Suite argument data must never become CTest controller options.
+# spec: scripts/policy/run-test-plan.sh -- Suite argument data must never become CTest controller options.
 printf 'pass\n' > "$r/input"
 printf '%s\n' '--show-only=json-v1' > "$r/arguments"
 awk -F '\t' 'BEGIN{OFS="\t"} $1~/^ctest:/ {$6="arguments"} {print}' "$r/test-plan.tsv" > "$w/with-arguments"

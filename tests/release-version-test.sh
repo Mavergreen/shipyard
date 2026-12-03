@@ -78,7 +78,7 @@ awk -F '\t' '$1=="identity" {v[$2]=$3} END{exit !(v["scope"]=="release-version-r
 printf 'preserve\n' > "$w/existing.meta"
 _rc=0;sh "$S" --root "$R" --product x --metadata-out "$w/existing.meta" > "$w/meta-out" 2> "$w/meta-error" || _rc=$?
 [ "$_rc" = 2 ] && [ ! -s "$w/meta-out" ] && [ "$(cat "$w/existing.meta")" = preserve ] || { echo 'FAIL: sidecar overwrote existing output or returned a version on error';exit 1; }
-# Invalid opt-in arguments never print a version or leave a partial sidecar.
+# spec: scripts/release-version.sh -- Invalid opt-in arguments never print a version or leave a partial sidecar.
 for meta_case in empty previous missing-parent;do
   case "$meta_case" in
     empty)set -- --metadata-out '';;
@@ -88,7 +88,7 @@ for meta_case in empty previous missing-parent;do
   _rc=0;sh "$S" --root "$R" --product x "$@" > "$w/meta-out" 2> "$w/meta-error" || _rc=$?
   [ "$_rc" = 2 ] && [ ! -s "$w/meta-out" ] && [ ! -e "$w/previous.meta" ] || { echo "FAIL: invalid metadata argument $meta_case returned $_rc or produced output";exit 1; }
 done
-# Exercise the producer boundary using a private helper tree, leaving production helpers untouched.
+# spec: scripts/release-version.sh -- Exercise the producer boundary using a private helper tree, leaving production helpers untouched.
 mkdir "$w/helper-copy"
 cp -R "$here/../scripts/." "$w/helper-copy/"
 for bad_release in absent duplicate duplicate-empty invalid;do
@@ -98,7 +98,7 @@ for bad_release in absent duplicate duplicate-empty invalid;do
     duplicate-empty)printf "printf 'FULL=1.2-mavericks.1\\nRELEASE=yes\\nRELEASE=\\n'\n" > "$w/helper-copy/version.sh";;
     invalid)printf "printf 'FULL=1.2-mavericks.1\\nRELEASE=maybe\\n'\n" > "$w/helper-copy/version.sh";;
   esac
-  # Legacy invocations retain their FULL/stdout contract without validating a new field.
+
   sh "$w/helper-copy/release-version.sh" --root "$R" --product x > "$w/meta-out" 2> "$w/meta-error"
   [ "$(cat "$w/meta-out")" = 1.2-mavericks.1 ] || exit 1
   _rc=0;sh "$w/helper-copy/release-version.sh" --root "$R" --product x --metadata-out "$w/$bad_release.meta" > "$w/meta-out" 2> "$w/meta-error" || _rc=$?

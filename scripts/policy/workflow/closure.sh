@@ -40,7 +40,7 @@ while [ -s "$w/pending" ];do
   sh "$SELF/../freeze-input.sh" "$root" "$w/snapshot" "$path_ep" "$w/publish/$source_file"
   source_sha=$(hash_file "$w/publish/$source_file")
   sh "$SELF/model.sh" read "$w/publish/$source_file" --revision "snapshot:$snapshot_sha" --out "$w/model"
-  # Logical source identity is stable across staging directories and is bound by source_sha.
+  # spec: tests/policy-workflow-closure-test.sh -- Logical source identity is stable across staging directories and is bound by source_sha.
   awk -F '\t' -v path="$path_ep" '$1=="identity" && $2=="source-file" {print "identity\tsource-file\t" path;next} {print}' "$w/model" > "$w/publish/$model_file"
   rm "$w/model"
   awk -f "$SELF/../structured/validate.awk" "$w/publish/$model_file"

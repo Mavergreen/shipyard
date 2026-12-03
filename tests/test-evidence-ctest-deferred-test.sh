@@ -29,7 +29,7 @@ rc=0;(cd "$r" && sh "$here/scripts/run-repo-tests.sh" --plan "$w/plan" --ctest-j
 sh "$here/scripts/test-evidence.sh" verify --root "$r" --plan "$w/plan" --evidence "$w/evidence" --dist "$w/dist" --out "$w/report"
 awk -F '\t' '$1=="observation" {n++;if($2!="ctest:0:portable" || $3!="pass")bad=1} END{exit bad || n!=1}' "$w/evidence/results.tsv" || { echo 'FAIL: deferred subject was executed or selected subject omitted';exit 1; }
 awk -F '\t' '$1=="deferred" && $2=="ctest:1:graphical" && $3=="gui-observation" {ok=1} END{exit !ok}' "$w/report" || { echo 'FAIL: deferred provider disappeared';exit 1; }
-# The same unsupported property on a selected subject must still block all execution.
+# spec: scripts/policy/run-test-plan.sh -- The same unsupported property on a selected subject must still block all execution.
 printf '\nset_tests_properties(portable PROPERTIES ENVIRONMENT "SELECTED_CONTEXT=required")\n' >> "$r/CMakeLists.txt"
 cmake -S "$r" -B "$w/build" > "$w/reconfigure-log" 2>&1
 "$ctest_tool" --test-dir "$w/build" --show-only=json-v1 > "$w/selected.json"

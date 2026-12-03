@@ -50,7 +50,7 @@ run 2;verdict blocked
 rm "$r/.gitignore";mv "$w/outside-ignore" "$r/.gitignore"
 git -C "$r" add .gitignore
 git -C "$r" rm -q --cached .gitignore
-# The separate VERSION rule blocks on this candidate declaration.
+# spec: scripts/policy/rules/checkout.sh -- The separate VERSION rule blocks on this candidate declaration.
 run 2;verdict fail
 git -C "$r" add .gitignore
 cat "$w/base" > "$r/.gitignore";printf '/CMakeUserPresets.json\n' >> "$r/.gitignore"

@@ -329,7 +329,7 @@ printf 'raise ImportError("No module named yaml")\n' > "$noyaml/yaml.py"
 if ! out="$(cd "$work/y3" && PYTHONPATH="$noyaml" sh "$S" 2>&1)"; then
   echo "FAIL native workflow parsing must not require PyYAML: $out"; exit 1
 fi
-# Deleting the trusted reader must fail closed rather than silently omit syntax checks.
+# spec: scripts/policy/workflow/model.sh -- Deleting the trusted reader must fail closed rather than silently omit syntax checks.
 sc="$work/missing-reader";cp -R "$here/../scripts" "$sc"
 rm "$sc/policy/workflow/model.sh"
 if out="$(cd "$work/y3" && sh "$sc/check-family-conventions.sh" 2>&1)";then
