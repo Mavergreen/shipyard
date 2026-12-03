@@ -1,10 +1,12 @@
 # version-output-ignored
 
-State: planned; no executable enforcement is claimed.
+State: implemented checkout rule; adoption and prose retirement remain separate.
 
 Contract: VERSION is a generated output and is explicitly ignored. This is separate from version-untracked, which only detects membership in the tracked source set.
 
-Intended home: `scripts/policy/rules/checkout.sh`.
+Runner home: `scripts/policy/rules/checkout.sh`.
+
+The tracked root `.gitignore` must contain an explicit `/VERSION` or `VERSION` line. Git evaluates the complete frozen file in a private repository with user/system configuration and other excludes disabled; a later negation fails. Missing declarations fail, unavailable or changed source blocks, and explicit non-product repositories are not applicable. A tracked `VERSION` still fails the separate `version-untracked` rule.
 
 ## Source context
 

@@ -26,7 +26,7 @@ grep -q 'local-compat-decision: blocked' "$w/out" || fail 'compatibility ownersh
 git -C "$p" rm -r -q --cached upstream components
 rm -rf "$p/upstream" "$p/components"
 cp "$w/ingredients-before-vendor" "$p/INGREDIENTS.md"; git -C "$p" add INGREDIENTS.md
-printf '1.0\n' > "$p/VERSION"; git -C "$p" add VERSION
+printf '1.0\n' > "$p/VERSION"; git -C "$p" add -f VERSION
 run 1 --root "$p"
 grep -q 'version-untracked' "$w/out" || fail 'tracked VERSION must fail without release.yml'
 git -C "$p" rm -q --cached VERSION; rm "$p/VERSION"
@@ -72,7 +72,7 @@ printf '#!/bin/sh\nexit 0\n' > "$w/broken/scripts/policy/rules/checkout.sh"
 rc=0; sh "$w/broken/scripts/policy-check.sh" --root "$p" > "$w/crash" || rc=$?
 [ "$rc" = 2 ] || fail 'empty runner success must block'
 grep -q '^ingredients-present: blocked' "$w/crash" || fail 'incomplete checkout runner must give its own blocked evidence'
-printf '1\n' > "$p/VERSION"; git -C "$p" add VERSION
+printf '1\n' > "$p/VERSION"; git -C "$p" add -f VERSION
 sh "$here/scripts/policy/snapshot.sh" --root "$p" --write-export "$w/export-tracked"
 run 1 --root "$p" --export-manifest "$w/export-tracked"
 grep -q 'version-untracked: fail' "$w/out" || fail 'export hid tracked VERSION'
