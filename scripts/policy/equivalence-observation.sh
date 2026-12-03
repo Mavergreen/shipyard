@@ -7,12 +7,13 @@ SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
 scripts=$(CDPATH='' cd "$SELF/.." && pwd -P)
 mode=${1-};[ $# -gt 0 ] && shift
 case "$mode" in produce|verify);;*)exit 2;;esac
-root=;plan=;left=;right=;left_evidence=;right_evidence=;evidence=;out=
+root=;plan=;left=;right=;left_evidence=;right_evidence=;evidence=;out=;phase=final
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)root=$2;;--plan)plan=$2;;--left)left=$2;;--right)right=$2;;--left-evidence)left_evidence=$2;;--right-evidence)right_evidence=$2;;--evidence)evidence=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in --root)root=$2;;--plan)plan=$2;;--left)left=$2;;--right)right=$2;;--left-evidence)left_evidence=$2;;--right-evidence)right_evidence=$2;;--evidence)evidence=$2;;--out)out=$2;;--phase)phase=$2;;*)exit 2;;esac
  shift 2
 done
+case "$phase" in before-sign|final);;*)exit 2;;esac
 [ -d "$root" ] && [ -f "$plan" ] && [ ! -L "$plan" ] && [ -d "$left" ] && [ -d "$right" ] && [ -n "$evidence" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
 left=$(CDPATH='' cd "$left" && pwd -P);right=$(CDPATH='' cd "$right" && pwd -P)
@@ -59,12 +60,12 @@ for side in left right;do
  case "$side" in left)dist=$left;prerequisite=$left_evidence;;right)dist=$right;prerequisite=$right_evidence;;esac
  sh "$SELF/regular-output-tree.sh" "$prerequisite" || exit 2
  sh "$SELF/snapshot.sh" --tree --root "$prerequisite" --out "$w/$side-prerequisite-snapshot" || exit 2
- sh "$SELF/artifact-observation.sh" verify --root "$root" --plan "$w/plan.tsv" --dist "$dist" --evidence "$prerequisite" --out "$w/$side-conformance.tsv" || fail 'both distributions need fresh passing conformance observations'
+ sh "$SELF/artifact-observation.sh" verify --phase "$phase" --root "$root" --plan "$w/plan.tsv" --dist "$dist" --evidence "$prerequisite" --out "$w/$side-conformance.tsv" || fail 'both distributions need fresh passing conformance observations'
  cmp -s "$w/readers/profile.tsv" "$prerequisite/readers.tsv" || fail 'prerequisite reader context differs'
  cp "$prerequisite/inventory.tsv" "$w/$side-inventory.tsv"
  mkdir "$w/$side"
  cp -pR "$dist/." "$w/$side/" || exit 2
- sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan.tsv" --dist "$w/$side" --expected "$w/$side-inventory.tsv" --out "$w/$side-frozen" || fail 'distribution changed while freezing inputs'
+ sh "$SELF/artifact-inventory.sh" --phase "$phase" --root "$root" --plan "$w/plan.tsv" --dist "$w/$side" --expected "$w/$side-inventory.tsv" --out "$w/$side-frozen" || fail 'distribution changed while freezing inputs'
 done
 awk -F '\t' '$1=="artifact" && $3~/^(package|standalone|program)$/ {print $2 "\t" $3 "\t" $4 "\t" $5} END{if(NR==0)exit 2}' "$w/left-inventory.tsv" > "$w/roles"
 [ -s "$w/roles" ] || fail 'no source-planned comparable artifact roles'
@@ -147,8 +148,8 @@ bind_inputs "$w/inputs-after"
 cmp -s "$w/inputs.tsv" "$w/inputs-after" || fail 'comparison input trees changed during measurement'
 for side in left right;do
  case "$side" in left)dist=$left;prerequisite=$left_evidence;;right)dist=$right;prerequisite=$right_evidence;;esac
- sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan.tsv" --dist "$dist" --expected "$w/$side-inventory.tsv" --out "$w/$side-after" || exit 2
- sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan.tsv" --dist "$w/$side" --expected "$w/$side-inventory.tsv" --out "$w/$side-frozen-after" || exit 2
+ sh "$SELF/artifact-inventory.sh" --phase "$phase" --root "$root" --plan "$w/plan.tsv" --dist "$dist" --expected "$w/$side-inventory.tsv" --out "$w/$side-after" || exit 2
+ sh "$SELF/artifact-inventory.sh" --phase "$phase" --root "$root" --plan "$w/plan.tsv" --dist "$w/$side" --expected "$w/$side-inventory.tsv" --out "$w/$side-frozen-after" || exit 2
  sh "$SELF/regular-output-tree.sh" "$prerequisite" || exit 2
  sh "$SELF/snapshot.sh" --tree --root "$prerequisite" --out "$w/$side-prerequisite-after" || exit 2
  cmp -s "$w/$side-prerequisite-snapshot" "$w/$side-prerequisite-after" || fail 'prerequisite evidence changed during comparison'
@@ -157,12 +158,14 @@ sh "$SELF/artifact-readers.sh" --root "$root" --artifact-root "$left" --stevedor
 sh "$SELF/artifact-readers.sh" --root "$root" --artifact-root "$right" --stevedore "$stevedore" --out "$w/right-readers-after" || exit 2
 cmp -s "$w/readers/profile.tsv" "$w/right-readers-after/profile.tsv" || fail 'right reader context changed during comparison'
 cmp -s "$w/readers/profile.tsv" "$w/readers-after/profile.tsv" || fail 'reader context changed during comparison'
-printf 'schema\tshipyard-policy/v1\nidentity\tscope\tartifact-equivalence-observation\nidentity\texecution-authority\tnone\nidentity\tproducer-status\t%s\n' "$producer_status" > "$w/report"
+rule_id=artifact-equivalence
+[ "$phase" != before-sign ] || rule_id=$rule_id-before-sign
+printf 'schema\tshipyard-policy/v1\nidentity\tscope\t%s-observation\nidentity\texecution-authority\tnone\nidentity\tproducer-status\t%s\n' "$rule_id" "$producer_status" > "$w/report"
 for file in plan.tsv left-inventory.tsv right-inventory.tsv left-conformance.tsv right-conformance.tsv inputs.tsv pairs.tsv readers.tsv native.tsv stdout.log stderr.log;do
  printf 'identity\t%s-sha256\t%s\n' "$file" "$(sha "$evidence/$file")" >> "$w/report"
 done
 verdict=pass;[ "$producer_status" = 0 ] || verdict=fail
-printf 'result\tartifact-equivalence\t%s\tcomplete-comparable-roles\tnative-static-comparison\t\n' "$verdict" >> "$w/report"
+printf 'result\t%s\t%s\tcomplete-comparable-roles\tnative-static-comparison\t\n' "$rule_id" "$verdict" >> "$w/report"
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/report")" >> "$w/report"
 sh "$SELF/format.sh" validate "$w/report" || exit 2
 if [ "$mode" = produce ];then cp "$w/report" "$evidence/observation.tsv";else

@@ -10,12 +10,13 @@ case "$mode" in produce|verify);;*)exit 2;;esac
 . "$scripts/lib/compatibility-ambient.sh"
 shipyard_compatibility_ambient || exit 2
 [ -z "${MAVERGREEN_OBJC_REPORT_DIR-}" ] || exit 2
-root=;plan=;dist=;prerequisite=;evidence=;out=
+root=;plan=;dist=;prerequisite=;evidence=;out=;phase=final
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)root=$2;;--plan)plan=$2;;--dist)dist=$2;;--artifact-evidence)prerequisite=$2;;--evidence)evidence=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in --root)root=$2;;--plan)plan=$2;;--dist)dist=$2;;--artifact-evidence)prerequisite=$2;;--evidence)evidence=$2;;--out)out=$2;;--phase)phase=$2;;*)exit 2;;esac
  shift 2
 done
+case "$phase" in before-sign|final);;*)exit 2;;esac
 [ -d "$root" ] && [ -f "$plan" ] && [ ! -L "$plan" ] && [ -d "$dist" ] && [ -d "$prerequisite" ] && [ ! -L "$prerequisite" ] && [ -n "$evidence" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P);dist=$(CDPATH='' cd "$dist" && pwd -P);prerequisite=$(CDPATH='' cd "$prerequisite" && pwd -P)
 evidence_root=$root
@@ -46,10 +47,10 @@ cp "$plan" "$w/plan.tsv"
 sh "$SELF/release-plan-format.sh" "$w/plan.tsv" || exit 2
 sh "$SELF/regular-output-tree.sh" "$prerequisite" || exit 2
 sh "$SELF/snapshot.sh" --tree --root "$prerequisite" --out "$w/prerequisite.tsv" || exit 2
-sh "$SELF/artifact-observation.sh" verify --root "$root" --plan "$w/plan.tsv" --dist "$dist" --evidence "$prerequisite" --out "$w/conformance.tsv" || fail 'fresh passing artifact conformance is required'
+sh "$SELF/artifact-observation.sh" verify --phase "$phase" --root "$root" --plan "$w/plan.tsv" --dist "$dist" --evidence "$prerequisite" --out "$w/conformance.tsv" || fail 'fresh passing artifact conformance is required'
 cp "$prerequisite/inventory.tsv" "$w/inventory.tsv"
 mkdir "$w/dist";cp -pR "$dist/." "$w/dist/" || exit 2
-sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan.tsv" --dist "$w/dist" --expected "$w/inventory.tsv" --out "$w/frozen-inventory" || fail 'distribution changed while freezing inputs'
+sh "$SELF/artifact-inventory.sh" --phase "$phase" --root "$root" --plan "$w/plan.tsv" --dist "$w/dist" --expected "$w/inventory.tsv" --out "$w/frozen-inventory" || fail 'distribution changed while freezing inputs'
 host_home=${HOME:-$w/home}
 host_home=$(CDPATH='' cd "$host_home" && pwd -P) || exit 2
 for boundary in "$root" "$dist" "$prerequisite" "$evidence";do case "$host_home/" in "$boundary/"*)host_home=$w/home;;esac;done
@@ -161,7 +162,7 @@ done < "$w/trees.tsv"
 cmp -s "$w/trees.tsv" "$w/trees-after.tsv" || fail 'extracted members changed during analysis'
 for selection in original frozen;do
  case "$selection" in original)current_dist=$dist;;*)current_dist=$w/dist;;esac
- sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan.tsv" --dist "$current_dist" --expected "$w/inventory.tsv" --out "$w/$selection-after" || exit 2
+ sh "$SELF/artifact-inventory.sh" --phase "$phase" --root "$root" --plan "$w/plan.tsv" --dist "$current_dist" --expected "$w/inventory.tsv" --out "$w/$selection-after" || exit 2
 done
 sh "$SELF/regular-output-tree.sh" "$prerequisite" || exit 2
 sh "$SELF/snapshot.sh" --tree --root "$prerequisite" --out "$w/prerequisite-after" || exit 2
@@ -173,12 +174,14 @@ source_context "$w/source-after" || exit 2
 cmp -s "$w/source.tsv" "$w/source-after" || fail 'source context changed during analysis'
 source_facts "$w/declarations-after" || exit 2
 cmp -s "$w/declarations.tsv" "$w/declarations-after" || fail 'source declarations changed during analysis'
-printf 'schema\tshipyard-policy/v1\nidentity\tscope\t%s-compatibility-observation\nidentity\texecution-authority\tnone\nidentity\tproducer-status\t%s\n' "$observation_kind" "$producer_status" > "$w/report"
+rule_id=$observation_kind-compatibility
+[ "$phase" != before-sign ] || rule_id=$rule_id-before-sign
+printf 'schema\tshipyard-policy/v1\nidentity\tscope\t%s-observation\nidentity\texecution-authority\tnone\nidentity\tproducer-status\t%s\n' "$rule_id" "$producer_status" > "$w/report"
 for file in $files subjects.tsv readers.tsv native.tsv stdout.log stderr.log;do
  printf 'identity\t%s-sha256\t%s\n' "$file" "$(sha "$evidence/$file")" >> "$w/report"
 done
 verdict=pass;[ "$producer_status" = 0 ] || verdict=fail
-printf 'result\t%s-compatibility\t%s\tcomplete-source-programs\tnative-strict-analysis\t\n' "$observation_kind" "$verdict" >> "$w/report"
+printf 'result\t%s\t%s\tcomplete-source-programs\tnative-strict-analysis\t\n' "$rule_id" "$verdict" >> "$w/report"
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/report")" >> "$w/report"
 sh "$SELF/format.sh" validate "$w/report" || exit 2
 if [ "$mode" = produce ];then cp "$w/report" "$evidence/observation.tsv";else
