@@ -560,6 +560,13 @@ across all pairs before unused declarations fail. Batch output prefixes subjects
 with `ID/`; positional-mode stdout retains its existing format. Missing inputs or
 incomplete/duplicate frames fail before comparisons. This operation does not
 certify that the inputs were built from a release plan.
+Optional `--observations NEW_FILE` writes a complete
+`shipyard-equivalence-observations/v1` sidecar for batch mode, including each
+actually completed pair's outcome, aggregate usage and the input-frame digest.
+A comparison failure still produces complete observations and exits 1; missing
+comparisons or invalid input block with exit 2. Existing output files and outputs
+inside comparison directories are refused. These measurements carry
+`execution-authority=none`.
 
 ### Observe a planned distribution
 
