@@ -246,18 +246,19 @@ while IFS="$TAB" read -r n ra ka rb kb ma mb; do
   elif [ "$ka" = l ] || [ "$kb" = l ]; then
     if [ "$ka" = l ] && [ "$kb" = l ] && [ "$(readlink "$A/$ra")" = "$(readlink "$B/$rb")" ]; then :; else level=meta; fi
   elif [ "$ka" != "$kb" ]; then level=meta
-  elif ! cmp -s "$A/$ra" "$B/$rb"; then
-    if [ "$(be_magic "$A/$ra")" = macho ] || [ "$(be_magic "$B/$rb")" = macho ]; then
-      be_readers
-      _res="$(be_classify_macho "$A/$ra" "$B/$rb")" || die "cannot compare $n"
-      level="$(printf '%s\n' "$_res" | sed -n 1p)"
-      detail="$(printf '%s\n' "$_res" | sed 1d)"
-      case "$level" in bytes|interface) ;; *) die "be_classify_macho said '$level' for $n" ;; esac
-    else
-      level=bytes
-    fi
-  elif [ "$ma" != "$mb" ]; then
-    level=bytes
+  else
+    compare_status=0
+    cmp -s "$A/$ra" "$B/$rb" || compare_status=$?
+    case "$compare_status" in 0|1);;*)die "cannot read comparison input: $n";;esac
+    if [ "$compare_status" = 1 ];then
+      if [ "$(be_magic "$A/$ra")" = macho ] || [ "$(be_magic "$B/$rb")" = macho ]; then
+        be_readers
+        _res="$(be_classify_macho "$A/$ra" "$B/$rb")" || die "cannot compare $n"
+        level="$(printf '%s\n' "$_res" | sed -n 1p)"
+        detail="$(printf '%s\n' "$_res" | sed 1d)"
+        case "$level" in bytes|interface) ;; *) die "be_classify_macho said '$level' for $n" ;; esac
+      else level=bytes;fi
+    elif [ "$ma" != "$mb" ]; then level=bytes;fi
   fi
   case "$level" in bytes|interface) [ "$ma" = "$mb" ] || detail="  mode: A $ma, B $mb${detail:+$NL$detail}" ;; esac
   [ "$level" != same ] || continue
