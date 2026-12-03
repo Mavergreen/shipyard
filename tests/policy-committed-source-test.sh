@@ -59,4 +59,4 @@ sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/missing-blob.source"
 rm "$r/.git/objects/$prefix/$suffix"
 rc=0;sh "$S" --root "$r" --snapshot "$w/missing-blob.source" --revision "$revision" > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ ! -s "$w/out" ] || { echo 'FAIL: missing original blob was accepted';exit 1; }
-printf 'PASS: policy-committed-source\n' 
+printf 'PASS: policy-committed-source\n'

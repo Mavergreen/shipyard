@@ -130,4 +130,4 @@ sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/hidden-source"
 shasum -a 256 < "$w/hidden-source" > "$w/hash";read -r hidden rest < "$w/hash"
 awk -F '\t' -v revision="$next" -v snapshot="$hidden" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=revision} $1=="identity" && $2=="snapshot-sha256" {$3=snapshot} {print}' "$w/proposal" > "$w/hidden";mv "$w/hidden" "$w/proposal"
 run hidden-uncommitted-source 2
-printf 'PASS: lifecycle-preflight\n'   
+printf 'PASS: lifecycle-preflight\n'
