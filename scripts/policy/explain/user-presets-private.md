@@ -1,8 +1,10 @@
 # user-presets-private
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented checkout rule; adoption and prose retirement remain separate.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/checkout.sh`. Tier: checkout.
+
+Tracked root shared presets require an effective tracked root ignore declaration for the local override. Native Git evaluates frozen declarations without ambient configuration or excludes; general patterns are accepted and negations remain effective. A tracked local override fails. Missing shared presets are not applicable; untracked candidates do not create the obligation. Changed or linked declarations/shared presets block. This contract checks privacy, not preset JSON content or inheritance.
 
 ## Source context
 

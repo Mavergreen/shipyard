@@ -28,6 +28,7 @@ clean	msc-template	not-applicable
 clean	release-concurrency	not-applicable
 clean	renovate-path	not-applicable
 clean	renovate-shared-preset	not-applicable
+clean	user-presets-private	not-applicable
 clean	version-output-ignored	pass
 clean	version-untracked	pass
 clean	workflow-duplicate-keys	not-applicable
@@ -38,6 +39,7 @@ tracked-version	msc-template	not-applicable
 tracked-version	release-concurrency	not-applicable
 tracked-version	renovate-path	not-applicable
 tracked-version	renovate-shared-preset	not-applicable
+tracked-version	user-presets-private	not-applicable
 tracked-version	version-output-ignored	pass
 tracked-version	version-untracked	fail
 tracked-version	workflow-duplicate-keys	not-applicable
@@ -48,6 +50,7 @@ tracked-work	msc-template	not-applicable
 tracked-work	release-concurrency	not-applicable
 tracked-work	renovate-path	not-applicable
 tracked-work	renovate-shared-preset	not-applicable
+tracked-work	user-presets-private	not-applicable
 tracked-work	version-output-ignored	pass
 tracked-work	version-untracked	pass
 tracked-work	workflow-duplicate-keys	not-applicable
