@@ -259,6 +259,8 @@ printf 'schema\tshipyard-release-context/v1\nidentity\tproduct\twidget\nidentity
 SHIPYARD_SCRIPTS="$prefix/share/cmake/MavericksShipyard/scripts" sh "$w/scaffold-product/build/release-plan.sh" --context "$w/scaffold-context" --out "$w/scaffold-plan" > "$w/scaffold-planner-output" 2> "$w/scaffold-planner-error" || fail 'installed generated planner caller dependency closure'
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/release-plan-format.sh" "$w/scaffold-plan" || fail 'installed generated planner completion'
 mv "$prefix/share/cmake/MavericksShipyard/scripts/policy/scaffold-facts.awk" "$w/scaffold-parser"
+rc=0;SHIPYARD_SCRIPTS="$prefix/share/cmake/MavericksShipyard/scripts" sh "$w/scaffold-product/build/release-plan.sh" --context "$w/scaffold-context" --out "$w/scaffold-plan-without-parser" > "$w/scaffold-missing-plan-output" 2> "$w/scaffold-missing-plan-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/scaffold-plan-without-parser" ] && [ ! -s "$w/scaffold-missing-plan-output" ] || fail 'installed scaffold planner bypassed its missing facts parser'
 rc=0;sh "$prefix/share/cmake/MavericksShipyard/scripts/shipyard-scaffold.sh" no-pkg widget --out "$w/scaffold-without-reader" --facts "$w/scaffold-facts" > "$w/scaffold-missing-output" 2> "$w/scaffold-missing-error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/scaffold-without-reader" ] && [ ! -s "$w/scaffold-missing-output" ] || fail 'missing installed scaffold parser was accepted'
 mv "$w/scaffold-parser" "$prefix/share/cmake/MavericksShipyard/scripts/policy/scaffold-facts.awk"
