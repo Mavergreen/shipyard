@@ -568,6 +568,13 @@ comparisons or invalid input block with exit 2. Existing output files and output
 inside comparison directories are refused. These measurements carry
 `execution-authority=none`.
 
+`check-standalone-archive.sh --extract-out NEW_DIR ARCHIVE` exposes the validated
+archive top directory for later static comparisons. It validates one private
+archive snapshot and publishes the directory after all checks succeed, preserving
+file modes. Existing destinations are refused. Equivalence and standalone tree
+inspection block with exit 2 on unsupported filesystem entry types, so FIFOs or
+devices cannot disappear from their file/link models.
+
 ### Observe a planned distribution
 
 `release-plan.sh` remains the pure release decision. Its source root can declare

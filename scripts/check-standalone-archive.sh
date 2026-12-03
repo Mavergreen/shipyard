@@ -43,6 +43,7 @@
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/standalone-tree.sh"
+. "$SELF/lib/tree-entries.sh"
 usage='usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] [--extract-out NEW_DIR] ARCHIVE'
 run=no; plist=""; repo=.; defer=no; extract_out=;out_lock=
 while [ $# -gt 1 ]; do
@@ -152,6 +153,7 @@ mkdir "$u"
 tar -xzf "$archive" -C "$u" 2> "$t/err" || { finding "tar cannot unpack it: $(head -1 "$t/err")"; report; }
 X="$u/$top"
 if [ ! -d "$X" ] || [ -L "$X" ];then finding "top directory $top is not a real directory";report;fi
+shipyard_assert_known_tree_entries "$X" "$t/unsupported" || exit 2
 if [ -d "$X" ]; then
   (cd "$X" && find . -type l | LC_ALL=C sort) > "$t/links" || exit 1
   while IFS= read -r l; do
