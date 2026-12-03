@@ -39,8 +39,8 @@ chmod 644 "$w/widget/comment-reasons"
 for scenario in unknown duplicate truncated unsupported kind;do
  cp "$w/facts" "$w/bad"
  case "$scenario" in
-  unknown)sed 's/identity.product/identity.unknown/' "$w/facts" > "$w/bad";;
-  duplicate)sed 's/identity.release-model/identity.versioning/' "$w/facts" > "$w/bad";;
+  unknown)awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="product" {$2="unknown"} {print}' "$w/facts" > "$w/bad";;
+  duplicate)awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="release-model" {$2="versioning";$3="port"} {print}' "$w/facts" > "$w/bad";;
   truncated)sed '$d' "$w/facts" > "$w/bad";;
   unsupported)sed 's/auto-cut/unsupported/' "$w/facts" > "$w/bad";;
  esac
