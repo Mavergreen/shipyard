@@ -174,110 +174,102 @@ fat_host_macho() {
   done
 }
 payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a payload cannot be read, or the registry cannot answer (why in _pf_why).
-  _pf_why=""
-  for _pl in $(find "$2" -name Payload -type f | sed 's/ /%20/g'); do
-    _pl="$(printf '%s' "$_pl" | sed 's/%20/ /g')"
-    _dir="${_pl%/Payload}"
-    # platform: a payload's paths are relative to its component's install-location, not to "/".
-    _loc="$(sed -n '/<pkg-info/ s/.*[[:space:]]install-location="\([^"]*\)".*/\1/p' "$_dir/PackageInfo" 2>/dev/null | head -1)"
-    _loc="${_loc:-/}"; _loc="${_loc#/}"; _loc="${_loc%/}"; [ -z "$_loc" ] || _loc="$_loc/"
-    _root="$_dir.root"; mkdir -p "$_root"
-    # platform: pkgbuild writes a gzip'd cpio archive; captured to a file, not piped, so a failed
-    #           decompress is a failure here rather than an empty (and therefore "clean") payload.
-    gzip -dc "$_pl" > "$_dir.cpio" 2>/dev/null || return 1
-    ( cd "$_root" && cpio -id < "$_dir.cpio" 2>/dev/null ) || return 1
-    rm -f "$_dir.cpio"
-    macho_facts "$1" "$_root" "$(printf '%s' "$_loc" | enc)" || { _pf_why="$_mf_why"; return 1; }
-    ( cd "$_root" && find . \( -type f -o -type l \) ) | sed 's|^\./||' | enc \
-      | awk -v pkg="$1" -v loc="$(printf '%s' "$_loc" | enc)" '{ print "installs " pkg " " loc $0 }'
-    ( cd "$_root" && find . -type d \( -name '*.app' -o -name '*.prefPane' -o -name '*.kext' -o -name '*.bundle' \
-        -o -name '*.plugin' -o -name '*.framework' -o -name '*.appex' -o -name '*.xpc' -o -name '*.jdk' \) ) | sed 's|^\./||' \
-      | awk '{ n = split($0, c, "/"); nested = 0
-               for (i = 1; i < n; i++) if (c[i] ~ /\.(app|prefPane|kext|bundle|plugin|framework|appex|xpc|jdk)$/) nested = 1
-               if (!nested) print }' \
-      | while IFS= read -r _bd; do
-          _id=none; _feed=""
-          for _ip in Contents/Info.plist Resources/Info.plist Info.plist; do
-            [ -f "$_root/$_bd/$_ip" ] || continue
-            _id="$("$STEVEDORE" plist get "$_root/$_bd/$_ip" CFBundleIdentifier 2>/dev/null || echo none)"
-            _feed="$("$STEVEDORE" plist get "$_root/$_bd/$_ip" SUFeedURL 2>/dev/null || true)"; break
-          done
-          printf 'bundle %s %s%s %s\n' "$1" "$(printf '%s' "$_loc" | enc)" "$(printf '%s' "$_bd" | enc)" "${_id:-none}"
-          [ -z "$_feed" ] || printf 'sparkle %s %s%s %s\n' "$1" "$(printf '%s' "$_loc" | enc)" \
-            "$(printf '%s' "$_bd" | enc)" "$(printf '%s' "$_feed" | tr -s '[:space:]' '_')"
+  _pf_why="";_pf_pkg=$1;_pf_expanded=$2
+  _root=$2.volume;_loc=
+  sh "$SELF/pkg_read.sh" volume "$2" "$_root" || { _pf_why="cannot prepare the validated installed volume of $1";return 1; }
+  macho_facts "$1" "$_root" "$(printf '%s' "$_loc" | enc)" || { _pf_why="$_mf_why"; return 1; }
+  ( cd "$_root" && find . \( -type f -o -type l \) ) | sed 's|^\./||' | enc \
+    | awk -v pkg="$1" -v loc="$(printf '%s' "$_loc" | enc)" '{ print "installs " pkg " " loc $0 }'
+  ( cd "$_root" && find . -type d \( -name '*.app' -o -name '*.prefPane' -o -name '*.kext' -o -name '*.bundle' \
+      -o -name '*.plugin' -o -name '*.framework' -o -name '*.appex' -o -name '*.xpc' -o -name '*.jdk' \) ) | sed 's|^\./||' \
+    | awk '{ n = split($0, c, "/"); nested = 0
+             for (i = 1; i < n; i++) if (c[i] ~ /\.(app|prefPane|kext|bundle|plugin|framework|appex|xpc|jdk)$/) nested = 1
+             if (!nested) print }' \
+    | while IFS= read -r _bd; do
+        _id=none; _feed=""
+        for _ip in Contents/Info.plist Resources/Info.plist Info.plist; do
+          [ -f "$_root/$_bd/$_ip" ] || continue
+          _id="$("$STEVEDORE" plist get "$_root/$_bd/$_ip" CFBundleIdentifier 2>/dev/null || echo none)"
+          _feed="$("$STEVEDORE" plist get "$_root/$_bd/$_ip" SUFeedURL 2>/dev/null || true)"; break
         done
-    for _ld in Library/LaunchAgents Library/LaunchDaemons; do
-      [ -z "$_loc" ] && [ -d "$_root/$_ld" ] || continue
-      for _lp in "$_root/$_ld"/*.plist; do
-        [ -f "$_lp" ] || continue
-        _lab="$("$STEVEDORE" plist get "$_lp" Label 2>/dev/null || echo none)"
-        printf 'launchd %s %s/%s %s\n' "$1" "$_ld" "$(basename "$_lp" | enc)" "${_lab:-none}"
+        printf 'bundle %s %s%s %s\n' "$1" "$(printf '%s' "$_loc" | enc)" "$(printf '%s' "$_bd" | enc)" "${_id:-none}"
+        [ -z "$_feed" ] || printf 'sparkle %s %s%s %s\n' "$1" "$(printf '%s' "$_loc" | enc)" \
+          "$(printf '%s' "$_bd" | enc)" "$(printf '%s' "$_feed" | tr -s '[:space:]' '_')"
       done
+  for _ld in Library/LaunchAgents Library/LaunchDaemons; do
+    [ -z "$_loc" ] && [ -d "$_root/$_ld" ] || continue
+    for _lp in "$_root/$_ld"/*.plist; do
+      [ -f "$_lp" ] || continue
+      _lab="$("$STEVEDORE" plist get "$_lp" Label 2>/dev/null || echo none)"
+      printf 'launchd %s %s/%s %s\n' "$1" "$_ld" "$(basename "$_lp" | enc)" "${_lab:-none}"
     done
-    _ks=""
-    if [ -d "$_dir/Scripts" ]; then _ks="$_dir/Scripts"
-    elif [ -f "$_dir/Scripts" ]; then
-      _ks="$_dir.scripts"; mkdir -p "$_ks"
-      ( cd "$_ks" && gzip -dc "$_dir/Scripts" | cpio -id 2>/dev/null ) || { _pf_why="cannot read the scripts of $1"; return 1; }
+  done
+  set -- "$_pf_pkg" --root "$_root"
+  find "$_pf_expanded" -name Payload -type f -print > "$sa_tmp/package-payloads" || { _pf_why="cannot enumerate the components of $_pf_pkg";return 1; }
+  while IFS= read -r _pl;do
+    _dir=${_pl%/Payload};_ks=
+    if [ -d "$_dir/Scripts" ];then _ks=$_dir/Scripts
+    elif [ -f "$_dir/Scripts" ];then
+      _ks=$_dir.scripts;mkdir -p "$_ks" || return 1
+      gzip -dc "$_dir/Scripts" > "$_dir.scripts.cpio" || { _pf_why="cannot decompress the scripts of $_pf_pkg";return 1; }
+      (cd "$_ks" && cpio -id < "$_dir.scripts.cpio" 2>/dev/null) || { _pf_why="cannot read the scripts of $_pf_pkg";return 1; }
+      rm -f "$_dir.scripts.cpio"
     fi
-    _kr=""; [ -n "$_loc" ] || _kr="$_root"
-    sh "$SELF/kext-facts.sh" "$1" --root "$_kr" --scripts "$_ks" || { _pf_why="kext-facts.sh cannot read $1"; return 1; }
-    # spec: tests/artifact-conformance-test.sh -- a product tree always installs at "/", so only
-    #       such a payload can carry a manifest. Values are collapsed like the pkg record's so a
-    #       space cannot shift fields; outside entries are encoded like installs paths so the
-    #       checker compares them directly.
-    [ -z "$_loc" ] || continue
-    for _mf in "$_root"/usr/local/mavergreen/*/mavergreen.plist; do
-      [ -f "$_mf" ] || continue
-      _dir="$(basename "$(dirname "$_mf")" | enc)"
-      cp "$_mf" "$sa_tmp/$(basename "$(dirname "$_mf")").plist" || { _pf_why="cannot keep $_mf"; return 1; }
-      _mp="$("$STEVEDORE" plist get "$_mf" product 2>/dev/null)" || _mp=""
-      _mi="$("$STEVEDORE" plist get "$_mf" identifier 2>/dev/null)" || _mi=""
-      _reg=""; _repo=""; _dv=""
-      for _q in identifier repo updater-bundle-id agent-label updater-app feed; do
-        _rc=0; registry_lookup "$_q" "$_mp" || _rc=$?
-        [ "$_rc" -ne 1 ] || break
-        [ "$_rc" -eq 0 ] || { _pf_why="cannot look up $_mp in shipyard's registry: $(printf '%s' "$REG_WHY" | tr '\n' ' ')"; return 1; }
-        case "$_q" in
-          identifier) _reg="$REG_V" ;;
-          repo) _repo="$REG_V" ;;
-          updater-app) _dv="$_dv $(printf '%s' "$REG_V" | enc)" ;;
-          *) _dv="$_dv $REG_V" ;;
-        esac
-      done
-      _dv="${_dv# }"
-      _ml="$("$STEVEDORE" plist get "$_mf" line 2>/dev/null)" || _ml=""
-      _ma="$("$STEVEDORE" plist get "$_mf" appcast 2>/dev/null)" || _ma=""
-      _mp="$(printf '%s' "${_mp:-none}" | tr -s '[:space:]' '_')"
-      printf 'manifest %s %s %s %s\n' "$1" "$_mp" "$(printf '%s' "${_mi:-none}" | tr -s '[:space:]' '_')" "$_dir"
-      printf 'registered %s %s %s\n' "$_mp" "$(printf '%s' "${_reg:-none}" | tr -s '[:space:]' '_')" "${_repo:-none}"
-      printf 'manifest-line %s %s\n' "$1" "$(printf '%s' "${_ml:-none}" | tr -s '[:space:]' '_')"
-      printf 'manifest-appcast %s %s\n' "$1" "$(printf '%s' "${_ma:-none}" | tr -s '[:space:]' '_')"
-      [ -z "$_dv" ] || printf 'derived %s %s\n' "$_mp" "$_dv"
-      _k=0
-      while _o="$("$STEVEDORE" plist get "$_mf" "outside:$_k" 2>/dev/null)"; do
-        printf 'manifest-outside %s %s\n' "$1" "$(printf '%s' "$_o" | tr '\n' ' ' | enc)"; _k=$((_k + 1))
-      done
-      _k=0
-      while _g="$("$STEVEDORE" plist get "$_mf" "generated:$_k" 2>/dev/null)"; do
-        printf 'manifest-generated %s %s\n' "$1" "$(printf '%s' "$_g" | tr '\n' ' ' | enc)"; _k=$((_k + 1))
-      done
-      _k=0
-      while _h="$("$STEVEDORE" plist get "$_mf" "requires-on-host:$_k" 2>/dev/null)"; do
-        _ha="${_h%%:*}"; _hs="${_h#*:}"; _hr=none
-        _rc=0; registry_lookup repo "${_hs%%>=*}" || _rc=$?
-        [ "$_rc" -ne 0 ] || _hr="$REG_V"
-        printf 'manifest-requires-on-host %s %s %s %s\n' "$1" "$(printf '%s' "$_ha" | enc)" "$(printf '%s' "$_hs" | enc)" "$_hr"; _k=$((_k + 1))
-      done
-      _k=0
-      while _h="$("$STEVEDORE" plist get "$_mf" "slim-host:$_k" 2>/dev/null)"; do
-        printf 'manifest-slim-host %s %s\n' "$1" "$(printf '%s' "$_h" | tr '\n' ' ' | enc)"; _k=$((_k + 1))
-      done
-      _fh=no
-      if [ -n "$(find "$(dirname "$_mf")/bin" "$(dirname "$_mf")/libexec" -type f 2>/dev/null \
-          | while IFS= read -r _ff; do if fat_host_macho "$_ff"; then echo yes; break; fi; done)" ]; then _fh=yes; fi
-      printf 'manifest-fat-host %s %s\n' "$1" "$_fh"
+    [ -z "$_ks" ] || set -- "$@" --scripts "$_ks"
+  done < "$sa_tmp/package-payloads"
+  sh "$SELF/kext-facts.sh" "$@" || { _pf_why="kext-facts.sh cannot read $_pf_pkg";return 1; }
+  set -- "$_pf_pkg" "$_pf_expanded"
+  # spec: tests/policy-artifact-package-layout-test.sh -- the shared installed volume includes relocated manifests; preserve existing encoded fact fields.
+  for _mf in "$_root"/usr/local/mavergreen/*/mavergreen.plist; do
+    [ -f "$_mf" ] || continue
+    _dir="$(basename "$(dirname "$_mf")" | enc)"
+    cp "$_mf" "$sa_tmp/$(basename "$(dirname "$_mf")").plist" || { _pf_why="cannot keep $_mf"; return 1; }
+    _mp="$("$STEVEDORE" plist get "$_mf" product 2>/dev/null)" || _mp=""
+    _mi="$("$STEVEDORE" plist get "$_mf" identifier 2>/dev/null)" || _mi=""
+    _reg=""; _repo=""; _dv=""
+    for _q in identifier repo updater-bundle-id agent-label updater-app feed; do
+      _rc=0; registry_lookup "$_q" "$_mp" || _rc=$?
+      [ "$_rc" -ne 1 ] || break
+      [ "$_rc" -eq 0 ] || { _pf_why="cannot look up $_mp in shipyard's registry: $(printf '%s' "$REG_WHY" | tr '\n' ' ')"; return 1; }
+      case "$_q" in
+        identifier) _reg="$REG_V" ;;
+        repo) _repo="$REG_V" ;;
+        updater-app) _dv="$_dv $(printf '%s' "$REG_V" | enc)" ;;
+        *) _dv="$_dv $REG_V" ;;
+      esac
     done
+    _dv="${_dv# }"
+    _ml="$("$STEVEDORE" plist get "$_mf" line 2>/dev/null)" || _ml=""
+    _ma="$("$STEVEDORE" plist get "$_mf" appcast 2>/dev/null)" || _ma=""
+    _mp="$(printf '%s' "${_mp:-none}" | tr -s '[:space:]' '_')"
+    printf 'manifest %s %s %s %s\n' "$1" "$_mp" "$(printf '%s' "${_mi:-none}" | tr -s '[:space:]' '_')" "$_dir"
+    printf 'registered %s %s %s\n' "$_mp" "$(printf '%s' "${_reg:-none}" | tr -s '[:space:]' '_')" "${_repo:-none}"
+    printf 'manifest-line %s %s\n' "$1" "$(printf '%s' "${_ml:-none}" | tr -s '[:space:]' '_')"
+    printf 'manifest-appcast %s %s\n' "$1" "$(printf '%s' "${_ma:-none}" | tr -s '[:space:]' '_')"
+    [ -z "$_dv" ] || printf 'derived %s %s\n' "$_mp" "$_dv"
+    _k=0
+    while _o="$("$STEVEDORE" plist get "$_mf" "outside:$_k" 2>/dev/null)"; do
+      printf 'manifest-outside %s %s\n' "$1" "$(printf '%s' "$_o" | tr '\n' ' ' | enc)"; _k=$((_k + 1))
+    done
+    _k=0
+    while _g="$("$STEVEDORE" plist get "$_mf" "generated:$_k" 2>/dev/null)"; do
+      printf 'manifest-generated %s %s\n' "$1" "$(printf '%s' "$_g" | tr '\n' ' ' | enc)"; _k=$((_k + 1))
+    done
+    _k=0
+    while _h="$("$STEVEDORE" plist get "$_mf" "requires-on-host:$_k" 2>/dev/null)"; do
+      _ha="${_h%%:*}"; _hs="${_h#*:}"; _hr=none
+      _rc=0; registry_lookup repo "${_hs%%>=*}" || _rc=$?
+      [ "$_rc" -ne 0 ] || _hr="$REG_V"
+      printf 'manifest-requires-on-host %s %s %s %s\n' "$1" "$(printf '%s' "$_ha" | enc)" "$(printf '%s' "$_hs" | enc)" "$_hr"; _k=$((_k + 1))
+    done
+    _k=0
+    while _h="$("$STEVEDORE" plist get "$_mf" "slim-host:$_k" 2>/dev/null)"; do
+      printf 'manifest-slim-host %s %s\n' "$1" "$(printf '%s' "$_h" | tr '\n' ' ' | enc)"; _k=$((_k + 1))
+    done
+    _fh=no
+    if [ -n "$(find "$(dirname "$_mf")/bin" "$(dirname "$_mf")/libexec" -type f 2>/dev/null \
+        | while IFS= read -r _ff; do if fat_host_macho "$_ff"; then echo yes; break; fi; done)" ]; then _fh=yes; fi
+    printf 'manifest-fat-host %s %s\n' "$1" "$_fh"
   done
   return 0
 }
