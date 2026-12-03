@@ -567,6 +567,11 @@ A comparison failure still produces complete observations and exits 1; missing
 comparisons or invalid input block with exit 2. Existing output files and outputs
 inside comparison directories are refused. These measurements carry
 `execution-authority=none`.
+`policy/equivalence-result.sh PAIRS OBSERVATIONS STATUS` independently validates
+that sidecar against the original frame and captured process status. It returns
+0 for a complete passing comparison, 1 for a complete failing comparison, and 2
+for missing, inconsistent or incomplete evidence. It reads recorded paths as data;
+it does not establish fresh artifact bindings or build provenance.
 
 `pkg_read.sh manifest PKG NEW_FILE` exports the uniquely selected manifest's
 original bytes, using the same component and install-location parser as `plist`.
