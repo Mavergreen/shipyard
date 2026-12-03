@@ -568,6 +568,12 @@ comparisons or invalid input block with exit 2. Existing output files and output
 inside comparison directories are refused. These measurements carry
 `execution-authority=none`.
 
+`pkg_read.sh manifest PKG NEW_FILE` exports the uniquely selected manifest's
+original bytes, using the same component and install-location parser as `plist`.
+It refuses existing outputs, missing or ambiguous manifests and payload links.
+The exported XML can be supplied to standalone validation's `--plist` argument
+without reconstructing array values.
+
 `check-standalone-archive.sh --extract-out NEW_DIR ARCHIVE` exposes the validated
 archive top directory for later static comparisons. It validates one private
 archive snapshot and publishes the directory after all checks succeed, preserving
