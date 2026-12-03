@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in policy/rules/layout.sh check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
+for path in shipyard-scaffold.sh policy/scaffold-facts.awk policy/rules/layout.sh check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
@@ -214,6 +214,21 @@ rm "$prefix/share/cmake/MavericksShipyard/components/drydock/version"
 rc=0
 MAVERICKS_DEVIATIONS_ROOT="$w/equiv-source" sh "$prefix/share/cmake/MavericksShipyard/scripts/assert_binary_compatible.sh" --subjects "$w/compat-frame" --observations "$w/missing-compat-pin" > "$w/compat-out" 2> "$w/compat-error" || rc=$?
 [ "$rc" = 4 ] && [ ! -e "$w/missing-compat-pin" ] || fail 'installed analyzer pin was not a runtime dependency'
+# spec: scripts/shipyard-scaffold.sh -- generation and owned checks retain their installed canonical template and facts reader.
+printf 'schema\tshipyard-scaffold-facts/v1\nidentity\tproduct\tInstalled Widget\nidentity\tversioning\tport\nidentity\tupstream-version\t1.2\nidentity\trelease-model\tauto-cut\nend\t4\n' > "$w/scaffold-facts"
+sh "$prefix/share/cmake/MavericksShipyard/scripts/shipyard-scaffold.sh" no-pkg widget --out "$w/scaffold-product" --facts "$w/scaffold-facts" > "$w/scaffold-result" || fail 'installed scaffold generation closure'
+sh "$prefix/share/cmake/MavericksShipyard/scripts/shipyard-scaffold.sh" --check "$w/scaffold-product" > "$w/scaffold-check" || fail 'installed scaffold owned check'
+cmp -s "$prefix/share/cmake/MavericksShipyard/scripts/templates/msc.sh" "$w/scaffold-product/build/msc.sh" || fail 'installed scaffold canonical discovery bytes'
+git -C "$w/scaffold-product" init -q
+git -C "$w/scaffold-product" add .
+git -C "$w/scaffold-product" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture
+printf 'schema\tshipyard-release-context/v1\nidentity\tproduct\twidget\nidentity\trepository\tMavergreen/widget\nidentity\tmodel\tauto-cut\nidentity\tevent\tpull_request\nidentity\tref\trefs/pull/1/merge\nidentity\tlocal-release\tfalse\nidentity\treconcile\tfalse\nidentity\tpackage\tfalse\nidentity\tmodern-smoke\ttrue\nidentity\treleases-complete\tfalse\nend\t10\n' > "$w/scaffold-context"
+SHIPYARD_SCRIPTS="$prefix/share/cmake/MavericksShipyard/scripts" sh "$w/scaffold-product/build/release-plan.sh" --context "$w/scaffold-context" --out "$w/scaffold-plan" > "$w/scaffold-planner-output" 2> "$w/scaffold-planner-error" || fail 'installed generated planner caller dependency closure'
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/release-plan-format.sh" "$w/scaffold-plan" || fail 'installed generated planner completion'
+mv "$prefix/share/cmake/MavericksShipyard/scripts/policy/scaffold-facts.awk" "$w/scaffold-parser"
+rc=0;sh "$prefix/share/cmake/MavericksShipyard/scripts/shipyard-scaffold.sh" no-pkg widget --out "$w/scaffold-without-reader" --facts "$w/scaffold-facts" > "$w/scaffold-missing-output" 2> "$w/scaffold-missing-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/scaffold-without-reader" ] && [ ! -s "$w/scaffold-missing-output" ] || fail 'missing installed scaffold parser was accepted'
+mv "$w/scaffold-parser" "$prefix/share/cmake/MavericksShipyard/scripts/policy/scaffold-facts.awk"
 # spec: scripts/policy/explain/retired-lines-dir.md -- installed checkout uses the same registered layout rule and cannot drop its runtime module.
 policy_fixture "$w/layout-product"
 mkdir "$w/layout-product/lines"

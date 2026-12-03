@@ -32,7 +32,7 @@ git clone --quiet --no-checkout --no-hardlinks "$root" "$w/source" || exit 2
 git -C "$w/source" checkout --quiet --detach "$commit" || exit 2
 root=$w/source
 if [ "$suites" = discover ];then
- git -C "$root" ls-files -- 'tests/policy-*-test.sh' 'tests/test-plan*-test.sh' 'tests/test-evidence*-test.sh' tests/release-plan-test.sh tests/release-version-test.sh tests/release-inventory-test.sh tests/lifecycle-preflight-test.sh tests/prepare-product-sources-test.sh tests/source-provenance-test.sh tests/required-gate-native-test.sh tests/package-inputs-test.sh tests/deviations-test.sh tests/check-host-tools-test.sh tests/check-comments-test.sh > "$w/catalog" || exit 2
+ git -C "$root" ls-files -- 'tests/policy-*-test.sh' 'tests/test-plan*-test.sh' 'tests/test-evidence*-test.sh' tests/release-plan-test.sh tests/release-version-test.sh tests/release-inventory-test.sh tests/lifecycle-preflight-test.sh tests/shipyard-scaffold-test.sh tests/prepare-product-sources-test.sh tests/source-provenance-test.sh tests/required-gate-native-test.sh tests/package-inputs-test.sh tests/deviations-test.sh tests/check-host-tools-test.sh tests/check-comments-test.sh > "$w/catalog" || exit 2
  awk '
   {if($0!~/^tests\/[a-z][a-z0-9-]*-test[.]sh$/)exit 2;sub(/^tests\//, "");sub(/-test[.]sh$/, "");print}
  ' "$w/catalog" > "$w/suites" || exit 2
