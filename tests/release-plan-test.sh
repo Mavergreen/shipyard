@@ -37,12 +37,25 @@ identity_is version 1.2-mavericks.1
 identity_is publish yes
 identity_is execution-authority none
 # spec: scripts/release-plan.sh -- No package does not bypass source, test, artifact or runtime proofs.
-for stage in source build portable-tests artifact runtime notes state sign scan modern-smoke publish;do
+for stage in source build portable-tests artifact runtime notes state sign scan modern-smoke final-artifacts publish;do
  awk -F '\t' -v stage="$stage" '$1=="stage" && $2==stage && $3=="required" {ok=1} END{exit !ok}' "$w/plan" || { echo "FAIL: missing $stage prerequisite";exit 1; }
 done
 awk -F '\t' '$1=="stage" && $2=="scan" && $4=="sign" && $5=="after-attempt" {ok=1} END{exit !ok}' "$w/plan"
 # spec: scripts/release-plan.sh -- Consumers must reject a plan that weakens publication prerequisites or the post-sign scan.
 cp "$w/plan" "$w/good-plan"
+for mutation in drop skip unsigned publish-edge;do
+ awk -F '\t' -v mutation="$mutation" 'BEGIN{OFS="\t"}
+  $1=="end" {next}
+  $1=="stage" && $2=="final-artifacts" {
+   if(mutation=="drop")next
+   if(mutation=="skip")$3="skipped"
+   if(mutation=="unsigned")$4="build"
+  }
+  $1=="stage" && $2=="publish" && mutation=="publish-edge" {sub(/,final-artifacts/,"",$4)}
+  {print;n++} END{print "end",n-1}' "$w/good-plan" > "$w/mutated-final"
+ rc=0;sh "$here/scripts/policy/release-plan-format.sh" "$w/mutated-final" || rc=$?
+ [ "$rc" = 2 ] || { echo "FAIL: final inventory $mutation bypass accepted";exit 1; }
+done
 for mutation in sign scan runtime;do
  awk -F '\t' -v mutation="$mutation" 'BEGIN{OFS="\t"}
   $1=="stage" && $2=="sign" && mutation=="sign" {$3="skipped"}
