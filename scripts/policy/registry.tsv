@@ -274,7 +274,7 @@ required-gate-complete	workflow	declared	-	typed	scoped	required-gate-complete.m
 required-skip-policy	workflow	declared	-	typed	scoped	required-skip-policy.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
 required-symbol-purpose	artifact	declared	-	typed	scoped	required-symbol-purpose.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
 requires-on-host	artifact	declared	-	typed	scoped	requires-on-host.md	planned	check	artifact	legacy-home=scripts/stage_product.sh	pending
-retired-lines-dir	operation	declared	-	typed	scoped	retired-lines-dir.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
+retired-lines-dir	checkout	declared	rules/layout.sh	typed	none	retired-lines-dir.md	implemented	check	checkout	complete-source-snapshot-and-root-path-type	tests/policy-retired-lines-test.sh
 retired-toolchain-names	operation	declared	-	typed	scoped	retired-toolchain-names.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
 root-derived	checkout	declared	-	typed	scoped	root-derived.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
 rosetta-build-alternative	runtime	declared	-	typed	scoped	rosetta-build-alternative.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending

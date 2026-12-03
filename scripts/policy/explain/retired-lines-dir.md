@@ -1,10 +1,10 @@
 # retired-lines-dir
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented checkout check; required host adoption and prose retirement remain separate.
 
-Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
+Executable home: `scripts/policy/rules/layout.sh`. Tier: checkout.
 
-## Source context
+The complete unchanged source frame and a root-path type witness enforce the\ndirectory-only contract. Empty, ignored and untracked root directories fail;\na root symlink blocks without following its target. A regular file named\n`lines` and nested directories of that name are allowed. Explicit non-product\ncontext is not applicable. No lineage, naming, registry or rename approval is\ninferred from this leaf check.\n\n## Source context
 
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
