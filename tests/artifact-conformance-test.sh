@@ -1022,32 +1022,29 @@ rm -rf "$_fc1"
 
 # spec: scripts/macho-slices.sh -- exit 1 is "not Mach-O", exit 4 a reader that failed. A fat binary (the
 #       ambiguous cafebabe magic) skipped on 1 must still abort on 4: a failing OTOOL must not make the file
-#       vanish from the stream. Needs a host that builds and lipo-merges two arches.
+#       vanish from the stream. The verified cross tools build both arches on each supported host.
 _fc4="$(mktemp -d "${TMPDIR:-/tmp}/af-failclosed-d.XXXXXX")"
 mkdir -p "$_fc4/src" "$_fc4/dist" "$_fc4/bin"
 printf 'int main(void){return 0;}\n' > "$_fc4/m.c"
-_fc4_ok=0
-# platform: guarded macOS-only call -- clang -arch must build both slices first, so Linux (no -arch) skips below
-if clang -arch x86_64 -mmacosx-version-min=10.9 "$_fc4/m.c" -o "$_fc4/x" 2>/dev/null \
-   && clang -arch arm64 "$_fc4/m.c" -o "$_fc4/a" 2>/dev/null; then
-  # platform: guarded macOS-only call -- reached only once both -arch builds above succeeded
-  lipo -create "$_fc4/x" "$_fc4/a" -output "$_fc4/src/fat" 2>/dev/null && _fc4_ok=1
-fi
-if [ "$_fc4_ok" = 1 ]; then
-  ( cd "$_fc4/src" && tar -czf "$_fc4/dist/fat.tar.gz" fat ) || exit 1
-  for _fc4_sub in -l -hv; do
-    printf '#!/bin/sh\ncase "$1" in %s) echo "otool: %s broke" >&2; exit 1 ;; esac\nexec otool "$@"\n' "$_fc4_sub" "$_fc4_sub" > "$_fc4/bin/otool"
-    chmod +x "$_fc4/bin/otool"
-    _fc4_facts="$(OTOOL="$_fc4/bin/otool" sh "$AF" "$_fc4/dist" 1.0.0-mavericks.1 "$_fc4" 2>/dev/null)" \
-      && { rm -rf "$_fc4"; echo "FAIL: a fat binary whose reader fails must abort, not vanish from the stream; got: $_fc4_facts"; exit 1; }
-    printf '%s\n' "$_fc4_facts" | grep -q '^abort cannot read a Mach-O' \
-      || { rm -rf "$_fc4"; echo "FAIL: expected an 'abort cannot read a Mach-O' record for a failing reader; got: $_fc4_facts"; exit 1; }
-    printf '%s\n' "$_fc4_facts" | grep -qx 'end-of-facts' \
-      && { rm -rf "$_fc4"; echo "FAIL: an aborted stream must not also carry end-of-facts"; exit 1; }
-  done
-else
-  echo "artifact-conformance: skip: the fat-binary reader-failure fixture needs clang and lipo for two arches"
-fi
+# spec: scripts/fetch_clang22.sh and scripts/macho-slices.sh -- use the verified cross compiler/readers so this portable failure control runs on Linux and old macOS.
+_fc4_cl="$(sh "$here/../scripts/fetch_clang22.sh" "$here/../components/clang22")" || { rm -rf "$_fc4";echo 'FAIL: pinned cross compiler is required for the fat-reader control';exit 1; }
+"$_fc4_cl/bin/clang" --no-default-config -target x86_64-apple-macos10.9 -c "$_fc4/m.c" -o "$_fc4/x.o" || { rm -rf "$_fc4";exit 1; }
+"$_fc4_cl/bin/clang" --no-default-config -target i386-apple-macos10.9 -c "$_fc4/m.c" -o "$_fc4/a.o" || { rm -rf "$_fc4";exit 1; }
+"$_fc4_cl/bin/llvm-lipo" -create "$_fc4/x.o" "$_fc4/a.o" -output "$_fc4/src/fat" || { rm -rf "$_fc4";exit 1; }
+( cd "$_fc4/src" && tar -czf "$_fc4/dist/fat.tar.gz" fat ) || exit 1
+_fc4_positive="$(NM="$_fc4_cl/bin/llvm-nm" LIPO="$_fc4_cl/bin/llvm-lipo" OTOOL="$_fc4_cl/bin/llvm-otool" AR="$_fc4_cl/bin/llvm-ar" STRINGS="$_fc4_cl/bin/llvm-strings" sh "$AF" "$_fc4/dist" 1.0.0-mavericks.1 "$_fc4")" || { rm -rf "$_fc4";echo 'FAIL: real fat image positive control did not complete';exit 1; }
+printf '%s\n' "$_fc4_positive" | awk '$1=="macho" && $2=="fat.tar.gz" {n++;if($4=="x86_64")x++;if($4=="i386")a++} END{exit n!=2 || x!=1 || a!=1}' || { rm -rf "$_fc4";echo 'FAIL: fat positive control did not measure both real slices';exit 1; }
+for _fc4_sub in -l -hv; do
+  printf '#!/bin/sh\ncase "$1" in %s) echo "otool: %s broke" >&2; exit 1 ;; esac\nexec "%s" "$@"\n' "$_fc4_sub" "$_fc4_sub" "$_fc4_cl/bin/llvm-otool" > "$_fc4/bin/otool"
+  chmod +x "$_fc4/bin/otool"
+  _fc4_facts="$(NM="$_fc4_cl/bin/llvm-nm" LIPO="$_fc4_cl/bin/llvm-lipo" OTOOL="$_fc4/bin/otool" AR="$_fc4_cl/bin/llvm-ar" STRINGS="$_fc4_cl/bin/llvm-strings" sh "$AF" "$_fc4/dist" 1.0.0-mavericks.1 "$_fc4" 2>/dev/null)" \
+    && { rm -rf "$_fc4"; echo "FAIL: a fat binary whose reader fails must abort, not vanish from the stream; got: $_fc4_facts"; exit 1; }
+  printf '%s\n' "$_fc4_facts" | grep -q '^abort cannot read a Mach-O' \
+    || { rm -rf "$_fc4"; echo "FAIL: expected an 'abort cannot read a Mach-O' record for a failing reader; got: $_fc4_facts"; exit 1; }
+  printf '%s\n' "$_fc4_facts" | grep -qx 'end-of-facts' \
+    && { rm -rf "$_fc4"; echo "FAIL: an aborted stream must not also carry end-of-facts"; exit 1; }
+done
+printf 'artifact-conformance: checked fat-binary reader-failure controls\n'
 rm -rf "$_fc4"
 
 # spec: scripts/artifact-facts.sh "macho_facts" -- a file named *.tgz that is not actually a
@@ -1065,27 +1062,32 @@ printf '%s\n' "$_fc2_facts" | sh "$S" >/dev/null 2>&1 \
   && { rm -rf "$_fc2"; echo "FAIL: piping an aborted stream to the checker must not exit 0"; exit 1; }
 rm -rf "$_fc2"
 
-# spec: scripts/artifact-facts.sh "macho_facts" -- a Mach-O-magic file this process cannot even
+# spec: scripts/artifact-facts.sh "macho_facts" -- a genuine Mach-O file this process cannot even
 #       open (mode 000) must abort too, via the [ -r ] guard checked before reading the magic.
 #       Skipped as root, which can read anything regardless of mode, so the fixture would prove
-#       nothing there. Also skipped where `tar` is not GNU tar: building the fixture needs
-#       --mode=000 (GNU-only) to record a mode-000 member without reading an unreadable source
-#       file at archive time, and macOS's bsdtar has no such flag -- erroring there would redden
-#       the whole test on the one host this rule most needs to hold on, for a reason unrelated to
-#       what this fixture tests. The Linux strict run (GNU tar) still exercises it.
+#       nothing there. Git's archive writer records mode000 from readable source objects on both BSD and GNU hosts.
 if [ "$(id -u)" = 0 ]; then
   echo "artifact-conformance: running as root -- skipping the mode-000 fail-closed fixture (root can read anything)"
-elif ! tar --version 2>/dev/null | grep -q 'GNU tar'; then
-  echo "artifact-conformance: skip: mode-000 fixture needs GNU tar's --mode"
 else
   _fc3="$(mktemp -d "${TMPDIR:-/tmp}/af-failclosed-c.XXXXXX")"
   mkdir -p "$_fc3/src" "$_fc3/dist"
-  printf '\317\372\355\376xxxxxxxxxxxx' > "$_fc3/src/noperm"
-  # platform: --mode overrides the archived permission bits without needing to actually read a
-  #           mode-000 source file at archive time (which even its owner cannot do); GNU tar
-  #           (this host) restores that exact mode on extraction.
-  ( cd "$_fc3/src" && tar --mode=000 -czf "$_fc3/dist/noperm.tar.gz" noperm ) || exit 1
-  _fc3_facts="$(sh "$AF" "$_fc3/dist" 1.0.0-mavericks.1 "$_fc3" 2>/dev/null)" \
+  printf 'int mode_fixture(void){return 99;}\n' > "$_fc3/m.c"
+  # spec: scripts/artifact-facts.sh -- Git writes unreadable archived modes without requiring an unreadable source; verify the extracted permission control before probing the producer.
+  _fc3_cl="$(sh "$here/../scripts/fetch_clang22.sh" "$here/../components/clang22")" || { rm -rf "$_fc3";exit 1; }
+  "$_fc3_cl/bin/clang" --no-default-config -target x86_64-apple-macos10.9 -c "$_fc3/m.c" -o "$_fc3/src/noperm" || { rm -rf "$_fc3";exit 1; }
+  mkdir "$_fc3/readable-dist"
+  (cd "$_fc3/src" && tar -czf "$_fc3/readable-dist/readable.tar.gz" noperm) || exit 1
+  _fc3_positive="$(NM="$_fc3_cl/bin/llvm-nm" LIPO="$_fc3_cl/bin/llvm-lipo" OTOOL="$_fc3_cl/bin/llvm-otool" AR="$_fc3_cl/bin/llvm-ar" STRINGS="$_fc3_cl/bin/llvm-strings" sh "$AF" "$_fc3/readable-dist" 1.0.0-mavericks.1 "$_fc3")" || { rm -rf "$_fc3";echo 'FAIL: readable mode control did not contain a measurable valid Mach-O';exit 1; }
+  printf '%s\n' "$_fc3_positive" | awk '$1=="macho" && $2=="readable.tar.gz" {n++} END{exit n!=1}' || { rm -rf "$_fc3";echo 'FAIL: readable mode control omitted native observation';exit 1; }
+  git -C "$_fc3/src" init -q
+  git -C "$_fc3/src" add noperm
+  git -C "$_fc3/src" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture
+  git -C "$_fc3/src" -c tar.umask=0777 archive --format=tar HEAD noperm > "$_fc3/mode000.tar"
+  gzip -c < "$_fc3/mode000.tar" > "$_fc3/dist/noperm.tar.gz"
+  mkdir "$_fc3/permission-control"
+  tar -xzf "$_fc3/dist/noperm.tar.gz" -C "$_fc3/permission-control" || { rm -rf "$_fc3";exit 1; }
+  if [ -r "$_fc3/permission-control/noperm" ];then rm -rf "$_fc3";echo 'FAIL: mode000 archive did not restore unreadability';exit 1;fi
+  _fc3_facts="$(NM="$_fc3_cl/bin/llvm-nm" LIPO="$_fc3_cl/bin/llvm-lipo" OTOOL="$_fc3_cl/bin/llvm-otool" AR="$_fc3_cl/bin/llvm-ar" STRINGS="$_fc3_cl/bin/llvm-strings" sh "$AF" "$_fc3/dist" 1.0.0-mavericks.1 "$_fc3" 2>/dev/null)" \
     && { rm -rf "$_fc3"; echo "FAIL: a tarball holding an unreadable (mode 000) Mach-O-magic file must abort, not succeed; got: $_fc3_facts"; exit 1; }
   printf '%s\n' "$_fc3_facts" | grep -q '^abort ' \
     || { rm -rf "$_fc3"; echo "FAIL: expected an abort record; got: $_fc3_facts"; exit 1; }
@@ -1093,6 +1095,7 @@ else
     && { rm -rf "$_fc3"; echo "FAIL: an aborted stream must not also carry end-of-facts; got: $_fc3_facts"; exit 1; }
   printf '%s\n' "$_fc3_facts" | sh "$S" >/dev/null 2>&1 \
     && { rm -rf "$_fc3"; echo "FAIL: piping an aborted stream to the checker must not exit 0"; exit 1; }
+  printf 'artifact-conformance: checked mode-000 unreadability control\n'
   rm -rf "$_fc3"
 fi
 
