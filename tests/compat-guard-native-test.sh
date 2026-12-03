@@ -16,7 +16,7 @@ printf 'extern int mav_test_post109(void);\nint main(void){return mav_test_post1
 cc "$w/clean.c" -o "$w/clean"
 cc -Wl,-undefined,dynamic_lookup "$w/leak.c" -o "$w/leak"
 lipo -info "$w/clean" >/dev/null 2>&1 || { echo "SKIP: this Mac's lipo cannot read a Mach-O (no Command Line Tools)"; exit 77; }
-run() { env -u LIPO -u NM -u OTOOL -u STRINGS "$@"; }
+run() { (unset LIPO NM OTOOL STRINGS; "$@"); }
 out="$(run sh "$G" "$w/clean" 2>&1)" || { echo "FAIL: a clean binary must pass on the system readers:"; printf '%s\n' "$out" | sed 's/^/    | /'; exit 1; }
 rc=0; out="$(run env MAVERICKS_POST_10_9_SYMBOLS=_mav_test_post109 sh "$G" "$w/leak" 2>&1)" || rc=$?
 [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q _mav_test_post109 \
