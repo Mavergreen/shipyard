@@ -64,6 +64,76 @@ mv "$w/late/sdl3.xml" "$w/late/RELEASE_NOTES.md" "$w/dist/"
 run verify unsigned 2 --out "$w/unsigned-as-final"
 [ ! -e "$w/unsigned-as-final" ] || { echo 'FAIL: before-sign observations substituted for final proof';exit 1; }
 run verify complete 0 --out "$w/full-verified"
+if [ "${SHIPYARD_TEST_FINALIZATION:-false}" = true ];then
+ fixture_step=finalization-transition
+ finalize() {
+  mode=$1;name=$2;expected=$3;shift 3;rc=0
+  sh "$scripts/policy/release-final-observation.sh" "$mode" --root "$r" --plan "$w/plan" --dist "$w/dist" --before-evidence "$w/unsigned" --evidence "$w/$name" "$@" > "$w/out" 2> "$w/error" || rc=$?
+  [ "$rc" = "$expected" ] || { echo "FAIL: finalization $mode $name exit $rc expected $expected";cat "$w/error";exit 1; }
+ }
+ mkdir "$w/race-tools"
+ command -v mv > "$w/race-tools/real-mv"
+ printf '%s/raced-final\n' "$(CDPATH='' cd "$w" && pwd -P)" > "$w/race-tools/destination"
+ RACE_MARKER=$w/race-fired
+ printf '%s\n' "$RACE_MARKER" > "$w/race-tools/marker"
+ cat > "$w/race-tools/mv" <<'RACE'
+#!/bin/sh
+set -eu
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+IFS= read -r real_mv < "$SELF/real-mv"
+IFS= read -r destination < "$SELF/destination"
+IFS= read -r marker < "$SELF/marker"
+if [ "$#" = 2 ] && [ "$2" = "$destination" ];then mkdir "$2";printf 'reached-publication\n' > "$marker";fi
+exec "$real_mv" "$@"
+RACE
+ chmod 755 "$w/race-tools/mv"
+ PATH="$w/race-tools:$PATH" finalize produce raced-final 2
+ [ -f "$RACE_MARKER" ] || { echo 'FAIL: race fixture did not reach publication';cat "$w/error";exit 1; }
+ grep -q 'published final evidence differs from prepared tree' "$w/error" || { echo 'FAIL: race refused for the wrong reason';cat "$w/error";exit 1; }
+ [ ! -f "$w/raced-final/observation.tsv" ] || { echo 'FAIL: raced publication exposed a completed top-level report';exit 1; }
+ finalize produce finalized 0
+ finalize verify finalized 0 --out "$w/finalized-verified"
+ cp -p "$w/dist/RELEASE_NOTES.md" "$w/notes-saved"
+ printf '# SDL3 %s\n\n- Changed final notes.\n' "$v" > "$w/dist/RELEASE_NOTES.md"
+ finalize verify finalized 2 --out "$w/changed-final-notes"
+ [ ! -e "$w/changed-final-notes" ] || { echo 'FAIL: changed late bytes retained final proof';exit 1; }
+ cp -p "$w/notes-saved" "$w/dist/RELEASE_NOTES.md"
+ cp -p "$w/finalized/observation.tsv" "$w/final-report-saved"
+ printf 'forged\n' >> "$w/finalized/observation.tsv"
+ finalize verify finalized 2 --out "$w/forged-final-report"
+ [ ! -e "$w/forged-final-report" ] || { echo 'FAIL: forged final report retained proof';exit 1; }
+ cp -p "$w/final-report-saved" "$w/finalized/observation.tsv"
+ mkdir "$w/reserved-final";printf 'keep\n' > "$w/reserved-final/sentinel"
+ finalize produce reserved-final 2
+ [ "$(cat "$w/reserved-final/sentinel")" = keep ] || { echo 'FAIL: finalization overwrote existing destination';exit 1; }
+ awk -F '\t' '$1=="identity" && $2=="scope" && $3=="release-final-conformance-observation" {scope=1} $1=="identity" && $2=="execution-authority" && $3=="none" {authority=1} $1=="result" && $2=="release-final-conformance" && $3=="pass" {pass=1} END{exit !(scope && authority && pass)}' "$w/finalized-verified" || { echo 'FAIL: finalization scope/authority';exit 1; }
+ cp -p "$w/dist/sdl3-$v.pkg" "$w/package-saved"
+ printf 'changed package bytes\n' >> "$w/dist/sdl3-$v.pkg"
+ finalize verify finalized 2 --out "$w/changed-finalized"
+ [ ! -e "$w/changed-finalized" ] || { echo 'FAIL: changed selected bytes retained final proof';exit 1; }
+ cp -p "$w/package-saved" "$w/dist/sdl3-$v.pkg"
+ mv "$w/dist/sdl3.xml" "$w/late/"
+ finalize produce missing-final-feed 2
+ [ ! -e "$w/missing-final-feed" ] || { echo 'FAIL: incomplete release exposed final evidence';exit 1; }
+ mv "$w/late/sdl3.xml" "$w/dist/"
+ printf 'unplanned\n' > "$w/dist/extra"
+ finalize produce unplanned-final 2
+ [ ! -e "$w/unplanned-final" ] || { echo 'FAIL: unplanned release exposed final evidence';exit 1; }
+ rm "$w/dist/extra"
+ ln -s "$w/main.c" "$w/dist/extra"
+ finalize produce linked-final 2
+ [ ! -e "$w/linked-final" ] || { echo 'FAIL: linked final inputs exposed evidence';exit 1; }
+ rm "$w/dist/extra"
+ cp -p "$r/UPSTREAM_VERSION" "$w/source-version-saved"
+ printf '1.3\n' > "$r/UPSTREAM_VERSION"
+ finalize verify finalized 2 --out "$w/changed-final-source"
+ [ ! -e "$w/changed-final-source" ] || { echo 'FAIL: changed source retained final proof';exit 1; }
+ cp -p "$w/source-version-saved" "$r/UPSTREAM_VERSION"
+ mv "$w/unsigned" "$w/unsigned-saved";cp -pR "$w/complete" "$w/unsigned"
+ finalize produce wrong-before-scope 2
+ [ ! -e "$w/wrong-before-scope" ] || { echo 'FAIL: full receipt replaced before-sign intent';exit 1; }
+ rm -rf "$w/unsigned";mv "$w/unsigned-saved" "$w/unsigned"
+fi
 [ ! -e "$w/target-ran" ] || { echo 'FAIL: package observation executed a target binary';exit 1; }
 fixture_step=before-sign-facts-forgery
 SHIPYARD_TEST_ARTIFACT_PHASE=before-sign SHIPYARD_TEST_SCRIPTS="$scripts" sh "$here/tests/policy-artifact-replay-test.sh" > "$w/phase-replay-log" 2>&1 || { cat "$w/phase-replay-log";exit 1; }
