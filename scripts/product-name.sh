@@ -4,6 +4,7 @@
 #        product-name.sh shorts <repo>
 #        product-name.sh provisioner <short-name>
 #        product-name.sh check
+#        product-name.sh observe (complete registry-row measurements; no provisioner/history proof)
 #        Reads the family's registry (scripts/product-names, or $MAVERGREEN_PRODUCT_NAMES), one line per
 #        product: <short name> <pkg identifier> <repo>. Every updater identity and feed URL the family
 #        uses is derived here from those three, and nowhere else.
@@ -26,7 +27,7 @@ prov_entries() {
 }
 entries() { sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$REG"; }
 usage() {
-  echo "usage: product-name.sh identifier|repo|updater-bundle-id|agent-label|updater-app|feed <short-name> | shorts <repo> | provisioner <short-name> | check" >&2
+  echo "usage: product-name.sh identifier|repo|updater-bundle-id|agent-label|updater-app|feed <short-name> | shorts <repo> | provisioner <short-name> | check | observe" >&2
   exit 2
 }
 safe_name() {
@@ -72,7 +73,8 @@ case "${1:-}" in
     _s="$(entries | awk -v r="$2" '$3 == r && $2 != "dev.mavergreen.base" && $1 ~ /^[a-z0-9][a-z0-9-]*$/ && $1 !~ /^(var|bin|sbin|share|mavergreen|system-replace|base)$/ { print $1 }')"
     [ -n "$_s" ] || exit 1
     printf '%s\n' "$_s" ;;
-  check)
+  check|observe)
+    [ "$1" != observe ] || [ $# = 1 ] || usage
     RET="${MAVERGREEN_RETIRING_CROSS_NAMES:-}"
     if [ -z "$RET" ]; then
       _here="$(cd "$(dirname "$0")" && pwd)" || { echo "product-name.sh: cannot find its own directory" >&2; exit 2; }
@@ -82,22 +84,18 @@ case "${1:-}" in
     _ret="$(sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$RET")" \
       || { echo "product-name.sh: cannot read the retiring list $RET" >&2; exit 2; }
     _ret="$(printf '%s\n' "$_ret" | tr '\n' ' ')" || exit 2
-    entries | awk -v ret=" $_ret" '
-      NF != 3 { print "product-names: not <name> <identifier> <repo>: " $0 > "/dev/stderr"; bad = 1; next }
-      $1 !~ /^[a-z0-9][a-z0-9-]*$/ { print "product-names: bad short name: " $1 > "/dev/stderr"; bad = 1 }
-      $2 !~ /^dev\.mavergreen\./ { print "product-names: identifier outside dev.mavergreen.*: " $2 > "/dev/stderr"; bad = 1 }
-      $3 !~ /^[a-z0-9][a-z0-9-]*$/ { print "product-names: bad repo name: " $3 > "/dev/stderr"; bad = 1 }
-      $1 ~ /^(var|bin|sbin|share|mavergreen|system-replace|base)$/ { print "product-names: short name reserved by the install layout: " $1 > "/dev/stderr"; bad = 1 }
-      $1 ~ /-cross$/ && index(ret, " " $1 " ") == 0 { print "product-names: " $1 ": a product is never named *-cross; one toolchain targets every arch (see the conventions skill, \"The toolchain\")" > "/dev/stderr"; bad = 1 }
-      $2 == "dev.mavergreen.base" { print "product-names: dev.mavergreen.base is the helper component, not a product: " $1 > "/dev/stderr"; bad = 1 }
-      $3 ~ /-[0-9]+$/ {
-        p = $3; sub(/-[0-9]+$/, "", p)
-        if ($2 != "dev.mavergreen." p "." $1) { print "product-names: " $1 " is in the line repo " $3 ", so its identifier is dev.mavergreen." p "." $1 ", not " $2 > "/dev/stderr"; bad = 1 }
-      }
-      ($1 in n) { print "product-names: duplicate short name: " $1 > "/dev/stderr"; bad = 1 }
-      ($2 in i) { print "product-names: duplicate identifier: " $2 > "/dev/stderr"; bad = 1 }
-      { n[$1] = 1; i[$2] = 1 }
-      END { exit bad }' || exit 1
+    validator="$(cd "$(dirname "$0")" && pwd)/lib/product-registry.awk"
+    [ -f "$validator" ] && [ ! -L "$validator" ] || { echo 'product-name.sh: registry validator is unavailable' >&2;exit 2; }
+    if [ "$1" = observe ];then
+      _work=$(mktemp -d "${TMPDIR:-/tmp}/product-registry.XXXXXX")
+      trap 'rm -rf "$_work"' EXIT
+      entries > "$_work/rows" || exit 2
+      LC_ALL=C tr -d '\000' < "$_work/rows" > "$_work/filtered" || exit 2
+      cmp -s "$_work/rows" "$_work/filtered" || exit 2
+      awk -v ret=" $_ret" -v observe=1 -f "$validator" "$_work/rows"
+      exit "$?"
+    fi
+    entries | awk -v ret=" $_ret" -f "$validator" || exit 1
     _pe="$(prov_entries)" || exit 2
     { entries | awk '{ print "N " $1 }'; printf '%s\n' "$_pe" | awk 'NF { print "P " $0 }'; } | awk '
       $1 == "N" { reg[$2] = 1; next }
