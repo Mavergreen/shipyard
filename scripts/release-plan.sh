@@ -31,7 +31,7 @@ awk -F '\t' '
   if($1=="end") {if(NF!=2 || $2!~/^[0-9]+$/ || $2+0!=n)bad=1;done=1;next};n++
   if($1=="identity") {
    if(NF!=3 || seen[$2]++)bad=1
-   if($2=="product") {if($3!~/^[a-z][a-z0-9-]*$/)bad=1}
+   if($2=="product") {if($3!~/^[a-z0-9][a-z0-9-]*$/)bad=1}
    else if($2=="repository") {if($3!~/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)bad=1}
    else if($2=="model") {if($3!~/^(auto-cut|deliberate)$/)bad=1}
    else if($2=="event") {if($3!~/^(push|pull_request|workflow_dispatch|repository_dispatch|schedule)$/)bad=1}
