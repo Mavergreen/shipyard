@@ -1,8 +1,10 @@
 # msc-template
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented checkout rule; adoption and prose retirement remain separate.
 
-Existing or intended home: `scripts/templates/msc.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/templates.sh`. Canonical data: `scripts/templates/msc.sh`. Tier: checkout.
+
+Tracked `build/msc.sh` and root `msc.sh` are compared byte for byte using frozen source. Scratch copies are not subjects. Missing authoritative data or unbound inputs block inspection; measured drift fails with the first native byte difference. Shared deviation declarations preserve their existing matcher semantics and produce `exempt-with-record` with the actual reason; each copy is evaluated separately. No candidate script is executed. This contract does not prove wrapper presence or discovery behavior; those retain their own obligations.
 
 ## Source context
 
