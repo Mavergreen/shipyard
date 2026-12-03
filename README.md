@@ -591,6 +591,32 @@ Exit 0 means all comparable roles pass, 1 means a completed comparison fails, an
 or publication authority, establish no independent-build provenance, and do not
 close the separate requirements for other release roles or runtime behavior.
 
+`assert_binary_compatible.sh --observations NEW_FILE BINARY` preserves its default
+stdout while recording one completed native measurement. A completed failed
+check still writes measurements and exits 1; invalid arguments exit 2 and an
+unmeasurable check retains exit 4. The file records actual exception use, rather
+than treating a matching filename as evidence that an exception was needed.
+
+`assert_binary_compatible.sh --subjects FRAME [--observations NEW_FILE]` uses the
+same guard with a fresh strict Objective-C context for each artifact. Frames use
+`shipyard-compatibility-inputs/v1`, `artifact ID CODEC_PATH ARCHS CODEC_SHIPPED_ROOT`
+rows, optional `context ID KEY CODEC_VALUE` rows and a final `end COUNT` covering
+all artifact and context rows. `ARCHS` is `x86_64`, `arm64`, or `arm64 x86_64`.
+Paths retain the native guard's argument spelling for SDK exception matching.
+Context keys are `references`, `build-evidence`, `provider-prefix`,
+`source-receipt`, `source-root`, `crate-sources`, `sdk-root`, `link-map`,
+`object-dirs`, `dsym` and `root-kind`. Their semantics and evidence validation
+remain those of the existing strict native guard. Unknown or duplicate fields
+block. Batch mode rejects unframed input overrides and selector-list downgrades.
+
+Every native child must acknowledge its actual artifact and source declarations.
+SDK and Objective-C exception usage is combined across the complete set before
+unused declarations fail. Missing children or malformed completion records block;
+a native cannot-measure result stays exit 4. The optional whole-set sidecar is
+`shipyard-compatibility-observations/v1`. These are static measurements with
+`execution-authority=none`; fresh complete artifact/provider bindings and build,
+runtime and publication authority belong to the separate proof adapters.
+
 `pkg_read.sh manifest PKG NEW_FILE` exports the uniquely selected manifest's
 original bytes, using the same component and install-location parser as `plist`.
 It refuses existing outputs, missing or ambiguous manifests and payload links.

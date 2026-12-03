@@ -159,6 +159,8 @@ install(PROGRAMS scripts/lib/vendored.sh DESTINATION "${_dest}/scripts/lib" COMP
 install(DIRECTORY scripts/policy DESTINATION "${_dest}/scripts" USE_SOURCE_PERMISSIONS COMPONENT policy)
 configure_file(scripts/policy/version.in "${CMAKE_CURRENT_BINARY_DIR}/policy-version" @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/policy-version" DESTINATION "${_dest}/scripts/policy" RENAME version COMPONENT policy)
+# spec: tests/policy-installed-test.sh -- the installed native strict batch resolves its analyzer from this pinned runtime input.
+install(FILES components/drydock/version DESTINATION "${_dest}/components/drydock" COMPONENT policy)
 
 # spec: scripts/objc-reference-dir.sh header -- the guard's strict Objective-C analyzer is the pinned Drydock's
 #       drydock-objc, which the objc-*.sh wrappers fetch on first use (scripts/fetch_drydock.sh components/drydock),
