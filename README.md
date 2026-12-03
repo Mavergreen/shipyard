@@ -617,6 +617,14 @@ a native cannot-measure result stays exit 4. The optional whole-set sidecar is
 `execution-authority=none`; fresh complete artifact/provider bindings and build,
 runtime and publication authority belong to the separate proof adapters.
 
+`policy/compatibility-result.sh FRAME DECLARATION_FACTS OBSERVATIONS STATUS`
+independently checks every expected artifact, strict-mode identities, declaration
+bindings, unused exception ordinals, aggregates and the captured native exit
+status. `DECLARATION_FACTS` is the native deviation adapter output. The consumer
+returns 0 for complete success, 1 for complete failure, and 2 for incomplete or
+inconsistent metadata. It never opens the artifact/context paths recorded in the
+frame. Fresh input proof belongs to the observer.
+
 `pkg_read.sh manifest PKG NEW_FILE` exports the uniquely selected manifest's
 original bytes, using the same component and install-location parser as `plist`.
 It refuses existing outputs, missing or ambiguous manifests and payload links.
@@ -660,6 +668,28 @@ inventory; inspection does not execute them. The fact producer's optional
 `--programs FILE` argument accepts literal flat basenames, one per line.
 Unmeasurable subjects block, including kinds the existing fact producer cannot
 inspect. Output files/directories must be new and outside the product source.
+
+Raw-program compatibility can be produced and freshly verified after passing
+artifact conformance:
+
+```sh
+sh "$SHIPYARD/scripts/policy/compatibility-observation.sh" produce --root . --plan "$RELEASE_PLAN" \
+  --dist "$DIST" --artifact-evidence "$NEW_ARTIFACT_EVIDENCE" --evidence "$NEW_COMPATIBILITY_EVIDENCE"
+sh "$SHIPYARD/scripts/policy/compatibility-observation.sh" verify --root . --plan "$RELEASE_PLAN" \
+  --dist "$DIST" --artifact-evidence "$NEW_ARTIFACT_EVIDENCE" --evidence "$NEW_COMPATIBILITY_EVIDENCE" \
+  --out "$NEW_COMPATIBILITY_REPORT"
+```
+
+This observer derives every raw program and its expected architectures from the
+source inventory, freezes the complete distribution, runs the real strict native
+batch, and binds source, conformance, reader invocations, pinned analyzer and
+reference bytes before and after analysis. Referenced exception files must belong
+to the source snapshot. Verification replays analysis with freshly prepared paths;
+it never executes paths loaded from saved evidence. Complete incompatibility
+returns 1; native inability to measure returns 4 without a complete report.
+Package/archive images, provider/build context inputs and a zero-program selection
+require further adapters and currently block this operation. Unframed ambient
+context overrides are rejected. The report identifies its raw-program scope.
 
 These local measurements carry `execution-authority=none`. Complete public
 `shipyard-check --dist/--runtime` enforcement and publisher adoption remain under
