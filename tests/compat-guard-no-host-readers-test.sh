@@ -42,7 +42,7 @@ fi
 for n in $hide; do
   [ ! -e "$w/bin/$n" ] || { echo "FAIL: $n is still on the test PATH"; exit 1; }
 done
-run() { env -u LIPO -u NM -u OTOOL -u STRINGS PATH="$w/bin" "$@"; }
+run() { (unset LIPO NM OTOOL STRINGS; PATH="$w/bin" "$@"); }
 out="$(run sh "$G" "$w/clean" 2>&1)" || { echo "FAIL: a clean binary must pass with no host Mach-O readers:"; printf '%s\n' "$out" | sed 's/^/    | /'; exit 1; }
 rc=0; out="$(run env MAVERICKS_POST_10_9_SYMBOLS=_mav_test_post109 sh "$G" "$w/leak" 2>&1)" || rc=$?
 [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q _mav_test_post109 \
