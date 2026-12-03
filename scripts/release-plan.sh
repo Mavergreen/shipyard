@@ -53,6 +53,17 @@ local_release=$(value local-release);reconcile=$(value reconcile);package=$(valu
 version_local=$local_release
 [ "$reconcile" = false ] || version_local=true
 sh "$P/snapshot.sh" --root "$root" --out "$w/source" || exit 2
+# spec: tests/policy-scaffold-plan-test.sh -- owned scaffold parameters constrain context; editable version seeds remain native version inputs.
+if [ -e "$root/.shipyard-scaffold.tsv" ] || [ -L "$root/.shipyard-scaffold.tsv" ] || awk -F '\t' '$1=="subject" && $2==".shipyard-scaffold.tsv" {found=1} END{exit !found}' "$w/source";then
+ sh "$P/freeze-input.sh" "$root" "$w/source" .shipyard-scaffold.tsv "$w/scaffold-input" || fail 'scaffold manifest must be unchanged regular tracked source'
+ tr -d '\000' < "$w/scaffold-input" > "$w/scaffold-no-nul"
+ cmp -s "$w/scaffold-input" "$w/scaffold-no-nul" || fail 'NUL in scaffold manifest'
+ SCAFFOLD_MODE=manifest awk -f "$P/scaffold-facts.awk" "$w/scaffold-input" > "$w/scaffold" || fail 'invalid scaffold manifest'
+ scaffold_value() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/scaffold"; }
+ [ "$product" = "$(scaffold_value short)" ] || fail 'context product differs from scaffold short name'
+ [ "$model" = "$(scaffold_value release-model)" ] || fail 'context release model differs from scaffold model'
+ [ "$(scaffold_value kind):$package" != no-pkg:true ] || fail 'no-pkg scaffold cannot request a package'
+fi
 sh "$P/release-inputs.sh" --root "$root" --snapshot "$w/source" --product "$product" --event "$event" --local-release "$version_local" --out "$w/version-facts" || exit 2
 fact() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/version-facts"; }
 version=$(fact release-version);mode=$(fact version-mode);release=$(fact release);scheme=$(fact scheme)
