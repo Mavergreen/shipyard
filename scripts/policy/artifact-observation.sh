@@ -50,6 +50,11 @@ sh "$SELF/artifact-readers.sh" --root "$root" --artifact-root "$dist" --stevedor
 reader_profile=$(sha "$w/readers/profile.tsv")
 . "$SELF/artifact-reader-environment.sh"
 artifact_reader_environment "$w/readers" || exit 2
+# spec: tests/policy-artifact-replay-test.sh -- produce and verification use the same scrubbed native measurement invocation.
+collect_facts() {
+ awk -F '\t' '$1=="artifact" && $3=="program" {print $4}' "$w/inventory" > "$w/programs" || return 2
+ (cd "$root" && env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GITHUB_REPOSITORY="$repository" STEVEDORE="$stevedore" NM="$NM" LIPO="$LIPO" OTOOL="$OTOOL" AR="$AR" STRINGS="$STRINGS" sh "$scripts/artifact-facts.sh" "$dist" "$version" "$root" --programs "$w/programs") < /dev/null
+}
 if [ "$mode" = produce ];then
  sh "$SELF/artifact-inventory.sh" --root "$root" --plan "$w/plan" --dist "$dist" --out "$w/inventory" || exit 2
  # spec: tests/policy-artifact-test.sh -- the legacy fact protocol has flat whitespace-delimited asset names; unsupported names are not silently omitted.
@@ -57,9 +62,8 @@ if [ "$mode" = produce ];then
  mkdir -m 700 "$evidence"
  cp "$w/plan" "$evidence/plan.tsv";cp "$w/inventory" "$evidence/inventory.tsv";cp "$w/readers/profile.tsv" "$evidence/readers.tsv"
  # spec: tests/policy-artifact-program-test.sh -- program subjects come from the complete source inventory.
- awk -F '\t' '$1=="artifact" && $3=="program" {print $4}' "$w/inventory" > "$w/programs" || exit 2
  producer_status=0
- (cd "$root" && env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GITHUB_REPOSITORY="$repository" STEVEDORE="$stevedore" NM="$NM" LIPO="$LIPO" OTOOL="$OTOOL" AR="$AR" STRINGS="$STRINGS" sh "$scripts/artifact-facts.sh" "$dist" "$version" "$root" --programs "$w/programs") > "$evidence/facts.txt" 2> "$evidence/producer.log" < /dev/null || producer_status=$?
+ collect_facts > "$evidence/facts.txt" 2> "$evidence/producer.log" || producer_status=$?
 else
  for file in plan.tsv inventory.tsv readers.tsv facts.txt producer.log consumer.log observation.tsv;do [ -f "$evidence/$file" ] && [ ! -L "$evidence/$file" ] || exit 2;done
  cmp -s "$w/plan" "$evidence/plan.tsv" || exit 2
@@ -75,6 +79,14 @@ consumer_status=not-run;verdict=blocked;reason=fact-producer-failed;status=2
 cat "$evidence/facts.txt" "$evidence/producer.log" > "$w/producer-combined"
 producer_class=$(sh "$scripts/run-repo-tests.sh" --classify "$scripts/artifact-facts.sh" "$producer_status" "$w/producer-combined") || exit 2
 if [ "$producer_class" = pass ];then
+ if [ "$mode" = verify ];then
+  replay_status=0
+  collect_facts > "$w/replayed-facts" 2> "$w/replayed-producer.log" || replay_status=$?
+  cat "$w/replayed-facts" "$w/replayed-producer.log" > "$w/replayed-combined"
+  replay_class=$(sh "$scripts/run-repo-tests.sh" --classify "$scripts/artifact-facts.sh" "$replay_status" "$w/replayed-combined") || exit 2
+  [ "$replay_class" = pass ] || fail 'fresh native artifact measurement did not complete'
+  cmp -s "$evidence/facts.txt" "$w/replayed-facts" || fail 'fresh native artifact facts differ from the saved observation'
+ fi
  if awk -F '\t' -f "$SELF/artifact-fact-coverage.awk" "$w/inventory" FS=' ' "$evidence/facts.txt";then
   consumer_status=0
   env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GITHUB_REPOSITORY="$repository" sh "$scripts/check-artifact-conformance.sh" < "$evidence/facts.txt" > "$w/consumer.log" 2>&1 || consumer_status=$?
