@@ -88,8 +88,9 @@ while IFS="$tab" read -r p origin; do
   fi
   ep="$(encode "$p")"
   if [ -L "$p" ]; then
-    readlink "./$p" > "$w/link" || die "cannot read link: $p"
-    [ "$(wc -l < "$w/link" | tr -d ' ')" = 1 ] || die "unsupported link target: $p"
+    readlink -n "./$p" > "$w/link" || die "cannot read link: $p"
+    [ -s "$w/link" ] && [ "$(wc -l < "$w/link" | tr -d ' ')" = 0 ] || die "unsupported link target: $p"
+    printf '\n' >> "$w/link"
     IFS= read -r target < "$w/link" || die "empty link target: $p"
     printf '%s' "$target" > "$w/content"
     shasum -a 256 "$w/content" > "$w/link-hash" || die "cannot hash link: $p"
