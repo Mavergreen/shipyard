@@ -24,4 +24,16 @@ rc=0;OTOOL="$w/missing-otool" sh "$here/scripts/macho-slices.sh" --require-reada
 printf '\312\376\272\276' > "$w/ambiguous"
 rc=0;sh "$here/scripts/macho-slices.sh" --require-readable "$w/ambiguous" > "$w/ambiguous-out" 2> "$w/error" || rc=$?
 [ "$rc" = 4 ] && [ ! -s "$w/ambiguous-out" ] || { echo 'FAIL: unreadable ambiguous candidate vanished';exit 1; }
+# spec: scripts/macho-slices.sh -- a successful process with no architecture record is still an unreadable candidate.
+printf '#!/bin/sh\nexit 0\n' > "$w/empty-lipo";chmod 755 "$w/empty-lipo"
+rc=0;LIPO="$w/empty-lipo" sh "$here/scripts/macho-slices.sh" --require-readable "$w/program" > "$w/empty-result" 2> "$w/error" || rc=$?
+[ "$rc" = 4 ] && [ ! -s "$w/empty-result" ] || { echo "FAIL: empty successful reader hid native candidate ($rc)";exit 1; }
+# spec: scripts/macho-cxxabi.sh -- byte-swapped fat headers are native candidates too; failed reads cannot vanish during discovery.
+header_failed=0
+for header in '\276\272\376\312' '\277\272\376\312';do
+ printf '%b' "$header" > "$w/swapped"
+ rc=0;LIPO="$w/failed-lipo" sh "$here/scripts/macho-slices.sh" --require-readable "$w/swapped" > "$w/swapped-out" 2> "$w/error" || rc=$?
+ if [ "$rc" != 4 ] || [ -s "$w/swapped-out" ];then echo "FAIL: swapped candidate vanished ($rc)";header_failed=1;fi
+done
+[ "$header_failed" = 0 ] || exit 1
 printf 'PASS: policy-packed-reader\n'

@@ -39,12 +39,17 @@ if [ "$require_readable" = 1 ];then
 fi
 if info="$("$LIPO" -info "$f" 2>"$t/err")";then :;else
  case "$require_readable:$magic" in
-  1:cffaedfe|1:cefaedfe|1:feedfacf|1:feedface|1:cafebabe|1:cafebabf|1:213c6172)reader_died "$LIPO -info";;
+  1:cffaedfe|1:cefaedfe|1:feedfacf|1:feedface|1:cafebabe|1:cafebabf|1:bebafeca|1:bfbafeca|1:213c6172)reader_died "$LIPO -info";;
   *)exit 1;;
  esac
 fi
 archs="$(printf '%s\n' "$info" | sed -n 's/.*: //p' | xargs)"
-[ -n "$archs" ] || exit 1
+if [ -z "$archs" ];then
+ case "$require_readable:$magic" in
+  1:cffaedfe|1:cefaedfe|1:feedfacf|1:feedface|1:cafebabe|1:cafebabf|1:bebafeca|1:bfbafeca|1:213c6172)reader_died "$LIPO -info (empty architecture record)";;
+  *)exit 1;;
+ esac
+fi
 for a in $archs; do
   s="$f"
   case "$info" in Architectures*) "$LIPO" -thin "$a" "$f" -output "$t/$a" >/dev/null 2>"$t/err" || reader_died "$LIPO -thin $a"; s="$t/$a" ;; esac
