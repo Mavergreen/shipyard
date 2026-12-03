@@ -11,6 +11,11 @@ sh "$here/scripts/shipyard-scaffold.sh" outside-upstream widget --out "$w/widget
 [ -f "$w/widget/README.md" ] && [ -f "$w/widget/INGREDIENTS.md" ] && [ -f "$w/widget/build/msc.sh" ] || { echo 'FAIL: missing scaffold files';exit 1; }
 cmp -s "$here/scripts/templates/msc.sh" "$w/widget/build/msc.sh" || { echo 'FAIL: scaffold discovery drift';exit 1; }
 sh "$here/scripts/shipyard-scaffold.sh" --check "$w/widget" > "$w/check" 2> "$w/error"
+# spec: scripts/product-name.sh -- new scaffolds must reject reserved names and new cross products through the shared registry authority.
+for short in base mavergreen widget-cross;do
+ rc=0;sh "$here/scripts/shipyard-scaffold.sh" outside-upstream "$short" --out "$w/forbidden-$short" --facts "$w/facts" > "$w/forbidden-output" 2> "$w/error" || rc=$?
+ [ "$rc" = 2 ] && [ ! -e "$w/forbidden-$short" ] && [ ! -s "$w/forbidden-output" ] || { echo "FAIL: scaffold accepted forbidden short $short (exit $rc)";exit 1; }
+done
 for kind in outside-upstream own-upstream no-pkg;do
  sh "$here/scripts/shipyard-scaffold.sh" "$kind" widget --out "$w/$kind" --facts "$w/facts" > "$w/generated"
  sh "$here/scripts/shipyard-scaffold.sh" --check "$w/$kind" > "$w/checked"
