@@ -4,7 +4,7 @@
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/artifact-coverage.XXXXXX");trap 'rm -rf "$w"' EXIT
-printf 'artifact\tpkg\tpackage\tp.pkg\tx86_64\t644\t-\nartifact\tarchive\tstandalone\tp.tar.gz\tx86_64\t644\t-\nartifact\tfeed\tfeed\tp.xml\t-\t644\t-\nartifact\tnotes\tnotes\tRELEASE_NOTES.md\t-\t644\t-\nartifact\tinfo\tbuild-info\tbuild-info.txt\t-\t644\t-\nartifact\tprogram\tprogram\tprogram\tx86_64\t755\t-\nartifact\tdata\tdata\tSHA256SUMS\t-\t644\t-\n' > "$w/inventory"
+printf 'artifact\tpkg\tpackage\tp.pkg\tx86_64\t644\t-\nartifact\tarchive\tstandalone\tp.tar.gz\tx86_64\t644\t-\nartifact\tfeed\tfeed\tp.xml\t-\t644\t-\nartifact\tnotes\tnotes\tRELEASE_NOTES.md\t-\t644\t-\nartifact\tinfo\tbuild-info\tbuild-info.txt\t-\t644\t-\nartifact\tprogram\tprogram\tprogram\tx86_64\t755\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nartifact\tdata\tdata\tSHA256SUMS\t-\t644\t-\n' > "$w/inventory"
 cat > "$w/facts" <<'FACTS'
 asset p.pkg 10
 asset p.tar.gz 20
@@ -42,4 +42,11 @@ run 2 "$w/invalid-notes" invalid-notes-observation
 awk '$1!="standalone"' "$w/facts" > "$w/unknown-archive"
 printf 'standalone p.tar.gz unknown\n' >> "$w/unknown-archive"
 run 2 "$w/unknown-archive" unknown-archive-result
+awk '$1=="macho" {$8="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"} {print}' "$w/facts" > "$w/wrong-program-hash"
+run 2 "$w/wrong-program-hash" wrong-program-bytes
+awk '$1=="macho" {$3="different-program"} {print}' "$w/facts" > "$w/wrong-program-path"
+run 2 "$w/wrong-program-path" wrong-program-subject
+cat "$w/facts" > "$w/duplicate-program"
+printf 'macho program program x86_64 MH_EXECUTE 10.9 10.9 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' >> "$w/duplicate-program"
+run 2 "$w/duplicate-program" duplicate-program-slice
 printf 'PASS: policy-artifact-coverage\n'
