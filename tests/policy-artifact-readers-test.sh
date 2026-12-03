@@ -45,10 +45,11 @@ ln -s "$w/custom-nm" "$w/artifacts/host-reader-alias"
 run artifact-invocation "$w/artifacts/host-reader-alias" 2
 drydock=$w/custom-nm
 run analyzer-metadata "$w/custom-nm" 0
-awk -F '\t' '$1=="reader" && $2=="DRYDOCK" && $3=="present" && length($4)==64 {present++} $1=="end" && $2==10 {complete=1} END{exit present!=1 || !complete}' "$w/analyzer-metadata/profile.tsv" || { echo 'FAIL: actual analyzer role metadata absent';exit 1; }
+awk -F '\t' '$1=="reader" && $2=="DRYDOCK" && $3=="present" && length($4)==64 {present++} $1=="end" && $2==13 {complete=1} END{exit present!=1 || !complete}' "$w/analyzer-metadata/profile.tsv" || { echo 'FAIL: actual analyzer role metadata absent';exit 1; }
 [ ! -e "$w/custom-nm.ran" ] || { echo 'FAIL: collecting analyzer metadata executed it';exit 1; }
 drydock=$w/artifacts/host-reader-alias
 run analyzer-owned-invocation "$w/custom-nm" 2
 drydock=$w/artifact-alias
 run analyzer-owned-target "$w/custom-nm" 2
+awk -F '\t' '$1=="schema" && $2=="shipyard-artifact-readers/v2" {schema=1} $1=="reader" && $2~/^(GZIP|CPIO|TAR)$/ {n++} END{exit !schema || n!=3}' "$w/original/profile.tsv" || { echo 'FAIL: complete native archive reader profile';exit 1; }
 printf 'PASS: policy-artifact-readers\n'
