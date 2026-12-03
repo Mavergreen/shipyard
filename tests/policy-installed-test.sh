@@ -42,6 +42,12 @@ rc=0
 awk -F '\t' '$1=="result" && $2=="registry-unique" && $3=="fail" {n++} END{exit n!=1}' "$w/registry-checkout" || fail 'installed registry duplicate was not measured'
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
 cmp -s "$root/components/drydock/version" "$prefix/share/cmake/MavericksShipyard/components/drydock/version" || fail 'installed analyzer pin bytes'
+[ "$(mode "$prefix/share/cmake/MavericksShipyard/components/clang22/version")" = -rw-r--r-- ] || fail 'installed native reader pin data mode'
+cmp -s "$root/components/clang22/version" "$prefix/share/cmake/MavericksShipyard/components/clang22/version" || fail 'installed native reader pin bytes'
+for template in updatecheck.plist.in agent-load.in;do
+ [ "$(mode "$prefix/share/cmake/MavericksShipyard/updater/$template")" = -rw-r--r-- ] || fail "installed updater template data mode: $template"
+ cmp -s "$root/updater/$template" "$prefix/share/cmake/MavericksShipyard/updater/$template" || fail "installed updater template bytes: $template"
+done
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
 grep -q 'version-untracked.*implemented' "$w/list" || fail 'implemented rule not shipped'
 policy_fixture "$w/product"
@@ -203,6 +209,8 @@ rc=0;sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/artifact-inventory
 [ "$rc" = 2 ] && [ ! -e "$w/unsigned-as-final" ] && [ ! -s "$w/unsigned-output" ] || fail 'installed partial scope substituted for complete inventory even with identical physical subjects'
 # spec: tests/policy-conformance-before-sign-test.sh -- installed native agreement consumes both source phase intent and selected byte observations, with its actual shared reader dependency.
 SHIPYARD_TEST_SCRIPTS="$prefix/share/cmake/MavericksShipyard/scripts" sh "$root/tests/policy-conformance-before-sign-test.sh" > "$w/installed-before-sign-output" 2> "$w/installed-before-sign-error" || { cat "$w/installed-before-sign-error";fail 'installed before-sign native agreement dependency closure'; }
+# spec: tests/policy-artifact-before-sign-test.sh -- real package/native-reader/late-feed and forgery replay roundtrips use installed helpers, not source fallback.
+SHIPYARD_TEST_SCRIPTS="$prefix/share/cmake/MavericksShipyard/scripts" sh "$root/tests/policy-artifact-before-sign-test.sh" > "$w/installed-before-sign-producer-output" 2> "$w/installed-before-sign-producer-error" || { cat "$w/installed-before-sign-producer-error";fail 'installed real unsigned conformance producer closure'; }
 NEEDS_JSON='{"build":{"result":"success"}}' sh "$prefix/share/cmake/MavericksShipyard/scripts/required-gate.sh" > "$w/gate.log" 2>&1 || fail 'installed native runtime gate dependency closure'
 policy_fixture "$w/native-gate-source"
 for path in .github/actions/required-gate/action.yml scripts/required-gate.sh scripts/policy/required-gate-library.awk scripts/policy/required-gate-runtime.awk scripts/policy/structured/read.sh scripts/policy/structured/json-library.awk scripts/policy/structured/json.awk scripts/policy/structured/validate.awk scripts/policy/format.sh;do

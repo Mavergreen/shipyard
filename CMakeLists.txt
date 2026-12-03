@@ -161,6 +161,10 @@ configure_file(scripts/policy/version.in "${CMAKE_CURRENT_BINARY_DIR}/policy-ver
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/policy-version" DESTINATION "${_dest}/scripts/policy" RENAME version COMPONENT policy)
 # spec: tests/policy-installed-test.sh -- the installed native strict batch resolves its analyzer from this pinned runtime input.
 install(FILES components/drydock/version DESTINATION "${_dest}/components/drydock" COMPONENT policy)
+# spec: tests/policy-installed-test.sh -- standalone and equivalence readers resolve their pinned LLVM tools beside installed scripts.
+install(FILES components/clang22/version DESTINATION "${_dest}/components/clang22" COMPONENT policy)
+# spec: tests/policy-installed-test.sh -- actual installed updater staging renders these shared data templates.
+install(FILES updater/updatecheck.plist.in updater/agent-load.in DESTINATION "${_dest}/updater" COMPONENT policy)
 
 # spec: scripts/objc-reference-dir.sh header -- the guard's strict Objective-C analyzer is the pinned Drydock's
 #       drydock-objc, which the objc-*.sh wrappers fetch on first use (scripts/fetch_drydock.sh components/drydock),
