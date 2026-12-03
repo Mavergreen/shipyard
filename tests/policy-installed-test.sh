@@ -34,7 +34,10 @@ awk -F '\t' '$1=="result" && $2=="user-presets-private" && $3=="pass" {n++} END{
 git -C "$w/product" rm -q --cached CMakePresets.json;rm "$w/product/CMakePresets.json"
 mkdir -p "$w/product/.github/workflows"
 cat > "$w/product/.github/workflows/release.yml" <<'WORKFLOW'
-on: [push, pull_request, workflow_dispatch]
+on:
+  push: {branches: [main]}
+  pull_request:
+  workflow_dispatch:
 concurrency:
   group: release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -52,6 +55,11 @@ cp "$w/bad-release" "$w/product/.github/workflows/release.yml"
 rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-concurrency-fail" || rc=$?
 [ "$rc" = 1 ] || fail 'installed checker accepted cancellable publication'
 cp "$w/good-release" "$w/product/.github/workflows/release.yml"
+printf 'on: {push: {tags: [v*]}}\njobs: {}\n' > "$w/product/.github/workflows/tag-test.yaml"
+rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-tag-fail" || rc=$?
+[ "$rc" = 1 ] || fail 'installed checker accepted candidate tag trigger'
+awk -F '\t' '$1=="result" && $2=="no-tag-trigger" && $3=="fail" {n++} END{exit n!=1}' "$w/installed-tag-fail" || fail 'installed tag predicate dependency closure'
+rm "$w/product/.github/workflows/tag-test.yaml"
 git -C "$w/product" rm -q --cached .github/workflows/release.yml;rm "$w/product/.github/workflows/release.yml"
 printf '{}\n' > "$w/product/renovate.json";git -C "$w/product" add renovate.json
 rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-renovate-path" || rc=$?

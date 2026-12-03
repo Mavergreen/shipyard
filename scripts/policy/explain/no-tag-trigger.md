@@ -1,8 +1,10 @@
 # no-tag-trigger
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented checkout rule; adoption and prose retirement remain separate.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/workflow.sh` with the shared native model. Tier: checkout.
+
+Every tracked or candidate root workflow forbids actual `on.push.tags` and `tags-ignore` keys, regardless of their value or an alleged exception. Unfiltered pushes (including path-only filters) also fail because they admit tag events. Branch-filtered pushes and workflows without push satisfy this property; this is not a proof of complete workflow validity or publication behavior. Unsupported event/filter structures, YAML forms, linked source, stale snapshots and incomplete readers block. Comments, run strings and unrelated nested keys do not create triggers. The historical corpus is preserved unchanged.
 
 ## Source context
 
