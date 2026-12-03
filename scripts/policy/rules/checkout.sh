@@ -18,6 +18,17 @@ trap 'st=$?; rm -rf "$w"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exi
 result() {
   printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$(encode "$2")" "$(encode "$3")" "$(encode "$4")" >> "$w/results"
 }
+# Evaluate only the frozen root declaration; ambient user/repository excludes
+# cannot satisfy a family source contract. Git owns pattern/negation semantics.
+effective_ignore() {
+  mkdir "$w/empty-template" "$w/ignore-repo" || return 2
+  ignore_git() {
+    env -i PATH="$PATH" HOME="$w" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TEMPLATE_DIR="$w/empty-template" git -c core.excludesFile=/dev/null -C "$w/ignore-repo" "$@"
+  }
+  ignore_git init -q || return 2
+  cp "$w/ignore-input" "$w/ignore-repo/.gitignore" || return 2
+  ignore_git check-ignore -q --no-index -- "$1"
+}
 case "$id" in
  ingredients-present)
   case "$KIND" in
@@ -37,24 +48,34 @@ case "$id" in
     elif ! grep -qxE '/?VERSION' "$w/ignore-input";then
       result fail .gitignore 'generated VERSION has no explicit root-file ignore declaration' 'add /VERSION to the tracked root .gitignore'
     else
-      mkdir "$w/empty-template" "$w/ignore-repo"
-      ignore_git() {
-        env -i PATH="$PATH" HOME="$w" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TEMPLATE_DIR="$w/empty-template" git -c core.excludesFile=/dev/null -C "$w/ignore-repo" "$@"
-      }
-      if ! ignore_git init -q;then
-        result blocked .gitignore 'native Git ignore evaluation is unavailable' 'restore Git for the checkout check'
-      else
-        cp "$w/ignore-input" "$w/ignore-repo/.gitignore"
-        ignore_status=0;ignore_git check-ignore -q --no-index -- VERSION || ignore_status=$?
-        case "$ignore_status" in
-         0) result pass VERSION 'explicit source-bound declaration effectively ignores generated VERSION' '-' ;;
-         1) result fail .gitignore 'generated VERSION is re-included by the ignore rules' 'keep /VERSION effective after all negated patterns' ;;
-         *) result blocked .gitignore 'native Git could not evaluate ignore declarations' 'restore readable supported ignore declarations and Git' ;;
-        esac
-      fi
+      ignore_status=0;effective_ignore VERSION || ignore_status=$?
+      case "$ignore_status" in
+       0) result pass VERSION 'explicit source-bound declaration effectively ignores generated VERSION' '-' ;;
+       1) result fail .gitignore 'generated VERSION is re-included by the ignore rules' 'keep /VERSION effective after all negated patterns' ;;
+       *) result blocked .gitignore 'native Git could not evaluate ignore declarations' 'restore readable supported ignore declarations and Git' ;;
+      esac
     fi ;;
    *) result blocked VERSION 'product classification unavailable' 'declare --kind product or --kind non-product' ;;
   esac ;;
+ user-presets-private)
+  if ! awk -F '\t' '$1=="subject" && $2=="CMakePresets.json" && $7=="tracked" {found=1} END{exit !found}' "$SNAPSHOT";then
+    result not-applicable CMakeUserPresets.json 'no tracked root shared presets' '-'
+  elif ! sh "$SELF/freeze-input.sh" "$ROOT" "$SNAPSHOT" CMakePresets.json "$w/shared-presets";then
+    result blocked CMakePresets.json 'shared preset source is unavailable or changed' 'restore unchanged regular tracked shared presets'
+  elif awk -F '\t' '$1=="subject" && $2=="CMakeUserPresets.json" && $7=="tracked" {found=1} END{exit !found}' "$SNAPSHOT";then
+    result fail CMakeUserPresets.json 'per-developer preset override is tracked' 'remove the local override from the index and ignore it'
+  elif ! awk -F '\t' '$1=="subject" && $2==".gitignore" && $7=="tracked" {found=1} END{exit !found}' "$SNAPSHOT";then
+    result fail .gitignore 'local preset override has no tracked ignore declaration' 'ignore CMakeUserPresets.json in the root .gitignore'
+  elif ! sh "$SELF/freeze-input.sh" "$ROOT" "$SNAPSHOT" .gitignore "$w/ignore-input";then
+    result blocked .gitignore 'ignore declarations are unavailable or changed' 'restore unchanged regular tracked ignore declarations'
+  else
+    ignore_status=0;effective_ignore CMakeUserPresets.json || ignore_status=$?
+    case "$ignore_status" in
+     0) result pass CMakeUserPresets.json 'source-bound ignore declarations protect the local preset override' '-' ;;
+     1) result fail .gitignore 'local preset override is not effectively ignored' 'keep CMakeUserPresets.json ignored after all negated patterns' ;;
+     *) result blocked .gitignore 'native Git could not evaluate ignore declarations' 'restore readable supported ignore declarations and Git' ;;
+    esac
+  fi ;;
  version-untracked)
   if awk -F '\t' '$1=="subject" && $2=="VERSION" && $7=="tracked" {found=1} END {exit !found}' "$SNAPSHOT"; then
     result fail VERSION 'tracked build product' 'remove VERSION from the index and ignore /VERSION'

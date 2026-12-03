@@ -25,6 +25,13 @@ cmp -s "$root/components/drydock/version" "$prefix/share/cmake/MavericksShipyard
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
 grep -q 'version-untracked.*implemented' "$w/list" || fail 'implemented rule not shipped'
 policy_fixture "$w/product"
+printf '{}\n' > "$w/product/CMakePresets.json";git -C "$w/product" add CMakePresets.json
+rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-user-presets-fail" || rc=$?
+[ "$rc" = 1 ] || fail 'installed checker accepted unprotected local presets'
+printf '/CMakeUserPresets.json\n' >> "$w/product/.gitignore"
+"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-user-presets" || fail 'installed local preset ignore evaluator'
+awk -F '\t' '$1=="result" && $2=="user-presets-private" && $3=="pass" {n++} END{exit n!=1}' "$w/installed-user-presets" || fail 'installed local preset verdict'
+git -C "$w/product" rm -q --cached CMakePresets.json;rm "$w/product/CMakePresets.json"
 mkdir -p "$w/product/.github/workflows"
 cat > "$w/product/.github/workflows/release.yml" <<'WORKFLOW'
 on: [push, pull_request, workflow_dispatch]
