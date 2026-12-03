@@ -45,6 +45,10 @@ for mode in truncated wrong-repository denied contributor;do
   *)sh "$here/scripts/policy/format.sh" validate "$w/remote-$mode";grep -q 'identity.*disposition.*blocked' "$w/remote-$mode" || exit 1;;
  esac
 done
+# spec: scripts/lifecycle-preflight.sh -- a reviewable report exposes the exact proposed target, base and mutation scope.
+awk -F '\t' -v revision="$revision" '
+ $1=="identity" {v[$2]=$3}
+ END {exit !(v["repository"]=="Mavergreen/widget" && v["repository-id"]==42 && v["ref"]=="refs/heads/main" && v["base-revision"]==revision && v["mutation-scope"]=="git-push")}' "$w/remote-report" || { echo 'FAIL: remote report hides proposed target or scope';exit 1; }
 cp "$w/proposal" "$w/proposal-base";cp "$w/observed" "$w/observed-base"
 recount() {
  awk -F '\t' 'BEGIN{OFS="\t"} $1!="end" {print;n++} END{print "end",n-1}' "$1" > "$w/recount"
