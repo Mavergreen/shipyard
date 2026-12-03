@@ -25,6 +25,7 @@ cat > "$w/expected" <<'DATA'
 clean	ingredients-present	pass
 clean	local-compat-decision	pass
 clean	msc-template	not-applicable
+clean	renovate-path	not-applicable
 clean	version-output-ignored	pass
 clean	version-untracked	pass
 clean	workflow-duplicate-keys	not-applicable
@@ -32,6 +33,7 @@ clean	working-files-private	pass
 tracked-version	ingredients-present	pass
 tracked-version	local-compat-decision	pass
 tracked-version	msc-template	not-applicable
+tracked-version	renovate-path	not-applicable
 tracked-version	version-output-ignored	pass
 tracked-version	version-untracked	fail
 tracked-version	workflow-duplicate-keys	not-applicable
@@ -39,6 +41,7 @@ tracked-version	working-files-private	pass
 tracked-work	ingredients-present	pass
 tracked-work	local-compat-decision	pass
 tracked-work	msc-template	not-applicable
+tracked-work	renovate-path	not-applicable
 tracked-work	version-output-ignored	pass
 tracked-work	version-untracked	pass
 tracked-work	workflow-duplicate-keys	not-applicable
