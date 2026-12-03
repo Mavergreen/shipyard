@@ -4,10 +4,10 @@
 set -eu
 case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
 SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
-root=;stevedore=;out=;artifact_root=
+root=;stevedore=;out=;artifact_root=;drydock=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)root=$2;;--artifact-root)artifact_root=$2;;--stevedore)stevedore=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in --root)root=$2;;--artifact-root)artifact_root=$2;;--stevedore)stevedore=$2;;--drydock)drydock=$2;;--out)out=$2;;*)exit 2;;esac
  shift 2
 done
 [ -d "$root" ] && [ -f "$stevedore" ] && [ -x "$stevedore" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
@@ -28,9 +28,14 @@ trap 'rc=$?;rm -rf "$w";exit "$rc"' EXIT
 printf 'schema\tshipyard-artifact-readers/v1\nidentity\texecution-authority\tnone\n' > "$w/profile"
 : > "$w/environment"
 reader_count=0
-for reader_role in STEVEDORE NM LIPO OTOOL AR STRINGS PYTHON3;do
+reader_roles="STEVEDORE NM LIPO OTOOL AR STRINGS PYTHON3"
+if [ -n "$drydock" ];then
+ [ -f "$drydock" ] && [ -x "$drydock" ] || exit 2
+ reader_roles="$reader_roles DRYDOCK"
+fi
+for reader_role in $reader_roles;do
  case "$reader_role" in
-  STEVEDORE)reader_name=$stevedore;;
+  STEVEDORE)reader_name=$stevedore;;DRYDOCK)reader_name=$drydock;;
   NM)reader_name=$(shipyard_mach_tool nm);;
   LIPO)reader_name=$(shipyard_mach_tool lipo);;
   OTOOL)reader_name=$(shipyard_mach_tool otool);;

@@ -15,4 +15,7 @@ sh "$here/scripts/policy/artifact-observation.sh" produce --root "$r" --plan "$w
 rc=0
 sh "$here/scripts/policy/equivalence-observation.sh" produce --root "$r" --plan "$w/plan" --left "$w/dist" --right "$w/dist" --left-evidence "$w/conformance" --right-evidence "$w/conformance" --evidence "$w/equivalence" > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/equivalence" ] && grep -q 'no source-planned comparable artifact roles' "$w/error" || { echo "FAIL: non-comparison roles returned $rc or produced comparison evidence";cat "$w/error";exit 1; }
+rc=0
+sh "$here/scripts/policy/compatibility-observation.sh" produce --root "$r" --plan "$w/plan" --dist "$w/dist" --artifact-evidence "$w/conformance" --evidence "$w/compatibility" > "$w/out" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/compatibility" ] || { echo 'FAIL: zero program observations became complete compatibility';cat "$w/error";exit 1; }
 printf 'PASS: policy-equivalence-selection\n'

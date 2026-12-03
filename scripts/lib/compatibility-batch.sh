@@ -11,11 +11,8 @@ while [ $# -gt 0 ];do
 done
 [ -f "$frame" ] && [ ! -L "$frame" ] || exit 2
 case "$frame" in /*);;*)frame=$PWD/$frame;;esac
-case "${MAVERGREEN_OBJC_STRICT-}" in ''|1);;*)exit 2;;esac
-for batch_knob in MAVERGREEN_OBJC_ROOT MAVERGREEN_OBJC_REFERENCES MAVERGREEN_OBJC_BUILD_EVIDENCE MAVERGREEN_OBJC_PROVIDER_PREFIX MAVERGREEN_OBJC_SOURCE_RECEIPT MAVERGREEN_OBJC_SOURCE_ROOT MAVERGREEN_OBJC_CRATE_SOURCES MAVERGREEN_OBJC_SDK_ROOT MAVERGREEN_OBJC_LINK_MAP MAVERGREEN_OBJC_OBJECT_DIRS MAVERGREEN_OBJC_DSYM MAVERGREEN_OBJC_ROOT_KIND MAVERICKS_ALLOW_ARCHS MAVERICKS_POST_10_9_SELECTORS MAVERICKS_ALLOW_SELECTORS MAVERICKS_POST_10_9_SYMBOLS MAVERICKS_ALLOW_GUARDED_WEAK MAVERICKS_REQUIRE_DEFINED_SYMBOLS OBJC_COMPAT MAVERGREEN_DRYDOCK_PREFIX;do
- eval "batch_value=\${$batch_knob-}"
- [ -z "$batch_value" ] || { printf 'compat batch: unsupported ambient input %s\n' "$batch_knob" >&2;exit 2; }
-done
+. "$SELF/lib/compatibility-ambient.sh"
+shipyard_compatibility_ambient || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/compat-batch.XXXXXX");pending=
 trap 'batch_exit=$?;rm -rf "$w";[ -z "$pending" ] || rm -f "$pending";exit "$batch_exit"' EXIT
 fail() { printf 'compat batch: %s\n' "$2" >&2;exit "$1"; }

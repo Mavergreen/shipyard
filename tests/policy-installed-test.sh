@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/regular-output-tree.sh;do
+for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
@@ -96,6 +96,10 @@ rc=0
 MAVERICKS_DEVIATIONS_ROOT="$w/equiv-source" sh "$prefix/share/cmake/MavericksShipyard/scripts/assert_binary_compatible.sh" --subjects "$w/compat-frame" --observations "$w/compat-observations" > "$w/compat-out" 2> "$w/compat-error" || rc=$?
 [ "$rc" = 1 ] && [ -f "$w/compat-observations" ] || { cat "$w/compat-error";fail "installed native batch dependency closure ($rc)"; }
 awk -F '\t' '$1=="observation" && $2=="installed" && $3=="fail" {measured=1} END{exit !measured}' "$w/compat-observations" || fail 'installed native guard did not complete its actual invalid-artifact check'
+: > "$w/compat-facts"
+rc=0
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/compatibility-result.sh" "$w/compat-frame" "$w/compat-facts" "$w/compat-observations" 1 || rc=$?
+[ "$rc" = 1 ] || fail 'installed strict batch result consumer dependency closure'
 rm "$prefix/share/cmake/MavericksShipyard/components/drydock/version"
 rc=0
 MAVERICKS_DEVIATIONS_ROOT="$w/equiv-source" sh "$prefix/share/cmake/MavericksShipyard/scripts/assert_binary_compatible.sh" --subjects "$w/compat-frame" --observations "$w/missing-compat-pin" > "$w/compat-out" 2> "$w/compat-error" || rc=$?

@@ -15,6 +15,7 @@ run() {
  name=$1;nm=$2;expected=$3;rc=0
  set -- --root "$w/product" --stevedore "$w/stevedore" --out "$w/$name"
  [ -z "${artifact_root-}" ] || set -- "$@" --artifact-root "$artifact_root"
+ [ -z "${drydock-}" ] || set -- "$@" --drydock "$drydock"
  NM="$nm" sh "$here/scripts/policy/artifact-readers.sh" "$@" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: $name readers returned $rc expected $expected";cat "$w/error";exit 1; }
 }
@@ -42,4 +43,12 @@ ln -s "$w/artifacts/owned-reader" "$w/artifact-alias"
 run artifact-target-alias "$w/artifact-alias" 2
 ln -s "$w/custom-nm" "$w/artifacts/host-reader-alias"
 run artifact-invocation "$w/artifacts/host-reader-alias" 2
+drydock=$w/custom-nm
+run analyzer-metadata "$w/custom-nm" 0
+awk -F '\t' '$1=="reader" && $2=="DRYDOCK" && $3=="present" && length($4)==64 {present++} $1=="end" && $2==10 {complete=1} END{exit present!=1 || !complete}' "$w/analyzer-metadata/profile.tsv" || { echo 'FAIL: actual analyzer role metadata absent';exit 1; }
+[ ! -e "$w/custom-nm.ran" ] || { echo 'FAIL: collecting analyzer metadata executed it';exit 1; }
+drydock=$w/artifacts/host-reader-alias
+run analyzer-owned-invocation "$w/custom-nm" 2
+drydock=$w/artifact-alias
+run analyzer-owned-target "$w/custom-nm" 2
 printf 'PASS: policy-artifact-readers\n'
