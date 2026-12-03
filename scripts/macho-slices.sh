@@ -6,11 +6,16 @@
 #          archive yields one line per distinct pair across its members. Exit 0 with lines; 1 if FILE is
 #          not Mach-O; 2 on a usage error; 4 if a reader (LIPO or OTOOL) is missing or failed on a file
 #          the other reader already read, which a caller must not mistake for 1.
+#   usage: macho-slices.sh --require-readable FILE
+#          The optional mode returns 4 when a native-format candidate cannot be read, including
+#          ambiguous archive/fat magic. Ordinary noncandidate data still returns 1. It does not prove ABI safety.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the ONE parser
 #       of recorded versions, shared by the compat guard and artifact-facts.sh.
 set -eu
 . "$(cd "$(dirname "$0")" && pwd)/lib/mach-nm.sh"
 LIPO="$(shipyard_mach_tool lipo)"; OTOOL="$(shipyard_mach_tool otool)"
+require_readable=0
+if [ "$#" = 2 ] && [ "$1" = --require-readable ];then require_readable=1;shift;fi
 [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "usage: macho-slices.sh FILE" >&2; exit 2; }
 f="$1"
 # platform: `lipo -info` exists on every macOS; -archs does not exist on 10.9. It prints either
@@ -26,7 +31,18 @@ reader_died() { echo "macho-slices: $1 could not read $f" >&2; cat "$t/err" >&2;
 : > "$t/err"
 command -v "$LIPO" >/dev/null 2>&1 || reader_died "$LIPO (not found)"
 command -v "$OTOOL" >/dev/null 2>&1 || reader_died "$OTOOL (not found)"
-info="$("$LIPO" -info "$f" 2>/dev/null)" || exit 1
+# spec: tests/policy-packed-reader-test.sh -- member discovery must surface a failed read of a native-format candidate.
+magic=
+if [ "$require_readable" = 1 ];then
+ head -c 4 "$f" > "$t/header" 2> "$t/err" || reader_died 'file header'
+ magic=$(od -An -tx1 "$t/header" | tr -d ' \n')
+fi
+if info="$("$LIPO" -info "$f" 2>"$t/err")";then :;else
+ case "$require_readable:$magic" in
+  1:cffaedfe|1:cefaedfe|1:feedfacf|1:feedface|1:cafebabe|1:cafebabf|1:213c6172)reader_died "$LIPO -info";;
+  *)exit 1;;
+ esac
+fi
 archs="$(printf '%s\n' "$info" | sed -n 's/.*: //p' | xargs)"
 [ -n "$archs" ] || exit 1
 for a in $archs; do
