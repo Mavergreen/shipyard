@@ -131,6 +131,5 @@ evidence_classify_ctest() {
  : > "$evidence_work/ctest-child.log"
  result=$(CTEST_CHILD_LOG="$evidence_work/ctest-child.log" awk -v index_number="$index_number" -v process_status="$raw_status" -f "$evidence_scripts/policy/ctest-result.awk" "$controller_log") || return 2
  if [ "$result" = fail ];then printf 'fail\n';return 0;fi
- [ "$will_fail" != true ] || entry=ctest-expected-failure
  sh "$evidence_scripts/run-repo-tests.sh" --classify "$entry" 0 "$evidence_work/ctest-child.log"
 }
