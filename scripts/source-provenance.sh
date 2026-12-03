@@ -19,6 +19,7 @@ while IFS="$tab" read -r tag a b c d e f g; do
   case "$tag" in
     source) printf 'Source %s: pin %s; verifier %s; prepared tree %s\n' "$a" "$b" "$c" "$d" >> "$w/rendered" ;;
     pin) printf 'Pin %s for %s: origin %s; commit %s; archive SHA256 %s; ref %s; pin SHA256 %s\n' "$b" "$a" "$d" "$e" "$f" "$g" "$c" >> "$w/rendered" ;;
+    release-pin) printf 'Release pin %s for %s: origin %s; release %s; archive SHA256 %s; root %s; pin SHA256 %s\n' "$b" "$a" "$d" "$e" "$f" "$g" "$c" >> "$w/rendered" ;;
     patch-set) printf 'Patch set %s for %s: %s\n' "$b" "$a" "$c" >> "$w/rendered" ;;
     patch) printf 'Patch %s for %s, order %s: %s\n' "$b" "$a" "$d" "$c" >> "$w/rendered" ;;
     excluded) printf 'Explicit exclusion %s: %s; decisions %s\n' "$a" "$b" "$c" >> "$w/rendered" ;;
