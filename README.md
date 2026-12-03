@@ -550,6 +550,17 @@ process architecture and hardware architecture. A changed runtime host context
 invalidates the plan and its evidence. This operation covers selected observations;
 it does not certify an installed application's unselected behavior.
 
+`build-equivalence.sh [--repo ROOT] A B` retains its two-build comparison.
+For several build pairs, `--pairs FILE` accepts a complete
+`shipyard-equivalence-inputs/v1` frame: `pair ID CODEC_PATH_A CODEC_PATH_B` rows
+and an `end COUNT` row. Paths use the policy percent codec; spaces and literal
+percent characters are supported. Each pair compares directories or packages
+through the same existing interface/mode/byte checks. Deviation usage is combined
+across all pairs before unused declarations fail. Batch output prefixes subjects
+with `ID/`; positional-mode stdout retains its existing format. Missing inputs or
+incomplete/duplicate frames fail before comparisons. This operation does not
+certify that the inputs were built from a release plan.
+
 ### Observe a planned distribution
 
 `release-plan.sh` remains the pure release decision. Its source root can declare

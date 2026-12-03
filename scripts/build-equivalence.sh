@@ -1,6 +1,9 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: build-equivalence.sh [--repo DIR] A B
+#          build-equivalence.sh [--repo DIR] --pairs FRAME
+#          FRAME: shipyard-equivalence-inputs/v1, pair ID CODEC_A CODEC_B rows and end count.
+#          Batch usage is aggregated before unused deviations fail; output paths carry ID/.
 #          Compares two builds of one product. A and B are each a flat .pkg (expanded with the pinned
 #          stevedore, every component's payload unpacked at its install location, relative to /, and its
 #          scripts, when it has any, under .pkg/<component identifier>/scripts/) or a directory holding a
@@ -62,23 +65,50 @@ be_magic() {
   case "$(shipyard_mach_kind "$1")" in other) echo other ;; *) echo macho ;; esac
 }
 
-repo=.
+repo=.;pairs=
 while [ $# -gt 0 ]; do
   case "$1" in
+    --pairs) [ $# -ge 2 ] && [ -z "$pairs" ] || die "--pairs needs one input frame";pairs=$2;shift 2;;
     --repo) [ $# -ge 2 ] || die "--repo needs a directory"; repo="$2"; shift 2 ;;
     --) shift; break ;;
     -*) die "unknown option: $1" ;;
     *) break ;;
   esac
 done
-[ $# -eq 2 ] || die "usage: build-equivalence.sh [--repo DIR] A B"
+if [ -n "$pairs" ];then
+  [ $# = 0 ] && [ -f "$pairs" ] && [ ! -L "$pairs" ] || die '--pairs is exclusive with positional inputs and needs a regular frame'
+else
+  [ $# = 2 ] || die 'usage: build-equivalence.sh [--repo DIR] A B | --pairs FRAME'
+  for input in "$1" "$2";do
+    [ -d "$input" ] || [ -f "$input" ] || die "$input is neither a directory nor a .pkg"
+  done
+fi
 [ -d "$repo" ] || die "--repo $repo is not a directory"
-for input in "$1" "$2"; do
-  [ -d "$input" ] || [ -f "$input" ] || die "$input is neither a directory nor a .pkg"
-done
-
 work="$(mktemp -d "${TMPDIR:-/tmp}/build-equivalence.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
+base_work=$work
+trap 'rm -rf "$base_work"' EXIT
+if [ -n "$pairs" ];then
+  LC_ALL=C tr -d '\000' < "$pairs" > "$base_work/pairs-input" || die 'cannot read pair frame'
+  cmp -s "$pairs" "$base_work/pairs-input" || die 'pair frame contains NUL or changed'
+  LC_ALL=C awk -F '\t' '
+    function field(s,t){t=s;gsub(/%25/,"",t);return s!="" && t!~/%|[\r\001-\037]/}
+    NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-equivalence-inputs/v1")bad=1;next}
+    {if(done)bad=1;if($1=="end"){if(NF!=2 || $2!~/^[0-9]+$/ || $2+0!=n)bad=1;done=1;next}
+     n++;if(NF!=4 || $1!="pair" || $2!~/^[a-z][a-z0-9-]*$/ || seen[$2]++ || !field($3) || !field($4))bad=1;print $2 "\t" $3 "\t" $4}
+    END{exit (bad || !done || !n) ? 2 : 0}
+  ' "$base_work/pairs-input" > "$base_work/encoded-pairs" || die 'malformed, empty or incomplete pair frame'
+  : > "$base_work/pairs"
+  while IFS="$TAB" read -r pair_id encoded_a encoded_b;do
+    pair_a=$(printf '%s' "$encoded_a" | sh "$SELF/policy/format.sh" decode) || die 'invalid pair path'
+    pair_b=$(printf '%s' "$encoded_b" | sh "$SELF/policy/format.sh" decode) || die 'invalid pair path'
+    case "$pair_a" in /*);;*)pair_a=$PWD/$pair_a;;esac
+    case "$pair_b" in /*);;*)pair_b=$PWD/$pair_b;;esac
+    for input in "$pair_a" "$pair_b";do
+      [ -d "$input" ] || [ -f "$input" ] || die "$input is neither a directory nor a .pkg"
+    done
+    printf '%s\t%s\t%s\n' "$pair_id" "$pair_a" "$pair_b" >> "$base_work/pairs"
+  done < "$base_work/encoded-pairs"
+fi
 
 unpack() {
   _sd="$(sh "$SELF/fetch_stevedore.sh" 2>/dev/null)" || die "no stevedore to expand $1 with"
@@ -149,16 +179,29 @@ list() {
   [ -z "$_dup" ] || die "two paths in $_root normalise to $_dup"
 }
 
+entries_ready=0
+prepare_entries() {
+  [ "$entries_ready" = 0 ] || return 0
+_entries="$(sh "$SELF/deviations.sh" "$repo")" || die "$repo/INGREDIENTS.md declares an entry deviations.sh refuses"
+printf '%s\n' "$_entries" | awk '$1 == "build-equivalence" || $1 == "build-equivalence-interface" { print ++n "\t" $1 "\t" $2 }' > "$base_work/entries"
+: > "$base_work/used"
+: > "$base_work/out"
+
+  entries_ready=1
+}
+
+compare_pair() {
+set +f
+pair_label=$3
+work=$base_work
+if [ -n "$pair_label" ];then work=$base_work/pair-$pair_label;mkdir "$work";fi
 A="$1"; B="$2"
 if [ -f "$A" ]; then unpack "$A" "$work/a"; A="$work/a"; fi
 if [ -f "$B" ]; then unpack "$B" "$work/b"; B="$work/b"; fi
 list "$A" a
 list "$B" b
 
-_entries="$(sh "$SELF/deviations.sh" "$repo")" || die "$repo/INGREDIENTS.md declares an entry deviations.sh refuses"
-printf '%s\n' "$_entries" | awk '$1 == "build-equivalence" || $1 == "build-equivalence-interface" { print ++n "\t" $1 "\t" $2 }' > "$work/entries"
-: > "$work/used"
-: > "$work/out"
+prepare_entries
 
 awk -F "$TAB" '
   FNR == NR { ra[$1] = $2; ka[$1] = $3; ma[$1] = $4; next }
@@ -176,12 +219,11 @@ excuse() {
   while IFS="$TAB" read -r _en _ek _eg; do
     case "$2" in $_eg) ;; *) continue ;; esac
     [ "$_ek" = build-equivalence-interface ] || [ "$1" = bytes ] || continue
-    echo "$_en" >> "$work/used"
+    echo "$_en" >> "$base_work/used"
     [ "$excuser" != - ] || excuser="$_eg"
-  done < "$work/entries"
+  done < "$base_work/entries"
 }
 
-ndiff=0; nex=0; nunused=0
 while IFS="$TAB" read -r n ra ka rb kb ma mb; do
   level=same; detail=
   if [ "$ra" = . ]; then level=only-b
@@ -207,16 +249,26 @@ while IFS="$TAB" read -r n ra ka rb kb ma mb; do
   excuse "$level" "$n"
   ndiff=$((ndiff + 1))
   [ "$excuser" = - ] || nex=$((nex + 1))
-  printf '%s\t%s\t%s\n' "$level" "$n" "$excuser" >> "$work/out"
-  [ -z "$detail" ] || printf '%s\n' "$detail" >> "$work/out"
+  display=$n;[ -z "$pair_label" ] || display=$pair_label/$n
+  printf '%s\t%s\t%s\n' "$level" "$display" "$excuser" >> "$base_work/out"
+  [ -z "$detail" ] || printf '%s\n' "$detail" >> "$base_work/out"
 done < "$work/union"
+}
+
+ndiff=0;nex=0;nunused=0
+if [ -n "$pairs" ];then
+  while IFS="$TAB" read -r pair_id pair_a pair_b;do
+    compare_pair "$pair_a" "$pair_b" "$pair_id"
+  done < "$base_work/pairs"
+else compare_pair "$1" "$2" "";fi
+work=$base_work
 
 while IFS="$TAB" read -r _en _ek _eg; do
-  grep -qx "$_en" "$work/used" && continue
+  grep -qx "$_en" "$base_work/used" && continue
   nunused=$((nunused + 1))
-  printf 'unused\t-\t%s\n' "$_eg" >> "$work/out"
-done < "$work/entries"
+  printf 'unused\t-\t%s\n' "$_eg" >> "$base_work/out"
+done < "$base_work/entries"
 
-cat "$work/out"
+cat "$base_work/out"
 echo "build-equivalence: $ndiff differences, $nex excused, $nunused unused" >&2
 [ "$ndiff" -eq "$nex" ] && [ "$nunused" -eq 0 ]
