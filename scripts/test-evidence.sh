@@ -30,6 +30,7 @@ cp "$evidence_plan" "$evidence_work/plan"
 evidence_plan=$evidence_work/plan
 [ -f "$evidence_dir/plan.tsv" ] && [ ! -L "$evidence_dir/plan.tsv" ] && cmp -s "$evidence_plan" "$evidence_dir/plan.tsv" || exit 2
 evidence_context || exit 2
+evidence_verified_dist=$evidence_dist_hash
 evidence_records || exit 2
 [ -d "$evidence_dir/logs" ] && [ ! -L "$evidence_dir/logs" ] || exit 2
 awk -F '\t' '$1=="observation" {print}' "$evidence_dir/results.tsv" > "$evidence_work/observations"
@@ -48,6 +49,9 @@ while IFS="$tab" read -r record suite reported rc entry_hash args_hash input_has
  [ "$actual" = "$reported" ] || exit 2
  [ "$actual" = pass ] || status=1
 done < "$evidence_work/observations"
+# spec: tests/test-evidence-host-test.sh -- verification must not publish if its execution context changes while consuming logs.
+evidence_context || exit 2
+[ "$evidence_verified_dist" = "$evidence_dist_hash" ] || { evidence_fail 'dist changed during verification';exit 2; }
 verdict=pass;[ "$status" = 0 ] || verdict=fail
 printf 'result\ttest-evidence-complete\t%s\tselected-observations\tprocess-status-and-bound-logs\t-\n' "$verdict" >> "$evidence_work/report"
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$evidence_work/report")" >> "$evidence_work/report"
