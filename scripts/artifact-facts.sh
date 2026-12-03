@@ -1,6 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic -- Mach-O payloads need LIPO, OTOOL and NM off macOS (macho-slices.sh, macho-cxxabi.sh)
-#   usage: artifact-facts.sh <dist-dir> <version> [repo-root]
+#   usage: artifact-facts.sh <dist-dir> <version> [repo-root [--programs FILE]]
+#          FILE lists source-declared raw Mach-O program basenames, one per line.
 #          Emits the fact stream check-artifact-conformance.sh consumes, by inspecting a built dist/
 #          directory and the repo it came from. Deliberately thin: all judgement lives in the
 #          checker, so this can be read in one sitting and the interesting logic stays testable
@@ -28,6 +29,11 @@ SELF="$(cd "$(dirname "$0")" && pwd)"   # siblings live here (deviations.sh)
 dist="${1:?artifact-facts: dist directory required}"
 version="${2:?artifact-facts: version required}"
 root="${3:-$(pwd)}"
+PROGRAMS=
+if [ $# -gt 3 ];then
+  [ $# = 5 ] && [ "$4" = --programs ] && [ -f "$5" ] && [ ! -L "$5" ] || exit 2
+  PROGRAMS=$5
+fi
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Artifact
 #       conformance", "A truncated fact stream fails" -- this producer runs upstream of a pipe with
@@ -59,6 +65,12 @@ enc() { sed -e 's/%/%25/g' -e 's/ /%20/g'; }
 cxxabi_tmp=""
 sa_tmp="$(mktemp -d "${TMPDIR:-/tmp}/standalone-facts.XXXXXX")"   # template: 10.9 BSD mktemp requires one
 trap 'rm -rf "$sa_tmp" ${cxxabi_tmp:+"$cxxabi_tmp"}' EXIT
+: > "$sa_tmp/programs"
+if [ -n "$PROGRAMS" ];then
+  LC_ALL=C tr -d '\000' < "$PROGRAMS" > "$sa_tmp/programs" || abort 'cannot read declared raw programs'
+  cmp -s "$PROGRAMS" "$sa_tmp/programs" || abort 'declared raw program list contains NUL or changed'
+  LC_ALL=C awk '$0!~/^[A-Za-z0-9][A-Za-z0-9._+-]*$/ || seen[$0]++ {bad=1} END{exit bad ? 2 : 0}' "$sa_tmp/programs" || abort 'invalid or duplicate declared raw program basename'
+fi
 : > "$sa_tmp/archives"
 : > "$sa_tmp/used"
 : > "$sa_tmp/nameused"
@@ -110,7 +122,7 @@ go_trimpath_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded).
   _gt="$(python3 "$SELF/macho-pure-go.py" --go-trimpath "$2" 2>&1)" || { _mf_why="cannot read the Go build info of $1:$3 (macho-pure-go.py --go-trimpath): $(printf '%s' "$_gt" | head -1)"; return 1; }
   [ -z "$_gt" ] || printf '%s\n' "$_gt" | while read -r _ga _gv; do printf 'go-trimpath %s %s %s %s\n' "$1" "$3" "$_ga" "$_gv"; done
 }
-macho_facts() {  # $1 = artifact name, $2 = root dir, $3 = path prefix (encoded, may be empty). Non-zero on abort, the reason in _mf_why when known.
+macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = path prefix (encoded, may be empty). Non-zero on abort, the reason in _mf_why when known.
   # platform: the file list is captured to a temp file and the loop below reads it via "< $_ml",
   #           not piped in -- a `while` fed by a pipe is the LAST stage of that pipeline, which runs
   #           in a subshell on both dash and bash (no lastpipe by default), so a `return` inside it
@@ -118,7 +130,11 @@ macho_facts() {  # $1 = artifact name, $2 = root dir, $3 = path prefix (encoded,
   #           redirected-in loop has no such subshell, so `return` here really does abort the caller.
   _mf_why=""
   _ml="$(mktemp "${TMPDIR:-/tmp}/macho-facts-list.XXXXXX")"   # template: 10.9 BSD mktemp requires one
-  ( cd "$2" && find . -type f ) | sed 's|^\./||' > "$_ml"
+  if [ -f "$2" ];then
+    _mf_file=${2##*/}
+    set -- "$1" "${2%/*}" "$3"
+    printf '%s\n' "$_mf_file" > "$_ml"
+  else ( cd "$2" && find . -type f ) | sed 's|^\./||' > "$_ml";fi
   while IFS= read -r _mf; do
     [ -r "$2/$_mf" ] || { echo "artifact-facts: cannot read $1:$_mf" >&2; rm -f "$_ml"; return 1; }
     _mg="$(head -c 4 "$2/$_mf" | od -An -tx1 | tr -d ' \n')"
@@ -399,6 +415,12 @@ for f in "$dist"/*; do
       ;;
   esac
 done
+
+# spec: tests/policy-artifact-program-test.sh -- only source-declared raw program subjects use this additional collector; existing package/archive scans share the same reader path.
+while IFS= read -r program;do
+  [ -f "$dist/$program" ] && [ ! -L "$dist/$program" ] || abort "declared raw program is missing or substituted: $program"
+  macho_facts "$program" "$dist/$program" "" || abort "${_mf_why:-cannot read raw program $program}"
+done < "$sa_tmp/programs"
 
 # spec: tests/artifact-conformance-standalone-test.sh -- judged after every pkg is read, so the
 #       product's own mavergreen.plist, from the pkg's payload, declares the requires its scripts may name.

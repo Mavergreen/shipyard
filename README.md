@@ -574,6 +574,10 @@ The observation operation runs the existing artifact-facts/conformance operation
 captures producer status before consuming facts, requires typed content coverage,
 and binds the selected host reader programs. Verification reobserves the inventory
 and reader context and replays conformance. It does not rerun the fact producer.
+Source-declared raw Mach-O `program` subjects use the same Mach-O readers as
+package/archive payloads. Their observed path and digest must match the measured
+inventory; inspection does not execute them. The fact producer's optional
+`--programs FILE` argument accepts literal flat basenames, one per line.
 Unmeasurable subjects block, including kinds the existing fact producer cannot
 inspect. Output files/directories must be new and outside the product source.
 

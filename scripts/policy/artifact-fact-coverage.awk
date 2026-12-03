@@ -1,7 +1,7 @@
 # platform: host-agnostic
 # spec: tests/policy-artifact-test.sh -- expected file membership and expected content observations are distinct obligations; a complete list of names cannot stand in for package/archive/feed measurements.
 FILENAME==ARGV[1] {
- if($1=="artifact") {expected[$4]=$3;n++}
+ if($1=="artifact") {expected[$4]=$3;digest[$4]=$7;n++}
  next
 }
 $1=="asset" {
@@ -15,7 +15,10 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  typed[$2]++
  next
 }
-$1=="macho" && expected[$2]=="program" {if(NF!=8 || length($8)!=64 || $8~/[^a-f0-9]/)bad=1;typed[$2]++}
+$1=="macho" && expected[$2]=="program" {
+ if(NF!=8 || $3!=$2 || $8!=digest[$2] || length($8)!=64 || $8~/[^a-f0-9]/ || slices[$2 SUBSEP $4]++)bad=1
+ typed[$2]++
+}
 END {
  for(p in expected) {
   if(!assets[p])bad=1

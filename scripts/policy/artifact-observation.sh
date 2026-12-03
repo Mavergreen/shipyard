@@ -64,8 +64,10 @@ if [ "$mode" = produce ];then
  awk -F '\t' '$1=="artifact" && $4~/[[:space:]\/]/ {bad=1} END{exit bad ? 2 : 0}' "$w/inventory" || fail 'conformance protocol requires a registered asset-path adapter'
  mkdir -m 700 "$evidence"
  cp "$w/plan" "$evidence/plan.tsv";cp "$w/inventory" "$evidence/inventory.tsv";cp "$w/readers/profile.tsv" "$evidence/readers.tsv"
+ # Program subjects come from the complete source inventory, never file extension guesses.
+ awk -F '\t' '$1=="artifact" && $3=="program" {print $4}' "$w/inventory" > "$w/programs" || exit 2
  producer_status=0
- (cd "$root" && env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GITHUB_REPOSITORY="$repository" STEVEDORE="$stevedore" NM="$NM" LIPO="$LIPO" OTOOL="$OTOOL" AR="$AR" STRINGS="$STRINGS" sh "$scripts/artifact-facts.sh" "$dist" "$version" "$root") > "$evidence/facts.txt" 2> "$evidence/producer.log" < /dev/null || producer_status=$?
+ (cd "$root" && env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GITHUB_REPOSITORY="$repository" STEVEDORE="$stevedore" NM="$NM" LIPO="$LIPO" OTOOL="$OTOOL" AR="$AR" STRINGS="$STRINGS" sh "$scripts/artifact-facts.sh" "$dist" "$version" "$root" --programs "$w/programs") > "$evidence/facts.txt" 2> "$evidence/producer.log" < /dev/null || producer_status=$?
 else
  for file in plan.tsv inventory.tsv readers.tsv facts.txt producer.log consumer.log observation.tsv;do [ -f "$evidence/$file" ] && [ ! -L "$evidence/$file" ] || exit 2;done
  cmp -s "$w/plan" "$evidence/plan.tsv" || exit 2
