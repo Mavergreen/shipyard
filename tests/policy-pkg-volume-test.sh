@@ -103,6 +103,20 @@ printf 'relocated\n' > "$W/relocated/data"
 sh "$ROOT/scripts/build_component_pkg.sh" --root "$W/relocated" --identifier dev.mavergreen.relocated --version 1.0 --install-location /usr/local/mavergreen/relocated --out "$W/relocated.pkg" > "$W/build.log" 2>&1
 run_volume relocated-volume "$W/relocated.pkg" 0
 [ "$(cat "$W/relocated-volume/usr/local/mavergreen/relocated/data")" = relocated ] || fail 'install-location ignored'
+sh "$ROOT/scripts/build_component_pkg.sh" --root "$W/relocated" --identifier dev.mavergreen.left --version 1.0 --install-location /opt/left --out "$W/left.pkg" > "$W/build.log" 2>&1
+sh "$ROOT/scripts/build_component_pkg.sh" --root "$W/relocated" --identifier dev.mavergreen.right --version 1.0 --install-location /Applications/right --out "$W/right.pkg" > "$W/build.log" 2>&1
+cat > "$W/relocated.xml" <<'DISTRIBUTION'
+<installer-gui-script minSpecVersion="1"><options hostArchitectures="x86_64"/>
+<choices-outline><line choice="dev.mavergreen.left"/><line choice="dev.mavergreen.right"/></choices-outline>
+<choice id="dev.mavergreen.left"><pkg-ref id="dev.mavergreen.left"/></choice>
+<choice id="dev.mavergreen.right"><pkg-ref id="dev.mavergreen.right"/></choice>
+<pkg-ref id="dev.mavergreen.left" version="1.0">#left.pkg</pkg-ref>
+<pkg-ref id="dev.mavergreen.right" version="1.0">#right.pkg</pkg-ref>
+</installer-gui-script>
+DISTRIBUTION
+"$STEVEDORE" product --distribution "$W/relocated.xml" --package "$W/left.pkg" --package "$W/right.pkg" --mtime 1700000000 --out "$W/multi-relocated.pkg" > "$W/build.log" 2>&1 || { cat "$W/build.log";fail 'relocated product fixture'; }
+run_volume multi-relocated-volume "$W/multi-relocated.pkg" 0
+[ "$(cat "$W/multi-relocated-volume/opt/left/data")" = relocated ] && [ "$(cat "$W/multi-relocated-volume/Applications/right/data")" = relocated ] || fail 'one relocated component lost its parents'
 printf sentinel > "$W/product-volume/sentinel"
 rc=0
 sh "$R" volume "$P" "$W/product-volume" > "$W/out" 2> "$W/err" || rc=$?

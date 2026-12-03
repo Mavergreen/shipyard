@@ -1,12 +1,12 @@
 # platform: host-agnostic
 # spec: tests/policy-pkg-volume-test.sh -- interpret only native payload listing fields and existing component install-locations; names must agree with native nonverbose listing first.
 function safe(p) {return p!~/^\// && p!~/(^|\/)\.\.?($|\/)/ && p!~/\/\/|["\\\001-\037\177]/}
-function parents(p) {while(p!="") {print p > locations;if(p!~/\//)break;sub(/\/[^\/]*$/,"",p)}}
+function parents(p) {while(p!="") {print p >> locations;if(p!~/\//)break;sub(/\/[^\/]*$/,"",p)}}
 BEGIN {
  if(location!~/^\// || location~/&[^;]*;/)bad=1
  sub(/^\//,"",location);sub(/\/$/,"",location)
  if(location!="" && !safe(location))bad=1
- print "." > locations;parents(location)
+ print "." >> locations;parents(location)
 }
 FILENAME==ARGV[1] {if(NF!=2 || $1 in links || $2=="" || $2~/["\\\001-\037\177]/)bad=1;links[$1]=$2;next}
 {
