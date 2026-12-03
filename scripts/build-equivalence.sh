@@ -38,6 +38,7 @@ NL='
 die() { echo "build-equivalence: $*" >&2; exit 2; }
 . "$SELF/lib/mach-nm.sh"
 . "$SELF/lib/mach-interface.sh"
+. "$SELF/lib/tree-entries.sh"
 
 be_classify_macho() {
   _ia=0; shipyard_mach_interface "$1" > "$work/ia" || _ia=$?
@@ -213,6 +214,8 @@ if [ -n "$pair_label" ];then work=$base_work/pair-$pair_label;mkdir "$work";fi
 A="$1"; B="$2"
 if [ -f "$A" ]; then unpack "$A" "$work/a"; A="$work/a"; fi
 if [ -f "$B" ]; then unpack "$B" "$work/b"; B="$work/b"; fi
+shipyard_assert_known_tree_entries "$A" "$work/a.unsupported" || die "cannot completely inspect first tree"
+shipyard_assert_known_tree_entries "$B" "$work/b.unsupported" || die "cannot completely inspect second tree"
 list "$A" a
 list "$B" b
 

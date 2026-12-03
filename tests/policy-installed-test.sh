@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in release-plan.sh release-version.sh lib/vercmp.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/regular-output-tree.sh;do
+for path in release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
@@ -79,6 +79,11 @@ done
 git -C "$w/native-gate-source" add .
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/snapshot.sh" --root "$w/native-gate-source" --out "$w/native-gate.snapshot" || fail 'installed native producer snapshot'
 sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/workflow/model.sh" producer --root "$w/native-gate-source" --snapshot "$w/native-gate.snapshot" --contract required-gate/v1 --out "$w/native-gate.producer" || fail 'installed trusted producer dependency closure'
+mkdir "$w/equiv-a" "$w/equiv-b" "$w/equiv-source"
+printf 'installed comparison bytes\n' > "$w/equiv-a/value"
+cp "$w/equiv-a/value" "$w/equiv-b/value"
+sh "$prefix/share/cmake/MavericksShipyard/scripts/build-equivalence.sh" --repo "$w/equiv-source" "$w/equiv-a" "$w/equiv-b" > "$w/equivalence" 2> "$w/equivalence-error" || fail 'installed equivalence runtime dependency closure'
+[ ! -s "$w/equivalence" ] || fail 'installed equivalent trees differ'
 rm "$prefix/share/cmake/MavericksShipyard/scripts/policy/registry.tsv"
 rc=0; "$prefix/bin/shipyard-check" --list > /dev/null 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] || fail 'missing installed data must block, not fall back to source'
