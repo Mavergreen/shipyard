@@ -877,6 +877,14 @@ Release proposals and main workflow changes with an active run require its
 verified publication classification. A local `approved` field cannot satisfy a
 review or permission boundary.
 
+Release observations additionally declare complete release history. An existing
+release exempts the first-only README check. With no releases, the preflight
+runs the shared `check-readme-reviewed.sh` on the proposed commit's frozen README;
+a missing README or retained marker fails, and unavailable history or linked
+source blocks. Unrelated Git tags do not satisfy release history. This marker
+check does not measure human authorship. Fleet collects this extra history only
+for release readiness, using the same stable repository and ref observation.
+
 Reports bind the captured inputs and trusted helper bytes and carry
 `execution-authority=none`. Success means the covered observations are ready for
 host review, with execution, authenticated approval and operation-specific proofs

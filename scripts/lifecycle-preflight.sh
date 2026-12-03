@@ -56,6 +56,27 @@ case "$operation" in
    *)result history-fast-forward blocked "$revision" 'original commit ancestry cannot be measured' 'restore complete original offline commit objects';;
   esac;;
 esac
+# spec: scripts/check-readme-reviewed.sh -- only complete release history selects the existing first-release marker gate; Git tags do not.
+if [ "$operation" = release ];then
+ release_coverage=$(awk -F '\t' '$1=="coverage" && $2=="releases" {print $3}' "$w/data")
+ if [ "$release_coverage" != complete ];then
+  result first-readme-reviewed blocked README.md 'release history is unavailable; first-release applicability is unknown' 'obtain fresh complete authenticated Releases API observations'
+ elif awk -F '\t' '$1=="release" {found=1} END{exit !found}' "$w/data";then
+  result first-readme-reviewed not-applicable README.md 'the complete observation contains an existing release; this check applies only to the first release' '-'
+ elif ! awk -F '\t' '$1=="subject" && $2=="README.md" {found=1} END{exit !found}' "$w/source";then
+  result first-readme-reviewed fail README.md 'the first release has no tracked README' 'add and review the README at the proposed commit'
+ elif ! sh "$P/freeze-input.sh" "$root" "$w/source" README.md "$w/readme";then
+  result first-readme-reviewed blocked README.md 'the proposed README is unavailable, changed, or not regular tracked source' 'restore the source-bound README before review'
+ else
+  readme_status=0
+  sh "$SELF/check-readme-reviewed.sh" "$w/readme" > "$w/readme-output" 2> "$w/readme-error" || readme_status=$?
+  case "$readme_status" in
+   0)result first-readme-reviewed pass README.md 'the proposed README has no generated unreviewed marker; authorship is not measured' '-';;
+   1)result first-readme-reviewed fail README.md 'the proposed README retains the generated unreviewed marker' 'review and edit the README and remove its visible marker';;
+   *)result first-readme-reviewed blocked README.md 'the shared first-release README check could not complete' 'restore the complete trusted reader and its inputs';;
+  esac
+ fi
+fi
 sh "$P/git-read.sh" "$root" diff --name-only --no-renames "$base" "$revision" -- .github/workflows > "$w/workflow-changes" || fail 'workflow mutation scope is unavailable'
 tab=$(printf '\t');items=0;active=0
 while IFS="$tab" read -r tag a b c d e f;do

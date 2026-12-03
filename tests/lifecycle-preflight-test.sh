@@ -169,4 +169,44 @@ run api-head-encoded 0
 grep -q 'API head_branch=topic/%25branch+' "$w/api-head-encoded.report" || { echo 'FAIL: head branch bytes changed';exit 1; }
 printf 'run\t29\tin_progress\tworkflow_dispatch\trefs/heads/main\t%s\t.github/workflows/release.yml\n' "$revision" >> "$w/observed";recount "$w/observed"
 run duplicate-run-kind 2
+# spec: scripts/check-readme-reviewed.sh -- release history, never arbitrary tags, selects the first-release marker check.
+reset
+awk -F '\t' -v revision="$next" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=revision} $1=="identity" && $2=="operation" {$3="release"} $1=="identity" && $2=="mutation-scope" {$3="release-publish"} {print}' "$w/proposal" > "$w/release-proposal";mv "$w/release-proposal" "$w/proposal"
+operation=release
+run release-history-unreadable 2
+awk -F '\t' '$1=="result" && $2=="first-readme-reviewed" && $3=="blocked" {n++} END{exit n!=1}' "$w/release-history-unreadable.report" || { echo 'FAIL: missing release history did not block first README review';exit 1; }
+printf 'coverage\treleases\tcomplete\n' >> "$w/observed";recount "$w/observed"
+run first-release-missing-readme 1
+cp "$w/observed" "$w/no-releases"
+printf 'release\t7\n' >> "$w/observed";recount "$w/observed"
+run existing-release-no-readme 0
+grep -q 'result.*first-readme-reviewed.*not-applicable' "$w/existing-release-no-readme.report" || exit 1
+printf 'release\t7\n' >> "$w/observed";recount "$w/observed"
+run duplicate-release-id 2
+[ ! -e "$w/duplicate-release-id.report" ] || { echo 'FAIL: duplicate release history produced readiness';exit 1; }
+cp "$w/no-releases" "$w/observed"
+release_source() {
+ git -C "$r" add -A
+ git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm "$1"
+ new_head=$(git -C "$r" rev-parse HEAD)
+ sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/source-$1"
+ shasum -a 256 < "$w/source-$1" > "$w/hash";read -r digest rest < "$w/hash"
+ awk -F '\t' -v revision="$new_head" -v snapshot="$digest" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=revision} $1=="identity" && $2=="snapshot-sha256" {$3=snapshot} {print}' "$w/proposal" > "$w/revised-proposal";mv "$w/revised-proposal" "$w/proposal"
+}
+printf '# Widget\n\n**This README has not been read or edited by a human yet.**\n' > "$r/README.md"
+release_source generated-readme
+git -C "$r" -c tag.gpgsign=false tag unrelated-backup
+run first-release-marker-even-with-tag 1
+printf '# Widget\n\nReviewed fixture description.\n' > "$r/README.md"
+release_source reviewed-readme
+run first-release-reviewed-readme 0
+mv "$r/README.md" "$r/README.real";ln -s README.real "$r/README.md"
+release_source linked-readme
+run first-release-linked-readme 2
+grep -q 'result.*first-readme-reviewed.*blocked' "$w/first-release-linked-readme.report" || exit 1
+printf 'release\t8\n' >> "$w/observed";recount "$w/observed"
+run existing-release-linked-readme 0
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="coverage" && $2=="releases" {$3="denied"} {print}' "$w/observed" > "$w/partial-releases";mv "$w/partial-releases" "$w/observed"
+run partial-release-records 2
+[ ! -e "$w/partial-release-records.report" ] || { echo 'FAIL: incomplete release items produced readiness';exit 1; }
 printf 'PASS: lifecycle-preflight\n'

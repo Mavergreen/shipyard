@@ -32,15 +32,16 @@ FNR==1 {
   else bad=1
   identity[s,key]=v
  } else if(s=="observation" && $1=="coverage") {
-  if(NF!=3 || $2!~/^(pulls|issues|runs)$/ || coverage_seen[$2]++ || $3!~/^(complete|cannot-read|denied|transient|unsupported-token)$/)bad=1
+  if(NF!=3 || $2!~/^(pulls|issues|runs|releases)$/ || coverage_seen[$2]++ || $3!~/^(complete|cannot-read|denied|transient|unsupported-token)$/)bad=1
   coverage[$2]=$3
- } else if(s=="observation" && $1~/^(pull|issue|run|run-head)$/) {
+ } else if(s=="observation" && $1~/^(pull|issue|run|run-head|release)$/) {
   if(!number($2) || item_seen[($1~/^run/?"run":$1),$2]++)bad=1
   if($1=="pull") {if(NF!=7 || !actor($3) || $4=="" || !sha($6) || !ref($7))bad=1}
   else if($1=="issue") {if(NF!=5 || !actor($3) || $4=="")bad=1}
+  else if($1=="release") {if(NF!=2)bad=1;release_items++}
   else if(NF!=7 || $3!~/^(queued|in_progress|waiting|requested|pending|completed)$/ || $4!~/^[a-z_]+$/ || ($1=="run"?!ref($5):!head_branch($5)) || !sha($6) || $7!~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/)bad=1
   rows[++items]=$0
-  if($1!~/^run/) {item_kind[items]=$1;item_number[items]=$2;item_url[items]=$5}
+  if($1~/^(pull|issue)$/) {item_kind[items]=$1;item_number[items]=$2;item_url[items]=$5}
  } else bad=1
 }
 END {
@@ -49,6 +50,7 @@ END {
  split("repository repository-id ref revision sampled-at",ok," ")
  for(i=1;i<=5;i++)if(seen["observation",ok[i]]!=1)bad=1
  split("pulls issues runs",ck," ");for(i=1;i<=3;i++)if(coverage_seen[ck[i]]!=1)bad=1
+ if(release_items && coverage["releases"]!="complete")bad=1
  if(files["proposal"]!=1 || files["observation"]!=1 || !done["proposal"] || !done["observation"])bad=1
  for(i=1;i<=3;i++) {key=(i==1?"repository":i==2?"repository-id":"ref");if("x" identity["proposal",key]!="x" identity["observation",key])bad=1}
  if("x" identity["proposal","base-revision"]!="x" identity["observation","revision"])bad=1
@@ -62,5 +64,6 @@ END {
  for(i=1;i<=8;i++)print "proposal\t" pk[i] "\t" identity["proposal",pk[i]]
  for(i=1;i<=5;i++)print "observation\t" ok[i] "\t" identity["observation",ok[i]]
  for(i=1;i<=3;i++)print "coverage\t" ck[i] "\t" coverage[ck[i]]
+ if(coverage_seen["releases"])print "coverage\treleases\t" coverage["releases"]
  for(i=1;i<=items;i++)print rows[i]
 }
