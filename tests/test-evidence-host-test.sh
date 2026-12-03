@@ -59,4 +59,4 @@ rc=0
 (cd "$r" && sh "$here/scripts/run-repo-tests.sh" --plan "$w/during.plan" --evidence "$w/during.evidence") > "$w/out" 2> "$w/error" || rc=$?
 [ "$(cat "$w/tools/kernel")" = context-after ] || { echo 'FAIL: context-changing subject did not execute';exit 1; }
 [ "$rc" = 2 ] && [ ! -e "$w/during.evidence/results.tsv" ] || { echo "FAIL: changing runtime host published final receipt ($rc)";exit 1; }
-printf 'PASS: test-evidence-host\n' 
+printf 'PASS: test-evidence-host\n'
