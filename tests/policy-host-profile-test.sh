@@ -51,8 +51,9 @@ printf '#!/bin/sh\nprintf "PASS: release-plan\\n"\n' > "$r/tests/release-plan-te
 printf '#!/bin/sh\nprintf "PASS: release-version\\n"\n' > "$r/tests/release-version-test.sh"
 printf '#!/bin/sh\nprintf "PASS: release-inventory\\n"\n' > "$r/tests/release-inventory-test.sh"
 printf '#!/bin/sh\nprintf "PASS: test-evidence-later\\n"\n' > "$r/tests/test-evidence-later-test.sh"
+printf '#!/bin/sh\nprintf "PASS: lifecycle-preflight\\n"\n' > "$r/tests/lifecycle-preflight-test.sh"
 run 0 new-suites
-awk -F '\t' '$1=="result" {n++;if($3!="pass")bad=1} END{exit bad || n!=7}' "$w/new-suites.report" || { echo 'FAIL: host profile omitted an enforcement suite family';exit 1; }
-rm "$r/tests/policy-new-test.sh" "$r/tests/policy-later-test.sh" "$r/tests/test-plan-later-test.sh" "$r/tests/release-plan-test.sh" "$r/tests/release-version-test.sh" "$r/tests/release-inventory-test.sh" "$r/tests/test-evidence-later-test.sh"
+awk -F '\t' '$1=="result" {n++;if($3!="pass")bad=1} END{exit bad || n!=8}' "$w/new-suites.report" || { echo 'FAIL: host profile omitted an enforcement suite family';exit 1; }
+rm "$r/tests/policy-new-test.sh" "$r/tests/policy-later-test.sh" "$r/tests/test-plan-later-test.sh" "$r/tests/release-plan-test.sh" "$r/tests/release-version-test.sh" "$r/tests/release-inventory-test.sh" "$r/tests/test-evidence-later-test.sh" "$r/tests/lifecycle-preflight-test.sh"
 run 2 no-suites
 printf 'PASS: policy-host-profile\n'

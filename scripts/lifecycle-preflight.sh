@@ -1,0 +1,113 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/lifecycle-preflight-test.sh -- proposal-bound source and observation readiness grants no operation or approval authority.
+set -eu
+LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P);P=$SELF/policy
+operation=;root=;observed=;proposal=;out=
+while [ $# -gt 0 ];do
+ [ $# -ge 2 ] || exit 2
+ case "$1" in --operation)operation=$2;;--root)root=$2;;--observed)observed=$2;;--proposal)proposal=$2;;--out)out=$2;;*)exit 2;;esac
+ shift 2
+done
+case "$operation" in setup|push|release|review);;*)exit 2;;esac
+[ -d "$root" ] && [ -f "$observed" ] && [ ! -L "$observed" ] && [ -f "$proposal" ] && [ ! -L "$proposal" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
+root=$(CDPATH='' cd "$root" && pwd -P)
+case "$out" in /*);;*)out=$PWD/$out;;esac
+parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P);out=$parent/$(basename "$out")
+case "$out/" in "$root/"*)echo 'lifecycle-preflight: output must be outside the source checkout' >&2;exit 2;;esac
+w=$(mktemp -d "${TMPDIR:-/tmp}/lifecycle-preflight.XXXXXX");pending=;finished=0
+trap 'rc=$?;rm -rf "$w";[ -z "$pending" ] || rm -f "$pending";if [ "$finished" != 1 ];then exit 2;fi;exit "$rc"' EXIT
+fail() { printf 'lifecycle-preflight: %s\n' "$1" >&2;exit 2; }
+code=$(sh "$P/helper-digest.sh") || exit 2
+for input in proposal observed;do
+ case "$input" in proposal)original=$proposal;;observed)original=$observed;;esac
+ cp "$original" "$w/$input" || exit 2
+ tr -d '\000' < "$w/$input" > "$w/nonul";cmp -s "$w/$input" "$w/nonul" || fail 'NUL in planning input'
+done
+SHIPYARD_LIFECYCLE_NOW=$(date +%s);export SHIPYARD_LIFECYCLE_NOW
+awk -f "$P/lifecycle-frame.awk" "$w/proposal" "$w/observed" > "$w/data" || exit 2
+value() { awk -F '\t' -v key="$1" '$1=="proposal" && $2==key {print $3}' "$w/data"; }
+[ "$(value operation)" = "$operation" ] || fail 'operation differs from the bound proposal'
+revision=$(value revision);base=$(value base-revision);ref=$(value ref);repository=$(value repository)
+head=$(sh "$P/git-read.sh" "$root" rev-parse --verify HEAD) || fail 'current commit is unavailable'
+[ "$head" = "$revision" ] || fail 'source commit differs from the proposal'
+sh "$P/git-read.sh" "$root" status --porcelain --untracked-files=normal > "$w/status" || fail 'source status is unavailable'
+[ ! -s "$w/status" ] || fail 'commit the complete proposed source before lifecycle review'
+sh "$P/snapshot.sh" --root "$root" --out "$w/source" || exit 2
+sha() { shasum -a 256 < "$1" > "$w/hash" || return 2;read -r digest rest < "$w/hash" || return 2;printf '%s\n' "$digest"; }
+snapshot=$(sha "$w/source")
+[ "$snapshot" = "$(value snapshot-sha256)" ] || fail 'source snapshot differs from the proposal'
+sh "$P/committed-source.sh" --root "$root" --snapshot "$w/source" --revision "$revision" || fail 'tracked source does not match the immutable proposed commit'
+: > "$w/results";status=0
+field() { printf '%s' "$1" | sh "$P/format.sh" encode; }
+result() {
+ printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$(field "$3")" "$(field "$4")" "$(field "$5")" >> "$w/results"
+ case "$2" in blocked)status=2;;fail)[ "$status" = 2 ] || status=1;;esac
+}
+result lifecycle-proposal-bound pass "$revision" 'source, repository, ref and operation match this planning proposal' '-'
+case "$operation" in
+ setup|review)result lifecycle-operation-context blocked "$operation" 'this operation still requires its scoped history/review evidence adapter' 'complete the operation-specific review workflow before execution';;
+ push|release)
+  ancestry=0;sh "$P/git-read.sh" "$root" ancestor "$base" "$revision" > "$w/ancestry-out" 2> "$w/ancestry-error" || ancestry=$?
+  case "$ancestry" in
+   0)result history-fast-forward pass "$revision" 'original offline commit history contains the observed base' '-';;
+   1)result history-fast-forward fail "$revision" 'observed base is not an ancestor of the proposed commit' 'rebase the proposal onto the current remote base';;
+   *)result history-fast-forward blocked "$revision" 'original commit ancestry cannot be measured' 'restore complete original offline commit objects';;
+  esac;;
+esac
+sh "$P/git-read.sh" "$root" diff --name-only --no-renames "$base" "$revision" -- .github/workflows > "$w/workflow-changes" || fail 'workflow mutation scope is unavailable'
+tab=$(printf '\t');items=0;active=0
+while IFS="$tab" read -r tag a b c d e f;do
+ case "$tag" in
+  coverage)
+   if [ "$b" = complete ];then result lifecycle-observation-coverage pass "$a" 'input records complete collection coverage; authenticated provider verification remains separate' '-'
+   else result lifecycle-observation-coverage blocked "$a" "collection could not complete: $b" 'obtain a fresh complete Fleet observation';fi;;
+  issue|pull)
+   if [ "$tag:$b:$c" = 'issue:renovate[bot]:Dependency Dashboard' ];then
+    result open-work-inspected not-applicable "$d" 'Renovate Dependency Dashboard is excluded' '-'
+   else
+    title=$(printf '%s' "$c" | sh "$P/format.sh" decode)
+    result open-work-inspected blocked "$d" "open $tag by $b: $title" 'present relevance and any proposed reply to the maintainer; do not post automatically'
+    items=$((items+1))
+   fi;;
+  run)
+   if [ "$b" != completed ];then
+    url=https://github.com/$repository/actions/runs/$a
+    [ "$d" != refs/heads/main ] || active=$((active+1))
+    result lifecycle-active-run pass "$url" "active run observed on $d: $b ($c); this observation does not classify publication behavior" '-'
+    if [ "$operation" = release ] || { [ "$ref" = refs/heads/main ] && [ -s "$w/workflow-changes" ]; };then
+     result workflow-no-inflight-change blocked "$url" 'active run publication behavior requires its source-bound workflow classification' 'wait for completion or supply the verified publishing-role observation through Fleet'
+    fi
+   fi;;
+ esac
+done < "$w/data"
+coverage() { awk -F '\t' -v key="$1" '$1=="coverage" && $2==key {print $3}' "$w/data"; }
+if [ "$items" = 0 ];then
+ if [ "$(coverage pulls):$(coverage issues)" = complete:complete ];then
+  result open-work-inspected pass "$repository" 'complete input contains no non-dashboard open work requiring review' '-'
+ else result open-work-inspected blocked "$repository" 'open work could not be completely enumerated' 'obtain complete issue and pull-request observations before review';fi
+fi
+if [ "$(coverage runs)" = complete ];then
+ result run-queue-inspected pass "$repository" "complete input contains $active active main runs; inspect the enumerated run contexts before approving an operation" '-'
+else result run-queue-inspected blocked "$repository" 'run queue could not be completely enumerated' 'obtain a complete current run observation';fi
+sh "$P/snapshot.sh" --root "$root" --out "$w/after" || exit 2
+cmp -s "$w/source" "$w/after" || fail 'source changed during preflight'
+[ "$(sh "$P/git-read.sh" "$root" rev-parse --verify HEAD)" = "$revision" ] || fail 'commit changed during preflight'
+[ "$(sh "$P/helper-digest.sh")" = "$code" ] || fail 'trusted helper implementation changed during preflight'
+SHIPYARD_LIFECYCLE_NOW=$(date +%s);export SHIPYARD_LIFECYCLE_NOW
+awk -f "$P/lifecycle-frame.awk" "$w/proposal" "$w/observed" > "$w/rechecked" || exit 2
+cmp -s "$w/data" "$w/rechecked" || fail 'planning inputs changed during preflight'
+disposition=ready-for-host-review;[ "$status" = 0 ] || disposition=blocked
+{
+ printf 'schema\tshipyard-policy/v1\nidentity\tscope\tlifecycle-preflight-observations\nidentity\texecution-authority\tnone\nidentity\tdisposition\t%s\nidentity\toperation\t%s\n' "$disposition" "$operation"
+ printf 'identity\trevision\t%s\nidentity\tsnapshot-sha256\t%s\nidentity\thelper-sha256\t%s\n' "$revision" "$snapshot" "$code"
+ printf 'identity\tproposal-sha256\t%s\nidentity\tobservation-sha256\t%s\n' "$(sha "$w/proposal")" "$(sha "$w/observed")"
+ cat "$w/results"
+ printf 'end\t%s\n' "$(awk 'END{print NR+9}' "$w/results")"
+} > "$w/report"
+sh "$P/format.sh" validate "$w/report" || exit 2
+pending=$(mktemp "$out.pending.XXXXXX");cp "$w/report" "$pending"
+ln "$pending" "$out" || exit 2
+rm "$pending";pending=;finished=1
+exit "$status"
