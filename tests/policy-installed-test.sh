@@ -25,6 +25,15 @@ cmp -s "$root/components/drydock/version" "$prefix/share/cmake/MavericksShipyard
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
 grep -q 'version-untracked.*implemented' "$w/list" || fail 'implemented rule not shipped'
 policy_fixture "$w/product"
+cp "$root/scripts/templates/msc.sh" "$w/product/msc.sh"
+git -C "$w/product" add msc.sh
+"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-template" || fail 'installed canonical discovery template closure'
+awk -F '\t' '$1=="result" && $2=="msc-template" && $3=="pass" && $4=="msc.sh" {n++} END{exit n!=1}' "$w/installed-template" || fail 'installed checker did not compare the discovery copy'
+printf '\n' >> "$w/product/msc.sh"
+rc=0;"$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed-template-drift" || rc=$?
+[ "$rc" = 1 ] || fail 'installed checker accepted discovery drift'
+awk -F '\t' '$1=="result" && $2=="msc-template" && $3=="fail" && $4=="msc.sh" {n++} END{exit n!=1}' "$w/installed-template-drift" || fail 'installed checker lost its template failure'
+cp "$root/scripts/templates/msc.sh" "$w/product/msc.sh"
 "$prefix/bin/shipyard-check" --root "$w/product" --format records > "$w/installed" || fail 'installed entry point failed'
 sh "$root/scripts/policy-check.sh" --root "$w/product" --format records > "$w/source-report" || fail 'source entry point failed'
 for mode in installed source-report; do
