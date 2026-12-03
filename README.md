@@ -892,3 +892,32 @@ still owned by their supported operation. Setup and review require their further
 scoped context adapters. This pure command performs no GitHub writes or product
 hook execution. The shared host profile includes its fixtures, including the
 installed helper and parser dependency checks.
+
+
+The native scaffold initializer accepts
+`sh scripts/shipyard-scaffold.sh KIND SHORT --out NEW_DIR --facts FILE`, with
+`outside-upstream`, `own-upstream` or `no-pkg`. Its closed generator input is:
+
+```text
+schema	shipyard-scaffold-facts/v1
+identity	product	Widget
+identity	versioning	port
+identity	upstream-version	1.2.3
+identity	release-model	auto-cut
+end	4
+```
+
+The versioning field uses the existing five schemes. Auto-cut currently requires
+`port`; other schemes use `deliberate`. The initializer writes canonical ignore,
+Renovate, comment-reason and discovery files, an owned parameter manifest and a
+thin caller of the shared release planner. README, ingredient, upstream-version
+and build-recipe seeds remain editable. `--check DIR` compares owned bytes and
+modes without executing or replacing those seeds. An existing destination is
+refused.
+
+The generated `build/release-plan.sh --context FILE --out NEW_PLAN` uses the
+installed shared planner through canonical discovery. Generation and checks
+report `scope=initialization`, `execution-authority=none` and incomplete adoption.
+Release orchestration, upstream verification, product build/proof recipes,
+registry/setup and review still need their required integrations. No-pkg keeps
+these requirements; it does not automatically mean a notes-only release.
