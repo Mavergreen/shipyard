@@ -199,8 +199,26 @@ function relational(depth, a,b,op,x,y,result) {
  return a
 }
 function equality(depth, a,b,op) {a=relational(depth+1);while(lexeme=="==" || lexeme=="!=") {expression_operations++;op=lexeme;token();b=relational(depth+1);a=boolean(op=="=="?equal(a,b):!equal(a,b))};return a}
-function logical_and(depth, a,b) {a=equality(depth+1);while(lexeme=="&&") {expression_operations++;token();b=equality(depth+1);if(truth(a))a=b};return a}
-function logical_or(depth, a,b) {a=logical_and(depth+1);while(lexeme=="||") {expression_operations++;token();b=logical_and(depth+1);if(!truth(a))a=b};return a}
+function logical_and(depth, a,b,prior,take) {
+ a=equality(depth+1)
+ while(lexeme=="&&") {
+  expression_operations++;token();prior=inspection;take=truth(a)
+  if(!prior && !take)inspection=1
+  b=equality(depth+1);inspection=prior
+  if(take)a=b
+ }
+ return a
+}
+function logical_or(depth, a,b,prior,take) {
+ a=logical_and(depth+1)
+ while(lexeme=="||") {
+  expression_operations++;token();prior=inspection;take=!truth(a)
+  if(!prior && !take)inspection=1
+  b=logical_and(depth+1);inspection=prior
+  if(take)a=b
+ }
+ return a
+}
 function invoke(name,call_id,count, a,b,s,out,i,c,j,key,id,result,identity_dependent) {
  expression_calls++;name=tolower(name);a=args[call_id,0];b=args[call_id,1]
  if(inspection) {
