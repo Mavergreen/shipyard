@@ -20,6 +20,14 @@ package() {
 package 1.2-mavericks.1
 SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/stage_standalone.sh" "$w/payload" sdl3 1.2-mavericks.1 x86_64 "$w/dist/sdl3-1.2-mavericks.1-macos-x86_64.tar.gz" > "$w/standalone.log" 2>&1
 cp "$w/dist/sdl3-1.2-mavericks.1.pkg" "$w/original.pkg"
+cat > "$w/selected-nm" <<'READER'
+#!/bin/sh
+printf invoked > "${0}.ran"
+exit 0
+READER
+chmod +x "$w/selected-nm"
+cp "$w/selected-nm" "$w/original-nm"
+NM=$w/selected-nm;export NM
 run() {
  scripts=$1;name=$2;expected=$3
  sh "$scripts/release-plan.sh" --root "$r" --context "$w/sdl3-context" --out "$w/$name.plan"
@@ -33,6 +41,10 @@ verify() {
 }
 run "$here/scripts" actual 0
 verify "$here/scripts" actual 0 verified
+[ ! -e "$w/selected-nm.ran" ] || { echo 'FAIL: unused reader was executed merely to collect metadata';exit 1; }
+printf '\n# changed reader bytes\n' >> "$w/selected-nm"
+verify "$here/scripts" actual 2 changed-reader
+cp "$w/original-nm" "$w/selected-nm"
 awk -F '\t' '$1=="identity" && $2=="producer-status" && $3==0 {producer=1} $1=="result" && $2=="artifact-conformance" && $3=="pass" {passed=1} END{exit !(producer && passed)}' "$w/actual.evidence/observation.tsv" || { echo 'FAIL: real artifact conformance was not recorded';exit 1; }
 package 1.3-mavericks.1
 run "$here/scripts" wrong-version 1
