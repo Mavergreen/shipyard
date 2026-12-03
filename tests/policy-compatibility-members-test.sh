@@ -31,7 +31,11 @@ printf 'ordinary data\n' > "$w/dist/opaque"
 printf 'artifact\tfirst\tprogram\tprogram\tx86_64\nartifact\tauxiliary\tdata\topaque\t-\n' > "$w/inventory"
 run actual-data 0
 printf 'artifact\tauxiliary\tdata\topaque\t-\n' > "$w/inventory"
+cp "$w/facts" "$w/native-facts"
+: > "$w/facts"
 run no-native-subjects 2
+grep -q 'no program or container compatibility subjects were declared' "$w/error" || { echo 'FAIL: missing candidate set failed without its declared cause';cat "$w/error";exit 1; }
+cp "$w/native-facts" "$w/facts"
 printf 'artifact\tfirst\tprogram\tprogram\tx86_64\n' > "$w/inventory"
 cp "$w/facts" "$w/original-facts"
 : > "$w/facts"
