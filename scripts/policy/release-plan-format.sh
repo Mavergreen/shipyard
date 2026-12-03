@@ -33,11 +33,11 @@ LC_ALL=C awk -F '\t' '
  END {
   split("product repository model source-snapshot-sha256 context-sha256 version-facts-sha256 helper-tree-sha256 policy-code-sha256 state version mode publish reason execution-authority package modern-smoke",keys," ")
   for(i=1;i<=16;i++)if(ids[keys[i]]!=1)bad=1
-  split("source build portable-tests artifact runtime notes state sign scan modern-smoke publish",keys," ")
-  for(i=1;i<=11;i++)if(stages[keys[i]]!=1)bad=1
-  for(s in stages)if(s!~/^(source|build|portable-tests|artifact|runtime|notes|state|sign|scan|modern-smoke|publish)$/)bad=1
-  if(needs["source"]!="-" || needs["build"]!="source" || needs["portable-tests"]!="build" || needs["artifact"]!="build" || needs["runtime"]!="artifact" || needs["notes"]!="build" || needs["state"]!="notes" || needs["sign"]!="artifact,state" || needs["scan"]!="sign" || needs["modern-smoke"]!="sign")bad=1
-  pub="portable-tests,artifact,runtime,notes,state,sign,scan"
+  split("source build portable-tests artifact runtime notes state sign scan modern-smoke final-artifacts publish",keys," ")
+  for(i=1;i<=12;i++)if(stages[keys[i]]!=1)bad=1
+  for(s in stages)if(s!~/^(source|build|portable-tests|artifact|runtime|notes|state|sign|scan|modern-smoke|final-artifacts|publish)$/)bad=1
+  if(needs["source"]!="-" || needs["build"]!="source" || needs["portable-tests"]!="build" || needs["artifact"]!="build" || needs["runtime"]!="artifact" || needs["notes"]!="build" || needs["state"]!="notes" || needs["sign"]!="artifact,state" || needs["scan"]!="sign" || needs["modern-smoke"]!="sign" || needs["final-artifacts"]!="sign,notes,state")bad=1
+  pub="portable-tests,artifact,runtime,notes,state,sign,scan,final-artifacts"
   smoke=(v["publish"]=="yes" && v["modern-smoke"]=="true")
   if(smoke)pub=pub ",modern-smoke"
   if(needs["publish"]!=pub)bad=1

@@ -142,7 +142,9 @@ stage sign "$late" artifact,state success
 stage scan "$late" sign after-attempt
 smoke=skipped;[ "$publish:$modern" != yes:true ] || smoke=required
 stage modern-smoke "$smoke" sign success
-prereqs=portable-tests,artifact,runtime,notes,state,sign,scan
+# spec: tests/release-plan-test.sh -- signing generates late release assets; publication requires a new complete inventory after assembly.
+stage final-artifacts "$late" sign,notes,state success
+prereqs=portable-tests,artifact,runtime,notes,state,sign,scan,final-artifacts
 [ "$smoke" != required ] || prereqs=$prereqs,modern-smoke
 stage publish "$late" "$prereqs" success
 identity package "$package";identity modern-smoke "$modern"
