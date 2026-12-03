@@ -90,8 +90,8 @@ awk -F '\t' '$1=="applicable" && $2=="no" {ok=1} END{exit !ok}' "$w/applicable"
 mkdir -p "$w/trusted/lib"
 cp -R "$here/scripts/policy" "$w/trusted/policy"
 cp "$here/scripts/repo-topics.sh" "$here/scripts/required-checks.sh" "$here/scripts/required-gate.sh" "$w/trusted/"
-cp "$here/scripts/deviations.sh" "$w/trusted/"
-cp "$here/scripts/lib/vendored.sh" "$w/trusted/lib/"
+cp "$here/scripts/deviations.sh" "$here/scripts/product-name.sh" "$w/trusted/"
+cp "$here/scripts/lib/vendored.sh" "$here/scripts/lib/product-registry.awk" "$w/trusted/lib/"
 old_version=$(sh "$w/trusted/policy/remote.sh" version)
 printf '\n# identity mutation\n' >> "$w/trusted/policy/workflow/expressions.awk"
 new_version=$(sh "$w/trusted/policy/remote.sh" version)

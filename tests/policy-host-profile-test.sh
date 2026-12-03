@@ -9,8 +9,8 @@ mkdir -p "$r/scripts/policy" "$r/scripts/lib" "$r/tests"
 cp "$here/scripts/verify-policy-host.sh" "$here/scripts/run-repo-tests.sh" "$r/scripts/"
 cp -R "$here/scripts/policy/." "$r/scripts/policy/"
 cp "$here/scripts/repo-topics.sh" "$here/scripts/required-checks.sh" "$here/scripts/required-gate.sh" "$r/scripts/"
-cp "$here/scripts/lib/host-arch.sh" "$here/scripts/lib/vendored.sh" "$r/scripts/lib/"
-cp "$here/scripts/deviations.sh" "$r/scripts/"
+cp "$here/scripts/lib/host-arch.sh" "$here/scripts/lib/vendored.sh" "$here/scripts/lib/product-registry.awk" "$r/scripts/lib/"
+cp "$here/scripts/deviations.sh" "$here/scripts/product-name.sh" "$r/scripts/"
 printf '#!/bin/sh\nprintf "PASS: policy-new\\n"\n' > "$r/tests/policy-new-test.sh"
 git -C "$r" init -q
 commit() { git -C "$r" add .;git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm fixture; }
