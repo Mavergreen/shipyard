@@ -11,7 +11,8 @@ on:
 jobs:
   strict-host:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # platform: the complete strict corpus took 66 minutes on the Linux verification host; allow setup and validation too.
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
