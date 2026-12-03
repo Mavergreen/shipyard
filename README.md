@@ -673,7 +673,9 @@ Inventory measurement checks complete declared file membership, bytes and modes.
 The observation operation runs the existing artifact-facts/conformance operations,
 captures producer status before consuming facts, requires typed content coverage,
 and binds the selected host reader programs. Verification reobserves the inventory
-and reader context and replays conformance. It does not rerun the fact producer.
+and reader context, reruns the native fact producer, requires the same complete
+facts, and replays conformance. Rewritten fact fields and report hashes cannot
+replace fresh measurements.
 Source-declared raw Mach-O `program` subjects use the same Mach-O readers as
 package/archive payloads. Their observed path and digest must match the measured
 inventory; inspection does not execute them. The fact producer's optional
