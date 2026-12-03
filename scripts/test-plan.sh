@@ -96,16 +96,19 @@ if [ -e "$ROOT/test-target.tsv" ] || [ -L "$ROOT/test-target.tsv" ]; then
   awk -F '\t' '$0 !~ /^#/ && NF {if(NF!=3 || $1!="target" || $2 !~ /^(Linux|Darwin)\/(x86_64|arm64)$/ || seen[$2]++ || ($3!="-" && $3 !~ /^[0-9]+([.][0-9]+)*$/))bad=1;print $2 "\t" $3} END {exit bad ? 2 : 0}' "$w/target-input" > "$w/targets" || exit 2
 fi
 native_ready=0;darwin_ready=0;native_gap_known=0;darwin_gap_known=0
+actual_os=-;actual_version=-;actual_kernel=-;actual_process=-;actual_hardware=-
 if [ "$TIER" = runtime ]; then
   actual_os="$(uname -s)" || exit 2
   actual_process="$(uname -m)" || exit 2
+  actual_kernel="$(uname -r)" || exit 2
+  [ -n "$actual_kernel" ] && [ "$actual_kernel" != - ] || exit 2
   actual_hardware=$actual_process;actual_version=-
   case "$actual_os" in
     Darwin)
       actual_hardware="$(unset MAVERGREEN_HOST_ARCH MAVERGREEN_SYSCTL; . "$SELF/lib/host-arch.sh"; mavergreen_host_arch)" || exit 2
       # platform: guarded macOS-only call -- actual Darwin branch
       actual_version="$(sw_vers -productVersion)" || exit 2 ;;
-    Linux) case "$actual_hardware" in aarch64) actual_hardware=arm64;actual_process=arm64 ;; esac ;;
+    Linux) actual_version=$actual_kernel;case "$actual_hardware" in aarch64) actual_hardware=arm64;actual_process=arm64 ;; esac ;;
   esac
   if [ "$actual_os/$actual_hardware" = "$HOST" ] && [ "$actual_process" = "$actual_hardware" ]; then
     if [ "$actual_os" = Darwin ]; then darwin_ready=1; else darwin_gap_known=1; fi
@@ -132,6 +135,15 @@ bats_ready=0; command -v bats > /dev/null 2>&1 && bats_ready=1
 printf 'schema\tshipyard-test-plan/v1\nidentity\thost\t%s\nidentity\ttier\t%s\nidentity\tsource-snapshot-sha256\t%s\nidentity\tcapabilities-sha256\t%s\n' "$HOST" "$TIER" "$(hash_file "$w/snapshot")" "$(hash_file "$SELF/policy/capabilities.tsv")" > "$w/report"
 printf 'identity\tctest-json-sha256\t%s\nidentity\tartifact-bindings-sha256\t%s\nidentity\tprepared-manifest-sha256\t%s\n' "$ctest_hash" "$artifact_bindings_hash" "$prepared_manifest_hash" >> "$w/report"
 printf 'identity\tctest-executables-sha256\t%s\n' "$ctest_executables_hash" >> "$w/report"
+# spec: tests/test-evidence-host-test.sh -- exact fresh replanning invalidates observations after a host context change.
+for runtime_field in os os-version kernel process-arch hardware-arch;do
+  case "$runtime_field" in
+    os)value=$actual_os;;os-version)value=$actual_version;;kernel)value=$actual_kernel;;
+    process-arch)value=$actual_process;;hardware-arch)value=$actual_hardware;;
+  esac
+  encoded_value=$(printf '%s' "$value" | sh "$SELF/policy/format.sh" encode) || exit 2
+  printf 'identity\truntime-%s\t%s\n' "$runtime_field" "$encoded_value" >> "$w/report"
+done
 printf 'identity\texemptions-sha256\t%s\nidentity\tsource-context-sha256\t%s\n' "$exemptions_hash" "$source_context_hash" >> "$w/report"
 printf 'identity\tpolicy-code-sha256\t%s\nidentity\thelper-tree-sha256\t%s\n' "$policy_code" "$helper_tree" >> "$w/report"
 status=0

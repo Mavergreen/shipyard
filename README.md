@@ -517,6 +517,63 @@ computes its context without a self-reference. These records cannot waive
 unsupported analysis, missing inputs/tools, or translated execution, and are
 reported as `exempt-with-record`, never as executed test proof.
 
+### Execute and verify selected observations
+
+Set `SHIPYARD` to the Shipyard checkout or installed helper root (the directory
+containing `scripts/`). From the product root, run a saved selection with:
+
+```sh
+sh "$SHIPYARD/scripts/run-repo-tests.sh" --plan "$PLAN" --evidence "$NEW_EVIDENCE"
+sh "$SHIPYARD/scripts/test-evidence.sh" verify --root . --plan "$PLAN" \
+  --evidence "$NEW_EVIDENCE" --dist "$DIST" --out "$NEW_REPORT"
+```
+
+Artifact execution also takes `--artifacts BINDINGS --dist DIST`; prepared source
+execution and verification take `--prepared DIR`. Configured CTest execution
+takes `--ctest-json FILE --ctest-dir BUILD_DIR`. Unsupported command/property
+semantics block before any selected subject runs. In particular, CTest argument
+files, `PASS_REGULAR_EXPRESSION` and true `WILL_FAIL` need separate adapters.
+
+The runner captures actual exit statuses and bound logs, then rechecks the source,
+plan, helper implementation and supplied artifact bytes/modes. Verification checks
+complete selected-subject coverage and classifies the logs again. Required skips,
+missing observations and failed processes cannot become passes from printed text.
+Runtime plans additionally record the actual OS, OS version, kernel version,
+process architecture and hardware architecture. A changed runtime host context
+invalidates the plan and its evidence. This operation covers selected observations;
+it does not certify an installed application's unselected behavior.
+
+### Observe a planned distribution
+
+`release-plan.sh` remains the pure release decision. Its source root can declare
+`release-artifacts.tsv` rows: `ROLE`, `KIND`, `PATH_TEMPLATE`, `TARGET`, separated
+by tabs. Kinds are `package`, `standalone`, `feed`, `notes`, `build-info`, `program`
+and `data`; literal paths can substitute `{product}` and `{version}`. Targets are
+`x86_64`, `arm64`, `universal` or `-`. These are expected subjects, not measured
+architecture claims.
+
+```sh
+sh "$SHIPYARD/scripts/policy/release-inventory.sh" --root . --plan "$RELEASE_PLAN" --out "$EXPECTED"
+sh "$SHIPYARD/scripts/policy/artifact-inventory.sh" --root . --plan "$RELEASE_PLAN" \
+  --dist "$DIST" --out "$MEASURED"
+sh "$SHIPYARD/scripts/policy/artifact-observation.sh" produce --root . --plan "$RELEASE_PLAN" \
+  --dist "$DIST" --evidence "$NEW_ARTIFACT_EVIDENCE"
+sh "$SHIPYARD/scripts/policy/artifact-observation.sh" verify --root . --plan "$RELEASE_PLAN" \
+  --dist "$DIST" --evidence "$NEW_ARTIFACT_EVIDENCE" --out "$NEW_ARTIFACT_REPORT"
+```
+
+Inventory measurement checks complete declared file membership, bytes and modes.
+The observation operation runs the existing artifact-facts/conformance operations,
+captures producer status before consuming facts, requires typed content coverage,
+and binds the selected host reader programs. Verification reobserves the inventory
+and reader context and replays conformance. It does not rerun the fact producer.
+Unmeasurable subjects block, including kinds the existing fact producer cannot
+inspect. Output files/directories must be new and outside the product source.
+
+These local measurements carry `execution-authority=none`. Complete public
+`shipyard-check --dist/--runtime` enforcement and publisher adoption remain under
+construction; these operations do not authorize publication.
+
 The portable workflow model is available through
 `sh scripts/policy/workflow/model.sh read FILE --revision REVISION --out NEW_MODEL`.
 It emits complete `shipyard-structured/v1` typed paths with original line numbers,
@@ -539,9 +596,9 @@ check evidence must never become proven green.
 
 For host parity, run `sh scripts/verify-policy-host.sh --profile enforcement --out NEW.tsv`
 from a clean committed checkout. Its `policy-host-enforcement/v2` profile discovers the
-tracked policy and test-planner shell suites and their source/native-gate dependencies.
+tracked policy, test-planner and test-evidence shell suites and their source/native-gate dependencies.
 The report binds the commit, tree, policy code and host identities; each selected suite
-must finish with its PASS marker. Empty coverage, missing tools and code changes during
+must pass the shared process/log classifier and finish with its PASS marker. Empty coverage, missing tools and code changes during
 the run block the report. This profile supplements the full repository test runner.
 
 Workflow expression and scenario operations also use this native model.

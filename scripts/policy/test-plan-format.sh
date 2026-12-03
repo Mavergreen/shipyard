@@ -17,9 +17,10 @@ LC_ALL=C awk -F '\t' '
     if($1=="end") {if(NF!=2 || $2 !~ /^[0-9]+$/ || $2+0!=n)bad=1;done=1;next}
     n++
     if($1=="identity") {
-      if(NF!=3 || ids[$2]++)bad=1
+      if(NF!=3 || ids[$2]++)bad=1;values[$2]=$3
       if($2 ~ /^(source-snapshot-sha256|capabilities-sha256|source-context-sha256|policy-code-sha256|helper-tree-sha256)$/) {if(!hash($3))bad=1}
       else if($2 ~ /^(ctest-json-sha256|ctest-executables-sha256|artifact-bindings-sha256|prepared-manifest-sha256|exemptions-sha256)$/) {if($3!="-" && !hash($3))bad=1}
+      else if($2 ~ /^runtime-(os|os-version|kernel|process-arch|hardware-arch)$/) {if($3=="")bad=1}
       else if($2=="host") {if($3 !~ /^(Linux|Darwin)\/(x86_64|arm64)$/)bad=1}
       else if($2=="tier") {if($3 !~ /^(checkout|source|artifact|runtime)$/)bad=1}
       else bad=1
@@ -35,6 +36,13 @@ LC_ALL=C awk -F '\t' '
       if(NF!=6 || summaries++ || $2!=count["selected"]+0 || $3!=count["deferred"]+0 || $4!=count["blocked"]+0 || $5!=uncovered+0 || $6!=count["exempt-with-record"]+0)bad=1
     } else bad=1
   }
-  END {for(s in statuses) {if(statuses[s]=="exempt-with-record") {if(!(s in records) || records[s]!=1)bad=1} else if(s in records)bad=1};for(s in records)if(!(s in statuses) || statuses[s]!="exempt-with-record")bad=1;if(!done || summaries!=1 || !ids["host"] || !ids["tier"] || !ids["source-snapshot-sha256"] || !ids["capabilities-sha256"] || !ids["ctest-json-sha256"] || !ids["ctest-executables-sha256"] || !ids["artifact-bindings-sha256"] || !ids["prepared-manifest-sha256"] || !ids["exemptions-sha256"] || !ids["source-context-sha256"] || !ids["policy-code-sha256"] || !ids["helper-tree-sha256"])bad=1;exit bad ? 2 : 0}
+  END {
+    split("os os-version kernel process-arch hardware-arch", runtime_fields, " ")
+    for(i=1;i<=5;i++) {
+      key="runtime-" runtime_fields[i]
+      if(ids[key]!=1 || (values["tier"]=="runtime" ? values[key]=="-" : values[key]!="-"))bad=1
+    }
+    if(values["tier"]=="runtime" && (values["runtime-os"] !~ /^(Darwin|Linux)$/ || values["runtime-process-arch"] !~ /^(x86_64|arm64)$/ || values["runtime-hardware-arch"] !~ /^(x86_64|arm64)$/))bad=1
+    for(s in statuses) {if(statuses[s]=="exempt-with-record") {if(!(s in records) || records[s]!=1)bad=1} else if(s in records)bad=1};for(s in records)if(!(s in statuses) || statuses[s]!="exempt-with-record")bad=1;if(!done || summaries!=1 || !ids["host"] || !ids["tier"] || !ids["source-snapshot-sha256"] || !ids["capabilities-sha256"] || !ids["ctest-json-sha256"] || !ids["ctest-executables-sha256"] || !ids["artifact-bindings-sha256"] || !ids["prepared-manifest-sha256"] || !ids["exemptions-sha256"] || !ids["source-context-sha256"] || !ids["policy-code-sha256"] || !ids["helper-tree-sha256"])bad=1;exit bad ? 2 : 0}
 ' "$w" || exit 2
 finished=1
