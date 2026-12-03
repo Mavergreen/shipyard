@@ -27,6 +27,16 @@ awk -f "$SELF/policy/scaffold-facts.awk" "$w/facts" > "$w/manifest" || exit 2
 value() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/manifest"; }
 kind=$(value kind);short=$(value short);product=$(value product)
 scheme=$(value versioning);upstream=$(value upstream-version)
+# spec: tests/shipyard-scaffold-test.sh -- the shared native validator owns reserved names; an empty retirement list forbids new cross products.
+printf '%s dev.mavergreen.%s scaffold-validation\n' "$short" "$short" > "$w/names"
+printf '# none\n' > "$w/retiring"
+[ -f "$SELF/policy/registry-observation.awk" ] && [ ! -L "$SELF/policy/registry-observation.awk" ] || exit 2
+registry_status=0
+env -i PATH="$PATH" HOME="$w" LC_ALL=C TMPDIR="$w/" MAVERGREEN_PRODUCT_NAMES="$w/names" MAVERGREEN_RETIRING_CROSS_NAMES="$w/retiring" sh "$SELF/product-name.sh" observe > "$w/registry-observations" 2> "$w/registry-error" || registry_status=$?
+if ! awk -F '\t' -v producer_status="$registry_status" -f "$SELF/policy/registry-observation.awk" "$w/registry-observations";then
+ echo 'scaffold: complete shared name validation is unavailable' >&2;exit 2
+fi
+[ "$registry_status" = 0 ] || { echo "scaffold: product short name is not allowed: $short" >&2;cat "$w/registry-error" >&2;exit 2; }
 mkdir -p "$w/tree/.github" "$w/tree/build"
 cp "$w/manifest" "$w/tree/.shipyard-scaffold.tsv"
 printf '/VERSION\n.superpowers/\n.idea/\n/_build/\n' > "$w/tree/.gitignore"

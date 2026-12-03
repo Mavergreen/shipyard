@@ -262,6 +262,12 @@ mv "$prefix/share/cmake/MavericksShipyard/scripts/policy/scaffold-facts.awk" "$w
 rc=0;sh "$prefix/share/cmake/MavericksShipyard/scripts/shipyard-scaffold.sh" no-pkg widget --out "$w/scaffold-without-reader" --facts "$w/scaffold-facts" > "$w/scaffold-missing-output" 2> "$w/scaffold-missing-error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/scaffold-without-reader" ] && [ ! -s "$w/scaffold-missing-output" ] || fail 'missing installed scaffold parser was accepted'
 mv "$w/scaffold-parser" "$prefix/share/cmake/MavericksShipyard/scripts/policy/scaffold-facts.awk"
+# spec: scripts/shipyard-scaffold.sh -- installed generation cannot bypass the shared registry validator when a runtime dependency is absent.
+mv "$prefix/share/cmake/MavericksShipyard/scripts/lib/product-registry.awk" "$w/scaffold-registry-validator"
+rc=0;sh "$prefix/share/cmake/MavericksShipyard/scripts/shipyard-scaffold.sh" no-pkg widget --out "$w/scaffold-without-registry" --facts "$w/scaffold-facts" > "$w/scaffold-no-registry-output" 2> "$w/scaffold-no-registry-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/scaffold-without-registry" ] && [ ! -s "$w/scaffold-no-registry-output" ] || fail 'missing installed registry validator was bypassed by scaffolding'
+mv "$w/scaffold-registry-validator" "$prefix/share/cmake/MavericksShipyard/scripts/lib/product-registry.awk"
+
 # spec: scripts/policy/explain/retired-lines-dir.md -- installed checkout uses the same registered layout rule and cannot drop its runtime module.
 policy_fixture "$w/layout-product"
 mkdir "$w/layout-product/lines"
