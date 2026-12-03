@@ -141,7 +141,10 @@ for runtime_field in os os-version kernel process-arch hardware-arch;do
     os)value=$actual_os;;os-version)value=$actual_version;;kernel)value=$actual_kernel;;
     process-arch)value=$actual_process;;hardware-arch)value=$actual_hardware;;
   esac
-  encoded_value=$(printf '%s' "$value" | sh "$SELF/policy/format.sh" encode) || exit 2
+  encoded_value=$value
+  if [ "$TIER" = runtime ];then
+    encoded_value=$(printf '%s' "$value" | sh "$SELF/policy/format.sh" encode) || exit 2
+  fi
   printf 'identity\truntime-%s\t%s\n' "$runtime_field" "$encoded_value" >> "$w/report"
 done
 printf 'identity\texemptions-sha256\t%s\nidentity\tsource-context-sha256\t%s\n' "$exemptions_hash" "$source_context_hash" >> "$w/report"
