@@ -70,6 +70,13 @@ run() {
 }
 run 0 cross-call-proofs
 cp "$r/.github/workflows/ci.yml" "$w/caller";cp "$r/.github/workflows/lib.yml" "$w/library";cp "$w/contexts" "$w/original-contexts"
+# spec: scripts/policy/workflow/proof-library.awk -- nested feedback proofs must be selected even when publication is ineligible.
+for operation in build portable-test;do
+ awk -v operation="$operation" '$0=="      - run: " operation {print "      - if: github.event_name == \047push\047";print "        run: " operation;next} {print}' "$w/library" > "$r/.github/workflows/lib.yml"
+ run 1 "nested-feedback-missing-$operation"
+ awk -F '\t' '$1=="verdict" && $2=="feedback-required-proof" && $3=="pr" && $5=="fail" {found=1} END{exit !found}' "$w/nested-feedback-missing-$operation.report" || { echo 'FAIL: nested feedback proof lacked its specific verdict';exit 1; }
+done
+cp "$w/library" "$r/.github/workflows/lib.yml"
 sed '/    needs: call/d' "$w/caller" > "$r/.github/workflows/ci.yml"
 run 1 missing-cross-call-edge
 cp "$w/caller" "$r/.github/workflows/ci.yml"
