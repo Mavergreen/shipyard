@@ -1,8 +1,23 @@
 # registry-unique
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented checkout contract; adoption and prose retirement remain separate.
 
-Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
+Enforcement home: `scripts/policy/rules/product-registry.sh`. Tier: checkout.
+Native row authority: `scripts/product-name.sh` and `scripts/lib/product-registry.awk`.
+
+The source collection is `scripts/product-names`. No collection is not applicable;
+a present collection must be unchanged regular tracked source, or the check blocks.
+A verified export works without Git. Candidate, linked, stale or incomplete inputs
+cannot pass. The runner uses `product-name.sh observe` and its shared row validator,
+then validates the completed frame and actual process status before selecting this
+property. Unrelated registry findings do not stand in for this property's verdict.
+
+Short names and package identifiers must each be unique. Multiple short names
+may share one repository. This data property is checked at checkout rather than
+waiting for a scaffolding operation.
+
+Retirement-list history, provisioner configuration, CA trust and publication are
+separate contracts. A passing row observation does not enforce those obligations.
 
 ## Source context
 
