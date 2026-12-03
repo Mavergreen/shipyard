@@ -17,7 +17,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
-for path in check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
+for path in policy/rules/layout.sh check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
 [ "$(mode "$prefix/share/cmake/MavericksShipyard/components/drydock/version")" = -rw-r--r-- ] || fail 'installed analyzer pin data mode'
@@ -214,6 +214,16 @@ rm "$prefix/share/cmake/MavericksShipyard/components/drydock/version"
 rc=0
 MAVERICKS_DEVIATIONS_ROOT="$w/equiv-source" sh "$prefix/share/cmake/MavericksShipyard/scripts/assert_binary_compatible.sh" --subjects "$w/compat-frame" --observations "$w/missing-compat-pin" > "$w/compat-out" 2> "$w/compat-error" || rc=$?
 [ "$rc" = 4 ] && [ ! -e "$w/missing-compat-pin" ] || fail 'installed analyzer pin was not a runtime dependency'
+# spec: scripts/policy/explain/retired-lines-dir.md -- installed checkout uses the same registered layout rule and cannot drop its runtime module.
+policy_fixture "$w/layout-product"
+mkdir "$w/layout-product/lines"
+rc=0;"$prefix/bin/shipyard-check" --root "$w/layout-product" --format records > "$w/installed-layout" 2> "$w/installed-layout-error" || rc=$?
+[ "$rc" = 1 ] || fail "installed retired layout returned $rc"
+awk -F '\t' '$1=="result" && $2=="retired-lines-dir" && $3=="fail" {n++} END{exit n!=1}' "$w/installed-layout" || fail 'installed layout rule did not run'
+mv "$prefix/share/cmake/MavericksShipyard/scripts/policy/rules/layout.sh" "$w/installed-layout-module"
+rc=0;"$prefix/bin/shipyard-check" --root "$w/layout-product" --format records > "$w/installed-layout-missing" 2> "$w/installed-layout-error" || rc=$?
+[ "$rc" = 2 ] || fail 'missing installed layout module was accepted'
+mv "$w/installed-layout-module" "$prefix/share/cmake/MavericksShipyard/scripts/policy/rules/layout.sh"
 rm "$prefix/share/cmake/MavericksShipyard/scripts/policy/registry.tsv"
 rc=0; "$prefix/bin/shipyard-check" --list > /dev/null 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] || fail 'missing installed data must block, not fall back to source'
