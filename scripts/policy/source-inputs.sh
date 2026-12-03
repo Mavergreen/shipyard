@@ -32,11 +32,20 @@ pin)
   LC_ALL=C awk -v mode="$2" '
     /^#/ || /^[[:space:]]*$/ {next}
     { i=index($0,"="); k=substr($0,1,i-1); v=substr($0,i+1)
-      if(!i || k !~ /^(REPO|REF|DIGEST|SHA256|TREE_SHA256|TREE_FORMAT)$/ || v=="" || seen[k]++ || $0 ~ /[\r\t]/)bad=1
+      if(!i || k !~ /^(REPO|REF|DIGEST|SHA256|TREE_SHA256|TREE_FORMAT|URL|VERSION|TOP)$/ || v=="" || seen[k]++ || $0 ~ /[\r\t]/)bad=1
+      if(k ~ /^(URL|VERSION|TOP)$/ && mode!="release-archive")bad=1
       value[k]=v
     }
     END {
       d=value["DIGEST"]; sha=value["SHA256"]; repo=value["REPO"]
+      if(mode=="release-archive") {
+        url=value["URL"];version=value["VERSION"];top=value["TOP"]
+        if(url !~ /^(https:\/\/[^\/@?#[:space:]]+\/[^?#[:space:]]+|file:\/\/\/[^?#[:space:]]+)$/ || version !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/ || top !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/ || length(sha)!=64 || sha ~ /[^a-f0-9]/)bad=1
+        if(seen["REPO"] || seen["REF"] || seen["DIGEST"] || seen["TREE_SHA256"] || seen["TREE_FORMAT"])bad=1
+        if(bad)exit 2
+        printf "%s\t%s\t%s\t%s\n",url,version,top,sha
+        exit
+      }
       if(mode=="vendored") {
         tree=value["TREE_SHA256"]; profile=value["TREE_FORMAT"]
         if(length(tree)!=64 || tree ~ /[^a-f0-9]/ || (profile!="" && profile!="shipyard-tree/v1"))bad=1
@@ -68,7 +77,7 @@ plan)
     /^#/ || NF==0 {next}
     {
       if($1=="source") {
-        if(NF!=4 || $2 !~ /^[a-z][a-z0-9-]*$/ || $3 !~ /^(github-tarball|git)$/ || !path($4) || names[$2]++)issue("invalid source declaration",2)
+        if(NF!=4 || $2 !~ /^[a-z][a-z0-9-]*$/ || $3 !~ /^(github-tarball|git|release-archive)$/ || !path($4) || names[$2]++)issue("invalid source declaration",2)
         if(files[$4]!="file" || pin_owner[$4]++)issue("missing or repeated pin " $4,1)
         sources[$2]=1; covered[$4]=1; src[++ns]=$0
       } else if($1=="patch-set") {
@@ -120,11 +129,14 @@ validate-manifest)
         else if($2 ~ /^(source-snapshot-sha256|inputs-sha256|decisions-sha256)$/) {if(!hash($3))bad=1}
         else bad=1
       } else if($1=="source") {
-        if(NF!=5 || $2 !~ /^[a-z][a-z0-9-]*$/ || sources[$2]++ || !hash($3) || $4 !~ /^(github-tarball|git)$/ || !hash($5))bad=1
+        if(NF!=5 || $2 !~ /^[a-z][a-z0-9-]*$/ || sources[$2]++ || !hash($3) || $4 !~ /^(github-tarball|git|release-archive)$/ || !hash($5))bad=1
         source_pin[$2]=$3; source_mode[$2]=$4
       } else if($1=="pin") {
         if(NF!=8 || pins[$2]++ || !hash($4) || length($6)!=40 || $6 ~ /[^a-f0-9]/ || ($7!="-" && !hash($7)))bad=1
-        pin_hash[$2]=$4; pin_path[$2]=$3; pin_archive[$2]=$7; if(pin_paths[$3]++)bad=1
+        pin_hash[$2]=$4; pin_path[$2]=$3; pin_archive[$2]=$7; pin_kind[$2]="commit";if(pin_paths[$3]++)bad=1
+      } else if($1=="release-pin") {
+        if(NF!=8 || pins[$2]++ || !hash($4) || !hash($7) || $5 !~ /^(https:\/\/|file:\/\/\/)/ || $6 !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/ || $8 !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/)bad=1
+        pin_hash[$2]=$4;pin_path[$2]=$3;pin_archive[$2]=$7;pin_kind[$2]="release-archive";if(pin_paths[$3]++)bad=1
       } else if($1=="patch-set") {
         if(NF!=4 || sets[$3]++ || !hash($4))bad=1
         refs[$2]=1; set_source[$3]=$2; set_digest[$3]=$4
@@ -141,6 +153,8 @@ validate-manifest)
       if(!done || !n || !identities["tree-profile"] || !identities["source-snapshot-sha256"] || !identities["inputs-sha256"] || !identities["decisions-sha256"])bad=1
       total=0; for(s in sources) {
         total++; if(pins[s]!=1 || pin_hash[s]!=source_pin[s] || (pin_path[s] in excluded))bad=1
+        if((source_mode[s]=="release-archive" ? "release-archive" : "commit")!=pin_kind[s])bad=1
+        if(source_mode[s]=="release-archive" && !hash(pin_archive[s]))bad=1
         if(source_mode[s]=="github-tarball" && !hash(pin_archive[s]))bad=1
         if(source_mode[s]=="git" && pin_archive[s]!="-")bad=1
       }

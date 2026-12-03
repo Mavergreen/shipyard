@@ -455,8 +455,15 @@ source<TAB>upstream<TAB>github-tarball<TAB>pins/upstream.pin
 patch-set<TAB>upstream<TAB>patches
 ```
 
-Registered modes are `github-tarball` (`REPO`, `DIGEST`, `SHA256` key/value pin)
-and `git` (`REPO`, `REF`, `DIGEST`, using HTTPS or a local file URL). Pins are
+Registered modes are `github-tarball` (`REPO`, `DIGEST`, `SHA256` key/value pin),
+`git` (`REPO`, `REF`, `DIGEST`, using HTTPS or a local file URL), and
+`release-archive` (`URL`, `VERSION`, `SHA256`, `TOP`). A release archive is gzip
+compressed, fetched over HTTPS or a local file URL, and contains the single real
+root directory `TOP`. Its distinct `release-pin` manifest record and generated
+provenance identify the URL, release version, archive SHA-256 and expected root;
+they do not claim a Git commit. The standalone fetch form is
+`fetch_pinned_source.sh --release-archive URL VERSION SHA256 TOP DEST`.
+Pins are
 parsed as data; shell expressions, custom executable Git transports, TOFU and
 unaccounted Git submodules are unsupported. Every snapshot pin candidate
 (`components/*/version`, `*.pin`, or `pinned*`) and every `.patch` must be declared
