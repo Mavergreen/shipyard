@@ -47,6 +47,14 @@
 #       conformance (checked at package time)" -- what this checks and why, on all three axes
 #       (itself / neighbours / siblings), lives there.
 set -eu
+before_request=;before_inventory=
+case "$#:${1:-}" in
+ 0:);;
+ 4:--before-sign-request)
+  [ "$3" = --inventory ] && [ -n "$2" ] && [ -n "$4" ] || exit 2
+  before_request=$2;before_inventory=$4;;
+ *)echo 'usage: check-artifact-conformance.sh [--before-sign-request FILE --inventory FILE]' >&2;exit 2;;
+esac
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/sdk-pins.sh"
 . "$SELF/deviation-reason.sh"
@@ -55,6 +63,15 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/conformance.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT  # template: 10.9 BSD mktemp requires one
 facts="$tmp/facts"; cat > "$facts"
+if [ -n "$before_request" ];then
+ [ -f "$before_request" ] && [ ! -L "$before_request" ] || exit 2
+ [ -f "$before_inventory" ] && [ ! -L "$before_inventory" ] || exit 2
+ cp "$before_request" "$tmp/before-request";cp "$before_inventory" "$tmp/before-inventory"
+ for phase_file in before-request before-inventory;do
+  tr -d '\000' < "$tmp/$phase_file" > "$tmp/before-no-nul"
+  cmp -s "$tmp/$phase_file" "$tmp/before-no-nul" || exit 2
+ done
+fi
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Artifact
 #       conformance", "A truncated fact stream fails" -- every check below is a "stay quiet with no
@@ -111,6 +128,14 @@ fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (option
 }
 
 expected="$(sed -n 's/^expected \(..*\)$/\1/p' "$facts" | head -1)"
+# spec: tests/policy-conformance-before-sign-test.sh -- source-declared deferred feeds are explicit partial agreement; full release checks never receive this input implicitly.
+if [ -n "$before_request" ];then
+ [ -f "$SELF/policy/release-phase-read.awk" ] && [ ! -L "$SELF/policy/release-phase-read.awk" ] || exit 2
+ [ -f "$SELF/policy/artifact-fact-coverage.awk" ] && [ ! -L "$SELF/policy/artifact-fact-coverage.awk" ] || exit 2
+ shasum -a 256 < "$tmp/before-request" > "$tmp/before-hash";read -r request_sha rest < "$tmp/before-hash"
+ awk -v expected_phase=before-sign -v expected_version="$expected" -v phase_sha256="$request_sha" -f "$SELF/policy/release-phase-read.awk" "$tmp/before-request" "$tmp/before-inventory" > "$tmp/deferred-feeds" || exit 2
+ awk -F '\t' -f "$SELF/policy/artifact-fact-coverage.awk" "$tmp/before-inventory" FS=' ' "$facts" || { echo 'conformance: before-sign facts do not cover every measured selected subject' >&2;exit 2; }
+fi
 [ -n "$expected" ] || { echo "conformance: no expected version in the fact stream" >&2; exit 2; }
 
 # spec: SKILL.md "Artifact conformance" axis table -- SIBLINGS: the version has the shape of the
@@ -314,8 +339,13 @@ EOF
     if [ -s "$tmp/sparkle-$pk" ]; then
       awk -v p="$pk" -v l="$want_label" '$1 == "launchd" && $2 == p && $4 == l { f = 1 } END { exit !f }' "$facts" \
         || fail updater "$pk ships $P's updater but no LaunchAgent labelled $want_label -- nothing would run its daily check" "$pk"
-      grep -q "^appcast $P\.xml " "$facts" \
-        || fail feed "$pk ships $P's updater, but the dist carries no $P.xml -- /latest/download/$P.xml would 404 for every installed $P" "$pk"
+      if ! grep -q "^appcast $P\.xml " "$facts";then
+        if [ -n "$before_request" ] && awk -F '\t' -v path="$P.xml" '$1=="feed" && $2==path {found=1} END{exit !found}' "$tmp/deferred-feeds";then
+          printf 'conformance: feed: before-sign deferred production of %s\n' "$P.xml"
+        else
+          fail feed "$pk ships $P's updater, but the dist carries no $P.xml -- /latest/download/$P.xml would 404 for every installed $P" "$pk"
+        fi
+      fi
       want_ma="$want_feed"
     else
       want_ma=none
@@ -714,5 +744,8 @@ while read -r kind file script; do
   status=1
 done < "$facts"
 
-[ "$status" -eq 0 ] && echo "conformance: ok — $expected"
+if [ "$status" -eq 0 ];then
+ if [ -n "$before_request" ];then echo "conformance: before-sign ok — $expected; deferred assets still require final conformance"
+ else echo "conformance: ok — $expected";fi
+fi
 exit "$status"
