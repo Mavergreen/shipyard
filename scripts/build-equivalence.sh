@@ -4,6 +4,7 @@
 #          build-equivalence.sh [--repo DIR] --pairs FRAME
 #          FRAME: shipyard-equivalence-inputs/v1, pair ID CODEC_A CODEC_B rows and end count.
 #          Batch usage is aggregated before unused deviations fail; output paths carry ID/.
+#          --observations NEW_FILE additionally records every completed pair; requires --pairs.
 #          Compares two builds of one product. A and B are each a flat .pkg (expanded with the pinned
 #          stevedore, every component's payload unpacked at its install location, relative to /, and its
 #          scripts, when it has any, under .pkg/<component identifier>/scripts/) or a directory holding a
@@ -65,9 +66,10 @@ be_magic() {
   case "$(shipyard_mach_kind "$1")" in other) echo other ;; *) echo macho ;; esac
 }
 
-repo=.;pairs=
+repo=.;pairs=;observations=;pending=
 while [ $# -gt 0 ]; do
   case "$1" in
+    --observations) [ $# -ge 2 ] && [ -z "$observations" ] || die "--observations needs one new file";observations=$2;shift 2;;
     --pairs) [ $# -ge 2 ] && [ -z "$pairs" ] || die "--pairs needs one input frame";pairs=$2;shift 2;;
     --repo) [ $# -ge 2 ] || die "--repo needs a directory"; repo="$2"; shift 2 ;;
     --) shift; break ;;
@@ -75,6 +77,7 @@ while [ $# -gt 0 ]; do
     *) break ;;
   esac
 done
+[ -z "$observations" ] || [ -n "$pairs" ] || die "--observations requires --pairs"
 if [ -n "$pairs" ];then
   [ $# = 0 ] && [ -f "$pairs" ] && [ ! -L "$pairs" ] || die '--pairs is exclusive with positional inputs and needs a regular frame'
 else
@@ -86,7 +89,14 @@ fi
 [ -d "$repo" ] || die "--repo $repo is not a directory"
 work="$(mktemp -d "${TMPDIR:-/tmp}/build-equivalence.XXXXXX")"
 base_work=$work
-trap 'rm -rf "$base_work"' EXIT
+trap 'rc=$?;rm -rf "$base_work";[ -z "$pending" ] || rm -f "$pending";exit "$rc"' EXIT
+: > "$base_work/observed"
+if [ -n "$observations" ];then
+  case "$observations" in /*);;*)observations=$PWD/$observations;;esac
+  observation_parent=$(CDPATH='' cd "$(dirname "$observations")" && pwd -P) || die 'observations parent is unavailable'
+  observations=$observation_parent/$(basename "$observations")
+  [ ! -e "$observations" ] && [ ! -L "$observations" ] || die 'observations output already exists'
+fi
 if [ -n "$pairs" ];then
   LC_ALL=C tr -d '\000' < "$pairs" > "$base_work/pairs-input" || die 'cannot read pair frame'
   cmp -s "$pairs" "$base_work/pairs-input" || die 'pair frame contains NUL or changed'
@@ -105,6 +115,10 @@ if [ -n "$pairs" ];then
     case "$pair_b" in /*);;*)pair_b=$PWD/$pair_b;;esac
     for input in "$pair_a" "$pair_b";do
       [ -d "$input" ] || [ -f "$input" ] || die "$input is neither a directory nor a .pkg"
+      if [ -n "$observations" ] && [ -d "$input" ];then
+        input_physical=$(CDPATH='' cd "$input" && pwd -P) || die 'input directory is unavailable'
+        case "$observations/" in "$input_physical/"*)die 'observations must be outside comparison inputs';;esac
+      fi
     done
     printf '%s\t%s\t%s\n' "$pair_id" "$pair_a" "$pair_b" >> "$base_work/pairs"
   done < "$base_work/encoded-pairs"
@@ -193,6 +207,7 @@ printf '%s\n' "$_entries" | awk '$1 == "build-equivalence" || $1 == "build-equiv
 compare_pair() {
 set +f
 pair_label=$3
+pair_start_diff=$ndiff;pair_start_excused=$nex
 work=$base_work
 if [ -n "$pair_label" ];then work=$base_work/pair-$pair_label;mkdir "$work";fi
 A="$1"; B="$2"
@@ -253,6 +268,9 @@ while IFS="$TAB" read -r n ra ka rb kb ma mb; do
   printf '%s\t%s\t%s\n' "$level" "$display" "$excuser" >> "$base_work/out"
   [ -z "$detail" ] || printf '%s\n' "$detail" >> "$base_work/out"
 done < "$work/union"
+pair_diff=$((ndiff-pair_start_diff));pair_excused=$((nex-pair_start_excused))
+pair_verdict=pass;[ "$pair_diff" = "$pair_excused" ] || pair_verdict=fail
+printf 'observation\t%s\t%s\t%s\t%s\n' "$pair_label" "$pair_verdict" "$pair_diff" "$pair_excused" >> "$base_work/observed"
 }
 
 ndiff=0;nex=0;nunused=0
@@ -262,6 +280,12 @@ if [ -n "$pairs" ];then
   done < "$base_work/pairs"
 else compare_pair "$1" "$2" "";fi
 work=$base_work
+if [ -n "$pairs" ];then
+  awk -F '\t' 'FILENAME==ARGV[1] {expected[$1]=1;n++;next}
+    {if(NF!=5 || $1!="observation" || !($2 in expected) || seen[$2]++ || $4!~/^[0-9]+$/ || $5!~/^[0-9]+$/ || $5+0>$4+0 || $3!=($4==$5 ? "pass" : "fail"))bad=1;observed++}
+    END{for(k in expected)if(!seen[k])bad=1;exit (bad || observed!=n) ? 2 : 0}
+  ' "$base_work/pairs" "$base_work/observed" || die 'not every input pair completed comparison'
+fi
 
 while IFS="$TAB" read -r _en _ek _eg; do
   grep -qx "$_en" "$base_work/used" && continue
@@ -269,6 +293,22 @@ while IFS="$TAB" read -r _en _ek _eg; do
   printf 'unused\t-\t%s\n' "$_eg" >> "$base_work/out"
 done < "$base_work/entries"
 
+status=0;verdict=pass
+if [ "$ndiff" != "$nex" ] || [ "$nunused" != 0 ];then status=1;verdict=fail;fi
+if [ -n "$observations" ];then
+  shasum -a 256 < "$base_work/pairs-input" > "$base_work/input-hash" || die 'cannot hash input frame'
+  read -r input_hash rest < "$base_work/input-hash" || die 'cannot read input digest'
+  [ "${#input_hash}" = 64 ] || die 'invalid input frame digest'
+  case "$input_hash" in *[!a-f0-9]*)die 'invalid input frame digest';;esac
+  observed_count=$(awk 'END{print NR+0}' "$base_work/observed")
+  printf 'schema\tshipyard-equivalence-observations/v1\nidentity\texecution-authority\tnone\nidentity\tinput-frame-sha256\t%s\n' "$input_hash" > "$base_work/report"
+  cat "$base_work/observed" >> "$base_work/report"
+  printf 'summary\t%s\t%s\t%s\t%s\t%s\nend\t%s\n' "$verdict" "$observed_count" "$ndiff" "$nex" "$nunused" "$((observed_count+3))" >> "$base_work/report"
+  pending=$(mktemp "$observations.pending.XXXXXX") || die 'cannot reserve observations output'
+  cp "$base_work/report" "$pending" || die 'cannot prepare observations output'
+  ln "$pending" "$observations" || die 'cannot publish new observations output'
+  rm -f "$pending";pending=
+fi
 cat "$base_work/out"
 echo "build-equivalence: $ndiff differences, $nex excused, $nunused unused" >&2
-[ "$ndiff" -eq "$nex" ] && [ "$nunused" -eq 0 ]
+exit "$status"
