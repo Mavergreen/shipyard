@@ -4,6 +4,7 @@
 #          pkg_read.sh payload PKG COMPONENT_ID DIR [PATTERN...]
 #          pkg_read.sh list PKG COMPONENT_ID
 #          pkg_read.sh plist PKG KEY...
+#          pkg_read.sh manifest PKG NEW_FILE
 #          pkg_read.sh facts PKG
 #          Reads a family .pkg, a product archive or a flat component, the same way on Linux, a modern
 #          Mac and 10.9, with no pkgutil, lsbom or PlistBuddy. Every PKG may instead be a directory that
@@ -20,6 +21,8 @@
 #          plist: the product manifest, the one usr/local/mavergreen/SHORT/mavergreen.plist any
 #          component installs (install-location applied); prints each KEY's scalar value, one per line,
 #          in order. A missing key fails.
+#          manifest: export the uniquely selected regular manifest's exact bytes to NEW_FILE;
+#          refuse an existing output, a linked manifest or missing/ambiguous selection.
 #          facts: sorted lines of `SUBJECT FACT VALUE...`:
 #            distribution host-architectures ARCHS
 #            distribution os-version-min VERSION      (and os-version-max, when declared)
@@ -34,7 +37,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 SELF="$(cd "$(dirname "$0")" && pwd)"
 usage() {
-  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | facts PKG" >&2
+  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | manifest PKG NEW_FILE | facts PKG" >&2
   exit 2
 }
 die() { echo "pkg_read: $*" >&2; exit 1; }
@@ -45,11 +48,12 @@ case "$cmd" in
   payload) [ $# -ge 2 ] || usage ;;
   list) [ $# -eq 1 ] || usage ;;
   plist) [ $# -ge 1 ] || usage ;;
+  manifest) [ $# = 1 ] || usage ;;
   facts) [ $# -eq 0 ] || usage ;;
   *) usage ;;
 esac
 case "$cmd" in
-  payload|list|plist)
+  payload|list|plist|manifest)
     for tool in gzip cpio; do
       command -v "$tool" > /dev/null 2>&1 || { echo "pkg_read: needs $tool to read a Payload; install the $tool package" >&2; exit 2; }
     done ;;
@@ -57,9 +61,22 @@ esac
 [ -e "$PKG" ] || die "no pkg $PKG"
 _tmp="${TMPDIR:-/tmp}"
 T="$(mktemp -d "${_tmp%/}/pkg_read.XXXXXX")" || die "cannot make a temporary directory"
-trap 'rm -rf "$T"' EXIT
+manifest_pending=
+trap 'rc=$?;rm -rf "$T";[ -z "$manifest_pending" ] || rm -f "$manifest_pending";exit "$rc"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+if [ "$cmd" = manifest ];then
+  manifest_out=$1
+  case "$manifest_out" in /*);;*)manifest_out=$PWD/$manifest_out;;esac
+  manifest_parent=$(CDPATH='' cd "$(dirname "$manifest_out")" && pwd -P) || usage
+  manifest_out=$manifest_parent/$(basename "$manifest_out")
+  [ ! -e "$manifest_out" ] && [ ! -L "$manifest_out" ] || usage
+  if [ -d "$PKG" ];then
+    manifest_input=$(CDPATH='' cd "$PKG" && pwd -P) || usage
+    case "$manifest_out/" in "$manifest_input/"*)usage;;esac
+  fi
+fi
 
 stevedore() {
   [ -n "${_sd:-}" ] || _sd="$(sh "$SELF/fetch_stevedore.sh")" || die "no stevedore to read $PKG with"
@@ -157,7 +174,7 @@ case "$cmd" in
     expanded; component "$1"
     list_component "$1"
     ;;
-  plist)
+  plist|manifest)
     expanded
     components > "$T/comps" || die "could not read the PackageInfo files of $PKG"
     : > "$T/hits"
@@ -177,11 +194,18 @@ case "$cmd" in
     case "$C" in /*) : ;; *) C="$(pwd)/$C" ;; esac
     mkdir "$T/m"
     ( cd "$T/m" && cpio_from "$id" -id --quiet "$member" ) || exit 1
-    [ -f "$T/m/$member" ] || die "could not unpack $member from $id in $PKG"
+    [ -f "$T/m/$member" ] && [ ! -L "$T/m/$member" ] || die "could not unpack a regular manifest $member from $id in $PKG"
+    if [ "$cmd" = manifest ];then
+      manifest_pending=$(mktemp "$manifest_out.pending.XXXXXX") || usage
+      cp "$T/m/$member" "$manifest_pending" || die 'could not capture manifest bytes'
+      ln "$manifest_pending" "$manifest_out" || usage
+      rm -f "$manifest_pending";manifest_pending=
+    else
     for k in "$@"; do
       v="$(stevedore plist get "$T/m/$member" "$k" 2>/dev/null)" || die "the manifest $member in $PKG has no scalar $k"
       printf '%s\n' "$v"
     done
+    fi
     ;;
   facts)
     expanded
