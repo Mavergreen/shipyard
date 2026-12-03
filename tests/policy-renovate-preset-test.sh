@@ -1,0 +1,73 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy/explain/renovate-shared-preset.md -- canonical config metadata is parsed by the shared native JSON reader, never inferred from source tokens or nested values.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+. "$here/tests/lib/policy_fixture.sh"
+w=$(mktemp -d "${TMPDIR:-/tmp}/renovate-preset.XXXXXX");trap 'rm -rf "$w"' EXIT
+policy_fixture "$w/product";r=$w/product
+mkdir -p "$r/.github"
+run() {
+ want=$1;shift;rc=0
+ sh "$here/scripts/policy-check.sh" --root "$r" --format records "$@" > "$w/report" 2> "$w/error" || rc=$?
+ [ "$rc" = "$want" ] || { echo "FAIL: renovate-preset exit $rc, want $want";cat "$w/report" "$w/error";exit 1; }
+}
+verdict() {
+ awk -F '\t' -v want="$1" -v path="${2:-.github/renovate.json}" '$1=="result" && $2=="renovate-shared-preset" && $4==path {n++;actual=$3} END{exit n!=1 || actual!=want}' "$w/report" || { echo "FAIL: renovate-preset expected $1";cat "$w/report";exit 1; }
+}
+printf '{}\n' > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
+run 1;verdict fail
+valid='{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}'
+for content in "$valid" '{"ext\u0065nds":["github>Mavergreen/\u0073hipyard","config:recommended"],"$schema":"https://docs.renovatebot.com/renovate-schema.json","customManagers":[],"packageRules":[{"automerge":false,"description":"separate scoped rule obligation"}]}';do
+ printf '%s\n' "$content" > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
+ run 0;verdict pass
+done
+for content in '{"$schema":"wrong","extends":["github>Mavergreen/shipyard"]}' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":"github>Mavergreen/shipyard"}' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":[{"name":"github>Mavergreen/shipyard"}]}' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","nested":{"extends":["github>Mavergreen/shipyard"]}}' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard-similar"]}' '[]';do
+ printf '%s\n' "$content" > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
+ run 1;verdict fail
+done
+for content in '{"extends":[],"extends":["github>Mavergreen/shipyard"]}' '{';do
+ printf '%s\n' "$content" > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
+ run 2;verdict blocked
+done
+printf '%s\n' "$valid" > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --write-export "$w/export"
+run 0 --export-manifest "$w/export";verdict pass
+git -C "$r" rm -q --cached .github/renovate.json
+printf '{}\n' > "$r/.github/renovate.json"
+run 0;verdict not-applicable .
+printf '%s\n' "$valid" > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/bound-snapshot"
+cp -R "$here/scripts" "$w/fault-scripts"
+mv "$w/fault-scripts/policy/structured/read.sh" "$w/fault-scripts/policy/structured/read-native.sh"
+cat > "$w/fault-scripts/policy/structured/read.sh" <<'READER'
+#!/bin/sh
+set -eu
+self=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+sh "$self/read-native.sh" "$@"
+sed '$d' "$4" > "$4.cut"
+mv "$4.cut" "$4"
+READER
+sh "$w/fault-scripts/policy/rules/renovate.sh" renovate-shared-preset --root "$r" --snapshot "$w/bound-snapshot" --kind product > "$w/report" 2> "$w/fault-error"
+verdict blocked
+printf '%s\n' "$valid" > "$w/fault-scripts/policy/structured/substitute.json"
+cat > "$w/fault-scripts/policy/structured/read.sh" <<'READER'
+#!/bin/sh
+set -eu
+self=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+sh "$self/read-native.sh" read-json "$self/substitute.json" --out "$4"
+READER
+printf '{}\n' > "$r/.github/renovate.json"
+rm "$w/bound-snapshot"
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/bound-snapshot"
+sh "$w/fault-scripts/policy/rules/renovate.sh" renovate-shared-preset --root "$r" --snapshot "$w/bound-snapshot" --kind product > "$w/report" 2> "$w/fault-error"
+verdict blocked
+rm "$w/fault-scripts/policy/structured/read.sh"
+sh "$w/fault-scripts/policy/rules/renovate.sh" renovate-shared-preset --root "$r" --snapshot "$w/bound-snapshot" --kind product > "$w/report" 2> "$w/fault-error"
+verdict blocked
+printf '%s\n' "$valid" > "$r/.github/renovate.json"
+sh "$here/scripts/policy/rules/renovate.sh" renovate-shared-preset --root "$r" --snapshot "$w/bound-snapshot" --kind product > "$w/report" 2> "$w/stale-error"
+verdict blocked
+mv "$r/.github/renovate.json" "$w/outside-config";ln -s "$w/outside-config" "$r/.github/renovate.json"
+run 2;verdict blocked
+printf 'PASS: policy-renovate-preset\n'

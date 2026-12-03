@@ -3,7 +3,7 @@
 # spec: tests/policy-renovate-path-test.sh -- shared legacy config-location policy accounts for every tracked filename, with frozen declaration evidence and no candidate-code execution.
 set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-[ "${1-}" = renovate-path ] || exit 2
+case "${1-}" in renovate-path|renovate-shared-preset);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=
 while [ $# -gt 0 ];do
@@ -19,13 +19,14 @@ trap 'rc=$?;rm -rf "$w";if [ "$rc" = 0 ] && [ "$finished" != 1 ];then exit 2;fi;
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
 result() { printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$(field "$2")" "$(field "$3")" "$(field "$4")" >> "$w/rows"; }
 complete() { printf 'schema\tshipyard-policy/v1\n';cat "$w/rows";printf 'end\t%s\n' "$(awk 'END{print NR}' "$w/rows")";finished=1; }
-awk -F '\t' '
+awk -F '\t' -v id="$id" '
  BEGIN{split("renovate.json renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5 .github/renovate.json .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5",paths," ");for(i in paths)config[paths[i]]=1}
- $1=="subject" && $7=="tracked" && ($2 in config) {print $2 "\t" $3}
+ $1=="subject" && $7=="tracked" && ($2 in config) && (id=="renovate-path" || $2==".github/renovate.json") {print $2 "\t" $3}
 ' "$snapshot" > "$w/subjects"
 if [ ! -s "$w/subjects" ];then
- result not-applicable . 'no tracked Renovate config filenames in this source snapshot' '-';complete;exit 0
+ result not-applicable . 'no tracked config subjects for this contract in the source snapshot' '-';complete;exit 0
 fi
+if [ "$id" = renovate-path ];then
 mkdir "$w/declarations"
 : > "$w/deviations"
 if [ -e "$root/INGREDIENTS.md" ] || [ -L "$root/INGREDIENTS.md" ];then
@@ -55,6 +56,47 @@ while IFS="$tab" read -r path type;do
   fi
  fi
 done < "$w/subjects"
+else
+ model_bound() {
+  shasum -a 256 < "$w/config" > "$w/config-hash" || return 2
+  read -r expected_hash rest < "$w/config-hash" || return 2
+  expected_source=$(field "$w/config") || return 2
+  awk -F '\t' -v digest="$expected_hash" -v source="$expected_source" '
+   $1=="identity" {
+    n++
+    if($2=="source-file") {files++;if($3!=source)bad=1}
+    else if($2=="source-sha256") {hashes++;if($3!=digest)bad=1}
+    else if($2=="format") {formats++;if($3!="json")bad=1}
+    else bad=1
+   }
+   END{exit bad || n!=3 || files!=1 || hashes!=1 || formats!=1}
+  ' "$w/model"
+ }
+ path=.github/renovate.json
+ type=$(awk -F '\t' '$1=="subject" && $2==".github/renovate.json" {print $3}' "$snapshot")
+ if [ "$type" != file ] || ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$path" "$w/config";then
+  result blocked "$path" 'config is not unchanged regular tracked source' 'restore the source-bound canonical config'
+ elif ! sh "$SELF/structured/read.sh" read-json "$w/config" --out "$w/model" > "$w/reader-output" 2> "$w/reader-error";then
+  result blocked "$path" "strict native JSON reader cannot complete: $(cat "$w/reader-error")" 'restore the reader dependencies and valid JSON with unique keys'
+ elif ! LC_ALL=C awk -f "$SELF/structured/validate.awk" "$w/model" > "$w/model-validation" 2>&1;then
+  result blocked "$path" 'native JSON reader returned an incomplete or invalid structured model' 'restore the complete shared reader and model validator'
+ elif ! model_bound;then
+  result blocked "$path" 'native JSON model belongs to different source bytes, path, or format' 'parse the exact frozen canonical config through the shared native reader'
+ elif awk -F '\t' '
+  $1=="map" && $2=="$" {root++}
+  $1=="scalar" && $2=="$/$schema" && $3=="string" && $4=="https://docs.renovatebot.com/renovate-schema.json" {schema++}
+  $1=="list" && $2=="$/extends" {extends++}
+  index($2,"$/extends/")==1 {
+   if($1!="scalar" || $3!="string" || $2!~/^[$]\/extends\/[0-9]+$/)bad=1
+   if($1=="scalar" && $3=="string" && $4=="github>Mavergreen/shipyard")preset++
+  }
+  END{exit root!=1 || schema!=1 || extends!=1 || !preset || bad}
+ ' "$w/model";then
+  result pass "$path" 'canonical schema and top-level shared preset metadata are valid' '-'
+ else
+  result fail "$path" 'canonical config lacks valid shared schema or extends metadata' 'set $schema to https://docs.renovatebot.com/renovate-schema.json and include github>Mavergreen/shipyard in the top-level extends string array'
+ fi
+fi
 mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$snapshot")
 case "$mode" in
  git)sh "$SELF/snapshot.sh" --root "$root" --out "$w/current";;
