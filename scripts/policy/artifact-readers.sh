@@ -60,7 +60,13 @@ for reader_role in STEVEDORE NM LIPO OTOOL AR STRINGS PYTHON3;do
  printf '\n' >> "$w/environment"
  reader_count=$((reader_count+1))
 done
-printf 'end\t%s\n' "$((reader_count+1))" >> "$w/profile"
+# Invocation aliases can change argv[0] behavior even when their target bytes match.
+shasum -a 256 < "$w/environment" > "$w/environment.hash" || exit 2
+read -r environment_digest rest < "$w/environment.hash" || exit 2
+[ "${#environment_digest}" = 64 ] || exit 2
+case "$environment_digest" in *[!a-f0-9]*)exit 2;;esac
+printf 'identity\tinvocations-sha256\t%s\n' "$environment_digest" >> "$w/profile"
+printf 'end\t%s\n' "$((reader_count+2))" >> "$w/profile"
 mkdir -m 700 "$out"
 cp "$w/profile" "$out/profile.tsv"
 cp "$w/environment" "$out/environment.tsv"

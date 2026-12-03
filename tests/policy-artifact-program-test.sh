@@ -15,6 +15,11 @@ printf '#include <stdio.h>\nint main(void){FILE *f=fopen("%s/target-ran","w");if
 cl=$(sh "$here/scripts/fetch_clang22.sh" "$here/components/clang22")
 sdk=$(sh "$here/scripts/fetch_sdk.sh")
 NM=$cl/bin/llvm-nm;LIPO=$cl/bin/llvm-lipo;OTOOL=$cl/bin/llvm-otool;STRINGS=$cl/bin/llvm-strings
+printf '#!/bin/sh\ncase "$0" in */nm-ok)exec "%s" "$@";;*)exit 1;;esac\n' "$NM" > "$w/nm-wrapper"
+chmod 755 "$w/nm-wrapper"
+ln -s "$w/nm-wrapper" "$w/nm-ok"
+ln -s "$w/nm-wrapper" "$w/nm-broken"
+NM=$w/nm-ok
 export NM LIPO OTOOL STRINGS
 for floor in 10.9 10.10;do
  expected=0;[ "$floor" = 10.9 ] || expected=1
@@ -27,6 +32,18 @@ for floor in 10.9 10.10;do
  rc=0
  sh "$here/scripts/policy/artifact-observation.sh" verify --root "$r" --plan "$w/$floor.plan" --dist "$w/dist" --evidence "$w/$floor.evidence" --out "$w/$floor.report" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: raw program verification returned $rc expected $expected";cat "$w/error";exit 1; }
+ if [ "$floor" = 10.9 ];then
+  # Both aliases have the same actual program bytes, but argv[0] changes its
+  # behavior: one delegates to genuine LLVM nm, the other cannot measure.
+  NM=$w/nm-broken;export NM
+  rc=0
+  sh "$here/scripts/policy/artifact-observation.sh" produce --root "$r" --plan "$w/$floor.plan" --dist "$w/dist" --evidence "$w/changed-invocation.evidence" > "$w/out" 2> "$w/error" || rc=$?
+  [ "$rc" = 2 ] || { echo 'FAIL: broken reader invocation unexpectedly measured program';exit 1; }
+  rc=0
+  sh "$here/scripts/policy/artifact-observation.sh" verify --root "$r" --plan "$w/$floor.plan" --dist "$w/dist" --evidence "$w/$floor.evidence" --out "$w/changed-invocation.report" > "$w/out" 2> "$w/error" || rc=$?
+  [ "$rc" = 2 ] && [ ! -e "$w/changed-invocation.report" ] || { echo "FAIL: changed reader invocation accepted old proof ($rc)";exit 1; }
+  NM=$w/nm-ok;export NM
+ fi
 done
 printf 'changed\n' >> "$w/dist/widget-1.2-mavericks.1"
 rc=0
