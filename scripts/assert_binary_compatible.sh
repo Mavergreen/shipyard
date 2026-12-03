@@ -1,6 +1,9 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: assert_binary_compatible.sh <binary>...
+#          assert_binary_compatible.sh --observations NEW_FILE BINARY
+#          The optional single-artifact measurement records completion and actual deviation use;
+#          it preserves stdout and exits 0/1 for completed checks, 2 for output misuse, 4 if unmeasurable.
 #          10.9 userland compat guard for one or more shipped Mach-O binaries. Per binary:
 #          (1) no post-10.9 UNDEFINED import, (2) no post-10.9 ObjC selector sent, (3) the arches
 #          present are exactly MAVERICKS_ALLOW_ARCHS, (4) every slice records its arch's
@@ -95,6 +98,17 @@
 #           an assertion that the runtime guards the call with a NULL-check.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
+compat_observations=;compat_pending=
+if [ "${1-}" = --observations ];then
+ [ $# = 3 ] || { echo 'compat guard: --observations needs a new file and exactly one binary' >&2;exit 2; }
+ compat_observations=$2;shift 2
+ [ ! -e "$compat_observations" ] && [ ! -L "$compat_observations" ] || exit 2
+ case "$compat_observations" in /*);;*)compat_observations=$PWD/$compat_observations;;esac
+ compat_parent=$(CDPATH='' cd "$(dirname "$compat_observations")" && pwd -P) || exit 2
+ compat_observations=$compat_parent/$(basename "$compat_observations")
+ compat_root=$(CDPATH='' cd "${MAVERGREEN_OBJC_ROOT:-$(dirname "$1")}" && pwd -P) || exit 2
+ case "$compat_observations/" in "$compat_root/"*)echo 'compat guard: observations must be outside the shipped root' >&2;exit 2;;esac
+fi
 . "$SELF/sdk-pins.sh"
 . "$SELF/deviation-reason.sh"
 . "$SELF/lib/mach-nm.sh"
@@ -171,7 +185,10 @@ case "${MAVERGREEN_OBJC_ROOT_KIND:-tree}" in
   *) shipyard_misuse "MAVERGREEN_OBJC_ROOT_KIND is tree or volume, not '$MAVERGREEN_OBJC_ROOT_KIND'" ;;
 esac
 _tmp="${TMPDIR:-/tmp}"
-work="$(mktemp -d "${_tmp%/}/compat-guard.XXXXXX")"; trap 'rm -rf "$work"' EXIT
+work="$(mktemp -d "${_tmp%/}/compat-guard.XXXXXX")"
+trap 'compat_exit=$?;rm -rf "$work";[ -z "$compat_pending" ] || rm -f "$compat_pending";exit "$compat_exit"' EXIT
+compat_completed=0
+: > "$work/compat-events"
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the guard
 #       honours the same sdk-pin:<glob> exemptions as the package-time rule, parsed by the same
@@ -277,16 +294,55 @@ shipyard_objc_exceptions() {  # $1 binary
   done < "$work/objc-api"
 }
 
+# spec: tests/policy-compatibility-observations-test.sh -- completion is acknowledged inside actual checks, including explicit exemptions and non-x86 subjects.
+compat_record_complete() {
+ [ -z "$compat_observations" ] || compat_completed=$((compat_completed+1))
+ return 0
+}
+# spec: tests/policy-compatibility-batch-test.sh -- record only an actual SDK excusing event, using the existing matcher for the first applicable declaration.
+compat_record_sdk() {
+ [ -n "$compat_observations" ] || return 0
+ compat_index=0
+ while IFS= read -r compat_fact;do
+  compat_index=$((compat_index+1));printf '%s\n' "$compat_fact" > "$work/compat-one"
+  compat_reason=$(shipyard_deviation_reason "$work/compat-one" sdk-pin "$1")
+  [ -n "$compat_reason" ] || continue
+  printf 'event\tsdk-pin\t%s\n' "$compat_index" >> "$work/compat-events"
+  return 0
+ done < "$work/devs"
+ shipyard_die 'actual SDK exception has no matching source declaration'
+}
+# spec: scripts/objc-compat.sh -- applied findings come from the real strict analyzer; source reasons and scope still use the existing native matcher.
+compat_record_objc() {
+ [ -n "$compat_observations" ] || return 0
+ compat_objc_root=$(CDPATH='' cd "${MAVERGREEN_OBJC_ROOT:-$(dirname "$1")}" && pwd -P) || shipyard_die 'no shipped Objective-C root'
+ compat_objc_binary=$(CDPATH='' cd "$(dirname "$1")" && pwd -P)/$(basename "$1")
+ case "$compat_objc_binary" in "$compat_objc_root"/*)compat_objc_relative=${compat_objc_binary#"$compat_objc_root"/};;*)shipyard_die 'applied Objective-C finding is outside its shipped root';;esac
+ compat_index=0
+ while IFS= read -r compat_fact;do
+  compat_index=$((compat_index+1));printf '%s\n' "$compat_fact" > "$work/compat-one"
+  compat_reason=$(shipyard_deviation_reasons "$work/compat-one" objc-api "$compat_objc_relative")
+  [ -n "$compat_reason" ] || continue
+  compat_reference=${compat_reason%% *}
+  [ "${compat_reference##*#}" = "$2" ] || continue
+  printf 'event\tobjc-api\t%s\n' "$compat_index" >> "$work/compat-events"
+ done < "$work/devs"
+}
 fail=0; checked=0; excused=0; measured=0
 for b in "$@"; do
   [ -f "$b" ] || { echo "compat guard: MISSING $b" >&2; fail=1; continue; }
   checked=$((checked+1))
-  if shipyard_sdk_exempt_sha256 "$(shasum -a 256 "$b" | awk '{print $1}')"; then
-    echo "compat guard: $b is a pinned third-party binary (exempt by content)"; continue
+  compat_artifact_digest=$(shasum -a 256 "$b" | awk '{print $1}')
+  if [ -n "$compat_observations" ];then
+   [ "${#compat_artifact_digest}" = 64 ] || shipyard_die 'artifact digest is unavailable'
+   case "$compat_artifact_digest" in *[!a-f0-9]*)shipyard_die 'invalid artifact digest';;esac
+  fi
+  if shipyard_sdk_exempt_sha256 "$compat_artifact_digest"; then
+    echo "compat guard: $b is a pinned third-party binary (exempt by content)";compat_record_complete;continue
   fi
   rc=0; slices="$(sh "$SELF/macho-slices.sh" "$b")" || rc=$?
   [ "$rc" -ne 4 ] || shipyard_die "a Mach-O reader ($LIPO or $OTOOL) failed on $b (macho-slices.sh said which, above)"
-  [ "$rc" -eq 0 ] || { echo "compat guard: $b is not a readable Mach-O" >&2; fail=1; continue; }
+  [ "$rc" -eq 0 ] || { echo "compat guard: $b is not a readable Mach-O" >&2; fail=1;compat_record_complete;continue; }
 
   archs="$(printf '%s\n' "$slices" | awk '{print $1}' | sort -u | xargs)"
   [ "$archs" = "$ALLOW_ARCHS" ] || { echo "compat guard: $b arches '$archs' != '$ALLOW_ARCHS'" >&2; fail=1; }
@@ -300,7 +356,7 @@ EOF
   if [ -n "$sdk_bad" ]; then
     excuse="$(shipyard_deviation_reason "$work/devs" sdk-pin "$b")"
     if [ -n "$excuse" ]; then
-      echo "compat guard: $b is excused from sdk-pin: $excuse"; excused=$((excused+1))
+      echo "compat guard: $b is excused from sdk-pin: $excuse"; excused=$((excused+1));compat_record_sdk "$b"
     else
       printf '%s' "$sdk_bad" >&2; fail=1
     fi
@@ -308,7 +364,7 @@ EOF
 
   # platform: the post-10.9 import and selector checks concern what runs ON 10.9, which is only ever the
   #           x86_64 slice; thinned first, because nm -m and strings read every slice of a fat file.
-  case " $archs " in *" x86_64 "*) ;; *) continue ;; esac
+  case " $archs " in *" x86_64 "*) ;; *)compat_record_complete;continue;;esac
   x="$b"
   if [ "$archs" != x86_64 ]; then
     x="$work/x86_64.$checked"
@@ -337,6 +393,8 @@ EOF
     # spec: scripts/assert_binary_compatible.sh header -- every applied (or unused) objc-api deviation is said.
     case "$objc_rc" in 0|1)
       grep '^objc-compat: deviation: ' "$work/objc.err" | while IFS= read -r _l; do
+        case "$_l" in 'objc-compat: deviation: '*' applies to '*)
+          compat_applied=${_l#'objc-compat: deviation: '};compat_record_objc "$b" "${compat_applied%% *}";;esac
         echo "compat guard: $b: objc-api deviation ${_l#objc-compat: deviation: }"
       done ;;
     esac
@@ -370,6 +428,7 @@ EOF
         || { echo "compat guard: required symbol '$_req' not DEFINED in $b" >&2; fail=1; }
     done
   fi
+  compat_record_complete
 done
 [ "$checked" -gt 0 ] || shipyard_die "no binaries checked"
 if [ "$fail" = 0 ]; then
@@ -380,6 +439,24 @@ if [ "$fail" = 0 ]; then
   else
     echo "compat guard: $checked binaries clean ($ALLOW_ARCHS, $pinned, no post-10.9 imports)"
   fi
-else
-  exit 1
 fi
+if [ -n "$compat_observations" ];then
+ [ "$compat_completed" = 1 ] || shipyard_die 'artifact measurement did not complete'
+ shasum -a 256 < "$b" > "$work/compat-after" || shipyard_die 'cannot revalidate artifact bytes'
+ read -r compat_after_digest compat_rest < "$work/compat-after" || shipyard_die 'cannot read artifact digest'
+ [ "$compat_after_digest" = "$compat_artifact_digest" ] || shipyard_die 'artifact changed during measurement'
+ shasum -a 256 < "$work/devs" > "$work/compat-declarations" || shipyard_die 'cannot bind source declarations'
+ read -r compat_declarations_digest compat_rest < "$work/compat-declarations" || shipyard_die 'cannot read declaration digest'
+ compat_mode=selectors;[ -z "$OBJC_STRICT" ] || compat_mode=strict
+ compat_verdict=pass;[ "$fail" = 0 ] || compat_verdict=fail
+ printf 'schema\tshipyard-compatibility-measurement/v1\nidentity\texecution-authority\tnone\nidentity\tartifact-sha256\t%s\nidentity\tdeclarations-sha256\t%s\nidentity\tobjc-mode\t%s\n' "$compat_artifact_digest" "$compat_declarations_digest" "$compat_mode" > "$work/compat-report"
+ LC_ALL=C sort -u "$work/compat-events" > "$work/compat-sorted" || shipyard_die 'cannot account for exception use'
+ cat "$work/compat-sorted" >> "$work/compat-report"
+ printf 'observation\tartifact\t%s\t%s\t%s\t%s\n' "$compat_verdict" "$checked" "$excused" "$measured" >> "$work/compat-report"
+ printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$work/compat-report")" >> "$work/compat-report"
+ compat_pending=$(mktemp "$compat_observations.pending.XXXXXX") || exit 2
+ cp "$work/compat-report" "$compat_pending" || exit 2
+ ln "$compat_pending" "$compat_observations" || exit 2
+ rm "$compat_pending";compat_pending=
+fi
+exit "$fail"
