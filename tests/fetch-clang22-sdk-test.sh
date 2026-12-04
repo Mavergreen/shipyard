@@ -53,6 +53,13 @@ out="$(MAVERGREEN_CLANG22_CACHE="$w/c1" CLANG22_HOST=linux sh "$H" "$w/pin")" ||
 [ "$(cat "$w/setup-sdk.log")" = "$SDK" ] || fail "the toolchain's own bin/setup-sdk must wire the SDK fetch_sdk.sh prints, got: $(cat "$w/setup-sdk.log")"
 MAVERGREEN_CLANG22_CACHE="$w/c1" CLANG22_HOST=linux sh "$H" "$w/pin" > /dev/null || fail "a second fetch must succeed"
 [ "$(wc -l < "$w/setup-sdk.log" | tr -d ' ')" = 1 ] || fail "a prefix already holding its SDK must not run setup-sdk again"
+ln -s "$SDK" "$out/SDKs/unlisted.sdk"
+if MAVERGREEN_CLANG22_CACHE="$w/c1" CLANG22_HOST=linux sh "$H" "$w/pin" > "$w/unlisted.out" 2> "$w/unlisted.err"; then
+  fail "an SDK link without a declared compiler pin must fail the cache check"
+fi
+[ ! -s "$w/unlisted.out" ] && grep -q 'unlisted cached entry: SDKs/unlisted.sdk' "$w/unlisted.err" \
+  || fail "the rejected SDK link must be named"
+rm "$out/SDKs/unlisted.sdk"
 rm -rf "$w/sdkcache"
 out="$(MAVERICKS_SDK_CACHE="$w/sdkcache2" MAVERGREEN_CLANG22_CACHE="$w/c1" CLANG22_HOST=linux sh "$H" "$w/pin")" || fail "a fetch after the SDK cache was swept must succeed"
 [ "$out" = "$w/c1/$V/linux" ] || fail "stdout must be only the prefix after setup-sdk printed, got: $out"

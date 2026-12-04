@@ -33,8 +33,10 @@ def tree_paths(root):
             yield Path(here) / name
 
 
-def identity(root):
+def identity(root, sdk_links=()):
     h = hashlib.sha256()
+    if sdk_links:
+        h.update(('clang-sdk-links\0' + '\0'.join(sdk_links) + '\n').encode())
     info = root.stat()
     h.update(f'{info.st_mode}\0{info.st_dev}\0{info.st_ino}\n'.encode())
     newest = 0
@@ -50,12 +52,12 @@ def identity(root):
     return h.hexdigest(), newest
 
 
-def trusted(root, digest):
+def trusted(root, digest, sdk_links=()):
     stamp = root / TRUST
     if root.is_symlink() or not root.is_dir() or not stamp.is_file() or stamp.is_symlink():
         return False
     try:
-        return stamp.read_text() == f'{digest}\n{identity(root)[0]}\n'
+        return stamp.read_text() == f'{digest}\n{identity(root, sdk_links)[0]}\n'
     except OSError:
         return False
 
@@ -116,7 +118,7 @@ def check_links(root, entries):
                 raise ValueError(f'symlink escapes product: {rel}')
 
 
-def compare(archive, root, entries):
+def compare(archive, root, entries, sdk_links):
     allowed = {PurePosixPath(STAMP), PurePosixPath(TRUST)}
     for rel, _ in entries:
         allowed.add(rel)
@@ -146,11 +148,17 @@ def compare(archive, root, entries):
     check_links(root, entries)
     for path in tree_paths(root):
         relative = path.relative_to(root)
-        if relative not in allowed:
-            raise ValueError(f'unlisted cached entry: {relative}')
+        if relative in allowed:
+            continue
+        if sdk_links:
+            if relative == Path('SDKs') and path.is_dir() and not path.is_symlink():
+                continue
+            if relative.parent == Path('SDKs') and path.name in sdk_links and path.is_symlink():
+                continue
+        raise ValueError(f'unlisted cached entry: {relative}')
 
 
-def install(archive_path, short, digest, destination):
+def install(archive_path, short, digest, destination, sdk_links=()):
     if destination.is_symlink():
         raise ValueError('destination must not be a symlink')
     destination = Path(os.path.realpath(destination.parent)) / destination.name
@@ -158,9 +166,9 @@ def install(archive_path, short, digest, destination):
         entries = members(archive, short)
         stamp = destination / STAMP
         if stamp.is_file() and not stamp.is_symlink() and stamp.read_text() == digest + '\n':
-            before, _ = identity(destination)
-            compare(archive, destination, entries)
-            after, newest = identity(destination)
+            before, _ = identity(destination, sdk_links)
+            compare(archive, destination, entries, sdk_links)
+            after, newest = identity(destination, sdk_links)
             if before != after:
                 raise ValueError('cached tree changed during verification')
             trust(destination, digest, after, newest)
@@ -180,9 +188,9 @@ def install(archive_path, short, digest, destination):
                 if m.issym():
                     (root/str(rel)).symlink_to(m.linkname)
             check_links(root, entries)
-            compare(archive, root, entries)
+            compare(archive, root, entries, ())
             (root/STAMP).write_text(digest+'\n')
-            trust(root, digest, *identity(root))
+            trust(root, digest, *identity(root, sdk_links))
             old = Path(scratch)/'old'
             if destination.exists():
                 destination.rename(old)
@@ -196,7 +204,7 @@ def install(archive_path, short, digest, destination):
 if __name__ == '__main__':
     try:
         if sys.argv[1] == '--trusted':
-            sys.exit(0 if trusted(Path(sys.argv[3]), sys.argv[2]) else 1)
-        install(Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]))
+            sys.exit(0 if trusted(Path(sys.argv[3]), sys.argv[2], sys.argv[4:]) else 1)
+        install(Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]), sys.argv[5:])
     except (OSError, ValueError, RuntimeError, tarfile.TarError) as error:
         sys.exit(f'product-tar: {error}')
