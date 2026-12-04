@@ -29,8 +29,15 @@ list="$(mktemp "${_tmp%/}/host-tools-list.XXXXXX")"
 hits="$(mktemp "${_tmp%/}/host-tools-hits.XXXXXX")"
 undeclared="$(mktemp "${_tmp%/}/host-tools-undeclared.XXXXXX")"
 trap 'rm -f "$list" "$hits" "$undeclared"' EXIT
-git ls-files -s > "$list" 2>/dev/null \
-  || { echo "check-host-tools: git ls-files failed in $(pwd) -- refusing to report clean having examined nothing" >&2; exit 2; }
+root="$(git rev-parse --show-toplevel 2>/dev/null)" ||
+  { echo 'check-host-tools: cannot determine the Git checkout root' >&2; exit 2; }
+CDPATH= cd -- "$root"
+git -c core.quotePath=false ls-files -s > "$list" 2>/dev/null \
+  || { echo "check-host-tools: git ls-files failed in $root -- refusing to report clean having examined nothing" >&2; exit 2; }
+if ! LC_ALL=C awk -F '\t' 'NF != 2 || $2 ~ /^"/ {bad=1} END {exit bad}' "$list"; then
+  echo 'check-host-tools: cannot inspect a quoted tracked path in the host declaration inventory' >&2
+  exit 2
+fi
 sh "$SELF/lib/vendored.sh" . < "$list" > "$hits" \
   || { echo "check-host-tools: cannot tell which tracked files are vendored -- refusing to skip any" >&2; exit 2; }
 mv "$hits" "$list"

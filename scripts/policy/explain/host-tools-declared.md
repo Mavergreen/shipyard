@@ -1,8 +1,13 @@
 # host-tools-declared
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the family host declaration gate.
 
-Existing or intended home: `scripts/check-shell-portability.sh`. Tier: operation.
+The gate inventories scripts across the checkout even when invoked in a
+subdirectory. When the repository has adopted host declarations, each applicable
+script must have one valid header and host-agnostic scripts must guard macOS-only
+commands. UTF-8 paths are inspected. File names the line protocol cannot represent
+block the measurement. The fixture covers opt-in, template and vendored
+exclusions, malformed declarations, and guarded commands.
 
 ## Source context
 
@@ -67,5 +72,3 @@ Binding: Finding:  host-tools-declared/skip-accounted: macOS-only header skips o
 >   that skips, whether by exit 77 or a bats `# skip`, **fails**, because "needs a Mac" is already
 >   declared and any other skip means broken. A run that ran no host-agnostic test fails too. It cannot be
 >   combined with a ctest preset.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

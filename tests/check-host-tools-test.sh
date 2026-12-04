@@ -40,6 +40,26 @@ if (cd "$work/none" && sh "$S" --required >/dev/null 2>&1); then echo "FAIL: --r
 
 mk undeclared "scripts/new.sh${T}#!/bin/sh\necho hi\n"
 fails undeclared "D1: an undeclared script in an adopted repo is an error, never assumed host-agnostic"
+mkdir "$work/undeclared/subdir"
+if (cd "$work/undeclared/subdir" && sh "$S" >/dev/null 2>&1); then
+  echo "FAIL: checking from a subdirectory must still cover the whole tracked checkout"
+  exit 1
+fi
+mk unicode
+git -C "$work/unicode" config core.precomposeunicode false
+printf '#!/bin/sh\necho hi\n' > "$work/unicode/scripts/café.sh"
+git -C "$work/unicode" add -A
+fails unicode "a UTF-8 script in an adopted repo is checked"
+
+mk quoted
+tab_path="$work/quoted/scripts/tab${T}name.sh"
+printf '#!/bin/sh\necho hi\n' > "$tab_path"
+git -C "$work/quoted" add -- "$tab_path"
+rc=0
+out="$(cd "$work/quoted" && sh "$S" 2>&1)" || rc=$?
+[ "$rc" -eq 2 ] && printf '%s\n' "$out" | grep -q 'cannot inspect a quoted tracked path' \
+  || { echo "FAIL: unmeasurable tracked names block instead of passing"; exit 1; }
+
 mk late "scripts/late.sh${T}#!/bin/sh\necho hi\n$AGN\n"
 fails late "a declaration below the first line of code is not a header declaration"
 mk twice "scripts/twice.sh${T}#!/bin/sh\n$AGN\n$MAC\necho hi\n"
