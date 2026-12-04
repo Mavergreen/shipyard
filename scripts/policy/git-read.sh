@@ -10,7 +10,7 @@ export GIT_NO_LAZY_FETCH GIT_ALLOW_PROTOCOL GIT_PROTOCOL_FROM_USER GIT_TERMINAL_
 reader=$(command -v git) || exit 2
 case "$reader" in /*);;*)echo 'policy-git: Git must resolve to an absolute trusted tool path' >&2;exit 2;;esac
 root=$1;shift;command=$1;shift
-# spec: tests/policy-git-history-test.sh -- the version authority uses three metadata formats; arbitrary formatting, signature evaluation and writer flags are unavailable.
+# spec: tests/policy-git-history-test.sh -- the version authority uses a fixed set of metadata formats; arbitrary formatting, signature evaluation and writer flags are unavailable.
 version_log_args() {
  [ "${1-}" = -1 ] || return 2;shift
  version_log_first=no;version_log_date=no
@@ -19,7 +19,7 @@ version_log_args() {
  case "${1-}" in
   --format=%h)[ "$version_log_date" = no ] || return 2;;
   --format=%cd)[ "$version_log_date:$version_log_first" = yes:no ] || return 2;;
-  '--format=%cd %h')[ "$version_log_date:$version_log_first" = yes:yes ] || return 2;;
+  '--format=%cd %h'|'--format=%cd %h %H %P')[ "$version_log_date:$version_log_first" = yes:yes ] || return 2;;
   *)return 2;;
  esac
  shift
@@ -55,6 +55,14 @@ case "$command" in
  version-log)
   version_log_args "$@" || exit 2
   command=log;set -- --no-show-signature --no-notes --no-ext-diff --no-textconv --no-patch "$@";;
+ version-patch)
+  [ "$#" = 3 ] || exit 2
+  for revision in "$1" "$2";do
+   case "${#revision}" in 40|64);;*)exit 2;;esac
+   case "$revision" in *[!0-9a-f]*)exit 2;;esac
+  done
+  command=diff
+  set -- --no-color --no-ext-diff --no-textconv --no-renames --no-indent-heuristic --diff-algorithm=myers --no-relative --src-prefix=a/ --dst-prefix=b/ --output-indicator-new=+ --output-indicator-old=- '--output-indicator-context= ' -U0 "$1" "$2" -- "$3";;
  version-refs)
   [ $# = 0 ] || exit 2
   command=for-each-ref;set -- '--format=%(refname)%09%(objectname)%09%(*objectname)' refs/tags refs/replace;;

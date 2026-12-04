@@ -48,6 +48,12 @@ case "$scheme" in
  port|counter)
   [ -n "$upfile" ] || upfile=UPSTREAM_VERSION
   freeze_metadata "$upfile";;
+ self-upstream-date|date-semver)
+  caller=.github/workflows/repackage-on-ingredient-bump.yml
+  if awk -F '\t' -v path="$caller" '$1=="subject" && $2==path {found=1} END{exit !found}' "$w/snapshot" ||
+     [ -e "$root/$caller" ] || [ -L "$root/$caller" ];then
+   freeze_metadata "$caller"
+  fi;;
  semver)
   awk -F '\t' '$1=="subject" && ($2=="release-notes" || index($2,"release-notes/")==1) {print $2}' "$w/snapshot" > "$w/notes-paths"
   while IFS= read -r metadata_encoded;do

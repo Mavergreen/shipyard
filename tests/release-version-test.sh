@@ -105,6 +105,10 @@ for bad_release in absent duplicate duplicate-empty invalid;do
   [ "$_rc" = 1 ] && [ ! -s "$w/meta-out" ] && [ ! -e "$w/$bad_release.meta" ] || { echo "FAIL: $bad_release RELEASE result accepted or left output";exit 1; }
   grep 'one valid RELEASE decision' "$w/meta-error" >/dev/null || exit 1
 done
+printf "printf 'FULL=20221003.1\\nRELEASE=yes\\n'\n" > "$w/helper-copy/version.sh"
+_rc=0;sh "$w/helper-copy/release-version.sh" --root "$R" --product x --metadata-out "$w/mismatched-kind.meta" > "$w/meta-out" 2> "$w/meta-error" || _rc=$?
+[ "$_rc" = 1 ] && [ ! -s "$w/meta-out" ] && [ ! -e "$w/mismatched-kind.meta" ] || { echo "FAIL: port accepted the own-product version shape";exit 1; }
+grep 'version does not match declared scheme port' "$w/meta-error" >/dev/null
 want 1.2-mavericks.1 "port, no tags, local" --product x --mode local
 [ ! -e "$R/VERSION" ] || { echo "FAIL: port must not write VERSION"; exit 1; }
 
@@ -121,6 +125,14 @@ want 1.2-mavericks.3 "metadata records deliberate local release result" --produc
 awk -F '\t' '$1=="identity" && $2=="release" && $3=="yes" {ok=1} END{exit !ok}' "$w/local-release.meta"
 want 1.2-mavericks.3 "port, local takes N+1" --product x --mode local
 want 1.2-mavericks.2 "port --previous is the newest tag" --product x --mode local --previous
+
+empty dateport
+at 2026-10-12T12:00:00Z src/main.c
+decl "- port"
+upstream UPSTREAM_VERSION 20221003
+want 20221003-mavericks.1 "an upstream date remains a port version" --product x --mode auto
+decl "- self-upstream-date"
+want 20261012.1 "an own product ignores external date spelling and derives its own date" --product x
 
 empty portfile
 at 2026-10-12T12:00:00Z src/main.c

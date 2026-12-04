@@ -1,6 +1,6 @@
 # self-upstream-kind
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for version selection from an explicit product declaration. The native validator requires the one derived result to match that scheme. External date-versioned ports retain the port suffix, while own-upstream schemes produce their own version shapes. Product maintainers declare which scheme applies.
 
 Existing or intended home: `scripts/self-upstream-version.sh`. Tier: operation.
 

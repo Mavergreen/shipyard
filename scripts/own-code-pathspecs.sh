@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: own-code-pathspecs.sh [--root DIR] [--pins]
+#   usage: own-code-pathspecs.sh [--root DIR] [--pins|--keyed]
 #          Prints, one per line, the git pathspecs that separate a repo's own code from its pins. By
 #          default the :(exclude,...) pathspecs removing everything that is not own code:
 #          UPSTREAM_VERSION, components/*/version, ingredients/**, .github/**, tests/**,
@@ -10,20 +10,20 @@
 #          positive pathspecs of the pins instead: UPSTREAM_VERSION, components/*/version,
 #          ingredients/**, each declared-state file, each ingredient-pins.sh path, :KEY stripped, and
 #          each pin: glob. A "path:KEY" file is a pin only where its diff moves literal assignments,
-#          which a pathspec cannot say: check-release-version.sh reads that diff.
+#          which a pathspec cannot say. With --keyed, print the tracked path:KEY selectors.
 #          Exit 2 when declared-state.sh, deviations.sh or ingredient-pins.sh refuses.
 # spec: scripts/self-upstream-version.sh -- the one list its version and the release-notes checks share.
 # spec: tests/own-code-pathspecs-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 
-usage() { echo "usage: own-code-pathspecs.sh [--root DIR] [--pins]" >&2; exit 2; }
+usage() { echo "usage: own-code-pathspecs.sh [--root DIR] [--pins|--keyed]" >&2; exit 2; }
 
-ROOT="."; PINS=0
+ROOT="."; MODE=own
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) [ $# -ge 2 ] || usage; ROOT="${2%/}"; shift 2 ;;
-    --pins) PINS=1; shift ;;
+    --pins|--keyed) [ "$MODE" = own ] || usage; MODE=${1#--}; shift ;;
     *) echo "own-code-pathspecs: unknown option $1" >&2; usage ;;
   esac
 done
@@ -51,7 +51,12 @@ if ! sh "$SELF/deviations.sh" "$ROOT" > "$work/devs" 2>"$work/err"; then
   exit 2
 fi
 
-if [ "$PINS" = 1 ]; then
+if [ "$MODE" = keyed ]; then
+  awk 'index($0, ":")' "$work/ipins"
+  exit 0
+fi
+
+if [ "$MODE" = pins ]; then
   printf '%s\n' ':(glob)UPSTREAM_VERSION' ':(glob)components/*/version' ':(glob)ingredients/**'
   cut -f2 "$work/decl" | sed 's/:.*//; s/^/:(literal)/'
   sed 's/:.*//; s/^/:(literal)/' "$work/ipins"
