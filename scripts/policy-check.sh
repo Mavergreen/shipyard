@@ -110,24 +110,17 @@ elif [ -n "$DIST$RUNTIME" ];then
     [ -z "$RUNTIME" ] || requested_tier=runtime
     sh "$SELF/policy/rules/artifact.sh" "$ROOT" "$DIST" "$RELEASE_CONTEXT" "$w/snapshot" "$w" || status=$?
     valid_measurement() {
-      case "$2" in 0) expected=pass;;1) expected=fail;;2) expected=blocked;;*) return 1;;esac
-      awk -F '\t' -v expected="$expected" '
-        $1=="result" {if($3==expected)found=1; if($3=="fail" || $3=="blocked")errors=1}
-        END{exit !(found && (expected!="pass" || !errors))}
-      ' "$1"
+      sh "$SELF/policy/format.sh" validate "$1" &&
+        LC_ALL=C awk -F '\t' -v status="$2" -v tier="$3" -f "$SELF/policy/observation-tier-frame.awk" "$1"
     }
-    if ! valid_measurement "$w/artifact-results" "$status" ||
-       { [ "$status" = 0 ] && ! awk -F '\t' '
-          $1=="result" && $3=="pass" {pass[$2]++}
-          END{exit !(pass["artifact-coherent"]==1 && pass["compat-symbols"]==1)}
-       ' "$w/artifact-results"; };then
+    if ! valid_measurement "$w/artifact-results" "$status" artifact;then
       status=2
       printf 'result\tartifact-coherent\tblocked\tdist\tartifact evaluation did not complete\trepair the native artifact operations\n' > "$w/artifact-results"
     fi
     : > "$w/runtime-results"
     if [ -n "$RUNTIME" ] && [ "$status" = 0 ];then
       sh "$SELF/policy/rules/runtime.sh" "$ROOT" "$DIST" "$RUNTIME" "$w/snapshot" "$w" || status=$?
-      if ! valid_measurement "$w/runtime-results" "$status";then
+      if ! valid_measurement "$w/runtime-results" "$status" runtime;then
         status=2
         printf 'result\ttarget-suites\tblocked\tdist\truntime verification did not complete\tuse complete shared runner evidence\n' > "$w/runtime-results"
       fi

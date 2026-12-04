@@ -1,0 +1,34 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy-check.sh -- a later-tier producer must complete a bound evidence stream before its verdict can be consumed.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+. "$here/tests/lib/policy_fixture.sh"
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-observation-completion.XXXXXX");trap 'rm -rf "$w"' EXIT
+policy_fixture "$w/product"
+mkdir "$w/dist"
+cp -R "$here/scripts" "$w/scripts"
+cat > "$w/scripts/policy/rules/artifact.sh" <<'ADAPTER'
+#!/bin/sh
+{
+ if [ "$SHIPYARD_TEST_ARTIFACT_FRAME" = missing-identities ];then
+  printf 'schema\tshipyard-policy/v1\n'
+ fi
+ printf 'result\tartifact-coherent\tpass\tdist\tconformance passed\t-\n'
+ printf 'result\tcompat-symbols\tpass\tdist\tcompatibility passed\t-\n'
+ if [ "$SHIPYARD_TEST_ARTIFACT_FRAME" = missing-identities ];then printf 'end\t2\n';fi
+} > "$5/artifact-results"
+ADAPTER
+for variant in truncated missing-identities;do
+ status=0
+ SHIPYARD_TEST_ARTIFACT_FRAME=$variant sh "$w/scripts/policy-check.sh" --root "$w/product" \
+  --dist "$w/dist" --format records > "$w/report" 2> "$w/error" || status=$?
+ [ "$status" = 2 ] || { echo "FAIL: accepted $variant adapter success (returned $status)";exit 1; }
+ sh "$here/scripts/policy/format.sh" validate "$w/report"
+ awk -F '\t' '
+  $1=="result" && $2=="artifact-coherent" && $3=="blocked" {blocked++}
+  $1=="result" && $2~/^(artifact-coherent|compat-symbols)$/ && $3=="pass" {bad=1}
+  END {exit !(blocked==1 && !bad)}
+ ' "$w/report" || { echo "FAIL: $variant adapter pass leaked into public report";exit 1; }
+done
+printf 'PASS: policy-observation-tier-completion\n'
