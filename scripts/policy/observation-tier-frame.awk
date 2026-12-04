@@ -5,6 +5,7 @@ BEGIN {
   split("artifact-release-plan-sha256 artifact-inventory-sha256 artifact-dist-sha256 artifact-conformance-sha256 artifact-compatibility-sha256", keys, " ")
   for (i in keys) required[keys[i]]="hash"
   required["artifact-subject-count"]="count"
+  rules["producer-complete"]=1
   rules["artifact-coherent"]=1
   rules["compat-symbols"]=1
  } else if (tier=="runtime") {
@@ -48,6 +49,7 @@ END {
  } else if (status==2) {
   if (counts["blocked"]!=1 || counts["fail"])bad=1
  }
+ if (verdict["artifact-coherent"] ~ /^(pass|fail)$/ && verdict["producer-complete"]!="pass")bad=1
  if (verdict["compat-symbols"] && verdict["artifact-coherent"]!="pass")bad=1
  exit bad ? 2 : 0
 }

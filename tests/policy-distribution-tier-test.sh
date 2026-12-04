@@ -38,10 +38,25 @@ grep -q 'GitHub origin does not match the planned repository' "$w/error" || fail
 compile "$w/main.c"
 run 0 --dist "$w/dist" --release-context "$w/no-package"
 check_result ingredients-present pass
+check_result producer-complete pass
 check_result artifact-coherent pass
 check_result compat-symbols pass
 awk -F '\t' '$1=="summary" && $3=="artifact" {summary=1} $1=="identity" && $2=="execution-authority" && $3=="none" {authority=1} END{exit !(summary && authority)}' "$w/out" || fail 'lost artifact scope or authority'
 [ ! -e "$w/target-ran" ] || fail 'inspection executed a target'
+
+cp -R "$here/scripts" "$w/partial-scripts"
+mv "$w/partial-scripts/artifact-facts.sh" "$w/partial-scripts/complete-artifact-facts.sh"
+cat > "$w/partial-scripts/artifact-facts.sh" <<'PRODUCER'
+#!/bin/sh
+sh "$(dirname "$0")/complete-artifact-facts.sh" "$@" || exit "$?"
+printf 'registered trailing none none\n'
+PRODUCER
+rc=0
+sh "$w/partial-scripts/policy-check.sh" --root "$r" --format records --dist "$w/dist" \
+ --release-context "$w/no-package" > "$w/out" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] || fail "accepted a nonterminal completion marker (exit $rc)"
+sh "$here/scripts/policy/format.sh" validate "$w/out" || fail 'incomplete blocked public report'
+check_result producer-complete blocked
 run 2 --dist "$w/dist"
 check_result artifact-coherent blocked
 

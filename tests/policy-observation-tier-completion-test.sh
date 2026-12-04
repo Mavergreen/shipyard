@@ -11,15 +11,22 @@ cp -R "$here/scripts" "$w/scripts"
 cat > "$w/scripts/policy/rules/artifact.sh" <<'ADAPTER'
 #!/bin/sh
 {
- if [ "$SHIPYARD_TEST_ARTIFACT_FRAME" = missing-identities ];then
+ if [ "$SHIPYARD_TEST_ARTIFACT_FRAME" != truncated ];then
   printf 'schema\tshipyard-policy/v1\n'
  fi
  printf 'result\tartifact-coherent\tpass\tdist\tconformance passed\t-\n'
  printf 'result\tcompat-symbols\tpass\tdist\tcompatibility passed\t-\n'
- if [ "$SHIPYARD_TEST_ARTIFACT_FRAME" = missing-identities ];then printf 'end\t2\n';fi
+ case "$SHIPYARD_TEST_ARTIFACT_FRAME" in
+  missing-identities) printf 'end\t2\n';;
+  missing-producer-verdict)
+   for key in release-plan-sha256 inventory-sha256 dist-sha256 conformance-sha256 compatibility-sha256; do
+    printf 'identity\tartifact-%s\t%064d\n' "$key" 0
+   done
+   printf 'identity\tartifact-subject-count\t1\nend\t8\n';;
+ esac
 } > "$5/artifact-results"
 ADAPTER
-for variant in truncated missing-identities;do
+for variant in truncated missing-identities missing-producer-verdict;do
  status=0
  SHIPYARD_TEST_ARTIFACT_FRAME=$variant sh "$w/scripts/policy-check.sh" --root "$w/product" \
   --dist "$w/dist" --format records > "$w/report" 2> "$w/error" || status=$?

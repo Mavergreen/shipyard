@@ -86,8 +86,11 @@ if [ -n "$why" ]; then
   exit 2
 fi
 
-if ! grep -q '^end-of-facts$' "$facts"; then
-  echo "conformance: the fact stream is incomplete -- artifact-facts.sh did not run to completion (no end-of-facts record); nothing was checked" >&2
+if ! LC_ALL=C awk '
+  $0=="end-of-facts" {markers++; last=NR}
+  END {exit !(markers==1 && last==NR)}
+' "$facts"; then
+  echo "conformance: the fact stream is incomplete -- expected one terminal end-of-facts record; nothing was checked" >&2
   exit 2
 fi
 

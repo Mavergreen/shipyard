@@ -1,8 +1,12 @@
 # producer-complete
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the public artifact tier.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+`shipyard-check --dist` checks the fact producer's exit and shell status, requires
+observations for the complete source-planned distribution, and requires one
+terminal completion record. A producer abort, incomplete stream, or unavailable
+reader blocks the tier. The conformance consumer reports the abort reason.
+No deviation can bypass completion.
 
 ## Source context
 
