@@ -1,0 +1,9 @@
+# inventory-implementation-adjudication/v1
+reviewer	Codex native executor
+contract	automerge-preset-no-repeat
+runner	scripts/policy/rules/renovate.sh
+shared-authority	The legacy family gate and the native checkout rule share the typed preset predicate.
+scope	The source digests, action disposition and named contract stay bound to the original review. This attestation covers the tier, lifecycle state and runner changes for the two mappings.
+validation	tests/policy-renovate-preset-test.sh
+unit	renovate-automerge:11	aafb4e8890eca804b191ade86f52dff919312d48898056335ba55b9ba0246e35	b312f315d71017eb1a1d046055c895bb7560c402830d7d5dff6cf9117a374afd	622b54e424803214603bc89ccb5049634c5084509afe059984c4c9c2517168bf
+unit	family-conventions-checked-not-just-written-down:10	9c932a8ef5fa78e186dc8ae75f0f43c89fe32f96404bfb1f34e3c7422da2d5a6	1765f9fdc3d9d00961ec2c2453cc06a666e71ef231b8660384dff75dcf769133	825990f764c0ed3e55f3a9422af8bfb657ed2c8052630b7830d4fe2f66e9b38b
