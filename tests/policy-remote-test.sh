@@ -53,6 +53,10 @@ if grep '^intent' "$w/report" >/dev/null;then echo 'FAIL: unsupported token prod
 input github-secret-eligibility github-secret-runtime valid observed configured
 run 2
 awk -F '\t' '$1=="result" && $3=="blocked" {ok=1} END {exit !ok}' "$w/report"
+input github-automerge github-automerge true observed true
+sed 's|Mavergreen/demo|Mavergreen/..|g' "$w/input" > "$w/bad-repository";cp "$w/bad-repository" "$w/input"
+run 2
+[ ! -s "$w/report" ] || { echo 'FAIL: invalid repository identity supplied a policy verdict';exit 1; }
 input github-automerge unknown-capability true observed true
 run 2
 sed '$d' "$w/input" > "$w/partial";cp "$w/partial" "$w/input"

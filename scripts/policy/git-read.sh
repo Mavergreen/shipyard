@@ -107,19 +107,11 @@ if [ "$github_repository" = 1 ];then
  rc=0
  "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false "$@" > "$w/origins" 2> "$w/origin-error" || rc=$?
  case "$rc" in 0);;1)exit 1;;*)echo 'policy-git: origin metadata is unavailable' >&2;exit 2;;esac
- if ! awk '
-  {
-   n++;s=$0
-   if(s ~ /^https:\/\/github[.]com\//)sub(/^https:\/\/github[.]com\//,"",s)
-   else if(s ~ /^git@github[.]com:/)sub(/^git@github[.]com:/,"",s)
-   else if(s ~ /^ssh:\/\/git@github[.]com\//)sub(/^ssh:\/\/git@github[.]com\//,"",s)
-   else bad=1
-   sub(/[.]git$/,"",s)
-   if(s !~ /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/)bad=1
-   repository=s
-  }
-  END{if(n!=1 || bad)exit 2;print repository}
- ' "$w/origins" > "$w/repository";then
+ case "$0" in */*)repository_policy_dir=${0%/*};;*)repository_policy_dir=.;;esac
+ repository_policy_dir=$(CDPATH='' cd "$repository_policy_dir" && pwd -P) || exit 2
+ tr -d '\000' < "$w/origins" > "$w/clean-origins" || exit 2
+ cmp -s "$w/origins" "$w/clean-origins" || { echo 'policy-git: invalid origin metadata' >&2;exit 2; }
+ if ! awk -v github_repository_query=origin -f "$repository_policy_dir/github-repository.awk" "$w/origins" > "$w/repository";then
   echo 'policy-git: origin is not one literal supported GitHub repository' >&2;exit 2
  fi
  cat "$w/repository"

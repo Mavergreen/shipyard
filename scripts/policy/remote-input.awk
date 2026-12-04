@@ -39,6 +39,7 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
 }
 END {
  if(!done || !nr)fail("incomplete input")
+ if(!github_repository_valid(values["repository"]))fail("invalid GitHub repository identity")
  if(length(values["source-sha256"])!=64 || values["source-sha256"]!~/^[0-9a-f]+$/)fail("invalid source digest")
  if(values["kind"]!="observations" || values["policy-version"]!=version)fail("wrong policy identity")
  n=0;for(k in ids)n++;if(n!=5)fail("missing identity")
