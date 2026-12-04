@@ -14,9 +14,9 @@ $1=="scalar" {
  else bad=1
 }
 END {
- if(bad || root!=1 || permissions!=1 || n!=9 || locator!="app-installation-metadata:" repository "/" installation || (selection=="all" && v["$/selected_repository"]!="true")) {print "blocked","app-access-needs-complete-installation-metadata";exit}
- if(v["$/suspended"]=="true") {print "fail","resolve-existing-app-suspension";exit}
- if(v["$/selected_repository"]!="true") {print "fail","grant-existing-app-repository-access";exit}
- if(v["$/permissions/contents"]!="write" || v["$/permissions/metadata"]!="read") {print "fail","review-existing-app-permissions";exit}
- print "pass","-"
+ if(bad || root!=1 || permissions!=1 || n!=9 || locator!="app-installation-metadata:" repository "/" installation || (selection=="all" && v["$/selected_repository"]!="true")) {print "blocked","app-access-needs-complete-installation-metadata","-";exit}
+ if(v["$/suspended"]=="true") {print "fail","resolve-existing-app-suspension","-";exit}
+ if(v["$/permissions/contents"]!="write" || v["$/permissions/metadata"]!="read") {print "fail","review-existing-app-permissions","-";exit}
+ if(v["$/selected_repository"]!="true") {print "fail","grant-existing-app-repository-access","grant-app-repository";exit}
+ print "pass","-","-"
 }

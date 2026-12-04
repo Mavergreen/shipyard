@@ -21,10 +21,17 @@ run() {
 }
 run 0 observed "$facts"
 awk -F '\t' '$1=="result" && $2=="github-app-access" && $3=="pass" {ok=1} END{exit !ok}' "$w/out"
-for change in 's/selected_repository":true/selected_repository":false/' 's/suspended":false/suspended":true/' 's/contents":"write/contents":"read/';do
+if grep '^intent' "$w/out" >/dev/null;then echo 'FAIL: current recovered App access requested a change';exit 1;fi
+changed=$(printf '%s\n' "$facts" | sed 's/selected_repository":true/selected_repository":false/')
+run 1 observed "$changed"
+awk -F '\t' '$1=="intent" && $2=="github-app-access" && $4=="api" && $5=="grant-app-repository" && $6=="mavergreen-pins-bot" {ok=1} END{exit !ok}' "$w/out" || { echo 'FAIL: missing repository access has no scoped App grant intent';exit 1; }
+for change in 's/suspended":false/suspended":true/'  's/contents":"write/contents":"read/';do
  changed=$(printf '%s\n' "$facts" | sed "$change")
  run 1 observed "$changed"
  if grep '^intent' "$w/out" >/dev/null;then echo 'FAIL: access drift manufactured repair authority';exit 1;fi
+ changed=$(printf '%s\n' "$changed" | sed 's/selected_repository":true/selected_repository":false/')
+ run 1 observed "$changed"
+ if grep '^intent' "$w/out" >/dev/null;then echo 'FAIL: unselected but unusable App requested a repository grant';exit 1;fi
 done
 for change in 's/github-app-access-metadata\/v1/unknown\/v1/' 's/"repository_id":123/"repository_id":0/' 's/mavergreen-pins-bot/another-app/' 's/"suspended":false,//' 's/"permissions":{/"unexpected":true,"permissions":{/' 's/"metadata":"read"/"metadata":true/' 's/"selected_repository":true/"selected_repository":null/';do
  changed=$(printf '%s\n' "$facts" | sed "$change")
@@ -37,4 +44,5 @@ run 2 unsupported-token -
 run 2 denied -
 run 2 transient -
 run 1 missing -
+if grep '^intent' "$w/out" >/dev/null;then echo 'FAIL: missing installation manufactured an API grant';exit 1;fi
 printf 'PASS: policy-remote-app\n'
