@@ -11,6 +11,11 @@ case "$mode" in
   validate-manifest) [ $# = 1 ] || exit 2 ;;
   *) exit 2 ;;
 esac
+split_pin_path_awk='
+  function split_pin_path(p) {
+    return p!="-" && p ~ /^[.A-Za-z0-9_\/-]+$/ && p !~ /^\/|(^|\/)\.\.?($|\/)|\/\//
+  }
+'
 finished=0
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/source-inputs.XXXXXX")"
 trap 'rc=$?; rm -rf "$scratch"; if [ "$rc" = 0 ] && [ "$finished" != 1 ]; then exit 2; fi; exit "$rc"' EXIT
@@ -86,7 +91,7 @@ pin-split)
   ;;
 plan)
   [ $# = 3 ] || exit 2
-  LC_ALL=C awk -F '\t' '
+  LC_ALL=C awk -F '\t' "$split_pin_path_awk"'
     function issue(s,c) {print "source-inputs: " s > "/dev/stderr"; if(code!=2)code=c}
     function path(p) {return p!="" && p!="-" && p !~ /^\/|(^|\/)\.\.?($|\/)|\/\//}
     FILENAME==ARGV[1] {
@@ -102,7 +107,7 @@ plan)
       if($1=="source") {
         if($2 !~ /^[a-z][a-z0-9-]*$/ || names[$2]++)issue("invalid source declaration",2)
         if($3=="release-archive-split") {
-          if(NF!=7 || $4 !~ /^[.A-Za-z0-9_\/-]+$/ || $5 !~ /^[.A-Za-z0-9_\/-]+$/ || !path($4) || !path($5) || $4==$5 || $6=="" || $7=="")issue("invalid split release source declaration",2)
+          if(NF!=7 || !split_pin_path($4) || !split_pin_path($5) || $4==$5 || $6=="" || $7=="")issue("invalid split release source declaration",2)
           for(i=4;i<=5;i++) {
             if(files[$i]!="file" || origin[$i]!="tracked" || pin_owner[$i]++)issue("missing, untracked or repeated split release pin " $i,1)
             split_pin[$i]=1;covered[$i]=1
@@ -148,7 +153,7 @@ validate-manifest)
   w=$scratch/manifest
   LC_ALL=C tr -d '\000' < "$1" > "$w" || exit 2
   cmp -s "$1" "$w" || exit 2
-  LC_ALL=C awk -F '\t' '
+  LC_ALL=C awk -F '\t' "$split_pin_path_awk"'
     function hash(s) {return length(s)==64 && s !~ /[^a-f0-9]/}
     function field(s,t) {t=s; gsub(/%25|%09|%0A|%0D/,"",t); return t !~ /%|[\r\001-\010\013\014\016-\037]/}
     NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-sources/v1")bad=1; next}
@@ -193,7 +198,9 @@ validate-manifest)
         release_mode=(source_mode[s]~/^release-archive(-split)?$/)
         if((release_mode ? "release-archive" : "commit")!=pin_kind[s])bad=1
         if(release_mode && !hash(pin_archive[s]))bad=1
-        if((source_mode[s]=="release-archive-split")!=(s in version_pins))bad=1
+        split_mode=(source_mode[s]=="release-archive-split")
+        if(split_mode!=(s in version_pins))bad=1
+        if(split_mode && (!split_pin_path(pin_path[s]) || !split_pin_path(version_pin_path[s])))bad=1
         if(source_mode[s]=="github-tarball" && !hash(pin_archive[s]))bad=1
         if(source_mode[s]=="git" && pin_archive[s]!="-")bad=1
       }
