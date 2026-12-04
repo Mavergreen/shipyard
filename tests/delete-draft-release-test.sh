@@ -48,4 +48,23 @@ if GH_FAIL=1 sh "$S" o/r 1.26.8-mavericks.3 >/dev/null 2>&1; then
   echo "FAIL a failed listing should fail, not pass as nothing-to-clean"; exit 1
 fi
 
+: > "$GH_LOG"
+: > "$GH_PAGES"
+if sh "$S" o/r 1.26.8-mavericks.3 > "$work/result" 2>&1; then
+  echo "FAIL empty successful listing is missing release evidence, not a complete empty page"; exit 1
+fi
+[ ! -s "$GH_LOG" ] || { echo 'FAIL missing release evidence triggered deletion'; exit 1; }
+
+cat > "$GH_PAGES" <<'JSON'
+[{"id": 14, "tag_name": "1.26.8-mavericks.3", "draft": true}]
+[{"id": 14, "tag_name": "1.26.8-mavericks.3", "draft": false}]
+JSON
+if sh "$S" o/r 1.26.8-mavericks.3 > "$work/result" 2>&1; then
+  echo 'FAIL conflicting pages cannot authorize deletion of that release'; exit 1
+fi
+[ ! -s "$GH_LOG" ] || { echo 'FAIL a conflicted listing authorized deletion'; exit 1; }
+
+printf '[]\n' > "$GH_PAGES"
+sh "$S" o/r 1.26.8-mavericks.3 > "$work/result"
+grep -q 'no draft release' "$work/result" || { echo 'FAIL a complete empty page must permit a clean retry'; exit 1; }
 echo "PASS: delete-draft-release"
