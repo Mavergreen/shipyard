@@ -27,10 +27,14 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
  }
  if($1=="desired") {
   if(NF!=7 || $2!~/^[a-z][a-z0-9-]*$/ || $3=="" || $5=="" || $6=="" || $7=="")fail("invalid requirement")
-  if($4!~/^github-(automerge|required-checks|actions-policy|secret-eligibility|secret-runtime|app-access|package-access|topics|repository-visibility)$/)fail("unknown capability")
+  if($4!~/^github-(automerge|required-checks|actions-policy|secret-eligibility|secret-runtime|app-access|package-access|topics|repository-visibility|organization-secret-shadowing)$/)fail("unknown capability")
   if($4=="github-repository-visibility" || $2=="repo-public") {
    if($4!="github-repository-visibility" || $2!="repo-public" || $5!="public" || $6!="repository")fail("invalid public repository requirement")
    visibility_subject=$3
+  }
+  if($4=="github-organization-secret-shadowing" || $2=="org-secret-only") {
+   if($4!="github-organization-secret-shadowing" || $2!="org-secret-only" || $5!="MAVERICKS_VM_KEY,PINS_BOT_PRIVATE_KEY,SPARKLE_PRIVATE_KEY" || $6!="repository")fail("invalid organization secret shadowing requirement")
+   shadow_subject=$3
   }
   if($4=="github-topics" || $2~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption)$/) {
    if($4!="github-topics" || $2!~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption)$/ || $5!="valid" || $6!="repository")fail("invalid topic requirement")
@@ -48,6 +52,7 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
 }
 END {
  if(!done || !nr)fail("incomplete input")
+ if(shadow_subject!="" && shadow_subject!=values["repository"])fail("wrong organization secret shadowing subject")
  if(topic_subject!="" && topic_subject!=values["repository"])fail("wrong topic subject")
  for(rule in topic_rule) {
   k=rule SUBSEP topic_subject

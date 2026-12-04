@@ -27,10 +27,11 @@ printf 'schema\tshipyard-remote/v1\nidentity\tkind\tdesired\nidentity\tpolicy-ve
 printf 'desired\tautomerge-enabled\t%s\tgithub-automerge\ttrue\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\trepo-public\t%s\tgithub-repository-visibility\tpublic\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-required-checks\t%s\tgithub-required-checks\t%s\trepository\t%s\n' "$repo" "$checks" "$revision"
+printf 'desired\torg-secret-only\t%s\tgithub-organization-secret-shadowing\tMAVERICKS_VM_KEY,PINS_BOT_PRIVATE_KEY,SPARKLE_PRIVATE_KEY\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-actions-policy\t%s\tgithub-actions-policy\tread-no-approve\trepository\t%s\n' "$repo" "$revision"
 for rule in github-topics repository-family-topics repository-kind-topic repository-topic-validity repository-topics-exemption;do
  printf 'desired\t%s\t%s\tgithub-topics\tvalid\trepository\t%s\n' "$rule" "$repo" "$revision"
 done
 awk -F '\t' -v repo="$repo" -v revision="$revision" '$1=="requirement" {print "desired\t" $2 "\t" repo "\t" $2 "\t" $3 "\trepository\t" revision}' "$w/capabilities"
 extra=$(awk -F '\t' '$1=="requirement" {n++} END{print n+0}' "$w/capabilities")
-printf 'end\t%s\n' "$((14+extra))"
+printf 'end\t%s\n' "$((15+extra))"

@@ -1,8 +1,8 @@
 # org-secret-only
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the explicit remote tier.
 
-Existing or intended home: `fleet:configure`. Tier: remote.
+A complete repository Actions secret inventory must contain no repository copy of `MAVERICKS_VM_KEY`, `PINS_BOT_PRIVATE_KEY`, or `SPARKLE_PRIVATE_KEY`. Fleet reports only those reserved names. An incomplete or denied inventory blocks the check. The policy reports a conflict for separate resolution and issues no secret write intent.
 
 ## Source context
 
