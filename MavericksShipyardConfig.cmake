@@ -23,10 +23,14 @@ if(CMAKE_HOST_APPLE)
     file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/components/cmake/version" _shipyard_cmake_min LIMIT_COUNT 1)
     string(REGEX REPLACE "-mavericks\\..*$" "" _shipyard_cmake_min "${_shipyard_cmake_min}")
   endif()
+  if(NOT _shipyard_cmake_min MATCHES "^[0-9]+[.][0-9]+[.][0-9]+$")
+    message(FATAL_ERROR "mavericks-shipyard: invalid CMake minimum '${_shipyard_cmake_min}' from components/cmake/version")
+  endif()
   get_filename_component(_shipyard_cmake_used "${CMAKE_COMMAND}" REALPATH)
   string(REGEX REPLACE "/cmake/bin/cmake$" "" _shipyard_cmake_pair "${_shipyard_cmake_used}")
   if(_shipyard_cmake_pair STREQUAL _shipyard_cmake_used
      OR NOT EXISTS "${_shipyard_cmake_pair}/shipyard/bin/shipyard-cmake"
+     OR IS_DIRECTORY "${_shipyard_cmake_pair}/shipyard/bin/shipyard-cmake"
      OR CMAKE_VERSION VERSION_LESS _shipyard_cmake_min)
     message(FATAL_ERROR
       "mavericks-shipyard must be configured with shipyard-cmake (/usr/local/mavergreen/bin/shipyard-cmake), "

@@ -1,8 +1,11 @@
 # cmake-version-paired
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the package configuration boundary.
 
-Existing or intended home: `scripts/shipyard-launcher.sh`. Tier: operation.
+On a macOS host, the package config checks the running CMake product's physical
+path, its paired Shipyard launcher and the numeric minimum version. The fixture
+checks the actual configure path, a development prefix, refusal by version and
+the Linux host branch. A directory at the expected launcher path is rejected.
 
 ## Source context
 
@@ -43,5 +46,3 @@ Binding: Use launchers everywhere; append installed prefix after developer entri
 >   pinned upstream version. Foreign and older cmakes are refused by name. Linux skips this refusal.
 >   Compatibility links at `shipyard/bin/{cmake,ctest,cpack}` keep existing build directories
 >   regenerating. A missing cmake product produces an installation hint, not a dangling farm link.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

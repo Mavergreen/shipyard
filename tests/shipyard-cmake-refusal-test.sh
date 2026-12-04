@@ -96,6 +96,20 @@ printf '%s' "$out" | grep -q 'shipyard-cmake' || { echo "FAIL: the Apple-host re
 out="$(probe 0)" || { echo "FAIL: on a NON-Apple host the config must load anyway (no Linux pkg exists to demand); got:"; echo "$out"; exit 1; }
 printf '%s' "$out" | grep -q 'CONFIGURED' || { echo "FAIL: the non-Apple host did not reach the end of the config; got:"; echo "$out"; exit 1; }
 
+# spec: MavericksShipyardConfig.cmake -- simulated macOS enforces an actual sibling launcher even on Linux.
+mkdir -p "$w/lone/shipyard/bin/shipyard-cmake"
+cat > "$w/sibling-directory.cmake" <<EOF
+set(CMAKE_HOST_APPLE TRUE)
+set(CMAKE_COMMAND "$w/lone/cmake/bin/cmake")
+set(MAVERICKS_ALLOW_VENDORED ON)
+include("$fx/shipyard/share/cmake/MavericksShipyard/MavericksShipyardConfig.cmake")
+EOF
+if o="$("$real" -P "$w/sibling-directory.cmake" 2>&1)"; then
+  echo "FAIL: a directory at the paired launcher path must not authorize CMake"
+  exit 1
+fi
+printf '%s\n' "$o" | grep -q 'shipyard-cmake'
+
 # spec: .github/actions/install/action.yml -- its non-macOS path points MavericksShipyard_DIR at the
 #       action's own CHECKOUT, where the config sits at the root rather than under share/cmake and
 #       the minimum comes from components/cmake/version; copies of it pin this box's cmake and one
