@@ -1,8 +1,22 @@
 # publish-retry-cleanup
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the shared reusable publisher.
 
-Existing or intended home: `.github/workflows/publish-release.yml`. Tier: workflow.
+Runner: `scripts/policy/workflow/publisher-retry.sh`. Tier: workflow.
+
+The native model requires the same publishing action and inputs for all
+three attempts and the same-tag shared draft cleanup. It checks seven
+scenarios, covering success on each attempt, a failed cleanup before each
+retry, exhaustion and failed preflight. The complete report binds the
+workflow, model and selected scenarios.
+
+```sh
+sh scripts/policy/workflow/publisher-retry.sh --workflow .github/workflows/publish-release.yml --out /tmp/publisher-retry.tsv
+```
+
+Evidence: `tests/policy-publisher-retry-test.sh` checks the actual shared
+workflow and targeted mutations. `tests/delete-draft-release-test.sh`
+exercises the runtime draft selector with recorded API payloads.
 
 ## Source context
 
@@ -31,4 +45,4 @@ Binding: Finding: publish-retry-cleanup: three attempts, delete only same-tag dr
 >   together with `failure()` catches every path that could have created a draft, not just the one
 >   where the last attempt is the one that failed.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this workflow contract.
