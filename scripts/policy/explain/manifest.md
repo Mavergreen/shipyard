@@ -1,8 +1,13 @@
 # manifest
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the public artifact tier.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+A package with product payload carries one regular manifest under the product
+prefix. The reader validates its product, identifier, installed paths and
+component origin. The production component must declare an install location
+of `/`. Generic package readers still report relocated manifests at their
+actual installed paths. Declare a reasoned exception against the package
+filename.
 
 ## Source context
 

@@ -29,6 +29,7 @@ expect bundle-id not-applicable
 expect launchd-label not-applicable
 expect base not-applicable
 expect repository not-applicable
+expect manifest not-applicable
 
 pkg='pkg widget.pkg 1.2-mavericks.1 10.9.5 dev.mavergreen.widget'
 bundle='bundle widget.pkg Applications/Widget.app dev.mavergreen.widget'
@@ -57,12 +58,14 @@ check 2 'pkg widget.pkg 1.2-mavericks.1 10.9.5 org.upstream.widget' \
 manifest='manifest widget.pkg widget dev.mavergreen.widget widget
 registered widget dev.mavergreen.widget widget
 installs widget.pkg usr/local/mavergreen/widget/mavergreen.plist
+manifest-origin widget.pkg usr/local/mavergreen/widget/mavergreen.plist dev.mavergreen.widget / file
 deviation no-standalone:widget Installer integration is the product'
 base='component widget.pkg dev.mavergreen.base'
 component='component widget.pkg dev.mavergreen.widget'
 check 0 "$pkg" "$manifest" "$base" "$component" 'repository another-owner/widget'
 expect base pass
 expect repository pass
+expect manifest pass
 check 1 "$pkg" "$manifest" "$component" "$base" 'repository Mavergreen/different'
 expect base fail
 expect repository fail

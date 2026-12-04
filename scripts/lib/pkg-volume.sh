@@ -4,7 +4,8 @@ shipyard_pkg_volume() (
  set -eu
  volume_pending=;volume_lock=
  trap 'volume_status=$?;if [ -n "$volume_pending" ];then find "$volume_pending" -type d -exec chmod u+rwx {} \;;rm -rf "$volume_pending";fi;find "$T" -type d -exec chmod u+rwx {} \;;[ -z "$volume_lock" ] || rmdir "$volume_lock";exit "$volume_status"' EXIT
- volume_out=$1
+ volume_out=$1;volume_origins=
+ [ "${2-}" != --manifest-origins ] || volume_origins=$T/volume-manifest-origins
  case "$volume_out" in /*);;*)volume_out=$PWD/$volume_out;;esac
  volume_parent=$(CDPATH='' cd "$(dirname "$volume_out")" && pwd -P) || usage
  volume_out=$volume_parent/$(basename "$volume_out")
@@ -55,6 +56,7 @@ shipyard_pkg_volume() (
  find "$X" -name Payload -print > "$T/volume-payloads" || die 'cannot enumerate payloads'
  awk -F '\t' 'FILENAME==ARGV[1] {payload[$4 "/Payload"]=1;next} {if(!($0 in payload) || seen[$0]++)bad=1} END{for(p in payload)if(!seen[p])bad=1;exit bad ? 1 : 0}' "$T/volume-components" "$T/volume-payloads" || die 'missing or unowned component payload'
  : > "$T/volume-members";: > "$T/volume-locations"
+ [ -z "$volume_origins" ] || : > "$volume_origins"
  volume_tab=$(printf '\t');volume_component=0
  while IFS="$volume_tab" read -r volume_id volume_version volume_location volume_directory;do
   volume_component=$((volume_component+1))
@@ -66,7 +68,8 @@ shipyard_pkg_volume() (
   LC_ALL=C sort "$T/volume-names-$volume_component" > "$T/volume-raw-sorted"
   LC_ALL=C sort "$T/volume-typed-names" > "$T/volume-typed-sorted"
   cmp -s "$T/volume-raw-sorted" "$T/volume-typed-sorted" || die 'ambiguous native payload names'
-  awk -F '\t' -v location="$volume_location" -v locations="$T/volume-locations" -f "$SELF/lib/pkg-volume-members.awk" "$volume_links" "$T/volume-list-$volume_component" >> "$T/volume-members" || die 'unsafe or unsupported payload member'
+  awk -F '\t' -v location="$volume_location" -v locations="$T/volume-locations" \
+   -v manifest_origins="$volume_origins" -v component_id="$volume_id" -f "$SELF/lib/pkg-volume-members.awk" "$volume_links" "$T/volume-list-$volume_component" >> "$T/volume-members" || die 'unsafe or unsupported payload member'
  done < "$T/volume-components"
  awk -F '\t' -f "$SELF/lib/pkg-volume-namespace.awk" "$T/volume-locations" "$T/volume-members" > "$T/volume-expected-unsorted" || die 'ambiguous installed volume namespace'
  LC_ALL=C sort "$T/volume-expected-unsorted" > "$T/volume-expected"
@@ -113,4 +116,9 @@ shipyard_pkg_volume() (
  volume_check_input
  [ ! -e "$volume_out" ] && [ ! -L "$volume_out" ] || usage
  mv "$volume_root" "$volume_out" || die 'cannot publish validated volume'
+ if [ -n "$volume_origins" ];then
+  printf 'schema\tshipyard-pkg-manifest-origins/v1\n'
+  cat "$volume_origins"
+  printf 'end\t%s\n' "$(awk 'END {print NR}' "$volume_origins")"
+ fi
 )

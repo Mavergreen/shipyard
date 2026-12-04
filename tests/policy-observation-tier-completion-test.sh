@@ -35,7 +35,8 @@ cat > "$w/scripts/policy/rules/artifact.sh" <<'ADAPTER'
    printf 'result\tlaunchd-label\tnot-applicable\tdist\tno agents\t-\n'
    printf 'result\tbase\tnot-applicable\tdist\tno packages\t-\n'
    printf 'result\trepository\tnot-applicable\tdist\tno packages\t-\n'
-   printf 'end\t%s\n' "$((n + 4))";;
+   printf 'result\tmanifest\tnot-applicable\tdist\tno packages\t-\n'
+   printf 'end\t%s\n' "$((n + 5))";;
  esac
 } > "$5/artifact-results"
 ADAPTER

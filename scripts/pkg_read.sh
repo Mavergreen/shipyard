@@ -5,7 +5,7 @@
 #          pkg_read.sh list PKG COMPONENT_ID
 #          pkg_read.sh plist PKG KEY...
 #          pkg_read.sh manifest PKG NEW_FILE
-#          pkg_read.sh volume PKG NEW_DIR
+#          pkg_read.sh volume PKG NEW_DIR [--manifest-origins]
 #          pkg_read.sh facts PKG
 #          Reads a family .pkg, a product archive or a flat component, the same way on Linux, a modern
 #          Mac and 10.9, with no pkgutil, lsbom or PlistBuddy. Every PKG may instead be a directory that
@@ -24,6 +24,8 @@
 #          in order. A missing key fails.
 #          manifest: export the uniquely selected regular manifest's exact bytes to NEW_FILE;
 #          refuse an existing output, a linked manifest or missing/ambiguous selection.
+#          With --manifest-origins, volume prints a complete stream of installed manifest paths,
+#          component identifiers, declared install locations and entry kinds after volume validation.
 #          facts: sorted lines of `SUBJECT FACT VALUE...`:
 #            distribution host-architectures ARCHS
 #            distribution os-version-min VERSION      (and os-version-max, when declared)
@@ -38,7 +40,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 SELF="$(cd "$(dirname "$0")" && pwd)"
 usage() {
-  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | manifest PKG NEW_FILE | volume PKG NEW_DIR | facts PKG" >&2
+  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | manifest PKG NEW_FILE | volume PKG NEW_DIR [--manifest-origins] | facts PKG" >&2
   exit 2
 }
 die() { echo "pkg_read: $*" >&2; exit 1; }
@@ -49,7 +51,9 @@ case "$cmd" in
   payload) [ $# -ge 2 ] || usage ;;
   list) [ $# -eq 1 ] || usage ;;
   plist) [ $# -ge 1 ] || usage ;;
-  manifest|volume) [ $# = 1 ] || usage ;;
+  manifest) [ $# = 1 ] || usage ;;
+  volume)
+    case "$#:${2-}" in 1:|2:--manifest-origins);;*)usage;;esac;;
   facts) [ $# -eq 0 ] || usage ;;
   *) usage ;;
 esac
@@ -169,7 +173,7 @@ case "$cmd" in
       [ -f "$SELF/$volume_dependency" ] && [ -r "$SELF/$volume_dependency" ] && [ ! -L "$SELF/$volume_dependency" ] || { echo "pkg_read: volume needs reader data $volume_dependency" >&2;exit 2; }
     done
     . "$SELF/lib/pkg-volume.sh"
-    shipyard_pkg_volume "$1"
+    shipyard_pkg_volume "$@"
     ;;
   expand)
     [ ! -e "$1" ] && [ ! -L "$1" ] || die "$1 already exists"
