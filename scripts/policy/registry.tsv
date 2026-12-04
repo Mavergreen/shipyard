@@ -145,7 +145,7 @@ line-repo	operation	declared	-	typed	scoped	line-repo.md	planned	check	operation
 link-farm	runtime	declared	-	typed	scoped	link-farm.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 link-ownership	runtime	declared	-	typed	scoped	link-ownership.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 linux-build	workflow	declared	-	typed	scoped	linux-build.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-linux-compiler-defaults	operation	declared	-	typed	scoped	linux-compiler-defaults.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
+linux-compiler-defaults	operation	linux-host-darwin-cross-configure	linux-compiler.cmake	typed	none	linux-compiler-defaults.md	implemented	configure-linux-compiler	cmake-configure	selected-architecture-sdk-and-pinned-toolchain	tests/linux-toolchain-test.sh
 linux-gate-first	workflow	declared	-	typed	scoped	linux-gate-first.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 linux-install-fallback	operation	linux-shipyard-install-prefix	linux-shipyard-install.sh	typed	none	linux-install-fallback.md	implemented	install-shipyard-prefix	prefix-install	system-prefix-writability-and-explicit-per-user-fallback	tests/linux-shipyard-prefix-test.sh
 linux-package-uninstall-test	runtime	declared	-	typed	scoped	linux-package-uninstall-test.md	planned	check	runtime	legacy-home=scripts/pkg_read.sh	pending

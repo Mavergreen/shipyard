@@ -1,10 +1,11 @@
 # linux-compiler-defaults
 
-State: planned; no executable enforcement is claimed.
+State: implemented by the shared Linux-host toolchain configuration.
 
-Contract: On Linux the shared toolchain defaults unspecified compilers to the pinned clang22 and ld64.lld. Consumers do not supply bespoke toolchain/compiler flags, and a host cmake stand-in cannot recurse into shipyard-cmake.
-
-Intended home: `MavericksToolchain.cmake`.
+The toolchain selects Darwin and the architecture's floor, fetches the pinned
+SDK and uses clang22 for languages without an explicit compiler. It checks that
+each selected compiler exists before exposing it to CMake. The fixture covers
+x86_64, arm64, the preset-independent configure and an explicit compiler override.
 
 ## Source context
 
@@ -30,5 +31,3 @@ Binding: Prerequisites/failures belong to the shared action; package/tree parity
 >   `sudo -n` or a writable `/usr/local/mavergreen`, the prefix is `~/.local/mavergreen/shipyard`, said
 >   on stderr. Revisit when the cmake product ships a Linux build, or a family Linux build needs a
 >   tool the list lacks (add it there, not to the product).
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
