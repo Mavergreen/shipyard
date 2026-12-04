@@ -47,6 +47,16 @@ die() { echo "release-notes: $1" >&2; exit 1; }
 [ -n "$TAG" ] || die "--tag is required"
 [ -n "$VER" ] || die "--version is required"
 [ -n "$PRODUCT" ] || die "--product is required (the bare product noun, e.g. OpenSSH)"
+# spec: tests/release-notes-test.sh -- explicit product names are plain text; the port title owns the "for Mavericks" suffix.
+if ! printf '%s\n' "$PRODUCT" | LC_ALL=C awk '
+  NR==1 && NF && $0 !~ /[\001-\037\177]|^ | $/ {name=1}
+  END {exit !(NR==1 && name)}
+'; then
+  die "--product must be the bare product noun on one line"
+fi
+case "$VER:$PRODUCT" in
+  *-mavericks.*:*' for Mavericks') die "--product must be the bare product noun; the title adds 'for Mavericks'" ;;
+esac
 [ -n "$OUT" ] || die "--out is required"
 
 # spec: SKILL.md "Standalone archive" -- the section is read from the archive itself, so a product

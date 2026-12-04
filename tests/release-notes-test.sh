@@ -84,6 +84,16 @@ gen "$r" 9.9p2-mavericks.1 >/dev/null
 grep -q '^## OpenSSH 9.9p2 for Mavericks (9.9p2-mavericks.1)$' "$r/OUT.md" \
   || { echo "FAIL new: title"; cat "$r/OUT.md"; exit 1; }
 grep -q 'First release of OpenSSH 9.9p2' "$r/OUT.md" || { echo "FAIL new: first-release wording"; exit 1; }
+
+# spec: scripts/release-notes.sh -- use the explicit bare brand for a port; the renderer owns the Mavericks suffix.
+if gen "$r" 9.9p2-mavericks.1 --product 'OpenSSH for Mavericks' >"$r/INVALID" 2>&1; then
+  echo "FAIL a preformatted brand produced a duplicated port title"; exit 1
+fi
+grep -q 'bare product noun' "$r/INVALID" || { cat "$r/INVALID"; exit 1; }
+if gen "$r" 9.9p2-mavericks.1 --product "$(printf 'OpenSSH\n### Unexpected heading')" >"$r/INVALID" 2>&1; then
+  echo "FAIL a multiline product created extra Markdown"; exit 1
+fi
+grep -q 'bare product noun' "$r/INVALID" || { cat "$r/INVALID"; exit 1; }
 grep -q 'https://example.com/notes/9.9p2' "$r/OUT.md" || { echo "FAIL new: upstream link"; exit 1; }
 grep -q 'Requires Mac OS X 10.9.5 or later' "$r/OUT.md" || { echo "FAIL new: floor"; exit 1; }
 sh "$here/../scripts/check-release-notes.sh" "$r/OUT.md" 9.9p2-mavericks.1 >/dev/null \
