@@ -100,7 +100,7 @@ host-generator-native	operation	declared	-	typed	scoped	host-generator-native.md
 host-guard-explicit	checkout	declared	-	typed	scoped	host-guard-explicit.md	planned	check	checkout	legacy-home=scripts/check-host-tools.sh	pending
 host-libcxx-built	operation	declared	-	typed	scoped	host-libcxx-built.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
 host-parity	runtime	declared	-	typed	scoped	host-parity.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
-host-tools-declared	operation	declared	-	typed	scoped	host-tools-declared.md	planned	check	operation	legacy-home=scripts/check-shell-portability.sh	pending
+host-tools-declared	operation	tracked-scripts-after-host-policy-adoption	host-tools-declarations.sh	typed	none	host-tools-declared.md	implemented	check-host-tools	conventions-check	whole-tracked-script-inventory-and-host-headers	tests/check-host-tools-test.sh
 host-update-permission	decision	declared	-	typed	scoped	host-update-permission.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 icon-explicit	artifact	declared	-	typed	scoped	icon-explicit.md	planned	check	artifact	legacy-home=scripts/check-preset-icons.sh	pending
 identifier	artifact	declared	rules/artifact.sh	typed	scoped	identifier.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
