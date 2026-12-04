@@ -16,8 +16,11 @@ S="$here/../scripts/check-artifact-conformance.sh"
 ok() {  # facts on stdin must pass
   printf '%s\nend-of-facts\n' "$2" | sh "$S" >/dev/null 2>&1 || { echo "FAIL $1: expected pass"; exit 1; }
 }
-no() {  # facts on stdin must fail, and name the check
-  out="$(printf '%s\nend-of-facts\n' "$3" | sh "$S" 2>&1)" && { echo "FAIL $1: expected failure"; exit 1; }
+no() {
+  no_stream "$1" "$2" "$(printf '%s\nend-of-facts' "$3")"
+}
+no_stream() {  # a real or fixture stream must fail, and name the check
+  out="$(printf '%s\n' "$3" | sh "$S" 2>&1)" && { echo "FAIL $1: expected failure"; exit 1; }
   printf '%s\n' "$out" | grep -qi "$2" || { echo "FAIL $1: should mention '$2', got: $out"; exit 1; }
 }
 
@@ -738,7 +741,7 @@ _nodesc_facts="$(sh "$AF" "$_nr/dist-nodesc" 9.9p2-mavericks.6 "$_nr")"
 _nodesc_line="$(printf '%s\n' "$_nodesc_facts" | grep '^appcast-notes ')"
 [ "$_nodesc_line" = "appcast-notes appcast.xml" ] \
   || { echo "FAIL: an emptied <description> should emit 'appcast-notes appcast.xml' with no digest field; got: $_nodesc_line"; exit 1; }
-no "notes: a real appcast with an emptied description fails" "notes" "$_nodesc_facts"
+no_stream "notes: a real appcast with an emptied description fails" "notes" "$_nodesc_facts"
 
 # spec: scripts/artifact-facts.sh -- a REAL appcast built from genuinely DIFFERENT notes must be
 #       detected as a mismatch. Two real renders, not a hand-typed hash: this pins the digest
@@ -762,7 +765,7 @@ _a_digest="$(printf '%s\n' "$_mismatch_facts" | sed -n 's/^notes-render [^ ]* \(
 _b_digest="$(printf '%s\n' "$_mismatch_facts" | sed -n 's/^appcast-notes [^ ]* \(..*\)$/\1/p')"
 [ "$_a_digest" != "$_b_digest" ] \
   || { echo "FAIL: rendering two genuinely different notes files should not produce equal digests"; exit 1; }
-no "notes: a real appcast rendered from DIFFERENT notes is a mismatch" "notes" "$_mismatch_facts"
+no_stream "notes: a real appcast rendered from DIFFERENT notes is a mismatch" "notes" "$_mismatch_facts"
 
 # spec: scripts/artifact-facts.sh -- the style line must be stripped by TAG, not by its literal
 #       CSS text. Change the injected
@@ -855,6 +858,12 @@ _trunc_out="$(printf '%s\n' 'expected 1.0.0-mavericks.1
 pkg p.pkg 1.0.0-mavericks.1 10.9.5 dev.mavergreen.x
 asset p.pkg 10' | sh "$S" 2>&1)" \
   && { echo "FAIL: a stream with no end-of-facts sentinel must not pass; got: $_trunc_out"; exit 1; }
+
+for suffix in 'asset unmeasured 0' 'end-of-facts'; do
+  _stream_rc=0
+  printf '%s\nend-of-facts\n%s\n' "$GOOD" "$suffix" | sh "$S" > /dev/null 2>&1 || _stream_rc=$?
+  [ "$_stream_rc" = 2 ] || { echo "FAIL: completion marker must appear exactly once as the last record ($suffix)"; exit 1; }
+done
 
 # spec: scripts/check-artifact-conformance.sh -- an `abort` record means the producer gave up,
 #       so the stream is untrustworthy no matter what else it carries -- including a sentinel.

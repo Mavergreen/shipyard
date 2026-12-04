@@ -46,11 +46,20 @@ sh "$SELF/artifact-observation.sh" produce --root "$ROOT" --plan "$WORK/release-
 case "$status" in
  0) verdict=pass;;
  1) verdict=fail;;
- *) blocked artifact-coherent 'native conformance could not measure the complete distribution' 'restore supported artifact types and native readers';;
+ *)
+  for log in producer consumer;do
+   if [ -f "$WORK/conformance/$log.log" ];then cat "$WORK/conformance/$log.log" >&2;fi
+  done
+  blocked producer-complete 'native conformance could not complete fact production and validation' 'restore supported artifact types and native readers';;
 esac
 receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$verdict" &&
- cmp -s "$WORK/inventory" "$WORK/conformance/inventory.tsv" ||
- blocked artifact-coherent 'native conformance evidence is incomplete or stale' 'repeat native conformance with a stable complete distribution'
+ cmp -s "$WORK/inventory" "$WORK/conformance/inventory.tsv" &&
+ awk -F '\t' '
+  $1=="identity" && $2=="producer-status" {n++; if($3!="0")bad=1}
+  END{exit !(n==1 && !bad)}
+ ' "$WORK/conformance/observation.tsv" ||
+ blocked producer-complete 'native conformance evidence is incomplete or stale' 'repeat native conformance with a stable complete distribution'
+result producer-complete pass 'complete native fact stream verified against the final distribution inventory' '-'
 if [ "$status" = 1 ];then
  cat "$WORK/conformance/consumer.log" >&2
  result artifact-coherent fail 'native conformance rejected the complete distribution' 'fix the named conformance violations'
