@@ -92,7 +92,8 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
      if sh "$SELF/structured/read.sh" read-json "$w/app.json" --out "$w/app.model" 2> "$w/app.error";then
       awk -v slug="$desired" -v locator="$locator" -v repository="$subject" -f "$SELF/remote-app.awk" "$w/app.model" > "$w/app.result" || exit 2
       tr '\011' '\037' < "$w/app.result" > "$w/app.verdict" || exit 2
-      IFS="$sep" read -r verdict remedy < "$w/app.verdict"
+      IFS="$sep" read -r verdict remedy app_operation < "$w/app.verdict"
+      if [ "$app_operation" != - ];then provider=api;operation=$app_operation;fi
      else remedy=malformed-app-access-observation;fi
     fi;;
    github-package-access)remedy=capability-adapter-required;;
