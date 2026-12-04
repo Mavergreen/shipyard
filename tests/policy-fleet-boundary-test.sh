@@ -42,7 +42,7 @@ exit 1
 FLEET
 chmod 755 "$w/host/mavergreen-fleet"
 mkdir -p "$r/ignored-work/tmp" "$r/.github/workflows"
-printf 'on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
+printf 'on:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
 git -C "$r" add .
 git -C "$r" -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm fixture
 rc=0

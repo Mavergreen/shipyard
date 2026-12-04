@@ -9,7 +9,7 @@ scripts=$(CDPATH='' cd "$scripts" && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-fleet-bridge.XXXXXX");trap 'rm -rf "$w"' EXIT
 policy_fixture "$w/product";r=$w/product
 mkdir -p "$r/.github/workflows" "$w/host-bin"
-printf 'on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
+printf 'on:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
 mkdir "$r/component"
 printf 'component\n' > "$r/component/INGREDIENTS.md"
 git -C "$r" add .
@@ -64,7 +64,7 @@ export FLEET_TEST_ARGS FLEET_TEST_CWD FLEET_TEST_POLICY FLEET_TEST_REPORT FLEET_
 rc=0
 PATH="$w/host-bin:$PATH" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo Mavergreen/demo --format records > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 0 ] || { echo "FAIL: complete read-only Fleet audit returned $rc expected 0";cat "$w/error";exit 1; }
-awk -F '\t' '$1=="identity" && $2=="scope" && $3=="fleet-configuration-audit" {scope=1} $1=="result" && $3=="pass" {n++} END{exit !(scope && n==4)}' "$w/out" || { echo 'FAIL: complete Fleet subjects were not represented';exit 1; }
+awk -F '\t' '$1=="identity" && $2=="scope" && $3=="fleet-configuration-audit" {scope=1} $1=="result" && $2~/^github-/ && $3=="pass" {n++} END{exit !(scope && n==4)}' "$w/out" || { echo 'FAIL: complete Fleet subjects were not represented';exit 1; }
 deferred=$(awk -F '\t' '$8=="planned" {n++} END{print n+0}' "$scripts/policy/registry.tsv")
 awk -F '\t' -v expected="$deferred" '$1=="summary" && $10==expected {coverage=1} $1=="identity" && $2=="adoption-readiness" && $3=="incomplete" {readiness=1} END{exit !(coverage && readiness)}' "$w/out" || { echo 'FAIL: Fleet slice concealed pending convention migration';exit 1; }
 [ "$(cat "$w/policy")" = "$scripts" ] || { echo 'FAIL: Fleet used another policy installation';exit 1; }
@@ -160,7 +160,7 @@ scenario=self-selected-policy
 original_scripts=$scripts
 policy_fixture "$w/self-product";r=$w/self-product
 mkdir -p "$r/.github/workflows"
-printf 'on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
+printf 'on:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
 cp -pR "$scripts" "$r/scripts"
 git -C "$r" add .
 git -C "$r" -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm self-check

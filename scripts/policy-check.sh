@@ -40,9 +40,42 @@ ROOT="$(CDPATH='' cd "$ROOT" && pwd -P)"
 if [ "$KIND" = auto ] && { [ -f "$ROOT/INGREDIENTS.md" ] || [ -f "$ROOT/UPSTREAM_VERSION" ] || [ -f "$ROOT/.github/workflows/release.yml" ]; }; then KIND=product; fi
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-command.XXXXXX")"
 trap 'st=$?; rm -rf "$w"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
+remote_blocked() {
+ status=2
+ printf 'schema\tshipyard-policy/v1\nidentity\tscope\tfleet-configuration-audit\nidentity\texecution-authority\tnone\nresult\tfleet-configuration\tblocked\t.\t%s\t%s\nend\t3\n' "$2" "$3" > "$1"
+}
 if [ "$REPO_STATE" = yes ];then
+ repository_ready=yes
+ if full_root=$(sh "$SELF/policy/repository-root.sh" "$ROOT");then ROOT=$full_root
+ else
+  repository_ready=no;status=2
+  remote_blocked "$w/report" "incomplete repository context" "select the complete Git repository root"
+ fi
+ if [ "$repository_ready" = yes ];then
+ policy_code=$(sh "$SELF/policy/code-digest.sh") || exit 2
+ sh "$SELF/policy/snapshot.sh" --root "$ROOT" --out "$w/checkout-snapshot" || exit 2
  status=0
- sh "$SELF/policy/fleet-bridge.sh" --root "$ROOT" --repo "$REPO" --out "$w/report" || status=$?
+ sh "$SELF/policy/evaluate.sh" --root "$ROOT" --tier checkout --prepared '' --snapshot "$w/checkout-snapshot" --report "$w/checkout" --kind "$KIND" || status=$?
+ if [ "$status" = 0 ];then
+  sh "$SELF/policy/fleet-bridge.sh" --root "$ROOT" --repo "$REPO" --out "$w/remote" || status=$?
+  sh "$SELF/policy/format.sh" validate "$w/remote" || exit 2
+  sh "$SELF/policy/snapshot.sh" --root "$ROOT" --out "$w/after-snapshot" || exit 2
+  if ! cmp -s "$w/checkout-snapshot" "$w/after-snapshot" || [ "$policy_code" != "$(sh "$SELF/policy/code-digest.sh")" ];then
+   remote_blocked "$w/remote" "source or policy changed between checkout and remote audit" "repeat both tiers with unchanged inputs"
+  fi
+  shasum -a 256 < "$w/checkout-snapshot" > "$w/snapshot-hash" || exit 2
+  read -r checkout_sha rest < "$w/snapshot-hash"
+  awk -F '\t' -v code="$policy_code" -v snapshot="$checkout_sha" '
+   BEGIN {OFS="\t";print "schema","shipyard-policy/v1";print "identity","prerequisite","checkout";print "identity","checkout-source-sha256",snapshot;n=2}
+   $1=="schema" || $1=="end" {next}
+   $1=="summary" {subjects+=$4;if(FILENAME==ARGV[1]) {deferred=$10;print "identity","checkout-policy-version",$2;n++};next}
+   {print;n++;if($1=="result")counts[$3]++}
+   END {print "summary",code,"repo-state",subjects,counts["pass"]+0,counts["fail"]+0,counts["exempt-with-record"]+0,counts["blocked"]+0,counts["not-applicable"]+0,deferred+0;print "end",n+1}
+  ' "$w/checkout" "$w/remote" > "$w/report" || exit 2
+ else
+  cp "$w/checkout" "$w/report"
+ fi
+ fi
 else
 set -- --root "$ROOT" --out "$w/snapshot"
 [ -z "$IMPORT" ] || set -- "$@" --export-manifest "$IMPORT"
