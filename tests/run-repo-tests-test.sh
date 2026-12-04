@@ -153,6 +153,9 @@ fresh; printf "$lockfile" > tests/a.sh; printf "$lockfile" > tests/b.sh
 PATH="$noperl" command -v perl >/dev/null 2>&1 && { echo "FAIL: the no-perl PATH still finds perl"; exit 1; }
 PATH="$noperl" MAVERICKS_TEST_JOBS=2 sh "$S" >/dev/null 2>&1 \
   || { echo "FAIL no perl: with no perl the files must run one at a time, so neither finds the lock taken"; exit 1; }
+fresh; printf '#!/bin/sh\nif read -r x; then exit 1; fi\nexit 0\n' > tests/in.sh
+printf 'caller input\n' | PATH="$noperl" MAVERICKS_TEST_JOBS=2 sh "$S" >/dev/null 2>&1 \
+  || { echo "FAIL no perl: a serial test must read /dev/null instead of the runner's stdin"; exit 1; }
 rc=0; PATH="$noperl" MAVERICKS_TEST_JOBS=x sh "$S" >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL no perl: a bad MAVERICKS_TEST_JOBS is still a usage error (exit 2), got $rc"; exit 1; }
 
