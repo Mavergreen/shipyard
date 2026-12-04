@@ -37,7 +37,7 @@ HOOK
 POST_FAIL=
 export POST_FAIL
 sh "$here/scripts/stage_product.sh" --stage "$stage" --product "$product" --name OpenSSH \
-  --version 1 --scripts-out "$scripts" --preinstall-hook "$w/pre-hook" --postinstall-hook "$w/post-hook"
+  --version 1 --scripts-out "$scripts" --requires container-tools --preinstall-hook "$w/pre-hook" --postinstall-hook "$w/post-hook"
 cat > "$w/stubs/rm" <<'SHIM'
 #!/bin/sh
 # spec: tests/stage-product-target-test.sh -- log accidental deletion without touching any files.
@@ -76,9 +76,19 @@ for phase in preinstall postinstall; do
 done
 [ ! -s "$INSTALL_LOG" ] || fail 'escaping prefix performed work'
 
+if sh "$scripts/preinstall" /fixture.pkg "$volume" "$volume/" > "$w/requirements.out" 2>&1; then
+  fail 'preinstall accepted a missing dependency'
+fi
+grep -q 'OpenSSH needs container-tools installed first' "$w/requirements.out" ||
+  fail 'preinstall did not identify the missing dependency'
+[ ! -s "$INSTALL_LOG" ] || fail 'preinstall ran the helper or hook before checking requirements'
+[ -f "$volume/$product_path/bin/ssh" ] || fail 'preinstall removed the outgoing files before checking requirements'
+mkdir -p "$volume/usr/local/mavergreen/container-tools" "$volume/usr/local/mavergreen/var/openssh"
+touch "$volume/usr/local/mavergreen/container-tools/mavergreen.plist" "$volume/usr/local/mavergreen/var/openssh/state"
 sh "$scripts/preinstall" /fixture.pkg "$volume" "$volume/"
 printf 'unlink %s/\npre %s\n' "$volume" "$volume" > "$w/expected"
 cmp "$w/expected" "$INSTALL_LOG" || fail 'unlink and preinstall hook did not run in order'
+[ -f "$volume/usr/local/mavergreen/var/openssh/state" ] || fail 'preinstall removed persisted state'
 [ ! -e "$volume/$product_path" ] || fail 'the outgoing target tree was left in place'
 [ -f "$stage/$product_path/bin/ssh" ] || fail 'preinstall touched the staged tree'
 [ -f "$outside/$product/bin/ssh" ] || fail 'preinstall touched another volume'

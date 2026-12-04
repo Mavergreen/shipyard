@@ -1,6 +1,11 @@
 # install-order
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the generated entry points in `scripts/stage_product.sh`.
+The portable target fixture checks requirement failure before any side effect,
+unlink before the preinstall hook, removal after that hook, preservation of
+persisted state, link before the postinstall hook, and no slimming for a
+secondary volume. The existing stage-product suites also exercise updater
+loading, bundle cleanup, and boot-volume behavior.
 
 Existing or intended home: `scripts/stage_product.sh`. Tier: operation.
 
