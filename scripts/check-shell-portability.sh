@@ -26,11 +26,12 @@ set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 tmpd="$(mktemp -d "${TMPDIR:-/tmp}/shell-portability.XXXXXX")"
 trap 'rm -rf "$tmpd"' EXIT
-inspection=
-if [ "${1-}" = --inspect-subshells ];then
+inspection=;inspection_kind=
+case "${1-}" in
+ --inspect-subshells|--inspect-assertions)
   [ $# = 2 ] && [ -f "$2" ] && [ -r "$2" ] || exit 2
-  inspection=$2
-fi
+  inspection=$2;inspection_kind=${1#--inspect-};;
+esac
 rulesfile="$tmpd/rules"
 : > "$tmpd/negok"
 cat > "$rulesfile" <<'RULES'
@@ -77,7 +78,9 @@ function flush(   i, t) {
   if (ABORT) { print unit "\tparse\t" ln[ERRL] "\t" ERR; return }
   if (t) tailof[t] = -1
   for (i = 1; i <= NN; i++) {
-    if (kind[i] != "subshell" && kind[i] != "arith") continue
+    if (inspection_kind=="assertions") {
+      if (kind[i]!="assert" && kind[i]!="neg")continue
+    } else if (kind[i]!="subshell" && kind[i]!="arith")continue
     if (!masked(i)) continue
     if (exempt(line[i]) || exempt(cline[i])) {
       if (mode == "strict") print unit "\t" ln[line[i]] "\texempt"
@@ -385,7 +388,7 @@ function parse_andor(   t) {
 function parse_pipeline(   t, neg, si) {
   neg = 0
   next_token()
-  if (TT == "W" && !TQ && TV == "!") { neg = 1; newnode("neg", TL) }
+  if (TT == "W" && !TQ && TV == "!") neg = newnode("neg", TL)
   else if (!(TT == "W" && !TQ && TV == "time")) unget()
   si = CIGN; if (neg) CIGN = 1
   for (;;) {
@@ -397,6 +400,7 @@ function parse_pipeline(   t, neg, si) {
   }
   CIGN = si
   if (neg && t) { ok[t] = 1; ig[t] = 1 }
+  if (neg && inspection_kind=="assertions")return neg
   return t
 }
 
@@ -486,6 +490,9 @@ function parse_command(   nd, w, l, prev, cnt) {
     }
     if (w == "[[") {
       for (;;) { next_token(); if (TT == "W" && TV == "]]") break; if (TT == "EOF" || ABORT) { die("unclosed [["); return 0 } }
+      if (inspection_kind=="assertions") {
+        nd = newnode("assert", l); cline[nd] = TL; redirs(); return nd
+      }
       simple(); return 0
     }
     if (w == "function") {
@@ -508,7 +515,7 @@ function parse_command(   nd, w, l, prev, cnt) {
 AWK
 
 if [ -n "$inspection" ];then
-  LC_ALL=C awk -v mode=strict -f "$tmpd/subshell.awk" "$inspection"
+  LC_ALL=C awk -v mode=strict -v inspection_kind="$inspection_kind" -f "$tmpd/subshell.awk" "$inspection"
   exit "$?"
 fi
 

@@ -528,7 +528,7 @@ bare_path() {  # $1 = dir: the tools a fetch uses, without shasum or sha256sum
 
 @test "shipyard_release_sha: an unlisted, ambiguous or missing SHA256SUMS fails" {
   printf '%s  a.tar\n%s  a.tar\n' "$SHA" "$SHA" > "$WORK/SHA256SUMS"
-  run shipyard_release_sha "file://$WORK" c.tar; [ "$status" -eq 1 ]; [[ "$output" == *"c.tar is not listed"* ]]
+  run shipyard_release_sha "file://$WORK" c.tar; [ "$status" -eq 1 ]; [[ "$output" == *"c.tar is not listed"* ]] || false
   run shipyard_release_sha "file://$WORK" a.tar; [ "$status" -eq 1 ]
   rm "$WORK/SHA256SUMS"
   run shipyard_release_sha "file://$WORK" a.tar; [ "$status" -eq 1 ]; [[ "$output" == *"could not fetch"* ]]

@@ -22,6 +22,7 @@ git -C "$r" rm -q --cached VERSION; rm "$r/VERSION"
 mkdir -p "$r/.superpowers"; printf 'private\n' > "$r/.superpowers/QUEUE.md"; git -C "$r" add -f .superpowers/QUEUE.md
 run_case tracked-work 1
 cat > "$w/expected" <<'DATA'
+clean	assertions-fail	not-applicable
 clean	automerge-preset-no-repeat	not-applicable
 clean	cannot-verify-blocked	pass
 clean	ingredients-present	pass
@@ -47,6 +48,7 @@ clean	version-output-ignored	pass
 clean	version-untracked	pass
 clean	workflow-duplicate-keys	not-applicable
 clean	working-files-private	pass
+tracked-version	assertions-fail	not-applicable
 tracked-version	automerge-preset-no-repeat	not-applicable
 tracked-version	cannot-verify-blocked	pass
 tracked-version	ingredients-present	pass
@@ -72,6 +74,7 @@ tracked-version	version-output-ignored	pass
 tracked-version	version-untracked	fail
 tracked-version	workflow-duplicate-keys	not-applicable
 tracked-version	working-files-private	pass
+tracked-work	assertions-fail	not-applicable
 tracked-work	automerge-preset-no-repeat	not-applicable
 tracked-work	cannot-verify-blocked	pass
 tracked-work	ingredients-present	pass
