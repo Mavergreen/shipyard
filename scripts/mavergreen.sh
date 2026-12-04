@@ -77,6 +77,7 @@ versioned() {
   esac
 }
 up() { printf '%s' "${1%/*}" | awk -F/ '{ for (i = 1; i <= NF; i++) printf "../" }'; }
+farm_target() { printf '%s%s/%s' "$(up "$1")" "$2" "$3"; }
 owner() {
   _t="$(readlink "$1")"
   while case "$_t" in ../*) true ;; *) false ;; esac; do _t="${_t#../}"; done
@@ -97,9 +98,17 @@ refusals() {
     _full="$MG/$_link"
     [ -L "$_full" ] || { [ ! -e "$_full" ] || echo "$_link exists and is not a mavergreen link"; continue; }
     _o="$(owner "$_full")"
-    [ "$_o" = "$1" ] && continue
-    [ -f "$(manifest "$_o")" ] && [ "$(group_of "$_o")" = "$_g" ] && [ "$_link" = "$_rel" ] \
-      && [ "$(readlink "$_full")" = "$(up "$_link")$_o/$_link" ] && continue
+    _actual="$(readlink "$_full")"
+    if [ "$_o" = "$1" ]; then
+      [ "$_actual" = "$(farm_target "$_link" "$1" "$_rel")" ] || echo "$_link is not the expected mavergreen link"
+      continue
+    fi
+    if ! valid "$_o" || [ ! -f "$(manifest "$_o")" ];then
+      echo "$_link is not a mavergreen link"
+      continue
+    fi
+    [ "$(group_of "$_o")" = "$_g" ] && [ "$_link" = "$_rel" ] \
+      && [ "$_actual" = "$(farm_target "$_link" "$_o" "$_rel")" ] && continue
     echo "$_link is owned by $_o"
   done
 }
@@ -108,7 +117,7 @@ place() {
     [ -n "$_link" ] || continue
     mkdir -p "$MG/${_link%/*}"
     rm -f "$MG/$_link"
-    ln -s "$(up "$_link")$1/$_rel" "$MG/$_link"
+    ln -s "$(farm_target "$_link" "$1" "$_rel")" "$MG/$_link"
   done
 }
 farm_dirs() {
@@ -191,7 +200,7 @@ do_check() {
     [ "$(mf "$_p" product)" = "$_p" ] || { echo "mavergreen: $_p's manifest names product '$(mf "$_p" product)'" >&2; _n=$((_n + 1)); }
     _mode=versioned; [ "$(selection "$(group_of "$_p")")" = "$_p" ] && _mode=bare
     _missing="$(plan_links "$_p" "$_mode" | while IFS="	" read -r _link _rel; do
-      [ -L "$MG/$_link" ] && [ "$(owner "$MG/$_link")" = "$_p" ] || echo "$_link"; done)"
+      [ -L "$MG/$_link" ] && [ "$(readlink "$MG/$_link")" = "$(farm_target "$_link" "$_p" "$_rel")" ] || echo "$_link"; done)"
     [ -z "$_missing" ] || { echo "mavergreen: $_p is missing links: $(printf '%s' "$_missing" | tr '\n' ' ')" >&2; _n=$((_n + 1)); }
     if [ -f "$MG/var/system-replace/$_p/.replaced" ]; then need_pb check; _n=$((_n + $(replace_drift "$_p"))); fi
   done

@@ -1,10 +1,13 @@
 # helper-check-drift
 
-State: planned; no executable enforcement is claimed.
+State: implemented by the installed `mavergreen check` command. It reports
+manifest and farm inconsistencies on standard error, including a symlink
+whose target has the correct owner but names a different export. Native
+macOS checks also read recorded system replacements for drift.
 
 Contract: The helper check command detects dangling/unowned farm links, product-directory mismatch, missing links and system-replacement drift, reports on stderr and exits nonzero; installed-shipyard assertions invoke it.
 
-Intended home: `scripts/mavergreen.sh`.
+Implementation: `scripts/mavergreen.sh`.
 
 ## Source context
 

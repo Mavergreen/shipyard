@@ -1,8 +1,11 @@
 # link-ownership
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. Link and select derive the owner
+from each symlink target and check its exact export path. They refuse
+occupied paths that belong to another group or were never created for the
+requested export.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 
