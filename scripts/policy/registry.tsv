@@ -111,7 +111,7 @@ ingredient-link-owner	operation	ingredient-notes	rules/ingredient-notes.sh	typed
 ingredient-links	operation	ingredient-notes	rules/ingredient-notes.sh	typed	scoped	ingredient-links.md	implemented	render-ingredient-notes	ingredient-notes	rendered-pin-bullets-and-usable-explanations	tests/check-release-notes-test.sh
 ingredient-propagation	workflow	declared	-	typed	scoped	ingredient-propagation.md	planned	check	workflow	legacy-home=.github/workflows/repackage-on-ingredient-bump.yml	pending
 ingredient-settled	remote	adopted-ingredient-status	rules/ingredients-settled.sh	typed	none	ingredient-settled.md	implemented	decide-ingredient-status	ingredients-settled	source-bound-pins-and-published-tag-metadata	tests/ingredients-settled.bats
-ingredient-tracked	operation	declared	-	typed	scoped	ingredient-tracked.md	planned	check	operation	legacy-home=scripts/check-ingredient-pins.sh	pending
+ingredient-tracked	operation	repackage-selected-git-source-pins	rules/check-ingredient-pins.sh	typed	none	ingredient-tracked.md	implemented	check-ingredient-tracking	ingredient-pins	tracked-pin-path-and-paired-git-refs-manager-captures	tests/check-ingredient-pins-test.sh
 ingredients-present	checkout	declared	rules/checkout.sh	typed	none	ingredients-present.md	implemented	check	checkout	source-snapshot	tests/policy-check-test.sh
 install-hook-status	operation	declared	-	typed	scoped	install-hook-status.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
 install-order	operation	generated-installer-phase-order	rules/stage-product.sh	typed	none	install-order.md	implemented	stage-product	stage-product	target-requirements-unlink-hook-removal-link-and-post-hook	tests/stage-product-target-test.sh
