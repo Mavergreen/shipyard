@@ -51,6 +51,8 @@ printf '%s\n' "$out" | grep -qF 'https://example.com/releases/v1.1)' \
   || { echo "FAIL: 1.1.0 must not be mistaken for a repackage of 1.1.0.1 or 11.1.0 -- the glob must match the whole upstream: $out"; exit 1; }
 
 # spec: scripts/upstream-notes.sh -- misshapen upstream ref names are never publication evidence.
+git add build/upstream-release-notes-url.sh
+git commit -qm "track upstream hook"
 git tag 4.0.1-mavericks.preview
 out="$(sh "$S" --url-only 4.0.1-mavericks.1 2>"$w/err")" && rc=0 || rc=$?
 [ "$rc" = 0 ] && [ "$out" = "https://example.com/releases/v4.0.1" ] \
@@ -102,10 +104,23 @@ mk_repo_with_hook() {   # $1 = dir, $2 = hook body
 u1="$work/u-new"
 mk_repo_with_hook "$u1" '#!/bin/sh
 printf "https://example.com/notes/%s\n" "$1"'
+# spec: release-notes.sh -- for a new upstream the strict path executes only the committed regular hook.
+out="$(cd "$u1" && MAVERICKS_ROOT="$u1" sh "$S" --url-only 1.2.3-mavericks.1 2>"$w/error")" && rc=0 || rc=$?
+[ "$rc" = 5 ] && [ -z "$out" ] && grep -q 'committed regular hook' "$w/error" ||
+  { echo "FAIL untracked hook is release evidence: $rc $out";exit 1; }
+git -C "$u1" add build/upstream-release-notes-url.sh
+git -C "$u1" commit -qm 'track upstream hook'
 ( cd "$u1" && git tag 1.2.3-mavericks.1 ) || exit 1
 out="$(cd "$u1" && MAVERICKS_ROOT="$u1" sh "$S" --url-only 1.2.3-mavericks.1)" && rc=0 || rc=$?
 [ "$rc" = 0 ] && [ "$out" = "https://example.com/notes/1.2.3" ] \
   || { echo "FAIL --url-only new upstream: rc=$rc out='$out'"; exit 1; }
+
+cp "$u1/build/upstream-release-notes-url.sh" "$w/good-hook"
+printf '#!/bin/sh\necho https://example.com/elsewhere\n' > "$u1/build/upstream-release-notes-url.sh"
+out="$(MAVERICKS_ROOT="$u1" sh "$S" --url-only 1.2.3-mavericks.1 2>"$w/error")" && rc=0 || rc=$?
+[ "$rc" = 5 ] && [ -z "$out" ] && grep -q 'differs from the committed hook' "$w/error" ||
+  { echo "FAIL edited hook is release evidence: $rc $out";exit 1; }
+mv "$w/good-hook" "$u1/build/upstream-release-notes-url.sh"
 
 ( cd "$u1" && git tag 1.2.3-mavericks.2 ) || exit 1
 out="$(cd "$u1" && MAVERICKS_ROOT="$u1" sh "$S" --url-only 1.2.3-mavericks.2 2>/dev/null)" && rc=0 || rc=$?
@@ -132,8 +147,12 @@ out="$(cd "$u3" && MAVERICKS_ROOT="$u3" sh "$S" 1.2.3-mavericks.1 2>/dev/null)" 
 # spec: scripts/upstream-notes.sh -- a successful hook must print exactly one usable Markdown destination.
 for bad in https:// https:///empty-host 'https://user@example.com/note' 'https://x.example/notes[unsafe]'; do
   printf '#!/bin/sh\nprintf "%%s\\n" "%s"\n' "$bad" > "$u3/build/upstream-release-notes-url.sh"
+  git -C "$u3" add build/upstream-release-notes-url.sh
+  git -C "$u3" commit -qm 'record invalid fixture destination'
+
   out="$(MAVERICKS_ROOT="$u3" sh "$S" --url-only 1.2.3-mavericks.1 2>"$w/err")" && rc=0 || rc=$?
-  [ "$rc" = 5 ] && [ -z "$out" ] || { echo "FAIL non-renderable URL passed: $bad"; exit 1; }
+  [ "$rc" = 5 ] && [ -z "$out" ] && grep -q 'usable HTTP or HTTPS URL' "$w/err" ||
+    { echo "FAIL non-renderable URL passed: $bad"; exit 1; }
 done
 
 # spec: SKILL.md "Release notes" -- a shallow clone hides the tags, so an unknown tag list must

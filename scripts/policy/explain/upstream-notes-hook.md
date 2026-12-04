@@ -1,6 +1,6 @@
 # upstream-notes-hook
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for a due link on the strict release notes path. The hook receives the bare upstream version and must be a committed regular file with matching contents. A missing hook requires one explicit reason in INGREDIENTS.md.
 
 Existing or intended home: `scripts/upstream-notes.sh`. Tier: operation.
 

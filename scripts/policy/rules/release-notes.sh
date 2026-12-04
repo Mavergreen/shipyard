@@ -489,7 +489,7 @@ else
       fi
       ;;
     4)  # no hook -- allowed ONLY where the repo declares why
-      grep -q 'No upstream release notes: *[^ ]' "$MAVERICKS_ROOT/INGREDIENTS.md" 2>/dev/null \
+      LC_ALL=C awk '/^No upstream release notes:[ \t]*[^ \t\r]/ {n++} END{exit n!=1}' "$MAVERICKS_ROOT/INGREDIENTS.md" 2>/dev/null \
         || die "$VER ships a new upstream but this repo has no build/upstream-release-notes-url.sh, and INGREDIENTS.md does not say why (add the hook, or a line 'No upstream release notes: <reason>')"
       printf -- '- New upstream: %s %s.\n' "$PRODUCT" "$UP" >> "$tmp"
       ;;
