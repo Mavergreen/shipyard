@@ -336,7 +336,7 @@ standalone-notes	artifact	declared	-	typed	scoped	standalone-notes.md	planned	ch
 standalone-relocatable	artifact	declared	-	typed	scoped	standalone-relocatable.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 standalone-required	artifact	declared	-	typed	scoped	standalone-required.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 standalone-requires	artifact	declared	-	typed	scoped	standalone-requires.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
-standalone-shape	artifact	declared	-	typed	scoped	standalone-shape.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
+standalone-shape	artifact	declared	rules/artifact.sh	typed	none	standalone-shape.md	implemented	check	artifact	source-planned-dist,standalone-archive-reader	tests/policy-standalone-shape-test.sh
 standalone-text	artifact	declared	-	typed	scoped	standalone-text.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
 state-idempotent	operation	declared	-	typed	scoped	state-idempotent.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
 state-marker-format	operation	declared	-	typed	scoped	state-marker-format.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
