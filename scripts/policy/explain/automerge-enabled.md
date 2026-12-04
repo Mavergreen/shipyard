@@ -1,8 +1,10 @@
 # automerge-enabled
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the explicit remote tier.
 
-Existing or intended home: `fleet:configure`. Tier: remote.
+Native authority: `scripts/policy/remote.sh`; authenticated observations: `mavergreen-fleet configure`. Tier: remote.
+
+The native exporter binds this registry rule to the existing `github-automerge` capability and the complete source revision. Fresh readable `true` passes; `false` fails and proposes the scoped API operation; unavailable or malformed metadata blocks. `shipyard-check --repo-state` retains the checkout prerequisites and validates the complete Fleet report before exposing this verdict. The default checkout stays offline. Required-check producers, per-update merge policy, runtime credentials and adoption keep their own contracts.
 
 ## Source context
 

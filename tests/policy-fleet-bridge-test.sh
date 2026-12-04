@@ -64,7 +64,8 @@ export FLEET_TEST_ARGS FLEET_TEST_CWD FLEET_TEST_POLICY FLEET_TEST_REPORT FLEET_
 rc=0
 PATH="$w/host-bin:$PATH" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo Mavergreen/demo --format records > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 0 ] || { echo "FAIL: complete read-only Fleet audit returned $rc expected 0";cat "$w/error";exit 1; }
-awk -F '\t' '$1=="identity" && $2=="scope" && $3=="fleet-configuration-audit" {scope=1} $1=="result" && $2~/^github-/ && $3=="pass" {n++} END{exit !(scope && n==4)}' "$w/out" || { echo 'FAIL: complete Fleet subjects were not represented';exit 1; }
+awk -F '\t' '$1=="identity" && $2=="scope" && $3=="fleet-configuration-audit" {scope=1} $1=="result" && ($2~/^github-/ || $2=="automerge-enabled") && $3=="pass" {n++} END{exit !(scope && n==4)}' "$w/out" || { echo 'FAIL: complete Fleet subjects were not represented';exit 1; }
+awk -F '\t' '$1=="result" && $2=="automerge-enabled" && $3=="pass" {ok=1} $1=="result" && $2=="github-automerge" {bad=1} END{exit !(ok && !bad)}' "$w/out" || { echo 'FAIL: public remote audit omitted its canonical registry leaf';exit 1; }
 deferred=$(awk -F '\t' '$8=="planned" {n++} END{print n+0}' "$scripts/policy/registry.tsv")
 awk -F '\t' -v expected="$deferred" '$1=="summary" && $10==expected {coverage=1} $1=="identity" && $2=="adoption-readiness" && $3=="incomplete" {readiness=1} END{exit !(coverage && readiness)}' "$w/out" || { echo 'FAIL: Fleet slice concealed pending convention migration';exit 1; }
 [ "$(cat "$w/policy")" = "$scripts" ] || { echo 'FAIL: Fleet used another policy installation';exit 1; }

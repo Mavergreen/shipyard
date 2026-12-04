@@ -24,7 +24,7 @@ sh "$SELF/snapshot.sh" --root "$root" --out "$w/after" || exit 2
 cmp -s "$w/source" "$w/after" || { echo 'policy-remote: source changed during export' >&2;exit 2; }
 shasum -a 256 < "$w/source" > "$w/hash";read -r source rest < "$w/hash"
 printf 'schema\tshipyard-remote/v1\nidentity\tkind\tdesired\nidentity\tpolicy-version\t%s\nidentity\trepository\t%s\nidentity\tsource-revision\t%s\nidentity\tsource-sha256\t%s\n' "$version" "$repo" "$revision" "$source"
-printf 'desired\tgithub-automerge\t%s\tgithub-automerge\ttrue\trepository\t%s\n' "$repo" "$revision"
+printf 'desired\tautomerge-enabled\t%s\tgithub-automerge\ttrue\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-required-checks\t%s\tgithub-required-checks\t%s\trepository\t%s\n' "$repo" "$checks" "$revision"
 printf 'desired\tgithub-actions-policy\t%s\tgithub-actions-policy\tread-no-approve\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-topics\t%s\tgithub-topics\tvalid\trepository\t%s\n' "$repo" "$revision"
