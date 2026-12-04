@@ -79,3 +79,48 @@ stevedore.pin" ]
   SOURCE_DATE_EPOCH=7 run sh "$WORK/only/source-date-epoch.sh"
   [ "$output" = 7 ]
 }
+
+@test "verification rejects an absent or changed copied dependency" {
+  mkdir -p "$WORK/trusted/policy/rules" "$WORK/copied/sub"
+  cp -p "$CLOSURE" "$WORK/trusted/script-closure.sh"
+  if [ -f "$SCRIPTS/policy/rules/script-closure.sh" ];then
+    cp -p "$SCRIPTS/policy/rules/script-closure.sh" "$WORK/trusted/policy/rules/script-closure.sh"
+  fi
+  mkdir "$WORK/trusted/sub"
+  printf 'sh "$SELF/sub/helper.sh"\n' > "$WORK/trusted/start.sh"
+  printf 'echo hello\n' > "$WORK/trusted/sub/helper.sh"
+  cp -p "$WORK/trusted/start.sh" "$WORK/copied/start.sh"
+  run sh "$WORK/trusted/script-closure.sh" --verify-copy "$WORK/copied" start.sh
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"sub/helper.sh"* ]]
+  cp -p "$WORK/trusted/sub/helper.sh" "$WORK/copied/sub/helper.sh"
+  run sh "$WORK/trusted/script-closure.sh" --verify-copy "$WORK/copied" start.sh
+  [ "$status" -eq 0 ]
+  printf 'changed\n' > "$WORK/copied/sub/helper.sh"
+  run sh "$WORK/trusted/script-closure.sh" --verify-copy "$WORK/copied" start.sh
+  [ "$status" -eq 1 ]
+  rm "$WORK/copied/sub/helper.sh"
+  ln -s "$WORK/trusted/sub/helper.sh" "$WORK/copied/sub/helper.sh"
+  run sh "$WORK/trusted/script-closure.sh" --verify-copy "$WORK/copied" start.sh
+  [ "$status" -eq 1 ]
+  rm "$WORK/copied/sub/helper.sh"
+  cp -p "$WORK/trusted/sub/helper.sh" "$WORK/copied/sub/helper.sh"
+  chmod 700 "$WORK/copied/sub/helper.sh"
+  run sh "$WORK/trusted/script-closure.sh" --verify-copy "$WORK/copied" start.sh
+  [ "$status" -eq 1 ]
+}
+
+@test "a partial failed enumeration does not publish a closure" {
+  mkdir "$WORK/bin" "$WORK/trusted"
+  cp -p "$CLOSURE" "$WORK/trusted/script-closure.sh"
+  printf 'echo ok\n' > "$WORK/trusted/start.sh"
+  cat > "$WORK/bin/find" <<'SH'
+#!/bin/sh
+printf './start.sh\n'
+exit 8
+SH
+  chmod 755 "$WORK/bin/find"
+  PATH="$WORK/bin:$PATH" run sh "$WORK/trusted/script-closure.sh" start.sh
+  [ "$status" -eq 2 ]
+  [ -z "$output" ]
+}

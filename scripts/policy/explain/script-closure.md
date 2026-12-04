@@ -1,6 +1,6 @@
 # script-closure
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the script-copy boundary. Run `script-closure.sh --verify-copy DIR NAME...` to check the copied files’ bytes, modes and paths against the shared closure. Pass computed or otherwise invisible dependencies under `scripts/` as additional names. Resources outside that directory have a separate scope.
 
 Existing or intended home: `scripts/script-closure.sh`. Tier: operation.
 

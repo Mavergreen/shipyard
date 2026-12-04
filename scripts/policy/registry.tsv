@@ -286,7 +286,7 @@ runner-memory	operation	declared	-	typed	scoped	runner-memory.md	planned	check	o
 rust-linux	operation	declared	-	typed	scoped	rust-linux.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending
 same-tree-reuse	workflow	declared	-	typed	scoped	same-tree-reuse.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
 scaffold-drift	checkout	tracked-scaffold-manifest	rules/scaffold.sh	path	none	scaffold-drift.md	implemented	check	checkout	shared-native-source-bound-scaffold	tests/policy-scaffold-drift-test.sh
-script-closure	operation	declared	-	typed	scoped	script-closure.md	planned	check	operation	legacy-home=scripts/script-closure.sh	pending
+script-closure	operation	copied-shared-scripts	rules/script-closure.sh	path	none	script-closure.md	implemented	verify-copy	script-closure	literal-closure-plus-explicit-computed-dependencies	tests/script-closure.bats
 script-location	workflow	declared	-	typed	scoped	script-location.md	planned	check	workflow	legacy-home=.github/workflows/release.yml	pending
 sdk-bytes-immutable	artifact	declared	-	typed	scoped	sdk-bytes-immutable.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 sdk-fetch-only	artifact	declared	-	typed	scoped	sdk-fetch-only.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
