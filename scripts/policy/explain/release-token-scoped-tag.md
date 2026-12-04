@@ -1,6 +1,11 @@
 # release-token-scoped-tag
 
-State: planned; no executable enforcement is claimed.
+State: implemented for the shared reusable publisher.
+
+Runner: `scripts/policy/workflow/publisher-retry.sh --contract release-token-scoped-tag`.
+
+Evidence: `tests/policy-publisher-token-test.sh` checks the actual publisher
+and mutations of its GitHub token, job permission and checkout inputs.
 
 Contract: Release tag creation uses GITHUB_TOKEN through the shared publisher rather than a personal access token; historical hand-written gh release commands are superseded.
 

@@ -10,7 +10,7 @@ if [ "${1-}" = --contract ];then
  [ $# -ge 2 ] || exit 2
  rule=$2;shift 2
 fi
-case "$rule" in publish-retry-cleanup|release-token-scoped-tag);;*)exit 2;;esac
+case "$rule" in publish-retry-cleanup|release-token-scoped-tag|version-rechecked);;*)exit 2;;esac
 [ "$#" = 4 ] && [ "$1" = --workflow ] && [ "$3" = --out ] || exit 2
 workflow=$2;out=$4
 [ -f "$workflow" ] && [ ! -L "$workflow" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
@@ -29,7 +29,7 @@ if ! sh "$SELF/model.sh" read "$w/workflow" --out "$w/model" > "$w/output" 2> "$
  result blocked workflow "unsupported or incomplete publisher model: $(cat "$w/error")" 'restore supported complete workflow YAML'
 else
  status=0
- awk -v check="$rule" -v expectations="$w/expectations" -f "$SELF/publisher-retry-cases.awk" "$w/model" > "$w/contexts" 2> "$w/error" || status=$?
+ awk -v check="$rule" -v expectations="$w/expectations" -f "$SELF/publisher-retry-cases.awk" -f "$SELF/publisher-version-cases.awk" "$w/model" > "$w/contexts" 2> "$w/error" || status=$?
  case "$status" in
   0)
    if [ "$rule" = release-token-scoped-tag ];then
@@ -39,14 +39,18 @@ else
    elif sh "$SELF/model.sh" evaluate --scope steps --model "$w/model" --contexts "$w/contexts" --out "$w/evaluation" > "$w/output" 2> "$w/error" &&
       [ -s "$w/evaluation" ];then
     model_hash=$(hash_file "$w/model");context_hash=$(hash_file "$w/contexts")
-    awk -v model_hash="$model_hash" -v context_hash="$context_hash" -f "$SELF/publisher-retry-result.awk" "$w/expectations" "$w/evaluation" > "$w/cases" || status=$?
+    awk -v rule="$rule" -v model_hash="$model_hash" -v context_hash="$context_hash" -f "$SELF/publisher-retry-result.awk" "$w/expectations" "$w/evaluation" > "$w/cases" || status=$?
     case "$status" in
     0|1)
      printf 'identity\tworkflow-model-sha256\t%s\nidentity\tscenario-input-sha256\t%s\n' "$model_hash" "$context_hash" >> "$w/report"
      sort "$w/cases" > "$w/ordered"
      tab=$(printf '\t')
      while IFS="$tab" read -r scenario verdict why;do
-      if [ "$verdict" = pass ];then remedy=-;else remedy='restore retry and final cleanup eligibility';fi
+      case "$verdict:$rule" in
+       pass:*)remedy=-;;
+       *:version-rechecked)remedy='require the target-bound publishing version check before every release attempt';;
+       *)remedy='restore retry and final cleanup eligibility';;
+      esac
       result "$verdict" "$scenario" "$why" "$remedy"
      done < "$w/ordered" ;;
     *)status=2
@@ -59,6 +63,8 @@ else
   1)
    if [ "$rule" = release-token-scoped-tag ];then
     result fail workflow "$(cat "$w/error")" 'bind each publishing action to its caller GitHub token'
+   elif [ "$rule" = version-rechecked ];then
+    result fail workflow "$(cat "$w/error")" 'require the target-bound publishing version check before every release attempt'
    else
     result fail workflow "$(cat "$w/error")" 'use three identical publication attempts with exact-tag cleanup'
    fi ;;
