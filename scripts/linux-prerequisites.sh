@@ -10,9 +10,9 @@
 # spec: tests/linux-prerequisites-test.sh
 set -eu
 CHECK=""
-case "${1:-}" in
-  --check) CHECK=1 ;;
-  '') : ;;
+case "$#:${1:-}" in
+  1:--check) CHECK=1 ;;
+  0:) : ;;
   *) echo "usage: linux-prerequisites.sh [--check]" >&2; exit 2 ;;
 esac
 table="${LINUX_PREREQUISITES:-cmake cmake command -v cmake
@@ -34,20 +34,20 @@ missing() {
 }
 m="$(missing)"
 [ -n "$m" ] || { echo "linux-prerequisites: all present" >&2; exit 0; }
-if [ "$(id -u)" -eq 0 ]; then _s=""
-elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then _s="sudo -n"
-else _s=-; fi
-[ "$(id -u)" -eq 0 ] || [ "${SUDO+set}" != set ] || _s="${SUDO:--}"
 names="$(printf '%s\n' "$m" | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $1 }')"
 pkgs="$(printf '%s\n' "$m" | awk '{ print $2 }' | sort -u | tr '\n' ' ' | sed 's/ $//')"
 why=""
 if [ -n "$CHECK" ]; then why="--check installs nothing"
 elif ! command -v apt-get > /dev/null 2>&1; then why="there is no apt-get"
-elif [ "$_s" = - ]; then why="this user is not root and has no working sudo -n"
+else
+  if [ "$(id -u)" -eq 0 ]; then _s=""
+  elif [ "${SUDO+set}" = set ]; then _s="${SUDO:--}"
+  elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then _s="sudo -n"
+  else _s=-; fi
+  [ "$_s" != - ] || why="this user is not root and has no working sudo -n"
 fi
 if [ -z "$why" ]; then
   echo "linux-prerequisites: installing $pkgs (for $names)" >&2
-  if [ "$_s" = - ]; then _s=""; fi
   # shellcheck disable=SC2086
   { $_s env DEBIAN_FRONTEND=noninteractive apt-get update -qq \
       && $_s env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $pkgs; } > /dev/null \
