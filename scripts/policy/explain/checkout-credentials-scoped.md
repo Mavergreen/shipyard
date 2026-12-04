@@ -1,10 +1,20 @@
 # checkout-credentials-scoped
 
-State: planned; no executable enforcement is claimed.
+State: implemented for direct checkout steps in authored workflow and composite action sources.
 
 Contract: Read-only build/check checkout steps disable persisted GitHub credentials; write authority is scoped to explicit authenticated publish/configuration operations.
 
-Intended home: `scripts/policy/workflow/model.sh`.
+Runner: `scripts/policy/workflow/checkout-credentials.sh`.
+
+Run `sh scripts/policy/workflow/checkout-credentials.sh --root ROOT` to inspect
+the typed checkout inputs in `.github/workflows` and local composite actions
+under `.github/actions`. The native rule requires explicit false
+credential persistence and reads YAML comments and shell script text only as
+their respective source roles. Unsupported input expressions block the result.
+GitHub token authority for publishing is checked by `release-token-scoped-tag`.
+Inspect third-party reusable action behavior through its producer contract.
+
+Evidence: `tests/policy-checkout-credentials-test.sh`.
 
 ## Source context
 
@@ -40,4 +50,4 @@ Binding: Finding: EXAMPLE ver/conventions/build YAML illustrates linux-gate-firs
 >     runs-on: macos-26
 > ```
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this workflow contract.
