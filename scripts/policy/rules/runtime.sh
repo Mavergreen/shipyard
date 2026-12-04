@@ -89,8 +89,7 @@ while IFS="$tab" read -r asset encoded_path;do
   blocked 'runner artifact paths differ from the final distribution' 'bind the shipped files from the supplied distribution before executing the runtime plan'
 done < "$WORK/runtime-paths"
 
-# Evidence belongs to a separately trusted run. Verify bindings, completion and
-# saved process results through the shared verifier without invoking a suite.
+# spec: tests/policy-runtime-tier-test.sh -- verify the caller-trusted run's bindings and process results without invoking a suite.
 status=0
 sh "$SELF/../test-evidence.sh" verify --root "$ROOT" --plan "$plan" --evidence "$frozen" \
  --dist "$DIST" --out "$WORK/runtime-verification" || status=$?

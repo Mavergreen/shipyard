@@ -52,7 +52,7 @@ rm "$w/dist/unplanned"
 printf 'feed\tfeed\twidget.xml\t-\n' >> "$r/release-artifacts.tsv"
 run 2 --dist "$w/dist" --release-context "$w/no-package"
 check_result artifact-coherent blocked
-# A feedback plan still needs every final subject declared by the source.
+# spec: scripts/policy/rules/artifact.sh -- a feedback plan needs every final subject declared by the source.
 printf 'program\tprogram\twidget-{version}\tx86_64\n' > "$r/release-artifacts.tsv"
 compile "$w/incompatible.c"
 run 1 --dist "$w/dist" --release-context "$w/no-package"
