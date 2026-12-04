@@ -22,16 +22,51 @@ tag="${2:?usage: delete-draft-release.sh OWNER/REPO TAG}"
 pages="$(gh api "repos/$repo/releases?per_page=100" --paginate)"
 ids="$(printf '%s\n' "$pages" | python3 -c '
 import json, sys
-tag, text, dec, i = sys.argv[1], sys.stdin.read(), json.JSONDecoder(), 0
-while True:
-    while i < len(text) and text[i].isspace():
-        i += 1
-    if i >= len(text):
-        break
-    page, i = dec.raw_decode(text, i)
-    for r in page:
-        if r.get("draft") is True and r.get("tag_name") == tag:
-            print(r["id"])
+
+def unique_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate release metadata key")
+        obj[key] = value
+    return obj
+
+tag = sys.argv[1]
+text = sys.stdin.read()
+decoder = json.JSONDecoder(object_pairs_hook=unique_object)
+i = 0
+seen_ids = set()
+matches = []
+seen_page = False
+try:
+    while True:
+        while i < len(text) and text[i].isspace():
+            i += 1
+        if i == len(text):
+            break
+        page, i = decoder.raw_decode(text, i)
+        if not isinstance(page, list):
+            raise ValueError("release page must be an array")
+        seen_page = True
+        for release in page:
+            if not isinstance(release, dict):
+                raise ValueError("malformed release record")
+            release_id = release.get("id")
+            draft = release.get("draft")
+            release_tag = release.get("tag_name")
+            if type(release_id) is not int or release_id < 1 or release_id in seen_ids:
+                raise ValueError("invalid or duplicate release ID")
+            if type(draft) is not bool or not isinstance(release_tag, str) or not release_tag:
+                raise ValueError("unsupported release tag or draft state")
+            seen_ids.add(release_id)
+            if draft and release_tag == tag:
+                matches.append(release_id)
+    if not seen_page:
+        raise ValueError("missing release page")
+except ValueError as error:
+    sys.exit("delete-draft-release: cannot verify listing: " + str(error))
+for release_id in matches:
+    print(release_id)
 ' "$tag")"
 
 if [ -z "$ids" ]; then
