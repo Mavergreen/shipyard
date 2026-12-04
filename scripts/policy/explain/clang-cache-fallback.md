@@ -1,10 +1,13 @@
 # clang-cache-fallback
 
-State: planned; no executable enforcement is claimed.
+State: implemented at the Linux compiler fetch boundary.
 
-Contract: Preserve an existing different clang22 prefix and use a side-by-side per-user pinned cache with a stderr diagnostic. Without root, sudo or a writable shared prefix use that cache too. Revisit when a Linux runner lacks sudo or a parity-dependent build receives the cache; a bare-uid container alone does not trigger that revisit.
-
-Intended home: `scripts/fetch_clang22.sh`.
+The fetcher returns a matching installed compiler when available. It tries the
+shared installer when the standard prefix is free and writable, then uses the
+pinned per-user cache with a diagnostic when it cannot use that prefix. The
+installer checks again under the product lock so a concurrent installation of
+another release stays in place. The fixture also verifies the explicit cache
+override and unavailable sudo.
 
 ## Source context
 
@@ -31,5 +34,3 @@ Binding: Shared products input brings transitive requires; preserve Linux instal
 >   host with no root, no working `sudo -n` and no writable `/usr/local/mavergreen` (a container run as
 >   a bare uid) has `fetch_clang22.sh` fall back to its per-user cache, saying so on stderr: that trigger
 >   firing in a container, not on a runner, so it is not yet the revisit.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
