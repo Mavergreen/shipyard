@@ -43,6 +43,7 @@ trim() {  # $1 = label, $2 = the lines --go-trimpath must print, then fixture op
 }
 trim "build info with -trimpath=true" "arm64 yes" --trimpath
 trim "build info without -trimpath" "arm64 no"
+trim "a truncated Go build-info string with a convincing prefix" "arm64 unreadable" --trimpath --truncated-buildinfo
 trim "no Go build info prints nothing" "" --no-buildinfo
 printf 'not a Mach-O\n' > "$w/text"
 python3 -I "$P" "$w/text" >/dev/null 2>&1 && fail "a file that is not Mach-O exits non-zero"
