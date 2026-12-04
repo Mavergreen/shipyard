@@ -1,10 +1,11 @@
 # linux-install-fallback
 
-State: planned; no executable enforcement is claimed.
+State: implemented at the shared prefix staging and installation boundary.
 
-Contract: Without root, working sudo -n or writable /usr/local/mavergreen, install the prefix under ~/.local/mavergreen/shipyard and report that choice on stderr. Revisit when the cmake product has Linux binaries or a family build needs a prerequisite absent from the shared list.
-
-Intended home: `scripts/stage-shipyard-prefix.sh`.
+The installer checks the system prefix's writable ancestor and available sudo,
+then selects the per-user prefix when required. It names that path on stderr
+and updates its launchers and absolute preset toolchain path. The fixture also
+checks a previously absent relative installation root.
 
 ## Source context
 
@@ -30,5 +31,3 @@ Binding: Prerequisites/failures belong to the shared action; package/tree parity
 >   `sudo -n` or a writable `/usr/local/mavergreen`, the prefix is `~/.local/mavergreen/shipyard`, said
 >   on stderr. Revisit when the cmake product ships a Linux build, or a family Linux build needs a
 >   tool the list lacks (add it there, not to the product).
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

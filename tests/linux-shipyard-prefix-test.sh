@@ -56,7 +56,7 @@ mkdir "$w/p"
 listing() {  # $1 = tree: every entry, a link with its target, a file with its mode and checksum
   ( cd "$1" && find . ! -name mavergreen.plist | LC_ALL=C sort | while IFS= read -r e; do
       if [ -h "$e" ]; then printf '%s -> %s\n' "$e" "$(readlink "$e")"
-      elif [ -d "$e" ]; then printf '%s/\n' "$e"
+      elif [ -d "$e" ]; then printf '%s/ %s\n' "$e" "$(ls -ld "$e" | cut -c1-10)"
       else printf '%s %s %s\n' "$e" "$(ls -l "$e" | cut -c1-10)" "$(cksum < "$e")"; fi
     done )
 }
@@ -112,6 +112,11 @@ SUDO= sh "$S/install-shipyard-prefix.sh" --root "$w/r" --version 1.2.4 > /dev/nu
   || fail "a second install must replace the first; the manifest still says $("$STEVEDORE" plist get "$w/r/$rel/mavergreen.plist" version 2>/dev/null || :)"
 left="$(ls -A "$w/r/usr/local/mavergreen/.install-products/shipyard")"
 [ -z "$left" ] || fail "an install must leave nothing staged beside the prefix; left: $left"
+
+relative="$(cd "$w" && SUDO= sh "$S/install-shipyard-prefix.sh" --root relative --version 1.2.3 2> "$w/relative.log")" ||
+  { cat "$w/relative.log";fail "a new relative installation root must be resolved"; }
+[ "$relative" = "relative/$rel" ] && [ -h "$w/relative/usr/local/mavergreen/bin/shipyard-cmake" ] ||
+  fail "the relative installation must retain its root and launcher location"
 
 if [ "$(id -u)" -ne 0 ]; then
   mkdir -p "$w/ro" "$w/home"; chmod 555 "$w/ro"

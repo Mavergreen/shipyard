@@ -44,7 +44,11 @@ SUDO="${SUDO-$_sudo}"
 MG="$ROOT/usr/local/mavergreen"
 writable() {
   _a="$1"
-  while [ ! -e "$_a" ]; do _a="${_a%/*}"; [ -n "$_a" ] || _a=/; done
+  while [ ! -e "$_a" ]; do
+    parent="$(dirname -- "$_a")" || return 1
+    [ "$parent" != "$_a" ] || return 1
+    _a="$parent"
+  done
   [ -d "$_a" ] && [ -w "$_a" ]
 }
 AS=/usr/local/mavergreen/shipyard
