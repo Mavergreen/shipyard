@@ -181,26 +181,30 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
   ( cd "$_root" && find . \( -type f -o -type l \) ) | sed 's|^\./||' | enc \
     | awk -v pkg="$1" -v loc="$(printf '%s' "$_loc" | enc)" '{ print "installs " pkg " " loc $0 }'
   ( cd "$_root" && find . -type d \( -name '*.app' -o -name '*.prefPane' -o -name '*.kext' -o -name '*.bundle' \
-      -o -name '*.plugin' -o -name '*.framework' -o -name '*.appex' -o -name '*.xpc' -o -name '*.jdk' \) ) | sed 's|^\./||' \
-    | awk '{ n = split($0, c, "/"); nested = 0
+      -o -name '*.plugin' -o -name '*.framework' -o -name '*.appex' -o -name '*.xpc' -o -name '*.jdk' \) ) > "$sa_tmp/bundles" ||
+    { _pf_why="cannot enumerate the bundles of $_pf_pkg";return 1; }
+  LC_ALL=C awk '{ sub(/^\.\//, ""); n = split($0, c, "/"); nested = 0
              for (i = 1; i < n; i++) if (c[i] ~ /\.(app|prefPane|kext|bundle|plugin|framework|appex|xpc|jdk)$/) nested = 1
-             if (!nested) print }' \
-    | while IFS= read -r _bd; do
+             if (!nested) print }' "$sa_tmp/bundles" > "$sa_tmp/top-level-bundles" ||
+    { _pf_why="cannot classify the bundles of $_pf_pkg";return 1; }
+  while IFS= read -r _bd; do
         _id=none; _feed=""
         for _ip in Contents/Info.plist Resources/Info.plist Info.plist; do
           [ -f "$_root/$_bd/$_ip" ] || continue
           _id="$("$STEVEDORE" plist get "$_root/$_bd/$_ip" CFBundleIdentifier 2>/dev/null || echo none)"
           _feed="$("$STEVEDORE" plist get "$_root/$_bd/$_ip" SUFeedURL 2>/dev/null || true)"; break
         done
+        case "$_id" in *[[:space:]]*)_id=none;;esac
         printf 'bundle %s %s%s %s\n' "$1" "$(printf '%s' "$_loc" | enc)" "$(printf '%s' "$_bd" | enc)" "${_id:-none}"
         [ -z "$_feed" ] || printf 'sparkle %s %s%s %s\n' "$1" "$(printf '%s' "$_loc" | enc)" \
           "$(printf '%s' "$_bd" | enc)" "$(printf '%s' "$_feed" | tr -s '[:space:]' '_')"
-      done
+  done < "$sa_tmp/top-level-bundles"
   for _ld in Library/LaunchAgents Library/LaunchDaemons; do
     [ -z "$_loc" ] && [ -d "$_root/$_ld" ] || continue
     for _lp in "$_root/$_ld"/*.plist; do
       [ -f "$_lp" ] || continue
       _lab="$("$STEVEDORE" plist get "$_lp" Label 2>/dev/null || echo none)"
+      case "$_lab" in *[[:space:]]*)_lab=none;;esac
       printf 'launchd %s %s/%s %s\n' "$1" "$_ld" "$(basename "$_lp" | enc)" "${_lab:-none}"
     done
   done

@@ -39,6 +39,9 @@ compile "$w/main.c"
 run 0 --dist "$w/dist" --release-context "$w/no-package"
 check_result ingredients-present pass
 check_result producer-complete pass
+check_result identifier not-applicable
+check_result bundle-id not-applicable
+check_result launchd-label not-applicable
 check_result artifact-coherent pass
 check_result compat-symbols pass
 awk -F '\t' '$1=="summary" && $3=="artifact" {summary=1} $1=="identity" && $2=="execution-authority" && $3=="none" {authority=1} END{exit !(summary && authority)}' "$w/out" || fail 'lost artifact scope or authority'

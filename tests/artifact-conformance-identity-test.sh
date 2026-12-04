@@ -1,0 +1,55 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/check-artifact-conformance.sh -- package, top-level bundle and launchd identities each have a measured result.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+w=$(mktemp -d "${TMPDIR:-/tmp}/conformance-identity.XXXXXX")
+trap 'rm -rf "$w"' EXIT
+check() {
+ want=$1;shift
+ {
+  printf 'expected 1.2-mavericks.1\n'
+  printf '%s\n' "$@"
+  printf 'end-of-facts\n'
+ } > "$w/facts"
+ rm -f "$w/report"
+ rc=0
+ sh "$here/scripts/check-artifact-conformance.sh" --identity-observations "$w/report" \
+  < "$w/facts" > "$w/out" 2> "$w/error" || rc=$?
+ [ "$want" = "$rc" ] || { printf 'FAIL: conformance returned %s, expected %s\n' "$rc" "$want"; cat "$w/out" "$w/error"; exit 1; }
+ if [ "$want" = 2 ];then [ ! -e "$w/report" ];else sh "$here/scripts/policy/format.sh" validate "$w/report";fi
+}
+expect() {
+ awk -F '\t' -v id="$1" -v result="$2" '$1=="result" && $2==id {n++;if($3!=result)bad=1} END{exit !(n==1 && !bad)}' "$w/report" ||
+  { printf 'FAIL: expected %s %s\n' "$1" "$2"; cat "$w/report"; exit 1; }
+}
+check 0 'asset readme 10'
+expect identifier not-applicable
+expect bundle-id not-applicable
+expect launchd-label not-applicable
+
+pkg='pkg widget.pkg 1.2-mavericks.1 10.9.5 dev.mavergreen.widget'
+bundle='bundle widget.pkg Applications/Widget.app dev.mavergreen.widget'
+agent='launchd widget.pkg Library/LaunchAgents/dev.mavergreen.widget.plist dev.mavergreen.widget'
+check 0 "$pkg" "$bundle" "$agent"
+expect identifier pass
+expect bundle-id pass
+expect launchd-label pass
+
+check 1 'pkg widget.pkg 1.2-mavericks.1 10.9.5 org.upstream.widget' \
+ 'bundle widget.pkg Applications/Widget.app org.upstream.widget' \
+ 'launchd widget.pkg Library/LaunchAgents/wrong.plist dev.mavergreen.widget'
+expect identifier fail
+expect bundle-id fail
+expect launchd-label fail
+
+check 0 'pkg widget.pkg 1.2-mavericks.1 10.9.5 org.upstream.widget' "$bundle" "$agent" \
+ 'deviation identifier:widget.pkg Upstream installer identity retained'
+expect identifier exempt-with-record
+expect bundle-id pass
+expect launchd-label pass
+check 2 'pkg widget.pkg 1.2-mavericks.1 10.9.5 org.upstream.widget' \
+ 'deviation identifier Unscoped package identity deviation'
+check 2 'pkg widget.pkg 1.2-mavericks.1 10.9.5 org.upstream.widget' \
+ 'deviation identifier:** Blanket package identity deviation'
+printf 'PASS: artifact-conformance-identity\n'

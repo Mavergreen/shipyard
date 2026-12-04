@@ -32,7 +32,7 @@ build-output-ignored	checkout	declared	-	typed	scoped	build-output-ignored.md	pl
 build-outside-source	checkout	declared	-	typed	scoped	build-outside-source.md	planned	check	checkout	legacy-home=scripts/assert-tree-clean.sh	pending
 build-root-default	operation	declared	-	typed	scoped	build-root-default.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
 build-step-parity	workflow	declared	-	typed	scoped	build-step-parity.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-bundle-id	artifact	declared	-	typed	scoped	bundle-id.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
+bundle-id	artifact	declared	rules/artifact.sh	typed	scoped	bundle-id.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	artifact-conformance-identity-test
 bundled-requires	artifact	declared	-	typed	scoped	bundled-requires.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 bypass-mode	remote	declared	-	typed	scoped	bypass-mode.md	planned	check	remote	legacy-home=fleet:configure	pending
 bypass-scope	remote	declared	-	typed	scoped	bypass-scope.md	planned	check	remote	legacy-home=fleet:configure	pending
@@ -103,7 +103,7 @@ host-parity	runtime	declared	-	typed	scoped	host-parity.md	planned	check	runtime
 host-tools-declared	operation	declared	-	typed	scoped	host-tools-declared.md	planned	check	operation	legacy-home=scripts/check-shell-portability.sh	pending
 host-update-permission	decision	declared	-	typed	scoped	host-update-permission.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 icon-explicit	artifact	declared	-	typed	scoped	icon-explicit.md	planned	check	artifact	legacy-home=scripts/check-preset-icons.sh	pending
-identifier	artifact	declared	-	typed	scoped	identifier.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
+identifier	artifact	declared	rules/artifact.sh	typed	scoped	identifier.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	artifact-conformance-identity-test
 identifier-stable	decision	declared	-	typed	scoped	identifier-stable.md	planned	check	decision	legacy-home=scripts/render-manifest.sh	pending
 ingredient-bullet-folding	operation	declared	-	typed	scoped	ingredient-bullet-folding.md	planned	check	operation	legacy-home=scripts/ingredient-notes.sh	pending
 ingredient-changes-reported	workflow	declared	-	typed	scoped	ingredient-changes-reported.md	planned	check	workflow	legacy-home=.github/workflows/repackage-on-ingredient-bump.yml	pending
@@ -129,7 +129,7 @@ kext-restart-after-write	runtime	declared	-	typed	scoped	kext-restart-after-writ
 key-bridge	runtime	declared	-	typed	scoped	key-bridge.md	planned	check	runtime	legacy-home=scripts/sign_and_appcast.sh	pending
 key-scan-before-publish	runtime	declared	-	typed	scoped	key-scan-before-publish.md	planned	check	runtime	legacy-home=scripts/sign_and_appcast.sh	pending
 large-package-components	artifact	declared	-	typed	scoped	large-package-components.md	planned	check	artifact	legacy-home=scripts/set_install_floor.sh	pending
-launchd-label	artifact	declared	-	typed	scoped	launchd-label.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
+launchd-label	artifact	declared	rules/artifact.sh	typed	scoped	launchd-label.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	artifact-conformance-identity-test
 launcher-discovery	operation	declared	-	typed	scoped	launcher-discovery.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
 launcher-only	operation	declared	-	typed	scoped	launcher-only.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
 layout-retirement	artifact	declared	-	typed	scoped	layout-retirement.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending

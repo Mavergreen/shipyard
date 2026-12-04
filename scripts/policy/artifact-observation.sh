@@ -84,7 +84,7 @@ else
  [ "$producer_status" -le 255 ] || exit 2
  artifact_inventory --expected "$evidence/inventory.tsv" --out "$w/inventory" || exit 2
 fi
-consumer_status=not-run;verdict=blocked;reason=fact-producer-failed;status=2
+consumer_status=not-run;identity_results=;verdict=blocked;reason=fact-producer-failed;status=2
 [ "$mode" != produce ] || : > "$evidence/consumer.log"
 cat "$evidence/facts.txt" "$evidence/producer.log" > "$w/producer-combined"
 producer_class=$(sh "$scripts/run-repo-tests.sh" --classify "$scripts/artifact-facts.sh" "$producer_status" "$w/producer-combined") || exit 2
@@ -100,7 +100,11 @@ if [ "$producer_class" = pass ];then
  if awk -F '\t' -f "$SELF/artifact-fact-coverage.awk" "$w/inventory" FS=' ' "$evidence/facts.txt";then
   consumer_status=0
   set -- "$scripts/check-artifact-conformance.sh"
-  if [ "$phase" = before-sign ];then set -- "$@" --before-sign-request "$w/phase-request.tsv" --inventory "$w/inventory";fi
+  if [ "$phase" = before-sign ];then
+   set -- "$@" --before-sign-request "$w/phase-request.tsv" --inventory "$w/inventory"
+  else
+   set -- "$@" --identity-observations "$w/identity-results"
+  fi
   env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GITHUB_REPOSITORY="$repository" sh "$@" < "$evidence/facts.txt" > "$w/consumer.log" 2>&1 || consumer_status=$?
   if [ "$mode" = produce ];then cp "$w/consumer.log" "$evidence/consumer.log";fi
   case "$consumer_status" in
@@ -109,6 +113,24 @@ if [ "$producer_class" = pass ];then
    1)verdict=fail;reason=shared-conformance;status=1;;
    *)reason=conformance-unavailable;;
   esac
+  if [ "$phase" = final ] && [ "$status" != 2 ];then
+   if [ -f "$w/identity-results" ] && [ ! -L "$w/identity-results" ] &&
+      sh "$SELF/format.sh" validate "$w/identity-results" &&
+      LC_ALL=C awk -F '\t' -v status="$status" '
+       $1=="schema" || $1=="end" {next}
+       $1=="result" && $2~/^(identifier|bundle-id|launchd-label)$/ &&
+        $3~/^(pass|fail|not-applicable|exempt-with-record)$/ && $4=="dist" {
+         if(seen[$2]++ || (status==0 && $3=="fail"))bad=1
+         next
+       }
+       {bad=1}
+       END{exit !(seen["identifier"]==1 && seen["bundle-id"]==1 && seen["launchd-label"]==1 && !bad)}
+      ' "$w/identity-results";then
+    identity_results=$w/identity-results
+   else
+    verdict=blocked;reason=identity-observations-incomplete;status=2
+   fi
+  fi
  else reason=fact-coverage-incomplete;fi
 fi
 artifact_inventory --expected "$evidence/inventory.tsv" --out "$w/after" || exit 2
@@ -131,6 +153,9 @@ identity reader-profile-sha256 "$reader_profile"
 identity producer-status "$producer_status";identity consumer-status "$consumer_status"
 identity facts-sha256 "$(sha "$evidence/facts.txt")";identity producer-log-sha256 "$(sha "$evidence/producer.log")";identity consumer-log-sha256 "$(sha "$evidence/consumer.log")"
 printf 'result\t%s\t%s\tdist\t%s\t-\n' "$rule_id" "$verdict" "$reason" >> "$w/report"
+if [ -n "$identity_results" ];then
+ awk -F '\t' '$1=="result" {print}' "$identity_results" >> "$w/report"
+fi
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/report")" >> "$w/report"
 sh "$SELF/format.sh" validate "$w/report" || exit 2
 if [ "$mode" = produce ];then out=$evidence/observation.tsv

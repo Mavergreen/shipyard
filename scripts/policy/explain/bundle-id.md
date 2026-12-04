@@ -1,8 +1,10 @@
 # bundle-id
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the public artifact tier.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+Top-level bundles in the installed package volume use the `dev.mavergreen.` identifier namespace. A nested bundle belongs to its enclosing bundle. Declare a reasoned exception against the bundle identifier.
+
+`shipyard-check --dist` reports this verdict from fresh package conformance.
 
 ## Source context
 
