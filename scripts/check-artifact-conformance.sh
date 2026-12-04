@@ -47,13 +47,16 @@
 #       conformance (checked at package time)" -- what this checks and why, on all three axes
 #       (itself / neighbours / siblings), lives there.
 set -eu
-before_request=;before_inventory=
+before_request=;before_inventory=;identity_output=
 case "$#:${1:-}" in
  0:);;
+ 2:--identity-observations)
+  [ -n "$2" ] && [ ! -e "$2" ] && [ ! -L "$2" ] || exit 2
+  identity_output=$2;;
  4:--before-sign-request)
   [ "$3" = --inventory ] && [ -n "$2" ] && [ -n "$4" ] || exit 2
   before_request=$2;before_inventory=$4;;
- *)echo 'usage: check-artifact-conformance.sh [--before-sign-request FILE --inventory FILE]' >&2;exit 2;;
+ *)echo 'usage: check-artifact-conformance.sh [--before-sign-request FILE --inventory FILE | --identity-observations FILE]' >&2;exit 2;;
 esac
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/sdk-pins.sh"
@@ -95,6 +98,15 @@ if ! LC_ALL=C awk '
 fi
 
 grep '^deviation ' "$facts" > "$tmp/devs" || true
+if [ -n "$identity_output" ];then
+  LC_ALL=C awk '
+    $2~/^(identifier|bundle-id|launchd-label)(:|$)/ {
+      scope=$2;sub(/^[^:]*:?/,"",scope)
+      if(scope!~/[[:alnum:]]/ || NF<3)bad=1
+    }
+    END {exit bad ? 2 : 0}
+  ' "$tmp/devs" || { echo 'conformance: identity deviations require a subject scope and reason' >&2;exit 2; }
+fi
 # spec: scripts/deviation-reason.sh -- the ONE matcher, shared with assert_binary_compatible.sh.
 deviation_reason() { shipyard_deviation_reason "$tmp/devs" "$@"; }  # $1 = check, $2 = subject (optional)
 # spec: SKILL.md "Standalone archive" -- a standalone archive is the pkg's tree, so an entry of one is
@@ -107,6 +119,14 @@ entry_deviation_reason() {  # $1 = check, $2 = the artifact, $3 = the path insid
 }
 
 status=0
+if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
+identity_finding() {
+  [ -n "$identity_output" ] || return 0
+  case "$1" in
+    identifier|bundle-id|launchd-label)
+      printf '%s\t%s\n' "$1" "$2" >> "$tmp/identity-findings" || exit 2;;
+  esac
+}
 fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (optional), $4 = the archive or pkg holding $3 (optional)
   # spec: SKILL.md "Artifact conformance" -- a deviation excuses only its OWN check, only for the
   #       artifacts it names, and only with a reason (swift-toolchain's swift.org .pkg is the scoping
@@ -114,9 +134,11 @@ fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (option
   _c="$1"; _msg="$2"; _file="${3:-}"
   if [ -n "${4:-}" ]; then reason="$(entry_deviation_reason "$_c" "$4" "$_file")"; else reason="$(deviation_reason "$_c" "$_file")"; fi
   if [ -n "$reason" ]; then
+    identity_finding "$_c" exempt-with-record
     echo "conformance: ${_c}: DECLARED DEVIATION${_file:+ (${_file})} -- $reason"
     return 0
   fi
+  identity_finding "$_c" fail
   # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Conformance
   #       deviations" -- excusing requires a REASON; a bare "deviation <check>" with none must still
   #       fail here, the same way its sibling above (the completion sentinel) refuses to let any
@@ -188,7 +210,7 @@ while read -r kind file ver floor ident; do
       || fail floor "$file declares an install floor of $floor, not 10.9.5" "$file"
   fi
   case "$ident" in
-    dev.mavergreen.*) : ;;
+    dev.mavergreen.?*) : ;;
     *) fail identifier "$file has identifier '$ident', outside dev.mavergreen.*" "$file" ;;
   esac
 done < "$facts"
@@ -200,7 +222,7 @@ dec() { printf '%s' "$1" | sed -e 's/%20/ /g' -e 's/%25/%/g'; }
 while read -r kind file path id; do
   [ "$kind" = bundle ] || continue
   case "$id" in
-    dev.mavergreen.*) : ;;
+    dev.mavergreen.?*) : ;;
     *) fail bundle-id "$file installs $(dec "$path") as '$id', outside dev.mavergreen.*" "$id" ;;
   esac
 done < "$facts"
@@ -208,7 +230,7 @@ while read -r kind file path label; do
   [ "$kind" = launchd ] || continue
   p="$(dec "$path")"; base="${p##*/}"; base="${base%.plist}"
   case "$label" in
-    dev.mavergreen.*) : ;;
+    dev.mavergreen.?*) : ;;
     *) fail launchd-label "$file installs $p with Label '$label', outside dev.mavergreen.*" "$label" ;;
   esac
   [ "$base" = "$label" ] \
@@ -746,6 +768,32 @@ while read -r kind file script; do
   echo "conformance: kext-exclude-list: $file's $script edits AppleKextExcludeList other than through stage_product.sh --boot-kext -- every other key of Apple's file is left alone, so declare the kext's id with --boot-kext and drop the hand-written edit" >&2
   status=1
 done < "$facts"
+
+if [ -n "$identity_output" ];then
+  # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
+  LC_ALL=C awk '
+    BEGIN {OFS="\t"; split("identifier bundle-id launchd-label", rules); print "schema","shipyard-policy/v1"}
+    FILENAME==ARGV[1] {
+      if($1=="pkg") count["identifier"]++
+      if($1=="bundle") count["bundle-id"]++
+      if($1=="launchd") count["launchd-label"]++
+      next
+    }
+    $2=="fail" {failed[$1]++}
+    $2=="exempt-with-record" {exempt[$1]++}
+    END {
+      for(i=1;i<=3;i++) {
+        rule=rules[i]; n=count[rule]+0
+        if(failed[rule])print "result",rule,"fail","dist",failed[rule] " identity violation(s) among " n " measured subjects","fix the named conformance findings"
+        else if(exempt[rule])print "result",rule,"exempt-with-record","dist",exempt[rule] " documented identity deviation(s) among " n " measured subjects","see conformance findings"
+        else if(n)print "result",rule,"pass","dist",n " measured subjects","-"
+        else print "result",rule,"not-applicable","dist","no applicable subjects in the measured distribution","-"
+      }
+      print "end",3
+    }
+  ' "$facts" "$tmp/identity-findings" > "$tmp/identity-results" || exit 2
+  (set -C; cat "$tmp/identity-results" > "$identity_output") || exit 2
+fi
 
 if [ "$status" -eq 0 ];then
  if [ -n "$before_request" ];then echo "conformance: before-sign ok — $expected; deferred assets still require final conformance"

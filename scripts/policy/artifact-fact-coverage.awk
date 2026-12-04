@@ -11,8 +11,12 @@ $1=="asset" {
 $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  kind=($1=="pkg" ? "package" : ($1=="appcast" ? "feed" : ($1=="notes-render" ? "notes" : $1)))
  if(!($2 in expected) || expected[$2]!=kind)bad=1
- if(($1=="pkg" && NF!=5) || ($1=="standalone" && (NF<3 || $3!~/^(ok|fail)$/)) || ($1=="appcast" && NF!=6) || ($1=="notes-render" && (NF!=3 || length($3)!=64 || $3~/[^a-f0-9]/)) || ($1=="build-info" && NF<4))bad=1
+ if(($1=="pkg" && (NF!=5 || $3=="unreadable")) || ($1=="standalone" && (NF<3 || $3!~/^(ok|fail)$/)) || ($1=="appcast" && NF!=6) || ($1=="notes-render" && (NF!=3 || length($3)!=64 || $3~/[^a-f0-9]/)) || ($1=="build-info" && NF<4))bad=1
  typed[$2]++
+ next
+}
+$1~/^(bundle|launchd)$/ {
+ if(expected[$2]!="package" || NF!=4 || identities[$1 SUBSEP $2 SUBSEP $3]++)bad=1
  next
 }
 $1=="macho" {

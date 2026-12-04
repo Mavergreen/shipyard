@@ -8,6 +8,9 @@ BEGIN {
   rules["producer-complete"]=1
   rules["artifact-coherent"]=1
   rules["compat-symbols"]=1
+  identities["identifier"]=1
+  identities["bundle-id"]=1
+  identities["launchd-label"]=1
  } else if (tier=="runtime") {
   required["runtime-evidence-trust"]="trust"
   required["runtime-host"]="host"
@@ -34,7 +37,10 @@ $1=="identity" {
  next
 }
 $1=="result" {
- if (!($2 in rules) || verdict[$2] || $3!~/^(pass|fail|blocked)$/ || $4!="dist")bad=1
+ if ($4!="dist" || verdict[$2])bad=1
+ if ($2 in identities) {
+  if ($3!~/^(pass|fail|not-applicable|exempt-with-record)$/)bad=1
+ } else if (!($2 in rules) || $3!~/^(pass|fail|blocked)$/)bad=1
  verdict[$2]=$3
  counts[$3]++
  next
@@ -45,11 +51,19 @@ END {
   for (key in required)if (seen[key]!=1)bad=1
   for (rule in rules)if (verdict[rule]!="pass")bad=1
  } else if (status==1) {
-  if (counts["fail"]!=1 || counts["blocked"])bad=1
+  if (!counts["fail"] || counts["blocked"] ||
+      (tier=="artifact" && verdict["artifact-coherent"]!="fail" && verdict["compat-symbols"]!="fail"))bad=1
  } else if (status==2) {
   if (counts["blocked"]!=1 || counts["fail"])bad=1
  }
- if (verdict["artifact-coherent"] ~ /^(pass|fail)$/ && verdict["producer-complete"]!="pass")bad=1
+ if (verdict["artifact-coherent"] ~ /^(pass|fail)$/) {
+  if (verdict["producer-complete"]!="pass")bad=1
+  for (rule in identities) {
+   if (!verdict[rule] || (verdict[rule]=="fail" && verdict["artifact-coherent"]!="fail"))bad=1
+  }
+ } else {
+  for (rule in identities)if(verdict[rule])bad=1
+ }
  if (verdict["compat-symbols"] && verdict["artifact-coherent"]!="pass")bad=1
  exit bad ? 2 : 0
 }

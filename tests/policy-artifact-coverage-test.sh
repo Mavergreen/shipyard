@@ -58,4 +58,13 @@ run 2 "$w/unplanned-macho" unplanned-artifact-observation
 cat "$w/facts" > "$w/truncated-payload-macho"
 printf 'macho p.pkg\n' >> "$w/truncated-payload-macho"
 run 2 "$w/truncated-payload-macho" truncated-package-mach-o
+awk '$1=="pkg" {$3="unreadable"} {print}' "$w/facts" > "$w/unreadable-package"
+run 2 "$w/unreadable-package" unreadable-package
+cp "$w/facts" "$w/wrong-bundle-owner"
+printf 'bundle p.tar.gz Applications/Widget.app dev.mavergreen.widget\n' >> "$w/wrong-bundle-owner"
+run 2 "$w/wrong-bundle-owner" wrong-bundle-owner
+cp "$w/facts" "$w/duplicate-agent"
+printf '%s\n' 'launchd p.pkg Library/LaunchAgents/agent.plist dev.mavergreen.agent' \
+ 'launchd p.pkg Library/LaunchAgents/agent.plist dev.mavergreen.agent' >> "$w/duplicate-agent"
+run 2 "$w/duplicate-agent" duplicate-agent
 printf 'PASS: policy-artifact-coverage\n'

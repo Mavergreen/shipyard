@@ -1,8 +1,10 @@
 # identifier
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the public artifact tier.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+Package identifiers read from the shipped package use the `dev.mavergreen.` namespace. Declare a reasoned exception against the package filename.
+
+`shipyard-check --dist` reports this verdict from fresh package conformance.
 
 ## Source context
 

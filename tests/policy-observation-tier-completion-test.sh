@@ -18,15 +18,26 @@ cat > "$w/scripts/policy/rules/artifact.sh" <<'ADAPTER'
  printf 'result\tcompat-symbols\tpass\tdist\tcompatibility passed\t-\n'
  case "$SHIPYARD_TEST_ARTIFACT_FRAME" in
   missing-identities) printf 'end\t2\n';;
-  missing-producer-verdict)
+  missing-producer-verdict|missing-package-identity)
    for key in release-plan-sha256 inventory-sha256 dist-sha256 conformance-sha256 compatibility-sha256; do
     printf 'identity\tartifact-%s\t%064d\n' "$key" 0
    done
-   printf 'identity\tartifact-subject-count\t1\nend\t8\n';;
+   printf 'identity\tartifact-subject-count\t1\n'
+   n=8
+   if [ "$SHIPYARD_TEST_ARTIFACT_FRAME" = missing-package-identity ];then
+    printf 'result\tproducer-complete\tpass\tdist\tproducer completed\t-\n'
+    n=9
+   else
+    printf 'result\tidentifier\tpass\tdist\tidentifier observed\t-\n'
+    n=9
+   fi
+   printf 'result\tbundle-id\tnot-applicable\tdist\tno bundles\t-\n'
+   printf 'result\tlaunchd-label\tnot-applicable\tdist\tno agents\t-\n'
+   printf 'end\t%s\n' "$((n + 2))";;
  esac
 } > "$5/artifact-results"
 ADAPTER
-for variant in truncated missing-identities missing-producer-verdict;do
+for variant in truncated missing-identities missing-producer-verdict missing-package-identity;do
  status=0
  SHIPYARD_TEST_ARTIFACT_FRAME=$variant sh "$w/scripts/policy-check.sh" --root "$w/product" \
   --dist "$w/dist" --format records > "$w/report" 2> "$w/error" || status=$?

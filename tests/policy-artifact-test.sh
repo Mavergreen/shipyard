@@ -46,6 +46,12 @@ printf '\n# changed reader bytes\n' >> "$w/selected-nm"
 verify "$here/scripts" actual 2 changed-reader
 cp "$w/original-nm" "$w/selected-nm"
 awk -F '\t' '$1=="identity" && $2=="producer-status" && $3==0 {producer=1} $1=="result" && $2=="artifact-conformance" && $3=="pass" {passed=1} END{exit !(producer && passed)}' "$w/actual.evidence/observation.tsv" || { echo 'FAIL: real artifact conformance was not recorded';exit 1; }
+awk -F '\t' '
+ $1=="result" && $2=="identifier" && $3=="pass" {pkg=1}
+ $1=="result" && $2=="bundle-id" && $3=="not-applicable" {bundle=1}
+ $1=="result" && $2=="launchd-label" && $3=="not-applicable" {agent=1}
+ END{exit !(pkg && bundle && agent)}
+' "$w/actual.evidence/observation.tsv" || { echo 'FAIL: no complete identity measurement for the real package';exit 1; }
 package 1.3-mavericks.1
 run "$here/scripts" wrong-version 1
 verify "$here/scripts" wrong-version 1 rejected-version
@@ -57,7 +63,7 @@ cat > "$w/trusted/check-artifact-conformance.sh" <<'CHECKER'
 #!/bin/sh
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 printf consumed > "$SELF/../consumer-ran"
-exec sh "$SELF/check-artifact-conformance-original.sh"
+exec sh "$SELF/check-artifact-conformance-original.sh" "$@"
 CHECKER
 cat > "$w/trusted/artifact-facts.sh" <<'PRODUCER'
 #!/bin/sh

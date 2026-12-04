@@ -23,10 +23,10 @@ sha() {
 }
 receipt_verdict() {
  [ -f "$1" ] && [ ! -L "$1" ] && sh "$SELF/format.sh" validate "$1" || return 2
- awk -F '\t' -v rule="$2" -v expected="$3" '
+ awk -F '\t' -v rule="$2" -v expected="$3" -v count="$4" '
   $1=="result" {results++;if($2 ~ rule && $3==expected)matched++}
   $1=="identity" && $2=="execution-authority" {authority++;if($3!="none")bad=1}
-  END{exit !(results==1 && matched==1 && authority==1 && !bad)}
+  END{exit !(results==count && matched==1 && authority==1 && !bad)}
  ' "$1"
 }
 [ -d "$DIST" ] || blocked artifact-coherent 'distribution is unavailable' 'supply an existing --dist directory'
@@ -52,7 +52,7 @@ case "$status" in
   done
   blocked producer-complete 'native conformance could not complete fact production and validation' 'restore supported artifact types and native readers';;
 esac
-receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$verdict" &&
+receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$verdict" 4 &&
  cmp -s "$WORK/inventory" "$WORK/conformance/inventory.tsv" &&
  awk -F '\t' '
   $1=="identity" && $2=="producer-status" {n++; if($3!="0")bad=1}
@@ -60,6 +60,10 @@ receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$v
  ' "$WORK/conformance/observation.tsv" ||
  blocked producer-complete 'native conformance evidence is incomplete or stale' 'repeat native conformance with a stable complete distribution'
 result producer-complete pass 'complete native fact stream verified against the final distribution inventory' '-'
+awk -F '\t' '$1=="result" && $2~/^(identifier|bundle-id|launchd-label)$/ {print}' "$WORK/conformance/observation.tsv" >> "$RESULTS"
+if awk -F '\t' '$1=="result" && $3=="exempt-with-record" {exempt=1} END{exit !exempt}' "$WORK/conformance/observation.tsv";then
+ sed -n '/DECLARED DEVIATION/p' "$WORK/conformance/consumer.log" >&2
+fi
 if [ "$status" = 1 ];then
  cat "$WORK/conformance/consumer.log" >&2
  result artifact-coherent fail 'native conformance rejected the complete distribution' 'fix the named conformance violations'
@@ -74,7 +78,7 @@ case "$status" in
  1) verdict=fail;;
  *) blocked compat-symbols 'strict native compatibility could not measure the complete program set' 'restore the pinned analyzers and supported source/artifact inputs';;
 esac
-receipt_verdict "$WORK/compatibility/observation.tsv" '^(raw|packed)-program-compatibility$' "$verdict" &&
+receipt_verdict "$WORK/compatibility/observation.tsv" '^(raw|packed)-program-compatibility$' "$verdict" 1 &&
  cmp -s "$WORK/inventory" "$WORK/compatibility/inventory.tsv" ||
  blocked compat-symbols 'native compatibility evidence is incomplete or stale' 'repeat strict analysis with a stable complete distribution'
 if [ "$status" = 1 ];then
