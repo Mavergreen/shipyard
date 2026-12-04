@@ -29,6 +29,18 @@ function(_mavericks_xml_text out_var value)
   set(${out_var} "${value}" PARENT_SCOPE)
 endfunction()
 
+# spec: tests/sparkle-comparison-key-test.sh -- CMake and the appcast use the same validated numeric key.
+function(_mavericks_sparkle_comparison_key out_var version)
+  execute_process(
+    COMMAND sh "${MAVERICKS_SHARED_DIR}/scripts/sparkle-comparison-key.sh" "${version}"
+    OUTPUT_VARIABLE _key OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_VARIABLE _error ERROR_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE _rc)
+  if(NOT _rc STREQUAL "0")
+    message(FATAL_ERROR "Cannot derive the Sparkle comparison key: ${_error}")
+  endif()
+  set(${out_var} "${_key}" PARENT_SCOPE)
+endfunction()
+
 function(mavericks_fetch_sparkle out_var)
   # The pinned framework, verbatim and fat: a fat framework links into an updater of either arch, and
   # thinning it would break the seal its code signature puts on every file (Autoupdate included).
@@ -142,18 +154,7 @@ function(mavericks_add_updater_app)
   set(MAVERICKS_FEED_URL        "${A_FEED_URL}")
   set(MAVERICKS_ED_PUBKEY       "${A_ED_PUBKEY}")
   set(MAVERICKS_VERSION         "${A_VERSION}")                   # display (CFBundleShortVersionString)
-  # Sparkle compares CFBundleVersion (and the appcast's <sparkle:version>) with SUStandardVersionComparator,
-  # which CANNOT order the "-mavericks.N" suffix: it reads 1.2.3-mavericks.3 and 1.2.3-mavericks.4 as EQUAL,
-  # so a same-upstream repackage (every -mavericks.(N+1) ingredient/patch bump) is invisible to auto-update.
-  # Give the comparator a numeric-only build version by turning "-mavericks." into ".", e.g.
-  # 1.102.0-mavericks.4 -> 1.102.0.4. That orders correctly on BOTH axes (upstream and N), and an already
-  # installed "-mavericks.N" host still sees a numeric appcast as newer (Sparkle ranks a number above the
-  # "-mavericks" string), so existing installs self-migrate. Must match comparison_key() in scripts/lib/vercmp.sh.
-  # Also normalize an OpenSSH-portable-style "pN" patch to ".N" (9.9p2 -> 9.9.2), order-preserving, so a
-  # non-dotted-numeric upstream still yields an orderable CFBundleVersion.
-  string(REPLACE "-mavericks." "." MAVERICKS_BUILD_VERSION "${A_VERSION}")
-  string(REPLACE "-mavergreen." "." MAVERICKS_BUILD_VERSION "${MAVERICKS_BUILD_VERSION}")
-  string(REGEX REPLACE "([0-9])p([0-9])" "\\1.\\2" MAVERICKS_BUILD_VERSION "${MAVERICKS_BUILD_VERSION}")  # comparison (CFBundleVersion)
+  _mavericks_sparkle_comparison_key(MAVERICKS_BUILD_VERSION "${A_VERSION}")
   set(MAVERICKS_AUTO_CHECK      "${A_AUTO_CHECK}")                 # plist: true|false
   set(MAVERICKS_LOG_PREFIX      "${A_LOG_PREFIX}")
   set(MAVERICKS_CONFIRM_TITLE   "${A_CONFIRM_TITLE}")
