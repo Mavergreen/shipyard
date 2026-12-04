@@ -149,7 +149,7 @@ function build_proof_graph( f,instance,wf,i,j,k,node,guard,target,step,key,path)
   }
  }
  for(node in proof_node)proof_visit(node)
- if(!operation_count || !role_count["publish"])fail("reviewed recursive publication roles are unavailable")
+ if(!operation_count || (scope=="workflow-contracts" && !role_count["publish"]))fail("required reviewed recursive operation roles are unavailable")
 }
 function load_step_model(wf,full_job,local_job, p,i) {
  for(p in kinds)delete kinds[p];for(p in types_model)delete types_model[p];for(p in value_model)delete value_model[p];for(p in source_line)delete source_line[p]
@@ -322,7 +322,7 @@ END {
  if(violations)exit 1
  if(scope=="required-gates" || scope=="workflow-contracts")verify_gate_coverage(scope=="required-gates")
  instances(entry,"root",0)
- if(scope=="workflow-contracts")build_proof_graph()
+ if(scope=="workflow-contracts" || scope=="tree-clean-paired")build_proof_graph()
  for(i=0;i<frame_count;i++)print "frame\t" enc(frame_order[i]) "\t" frame_workflow[frame_order[i]]
  cases=required_member(contexts_root,"cases","list");if(!sizes[cases])fail("empty scenario set")
  for(case_index=0;case_index<sizes[cases];case_index++) {
@@ -341,11 +341,13 @@ END {
    if(isolation_fail)emit_verdict("signing-key-pr-isolation","-","fail","eligible PR fields request the signing key")
    workflow_contracts()
   }
+  if(scope=="tree-clean-paired")tree_clean_paired()
   if(scope=="signing-key-isolation") {
    status=(case_event!~/^pull_request(_target)?$/?"not-applicable":isolation_fail?"fail":"pass")
    print "verdict\tsigning-key-pr-isolation\t" enc(case_name) "\t-\t" status "\teligible expression fields and caller bindings must not request the signing key on PRs"
    if(isolation_fail)violations=1
   }
  }
+ if(scope=="tree-clean-paired")tree_clean_coverage()
  exit (violations || policy_fail)?1:0
 }
