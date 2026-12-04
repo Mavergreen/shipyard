@@ -60,7 +60,7 @@ receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$v
  ' "$WORK/conformance/observation.tsv" ||
  blocked producer-complete 'native conformance evidence is incomplete or stale' 'repeat native conformance with a stable complete distribution'
 result producer-complete pass 'complete native fact stream verified against the final distribution inventory' '-'
-awk -F '\t' '$1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath)$/ {print}' "$WORK/conformance/observation.tsv" >> "$RESULTS"
+awk -F '\t' '$1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath|standalone-text)$/ {print}' "$WORK/conformance/observation.tsv" >> "$RESULTS"
 if awk -F '\t' '$1=="result" && $3=="exempt-with-record" {exempt=1} END{exit !exempt}' "$WORK/conformance/observation.tsv";then
  sed -n '/DECLARED DEVIATION/p' "$WORK/conformance/consumer.log" >&2
 fi

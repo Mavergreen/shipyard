@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- Mach-O is read with the pinned clang22's llvm tools; --run starts programs only on a Mac of the archive's arch
-#   usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] [--extract-out NEW_DIR] ARCHIVE
+#   usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] [--extract-out NEW_DIR] [--checks-out NEW_FILE] ARCHIVE
 #          Judges a standalone archive, SHORT-VERSION-macos-ARCH.tar.gz (ARCH universal, x86_64 or
 #          arm64; SHORT runs to the first hyphen before a digit). Findings, each on its own line:
 #          an entry outside the one top directory SHORT-VERSION/; the pkg's manifest
@@ -39,15 +39,17 @@
 #          cannot read a Mach-O.
 #          --extract-out exposes the validated top directory only after all checks succeed,
 #          preserving extracted modes; an existing destination is never replaced.
+#          --checks-out captures the completed structural and text verdicts before the aggregate exit.
 # spec: tests/check-standalone-archive-test.sh and tests/policy-standalone-extract-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/standalone-tree.sh"
 . "$SELF/lib/tree-entries.sh"
-usage='usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] [--extract-out NEW_DIR] ARCHIVE'
-run=no; plist=""; repo=.; defer=no; extract_out=;out_lock=
+usage='usage: check-standalone-archive.sh [--run] [--plist PLIST] [--repo DIR] [--defer-unused] [--extract-out NEW_DIR] [--checks-out NEW_FILE] ARCHIVE'
+run=no; plist=""; repo=.; defer=no; extract_out=;checks_out=;out_lock=
 while [ $# -gt 1 ]; do
   case "$1" in
+    --checks-out) [ -n "${2:-}" ] && [ -z "$checks_out" ] || { echo "$usage" >&2;exit 2; };checks_out=$2;shift 2;;
     --extract-out) [ -n "${2:-}" ] && [ -z "$extract_out" ] || { echo "$usage" >&2;exit 2; };extract_out=$2;shift 2;;
     --run) run=yes; shift ;;
     --defer-unused) defer=yes; shift ;;
@@ -93,6 +95,8 @@ if [ -n "$extract_out" ];then
 fi
 : > "$t/findings"
 : > "$t/warnings"
+: > "$t/text-findings"
+shape=fail;text=not-applicable
 reqs=""
 if [ -n "$plist" ]; then
   [ -f "$plist" ] || { echo "check-standalone-archive: no mavergreen.plist at $plist" >&2; exit 2; }
@@ -117,6 +121,9 @@ unreadable() {
   exit 2
 }
 report() {
+  if [ -n "$checks_out" ];then
+    (set -C; printf '%s %s\n' "$shape" "$text" > "$checks_out") || exit 2
+  fi
   sed "s|^|check-standalone-archive: $b: |" "$t/used" "$t/warnings"
   nf="$(wc -l < "$t/findings" | tr -d ' ')"
   if [ "$nf" -gt 0 ]; then
@@ -155,15 +162,22 @@ X="$u/$top"
 if [ ! -d "$X" ] || [ -L "$X" ];then finding "top directory $top is not a real directory";report;fi
 shipyard_assert_known_tree_entries "$X" "$t/unsupported" || exit 2
 if [ -d "$X" ]; then
-  (cd "$X" && find . -type l | LC_ALL=C sort) > "$t/links" || exit 1
+  (cd "$X" && find . -type l) > "$t/link-paths" 2> "$t/err" || unreadable "cannot enumerate standalone links"
+  LC_ALL=C sort "$t/link-paths" > "$t/links" || exit 2
   while IFS= read -r l; do
-    tg="$(readlink "$X/$l")" || continue
-    case "$tg" in /usr/local/mavergreen|/usr/local/mavergreen/*) finding "${l#./} links to $tg, which only the pkg installs" ;; esac
+    tg="$(readlink "$X/$l" 2> "$t/err")" || unreadable "cannot read standalone link $l"
+    case "$tg" in
+      /usr/local/mavergreen|/usr/local/mavergreen/*) finding "${l#./} links to $tg, which only the pkg installs";;
+      /System/*|/bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/lib/*) :;;
+      /*) case "${l#./}" in bin/*) finding "${l#./} links to absolute path $tg; standalone bin links to product files must be relative";; esac;;
+    esac
   done < "$t/links"
-  (cd "$X" && find . -type f | LC_ALL=C sort) > "$t/files" || exit 1
+  (cd "$X" && find . -type f) > "$t/file-paths" 2> "$t/err" || unreadable "cannot enumerate standalone files"
+  LC_ALL=C sort "$t/file-paths" > "$t/files" || exit 2
 else
   : > "$t/files"
 fi
+[ -s "$t/findings" ] || shape=pass
 
 mg_strings() {  # $1 = path within the archive
   LC_ALL=C grep -q -F '/usr/local/mavergreen' "$X/$1" 2>/dev/null || return 0
@@ -180,7 +194,13 @@ while IFS= read -r f; do
     thin|fat) printf '%s\n' "$r" >> "$t/machos"; printf '%s\n' "$r" >> "$t/pinned"; mg_strings "$r"; continue ;;
     archive) printf '%s\n' "$r" >> "$t/pinned"; mg_strings "$r"; continue ;;
   esac
-  LC_ALL=C grep -q -F '/usr/local/mavergreen' "$X/$r" 2>/dev/null || continue
+  text_search_status=0
+  LC_ALL=C grep -q -F '/usr/local/mavergreen' "$X/$r" 2> "$t/err" || text_search_status=$?
+  case "$text_search_status" in
+    0);;
+    1)continue;;
+    *)unreadable "cannot inspect standalone text $r";;
+  esac
   if [ "$(dd if="$X/$r" bs=2 count=1 2>/dev/null)" = '#!' ]; then
     kind=script
   elif LC_ALL=C tr -d '\000' < "$X/$r" | cmp -s - "$X/$r"; then
@@ -237,7 +257,7 @@ while IFS= read -r f; do
   if [ -n "$ex" ]; then
     sed "s|^|warning: excused by standalone-text:$ex: |" "$t/hits" >> "$t/warnings"
   else
-    cat "$t/hits" >> "$t/findings"
+    cat "$t/hits" >> "$t/text-findings"
   fi
 done < "$t/files"
 while read -r _en _eg; do
@@ -245,8 +265,16 @@ while read -r _en _eg; do
     grep -qx "$_en" "$t/textused" && printf 'standalone-text used: %s\n' "$_eg" >> "$t/used"
     continue
   fi
-  grep -qx "$_en" "$t/textused" || finding "INGREDIENTS.md's standalone-text:$_eg excuses nothing in this archive; drop it"
+  grep -qx "$_en" "$t/textused" || printf "INGREDIENTS.md's standalone-text:%s excuses nothing in this archive; drop it\n" "$_eg" >> "$t/text-findings"
 done < "$t/textdevs"
+if [ -s "$t/text-findings" ];then
+  cat "$t/text-findings" >> "$t/findings"
+  text=fail
+elif [ -s "$t/textused" ];then
+  text=exempt-with-record
+else
+  text=pass
+fi
 
 nmacho="$(wc -l < "$t/machos" | tr -d ' ')"
 if [ -s "$t/pinned" ] && [ -z "${OTOOL:-}${LIPO:-}${NM:-}" ] \

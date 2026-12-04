@@ -1,6 +1,10 @@
 # standalone-text
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The artifact tier inspects scripts and text in each
+standalone archive for Mavergreen prefix references. Scoped reasons can exempt
+matching text findings. Each declared scope must excuse a finding in one or
+more shipped archives. The archive shape and Mach-O checks have independent
+findings.
 
 Existing or intended home: `scripts/check-standalone-archive.sh`. Tier: artifact.
 

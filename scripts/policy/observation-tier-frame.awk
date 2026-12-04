@@ -20,6 +20,7 @@ BEGIN {
   identities["line"]=1
   identities["install-path"]=1
   identities["go-trimpath"]=1
+  identities["standalone-text"]=1
  } else if (tier=="runtime") {
   required["runtime-evidence-trust"]="trust"
   required["runtime-host"]="host"

@@ -13,7 +13,7 @@ printf 'fixture\n' > "$w/stage/usr/local/mavergreen/$product/share/readme"
 printf 'unsafe extra root\n' > "$w/malformed/extra"
 printf 'valid tree\n' > "$w/malformed/$top/readme"
 observe() {
- name=$1;want=$2;verdict=$3
+ name=$1;want=$2;verdict=$3;want_text=$4
  sh "$here/scripts/artifact-facts.sh" "$w/dist" "$v" "$w/repo" > "$w/$name.facts"
  rc=0
  sh "$here/scripts/check-artifact-conformance.sh" --identity-observations "$w/$name.report" \
@@ -22,13 +22,27 @@ observe() {
  sh "$here/scripts/policy/format.sh" validate "$w/$name.report"
  awk -F '\t' -v want="$verdict" '$1=="result" && $2=="standalone-shape" && $3==want {n++} END{exit n!=1}' "$w/$name.report" ||
   { echo "FAIL: $name result did not report standalone-shape $verdict";cat "$w/$name.report";exit 1; }
+ awk -F '\t' -v want="$want_text" '$1=="result" && $2=="standalone-text" && $3==want {n++} END{exit n!=1}' "$w/$name.report" ||
+  { echo "FAIL: $name result did not report standalone-text $want_text";cat "$w/$name.report";exit 1; }
 }
 SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/stage_standalone.sh" "$w/stage" "$product" "$v" x86_64 "$asset" > "$w/stage.log" 2>&1 ||
  { cat "$w/stage.log";exit 1; }
-observe actual 0 pass
+observe actual 0 pass pass
 tar -czf "$asset" -C "$w/malformed" "$top" extra
-observe multiple-roots 1 fail
-rm -f "$asset"
+observe multiple-roots 1 fail pass
+mkdir "$w/malformed/$top/bin"
+printf '#!/bin/sh\ncat /usr/local/mavergreen/widget/config\n' > "$w/malformed/$top/bin/references-prefix"
+tar -czf "$asset" -C "$w/malformed" "$top"
+observe text-violation 1 pass fail
+printf '## Conformance deviations\n- standalone-text:bin/references-prefix: The fixture intentionally names a package path\n' > "$w/repo/INGREDIENTS.md"
+observe text-exempt 0 pass exempt-with-record
+ln -s /private/tmp/build/widget "$w/malformed/$top/bin/not-relocated"
+tar -czf "$asset" -C "$w/malformed" "$top"
+observe absolute-bin-link 1 fail exempt-with-record
+rm -f "$w/malformed/$top/bin/not-relocated" "$w/malformed/$top/bin/references-prefix"
+tar -czf "$asset" -C "$w/malformed" "$top"
+observe unused-text-deviation 1 pass fail
+rm -f "$asset" "$w/repo/INGREDIENTS.md"
 printf 'other release data\n' > "$w/dist/README"
-observe absent 0 not-applicable
+observe absent 0 not-applicable not-applicable
 printf 'PASS: policy-standalone-shape\n'

@@ -101,7 +101,7 @@ awk '
     }
     # spec: SKILL.md "Standalone archive" -- standalone-text names the archive paths whose text it
     #       excuses; a bare form or an all-wildcard glob would excuse every script in the archive.
-    if (check == "standalone-text" && (!scoped || glob ~ /^[*?\/]+$/)) {
+    if (check == "standalone-text" && (!scoped || glob !~ /[[:alnum:]]/)) {
       print "deviations.sh: \"standalone-text\" names the archive paths whose text it excuses: \"- standalone-text:<archive-path glob>: <reason>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }

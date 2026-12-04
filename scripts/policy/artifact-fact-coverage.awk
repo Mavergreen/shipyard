@@ -12,7 +12,15 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  kind=($1=="pkg" ? "package" : ($1=="appcast" ? "feed" : ($1=="notes-render" ? "notes" : $1)))
  if(!($2 in expected) || expected[$2]!=kind)bad=1
  if(($1=="pkg" && (NF!=5 || $3=="unreadable")) || ($1=="standalone" && (NF<3 || $3!~/^(ok|fail)$/)) || ($1=="appcast" && NF!=6) || ($1=="notes-render" && (NF!=3 || length($3)!=64 || $3~/[^a-f0-9]/)) || ($1=="build-info" && NF<4))bad=1
+ if($1=="standalone") standalone[$2]=$3
  typed[$2]++
+ next
+}
+$1=="standalone-checks" {
+ if(expected[$2]!="standalone" || NF!=4 || $3!~/^(pass|fail)$/ ||
+    $4!~/^(pass|fail|not-applicable|exempt-with-record)$/ || standalone_checks[$2]++ ||
+    ($3=="pass" && $4=="not-applicable"))bad=1
+ if($3=="fail" || $4=="fail") standalone_failure[$2]=1
  next
 }
 $1=="installs" {
@@ -57,6 +65,8 @@ END {
  for(p in expected) {
   if(!assets[p])bad=1
   if(expected[p]!="data" && !typed[p])bad=1
+  if(expected[p]=="standalone" && (standalone_checks[p]!=1 ||
+     (standalone_failure[p] && standalone[p]!="fail")))bad=1
   if(expected[p]~/^(package|standalone|feed|notes)$/ && typed[p]!=1)bad=1
  }
  exit (bad || !n) ? 2 : 0
