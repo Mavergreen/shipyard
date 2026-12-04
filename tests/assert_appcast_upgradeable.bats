@@ -145,3 +145,18 @@ appcast() {
   [ "$status" -eq 2 ]
   echo "$output" | grep -q 'not both'
 }
+
+@test "OpenSSH pN does not make a previously shipped comparison key disappear" {
+  git -C "$REPO" tag 9.9p2-mavericks.4
+  run sh -c "cd '$REPO' && sh '$GATE' --appcast '$(appcast 9.9.2.4)' --version 9.9p2-mavericks.5 --upstream-glob '9.*'"
+  [ "$status" -eq 1 ]
+  echo "$output" | grep -q 'does NOT order after previous 9.9.2.4 (from tag 9.9p2-mavericks.4)'
+}
+
+@test "OpenSSH comparison orders patch bumps before packaging bumps across releases" {
+  git -C "$REPO" tag 9.9p2-mavericks.9
+  git -C "$REPO" tag 9.9p3-mavericks.1
+  run sh -c "cd '$REPO' && sh '$GATE' --appcast '$(appcast 9.9.4.1)' --version 9.9p4-mavericks.1 --upstream-glob '9.*'"
+  [ "$status" -eq 0 ]
+  echo "$output" | grep -q '> previous 9.9.3.1 (tag 9.9p3-mavericks.1)'
+}
