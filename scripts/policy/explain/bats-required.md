@@ -1,8 +1,11 @@
 # bats-required
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in planning, shared-runner execution and runtime evidence verification.
 
-Existing or intended home: `scripts/run-repo-tests.sh`. Tier: runtime.
+A selected Bats suite requires Bats. The plan blocks when Bats is missing and
+the runner requires the executed suite to account for every TAP case.
+An absent or incomplete TAP stream cannot satisfy a required observation.
+`shipyard-check --runtime` reports this verdict from the verified runner logs.
 
 ## Source context
 

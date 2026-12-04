@@ -68,7 +68,7 @@ while IFS="$tab" read -r record suite selected property capabilities owner input
   *)exit 2;;
  esac
  case "$suite" in ctest:*)ordinal=${suite#ctest:};ordinal=${ordinal%%:*};test_number=$((ordinal+1));set -- "$ctest_tool" --test-dir "$evidence_ctest_dir" --tests-information "$test_number,$test_number" --verbose --no-tests=error;;*)
- case "$entry" in *.bats)set -- bats "$entry";;*.bash)set -- bash "$entry";;*)set -- sh "$entry";;esac;;esac
+ case "$entry" in *.bats)set -- bats --tap "$entry";;*.bash)set -- bash "$entry";;*)set -- sh "$entry";;esac;;esac
  if [ "$encoded_args" != - ];then
   args=$(printf '%s' "$encoded_args" | sh "$SELF/format.sh" decode) || exit 2
   argument=

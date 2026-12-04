@@ -37,14 +37,25 @@ awk -F '\t' '$1=="observation" {print}' "$evidence_dir/results.tsv" > "$evidence
 printf 'schema\tshipyard-policy/v1\nidentity\tscope\tverified-test-evidence\nidentity\tplan-sha256\t%s\nidentity\texecution-authority\tnone\n' "$(evidence_hash "$evidence_plan")" > "$evidence_work/report"
 awk -F '\t' '$1=="identity" {print} $1=="observation" && $3=="deferred" {printf "deferred\t%s\t%s\n",$2,$6} $1=="prerequisite" {printf "deferred\t%s\t%s\n",$2,$4}' "$evidence_plan" >> "$evidence_work/report"
 printf 'identity\tevidence-stream-sha256\t%s\nidentity\tdist-tree-sha256\t%s\n' "$(evidence_hash "$evidence_dir/results.tsv")" "$evidence_dist_hash" >> "$evidence_work/report"
-status=0;tab=$(printf '\t')
+status=0;bats_count=0;bats_incomplete=0;tab=$(printf '\t')
 while IFS="$tab" read -r record suite reported rc entry_hash args_hash input_hash log_hash log;do
  [ -f "$evidence_dir/$log" ] && [ ! -L "$evidence_dir/$log" ] && [ "$(evidence_hash "$evidence_dir/$log")" = "$log_hash" ] || exit 2
  encoded_entry=$(awk -F '\t' -v suite="$suite" '$1=="observation" && $2==suite {print $8}' "$evidence_plan")
  entry=$(printf '%s' "$encoded_entry" | sh "$SELF/policy/format.sh" decode) || exit 2
  case "$suite" in
   ctest:*)actual=$(evidence_classify_ctest "$suite" "$rc" "$evidence_dir/$log") || exit 2;;
-  *)actual=$(sh "$SELF/run-repo-tests.sh" --classify "$entry" "$rc" "$evidence_dir/$log") || exit 2;;
+  *)
+   actual=$(sh "$SELF/run-repo-tests.sh" --classify "$entry" "$rc" "$evidence_dir/$log") || exit 2
+   case "$entry" in
+    *.bats)
+     bats_count=$((bats_count+1))
+     bats_result=$(sh "$SELF/run-repo-tests.sh" --inspect-bats "$evidence_dir/$log") || exit 2
+     case "$bats_result" in
+      pass|fail);;
+      incomplete)bats_incomplete=$((bats_incomplete+1));;
+      *)exit 2;;
+     esac;;
+   esac;;
  esac
  [ "$actual" = "$reported" ] || exit 2
  [ "$actual" = pass ] || status=1
@@ -52,6 +63,15 @@ done < "$evidence_work/observations"
 # spec: tests/test-evidence-host-test.sh -- verification must not publish if its execution context changes while consuming logs.
 evidence_context || exit 2
 [ "$evidence_verified_dist" = "$evidence_dist_hash" ] || { evidence_fail 'dist changed during verification';exit 2; }
+bats_verdict=not-applicable;bats_message='no Bats suite selected'
+if [ "$bats_count" -gt 0 ];then
+ bats_verdict=pass;bats_message="complete Bats case accounting in $bats_count selected suite(s)"
+ if [ "$bats_incomplete" -gt 0 ];then
+  bats_verdict=fail;bats_message="missing or incomplete Bats output in $bats_incomplete of $bats_count selected suite(s)"
+ fi
+fi
+printf 'result\tbats-required\t%s\tselected-observations\t%s\t%s\n' \
+ "$bats_verdict" "$bats_message" 'ensure Bats executes every selected Bats suite and emits complete TAP' >> "$evidence_work/report"
 verdict=pass;[ "$status" = 0 ] || verdict=fail
 printf 'result\ttest-evidence-complete\t%s\tselected-observations\tprocess-status-and-bound-logs\t-\n' "$verdict" >> "$evidence_work/report"
 printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$evidence_work/report")" >> "$evidence_work/report"

@@ -51,6 +51,7 @@ if [ "$(uname -s)/$(uname -m)" = Darwin/x86_64 ];then
  (cd "$r" && sh "$here/scripts/run-repo-tests.sh" --plan "$w/plan" --artifacts "$w/bindings" --dist "$w/dist" --evidence "$w/measured") || fail 'shared runner did not produce native evidence'
  run 0 "$w/measured"
  verdict target-suites pass
+ verdict bats-required not-applicable
  [ "$(cat "$r/runtime-runs")" = ran ] || fail 'runtime verification reran candidate code'
  cp -pR "$w/measured" "$w/truncated"
  sed '$d' "$w/measured/results.tsv" > "$w/truncated/results.tsv"

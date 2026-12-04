@@ -23,7 +23,7 @@ backfill-no-duplicate	decision	declared	-	typed	scoped	backfill-no-duplicate.md	
 base	artifact	declared	-	typed	scoped	base.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 base-first	runtime	declared	-	typed	scoped	base-first.md	planned	check	runtime	legacy-home=scripts/build-base-component.sh	pending
 base-no-downgrade	runtime	declared	-	typed	scoped	base-no-downgrade.md	planned	check	runtime	legacy-home=scripts/build-base-component.sh	pending
-bats-required	runtime	declared	-	typed	scoped	bats-required.md	planned	check	runtime	legacy-home=scripts/run-repo-tests.sh	pending
+bats-required	runtime	declared	rules/runtime.sh	typed	none	bats-required.md	implemented	check	runtime	bound-plan-and-bats-tap	test-evidence-bats-test
 branch-before-ci-only	decision	declared	-	typed	scoped	branch-before-ci-only.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 branch-checks-real	remote	declared	-	typed	scoped	branch-checks-real.md	planned	check	remote	legacy-home=fleet:configure	pending
 build-equivalence	artifact	declared	-	typed	scoped	build-equivalence.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
