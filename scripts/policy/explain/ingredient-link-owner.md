@@ -1,6 +1,6 @@
 # ingredient-link-owner
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native ingredient renderer. Per-key origin and Renovate manager ownership decide links. Repository owners must have the exact GitHub path shape and ref data is encoded as one URL segment.
 
 Existing or intended home: `scripts/ingredient-notes.sh`. Tier: operation.
 

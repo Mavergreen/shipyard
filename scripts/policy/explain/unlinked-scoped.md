@@ -1,6 +1,6 @@
 # unlinked-scoped
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the deviation parser consumed by the native ingredient renderer. The reason applies to the declared path or key scope, and wildcard-only path scopes are refused.
 
 Existing or intended home: `scripts/ingredient-notes.sh`. Tier: operation.
 

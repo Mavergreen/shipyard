@@ -48,7 +48,8 @@ awk '
     }
     # spec: tests/deviations-test.sh -- an unscoped or "*" unlinked: would switch the release-notes
     #       link rule off for the whole repo.
-    if (check == "unlinked" && glob == "*") {
+    pin_scope = glob; sub(/:.*/, "", pin_scope); gsub(/\[[^]]+\]/, "", pin_scope)
+    if (check == "unlinked" && (!scoped || pin_scope !~ /[A-Za-z0-9_]/)) {
       print "deviations.sh: \"unlinked\" must name the pins it excuses: \"- unlinked:<pin path>[:KEY]: <reason>\"" > "/dev/stderr"
       bad = 1; next
     }

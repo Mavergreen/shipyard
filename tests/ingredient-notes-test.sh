@@ -934,4 +934,21 @@ printf '%s\n' "$out" | grep -qx -- '- \*\*lazydocker / REF\*\*: added (v0.25.2) 
 [ "$(printf '%s\n' "$out" | grep -c '^- ')" = 2 ] || { echo "FAIL I2: two bullets: $out"; exit 1; }
 cd "$work"; rm -rf "$work25"
 
+# spec: scripts/ingredient-notes.sh -- repository authority is exact and ref names remain one Markdown destination.
+mkdir -p "$work/link-owner"
+cd "$work/link-owner"
+git init -q -b main .
+git config user.email t@example.com;git config user.name tester
+printf 'REPO=https://github.com/owner/widget.git\nREF=v1.0.0\n' > pins.env
+git add pins.env;git commit -qm baseline;git tag base
+printf 'REPO=https://github.com/owner/widget.git\nREF=release/v2(1)\n' > pins.env
+out="$(sh "$S" base pins.env)"
+printf '%s\n' "$out" | grep -qF 'https://github.com/owner/widget/compare/v1.0.0...release%2Fv2%281%29' ||
+  { echo "FAIL a literal ref changed the Markdown destination: $out";exit 1; }
+printf 'REPO=https://github.com/owner/widget/issues\nREF=v2.0.0\n' > pins.env
+out="$(sh "$S" base pins.env)"
+if printf '%s\n' "$out" | grep -qF 'widget/issues/compare'; then
+  echo "FAIL repository suffix was treated as source ownership: $out";exit 1
+fi
+
 echo "PASS: ingredient-notes"

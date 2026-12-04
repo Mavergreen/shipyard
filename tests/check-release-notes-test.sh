@@ -165,6 +165,12 @@ for fix in 'Renovate' 'REPO=' 'unlinked:'; do
   printf '%s\n' "$out" | grep -q "$fix" || { echo "FAIL: the complaint must name the fix ($fix): $out"; exit 1; }
 done
 
+# spec: scripts/check-release-notes.sh -- a link or excuse must have usable content and close its Markdown wrapper.
+for fake in '([changes](https:///missing-host))' '(no change notes: reason without a closing delimiter'; do
+  printf '## Product 1.0.0\n\n### What changed\n- An ingredient changed.\n\n### Build ingredients\n- **pin**: old -> new %s\n' "$fake" |
+    no 1.0.0 "malformed ingredient explanation" pin
+done
+
 ok 20260727-mavericks.37 "linked, reasoned, removed and now-computed bullets" <<'EOF'
 ## Container Tools 20260727 for Mavericks (20260727-mavericks.37)
 
