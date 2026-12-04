@@ -54,8 +54,7 @@ verify() {
 }
 binder=$here/scripts/policy/plist-reader-binding.sh
 first_binding=$(/bin/sh "$binder" "$r") || fail 'valid reader was not bound'
-# readlink output must preserve a trailing newline in the link target so the
-# hashed file is the same one the planned executable path actually invokes.
+# spec: scripts/policy/plist-reader-binding.sh -- a trailing newline in a link target must affect the resolved reader identity.
 reader_with_newline=$(printf 'native\nx')
 reader_with_newline=${reader_with_newline%x}
 cp -p "$w/readers/native" "$w/readers/$reader_with_newline"
