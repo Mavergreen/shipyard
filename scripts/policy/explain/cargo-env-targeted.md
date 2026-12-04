@@ -1,8 +1,12 @@
 # cargo-env-targeted
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the Cargo target environment operation.
 
-Existing or intended home: `scripts/cargo-env.sh`. Tier: operation.
+The shared producer selects the Darwin target, toolchain and SDK before it prints
+any variables. Compiler and linker overrides are target-scoped. On arm64 it
+requires the target standard library, the selected Clang distribution's linker,
+and the selected SDK's libc++ headers. The fixture covers both architectures and
+both CI environment-file and shell export formats.
 
 ## Source context
 
@@ -66,5 +70,3 @@ Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named b
 > A bare `cmake --preset` with `MAVERICKS_BUILD_ROOT` unset fails: as non-root, CMake cannot create
 > `/<checkout>-<arch>`; as root, the toolchain refuses after CMake creates it. `shipyard-cmake` is the entry
 > point that works everywhere (see "Build OUT of the source tree").
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

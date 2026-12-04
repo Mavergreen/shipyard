@@ -61,6 +61,19 @@ if CARGO_ENV_HOST=Linux sh "$E" --arch arm64 --rust "$w/rust" --clang22 "$w/cl" 
 fi
 grep -q 'aarch64-apple-darwin' "$w/out" || fail "the refusal names aarch64-apple-darwin"
 mkdir -p "$w/rust/lib/rustlib/aarch64-apple-darwin"
+mv "$w/cl/bin/ld64.lld" "$w/linker"
+if CARGO_ENV_HOST=Linux sh "$E" --arch arm64 --rust "$w/rust" --clang22 "$w/cl" --sdk "$w/sdk" "$w/pins/rust" > "$w/out" 2> "$w/err"; then
+  fail "arm64 rejects a toolchain without its own linker"
+fi
+[ ! -s "$w/out" ] || fail "a missing linker must leave stdout empty"
+grep -q 'ld64.lld' "$w/err" || fail "the missing linker is named"
+mv "$w/linker" "$w/cl/bin/ld64.lld"
+if CARGO_ENV_HOST=Linux sh "$E" --arch arm64 --rust "$w/rust" --clang22 "$w/cl" --sdk "$w/sdk" "$w/pins/rust" > "$w/out" 2> "$w/err"; then
+  fail "arm64 rejects an SDK without its own libc++ headers"
+fi
+[ ! -s "$w/out" ] || fail "missing libc++ headers must leave stdout empty"
+grep -q 'libc++' "$w/err" || fail "the missing headers are named"
+mkdir -p "$w/sdk/usr/include/c++/v1"
 CARGO_ENV_HOST=Linux sh "$E" --arch arm64 --rust "$w/rust" --clang22 "$w/cl" --sdk "$w/sdk" "$w/pins/rust" > "$w/out" || fail "--arch arm64 is accepted"
 want "CARGO_BUILD_TARGET=aarch64-apple-darwin"
 want "MACOSX_DEPLOYMENT_TARGET=11.0"
@@ -71,7 +84,7 @@ want "AR_aarch64_apple_darwin=$w/cl/bin/llvm-ar"
 want "RANLIB_aarch64_apple_darwin=$w/cl/bin/llvm-ranlib"
 want "CFLAGS_aarch64_apple_darwin=--no-default-config --target=arm64-apple-macos11.0 -isysroot $w/sdk"
 want "CXXFLAGS_aarch64_apple_darwin=--no-default-config --target=arm64-apple-macos11.0 -isysroot $w/sdk -nostdinc++ -isystem $w/sdk/usr/include/c++/v1"
-want "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS=-C link-arg=--no-default-config -C link-arg=--target=arm64-apple-macos11.0 -C link-arg=-fuse-ld=lld -C link-arg=-isysroot -C link-arg=$w/sdk"
+want "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS=-C link-arg=--no-default-config -C link-arg=--target=arm64-apple-macos11.0 -C link-arg=-fuse-ld=lld -C link-arg=--ld-path=$w/cl/bin/ld64.lld -C link-arg=-isysroot -C link-arg=$w/sdk"
 for p in LIPO=llvm-lipo OTOOL=llvm-otool NM=llvm-nm AR=llvm-ar STRIP=llvm-strip INSTALL_NAME_TOOL=llvm-install-name-tool STRINGS=llvm-strings; do
   want "${p%%=*}=$w/cl/bin/${p#*=}"
 done
@@ -83,7 +96,7 @@ CARGO_ENV_HOST=Linux sh "$E" --sh --arch arm64 --rust "$w/rust" --clang22 "$w/cl
     && [ "${SDKROOT:-unset}" = unset ] && [ "$MACOSX_DEPLOYMENT_TARGET" = 11.0 ] ) || fail "--sh arm64 evals to the same values"
 
 sdkdir="$(sh -c '. "$1/sdk-pins.sh"; set -- $(shipyard_sdk_pin arm64); echo "$4"' x "$here/../scripts")"
-mkdir -p "$w/cache/$sdkdir/usr/lib" "$w/cache/$sdkdir/usr/include"
+mkdir -p "$w/cache/$sdkdir/usr/lib" "$w/cache/$sdkdir/usr/include/c++/v1"
 CARGO_ENV_HOST=Linux MAVERICKS_SDK_CACHE="$w/cache" sh "$E" --arch arm64 --rust "$w/rust" --clang22 "$w/cl" "$w/pins/rust" > "$w/out" || fail "the arm64 SDK is fetched"
 want "CFLAGS_aarch64_apple_darwin=--no-default-config --target=arm64-apple-macos11.0 -isysroot $w/cache/$sdkdir"
 [ "$(MAVERICKS_SDK_CACHE="$w/cache" sh "$here/../scripts/fetch_sdk.sh" --arch arm64)" = "$w/cache/$sdkdir" ] || fail "the SDK is fetch_sdk.sh --arch arm64's"
