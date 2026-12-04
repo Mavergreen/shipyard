@@ -184,4 +184,15 @@ out="$(sh "$S" --tag t --digest "$D1" --body-file "$w/u22" --out "$w/n22" 2>/dev
 [ "$out" = "UNCHANGED=t" ] \
   || { echo "FAIL a readable marker below an unreadable one was ignored: got '$out'"; exit 1; }
 
+# spec: scripts/release-state-record.sh -- a legacy line may precede a valid marker, but two distinct readable markers are a conflict.
+printf 'Notes.\n\nMavergreen-State: %s\n\nMavergreen-State: %s\n' "$D1" "$D2" > "$w/conflicting"
+rc=0
+sh "$S" --tag t --digest "$D1" --replace-unreadable --body-file "$w/conflicting" --out "$w/conflicting-out" >"$w/err" 2>&1 || rc=$?
+[ "$rc" = 3 ] && [ ! -e "$w/conflicting-out" ] || { echo "FAIL ambiguous readable markers were accepted: $rc"; exit 1; }
+
+printf 'Notes.\n\nMavergreen-State:  \n' > "$w/empty-marker"
+rc=0
+sh "$S" --tag t --digest "$D1" --body-file "$w/empty-marker" --out "$w/empty-marker-out" >"$w/err" 2>&1 || rc=$?
+[ "$rc" = 3 ] && [ ! -e "$w/empty-marker-out" ] || { echo "FAIL empty marker was treated as absent: $rc"; exit 1; }
+
 echo "PASS: release-state-record"

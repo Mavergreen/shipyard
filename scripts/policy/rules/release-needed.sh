@@ -98,7 +98,8 @@ transform_records() {
          echo "    true/false. The raw API shape changed under us; refusing to decide." >&2
          return 1 ;;
     esac
-    printf '%s\t%s\n' "$tag" "$(printf '%s\n' "$body" | unescape_tsv | state_marker)"
+    marker="$(printf '%s\n' "$body" | unescape_tsv | state_marker)" || return 1
+    printf '%s\t%s\n' "$tag" "$marker"
   done
 }
 

@@ -225,4 +225,11 @@ for id in state-not-version release-wire-migration;do
  awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {n++} END{exit n!=1}' "$w/list" ||
   { echo "FAIL: release state decision coverage missing $id";exit 1; }
 done
+# spec: scripts/release-needed.sh -- contradictory readable markers may never support a decision.
+rc=0
+got="$(raw "1.2.3-mavericks.1${TAB}false${TAB}Mavergreen-State: ${D1}\n\nMavergreen-State: ${D2}" \
+      "$D1" 1.2.3-mavericks.2 2>"$w/error")" || rc=$?
+[ "$rc" = 1 ] && [ -z "$got" ] && grep -q 'conflicting readable state markers' "$w/error" \
+  || { echo "FAIL: conflicting markers produced a release decision: $rc $got"; exit 1; }
+
 echo "PASS: release-needed"
