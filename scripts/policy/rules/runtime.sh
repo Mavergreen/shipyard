@@ -6,11 +6,16 @@ set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 ROOT=$1; DIST=$2; EVIDENCE=$3; SNAPSHOT=$4; WORK=$5
 RESULTS=$WORK/runtime-results
-: > "$RESULTS"
+printf 'schema\tshipyard-policy/v1\n' > "$RESULTS"
 result() {
  printf 'result\ttarget-suites\t%s\tdist\t%s\t%s\n' "$@" >> "$RESULTS"
 }
-blocked() { result blocked "$1" "$2"; exit 2; }
+finish() {
+ count=$(awk 'END{print NR-1}' "$RESULTS") || exit 2
+ printf 'end\t%s\n' "$count" >> "$RESULTS"
+ exit "$1"
+}
+blocked() { result blocked "$1" "$2"; finish 2; }
 sh "$SELF/regular-output-tree.sh" "$EVIDENCE" ||
  blocked 'the runtime evidence directory is unavailable or unsafe' 'supply the shared runner evidence from the trusted execution host'
 EVIDENCE=$(CDPATH='' cd "$EVIDENCE" && pwd -P) || exit 2
@@ -119,4 +124,4 @@ else
 fi
 printf 'identity\truntime-evidence-trust\tcaller-trusted-shared-runner\n' >> "$RESULTS"
 awk -F '\t' '$1=="identity" && $2~/^(host|plan-sha256|evidence-stream-sha256|runtime-os-version|runtime-kernel|runtime-process-arch|runtime-hardware-arch)$/ {if($2!~/^runtime-/)$2="runtime-" $2;OFS="\t";print $1,$2,$3}' "$WORK/runtime-verification" >> "$RESULTS"
-exit "$status"
+finish "$status"

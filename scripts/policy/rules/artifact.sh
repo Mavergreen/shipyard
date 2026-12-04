@@ -6,11 +6,16 @@ set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 ROOT=$1; DIST=$2; CONTEXT=$3; SNAPSHOT=$4; WORK=$5
 RESULTS=$WORK/artifact-results
-: > "$RESULTS"
+printf 'schema\tshipyard-policy/v1\n' > "$RESULTS"
 result() {
  printf 'result\t%s\t%s\tdist\t%s\t%s\n' "$@" >> "$RESULTS"
 }
-blocked() { result "$1" blocked "$2" "$3"; exit 2; }
+finish() {
+ count=$(awk 'END{print NR-1}' "$RESULTS") || exit 2
+ printf 'end\t%s\n' "$count" >> "$RESULTS"
+ exit "$1"
+}
+blocked() { result "$1" blocked "$2" "$3"; finish 2; }
 sha() {
  shasum -a 256 < "$1" > "$WORK/hash" || return 2
  read -r digest rest < "$WORK/hash" || return 2
@@ -48,7 +53,7 @@ receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$v
 if [ "$status" = 1 ];then
  cat "$WORK/conformance/consumer.log" >&2
  result artifact-coherent fail 'native conformance rejected the complete distribution' 'fix the named conformance violations'
- exit 1
+ finish 1
 fi
 result artifact-coherent pass 'fresh native conformance covered the complete final distribution' '-'
 status=0
@@ -68,11 +73,17 @@ if [ "$status" = 1 ];then
 else
  result compat-symbols pass 'fresh strict native compatibility covered the complete program set' '-'
 fi
-printf 'identity\tartifact-release-plan-sha256\t%s\n' "$(sha "$WORK/release-plan")" >> "$RESULTS"
-printf 'identity\tartifact-inventory-sha256\t%s\n' "$(sha "$WORK/inventory")" >> "$RESULTS"
+plan_digest=$(sha "$WORK/release-plan") || exit 2
+inventory_digest=$(sha "$WORK/inventory") || exit 2
+conformance_digest=$(sha "$WORK/conformance/observation.tsv") || exit 2
+compatibility_digest=$(sha "$WORK/compatibility/observation.tsv") || exit 2
+printf 'identity\tartifact-release-plan-sha256\t%s\nidentity\tartifact-inventory-sha256\t%s\n' \
+ "$plan_digest" "$inventory_digest" >> "$RESULTS"
+printf 'identity\tartifact-conformance-sha256\t%s\nidentity\tartifact-compatibility-sha256\t%s\n' \
+ "$conformance_digest" "$compatibility_digest" >> "$RESULTS"
 awk -F '\t' '
  $1=="identity" && $2=="dist-content-sha256" {print "identity\tartifact-dist-sha256\t" $3}
  $1=="artifact" {n++}
  END{print "identity\tartifact-subject-count\t" n}
 ' "$WORK/inventory" >> "$RESULTS"
-exit "$status"
+finish "$status"
