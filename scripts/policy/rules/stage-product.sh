@@ -304,25 +304,15 @@ CLEARBUNDLES
   printf '[ -n "${3:-}" ] || { echo "%s: postinstall got no target volume" >&2; exit 1; }\n' "$P"
   emit_target_volume
   printf 'MG="$ROOT/usr/local/bin/mavergreen"\n'
+  cat "$SELF/lib/vercmp.sh"; printf '\n'
   cat <<'HELPERPICK'
 if [ ! -x "$MG" ]; then
-  _mg_newer() {
-    _a="$1"; _b="$2"
-    while [ -n "$_a$_b" ]; do
-      _x="${_a%%.*}"; _y="${_b%%.*}"
-      [ "${_x:-0}" -gt "${_y:-0}" ] && return 0
-      [ "${_x:-0}" -lt "${_y:-0}" ] && return 1
-      case "$_a" in *.*) _a="${_a#*.}" ;; *) _a="" ;; esac
-      case "$_b" in *.*) _b="${_b#*.}" ;; *) _b="" ;; esac
-    done
-    return 1
-  }
   MG=""; MGV=""
   for _mg_c in "$ROOT"/usr/local/mavergreen/.base/*/mavergreen; do
     [ -x "$_mg_c" ] || continue
     _mg_v="${_mg_c%/mavergreen}"; _mg_v="${_mg_v##*/}"
     case "$_mg_v" in ''|*[!0-9.]*|.*|*.|*..*) continue ;; esac
-    if [ -z "$MG" ] || _mg_newer "$_mg_v" "$MGV"; then MG="$_mg_c"; MGV="$_mg_v"; fi
+    if [ -z "$MG" ] || [ "$(ver_cmp "$_mg_v" "$MGV")" = 1 ]; then MG="$_mg_c"; MGV="$_mg_v"; fi
   done
 fi
 HELPERPICK

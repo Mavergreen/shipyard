@@ -5,20 +5,10 @@ set -e
 R="${3%/}"
 V="@MAVERGREEN_VERSION@"
 S="$R/usr/local/mavergreen/.base/$V"
-newer() {
-  _a="$1"; _b="$2"
-  while [ -n "$_a$_b" ]; do
-    _x="${_a%%.*}"; _y="${_b%%.*}"
-    [ "${_x:-0}" -gt "${_y:-0}" ] && return 0
-    [ "${_x:-0}" -lt "${_y:-0}" ] && return 1
-    case "$_a" in *.*) _a="${_a#*.}" ;; *) _a="" ;; esac
-    case "$_b" in *.*) _b="${_b#*.}" ;; *) _b="" ;; esac
-  done
-  return 1
-}
+@MAVERGREEN_VERCMP@
 cur="$(cat "$R/usr/local/mavergreen/.base/installed-version" 2>/dev/null || true)"
 case "$cur" in ''|*[!0-9.]*|.*|*.|*..*) cur="" ;; esac
-if [ ! -x "$R/usr/local/bin/mavergreen" ] || [ -z "$cur" ] || newer "$V" "$cur"; then
+if [ ! -x "$R/usr/local/bin/mavergreen" ] || [ -z "$cur" ] || [ "$(ver_cmp "$V" "$cur")" = 1 ]; then
   [ -f "$S/mavergreen" ] || { echo "mavergreen-base: no staged helper at $S" >&2; exit 1; }
   mkdir -p "$R/usr/local/bin" "$R/etc/paths.d" "$R/etc/manpaths.d"
   cp "$S/mavergreen" "$R/usr/local/bin/mavergreen.new"

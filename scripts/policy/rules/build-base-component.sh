@@ -30,7 +30,13 @@ if [ -z "$VER" ]; then
   fi
 fi
 case "$VER" in ''|*[!0-9.]*|.*|*.|*..*) echo "build-base-component: version must be dotted numeric, got '$VER'" >&2; exit 2 ;; esac
-render_post() { sed "s/@MAVERGREEN_VERSION@/$VER/" "$SELF/templates/base-postinstall.sh" > "$1"; chmod +x "$1"; }
+render_post() {
+  sed -e "s/@MAVERGREEN_VERSION@/$VER/" -e '/^@MAVERGREEN_VERCMP@$/{
+    r '"$SELF/lib/vercmp.sh"'
+    d
+  }' "$SELF/templates/base-postinstall.sh" > "$1"
+  chmod +x "$1"
+}
 if [ -n "$EMIT" ]; then render_post "$EMIT"; exit 0; fi
 : "${OUT:?build-base-component: --out required}"
 W="$(mktemp -d "${TMPDIR:-/tmp}/mavergreen-base.XXXXXX")"; trap 'rm -rf "$W"' EXIT
