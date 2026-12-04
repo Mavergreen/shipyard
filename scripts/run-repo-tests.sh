@@ -315,7 +315,7 @@ for t in tests/*.sh tests/*.bats; do
     live="$live $i"
   else
     rc=0
-    "$@" > "$rdir/$i.log" 2>&1 || rc=$?
+    "$@" > "$rdir/$i.log" 2>&1 < /dev/null || rc=$?
     printf '%s\n' "$rc" > "$rdir/$i.rc"
   fi
 done
