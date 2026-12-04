@@ -1,8 +1,25 @@
 # comment-mutation-proof
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for an explicitly reviewed source-line deletion and shell fixture.
 
-Existing or intended home: `scripts/check-comments.sh`. Tier: decision.
+Runner: `scripts/policy/comment-mutation.sh`. Tier: decision.
+
+Commit the source and its shell fixture. Select the load-bearing source line
+and the exact assertion failure that shows why it matters. The reviewer
+selects the line and verifies that the comment edit preserves the knowledge.
+
+```sh
+sh scripts/policy/comment-mutation.sh --root . --suite tests/setup-test.sh \
+  --file scripts/setup.sh --delete-line 42 --failure 'FAIL: setup needs a ready marker' \
+  --out .superpowers/setup-mutation
+```
+
+The command runs the shell fixture in two disposable copies of the committed
+archive. The baseline must finish with a PASS marker. The mutation must
+finish with exit 1 and the reviewed failure. The resulting report binds both
+logs to the commit, archive, selected test and before/after source hashes.
+
+Evidence: `tests/policy-comment-mutation-test.sh`.
 
 ## Source context
 
@@ -20,4 +37,4 @@ Binding: Finding:  comment-mutation-proof: replace load-bearing redundancy ratio
 >   three tests in this convention's own rollout could not fail as first written, and every one was found
 >   by breaking the behaviour, not by re-reading the test.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this decision contract.

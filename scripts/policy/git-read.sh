@@ -44,6 +44,13 @@ case "$command" in
   ancestry=1;command=merge-base;set -- --is-ancestor "$@"
   GIT_NO_REPLACE_OBJECTS=1;GIT_GRAFT_FILE=/dev/null
   export GIT_NO_REPLACE_OBJECTS GIT_GRAFT_FILE;;
+ # spec: tests/policy-comment-mutation-test.sh -- archive one full immutable commit for disposable review fixtures.
+ archive-commit)
+  [ $# = 1 ] || exit 2
+  case "${#1}" in 40|64);;*)exit 2;;esac
+  case "$1" in *[!0-9a-f]*)exit 2;;esac
+  GIT_NO_REPLACE_OBJECTS=1;export GIT_NO_REPLACE_OBJECTS
+  command=archive;set -- --format=tar "$1";;
  ls-files|check-ignore|rev-parse|ls-tree|status);;
  version-log)
   version_log_args "$@" || exit 2
