@@ -1,8 +1,11 @@
 # arm64-cxx-header-floor
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in shared Linux arm64 toolchain configuration.
 
-Existing or intended home: `MavericksToolchain.cmake`. Tier: operation.
+The default arm64 compiler selects the pinned SDK. C++ and Objective-C++ use
+the SDK's libc++ headers through -nostdinc++ and the explicit SDK header path.
+The native Linux fixture builds both languages, observes their header roots
+and Mach-O floor, and rejects APIs outside the 11.0 deployment floor.
 
 ## Source context
 
@@ -52,5 +55,3 @@ Binding: Finding: sdk-pin/script-closure/arm64-cxx-header-floor: set SDK/arch/fl
 > there: the toolchain file uses the same fetched pin and never asks xcrun, so a 10.9 build is the
 > same with or without the Command Line Tools (vision area 18 A; swift-gg found the old xcrun probe
 > running ten times in one ninja build, 2026-10-18).
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
