@@ -1,6 +1,10 @@
 # stage-product-only
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native family conventions command used locally and
+in CI. It checks the package caller and the documented layout or pinned-library
+exception. The staging helper rejects an empty stage and constructs the
+manifest and both Installer scripts, including when all product files live
+outside the product prefix.
 
 Existing or intended home: `scripts/stage_product.sh`. Tier: operation.
 
