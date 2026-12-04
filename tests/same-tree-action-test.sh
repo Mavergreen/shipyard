@@ -8,7 +8,7 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 python3 - "$here/../.github/actions/same-tree/action.yml" <<'PY'
-import sys, yaml
+import os, pathlib, subprocess, sys, tempfile, yaml
 a = yaml.safe_load(open(sys.argv[1]))
 steps = a["runs"]["steps"]
 bad = []
@@ -26,17 +26,29 @@ if len(finds) != 1:
 else:
     f = finds[0]
     cond = f.get("if") or ""
-    if "inputs.publish == 'false'" not in cond or "inputs.publish == 'no'" not in cond:
-        bad.append("find's if must admit inputs.publish == 'false' and == 'no'")
-    if "!=" in cond.replace("steps.stamp.outputs.stamp != ''", ""):
-        bad.append("find's if must admit only the exact strings 'false' and 'no' (no != test on publish)")
-    import re
-    if set(re.findall(r"inputs\.publish == '([^']*)'", cond)) != {"false", "no"}:
-        bad.append("find's if must compare publish to exactly 'false' and 'no'")
+    if "steps.stamp.outputs.stamp != ''" not in cond:
+        bad.append("find must require a nonempty stamp")
+    if (f.get("env") or {}).get("PUBLISH") != "${{ inputs.publish }}":
+        bad.append("publish must reach the exact shell decision through env")
     if (f.get("env") or {}).get("GH_TOKEN") != "${{ github.token }}":
         bad.append("find must set GH_TOKEN from github.token")
     if "REQUIRE_JOBS" not in (f.get("env") or {}):
         bad.append("require-jobs must reach find through env")
+    with tempfile.TemporaryDirectory(prefix="same-tree-run-") as temp:
+        out = pathlib.Path(temp, "output")
+        finder = pathlib.Path(temp, "same-tree-green.sh")
+        finder.write_text("printf '61\n'\n")
+        for publish in ("false", "no", "FALSE", "No", "true", "yes", "", "build", " false"):
+            if out.exists():
+                out.unlink()
+            env = {
+                **os.environ, "PUBLISH": publish, "SHIPYARD_SCRIPTS": temp,
+                "GITHUB_REPOSITORY": "o/r", "GITHUB_OUTPUT": str(out), "REQUIRE_JOBS": "build",
+            }
+            result = subprocess.run(["sh", "-eu", "-c", f["run"]], env=env, capture_output=True)
+            wanted = "reuse=61" if publish in ("false", "no") else "reuse="
+            if result.returncode or not out.exists() or out.read_text().strip() != wanted:
+                bad.append("find shell stage allowed the wrong reuse decision for %r" % publish)
 ups = [s for s in steps if "actions/upload-artifact@v7" in (s.get("uses") or "")]
 if len(ups) != 1:
     bad.append("expected exactly one upload-artifact@v7 step, got %d" % len(ups))

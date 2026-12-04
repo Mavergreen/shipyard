@@ -61,10 +61,10 @@ if command -v jq >/dev/null 2>&1; then
 
 setup() {
   echo "{\"id\": 7}" > "$GH_DIR/repo"
-  echo "{\"artifacts\": [{\"expired\": $5, \"created_at\": \"2026-11-01T00:00:00Z\", \"workflow_run\": {\"id\": $1}}]}" > "$GH_DIR/artifacts"
+  echo "{\"total_count\": 1, \"artifacts\": [{\"expired\": $5, \"created_at\": \"2026-11-01T00:00:00Z\", \"workflow_run\": {\"id\": $1}}]}" > "$GH_DIR/artifacts"
   if [ "$4" = null ]; then c=null; else c="\"$4\""; fi
   echo "{\"head_repository\": {\"id\": $2}, \"event\": \"$3\", \"conclusion\": $c, \"path\": \"${7:-.github/workflows/release.yml}\"}" > "$GH_DIR/run-$1"
-  echo "{\"jobs\": [{\"name\": \"build\", \"conclusion\": \"success\"}, {\"name\": \"vm-test\", \"conclusion\": \"$6\"}]}" > "$GH_DIR/jobs-$1"
+  echo "{\"total_count\": 2, \"jobs\": [{\"name\": \"build\", \"conclusion\": \"success\"}, {\"name\": \"vm-test\", \"conclusion\": \"$6\"}]}" > "$GH_DIR/jobs-$1"
 }
 expect_none() {
   got="$(sh "$S" find o/r "$JOBS")"
@@ -73,13 +73,13 @@ expect_none() {
 
 echo '{"id": 7}' > "$GH_DIR/repo"
 cat > "$GH_DIR/artifacts" <<'JSON'
-{"artifacts": [
+{"total_count": 2, "artifacts": [
  {"expired": false, "created_at": "2026-11-01T00:00:00Z", "workflow_run": {"id": 100}},
  {"expired": false, "created_at": "2026-11-02T00:00:00Z", "workflow_run": {"id": 101}}]}
 JSON
 for id in 100 101; do
   echo '{"head_repository": {"id": 7}, "event": "push", "conclusion": "success", "path": ".github/workflows/release.yml"}' > "$GH_DIR/run-$id"
-  echo '{"jobs": [{"name": "build", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-$id"
+  echo '{"total_count": 2, "jobs": [{"name": "build", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-$id"
 done
 got="$(sh "$S" find o/r "$JOBS")"
 [ "$got" = 101 ] || { echo "FAIL find: newest matching run is 101, got: $got"; exit 1; }
@@ -97,6 +97,16 @@ setup 101 7 push success false skipped;           expect_none "skipped job"
 setup 101 7 workflow_dispatch success false success; expect_none "workflow_dispatch"
 setup 101 7 push success false success .github/workflows/other.yml; expect_none "another workflow file"
 setup 101 7 push success false success
+cp "$GH_DIR/jobs-101" "$work/jobs-complete"
+printf '%s\n' '{"total_count":101,"jobs":[{"name":"build","conclusion":"success"},{"name":"vm-test","conclusion":"success"}]}' > "$GH_DIR/jobs-101"
+expect_none 'truncated jobs response'
+printf '%s\n' '{"total_count":3,"jobs":[{"name":"build","conclusion":"success"},{"name":"build","conclusion":"failure"},{"name":"vm-test","conclusion":"success"}]}' > "$GH_DIR/jobs-101"
+expect_none 'conflicting results for an exact job name'
+cp "$work/jobs-complete" "$GH_DIR/jobs-101"
+cp "$GH_DIR/artifacts" "$work/artifacts-complete"
+printf '%s\n' '{"total_count":101,"artifacts":[{"expired":false,"created_at":"2026-11-01T00:00:00Z","workflow_run":{"id":101}}]}' > "$GH_DIR/artifacts"
+expect_none 'truncated artifacts response'
+cp "$work/artifacts-complete" "$GH_DIR/artifacts"
 got="$(sh "$S" find o/r "")"
 [ -z "$got" ] || { echo "FAIL an empty job list must print nothing: $got"; exit 1; }
 got="$(sh "$S" find o/r "
@@ -116,7 +126,7 @@ setup 101 7 push success false success
 got="$(GH_NOTICE='A new release of gh is available' sh "$S" find o/r "$JOBS")"
 [ "$got" = 101 ] || { echo "FAIL a stderr notice on a successful call must not break the match, got: $got"; exit 1; }
 
-echo '{"jobs": [{"name": "build (x86_64)", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-101"
+echo '{"total_count": 2, "jobs": [{"name": "build (x86_64)", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-101"
 got="$(sh "$S" find o/r "build (x86_64)
 vm-test")"
 [ "$got" = 101 ] || { echo "FAIL a job name with spaces must match whole, got: $got"; exit 1; }
@@ -124,13 +134,13 @@ got="$(sh "$S" find o/r "build (x86_64)
 
 vm-test")"
 [ "$got" = 101 ] || { echo "FAIL blank lines in the job list must be skipped, got: $got"; exit 1; }
-echo '{"jobs": [{"name": "build", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-101"
+echo '{"total_count": 2, "jobs": [{"name": "build", "conclusion": "success"}, {"name": "vm-test", "conclusion": "success"}]}' > "$GH_DIR/jobs-101"
 got="$(sh "$S" find o/r "build (x86_64)
 vm-test")"
 [ -z "$got" ] || { echo "FAIL build (x86_64) absent, only build present, must print nothing: $got"; exit 1; }
 
 : > "$GH_CALLS"
-got="$(env -u SHIPYARD_VERSION sh "$S" find o/r "$JOBS")" || { echo "FAIL an empty stamp must exit 0"; exit 1; }
+got="$(unset SHIPYARD_VERSION; sh "$S" find o/r "$JOBS")" || { echo "FAIL an empty stamp must exit 0"; exit 1; }
 [ -z "$got" ] || { echo "FAIL an empty stamp must print nothing: $got"; exit 1; }
 [ ! -s "$GH_CALLS" ] || { echo "FAIL an empty stamp must make no gh call: $(cat "$GH_CALLS")"; exit 1; }
 
