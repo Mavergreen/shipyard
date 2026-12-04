@@ -249,7 +249,7 @@ release-concurrency	checkout	release-workflow-source	rules/workflow.sh	path	none
 release-model-declared	workflow	declared	-	typed	scoped	release-model-declared.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 release-run-lock	remote	release-dispatch	release-run-guard.sh	typed	none	release-run-lock.md	implemented	check	cut-release	complete-exact-release-run-queue	tests/cut-release.bats
 release-token-scoped-tag	workflow	declared	-	typed	scoped	release-token-scoped-tag.md	planned	check	workflow	legacy-home=.github/workflows/publish-release.yml	pending
-release-wire-migration	operation	declared	-	typed	scoped	release-wire-migration.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
+release-wire-migration	operation	release-state-decision	rules/release-needed.sh	typed	none	release-wire-migration.md	implemented	decide-release-state	release-needed	complete-release-records;versioned-state-digests	tests/release-needed-test.sh
 remote-audit	remote	declared	-	typed	scoped	remote-audit.md	planned	check	remote	legacy-home=fleet:configure	pending
 renovate-manager-current	checkout	declared	-	typed	scoped	renovate-manager-current.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 renovate-path	checkout	tracked-config-paths	rules/renovate.sh	path	scoped	renovate-path.md	implemented	check	checkout	shared-deviation-parser	tests/policy-renovate-path-test.sh
@@ -340,7 +340,7 @@ standalone-shape	artifact	declared	-	typed	scoped	standalone-shape.md	planned	ch
 standalone-text	artifact	declared	-	typed	scoped	standalone-text.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
 state-idempotent	operation	declared	-	typed	scoped	state-idempotent.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
 state-marker-format	operation	declared	-	typed	scoped	state-marker-format.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
-state-not-version	operation	declared	-	typed	scoped	state-not-version.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
+state-not-version	operation	release-state-decision	rules/release-needed.sh	typed	none	state-not-version.md	implemented	decide-release-state	release-needed	complete-release-records;versioned-state-digests	tests/release-needed-test.sh
 stevedore-cache-isolation	operation	declared	-	typed	scoped	stevedore-cache-isolation.md	planned	check	operation	legacy-home=scripts/fetch_stevedore.sh	pending
 stuck-renovate-diagnosed	remote	declared	-	typed	scoped	stuck-renovate-diagnosed.md	planned	check	remote	legacy-home=fleet:attention	pending
 subshell-status-read	checkout	declared	rules/shell.sh	source-path	scoped	subshell-status-read.md	implemented	check	checkout	authored-snapshot,structured-workflow-model	tests/policy-shell-contracts-test.sh

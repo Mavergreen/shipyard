@@ -41,6 +41,9 @@ rc=0; sh "$S" --digest "$D1" --body-file "$w/body4" --out "$w/x" >/dev/null 2>&1
 [ "$rc" = 2 ] || { echo "FAIL missing --tag should exit 2, got $rc"; exit 1; }
 rc=0; sh "$S" --tag t --digest nope --body-file "$w/body4" --out "$w/x" >/dev/null 2>&1 || rc=$?
 [ "$rc" = 2 ] || { echo "FAIL malformed digest should exit 2, got $rc"; exit 1; }
+rc=0
+sh "$S" --tag t --digest v1:sha256:abcd --body-file "$w/body4" --out "$w/truncated" >/dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/truncated" ] || { echo 'FAIL: writer accepted a truncated current schema digest';exit 1; }
 rc=0; sh "$S" --tag t --digest v1:sha256:ZZ --body-file "$w/body4" --out "$w/x" >/dev/null 2>&1 || rc=$?
 [ "$rc" = 2 ] || { echo "FAIL: a valid prefix with a non-hex tail must also be rejected (distinct from the malformed-prefix case above): non-hex digest tail should exit 2, got $rc"; exit 1; }
 rc=0; sh "$S" --tag t --digest v1:sha256: --body-file "$w/body4" --out "$w/x" >/dev/null 2>&1 || rc=$?

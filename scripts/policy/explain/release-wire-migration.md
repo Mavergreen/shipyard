@@ -1,6 +1,8 @@
 # release-wire-migration
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the release state decision boundary.
+
+The release decision treats a present unsupported or malformed digest as unreadable and blocks publication when no valid state match exists. Historical repair computes the digest from the original tag, and the shared writer requires a valid current digest and explicit replacement of the unreadable marker.
 
 Existing or intended home: `scripts/release-state.sh`. Tier: operation.
 
