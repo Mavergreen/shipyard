@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: scripts/policy/rules/helper-names.sh -- an old shared command is a violation, while source examples and unrelated names remain valid.
+# spec: scripts/policy/rules/authored-source.sh -- an old shared command is a violation, while source examples and unrelated names remain valid.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/policy_fixture.sh"
