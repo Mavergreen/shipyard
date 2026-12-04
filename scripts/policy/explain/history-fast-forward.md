@@ -1,6 +1,6 @@
 # history-fast-forward
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in lifecycle preflight. The proposed commit must descend from the observed remote base. For main, the proposed range must also contain no new merge commits. Unavailable original history blocks readiness.
 
 Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
 

@@ -49,10 +49,13 @@ result lifecycle-proposal-bound pass "$revision" 'source, repository, ref and op
 case "$operation" in
  setup|review)result lifecycle-operation-context blocked "$operation" 'this operation still requires its scoped history/review evidence adapter' 'complete the operation-specific review workflow before execution';;
  push|release)
-  ancestry=0;sh "$P/git-read.sh" "$root" ancestor "$base" "$revision" > "$w/ancestry-out" 2> "$w/ancestry-error" || ancestry=$?
+  history_query=ancestor
+  [ "$ref" != refs/heads/main ] || history_query=linear-ancestor
+  ancestry=0;sh "$P/git-read.sh" "$root" "$history_query" "$base" "$revision" > "$w/ancestry-out" 2> "$w/ancestry-error" || ancestry=$?
   case "$ancestry" in
    0)result history-fast-forward pass "$revision" 'original offline commit history contains the observed base' '-';;
    1)result history-fast-forward fail "$revision" 'observed base is not an ancestor of the proposed commit' 'rebase the proposal onto the current remote base';;
+   3)result history-fast-forward fail "$revision" 'the proposed main update adds a merge commit' 'rebase the proposal into a linear update';;
    *)result history-fast-forward blocked "$revision" 'original commit ancestry cannot be measured' 'restore complete original offline commit objects';;
   esac;;
 esac

@@ -1,6 +1,6 @@
 # run-queue-inspected
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in lifecycle preflight. The report requires a fresh, complete run observation and enumerates active runs associated with the proposed target. The report supplies evidence for maintainer review.
 
 Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
 

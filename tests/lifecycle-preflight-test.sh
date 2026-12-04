@@ -98,6 +98,7 @@ reset
 printf 'run\t19\tin_progress\tpush\trefs/heads/main\t%s\t.github/workflows/release.yml\n' "$revision" >> "$w/observed";recount "$w/observed"
 run main-queue-reported 0
 grep -q 'https://github.com/Mavergreen/widget/actions/runs/19' "$w/main-queue-reported.report" || { echo 'FAIL: active run omitted';exit 1; }
+awk -F '\t' '$1=="result" && $2=="run-queue-inspected" && $3=="pass" && $5~/contains 1 active main-associated run/ {n++} END{exit n!=1}' "$w/main-queue-reported.report"
 operation=release
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="operation" {$3="release"} $1=="identity" && $2=="mutation-scope" {$3="release-publish"} {print}' "$w/proposal" > "$w/release";mv "$w/release" "$w/proposal"
 run conflicting-release 2
@@ -209,4 +210,16 @@ run existing-release-linked-readme 0
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="coverage" && $2=="releases" {$3="denied"} {print}' "$w/observed" > "$w/partial-releases";mv "$w/partial-releases" "$w/observed"
 run partial-release-records 2
 [ ! -e "$w/partial-release-records.report" ] || { echo 'FAIL: incomplete release items produced readiness';exit 1; }
+# spec: scripts/lifecycle-preflight.sh -- even an ancestral main update fails when it adds a merge commit.
+reset
+merge_tree=$(git -C "$r" rev-parse HEAD^{tree})
+side=$(printf 'side\n' | git -C "$r" -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit-tree "$merge_tree" -p "$revision")
+merge=$(printf 'merge\n' | git -C "$r" -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit-tree "$merge_tree" -p "$next" -p "$side")
+git -C "$r" -c core.hooksPath=/dev/null checkout --quiet --detach "$merge"
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/merged-source"
+shasum -a 256 < "$w/merged-source" > "$w/hash";read -r merged_source rest < "$w/hash"
+awk -F '\t' -v head="$merge" -v digest="$merged_source" 'BEGIN{OFS="\t"} $1=="identity" && $2=="revision" {$3=head} $1=="identity" && $2=="snapshot-sha256" {$3=digest} {print}' "$w/proposal" > "$w/merged-proposal"
+mv "$w/merged-proposal" "$w/proposal"
+run merge-on-main 1
+awk -F '\t' '$1=="result" && $2=="history-fast-forward" && $3=="fail" && $5~/adds a merge commit/ {n++} END{exit n!=1}' "$w/merge-on-main.report"
 printf 'PASS: lifecycle-preflight\n'
