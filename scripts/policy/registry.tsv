@@ -395,7 +395,7 @@ upstream-state-agrees	operation	declared	-	typed	scoped	upstream-state-agrees.md
 user-presets-private	checkout	tracked-root-presets	rules/checkout.sh	path	none	user-presets-private.md	implemented	check	checkout	git	tests/policy-user-presets-test.sh
 variant-inputs-agree	artifact	declared	-	typed	scoped	variant-inputs-agree.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 vendored-tree-declaration	checkout	declared	-	typed	scoped	vendored-tree-declaration.md	planned	check	checkout	legacy-home=scripts/lib/vendored.sh	pending
-vendored-tree-immutable	checkout	declared	-	typed	scoped	vendored-tree-immutable.md	planned	check	checkout	legacy-home=scripts/policy/ownership.sh	pending
+vendored-tree-immutable	checkout	declared	rules/ownership.sh	typed	scoped	vendored-tree-immutable.md	implemented	check	checkout	shared-source-scope-and-tree-digest	tests/policy-vendored-immutability-test.sh
 vendored-tree-scan-exclusion	checkout	declared	-	typed	scoped	vendored-tree-scan-exclusion.md	planned	check	checkout	legacy-home=scripts/policy/source-scope.sh	pending
 verified-tree-cache	operation	declared	-	typed	scoped	verified-tree-cache.md	planned	check	operation	legacy-home=scripts/fetch_product_pkg.sh	pending
 version-derived	operation	declared	-	typed	scoped	version-derived.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
