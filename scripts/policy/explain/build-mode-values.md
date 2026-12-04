@@ -1,10 +1,10 @@
 # build-mode-values
 
-State: planned; no executable enforcement is claimed.
+State: implemented in the shared build-mode operation. The shell and CMake entrypoints call the same classifier. A completed Darwin 10.9 or numeric 10.9 patch version yields `mavericks`; every other observation yields `modern`.
 
 Contract: The shared mode reports mavericks only on a 10.9.x build host and modern on every other host; consumers do not hand-roll host/architecture detection.
 
-Intended home: `scripts/mavericks_mode.sh`.
+Public shell entrypoint: `scripts/mavericks_mode.sh`.
 
 ## Source context
 

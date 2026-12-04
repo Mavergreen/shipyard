@@ -18,11 +18,15 @@ stub() {  # $1 = directory  $2 = uname -s  $3 = sw_vers -productVersion
   chmod +x "$1/uname" "$1/sw_vers"
 }
 stub "$w/mav" Darwin 10.9.5
+stub "$w/base" Darwin 10.9
+stub "$w/malformed" Darwin 10.9.preview
+stub "$w/failed" Darwin 10.9.5
+printf 'exit 1\n' >> "$w/failed/sw_vers"
 stub "$w/tahoe" Darwin 26.1
 stub "$w/linux" Linux 10.9.5
 rm "$w/linux/sw_vers"
 
-for c in "mav mavericks" "tahoe modern" "linux modern"; do
+for c in "mav mavericks" "base mavericks" "malformed modern" "failed modern" "tahoe modern" "linux modern"; do
   h="${c% *}"; want="${c#* }"
   got="$(PATH="$w/$h:$PATH" sh "$root/scripts/mavericks_mode.sh")"
   [ "$got" = "$want" ] || say "mavericks_mode.sh on the $h stub printed '$got', not '$want'"
@@ -32,7 +36,7 @@ cm="$(command -v cmake 2>/dev/null || true)"
 [ -n "$cm" ] || { echo "SKIP: no cmake"; exit 77; }
 printf 'set(APPLE 1)\nlist(APPEND CMAKE_MODULE_PATH "%s")\ninclude(MavericksMode)\nmavericks_build_mode(fn)\nmessage("MODE=${MAVERICKS_MODE} FN=${fn}")\n' \
   "$root" > "$w/mode.cmake"
-for c in "mav mavericks" "tahoe modern"; do
+for c in "mav mavericks" "base mavericks" "malformed modern" "failed modern" "tahoe modern" "linux modern"; do
   h="${c% *}"; want="${c#* }"
   out="$(PATH="$w/$h:$PATH" "$cm" -P "$w/mode.cmake" 2>&1)" || say "MavericksMode.cmake failed on the $h stub: $out"
   case "$out" in
