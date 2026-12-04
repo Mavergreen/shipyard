@@ -28,6 +28,7 @@ asset go126-1.26.5-mavericks.1.pkg 4096
 component go126-1.26.5-mavericks.1.pkg dev.mavergreen.base
 component go126-1.26.5-mavericks.1.pkg dev.mavergreen.golang.go126
 standalone go126-1.26.5-mavericks.1-macos-x86_64.tar.gz ok
+standalone-checks go126-1.26.5-mavericks.1-macos-x86_64.tar.gz pass pass not-applicable
 asset go126-1.26.5-mavericks.1-macos-x86_64.tar.gz 4096
 manifest-line go126-1.26.5-mavericks.1.pkg 126
 manifest go126-1.26.5-mavericks.1.pkg go126 dev.mavergreen.golang.go126 go126

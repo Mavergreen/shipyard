@@ -15,10 +15,13 @@ asset program 60
 asset SHA256SUMS 70
 pkg p.pkg 1.2-mavericks.1 10.9.5 dev.mavergreen.p
 standalone p.tar.gz ok
+standalone-checks p.tar.gz pass pass not-applicable
 appcast p.xml 1.2-mavericks.1 p.pkg 10 10.9.5
 notes-render RELEASE_NOTES.md aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 build-info build-info.txt variant release
 macho program program x86_64 MH_EXECUTE 10.9 10.9 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+go-trimpath-scan program program
+macho-signature program program x86_64 absent
 FACTS
 run() {
  expected=$1;file=$2;name=$3;rc=0
@@ -27,8 +30,19 @@ run() {
 }
 run 0 "$w/facts" complete
 cat "$w/facts" > "$w/payload-macho"
-printf 'macho p.pkg bin/program x86_64 MH_EXECUTE 10.9 10.9 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\nmacho p.tar.gz bin/program x86_64 MH_EXECUTE 10.9 10.9 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n' >> "$w/payload-macho"
+cat >> "$w/payload-macho" <<'FACTS'
+macho p.pkg bin/program x86_64 MH_EXECUTE 10.9 10.9 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+go-trimpath-scan p.pkg bin/program
+macho-signature p.pkg bin/program x86_64 absent
+macho p.tar.gz bin/program x86_64 MH_EXECUTE 10.9 10.9 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+go-trimpath-scan p.tar.gz bin/program
+macho-signature p.tar.gz bin/program x86_64 absent
+FACTS
 run 0 "$w/payload-macho" inner-payload-digests
+for observation in standalone-checks go-trimpath-scan macho-signature;do
+ awk -v missing="$observation" '$1!=missing' "$w/facts" > "$w/missing-observation"
+ run 2 "$w/missing-observation" "missing-$observation"
+done
 awk '$1=="asset"' "$w/facts" > "$w/names"
 run 2 "$w/names" names-only
 awk '$1!="pkg"' "$w/facts" > "$w/missing-pkg"
