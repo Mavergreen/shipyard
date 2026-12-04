@@ -1,6 +1,6 @@
 # version-input-optional
 
-State: planned; no executable enforcement is claimed.
+State: implemented in the native port build resolver. A checkout can build without VERSION because the resolver derives and writes it. It accepts an existing single generated build version and refuses a tracked VERSION.
 
 Contract: Builds derive or receive their version without assuming a pre-existing VERSION file; VERSION is generated, ignored and never committed.
 
