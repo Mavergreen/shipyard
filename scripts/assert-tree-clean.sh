@@ -12,6 +12,7 @@ if ! root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
   echo "assert-tree-clean: $PWD is not a git checkout, or git is unavailable -- refusing to certify a tree nothing could read" >&2
   exit 1
 fi
+CDPATH= cd -- "$root"
 
 # spec: SKILL.md "Build OUT of the source tree, onto fast local storage" -- a manifest is
 #       one checkout's pre-build state, so key it on that checkout: two clones, two jobs
@@ -56,17 +57,47 @@ if [ "${1:-}" = "--record" ]; then
   exit 0
 fi
 
-# spec: scripts/check-family-conventions.sh check 20 keys on a COMMITTED CMakePresets.json
-#       for this reason: a build step can write an untracked file, and an allowlist the
-#       build wrote for itself is not the reviewed allowlist this is meant to honour.
+# spec: tests/assert-tree-clean-test.sh -- only the regular allowlist from the commit can authorize paths.
 allowlist=""
-if [ -f .mavericks-intree ] && git ls-files --error-unmatch .mavericks-intree >/dev/null 2>&1; then
-  allowlist=.mavericks-intree
-elif [ -f .mavericks-intree ]; then
-  echo "assert-tree-clean: .mavericks-intree is not tracked by git, so nothing in it is being honoured -- commit it, or a build step could allowlist its own output" >&2
+if head="$(git rev-parse --verify HEAD 2>/dev/null)"; then
+  entry="$(git ls-tree "$head" -- .mavericks-intree)" || {
+    echo 'assert-tree-clean: cannot read committed .mavericks-intree metadata' >&2
+    exit 1
+  }
+  case "$entry" in
+    '100644 blob '*|'100755 blob '*)
+      git cat-file blob "$head:.mavericks-intree" > "$scratch/allow-original" || {
+        echo 'assert-tree-clean: cannot read committed .mavericks-intree contents' >&2
+        exit 1
+      }
+      LC_ALL=C awk '
+        {
+          comment = index($0, "#")
+          path = comment ? substr($0, 1, comment - 1) : $0
+          sub(/[[:space:]]+$/, "", path)
+          if (path == "") next
+          if (!comment || substr($0, comment + 1) !~ /[^[:space:]]/) {
+            print "assert-tree-clean: .mavericks-intree line " NR " needs a reason after #" > "/dev/stderr"
+            bad=1
+            next
+          }
+          if (path ~ /^\// || path ~ /(^|\/)\.\.?(\/|$)/ || path ~ /\/\//) {
+            print "assert-tree-clean: .mavericks-intree line " NR " needs a literal path within the checkout" > "/dev/stderr"
+            bad=1
+            next
+          }
+          print path
+        }
+        END { exit bad ? 1 : 0 }
+      ' "$scratch/allow-original" > "$scratch/allow-patterns" || exit 1
+      allowlist="$scratch/allow-patterns" ;;
+  esac
+fi
+if [ -z "$allowlist" ] && { [ -e .mavericks-intree ] || [ -L .mavericks-intree ]; }; then
+  echo "assert-tree-clean: .mavericks-intree is not tracked by git as a committed regular file, so nothing in it is being honoured" >&2
 fi
 
-patterns() { sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$allowlist"; }
+patterns() { cat "$allowlist"; }
 
 allowed() {  # $1 = path
   [ -n "$allowlist" ] || return 1

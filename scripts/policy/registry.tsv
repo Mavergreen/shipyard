@@ -120,8 +120,8 @@ install-prefix-atomic	operation	declared	-	typed	scoped	install-prefix-atomic.md
 install-requires	operation	declared	-	typed	scoped	install-requires.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
 install-root-safe	operation	declared	-	typed	scoped	install-root-safe.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
 installed-client-trust	runtime	declared	-	typed	scoped	installed-client-trust.md	planned	check	runtime	legacy-home=scripts/sign_and_appcast.sh	pending
-intree-narrow	operation	declared	-	typed	scoped	intree-narrow.md	planned	check	operation	legacy-home=scripts/assert-tree-clean.sh	pending
-intree-tracked	operation	declared	-	typed	scoped	intree-tracked.md	planned	check	operation	legacy-home=scripts/assert-tree-clean.sh	pending
+intree-narrow	operation	in-tree-build-outputs	in-tree-output.sh	typed	none	intree-narrow.md	implemented	assert-tree-clean	post-build	literal-path-or-subtree-with-declared-reason	tests/assert-tree-clean-test.sh
+intree-tracked	operation	in-tree-build-outputs	in-tree-output.sh	typed	none	intree-tracked.md	implemented	assert-tree-clean	post-build	committed-regular-allowlist	tests/assert-tree-clean-test.sh
 kext-exception-exact	runtime	declared	-	typed	scoped	kext-exception-exact.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending
 kext-exception-remove	runtime	declared	-	typed	scoped	kext-exception-remove.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending
 kext-no-bespoke-edit	runtime	declared	-	typed	scoped	kext-no-bespoke-edit.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending

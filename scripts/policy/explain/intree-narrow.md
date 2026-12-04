@@ -1,8 +1,10 @@
 # intree-narrow
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared post-build assertion.
 
-Existing or intended home: `scripts/assert-tree-clean.sh`. Tier: operation.
+Every exemption names a literal path and gives a reason. A trailing slash
+extends that exemption to the subtree. A bare path still matches exactly and
+warns when it names an existing directory.
 
 ## Source context
 
@@ -48,5 +50,3 @@ Binding: Finding:  intree-narrow: choose narrowest effective allowlist; subtree 
 > write there is checked. That is a deliberate trade — asserting last covers more of the job than
 > asserting before the first `mkdir` does — but it is a trade, not a freebie. A maintainer who
 > declares `build/` "for one file" has handed every later change a repo-wide exemption.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -129,6 +129,29 @@ if (cd "$work/untracked-allow" && sh "$S" >/dev/null 2>&1); then
 (cd "$work/untracked-allow" && sh "$S" 2>&1 | grep -q 'not tracked by git') \
   || say "an uncommitted .mavericks-intree should be reported as untracked"
 
+mkrepo "$work/tampered-allow"
+printf 'VERSION  # only the resolved version is written\n' > "$work/tampered-allow/.mavericks-intree"
+(cd "$work/tampered-allow" && git add .mavericks-intree \
+  && git -c user.email=t@t -c user.name=t commit -qm allow \
+  && printf '.mavericks-intree  # allow this edit\nleak/  # allow this output\n' >> .mavericks-intree \
+  && sh "$S" --record) >/dev/null 2>&1 || exit 1
+mkdir -p "$work/tampered-allow/leak"; : > "$work/tampered-allow/leak/output"
+if (cd "$work/tampered-allow" && sh "$S" > "$work/tampered-log" 2>&1); then
+  say "a modified allowlist must not authorize the build's own output"
+fi
+grep -q 'leak/output' "$work/tampered-log" || say "the unapproved output must be named"
+
+mkrepo "$work/reasonless-allow"
+printf 'dist/\n' > "$work/reasonless-allow/.mavericks-intree"
+(cd "$work/reasonless-allow" && git add .mavericks-intree \
+  && git -c user.email=t@t -c user.name=t commit -qm allow \
+  && sh "$S" --record) >/dev/null 2>&1 || exit 1
+mkdir -p "$work/reasonless-allow/dist"; : > "$work/reasonless-allow/dist/output"
+if (cd "$work/reasonless-allow" && sh "$S" > "$work/reasonless-log" 2>&1); then
+  say "each exemption needs a reason"
+fi
+grep -q 'needs a reason' "$work/reasonless-log" || say "a reasonless declaration should be diagnosed"
+
 mkrepo "$work/dirallow"
 mkdir -p "$work/dirallow/dist"; : > "$work/dirallow/dist/.gitkeep"
 printf 'dist/  # the build stages the package here\n' > "$work/dirallow/.mavericks-intree"
