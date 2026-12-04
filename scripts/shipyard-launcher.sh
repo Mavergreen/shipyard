@@ -73,9 +73,12 @@ if [ "${MAVERGREEN_SHIPYARD_LAUNCHER_PID:-}" = "$$" ] || [ "$depth" -ge 8 ]; the
 fi
 # spec: tests/mavericks-presets-test.sh -- the presets' binaryDir is under MAVERICKS_BUILD_ROOT,
 #       which presets cannot default, and GitHub's Linux runners leave TMPDIR unset.
-[ -n "${TMPDIR:-}" ] || TMPDIR=/tmp
-[ -n "${MAVERICKS_BUILD_ROOT:-}" ] || MAVERICKS_BUILD_ROOT="${TMPDIR%/}/mm-build"
-export TMPDIR MAVERICKS_BUILD_ROOT
+build_root_rule="$shipyard/share/cmake/MavericksShipyard/scripts/policy/build-root-default.sh"
+[ -r "$build_root_rule" ] || {
+  echo "shipyard-$tool: installed build-root rule missing at $build_root_rule" >&2
+  exit 1
+}
+. "$build_root_rule" || exit 1
 MAVERGREEN_SHIPYARD_LAUNCHER_PID=$$
 MAVERGREEN_SHIPYARD_LAUNCHER_DEPTH=$((depth + 1))
 export MAVERGREEN_SHIPYARD_LAUNCHER_PID MAVERGREEN_SHIPYARD_LAUNCHER_DEPTH

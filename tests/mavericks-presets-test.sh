@@ -144,7 +144,7 @@ outb="$(cmake -S "$work4/emptyroot" -B "$work4/plain-build" -DCMAKE_TOOLCHAIN_FI
 
 # spec: scripts/shipyard-launcher.sh -- with MAVERICKS_BUILD_ROOT unset, shipyard-cmake supplies
 #       $TMPDIR/mm-build.
-outd="$(cd "$work1" && env -u MAVERICKS_BUILD_ROOT SHIPYARD_LAUNCHER_HOST=linux "$work4/prefix/bin/shipyard-cmake" --preset x86_64 2>&1)" \
+outd="$(cd "$work1" && unset MAVERICKS_BUILD_ROOT && SHIPYARD_LAUNCHER_HOST=linux "$work4/prefix/bin/shipyard-cmake" --preset x86_64 2>&1)" \
   || say "shipyard-cmake --preset x86_64 with MAVERICKS_BUILD_ROOT unset does not configure: $outd"
 [ -f "$bd1dflt/CMakeCache.txt" ] \
   || say "shipyard-cmake with MAVERICKS_BUILD_ROOT unset did not build under \$TMPDIR/mm-build ($bd1dflt)"
@@ -195,7 +195,7 @@ else
   # platform: presets cannot default an environment variable (no fallback syntax); the launcher is
   #           the supported entry point, and with TMPDIR and MAVERICKS_BUILD_ROOT unset it builds
   #           under /tmp/mm-build.
-  out1arm2="$(cd "$work1" && env -u TMPDIR -u MAVERICKS_BUILD_ROOT SHIPYARD_LAUNCHER_HOST=linux "$work4/prefix/bin/shipyard-cmake" --preset arm64 2>&1)" \
+  out1arm2="$(cd "$work1" && unset TMPDIR MAVERICKS_BUILD_ROOT && SHIPYARD_LAUNCHER_HOST=linux "$work4/prefix/bin/shipyard-cmake" --preset arm64 2>&1)" \
     || say "shipyard-cmake --preset arm64 with TMPDIR unset does not configure: $out1arm2"
   [ -f "$bd1arm_notmp/CMakeCache.txt" ] \
     || say "shipyard-cmake with TMPDIR unset did not build under /tmp/mm-build ($bd1arm_notmp)"

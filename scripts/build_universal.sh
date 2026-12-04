@@ -40,9 +40,7 @@ src="$(cd "$src" && pwd)"
 case "$out" in /*) ;; *) out="$(pwd)/$out" ;; esac
 
 CMAKE="${CMAKE:-$(command -v shipyard-cmake || echo cmake)}"
-[ -n "${TMPDIR:-}" ] || TMPDIR=/tmp
-[ -n "${MAVERICKS_BUILD_ROOT:-}" ] || MAVERICKS_BUILD_ROOT="${TMPDIR%/}/mm-build"
-export TMPDIR MAVERICKS_BUILD_ROOT
+. "$SELF/policy/build-root-default.sh" || exit 1
 CL="$(sh "$SELF/fetch_clang22.sh" "$SY/components/clang22")" || die "could not fetch the pinned clang22"
 LIPO="$CL/bin/llvm-lipo"
 export LIPO
