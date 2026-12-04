@@ -23,6 +23,7 @@ BEGIN {
   identities["standalone-text"]=1
   identities["standalone-install-name"]=1
   identities["standalone-exception"]=1
+  identities["variant-inputs-agree"]=1
  } else if (tier=="runtime") {
   required["runtime-evidence-trust"]="trust"
   required["runtime-host"]="host"

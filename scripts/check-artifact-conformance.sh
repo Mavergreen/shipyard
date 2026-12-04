@@ -102,7 +102,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception|variant-inputs-agree)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -125,7 +125,7 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception)
+    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception|variant-inputs-agree)
       printf '%s\t%s\t%s\n' "$1" "$2" "${3:-1}" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
@@ -723,12 +723,33 @@ else
   echo "conformance: ingredients: no build records in this release (nothing to compare)"
 fi
 
+variant_count=0
+if [ -n "$identity_output$before_request" ];then
+  LC_ALL=C awk -v version="$expected" -f "$SELF/lib/artifact-variant-records.awk" "$facts" > "$tmp/variant-records" || exit 2
+  while read -r variant_status detail;do
+    case "$variant_status" in
+      measured)variant_count=$detail;identity_finding variant-inputs-agree measured "$detail";;
+      fail)
+        identity_finding variant-inputs-agree fail
+        printf 'conformance: ingredients: %s\n' "$detail" >&2
+        status=1;;
+      *)exit 2;;
+    esac
+  done < "$tmp/variant-records"
+fi
 per_variant=" variant arch prefix pkg identifier "
 for key in $(sed -n 's/^build-info [^ ][^ ]* \([^ ][^ ]*\) .*/\1/p' "$facts" | sort -u); do
   case "$per_variant" in *" $key "*) continue ;; esac
   vals="$(sed -n "s/^build-info [^ ][^ ]* $key \(..*\)$/\1/p" "$facts" | sort -u)"
   [ "$(printf '%s\n' "$vals" | wc -l | tr -d ' ')" -le 1 ] && continue
   files="$(sed -n "s/^build-info \([^ ][^ ]*\) $key .*/\1/p" "$facts" | tr '\n' ' ')"
+  if [ "$variant_count" -gt 1 ];then
+    if [ -n "$(deviation_reason ingredients)" ];then
+      identity_finding variant-inputs-agree exempt-with-record
+    else
+      identity_finding variant-inputs-agree fail
+    fi
+  fi
   fail ingredients "variants disagree about $key: $(printf '%s' "$vals" | tr '\n' '/') (from $files)"
 done
 
@@ -926,7 +947,7 @@ done < "$facts"
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
   LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line install-path go-trimpath standalone-text standalone-install-name standalone-exception", rules); print "schema","shipyard-policy/v1"}
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line install-path go-trimpath standalone-text standalone-install-name standalone-exception variant-inputs-agree", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
@@ -951,7 +972,7 @@ if [ -n "$identity_output" ];then
       }
       next
     }
-    $2=="measured" {count[$1]++}
+    $2=="measured" {count[$1]+=$3}
     $2=="fail" {failed[$1]+=$3}
     $2=="exempt-with-record" {exempt[$1]+=$3}
     END {

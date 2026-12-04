@@ -416,8 +416,14 @@ for f in "$dist"/*; do
       # spec: SKILL.md "Artifact conformance", "Record what a variant was built FROM" -- one fact
       #       per key so the checker can compare a single key across variants without parsing files
       #       itself.
-      sed -n 's/^\([a-z][a-z0-9_]*\)=\(..*\)$/\1 \2/p' "$f" \
-        | while read -r k v; do printf 'build-info %s %s %s\n' "$b" "$k" "$v"; done
+      LC_ALL=C awk -v file="$b" '
+        {
+          separator=index($0,"=");key=substr($0,1,separator-1);value=substr($0,separator+1)
+          if(key!~/^[a-z][a-z0-9_]*$/ || value=="" || value~/[[:space:]]/ || seen[key]++)bad=1
+          else print "build-info",file,key,value
+        }
+        END{exit (bad || !NR) ? 2 : 0}
+      ' "$f" || abort "invalid build-info record $b"
       ;;
     *.xml)
       # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "The Sparkle

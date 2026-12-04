@@ -1,6 +1,11 @@
 # variant-inputs-agree
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. Multi-package distributions need one complete build record
+per package. Each record identifies its package by filename or by a unique
+observed installed prefix. Package versions must agree with the release
+version. The artifact tier compares keys shared by multiple records and allows
+a documented ingredients deviation for a difference in those declared values.
+The records are package-time declarations about build inputs.
 
 Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
