@@ -1,6 +1,11 @@
 # install-requires
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the native staging operation and the generated
+preinstall. It verifies every required product and minimum version before
+unlinking any product, and names each unmet dependency. The generated manifest
+also records the validated requirements in order for the installed helper.
+The source excerpt below predates that manifest field. Bundled inputs are
+measured separately by the archive staging contract.
 
 Existing or intended home: `scripts/stage_product.sh`. Tier: operation.
 
