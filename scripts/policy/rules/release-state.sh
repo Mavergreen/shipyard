@@ -63,6 +63,38 @@ fi
   exit 2
 }
 
+# spec: tests/release-state-test.sh -- Recaulk can consume Clang’s toolchain without giving a Clang bump a path to publish Recaulk again.
+if [ -z "$commit" ]; then
+  repository=${GITHUB_REPOSITORY:-}
+  if [ -z "$repository" ]; then
+    repository=$(sh "$SELF/policy/git-read.sh" "$ROOT" github-repository 2>/dev/null) || repository=
+  fi
+  repository=$(printf '%s' "$repository" | LC_ALL=C tr '[A-Z]' '[a-z]')
+  if [ "$repository" = mavergreen/recaulk ]; then
+    if awk -F '\t' '$2~/^components\/clang22\// {pin=1} END{exit !pin}' "$decl"; then
+      echo 'release-state: a Clang pin is in Recaulk declared release state' >&2
+      exit 2
+    fi
+    caller="$ROOT/.github/workflows/repackage-on-ingredient-bump.yml"
+    if [ ! -f "$caller" ] || [ -L "$caller" ] ||
+      ! sh "$SELF/policy/workflow/model.sh" read "$caller" --out "$work/recaulk-caller"; then
+      echo 'release-state: Recaulk repackage trigger cannot be verified' >&2
+      exit 2
+    fi
+    sh "$SELF/policy/git-read.sh" "$ROOT" ls-files -- components/clang22 > "$work/clang-paths" || exit 2
+    [ -s "$work/clang-paths" ] || { echo 'release-state: Recaulk Clang inputs cannot be enumerated' >&2;exit 2; }
+    if ! sh "$SELF/policy/workflow/model.sh" applicable --model "$work/recaulk-caller" \
+      --event push --ref refs/heads/main --default-ref refs/heads/main --paths "$work/clang-paths" > "$work/recaulk-trigger"; then
+      echo 'release-state: Recaulk repackage trigger cannot be verified for Clang pins' >&2
+      exit 2
+    fi
+    if ! awk -F '\t' '$1=="applicable" && $2=="no" {n++} END{exit n!=1}' "$work/recaulk-trigger"; then
+      echo 'release-state: a Clang pin still triggers Recaulk repackaging' >&2
+      exit 2
+    fi
+  fi
+fi
+
 # spec: tests/release-state-test.sh -- state values must be regular inputs from the declared product or the resolved historical tree.
 entry_bytes() {   # $1 = declared path, relative to the repo root
   if [ -n "$commit" ]; then
