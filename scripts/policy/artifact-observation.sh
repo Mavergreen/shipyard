@@ -118,13 +118,13 @@ if [ "$producer_class" = pass ];then
       sh "$SELF/format.sh" validate "$w/identity-results" &&
       LC_ALL=C awk -F '\t' -v status="$status" '
        $1=="schema" || $1=="end" {next}
-       $1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath)$/ &&
+       $1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath|standalone-text)$/ &&
         $3~/^(pass|fail|not-applicable|exempt-with-record)$/ && $4=="dist" {
          if(seen[$2]++ || (status==0 && $3=="fail"))bad=1
          next
        }
        {bad=1}
-       END{exit !(seen["identifier"]==1 && seen["bundle-id"]==1 && seen["launchd-label"]==1 && seen["base"]==1 && seen["repository"]==1 && seen["manifest"]==1 && seen["manifest-outside-complete"]==1 && seen["standalone-shape"]==1 && seen["feed"]==1 && seen["line"]==1 && seen["install-path"]==1 && seen["go-trimpath"]==1 && !bad)}
+       END{exit !(seen["identifier"]==1 && seen["bundle-id"]==1 && seen["launchd-label"]==1 && seen["base"]==1 && seen["repository"]==1 && seen["manifest"]==1 && seen["manifest-outside-complete"]==1 && seen["standalone-shape"]==1 && seen["feed"]==1 && seen["line"]==1 && seen["install-path"]==1 && seen["go-trimpath"]==1 && seen["standalone-text"]==1 && !bad)}
       ' "$w/identity-results";then
     identity_results=$w/identity-results
    else

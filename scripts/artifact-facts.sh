@@ -465,7 +465,8 @@ while IFS= read -r f; do
   b="${f##*/}"
   _sa_short="$(printf '%s\n' "$b" | sed 's/-[0-9].*//')"
   if [ -f "$sa_tmp/$_sa_short.plist" ]; then set -- --plist "$sa_tmp/$_sa_short.plist"; else set --; fi
-  set -- "$@" --repo "$root" --defer-unused
+  rm -f "$sa_tmp/archive-checks" || abort "cannot prepare the standalone measurement"
+  set -- "$@" --repo "$root" --defer-unused --checks-out "$sa_tmp/archive-checks"
   _sa_rc=0; _sa_out="$(sh "$SELF/check-standalone-archive.sh" "$@" "$f" 2>&1 < /dev/null)" || _sa_rc=$?
   printf '%s\n' "$_sa_out" | sed -n "s|^check-standalone-archive: $b: standalone-text used: ||p" >> "$sa_tmp/used"
   printf '%s\n' "$_sa_out" | sed -n "s|^check-standalone-archive: $b: standalone-install-name used: ||p" >> "$sa_tmp/nameused"
@@ -479,6 +480,10 @@ while IFS= read -r f; do
     1) printf 'standalone %s fail %s\n' "$b" "$(printf '%s\n' "$_sa_out" | sed -n "/^check-standalone-archive: $b: warning: /d; /^check-standalone-archive: $b: standalone-text used: /d; /^check-standalone-archive: $b: standalone-install-name used: /d; s|^check-standalone-archive: $b: ||p" | head -1 | enc)" ;;
     *) abort "check-standalone-archive.sh cannot judge $b: $(printf '%s\n' "$_sa_out" | tail -1)" ;;
   esac
+  _sa_shape= _sa_text= _sa_extra=
+  read -r _sa_shape _sa_text _sa_extra < "$sa_tmp/archive-checks" || abort "standalone checks are incomplete for $b"
+  [ -z "$_sa_extra" ] || abort "standalone checks have unexpected fields for $b"
+  printf 'standalone-checks %s %s %s\n' "$b" "$_sa_shape" "$_sa_text"
 done < "$sa_tmp/archives"
 if [ -n "${_devs:-}" ]; then
   printf '%s\n' "$_devs" | awk '$1 == "standalone-text" { print $2 }' | while IFS= read -r _g; do

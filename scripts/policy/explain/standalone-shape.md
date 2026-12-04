@@ -5,7 +5,8 @@ State: implemented in the public artifact tier.
 `shipyard-check --dist` includes a verdict for the complete set of standalone
 archives declared in the release inventory. The shared archive reader validates
 the named top directory, files, relative links and package-only exclusions.
-Scoped text and install-name decisions remain part of the archive reader.
+The shape result comes from the reader’s structural pass. The reader reports
+text and Mach-O findings independently.
 
 ## Source context
 
