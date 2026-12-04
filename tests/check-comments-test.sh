@@ -359,7 +359,7 @@ for contract in comment-reason comment-citation comment-exceptions; do
   rc=0
   sh "$here/../scripts/policy/rules/comment-contract.sh" "$contract" --root "$here/.." "$w/mixed.sh" > "$w/$contract.out" 2>&1 || rc=$?
   [ "$rc" -eq 1 ] || { echo "FAIL $contract: expected a named violation, got $rc"; exit 1; }
-  [ "$(grep -cE 'mixed[.]sh:[0-9]+: ' "$w/$contract.out")" -eq 1 ] || { echo "FAIL $contract: wrong finding scope"; cat "$w/$contract.out"; exit 1; }
+  [ "$(grep -cE 'mixed\.sh:[0-9]+: ' "$w/$contract.out")" -eq 1 ] || { echo "FAIL $contract: wrong finding scope"; cat "$w/$contract.out"; exit 1; }
 done
 grep -q 'locatable citation' "$w/comment-citation.out" || exit 1
 grep -q 'unknown reason' "$w/comment-reason.out" || exit 1
