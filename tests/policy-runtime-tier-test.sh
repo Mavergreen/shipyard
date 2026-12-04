@@ -52,6 +52,7 @@ if [ "$(uname -s)/$(uname -m)" = Darwin/x86_64 ];then
  run 0 "$w/measured"
  verdict target-suites pass
  verdict bats-required not-applicable
+ verdict crash-not-pass pass
  [ "$(cat "$r/runtime-runs")" = ran ] || fail 'runtime verification reran candidate code'
  cp -pR "$w/measured" "$w/truncated"
  sed '$d' "$w/measured/results.tsv" > "$w/truncated/results.tsv"

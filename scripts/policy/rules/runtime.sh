@@ -106,11 +106,14 @@ if ! sh "$SELF/format.sh" validate "$WORK/runtime-verification" ||
   $1=="result" {
    if($4!="selected-observations")bad=1
    if($2=="test-evidence-complete") {if($3!=verdict)bad=1;execution++}
-   else if($2=="bats-required") {if($3!~/^(pass|fail|not-applicable)$/ || (verdict=="pass" && $3=="fail"))bad=1;bats++}
+   else if($2~/^(bats-required|crash-not-pass)$/) {
+    if($3!~/^(pass|fail|not-applicable)$/ || (verdict=="pass" && $3=="fail"))bad=1
+    measured[$2]++
+   }
    else bad=1
   }
   END {
-    exit (bad || execution!=1 || bats!=1 || identity["scope"]!="verified-test-evidence" ||
+    exit (bad || execution!=1 || measured["bats-required"]!=1 || measured["crash-not-pass"]!=1 || identity["scope"]!="verified-test-evidence" ||
           identity["dist-tree-sha256"]!=dist || identity["source-snapshot-sha256"]!=source ||
           identity["execution-authority"]!="none") ? 2 : 0
   }
@@ -126,7 +129,7 @@ if [ "$status" = 0 ];then
 else
  result fail 'verified shared runner evidence records a failed required observation' 'repair the failing runtime tests and produce new evidence'
 fi
-awk -F '\t' 'BEGIN{OFS="\t"} $1=="result" && $2=="bats-required" {$4="dist";print}' "$WORK/runtime-verification" >> "$RESULTS"
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="result" && $2~/^(bats-required|crash-not-pass)$/ {$4="dist";print}' "$WORK/runtime-verification" >> "$RESULTS"
 printf 'identity\truntime-evidence-trust\tcaller-trusted-shared-runner\n' >> "$RESULTS"
 awk -F '\t' '$1=="identity" && $2~/^(host|plan-sha256|evidence-stream-sha256|runtime-os-version|runtime-kernel|runtime-process-arch|runtime-hardware-arch)$/ {if($2!~/^runtime-/)$2="runtime-" $2;OFS="\t";print $1,$2,$3}' "$WORK/runtime-verification" >> "$RESULTS"
 finish "$status"

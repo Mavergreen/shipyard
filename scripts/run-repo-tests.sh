@@ -30,7 +30,7 @@ SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
 #           so its status alone cannot be believed: a crash halfway through read as a PASS.
 own_death() {
   awk -v t="$1" '
-    (index($0, t ":") == 1 || $0 ~ /^([^:]*\/)?tests\/lib\/[^:\/]*:/) &&
+    (index($0, t ":") == 1 || $0 ~ /^([^:]*\/)?tests\/lib\/[^:]+:/) &&
       $0 ~ /: (line )?[0-9]+: / &&
       $0 ~ /: (unbound variable|parameter (null or )?not set|[Bb]ad substitution)$/ { print; exit }' "$2"
 }
@@ -59,6 +59,11 @@ inspect_bats() {
 }
 case "${1-}" in
  --plan)shift;exec /bin/sh "$SELF/policy/run-test-plan.sh" --root "$PWD" --plan "$@";;
+ --inspect-crash)
+  [ $# = 3 ] && [ -n "$2" ] && [ -f "$3" ] && [ -r "$3" ] || exit 2
+  shell_death=$(own_death "$2" "$3") || exit 2
+  if [ -n "$shell_death" ];then printf 'crash\n';else printf 'clean\n';fi
+  exit 0;;
  --inspect-bats)
   [ $# = 2 ] && [ -f "$2" ] && [ -r "$2" ] || exit 2
   inspect_bats "$2" || exit 2

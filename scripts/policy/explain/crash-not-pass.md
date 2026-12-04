@@ -1,8 +1,12 @@
 # crash-not-pass
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in shared runner execution and runtime evidence verification.
 
-Existing or intended home: `scripts/run-repo-tests.sh`. Tier: runtime.
+The runner checks process status and shell diagnostics for the selected suite or
+a sourced test helper. A recognized shell crash fails even when an exit trap
+leaves a zero status. A checked child failure stays part of the test's own
+observations. The planned runner requires its own completion step before
+returning success. `shipyard-check --runtime` reports the log-based verdict.
 
 ## Source context
 

@@ -63,7 +63,7 @@ consumer-preset-inheritance	checkout	declared	-	typed	scoped	consumer-preset-inh
 contract-wording	decision	declared	-	typed	scoped	contract-wording.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 contributor-role	remote	declared	-	typed	scoped	contributor-role.md	planned	check	remote	legacy-home=fleet:configure	pending
 conventions-wired	checkout	declared	-	typed	scoped	conventions-wired.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-crash-not-pass	runtime	declared	-	typed	scoped	crash-not-pass.md	planned	check	runtime	legacy-home=scripts/run-repo-tests.sh	pending
+crash-not-pass	runtime	declared	rules/runtime.sh	typed	none	crash-not-pass.md	implemented	check	runtime	bound-plan-and-test-logs	tests/test-evidence-crash-test.sh
 cut-release-shared	remote	declared	-	typed	scoped	cut-release-shared.md	planned	check	remote	legacy-home=scripts/cut-release.sh	pending
 cxxabi-single	artifact	declared	-	typed	scoped	cxxabi-single.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 darwin-guest	workflow	declared	-	typed	scoped	darwin-guest.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending

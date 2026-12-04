@@ -20,7 +20,8 @@ parent=$(CDPATH='' cd "$(dirname "$evidence_dir")" && pwd -P)
 evidence_dir=$parent/$(basename "$evidence_dir")
 case "$evidence_dir/" in "$evidence_root/"*)exit 2;;esac
 evidence_work=$(mktemp -d "${TMPDIR:-/tmp}/test-execution.XXXXXX")
-trap 'rm -rf "$evidence_work"' EXIT
+runner_finished=no
+trap 'rc=$?;rm -rf "$evidence_work";if [ "$rc" = 0 ] && [ "$runner_finished" = no ];then exit 2;fi;exit "$rc"' EXIT
 mkdir "$evidence_work/tmp"
 cp "$evidence_plan" "$evidence_work/plan"
 evidence_plan=$evidence_work/plan
@@ -108,4 +109,5 @@ cp "$evidence_work/results" "$evidence_dir/results.tsv.pending"
 ln "$evidence_dir/results.tsv.pending" "$evidence_dir/results.tsv" || exit 2
 rm "$evidence_dir/results.tsv.pending"
 evidence_records || exit 2
+runner_finished=yes
 exit "$status"
