@@ -768,7 +768,7 @@ every executable step, match the actual reparsed workflow and have a current
 source-bound decision with tracked evidence. Classifications retain reviewed
 status; their semantic honesty and actual behavior remain distinct questions.
 The scope checks publication eligibility, successful ordered proofs, fresh builds,
-scan eligibility after signing attempts, publishing-only smoke and concurrency
+a later non-skipped scan after each signing attempt, publishing-only smoke and concurrency
 identity preservation in each supplied scenario. Unsupported identity-dependent
 comparisons and unresolved reusable producers block instead of becoming passes.
 The dedicated `model.sh concurrency --model MODEL --out NEW` query proves queue
