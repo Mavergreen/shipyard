@@ -37,6 +37,7 @@ clean	release-concurrency	not-applicable
 clean	renovate-path	not-applicable
 clean	renovate-shared-preset	not-applicable
 clean	retired-lines-dir	pass
+clean	rule-explanation-fixtures	not-applicable
 clean	scaffold-drift	not-applicable
 clean	shell-helper-names	not-applicable
 clean	user-presets-private	not-applicable
@@ -60,6 +61,7 @@ tracked-version	release-concurrency	not-applicable
 tracked-version	renovate-path	not-applicable
 tracked-version	renovate-shared-preset	not-applicable
 tracked-version	retired-lines-dir	pass
+tracked-version	rule-explanation-fixtures	not-applicable
 tracked-version	scaffold-drift	not-applicable
 tracked-version	shell-helper-names	not-applicable
 tracked-version	user-presets-private	not-applicable
@@ -83,6 +85,7 @@ tracked-work	release-concurrency	not-applicable
 tracked-work	renovate-path	not-applicable
 tracked-work	renovate-shared-preset	not-applicable
 tracked-work	retired-lines-dir	pass
+tracked-work	rule-explanation-fixtures	not-applicable
 tracked-work	scaffold-drift	not-applicable
 tracked-work	shell-helper-names	not-applicable
 tracked-work	user-presets-private	not-applicable
