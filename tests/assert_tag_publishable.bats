@@ -42,3 +42,9 @@ guard() { sh "$ROOT/scripts/assert_tag_publishable.sh" "$@"; }
   [ "$status" -eq 1 ]
   [[ "$output$stderr" == *"could not read tags"* ]] || false
 }
+
+@test "an invalid tag selector must fail before the remote read" {
+  run --separate-stderr guard '1.0.0-mavericks.[2]' "$URL"
+  [ "$status" -eq 2 ]
+  [[ "$stderr" == *"invalid tag name"* ]] || false
+}

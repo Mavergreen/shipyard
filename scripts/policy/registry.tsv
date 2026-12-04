@@ -338,7 +338,7 @@ standalone-required	artifact	declared	-	typed	scoped	standalone-required.md	plan
 standalone-requires	artifact	declared	-	typed	scoped	standalone-requires.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
 standalone-shape	artifact	declared	rules/artifact.sh	typed	none	standalone-shape.md	implemented	check	artifact	source-planned-dist,standalone-archive-reader	tests/policy-standalone-shape-test.sh
 standalone-text	artifact	declared	rules/artifact.sh	typed	scoped	standalone-text.md	implemented	check	artifact	source-planned-dist,standalone-archive-reader,conformance-deviations	tests/policy-standalone-shape-test.sh
-state-idempotent	operation	declared	-	typed	scoped	state-idempotent.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
+state-idempotent	operation	automated-release-state-decision	rules/release-needed.sh	typed	none	state-idempotent.md	implemented	decide-release-state	release-needed	canonical-digest-and-complete-published-release-records	tests/release-needed-test.sh
 state-marker-format	operation	release-notes-versioned-state-marker	rules/release-state-record.sh	typed	none	state-marker-format.md	implemented	record-release-state	release-notes-state	existing-notes-and-canonical-state-digest	tests/release-state-record-test.sh
 state-not-version	operation	release-state-decision	rules/release-needed.sh	typed	none	state-not-version.md	implemented	decide-release-state	release-needed	complete-release-records;versioned-state-digests	tests/release-needed-test.sh
 stevedore-cache-isolation	operation	pinned-stevedore-cache	stevedore-cache.sh	typed	none	stevedore-cache-isolation.md	implemented	fetch-stevedore	packager-fetch	pin-and-isolated-cache-or-explicit-versioned-override	tests/fetch_stevedore.bats
@@ -347,7 +347,7 @@ subshell-status-read	checkout	declared	rules/shell.sh	source-path	scoped	subshel
 system-replace-target	runtime	declared	-	typed	scoped	system-replace-target.md	planned	check	runtime	legacy-home=scripts/package-system-replace.sh	pending
 system-replace-validated	runtime	declared	-	typed	scoped	system-replace-validated.md	planned	check	runtime	legacy-home=scripts/package-system-replace.sh	pending
 system-restore-no-clobber	runtime	declared	-	typed	scoped	system-restore-no-clobber.md	planned	check	runtime	legacy-home=scripts/package-system-replace.sh	pending
-tag-history-immutable	operation	declared	-	typed	scoped	tag-history-immutable.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
+tag-history-immutable	operation	publish-tag-observation	rules/assert-tag-publishable.sh	typed	none	tag-history-immutable.md	implemented	inspect-publish-tag	release-publish	exact-remote-tag-inventory	tests/assert_tag_publishable.bats
 target-default	artifact	declared	-	typed	scoped	target-default.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
 target-default-triple-agrees	artifact	declared	-	typed	scoped	target-default-triple-agrees.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
 target-executables	runtime	declared	-	typed	scoped	target-executables.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
