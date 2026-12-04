@@ -1,6 +1,8 @@
 # semver-kind
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release version gate.
+
+The shared version gate requires the calculated semver kind to be a regular file committed at the release revision. An uncommitted or changed kind cannot authorize publishing. The shared version resolver checks that major, minor, or patch selects the correct step from the latest tag.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 

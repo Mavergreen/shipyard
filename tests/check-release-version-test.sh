@@ -290,6 +290,24 @@ chk 1 "semver release v1.2.6 has no kind — write major, minor or patch to rele
   --product x --version v1.2.6 --sha HEAD --publishing yes
 chk 0 "" "semverkind, not publishing" --product x --version v1.2.6 --sha HEAD --publishing no
 
+# spec: scripts/check-release-version.sh -- the publish boundary requires promotion out of next and a committed semver kind.
+printf 'patch\n' > "$R/release-notes/v1.2.6/kind"
+chk 1 "semver kind must be committed" "untracked kind is not release evidence" \
+  --product x --version v1.2.6 --sha HEAD --publishing yes
+git -C "$R" add release-notes/v1.2.6/kind
+git -C "$R" commit -qm 'commit patch kind'
+chk 0 "committed notes" "the committed patch kind is accepted" \
+  --product x --version v1.2.6 --sha HEAD --publishing yes
+printf 'patch  \n' > "$R/release-notes/v1.2.6/kind"
+chk 1 "semver kind differs from the commit" "dirty kind cannot be release evidence" \
+  --product x --version v1.2.6 --sha HEAD --publishing yes
+
+counter_repo nextlink
+at 2026-10-13T12:00:00Z release-notes/v1.0.921/changes/fix
+ln -s missing "$R/release-notes/next"
+chk 1 "release-notes/next is still there" "a broken next symlink still requires disposition" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
 ships() {   # $1 = yes or no, $2 = what it proves; further args, run in $R
   _want="$1"; _why="$2"; shift 2
   _rc=0; (cd "$R" && sh "$C" --shipping --product x --sha HEAD "$@") >"$w/out" 2>&1 || _rc=$?
@@ -334,4 +352,22 @@ upstream UPSTREAM_VERSION 1.2
 chk 1 "no release notes for 1.2-mavericks.1 — add release-notes/1.2-mavericks.1/changes/<slug> (a first release)" "first" \
   --product x --version 1.2-mavericks.1 --sha HEAD --mode local --publishing yes
 
+# spec: scripts/check-release-version.sh -- unreadable history differs from a successfully observed nonshipping comparison.
+counter_repo unreadable
+GIT_REAL=$(command -v git);export GIT_REAL
+mkdir "$w/diff-reader"
+cat > "$w/diff-reader/git" <<'EOF'
+#!/bin/sh
+for arg do [ "$arg" != diff ] || exit 74;done
+exec "$GIT_REAL" "$@"
+EOF
+chmod +x "$w/diff-reader/git"
+PATH="$w/diff-reader:$PATH" chk 2 "could not inspect shipping changes" "diff failure cannot become no" \
+  --product x --sha HEAD --shipping
+
+sh "$here/../scripts/policy-check.sh" --list > "$w/list"
+for id in notes-next-resolved semver-kind nonshipping-no-publish;do
+ awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {n++} END{exit n!=1}' "$w/list" ||
+  { echo "FAIL: release gate coverage missing $id";exit 1; }
+done
 echo "check-release-version-test: ok"

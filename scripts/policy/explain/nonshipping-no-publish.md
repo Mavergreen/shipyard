@@ -1,6 +1,8 @@
 # nonshipping-no-publish
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release version gate.
+
+The shared shipping check compares the proposed commit with the prior release. It recognizes documentation, tests, notes and the declared exclusion globs as nonshipping. The comparison must succeed before it can report that nothing ships.
 
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
