@@ -101,7 +101,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -124,7 +124,7 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape)
+    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed)
       printf '%s\t%s\n' "$1" "$2" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
@@ -386,12 +386,26 @@ while read -r _ ff fh; do
     || fail slim-host "$ff has fat host executables under bin/ or libexec/ but declares no --slim-host; declare the paths that hold its host programs and the libraries they load" "$ff"
 done < "$tmp/fathost"
 
+if [ -n "$identity_output" ];then
+  # spec: tests/policy-artifact-feed-test.sh -- absence of a manifest feed observation is incomplete evidence.
+  LC_ALL=C awk '
+    $1=="manifest" {manifests[$2]++}
+    $1=="manifest-appcast" {if(NF!=3)bad=1;appcasts[$2]++}
+    END {
+      for(pkg in manifests)if(appcasts[pkg]!=manifests[pkg])bad=1
+      for(pkg in appcasts)if(!(pkg in manifests))bad=1
+      exit bad ? 2 : 0
+    }
+  ' "$facts" || { echo 'conformance: complete manifest appcast observations are required' >&2;exit 2; }
+fi
+
 # spec: tests/artifact-conformance-test.sh -- line identity: an updater's app, bundle id, label and
 #       feed are the derived record's, a lined product's line is its version and its repo's suffix,
 #       and a release is built in the repo the registry assigns each of its products.
 repository="$(sed -n 's/^repository \([^ ][^ ]*\)$/\1/p' "$facts" | head -1)"
 up="${expected%%-mavericks.*}"; up="${up#v}"
 c1="${up%%.*}"; c12=""
+: > "$tmp/feed-packages"
 case "$up" in *.*) _r="${up#*.}"; c12="$c1${_r%%.*}" ;; esac
 while read -r pk P; do
   repo="$(awk -v m="$P" '$1 == "registered" && $2 == m { print $4; exit }' "$facts")"
@@ -401,6 +415,14 @@ while read -r pk P; do
 $(awk -v m="$P" '$1 == "derived" && $2 == m { print; exit }' "$facts")
 EOF
   if [ -n "$want_label" ]; then
+    if [ -n "$identity_output" ] &&
+      awk -v p="$pk" -v app="$want_app" '
+        $2==p && $3==app && $1=="bundle" {bundle=1}
+        $2==p && $3==app && $1=="sparkle" {polls=1}
+        END{exit !(bundle && !polls)}
+      ' "$facts";then
+      fail feed "$pk installs $P's updater without its SUFeedURL $want_feed" "$pk"
+    fi
     awk -v p="$pk" '$1 == "sparkle" && $2 == p { print $3, $4 }' "$facts" > "$tmp/sparkle-$pk"
     while read -r spath sfeed; do
       [ "$spath" = "$want_app" ] \
@@ -424,6 +446,9 @@ EOF
       want_ma="$want_feed"
     else
       want_ma=none
+    fi
+    if [ -n "$identity_output" ] && [ "$want_ma" != none ];then
+      printf '%s\n' "$pk" >> "$tmp/feed-packages" || exit 2
     fi
     ma="$(awk -v p="$pk" '$1 == "manifest-appcast" && $2 == p { print $3; exit }' "$facts")"
     [ -z "$ma" ] || [ "$ma" = "$want_ma" ] \
@@ -572,9 +597,22 @@ while read -r kind file url; do
   esac
 done < "$facts"
 
+if [ -n "$identity_output" ];then
+  while read -r kind asset _; do
+    [ "$kind" = asset ] || continue
+    case "$asset" in
+      appcast*.xml) fail feed "$asset is a retired feed name; publish a feed under its updater's derived name" "$asset";;
+    esac
+  done < "$facts"
+fi
+
 while read -r kind af _ enc _; do
   [ "$kind" = appcast ] || continue
   ep="$(awk -v f="$enc" '$1 == f { print $2; exit }' "$tmp/prod-of")"
+  if [ -n "$identity_output" ] && ! grep -qxF "$enc" "$tmp/feed-packages";then
+    fail feed "$af describes $enc, which installs no updater with a derived feed" "$af"
+    continue
+  fi
   [ -n "$ep" ] || continue
   [ "$af" = "$ep.xml" ] \
     || fail feed "$af describes $enc, which ships $ep; its feed is $ep.xml, the file $ep's updater polls" "$af"
@@ -830,12 +868,13 @@ done < "$facts"
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
   LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape", rules); print "schema","shipyard-policy/v1"}
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
       if($1=="launchd") count["launchd-label"]++
       if($1=="standalone") count["standalone-shape"]++
+      if($1~/^(manifest|appcast)$/) count["feed"]++
       if($1=="manifest-origin" ||
           ($1=="installs" && index($3,"usr/local/mavergreen/.base/")!=1)) {
         if(!manifest_subject[$2]++) {

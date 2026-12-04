@@ -54,9 +54,9 @@ run() {
 fixture_step=full-positive-control
 run produce complete 0
 awk -F '\t' '
- $1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository)$/ && $3=="pass" {passed[$2]++}
- END{exit !(passed["identifier"]==1 && passed["bundle-id"]==1 && passed["launchd-label"]==1 && passed["base"]==1 && passed["repository"]==1)}
-' "$w/complete/observation.tsv" || { echo 'FAIL: actual package identity, updater bundle and agent were not all measured';exit 1; }
+ $1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|feed)$/ && $3=="pass" {passed[$2]++}
+ END{exit !(passed["identifier"]==1 && passed["bundle-id"]==1 && passed["launchd-label"]==1 && passed["base"]==1 && passed["repository"]==1 && passed["feed"]==1)}
+' "$w/complete/observation.tsv" || { echo 'FAIL: actual package identity, updater bundle, agent, and feed were not all measured';exit 1; }
 mv "$w/dist/sdl3.xml" "$w/dist/RELEASE_NOTES.md" "$w/late/"
 fixture_step=unsigned-producer
 run produce unsigned 0 --phase before-sign
