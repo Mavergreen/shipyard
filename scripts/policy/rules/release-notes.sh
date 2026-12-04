@@ -36,6 +36,7 @@ while [ $# -gt 0 ]; do
     --version) VER="$2"; shift 2;;
     --product) PRODUCT="$2"; shift 2;;
     --out) OUT="$2"; shift 2;;
+    --out=*) OUT=${1#--out=}; shift;;
     --line) LINE="$2"; shift 2;;
     --min-os) MINOS="$2"; shift 2;;
     --short) SHORT="$2"; SHORT_SET=yes; shift 2;;

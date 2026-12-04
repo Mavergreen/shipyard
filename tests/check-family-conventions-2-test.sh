@@ -143,6 +143,36 @@ sed -e 's|sh "$SHIPYARD_SCRIPTS/release-notes\.sh" .*|sh "$SHIPYARD_SCRIPTS/chec
 if out="$(cd "$work/g1b" && sh "$S" 2>&1)"; then echo "FAIL check-release-notes.sh must not count as the generator"; exit 1; fi
 printf '%s\n' "$out" | grep -q 'no workflow builds the release body' || { echo "FAIL should fail for the missing generator, not something else: $out"; exit 1; }
 
+# spec: scripts/check-family-conventions.sh -- logs and unrelated outputs are not evidence of a release-notes producer.
+mkrepo "$work/g-decoy"
+sed -e 's|sh "$SHIPYARD_SCRIPTS/release-notes\.sh" .*|echo "$SHIPYARD_SCRIPTS/release-notes.sh" --out dist/RELEASE_NOTES.md|' \
+  -e '/--product Widget --min-os/d' "$work/ok/.github/workflows/release.yml" > "$work/g-decoy/.github/workflows/release.yml"
+if out="$(cd "$work/g-decoy" && sh "$S" 2>&1)"; then echo "FAIL printing the generator command should fail"; exit 1; fi
+printf '%s\n' "$out" | grep -q 'no workflow builds the release body' || { echo "FAIL should name the missing direct call: $out"; exit 1; }
+
+mkrepo "$work/g-document"
+sed -e 's|sh "$SHIPYARD_SCRIPTS/release-notes\.sh" .*|true|' \
+  -e '/--product Widget --min-os/d' "$work/ok/.github/workflows/release.yml" > "$work/g-document/.github/workflows/release.yml"
+cat >> "$work/g-document/.github/workflows/release.yml" <<'YML'
+      - run: |
+          cat <<'EXAMPLE'
+          sh "$SHIPYARD_SCRIPTS/release-notes.sh" --out dist/RELEASE_NOTES.md
+          EXAMPLE
+      - if: ${{ false }}
+        run: sh "$SHIPYARD_SCRIPTS/release-notes.sh" --out dist/RELEASE_NOTES.md
+YML
+if out="$(cd "$work/g-document" && sh "$S" 2>&1)"; then echo "FAIL example text and disabled steps cannot produce notes"; exit 1; fi
+printf '%s\n' "$out" | grep -q 'no workflow builds the release body' || { echo "FAIL should refuse inactive producer evidence: $out"; exit 1; }
+
+mkrepo "$work/g-other-output"
+sed 's|--notes-file dist/RELEASE_NOTES\.md|--notes-file dist/fake.md|' \
+  "$work/ok/.github/workflows/release.yml" > "$work/g-other-output/.github/workflows/release.yml"
+cat >> "$work/g-other-output/.github/workflows/release.yml" <<'YML'
+      - run: sh scripts/unrelated.sh --out dist/fake.md
+YML
+if out="$(cd "$work/g-other-output" && sh "$S" 2>&1)"; then echo "FAIL another script cannot vouch for a Markdown output"; exit 1; fi
+printf '%s\n' "$out" | grep -q 'the generator does not write: --notes-file dist/fake.md' || { echo "FAIL should name the mismatched producer: $out"; exit 1; }
+
 # spec: scripts/check-family-conventions.sh -- a hand-written body is the exact regression this check exists for, in the printf-redirect
 #       shape.
 mkrepo "$work/g2"

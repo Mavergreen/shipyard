@@ -350,7 +350,11 @@ fi
 #       for wiring. tests/check-family-conventions-*-test.sh covers the detection edge cases (quoting,
 #       line continuations, variable-routed paths).
 if [ -n "$CI_FILES" ]; then
-  ci_mentions '[/ ]release-notes\.sh' \
+  notes_wiring=
+  if ! notes_wiring=$(sh "$SELF/policy/rules/notes-wiring.sh" "$REL"); then
+    fail "could not inspect release-notes generator wiring in $REL" "use a supported release workflow with direct shell steps"
+  fi
+  printf '%s\n' "$notes_wiring" | awk -F '\t' '$1=="call" {found=1} END{exit !found}' \
     || fail "no workflow builds the release body with the shared generator (release-notes.sh)" \
             "call \$SHIPYARD_SCRIPTS/release-notes.sh --tag/--version/--product --out dist/RELEASE_NOTES.md"
 
@@ -384,7 +388,7 @@ if [ -n "$CI_FILES" ]; then
       | grep -o -e "$1[ =][\"']\{0,1\}[^ \"']*" \
       | sed "s/^$1[ =][\"']\{0,1\}//" | sort -u
   }
-  outs="$(strip_arg '--out' | grep '\.md$' || true)"
+  outs=$(printf '%s\n' "$notes_wiring" | awk -F '\t' '$1=="out" {print $2}') || outs=
   ins="$(strip_arg '--notes-file' || true)"
   for n in $ins; do
     case "$n" in
