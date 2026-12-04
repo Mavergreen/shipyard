@@ -123,7 +123,7 @@ n=0
 for call in '(otool -L x)' '/usr/bin/otool -L x' 'sudo -u "$u" launchctl list' 'env A=1 otool -L x' \
             'A=1 otool -L x' 'echo "$(otool -L x)"' 'x=`otool -L x`' 'if otool -L x; then :; fi' \
             '! otool -L x' 'true && otool -L x' 'ls | xargs otool -L' '{ otool -L x; }' \
-            '/usr/libexec/PlistBuddy -c Print x' 'exec lipo -info x' 'x="$(true)"; lipo -info x' \
+            '/usr/libexec/PlistBuddy -c Print x' 'exec lipo -info x' 'time otool -L x' 'command /usr/bin/otool -L x' 'x="$(true)"; lipo -info x' \
             'case "$1" in a) otool -L x ;; esac' 'n=$((n + 1)) otool -L x'; do
   n=$((n + 1)); mk "call$n"
   printf '#!/bin/sh\n%s\n%s\n' "$AGN" "$call" > "$work/call$n/scripts/c.sh"; (cd "$work/call$n" && git add -A) >/dev/null 2>&1 || exit 1
@@ -144,6 +144,8 @@ fails afterheredoc "the line after a heredoc's terminator is code again"
 
 mk guarded "scripts/g.sh${T}#!/bin/sh\n$AGN\n# platform: guarded macOS-only call -- uname\n[ \"\$(uname -s)\" = Darwin ] && sw_vers\n"
 passes guarded "a call guarded, and saying so directly above"
+mk guardempty "scripts/g.sh${T}#!/bin/sh\n$AGN\n# platform: guarded macOS-only call --   \nsw_vers\n"
+fails guardempty "an empty guarded-call comment does not name the guard"
 mk guardgap "scripts/g.sh${T}#!/bin/sh\n$AGN\n# platform: guarded macOS-only call -- uname\n\nsw_vers\n"
 fails guardgap "the guard comment covers only the line directly below it"
 mk guardonce "scripts/g.sh${T}#!/bin/sh\n$AGN\n# platform: guarded macOS-only call -- uname\n[ \"\$(uname -s)\" = Darwin ] && sw_vers\nsw_vers\n"
@@ -163,7 +165,7 @@ printf '%s\n' "$out" | grep -q 'scripts/l.sh:4' \
 
 out="$(cd "$work/agnotool" && sh "$S" 2>&1 || true)"
 printf '%s\n' "$out" | grep -q 'scripts/a.sh:3' || { echo "FAIL: a violation must name file:line: $out"; exit 1; }
-out="$(cd "$work/ok" && sh "$S" 2>&1)"
+out="$(cd "$work/ok" && sh "$here/../scripts/policy/host-tools-declarations.sh" --required 2>&1)"
 printf '%s\n' "$out" | grep -q 'whole tree' || { echo "FAIL: the ok line must say it scanned the whole tree: $out"; exit 1; }
 
 # spec: SKILL.md check 22 -- shipyard itself has adopted the split, and must stay adopted.

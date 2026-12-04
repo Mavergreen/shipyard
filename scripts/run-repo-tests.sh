@@ -123,7 +123,14 @@ if [ -n "$preset" ] && [ -f CMakeLists.txt ] && grep -q 'add_test' CMakeLists.tx
   exec shipyard-ctest --preset "$preset" --output-on-failure
 fi
 
-[ -d tests ] || { echo "run-repo-tests: no tests/ directory — nothing to run"; exit 0; }
+if [ ! -d tests ]; then
+  if [ "$strict" -eq 1 ]; then
+    echo 'run-repo-tests: no tests/ directory for the required host-agnostic suite' >&2
+    exit 1
+  fi
+  echo "run-repo-tests: no tests/ directory — nothing to run"
+  exit 0
+fi
 
 if [ "${MAVERICKS_TEST_JOBS+set}" = set ]; then
   jobs="$MAVERICKS_TEST_JOBS"

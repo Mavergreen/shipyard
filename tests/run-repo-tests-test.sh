@@ -9,6 +9,10 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/run-repo-tests-test.XXXXXX")"; trap 'rm -rf "
 cd "$work"; mkdir -p tests
 
 mkdir -p empty && (cd empty && sh "$S" >/dev/null) || { echo "FAIL no-tests-dir should pass"; exit 1; }
+if out="$(cd empty && sh "$S" --strict-host 2>&1)"; then
+  echo "FAIL strict: a checkout with no tests directory inspected no host-agnostic suite";exit 1
+fi
+printf '%s\n' "$out" | grep -q 'no tests/ directory' || { echo "FAIL strict: missing test directory should be named: $out";exit 1; }
 
 printf '#!/bin/sh\necho ok\n'        > tests/a-test.sh
 printf '#!/bin/sh\nexit 77\n'        > tests/b-skips.sh
@@ -55,12 +59,13 @@ rm -f tests/f-chatty.sh
 stub="$work/stub"; mkdir -p "$stub"
 printf '#!/bin/sh\necho Linux\n' > "$stub/uname"; chmod +x "$stub/uname"
 onlinux() { PATH="$stub:$PATH" sh "$S" "$@"; }
+onstrictlinux() { PATH="$stub:$PATH" sh "$here/../scripts/policy/run-strict-host-tests.sh" --root "$PWD"; }
 fresh() { rm -rf tests; mkdir tests; }
 agn='#!/bin/sh\n# platform: host-agnostic\n'
 mac='#!/bin/sh\n# platform: macOS-only -- a fixture\n'
 
 fresh; printf "${agn}exit 0\n" > tests/a.sh; printf "${mac}exit 1\n" > tests/m.sh
-out="$(onlinux --strict-host 2>&1)" || { echo "FAIL strict: one passing host-agnostic suite and one macOS-only must pass: $out"; exit 1; }
+out="$(onstrictlinux 2>&1)" || { echo "FAIL strict: one passing host-agnostic suite and one macOS-only must pass: $out"; exit 1; }
 printf '%s\n' "$out" | grep -q 'SKIP tests/m.sh (macOS-only)' || { echo "FAIL strict: a macOS-only suite must be named as not run: $out"; exit 1; }
 printf '%s\n' "$out" | grep -q '1 host-agnostic suites run, 1 macOS-only not run' || { echo "FAIL strict: the count must be printed: $out"; exit 1; }
 
@@ -68,22 +73,22 @@ fresh; printf "${mac}exit 1\n" > tests/m.sh
 onlinux >/dev/null 2>&1 || { echo "FAIL: WITHOUT --strict-host a declared macOS-only suite is still not run off macOS"; exit 1; }
 
 fresh; printf '#!/bin/sh\nexit 0\n' > tests/u.sh; printf "${agn}exit 0\n" > tests/a.sh
-if out="$(onlinux --strict-host 2>&1)"; then echo "FAIL strict: an undeclared suite must fail, even beside a passing host-agnostic one: $out"; exit 1; fi
+if out="$(onstrictlinux 2>&1)"; then echo "FAIL strict: an undeclared suite must fail, even beside a passing host-agnostic one: $out"; exit 1; fi
 printf '%s\n' "$out" | grep -q 'FAIL tests/u.sh (declares no host' || { echo "FAIL strict: the undeclared suite must be named: $out"; exit 1; }
 onlinux >/dev/null 2>&1 || { echo "FAIL: WITHOUT --strict-host an undeclared suite runs as before"; exit 1; }
 
 fresh; printf "${agn}exit 77\n" > tests/s.sh; printf "${agn}exit 0\n" > tests/a.sh
-if out="$(onlinux --strict-host 2>&1)"; then echo "FAIL strict: a host-agnostic suite that skips must fail: $out"; exit 1; fi
+if out="$(onstrictlinux 2>&1)"; then echo "FAIL strict: a host-agnostic suite that skips must fail: $out"; exit 1; fi
 onlinux >/dev/null 2>&1 || { echo "FAIL: WITHOUT --strict-host exit 77 is still a skip"; exit 1; }
 
 fresh; printf '#!/usr/bin/env bats\n# platform: host-agnostic\n@test "t" { skip "no"; }\n' > tests/s.bats; printf "${agn}exit 0\n" > tests/a.sh
-if out="$(onlinux --strict-host 2>&1)"; then echo "FAIL strict: a host-agnostic bats file that skips a case must fail: $out"; exit 1; fi
+if out="$(onstrictlinux 2>&1)"; then echo "FAIL strict: a host-agnostic bats file that skips a case must fail: $out"; exit 1; fi
 
 fresh; printf "${mac}exit 0\n" > tests/m.sh
-if out="$(onlinux --strict-host 2>&1)"; then echo "FAIL strict: running no host-agnostic suite at all must fail: $out"; exit 1; fi
+if out="$(onstrictlinux 2>&1)"; then echo "FAIL strict: running no host-agnostic suite at all must fail: $out"; exit 1; fi
 
 fresh; printf "${agn}exit 1\n" > tests/f.sh; printf "${agn}exit 0\n" > tests/a.sh
-if onlinux --strict-host >/dev/null 2>&1; then echo "FAIL strict: a failing host-agnostic suite must fail the runner"; exit 1; fi
+if onstrictlinux >/dev/null 2>&1; then echo "FAIL strict: a failing host-agnostic suite must fail the runner"; exit 1; fi
 
 rc=0; sh "$S" --strict-host some-preset >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL: --strict-host with a ctest preset is a usage error (exit 2), got $rc"; exit 1; }
@@ -125,7 +130,7 @@ printf '%s\n' "$out" | grep -q '^FAIL tests/x.sh (exit 1)$' || { echo "FAIL para
 printf '%s\n' "$out" | grep -q '^    | boom$' || { echo "FAIL parallel: the failing file's log must print: $out"; exit 1; }
 
 fresh; printf "${host}sleep 2\nexit 0\n" > tests/a.sh; printf '#!/bin/sh\nexit 0\n' > tests/b.sh; printf "${host}exit 0\n" > tests/c.sh
-rc=0; out="$(MAVERICKS_TEST_JOBS=2 onlinux --strict-host 2>&1)" || rc=$?
+rc=0; out="$(MAVERICKS_TEST_JOBS=2 onstrictlinux 2>&1)" || rc=$?
 [ "$rc" -eq 1 ] || { echo "FAIL strict parallel: an undeclared file must fail the run, got $rc: $out"; exit 1; }
 [ "$(printf '%s\n' "$out" | grep -E '^(PASS|FAIL) ' | sed 's/ (.*//')" = "PASS tests/a.sh
 FAIL tests/b.sh

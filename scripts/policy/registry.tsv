@@ -135,7 +135,7 @@ launcher-only	operation	declared	-	typed	scoped	launcher-only.md	planned	check	o
 layout-retirement	artifact	declared	-	typed	scoped	layout-retirement.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 legacy-gate-coverage	checkout	declared	-	typed	scoped	legacy-gate-coverage.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 legacy-grandfather-burndown	checkout	declared	-	typed	scoped	legacy-grandfather-burndown.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-lexer-supported	checkout	declared	-	typed	scoped	lexer-supported.md	planned	check	checkout	legacy-home=scripts/check-host-tools.sh	pending
+lexer-supported	operation	authored-host-script-commands	host-tools-declarations.sh	shell-command	none	lexer-supported.md	implemented	check-host-tools	conventions-check	shared-shell-command-lexer-and-declared-host	tests/check-host-tools-test.sh
 line	artifact	declared	rules/artifact.sh	typed	scoped	line.md	implemented	check	artifact	source-planned-dist,native-package-reader,product-registry	tests/policy-artifact-line-test.sh
 line-bootstrap-cap	checkout	declared	-	typed	scoped	line-bootstrap-cap.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 line-cap	operation	declared	-	typed	scoped	line-cap.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
@@ -317,7 +317,7 @@ signing-no-key-exposure	runtime	declared	-	typed	scoped	signing-no-key-exposure.
 single-adaptive-artifact	artifact	declared	-	typed	scoped	single-adaptive-artifact.md	planned	check	artifact	legacy-home=scripts/stage_product.sh	pending
 single-resolved-product	operation	declared	-	typed	scoped	single-resolved-product.md	planned	check	operation	legacy-home=scripts/fetch_clang22.sh	pending
 skill-discovery	decision	declared	-	typed	scoped	skill-discovery.md	planned	check	decision	legacy-home=scripts/shipyard-scaffold.sh	pending
-skip-accounted	checkout	declared	-	typed	scoped	skip-accounted.md	planned	check	checkout	legacy-home=scripts/check-host-tools.sh	pending
+skip-accounted	operation	declared-host-test-suite	run-strict-host-tests.sh	test-suite	none	skip-accounted.md	implemented	run-strict-host-tests	strict-host	declared-test-host-and-observable-skip-results	tests/run-repo-tests-test.sh
 slim-exclusions	runtime	declared	-	typed	scoped	slim-exclusions.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 slim-host	runtime	declared	-	typed	scoped	slim-host.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 slim-marker-order	runtime	declared	-	typed	scoped	slim-marker-order.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
