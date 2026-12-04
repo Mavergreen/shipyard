@@ -27,4 +27,10 @@ out="$(got GITHUB_EVENT_NAME=push GITHUB_REF_TYPE=tag)"
 out="$(got PATH="$PATH")"
 [ "$out" = auto ] || { echo "FAIL: no event at all (a developer running it by hand) should be auto, the safe answer that never invents a new N: '$out'"; exit 1; }
 
+# spec: scripts/release-mode.sh -- a mistyped dispatch flag must not silently select another version.
+rc=0
+out="$(env GITHUB_EVENT_NAME=workflow_dispatch LOCAL_RELEASE='true ' sh "$S" 2>&1)" || rc=$?
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q 'LOCAL_RELEASE must be' ||
+  { echo "FAIL: an invalid dispatch flag was accepted: $rc:$out";exit 1; }
+
 echo "PASS: release-mode"

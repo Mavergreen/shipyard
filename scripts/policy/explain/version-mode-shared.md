@@ -1,6 +1,6 @@
 # version-mode-shared
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared native version-mode operation used by build callers and release planning. A true local-release request selects local mode only on a workflow dispatch. Version gates rederive under the supplied mode.
 
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
