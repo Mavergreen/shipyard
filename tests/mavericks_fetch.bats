@@ -187,8 +187,10 @@ fetch_capture() {   # fetch_capture NAME SCRIPT FUNC SHA [ENV=VAL...]
   _n=$1; _s=$2; _f=$3; _h=$4; shift 4
   mkdir -p "$WORK/$_n"
   _rc=0
-  env "$@" sh -c '. "$1"; "$2" "$3" "$4" "$5" fixture.tar payload' x "$_s" "$_f" "$URL" "$_h" "$WORK/$_n/cache" \
-    >"$WORK/$_n/out" 2>"$WORK/$_n/err" || _rc=$?
+  (
+    unset MAVERGREEN_PROGRESS
+    exec env "$@" sh -c '. "$1"; "$2" "$3" "$4" "$5" fixture.tar payload' x "$_s" "$_f" "$URL" "$_h" "$WORK/$_n/cache"
+  ) >"$WORK/$_n/out" 2>"$WORK/$_n/err" || _rc=$?
   echo $_rc > "$WORK/$_n/status"
   sed -e "s|$WORK/$_n/cache|CACHE|g" -e 's|\.mav-extract\.[A-Za-z0-9]*|.mav-extract.X|g' \
       -e 's|\(\.fixture\.tar\)\.[A-Za-z0-9]\{6\}|\1.X|g' "$WORK/$_n/out" > "$WORK/$_n/out.n"
@@ -200,8 +202,8 @@ BAD0=0000000000000000000000000000000000000000000000000000000000000000
 
 @test "default mismatch output is byte-identical to the original script's, but for the shipyard_fetch: prefix" {
   git -C "$BATS_TEST_DIRNAME/.." show a5c3e3d:scripts/mavericks_fetch.sh > "$WORK/orig.sh"
-  fetch_capture old "$WORK/orig.sh" mav_fetch_extract "$BAD0" -u MAVERGREEN_PROGRESS
-  fetch_capture new "$BATS_TEST_DIRNAME/../scripts/mavericks_fetch.sh" shipyard_fetch_extract "$BAD0" -u MAVERGREEN_PROGRESS
+  fetch_capture old "$WORK/orig.sh" mav_fetch_extract "$BAD0"
+  fetch_capture new "$BATS_TEST_DIRNAME/../scripts/mavericks_fetch.sh" shipyard_fetch_extract "$BAD0"
   sed 's/^mav_fetch: /shipyard_fetch: /' "$WORK/old/err.n" > "$WORK/old/err.renamed" && mv "$WORK/old/err.renamed" "$WORK/old/err.n"
   [ "$(cat "$WORK/new/status")" -ne 0 ]
   [ "$(cat "$WORK/old/status")" = "$(cat "$WORK/new/status")" ]
@@ -213,8 +215,8 @@ BAD0=0000000000000000000000000000000000000000000000000000000000000000
 
 @test "a value other than 1 leaves output unchanged, on success and on mismatch" {
   S="$BATS_TEST_DIRNAME/../scripts/mavericks_fetch.sh"
-  fetch_capture u "$S" shipyard_fetch_extract "$SHA" -u MAVERGREEN_PROGRESS
-  fetch_capture um "$S" shipyard_fetch_extract "$BAD0" -u MAVERGREEN_PROGRESS
+  fetch_capture u "$S" shipyard_fetch_extract "$SHA"
+  fetch_capture um "$S" shipyard_fetch_extract "$BAD0"
   for v in 0 yes "" 11; do
     fetch_capture v "$S" shipyard_fetch_extract "$SHA" MAVERGREEN_PROGRESS="$v"
     cmp "$WORK/u/err.n" "$WORK/v/err.n"; cmp "$WORK/u/out.n" "$WORK/v/out.n"
@@ -229,7 +231,7 @@ BAD0=0000000000000000000000000000000000000000000000000000000000000000
 
 @test "progress: a mismatch fails and its message is the default one after the download lines" {
   S="$BATS_TEST_DIRNAME/../scripts/mavericks_fetch.sh"
-  fetch_capture d "$S" shipyard_fetch_extract "$BAD0" -u MAVERGREEN_PROGRESS
+  fetch_capture d "$S" shipyard_fetch_extract "$BAD0"
   fetch_capture p "$S" shipyard_fetch_extract "$BAD0" MAVERGREEN_PROGRESS=1
   [ "$(cat "$WORK/p/status")" -ne 0 ]
   { printf "shipyard_fetch: downloading fixture.tar\nshipyard_fetch: downloaded fixture.tar\n"; cat "$WORK/d/err.n"; } > "$WORK/p/want"
@@ -300,7 +302,7 @@ sc() {   # sc [ENV=VAL...] -- ARGS: shipyard_curl ARGS under sh; sets rc, $WORK/
   while [ "$1" != -- ]; do _env="$_env $1"; shift; done; shift
   rc=0
   env PATH="$WORK/stub:$PATH" STUB_DIR="$WORK/stub" SHIPYARD_FETCH_BACKOFF=0 $_env \
-    sh -c '. "$1"; shift; shipyard_curl "$@"' x "$BATS_TEST_DIRNAME/../scripts/mavericks_fetch.sh" "$@" \
+    sh "$BATS_TEST_DIRNAME/../scripts/policy/download.sh" "$@" \
     >"$WORK/out" 2>"$WORK/err" || rc=$?
 }
 
@@ -330,6 +332,24 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   [ "$(cat "$WORK/x.tar.part")" = "theirs" ]
   run grep -c -- "-o $WORK/x.tar.part " "$WORK/stub/calls"
   [ "$output" = 0 ]
+}
+
+@test "shipyard_curl: rejects an output directory without transferring" {
+  stub_curl "0 200"
+  mkdir "$WORK/out-dir"
+  sc -- "$SURL" "$WORK/out-dir"
+  [ "$rc" -eq 1 ]
+  [ ! -s "$WORK/stub/calls" ]
+  [ -z "$(ls -A "$WORK/out-dir")" ]
+  [ ! -s "$WORK/out" ]
+}
+
+@test "shipyard_curl: rejects all spellings of a zero attempt limit" {
+  stub_curl "0 200"
+  sc SHIPYARD_FETCH_TRIES=00 -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 2 ]
+  [ ! -s "$WORK/stub/calls" ]
+  [ ! -e "$WORK/x.tar" ]
 }
 
 @test "shipyard_curl: a 404 fails at once, with no retry and no file" {

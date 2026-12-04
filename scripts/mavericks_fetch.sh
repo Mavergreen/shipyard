@@ -102,7 +102,7 @@ _shipyard_curl_to() {
     _sc_at="${_sc_at%%\?*}"
     [ "$_sc_at" != "$_sc_w" ] && [ "$_sc_at" != "$1" ] || _sc_at=""
     if [ "$_sc_rc" -eq 0 ]; then
-      mv -f "$_sc_part" "$2" && { shipyard_curl_why=; return 0; }
+      [ ! -d "$2" ] && mv -f "$_sc_part" "$2" && { shipyard_curl_why=; return 0; }
       rm -f "$_sc_part"; shipyard_curl_why="cannot move the download to $2"; return 1
     fi
     rm -f "$_sc_part"
@@ -137,10 +137,16 @@ shipyard_curl() {
     || { shipyard_curl_why="usage error"; echo "usage: shipyard_curl [--quiet|--progress-bar] URL OUT|-" >&2; return 2; }
   _sc_tries="${SHIPYARD_FETCH_TRIES:-5}"
   case "$_sc_tries" in
-    ''|*[!0-9]*|0) shipyard_curl_why="bad SHIPYARD_FETCH_TRIES"
-      echo "shipyard_curl: SHIPYARD_FETCH_TRIES must be a positive integer, not '$_sc_tries'" >&2; return 2 ;;
+    *[!0-9]*) _sc_limit=0 ;;
+    *) _sc_limit=$_sc_tries ;;
   esac
+  if ! [ "$_sc_limit" -gt 0 ] 2>/dev/null; then
+    shipyard_curl_why="bad SHIPYARD_FETCH_TRIES"
+    echo "shipyard_curl: SHIPYARD_FETCH_TRIES must be a positive integer, not '$_sc_tries'" >&2
+    return 2
+  fi
   if [ "$2" != - ]; then
+    [ ! -d "$2" ] || { shipyard_curl_why="download output is a directory: $2"; return 1; }
     _shipyard_curl_to "$1" "$2" || return $?
     return 0
   fi
