@@ -1,6 +1,6 @@
 # version-scheme
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native versioning reader used by release derivation and artifact checks. It reads exactly one section when present, validates one scheme per product and refuses invalid upstream paths. The publication gate requires a declaration for its product.
 
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
