@@ -53,4 +53,31 @@ out="$(MAVERICKS_ROOT="$work/f" MAVERICKS_UPSTREAM_FILE="$work/f/lines/127/UPSTR
 [ "$out" = "1.27.0-mavericks.2" ] \
   || { echo "FAIL: a repo whose upstream isn't at the fixed UPSTREAM_VERSION path (container-tools, tailscale: components/<name>/version) needs MAVERICKS_UPSTREAM_FILE (the same override the shared version.sh already honors) to say which file to read: got '$out'"; exit 1; }
 
+# spec: scripts/resolve-version.sh -- committed VERSION is source drift, even when it contains a plausible build value.
+new_repo tracked 2.0.0
+git -C "$work/tracked" init -q
+printf '2.0.0-mavericks.9\n' > "$work/tracked/VERSION"
+git -C "$work/tracked" add VERSION UPSTREAM_VERSION
+git -C "$work/tracked" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm 'committed version'
+if out="$(MAVERICKS_ROOT="$work/tracked" MAVERICKS_TAGS="" sh "$S" 2>&1)"; then
+  echo "FAIL tracked VERSION was reused: $out";exit 1
+fi
+printf '%s\n' "$out" | grep -q 'VERSION is tracked'
+
+new_repo split 2.0.0
+printf '2.0.0-mavericks.\n1\n' > "$work/split/VERSION"
+if out="$(MAVERICKS_ROOT="$work/split" MAVERICKS_TAGS="" sh "$S" 2>&1)"; then
+  echo "FAIL a multiline VERSION became one plausible value: $out";exit 1
+fi
+printf '%s\n' "$out" | grep -q 'exactly one version'
+
+new_repo race 2.0.0
+MAVERICKS_ROOT="$work/race" MAVERICKS_TAGS=2.0.0-mavericks.4 sh "$S" auto > "$work/a.out" &
+a=$!
+MAVERICKS_ROOT="$work/race" MAVERICKS_TAGS=2.0.0-mavericks.4 sh "$S" local > "$work/b.out" &
+b=$!
+wait "$a" && wait "$b"
+cmp -s "$work/race/VERSION" "$work/a.out" && cmp -s "$work/a.out" "$work/b.out" ||
+  { echo 'FAIL simultaneous version readers did not reuse one complete build version';exit 1; }
+
 echo "PASS: resolve-version"
