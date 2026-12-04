@@ -1,8 +1,12 @@
 # subshell-status-read
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in checkout policy.
 
-Existing or intended home: `scripts/run-repo-tests.sh`. Tier: runtime.
+`shipyard-check` analyzes tracked authored shell scripts and the guest scripts
+selected by the structured workflow model. It reports unread subshell and
+arithmetic-command statuses, exact-path grandfathering, and inline exceptions
+with reasons. Unsupported syntax blocks the check and names the related source.
+A literal `$?` in a quoted message leaves the preceding status unread.
 
 ## Source context
 

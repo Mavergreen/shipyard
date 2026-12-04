@@ -32,6 +32,8 @@ expect masked_arith '1 ' '(( 0 ))\n:'
 expect masked_multiline '1 ' '( cd /\n  false\n)\n:'
 expect masked_multiline_redirected '1 ' '(\n  false\n) > /dev/null\n:'
 expect masked_inner_not_last '1 2 ' '(\n  ( false )\n  true\n)\n:'
+expect masked_literal_status '1 ' "( false )\n: '\$?'"
+expect masked_comment_status '1 ' "( false )\n: # \$? is only mentioned"
 expect masked_two '1 3 ' '( false )\n:\n( false ); :'
 
 # spec: scripts/check-shell-portability.sh -- each of these stops on 10.9 (or is ignored by every
