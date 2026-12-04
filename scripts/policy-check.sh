@@ -109,9 +109,11 @@ elif [ -n "$DIST$RUNTIME" ];then
     requested_tier=artifact
     [ -z "$RUNTIME" ] || requested_tier=runtime
     sh "$SELF/policy/rules/artifact.sh" "$ROOT" "$DIST" "$RELEASE_CONTEXT" "$w/snapshot" "$w" || status=$?
+    . "$SELF/lib/artifact-measurement-rules.sh"
     valid_measurement() {
       sh "$SELF/policy/format.sh" validate "$1" &&
-        LC_ALL=C awk -F '\t' -v status="$2" -v tier="$3" -f "$SELF/policy/observation-tier-frame.awk" "$1"
+        LC_ALL=C awk -F '\t' -v status="$2" -v tier="$3" -v measured_rules="$artifact_measurement_rules" \
+          -f "$SELF/policy/observation-tier-frame.awk" "$1"
     }
     if ! valid_measurement "$w/artifact-results" "$status" artifact;then
       status=2

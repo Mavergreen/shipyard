@@ -5,6 +5,7 @@ set -eu
 case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
 SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
 scripts=$(CDPATH='' cd "$SELF/.." && pwd -P)
+. "$scripts/lib/artifact-measurement-rules.sh"
 mode=${1-};[ $# -gt 0 ] && shift
 case "$mode" in produce|verify);;*)exit 2;;esac
 root=;plan=;dist=;evidence=;out=;phase=final
@@ -116,15 +117,18 @@ if [ "$producer_class" = pass ];then
   if [ "$phase" = final ] && [ "$status" != 2 ];then
    if [ -f "$w/identity-results" ] && [ ! -L "$w/identity-results" ] &&
       sh "$SELF/format.sh" validate "$w/identity-results" &&
-      LC_ALL=C awk -F '\t' -v status="$status" '
+      LC_ALL=C awk -F '\t' -v status="$status" -v measured_rules="$artifact_measurement_rules" '
+       BEGIN {
+        n=split(measured_rules,rules);if(!n)bad=1
+        for(i=1;i<=n;i++)if(required[rules[i]]++)bad=1
+       }
        $1=="schema" || $1=="end" {next}
-       $1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception|variant-inputs-agree)$/ &&
-        $3~/^(pass|fail|not-applicable|exempt-with-record)$/ && $4=="dist" {
-         if(seen[$2]++ || (status==0 && $3=="fail"))bad=1
-         next
+       $1=="result" && ($2 in required) && $3~/^(pass|fail|not-applicable|exempt-with-record)$/ && $4=="dist" {
+        if(seen[$2]++ || (status==0 && $3=="fail"))bad=1
+        next
        }
        {bad=1}
-       END{exit !(seen["identifier"]==1 && seen["bundle-id"]==1 && seen["launchd-label"]==1 && seen["base"]==1 && seen["repository"]==1 && seen["manifest"]==1 && seen["manifest-outside-complete"]==1 && seen["standalone-shape"]==1 && seen["feed"]==1 && seen["line"]==1 && seen["install-path"]==1 && seen["go-trimpath"]==1 && seen["standalone-text"]==1 && seen["standalone-install-name"]==1 && seen["standalone-exception"]==1 && seen["variant-inputs-agree"]==1 && !bad)}
+       END {for(id in required)if(seen[id]!=1)bad=1;exit bad ? 2 : 0}
       ' "$w/identity-results";then
     identity_results=$w/identity-results
    else
