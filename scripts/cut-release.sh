@@ -11,6 +11,7 @@
 #          2 on a usage error. Needs gh, authenticated.
 # spec: SKILL.md "Cutting a release"
 set -eu
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 org=Mavergreen
 die() { echo "cut-release: $*" >&2; exit 1; }
 usage() { echo "usage: cut-release.sh REPO [--ref REF] [--if-needed]" >&2; exit 2; }
@@ -29,12 +30,6 @@ done
 repo="$org/$name"; wf=release.yml
 poll="${CUT_RELEASE_POLL:-5}"
 
-inflight="$(gh run list -R "$repo" --workflow "$wf" --branch "$ref" --limit 20 \
-  --json databaseId,status --jq '.[] | select(.status != "completed") | "\(.databaseId) \(.status)"')" \
-  || die "could not list $repo's $wf runs"
-[ -z "$inflight" ] || die "$repo's $wf already has a run on $ref that is not done; let it finish first:
-$inflight"
-
 yml="$(gh api "repos/$repo/contents/.github/workflows/$wf?ref=$ref" --jq .content | base64 --decode 2>/dev/null)" \
   || die "could not read $repo's .github/workflows/$wf at $ref"
 inputs="$(printf '%s\n' "$yml" | awk '/^  workflow_dispatch:/ { on = 1; next } on && /^  [^ ]/ { exit }
@@ -49,6 +44,14 @@ if [ "$mode" = publish ]; then
 fi
 
 before="$(gh release view -R "$repo" --json tagName --jq .tagName 2>/dev/null || :)"
+guard_status=0
+inflight="$(sh "$SELF/policy/release-run-guard.sh" "$repo" "$ref")" || guard_status=$?
+case "$guard_status" in
+  0) ;;
+  1) die "$repo's $wf already has a run on $ref that is not done; let it finish first:
+$inflight" ;;
+  *) die "could not verify the release run queue for $repo on $ref" ;;
+esac
 since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 if [ -n "$field" ]; then
   gh workflow run "$wf" -R "$repo" --ref "$ref" -f "$field" >/dev/null || die "could not dispatch $repo's $wf"

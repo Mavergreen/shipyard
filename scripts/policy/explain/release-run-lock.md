@@ -1,8 +1,8 @@
 # release-run-lock
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the release-dispatch boundary.
 
-Existing or intended home: `scripts/cut-release.sh`. Tier: remote.
+`cut-release.sh` reads all active states for the exact release workflow and ref immediately before dispatch. A matching active run or an incomplete, contradictory, or unreadable queue prevents dispatch. The check establishes queue state at the time of observation. Concurrent independent operators can still change that state before GitHub accepts a dispatch.
 
 ## Source context
 
