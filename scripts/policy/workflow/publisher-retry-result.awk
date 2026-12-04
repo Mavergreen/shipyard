@@ -42,14 +42,19 @@ END {
   if(rule=="version-rechecked") {
    if(name!~/^(verified-version|version-check-fails|target-checkout-fails|helper-checkout-fails)$/ ||
       case_count[name]<3 || case_count[name]!=last_step[name]+1)invalid=1
+  } else if(rule=="release-assets-complete") {
+   if(name!~/^(versioned-release-body|download-refused|asset-preparation-refused)$/ ||
+      case_count[name]<3 || case_count[name]!=last_step[name]+1)invalid=1
   } else if(case_count[name]!=6)invalid=1
   for(i=0;i<=last_step[name];i++)if(!seen_steps[name,case_job[name],i])invalid=1
   ncases++
  }
- if(invalid || ncases!=(rule=="version-rechecked"?4:7))exit 2
+ expected_count=(rule=="version-rechecked"?4:(rule=="release-assets-complete"?3:7))
+ if(invalid || ncases!=expected_count)exit 2
  for(name in case_count) {
   if(failures[name]!="") {print name "\tfail\t" failures[name];failed=1}
   else if(rule=="version-rechecked")print name "\tpass\tall expected checkout, version and publication outcomes observed"
+  else if(rule=="release-assets-complete")print name "\tpass\tall expected artifact, assets and publication outcomes observed"
   else print name "\tpass\tall expected publishing and cleanup outcomes observed"
  }
  exit failed?1:0

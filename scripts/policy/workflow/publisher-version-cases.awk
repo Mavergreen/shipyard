@@ -55,15 +55,15 @@ function verify_version_step(path,target, wanted,shell,dir) {
     !same_caller_target(path "/env/NOTES","${{inputs.notes-file}}"))
   reject(1,"the required gate must rederive the target version with its publishing mode and notes")
 }
-function version_case(name,failed, i,outcome,expected) {
- if(version_cases++)printf ",\n"
+function required_publisher_case(name,failed, i,outcome,expected) {
+ if(required_publisher_cases++)printf ",\n"
  printf "{\"name\":\"%s\",\"context\":{},\"outcomes\":{\"%s\":\"%s\"},",name,job,(failed>=0?"failure":"success")
  printf "\"outputs\":{},\"cancelled\":false,\"step_outputs\":{},\"step_outcomes\":{\"%s\":[",job
  for(i=0;i<steps;i++) {
   if(i)printf ","
   outcome=i==failed?"failure":"success"
   expected="any"
-  if(i==verification || i==caller_checkout || i==helper_checkout)expected=failed>=0 && i>failed?"skipped":outcome
+  if(required_publisher_gate[i])expected=failed>=0 && i>failed?"skipped":outcome
   if(is_release[i] && failed>=0)expected="skipped"
   if(i==attempt[1] && failed<0)expected="success"
   printf "\"%s\"",outcome
@@ -102,10 +102,11 @@ function publisher_version( target,path,i,callers,gates,helpers) {
    reject(1,"each publication must use the version, target and notes the gate checked")
   is_release[attempt[i]]=1
  }
+ required_publisher_gate[verification]=required_publisher_gate[caller_checkout]=required_publisher_gate[helper_checkout]=1
  printf "{\"cases\":[\n"
- version_case("verified-version",-1)
- version_case("version-check-fails",verification)
- version_case("target-checkout-fails",caller_checkout)
- version_case("helper-checkout-fails",helper_checkout)
+ required_publisher_case("verified-version",-1)
+ required_publisher_case("version-check-fails",verification)
+ required_publisher_case("target-checkout-fails",caller_checkout)
+ required_publisher_case("helper-checkout-fails",helper_checkout)
  printf "\n]}\n"
 }

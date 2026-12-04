@@ -97,29 +97,7 @@ jobs:
           CHECKSUMS: ${{ inputs.checksums }}
           VERSION: ${{ inputs.version }}
           ASSETS: ${{ inputs.assets }}
-        run: |
-          set -eu
-          case "$ASSETS" in
-            required) only= ;;
-            none) only=--notes-only ;;
-            *) echo "::error::assets: want required or none (got '$ASSETS')"; exit 1 ;;
-          esac
-          files="$(sh .shipyard/scripts/release-assets.sh $only dist "$NOTES")"
-          sh .shipyard/scripts/check-release-notes.sh "dist/$NOTES" "$VERSION"
-          if [ "$CHECKSUMS" = true ] && [ -n "$files" ]; then
-            ( cd dist && printf '%s\n' "$files" | sed 's|^dist/||' | xargs shasum -a 256 > SHA256SUMS )
-            ( cd dist && shasum -a 256 -c SHA256SUMS ) \
-              || { echo "::error::SHA256SUMS does not verify against the files it names -- a truncated or partial write looks exactly like a valid file until someone downloads it, so this re-reads and verifies what was just written rather than trusting it unread"; exit 1; }
-            want="$(printf '%s\n' "$files" | sed 's|^dist/||' | sort)"
-            got="$(sed 's/^[0-9a-f]*  //' dist/SHA256SUMS | sort)"
-            [ "$want" = "$got" ] \
-              || { echo "::error::SHA256SUMS covers $got; the assets are $want -- it must cover exactly the assets attached, neither a missing nor an extra entry"; exit 1; }
-            files="$files
-          dist/SHA256SUMS"
-          fi
-          echo "=== assets ==="; printf '%s\n' "$files"
-          echo "=== body ==="; cat "dist/$NOTES"
-          { echo 'files<<EOF'; printf '%s\n' "$files"; echo 'EOF'; } >> "$GITHUB_OUTPUT"
+        run: sh .shipyard/scripts/prepare-release-assets.sh .caller dist "$NOTES" "$VERSION" "$ASSETS" "$CHECKSUMS"
 
       - name: The version follows the declared scheme, with its notes
         env:
@@ -157,6 +135,7 @@ jobs:
           target_commitish: ${{ inputs.target-commitish || github.sha }}
           body_path: dist/${{ inputs.notes-file }}
           files: ${{ steps.assets.outputs.files }}
+          fail_on_unmatched_files: true
 
       - name: Publish failed -- clear its draft before retrying
         if: steps.publish1.outcome == 'failure'
@@ -180,6 +159,7 @@ jobs:
           target_commitish: ${{ inputs.target-commitish || github.sha }}
           body_path: dist/${{ inputs.notes-file }}
           files: ${{ steps.assets.outputs.files }}
+          fail_on_unmatched_files: true
 
       - name: Publish failed again -- clear its draft before the last attempt
         if: steps.publish2.outcome == 'failure'
@@ -202,6 +182,7 @@ jobs:
           target_commitish: ${{ inputs.target-commitish || github.sha }}
           body_path: dist/${{ inputs.notes-file }}
           files: ${{ steps.assets.outputs.files }}
+          fail_on_unmatched_files: true
 
       - name: Nothing was published -- remove the draft
         # spec: mavergreen-conventions SKILL.md, "A failed upload must not strand a draft" --

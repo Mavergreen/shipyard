@@ -1,8 +1,30 @@
 # release-assets-complete
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the shared reusable publisher.
 
-Existing or intended home: `.github/workflows/publish-release.yml`. Tier: workflow.
+Runner: `scripts/policy/workflow/publisher-retry.sh`. Tier: workflow.
+
+Every publish attempt requires the selected artifact to pass the shared
+asset and versioned notes preparation. The approved notes file supplies
+the body and every selected upload path must match. Checksums are generated
+and checked against the selected files by default. Release asset names use
+the family's plain basenames so GitHub's filename normalization preserves the
+names in the checksum file. [GitHub release asset API](https://docs.github.com/en/rest/releases/assets#upload-a-release-asset).
+
+Notes-only publication
+needs one reasoned declaration from the caller's checked-out commit, still
+checks the body and attaches no assets. Existing checksum files are
+discarded from the upload selection. The shared artifact gate checks the
+contents and product identity of the supplied feeds before publication.
+
+```sh
+sh scripts/policy/workflow/publisher-retry.sh --contract release-assets-complete --workflow .github/workflows/publish-release.yml --out /tmp/publisher-assets.tsv
+```
+
+Evidence: `tests/policy-publisher-assets-test.sh` executes the production
+asset preparation step over disposable artifacts and checks publication
+eligibility and upload inputs. `tests/release-assets-test.sh` verifies asset
+selection and refusals, including deprecated and unsigned feed files.
 
 ## Source context
 
