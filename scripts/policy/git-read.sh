@@ -28,8 +28,12 @@ version_log_args() {
  shift
  [ $# = 0 ] || [ "$1" = -- ]
 }
-ancestry=0
+ancestry=0;github_repository=0
 case "$command" in
+ github-repository)
+  [ $# = 0 ] || exit 2
+  github_repository=1;command=config
+  set -- --local --no-includes --get-all remote.origin.url;;
  ancestor)
   [ $# = 2 ] || exit 2
   for revision in "$@";do
@@ -98,5 +102,27 @@ if [ "$ancestry" = 1 ];then
  cat "$w/ancestry-error" >&2
  echo 'policy-git: ancestry could not be measured without diagnostics or unexpected output' >&2
  exit 2
+fi
+if [ "$github_repository" = 1 ];then
+ rc=0
+ "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false "$@" > "$w/origins" 2> "$w/origin-error" || rc=$?
+ case "$rc" in 0);;1)exit 1;;*)echo 'policy-git: origin metadata is unavailable' >&2;exit 2;;esac
+ if ! awk '
+  {
+   n++;s=$0
+   if(s ~ /^https:\/\/github[.]com\//)sub(/^https:\/\/github[.]com\//,"",s)
+   else if(s ~ /^git@github[.]com:/)sub(/^git@github[.]com:/,"",s)
+   else if(s ~ /^ssh:\/\/git@github[.]com\//)sub(/^ssh:\/\/git@github[.]com\//,"",s)
+   else bad=1
+   sub(/[.]git$/,"",s)
+   if(s !~ /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/)bad=1
+   repository=s
+  }
+  END{if(n!=1 || bad)exit 2;print repository}
+ ' "$w/origins" > "$w/repository";then
+  echo 'policy-git: origin is not one literal supported GitHub repository' >&2;exit 2
+ fi
+ cat "$w/repository"
+ exit 0
 fi
 "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false "$@"
