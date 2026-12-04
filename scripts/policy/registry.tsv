@@ -401,7 +401,7 @@ verified-tree-cache	operation	verified-product-tree	verified-tree-cache.sh	typed
 version-derived	operation	declared	-	typed	scoped	version-derived.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
 version-input-optional	operation	legacy-port-build-version-input	rules/resolve-version.sh	typed	none	version-input-optional.md	implemented	resolve-build-version	resolve-version	known-upstream-and-tag-derivation-or-generated-version	tests/resolve-version-test.sh
 version-linux-gate	workflow	declared	-	typed	scoped	version-linux-gate.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-version-mode-shared	operation	declared	-	typed	scoped	version-mode-shared.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
+version-mode-shared	operation	event-bound-version-mode	rules/release-mode.sh	typed	none	version-mode-shared.md	implemented	select-version-mode	release-mode	workflow-event-and-literal-dispatch-flag	tests/release-mode-test.sh
 version-output-ignored	checkout	product	rules/checkout.sh	path	none	version-output-ignored.md	implemented	check	checkout	git	tests/policy-version-ignore-test.sh
 version-rechecked	workflow	shared-publisher	workflow/publisher-retry.sh	scenario	none	version-rechecked.md	implemented	check	workflow	source-bound-publisher-version-gate	tests/policy-publisher-version-test.sh
 version-scheme	operation	declared-versioning-for-release-and-package	rules/versioning.sh	typed	none	version-scheme.md	implemented	parse-version-scheme	release-version-gate	product-versioning-section	tests/versioning-test.sh
