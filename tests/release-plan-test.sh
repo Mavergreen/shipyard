@@ -22,8 +22,8 @@ context() {
  } > "$w/context"
 }
 run() {
- name=$1;expected=$2;rm -f "$w/plan"
- rc=0;sh "$here/scripts/release-plan.sh" --root "$r" --context "$w/context" --out "$w/plan" > "$w/stdout" 2> "$w/error" || rc=$?
+ name=$1;expected=$2;shift 2;rm -f "$w/plan"
+ rc=0;sh "$here/scripts/release-plan.sh" --root "$r" --context "$w/context" --out "$w/plan" "$@" > "$w/stdout" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: $name exit $rc, want $expected";cat "$w/error";exit 1; }
  if [ "$expected" = 0 ];then
   sh "$here/scripts/policy/release-plan-format.sh" "$w/plan" || { echo "FAIL: $name invalid output plan";exit 1; }
@@ -31,6 +31,53 @@ run() {
  if [ "$expected" != 0 ];then [ ! -e "$w/plan" ] && [ ! -s "$w/stdout" ];fi
 }
 identity_is() { awk -F '\t' -v key="$1" -v value="$2" '$1=="identity" && $2==key {n++;actual=$3} END{exit !(n==1 && actual==value)}' "$w/plan" || { echo "FAIL: $name expected $1=$2";cat "$w/plan";exit 1; }; }
+context deliberate pull_request refs/pull/1/merge false false false
+# spec: scripts/release-plan.sh -- strict artifact planning binds the context to one local, literal GitHub origin.
+run missing-origin 2 --require-repository-origin
+git -C "$r" remote add origin https://github.com/Mavergreen/widget.git
+run matching-origin 0 --require-repository-origin
+identity_is repository Mavergreen/widget
+git -C "$r" remote set-url origin git@github.com:mAVERGREEN/WIDGET.git
+run case-variant-origin 0 --require-repository-origin
+identity_is repository Mavergreen/widget
+git -C "$r" remote set-url origin https://github.com/Mavergreen/other.git
+run mismatched-origin 2 --require-repository-origin
+git -C "$r" remote set-url origin https://github.com/Mavergreen/widget/extra
+run malformed-origin 2 --require-repository-origin
+git -C "$r" remote set-url origin https://github.com/Mavergreen/widget.git
+git -C "$r" config --local --add remote.origin.url https://github.com/Mavergreen/widget.git
+run duplicate-origin 2 --require-repository-origin
+git -C "$r" config --local --replace-all remote.origin.url https://github.com/Mavergreen/widget.git
+mkdir "$r/subdirectory"
+run origin-from-subdirectory 2 --require-repository-origin --root "$r/subdirectory"
+grep -F 'repository origin binding requires the complete Git root' "$w/error" >/dev/null
+
+# Change only the local origin after the first read so the source snapshot still matches.
+mkdir "$w/bin"
+command -v git > "$w/bin/git-path"
+cat > "$w/bin/git" <<'SH'
+#!/bin/sh
+set -eu
+fixture=${0%/*}
+IFS= read -r reader < "$fixture/git-path"
+case " $* " in
+ *' --get-all remote.origin.url ')
+  "$reader" "$@"
+  if [ ! -e "$fixture/first-origin" ];then
+   : > "$fixture/first-origin"
+   "$reader" remote set-url origin https://github.com/Mavergreen/changed.git
+  fi ;;
+ *' fetch '*|*' ls-remote '*|*' clone '*|*' pull '*|*' push '*)
+  : > "$fixture/transport-attempt";exit 99 ;;
+ *) exec "$reader" "$@" ;;
+esac
+SH
+chmod +x "$w/bin/git"
+PATH="$w/bin:$PATH" run changed-origin 2 --require-repository-origin
+[ -e "$w/bin/first-origin" ] && [ ! -e "$w/bin/transport-attempt" ] ||
+ { echo 'FAIL: origin recheck did not remain local';exit 1; }
+grep -F 'GitHub origin does not match the planned repository' "$w/error" >/dev/null
+git -C "$r" remote remove origin
 context auto-cut push refs/heads/main false false true
 run new-upstream 0
 identity_is version 1.2-mavericks.1
