@@ -21,6 +21,7 @@ component $pkg dev.mavergreen.sdl3
 registered sdl3 dev.mavergreen.sdl3 sdl3
 derived sdl3 $bundle $label $app $feed
 manifest $pkg sdl3 dev.mavergreen.sdl3 sdl3
+manifest-line $pkg none
 installs $pkg usr/local/mavergreen/sdl3/mavergreen.plist
 manifest-origin $pkg usr/local/mavergreen/sdl3/mavergreen.plist dev.mavergreen.sdl3 / file
 deviation no-standalone:sdl3 the fixture omits the standalone
