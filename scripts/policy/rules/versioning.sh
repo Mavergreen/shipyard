@@ -1,7 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: versioning.sh [--root DIR] [--product SHORT]
-#          versioning.sh --shape SCHEME
+#          versioning.sh --shape SCHEME | --validate SCHEME TAG
 #          Reads INGREDIENTS.md's "## Versioning" section: "- <scheme>" (one product, short "*") or
 #          "- <short>: <scheme>" per product; port and counter may add an upstream file:
 #          "- [<short>: ]port <file>". Schemes: port, self-upstream-date, semver, date-semver, counter.
@@ -14,18 +14,32 @@
 #          semver vX.Y.Z or X.Y.Z. Exit 2 for an unknown scheme.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Versioning"
 set -eu
-if [ "${1:-}" = --shape ]; then
-  [ $# -eq 2 ] || { echo "usage: versioning.sh --shape SCHEME" >&2; exit 2; }
-  case "$2" in
+shape() {
+  case "$1" in
     port) printf '%s\n' '-mavericks\.[0-9]+$' ;;
     self-upstream-date) printf '%s\n' '^[0-9]{8}\.[0-9]+$' ;;
     date-semver) printf '%s\n' '^v0\.0\.[0-9]{8}\.[0-9]+$' ;;
     counter) printf '%s\n' '^v[0-9]+\.[0-9]+\.[0-9]+$' ;;
     semver) printf '%s\n' '^v?[0-9]+\.[0-9]+\.[0-9]+$' ;;
-    *) echo "versioning.sh: '$2' is not a scheme -- use port, self-upstream-date, semver, date-semver or counter" >&2; exit 2 ;;
+    *) echo "versioning.sh: '$1' is not a scheme -- use port, self-upstream-date, semver, date-semver or counter" >&2; exit 2 ;;
   esac
-  exit 0
-fi
+}
+case "${1:-}" in
+  --shape)
+    [ "$#" = 2 ] || { echo "usage: versioning.sh --shape SCHEME" >&2; exit 2; }
+    shape "$2"
+    exit 0
+    ;;
+  --validate)
+    [ "$#" = 3 ] || { echo "usage: versioning.sh --validate SCHEME TAG" >&2; exit 2; }
+    rule=$(shape "$2") || exit 2
+    case "$3" in ''|*'
+'*) exit 1 ;; esac
+    case "$2" in port) rule="^.+$rule" ;; esac
+    printf '%s\n' "$3" | LC_ALL=C grep -Eq -- "$rule"
+    exit "$?"
+    ;;
+esac
 root=.
 product=
 while [ $# -gt 0 ]; do

@@ -127,6 +127,34 @@ want 20261012.4 "a self-upstream-exclude glob matches at any depth with **/"
 at 2026-10-19T14:00:00Z build/other.sh
 want 20261019.1 "an exclusion covers only what it names: build/other.sh is own code"
 
+fresh keyed
+mkdir -p "$R/.github/workflows"
+cat > "$R/.github/workflows/repackage-on-ingredient-bump.yml" <<'YAML'
+on:
+  push:
+    paths: [pins.env]
+jobs:
+  repackage:
+    uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1
+    with:
+      own-upstream-paths: pins.env:OWN_VERSION
+YAML
+printf 'OWN_VERSION=1.0\nLIB_VERSION=2\n' > "$R/pins.env"
+at 2026-10-12T13:00:00Z README.md
+git -C "$R" tag 20261012.3
+printf 'OWN_VERSION=1.0\nLIB_VERSION=3\n' > "$R/pins.env"
+at 2026-10-19T13:00:00Z README.md
+want 20261012.4 "literal pin changes in a shared path keep the date"
+printf '%s\n' 'OWN_VERSION=1.0' 'LIB_VERSION=4; run_own_code' > "$R/pins.env"
+at 2026-10-20T13:00:00Z README.md
+want 20261020.1 "an assignment with an executable statement advances the date"
+printf 'EXTRA_VERSION=5\n' >> "$R/pins.env"
+at 2026-10-21T13:00:00Z README.md
+want 20261020.1 "a later pure pin commit leaves the last own-code date intact"
+printf 'LIB_VERSION=6\n' >> "$R/pins.env"
+at 2026-10-22T13:00:00Z src/mixed.c
+want 20261022.1 "own code elsewhere counts when committed with a literal pin update"
+
 fresh no-reason
 printf '%s\n' '# Build ingredients' '' '## Conformance deviations' '' \
   '- self-upstream-exclude:build/x.sh:' > "$R/INGREDIENTS.md"

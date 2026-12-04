@@ -141,17 +141,9 @@ changed() {   # $1 = own or pins; prints the paths changed between B and SHA tha
 }
 
 literal_moves() {   # $1 = a path:KEY pin file; true when its diff between B and SHA changes only literal KEY=VALUE lines
-  git -C "$ROOT" diff --no-color --no-ext-diff --no-textconv -U0 "refs/tags/$B" "$sha" -- ":(literal)$1" > "$work/literal" ||
+  git -C "$ROOT" diff --no-color --no-ext-diff --no-textconv --no-renames --no-indent-heuristic --diff-algorithm=myers --no-relative --src-prefix=a/ --dst-prefix=b/ --output-indicator-new=+ --output-indicator-old=- '--output-indicator-context= ' -U0 "refs/tags/$B" "$sha" -- ":(literal)$1" > "$work/literal" ||
     { echo 'check-release-version: cannot read changed pin assignments' >&2;exit 2; }
-  awk '
-    /^@@/ { h = 1; next }
-    !h || !/^[-+]/ { next }
-    {
-      l = substr($0, 2); sub(/\r$/, "", l)
-      if (l !~ /^[ \t]*(export[ \t]+)?[A-Z][A-Z0-9_]*=/ || l ~ /[$`]/) bad = 1
-      v = l; sub(/^[^=]*=/, "", v); if (v !~ /[^= \t]/) bad = 1
-    }
-    END { exit bad }' "$work/literal"
+  LC_ALL=C awk -f "$SELF/policy/literal-pin-diff.awk" "$work/literal"
 }
 
 owned() {   # writes $work/owned: the own code changed between B and SHA, less each path:KEY pin file whose literal assignments alone moved

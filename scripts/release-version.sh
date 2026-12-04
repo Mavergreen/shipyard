@@ -217,6 +217,12 @@ EOF
     ;;
 esac
 
+# spec: tests/release-version-test.sh -- the declared scheme controls the released version shape even when an upstream pin looks like a date.
+if ! sh "$SELF/versioning.sh" --validate "$scheme" "$tag"; then
+  printf 'release-version: version does not match declared scheme %s\n' "$scheme" >&2
+  exit 1
+fi
+
 if [ "$PREVIOUS" = yes ]; then
   select_scheme_tags
   newest_tag "$work/shape" "$tag"

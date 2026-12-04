@@ -13,6 +13,10 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/ingredient-pins.XXXXXX");trap 'rm -rf "$w"' EXIT
 sh "$SELF/workflow/model.sh" read "$caller" --out "$w/model" || exit 2
 : > "$w/files"
 if [ "$own_only" = 0 ];then
- sh "$SELF/git-read.sh" . ls-files > "$w/files" || { echo 'ingredient-pins: cannot enumerate tracked paths' >&2;exit 2; }
+ if [ "$(pwd -P)" = "${SHIPYARD_VERSION_METADATA_ROOT:-}" ];then
+  git -C "$SHIPYARD_VERSION_METADATA_ROOT" ls-files > "$w/files" || exit 2
+ else
+  sh "$SELF/git-read.sh" . ls-files > "$w/files" || { echo 'ingredient-pins: cannot enumerate tracked paths' >&2;exit 2; }
+ fi
 fi
 LC_ALL=C awk -v model="$w/model" -v own_only="$own_only" -f "$SELF/workflow/filter-pattern.awk" -f "$SELF/workflow/ingredient-upstream.awk" -f "$SELF/workflow/ingredient-pins.awk" "$w/model" "$w/files"

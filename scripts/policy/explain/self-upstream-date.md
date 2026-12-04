@@ -1,6 +1,6 @@
 # self-upstream-date
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared native date operation for direct and prepared release-version resolution. It reads UTC first-parent history and complete merged version tags. In a shared ingredient file, a commit that only moves literal assignments leaves the own-code date unchanged.
 
 Existing or intended home: `scripts/self-upstream-version.sh`. Tier: operation.
 

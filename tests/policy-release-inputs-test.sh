@@ -121,6 +121,27 @@ version_is own-date self-upstream-date auto 20261012.1
 printf '# Ingredients\n\n## Versioning\n\n- date-semver\n' > "$r/INGREDIENTS.md"
 run 0 date-semver push false
 version_is date-semver date-semver auto v0.0.20261012.1
+# spec: scripts/self-upstream-version.sh -- the hermetic policy planner freezes the repackage workflow before it classifies the selected source history.
+mkdir -p "$r/.github/workflows"
+cat > "$r/.github/workflows/repackage-on-ingredient-bump.yml" <<'YAML'
+on:
+  push:
+    paths: [pins.env]
+jobs:
+  repackage:
+    uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1
+    with:
+      own-upstream-paths: pins.env:OWN_VERSION
+YAML
+printf 'OWN_VERSION=1.0\nLIB_VERSION=2\n' > "$r/pins.env"
+git -C "$r" -c core.fsmonitor= add -- .github/workflows/repackage-on-ingredient-bump.yml pins.env
+GIT_AUTHOR_DATE=2026-10-12T13:00:00Z GIT_COMMITTER_DATE=2026-10-12T13:00:00Z git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false -c core.fsmonitor= -c core.hooksPath=/dev/null commit -qm 'declare shared pin'
+git -C "$r" -c tag.gpgSign=false tag v0.0.20261012.4
+printf 'OWN_VERSION=1.0\nLIB_VERSION=3\n' > "$r/pins.env"
+git -C "$r" -c core.fsmonitor= add -- pins.env
+GIT_AUTHOR_DATE=2026-10-19T13:00:00Z GIT_COMMITTER_DATE=2026-10-19T13:00:00Z git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false -c core.fsmonitor= -c core.hooksPath=/dev/null commit -qm 'update shared pin'
+run 0 date-semver-keyed push false
+version_is date-semver-keyed date-semver auto v0.0.20261012.5
 printf '# Ingredients\n\n## Versioning\n\n- semver\n' > "$r/INGREDIENTS.md"
 mkdir -p "$r/release-notes/next"
 printf 'minor\n' > "$r/release-notes/next/kind"
