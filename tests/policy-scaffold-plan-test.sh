@@ -57,4 +57,4 @@ for kind in outside-upstream own-upstream no-pkg;do
  run "$kind-updated-version-seed" 0
  grep -q 'identity.*version.*1.3-mavericks.1' "$w/plan" || exit 1
 done
-printf 'PASS: release-plan-scaffold\n'
+printf 'PASS: policy-scaffold-plan\n'
