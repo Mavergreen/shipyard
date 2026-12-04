@@ -26,7 +26,15 @@ cp "$evidence_plan" "$evidence_work/plan"
 evidence_plan=$evidence_work/plan
 evidence_context || exit 2
 # spec: tests/test-evidence-test.sh -- an unsupported selection must not execute even an earlier supported observation.
-awk -F '\t' '$1=="observation" && $3=="selected" {if($5!~/^(portable-files|artifact|prepared-source|native-target)(,(portable-files|artifact|prepared-source|native-target))*$/ || $7!~/^(fixture|artifact|source):/ || ($2!~/^ctest:/ && $8!~/[.](sh|bats|bash)$/))bad=1;print} END{exit bad ? 2 : 0}' "$evidence_plan" > "$evidence_work/selected" || { evidence_fail 'selected observation requires an unregistered execution adapter';exit 2; }
+awk -F '\t' '
+ $1=="observation" && $3=="selected" {
+  if($5!~/^(portable-files|artifact|prepared-source|native-target|plist-reader)(,(portable-files|artifact|prepared-source|native-target|plist-reader))*$/ ||
+     $7!~/^(fixture|artifact|source):/ || ($2!~/^ctest:/ && $8!~/[.](sh|bats|bash)$/) ||
+     ($2~/^ctest:/ && $5~/(^|,)plist-reader(,|$)/))bad=1
+  print
+ }
+ END{exit bad ? 2 : 0}
+' "$evidence_plan" > "$evidence_work/selected" || { evidence_fail 'selected observation requires an unregistered execution adapter';exit 2; }
 if [ -n "$evidence_ctest_json" ];then
  [ -d "$evidence_ctest_dir" ] && [ -f "$evidence_ctest_dir/CMakeCache.txt" ] || exit 2
  # spec: tests/test-evidence-ctest-deferred-test.sh -- native CTest JSON binds its declared directory spelling, including default working directories.
@@ -69,6 +77,11 @@ while IFS="$tab" read -r record suite selected property capabilities owner input
    set -- "$@" "$decoded"
   done < "$evidence_root/$args"
  fi
+ case ",$capabilities," in
+  *,plist-reader,*)
+   evidence_plist_context || exit 2
+   set -- "STEVEDORE=$evidence_plist_tool" "$@";;
+ esac
  rc=0
  (cd "$evidence_root" && env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC TMPDIR="$evidence_work/tmp/" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 SHIPYARD_SCRIPTS="$evidence_scripts" SHIPYARD_TEST_INPUT="$observation_input" "$@") > "$evidence_dir/$log" 2>&1 < /dev/null || rc=$?
  # spec: tests/test-evidence-test.sh -- success text cannot replace the just-completed producer status.

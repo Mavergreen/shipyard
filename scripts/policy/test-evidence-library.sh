@@ -27,6 +27,19 @@ evidence_hash() {
  printf '%s\n' "$evidence_digest"
 }
 evidence_plan_identity() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$evidence_plan"; }
+# spec: tests/test-evidence-plist-reader-test.sh -- the bound host reader must still be outside candidate inputs and unchanged at consumption.
+evidence_plist_context() {
+ evidence_plist_tool=
+ expected_plist_reader=$(evidence_plan_identity plist-reader-sha256) || return 2
+ [ -n "$expected_plist_reader" ] || return 0
+ /bin/sh "$evidence_scripts/policy/plist-reader-binding.sh" "$evidence_root" \
+  "$evidence_dist" "$evidence_prepared" "$evidence_dir" > "$evidence_work/plist-reader" ||
+  { evidence_fail 'the bound portable plist reader is unavailable';return 2; }
+ IFS="$(printf '\t')" read -r actual_plist_reader encoded_plist_tool < "$evidence_work/plist-reader" || return 2
+ [ "$actual_plist_reader" = "$expected_plist_reader" ] ||
+  { evidence_fail 'the portable plist reader changed since planning';return 2; }
+ evidence_plist_tool=$(printf '%s' "$encoded_plist_tool" | sh "$evidence_scripts/policy/format.sh" decode) || return 2
+}
 evidence_context() {
  sh "$evidence_scripts/policy/test-plan-format.sh" "$evidence_plan" || return 2
  [ "$(evidence_plan_identity policy-code-sha256)" = "$(sh "$evidence_scripts/policy/code-digest.sh")" ] && [ "$(evidence_plan_identity helper-tree-sha256)" = "$(sh "$evidence_scripts/policy/helper-digest.sh")" ] || { evidence_fail 'test selection belongs to another trusted implementation';return 2; }
@@ -86,6 +99,7 @@ evidence_context() {
    sh "$evidence_scripts/policy/ctest-contract.sh" "$evidence_work/ctest-inputs/model" "$suite" > "$evidence_work/ctest-contract" || return 2
   done < "$evidence_work/ctest-suites"
  elif [ -n "$evidence_ctest_json" ];then return 2;fi
+ evidence_plist_context || return 2
  set -- sh "$evidence_scripts/test-plan.sh" --root "$evidence_root" --snapshot "$evidence_source" --tier "$evidence_tier" --host "$evidence_host" --out "$evidence_work/replanned"
  [ -z "$evidence_prepared" ] || set -- "$@" --prepared "$evidence_prepared"
  [ -z "$evidence_artifacts" ] || set -- "$@" --artifacts "$evidence_artifacts"
