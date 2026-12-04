@@ -49,6 +49,17 @@ rc=0
 PATH="$w/host" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo Mavergreen/demo --format records > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ -f "$FLEET_BOUNDARY_MARKER" ] || { echo 'FAIL: host Fleet control did not reach the provider';cat "$w/error";exit 1; }
 rm "$FLEET_BOUNDARY_MARKER"
+identity_bad=0
+rc=0
+PATH="$w/host" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo Mavergreen/.github --format records > "$w/out" 2> "$w/error" || rc=$?
+if [ "$rc" != 2 ] || [ ! -e "$FLEET_BOUNDARY_MARKER" ];then echo 'FAIL: legitimate profile repository did not reach the host provider';identity_bad=1;fi
+rm -f "$FLEET_BOUNDARY_MARKER"
+invalid_repo=$(printf '%s\n%s' Mavergreen/demo credential-canary)
+rc=0
+PATH="$w/host" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo "$invalid_repo" --format records > "$w/out" 2> "$w/error" || rc=$?
+if [ "$rc" != 2 ] || [ -e "$FLEET_BOUNDARY_MARKER" ];then echo 'FAIL: multi-line repository reached the credential provider';identity_bad=1;fi
+if grep -q credential-canary "$w/out" "$w/error";then echo 'FAIL: invalid repository contents disclosed';identity_bad=1;fi
+[ "$identity_bad" = 0 ] || exit 1
 rc=0
 TMPDIR="$r/ignored-work/tmp" PATH="$w/host" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo Mavergreen/demo --format records > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$FLEET_BOUNDARY_MARKER" ] || { echo 'FAIL: Fleet ran in candidate-owned temporary storage';exit 1; }

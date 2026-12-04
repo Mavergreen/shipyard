@@ -39,7 +39,7 @@ if [ -z "$repo" ];then
  derived_repo=yes
 fi
 
-printf '%s\n' "$repo" | awk '/^[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/ {ok=1} END{exit !ok}' || blocked 'invalid GitHub repository'
+printf '%s\n' "$repo" | awk -v github_repository_query=name -f "$SELF/github-repository.awk" > /dev/null || blocked 'invalid GitHub repository'
 fleet=$(command -v mavergreen-fleet) || blocked 'install host mavergreen-fleet for read-only repository state checks'
 case "$fleet" in /*);;*)blocked 'Fleet must be an external absolute host executable';;esac
 cursor=$fleet;links=0

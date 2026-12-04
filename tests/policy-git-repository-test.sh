@@ -13,6 +13,11 @@ for origin in https://github.com/Mavergreen/demo.git git@github.com:Mavergreen/d
  rc=0;sh "$reader" "$r" github-repository > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = 0 ] && [ "$(cat "$w/out")" = Mavergreen/demo ] || { echo "FAIL: literal GitHub origin query returned $rc expected repository";cat "$w/error";exit 1; }
 done
+for origin in https://github.com/Mavergreen/.github.git git@github.com:Mavergreen/.github.git ssh://git@github.com/Mavergreen/.github.git;do
+ git -C "$r" config --local --replace-all remote.origin.url "$origin"
+ rc=0;sh "$reader" "$r" github-repository > "$w/out" 2> "$w/error" || rc=$?
+ [ "$rc" = 0 ] && [ "$(cat "$w/out")" = Mavergreen/.github ] || { echo "FAIL: literal profile repository origin returned $rc expected Mavergreen/.github";cat "$w/error";exit 1; }
+done
 for origin in https://credential-canary@github.com/Mavergreen/demo.git https://example.invalid/Mavergreen/demo.git https://github.com/Mavergreen/demo.git?token=credential-canary file:///private/tmp/repository git@alias:Mavergreen/demo.git https://github.com/../demo;do
  git -C "$r" config --local --replace-all remote.origin.url "$origin"
  rc=0;sh "$reader" "$r" github-repository > "$w/out" 2> "$w/error" || rc=$?
