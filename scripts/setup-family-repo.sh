@@ -28,19 +28,37 @@ repo="$org/$name"
 
 json_string() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
 
+# spec: tests/setup-family-repo.bats -- use a complete typed old-base pull inventory for retargeting and readback.
+open_pulls_on() {
+  pull_rows=$(gh api --method GET --paginate "repos/$repo/pulls" -f state=open -f base="$1" -F per_page=100 --jq '
+    if type != "array" then error("invalid pull request inventory") else .[] end |
+    if (.number | type) == "number" and .state == "open" and (.base.ref | type) == "string"
+      and (.base.repo.full_name | type) == "string"
+    then [.number, .base.ref, .base.repo.full_name] | @tsv else error("invalid pull request row") end
+  ') || return 1
+  printf '%s\n' "$pull_rows" | LC_ALL=C awk -F '\t' -v branch="$1" -v repo="$repo" '
+    $0=="" {next}
+    NF!=3 || $1!~/^[1-9][0-9]*$/ || $2!=branch || tolower($3)!=tolower(repo) || seen[$1]++ {bad=1;next}
+    {ids[++count]=$1}
+    END {if(bad)exit 1; for(i=1;i<=count;i++)print ids[i]}
+  '
+}
+
 settle() {
   if gh api "repos/$repo/branches/main" --jq .name >/dev/null 2>&1; then main=yes; else main=no; fi
   if [ "$main" = yes ]; then
     old="$(gh api "repos/$repo" --jq .default_branch)" || die "could not read $repo's default branch"
     if [ "$old" != main ]; then
-      prs="$(gh pr list -R "$repo" --base "$old" --state open --json number --jq '.[].number')" \
-        || die "could not list $repo's open PRs on $old"
+      git check-ref-format "refs/heads/$old" || die "could not validate $repo's old default branch"
+      prs="$(open_pulls_on "$old")" || die "could not list all of $repo's open PRs on $old"
       n=0
       for p in $prs; do
         gh pr edit "$p" -R "$repo" --base main >/dev/null || die "could not move $repo#$p from $old to main"
         n=$((n + 1))
       done
-      echo "setup-family-repo: moved $n open PRs from $old to main, so deleting $old closes none of them"
+      remaining="$(open_pulls_on "$old")" || die "could not verify PR retargeting on $old"
+      [ -z "$remaining" ] || die "$old still has open PRs; leaving the default branch unchanged"
+      echo "setup-family-repo: moved $n open PRs from $old to main; no open PRs remain on $old in the readback"
     fi
   fi
   {

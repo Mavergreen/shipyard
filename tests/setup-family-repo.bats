@@ -18,8 +18,24 @@ case "$1 $2" in
 esac
 case "$1 $2" in
   "pr list") cat "$STUB/prs" 2>/dev/null; exit 0 ;;
-  "pr edit") echo "pr edit $*" >> "$STUB/log"; exit 0 ;;
+  "pr edit")
+    echo "pr edit $*" >> "$STUB/log"
+    if [ ! -e "$STUB/pr-unchanged" ] && [ -f "$STUB/prs" ];then
+      awk -v moved="$3" '$0!=moved' "$STUB/prs" > "$STUB/prs-after"
+      mv "$STUB/prs-after" "$STUB/prs"
+    fi
+    exit 0 ;;
+
 esac
+if [ "$1 $2 $3 $4 $5" = "api --method GET --paginate repos/Mavergreen/newthing/pulls" ]; then
+  branch=
+  for arg do case "$arg" in base=*) branch=${arg#base=};;esac;done
+  [ -n "$branch" ] || exit 98
+  printf 'paginated %s\n' "$branch" >> "$STUB/pr-reads"
+  if [ -f "$STUB/prs" ]; then awk -v branch="$branch" '{print $0 "\t" branch "\tMavergreen/newthing"}' "$STUB/prs"; fi
+  [ ! -e "$STUB/pr-partial" ]
+  exit
+fi
 if [ "$1 $2" = "api repos/Mavergreen/newthing" ]; then cat "$STUB/default" 2>/dev/null || echo main; exit 0; fi
 if [ "$1" = api ] && [ "$2" = -X ]; then
   printf '%s %s ' "$3" "$4" >> "$STUB/log"; cat >> "$STUB/log"; exit 0
@@ -95,6 +111,35 @@ teardown() { rm -rf "$WORK"; }
   grep -qx 'pr edit pr edit 4 -R Mavergreen/newthing --base main' "$STUB/log"
   [ "$(grep -n 'pr edit pr edit 1' "$STUB/log" | cut -d: -f1)" -lt "$(grep -n '"default_branch":"main"' "$STUB/log" | cut -d: -f1)" ]
   [[ "$output" == *"moved 2 open PRs from ci to main"* ]] || false
+}
+
+@test "settle must enumerate all old-base PRs and read back their removal before setting main" {
+  : > "$STUB/exists"; : > "$STUB/main"
+  printf 'ci&bootstrap\n' > "$STUB/default"
+  awk 'BEGIN {for(i=1;i<=35;i++)print i}' > "$STUB/prs"
+  run sh "$HELPER" settle newthing build
+  [ "$status" -eq 0 ]
+  [ "$(grep -c '^pr edit' "$STUB/log")" -eq 35 ]
+  [ "$(grep -c -x 'paginated ci&bootstrap' "$STUB/pr-reads")" -eq 2 ]
+  [ ! -s "$STUB/prs" ]
+}
+
+@test "settle stops when the old-base PR inventory is partial" {
+  : > "$STUB/exists"; : > "$STUB/main"; : > "$STUB/pr-partial"
+  printf 'ci\n' > "$STUB/default"; printf '4\n' > "$STUB/prs"
+  run sh "$HELPER" settle newthing build
+  [ "$status" -eq 1 ]
+  [ ! -e "$STUB/log" ]
+  [[ "$output" == *"could not list all"* ]] || false
+}
+
+@test "settle leaves the default alone when a retargeted PR remains on the old branch" {
+  : > "$STUB/exists"; : > "$STUB/main"; : > "$STUB/pr-unchanged"
+  printf 'ci\n' > "$STUB/default"; printf '4\n' > "$STUB/prs"
+  run sh "$HELPER" settle newthing build
+  [ "$status" -eq 1 ]
+  ! grep -q '"default_branch":"main"' "$STUB/log" || false
+  [[ "$output" == *"still has open PRs"* ]] || false
 }
 
 @test "settle leaves PRs alone when main is already the default" {
