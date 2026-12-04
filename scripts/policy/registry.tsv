@@ -88,9 +88,9 @@ github-topics	remote	source-declared-repository	remote.sh	typed	none	github-topi
 go-trimpath	artifact	declared	rules/artifact.sh	typed	scoped	go-trimpath.md	implemented	check	artifact	source-planned-dist,macho-reader,go-build-info-reader	tests/policy-artifact-go-trimpath-test.sh
 graph-shared	remote	registered-family-repositories	rules/family-graph.sh	typed	none	graph-shared.md	implemented	observe-ingredient-graph	family-graph	validated-registry-and-source-declarations	tests/family-graph.bats
 helper-check-drift	runtime	declared	-	typed	scoped	helper-check-drift.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
-helper-list-fields	runtime	declared	-	typed	scoped	helper-list-fields.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
+helper-list-fields	operation	installed-product-inventory	rules/installed-helper.sh	typed	none	helper-list-fields.md	implemented	mavergreen-list	installed-helper	target-volume-manifests-and-selection-state	tests/policy-installed-helper-output-test.sh
 helper-root-safe	runtime	declared	-	typed	scoped	helper-root-safe.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
-helper-version-output	runtime	declared	-	typed	scoped	helper-version-output.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
+helper-version-output	operation	stamped-installed-helper	rules/installed-helper.sh	typed	none	helper-version-output.md	implemented	mavergreen-version	installed-helper	stamped-base-payload-and-installed-helper	tests/policy-installed-helper-output-test.sh
 historical-rebuild-pin	decision	declared	-	typed	scoped	historical-rebuild-pin.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 history-complete	checkout	declared	-	typed	scoped	history-complete.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
 history-fast-forward	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	history-fast-forward.md	implemented	preflight	lifecycle	immutable-local-and-remote-base-commits	tests/lifecycle-preflight-test.sh
