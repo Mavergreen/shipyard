@@ -66,7 +66,7 @@ git -C "$root" add components/sdl/sha256
 git -C "$root" rm --cached -q components/sdl/sha256
 run 1 untracked-checksum
 
-# Prospero uses a v-prefixed archive URL, an unprefixed top, and trailing blank lines in its pins.
+# spec: scripts/policy/source-inputs.sh -- Prospero's split pins have a v-prefixed URL, an unprefixed top and trailing blank lines.
 root=$w/prospero
 mkdir -p "$root/components/prospero"
 git -C "$root" init -q

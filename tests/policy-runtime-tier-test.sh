@@ -48,7 +48,7 @@ if [ "$(uname -s)/$(uname -m)" = Darwin/x86_64 ];then
  artifact=$(shasum -a 256 < "$asset" | cut -c1-64)
  printf 'schema\tshipyard-artifact-bindings/v1\nidentity\tsource-snapshot-sha256\t%s\nartifact\tprogram\t%s\t%s\nend\t2\n' "$source" "$asset" "$artifact" > "$w/bindings"
  sh "$here/scripts/test-plan.sh" --root "$r" --snapshot "$w/source" --tier runtime --host Darwin/x86_64 --artifacts "$w/bindings" --out "$w/plan"
- (cd "$r" && sh "$here/scripts/run-repo-tests.sh" --plan "$w/plan" --artifacts "$w/bindings" --dist "$w/dist" --evidence "$w/measured")
+ (cd "$r" && sh "$here/scripts/run-repo-tests.sh" --plan "$w/plan" --artifacts "$w/bindings" --dist "$w/dist" --evidence "$w/measured") || fail 'shared runner did not produce native evidence'
  run 0 "$w/measured"
  verdict target-suites pass
  [ "$(cat "$r/runtime-runs")" = ran ] || fail 'runtime verification reran candidate code'

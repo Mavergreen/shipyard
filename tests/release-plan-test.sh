@@ -52,7 +52,7 @@ mkdir "$r/subdirectory"
 run origin-from-subdirectory 2 --require-repository-origin --root "$r/subdirectory"
 grep -F 'repository origin binding requires the complete Git root' "$w/error" >/dev/null
 
-# Change only the local origin after the first read so the source snapshot still matches.
+# spec: scripts/release-plan.sh -- the origin must stay bound even when the source snapshot still matches.
 mkdir "$w/bin"
 command -v git > "$w/bin/git-path"
 cat > "$w/bin/git" <<'SH'
