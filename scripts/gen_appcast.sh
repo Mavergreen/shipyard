@@ -109,30 +109,13 @@ if [ "${1:-}" = "--render-notes" ]; then
   exit 0
 fi
 
-SELF="$(cd "$(dirname "$0")" && pwd)"
-. "$SELF/lib.sh"          # comparison_key()
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 
 [ $# -eq 6 ] || { echo "usage: gen_appcast.sh <channel-title> <version> <pkg-url> <min-os> <notes-file> <enclosure-attrs>" >&2; exit 2; }
 CHANNEL_TITLE="$1"; VER="$2"; URL="$3"; MINOS="$4"; NOTES_FILE="$5"; ENCLOSURE_ATTRS="$6"
 
-# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "The Sparkle
-#       comparison version must be dotted-numeric AND monotonic" -- SUStandardVersionComparator can't
-#       order the "-mavericks.N" suffix (it reads 1.2.3-mavericks.3 and .4 as EQUAL), so
-#       <sparkle:version> must be numeric-only; the human string stays in shortVersionString. The
-#       derivation itself is lib.sh's comparison_key(); MavericksSparkle.cmake mirrors it.
-BUILD_VER=$(comparison_key "$VER")
-
-# spec: tests/gen_appcast.bats -- fail closed if the derived key is not purely dotted-numeric
-#       (X.Y.Z.N): SUStandardVersionComparator only totally orders that domain, and every "update
-#       says I'm up to date" bug lived outside it. Caught here, at the source every product's appcast
-#       flows through. The monotonic "> previous release" half is
-#       assert_appcast_upgradeable.sh, which needs the prior release to compare.
-case "$BUILD_VER" in
-  ''|.*|*.|*..*|*[!0-9.]*)
-    echo "gen_appcast: sparkle:version '$BUILD_VER' (from version '$VER') is not purely dotted-numeric --" >&2
-    echo "  SUStandardVersionComparator can only order X.Y.Z.N, so auto-update would misfire on it." >&2
-    exit 1;;
-esac
+# spec: tests/sparkle-comparison-key-test.sh -- the updater and appcast share the numeric comparison domain.
+BUILD_VER=$(sh "$SELF/sparkle-comparison-key.sh" "$VER") || exit "$?"
 
 [ -f "$NOTES_FILE" ] || { echo "release notes not found: $NOTES_FILE" >&2; exit 1; }
 [ -s "$NOTES_FILE" ] || { echo "release notes empty: $NOTES_FILE" >&2; exit 1; }
