@@ -174,7 +174,7 @@ notes-concrete	decision	declared	-	typed	scoped	notes-concrete.md	planned	check	
 notes-early	workflow	declared	-	typed	scoped	notes-early.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 notes-fail-closed	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-fail-closed.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh
 notes-files	operation	publishing-committed-release-notes	rules/check-release-version.sh	typed	none	notes-files.md	implemented	validate-release	release-version-gate	exact-checkout-and-committed-note-files	tests/check-release-version-test.sh
-notes-floor-agrees	operation	declared	-	typed	scoped	notes-floor-agrees.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
+notes-floor-agrees	operation	explicit-notes-floor-on-final-artifacts	rules/notes-install-floor.sh	typed	scoped	notes-floor-agrees.md	implemented	verify-notes-floor	final-artifact-conformance	release-notes-footer-and-owning-package-floor	tests/artifact-conformance-test.sh
 notes-footer-spacing	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-footer-spacing.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh
 notes-generator-only	operation	declared	-	typed	scoped	notes-generator-only.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
 notes-layout	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-layout.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh

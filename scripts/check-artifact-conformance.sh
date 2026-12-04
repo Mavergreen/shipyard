@@ -33,6 +33,7 @@
 #            pure-go       <artifact> <path> <arch> <cgo> <linker> <loads> <platform> <minos> <codesig>
 #                                                                 one per arm64 slice an arm64-pure-go deviation covers (macho-pure-go.py)
 #            go-trimpath   <artifact> <path> <arch> yes|no|unreadable  one per slice of every Go binary: does its build info record -trimpath=true
+#            notes-floor   <notes-file> <version>                 install-floor assertion in the final notes footer
 #            notes-render  <notes-file> <sha256>                  digest of gen_appcast.sh --render-notes
 #            appcast-notes <appcast-file> [<sha256>]               digest of the appcast's <description> CDATA
 #            kext          <file> <path> <id> boot|library        one per kext a "/" payload carries (%20-encoded)
@@ -651,6 +652,16 @@ done < "$facts"
 #       nor the publisher can see (both run before the appcast exists). Edge cases (a notes file
 #       staged under a name this check doesn't recognize, an appcast with no matching render) are
 #       covered in tests/artifact-conformance-test.sh.
+# spec: tests/artifact-conformance-test.sh -- compare the final body to its owning package floor independently of appcast versions.
+if [ -z "$before_request" ]; then
+  notes_floor_rc=0
+  sh "$SELF/policy/rules/notes-install-floor.sh" "$facts" "$expected" > "$tmp/notes-floor" || notes_floor_rc=$?
+  case "$notes_floor_rc" in
+    0) ;;
+    1) while IFS= read -r why; do fail notes-floor "$why" RELEASE_NOTES.md; done < "$tmp/notes-floor" ;;
+    *) echo 'conformance: the release notes install-floor proof could not be measured' >&2; exit 2 ;;
+  esac
+fi
 render="$(sed -n 's/^notes-render [^ ]* \(..*\)$/\1/p' "$facts" | head -1)"
 appcast_notes="$(grep '^appcast-notes ' "$facts" || true)"
 if [ -n "$render" ]; then
