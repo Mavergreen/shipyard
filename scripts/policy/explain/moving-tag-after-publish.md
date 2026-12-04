@@ -1,8 +1,18 @@
 # moving-tag-after-publish
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for Shipyard’s release workflow and its moving major tag.
 
-Existing or intended home: `.github/workflows/release.yml`. Tier: workflow.
+Runner: `scripts/policy/workflow/major-tag.sh`. Tier: workflow.
+
+Shipyard’s tag writer waits for successful publication of the exact checked
+release. It verifies the immutable tag points to the job's commit, confirms
+that the moving tag advances along that history, and uses the observed ref
+as a Git push lease. A concurrent advancement causes another observation.
+The GitHub token is scoped to the tag writer step.
+
+Run `sh scripts/policy/workflow/major-tag.sh --workflow .github/workflows/release.yml`
+to inspect the wiring. `tests/move-major-tag-test.sh` checks the actual workflow,
+the lease and ancestry through a disposable local repository.
 
 ## Source context
 
@@ -27,4 +37,4 @@ Binding: Moving @v1 is native Renovate-managed, not SHA/custom manager/marker/ma
 >   a modern Mac are listed in `tests/maintainer-tests`, by box, and run by hand: after a release that
 >   changes the installer, the updater or the 10.9 path, run `sh scripts/maintainer-tests.sh BOX` on each box.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this workflow contract.

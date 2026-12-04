@@ -158,7 +158,7 @@ manifest-outside-complete	artifact	declared	-	typed	scoped	manifest-outside-comp
 manifest-roundtrip	artifact	declared	-	typed	scoped	manifest-roundtrip.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending
 merge-cost-recorded	artifact	declared	-	typed	scoped	merge-cost-recorded.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
 merge-equivalence	artifact	declared	-	typed	scoped	merge-equivalence.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
-moving-tag-after-publish	workflow	declared	-	typed	scoped	moving-tag-after-publish.md	planned	check	workflow	legacy-home=.github/workflows/release.yml	pending
+moving-tag-after-publish	workflow	shipyard-release	workflow/major-tag.sh	job	none	moving-tag-after-publish.md	implemented	check	workflow	source-bound-release-and-lease-checked-writer	tests/move-major-tag-test.sh
 msc-template	checkout	tracked-discovery-copies	rules/templates.sh	path	scoped	msc-template.md	implemented	check	checkout	shared-template-and-deviation-parser	tests/policy-msc-template-test.sh
 native-build	operation	declared	-	typed	scoped	native-build.md	planned	check	operation	legacy-home=scripts/check-shell-portability.sh	pending
 no-clt-native	operation	declared	-	typed	scoped	no-clt-native.md	planned	check	operation	legacy-home=scripts/check-shell-portability.sh	pending
