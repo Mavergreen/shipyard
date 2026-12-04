@@ -1,10 +1,10 @@
 # vendored-tree-immutable
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented checkout rule. A complete matching tree passes. Incomplete, changed or unverifiable ownership blocks the check. A checkout without a declaration is not applicable.
 
 Contract: Verify the declared upstream tree against its tracked pinned TREE_SHA256 before claiming immutable ownership. Do not edit vendored files; apply a build-time patch or change upstream. Revisit when a local edit is needed; this qualifies the default no-vendoring policy only for the declared verified tree.
 
-Intended home: `scripts/policy/ownership.sh`.
+Shared authority: `scripts/policy/ownership.sh`.
 
 ## Source context
 

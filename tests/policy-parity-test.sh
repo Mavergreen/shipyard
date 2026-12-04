@@ -35,6 +35,7 @@ clean	renovate-shared-preset	not-applicable
 clean	retired-lines-dir	pass
 clean	scaffold-drift	not-applicable
 clean	user-presets-private	not-applicable
+clean	vendored-tree-immutable	not-applicable
 clean	version-output-ignored	pass
 clean	version-untracked	pass
 clean	workflow-duplicate-keys	not-applicable
@@ -52,6 +53,7 @@ tracked-version	renovate-shared-preset	not-applicable
 tracked-version	retired-lines-dir	pass
 tracked-version	scaffold-drift	not-applicable
 tracked-version	user-presets-private	not-applicable
+tracked-version	vendored-tree-immutable	not-applicable
 tracked-version	version-output-ignored	pass
 tracked-version	version-untracked	fail
 tracked-version	workflow-duplicate-keys	not-applicable
@@ -69,6 +71,7 @@ tracked-work	renovate-shared-preset	not-applicable
 tracked-work	retired-lines-dir	pass
 tracked-work	scaffold-drift	not-applicable
 tracked-work	user-presets-private	not-applicable
+tracked-work	vendored-tree-immutable	not-applicable
 tracked-work	version-output-ignored	pass
 tracked-work	version-untracked	pass
 tracked-work	workflow-duplicate-keys	not-applicable

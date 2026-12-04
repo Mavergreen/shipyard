@@ -8,15 +8,6 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/policy-vendored-immutability.XXXXXX");trap 'rm -r
 r=$w/repo;scripts=$here/scripts
 policy_fixture "$r"
 
-# Standalone runner development can precede the shared registry change.
-if ! awk -F '\t' '$1=="vendored-tree-immutable" && $8=="implemented" {found=1} END{exit !found}' "$scripts/policy/registry.tsv";then
- if [ -f "$scripts/policy/rules/ownership.sh" ];then
-  cp -pR "$scripts" "$w/scripts"
-  scripts=$w/scripts
-  awk -F '\t' 'BEGIN{OFS="\t"} $1=="vendored-tree-immutable" {$4="rules/ownership.sh";$8="implemented"} {print}' "$scripts/policy/registry.tsv" > "$w/registry"
-  cp "$w/registry" "$scripts/policy/registry.tsv"
- fi
-fi
 assert_result() {
  awk -F '\t' -v verdict="$1" '$1=="result" && $2=="vendored-tree-immutable" {n++;if($3==verdict)found=1} END{exit !(n==1 && found)}' "$2" ||
   { echo "FAIL: missing vendored-tree-immutable $1";cat "$2";exit 1; }
