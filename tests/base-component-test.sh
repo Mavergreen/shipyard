@@ -58,10 +58,13 @@ SD="$(sh "$here/../scripts/fetch_stevedore.sh")" || fail "fetch_stevedore.sh fai
 sh "$S" --version 1.0.9 --out "$w/base.pkg" >/dev/null 2>&1 || fail "the component must build"
 "$SD" expand "$w/base.pkg" "$w/x"
 grep -q 'identifier="dev.mavergreen.base"' "$w/x/PackageInfo" || fail "the component is dev.mavergreen.base"
-(cd "$w/x" && gzip -dc Payload | cpio -it 2>/dev/null) | grep -qx './usr/local/mavergreen/.base/1.0.9/mavergreen' \
-  || fail "the payload stages the helper under .base/<version>/"
-(cd "$w/x" && gzip -dc Payload | cpio -id './usr/local/mavergreen/.base/1.0.9/mavergreen' 2>/dev/null) || fail "could not extract the built helper"
-built="$w/x/usr/local/mavergreen/.base/1.0.9/mavergreen"
+helper_path=./usr/local/mavergreen/.base/1.0.9/mavergreen
+sh "$here/../scripts/pkg_read.sh" list "$w/base.pkg" dev.mavergreen.base > "$w/payload-list"
+awk -F '\t' -v helper="$helper_path" '$1 == helper { found=1 } END { exit !found }' "$w/payload-list" ||
+  fail "the payload stages the helper under .base/<version>/"
+sh "$here/../scripts/pkg_read.sh" payload "$w/base.pkg" dev.mavergreen.base "$w/extracted" "$helper_path" ||
+  fail "could not extract the built helper"
+built="$w/extracted/$helper_path"
 [ -f "$built" ] || fail "the built helper was not extracted"
 grep -q '^\. .*lib/host-arch\.sh"' "$built" && fail "the built helper must not source lib/host-arch.sh: it is one file"
 grep -q '^mavergreen_host_arch()' "$built" || fail "the built helper defines mavergreen_host_arch()"
