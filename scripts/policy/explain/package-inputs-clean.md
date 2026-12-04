@@ -1,8 +1,11 @@
 # package-inputs-clean
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at package input and fetch boundaries.
 
-Existing or intended home: `scripts/stage-package-inputs.sh`. Tier: operation.
+The shared original-tree validator refuses AppleDouble before staging or reusing
+a previously extracted destination. The standalone archive and component payload
+readers also refuse AppleDouble members before extraction. The fixtures exercise
+originals, archive entries, fresh component payloads, and cached destinations.
 
 ## Source context
 
@@ -17,5 +20,3 @@ Binding: Finding:  package-inputs-clean: refuse rather than strip AppleDouble in
 > - **AppleDouble files are refused, never stripped.** `stage_standalone.sh` fails on a `._*` file in the
 >   tree or a staged app, `check-standalone-archive.sh` on a `._*` entry, and `fetch_product_pkg.sh` on a
 >   pkg whose Payload holds one, each naming the first.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

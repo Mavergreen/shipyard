@@ -48,11 +48,9 @@ done
 SELF="$(cd "$(dirname "$0")" && pwd)"
 sh "$SELF/validate-package-inputs.sh" "$ROOT" || exit $?
 
-nw="$(cd "$ROOT" && find . ! -name . ! -type l \( -perm -020 -o -perm -002 \) -print -exec chmod go-w {} + | wc -l | tr -d ' ')"
-chmod 0755 "$ROOT"
+nw="$(sh "$SELF/policy/normalize-payload-modes.sh" "$ROOT")" || exit $?
 echo "build_component_pkg: normalised $nw payload entries to no group or world write, and the root to 0755" >&2
 
-SELF="$(cd "$(dirname "$0")" && pwd)"
 EPOCH="$(sh "$SELF/source-date-epoch.sh")"
 STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")"
 

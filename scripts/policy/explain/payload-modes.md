@@ -1,8 +1,12 @@
 # payload-modes
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at component package write.
 
-Existing or intended home: `scripts/stage-package-inputs.sh`. Tier: operation.
+The component writer checks the completed mode normalization before calling the
+packager. It clears group and world write without following symlinks, preserves
+setuid and setgid bits on members, and verifies the root is 0755. The package
+fixture reads archive modes and checks repeatable bytes. Build equivalence also
+compares modes.
 
 ## Source context
 
@@ -18,5 +22,3 @@ Binding: Finding:  payload-modes: component builder clears group/world write exc
 >   write on every entry but a symlink, keeping setuid and setgid (macfuse ships setuid helpers), and
 >   makes the payload root 0755, so a umask-002 stage (Ubuntu's default) cannot make the installer chmod
 >   `/` group-writable; `build-equivalence.sh` counts a mode difference as `bytes`.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

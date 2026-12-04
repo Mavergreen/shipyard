@@ -138,7 +138,9 @@ build() {
     mkdir -p "$WORK/root/usr/local/mavergreen/w/bin" "$WORK/root/usr/local/mavergreen/w/share"
     printf '#!/bin/sh\n' > "$WORK/root/usr/local/mavergreen/w/bin/w"; chmod +x "$WORK/root/usr/local/mavergreen/w/bin/w"
     printf 'd\n' > "$WORK/root/usr/local/mavergreen/w/share/d"
-    printf 's\n' > "$WORK/root/usr/local/mavergreen/w/bin/s"; chmod 4775 "$WORK/root/usr/local/mavergreen/w/bin/s"
+    printf 's\n' > "$WORK/root/usr/local/mavergreen/w/bin/s"
+    chgrp "$(id -gn)" "$WORK/root/usr/local/mavergreen/w/bin/s"
+    chmod 6775 "$WORK/root/usr/local/mavergreen/w/bin/s"
     ln -s w "$WORK/root/usr/local/mavergreen/w/bin/l" )
   [ $? -eq 0 ] || return 1
   build "$WORK/u.pkg" > /dev/null 2> "$WORK/err"
@@ -148,7 +150,7 @@ build() {
   gzip -dc "$WORK/x/Payload" | cpio -itv 2>/dev/null | awk '$1 !~ /^l/ { print $1, $NF }' | LC_ALL=C sort -k2 > "$WORK/modes"
   printf '%s\n' 'drwxr-xr-x .' 'drwxr-xr-x ./usr' 'drwxr-xr-x ./usr/local' 'drwxr-xr-x ./usr/local/mavergreen' \
     'drwxr-xr-x ./usr/local/mavergreen/w' 'drwxr-xr-x ./usr/local/mavergreen/w/bin' \
-    '-rwsr-xr-x ./usr/local/mavergreen/w/bin/s' '-rwxr-xr-x ./usr/local/mavergreen/w/bin/w' \
+    '-rwsr-sr-x ./usr/local/mavergreen/w/bin/s' '-rwxr-xr-x ./usr/local/mavergreen/w/bin/w' \
     'drwxr-xr-x ./usr/local/mavergreen/w/share' '-rw-r--r-- ./usr/local/mavergreen/w/share/d' > "$WORK/want"
   diff "$WORK/want" "$WORK/modes"
   build "$WORK/v.pkg" > /dev/null 2> "$WORK/err"
@@ -156,12 +158,29 @@ build() {
   cmp "$WORK/u.pkg" "$WORK/v.pkg"
 }
 
+@test "build_component_pkg: refuses to write output when payload chmod fails" {
+  chmod 0777 "$APP/Contents/MacOS/Fake"
+  mkdir "$WORK/bin"
+  cat > "$WORK/bin/chmod" <<'SCRIPT'
+#!/bin/sh
+if [ "$1" = go-w ]; then exit 1; fi
+exec /bin/chmod "$@"
+SCRIPT
+  chmod +x "$WORK/bin/chmod"
+  export PATH="$WORK/bin:$PATH"
+  run build "$WORK/unsafe.pkg"
+  [ "$status" -eq 1 ]
+  printf '%s\n' "$output" | grep -F 'payload-modes: cannot normalize payload members'
+  [ ! -e "$WORK/unsafe.pkg" ]
+}
+
 @test "build_component_pkg: the payload root entry is 0755 whatever the staged root's mode" {
-  for m in 775 700; do
+  for m in 775 700 3775; do
     chmod "$m" "$WORK/root"
     build "$WORK/r$m.pkg" >/dev/null 2>&1
     rm -rf "$WORK/x"; "$STEVEDORE" expand "$WORK/r$m.pkg" "$WORK/x"
     [ "$(gzip -dc "$WORK/x/Payload" | cpio -itv 2>/dev/null | awk '$NF == "." { print $1 }')" = drwxr-xr-x ]
   done
   cmp "$WORK/r775.pkg" "$WORK/r700.pkg"
+  cmp "$WORK/r775.pkg" "$WORK/r3775.pkg"
 }

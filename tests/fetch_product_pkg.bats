@@ -73,6 +73,18 @@ DIST
   [ "$(cat "$DEST/marker")" = kept ]
 }
 
+@test "a stamped destination containing AppleDouble is refused and preserved" {
+  serve widget-1.0.pkg
+  run sh "$HELPER" widget 1.0 "$DEST"
+  [ "$status" -eq 0 ]
+  printf contaminant > "$DEST/lib/._libwidget.a"
+  run sh "$HELPER" widget 1.0 "$DEST"
+  [ "$status" -eq 1 ]
+  printf '%s\n' "$output" | grep -F "$DEST/lib/._libwidget.a"
+  [ "$(cat "$DEST/lib/._libwidget.a")" = contaminant ]
+  [ ! -e "$DEST.lock" ]
+}
+
 @test "a tree with no record of its pkg, or another release's, is replaced afresh" {
   serve widget-1.0.pkg
   mkdir -p "$DEST"; echo stray > "$DEST/stray"
