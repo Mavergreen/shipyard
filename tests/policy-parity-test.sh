@@ -36,6 +36,7 @@ clean	renovate-path	not-applicable
 clean	renovate-shared-preset	not-applicable
 clean	retired-lines-dir	pass
 clean	scaffold-drift	not-applicable
+clean	shell-helper-names	not-applicable
 clean	user-presets-private	not-applicable
 clean	vendored-tree-immutable	not-applicable
 clean	version-output-ignored	pass
@@ -56,6 +57,7 @@ tracked-version	renovate-path	not-applicable
 tracked-version	renovate-shared-preset	not-applicable
 tracked-version	retired-lines-dir	pass
 tracked-version	scaffold-drift	not-applicable
+tracked-version	shell-helper-names	not-applicable
 tracked-version	user-presets-private	not-applicable
 tracked-version	vendored-tree-immutable	not-applicable
 tracked-version	version-output-ignored	pass
@@ -76,6 +78,7 @@ tracked-work	renovate-path	not-applicable
 tracked-work	renovate-shared-preset	not-applicable
 tracked-work	retired-lines-dir	pass
 tracked-work	scaffold-drift	not-applicable
+tracked-work	shell-helper-names	not-applicable
 tracked-work	user-presets-private	not-applicable
 tracked-work	vendored-tree-immutable	not-applicable
 tracked-work	version-output-ignored	pass
