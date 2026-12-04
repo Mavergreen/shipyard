@@ -48,6 +48,7 @@ jobs:
         with:
           ref: main           # main is where state is DECLARED; a branch is only a proposal
           fetch-depth: 0      # version.sh reads tags
+          persist-credentials: false
 
       - uses: Mavergreen/shipyard/.github/actions/install@v1
 

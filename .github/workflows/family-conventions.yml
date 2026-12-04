@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Check out shipyard (for the gate script)
         uses: actions/checkout@v7
@@ -23,6 +25,7 @@ jobs:
           repository: Mavergreen/shipyard
           ref: ${{ inputs.shipyard-ref }}
           path: .shipyard
+          persist-credentials: false
 
       - name: Family conventions gate
         run: sh .shipyard/scripts/check-family-conventions.sh

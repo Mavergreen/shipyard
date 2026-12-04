@@ -5,7 +5,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: >-
@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Versioning" -- a push that ships nothing does not publish.
       - name: Derive and check the version
         id: tag
@@ -47,6 +48,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # spec: scripts/sdk-pins.sh -- keyed on the pins, so a pin change refetches; the arm64 SDK is ~600 MB.
       - uses: actions/cache@v6

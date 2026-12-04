@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (release-version.sh refuses a shallow clone)
+          persist-credentials: false
 
       # spec: scripts/sdk-pins.sh -- keyed on the pins, so a pin change refetches; the arm64 SDK is ~600 MB.
       - uses: actions/cache@v6
@@ -133,6 +134,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: ./.github/actions/required-gate
         with:
           needs: ${{ toJSON(needs) }}

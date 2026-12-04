@@ -4,7 +4,7 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-case "${1:-}" in workflow-duplicate-keys|release-concurrency|no-tag-trigger);;*)exit 2;;esac
+case "${1:-}" in workflow-duplicate-keys|release-concurrency|no-tag-trigger|checkout-credentials-scoped);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=;kind=
 while [ $# -gt 0 ];do
@@ -19,7 +19,14 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/workflow-syntax.XXXXXX");trap 'rm -rf "$w"' EXIT
 : > "$w/results"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode;}
 result() { printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$2" "$(field "$3")" "$(field "$4")" >> "$w/results";}
-awk -F '\t' -v id="$id" '$1=="subject" && $2~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/ && (id!="release-concurrency" || $2~/^[.]github\/workflows\/release[.]ya?ml$/) {print $2 "\t" $3}' "$snapshot" > "$w/subjects"
+awk -F '\t' -v id="$id" '
+ $1=="subject" {
+  workflow=($2~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/)
+  composite=($2~/^[.]github\/actions\/.+\/action[.]ya?ml$/)
+  if((workflow && (id!="release-concurrency" || $2~/^[.]github\/workflows\/release[.]ya?ml$/)) ||
+     (id=="checkout-credentials-scoped" && composite))print $2 "\t" $3
+ }
+' "$snapshot" > "$w/subjects"
 n=0;tab=$(printf '\t')
 while IFS="$tab" read -r path type;do
  n=$((n+1))
@@ -32,6 +39,21 @@ while IFS="$tab" read -r path type;do
  if sh "$SELF/workflow/model.sh" read "$w/source" --out "$w/model" > "$w/out" 2> "$w/error" && sh "$SELF/structured/bind-source.sh" "$w/model" "$w/source" yaml 2>> "$w/error";then
   if [ "$id" = workflow-duplicate-keys ];then
    result pass "$path" 'strict native YAML parse rejects duplicate keys' '-'
+  elif [ "$id" = checkout-credentials-scoped ];then
+   if awk -f "$SELF/workflow/checkout-credentials.awk" "$w/model" > "$w/credentials" &&
+      awk -F '\t' 'NF!=3 || $1!~/^(pass|fail|blocked|not-applicable)$/ || $2!~/^[0-9]+$/ || $3=="" {bad=1} END{exit bad || !NR}' "$w/credentials";then
+    while IFS="$tab" read -r verdict line why;do
+     if [ "$line" = 0 ];then subject=$path;else subject=$path:$line;fi
+     case "$verdict" in
+      pass|not-applicable)remedy=-;;
+      fail)remedy='set with.persist-credentials to false; supply write credentials to the explicit operation';;
+      blocked)remedy='declare a supported literal checkout action and credential input';;
+     esac
+     result "$verdict" "$subject" "$why" "$remedy"
+    done < "$w/credentials"
+   else
+    result blocked "$path" 'native checkout-credential inspection did not complete' 'restore the complete credential predicate'
+   fi
   elif [ "$id" = no-tag-trigger ];then
    tag_rc=0
    awk -f "$SELF/workflow/no-tag-trigger.awk" "$w/model" > "$w/tag-result" 2> "$w/error" || tag_rc=$?

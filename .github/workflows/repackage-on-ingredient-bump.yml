@@ -33,7 +33,7 @@ jobs:
       actions: write
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
 
       - name: Install mavericks-shipyard (for scripts/repackage-decision.sh)
         uses: Mavergreen/shipyard/.github/actions/install@v1
