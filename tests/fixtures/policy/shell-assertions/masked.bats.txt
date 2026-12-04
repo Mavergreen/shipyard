@@ -1,0 +1,4 @@
+@test "masked status" {
+ [[ a = b ]]  # This comment's || false text is inert.
+ :; ! true; :
+}
