@@ -1,6 +1,6 @@
 # base-no-downgrade
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the generated base postinstall. The portable fixture runs the generated script on disposable target volumes, verifies numeric version ordering, and exercises a failed write followed by a successful retry.
 
 Existing or intended home: `scripts/build-base-component.sh`. Tier: runtime.
 
