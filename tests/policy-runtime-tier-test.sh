@@ -7,6 +7,7 @@ here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/release_fixture.sh"
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-runtime-tier.XXXXXX");trap 'rm -rf "$w"' EXIT
 release_fixture "$w"
+git -C "$r" remote add origin https://github.com/Mavergreen/widget.git
 printf 'program\tprogram\twidget-{version}\tx86_64\n' > "$r/release-artifacts.tsv"
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="package" {$3="false"} {print}' "$w/context" > "$w/no-package"
 mkdir "$w/dist" "$r/tests" "$w/fake"

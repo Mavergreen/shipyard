@@ -7,6 +7,7 @@ here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/release_fixture.sh"
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-distribution-tier.XXXXXX");trap 'rm -rf "$w"' EXIT
 release_fixture "$w"
+git -C "$r" remote add origin https://github.com/Mavergreen/widget.git
 printf 'program\tprogram\twidget-{version}\tx86_64\n' > "$r/release-artifacts.tsv"
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="package" {$3="false"} {print}' "$w/context" > "$w/no-package"
 mkdir "$w/dist"
@@ -30,6 +31,10 @@ run() {
 check_result() {
  awk -F '\t' -v id="$1" -v status="$2" '$1=="result" && $2==id && $3==status {found=1} END{exit !found}' "$w/out" || fail "missing $1 $2"
 }
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="repository" {$3="Mavergreen/another-product"} {print}' "$w/no-package" > "$w/wrong-origin"
+run 2 --dist "$w/dist" --release-context "$w/wrong-origin"
+check_result artifact-coherent blocked
+grep -q 'GitHub origin does not match the planned repository' "$w/error" || fail 'context repository was not checked against the checkout origin'
 compile "$w/main.c"
 run 0 --dist "$w/dist" --release-context "$w/no-package"
 check_result ingredients-present pass
