@@ -1,6 +1,8 @@
 # notes-order
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer writes the title, historical content where applicable, update prerequisites, changes, patch and ingredient sections, then the applicable footer paragraphs.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 

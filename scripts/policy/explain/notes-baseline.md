@@ -1,6 +1,8 @@
 # notes-baseline
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer chooses the previous tag for the declared release line and compares it using the shared version library. Missing tag evidence blocks generation when the release implies a baseline.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 

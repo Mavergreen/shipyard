@@ -9,6 +9,13 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 S="$here/../scripts/release-notes.sh"
+# spec: scripts/policy/registry.tsv -- the documented release-note clauses have a public operation and fixture evidence.
+list=$(sh "$here/../scripts/policy-check.sh" --list)
+for id in notes-baseline notes-fail-closed notes-footer-spacing notes-layout notes-legacy-regeneration notes-no-duplicate-title notes-order notes-output-root notes-patch-inventory notes-release-reason notes-sentence;do
+ printf '%s\n' "$list" | awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {n++} END{exit n!=1}' ||
+  { echo "FAIL: release-note coverage missing $id";exit 1; }
+done
+
 work="$(mktemp -d "${TMPDIR:-/tmp}/release-notes.XXXXXX")"; trap 'rm -rf "$work"' EXIT
 
 mkrepo() {  # a product repo fixture: a git repo with a hook, a pin, and a repackage caller naming that pin. $1 = dir
@@ -53,6 +60,17 @@ gen() {  # $1 = repo, $2 = tag/version, rest = extra args
       sh "$S" --tag "$v" --version "$v" \
       --product OpenSSH --min-os 10.9.5 --out "$r/OUT.md" "$@" )
 }
+
+# spec: scripts/release-notes.sh -- a relative output from a subdirectory is rooted at the selected product.
+r="$work/output-root";mkrepo "$r"
+mkdir -p "$r/elsewhere"
+(
+ cd "$r/elsewhere"
+ MAVERICKS_ROOT="$r" GITHUB_REPOSITORY=Mavergreen/openssh sh "$S" \
+  --tag 9.9p2-mavericks.1 --version 9.9p2-mavericks.1 --product OpenSSH --out 'fixture output/notes.md'
+) > "$work/output-root.stdout"
+[ -s "$r/fixture output/notes.md" ] && [ ! -e "$r/elsewhere/fixture output/notes.md" ] ||
+ { echo 'FAIL: relative release notes output escaped the product-root selection';exit 1; }
 
 # spec: scripts/release-notes.sh -- a new upstream must name the upstream, link its notes, and
 #       say what it replaced.
@@ -139,6 +157,13 @@ grep -q '^Some prose\.$' "$r/OUT.md" && grep -q '^More\.$' "$r/OUT.md" \
 hp legacy-minted-unmarked minted 'Some prose.\n'
 [ "$rc" -eq 0 ] || { echo "FAIL legacy-minted-unmarked: #123 needs no mark"; cat "$r/ERR"; exit 1; }
 grep -q '^Some prose\.$' "$r/OUT.md" || { echo "FAIL legacy-minted-unmarked: prose included"; exit 1; }
+hp duplicate-title minted '## OpenSSH 9.9p2 for Mavericks (9.9p2-mavericks.1)\n\nHistorical prose.\n'
+[ "$rc" -ne 0 ] && [ ! -e "$r/OUT.md" ] &&
+ grep -q 'duplicate release title' "$r/ERR" || {
+  echo 'FAIL: minted prose duplicated the generated title'
+  cat "$r/ERR"
+  exit 1
+}
 hp legacy-verbatim minted 'Hand-written paragraph.\n\n- a bullet a human wrote\n'
 [ "$rc" -eq 0 ] || { echo "FAIL legacy-verbatim: ships"; cat "$r/ERR"; exit 1; }
 grep -q 'Hand-written paragraph.' "$r/OUT.md" || { echo "FAIL legacy-verbatim: not included"; exit 1; }

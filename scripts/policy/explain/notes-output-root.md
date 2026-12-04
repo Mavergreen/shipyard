@@ -1,6 +1,8 @@
 # notes-output-root
 
-State: planned; no executable enforcement is claimed.
+State: implemented in the shared release notes operation.
+
+The registered renderer resolves relative output paths from the product root. An absolute path remains available when a caller needs another destination.
 
 Contract: Relative release-notes --out paths resolve from repository root; callers operating elsewhere use an absolute or explicitly rooted path.
 

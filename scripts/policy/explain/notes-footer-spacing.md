@@ -1,6 +1,8 @@
 # notes-footer-spacing
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer emits a footer separator when footer content exists. Each footer line is its own paragraph. The state marker writer uses the same paragraph boundary before the notes are packaged.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 

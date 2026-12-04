@@ -1,6 +1,8 @@
 # notes-layout
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer validates the selected notes tree and its version folders, then checks the generated body for the exact version title, substantive change section and nonempty subsections. Registered product nests select their own notes.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 

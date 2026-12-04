@@ -1,6 +1,8 @@
 # notes-sentence
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer uses the shared release-sentence validator for changes, rebuild advice and notices. It validates minimum versions for registered dependencies. Historical regeneration preserves earlier prose and the release version gate checks sentences for new publishing runs.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 

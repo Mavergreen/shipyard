@@ -1,6 +1,8 @@
 # notes-release-reason
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer derives the release reason from the observed upstream, own-code, patch and pin changes and the selected baseline. It refuses a false first-release claim when the version or known repository history requires an earlier release.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 

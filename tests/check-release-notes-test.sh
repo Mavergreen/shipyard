@@ -51,6 +51,29 @@ no 9.9p2-mavericks.6 "stale version in title" "9.9p2-mavericks.6" <<'EOF'
 - Repackage.
 EOF
 
+no 1.2.3 "title version must not match a prefix of another version" "does not name 1.2.3" <<'EOF'
+## Product 1.2.30
+
+### What changed
+- Repackage.
+EOF
+
+no 1.2.3 "title version must not match a suffix in upstream prose" "does not name 1.2.3" <<'EOF'
+## Product 1.2.3 for Mavericks (1.2.30)
+
+### What changed
+- Repackage.
+EOF
+
+no 1.2.3 "a duplicated release title is refused" "duplicate release title" <<'EOF'
+## Product 1.2.3
+
+## Product 1.2.3
+
+### What changed
+- Repackage.
+EOF
+
 # spec: release.yml calls release-notes.sh with --tag "v$v" --version "$v" -- a leading "v" is
 #       not part of the version. shipyard's tag is v1.0.209, but its generated title has no "v"
 #       (the title is built from the bare "$v"). previous-release-tag.sh already strips "v"
