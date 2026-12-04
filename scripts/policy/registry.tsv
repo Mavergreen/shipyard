@@ -64,7 +64,7 @@ contract-wording	decision	declared	-	typed	scoped	contract-wording.md	planned	ch
 contributor-role	remote	declared	-	typed	scoped	contributor-role.md	planned	check	remote	legacy-home=fleet:configure	pending
 conventions-wired	checkout	declared	-	typed	scoped	conventions-wired.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 crash-not-pass	runtime	declared	rules/runtime.sh	typed	none	crash-not-pass.md	implemented	check	runtime	bound-plan-and-test-logs	tests/test-evidence-crash-test.sh
-cut-release-shared	remote	declared	-	typed	scoped	cut-release-shared.md	planned	check	remote	legacy-home=scripts/cut-release.sh	pending
+cut-release-shared	remote	explicit-release-dispatch	rules/cut-release.sh	typed	none	cut-release-shared.md	implemented	cut-release	release-dispatch	selected-workflow;complete-run-queue;GitHub-dispatch-receipt	tests/cut-release.bats
 cxxabi-single	artifact	declared	-	typed	scoped	cxxabi-single.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 darwin-guest	workflow	declared	-	typed	scoped	darwin-guest.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 declared-state	operation	declared-release-state	rules/release-state.sh	typed	none	declared-state.md	implemented	render-state	release-state	regular-declared-inputs;native-renderer	tests/release-state-test.sh
