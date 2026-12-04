@@ -86,7 +86,7 @@ first-readme-reviewed	operation	first-published-release	lifecycle-plan.sh	path	n
 forced-build	workflow	declared	-	typed	scoped	forced-build.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
 github-topics	remote	source-declared-repository	remote.sh	typed	none	github-topics.md	implemented	check	remote	complete-source-and-fresh-Fleet-topics	tests/policy-remote-contract-test.sh
 go-trimpath	artifact	declared	-	typed	scoped	go-trimpath.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
-graph-shared	remote	declared	-	typed	scoped	graph-shared.md	planned	check	remote	legacy-home=scripts/ingredients-settled.sh	pending
+graph-shared	remote	registered-family-repositories	rules/family-graph.sh	typed	none	graph-shared.md	implemented	observe-ingredient-graph	family-graph	validated-registry-and-source-declarations	tests/family-graph.bats
 helper-check-drift	runtime	declared	-	typed	scoped	helper-check-drift.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 helper-list-fields	runtime	declared	-	typed	scoped	helper-list-fields.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 helper-root-safe	runtime	declared	-	typed	scoped	helper-root-safe.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending

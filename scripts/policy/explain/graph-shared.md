@@ -1,8 +1,8 @@
 # graph-shared
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared graph operation.
 
-Existing or intended home: `scripts/ingredients-settled.sh`. Tier: remote.
+`family-graph.sh` reads the validated product registry and the same declared-state parser used by release tooling. It emits the edges, diamonds and cycles deterministically. A skipped repository or unmapped declaration produces the available graph with the explicit incomplete exit and a diagnostic.
 
 ## Source context
 
