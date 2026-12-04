@@ -32,23 +32,38 @@ else:
         bad.append("publish must reach the exact shell decision through env")
     if (f.get("env") or {}).get("GH_TOKEN") != "${{ github.token }}":
         bad.append("find must set GH_TOKEN from github.token")
+    if (f.get("env") or {}).get("FULL_BUILD") != "${{ github.event.inputs.full-build }}":
+        bad.append("manual full-build must reach the reuse policy through env")
     if "REQUIRE_JOBS" not in (f.get("env") or {}):
         bad.append("require-jobs must reach find through env")
     with tempfile.TemporaryDirectory(prefix="same-tree-run-") as temp:
         out = pathlib.Path(temp, "output")
         finder = pathlib.Path(temp, "same-tree-green.sh")
-        finder.write_text("printf '61\n'\n")
+        finder.write_text(
+            "case \"$1\" in find-for-run) "
+            "[ \"$(sh \"$REAL_HELPER\" eligibility \"$2\" \"$3\" \"$4\")\" = reuse-eligible ] && printf '61\n';; "
+            "*) exit 2;; esac\n"
+        )
+        actual_helper = str(pathlib.Path(sys.argv[1]).resolve().parents[3] / "scripts/same-tree-green.sh")
         for publish in ("false", "no", "FALSE", "No", "true", "yes", "", "build", " false"):
             if out.exists():
                 out.unlink()
             env = {
                 **os.environ, "PUBLISH": publish, "SHIPYARD_SCRIPTS": temp,
+                "GITHUB_EVENT_NAME": "push", "FULL_BUILD": "", "REAL_HELPER": actual_helper,
                 "GITHUB_REPOSITORY": "o/r", "GITHUB_OUTPUT": str(out), "REQUIRE_JOBS": "build",
             }
             result = subprocess.run(["sh", "-eu", "-c", f["run"]], env=env, capture_output=True)
             wanted = "reuse=61" if publish in ("false", "no") else "reuse="
             if result.returncode or not out.exists() or out.read_text().strip() != wanted:
                 bad.append("find shell stage allowed the wrong reuse decision for %r" % publish)
+        for event, force in (("schedule", ""), ("workflow_dispatch", "true"), ("workflow_dispatch", "malformed")):
+            if out.exists():
+                out.unlink()
+            env.update(GITHUB_EVENT_NAME=event, FULL_BUILD=force, PUBLISH="no")
+            result = subprocess.run(["sh", "-eu", "-c", f["run"]], env=env, capture_output=True)
+            if result.returncode or not out.exists() or out.read_text().strip() != "reuse=":
+                bad.append("find shell stage reused a build for forced %s/%s" % (event, force))
 ups = [s for s in steps if "actions/upload-artifact@v7" in (s.get("uses") or "")]
 if len(ups) != 1:
     bad.append("expected exactly one upload-artifact@v7 step, got %d" % len(ups))

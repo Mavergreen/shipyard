@@ -83,7 +83,7 @@ feed	artifact	declared	-	typed	scoped	feed.md	planned	check	artifact	legacy-home
 fetch-pinned	checkout	declared	-	typed	scoped	fetch-pinned.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 fetch-verified	operation	declared	-	typed	scoped	fetch-verified.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
 first-readme-reviewed	operation	first-published-release	lifecycle-plan.sh	path	none	first-readme-reviewed.md	implemented	release	lifecycle	authenticated-complete-release-history-and-committed-readme	tests/lifecycle-preflight-test.sh
-forced-build	workflow	declared	-	typed	scoped	forced-build.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
+forced-build	workflow	same-tree-action	workflow/same-tree-force.sh	reuse-decision	none	forced-build.md	implemented	check	workflow	event-and-dispatch-input	tests/same-tree-action-test.sh
 github-topics	remote	source-declared-repository	remote.sh	typed	none	github-topics.md	implemented	check	remote	complete-source-and-fresh-Fleet-topics	tests/policy-remote-contract-test.sh
 go-trimpath	artifact	declared	-	typed	scoped	go-trimpath.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 graph-shared	remote	registered-family-repositories	rules/family-graph.sh	typed	none	graph-shared.md	implemented	observe-ingredient-graph	family-graph	validated-registry-and-source-declarations	tests/family-graph.bats
