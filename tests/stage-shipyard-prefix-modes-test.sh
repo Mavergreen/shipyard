@@ -5,7 +5,8 @@ set -eu
 LC_ALL=C;export LC_ALL
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 w=$(mktemp -d "${TMPDIR:-/tmp}/prefix-modes.XXXXXX");trap 'rm -rf "$w"' EXIT
-mkdir -p "$w/project/scripts" "$w/project/payload" "$w/stage"
+mkdir -p "$w/project/scripts/policy" "$w/project/payload" "$w/stage"
+cp "$here/scripts/policy/normalize-payload-modes.sh" "$w/project/scripts/policy/"
 cp "$here/scripts/stage-shipyard-prefix.sh" "$w/project/scripts/"
 printf 'data\n' > "$w/project/payload/data"
 printf '#!/bin/sh\nexit 0\n' > "$w/project/payload/tool"

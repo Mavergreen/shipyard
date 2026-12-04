@@ -147,7 +147,7 @@ link-ownership	runtime	declared	-	typed	scoped	link-ownership.md	planned	check	r
 linux-build	workflow	declared	-	typed	scoped	linux-build.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 linux-compiler-defaults	operation	declared	-	typed	scoped	linux-compiler-defaults.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
 linux-gate-first	workflow	declared	-	typed	scoped	linux-gate-first.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-linux-install-fallback	operation	declared	-	typed	scoped	linux-install-fallback.md	planned	check	operation	legacy-home=scripts/stage-shipyard-prefix.sh	pending
+linux-install-fallback	operation	linux-shipyard-install-prefix	linux-shipyard-install.sh	typed	none	linux-install-fallback.md	implemented	install-shipyard-prefix	prefix-install	system-prefix-writability-and-explicit-per-user-fallback	tests/linux-shipyard-prefix-test.sh
 linux-package-uninstall-test	runtime	declared	-	typed	scoped	linux-package-uninstall-test.md	planned	check	runtime	legacy-home=scripts/pkg_read.sh	pending
 local-compat-decision	checkout	declared	decisions.sh	typed	none	local-compat-decision.md	implemented	check	decision	source-snapshot;verified-ownership-if-vendored	tests/policy-decisions-test.sh
 macos-blocker	workflow	declared	-	typed	scoped	macos-blocker.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
@@ -204,7 +204,7 @@ org-secret-only	remote	source-declared-repository	remote.sh	typed	none	org-secre
 package-inputs-clean	operation	original-package-inputs	package-inputs.sh	typed	none	package-inputs-clean.md	implemented	validate-package-inputs	package-inputs	complete-original-tree-traversal	tests/package-inputs-test.sh
 package-install-floor	artifact	declared	-	typed	scoped	package-install-floor.md	planned	check	artifact	legacy-home=scripts/set_install_floor.sh	pending
 package-portable	operation	declared	-	typed	scoped	package-portable.md	planned	check	operation	legacy-home=scripts/mavericks_fetch.sh	pending
-package-tree-parity	operation	declared	-	typed	scoped	package-tree-parity.md	planned	check	operation	legacy-home=scripts/stage-shipyard-prefix.sh	pending
+package-tree-parity	operation	shipyard-package-and-linux-prefix	staged-package-prefix.sh	typed	none	package-tree-parity.md	implemented	stage-shipyard-prefix	prefix-stage	shared-staging-and-normalized-file-and-directory-modes	tests/linux-shipyard-prefix-test.sh
 packager-shared	checkout	declared	-	typed	scoped	packager-shared.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 patches-applied-once	operation	prepared-patch-sets	rules/sources.sh	typed	none	patches-applied-once.md	implemented	prepare	operation	ordered-patch-digests-and-receipt	tests/policy-prepared-sources-test.sh
 payload-modes	operation	component-package-payload	normalize-payload-modes.sh	typed	none	payload-modes.md	implemented	normalize-payload-modes	package-write	complete-payload-traversal-and-post-normalization-mode-observation	tests/build_component_pkg.bats

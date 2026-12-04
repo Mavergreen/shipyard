@@ -1,10 +1,11 @@
 # package-tree-parity
 
-State: planned; no executable enforcement is claimed.
+State: implemented at the shared prefix staging and installation boundary.
 
-Contract: The Linux prefix is staged by the package operation from the pinned ref and equals the package prefix apart from the updater.
-
-Intended home: `scripts/stage-shipyard-prefix.sh`.
+Both publication paths use the same staging operation and mode normalizer.
+The fixture extracts the built package and compares paths, bytes, symlinks
+and modes with the Linux-installed prefix. It verifies the documented
+updater-only differences explicitly.
 
 ## Source context
 
@@ -30,5 +31,3 @@ Binding: Prerequisites/failures belong to the shared action; package/tree parity
 >   `sudo -n` or a writable `/usr/local/mavergreen`, the prefix is `~/.local/mavergreen/shipyard`, said
 >   on stderr. Revisit when the cmake product ships a Linux build, or a family Linux build needs a
 >   tool the list lacks (add it there, not to the product).
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -33,7 +33,6 @@ set -- -S "$SRC" -B "$B"
 DESTDIR="$ST" "$CM" --install "$B" --prefix "$P" >&2 || { echo "stage-shipyard-prefix: installing into $ST$P failed" >&2; exit 1; }
 # spec: scripts/build_component_pkg.sh and tests/stage-shipyard-prefix-modes-test.sh --
 #       both installation paths publish the package writer's mode contract, even from a group-writable checkout.
-find "$ST$P" ! -type l \( -perm -020 -o -perm -002 \) -exec chmod go-w {} + \
-  || { echo 'stage-shipyard-prefix: could not normalize published permissions' >&2;exit 1; }
-chmod 0755 "$ST$P" || { echo 'stage-shipyard-prefix: could not set prefix permissions' >&2;exit 1; }
+sh "$SELF/policy/normalize-payload-modes.sh" "$ST$P" > /dev/null ||
+  { echo 'stage-shipyard-prefix: could not normalize published permissions' >&2; exit 1; }
 printf '%s\n' "$ST$P"
