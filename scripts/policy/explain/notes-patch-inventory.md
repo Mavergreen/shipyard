@@ -1,6 +1,8 @@
 # notes-patch-inventory
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer uses the shared patch inventory over the exact baseline comparison. It reports changed patch files and overlays while ignoring release notes and ingredient pins.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 

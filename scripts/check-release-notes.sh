@@ -23,7 +23,7 @@ fail() { echo "check-release-notes: $1" >&2; exit 1; }
 awk '{ l = $0; sub(/\r$/, "", l); sub(/[ \t]+$/, "", l); if (l == "<!-- edited by a human -->") f = 1 } END { exit !f }' "$f" \
   && fail "$f still carries the human-edit mark '<!-- edited by a human -->'; release-notes.sh strips it, so this body was not composed by release-notes.sh"
 
-first="$(sed -n '1p' "$f")"
+first="$(sed -n '1{s/[[:space:]]*$//;p;}' "$f")"
 case "$first" in
   '## '*) ;;
   *) fail "the first line of $f is not a '## ' title: $first" ;;
@@ -36,13 +36,25 @@ esac
 #       version still fails either way. Guarded with [ -n "$bare" ]: a glob alternative built from an
 #       empty string, `*""*`, matches ANY string in every shell tested here, so a degenerate "v"
 #       version would silently turn this whole check into a no-op instead of failing loudly.
-named=false
-case "$first" in *"$ver"*) named=true ;; esac
-bare="${ver#v}"
-if [ "$named" = false ] && [ -n "$bare" ] && [ "$bare" != "$ver" ]; then
-  case "$first" in *"$bare"*) named=true ;; esac
+names_version() {
+  [ -n "$1" ] && [ "$1" != v ] || return 1
+  case "$first" in *" $1"|*" ($1)")return 0;;*)return 1;;esac
+}
+bare=${ver#v}
+if ! names_version "$ver" && ! names_version "$bare";then
+  case "$bare" in
+    [0-9]*)names_version "v$bare" || fail "the title does not name $ver: $first";;
+    *)fail "the title does not name $ver: $first";;
+  esac
 fi
-[ "$named" = true ] || fail "the title does not name $ver: $first"
+
+# spec: tests/check-release-notes-test.sh -- a composed body owns its one title, including when it incorporates historical prose.
+LC_ALL=C awk '
+ {sub(/[[:space:]]*$/, "")}
+ NR==1 {title=$0;next}
+ $0==title {duplicate=1}
+ END{exit duplicate?1:0}
+' "$f" || fail "duplicate release title: $first"
 
 grep -q '^### What changed[[:space:]]*$' "$f" \
   || fail "$f has no '### What changed' section; every release says what changed, even a repackage"

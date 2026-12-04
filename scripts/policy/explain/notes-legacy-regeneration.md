@@ -1,6 +1,8 @@
 # notes-legacy-regeneration
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer accepts old prose for already-minted revisions, preserves its content and strips the retired edit marker. A new release uses the structured per-tag directory.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 

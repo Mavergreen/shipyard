@@ -1,6 +1,8 @@
 # notes-no-duplicate-title
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer supplies the title. The shared body validator refuses a duplicate title in generated or supplied notes, including one added by historical prose.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 

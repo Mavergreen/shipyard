@@ -1,6 +1,8 @@
 # notes-fail-closed
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
+
+The registered renderer validates the generated body before writing it. Missing required upstream notes, unreadable pins, an ambiguous caller, and malformed body contents refuse generation. The shared publisher checks that same body shape before upload.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 
