@@ -27,6 +27,8 @@ check 0 'asset readme 10'
 expect identifier not-applicable
 expect bundle-id not-applicable
 expect launchd-label not-applicable
+expect base not-applicable
+expect repository not-applicable
 
 pkg='pkg widget.pkg 1.2-mavericks.1 10.9.5 dev.mavergreen.widget'
 bundle='bundle widget.pkg Applications/Widget.app dev.mavergreen.widget'
@@ -52,4 +54,21 @@ check 2 'pkg widget.pkg 1.2-mavericks.1 10.9.5 org.upstream.widget' \
  'deviation identifier Unscoped package identity deviation'
 check 2 'pkg widget.pkg 1.2-mavericks.1 10.9.5 org.upstream.widget' \
  'deviation identifier:** Blanket package identity deviation'
+manifest='manifest widget.pkg widget dev.mavergreen.widget widget
+registered widget dev.mavergreen.widget widget
+installs widget.pkg usr/local/mavergreen/widget/mavergreen.plist
+deviation no-standalone:widget Installer integration is the product'
+base='component widget.pkg dev.mavergreen.base'
+component='component widget.pkg dev.mavergreen.widget'
+check 0 "$pkg" "$manifest" "$base" "$component" 'repository another-owner/widget'
+expect base pass
+expect repository pass
+check 1 "$pkg" "$manifest" "$component" "$base" 'repository Mavergreen/different'
+expect base fail
+expect repository fail
+check 0 "$pkg" "$manifest" "$component" "$base" 'repository Mavergreen/different' \
+ 'deviation base:widget.pkg Custom prerequisite component owns the bootstrap' \
+ 'deviation repository:widget.pkg This exact package is mirrored from another release'
+expect base exempt-with-record
+expect repository exempt-with-record
 printf 'PASS: artifact-conformance-identity\n'

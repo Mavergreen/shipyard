@@ -100,7 +100,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -123,7 +123,7 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label)
+    identifier|bundle-id|launchd-label|base|repository)
       printf '%s\t%s\n' "$1" "$2" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
@@ -250,6 +250,11 @@ grep '^component ' "$facts" > "$tmp/components" || true
 : > "$tmp/prod-of"
 for pk in $(sed -n 's/^pkg \([^ ][^ ]*\) .*/\1/p' "$facts" | sort -u); do
   n="$(awk -v p="$pk" '$2 == p' "$tmp/manifests" | wc -l | tr -d ' ')"
+  if [ "$n" -gt 0 ];then
+    first="$(awk -v p="$pk" '$2 == p { print $3; exit }' "$tmp/components")"
+    [ "$first" = dev.mavergreen.base ] \
+      || fail base "$pk installs a product but its first component is '${first:-none}', not dev.mavergreen.base -- its postinstall would run the helper before the base had installed or upgraded it" "$pk"
+  fi
   product_files="$(awk -v p="$pk" '$1 == "installs" && $2 == p && index($3, "usr/local/mavergreen/.base/") != 1' "$facts" | wc -l | tr -d ' ')"
   if [ "$product_files" -gt 0 ] && [ "$n" -ne 1 ]; then
     fail manifest "$pk installs $product_files files but carries $n usr/local/mavergreen/<product>/mavergreen.plist manifests; it must carry exactly one, or nothing can find, update or uninstall what it installed" "$pk"
@@ -266,9 +271,6 @@ EOF
     || fail manifest "$pk's product '$mprod' is not registered to $mid in shipyard's scripts/product-names (registered: ${reg:-none})" "$pk"
   awk -v p="$pk" -v i="$mid" '$2 == p && $3 == i { f = 1 } END { exit !f }' "$tmp/components" \
     || fail manifest "$pk's manifest names identifier $mid, which is not one of its components" "$pk"
-  first="$(awk -v p="$pk" '$2 == p { print $3; exit }' "$tmp/components")"
-  [ "$first" = dev.mavergreen.base ] \
-    || fail base "$pk installs a product but its first component is '${first:-none}', not dev.mavergreen.base -- its postinstall would run the helper before the base had installed or upgraded it" "$pk"
   printf '%s %s\n' "$pk" "$mdir" >> "$tmp/prod-of"
   awk -v p="$pk" -v pr="$mdir" '
     NR == FNR {
@@ -399,11 +401,15 @@ EOF
     [ "$lv" = "$c1" ] || [ "$lv" = "$c12" ] \
       || fail line "$pk is line $ml, but version $expected is line $c1${c12:+ or $c12}" "$pk"
   fi
-  if [ -n "$repository" ]; then
-    [ "${repository#*/}" = "$repo" ] \
-      || fail repository "$pk ships $P, which scripts/product-names assigns to $repo, but this release is built in $repository" "$pk"
-  fi
 done < "$tmp/prod-of"
+if [ -n "$repository" ];then
+  while read -r kind pk product rest;do
+    [ "$kind" = manifest ] || continue
+    repo="$(awk -v product="$product" '$1=="registered" && $2==product {print $4;exit}' "$facts")"
+    [ "${repository#*/}" = "$repo" ] \
+      || fail repository "$pk ships $product, which scripts/product-names assigns to ${repo:-none}, but this release is built in $repository" "$pk"
+  done < "$tmp/manifests"
+fi
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Standalone archive"
 while read -r kind file verdict why; do
@@ -771,25 +777,29 @@ done < "$facts"
 
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
-  LC_ALL=C awk '
-    BEGIN {OFS="\t"; split("identifier bundle-id launchd-label", rules); print "schema","shipyard-policy/v1"}
+  LC_ALL=C awk -v repository="$repository" '
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
       if($1=="launchd") count["launchd-label"]++
+      if($1=="manifest") {
+        if(!manifest_present[$2]++)count["base"]++
+        if(repository!="")count["repository"]++
+      }
       next
     }
     $2=="fail" {failed[$1]++}
     $2=="exempt-with-record" {exempt[$1]++}
     END {
-      for(i=1;i<=3;i++) {
+      for(i=1;i<=rule_count;i++) {
         rule=rules[i]; n=count[rule]+0
         if(failed[rule])print "result",rule,"fail","dist",failed[rule] " identity violation(s) among " n " measured subjects","fix the named conformance findings"
         else if(exempt[rule])print "result",rule,"exempt-with-record","dist",exempt[rule] " documented identity deviation(s) among " n " measured subjects","see conformance findings"
         else if(n)print "result",rule,"pass","dist",n " measured subjects","-"
         else print "result",rule,"not-applicable","dist","no applicable subjects in the measured distribution","-"
       }
-      print "end",3
+      print "end",rule_count
     }
   ' "$facts" "$tmp/identity-findings" > "$tmp/identity-results" || exit 2
   (set -C; cat "$tmp/identity-results" > "$identity_output") || exit 2

@@ -1,8 +1,10 @@
 # base
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the public artifact tier.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+A package with a product manifest lists `dev.mavergreen.base` as the first component in its Distribution. Declare a reasoned exception against the package filename.
+
+`shipyard-check --dist` reports this verdict from fresh package conformance.
 
 ## Source context
 
