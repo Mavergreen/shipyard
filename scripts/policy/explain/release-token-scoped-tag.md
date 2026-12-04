@@ -43,4 +43,4 @@ Binding: Create release tags through the shared publisher using GITHUB_TOKEN rat
 
 > - Reaching for a PAT to create the release tag → `gh release create` mints it under `GITHUB_TOKEN`.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this workflow contract.
