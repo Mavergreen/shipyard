@@ -125,6 +125,37 @@ for scenario in clear vm-shadow pins-shadow signing-shadow denied unknown duplic
  fi
  if grep -q UNEXPECTED_SECRET "$w/out";then fail 'unrelated secret metadata escaped into report';fi
 done
+# spec: scripts/required-checks.sh -- only a real settled caller selects the branch metadata requirement.
+if grep -q '^desired[[:space:]]settled-required[[:space:]]' "$w/desired";then fail 'settled audit became unconditional';fi
+printf 'on: push\njobs:\n  settled:\n    uses: Mavergreen/shipyard/.github/workflows/ingredients-settled.yml@v1\n' > "$r/.github/workflows/ingredients-settled.yml"
+git -C "$r" add .github/workflows/ingredients-settled.yml
+git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'adopt settled caller'
+sh "$scripts/policy/remote.sh" export --root "$r" --repo Mavergreen/demo --revision HEAD > "$w/settled-desired"
+if ! awk -F '\t' '$1=="desired" && $2=="settled-required" && $4=="github-required-checks" && $5=="ingredients-settled" {n++} END{exit n!=1}' "$w/settled-desired";then
+ fail 'adopted settled caller omitted its branch metadata requirement'
+fi
+for scenario in classic ruleset unrelated absent denied malformed;do
+ rc=0;want=0;verdict=pass;status=observed
+ classic='"strict":false,"contexts":[],"checks":[]';rules='[]'
+ case "$scenario" in
+  classic)classic='"strict":false,"contexts":["ingredients-settled"],"checks":[]';;
+  ruleset)rules='[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"ingredients-settled","integration_id":7}]}}]';;
+  unrelated)rules='[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"future ingredients-settled","integration_id":7}]}}]';want=1;verdict=fail;;
+  absent)want=1;verdict=fail;;
+  denied)status=denied;want=2;verdict=blocked;;
+  malformed)classic='"strict":false,"contexts":["ingredients-settled"]';want=2;verdict=blocked;;
+ esac
+ value=$(printf '{"schema":"github-required-check-metadata/v1","repository_id":123,"branch":"main","legacy":{%s},"rules":%s}' "$classic" "$rules")
+ [ "$status" = observed ] || value=
+ {
+  awk -F '\t' 'BEGIN{OFS="\t"} $1=="schema" {print} $1=="identity" {if($2=="kind")$3="observations";print} $1=="desired" && $2=="settled-required" {print}' "$w/settled-desired"
+  printf 'observation\tsettled-required\tMavergreen/demo\toperator\t%s\t%s\trequired-check-metadata:Mavergreen/demo/main\t2026-12-04T00:00:00Z\nend\t7\n' "$status" "$value"
+ } > "$w/input"
+ sh "$scripts/policy/remote.sh" evaluate < "$w/input" > "$w/out" 2> "$w/error" || rc=$?
+ [ "$rc" = "$want" ] || { cat "$w/error" "$w/out";fail "$scenario settled status returned $rc expected $want"; }
+ awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="settled-required" && $3==verdict {ok=1} $1=="intent" {bad=1} END{exit !(ok && !bad)}' "$w/out" ||
+  fail "$scenario settled status omitted a read-only verdict"
+done
 sh "$scripts/policy-check.sh" --list > "$w/list"
 if ! awk -F '\t' '$1=="automerge-enabled" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage still hides the remote implementation';fi
 if ! awk -F '\t' '$1=="repo-public" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list repository visibility';fi
@@ -132,5 +163,6 @@ for id in $topic_rules;do
  if ! awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail "public coverage does not list $id";fi
 done
 if ! awk -F '\t' '$1=="org-secret-only" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list organization secret shadowing';fi
+if ! awk -F '\t' '$1=="settled-required" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list settled status';fi
 [ "$bad" = 0 ] || exit 1
 printf 'PASS: policy-remote-contract\n'
