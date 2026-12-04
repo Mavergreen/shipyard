@@ -23,16 +23,16 @@ declare_in() {
 }
 
 @test "edges are consumer -> ingredient, sorted, one per pair" {
-  reg app lib base
-  declare_in app lib base
-  declare_in lib base
-  declare_in base
+  reg app lib bottom
+  declare_in app lib bottom
+  declare_in lib bottom
+  declare_in bottom
   run --separate-stderr sh "$GRAPH" --from-dir "$W/fam"
   [ "$status" -eq 0 ]
-  [ "$output" = "app -> base
+  [ "$output" = "app -> bottom
 app -> lib
-lib -> base
-DIAMOND app: base via lib" ]
+lib -> bottom
+DIAMOND app: bottom via lib" ]
 }
 
 @test "a diamond names the shared ingredient and the one it comes through" {
@@ -61,15 +61,15 @@ DIAMOND app: base via lib" ]
 }
 
 @test "a fixture family with a diamond and a cycle prints both" {
-  reg app lib base x y
-  declare_in app lib base
-  declare_in lib base
-  declare_in base
+  reg app lib bottom x y
+  declare_in app lib bottom
+  declare_in lib bottom
+  declare_in bottom
   declare_in x y
   declare_in y x
   run --separate-stderr perl -e 'alarm 20; exec @ARGV' sh "$GRAPH" --from-dir "$W/fam"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"DIAMOND app: base via lib"* ]] || false
+  [[ "$output" == *"DIAMOND app: bottom via lib"* ]] || false
   [[ "$output" == *"CYCLE x -> y -> x"* ]] || false
 }
 
@@ -144,4 +144,20 @@ DIAMOND app: base via lib" ]
   [ "$status" -eq 2 ]
   run --separate-stderr sh "$GRAPH" --from-dir "$W/nope"
   [ "$status" -eq 2 ]
+}
+
+@test "malformed registry prevents a complete graph" {
+  reg app lib
+  declare_in app lib
+  declare_in lib
+  printf 'lib dev.mavergreen.duplicate other\n' >> "$MAVERGREEN_PRODUCT_NAMES"
+  run --separate-stderr sh "$GRAPH" --from-dir "$W/fam"
+  [ "$status" -eq 1 ]
+  [ -z "$output" ]
+  [[ "$stderr" == *"duplicate short name: lib"* ]] || false
+}
+
+@test "graph-shared is registered at the graph operation" {
+  sh "$BATS_TEST_DIRNAME/../scripts/policy-check.sh" --list |
+    awk -F '\t' '$1=="graph-shared" && $2=="implemented" {n++} END{exit n!=1}'
 }

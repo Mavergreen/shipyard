@@ -5,6 +5,7 @@
 #        product-name.sh provisioner <short-name>
 #        product-name.sh check
 #        product-name.sh observe (complete registry-row measurements; no provisioner/history proof)
+#        product-name.sh graph-products (validated short-name and repository pairs, separated by tabs)
 #        Reads the family's registry (scripts/product-names, or $MAVERGREEN_PRODUCT_NAMES), one line per
 #        product: <short name> <pkg identifier> <repo>. Every updater identity and feed URL the family
 #        uses is derived here from those three, and nowhere else.
@@ -27,7 +28,7 @@ prov_entries() {
 }
 entries() { sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$REG"; }
 usage() {
-  echo "usage: product-name.sh identifier|repo|updater-bundle-id|agent-label|updater-app|feed <short-name> | shorts <repo> | provisioner <short-name> | check | observe" >&2
+  echo "usage: product-name.sh identifier|repo|updater-bundle-id|agent-label|updater-app|feed <short-name> | shorts <repo> | provisioner <short-name> | check | observe | graph-products" >&2
   exit 2
 }
 safe_name() {
@@ -73,8 +74,8 @@ case "${1:-}" in
     _s="$(entries | awk -v r="$2" '$3 == r && $2 != "dev.mavergreen.base" && $1 ~ /^[a-z0-9][a-z0-9-]*$/ && $1 !~ /^(var|bin|sbin|share|mavergreen|system-replace|base)$/ { print $1 }')"
     [ -n "$_s" ] || exit 1
     printf '%s\n' "$_s" ;;
-  check|observe)
-    [ "$1" != observe ] || [ $# = 1 ] || usage
+  check|observe|graph-products)
+    [ "$1" = check ] || [ $# = 1 ] || usage
     RET="${MAVERGREEN_RETIRING_CROSS_NAMES:-}"
     if [ -z "$RET" ]; then
       _here="$(cd "$(dirname "$0")" && pwd)" || { echo "product-name.sh: cannot find its own directory" >&2; exit 2; }
@@ -86,13 +87,20 @@ case "${1:-}" in
     _ret="$(printf '%s\n' "$_ret" | tr '\n' ' ')" || exit 2
     validator="$(cd "$(dirname "$0")" && pwd)/lib/product-registry.awk"
     [ -f "$validator" ] && [ ! -L "$validator" ] || { echo 'product-name.sh: registry validator is unavailable' >&2;exit 2; }
-    if [ "$1" = observe ];then
+    if [ "$1" != check ];then
       _work=$(mktemp -d "${TMPDIR:-/tmp}/product-registry.XXXXXX")
       trap 'rm -rf "$_work"' EXIT
       entries > "$_work/rows" || exit 2
       LC_ALL=C tr -d '\000' < "$_work/rows" > "$_work/filtered" || exit 2
       cmp -s "$_work/rows" "$_work/filtered" || exit 2
-      awk -v ret=" $_ret" -v observe=1 -f "$validator" "$_work/rows"
+      if [ "$1" = observe ];then
+        awk -v ret=" $_ret" -v observe=1 -f "$validator" "$_work/rows"
+        exit "$?"
+      fi
+      # spec: tests/family-graph.bats -- graph mapping uses the same validated registry bytes, including uniqueness.
+      [ -s "$_work/rows" ] || { echo 'product-name.sh: registry contains no products' >&2;exit 2; }
+      awk -v ret=" $_ret" -f "$validator" "$_work/rows" || exit 1
+      awk '{print $1 "\t" $3}' "$_work/rows"
       exit "$?"
     fi
     entries | awk -v ret=" $_ret" -f "$validator" || exit 1
