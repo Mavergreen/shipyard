@@ -1,6 +1,8 @@
 # action-version-known
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the action version resolution boundary.
+
+The install action resolves a full `vX.Y.Z` ref directly and resolves a moving line tag against the remote's immutable version tags at the same commit. Annotated and lightweight tags are supported. A missing or ambiguous release produces an explicit resolution failure.
 
 Existing or intended home: `scripts/resolve-action-version.sh`. Tier: operation.
 
