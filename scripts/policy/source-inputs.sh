@@ -6,6 +6,7 @@ SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 mode=${1:-}; [ $# -gt 0 ] && shift
 case "$mode" in
   pin) [ $# = 2 ] || exit 2 ;;
+  pin-split) [ $# = 4 ] || exit 2 ;;
   plan) [ $# = 3 ] || exit 2 ;;
   validate-manifest) [ $# = 1 ] || exit 2 ;;
   *) exit 2 ;;
@@ -61,6 +62,28 @@ pin)
       printf "%s\t%s\t%s\t%s\n",repo,(value["REF"]=="" ? "-" : value["REF"]),d,(sha=="" ? "-" : sha)
     }' "$1"
   ;;
+pin-split)
+  # spec: tests/policy-source-split-pins-test.sh -- replace a literal token in the path and archive root with the frozen version.
+  i=0
+  for input in "$1" "$2"; do
+    [ -f "$input" ] && [ -r "$input" ] || exit 2
+    LC_ALL=C tr -d '\000' < "$input" > "$scratch/split.$i" || exit 2
+    cmp -s "$input" "$scratch/split.$i" || exit 2
+    i=$((i+1))
+  done
+  LC_ALL=C SHIPYARD_SPLIT_URL="$3" SHIPYARD_SPLIT_TOP="$4" awk '
+    {sub(/^[[:space:]]+/, "");sub(/[[:space:]]+$/, "");if($0=="")next}
+    FILENAME==ARGV[1] {version=$0;versions++;next}
+    {sha=$0;hashes++}
+    END {
+      url=ENVIRON["SHIPYARD_SPLIT_URL"];top=ENVIRON["SHIPYARD_SPLIT_TOP"]
+      if(versions!=1 || hashes!=1 || version!~/^[0-9]+[.][0-9]+[.][0-9]+$/ || length(sha)!=64 || sha~/[^a-f0-9]/)exit 2
+      if(url!~/^(https:\/\/[^\/@?#{}[:space:]]+\/|file:\/\/\/)/ || url~/[\\[:space:]]/ || top~/[\\[:space:]]/)exit 2
+      if(!gsub(/[{]version[}]/,version,url) || gsub(/[{]version[}]/,version,top)!=1 || url~/[{}]/ || top~/[{}]/)exit 2
+      print "URL=" url "\nVERSION=" version "\nSHA256=" sha "\nTOP=" top
+    }' "$scratch/split.0" "$scratch/split.1" > "$scratch/resolved" || exit 2
+  sh "$SELF/source-inputs.sh" pin "$scratch/resolved" release-archive || exit 2
+  ;;
 plan)
   [ $# = 3 ] || exit 2
   LC_ALL=C awk -F '\t' '
@@ -68,7 +91,7 @@ plan)
     function path(p) {return p!="" && p!="-" && p !~ /^\/|(^|\/)\.\.?($|\/)|\/\//}
     FILENAME==ARGV[1] {
       if($1=="subject") {
-        files[$2]=$3; hashes[$2]=$5
+        files[$2]=$3; hashes[$2]=$5; origin[$2]=$7
         if($2 ~ /(^|\/)components\/[^\/]+\/version$/ || $2 ~ /(^|\/)[^\/]+[.]pin$/ || $2 ~ /(^|\/)pinned[^\/]+$/)pins[$2]=1
         if($2 ~ /[.]patch$/)patches[$2]=1
       }; next
@@ -77,9 +100,19 @@ plan)
     /^#/ || NF==0 {next}
     {
       if($1=="source") {
-        if(NF!=4 || $2 !~ /^[a-z][a-z0-9-]*$/ || $3 !~ /^(github-tarball|git|release-archive)$/ || !path($4) || names[$2]++)issue("invalid source declaration",2)
-        if(files[$4]!="file" || pin_owner[$4]++)issue("missing or repeated pin " $4,1)
-        sources[$2]=1; covered[$4]=1; src[++ns]=$0
+        if($2 !~ /^[a-z][a-z0-9-]*$/ || names[$2]++)issue("invalid source declaration",2)
+        if($3=="release-archive-split") {
+          if(NF!=7 || $4 !~ /^[.A-Za-z0-9_\/-]+$/ || $5 !~ /^[.A-Za-z0-9_\/-]+$/ || !path($4) || !path($5) || $4==$5 || $6=="" || $7=="")issue("invalid split release source declaration",2)
+          for(i=4;i<=5;i++) {
+            if(files[$i]!="file" || origin[$i]!="tracked" || pin_owner[$i]++)issue("missing, untracked or repeated split release pin " $i,1)
+            split_pin[$i]=1;covered[$i]=1
+          }
+        } else {
+          if(NF!=4 || $3 !~ /^(github-tarball|git|release-archive)$/ || !path($4))issue("invalid source declaration",2)
+          if(files[$4]!="file" || pin_owner[$4]++)issue("missing or repeated pin " $4,1)
+          covered[$4]=1
+        }
+        sources[$2]=1; src[++ns]=$0
       } else if($1=="patch-set") {
         if(NF!=3 || !path($3) || dirs[$3]++)issue("invalid or repeated patch set",2)
         patch_source[$3]=$2; sets[++np]=$0
@@ -101,6 +134,7 @@ plan)
         }
         if(!found)issue("empty or unavailable patch set " d,1)
       }
+      for(p in split_pin)if(excluded[p])issue("split release pin also excluded " p,1)
       for(p in pins)if(!covered[p])issue("undeclared pin " p,1)
       for(p in patches)if(!covered[p])issue("undeclared patch " p,1)
       if(code)exit code
@@ -129,7 +163,7 @@ validate-manifest)
         else if($2 ~ /^(source-snapshot-sha256|inputs-sha256|decisions-sha256)$/) {if(!hash($3))bad=1}
         else bad=1
       } else if($1=="source") {
-        if(NF!=5 || $2 !~ /^[a-z][a-z0-9-]*$/ || sources[$2]++ || !hash($3) || $4 !~ /^(github-tarball|git|release-archive)$/ || !hash($5))bad=1
+        if(NF!=5 || $2 !~ /^[a-z][a-z0-9-]*$/ || sources[$2]++ || !hash($3) || $4 !~ /^(github-tarball|git|release-archive|release-archive-split)$/ || !hash($5))bad=1
         source_pin[$2]=$3; source_mode[$2]=$4
       } else if($1=="pin") {
         if(NF!=8 || pins[$2]++ || !hash($4) || length($6)!=40 || $6 ~ /[^a-f0-9]/ || ($7!="-" && !hash($7)))bad=1
@@ -137,6 +171,9 @@ validate-manifest)
       } else if($1=="release-pin") {
         if(NF!=8 || pins[$2]++ || !hash($4) || !hash($7) || $5 !~ /^(https:\/\/|file:\/\/\/)/ || $6 !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/ || $8 !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/)bad=1
         pin_hash[$2]=$4;pin_path[$2]=$3;pin_archive[$2]=$7;pin_kind[$2]="release-archive";if(pin_paths[$3]++)bad=1
+      } else if($1=="release-version-pin") {
+        if(NF!=4 || version_pins[$2]++ || !hash($4) || pin_paths[$3]++)bad=1
+        version_pin_path[$2]=$3
       } else if($1=="patch-set") {
         if(NF!=4 || sets[$3]++ || !hash($4))bad=1
         refs[$2]=1; set_source[$3]=$2; set_digest[$3]=$4
@@ -153,12 +190,15 @@ validate-manifest)
       if(!done || !n || !identities["tree-profile"] || !identities["source-snapshot-sha256"] || !identities["inputs-sha256"] || !identities["decisions-sha256"])bad=1
       total=0; for(s in sources) {
         total++; if(pins[s]!=1 || pin_hash[s]!=source_pin[s] || (pin_path[s] in excluded))bad=1
-        if((source_mode[s]=="release-archive" ? "release-archive" : "commit")!=pin_kind[s])bad=1
-        if(source_mode[s]=="release-archive" && !hash(pin_archive[s]))bad=1
+        release_mode=(source_mode[s]~/^release-archive(-split)?$/)
+        if((release_mode ? "release-archive" : "commit")!=pin_kind[s])bad=1
+        if(release_mode && !hash(pin_archive[s]))bad=1
+        if((source_mode[s]=="release-archive-split")!=(s in version_pins))bad=1
         if(source_mode[s]=="github-tarball" && !hash(pin_archive[s]))bad=1
         if(source_mode[s]=="git" && pin_archive[s]!="-")bad=1
       }
       for(s in pins)if(!(s in sources))bad=1
+      for(s in version_pins)if(!(s in sources) || (version_pin_path[s] in excluded))bad=1
       for(s in refs)if(!(s in sources))bad=1
       for(p in patches) {
         if(units[p]!=1 || unit_hash[p]!=patch_hash[p] || unit_decisions[p]!=identity_value["decisions-sha256"] || (p in excluded))bad=1
@@ -182,7 +222,7 @@ validate-manifest)
     [ "$actual" = "$expected" ] || exit 2
   done < "$scratch/sets"
   ;;
-*) echo 'usage: source-inputs.sh pin FILE MODE | plan SNAPSHOT INPUTS DECISIONS | validate-manifest FILE' >&2; exit 2 ;;
+*) echo 'usage: source-inputs.sh pin FILE MODE | pin-split VERSION SHA256 URL TOP | plan SNAPSHOT INPUTS DECISIONS | validate-manifest FILE' >&2; exit 2 ;;
 esac
 
 finished=1

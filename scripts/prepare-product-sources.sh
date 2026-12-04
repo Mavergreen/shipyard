@@ -58,11 +58,20 @@ rc=0; sh "$SELF/policy/source-inputs.sh" plan "$w/snapshot" "$w/inputs" "$w/deci
 mkdir "$w/pins" "$w/patches" "$w/publish"
 : > "$w/sources"; : > "$w/sets"; : > "$w/patches-records"; : > "$w/excluded"
 decisions_hash="$(hash_file "$w/decisions")"
-while IFS="$tab" read -r tag name verifier pin; do
+while IFS="$tab" read -r tag name verifier pin checksum url top; do
   case "$tag" in
     source)
-      verified_copy "$pin" "$w/pins/$name"
-      sh "$SELF/policy/source-inputs.sh" pin "$w/pins/$name" "$verifier" > "$w/pins/$name.fields" || fail 2 "unsupported or malformed pin: $pin"
+      if [ "$verifier" = release-archive-split ]; then
+        verified_copy "$pin" "$w/pins/$name.version"
+        verified_copy "$checksum" "$w/pins/$name"
+        sh "$SELF/policy/source-inputs.sh" pin-split "$w/pins/$name.version" "$w/pins/$name" "$url" "$top" > "$w/pins/$name.fields" || fail 2 "unsupported or malformed split release pins: $pin, $checksum"
+        version_hash="$(hash_file "$w/pins/$name.version")" || exit 2
+        printf '%s\t%s\n' "$pin" "$version_hash" > "$w/pins/$name.version-info"
+        pin=$checksum
+      else
+        verified_copy "$pin" "$w/pins/$name"
+        sh "$SELF/policy/source-inputs.sh" pin "$w/pins/$name" "$verifier" > "$w/pins/$name.fields" || fail 2 "unsupported or malformed pin: $pin"
+      fi
       printf '%s\t%s\t%s\n' "$name" "$verifier" "$pin" >> "$w/sources"
       mkdir "$w/patches/$name"; printf '0\n' > "$w/patches/$name.count" ;;
     patch-set)
@@ -86,7 +95,7 @@ encode() { printf '%s' "$1" | sh "$SELF/policy/format.sh" encode; }
 while IFS="$tab" read -r name verifier pin; do
   IFS="$tab" read -r repo ref commit archive_hash < "$w/pins/$name.fields" || exit 2
   case "$verifier" in
-    release-archive) sh "$SELF/fetch_pinned_source.sh" --release-archive "$repo" "$ref" "$archive_hash" "$commit" "$w/publish/$name" > "$w/fetch-log" || fail 1 "verified release archive failed: $name" ;;
+    release-archive|release-archive-split) sh "$SELF/fetch_pinned_source.sh" --release-archive "$repo" "$ref" "$archive_hash" "$commit" "$w/publish/$name" > "$w/fetch-log" || fail 1 "verified release archive failed: $name" ;;
     github-tarball) sh "$SELF/fetch_pinned_source.sh" "$repo" "$commit" "$archive_hash" "$w/publish/$name" > "$w/fetch-log" || fail 1 "verified fetch failed: $name" ;;
     git)
       sh "$SELF/clone_pinned.sh" "$repo" "$ref" "$commit" "$w/publish/$name" > "$w/fetch-log" || fail 1 "verified clone failed: $name"
@@ -100,11 +109,15 @@ while IFS="$tab" read -r name verifier pin; do
   tree_hash="$(sh "$SELF/policy/tree-digest.sh" "$w/publish/$name")" || exit 2
   pin_hash="$(hash_file "$w/pins/$name")"
   printf 'source\t%s\t%s\t%s\t%s\n' "$name" "$pin_hash" "$verifier" "$tree_hash" >> "$w/manifest"
-  if [ "$verifier" = release-archive ];then
-    printf 'release-pin\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$pin" "$pin_hash" "$(encode "$repo")" "$ref" "$archive_hash" "$commit" >> "$w/manifest"
-  else
-    printf 'pin\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$pin" "$pin_hash" "$(encode "$repo")" "$commit" "$archive_hash" "$(encode "$ref")" >> "$w/manifest"
-  fi
+  case "$verifier" in
+    release-archive|release-archive-split)
+      printf 'release-pin\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$pin" "$pin_hash" "$(encode "$repo")" "$ref" "$archive_hash" "$commit" >> "$w/manifest"
+      if [ "$verifier" = release-archive-split ];then
+        IFS="$tab" read -r version_path version_hash < "$w/pins/$name.version-info" || exit 2
+        printf 'release-version-pin\t%s\t%s\t%s\n' "$name" "$version_path" "$version_hash" >> "$w/manifest"
+      fi ;;
+    *) printf 'pin\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$pin" "$pin_hash" "$(encode "$repo")" "$commit" "$archive_hash" "$(encode "$ref")" >> "$w/manifest" ;;
+  esac
 done < "$w/sources"
 cat "$w/sets" "$w/patches-records" "$w/excluded" >> "$w/manifest"
 awk -F '\t' -v d="$decisions_hash" '{print "compat-unit\t" $3 "\t" $4 "\t" d}' "$w/patches-records" >> "$w/manifest"
