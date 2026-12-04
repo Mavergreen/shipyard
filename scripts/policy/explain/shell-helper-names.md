@@ -1,10 +1,19 @@
 # shell-helper-names
 
-State: planned; no executable enforcement is claimed.
+State: implemented for tracked authored shell programs in the checkout tier.
 
 Contract: Public shared shell helpers use shipyard_* names, never the removed mav_* aliases.
 
-Intended home: `scripts/check-shell-portability.sh`.
+Runner: `scripts/policy/rules/helper-names.sh`.
+
+The shared command-position lexer checks tracked shell scripts and reports
+calls and definitions of the removed shared aliases. See `lexer-supported`
+for the lexer’s supported syntax. Dynamic command names and workflow run
+blocks require their own workflow analysis. An unrelated product symbol
+with the same prefix is allowed.
+
+Evidence: `tests/policy-shell-helper-names-test.sh` exercises the public report
+with current calls, old calls, old definitions, comments and quoted examples.
 
 ## Source context
 
@@ -21,4 +30,4 @@ Binding: Finding: NEW shell-helper-names: use shipyard_* rather than removed mav
 > A release tagged before its repo moved to them rebuilds only against a shipyard that still had them:
 > rebuild a tag with the shipyard version it was built with, never the newest.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root ROOT` for checkout results.

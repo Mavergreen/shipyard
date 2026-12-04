@@ -15,14 +15,18 @@ function word_done(   base) {
   if (flags && cmdword == "command" && w ~ /^-[vV]$/) { cmdpos = 0; flags = 0; return }
   if (flags && w ~ /^-/) { if (sudo && w ~ /^-[ugCph]$/) skiparg = 1; return }
   cmdpos = 0; flags = 0; sudo = 0
-  if (fndef) return
   base = w; sub(/.*\//, "", base)
-  if ((base in ban) && !guard) report(base)
+  if (check == "shared-helpers") {
+    if (base in removed_alias) report(base)
+  } else if (!fndef && (base in ban) && !guard) report(base)
 }
 function atcmd() { word_done(); cmdpos = 1; flags = 0; sudo = 0; skiparg = 0 }
 BEGIN {
   n = split("otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil PlistBuddy", b, " ")
   for (i = 1; i <= n; i++) ban[b[i]] = 1
+  # spec: tests/policy-shell-helper-names-test.sh -- only former shared aliases are reserved.
+  n = split("mav_deviation_facts mav_deviation_reason mav_fetch_verified mav_fetch_extract mav_fetch_publish mav_fetch_pinned mav_stop_gui_instance mav_sdk_pin mav_sdk_rule mav_sdk_exempt_sha256", b, " ")
+  for (i = 1; i <= n; i++) removed_alias[b[i]] = 1
   n = split("sudo command exec time nohup env run xargs then do else elif if while until ! {", b, " ")
   for (i = 1; i <= n; i++) prefix[b[i]] = 1
   q = ""; hd = ""; depth = 0; cont = 0
