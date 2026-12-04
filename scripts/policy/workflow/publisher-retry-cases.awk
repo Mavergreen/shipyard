@@ -113,6 +113,7 @@ END {
   steps++
  }
  if(check=="release-token-scoped-tag") {publisher_token();exit 0}
+ if(check=="version-rechecked") {publisher_version();exit 0}
  if(attempts!=3)reject(1,"the publisher requires exactly three release attempts")
  first=attempt[1];base=prefix "/" first
  if(first<1 || attempt[2]!=first+2 || attempt[3]!=first+4 || steps!=first+6)

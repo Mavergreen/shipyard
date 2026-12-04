@@ -1,8 +1,24 @@
 # version-rechecked
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the shared reusable publisher.
 
-Existing or intended home: `.github/workflows/publish-release.yml`. Tier: workflow.
+Runner: `scripts/policy/workflow/publisher-retry.sh`. Tier: workflow.
+
+The publisher must check out the caller at the target ref with full history
+and invoke Shipyard's release version validator in publishing mode. Every
+release attempt uses that same target, tag and notes file. The native
+scenario check requires the first attempt to be reachable after verification
+and every release attempt to be skipped when version verification or either
+required checkout fails.
+
+```sh
+sh scripts/policy/workflow/publisher-retry.sh --contract version-rechecked --workflow .github/workflows/publish-release.yml --out /tmp/publisher-version.tsv
+```
+
+Evidence: `tests/policy-publisher-version-test.sh` checks the production
+workflow and mutated target, checkout, gate and publication steps.
+`tests/check-release-version-test.sh` exercises runtime derivation and
+committed-note refusals against temporary repositories.
 
 ## Source context
 
