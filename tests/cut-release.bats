@@ -9,6 +9,27 @@ setup() {
   cat > "$WORK/bin/gh" <<'EOF'
 #!/bin/sh
 case "$1 $2" in
+  "api --method")
+    if [ "$3" = POST ]; then
+      printf 'dispatch %s\n' "$*" >> "$STUB/log"
+      cat "$STUB/receipt"
+      exit 0
+    fi
+    if [ "$3" = GET ] && [ "$4" = repos/Mavergreen/thing/contents/.github/workflows/release.yml ]; then
+      cat "$STUB/release.yml"; exit 0
+    fi
+    if [ "$3" = GET ] && [ "$4" = repos/Mavergreen/thing/releases ]; then
+      n=$(cat "$STUB/views" 2>/dev/null || echo 0)
+      echo $((n + 1)) > "$STUB/views"
+      if [ "$n" -eq 0 ]; then cat "$STUB/before" 2>/dev/null; else cat "$STUB/after" 2>/dev/null; fi
+      exit 0
+    fi
+    ;;
+esac
+case "$1 $2" in
+  "api repos/Mavergreen/thing/git/ref/tags/"*)
+    printf 'commit %s\n' "$(cat "$STUB/tag-head")"
+    exit 0 ;;
   "run list") case "$*" in *workflow_dispatch*) cat "$STUB/newrun" 2>/dev/null ;; *) cat "$STUB/inflight" 2>/dev/null ;; esac; exit 0 ;;
   "api --method")
     [ "$3:$4:$5" = 'GET:--paginate:repos/Mavergreen/thing/actions/workflows/release.yml/runs' ] || exit 97
@@ -33,6 +54,7 @@ case "$1 $2" in
       *"--json status"*) n=$(cat "$STUB/polls" 2>/dev/null || echo 0); echo $((n + 1)) > "$STUB/polls"
         sed -n "$((n + 1))p" "$STUB/states" 2>/dev/null | grep . || echo completed ;;
       *"--json conclusion"*) cat "$STUB/conclusion" 2>/dev/null || echo success ;;
+      *"--json headSha"*) cat "$STUB/run-head" ;;
       *) echo "  build: failure" ;;
     esac; exit 0 ;;
 esac
@@ -44,6 +66,9 @@ EOF
   [ ! -x /usr/bin/base64 ] || ln -s /usr/bin/base64 "$WORK/bin/base64"
   export PATH="$WORK/bin:$PATH"
   echo 4242 > "$STUB/newrun"
+  echo 4242 > "$STUB/receipt"
+  echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > "$STUB/run-head"
+  cp "$STUB/run-head" "$STUB/tag-head"
   echo 1.0-mavericks.1 > "$STUB/before"
 }
 teardown() { rm -rf "$WORK"; }
@@ -59,7 +84,8 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
   echo 1.0-mavericks.2 > "$STUB/after"
   run sh "$HELPER" thing
   [ "$status" -eq 0 ]
-  grep -qx 'dispatch workflow run release.yml -R Mavergreen/thing --ref main -f local_release=true' "$STUB/log"
+  grep -Fq 'dispatch api --method POST repos/Mavergreen/thing/actions/workflows/release.yml/dispatches' "$STUB/log"
+  grep -Fq 'ref=main -f inputs[local_release]=true' "$STUB/log"
   [[ "$output" == *"released 1.0-mavericks.2: https://github.com/Mavergreen/thing/releases/tag/1.0-mavericks.2"* ]] || false
 }
 
@@ -68,7 +94,7 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
   echo 1.0-mavericks.2 > "$STUB/after"
   run sh "$HELPER" thing
   [ "$status" -eq 0 ]
-  grep -qx 'dispatch workflow run release.yml -R Mavergreen/thing --ref main -f repackage=true' "$STUB/log"
+  grep -Fq 'ref=main -f inputs[repackage]=true' "$STUB/log"
 }
 
 @test "dispatches plainly where the release.yml declares no input" {
@@ -76,7 +102,7 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
   echo 20261018.1 > "$STUB/after"
   run sh "$HELPER" thing
   [ "$status" -eq 0 ]
-  grep -qx 'dispatch workflow run release.yml -R Mavergreen/thing --ref main' "$STUB/log"
+  grep -Fq 'ref=main --jq .workflow_run_id' "$STUB/log"
 }
 
 @test "--if-needed dispatches plainly, and a run that publishes nothing is fine" {
@@ -84,7 +110,7 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
   echo 1.0-mavericks.1 > "$STUB/after"
   run sh "$HELPER" thing --if-needed
   [ "$status" -eq 0 ]
-  grep -qx 'dispatch workflow run release.yml -R Mavergreen/thing --ref main' "$STUB/log"
+  grep -Fq 'ref=main --jq .workflow_run_id' "$STUB/log"
   [[ "$output" == *"published nothing: none was needed"* ]] || false
 }
 
@@ -166,4 +192,47 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
 @test "publishes the release-run guard in the policy registry" {
   sh "$BATS_TEST_DIRNAME/../scripts/policy-check.sh" --list |
     awk -F '\t' '$1=="release-run-lock" && $2=="implemented" {n++} END{exit n!=1}'
+}
+
+@test "watches the submitted run from GitHub's dispatch receipt" {
+  dispatch_inputs local_release
+  echo 9999 > "$STUB/newrun"
+  echo 1.0-mavericks.2 > "$STUB/after"
+  run sh "$HELPER" thing
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"/actions/runs/4242"* ]] || false
+  [[ "$output" != *"/actions/runs/9999"* ]] || false
+}
+
+@test "a dispatch without a receipt is not retried or attributed to a different run" {
+  dispatch_inputs local_release
+  : > "$STUB/receipt"
+  echo 1.0-mavericks.2 > "$STUB/after"
+  run sh "$HELPER" thing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"dispatch receipt"* ]] || false
+  [[ "$output" != *"released 1.0-mavericks.2"* ]] || false
+  [ "$(grep -c '^dispatch ' "$STUB/log")" -eq 1 ]
+}
+
+@test "a new release for a different commit does not satisfy a requested publish" {
+  dispatch_inputs local_release
+  echo 1.0-mavericks.2 > "$STUB/after"
+  echo bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb > "$STUB/tag-head"
+  run sh "$HELPER" thing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"does not match the run commit"* ]] || false
+}
+
+@test "a workflow dispatch declared in flow form is recognized" {
+  printf 'on: {workflow_dispatch: {}}\njobs: {}\n' > "$STUB/release.yml"
+  echo 1.0-mavericks.2 > "$STUB/after"
+  run sh "$HELPER" thing
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"released 1.0-mavericks.2"* ]] || false
+}
+
+@test "cut-release-shared is registered at the release operation" {
+  sh "$BATS_TEST_DIRNAME/../scripts/policy-check.sh" --list |
+    awk -F '\t' '$1=="cut-release-shared" && $2=="implemented" {n++} END{exit n!=1}'
 }

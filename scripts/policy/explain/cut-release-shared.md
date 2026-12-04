@@ -1,6 +1,8 @@
 # cut-release-shared
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the shared release dispatch command.
+
+The command reads the selected ref's workflow through the native parser and checks its active run queue before dispatch. The GitHub dispatch receipt supplies the exact run to watch. A successful publish report requires one newly observed release pointing at the submitted run's commit. Run failures report failed jobs. A successful `--if-needed` run may finish without a new release.
 
 Existing or intended home: `scripts/cut-release.sh`. Tier: remote.
 
