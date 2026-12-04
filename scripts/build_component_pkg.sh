@@ -51,8 +51,8 @@ sh "$SELF/validate-package-inputs.sh" "$ROOT" || exit $?
 nw="$(sh "$SELF/policy/normalize-payload-modes.sh" "$ROOT")" || exit $?
 echo "build_component_pkg: normalised $nw payload entries to no group or world write, and the root to 0755" >&2
 
-EPOCH="$(sh "$SELF/source-date-epoch.sh")"
-STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")"
+. "$SELF/policy/package-writer.sh"
+resolve_package_writer "$SELF"
 
 set -- component --root "$ROOT" --identifier "$IDENT" --version "$VER" --install-location "$LOC" \
        --mtime "$EPOCH"
