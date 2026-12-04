@@ -53,6 +53,7 @@ args_hash=$(evidence_hash "$evidence_work/arguments") || exit 2
  printf 'identity\tproducer-argc\t%s\n' "$#"
  printf 'identity\tproducer-argv-sha256\t%s\n' "$args_hash"
  printf 'result\tcomment-wire-golden\tpass\t%s\t%s\t-\n' "$(encode "$golden")" "$(encode "$failure")"
- printf 'end\t12\n'
+ comment_conversion_diagnostic "$golden"
+ printf 'end\t13\n'
 } > "$evidence_work/report"
 comment_publish "$evidence_work/actual.bin" "$evidence_work/producer.log"

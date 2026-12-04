@@ -60,6 +60,10 @@ comment_identity() {
  printf 'identity\thost\t%s\n' "$(uname -s)/$(uname -m)"
 }
 
+comment_conversion_diagnostic() {
+ printf 'result\tcomment-why-retained\tpass\t%s\t%s\t-\n' "$(encode "$1")" "$(encode "$failure")"
+}
+
 comment_publish() {
  [ "$policy_version" = "$(sh "$SELF/code-digest.sh")" ] || die 2 'policy code changed while the fixtures were running'
  sh "$SELF/format.sh" validate "$evidence_work/report" || exit 2

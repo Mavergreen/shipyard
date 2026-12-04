@@ -1,8 +1,18 @@
 # comment-why-retained
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the reviewed mutation and golden conversion operations.
 
-Existing or intended home: `scripts/check-comments.sh`. Tier: decision.
+Runner: `scripts/policy/comment-conversion.sh`. Tier: decision.
+
+Select `mutation` or `wire` and pass that operation's options. Both require
+the reviewed `FAIL:` diagnostic and preserve it in the complete evidence.
+The mutation operation confirms the test actually ends with the selected
+diagnostic. The golden comparator emits it when observed bytes drift.
+The reviewer checks that the diagnostic explains why the original comment
+mattered.
+
+Evidence: `tests/policy-comment-mutation-test.sh` and
+`tests/policy-comment-golden-test.sh`.
 
 ## Source context
 
@@ -18,4 +28,4 @@ Binding: Finding:  comment-why-retained: preserve rationale in new test failure 
 > message, so it's still there the moment someone needs it — a test that fails with only "assertion
 > failed" has thrown the comment's content away as surely as deleting it would have.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this decision contract.
