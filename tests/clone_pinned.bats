@@ -1,8 +1,7 @@
 #!/usr/bin/env bats
 # platform: host-agnostic
-# Tests for scripts/clone_pinned.sh -- the git-source supply-chain boundary. No network: a local
-# fixture repo (tag v1 on commit A, then commit B on the default branch) stands in for upstream. The
-# fixture allows fetching a ref-reachable sha (as GitHub does), so the fetch-by-digest path is exercised.
+# spec: scripts/clone_pinned.sh -- exercise exact fetch through a local repo that serves ref-reachable
+#       commits (tag v1 on A, then B at the branch tip).
 
 setup() {
   HELPER="$BATS_TEST_DIRNAME/../scripts/clone_pinned.sh"
@@ -53,11 +52,27 @@ teardown() { rm -rf "$WORK"; }
   [ "$(git -C "$DEST" rev-parse HEAD)" = "$A" ]
 }
 
-# stdout must stay clean -- progress goes to stderr -- so a caller with a stdout contract (e.g.
-# ed25519's fetch-ed25519.sh prints only the src dir) can capture it. Regression: 2026-07-31.
+# spec: scripts/clone_pinned.sh -- consumers capture stdout, so clone and cache progress use stderr.
 @test "stdout is empty on fetch AND on cache hit (progress goes to stderr)" {
   out="$(sh "$HELPER" "$UP" v1 "$A" "$DEST" 2>/dev/null)"
   [ -z "$out" ]
   out="$(sh "$HELPER" "$UP" v1 "$A" "$DEST" 2>/dev/null)"   # second call: cache hit
   [ -z "$out" ]
+}
+
+@test "the digest is an immutable object name rather than a revision expression" {
+  run sh "$HELPER" "$UP" v1 HEAD "$DEST"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"40 lowercase hexadecimal digits"* ]]
+  [ ! -e "$DEST" ]
+}
+
+@test "a dirty cached checkout never counts as the pinned source bytes" {
+  run sh "$HELPER" "$UP" v1 "$A" "$DEST"
+  [ "$status" -eq 0 ]
+  printf 'local edit\n' > "$DEST/f"
+  run sh "$HELPER" "$UP" v1 "$A" "$DEST"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"tracked files differ from the pinned commit"* ]]
+  [ "$(cat "$DEST/f")" = "local edit" ]
 }
