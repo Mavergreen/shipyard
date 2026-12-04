@@ -22,20 +22,31 @@ def sha(stream):
     return h.hexdigest()
 
 
+def fail_walk(error):
+    raise error
+
+
+def tree_paths(root):
+    for here, dirs, files in os.walk(root, onerror=fail_walk):
+        dirs.sort()
+        for name in sorted(dirs + files):
+            yield Path(here) / name
+
+
 def identity(root):
     h = hashlib.sha256()
+    info = root.stat()
+    h.update(f'{info.st_mode}\0{info.st_dev}\0{info.st_ino}\n'.encode())
     newest = 0
-    for here, dirs, files in os.walk(root):
-        dirs.sort()
-        here = Path(here)
-        for name in sorted(dirs + files):
-            if name == TRUST and here == root:
-                continue
-            st = os.lstat(here / name)
-            newest = max(newest, st.st_ctime_ns)
-            target = os.readlink(here / name) if stat.S_ISLNK(st.st_mode) else ''
-            size, mtime = (st.st_size, st.st_mtime_ns) if stat.S_ISREG(st.st_mode) else (0, 0)
-            h.update(f'{(here / name).relative_to(root)}\0{st.st_mode}\0{size}\0{mtime}\0{st.st_ino}\0{st.st_ctime_ns}\0{target}\n'.encode('utf-8', 'surrogateescape'))
+    for path in tree_paths(root):
+        relative = path.relative_to(root)
+        if relative == Path(TRUST):
+            continue
+        st = path.lstat()
+        newest = max(newest, st.st_ctime_ns)
+        target = os.readlink(path) if stat.S_ISLNK(st.st_mode) else ''
+        size, mtime = (st.st_size, st.st_mtime_ns) if stat.S_ISREG(st.st_mode) else (0, 0)
+        h.update(f'{relative}\0{st.st_mode}\0{size}\0{mtime}\0{st.st_ino}\0{st.st_ctime_ns}\0{target}\n'.encode('utf-8', 'surrogateescape'))
     return h.hexdigest(), newest
 
 
@@ -49,10 +60,9 @@ def trusted(root, digest):
         return False
 
 
-def trust(root, digest):
+def trust(root, digest, ident, newest):
     temporary = root / f'{TRUST}.{os.getpid()}'
     try:
-        ident, newest = identity(root)
         if newest // 1000000000 >= int(time.time()):
             time.sleep(1 - time.time() % 1)
         temporary.write_text(f'{digest}\n{ident}\n')
@@ -81,7 +91,7 @@ def members(archive, short):
             raise ValueError(f'entry outside product prefix: {m.name}')
         if str(relative) == '.' and not m.isdir():
             raise ValueError('product prefix is not a directory')
-        if str(relative) == STAMP or not (m.isfile() or m.isdir() or m.issym()):
+        if str(relative) in (STAMP, TRUST) or not (m.isfile() or m.isdir() or m.issym()):
             raise ValueError(f'unsupported archive entry: {m.name}')
         if m.mode & 0o7000:
             raise ValueError(f'special permission bits: {m.name}')
@@ -107,6 +117,10 @@ def check_links(root, entries):
 
 
 def compare(archive, root, entries):
+    allowed = {PurePosixPath(STAMP), PurePosixPath(TRUST)}
+    for rel, _ in entries:
+        allowed.add(rel)
+        allowed.update(rel.parents)
     for rel, m in entries:
         p = root / str(rel)
         for parent in p.parents:
@@ -130,6 +144,10 @@ def compare(archive, root, entries):
                 if sha(expected) != sha(actual):
                     raise ValueError(f'cached file contents changed: {rel}')
     check_links(root, entries)
+    for path in tree_paths(root):
+        relative = path.relative_to(root)
+        if relative not in allowed:
+            raise ValueError(f'unlisted cached entry: {relative}')
 
 
 def install(archive_path, short, digest, destination):
@@ -140,8 +158,12 @@ def install(archive_path, short, digest, destination):
         entries = members(archive, short)
         stamp = destination / STAMP
         if stamp.is_file() and not stamp.is_symlink() and stamp.read_text() == digest + '\n':
+            before, _ = identity(destination)
             compare(archive, destination, entries)
-            trust(destination, digest)
+            after, newest = identity(destination)
+            if before != after:
+                raise ValueError('cached tree changed during verification')
+            trust(destination, digest, after, newest)
             return
         with tempfile.TemporaryDirectory(prefix=destination.name+'.tmp.', dir=destination.parent) as scratch:
             root = Path(scratch)/'product'; root.mkdir()
@@ -160,6 +182,7 @@ def install(archive_path, short, digest, destination):
             check_links(root, entries)
             compare(archive, root, entries)
             (root/STAMP).write_text(digest+'\n')
+            trust(root, digest, *identity(root))
             old = Path(scratch)/'old'
             if destination.exists():
                 destination.rename(old)
@@ -168,7 +191,6 @@ def install(archive_path, short, digest, destination):
             except BaseException:
                 if old.exists(): old.rename(destination)
                 raise
-        trust(destination, digest)
 
 
 if __name__ == '__main__':

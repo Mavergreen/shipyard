@@ -1,10 +1,11 @@
 # verified-tree-cache
 
-State: planned; no executable enforcement is claimed.
+State: implemented at the product archive cache boundary.
 
-Contract: Trust an extracted cache only after verified archive digest and extracted-tree identity are stamped and checked; a folder existing alone does not prove the selected pin.
-
-Intended home: `scripts/fetch_product_pkg.sh`.
+The cache records the release archive digest and observed tree identity after
+verification. An unchanged tree takes the cached path. A changed tree goes
+through archive verification and an inventory comparison before it can get a
+new stamp. Unexpected paths and trees that change during verification fail.
 
 ## Source context
 
@@ -24,5 +25,3 @@ Binding: Finding: NEW verified-tree-cache: fetch scripts stamp pin SHA256 plus t
 > from 57-74 s to 3-4 s. **Revisit when** GitHub changes macOS arm64 runner availability or pricing;
 > clang22 gains a 10.9-hosted AArch64 backend (the universal toolchain has shipped); or a Linux-built
 > arm64 binary fails `modern-smoke` in a way a Mac build would not have.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
