@@ -1,8 +1,28 @@
 # repackage-caller
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-bound caller discovery and dispatch wiring.
 
-Existing or intended home: `.github/workflows/repackage-on-ingredient-bump.yml`. Tier: workflow.
+Runner: `scripts/policy/workflow/repackage-caller.sh`. Tier: workflow.
+
+The conventional workflow path takes precedence if it contains a typed
+call to the shared repackage workflow. A uniquely identified alternate is
+also supported. Multiple alternate candidates fail discovery. The caller
+must watch explicit push paths on main, grant actions write, and target a
+tracked release workflow with the requested boolean dispatch input.
+
+The check uses the same GitHub path matcher as the native ingredient pin
+selector. It rejects watched CI-only GitHub files and requires the caller
+to cover release-moving pins declared under `## Declared state`. A release
+with no such declaration is checked against its actual tracked selectors
+when a caller exists.
+
+```sh
+sh scripts/policy/workflow/repackage-caller.sh --root ROOT --out /tmp/repackage-caller.tsv
+```
+
+Evidence: `tests/policy-repackage-caller-test.sh` exercises the actual
+public check with folded call references, placeholders, explicit
+ingredients, own upstream, and trigger and destination mutations.
 
 ## Source context
 
