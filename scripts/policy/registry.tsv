@@ -28,7 +28,7 @@ branch-before-ci-only	decision	declared	-	typed	scoped	branch-before-ci-only.md	
 branch-checks-real	remote	declared	-	typed	scoped	branch-checks-real.md	planned	check	remote	legacy-home=fleet:configure	pending
 build-equivalence	artifact	declared	-	typed	scoped	build-equivalence.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
 build-mode-values	operation	native-build-host	build-mode.sh	typed	none	build-mode-values.md	implemented	classify-host	build-mode	uname-and-completed-native-version-observation	tests/mavericks-mode-test.sh
-build-output-ignored	checkout	declared	-	typed	scoped	build-output-ignored.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+build-output-ignored	checkout	literal-local-build-outputs	rules/build-outputs.sh	path	none	build-output-ignored.md	implemented	check	checkout	tracked-cmake-destinations-and-git-ignore-semantics	tests/policy-build-output-ignore-test.sh
 build-outside-source	checkout	declared	-	typed	scoped	build-outside-source.md	planned	check	checkout	legacy-home=scripts/assert-tree-clean.sh	pending
 build-root-default	operation	launcher-and-universal-build	build-root-default.sh	typed	none	build-root-default.md	implemented	default-build-root	launch-build-tool	explicit-root-or-host-temp-directory	tests/shipyard-launcher-test.sh
 build-step-parity	workflow	declared	-	typed	scoped	build-step-parity.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending

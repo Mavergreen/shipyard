@@ -1,0 +1,52 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy/rules/build-outputs.sh -- ignore the checkout-relative CMake destinations actually written by tracked source.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+. "$here/tests/lib/policy_fixture.sh"
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-build-output-ignore.XXXXXX");trap 'rm -rf "$w"' EXIT
+policy_fixture "$w/product";r=$w/product
+mkdir -p "$r/.github/workflows" "$r/build" "$r/scripts"
+printf '/CMakeUserPresets.json\n' >> "$r/.gitignore"
+cat > "$r/.github/workflows/ci.yml" <<'YAML'
+on: workflow_dispatch
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: example cmake -B narrative
+        run: |
+          echo 'cmake -B printed'
+          cmake -E echo -B shown
+          cmake -S . -B "build/folder with spaces"
+YAML
+cat > "$r/scripts/stage.sh" <<'SCRIPT'
+#!/bin/sh
+# platform: host-agnostic
+cmake -S . -B redundant \
+  -Bbuild/staged
+SCRIPT
+cat > "$r/CMakePresets.json" <<'JSON'
+{"version":6,"configurePresets":[{"name":"local","binaryDir":"${sourceDir}/preset-build"}]}
+JSON
+printf 'folder with spaces/\nstaged/\n' > "$r/build/.gitignore"
+run() {
+ want=$1;name=$2;subject=$3
+ git -C "$r" add -A
+ rc=0;sh "$here/scripts/policy-check.sh" --root "$r" --kind product --format records > "$w/report" 2> "$w/err" || rc=$?
+ if [ "$rc" != "$want" ];then
+  awk -F '\t' '$1=="result" && ($2=="build-output-ignored" || $3~/^(fail|blocked)$/)' "$w/report"
+  cat "$w/err";echo "FAIL: $name returned $rc expected $want";exit 1
+ fi
+ awk -F '\t' -v subject="$subject" -v want="$want" '
+  $1=="result" && $2=="build-output-ignored" {results++}
+  $1=="result" && $2=="build-output-ignored" && $4==subject && $3==(want?"fail":"pass") {n++}
+  END{exit n!=1 || results!=3}
+ ' "$w/report"
+}
+run 1 omitted-preset-directory preset-build
+printf '/preset-build/\n' >> "$r/.gitignore"
+run 0 tracked-ignore-rules 'build/folder with spaces'
+printf '!staged/\n' >> "$r/build/.gitignore"
+run 1 negated-build-directory build/staged
+printf 'PASS: policy-build-output-ignore\n'

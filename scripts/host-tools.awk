@@ -9,9 +9,22 @@ function wrapper_path(word) {
   return word=="build/version.sh" || word=="./build/version.sh" ||
          word=="$GITHUB_WORKSPACE/build/version.sh" || word=="${GITHUB_WORKSPACE}/build/version.sh"
 }
+function finish_cmake() {
+  if (cmake_output!="") print cmake_output
+  cmake_output="";cmake_call=0;cmake_operand=0
+}
 function word_done(   base) {
   if (!inword) return
   inword = 0
+  if (cmake_call) {
+    if (cmake_operand) {cmake_output=w;cmake_operand=0}
+    else if (w~/^(-E|-P|--build|--install|--workflow|--open|--version|--help|--list-presets)(=|$)/) {
+      cmake_output="";cmake_call=0
+    }
+    else if (w=="-B") cmake_operand=1
+    else if (substr(w,1,2)=="-B") cmake_output=substr(w,3)
+    return
+  }
   if (!cmdpos) return
   if (skiparg) { skiparg = 0; return }
   if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) return
@@ -30,11 +43,13 @@ function word_done(   base) {
   if (flags && w ~ /^-/) { if (sudo && w ~ /^-[ugCph]$/) skiparg = 1; return }
   cmdpos = 0; flags = 0; sudo = 0
   base = w; sub(/.*\//, "", base)
-  if (check == "shared-helpers") {
+  if (check == "cmake-build-output") {
+    if (!fndef && base~/^(cmake|shipyard-cmake)$/) cmake_call=1
+  } else if (check == "shared-helpers") {
     if (base in removed_alias) report(base)
   } else if (!fndef && (base in ban) && !guard) report(base)
 }
-function atcmd() { word_done(); cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0 }
+function atcmd() { word_done(); finish_cmake(); cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0 }
 BEGIN {
   n = split("otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil PlistBuddy", b, " ")
   for (i = 1; i <= n; i++) ban[b[i]] = 1
@@ -69,8 +84,8 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       else if (inword) w = w c
       i++; continue
     }
-    if (c == "'") { q = "S"; if (cmdpos && !inword) { inword = 1; w = "" } i++; continue }
-    if (c == "\"") { q = "D"; if (cmdpos && !inword) { inword = 1; w = "" } i++; continue }
+    if (c == "'") { q = "S"; if ((cmdpos || cmake_call) && !inword) { inword = 1; w = "" } i++; continue }
+    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call) && !inword) { inword = 1; w = "" } i++; continue }
     if (c == " " || c == "\t") { word_done(); i++; continue }
     if (c == "#" && !inword) break
     if (c == "$" && substr(s, i + 1, 1) == "(") {
@@ -91,7 +106,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       push("(N"); atcmd(); i++; continue
     }
     if (c == ")") {
-      word_done()
+      word_done();finish_cmake()
       if (depth > 0 && substr(st[depth], 1, 1) == "(") { q = substr(st[depth], 2, 1); if (q == "N") q = ""; depth--; cmdpos = 0 }
       else atcmd()
       i++; continue
@@ -111,3 +126,5 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
   guard = 0
   if (pend != "") hd = pend
 }
+
+END {finish_cmake()}

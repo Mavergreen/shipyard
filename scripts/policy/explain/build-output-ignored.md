@@ -1,8 +1,11 @@
 # build-output-ignored
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+State: implemented in the checkout gate for literal checkout-relative CMake
+destinations. The runner reads executable Bash-compatible workflow steps,
+tracked shell source, and configure presets. It resolves known working
+directories and tests the result with Git using tracked ignore files, including
+nested ignore files and negations. Dynamic paths and paths outside the checkout
+are outside this source check.
 
 ## Source context
 

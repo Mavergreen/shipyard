@@ -20,9 +20,11 @@ END {
   shell=effective(path,job,"shell")
   if(shell~/^(python|pwsh|powershell|cmd)$/)continue
   if(cwd~/^([.]\/?)?$/ || cwd~/^\$[{][{][ \t]*github[.]workspace[ \t]*[}][}]$/)location="root"
+  else if(build_outputs && cwd~/^[A-Za-z0-9_.+-][A-Za-z0-9_.+\/ -]*$/)location=cwd
   else if(index(cwd,"${{"))location="unknown"
   else continue
   if(shell!="" && shell!~/^(bash|sh|dash|ksh|zsh)$/)location="unknown"
+  if(build_outputs && location=="unknown")continue
   print location "\t" value[runs[i]]
  }
 }
