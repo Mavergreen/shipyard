@@ -1,6 +1,6 @@
 # repackage-owner-key
 
-State: planned; no executable enforcement is claimed.
+State: implemented in the native repackage decision with the same selector grammar as ingredient notes. A changed ingredient in a shared file can dispatch when the selected own-upstream key stays on its previous value.
 
 Contract: Own-upstream paths may select file:KEY when one pin file contains both own and ingredient keys; use the same ownership classification in release-state, trigger and notes calculations.
 

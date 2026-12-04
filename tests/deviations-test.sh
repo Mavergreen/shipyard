@@ -65,7 +65,8 @@ printf '%s\n' "$out" | grep -q 'unlinked' || { echo "FAIL: should say only unlin
 
 # spec: SKILL.md "Release notes" -- unlinked: excuses named pins; an unscoped or "*" one would switch
 #       the rule off for the whole repo, which is drift, not a declaration.
-for bad in '- unlinked: no notes anywhere' '- unlinked:*: no notes anywhere'; do
+for bad in '- unlinked: no notes anywhere' '- unlinked:*: no notes anywhere' '- unlinked:**: every path' \
+            '- unlinked:**/*:BASE: every BASE pin' '- unlinked:?: wildcard-only scope'; do
   printf '## Conformance deviations\n%s\n' "$bad" > "$w/INGREDIENTS.md"
   if out="$(sh "$S" "$w" 2>&1)"; then echo "FAIL: '$bad' must be refused; got: $out"; exit 1; fi
 done

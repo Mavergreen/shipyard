@@ -1,6 +1,6 @@
 # ingredient-bullet-folding
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native ingredient renderer. A linked move carries its accompanying unowned moves in the same file. An independently owned move keeps its own explanation.
 
 Existing or intended home: `scripts/ingredient-notes.sh`. Tier: operation.
 

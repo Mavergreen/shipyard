@@ -86,8 +86,9 @@ awk '
   /^### Build ingredients[[:space:]]*$/ { in_ing = 1; next }
   /^##/ || /^---[[:space:]]*$/ { in_ing = 0; next }
   in_ing && /^- / {
-    if ($0 ~ /\]\(https?:/ || $0 ~ /\(no change notes: [^)]/) next
-    if ($0 ~ /: removed$/ || $0 ~ /: still used, now computed rather than pinned \(was /) next
+    if ($0 ~ /\[[^]]+\]\(https?:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]+)?([\/?#][^[:space:]()]*)?\)\)?[ \t]*$/) next
+    if ($0 ~ / \(no change notes: [^[:space:])].*\)[ \t]*$/) next
+    if ($0 ~ /: removed$/ || $0 ~ /: still used, now computed rather than pinned \(was .+\)$/) next
     print; exit 1
   }
 ' "$f" > "$t" || {

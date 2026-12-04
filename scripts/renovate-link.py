@@ -22,8 +22,9 @@ import json
 import os
 import re
 import sys
+from urllib.parse import quote
 
-OWNER_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+OWNER_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+")
 
 
 def load(path):
@@ -89,7 +90,7 @@ def repo_of(mgr, groups):
             continue
         value = re.sub(r"^https://github\.com/", "", value)
         value = re.sub(r"\.git$", "", value)
-        if OWNER_REPO.match(value):
+        if OWNER_REPO.fullmatch(value) and value.rsplit("/", 1)[-1] not in (".", ".."):
             return value
     return None
 
@@ -158,9 +159,9 @@ def main(argv):
             pre, post = tt
             base = "https://github.com/" + repo
             if datasource == "github-tags" and old:
-                print("changes\t%s/compare/%s%s%s...%s%s%s" % (base, pre, old, post, pre, new, post))
+                print("changes\t%s/compare/%s...%s" % (base, quote(pre + old + post, safe=""), quote(pre + new + post, safe="")))
             else:
-                print("release notes\t%s/releases/tag/%s%s%s" % (base, pre, new, post))
+                print("release notes\t%s/releases/tag/%s" % (base, quote(pre + new + post, safe="")))
             return 0
     return 0
 

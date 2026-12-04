@@ -1,6 +1,6 @@
 # ingredient-links
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native ingredient renderer and shared body gate. A moved ingredient needs a usable Markdown link or a nonempty explicit reason. Removed and now-computed facts remain link-exempt.
 
 Existing or intended home: `scripts/ingredient-notes.sh`. Tier: operation.
 
