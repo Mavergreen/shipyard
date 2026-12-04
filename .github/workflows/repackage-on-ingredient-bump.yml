@@ -28,6 +28,7 @@ concurrency:
 
 jobs:
   repackage:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -47,15 +48,31 @@ jobs:
           DISPATCH_FIELD: ${{ inputs.dispatch-field }}
         run: |
           set -eu
-          SCR="$SHIPYARD_SCRIPTS"
+          SCR="${SHIPYARD_SCRIPTS:-}"
           [ -d "$SCR" ] || { echo "::error::SHIPYARD_SCRIPTS unset -- this workflow needs install@v1 first"; exit 1; }
+          case "$DISPATCH_WORKFLOW" in
+            ''|[-.]*|*[!A-Za-z0-9_.-]*) echo "::error::release dispatch needs a workflow filename"; exit 1 ;;
+            *.yml|*.yaml) ;;
+            *) echo "::error::release dispatch needs a YAML workflow filename"; exit 1 ;;
+          esac
+          if ! printf '%s\n' "$DISPATCH_FIELD" | awk '
+            /^[A-Za-z_][A-Za-z0-9_-]*=true$/ {valid++}
+            END {exit NR!=1 || valid!=1}
+          '; then
+            echo "::error::release dispatch needs one boolean input set to true"; exit 1
+          fi
           before="$BEFORE"; case "$before" in ''|0000000000000000000000000000000000000000) before="HEAD~1";; esac
-          CHANGED="$(git diff --name-only "$before" HEAD)"; export CHANGED
+          CHANGED="$(git diff --no-renames --name-only "$before" HEAD --)"; export CHANGED
+          [ -n "$CHANGED" ] || { echo "decision: SKIP=no-changed-paths"; exit 0; }
           # platform: github.event.before is all-zeros on a first push -- export the RESOLVED rev
           #           instead, since a path:KEY entry needs to read the file as it was then.
           BEFORE="$before"; export BEFORE
           out="$(sh "$SCR/repackage-decision.sh")"
           echo "decision: $out"
-          case "$out" in SKIP=*) exit 0;; esac
-          echo "dispatching $DISPATCH_WORKFLOW on main with -f $DISPATCH_FIELD (consumer cuts+publishes the repackage inline)"
+          case "$out" in
+            DISPATCH) ;;
+            SKIP=*) exit 0 ;;
+            *) echo "::error::unrecognized repackage decision; refusing to dispatch"; exit 1 ;;
+          esac
+          echo "dispatching $DISPATCH_WORKFLOW on main with -f $DISPATCH_FIELD"
           gh workflow run "$DISPATCH_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main -f "$DISPATCH_FIELD"
