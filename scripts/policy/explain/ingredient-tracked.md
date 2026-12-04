@@ -1,6 +1,6 @@
 # ingredient-tracked
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the tracked paths selected by a repackage workflow. For canonical Git clone pins, the shared check verifies that one supported Renovate manager targets the file and captures the matching remote, ref and commit digest together. The CI Git pin check uses Shipyard’s Renovate reader and reports unavailable evidence when Python is absent. Ordinary tracked pin checks remain native. A live Renovate run and the inventory of inputs baked into a product require separate evidence.
 
 Existing or intended home: `scripts/check-ingredient-pins.sh`. Tier: operation.
 

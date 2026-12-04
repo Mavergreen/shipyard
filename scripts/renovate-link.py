@@ -47,8 +47,8 @@ def configs(shipyard, cfg, seen):
         yield from configs(shipyard, load(path), seen)
 
 
-def js_regex(src):
-    return re.compile(re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", src))
+def js_regex(src, flags=0):
+    return re.compile(re.sub(r"\(\?<([A-Za-z_][A-Za-z0-9_]*)>", r"(?P<\1>", src), flags)
 
 
 def file_matches(patterns, path):
@@ -127,7 +127,107 @@ def tag_template(mgr):
     return (unescape(pre.group(1)), unescape(post.group(1)))
 
 
+# spec: tests/check-ingredient-pins-test.sh -- captures must select the actual literal assignment values.
+PIN_LINE = re.compile(
+    r"^[ \t]*(?:export[ \t]+)?(?P<key>REPO|REF|DIGEST)="
+    r"(?P<quote>[\"']?)(?P<value>[A-Za-z0-9._:/@%+=-]+)(?P=quote)"
+    r"(?:[ \t]+#[^\n]*)?[ \t]*$", re.MULTILINE | re.ASCII
+)
+PIN_DECLARATION = re.compile(r"^[ \t]*(?:export[ \t]+)?(?:REPO|REF|DIGEST)=", re.MULTILINE)
+UNSUPPORTED_RE2 = re.compile(r"\(\?(?:[=!]|<[=!]|P[=<]|\()|\\[1-9]")
+
+
+def clone_source(url):
+    return url[:-4] if url.endswith(".git") else url
+
+
+def git_ref_regex(src, flags=0):
+    if UNSUPPORTED_RE2.search(src):
+        raise ValueError("git-refs requires a compatible RE2 expression")
+    return js_regex(src, re.ASCII | flags)
+
+
+def git_ref_path_matches(patterns, path):
+    if patterns == ["*"]:
+        return True
+    positives, negatives = [], []
+    for entry in patterns:
+        negative = entry.startswith("!")
+        pattern = entry[1:] if negative else entry
+        if pattern.startswith("/") and (pattern.endswith("/") or pattern.endswith("/i")):
+            end = pattern.rfind("/")
+            flags = re.IGNORECASE if pattern.endswith("/i") else 0
+            matched = bool(git_ref_regex(pattern[1:end], flags).search(path))
+        else:
+            if not re.fullmatch(r"[A-Za-z0-9_./*?-]+", pattern) or "**" in pattern:
+                raise ValueError("git-refs managerFilePatterns require a supported path pattern")
+            parts, pieces = pattern.lower().split("/"), path.lower().split("/")
+            matched = len(parts) == len(pieces) and all(
+                fnmatch.fnmatchcase(piece, part) for piece, part in zip(pieces, parts)
+            )
+        (negatives if negative else positives).append(matched)
+    return bool(patterns) and not any(negatives) and (not positives or any(positives))
+
+
+def git_ref_matches(mgr, path, text, addresses, upstream):
+    if (mgr.get("customType") != "regex" or mgr.get("datasourceTemplate") != "git-refs"
+            or not git_ref_path_matches(mgr.get("managerFilePatterns", []), path)):
+        return []
+    if (mgr.get("enabled") is False or mgr.get("matchStringsStrategy", "any") != "any"
+            or any(name in mgr for name in ("autoReplaceStringTemplate", "currentValueTemplate", "currentDigestTemplate"))):
+        return [False]
+    matches = []
+    for src in mgr.get("matchStrings", []):
+        for match in git_ref_regex(src).finditer(text):
+            groups = match.groupdict()
+            if not groups.get("currentValue") and not groups.get("currentDigest"):
+                continue
+            source = render(mgr["packageNameTemplate"], groups) if mgr.get("packageNameTemplate") else groups.get("packageName")
+            if not source:
+                source = render(mgr["depNameTemplate"], groups) if mgr.get("depNameTemplate") else groups.get("depName")
+            matches.append(
+                bool(groups.get("currentValue") and groups.get("currentDigest") and source)
+                and clone_source(source) == upstream
+                and match.span("currentValue") == addresses["REF"]
+                and match.span("currentDigest") == addresses["DIGEST"]
+            )
+    return matches
+
+
+def verify_git_ref(shipyard, path):
+    def reject(reason):
+        print(f"check-ingredient-pins: {path}: {reason}", file=sys.stderr)
+        return 1
+
+    with open(path, encoding="utf-8") as pin_file:
+        text = pin_file.read()
+    pairs = list(PIN_LINE.finditer(text))
+    if (len(pairs) != 3 or len(PIN_DECLARATION.findall(text)) != 3
+            or {m["key"] for m in pairs} != {"REPO", "REF", "DIGEST"}):
+        return reject("expected one literal REPO, REF and DIGEST assignment")
+    fields = {m["key"]: m["value"] for m in pairs}
+    addresses = {m["key"]: m.span("value") for m in pairs}
+    if not re.fullmatch(r"[0-9a-f]{40}", fields["DIGEST"]):
+        return reject("expected a full lowercase SHA-1 commit digest")
+    upstream = clone_source(fields["REPO"])
+    if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(?::[0-9]+)?/[A-Za-z0-9._/+-]+", upstream):
+        return reject("expected a literal Git repository URL")
+    matches = []
+    for cfg in configs(shipyard, load(".github/renovate.json"), set()):
+        for mgr in cfg.get("customManagers", []):
+            matches.extend(git_ref_matches(mgr, path, text, addresses, upstream))
+    if matches != [True]:
+        return reject("expected one git-refs manager to capture this path's exact source REF and DIGEST together")
+    return 0
+
+
 def main(argv):
+    if len(argv) == 4 and argv[1] == "--verify-git-ref":
+        try:
+            return verify_git_ref(argv[2], argv[3])
+        except (OSError, KeyError, ValueError, TypeError, AttributeError, re.error) as error:
+            print(f"check-ingredient-pins: cannot read Git pin manager declarations: {error}", file=sys.stderr)
+            return 2
     if len(argv) != 6:
         sys.stderr.write("usage: renovate-link.py <shipyard-root> <pin-path> <KEY or \"\"> <old or \"\"> <new>\n")
         return 2

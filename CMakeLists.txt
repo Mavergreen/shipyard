@@ -152,6 +152,8 @@ install(DIRECTORY scripts DESTINATION "${_dest}" USE_SOURCE_PERMISSIONS)
 install(PROGRAMS scripts/shipyard-check-launcher.sh DESTINATION bin RENAME shipyard-check COMPONENT policy)
 # spec: tests/policy-installed-test.sh -- pure planning shares version/state operations and their transitive helper closure; copied helpers are data, not install-time commands.
 install(DIRECTORY scripts DESTINATION "${_dest}" USE_SOURCE_PERMISSIONS COMPONENT policy)
+# spec: tests/check-ingredient-pins-test.sh -- installed pin verification resolves the same family Renovate preset.
+install(FILES default.json DESTINATION "${_dest}" COMPONENT policy)
 install(PROGRAMS scripts/policy-check.sh scripts/repo-topics.sh scripts/required-checks.sh scripts/required-gate.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
 install(PROGRAMS scripts/source-provenance.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
 install(PROGRAMS scripts/deviations.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
