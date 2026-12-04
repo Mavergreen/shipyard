@@ -37,7 +37,33 @@ HOOK
 POST_FAIL=
 export POST_FAIL
 sh "$here/scripts/stage_product.sh" --stage "$stage" --product "$product" --name OpenSSH \
-  --version 1 --scripts-out "$scripts" --requires container-tools --preinstall-hook "$w/pre-hook" --postinstall-hook "$w/post-hook"
+  --version 1 --scripts-out "$scripts" --requires container-tools --requires 'swift-runtime>=6.1' \
+  --preinstall-hook "$w/pre-hook" --postinstall-hook "$w/post-hook"
+manifest="$stage/$product_path/mavergreen.plist"
+[ "$("$STEVEDORE" plist get "$manifest" requires:0)" = container-tools ] ||
+  fail 'the manifest lost its first installer requirement'
+[ "$("$STEVEDORE" plist get "$manifest" requires:1)" = 'swift-runtime>=6.1' ] ||
+  fail 'the manifest lost its versioned installer requirement'
+for requirement in openssh nonexistent-product 'swift-runtime>=6.1-rc1' 'swift-runtime>='; do
+  rc=0
+  sh "$here/scripts/stage_product.sh" --stage "$stage" --product "$product" --name OpenSSH \
+    --version 1 --scripts-out "$w/invalid-scripts" --requires "$requirement" > "$w/bad-requirement" 2>&1 || rc=$?
+  [ "$rc" -eq 2 ] && [ ! -e "$w/invalid-scripts" ] ||
+    fail "stage_product did not reject requirement '$requirement' before generating scripts"
+done
+# platform: the generated preinstall uses PlistBuddy on macOS; use the native plist reader for the lookup on Linux.
+preinstall="$scripts/preinstall"
+if [ ! -x /usr/libexec/PlistBuddy ]; then
+  cat > "$w/stubs/PlistBuddy" <<'PLIST'
+#!/bin/sh
+# spec: tests/stage-product-target-test.sh -- keep Installer requirement logic intact while substituting its plist reader.
+[ "$#" -eq 3 ] && [ "$1" = -c ] && [ "$2" = 'Print :version' ] || exit 2
+exec "$STEVEDORE" plist get "$3" version
+PLIST
+  chmod 0755 "$w/stubs/PlistBuddy"
+  sed "s@/usr/libexec/PlistBuddy@$w/stubs/PlistBuddy@g" "$preinstall" > "$w/preinstall"
+  preinstall="$w/preinstall"
+fi
 cat > "$w/stubs/rm" <<'SHIM'
 #!/bin/sh
 # spec: tests/stage-product-target-test.sh -- log accidental deletion without touching any files.
@@ -76,16 +102,33 @@ for phase in preinstall postinstall; do
 done
 [ ! -s "$INSTALL_LOG" ] || fail 'escaping prefix performed work'
 
-if sh "$scripts/preinstall" /fixture.pkg "$volume" "$volume/" > "$w/requirements.out" 2>&1; then
+if sh "$preinstall" /fixture.pkg "$volume" "$volume/" > "$w/requirements.out" 2>&1; then
   fail 'preinstall accepted a missing dependency'
 fi
 grep -q 'OpenSSH needs container-tools installed first' "$w/requirements.out" ||
   fail 'preinstall did not identify the missing dependency'
+grep -q 'OpenSSH needs swift-runtime installed first.*Mavergreen/swift/releases/latest' "$w/requirements.out" ||
+  fail 'preinstall did not report the second missing dependency with its release URL'
 [ ! -s "$INSTALL_LOG" ] || fail 'preinstall ran the helper or hook before checking requirements'
 [ -f "$volume/$product_path/bin/ssh" ] || fail 'preinstall removed the outgoing files before checking requirements'
 mkdir -p "$volume/usr/local/mavergreen/container-tools" "$volume/usr/local/mavergreen/var/openssh"
 touch "$volume/usr/local/mavergreen/container-tools/mavergreen.plist" "$volume/usr/local/mavergreen/var/openssh/state"
-sh "$scripts/preinstall" /fixture.pkg "$volume" "$volume/"
+mkdir "$volume/usr/local/mavergreen/swift-runtime"
+swift_manifest="$volume/usr/local/mavergreen/swift-runtime/mavergreen.plist"
+write_version() {
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>version</key><string>%s</string></dict></plist>\n' "$1" > "$swift_manifest"
+}
+for version in 6.0 6.1-rc1 ''; do
+  write_version "$version"
+  if sh "$preinstall" /fixture.pkg "$volume" "$volume/" > "$w/requirements.out" 2>&1; then
+    fail "preinstall accepted installed version '$version'"
+  fi
+  grep -q 'OpenSSH needs swift-runtime 6.1 or newer' "$w/requirements.out" ||
+    fail "preinstall did not identify the minimum for '$version'"
+done
+[ ! -s "$INSTALL_LOG" ] || fail 'an insufficient installed version ran the helper or hook'
+write_version 6.1
+sh "$preinstall" /fixture.pkg "$volume" "$volume/"
 printf 'unlink %s/\npre %s\n' "$volume" "$volume" > "$w/expected"
 cmp "$w/expected" "$INSTALL_LOG" || fail 'unlink and preinstall hook did not run in order'
 [ -f "$volume/usr/local/mavergreen/var/openssh/state" ] || fail 'preinstall removed persisted state'
