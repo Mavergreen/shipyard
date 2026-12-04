@@ -539,6 +539,12 @@ if gen "$r" 9.9p2-mavericks.1 >/dev/null 2>&1; then echo "FAIL: a new upstream w
 printf 'No upstream release notes: upstream publishes none.\n' > "$r/INGREDIENTS.md"
 ( cd "$r" && git add -A && git commit -qm declare ) || exit 1
 gen "$r" 9.9p2-mavericks.1 >/dev/null || { echo "FAIL nohook+declared: should pass"; exit 1; }
+printf 'No upstream release notes: Another conflicting declaration.\n' >> "$r/INGREDIENTS.md"
+if gen "$r" 9.9p2-mavericks.1 >"$r/INVALID" 2>&1; then
+  echo "FAIL nohook+declared: two reasons are ambiguous";exit 1
+fi
+grep -q 'INGREDIENTS.md does not say why' "$r/INVALID"
+
 
 # spec: scripts/release-notes.sh -- whether this repo owns an upstream-notes hook and whether
 #       this RELEASE is even due an upstream link are independent questions, and the second is

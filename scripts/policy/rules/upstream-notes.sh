@@ -61,8 +61,31 @@ for d in build scripts; do
 done
 [ -n "$hook" ] || bail 4 "no build/ or scripts/upstream-release-notes-url.sh in $MAVERICKS_ROOT"
 
+# spec: tests/upstream-notes-test.sh -- current publication uses committed hook bytes; standalone generation remains compatible with local testing.
+if [ "$url_only" = yes ]; then
+  repo_root="$(CDPATH='' cd "$MAVERICKS_ROOT" && pwd -P)" || bail 5 "cannot resolve the repository root"
+  hook_rel="${hook#"$MAVERICKS_ROOT"/}"
+  hook_dir="$(CDPATH='' cd "$(dirname "$hook")" && pwd -P)" || bail 5 "cannot resolve the hook directory"
+  revision="$(sh "$SELF/policy/git-read.sh" "$repo_root" rev-parse --verify HEAD)" || bail 5 "cannot read the current hook revision"
+  tree="$(sh "$SELF/policy/git-read.sh" "$repo_root" ls-tree "$revision" -- "$hook_rel")" ||
+    bail 5 "cannot inspect the committed upstream hook"
+  if [ "$hook_dir" != "${repo_root%/}/${hook_rel%/*}" ] || [ -L "$hook" ] ||
+    ! printf '%s\n' "$tree" | LC_ALL=C awk '$1~/^100(644|755)$/ && $2=="blob" {regular++} END{exit !(NR==1 && regular==1)}'; then
+    bail 5 "$hook must be a committed regular hook for strict release notes"
+  fi
+  hook_snapshot="$(mktemp "${TMPDIR:-/tmp}/upstream-notes-hook.XXXXXX")" || bail 5 "cannot prepare the committed hook"
+  trap 'rm -f "$hook_snapshot"' EXIT
+  sh "$SELF/policy/git-read.sh" "$repo_root" show "$revision:$hook_rel" > "$hook_snapshot" ||
+    bail 5 "cannot read the committed upstream hook"
+  cmp -s "$hook" "$hook_snapshot" || bail 5 "$hook differs from the committed hook"
+fi
+
 if ! url="$(cd "$MAVERICKS_ROOT" && sh "$hook" "$up")"; then
   bail 5 "$hook failed for $up; omitting the upstream section"
+fi
+if [ "$url_only" = yes ]; then
+  [ ! -L "$hook" ] && cmp -s "$hook" "$hook_snapshot" ||
+    bail 5 "$hook differs from the committed hook after URL generation"
 fi
 # spec: tests/upstream-notes-test.sh -- refuse an empty authority, credentials, or a URL that changes Markdown structure.
 if ! printf '%s\n' "$url" | LC_ALL=C awk '
