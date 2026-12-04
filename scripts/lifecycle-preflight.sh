@@ -80,8 +80,13 @@ if [ "$operation" = release ];then
   esac
  fi
 fi
-sh "$P/git-read.sh" "$root" diff --name-only --no-renames "$base" "$revision" -- .github/workflows > "$w/workflow-changes" || fail 'workflow mutation scope is unavailable'
-tab=$(printf '\t');items=0;active=0
+# spec: tests/lifecycle-preflight-test.sh -- a proposal updating main's workflow files needs an inactive observed queue.
+protect_workflows=no
+if [ "$operation" = push ] && [ "$ref" = refs/heads/main ]; then
+ sh "$P/git-read.sh" "$root" diff --name-only --no-renames "$base" "$revision" -- .github/workflows > "$w/workflow-changes" || fail 'workflow mutation scope is unavailable'
+ if [ -s "$w/workflow-changes" ];then protect_workflows=yes;fi
+fi
+tab=$(printf '\t');items=0;active=0;unclassified_active=0
 while IFS="$tab" read -r tag a b c d e f;do
  case "$tag" in
   coverage)
@@ -104,8 +109,12 @@ while IFS="$tab" read -r tag a b c d e f;do
      context="API head_branch=$branch"
     else context="ref=$d";fi
     result lifecycle-active-run pass "$url" "active run metadata: $context; $b ($c); publication context is unverified" '-'
-    if [ "$operation" = release ] || { [ "$ref" = refs/heads/main ] && [ -s "$w/workflow-changes" ]; };then
-     result workflow-no-inflight-change blocked "$url" 'active run publication behavior requires its source-bound workflow classification' 'wait for completion or supply the verified publishing-role observation through Fleet'
+    if [ "$operation" = release ];then
+     result release-run-lock blocked "$url" 'a release proposal overlaps an active run whose publishing role is unverified' 'wait for completion and resample the queue'
+    fi
+    if [ "$protect_workflows" = yes ];then
+     unclassified_active=$((unclassified_active+1))
+     result workflow-no-inflight-change blocked "$url" 'an active run could still publish from an older workflow revision' 'wait for completion and resample the queue before updating main'
     fi
    fi;;
  esac
@@ -119,6 +128,15 @@ fi
 if [ "$(coverage runs)" = complete ];then
  result run-queue-inspected pass "$repository" "complete input contains $active active main-associated runs; inspect the enumerated run contexts before approving an operation" '-'
 else result run-queue-inspected blocked "$repository" 'run queue could not be completely enumerated' 'obtain a complete current run observation';fi
+if [ "$protect_workflows" = no ];then
+ result workflow-no-inflight-change not-applicable "$ref" 'the proposal does not update workflow files on main' '-'
+elif [ "$(coverage runs)" != complete ];then
+ result workflow-no-inflight-change blocked "$ref" 'active publishing runs cannot be ruled out from incomplete run observations' 'obtain a fresh, complete run collection'
+elif [ "$ancestry" != 0 ];then
+ result workflow-no-inflight-change blocked "$ref" 'the proposed main update lacks verified linear history' 'resolve the history finding before reviewing the workflow update'
+elif [ "$unclassified_active" = 0 ];then
+ result workflow-no-inflight-change pass "$ref" 'the bound complete run observation contains no active runs at sample time' '-'
+fi
 sh "$P/snapshot.sh" --root "$root" --out "$w/after" || exit 2
 cmp -s "$w/source" "$w/after" || fail 'source changed during preflight'
 [ "$(sh "$P/git-read.sh" "$root" rev-parse --verify HEAD)" = "$revision" ] || fail 'commit changed during preflight'

@@ -1,6 +1,6 @@
 # workflow-no-inflight-change
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-bound lifecycle preflight. A main push that changes workflow files needs a complete run sample. Any active run whose publishing role is unknown blocks the update. The result describes the observation time.
 
 Existing or intended home: `scripts/cut-release.sh`. Tier: remote.
 
