@@ -1,6 +1,6 @@
 # upstream-notes-legacy-warnings
 
-State: planned; no executable enforcement is claimed.
+State: implemented. Standalone generation warns and produces no section when data is unavailable. The strict path provides distinct exit statuses to stop the release where appropriate.
 
 Contract: Only the legacy standalone section-output mode suppresses missing/broken hooks into warnings and no section. Current --url-only release-generator mode fails closed when a due link is missing or broken, except an explicit no-upstream-notes reason.
 

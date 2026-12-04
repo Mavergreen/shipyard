@@ -1,6 +1,6 @@
 # upstream-notes-due
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The strict native path decides link applicability from numeric release tags in the exact upstream line before looking for a hook.
 
 Existing or intended home: `scripts/upstream-notes.sh`. Tier: operation.
 
