@@ -11,13 +11,14 @@ selects the line and verifies that the comment edit preserves the knowledge.
 ```sh
 sh scripts/policy/comment-mutation.sh --root . --suite tests/setup-test.sh \
   --file scripts/setup.sh --delete-line 42 --failure 'FAIL: setup needs a ready marker' \
-  --out .superpowers/setup-mutation
+  --out /tmp/setup-mutation
 ```
 
 The command runs the shell fixture in two disposable copies of the committed
 archive. The baseline must finish with a PASS marker. The mutation must
 finish with exit 1 and the reviewed failure. The resulting report binds both
 logs to the commit, archive, selected test and before/after source hashes.
+Choose an evidence directory outside the source checkout.
 
 Evidence: `tests/policy-comment-mutation-test.sh`.
 
