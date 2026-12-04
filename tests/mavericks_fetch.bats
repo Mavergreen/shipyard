@@ -589,3 +589,18 @@ SH
   SHIPYARD_FETCH_BACKOFF=0 SHIPYARD_FETCH_TRIES=2 PATH="$WORK/bin:$PATH" MAVERGREEN_RELEASES=https://github.com run shipyard_latest_tag longboat
   [ "$status" -eq 1 ]; [[ "$output" == *"HTTP 429"* ]]
 }
+
+@test "native policy download observes the production fetch progress and checksum contract" {
+  checker="$BATS_TEST_DIRNAME/../scripts/policy/download.sh"
+  directory="$(MAVERGREEN_PROGRESS=1 sh "$checker" --extract "$URL" "$SHA" "$CACHE" fixture.tar payload 2>"$WORK/progress")"
+  [ -f "$directory/payload/file.txt" ]
+  printf 'shipyard_fetch: downloading fixture.tar\nshipyard_fetch: downloaded fixture.tar\nshipyard_fetch: verified fixture.tar\nshipyard_fetch: unpacking fixture.tar\n' > "$WORK/expected"
+  cmp "$WORK/expected" "$WORK/progress"
+
+  sh "$checker" --verified "$URL" "$SHA" "$CACHE" fixture.tar > "$WORK/stdout" 2> "$WORK/verify"
+  [ ! -s "$WORK/stdout" ]
+  grep -Fqx "$CACHE/fixture.tar: OK" "$WORK/verify"
+  run sh "$checker" --verified "$URL" HEAD "$CACHE" fixture.tar
+  [ "$status" -eq 2 ]
+  [ -f "$CACHE/fixture.tar" ]
+}
