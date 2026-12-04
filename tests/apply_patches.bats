@@ -63,7 +63,7 @@ EOF2
   chmod +x "$T/bin/shasum"
   PATH="$T/bin:$PATH" run --separate-stderr apply "$T/src" "$T/patches"
   [ "$status" -eq 1 ]
-  [[ "$stderr" == *"cannot read and hash"* ]]
+  [[ "$stderr" == *"cannot read and hash"* ]] || false
   [ "$(sed -n 2p "$T/src/f.txt")" = two ]
   [ ! -e "$T/src/.mavergreen-patches" ]
 }

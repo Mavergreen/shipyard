@@ -92,7 +92,7 @@ stevedore.pin" ]
   cp -p "$WORK/trusted/start.sh" "$WORK/copied/start.sh"
   run sh "$WORK/trusted/script-closure.sh" --verify-copy "$WORK/copied" start.sh
   [ "$status" -eq 1 ]
-  [[ "$output" == *"sub/helper.sh"* ]]
+  [[ "$output" == *"sub/helper.sh"* ]] || false
   cp -p "$WORK/trusted/sub/helper.sh" "$WORK/copied/sub/helper.sh"
   run sh "$WORK/trusted/script-closure.sh" --verify-copy "$WORK/copied" start.sh
   [ "$status" -eq 0 ]
