@@ -15,19 +15,21 @@ printf 'component\n' > "$r/component/INGREDIENTS.md"
 git -C "$r" add .
 git -C "$r" -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm fixture
 git -C "$r" remote add origin https://github.com/Mavergreen/demo.git
+repo=Mavergreen/demo
 make_report() {
-sh "$scripts/policy/remote.sh" export --root "$r" --repo Mavergreen/demo --revision HEAD > "$w/desired"
+sh "$scripts/policy/remote.sh" export --root "$r" --repo "$repo" --revision HEAD > "$w/desired"
 audit_time=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
-awk -F '\t' -v now="$audit_time" '
+awk -F '\t' -v repo="$repo" '
+ function exempt(i) {return repo=="Mavergreen/.github" && cap[i]=="github-topics"}
  BEGIN {print "{\"schema\":\"fleet/v1\",\"command\":\"configure\",\"generated\":\"2026-12-03T00:00:00Z\",\"complete\":true,\"observed_at\":\"2026-12-03T00:00:00Z\",\"checked\":{\"repos\":1,\"prs\":0,\"issues\":0,\"runs\":0},\"principal\":{\"id\":7,\"login\":\"operator\",\"host\":\"github.com\",\"token_kind\":\"unknown\"},\"credential_diagnostics\":[],\"operations\":[],\"pending_interaction\":[],\"results\":[],"}
  $1=="identity" {v[$2]=$3}
  $1=="desired" {rule[++n]=$2;cap[n]=$4;subject[n]=$3}
  END {
   printf "\"policy_version\":\"%s\",\"source_revision\":\"%s\",\"source_digest\":\"%s\",",v["policy-version"],v["source-revision"],v["source-sha256"]
   printf "\"capabilities\":["
-  for(i=1;i<=n;i++)printf "%s{\"rule\":\"%s\",\"subject\":\"%s\",\"capability\":\"%s\",\"principal\":\"github.com/operator\",\"status\":\"observed\",\"locator\":\"metadata:%s\",\"sampled_at\":\"2026-12-03T00:00:00Z\"}",(i>1?",":""),rule[i],subject[i],cap[i],rule[i]
+  for(i=1;i<=n;i++)printf "%s{\"rule\":\"%s\",\"subject\":\"%s\",\"capability\":\"%s\",\"principal\":\"github.com/operator\",\"status\":\"%s\",\"locator\":\"metadata:%s\",\"sampled_at\":\"2026-12-03T00:00:00Z\"}",(i>1?",":""),rule[i],subject[i],cap[i],(exempt(i)?"cannot-read":"observed"),rule[i]
   printf "],\"verdicts\":["
-  for(i=1;i<=n;i++)printf "%s{\"rule\":\"%s\",\"subject\":\"%s\",\"status\":\"pass\",\"observed\":\"fixture metadata\",\"remedy\":\"-\"}",(i>1?",":""),rule[i],subject[i]
+  for(i=1;i<=n;i++)printf "%s{\"rule\":\"%s\",\"subject\":\"%s\",\"status\":\"%s\",\"observed\":\"fixture metadata\",\"remedy\":\"-\"}",(i>1?",":""),rule[i],subject[i],(exempt(i)?"not-applicable":"pass")
   print "]}"
  }' "$w/desired" > "$w/report.json"
 sed "s/2026-12-03T00:00:00Z/$audit_time/g" "$w/report.json" > "$w/current-report"
@@ -37,7 +39,8 @@ cp "$w/report.json" "$w/good-report"
  FLEET_TEST_REVISION=$(awk -F '\t' '$1=="identity" && $2=="source-revision" {print $3}' "$w/desired")
  FLEET_TEST_BASE_TIME=$audit_time
  FLEET_TEST_POLICY_VERSION=$(awk -F '\t' '$1=="identity" && $2=="policy-version" {print $3}' "$w/desired")
- export FLEET_TEST_POLICY_VERSION
+ FLEET_TEST_REPOSITORY=$repo
+ export FLEET_TEST_POLICY_VERSION FLEET_TEST_REPOSITORY
  export FLEET_TEST_ROOT FLEET_TEST_REVISION FLEET_TEST_BASE_TIME
 }
 make_report
@@ -46,7 +49,7 @@ cat > "$w/host-bin/mavergreen-fleet" <<'FLEET'
 set -eu
 printf 'entered\n' > "$FLEET_TEST_ENTERED"
 [ "$#" = 8 ] && [ "$1:$2:$3:$5:$7" = --json:configure:--repo:--root:--revision ] &&
- [ "$4" = Mavergreen/demo ] && [ "$6" = "$FLEET_TEST_ROOT" ] && [ "$8" = "$FLEET_TEST_REVISION" ] || exit 95
+ [ "$4" = "$FLEET_TEST_REPOSITORY" ] && [ "$6" = "$FLEET_TEST_ROOT" ] && [ "$8" = "$FLEET_TEST_REVISION" ] || exit 95
 case "$SHIPYARD_SCRIPTS/" in "$FLEET_TEST_ROOT/"*)exit 96;;esac
 [ "$(sh "$SHIPYARD_SCRIPTS/policy/code-digest.sh")" = "$FLEET_TEST_POLICY_VERSION" ] || exit 97
 printf '%s\n' "$@" > "$FLEET_TEST_ARGS"
@@ -157,6 +160,18 @@ scenario=nul;cp "$w/good-report" "$w/report.json";printf '\000' >> "$w/report.js
 scenario=changed-source;cp "$w/good-report" "$w/report.json";cp -p "$r/INGREDIENTS.md" "$w/ingredients-saved"
 FLEET_TEST_MUTATE=$r/INGREDIENTS.md;export FLEET_TEST_MUTATE;run 2;unset FLEET_TEST_MUTATE
 cp -p "$w/ingredients-saved" "$r/INGREDIENTS.md"
+# spec: scripts/policy/remote.sh -- the profile topic exception is complete even when topic metadata cannot be read.
+repo=Mavergreen/.github
+git -C "$r" config --local --replace-all remote.origin.url https://github.com/Mavergreen/.github.git
+make_report
+FLEET_TEST_STATUS=0;export FLEET_TEST_STATUS
+default_run 0
+awk -F '\t' '
+ $1=="result" && $3=="not-applicable" {count++;if($4=="Mavergreen/.github" && $2~/^(github-topics|repository-.*topic.*)$/)profile++}
+ $1=="summary" {reported=$9}
+ END{exit (profile!=5 || reported!=count)}
+' "$w/out" || { echo 'FAIL: organization profile topic verdicts or summary lost';exit 1; }
+repo=Mavergreen/demo
 scenario=self-selected-policy
 original_scripts=$scripts
 policy_fixture "$w/self-product";r=$w/self-product
