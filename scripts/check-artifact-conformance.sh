@@ -101,7 +101,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line|install-path)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line|install-path|go-trimpath)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -124,7 +124,7 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path)
+    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath)
       printf '%s\t%s\t%s\n' "$1" "$2" "${3:-1}" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
@@ -896,13 +896,14 @@ done < "$facts"
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
   LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line install-path", rules); print "schema","shipyard-policy/v1"}
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line install-path go-trimpath", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
       if($1=="launchd") count["launchd-label"]++
       if($1=="standalone") count["standalone-shape"]++
       if($1=="installs") count["install-path"]++
+      if($1=="go-trimpath") count["go-trimpath"]++
       if($1~/^(manifest|appcast)$/) count["feed"]++
       if($1=="manifest-origin" ||
           ($1=="installs" && index($3,"usr/local/mavergreen/.base/")!=1)) {

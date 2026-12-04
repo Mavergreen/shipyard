@@ -59,13 +59,16 @@ def thin_slices(data):
 
 def uvarint(buf, pos):
     shift = value = 0
-    while True:
+    while shift <= 63:
         b = buf[pos]
+        if shift == 63 and b > 1:
+            break
         pos += 1
         value |= (b & 0x7F) << shift
         if b < 0x80:
             return value, pos
         shift += 7
+    raise ValueError("invalid Go build-info length")
 
 
 def build_settings(m, sections):
@@ -83,10 +86,13 @@ def build_settings(m, sections):
         return "unreadable"
     try:
         n, pos = uvarint(blob, 32)
-        pos += n
-        n, pos = uvarint(blob, pos)
+        if n > len(blob) - pos:
+            return "unreadable"
+        n, pos = uvarint(blob, pos + n)
+        if n > len(blob) - pos:
+            return "unreadable"
         mod = blob[pos:pos + n]
-    except IndexError:
+    except (IndexError, ValueError):
         return "unreadable"
     if len(mod) >= 33 and mod[-17:-16] == b"\n":
         mod = mod[16:-16]

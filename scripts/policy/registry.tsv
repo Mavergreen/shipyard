@@ -85,7 +85,7 @@ fetch-verified	operation	declared	-	typed	scoped	fetch-verified.md	planned	check
 first-readme-reviewed	operation	first-published-release	lifecycle-plan.sh	path	none	first-readme-reviewed.md	implemented	release	lifecycle	authenticated-complete-release-history-and-committed-readme	tests/lifecycle-preflight-test.sh
 forced-build	workflow	same-tree-action	workflow/same-tree-force.sh	reuse-decision	none	forced-build.md	implemented	check	workflow	event-and-dispatch-input	tests/same-tree-action-test.sh
 github-topics	remote	source-declared-repository	remote.sh	typed	none	github-topics.md	implemented	check	remote	complete-source-and-fresh-Fleet-topics	tests/policy-remote-contract-test.sh
-go-trimpath	artifact	declared	-	typed	scoped	go-trimpath.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
+go-trimpath	artifact	declared	rules/artifact.sh	typed	scoped	go-trimpath.md	implemented	check	artifact	source-planned-dist,macho-reader,go-build-info-reader	tests/policy-artifact-go-trimpath-test.sh
 graph-shared	remote	registered-family-repositories	rules/family-graph.sh	typed	none	graph-shared.md	implemented	observe-ingredient-graph	family-graph	validated-registry-and-source-declarations	tests/family-graph.bats
 helper-check-drift	runtime	declared	-	typed	scoped	helper-check-drift.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 helper-list-fields	runtime	declared	-	typed	scoped	helper-list-fields.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending

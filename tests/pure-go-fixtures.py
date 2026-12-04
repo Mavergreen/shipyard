@@ -2,7 +2,7 @@
 # platform: host-agnostic
 """usage: pure-go-fixtures.py OUT [--cgo V] [--ldflags V] [--ntools N] [--load PATH]... [--platform N]
                               [--minos X.Y] [--unsigned] [--corrupt-page N] [--no-buildinfo] [--thin]
-                              [--trimpath]
+                              [--trimpath] [--sdk X.Y] [--truncated-buildinfo]
 
 Writes OUT: a fat x86_64 + arm64 Mach-O whose arm64 slice is shaped the way Go's own linker shapes a
 CGO_ENABLED=0 darwin/arm64 executable -- a __DATA,__go_buildinfo section, LC_LOAD_DYLIBs,
@@ -26,7 +26,7 @@ def uvarint(n):
     return out + bytes([n])
 
 
-def buildinfo(cgo, ldflags, trimpath):
+def buildinfo(cgo, ldflags, trimpath, truncated):
     text = "path\tfixture\nmod\tfixture\t(devel)\t\nbuild\t-buildmode=exe\nbuild\t-compiler=gc\n"
     if trimpath:
         text += "build\t-trimpath=true\n"
@@ -38,11 +38,12 @@ def buildinfo(cgo, ldflags, trimpath):
     mod = START + text.encode() + END
     ver = b"go1.26.0"
     blob = b"\xff Go buildinf:" + bytes([8, 2]) + b"\0" * 16
-    return blob + uvarint(len(ver)) + ver + uvarint(len(mod)) + mod
+    size = len(mod) + (4096 if truncated else 0)
+    return blob + uvarint(len(ver)) + ver + uvarint(size) + mod
 
 
 def arm64_slice(a):
-    bi = b"" if a.no_buildinfo else buildinfo(a.cgo, a.ldflags, a.trimpath)
+    bi = b"" if a.no_buildinfo else buildinfo(a.cgo, a.ldflags, a.trimpath, a.truncated_buildinfo)
     loads = a.load if a.load else ["/usr/lib/libSystem.B.dylib"]
     cmds = []
     cmds.append([b"", None])
@@ -52,8 +53,9 @@ def arm64_slice(a):
         cmds.append([struct.pack("<IIIIII", 0xC, size, 24, 2, 0, 0) + raw.ljust(size - 24, b"\0"), None])
     if a.platform is not None:
         major, minor = (int(x) for x in a.minos.split("."))
+        sdk_major, sdk_minor = (int(x) for x in (a.sdk or a.minos).split("."))
         cmds.append([struct.pack("<IIIIII", 0x32, 24 + 8 * a.ntools, a.platform, major << 16 | minor << 8,
-                                 major << 16 | minor << 8, a.ntools) + struct.pack("<II", 3, 0) * a.ntools, None])
+                                 sdk_major << 16 | sdk_minor << 8, a.ntools) + struct.pack("<II", 3, 0) * a.ntools, None])
     if not a.unsigned:
         cmds.append([b"", "sig"])
     ncmds = len(cmds)
@@ -105,6 +107,8 @@ def main():
     p.add_argument("--no-buildinfo", action="store_true")
     p.add_argument("--thin", action="store_true")
     p.add_argument("--trimpath", action="store_true")
+    p.add_argument("--sdk")
+    p.add_argument("--truncated-buildinfo", action="store_true")
     a = p.parse_args()
     if a.cgo == "absent":
         a.cgo = None

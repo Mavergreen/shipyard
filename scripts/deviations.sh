@@ -85,7 +85,7 @@ awk '
     }
     # spec: SKILL.md "Artifact conformance" -- go-trimpath names the Go binaries it excuses; a bare form
     #       or an all-wildcard glob would let every Go binary differ by host.
-    if (check == "go-trimpath" && (!scoped || glob ~ /^[*?\/]+$/)) {
+    if (check == "go-trimpath" && (!scoped || glob !~ /[[:alnum:]]/ || rest !~ /[^[:space:];][[:space:]]*;[[:space:]]*exit:[[:space:]]*[^[:space:];]/)) {
       print "deviations.sh: \"go-trimpath\" names the install paths it covers: \"- go-trimpath:<install-path glob>: <reason>; exit: <how it goes away>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }

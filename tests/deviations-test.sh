@@ -130,7 +130,8 @@ done
 printf '## Conformance deviations\n- arm64-pure-go:usr/local/mavergreen/fleet/bin/*: maintainers run fleet on Apple Silicon\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qx 'arm64-pure-go usr/local/mavergreen/fleet/bin/\* maintainers run fleet on Apple Silicon' || { echo "FAIL: an install-path glob is an arm64-pure-go scope"; exit 1; }
 # spec: SKILL.md "Artifact conformance" -- go-trimpath names the Go binaries it excuses, never all of them.
-for line in '- go-trimpath: every binary' '- go-trimpath:*: every binary' '- go-trimpath:*/*: every binary'; do
+for line in '- go-trimpath: every binary' '- go-trimpath:*: every binary' '- go-trimpath:*/*: every binary' \
+  '- go-trimpath:bin/go: needs a reason and exit' '- go-trimpath:bin/go: reason; exit: '; do
   printf '## Conformance deviations\n%s\n' "$line" > "$w/INGREDIENTS.md"
   if sh "$S" "$w" >/dev/null 2>&1; then echo "FAIL: [$line] must be refused"; exit 1; fi
 done

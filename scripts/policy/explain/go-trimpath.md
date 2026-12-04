@@ -1,6 +1,9 @@
 # go-trimpath
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The artifact tier requires completed Go build-info scans
+for each measured Mach-O file. Each observed Go slice must record
+`-trimpath=true`. A decode failure is a finding. A specific installed-path glob
+can exempt the finding when it records a reason and an exit condition.
 
 Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
 

@@ -118,9 +118,21 @@ pure_go_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded), $4 
 # spec: SKILL.md "Artifact conformance" -- every Go binary of any arch records whether it was built
 #       with -trimpath; grep spares python3 the Mach-O files that carry no Go build info at all.
 go_trimpath_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded). Non-zero, the reason in _mf_why, on abort.
-  LC_ALL=C grep -q 'Go buildinf:' "$2" 2>/dev/null || return 0
-  _gt="$(python3 "$SELF/macho-pure-go.py" --go-trimpath "$2" 2>&1)" || { _mf_why="cannot read the Go build info of $1:$3 (macho-pure-go.py --go-trimpath): $(printf '%s' "$_gt" | head -1)"; return 1; }
-  [ -z "$_gt" ] || printf '%s\n' "$_gt" | while read -r _ga _gv; do printf 'go-trimpath %s %s %s %s\n' "$1" "$3" "$_ga" "$_gv"; done
+  _gt_rc=0
+  LC_ALL=C grep -q 'Go buildinf:' "$2" 2>/dev/null || _gt_rc=$?
+  case "$_gt_rc" in
+    0)
+      _gt="$(python3 "$SELF/macho-pure-go.py" --go-trimpath "$2" 2>&1)" ||
+        { _mf_why="cannot read the Go build info of $1:$3: $(printf '%s' "$_gt" | head -1)"; return 1; }
+      if [ -n "$_gt" ]; then
+        printf '%s\n' "$_gt" | while read -r _ga _gv; do
+          printf 'go-trimpath %s %s %s %s\n' "$1" "$3" "$_ga" "$_gv" || exit 1
+        done || return 1
+      fi;;
+    1);;
+    *) _mf_why="cannot scan $1:$3 for Go build info"; return 1;;
+  esac
+  printf 'go-trimpath-scan %s %s\n' "$1" "$3"
 }
 macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = path prefix (encoded, may be empty). Non-zero on abort, the reason in _mf_why when known.
   # platform: the file list is captured to a temp file and the loop below reads it via "< $_ml",

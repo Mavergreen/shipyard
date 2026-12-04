@@ -32,14 +32,28 @@ $1=="manifest-origin" {
  if(expected[$2]!="package" || NF!=6 || $6!~/^(file|dir|symlink)$/ || origins[$2 SUBSEP $3]++)bad=1
  next
 }
+$1=="go-trimpath-scan" {
+ if(NF!=3 || !($2 in expected) || go_scan[$2 SUBSEP $3]++)bad=1
+ next
+}
+$1=="go-trimpath" {
+ if(NF!=5 || !($2 in expected) || $5!~/^(yes|no|unreadable)$/ ||
+    go_slice[$2 SUBSEP $3 SUBSEP $4]++)bad=1
+ next
+}
 $1=="macho" {
  if(!($2 in expected) || NF!=8 || length($8)!=64 || $8~/[^a-f0-9]/)bad=1
+ macho_path[$2 SUBSEP $3]=1
+ macho_slice[$2 SUBSEP $3 SUBSEP $4]=1
  if(expected[$2]=="program") {
   if($3!=$2 || $8!=digest[$2] || slices[$2 SUBSEP $4]++)bad=1
   typed[$2]++
  }
 }
 END {
+ for(p in macho_path)if(go_scan[p]!=1)bad=1
+ for(p in go_scan)if(!(p in macho_path))bad=1
+ for(p in go_slice)if(!(p in macho_slice))bad=1
  for(p in expected) {
   if(!assets[p])bad=1
   if(expected[p]!="data" && !typed[p])bad=1
