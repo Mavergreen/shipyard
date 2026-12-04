@@ -40,6 +40,7 @@ cat > "$w/scripts/policy/rules/artifact.sh" <<'ADAPTER'
    printf 'result\tstandalone-shape\tnot-applicable\tdist\tno archives\t-\n'
    printf 'result\tfeed\tnot-applicable\tdist\tno product feeds\t-\n'
    printf 'result\tline\tnot-applicable\tdist\tno package lines\t-\n'
+   printf 'result\tinstall-path\tnot-applicable\tdist\tno packages\t-\n'
    printf 'end\t%s\n' "$((n + 7))";;
  esac
 } > "$5/artifact-results"
