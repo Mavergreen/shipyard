@@ -82,6 +82,11 @@ run 1 missing-cross-call-edge
 cp "$w/caller" "$r/.github/workflows/ci.yml"
 sed -e 's/"root\/call":"success"/"root\/call":"failure"/g' -e 's/"root\/call\/work":"success"/"root\/call\/work":"failure"/g' -e 's/\["success","success","success","success"\]/["success","success","failure","success"]/g' "$w/original-contexts" > "$w/contexts"
 run 0 failed-sign-cleanup
+cp "$w/contexts" "$w/failed-sign-contexts"
+sed 's/"success","success","failure","success"/"success","success","failure","skipped"/g' "$w/failed-sign-contexts" > "$w/contexts"
+run 1 nested-skipped-scan-after-failed-sign
+awk -F '\t' '$1=="verdict" && $2=="key-scan-after-attempt" && $3=="main" && $4=="root/call/work/2" && $5=="fail" {found=1} END{exit !found}' "$w/nested-skipped-scan-after-failed-sign.report"
+cp "$w/failed-sign-contexts" "$w/contexts"
 sed 's/always() \&\& //' "$w/library" > "$r/.github/workflows/lib.yml"
 run 1 missing-cleanup-after-attempt
 cp "$w/library" "$r/.github/workflows/lib.yml"

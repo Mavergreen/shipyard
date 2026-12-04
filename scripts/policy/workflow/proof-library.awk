@@ -56,9 +56,19 @@ function workflow_contracts( policy,publishing,reuse,required,n,i,j,key,proof,pa
   if(operation_role[key]=="modern-smoke" && selected && !publishing)emit_verdict("smoke-only-publishing",job "/" step,"fail","modern smoke ran in a nonpublishing scenario")
   if(operation_role[key]=="sign" && selected) {
    if(!publishing || case_event~/^pull_request(_target)?$/)emit_verdict("publish-eligible",job "/" step,"fail","signing is eligible in a nonpublishing/PR scenario")
+   if(step_actual_outcomes[case_index,job,step]=="skipped")continue
    scanned=0
-   for(j=0;j<operation_count;j++) {proof=operation_order[j];split(proof,proofparts,SUBSEP);if(operation_role[proof]=="key-scan" && precedes(job,step,proofparts[1],proofparts[2]) && step_selected[case_index,proofparts[1],proofparts[2]])scanned=1}
-   if(!scanned)emit_verdict("key-scan-after-attempt",job "/" step,"fail","no subsequent scan is eligible after this signing attempt")
+   for(j=0;j<operation_count;j++) {
+    proof=operation_order[j]
+    if(operation_role[proof]!="key-scan")continue
+    split(proof,proofparts,SUBSEP)
+    if(precedes(job,step,proofparts[1],proofparts[2]) &&
+       step_selected[case_index,proofparts[1],proofparts[2]] &&
+       step_actual_outcomes[case_index,proofparts[1],proofparts[2]]!="skipped") {
+     scanned=1;break
+    }
+   }
+   if(!scanned)emit_verdict("key-scan-after-attempt",job "/" step,"fail","no subsequent scan has a non-skipped outcome after this signing attempt")
   }
   if(operation_role[key]!="publish" || !selected)continue
   pubs++

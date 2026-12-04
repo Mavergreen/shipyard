@@ -105,6 +105,15 @@ awk -F '\t' '$1=="verdict" && $2=="publish-required-proof" && $5=="fail" {ok=1} 
 cp "$w/original" "$r/.github/workflows/release.yml"
 shipping_context failure '"success","success","success","failure","success","success","success"' false
 run 0 scan-after-failed-sign
+# spec: scripts/policy/workflow/proof-library.awk -- an eligible but skipped scan does not cover a signing attempt.
+shipping_context failure '"success","success","success","failure","skipped","success","success"' false
+run 1 skipped-scan-after-failed-sign
+awk -F '\t' '$1=="verdict" && $2=="key-scan-after-attempt" && $3=="shipping-main" && $4=="build/3" && $5=="fail" {ok=1} END {exit !ok}' "$w/skipped-scan-after-failed-sign.results"
+shipping_context failure '"success","success","success","failure","failure","success","success"' false
+run 0 failed-scan-still-runs-after-failed-sign
+shipping_context failure '"success","success","success","skipped","skipped","failure","success"' false
+run 0 skipped-sign-needs-no-cleanup
+shipping_context failure '"success","success","success","failure","success","success","success"' false
 sed 's/always() && inputs.publish/inputs.publish/' "$w/original" > "$r/.github/workflows/release.yml"
 run 1 missing-failure-scan
 awk -F '\t' '$1=="verdict" && $2=="key-scan-after-attempt" && $5=="fail" {ok=1} END {exit !ok}' "$w/missing-failure-scan.results"
