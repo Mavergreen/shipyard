@@ -65,10 +65,14 @@ gen() {  # $1 = repo, $2 = tag/version, rest = extra args
 r="$work/output-root";mkrepo "$r"
 mkdir -p "$r/elsewhere"
 (
- cd "$r/elsewhere"
+ cd "$r/elsewhere" &&
  MAVERICKS_ROOT="$r" GITHUB_REPOSITORY=Mavergreen/openssh sh "$S" \
   --tag 9.9p2-mavericks.1 --version 9.9p2-mavericks.1 --product OpenSSH --out 'fixture output/notes.md'
-) > "$work/output-root.stdout"
+) > "$work/output-root.stdout" 2>&1 || {
+ echo 'FAIL: release notes generation from a subdirectory failed'
+ cat "$work/output-root.stdout"
+ exit 1
+}
 [ -s "$r/fixture output/notes.md" ] && [ ! -e "$r/elsewhere/fixture output/notes.md" ] ||
  { echo 'FAIL: relative release notes output escaped the product-root selection';exit 1; }
 
