@@ -145,6 +145,35 @@ cat > "$w/receipt-tools/pkgutil" <<'RECEIPTS'
 [ "$1" = --volume ] && [ "$2" = "$FIXTURE_RECEIPT_VOLUME" ]
 RECEIPTS
 chmod 755 "$w/receipt-tools/pkgutil"
+
+# spec: scripts/policy/explain/uninstall-dependents.md -- all packaged-helper refusal cases preserve the target tree and report each dependent once.
+product sdk10-9 sdk10-9 '' 1.0-mavericks.1
+product clang22 clang22 '' 1.0-mavericks.1
+product swift-toolchain swift-toolchain '' 1.0-mavericks.1
+product libcxx22 libcxx22 '' 1.0-mavericks.1
+ln -s missing "$farm/sdk10-9/own-link"
+ln -s /usr/local/mavergreen/sdk10-9/bin/missing "$farm/clang22/volume-link"
+ln -s ../sdk10-9/bin/missing "$farm/swift-toolchain/relative-link"
+ln -s "$farm/sdk10-9/bin/missing-too" "$farm/swift-toolchain/physical-link"
+ln -s ../sdk10-9/bin/another-missing "$farm/var/sdk10-9-alias"
+ln -s ../var/sdk10-9-alias "$farm/libcxx22/chained-link"
+ln -s cycle-2 "$farm/libcxx22/cycle-1"
+ln -s cycle-1 "$farm/libcxx22/cycle-2"
+rc=0
+PATH="$w/receipt-tools:$PATH" observe uninstall sdk10-9 > "$w/refuse-out" 2> "$w/refuse-error" || rc=$?
+[ "$rc" -eq 1 ] && [ ! -s "$w/refuse-out" ] && [ -f "$farm/sdk10-9/mavergreen.plist" ]
+for dependent in clang22 swift-toolchain libcxx22;do
+ [ "$(grep -c "^sudo mavergreen uninstall $dependent\$" "$w/refuse-error")" -eq 1 ] || {
+  echo "FAIL: refusal did not report $dependent exactly once"
+  cat "$w/refuse-error"
+  exit 1
+ }
+done
+[ "$(grep -c '^sudo mavergreen uninstall ' "$w/refuse-error")" -eq 3 ]
+rm "$farm/clang22/volume-link" "$farm/swift-toolchain/relative-link" "$farm/swift-toolchain/physical-link" "$farm/libcxx22/chained-link"
+PATH="$w/receipt-tools:$PATH" observe uninstall sdk10-9
+[ ! -e "$farm/sdk10-9" ]
+
 PATH="$w/receipt-tools:$PATH" observe uninstall go127
 [ "$(observe select go)" = go126 ]
 link_target bin/tool ../go126/bin/tool
