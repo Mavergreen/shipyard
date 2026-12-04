@@ -1,8 +1,22 @@
 # self-tooling-tested
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for Shipyard's own release workflow.
 
-Existing or intended home: `.github/workflows/publish-release.yml`. Tier: workflow.
+Runner: `scripts/policy/workflow/self-tooling.sh`. Tier: workflow.
+
+Shipyard publishes and scans through its tracked local reusable workflows,
+both selecting the caller's commit for their tooling checkout. Publication
+depends on the scanner and the local strict Linux workflow, which tests
+the same release checkout.
+
+```sh
+sh scripts/policy/workflow/self-tooling.sh --root . --out /tmp/shipyard-self-tooling.tsv
+```
+
+Evidence: `tests/policy-self-tooling-test.sh` checks the actual workflow
+sources and mutations of their references and gates. The strict Linux suite
+runs `tests/check-host-tools-test.sh`, which requires host declarations in
+Shipyard's own tree.
 
 ## Source context
 
