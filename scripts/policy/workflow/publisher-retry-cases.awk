@@ -44,6 +44,44 @@ function same_inputs(left,right, node,suffix) {
  }
  return 1
 }
+function publisher_token( i,path,node,events,value_permissions,env_key,n,keys,credential) {
+ if(kind[job_path "/permissions"]!="map" || value[job_path "/permissions/contents"]!="write")
+  reject(1,"the release job needs explicit contents write authority")
+ for(node in kind) {
+  if(node~/^[$]\/on\/[^\/]+$/)events++
+  if(index(node,job_path "/permissions/")==1 && node!=job_path "/permissions/contents") {
+   value_permissions=value[node]
+   if(type[node]!="string" || value_permissions!~/^(read|none)$/)
+    reject(1,"the release job has unrelated write authority")
+  }
+ }
+ if(!((kind["$/on"]=="map" && ("$/on/workflow_call" in kind) && events==1) ||
+      (kind["$/on"]=="scalar" && value["$/on"]=="workflow_call") ||
+      (kind["$/on"]=="list" && events==1 && value["$/on/0"]=="workflow_call")))
+  reject(1,"the shared publisher must require a workflow caller")
+ if(!attempts)reject(1,"no shared release action selects the publishing token")
+ for(i=0;i<steps;i++) {
+  path=prefix "/" i
+  if(tolower(value[path "/uses"])!~/^actions\/checkout@/)continue
+  credential=path "/with/persist-credentials"
+  if(kind[credential]!="scalar" || type[credential]!~/^(string|boolean)$/ || tolower(value[credential])!="false")
+   reject(1,"a read-only checkout must disable credential persistence in the write-capable job")
+ }
+ n=split("INPUT_TOKEN GITHUB_TOKEN GH_TOKEN",keys," ")
+ for(i=1;i<=attempts;i++) {
+  path=prefix "/" attempt[i]
+  if(type[path "/with/token"]!="string" || compact(value[path "/with/token"])!="${{github.token}}")
+   reject(1,"each release attempt must use the job GitHub token")
+  if((path "/with/repository") in kind && compact(value[path "/with/repository"])!="${{github.repository}}")
+   reject(1,"the release attempt must target its caller repository")
+  for(env_key=1;env_key<=n;env_key++) {
+   credential=path "/env/" keys[env_key]
+   if(credential in kind && compact(value[credential])!="${{github.token}}")
+    reject(1,"release action environment must use the same job GitHub token")
+  }
+ }
+ for(i=1;i<=attempts;i++)print job "/" attempt[i]
+}
 function scenario(name, pattern,failed_early, i,outcome,expected,slot) {
  if(cases++)printf ",\n"
  printf "{\"name\":\"%s\",\"context\":{},\"outcomes\":{\"%s\":\"%s\"},",name,job,(pattern~/f$/ || failed_early)?"failure":"success"
@@ -74,6 +112,7 @@ END {
   if(tolower(value[path "/uses"])~/^softprops\/action-gh-release@[^ \t]+$/)attempt[++attempts]=steps
   steps++
  }
+ if(check=="release-token-scoped-tag") {publisher_token();exit 0}
  if(attempts!=3)reject(1,"the publisher requires exactly three release attempts")
  first=attempt[1];base=prefix "/" first
  if(first<1 || attempt[2]!=first+2 || attempt[3]!=first+4 || steps!=first+6)

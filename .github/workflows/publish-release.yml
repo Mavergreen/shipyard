@@ -60,6 +60,7 @@ jobs:
           repository: Mavergreen/shipyard
           ref: ${{ inputs.shipyard-ref }}
           path: .shipyard
+          persist-credentials: false
 
       - uses: actions/download-artifact@v8
         with:
@@ -151,6 +152,7 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v3
         with:
+          token: ${{ github.token }}
           tag_name: ${{ inputs.version }}
           target_commitish: ${{ inputs.target-commitish || github.sha }}
           body_path: dist/${{ inputs.notes-file }}
@@ -173,6 +175,7 @@ jobs:
         continue-on-error: true
         uses: softprops/action-gh-release@v3
         with:
+          token: ${{ github.token }}
           tag_name: ${{ inputs.version }}
           target_commitish: ${{ inputs.target-commitish || github.sha }}
           body_path: dist/${{ inputs.notes-file }}
@@ -194,6 +197,7 @@ jobs:
         if: steps.publish2.outcome == 'failure'
         uses: softprops/action-gh-release@v3
         with:
+          token: ${{ github.token }}
           tag_name: ${{ inputs.version }}
           target_commitish: ${{ inputs.target-commitish || github.sha }}
           body_path: dist/${{ inputs.notes-file }}
