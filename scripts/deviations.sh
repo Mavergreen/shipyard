@@ -16,6 +16,10 @@ trap 'st=$?; rm -f "$input"; if [ "$st" = 0 ] && [ "$finished" != 1 ]; then exit
 sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" > "$input" \
   || { echo "deviations.sh: cannot read $root/INGREDIENTS.md" >&2; exit 2; }
 awk '
+  /^- *on-target([[:space:]]|:|$)/ && $0 !~ /^- *on-target:/ {
+    print "deviations.sh: \"on-target\" must be followed immediately by a colon" > "/dev/stderr"
+    bad = 1; next
+  }
   /^- *[a-z][a-z0-9_-]*(:[^ :]*)? *:/ {
     line = $0; sub(/^- */, "", line)
     i = index(line, ":"); check = substr(line, 1, i - 1); rest = substr(line, i + 1)
@@ -63,7 +67,7 @@ awk '
     # spec: SKILL.md "Acceptance on real 10.9" -- on-target:<part> names one gap in what the 10.9 guest
     #       covers; a glob there would read as the bare on-target, which exempts the repo from
     #       check 29.
-    if (check == "on-target" && scoped && glob ~ /[*?]|\[/) {
+    if (check == "on-target" && scoped && (glob ~ /[[:space:]:*?]|\[|\]/ || rest !~ /^ /)) {
       print "deviations.sh: \"on-target:" glob "\" -- on-target:<part> is one word naming what stays untested in the guest, never a glob; a bare \"- on-target: <reason>\" is the one that stands in for the job" > "/dev/stderr"
       bad = 1; next
     }

@@ -1,8 +1,12 @@
 # target-gap-scoped
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. Checkout policy validates declared on-target gaps. It
+uses the exact bare reason as the recorded exemption and requires an exit
+condition for an explicitly temporary exemption. A scoped gap leaves the
+publisher’s direct dependency on a release-local Mavericks VM job required.
+A job can use the VM action directly or through a local reusable workflow.
 
-Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
+Implementation: `scripts/policy/rules/target-gap.sh`. Tier: checkout.
 
 ## Source context
 

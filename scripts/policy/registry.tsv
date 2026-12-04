@@ -351,7 +351,7 @@ tag-history-immutable	operation	publish-tag-observation	rules/assert-tag-publish
 target-default	artifact	declared	-	typed	scoped	target-default.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
 target-default-triple-agrees	artifact	declared	-	typed	scoped	target-default-triple-agrees.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
 target-executables	runtime	declared	-	typed	scoped	target-executables.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
-target-gap-scoped	runtime	declared	-	typed	scoped	target-gap-scoped.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
+target-gap-scoped	checkout	declared	rules/target-gap.sh	workflow-job	scoped	target-gap-scoped.md	implemented	check	checkout	tracked-declarations,native-workflow-reader,source-bound-local-calls	tests/policy-target-gap-test.sh
 target-install	runtime	declared	-	typed	scoped	target-install.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
 target-no-skip	runtime	declared	-	typed	scoped	target-no-skip.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
 target-required	runtime	declared	-	typed	scoped	target-required.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
