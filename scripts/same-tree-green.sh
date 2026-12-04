@@ -2,6 +2,7 @@
 # platform: host-agnostic
 #   usage: same-tree-green.sh stamp
 #          same-tree-green.sh find OWNER/REPO "JOB-LINES"     (find needs gh, authenticated via GH_TOKEN)
+#          same-tree-green.sh find-for-run EVENT FULL_BUILD PUBLISH OWNER/REPO "JOB-LINES"
 #          stamp prints same-tree.<tree>.<blob>.<ver>: <tree> is HEAD's git tree, <blob> the git
 #          blob of the running workflow file (named by GITHUB_WORKFLOW_REF), <ver> is
 #          $SHIPYARD_VERSION. It prints nothing, and exits 0, when any part is unknown or when
@@ -17,7 +18,7 @@
 # spec: tests/same-tree-green-test.sh
 set -eu
 
-usage() { echo "usage: same-tree-green.sh stamp | find OWNER/REPO \"JOB-LINES\"" >&2; exit 2; }
+usage() { echo "usage: same-tree-green.sh stamp | find OWNER/REPO \"JOB-LINES\" | find-for-run EVENT FULL_BUILD PUBLISH OWNER/REPO \"JOB-LINES\"" >&2; exit 2; }
 
 stamp() {
   [ -n "${SHIPYARD_VERSION:-}" ] || return 0
@@ -83,8 +84,18 @@ EOF
   return 0
 }
 
+eligibility() {
+  self=$(CDPATH='' cd "$(dirname "$0")" && pwd -P) || return 2
+  sh "$self/policy/workflow/same-tree-force.sh" "$@"
+}
+
 case "${1:-}" in
   (stamp) [ $# -eq 1 ] || usage; stamp ;;
   (find) [ $# -eq 3 ] || usage; find_run "$2" "$3" ;;
+  (eligibility) [ $# -eq 4 ] || usage; shift; eligibility "$@" ;;
+  (find-for-run)
+    [ $# -eq 6 ] || usage
+    decision=$(eligibility "$2" "$3" "$4") || exit 2
+    case "$decision" in reuse-eligible)find_run "$5" "$6";;build-required);;*)exit 2;;esac ;;
   (*) usage ;;
 esac

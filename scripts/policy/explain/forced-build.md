@@ -1,8 +1,19 @@
 # forced-build
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the shared same-tree action.
 
-Existing or intended home: `scripts/same-tree-green.sh`. Tier: workflow.
+Runner: `scripts/policy/workflow/same-tree-force.sh`. Tier: workflow.
+
+The action passes its event, the workflow dispatch's `full-build` input and
+the release decision into the same-tree producer. Scheduled runs and forced
+dispatches stop before any reuse lookup. Ordinary runs may reuse with the
+exact release decisions `false` and `no`.
+
+Run `sh scripts/policy/workflow/same-tree-force.sh schedule false no` to
+inspect the verdict without contacting GitHub. The ordinary action applies
+the same check before calling the reuse reader.
+
+Evidence: `tests/same-tree-action-test.sh` and `tests/same-tree-green-test.sh`.
 
 ## Source context
 
@@ -19,4 +30,4 @@ Binding: Finding: forced-build: scheduled/full-build forcing value overrides rea
 > `publish: ${{ (github.event_name == 'schedule' || inputs.full-build) && 'build' || steps.ver.outputs.publish }}`.
 > A scheduled run should force a build like this, so main's caches stay fresh.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this workflow contract.

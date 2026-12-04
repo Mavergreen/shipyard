@@ -88,6 +88,16 @@ setup 101 7 pull_request success false success
 got="$(sh "$S" find o/r "$JOBS")"
 [ "$got" = 101 ] || { echo "FAIL a pull_request run qualifies, got: $got"; exit 1; }
 
+: > "$GH_CALLS"
+for event in schedule workflow_dispatch;do
+  force=
+  [ "$event" != workflow_dispatch ] || force=true
+  got="$(sh "$S" find-for-run "$event" "$force" no o/r "$JOBS")"
+  [ -z "$got" ] && [ ! -s "$GH_CALLS" ] || { echo "FAIL forced $event contacted the reuse API"; exit 1; }
+done
+got="$(sh "$S" find-for-run workflow_dispatch false no o/r "$JOBS")"
+[ "$got" = 101 ] || { echo "FAIL ordinary dispatch must preserve available reuse, got: $got"; exit 1; }
+
 setup 101 8 push success false success;           expect_none "fork"
 setup 101 7 push failure false success;           expect_none "failed conclusion"
 setup 101 7 push null false success;              expect_none "in-progress run"

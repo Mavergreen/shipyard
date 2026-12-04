@@ -8,8 +8,8 @@ description: >
 inputs:
   publish:
     description: >
-      The version job's raw publish value. Only the exact strings `false` and `no` mean the run will
-      not publish and may reuse; any other value, empty included, builds.
+      The version job's raw publish value. Only the exact strings `false` and `no` permit reuse.
+      Scheduled runs and full-build dispatches always build.
     required: true
   require-jobs:
     description: >
@@ -45,17 +45,14 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         PUBLISH: ${{ inputs.publish }}
+        FULL_BUILD: ${{ github.event.inputs.full-build }}
         REQUIRE_JOBS: ${{ inputs.require-jobs }}
       run: |
         reuse=""
-        # spec: tests/same-tree-action-test.sh -- GitHub expression string comparisons ignore case.
-        case "$PUBLISH" in
-          false|no)
-            if [ -n "${SHIPYARD_SCRIPTS:-}" ]; then
-              reuse="$(sh "$SHIPYARD_SCRIPTS/same-tree-green.sh" find "$GITHUB_REPOSITORY" "$REQUIRE_JOBS")" || reuse=""
-            fi
-            ;;
-        esac
+        if [ -n "${SHIPYARD_SCRIPTS:-}" ]; then
+          reuse="$(sh "$SHIPYARD_SCRIPTS/same-tree-green.sh" find-for-run \
+            "${GITHUB_EVENT_NAME:-}" "${FULL_BUILD:-}" "$PUBLISH" "$GITHUB_REPOSITORY" "$REQUIRE_JOBS")" || reuse=""
+        fi
         if [ -z "$reuse" ]; then echo "::notice::same-tree: no earlier green run to reuse, building"; fi
         echo "reuse=$reuse" >> "$GITHUB_OUTPUT"
     - if: ${{ steps.find.outputs.reuse != '' }}
