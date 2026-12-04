@@ -18,6 +18,12 @@ echo "apt-get \$*" >> "$w/apt.log"
 [ "\$1" != install ] || for p in "\$@"; do : > "$w/have/\$p"; done
 STUB
 chmod +x "$w/bin/apt-get"
+cat > "$w/bin/sudo" <<STUB
+#!/bin/sh
+printf '%s\n' "\$*" >> "$w/sudo.log"
+exit 1
+STUB
+chmod +x "$w/bin/sudo"
 LINUX_PREREQUISITES="tool-a pkg-a [ -f $w/have/pkg-a ]
 tool-b pkg-b [ -f $w/have/pkg-b ]
 tool-c pkg-b [ -f $w/have/pkg-b ]"
@@ -33,6 +39,9 @@ run --check env
 [ "$(grep -c . "$w/err")" -eq 1 ] && grep -qF "missing tool-b, tool-c, and --check installs nothing: install the packages pkg-b first" "$w/err" \
   || fail "--check must name every missing tool and its package in one line; got: $(cat "$w/err")"
 [ ! -f "$w/apt.log" ] || fail "--check must not run apt-get"
+[ ! -f "$w/sudo.log" ] || fail "--check must not probe sudo"
+rc=0; sh "$S" --check extra > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" -eq 2 ] && grep -q 'usage:' "$w/err" || fail "extra arguments must be rejected"
 
 if [ "$(id -u)" -ne 0 ]; then
   run "" env SUDO=

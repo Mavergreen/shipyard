@@ -362,7 +362,7 @@ target-version	runtime	declared	-	typed	scoped	target-version.md	planned	check	r
 test-version-not-literal	checkout	declared	-	typed	scoped	test-version-not-literal.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
 tests-discovered	checkout	declared	-	typed	scoped	tests-discovered.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 tests-parallel	runtime	declared	-	typed	scoped	tests-parallel.md	planned	check	runtime	legacy-home=scripts/run-repo-tests.sh	pending
-tool-prerequisites	operation	declared	-	typed	scoped	tool-prerequisites.md	planned	check	operation	legacy-home=scripts/install-products.sh	pending
+tool-prerequisites	operation	install-action-tool-inventory	linux-tools.sh	typed	none	tool-prerequisites.md	implemented	linux-prerequisites	install-prerequisites	complete-tool-inventory-and-explicit-provisioning-capability	tests/linux-prerequisites-test.sh
 toolchain-fat-host	artifact	declared	-	typed	scoped	toolchain-fat-host.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 toolchain-path-parity	operation	declared	-	typed	scoped	toolchain-path-parity.md	planned	check	operation	legacy-home=scripts/install-products.sh	pending
 toolchain-pinned	workflow	declared	-	typed	scoped	toolchain-pinned.md	planned	check	workflow	legacy-home=.github/workflows/repackage-on-ingredient-bump.yml	pending

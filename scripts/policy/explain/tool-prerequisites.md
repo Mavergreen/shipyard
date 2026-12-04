@@ -1,8 +1,12 @@
 # tool-prerequisites
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the shared install action and Linux prerequisite operation.
 
-Existing or intended home: `scripts/install-products.sh`. Tier: operation.
+The inventory reports all missing tools in a single result. Check mode leaves
+package and privilege tools untouched. Provision mode uses the documented
+package manager only with an available execution path and then reruns the
+inventory. The separate install-action fixture proves PyYAML is imported into
+the job's existing Python interpreter.
 
 ## Source context
 
@@ -38,5 +42,3 @@ Binding: Make PyYAML importable in the existing job Python only when missing, wi
 >   workflows, and a product repo's suite runs that gate in its release job. So a repo neither
 >   provisions PyYAML itself nor skips the gate for want of it: both were tried (drydock and pi
 >   provisioned their own, fd and rg skipped), and a skipped gate checks nothing.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
