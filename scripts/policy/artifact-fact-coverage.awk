@@ -23,6 +23,10 @@ $1~/^(manifest|component)$/ {
  if(expected[$2]!="package" || ($1=="manifest" && NF!=5) || ($1=="component" && NF!=3))bad=1
  next
 }
+$1=="manifest-origin" {
+ if(expected[$2]!="package" || NF!=6 || $6!~/^(file|dir|symlink)$/ || origins[$2 SUBSEP $3]++)bad=1
+ next
+}
 $1=="macho" {
  if(!($2 in expected) || NF!=8 || length($8)!=64 || $8~/[^a-f0-9]/)bad=1
  if(expected[$2]=="program") {

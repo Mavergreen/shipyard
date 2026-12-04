@@ -3,6 +3,7 @@
 function safe(p) {return p!~/^\// && p!~/(^|\/)\.\.?($|\/)/ && p!~/\/\/|["\\\001-\037\177]/}
 function parents(p) {while(p!="") {print p >> locations;if(p!~/\//)break;sub(/\/[^\/]*$/,"",p)}}
 BEGIN {
+ original_location=location
  if(location!~/^\// || location~/&[^;]*;/)bad=1
  sub(/^\//,"",location);sub(/\/$/,"",location)
  if(location!="" && !safe(location))bad=1
@@ -27,6 +28,8 @@ FILENAME==ARGV[1] {if(NF!=2 || $1 in links || $2=="" || $2~/["\\\001-\037\177]/)
  if(kind!="symlink"){sub(/^0+/,"",permission);if(permission=="")permission="0"}
  if(location!="")p=location (p!="" ? "/" p : "")
  if(p=="")p="."
+ if(manifest_origins!="" && p~/^usr\/local\/mavergreen\/[^\/]+\/mavergreen[.]plist$/)
+  print "origin\t" p "\t" component_id "\t" original_location "\t" kind >> manifest_origins
  print p "\t" kind "\t" permission "\t" target
 }
 END {for(p in links)if(!used[p])bad=1;exit bad || root!=1 ? 1 : 0}

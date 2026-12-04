@@ -152,7 +152,7 @@ linux-package-uninstall-test	runtime	declared	-	typed	scoped	linux-package-unins
 local-compat-decision	checkout	declared	decisions.sh	typed	none	local-compat-decision.md	implemented	check	decision	source-snapshot;verified-ownership-if-vendored	tests/policy-decisions-test.sh
 macos-blocker	workflow	declared	-	typed	scoped	macos-blocker.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 macos-runner-booking	decision	declared	-	typed	scoped	macos-runner-booking.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
-manifest	artifact	declared	-	typed	scoped	manifest.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
+manifest	artifact	declared	rules/artifact.sh	typed	scoped	manifest.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/policy-manifest-placement-test.sh
 manifest-generated	artifact	declared	-	typed	scoped	manifest-generated.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending
 manifest-outside-complete	artifact	declared	-	typed	scoped	manifest-outside-complete.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending
 manifest-roundtrip	artifact	declared	-	typed	scoped	manifest-roundtrip.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending

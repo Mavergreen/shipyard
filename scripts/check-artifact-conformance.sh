@@ -8,6 +8,7 @@
 #            installs      <file> <path>                          one per installed file or link (%20-encoded)
 #            bundle        <file> <path> <CFBundleIdentifier>     one per top-level bundle
 #            launchd       <file> <path> <Label>                  one per launchd job
+#            manifest-origin <file> <installed-path> <component-id> <install-location> <kind>
 #            manifest      <file> <product> <identifier> <dir>    one per usr/local/mavergreen/<dir>/mavergreen.plist
 #            manifest-outside <file> <path>                       one per entry of that manifest's outside (%20-encoded)
 #            manifest-generated <file> <path>                     one per entry of that manifest's generated (%20-encoded)
@@ -100,7 +101,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label|base|repository)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -123,7 +124,7 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label|base|repository)
+    identifier|bundle-id|launchd-label|base|repository|manifest)
       printf '%s\t%s\n' "$1" "$2" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
@@ -247,6 +248,35 @@ done < "$facts"
 #       collapses to, and refuses the shapes outside_shape_ok rejects.
 grep '^manifest ' "$facts" > "$tmp/manifests" || true
 grep '^component ' "$facts" > "$tmp/components" || true
+if [ -n "$identity_output" ];then
+  # spec: tests/policy-manifest-placement-test.sh -- the installed path alone cannot identify the owning component location.
+  LC_ALL=C awk '
+    $1=="installs" && $3~/^usr\/local\/mavergreen\/[^\/]+\/mavergreen[.]plist$/ {installed[$2 SUBSEP $3]=1}
+    $1=="manifest" {records[$2 SUBSEP "usr/local/mavergreen/" $5 "/mavergreen.plist"]=1}
+    $1=="manifest-origin" {
+      key=$2 SUBSEP $3
+      if(NF!=6 || $3!~/^usr\/local\/mavergreen\/[^\/]+\/mavergreen[.]plist$/ ||
+         $5!~/^\// || $6!~/^(file|dir|symlink)$/ || key in origin)bad=1
+      origin[key]=$6
+    }
+    END {
+      for(key in installed)if(!(key in origin) || origin[key]=="dir")bad=1
+      for(key in records)if(origin[key]!="file")bad=1
+      for(key in origin) {
+        if(origin[key]=="file" && !(key in records))bad=1
+        if(origin[key]!="dir" && !(key in installed))bad=1
+      }
+      exit bad ? 2 : 0
+    }
+  ' "$facts" || { echo 'conformance: complete installed manifest origin facts are required' >&2;exit 2; }
+  while read -r kind pk path component location member_type;do
+    [ "$kind" = manifest-origin ] || continue
+    [ "$member_type" = file ] ||
+      fail manifest "$pk installs $(dec "$path") as $member_type; the manifest must be a regular file" "$pk"
+    [ "$location" = / ] ||
+      fail manifest "$pk's manifest comes from component $component at $(dec "$location"); its component must install at /" "$pk"
+  done < "$facts"
+fi
 : > "$tmp/prod-of"
 for pk in $(sed -n 's/^pkg \([^ ][^ ]*\) .*/\1/p' "$facts" | sort -u); do
   n="$(awk -v p="$pk" '$2 == p' "$tmp/manifests" | wc -l | tr -d ' ')"
@@ -778,11 +808,15 @@ done < "$facts"
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
   LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository", rules); print "schema","shipyard-policy/v1"}
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
       if($1=="launchd") count["launchd-label"]++
+      if($1=="manifest-origin" ||
+          ($1=="installs" && index($3,"usr/local/mavergreen/.base/")!=1)) {
+        if(!manifest_subject[$2]++)count["manifest"]++
+      }
       if($1=="manifest") {
         if(!manifest_present[$2]++)count["base"]++
         if(repository!="")count["repository"]++

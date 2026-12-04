@@ -176,10 +176,27 @@ fat_host_macho() {
 payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a payload cannot be read, or the registry cannot answer (why in _pf_why).
   _pf_why="";_pf_pkg=$1;_pf_expanded=$2
   _root=$2.volume;_loc=
-  sh "$SELF/pkg_read.sh" volume "$2" "$_root" || { _pf_why="cannot prepare the validated installed volume of $1";return 1; }
+  sh "$SELF/pkg_read.sh" volume "$2" "$_root" --manifest-origins > "$sa_tmp/volume-origins" ||
+    { _pf_why="cannot prepare the validated installed volume of $1";return 1; }
+  LC_ALL=C awk -F '\t' -v package="$1" '
+    function escape(s) {gsub(/%/,"%25",s);gsub(/ /,"%20",s);return s}
+    NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-pkg-manifest-origins/v1")bad=1;next}
+    done {bad=1;next}
+    $1=="end" {if(NF!=2 || $2!~/^[0-9]+$/ || $2!=n)bad=1;done=1;next}
+    $1=="origin" && NF==5 && $4~/^\// && $5~/^(file|symlink|dir)$/ {
+      print "manifest-origin",package,escape($2),$3,escape($4),$5;n++;next
+    }
+    {bad=1}
+    END{exit bad || !done ? 2 : 0}
+  ' "$sa_tmp/volume-origins" > "$sa_tmp/manifest-origins" ||
+    { _pf_why="cannot validate installed manifest origins for $1";return 1; }
+  cat "$sa_tmp/manifest-origins" || return 1
   macho_facts "$1" "$_root" "$(printf '%s' "$_loc" | enc)" || { _pf_why="$_mf_why"; return 1; }
-  ( cd "$_root" && find . \( -type f -o -type l \) ) | sed 's|^\./||' | enc \
-    | awk -v pkg="$1" -v loc="$(printf '%s' "$_loc" | enc)" '{ print "installs " pkg " " loc $0 }'
+  ( cd "$_root" && find . \( -type f -o -type l \) ) > "$sa_tmp/installed-paths" ||
+    { _pf_why="cannot enumerate installed paths of $_pf_pkg";return 1; }
+  LC_ALL=C awk -v pkg="$1" '
+    {sub(/^\.\//,"");gsub(/%/,"%25");gsub(/ /,"%20");print "installs",pkg,$0}
+  ' "$sa_tmp/installed-paths" || return 1
   ( cd "$_root" && find . -type d \( -name '*.app' -o -name '*.prefPane' -o -name '*.kext' -o -name '*.bundle' \
       -o -name '*.plugin' -o -name '*.framework' -o -name '*.appex' -o -name '*.xpc' -o -name '*.jdk' \) ) > "$sa_tmp/bundles" ||
     { _pf_why="cannot enumerate the bundles of $_pf_pkg";return 1; }
@@ -225,7 +242,7 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
   set -- "$_pf_pkg" "$_pf_expanded"
   # spec: tests/policy-artifact-package-layout-test.sh -- the shared installed volume includes relocated manifests; preserve existing encoded fact fields.
   for _mf in "$_root"/usr/local/mavergreen/*/mavergreen.plist; do
-    [ -f "$_mf" ] || continue
+    [ -f "$_mf" ] && [ ! -L "$_mf" ] || continue
     _dir="$(basename "$(dirname "$_mf")" | enc)"
     cp "$_mf" "$sa_tmp/$(basename "$(dirname "$_mf")").plist" || { _pf_why="cannot keep $_mf"; return 1; }
     _mp="$("$STEVEDORE" plist get "$_mf" product 2>/dev/null)" || _mp=""

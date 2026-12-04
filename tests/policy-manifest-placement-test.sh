@@ -1,0 +1,58 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/check-artifact-conformance.sh -- production manifests belong to components installed at / while generic package readers resolve all declared locations.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+w=$(mktemp -d "${TMPDIR:-/tmp}/manifest-placement.XXXXXX")
+trap 'rm -rf "$w"' EXIT
+v=1.2-mavericks.1
+asset=sdl3-$v.pkg
+mkdir -p "$w/dist" "$w/repo" "$w/relocated/share" "$w/root/usr/local/mavergreen"
+cat > "$w/relocated/mavergreen.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>product</key><string>sdl3</string>
+<key>identifier</key><string>dev.mavergreen.sdl3</string>
+<key>version</key><string>1.2-mavericks.1</string>
+</dict></plist>
+PLIST
+printf 'fixture documentation\n' > "$w/relocated/share/readme"
+cp -R "$w/relocated" "$w/root/usr/local/mavergreen/sdl3"
+printf '# Fixture\n\n## Conformance deviations\n\n- no-standalone:sdl3: The fixture only installs documentation\n' > "$w/repo/INGREDIENTS.md"
+package() {
+ SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/build_component_pkg.sh" --root "$1" \
+  --identifier dev.mavergreen.sdl3 --version "$v" --install-location "$2" --out "$w/component.pkg" > "$w/package-log" 2>&1 ||
+  { cat "$w/package-log";exit 1; }
+ SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/set_install_floor.sh" --base-version 1.0.0 \
+  --identifier dev.mavergreen.sdl3 --title SDL3 --component "$w/component.pkg" \
+  --out "$w/dist/$asset" --host-arch x86_64 >> "$w/package-log" 2>&1 ||
+  { cat "$w/package-log";exit 1; }
+}
+observe() {
+ suffix=$1;want=$2;verdict=$3
+ GITHUB_REPOSITORY=Mavergreen/sdl3 sh "$here/scripts/artifact-facts.sh" "$w/dist" "$v" "$w/repo" > "$w/$suffix.facts"
+ grep -qx "manifest $asset sdl3 dev.mavergreen.sdl3 sdl3" "$w/$suffix.facts"
+ rc=0
+ sh "$here/scripts/check-artifact-conformance.sh" --identity-observations "$w/$suffix.report" \
+  < "$w/$suffix.facts" > "$w/$suffix.log" 2>&1 || rc=$?
+ [ "$rc" = "$want" ] || { echo "FAIL: $suffix conformance exit $rc, expected $want";cat "$w/$suffix.log";exit 1; }
+ sh "$here/scripts/policy/format.sh" validate "$w/$suffix.report"
+ awk -F '\t' -v want="$verdict" '$1=="result" && $2=="manifest" && $3==want {n++} END{exit n!=1}' "$w/$suffix.report" ||
+  { echo "FAIL: $suffix report omitted manifest verdict $verdict";cat "$w/$suffix.report";exit 1; }
+}
+package "$w/root" /
+observe root 0 pass
+awk '$1!="manifest-origin" {print}' "$w/root.facts" > "$w/omitted-origin.facts"
+rc=0
+sh "$here/scripts/check-artifact-conformance.sh" --identity-observations "$w/omitted-origin.report" \
+ < "$w/omitted-origin.facts" > "$w/omitted-origin.log" 2>&1 || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/omitted-origin.report" ] ||
+ { echo 'FAIL: unavailable manifest origin produced a completed verdict';exit 1; }
+rm -f "$w/component.pkg" "$w/dist/$asset"
+package "$w/relocated" /usr/local/mavergreen/sdl3
+[ "$(sh "$here/scripts/pkg_read.sh" plist "$w/dist/$asset" product)" = sdl3 ] ||
+ { echo 'FAIL: generic reader lost the relocated manifest';exit 1; }
+observe relocated 1 fail
+printf '%s\n' "- manifest:$asset: This exact fixture keeps a vendor component's install location" >> "$w/repo/INGREDIENTS.md"
+observe scoped 0 exempt-with-record
+printf 'PASS: policy-manifest-placement\n'

@@ -13,6 +13,7 @@ BEGIN {
   identities["launchd-label"]=1
   identities["base"]=1
   identities["repository"]=1
+  identities["manifest"]=1
  } else if (tier=="runtime") {
   required["runtime-evidence-trust"]="trust"
   required["runtime-host"]="host"
