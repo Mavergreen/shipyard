@@ -162,6 +162,8 @@ want 7.7-mavericks.1 "no-derive skips fallback product recipe too" --product x -
 mkdir -p "$w/stub"
 cp "$here/../scripts/"*.sh "$w/stub/"
 cp -R "$here/../scripts/lib" "$w/stub/lib"
+mkdir -p "$w/stub/policy/rules"
+cp "$here/../scripts/policy/rules/versioning.sh" "$w/stub/policy/rules/"
 printf '#!/bin/sh\nexit 0\n' > "$w/stub/version.sh"
 _rc=0; sh "$w/stub/release-version.sh" --root "$w/port1" --product x >"$w/out" 2>&1 || _rc=$?
 [ "$_rc" = 1 ] || { echo "FAIL: an empty FULL= must exit 1, got $_rc"; exit 1; }

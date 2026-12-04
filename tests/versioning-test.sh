@@ -54,6 +54,20 @@ fails "$w/ex" 'only port and counter'
 ing "$w/bad" '- Bad_Short: port'
 fails "$w/bad" Bad_Short
 
+# spec: scripts/versioning.sh -- one exact section and a project-relative upstream path are required.
+ing "$w/two-sections" '- port' '' '## Versioning' '' '- counter'
+fails "$w/two-sections" 'more than one ## Versioning'
+ing "$w/almost" '- port'
+sed 's/^## Versioning$/## Versioning examples/' "$w/almost/INGREDIENTS.md" > "$w/almost/file"
+mv "$w/almost/file" "$w/almost/INGREDIENTS.md"
+fails "$w/almost" 'declares no versioning scheme' --product x
+ing "$w/short-space" '- sw ift: port'
+fails "$w/short-space" 'not a product short name'
+for path in /tmp/file ../VERSION nested/../VERSION ./VERSION double//VERSION; do
+  ing "$w/bad-path" "- port $path"
+  fails "$w/bad-path" 'must be a repository-relative file path'
+done
+
 ing "$w/pr" 'Some prose here.' '- a: semver' 'More prose.' '' '## Later' '' '- x: semver'
 eq "$(sh "$S" --root "$w/pr")" "a${TAB}semver${TAB}" "prose ignored, section ends at next heading"
 
@@ -83,5 +97,8 @@ eq "$got" "$(printf 'versioning go126 port\nversioning tool self-upstream-date')
 ing "$w/afbad" '- calver'
 got="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1 "$w/afbad" 2>/dev/null || :)"
 printf '%s\n' "$got" | grep -q '^abort .*calver' || { echo "FAIL: a malformed section aborts the fact stream: $got"; exit 1; }
+
+sh "$here/../scripts/policy-check.sh" --list > "$w/list"
+awk -F '\t' '$1=="version-scheme" && $2=="implemented" {good++} END{exit good!=1}' "$w/list"
 
 echo "PASS: versioning"
