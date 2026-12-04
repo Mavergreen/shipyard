@@ -1,10 +1,18 @@
 # consumer-preset-inheritance
 
-State: planned; no executable enforcement is claimed.
+State: implemented for current tracked consumer architecture presets.
 
 Contract: Product x86_64/arm64 presets inherit shared target presets and do not supply binaryDir or a shared root; local overrides use ignored uniquely named presets.
 
-Intended home: `scripts/check-family-conventions.sh`.
+Runner: `scripts/policy/rules/presets.sh`.
+
+Each declared `x86_64` or `arm64` configure preset must inherit the matching
+installed Shipyard preset. The checker traverses local parents in the same
+file and refuses their competing directory and root values. A consumer
+may declare only its supported architecture. Includes outside the installed
+shared preset path require separate source ownership evidence.
+
+Evidence: `tests/policy-consumer-presets-test.sh`.
 
 ## Source context
 
@@ -20,4 +28,4 @@ Binding: Finding:  target-default/preset-root-derived: shared preset target sema
 >   Mac. A consumer's presets are named `x86_64` and `arm64`, supply neither `MAVERICKS_BUILD_ROOT` nor
 >   `binaryDir`, and just inherit:
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root ROOT` for checkout results.

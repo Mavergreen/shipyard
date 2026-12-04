@@ -25,6 +25,7 @@ cat > "$w/expected" <<'DATA'
 clean	assertions-fail	not-applicable
 clean	automerge-preset-no-repeat	not-applicable
 clean	cannot-verify-blocked	pass
+clean	consumer-preset-inheritance	not-applicable
 clean	ingredients-present	pass
 clean	local-compat-decision	pass
 clean	msc-template	not-applicable
@@ -52,6 +53,7 @@ clean	working-files-private	pass
 tracked-version	assertions-fail	not-applicable
 tracked-version	automerge-preset-no-repeat	not-applicable
 tracked-version	cannot-verify-blocked	pass
+tracked-version	consumer-preset-inheritance	not-applicable
 tracked-version	ingredients-present	pass
 tracked-version	local-compat-decision	pass
 tracked-version	msc-template	not-applicable
@@ -79,6 +81,7 @@ tracked-version	working-files-private	pass
 tracked-work	assertions-fail	not-applicable
 tracked-work	automerge-preset-no-repeat	not-applicable
 tracked-work	cannot-verify-blocked	pass
+tracked-work	consumer-preset-inheritance	not-applicable
 tracked-work	ingredients-present	pass
 tracked-work	local-compat-decision	pass
 tracked-work	msc-template	not-applicable
