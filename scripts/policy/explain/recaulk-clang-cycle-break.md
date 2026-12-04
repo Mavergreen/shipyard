@@ -1,6 +1,6 @@
 # recaulk-clang-cycle-break
 
-State: planned; no executable enforcement is claimed.
+State: implemented when rendering current Recaulk release state. Clang input paths must be absent from the declaration and excluded by the native repackage trigger. Historical marker reads remain scoped to their revision.
 
 Contract: Exclude the Recaulk clang22 pin from declared release state and ingredient repackage triggers so reciprocal toolchain/Recaulk rebuilds cannot create an endless release cycle.
 

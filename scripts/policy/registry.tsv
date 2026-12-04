@@ -237,7 +237,7 @@ publish-retry-cleanup	workflow	shared-publisher	workflow/publisher-retry.sh	scen
 publish-retry-scoped	workflow	declared	-	typed	scoped	publish-retry-scoped.md	planned	check	workflow	legacy-home=scripts/required-gate.sh	pending
 push-purpose	decision	declared	-	typed	scoped	push-purpose.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 queue-local	checkout	declared	-	typed	scoped	queue-local.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-recaulk-clang-cycle-break	operation	declared	-	typed	scoped	recaulk-clang-cycle-break.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
+recaulk-clang-cycle-break	operation	current-recaulk-release-state	rules/release-state.sh	typed	none	recaulk-clang-cycle-break.md	implemented	render-release-state	release-state	recaulk-origin-and-native-repackage-trigger	tests/release-state-test.sh
 recaulk-no-sdk-symbol	artifact	declared	-	typed	scoped	recaulk-no-sdk-symbol.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 registry-line-identity	checkout	declared	rules/product-registry.sh	typed	none	registry-line-identity.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
 registry-member	checkout	declared	-	typed	scoped	registry-member.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending

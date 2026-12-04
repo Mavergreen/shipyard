@@ -269,6 +269,37 @@ $GIT -C "$r" commit -q -m 'historical release points at a link'
 rc=0
 sh "$S" --root "$r" --ref HEAD > "$w/invalid-output" 2> "$w/invalid-error" || rc=$?
 [ "$rc" = 2 ] && [ ! -s "$w/invalid-output" ] || { echo 'FAIL: historical symlink became release state';exit 1; }
+# spec: scripts/release-state.sh -- Recaulk's Clang pin is absent both from declared state and from the automatic repackage trigger.
+cycle="$w/recaulk-cycle"
+mkdir -p "$cycle/components/clang22" "$cycle/.github/workflows"
+git -C "$cycle" init -q
+git -C "$cycle" remote add origin https://github.com/Mavergreen/recaulk.git
+printf '1.2.3\n' > "$cycle/UPSTREAM_VERSION"
+printf '22.1.8-mavericks.3\n' > "$cycle/components/clang22/version"
+printf 'source checksum\n' > "$cycle/components/clang22/linux-sha256"
+printf '## Declared state\n\n- upstream: UPSTREAM_VERSION\n' > "$cycle/INGREDIENTS.md"
+cat > "$cycle/.github/workflows/repackage-on-ingredient-bump.yml" <<'CYCLE'
+on:
+  push:
+    branches: [main]
+    paths: [components/drydock/version]
+jobs:
+  repackage:
+    uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1
+CYCLE
+git -C "$cycle" add .
+git -C "$cycle" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm 'no reciprocal release'
+sh "$S" --root "$cycle" > "$w/cycle-good"
+printf '%s\n' '- clang22: components/clang22/version' >> "$cycle/INGREDIENTS.md"
+rc=0;sh "$S" --root "$cycle" > "$w/cycle-out" 2> "$w/cycle-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/cycle-out" ] && grep -q 'Clang pin is in Recaulk' "$w/cycle-error" ||
+  { echo 'FAIL: Recaulk digest accepted a reciprocal Clang declaration';exit 1; }
+git -C "$cycle" show HEAD:INGREDIENTS.md > "$cycle/INGREDIENTS.md"
+sed 's,components/drydock/version,components/**,' "$cycle/.github/workflows/repackage-on-ingredient-bump.yml" > "$w/cycle-workflow"
+mv "$w/cycle-workflow" "$cycle/.github/workflows/repackage-on-ingredient-bump.yml"
+rc=0;sh "$S" --root "$cycle" > "$w/cycle-out" 2> "$w/cycle-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/cycle-out" ] && grep -q 'Clang pin still triggers Recaulk' "$w/cycle-error" ||
+  { echo 'FAIL: Recaulk accepted a repackage glob including Clang';exit 1; }
 # spec: scripts/policy/registry.tsv -- release-state rules are executable through their own operation rather than prepared-source checks.
 sh "$here/../scripts/policy-check.sh" --list > "$w/list"
 for id in declared-state upstream-state-agrees;do
