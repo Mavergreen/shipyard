@@ -44,6 +44,14 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
      elif [ "$status" = missing ] || [ "$value" = true ] || [ "$value" = false ];then verdict=fail;provider=api;operation=set-repository-automerge;remedy=$operation
      else remedy=malformed-automerge-observation;fi
     else remedy=unsupported-automerge-requirement;fi;;
+   github-repository-visibility)
+    if [ "$status" = observed ] && [ "$locator" = "/repos/$subject" ];then
+     case "$value" in
+      public)verdict=pass;remedy=-;;
+      private|internal)verdict=fail;remedy=review-repository-visibility;;
+      *)remedy=malformed-repository-visibility;;
+     esac
+    else remedy=repository-visibility-needs-evidence;fi;;
    github-secret-eligibility)
     # spec: tests/policy-remote-test.sh -- Eligibility and runtime validity are distinct capabilities.
     if [ "$desired" != organization ];then remedy=unsupported-secret-scope

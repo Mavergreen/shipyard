@@ -27,7 +27,11 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
  }
  if($1=="desired") {
   if(NF!=7 || $2!~/^[a-z][a-z0-9-]*$/ || $3=="" || $5=="" || $6=="" || $7=="")fail("invalid requirement")
-  if($4!~/^github-(automerge|required-checks|actions-policy|secret-eligibility|secret-runtime|app-access|package-access|topics)$/)fail("unknown capability")
+  if($4!~/^github-(automerge|required-checks|actions-policy|secret-eligibility|secret-runtime|app-access|package-access|topics|repository-visibility)$/)fail("unknown capability")
+  if($4=="github-repository-visibility" || $2=="repo-public") {
+   if($4!="github-repository-visibility" || $2!="repo-public" || $5!="public" || $6!="repository")fail("invalid public repository requirement")
+   visibility_subject=$3
+  }
   k=$2 SUBSEP $3;if(req[k]++)fail("duplicate requirement");revisions[k]=$7;nr++;next
  }
  if($1=="observation") {
@@ -39,6 +43,7 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
 }
 END {
  if(!done || !nr)fail("incomplete input")
+ if(visibility_subject!="" && visibility_subject!=values["repository"])fail("wrong public repository subject")
  if(!github_repository_valid(values["repository"]))fail("invalid GitHub repository identity")
  if(length(values["source-sha256"])!=64 || values["source-sha256"]!~/^[0-9a-f]+$/)fail("invalid source digest")
  if(values["kind"]!="observations" || values["policy-version"]!=version)fail("wrong policy identity")

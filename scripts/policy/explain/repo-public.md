@@ -1,8 +1,8 @@
 # repo-public
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the explicit remote tier.
 
-Existing or intended home: `fleet:configure`. Tier: remote.
+Native authority: `scripts/policy/remote.sh`. Fleet reads the exact repository's visibility through GitHub. Public visibility passes, private or internal visibility fails, and unavailable visibility blocks the check. A visibility change requires a separate decision. Visibility establishes only this prerequisite for receiving organization secrets.
 
 ## Source context
 

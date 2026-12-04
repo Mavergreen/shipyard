@@ -25,9 +25,10 @@ cmp -s "$w/source" "$w/after" || { echo 'policy-remote: source changed during ex
 shasum -a 256 < "$w/source" > "$w/hash";read -r source rest < "$w/hash"
 printf 'schema\tshipyard-remote/v1\nidentity\tkind\tdesired\nidentity\tpolicy-version\t%s\nidentity\trepository\t%s\nidentity\tsource-revision\t%s\nidentity\tsource-sha256\t%s\n' "$version" "$repo" "$revision" "$source"
 printf 'desired\tautomerge-enabled\t%s\tgithub-automerge\ttrue\trepository\t%s\n' "$repo" "$revision"
+printf 'desired\trepo-public\t%s\tgithub-repository-visibility\tpublic\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-required-checks\t%s\tgithub-required-checks\t%s\trepository\t%s\n' "$repo" "$checks" "$revision"
 printf 'desired\tgithub-actions-policy\t%s\tgithub-actions-policy\tread-no-approve\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-topics\t%s\tgithub-topics\tvalid\trepository\t%s\n' "$repo" "$revision"
 awk -F '\t' -v repo="$repo" -v revision="$revision" '$1=="requirement" {print "desired\t" $2 "\t" repo "\t" $2 "\t" $3 "\trepository\t" revision}' "$w/capabilities"
 extra=$(awk -F '\t' '$1=="requirement" {n++} END{print n+0}' "$w/capabilities")
-printf 'end\t%s\n' "$((9+extra))"
+printf 'end\t%s\n' "$((10+extra))"
