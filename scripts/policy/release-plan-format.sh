@@ -3,9 +3,10 @@
 # spec: tests/release-plan-test.sh -- complete release plans cannot silently lose mandatory proofs.
 set -eu
 [ $# = 1 ] && [ -f "$1" ] || exit 2
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 w=$(mktemp "${TMPDIR:-/tmp}/release-plan-format.XXXXXX");trap 'rm -f "$w"' EXIT
 LC_ALL=C tr -d '\000' < "$1" > "$w";cmp -s "$1" "$w" || exit 2
-LC_ALL=C awk -F '\t' '
+LC_ALL=C awk -F '\t' -f "$SELF/github-repository.awk" -f - "$w" <<'AWK'
  function hash(s) {return length(s)==64 && s !~ /[^a-f0-9]/}
  NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-release-plan/v1")bad=1;next}
  {
@@ -15,7 +16,7 @@ LC_ALL=C awk -F '\t' '
    if(NF!=3 || ids[$2]++)bad=1;v[$2]=$3
    if($2~/^(source-snapshot-sha256|context-sha256|version-facts-sha256|helper-tree-sha256|policy-code-sha256)$/) {if(!hash($3))bad=1}
    else if($2=="product") {if($3!~/^[a-z0-9][a-z0-9-]*$/)bad=1}
-   else if($2=="repository") {if($3!~/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)bad=1}
+   else if($2=="repository") {if(!github_repository_valid($3))bad=1}
    else if($2=="model") {if($3!~/^(auto-cut|deliberate)$/)bad=1}
    else if($2=="state") {s=$3;sub(/^v1:sha256:/,"",s);if(s==$3 || !hash(s))bad=1}
    else if($2=="version") {if($3!~/^[A-Za-z0-9][A-Za-z0-9._+-]*$/)bad=1}
@@ -47,4 +48,4 @@ LC_ALL=C awk -F '\t' '
   }
   if(!done)bad=1;exit bad ? 2 : 0
  }
-' "$w"
+AWK
