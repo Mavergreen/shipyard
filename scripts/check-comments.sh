@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: check-comments.sh [path...]
+#   usage: check-comments.sh [--contract ID] [path...]
 #          with no paths, scans every tracked *.sh and *.yml outside a vendored
 #          tree (lib/vendored.sh). A path named on
 #          the command line that is not a readable file is a usage error, not
@@ -10,13 +10,31 @@
 #          stderr. Exit 0 clean, 1 if any violation was found, 2 on a usage
 #          error.
 set -eu
+selected=all
+if [ "${1-}" = --contract ];then
+  [ $# -ge 2 ] || { echo 'check-comments: --contract requires a contract ID' >&2;exit 2; }
+  selected=$2;shift 2
+  case "$selected" in comment-reason|comment-citation|comment-exceptions);;*)echo "check-comments: unknown contract $selected" >&2;exit 2;;esac
+fi
 ROOT="$(pwd)"
 REASONS="$ROOT/comment-reasons"
 # spec: SKILL.md "Comments cite a reason" -- opt-in via comment-reasons keeps
 #       14 consumer repos green until each has swept; the path is the REPO's, never shipyard's
 #       installed prefix, since consumers run this script from there.
-[ -f "$REASONS" ] || exit 0
-alt="$(tr '\n' '|' < "$REASONS" | sed 's/|$//')"
+[ -e "$REASONS" ] || { [ ! -L "$REASONS" ] && exit 0; }
+if [ ! -f "$REASONS" ] || [ -L "$REASONS" ];then
+  echo 'check-comments: comment-reasons must be a regular repo-local file' >&2
+  exit 2
+fi
+# spec: tests/check-comments-test.sh -- opt-in data can select the closed tags, never add new ones.
+if ! alt="$(LC_ALL=C awk '
+  /^(platform|spec)$/ {printf "%s%s", seen ? "|" : "", $0;seen=1;next}
+  {bad=1}
+  END{exit bad || !seen ? 2 : 0}
+' "$REASONS")";then
+  echo 'check-comments: comment-reasons needs one recognised tag per line (platform or spec)' >&2
+  exit 2
+fi
 
 _tmp="${TMPDIR:-/tmp}"
 countfile="$(mktemp "${_tmp%/}/check-comments-count.XXXXXX")"
@@ -60,8 +78,15 @@ fi
 rc=0
 while IFS= read -r f; do
   [ -f "$f" ] || continue
-  awk -v FNAME="$f" -v ALT="$alt" -v COUNTFILE="$countfile" '
+  awk_rc=0
+  LC_ALL=C awk -v FNAME="$f" -v ALT="$alt" -v COUNTFILE="$countfile" -v SELECTED="$selected" '
     BEGIN { split(ALT, r, "|"); for (i in r) ok[r[i]] = 1 }
+
+    function finding(rule, remedy) {
+      if (SELECTED != "all" && SELECTED != rule) return
+      printf "%s:%d: %s\n    %s\n", FNAME, FNR, $0, remedy
+      bad++
+    }
 
     # spec: SKILL.md "Comments cite a reason" -- counting occurrences of a
     #       one-character needle without a separate loop at every call site: replace each with
@@ -120,7 +145,7 @@ while IFS= read -r f; do
     FNR == 1 && /^#!/ { next }
     !/^[ \t]*#/ { intag = 0; inusage = 0; next }
 
-    /^[ \t]*#[ \t]*shellcheck/ { next }
+    /^[ \t]*#[ \t]*shellcheck[ \t]+[a-z][a-z-]*=[^ \t]/ { next }
     # spec: SKILL.md "Comments cite a reason" -- a continuation is recognized by
     #       indentation of its content past the label, not by the column of the leading "#":
     #       that character sits in column 1 for every left-margin comment, tag line and
@@ -128,8 +153,7 @@ while IFS= read -r f; do
     #       is where the text after "#" begins.
     /^[ \t]*#[ \t]*usage:/ {
       if (sawcode == 1) {
-        printf "%s:%d: %s\n    a usage: block must come before the first line of code -- the exemption covers a header contract; anywhere else it is unlimited untagged prose under a four-letter word. Move it to the top, or cite a reason\n", FNAME, FNR, $0
-        bad++
+        finding("comment-exceptions", "a usage: block must come before the first line of code. Move the invocation contract to the header or cite a reason")
         inusage = 0
         next
       }
@@ -159,11 +183,15 @@ while IFS= read -r f; do
         if (tag == "spec") {
           rest = line; sub(/^spec:[ \t]*/, "", rest)
           if (rest !~ /[^ \t\/]+\/[^ \t\/]+|\.(sh|yml|md|cmake|bats)|[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|check[ \t]+[0-9]+[a-z]*|decision[ \t]+[0-9]+|ruling[ \t]+[0-9]+|[A-Z][A-Za-z0-9]*-[A-Za-z0-9]+-[0-9]+/) {
-            printf "%s:%d: %s\n    spec: needs a locatable citation -- e.g. \"# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md check 15\"\n", FNAME, FNR, $0
-            bad++
+            finding("comment-citation", "spec: needs a locatable citation, such as SKILL.md check 15 or a tracked test")
             intag = 0
             next
           }
+        }
+        if (tag == "platform" && line ~ /^platform:[ \t]*$/) {
+          finding("comment-reason", "cite a reason after platform: record the external fact about the platform or tool")
+          intag = 0
+          next
         }
         intag = 1; match($0, /^[ \t]*#[ \t]*/); tagcol = RLENGTH + 1; next
       }
@@ -173,10 +201,9 @@ while IFS= read -r f; do
       }
       intag = 0
       if (line ~ /^[a-z][a-z0-9_-]*:/)
-        printf "%s:%d: %s\n    unknown reason \"%s\" -- propose a new reason to Amitai, do not invent a tag\n", FNAME, FNR, $0, tag
+        finding("comment-reason", "unknown reason \"" tag "\" -- propose a new reason to Amitai")
       else
-        printf "%s:%d: %s\n    cite a reason: \"# platform: <a platform fact that bit us>\" or \"# spec: <where the decision lives>\"\n", FNAME, FNR, $0
-      bad++
+        finding("comment-reason", "cite a reason using # platform: <an external fact> or # spec: <where the decision lives>")
     }
     END {
       if (bad > 0) {
@@ -185,7 +212,8 @@ while IFS= read -r f; do
         exit 1
       }
     }
-  ' "$f" || rc=1
+  ' "$f" || awk_rc=$?
+  case "$awk_rc" in 0);;1)rc=1;;*)echo "check-comments: could not inspect $f" >&2;exit 2;;esac
 done < "$listfile"
 
 n=0

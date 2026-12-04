@@ -1,8 +1,14 @@
 # comment-reason
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for opted-in repository comment review.
 
-Existing or intended home: `scripts/check-comments.sh`. Tier: decision.
+Runner: `scripts/policy/rules/comment-contract.sh`. Tier: decision.
+
+The linter accepts only the configured subset of the two recognised reasons, platform and spec. An untagged comment, an unknown tag, an empty platform reason or a registry attempting to add a third tag is refused. A reviewer still judges whether a claimed platform fact is true and worth retaining.
+
+Run `sh scripts/check-comments.sh --contract comment-reason` from the checkout to
+select this contract. The family conventions gate runs the complete linter.
+Evidence: `tests/check-comments-test.sh`.
 
 ## Source context
 
@@ -66,4 +72,4 @@ Binding: Finding:  comment-reason: new projects commit comment-reasons platform/
 >    writing file headers explaining what the code does and sweeping them out later; it starts with the
 >    file in place and check 15 already green.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this decision contract.

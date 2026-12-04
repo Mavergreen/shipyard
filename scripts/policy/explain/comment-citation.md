@@ -1,8 +1,14 @@
 # comment-citation
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for opted-in repository comment review.
 
-Existing or intended home: `scripts/check-comments.sh`. Tier: decision.
+Runner: `scripts/policy/rules/comment-contract.sh`. Tier: decision.
+
+The linter requires a locatable citation on the spec tag line itself. Continuations may provide explanation. A reviewer still verifies that the cited authority exists, applies and supports the claim.
+
+Run `sh scripts/check-comments.sh --contract comment-citation` from the checkout to
+select this contract. The family conventions gate runs the complete linter.
+Evidence: `tests/check-comments-test.sh`.
 
 ## Source context
 
@@ -31,4 +37,4 @@ Binding: Finding:  comment-citation: gate checks cited reason not truth; reviewe
 > sounding authoritative — would have passed a citation check outright. Truth still costs a reviewer; this
 > convention buys back volume, not correctness.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this decision contract.

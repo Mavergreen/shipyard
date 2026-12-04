@@ -334,4 +334,35 @@ dangling="$( (cd "$here/.." && git ls-files -z '*.sh' '*.yml' | xargs -0 grep -n
 [ -z "$dangling" ] \
   || { echo "FAIL dangling-citation: a path into the spec and plan directories is cited on those lines, and the directories are gitignored, so the citation resolves for nobody -- not for the fourteen consumers that receive these scripts through @v1, and not for a fresh clone of shipyard. Cite something tracked (SKILL.md, a test, a script): $dangling"; exit 1; }
 
+bad empty_platform 'cite a reason' <<'EOF'
+#!/bin/sh
+# platform:
+echo hi
+EOF
+
+bad fake_shellcheck 'cite a reason' <<'EOF'
+#!/bin/sh
+# shellcheck-escaped prose disguised as a directive
+echo hi
+EOF
+
+mkdir "$w/closed-reasons"
+printf 'platform\nspec\nbecause\n' > "$w/closed-reasons/comment-reasons"
+printf '# because: adding a tag locally cannot expand family policy\n' > "$w/closed-reasons/example.sh"
+rc=0
+(cd "$w/closed-reasons" && sh "$S" example.sh) > "$w/reasons.out" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || { echo "FAIL closed-reasons: unrecognised comment-reasons entry returned $rc, expected 2"; exit 1; }
+grep -q 'comment-reasons' "$w/reasons.out" || { echo 'FAIL closed-reasons: malformed declaration has no named remedy'; exit 1; }
+
+printf '%s\n' '# spec: prose without a citation' '# because: a new tag' 'x=1' '# usage: too late' > "$w/mixed.sh"
+for contract in comment-reason comment-citation comment-exceptions; do
+  rc=0
+  sh "$here/../scripts/policy/rules/comment-contract.sh" "$contract" --root "$here/.." "$w/mixed.sh" > "$w/$contract.out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] || { echo "FAIL $contract: expected a named violation, got $rc"; exit 1; }
+  [ "$(grep -cE 'mixed[.]sh:[0-9]+: ' "$w/$contract.out")" -eq 1 ] || { echo "FAIL $contract: wrong finding scope"; cat "$w/$contract.out"; exit 1; }
+done
+grep -q 'locatable citation' "$w/comment-citation.out" || exit 1
+grep -q 'unknown reason' "$w/comment-reason.out" || exit 1
+grep -q 'before the first line of code' "$w/comment-exceptions.out" || exit 1
+
 echo "PASS: check-comments"

@@ -1,8 +1,14 @@
 # comment-exceptions
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for opted-in repository comment review.
 
-Existing or intended home: `scripts/check-comments.sh`. Tier: decision.
+Runner: `scripts/policy/rules/comment-contract.sh`. Tier: decision.
+
+The linter recognises structural shebangs, machine directives, header usage blocks and shell heredoc payloads. Family check 15 retains the repository-wide comments deviation and rejects scopes. The recognised exemptions do not determine whether free prose is needed or correct.
+
+Run `sh scripts/check-comments.sh --contract comment-exceptions` from the checkout to
+select this contract. The family conventions gate runs the complete linter.
+Evidence: `tests/check-comments-test.sh`.
 
 ## Source context
 
@@ -49,4 +55,4 @@ Binding: Finding:  comment-reason/comment-exceptions: check15 opt-in comment-rea
 
 > | **15.** Every comment cites `# platform:` or `# spec:`, delegated to `check-comments.sh`; **opt-in**, only in a repo with its own `comment-reasons` file | See "Comments cite a reason", above, for the full rule. Three false claims that reached review — each confidently wrong, each living in a comment rather than in code — are the reason this check exists at all: a comment is the one artifact that stays wrong while every test passes. Opt-in so `@v1` reaching all fourteen consumers doesn't redden a repo that hasn't swept yet; a swept repo states one declared exception under `INGREDIENTS.md`'s `## Conformance deviations` (`- comments: <reason>`) |
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this decision contract.
