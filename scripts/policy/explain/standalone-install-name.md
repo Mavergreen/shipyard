@@ -1,6 +1,9 @@
 # standalone-install-name
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The artifact tier reads the Mach-O install name of each
+standalone dylib. A matching declared scope can exempt an absolute name equal
+to that dylib’s own package install path. Unused scopes fail across the
+release’s archives. Dylib load and rpath findings still fail conformance.
 
 Existing or intended home: `scripts/check-standalone-archive.sh`. Tier: artifact.
 
