@@ -36,6 +36,9 @@ awk -F '\t' '
  $1=="identity" && $2=="baseline-source-sha256" {before=$3}
  $1=="identity" && $2=="mutant-source-sha256" {after=$3}
  END{exit length(before)!=64 || length(after)!=64 || before==after}' "$w/proof/report.tsv" || fail 'mutation evidence lacks distinct source bindings'
+ln -s "$repo" "$w/source-alias"
+run 2 2 "$reason" "$w/source-alias/in-tree-proof"
+[ ! -e "$repo/in-tree-proof" ] || fail 'a source-root alias allowed publishing inside the checkout'
 run 1 3 "$reason" "$w/survived"
 [ ! -e "$w/survived" ] || fail 'surviving mutation published proof'
 run 1 2 'FAIL: this is a different property' "$w/wrong-reason"

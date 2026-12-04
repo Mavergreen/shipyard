@@ -26,6 +26,9 @@ case "$failure" in 'FAIL: '?*);;*)die 2 'supply the exact reviewed FAIL: diagnos
 case "$out" in /*);;*)out=$PWD/$out;;esac
 [ ! -e "$out" ] && [ ! -L "$out" ] || die 2 'the evidence directory already exists'
 evidence_root=$(sh "$SELF/repository-root.sh" "$root") || exit 2
+parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P) || die 2 'the evidence directory needs an existing parent'
+case "$parent/" in "${evidence_root%/}/"*)die 2 'select an evidence directory outside the source checkout';;esac
+out=$parent/$(basename "$out")
 . "$SELF/test-evidence-library.sh"
 evidence_prepare_path || die 2 'the portable fixture tools are unavailable'
 policy_version=$(sh "$SELF/code-digest.sh") || exit 2
