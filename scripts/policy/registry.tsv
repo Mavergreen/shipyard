@@ -116,7 +116,7 @@ ingredients-present	checkout	declared	rules/checkout.sh	typed	none	ingredients-p
 install-hook-status	operation	declared	-	typed	scoped	install-hook-status.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
 install-order	operation	declared	-	typed	scoped	install-order.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
 install-path	artifact	declared	-	typed	scoped	install-path.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
-install-prefix-atomic	operation	declared	-	typed	scoped	install-prefix-atomic.md	planned	check	operation	legacy-home=scripts/install-products.sh	pending
+install-prefix-atomic	operation	linux-installed-product-prefix	install-prefix.sh	typed	none	install-prefix-atomic.md	implemented	install-products	prefix-install	per-product-lock-complete-staging-and-rollback	tests/install-products-test.sh
 install-requires	operation	declared	-	typed	scoped	install-requires.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
 install-root-safe	operation	declared	-	typed	scoped	install-root-safe.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
 installed-client-trust	runtime	declared	-	typed	scoped	installed-client-trust.md	planned	check	runtime	legacy-home=scripts/sign_and_appcast.sh	pending
