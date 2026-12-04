@@ -33,5 +33,10 @@ for rule in github-topics repository-family-topics repository-kind-topic reposit
  printf 'desired\t%s\t%s\tgithub-topics\tvalid\trepository\t%s\n' "$rule" "$repo" "$revision"
 done
 awk -F '\t' -v repo="$repo" -v revision="$revision" '$1=="requirement" {print "desired\t" $2 "\t" repo "\t" $2 "\t" $3 "\trepository\t" revision}' "$w/capabilities"
+settled=0
+if grep -qx ingredients-settled "$w/checks";then
+ printf 'desired\tsettled-required\t%s\tgithub-required-checks\tingredients-settled\trepository\t%s\n' "$repo" "$revision"
+ settled=1
+fi
 extra=$(awk -F '\t' '$1=="requirement" {n++} END{print n+0}' "$w/capabilities")
-printf 'end\t%s\n' "$((15+extra))"
+printf 'end\t%s\n' "$((15+extra+settled))"

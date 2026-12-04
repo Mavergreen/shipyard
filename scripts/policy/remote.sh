@@ -142,7 +142,20 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
      esac
     fi;;
    github-secret-runtime)remedy=runtime-proof-required;;
-   github-required-checks)remedy=trusted-check-producer-contract-required;;
+   github-required-checks)
+    if [ "$rule" != settled-required ];then remedy=trusted-check-producer-contract-required
+    elif [ "$status" != observed ] || [ "$locator" != "required-check-metadata:$subject/main" ];then remedy=read-effective-main-check-metadata
+    else
+     printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/settled.json" || exit 2
+     rm -f "$w/settled.model"
+     if sh "$SELF/structured/read.sh" read-json "$w/settled.json" --out "$w/settled.model" 2> "$w/settled.error" &&
+      awk -f "$SELF/structured/validate.awk" "$w/settled.model" 2> "$w/settled.error" &&
+      sh "$SELF/structured/bind-source.sh" "$w/settled.model" "$w/settled.json" json &&
+      awk -f "$SELF/remote-settled-status.awk" "$w/settled.model" > "$w/settled.result";then
+      if [ "$(cat "$w/settled.result")" = present ];then verdict=pass;remedy=-
+      else verdict=fail;remedy=require-opted-in-ingredient-status;fi
+     else remedy=malformed-required-check-metadata;fi
+    fi;;
    github-app-access)
     if [ "$desired" != mavergreen-pins-bot ];then remedy=unsupported-app-requirement
     elif [ "$status" = missing ];then verdict=fail;remedy=configure-existing-app-repository-access

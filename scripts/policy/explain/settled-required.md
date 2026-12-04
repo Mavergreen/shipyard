@@ -1,8 +1,8 @@
 # settled-required
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the explicit remote tier.
 
-Existing or intended home: `scripts/ingredients-settled.sh`. Tier: remote.
+The shared required-check discovery selects this obligation when the repository has adopted the settled caller. Fleet supplies complete classic protection and active ruleset metadata for main. The required context must be exactly `ingredients-settled`. A partial metadata read blocks the audit. The finding reports the needed configuration for scoped follow-up.
 
 ## Source context
 
