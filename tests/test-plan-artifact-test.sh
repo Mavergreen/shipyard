@@ -11,7 +11,7 @@ printf 'fixture plist\n' > "$w/repo/input.plist"
 printf 'shape\trequested Mach-O slices exist\tartifact,macho-reader\tartifact:program\ttests/shape.sh\t-\nplist\tplist metadata has required keys\tportable-files,plist-reader\tfixture:input.plist\ttests/plist.sh\t-\nnative\tproduct loads on the actual target\tnative-target\tartifact:program\ttests/native.sh\t-\n' > "$w/repo/test-plan.tsv"
 printf 'target\tDarwin/x86_64\t10.9\n' > "$w/repo/test-target.tsv"
 git -C "$w/repo" add .
-for tool in llvm-readobj stevedore; do printf '#!/bin/sh\nexit 99\n' > "$w/tools/$tool"; chmod +x "$w/tools/$tool"; done
+for tool in llvm-lipo llvm-otool stevedore; do printf '#!/bin/sh\nexit 99\n' > "$w/tools/$tool"; chmod +x "$w/tools/$tool"; done
 printf 'opaque built bytes, never execute\n' > "$w/artifact"
 sh "$here/scripts/policy/snapshot.sh" --root "$w/repo" --out "$w/snapshot"
 source_hash="$(shasum -a 256 < "$w/snapshot" | cut -c1-64)"; artifact_hash="$(shasum -a 256 < "$w/artifact" | cut -c1-64)"
