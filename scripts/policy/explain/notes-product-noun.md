@@ -1,6 +1,6 @@
 # notes-product-noun
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native release notes renderer. It accepts the caller’s explicit product name on one line and adds the port title suffix itself. The per-repository brand choice remains explicit in each caller.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 
