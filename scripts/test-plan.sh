@@ -130,7 +130,13 @@ if [ "$TIER" = runtime ]; then
 fi
 macho_ready=0;plist_ready=0;package_ready=0
 for tool in llvm-readobj llvm-objdump; do command -v "$tool" > /dev/null 2>&1 && macho_ready=1; done
-if command -v stevedore > /dev/null 2>&1; then plist_ready=1;package_ready=1;fi
+if command -v stevedore > /dev/null 2>&1; then package_ready=1;fi
+plist_binding=
+if awk -F '\t' '$0!~/^#/ && NF==6 && $3~/(^|,)plist-reader(,|$)/ {needed=1} END{exit !needed}' "$w/declarations" &&
+   /bin/sh "$SELF/policy/plist-reader-binding.sh" "$ROOT" "$PREPARED" > "$w/plist-reader";then
+  plist_ready=1
+  plist_binding=$(cut -f1 "$w/plist-reader")
+fi
 bats_ready=0; command -v bats > /dev/null 2>&1 && bats_ready=1
 printf 'schema\tshipyard-test-plan/v1\nidentity\thost\t%s\nidentity\ttier\t%s\nidentity\tsource-snapshot-sha256\t%s\nidentity\tcapabilities-sha256\t%s\n' "$HOST" "$TIER" "$(hash_file "$w/snapshot")" "$(hash_file "$SELF/policy/capabilities.tsv")" > "$w/report"
 printf 'identity\tctest-json-sha256\t%s\nidentity\tartifact-bindings-sha256\t%s\nidentity\tprepared-manifest-sha256\t%s\n' "$ctest_hash" "$artifact_bindings_hash" "$prepared_manifest_hash" >> "$w/report"
@@ -222,7 +228,10 @@ LC_ALL=C awk -F '\t' -v tier="$TIER" -v host="$HOST" -v bats="$bats_ready" -v co
         if(c[i]=="native-target" && (!native || input !~ /^artifact:/))blocked("actual native target host and product floor are required; no Rosetta trial")
         if(c[i]=="darwin-services" && !darwin)blocked("actual native Darwin service host is required")
         if(c[i]=="macho-reader" && !macho)blocked("portable native Mach-O reader is required")
-        if(c[i]=="plist-reader" && !plist)blocked("portable native plist reader is required")
+        if(c[i]=="plist-reader") {
+          if(suite~/^ctest:/ || entry!~/[.](sh|bats|bash)$/)blocked("portable plist reading requires a shell suite")
+          else if(!plist)blocked("portable native plist reader is required")
+        }
         if(c[i]=="package-reader" && !package_reader)blocked("portable native package reader is required")
         if(c[i]=="gui" || c[i]=="hardware")blocked("named actual observation provider is required")
         if(c[i]=="artifact" && input !~ /^artifact:/)blocked("artifact observations must bind built bytes")
@@ -256,6 +265,10 @@ LC_ALL=C awk -F '\t' -v tier="$TIER" -v host="$HOST" -v bats="$bats_ready" -v co
     exit code
   }
 ' "$SELF/policy/capabilities.tsv" "$w/snapshot" "$w/decisions" "$w/headers" "$w/discovered" "$w/ctest" "$w/artifacts" "$w/sources" "$w/exemptions" "$w/declarations" >> "$w/report" || status=$?
+if awk -F '\t' '$1=="observation" && $3=="selected" && $5~/(^|,)plist-reader(,|$)/ {needed=1} END{exit !needed}' "$w/report";then
+  [ -n "$plist_binding" ] || exit 2
+  printf 'identity\tplist-reader-sha256\t%s\n' "$plist_binding" >> "$w/report"
+fi
 printf 'end\t%s\n' "$(awk 'END {print NR-1}' "$w/report")" >> "$w/report"
 sh "$SELF/policy/test-plan-format.sh" "$w/report" || exit 2
 [ "$policy_code" = "$(sh "$SELF/policy/code-digest.sh")" ] && [ "$helper_tree" = "$(sh "$SELF/policy/helper-digest.sh")" ] || { echo 'test-plan: trusted implementation changed during planning' >&2;exit 2; }
