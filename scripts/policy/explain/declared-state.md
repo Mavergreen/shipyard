@@ -1,6 +1,8 @@
 # declared-state
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the release-state operation.
+
+The shared release-state operation checks the declaration grammar, binds its canonical names to regular product inputs, and renders a digest from those inputs. It rejects invalid names, ambiguous sections, unreadable values, and hash failures. An unrelated source edit leaves the digest unchanged.
 
 Existing or intended home: `scripts/release-state.sh`. Tier: operation.
 

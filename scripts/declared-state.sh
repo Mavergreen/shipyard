@@ -18,39 +18,44 @@
 #       that must never cut a release (bats; an SDK pinned by hash that will never move).
 set -eu
 root="${1:-.}"
-[ -f "$root/INGREDIENTS.md" ] || exit 0
+ingredients=$root/INGREDIENTS.md
+[ ! -L "$ingredients" ] || { echo 'declared-state.sh: INGREDIENTS.md must be a regular source file' >&2;exit 1; }
+[ -f "$ingredients" ] || exit 0
 
-sed -n '/^## Declared state/,/^## /p' "$root/INGREDIENTS.md" | awk '
-  /^- *[^:]+:/ {
-    line = $0; sub(/^- */, "", line)
-    i = index(line, ":"); name = substr(line, 1, i - 1); rest = substr(line, i + 1)
-    sub(/^ */, "", rest); sub(/ *$/, "", rest)
-    gsub(/ /, "", name)
-
-    if (name !~ /^[a-z0-9][a-z0-9._-]*$/) {
-      print "declared-state.sh: \"" name "\" is not a canonical name (lowercase, digits, . _ -)" > "/dev/stderr"
-      bad = 1; next
+LC_ALL=C awk '
+  function reject(message) {
+    print "declared-state.sh: " message > "/dev/stderr"
+    bad=1
+  }
+  /^## Declared state[[:blank:]]*$/ {
+    if(section++)reject("duplicate Declared state section")
+    active=1;next
+  }
+  /^## / {active=0;next}
+  active && /^-[[:blank:]]*[^:]+:/ {
+    line=$0;sub(/^-[[:blank:]]*/, "", line)
+    i=index(line, ":");name=substr(line, 1, i-1);rest=substr(line, i+1)
+    sub(/[[:blank:]]*$/, "", name)
+    sub(/^[[:blank:]]*/, "", rest);sub(/[[:blank:]]*$/, "", rest)
+    if(name !~ /^[a-z0-9][a-z0-9._-]*$/) {
+      reject("\"" name "\" is not a canonical name (lowercase, digits, . _ -)");next
     }
-    if (rest == "") {
-      print "declared-state.sh: \"" name "\" declares no path" > "/dev/stderr"
-      bad = 1; next
+    if(rest=="") {reject("\"" name "\" declares no path");next}
+    if(rest~/[\001-\037\177]/) {reject("\"" name "\" declares a control byte");next}
+    count=split(rest, fields, ":");path=fields[1]
+    if(path=="" || path~/(^\/|\/$|\/\/|(^|\/)\.\.?($|\/))/) {
+      reject("\"" name "\" declares a path outside the product input grammar: " path);next
     }
-    if (name in seen) {
-      print "declared-state.sh: \"" name "\" is declared twice -- one name, one value" > "/dev/stderr"
-      bad = 1; next
+    if(count>2 || (count==2 && fields[2]!~/^[A-Za-z_][A-Za-z0-9_]*$/)) {
+      reject("\"" name "\" declares an invalid pin key: " rest);next
     }
-    seen[name] = 1
-    if (name == "upstream") { has_upstream = 1 }
-    printf "%s\t%s\n", name, rest
-    n++
+    if(seen[name]++) {reject("\"" name "\" is declared twice -- one name, one value");next}
+    rows[++n]=name "\t" rest
     next
   }
   END {
-    if (n > 0 && !has_upstream) {
-      print "declared-state.sh: no \"upstream\" entry -- every product declares one: the upstream it" > "/dev/stderr"
-      print "  wraps, or (for a product that IS its own source) the version file it commits" > "/dev/stderr"
-      bad = 1
-    }
-    if (bad) exit 1
+    if(n>0 && !seen["upstream"])reject("no \"upstream\" entry -- every product declares its upstream or its own version file")
+    if(bad)exit 1
+    for(i=1;i<=n;i++)print rows[i]
   }
-'
+' "$ingredients"
