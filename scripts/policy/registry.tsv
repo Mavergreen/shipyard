@@ -193,7 +193,7 @@ notes-patch-inventory	operation	release-note-rendering	rules/release-notes.sh	ty
 notes-product-noun	operation	explicit-release-title-product	rules/release-notes.sh	typed	none	notes-product-noun.md	implemented	render-notes	release-notes	explicit-bare-product-name	tests/release-notes-test.sh
 notes-readme-next-release	operation	declared	-	typed	scoped	notes-readme-next-release.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
 notes-release-reason	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-release-reason.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh
-notes-required	operation	declared	-	typed	scoped	notes-required.md	planned	check	operation	legacy-home=scripts/check-release-version.sh	pending
+notes-required	operation	publishing-version-and-release-body	rules/check-release-version.sh	typed	none	notes-required.md	implemented	validate-release	release-version-gate	resolved-version-and-applicable-note-files-or-pin-only-evidence	tests/release-checks-agree-test.sh
 notes-sentence	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-sentence.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh
 notes-three-boundaries	operation	declared	-	typed	scoped	notes-three-boundaries.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
 notes-user-effect	decision	declared	-	typed	scoped	notes-user-effect.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
@@ -211,7 +211,7 @@ payload-modes	operation	component-package-payload	normalize-payload-modes.sh	typ
 pin-bot-token-separated	operation	declared	-	typed	scoped	pin-bot-token-separated.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
 pin-suffix-compared	checkout	declared	-	typed	scoped	pin-suffix-compared.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 pins-early	workflow	declared	-	typed	scoped	pins-early.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-pins-only-notes	operation	declared	-	typed	scoped	pins-only-notes.md	planned	check	operation	legacy-home=scripts/check-release-version.sh	pending
+pins-only-notes	operation	publishing-pins-only-exception	rules/check-release-version.sh	typed	none	pins-only-notes.md	implemented	validate-release	release-version-gate	complete-committed-comparison-and-generated-notes-evidence	tests/check-release-version-test.sh
 pkg-derivation	artifact	declared	-	typed	scoped	pkg-derivation.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 placeholder-registered	artifact	declared	-	typed	scoped	placeholder-registered.md	planned	check	artifact	legacy-home=scripts/check-preset-icons.sh	pending
 plugin-install-user	operation	declared	-	typed	scoped	plugin-install-user.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending

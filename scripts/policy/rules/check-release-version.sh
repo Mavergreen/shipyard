@@ -62,6 +62,10 @@ if [ -n "$NOTES" ] && [ ! -f "$NOTES" ]; then
   echo "check-release-version: --notes-file $NOTES does not exist" >&2
   exit 2
 fi
+if [ -n "$NOTES" ] && { [ -L "$NOTES" ] || [ ! -s "$NOTES" ]; }; then
+  echo "check-release-version: --notes-file $NOTES must be a nonempty regular artifact" >&2
+  exit 1
+fi
 
 # platform: these variables turn the :(exclude,glob) pathspec magic off.
 unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
@@ -133,11 +137,13 @@ pathspecs() {   # $1 = own or pins; writes $work/$1, the own-code pathspecs or t
 changed() {   # $1 = own or pins; prints the paths changed between B and SHA that $1's pathspecs match
   _list="$work/$1"; set --
   while IFS= read -r _s; do set -- "$@" "$_s"; done < "$_list"
-  git -C "$ROOT" diff --no-renames --name-only "refs/tags/$B" "$sha" -- "$@"
+  git -C "$ROOT" diff --no-ext-diff --no-textconv --no-renames --name-only "refs/tags/$B" "$sha" -- "$@"
 }
 
 literal_moves() {   # $1 = a path:KEY pin file; true when its diff between B and SHA changes only literal KEY=VALUE lines
-  git -C "$ROOT" diff --no-color --no-ext-diff -U0 "refs/tags/$B" "$sha" -- ":(literal)$1" | awk '
+  git -C "$ROOT" diff --no-color --no-ext-diff --no-textconv -U0 "refs/tags/$B" "$sha" -- ":(literal)$1" > "$work/literal" ||
+    { echo 'check-release-version: cannot read changed pin assignments' >&2;exit 2; }
+  awk '
     /^@@/ { h = 1; next }
     !h || !/^[-+]/ { next }
     {
@@ -145,12 +151,12 @@ literal_moves() {   # $1 = a path:KEY pin file; true when its diff between B and
       if (l !~ /^[ \t]*(export[ \t]+)?[A-Z][A-Z0-9_]*=/ || l ~ /[$`]/) bad = 1
       v = l; sub(/^[^=]*=/, "", v); if (v !~ /[^= \t]/) bad = 1
     }
-    END { exit bad }'
+    END { exit bad }' "$work/literal"
 }
 
 owned() {   # writes $work/owned: the own code changed between B and SHA, less each path:KEY pin file whose literal assignments alone moved
   pathspecs own
-  changed own > "$work/owned.all"
+  changed own > "$work/owned.all" || { echo 'check-release-version: cannot read own-code changes' >&2;exit 2; }
   (cd "$ROOT" && sh "$SELF/ingredient-pins.sh") > "$work/ipins" || refuse "ingredient-pins.sh failed in $ROOT"
   : > "$work/owned"
   while IFS= read -r _f; do
@@ -261,10 +267,46 @@ case "$_rc" in
   *) sed 's/^/check-release-version: /' "$work/err" >&2; exit 2 ;;
 esac
 pathspecs pins
-changed pins > "$work/pinned"
+changed pins > "$work/pinned" || { echo 'check-release-version: cannot read changed pins' >&2;exit 2; }
 [ -s "$work/pinned" ] || [ -s "$work/actions" ] || refuse "$missing (no pin moved since $B)"
 if [ -n "$NOTES" ]; then
-  if ! grep -qE '^### (Build ingredients|Pinned actions)[[:space:]]*$' "$NOTES" && ! grep -q '^- New upstream: ' "$NOTES"; then
+  # spec: tests/check-release-version-test.sh -- no heading can substitute for the actual action moves or a due upstream change.
+  upstream=
+  if [ "$scheme" = port ]; then
+    due_rc=0
+    MAVERICKS_ROOT="$ROOT" sh "$SELF/policy/rules/upstream-notes.sh" --due "$D" > "$work/due" 2>"$work/due-error" || due_rc=$?
+    case "$due_rc" in
+      0) upstream=$(cat "$work/due");;
+      3) ;;
+      *) cat "$work/due-error" >&2;exit 2;;
+    esac
+  fi
+  awk -F '\t' '{printf "- %s: %s → %s\n", $1, $2, $3}' "$work/actions" > "$work/expected-action-notes"
+  if ! LC_ALL=C awk -v actions="$work/expected-action-notes" -v upstream="$upstream" -v baseline="$B" '
+    FILENAME==actions {wanted[$0]=1; has_actions=1; next}
+    /^### / {section=$0; sub(/[ \t]+$/, "", section); next}
+    /^##/ || /^---[ \t]*$/ {section=""; next}
+    section=="### Pinned actions" && /^- / {
+      if(!($0 in wanted) || seen[$0]++) wrong_action=1
+    }
+    section=="### Build ingredients" {
+      if($0=="Changed since " baseline ":") ingredient_baseline=1
+      if($0 ~ /^- [*][*][^*]+[*][*]: / && $0 !~ /: still used, now computed rather than pinned /) ingredient_change=1
+    }
+    section=="### What changed" && /^- New upstream: / {
+      if(upstream=="")wrong_upstream=1
+      else if(index($0, " " upstream " (was ") || substr($0, length($0)-length(upstream)-1)==" " upstream ".") upstream_change=1
+    }
+    section=="### What changed" && /^- First release of / && upstream!="" {
+      suffix=" " upstream " for Mavericks."
+      if(substr($0, length($0)-length(suffix)+1)==suffix)upstream_change=1
+    }
+    END {
+      for(move in wanted)if(!seen[move])wrong_action=1
+      if(wrong_action || wrong_upstream || (upstream!="" && !upstream_change))exit 1
+      exit !((ingredient_baseline && ingredient_change) || has_actions || upstream_change)
+    }
+  ' "$work/expected-action-notes" "$NOTES"; then
     refuse "$missing (the generated notes do not say what moved)"
   fi
   echo "check-release-version: ok — $D (only pins moved since $B, and the generated notes say what moved)"

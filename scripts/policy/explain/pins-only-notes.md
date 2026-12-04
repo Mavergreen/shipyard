@@ -1,6 +1,6 @@
 # pins-only-notes
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native release-version gate. Own-code changes require committed notes. A pins-only publish must show real pin moves, and staged notes must report the observed action moves or due upstream with matching evidence, or carry ingredient changes and their baseline.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 

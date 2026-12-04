@@ -1,6 +1,6 @@
 # notes-required
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native release-version gate and shared publisher. Publishing requires committed note evidence or the scoped pins-only exception. When the body has been staged, publication also requires a nonempty notes artifact.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 
