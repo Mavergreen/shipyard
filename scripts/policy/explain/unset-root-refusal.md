@@ -1,10 +1,10 @@
 # unset-root-refusal
 
-State: planned; no executable enforcement is claimed.
+State: implemented at the shared build entry.
 
-Contract: A bare-cmake configure without exported MAVERICKS_BUILD_ROOT fails instead of selecting a root-directory build. Shared launchers supply the normal local temporary default.
-
-Intended home: `MavericksToolchain.cmake`.
+The CMake toolchain rejects a preset with an empty build-root input before SDK
+or compiler setup. A direct configure with its own build directory remains
+supported. The fixture checks both cases.
 
 ## Source context
 
@@ -25,5 +25,3 @@ Binding: Finding:  build-root-default: launchers/build_universal default empty o
 >   created at `/` and the toolchain then refuses: `MAVERICKS_BUILD_ROOT is unset: set it, or configure
 >   through shipyard-cmake`. Either way, export `MAVERICKS_BUILD_ROOT` or use `shipyard-cmake`. Presets
 >   cannot express a default, so the launchers are the entry point that works everywhere.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -55,8 +55,11 @@ grep -q "^MavericksShipyard_DIR=" "$w/env" || { echo "FAIL: the local checkout m
 tmprun() {  # $1 = what  $2 = the TMPDIR line wanted in GITHUB_ENV, or empty for none; the rest is env arguments
   _what="$1"; _want="$2"; shift 2
   : > "$w/env"
-  env "$@" PATH="$w/bin:$PATH" GITHUB_ACTION_PATH="$root/.github/actions/install" GITHUB_ENV="$w/env" GITHUB_PATH="$w/path" \
-    GITHUB_WORKSPACE="$w/consumer" bash "$w/step.sh" > "$w/out" 2>&1 \
+  (
+    while [ "${1:-}" = -u ]; do unset "$2"; shift 2; done
+    exec env "$@" PATH="$w/bin:$PATH" GITHUB_ACTION_PATH="$root/.github/actions/install" GITHUB_ENV="$w/env" GITHUB_PATH="$w/path" \
+      GITHUB_WORKSPACE="$w/consumer" bash "$w/step.sh"
+  ) > "$w/out" 2>&1 \
     || { echo "FAIL: $_what: the off-macOS step failed:"; sed 's/^/    | /' "$w/out"; bad=1; return 0; }
   _got="$(grep '^TMPDIR=' "$w/env" || :)"
   [ "$_got" = "$_want" ] || { echo "FAIL: $_what: GITHUB_ENV's TMPDIR line is '$_got', not '$_want'"; bad=1; }

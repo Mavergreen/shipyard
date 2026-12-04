@@ -1,8 +1,10 @@
 # build-root-default
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the shared build entry.
 
-Existing or intended home: `scripts/shipyard-launcher.sh`. Tier: operation.
+The installed launchers and universal build operation source one defaulting rule.
+An exported root wins. Otherwise the host temporary directory, or /tmp, supplies
+mm-build. The Linux install action prepares TMPDIR from RUNNER_TEMP when needed.
 
 ## Source context
 
@@ -48,5 +50,3 @@ Binding: Finding: arm64-linux: Linux clang22/ld64.lld SDK11.3 floor11.0, named b
 > A bare `cmake --preset` with `MAVERICKS_BUILD_ROOT` unset fails: as non-root, CMake cannot create
 > `/<checkout>-<arch>`; as root, the toolchain refuses after CMake creates it. `shipyard-cmake` is the entry
 > point that works everywhere (see "Build OUT of the source tree").
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
