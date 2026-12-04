@@ -1,8 +1,11 @@
 # uninstall-hook
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. After checking dependents, it
+runs the executable pre-uninstall hook with its own interpreter, the
+selected root and product, and inherited streams. Unsafe hook paths,
+failures, and cancellation stop uninstall before restoration or removal.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 

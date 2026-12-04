@@ -1,8 +1,11 @@
 # uninstall-restore-first
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. After a successful pre-uninstall
+hook, it restores replaced system paths before removing product state.
+If restoration fails, the installed manifest and removal targets stay
+available for retry.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 
