@@ -1,10 +1,12 @@
 # install-prefix-atomic
 
-State: planned; no executable enforcement is claimed.
+State: implemented at the Linux product prefix installer.
 
-Contract: A product prefix contains one resolved version. Stage replacements beside it and rename the whole prefix; never swap a version another caller has already resolved.
-
-Intended home: `scripts/install-products.sh`.
+The installer builds a complete marked tree beside the installed prefix, then
+replaces the prefix under a product lock. A failed or interrupted incoming move
+restores the outgoing tree before releasing the lock. If restoration fails, the
+installer reports and preserves the outgoing tree for recovery. The native
+fixture exercises real product payloads, failure, interruption and concurrency.
 
 ## Source context
 
@@ -31,5 +33,3 @@ Binding: Shared products input brings transitive requires; preserve Linux instal
 >   host with no root, no working `sudo -n` and no writable `/usr/local/mavergreen` (a container run as
 >   a bare uid) has `fetch_clang22.sh` fall back to its per-user cache, saying so on stderr: that trigger
 >   firing in a container, not on a runner, so it is not yet the revisit.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

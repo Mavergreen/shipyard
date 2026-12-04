@@ -97,7 +97,20 @@ case "$HOST" in linux|mac) : ;; *) echo "install-products: INSTALL_PRODUCTS_HOST
 STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")" || die "no stevedore to read the pkgs with"
 T="$(mktemp -d "${TMPDIR:-/tmp}/install-products.XXXXXX")"
 stg=""; lk=""
-trap 'rm -rf "$T" ${stg:+"$stg"} ${lk:+"$lk"}' EXIT
+cleanup_install() {
+  status=$?
+  if [ -n "$stg" ] && { [ -e "$stg/old" ] || [ -L "$stg/old" ]; } &&
+     [ ! -e "$P" ] && [ ! -L "$P" ]; then
+    if ! $_ps mv "$stg/old" "$P"; then
+      echo "install-products: cannot restore $P; the old prefix remains at $stg/old" >&2
+      stg=""
+      [ "$status" -ne 0 ] || status=1
+    fi
+  fi
+  rm -rf "$T" ${stg:+"$stg"} ${lk:+"$lk"}
+  exit "$status"
+}
+trap cleanup_install EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$T/pin" "$T/carry" "$T/m" "$T/w" "$T/pkg" "$T/tag"
@@ -358,10 +371,7 @@ commit() {
   [ -f "$stg/tree/mavergreen.plist" ] || die "$1: the staged tree has no mavergreen.plist"
   chmod 755 "$stg/tree" || die "$1: cannot open the staged tree to every user"
   if [ -e "$P" ] || [ -h "$P" ]; then $_ps mv "$P" "$stg/old" || die "$1: cannot move the old $P aside"; fi
-  if ! $_ps mv "$stg/tree" "$P"; then
-    [ ! -e "$stg/old" ] || $_ps mv "$stg/old" "$P" || :
-    die "$1: cannot move the new tree into $P"
-  fi
+  $_ps mv "$stg/tree" "$P" || die "$1: cannot move the new tree into $P"
   rm -rf "$stg" 2> /dev/null || [ -z "$_ps" ] || $_ps rm -rf "$stg" || :
   stg=""
   rm -f "$lk"; lk=""

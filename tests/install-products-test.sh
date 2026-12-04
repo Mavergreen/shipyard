@@ -438,6 +438,24 @@ rc=0; out="$(PATH="$top/mvfail:$PATH" FAIL_MV_INTO="$(mg b)" sh "$S" --root "$w/
 [ -z "$(find "$w/root/usr/local/mavergreen" -mindepth 1 ! -path "$(mg b)" ! -path "$(mg b)/*" ! -name .install-products ! -path '*/.install-products/b')" ] \
   || fail "linux_atomic_replace: nothing staged is left behind ($(find "$w/root/usr/local/mavergreen" -name '.*'))"
 
+mkdir -p "$top/mvsignal"
+cat > "$top/mvsignal/mv" <<'SH'
+#!/bin/sh
+"$REAL_MV" "$@" || exit $?
+case "$2" in */stage.*/old)
+  if [ "$1" = "$SIGNAL_ON_MOVE" ]; then kill -TERM "$PPID"; fi
+  ;;
+esac
+SH
+chmod +x "$top/mvsignal/mv"
+fresh; release b 1; release b 2; linux; run b@1
+rc=0
+out="$(PATH="$top/mvsignal:$PATH" REAL_MV="$realmv" SIGNAL_ON_MOVE="$(mg b)" sh "$S" --root "$w/root" b@2 2>&1)" || rc=$?
+[ "$rc" -eq 143 ] && [ "$(pget b version)" = 1 ] \
+  || fail "linux_interrupted_replace: after TERM the outgoing version remains available"
+[ ! -e "$w/root/usr/local/mavergreen/.install-products/b/lock" ] \
+  || fail "linux_interrupted_replace: TERM releases the shared install lock"
+
 fresh; release b 1; linux; run b@1; release b 2
 _rel="$w/rel/Mavergreen/brepo/releases/download/2"
 python3 -c '
