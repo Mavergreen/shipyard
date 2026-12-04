@@ -1,6 +1,9 @@
 # portable-readers
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native package reader behind `pkg_read.sh`.
+Its portable fixtures expand packages, select components, read manifest
+fields and compare package facts. The base fixture and packaged-helper
+tests use the same reader to stage and exercise real installer payloads.
 
 Existing or intended home: `scripts/install-products.sh`. Tier: operation.
 

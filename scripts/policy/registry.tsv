@@ -217,7 +217,7 @@ placeholder-registered	artifact	declared	-	typed	scoped	placeholder-registered.m
 plugin-install-user	operation	declared	-	typed	scoped	plugin-install-user.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
 plugin-refresh	operation	declared	-	typed	scoped	plugin-refresh.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
 policy-backlog-local	decision	declared	-	typed	scoped	policy-backlog-local.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
-portable-readers	operation	declared	-	typed	scoped	portable-readers.md	planned	check	operation	legacy-home=scripts/install-products.sh	pending
+portable-readers	operation	package-inspection-and-staged-volume	rules/pkg-read.sh	typed	none	portable-readers.md	implemented	read-package	read-component-payload-or-manifest	pinned-package-reader-and-component-selection	tests/pkg-read-test.sh
 portable-shell	operation	tracked-native-shell-and-guest-steps	portable-shell.sh	typed	scoped	portable-shell.md	implemented	check-shell-portability	conventions-check	whole-tracked-source-and-mavericks-workflow-step-inventory	tests/shell-portability-test.sh
 pr-build-required	remote	declared	-	typed	scoped	pr-build-required.md	planned	check	remote	legacy-home=fleet:configure	pending
 pr-explicit	decision	declared	-	typed	scoped	pr-explicit.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
