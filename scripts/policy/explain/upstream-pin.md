@@ -1,8 +1,11 @@
 # upstream-pin
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/release-version.sh`. Tier: checkout.
+State: implemented for checkout version schemes that consume the default root
+`UPSTREAM_VERSION`. The check binds the tracked declaration to a regular
+tracked file containing one bare version and verifies it through the shared
+`upstream_version` reader. A port with a tracked derivation hook has a separate
+source obligation. Custom upstream paths are declared by versioning and fall
+outside this root-pin rule.
 
 ## Source context
 
