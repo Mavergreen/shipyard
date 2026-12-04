@@ -74,7 +74,7 @@ derived-upstream	checkout	declared	-	typed	scoped	derived-upstream.md	planned	ch
 dev-prefix-override	operation	declared	-	typed	scoped	dev-prefix-override.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
 deviation-reason	decision	declared	-	typed	scoped	deviation-reason.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 display-register	decision	declared	-	typed	scoped	display-register.md	planned	check	decision	legacy-home=scripts/render-manifest.sh	pending
-download-retries	operation	declared	-	typed	scoped	download-retries.md	planned	check	operation	legacy-home=scripts/mavericks_fetch.sh	pending
+download-retries	operation	shared-curl-download	download.sh	typed	none	download-retries.md	implemented	download	network-download	completed-transfer-and-bounded-retry	tests/mavericks_fetch.bats
 exception-scoped	artifact	declared	-	typed	scoped	exception-scoped.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 existing-tag-refused	workflow	declared	-	typed	scoped	existing-tag-refused.md	planned	check	workflow	legacy-home=.github/workflows/publish-release.yml	pending
 explicit-target-complete	artifact	declared	-	typed	scoped	explicit-target-complete.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
