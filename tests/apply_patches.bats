@@ -51,6 +51,23 @@ apply() { sh "$ROOT/scripts/apply_patches.sh" "$@"; }
   [[ "$stderr" == *"patched with a different set"* ]] || false
 }
 
+@test "hash_failure_refuses_before_applying_any_patch" {
+  mkdir "$T/bin"
+  real="$(command -v shasum)"
+  cat > "$T/bin/shasum" <<EOF2
+#!/bin/sh
+for file do :; done
+case "\$file" in 02-b.patch) exit 42;; esac
+exec "$real" "\$@"
+EOF2
+  chmod +x "$T/bin/shasum"
+  PATH="$T/bin:$PATH" run --separate-stderr apply "$T/src" "$T/patches"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"cannot read and hash"* ]]
+  [ "$(sed -n 2p "$T/src/f.txt")" = two ]
+  [ ! -e "$T/src/.mavergreen-patches" ]
+}
+
 @test "rejected_hunk_names_patch" {
   printf 'one\nzzz\nthree\n' > "$T/src/f.txt"
   run --separate-stderr apply "$T/src" "$T/patches"
