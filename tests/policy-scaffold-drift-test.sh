@@ -16,13 +16,6 @@ rc=0
 sh "$scripts/shipyard-scaffold.sh" --check "$r" --snapshot "$w/snapshot" > "$w/native" || rc=$?
 [ "$rc" = 0 ] || { echo "FAIL: source-bound scaffold check returned $rc";exit 1; }
 
-# The standalone runner may be tested before its registry row is integrated.
-if ! awk -F '\t' '$1=="scaffold-drift" && $8=="implemented" {found=1} END{exit !found}' "$scripts/policy/registry.tsv";then
- cp -pR "$scripts" "$w/scripts"
- scripts=$w/scripts
- awk -F '\t' 'BEGIN{OFS="\t"} $1=="scaffold-drift" {$4="rules/scaffold.sh";$8="implemented"} {print}' "$scripts/policy/registry.tsv" > "$w/registry"
- cp "$w/registry" "$scripts/policy/registry.tsv"
-fi
 assert_result() {
  awk -F '\t' -v verdict="$1" '$1=="result" && $2=="scaffold-drift" {rows++;if($3==verdict)found=1} END{exit !(rows==1 && found)}' "$2" ||
   { echo "FAIL: missing scaffold-drift $1";cat "$2";exit 1; }

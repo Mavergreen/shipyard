@@ -1,8 +1,16 @@
 # scaffold-drift
 
-State: planned migration; this entry does not claim portable enforcement.
+State is implemented for checkouts with a tracked `.shipyard-scaffold.tsv`.
 
-Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: checkout.
+The checkout rule compares the owned files against the shared scaffold generator
+using the snapshot's bytes and modes. Owned files cover the manifest, ignore
+and comment defaults, Renovate settings and shared build discovery and release
+planner callers. Products own their README, ingredients, version inputs and
+build recipe. A checkout without a scaffold manifest is not applicable. An
+invalid, untracked or unavailable manifest blocks the check.
+
+Historical templates and automatic CMake scaffolding require separate adoption
+work. The rule reads candidate files without executing them.
 
 ## Source context
 

@@ -474,7 +474,7 @@ they do not claim a Git commit. The standalone fetch form is
 `fetch_pinned_source.sh --release-archive URL VERSION SHA256 TOP DEST`.
 Products with separate tracked version and checksum files can use a seven-field
 tab-separated `source` row with name, `release-archive-split`, version path,
-checksum path, URL template and root template after the row type. For example:
+checksum path, URL template and root template after the row type.
 
 ```tsv
 source	sdl3	release-archive-split	UPSTREAM_VERSION	components/sdl/sha256	https://github.com/libsdl-org/SDL/releases/download/release-{version}/SDL3-{version}.tar.gz	SDL3-{version}
