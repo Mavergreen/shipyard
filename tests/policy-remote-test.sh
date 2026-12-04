@@ -10,9 +10,11 @@ revision=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 source=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 input() {
  rule=$1;cap=$2;desired=$3;status=$4;value=$5
+ locator=repos/Mavergreen/demo
+ [ "$cap" != github-topics ] || locator=/repos/Mavergreen/demo/topics
  { printf 'schema\tshipyard-remote/v1\nidentity\tkind\tobservations\nidentity\tpolicy-version\t%s\nidentity\trepository\tMavergreen/demo\nidentity\tsource-revision\t%s\nidentity\tsource-sha256\t%s\n' "$version" "$revision" "$source"
  printf 'desired\t%s\tMavergreen/demo\t%s\t%s\trepository\t%s\n' "$rule" "$cap" "$desired" "$revision"
- printf 'observation\t%s\tMavergreen/demo\toperator\t%s\t%s\trepos/Mavergreen/demo\t2026-12-02T00:00:00Z\nend\t7\n' "$rule" "$status" "$value"; } > "$w/input"
+ printf 'observation\t%s\tMavergreen/demo\toperator\t%s\t%s\t%s\t2026-12-02T00:00:00Z\nend\t7\n' "$rule" "$status" "$value" "$locator"; } > "$w/input"
 }
 run() {
  want=$1;rc=0

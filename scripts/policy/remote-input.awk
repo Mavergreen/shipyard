@@ -32,17 +32,30 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
    if($4!="github-repository-visibility" || $2!="repo-public" || $5!="public" || $6!="repository")fail("invalid public repository requirement")
    visibility_subject=$3
   }
+  if($4=="github-topics" || $2~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption)$/) {
+   if($4!="github-topics" || $2!~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption)$/ || $5!="valid" || $6!="repository")fail("invalid topic requirement")
+   if(topic_subject!="" && topic_subject!=$3)fail("inconsistent topic subject")
+   topic_subject=$3;topic_rule[$2]=1
+  }
   k=$2 SUBSEP $3;if(req[k]++)fail("duplicate requirement");revisions[k]=$7;nr++;next
  }
  if($1=="observation") {
   if(NF!=8 || $4=="" || $7=="" || $8!~/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/)fail("invalid observation")
   if($5!~/^(observed|missing|cannot-read|denied|transient|unsupported-token)$/)fail("invalid observation status")
-  k=$2 SUBSEP $3;if(obs[k]++)fail("duplicate observation");next
+  k=$2 SUBSEP $3;if(obs[k]++)fail("duplicate observation");facts[k]=$4 SUBSEP $5 SUBSEP $6 SUBSEP $7 SUBSEP $8;next
  }
  fail("unknown record")
 }
 END {
  if(!done || !nr)fail("incomplete input")
+ if(topic_subject!="" && topic_subject!=values["repository"])fail("wrong topic subject")
+ for(rule in topic_rule) {
+  k=rule SUBSEP topic_subject
+  if(k in facts) {
+   if(topic_facts!="" && topic_facts!=facts[k])fail("conflicting observations of the same topic set")
+   topic_facts=facts[k]
+  }
+ }
  if(visibility_subject!="" && visibility_subject!=values["repository"])fail("wrong public repository subject")
  if(!github_repository_valid(values["repository"]))fail("invalid GitHub repository identity")
  if(length(values["source-sha256"])!=64 || values["source-sha256"]!~/^[0-9a-f]+$/)fail("invalid source digest")

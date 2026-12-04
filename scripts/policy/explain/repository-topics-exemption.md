@@ -1,6 +1,8 @@
 # repository-topics-exemption
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented in the explicit remote tier.
+
+The published helper exempts the organization profile `.github`. Every other repository remains subject to the full topic policy.
 
 Contract: Only the organization profile repository .github is exempt from repository-topic requirements.
 

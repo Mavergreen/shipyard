@@ -29,13 +29,17 @@ awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" {if($2=="kind")$3="evaluation";print
 # spec: tests/policy-remote-test.sh -- A non-whitespace separator preserves empty fields. It cannot occur in a validated frame.
 sep=$(printf '\037')
 awk -F '\t' 'BEGIN{OFS=sprintf("%c",31)} $1=="desired" {print $2,$3,$4,$5,$6,$7}' "$w/input" > "$w/requirements"
-pass=0;fail=0;blocked=0;intents=0
+pass=0;fail=0;blocked=0;not_applicable=0;intents=0
+topics_value=;topics_read=no
 while IFS="$sep" read -r rule subject cap desired scope revision;do
  REMOTE_RULE=$rule REMOTE_SUBJECT=$subject awk -F '\t' 'BEGIN{OFS=sprintf("%c",31)} $1=="observation" && $2==ENVIRON["REMOTE_RULE"] && $3==ENVIRON["REMOTE_SUBJECT"] {print $4,$5,$6,$7,$8}' "$w/input" > "$w/observation"
  status=cannot-read;value=;principal=;locator=;sampled=
  if [ -s "$w/observation" ];then IFS="$sep" read -r principal status value locator sampled < "$w/observation";fi
  verdict=blocked;remedy=collect-readable-observation;provider=;operation=
- case "$status" in
+ measured=$status
+ # The organization profile has a source-defined exemption independent of API readability.
+ [ "$cap" != github-topics ] || measured=observed
+ case "$measured" in
  observed|missing)
   case "$cap" in
    github-automerge)
@@ -67,16 +71,42 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
      else remedy=secret-eligibility-needs-scope-evidence;fi
     fi;;
    github-topics)
-    if [ "$desired" != valid ] || [ "$status" != observed ];then remedy=topics-need-observation
+    name=${subject##*/}
+    helper=$SELF/../repo-topics.sh
+    scope_result=$(sh "$helper" scope "$name" 2> "$w/topics.error") || scope_result=blocked
+    if [ "$scope_result" = exempt ];then
+     verdict=not-applicable;remedy=organization-profile-repository
+    elif [ "$scope_result" != required ];then remedy=topic-policy-helper-unavailable
+    elif [ "$status" != observed ] || [ "$locator" != "/repos/$subject/topics" ];then remedy=topics-need-observation
     else
-     printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/topics.json" || exit 2
-     rm -f "$w/topics.model"
-     if sh "$SELF/structured/read.sh" read-json "$w/topics.json" --out "$w/topics.model" 2> "$w/topics.error" &&
-      awk -F '\t' '$1=="list" && $2=="$" {root=1;next} $1=="scalar" && $2~/^\$\/[0-9]+$/ && $3=="string" && $4~/^[a-z0-9-]+$/ {print $4;next} $1~/^(map|list|scalar)$/ {bad=1} END{exit (!root || bad)?2:0}' "$w/topics.model" > "$w/topics";then
+     if [ "$topics_value" != "$value" ] || [ "$topics_read" = no ];then
+      topics_value=$value;topics_read=invalid
+      printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/topics.json" || exit 2
+      rm -f "$w/topics.model"
+      # The model encodes control bytes into sequences that also violate topic syntax.
+      if sh "$SELF/structured/read.sh" read-json "$w/topics.json" --out "$w/topics.model" 2> "$w/topics.error" &&
+       awk -f "$SELF/structured/validate.awk" "$w/topics.model" 2> "$w/topics.error" &&
+       sh "$SELF/structured/bind-source.sh" "$w/topics.model" "$w/topics.json" json &&
+       awk -F '\t' '$1=="list" && $2=="$" {root++;next} $1=="scalar" && $2~/^\$\/[0-9]+$/ && $3=="string" {print $4;next} $1~/^(map|list|scalar)$/ {bad=1} END{exit (root!=1 || bad)?2:0}' "$w/topics.model" > "$w/topics";then
+       topics_read=valid
+      fi
+     fi
+     if [ "$topics_read" = valid ];then
       set --;while IFS= read -r topic;do set -- "$@" "$topic";done < "$w/topics"
-      name=${subject##*/}
-      if sh "$SELF/../repo-topics.sh" check "$name" "$@" > "$w/topics.out" 2> "$w/topics.error";then verdict=pass;remedy=-
-      else verdict=fail;remedy=repair-topic-vocabulary;fi
+      case "$rule" in
+       repository-family-topics)set -- check-rule family "$name" "$@";;
+       repository-kind-topic)set -- check-rule kind "$name" "$@";;
+       repository-topic-validity)set -- check-rule validity "$name" "$@";;
+       *)set -- check "$name" "$@";;
+      esac
+      topic_status=0
+      sh "$helper" "$@" > "$w/topics.out" 2> "$w/topics.error" || topic_status=$?
+      case "$topic_status" in
+       0)verdict=pass;remedy=-
+         if [ "$rule" = github-topics ] && grep -q 'warning: no subject topic' "$w/topics.error";then remedy=add-repository-subject-topic;fi;;
+       1)verdict=fail;remedy=repair-topic-vocabulary;;
+       *)remedy=topic-policy-helper-unavailable;;
+      esac
      else remedy=malformed-topics-observation;fi
     fi;;
    github-actions-policy)
@@ -108,7 +138,7 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
   esac;;
  esac
  printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$rule" "$verdict" "$subject" "$value" "$remedy" >> "$w/report"
- case "$verdict" in pass)pass=$((pass+1));;fail)fail=$((fail+1));;blocked)blocked=$((blocked+1));;esac
+ case "$verdict" in pass)pass=$((pass+1));;fail)fail=$((fail+1));;blocked)blocked=$((blocked+1));;not-applicable)not_applicable=$((not_applicable+1));;esac
  if [ -n "$operation" ];then
   # spec: tests/policy-remote-test.sh -- Reobservation changes sampling time without changing the resource facts.
   # spec: tests/policy-remote-test.sh -- Bind rule/subject/principal/status/value/locator; freshness is checked separately.
@@ -121,7 +151,7 @@ done < "$w/requirements"
 complete=true;rc=0
 [ "$fail" = 0 ] || rc=1
 if [ "$blocked" != 0 ];then complete=false;rc=2;fi
-printf 'summary\t%s\t%s\t%s\t%s\t0\t0\t%s\n' "$complete" "$pass" "$fail" "$blocked" "$intents" >> "$w/report"
+printf 'summary\t%s\t%s\t%s\t%s\t0\t%s\t%s\n' "$complete" "$pass" "$fail" "$blocked" "$not_applicable" "$intents" >> "$w/report"
 count=$(awk 'END{print NR-1}' "$w/report")
 printf 'end\t%s\n' "$count" >> "$w/report"
 cat "$w/report"

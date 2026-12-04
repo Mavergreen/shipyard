@@ -1,6 +1,8 @@
 # repository-kind-topic
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented in the explicit remote tier.
+
+The published helper requires exactly one of the supported kind topics in the exact observed set. The organization profile is exempt.
 
 Contract: Require exactly one of toolchain, library, cli, desktop-app, system-extension and build-infrastructure, with the source-defined meanings.
 
