@@ -119,7 +119,7 @@ if [ "$producer_class" = pass ];then
       sh "$SELF/format.sh" validate "$w/identity-results" &&
       LC_ALL=C awk -F '\t' -v status="$status" -v measured_rules="$artifact_measurement_rules" '
        BEGIN {
-        n=split(measured_rules,rules);if(!n)bad=1
+        n=split(measured_rules,rules," ");if(!n)bad=1
         for(i=1;i<=n;i++)if(required[rules[i]]++)bad=1
        }
        $1=="schema" || $1=="end" {next}
