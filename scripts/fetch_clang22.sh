@@ -137,8 +137,13 @@ case "$host" in
     if has_tools "$inst" && [ "$have" = "$V" ]; then
       hand_back "$inst"
     fi
-    if [ -n "$have" ] && [ "$have" != "$V" ] && [ -z "${MAVERGREEN_CLANG22_CACHE:-}" ]; then
-      echo "fetch_clang22: $inst holds clang22 $have, not $V, and is left alone, so clang22 $V goes beside it to $W/linux" >&2
+    if [ "$have" != "$V" ] && [ -z "${MAVERGREEN_CLANG22_CACHE:-}" ] &&
+       { [ -e "$inst" ] || [ -L "$inst" ]; }; then
+      if [ -n "$have" ]; then
+        echo "fetch_clang22: $inst holds clang22 $have, not $V, and is left alone, so clang22 $V goes beside it to $W/linux" >&2
+      else
+        echo "fetch_clang22: $inst has no confirmed version and is left alone, so clang22 $V goes beside it to $W/linux" >&2
+      fi
       MAVERGREEN_CLANG22_CACHE="${W%/*}"
     fi
     case "$inst" in
@@ -153,7 +158,8 @@ case "$host" in
     fi
     if [ -z "${MAVERGREEN_CLANG22_CACHE:-}" ]; then
       ipe="$(mktemp "${TMPDIR:-/tmp}/fetch_clang22.XXXXXX")" || die "cannot make a temporary file"
-      if INSTALL_PRODUCTS_HOST=linux MAVERGREEN_TAR_CACHE="${MAVERGREEN_TAR_CACHE:-$HOME/.cache/mavergreen-clang22}" \
+      if INSTALL_PRODUCTS_HOST=linux INSTALL_PRODUCTS_KEEP_CLANG22_PREFIX=1 \
+        MAVERGREEN_TAR_CACHE="${MAVERGREEN_TAR_CACHE:-$HOME/.cache/mavergreen-clang22}" \
         MAVERGREEN_PKG_CACHE="${MAVERGREEN_PKG_CACHE:-$HOME/.cache/mavergreen-clang22}" \
         sh "$S/install-products.sh" --root "${root:-/}" "clang22@$V" 2> "$ipe"; then
         cat "$ipe" >&2; rm -f "$ipe"

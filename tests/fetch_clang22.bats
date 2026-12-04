@@ -106,6 +106,31 @@ clang22_pkg() {
   grep -q "fetch_clang22: .*$CLANG22_INSTALLED.*22.1.8-mavericks.25.*22.1.8-mavericks.99.*$out" "$WORK/err" || { cat "$WORK/err"; return 1; }
   ! grep -q 'install-products:' "$WORK/err" || { cat "$WORK/err"; return 1; }
 }
+@test 'linux: a different release appearing after initial lookup is preserved' {
+  unset MAVERGREEN_CLANG22_CACHE
+  export SOURCE_DATE_EPOCH=1700000000 SHIPYARD_FETCH_TRIES=1 SHIPYARD_FETCH_BACKOFF=0 SUDO= MAVERGREEN_PKG_CACHE="$WORK/pkgs"
+  export HOME="$WORK/home" CLANG22_INSTALLED="$WORK/root/usr/local/mavergreen/clang22"
+  mkdir -p "$HOME"
+  tools_at "$WORK/concurrent" 22.1.8-mavericks.25
+  printf competing > "$WORK/concurrent/bin/clang"
+  clang22_pkg
+  export REAL_STEVEDORE="$SD" COMPETING_CLANG="$WORK/concurrent"
+  export STEVEDORE="$WORK/stevedore"
+  cat > "$STEVEDORE" <<'SH'
+#!/bin/sh
+if [ "$1" = --version ] && [ -d "$COMPETING_CLANG" ]; then
+  mkdir -p "$(dirname "$CLANG22_INSTALLED")"
+  mv "$COMPETING_CLANG" "$CLANG22_INSTALLED"
+fi
+exec "$REAL_STEVEDORE" "$@"
+SH
+  chmod +x "$STEVEDORE"
+  out="$(CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; return 1; }
+  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.8-mavericks.99/linux" ] || { cat "$WORK/err"; return 1; }
+  [ "$(cat "$CLANG22_INSTALLED/bin/clang")" = competing ]
+  grep -q 'without path parity' "$WORK/err"
+  [ ! -e "$WORK/root/usr/local/mavergreen/.install-products/clang22/lock" ]
+}
 @test 'linux: a prefix at the pinned release is reused even with sudo, and nothing is said' {
   unset MAVERGREEN_CLANG22_CACHE
   export SUDO= HOME="$WORK/home" CLANG22_INSTALLED="$WORK/root/usr/local/mavergreen/clang22"

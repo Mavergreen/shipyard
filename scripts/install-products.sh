@@ -348,6 +348,10 @@ prefix() {
     echo "install-products: $1 $2 is already at $P" >&2
     rm -f "$lk"; lk=""; return 1
   fi
+  if [ "${INSTALL_PRODUCTS_KEEP_CLANG22_PREFIX:-}" = 1 ] && [ "$1" = clang22 ] &&
+     { [ -e "$P" ] || [ -L "$P" ]; }; then
+    die "$1: preserving an existing prefix at $P"
+  fi
   stg="$(mktemp -d "$_wd/stage.XXXXXX")" || die "$1: cannot stage in $_wd"
 }
 commit() {
