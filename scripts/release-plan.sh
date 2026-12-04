@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# usage: release-plan.sh --root ROOT --context FILE --out NEW_PLAN
+# usage: release-plan.sh --root ROOT --context FILE --out NEW_PLAN [--require-repository-origin]
 # spec: tests/release-plan-test.sh -- pure, source-bound release decisions and prerequisite requests.
 # spec: tests/release-plan-test.sh -- Context release rows are explicit planning observations, never credentials or execution authority. A Fleet producer/runtime attestation must independently establish their authority before execution.
 
@@ -8,8 +8,14 @@ set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 P=$SELF/policy
-root=;context=;out=
+root=;context=;out=;require_repository_origin=no
 while [ $# -gt 0 ];do
+ if [ "$1" = --require-repository-origin ];then
+  [ "$require_repository_origin" = no ] || exit 2
+  require_repository_origin=yes
+  shift
+  continue
+ fi
  [ $# -ge 2 ] || exit 2
  case "$1" in --root)root=$2;;--context)context=$2;;--out)out=$2;;*)exit 2;;esac
  shift 2
@@ -47,7 +53,22 @@ awk -F '\t' -f "$P/github-repository.awk" -f - "$w/context" <<'AWK' || fail 'inv
  END {split("product repository model event ref local-release reconcile package modern-smoke releases-complete",keys," ");for(i=1;i<=10;i++)if(seen[keys[i]]!=1)bad=1;if(!done)bad=1;exit bad ? 2 : 0}
 AWK
 value() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/context"; }
-product=$(value product);model=$(value model);event=$(value event);ref=$(value ref)
+product=$(value product);repository=$(value repository);model=$(value model);event=$(value event);ref=$(value ref)
+if [ "$require_repository_origin" = yes ];then
+ evidence_root=$root
+ . "$P/test-evidence-library.sh"
+ evidence_prepare_path || fail 'trusted Git tools are unavailable'
+fi
+# spec: tests/release-plan-test.sh -- explicit strict planning checks the whole Git root and literal origin before publishing the plan.
+check_repository_origin() {
+ [ "$require_repository_origin" = yes ] || return 0
+ sh "$P/repository-root.sh" "$root" > /dev/null || fail 'repository origin binding requires the complete Git root'
+ observed_repository=$(sh "$P/git-read.sh" "$root" github-repository) ||
+  fail 'repository origin binding requires one literal supported GitHub origin'
+ awk -v planned="$repository" -v observed="$observed_repository" 'BEGIN {exit tolower(planned)!=tolower(observed)}' ||
+  fail 'GitHub origin does not match the planned repository'
+}
+check_repository_origin
 local_release=$(value local-release);reconcile=$(value reconcile);package=$(value package);modern=$(value modern-smoke)
 [ "$reconcile" = false ] || [ "$event" = workflow_dispatch ] || fail 'reconcile requires workflow_dispatch'
 version_local=$local_release
@@ -122,7 +143,7 @@ cmp -s "$w/source" "$w/after" || fail 'source changed during planning'
 sha() { shasum -a 256 < "$1" > "$w/hash";read -r sum rest < "$w/hash";printf '%s' "$sum"; }
 printf 'schema\tshipyard-release-plan/v1\n' > "$w/plan"
 identity() { printf 'identity\t%s\t%s\n' "$1" "$2" >> "$w/plan"; }
-identity product "$product";identity repository "$(value repository)";identity model "$model"
+identity product "$product";identity repository "$repository";identity model "$model"
 identity source-snapshot-sha256 "$(sha "$w/source")";identity context-sha256 "$(sha "$w/context")"
 identity version-facts-sha256 "$(sha "$w/version-facts")";identity state "$digest"
 identity helper-tree-sha256 "$(fact helper-tree-sha256)";identity policy-code-sha256 "$(fact policy-code-sha256)"
@@ -152,5 +173,6 @@ printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/plan")" >> "$w/plan"
 sh "$P/release-plan-format.sh" "$w/plan" || fail 'invalid generated plan'
 [ "$(fact helper-tree-sha256)" = "$(sh "$P/helper-digest.sh")" ] && [ "$(fact policy-code-sha256)" = "$(sh "$P/code-digest.sh")" ] || fail 'trusted implementation changed during planning'
 pending=$(mktemp "$out.pending.XXXXXX");cp "$w/plan" "$pending"
+check_repository_origin
 ln "$pending" "$out" || exit 2
 rm -f "$pending";pending=
