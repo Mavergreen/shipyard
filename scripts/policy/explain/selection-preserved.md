@@ -1,8 +1,11 @@
 # selection-preserved
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. The first link selects a group
+member. Linking another product keeps that selection. Unlinking during an
+upgrade preserves the selection, and relinking restores its bare links.
+Line-suffixed export links remain available to both members.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 

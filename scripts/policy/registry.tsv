@@ -78,7 +78,7 @@ download-retries	operation	shared-curl-download	download.sh	typed	none	download-
 exception-scoped	artifact	declared	-	typed	scoped	exception-scoped.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 existing-tag-refused	workflow	declared	-	typed	scoped	existing-tag-refused.md	planned	check	workflow	legacy-home=.github/workflows/publish-release.yml	pending
 explicit-target-complete	artifact	declared	-	typed	scoped	explicit-target-complete.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
-export-exclusions	runtime	declared	-	typed	scoped	export-exclusions.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
+export-exclusions	operation	installed-tree-export-scope	rules/installed-helper.sh	typed	none	export-exclusions.md	implemented	mavergreen-link	installed-helper	target-volume-manifest-and-repeatable-export-exclusions	tests/policy-installed-helper-output-test.sh
 feed	artifact	declared	rules/artifact.sh	typed	scoped	feed.md	implemented	check	artifact	source-planned-dist,native-package-and-appcast-reader	tests/policy-artifact-feed-test.sh
 fetch-pinned	checkout	declared	-	typed	scoped	fetch-pinned.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 fetch-verified	operation	declared	-	typed	scoped	fetch-verified.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
@@ -294,8 +294,8 @@ sdk-framework-link-restoration	operation	staged-pinned-sdk	sdk-framework-links.s
 sdk-overlay	artifact	declared	-	typed	scoped	sdk-overlay.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 sdk-pin	operation	declared	-	typed	scoped	sdk-pin.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
 sdk-short-derived	artifact	declared	-	typed	scoped	sdk-short-derived.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
-selection-explicit	runtime	declared	-	typed	scoped	selection-explicit.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
-selection-preserved	runtime	declared	-	typed	scoped	selection-preserved.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
+selection-explicit	operation	installed-family-selection	rules/installed-helper.sh	typed	none	selection-explicit.md	implemented	mavergreen-select	installed-helper	target-volume-group-and-bare-links	tests/policy-installed-helper-output-test.sh
+selection-preserved	operation	installed-family-selection-lifecycle	rules/installed-helper.sh	typed	none	selection-preserved.md	implemented	mavergreen-link	installed-helper	target-volume-versioned-links-and-selection-state	tests/policy-installed-helper-output-test.sh
 self-policy-tested	checkout	declared	-	typed	scoped	self-policy-tested.md	planned	check	checkout	legacy-home=scripts/policy/evaluate.sh	pending
 self-tooling-tested	workflow	shipyard-release	workflow/self-tooling.sh	local-workflow-call	none	self-tooling-tested.md	implemented	check	workflow	tracked-local-release-closure-and-caller-sha	tests/policy-self-tooling-test.sh
 self-upstream-date	operation	self-upstream-date-version	rules/self-upstream-version.sh	typed	none	self-upstream-date.md	implemented	derive-own-date-version	self-upstream-version	complete-first-parent-history-and-declared-pin-exclusions	tests/self-upstream-version-test.sh
