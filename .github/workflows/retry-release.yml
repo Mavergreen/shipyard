@@ -43,5 +43,5 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -eu
-          echo "::notice::$VERSION was tagged by another run; re-dispatching $RELEASE_WORKFLOW with reconcile=true"
+          echo "::notice::$VERSION exists after publication failed; re-dispatching $RELEASE_WORKFLOW with reconcile=true"
           gh workflow run "$RELEASE_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main -f reconcile=true

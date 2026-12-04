@@ -6,16 +6,18 @@ setup() {
   PATH="$STUBS:$PATH"
 }
 stub_git() {
-  printf '#!/bin/sh\n%s\n' "$1" > "$STUBS/git"
+  printf '#!/bin/sh\n[ "$1" != check-ref-format ] || exit 0\n%s\n' "$1" > "$STUBS/git"
   chmod +x "$STUBS/git"
 }
 stub_tags() {
-  stub_git "for a in \"\$@\"; do
-  case \"\$a\" in
-$(for t in "$@"; do printf '    refs/tags/%s) echo "abc123\t%s"; exit 0 ;;\n' "$t" "$t"; done)
-  esac
-done
-exit 0"
+  {
+    printf '#!/bin/sh\n[ "$1" != check-ref-format ] || exit 0\nfor arg do\ncase "$arg" in\n'
+    for tag in "$@";do
+      printf 'refs/tags/%s) printf "%%s\\t%%s\\n" 0123456789012345678901234567890123456789 refs/tags/%s;exit 0;;\n' "$tag" "$tag"
+    done
+    printf 'esac\ndone\nexit 2\n'
+  } > "$STUBS/git"
+  chmod +x "$STUBS/git"
 }
 decide() { sh "$ROOT/scripts/retry-decision.sh" "$@"; }
 
@@ -33,7 +35,7 @@ decide() { sh "$ROOT/scripts/retry-decision.sh" "$@"; }
 }
 
 @test "no tag, no retry" {
-  stub_git 'exit 0'
+  stub_git 'exit 2'
   run decide 1.0.0-mavericks.2 https://example.invalid/r refs/heads/main false
   [ "$status" -eq 0 ]
   [ "$output" = "SKIP=tag-free" ]
@@ -75,4 +77,13 @@ decide() { sh "$ROOT/scripts/retry-decision.sh" "$@"; }
   stub_git 'exit 0'
   run decide 1.0.0-mavericks.2 https://example.invalid/r refs/heads/main maybe
   [ "$status" -eq 1 ]
+}
+
+@test "successful lookup with an unrelated or malformed tag cannot authorize dispatch" {
+  for reply in 'exit 0' 'printf "garbage\n"' 'printf "0123456789012345678901234567890123456789\trefs/tags/other\n"'; do
+    stub_git "$reply"
+    run decide 1.0.0-mavericks.2 https://example.invalid/r refs/heads/main false
+    [ "$status" -eq 1 ]
+    [ "$output" != RETRY ]
+  done
 }
