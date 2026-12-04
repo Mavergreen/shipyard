@@ -294,4 +294,18 @@ kind w/v1.3.0/kind 'minor\n'
 want v1.3.0 "semver reads release-notes/<short>/ when it exists" --product w
 
 
+# spec: scripts/release-version.sh -- an unreadable tag query is never an empty release history.
+mkdir "$w/tag-reader"
+REAL_VERSION_GIT=$(command -v git);export REAL_VERSION_GIT
+cat > "$w/tag-reader/git" <<'STUB_GIT'
+#!/bin/sh
+for arg do
+  [ "$arg" != --merged ] || exit 74
+done
+exec "$REAL_VERSION_GIT" "$@"
+STUB_GIT
+chmod +x "$w/tag-reader/git"
+PATH="$w/tag-reader:$PATH" fails 2 "could not read merged release tags" "semver cannot derive against unknown history" --root "$R" --product w
+PATH="$w/tag-reader:$PATH" fails 2 "could not read merged release tags" "previous cannot treat a failed read as no baseline" --root "$w/port1" --product x --previous
+
 printf 'release-version-test: ok\nPASS: release-version\n'

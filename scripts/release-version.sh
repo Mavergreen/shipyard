@@ -85,6 +85,18 @@ _tmp="${TMPDIR:-/tmp}"
 work="$(mktemp -d "${_tmp%/}/release-version.XXXXXX")"; pending_meta=
 trap 'rc=$?;rm -rf "$work";[ -z "$pending_meta" ] || rm -f "$pending_meta";exit "$rc"' EXIT
 
+# spec: tests/release-version-test.sh -- a failed tag query is distinct from a complete empty history.
+read_merged_tags() {
+  git -C "$ROOT" tag --merged "$rev" > "$work/tags" || {
+    echo "release-version: could not read merged release tags for $rev" >&2
+    exit 2
+  }
+}
+select_scheme_tags() {
+  read_merged_tags
+  LC_ALL=C awk -v shape="$shape" '$0 ~ shape' "$work/tags" > "$work/shape" || exit 2
+}
+
 sh "$SELF/versioning.sh" --root "$ROOT" --product "$PRODUCT" > "$work/decl" || exit 1
 scheme="$(cut -f1 "$work/decl")"
 upfile="$(cut -f2 "$work/decl")"
@@ -151,7 +163,7 @@ case "$scheme" in
       echo "release-version: counter: line 1 of $upfile must be X.Y (digits, one dot), got '$(sed -n '1p' "$ROOT/$upfile")'" >&2
       exit 1
     }
-    git -C "$ROOT" tag --merged "$rev" > "$work/tags"
+    read_merged_tags
     maxn="$(LINE="$line" awk '
       BEGIN { p = "v" ENVIRON["LINE"] "."; max = 0 }
       index($0, p) == 1 { r = substr($0, length(p) + 1); if (r ~ /^[1-9][0-9]*$/ && r + 0 > max) max = r + 0 }
@@ -160,7 +172,7 @@ case "$scheme" in
     if [ "$maxn" = 0 ]; then why="no v$line tag merged into $REF yet"; else why="v$line.$maxn is the newest v$line tag merged into $REF"; fi
     ;;
   semver)
-    git -C "$ROOT" tag --merged "$rev" | grep -E -- "$shape" > "$work/shape" || true
+    select_scheme_tags
     base="$(newest_tag "$work/shape" "")"
     if [ "$PREVIOUS" = yes ]; then [ -z "$base" ] || printf '%s\n' "$base"; exit 0; fi
     pfx=""; case "$base" in v*) pfx=v ;; esac
@@ -206,7 +218,7 @@ EOF
 esac
 
 if [ "$PREVIOUS" = yes ]; then
-  git -C "$ROOT" tag --merged "$rev" | grep -E -- "$shape" > "$work/shape" || true
+  select_scheme_tags
   newest_tag "$work/shape" "$tag"
   exit 0
 fi
