@@ -1,6 +1,8 @@
 # progress-observable
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the shared verified fetch operation. The portable Bats
+fixture verifies disabled and nonterminal progress, retries and unchanged
+stdout. In a terminal the same operation selects curl's progress bar.
 
 Existing or intended home: `scripts/mavericks_fetch.sh`. Tier: operation.
 

@@ -174,6 +174,13 @@ shipyard_release_sha() {
 shipyard_fetch_verified() {
   _url=$1; _sha=$2; _cache=$3; _tarball=$4
   shipyard_fetch_why=
+  # spec: tests/mavericks_fetch.bats -- reject invalid pin syntax before touching an existing cache entry.
+  case "$_sha" in
+    *[!0-9a-fA-F]*) shipyard_fetch_why="invalid pinned SHA-256" ;;
+    *) [ "${#_sha}" -eq 64 ] || shipyard_fetch_why="invalid pinned SHA-256" ;;
+  esac
+  [ -z "$shipyard_fetch_why" ] ||
+    { echo 'shipyard_fetch: pinned SHA-256 must be 64 hexadecimal digits' >&2; return 2; }
   mkdir -p "$_cache" || return 1
   _tb="$_cache/$_tarball"
   _chk="$_tb"

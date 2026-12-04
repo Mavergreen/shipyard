@@ -1,6 +1,11 @@
 # source-digest-pinned
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for pinned Git clones. The entry point requires a full
+commit digest in pinned mode, verifies the checked-out commit, and refuses a
+cache whose tracked files have changed. The historical empty-digest migration
+mode remains explicit. The portable tarball contract verifies the same commit
+plus its archive checksum. CI checks that the tracked Renovate git-refs
+configuration captures the ref and digest together.
 
 Existing or intended home: `scripts/fetch_pinned_source.sh`. Tier: operation.
 
