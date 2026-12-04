@@ -81,4 +81,25 @@ for g in /abs '../x' 'a/../x' './x' 'a/.' '*/*' '*' '?' ''; do
   rc=0; sh "$S" --stage "$st" --product openssh --name x --version 1 --slim-host "$g" 2>/dev/null || rc=$?
   [ "$rc" = 2 ] || fail "--slim-host '$g' exits 2, got $rc"
 done
+# spec: scripts/render-manifest.sh -- a candidate becomes visible only after every scalar reads back exactly.
+cp "$M" "$w/previous"
+FIXTURE_REAL_STEVEDORE=$SD;export FIXTURE_REAL_STEVEDORE
+cat > "$w/reject-name" <<'READER'
+#!/bin/sh
+if [ "${1-}:${2-}:${4-}" = plist:get:name ];then
+ printf 'wrong readback\n'
+ exit 0
+fi
+exec "$FIXTURE_REAL_STEVEDORE" "$@"
+READER
+chmod 755 "$w/reject-name"
+if STEVEDORE="$w/reject-name" sh "$S" --stage "$st" --product openssh --name Changed --version 2 > "$w/rejected" 2>&1;then
+ fail "a mismatched readback cannot publish a new manifest"
+fi
+grep -q ':name did not round-trip' "$w/rejected" || fail "the fixture must reach native name readback"
+cmp -s "$M" "$w/previous" || fail "a failed replacement must preserve the previous verified manifest"
+if STEVEDORE="$w/reject-name" sh "$S" --stage "$w/fresh" --product openssh --name Changed --version 2 > "$w/rejected" 2>&1;then
+ fail "a mismatched first readback cannot publish a manifest"
+fi
+[ ! -e "$w/fresh/usr/local/mavergreen/openssh/mavergreen.plist" ] || fail "a failed first render must leave the manifest absent"
 echo "PASS: render-manifest"
