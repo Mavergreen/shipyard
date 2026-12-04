@@ -1,8 +1,12 @@
 # assertions-fail
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in checkout policy.
 
-Existing or intended home: `scripts/run-repo-tests.sh`. Tier: runtime.
+`shipyard-check` checks that shell and Bats test assertions can fail on
+older Bash. A nonfinal `[[ ... ]]` or `! command` needs explicit status
+handling. Conditionals consume predicate statuses, and final commands supply
+the test status. The checker uses parsed commands, so a comment cannot supply
+a guard.
 
 ## Source context
 

@@ -4,7 +4,11 @@
 set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 id=${1-};shift
-[ "$id" = subshell-status-read ] || exit 2
+case "$id" in
+ subshell-status-read)inspection=--inspect-subshells;;
+ assertions-fail)inspection=--inspect-assertions;;
+ *)exit 2;;
+esac
 root=;snapshot=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
@@ -28,8 +32,10 @@ if ! sh "$SELF/source-scope.sh" "$root" "$snapshot" --out "$w/authored";then
  publish
 fi
 # spec: tests/policy-shell-contracts-test.sh -- freeze the complete shell source set before analysis and hash all captured regular files in batches.
-awk -F '\t' '$1=="subject" && $7=="tracked" && ($2~/[.](sh|bats)$/ || $2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/) {
- print $2 "\t" $3 "\t" $5
+awk -F '\t' -v rule="$id" '$1=="subject" && $7=="tracked" {
+ if($2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ || $2~/[.]bats$/ ||
+    ($2~/[.](sh|bash)$/ && (rule=="subshell-status-read" || $2~/(^|\/)tests\//)))
+  print $2 "\t" $3 "\t" $5
 }' "$w/authored" > "$w/paths"
 mkdir "$w/frozen"; : > "$w/frozen-members"; : > "$w/frozen-slots"
 slot=0
@@ -105,10 +111,10 @@ fi
 # spec: tests/unchecked-subshell-test.sh -- legacy exceptions bind to the exact registered GitHub repository and source path.
 repo=$(sh "$SELF/git-read.sh" "$root" github-repository 2>/dev/null) || repo=
 : > "$w/grandfathered"
-if [ -n "$repo" ] && [ -f "$SELF/../conventions-grandfathered" ];then
+if [ "$id" = subshell-status-read ] && [ -n "$repo" ] && [ -f "$SELF/../conventions-grandfathered" ];then
  awk -v repo="${repo#*/}" '$1=="unchecked-subshell" && $2==repo {sub(/^[^ ]+ [^ ]+ /,"");print}' "$SELF/../conventions-grandfathered" > "$w/grandfathered"
 fi
-if sh "$SELF/../check-shell-portability.sh" --inspect-subshells "$w/units" > "$w/findings" &&
+if sh "$SELF/../check-shell-portability.sh" "$inspection" "$w/units" > "$w/findings" &&
    LC_ALL=C awk -F '\t' -v id="$id" '
    BEGIN {OFS="\t"}
    FILENAME==ARGV[1] {grandfathered[$0]=1;next}
@@ -122,16 +128,26 @@ if sh "$SELF/../check-shell-portability.sh" --inspect-subshells "$w/units" > "$w
      result(id,"blocked",path[$1],"unsupported shell syntax near line " $3,"use source syntax supported by the shared shell analyzer")
      next
     }
-    if(NF!=3 || $2!~/^[1-9][0-9]*$/ || $3!~/^(subshell|arith|exempt)$/) {bad=1;next}
+    if(NF!=3 || $2!~/^[1-9][0-9]*$/ ||
+       ($3!="exempt" && ((id=="subshell-status-read" && $3!~/^(subshell|arith)$/) ||
+                          (id=="assertions-fail" && $3!~/^(assert|neg)$/)))) {bad=1;next}
     if($3=="exempt" || path[$1] in grandfathered) {
      remedy=($3=="exempt" ? "see the inline portability-ok reason" : "remove the path exception when the status is checked")
      result(id,"exempt-with-record",path[$1],"documented status exception at line " $2,remedy)
+    } else if(id=="assertions-fail") {
+     construct=($3=="assert" ? "[[ ... ]]" : "! command")
+     result(id,"fail",path[$1],"unhandled " construct " assertion at line " $2,"use an explicit failure guard or Bats run !")
     } else result(id,"fail",path[$1],"unread " $3 " status at line " $2,"check the status without disabling errexit inside a multi-command subshell")
    }
    END {for(unit in path)if(!completed[unit])bad=1;exit bad ? 2 : 0}
    ' "$w/grandfathered" "$w/members" "$w/findings" > "$w/typed-findings";then
  cat "$w/typed-findings" >> "$w/results"
- [ -s "$w/results" ] || result pass . "checked shell status handling in $units subjects" '-'
+ if [ ! -s "$w/results" ];then
+  case "$id" in
+   assertions-fail)result pass . "checked assertion status handling in $units subjects" '-';;
+   *)result pass . "checked shell status handling in $units subjects" '-';;
+  esac
+ fi
 else
  result blocked . 'shell analysis did not complete for the frozen subject set' 'repair the shared shell analyzer'
 fi
