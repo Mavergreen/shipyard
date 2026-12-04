@@ -231,4 +231,37 @@ awk -F '\t' -v head="$merge" -v digest="$merged_source" 'BEGIN{OFS="\t"} $1=="id
 mv "$w/merged-proposal" "$w/proposal"
 run merge-on-main 1
 awk -F '\t' '$1=="result" && $2=="history-fast-forward" && $3=="fail" && $5~/adds a merge commit/ {n++} END{exit n!=1}' "$w/merge-on-main.report"
+# spec: scripts/lifecycle-preflight.sh -- a source-bound main workflow update requires a complete, inactive run observation.
+reset
+git -C "$r" -c core.hooksPath=/dev/null checkout --quiet --detach "$next"
+mkdir -p "$r/.github/workflows"
+printf 'on: push\njobs: {}\n' > "$r/.github/workflows/ci.yml"
+git -C "$r" add .github/workflows/ci.yml
+git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm workflow
+workflow_revision=$(git -C "$r" rev-parse HEAD)
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/workflow-source"
+shasum -a 256 < "$w/workflow-source" > "$w/hash";read -r workflow_snapshot rest < "$w/hash"
+awk -F '\t' -v head="$workflow_revision" -v digest="$workflow_snapshot" '
+ BEGIN{OFS="\t"}
+ $1=="identity" && $2=="revision" {$3=head}
+ $1=="identity" && $2=="snapshot-sha256" {$3=digest}
+ {print}
+' "$w/proposal" > "$w/workflow-proposal"
+mv "$w/workflow-proposal" "$w/proposal"
+workflow_result() {
+ awk -F '\t' -v want="$2" '$1=="result" && $2=="workflow-no-inflight-change" && $3==want {n++} END{exit n!=1}' "$w/$1.report" ||
+  { echo "FAIL: missing workflow update verdict $2 in $1";exit 1; }
+}
+run empty-workflow-queue 0
+workflow_result empty-workflow-queue pass
+printf 'run-head\t29\tqueued\tworkflow_dispatch\ttopic\t%s\t.github/workflows/release.yml\n' "$revision" >> "$w/observed";recount "$w/observed"
+run unclassified-active-workflow 2
+workflow_result unclassified-active-workflow blocked
+grep -q 'https://github.com/Mavergreen/widget/actions/runs/29' "$w/unclassified-active-workflow.report"
+cp "$w/observed-base" "$w/observed"
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="coverage" && $2=="runs" {$3="denied"} {print}' "$w/observed" > "$w/denied-queue"
+mv "$w/denied-queue" "$w/observed"
+run unobserved-workflow-queue 2
+workflow_result unobserved-workflow-queue blocked
+workflow_result main-queue-reported not-applicable
 printf 'PASS: lifecycle-preflight\n'
