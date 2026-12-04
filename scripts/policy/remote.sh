@@ -83,7 +83,19 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
     fi;;
    github-secret-runtime)remedy=runtime-proof-required;;
    github-required-checks)remedy=trusted-check-producer-contract-required;;
-   github-app-access|github-package-access)remedy=capability-adapter-required;;
+   github-app-access)
+    if [ "$desired" != mavergreen-pins-bot ];then remedy=unsupported-app-requirement
+    elif [ "$status" = missing ];then verdict=fail;remedy=configure-existing-app-repository-access
+    else
+     printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/app.json" || exit 2
+     rm -f "$w/app.model"
+     if sh "$SELF/structured/read.sh" read-json "$w/app.json" --out "$w/app.model" 2> "$w/app.error";then
+      awk -v slug="$desired" -v locator="$locator" -v repository="$subject" -f "$SELF/remote-app.awk" "$w/app.model" > "$w/app.result" || exit 2
+      tr '\011' '\037' < "$w/app.result" > "$w/app.verdict" || exit 2
+      IFS="$sep" read -r verdict remedy < "$w/app.verdict"
+     else remedy=malformed-app-access-observation;fi
+    fi;;
+   github-package-access)remedy=capability-adapter-required;;
   esac;;
  esac
  printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$rule" "$verdict" "$subject" "$value" "$remedy" >> "$w/report"
