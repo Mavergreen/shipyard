@@ -64,6 +64,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/sdk-pins.sh"
 . "$SELF/deviation-reason.sh"
 . "$SELF/lib/standalone-tree.sh"
+. "$SELF/lib/artifact-measurement-rules.sh"
 . "$SELF/lib/vercmp.sh"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/conformance.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT  # template: 10.9 BSD mktemp requires one
@@ -124,9 +125,8 @@ status=0
 if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
-  case "$1" in
-    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception|variant-inputs-agree)
-      printf '%s\t%s\t%s\n' "$1" "$2" "${3:-1}" >> "$tmp/identity-findings" || exit 2;;
+  case " $artifact_measurement_rules " in
+    *" $1 "*)printf '%s\t%s\t%s\n' "$1" "$2" "${3:-1}" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
 fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (optional), $4 = the archive or pkg holding $3 (optional)
@@ -946,8 +946,8 @@ done < "$facts"
 
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
-  LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line install-path go-trimpath standalone-text standalone-install-name standalone-exception variant-inputs-agree", rules); print "schema","shipyard-policy/v1"}
+  LC_ALL=C awk -v repository="$repository" -v measured_rules="$artifact_measurement_rules" '
+    BEGIN {OFS="\t"; rule_count=split(measured_rules, rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++

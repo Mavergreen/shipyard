@@ -4,6 +4,7 @@
 set -eu
 [ $# = 5 ] || exit 2
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+. "$SELF/../lib/artifact-measurement-rules.sh"
 ROOT=$1; DIST=$2; CONTEXT=$3; SNAPSHOT=$4; WORK=$5
 RESULTS=$WORK/artifact-results
 printf 'schema\tshipyard-policy/v1\n' > "$RESULTS"
@@ -60,7 +61,10 @@ receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$v
  ' "$WORK/conformance/observation.tsv" ||
  blocked producer-complete 'native conformance evidence is incomplete or stale' 'repeat native conformance with a stable complete distribution'
 result producer-complete pass 'complete native fact stream verified against the final distribution inventory' '-'
-awk -F '\t' '$1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception|variant-inputs-agree)$/ {print}' "$WORK/conformance/observation.tsv" >> "$RESULTS"
+awk -F '\t' -v measured_rules="$artifact_measurement_rules" '
+ BEGIN {n=split(measured_rules,rules);for(i=1;i<=n;i++)measured[rules[i]]=1}
+ $1=="result" && ($2 in measured) {print}
+' "$WORK/conformance/observation.tsv" >> "$RESULTS"
 if awk -F '\t' '$1=="result" && $3=="exempt-with-record" {exempt=1} END{exit !exempt}' "$WORK/conformance/observation.tsv";then
  sed -n '/DECLARED DEVIATION/p' "$WORK/conformance/consumer.log" >&2
 fi

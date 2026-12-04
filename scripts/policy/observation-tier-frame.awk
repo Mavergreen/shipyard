@@ -8,22 +8,11 @@ BEGIN {
   rules["producer-complete"]=1
   rules["artifact-coherent"]=1
   rules["compat-symbols"]=1
-  identities["identifier"]=1
-  identities["bundle-id"]=1
-  identities["launchd-label"]=1
-  identities["base"]=1
-  identities["repository"]=1
-  identities["manifest"]=1
-  identities["manifest-outside-complete"]=1
-  identities["standalone-shape"]=1
-  identities["feed"]=1
-  identities["line"]=1
-  identities["install-path"]=1
-  identities["go-trimpath"]=1
-  identities["standalone-text"]=1
-  identities["standalone-install-name"]=1
-  identities["standalone-exception"]=1
-  identities["variant-inputs-agree"]=1
+  n=split(measured_rules, measured)
+  if(!n)bad=1
+  for(i=1;i<=n;i++) {
+   if(measured[i]!~/^[a-z][a-z0-9-]*$/ || identities[measured[i]]++)bad=1
+  }
  } else if (tier=="runtime") {
   required["runtime-evidence-trust"]="trust"
   required["runtime-host"]="host"
