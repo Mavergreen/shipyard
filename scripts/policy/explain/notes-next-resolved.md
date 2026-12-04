@@ -1,6 +1,8 @@
 # notes-next-resolved
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release version gate.
+
+The shared version gate refuses a publishing request while the selected notes tree contains `next`. It reports the required destination using the version derived for the proposed commit and selected mode.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 
