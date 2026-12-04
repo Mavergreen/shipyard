@@ -1,8 +1,11 @@
 # standalone-shape
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the public artifact tier.
 
-Existing or intended home: `scripts/check-standalone-archive.sh`. Tier: artifact.
+`shipyard-check --dist` includes a verdict for the complete set of standalone
+archives declared in the release inventory. The shared archive reader validates
+the named top directory, files, relative links and package-only exclusions.
+Scoped text and install-name decisions remain part of the archive reader.
 
 ## Source context
 

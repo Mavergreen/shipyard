@@ -124,7 +124,7 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete)
+    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape)
       printf '%s\t%s\n' "$1" "$2" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
@@ -472,7 +472,11 @@ while read -r kind file verdict why; do
     continue
   fi
   [ "$kind" = standalone ] || continue
-  [ "$verdict" = ok ] || { echo "conformance: standalone: $file: $(dec "${why:-check-standalone-archive.sh refused it}")" >&2; status=1; }
+  if [ "$verdict" != ok ];then
+    identity_finding standalone-shape fail
+    echo "conformance: standalone: $file: $(dec "${why:-check-standalone-archive.sh refused it}")" >&2
+    status=1
+  fi
 done < "$facts"
 awk '!seen[$2]++' "$tmp/prod-of" > "$tmp/sa-products"
 while read -r pk P; do
@@ -826,11 +830,12 @@ done < "$facts"
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
   LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete", rules); print "schema","shipyard-policy/v1"}
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
       if($1=="launchd") count["launchd-label"]++
+      if($1=="standalone") count["standalone-shape"]++
       if($1=="manifest-origin" ||
           ($1=="installs" && index($3,"usr/local/mavergreen/.base/")!=1)) {
         if(!manifest_subject[$2]++) {
