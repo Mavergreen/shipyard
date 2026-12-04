@@ -1,10 +1,12 @@
 # source-date-epoch-policy
 
-State: planned; no executable enforcement is claimed.
+State: implemented at the shared build and packaging epoch resolver.
 
-Contract: Package mtime is explicit SOURCE_DATE_EPOCH, else exported MAVERICKS_ROOT commit time, else current repository commit time with diagnostic, else failure. Builds export the same epoch, and callers without Git or outside a product repository supply the explicit epoch/root.
-
-Intended home: `scripts/source-date-epoch.sh`.
+Package writers take a valid explicit epoch, then the declared product root's
+commit time, then the current repository's commit time with a diagnostic.
+Git environment variables from another checkout cannot redirect the read.
+The resolver fails when no epoch or usable history is available. A build can
+export the same resolved value before invoking vendored build systems.
 
 ## Source context
 
@@ -30,5 +32,3 @@ Binding: Portable stevedore seams use staged tree/args/shared epoch; builds expo
 > network on first use, cached, unless `STEVEDORE` names a binary of the pinned version;
 > `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
 > `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

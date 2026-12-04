@@ -38,6 +38,20 @@ commit_at() {
   [ ! -s "$WORK/err" ]
 }
 
+@test "the requested repository wins over an unrelated Git environment" {
+  export GIT_DIR="$WORK/other/.git" GIT_WORK_TREE="$WORK/other"
+  MAVERICKS_ROOT="$WORK/product" run sh "$EPOCHSH"
+  [ "$status" -eq 0 ]
+  [ "$output" = 1700000000 ]
+}
+
+@test "an invalid explicit epoch fails before Git is consulted" {
+  cd "$WORK/product"
+  SOURCE_DATE_EPOCH=-1 run sh "$EPOCHSH"
+  [ "$status" -eq 2 ]
+  printf '%s\n' "$output" | grep -F 'SOURCE_DATE_EPOCH is not a non-negative integer'
+}
+
 @test "cwd fallback names the repo on stderr" {
   cd "$WORK/other"
   sh "$EPOCHSH" > "$WORK/out" 2> "$WORK/err"
@@ -49,7 +63,8 @@ commit_at() {
   cd "$WORK/other"
   MAVERICKS_ROOT="$WORK/plain" run sh "$EPOCHSH"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"using the commit time of $WORK/other"* ]] || falsen  [[ "$output" == *"MAVERICKS_ROOT=$WORK/plain is not a git work tree"* ]] || false
+  [[ "$output" == *"using the commit time of $WORK/other"* ]] || false
+  [[ "$output" == *"MAVERICKS_ROOT=$WORK/plain is not a git work tree"* ]] || false
   [[ "$output" == *1600000000 ]] || false
 }
 
