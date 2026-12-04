@@ -1,8 +1,20 @@
 # version-wrapper-tracked
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the checkout check for the canonical version wrapper.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/workflow.sh`. Tier: checkout.
+
+A direct shell invocation of root `build/version.sh` in an authored
+workflow requires that wrapper to be present as tracked regular source.
+The native workflow reader selects the executable step text and the shared
+shell lexer finds the command, including an invocation inside command
+substitution. An untracked or ignored wrapper cannot satisfy the check.
+An unresolved shell or working directory blocks a matching missing-wrapper
+check.
+
+Evidence: `tests/policy-version-wrapper-tracked-test.sh` checks a quoted
+mention, an ignored local copy, a tracked wrapper and working-directory
+resolution through the public checkout command.
 
 ## Source context
 

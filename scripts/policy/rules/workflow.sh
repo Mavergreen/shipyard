@@ -4,7 +4,7 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-case "${1:-}" in workflow-duplicate-keys|release-concurrency|no-tag-trigger|checkout-credentials-scoped);;*)exit 2;;esac
+case "${1:-}" in workflow-duplicate-keys|release-concurrency|no-tag-trigger|checkout-credentials-scoped|version-wrapper-tracked);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=;kind=
 while [ $# -gt 0 ];do
@@ -19,6 +19,26 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/workflow-syntax.XXXXXX");trap 'rm -rf "$w"' EXIT
 : > "$w/results"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode;}
 result() { printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$2" "$(field "$3")" "$(field "$4")" >> "$w/results";}
+wrapper_source=missing
+if [ "$id" = version-wrapper-tracked ];then
+ if sh "$SELF/freeze-input.sh" "$root" "$snapshot" build/version.sh "$w/wrapper";then wrapper_source=tracked
+ elif awk -F '\t' '$1=="subject" && $2=="build/version.sh" && $7=="tracked" {found=1} END{exit !found}' "$snapshot";then wrapper_source=unavailable
+ fi
+fi
+inspect_workflow_wrapper() {
+ awk -f "$SELF/workflow/wrapper-invocations.awk" "$w/model" > "$w/wrapper-runs" || return 2
+ opaque=0
+ while IFS="$tab" read -r location command;do
+  printf '%s' "$command" | sh "$SELF/format.sh" decode > "$w/wrapper-shell" || return 2
+  awk -f "$SELF/../host-tools.awk" -v check=version-wrapper-use "$w/wrapper-shell" > "$w/wrapper-calls" || return 2
+  if [ -s "$w/wrapper-calls" ];then
+   if [ "$location" = root ];then return 0;fi
+   opaque=1
+  fi
+ done < "$w/wrapper-runs"
+ [ "$opaque" = 0 ] || return 2
+ return 1
+}
 awk -F '\t' -v id="$id" '
  $1=="subject" {
   workflow=($2~/^[.]github\/workflows\/[^\/]+[.](yml|yaml)$/)
@@ -28,6 +48,14 @@ awk -F '\t' -v id="$id" '
  }
 ' "$snapshot" > "$w/subjects"
 n=0;tab=$(printf '\t')
+if [ "$id" = version-wrapper-tracked ] && [ "$wrapper_source" != missing ];then
+ : > "$w/subjects"
+ if [ "$wrapper_source" = tracked ];then
+  result pass build/version.sh 'the canonical wrapper is tracked regular source' '-'
+ else
+  result blocked build/version.sh 'the tracked wrapper is unavailable or changed' 'restore the unchanged regular wrapper source'
+ fi
+fi
 while IFS="$tab" read -r path type;do
  n=$((n+1))
  if [ "$type" != file ];then
@@ -54,6 +82,13 @@ while IFS="$tab" read -r path type;do
    else
     result blocked "$path" 'native checkout-credential inspection did not complete' 'restore the complete credential predicate'
    fi
+  elif [ "$id" = version-wrapper-tracked ];then
+   wrapper_rc=0;inspect_workflow_wrapper || wrapper_rc=$?
+   case "$wrapper_rc" in
+    0)result fail "$path" 'the workflow calls build/version.sh without a tracked wrapper' 'commit build/version.sh and ignore build outputs without hiding wrapper source' ;;
+    1): ;;
+    *)result blocked "$path" 'cannot establish the shell or working directory for a wrapper call' 'use a source-bound root shell invocation or commit the canonical wrapper' ;;
+   esac
   elif [ "$id" = no-tag-trigger ];then
    tag_rc=0
    awk -f "$SELF/workflow/no-tag-trigger.awk" "$w/model" > "$w/tag-result" 2> "$w/error" || tag_rc=$?
@@ -84,7 +119,11 @@ while IFS="$tab" read -r path type;do
  fi
  rm -f "$w/source" "$w/model" "$w/catalog" "$w/proof"
 done < "$w/subjects"
-[ "$n" != 0 ] || result not-applicable . 'no applicable workflow source subjects for this contract' '-'
+if [ "$id" = version-wrapper-tracked ];then
+ [ -s "$w/results" ] || result not-applicable build/version.sh 'no tracked wrapper or direct root-workflow invocation' '-'
+else
+ [ "$n" != 0 ] || result not-applicable . 'no applicable workflow source subjects for this contract' '-'
+fi
 mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$snapshot")
 case "$mode" in
  git)sh "$SELF/snapshot.sh" --root "$root" --out "$w/current";;

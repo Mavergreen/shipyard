@@ -5,12 +5,26 @@
 #       command and a multi-line string, and real breakage hid in each.
 function report(tool) { printf "%d\t%s\t%s\n", FNR, tool, $0 }
 function push(v) { st[++depth] = v }
+function wrapper_path(word) {
+  return word=="build/version.sh" || word=="./build/version.sh" ||
+         word=="$GITHUB_WORKSPACE/build/version.sh" || word=="${GITHUB_WORKSPACE}/build/version.sh"
+}
 function word_done(   base) {
   if (!inword) return
   inword = 0
   if (!cmdpos) return
   if (skiparg) { skiparg = 0; return }
   if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) return
+  if (check == "version-wrapper-use") {
+    if (wrapper_shell) {
+      if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/))return
+      if (wrapper_path(w))report("build/version.sh")
+      wrapper_shell=0;cmdpos=0;return
+    }
+    base=w;sub(/.*\//,"",base)
+    if (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^(source|[.])$/) {wrapper_shell=1;return}
+    if (wrapper_path(w))report("build/version.sh")
+  }
   if (w in prefix) { flags = 1; sudo = (w == "sudo"); cmdword = w; return }
   if (flags && cmdword == "command" && w ~ /^-[vV]$/) { cmdpos = 0; flags = 0; return }
   if (flags && w ~ /^-/) { if (sudo && w ~ /^-[ugCph]$/) skiparg = 1; return }
@@ -20,7 +34,7 @@ function word_done(   base) {
     if (base in removed_alias) report(base)
   } else if (!fndef && (base in ban) && !guard) report(base)
 }
-function atcmd() { word_done(); cmdpos = 1; flags = 0; sudo = 0; skiparg = 0 }
+function atcmd() { word_done(); cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0 }
 BEGIN {
   n = split("otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil PlistBuddy", b, " ")
   for (i = 1; i <= n; i++) ban[b[i]] = 1
