@@ -71,4 +71,68 @@ SHIPYARD_SCRIPTS="$here/scripts" sh "$w/planner-product/build/release-plan.sh" -
 sh "$here/scripts/policy/release-plan-format.sh" "$w/plan"
 awk -F '\t' '$1=="identity" && $2=="publish" && $3=="no" {publish=1} $1=="identity" && $2=="execution-authority" && $3=="none" {authority=1} END{exit !(publish && authority)}' "$w/plan" || { echo 'FAIL: generated caller did not preserve pure native plan';exit 1; }
 [ ! -e "$w/executed" ] || exit 1
+# spec: scripts/shipyard-scaffold.sh -- one root upstream version derives the repo line, shared stage group, and next Renovate cap.
+cat > "$w/line-facts" <<'TSV'
+schema	shipyard-scaffold-facts/v1
+identity	product	Go
+identity	versioning	port
+identity	upstream-version	1.26.10
+identity	release-model	auto-cut
+identity	repository	Mavergreen/golang-126
+identity	line-basis	minor
+identity	group	go
+identity	renovate-package	go
+identity	renovate-datasource	golang-version
+end	9
+TSV
+sh "$here/scripts/shipyard-scaffold.sh" outside-upstream go126 --out "$w/golang-126" --facts "$w/line-facts" > "$w/line-result"
+sh "$here/scripts/shipyard-scaffold.sh" --check "$w/golang-126" > "$w/line-check"
+printf 'go126\tgo\t126\tMavergreen/golang-126\t<1.27\n' > "$w/expected-line"
+sh "$here/scripts/shipyard-scaffold.sh" --line-bindings "$w/golang-126" > "$w/line"
+cmp -s "$w/expected-line" "$w/line" || { echo 'FAIL: generated group and line identity drifted'; exit 1; }
+grep -qF '"matchDepNames":["go-126"],"allowedVersions":"<1.27"' "$w/golang-126/.github/renovate.json"
+grep -qF '"depNameTemplate":"go-126"' "$w/golang-126/.github/renovate.json"
+git -C "$w/golang-126" init -q
+git -C "$w/golang-126" remote add origin https://github.com/Mavergreen/golang-126.git
+git -C "$w/golang-126" add .
+git -C "$w/golang-126" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture
+sed 's/Mavergreen\/widget/Mavergreen\/golang-126/;s/product	widget/product	go126/' "$w/context" > "$w/line-context"
+SHIPYARD_SCRIPTS="$here/scripts" sh "$w/golang-126/build/release-plan.sh" --context "$w/line-context" --out "$w/line-plan"
+grep -q 'identity.*version.*1.26.10-mavericks.1' "$w/line-plan"
+sh "$here/scripts/policy/snapshot.sh" --root "$w/golang-126" --out "$w/line-snapshot"
+sh "$here/scripts/shipyard-scaffold.sh" --check "$w/golang-126" --snapshot "$w/line-snapshot" > "$w/line-snapshot-check"
+git -C "$w/golang-126" remote set-url origin https://github.com/Mavergreen/golang-127.git
+rc=0;sh "$here/scripts/shipyard-scaffold.sh" --check "$w/golang-126" > "$w/wrong-origin" 2> "$w/error" || rc=$?
+[ "$rc" = 1 ] && grep -qF 'origin does not match line repo' "$w/error" || { echo 'FAIL: the named line disagreed with origin';cat "$w/error";exit 1; }
+git -C "$w/golang-126" remote set-url origin https://github.com/Mavergreen/golang-126.git
+mkdir -p "$w/stage/usr/local/mavergreen/go126/bin"
+printf 'fixture payload\n' > "$w/stage/usr/local/mavergreen/go126/bin/go"
+active_stevedore=$(sh "$here/scripts/fetch_stevedore.sh")
+STEVEDORE="$active_stevedore" SHIPYARD_SCRIPTS="$here/scripts" sh "$w/golang-126/build/stage-product.sh" \
+  --stage "$w/stage" --scripts-out "$w/line-install" --name Go --version 1.26.10-mavericks.1
+manifest=$w/stage/usr/local/mavergreen/go126/mavergreen.plist
+[ "$("$active_stevedore" plist get "$manifest" group)" = go ] &&
+[ "$("$active_stevedore" plist get "$manifest" line)" = 126 ] &&
+[ "$("$active_stevedore" plist get "$manifest" identifier)" = dev.mavergreen.golang.go126 ] ||
+  { echo 'FAIL: generated caller did not stage the derived product identity';exit 1; }
+rc=0;SHIPYARD_SCRIPTS="$here/scripts" sh "$w/golang-126/build/stage-product.sh" --line 127 > "$w/stage-output" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && grep -qF 'scaffold owns' "$w/error" || { echo 'FAIL: generated stage caller accepted an override';exit 1; }
+printf '1.26.11\n' > "$w/golang-126/UPSTREAM_VERSION"
+sh "$here/scripts/shipyard-scaffold.sh" --check "$w/golang-126" > "$w/line-patch"
+printf '1.27.0\n' > "$w/golang-126/UPSTREAM_VERSION"
+rc=0;sh "$here/scripts/shipyard-scaffold.sh" --check "$w/golang-126" > "$w/line-minor" 2> "$w/error" || rc=$?
+[ "$rc" = 1 ] && [ ! -s "$w/line-minor" ] && grep -qF 'upstream line has changed' "$w/error" || { echo 'FAIL: a new minor silently reused the old repo';cat "$w/error";exit 1; }
+sed 's/golang-126/golang-127/' "$w/line-facts" > "$w/wrong-repo"
+rc=0;sh "$here/scripts/shipyard-scaffold.sh" outside-upstream go126 --out "$w/wrong-line" --facts "$w/wrong-repo" > "$w/wrong-line-result" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/wrong-line" ] && [ ! -s "$w/wrong-line-result" ] || { echo 'FAIL: repo suffix disagreed with the derived line';exit 1; }
+sed -e 's/Go$/Clang/' -e 's/1\.26\.10/22.1.8/' -e 's/golang-126/clang-22/' -e 's/minor$/major/' \
+  -e 's/group	go/group	clang/' -e 's/renovate-package	go/renovate-package	llvm\/llvm-project/' \
+  -e 's/golang-version/github-tags/' -e '$d' "$w/line-facts" > "$w/clang-facts"
+printf 'identity\trenovate-dependency\tllvm\nidentity\trenovate-tag-prefix\tllvmorg-\nend\t11\n' >> "$w/clang-facts"
+sh "$here/scripts/shipyard-scaffold.sh" outside-upstream clang22 --out "$w/clang-22" --facts "$w/clang-facts" > "$w/clang-result"
+sh "$here/scripts/shipyard-scaffold.sh" --line-bindings "$w/clang-22" > "$w/clang-line"
+printf 'clang22\tclang\t22\tMavergreen/clang-22\t<23\n' > "$w/clang-expected"
+cmp -s "$w/clang-expected" "$w/clang-line" || exit 1
+grep -qF '"matchDepNames":["llvm-22"],"allowedVersions":"<23"' "$w/clang-22/.github/renovate.json"
+grep -qF '"extractVersionTemplate":"^llvmorg-(?<version>.+)$"' "$w/clang-22/.github/renovate.json"
 printf 'PASS: shipyard-scaffold\n'

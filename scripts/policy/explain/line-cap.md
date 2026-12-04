@@ -1,6 +1,6 @@
 # line-cap
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for lined scaffolds. The native generator binds the root upstream version to a Renovate manager for that pin and a rule that caps its dependency at the next major or minor. The checked scaffold accepts patch updates within the line and rejects moving the root pin across its cap.
 
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
 

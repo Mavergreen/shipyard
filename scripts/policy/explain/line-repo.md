@@ -1,6 +1,6 @@
 # line-repo
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for lined scaffolds. A declared repository must end in the line derived from its root upstream version, and a configured GitHub origin must match. Changing the upstream line fails the scaffold check. Creating a remote repository, moving consumers and approving a rename are separate maintainer operations.
 
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
 

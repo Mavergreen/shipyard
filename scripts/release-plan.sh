@@ -79,10 +79,16 @@ if [ -e "$root/.shipyard-scaffold.tsv" ] || [ -L "$root/.shipyard-scaffold.tsv" 
  sh "$P/freeze-input.sh" "$root" "$w/source" .shipyard-scaffold.tsv "$w/scaffold-input" || fail 'scaffold manifest must be unchanged regular tracked source'
  tr -d '\000' < "$w/scaffold-input" > "$w/scaffold-no-nul"
  cmp -s "$w/scaffold-input" "$w/scaffold-no-nul" || fail 'NUL in scaffold manifest'
- SCAFFOLD_MODE=manifest awk -f "$P/scaffold-facts.awk" "$w/scaffold-input" > "$w/scaffold" || fail 'invalid scaffold manifest'
+ SCAFFOLD_MODE=manifest awk -f "$P/scaffold-line.awk" -f "$P/scaffold-facts.awk" "$w/scaffold-input" > "$w/scaffold" || fail 'invalid scaffold manifest'
  scaffold_value() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/scaffold"; }
  [ "$product" = "$(scaffold_value short)" ] || fail 'context product differs from scaffold short name'
  [ "$model" = "$(scaffold_value release-model)" ] || fail 'context release model differs from scaffold model'
+ scaffold_repository=$(scaffold_value repository)
+ if [ -n "$scaffold_repository" ];then
+  [ "$repository" = "$scaffold_repository" ] || fail 'context repository differs from the declared scaffold line'
+  sh "$SELF/shipyard-scaffold.sh" --line-bindings "$root" --snapshot "$w/source" > "$w/line-binding" ||
+   fail 'scaffold line does not agree with current source'
+ fi
  [ "$(scaffold_value kind):$package" != no-pkg:true ] || fail 'no-pkg scaffold cannot request a package'
 fi
 sh "$P/release-inputs.sh" --root "$root" --snapshot "$w/source" --product "$product" --event "$event" --local-release "$version_local" --out "$w/version-facts" || exit 2

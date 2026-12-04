@@ -1,6 +1,6 @@
 # line-group
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for lined scaffolds. The generated staging caller takes the declared common group and derives the line from the root pin. It checks the registered product repository and passes the binding to the shared staging operation. The installed selection and link behavior is covered by the separate selection contract.
 
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
 

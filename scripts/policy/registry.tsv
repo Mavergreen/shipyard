@@ -138,10 +138,10 @@ legacy-grandfather-burndown	checkout	declared	-	typed	scoped	legacy-grandfather-
 lexer-supported	operation	authored-host-script-commands	host-tools-declarations.sh	shell-command	none	lexer-supported.md	implemented	check-host-tools	conventions-check	shared-shell-command-lexer-and-declared-host	tests/check-host-tools-test.sh
 line	artifact	declared	rules/artifact.sh	typed	scoped	line.md	implemented	check	artifact	source-planned-dist,native-package-reader,product-registry	tests/policy-artifact-line-test.sh
 line-bootstrap-cap	checkout	declared	-	typed	scoped	line-bootstrap-cap.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-line-cap	operation	declared	-	typed	scoped	line-cap.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
+line-cap	operation	scaffold-line-renovate-cap	rules/scaffold-render.sh	typed	none	line-cap.md	implemented	derive-line-cap	shipyard-scaffold	root-upstream-version-and-targeted-package-rule	tests/shipyard-scaffold-test.sh
 line-discovery-by-consumer	workflow	declared	-	typed	scoped	line-discovery-by-consumer.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-line-group	operation	declared	-	typed	scoped	line-group.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
-line-repo	operation	declared	-	typed	scoped	line-repo.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
+line-group	operation	scaffold-line-staging-group	rules/scaffold-render.sh	typed	none	line-group.md	implemented	bind-line-stage	shipyard-scaffold	declared-group-and-single-root-derived-line	tests/shipyard-scaffold-test.sh
+line-repo	operation	scaffold-line-repository	rules/scaffold-render.sh	typed	none	line-repo.md	implemented	validate-line-repository	shipyard-scaffold	declared-repository-and-root-derived-line	tests/shipyard-scaffold-test.sh
 link-farm	runtime	declared	-	typed	scoped	link-farm.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 link-ownership	operation	installed-farm-link-ownership	rules/installed-helper.sh	typed	none	link-ownership.md	implemented	mavergreen-link	installed-helper	target-volume-link-targets-and-group-membership	tests/policy-installed-helper-output-test.sh
 linux-build	workflow	declared	-	typed	scoped	linux-build.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
