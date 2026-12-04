@@ -97,11 +97,40 @@ for scenario in valid no-subject missing-family extra-kind retired syntax embedd
   fail "$scenario topics omitted the individual rule outcomes"
  fi
 done
+# spec: scripts/policy/remote.sh -- audit all protected organization secret names with metadata only.
+if ! awk -F '\t' '$1=="desired" && $2=="org-secret-only" && $4=="github-organization-secret-shadowing" && $5=="MAVERICKS_VM_KEY,PINS_BOT_PRIVATE_KEY,SPARKLE_PRIVATE_KEY" {ok=1} END{exit !ok}' "$w/desired";then
+ fail 'native export omitted the reserved organization secrets'
+fi
+for scenario in clear vm-shadow pins-shadow signing-shadow denied unknown duplicate;do
+ status=observed;want=1;verdict=fail
+ case "$scenario" in
+  clear)value='[]';want=0;verdict=pass;;
+  vm-shadow)value='["MAVERICKS_VM_KEY"]';;
+  pins-shadow)value='["PINS_BOT_PRIVATE_KEY"]';;
+  signing-shadow)value='["SPARKLE_PRIVATE_KEY"]';;
+  denied)value=;status=denied;want=2;verdict=blocked;;
+  unknown)value='["UNEXPECTED_SECRET"]';want=2;verdict=blocked;;
+  duplicate)value='["SPARKLE_PRIVATE_KEY","SPARKLE_PRIVATE_KEY"]';want=2;verdict=blocked;;
+ esac
+ {
+ awk -F '\t' 'BEGIN{OFS="\t"} $1=="schema" {print} $1=="identity" {if($2=="kind")$3="observations";print}' "$w/desired"
+ printf 'desired\torg-secret-only\tMavergreen/demo\tgithub-organization-secret-shadowing\tMAVERICKS_VM_KEY,PINS_BOT_PRIVATE_KEY,SPARKLE_PRIVATE_KEY\trepository\t%s\n' "$revision"
+ printf 'observation\torg-secret-only\tMavergreen/demo\toperator\t%s\t%s\t/repos/Mavergreen/demo/actions/secrets\t2026-12-04T00:00:00Z\nend\t7\n' "$status" "$value"
+ } > "$w/input"
+ rc=0
+ sh "$scripts/policy/remote.sh" evaluate < "$w/input" > "$w/out" 2> "$w/error" || rc=$?
+ [ "$rc" = "$want" ] || { cat "$w/error" "$w/out";fail "$scenario secret shadows returned $rc expected $want"; }
+ if ! awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="org-secret-only" && $3==verdict {n++} $1=="intent" {bad=1} END{exit (n!=1 || bad)}' "$w/out";then
+  fail "$scenario secret shadows omitted the read-only rule result"
+ fi
+ if grep -q UNEXPECTED_SECRET "$w/out";then fail 'unrelated secret metadata escaped into report';fi
+done
 sh "$scripts/policy-check.sh" --list > "$w/list"
 if ! awk -F '\t' '$1=="automerge-enabled" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage still hides the remote implementation';fi
 if ! awk -F '\t' '$1=="repo-public" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list repository visibility';fi
 for id in $topic_rules;do
  if ! awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail "public coverage does not list $id";fi
 done
+if ! awk -F '\t' '$1=="org-secret-only" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list organization secret shadowing';fi
 [ "$bad" = 0 ] || exit 1
 printf 'PASS: policy-remote-contract\n'

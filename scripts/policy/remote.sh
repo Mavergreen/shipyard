@@ -37,8 +37,8 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
  if [ -s "$w/observation" ];then IFS="$sep" read -r principal status value locator sampled < "$w/observation";fi
  verdict=blocked;remedy=collect-readable-observation;provider=;operation=
  measured=$status
- # spec: tests/policy-remote-contract-test.sh -- the organization profile exemption is independent of API readability.
- [ "$cap" != github-topics ] || measured=observed
+ # spec: tests/policy-remote-contract-test.sh -- these checks validate evidence before reporting the profile exemption or protected secret names.
+ case "$cap" in github-topics|github-organization-secret-shadowing)measured=observed;;esac
  case "$measured" in
  observed|missing)
   case "$cap" in
@@ -56,6 +56,26 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
       *)remedy=malformed-repository-visibility;;
      esac
     else remedy=repository-visibility-needs-evidence;fi;;
+   github-organization-secret-shadowing)
+    if [ "$status" != observed ] || [ "$locator" != "/repos/$subject/actions/secrets" ];then
+     remedy=read-repository-secret-metadata;value=
+    else
+     printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/shadow.json" || exit 2
+     rm -f "$w/shadow.model"
+     if sh "$SELF/structured/read.sh" read-json "$w/shadow.json" --out "$w/shadow.model" 2> "$w/shadow.error" &&
+      awk -f "$SELF/structured/validate.awk" "$w/shadow.model" 2> "$w/shadow.error" &&
+      sh "$SELF/structured/bind-source.sh" "$w/shadow.model" "$w/shadow.json" json &&
+      awk -F '\t' -v reserved="$desired" '
+       BEGIN{split(reserved,names,",");for(i in names)allowed[names[i]]=1}
+       $1=="list" && $2=="$" {root++;next}
+       $1=="scalar" && $2~/^\$\/[0-9]+$/ && $3=="string" && $4 in allowed && !seen[$4]++ {count++;next}
+       $1~/^(map|list|scalar)$/ {bad=1}
+       END{if(root!=1 || bad)exit 2;print count+0}
+      ' "$w/shadow.model" > "$w/shadow.count";then
+      if [ "$(cat "$w/shadow.count")" = 0 ];then verdict=pass;remedy=-
+      else verdict=fail;remedy=resolve-repository-secret-shadow;fi
+     else remedy=malformed-repository-secret-metadata;value=;fi
+    fi;;
    github-secret-eligibility)
     # spec: tests/policy-remote-test.sh -- Eligibility and runtime validity are distinct capabilities.
     if [ "$desired" != organization ];then remedy=unsupported-secret-scope
