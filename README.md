@@ -472,8 +472,19 @@ root directory `TOP`. Its distinct `release-pin` manifest record and generated
 provenance identify the URL, release version, archive SHA-256 and expected root;
 they do not claim a Git commit. The standalone fetch form is
 `fetch_pinned_source.sh --release-archive URL VERSION SHA256 TOP DEST`.
-Pins are
-parsed as data; shell expressions, custom executable Git transports, TOFU and
+Products with separate tracked version and checksum files can use a seven-field
+tab-separated `source` row with name, `release-archive-split`, version path,
+checksum path, URL template and root template after the row type. For example:
+
+```tsv
+source	sdl3	release-archive-split	UPSTREAM_VERSION	components/sdl/sha256	https://github.com/libsdl-org/SDL/releases/download/release-{version}/SDL3-{version}.tar.gz	SDL3-{version}
+```
+
+The parser accepts a three-component numeric version and a lowercase SHA-256.
+Use `{version}` in the URL path and archive root. Both pin files are frozen from
+the same source snapshot and recorded separately in provenance.
+
+Pins are parsed as data. Shell expressions, custom executable Git transports, TOFU and
 unaccounted Git submodules are unsupported. Every snapshot pin candidate
 (`components/*/version`, `*.pin`, or `pinned*`) and every `.patch` must be declared
 or explicitly excluded by an `exclude<TAB>path` row backed by a current scoped
