@@ -15,13 +15,16 @@ esac
 [ "$REF" = refs/heads/main ] || { echo "SKIP=not-main"; exit 0; }
 [ "$RECONCILE" != true ] || { echo "SKIP=reconcile-run"; exit 0; }
 
-set +e
-refs="$(git ls-remote --tags "$URL" "refs/tags/$VER" 2>/dev/null)"
-rc=$?
-set -e
-if [ "$rc" -ne 0 ]; then
-  echo "retry-decision: could not read tags from $URL (git ls-remote exit $rc)" >&2
-  exit 1
-fi
-[ -n "$refs" ] || { echo "SKIP=tag-free"; exit 0; }
-echo "RETRY"
+tag=refs/tags/$VER
+git check-ref-format "$tag" || { echo "retry-decision: invalid tag name $VER" >&2;exit 1; }
+rc=0
+refs=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code --refs --tags -- "$URL" "$tag" 2>/dev/null) || rc=$?
+case "$rc" in
+ 2) if [ -z "$refs" ];then echo 'SKIP=tag-free';exit 0;fi ;;
+ 0) if printf '%s\n' "$refs" | awk -F '\t' -v tag="$tag" '
+     NF==2 && $2==tag && $1~/^[0-9a-f]+$/ && (length($1)==40 || length($1)==64) {valid++}
+     END{exit NR!=1 || valid!=1}
+    ';then echo RETRY;exit 0;fi ;;
+esac
+echo "retry-decision: could not read one exact tag from $URL (git ls-remote exit $rc)" >&2
+exit 1

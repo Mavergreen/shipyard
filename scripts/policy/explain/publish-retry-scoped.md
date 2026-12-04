@@ -1,8 +1,26 @@
 # publish-retry-scoped
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the shared retry workflow and an inspected consumer caller.
 
-Existing or intended home: `scripts/required-gate.sh`. Tier: workflow.
+Runner: `scripts/policy/workflow/retry-release.sh`. Tier: workflow.
+
+The caller must select retry only after its own publication fails and must
+pass the same attempted version. The reusable workflow waits for the
+decision helper to confirm an exact existing tag on main in a non-reconcile
+run. It dispatches the same release workflow on main with `reconcile=true`
+and the caller's scoped token. Unreadable or malformed tag observations never
+authorize a dispatch.
+
+```sh
+sh scripts/policy/workflow/retry-release.sh --caller PATH_TO_RELEASE_YAML \
+  --workflow .github/workflows/retry-release.yml --out /tmp/publish-retry.tsv
+```
+
+Use `--entry WORKFLOW_FILE` for a release workflow with a different filename.
+Evidence: `tests/policy-publish-retry-scoped-test.sh` checks the reusable
+workflow and caller mutations and uses a temporary Git repository for exact
+tag lookup. `tests/retry-decision.bats` exercises branch, reconcile and
+remote observation refusals.
 
 ## Source context
 
