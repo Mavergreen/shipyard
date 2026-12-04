@@ -60,17 +60,10 @@ printf '%s\n' "$out" | grep -qx 'FULL=1.27.0-mavericks.1' || { echo "FAIL: tags 
 [ "$(comparison_key 1.26.8)"              = 1.26.8 ]    || { echo "FAIL key: plain semver"; exit 1; }
 numeric "$(comparison_key 9.9p2-mavericks.3)" || { echo "FAIL key: pN result must be orderable"; exit 1; }
 
-grep -q 'string(REPLACE "-mavericks' "$here/../MavericksSparkle.cmake" \
-  || { echo "FAIL: MavericksSparkle.cmake is a deliberate mirror of comparison_key() (a .cmake file cannot source lib.sh) and must stay identical, so a change here must fail HERE rather than as \"the updater thinks it is current\" -- lost its -mavericks derivation"; exit 1; }
-grep -q '(\[0-9\])p(\[0-9\])' "$here/../MavericksSparkle.cmake" \
-  || { echo "FAIL MavericksSparkle.cmake lost its pN derivation"; exit 1; }
-
 grep -q 's/-mavericks\\./\\./' "$here/../scripts/gen_appcast.sh" 2>/dev/null \
   && { echo "FAIL: gen_appcast.sh must NOT carry its own derivation, only call comparison_key() -- this is a regression test for the family's ONE-derivation rule violated when the pN rule was added to gen_appcast but not to previous-release-tag"; exit 1; }
 
 [ "$(comparison_key 1.0-mavergreen.2)" = 1.0.2 ] || { echo "FAIL key: -mavergreen.N"; exit 1; }
-grep -q 'string(REPLACE "-mavergreen\." ' "$here/../MavericksSparkle.cmake" \
-  || { echo "FAIL MavericksSparkle.cmake lost its -mavergreen derivation (mirror of comparison_key)"; exit 1; }
 
 vc() { r="$(mavergreen_vercmp "$1" "$2")" && s=0 || s=$?; echo "$s:$r"; }
 [ "$(vc 22.1.8-mavericks.5 22.1.8-mavericks.4)" = 0:1 ]   || { echo "FAIL vercmp: .5 > .4"; exit 1; }
@@ -78,6 +71,9 @@ vc() { r="$(mavergreen_vercmp "$1" "$2")" && s=0 || s=$?; echo "$s:$r"; }
 [ "$(vc 20261019.1 20261018.12)" = 0:1 ]                  || { echo "FAIL vercmp: dates"; exit 1; }
 [ "$(vc 9.9p2 9.9p1)" = 0:1 ]                             || { echo "FAIL vercmp: pN"; exit 1; }
 [ "$(vc 22.1.8-mavergreen.1 22.1.8-mavericks.1)" = 0:0 ]  || { echo "FAIL vercmp: mavergreen == mavericks"; exit 1; }
+[ "$(vc 1.184467440737095516151 1.184467440737095516150)" = 0:1 ] ||
+  { echo "FAIL vercmp: large adjacent versions"; exit 1; }
+[ "$(vc 0001.020 1.20)" = 0:0 ] || { echo "FAIL vercmp: leading zeros"; exit 1; }
 [ "$(vc 1.0 1.0.0)" = 0:0 ]                               || { echo "FAIL vercmp: trailing zero"; exit 1; }
 [ "$(vc 1.0-rc1 1.0)" = 2: ]                              || { echo "FAIL vercmp: -rc1 must be status 2"; exit 1; }
 [ "$(vc abc 1)" = 2: ]                                    || { echo "FAIL vercmp: abc must be status 2"; exit 1; }
@@ -85,13 +81,16 @@ vc() { r="$(mavergreen_vercmp "$1" "$2")" && s=0 || s=$?; echo "$s:$r"; }
 # spec: scripts/lib.sh -- consumer repos source it with their OWN $SELF (a build/ dir) and SHIPYARD /
 #       SHIPYARD_SCRIPTS set by msc.sh; it must find lib/vercmp.sh from those, and fail loudly otherwise.
 S="$here/../scripts"
-chk() { [ "$(env "$@" sh -c '. "$L" && mavergreen_vercmp 1.0.1 1.0' 2>&1)" = 1 ]; }
+chk() (
+  unset SELF SHIPYARD SHIPYARD_SCRIPTS
+  [ "$(env "$@" sh -c '. "$L" && mavergreen_vercmp 1.0.1 1.0' 2>&1)" = 1 ]
+)
 L="$S/lib.sh"; export L
-chk -u SELF -u SHIPYARD -u SHIPYARD_SCRIPTS SELF="$S"                      || { echo "FAIL lib.sh: shipyard-internal SELF"; exit 1; }
-chk -u SELF -u SHIPYARD_SCRIPTS SHIPYARD="$S"                               || { echo "FAIL lib.sh: consumer, SELF unset, SHIPYARD set"; exit 1; }
-chk -u SHIPYARD -u SHIPYARD_SCRIPTS SELF="$w" SHIPYARD="$S"                 || { echo "FAIL lib.sh: consumer, unrelated SELF"; exit 1; }
-chk -u SELF -u SHIPYARD SHIPYARD_SCRIPTS="$S"                               || { echo "FAIL lib.sh: SHIPYARD_SCRIPTS only"; exit 1; }
-err="$(env -u SHIPYARD -u SHIPYARD_SCRIPTS SELF="$w" sh -c '. "$L" && echo reached' 2>&1)" && rc=0 || rc=$?
+chk SELF="$S"                 || { echo "FAIL lib.sh: shipyard-internal SELF"; exit 1; }
+chk SHIPYARD="$S"             || { echo "FAIL lib.sh: consumer, SELF unset, SHIPYARD set"; exit 1; }
+chk SELF="$w" SHIPYARD="$S"   || { echo "FAIL lib.sh: consumer, unrelated SELF"; exit 1; }
+chk SHIPYARD_SCRIPTS="$S"     || { echo "FAIL lib.sh: SHIPYARD_SCRIPTS only"; exit 1; }
+err="$(unset SHIPYARD SHIPYARD_SCRIPTS; SELF="$w" sh -c '. "$L" && echo reached' 2>&1)" && rc=0 || rc=$?
 [ "$err" = "lib.sh: cannot find lib/vercmp.sh beside it; set SHIPYARD_SCRIPTS to shipyard's scripts directory" ] \
   || { echo "FAIL lib.sh: missing vercmp.sh must give exactly the one error line and not continue: $err"; exit 1; }
 

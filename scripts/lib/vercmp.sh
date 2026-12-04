@@ -7,12 +7,28 @@ numeric() {
   case "$1" in ''|.*|*.|*..*|*[!0-9.]*) return 1;; *) return 0;; esac
 }
 
+# spec: tests/base-component-test.sh -- compare very large components without shell overflow or awk rounding.
 ver_cmp() {
-  awk -v a="$1" -v b="$2" 'BEGIN{
-    na=split(a,A,"."); nb=split(b,B,"."); n=(na>nb)?na:nb;
-    for(i=1;i<=n;i++){ x=(i<=na)?A[i]+0:0; y=(i<=nb)?B[i]+0:0;
-      if(x>y){print 1; exit} if(x<y){print -1; exit} }
-    print 0 }'
+  LC_ALL=C awk -v a="$1" -v b="$2" 'BEGIN {
+    na = split(a, A, ".")
+    nb = split(b, B, ".")
+    n = na > nb ? na : nb
+    for (i = 1; i <= n; i++) {
+      x = A[i]
+      y = B[i]
+      sub(/^0+/, "", x)
+      sub(/^0+/, "", y)
+      if (length(x) != length(y)) {
+        print (length(x) > length(y) ? 1 : -1)
+        exit
+      }
+      if ("v" x != "v" y) {
+        print (("v" x) > ("v" y) ? 1 : -1)
+        exit
+      }
+    }
+    print 0
+  }'
 }
 
 # spec: tests/version-lib-test.sh "comparison_key()" -- maps only monotonic suffixes (-mavericks.N,

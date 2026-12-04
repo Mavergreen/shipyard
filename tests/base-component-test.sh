@@ -44,6 +44,13 @@ rm "$V/etc/paths.d"
 sh "$w/post-1.0.11" /fake.pkg "$V/" "$V/"
 [ "$(sh "$V/usr/local/bin/mavergreen" version)" = 1.0.11 ] ||
   fail "retrying after fixing paths.d must install the staged version"
+stage 1.184467440737095516150
+stage 1.184467440737095516151
+[ "$(sh "$V/usr/local/bin/mavergreen" version)" = 1.184467440737095516151 ] ||
+  fail "large dotted numbers must compare without integer overflow or rounding"
+stage 1.184467440737095516150
+[ "$(sh "$V/usr/local/bin/mavergreen" version)" = 1.184467440737095516151 ] ||
+  fail "a large older version must not overwrite a newer helper"
 out="$(sh "$w/post-1.0.9" 2>&1)" && fail "no target volume must fail rather than assume /: $out"
 sh "$S" --out "$w/x.pkg" --version 'v1.0' 2>/dev/null && fail "a non-numeric version must be refused -- the compare is numeric"
 SOURCE_DATE_EPOCH=1700000000; export SOURCE_DATE_EPOCH
