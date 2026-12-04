@@ -67,7 +67,7 @@ mkdir -p "$r/elsewhere"
 (
  cd "$r/elsewhere" &&
  MAVERICKS_ROOT="$r" GITHUB_REPOSITORY=Mavergreen/openssh sh "$S" \
-  --tag 9.9p2-mavericks.1 --version 9.9p2-mavericks.1 --product OpenSSH --out 'fixture output/notes.md'
+  --tag 9.9p2-mavericks.1 --version 9.9p2-mavericks.1 --product OpenSSH '--out=fixture output/notes.md'
 ) > "$work/output-root.stdout" 2>&1 || {
  echo 'FAIL: release notes generation from a subdirectory failed'
  cat "$work/output-root.stdout"
