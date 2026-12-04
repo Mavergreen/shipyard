@@ -4,7 +4,7 @@
 set -eu
 case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
 SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
-ROOT=.; FORMAT=text; KIND=auto; MODE=check; ID=; IMPORT=; PREPARED=; TIER=checkout; REPO_STATE=no; REPO=
+ROOT=.; FORMAT=text; KIND=auto; MODE=check; ID=; IMPORT=; PREPARED=; TIER=checkout; REPO_STATE=no; REPO=; DIST=; RUNTIME=; RELEASE_CONTEXT=
 while [ $# -gt 0 ]; do
   case "$1" in
     --list) MODE=list; shift ;;
@@ -15,11 +15,33 @@ while [ $# -gt 0 ]; do
       shift 2 ;;
     --repo-state) REPO_STATE=yes; shift ;;
     --repo) [ $# -ge 2 ] && [ -n "$2" ] || { echo 'shipyard-check: --repo requires OWNER/REPO' >&2;exit 2; }; REPO=$2; shift 2 ;;
-    --dist|--runtime) printf 'shipyard-check: %s requires its later-tier implementation; no proof was run\n' "$1" >&2; exit 2 ;;
+    --dist|--runtime|--release-context)
+      [ $# -ge 2 ] && [ -n "$2" ] || exit 2
+      case "$1" in
+        --dist) [ -z "$DIST" ] || exit 2; DIST=$2 ;;
+        --runtime) [ -z "$RUNTIME" ] || exit 2; RUNTIME=$2 ;;
+        --release-context) [ -z "$RELEASE_CONTEXT" ] || exit 2; RELEASE_CONTEXT=$2 ;;
+      esac
+      shift 2 ;;
     *) echo "shipyard-check: unknown option $1" >&2; exit 2 ;;
   esac
 done
 case "$FORMAT:$KIND" in text:auto|text:product|text:non-product|records:auto|records:product|records:non-product) ;; *) echo 'shipyard-check: invalid format or kind' >&2; exit 2 ;; esac
+if [ -n "$DIST$RUNTIME" ]; then
+  [ "$MODE:$TIER:$REPO_STATE" = check:checkout:no ] && [ -z "$IMPORT$REPO" ] || exit 2
+  [ "$KIND" != non-product ] || { echo 'shipyard-check: artifact and runtime checks require product checkout rules' >&2;exit 2; }
+  KIND=product
+  ROOT=$(CDPATH='' cd "$ROOT" && pwd -P)
+  if [ -d "$DIST" ];then DIST=$(CDPATH='' cd "$DIST" && pwd -P);fi
+  runtime_path=$RUNTIME
+  if [ -d "$RUNTIME" ];then runtime_path=$(CDPATH='' cd "$RUNTIME" && pwd -P);fi
+  evidence_root=$ROOT
+  . "$SELF/policy/test-evidence-library.sh"
+  evidence_prepare_path "$DIST" "$runtime_path" || exit 2
+elif [ -n "$RELEASE_CONTEXT" ]; then
+  echo 'shipyard-check: --release-context requires --dist' >&2
+  exit 2
+fi
 if [ "$REPO_STATE" = yes ];then
  [ "$MODE:$TIER" = check:checkout ] && [ -z "$IMPORT$PREPARED" ] || exit 2
  ROOT=$(CDPATH='' cd "$ROOT" && pwd -P)
@@ -76,6 +98,65 @@ if [ "$REPO_STATE" = yes ];then
   cp "$w/checkout" "$w/report"
  fi
  fi
+elif [ -n "$DIST$RUNTIME" ];then
+  policy_code=$(sh "$SELF/policy/code-digest.sh") || exit 2
+  helper_code=$(sh "$SELF/policy/helper-digest.sh") || exit 2
+  sh "$SELF/policy/snapshot.sh" --root "$ROOT" --out "$w/snapshot" || exit 2
+  status=0
+  sh "$SELF/policy/evaluate.sh" --root "$ROOT" --tier checkout --prepared '' --snapshot "$w/snapshot" --report "$w/checkout" --kind "$KIND" || status=$?
+  cp "$w/checkout" "$w/report"
+  if [ "$status" = 0 ];then
+    requested_tier=artifact
+    [ -z "$RUNTIME" ] || requested_tier=runtime
+    sh "$SELF/policy/rules/artifact.sh" "$ROOT" "$DIST" "$RELEASE_CONTEXT" "$w/snapshot" "$w" || status=$?
+    valid_measurement() {
+      case "$2" in 0) expected=pass;;1) expected=fail;;2) expected=blocked;;*) return 1;;esac
+      awk -F '\t' -v expected="$expected" '
+        $1=="result" {if($3==expected)found=1; if($3=="fail" || $3=="blocked")errors=1}
+        END{exit !(found && (expected!="pass" || !errors))}
+      ' "$1"
+    }
+    if ! valid_measurement "$w/artifact-results" "$status" ||
+       { [ "$status" = 0 ] && ! awk -F '\t' '
+          $1=="result" && $3=="pass" {pass[$2]++}
+          END{exit !(pass["artifact-coherent"]==1 && pass["compat-symbols"]==1)}
+       ' "$w/artifact-results"; };then
+      status=2
+      printf 'result\tartifact-coherent\tblocked\tdist\tartifact evaluation did not complete\trepair the native artifact operations\n' > "$w/artifact-results"
+    fi
+    : > "$w/runtime-results"
+    if [ -n "$RUNTIME" ] && [ "$status" = 0 ];then
+      status=2
+      printf 'result\ttarget-suites\tblocked\tdist\truntime evidence verification is unavailable\tuse the separate shared runner verifier\n' > "$w/runtime-results"
+    fi
+    sh "$SELF/policy/snapshot.sh" --root "$ROOT" --out "$w/after-snapshot" || exit 2
+    if ! cmp -s "$w/snapshot" "$w/after-snapshot" ||
+       [ "$policy_code" != "$(sh "$SELF/policy/code-digest.sh")" ] ||
+       [ "$helper_code" != "$(sh "$SELF/policy/helper-digest.sh")" ];then
+      status=2
+      printf 'result\tartifact-coherent\tblocked\tdist\tsource or policy changed between checkout and later checks\trepeat with stable source and policy inputs\n' > "$w/artifact-results"
+      : > "$w/runtime-results"
+    fi
+    shasum -a 256 < "$w/snapshot" > "$w/snapshot-hash" || exit 2
+    read -r checkout_sha rest < "$w/snapshot-hash"
+    awk -F '\t' -v tier="$requested_tier" -v code="$policy_code" -v snapshot="$checkout_sha" '
+      BEGIN {
+        OFS="\t";print "schema","shipyard-policy/v1"
+        print "identity","prerequisite","checkout"
+        print "identity","checkout-source-sha256",snapshot
+        print "identity","policy-code-sha256",code
+        print "identity","execution-authority","none"
+        n=4
+      }
+      $1=="schema" || $1=="end" {next}
+      $1=="summary" {version=$2;subjects=$4;deferred=$10;next}
+      {print;n++;if($1=="result")counts[$3]++}
+      END {
+        print "summary",version,tier,subjects,counts["pass"]+0,counts["fail"]+0,counts["exempt-with-record"]+0,counts["blocked"]+0,counts["not-applicable"]+0,deferred
+        print "end",n+1
+      }
+    ' "$w/checkout" "$w/artifact-results" "$w/runtime-results" > "$w/report" || exit 2
+  fi
 else
 set -- --root "$ROOT" --out "$w/snapshot"
 [ -z "$IMPORT" ] || set -- "$@" --export-manifest "$IMPORT"
@@ -91,6 +172,7 @@ else
     $1=="identity" && $2=="principal" {account=$3}
     $1=="identity" && $2=="principal-id" {account_id=$3}
     $1=="identity" && $2=="credential-kind" {print "shipyard-check: account " account " (id " account_id "; credential type " $3 ")"}
+    $1=="identity" && $2=="artifact-subject-count" {print "shipyard-check: measured " $3 " final distribution subjects"}
     $1=="result" && $3 !~ /^(pass|not-applicable)$/ {
       print $2 ": " $3 " at " $4 ": " $5; print "  fix: " $6; print "  more: shipyard-check --explain " $2
     }
