@@ -46,6 +46,13 @@ case "$OS" in
 esac
 CACHE="${STEVEDORE_CACHE:-$default}/$V"
 BIN="$CACHE/stevedore"
+cache_slot() {
+  if [ -L "$BIN" ] || { [ -e "$BIN" ] && [ ! -f "$BIN" ]; }; then
+    echo "fetch_stevedore: expected a regular executable cache path: $BIN" >&2
+    return 1
+  fi
+}
+cache_slot || exit 1
 if confirm "$BIN"; then absolute "$BIN"; exit 0; fi
 
 mkdir -p "$CACHE"
@@ -74,5 +81,7 @@ fi
 [ -f "$src" ] || { echo "fetch_stevedore: $asset installs no $member" >&2; exit 1; }
 cp "$src" "$tmp/stevedore" && chmod +x "$tmp/stevedore"
 confirm "$tmp/stevedore" || { echo "fetch_stevedore: $asset's stevedore does not report stevedore $V" >&2; exit 1; }
+cache_slot || exit 1
 mv -f "$tmp/stevedore" "$BIN"
+cache_slot || exit 1
 absolute "$BIN"
