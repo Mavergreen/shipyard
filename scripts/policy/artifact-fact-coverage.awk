@@ -15,6 +15,11 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  typed[$2]++
  next
 }
+$1=="installs" {
+ if(expected[$2]!="package" || NF!=3 || $3~/^\/|\/\/|\/$/ ||
+    ("/" $3 "/")~/\/\.\.?\// || installed[$2 SUBSEP $3]++)bad=1
+ next
+}
 $1~/^(bundle|launchd)$/ {
  if(expected[$2]!="package" || NF!=4 || identities[$1 SUBSEP $2 SUBSEP $3]++)bad=1
  next

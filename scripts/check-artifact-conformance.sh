@@ -101,7 +101,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line|install-path)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -124,8 +124,8 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line)
-      printf '%s\t%s\n' "$1" "$2" >> "$tmp/identity-findings" || exit 2;;
+    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path)
+      printf '%s\t%s\t%s\n' "$1" "$2" "${3:-1}" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
 fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (optional), $4 = the archive or pkg holding $3 (optional)
@@ -576,7 +576,8 @@ while read -r kind file path; do
   case "$path" in
     usr/local/mavergreen/.base/*) [ "$has_base" = no ] || continue ;;
     Applications/*|"Library/Application%20Support/Mavergreen/"*) continue ;;
-    Library/LaunchAgents/dev.mavergreen.*.plist|Library/LaunchDaemons/dev.mavergreen.*.plist) continue ;;
+    Library/LaunchAgents/dev.mavergreen.?*.plist|Library/LaunchDaemons/dev.mavergreen.?*.plist)
+      case "${path#Library/}" in */*/*) :;; *) continue;; esac;;
   esac
   p="$(dec "$path")"
   r="$(deviation_reason install-path "$p")"
@@ -586,8 +587,11 @@ done < "$facts"
 sort "$tmp/ip-dev" | uniq -c | while read -r n r; do
   echo "conformance: install-path: DECLARED DEVIATION ($n files) -- $r"
 done
+nexempt="$(wc -l < "$tmp/ip-dev" | tr -d ' ')"
+[ "$nexempt" -eq 0 ] || identity_finding install-path exempt-with-record "$nexempt"
 nfail="$(wc -l < "$tmp/ip-fail" | tr -d ' ')"
 if [ "$nfail" -gt 0 ]; then
+  identity_finding install-path fail "$nfail"
   head -20 "$tmp/ip-fail" | while IFS= read -r l; do
     echo "conformance: install-path: $l -- outside usr/local/mavergreen/<its product>, usr/local/mavergreen/.base (with the base component), Applications, Library/Application Support/Mavergreen and dev.mavergreen.* launchd jobs" >&2
   done
@@ -892,12 +896,13 @@ done < "$facts"
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
   LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line", rules); print "schema","shipyard-policy/v1"}
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line install-path", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
       if($1=="launchd") count["launchd-label"]++
       if($1=="standalone") count["standalone-shape"]++
+      if($1=="installs") count["install-path"]++
       if($1~/^(manifest|appcast)$/) count["feed"]++
       if($1=="manifest-origin" ||
           ($1=="installs" && index($3,"usr/local/mavergreen/.base/")!=1)) {
@@ -912,8 +917,8 @@ if [ -n "$identity_output" ];then
       next
     }
     $2=="measured" {count[$1]++}
-    $2=="fail" {failed[$1]++}
-    $2=="exempt-with-record" {exempt[$1]++}
+    $2=="fail" {failed[$1]+=$3}
+    $2=="exempt-with-record" {exempt[$1]+=$3}
     END {
       for(i=1;i<=rule_count;i++) {
         rule=rules[i]; n=count[rule]+0

@@ -1,6 +1,10 @@
 # install-path
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The artifact tier checks every installed file and link
+relative to the package target volume. It uses the installed manifest to
+identify the product, checks for the base component before accepting base
+paths, and limits root launchd files to top-level family plists. A path glob
+with a recorded reason can exempt the matching paths.
 
 Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
