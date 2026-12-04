@@ -522,10 +522,10 @@ refuse_if_depended_on() {
 }
 do_uninstall() {
   need_product "$1"
-  if [ -f "$MG/var/system-replace/$1/.replaced" ]; then need_pb "uninstalling a system-replaced product"; fi
   refuse_if_depended_on "$1"
   run_pre_uninstall_hook "$1"
   if [ -f "$MG/var/system-replace/$1/.replaced" ]; then
+    need_pb "uninstalling a system-replaced product"
     do_system_restore "$1" \
       || die "system-restore failed for $1; uninstall stopped before removing anything else -- fix it, then retry"
   fi

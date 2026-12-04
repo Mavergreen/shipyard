@@ -196,4 +196,96 @@ if observe list > "$w/partial" 2> "$w/failure";then
 fi
 [ ! -s "$w/partial" ] || { echo 'FAIL: list printed incomplete inventory rows';cat "$w/partial";exit 1; }
 grep -q 'openssh.*version' "$w/failure"
+# spec: scripts/policy/explain/uninstall-hook.md -- the packaged helper runs a real executable in the installed tree with the selected root and inherited streams.
+p=$farm/porthole
+product porthole porthole '' 1.0-mavericks.1
+mkdir -p "$p/libexec/mavergreen" "$farm/var/system-replace/porthole" "$w/outside-hook"
+hook=$p/libexec/mavergreen/pre-uninstall
+replacement=$farm/var/system-replace/porthole/.replaced
+: > "$replacement"
+cat > "$hook" <<'HOOK'
+#!/usr/bin/awk -f
+BEGIN {
+ if ((getline input) <= 0) exit 41
+ printf "%s|%s|%s\n", ENVIRON["MAVERGREEN_ROOT"], ENVIRON["MAVERGREEN_PRODUCT"], input
+ print "hook stderr" > "/dev/stderr"
+ exit 42
+}
+HOOK
+chmod 755 "$hook"
+rc=0
+printf 'hook stdin\n' | PATH="$w/receipt-tools:$PATH" observe uninstall porthole > "$w/hook-out" 2> "$w/hook-error" || rc=$?
+[ "$rc" -eq 1 ] && [ -f "$p/mavergreen.plist" ] && [ -f "$replacement" ]
+[ "$(cat "$w/hook-out")" = "$volume|porthole|hook stdin" ] || {
+ echo 'FAIL: the installed hook did not inherit its shebang, arguments, and stdin'
+ cat "$w/hook-error"
+ exit 1
+}
+grep -qx 'hook stderr' "$w/hook-error"
+grep -F "$hook" "$w/hook-error" | grep -q 'failed (status 42)'
+rm "$replacement"
+chmod 644 "$hook"
+rc=0
+PATH="$w/receipt-tools:$PATH" observe uninstall porthole > "$w/hook-out" 2> "$w/hook-error" || rc=$?
+[ "$rc" -eq 1 ] && [ ! -s "$w/hook-out" ] && [ -f "$p/mavergreen.plist" ]
+grep -F "$hook" "$w/hook-error" | grep -q 'not executable'
+mv "$hook" "$w/outside-hook/pre-uninstall"
+chmod 755 "$w/outside-hook/pre-uninstall"
+ln -s "$w/outside-hook/pre-uninstall" "$hook"
+rc=0
+PATH="$w/receipt-tools:$PATH" observe uninstall porthole > "$w/hook-out" 2> "$w/hook-error" || rc=$?
+[ "$rc" -eq 1 ] && [ ! -s "$w/hook-out" ] && [ -f "$p/mavergreen.plist" ]
+grep -F "$hook" "$w/hook-error" | grep -q 'it is a symlink'
+rm "$hook"
+rmdir "$p/libexec/mavergreen"
+ln -s "$w/outside-hook" "$p/libexec/mavergreen"
+rc=0
+PATH="$w/receipt-tools:$PATH" observe uninstall porthole > "$w/hook-out" 2> "$w/hook-error" || rc=$?
+[ "$rc" -eq 1 ] && [ ! -s "$w/hook-out" ] && [ -f "$p/mavergreen.plist" ]
+grep -F "$hook" "$w/hook-error" | grep -q 'parent directory resolves outside'
+rm "$p/libexec/mavergreen"
+mkdir "$p/libexec/mavergreen"
+printf '#!/bin/sh\nexit 130\n' > "$hook"
+chmod 755 "$hook"
+rc=0
+PATH="$w/receipt-tools:$PATH" observe uninstall porthole > "$w/hook-out" 2> "$w/hook-error" || rc=$?
+[ "$rc" -eq 130 ] && [ -f "$p/mavergreen.plist" ]
+grep -F "$hook" "$w/hook-error" | grep -q 'cancelled (status 130)'
+if command -v perl >/dev/null 2>&1;then
+ printf '#!/bin/sh\nkill -INT 0\nsleep 5\n' > "$hook"
+ rc=0
+ PATH="$w/receipt-tools:$PATH" STEVEDORE="$sd" MAVERGREEN_PLISTBUDDY="$w/no-plistbuddy" \
+  perl -e 'setpgrp 0, 0; exec @ARGV' sh "$scripts/policy/rules/installed-helper.sh" \
+  mavergreen-uninstall --root "$volume" porthole > "$w/hook-out" 2> "$w/hook-error" || rc=$?
+ [ "$rc" -gt 128 ] && [ -f "$p/mavergreen.plist" ]
+ grep -F "$hook" "$w/hook-error" | grep -q 'cancelled'
+fi
+printf '#!/bin/sh\nexit 0\n' > "$hook"
+PATH="$w/receipt-tools:$PATH" observe uninstall porthole
+[ ! -e "$p" ]
+# platform: PlistBuddy and the 10.9 replacement path are measured on a macOS scratch volume.
+# spec: scripts/policy/explain/uninstall-restore-first.md -- a restore failure leaves the complete installed product available for a retry.
+if [ -x /usr/libexec/PlistBuddy ];then
+ cp "$w/good-openssh" "$mf"
+ /usr/libexec/PlistBuddy -c 'Add :replaces:/usr/bin/tool string bin/tool' "$mf"
+ /usr/libexec/PlistBuddy -c 'Add :outside:0 string etc/openssh-fixture' "$mf"
+ mkdir -p "$volume/etc" "$farm/var/openssh"
+ printf 'outside artifact\n' > "$volume/etc/openssh-fixture"
+ printf 'installed state\n' > "$farm/var/openssh/state"
+ saved=$farm/var/system-replace/openssh/usr/bin/tool
+ installed_uninstall() {
+  PATH="$w/receipt-tools:$PATH" MAVERGREEN_PLISTBUDDY=/usr/libexec/PlistBuddy \
+   sh "$scripts/policy/rules/installed-helper.sh" mavergreen-uninstall --root "$volume" openssh
+ }
+ rc=0
+ installed_uninstall > "$w/restore-out" 2> "$w/restore-error" || rc=$?
+ [ "$rc" -eq 1 ] && [ -f "$mf" ] && [ -f "$saved" ] && [ -f "$farm/var/openssh/state" ]
+ [ "$(cat "$volume/etc/openssh-fixture")" = 'outside artifact' ]
+ [ "$(cat "$volume/usr/bin/tool")" = 'system tool was edited' ]
+ grep -q 'system-restore failed.*fix it, then retry' "$w/restore-error"
+ rm "$volume/usr/bin/tool"
+ installed_uninstall
+ [ "$(cat "$volume/usr/bin/tool")" = 'original system tool' ]
+ [ ! -e "$mf" ] && [ ! -e "$saved" ] && [ ! -e "$farm/var/openssh" ] && [ ! -e "$volume/etc/openssh-fixture" ]
+fi
 printf 'PASS: policy-installed-helper-output\n'
