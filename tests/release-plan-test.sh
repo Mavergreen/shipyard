@@ -13,7 +13,7 @@ git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid -c commit
 context() {
  model=$1;event=$2;ref=$3;local_release=$4;reconcile=$5;completeness=$6
  { printf 'schema\tshipyard-release-context/v1\n'
- printf 'identity\tproduct\twidget\nidentity\trepository\tMavergreen/widget\n'
+ printf 'identity\tproduct\twidget\nidentity\trepository\t%s\n' "${repository:-Mavergreen/widget}"
  printf 'identity\tmodel\t%s\nidentity\tevent\t%s\nidentity\tref\t%s\n' "$model" "$event" "$ref"
  printf 'identity\tlocal-release\t%s\nidentity\treconcile\t%s\n' "$local_release" "$reconcile"
  printf 'identity\tpackage\tfalse\nidentity\tmodern-smoke\ttrue\nidentity\treleases-complete\t%s\n' "$completeness"
@@ -43,6 +43,17 @@ done
 awk -F '\t' '$1=="stage" && $2=="scan" && $4=="sign" && $5=="after-attempt" {ok=1} END{exit !ok}' "$w/plan"
 # spec: scripts/release-plan.sh -- Consumers must reject a plan that weakens publication prerequisites or the post-sign scan.
 cp "$w/plan" "$w/good-plan"
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="repository" {$3="Mavergreen/.."} {print}' "$w/good-plan" > "$w/invalid-repository-plan"
+rc=0;sh "$here/scripts/policy/release-plan-format.sh" "$w/invalid-repository-plan" || rc=$?
+[ "$rc" = 2 ] || { echo 'FAIL: plan validator accepted a dot-segment repository';exit 1; }
+repository=Mavergreen/..
+context auto-cut push refs/heads/main false false true
+run invalid-repository-context 2
+repository=Mavergreen/.github
+context auto-cut pull_request refs/pull/1/merge false false true
+run profile-repository-context 0
+identity_is repository Mavergreen/.github
+unset repository
 for mutation in drop skip unsigned publish-edge;do
  awk -F '\t' -v mutation="$mutation" 'BEGIN{OFS="\t"}
   $1=="end" {next}

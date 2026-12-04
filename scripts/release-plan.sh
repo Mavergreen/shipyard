@@ -24,7 +24,7 @@ trap 'rc=$?;rm -rf "$w";[ -z "$pending" ] || rm -f "$pending";exit "$rc"' EXIT
 fail() { printf 'release-plan: %s\n' "$1" >&2;exit 2; }
 cp "$context" "$w/context"
 tr -d '\000' < "$w/context" > "$w/no-nul";cmp -s "$w/context" "$w/no-nul" || fail 'NUL in context'
-awk -F '\t' '
+awk -F '\t' -f "$P/github-repository.awk" -f - "$w/context" <<'AWK' || fail 'invalid or incomplete release context'
  function field(s,t) {t=s;gsub(/%25|%09|%0A|%0D/,"",t);return t !~ /%|[\r\001-\010\013\014\016-\037]/}
  NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-release-context/v1")bad=1;next}
  {if(done)bad=1
@@ -32,7 +32,7 @@ awk -F '\t' '
   if($1=="identity") {
    if(NF!=3 || seen[$2]++)bad=1
    if($2=="product") {if($3!~/^[a-z0-9][a-z0-9-]*$/)bad=1}
-   else if($2=="repository") {if($3!~/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)bad=1}
+   else if($2=="repository") {if(!github_repository_valid($3))bad=1}
    else if($2=="model") {if($3!~/^(auto-cut|deliberate)$/)bad=1}
    else if($2=="event") {if($3!~/^(push|pull_request|workflow_dispatch|repository_dispatch|schedule)$/)bad=1}
    else if($2=="ref") {if($3!~/^refs\/[A-Za-z0-9._\/-]+$/)bad=1}
@@ -45,7 +45,7 @@ awk -F '\t' '
   } else bad=1
  }
  END {split("product repository model event ref local-release reconcile package modern-smoke releases-complete",keys," ");for(i=1;i<=10;i++)if(seen[keys[i]]!=1)bad=1;if(!done)bad=1;exit bad ? 2 : 0}
-' "$w/context" || fail 'invalid or incomplete release context'
+AWK
 value() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/context"; }
 product=$(value product);model=$(value model);event=$(value event);ref=$(value ref)
 local_release=$(value local-release);reconcile=$(value reconcile);package=$(value package);modern=$(value modern-smoke)
