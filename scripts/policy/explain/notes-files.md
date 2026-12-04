@@ -1,6 +1,6 @@
 # notes-files
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the publishing version gate. It validates the committed note files and requires the files the renderer can read to match their committed bytes.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 
