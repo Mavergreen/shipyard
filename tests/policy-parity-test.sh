@@ -33,6 +33,7 @@ clean	release-concurrency	not-applicable
 clean	renovate-path	not-applicable
 clean	renovate-shared-preset	not-applicable
 clean	retired-lines-dir	pass
+clean	scaffold-drift	not-applicable
 clean	user-presets-private	not-applicable
 clean	version-output-ignored	pass
 clean	version-untracked	pass
@@ -49,6 +50,7 @@ tracked-version	release-concurrency	not-applicable
 tracked-version	renovate-path	not-applicable
 tracked-version	renovate-shared-preset	not-applicable
 tracked-version	retired-lines-dir	pass
+tracked-version	scaffold-drift	not-applicable
 tracked-version	user-presets-private	not-applicable
 tracked-version	version-output-ignored	pass
 tracked-version	version-untracked	fail
@@ -65,6 +67,7 @@ tracked-work	release-concurrency	not-applicable
 tracked-work	renovate-path	not-applicable
 tracked-work	renovate-shared-preset	not-applicable
 tracked-work	retired-lines-dir	pass
+tracked-work	scaffold-drift	not-applicable
 tracked-work	user-presets-private	not-applicable
 tracked-work	version-output-ignored	pass
 tracked-work	version-untracked	pass
