@@ -37,9 +37,12 @@ cat > "$root/CMakeUserPresets.json" <<'JSON'
 {"version":6,"buildPresets":[{"name":"shared","configurePreset":"shared"}]}
 JSON
 run 1 duplicate-build-preset fail
-mkdir -p "$w/installed/shipyard/bin"
-launcher="$w/installed/shipyard/bin/shipyard-cmake"
+installed=$w/installed/shipyard
+runtime=$installed/share/cmake/MavericksShipyard/scripts/policy
+mkdir -p "$installed/bin" "$runtime"
+launcher=$installed/bin/shipyard-cmake
 cp "$here/scripts/shipyard-launcher.sh" "$launcher"
+cp "$here/scripts/policy/build-root-default.sh" "$runtime/"
 chmod +x "$launcher"
 native_tool=$cmake_tool
 cmake_tool=$launcher
