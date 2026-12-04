@@ -18,20 +18,28 @@ org="${1:-Mavergreen}"
 SELF="$(cd "$(dirname "$0")" && pwd)"
 command -v gh >/dev/null 2>&1 || { echo "audit-repo-settings: needs the gh CLI" >&2; exit 1; }
 
+case "$org" in ''|*[!a-zA-Z0-9-]*) echo "audit-repo-settings: invalid organization name" >&2; exit 2;; esac
+# spec: tests/repo-topics-test.sh -- collect all pages once and reject a partial listing before issuing any verdict.
+repos="$(gh api --paginate "orgs/$org/repos?type=all&per_page=100" --jq '
+  .[] | if (.name | type == "string" and test("^[A-Za-z0-9_.-]+$"))
+    and (.topics | type == "array" and all(.[]; type == "string" and test("^[a-z0-9-]+$")))
+  then ([.name] + .topics) | join(" ") else error("invalid repository topic metadata") end
+')" || { echo "audit-repo-settings: could not list $org's repos and topics" >&2; exit 1; }
+[ -n "$repos" ] || { echo "audit-repo-settings: no repositories visible in $org" >&2; exit 1; }
+repos="$(printf '%s\n' "$repos" | LC_ALL=C sort)"
 bad=0
 printf '%-28s %-10s %-10s %s\n' REPO VISIBILITY AUTO-MERGE 'REQUIRED CHECKS ON main'
-repos="$(gh repo list "$org" --limit 100 --json name,repositoryTopics \
-  --jq '.[] | ([.name] + [(.repositoryTopics // [])[].name]) | join(" ")' | sort)" \
-  || { echo "audit-repo-settings: could not list $org's repos" >&2; exit 1; }
 while read -r repo topics <&3; do
   am="$(gh api "repos/$org/$repo" --jq '.allow_auto_merge' 2>/dev/null || echo '?')"
   vis="$(gh api "repos/$org/$repo" --jq '.visibility' 2>/dev/null || echo '?')"
   [ "$vis" = public ] || bad=$((bad + 1))
-  if ! why="$(sh "$SELF/repo-topics.sh" check "$repo" $topics 2>&1 >/dev/null)"; then
+  topic_status=0
+  why="$(sh "$SELF/policy/remote.sh" topics-check "$repo" $topics 2>&1 >/dev/null)" || topic_status=$?
+  [ "$topic_status" = 0 ] || bad=$((bad + 1))
+  if [ -n "$why" ]; then
     printf '%s\n' "$why" | sed "s/^repo-topics: $repo: /-> topics: /" | while IFS= read -r l; do
       printf '%-28s %s\n' "$repo" "$l"
     done
-    bad=$((bad + 1))
   fi
 
   if ! gh api "repos/$org/$repo/contents/.github/workflows/release.yml" --jq '.name' >/dev/null 2>&1; then

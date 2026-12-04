@@ -1,6 +1,8 @@
 # repository-topics-settle
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented in the explicit remote tier.
+
+The public setup command checks the exact current topic set after settle through the native topic rule. Topic drift exits nonzero and names the corrective command. A missing descriptive subject appears as advice.
 
 Contract: Settle reads current topics and exits1 with a corrective gh repo edit command when required policy fails; no-subject warning remains a pass.
 

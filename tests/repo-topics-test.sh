@@ -48,7 +48,13 @@ cat > "$work/bin/gh" <<'EOF'
 case "$1 $2" in
   "repo view") [ -e "$STUB/exists" ]; exit ;;
   "repo create") echo "create $*" >> "$STUB/log"; : > "$STUB/exists"; exit 0 ;;
-  "repo list") cat "$STUB/list"; exit 0 ;;
+  "repo list") printf 'legacy\n' >> "$STUB/audit-calls"; cat "$STUB/list"; exit 0 ;;
+  "api --paginate")
+    [ "$3" = 'orgs/Mavergreen/repos?type=all&per_page=100' ] || exit 98
+    printf 'paginated\n' >> "$STUB/audit-calls"
+    cat "$STUB/list"
+    [ ! -e "$STUB/list-incomplete" ]
+    exit ;;
 esac
 if [ "$1" = api ] && [ "$2" = -X ]; then
   printf '%s %s ' "$3" "$4" >> "$STUB/log"; cat >> "$STUB/log"; exit 0
@@ -78,6 +84,8 @@ if sh "$SC/setup-family-repo.sh" create newthing "Thing" thing other >"$work/out
 grep -q 'no kind topic' "$work/out" || fail "create did not name the missing kind: $(cat "$work/out")"
 [ ! -e "$STUB/log" ] || fail "create wrote something before refusing its topics: $(cat "$STUB/log")"
 if sh "$SC/setup-family-repo.sh" create newthing "Thing" cli >/dev/null 2>&1; then fail "create took no subject"; fi
+if sh "$SC/setup-family-repo.sh" create newthing "Thing" cli 'two words' >"$work/out" 2>&1; then fail "create split an invalid subject into valid topics"; fi
+grep -q 'may hold only a-z' "$work/out" || fail "create did not reject the exact malformed subject"
 [ ! -e "$STUB/log" ] || fail "create without a subject wrote something"
 
 : > "$STUB/exists"
@@ -96,7 +104,30 @@ grep -q '^bare  *-> topics: missing family topics: mavergreen mavericks macos os
 grep -q '^bare  *-> topics: no kind topic' "$work/out" || fail "the audit did not report bare's kind"
 if grep -q -- '^good  *-> topics\|^\.github  *-> topics' "$work/out"; then fail "the audit flagged a compliant repo: $(cat "$work/out")"; fi
 grep -q 'audit-repo-settings: 1 setting' "$work/out" || fail "the audit counted other than one fault: $(cat "$work/out")"
+[ "$(cat "$STUB/audit-calls")" = paginated ] || fail 'topic audit did not reuse one complete repository enumeration'
+
 printf '%s\n' "good $FAM cli thing" > "$STUB/list"
 sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1 || fail "the audit refused a compliant org: $(cat "$work/out")"
 
+# spec: scripts/audit-repo-settings.sh -- a later-page failure invalidates already-returned rows.
+: > "$STUB/list-incomplete"
+if sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1; then fail 'audit accepted a partial list'; fi
+grep -q 'could not list' "$work/out" || fail 'audit silently processed a partial list'
+rm "$STUB/list-incomplete"
+printf '%s\n' "good $FAM cli" > "$STUB/list"
+sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1 || fail 'audit treated the missing subject warning as drift'
+grep -q '^good  *-> topics: warning: no subject topic' "$work/out" || fail 'audit omitted the subject warning'
+
+# spec: scripts/setup-family-repo.sh -- a returned topic stays one API item and a missing subject stays advisory.
+printf '%s\n' 'mavergreen mavericks' macos osx retrocomputing cli > "$STUB/topics"
+if sh "$SC/setup-family-repo.sh" settle newthing >"$work/out" 2>&1; then fail 'settle split one invalid response topic into two valid names'; fi
+grep -q 'gh repo edit Mavergreen/newthing --add-topic' "$work/out" || fail 'settle did not report the corrective command'
+printf '%s\n' $FAM cli > "$STUB/topics"
+sh "$SC/setup-family-repo.sh" settle newthing >"$work/out" 2>&1 || fail 'settle rejected the advisory missing subject'
+grep -q 'warning: no subject topic' "$work/out" || fail 'settle omitted the subject warning'
+sh "$SC/policy-check.sh" --list > "$work/list"
+for id in repository-topics-audit repository-topics-settle;do
+ awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {found++} END{exit found!=1}' "$work/list" ||
+  fail "registered public policy does not advertise $id"
+done
 passed=1; echo "PASS: repo-topics-test"

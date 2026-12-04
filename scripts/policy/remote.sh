@@ -6,6 +6,8 @@ LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
 [ $# -ge 1 ] || exit 2
 verb=$1;shift
+# spec: tests/repo-topics-test.sh -- the native topic rules are shared by the read-only audit and setup readback.
+if [ "$verb" = topics-check ];then exec sh "$SELF/../repo-topics.sh" check "$@";fi
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-remote.XXXXXX");trap 'rm -rf "$w"' EXIT
 version=$(sh "$SELF/code-digest.sh") || exit 2
 case "$verb" in lifecycle-plan)sh "$SELF/lifecycle-plan.sh" "$@";exit $?;;release-plan)
