@@ -21,8 +21,11 @@ set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd -P)"
 . "$SELF/lib.sh"          # sets MAVERICKS_ROOT if unset
 
-url_only=no
-if [ "${1:-}" = "--url-only" ]; then url_only=yes; shift; fi
+url_only=no; due_only=no
+case "${1:-}" in
+  --url-only) url_only=yes;shift ;;
+  --due) due_only=yes;url_only=yes;shift ;;
+esac
 [ "$#" -eq 1 ] || { echo 'usage: upstream-notes.sh [--url-only] <version>' >&2; exit 2; }
 ver=$1
 up="${ver%-mavericks.*}"
@@ -52,6 +55,8 @@ while IFS= read -r t; do
 done <<EOF
 $tags
 EOF
+
+if [ "$due_only" = yes ]; then printf '%s\n' "$up";exit 0;fi
 
 hook=""
 for d in build scripts; do

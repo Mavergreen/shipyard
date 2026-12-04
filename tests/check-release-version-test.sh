@@ -111,6 +111,9 @@ chk 1 "notes file differs from the commit" "a symlink cannot replace committed e
   --product x --version 20261124.1 --sha HEAD --publishing yes
 rm "$note"
 cp "$w/commit-note" "$note"
+: > "$w/empty-body"
+chk 1 "must be a nonempty regular artifact" "committed source notes do not excuse an empty staged body" \
+  --product x --version 20261124.1 --sha HEAD --publishing yes --notes-file "$w/empty-body"
 
 # spec: SKILL.md "Release notes" -- a publishing run refuses at version-check the sentences
 #       release-notes.sh would refuse at the build's notes step.
@@ -152,11 +155,11 @@ chk 0 "check-release-version: ok — 1.2-mavericks.2" "pinsonly" --product x --v
 printf '## What changed\n\nthings\n' > "$w/bare-notes"
 chk 1 "do not say what moved" "pinsonly, generated notes without markers" \
   --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes --notes-file "$w/bare-notes"
-printf '## What changed\n\n### Build ingredients\n\n- zlib\n' > "$w/ingr-notes"
+printf '## Release 1.2-mavericks.2\n\n### What changed\n\n- Rebuilt the installed tools.\n\n### Build ingredients\n\nChanged since 1.2-mavericks.1:\n\n- **zlib**: 1.2 -> 1.3\n' > "$w/ingr-notes"
 chk 0 "" "pinsonly, generated notes with Build ingredients" \
   --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes --notes-file "$w/ingr-notes"
-printf -- '- New upstream: 1.3\n' > "$w/up-notes"
-chk 0 "" "pinsonly, generated notes with New upstream" \
+printf -- '### What changed\n\n- New upstream: Widget 1.3.\n' > "$w/up-notes"
+chk 1 "do not say what moved" "an ingredient-only release cannot substitute a new-upstream marker" \
   --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes --notes-file "$w/up-notes"
 
 port_repo upstreamfile "- rt: port rt/UPSTREAM_VERSION" rt/UPSTREAM_VERSION
@@ -236,7 +239,10 @@ wf "4567def # v4.2.0" make v2 ""
 bump "bump actions"
 chk 0 "check-release-version: ok — 1.2-mavericks.2 (only pins moved" "actionbump" \
   --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
-printf '## What changed\n\n### Pinned actions\n\n- actions/checkout: v4.1.1 → v4.2.0\n' > "$w/act-notes"
+printf '## What changed\n\n### Pinned actions\n\n- actions/checkout: v4.1.1 → v9.2.0\n' > "$w/false-action"
+chk 1 "do not say what moved" "a fabricated action version is not evidence of the actual move" \
+  --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes --notes-file "$w/false-action"
+printf '## What changed\n\n### Pinned actions\n\n- Mavergreen/shipyard: v1 → v2\n- actions/checkout: v4.1.1 → v4.2.0\n' > "$w/act-notes"
 chk 0 "" "actionbump, generated notes with Pinned actions" \
   --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes --notes-file "$w/act-notes"
 chk 1 "do not say what moved" "actionbump, generated notes without markers" \
