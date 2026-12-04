@@ -1,10 +1,13 @@
 # helper-list-fields
 
-State: planned; no executable enforcement is claimed.
+State: implemented by the installed `mavergreen list` command. It reads
+product, group, line, version and selected state from the supplied target
+volume. Missing lines display a dash. Invalid or missing required fields
+fail the operation before it prints any inventory rows.
 
 Contract: The helper list command emits one line per installed product with short name, group, line or dash, version and selected state.
 
-Intended home: `scripts/mavergreen.sh`.
+Implementation: `scripts/mavergreen.sh`.
 
 ## Source context
 

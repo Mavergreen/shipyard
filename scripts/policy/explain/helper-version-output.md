@@ -1,10 +1,13 @@
 # helper-version-output
 
-State: planned; no executable enforcement is claimed.
+State: implemented by the installed `mavergreen version` command. The base
+component stamps the package version into the helper before its postinstall
+places it in the selected target volume. The fixture builds that component and
+runs its packaged postinstall and version command against a temporary volume.
 
 Contract: The helper version command prints the installed helper version.
 
-Intended home: `scripts/mavergreen.sh`.
+Implementation: `scripts/mavergreen.sh`.
 
 ## Source context
 

@@ -157,12 +157,24 @@ do_select() {
   set_selection "$1" "$2"
   place "$2" "$_plan"
 }
+# spec: tests/policy-installed-helper-output-test.sh -- publish inventory only when every installed manifest has all required list fields.
 do_list() {
-  installed | while IFS= read -r _p; do
-    _g="$(group_of "$_p")"; _l="$(mf "$_p" line)"
-    _mark=""; [ "$(selection "$_g")" = "$_p" ] && _mark=selected
-    printf '%s %s %s %s %s\n' "$_p" "$_g" "${_l:--}" "$(mf "$_p" version)" "$_mark" | sed 's/ *$//'
-  done
+  _products=$(installed) || return 1
+  [ -n "$_products" ] || return 0
+  _list=$(
+    while IFS= read -r _p; do
+      valid "$_p" || die "invalid installed product name '$_p'"
+      _g="$(group_of "$_p")"; _l="$(mf "$_p" line)"
+      _v="$(pl_get "$(manifest "$_p")" version)" || die "cannot read $_p's installed version"
+      case "$_v" in (''|*[[:space:]]*) die "$_p's installed version must be a nonempty field";; esac
+      case "$_g$_l" in (*[[:space:]]*) die "$_p's group and line must each be a single field";; esac
+      _mark=""; [ "$(selection "$_g")" = "$_p" ] && _mark=' selected'
+      printf '%s %s %s %s%s\n' "$_p" "$_g" "${_l:--}" "$_v" "$_mark"
+    done <<EOF
+$_products
+EOF
+  ) || return 1
+  printf '%s\n' "$_list"
 }
 
 do_check() {
