@@ -56,6 +56,7 @@ check 2 'pkg widget.pkg 1.2-mavericks.1 10.9.5 org.upstream.widget' \
 check 2 'pkg widget.pkg 1.2-mavericks.1 10.9.5 org.upstream.widget' \
  'deviation identifier:** Blanket package identity deviation'
 manifest='manifest widget.pkg widget dev.mavergreen.widget widget
+manifest-appcast widget.pkg none
 registered widget dev.mavergreen.widget widget
 installs widget.pkg usr/local/mavergreen/widget/mavergreen.plist
 manifest-origin widget.pkg usr/local/mavergreen/widget/mavergreen.plist dev.mavergreen.widget / file

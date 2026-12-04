@@ -1,6 +1,11 @@
 # feed
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The artifact tier compares updater and manifest feed settings
+against the product registry. The final inventory must carry the derived feed for
+each installed updater. Feed enclosures must name a package with a registered
+updater, and retired `appcast*.xml` names fail. A named package or feed with a
+recorded deviation can receive an exemption. The before-sign phase can defer
+a feed explicitly declared in the source-bound release plan.
 
 Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
