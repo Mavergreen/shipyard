@@ -53,7 +53,8 @@ case "$status" in
   done
   blocked producer-complete 'native conformance could not complete fact production and validation' 'restore supported artifact types and native readers';;
 esac
-receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$verdict" 9 &&
+conformance_result_count=$(awk -v measured_rules="$artifact_measurement_rules" 'BEGIN {print 1+split(measured_rules,rules," ")}') || exit 2
+receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$verdict" "$conformance_result_count" &&
  cmp -s "$WORK/inventory" "$WORK/conformance/inventory.tsv" &&
  awk -F '\t' '
   $1=="identity" && $2=="producer-status" {n++; if($3!="0")bad=1}
@@ -62,7 +63,7 @@ receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$v
  blocked producer-complete 'native conformance evidence is incomplete or stale' 'repeat native conformance with a stable complete distribution'
 result producer-complete pass 'complete native fact stream verified against the final distribution inventory' '-'
 awk -F '\t' -v measured_rules="$artifact_measurement_rules" '
- BEGIN {n=split(measured_rules,rules);for(i=1;i<=n;i++)measured[rules[i]]=1}
+ BEGIN {n=split(measured_rules,rules," ");for(i=1;i<=n;i++)measured[rules[i]]=1}
  $1=="result" && ($2 in measured) {print}
 ' "$WORK/conformance/observation.tsv" >> "$RESULTS"
 if awk -F '\t' '$1=="result" && $3=="exempt-with-record" {exempt=1} END{exit !exempt}' "$WORK/conformance/observation.tsv";then

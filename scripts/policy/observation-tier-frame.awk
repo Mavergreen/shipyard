@@ -8,7 +8,7 @@ BEGIN {
   rules["producer-complete"]=1
   rules["artifact-coherent"]=1
   rules["compat-symbols"]=1
-  n=split(measured_rules, measured)
+  n=split(measured_rules, measured, " ")
   if(!n)bad=1
   for(i=1;i<=n;i++) {
    if(measured[i]!~/^[a-z][a-z0-9-]*$/ || identities[measured[i]]++)bad=1
