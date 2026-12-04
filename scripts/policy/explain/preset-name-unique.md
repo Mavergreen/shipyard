@@ -1,8 +1,26 @@
 # preset-name-unique
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by an explicit local CMake preset read.
 
-Existing or intended home: `scripts/assert-tree-clean.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/local-preset-names.sh`. Tier: operation.
+
+Use the reader when working with a private `CMakeUserPresets.json`. It asks
+the selected native `shipyard-cmake` or `cmake` to list all presets without
+configuring or executing the project. CMake checks duplicate names within
+each category across the shared file, private file and their includes. A
+different category can reuse the same name. [CMake preset documentation](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html).
+
+```sh
+sh scripts/policy/rules/local-preset-names.sh --root . --out /tmp/local-preset-names.tsv
+```
+
+`--cmake COMMAND` selects a particular CMake launcher. The result reports
+the engine version and verdict without including private preset names or
+values. The regular checkout audit omits private preset files.
+
+Evidence: `tests/policy-local-preset-names-test.sh` exercises the native
+reader, including the Shipyard launcher, with inherited and conflicting
+presets.
 
 ## Source context
 
