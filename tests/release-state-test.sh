@@ -234,4 +234,45 @@ got="$(sh "$S" --root "$qd" --ref derived-pin-1)"
 [ "$got" = "$DERIVE_GOLD" ] \
   || { echo "FAIL: --ref to a revision whose OWN tree has a valid derive script must pass, reading that revision's script rather than the working tree's: got '$got'"; exit 1; }
 
+# spec: scripts/declared-state.sh -- a render requires exact canonical names and one real declaration section.
+for scenario in internal-space duplicate-section malformed-key outside-path symlink symlink-directory;do
+ fixture="$w/invalid-$scenario"
+ mk "$fixture"
+ case "$scenario" in
+  internal-space) printf '## Declared state\n- up stream: UPSTREAM_VERSION\n' > "$fixture/INGREDIENTS.md" ;;
+  duplicate-section) printf '\n## Other\n\n## Declared state\n- other: UPSTREAM_VERSION\n' >> "$fixture/INGREDIENTS.md" ;;
+  malformed-key) printf '%s\n' '- malformed: pins.env:CMAKE.VERSION' >> "$fixture/INGREDIENTS.md";printf 'CMAKEXVERSION=4.4.3\n' >> "$fixture/pins.env" ;;
+  outside-path) printf 'other project input\n' > "$w/outside.pin";printf '%s\n' '- other: ../outside.pin' >> "$fixture/INGREDIENTS.md" ;;
+  symlink) ln -s "$fixture/pins.env" "$fixture/linked.pin";printf '%s\n' '- other: linked.pin' >> "$fixture/INGREDIENTS.md" ;;
+  symlink-directory) ln -s "$w/a" "$fixture/linked";printf '%s\n' '- other: linked/UPSTREAM_VERSION' >> "$fixture/INGREDIENTS.md" ;;
+ esac
+ rc=0
+ sh "$S" --root "$fixture" > "$w/invalid-output" 2> "$w/invalid-error" || rc=$?
+ [ "$rc" = 2 ] && [ ! -s "$w/invalid-output" ] || {
+  echo "FAIL: $scenario produced a release-state digest"
+  exit 1
+ }
+done
+# spec: scripts/release-state.sh -- the digest depends on a completed successful hash operation.
+mkdir "$w/failing-hash"
+printf '#!/bin/sh\nexit 1\n' > "$w/failing-hash/shasum"
+chmod +x "$w/failing-hash/shasum"
+rc=0
+PATH="$w/failing-hash:$PATH" sh "$S" --root "$w/a" > "$w/invalid-output" 2> "$w/invalid-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/invalid-output" ] || { echo 'FAIL: failed hash produced a state digest';exit 1; }
+# spec: scripts/release-state.sh -- reading a historical revision must refuse symbolic-link blobs.
+$GIT -C "$r" reset -q --hard HEAD
+rm "$r/UPSTREAM_VERSION"
+ln -s pins.env "$r/UPSTREAM_VERSION"
+$GIT -C "$r" add UPSTREAM_VERSION
+$GIT -C "$r" commit -q -m 'historical release points at a link'
+rc=0
+sh "$S" --root "$r" --ref HEAD > "$w/invalid-output" 2> "$w/invalid-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/invalid-output" ] || { echo 'FAIL: historical symlink became release state';exit 1; }
+# spec: scripts/policy/registry.tsv -- release-state rules are executable through their own operation rather than prepared-source checks.
+sh "$here/../scripts/policy-check.sh" --list > "$w/list"
+for id in declared-state upstream-state-agrees;do
+ awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {n++} END{exit n!=1}' "$w/list" ||
+  { echo "FAIL: release state coverage missing $id";exit 1; }
+done
 echo "PASS: release-state"

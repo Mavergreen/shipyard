@@ -67,7 +67,7 @@ crash-not-pass	runtime	declared	-	typed	scoped	crash-not-pass.md	planned	check	r
 cut-release-shared	remote	declared	-	typed	scoped	cut-release-shared.md	planned	check	remote	legacy-home=scripts/cut-release.sh	pending
 cxxabi-single	artifact	declared	-	typed	scoped	cxxabi-single.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 darwin-guest	workflow	declared	-	typed	scoped	darwin-guest.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-declared-state	operation	declared	-	typed	scoped	declared-state.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
+declared-state	operation	declared-release-state	rules/release-state.sh	typed	none	declared-state.md	implemented	render-state	release-state	regular-declared-inputs;native-renderer	tests/release-state-test.sh
 derived-pin-not-removal	operation	declared	-	typed	scoped	derived-pin-not-removal.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
 derived-pins	operation	declared	-	typed	scoped	derived-pins.md	planned	check	operation	legacy-home=scripts/check-ingredient-pins.sh	pending
 derived-upstream	checkout	declared	-	typed	scoped	derived-upstream.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
@@ -391,7 +391,7 @@ upstream-notes-due	operation	declared	-	typed	scoped	upstream-notes-due.md	plann
 upstream-notes-hook	operation	declared	-	typed	scoped	upstream-notes-hook.md	planned	check	operation	legacy-home=scripts/upstream-notes.sh	pending
 upstream-notes-legacy-warnings	operation	declared	-	typed	scoped	upstream-notes-legacy-warnings.md	planned	check	operation	legacy-home=scripts/upstream-notes.sh	pending
 upstream-pin	checkout	declared	-	typed	scoped	upstream-pin.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
-upstream-state-agrees	operation	declared	-	typed	scoped	upstream-state-agrees.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
+upstream-state-agrees	operation	declared-release-state	rules/release-state.sh	typed	none	upstream-state-agrees.md	implemented	render-state	release-state	regular-declared-inputs;native-renderer	tests/release-state-test.sh
 user-presets-private	checkout	tracked-root-presets	rules/checkout.sh	path	none	user-presets-private.md	implemented	check	checkout	git	tests/policy-user-presets-test.sh
 variant-inputs-agree	artifact	declared	-	typed	scoped	variant-inputs-agree.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 vendored-tree-declaration	checkout	declared	-	typed	scoped	vendored-tree-declaration.md	planned	check	checkout	legacy-home=scripts/lib/vendored.sh	pending

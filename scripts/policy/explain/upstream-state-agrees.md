@@ -1,6 +1,8 @@
 # upstream-state-agrees
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the release-state operation.
+
+The shared release-state operation requires the upstream declaration to select the version input. A derived pin is admitted only by the tracked derivation declaration on the revision being read, which must name both the declared pin and the version input. The planner rejects the derived case until prepared source evidence is available.
 
 Existing or intended home: `scripts/release-state.sh`. Tier: operation.
 
