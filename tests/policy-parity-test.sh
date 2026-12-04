@@ -24,6 +24,7 @@ run_case tracked-work 1
 cat > "$w/expected" <<'DATA'
 clean	assertions-fail	not-applicable
 clean	automerge-preset-no-repeat	not-applicable
+clean	build-output-ignored	not-applicable
 clean	cannot-verify-blocked	pass
 clean	consumer-preset-inheritance	not-applicable
 clean	ingredients-present	pass
@@ -54,6 +55,7 @@ clean	workflow-duplicate-keys	not-applicable
 clean	working-files-private	pass
 tracked-version	assertions-fail	not-applicable
 tracked-version	automerge-preset-no-repeat	not-applicable
+tracked-version	build-output-ignored	not-applicable
 tracked-version	cannot-verify-blocked	pass
 tracked-version	consumer-preset-inheritance	not-applicable
 tracked-version	ingredients-present	pass
@@ -84,6 +86,7 @@ tracked-version	workflow-duplicate-keys	not-applicable
 tracked-version	working-files-private	pass
 tracked-work	assertions-fail	not-applicable
 tracked-work	automerge-preset-no-repeat	not-applicable
+tracked-work	build-output-ignored	not-applicable
 tracked-work	cannot-verify-blocked	pass
 tracked-work	consumer-preset-inheritance	not-applicable
 tracked-work	ingredients-present	pass
