@@ -155,7 +155,7 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
       cafebabe|cafebabf|213c6172) _strict=0 ;;
       *) continue ;;
     esac
-    _rc=0; _sl="$(sh "$SELF/macho-slices.sh" "$2/$_mf")" || _rc=$?
+    _rc=0; _sl="$(sh "$SELF/macho-slices.sh" --with-signature "$2/$_mf")" || _rc=$?
     # spec: scripts/macho-slices.sh -- exit 1 is "not Mach-O" (skipped for the ambiguous magics); exit 4 is a
     #       reader that is missing or failed, and any other status is unexpected: both abort, never vanish.
     if [ "$_rc" -ne 0 ]; then
@@ -164,9 +164,13 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
     fi
     _sha="$(shasum -a 256 "$2/$_mf" | awk '{print $1}')"
     _p="$3$(printf '%s' "$_mf" | enc)"
-    printf '%s\n' "$_sl" | while read -r _a _ft _mn _sd; do
-      printf 'macho %s %s %s %s %s %s %s\n' "$1" "$_p" "$_a" "$_ft" "$_mn" "$_sd" "$_sha"
-    done
+    printf '%s\n' "$_sl" | LC_ALL=C SHIPYARD_NATIVE_ASSET="$1" SHIPYARD_NATIVE_PATH="$_p" SHIPYARD_NATIVE_SHA="$_sha" awk '
+      BEGIN {asset=ENVIRON["SHIPYARD_NATIVE_ASSET"];path=ENVIRON["SHIPYARD_NATIVE_PATH"];digest=ENVIRON["SHIPYARD_NATIVE_SHA"]}
+      NF!=5 || $5!~/^(present|absent)$/ {bad=1;next}
+      {print "macho",asset,path,$1,$2,$3,$4,digest}
+      !seen[$1]++ {print "macho-signature",asset,path,$1,$5}
+      END{exit bad ? 2 : 0}
+    ' || { rm -f "$_ml"; return 1; }
     cxxabi_facts "$1" "$2/$_mf" "$_p" || { rm -f "$_ml"; return 1; }
     pure_go_facts "$1" "$2/$_mf" "$_p" "$_sl" || { rm -f "$_ml"; return 1; }
     go_trimpath_facts "$1" "$2/$_mf" "$_p" || { rm -f "$_ml"; return 1; }

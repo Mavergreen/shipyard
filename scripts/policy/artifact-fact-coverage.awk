@@ -50,6 +50,10 @@ $1=="go-trimpath" {
     go_slice[$2 SUBSEP $3 SUBSEP $4]++)bad=1
  next
 }
+$1=="macho-signature" {
+ if(NF!=5 || !($2 in expected) || $5!~/^(present|absent)$/ || signature[$2 SUBSEP $3 SUBSEP $4]++)bad=1
+ next
+}
 $1=="macho" {
  if(!($2 in expected) || NF!=8 || length($8)!=64 || $8~/[^a-f0-9]/)bad=1
  macho_path[$2 SUBSEP $3]=1
@@ -63,6 +67,8 @@ END {
  for(p in macho_path)if(go_scan[p]!=1)bad=1
  for(p in go_scan)if(!(p in macho_path))bad=1
  for(p in go_slice)if(!(p in macho_slice))bad=1
+ for(p in macho_slice)if(signature[p]!=1)bad=1
+ for(p in signature)if(!(p in macho_slice))bad=1
  for(p in expected) {
   if(!assets[p])bad=1
   if(expected[p]!="data" && !typed[p])bad=1

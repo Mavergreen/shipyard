@@ -19,7 +19,7 @@ export NM LIPO OTOOL STRINGS AR
 printf 'extern int open(const char*,int,...); int main(void){open("%s/target-ran",1537,0600);return 99;}\n' "$w" > "$w/main.c"
 printf 'extern int clock_gettime(int,void*); int main(void){return clock_gettime(0,0);}\n' > "$w/incompatible.c"
 compile() {
- "$cl/bin/clang" --no-default-config -w -isysroot "$sdk" -fuse-ld=lld --ld-path="$cl/bin/ld64.lld" -target x86_64-apple-macos10.9 -Wl,-undefined,dynamic_lookup -Wl,-platform_version,macos,10.9,10.9 "$1" -o "$asset"
+ "$cl/bin/clang" --no-default-config -w -isysroot "$sdk" -fuse-ld=lld --ld-path="$cl/bin/ld64.lld" -target x86_64-apple-macos10.9 -Wl,-undefined,dynamic_lookup -Wl,-platform_version,macos,10.9,10.9 -Wl,-no_adhoc_codesign "$1" -o "$asset"
 }
 fail() { printf 'FAIL: artifact tier: %s\n' "$1" >&2;cat "$w/out" "$w/error" >&2;exit 1; }
 run() {
@@ -42,6 +42,7 @@ check_result producer-complete pass
 check_result identifier not-applicable
 check_result bundle-id not-applicable
 check_result launchd-label not-applicable
+check_result x86-signature-optional pass
 check_result artifact-coherent pass
 check_result compat-symbols pass
 awk -F '\t' '$1=="summary" && $3=="artifact" {summary=1} $1=="identity" && $2=="execution-authority" && $3=="none" {authority=1} END{exit !(summary && authority)}' "$w/out" || fail 'lost artifact scope or authority'
