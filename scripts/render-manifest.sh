@@ -92,12 +92,17 @@ mkdir -p "$T"
 staged_paths=$(cd "$ST" && find . \( -type f -o -type l \)) ||
   { echo 'render-manifest: cannot enumerate staged files' >&2;exit 2; }
 w=$(mktemp -d "${TMPDIR:-/tmp}/render-manifest.XXXXXX")
-trap 'rm -rf "$w"' EXIT
+pending=;finished=0
+trap 'status=$?; rm -rf "$w"; [ -z "$pending" ] || rm -rf "$pending"
+  if [ "$status" = 0 ] && [ "$finished" != 1 ];then exit 2;fi
+  exit "$status"' EXIT
 [ -z "$staged_paths" ] || printf '%s\n' "$staged_paths" > "$w/staged"
 [ -e "$w/staged" ] || : > "$w/staged"
 LC_ALL=C awk -v product_prefix="usr/local/mavergreen/$P/" -f "$SELF/lib/manifest-outside.awk" "$w/staged" > "$w/outside-unsorted"
 LC_ALL=C sort -u "$w/outside-unsorted" > "$w/outside"
-rm -f "$M"
+# spec: tests/render-manifest-test.sh -- keep a failed readback private and publish within the same directory.
+pending=$(mktemp -d "$T/.manifest.XXXXXX") || exit 2
+candidate=$pending/mavergreen.plist
 {
   cat <<'PLIST_HEADER'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -142,11 +147,11 @@ PLIST_HEADER
   printf '  <key>outside</key>\n  <array>\n'
   while IFS= read -r o; do printf '    <string>%s</string>\n' "$(xesc "$o")"; done < "$w/outside"
   printf '  </array>\n</dict>\n</plist>\n'
-} > "$M"
+} > "$candidate"
 STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")"
-"$STEVEDORE" plist xml1 "$M" >/dev/null || { echo "render-manifest: $M is not a valid plist after writing" >&2; exit 1; }
+"$STEVEDORE" plist xml1 "$candidate" >/dev/null || { echo "render-manifest: $M is not a valid plist after writing" >&2; exit 1; }
 verify() {
-  _got="$("$STEVEDORE" plist get "$M" "$1" 2>/dev/null)" || { echo "render-manifest: could not read back :$1 after writing $M" >&2; exit 1; }
+  _got="$("$STEVEDORE" plist get "$candidate" "$1" 2>/dev/null)" || { echo "render-manifest: could not read back :$1 after writing $M" >&2; exit 1; }
   [ "$_got" = "$2" ] || { echo "render-manifest: :$1 did not round-trip through $M" >&2; exit 1; }
 }
 verify identifier "$ID"
@@ -156,3 +161,9 @@ verify group "${G:-$P}"
 verify line "$L"
 verify version "$VER"
 verify appcast "$AC"
+
+if [ -e "$M" ] || [ -L "$M" ]; then
+  [ -f "$M" ] && [ ! -L "$M" ] || { echo "render-manifest: $M must be a regular file" >&2;exit 2; }
+fi
+mv -f "$candidate" "$M" || exit 2
+finished=1
