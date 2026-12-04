@@ -959,6 +959,10 @@ if [ -n "$identity_output" ];then
       }
       if($1=="installs") count["install-path"]++
       if($1=="go-trimpath") count["go-trimpath"]++
+      if($1=="macho" && $4=="x86_64" && $5~/^(EXECUTE|DYLIB|BUNDLE)$/ && $6~/^10[.]9([.]0)*$/)
+        mavericks[$2 SUBSEP $3]=1
+      if($1=="macho-signature" && $4=="x86_64" && $5=="absent")
+        unsigned_x86[$2 SUBSEP $3]=1
       if($1~/^(manifest|appcast)$/) count["feed"]++
       if($1=="manifest-origin" ||
           ($1=="installs" && index($3,"usr/local/mavergreen/.base/")!=1)) {
@@ -976,6 +980,7 @@ if [ -n "$identity_output" ];then
     $2=="fail" {failed[$1]+=$3}
     $2=="exempt-with-record" {exempt[$1]+=$3}
     END {
+      for(subject in unsigned_x86)if(subject in mavericks)count["x86-signature-optional"]++
       for(i=1;i<=rule_count;i++) {
         rule=rules[i]; n=count[rule]+0
         if(failed[rule])print "result",rule,"fail","dist",failed[rule] " identity violation(s) among " n " measured subjects","fix the named conformance findings"

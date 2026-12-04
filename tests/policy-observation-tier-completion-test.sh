@@ -46,6 +46,7 @@ cat > "$w/scripts/policy/rules/artifact.sh" <<'ADAPTER'
    printf 'result\tstandalone-install-name\tnot-applicable\tdist\tno archives\t-\n'
    printf 'result\tstandalone-exception\tnot-applicable\tdist\tno declarations\t-\n'
    printf 'result\tvariant-inputs-agree\tnot-applicable\tdist\tno package variants\t-\n'
+   printf 'result\tx86-signature-optional\tnot-applicable\tdist\tno unsigned x86_64 executable slices\t-\n'
    printf 'end\t%s\n' "$((n + 7))";;
  esac
 } > "$5/artifact-results"

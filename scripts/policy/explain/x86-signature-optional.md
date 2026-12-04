@@ -1,6 +1,9 @@
 # x86-signature-optional
 
-State: planned; no executable enforcement is claimed.
+State: implemented. The artifact tier reads the native load commands and records
+10.9 x86_64 executable, dylib and bundle slices without an `LC_CODE_SIGNATURE`
+under this allowance. ARM slices are outside its scope. Separate signing and
+compatibility requirements still apply.
 
 Contract: A 10.9 x86_64 binary does not require codesign. This does not waive the arm64 ad-hoc signature proof or artifact-specific signing requirements.
 

@@ -9,13 +9,21 @@
 #   usage: macho-slices.sh --require-readable FILE
 #          The optional mode returns 4 when a native-format candidate cannot be read, including
 #          ambiguous archive/fat magic. Ordinary noncandidate data still returns 1. It does not prove ABI safety.
+#          --with-signature appends presence or absence of LC_CODE_SIGNATURE for each architecture.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the ONE parser
 #       of recorded versions, shared by the compat guard and artifact-facts.sh.
 set -eu
 . "$(cd "$(dirname "$0")" && pwd)/lib/mach-nm.sh"
 LIPO="$(shipyard_mach_tool lipo)"; OTOOL="$(shipyard_mach_tool otool)"
-require_readable=0
-if [ "$#" = 2 ] && [ "$1" = --require-readable ];then require_readable=1;shift;fi
+require_readable=0; with_signature=0
+while [ $# -gt 1 ];do
+ case "$1" in
+  --require-readable)require_readable=1;;
+  --with-signature)with_signature=1;;
+  *)exit 2;;
+ esac
+ shift
+done
 [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "usage: macho-slices.sh FILE" >&2; exit 2; }
 f="$1"
 # platform: `lipo -info` exists on every macOS; -archs does not exist on 10.9. It prints either
@@ -62,11 +70,28 @@ for a in $archs; do
   #           "minos", then a tools list whose "version" lines are the LINKER's version -- so minos is
   #           read only from "minos" there, and the pair is emitted when the load command ends.
   lc="$("$OTOOL" -l "$s" 2>"$t/err")" || reader_died "$OTOOL -l"
-  printf '%s\n' "$lc" | awk -v a="$a" -v ft="$ft" '
-    function flush() { if (inv) { print a, ft, (mn == "" ? "?" : mn), (sd == "" ? "?" : sd); seen = 1 } inv = 0 }
-    $1 == "cmd" { flush(); if ($2 == "LC_VERSION_MIN_MACOSX" || $2 == "LC_BUILD_VERSION") { inv = 1; kind = $2; mn = ""; sd = "" } next }
+  printf '%s\n' "$lc" | awk -v a="$a" -v ft="$ft" -v with_signature="$with_signature" '
+    function flush(   row) {
+      if (inv) {
+        row = a " " ft " " (mn == "" ? "?" : mn) " " (sd == "" ? "?" : sd)
+        if (!unique[row]++) rows[++n] = row
+      }
+      inv = 0
+    }
+    $1 == "cmd" {
+      flush()
+      if ($2 == "LC_CODE_SIGNATURE") signature = 1
+      if ($2 == "LC_VERSION_MIN_MACOSX" || $2 == "LC_BUILD_VERSION") { inv = 1; kind = $2; mn = ""; sd = "" }
+      next
+    }
     inv && kind == "LC_VERSION_MIN_MACOSX" && $1 == "version" { mn = $2; next }
     inv && kind == "LC_BUILD_VERSION" && $1 == "minos" { mn = $2; next }
     inv && $1 == "sdk" { sd = $2; next }
-    END { flush(); if (!seen) print a, ft, "-", "-" }' | sort -u
+    END {
+      flush()
+      if (!n) rows[++n] = a " " ft " - -"
+      suffix = with_signature ? (signature ? " present" : " absent") : ""
+      for (i = 1; i <= n; i++) print rows[i] suffix
+    }' > "$t/slice-rows" || reader_died 'version and signature parser'
+  LC_ALL=C sort -u "$t/slice-rows" || reader_died 'native slice records'
 done
