@@ -35,7 +35,7 @@ for scenario in true false unreadable;do
  [ "$rc" = "$want" ] || { cat "$w/error" "$w/out";fail "$scenario canonical predicate returned $rc expected $want"; }
  if ! awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="automerge-enabled" && $3==verdict {n++} END{exit n!=1}' "$w/out";then fail 'canonical verdict identity lost';fi
 done
-# Verify visibility drift never authorizes publishing a private repository.
+# spec: scripts/policy/remote.sh -- visibility drift never authorizes changing a repository to public.
 if ! awk -F '\t' '$1=="desired" && $2=="repo-public" && $3=="Mavergreen/demo" && $4=="github-repository-visibility" && $5=="public" {n++} END{exit n!=1}' "$w/desired";then
  fail 'native export omitted public repository visibility'
 fi
@@ -58,7 +58,7 @@ for scenario in public private internal unknown missing denied;do
   fail "$scenario visibility did not return a canonical read-only verdict"
  fi
 done
-# Remote collection feeds each named topic verdict with the same authoritative list.
+# spec: scripts/policy/remote.sh -- each named topic verdict reads the same authoritative list.
 topic_rules='github-topics repository-family-topics repository-kind-topic repository-topic-validity repository-topics-exemption'
 for id in $topic_rules;do
  if ! awk -F '\t' -v id="$id" '$1=="desired" && $2==id && $3=="Mavergreen/demo" && $4=="github-topics" {n++} END{exit n!=1}' "$w/desired";then
