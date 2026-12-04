@@ -247,7 +247,7 @@ registry-unique	checkout	declared	rules/product-registry.sh	typed	none	registry-
 release-assets-complete	workflow	declared	-	typed	scoped	release-assets-complete.md	planned	check	workflow	legacy-home=.github/workflows/publish-release.yml	pending
 release-concurrency	checkout	release-workflow-source	rules/workflow.sh	path	none	release-concurrency.md	implemented	check	checkout	native-workflow-reader-and-expression-engine	tests/policy-release-concurrency-test.sh
 release-model-declared	workflow	declared	-	typed	scoped	release-model-declared.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-release-run-lock	remote	declared	-	typed	scoped	release-run-lock.md	planned	check	remote	legacy-home=scripts/cut-release.sh	pending
+release-run-lock	remote	release-dispatch	release-run-guard.sh	typed	none	release-run-lock.md	implemented	check	cut-release	complete-exact-release-run-queue	tests/cut-release.bats
 release-token-scoped-tag	workflow	declared	-	typed	scoped	release-token-scoped-tag.md	planned	check	workflow	legacy-home=.github/workflows/publish-release.yml	pending
 release-wire-migration	operation	declared	-	typed	scoped	release-wire-migration.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
 remote-audit	remote	declared	-	typed	scoped	remote-audit.md	planned	check	remote	legacy-home=fleet:configure	pending

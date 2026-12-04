@@ -10,6 +10,20 @@ setup() {
 #!/bin/sh
 case "$1 $2" in
   "run list") case "$*" in *workflow_dispatch*) cat "$STUB/newrun" 2>/dev/null ;; *) cat "$STUB/inflight" 2>/dev/null ;; esac; exit 0 ;;
+  "api --method")
+    [ "$3:$4:$5" = 'GET:--paginate:repos/Mavergreen/thing/actions/workflows/release.yml/runs' ] || exit 97
+    for arg in "$@"; do
+      case "$arg" in status=*) state=${arg#status=} ;; esac
+    done
+    if [ -f "$STUB/queue-$state" ]; then
+      cat "$STUB/queue-$state"
+    elif [ "$state" = in_progress ] && [ -f "$STUB/inflight" ]; then
+      printf 'total 1\n'
+      sed 's/^/run /' "$STUB/inflight"
+    else
+      printf 'total 0\n'
+    fi
+    exit 0 ;;
   "api repos/Mavergreen/thing/contents/.github/workflows/release.yml?ref=main") base64 < "$STUB/release.yml"; exit 0 ;;
   "release view") n=$(cat "$STUB/views" 2>/dev/null || echo 0); echo $((n + 1)) > "$STUB/views"
     if [ "$n" -eq 0 ]; then cat "$STUB/before" 2>/dev/null; else cat "$STUB/after" 2>/dev/null; fi; exit 0 ;;
@@ -117,4 +131,39 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
   [ "$status" -eq 0 ]
   [ "$(cat "$STUB/polls")" -ge 4 ]
   [[ "$output" == *"released 1.0-mavericks.2"* ]] || false
+}
+
+@test "refuses a release queued behind newer history" {
+  dispatch_inputs local_release
+  printf 'total 1\nrun 77 queued\n' > "$STUB/queue-queued"
+  echo 1.0-mavericks.2 > "$STUB/after"
+  run sh "$HELPER" thing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"77 queued"* ]] || false
+  [ ! -e "$STUB/log" ]
+}
+
+@test "does not dispatch when a paginated active-run inventory is incomplete" {
+  dispatch_inputs local_release
+  printf 'total 2\nrun 77 queued\n' > "$STUB/queue-queued"
+  echo 1.0-mavericks.2 > "$STUB/after"
+  run sh "$HELPER" thing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"could not verify the release run queue"* ]] || false
+  [ ! -e "$STUB/log" ]
+}
+
+@test "does not dispatch when the active-run inventory contains contradictory state" {
+  dispatch_inputs local_release
+  printf 'total 1\nrun 77 in_progress\n' > "$STUB/queue-queued"
+  echo 1.0-mavericks.2 > "$STUB/after"
+  run sh "$HELPER" thing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"could not verify the release run queue"* ]] || false
+  [ ! -e "$STUB/log" ]
+}
+
+@test "publishes the release-run guard in the policy registry" {
+  sh "$BATS_TEST_DIRNAME/../scripts/policy-check.sh" --list |
+    awk -F '\t' '$1=="release-run-lock" && $2=="implemented" {n++} END{exit n!=1}'
 }
