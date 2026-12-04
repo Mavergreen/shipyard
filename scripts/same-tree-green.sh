@@ -12,7 +12,8 @@
 #          not expired; at least one non-blank JOB line must be given (JOB-LINES is newline-separated,
 #          one job name per line) and every one must have concluded success in it, matched exactly
 #          against the jobs API name. Any doubt, an API error included, prints nothing and exits 0:
-#          only a usage error exits non-zero.
+#          only a usage error exits non-zero. Truncated artifact/job pages and ambiguous required
+#          job names leave the build enabled.
 # spec: tests/same-tree-green-test.sh
 set -eu
 
@@ -52,7 +53,9 @@ find_run() {
   wfpath="${wfpath%%@*}"
   wfpath="${wfpath#*/*/}"
   ids="$(api "repos/$repo/actions/artifacts?name=$s&per_page=100" \
-    -q '[.artifacts[] | select(.expired|not)] | sort_by(.created_at) | reverse | .[] | .workflow_run.id')" || return 0
+    -q 'if ((.artifacts | type) != "array" or .total_count != (.artifacts | length) or .total_count > 100)
+        then error("incomplete artifact page")
+        else [.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[] | .workflow_run.id end')" || return 0
   [ -n "$ids" ] || return 0
   repo_id="$(api "repos/$repo" -q .id)" || return 0
   for id in $ids; do
@@ -64,7 +67,9 @@ find_run() {
       (*) continue ;;
     esac
     names="$(api "repos/$repo/actions/runs/$id/jobs?per_page=100" \
-      -q '.jobs[] | select(.conclusion=="success") | .name')" || return 0
+      -q 'if ((.jobs | type) != "array" or .total_count != (.jobs | length) or .total_count > 100)
+          then error("incomplete job page")
+          else .jobs | group_by(.name) | .[] | select(length == 1) | .[0] | select(.conclusion == "success") | .name end')" || return 0
     ok=1; any=0
     while IFS= read -r j; do
       [ -n "$j" ] || continue

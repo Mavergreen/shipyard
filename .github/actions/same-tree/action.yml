@@ -40,16 +40,22 @@ runs:
         echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
         if [ -n "$stamp" ]; then printf x > "$RUNNER_TEMP/same-tree-stamp"; fi
     - id: find
-      if: ${{ (inputs.publish == 'false' || inputs.publish == 'no') && steps.stamp.outputs.stamp != '' }}
+      if: ${{ steps.stamp.outputs.stamp != '' }}
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
+        PUBLISH: ${{ inputs.publish }}
         REQUIRE_JOBS: ${{ inputs.require-jobs }}
       run: |
         reuse=""
-        if [ -n "${SHIPYARD_SCRIPTS:-}" ]; then
-          reuse="$(sh "$SHIPYARD_SCRIPTS/same-tree-green.sh" find "$GITHUB_REPOSITORY" "$REQUIRE_JOBS")" || reuse=""
-        fi
+        # spec: tests/same-tree-action-test.sh -- GitHub expression string comparisons ignore case.
+        case "$PUBLISH" in
+          false|no)
+            if [ -n "${SHIPYARD_SCRIPTS:-}" ]; then
+              reuse="$(sh "$SHIPYARD_SCRIPTS/same-tree-green.sh" find "$GITHUB_REPOSITORY" "$REQUIRE_JOBS")" || reuse=""
+            fi
+            ;;
+        esac
         if [ -z "$reuse" ]; then echo "::notice::same-tree: no earlier green run to reuse, building"; fi
         echo "reuse=$reuse" >> "$GITHUB_OUTPUT"
     - if: ${{ steps.find.outputs.reuse != '' }}
