@@ -18,23 +18,13 @@ run() {
  awk -F '\t' -v result="$verdict" '$1=="result" && $2=="assertions-fail" && $3==result {n++} END{exit !n}' "$w/report" ||
   { echo "FAIL: missing assertions-fail $verdict";awk -F '\t' '$2=="assertions-fail" {print}' "$w/report";exit 1; }
 }
-cat > "$r/tests/subject.bats" <<'BATS'
-#!/usr/bin/env bats
-@test "consumed status" {
- [[ a = a ]] || false
- if ! false; then :; fi
- run ! false
- [[ a = a ]]
+fixture() {
+ printf '%s\n' '#!/usr/bin/env bats'
+ cat "$here/tests/fixtures/policy/shell-assertions/$1.bats.txt"
 }
-BATS
+fixture checked > "$r/tests/subject.bats"
 run 0 pass
-cat > "$r/tests/subject.bats" <<'BATS'
-#!/usr/bin/env bats
-@test "masked status" {
- [[ a = b ]]  # This comment's || false text is inert.
- :; ! true; :
-}
-BATS
+fixture masked > "$r/tests/subject.bats"
 run 1 fail
 awk -F '\t' '$1=="result" && $2=="assertions-fail" && $3=="fail" && $4=="tests/subject.bats" {n++} END{exit n!=2}' "$w/report" ||
  { echo 'FAIL: expected both unsafe assertions to be attributed to the Bats suite';exit 1; }

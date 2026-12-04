@@ -1,0 +1,6 @@
+@test "consumed status" {
+ [[ a = a ]] || false
+ if ! false; then :; fi
+ run ! false
+ [[ a = a ]]
+}
