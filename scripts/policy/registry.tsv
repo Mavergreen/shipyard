@@ -53,7 +53,7 @@ comment-why-retained	decision	reviewed-conversion	comment-conversion.sh	failure-
 comment-wire-golden	decision	reviewed-output	comment-golden.sh	golden-fixture	none	comment-wire-golden.md	implemented	observe	comment-review	committed-producer-and-golden-fixture	tests/policy-comment-golden-test.sh
 comments-minimal	decision	declared	-	typed	scoped	comments-minimal.md	planned	check	decision	legacy-home=scripts/check-comments.sh	pending
 comparison-monotonic	runtime	declared	-	typed	scoped	comparison-monotonic.md	planned	check	runtime	legacy-home=updater/main.m.in	pending
-comparison-shared	operation	declared	-	typed	scoped	comparison-shared.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
+comparison-shared	operation	sparkle-version-and-notes-baseline	rules/release-notes.sh	typed	none	comparison-shared.md	implemented	render-notes	release-notes	shared-version-comparison	tests/previous-release-tag-test.sh
 compat-exception-scoped	artifact	declared	-	typed	scoped	compat-exception-scoped.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 compat-floor	artifact	declared	-	typed	scoped	compat-floor.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
 compat-symbols	artifact	declared	-	typed	scoped	compat-symbols.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
@@ -68,7 +68,7 @@ cut-release-shared	remote	explicit-release-dispatch	rules/cut-release.sh	typed	n
 cxxabi-single	artifact	declared	-	typed	scoped	cxxabi-single.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 darwin-guest	workflow	declared	-	typed	scoped	darwin-guest.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 declared-state	operation	declared-release-state	rules/release-state.sh	typed	none	declared-state.md	implemented	render-state	release-state	regular-declared-inputs;native-renderer	tests/release-state-test.sh
-derived-pin-not-removal	operation	declared	-	typed	scoped	derived-pin-not-removal.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
+derived-pin-not-removal	operation	release-ingredient-renderer	rules/release-notes.sh	typed	none	derived-pin-not-removal.md	implemented	render-notes	release-notes	literal-and-computed-ingredient-history	tests/ingredient-notes-test.sh
 derived-pins	operation	declared	-	typed	scoped	derived-pins.md	planned	check	operation	legacy-home=scripts/check-ingredient-pins.sh	pending
 derived-upstream	checkout	declared	-	typed	scoped	derived-upstream.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
 dev-prefix-override	operation	declared	-	typed	scoped	dev-prefix-override.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending

@@ -1,6 +1,6 @@
 # comparison-shared
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native notes renderer and Sparkle appcast generator. Both tag ordering and the appcast key use the same shell comparison key. An unavailable tag inventory aborts rendering.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 
