@@ -1,0 +1,28 @@
+# platform: host-agnostic
+# spec: tests/policy-version-wrapper-tracked-test.sh -- read executable shell steps at the root checkout.
+BEGIN{FS="\t"}
+function effective(path,job,field, key) {
+ key=path "/" field
+ if(key in kind)return value[key]
+ key=job "/defaults/run/" field
+ if(key in kind)return value[key]
+ return value["$/defaults/run/" field]
+}
+$1~/^(map|list|scalar)$/ {
+ kind[$2]=$1;value[$2]=$4
+ if($1=="scalar" && $3=="string" && $2~/^[$]\/jobs\/[A-Za-z_][A-Za-z0-9_-]*\/steps\/[0-9]+\/run$/)runs[++n]=$2
+}
+END {
+ for(i=1;i<=n;i++) {
+  path=runs[i];sub(/\/run$/,"",path)
+  job=path;sub(/\/steps\/[0-9]+$/,"",job)
+  cwd=effective(path,job,"working-directory")
+  shell=effective(path,job,"shell")
+  if(shell~/^(python|pwsh|powershell|cmd)$/)continue
+  if(cwd~/^([.]\/?)?$/ || cwd~/^\$[{][{][ \t]*github[.]workspace[ \t]*[}][}]$/)location="root"
+  else if(index(cwd,"${{"))location="unknown"
+  else continue
+  if(shell!="" && shell!~/^(bash|sh|dash|ksh|zsh)$/)location="unknown"
+  print location "\t" value[runs[i]]
+ }
+}
