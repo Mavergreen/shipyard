@@ -290,7 +290,7 @@ script-closure	operation	copied-shared-scripts	rules/script-closure.sh	path	none
 script-location	workflow	declared	-	typed	scoped	script-location.md	planned	check	workflow	legacy-home=.github/workflows/release.yml	pending
 sdk-bytes-immutable	artifact	declared	-	typed	scoped	sdk-bytes-immutable.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 sdk-fetch-only	artifact	declared	-	typed	scoped	sdk-fetch-only.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
-sdk-framework-link-restoration	operation	declared	-	typed	scoped	sdk-framework-link-restoration.md	planned	check	operation	legacy-home=scripts/fetch_sdk.sh	pending
+sdk-framework-link-restoration	operation	staged-pinned-sdk	sdk-framework-links.sh	typed	none	sdk-framework-link-restoration.md	implemented	fetch-sdk	sdk-fetch	complete-framework-enumeration-and-mode-and-content-comparison	tests/fetch-sdk-test.sh
 sdk-overlay	artifact	declared	-	typed	scoped	sdk-overlay.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 sdk-pin	operation	declared	-	typed	scoped	sdk-pin.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
 sdk-short-derived	artifact	declared	-	typed	scoped	sdk-short-derived.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending

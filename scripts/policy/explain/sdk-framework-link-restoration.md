@@ -1,10 +1,13 @@
 # sdk-framework-link-restoration
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented at the SDK fetch boundary.
 
-Contract: Only restore Apple framework symlinks over mirror-flattened byte-identical copies; change no file content. Pinned SDK content remains immutable, with the separately declared SDKSettings sibling overlay and its cache/exit rules.
-
-Intended home: `scripts/fetch_sdk.sh`.
+The fetcher checks the archive digest and completes framework enumeration before
+publishing the SDK. A flattened copy is replaced by a relative link only after
+its mode and contents match the target. The SDK fixture covers mismatched modes
+and bytes, existing Apple links, unchanged stubs, and the opt-in settings sibling.
+The install-action cache fixture checks that changes to either the pin or the
+fetch script invalidate its cache key.
 
 ## Source context
 
@@ -32,5 +35,3 @@ Binding: No stub-to-tbd conversion or changed SDK file content. Narrow explicit 
 > interim until `setup-sdk` accepts the file in the pinned SDK. A cache key for the
 > fetched SDK covers `fetch_sdk.sh` as well as `sdk-pins.sh`, so a change to what the fetch produces never
 > restores a stale SDK.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

@@ -217,6 +217,23 @@ out3="$(MAVERICKS_SDK_CACHE="$w/c15" MAVERICKS_SDK_URL="file://$w/flat.tar.bz2" 
   || { echo "FAIL: a .tar.bz2 SDK must fetch"; exit 1; }
 link "$out3/System/Library/Frameworks/Mode.framework/Versions/Current" A
 
+# spec: scripts/fetch_sdk.sh -- framework enumeration must complete before publishing a shared SDK.
+mkdir "$w/broken-find"
+cat > "$w/broken-find/find" <<'SH'
+#!/bin/sh
+case "$1" in */.mav-extract.*) exit 2 ;; esac
+exec "$REAL_FIND" "$@"
+SH
+chmod +x "$w/broken-find/find"
+rc=0
+REAL_FIND="$(command -v find)" PATH="$w/broken-find:$PATH" MAVERICKS_SDK_CACHE="$w/failed-walk" \
+  MAVERICKS_SDK_URL="file://$w/flat.tar" MAVERICKS_SDK_SHA256="$sflat" sh "$S" --version 26.1 \
+  > "$w/failed-walk-out" 2> "$w/failed-walk-error" || rc=$?
+[ "$rc" -eq 1 ] || { echo "FAIL: incomplete framework enumeration must fail, got $rc"; exit 1; }
+[ ! -s "$w/failed-walk-out" ] && [ ! -e "$w/failed-walk/MacOSX26.1.sdk" ] \
+  || { echo "FAIL: incomplete framework enumeration exposed an SDK"; exit 1; }
+grep -q 'cannot restore the framework links' "$w/failed-walk-error"
+
 # platform: concurrent fetches into one cache (six test files share it once they run in parallel) must
 #           each print the SDK, with no half-written tarball or half-moved tree left behind.
 MAVERICKS_SDK_CACHE="$w/c6" MAVERICKS_SDK_URL="file://$t109" MAVERICKS_SDK_SHA256="$s109" sh "$S" > "$w/o1" & p1=$!
