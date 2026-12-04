@@ -33,8 +33,9 @@ receipt_verdict() {
 [ -f "$CONTEXT" ] && [ ! -L "$CONTEXT" ] ||
  blocked artifact-coherent 'release context is unavailable' 'supply the complete --release-context file'
 cp "$CONTEXT" "$WORK/release-context" || exit 2
-sh "$SELF/../release-plan.sh" --root "$ROOT" --context "$WORK/release-context" --out "$WORK/release-plan" ||
- blocked artifact-coherent 'release planning did not complete' 'restore the source-bound release metadata and complete context'
+sh "$SELF/../release-plan.sh" --root "$ROOT" --context "$WORK/release-context" \
+ --require-repository-origin --out "$WORK/release-plan" ||
+ blocked artifact-coherent 'release planning did not complete' 'restore source-bound release metadata and context matching the GitHub origin'
 source_digest=$(sha "$SNAPSHOT") || exit 2
 awk -F '\t' -v digest="$source_digest" '$1=="identity" && $2=="source-snapshot-sha256" && $3==digest {found=1} END{exit !found}' "$WORK/release-plan" ||
  blocked artifact-coherent 'source changed between checkout and release planning' 'repeat the check with stable sources'
