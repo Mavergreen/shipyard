@@ -1,8 +1,30 @@
 # tree-clean-paired
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for reviewed build operations in source-bound local workflow graphs.
 
-Existing or intended home: `scripts/assert-tree-clean.sh`. Tier: operation.
+Runner: `scripts/policy/workflow/graph.sh`. Tier: operation.
+
+Run the native graph on the verified closure and explicit scenario facts.
+
+```sh
+sh scripts/policy/workflow/model.sh graph --root ROOT --snapshot SNAPSHOT \
+  --entry .github/workflows/ci.yml --closure CLOSURE --contexts CONTEXTS \
+  --scope tree-clean-paired --contracts TRACKED_ROLE_INDEX --out NEW_REPORT
+```
+
+Every reviewed build must appear in a successful scenario. A selected build
+requires a successful `assert-tree-clean.sh --record` in its own checkout
+and job instance. Successful jobs must run the bare assertion after the
+build, before another baseline can replace it. A direct script call is
+bound to the tracked Shipyard helper. The installed form requires the shared
+install action to have succeeded earlier in the same job. Unresolved
+reusable workflows, opaque build actions without a source-root contract
+and unsupported checkout paths block the proof.
+
+Evidence: `tests/policy-tree-clean-paired-test.sh` includes the production
+Linux host workflow and tests missing and misplaced assertions.
+`tests/assert-tree-clean-test.sh` exercises the runtime comparison of
+tracked, untracked and ignored paths.
 
 ## Source context
 
