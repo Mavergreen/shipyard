@@ -59,7 +59,7 @@ compat-floor	artifact	declared	-	typed	scoped	compat-floor.md	planned	check	arti
 compat-symbols	artifact	declared	-	typed	scoped	compat-symbols.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
 compiler-deviation	operation	declared	-	typed	scoped	compiler-deviation.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
 consumer-no-prefix-override	checkout	declared	-	typed	scoped	consumer-no-prefix-override.md	planned	check	checkout	legacy-home=scripts/policy/workflow/model.sh	pending
-consumer-preset-inheritance	checkout	declared	-	typed	scoped	consumer-preset-inheritance.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+consumer-preset-inheritance	checkout	consumer-target-presets	rules/presets.sh	configure-preset	none	consumer-preset-inheritance.md	implemented	check	checkout	tracked-consumer-and-shared-preset-roles	tests/policy-consumer-presets-test.sh
 contract-wording	decision	declared	-	typed	scoped	contract-wording.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 contributor-role	remote	declared	-	typed	scoped	contributor-role.md	planned	check	remote	legacy-home=fleet:configure	pending
 conventions-wired	checkout	declared	-	typed	scoped	conventions-wired.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
