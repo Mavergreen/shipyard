@@ -1,8 +1,17 @@
 # no-cmake-user-registry
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native checkout tier.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/authored-source.sh`. Tier: checkout.
+
+Check for the retired registry path on active lines of tracked shipping shell,
+CMake and workflow sources. Whole-comment lines and test sources are excluded.
+A `registry-read` declaration applies through the shared scoped deviation
+matcher. Resolve current installations through the shared launcher or the
+exported `SHIPYARD_SCRIPTS` path.
+
+Evidence: `tests/policy-cmake-user-registry-test.sh` exercises public rejection,
+accepted comments, test files and the boundary of a scoped exception.
 
 ## Source context
 
@@ -32,4 +41,4 @@ Binding: Finding:  launcher-only/no-cmake-user-registry: use shipyard cmake/ctes
 > 12. Use `shipyard-cmake` / `shipyard-ctest` / `shipyard-cpack` everywhere — workflows and `build/*.sh`.
 >    No plain `cmake`, and nothing that reads `~/.cmake/packages`; both are gate failures.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root ROOT` for checkout results.

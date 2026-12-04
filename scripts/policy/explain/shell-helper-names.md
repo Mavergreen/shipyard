@@ -4,7 +4,7 @@ State: implemented for tracked authored shell programs in the checkout tier.
 
 Contract: Public shared shell helpers use shipyard_* names, never the removed mav_* aliases.
 
-Runner: `scripts/policy/rules/helper-names.sh`.
+Runner: `scripts/policy/rules/authored-source.sh`.
 
 The shared command-position lexer checks tracked shell scripts and reports
 calls and definitions of the removed shared aliases. See `lexer-supported`

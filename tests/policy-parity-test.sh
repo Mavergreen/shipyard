@@ -27,6 +27,7 @@ clean	cannot-verify-blocked	pass
 clean	ingredients-present	pass
 clean	local-compat-decision	pass
 clean	msc-template	not-applicable
+clean	no-cmake-user-registry	not-applicable
 clean	no-queue-citations	pass
 clean	no-tag-trigger	not-applicable
 clean	registry-line-identity	not-applicable
@@ -49,6 +50,7 @@ tracked-version	cannot-verify-blocked	pass
 tracked-version	ingredients-present	pass
 tracked-version	local-compat-decision	pass
 tracked-version	msc-template	not-applicable
+tracked-version	no-cmake-user-registry	not-applicable
 tracked-version	no-queue-citations	pass
 tracked-version	no-tag-trigger	not-applicable
 tracked-version	registry-line-identity	not-applicable
@@ -71,6 +73,7 @@ tracked-work	cannot-verify-blocked	pass
 tracked-work	ingredients-present	pass
 tracked-work	local-compat-decision	pass
 tracked-work	msc-template	not-applicable
+tracked-work	no-cmake-user-registry	not-applicable
 tracked-work	no-queue-citations	pass
 tracked-work	no-tag-trigger	not-applicable
 tracked-work	registry-line-identity	not-applicable
