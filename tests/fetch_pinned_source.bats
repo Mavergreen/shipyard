@@ -76,6 +76,25 @@ teardown() { rm -rf "$WORK"; }
   [ "$output" = "https://codeload.github.com/acme/widget/tar.gz/$D" ]
 }
 
+@test "--url rejects a locator with query text or an ambiguous path segment" {
+  run sh "$HELPER" --url 'https://github.com/acme/widget?ref=elsewhere' "$D"
+  [ "$status" -eq 2 ]
+  run sh "$HELPER" --url 'https://github.com/../widget' "$D"
+  [ "$status" -eq 2 ]
+}
+
+@test "a reserved source marker in the archive cannot replace the previous tree" {
+  mkdir -p "$DEST"
+  printf old > "$DEST/marker"
+  printf upstream > "$WORK/stage/widget-$D/.mavergreen-source"
+  ( cd "$WORK/stage" && tar czf "$WORK/codeload/acme/widget/tar.gz/$D" "widget-$D" ) || return 1
+  SHA="$(shasum -a 256 < "$WORK/codeload/acme/widget/tar.gz/$D" | cut -c1-64)"
+  run sh "$HELPER" "$REPO" "$D" "$SHA" "$DEST"
+  [ "$status" -eq 1 ]
+  printf '%s\n' "$output" | grep -F 'reserved source marker'
+  [ "$(cat "$DEST/marker")" = old ]
+}
+
 @test "usage errors exit 2: not GitHub, not a commit, not a SHA-256, no DEST" {
   run sh "$HELPER" https://example.com/acme/widget.git "$D" "$SHA" "$DEST"; [ "$status" -eq 2 ]
   run sh "$HELPER" "$REPO" abc123 "$SHA" "$DEST"; [ "$status" -eq 2 ]

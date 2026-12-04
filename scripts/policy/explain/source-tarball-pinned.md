@@ -1,8 +1,14 @@
 # source-tarball-pinned
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the shared source tarball fetch boundary.
 
-Existing or intended home: `scripts/fetch_pinned_source.sh`. Tier: operation.
+The fetcher requires a GitHub repository, a full commit digest and a separate
+SHA-256 pin for the archive. It checks cached and downloaded bytes, extracts a
+fresh tree with the expected root, and writes the source marker before exposing
+the result. The local fixture covers URL lookup, mismatched archive bytes,
+fresh extraction from a cached archive and refusal of conflicting markers.
+The release-archive mode records the named release identity in its own marker
+format.
 
 ## Source context
 
@@ -76,5 +82,3 @@ Binding: Finding: pin-bot-token-separated/source-tarball-pinned: bot verifies ta
 > keeps the bot's commit from marking the branch as someone else's. Until the bot has run, the build fails
 > at the fetch, naming the pin. GitHub's generated archives have been byte-stable (the same SHA-256 from
 > 10.9's curl and a modern Mac's); if they ever change, the fetch fails rather than build other bytes.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

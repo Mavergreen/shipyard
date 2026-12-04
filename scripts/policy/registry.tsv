@@ -327,7 +327,7 @@ smoke-only-publishing	workflow	declared	-	typed	scoped	smoke-only-publishing.md	
 source-date-epoch-policy	operation	declared	-	typed	scoped	source-date-epoch-policy.md	planned	check	operation	legacy-home=scripts/source-date-epoch.sh	pending
 source-digest-pinned	operation	declared	-	typed	scoped	source-digest-pinned.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
 source-not-vendored	operation	declared	-	typed	scoped	source-not-vendored.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
-source-tarball-pinned	operation	declared	-	typed	scoped	source-tarball-pinned.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
+source-tarball-pinned	operation	github-commit-tarball	fetch-pinned-source.sh	typed	none	source-tarball-pinned.md	implemented	fetch-pinned-source	source-fetch	immutable-commit-and-verified-archive-digest	tests/fetch_pinned_source.bats
 source-verified	operation	declared	-	typed	scoped	source-verified.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
 stage-product-only	operation	declared	-	typed	scoped	stage-product-only.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
 standalone-exception	artifact	declared	-	typed	scoped	standalone-exception.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
