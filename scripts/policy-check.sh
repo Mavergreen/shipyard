@@ -126,8 +126,16 @@ elif [ -n "$DIST$RUNTIME" ];then
     fi
     : > "$w/runtime-results"
     if [ -n "$RUNTIME" ] && [ "$status" = 0 ];then
-      status=2
-      printf 'result\ttarget-suites\tblocked\tdist\truntime evidence verification is unavailable\tuse the separate shared runner verifier\n' > "$w/runtime-results"
+      sh "$SELF/policy/rules/runtime.sh" "$ROOT" "$DIST" "$RUNTIME" "$w/snapshot" "$w" || status=$?
+      if ! valid_measurement "$w/runtime-results" "$status";then
+        status=2
+        printf 'result\ttarget-suites\tblocked\tdist\truntime verification did not complete\tuse complete shared runner evidence\n' > "$w/runtime-results"
+      fi
+      if ! sh "$SELF/policy/artifact-inventory.sh" --root "$ROOT" --plan "$w/release-plan" --dist "$DIST" --expected "$w/inventory" --out "$w/after-runtime-inventory";then
+        status=2
+        printf 'result\tartifact-coherent\tblocked\tdist\tdistribution changed during runtime verification\trepeat with stable distribution inputs\n' > "$w/artifact-results"
+        : > "$w/runtime-results"
+      fi
     fi
     sh "$SELF/policy/snapshot.sh" --root "$ROOT" --out "$w/after-snapshot" || exit 2
     if ! cmp -s "$w/snapshot" "$w/after-snapshot" ||
@@ -173,6 +181,7 @@ else
     $1=="identity" && $2=="principal-id" {account_id=$3}
     $1=="identity" && $2=="credential-kind" {print "shipyard-check: account " account " (id " account_id "; credential type " $3 ")"}
     $1=="identity" && $2=="artifact-subject-count" {print "shipyard-check: measured " $3 " final distribution subjects"}
+    $1=="identity" && $2=="runtime-host" {print "shipyard-check: verified caller-trusted runner evidence for " $3}
     $1=="result" && $3 !~ /^(pass|not-applicable)$/ {
       print $2 ": " $3 " at " $4 ": " $5; print "  fix: " $6; print "  more: shipyard-check --explain " $2
     }
