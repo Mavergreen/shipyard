@@ -206,7 +206,7 @@ package-install-floor	artifact	declared	-	typed	scoped	package-install-floor.md	
 package-portable	operation	declared	-	typed	scoped	package-portable.md	planned	check	operation	legacy-home=scripts/mavericks_fetch.sh	pending
 package-tree-parity	operation	declared	-	typed	scoped	package-tree-parity.md	planned	check	operation	legacy-home=scripts/stage-shipyard-prefix.sh	pending
 packager-shared	checkout	declared	-	typed	scoped	packager-shared.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-patches-applied-once	operation	declared	-	typed	scoped	patches-applied-once.md	planned	check	operation	legacy-home=scripts/apply_patches.sh	pending
+patches-applied-once	operation	prepared-patch-sets	rules/sources.sh	typed	none	patches-applied-once.md	implemented	prepare	operation	ordered-patch-digests-and-receipt	tests/policy-prepared-sources-test.sh
 payload-modes	operation	declared	-	typed	scoped	payload-modes.md	planned	check	operation	legacy-home=scripts/stage-package-inputs.sh	pending
 pin-bot-token-separated	operation	declared	-	typed	scoped	pin-bot-token-separated.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
 pin-suffix-compared	checkout	declared	-	typed	scoped	pin-suffix-compared.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending

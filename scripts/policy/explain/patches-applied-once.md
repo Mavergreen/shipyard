@@ -1,6 +1,6 @@
 # patches-applied-once
 
-State: planned; no executable enforcement is claimed.
+State: implemented at preparation. The shared patch operation hashes the frozen patch set before applying it. The prepared-source checker independently compares the ordered receipt to the manifest.
 
 Contract: Apply PATCHDIR/*.patch in name order without fuzz, record their SHA-256 set in the source receipt, no-op for the same set, and refuse a source tree patched with a different set.
 

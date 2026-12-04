@@ -9,7 +9,7 @@ while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || exit 2
   case "$1" in --root) ROOT=$2 ;; --snapshot) SNAPSHOT=$2 ;; --prepared) PREPARED=$2 ;; --kind) : ;; *) exit 2 ;; esac; shift 2
 done
-case "$id" in source-inputs-verified|source-provenance-complete) ;; *) exit 2 ;; esac
+case "$id" in source-inputs-verified|source-provenance-complete|patches-applied-once) ;; *) exit 2 ;; esac
 w="$(mktemp -d "${TMPDIR:-/tmp}/source-rule.XXXXXX")"; finished=0
 trap 'rc=$?; rm -rf "$w"; if [ "$rc" = 0 ] && [ "$finished" != 1 ]; then exit 2; fi; exit "$rc"' EXIT
 status=pass; observed='prepared sources match complete verified operation evidence'; remedy=-
@@ -45,6 +45,24 @@ else
         status=fail; observed="unaccounted prepared input: $name"; remedy='declare and verify every prepared source'
       fi
     done
+  fi
+  if [ "$status" = pass ] && [ "$id" = patches-applied-once ]; then
+    checked=0
+    while IFS="$tab" read -r name expected; do
+      awk -F '\t' -v source="$name" '
+        $1=="patch" && $2==source {printf "%s  %08d.patch\n", $4, $5}
+      ' "$w/manifest" > "$w/expected-patches" || exit 2
+      [ -s "$w/expected-patches" ] || continue
+      checked=1
+      receipt=$PREPARED/$name/.mavergreen-patches
+      if [ ! -f "$receipt" ] || [ -L "$receipt" ] || ! cmp -s "$w/expected-patches" "$receipt"; then
+        status=fail; observed="patch receipt does not match the declared ordered set: $name"
+        remedy='prepare the current source and patch inputs again'; break
+      fi
+    done < "$w/sources"
+    if [ "$checked" = 0 ]; then
+      status=not-applicable; observed='no prepared source declares patches'
+    fi
   fi
   if [ "$status" = pass ] && [ "$id" = source-provenance-complete ]; then
     if ! sh "$SELF/../source-provenance.sh" --manifest "$w/manifest" --out "$w/derived"; then

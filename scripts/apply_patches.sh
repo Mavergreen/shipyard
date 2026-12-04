@@ -10,14 +10,25 @@ set -eu
 src="$(cd "$1" && pwd)" && dir="$(cd "$2" && pwd)" || { echo "apply_patches.sh: cannot read $1 or $2" >&2; exit 1; }
 
 [ -r "$dir" ] || { echo "apply_patches.sh: cannot read $dir" >&2; exit 1; }
-want="$(cd "$dir" && for p in *.patch; do [ -f "$p" ] && shasum -a 256 "$p"; done; true)" \
-  || { echo "apply_patches.sh: cannot read $dir" >&2; exit 1; }
+LC_ALL=C; export LC_ALL
+w=$(mktemp -d "${TMPDIR:-/tmp}/apply-patches.XXXXXX") || exit 1
+trap 'rm -rf "$w"' EXIT
+mkdir "$w/patches" || exit 1
+: > "$w/receipt"
+# spec: tests/apply_patches.bats -- freeze and hash the full set before mutating source.
+for p in "$dir"/*.patch; do
+  [ -f "$p" ] || continue
+  base=${p##*/}
+  cp "$p" "$w/patches/$base" && (cd "$w/patches" && shasum -a 256 -- "$base") >> "$w/receipt" ||
+    { echo "apply_patches.sh: cannot read and hash $p" >&2; exit 1; }
+done
+want=$(cat "$w/receipt") || exit 1
 if [ -f "$src/.mavergreen-patches" ]; then
   [ "$(cat "$src/.mavergreen-patches")" = "$want" ] && { echo "patches already applied to $src"; exit 0; }
   echo "apply_patches.sh: $src was patched with a different set than $dir holds; unpack it afresh" >&2
   exit 1
 fi
-for p in "$dir"/*.patch; do
+for p in "$w/patches"/*.patch; do
   [ -f "$p" ] || continue
   echo "applying ${p##*/}"
   (cd "$src" && patch -p1 -E -F 0 -N -t -s -V none < "$p") \

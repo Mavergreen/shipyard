@@ -14,7 +14,18 @@ run() {
   sh "$here/scripts/policy/format.sh" validate "$w/report"
 }
 run 0
-awk -F '\t' '$1=="result" {n++; if($3!="pass")bad=1} END {exit bad || n!=2}' "$w/report"
+awk -F '\t' '$1=="result" {n++; if($3!="pass")bad=1} END {exit bad || n!=3}' "$w/report"
+# spec: scripts/policy/rules/sources.sh -- a matching tree digest alone cannot prove the ordered patch receipt.
+cp "$w/prepared/.shipyard-sources.tsv" "$w/original-manifest"
+cp "$w/prepared/alpha/.mavergreen-patches" "$w/original-receipt"
+printf 'unexpected receipt\n' > "$w/prepared/alpha/.mavergreen-patches"
+changed=$(sh "$here/scripts/policy/tree-digest.sh" "$w/prepared/alpha") || exit 1
+awk -F '\t' -v digest="$changed" 'BEGIN{OFS="\t"} $1=="source" && $2=="alpha" {$5=digest} {print}' \
+  "$w/original-manifest" > "$w/prepared/.shipyard-sources.tsv"
+run 1
+awk -F '\t' '$1=="result" && $2=="patches-applied-once" && $3=="fail" {n++} END {exit n!=1}' "$w/report"
+cp "$w/original-manifest" "$w/prepared/.shipyard-sources.tsv"
+cp "$w/original-receipt" "$w/prepared/alpha/.mavergreen-patches"
 printf 'changed bytes\n' > "$w/prepared/alpha/value.txt"
 run 1
 cp "$w/prepared/.shipyard-sources.tsv" "$w/whole-manifest"
