@@ -46,6 +46,7 @@ while IFS="$tab" read -r id tier applicability runner subjects exception explana
     deferred=$((deferred+1)); continue
   fi
   [ "$tier" = "$TIER" ] || continue
+  [ "$TIER" != operation ] || [ "$operation" = prepare ] || continue
   if [ "$operation" = verify-results ];then
     [ -z "$evidence_runner" ] || exit 2
     evidence_runner=$runner;evidence_id=$id

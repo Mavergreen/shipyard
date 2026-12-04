@@ -142,31 +142,8 @@ jobs:
       - name: A first release needs a README a human has read
         env:
           REPO: ${{ github.repository }}
-          SHA: ${{ inputs.target-commitish || github.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          n="$(gh api "repos/$REPO/releases?per_page=1" --jq 'length' 2>/dev/null || echo FAILED)"
-          case "$n" in
-            0) : ;;   # never released -- the gate applies
-            FAILED)
-              echo "::error::could not read releases for $REPO -- refusing to publish without knowing whether this is its first release."
-              exit 1
-              ;;
-            *)
-              echo "$REPO has released before -- the first-release README gate does not apply"
-              exit 0
-              ;;
-          esac
-          url="https://raw.githubusercontent.com/$REPO/$SHA/README.md"
-          . .shipyard/scripts/mavericks_fetch.sh
-          if shipyard_curl "$url" first-release-readme.md; then
-            :
-          else
-            echo "::error::could not fetch $url ($shipyard_curl_why) -- refusing to publish a first release without seeing its README."
-            exit 1
-          fi
-          sh .shipyard/scripts/check-readme-reviewed.sh first-release-readme.md
+        run: sh .shipyard/scripts/publish-check-readme.sh "$REPO" .caller/README.md
 
       - name: Publish
         id: publish1

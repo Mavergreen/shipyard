@@ -1,8 +1,8 @@
 # first-readme-reviewed
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in lifecycle preflight and the shared publisher. The check requires complete release history and inspects the README at the proposed release commit when no earlier release exists. The marker records that review remains due.
 
-Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
+Runner: `scripts/policy/lifecycle-plan.sh`. Publish gate: `scripts/publish-check-readme.sh`. Tier: operation.
 
 ## Source context
 
