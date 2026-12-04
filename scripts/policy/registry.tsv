@@ -87,7 +87,7 @@ forced-build	workflow	same-tree-action	workflow/same-tree-force.sh	reuse-decisio
 github-topics	remote	source-declared-repository	remote.sh	typed	none	github-topics.md	implemented	check	remote	complete-source-and-fresh-Fleet-topics	tests/policy-remote-contract-test.sh
 go-trimpath	artifact	declared	rules/artifact.sh	typed	scoped	go-trimpath.md	implemented	check	artifact	source-planned-dist,macho-reader,go-build-info-reader	tests/policy-artifact-go-trimpath-test.sh
 graph-shared	remote	registered-family-repositories	rules/family-graph.sh	typed	none	graph-shared.md	implemented	observe-ingredient-graph	family-graph	validated-registry-and-source-declarations	tests/family-graph.bats
-helper-check-drift	runtime	declared	-	typed	scoped	helper-check-drift.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
+helper-check-drift	operation	installed-helper-drift	rules/installed-helper.sh	typed	none	helper-check-drift.md	implemented	mavergreen-check	installed-helper	target-volume-manifests-links-and-replacement-state	tests/policy-installed-helper-output-test.sh
 helper-list-fields	operation	installed-product-inventory	rules/installed-helper.sh	typed	none	helper-list-fields.md	implemented	mavergreen-list	installed-helper	target-volume-manifests-and-selection-state	tests/policy-installed-helper-output-test.sh
 helper-root-safe	runtime	declared	-	typed	scoped	helper-root-safe.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 helper-version-output	operation	stamped-installed-helper	rules/installed-helper.sh	typed	none	helper-version-output.md	implemented	mavergreen-version	installed-helper	stamped-base-payload-and-installed-helper	tests/policy-installed-helper-output-test.sh
@@ -143,7 +143,7 @@ line-discovery-by-consumer	workflow	declared	-	typed	scoped	line-discovery-by-co
 line-group	operation	declared	-	typed	scoped	line-group.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
 line-repo	operation	declared	-	typed	scoped	line-repo.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
 link-farm	runtime	declared	-	typed	scoped	link-farm.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
-link-ownership	runtime	declared	-	typed	scoped	link-ownership.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
+link-ownership	operation	installed-farm-link-ownership	rules/installed-helper.sh	typed	none	link-ownership.md	implemented	mavergreen-link	installed-helper	target-volume-link-targets-and-group-membership	tests/policy-installed-helper-output-test.sh
 linux-build	workflow	declared	-	typed	scoped	linux-build.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 linux-compiler-defaults	operation	linux-host-darwin-cross-configure	linux-compiler.cmake	typed	none	linux-compiler-defaults.md	implemented	configure-linux-compiler	cmake-configure	selected-architecture-sdk-and-pinned-toolchain	tests/linux-toolchain-test.sh
 linux-gate-first	workflow	declared	-	typed	scoped	linux-gate-first.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending

@@ -67,6 +67,72 @@ if [ -x /usr/libexec/PlistBuddy ];then
  MAVERGREEN_PLISTBUDDY=/usr/libexec/PlistBuddy sh "$helper" --root "$volume" list > "$w/native-list"
  cmp -s "$w/expected" "$w/native-list"
 fi
+observe check
+if observe link openssh > "$w/owner-out" 2> "$w/owner-error";then
+ echo 'FAIL: another group acquired an owned bare link'
+ exit 1
+fi
+grep -q 'bin/tool is owned by go126' "$w/owner-error"
+link_target bin/tool ../go126/bin/tool
+rm "$farm/bin/tool"
+printf 'unmanaged file\n' > "$farm/bin/tool"
+if observe select go go127 > "$w/collision-out" 2> "$w/collision-error";then
+ echo 'FAIL: select overwrote a regular file in the link farm'
+ exit 1
+fi
+grep -q 'bin/tool exists and is not a mavergreen link' "$w/collision-error"
+[ "$(cat "$farm/bin/tool")" = 'unmanaged file' ]
+[ "$(observe select go)" = go126 ]
+rm "$farm/bin/tool"
+ln -s ../go126/bin/hidden "$farm/bin/tool"
+if observe check > "$w/check-out" 2> "$w/check-error";then
+ echo 'FAIL: check accepted the wrong link target merely because the owner matched'
+ exit 1
+fi
+grep -q 'bin/tool' "$w/check-error"
+if observe link go126 > "$w/collision-out" 2> "$w/collision-error";then
+ echo 'FAIL: link overwrote a path whose target was never the declared export'
+ exit 1
+fi
+link_target bin/tool ../go126/bin/hidden
+rm "$farm/bin/tool"
+ln -s ../go126/bin/tool "$farm/bin/tool"
+mkdir -p "$farm/unowned/bin"
+printf 'unowned data\n' > "$farm/unowned/bin/tool"
+ln -s ../unowned/bin/tool "$farm/bin/unowned"
+ln -s ../absent/bin/tool "$farm/bin/dangling"
+rm "$farm/bin/tool-127"
+mf=$farm/openssh/mavergreen.plist
+cp "$mf" "$w/good-openssh"
+sed '/<key>product<\/key>/{N;s/<string>openssh<\/string>/<string>wrong<\/string>/;}' "$w/good-openssh" > "$mf"
+if observe check > "$w/check-out" 2> "$w/check-error";then
+ echo 'FAIL: check accepted manifest and link-farm drift'
+ exit 1
+fi
+for issue in 'openssh.*manifest names product' 'unowned.*has no manifest' 'dangling link bin/dangling' 'missing links.*bin/tool-127';do
+ grep -q "$issue" "$w/check-error" || { cat "$w/check-error";exit 1; }
+done
+[ ! -s "$w/check-out" ]
+cp "$w/good-openssh" "$mf"
+rm -f "$farm/bin/unowned" "$farm/bin/dangling"
+observe link go127
+observe check
+if [ -x /usr/libexec/PlistBuddy ];then
+ /usr/libexec/PlistBuddy -c 'Add :replaces:/usr/bin/tool string bin/tool' "$mf"
+ mkdir -p "$volume/System/Library/CoreServices" "$volume/usr/bin"
+ printf '<plist version="1.0"><dict><key>ProductVersion</key><string>10.9.5</string></dict></plist>\n' > "$volume/System/Library/CoreServices/SystemVersion.plist"
+ printf 'original system tool\n' > "$volume/usr/bin/tool"
+ MAVERGREEN_PLISTBUDDY=/usr/libexec/PlistBuddy sh "$helper" --root "$volume" system-replace openssh
+ rm "$volume/usr/bin/tool"
+ printf 'system tool was edited\n' > "$volume/usr/bin/tool"
+ if MAVERGREEN_PLISTBUDDY=/usr/libexec/PlistBuddy sh "$scripts/policy/rules/installed-helper.sh" mavergreen-check --root "$volume" > "$w/drift-out" 2> "$w/drift-error";then
+  echo 'FAIL: check accepted a replacement path that no longer belongs to the helper'
+  exit 1
+ fi
+ grep -q '/usr/bin/tool' "$w/drift-error"
+ [ ! -s "$w/drift-out" ]
+ [ "$(cat "$volume/usr/bin/tool")" = 'system tool was edited' ]
+fi
 observe select go go127
 [ "$(observe select go)" = go127 ]
 link_target bin/tool ../go127/bin/tool
