@@ -244,7 +244,7 @@ registry-member	checkout	declared	-	typed	scoped	registry-member.md	planned	chec
 registry-name-safe	checkout	declared	rules/product-registry.sh	typed	none	registry-name-safe.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
 registry-no-new-cross	checkout	declared	-	typed	scoped	registry-no-new-cross.md	planned	check	checkout	legacy-home=scripts/product-name.sh	pending
 registry-unique	checkout	declared	rules/product-registry.sh	typed	none	registry-unique.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
-release-assets-complete	workflow	declared	-	typed	scoped	release-assets-complete.md	planned	check	workflow	legacy-home=.github/workflows/publish-release.yml	pending
+release-assets-complete	workflow	shared-publisher	workflow/publisher-retry.sh	scenario	none	release-assets-complete.md	implemented	check	workflow	source-bound-artifact-and-required-asset-preparation	tests/policy-publisher-assets-test.sh
 release-concurrency	checkout	release-workflow-source	rules/workflow.sh	path	none	release-concurrency.md	implemented	check	checkout	native-workflow-reader-and-expression-engine	tests/policy-release-concurrency-test.sh
 release-model-declared	workflow	declared	-	typed	scoped	release-model-declared.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 release-run-lock	remote	release-dispatch	release-run-guard.sh	typed	none	release-run-lock.md	implemented	check	cut-release	complete-exact-release-run-queue	tests/cut-release.bats

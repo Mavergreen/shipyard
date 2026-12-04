@@ -10,7 +10,7 @@ if [ "${1-}" = --contract ];then
  [ $# -ge 2 ] || exit 2
  rule=$2;shift 2
 fi
-case "$rule" in publish-retry-cleanup|release-token-scoped-tag|version-rechecked);;*)exit 2;;esac
+case "$rule" in publish-retry-cleanup|release-token-scoped-tag|version-rechecked|release-assets-complete);;*)exit 2;;esac
 [ "$#" = 4 ] && [ "$1" = --workflow ] && [ "$3" = --out ] || exit 2
 workflow=$2;out=$4
 [ -f "$workflow" ] && [ ! -L "$workflow" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
@@ -29,7 +29,7 @@ if ! sh "$SELF/model.sh" read "$w/workflow" --out "$w/model" > "$w/output" 2> "$
  result blocked workflow "unsupported or incomplete publisher model: $(cat "$w/error")" 'restore supported complete workflow YAML'
 else
  status=0
- awk -v check="$rule" -v expectations="$w/expectations" -f "$SELF/publisher-retry-cases.awk" -f "$SELF/publisher-version-cases.awk" "$w/model" > "$w/contexts" 2> "$w/error" || status=$?
+ awk -v check="$rule" -v expectations="$w/expectations" -f "$SELF/publisher-retry-cases.awk" -f "$SELF/publisher-version-cases.awk" -f "$SELF/publisher-assets-cases.awk" "$w/model" > "$w/contexts" 2> "$w/error" || status=$?
  case "$status" in
   0)
    if [ "$rule" = release-token-scoped-tag ];then
@@ -49,6 +49,7 @@ else
       case "$verdict:$rule" in
        pass:*)remedy=-;;
        *:version-rechecked)remedy='require the target-bound publishing version check before every release attempt';;
+       *:release-assets-complete)remedy='route every release attempt through complete asset and notes preparation';;
        *)remedy='restore retry and final cleanup eligibility';;
       esac
       result "$verdict" "$scenario" "$why" "$remedy"
@@ -65,6 +66,8 @@ else
     result fail workflow "$(cat "$w/error")" 'bind each publishing action to its caller GitHub token'
    elif [ "$rule" = version-rechecked ];then
     result fail workflow "$(cat "$w/error")" 'require the target-bound publishing version check before every release attempt'
+   elif [ "$rule" = release-assets-complete ];then
+    result fail workflow "$(cat "$w/error")" 'route every release attempt through complete asset and notes preparation'
    else
     result fail workflow "$(cat "$w/error")" 'use three identical publication attempts with exact-tag cleanup'
    fi ;;

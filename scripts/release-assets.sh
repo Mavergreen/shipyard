@@ -20,26 +20,49 @@ if [ "${1:-}" = --notes-only ]; then notes_only=1; shift; fi
 dir="${1:?release-assets: directory required}"
 notes="${2:-RELEASE_NOTES.md}"
 
+refuse() { printf 'release-assets: %s\n' "$*" >&2;exit 1; }
+# spec: .github/workflows/publish-release.yml -- the notes path is local.
+#       The upload path and checksum also have to survive GitHub's filename
+#       normalization and the action's comma-separated globs.
+safe_name() {
+  case "$1" in
+    ''|.|..|*'/'*|*'\'*|*'*'*|*'?'*|*'['*|*']'*|*'{'*|*'}'*|*'('*|*')'*|[[:space:]]*|*[[:space:]]) return 1 ;;
+  esac
+  printf '%s\n' "$1" | LC_ALL=C awk 'NR!=1 || /[\001-\037\177]/ {bad=1} END {exit bad}'
+}
+safe_name "$notes" && [ "$notes" != SHA256SUMS ] || refuse "unsafe notes filename: $notes"
+[ ! -L "$dir" ] && [ ! -L "$dir/$notes" ] || refuse 'the artifact directory and notes must be regular sources'
+
 [ -d "$dir" ] || { echo "release-assets: no such directory: $dir" >&2; exit 1; }
 [ -f "$dir/$notes" ] || { echo "release-assets: $notes missing from $dir -- the release would have an empty body" >&2; exit 1; }
 [ -s "$dir/$notes" ] || { echo "release-assets: $notes is empty -- the release would have an empty body" >&2; exit 1; }
-grep -qF "$STAND_IN_NOTES_HEADING" "$dir/$notes" \
-  && { echo "release-assets: $notes carries stand-in-feeds.sh's stand-in heading -- this dist was never really released" >&2; exit 1; }
+if grep -qF "$STAND_IN_NOTES_HEADING" "$dir/$notes";then
+  refuse "$notes carries stand-in-feeds.sh's stand-in heading -- this dist was never really released"
+else
+  [ "$?" = 1 ] || refuse "cannot verify $notes"
+fi
 
-found=0
-for f in "$dir"/*; do
-  [ -f "$f" ] || continue
+files=
+for f in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
+  [ -e "$f" ] || [ -L "$f" ] || continue
   b="${f##*/}"
+  [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || refuse "unsupported artifact entry: $b"
   case "$b" in
     "$notes"|SHA256SUMS) continue ;;
-    appcast*.xml) echo "release-assets: $b is a retired feed name -- a product's feed is <short name>.xml (sign_and_appcast.sh --product), the file its updater polls" >&2; exit 1 ;;
+    appcast*.xml) refuse "$b is a retired feed name -- a product's feed is <short name>.xml (sign_and_appcast.sh --product), the file its updater polls" ;;
   esac
-  [ "$notes_only" -eq 0 ] \
-    || { echo "release-assets: --notes-only, but $dir holds $b -- a notes-only release attaches nothing" >&2; exit 1; }
-  grep -qF "edSignature=\"$STAND_IN_SIGNATURE\"" "$f" \
-    && { echo "release-assets: $b carries stand-in-feeds.sh's unsigned signature -- this dist was never really signed" >&2; exit 1; }
-  printf '%s\n' "$f"
-  found=1
+  [ "$notes_only" -eq 0 ] || refuse "--notes-only, but $dir holds $b -- a notes-only release attaches nothing"
+  case "$b" in
+    *[!A-Za-z0-9._-]*|.*|*.) refuse "asset filename cannot be preserved by GitHub: $b" ;;
+  esac
+  if grep -qF "edSignature=\"$STAND_IN_SIGNATURE\"" "$f"; then
+    refuse "$b carries stand-in-feeds.sh's unsigned signature -- this dist was never really signed"
+  else
+    [ "$?" = 1 ] || refuse "cannot verify $b"
+  fi
+  files="${files:+$files
+}$f"
 done
 [ "$notes_only" -eq 1 ] && exit 0
-[ "$found" -eq 1 ] || { echo "release-assets: no assets in $dir (only $notes) -- nothing to publish" >&2; exit 1; }
+[ -n "$files" ] || refuse "no assets in $dir (only $notes) -- nothing to publish"
+printf '%s\n' "$files"
