@@ -40,6 +40,7 @@ clean	retired-lines-dir	pass
 clean	rule-explanation-fixtures	not-applicable
 clean	scaffold-drift	not-applicable
 clean	shell-helper-names	not-applicable
+clean	subshell-status-read	not-applicable
 clean	user-presets-private	not-applicable
 clean	vendored-tree-immutable	not-applicable
 clean	version-output-ignored	pass
@@ -64,6 +65,7 @@ tracked-version	retired-lines-dir	pass
 tracked-version	rule-explanation-fixtures	not-applicable
 tracked-version	scaffold-drift	not-applicable
 tracked-version	shell-helper-names	not-applicable
+tracked-version	subshell-status-read	not-applicable
 tracked-version	user-presets-private	not-applicable
 tracked-version	vendored-tree-immutable	not-applicable
 tracked-version	version-output-ignored	pass
@@ -88,6 +90,7 @@ tracked-work	retired-lines-dir	pass
 tracked-work	rule-explanation-fixtures	not-applicable
 tracked-work	scaffold-drift	not-applicable
 tracked-work	shell-helper-names	not-applicable
+tracked-work	subshell-status-read	not-applicable
 tracked-work	user-presets-private	not-applicable
 tracked-work	vendored-tree-immutable	not-applicable
 tracked-work	version-output-ignored	pass
