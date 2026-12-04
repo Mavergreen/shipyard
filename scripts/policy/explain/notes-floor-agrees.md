@@ -1,6 +1,6 @@
 # notes-floor-agrees
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through final artifact conformance for an asserted install floor in release notes. The checker measures the owning package archive instead of trusting an appcast setting. When a plain Clang or Go package and its cross companion ship together, the shared notes describe the plain package.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 

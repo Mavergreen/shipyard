@@ -399,6 +399,18 @@ for f in "$dist"/*; do
       [ -n "$render" ] \
         || abort "gen_appcast.sh --render-notes produced no output for $b"
       printf 'notes-render %s %s\n' "$b" "$(printf '%s\n' "$render" | shasum -a 256 | cut -d' ' -f1)"
+      # spec: tests/artifact-conformance-test.sh -- observe the final footer, preserving malformed assertions as invalid evidence.
+      notes_floor=$(LC_ALL=C awk '
+        {sub(/\r$/, "")}
+        /^---[ \t]*$/ {footer=1;claims=0;floor="";next}
+        footer && /^Requires Mac OS X / {
+          claims++; floor=$0
+          sub(/^Requires Mac OS X /, "", floor); sub(/ or later[.]$/, "", floor)
+          if($0 !~ /^Requires Mac OS X [0-9]+[.][0-9]+([.][0-9]+)? or later[.]$/) floor="invalid"
+        }
+        END {if(claims>1)print "invalid";else if(claims==1)print floor}
+      ' "$f") || abort "cannot read the note footer in $b"
+      [ -z "$notes_floor" ] || printf 'notes-floor %s %s\n' "$b" "$notes_floor"
       ;;
     build-info*)
       # spec: SKILL.md "Artifact conformance", "Record what a variant was built FROM" -- one fact

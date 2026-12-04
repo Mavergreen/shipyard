@@ -658,6 +658,24 @@ AF="$here/../scripts/artifact-facts.sh"
 #       today, which is exactly why the assertion is cheap and why a future change that breaks
 #       the coupling should be loud: a 10.9 user reading the update dialog must not be told a
 #       different story than the Release page.
+# spec: scripts/check-artifact-conformance.sh -- the displayed install floor comes from the owning package, never the appcast.
+NOTE_FLOOR='expected 1.0.0-mavericks.1
+notes-floor RELEASE_NOTES.md 10.9.5
+pkg p.pkg 1.0.0-mavericks.1 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
+ok "notes floor follows the actual package" "$NOTE_FLOOR"
+no "an incorrect notes floor cannot be excused by a conforming package" "notes-floor" "$(printf '%s\n' "$NOTE_FLOOR" | sed 's/^notes-floor RELEASE_NOTES.md 10.9.5$/notes-floor RELEASE_NOTES.md 10.9/')"
+no "a notes floor cannot be vouched for without a release package" "notes-floor" 'expected 1.0.0-mavericks.1
+notes-floor RELEASE_NOTES.md 10.9.5'
+no "a mirror cannot vouch for the notes floor" "notes-floor" "$MIRROR
+notes-floor RELEASE_NOTES.md 10.11"
+ok "shared notes describe the flagship while the cross archive keeps its own floor" "$CROSS
+pkg golang-1.26.8-native-mavericks.7.pkg 1.26.8-mavericks.7 10.9.5 dev.mavergreen.golang.go126
+asset golang-1.26.8-native-mavericks.7.pkg 10
+notes-floor RELEASE_NOTES.md 10.9.5"
+no "cross archive alone cannot vouch for a lower floor" "notes-floor" "$CROSS
+notes-floor RELEASE_NOTES.md 10.9.5"
+
 ok "notes: agreement passes" 'expected 9.9p2-mavericks.6
 notes-render RELEASE_NOTES.md aaaa1111
 appcast-notes appcast.xml aaaa1111'
@@ -711,6 +729,12 @@ NOTES
 sh "$GA" "Test Channel" "9.9p2-mavericks.6" "https://example.com/x.pkg" "10.9.5" \
   "$_nr/dist/RELEASE_NOTES.md" 'sparkle:edSignature="x" length="10"' > "$_nr/dist/appcast.xml"
 _facts="$(sh "$AF" "$_nr/dist" 9.9p2-mavericks.6 "$_nr")"
+# spec: scripts/artifact-facts.sh -- emitted facts retain the exact floor of the generated footer.
+mkdir "$_nr/dist-floor"
+sed 's/^Requires 10\.9\.5 or later\.$/Requires Mac OS X 10.9.5 or later./' "$_nr/dist/RELEASE_NOTES.md" > "$_nr/dist-floor/RELEASE_NOTES.md"
+_floor_facts="$(sh "$AF" "$_nr/dist-floor" 9.9p2-mavericks.6 "$_nr")"
+printf '%s\n' "$_floor_facts" | grep -qxF 'notes-floor RELEASE_NOTES.md 10.9.5' ||
+  { echo 'FAIL: the notes footer did not become an exact floor fact';exit 1; }
 _render_digest="$(printf '%s\n' "$_facts" | sed -n 's/^notes-render [^ ]* \(..*\)$/\1/p')"
 _appcast_digest="$(printf '%s\n' "$_facts" | sed -n 's/^appcast-notes [^ ]* \(..*\)$/\1/p')"
 [ -n "$_render_digest" ] \
