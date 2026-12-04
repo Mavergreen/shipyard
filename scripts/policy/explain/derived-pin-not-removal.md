@@ -1,6 +1,6 @@
 # derived-pin-not-removal
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native notes renderer through the ingredient renderer. It discloses a pin that became computed only when another literal pin moved.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 

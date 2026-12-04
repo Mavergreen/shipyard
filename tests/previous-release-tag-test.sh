@@ -91,4 +91,10 @@ out="$(sh "$S" 9.9p3-mavericks.2)"
 #           carries on and reports PASS regardless. `|| exit 1` checks the status explicitly instead
 #           of relying on errexit to see it.
 
+# spec: scripts/previous-release-tag.sh -- a failed tag read is distinct from an empty baseline.
+mkdir -p "$work/not-a-repository"
+out="$(GIT_DIR="$work/not-a-repository" sh "$S" 2>"$work/error")" && rc=0 || rc=$?
+[ "$rc" -eq 2 ] && [ -z "$out" ] && grep -q 'cannot read release tags' "$work/error" \
+  || { echo "FAIL unavailable tag history: expected an explicit failure, got: $rc:$out"; exit 1; }
+
 echo "PASS: previous-release-tag"

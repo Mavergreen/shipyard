@@ -35,14 +35,20 @@ else
 fi
 
 best_tag=""; best_key=""
-for t in $(git tag --list "$pattern"); do
-  [ "$t" = "$exclude" ] && continue
+tags="$(git tag --list "$pattern")" || {
+  echo 'previous-release-tag: cannot read release tags' >&2
+  exit 2
+}
+while IFS= read -r t; do
+  [ -n "$t" ] && [ "$t" != "$exclude" ] || continue
   # spec: tests/previous-release-tag-test.sh "v-collision" -- a leading "v" is stripped ONLY under
   #       --tag-glob; stripping it unconditionally would let a stray v-prefixed tag collide with the
   #       real -mavericks.N tag it sits beside.
   if [ "$tag_glob" = yes ]; then k="$(comparison_key "${t#v}")"; else k="$(comparison_key "$t")"; fi
   numeric "$k" || continue
   if [ -z "$best_key" ] || [ "$(ver_cmp "$k" "$best_key")" = 1 ]; then best_key="$k"; best_tag="$t"; fi
-done
+done <<EOF
+$tags
+EOF
 
 [ -z "$best_tag" ] || printf '%s\n' "$best_tag"
