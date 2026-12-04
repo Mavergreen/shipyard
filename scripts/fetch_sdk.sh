@@ -47,41 +47,63 @@ CACHE="${MAVERICKS_SDK_CACHE:-$HOME/Library/Caches/mavericks-sdk}"
 URL="${MAVERICKS_SDK_URL:-$1}"
 SHA="${MAVERICKS_SDK_SHA256:-$2}"
 SDK="$CACHE/$4"
-_fl_mode() { ls -ld "$1" | cut -c1-10; }
+_fl_mode() {
+  listing="$(LC_ALL=C ls -ld "$1")" || return 2
+  printf '%.10s\n' "$listing"
+}
 _fl_list() {
-  ( cd "$1" && _fl_mode . && LC_ALL=C ls -lRA . ) | awk '/^\./ { print; next } /^total / || NF == 0 { next }
+  listing="$(cd "$1" && _fl_mode . && LC_ALL=C ls -lRA .)" || return 2
+  printf '%s\n' "$listing" | awk '/^\./ { print; next } /^total / || NF == 0 { next }
     { m = substr($1, 1, 10); sub(/^[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ +[^ ]+ /, ""); print m, $0 }'
 }
 _fl_same() {
   if [ -d "$1" ] && [ -d "$2" ]; then
-    [ "$(_fl_list "$1")" = "$(_fl_list "$2")" ] && diff -r "$1" "$2" >/dev/null 2>&1
+    left="$(_fl_list "$1")" && right="$(_fl_list "$2")" || return 2
+    [ "$left" = "$right" ] || return 1
+    diff -r "$1" "$2" >/dev/null 2>&1
   elif [ -f "$1" ] && [ -f "$2" ]; then
-    [ "$(_fl_mode "$1")" = "$(_fl_mode "$2")" ] && cmp -s "$1" "$2"
+    left="$(_fl_mode "$1")" && right="$(_fl_mode "$2")" || return 2
+    [ "$left" = "$right" ] || return 1
+    cmp -s "$1" "$2"
   else
     return 1
   fi
 }
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- Apple's
 #       framework links replace copies only where the copy is byte-identical, mode included, to its target.
-restore_framework_links() {
-  find "$1" -type d -name '*.framework' | LC_ALL=C sort -r | while IFS= read -r fw; do
+restore_framework_links() (
+  listing="$(find "$1" -type d -name '*.framework' -print)" || return 1
+  [ -n "$listing" ] || return 0
+  ordered="$(printf '%s\n' "$listing" | LC_ALL=C sort -r)" || return 1
+  while IFS= read -r fw; do
     v="$fw/Versions"
     if [ -d "$v/Current" ] && [ ! -L "$v/Current" ] && [ ! -L "$v" ]; then
       match=; n=0
       for x in "$v"/*; do
         [ "${x##*/}" != Current ] && [ -d "$x" ] && [ ! -L "$x" ] || continue
-        if _fl_same "$v/Current" "$x"; then match="${x##*/}"; n=$((n + 1)); fi
+        if _fl_same "$v/Current" "$x"; then
+          match="${x##*/}"; n=$((n + 1))
+        else
+          [ "$?" -eq 1 ] || return 1
+        fi
       done
       if [ "$n" -eq 1 ]; then rm -rf "$v/Current" && ln -s "$match" "$v/Current" || exit 1; fi
     fi
     [ -d "$v/Current" ] || continue
     for e in "$fw"/* "$fw"/.[!.]* "$fw"/..?*; do
       [ -e "$e" ] && [ ! -L "$e" ] && [ "${e##*/}" != Versions ] || continue
-      _fl_same "$e" "$v/Current/${e##*/}" || continue
+      if _fl_same "$e" "$v/Current/${e##*/}"; then
+        :
+      else
+        [ "$?" -eq 1 ] || return 1
+        continue
+      fi
       rm -rf "$e" && ln -s "Versions/Current/${e##*/}" "$e" || exit 1
     done
-  done
-}
+  done <<EOF
+$ordered
+EOF
+)
 if [ ! -d "$SDK" ]; then
   # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the SDK is
   #       published as shipped, stubs and all, on every host: never converted to .tbd.
