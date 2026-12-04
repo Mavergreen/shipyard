@@ -28,4 +28,4 @@ if [ -n "$paths" ];then
 fi
 # platform: awk -v interprets backslashes; ENVIRON preserves the caller-provided bytes.
 SHIPYARD_QUERY_EVENT=$event SHIPYARD_QUERY_REF=$ref SHIPYARD_QUERY_BASE=$base_ref SHIPYARD_QUERY_DEFAULT=$default_ref \
- awk -v model="$w/model" -v paths_sha="$paths_sha" -f "$SELF/applicable.awk" "$w/model" "$w/paths"
+ awk -v model="$w/model" -v paths_sha="$paths_sha" -f "$SELF/filter-pattern.awk" -f "$SELF/applicable.awk" "$w/model" "$w/paths"

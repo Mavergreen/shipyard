@@ -1,6 +1,6 @@
 # shared-pin-classification
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native ingredient selector. It binds push paths and the exact reusable call inputs, using the same glob language as trigger checks. Release notes and the runtime repackage decision share the own-upstream selector grammar.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 

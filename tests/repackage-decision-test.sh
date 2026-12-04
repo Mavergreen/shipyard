@@ -48,5 +48,15 @@ if out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='pins.env:SWIFT_VERSION' sh "$S"
 fi
 printf '%s\n' "$out" | grep -qi 'BEFORE' || { echo "FAIL should name BEFORE: $out"; exit 1; }
 
+# spec: scripts/repackage-decision.sh -- an unreadable BEFORE commit is different from a missing key in a readable tree.
+if out="$(CHANGED=pins.env OWN_UPSTREAM_PATHS=pins.env:SWIFT_VERSION BEFORE=missing-history sh "$S" 2>&1)"; then
+  echo "FAIL unreadable BEFORE produced a decision: $out";exit 1
+fi
+printf '%s\n' "$out" | grep -q 'could not read BEFORE'
+if out="$(CHANGED=pins.env OWN_UPSTREAM_PATHS='pins.env:SWIFT_VERSION pins.env:LLVM_SHA' BEFORE="$BASE2" sh "$S" 2>&1)"; then
+  echo "FAIL ambiguous selectors produced a decision: $out";exit 1
+fi
+printf '%s\n' "$out" | grep -q 'conflicting own-upstream selectors'
+
 cd /
 echo "PASS: repackage-decision"

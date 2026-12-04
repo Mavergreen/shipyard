@@ -184,4 +184,25 @@ out="$(sh "$S" | tr '\n' ' ')"
 [ "$out" = "components/golang/version components/longboat/keep " ] \
   || { echo "FAIL: the last matching pattern decides, as in GitHub's paths filter (block form): a positive pattern after a '!' one re-includes its files, and the '!' still excludes the rest: got '$out'"; exit 1; }
 
+# spec: scripts/ingredient-pins.sh -- read the actual push filter and reusable job inputs; shell path globs are not GitHub globs.
+cat > .github/workflows/repackage-on-ingredient-bump.yml <<'YML'
+on: {push: {branches: [main], paths: ['components/*', 'versions.sh']}}
+jobs:
+  repackage:
+    uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1
+    with:
+      own-upstream-paths: UPSTREAM_VERSION
+  decoy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: owner/action@v1
+        with:
+          paths: [other.txt]
+          own-upstream-paths: versions.sh
+YML
+out="$(sh "$S")"
+[ "$out" = versions.sh ] || { echo "FAIL exact push paths: nested or unrelated inputs leaked: $out";exit 1; }
+out="$(sh "$S" --own-upstream)"
+[ "$out" = UPSTREAM_VERSION ] || { echo "FAIL exact reusable inputs: unrelated own-upstream-paths leaked: $out";exit 1; }
+
 echo "PASS: ingredient-pins"

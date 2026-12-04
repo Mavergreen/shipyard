@@ -25,7 +25,8 @@ done
 
 mkdir -p "$w/pw/.github/workflows"
 printf '%s\n' '# Build ingredients' '' '## Declared state' '' '- upstream: UPSTREAM_VERSION' > "$w/pw/INGREDIENTS.md"
-printf '%s\n' 'jobs:' '  r:' '    with:' '      paths: ["tools.env"]' '      own-upstream-paths: tools.env:X' \
+printf '%s\n' 'on:' '  push:' '    paths: ["tools.env"]' 'jobs:' '  r:' \
+  '    uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1' '    with:' '      own-upstream-paths: tools.env:X' \
   > "$w/pw/.github/workflows/repackage-on-ingredient-bump.yml"
 git init -q "$w/pw"; git -C "$w/pw" add -A >/dev/null 2>&1 || true
 echo 1 > "$w/pw/tools.env"; git -C "$w/pw" add tools.env
@@ -33,7 +34,8 @@ sh "$P" --root "$w/pw" --pins > "$w/out"
 grep -qxF ':(literal)tools.env' "$w/out" || { echo "FAIL: --pins must list each ingredient-pins.sh path, :KEY stripped"; cat "$w/out"; exit 1; }
 
 grep -qxF ':(exclude,literal)tools.env' "$w/out" && { echo "FAIL: a path:KEY pin file stays own code until its diff is read"; cat "$w/out"; exit 1; }
-printf '%s\n' 'jobs:' '  r:' '    with:' '      paths: ["tools.env", "vendor.env"]' '      own-upstream-paths: tools.env:X' \
+printf '%s\n' 'on:' '  push:' '    paths: ["tools.env", "vendor.env"]' 'jobs:' '  r:' \
+  '    uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1' '    with:' '      own-upstream-paths: tools.env:X' \
   > "$w/pw/.github/workflows/repackage-on-ingredient-bump.yml"
 printf '%s\n' '# Build ingredients' '' '## Declared state' '' '- upstream: UPSTREAM_VERSION' '' \
   '## Conformance deviations' '' '- pin:scripts/*.pin: Renovate bumps them' > "$w/pw/INGREDIENTS.md"

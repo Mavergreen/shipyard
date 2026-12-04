@@ -305,7 +305,7 @@ settled-backstop	remote	adopted-ingredient-status	rules/ingredients-settled.sh	t
 settled-required	remote	source-opted-in-ingredient-status	remote.sh	typed	none	settled-required.md	implemented	check	remote	complete-source-and-effective-main-check-metadata	tests/policy-remote-contract-test.sh
 shared-fix-ownership	decision	declared	-	typed	scoped	shared-fix-ownership.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 shared-helper-only	checkout	declared	-	typed	scoped	shared-helper-only.md	planned	check	checkout	legacy-home=scripts/templates/msc.sh	pending
-shared-pin-classification	operation	declared	-	typed	scoped	shared-pin-classification.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
+shared-pin-classification	operation	repackage-caller-ingredient-selection	rules/ingredient-pins.sh	typed	none	shared-pin-classification.md	implemented	classify-ingredient-pins	ingredient-pins	complete-workflow-and-literal-own-upstream-selectors	tests/ingredient-pins-test.sh
 shared-port	operation	declared	-	typed	scoped	shared-port.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
 shared-publisher-only	workflow	declared	-	typed	scoped	shared-publisher-only.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 shell-helper-names	checkout	tracked-authored-shell	rules/authored-source.sh	path	none	shell-helper-names.md	implemented	check	checkout	shared-native-shell-lexer	tests/policy-shell-helper-names-test.sh
