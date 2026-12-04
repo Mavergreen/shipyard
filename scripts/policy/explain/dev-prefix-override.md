@@ -1,8 +1,12 @@
 # dev-prefix-override
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the launcher's search order and the shared consumer template.
 
-Existing or intended home: `scripts/shipyard-launcher.sh`. Tier: operation.
+The launcher appends the installed prefix after caller entries. A successful
+probe selects the scripts beside the chosen modules. An explicit
+SHIPYARD_SCRIPTS directory is honored without a probe. The installed fixture
+covers the development override, explicit CI input, launcher fallback and a
+failed configure that printed a plausible prefix.
 
 ## Source context
 
@@ -43,5 +47,3 @@ Binding: Use exported SHIPYARD_SCRIPTS after install action; otherwise use byte-
 >   `CMAKE_PREFIX_PATH` dev override moves the scripts together with the modules. The gate requires your copy to match the
 >   template **byte for byte**: eleven hand-kept copies had already drifted into three variants. Change
 >   it in shipyard, not in your repo.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

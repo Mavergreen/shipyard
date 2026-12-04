@@ -71,7 +71,7 @@ declared-state	operation	declared-release-state	rules/release-state.sh	typed	non
 derived-pin-not-removal	operation	release-ingredient-renderer	rules/release-notes.sh	typed	none	derived-pin-not-removal.md	implemented	render-notes	release-notes	literal-and-computed-ingredient-history	tests/ingredient-notes-test.sh
 derived-pins	operation	declared	-	typed	scoped	derived-pins.md	planned	check	operation	legacy-home=scripts/check-ingredient-pins.sh	pending
 derived-upstream	checkout	declared	-	typed	scoped	derived-upstream.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
-dev-prefix-override	operation	declared	-	typed	scoped	dev-prefix-override.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
+dev-prefix-override	operation	shipyard-module-and-script-discovery	dev-prefix.sh	typed	none	dev-prefix-override.md	implemented	resolve-shipyard-scripts	configure-discovery	completed-configure-or-explicit-installed-scripts	tests/msc-template-test.sh
 deviation-reason	decision	declared	-	typed	scoped	deviation-reason.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 display-register	decision	declared	-	typed	scoped	display-register.md	planned	check	decision	legacy-home=scripts/render-manifest.sh	pending
 download-retries	operation	shared-curl-download	download.sh	typed	none	download-retries.md	implemented	download	network-download	completed-transfer-and-bounded-retry	tests/mavericks_fetch.bats

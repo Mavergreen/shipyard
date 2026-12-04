@@ -53,6 +53,19 @@ got="$(env -i PATH="$w/pbin:/usr/bin:/bin" TMPDIR="${TMPDIR:-/tmp}" sh -c ". '$T
 want="$fx/shipyard/share/cmake/MavericksShipyard/scripts"
 [ "$got" = "$want|$want" ] || { echo "FAIL: probe gave '$got', want '$want|$want'"; exit 1; }
 
+# spec: scripts/templates/msc.sh -- a plausible path from a failed configure is not complete discovery.
+mkdir -p "$w/failed-probe/bin" "$w/failed-probe/site/scripts"
+cat > "$w/failed-probe/bin/shipyard-cmake" <<EOF
+#!/bin/sh
+printf '%s\n' '-- SHIPYARD_DIR=$w/failed-probe/site'
+exit 1
+EOF
+chmod +x "$w/failed-probe/bin/shipyard-cmake"
+if msg="$(env -i PATH="$w/failed-probe/bin:/usr/bin:/bin" TMPDIR="${TMPDIR:-/tmp}" sh -c ". '$T'" 2>&1)"; then
+  echo "FAIL: the failed probe path must not select a Shipyard installation"; exit 1
+fi
+printf '%s\n' "$msg" | grep -q 'cannot locate shipyard'
+
 # spec: 2026-10-09 C5 "Developer override" -- a bare dev prefix moves the scripts with the modules.
 "$real" --install "$w/sb" --prefix "$w/dev" > "$w/install-dev.log" 2>&1 \
   || { echo "FAIL: could not install the dev copy:"; sed 's/^/    | /' "$w/install-dev.log"; exit 1; }
