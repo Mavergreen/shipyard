@@ -48,6 +48,10 @@ for template in updatecheck.plist.in agent-load.in;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/updater/$template")" = -rw-r--r-- ] || fail "installed updater template data mode: $template"
  cmp -s "$root/updater/$template" "$prefix/share/cmake/MavericksShipyard/updater/$template" || fail "installed updater template bytes: $template"
 done
+# spec: tests/policy-fleet-bridge-test.sh tests/policy-fleet-boundary-test.sh tests/policy-git-repository-test.sh -- installed remote audit uses this selected installation and its full native data/runtime closure.
+for suite in policy-fleet-bridge policy-fleet-boundary policy-git-repository;do
+ SHIPYARD_TEST_SCRIPTS="$prefix/share/cmake/MavericksShipyard/scripts" sh "$root/tests/$suite-test.sh" > "$w/installed-$suite-output" 2> "$w/installed-$suite-error" || { cat "$w/installed-$suite-error" "$w/installed-$suite-output";fail "installed remote dependency closure: $suite"; }
+done
 "$prefix/bin/shipyard-check" --list > "$w/list" || fail 'installed policy cannot list coverage without a source alias'
 grep -q 'version-untracked.*implemented' "$w/list" || fail 'implemented rule not shipped'
 policy_fixture "$w/product"

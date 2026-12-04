@@ -83,6 +83,14 @@ cmp -s "$w/desired" "$w/current-desired" || { echo 'FAIL: current export did not
 rc=0;sh "$S" export --root "$r" --repo Mavergreen/demo --revision "$revision" > "$w/wrong" || rc=$?
 [ "$rc" = 2 ] && [ ! -s "$w/wrong" ] || { echo 'FAIL: wrong source revision exported';exit 1; }
 
+# spec: scripts/policy/remote-export.sh -- repository configuration cannot be exported from a subtree that omits root workflows.
+mkdir "$r/component"
+printf 'component\n' > "$r/component/INGREDIENTS.md"
+git -C "$r" add component/INGREDIENTS.md
+rc=0
+sh "$S" export --root "$r/component" --repo Mavergreen/demo --revision "$rev" > "$w/partial-root" 2> "$w/partial-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/partial-root" ] || { echo "FAIL: partial checkout exported repository configuration (exit $rc)";exit 1; }
+
 # spec: scripts/policy/workflow/applicable.sh -- the remote reader query consumes workflow bytes as data and shares trigger semantics.
 printf 'on:\n  push:\n    branches-ignore: [main]\njobs: {}\n' | sh "$S" workflow-applicable --event push --ref refs/heads/main --default-ref refs/heads/main > "$w/applicable"
 awk -F '\t' '$1=="applicable" && $2=="no" {ok=1} END{exit !ok}' "$w/applicable"

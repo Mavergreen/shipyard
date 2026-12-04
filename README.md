@@ -402,8 +402,12 @@ The checkout command needs POSIX shell, Git (or a verified snapshot export),
 standard host tools and SHA-256, with no credentials or build. `--kind product`
 checks a product even when its marker files are missing; `--kind non-product`
 explicitly classifies another repository. Unknown classification blocks. Artifact,
-runtime and remote checks remain separate pending tiers requiring built inputs,
-target evidence and Fleet's authenticated observations respectively.
+runtime checks remain pending tiers requiring built inputs and target evidence.
+`shipyard-check --repo-state [--repo OWNER/REPO] --root ROOT` delegates a read-only
+configuration audit to an external host `mavergreen-fleet`. It reports the observed
+account and source-bound settings; missing or incomplete evidence blocks. Omit
+`--repo` only when origin is one literal GitHub URL. This command applies no
+repairs and does not prove runtime credentials or complete convention adoption.
 Declared vendored trees are excluded from authored-source privacy and patch rules
 only after their tracked pin and observed files match `TREE_SHA256` using the
 `shipyard-tree/v1` profile (`TREE_FORMAT=shipyard-tree/v1` records that profile).

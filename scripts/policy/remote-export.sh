@@ -5,6 +5,11 @@ set -eu
 [ $# = 7 ] && [ "$2" = --root ] && [ "$4" = --repo ] && [ "$6" = --revision ] || exit 2
 version=$1;root=$3;repo=$5;revision=$7
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+# spec: tests/policy-remote-test.sh -- every consumer exports the whole repository context; a subtree cannot omit workflow capabilities.
+root=$(CDPATH='' cd "$root" && pwd -P) || exit 2
+repository_root=$(sh "$SELF/git-read.sh" "$root" rev-parse --show-toplevel) || exit 2
+repository_root=$(CDPATH='' cd "$repository_root" && pwd -P) || exit 2
+[ "$root" = "$repository_root" ] || { echo 'policy-remote: configuration requires the complete Git repository root' >&2;exit 2; }
 printf '%s\n' "$repo" | awk '/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/ {ok=1} END{exit !ok}' || exit 2
 actual=$(sh "$SELF/git-read.sh" "$root" rev-parse --verify HEAD) || exit 2
 [ "$revision" != HEAD ] || revision=$actual
