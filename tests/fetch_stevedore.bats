@@ -121,3 +121,28 @@ linux_release() {
   output="$(sh "$FETCH" 2>/dev/null)"
   [ "$output" = "$WORK/chosen/$PIN/stevedore" ]
 }
+
+@test "a cache directory in place of the executable fails without copying into it" {
+  linux_release "$PIN"
+  export STEVEDORE_HOST=Linux
+  bad="$WORK/xdg/mavergreen-pkgs/stevedore/$PIN/stevedore"
+  mkdir -p "$bad"
+  run sh "$FETCH"
+  [ "$status" -eq 1 ]
+  [ -z "$(ls -A "$bad")" ]
+}
+
+@test "a cached symlink is refused, even if it reports the pinned version" {
+  export STEVEDORE_HOST=Linux
+  cache="$WORK/xdg/mavergreen-pkgs/stevedore/$PIN"
+  fake_stevedore "$WORK/product-tool" "$PIN"
+  mkdir -p "$cache"
+  ln -s "$WORK/product-tool" "$cache/stevedore"
+  run sh "$FETCH"
+  [ "$status" -eq 1 ]
+  printf '%s\n' "$output" | grep -F "expected a regular executable cache path: $cache/stevedore"
+  [ -L "$cache/stevedore" ]
+  STEVEDORE="$cache/stevedore" run sh "$FETCH"
+  [ "$status" -eq 0 ]
+  [ "$output" = "$cache/stevedore" ]
+}

@@ -341,7 +341,7 @@ standalone-text	artifact	declared	-	typed	scoped	standalone-text.md	planned	chec
 state-idempotent	operation	declared	-	typed	scoped	state-idempotent.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
 state-marker-format	operation	declared	-	typed	scoped	state-marker-format.md	planned	check	operation	legacy-home=scripts/release-state.sh	pending
 state-not-version	operation	release-state-decision	rules/release-needed.sh	typed	none	state-not-version.md	implemented	decide-release-state	release-needed	complete-release-records;versioned-state-digests	tests/release-needed-test.sh
-stevedore-cache-isolation	operation	declared	-	typed	scoped	stevedore-cache-isolation.md	planned	check	operation	legacy-home=scripts/fetch_stevedore.sh	pending
+stevedore-cache-isolation	operation	pinned-stevedore-cache	stevedore-cache.sh	typed	none	stevedore-cache-isolation.md	implemented	fetch-stevedore	packager-fetch	pin-and-isolated-cache-or-explicit-versioned-override	tests/fetch_stevedore.bats
 stuck-renovate-diagnosed	remote	declared	-	typed	scoped	stuck-renovate-diagnosed.md	planned	check	remote	legacy-home=fleet:attention	pending
 subshell-status-read	checkout	declared	rules/shell.sh	source-path	scoped	subshell-status-read.md	implemented	check	checkout	authored-snapshot,structured-workflow-model	tests/policy-shell-contracts-test.sh
 system-replace-target	runtime	declared	-	typed	scoped	system-replace-target.md	planned	check	runtime	legacy-home=scripts/package-system-replace.sh	pending

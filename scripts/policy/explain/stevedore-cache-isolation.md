@@ -1,10 +1,12 @@
 # stevedore-cache-isolation
 
-State: planned; no executable enforcement is claimed.
+State: implemented in the pinned packager fetch.
 
-Contract: Root caches under its passwd-entry home rather than inherited HOME, unless STEVEDORE_CACHE is set. Pinned STEVEDORE may replace downloading; STEVEDORE_RELEASES/CACHE are isolated from product release/cache variables.
-
-Intended home: `scripts/fetch_stevedore.sh`.
+Stevedore uses its own release root and cache. Root's default cache uses root's
+home, and an explicit cache path is honored. Cache entries must be regular
+executables. An explicit binary override is checked against the same pin. The
+fixture exercises both host cache layouts and the boundary between product and
+packager release settings.
 
 ## Source context
 
@@ -30,5 +32,3 @@ Binding: Portable stevedore seams use staged tree/args/shared epoch; builds expo
 > network on first use, cached, unless `STEVEDORE` names a binary of the pinned version;
 > `STEVEDORE_RELEASES` and `STEVEDORE_CACHE` replace its source and cache, and the product's
 > `MAVERGREEN_RELEASES` and `MAVERGREEN_PKG_CACHE` never reach it.
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
