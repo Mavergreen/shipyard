@@ -1,8 +1,24 @@
 # comment-wire-golden
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for a reviewed wire producer and committed golden fixture.
 
-Existing or intended home: `scripts/check-comments.sh`. Tier: decision.
+Runner: `scripts/policy/comment-golden.sh`. Tier: decision.
+
+Select the shell producer, the committed bytes its consumer expects and the
+specific diagnostic that preserves why the format matters. A repository
+test can call the command to compare actual stdout against the fixture.
+
+```sh
+sh scripts/policy/comment-golden.sh --root . --producer scripts/render-feed.sh \
+  --golden tests/fixtures/feed.xml --failure 'FAIL: older updaters require the fixture feed format' \
+  --out /tmp/feed-golden -- fixture-input
+```
+
+The complete report binds the commit, producer, invocation and exact observed
+bytes. It publishes only after the producer succeeds and matches the fixture.
+Review covers the choice of producer, the expected bytes and the comment edit.
+
+Evidence: `tests/policy-comment-golden-test.sh`.
 
 ## Source context
 
@@ -17,4 +33,4 @@ Binding: Finding:  comment-wire-golden: replace wire/compat warning with golden 
 > - *A wire-format or compatibility warning* ("this must stay in sync with…", "a stale value here reads as
 >   valid") → write the golden test that pins the format, then delete the comment.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` to discover this decision contract.

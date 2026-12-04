@@ -50,7 +50,7 @@ comment-exceptions	decision	opt-in	rules/comment-contract.sh	comment	repo-wide	c
 comment-mutation-proof	decision	reviewed-mutation	comment-mutation.sh	source-line	none	comment-mutation-proof.md	implemented	observe	comment-review	committed-source-and-shell-suite	tests/policy-comment-mutation-test.sh
 comment-reason	decision	opt-in	rules/comment-contract.sh	comment	repo-wide	comment-reason.md	implemented	lint	comment-review	tracked-comment-reasons	tests/check-comments-test.sh
 comment-why-retained	decision	declared	-	typed	scoped	comment-why-retained.md	planned	check	decision	legacy-home=scripts/check-comments.sh	pending
-comment-wire-golden	decision	declared	-	typed	scoped	comment-wire-golden.md	planned	check	decision	legacy-home=scripts/check-comments.sh	pending
+comment-wire-golden	decision	reviewed-output	comment-golden.sh	golden-fixture	none	comment-wire-golden.md	implemented	observe	comment-review	committed-producer-and-golden-fixture	tests/policy-comment-golden-test.sh
 comments-minimal	decision	declared	-	typed	scoped	comments-minimal.md	planned	check	decision	legacy-home=scripts/check-comments.sh	pending
 comparison-monotonic	runtime	declared	-	typed	scoped	comparison-monotonic.md	planned	check	runtime	legacy-home=updater/main.m.in	pending
 comparison-shared	operation	declared	-	typed	scoped	comparison-shared.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
