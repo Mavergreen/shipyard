@@ -72,6 +72,7 @@ shipyard_lock_take "$DEST.lock" "${SHIPYARD_LOCK_WAIT:-900}" || {
 locked=1
 stamp="$ID $VERSION $SHA"
 if [ -d "$DEST" ] && [ "$(cat "$DEST.stamp" 2>/dev/null || :)" = "$stamp" ]; then
+  sh "$SELF/validate-package-inputs.sh" "$DEST" || exit $?
   echo "$ID $VERSION already extracted: $DEST" >&2
   printf '%s\n' "$DEST"; exit 0
 fi
