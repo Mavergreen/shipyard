@@ -72,5 +72,23 @@ cp "$w/workflow" "$r/.github/workflows/ci.yml"
 git -C "$r" add .;git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm capabilities
 rev=$(git -C "$r" rev-parse HEAD)
 sh "$here/scripts/policy/remote.sh" export --root "$r" --repo Mavergreen/demo --revision "$rev" > "$w/export"
-awk -F '\t' '$1=="desired" {n++;r[$4]=$5} $1=="end" {complete=($2==NR-2)} END{exit !(n==7 && complete && r["github-secret-eligibility"]=="organization" && r["github-app-access"]=="mavergreen-pins-bot" && r["github-package-access"]=="mavericks-vm-images:write")}' "$w/export"
+if ! awk -F '\t' -v revision="$rev" '
+ BEGIN {
+  expected["github-secret-eligibility"]="organization"
+  expected["github-app-access"]="mavergreen-pins-bot"
+  expected["github-package-access"]="mavericks-vm-images:write"
+ }
+ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")bad=1;next}
+ end {bad=1;next}
+ $1=="desired" && ($2 in expected || $4 in expected) {
+  if(NF!=7 || $2!=$4 || $3!="Mavergreen/demo" || $5!=expected[$4] ||
+     $6!="repository" || $7!=revision || seen[$4]++)bad=1
+ }
+ $1=="end" {if(NF!=2 || $2!=NR-2)bad=1;end=1}
+ END {for(name in expected)if(seen[name]!=1)bad=1;exit bad || !end}
+' "$w/export";then
+ cat "$w/export"
+ echo 'FAIL: exported workflow credential requirements do not match their source scopes'
+ exit 1
+fi
 printf 'PASS: policy-workflow-capabilities\n'
