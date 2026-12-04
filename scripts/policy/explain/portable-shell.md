@@ -1,8 +1,13 @@
 # portable-shell
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the family shell portability gate.
 
-Existing or intended home: `scripts/check-shell-portability.sh`. Tier: operation.
+The shared lint checks tracked shell sources and Mavericks guest workflow steps
+for the declared unavailable constructs. An invocation in a subdirectory still
+checks the whole checkout, while explicit paths are inspected individually.
+Incomplete source enumeration or a file name the inventory cannot represent
+blocks the measurement. The fixture exercises the native syntax table,
+scope-specific exceptions, a malformed check inventory and files with spaces.
 
 ## Source context
 
@@ -57,5 +62,3 @@ Binding: Finding:  helper-root-safe/portable-shell: POSIX 10.9-safe commands tak
 Binding: Finding:  portable-shell/subshell-status-read: check10 rejects unsupported 10.9 shell constructs and unread subshell statuses in tracked scripts and guest run/prepare.
 
 > | **10.** No shell construct the 10.9 base system lacks, and no `( … )` subshell whose status nothing reads, in tracked scripts and in the guest steps' `run:`/`prepare:` text (`check-shell-portability.sh`; see "A subshell's failure must be read") | These are invisible to CI by construction: they work on the runner and fail on the platform every repo here targets, so the machine that would catch them is the one machine CI never uses. shipyard shipped two (`sort -V`, a bare `mktemp -d`) and reached all seven repos through `@v1` before anyone noticed — one of them turning release notes silently empty rather than erroring |
-
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.

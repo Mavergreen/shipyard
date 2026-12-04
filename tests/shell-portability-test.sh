@@ -22,6 +22,29 @@ if out="$(cd "$work/v" && sh "$S" 2>&1)"; then echo "FAIL sort -V should fail"; 
 printf '%s\n' "$out" | grep -q 'a.sh:2' || { echo "FAIL should name file:line: $out"; exit 1; }
 printf '%s\n' "$out" | grep -qi 'ver_cmp' || { echo "FAIL should say what to use instead: $out"; exit 1; }
 
+mkdir "$work/v/nested"
+if out="$(cd "$work/v/nested" && sh "$S" 2>&1)"; then
+  echo "FAIL a nested invocation must still check the whole checkout"; exit 1
+fi
+printf '%s\n' "$out" | grep -q 'a.sh:2'
+cp "$work/v/a.sh" "$work/space name.sh"
+if out="$(sh "$S" "$work/space name.sh" 2>&1)"; then
+  echo "FAIL an explicitly named script with a space must be checked"; exit 1
+fi
+printf '%s\n' "$out" | grep -q 'space name.sh:2'
+mkdir "$work/git-shim"
+cat > "$work/git-shim/git" <<'SH'
+#!/bin/sh
+case "$*" in *ls-files*) exit 1 ;; esac
+exec "$REAL_GIT" "$@"
+SH
+chmod +x "$work/git-shim/git"
+real_git="$(command -v git)"
+if out="$(cd "$work/ok" && PATH="$work/git-shim:$PATH" REAL_GIT="$real_git" sh "$S" 2>&1)"; then
+  echo "FAIL an unreadable tracked inventory must not pass"; exit 1
+fi
+printf '%s\n' "$out" | grep -q 'cannot enumerate tracked scripts'
+
 mkrepo "$work/v2"
 printf '#!/bin/sh\nprintf x | sort --version-sort\n' > "$work/v2/a.sh"  # portability-ok: a lint fixture must contain the violation it tests for
 (cd "$work/v2" && git add -A) >/dev/null 2>&1 || exit 1

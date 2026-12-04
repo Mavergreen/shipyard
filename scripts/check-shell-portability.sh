@@ -553,14 +553,14 @@ END { flushitem() }
 AWK
 
 units() {
-  for f in "$@"; do
+  while IFS= read -r f; do
     [ -f "$f" ] || continue
     [ "$(basename "$f")" = "$(basename "$0")" ] && continue
     case "$f" in
-      *.yml|*.yaml) awk -v f="$f" -f "$tmpd/guest.awk" "$f" ;;
-      *) awk -v f="$f" 'BEGIN { print "@@unit\t" f } { print NR "\t" $0 }' "$f" ;;
+      *.yml|*.yaml) LC_ALL=C awk -v f="$f" -f "$tmpd/guest.awk" < "$f" || return 2 ;;
+      *) LC_ALL=C awk -v f="$f" 'BEGIN { print "@@unit\t" f } { print NR "\t" $0 }' < "$f" || return 2 ;;
     esac
-  done
+  done < "$tmpd/files"
 }
 
 scan_text() {
@@ -661,10 +661,26 @@ if [ "$(cut -f2 "$tmpd/sample")" != 1 ]; then
 fi
 
 if [ "$#" -gt 0 ]; then
-  files="$*"
-elif git rev-parse --git-dir >/dev/null 2>&1; then
-  files="$(git ls-files '*.sh' '*.bats' '.github/workflows/*.yml' '.github/workflows/*.yaml' 2>/dev/null || true)"
-  files="$(printf '%s\n' "$files" | sh "$SELF/lib/vendored.sh" .)" || {
+  nl='
+'
+  for file do
+    case "$file" in *"$nl"*|*"$TAB"*|*\\*)
+      echo "check-shell-portability: cannot represent a named file path" >&2; exit 2 ;;
+    esac
+    [ -f "$file" ] && [ -r "$file" ] ||
+      { echo "check-shell-portability: cannot read $file" >&2; exit 2; }
+  done
+  printf '%s\n' "$@" > "$tmpd/files"
+elif root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
+  tmpd="$(CDPATH='' cd "$tmpd" && pwd -P)"
+  CDPATH= cd -- "$root"
+  git -c core.quotePath=false ls-files '*.sh' '*.bats' '.github/workflows/*.yml' '.github/workflows/*.yaml' > "$tmpd/tracked" ||
+    { echo "check-shell-portability: cannot enumerate tracked scripts in $root" >&2; exit 2; }
+  if LC_ALL=C grep -q '^"' "$tmpd/tracked"; then
+    echo 'check-shell-portability: cannot inspect a quoted tracked script path' >&2
+    exit 2
+  fi
+  sh "$SELF/lib/vendored.sh" . < "$tmpd/tracked" > "$tmpd/files" || {
     echo "check-shell-portability: cannot tell which tracked files are vendored -- refusing to skip any" >&2
     exit 1
   }
@@ -680,11 +696,11 @@ fi
 #       `# shellcheck disable=... # <reason>` lines -- mainly for the lint's OWN test fixtures, which
 #       must contain violations to be worth anything. sed preserves the line count, so grep -n still
 #       reports the real line number.
-# shellcheck disable=SC2086  # $files is a deliberate word-split list of paths
-units $files | awk -v mode=neg -f "$tmpd/subshell.awk" > "$tmpd/negok"
+units > "$tmpd/units" || { echo 'check-shell-portability: cannot read the selected shell units' >&2; exit 2; }
+LC_ALL=C awk -v mode=neg -f "$tmpd/subshell.awk" "$tmpd/units" > "$tmpd/negok"
 while IFS="$TAB" read -r pat sample what instead; do
   [ -n "$pat" ] || continue
-  for f in $files; do
+  while IFS= read -r f; do
     [ -f "$f" ] || continue
     [ "$(basename "$f")" = "$(basename "$0")" ] && continue
     case "$f" in
@@ -700,7 +716,7 @@ while IFS="$TAB" read -r pat sample what instead; do
     done
     echo "    fix: $instead" >&2
     status=1
-  done
+  done < "$tmpd/files"
 done < "$rulesfile"
 
 # spec: scripts/conventions-grandfathered -- the repo is $GITHUB_REPOSITORY's name, else the last
@@ -716,8 +732,7 @@ grandfathered() {
     && grep -qxF "unchecked-subshell $REPO_NAME $1" "$SELF/conventions-grandfathered"
 }
 
-# shellcheck disable=SC2086  # $files is a deliberate word-split list of paths
-units $files | awk -f "$tmpd/subshell.awk" > "$tmpd/subshells"
+LC_ALL=C awk -f "$tmpd/subshell.awk" "$tmpd/units" > "$tmpd/subshells"
 found=0
 while IFS="$TAB" read -r f l k reason; do
   if [ "$l" = parse ]; then
