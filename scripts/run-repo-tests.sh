@@ -36,13 +36,43 @@ own_death() {
 }
 
 tap_skips() { grep -Eq '^[[:space:]]*((not[[:space:]]+)?ok([[:space:]]|$).*#[[:space:]]*[sS][kK][iI][pP]|1[.][.]0([[:space:]]|$))' "$1"; }
+# spec: tests/test-evidence-bats-test.sh -- an exit status without every planned TAP case is incomplete Bats execution.
+inspect_bats() {
+  LC_ALL=C awk '
+    /^1[.][.][0-9]+[[:space:]]*$/ {
+      if (plans++)bad=1
+      count=substr($0,4)+0
+      next
+    }
+    /^(ok|not ok)([[:space:]]|$)/ {
+      index_value=($1=="ok" ? $2 : $3)
+      if (index_value!~/^[1-9][0-9]*$/ || index_value+0!=++seen)bad=1
+      if ($1=="not")failed=1
+      next
+    }
+    /^Bail out!/ {bad=1}
+    END {
+      if (bad || plans!=1 || count<1 || count!=seen) print "incomplete"
+      else print (failed ? "fail" : "pass")
+    }
+  ' "$1"
+}
 case "${1-}" in
  --plan)shift;exec /bin/sh "$SELF/policy/run-test-plan.sh" --root "$PWD" --plan "$@";;
+ --inspect-bats)
+  [ $# = 2 ] && [ -f "$2" ] && [ -r "$2" ] || exit 2
+  inspect_bats "$2" || exit 2
+  exit 0;;
  --classify)
   [ $# = 4 ] && [ -f "$4" ] || exit 2
   case "$3" in ''|*[!0-9]*)exit 2;;esac
   [ "$3" -le 255 ] || exit 2
   if [ "$3" != 0 ];then printf 'fail\n';exit 0;fi
+  case "$2" in
+   *.bats)
+    bats_result=$(inspect_bats "$4") || exit 2
+    if [ "$bats_result" != pass ];then printf 'fail\n';exit 0;fi;;
+  esac
   tap_status=0;tap_skips "$4" || tap_status=$?
   case "$tap_status" in 0)printf 'fail\n';exit 0;;1);;*)exit 2;;esac
   shell_death=$(own_death "$2" "$4") || exit 2
