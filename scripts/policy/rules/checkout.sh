@@ -80,15 +80,17 @@ case "$id" in
   if awk -F '\t' '$1=="subject" && $2=="VERSION" && $7=="tracked" {found=1} END {exit !found}' "$SNAPSHOT"; then
     result fail VERSION 'tracked build product' 'remove VERSION from the index and ignore /VERSION'
   else result pass VERSION 'no tracked version build product' '-'; fi ;;
- working-files-private)
+ working-files-private|no-queue-citations)
   if ! sh "$SELF/source-scope.sh" "$ROOT" "$SNAPSHOT" --out "$w/authored-snapshot"; then
     result blocked . 'authored-source ownership is unavailable' 'restore matching tracked vendored tree pins and supported ownership evidence; keep existing gates'
   else
+  if [ "$id" = working-files-private ]; then
   for dir in .superpowers .idea; do
     if [ ! -f "$ROOT/.gitignore" ] || ! grep -qxE "/?\\$dir/?" "$ROOT/.gitignore"; then
       result fail .gitignore "$dir is not explicitly ignored" "add $dir/ to .gitignore"
     fi
   done
+  fi
   awk -F '\t' '
     $1=="subject" && $7=="tracked" {
       p=$2; base=p; sub(/^.*\//,"",base)
@@ -104,8 +106,14 @@ case "$id" in
   while IFS="$tab" read -r category encoded; do
     case "$encoded" in *%*) p="$(printf '%s' "$encoded" | sh "$SELF/format.sh" decode)" ;; *) p=$encoded ;; esac
     case "$category" in
-      private) result fail "$p" 'private work is tracked' 'remove this working file from the index' ;;
-      queue) result fail "$p" 'tracked work queue' 'move work items into the ignored working queue' ;;
+      private)
+        if [ "$id" = working-files-private ]; then
+          result fail "$p" 'private work is tracked' 'remove this working file from the index'
+        fi ;;
+      queue)
+        if [ "$id" = working-files-private ]; then
+          result fail "$p" 'tracked work queue' 'move work items into the ignored working queue'
+        fi ;;
       link-citation) result fail "$p" 'tracked link references an inaccessible queue entry' 'write the underlying reason in the tracked file' ;;
       source)
         [ -f "$ROOT/$p" ] && [ ! -L "$ROOT/$p" ] || exit 2
@@ -123,7 +131,7 @@ case "$id" in
   while IFS= read -r file; do
     p=${file#./}; rc=0
     LC_ALL=C awk '
-      held && /^[[:space:]]*#[0-9]/ {found=1}
+      held && /^[[:space:]]*((#|\/\/|[*]|--|;)[[:space:]]*)?#[0-9]/ {found=1}
       /(BACKLOG|QUEUE)([.]md)? ?#[0-9]/ {found=1}
       {held=/(BACKLOG|QUEUE)([.]md)?[[:space:]]*$/}
       END {exit !found}' "$ROOT/$p" || rc=$?
@@ -132,7 +140,22 @@ case "$id" in
       1) ;; *) exit 2 ;;
     esac
   done < "$w/possible-citations"
-  [ -s "$w/results" ] || result pass . 'working files are private' '-'
+  if [ "$id" = no-queue-citations ]; then
+    mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$SNAPSHOT")
+    set -- --root "$ROOT" --out "$w/current"
+    case "$mode" in
+      git) ;;
+      export) set -- "$@" --export-manifest "$SNAPSHOT" ;;
+      *) exit 2 ;;
+    esac
+    if ! sh "$SELF/snapshot.sh" "$@" || ! cmp -s "$SNAPSHOT" "$w/current"; then
+      : > "$w/results"
+      result blocked . 'source changed during queue citation inspection' 'check a fresh complete source snapshot'
+    fi
+    [ -s "$w/results" ] || result pass . 'no inaccessible queue citations in tracked authored source' '-'
+  else
+    [ -s "$w/results" ] || result pass . 'working files are private' '-'
+  fi
   fi
   ;;
  *) result blocked . 'unknown checkout rule' 'repair the trusted rule registry' ;;
