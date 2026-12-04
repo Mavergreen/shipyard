@@ -416,3 +416,33 @@ EOF2
   [ "$status" -eq 1 ]
   [[ "$output" == *"WAITING Mavergreen/porthole to take clang22 22.1.0-mavericks.4 (it carries recaulk 20261025.1)"* ]] || false
 }
+
+@test "a draft cannot start the clock for a published ingredient" {
+  recaulk_bump
+  fx recaulk/releases/tags/20261025.1 '{"tag_name":"20261025.1","draft":true,"prerelease":false,"published_at":"2026-10-24T12:00:00Z"}'
+  settled $((RECAULK_PUB + 30 * DAY))
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"release is a draft"* ]] || false
+  [[ "$output" != *RELEASED-ANYWAY* ]] || false
+}
+
+@test "the clock requires the exact bumped release tag" {
+  recaulk_bump
+  fx recaulk/releases/tags/20261025.1 '{"tag_name":"20261024.1","draft":false,"prerelease":false,"published_at":"2026-10-24T12:00:00Z"}'
+  settled $((RECAULK_PUB + 30 * DAY))
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"unexpected release tag"* ]] || false
+  [[ "$output" != *RELEASED-ANYWAY* ]] || false
+}
+
+@test "the status decision and backstop are registered" {
+  sh "$BATS_TEST_DIRNAME/../scripts/policy-check.sh" --list |
+    awk -F '\t' '$1~/^(ingredient-settled|settled-backstop)$/ && $2=="implemented" {n++} END{exit n!=2}'
+}
+
+@test "label names with internal spaces do not bypass the gate" {
+  recaulk_bump
+  settled $((RECAULK_PUB + 3600)) --labels "automerge,sec urity"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *WAITING* ]] || false
+}

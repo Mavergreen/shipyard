@@ -36,6 +36,13 @@ if not any("actions/install@" in str(s.get("uses", "")) for s in steps): fail("s
 pr = [s for s in steps if s.get("if") == "inputs.mode == 'pr'"]
 sw = [s for s in steps if s.get("if") == "inputs.mode == 'sweep'"]
 if len(pr) != 1 or len(sw) != 1: fail("need one pr step and one sweep step")
+if pr[0].get("env", {}).get("LABELS_JSON") != "${{ toJSON(github.event.pull_request.labels.*.name) }}":
+    fail("PR labels must cross the GitHub boundary as exact JSON names")
+for step in pr + sw:
+    if 'select(.=="urgent" or .=="security")' not in step["run"]:
+        fail("status bypass must use exact label names in both modes")
+if 'type=="array" and length < 200' not in sw[0]["run"]:
+    fail("the sweep must refuse an inventory clipped at its limit")
 if "headRefOid" not in sw[0]["run"] or "baseRefOid" not in sw[0]["run"] or "labels" not in sw[0]["run"]:
     fail("sweep must read each PR's own head, base and labels")
 if "renovate/" not in sw[0]["run"]: fail("sweep must select renovate/* branches")
