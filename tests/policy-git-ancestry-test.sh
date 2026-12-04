@@ -15,7 +15,7 @@ d=$(git -C "$r" rev-parse HEAD)
 reader=$here/scripts/policy/git-read.sh
 query() {
  want=$1;shift;rc=0
- sh "$reader" "$r" ancestor "$@" > "$w/out" 2> "$w/error" || rc=$?
+ sh "$reader" "$r" "${verb:-ancestor}" "$@" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$want" ] && [ ! -s "$w/out" ] || { echo "FAIL: ancestor returned $rc, want $want";cat "$w/out" "$w/error";exit 1; }
 }
 query 0 "$a" "$b"
@@ -28,6 +28,16 @@ query 2 "$a" "$b" extra
 # spec: scripts/policy/git-read.sh -- Actual unguarded replacement proves a false ancestry answer is possible.
 tree=$(git -C "$r" rev-parse HEAD^{tree})
 c=$(printf 'orphan\n' | commit commit-tree "$tree")
+# spec: scripts/lifecycle-preflight.sh -- a main update may fast-forward while introducing a new merge commit.
+side=$(printf 'side\n' | commit commit-tree "$tree" -p "$a")
+merged=$(printf 'merged\n' | commit commit-tree "$tree" -p "$b" -p "$side")
+query 0 "$a" "$merged"
+verb=linear-ancestor
+query 0 "$a" "$b"
+query 3 "$a" "$merged"
+query 0 "$merged" "$merged"
+query 1 "$b" "$a"
+unset verb
 git -C "$r" replace "$c" "$b"
 git -C "$r" merge-base --is-ancestor "$a" "$c" || { echo 'FAIL: replacement control did not forge ancestry';exit 1; }
 query 1 "$a" "$c"

@@ -28,18 +28,19 @@ version_log_args() {
  shift
  [ $# = 0 ] || [ "$1" = -- ]
 }
-ancestry=0;github_repository=0
+ancestry=0;linear_range=;github_repository=0
 case "$command" in
  github-repository)
   [ $# = 0 ] || exit 2
   github_repository=1;command=config
   set -- --local --no-includes --get-all remote.origin.url;;
- ancestor)
+ ancestor|linear-ancestor)
   [ $# = 2 ] || exit 2
   for revision in "$@";do
    case "${#revision}" in 40|64);;*)exit 2;;esac
    case "$revision" in *[!0-9a-f]*)exit 2;;esac
   done
+  [ "$command" != linear-ancestor ] || linear_range=$1..$2
   ancestry=1;command=merge-base;set -- --is-ancestor "$@"
   GIT_NO_REPLACE_OBJECTS=1;GIT_GRAFT_FILE=/dev/null
   export GIT_NO_REPLACE_OBJECTS GIT_GRAFT_FILE;;
@@ -94,10 +95,24 @@ case "$command" in check-ignore|log);;*)set -- --literal-pathspecs "$@";;esac
 if [ "$ancestry" = 1 ];then
  set -- --shallow-file /dev/null "$@"
  rc=0
- "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false -c advice.graftFileDeprecated=false "$@" > "$w/ancestry-out" 2> "$w/ancestry-error" || rc=$?
+ read_history() {
+  "$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false -c advice.graftFileDeprecated=false "$@"
+ }
+ read_history "$@" > "$w/ancestry-out" 2> "$w/ancestry-error" || rc=$?
  # spec: tests/policy-git-ancestry-test.sh -- Git 2.43 may return 1 after diagnosing an unreadable intermediate commit.
  if [ ! -s "$w/ancestry-out" ] && [ ! -s "$w/ancestry-error" ];then
-  case "$rc" in 0|1)exit "$rc";;esac
+  case "$rc" in 1)exit 1;;0)
+   [ -n "$linear_range" ] || exit 0
+   # spec: tests/policy-git-ancestry-test.sh -- an ancestor can still be advanced by a new merge commit.
+   if ! read_history --shallow-file /dev/null rev-list --merges --max-count=1 "$linear_range" -- > "$w/merges" 2> "$w/ancestry-error" ||
+      [ -s "$w/ancestry-error" ];then
+    cat "$w/ancestry-error" >&2
+    exit 2
+   fi
+   [ -s "$w/merges" ] || exit 0
+   awk '/^[0-9a-f]+$/ && (length($0)==40 || length($0)==64) {valid++} END{exit !(NR==1 && valid==1)}' "$w/merges" || exit 2
+   exit 3;;
+  esac
  fi
  cat "$w/ancestry-error" >&2
  echo 'policy-git: ancestry could not be measured without diagnostics or unexpected output' >&2

@@ -93,7 +93,7 @@ helper-root-safe	runtime	declared	-	typed	scoped	helper-root-safe.md	planned	che
 helper-version-output	runtime	declared	-	typed	scoped	helper-version-output.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 historical-rebuild-pin	decision	declared	-	typed	scoped	historical-rebuild-pin.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 history-complete	checkout	declared	-	typed	scoped	history-complete.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
-history-fast-forward	decision	declared	-	typed	scoped	history-fast-forward.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
+history-fast-forward	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	history-fast-forward.md	implemented	preflight	lifecycle	immutable-local-and-remote-base-commits	tests/lifecycle-preflight-test.sh
 history-first-push-approved	operation	declared	-	typed	scoped	history-first-push-approved.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
 hook-fixture-tested	operation	declared	-	typed	scoped	hook-fixture-tested.md	planned	check	operation	legacy-home=scripts/upstream-notes.sh	pending
 host-generator-native	operation	declared	-	typed	scoped	host-generator-native.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending
@@ -281,7 +281,7 @@ rosetta-build-alternative	runtime	declared	-	typed	scoped	rosetta-build-alternat
 rosetta-exception-approved	runtime	declared	-	typed	scoped	rosetta-exception-approved.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
 rosetta-none	runtime	declared	-	typed	scoped	rosetta-none.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
 rule-explanation-fixtures	checkout	declared	-	typed	scoped	rule-explanation-fixtures.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-run-queue-inspected	decision	declared	-	typed	scoped	run-queue-inspected.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
+run-queue-inspected	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	run-queue-inspected.md	implemented	preflight	lifecycle	fresh-complete-Fleet-run-observation	tests/lifecycle-preflight-test.sh
 runner-memory	operation	declared	-	typed	scoped	runner-memory.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending
 rust-linux	operation	declared	-	typed	scoped	rust-linux.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending
 same-tree-reuse	workflow	declared	-	typed	scoped	same-tree-reuse.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
