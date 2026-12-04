@@ -1,6 +1,8 @@
 # github-topics
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented in the explicit remote tier.
+
+The native remote audit sends the exact observed set to the published topic helper. Its combined verdict covers family, kind, topic validity and the organization profile exemption. A missing subject remains advisory. Unreadable or malformed observations block the audit.
 
 Contract: Repository topics use the single published family/kind/subject/validity/exemption policy. GitHub holds actual sets; Fleet observes and repairs through the shared policy without a parallel vocabulary.
 

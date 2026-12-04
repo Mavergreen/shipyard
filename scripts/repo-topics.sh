@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: repo-topics.sh family | kinds | retired
+#   usage: repo-topics.sh family | kinds | retired | scope NAME
 #          repo-topics.sh check NAME [TOPIC...]
 #          family, kinds and retired print the family's topic vocabulary, one per line. check exits 0
 #          when TOPIC... meets the rule for the repo NAME: every family topic, exactly one kind topic,
@@ -14,8 +14,14 @@ FAMILY="mavergreen mavericks macos osx retrocomputing"
 KINDS="toolchain library cli desktop-app system-extension build-infrastructure"
 RETIRED="macosx mac-os-x osx-mavericks macos-mavericks macosx-mavericks osx-10-9 macos-10-9"
 
-usage() { echo "usage: repo-topics.sh family | kinds | retired | check NAME [TOPIC...]" >&2; exit 2; }
+usage() { echo "usage: repo-topics.sh family | kinds | retired | scope NAME | check NAME [TOPIC...]" >&2; exit 2; }
 words() { printf '%s\n' $1; }
+scope() { case "$1" in .github) printf 'exempt\n' ;; *) printf 'required\n' ;; esac; }
+contains() {
+  wanted=$1; shift
+  for candidate in "$@";do [ "$candidate" != "$wanted" ] || return 0;done
+  return 1
+}
 has() { case " $1 " in *" $2 "*) return 0 ;; esac; return 1; }
 
 [ $# -ge 1 ] || usage
@@ -23,42 +29,55 @@ case "$1" in
   family) [ $# -eq 1 ] || usage; words "$FAMILY"; exit 0 ;;
   kinds) [ $# -eq 1 ] || usage; words "$KINDS"; exit 0 ;;
   retired) [ $# -eq 1 ] || usage; words "$RETIRED"; exit 0 ;;
-  check) [ $# -ge 2 ] && [ -n "$2" ] || usage ;;
+  scope)
+    [ $# = 2 ] && [ -n "$2" ] || usage
+    scope "$2"
+    exit 0 ;;
+  check) [ $# -ge 2 ] && [ -n "$2" ] || usage; selected=all ;;
+  check-rule)
+    [ $# -ge 3 ] || usage
+    selected=$2
+    case "$selected" in family|kind|validity) ;; *) usage ;; esac
+    shift
+    [ -n "$2" ] || usage ;;
   *) usage ;;
 esac
 name=$2; shift 2
-[ "$name" != .github ] || exit 0
-
-all=" $* "
+[ "$(scope "$name")" = required ] || exit 0
 faults=0
-fault() { echo "repo-topics: $name: $*" >&2; faults=$((faults + 1)); }
+fault() {
+  category=$1; shift
+  [ "$selected" = all ] || [ "$selected" = "$category" ] || return 0
+  echo "repo-topics: $name: $*" >&2
+  faults=$((faults + 1))
+}
 
 missing=""
-for t in $FAMILY; do has "$all" "$t" || missing="$missing $t"; done
-[ -z "$missing" ] || fault "missing family topics:$missing"
+for t in $FAMILY; do contains "$t" "$@" || missing="$missing $t"; done
+[ -z "$missing" ] || fault family "missing family topics:$missing"
 
 kinds=""
-for t in $KINDS; do has "$all" "$t" && kinds="$kinds $t"; done
+for t in $KINDS; do contains "$t" "$@" && kinds="$kinds $t"; done
 case "$kinds" in
-  "") fault "no kind topic; add exactly one of: $KINDS" ;;
-  " "*" "*) fault "more than one kind topic:$kinds" ;;
+  "") fault kind "no kind topic; add exactly one of: $KINDS" ;;
+  " "*" "*) fault kind "more than one kind topic:$kinds" ;;
 esac
 
 subjects=0
 for t in "$@"; do
-  if has "$RETIRED" "$t"; then fault "retired topic $t; the family topics cover it"; continue; fi
+  if has "$RETIRED" "$t"; then fault validity "retired topic $t; the family topics cover it"; continue; fi
   case "$t" in
     [a-z0-9]*) ;;
-    *) fault "topic '$t' must start with a lowercase letter or digit"; continue ;;
+    *) fault validity "topic '$t' must start with a lowercase letter or digit"; continue ;;
   esac
   case "$t" in
-    *[!a-z0-9-]*) fault "topic '$t' may hold only a-z, 0-9 and -"; continue ;;
+    *[!a-z0-9-]*) fault validity "topic '$t' may hold only a-z, 0-9 and -"; continue ;;
   esac
-  [ "${#t}" -le 50 ] || { fault "topic '$t' is longer than 50 characters"; continue; }
+  [ "${#t}" -le 50 ] || { fault validity "topic '$t' is longer than 50 characters"; continue; }
   has "$FAMILY $KINDS" "$t" || subjects=$((subjects + 1))
 done
-[ $# -le 20 ] || fault "$# topics; GitHub allows at most 20"
+[ $# -le 20 ] || fault validity "$# topics; GitHub allows at most 20"
 
 [ "$faults" -eq 0 ] || exit 1
-[ "$subjects" -gt 0 ] || echo "repo-topics: $name: warning: no subject topic says what the software is" >&2
+[ "$selected" != all ] || [ "$subjects" -gt 0 ] || echo "repo-topics: $name: warning: no subject topic says what the software is" >&2
 exit 0

@@ -1,6 +1,8 @@
 # repository-topic-validity
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented in the explicit remote tier.
+
+The published helper checks each observed topic for recognized spellings and valid syntax and enforces the total count. The organization profile is exempt.
 
 Contract: Refuse retired family spellings and topic names outside lowercase a-z/0-9/hyphen, starting alphanumeric, max50 characters; at most20 topics per repo.
 

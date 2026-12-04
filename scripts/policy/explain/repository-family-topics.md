@@ -1,6 +1,8 @@
 # repository-family-topics
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented in the explicit remote tier.
+
+The published helper checks the five mandatory family topics in the exact observed set. The organization profile is exempt.
 
 Contract: Require all five family topics: mavergreen, mavericks, macos, osx and retrocomputing.
 
