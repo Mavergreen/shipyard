@@ -24,6 +24,18 @@ TAB="$(printf '\t')"
 run() { MAVERICKS_RELEASES="$1" sh "$S" --digest "$2" --version "$3"; }
 raw() { MAVERICKS_RELEASES_RAW="$1" sh "$S" --digest "$2" --version "$3"; }
 
+# spec: scripts/lib.sh -- a truncated current-schema digest is unreadable even though its prefix is known.
+got="$(run "1.2.3-mavericks.1${TAB}v1:sha256:abcd" "$D1" 1.2.3-mavericks.2)"
+[ "$got" = "SKIP=unreadable-marker/1.2.3-mavericks.1" ] || { echo 'FAIL: truncated historical digest was accepted';exit 1; }
+rc=0; out="$(run '' v1:sha256:abcd 1.2.3-mavericks.1 2>/dev/null)" || rc=$?
+[ "$rc" = 2 ] && [ -z "$out" ] || { echo 'FAIL: truncated requested digest became a release decision';exit 1; }
+
+# spec: scripts/release-needed.sh -- malformed collection data cannot become evidence of no release.
+rc=0; out="$(raw 'truncated-record' "$D1" 1.2.3-mavericks.1 2>/dev/null)" || rc=$?
+[ "$rc" != 0 ] && [ -z "$out" ] || { echo 'FAIL: a truncated release row authorized publication';exit 1; }
+rc=0; out="$(run "$(printf 'same-tag\t%s\nsame-tag\t%s' "$D1" "$D2")" "$D1" 1.2.3-mavericks.1 2>/dev/null)" || rc=$?
+[ "$rc" != 0 ] && [ -z "$out" ] || { echo 'FAIL: duplicate conflicting release rows authorized a decision';exit 1; }
+
 got="$(run "" "$D1" 1.2.3-mavericks.1)"
 [ "$got" = PUBLISH ] || { echo "FAIL: nothing released yet must publish: got '$got'"; exit 1; }
 
@@ -112,7 +124,7 @@ got="$(raw "$(printf '%s\n' \
 #           reach, so it is pinned directly here. Full-line comments are stripped first: the
 #           script explains the trap it avoids, and the prose naming it must not read as the
 #           trap itself.
-code="$(sed 's/^[[:space:]]*#.*//' "$S")"
+code="$(sed 's/^[[:space:]]*#.*//' "$here/../scripts/policy/rules/release-needed.sh")"
 case "$code" in
   *"release list"*) echo "FAIL the fetch is back on gh release list, which has no body field"; exit 1 ;;
 esac
@@ -167,7 +179,7 @@ got="$(raw "1.2.3-mavericks.1${TAB}false${TAB}Mavergreen-State: v0:a\n\nMavergre
 #       shape the cases above inject is the shape the API actually produces. Skipped where jq is
 #       absent (10.9 has none); CI has it.
 if command -v jq >/dev/null 2>&1; then
-  filter="$(sed -n "s/^ *--jq '\(.*\)'.*/\1/p" "$S")"
+  filter="$(sed -n "s/^ *--jq '\(.*\)'.*/\1/p" "$here/../scripts/policy/rules/release-needed.sh")"
   [ -n "$filter" ] || { echo "FAIL could not read the fetch's jq filter out of the script"; exit 1; }
 
   cat > "$w/rel.json" <<JSON
@@ -207,4 +219,10 @@ else
   echo "note: jq absent, skipping the real-jq cases"
 fi
 
+# spec: scripts/policy/registry.tsv -- the decision helper owns state equality and marker migration.
+sh "$here/../scripts/policy-check.sh" --list > "$w/list"
+for id in state-not-version release-wire-migration;do
+ awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {n++} END{exit n!=1}' "$w/list" ||
+  { echo "FAIL: release state decision coverage missing $id";exit 1; }
+done
 echo "PASS: release-needed"

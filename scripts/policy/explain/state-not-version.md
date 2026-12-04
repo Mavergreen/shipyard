@@ -1,6 +1,8 @@
 # state-not-version
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the release state decision boundary.
+
+The registered release decision compares complete release records to the canonical state digest. Version text appears in diagnostics. Historical migration renders bytes from the resolved tagged commit before recording a digest.
 
 Existing or intended home: `scripts/release-state.sh`. Tier: operation.
 

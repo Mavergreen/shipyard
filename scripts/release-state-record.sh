@@ -45,13 +45,10 @@ fi
   exit 2
 }
 [ -n "$DIGEST" ] || { echo "release-state-record: --digest required" >&2; exit 2; }
-case "$DIGEST" in
-  v1:sha256:*) rest="${DIGEST#v1:sha256:}"
-    case "$rest" in
-      ''|*[!0-9a-f]*) echo "release-state-record: --digest is not v1:sha256:<lowercase hex>" >&2; exit 2;;
-    esac ;;
-  *) echo "release-state-record: --digest must start with v1:sha256:" >&2; exit 2;;
-esac
+state_digest_readable "$DIGEST" || {
+  echo 'release-state-record: --digest must be v1:sha256: followed by 64 lowercase hexadecimal digits' >&2
+  exit 2
+}
 if [ -n "$BODY_FILE" ] && [ -z "$OUT" ]; then
   echo "release-state-record: --body-file needs --out (offline mode writes a file, never a release)" >&2
   exit 2
