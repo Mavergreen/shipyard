@@ -1,6 +1,12 @@
 # manifest-outside-complete
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in shared staging and the public artifact tier.
+
+The stage writer derives the outside list after placing the updater.
+`shipyard-check --dist` independently enumerates the installed paths and
+compares the manifest against the complete list, with nested files collapsed
+to the outermost supported bundle. A package-scoped manifest deviation can
+excuse a recorded difference.
 
 Existing or intended home: `scripts/render-manifest.sh`. Tier: artifact.
 

@@ -52,7 +52,7 @@ case "$status" in
   done
   blocked producer-complete 'native conformance could not complete fact production and validation' 'restore supported artifact types and native readers';;
 esac
-receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$verdict" 7 &&
+receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$verdict" 8 &&
  cmp -s "$WORK/inventory" "$WORK/conformance/inventory.tsv" &&
  awk -F '\t' '
   $1=="identity" && $2=="producer-status" {n++; if($3!="0")bad=1}
@@ -60,7 +60,7 @@ receipt_verdict "$WORK/conformance/observation.tsv" '^artifact-conformance$' "$v
  ' "$WORK/conformance/observation.tsv" ||
  blocked producer-complete 'native conformance evidence is incomplete or stale' 'repeat native conformance with a stable complete distribution'
 result producer-complete pass 'complete native fact stream verified against the final distribution inventory' '-'
-awk -F '\t' '$1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest)$/ {print}' "$WORK/conformance/observation.tsv" >> "$RESULTS"
+awk -F '\t' '$1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete)$/ {print}' "$WORK/conformance/observation.tsv" >> "$RESULTS"
 if awk -F '\t' '$1=="result" && $3=="exempt-with-record" {exempt=1} END{exit !exempt}' "$WORK/conformance/observation.tsv";then
  sed -n '/DECLARED DEVIATION/p' "$WORK/conformance/consumer.log" >&2
 fi

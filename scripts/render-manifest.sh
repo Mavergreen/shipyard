@@ -77,7 +77,17 @@ fi
 case "${G:-$P}" in *[!a-z0-9-]*|-*) echo "render-manifest: bad group ${G:-$P}" >&2; exit 2 ;; esac
 case "$L" in *[!0-9a-z.-]*) echo "render-manifest: bad line $L" >&2; exit 2 ;; esac
 T="$ST/usr/local/mavergreen/$P"; M="$T/mavergreen.plist"
-mkdir -p "$T"; rm -f "$M"
+mkdir -p "$T"
+# spec: tests/stage-product-test.sh -- stage_product places the updater before this inventory is read.
+staged_paths=$(cd "$ST" && find . \( -type f -o -type l \)) ||
+  { echo 'render-manifest: cannot enumerate staged files' >&2;exit 2; }
+w=$(mktemp -d "${TMPDIR:-/tmp}/render-manifest.XXXXXX")
+trap 'rm -rf "$w"' EXIT
+[ -z "$staged_paths" ] || printf '%s\n' "$staged_paths" > "$w/staged"
+[ -e "$w/staged" ] || : > "$w/staged"
+LC_ALL=C awk -v product_prefix="usr/local/mavergreen/$P/" -f "$SELF/lib/manifest-outside.awk" "$w/staged" > "$w/outside-unsorted"
+LC_ALL=C sort -u "$w/outside-unsorted" > "$w/outside"
+rm -f "$M"
 {
   cat <<'PLIST_HEADER'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -120,11 +130,7 @@ PLIST_HEADER
     printf '  </array>\n'
   fi
   printf '  <key>outside</key>\n  <array>\n'
-  ( cd "$ST" && find . \( -type f -o -type l \) ) | sed 's|^\./||' | grep -v "^usr/local/mavergreen/$P/" \
-    | awk '{ n = split($0, c, "/"); out = $0
-             for (k = 1; k <= n; k++) if (c[k] ~ /\.(app|kext|prefPane|plugin|bundle|framework|jdk)$/) { out = c[1]; for (j = 2; j <= k; j++) out = out "/" c[j]; break }
-             print out }' | sort -u \
-    | while IFS= read -r o; do printf '    <string>%s</string>\n' "$(xesc "$o")"; done
+  while IFS= read -r o; do printf '    <string>%s</string>\n' "$(xesc "$o")"; done < "$w/outside"
   printf '  </array>\n</dict>\n</plist>\n'
 } > "$M"
 STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")"

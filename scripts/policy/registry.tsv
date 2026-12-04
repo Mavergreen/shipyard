@@ -154,7 +154,7 @@ macos-blocker	workflow	declared	-	typed	scoped	macos-blocker.md	planned	check	wo
 macos-runner-booking	decision	declared	-	typed	scoped	macos-runner-booking.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 manifest	artifact	declared	rules/artifact.sh	typed	scoped	manifest.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/policy-manifest-placement-test.sh
 manifest-generated	artifact	declared	-	typed	scoped	manifest-generated.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending
-manifest-outside-complete	artifact	declared	-	typed	scoped	manifest-outside-complete.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending
+manifest-outside-complete	artifact	declared	rules/artifact.sh	typed	scoped	manifest-outside-complete.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
 manifest-roundtrip	artifact	declared	-	typed	scoped	manifest-roundtrip.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending
 merge-cost-recorded	artifact	declared	-	typed	scoped	merge-cost-recorded.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
 merge-equivalence	artifact	declared	-	typed	scoped	merge-equivalence.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending

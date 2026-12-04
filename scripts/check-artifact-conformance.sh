@@ -101,7 +101,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -124,7 +124,7 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label|base|repository|manifest)
+    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete)
       printf '%s\t%s\n' "$1" "$2" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
@@ -134,6 +134,9 @@ fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (option
   #       example there).
   _c="$1"; _msg="$2"; _file="${3:-}"
   if [ -n "${4:-}" ]; then reason="$(entry_deviation_reason "$_c" "$4" "$_file")"; else reason="$(deviation_reason "$_c" "$_file")"; fi
+  if [ "$_c" = manifest-outside-complete ] && [ -z "$reason" ];then
+    reason="$(deviation_reason manifest "$_file")"
+  fi
   if [ -n "$reason" ]; then
     identity_finding "$_c" exempt-with-record
     echo "conformance: ${_c}: DECLARED DEVIATION${_file:+ (${_file})} -- $reason"
@@ -288,6 +291,9 @@ for pk in $(sed -n 's/^pkg \([^ ][^ ]*\) .*/\1/p' "$facts" | sort -u); do
   product_files="$(awk -v p="$pk" '$1 == "installs" && $2 == p && index($3, "usr/local/mavergreen/.base/") != 1' "$facts" | wc -l | tr -d ' ')"
   if [ "$product_files" -gt 0 ] && [ "$n" -ne 1 ]; then
     fail manifest "$pk installs $product_files files but carries $n usr/local/mavergreen/<product>/mavergreen.plist manifests; it must carry exactly one, or nothing can find, update or uninstall what it installed" "$pk"
+    if [ -n "$identity_output" ];then
+      fail manifest-outside-complete "$pk has no unique manifest whose outside list can be verified" "$pk"
+    fi
     continue
   fi
   [ "$n" -eq 1 ] || continue
@@ -302,6 +308,18 @@ EOF
   awk -v p="$pk" -v i="$mid" '$2 == p && $3 == i { f = 1 } END { exit !f }' "$tmp/components" \
     || fail manifest "$pk's manifest names identifier $mid, which is not one of its components" "$pk"
   printf '%s %s\n' "$pk" "$mdir" >> "$tmp/prod-of"
+  if [ -n "$identity_output" ];then
+    LC_ALL=C awk -v pkg="$pk" '
+      $2==pkg && $1=="installs" {print $3}
+    ' "$facts" > "$tmp/outside-installed" || exit 2
+    LC_ALL=C awk -v product_prefix="usr/local/mavergreen/$mdir/" -v exclude_base=1 \
+      -f "$SELF/lib/manifest-outside.awk" "$tmp/outside-installed" > "$tmp/outside-canonical" || exit 2
+    LC_ALL=C sort -u "$tmp/outside-canonical" > "$tmp/outside-expected" || exit 2
+    LC_ALL=C awk -v pkg="$pk" '$2==pkg && $1=="manifest-outside" {print $3}' "$facts" > "$tmp/outside-observed" || exit 2
+    LC_ALL=C sort "$tmp/outside-observed" > "$tmp/outside-actual" || exit 2
+    cmp -s "$tmp/outside-expected" "$tmp/outside-actual" ||
+      fail manifest-outside-complete "$pk's manifest outside list differs from installed paths collapsed to their outermost bundles" "$pk"
+  fi
   awk -v p="$pk" -v pr="$mdir" '
     NR == FNR {
       if ($1 != "manifest-outside" || $2 != p) next
@@ -808,14 +826,16 @@ done < "$facts"
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
   LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest", rules); print "schema","shipyard-policy/v1"}
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
       if($1=="launchd") count["launchd-label"]++
       if($1=="manifest-origin" ||
           ($1=="installs" && index($3,"usr/local/mavergreen/.base/")!=1)) {
-        if(!manifest_subject[$2]++)count["manifest"]++
+        if(!manifest_subject[$2]++) {
+          count["manifest"]++;count["manifest-outside-complete"]++
+        }
       }
       if($1=="manifest") {
         if(!manifest_present[$2]++)count["base"]++

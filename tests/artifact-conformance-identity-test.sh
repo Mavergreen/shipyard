@@ -74,4 +74,15 @@ check 0 "$pkg" "$manifest" "$component" "$base" 'repository Mavergreen/different
  'deviation repository:widget.pkg This exact package is mirrored from another release'
 expect base exempt-with-record
 expect repository exempt-with-record
+installed_bundle='installs widget.pkg Applications/Widget.app/Contents/Info.plist'
+check 0 "$pkg" "$manifest" "$base" "$component" "$installed_bundle" \
+ 'manifest-outside widget.pkg Applications/Widget.app'
+expect manifest-outside-complete pass
+check 1 "$pkg" "$manifest" "$base" "$component" "$installed_bundle" \
+ 'manifest-outside widget.pkg Applications/Widget.app/Contents/Info.plist'
+expect manifest-outside-complete fail
+check 1 "$pkg" "$manifest" "$base" "$component" "$installed_bundle" \
+ 'manifest-outside widget.pkg Applications/Widget.app' \
+ 'manifest-outside widget.pkg Applications/Widget.app'
+expect manifest-outside-complete fail
 printf 'PASS: artifact-conformance-identity\n'
