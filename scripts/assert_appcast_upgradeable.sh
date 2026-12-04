@@ -15,8 +15,8 @@
 #          previous release:
 #            - <sparkle:version> is purely dotted-numeric X.Y.Z.N -- the comparator's total-order
 #              domain.
-#            - it is STRICTLY GREATER than the previous published release's <sparkle:version>, by
-#              the same component-wise numeric comparison SUStandardVersionComparator applies.
+#            - it is STRICTLY GREATER than the comparison key derived from the highest matching
+#              predecessor tag, using the same component-wise numeric comparison as Sparkle.
 #          Runs where the release tags live (the CI release job's checkout). With NO previous tag
 #          (the first release) the ordering check is SKIPPED -- and SAID to be, never silently
 #          passed. If tags can't be listed at all (not a git checkout) the gate FAILS rather than
@@ -29,7 +29,7 @@
 #       disagree on which tag is highest.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
-. "$SELF/lib.sh"          # numeric(), ver_cmp()
+. "$SELF/lib.sh"          # comparison_key(), numeric(), ver_cmp()
 
 APPCAST=""; VER=""; GLOB=""; TAG_GLOB=""
 while [ $# -gt 0 ]; do
@@ -67,7 +67,8 @@ for t in $tags; do
   #       -- the leading "v" is stripped only under --tag-glob; legacysupport really has
   #       v1.5.2-mavericks.1 beside 1.5.2-mavericks.1, and the default scope must keep skipping it.
   if [ -n "$TAG_GLOB" ]; then k="${t#v}"; else k="$t"; fi
-  k="$(printf '%s' "$k" | sed 's/-mavericks\./\./')"
+  # spec: tests/assert_appcast_upgradeable.bats -- predecessor tags use the appcast's comparison derivation, including OpenSSH pN.
+  k="$(comparison_key "$k")" || exit 2
   numeric "$k" || continue
   if [ -z "$PREV" ] || [ "$(ver_cmp "$k" "$PREV")" = 1 ]; then PREV="$k"; PREV_TAG="$t"; fi
 done
