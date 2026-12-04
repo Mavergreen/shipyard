@@ -63,8 +63,12 @@ for t in cargo rustc rustdoc; do [ -x "$R/bin/$t" ] || die "$R has no bin/$t"; d
 for t in clang clang++ llvm-ar llvm-ranlib llvm-lipo llvm-otool llvm-nm llvm-strip llvm-install-name-tool llvm-strings; do
   [ -x "$CL/bin/$t" ] || die "$CL has no bin/$t"
 done
-[ "$ARCH" != arm64 ] || [ -d "$R/lib/rustlib/aarch64-apple-darwin" ] || die "$R has no lib/rustlib/aarch64-apple-darwin, so it cannot target arm64"
 [ -d "$SDK/usr/include" ] || die "$SDK is not an SDK (no usr/include)"
+if [ "$ARCH" = arm64 ]; then
+  [ -d "$R/lib/rustlib/aarch64-apple-darwin" ] || die "$R has no lib/rustlib/aarch64-apple-darwin, so it cannot target arm64"
+  [ -x "$CL/bin/ld64.lld" ] || die "$CL has no bin/ld64.lld for arm64 target linking"
+  [ -d "$SDK/usr/include/c++/v1" ] || die "$SDK has no libc++ headers at usr/include/c++/v1"
+fi
 line() {
   if [ -n "$SH" ]; then
     printf "export %s='%s'\n" "$1" "$(printf '%s' "$2" | sed "s/'/'\\\\''/g")"
@@ -78,7 +82,7 @@ line RUSTDOC "$R/bin/rustdoc"
 if [ "$ARCH" = arm64 ]; then
   line CARGO_BUILD_TARGET aarch64-apple-darwin
   line CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER "$CL/bin/clang++"
-  line CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS "-C link-arg=--no-default-config -C link-arg=--target=arm64-apple-macos11.0 -C link-arg=-fuse-ld=lld -C link-arg=-isysroot -C link-arg=$SDK"
+  line CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS "-C link-arg=--no-default-config -C link-arg=--target=arm64-apple-macos11.0 -C link-arg=-fuse-ld=lld -C link-arg=--ld-path=$CL/bin/ld64.lld -C link-arg=-isysroot -C link-arg=$SDK"
   line CC_aarch64_apple_darwin "$CL/bin/clang"
   line CXX_aarch64_apple_darwin "$CL/bin/clang++"
   line AR_aarch64_apple_darwin "$CL/bin/llvm-ar"
