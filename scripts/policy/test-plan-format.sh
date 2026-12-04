@@ -18,7 +18,7 @@ LC_ALL=C awk -F '\t' '
     n++
     if($1=="identity") {
       if(NF!=3 || ids[$2]++)bad=1;values[$2]=$3
-      if($2 ~ /^(source-snapshot-sha256|capabilities-sha256|source-context-sha256|policy-code-sha256|helper-tree-sha256|plist-reader-sha256)$/) {if(!hash($3))bad=1}
+      if($2 ~ /^(source-snapshot-sha256|capabilities-sha256|source-context-sha256|policy-code-sha256|helper-tree-sha256|plist-reader-sha256|macho-reader-sha256)$/) {if(!hash($3))bad=1}
       else if($2 ~ /^(ctest-json-sha256|ctest-executables-sha256|artifact-bindings-sha256|prepared-manifest-sha256|exemptions-sha256)$/) {if($3!="-" && !hash($3))bad=1}
       else if($2 ~ /^runtime-(os|os-version|kernel|process-arch|hardware-arch)$/) {if($3=="")bad=1}
       else if($2=="host") {if($3 !~ /^(Linux|Darwin)\/(x86_64|arm64)$/)bad=1}
@@ -28,6 +28,7 @@ LC_ALL=C awk -F '\t' '
       if(NF!=13 || seen[$2]++ || $3 !~ /^(selected|deferred|blocked|exempt-with-record)$/ || !hash($10) || ($11!="-" && !hash($11)) || ($12!="-" && !hash($12)))bad=1
       if($3=="deferred" && ($6=="" || $6=="-"))bad=1
       if($3=="selected" && $5~/(^|,)plist-reader(,|$)/)plist_needed=1
+      if($3=="selected" && $5~/(^|,)macho-reader(,|$)/)macho_needed=1
       count[$3]++;statuses[$2]=$3
     } else if($1=="exemption") {if(NF!=10 || records[$2]++ || !hash($3) || !hash($4))bad=1}
     else if($1=="coverage") {if(NF!=3 || $3!="uncovered")bad=1;uncovered++}
@@ -38,7 +39,7 @@ LC_ALL=C awk -F '\t' '
     } else bad=1
   }
   END {
-    if(ids["plist-reader-sha256"]!=plist_needed+0)bad=1
+    if(ids["plist-reader-sha256"]!=plist_needed+0 || ids["macho-reader-sha256"]!=macho_needed+0)bad=1
     split("os os-version kernel process-arch hardware-arch", runtime_fields, " ")
     for(i=1;i<=5;i++) {
       key="runtime-" runtime_fields[i]

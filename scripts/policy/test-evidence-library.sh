@@ -27,18 +27,23 @@ evidence_hash() {
  printf '%s\n' "$evidence_digest"
 }
 evidence_plan_identity() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$evidence_plan"; }
-# spec: tests/test-evidence-plist-reader-test.sh -- the bound host reader must still be outside candidate inputs and unchanged at consumption.
-evidence_plist_context() {
- evidence_plist_tool=
- expected_plist_reader=$(evidence_plan_identity plist-reader-sha256) || return 2
- [ -n "$expected_plist_reader" ] || return 0
- /bin/sh "$evidence_scripts/policy/plist-reader-binding.sh" "$evidence_root" \
-  "$evidence_dist" "$evidence_prepared" "$evidence_dir" > "$evidence_work/plist-reader" ||
-  { evidence_fail 'the bound portable plist reader is unavailable';return 2; }
- IFS="$(printf '\t')" read -r actual_plist_reader encoded_plist_tool < "$evidence_work/plist-reader" || return 2
- [ "$actual_plist_reader" = "$expected_plist_reader" ] ||
-  { evidence_fail 'the portable plist reader changed since planning';return 2; }
- evidence_plist_tool=$(printf '%s' "$encoded_plist_tool" | sh "$evidence_scripts/policy/format.sh" decode) || return 2
+# spec: tests/test-evidence-plist-reader-test.sh and tests/test-evidence-macho-reader-test.sh -- recheck bound host readers outside the candidate inputs before consumption.
+evidence_reader_context() {
+ evidence_reader_tool_a=;evidence_reader_tool_b=
+ expected_reader=$(evidence_plan_identity "$1-reader-sha256") || return 2
+ [ -n "$expected_reader" ] || return 0
+ /bin/sh "$evidence_scripts/policy/test-reader-binding.sh" "$1" "$evidence_root" \
+  "$evidence_dist" "$evidence_prepared" "$evidence_dir" > "$evidence_work/reader" ||
+  { evidence_fail "the bound $1 reader is unavailable";return 2; }
+ IFS="$(printf '\t')" read -r actual_reader encoded_reader_a encoded_reader_b < "$evidence_work/reader" || return 2
+ [ "$actual_reader" = "$expected_reader" ] ||
+  { evidence_fail "the $1 reader changed since planning";return 2; }
+ evidence_reader_tool_a=$(printf '%s' "$encoded_reader_a" | sh "$evidence_scripts/policy/format.sh" decode) || return 2
+ case "$evidence_reader_tool_a" in /*);;*)return 2;;esac
+ if [ "$1" = macho ];then
+  evidence_reader_tool_b=$(printf '%s' "$encoded_reader_b" | sh "$evidence_scripts/policy/format.sh" decode) || return 2
+  case "$evidence_reader_tool_b" in /*);;*)return 2;;esac
+ else [ -z "$encoded_reader_b" ] || return 2;fi
 }
 evidence_context() {
  sh "$evidence_scripts/policy/test-plan-format.sh" "$evidence_plan" || return 2
@@ -99,7 +104,7 @@ evidence_context() {
    sh "$evidence_scripts/policy/ctest-contract.sh" "$evidence_work/ctest-inputs/model" "$suite" > "$evidence_work/ctest-contract" || return 2
   done < "$evidence_work/ctest-suites"
  elif [ -n "$evidence_ctest_json" ];then return 2;fi
- evidence_plist_context || return 2
+ evidence_reader_context plist && evidence_reader_context macho || return 2
  set -- sh "$evidence_scripts/test-plan.sh" --root "$evidence_root" --snapshot "$evidence_source" --tier "$evidence_tier" --host "$evidence_host" --out "$evidence_work/replanned"
  [ -z "$evidence_prepared" ] || set -- "$@" --prepared "$evidence_prepared"
  [ -z "$evidence_artifacts" ] || set -- "$@" --artifacts "$evidence_artifacts"

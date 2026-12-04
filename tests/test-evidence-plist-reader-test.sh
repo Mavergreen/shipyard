@@ -52,15 +52,15 @@ verify() {
  sh "$here/scripts/test-evidence.sh" verify --root "$r" --plan "$w/measured.plan" --evidence "$w/measured.evidence" --dist "$w/dist" --out "$w/$1.report" > "$w/out" 2> "$w/error" || status=$?
  [ "$status" = "$2" ] || fail "verifier exit $status, want $2"
 }
-binder=$here/scripts/policy/plist-reader-binding.sh
-first_binding=$(/bin/sh "$binder" "$r") || fail 'valid reader was not bound'
-# spec: scripts/policy/plist-reader-binding.sh -- a trailing newline in a link target must affect the resolved reader identity.
+binder=$here/scripts/policy/test-reader-binding.sh
+first_binding=$(/bin/sh "$binder" plist "$r") || fail 'valid reader was not bound'
+# spec: scripts/policy/test-reader-binding.sh -- a trailing newline in a link target must affect the resolved reader identity.
 reader_with_newline=$(printf 'native\nx')
 reader_with_newline=${reader_with_newline%x}
 cp -p "$w/readers/native" "$w/readers/$reader_with_newline"
 rm "$w/bin/stevedore"
 ln -s "../readers/$reader_with_newline" "$w/bin/stevedore"
-new_binding=$(/bin/sh "$binder" "$r") || fail 'second reader was not bound'
+new_binding=$(/bin/sh "$binder" plist "$r") || fail 'second reader was not bound'
 [ "$first_binding" != "$new_binding" ] || fail 'different resolved reader path retained the old binding'
 rm "$w/bin/stevedore"
 ln -s ../readers/native "$w/bin/stevedore"
