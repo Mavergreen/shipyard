@@ -450,25 +450,68 @@ phys_path() {
   _pd="$(cd -P "$_pp" 2>/dev/null && pwd -P)" || return 1
   printf '%s%s' "${_pd%/}" "$_ps"
 }
+# spec: scripts/policy/explain/uninstall-dependents.md -- resolve link components even when the final payload path is missing.
+volume_link_path() {
+  case "$1" in
+    "$2"|"$2/"*) printf '%s' "$1" ;;
+    "$R") printf '%s' "$2" ;;
+    "$R/"*) printf '%s/%s' "$2" "${1#"$R/"}" ;;
+    *) printf '%s%s' "$2" "$1" ;;
+  esac
+}
+dependent_link_target() (
+  pending="$(readlink "$1")" || exit 1
+  case "$pending" in
+    /*) pending="$(volume_link_path "$pending" "$2")" ;;
+    *) parent="$(CDPATH='' cd -P "$(dirname "$1")" && pwd -P)" || exit 1
+       pending="$parent/$pending" ;;
+  esac
+  resolved=
+  hops=0
+  while [ -n "$pending" ]; do
+    component="${pending%%/*}"
+    case "$pending" in
+      */*) pending="${pending#*/}" ;;
+      *) pending= ;;
+    esac
+    case "$component" in
+      ''|.) continue ;;
+      ..) resolved="${resolved%/*}"; continue ;;
+    esac
+    next="$resolved/$component"
+    if [ -L "$next" ]; then
+      hops=$((hops + 1))
+      [ "$hops" -le 40 ] || exit 1
+      target="$(readlink "$next")" || exit 1
+      case "$target" in
+        /*) target="$(volume_link_path "$target" "$2")"; resolved= ;;
+      esac
+      pending="$target${pending:+/$pending}"
+    else
+      resolved="$next"
+    fi
+  done
+  printf '%s' "${resolved:-/}"
+)
 links_into() {
-  _li_links="$(find "$MG/$1" -type l 2>/dev/null)"
-  [ -n "$_li_links" ] || return 1
-  while IFS= read -r _l; do
-    _t="$(readlink "$_l")" || continue
-    case "$_t" in /*) ;; *) _t="$(dirname "$_l")/$_t" ;; esac
-    _t="$(phys_path "$_t")" || continue
-    case "$_t/" in "$2/"*) return 0 ;; esac
-  done <<EOL
-$_li_links
-EOL
+  [ ! -L "$1" ] || return 1
+  for _li_path in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    if [ -L "$_li_path" ]; then
+      _li_target="$(dependent_link_target "$_li_path" "$3")" || continue
+      case "$_li_target/" in "$2/"*) return 0 ;; esac
+    elif [ -d "$_li_path" ] && links_into "$_li_path" "$2" "$3"; then
+      return 0
+    fi
+  done
   return 1
 }
 refuse_if_depended_on() {
   _real="$(phys_path "$MG/$1")" || return 0
+  _volume="$(CDPATH='' cd -P "$ROOT" && pwd -P)" || return 0
   _deps=""
   for _q in $(installed); do
     [ "$_q" != "$1" ] || continue
-    if links_into "$_q" "$_real"; then _deps="$_deps $_q"; fi
+    if links_into "$MG/$_q" "$_real" "${_volume%/}"; then _deps="$_deps $_q"; fi
   done
   [ -z "$_deps" ] && return 0
   {

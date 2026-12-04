@@ -1,8 +1,11 @@
 # uninstall-dependents
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. Before uninstalling, it resolves
+relative links, volume-absolute links, and chains of links in other
+installed product trees. It refuses even dangling links into the target
+tree and reports one uninstall command per dependent product.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 
