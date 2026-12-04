@@ -1,6 +1,6 @@
 # state-marker-format
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native release-state writer and shared reader. One readable canonical digest is preserved, unsupported markers require explicit migration, and contradictory current digests prevent a release decision. The writer uses a separate Markdown paragraph.
 
 Existing or intended home: `scripts/release-state.sh`. Tier: operation.
 

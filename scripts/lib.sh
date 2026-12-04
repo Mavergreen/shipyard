@@ -32,21 +32,26 @@ state_digest_readable() {
 #       anything after the key, so an older-format marker was "no digest recorded" to the first and
 #       "a CONFLICTING digest" to the second (ruling 1: the second exits 3 and fails the job) -- every
 #       migrated repo would have gone red nightly with no self-healing path. See
-#       tests/release-needed-test.sh "THE FIRST READABLE MARKER WINS" for why the first READABLE
-#       marker wins, not simply the first: release-needed.sh refuses to publish while the marker it
-#       reads is unreadable, so plain first-wins would let an unreadable line earlier in a body WEDGE
-#       a repo whose valid digest sat two lines below it.
+#       tests/release-needed-test.sh for the legacy fallback and the conflicting-current case. One
+#       readable digest supersedes legacy markers. Distinct readable digests make the body ambiguous.
 state_marker() {
-  _sm_all="$(sed -n 's/^Mavergreen-State:[[:space:]]*//p' | sed 's/[[:space:]]*$//')"
-  _sm_pick=""
+  _sm_all="$(sed -n '/^Mavergreen-State:/ { s/^Mavergreen-State:[[:space:]]*/m/; s/[[:space:]]*$//; p; }')" || return 2
+  _sm_pick=""; _sm_current=""
   while IFS= read -r _sm_one || [ -n "$_sm_one" ]; do
     [ -n "$_sm_one" ] || continue
-    [ -n "$_sm_pick" ] || _sm_pick="$_sm_one"
-    if state_digest_readable "$_sm_one"; then _sm_pick="$_sm_one"; break; fi
+    _sm_one="${_sm_one#m}"
+    [ -n "$_sm_pick" ] || _sm_pick="${_sm_one:-empty state marker}"
+    if state_digest_readable "$_sm_one"; then
+      if [ -n "$_sm_current" ] && [ "$_sm_current" != "$_sm_one" ]; then
+        echo 'conflicting readable state markers' >&2
+        return 3
+      fi
+      _sm_current="$_sm_one"
+    fi
   done <<EOF
 $_sm_all
 EOF
-  printf '%s\n' "$_sm_pick"
+  printf '%s\n' "${_sm_current:-$_sm_pick}"
 }
 
 # spec: tests/release-state-test.sh -- a "path:KEY" Declared-state entry's value: KEY's first
