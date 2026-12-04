@@ -1,8 +1,11 @@
 # selection-explicit
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. `select` reports or changes the
+selected product and updates bare links. Uninstalling a selected product
+selects the sole remaining group member or clears the selection when there
+is a choice. The fixture performs both transitions on a temporary volume.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 

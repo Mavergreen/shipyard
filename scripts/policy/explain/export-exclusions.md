@@ -1,8 +1,11 @@
 # export-exclusions
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. Link reads the rendered
+`exports-exclude` array and omits every named product-relative path. The
+fixture verifies exclusions and ordinary exports from `bin`, `sbin` and
+`share/man/man1` for both bare and line-suffixed links.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 
