@@ -44,8 +44,8 @@ if [ -n "$EMIT" ]; then emit "$EMIT"; exit 0; fi
 [ -n "$TITLE" ] && [ -n "$VER" ] && [ -n "$OUT" ] || { echo "package-system-replace: need --title --version --out" >&2; exit 2; }
 W="$(mktemp -d "${TMPDIR:-/tmp}/system-replace.XXXXXX")"; trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/root" "$W/scripts" "$W/c" "$(dirname "$OUT")"; emit "$W/scripts/postinstall"
-EPOCH="$(sh "$SELF/source-date-epoch.sh")"
-STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")"
+. "$SELF/policy/package-writer.sh"
+resolve_package_writer "$SELF"
 "$STEVEDORE" component --nopayload --scripts "$W/scripts" --identifier "$ID.system-replace" --version "$VER" \
   --install-location / --mtime "$EPOCH" --out "$W/c/system-replace.pkg" >&2
 set -- --identifier "$ID.system-replace" --title "$TITLE" --component "$W/c/system-replace.pkg" --out "$OUT" --require-scripts --host-arch x86_64,arm64

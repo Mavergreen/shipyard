@@ -128,4 +128,31 @@ for t in a b; do
 done
 cmp "$w/rseam-a.pkg" "$w/rseam-b.pkg" || fail "seam output with --resources and a conclusion ignores umask and TMPDIR"
 
+# spec: scripts/policy/package-writer.sh -- nested component and archive writers share one resolved source epoch.
+git init -q "$w/repo"
+git -C "$w/repo" -c user.email=fixture@example.invalid -c user.name=Fixture commit --allow-empty -qm initial
+mkdir "$w/bin"
+REAL_GIT=$(command -v git)
+EPOCH_READS="$w/epoch-reads"
+export REAL_GIT EPOCH_READS
+cat > "$w/bin/git" <<'GIT_SHIM'
+#!/bin/sh
+# spec: tests/set-install-floor-base-test.sh -- simulate HEAD advancing between the wrapper and base epoch reads.
+case "$*" in
+  *'log -1 --format=%ct HEAD --')
+    if [ -s "$EPOCH_READS" ]; then printf '1700000001\n'; else printf '1700000000\n'; fi
+    echo read >> "$EPOCH_READS"
+    ;;
+  *) exec "$REAL_GIT" "$@" ;;
+esac
+GIT_SHIM
+chmod 0755 "$w/bin/git"
+(
+  unset SOURCE_DATE_EPOCH
+  PATH="$w/bin:$PATH" MAVERICKS_ROOT="$w/repo" sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x \
+    --title X --component "$w/c/x.pkg" --out "$w/resolved-epoch.pkg" --base-version 1.0.9
+) > "$w/epoch-output" 2>&1 || { cat "$w/epoch-output"; fail "the wrapper must build with a checkout-derived epoch"; }
+[ "$(cat "$EPOCH_READS")" = read ] || fail "the wrapper and base must share a single checkout epoch read"
+cmp "$w/out.pkg" "$w/resolved-epoch.pkg" || fail "a checkout-derived epoch must give the same archive as the explicit epoch"
+
 echo "PASS: set-install-floor-base"

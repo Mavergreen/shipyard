@@ -1,6 +1,10 @@
 # package-portable
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the shared package writer. Component, product, and
+system-replace packaging resolve the pinned packager and the source epoch
+through the same helper. Nested packaging inherits the chosen epoch. The
+portable tests build and inspect real packages and compare archive bytes
+across different staging environments.
 
 Existing or intended home: `scripts/mavericks_fetch.sh`. Tier: operation.
 

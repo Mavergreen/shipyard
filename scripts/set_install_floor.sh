@@ -27,6 +27,7 @@
 #       by the time the product's postinstall runs it.
 set -eu
 
+SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd -P)"
 MIN_OS="${MAVERICKS_MIN_OS:-10.9.5}"
 ID=""; TITLE=""; COMPONENT=""; PARTS=""; OUT=""; RES=""; WELCOME=""; LICENSE=""; CONCLUSION=""
 REQSCRIPTS="false"; HOSTARCH=""; BASEVER=""
@@ -118,8 +119,8 @@ fi
 BASEDIR=$(mktemp -d "${TMPDIR:-/tmp}/mavergreen-base.XXXXXX")
 DIST="$BASEDIR/distribution.xml"
 trap 'rm -rf "$BASEDIR"' EXIT
-EPOCH="$(sh "$(dirname "$0")/source-date-epoch.sh")"
-STEVEDORE="$(sh "$(dirname "$0")/fetch_stevedore.sh")"
+. "$SELF/policy/package-writer.sh"
+resolve_package_writer "$SELF"
 
 BASE="$BASEDIR/mavergreen-base.pkg"
 if [ -n "$BASEVER" ]; then
