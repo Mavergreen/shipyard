@@ -50,6 +50,12 @@ out="$(sh "$S" 1.1-mavericks.1)"
 printf '%s\n' "$out" | grep -qF 'https://example.com/releases/v1.1)' \
   || { echo "FAIL: 1.1.0 must not be mistaken for a repackage of 1.1.0.1 or 11.1.0 -- the glob must match the whole upstream: $out"; exit 1; }
 
+# spec: scripts/upstream-notes.sh -- misshapen upstream ref names are never publication evidence.
+git tag 4.0.1-mavericks.preview
+out="$(sh "$S" --url-only 4.0.1-mavericks.1 2>"$w/err")" && rc=0 || rc=$?
+[ "$rc" = 0 ] && [ "$out" = "https://example.com/releases/v4.0.1" ] \
+  || { echo "FAIL non-release suffix suppressed a required upstream link: $rc $out"; exit 1; }
+
 git commit -q --allow-empty -m later     # releases are tagged BEHIND the tip, as in real history
 git clone -q --depth 1 "file://$w" "$w/shallow"
 [ -z "$(git -C "$w/shallow" tag)" ] || { echo "FAIL fixture: shallow clone carried tags"; exit 1; }
@@ -123,6 +129,13 @@ echo not-a-url'
 out="$(cd "$u3" && MAVERICKS_ROOT="$u3" sh "$S" 1.2.3-mavericks.1 2>/dev/null)" && rc=0 || rc=$?
 [ "$rc" = 0 ] && [ -z "$out" ] || { echo "FAIL: the DEFAULT mode is unchanged by --url-only -- section or nothing, always 0: rc=$rc out='$out'"; exit 1; }
 
+# spec: scripts/upstream-notes.sh -- a successful hook must print exactly one usable Markdown destination.
+for bad in https:// https:///empty-host 'https://user@example.com/note' 'https://x.example/notes[unsafe]'; do
+  printf '#!/bin/sh\nprintf "%%s\\n" "%s"\n' "$bad" > "$u3/build/upstream-release-notes-url.sh"
+  out="$(MAVERICKS_ROOT="$u3" sh "$S" --url-only 1.2.3-mavericks.1 2>"$w/err")" && rc=0 || rc=$?
+  [ "$rc" = 5 ] && [ -z "$out" ] || { echo "FAIL non-renderable URL passed: $bad"; exit 1; }
+done
+
 # spec: SKILL.md "Release notes" -- a shallow clone hides the tags, so an unknown tag list must
 #       NOT read as "no earlier release" (that is exactly how a repackage gets called new, the
 #       signal-desktop incident above). --url-only cannot honestly report "no link due" over an
@@ -142,5 +155,10 @@ mkdir -p "$u4s/build"; cp "$u4/build/upstream-release-notes-url.sh" "$u4s/build/
 
 out="$(cd "$u4s" && MAVERICKS_ROOT="$u4s" sh "$S" 1.2.3-mavericks.1 2>/dev/null)" && rc=0 || rc=$?
 [ "$rc" = 0 ] && [ -z "$out" ] || { echo "FAIL default mode shallow clone changed: rc=$rc out='$out'"; exit 1; }
+
+sh "$here/../scripts/policy-check.sh" --list > "$w/list"
+for id in upstream-notes-due upstream-notes-legacy-warnings notes-link-rendering; do
+  awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {found++} END{exit found!=1}' "$w/list"
+done
 
 echo "PASS: upstream-notes"

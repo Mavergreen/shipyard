@@ -1,6 +1,6 @@
 # notes-link-rendering
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The native generator emits one Markdown link from a syntactically valid HTTP or HTTPS destination. The appcast renderer consumes that link as an HTML anchor.
 
 Existing or intended home: `scripts/upstream-notes.sh`. Tier: operation.
 
