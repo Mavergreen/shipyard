@@ -5,6 +5,12 @@ set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/policy_fixture.sh"
 w=$(mktemp -d "${TMPDIR:-/tmp}/lifecycle-preflight.XXXXXX");trap 'rm -rf "$w"' EXIT
+# spec: scripts/policy/registry.tsv -- the lifecycle rule reports registered open-work evidence at the normal preflight.
+sh "$here/scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="open-work-inspected" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry" || {
+ echo 'FAIL: open-work-inspected is absent from implemented policy coverage'
+ exit 1
+}
 policy_fixture "$w/product";r=$w/product
 git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
 revision=$(git -C "$r" rev-parse HEAD)
@@ -110,6 +116,9 @@ run branch-dispatch-conflict 2
 reset
 printf 'pull\t8\trenovate[bot]\tDependency Dashboard\thttps://github.com/Mavergreen/widget/pull/8\t%s\trefs/heads/main\n' "$revision" >> "$w/observed";recount "$w/observed"
 run renovate-pull-not-excluded 2
+awk -F '\t' '$1=="result" && $2=="open-work-inspected" && $3=="blocked" && $4=="https://github.com/Mavergreen/widget/pull/8" && $5~/renovate/ {n++} END{exit n!=1}' "$w/renovate-pull-not-excluded.report" ||
+ { echo 'FAIL: Renovate pull request omitted from the open-work review';exit 1; }
+
 reset
 printf 'issue\t2\talice\tDependency Dashboard\thttps://github.com/Mavergreen/widget/issues/2\n' >> "$w/observed";recount "$w/observed"
 run human-dashboard-not-excluded 2

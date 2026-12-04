@@ -1,8 +1,8 @@
 # open-work-inspected
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the lifecycle preflight.
 
-Existing or intended home: `fleet:attention`. Tier: remote.
+The read-only Fleet preflight binds complete issue and pull request observations to the repository and revision. It excludes the Renovate Dependency Dashboard issue and surfaces each other open item for explicit review. A missing collection blocks preflight. A maintainer still decides each surfaced item's relevance and any response.
 
 ## Source context
 
