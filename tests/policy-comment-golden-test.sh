@@ -14,11 +14,15 @@ reason='FAIL: the updater requires the NUL-terminated wire payload'
 run() {
  wanted=$1;out=$2;value=$3;golden=$4
  rc=0
- sh "$here/scripts/policy/comment-golden.sh" --root "$repo" --producer scripts/emit.sh --golden "$golden" --failure "$reason" --out "$out" -- "$value" > "$w/command" 2>&1 || rc=$?
+ sh "$here/scripts/policy/comment-conversion.sh" wire --root "$repo" --producer scripts/emit.sh --golden "$golden" --failure "$reason" --out "$out" -- "$value" > "$w/command" 2>&1 || rc=$?
  [ "$rc" = "$wanted" ] || { cat "$w/command";fail "exit $rc, expected $wanted"; }
 }
 run 0 "$w/proof" 'exact payload' tests/fixtures/wire.bin
 sh "$here/scripts/policy/format.sh" validate "$w/proof/report.tsv"
+REVIEWED_REASON=$reason awk -F '\t' '
+ $1=="result" && $2=="comment-why-retained" && $3=="pass" && $5==ENVIRON["REVIEWED_REASON"] {found=1}
+ END{exit !found}' "$w/proof/report.tsv" || fail 'proof did not retain the reviewed test diagnostic'
+
 cmp -s "$w/proof/actual.bin" "$repo/tests/fixtures/wire.bin" || fail 'proof did not preserve exact emitted bytes'
 run 1 "$w/changed" 'exact payload ' tests/fixtures/wire.bin
 [ ! -e "$w/changed" ] || fail 'changed wire bytes published success evidence'

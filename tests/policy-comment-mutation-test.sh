@@ -30,6 +30,10 @@ run() {
 reason='FAIL: startup requires warming before ready'
 run 0 2 "$reason" "$w/proof"
 sh "$here/scripts/policy/format.sh" validate "$w/proof/report.tsv"
+REVIEWED_REASON=$reason awk -F '\t' '
+ $1=="result" && $2=="comment-why-retained" && $3=="pass" && $5==ENVIRON["REVIEWED_REASON"] {found=1}
+ END{exit !found}' "$w/proof/report.tsv" || fail 'proof did not retain the reviewed test diagnostic'
+
 grep -qxF 'PASS: startup warms before ready' "$w/proof/baseline.log" || fail 'missing completed passing baseline'
 grep -qxF "$reason" "$w/proof/mutant.log" || fail 'missing exact reviewed regression'
 awk -F '\t' '

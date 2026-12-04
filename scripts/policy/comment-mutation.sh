@@ -69,6 +69,7 @@ mutant_log=$(evidence_hash "$evidence_work/mutant.log") || exit 2
  printf 'identity\tbaseline-log-sha256\t%s\n' "$baseline_log"
  printf 'identity\tmutant-log-sha256\t%s\n' "$mutant_log"
  printf 'result\tcomment-mutation-proof\tpass\t%s\t%s\t-\n' "$(encode "$file:$line")" "$(encode "$failure")"
- printf 'end\t11\n'
+ comment_conversion_diagnostic "$file:$line"
+ printf 'end\t12\n'
 } > "$evidence_work/report"
 comment_publish "$evidence_work/baseline.log" "$evidence_work/mutant.log"
