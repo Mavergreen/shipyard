@@ -1,8 +1,17 @@
 # cannot-verify-blocked
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native checkout evidence boundary.
 
-Existing or intended home: `scripts/policy/evaluate.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/checkout-evidence.sh`. Tier: checkout.
+
+The evaluator accepts only a completed nonempty frame of verdicts for the
+invoked rule. It writes a blocked verdict with a remedy when a prerequisite or
+runner result is unavailable. The checkout evidence rule also verifies that
+at least one rule measured an applicable subject and no rule was blocked.
+The checkout report gives the number of source subjects and verdicts.
+
+Evidence: `tests/policy-checkout-evidence-test.sh` exercises public reports
+with a forged summary, a remedy-free blocked record and a failed producer.
 
 ## Source context
 
@@ -24,4 +33,4 @@ Binding: Finding:  cannot-verify-blocked/producer-complete: unavailable prerequi
 > matches *every* string in every shell tested here, so one degenerate input turns the whole check into
 > a silent no-op rather than a loud failure.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root ROOT` for checkout results.

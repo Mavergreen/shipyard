@@ -26,26 +26,42 @@ printf 'schema\tshipyard-policy/v1\n' > "$w/report"
 status=0; deferred=0
 awk -F '\t' '$0 !~ /^#/ && NF {print}' "$SELF/registry.tsv" > "$w/rules"
 tab="$(printf '\t')"
+append_verdicts() {
+  if [ "$rc" != 0 ] || ! sh "$SELF/format.sh" validate "$w/runner" 2> "$w/runner-error" ||
+     ! awk -F '\t' -v id="$id" '
+      $1=="schema" || $1=="end" {next}
+      $1!="result" || $2!=id || $4=="" || $5=="" || ($3=="blocked" && ($5=="-" || $6=="" || $6=="-")) {bad=1}
+      $1=="result" {n++}
+      END{exit bad || !n}
+     ' "$w/runner";then
+    printf 'result\t%s\tblocked\t.\trunner did not produce complete matching evidence\trestore the registered runner and its prerequisites\n' "$id" >> "$w/report"
+  else
+    awk -F '\t' '$1=="result"' "$w/runner" >> "$w/report"
+  fi
+}
+evidence_runner=;evidence_id=
 while IFS="$tab" read -r id tier applicability runner subjects exception explanation state operation trigger prerequisite fixture; do
   if [ "$state" = planned ]; then
     printf 'deferred\t%s\t%s\n' "$id" "$prerequisite" >> "$w/report"
     deferred=$((deferred+1)); continue
   fi
   [ "$tier" = "$TIER" ] || continue
+  if [ "$operation" = verify-results ];then
+    [ -z "$evidence_runner" ] || exit 2
+    evidence_runner=$runner;evidence_id=$id
+    continue
+  fi
   rc=0
   set -- "$id" --root "$ROOT" --snapshot "$SNAPSHOT" --kind "$KIND"
   [ "$TIER" = checkout ] || set -- "$@" --prepared "$PREPARED"
   sh "$SELF/$runner" "$@" > "$w/runner" || rc=$?
-  if [ "$rc" != 0 ] || ! sh "$SELF/format.sh" validate "$w/runner" 2> "$w/runner-error"; then
-    printf 'result\t%s\tblocked\t.\trunner did not produce complete evidence\trepair the rule runner\n' "$id" >> "$w/report"
-    status=2; continue
-  fi
-  if ! awk -F '\t' -v id="$id" '$1=="result" {if($2!=id)bad=1; n++} END {exit bad || !n}' "$w/runner"; then
-    printf 'result\t%s\tblocked\t.\trunner returned no matching verdict\trepair the rule runner\n' "$id" >> "$w/report"
-    status=2; continue
-  fi
-  awk '$0 !~ /^schema\t|^end\t/' "$w/runner" >> "$w/report"
+  append_verdicts
 done < "$w/rules"
+if [ -n "$evidence_runner" ];then
+  id=$evidence_id;rc=0
+  sh "$SELF/$evidence_runner" "$id" --results "$w/report" > "$w/runner" || rc=$?
+  append_verdicts
+fi
 pass=0; fail=0; exempt=0; blocked=0; na=0
 awk -F '\t' '$1=="result" {n[$3]++} END {printf "%d %d %d %d %d\n", n["pass"],n["fail"],n["exempt-with-record"],n["blocked"],n["not-applicable"]}' "$w/report" > "$w/counts"
 read -r pass fail exempt blocked na < "$w/counts"
