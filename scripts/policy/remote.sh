@@ -37,7 +37,7 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
  if [ -s "$w/observation" ];then IFS="$sep" read -r principal status value locator sampled < "$w/observation";fi
  verdict=blocked;remedy=collect-readable-observation;provider=;operation=
  measured=$status
- # The organization profile has a source-defined exemption independent of API readability.
+ # spec: tests/policy-remote-contract-test.sh -- the organization profile exemption is independent of API readability.
  [ "$cap" != github-topics ] || measured=observed
  case "$measured" in
  observed|missing)
@@ -83,7 +83,7 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
       topics_value=$value;topics_read=invalid
       printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/topics.json" || exit 2
       rm -f "$w/topics.model"
-      # The model encodes control bytes into sequences that also violate topic syntax.
+      # spec: tests/policy-remote-contract-test.sh -- encoded control bytes also violate the shared topic syntax.
       if sh "$SELF/structured/read.sh" read-json "$w/topics.json" --out "$w/topics.model" 2> "$w/topics.error" &&
        awk -f "$SELF/structured/validate.awk" "$w/topics.model" 2> "$w/topics.error" &&
        sh "$SELF/structured/bind-source.sh" "$w/topics.model" "$w/topics.json" json &&
