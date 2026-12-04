@@ -101,7 +101,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -124,7 +124,7 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed)
+    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line)
       printf '%s\t%s\n' "$1" "$2" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
@@ -387,26 +387,33 @@ while read -r _ ff fh; do
 done < "$tmp/fathost"
 
 if [ -n "$identity_output" ];then
-  # spec: tests/policy-artifact-feed-test.sh -- absence of a manifest feed observation is incomplete evidence.
+  # spec: tests/policy-artifact-feed-test.sh -- manifest identity requires complete scalar readback.
   LC_ALL=C awk '
     $1=="manifest" {manifests[$2]++}
     $1=="manifest-appcast" {if(NF!=3)bad=1;appcasts[$2]++}
+    $1=="manifest-line" {if(NF!=3)bad=1;lines[$2]++}
     END {
-      for(pkg in manifests)if(appcasts[pkg]!=manifests[pkg])bad=1
+      for(pkg in manifests)if(appcasts[pkg]!=manifests[pkg] || lines[pkg]!=manifests[pkg])bad=1
+      for(pkg in lines)if(!(pkg in manifests))bad=1
       for(pkg in appcasts)if(!(pkg in manifests))bad=1
       exit bad ? 2 : 0
     }
-  ' "$facts" || { echo 'conformance: complete manifest appcast observations are required' >&2;exit 2; }
+  ' "$facts" || { echo 'conformance: complete manifest appcast and line observations are required' >&2;exit 2; }
 fi
 
 # spec: tests/artifact-conformance-test.sh -- line identity: an updater's app, bundle id, label and
 #       feed are the derived record's, a lined product's line is its version and its repo's suffix,
 #       and a release is built in the repo the registry assigns each of its products.
 repository="$(sed -n 's/^repository \([^ ][^ ]*\)$/\1/p' "$facts" | head -1)"
-up="${expected%%-mavericks.*}"; up="${up#v}"
-c1="${up%%.*}"; c12=""
+# spec: tests/policy-artifact-line-test.sh -- line components come from upstream, before either packaging suffix.
+up="${expected%%-mavericks.*}"; up="${up%%-mavergreen.*}"; up="${up#v}"
+c1="${up%%.*}"; c1="${c1%%[!0-9]*}"; c12=""
 : > "$tmp/feed-packages"
-case "$up" in *.*) _r="${up#*.}"; c12="$c1${_r%%.*}" ;; esac
+case "$up" in
+  *.*)
+    _r="${up#*.}"; _r="${_r%%.*}"; _r="${_r%%[!0-9]*}"
+    [ -z "$_r" ] || c12="$c1$_r";;
+esac
 while read -r pk P; do
   repo="$(awk -v m="$P" '$1 == "registered" && $2 == m { print $4; exit }' "$facts")"
   [ -n "$repo" ] && [ "$repo" != none ] || continue
@@ -459,14 +466,31 @@ EOF
     done < "$tmp/uc-$pk"
   fi
   ml="$(awk -v p="$pk" '$1 == "manifest-line" && $2 == p { print $3; exit }' "$facts")"
-  case "$ml" in ''|none|cross) lv="" ;; *-cross) lv="${ml%-cross}" ;; *) lv="$ml" ;; esac
+  case "$ml" in
+    ''|none|cross) lv="";;
+    *-cross)
+      lv="${ml%-cross}"
+      if [ -n "$identity_output" ];then
+        retirement_status=0
+        grep -qxF "$P" "$SELF/retiring-cross-names" || retirement_status=$?
+        case "$retirement_status" in
+          0);;
+          1)fail line "$pk uses transitional line $ml, but $P is absent from the retiring cross products" "$pk";;
+          *)exit 2;;
+        esac
+      fi;;
+    *) lv="$ml";;
+  esac
   case "$repo" in
     *-*) case "${repo##*-}" in
            ''|*[!0-9]*) : ;;
-           *) [ -n "$lv" ] || fail line "$pk ships $P from the line repo $repo, so its manifest must declare line ${repo##*-} (or ${repo##*-}-cross); it declares '${ml:-none}'" "$pk" ;;
+           *)
+             [ -n "$lv" ] || identity_finding line measured
+             [ -n "$lv" ] || fail line "$pk ships $P from the line repo $repo, so its manifest must declare line ${repo##*-} (or ${repo##*-}-cross); it declares '${ml:-none}'" "$pk" ;;
          esac ;;
   esac
   if [ -n "$lv" ]; then
+    identity_finding line measured
     case "$repo" in
       *-"$lv") : ;;
       *) fail line "$pk is line $ml, so its repo is <product>-$lv, but scripts/product-names puts $P in $repo" "$pk" ;;
@@ -868,7 +892,7 @@ done < "$facts"
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
   LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed", rules); print "schema","shipyard-policy/v1"}
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
@@ -887,6 +911,7 @@ if [ -n "$identity_output" ];then
       }
       next
     }
+    $2=="measured" {count[$1]++}
     $2=="fail" {failed[$1]++}
     $2=="exempt-with-record" {exempt[$1]++}
     END {

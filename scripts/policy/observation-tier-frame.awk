@@ -17,6 +17,7 @@ BEGIN {
   identities["manifest-outside-complete"]=1
   identities["standalone-shape"]=1
   identities["feed"]=1
+  identities["line"]=1
  } else if (tier=="runtime") {
   required["runtime-evidence-trust"]="trust"
   required["runtime-host"]="host"

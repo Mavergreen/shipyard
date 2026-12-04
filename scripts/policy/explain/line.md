@@ -1,6 +1,10 @@
 # line
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The artifact tier reads each installed manifest line,
+checks it against the registered repository suffix and the release version’s
+first one or two upstream components, and checks the retirement registry before
+accepting a numeric line suffixed `-cross`. A named package with a recorded
+deviation can receive an exemption.
 
 Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
