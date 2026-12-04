@@ -717,9 +717,20 @@ inputs and a zero-program selection require further adapters and currently block
 this operation. Unframed ambient context overrides are rejected. The report
 identifies its raw-program or packed-program scope.
 
-These local measurements carry `execution-authority=none`. Complete public
-`shipyard-check --dist/--runtime` enforcement and publisher adoption remain under
-construction; these operations do not authorize publication.
+Run `shipyard-check --root "$ROOT" --dist "$DIST" --release-context "$CONTEXT"`
+to run checkout checks, derive the release plan and measure native conformance
+and strict compatibility across the complete declared final distribution.
+The context repository must match the checkout's literal GitHub origin.
+The checker requires the full final inventory for feedback plans as well as
+publishing plans.
+
+Add `--runtime "$EVIDENCE"` to verify complete shared runner evidence for tracked
+raw program roles on one declared native Darwin target. Use evidence from a runner
+you trust. The checker verifies the recorded observations and their bindings to
+source, policy and shipped bytes without rerunning the target programs. Package
+installation, multiple targets, external prepared sources and CTest runtime
+scopes still require separate evidence. The public reports carry
+`execution-authority=none`. Keep the existing finalization and publisher gates.
 
 The portable workflow model is available through
 `sh scripts/policy/workflow/model.sh read FILE --revision REVISION --out NEW_MODEL`.
