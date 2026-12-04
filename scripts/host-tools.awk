@@ -47,7 +47,7 @@ BEGIN {
 }
 hd != "" { t = $0; if (hdtabs) sub(/^\t+/, "", t); if (t == hd) hd = ""; next }
 FNR == 1 && /^#!/ { next }
-q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS-only call -- /); next }
+q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS-only call -- [ \t]*[^ \t\r]/); next }
 {
   s = $0; L = length(s); i = 1
   if (q == "" && !cont) atcmd()

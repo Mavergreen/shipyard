@@ -1,8 +1,21 @@
 # skip-accounted
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the strict host test runner.
 
-Existing or intended home: `scripts/check-host-tools.sh`. Tier: checkout.
+Runner: `scripts/policy/run-strict-host-tests.sh`. Tier: operation.
+
+Run `sh scripts/policy/run-strict-host-tests.sh --root ROOT` or run
+`sh scripts/run-repo-tests.sh --strict-host` from the checkout. Strict
+mode reports declared macOS-only tests on other hosts and fails any
+host-agnostic suite that reports a skip by exit 77 or TAP. It requires
+at least one host-agnostic suite to run, including when `tests/` is absent.
+Ordinary runs retain their normal exit 77 skip reporting. Evidence covers
+reported skips. An internal test omission requires separate evidence.
+
+Evidence: `tests/run-repo-tests-test.sh` exercises both entrypoints and
+the missing directory, declared platform, skip and empty-coverage cases.
+`tests/test-evidence-analyzer-test.sh` exercises TAP and unavailable
+analysis.
 
 ## Source context
 

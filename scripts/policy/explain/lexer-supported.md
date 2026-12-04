@@ -1,8 +1,20 @@
 # lexer-supported
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through the shared host tools audit.
 
-Existing or intended home: `scripts/check-host-tools.sh`. Tier: checkout.
+Runner: `scripts/policy/host-tools-declarations.sh`. Tier: operation.
+
+From a checkout, run `sh PATH_TO_SHIPYARD/scripts/policy/host-tools-declarations.sh --required`
+to audit the tracked scripts. The shell lexer recognizes direct commands,
+the documented command prefixes and assignments, substitutions and groups.
+It treats command queries, comments, payload strings, heredoc content and
+function headers as their respective source roles. A guarded call needs a
+named guard on the immediately preceding line.
+
+Evidence: `tests/check-host-tools-test.sh` exercises the command cases
+through the actual audit and covers guard text, blank lines and interposed
+comments. The supported shell forms and remaining parser limits are listed
+in the source context.
 
 ## Source context
 
