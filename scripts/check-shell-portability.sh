@@ -26,6 +26,11 @@ set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 tmpd="$(mktemp -d "${TMPDIR:-/tmp}/shell-portability.XXXXXX")"
 trap 'rm -rf "$tmpd"' EXIT
+inspection=
+if [ "${1-}" = --inspect-subshells ];then
+  [ $# = 2 ] && [ -f "$2" ] && [ -r "$2" ] || exit 2
+  inspection=$2
+fi
 rulesfile="$tmpd/rules"
 : > "$tmpd/negok"
 cat > "$rulesfile" <<'RULES'
@@ -55,7 +60,9 @@ BEGIN { unit = ""; n = 0 }
 END { flush() }
 
 function flush(   i, t) {
-  if (unit == "" || n == 0) return
+  if (unit == "") return
+  if (n == 0) { if (mode == "strict") print unit "\tcomplete"; return }
+  for (i in comments) delete comments[i]
   S = ""
   for (i = 1; i <= n; i++) S = S raw[i] "\n"
   L = length(S); P = 1; LINE = 1; PB = 0; HD = ""; NN = 0; ABORT = 0; ERR = ""; ERRL = 1
@@ -72,9 +79,13 @@ function flush(   i, t) {
   for (i = 1; i <= NN; i++) {
     if (kind[i] != "subshell" && kind[i] != "arith") continue
     if (!masked(i)) continue
-    if (exempt(line[i]) || exempt(cline[i])) continue
+    if (exempt(line[i]) || exempt(cline[i])) {
+      if (mode == "strict") print unit "\t" ln[line[i]] "\texempt"
+      continue
+    }
     print unit "\t" ln[line[i]] "\t" kind[i]
   }
+  if (mode == "strict") print unit "\tcomplete"
 }
 
 function in_condition(i,   a) {
@@ -83,7 +94,11 @@ function in_condition(i,   a) {
   return 0
 }
 
-function exempt(l) { return l > 0 && l <= n && raw[l] ~ /portability-ok:[ \t]*[^ \t]/ }
+function exempt(l) {
+  if (l <= 0 || l > n) return 0
+  if (mode == "strict") return comments[l] ~ /^#[ \t]*portability-ok:[ \t]*[^ \t]/
+  return raw[l] ~ /portability-ok:[ \t]*[^ \t]/
+}
 
 function masked(i,   a, m, p) {
   if (fb[i] || ok[i] || ign[i]) return 0
@@ -123,7 +138,12 @@ function lex(   c, c2, c3, i) {
     c = ch(P)
     if (c == " " || c == "\t" || c == "\r") { P++; continue }
     if (c == "\\" && ch(P + 1) == "\n") { P += 2; LINE++; continue }
-    if (c == "#") { while (P <= L && ch(P) != "\n") P++; continue }
+    if (c == "#") {
+      i=P
+      while (P <= L && ch(P) != "\n") P++
+      comments[LINE]=substr(S,i,P-i)
+      continue
+    }
     break
   }
   TS = P; TL = LINE; TQ = 0
@@ -181,6 +201,7 @@ function dquote(   c) {
 }
 
 function backtick(   c) {
+  if (mode == "strict") { die("backquote substitution requires separate shell analysis"); return }
   while (P <= L) {
     c = ch(P)
     if (c == "\\") { if (ch(P + 1) == "\n") LINE++; P += 2; continue }
@@ -312,6 +333,24 @@ function skipnl() { do next_token(); while (TT == "NL"); unget() }
 
 function expectw(w) { next_token(); if (!(TT == "W" && !TQ && TV == w)) die("expected '" w "', found '" TV "'") }
 
+# spec: tests/unchecked-subshell-test.sh -- a literal or escaped $? never reads the preceding process status.
+function reads_status(s,   i,c,q,nextc) {
+  q=""
+  for (i=1; i<=length(s); i++) {
+    c=substr(s,i,1);nextc=substr(s,i+1,1)
+    if (q=="'") {if(c==q)q="";continue}
+    if (c==sprintf("%c",92) && (q=="" || nextc=="$" || nextc=="`" || nextc==sprintf("%c",34) || nextc==c)) {i++;continue}
+    if (c==q) {q="";continue}
+    if (q=="" && (c=="'" || c=="\"")) {q=c;continue}
+    if (q=="" && index(";&|\n",c)) return 0
+    if (q=="" && c=="#" && (i==1 || substr(s,i-1,1)~/[ \t]/)) return 0
+    if (c=="`" || (c=="$" && nextc=="(")) return 0
+    if (c=="$" && (nextc=="?" || substr(s,i,4)=="${?}")) return 1
+    if (c=="$" && nextc=="{") return 0
+  }
+  return 0
+}
+
 function parse_list(k, owner, ignf,   so, si, t, tail, pend, st) {
   so = CUR; si = CIGN; CUR = owner; CIGN = ignf
   tail = 0; pend = 0
@@ -323,7 +362,7 @@ function parse_list(k, owner, ignf,   so, si, t, tail, pend, st) {
     unget(); st = TS
     t = parse_andor()
     next_token()
-    if (pend && substr(S, st, TS - st) ~ /[$][?]|[$][{][?][}]/) ok[pend] = 1
+    if (pend && reads_status(substr(S, st, TS - st))) ok[pend] = 1
     pend = 0
     if (TT == "OP" && TV == "&") { if (t) ok[t] = 1; tail = 0; continue }
     if ((TT == "OP" && TV == ";") || TT == "NL") { pend = t; tail = t; continue }
@@ -467,6 +506,11 @@ function parse_command(   nd, w, l, prev, cnt) {
 }
 
 AWK
+
+if [ -n "$inspection" ];then
+  LC_ALL=C awk -v mode=strict -f "$tmpd/subshell.awk" "$inspection"
+  exit "$?"
+fi
 
 cat > "$tmpd/guest.awk" <<'AWK'
 function ind(s) { match(s, /^ */); return RLENGTH }

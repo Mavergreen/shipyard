@@ -96,12 +96,12 @@ mk_repo_with_hook() {   # $1 = dir, $2 = hook body
 u1="$work/u-new"
 mk_repo_with_hook "$u1" '#!/bin/sh
 printf "https://example.com/notes/%s\n" "$1"'
-( cd "$u1" && git tag 1.2.3-mavericks.1 )
+( cd "$u1" && git tag 1.2.3-mavericks.1 ) || exit 1
 out="$(cd "$u1" && MAVERICKS_ROOT="$u1" sh "$S" --url-only 1.2.3-mavericks.1)" && rc=0 || rc=$?
 [ "$rc" = 0 ] && [ "$out" = "https://example.com/notes/1.2.3" ] \
   || { echo "FAIL --url-only new upstream: rc=$rc out='$out'"; exit 1; }
 
-( cd "$u1" && git tag 1.2.3-mavericks.2 )
+( cd "$u1" && git tag 1.2.3-mavericks.2 ) || exit 1
 out="$(cd "$u1" && MAVERICKS_ROOT="$u1" sh "$S" --url-only 1.2.3-mavericks.2 2>/dev/null)" && rc=0 || rc=$?
 [ "$rc" = 3 ] && [ -z "$out" ] || { echo "FAIL: a repackage (an earlier -mavericks.N of the same upstream exists) must exit 3 with no output: rc=$rc out='$out'"; exit 1; }
 
@@ -109,14 +109,14 @@ u2="$work/u-nohook"
 mk_repo_with_hook "$u2" '#!/bin/sh
 exit 0'
 rm "$u2/build/upstream-release-notes-url.sh"
-( cd "$u2" && git tag 1.2.3-mavericks.1 )
+( cd "$u2" && git tag 1.2.3-mavericks.1 ) || exit 1
 ( cd "$u2" && MAVERICKS_ROOT="$u2" sh "$S" --url-only 1.2.3-mavericks.1 >/dev/null 2>&1 ) && rc=0 || rc=$?
 [ "$rc" = 4 ] || { echo "FAIL: no hook at all must exit 4: rc=$rc"; exit 1; }
 
 u3="$work/u-junk"
 mk_repo_with_hook "$u3" '#!/bin/sh
 echo not-a-url'
-( cd "$u3" && git tag 1.2.3-mavericks.1 )
+( cd "$u3" && git tag 1.2.3-mavericks.1 ) || exit 1
 ( cd "$u3" && MAVERICKS_ROOT="$u3" sh "$S" --url-only 1.2.3-mavericks.1 >/dev/null 2>&1 ) && rc=0 || rc=$?
 [ "$rc" = 5 ] || { echo "FAIL: a hook that prints junk must exit 5, NOT 0 -- a broken link must be distinguishable from no link: rc=$rc"; exit 1; }
 

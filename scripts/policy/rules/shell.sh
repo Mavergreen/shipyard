@@ -1,0 +1,138 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/policy-shell-contracts-test.sh -- measure the source-bound authored shell set, including modeled guest steps.
+set -eu
+SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+id=${1-};shift
+[ "$id" = subshell-status-read ] || exit 2
+root=;snapshot=
+while [ $# -gt 0 ];do
+ [ $# -ge 2 ] || exit 2
+ case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--kind);;*)exit 2;;esac
+ shift 2
+done
+[ -d "$root" ] && [ -f "$snapshot" ] || exit 2
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-shell.XXXXXX")
+trap 'rm -rf "$w"' EXIT
+tab=$(printf '\t')
+: > "$w/results"
+result() { printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$@" >> "$w/results"; }
+publish() {
+ printf 'schema\tshipyard-policy/v1\n'
+ cat "$w/results"
+ printf 'end\t%s\n' "$(awk 'END{print NR}' "$w/results")"
+ exit 0
+}
+if ! sh "$SELF/source-scope.sh" "$root" "$snapshot" --out "$w/authored";then
+ result blocked . 'authored shell scope could not be bound' 'restore verified tracked inputs and vendored pins'
+ publish
+fi
+# spec: tests/policy-shell-contracts-test.sh -- freeze the complete shell source set before analysis and hash all captured regular files in batches.
+awk -F '\t' '$1=="subject" && $7=="tracked" && ($2~/[.](sh|bats)$/ || $2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/) {
+ print $2 "\t" $3 "\t" $5
+}' "$w/authored" > "$w/paths"
+mkdir "$w/frozen"; : > "$w/frozen-members"; : > "$w/frozen-slots"
+slot=0
+while IFS="$tab" read -r encoded kind digest;do
+ slot=$((slot+1))
+ path=$encoded
+ case "$encoded" in *%*)path=$(printf '%s' "$encoded" | sh "$SELF/format.sh" decode) || exit 2;;esac
+ case "$path" in ''|/*|.|..|../*|*/../*|*/..|*/./*|./*|*//*)exit 2;;esac
+ if [ "$kind" != file ] || [ ! -f "$root/$path" ] || [ -L "$root/$path" ] ||
+    ! cp "$root/$path" "$w/frozen/$slot";then
+  result blocked "$encoded" 'shell source cannot be frozen from the tracked snapshot' 'restore the regular source file'
+  continue
+ fi
+ printf '%s\t%s\t%s\n' "$slot" "$digest" "$encoded" >> "$w/frozen-members"
+ printf '%s\n' "$slot" >> "$w/frozen-slots"
+done < "$w/paths"
+if [ -s "$w/frozen-slots" ];then
+ if ! (cd "$w/frozen" && xargs shasum -a 256 < "$w/frozen-slots") > "$w/frozen-hashes" ||
+    ! LC_ALL=C awk '
+     FILENAME==ARGV[1] {expected[$2]=$1;next}
+     {split($0,record,"\t");if(!(record[1] in expected) || seen[record[1]]++ || expected[record[1]]!=record[2])bad=1}
+     END {for(file in expected)if(seen[file]!=1)bad=1;exit bad ? 2 : 0}
+    ' "$w/frozen-hashes" "$w/frozen-members" ||
+    ! (cd "$w/frozen" && xargs cat < "$w/frozen-slots") > "$w/frozen-bytes" ||
+    ! LC_ALL=C tr -d '\000' < "$w/frozen-bytes" > "$w/nonul" ||
+    ! cmp -s "$w/frozen-bytes" "$w/nonul";then
+  result blocked . 'captured shell sources are malformed or differ from the snapshot' 'restore stable regular source files'
+  publish
+ fi
+fi
+: > "$w/units";: > "$w/members"
+units=$(LC_ALL=C awk -F '\t' -v frozen="$w/frozen" -v units="$w/units" -v members="$w/members" '
+ $3~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ {next}
+ {
+  file=frozen "/" $1
+  print ++count "\t" $3 >> members
+  print "@@unit\t" count >> units
+  row=0
+  while((rc=(getline text < file))>0)print ++row "\t" text >> units
+  close(file)
+  if(rc<0)bad=1
+ }
+ END {if(bad)exit 2;print count+0}
+' "$w/frozen-members") || exit 2
+awk -F '\t' '$3~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/' "$w/frozen-members" > "$w/workflows"
+add_unit() {
+ units=$((units+1))
+ printf '%s\t%s\n' "$units" "$encoded" >> "$w/members"
+ printf '@@unit\t%s\n' "$units" >> "$w/units"
+ LC_ALL=C awk -v start="$1" '{print start+NR-1 "\t" $0}' "$2" >> "$w/units"
+}
+while IFS="$tab" read -r slot digest encoded;do
+ source=$w/frozen/$slot
+ rm -f "$w/model"
+ if ! sh "$SELF/workflow/model.sh" read "$source" --out "$w/model" ||
+    ! sh "$SELF/structured/bind-source.sh" "$w/model" "$source" yaml ||
+    ! LC_ALL=C awk -f "$SELF/workflow/guest-shell.awk" "$w/model" > "$w/guest";then
+  result blocked "$encoded" 'guest shell steps could not be enumerated' 'use supported literal workflow step inputs'
+  continue
+ fi
+ while IFS="$tab" read -r first body;do
+  if ! printf '%s\n' "$body" | sh "$SELF/format.sh" decode > "$w/guest-script";then
+   result blocked "$encoded" 'guest shell step could not be decoded' 'restore a supported workflow scalar'
+   continue
+  fi
+  add_unit "$first" "$w/guest-script"
+ done < "$w/guest"
+done < "$w/workflows"
+if [ "$units" = 0 ];then
+ [ -s "$w/results" ] || result not-applicable . 'no tracked shell scripts or guest step inputs apply' '-'
+ publish
+fi
+# spec: tests/unchecked-subshell-test.sh -- legacy exceptions bind to the exact registered GitHub repository and source path.
+repo=$(sh "$SELF/git-read.sh" "$root" github-repository 2>/dev/null) || repo=
+: > "$w/grandfathered"
+if [ -n "$repo" ] && [ -f "$SELF/../conventions-grandfathered" ];then
+ awk -v repo="${repo#*/}" '$1=="unchecked-subshell" && $2==repo {sub(/^[^ ]+ [^ ]+ /,"");print}' "$SELF/../conventions-grandfathered" > "$w/grandfathered"
+fi
+if sh "$SELF/../check-shell-portability.sh" --inspect-subshells "$w/units" > "$w/findings" &&
+   LC_ALL=C awk -F '\t' -v id="$id" '
+   BEGIN {OFS="\t"}
+   FILENAME==ARGV[1] {grandfathered[$0]=1;next}
+   FILENAME==ARGV[2] {path[$1]=$2;next}
+   function result(rule,status,subject,message,remedy) {print "result",rule,status,subject,message,remedy}
+   {
+    if(!($1 in path) || completed[$1]) {bad=1;next}
+    if(NF==2 && $2=="complete") {completed[$1]=1;next}
+    if(NF==4 && $2=="parse") {
+     completed[$1]=1
+     result(id,"blocked",path[$1],"unsupported shell syntax near line " $3,"use source syntax supported by the shared shell analyzer")
+     next
+    }
+    if(NF!=3 || $2!~/^[1-9][0-9]*$/ || $3!~/^(subshell|arith|exempt)$/) {bad=1;next}
+    if($3=="exempt" || path[$1] in grandfathered) {
+     remedy=($3=="exempt" ? "see the inline portability-ok reason" : "remove the path exception when the status is checked")
+     result(id,"exempt-with-record",path[$1],"documented status exception at line " $2,remedy)
+    } else result(id,"fail",path[$1],"unread " $3 " status at line " $2,"check the status without disabling errexit inside a multi-command subshell")
+   }
+   END {for(unit in path)if(!completed[unit])bad=1;exit bad ? 2 : 0}
+   ' "$w/grandfathered" "$w/members" "$w/findings" > "$w/typed-findings";then
+ cat "$w/typed-findings" >> "$w/results"
+ [ -s "$w/results" ] || result pass . "checked shell status handling in $units subjects" '-'
+else
+ result blocked . 'shell analysis did not complete for the frozen subject set' 'repair the shared shell analyzer'
+fi
+publish
