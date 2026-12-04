@@ -178,6 +178,14 @@ policy_fixture "$w/self-product";r=$w/self-product
 mkdir -p "$r/.github/workflows"
 printf 'on:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
 cp -pR "$scripts" "$r/scripts"
+# spec: scripts/policy/registry.sh -- a self-selected policy checkout tracks its named suites along with its registry.
+awk -F '\t' '$8=="implemented" {print $12}' "$scripts/policy/registry.tsv" > "$w/fixture-paths"
+LC_ALL=C sort -u "$w/fixture-paths" > "$w/unique-fixtures"
+while IFS= read -r path; do
+  [ -f "$here/$path" ] || { echo "FAIL: self-policy lacks registered fixture $path" >&2; exit 1; }
+  mkdir -p "$r/$(dirname "$path")"
+  cp -p "$here/$path" "$r/$path"
+done < "$w/unique-fixtures"
 git -C "$r" add .
 git -C "$r" -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm self-check
 scripts=$(CDPATH='' cd "$r/scripts" && pwd -P)
