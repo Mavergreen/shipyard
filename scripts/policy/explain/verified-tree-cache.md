@@ -6,6 +6,8 @@ The cache records the release archive digest and observed tree identity after
 verification. An unchanged tree takes the cached path. A changed tree goes
 through archive verification and an inventory comparison before it can get a
 new stamp. Unexpected paths and trees that change during verification fail.
+Clang may add its SDKs directory and links named by the central SDK pins. The
+cache identity records that explicit scope and still measures the generated links.
 
 ## Source context
 
