@@ -70,12 +70,20 @@ fi
 # spec: SKILL.md "Family conventions" check 4 -- no Renovate key may restate a value the shared
 #       preset already sets; the SAME key with a DIFFERENT value stays a legal override.
 if [ -f .github/renovate.json ]; then
-  for pair in 'ignoreTests:false'; do
-    k="${pair%%:*}"; presetval="${pair#*:}"
-    grep -q "\"$k\"[[:space:]]*:[[:space:]]*$presetval" .github/renovate.json \
-      && fail "renovate.json sets \"$k\": $presetval, which is exactly what the shared preset sets" \
-              "delete the key (the preset owns it); keep it only to override with a different value"
-  done
+  preset_work="$(mktemp -d "${TMPDIR:-/tmp}/family-renovate.XXXXXX")"
+  if sh "$SELF/policy/structured/read.sh" read-json .github/renovate.json --out "$preset_work/model"; then
+    preset_status=0
+    awk -f "$SELF/policy/renovate-preset-repeat.awk" "$preset_work/model" || preset_status=$?
+    case "$preset_status" in
+      0) ;;
+      1) fail 'renovate.json sets "ignoreTests": false, which repeats the shared preset' \
+              'delete the key (the preset owns it); keep it only to override with a different value' ;;
+      *) fail 'cannot check the shared Renovate preset' 'restore the native preset predicate' ;;
+    esac
+  else
+    fail 'cannot read the Renovate config as strict JSON' 'restore the native reader and fix any malformed JSON'
+  fi
+  rm -rf "$preset_work"
 fi
 
 # spec: SKILL.md "Family conventions" check 4b -- an automerge exception must carry a description

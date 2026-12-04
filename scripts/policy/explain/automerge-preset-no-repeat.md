@@ -1,8 +1,8 @@
 # automerge-preset-no-repeat
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the checkout tier.
 
-Existing or intended home: `fleet:configure`. Tier: remote.
+The native JSON reader verifies the tracked canonical Renovate configuration. A boolean `ignoreTests: false` repeats the shared preset and fails the check. The different value `true` remains legal under this rule. Missing reader evidence or invalid JSON blocks the check. The legacy family gate calls the same predicate.
 
 ## Source context
 
