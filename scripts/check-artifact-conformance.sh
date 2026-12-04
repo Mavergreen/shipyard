@@ -102,7 +102,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -125,7 +125,7 @@ if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
   case "$1" in
-    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name)
+    identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|standalone-shape|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception)
       printf '%s\t%s\t%s\n' "$1" "$2" "${3:-1}" >> "$tmp/identity-findings" || exit 2;;
   esac
 }
@@ -535,6 +535,17 @@ while read -r kind file verdict why install_name; do
     status=1
   fi
 done < "$facts"
+# spec: tests/policy-standalone-exception-test.sh -- an archive can conflict with an exception even without a matching package.
+while read -r kind archive _;do
+  [ "$kind" = asset ] || continue
+  archive_top=$(shipyard_standalone_top "$archive") || continue
+  archive_product=${archive_top#* }
+  [ -n "$(deviation_reason no-standalone "$archive_product")" ] || continue
+  identity_finding standalone-exception measured
+  identity_finding standalone-exception fail
+  echo "conformance: standalone: $archive_product: INGREDIENTS.md declares no-standalone for $archive_product, but the release carries $archive -- drop the declaration or the archive" >&2
+  status=1
+done < "$facts"
 awk '!seen[$2]++' "$tmp/prod-of" > "$tmp/sa-products"
 while read -r pk P; do
   repo="$(awk -v m="$P" '$1 == "registered" && $2 == m { print $4; exit }' "$facts")"
@@ -547,15 +558,16 @@ while read -r pk P; do
       if awk -v n="$n" '$1 == "asset" && $2 == n { f = 1 } END { exit !f }' "$facts"; then have="${have:+$have }$n"; fi
     done
   done
+  reason="$(deviation_reason no-standalone "$P")"
   if [ -n "$have" ]; then
-    if [ -n "$(deviation_reason no-standalone "$P")" ]; then
-      echo "conformance: standalone: $P: INGREDIENTS.md declares no-standalone for $P, but the release carries $have -- drop the declaration or the archive" >&2
-      status=1
-    fi
     for n in $have; do
       awk -v n="$n" '$1 == "standalone" && $2 == n { f = 1 } END { exit !f }' "$facts" \
         || { echo "conformance: standalone: $n: artifact-facts.sh did not judge it with check-standalone-archive.sh" >&2; status=1; }
     done
+  elif [ -n "$reason" ];then
+    identity_finding standalone-exception measured
+    identity_finding standalone-exception exempt-with-record
+    printf 'conformance: no-standalone: DECLARED DEVIATION (%s) -- %s\n' "$P" "$reason"
   elif [ -f "$SELF/conventions-grandfathered" ] && grep -qxF "standalone $repo $P" "$SELF/conventions-grandfathered"; then
     echo "::warning::conformance: standalone: $P: $pk ships $P, and the release carries no $P-${expected#v}-macos-<arch>.tar.gz (grandfathered: standalone $repo $P)"
   else
@@ -914,7 +926,7 @@ done < "$facts"
 if [ -n "$identity_output" ];then
   # spec: tests/artifact-conformance-identity-test.sh -- expose identity findings only after all conformance checks finish.
   LC_ALL=C awk -v repository="$repository" '
-    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line install-path go-trimpath standalone-text standalone-install-name", rules); print "schema","shipyard-policy/v1"}
+    BEGIN {OFS="\t"; rule_count=split("identifier bundle-id launchd-label base repository manifest manifest-outside-complete standalone-shape feed line install-path go-trimpath standalone-text standalone-install-name standalone-exception", rules); print "schema","shipyard-policy/v1"}
     FILENAME==ARGV[1] {
       if($1=="pkg") count["identifier"]++
       if($1=="bundle") count["bundle-id"]++
