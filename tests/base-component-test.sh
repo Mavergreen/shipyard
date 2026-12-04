@@ -31,6 +31,19 @@ out="$(stage 1.0.9 2>&1)"
 case "$out" in *"integer expression expected"*) fail "a non-numeric installed-version must not reach the numeric comparison: $out" ;; esac
 rm "$V/usr/local/bin/mavergreen"; stage 1.0.9
 [ -x "$V/usr/local/bin/mavergreen" ] || fail "a missing helper is reinstalled even from an older base"
+rm -r "$V/etc/paths.d"
+touch "$V/etc/paths.d"
+if stage 1.0.11 > "$w/blocked-install" 2>&1; then
+  fail "a blocked paths.d directory must fail the base install"
+fi
+[ "$(cat "$V/usr/local/mavergreen/.base/installed-version")" = 1.0.9 ] ||
+  fail "a failed base install must not advance the installed version"
+[ -f "$V/usr/local/mavergreen/.base/1.0.11/mavergreen" ] ||
+  fail "a failed base install must keep the staged helper for retry"
+rm "$V/etc/paths.d"
+sh "$w/post-1.0.11" /fake.pkg "$V/" "$V/"
+[ "$(sh "$V/usr/local/bin/mavergreen" version)" = 1.0.11 ] ||
+  fail "retrying after fixing paths.d must install the staged version"
 out="$(sh "$w/post-1.0.9" 2>&1)" && fail "no target volume must fail rather than assume /: $out"
 sh "$S" --out "$w/x.pkg" --version 'v1.0' 2>/dev/null && fail "a non-numeric version must be refused -- the compare is numeric"
 SOURCE_DATE_EPOCH=1700000000; export SOURCE_DATE_EPOCH

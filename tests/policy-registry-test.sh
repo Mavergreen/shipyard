@@ -13,6 +13,7 @@ expect() {
 }
 F="$here/scripts/policy/format.sh"
 R="$here/scripts/policy/registry.sh"
+expect 0 sh "$R" validate
 mkdir -p "$w/explain"
 printf 'Why this rule exists.\n' > "$w/explain/example-rule.md"
 printf 'example-rule\tcheckout\tall\t-\tpath\tnone\texample-rule.md\tplanned\tcheck\tcheckout\t-\tfixture\n' > "$w/registry.tsv"

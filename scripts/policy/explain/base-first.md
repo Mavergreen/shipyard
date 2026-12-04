@@ -1,6 +1,6 @@
 # base-first
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the archive writer and native distribution reader. The portable base fixture builds real packages, reads their component order, and verifies that the product cannot use the reserved base component identifier.
 
 Existing or intended home: `scripts/build-base-component.sh`. Tier: runtime.
 
