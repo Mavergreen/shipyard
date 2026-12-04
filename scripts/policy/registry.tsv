@@ -82,7 +82,7 @@ export-exclusions	runtime	declared	-	typed	scoped	export-exclusions.md	planned	c
 feed	artifact	declared	-	typed	scoped	feed.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 fetch-pinned	checkout	declared	-	typed	scoped	fetch-pinned.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 fetch-verified	operation	declared	-	typed	scoped	fetch-verified.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
-first-readme-reviewed	operation	declared	-	typed	scoped	first-readme-reviewed.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
+first-readme-reviewed	operation	first-published-release	lifecycle-plan.sh	path	none	first-readme-reviewed.md	implemented	release	lifecycle	authenticated-complete-release-history-and-committed-readme	tests/lifecycle-preflight-test.sh
 forced-build	workflow	declared	-	typed	scoped	forced-build.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
 github-topics	remote	declared	-	typed	scoped	github-topics.md	planned	check	remote	legacy-home=scripts/repo-topics.sh	pending
 go-trimpath	artifact	declared	-	typed	scoped	go-trimpath.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
