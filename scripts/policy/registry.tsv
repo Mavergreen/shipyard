@@ -331,7 +331,7 @@ source-tarball-pinned	operation	github-commit-tarball	fetch-pinned-source.sh	typ
 source-verified	operation	declared	-	typed	scoped	source-verified.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
 stage-product-only	operation	declared	-	typed	scoped	stage-product-only.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
 standalone-exception	artifact	declared	-	typed	scoped	standalone-exception.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
-standalone-install-name	artifact	declared	-	typed	scoped	standalone-install-name.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
+standalone-install-name	artifact	declared	rules/artifact.sh	typed	scoped	standalone-install-name.md	implemented	check	artifact	source-planned-dist,native-standalone-dylib-reader,conformance-deviations	tests/policy-standalone-install-name-test.sh
 standalone-notes	artifact	declared	-	typed	scoped	standalone-notes.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
 standalone-relocatable	artifact	declared	-	typed	scoped	standalone-relocatable.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 standalone-required	artifact	declared	-	typed	scoped	standalone-required.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending

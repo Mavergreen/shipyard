@@ -111,7 +111,7 @@ awk '
     }
     # spec: SKILL.md "Standalone archive" -- standalone-install-name names the dylibs whose absolute
     #       install name it lets stand; a bare form or an all-wildcard glob would excuse every dylib.
-    if (check == "standalone-install-name" && (!scoped || glob ~ /^[*?\/]+$/)) {
+    if (check == "standalone-install-name" && (!scoped || glob !~ /[[:alnum:]]/)) {
       print "deviations.sh: \"standalone-install-name\" names the archive paths whose install name it excuses: \"- standalone-install-name:<archive-path glob>: <reason>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }

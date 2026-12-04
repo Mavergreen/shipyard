@@ -17,10 +17,11 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  next
 }
 $1=="standalone-checks" {
- if(expected[$2]!="standalone" || NF!=4 || $3!~/^(pass|fail)$/ ||
-    $4!~/^(pass|fail|not-applicable|exempt-with-record)$/ || standalone_checks[$2]++ ||
+ if(expected[$2]!="standalone" || NF!=5 || $3!~/^(pass|fail)$/ ||
+    $4!~/^(pass|fail|not-applicable|exempt-with-record)$/ ||
+    $5!~/^(pass|fail|not-applicable|exempt-with-record)$/ || standalone_checks[$2]++ ||
     ($3=="pass" && $4=="not-applicable"))bad=1
- if($3=="fail" || $4=="fail") standalone_failure[$2]=1
+ if($3=="fail" || $4=="fail" || $5=="fail") standalone_failure[$2]=1
  next
 }
 $1=="installs" {

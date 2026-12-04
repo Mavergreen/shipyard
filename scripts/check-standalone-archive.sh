@@ -39,7 +39,7 @@
 #          cannot read a Mach-O.
 #          --extract-out exposes the validated top directory only after all checks succeed,
 #          preserving extracted modes; an existing destination is never replaced.
-#          --checks-out captures the completed structural and text verdicts before the aggregate exit.
+#          --checks-out captures completed shape, text and install-name verdicts before the aggregate exit.
 # spec: tests/check-standalone-archive-test.sh and tests/policy-standalone-extract-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
@@ -96,7 +96,8 @@ fi
 : > "$t/findings"
 : > "$t/warnings"
 : > "$t/text-findings"
-shape=fail;text=not-applicable
+: > "$t/name-findings"
+shape=fail;text=not-applicable;name_result=not-applicable
 reqs=""
 if [ -n "$plist" ]; then
   [ -f "$plist" ] || { echo "check-standalone-archive: no mavergreen.plist at $plist" >&2; exit 2; }
@@ -122,7 +123,7 @@ unreadable() {
 }
 report() {
   if [ -n "$checks_out" ];then
-    (set -C; printf '%s %s\n' "$shape" "$text" > "$checks_out") || exit 2
+    (set -C; printf '%s %s %s\n' "$shape" "$text" "$name_result" > "$checks_out") || exit 2
   fi
   sed "s|^|check-standalone-archive: $b: |" "$t/used" "$t/warnings"
   nf="$(wc -l < "$t/findings" | tr -d ' ')"
@@ -303,34 +304,45 @@ while IFS= read -r r; do
     function ok(p) { return p ~ /^(\/usr\/lib\/|\/System\/|@rpath\/|@loader_path(\/|$)|@executable_path(\/|$))/ }
     function rest(k,   s, i) { s = ""; for (i = k; i <= NF; i++) s = s (s == "" ? "" : " ") $i; return s }
     $2 == "dylib" { p = rest(5); w = "loads " p }
-    $2 == "id" { p = rest(3); w = "has the install name " p }
+    $2 == "id" { p = rest(3); w = "has the install name " p; has_id = 1 }
     $2 == "rpath" { p = rest(4); w = "has the rpath " p }
     ($2 == "dylib" || $2 == "id" || $2 == "rpath") && !ok(p) {
       if (!(w in a)) {
         o[++m] = w; a[w] = $1; c[w] = "F"
-        if ($2 == "id" && dg != "") { used = 1; c[w] = (p == own) ? "W" : "A" }
+        if ($2 == "id") {
+          c[w] = "D"
+          if (dg != "") { used = 1; c[w] = (p == own) ? "W" : "A" }
+        }
       } else if (index(" " a[w] " ", " " $1 " ") == 0) a[w] = a[w] "," $1
     }
     END {
+      if (has_id) print "I"
       if (used) print "U"
       for (i = 1; i <= m; i++) {
         x = r " (" a[o[i]] ") " o[i]
         if (c[o[i]] == "W") print "W warning: " x ", excused by standalone-install-name:" dg
-        else if (c[o[i]] == "A") print "F " x ": standalone-install-name:" dg " excuses only the file'"'"'s own install path; the name must be the file'"'"'s own install path " own
-        else print "F " x ", outside /usr/lib, /System, @rpath, @loader_path and @executable_path"
+        else if (c[o[i]] == "A") print "D " x ": standalone-install-name:" dg " excuses only the file'"'"'s own install path; the name must be the file'"'"'s own install path " own
+        else print c[o[i]] " " x ", outside /usr/lib, /System, @rpath, @loader_path and @executable_path"
       }
     }' "$t/mi" > "$t/mj"
   [ -z "$_nn" ] || ! grep -qx U "$t/mj" || echo "$_nn" >> "$t/nameused"
   sed -n 's/^F //p' "$t/mj" >> "$t/findings"
+  sed -n 's/^D //p' "$t/mj" >> "$t/name-findings"
   sed -n 's/^W //p' "$t/mj" >> "$t/warnings"
+  if grep -q '^W ' "$t/mj";then name_result=exempt-with-record
+  elif [ "$name_result" = not-applicable ] && grep -qx I "$t/mj";then name_result=pass;fi
 done < "$t/machos"
 while read -r _en _eg; do
   if [ "$defer" = yes ]; then
     grep -qx "$_en" "$t/nameused" && printf 'standalone-install-name used: %s\n' "$_eg" >> "$t/used"
     continue
   fi
-  grep -qx "$_en" "$t/nameused" || finding "INGREDIENTS.md's standalone-install-name:$_eg excuses nothing in this archive; drop it"
+  grep -qx "$_en" "$t/nameused" || printf "INGREDIENTS.md's standalone-install-name:%s excuses nothing in this archive; drop it\n" "$_eg" >> "$t/name-findings"
 done < "$t/namedevs"
+if [ -s "$t/name-findings" ];then
+  cat "$t/name-findings" >> "$t/findings"
+  name_result=fail
+fi
 for _d in clang22 clang22-cross; do
   _b="${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/$_d/bin"
   [ -n "${OTOOL:-}" ] || [ ! -x "$_b/llvm-otool" ] || OTOOL="$_b/llvm-otool"

@@ -43,6 +43,7 @@ cat > "$w/scripts/policy/rules/artifact.sh" <<'ADAPTER'
    printf 'result\tinstall-path\tnot-applicable\tdist\tno packages\t-\n'
    printf 'result\tgo-trimpath\tnot-applicable\tdist\tno Go binaries\t-\n'
    printf 'result\tstandalone-text\tnot-applicable\tdist\tno archives\t-\n'
+   printf 'result\tstandalone-install-name\tnot-applicable\tdist\tno archives\t-\n'
    printf 'end\t%s\n' "$((n + 7))";;
  esac
 } > "$5/artifact-results"
