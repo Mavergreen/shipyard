@@ -70,4 +70,25 @@ sh "$here/scripts/policy/rules/renovate.sh" renovate-shared-preset --root "$r" -
 verdict blocked
 mv "$r/.github/renovate.json" "$w/outside-config";ln -s "$w/outside-config" "$r/.github/renovate.json"
 run 2;verdict blocked
+# spec: scripts/policy/rules/renovate.sh -- local false repeats the shared preset while an explicit true changes it.
+rm "$r/.github/renovate.json"
+for case_name in duplicate escaped duplicate-package-rule override omitted string-literal invalid;do
+ want=0;expected=pass
+ case "$case_name" in
+  duplicate) extra=',"ignoreTests":false';want=1;expected=fail;;
+  escaped) extra=',"ignoreT\u0065sts":false';want=1;expected=fail;;
+  duplicate-package-rule) extra=',"packageRules":[{"ignoreTests":false}]';want=1;expected=fail;;
+  override) extra=',"ignoreTests":true';;
+  omitted) extra=;;
+  string-literal) extra=',"description":"text containing \"ignoreTests\":false"';;
+  invalid) extra=',"ignoreTests":';want=2;expected=blocked;;
+ esac
+ printf '%s%s}\n' "${valid%?}" "$extra" > "$r/.github/renovate.json"
+ git -C "$r" add .github/renovate.json
+ run "$want"
+ awk -F '\t' -v want="$expected" '$1=="result" && $2=="automerge-preset-no-repeat" && $3==want && $4==".github/renovate.json" {n++} END{exit n!=1}' "$w/report" || {
+  echo "FAIL: no canonical automerge preset verdict for $case_name"
+  exit 1
+ }
+done
 printf 'PASS: policy-renovate-preset\n'

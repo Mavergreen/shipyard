@@ -16,7 +16,7 @@ assertions-fail	runtime	declared	-	typed	scoped	assertions-fail.md	planned	check
 automerge-enabled	remote	source-declared-repository	remote.sh	typed	none	automerge-enabled.md	implemented	check	remote	complete-source-and-fresh-Fleet-metadata	tests/policy-remote-contract-test.sh
 automerge-exception	checkout	declared	-	typed	scoped	automerge-exception.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 automerge-policy	checkout	declared	-	typed	scoped	automerge-policy.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-automerge-preset-no-repeat	remote	declared	-	typed	scoped	automerge-preset-no-repeat.md	planned	check	remote	legacy-home=fleet:configure	pending
+automerge-preset-no-repeat	checkout	tracked-canonical-config	rules/renovate.sh	path	none	automerge-preset-no-repeat.md	implemented	check	checkout	native-json-reader	tests/policy-renovate-preset-test.sh
 backfill-api-behavior	runtime	declared	-	typed	scoped	backfill-api-behavior.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
 backfill-forwarding	decision	declared	-	typed	scoped	backfill-forwarding.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 backfill-no-duplicate	decision	declared	-	typed	scoped	backfill-no-duplicate.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending

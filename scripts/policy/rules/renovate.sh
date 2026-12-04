@@ -3,7 +3,7 @@
 # spec: tests/policy-renovate-path-test.sh -- shared legacy config-location policy accounts for every tracked filename, with frozen declaration evidence and no candidate-code execution.
 set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-case "${1-}" in renovate-path|renovate-shared-preset);;*)exit 2;;esac
+case "${1-}" in renovate-path|renovate-shared-preset|automerge-preset-no-repeat);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=
 while [ $# -gt 0 ];do
@@ -67,6 +67,14 @@ else
   result blocked "$path" 'native JSON reader returned an incomplete or invalid structured model' 'restore the complete shared reader and model validator'
  elif ! sh "$SELF/structured/bind-source.sh" "$w/model" "$w/config" json;then
   result blocked "$path" 'native JSON model belongs to different source bytes, path, or format' 'parse the exact frozen canonical config through the shared native reader'
+ elif [ "$id" = automerge-preset-no-repeat ];then
+  rc=0
+  awk -f "$SELF/renovate-preset-repeat.awk" "$w/model" || rc=$?
+  case "$rc" in
+   0)result pass "$path" 'the configuration does not repeat the shared ignoreTests false default' '-';;
+   1)result fail "$path" 'the local ignoreTests false repeats the shared preset default' 'remove ignoreTests false and inherit the shared default';;
+   *)result blocked "$path" 'the shared preset predicate could not complete' 'restore the native preset predicate';;
+  esac
  elif awk -F '\t' '
   $1=="map" && $2=="$" {root++}
   $1=="scalar" && $2=="$/$schema" && $3=="string" && $4=="https://docs.renovatebot.com/renovate-schema.json" {schema++}
