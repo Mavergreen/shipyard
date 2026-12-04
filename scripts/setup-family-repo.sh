@@ -85,8 +85,18 @@ setup-family-repo: by hand, since GitHub's API cannot set them:
   - if a workflow runs the pins bot, add $name to the mavergreen-pins-bot installation:
     https://github.com/organizations/$org/settings/installations
 EOF
-  topics="$(gh api "repos/$repo/topics" --jq '.names[]')" || die "could not read $repo's topics"
-  if ! sh "$SELF/repo-topics.sh" check "$name" $topics; then
+  # spec: tests/repo-topics-test.sh -- one received line is one topic, including any spaces that make it invalid.
+  topics="$(gh api "repos/$repo/topics" --jq '
+    .names | if type == "array" and all(.[]; type == "string" and length > 0 and (test("[\n\r]") | not))
+    then .[] else error("invalid topic list") end
+  ')" || die "could not read $repo's topics"
+  set --
+  if [ -n "$topics" ]; then
+    while IFS= read -r topic; do set -- "$@" "$topic"; done <<EOF
+$topics
+EOF
+  fi
+  if ! sh "$SELF/policy/remote.sh" topics-check "$name" "$@"; then
     echo "setup-family-repo: $repo's topics do not meet the family rule; fix them, then settle again:" >&2
     echo "  gh repo edit $repo --add-topic <topic> --remove-topic <topic>" >&2
     exit 1
@@ -97,15 +107,16 @@ case "$cmd" in
   create)
     [ $# -ge 3 ] && [ -n "$1" ] || usage
     desc=$1; shift
-    topics="$(sh "$SELF/repo-topics.sh" family | paste -sd' ' -) $*"
-    sh "$SELF/repo-topics.sh" check "$name" $topics || die "fix the topics; nothing was created"
+    family="$(sh "$SELF/repo-topics.sh" family)" || die "could not read the family topic vocabulary"
+    set -- $family "$@"
+    sh "$SELF/policy/remote.sh" topics-check "$name" "$@" || die "fix the topics; nothing was created"
     if gh repo view "$repo" --json name >/dev/null 2>&1; then die "$repo already exists; settle it instead"; fi
     gh repo create "$repo" --public --description "$desc" --disable-wiki >/dev/null || die "could not create $repo"
     echo "setup-family-repo: created $repo (empty)"
-    names="$(for t in $topics; do json_string "$t"; echo; done | paste -sd, -)"
+    names="$(for t do json_string "$t"; echo; done | paste -sd, -)"
     printf '{"names":[%s]}\n' "$names" | gh api -X PUT "repos/$repo/topics" --input - >/dev/null \
       || die "could not write $repo's topics"
-    echo "setup-family-repo: $repo's topics: $topics"
+    echo "setup-family-repo: $repo's topics: $*"
     settle ;;
   settle)
     settle "$@" ;;

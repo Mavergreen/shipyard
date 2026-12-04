@@ -1,6 +1,8 @@
 # repository-topics-audit
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented in the explicit remote tier.
+
+The public repository settings audit reads all visible organization repositories and their topic metadata through one paginated enumeration. It rejects a failed or partial read and sends each exact topic set to the native topic rule. Subject-topic advice appears in the report and preserves a passing outcome.
 
 Contract: Audit topic drift for all selected repositories from the existing single repository enumeration, without a duplicate crawl. Preserve helper outcomes and revisit vocabulary when kinds do not fit or actual topic searches show different usage.
 
