@@ -183,10 +183,40 @@ if [ -n "$APP" ]; then
   set -- "$@" --has-updater
 fi
 sh "$SELF/render-manifest.sh" "$@"
+# spec: tests/stage-product-target-test.sh -- validate the Installer target before calling helpers or hooks.
+emit_target_volume() {
+  printf 'ROOT="${3%%/}"\n'
+  cat <<'TARGET_VOLUME'
+if [ "$3" != / ]; then
+  case "$ROOT" in
+    /*) _target_path="$(CDPATH='' cd -P "$ROOT" 2>/dev/null && pwd -P)" || _target_path= ;;
+    *) _target_path= ;;
+  esac
+  case "$_target_path" in //*) _target_path="${_target_path#/}" ;; esac
+  if [ -z "$_target_path" ] || [ "$_target_path" = / ]; then
+    printf 'invalid target volume: %s\n' "$3" >&2
+    exit 1
+  fi
+else
+  _target_path=/
+fi
+target_contains_directory() {
+  [ -d "$1" ] || return 0
+  _target_dir="$(CDPATH='' cd -P "$1" 2>/dev/null && pwd -P)" || return 1
+  case "$_target_dir" in //*) _target_dir="${_target_dir#/}" ;; esac
+  case "$_target_dir/" in "${_target_path%/}/"*) return 0 ;; esac
+  printf 'directory resolves outside the target volume: %s\n' "$1" >&2
+  return 1
+}
+target_contains_directory "${ROOT}/usr/local" || exit 1
+target_contains_directory "${ROOT}/usr/local/bin" || exit 1
+target_contains_directory "${ROOT}/usr/local/mavergreen" || exit 1
+TARGET_VOLUME
+}
 {
   printf '#!/bin/sh\n'
   printf '[ -n "${3:-}" ] || { echo "%s: preinstall got no target volume; removing nothing" >&2; exit 0; }\n' "$P"
-  printf 'ROOT="${3%%/}"\n'
+  emit_target_volume
   if [ -n "$REQ$REQH" ]; then
     printf '_reqs_missing=0\n'
     # platform: inline the comparator: a product's preinstall runs before the base component's postinstall.
@@ -267,13 +297,14 @@ while [ -n "$_rr" ] && _o="$(/usr/libexec/PlistBuddy -c "Print :outside:$_i" "$_
   esac
 done
 CLEARBUNDLES
+  printf 'target_contains_directory "${ROOT}/usr/local/mavergreen" || exit 1\n'
   printf 'rm -rf "$ROOT/usr/local/mavergreen/%s" 2>/dev/null || echo "%s: could not clear $ROOT/usr/local/mavergreen/%s; files dropped from this version may linger" >&2\n' "$P" "$P" "$P"
   printf 'exit 0\n'
 } > "$SCR/preinstall"
 {
   printf '#!/bin/sh\n'
   printf '[ -n "${3:-}" ] || { echo "%s: postinstall got no target volume" >&2; exit 1; }\n' "$P"
-  printf 'ROOT="${3%%/}"\n'
+  emit_target_volume
   printf 'MG="$ROOT/usr/local/bin/mavergreen"\n'
   cat <<'HELPERPICK'
 if [ ! -x "$MG" ]; then
