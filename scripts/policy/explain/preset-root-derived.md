@@ -1,8 +1,15 @@
 # preset-root-derived
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the tracked shared CMake preset collection.
 
-Existing or intended home: `scripts/assert-tree-clean.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/presets.sh`. Tier: checkout.
+
+Both shipped hidden target presets must derive their build directory
+from the caller's `MAVERICKS_BUILD_ROOT`, the checkout's `sourceDirName`
+and the target architecture. They pass the same caller root to the
+toolchain guard. The native checker verifies the complete tracked JSON.
+
+Evidence: `tests/policy-preset-roots-test.sh`.
 
 ## Source context
 
@@ -58,4 +65,4 @@ Binding: Finding: EXAMPLE JSON local preset inherits x86_64 and overrides root; 
 >       "environment": {"MAVERICKS_BUILD_ROOT": "/private/tmp/build/$env{USER}"}}]}
 >   ```
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root ROOT` for checkout results.

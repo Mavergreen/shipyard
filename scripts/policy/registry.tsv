@@ -224,7 +224,7 @@ pr-explicit	decision	declared	-	typed	scoped	pr-explicit.md	planned	check	decisi
 preset-icon-current	artifact	declared	-	typed	scoped	preset-icon-current.md	planned	check	artifact	legacy-home=scripts/check-preset-icons.sh	pending
 preset-icon-evidence	artifact	declared	-	typed	scoped	preset-icon-evidence.md	planned	check	artifact	legacy-home=scripts/check-preset-icons.sh	pending
 preset-name-unique	checkout	declared	-	typed	scoped	preset-name-unique.md	planned	check	checkout	legacy-home=scripts/assert-tree-clean.sh	pending
-preset-root-derived	checkout	declared	-	typed	scoped	preset-root-derived.md	planned	check	checkout	legacy-home=scripts/assert-tree-clean.sh	pending
+preset-root-derived	checkout	shared-presets	rules/presets.sh	configure-preset	none	preset-root-derived.md	implemented	check	checkout	tracked-shared-preset-source	tests/policy-preset-roots-test.sh
 producer-complete	artifact	declared	rules/artifact.sh	typed	none	producer-complete.md	implemented	check	artifact	source-planned-dist,pinned-readers	tests/policy-distribution-tier-test.sh
 product-disclaimer	decision	declared	-	typed	scoped	product-disclaimer.md	planned	check	decision	legacy-home=scripts/render-manifest.sh	pending
 product-single-prefix	runtime	declared	-	typed	scoped	product-single-prefix.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
