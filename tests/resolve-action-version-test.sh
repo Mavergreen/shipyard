@@ -32,4 +32,19 @@ if sh "$S" nonexistent-ref "file://$remote" >/dev/null 2>&1; then
   echo "FAIL: a tag we never released names no release and must not resolve"; exit 1
 fi
 
+# spec: scripts/resolve-action-version.sh -- a release-shaped prefix is not a complete exact pin.
+rc=0; out="$(sh "$S" v1.0.126-candidate "file://$remote" 2>"$work/error")" || rc=$?
+[ "$rc" -eq 1 ] && [ -z "$out" ] || { echo 'FAIL: a release-shaped prefix became an exact version';exit 1; }
+
+git tag v2.0.0
+git tag -a v2 -m 'v2 -> v2.0.0'
+[ "$(sh "$S" v2 "file://$remote")" = 2.0.0 ] || { echo 'FAIL: moving v2 read a release from a different major line';exit 1; }
+git tag v1.0.127
+rc=0; out="$(sh "$S" v1 "file://$remote" 2>"$work/error")" || rc=$?
+[ "$rc" -eq 1 ] && [ -z "$out" ] || { echo 'FAIL: ambiguous same-commit versions were silently selected';exit 1; }
+grep -q 'multiple release versions' "$work/error" || { echo 'FAIL: ambiguous versions omitted their reason';exit 1; }
+
+sh "$here/../scripts/policy-check.sh" --list > "$work/list"
+awk -F '\t' '$1=="action-version-known" && $2=="implemented" {n++} END{exit n!=1}' "$work/list" ||
+ { echo 'FAIL: action version resolver omitted from registered operation coverage';exit 1; }
 echo "PASS: resolve-action-version"

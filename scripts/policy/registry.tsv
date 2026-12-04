@@ -1,6 +1,6 @@
 # id	tier	applicability	runner	subject-kind	exception-mode	explanation	state	operation	trigger	prerequisites	fixture-suite
 action-version-current	workflow	declared	-	typed	scoped	action-version-current.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-action-version-known	operation	declared	-	typed	scoped	action-version-known.md	planned	check	operation	legacy-home=scripts/resolve-action-version.sh	pending
+action-version-known	operation	action-install-version	rules/resolve-action-version.sh	typed	none	action-version-known.md	implemented	resolve-action-version	action-install	consumer-ref;remote-tags-for-moving-ref	tests/resolve-action-version-test.sh
 app-package-grants	remote	declared	-	typed	scoped	app-package-grants.md	planned	check	remote	legacy-home=fleet:configure	pending
 arch-declared	artifact	declared	-	typed	scoped	arch-declared.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 archive-primary	artifact	declared	-	typed	scoped	archive-primary.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
