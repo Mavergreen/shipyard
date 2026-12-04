@@ -1,8 +1,18 @@
 # rule-explanation-fixtures
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented as a checkout check of policy source.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+Runner: `scripts/policy/rules/registry-metadata.sh`. Tier: checkout.
+
+Policy checkouts must track each rule’s explanation with its registry row.
+Implemented rows also require their named runner and fixture suite as
+nonempty tracked regular files. The registry parser checks the declarations
+and leaves candidate code unexecuted. Fixture outcomes and the accuracy of
+explanations are verified through the separate test and review commands.
+
+Evidence: `tests/policy-rule-metadata-test.sh` exercises the public check
+with tracked files, an untracked fixture and a symlink in place of an
+explanation.
 
 ## Source context
 
@@ -27,4 +37,4 @@ Binding: Finding:  rule-explanation-fixtures: add new check and its source rule 
 > Adding a check is cheap; adding one **without its rule here** is a trap for the next person. Land both
 > in the same commit.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root ROOT` for checkout results.

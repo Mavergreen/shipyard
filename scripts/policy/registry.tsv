@@ -280,7 +280,7 @@ root-derived	checkout	declared	-	typed	scoped	root-derived.md	planned	check	chec
 rosetta-build-alternative	runtime	declared	-	typed	scoped	rosetta-build-alternative.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
 rosetta-exception-approved	runtime	declared	-	typed	scoped	rosetta-exception-approved.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
 rosetta-none	runtime	declared	-	typed	scoped	rosetta-none.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
-rule-explanation-fixtures	checkout	declared	-	typed	scoped	rule-explanation-fixtures.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+rule-explanation-fixtures	checkout	policy-source	rules/registry-metadata.sh	path	none	rule-explanation-fixtures.md	implemented	check	checkout	tracked-rule-registry-and-fixtures	tests/policy-rule-metadata-test.sh
 run-queue-inspected	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	run-queue-inspected.md	implemented	preflight	lifecycle	fresh-complete-Fleet-run-observation	tests/lifecycle-preflight-test.sh
 runner-memory	operation	declared	-	typed	scoped	runner-memory.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending
 rust-linux	operation	declared	-	typed	scoped	rust-linux.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending

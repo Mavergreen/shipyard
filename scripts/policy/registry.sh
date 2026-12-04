@@ -4,18 +4,26 @@
 set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 mode=${1:-}; [ $# -gt 0 ] && shift
-registry="$SELF/registry.tsv"; ledger=; source=
+registry="$SELF/registry.tsv"; ledger=; source=; snapshot=
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || { echo 'policy-registry: option needs a value' >&2; exit 2; }
   case "$1" in
     --registry) registry=$2 ;;
     --ledger) ledger=$2 ;;
     --source) source=$2 ;;
+    --checkout-snapshot) snapshot=$2 ;;
     *) echo "policy-registry: unknown option $1" >&2; exit 2 ;;
   esac
   shift 2
 done
-case "$mode" in validate|list) ;; *) echo 'usage: registry.sh validate|list [--registry FILE] [--ledger FILE --source FILE]' >&2; exit 2 ;; esac
+case "$mode" in
+  validate|list) [ -z "$snapshot" ] || exit 2 ;;
+  checkout-metadata) [ -n "$snapshot" ] && [ -z "$ledger$source" ] || exit 2 ;;
+  *)
+    echo 'usage: registry.sh validate|list [--registry FILE] [--ledger FILE --source FILE]' >&2
+    echo '       registry.sh checkout-metadata --registry FILE --checkout-snapshot FILE' >&2
+    exit 2 ;;
+esac
 [ -r "$registry" ] || { echo "policy-registry: cannot read $registry" >&2; exit 2; }
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-registry.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 awk -F '\t' '
@@ -35,6 +43,37 @@ awk -F '\t' '
   END { exit errors ? 2 : 0 }
 ' "$registry" > "$w/rows" || exit 2
 [ -s "$w/rows" ] || { echo 'policy-registry: empty registry' >&2; exit 2; }
+if [ "$mode" = checkout-metadata ];then
+  sh "$SELF/format.sh" validate "$snapshot" || exit 2
+  # spec: tests/policy-rule-metadata-test.sh -- check fixture and rule attachments against tracked source, without executing proposed runners.
+  LC_ALL=C awk -F '\t' '
+    BEGIN {empty_hash="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    function safe(path) {return path!="" && path!~/^\/|(^|\/)\.\.?($|\/)|\/\/|\/$|\\/}
+    function require_file(path,role,id, subject) {
+      if(!safe(path)) {
+        print "scripts/policy/registry.tsv\t" id " has an invalid " role " path"
+        return
+      }
+      subject=path
+      gsub(/%/,"%25",subject)
+      if(!tracked[subject])print subject "\t" id " needs a nonempty tracked regular " role
+    }
+    FILENAME==ARGV[1] {
+      if($1=="subject" && $3=="file" && $7=="tracked" &&
+         $5!=empty_hash)tracked[$2]=1
+      next
+    }
+    {
+      require_file("scripts/policy/explain/" $7,"explanation",$1)
+      if($8=="implemented") {
+        if(!safe($4))print "scripts/policy/registry.tsv\t" $1 " has an invalid rule runner path"
+        else require_file("scripts/policy/" $4,"runner",$1)
+        require_file($12,"fixture suite",$1)
+      }
+    }
+  ' "$snapshot" "$w/rows"
+  exit "$?"
+fi
 registry_dir="$(dirname "$registry")"
 tab="$(printf '\t')"
 while IFS="$tab" read -r id tier applies runner subjects exceptions explain state operation trigger prereqs fixtures; do
