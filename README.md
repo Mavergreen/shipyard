@@ -404,7 +404,9 @@ checks a product even when its marker files are missing; `--kind non-product`
 explicitly classifies another repository. Unknown classification blocks. Artifact,
 runtime checks remain pending tiers requiring built inputs and target evidence.
 `shipyard-check --repo-state [--repo OWNER/REPO] --root ROOT` delegates a read-only
-configuration audit to an external host `mavergreen-fleet`. It reports the observed
+configuration audit to an external host `mavergreen-fleet`. Checkout checks run
+first; a local failure stops before credential lookup. Completed audit reports
+retain both sets of results. It reports the observed
 account and source-bound settings; missing or incomplete evidence blocks. Omit
 `--repo` only when origin is one literal GitHub URL. This command applies no
 repairs and does not prove runtime credentials or complete convention adoption.
