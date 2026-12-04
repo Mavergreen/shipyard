@@ -254,7 +254,7 @@ remote-audit	remote	declared	-	typed	scoped	remote-audit.md	planned	check	remote
 renovate-manager-current	checkout	declared	-	typed	scoped	renovate-manager-current.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 renovate-path	checkout	tracked-config-paths	rules/renovate.sh	path	scoped	renovate-path.md	implemented	check	checkout	shared-deviation-parser	tests/policy-renovate-path-test.sh
 renovate-shared-preset	checkout	tracked-canonical-config	rules/renovate.sh	path	none	renovate-shared-preset.md	implemented	check	checkout	native-json-reader	tests/policy-renovate-preset-test.sh
-repackage-caller	workflow	declared	-	typed	scoped	repackage-caller.md	planned	check	workflow	legacy-home=.github/workflows/repackage-on-ingredient-bump.yml	pending
+repackage-caller	workflow	tracked-ingredient-caller	workflow/repackage-caller.sh	workflow-call	none	repackage-caller.md	implemented	check	workflow	complete-tracked-workflow-and-ingredient-selection	tests/policy-repackage-caller-test.sh
 repackage-owner-key	operation	declared	-	typed	scoped	repackage-owner-key.md	planned	check	operation	legacy-home=scripts/ingredient-pins.sh	pending
 reply-suggested-only	remote	declared	-	typed	scoped	reply-suggested-only.md	planned	check	remote	legacy-home=fleet:attention	pending
 repo-bootstrap-branch	remote	declared	-	typed	scoped	repo-bootstrap-branch.md	planned	check	remote	legacy-home=fleet:configure	pending
