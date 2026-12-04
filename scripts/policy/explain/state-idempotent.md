@@ -1,6 +1,6 @@
 # state-idempotent
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the native digest decision consumed by release planning and reconcile. Matching published state suppresses automatic publishing while a caller’s explicit local release remains deliberate. Automated callers must repeat the decision at their actual publish boundary.
 
 Existing or intended home: `scripts/release-state.sh`. Tier: operation.
 

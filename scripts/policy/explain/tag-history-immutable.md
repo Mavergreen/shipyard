@@ -1,6 +1,6 @@
 # tag-history-immutable
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the shared publish tag guard. A previously taken exact tag blocks the supported publish operation and calls for a newly built version. This is an observation before upload.
 
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
