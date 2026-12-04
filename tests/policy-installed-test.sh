@@ -166,7 +166,10 @@ mkdir "$w/farm"; ln -s "$prefix/bin/shipyard-check" "$w/farm/shipyard-check"
 source_fixture "$w/source-case"
 sh "$root/scripts/prepare-product-sources.sh" --root "$w/source-case/repo" --inputs inputs.tsv --out "$w/prepared" --manifest "$w/manifest" > "$w/preparation.log" 2>&1 || fail 'source fixture preparation'
 "$prefix/bin/shipyard-check" --root "$w/source-case/repo" --sources "$w/prepared" --format records > "$w/installed-sources" || fail 'installed source-operation dependency closure'
-awk -F '\t' '$1=="result" {n++; if($3!="pass")bad=1} END {exit bad || n!=2}' "$w/installed-sources" || fail 'installed operation omitted a proof'
+awk -F '\t' '
+  $1=="result" {if($3!="pass" || seen[$2]++)bad=1}
+  END {exit (bad || !seen["source-inputs-verified"] || !seen["source-provenance-complete"] || !seen["patches-applied-once"])}
+' "$w/installed-sources" || { cat "$w/installed-sources";fail 'installed source operation omitted a required proof'; }
 git -C "$w/product" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
 revision=$(git -C "$w/product" rev-parse HEAD)
 remote=$prefix/share/cmake/MavericksShipyard/scripts/policy/remote.sh
