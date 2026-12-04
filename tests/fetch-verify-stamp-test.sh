@@ -27,7 +27,7 @@ printf '%s  widget-1.0-linux-x86_64.tar.gz\n' "$sha" > "$rel/SHA256SUMS"
 fetch() {
   : > "$w/calls"
   MAVERGREEN_PRODUCT_NAMES="$w/names" MAVERGREEN_RELEASES="file://$w/rel" MAVERGREEN_TAR_CACHE="$w/cache" \
-    PATH="$w/shim:$PATH" sh "$H" widget 1.0 "$w/out/widget" >/dev/null 2>&1
+    PATH="$w/shim:$PATH" sh "$H" widget 1.0 "$w/out/widget" >"$w/fetch-out" 2>"$w/fetch-error"
 }
 calls() { wc -l < "$w/calls" | tr -d ' '; }
 
@@ -35,6 +35,14 @@ fetch || fail "the first fetch must succeed"
 [ "$(calls)" -ge 1 ] || fail "the first fetch must verify, saw $(calls) hash calls"
 fetch || fail "the second fetch must succeed"
 [ "$(calls)" -eq 0 ] || fail "the second fetch of an unchanged tree must verify zero times, saw $(calls)"
+
+printf 'untracked\n' > "$w/out/widget/bin/extra-tool"
+if fetch; then fail "a cached tree with an unlisted entry must not pass"; fi
+[ "$(calls)" -ge 1 ] || fail "an added entry must trigger full verification"
+grep -qF 'unlisted cached entry: bin/extra-tool' "$w/fetch-error" || fail "the unlisted entry must be named"
+[ -f "$w/out/widget/bin/extra-tool" ] || fail "a rejected entry should remain for diagnosis"
+rm "$w/out/widget/bin/extra-tool"
+fetch || fail "a cached tree restored to the archive inventory must pass"
 
 sleep 1
 printf 'tampered\n' > "$w/out/widget/data"

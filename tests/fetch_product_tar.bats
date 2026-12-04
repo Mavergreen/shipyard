@@ -56,9 +56,9 @@ PY
 @test 'validates cached executable contents and retains an unchanged prefix' {
   fixture
   run sh "$HELPER" widget 1.0 "$DEST"; [ "$status" -eq 0 ]
-  echo kept > "$DEST/marker"
+  ident="$(python3 -c 'import os, sys; print(os.stat(sys.argv[1]).st_ino)' "$DEST")"
   run sh "$HELPER" widget 1.0 "$DEST"; [ "$status" -eq 0 ]
-  [ -f "$DEST/marker" ]
+  [ "$(python3 -c 'import os, sys; print(os.stat(sys.argv[1]).st_ino)' "$DEST")" = "$ident" ]
   echo corrupt > "$DEST/bin/tool"
   run sh "$HELPER" widget 1.0 "$DEST"; [ "$status" -ne 0 ]
 }
