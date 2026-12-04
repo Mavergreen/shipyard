@@ -50,7 +50,14 @@ case "$1 $2" in
   "repo create") echo "create $*" >> "$STUB/log"; : > "$STUB/exists"; exit 0 ;;
   "repo list") printf 'legacy\n' >> "$STUB/audit-calls"; cat "$STUB/list"; exit 0 ;;
   "api --paginate")
-    [ "$3" = 'orgs/Mavergreen/repos?type=all&per_page=100' ] || exit 98
+    case "$3" in
+      repos/Mavergreen/*/actions/workflows?per_page=100)
+        [ ! -e "$STUB/workflows-denied" ] || exit 1
+        if [ -f "$STUB/workflows" ]; then cat "$STUB/workflows"; else echo 'total 0'; fi
+        exit ;;
+      'orgs/Mavergreen/repos?type=all&per_page=100') ;;
+      *) exit 98 ;;
+    esac
     printf 'paginated\n' >> "$STUB/audit-calls"
     cat "$STUB/list"
     [ ! -e "$STUB/list-incomplete" ]
@@ -108,6 +115,22 @@ grep -q 'audit-repo-settings: 1 setting' "$work/out" || fail "the audit counted 
 
 printf '%s\n' "good $FAM cli thing" > "$STUB/list"
 sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1 || fail "the audit refused a compliant org: $(cat "$work/out")"
+
+# spec: scripts/audit-repo-settings.sh -- a missing workflow and a failed or clipped inventory are distinct.
+: > "$STUB/workflows-denied"
+if sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1; then fail 'audit classified an unreadable workflow inventory as a non-product'; fi
+grep -q 'workflow inventory unavailable' "$work/out" || fail 'audit omitted the missing workflow evidence'
+rm "$STUB/workflows-denied"
+printf 'total 2\nworkflow 10 .github%%2Fworkflows%%2Fci.yml active\n' > "$STUB/workflows"
+if sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1; then fail 'audit accepted an incomplete workflow inventory'; fi
+grep -q 'workflow inventory unavailable' "$work/out" || fail 'audit omitted missing workflow pages'
+printf 'total 2\nworkflow 10 .github%%2Fworkflows%%2Fci.yml active\nworkflow 10 .github%%2Fworkflows%%2Frelease.yml active\n' > "$STUB/workflows"
+if sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1; then fail 'audit accepted duplicate workflow IDs'; fi
+grep -q 'workflow inventory unavailable' "$work/out" || fail 'audit omitted contradictory workflow rows'
+printf 'total 1\nworkflow 10 .github%%2Fworkflows%%2Frelease.yml disabled_manually\n' > "$STUB/workflows"
+if sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1; then fail 'audit treated a disabled release workflow as absent'; fi
+grep -q 'release.yml is disabled_manually' "$work/out" || fail 'audit omitted the disabled release workflow'
+rm "$STUB/workflows"
 
 # spec: scripts/audit-repo-settings.sh -- a later-page failure invalidates already-returned rows.
 : > "$STUB/list-incomplete"

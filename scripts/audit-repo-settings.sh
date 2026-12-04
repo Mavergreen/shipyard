@@ -42,10 +42,44 @@ while read -r repo topics <&3; do
     done
   fi
 
-  if ! gh api "repos/$org/$repo/contents/.github/workflows/release.yml" --jq '.name' >/dev/null 2>&1; then
-    printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(no release.yml — not a product repo)'
+  # spec: tests/repo-topics-test.sh -- workflow absence is a verdict only after all pages match the advertised total.
+  inventory_status=0
+  workflow_recs="$(gh api --paginate "repos/$org/$repo/actions/workflows?per_page=100" --jq '
+    if (.total_count | type) == "number" and (.workflows | type) == "array"
+    then "total \(.total_count)", (.workflows[] |
+      if (.id | type) == "number" and (.path | type) == "string" and (.state | type) == "string"
+      then "workflow \(.id) \(.path | @uri) \(.state)" else error("invalid workflow row") end)
+    else error("invalid workflow inventory") end
+  ' 2>/dev/null)" || inventory_status=$?
+  if [ "$inventory_status" = 0 ]; then
+    workflow_state="$(printf '%s\n' "$workflow_recs" | LC_ALL=C awk '
+      $1=="total" && NF==2 && $2~/^(0|[1-9][0-9]*)$/ {
+        if(totals && expected!=$2)bad=1
+        expected=$2;totals++;next
+      }
+      $1=="workflow" && NF==4 && $2~/^[1-9][0-9]*$/ && $3~/^[A-Za-z0-9._%~-]+$/ &&
+          $4~/^[a-z_]+$/ && !ids[$2]++ && !paths[$3]++ {
+        count++
+        if($3==".github%2Fworkflows%2Frelease.yml")state=$4
+        next
+      }
+      {bad=1}
+      END {
+        if(!totals || count+0!=expected+0 || bad)exit 2
+        if(state!="")print state
+      }
+    ')" || inventory_status=$?
+  fi
+  if [ "$inventory_status" != 0 ]; then
+    printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(workflow inventory unavailable)'
+    bad=$((bad + 1))
     continue
   fi
+  case "$workflow_state" in
+    '') printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(no release.yml in the complete workflow inventory)'; continue ;;
+    active) ;;
+    *) printf '%-28s %-10s %-10s release.yml is %s\n' "$repo" "$vis" "$am" "$workflow_state"; bad=$((bad + 1)); continue ;;
+  esac
 
   # platform: take the EXIT STATUS, not the output. On a 404 (no protection) gh prints its error
   #           JSON to STDOUT and exits non-zero; `|| true` kept that JSON as the value, so a repo
@@ -105,7 +139,7 @@ EOF
 
 echo
 if [ "$bad" -eq 0 ]; then
-  echo "audit-repo-settings: ok — every repo is public with the family's topics, and every product repo can automerge a green bump and requires its 10.9 acceptance job"
+  echo "audit-repo-settings: ok — every repo is public with the family's topics; observed release workflows have auto-merge and classic required checks"
   exit 0
 fi
 echo "audit-repo-settings: $bad setting(s) keep org secrets from a private repo, miss the family's topics, would stop a green Renovate bump from merging, or let a PR merge without its 10.9 acceptance job" >&2
