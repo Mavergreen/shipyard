@@ -324,7 +324,7 @@ slim-marker-order	runtime	declared	-	typed	scoped	slim-marker-order.md	planned	c
 slim-revisit	runtime	declared	-	typed	scoped	slim-revisit.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 slim-target-preserved	runtime	declared	-	typed	scoped	slim-target-preserved.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 smoke-only-publishing	workflow	declared	-	typed	scoped	smoke-only-publishing.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
-source-date-epoch-policy	operation	declared	-	typed	scoped	source-date-epoch-policy.md	planned	check	operation	legacy-home=scripts/source-date-epoch.sh	pending
+source-date-epoch-policy	operation	shared-package-and-build-timestamp	build-epoch.sh	typed	none	source-date-epoch-policy.md	implemented	source-date-epoch	artifact-mtime	explicit-epoch-or-completed-root-bound-head-read	tests/source-date-epoch.bats
 source-digest-pinned	operation	declared	-	typed	scoped	source-digest-pinned.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
 source-not-vendored	operation	declared	-	typed	scoped	source-not-vendored.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
 source-tarball-pinned	operation	github-commit-tarball	fetch-pinned-source.sh	typed	none	source-tarball-pinned.md	implemented	fetch-pinned-source	source-fetch	immutable-commit-and-verified-archive-digest	tests/fetch_pinned_source.bats
