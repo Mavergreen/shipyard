@@ -32,11 +32,13 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
           set -u
+          # spec: tests/ingredients-settled-workflow-test.sh -- only exact GitHub label names can authorize the bypass.
+          labels="$(printf '%s\n' "$LABELS_JSON" | jq -er 'map(select(.=="urgent" or .=="security")) | join(",")')" || exit 1
           rc=0
-          out="$(sh "$SHIPYARD_SCRIPTS/ingredients-settled.sh" --repo "$REPO" --base "$BASE" --head "$HEAD" --labels "$LABELS" --branch "$BRANCH")" || rc=$?
+          out="$(sh "$SHIPYARD_SCRIPTS/ingredients-settled.sh" --repo "$REPO" --base "$BASE" --head "$HEAD" --labels "$labels" --branch "$BRANCH")" || rc=$?
           echo "$out"
           case "$rc" in 0) state=success ;; 1) state=pending ;; *) state=failure ;; esac
           desc="$(printf '%s\n' "$out" | grep -v '^::' | head -n 1 | python3 -c "import sys; sys.stdout.write(sys.stdin.buffer.read().decode('utf-8', 'replace').rstrip('\\n')[:140])")"
@@ -53,8 +55,10 @@ jobs:
           failed=0
           gh pr list --repo "$REPO" --state open --limit 200 \
             --json number,headRefName,headRefOid,baseRefOid,isCrossRepository,labels > prs.json || exit 1
+          # spec: tests/ingredients-settled-workflow-test.sh -- a list clipped at the API budget cannot certify the complete sweep.
+          jq -e 'type=="array" and length < 200' prs.json >/dev/null || exit 1
           jq -r '.[] | select(.isCrossRepository == false and (.headRefName | startswith("renovate/")))
-                 | [.number, .headRefName, .headRefOid, .baseRefOid, ([.labels[].name] | join(","))] | @tsv' prs.json > prs.tsv || exit 1
+                 | [.number, .headRefName, .headRefOid, .baseRefOid, ([.labels[].name | select(.=="urgent" or .=="security")] | join(","))] | @tsv' prs.json > prs.tsv || exit 1
           tab="$(printf '\t')"
           while IFS="$tab" read -r number branch head base labels; do
             echo "::group::PR #$number"

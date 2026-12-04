@@ -1,6 +1,8 @@
 # settled-backstop
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through the shared ingredient status operation.
+
+The shared decision measures the latest publication time among all bumped ingredients, using their exact published tags. An unresolved dependency warns and settles at or after twenty-four hours. A draft, different tag, or unavailable publication date blocks the decision.
 
 Existing or intended home: `scripts/ingredients-settled.sh`. Tier: remote.
 

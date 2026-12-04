@@ -1,6 +1,8 @@
 # ingredient-settled
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through the shared ingredient status operation.
+
+The shared status decision evaluates declared ingredients of a Renovate PR against published dependencies. Exact urgent and security labels can settle a PR immediately. The public workflow sends each decision to the relevant head SHA and maps unreadable evidence to failure.
 
 Existing or intended home: `scripts/ingredients-settled.sh`. Tier: remote.
 
