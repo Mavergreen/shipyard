@@ -1,6 +1,9 @@
 # standalone-exception
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. A bare or short-name scoped `no-standalone` reason records
+an exemption for its matching packaged products. The artifact tier fails an
+exception that applies to any shipped standalone archive, including an
+archive published without a product package.
 
 Existing or intended home: `scripts/check-standalone-archive.sh`. Tier: artifact.
 

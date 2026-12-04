@@ -103,6 +103,11 @@ awk '
       print "deviations.sh: \"" check "\" names the payload paths it excuses: \"- " check ":<payload-path glob>: <reason; revisit: ...>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }
+    # spec: tests/policy-standalone-exception-test.sh -- no-standalone scope is a product short-name glob.
+    if (check == "no-standalone" && scoped && glob ~ /[[:space:]\/]/) {
+      print "deviations.sh: \"no-standalone\" must scope a product short name, not a path" > "/dev/stderr"
+      bad = 1; next
+    }
     # spec: SKILL.md "Standalone archive" -- standalone-text names the archive paths whose text it
     #       excuses; a bare form or an all-wildcard glob would excuse every script in the archive.
     if (check == "standalone-text" && (!scoped || glob !~ /[[:alnum:]]/)) {
