@@ -211,30 +211,41 @@ if [ "$scheme" = semver ];then
     refuse "semver kind differs from the commit: $kind"
 fi
 
+# spec: tests/check-release-version-test.sh -- committed files and the renderable tree must agree at the publish boundary.
+TAB="$(printf '\t')"
+sh "$SELF/policy/git-read.sh" "$ROOT" ls-tree "$sha" -- "$NR/$D/changes/" "$NR/$D/rebuild" "$NR/notice" > "$work/tree" || exit 2
+notes_paths="$work/note-paths"
+awk -F"$TAB" -v changes="$NR/$D/changes/" -v rebuild="$NR/$D/rebuild" -v notice="$NR/notice" '
+  {
+    split($1, mode, " ")
+    slug = (index($2, changes) == 1 ? substr($2, length(changes) + 1) : "")
+    if (NF != 2 || mode[1] !~ /^100(644|755)$/ || mode[2] != "blob" ||
+        !(slug ~ /^[a-z0-9-]+$/ || $2 == rebuild || $2 == notice)) bad = 1
+    else print $2
+  }
+  END { exit bad }
+' "$work/tree" > "$notes_paths" || refuse "use regular release-note files and lower-case change slugs in $NR/$D/changes/"
+real_root=$(CDPATH='' cd "$ROOT" && pwd -P) || exit 2
 _t="$(git -C "$ROOT" rev-parse -q --verify "refs/tags/$D^{commit}" 2>/dev/null)" || _t=""
-if [ -z "$_t" ] || [ "$_t" = "$sha" ]; then
-  ALLOW=""; [ "$PRODUCT" != shipyard ] || ALLOW="--allow shipyard"
-  set --
-  for _e in "$nr/$D/changes"/* "$nr/$D/changes"/.* "$nr/$D/rebuild" "$nr/notice"; do
-    case "${_e##*/}" in .|..) continue ;; esac
-    [ -f "$_e" ] || continue
-    set -- "$@" "${_e#"$ROOT"/}"
-  done
-  for _e in "$@"; do
+ALLOW=""; [ "$PRODUCT" != shipyard ] || ALLOW="--allow shipyard"
+while IFS= read -r _e; do
+  sh "$SELF/policy/git-read.sh" "$ROOT" show "$sha:$_e" > "$work/committed-note" || exit 2
+  note_parent=$(CDPATH='' cd "$ROOT/${_e%/*}" 2>/dev/null && pwd -P) || note_parent=
+  [ "$note_parent" = "${real_root%/}/${_e%/*}" ] && [ ! -L "$ROOT/$_e" ] && cmp -s "$ROOT/$_e" "$work/committed-note" ||
+    refuse "notes file differs from the commit: $_e"
+  if [ -z "$_t" ] || [ "$_t" = "$sha" ]; then
     # shellcheck disable=SC2086  # ALLOW is empty or one flag and its word
     (cd "$ROOT" && sh "$SELF/check-release-sentence.sh" $ALLOW "$_e") 2>"$work/sentence" \
       || refuse "$(sed -n '1s/^check-release-sentence: //p' "$work/sentence") — release-notes.sh would refuse it; see SKILL.md \"Release notes\""
-  done
-fi
-
-TAB="$(printf '\t')"
-git -C "$ROOT" ls-tree "$sha" -- "$NR/$D/changes/" > "$work/tree"
-if awk -F"$TAB" '
-  { split($1, m, " ") }
-  (m[1] == "100644" || m[1] == "100755") && m[2] == "blob" {
-    n = split($2, p, "/"); if (p[n] ~ /^[a-z0-9-]+$/) found = 1
-  }
-  END { exit !found }' "$work/tree"; then
+  fi
+done < "$notes_paths"
+for _e in "$nr/$D/changes"/* "$nr/$D/changes"/.* "$nr/$D/rebuild" "$nr/notice"; do
+  case "${_e##*/}" in .|..) continue ;; esac
+  if [ -e "$_e" ] || [ -L "$_e" ]; then
+    grep -qxF -- "${_e#"$ROOT"/}" "$notes_paths" || refuse "notes file differs from the commit: ${_e#"$ROOT"/}"
+  fi
+done
+if awk -v prefix="$NR/$D/changes/" 'index($0, prefix)==1 {found=1} END{exit !found}' "$notes_paths"; then
   echo "check-release-version: ok — $D (committed notes in $NR/$D/changes/)"
   exit 0
 fi

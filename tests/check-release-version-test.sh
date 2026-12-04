@@ -97,6 +97,21 @@ chk 1 "no release notes for 20261124.1 — add release-notes/20261124.1/changes/
 at 2026-11-24T14:00:00Z release-notes/20261124.1/changes/stop-stays
 chk 0 "check-release-version: ok — 20261124.1" "committed notes pass" --product x --version 20261124.1 --sha HEAD --publishing yes
 
+# spec: scripts/check-release-version.sh -- a publishing decision checks the committed note files and the materialized files must agree.
+note="$R/release-notes/20261124.1/changes/stop-stays"
+cp "$note" "$w/commit-note"
+printf 'Changes a different feature.\n' > "$note"
+chk 1 "notes file differs from the commit" "dirty note cannot stand in for committed evidence" \
+  --product x --version 20261124.1 --sha HEAD --publishing yes
+rm "$note"
+chk 1 "notes file differs from the commit" "missing note cannot pass using only the tree entry" \
+  --product x --version 20261124.1 --sha HEAD --publishing yes
+ln -s "$w/commit-note" "$note"
+chk 1 "notes file differs from the commit" "a symlink cannot replace committed evidence" \
+  --product x --version 20261124.1 --sha HEAD --publishing yes
+rm "$note"
+cp "$w/commit-note" "$note"
+
 # spec: SKILL.md "Release notes" -- a publishing run refuses at version-check the sentences
 #       release-notes.sh would refuse at the build's notes step.
 sentence_case() {   # $1 = case, $2 = notes path under release-notes/, $3 = its text, $4 = the complaint
@@ -366,7 +381,7 @@ PATH="$w/diff-reader:$PATH" chk 2 "could not inspect shipping changes" "diff fai
   --product x --sha HEAD --shipping
 
 sh "$here/../scripts/policy-check.sh" --list > "$w/list"
-for id in notes-next-resolved semver-kind nonshipping-no-publish;do
+for id in notes-files notes-next-resolved semver-kind nonshipping-no-publish;do
  awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {n++} END{exit n!=1}' "$w/list" ||
   { echo "FAIL: release gate coverage missing $id";exit 1; }
 done
