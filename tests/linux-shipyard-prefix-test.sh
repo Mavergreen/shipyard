@@ -46,12 +46,9 @@ EOF
 sh "$S/package-pkg.sh" --shipyard-prefix "$w/s/$rel" --app "$app" --version 1.2.3 --out "$w/o.pkg" > "$w/pkg.log" 2>&1 \
   || { echo "FAIL: package-pkg.sh failed:"; sed 's/^/    | /' "$w/pkg.log"; exit 1; }
 STEVEDORE="$(sh "$S/fetch_stevedore.sh")"
-"$STEVEDORE" expand "$w/o.pkg" "$w/x" > /dev/null
 id="$(sh "$S/product-name.sh" identifier shipyard)"
-pi="$(grep -lF "identifier=\"$id\"" "$w"/x/*/PackageInfo)"
-mkdir "$w/p"
-( cd "$w/p" && gzip -dc "${pi%/*}/Payload" | cpio -id --quiet ) \
-  || { echo "FAIL: could not unpack the pkg's Payload"; exit 1; }
+sh "$S/pkg_read.sh" payload "$w/o.pkg" "$id" "$w/p" ||
+  { echo "FAIL: could not unpack the pkg's Payload"; exit 1; }
 
 listing() {  # $1 = tree: every entry, a link with its target, a file with its mode and checksum
   ( cd "$1" && find . ! -name mavergreen.plist | LC_ALL=C sort | while IFS= read -r e; do

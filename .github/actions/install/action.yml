@@ -111,12 +111,8 @@ runs:
         d="$RUNNER_TEMP/shipyard-pkg"; mkdir -p "$d"
         pkg="$(sh "$root/scripts/fetch-release-pkg.sh" shipyard "v$ver" "mavericks-shipyard-$ver.pkg" "$d")"
         sudo installer -pkg "$pkg" -target /
-        echo /usr/local/mavergreen/bin >> "$GITHUB_PATH"
-        /usr/local/mavergreen/bin/shipyard-cmake --version | head -1
-        scripts=/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts
-        [ -d "$scripts" ] || { echo "::error::the shipyard pkg installed no scripts dir at $scripts"; exit 1; }
-        echo "SHIPYARD_SCRIPTS=$scripts" >> "$GITHUB_ENV"
-        echo "shipyard $ver installed; SHIPYARD_SCRIPTS=$scripts"
+        sh "$root/scripts/policy/shipyard-install-environment.sh" macos /usr/local/mavergreen/shipyard
+        echo "shipyard $ver installed; SHIPYARD_SCRIPTS=/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts"
 
     # spec: tests/linux-shipyard-prefix-test.sh -- Linux gets the pkg's own prefix, staged from the
     #       action's checkout at the ref the consumer pinned by the staging the pkg uses, and its
@@ -155,12 +151,7 @@ runs:
         fi
         p="$(sh "$root/scripts/install-shipyard-prefix.sh" ${ver:+--version "$ver"})"
         sd="$p/share/cmake/MavericksShipyard"
-        {
-          echo "SHIPYARD_SCRIPTS=$sd/scripts"
-          echo "MavericksShipyard_DIR=$sd"
-        } >> "$GITHUB_ENV"
-        echo "${p%/*}/bin" >> "$GITHUB_PATH"
-        "${p%/*}/bin/shipyard-cmake" --version | head -1
+        sh "$root/scripts/policy/shipyard-install-environment.sh" linux "$p"
         echo "shipyard ${ver:-from $root} installed at $p; SHIPYARD_SCRIPTS=$sd/scripts, MavericksShipyard_DIR=$sd, and ${p%/*}/bin is on PATH"
 
     # spec: tests/install-action-products-test.sh -- named products install after shipyard; products reach
