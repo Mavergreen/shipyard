@@ -2,7 +2,7 @@
 # platform: host-agnostic
 #   usage: lipo-merge-tree-override-test.sh
 #          Every lipo call lipo-merge-tree.sh makes must go through LIPO, so a cross toolchain can
-#          supply the Mach-O reader. A stub LIPO answers -info and -create from plain fixture files,
+#          supply the Mach-O reader. A stub LIPO answers -info, -create and -thin from plain fixture files,
 #          so this needs no clang and no real Mach-O, and runs on Linux.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -24,6 +24,13 @@ case "$1" in
   -create)
     printf 'MACHO:%s %s\n' "$(archs_of "$2")" "$(archs_of "$3")" > "$5"
     exit 0 ;;
+  -thin)
+    [ "$#" -eq 5 ] && [ "$4" = -output ] || exit 2
+    case " $(archs_of "$3") " in
+      *" $2 "*) printf 'MACHO:%s\n' "$2" > "$5" ;;
+      *) echo "lipo-stub: $3 has no $2 slice" >&2; exit 1 ;;
+    esac
+    exit 0 ;;
   *) echo "lipo-stub: unexpected $*" >&2; exit 2 ;;
 esac
 STUB
@@ -41,6 +48,7 @@ echo a > "$w/a/App.app/Contents/Info.plist"; echo b > "$w/b/App.app/Contents/Inf
 if LIPO="$w/lipo dir/lipo-stub" sh "$S" --a "$w/a" --b "$w/b" --out "$w/o1" >/dev/null 2>&1; then
   echo "FAIL: an undeclared difference in a non-Mach-O file must be refused"; exit 1
 fi
+: > "$LMT_LOG"
 
 LIPO="$w/lipo dir/lipo-stub" sh "$S" --a "$w/a" --b "$w/b" --out "$w/o2" \
   --allow-differ App.app/Contents/Info.plist --require-archs "arm64 x86_64" >/dev/null \
@@ -49,6 +57,10 @@ LIPO="$w/lipo dir/lipo-stub" sh "$S" --a "$w/a" --b "$w/b" --out "$w/o2" \
   || { echo "FAIL: bin/tool was not merged through the stub: $(cat "$w/o2/bin/tool")"; exit 1; }
 grep -q -- '^-info ' "$LMT_LOG" || { echo "FAIL: -info did not go through LIPO"; exit 1; }
 grep -q -- '^-create ' "$LMT_LOG" || { echo "FAIL: -create did not go through LIPO"; exit 1; }
+for arch in x86_64 arm64; do
+  [ "$(grep -c -- "^-thin $arch " "$LMT_LOG")" -eq 2 ] \
+    || { echo "FAIL: input and merged $arch slice reads must go through LIPO"; exit 1; }
+done
 
 if LIPO="$w/lipo dir/lipo-stub" sh "$S" --a "$w/a" --b "$w/b" --out "$w/o3" \
   --allow-differ App.app/Contents/Info.plist --require-archs "ppc x86_64" >/dev/null 2>&1; then
