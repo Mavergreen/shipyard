@@ -46,10 +46,28 @@ check tolerated-upload 1 fail 'must succeed'
 awk '/- name: Release notes$/ {notes=1} {print} notes && /set -eu$/ {print "          cd ..";notes=0}' "$base" > "$caller"
 check changed-directory 2 blocked 'unbound shell flow'
 sed 's|uses: \./\.github/workflows/publish-release\.yml$|uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1|' "$base" > "$caller"
-check moving-publisher 2 blocked 'unresolved publisher'
+check moving-publisher 2 blocked 'publisher source is unresolved'
 cp "$base" "$caller"
 awk '{print} /name: \$\{\{ inputs.artifact \}\}/ {print "          run-id: 31415"}' "$shared" > "$publisher"
 check different-run 1 fail 'from this run'
 sed 's/body_path: dist/body_path: other/' "$shared" > "$publisher"
 check mismatched-body 1 fail 'shared publisher'
+# spec: scripts/templates/scaffold-port-release.yml.in -- the source port uses one runner-temporary directory for notes and the selected archive.
+cp "$shared" "$publisher"
+sed 's/@port@/fixture-port/g;s/@display@/Fixture Port/g' "$here/scripts/templates/scaffold-port-release.yml.in" > "$w/generated"
+sed 's|Mavergreen/shipyard/\.github/workflows/publish-release.yml@v1|./.github/workflows/publish-release.yml|' "$w/generated" > "$w/generated-local"
+cp "$w/generated-local" "$caller"
+check runner-temp 0 pass '$RUNNER_TEMP/dist/RELEASE_NOTES.md'
+sed 's|runner.temp }}/dist/|runner.temp }}/other/|' "$w/generated-local" > "$caller"
+check runner-temp-wrong-root 1 fail 'does not contain'
+sed 's|[$]{{ runner.temp }}|$RUNNER_TEMP|' "$w/generated-local" > "$caller"
+check runner-temp-upload-shell-syntax 2 blocked 'unsupported nonliteral upload path'
+awk '/^jobs:/ {print "env:"; print "  RUNNER_TEMP: /wrong"} {print}' "$w/generated-local" > "$caller"
+check runner-temp-env-shadow 2 blocked 'shadowed'
+sed "s|\"[$]RUNNER_TEMP/dist/RELEASE_NOTES.md\"|'\$RUNNER_TEMP/dist/RELEASE_NOTES.md'|" "$w/generated-local" > "$caller"
+check runner-temp-quoted-dollar 2 blocked 'unbound shell flow'
+sed "s/        if: needs.version-check.outputs.publishing == 'yes'/        if: needs.version-check.outputs.publishing == 'no'/" "$w/generated-local" > "$caller"
+check runner-temp-guard 1 fail 'generator'
+cp "$w/generated" "$caller"
+check runner-temp-moving 2 blocked '$RUNNER_TEMP/dist/RELEASE_NOTES.md'
 printf 'PASS: policy-notes-transfer\n'

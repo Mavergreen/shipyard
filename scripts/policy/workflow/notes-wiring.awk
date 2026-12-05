@@ -15,7 +15,7 @@ function generator(command) {
         command == "./.shipyard/scripts/release-notes.sh" ||
         command == "scripts/release-notes.sh" || command == "./scripts/release-notes.sh"
 }
-function inspect_line(line,    words, literal_dollar, word, n, i, c, quote, has_word, head, out, output_count, after_operator, started_quoted, escaped_variable) {
+function inspect_line(line,    words, literal_dollar, word, n, i, c, quote, has_word, head, out, output_count, after_operator, started_quoted, escaped_variable, out_literal_dollar) {
     quote = line_quote
     started_quoted = quote != ""
     for (i = 1; i <= length(line); i++) {
@@ -66,22 +66,27 @@ function inspect_line(line,    words, literal_dollar, word, n, i, c, quote, has_
     for (i = head + 1; i <= n; i++) {
         if (words[i] == "--out") {
             out = words[++i]
+            out_literal_dollar = literal_dollar[i]
             output_count++
         } else if (index(words[i], "--out=") == 1) {
             out = substr(words[i], 7)
+            out_literal_dollar = literal_dollar[i]
             output_count++
         }
     }
     if (output_count != 1 || out == "" || out ~ /^--/)
         return
     print "call\t" step
-    if (out ~ /^[A-Za-z0-9_.\/-]+[.]md$/) {
+    if (out ~ /^[A-Za-z0-9_.\/-]+[.]md$/)
         print "out\t" out
-        if (transfer_mode) {
-            transfer_count++
-            transfer_out = out
-            if (after_operator) transfer_unknown = 1
-        }
+    if (transfer_mode) {
+        transfer_count++
+        if (!out_literal_dollar && out ~ /^[$]\{RUNNER_TEMP\}\/[A-Za-z0-9_.\/-]+[.]md$/)
+            sub(/^[$]\{RUNNER_TEMP\}/, "$RUNNER_TEMP", out)
+        transfer_out = out
+        if (after_operator || out_literal_dollar ||
+            out !~ /^([$]RUNNER_TEMP\/)?[A-Za-z0-9_.\/-]+[.]md$/)
+            transfer_unknown = 1
     }
 }
 $1 == "scalar" && $3 == "string" {

@@ -59,7 +59,12 @@ verify_transfer() {
     { code=$?;cat "$w/error";return "$code"; }
 
   tab=$(printf '\t')
-  IFS="$tab" read -r generator source upload artifact publish relative notes < "$w/binding" || return 2
+  IFS="$tab" read -r generator source upload artifact publish relative notes publisher_path < "$w/binding" || return 2
+  if [ "$publisher_path" != ./.github/workflows/publish-release.yml ];then
+    printf '%s produces %s and %s uploads it as %s/%s. The publisher source is unresolved outside the caller tracked tree\n' \
+      "$generator" "$source" "$upload" "$artifact" "$relative"
+    return 2
+  fi
   read_source .github/workflows/publish-release.yml publisher || { echo 'tracked shared publisher source unavailable'; return 2; }
   publisher_sha=$(hash_file "$w/publisher.yml") || return 2
   printf 'identity\tpublisher-source-sha256\t%s\n' "$publisher_sha" >> "$w/report"
