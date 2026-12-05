@@ -8,7 +8,7 @@ trap 'rm -rf "$w"' EXIT
 r=$w/source
 mkdir -p "$r/.github/workflows"
 git -C "$r" init -q
-printf 'ICON_URL=https://vendor.invalid/icon.png\nICON_GLOB=/usr/share/icons/vendor.png\n' > "$r/widget.conf"
+printf "APT_REPO='deb https://vendor.invalid/apt stable main'\nAPT_KEY_URL=https://vendor.invalid/key.gpg\nAPT_PKGS=widget\nICON_URL=https://vendor.invalid/icon.png\nICON_GLOB=/usr/share/icons/vendor.png\n" > "$r/widget.conf"
 cat > "$w/valid.yml" <<'YAML'
 name: icons
 on:
@@ -26,8 +26,8 @@ commit() {
   git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
 }
 check() {
-  want=$1;case_name=$2;status=0
-  sh "$here/scripts/check-preset-icon-source.sh" "$r" widget.conf > "$w/out" 2>&1 || status=$?
+  want=$1;case_name=$2;status=0;shift 2
+  sh "$here/scripts/check-preset-icon-source.sh" "$r" widget.conf "$@" > "$w/out" 2>&1 || status=$?
   [ "$status" = "$want" ] || { printf 'FAIL: %s returned %s, expected %s\n' "$case_name" "$status" "$want";cat "$w/out";exit 1; }
 }
 cp "$w/valid.yml" "$r/.github/workflows/icons.yml"
@@ -36,6 +36,11 @@ git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid commit -q
 check 1 'an untracked caller'
 commit
 check 0 'push and weekly shared caller'
+cp "$r/widget.conf" "$w/installed.conf"
+printf 'APP_VERSION=1.0\n' >> "$w/installed.conf"
+check 0 'packaged config with generated app version' "$w/installed.conf"
+sed 's|/icon.png|/replacement.png|' "$r/widget.conf" > "$w/installed.conf"
+check 1 'packaged config selects another icon source' "$w/installed.conf"
 printf '\n# local change\n' >> "$r/widget.conf"
 check 2 'unbound config bytes'
 git -C "$r" checkout -q -- widget.conf

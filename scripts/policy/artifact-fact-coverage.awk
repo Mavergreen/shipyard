@@ -58,6 +58,11 @@ $1=="standalone-requires-view" {
 $1=="installs" {
  if(expected[$2]!="package" || NF!=3 || $3~/^\/|\/\/|\/$/ ||
     ("/" $3 "/")~/\/\.\.?\// || installed[$2 SUBSEP $3]++)bad=1
+ if($3~/^usr\/local\/mavergreen\/[^\/]+\/share\/porthole\/presets\/[^\/]+[.]conf$/)preset[$2 SUBSEP $3]=1
+ next
+}
+$1=="preset-icon-source" {
+ if(expected[$2]!="package" || NF!=5 || $4!~/^(pass|fail)$/ || ($4=="pass" && $5!="-") || preset_source[$2 SUBSEP $3]++)bad=1
  next
 }
 $1~/^(bundle|launchd)$/ {
@@ -95,6 +100,8 @@ $1=="macho" {
  }
 }
 END {
+ for(p in preset)if(preset_source[p]!=1)bad=1
+ for(p in preset_source)if(!(p in preset))bad=1
  for(p in macho_path)if(go_scan[p]!=1)bad=1
  for(p in go_scan)if(!(p in macho_path))bad=1
  for(p in go_slice)if(!(p in macho_slice))bad=1
