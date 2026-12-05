@@ -123,15 +123,6 @@ if [ -n "$preset" ] && [ -f CMakeLists.txt ] && grep -q 'add_test' CMakeLists.tx
   exec shipyard-ctest --preset "$preset" --output-on-failure
 fi
 
-if [ ! -d tests ]; then
-  if [ "$strict" -eq 1 ]; then
-    echo 'run-repo-tests: no tests/ directory for the required host-agnostic suite' >&2
-    exit 1
-  fi
-  echo "run-repo-tests: no tests/ directory — nothing to run"
-  exit 0
-fi
-
 if [ "${MAVERICKS_TEST_JOBS+set}" = set ]; then
   jobs="$MAVERICKS_TEST_JOBS"
   case "$jobs" in
@@ -151,6 +142,15 @@ else
     case "$jobs" in ''|*[!0-9]*|0) jobs="" ;; *) break ;; esac
   done
   : "${jobs:=1}"
+fi
+
+if [ ! -d tests ]; then
+  if [ "$strict" -eq 1 ]; then
+    echo 'run-repo-tests: no tests/ directory for the required host-agnostic suite' >&2
+    exit 1
+  fi
+  echo "run-repo-tests: no tests/ directory — nothing to run"
+  exit 0
 fi
 
 # platform: the launcher is perl because no POSIX sh can do what a parallel run needs. A background
@@ -309,7 +309,7 @@ for t in tests/*.sh tests/*.bats; do
     #           by rename so the rc file appears whole. Its errors are muted: an orphan left by a
     #           killed runner finds the results directory gone.
     (
-      perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; setpgrp(0, 0); exec @ARGV or die "run-repo-tests: exec $ARGV[0]: $!\n"' -- "$@" > "$rdir/$i.log" 2>&1 < /dev/null &
+      perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; setpgrp(0, 0) or die "run-repo-tests: cannot create test process group: $!\n"; exec @ARGV or die "run-repo-tests: exec $ARGV[0]: $!\n"' -- "$@" > "$rdir/$i.log" 2>&1 < /dev/null &
       pid=$!
       {
         printf '%s\n' "$pid" > "$rdir/$i.pid"
