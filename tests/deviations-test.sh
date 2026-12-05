@@ -28,6 +28,13 @@ printf '%s\n' "$out" | grep -qx 'rosetta build/cross.sh gyp'\''s host tools are 
 printf '%s\n' "$out" | grep -q 'not-a-deviation' && { echo "FAIL: entries outside the section must be ignored"; exit 1; }
 printf '## Conformance deviations\n- scheme:\n' > "$w/INGREDIENTS.md"
 if sh "$S" "$w" >/dev/null 2>&1; then echo "FAIL: an entry without a reason must fail"; exit 1; fi
+printf '## Conformance deviations\n- scheme: ...\n' > "$w/INGREDIENTS.md"
+if sh "$S" "$w" > "$w/reasons" 2> "$w/errors"; then
+  echo 'FAIL: punctuation alone excused a deviation' >&2
+  exit 1
+fi
+grep -qF 'declares no reason' "$w/errors"
+[ ! -s "$w/reasons" ]
 
 # spec: scripts/deviations.sh -- "- check:reason", no space after the colon, is the same declaration
 #       written wrong: the grammar reads up to the SECOND colon as a glob, so this yields an EMPTY

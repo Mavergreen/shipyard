@@ -1,8 +1,12 @@
 # deviation-reason
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for authored conformance declarations. Tier: checkout.
 
-Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
+The shared local and CI checkout command reads the frozen `INGREDIENTS.md`
+through the same parser as package and compatibility checks. It refuses
+declarations with no written reason, including punctuation-only placeholders
+and structured records that supply a locator without an explanation.
+Reviewers judge the merits of the stated reason.
 
 ## Source context
 

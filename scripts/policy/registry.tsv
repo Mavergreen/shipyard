@@ -72,7 +72,7 @@ derived-pin-not-removal	operation	release-ingredient-renderer	rules/release-note
 derived-pins	operation	declared	-	typed	scoped	derived-pins.md	planned	check	operation	legacy-home=scripts/check-ingredient-pins.sh	pending
 derived-upstream	checkout	declared	-	typed	scoped	derived-upstream.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
 dev-prefix-override	operation	shipyard-module-and-script-discovery	dev-prefix.sh	typed	none	dev-prefix-override.md	implemented	resolve-shipyard-scripts	configure-discovery	completed-configure-or-explicit-installed-scripts	tests/msc-template-test.sh
-deviation-reason	decision	declared	-	typed	scoped	deviation-reason.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
+deviation-reason	checkout	authored-conformance-declarations	rules/deviation-reason.sh	path	none	deviation-reason.md	implemented	check	checkout	frozen-ingredient-declarations-and-required-written-reasons	tests/policy-deviation-reason-test.sh
 display-register	decision	declared	-	typed	scoped	display-register.md	planned	check	decision	legacy-home=scripts/render-manifest.sh	pending
 download-retries	operation	shared-curl-download	download.sh	typed	none	download-retries.md	implemented	download	network-download	completed-transfer-and-bounded-retry	tests/mavericks_fetch.bats
 exception-scoped	artifact	artifact-exception-subjects	rules/artifact.sh	typed	scoped	exception-scoped.md	implemented	check	artifact	shared-reasoned-source-declarations-and-per-artifact-matching	tests/policy-artifact-exception-scope-test.sh

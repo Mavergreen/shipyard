@@ -34,6 +34,7 @@ clean	cmake-https-offline	not-applicable
 clean	compiler-deviation	not-applicable
 clean	consumer-preset-inheritance	not-applicable
 clean	conventions-wired	not-applicable
+clean	deviation-reason	not-applicable
 clean	history-complete	not-applicable
 clean	ingredients-present	pass
 clean	launcher-only	not-applicable
@@ -83,6 +84,7 @@ tracked-version	cmake-https-offline	not-applicable
 tracked-version	compiler-deviation	not-applicable
 tracked-version	consumer-preset-inheritance	not-applicable
 tracked-version	conventions-wired	not-applicable
+tracked-version	deviation-reason	not-applicable
 tracked-version	history-complete	not-applicable
 tracked-version	ingredients-present	pass
 tracked-version	launcher-only	not-applicable
@@ -132,6 +134,7 @@ tracked-work	cmake-https-offline	not-applicable
 tracked-work	compiler-deviation	not-applicable
 tracked-work	consumer-preset-inheritance	not-applicable
 tracked-work	conventions-wired	not-applicable
+tracked-work	deviation-reason	not-applicable
 tracked-work	history-complete	not-applicable
 tracked-work	ingredients-present	pass
 tracked-work	launcher-only	not-applicable

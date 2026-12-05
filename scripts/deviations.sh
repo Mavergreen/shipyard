@@ -191,7 +191,14 @@ awk '
         bad = 1; next
       }
     }
-    if (rest == "") { print "deviations.sh: \"" check "\" declares no reason" > "/dev/stderr"; bad = 1; next }
+    # spec: tests/deviations-test.sh -- punctuation or an evidence locator alone does not explain a deviation.
+    explanation=rest
+    if(check=="objc-api")sub(/^evidence=[^ ]+ +/,"",explanation)
+    if(check=="vendored")sub(/^[A-Za-z0-9._-]+: +/,"",explanation)
+    if(explanation !~ /[[:alnum:]]/) {
+      print "deviations.sh: \"" check "\" declares no reason" > "/dev/stderr"
+      bad=1;next
+    }
     print check " " glob " " rest
   }
   END { exit bad }' "$input"
