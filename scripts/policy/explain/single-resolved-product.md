@@ -1,8 +1,24 @@
 # single-resolved-product
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for effective Clang 22 Recaulk resolution.
 
-Existing or intended home: `scripts/fetch_clang22.sh`. Tier: operation.
+Run `scripts/policy/product-resolution.sh CLANG22_PREFIX COMMAND_DIRECTORY TRACE`
+with the pin-selected prefix, the build command's working directory, and the
+complete output from adding `-###` to the Clang driver invocation. Capture both
+output streams. Clang prints the resolved commands without compiling or linking.
+Check each invocation that is expected to use the bundled Recaulk.
+
+The check requires a Recaulk input under the selected physical prefix. It
+identifies the Recaulk header overlay by its marker header and checks explicit
+archive operands and library search directories. An alias into the selected
+prefix resolves to the same physical copy. A second prefix fails with the path
+to remove. Update the Clang pin to update its bundled Recaulk together.
+
+The operation measures the supplied driver plan and the filesystem visible to
+that command. Response files, virtual file overlays, unsupported jobs, and
+unresolved `-lrecaulk` operands block the check. Other products and the
+installer's independent one-version-per-prefix behavior have their own source
+and evidence.
 
 ## Source context
 
