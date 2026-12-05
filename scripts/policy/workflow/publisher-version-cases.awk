@@ -55,9 +55,11 @@ function verify_version_step(path,target, wanted,shell,dir) {
     !same_caller_target(path "/env/NOTES","${{inputs.notes-file}}"))
   reject(1,"the required gate must rederive the target version with its publishing mode and notes")
 }
-function required_publisher_case(name,failed,asset_mode, i,outcome,expected,context) {
+function required_publisher_case(name,failed,asset_mode,replay_name, i,outcome,expected,context) {
  if(required_publisher_cases++)printf ",\n"
- context=asset_mode==""?"{}":"{\"inputs\":{\"assets\":\"" asset_mode "\"}}"
+ context="{\"inputs\":{\"final-byte-replay-artifact\":\"" replay_name "\""
+ if(asset_mode!="")context=context ",\"assets\":\"" asset_mode "\""
+ context=context "}}"
  printf "{\"name\":\"%s\",\"context\":%s,\"outcomes\":{\"%s\":\"%s\"},",name,context,job,(failed>=0?"failure":"success")
  printf "\"outputs\":{},\"cancelled\":false,\"step_outputs\":{},\"step_outcomes\":{\"%s\":[",job
  for(i=0;i<steps;i++) {
@@ -65,6 +67,7 @@ function required_publisher_case(name,failed,asset_mode, i,outcome,expected,cont
   outcome=i==failed?"failure":"success"
   expected="any"
   if(required_publisher_gate[i])expected=failed>=0 && i>failed?"skipped":outcome
+  if(publisher_replay_step==i+1)expected=(replay_name=="" || (failed>=0 && i>failed))?"skipped":outcome
   if(failed>=0 && (is_release[i] || suppress_after_gate_failure[i]))expected="skipped"
   if(i==attempt[1] && failed<0)expected="success"
   printf "\"%s\"",outcome

@@ -14,6 +14,8 @@ printf '\nNo upstream release notes: this package fixture has no upstream releas
 printf 'package\tpackage\tsdl3-{version}.pkg\tx86_64\nstandalone\tstandalone\tsdl3-{version}-macos-x86_64.tar.gz\tx86_64\nfeed\tfeed\tsdl3.xml\t-\nnotes\tnotes\tRELEASE_NOTES.md\t-\n' > "$r/release-artifacts.tsv"
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="product" {$3="sdl3"} $1=="identity" && $2=="repository" {$3="Mavergreen/sdl3"} {print}' "$w/context" > "$w/sdl3-context"
 git -C "$r" add .
+git -C "$r" -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm release-artifact-fixture
+git -C "$r" remote add origin https://github.com/Mavergreen/sdl3.git
 fixture_step=release-plan
 sh "$scripts/release-plan.sh" --root "$r" --context "$w/sdl3-context" --out "$w/plan"
 v=$(awk -F '\t' '$1=="identity" && $2=="version" {print $3}' "$w/plan")
@@ -120,6 +122,37 @@ RACE
  fi
  grep -qF "verified final producer evidence for Mavergreen/sdl3 $v" "$w/publisher-log"
  grep -qxF "$w/dist/sdl3-$v.pkg" "$w/publisher-output"
+ fixture_step=publisher-final-byte-replay
+ mkdir "$w/replay-bundle"
+ cp "$w/plan" "$w/replay-bundle/plan.tsv"
+ cp -pR "$w/unsigned" "$w/replay-bundle/before"
+ cp -pR "$w/finalized" "$w/replay-bundle/final"
+ replay_target=$(git -C "$r" rev-parse HEAD)
+ replay_mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$w/plan")
+ replay_assets() {
+  expected=$1;reason=$2;product=$3;mode=$4;target=$5;rc=0
+  rm -f "$w/replay-outputs"
+  PUBLISHER_FINAL_BYTE_REPLAY="$w/replay-bundle" PUBLISHER_FINAL_REPLAY_PRODUCT="$product" \
+   PUBLISHER_FINAL_REPLAY_MODE="$mode" PUBLISHER_FINAL_REPLAY_TARGET="$target" \
+   GITHUB_REPOSITORY=Mavergreen/sdl3 GITHUB_OUTPUT="$w/replay-outputs" \
+   sh "$scripts/prepare-release-assets.sh" "$r" "$w/dist" RELEASE_NOTES.md "$v" required false > "$w/replay-publisher-log" 2>&1 || rc=$?
+  [ "$rc" = "$expected" ] && grep -qF "$reason" "$w/replay-publisher-log" || { echo "FAIL: final-byte replay $rc expected $expected ($reason)";cat "$w/replay-publisher-log";exit 1; }
+  if [ "$expected" != 0 ];then [ ! -e "$w/replay-outputs" ] || exit 1;fi
+ }
+ replay_assets 0 'verified final-byte replay' sdl3 "$replay_mode" "$replay_target"
+ grep -qxF "$w/dist/sdl3-$v.pkg" "$w/replay-outputs"
+ replay_assets 1 'plan differs from the checked repository, product, mode or tag' other "$replay_mode" "$replay_target"
+ replay_assets 1 'plan differs from the checked repository, product, mode or tag' sdl3 invalid "$replay_target"
+ replay_assets 1 'checkout is not the exact publish target' sdl3 "$replay_mode" 0000000000000000000000000000000000000000
+ printf 'unplanned\n' > "$w/dist/extra"
+ replay_assets 1 'final producer evidence did not verify' sdl3 "$replay_mode" "$replay_target"
+ rm "$w/dist/extra"
+ chmod +x "$w/dist/RELEASE_NOTES.md"
+ replay_assets 1 'final producer evidence did not verify' sdl3 "$replay_mode" "$replay_target"
+ chmod 644 "$w/dist/RELEASE_NOTES.md"
+ touch "$w/replay-bundle/extra"
+ replay_assets 1 'Unexpected final-byte replay bundle entry' sdl3 "$replay_mode" "$replay_target"
+ rm "$w/replay-bundle/extra"
  cp -p "$w/dist/RELEASE_NOTES.md" "$w/notes-saved"
  printf '# SDL3 %s\n\n- Changed final notes.\n' "$v" > "$w/dist/RELEASE_NOTES.md"
  finalize verify finalized 2 --out "$w/changed-final-notes"

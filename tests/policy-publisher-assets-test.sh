@@ -70,6 +70,15 @@ git -C "$w/.caller" rm -q -f INGREDIENTS.md
 git -C "$w/.caller" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm 'No declaration'
 git -C "$w/.caller" replace HEAD "$allowed_commit"
 run 1 none replacement-declaration
+# spec: scripts/prepare-release-assets.sh -- an explicit missing replay directory cannot fall through to ordinary publication.
+mkdir "$w/missing-replay"
+printf 'Archive bytes\n' > "$w/dist/family-product.zip"
+if PUBLISHER_FINAL_BYTE_REPLAY="$w/missing-replay" GITHUB_OUTPUT="$w/replay-output" \
+ sh "$here/scripts/prepare-release-assets.sh" "$w/.caller" "$w/dist" RELEASE_NOTES.md 1.0.0 required false > "$w/replay-log" 2>&1;then
+ echo 'FAIL: requested final-byte replay completed without proof inputs';exit 1
+fi
+grep -qF 'complete final-byte replay bundle' "$w/replay-log" || { cat "$w/replay-log";exit 1; }
+[ ! -e "$w/replay-output" ] || { echo 'FAIL: blocked final-byte replay exposed upload paths';exit 1; }
 original=$here/.github/workflows/publish-release.yml
 verify() {
  contract=$1;want=$2;workflow=$3;name=$4;status=0
@@ -78,6 +87,12 @@ verify() {
  sh "$here/scripts/policy/format.sh" validate "$w/$name.report"
 }
 verify release-assets-complete 0 "$original" published-artifact
+awk -F '\t' '$1=="result" && $3=="pass" {seen[$4]++}
+ END{exit seen["requested-final-byte-replay"]!=1 || seen["final-byte-replay-download-refused"]!=1 || seen["final-byte-replay-refused"]!=1}' "$w/published-artifact.report"
+awk '{print} /^          path: [.]final-byte-replay$/ {print "          run-id: 42"}' "$original" > "$w/foreign-final-replay.yml"
+verify release-assets-complete 1 "$w/foreign-final-replay.yml" foreign-final-replay
+sed '/PUBLISHER_FINAL_REPLAY_MODE:/d' "$original" > "$w/unbound-final-replay.yml"
+verify release-assets-complete 1 "$w/unbound-final-replay.yml" unbound-final-replay
 for foreign_input in 'run-id: 42' 'repository: Other/Project' 'artifact-ids: 123';do
  awk -v input="$foreign_input" '{print} /^          name: [$][{][{] inputs[.]artifact [}][}]$/ {print "          " input}' \
   "$original" > "$w/foreign-artifact.yml"

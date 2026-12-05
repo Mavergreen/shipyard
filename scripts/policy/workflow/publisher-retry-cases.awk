@@ -84,7 +84,7 @@ function publisher_token( i,path,node,events,value_permissions,env_key,n,keys,cr
 }
 function scenario(name, pattern,failed_early, i,outcome,expected,slot) {
  if(cases++)printf ",\n"
- printf "{\"name\":\"%s\",\"context\":{},\"outcomes\":{\"%s\":\"%s\"},",name,job,(pattern~/f$/ || failed_early)?"failure":"success"
+ printf "{\"name\":\"%s\",\"context\":{\"inputs\":{\"final-byte-replay-artifact\":\"\"}},\"outcomes\":{\"%s\":\"%s\"},",name,job,(pattern~/f$/ || failed_early)?"failure":"success"
  printf "\"outputs\":{},\"cancelled\":false,\"step_outputs\":{},\"step_outcomes\":{\"%s\":[",job
  for(i=0;i<steps;i++) {
   if(i)printf ","

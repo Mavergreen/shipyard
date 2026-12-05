@@ -42,6 +42,24 @@ before=${PUBLISHER_BEFORE_EVIDENCE:-}
 final=${PUBLISHER_FINAL_EVIDENCE:-}
 if [ -n "$plan$before$final" ];then
  [ -n "$plan" ] && [ -n "$before" ] && [ -n "$final" ] || fail 'final producer context is incomplete'
+ replay=${PUBLISHER_FINAL_BYTE_REPLAY:-}
+ if [ -n "$replay" ];then
+  target=${PUBLISHER_FINAL_REPLAY_TARGET:-};product=${PUBLISHER_FINAL_REPLAY_PRODUCT:-};mode=${PUBLISHER_FINAL_REPLAY_MODE:-}
+  case "$target" in ''|*[!a-f0-9]*)fail 'final-byte replay needs the exact release target commit';;esac
+  [ "${#target}" = 40 ] || fail 'final-byte replay needs the exact release target commit'
+  caller_root=$(sh "$SELF/policy/repository-root.sh" "$caller") || fail 'final-byte replay needs the complete caller checkout'
+  caller_head=$(sh "$SELF/policy/git-read.sh" "$caller_root" rev-parse --verify 'HEAD^{commit}') || fail 'cannot resolve the checked-out publish target'
+  [ "$caller_head" = "$target" ] || fail 'final-byte replay checkout is not the exact publish target'
+  caller_status=$(sh "$SELF/policy/git-read.sh" "$caller_root" status --porcelain --untracked-files=normal) || fail 'cannot check the publish target source'
+  [ -z "$caller_status" ] || fail 'final-byte replay requires a clean caller checkout'
+  caller_repo=$(sh "$SELF/policy/git-read.sh" "$caller_root" github-repository) || fail 'cannot bind the checkout repository'
+  sh "$SELF/policy/release-plan-format.sh" "$plan" || fail 'invalid final-byte replay plan'
+  LC_ALL=C awk -F '\t' -v tag="$tag" -v repo="$repository" -v origin="$caller_repo" -v product="$product" -v mode="$mode" '
+   $1=="identity" {identity[$2]=$3}
+   END {exit !(tolower(identity["repository"])==tolower(repo) && tolower(origin)==tolower(repo) &&
+     ("x" identity["version"])==("x" tag) && identity["product"]==product && identity["mode"]==mode)}
+  ' "$plan" || fail 'final-byte replay plan differs from the checked repository, product, mode or tag'
+ fi
  sh "$SELF/policy/release-final-observation.sh" verify --root "$caller" --plan "$plan" --dist "$(dirname "$notes")" \
   --before-evidence "$before" --evidence "$final" --out "$w/final-verification.tsv" || fail 'final producer evidence did not verify'
  LC_ALL=C awk -F '\t' -v tag="$tag" -v repository="$repository" '
@@ -58,7 +76,18 @@ if [ -n "$plan$before$final" ];then
   printf '%s\n' "$url" | shipyard_release_enclosure_url "$repository" "$version" "$tag" ||
    finding enclosure-url "$name" "$name enclosure URL does not point to the exact repository release $repository $tag: $url"
  done < "$final/final/facts.txt"
- printf 'publisher artifact coherence: verified final producer evidence for %s %s\n' "$repository" "$tag"
+ if [ -n "$replay" ];then
+  LC_ALL=C awk -F '\t' -v dist="$(dirname "$notes")" '
+   $1=="artifact" && $3!="notes" {if($4=="SHA256SUMS")bad=1;print dist "/" $4;n++}
+   END{exit (bad || !n)}
+  ' "$final/inventory.tsv" > "$w/measured-assets" || fail 'final-byte replay inventory contains an unpublishable upload path'
+  LC_ALL=C sort "$w/measured-assets" > "$w/measured-sorted"
+  LC_ALL=C sort "$w/assets" > "$w/selected-sorted"
+  cmp -s "$w/measured-sorted" "$w/selected-sorted" || fail 'final-byte replay did not cover exactly the selected uploads'
+  printf 'publisher artifact coherence: verified final-byte replay for %s %s\n' "$repository" "$tag"
+ else
+  printf 'publisher artifact coherence: verified final producer evidence for %s %s\n' "$repository" "$tag"
+ fi
  exit 0
 fi
 

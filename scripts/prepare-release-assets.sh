@@ -22,6 +22,24 @@ esac
 files=$(sh "$SELF/release-assets.sh" "$@" "$dist" "$notes")
 sh "$SELF/check-release-notes.sh" "$dist/$notes" "$version"
 
+if [ -n "${PUBLISHER_FINAL_BYTE_REPLAY:-}" ];then
+ [ "$assets" = required ] || { printf '::error::Final-byte replay requires release assets\n' >&2;exit 1; }
+ [ -z "${PUBLISHER_RELEASE_PLAN:-}${PUBLISHER_BEFORE_EVIDENCE:-}${PUBLISHER_FINAL_EVIDENCE:-}" ] ||
+  { printf '::error::Final-byte replay does not accept independent evidence paths\n' >&2;exit 1; }
+ sh "$SELF/policy/regular-output-tree.sh" "$PUBLISHER_FINAL_BYTE_REPLAY" ||
+  { printf '::error::Provide a complete final-byte replay bundle\n' >&2;exit 1; }
+ for entry in "$PUBLISHER_FINAL_BYTE_REPLAY"/* "$PUBLISHER_FINAL_BYTE_REPLAY"/.[!.]* "$PUBLISHER_FINAL_BYTE_REPLAY"/..?*;do
+  [ -e "$entry" ] || continue
+  case "${entry##*/}" in plan.tsv|before|final);;*)printf '::error::Unexpected final-byte replay bundle entry\n' >&2;exit 1;;esac
+ done
+ PUBLISHER_RELEASE_PLAN=$PUBLISHER_FINAL_BYTE_REPLAY/plan.tsv
+ PUBLISHER_BEFORE_EVIDENCE=$PUBLISHER_FINAL_BYTE_REPLAY/before
+ PUBLISHER_FINAL_EVIDENCE=$PUBLISHER_FINAL_BYTE_REPLAY/final
+ [ -f "$PUBLISHER_RELEASE_PLAN" ] && [ -d "$PUBLISHER_BEFORE_EVIDENCE" ] && [ -d "$PUBLISHER_FINAL_EVIDENCE" ] ||
+  { printf '::error::Provide a complete final-byte replay bundle\n' >&2;exit 1; }
+ export PUBLISHER_RELEASE_PLAN PUBLISHER_BEFORE_EVIDENCE PUBLISHER_FINAL_EVIDENCE
+fi
+
 checksum=;needs_snapshot=$checksums
 newline='
 '
