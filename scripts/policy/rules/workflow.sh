@@ -25,20 +25,6 @@ if [ "$id" = version-wrapper-tracked ];then
  elif awk -F '\t' '$1=="subject" && $2=="build/version.sh" && $7=="tracked" {found=1} END{exit !found}' "$snapshot";then wrapper_source=unavailable
  fi
 fi
-inspect_workflow_wrapper() {
- awk -f "$SELF/workflow/wrapper-invocations.awk" "$w/model" > "$w/wrapper-runs" || return 2
- opaque=0
- while IFS="$tab" read -r location command;do
-  printf '%s' "$command" | sh "$SELF/format.sh" decode > "$w/wrapper-shell" || return 2
-  awk -f "$SELF/../host-tools.awk" -v check=version-wrapper-use "$w/wrapper-shell" > "$w/wrapper-calls" || return 2
-  if [ -s "$w/wrapper-calls" ];then
-   if [ "$location" = root ];then return 0;fi
-   opaque=1
-  fi
- done < "$w/wrapper-runs"
- [ "$opaque" = 0 ] || return 2
- return 1
-}
 inspect_history() {
  awk -v history=1 -f "$SELF/workflow/wrapper-invocations.awk" "$w/model" > "$w/version-runs" || return 2
  : > "$w/version-observations"
@@ -111,7 +97,7 @@ while IFS="$tab" read -r path type;do
     result blocked "$path" 'native checkout-credential inspection did not complete' 'restore the complete credential predicate'
    fi
   elif [ "$id" = version-wrapper-tracked ];then
-   wrapper_rc=0;inspect_workflow_wrapper || wrapper_rc=$?
+   wrapper_rc=0;sh "$SELF/workflow/version-wrapper-role.sh" "$w/model" || wrapper_rc=$?
    case "$wrapper_rc" in
     0)result fail "$path" 'the workflow calls build/version.sh without a tracked wrapper' 'commit build/version.sh and ignore build outputs without hiding wrapper source' ;;
     1): ;;

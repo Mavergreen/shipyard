@@ -10,7 +10,11 @@ The native workflow reader selects the executable step text and the shared
 shell lexer finds the command, including an invocation inside command
 substitution. An untracked or ignored wrapper cannot satisfy the check.
 An unresolved shell or working directory blocks a matching missing-wrapper
-check.
+check. An actual shell directory change at or before an otherwise root
+call also leaves the root unresolved. The ordinary family gate uses this
+query for proven root calls when the checkout lacks a regular tracked root
+wrapper. The legacy Git ignore check still applies when a call has an
+unresolved source context.
 
 Evidence: `tests/policy-version-wrapper-tracked-test.sh` checks a quoted
 mention, an ignored local copy, a tracked wrapper and working-directory

@@ -6,6 +6,8 @@ LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 legacy_launchers=no
 if [ "${1-}" = --legacy-launchers ];then legacy_launchers=yes;shift;fi
+wrapper_evidence=no
+if [ "${1-}" = --wrapper-evidence ];then wrapper_evidence=yes;shift;fi
 [ "$#" = 1 ] && [ -f "$1" ] || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/legacy-workflow-presence.XXXXXX");trap 'rm -rf "$w"' EXIT
 sh "$SELF/model.sh" read "$1" --out "$w/model"
@@ -30,4 +32,14 @@ if [ "$legacy_launchers" = yes ];then
   [ -n "$block" ] || continue
   printf 'launcher\t%s\t%s\n' "$workflow" "$block"
  done < "$w/launcher-runs"
+fi
+# spec: tests/check-family-conventions-2-test.sh -- use the same canonical wrapper query as strict checkout.
+if [ "$wrapper_evidence" = yes ]; then
+ wrapper_status=0
+ sh "$SELF/version-wrapper-role.sh" "$w/model" || wrapper_status=$?
+ case "$wrapper_status" in
+  0)printf 'fact\tversion-wrapper-root\t-\n' ;;
+  1|2) ;;
+  *)exit 2 ;;
+ esac
 fi

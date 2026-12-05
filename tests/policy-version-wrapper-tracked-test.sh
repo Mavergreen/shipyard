@@ -21,6 +21,7 @@ jobs:
         run: |
           # sh build/version.sh auto
           echo 'sh build/version.sh auto'
+          otool -L sample.dylib
 YAML
 release=$r/.github/workflows/version.yml
 cp "$w/workflow" "$release"
@@ -65,4 +66,12 @@ run 0 not-applicable unrelated-working-directory
 sed 's/working-directory: subproject/working-directory: ${{ matrix.source }}/' "$release" > "$w/dynamic"
 cp "$w/dynamic" "$release"
 run 2 blocked unresolved-working-directory
+cp "$w/workflow" "$release"
+cat >> "$release" <<'YAML'
+      - run: |
+          cd subproject || exit 1
+          sh build/version.sh auto
+YAML
+run 2 blocked shell-relative-working-directory
+grep -q 'cannot establish the shell or working directory' "$w/report"
 printf 'PASS: policy-version-wrapper-tracked\n'
