@@ -42,6 +42,7 @@ clean	no-cmake-user-registry	not-applicable
 clean	no-queue-citations	pass
 clean	no-tag-trigger	not-applicable
 clean	packager-shared	not-applicable
+clean	plugin-refresh	not-applicable
 clean	preset-root-derived	not-applicable
 clean	registry-line-identity	not-applicable
 clean	registry-name-safe	not-applicable
@@ -88,6 +89,7 @@ tracked-version	no-cmake-user-registry	not-applicable
 tracked-version	no-queue-citations	pass
 tracked-version	no-tag-trigger	not-applicable
 tracked-version	packager-shared	not-applicable
+tracked-version	plugin-refresh	not-applicable
 tracked-version	preset-root-derived	not-applicable
 tracked-version	registry-line-identity	not-applicable
 tracked-version	registry-name-safe	not-applicable
@@ -134,6 +136,7 @@ tracked-work	no-cmake-user-registry	not-applicable
 tracked-work	no-queue-citations	pass
 tracked-work	no-tag-trigger	not-applicable
 tracked-work	packager-shared	not-applicable
+tracked-work	plugin-refresh	not-applicable
 tracked-work	preset-root-derived	not-applicable
 tracked-work	registry-line-identity	not-applicable
 tracked-work	registry-name-safe	not-applicable

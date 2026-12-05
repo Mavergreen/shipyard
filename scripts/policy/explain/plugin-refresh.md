@@ -1,8 +1,11 @@
 # plugin-refresh
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-controlled plugin refresh inputs. Tier: checkout.
 
-Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
+The shared checkout check binds the family marketplace to its tracked plugin
+manifest and refuses a version pin in either file. It exercises the same native
+JSON reader locally and in CI. Marketplace auto-update and session reload
+depend on contributor settings and the running client.
 
 ## Source context
 
