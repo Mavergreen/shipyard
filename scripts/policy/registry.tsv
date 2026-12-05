@@ -31,7 +31,7 @@ build-mode-values	operation	native-build-host	build-mode.sh	typed	none	build-mod
 build-output-ignored	checkout	literal-local-build-outputs	rules/build-outputs.sh	path	none	build-output-ignored.md	implemented	check	checkout	tracked-cmake-destinations-and-git-ignore-semantics	tests/policy-build-output-ignore-test.sh
 build-outside-source	checkout	literal-local-build-outputs	rules/build-outputs.sh	path	none	build-outside-source.md	implemented	check	checkout	frozen-cmake-destinations-and-toolchain-source-boundary	tests/policy-build-output-ignore-test.sh
 build-root-default	operation	launcher-and-universal-build	build-root-default.sh	typed	none	build-root-default.md	implemented	default-build-root	launch-build-tool	explicit-root-or-host-temp-directory	tests/shipyard-launcher-test.sh
-build-step-parity	workflow	declared	-	typed	scoped	build-step-parity.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+build-step-parity	workflow	declared-paired-builds-and-original-host-migrations	workflow/build-step-parity.sh	typed	scoped	build-step-parity.md	implemented	check	host-migration-review	shared-cmake-recipe-matrix-or-immutable-same-role-artifact-consumer	tests/policy-build-transition-test.sh
 bundle-id	artifact	declared	rules/artifact.sh	typed	scoped	bundle-id.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
 bundled-requires	artifact	declared	-	typed	scoped	bundled-requires.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 bypass-mode	remote	declared	-	typed	scoped	bypass-mode.md	planned	check	remote	legacy-home=fleet:configure	pending
