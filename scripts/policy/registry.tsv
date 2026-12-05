@@ -52,7 +52,7 @@ comment-reason	decision	opt-in	rules/comment-contract.sh	comment	repo-wide	comme
 comment-why-retained	decision	reviewed-conversion	comment-conversion.sh	failure-diagnostic	none	comment-why-retained.md	implemented	observe	comment-review	verified-mutation-or-golden-fixture	tests/policy-comment-mutation-test.sh
 comment-wire-golden	decision	reviewed-output	comment-golden.sh	golden-fixture	none	comment-wire-golden.md	implemented	observe	comment-review	committed-producer-and-golden-fixture	tests/policy-comment-golden-test.sh
 comments-minimal	decision	declared	-	typed	scoped	comments-minimal.md	planned	check	decision	legacy-home=scripts/check-comments.sh	pending
-comparison-monotonic	runtime	declared	-	typed	scoped	comparison-monotonic.md	planned	check	runtime	legacy-home=updater/main.m.in	pending
+comparison-monotonic	operation	generated-sparkle-appcast	appcast-upgradeable.sh	typed	none	comparison-monotonic.md	implemented	assert-appcast-upgradeable	release-feed	shared-release-key-and-previous-release-tags	tests/assert_appcast_upgradeable.bats
 comparison-shared	operation	sparkle-version-and-notes-baseline	rules/release-notes.sh	typed	none	comparison-shared.md	implemented	render-notes	release-notes	shared-version-comparison	tests/previous-release-tag-test.sh
 compat-exception-scoped	artifact	source-compatibility-deviations	rules/artifact.sh	typed	scoped	compat-exception-scoped.md	implemented	check	artifact	shared-build-and-package-parser-scoped-sdk-or-runtime-declarations	tests/compat-guard-exemptions-test.sh
 compat-floor	artifact	macho-deployment-and-package-floor	rules/artifact.sh	typed	scoped	compat-floor.md	implemented	check	artifact	shipped-slice-deployment-and-distribution-or-component-appcast-minimum	tests/policy-artifact-program-test.sh
