@@ -10,7 +10,10 @@ verb=$1;shift
 if [ "$verb" = topics-check ];then exec sh "$SELF/../repo-topics.sh" check "$@";fi
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-remote.XXXXXX");trap 'rm -rf "$w"' EXIT
 version=$(sh "$SELF/code-digest.sh") || exit 2
-case "$verb" in attention-report)exec sh "$SELF/attention-report.sh" "$version" "$@";;lifecycle-plan)sh "$SELF/lifecycle-plan.sh" "$@";exit $?;;release-plan)
+case "$verb" in
+ attention-report)exec sh "$SELF/attention-report.sh" "$version" "$@";;
+ pull-check-report)sh "$SELF/pull-check-report.sh" "$version" "$@";exit $?;;
+ lifecycle-plan)sh "$SELF/lifecycle-plan.sh" "$@";exit $?;;release-plan)
  [ $# = 2 ] && [ "$1" = --root ] || exit 2
  cat > "$w/context"
  sh "$SELF/../release-plan.sh" --root "$2" --context "$w/context" --out "$w/release-plan" || exit 2
