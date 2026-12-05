@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- needs curl, dpkg, dpkg-deb and python3; exits 77 without them
-#   usage: check-preset-icons.sh CONF
+#   usage: check-preset-icons.sh [--require-sources] CONF
 #          A Porthole preset names where its app icon comes from: ICON_URL, a vendor-hosted PNG that
 #          Porthole fetches on the user's Mac at install, and ICON_GLOB, the icon's path inside the
 #          vendor's package, which Porthole extracts from the app's container. Either can move. This
@@ -24,9 +24,12 @@
 #          icon there as icon.png.
 # spec: tests/check-preset-icons-test.sh; SKILL.md "Porthole presets' vendor icons"
 set -eu
-usage() { echo "usage: check-preset-icons.sh [--accept [--search-back N]] CONF" >&2; exit 2; }
-accept= back=0
-[ "${1:-}" != --accept ] || { accept=1; shift; }
+usage() { echo "usage: check-preset-icons.sh [--require-sources | --accept [--search-back N]] CONF" >&2; exit 2; }
+accept= back=0 require_sources=
+case "${1:-}" in
+  --accept) accept=1; shift;;
+  --require-sources) require_sources=1; shift;;
+esac
 [ -z "$accept" ] || [ "${1:-}" != --search-back ] || { [ $# -ge 2 ] || usage; back=$2; shift 2; }
 [ $# -eq 1 ] || usage
 CONF=$1
@@ -36,6 +39,13 @@ done
 ICON_URL= ICON_GLOB= APT_REPO= APT_KEY_URL= APT_PKGS=
 ICON_URL_FINGERPRINT= ICON_URL_SOURCE= ICON_URL_ARCHIVE=
 case "$CONF" in */*) . "$CONF" ;; *) . "./$CONF" ;; esac
+# spec: tests/check-preset-icons-test.sh -- the scheduled and push workflow must actually measure both vendor sources.
+if [ -n "$require_sources" ];then
+  [ -n "$ICON_URL" ] || { echo 'check-preset-icons: ICON_URL is required' >&2;exit 1; }
+  [ -n "$ICON_GLOB" ] || { echo 'check-preset-icons: ICON_GLOB is required' >&2;exit 1; }
+  [ -n "$APT_REPO" ] && [ -n "$APT_KEY_URL" ] && [ -n "$APT_PKGS" ] ||
+    { echo 'check-preset-icons: APT_REPO, APT_KEY_URL and APT_PKGS are required for ICON_GLOB' >&2;exit 1; }
+fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/mavericks_fetch.sh"
 W=$(mktemp -d "${TMPDIR:-/tmp}/check-preset-icons.XXXXXX"); trap 'rm -rf "$W"' EXIT

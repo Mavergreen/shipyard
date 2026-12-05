@@ -38,6 +38,7 @@ conf() {
     "$W" "$W" "$1" "$2" "${3:-}" > "$W/demo.conf"
 }
 run() { sh "$S" "$W/demo.conf" 2>&1; }
+strict() { sh "$S" --require-sources "$W/demo.conf" 2>&1; }
 says() { printf '%s\n' "$out" | grep -q -- "$2" || { echo "FAIL $1: should say $2, got: $out"; exit 1; }; }
 silent() { ! printf '%s\n' "$out" | grep -q -- "$2" || { echo "FAIL $1: should not say $2, got: $out"; exit 1; }; }
 ok() { sh "$S" "$W/demo.conf" >/dev/null 2>&1 || { echo "FAIL $1: expected pass"; sh "$S" "$W/demo.conf"; exit 1; }; }
@@ -48,6 +49,13 @@ no() {
 
 deep='/usr/share/icons/hicolor/*/*/apps/demo.png'
 conf "file://$W/good.png" "$deep";                                    ok "both sources work, and the newest version (listed mid-way) is the one checked"
+out=$(strict) || { echo "FAIL the workflow checks both declared vendor icon sources: $out";exit 1; }
+conf "" "$deep"
+out=$(strict) && { echo 'FAIL the workflow accepts an absent vendor icon URL';exit 1; }
+says "the workflow names the missing URL" 'ICON_URL is required'
+conf "file://$W/good.png" "$deep" 'APT_KEY_URL='
+out=$(strict) && { echo 'FAIL the workflow accepts unchecked package metadata';exit 1; }
+says "the workflow names incomplete package metadata" 'APT_REPO, APT_KEY_URL and APT_PKGS are required'
 conf "file://$W/good.png" '/usr/share/icons/hicolor/*/*/apps/vendor icon.png'
 out=$(run) || { echo "FAIL the newest package has a matching icon name with a space: $out";exit 1; }
 says "the full installed filename is reported" 'ICON_GLOB ok in demo 3.0: /usr/share/icons/hicolor/512x512/extra/apps/vendor icon.png'
