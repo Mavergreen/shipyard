@@ -115,4 +115,30 @@ grep -F 'notes-early: fail' "$w/stale-notes"
 sed 's/check-ingredient-pins.sh" .github\/workflows\/pin-updates.yml/check-ingredient-pins.sh" .github\/workflows\/absent.yml/' "$w/release" > "$release"
 run wrong-pin-caller 1 "$w/ci-entry"
 grep -F 'pins-early: fail' "$w/wrong-pin-caller"
+# spec: scripts/policy/explain/publish-predicted.md -- the frozen direct port caller exposes the exact unminted upstream decision.
+real="$here/tests/fixtures/policy/workflows/1password--release.workflow"
+cp "$real" "$release"
+sh "$here/scripts/policy/workflow/linux-gates.sh" --contract version-linux-gate --root "$r" --out "$w/port-auto-cut" ||
+ { echo 'FAIL: the frozen 1Password release route could not be verified';cat "$w/port-auto-cut";exit 1; }
+awk -F '\t' '
+ $1=="identity" && $2=="version-publish-policy" && $3=="untagged-port" {policy++}
+ $1=="identity" && $2=="version-publish-product" && $3=="1password" {product++}
+ $1=="result" && $2=="version-linux-gate" && $3=="pass" && $4==".github/workflows/release.yml:publish" {publisher++}
+ END{exit !(policy==1 && product==1 && publisher==1)}
+' "$w/port-auto-cut"
+sed 's/needs.version-check.outputs.publish ==/needs.version-check.outputs.publishing ==/' "$real" > "$release"
+rc=0
+sh "$here/scripts/policy/workflow/linux-gates.sh" --contract version-linux-gate --root "$r" --out "$w/port-stale-publish-key" || rc=$?
+[ "$rc" = 1 ] && grep -q 'the publisher is not bound' "$w/port-stale-publish-key" ||
+ { echo 'FAIL: the exact port decision output could be substituted';cat "$w/port-stale-publish-key";exit 1; }
+sed 's/release-mode: .*/release-mode: auto/' "$real" > "$release"
+rc=0
+sh "$here/scripts/policy/workflow/linux-gates.sh" --contract version-linux-gate --root "$r" --out "$w/port-stale-mode" || rc=$?
+[ "$rc" = 1 ] && grep -q 'the publisher is not bound' "$w/port-stale-mode" ||
+ { echo 'FAIL: the exact port mode could be substituted';cat "$w/port-stale-mode";exit 1; }
+awk '{print} /LOCAL_RELEASE: \$/ {print "          GITHUB_REF_NAME: main"}' "$real" > "$release"
+rc=0
+sh "$here/scripts/policy/workflow/linux-gates.sh" --contract version-linux-gate --root "$r" --out "$w/port-shadowed-ref" || rc=$?
+[ "$rc" = 2 ] && grep -q 'required Ubuntu version derivation' "$w/port-shadowed-ref" ||
+ { echo 'FAIL: the port recipe trusted a shadowed main ref';cat "$w/port-shadowed-ref";exit 1; }
 printf 'PASS: policy-linux-preflight\n'

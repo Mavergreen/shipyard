@@ -20,13 +20,17 @@ function version_command(line, args, i,key,arg,n) {
  return key
 }
 function version_recipe(step, jobpath, parts, n,i,line,separator,destination,command,tool,args,
-                        modevar,tagvar,publishvar,product,mode,checked,tagout,pubout,modeout,guard,publish_policy,matched) {
+                        modevar,tagvar,publishvar,product,mode,checked,tagout,pubout,modeout,guard,publish_policy,matched,publish_key,program) {
  if(!required(step) || value[step "/id"]!~/^[A-Za-z_][A-Za-z0-9_-]*$/ ||
     ((step "/working-directory") in kind && value[step "/working-directory"]!=".") ||
     ((step "/shell") in kind && value[step "/shell"]!~/^(sh|bash)$/) ||
     ((step "/env/GITHUB_SHA") in kind) || ((step "/env/GITHUB_OUTPUT") in kind) ||
-    ((step "/env/GITHUB_EVENT_NAME") in kind) || ((step "/env/GITHUB_REF") in kind))return 0
- n=split(value[step "/run"],parts,"\n")
+    ((step "/env/GITHUB_EVENT_NAME") in kind && compact(value[step "/env/GITHUB_EVENT_NAME"])!="${{github.event_name}}") ||
+    ((step "/env/GITHUB_REF") in kind))return 0
+ program=value[step "/run"]
+ gsub(/\\\n[ \t]*/," ",program)
+ n=split(program,parts,"\n")
+ publish_key="publishing"
  for(i=1;i<=n;i++) {
   line=parts[i];sub(/^[ \t]+/,"",line);sub(/[ \t]+$/,"",line)
   if(line=="" || substr(line,1,1)=="#" || line~/^set -e(u)?$/)continue
@@ -53,8 +57,13 @@ function version_recipe(step, jobpath, parts, n,i,line,separator,destination,com
    destination=substr(line,1,length(line)-3)
    if(destination==modevar || destination==tagvar || i==n)return 0
    guard=parts[++i];sub(/^[ \t]+/,"",guard);sub(/[ \t]+$/,"",guard)
-   if(guard!="if [ \"$GITHUB_EVENT_NAME\" = workflow_dispatch ] && [ \"$GITHUB_REF\" = refs/heads/main ]; then " destination "=yes; fi")return 0
-   publishvar=destination;publish_policy="main-dispatch";continue
+   if(guard=="if [ \"$GITHUB_EVENT_NAME\" = workflow_dispatch ] && [ \"$GITHUB_REF\" = refs/heads/main ]; then " destination "=yes; fi") {
+    publish_policy="main-dispatch"
+   } else {
+    if(!port_release_condition(step,jobpath,guard,parts[i+1],parts[i+2],modevar,tagvar,destination))return 0
+    publish_policy="untagged-port";publish_key="publish";i+=2
+   }
+   publishvar=destination;continue
   }
   if(!checked && publishvar && version_command(line,args)=="check-release-version.sh" &&
      !args["--shipping"] && args["--product"]==product && args["--mode"]==mode &&
@@ -63,21 +72,37 @@ function version_recipe(step, jobpath, parts, n,i,line,separator,destination,com
    checked=1;continue
   }
   if(!checked)return 0
+  if(publish_policy=="untagged-port" && mode=="$" modevar && !tagout && !pubout && !modeout &&
+     line=="{ echo \"tag=$" tagvar "\"; echo \"publish=$" publishvar "\"; echo \"mode=$" modevar "\"; } >> \"$GITHUB_OUTPUT\"") {
+   tagout=pubout=modeout=1;continue
+  }
+  if(publish_policy=="untagged-port" && tagout && pubout && modeout &&
+     line=="echo \"version=$" tagvar " publish=$" publishvar " mode=$" modevar "\"")continue
   if(line=="echo \"tag=$" tagvar "\" >> \"$GITHUB_OUTPUT\"" && !tagout) {tagout=1;continue}
-  if(line=="echo \"publishing=$" publishvar "\" >> \"$GITHUB_OUTPUT\"" && !pubout) {pubout=1;continue}
+  if(line=="echo \"" publish_key "=$" publishvar "\" >> \"$GITHUB_OUTPUT\"" && !pubout) {pubout=1;continue}
   if(modevar && mode=="$" modevar && line=="echo \"mode=$" modevar "\" >> \"$GITHUB_OUTPUT\"" && !modeout) {modeout=1;continue}
   return 0
  }
  command="${{steps." value[step "/id"] ".outputs."
  matched=tagout && pubout && compact(value[jobpath "/outputs/tag"])==command "tag}}" &&
-        compact(value[jobpath "/outputs/publishing"])==command "publishing}}" &&
+        compact(value[jobpath "/outputs/" publish_key])==command publish_key "}}" &&
         ((!modeout && !((jobpath "/outputs/mode") in kind)) ||
          (modeout && compact(value[jobpath "/outputs/mode"])==command "mode}}"))
- if(matched && (publish_policy!="main-dispatch" || modeout)) {
+ if(matched && (publish_policy=="shipping" || modeout)) {
   version_publish_policy=publish_policy
   version_publish_product=product
+  version_publish_output=publish_key
  }
  return matched
+}
+# spec: tests/policy-linux-preflight-test.sh -- the direct port caller selects local releases and unminted upstream tags on main.
+function port_release_condition(step,jobpath,guard,inner,end_if,modevar,tagvar,publishvar) {
+ sub(/^[ \t]+/,"",inner);sub(/[ \t]+$/,"",inner)
+ sub(/^[ \t]+/,"",end_if);sub(/[ \t]+$/,"",end_if)
+ return !(step "/env/GITHUB_REF_NAME" in kind) && !(jobpath "/env/GITHUB_REF_NAME" in kind) &&
+        !("$/env/GITHUB_REF_NAME" in kind) && guard=="if [ \"$GITHUB_REF_NAME\" = main ] && [ \"$GITHUB_EVENT_NAME\" != pull_request ]; then" &&
+        inner=="if [ \"$" modevar "\" = local ] || ! git rev-parse -q --verify \"refs/tags/$" tagvar "\" >/dev/null; then " publishvar "=yes; fi" &&
+        end_if=="fi" && compact(value[step "/env/LOCAL_RELEASE"])=="${{inputs.local_release}}"
 }
 function inspect_version_job(job, path,i,step,command,p,root_ready,verified) {
  if(job!="version-check")return
@@ -101,5 +126,5 @@ function inspect_version_job(job, path,i,step,command,p,root_ready,verified) {
      !version_recipe(step,path))return
   verified=1
  }
- if(verified==1)print "early\t" job "\t" version_publish_policy "\t" version_publish_product
+ if(verified==1)print "early\t" job "\t" version_publish_policy "\t" version_publish_product "\t" (version_publish_output==""?"publishing":version_publish_output)
 }
