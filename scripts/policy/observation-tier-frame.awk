@@ -24,6 +24,7 @@ BEGIN {
   required["runtime-hardware-arch"]="arch"
   rules["target-suites"]=1
   rules["target-no-skip"]=1
+  rules["target-runtime-host"]=1
   rules["bats-required"]=1
   rules["crash-not-pass"]=1
  } else bad=1
@@ -46,7 +47,9 @@ $1=="result" {
  if ($2 in identities) {
   if ($3!~/^(pass|fail|not-applicable|exempt-with-record)$/)bad=1
  } else if (!($2 in rules))bad=1
- else if ($2~/^(bats-required|crash-not-pass)$/) {
+ else if ($2=="target-runtime-host") {
+  if ($3!~/^(pass|not-applicable)$/)bad=1
+ } else if ($2~/^(bats-required|crash-not-pass)$/) {
   if ($3!~/^(pass|fail|not-applicable)$/)bad=1
  } else if ($3!~/^(pass|fail|blocked)$/)bad=1
  verdict[$2]=$3
@@ -58,11 +61,12 @@ END {
  if (status==0) {
   for (key in required)if (seen[key]!=1)bad=1
   for (rule in rules)if (verdict[rule]!="pass" &&
-      !(rule~/^(bats-required|crash-not-pass)$/ && verdict[rule]=="not-applicable"))bad=1
+      !(rule~/^(bats-required|crash-not-pass|target-runtime-host)$/ && verdict[rule]=="not-applicable"))bad=1
  } else if (status==1) {
   if (!counts["fail"] || counts["blocked"] ||
       (tier=="artifact" && verdict["artifact-coherent"]!="fail" && verdict["compat-symbols"]!="fail"))bad=1
-  if (tier=="runtime" && (verdict["target-suites"]!="fail" || verdict["target-no-skip"]!~/^(pass|fail)$/ || !verdict["bats-required"] || !verdict["crash-not-pass"]))bad=1
+  if (tier=="runtime" && (verdict["target-suites"]!="fail" || verdict["target-no-skip"]!~/^(pass|fail)$/ ||
+      verdict["target-runtime-host"]!~/^(pass|not-applicable)$/ || !verdict["bats-required"] || !verdict["crash-not-pass"]))bad=1
  } else if (status==2) {
   if (counts["blocked"]!=1 || counts["fail"])bad=1
  }

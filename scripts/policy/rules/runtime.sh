@@ -69,6 +69,17 @@ if ! LC_ALL=C awk -F '\t' -v target="$target" -v arch="$arch" '
 ' "$WORK/inventory" "$plan";then
  blocked 'runner plan does not cover the complete supported native release subjects' 'supply one current native observation plan covering every declared raw program and target'
 fi
+# spec: tests/policy-release-runtime-host-test.sh -- the raw program receipt must come from Intel Mavericks for the family's x86_64 target.
+if [ "$arch" = x86_64 ];then
+ LC_ALL=C awk -F '\t' '
+  $1=="identity" && $2=="runtime-os-version" {version=$3}
+  $1=="identity" && $2=="runtime-kernel" {kernel=$3}
+  END {printf "%s\t%s\n",version,kernel}
+ ' "$plan" > "$WORK/requested-runtime-host"
+ IFS="$(printf '\t')" read -r version kernel < "$WORK/requested-runtime-host"
+ sh "$SELF/mavericks-runtime-host.sh" Darwin "$version" "$kernel" "$arch" "$arch" ||
+  blocked 'Intel release runtime evidence must come from native Mavericks' 'produce the required release observations on Mac OS X 10.9'
+fi
 if ! LC_ALL=C awk -F '\t' '
   BEGIN {OFS="\t"}
   FILENAME==ARGV[1] {if($1=="artifact") {paths[$2]=$4;digests[$2]=$7};next}
@@ -128,6 +139,11 @@ if [ "$status" = 0 ];then
  result pass 'complete shared-runner evidence verified for the declared native programs and target' '-'
 else
  result fail 'verified shared runner evidence records a failed required observation' 'repair the failing runtime tests and produce new evidence'
+fi
+if [ "$arch" = x86_64 ];then
+ printf 'result\ttarget-runtime-host\tpass\tdist\truntime observations used native Intel Mavericks\t-\n' >> "$RESULTS"
+else
+ printf 'result\ttarget-runtime-host\tnot-applicable\tdist\tthis receipt selects a different runtime target\t-\n' >> "$RESULTS"
 fi
 # spec: tests/policy-runtime-tier-test.sh -- read exit 77 only from selected native results after validating the evidence and logs.
 LC_ALL=C awk -F '\t' '

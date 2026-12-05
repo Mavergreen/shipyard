@@ -128,6 +128,15 @@ if [ "$TIER" = runtime ]; then
     if [ "$target_count" != 0 ] && [ "$matched_target" = 0 ]; then native_gap_known=1; fi
   fi
 fi
+# spec: tests/policy-release-runtime-host-test.sh -- selecting a tracked Intel release leaves its guest execution to actual Mavericks.
+mavericks_release_deferred=0
+if [ "$TIER" = runtime ] &&
+   awk -F '\t' '$1=="subject" && $2=="release-artifacts.tsv" && $7=="tracked" {found=1} END{exit !found}' "$w/snapshot" &&
+   awk -F '\t' '$1=="Darwin/x86_64" && $2~/^10[.]9([.][0-9]+)?$/ {found=1} END{exit !(NR==1 && found)}' "$w/targets";then
+ mavericks_status=0
+ sh "$SELF/policy/mavericks-runtime-host.sh" "$actual_os" "$actual_version" "$actual_kernel" "$actual_process" "$actual_hardware" || mavericks_status=$?
+ case "$mavericks_status" in 0);;1)mavericks_release_deferred=1;;*)exit 2;;esac
+fi
 macho_ready=0;plist_ready=0;package_ready=0
 if command -v stevedore > /dev/null 2>&1; then package_ready=1;fi
 for reader_kind in plist macho;do
@@ -158,7 +167,7 @@ done
 printf 'identity\texemptions-sha256\t%s\nidentity\tsource-context-sha256\t%s\n' "$exemptions_hash" "$source_context_hash" >> "$w/report"
 printf 'identity\tpolicy-code-sha256\t%s\nidentity\thelper-tree-sha256\t%s\n' "$policy_code" "$helper_tree" >> "$w/report"
 status=0
-LC_ALL=C awk -F '\t' -v tier="$TIER" -v host="$HOST" -v bats="$bats_ready" -v configured="${CTEST_JSON:+yes}" -v native="$native_ready" -v darwin="$darwin_ready" -v macho="$macho_ready" -v plist="$plist_ready" -v package_reader="$package_ready" -v native_gap="$native_gap_known" -v darwin_gap="$darwin_gap_known" -v context="$source_context_hash" '
+LC_ALL=C awk -F '\t' -v tier="$TIER" -v host="$HOST" -v bats="$bats_ready" -v configured="${CTEST_JSON:+yes}" -v native="$native_ready" -v mavericks_release_deferred="$mavericks_release_deferred" -v darwin="$darwin_ready" -v macho="$macho_ready" -v plist="$plist_ready" -v package_reader="$package_ready" -v native_gap="$native_gap_known" -v darwin_gap="$darwin_gap_known" -v context="$source_context_hash" '
   function field(s,t) {t=s; gsub(/%25|%09|%0A|%0D/,"",t); return t !~ /%|[\r\001-\010\013\014\016-\037]/}
   function blocked(s) {verdict="blocked"; reason=s}
   function canonical(s, a,n,i,j,t,out) {n=split(s,a,","); for(i=1;i<=n;i++)for(j=i+1;j<=n;j++)if(a[j]<a[i]) {t=a[i];a[i]=a[j];a[j]=t}; out=a[1]; for(i=2;i<=n;i++)out=out "," a[i]; return out}
@@ -207,6 +216,11 @@ LC_ALL=C awk -F '\t' -v tier="$TIER" -v host="$HOST" -v bats="$bats_ready" -v co
       r=rank[cap_tier[c[i]]];if(r>highest) {highest=r;owner=cap_owner[c[i]]}
     }
     if(verdict=="selected" && highest>rank[tier]) {verdict="deferred";reason="later capability proof is required"}
+    if(verdict=="selected" && mavericks_release_deferred && seen_caps["native-target"]) {
+      if(input !~ /^artifact:/)blocked("native target execution must bind a release artifact")
+      else {verdict="deferred";reason="shipped Intel program execution requires native Mavericks"}
+    }
+
     if(index(input,"fixture:")==1) {
       p=substr(input,9)
       if(kinds[p]=="file")input_hash=hashes[p]

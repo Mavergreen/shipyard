@@ -59,9 +59,15 @@ if [ "$(uname -s)/$(uname -m)" = Darwin/x86_64 ];then
  run 0 "$w/measured"
  verdict target-suites pass
  verdict target-no-skip pass
+ verdict target-runtime-host pass
  verdict bats-required not-applicable
  verdict crash-not-pass pass
  [ "$(cat "$r/runtime-runs")" = ran ] || fail 'runtime verification reran candidate code'
+ cp -pR "$w/measured" "$w/wrong-host"
+ awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="runtime-os-version" {$3="14.6.0"} {print}' \
+  "$w/measured/plan.tsv" > "$w/wrong-host/plan.tsv"
+ run 2 "$w/wrong-host"
+ awk -F '\t' '$1=="result" && $2=="target-suites" && $3=="blocked" && $5~/Intel release runtime evidence/ {found=1} END{exit !found}' "$w/out"
  cp -pR "$w/measured" "$w/truncated"
  sed '$d' "$w/measured/results.tsv" > "$w/truncated/results.tsv"
  run 2 "$w/truncated"

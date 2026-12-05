@@ -1,8 +1,12 @@
 # target-runtime-host
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for declared Intel release programs and native runtime receipts.
 
-Existing or intended home: `scripts/lib/host-arch.sh`. Tier: runtime.
+For a tracked release with a single Intel Mavericks test target, planning on
+another host keeps its portable observations and defers execution of the
+shipped Intel program. Runtime verification requires a source- and
+artifact-bound receipt from Darwin 13 with OS X 10.9 and native Intel process
+and hardware identities. The receipt binds the declared raw release programs.
 
 ## Source context
 
