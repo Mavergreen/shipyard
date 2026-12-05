@@ -63,15 +63,16 @@ printenv SPARKLE_PRIVATE_KEY | grep -q . \
 if [ -z "$SIGNER" ]; then
   _dl=$(mktemp -d "${TMPDIR:-/tmp}/sign_and_appcast.XXXXXX")
   trap 'rm -rf "$_dl"' EXIT
-  _bin="$(sh "$SELF/fetch_ed25519_tools.sh" "$_dl")" || { echo "sign_and_appcast: no signer" >&2; exit 1; }
+  _bin="$(unset SPARKLE_PRIVATE_KEY && sh "$SELF/fetch_ed25519_tools.sh" "$_dl")" || { echo "sign_and_appcast: no signer" >&2; exit 1; }
   SIGNER="$_bin/ed25519-sign"
 fi
 [ -x "$SIGNER" ] || { echo "sign_and_appcast: signer not executable: $SIGNER" >&2; exit 1; }
 [ -n "$VERIFIER" ] || VERIFIER="$(dirname "$SIGNER")/ed25519-verify"
 [ -x "$VERIFIER" ] || { echo "sign_and_appcast: no ed25519-verify at $VERIFIER (pass --verifier)" >&2; exit 1; }
 
-# platform: ed25519-sign -f - <pkg> (key on stdin) prints the bare base64 signature.
-SIG=$(printenv SPARKLE_PRIVATE_KEY | "$SIGNER" -f - "$PKG")
+# spec: tests/sign_and_appcast_key.bats -- keep the signing key out of the signer environment and every subsequent release step.
+SIG=$(printenv SPARKLE_PRIVATE_KEY | sh "$SELF/policy/sign-package.sh" "$SIGNER" "$PKG")
+unset SPARKLE_PRIVATE_KEY
 [ -n "$SIG" ] || { echo "sign_and_appcast: signer produced no signature" >&2; exit 1; }
 set -- --pkg "$PKG" --signature "$SIG" --verifier "$VERIFIER"
 [ -z "$PUBKEY" ] || set -- "$@" --pubkey "$PUBKEY"
