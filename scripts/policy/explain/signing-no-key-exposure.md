@@ -1,8 +1,12 @@
 # signing-no-key-exposure
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the shared signing command. It sends the key through
+a pipe to the signer's standard input and clears it from the signer,
+downloader and verifier environments. The trace fixture checks stdout,
+stderr, the signer arguments and the generated feed for key fragments.
 
-Existing or intended home: `scripts/sign_and_appcast.sh`. Tier: runtime.
+Home: `scripts/sign_and_appcast.sh`. Tier: operation.
+Fixture: `tests/sign_and_appcast_key.bats`.
 
 ## Source context
 
@@ -47,4 +51,5 @@ Binding: Finding:  signing-no-key-exposure: completed removal of signer -s secre
 >       ed25519 20221003-mavericks.4 had shipped `-f`; shipyard v1.0.151 signed through that path.
 >       The *release* dropping `-s` is the next ed25519 release after 3efe029
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Workflow release eligibility also controls when the signing command receives
+a key. This operation fixture uses a throwaway key and performs no release.
