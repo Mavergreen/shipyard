@@ -6,8 +6,9 @@ Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 
 The native `model.sh notes-transfer` report ties the direct notes generator
 and its literal output to one required upload job and the same-run download
-in the tracked shared publisher. It checks that every publication attempt uses
-the selected notes path. The scaffold route can use the runner temporary
+in the tracked shared publisher. It verifies each intervening command against
+supported read-only operations or tracked shared helpers and checks that every
+publication attempt uses the selected notes path. The scaffold route can use the runner temporary
 directory when the generator and upload resolve the same path and the
 generator runs on the publishing condition. For remote reusable workflows,
 the report can show the known generator and upload while publisher verification
