@@ -2,7 +2,7 @@
 
 State: implemented in the checkout tier.
 
-The native JSON reader verifies the tracked canonical Renovate configuration. A boolean `ignoreTests: false` repeats the shared preset and fails the check. The different value `true` remains legal under this rule. Missing reader evidence or invalid JSON blocks the check. The legacy family gate calls the same predicate.
+The native JSON reader verifies the tracked canonical Renovate configuration. A boolean `ignoreTests: false` repeats the shared preset and fails the check. The different value `true` remains legal under this rule. Missing reader evidence or invalid JSON blocks the check. The legacy family gate calls the same predicate even when a checkout lacks release.yml. Its numbered conventions fixture measures a committed canonical config with release.yaml, without a release workflow, and with the ordinary release.yml. It covers the explicit true override, malformed JSON, and missing or linked tracked inputs on the no-release path. The numbered rule 4 wording about other preset keys still requires separate coverage.
 
 ## Source context
 

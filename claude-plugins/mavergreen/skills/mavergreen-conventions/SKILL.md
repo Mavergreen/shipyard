@@ -597,9 +597,7 @@ waits for a green build. That only works if **your repo produces a CI status che
   not by thinning PR gates. Revisit if macOS queue waits stay above about 2 hours for a week.
 - A repo with **no build to gate** must set `ignoreTests: true` locally (opt back into blind automerge)
   — this is the one legitimate use; shipyard itself does it.
-- **Do not restate `ignoreTests: false` locally** — the preset sets it, and a local copy silently stops
-  tracking the preset the day the preset changes. `check-family-conventions.sh` fails on it. Overriding
-  with a *different* value (`true`, above) stays legal: that is a decision, not a duplicate.
+<!-- shipyard-policy retired renovate-automerge:11 -->
 - **For a green-gated PR to merge *promptly*, native auto-merge needs BOTH** (either alone is inert):
   1. the repo's **"Allow auto-merge"** enabled — off by GitHub default:
      `gh api -X PATCH repos/OWNER/REPO -f allow_auto_merge=true`; and
