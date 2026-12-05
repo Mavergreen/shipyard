@@ -1,8 +1,39 @@
 # slim-revisit
 
-State: planned migration; this entry does not claim portable enforcement.
+State: planned. An opt-in report measures a shared loaded path and divergent
+LLVM target declarations. Changes in runner economics and merged package
+storage costs still need dated comparisons.
 
 Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+
+Run `sh scripts/policy/slim-revisit.sh X86_64_STAGE ARM64_STAGE INSTALL_ROOT LIBRARY_NAME HOST_DYLD_LOG TARGET_DYLD_LOG`
+with trusted LLVM stages and retained `DYLD_PRINT_LIBRARIES=1` observations.
+It records both target sets, the physical managed library each process
+selected, and the hashes of the load reports and loaded files. Multiple
+distinct paths for the selected library withhold the result. The report has
+no authority to change or thin installed files.
+
+The published Python `3.15.2-mavericks.2` interpreter and an independent
+embedding program compiled on Mavericks both loaded
+`python315/lib/libpython3.15.dylib` under the managed root. The runtime trace
+from the interpreter reached the same file through `bin/../lib`. The
+interpreter and library SHA-256 values match the published package with
+digest `b966e12bede538e2e2a7eb1d80f3c74759f39a6372a1f94421e5d4a677c37e33`.
+The Swift `6.4.2-mavericks.5` compiler and compiled output loaded separate
+physical copies of `libswiftCore.dylib` under the toolchain and runtime
+prefixes. [Published Python release](https://github.com/Mavergreen/python-315/releases/tag/3.15.2-mavericks.2).
+
+The released Clang `22.1.8-mavericks.37` stages declare `X86` on the Intel
+side and `AArch64,X86` on the arm64 side. Their separate compressed packages
+total 1,526,168,161 bytes. GitHub documents a 2 GiB limit per release asset.
+The size and upload feasibility of a merged package remain unmeasured. GitHub
+currently lists standard Intel and arm64 macOS runners for public repositories
+at no charge, with larger runners billed separately. Runner availability,
+queue time and compute cost still need comparison against an accepted
+production baseline for this toolchain.
+[GitHub release quotas](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas),
+[runner availability](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories),
+[runner rates](https://docs.github.com/en/billing/reference/actions-runner-pricing).
 
 ## Source context
 
