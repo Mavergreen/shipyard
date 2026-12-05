@@ -14,10 +14,11 @@ here="$(cd "$(dirname "$0")" && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/guard-exempt-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 # spec: scripts/objc-reference-dir.sh header -- laid out as an install, with a staged reference set, so nothing is fetched.
 mkdir -p "$w/scripts/lib"; cp "$here/../scripts/lib/mach-nm.sh" "$w/scripts/lib/"
-mkdir -p "$w/scripts" "$w/bin" "$w/repo" "$w/build/bin" "$w/reference/objc"
+mkdir -p "$w/scripts/policy" "$w/bin" "$w/repo" "$w/build/bin" "$w/reference/objc"
 for s in assert_binary_compatible.sh sdk-pins.sh deviations.sh deviation-reason.sh objc-reference-dir.sh fetch_drydock.sh objc-compat.sh; do
   cp "$here/../scripts/$s" "$w/scripts/"
 done
+cp "$here/../scripts/policy/objc-dsym-report.sh" "$w/scripts/policy/"
 cat > "$w/scripts/macho-slices.sh" <<'EOF'
 cat "$1"
 EOF
@@ -30,8 +31,15 @@ printf '#!/bin/sh\nexit 0\n' > "$w/bin/nm"
 cat > "$w/bin/objc-compat" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$@" > "$(dirname "$0")/argv"
-while [ $# -gt 0 ]; do [ "$1" = --report ] && rep=$2; shift 2; done
-printf '{"schema": 1, "mode": "strict", "complete_within_boundary": true, "findings": []}\n' > "$rep"
+dsym=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --report) rep=$2;;
+    --dsym) dsym=', "dsym": {"sha256": "0000000000000000000000000000000000000000000000000000000000000000"}';;
+  esac
+  shift 2
+done
+printf '{"schema": 1, "mode": "strict", "complete_within_boundary": true, "findings": []%s}\n' "$dsym" > "$rep"
 [ -e "$(dirname "$0")/objc-blocks" ] || exit 0
 echo 'objc-compat: blocking: x86_64@0x1:+[NSColor labelColor] unsupported: introduced 10.10' >&2
 exit 1
@@ -158,9 +166,10 @@ passes "$w/build/bin/good"
 ! grep -x -- '--root-kind' "$w/bin/argv" >/dev/null || { echo "FAIL ($label): --root-kind passed when unset"; exit 1; }
 # spec: scripts/assert_binary_compatible.sh header -- MAVERGREEN_OBJC_DSYM reaches the analyzer as --dsym.
 label="MAVERGREEN_OBJC_DSYM is passed to the analyzer as --dsym"
-MAVERGREEN_OBJC_DSYM='/d s.dSYM'; export MAVERGREEN_OBJC_DSYM
+MAVERGREEN_OBJC_DSYM="$w/d s.dSYM"; export MAVERGREEN_OBJC_DSYM
+printf 'fixture DWARF bytes\n' > "$MAVERGREEN_OBJC_DSYM"
 passes "$w/build/bin/good"; unset MAVERGREEN_OBJC_DSYM
-grep -A1 -x -- '--dsym' "$w/bin/argv" | tail -1 | grep -x '/d s.dSYM' >/dev/null ||
+grep -A1 -x -- '--dsym' "$w/bin/argv" | tail -1 | grep -Fx "$w/d s.dSYM" >/dev/null ||
   { echo "FAIL ($label): argv lacks --dsym:"; cat "$w/bin/argv"; exit 1; }
 passes "$w/build/bin/good"
 ! grep -x -- '--dsym' "$w/bin/argv" >/dev/null || { echo "FAIL ($label): --dsym passed when unset"; exit 1; }
