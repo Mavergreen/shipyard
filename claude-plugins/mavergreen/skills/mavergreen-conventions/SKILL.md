@@ -3913,10 +3913,7 @@ search shows the family topics are not the ones people use.
 
 ## Consolidation backlog
 
-The family is mid-consolidation: each item below replaces per-repo machinery with one shared
-implementation. The detailed spec was a superpowers working file, kept only in the maintainer's
-untracked checkout, so this list is the durable half. **When you land one, strike
-it here.** A silently dropped increment is how the family drifted in the first place.
+<!-- shipyard-policy retired consolidation-backlog:2 -->
 
 - [x] Shared scripts dir (`$SHIPYARD_SCRIPTS`), shared test runner, conventions gate — done 2026-07-30
 - [x] Reusable `publish-release.yml` — done 2026-07-30; all seven repos publish through it
