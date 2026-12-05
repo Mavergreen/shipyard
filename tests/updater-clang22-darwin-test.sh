@@ -48,4 +48,22 @@ if cmake -S "$ROOT" -B "$T/wrong" -DSHIPYARD_BUILD_UPDATER=ON -DMAVERICKS_ALLOW_
 fi
 grep -q "CMAKE_OBJC_COMPILER_TARGET is" "$T/wrong.log" \
   || { cat "$T/wrong.log"; fail 'the wrong compiler target failed the configure for some other reason'; }
+# spec: MavericksSparkle.cmake -- only AppleClang has a transitional exception to the required compiler.
+mkdir "$T/compiler-fixture"
+cat > "$T/compiler-fixture/CMakeLists.txt" <<'CMAKE'
+cmake_minimum_required(VERSION 3.16)
+project(updater_compiler_fixture LANGUAGES OBJC)
+set(CMAKE_OBJC_COMPILER_ID GNU)
+include("${SHIPYARD_SOURCE}/MavericksSparkle.cmake")
+mavericks_add_updater_app(
+  PRODUCT shipyard CONFIRM_TITLE Title CONFIRM_BODY Body
+  VERSION 1.0.0 ED_PUBKEY AAAA ALLOW_GENERIC)
+CMAKE
+if cmake -S "$T/compiler-fixture" -B "$T/unapproved" -DSHIPYARD_SOURCE="$ROOT" \
+  -DCMAKE_TOOLCHAIN_FILE="$ROOT/MavericksToolchain.cmake" -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+  -DCMAKE_OBJC_COMPILER="$CL/bin/clang" > "$T/unapproved.log" 2>&1; then
+  fail 'a compiler other than Clang 22 or transitional AppleClang must be refused'
+fi
+grep -q 'unsupported Objective-C' "$T/unapproved.log" && grep -q 'compiler GNU' "$T/unapproved.log" ||
+  { cat "$T/unapproved.log"; fail 'the refused compiler must be named by the updater guard'; }
 echo 'PASS: the updater builds with clang22 on a Mac, and mavericks_add_updater_app gives it the flags it owns'

@@ -380,12 +380,12 @@ unset-root-refusal	operation	cmake-preset-configure	cmake-preset-root.cmake	type
 updater	artifact	declared	-	typed	scoped	updater.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 updater-clang22	operation	declared	-	typed	scoped	updater-clang22.md	planned	check	operation	legacy-home=scripts/build_updater.sh	pending
 updater-deadlock-observable	operation	declared	-	typed	scoped	updater-deadlock-observable.md	planned	check	operation	legacy-home=scripts/build_updater.sh	pending
-updater-flags	operation	declared	-	typed	scoped	updater-flags.md	planned	check	operation	legacy-home=MavericksSparkle.cmake	pending
+updater-flags	operation	configured-updater-compiler	updater.cmake	typed	none	updater-flags.md	implemented	configure-updater-compiler	cmake-updater-build	clang22-and-matching-target-or-appleclang-transition	tests/updater-compiler-policy-test.sh
 updater-identity	operation	declared	-	typed	scoped	updater-identity.md	planned	check	operation	legacy-home=scripts/build_updater.sh	pending
 updater-independent	operation	declared	-	typed	scoped	updater-independent.md	planned	check	operation	legacy-home=scripts/build_updater.sh	pending
 updater-launchservices	runtime	declared	-	typed	scoped	updater-launchservices.md	planned	check	runtime	legacy-home=updater/main.m.in	pending
 updater-pane-result	operation	declared	-	typed	scoped	updater-pane-result.md	planned	check	operation	legacy-home=MavericksSparkle.cmake	pending
-updater-plist-refreshed	operation	declared	-	typed	scoped	updater-plist-refreshed.md	planned	check	operation	legacy-home=MavericksSparkle.cmake	pending
+updater-plist-refreshed	operation	generated-updater-bundle	updater.cmake	typed	none	updater-plist-refreshed.md	implemented	refresh-updater-info-plist	cmake-updater-build	configured-plist-and-updater-build-dependency	tests/updater_rebuild.bats
 updater-ui-mode	operation	declared	-	typed	scoped	updater-ui-mode.md	planned	check	operation	legacy-home=MavericksSparkle.cmake	pending
 upstream-notes-due	operation	new-upstream-line-and-current-release-tag	rules/upstream-notes.sh	typed	none	upstream-notes-due.md	implemented	render-upstream-notes	upstream-notes	complete-release-tags	tests/upstream-notes-test.sh
 upstream-notes-hook	operation	new-upstream-notes-hook	rules/upstream-notes.sh	typed	scoped	upstream-notes-hook.md	implemented	render-upstream-notes	upstream-notes	regular-committed-port-hook-or-declared-reason	tests/upstream-notes-test.sh

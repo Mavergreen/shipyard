@@ -1,6 +1,9 @@
 # updater-flags
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the shared CMake updater compiler guard. The portable
+fixture checks the exact Clang 22 options, rejects unsupported families and
+mismatched targets, and preserves the documented AppleClang transition. The
+native fixture also verifies the resulting compile and link commands.
 
 Existing or intended home: `MavericksSparkle.cmake`. Tier: operation.
 
