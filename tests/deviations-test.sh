@@ -111,6 +111,15 @@ for line in '- packager: every path' '- packager:*: every path' '- packager:buil
   printf '## Conformance deviations\n%s\n' "$line" > "$w/INGREDIENTS.md"
   if sh "$S" "$w" >/dev/null 2>&1; then echo "FAIL: [$line] must be refused"; exit 1; fi
 done
+# spec: scripts/deviations.sh -- an exact Mac job requires both a reason and an exit.
+for blocker in 'Foundation tool is required' 'Exit: tool becomes portable' 'Foundation tool; exit:'; do
+  printf '## Conformance deviations\n- macos-runner:ci.yml:build: %s\n' "$blocker" > "$w/INGREDIENTS.md"
+  if sh "$S" "$w" > "$w/out" 2> "$w/error"; then
+    echo "FAIL: a Mac runner blocker without a complete reason and exit passed: $blocker"
+    exit 1
+  fi
+  grep -qF 'needs a reason and exit' "$w/error" || { cat "$w/error"; exit 1; }
+done
 printf '## Conformance deviations\n- packager:build/package.sh: oracle; exit when stevedore is it\n- macos-runner:ci.yml:build: needs macOS; exit when Linux\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qx 'packager build/package.sh oracle; exit when stevedore is it' || { echo "FAIL: a named packager path is a scope"; exit 1; }
 sh "$S" "$w" | grep -qx 'macos-runner ci.yml:build needs macOS; exit when Linux' || { echo "FAIL: macos-runner scopes <file>:<job>"; exit 1; }

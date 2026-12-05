@@ -862,75 +862,46 @@ done
 . "$SELF/policy/rules/retired-toolchain-names.sh"
 check_retired_toolchain_names || status=1
 
-# spec: SKILL.md "Family conventions" check 36 -- a job on a macos-* runner needs a declared reason:
-#       those runners are scarce. A runs-on of ${{ matrix.X }} is read through the job's matrix. No
-#       PyYAML already failed check 8.
-if python3 -c 'import yaml' >/dev/null 2>&1; then
-  # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
-  _c36="$(python3 - $CI_FILES <<'PY'
-import json, os, re, sys, yaml
-seen = set()
-for path in sys.argv[1:]:
-    try:
-        wf = yaml.safe_load(open(path)) or {}
-    except Exception:
-        continue
-    jobs = wf.get("jobs") if isinstance(wf, dict) else None
-    if not isinstance(jobs, dict):
-        continue
-    for name, job in jobs.items():
-        key = "%s:%s" % (os.path.basename(path), name)
-        if not isinstance(job, dict) or key in seen:
-            continue
-        runs = json.dumps(job.get("runs-on", ""))
-        if "matrix" in runs:
-            runs += json.dumps((job.get("strategy") or {}).get("matrix", ""))
-        if re.search(r"(macos|xcode)-", runs, re.I):
-            seen.add(key)
-            print(key)
-PY
-)" || fail "check 36 could not read the workflows (python3 failed)" "run python3 -c 'import yaml' and make sure it works"
-  for _j in $_c36; do
-    excused macos-runner "$_j" && continue
-    fail "macos-runner $_j: that job runs on a macos-* runner, and those are scarce" \
-         "move the job to Linux (stevedore builds pkgs there), or declare '- macos-runner:$_j: <why it needs macOS, and its exit>' under INGREDIENTS.md's ## Conformance deviations (see the conventions skill, check 36)"
+# spec: tests/check-family-conventions-7-test.sh -- require scoped macOS runner use and measured smoke wiring from the same workflow facts.
+macos_job_facts() (
+  work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-macos-jobs.XXXXXX") || exit 2
+  trap 'rm -rf "$work"' EXIT
+  for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
+    [ -f "$workflow" ] || continue
+    sh "$SELF/policy/workflow/macos-jobs.sh" "$workflow" > "$work/facts" || exit 2
+    awk -F '\t' -v leaf="${workflow##*/}" -v release="$REL" -v source="$workflow" '
+      /^mac\t|^unknown\t/ { print $1 "\t" leaf ":" $2; next }
+      source==release { print }
+    ' "$work/facts" || exit 2
   done
-fi
+)
+_macos_jobs=$(macos_job_facts) ||
+  fail "checks 36 and 37 could not read workflow runner and smoke declarations" "restore a complete native workflow reader and supported declarations"
+while IFS="$TAB" read -r _runner_kind _j; do
+  case "$_runner_kind" in
+    mac|unknown)
+      excused macos-runner "$_j" && continue
+      if [ "$_runner_kind" = unknown ]; then
+        fail "macos-runner $_j: its expanded runner labels cannot be verified" \
+             "use a verifiable runs-on matrix or declare the exact job's blocker and its exit"
+      else
+        fail "macos-runner $_j: that job runs on a macos-* runner, and those are scarce" \
+             "move the job to Linux (stevedore builds pkgs there), or declare '- macos-runner:$_j: <why it needs macOS, and its exit>' under INGREDIENTS.md's ## Conformance deviations (see the conventions skill, check 36)"
+      fi ;;
+  esac
+done <<MACOS_JOBS
+$_macos_jobs
+MACOS_JOBS
 
-# spec: SKILL.md "Family conventions" check 37 -- an arm64 slice is a declared deviation, and what
-#       declares one runs it: release.yml has a modern-smoke job on a macos-* runner that publish
-#       needs exactly when INGREDIENTS.md declares '- arm64:<glob>: <reason>'. An
-#       '- arm64-pure-go:<glob>: <reason>' slice is proven statically at conformance instead, so it
-#       alone needs no job. Conformance holds the pkg to the declaration. No PyYAML already failed check 8.
+# spec: SKILL.md "Family conventions" check 37 -- an arm64 declaration requires a Mac smoke job before publication.
+#       The artifact conformance gate measures pure-Go proof.
 _ms="modern-smoke release.yml:modern-smoke"
-if ! grandfathered modern-smoke release.yml:modern-smoke && python3 -c 'import yaml' >/dev/null 2>&1; then
-  _c37="$(python3 - "$REL" <<'PY'
-import json, re, sys, yaml
-try:
-    wf = yaml.safe_load(open(sys.argv[1])) or {}
-except Exception:
-    sys.exit(0)
-jobs = wf.get("jobs") if isinstance(wf, dict) else None
-jobs = {str(k): v for k, v in jobs.items() if isinstance(v, dict)} if isinstance(jobs, dict) else {}
-job = jobs.get("modern-smoke")
-if job is None:
-    sys.exit(0)
-print("job")
-runs = json.dumps(job.get("runs-on", ""))
-if "matrix" in runs:
-    runs += json.dumps((job.get("strategy") or {}).get("matrix", ""))
-if not re.search(r"(macos|xcode)-", runs, re.I):
-    print("offmac")
-pubs = [j for j, b in jobs.items() if isinstance(b.get("uses"), str) and "publish-release.yml" in b["uses"]]
-if not pubs and "publish" in jobs:
-    pubs = ["publish"]
-for p in pubs or ["publish"]:
-    needs = jobs.get(p, {}).get("needs") or []
-    needs = [needs] if isinstance(needs, str) else [str(n) for n in needs]
-    if "modern-smoke" not in needs:
-        print("unneeded %s" % p)
-PY
-)" || fail "check 37 could not read $REL's jobs (python3 failed)" "run python3 -c 'import yaml' and make sure it works"
+if ! grandfathered modern-smoke release.yml:modern-smoke; then
+  _c37=$(printf '%s\n' "$_macos_jobs" | awk -F '\t' '
+    $1=="smoke" {print "job"}
+    $1=="mac" && $2=="release.yml:modern-smoke" {print "onmac"}
+    $1=="unneeded" {print $1, $2}
+  ')
   _decl37="$(printf '%s\n' "$DEVS" | awk '$1 == "arm64" { print $2; exit }')"
   _pure37="$(printf '%s\n' "$DEVS" | awk '$1 == "arm64-pure-go" { print $2; exit }')"
   _job37=no; printf '%s\n' "$_c37" | grep -qx job && _job37=yes
@@ -944,9 +915,10 @@ PY
     fail "$_ms: release.yml has a modern-smoke job, but INGREDIENTS.md declares no arm64 slice -- an arm64 slice ships only with a reason" \
          "declare '- arm64:<install-path glob>: <who runs it on Apple Silicon, and why>' under INGREDIENTS.md's ## Conformance deviations, or remove the job and ship x86_64 only (see the conventions skill, check 37)"
   elif [ "$_job37" = yes ]; then
-    printf '%s\n' "$_c37" | grep -qx offmac \
-      && fail "$_ms: the modern-smoke job does not run on a macos-* runner -- an arm64 slice runs only on Apple Silicon" \
-              "give the modern-smoke job in $REL runs-on: macos-<version> (see the conventions skill, check 37)"
+    if ! printf '%s\n' "$_c37" | grep -qx onmac; then
+      fail "$_ms: the modern-smoke job does not run on a macos-* runner -- an arm64 slice runs only on Apple Silicon" \
+           "give the modern-smoke job in $REL runs-on: macos-<version> (see the conventions skill, check 37)"
+    fi
     for _p in $(printf '%s\n' "$_c37" | sed -n 's/^unneeded //p'); do
       fail "$_ms: publish does not need the modern-smoke job ($_p) -- a release can ship an arm64 slice nothing ran" \
            "add modern-smoke to $_p's needs: in $REL (see the conventions skill, check 37)"

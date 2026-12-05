@@ -1,8 +1,16 @@
 # macos-blocker
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the family conventions gate.
 
-Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
+The workflow model reads direct runner declarations and expands literal
+matrix runner expressions with the same evaluator on every host. It
+honors matrix inclusions and exclusions. A measured Mac or Xcode job
+must have an exact grandfathered record or a declaration naming the
+workflow and job, the blocker, and what retires it. An unresolved
+supported matrix expression requires an explicit scoped decision.
+
+The same workflow facts identify whether the release's smoke job targets
+macOS and every selected publisher directly depends on it.
 
 ## Source context
 
@@ -69,4 +77,4 @@ Binding: Finding:  macos-blocker: check36 every macos job including matrix resol
 
 > | **36.** Every job in `.github/workflows/*.yml` whose `runs-on` names a `macos-*` runner (as a string, a list, or `${{ matrix.X }}` read through the job's matrix) is grandfathered or declares `- macos-runner:<workflow file>:<job>: <reason, exit>` (`ci.yml:build`; shipyard has none, since it runs no macOS job) | macOS runners are scarce, and a job lands on one by default, toolchain builds included. The deviation names the reason it needs macOS and what would let it leave; the key is `<workflow file>:<job>`, so a new `build` job in another workflow is caught. Needs PyYAML, which check 8 already requires |
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-macos-job-facts-test.sh` and `tests/check-family-conventions-7-test.sh` for native check fixtures.

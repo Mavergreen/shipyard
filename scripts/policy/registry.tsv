@@ -150,7 +150,7 @@ linux-gate-first	workflow	declared	-	typed	scoped	linux-gate-first.md	planned	ch
 linux-install-fallback	operation	linux-shipyard-install-prefix	linux-shipyard-install.sh	typed	none	linux-install-fallback.md	implemented	install-shipyard-prefix	prefix-install	system-prefix-writability-and-explicit-per-user-fallback	tests/linux-shipyard-prefix-test.sh
 linux-package-uninstall-test	runtime	declared	-	typed	scoped	linux-package-uninstall-test.md	planned	check	runtime	legacy-home=scripts/pkg_read.sh	pending
 local-compat-decision	checkout	declared	decisions.sh	typed	none	local-compat-decision.md	implemented	check	decision	source-snapshot;verified-ownership-if-vendored	tests/policy-decisions-test.sh
-macos-blocker	workflow	declared	-	typed	scoped	macos-blocker.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+macos-blocker	workflow	declared-macos-or-xcode-runner	workflow/macos-jobs.sh	path	scoped	macos-blocker.md	implemented	check-runner-blocker	conventions-check	native-workflow-matrix-and-exact-legacy-or-reasoned-job-declaration	tests/check-family-conventions-7-test.sh
 macos-runner-booking	decision	declared	-	typed	scoped	macos-runner-booking.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 manifest	artifact	declared	rules/artifact.sh	typed	scoped	manifest.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/policy-manifest-placement-test.sh
 manifest-generated	operation	staged-product-manifest	rules/stage-product.sh	typed	none	manifest-generated.md	implemented	stage-product	stage-product	registered-identity-staging-options-updater-and-generated-paths	tests/render-manifest-test.sh
