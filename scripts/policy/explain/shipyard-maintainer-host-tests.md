@@ -12,8 +12,11 @@ test to finish successfully. `scripts/policy/maintainer-test-plan.sh`
 compares two exact release commits and lists the required suites on both
 boxes from the newer commit. It returns 1 when those suites need to run,
 0 when no on-box inputs changed, and 2 when the revision or catalog cannot
-be verified. Executing those suites on the released installation still
-requires host evidence.
+be verified. On each selected Mac, `scripts/policy/maintainer-test-capture.sh`
+checks the exact release checkout and boot-volume Installer receipt before
+and after running that box's full strict suite. Capture records the plan,
+receipt and run-output digests. Evidence from both actual installations
+is still required.
 
 ## Source context
 
