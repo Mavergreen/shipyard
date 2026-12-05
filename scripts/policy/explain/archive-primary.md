@@ -19,11 +19,15 @@ bundled `deps/libcxx22/lib/libc++abi.1.dylib` declares the install name of the
 separately installed libcxx22 product. The verified exception permits the
 library's own derived install location within each archive's product tree.
 
+For the family shell recipe, run `scripts/policy/workflow/archive-recipe.sh
+ROOT OUTPUT` to inspect the tracked release workflow and
+`packaging/build-pkg.sh`. It binds the required package step and shared
+publisher's artifact to one archive, one derived stage, matching `--requires`
+arguments, and the package written from that stage. This checks the authored
+route. The paired artifact measurement checks the resulting bytes independently.
+
 Multiple architecture archives for one package, noncanonical package names,
-archives without a paired package, and package-first migration remain open. The
-existing package-first notice does not establish whether a release adopted the
-archive for the first time. Matching package bytes and a tracked bundled list do
-not alone establish that the release workflow executed the archive-first route.
+archives without a paired package, and package-first migration remain open.
 
 ## Source context
 
