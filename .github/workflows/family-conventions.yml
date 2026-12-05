@@ -11,7 +11,7 @@ on:
         required: false
         default: v1
       linux-preflight:
-        description: "Require source-bound Linux version, release notes, and ingredient pin gates."
+        description: "Require source-bound Linux version, release model, release notes, and ingredient pin gates."
         type: boolean
         required: false
         default: false

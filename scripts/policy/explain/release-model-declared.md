@@ -1,6 +1,13 @@
 # release-model-declared
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the source-bound Linux release preflight.
+
+The tracked version job and the publisher's exact decision input determine the
+model. Deliberate publication requires an explicit main dispatch, with push
+and pull-request workflows reaching the version gate. Direct port auto-cut
+uses the unminted derived tag decision and preserves its explicit local mode.
+The shared shipping decision runs on main pushes only. An unsupported recipe,
+changed source, or an unbound publisher cannot establish a model.
 
 Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
 
@@ -56,4 +63,6 @@ Binding: Finding:  release-model-declared/version-derived/version-linux-gate/rel
 >    `cancel-in-progress` naming `pull_request`. (Not `cancel-in-progress: false`: it protects the
 >    RUNNING run, not the QUEUED one, and the gate rejects it.)
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `sh scripts/check-linux-preflight.sh` from the product checkout using the
+installed or checked-out Shipyard scripts. A product's family-conventions caller
+can set `linux-preflight: true` to run the same source check in CI.
