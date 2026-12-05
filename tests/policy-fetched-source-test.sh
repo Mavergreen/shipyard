@@ -11,7 +11,7 @@ mkdir -p "$r/components/alpha" "$w/stage/alpha-$commit"
 git -C "$r" init -q
 printf 'original source\n' > "$w/stage/alpha-$commit/value.txt"
 archive=$w/archive.tar.gz
-(cd "$w/stage" && tar czf "$archive" "alpha-$commit")
+(cd "$w/stage" && tar czf "$archive" "alpha-$commit") || exit 1
 sha=$(shasum -a 256 < "$archive" | cut -c1-64)
 printf 'REPO=%s.git\nVERSION=0.1.0\nDIGEST=%s\nTARBALL_SHA256=%s\n' "$repo" "$commit" "$sha" > "$r/$pin"
 git -C "$r" add "$pin"
