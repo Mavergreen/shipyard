@@ -28,11 +28,12 @@ freeze_optional() {
   fi
 }
 if ! freeze_optional compatibility-decisions.tsv "$w/decisions" ||
+   ! freeze_optional transition-decisions.tsv "$w/transitions" ||
    ! freeze_optional transition-exits.tsv "$w/plan"; then
   printf 'result\t%s\tblocked\ttransition-exits.tsv\ta transition input changed or is not regular tracked source\trestore the frozen plan and decision records\n' "$id" > "$w/results"
 else
   LC_ALL=C awk -F '\t' -v id="$id" -f "$SELF/transition-exits.awk" \
-    "$snapshot" "$w/decisions" "$w/plan" > "$w/results"
+    "$snapshot" "$w/decisions" "$w/transitions" "$w/plan" > "$w/results"
 fi
 printf 'schema\tshipyard-policy/v1\n'
 cat "$w/results"
