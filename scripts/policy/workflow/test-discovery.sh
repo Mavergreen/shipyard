@@ -3,11 +3,19 @@
 # spec: tests/policy-workflow-test-discovery-test.sh -- report recognized mandatory suite-discovery commands in bound workflow source.
 set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+guest=no
+if [ "${1-}" = --guest ];then guest=yes;shift;fi
 [ $# = 2 ] && [ "$1" = --workflow ] && [ -f "$2" ] || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/workflow-test-discovery.XXXXXX");trap 'rm -rf "$w"' EXIT
 sh "$SELF/model.sh" read "$2" --out "$w/model"
 sh "$SELF/../structured/bind-source.sh" "$w/model" "$2" yaml
-LC_ALL=C awk -f "$SELF/test-discovery.awk" "$w/model" > "$w/results"
+status=0
+if [ "$guest" = yes ];then
+ LC_ALL=C awk -f "$SELF/guest-suite-discovery.awk" "$w/model" > "$w/results" || status=$?
+ [ -s "$w/results" ] || exit 2
+else
+ LC_ALL=C awk -f "$SELF/test-discovery.awk" "$w/model" > "$w/results"
+fi
 if [ ! -s "$w/results" ];then
  printf 'result\tworkflow-test-discovery\tnot-applicable\tworkflow\tno supported whole-suite discovery invocation observed\t-\n' > "$w/results"
 fi
@@ -19,3 +27,4 @@ fi
 } > "$w/report"
 sh "$SELF/../format.sh" validate "$w/report"
 cat "$w/report"
+exit "$status"

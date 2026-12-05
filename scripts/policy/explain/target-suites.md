@@ -1,8 +1,16 @@
 # target-suites
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-bound raw release program observations and supported whole-suite guest workflows.
 
-Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
+`shipyard-check --runtime` verifies the shared runner's complete selected
+plan against the tracked tests, release distribution and native host receipt.
+The workflow reader's `test-discovery --guest --workflow FILE` command checks
+the same-job checkout and copy of the official installed Shipyard scripts.
+It verifies the copied whole-suite command in the guest's shell step.
+
+The supported guest forms are the direct shared runner and the registered
+Aqua launcher route. Other shell control flow requires a bound runtime
+receipt or a supported source recipe.
 
 ## Source context
 
