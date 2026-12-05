@@ -4,7 +4,8 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-[ "${1-}" = vendored-tree-immutable ] || exit 2
+id=${1-}
+case "$id" in vendored-tree-immutable|vendored-tree-scan-exclusion);;*)exit 2;;esac
 shift
 root=;snapshot=
 while [ $# -gt 0 ];do
@@ -23,7 +24,7 @@ cp "$snapshot" "$w/source"
 sh "$SELF/format.sh" validate "$w/source" || exit 2
 
 result() {
- printf 'schema\tshipyard-policy/v1\nresult\tvendored-tree-immutable\t%s\tINGREDIENTS.md\t%s\t%s\nend\t1\n' "$@"
+ printf 'schema\tshipyard-policy/v1\nresult\t%s\t%s\tINGREDIENTS.md\t%s\t%s\nend\t1\n' "$id" "$@"
 }
 mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$w/source")
 set -- --root "$root" --out "$w/current"
@@ -31,6 +32,8 @@ case "$mode" in git);;export)set -- "$@" --export-manifest "$w/source";;*)exit 2
 if ! sh "$SELF/source-scope.sh" "$root" "$w/source" --out "$w/authored" ||
      ! sh "$SELF/format.sh" validate "$w/authored";then
  result blocked 'vendored tree ownership could not be verified' 'restore complete tracked trees and matching supported component pins'
+elif [ "$id" = vendored-tree-scan-exclusion ] && cmp -s "$w/source" "$w/authored";then
+ result not-applicable 'no vendored scopes were excluded from the captured source' '-'
 elif ! sh "$SELF/snapshot.sh" "$@" || ! cmp -s "$w/source" "$w/current";then
  result blocked 'checkout source changed during ownership inspection' 'inspect a fresh complete source snapshot'
 elif excluded=$(awk -F '\t' '
@@ -48,6 +51,8 @@ elif excluded=$(awk -F '\t' '
 ' "$w/source" "$w/authored");then
  if [ "$excluded" = 0 ];then
   result not-applicable 'no vendored tree declarations are present' '-'
+ elif [ "$id" = vendored-tree-scan-exclusion ];then
+  result pass 'the shared filter excluded only declarations with verified vendored ownership' '-'
  else
   result pass 'declared vendored trees match tracked component pins and complete measured subjects' '-'
  fi

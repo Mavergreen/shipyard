@@ -396,7 +396,7 @@ user-presets-private	checkout	tracked-root-presets	rules/checkout.sh	path	none	u
 variant-inputs-agree	artifact	declared	rules/artifact.sh	typed	scoped	variant-inputs-agree.md	implemented	check	artifact	source-planned-dist,package-identity,declared-build-info	tests/policy-variant-inputs-test.sh
 vendored-tree-declaration	checkout	declared	-	typed	scoped	vendored-tree-declaration.md	planned	check	checkout	legacy-home=scripts/lib/vendored.sh	pending
 vendored-tree-immutable	checkout	declared	rules/ownership.sh	typed	scoped	vendored-tree-immutable.md	implemented	check	checkout	shared-source-scope-and-tree-digest	tests/policy-vendored-immutability-test.sh
-vendored-tree-scan-exclusion	checkout	declared	-	typed	scoped	vendored-tree-scan-exclusion.md	planned	check	checkout	legacy-home=scripts/policy/source-scope.sh	pending
+vendored-tree-scan-exclusion	checkout	verified-vendored-scopes	rules/ownership.sh	tree	none	vendored-tree-scan-exclusion.md	implemented	check	checkout	tracked-declarations-and-current-verified-tree-digests	tests/vendored-trees-test.sh
 verified-tree-cache	operation	verified-product-tree	verified-tree-cache.sh	typed	none	verified-tree-cache.md	implemented	fetch-product-tar	cache-reuse	verified-archive-digest-and-complete-tree-identity	tests/fetch-verify-stamp-test.sh
 version-derived	operation	declared	-	typed	scoped	version-derived.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
 version-input-optional	operation	legacy-port-build-version-input	rules/resolve-version.sh	typed	none	version-input-optional.md	implemented	resolve-build-version	resolve-version	known-upstream-and-tag-derivation-or-generated-version	tests/resolve-version-test.sh

@@ -2,8 +2,13 @@
 # platform: host-agnostic
 # spec: tests/policy-ownership-test.sh -- authored-source checks exclude only observed immutable vendored namespaces.
 set -eu
-OUT=
-[ $# = 2 ] || { [ $# = 4 ] && [ "$3" = --out ] || exit 2; OUT=$4; }
+OUT=;list=no
+case "$#:${3:-}" in
+ 2:) ;;
+ 3:--list-verified)list=yes;;
+ 4:--out)OUT=$4;;
+ *)exit 2;;
+esac
 [ -d "$1" ] && [ -r "$2" ] || exit 2
 ROOT=$1; SNAPSHOT=$2; w=; finished=0
 trap 'st=$?; [ -z "$w" ] || rm -rf "$w"; if [ "$st" = 0 ] && [ "$finished" != 1 ]; then exit 2; fi' EXIT
@@ -22,6 +27,11 @@ shasum -a 256 "$w/root/INGREDIENTS.md" > "$w/hash" || exit 2
 read -r actual remainder < "$w/hash" || exit 2
 [ "$expected" = "$actual" ] || { echo 'source-scope: ingredient declarations changed after snapshot' >&2; exit 2; }
 sh "$SELF/../lib/vendored.sh" --list "$w/root" > "$w/vendors" || exit 2
+if [ -s "$w/vendors" ] &&
+   ! awk -F '\t' '$1=="subject" && $2=="INGREDIENTS.md" && $3=="file" && $7=="tracked" {n++} END{exit n!=1}' "$SNAPSHOT";then
+ echo 'source-scope: vendored declarations require tracked INGREDIENTS.md' >&2
+ exit 2
+fi
 awk 'NF {component=$NF; sub(/ [^ ]+$/, ""); print $0 "\t" component}' "$w/vendors" > "$w/vendor-fields" || exit 2
 : > "$w/verified"
 tab="$(printf '\t')"
@@ -44,4 +54,5 @@ if [ -n "$OUT" ]; then
   sh "$SELF/format.sh" validate "$w/scoped" || exit 2
   cp "$w/scoped" "$OUT" || exit 2
 fi
+[ "$list" = no ] || cat "$w/vendors"
 finished=1

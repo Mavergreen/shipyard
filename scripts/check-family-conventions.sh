@@ -22,10 +22,14 @@ ci_mentions() {  # $1 = pattern. -e so a pattern starting with '-' (--notes-file
 
 status=0
 fail() { echo "check-family-conventions: $1" >&2; echo "    fix: $2" >&2; status=1; }
-# spec: SKILL.md "Vendored upstream trees" -- every content scan below lists tracked files through
-#       lib/vendored.sh, which drops a declared vendored tree; on a refusal it drops nothing.
-if [ -f "$SELF/lib/vendored.sh" ]; then
-  tracked() { git ls-files -- "$@" 2>/dev/null | sh "$SELF/lib/vendored.sh" . 2>/dev/null; }
+# spec: SKILL.md "Vendored upstream trees" -- prove shared ownership once before the tracked scans.
+#       The shared filter excludes exactly the verified scopes and keeps all input on a refusal.
+if [ -f "$SELF/lib/vendored.sh" ] && [ -f "$SELF/lib/vendored-filter.awk" ]; then
+  if ! vendored_scopes=$(sh "$SELF/lib/vendored.sh" --verified-list .);then
+    vendored_scopes=
+    fail "vendored tree ownership is unverified" "track the declarations, component pins and unchanged supported trees"
+  fi
+  tracked() { git ls-files -- "$@" 2>/dev/null | SHIPYARD_VENDORED_SCOPES=$vendored_scopes awk -f "$SELF/lib/vendored-filter.awk"; }
 else
   fail "cannot find lib/vendored.sh next to this gate -- the shipyard checkout is incomplete" \
        "check out the whole repo (family-conventions.yml does), not just this one script"
