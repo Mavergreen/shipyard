@@ -1,6 +1,7 @@
 # push-purpose
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for an explicit CI purpose in a source-bound push
+proposal, including a single empty probe on a non-main ref.
 
 Use `lifecycle-preflight.sh --operation push --push-purpose FILE` to
 record the CI purpose of a source-bound GitHub push. The check applies the
