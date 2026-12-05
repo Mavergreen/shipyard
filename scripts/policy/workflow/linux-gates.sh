@@ -132,7 +132,7 @@ if [ "$status" = 0 ] && [ "$contract" != linux-gate-first ];then
   while IFS="$tab" read -r path model;do
    SHIPYARD_SELF_VERSION=$self_version SHIPYARD_EARLY_CALLER=$caller awk -v contract="$contract" -f "$SELF/../structured/json-library.awk" \
       -f "$SELF/expressions.awk" -f "$SELF/linux-early-steps.awk" -f "$SELF/version-linux-steps.awk" "$model" > "$w/roles" || { status=2;subject=$path;break; }
-   SHIPYARD_WORKFLOW_PATH=$path awk -F '\t' '$1=="early" {print "early\t" ENVIRON["SHIPYARD_WORKFLOW_PATH"] "\t" $2}' "$w/roles" >> "$w/headers"
+   SHIPYARD_WORKFLOW_PATH=$path awk -F '\t' '$1=="early" {printf "early\t%s\t%s",ENVIRON["SHIPYARD_WORKFLOW_PATH"],$2;if(NF==3)printf "\t%s",$3;print ""}' "$w/roles" >> "$w/headers"
   done < "$w/models"
  fi
 fi
@@ -168,8 +168,14 @@ fi
 shasum -a 256 < "$w/source" > "$w/hash";read -r source_sha rest < "$w/hash"
 shasum -a 256 < "$w/grandfathered" > "$w/hash";read -r grandfather_sha rest < "$w/hash"
 printf 'schema\tshipyard-policy/v1\nidentity\tworkflow-snapshot-sha256\t%s\nidentity\tgrandfathered-sha256\t%s\n' "$source_sha" "$grandfather_sha" > "$w/report"
+if [ "$status" = 0 ] && [ "$contract" = version-linux-gate ];then
+ awk -F '\t' -v workflow="$release" '
+  $1=="early" && $2==workflow && $3=="version-check" && $4~/^(shipping|main-dispatch)$/ {policy=$4;n++}
+  END{if(n==1)print "identity\tversion-publish-policy\t" policy}
+ ' "$w/headers" >> "$w/report"
+fi
 LC_ALL=C sort "$w/rows" >> "$w/report"
-printf 'end\t%s\n' "$(awk 'END{print NR+2}' "$w/rows")" >> "$w/report"
+printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/report")" >> "$w/report"
 sh "$SELF/../format.sh" validate "$w/report"
 pending=$(mktemp "$out.pending.XXXXXX");cp "$w/report" "$pending"
 [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2

@@ -20,7 +20,7 @@ function version_command(line, args, i,key,arg,n) {
  return key
 }
 function version_recipe(step, jobpath, parts, n,i,line,separator,destination,command,tool,args,
-                        modevar,tagvar,publishvar,product,mode,checked,tagout,pubout,modeout,guard) {
+                        modevar,tagvar,publishvar,product,mode,checked,tagout,pubout,modeout,guard,publish_policy,matched) {
  if(!required(step) || value[step "/id"]!~/^[A-Za-z_][A-Za-z0-9_-]*$/ ||
     ((step "/working-directory") in kind && value[step "/working-directory"]!=".") ||
     ((step "/shell") in kind && value[step "/shell"]!~/^(sh|bash)$/) ||
@@ -45,7 +45,7 @@ function version_recipe(step, jobpath, parts, n,i,line,separator,destination,com
    if(tool=="check-release-version.sh" && tagvar && !publishvar && destination!=tagvar && destination!=modevar &&
       args["--shipping"] && args["--product"]==product && args["--sha"]=="$GITHUB_SHA" &&
       !args["--mode"] && !args["--version"] && !args["--publishing"]) {
-    publishvar=destination;continue
+    publishvar=destination;publish_policy="shipping";continue
    }
    return 0
   }
@@ -54,7 +54,7 @@ function version_recipe(step, jobpath, parts, n,i,line,separator,destination,com
    if(destination==modevar || destination==tagvar || i==n)return 0
    guard=parts[++i];sub(/^[ \t]+/,"",guard);sub(/[ \t]+$/,"",guard)
    if(guard!="if [ \"$GITHUB_EVENT_NAME\" = workflow_dispatch ] && [ \"$GITHUB_REF\" = refs/heads/main ]; then " destination "=yes; fi")return 0
-   publishvar=destination;continue
+   publishvar=destination;publish_policy="main-dispatch";continue
   }
   if(!checked && publishvar && version_command(line,args)=="check-release-version.sh" &&
      !args["--shipping"] && args["--product"]==product && args["--mode"]==mode &&
@@ -69,10 +69,12 @@ function version_recipe(step, jobpath, parts, n,i,line,separator,destination,com
   return 0
  }
  command="${{steps." value[step "/id"] ".outputs."
- return tagout && pubout && compact(value[jobpath "/outputs/tag"])==command "tag}}" &&
+ matched=tagout && pubout && compact(value[jobpath "/outputs/tag"])==command "tag}}" &&
         compact(value[jobpath "/outputs/publishing"])==command "publishing}}" &&
         ((!modeout && !((jobpath "/outputs/mode") in kind)) ||
          (modeout && compact(value[jobpath "/outputs/mode"])==command "mode}}"))
+ if(matched && (publish_policy!="main-dispatch" || modeout))version_publish_policy=publish_policy
+ return matched
 }
 function inspect_version_job(job, path,i,step,command,p,root_ready,verified) {
  if(job!="version-check")return
@@ -96,5 +98,5 @@ function inspect_version_job(job, path,i,step,command,p,root_ready,verified) {
      !version_recipe(step,path))return
   verified=1
  }
- if(verified==1)print "early\t" job
+ if(verified==1)print "early\t" job "\t" version_publish_policy
 }

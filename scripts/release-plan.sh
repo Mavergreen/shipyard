@@ -74,6 +74,7 @@ local_release=$(value local-release);reconcile=$(value reconcile);package=$(valu
 version_local=$local_release
 [ "$reconcile" = false ] || version_local=true
 sh "$P/snapshot.sh" --root "$root" --out "$w/source" || exit 2
+port_publish_policy=
 # spec: tests/policy-scaffold-plan-test.sh -- owned scaffold parameters constrain context; editable version seeds remain native version inputs.
 if [ -e "$root/.shipyard-scaffold.tsv" ] || [ -L "$root/.shipyard-scaffold.tsv" ] || awk -F '\t' '$1=="subject" && $2==".shipyard-scaffold.tsv" {found=1} END{exit !found}' "$w/source";then
  sh "$P/freeze-input.sh" "$root" "$w/source" .shipyard-scaffold.tsv "$w/scaffold-input" || fail 'scaffold manifest must be unchanged regular tracked source'
@@ -94,12 +95,38 @@ if [ -e "$root/.shipyard-scaffold.tsv" ] || [ -L "$root/.shipyard-scaffold.tsv" 
   shared-port:true)fail 'source-only scaffold cannot request a package';;
  esac
  if [ "$(scaffold_value kind)" = shared-port ];then
+  port_publish_policy=main-dispatch
   [ "$repository" = "Mavergreen/$product" ] || fail 'context repository differs from the declared shared port'
  fi
 fi
 sh "$P/release-inputs.sh" --root "$root" --snapshot "$w/source" --product "$product" --event "$event" --local-release "$version_local" --out "$w/version-facts" || exit 2
 fact() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/version-facts"; }
 version=$(fact release-version);mode=$(fact version-mode);release=$(fact release);scheme=$(fact scheme)
+# spec: tests/shipyard-scaffold-test.sh -- bind the shared-port prediction to the tracked version producer and publisher.
+if [ -n "$port_publish_policy" ];then
+ sh "$P/workflow/linux-gates.sh" --contract version-linux-gate --root "$root" --snapshot "$w/source" --out "$w/port-version-gate" ||
+  fail 'shared-port release workflow does not prove the declared version and publishing route'
+ awk -F '\t' -v policy="$port_publish_policy" '
+  $1=="identity" && $2=="version-publish-policy" && $3==policy {model++}
+  $1=="result" && $2=="version-linux-gate" && $3=="pass" && $4==".github/workflows/release.yml:publish" {publisher++}
+  END{exit !(model==1 && publisher==1)}
+ ' "$w/port-version-gate" || fail 'shared-port release workflow must publish via the main dispatch and checked version'
+ sh "$P/freeze-input.sh" "$root" "$w/source" .github/workflows/release.yml "$w/port-workflow.yml" ||
+  fail 'shared-port release workflow source is unavailable'
+ sh "$P/workflow/model.sh" read "$w/port-workflow.yml" --out "$w/port-workflow" ||
+  fail 'shared-port release workflow model is unsupported'
+ awk -F '\t' '
+  $1=="scalar" && $2=="$/jobs/publish/with/release-mode" && $3=="string" {
+   gsub(/[ \t]/,"",$4);if($4=="${{needs.version-check.outputs.mode}}")mode++
+  }
+  END{exit mode!=1}
+ ' "$w/port-workflow" || fail 'shared-port release workflow must pass the checked release mode to the publisher'
+ sh "$P/workflow/model.sh" applicable --model "$w/port-workflow" --event workflow_dispatch \
+  --ref refs/heads/main --default-ref refs/heads/main > "$w/port-applicable" ||
+  fail 'shared-port release workflow dispatch applicability cannot be verified'
+ awk -F '\t' '$1=="applicable" && $2=="yes" {n++} END{exit n!=1}' "$w/port-applicable" ||
+  fail 'shared-port release workflow does not accept a main dispatch'
+fi
 # spec: tests/release-plan-test.sh -- Freeze state inputs as data. The existing shared renderer remains the state/digest authority.
 mkdir "$w/state"
 sh "$P/freeze-input.sh" "$root" "$w/source" INGREDIENTS.md "$w/state/INGREDIENTS.md" || exit 2
@@ -121,7 +148,10 @@ done < "$w/declarations"
 digest=$(env -i PATH="$PATH" LC_ALL=C MAVERICKS_UPSTREAM_FILE="$upfile" sh "$SELF/release-state.sh" --root "$w/state") || fail 'declared state could not be computed'
 publish=no;reason=feedback-only
 case "$event" in
- workflow_dispatch)publish=yes;reason=explicit-dispatch;;
+ workflow_dispatch)
+  if [ -z "$port_publish_policy" ] || [ "$ref" = refs/heads/main ];then
+   publish=yes;reason=explicit-dispatch
+  fi;;
  push)if [ "$ref" = refs/heads/main ] && [ "$model" = auto-cut ];then
   [ "$scheme" = port ] || fail 'auto-cut requires an existing port RELEASE decision'
   if [ "$release" = yes ];then publish=yes;reason=new-upstream;else reason=existing-upstream;fi
