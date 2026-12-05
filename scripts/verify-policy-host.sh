@@ -30,6 +30,21 @@ trap 'rc=$?; rm -rf "$w"; if [ "$finished" != yes ]; then exit 2; fi; exit "$rc"
 catalog() {
  if [ "$suites" != discover ];then printf '%s\n' $suites;return;fi
  git -C "$root" ls-files -- 'tests/policy-*-test.sh' 'tests/test-plan*-test.sh' 'tests/test-evidence*-test.sh' tests/release-plan-test.sh tests/release-version-test.sh tests/release-inventory-test.sh tests/lifecycle-preflight-test.sh tests/shipyard-scaffold-test.sh tests/prepare-product-sources-test.sh tests/source-provenance-test.sh tests/required-gate-native-test.sh tests/package-inputs-test.sh tests/deviations-test.sh tests/check-host-tools-test.sh tests/check-comments-test.sh > "$w/catalog" || exit 2
+ # spec: tests/policy-host-profile-test.sh -- discover portable shell fixtures explicitly attached to active rules.
+ git -C "$root" ls-files -- 'tests/*-test.sh' > "$w/tracked-shell" || exit 2
+ awk -F '\t' '
+  FILENAME==ARGV[1] {
+   if($8=="implemented" && $12~/^tests\/[a-z][a-z0-9-]*-test[.]sh$/)fixture[$12]=1
+   next
+  }
+  FILENAME==ARGV[2] {selected[$0]=1;next}
+  $0 in fixture && !($0 in selected) {print}
+ ' "$root/scripts/policy/registry.tsv" "$w/catalog" "$w/tracked-shell" > "$w/registry-fixtures" || exit 2
+ while IFS= read -r test_path;do
+  [ -f "$root/$test_path" ] && [ ! -L "$root/$test_path" ] || exit 2
+  platform=$(sh "$root/scripts/host-of.sh" "$root/$test_path") || exit 2
+  [ "$platform" != host-agnostic ] || printf '%s\n' "$test_path" >> "$w/catalog"
+ done < "$w/registry-fixtures"
  awk '
   {if($0!~/^tests\/[a-z][a-z0-9-]*-test[.]sh$/)exit 2;sub(/^tests\//, "");sub(/-test[.]sh$/, "");print}
  ' "$w/catalog" > "$w/suites" || exit 2
