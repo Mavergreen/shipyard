@@ -1,14 +1,17 @@
 # host-parity
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the three-host policy enforcement profile comparison.
 
-Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
+Implementation: `scripts/policy/host-parity-report.sh`. Tier: runtime.
 
 `scripts/policy/host-parity-report.sh` compares the Linux, Mavericks and
 modern Mac policy-host reports from the same checkout. It checks each
 platform identity, code and registry digest, and every required suite in the
-shared profile catalog. Product runtime and adaptive artifact evidence still
-need their own measurements.
+shared profile catalog. Run it from the exact, clean source checkout using
+`--linux LINUX --mavericks MAVERICKS --modern-mac MODERN`. Exit 0 requires
+all three complete profiles to pass. An observed failure exits 1 and an
+unavailable or invalid report or blocked suite exits 2. Product runtime and
+adaptive artifact evidence still need their own measurements.
 
 The published Shipyard `v1.0.1014` points to
 `51097cb05cb0c67c2eeef21671e79fadc4d2e564`. The publicly listed run at that
