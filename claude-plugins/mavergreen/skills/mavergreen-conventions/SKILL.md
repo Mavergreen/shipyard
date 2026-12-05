@@ -2807,13 +2807,13 @@ pass Installer's target volume rather than assuming `/`; with any other root it 
 | `link <product>` | creates its `<cmd>-<line>` links, and the bare names if it is (or becomes) selected; idempotent |
 | `unlink <product>` | removes every farm link into it; never changes a selection |
 | `select <group> [<product>]` | prints the selection, or moves it: the group's bare links swap to that member |
-| `list` | one line per installed product: short name, group, line (`-` for none), version, `selected` |
-| `check` | dangling farm links, links into a directory with no manifest, a manifest whose `product` is not its directory, missing links, system-replace drift — each on stderr, non-zero on any. scripts/assert-installed-shipyard.sh runs it |
+| `list` | `shipyard-check --explain helper-list-fields` <!-- shipyard-policy retired the-helper-mavergreen:8 --> |
+| `check` | `shipyard-check --explain helper-check-drift` <!-- shipyard-policy retired the-helper-mavergreen:9 --> |
 | `uninstall <product>` | below |
 | `system-replace <product>` / `system-restore <product>` | below |
 | `slim status\|on\|off` | shows or sets whether installed products are thinned to this Mac's arch (default on for an x86_64 Mac, off on Apple Silicon); `on` slims every installed product now; `off` restores nothing and names the products to reinstall. A Mac only |
 | `slim apply <product>` | thins that product's `slim-host` files now (see "The toolchain: one product, default target 10.9 x86_64"); every postinstall calls it |
-| `version` | the helper's version |
+| `version` | `shipyard-check --explain helper-version-output` <!-- shipyard-policy retired the-helper-mavergreen:14 --> |
 
 **`uninstall`** first refuses, exit 1 and nothing removed, while another installed product's tree (a directory under the prefix holding a `mavergreen.plist`) holds a symlink that resolves into this product's tree, relative or absolute and even if its target is missing; it prints why, then one `sudo mavergreen uninstall <dependent>` line per dependent product. Links inside the product's own tree never count. Then it runs the tree's `libexec/mavergreen/pre-uninstall` hook, if there is one, by its
 own shebang, with `MAVERGREEN_ROOT`/`MAVERGREEN_PRODUCT` set and stdin/stdout/stderr inherited; a
