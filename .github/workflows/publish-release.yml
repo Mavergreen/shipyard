@@ -51,6 +51,12 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # spec: tests/policy-publisher-tag-test.sh -- same-tag jobs wait for the first job to finish,
+    # then run the exact tag guard before they can publish or clean up.
+    concurrency:
+      group: shipyard-publish-${{ inputs.version }}
+      queue: max
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:

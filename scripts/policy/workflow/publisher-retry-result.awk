@@ -42,6 +42,9 @@ END {
   if(rule=="version-rechecked") {
    if(name!~/^(verified-version|version-check-fails|target-checkout-fails|helper-checkout-fails)$/ ||
       case_count[name]<3 || case_count[name]!=last_step[name]+1)invalid=1
+  } else if(rule=="existing-tag-refused") {
+   if(name!~/^(free-tag|tag-refused|helper-checkout-fails)$/ ||
+      case_count[name]<3 || case_count[name]!=last_step[name]+1)invalid=1
   } else if(rule=="notes-only-declared") {
    if(name!~/^(declared-notes-only|declaration-refused|target-checkout-fails|helper-checkout-fails)$/ ||
       case_count[name]<3 || case_count[name]!=last_step[name]+1)invalid=1
@@ -52,11 +55,12 @@ END {
   for(i=0;i<=last_step[name];i++)if(!seen_steps[name,case_job[name],i])invalid=1
   ncases++
  }
- expected_count=((rule=="version-rechecked" || rule=="notes-only-declared")?4:(rule=="release-assets-complete"?3:7))
+ expected_count=((rule=="version-rechecked" || rule=="notes-only-declared")?4:((rule=="release-assets-complete" || rule=="existing-tag-refused")?3:7))
  if(invalid || ncases!=expected_count)exit 2
  for(name in case_count) {
   if(failures[name]!="") {print name "\tfail\t" failures[name];failed=1}
   else if(rule=="version-rechecked")print name "\tpass\tall expected checkout, version and publication outcomes observed"
+  else if(rule=="existing-tag-refused")print name "\tpass\tall expected tag guard and publication outcomes observed"
   else if(rule=="notes-only-declared")print name "\tpass\tall expected declaration and publication outcomes observed"
   else if(rule=="release-assets-complete")print name "\tpass\tall expected artifact, assets and publication outcomes observed"
   else print name "\tpass\tall expected publishing and cleanup outcomes observed"

@@ -114,6 +114,7 @@ END {
  }
  if(check=="release-token-scoped-tag") {publisher_token();exit 0}
  if(check=="version-rechecked") {publisher_version();exit 0}
+ if(check=="existing-tag-refused") {publisher_tag();exit 0}
  if(check=="release-assets-complete" || check=="notes-only-declared") {publisher_assets();exit 0}
  if(attempts!=3)reject(1,"the publisher requires exactly three release attempts")
  first=attempt[1];base=prefix "/" first
