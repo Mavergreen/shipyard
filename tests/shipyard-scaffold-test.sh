@@ -4,6 +4,12 @@
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/shipyard-scaffold-test.XXXXXX");trap 'rm -rf "$w"' EXIT
+# spec: scripts/policy/registry.tsv -- publish the checked source-port version scope.
+sh "$here/scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="version-derived" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry" || {
+ echo 'FAIL: version-derived is absent from implemented policy coverage'
+ exit 1
+}
 printf 'schema\tshipyard-scaffold-facts/v1\nidentity\tproduct\tWidget\nidentity\tversioning\tport\nidentity\tupstream-version\t1.2.3\nidentity\trelease-model\tauto-cut\nend\t4\n' > "$w/facts"
 rc=0
 sh "$here/scripts/shipyard-scaffold.sh" outside-upstream widget --out "$w/widget" --facts "$w/facts" > "$w/report" 2> "$w/error" || rc=$?
