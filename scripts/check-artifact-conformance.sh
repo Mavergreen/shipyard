@@ -310,6 +310,18 @@ if [ -n "$identity_output" ];then
   done < "$facts"
 fi
 : > "$tmp/prod-of"
+# spec: tests/policy-artifact-preset-source-test.sh -- association with a Porthole preset is an installed pkg fact, independent of workflow presence.
+while read -r kind package path verdict finding;do
+  [ "$kind" = preset-icon-source ] || continue
+  case "$verdict" in
+    pass);;
+    fail)
+      printf 'conformance: preset-icon-current: %s %s needs its shared preset icon workflow and matching provider sources (%s)\n' \
+        "$package" "$(dec "$path")" "$(dec "$finding")" >&2
+      status=1;;
+    *) exit 2;;
+  esac
+done < "$facts"
 for pk in $(sed -n 's/^pkg \([^ ][^ ]*\) .*/\1/p' "$facts" | sort -u); do
   n="$(awk -v p="$pk" '$2 == p' "$tmp/manifests" | wc -l | tr -d ' ')"
   if [ "$n" -gt 0 ];then

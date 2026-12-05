@@ -276,6 +276,20 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
     _mp="$(printf '%s' "${_mp:-none}" | tr -s '[:space:]' '_')"
     printf 'manifest %s %s %s %s\n' "$1" "$_mp" "$(printf '%s' "${_mi:-none}" | tr -s '[:space:]' '_')" "$_dir"
     printf 'registered %s %s %s\n' "$_mp" "$(printf '%s' "${_reg:-none}" | tr -s '[:space:]' '_')" "${_repo:-none}"
+    # spec: tests/policy-artifact-preset-source-test.sh -- a real installed Porthole preset selects the caller check even if its workflow was removed.
+    if [ -n "${GITHUB_REPOSITORY:-}" ];then
+      for _preset in "$(dirname "$_mf")/share/porthole/presets/"*.conf;do
+        [ -e "$_preset" ] || [ -L "$_preset" ] || continue
+        _preset_path="$(printf '%s' "${_preset#"$_root/"}" | enc)"
+        _preset_status=0
+        sh "$SELF/check-preset-icon-source.sh" "$root" "${_preset##*/}" "$_preset" > "$sa_tmp/preset-source.log" 2>&1 || _preset_status=$?
+        case "$_preset_status" in
+          0) printf 'preset-icon-source %s %s pass -\n' "$1" "$_preset_path";;
+          1) printf 'preset-icon-source %s %s fail %s\n' "$1" "$_preset_path" "$(tail -1 "$sa_tmp/preset-source.log" | enc)";;
+          *) _pf_why="cannot measure the shipped preset $_preset_path: $(tail -1 "$sa_tmp/preset-source.log")";return 1;;
+        esac
+      done
+    fi
     printf 'manifest-line %s %s\n' "$1" "$(printf '%s' "${_ml:-none}" | tr -s '[:space:]' '_')"
     printf 'manifest-appcast %s %s\n' "$1" "$(printf '%s' "${_ma:-none}" | tr -s '[:space:]' '_')"
     [ -z "$_dv" ] || printf 'derived %s %s\n' "$_mp" "$_dv"

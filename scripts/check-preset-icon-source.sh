@@ -1,13 +1,14 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: check-preset-icon-source.sh CALLER_CHECKOUT PRESET_CONF
+#   usage: check-preset-icon-source.sh CALLER_CHECKOUT PRESET_CONF [PACKAGED_CONF]
 # spec: tests/policy-preset-icon-source-test.sh -- inspect the checked-out preset and its immutable native workflow source.
 set -eu
-[ "$#" -eq 2 ] || exit 2
+case "$#" in 2|3);;*)exit 2;;esac
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 . "$SELF/lib/standalone-tree.sh"
 root=$(sh "$SELF/policy/repository-root.sh" "$1") || exit 2
 conf=$2
+packaged=${3:-}
 case "$conf" in ''|*[!A-Za-z0-9._/-]*)exit 2;;esac
 shipyard_standalone_relative_path "$conf" || exit 2
 GIT_NO_REPLACE_OBJECTS=1;export GIT_NO_REPLACE_OBJECTS
@@ -24,6 +25,19 @@ LC_ALL=C awk -F '\t' -v path="$conf" '
 git_read show "$head:$conf" > "$w/config" || exit 2
 [ -f "$root/$conf" ] && [ ! -L "$root/$conf" ] && cmp -s "$w/config" "$root/$conf" ||
   refuse "$conf differs from the selected commit" 2
+if [ -n "$packaged" ];then
+  [ -f "$packaged" ] && [ ! -L "$packaged" ] || refuse "the packaged $conf must be a regular file" 1
+  # spec: tests/policy-preset-icon-source-test.sh -- compare the installed provider declarations without evaluating the preset shell source.
+  LC_ALL=C awk -F '=' '
+    /^(APT_REPO|APT_KEY_URL|APT_PKGS|ICON_URL|ICON_GLOB)=/ {
+      value=substr($0,length($1)+2); sub(/\r$/,"",value)
+      if(value=="" || value=="\047\047" || value=="\"\"")bad=1
+      if(FILENAME==ARGV[1]) {if($1 in configured)bad=1;configured[$1]=value;next}
+      if(!($1 in configured) || value!=configured[$1] || installed[$1]++)bad=1
+    }
+    END{for(key in configured){n++;if(installed[key]!=1)bad=1};exit bad || n!=5}
+  ' "$w/config" "$packaged" || refuse "the packaged $conf selects different or unavailable icon sources" 1
+fi
 git_read ls-tree -r "$head" -- .github/workflows > "$w/tree" || exit 2
 LC_ALL=C awk -F '\t' '
   NF==2 && $1~/^100(644|755) blob / && $2~/^[.]github\/workflows\/[A-Za-z0-9_.-]+[.]ya?ml$/ {print $2}
