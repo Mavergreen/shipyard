@@ -1,8 +1,15 @@
 # script-location
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented as a workflow check in `scripts/policy/workflow/script-location.sh`.
 
-Existing or intended home: `.github/workflows/release.yml`. Tier: workflow.
+Run `sh scripts/policy/workflow/script-location.sh --root PRODUCT --out REPORT`
+to inspect authored workflow and literal wrapper calls. A helper call uses
+the same job's required install action export or a tracked, byte-identical
+`msc.sh` sourced before it runs. The checker follows the actual checkout
+path for literal wrappers and accepts the matched Shipyard source action in
+its own checkout. Hardcoded installed paths and authored export overrides
+fail. A tracked wrapper whose helper reachability or location cannot be
+resolved reports blocked.
 
 ## Source context
 
