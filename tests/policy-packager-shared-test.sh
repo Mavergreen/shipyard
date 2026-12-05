@@ -41,7 +41,18 @@ run() {
   cat "$w/error";printf 'FAIL: expected %s for %s with status %s, got %s\n' "$expected" "$subject" "$want" "$rc";exit 1
  fi
 }
+cat > "$r/build/classify.sh" <<'SHELL'
+#!/bin/sh
+# platform: host-agnostic
+case "$1" in
+  pkgbuild|productbuild) printf '%s\n' "native packager" ;;
+esac
+SHELL
 run 0 pass .
+printf '%s\n' '#!/bin/sh' '# platform: host-agnostic' 'case "$1" in' \
+  '  build) pkgbuild --version ;;' 'esac' > "$r/build/classify.sh"
+run 1 fail build/classify.sh
+rm "$r/build/classify.sh"
 printf 'execute_process(\n  COMMAND "/usr/bin/pkgbuild" --version)\n' >> "$r/CMakeLists.txt"
 run 1 fail CMakeLists.txt
 printf '\n## Conformance deviations\n\n- packager:CMakeLists.txt: compare against the legacy pkg sealed by macOS; remove after the portable packager fixtures agree.\n' >> "$r/INGREDIENTS.md"

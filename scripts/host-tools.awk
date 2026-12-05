@@ -8,7 +8,8 @@ function push(v) { st[++depth] = v }
 # spec: tests/policy-launcher-only-test.sh -- case labels are patterns; commands in their bodies and selector substitutions still count.
 function scans_cases() {
   return check=="launcher-only" || check=="history-version-use" ||
-         check=="installer-hook" || shell_trace() || check=="compiler-deviation"
+         check=="installer-hook" || shell_trace() || check=="compiler-deviation" ||
+         check=="packager-shared"
 }
 function case_at(phase) {
   return scans_cases() && cases>0 && case_depth[cases]==depth && case_phase[cases]==phase
