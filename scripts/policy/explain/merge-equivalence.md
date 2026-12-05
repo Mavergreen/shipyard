@@ -12,9 +12,11 @@ regular files that differ in bytes.
 The released Clang `22.1.8-mavericks.37` native and cross packages have the same
 125 staged `bin/` paths. They contain 24 matching links, 12 equal non-Mach-O
 files and 89 corresponding thin Mach-O files. A shared merge requiring x86_64
-and arm64 retained all 178 original slices byte for byte. The release still
-contains two package identities. Whole-payload equality and a released merged
-package remain to be measured.
+and arm64 retained all 178 original slices byte for byte. A whole-prefix merge
+of those packages refused the different file sets before creating output. The
+cross prefix alone has 141 files, including the AArch64 LLVM archives. Two
+libc++ paths also differ in type, and 15 corresponding data files differ in
+bytes. A merged release must resolve these differences in the paired builds.
 
 ## Source context
 

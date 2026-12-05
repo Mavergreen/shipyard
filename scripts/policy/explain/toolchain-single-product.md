@@ -4,6 +4,11 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
 
+Clang `22.1.8-mavericks.37` still publishes `clang22` and `clang22-cross` as
+different package identities and installation prefixes. A local merge of their
+paired `bin/` trees proves those binaries can coexist in one prefix. The two
+released package identities remain distinct.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
