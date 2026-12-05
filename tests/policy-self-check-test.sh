@@ -11,6 +11,7 @@ sh "$here/scripts/policy/format.sh" validate "$w/report"
 awk -F '\t' '
  $1=="result" {n++;if($3!~/^(pass|not-applicable|exempt-with-record)$/)bad=1}
  $1=="summary" {summaries++;if($3!="checkout" || $4<1)bad=1}
- END{exit bad || !n || summaries!=1}
+ $1=="result" && $2=="self-policy-tested" && $3=="pass" {self_policy++}
+ END{exit bad || !n || summaries!=1 || self_policy!=1}
 ' "$w/report" || { echo 'FAIL: incomplete source checkout result';exit 1; }
 printf 'PASS: policy-self-check\n'

@@ -1,8 +1,13 @@
 # self-policy-tested
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the Shipyard checkout.
 
-Existing or intended home: `scripts/policy/evaluate.sh`. Tier: checkout.
+Runner: `shipyard-check` uses `scripts/policy/rules/self-policy.sh`. Tier: checkout.
+
+The native verifier requires Shipyard's release workflow to wait for the
+same-commit Linux suite. That job must run both the checkout policy and the
+legacy family-conventions gate from its own tracked checkout. The existing
+self-check fixture exercises the checkout gate against Shipyard itself.
 
 ## Source context
 
@@ -19,4 +24,4 @@ Binding: Finding:  self-policy-tested: shipyard itself satisfies each convention
 > invisible in the one repo whose files contain example `cmake … -B` command lines, until it reddened
 > two consumers within the hour it shipped.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` for the current registry state.
