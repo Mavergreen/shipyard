@@ -78,4 +78,32 @@ awk -F '\t' '$1=="result" {sub(/^host-/,"",$2);print $2}' "$w/new-suites.report"
 cmp -s "$w/catalog" "$w/reported" || { echo 'FAIL: the runner and its published suite catalog diverged';exit 1; }
 rm "$r/tests/policy-new-test.sh" "$r/tests/policy-later-test.sh" "$r/tests/test-plan-later-test.sh" "$r/tests/release-plan-test.sh" "$r/tests/release-version-test.sh" "$r/tests/release-inventory-test.sh" "$r/tests/test-evidence-later-test.sh" "$r/tests/lifecycle-preflight-test.sh" "$r/tests/shipyard-scaffold-test.sh"
 run 2 no-suites
+# spec: scripts/run-repo-tests.sh -- use its normal isolated jobs for the selected policy host profile.
+if command -v perl >/dev/null 2>&1;then
+ POLICY_PROFILE_SYNC=$w/overlap
+ export POLICY_PROFILE_SYNC
+ mkdir "$POLICY_PROFILE_SYNC"
+ for side in first second;do
+  test_path=$r/tests/policy-$side-test.sh
+  case "$side" in first)peer=second;;second)peer=first;;esac
+  cat > "$test_path" <<SCRIPT
+#!/bin/sh
+: > "\$POLICY_PROFILE_SYNC/$side"
+attempt=0
+until [ -f "\$POLICY_PROFILE_SYNC/$peer" ];do
+ attempt=\$((attempt+1))
+ [ "\$attempt" -le 5 ] || exit 1
+ sleep 1
+done
+printf 'PASS: policy-$side\n'
+SCRIPT
+ done
+ # The excluded file must never run even though it is a normal repo test.
+ printf '#!/bin/sh\ntouch "%s/unselected"\nexit 1\n' "$POLICY_PROFILE_SYNC" > "$r/tests/unselected.sh"
+ MAVERICKS_TEST_JOBS=2 run 0 parallel
+ [ ! -e "$POLICY_PROFILE_SYNC/unselected" ]
+ awk -F '\t' '$1=="result" {if($3!="pass")bad=1;print $4;n++} END{exit bad || n!=2}' "$w/parallel.report" > "$w/observed-order"
+ printf 'policy-first\npolicy-second\n' > "$w/expected-order"
+ cmp -s "$w/observed-order" "$w/expected-order"
+fi
 printf 'PASS: policy-host-profile\n'
