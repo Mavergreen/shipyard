@@ -443,8 +443,8 @@ run. This is the single cheapest speedup available to this family.
   inherit `mavericks-x86_64`. `MAVERICKS_EXPECTED_MODE` is gone: defining it anywhere stops the
   configure, and a build directory from an older shipyard that cached it reconfigures with `--fresh`.
 - **What else the unified toolchains removed or renamed (2026-11-25):**
-  - `mavericks_require_expected_mode()` is removed. CMake stops with "Unknown CMake command"; delete the call.
-  - `MAVERICKS_EXPECTED_MODE` is gone, as above; delete it.
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:17 -->
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:18 -->
   - The build mode's values are renamed: `native` is now `mavericks`, and `cross` is now `modern`
     (`mavericks_build_mode`, `MAVERICKS_MODE`, `mavericks_mode.sh`). A comparison against an old value
     fails nothing by itself; it is simply false everywhere, so compare against the new values.
@@ -883,10 +883,7 @@ suffix** moves for a packaging-only re-release (recipe/patch/updater/CA change, 
 - Scripts derive `REPO_ROOT` themselves and source `lib.sh`; `versions.sh` reads `GO_VERSION`-equivalent
   from `UPSTREAM_VERSION` and falls back to `version.sh auto` when `VERSION` is absent (so a fresh checkout
   builds without a committed `VERSION`).
-- **Repackage ownership can be declared by KEY, not just by path**: `own-upstream-paths:
-  "pins.env:SWIFT_VERSION"`. Use it when a repo keeps its own-upstream pin and its ingredient pins in
-  one file — declaring the whole file own-upstream skips every repackage, and declaring it not-own
-  publishes twice (`-mavericks.1` from the push, `.2` from the dispatched repackage).
+<!-- shipyard-policy retired versioning:29 -->
 - **A test that encodes the upstream version MUST read it from `UPSTREAM_VERSION`, never hardcode** — a
   hardcoded version fails its own CI on the next Renovate bump and blocks the automerge.
 - **When upstream ships several concurrently-supported lines** users want independently (Go minors,
@@ -1863,10 +1860,11 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
 ### A new upstream links upstream's own notes
 
 A `-mavericks.1` exists to deliver someone else's changes, so its notes must say where to read them —
-naming the new version is not enough. **Every port repo carries `build/upstream-release-notes-url.sh
-<upstream-version>`** (in `scripts/` instead, where the repo keeps its scripts there — the swift repos),
-which prints ONE URL: upstream's notes for exactly that version (the bare upstream version, `1.102.3`,
-not the `-mavericks.N` tag).
+naming the new version is not enough. A port supplies a committed
+`build/upstream-release-notes-url.sh <upstream-version>` or the same hook under `scripts/`.
+The hook prints one URL to upstream's notes for the bare upstream version. A repository with no
+hook declares `No upstream release notes: <reason>` in `INGREDIENTS.md`.
+See `shipyard-check --explain upstream-notes-hook`.
 
 - **Shipyard turns it into a `### What changed` bullet; the repo only answers "where".**
   `release-notes.sh` calls this hook through `upstream-notes.sh --url-only`, whose exit code says
@@ -1895,13 +1893,7 @@ not the `-mavericks.N` tag).
   release tag instead. An upstream with no releases at all links the pinned commit's history
   (ed25519: `commits/<UPSTREAM_COMMIT>` — the hook may read the repo's own pin, since a commit date
   cannot be mapped back to a commit).
-- **No hook? Say why, in `INGREDIENTS.md`:** a line `No upstream release notes: <reason>`. That is
-  every repo that is its **own** upstream (porthole, macho-tools, shipyard) and a port with no single
-  upstream to point at (container-tools bundles six components, each an ingredient). A missing hook
-  with no stated reason reads as a repo that never adopted this, and `check-family-conventions.sh`
-  fails it — as it fails a hook that exists but is **not committed** (macports-legacy-support's
-  `.gitignore` ignores `build/`, so `git add -A` skipped its hook silently; it is force-added, like the
-  repo's other `build/*.sh`).
+<!-- shipyard-policy retired a-new-upstream-links-upstream-s-own-notes:9 -->
 - **A script, not a URL template, because some upstreams cannot be addressed by version.** Tailscale's
   changelog is anchored by *date* (`#2026-08-19-client`), so its hook fetches the page, finds the
   client entry titled exactly `Tailscale v<version>`, and links that anchor. A hook like that: stays
@@ -1910,8 +1902,7 @@ not the `-mavericks.N` tag).
   page unreachable) prints a less specific but working URL and says why on stderr.
 - **Never fails a release.** No hook, a failing hook, or output that is not exactly one `http(s)` URL
   → no section, a warning on stderr. Notes are prose.
-- `gen_appcast.sh` renders `[text](scheme:url)` and `### ` headings for the Sparkle `<description>`;
-  write notes links in that form, not as bare URLs.
+<!-- shipyard-policy retired a-new-upstream-links-upstream-s-own-notes:12 -->
 
 ## Consuming a Mavergreen toolchain + auto-propagation
 
@@ -2369,15 +2360,12 @@ Recaulk, which clang-22 22.1.8-mavericks.12 removed by linking Recaulk last. Art
 `cxxabi` check ("One C++ runtime per process", under "Artifact conformance") catches such a binary
 in a pkg it reads, unless the binary is stripped. It does not read a binary fetched from another
 release at build time, which is how codex-cli's two-runtime `codex-code-mode-host` arrives.
-- Sparkle 1.27.3 is exempt **by content**: `sdk-pins.sh` lists the sha256 of its three Mach-O files, so
-  only the exact pinned bytes pass.
+<!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:21 -->
 
 **Known limits, stated rather than hidden:**
 - **A kext records no version load command.** It is checked for arch only (x86_64), and its build must
   pass the 10.9 SDK.
-- **A static archive's members compiled against the 10.9 SDK may record sdk `n/a`,** because the pinned
-  SDK has no SDKSettings.json (only the opt-in sibling does). They must match minos, and `n/a` is accepted for x86_64
-  `OBJECT` files only (the 11.3 SDK ships SDKSettings.json, so arm64 members must record 11.3).
+<!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:24 -->
 - **A static archive built natively on 10.9 records no version at all.** 10.9's own clang (pre-Xcode 7)
   writes no version-min load command into a `.o`, only into what it links. So an x86_64 `OBJECT` that
   records neither minos nor SDK is accepted. Every modern toolchain writes one, so only a 10.9-era build
@@ -2841,9 +2829,7 @@ has nothing left to prune.
 | `outside` | **the stage itself** | every file or link staged outside the tree, collapsed to its enclosing `.app`, `.kext`, `.prefPane`, `.plugin`, `.bundle`, `.framework` or `.jdk` |
 | `generated` | `--generated REL`, repeatable | files the product creates at install time outside its tree, which no payload carries (a preset's materialized viewer app); same shape rules as `outside`, never required to exist |
 
-`outside` is read from whatever is staged when the manifest is rendered, which is why
-`stage_product.sh` renders it last, after the updater is staged. Every scalar value must read back
-exactly as written, or rendering fails: a manifest quietly missing its `name` is worse than a failed build.
+<!-- shipyard-policy retired the-manifest-product-mavergreen-plist:16 -->
 
 ### Groups, lines and selection
 
