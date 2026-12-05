@@ -15,6 +15,10 @@ awk -F '\t' '$1=="branch-before-ci-only" && $2=="implemented" {n++} END{exit n!=
  echo 'FAIL: branch-before-ci-only is absent from implemented policy coverage'
  exit 1
 }
+awk -F '\t' '$1=="publish-predicted" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry" || {
+ echo 'FAIL: publish-predicted is absent from implemented policy coverage'
+ exit 1
+}
 policy_fixture "$w/product";r=$w/product
 git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
 revision=$(git -C "$r" rev-parse HEAD)

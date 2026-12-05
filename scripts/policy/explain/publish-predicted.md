@@ -1,6 +1,8 @@
 # publish-predicted
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for a verified direct-main counter or port recipe
+with its locally observed tags. Indirect provider routes retain their
+separate source and outcome evidence.
 
 Runner: `scripts/policy/workflow/main-publish-prediction.sh` via
 `scripts/lifecycle-preflight.sh`. Tier: decision.
