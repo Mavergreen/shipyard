@@ -39,8 +39,9 @@ verify_report() {
  case "$input" in /*);;*)input=$PWD/$input;;esac
  [ -f "$input" ] && cp "$input" "$w/input" || fail "cannot read the $role report"
  sh "$SELF/format.sh" validate "$w/input" || fail "malformed $role report"
+ : > "$w/suite-details"
  awk -F '\t' -v host="$role" -v profile="$profile_id" -v head="$revision" -v tree="$tree" \
-   -v registry="$registry" -v code="$code" '
+   -v registry="$registry" -v code="$code" -v details="$w/suite-details" '
   BEGIN {
    split("profile commit tree registry-sha256 policy-code-sha256 os os-version kernel process-arch hardware-arch",fields," ")
    for(i=1;i<=10;i++)required[fields[i]]=1
@@ -53,7 +54,11 @@ verify_report() {
   }
   $1=="result" {
    if(!($4 in suite) || $2!="host-" $4 || seen[$4]++ || $3!~/^(pass|fail|blocked)$/)bad=1
-   count[$3]++;next
+   count[$3]++
+   if($3!="pass") {
+    failed[$4]=$3;observation[$4]=$5;remedy[$4]=$6
+   }
+   next
   }
   {bad=1}
   END {
@@ -61,20 +66,34 @@ verify_report() {
    for(key in suite)if(seen[key]!=1)bad=1
    if(identity["profile"]!=profile || identity["commit"]!=head || identity["tree"]!=tree ||
       identity["registry-sha256"]!=registry || identity["policy-code-sha256"]!=code)bad=1
-   os=identity["os"];version=identity["os-version"];arch=identity["hardware-arch"]
-   if(host=="linux")host_ok=(os=="Linux")
-   else if(host=="mavericks")host_ok=(os=="Darwin" && version~/^10[.]9([.][0-9]+)?$/ && arch=="x86_64")
-   else host_ok=(os=="Darwin" && version~/^[0-9]+([.][0-9]+)*$/ && version+0>=11 && arch~/^(arm64|x86_64)$/)
+   os=identity["os"];version=identity["os-version"];kernel=identity["kernel"]
+   process=identity["process-arch"];arch=identity["hardware-arch"]
+   if(process!=arch)bad=1
+   if(host=="linux")host_ok=(os=="Linux" && version==kernel && kernel~/^[0-9]+[.]/)
+   else if(host=="mavericks")host_ok=(os=="Darwin" && arch=="x86_64")
+   else host_ok=(os=="Darwin" && version~/^[0-9]+([.][0-9]+)*$/ && version+0>=11 &&
+                kernel~/^[0-9]+([.][0-9]+)+$/ && kernel+0>=20 && arch~/^(arm64|x86_64)$/)
    if(bad || !host_ok)exit 2
-   print (count["blocked"]?"blocked":count["fail"]?"fail":"pass") "\t" count["pass"]+0 "\t" count["fail"]+0 "\t" count["blocked"]+0
+   for(name in failed) {
+    printf "result\thost-profile-suite\t%s\t%s/%s\t%s\t%s\n", \
+      failed[name],host,name,observation[name],remedy[name] >> details
+   }
+   printf "%s\t%d\t%d\t%d\t%s\t%s\t%s\t%s\t%s\n", \
+    (count["blocked"]?"blocked":count["fail"]?"fail":"pass"),count["pass"],count["fail"],count["blocked"], \
+    os,version,kernel,process,arch
   }
  ' "$w/catalog" "$w/input" > "$w/verdict" ||
   fail "$role report has a mismatched source, host or complete suite catalog"
  report_hash=$(hash "$w/input")
- IFS="$(printf '\t')" read -r verdict passes failures blocked < "$w/verdict" || exit 2
+ IFS="$(printf '\t')" read -r verdict passes failures blocked os version kernel process arch < "$w/verdict" || exit 2
+ if [ "$role" = mavericks ];then
+  sh "$SELF/mavericks-runtime-host.sh" "$os" "$version" "$kernel" "$process" "$arch" ||
+   fail 'mavericks report has a mismatched OS, kernel, or native hardware'
+ fi
  printf 'identity\t%s-report-sha256\t%s\n' "$role" "$report_hash" >> "$w/report"
  printf 'result\thost-profile-parity\t%s\t%s\t%d passed, %d failed, %d blocked\t-\n' \
   "$verdict" "$role" "$passes" "$failures" "$blocked" >> "$w/report"
+ LC_ALL=C sort -t "$(printf '\t')" -k4,4 "$w/suite-details" >> "$w/report"
  case "$verdict" in blocked)status=2;;fail)[ "$status" = 2 ] || status=1;;esac
 }
 {

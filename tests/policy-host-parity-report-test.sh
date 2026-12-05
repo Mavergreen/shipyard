@@ -17,11 +17,12 @@ registry=$(shasum -a 256 < "$repo/scripts/policy/registry.tsv" | awk '{print $1}
 code=$(sh "$repo/scripts/policy/code-digest.sh")
 write_report() {
  name=$1;os=$2;version=$3;arch=$4;verdict=$5
+ case "$name" in linux)kernel=$version;;mavericks)kernel=13.4.0;;modern)kernel=24.0.0;;esac
  {
   printf 'schema\tshipyard-policy/v1\n'
   printf 'identity\tprofile\tpolicy-host-enforcement/v2\nidentity\tcommit\t%s\nidentity\ttree\t%s\n' "$revision" "$tree"
   printf 'identity\tregistry-sha256\t%s\nidentity\tpolicy-code-sha256\t%s\n' "$registry" "$code"
-  printf 'identity\tos\t%s\nidentity\tos-version\t%s\nidentity\tkernel\t1.0\n' "$os" "$version"
+  printf 'identity\tos\t%s\nidentity\tos-version\t%s\nidentity\tkernel\t%s\n' "$os" "$version" "$kernel"
   printf 'identity\tprocess-arch\t%s\nidentity\thardware-arch\t%s\n' "$arch" "$arch"
   if [ -n "$verdict" ];then
    printf 'result\thost-policy-one\t%s\tpolicy-one\tfixture\t-\nend\t11\n' "$verdict"
@@ -47,6 +48,7 @@ awk -F '\t' '$1=="result" && $2=="host-profile-parity" && $3=="pass" {n++}
 write_report modern Darwin 15.0 arm64 fail
 run 1
 grep -q 'host-profile-parity[[:space:]]fail[[:space:]]modern-mac' "$w/out"
+awk -F '\t' '$1=="result" && $2=="host-profile-suite" && $3=="fail" && $4=="modern-mac/policy-one" {found=1} END{exit !found}' "$w/out"
 write_report modern Darwin 15.0 arm64 ''
 run 2
 [ ! -s "$w/out" ]
@@ -54,6 +56,16 @@ write_report modern Darwin 10.9.5 x86_64 pass
 run 2
 [ ! -s "$w/out" ]
 write_report modern Darwin 15.0 arm64 pass
+cp "$w/modern.tsv" "$w/canonical-modern"
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="process-arch" {$3="x86_64"} {print}' "$w/canonical-modern" > "$w/modern.tsv"
+run 2
+[ ! -s "$w/out" ]
+cp "$w/canonical-modern" "$w/modern.tsv"
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="kernel" {$3="24.0.0"} {print}' "$w/mavericks.tsv" > "$w/wrong-kernel"
+mv "$w/wrong-kernel" "$w/mavericks.tsv"
+run 2
+[ ! -s "$w/out" ]
+write_report mavericks Darwin 10.9.5 x86_64 pass
 sed 's/^identity	commit	.*/identity	commit	0000000000000000000000000000000000000000/' "$w/modern.tsv" > "$w/stale"
 mv "$w/stale" "$w/modern.tsv"
 run 2
