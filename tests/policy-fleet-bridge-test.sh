@@ -92,7 +92,7 @@ default_run 2
 git -C "$r" config --local --replace-all remote.origin.url https://github.com/Mavergreen/demo.git
 run() {
  expected=$1;shift;rc=0
- PATH="$w/host-bin:$PATH" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo Mavergreen/demo --format records "$@" > "$w/out" 2> "$w/error" || rc=$?
+ PATH="$w/host-bin:$PATH" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo "$repo" --format records "$@" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: Fleet $scenario returned $rc expected $expected";cat "$w/error" "$w/out";exit 1; }
  sh "$scripts/policy/format.sh" validate "$w/out" || { echo "FAIL: Fleet $scenario published no complete native verdict";exit 1; }
 }
@@ -181,31 +181,19 @@ awk -F '\t' '
    exit (bad || summaries!=1 || reported!=count)
  }
 ' "$w/out" || { echo 'FAIL: organization profile topic verdicts or summary lost';exit 1; }
-repo=Mavergreen/demo
+repo=Mavergreen/shipyard
 scenario=self-selected-policy
-original_scripts=$scripts
-policy_fixture "$w/self-product";r=$w/self-product
-# spec: scripts/policy/explain/registry-no-new-cross.md -- this fixture copies the real registry, so preserve its actual adoption history while keeping the candidate tree small.
-registry_adoption=1f102bde3b05be8bdac71853776788b67f596337
-git -C "$r" fetch --quiet --depth 1 --no-tags "$here" "$registry_adoption"
-git -C "$r" update-ref HEAD "$registry_adoption"
-mkdir -p "$r/.github/workflows"
-printf 'on:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
+r=$w/self-product
+# spec: tests/policy-self-check-test.sh -- use the full frozen Shipyard source and history for the runner selected from its own candidate tree.
+source_head=$(git -C "$here" rev-parse --verify HEAD)
+git clone --quiet --no-checkout --no-local "$here" "$r"
+git -C "$r" checkout --quiet --detach "$source_head"
+git -C "$r" remote set-url origin https://github.com/Mavergreen/shipyard.git
+# spec: scripts/policy/fleet-bridge.sh -- the selected source or installed runner must come from the copied candidate tree.
+mv "$r/scripts" "$w/source-scripts"
 cp -pR "$scripts" "$r/scripts"
-# spec: scripts/policy/rules/renovate.sh -- a self-selected policy with the validator pin must also track its preset.
-if [ -f "$scripts/renovate.pin" ]; then
-  cp -p "$scripts/../default.json" "$r/default.json"
-fi
-# spec: scripts/policy/registry.sh -- a self-selected policy checkout tracks its named suites along with its registry.
-awk -F '\t' '$8=="implemented" {print $12}' "$scripts/policy/registry.tsv" > "$w/fixture-paths"
-LC_ALL=C sort -u "$w/fixture-paths" > "$w/unique-fixtures"
-while IFS= read -r path; do
-  [ -f "$here/$path" ] || { echo "FAIL: self-policy lacks registered fixture $path" >&2; exit 1; }
-  mkdir -p "$r/$(dirname "$path")"
-  cp -p "$here/$path" "$r/$path"
-done < "$w/unique-fixtures"
-git -C "$r" add .
-git -C "$r" -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm self-check
+git -C "$r" add --all
+git -C "$r" -c core.hooksPath=/dev/null -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit --allow-empty -qm self-check
 scripts=$(CDPATH='' cd "$r/scripts" && pwd -P)
 make_report
 FLEET_TEST_STATUS=0
