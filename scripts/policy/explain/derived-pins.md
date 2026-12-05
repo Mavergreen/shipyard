@@ -1,14 +1,17 @@
 # derived-pins
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the known Swift release tag and toolchain package
+path declarations checked through the shared ingredient gate.
 
-Existing or intended home: `scripts/check-ingredient-pins.sh`. Tier: operation.
+Runner: `scripts/check-ingredient-pins.sh`. Tier: operation.
 
 For the declared Swift owner selector `pins.env:SWIFT_VERSION`, the shared
 ingredient gate reads the pin source as data. It checks that the Swift,
 LLVM and swift-cmark release tags follow their respective earlier version
 pins, and that configured upstream package paths follow the Swift pin.
-Other product-specific derivations require their own evidence.
+The URL path and the asset basename are checked directly. Other
+product-specific derivations and upstream checksum verification require
+their own evidence.
 
 ## Source context
 
