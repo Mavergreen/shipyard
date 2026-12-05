@@ -2,10 +2,7 @@
 bats_require_minimum_version 1.5.0
 load lib/sparkle_pkg
 
-# assert_update_trusted.sh: will the clients ALREADY INSTALLED accept this signed pkg? They verify
-# the appcast's signature against the SUPublicEDKey of the updater they have -- the one in the pkg
-# the live feed currently offers -- not against the repo's .pub, and not against the key the new pkg
-# ships. Feeds and enclosures are file:// URLs here; the verifier is ed25519-verify's contract.
+# spec: scripts/assert_update_trusted.sh -- verify the shipped key through local feed and enclosure fixtures.
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   T="$BATS_TEST_TMPDIR"
@@ -20,7 +17,7 @@ trusted() {  # PKG SIGNATURE [extra args]
   local pkg="$1" sig="$2"; shift 2
   sh "$ROOT/scripts/assert_update_trusted.sh" --pkg "$pkg" --signature "$sig" --verifier "$T/verify" "$@"
 }
-# The live release: its pkg's updater trusts KEY, and the feed offers it.
+# spec: scripts/assert_update_trusted.sh -- the selected feed enclosure supplies the installed key.
 live_release() {  # KEY
   mkpkg "$T/prev.pkg" "$1" "$FEED" TestUpdater
   mkfeed "$T/appcast.xml" "file://$T/prev.pkg"
@@ -86,8 +83,22 @@ live_release() {  # KEY
   [ "$status" -eq 1 ]
 }
 
-# Not being able to see the live release is not the same as there being none: guessing "first
-# release" here would wave through exactly the key change this exists to catch.
+@test "an explicit public key cannot bypass the packaged updater's live trust" {
+  live_release "$KOLD"
+  mkpkg "$T/new.pkg" "$KNEW" "$FEED" TestUpdater
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KNEW" --pubkey "$KNEW"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"--pubkey is only for a package without a Sparkle updater"* ]] || false
+}
+
+@test "an unreadable package cannot use the no-updater key route" {
+  printf 'not an installer package\n' > "$T/new.pkg"
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KOLD" --pubkey "$KOLD"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"cannot determine the packaged updater"* ]] || false
+}
+
+# spec: scripts/assert_update_trusted.sh -- an unreadable live feed cannot establish first release.
 @test "a feed that cannot be read (as opposed to one that does not exist) fails closed" {
   mkpkg "$T/new.pkg" "$KNEW" "http://127.0.0.1:9/appcast.xml" TestUpdater
   SHIPYARD_FETCH_BACKOFF=0 run --separate-stderr trusted "$T/new.pkg" "signed-by:$KNEW"
@@ -134,6 +145,15 @@ live_release() {  # KEY
   run --separate-stderr trusted "$T/new.pkg" "signed-by:$KNEW"
   [ "$status" -eq 1 ]
   [[ "$stderr" == *"enclosure"* ]] || false
+}
+
+@test "a live feed with multiple enclosure candidates fails closed" {
+  live_release "$KOLD"
+  mkpkg "$T/new.pkg" "$KOLD" "$FEED" TestUpdater
+  printf '<rss><channel><item><enclosure url="file://%s/prev.pkg"/><enclosure url="file://%s/other.pkg"/></item></channel></rss>\n' "$T" "$T" > "$T/appcast.xml"
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KOLD"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"no unique readable enclosure"* ]] || false
 }
 
 @test "unreadable live pkg fails closed" {

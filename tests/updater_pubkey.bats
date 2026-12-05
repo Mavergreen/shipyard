@@ -2,8 +2,7 @@
 bats_require_minimum_version 1.5.0
 load lib/sparkle_pkg
 
-# updater_pubkey.sh PKG -> the SUPublicEDKey and SUFeedURL of the Sparkle updater a .pkg installs:
-# exactly what a fresh install of that pkg will trust, and where it will look for updates.
+# spec: scripts/updater_pubkey.sh -- observe the installed updater's key and feed.
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   T="$BATS_TEST_TMPDIR"
@@ -42,6 +41,16 @@ SUFeedURL=$FEED" ]
   run --separate-stderr pubkey "$T/p.pkg"
   [ "$status" -eq 1 ]
   [[ "$stderr" == *"no Sparkle updater"* ]] || false
+}
+
+@test "classification distinguishes an absent updater from corrupt package metadata" {
+  mkpkg "$T/p.pkg"
+  run --separate-stderr pubkey --classify "$T/p.pkg"
+  [ "$status" -eq 3 ]
+  mkpkg "$T/incomplete.pkg" '' "$FEED" fixture-updater
+  run --separate-stderr pubkey --classify "$T/incomplete.pkg"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"incomplete Sparkle updater metadata"* ]] || false
 }
 
 @test "a file that is not a pkg is refused" {

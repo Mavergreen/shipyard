@@ -1,5 +1,6 @@
 #!/usr/bin/env bats
 # platform: host-agnostic -- ED25519_HOST picks the branch, and stevedore builds and reads the fixture pkg
+load lib/sparkle_pkg
 
 SIG=c3R1YnNpZ25hdHVyZWZvcnRlc3Rpbmdvbmx5QUFBQUFBQUFBQUFBQUFBQUFBQUFBQT09
 
@@ -16,7 +17,7 @@ setup() {
   mkdir -p "$REL" "$WORK/shims"
   printf '#!/bin/sh\necho "$0 $*" >> "%s/forbidden"\nexit 1\n' "$WORK" > "$WORK/shims/pkgutil"
   chmod +x "$WORK/shims/pkgutil"
-  printf 'dummy pkg bytes\n' > "$WORK/x.pkg"
+  mkpkg "$WORK/x.pkg"
   printf '## Notes\n\n- thing\n' > "$WORK/notes.md"
 }
 teardown() { rm -rf "$WORK"; }

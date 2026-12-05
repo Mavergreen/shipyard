@@ -1,43 +1,60 @@
 #!/bin/sh
 # platform: host-agnostic -- stevedore reads the updater out of a pkg
-#   usage: updater_pubkey.sh PKG   ->   SUPublicEDKey=<base64>
-#                                       SUFeedURL=<url>
-#          Prints the SUPublicEDKey and SUFeedURL of the Sparkle updater a .pkg installs -- what a
-#          fresh install of it will trust, and where it will look for its next update. Read from the
-#          updater app's own Info.plist inside the payload, not from the repo that built it: products
-#          configure the key differently (updater/ed25519_key.pub, updater/updater/ed25519_key.pub,
-#          ED_PUBKEY inline in CMake), and the pkg is what users actually install. Several updaters
-#          are fine when they agree; when they disagree, which one a client runs is not ours to
-#          guess, so this fails -- so does a pkg with no updater at all.
-#          Exit 0 with an answer, 1 without one, 2 on usage.
-# platform: uses `stevedore expand` on the gzip'd cpio Payload
-#           that pkgbuild writes on both 10.9 and CI, so this runs unchanged on either.
-# spec: tests/updater_pubkey.bats
+#   usage: updater_pubkey.sh [--classify] PKG   ->   SUPublicEDKey=<base64>
+#                                                   SUFeedURL=<url>
+#          Inspect the Sparkle updaters installed by PKG. All shipped updaters must agree.
+#          Exit 0 with a key and feed, 1 without them, 2 on usage. With --classify, exit 3
+#          when a readable package has no Sparkle updater.
+# spec: tests/updater_pubkey.bats -- read the key and feed from the packaged apps.
 set -eu
-[ "$#" -eq 1 ] || { echo "usage: updater_pubkey.sh PKG" >&2; exit 2; }
-PKG="$1"
-T="$(mktemp -d "${TMPDIR:-/tmp}/updater_pubkey.XXXXXX")"; trap 'rm -rf "$T"' EXIT
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+absent=1
+if [ "${1:-}" = --classify ];then absent=3;shift;fi
+[ "$#" -eq 1 ] || { echo 'usage: updater_pubkey.sh [--classify] PKG' >&2;exit 2; }
+PKG=$1
+T=$(mktemp -d "${TMPDIR:-/tmp}/updater_pubkey.XXXXXX");trap 'rm -rf "$T"' EXIT
+fail() { printf 'updater_pubkey: %s\n' "$1" >&2;exit 1; }
 
-STEVEDORE="$(sh "$(dirname "$0")/fetch_stevedore.sh")"
-"$STEVEDORE" expand "$PKG" "$T/x" >/dev/null 2>&1 \
-  || { echo "updater_pubkey: cannot expand $PKG as a pkg" >&2; exit 1; }
+STEVEDORE=$(sh "$SELF/fetch_stevedore.sh") || fail 'cannot locate stevedore'
+"$STEVEDORE" expand "$PKG" "$T/x" >/dev/null 2>&1 || fail "cannot expand $PKG as a pkg"
+sh "$SELF/pkg_read.sh" facts "$T/x" > "$T/package" || fail "cannot read component metadata in $PKG"
 mkdir "$T/p"
-find "$T/x" -type f -name Payload | while IFS= read -r payload; do
-  ( cd "$T/p" && gunzip -c "$payload" | cpio -id '*.app/Contents/Info.plist' 2>/dev/null ) \
-    || { echo "updater_pubkey: cannot read the payload $payload" >&2; exit 1; }
-done
+find "$T/x" -name Payload > "$T/payloads" || fail "cannot enumerate payloads in $PKG"
+number=0
+while IFS= read -r payload;do
+  [ -f "$payload" ] && [ ! -L "$payload" ] || fail "cannot read the payload $payload"
+  component=${payload%/*}
+  sh "$SELF/pkg_read.sh" facts "$component" > "$T/component" || fail "cannot read the payload $payload"
+  identifier=$(awk '$1=="component" && $3=="version" {n++;print $2} END{exit n!=1}' "$T/component") ||
+    fail "cannot identify the component for $payload"
+  number=$((number+1))
+  sh "$SELF/pkg_read.sh" payload "$component" "$identifier" "$T/p/$number" '*-updater.app' '*.app/Contents/Info.plist' ||
+    fail "cannot read the payload $payload"
+done < "$T/payloads"
 
-pairs="$(find "$T/p" -type f -path '*.app/Contents/Info.plist' | while IFS= read -r plist; do
-  key="$("$STEVEDORE" plist get "$plist" SUPublicEDKey 2>/dev/null)" || continue
-  feed="$("$STEVEDORE" plist get "$plist" SUFeedURL 2>/dev/null)" || feed=
+find "$T/p" -name '*-updater.app' > "$T/apps" || fail "cannot enumerate updater apps in $PKG"
+while IFS= read -r app;do
+  [ -d "$app" ] && [ ! -L "$app" ] && [ -f "$app/Contents/Info.plist" ] || fail "incomplete Sparkle updater metadata in $PKG"
+done < "$T/apps"
+find "$T/p" -path '*.app/Contents/Info.plist' > "$T/plists" || fail "cannot enumerate updater plists in $PKG"
+tab=$(printf '\t');cr=$(printf '\r');nl='
+'
+while IFS= read -r plist;do
+  [ -f "$plist" ] && [ ! -L "$plist" ] && "$STEVEDORE" plist xml1 "$plist" > /dev/null || fail "cannot read $plist"
+  key=$("$STEVEDORE" plist get "$plist" SUPublicEDKey 2>/dev/null) || key=
+  feed=$("$STEVEDORE" plist get "$plist" SUFeedURL 2>/dev/null) || feed=
+  case "$key:$feed:$plist" in ::*-updater.app/*) fail "incomplete Sparkle updater metadata in $PKG";; ::*) continue;;esac
+  [ -n "$key" ] && [ -n "$feed" ] || fail "incomplete Sparkle updater metadata in $PKG"
+  case "$key$feed" in *"$tab"*|*"$cr"*|*"$nl"*) fail "invalid Sparkle updater metadata in $PKG";;esac
   printf '%s\t%s\n' "$key" "$feed"
-done | sort -u)"
+done < "$T/plists" > "$T/unsorted"
+LC_ALL=C sort -u "$T/unsorted" > "$T/pairs" || fail "cannot collate Sparkle metadata in $PKG"
 
-case "$(printf '%s' "$pairs" | grep -c .)" in
-  0) echo "updater_pubkey: no Sparkle updater (no app with SUPublicEDKey) in $PKG" >&2; exit 1 ;;
-  1) printf '%s\n' "$pairs" | sed 's/^\([^	]*\)	\(.*\)$/SUPublicEDKey=\1\
-SUFeedURL=\2/' ;;
+case "$(awk 'END{print NR}' "$T/pairs")" in
+  0) echo "updater_pubkey: no Sparkle updater (no app with SUPublicEDKey) in $PKG" >&2;exit "$absent";;
+  1) IFS="$tab" read -r key feed < "$T/pairs" || fail "cannot read Sparkle metadata in $PKG"
+     printf 'SUPublicEDKey=%s\nSUFeedURL=%s\n' "$key" "$feed";;
   *) echo "updater_pubkey: the updaters in $PKG disagree about their key or feed:" >&2
-     printf '%s\n' "$pairs" | sed 's/^/  /' >&2
-     exit 1 ;;
+     sed 's/^/  /' "$T/pairs" >&2
+     exit 1;;
 esac
