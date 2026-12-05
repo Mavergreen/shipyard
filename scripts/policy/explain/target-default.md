@@ -1,8 +1,13 @@
 # target-default
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the supported installed driver entry points on native Mavericks.
 
-Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
+Run `sh scripts/policy/native-toolchain-default.sh INSTALLED_PRODUCT_PREFIX
+NEW_REPORT` on Mavericks to compile, link and run the default target probe.
+The supported entry points are Clang C and C++, Go 1.26 and 1.27 with cgo,
+Rust, and Swift. The adapter checks the installed product identity and records
+driver and output hashes. It runs only a verified x86_64 executable stamped
+for deployment 10.9 and SDK 10.9. Compiler caches and output stay in scratch.
 
 On Mavericks 10.9.5, the published Clang `22.1.8-mavericks.37` native C and
 C++ drivers, installed Go `1.26.11-mavericks.32` and `1.27.4-mavericks.31`,
