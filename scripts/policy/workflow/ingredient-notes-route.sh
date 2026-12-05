@@ -48,16 +48,9 @@ verify() {
   { echo 'the selected notes transfer could not be read back from the same source';return 2; }
  tab=$(printf '\t')
  IFS="$tab" read -r generator notes upload artifact publish relative body < "$w/binding" || return 2
- : > "$w/known"
- for helper in gen_appcast.sh sign_and_appcast.sh assert_appcast_upgradeable.sh artifact-facts.sh check-artifact-conformance.sh assert-tree-clean.sh;do
-  if sh "$SELF/../freeze-input.sh" "$root" "$w/snapshot" "scripts/$helper" "$w/$helper" &&
-     cmp -s "$w/$helper" "$SELF/../../$helper";then
-   printf '%s\n' "$helper" >> "$w/known"
-  fi
- done
  status=0
- awk -v generator="$generator" -v upload="$upload" -v notes="$notes" \
-  -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/ingredient-notes-route.awk" "$w/known" "$w/caller.tsv" 2> "$w/error" || status=$?
+ sh "$SELF/notes-preservation.sh" appcast "$root" "$w/snapshot" "$w/caller.tsv" \
+  "$generator" "$upload" "$notes" 2> "$w/error" || status=$?
  case "$status" in
   0)printf 'the generated %s feeds the appcast and the selected shared release body\n' "$notes";;
   3)cat "$w/error";return 1;;

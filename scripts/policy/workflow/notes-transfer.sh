@@ -65,6 +65,14 @@ verify_transfer() {
       "$generator" "$source" "$upload" "$artifact" "$relative"
     return 2
   fi
+  preservation_status=0
+  sh "$SELF/notes-preservation.sh" transfer "$root" "$w/snapshot" "$w/caller.tsv" \
+    "$generator" "$upload" "$source" 2> "$w/preservation-error" || preservation_status=$?
+  case "$preservation_status" in
+    0);;
+    3)cat "$w/preservation-error";return 1;;
+    *)cat "$w/preservation-error";return 2;;
+  esac
   read_source .github/workflows/publish-release.yml publisher || { echo 'tracked shared publisher source unavailable'; return 2; }
   publisher_sha=$(hash_file "$w/publisher.yml") || return 2
   printf 'identity\tpublisher-source-sha256\t%s\n' "$publisher_sha" >> "$w/report"

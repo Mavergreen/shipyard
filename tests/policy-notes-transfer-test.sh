@@ -7,7 +7,7 @@ policy="${SHIPYARD_TEST_SCRIPTS:-$here/scripts}/policy"
 w=$(mktemp -d "${TMPDIR:-/tmp}/notes-transfer.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 repo=$w/source
-mkdir -p "$repo/.github/workflows"
+mkdir -p "$repo/.github/workflows" "$repo/scripts"
 git -C "$repo" init -q
 entry=.github/workflows/release.yml
 caller=$repo/$entry
@@ -16,6 +16,9 @@ base=$here/$entry
 shared=$here/.github/workflows/publish-release.yml
 cp "$base" "$caller"
 cp "$shared" "$publisher"
+for helper in gen_appcast.sh sign_and_appcast.sh assert_appcast_upgradeable.sh artifact-facts.sh check-artifact-conformance.sh assert-tree-clean.sh;do
+  cp "$here/scripts/$helper" "$repo/scripts/$helper"
+done
 check() {
   label=$1; expected_status=$2; expected_verdict=$3; expected_detail=$4
   git -C "$repo" add -A
@@ -33,6 +36,10 @@ check() {
   ' "$w/$label" || { cat "$w/$label" >&2; exit 1; }
 }
 check real 0 pass 'build'
+awk '/- name: The build must not have written into the source tree$/ {print "      - run: cp release-notes/README.md dist/RELEASE_NOTES.md"} {print}' "$base" > "$caller"
+check replaced-after-generator 2 blocked 'could replace'
+awk '/- name: The build must not have written into the source tree$/ {print "      - run: printf replacement > dist/RELEASE_NOTES.md"} {print}' "$base" > "$caller"
+check redirected-after-generator 1 fail 'rewrites'
 sed 's/name: shipyard-dist/name: other-dist/' "$base" > "$caller"
 check wrong-artifact 1 fail 'one selected upload'
 sed 's|path: dist$|path: dist/another|' "$base" > "$caller"
@@ -55,9 +62,13 @@ check mismatched-body 1 fail 'shared publisher'
 # spec: scripts/templates/scaffold-port-release.yml.in -- the source port uses one runner-temporary directory for notes and the selected archive.
 cp "$shared" "$publisher"
 sed 's/@port@/fixture-port/g;s/@display@/Fixture Port/g' "$here/scripts/templates/scaffold-port-release.yml.in" > "$w/generated"
-sed 's|Mavergreen/shipyard/\.github/workflows/publish-release.yml@v1|./.github/workflows/publish-release.yml|' "$w/generated" > "$w/generated-local"
+sed -e 's|Mavergreen/shipyard/\.github/workflows/publish-release.yml@v1|./.github/workflows/publish-release.yml|' \
+  -e 's|sh "[$]SHIPYARD_SCRIPTS/assert-tree-clean.sh"$|sh scripts/assert-tree-clean.sh|' \
+  "$w/generated" > "$w/generated-local"
 cp "$w/generated-local" "$caller"
 check runner-temp 0 pass '$RUNNER_TEMP/dist/RELEASE_NOTES.md'
+sed 's|sh scripts/assert-tree-clean.sh$|sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh"|' "$w/generated-local" > "$caller"
+check runner-temp-unbound-guard 2 blocked 'could replace'
 sed 's|runner.temp }}/dist/|runner.temp }}/other/|' "$w/generated-local" > "$caller"
 check runner-temp-wrong-root 1 fail 'does not contain'
 sed 's|[$]{{ runner.temp }}|$RUNNER_TEMP|' "$w/generated-local" > "$caller"

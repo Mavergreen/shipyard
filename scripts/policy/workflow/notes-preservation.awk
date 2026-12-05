@@ -1,5 +1,6 @@
 # platform: host-agnostic
-# spec: tests/policy-ingredient-notes-route-test.sh -- the generated notes reach appcast and release through one unchanged source path.
+# spec: tests/policy-notes-transfer-test.sh -- review every intervening step between the direct generator and selected upload.
+#       tests/policy-ingredient-notes-route-test.sh also requires the appcast to read this path.
 BEGIN {FS="\t"}
 function notes_reject(status,message) {print message > "/dev/stderr";exit status}
 function notes_trim(text) {sub(/^[ \t]+/,"",text);sub(/[ \t]+$/,"",text);return text}
@@ -54,10 +55,13 @@ function notes_word_list(line,words, i,ch,quote,word,armed,n) {
  if(armed)words[++n]=word
  return n
 }
-function notes_path(text) {
+function notes_path(text, prefix) {
  sub(/^[.]\//,"",text)
+ if(mode=="transfer" && text~/^[$]RUNNER_TEMP\//) {
+  prefix="$RUNNER_TEMP/";sub(/^[$]RUNNER_TEMP\//,"",text)
+ }
  if(text!~/^[A-Za-z0-9_][A-Za-z0-9_.\/-]*$/ || text~/(^|\/)\.\.?($|\/)|\/\//)return ""
- return text
+ return prefix text
 }
 function notes_shared_helper(word,name) {
  return known[name] && (word=="scripts/" name || word=="./scripts/" name)
@@ -91,7 +95,7 @@ function notes_verify_line(line, words,n,status) {
  if(!n)return 2
  if(notes_writes_path(words,n))
   notes_reject(3,"an intervening shell step rewrites the generated notes path")
- if(words[1]=="echo" && !notes_has_operator)return 0
+ if(words[1]=="echo" && !notes_has_operator && line!~/[$]/)return 0
  if(n==3 && words[1]=="ls" && words[2]=="-l" && notes_path(words[3])==notes_parent)return 0
  if(words[1]!~/^(sh|\/bin\/sh)$/)return 2
  if(words[2]~/^(\.\/)?scripts\/sign_and_appcast[.]sh$/) {
@@ -124,7 +128,7 @@ END {
   notes_reject(2,"the selected generator and upload do not establish one supported notes path")
  notes_parent=notes;sub(/\/[^\/]*$/,"",notes_parent)
  collection=value[upload "/with/path"];sub(/\/$/,"",collection)
- if(notes_path(collection)!=notes_parent)
+ if(mode=="appcast" && notes_path(collection)!=notes_parent)
   notes_reject(3,"the selected upload must collect both the appcast and its generated notes directory")
  for(i=0;i<from+0;i++) {
   current_step=job "/steps/" i
@@ -142,5 +146,5 @@ END {
   for(j=1;j<=n;j++)if(notes_verify_line(notes_trim(lines[j])))
    notes_reject(2,"an unresolved intervening shell command could replace the generated notes")
  }
- if(signer!=1)notes_reject(3,"the appcast must consume the generated notes once before upload")
+ if(mode=="appcast" && signer!=1)notes_reject(3,"the appcast must consume the generated notes once before upload")
 }
