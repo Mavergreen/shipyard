@@ -58,6 +58,7 @@ shipyard_pkg_volume() (
   "$T/volume-components" "$T/volume-payloads" || die 'unowned component payload'
  # spec: tests/policy-pkg-volume-test.sh -- a script-only component contributes no volume entries, while declared missing payloads fail.
  volume_tab=$(printf '\t')
+ volume_script_reader=no
  : > "$T/volume-payload-components"
  while IFS="$volume_tab" read -r volume_id volume_version volume_location volume_directory;do
   if [ -f "$volume_directory/Payload" ];then
@@ -65,9 +66,17 @@ shipyard_pkg_volume() (
    continue
   fi
   [ ! -e "$volume_directory/Payload" ] || die 'unsupported component payload'
+  if [ "$volume_script_reader" = no ];then
+   for dependency in lib/expanded-installer-scripts.sh policy/package-script-paths.sh policy/package-script-paths.py;do
+    [ -f "$SELF/$dependency" ] && [ -r "$SELF/$dependency" ] && [ ! -L "$SELF/$dependency" ] || die "missing script-only component reader $dependency"
+   done
+   . "$SELF/lib/expanded-installer-scripts.sh"
+   volume_script_reader=yes
+  fi
   sh "$SELF/policy/package-script-paths.sh" --script-only "$volume_directory/PackageInfo" > "$T/volume-script-paths" || die 'missing declared component payload'
+  volume_scripts=$(shipyard_expanded_scripts_directory "$volume_directory") || die "missing expanded Scripts in script-only component $volume_id"
   while IFS="$volume_tab" read -r volume_phase volume_script;do
-   [ -f "$volume_directory/Scripts/$volume_script" ] || die "missing $volume_phase in script-only component $volume_id"
+   shipyard_expanded_script "$volume_scripts" "$volume_script" > /dev/null || die "missing or linked $volume_phase in script-only component $volume_id"
   done < "$T/volume-script-paths"
  done < "$T/volume-components"
  : > "$T/volume-members";printf '.\n' > "$T/volume-locations"

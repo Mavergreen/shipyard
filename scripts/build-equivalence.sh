@@ -127,6 +127,7 @@ fi
 
 # spec: tests/build-equivalence-test.sh -- reuse the validated installed volume and include every component's expanded scripts.
 unpack() (
+  . "$SELF/lib/expanded-installer-scripts.sh"
   package=$1
   volume=$2
   expanded=$volume.expanded
@@ -138,8 +139,9 @@ unpack() (
     [ -f "$metadata" ] || continue
     component=${metadata%/PackageInfo}
     [ ! -f "$component/Payload" ] || has_payload=yes
-    if [ ! -e "$component/Scripts" ];then continue;fi
-    [ -d "$component/Scripts" ] || die "$package has no expanded installer scripts in $component"
+    if [ ! -e "$component/Scripts" ] && [ ! -L "$component/Scripts" ];then continue;fi
+    scripts_source=$(shipyard_expanded_scripts_directory "$component") || die "$package has no regular expanded installer scripts in $component"
+    sh "$SELF/policy/regular-output-tree.sh" "$scripts_source" || die "$package has links or unsupported entries in $component/Scripts"
     if [ "$has_scripts" = no ];then
       [ ! -e "$volume/.pkg" ] && [ ! -L "$volume/.pkg" ] || die "$package installs a .pkg at its root, where its scripts are compared"
       has_scripts=yes
@@ -149,7 +151,7 @@ unpack() (
       die "a component of $package with scripts has no usable identifier"
     scripts="$volume/.pkg/$identifier/scripts"
     mkdir -p "$scripts"
-    cp -PpR "$component/Scripts/." "$scripts/" || die "could not copy $component/Scripts of $package"
+    cp -PpR "$scripts_source/." "$scripts/" || die "could not copy $component/Scripts of $package"
   done
   [ "$has_payload" = yes ] || die "$package holds no payload"
   rm -rf "$expanded"

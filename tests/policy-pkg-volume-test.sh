@@ -112,6 +112,14 @@ run_volume missing-declared-volume "$W/missing-declared" 1
 cp -pR "$W/mixed" "$W/missing-selected"
 rm "$W/missing-selected/script-only.pkg/Scripts/postinstall"
 run_volume missing-selected-volume "$W/missing-selected" 1
+cp -pR "$W/mixed" "$W/linked-scripts"
+mv "$W/linked-scripts/script-only.pkg/Scripts" "$W/script-directory"
+ln -s "$W/script-directory" "$W/linked-scripts/script-only.pkg/Scripts"
+run_volume linked-scripts-volume "$W/linked-scripts" 1
+cp -pR "$W/mixed" "$W/linked-selected"
+rm "$W/linked-selected/script-only.pkg/Scripts/postinstall"
+ln -s "$W/script-directory/postinstall" "$W/linked-selected/script-only.pkg/Scripts/postinstall"
+run_volume linked-selected-volume "$W/linked-selected" 1
 mkdir "$W/relocated"
 printf 'relocated\n' > "$W/relocated/data"
 sh "$ROOT/scripts/build_component_pkg.sh" --root "$W/relocated" --identifier dev.mavergreen.relocated --version 1.0 --install-location /usr/local/mavergreen/relocated --out "$W/relocated.pkg" > "$W/build.log" 2>&1
