@@ -1,8 +1,13 @@
 # smoke-only-publishing
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-bound workflow graph scenarios. Tier: workflow.
 
-Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
+The `publish-eligible` graph scope evaluates reviewed modern-smoke operations
+against the same trigger and successful version decision as publishing. It
+requires a healthy authorized release to reach the smoke and publishing
+operations. Each selected publisher depends on successful modern smoke when
+that role is declared. The tested feedback, idle main and idle dispatch cases
+require smoke to stay skipped.
 
 ## Source context
 

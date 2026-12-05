@@ -230,7 +230,7 @@ product-disclaimer	decision	declared	-	typed	scoped	product-disclaimer.md	planne
 product-single-prefix	runtime	declared	-	typed	scoped	product-single-prefix.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 product-target	decision	declared-scaffold-build-target	rules/scaffold-render.sh	typed	none	product-target.md	implemented	initialize-build-target	shipyard-scaffold	declared-modern-ci-host-and-mavericks-deployment-target	tests/shipyard-scaffold-test.sh
 progress-observable	operation	shared-verified-download-progress	download.sh	typed	none	progress-observable.md	implemented	fetch-extract	network-download	opt-in-stderr-and-stable-stdout	tests/mavericks_fetch.bats
-publish-eligible	workflow	declared	-	typed	scoped	publish-eligible.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+publish-eligible	workflow	reviewed-publishing-operations	workflow/graph.sh	scenario	none	publish-eligible.md	implemented	verify-publication-eligibility	workflow-graph	complete-local-closure-reviewed-version-and-trigger-case-catalogue	tests/policy-publish-eligible-test.sh
 publish-predicted	decision	declared	-	typed	scoped	publish-predicted.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 publish-rebuilds	workflow	reviewed-publishing-operations	workflow/graph.sh	publish-step	none	publish-rebuilds.md	implemented	verify-fresh-publish-builds	workflow-graph	complete-local-closure-reviewed-roles-and-publishing-cases	tests/policy-publish-rebuilds-test.sh
 publish-retry-cleanup	workflow	shared-publisher	workflow/publisher-retry.sh	scenario	none	publish-retry-cleanup.md	implemented	check	workflow	native-source-bound-publisher-scenarios	tests/policy-publisher-retry-test.sh
@@ -323,7 +323,7 @@ slim-host	operation	installed-host-slimming	rules/installed-helper.sh	typed	scop
 slim-marker-order	operation	installed-host-slim-marker	rules/installed-helper.sh	typed	none	slim-marker-order.md	implemented	mavergreen-slim	installed-helper	target-volume-slim-marker-host-arch-and-postinstall-root	tests/policy-installed-helper-output-test.sh
 slim-revisit	runtime	declared	-	typed	scoped	slim-revisit.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 slim-target-preserved	operation	installed-target-libraries-preserved	rules/installed-helper.sh	typed	none	slim-target-preserved.md	implemented	mavergreen-slim	installed-helper	target-volume-program-globs-and-target-library-bytes	tests/policy-installed-helper-output-test.sh
-smoke-only-publishing	workflow	declared	-	typed	scoped	smoke-only-publishing.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+smoke-only-publishing	workflow	reviewed-modern-smoke	workflow/graph.sh	scenario	none	smoke-only-publishing.md	implemented	verify-publication-eligibility	workflow-graph	complete-local-closure-shared-publish-decision-and-smoke-dependencies	tests/policy-publish-eligible-test.sh
 source-date-epoch-policy	operation	shared-package-and-build-timestamp	build-epoch.sh	typed	none	source-date-epoch-policy.md	implemented	source-date-epoch	artifact-mtime	explicit-epoch-or-completed-root-bound-head-read	tests/source-date-epoch.bats
 source-digest-pinned	operation	git-source-commit-and-tracked-bytes	rules/clone-pinned.sh	typed	none	source-digest-pinned.md	implemented	clone-pinned	source-fetch	immutable-commit-match-and-verified-cached-checkout	tests/clone_pinned.bats
 source-not-vendored	operation	declared	-	typed	scoped	source-not-vendored.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending

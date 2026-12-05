@@ -10,7 +10,7 @@ while [ $# -gt 0 ];do
  case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--entry)entry=$2;;--closure)closure=$2;;--contexts)contexts=$2;;--scope)scope=$2;;--out)out=$2;;--contracts)contracts=$2;;*)exit 2;;esac
  shift 2
 done
-case "$scope" in job-conditions)scope_name=local-job-condition-simulation;;steps)scope_name=local-step-simulation;;required-gates)scope_name=local-required-gate-simulation;;signing-key-isolation)scope_name=local-signing-key-isolation-simulation;;workflow-contracts)scope_name=local-workflow-contract-simulation;;publish-rebuilds)scope_name=local-publish-rebuilds-simulation;;required-skip-policy)scope_name=local-required-skip-simulation;;tree-clean-paired)scope_name=local-tree-clean-paired-simulation;;*)exit 2;;esac
+case "$scope" in job-conditions)scope_name=local-job-condition-simulation;;steps)scope_name=local-step-simulation;;required-gates)scope_name=local-required-gate-simulation;;signing-key-isolation)scope_name=local-signing-key-isolation-simulation;;workflow-contracts)scope_name=local-workflow-contract-simulation;;publish-rebuilds)scope_name=local-publish-rebuilds-simulation;;publish-eligible)scope_name=local-publish-eligibility-simulation;;required-skip-policy)scope_name=local-required-skip-simulation;;tree-clean-paired)scope_name=local-tree-clean-paired-simulation;;*)exit 2;;esac
 [ -f "$contexts" ] && [ -d "$root" ] && [ -f "$snapshot" ] && [ -d "$closure" ] && [ -n "$entry" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
 case "$out" in /*);;*)out=$PWD/$out;;esac
@@ -26,7 +26,7 @@ cp "$contexts" "$w/contexts"
 sh "$SELF/../structured/read.sh" read-json "$w/contexts" --out "$w/context-model" || exit 2
 awk -f "$SELF/../structured/validate.awk" "$w/context-model" || exit 2
 bindings_file=/dev/null
-if [ "$scope" = workflow-contracts ] || [ "$scope" = tree-clean-paired ] || [ "$scope" = publish-rebuilds ] || [ "$scope" = required-skip-policy ];then
+if [ "$scope" = workflow-contracts ] || [ "$scope" = tree-clean-paired ] || [ "$scope" = publish-rebuilds ] || [ "$scope" = required-skip-policy ] || [ "$scope" = publish-eligible ];then
  sh "$SELF/graph-bindings.sh" --root "$root" --snapshot "$w/snapshot" --entry "$entry" --closure "$w/verified" --contracts "$contracts" --out "$w/bindings" || exit 2
  bindings_file=$w/bindings
 fi
@@ -51,11 +51,17 @@ if [ "$scope" != job-conditions ];then
   printf 'identity\tproducer-source-sha256\t%s\n' "$producer_sha" >> "$producer_file"
  fi
 fi
-set -- "$w/context-model" "$w/verified/manifest.tsv" "$bindings_file" "$producer_file"
+trigger_file=$w/publish-triggers
+: > "$trigger_file"
+if [ "$scope" = publish-eligible ];then
+ entry_model=$(awk -F '\t' '$1=="identity" && $2=="entry" {entry=$3} $1=="workflow" && $2==entry {print $5;n++} END{exit n!=1}' "$w/verified/manifest.tsv")
+ sh "$SELF/publish-cases.sh" "$w/verified/$entry_model" "$w/context-model" > "$trigger_file" || exit 2
+fi
+set -- "$w/context-model" "$w/verified/manifest.tsv" "$bindings_file" "$producer_file" "$trigger_file"
 while IFS= read -r model;do set -- "$@" "$w/verified/$model";done < "$w/models"
 rc=0
-SHIPYARD_GRAPH_MANIFEST=$w/verified/manifest.tsv SHIPYARD_GRAPH_BUNDLE=$w/verified SHIPYARD_GRAPH_CONTEXT=$w/context-model SHIPYARD_GRAPH_SCOPE=$scope SHIPYARD_GRAPH_BINDINGS=$bindings_file SHIPYARD_GRAPH_PRODUCERS=$producer_file SHIPYARD_TREE_CLEAN_HELPER=$tree_helper \
- awk -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/input-library.awk" -f "$SELF/matrix-library.awk" -f "$SELF/../required-gate-library.awk" -f "$SELF/producer-library.awk" -f "$SELF/step-library.awk" -f "$SELF/proof-library.awk" -f "$SELF/tree-clean-paired.awk" -f "$SELF/required-skip.awk" -f "$SELF/graph.awk" "$@" > "$w/rows" || rc=$?
+SHIPYARD_GRAPH_MANIFEST=$w/verified/manifest.tsv SHIPYARD_GRAPH_BUNDLE=$w/verified SHIPYARD_GRAPH_CONTEXT=$w/context-model SHIPYARD_GRAPH_SCOPE=$scope SHIPYARD_GRAPH_BINDINGS=$bindings_file SHIPYARD_GRAPH_PRODUCERS=$producer_file SHIPYARD_GRAPH_TRIGGERS=$trigger_file SHIPYARD_TREE_CLEAN_HELPER=$tree_helper \
+ awk -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/input-library.awk" -f "$SELF/matrix-library.awk" -f "$SELF/../required-gate-library.awk" -f "$SELF/producer-library.awk" -f "$SELF/step-library.awk" -f "$SELF/proof-library.awk" -f "$SELF/tree-clean-paired.awk" -f "$SELF/required-skip.awk" -f "$SELF/publish-eligibility.awk" -f "$SELF/graph.awk" "$@" > "$w/rows" || rc=$?
 case "$rc" in 0|1);;*)exit 2;;esac
 [ -s "$w/rows" ] || exit 2
 sh "$SELF/../snapshot.sh" --root "$root" --out "$w/current" || exit 2
@@ -66,7 +72,7 @@ shasum -a 256 < "$w/verified/manifest.tsv" > "$w/hash";read -r closure_sha rest 
 printf 'schema\tshipyard-workflow-graph/v1\nidentity\tscope\t%s\nidentity\tclosure-sha256\t%s\nidentity\tpolicy-code-sha256\t%s\n' "$scope_name" "$closure_sha" "$code" > "$w/report"
 shasum -a 256 < "$w/contexts" > "$w/hash";read -r contexts_sha rest < "$w/hash"
 printf 'identity\tcontexts-sha256\t%s\n' "$contexts_sha" >> "$w/report"
-if [ "$scope" = workflow-contracts ] || [ "$scope" = tree-clean-paired ] || [ "$scope" = publish-rebuilds ] || [ "$scope" = required-skip-policy ];then
+if [ "$scope" = workflow-contracts ] || [ "$scope" = tree-clean-paired ] || [ "$scope" = publish-rebuilds ] || [ "$scope" = required-skip-policy ] || [ "$scope" = publish-eligible ];then
  shasum -a 256 < "$w/bindings" > "$w/hash";read -r bindings_sha rest < "$w/hash"
  printf 'identity\toperation-bindings-sha256\t%s\n' "$bindings_sha" >> "$w/report"
 fi
