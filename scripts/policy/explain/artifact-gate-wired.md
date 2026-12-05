@@ -2,8 +2,8 @@
 
 State: implemented as a checkout check in `scripts/policy/rules/package-source.sh`.
 
-For an authored package producer, the checkout check binds the final
-`artifact-facts.sh | check-artifact-conformance.sh` step to the exact directory
+When an authored package producer has a release workflow, the checkout check
+binds the final `artifact-facts.sh | check-artifact-conformance.sh` step to the exact directory
 collected by the required upload step. Scoped globs can select files under that
 directory. The native reader supports direct streams and a captured fact stream
 from the same shared producer, including a distribution directory bound through

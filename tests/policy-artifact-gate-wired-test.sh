@@ -131,4 +131,13 @@ sed 's|run: sh "$SHIPYARD_SCRIPTS/assert_appcast_upgradeable.sh".*|run: sh build
 run unresolved-intervening-change blocked
 printf '\n## Conformance deviations\n\n- artifact-conformance:.github/workflows/release.yml: The retired package path remains loadable while migration completes.\n' >> "$r/INGREDIENTS.md"
 run scoped-exception exempt-with-record
+git -C "$r" rm -qf .github/workflows/release.yml
+mkdir -p "$r/build"
+cat > "$r/build/package.sh" <<'SCRIPT'
+#!/bin/sh
+# platform: host-agnostic
+sh "$SHIPYARD_SCRIPTS/build_component_pkg.sh" --root stage --identifier dev.mavergreen.widget dist/widget.pkg
+SCRIPT
+git -C "$r" add build/package.sh
+run no-authored-release not-applicable
 printf 'PASS: policy-artifact-gate-wired\n'
