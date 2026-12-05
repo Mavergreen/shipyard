@@ -6,6 +6,11 @@ Contract: Shipyard releases run the Linux gate without macOS/VM CI jobs. After a
 
 Intended home: `scripts/maintainer-tests.sh`.
 
+`sh scripts/maintainer-tests.sh --list BOX` resolves the same files that
+the on-box runner selects. `--require-passed BOX` requires every listed
+test to finish successfully. The change path and receipt for a released
+installer still require separate evidence.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
