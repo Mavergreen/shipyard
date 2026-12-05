@@ -1535,12 +1535,7 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   missing or empty**. An empty body is not a degraded release, it is the defect this removes: tailscale
   shipped one on every release — including hand-tagged ones that had a committed notes file — and
   swift-runtime set no body at all, because that wiring was per-repo.
-- **A product with nothing to attach publishes its notes alone: `assets: none`.** A GitHub Action
-  (mavericks-vm) is consumed by its tag, so a tarball of its tree only duplicates GitHub's own source
-  downloads. `with: { ..., assets: none }` keeps every notes check, makes no `SHA256SUMS`, and refuses
-  an artifact that holds anything besides the notes. The default, `required`, is unchanged: an
-  artifact with no assets still fails, because for every other product that is a broken build. Say
-  so as a deviation in INGREDIENTS.md (`release-assets: none`, with its reason).
+<!-- shipyard-policy retired publishing-a-release:9 -->
 - It publishes with `action-gh-release` (`tag_name` + `target_commitish`), which mints the tag inline.
   The dispatch-cut repos need that: a `GITHUB_TOKEN`-pushed tag triggers nothing.
 - **A failed upload must not strand a draft.** `action-gh-release` creates the release as a *draft*,
@@ -2197,22 +2192,10 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   The updater itself relaunches with `--user` through `NSWorkspace`, never `NSTask` — the caller must too.
   `--user` = interactive check; the daily LaunchAgent uses `--background` and is unaffected (it never
   runs a privileged install).
-- **The Sparkle comparison version must be dotted-numeric AND monotonic — the shared derivation makes
-  it so; never hand-roll it per product.** `SUStandardVersionComparator` only totally orders `X.Y.Z.N`,
-  and it reads the `-mavericks.N` suffix (or any stray letter) as EQUAL — so a same-upstream repackage
-  would be invisible to auto-update ("you're up to date"). The human string (`9.9p2-mavericks.3`) stays
-  in `<sparkle:shortVersionString>` / `CFBundleShortVersionString`; the *compared* value
-  (`<sparkle:version>` / `CFBundleVersion`) is derived to a numeric-only form by **both**
-  `scripts/gen_appcast.sh` and `MavericksSparkle.cmake`, which MUST stay identical (a mismatch means the
-  updater silently believes it's current). The derivation, in order:
-  - `-mavericks.N` → `.N` (the packaging axis);
-  - a **monotonic** in-version patch letter → `.` — the only one in the family is OpenSSH-portable
-    `X.YpZ` → `X.Y.Z` (`p2` is *newer* than `p1`, so `9.9p2` → `9.9.2` is order-preserving, and
-    `9.9p2 < 9.10p1` stays `9.9.2 < 9.10.1`);
-  - the result must be purely dotted-numeric, or the appcast step **fails closed**.
-  Most upstreams need no special case: semver (`1.26.5`), bare date (`20260727`), and self-upstream
-  dates/semver are all already dotted-numeric — variable length is fine (a date is one component, semver
-  three). Only a **letter** needs a rule, and openssh's `pN` is the family's first.
+<!-- shipyard-policy retired sparkle-updater:25 -->
+<!-- shipyard-policy retired sparkle-updater:26 -->
+<!-- shipyard-policy retired sparkle-updater:27 -->
+<!-- shipyard-policy retired sparkle-updater:28 -->
   - **Adding a new non-numeric upstream shape:** put the transform in the shared derivation (both files,
     identically) — never in a product's build, or the appcast and the updater's `CFBundleVersion` drift.
     Fold in a separator ONLY if it is monotonic (a higher suffix = *newer*, like `pN`). A **non-monotonic**
@@ -2966,20 +2949,11 @@ left of `||`, so `set -e` inside it is silently ignored, not enforced.
 `/System/Library/Extensions/AppleKextExcludeList.kext/Contents/Info.plist` (Wowfunhappy's mechanism,
 proven in Recaulk). kextd reads that list once, so it is restarted after the list changes.
 
-The doctrine: **add exactly the declared bundle ids and nothing else, each at the installed kext's
-own `CFBundleVersion`; remove them at uninstall; never touch any other key of Apple's file.** The
-facility does all three; no product edits the file itself.
+<!-- shipyard-policy retired kexts-that-load-at-boot:3 -->
 
-`stage_product.sh --boot-kext <bundle id>` (repeatable) names a kext staged anywhere under the stage;
-staging refuses an id no staged kext carries, an id two kexts carry, and a kext whose `Info.plist`
-is not XML or whose first `CFBundleVersion` is not its top-level one. Then:
+<!-- shipyard-policy retired kexts-that-load-at-boot:4 -->
 
-- the product's tree gets `libexec/mavergreen/kext-sig-exception` (shipyard's
-  `scripts/kext_sig_exception.sh`, `add PLIST ID VERSION` / `remove PLIST ID`, which changes only that
-  `<key>`/`<string>` pair and refuses a binary plist or one with no list) and a generated
-  `libexec/mavergreen/pre-uninstall` that removes each id from the target volume's list, so
-  uninstall needs no shipyard. A `pre-uninstall` the product staged itself is kept as
-  `pre-uninstall.product` and runs first; its failure stops the uninstall, as before.
+<!-- shipyard-policy retired kexts-that-load-at-boot:5 -->
 - the generated postinstall, right after `mavergreen link` and before the updater's agent and the
   `--postinstall-hook`, lists each id at the installed kext's `CFBundleVersion` in the target
   volume's list and, on the boot volume only, runs `launchctl stop com.apple.kextd` (launchd starts
@@ -2987,11 +2961,7 @@ is not XML or whose first `CFBundleVersion` is not its top-level one. Then:
   failure is reported, naming `kext-dev-mode=1` as the fallback, and never fails the install; a
   volume with no exclude list (not 10.9) is skipped quietly.
 
-Conformance enforces it from the pkg: a kext directly in `Library/Extensions` that loads other than
-as a dependency (a library kext declares `OSBundleCompatibleVersion` and no `IOKitPersonalities`)
-is listed through `--boot-kext` or declared `- kext-sig-exception:<id>: <reason>`; an id listed for a
-kext the pkg does not ship fails; and a pre- or postinstall that names `AppleKextExcludeList` or
-`OSKextSigExceptionList` outside the generated block fails, with no deviation.
+<!-- shipyard-policy retired kexts-that-load-at-boot:7 -->
 
 Revisit if an Apple update on 10.9 replaces or reshapes the exclude list (the tool then refuses and
 installs fall back to `kext-dev-mode=1`), or a product needs a broader change to that file than its
