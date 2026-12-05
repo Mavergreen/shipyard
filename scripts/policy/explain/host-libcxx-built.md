@@ -1,8 +1,15 @@
 # host-libcxx-built
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by `scripts/fetch_host_libcxx.sh` for x86_64 Linux.
 
-Existing or intended home: `MavericksToolchain.cmake`. Tier: operation.
+The operation checks both selected compiler banners against the pinned LLVM
+source version before returning a prefix. It verifies the downloaded source
+archive's SHA-256 before building static PIC libc++ and libc++abi and only
+publishes a complete prefix. Cache reuse requires the same source identity.
+
+The native fixture checks mismatched identities and cache locking. The Linux
+fixture builds both libraries with the actual pinned clang22 and links them
+into an ELF shared object.
 
 ## Source context
 
@@ -21,4 +28,4 @@ Binding: Finding: host-libcxx-built: build static host libc++/libc++abi from mat
 > <sha256 of llvm-project-<version>.src.tar.xz>`; it refuses a clang22 of another LLVM version), cached. It
 > exits when clang22's Linux archive ships a libc++ for Linux targets.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Review the operation when the compiler release supplies matching host libraries.
