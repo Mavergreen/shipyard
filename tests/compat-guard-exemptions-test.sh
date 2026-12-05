@@ -111,6 +111,24 @@ for declaration in '- sdk-pin:*/bin/tool with spaces: bad scope' \
   grep -q 'sdk-pin' "$w/scope-error"
 done
 
+# spec: scripts/policy/explain/compat-exception-scoped.md -- an incomplete runtime exception stops both consumers before any exemption.
+label="a runtime declaration with no retirement condition fails both compatibility consumers"
+ingredients '- cxxabi:usr/local/mavergreen/example/lib/libc++abi.1.dylib: bundled vendor runtime'
+fails "$w/build/bin/good"
+says 'retirement condition'
+if sh "$here/../scripts/artifact-facts.sh" "$w/scope-dist" 1.0-mavericks.1 "$w/repo" > "$w/scope-facts" 2> "$w/scope-error";then
+  echo 'FAIL: package facts accepted an incomplete cxxabi declaration'
+  exit 1
+fi
+grep -q '^abort cannot read conformance deviations' "$w/scope-facts"
+grep -q 'retirement condition' "$w/scope-error"
+ingredients '- cxxabi:lib/libc++abi.1.dylib: family runtime. Exit when Shipyard recognizes its verified identity.'
+sh "$here/../scripts/artifact-facts.sh" "$w/scope-dist" 1.0-mavericks.1 "$w/repo" > "$w/scope-facts"
+sh "$here/../scripts/check-artifact-conformance.sh" --identity-observations "$w/scope-report" < "$w/scope-facts" > "$w/scope-output"
+awk -F '\t' '$1=="result" && $2=="compat-exception-scoped" && $3=="pass" {found++} END{exit found!=1}' "$w/scope-report"
+
+
+
 label="an excuse covers only the sdk rule: an arch outside MAVERICKS_ALLOW_ARCHS still fails"
 ingredients '- sdk-pin:*/bin/armtool: prebuilt upstream'
 fails "$w/build/bin/armtool"; says "arches 'arm64' != 'x86_64'"

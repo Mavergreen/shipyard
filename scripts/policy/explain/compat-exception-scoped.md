@@ -1,8 +1,14 @@
 # compat-exception-scoped
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through the shared declaration parser, build guard,
+and final artifact conformance. Scoped SDK declarations select paths and
+excuse the SDK and deployment metadata checks. Scoped C++ runtime
+declarations also supply a reason and retirement condition. The parser
+recognizes the existing `Exit when` and `Retire with` prose alongside
+the documented `exit:` form.
 
-Existing or intended home: `scripts/sdk-pins.sh`. Tier: artifact.
+Implementation: `scripts/deviations.sh`, `scripts/assert_binary_compatible.sh`,
+and `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 
