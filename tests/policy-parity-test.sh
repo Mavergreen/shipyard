@@ -32,6 +32,7 @@ clean	build-outside-source	not-applicable
 clean	cannot-verify-blocked	pass
 clean	cmake-https-offline	not-applicable
 clean	compiler-deviation	not-applicable
+clean	consumer-no-prefix-override	not-applicable
 clean	consumer-preset-inheritance	not-applicable
 clean	conventions-wired	not-applicable
 clean	deviation-reason	not-applicable
@@ -83,6 +84,7 @@ tracked-version	build-outside-source	not-applicable
 tracked-version	cannot-verify-blocked	pass
 tracked-version	cmake-https-offline	not-applicable
 tracked-version	compiler-deviation	not-applicable
+tracked-version	consumer-no-prefix-override	not-applicable
 tracked-version	consumer-preset-inheritance	not-applicable
 tracked-version	conventions-wired	not-applicable
 tracked-version	deviation-reason	not-applicable
@@ -134,6 +136,7 @@ tracked-work	build-outside-source	not-applicable
 tracked-work	cannot-verify-blocked	pass
 tracked-work	cmake-https-offline	not-applicable
 tracked-work	compiler-deviation	not-applicable
+tracked-work	consumer-no-prefix-override	not-applicable
 tracked-work	consumer-preset-inheritance	not-applicable
 tracked-work	conventions-wired	not-applicable
 tracked-work	deviation-reason	not-applicable
