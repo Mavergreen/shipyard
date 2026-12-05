@@ -73,7 +73,14 @@ git -C "$r" rm -qf .github/actions/package/action.yml
 printf '          echo done\n' > "$w/tail"
 sed '$d' "$r/.github/workflows/ci.yml" > "$w/workflow"
 cat "$w/workflow" "$w/tail" > "$r/.github/workflows/ci.yml"
-printf '#!/bin/sh\n# platform: host-agnostic\npkgbuild --version\n' > "$r/build/package-pkg.sh"
+cat > "$r/build/package-pkg.sh" <<'SHELL'
+#!/bin/sh
+# platform: host-agnostic
+if [ "$(uname -s)" = Darwin ];then
+  # platform: guarded macOS-only call -- uname limits this legacy packager fixture to Darwin.
+  pkgbuild --version
+fi
+SHELL
 run 1 fail build/package-pkg.sh
 git -C "$r" remote add origin https://github.com/Mavergreen/openssh.git
 run 0 exempt-with-record build/package-pkg.sh
