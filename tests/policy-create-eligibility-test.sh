@@ -4,6 +4,12 @@
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 policy=$here/scripts/policy
+# spec: scripts/policy/registry.tsv -- the public list identifies what the supplied-decision check proves.
+sh "$here/scripts/policy-check.sh" --list | awk -F '\t' '
+ $1=="repo-create-approved" && $2=="implemented" &&
+ $3=="matched-setup-source-proposal-and-supplied-maintainer-identity" {found++}
+ END{exit found!=1}
+'
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-create-eligibility.XXXXXX");trap 'rm -rf "$w"' EXIT
 root=$w/source
 mkdir -p "$root/scripts/policy/rules" "$w/bin"

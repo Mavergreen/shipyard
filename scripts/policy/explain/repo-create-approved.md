@@ -1,14 +1,27 @@
 # repo-create-approved
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for matching a supplied named creation decision to
+the exact committed setup source and proposal.
 
 `setup-family-repo.sh create-review NAME DESCRIPTION KIND SUBJECT...` produces
 a read-only proposal with the exact name, description, topics, initial
 settings and proposal SHA-256. The optional `create-reviewed SHA256 NAME
 DESCRIPTION KIND SUBJECT...` entry point checks that the supplied arguments
 and setup code still match the reviewed proposal before any provider call.
-The digest identifies the proposal. Maintainer approval is a separate
-requirement.
+To validate a supplied decision locally, run
+`sh scripts/policy/remote.sh create-eligibility --source-root DIR --source-revision SHA --maintainer LOGIN --maintainer-id ID -- NAME DESCRIPTION KIND SUBJECT...`.
+The input starts with a tab-separated `schema` row naming
+`shipyard-create-approval/v1`. Supply one `identity` row each for
+`repository`, `source-revision`, `proposal-sha256`, `maintainer-login`,
+`maintainer-id`, and `decision` with value
+`approve-repository-creation`. Close the file with an `end` row
+counting the six identity rows. The reporter checks the selected
+expected values and compares the trusted setup and topic policy files
+with the committed source.
+
+The resulting receipt labels the decision as supplied and carries
+execution authority `none`. Authentic approval by the maintainer and
+any GitHub creation remain subject to separate authorization.
 
 Existing or intended home: `fleet:configure`. Tier: remote.
 
