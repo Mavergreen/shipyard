@@ -1,8 +1,18 @@
 # compiler-deviation
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. Tier: checkout.
 
-Existing or intended home: `MavericksToolchain.cmake`. Tier: operation.
+The native policy reader checks tracked authored shell, workflow and CMake
+command sources for explicit selection of system Clang. This includes direct
+`/usr/bin/clang` and `clang++` invocations, literal compiler assignments and
+CMake definitions, `xcrun` lookups or invocations, and
+`include(RequireAppleClang)`. A match requires exactly one
+`apple-clang:<path>` deviation in the frozen `INGREDIENTS.md` with a reason
+and an exit clause. A source comment tagged `# spec:` or `# platform:` must
+cite that same scoped deviation. The canonical Shipyard `Mavericks.cmake`
+module may expose the legacy opt-in; callers still need their own deviation.
+This check measures explicit source selection. Host compiler discovery and
+dynamically constructed command arguments have separate evidence requirements.
 
 ## Source context
 

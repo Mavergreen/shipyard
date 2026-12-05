@@ -8,7 +8,7 @@ function push(v) { st[++depth] = v }
 # spec: tests/policy-launcher-only-test.sh -- case labels are patterns; commands in their bodies and selector substitutions still count.
 function scans_cases() {
   return check=="launcher-only" || check=="history-version-use" ||
-         check=="installer-hook" || check=="native-python"
+         check=="installer-hook" || check=="native-python" || check=="compiler-deviation"
 }
 function case_at(phase) {
   return scans_cases() && cases>0 && case_depth[cases]==depth && case_phase[cases]==phase
@@ -71,11 +71,29 @@ function installer_set_option(word) {
   else if (word~/^-[A-Za-z]*e[A-Za-z]*$/)report("errexit")
   else if (word=="--" || word!~/^[-+][A-Za-z]+$/)installer_set=0
 }
-function word_done(   base,quoted) {
+function word_done(   base,quoted,definition) {
   if (!inword) return
   inword = 0;quoted=word_quoted;word_quoted=0
   if (case_word(quoted)) return
   if (installer_set) {installer_set_option(w);return}
+  if (compiler_xcrun) {
+    if (compiler_xcrun_option) compiler_xcrun_option=0
+    else if (w~/^(--?sdk|--?toolchain)$/)compiler_xcrun_option=1
+    else if (w!~/^-/) {
+      if (w~/^clang([+][+])?$/)report("xcrun " w)
+      compiler_xcrun=0
+    }
+    return
+  }
+  if (compiler_configure) {
+    definition=w
+    if (compiler_define || sub(/^-D/,"",definition)) {
+      if (definition~/^CMAKE_(C|CXX|OBJC|OBJCXX)_COMPILER(:[A-Za-z]+)?=\/usr\/bin\/clang([+][+])?$/)
+        report("/usr/bin/clang")
+    }
+    compiler_define=(w=="-D")
+    return
+  }
   if (cmake_call) {
     if (cmake_operand) {cmake_output=w;cmake_operand=0}
     else if (w~/^(-E|-P|--build|--install|--workflow|--open|--version|--help|--list-presets)(=|$)/) {
@@ -94,6 +112,8 @@ function word_done(   base,quoted) {
   if (!cmdpos) return
   if (skiparg) { skiparg = 0; return }
   if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
+    if (check=="compiler-deviation" && w~/^(CC|CXX|OBJC|OBJCXX|CC_host|CXX_host)=\/usr\/bin\/clang([+][+])?$/)
+      report("/usr/bin/clang")
     if(check=="history-version-use" && w~/^(MAVERICKS_ROOT|SHIPYARD_VERSION_SOURCE_ROOT)=/)history_env_override=1
     return
   }
@@ -111,6 +131,7 @@ function word_done(   base,quoted) {
       if(history_script(w)){start_history();return}
     } else if (wrapper_path(w))report("build/version.sh")
   }
+  if (check=="compiler-deviation" && w~/(^|\/)xcrun$/) {compiler_xcrun=1;cmdpos=0;return}
   if (check=="launcher-only" && w~/(^|\/)xcrun$/) { flags=1;cmdword=w;return }
   if (flags && cmdword=="xcrun" && w~/^(--find|-f)$/) { cmdpos=0;flags=0;return }
   if (flags && cmdword=="xcrun" && w~/^(--sdk|--toolchain|-sdk|-toolchain)$/) { skiparg=1;return }
@@ -124,6 +145,9 @@ function word_done(   base,quoted) {
     if (!fndef && w=="set")installer_set=1
   } else if (check == "cmake-build-output") {
     if (!fndef && base~/^(cmake|shipyard-cmake)$/) cmake_call=1
+  } else if (check == "compiler-deviation") {
+    if (!fndef && w~/^\/usr\/bin\/clang([+][+])?$/)report(w)
+    if (!fndef && base~/^(cmake|shipyard-cmake)$/)compiler_configure=1
   } else if (check == "native-python") {
     if (!fndef && base~/^python3([.][0-9]+)?$/) report(base)
   } else if (check == "launcher-only") {
@@ -142,6 +166,7 @@ function atcmd() {
   finish_history()
   cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0
   installer_set = installer_option = 0
+  compiler_xcrun = compiler_xcrun_option = compiler_configure = compiler_define = 0
 }
 BEGIN {
   n = split("otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil PlistBuddy", b, " ")
@@ -178,8 +203,8 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       else if (inword) w = w c
       i++; continue
     }
-    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
-    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
     if (c == " " || c == "\t") { word_done(); i++; continue }
     if (c == "#" && !inword) break
     if (c == "$" && substr(s, i + 1, 1) == "(") {
