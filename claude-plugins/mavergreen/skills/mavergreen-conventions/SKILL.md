@@ -2933,11 +2933,11 @@ Porthole, and Porthole for nothing, and the three drifted. Each `--requires <sho
 different, registered product (`scripts/product-names`); an unregistered or self-naming
 `--requires` fails staging (exit 2). A minimum (`--requires container-tools>=20261019.1`) is
 compared by `scripts/lib/vercmp.sh`, the family's one comparator, which the preinstall carries
-inline; a minimum it cannot order (empty, `1.0-rc1`, `abc`) fails staging (exit 2). It does no
-old-layout detection, and is stage_product-only: it never reaches `render-manifest.sh` or the
-manifest. `--requires-on-host ARCH:SHORT[>=VERSION]` is the same requirement for one host arch, and
-`--slim-host GLOB` names the host payload slim may thin; both are in "The toolchain: one product,
-default target 10.9 x86_64".
+inline; a minimum it cannot order (empty, `1.0-rc1`, `abc`) fails staging (exit 2). The checks do
+not inspect old installation layouts. Staging also records the declared entries under `requires`
+and `requires-on-host` in the product manifest. `--requires-on-host ARCH:SHORT[>=VERSION]`
+scopes the requirement to one host architecture. See "The toolchain: one product, default target
+10.9 x86_64" for host requirements and `--slim-host`.
 
 Require what you use, at the version that has it. The 10.9 SDK is installed once, by
 `sudo longboat sdk install 10.9`, as the product `sdk10-9`, and each toolchain's `SDKs` links to
