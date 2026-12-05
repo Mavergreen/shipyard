@@ -8,6 +8,7 @@
 #          Anything else differing means these are not two slices of one build. --require-archs takes
 #          a space-separated architecture list every regular Mach-O file in the output must carry; a
 #          file lacking one is refused and OUT is removed.
+#          Every created Mach-O is read back to check that it preserved its original slices exactly.
 # platform: a slice's minimum OS is per-arch -- arm64 has no 10.9 -- so the two slices are two
 #           builds, and this is where they become one.
 set -eu
@@ -40,6 +41,61 @@ has_arch() {
   case " $archs " in *" $2 "*) return 0;; esac; return 1
 }
 
+# spec: tests/policy-lipo-slice-verification-test.sh -- require the exact input arch union and compare its preserved slice bytes.
+slice_info() {
+  info=$("$LIPO" -info "$1") || return 1
+  case "$info" in
+    'Non-fat file: '*': '*)printf 'thin\n';;
+    'Architectures in the fat file: '*': '*)printf 'fat\n';;
+    *)return 1;;
+  esac
+  printf '%s\n' "${info##*: }" | LC_ALL=C awk '
+    NF==0 {bad=1}
+    {for(i=1;i<=NF;i++) {
+      if($i!~/^[A-Za-z0-9_]+$/ || seen[$i]++)bad=1
+      print $i
+    }}
+    END {exit bad ? 1 : 0}
+  '
+}
+verify_created_slices() (
+  slice_a=$1;slice_b=$2;slice_out=$3;subject=$4
+  if [ ! -f "$slice_out" ] || [ -L "$slice_out" ] ||
+     ! slice_info "$slice_a" > "$work/arches-a" ||
+     ! slice_info "$slice_b" > "$work/arches-b" ||
+     ! slice_info "$slice_out" > "$work/arches-out";then
+    printf 'lipo-merge-tree: cannot read the architectures for %s\n' "$subject" >&2
+    exit 1
+  fi
+  awk 'FNR>1' "$work/arches-a" "$work/arches-b" > "$work/input-arches"
+  awk 'FNR>1' "$work/arches-out" > "$work/output-arches"
+  LC_ALL=C sort "$work/input-arches" > "$work/expected-arches"
+  LC_ALL=C sort "$work/output-arches" > "$work/actual-arches"
+  if ! cmp -s "$work/expected-arches" "$work/actual-arches";then
+    printf 'lipo-merge-tree: %s output architectures differ from its inputs\n' "$subject" >&2
+    exit 1
+  fi
+  for side in a b;do
+    case "$side" in a)input=$slice_a;;b)input=$slice_b;;esac
+    {
+      IFS= read -r shape || exit 1
+      while IFS= read -r arch;do
+        expected=$input
+        rm -f "$work/input-slice" "$work/merged-slice"
+        if [ "$shape" = fat ];then
+          "$LIPO" -thin "$arch" "$input" -output "$work/input-slice" || exit 1
+          expected=$work/input-slice
+        fi
+        "$LIPO" -thin "$arch" "$slice_out" -output "$work/merged-slice" || exit 1
+        if ! cmp -s "$expected" "$work/merged-slice";then
+          printf 'lipo-merge-tree: %s %s slice differs from its input\n' "$subject" "$arch" >&2
+          exit 1
+        fi
+      done
+    } < "$work/arches-$side"
+  done
+)
+
 ( cd "$A" && find . \( -type f -o -type l \) | sort ) > "$work/lmt-a" || exit 1
 ( cd "$B" && find . \( -type f -o -type l \) | sort ) > "$work/lmt-b" || exit 1
 if ! cmp -s "$work/lmt-a" "$work/lmt-b"; then
@@ -66,6 +122,7 @@ while IFS= read -r rel; do
   cmp -s "$fa" "$fb" && continue
   if is_macho "$fa" && is_macho "$fb"; then
     rm -f "$fo"; "$LIPO" -create "$fa" "$fb" -output "$fo"
+    verify_created_slices "$fa" "$fb" "$fo" "$rel" || exit 1
   elif allowed "$rel"; then
     echo "lipo-merge-tree: $rel differs (declared); keeping the --a copy" >&2
   else
