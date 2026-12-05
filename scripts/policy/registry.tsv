@@ -134,7 +134,7 @@ launcher-discovery	operation	installed-launcher-path	shipyard-install-environmen
 launcher-only	checkout	authored-cmake-invocations	rules/product-commands.sh	path	scoped	launcher-only.md	implemented	check	checkout	native-workflow-and-shell-command-discovery	tests/policy-launcher-only-test.sh
 layout-retirement	artifact	declared	-	typed	scoped	layout-retirement.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 legacy-gate-coverage	checkout	declared	-	typed	scoped	legacy-gate-coverage.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-legacy-grandfather-burndown	checkout	declared	-	typed	scoped	legacy-grandfather-burndown.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+legacy-grandfather-burndown	checkout	authored-grandfather-table	rules/grandfather-burndown.sh	typed	none	legacy-grandfather-burndown.md	implemented	check	checkout	frozen-grandfather-records-and-original-first-parent-retirement	tests/policy-grandfather-burndown-test.sh
 lexer-supported	operation	authored-host-script-commands	host-tools-declarations.sh	shell-command	none	lexer-supported.md	implemented	check-host-tools	conventions-check	shared-shell-command-lexer-and-declared-host	tests/check-host-tools-test.sh
 line	artifact	declared	rules/artifact.sh	typed	scoped	line.md	implemented	check	artifact	source-planned-dist,native-package-reader,product-registry	tests/policy-artifact-line-test.sh
 line-bootstrap-cap	checkout	declared-go-line-with-workflow-bootstrap	rules/line-bootstrap-cap.sh	typed	scoped	line-bootstrap-cap.md	implemented	check	checkout	frozen-root-go-line-renovate-bounds-and-setup-go-compiler	tests/policy-line-bootstrap-cap-test.sh

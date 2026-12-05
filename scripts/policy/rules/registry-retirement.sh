@@ -30,22 +30,10 @@ anchor=1f102bde3b05be8bdac71853776788b67f596337
 GIT_NO_REPLACE_OBJECTS=1;GIT_GRAFT_FILE=/dev/null
 export GIT_NO_REPLACE_OBJECTS GIT_GRAFT_FILE
 git_read() { sh "$SELF/git-read.sh" "$root" "$@"; }
+. "$SELF/first-parent-window.sh"
 if ! awk -F '\t' '$1=="identity" && $2=="mode" && $3=="git" {found=1} END{exit !found}' "$snapshot" ||
    ! head=$(git_read rev-parse --verify 'HEAD^{commit}') ||
-   ! git_read registry-first-parent "$head" > "$w/ancestry" ||
-   ! awk -v head="$head" -v anchor="$anchor" '
-     NR==1 {expected=head}
-     $1!=expected || seen[$1]++ {exit 2}
-     {expected=$2;print $1}
-     $1==anchor {found=1;exit}
-     END{if(!found)exit 2}
-   ' "$w/ancestry" > "$w/chain" ||
-   ! git_read registry-change-commits "$anchor" "$head" > "$w/changed" ||
-   ! awk -v changed="$w/changed" -v anchor="$anchor" '
-     FILENAME==changed {if(pending[$1]++ || NF!=1 || $1==anchor)bad=1;next}
-     $1==anchor || ($1 in pending) {picked[++n]=$1;delete pending[$1]}
-     END {for(commit in pending)bad=1;if(bad)exit 2;for(i=n;i>0;i--)print picked[i]}
-   ' "$w/changed" "$w/chain" > "$w/commits";then
+   ! shipyard_first_parent_window "$root" "$anchor" "$head" registry-change-commits "$w" > "$w/commits";then
  emit blocked 'the original first-parent registry history is unavailable' 'provide a Git checkout with complete first-parent history through adoption';exit 0
 fi
 if ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$names" "$w/checkout-names" ||

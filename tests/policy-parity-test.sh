@@ -58,6 +58,7 @@ clean	derived-upstream	not-applicable
 clean	registry-line-identity	not-applicable
 clean	registry-member	not-applicable
 clean	registry-name-safe	not-applicable
+clean	legacy-grandfather-burndown	not-applicable
 clean	registry-no-new-cross	not-applicable
 clean	registry-unique	not-applicable
 clean	release-concurrency	not-applicable
@@ -122,6 +123,7 @@ tracked-version	derived-upstream	not-applicable
 tracked-version	registry-line-identity	not-applicable
 tracked-version	registry-member	not-applicable
 tracked-version	registry-name-safe	not-applicable
+tracked-version	legacy-grandfather-burndown	not-applicable
 tracked-version	registry-no-new-cross	not-applicable
 tracked-version	registry-unique	not-applicable
 tracked-version	release-concurrency	not-applicable
@@ -186,6 +188,7 @@ tracked-work	derived-upstream	not-applicable
 tracked-work	registry-line-identity	not-applicable
 tracked-work	registry-member	not-applicable
 tracked-work	registry-name-safe	not-applicable
+tracked-work	legacy-grandfather-burndown	not-applicable
 tracked-work	registry-no-new-cross	not-applicable
 tracked-work	registry-unique	not-applicable
 tracked-work	release-concurrency	not-applicable
