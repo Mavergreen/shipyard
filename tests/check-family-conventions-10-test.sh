@@ -38,6 +38,9 @@ fails "check 41: ed25519's != cross" "$work/rn-ed25519" 'toolchain-names build/b
 fails "check 41: names the new mode values" "$work/rn-ed25519" "mavericks"
 fails "check 41: names the new mode values" "$work/rn-ed25519" "modern"
 
+with spaced 'build/tool mode.sh' 'if [ "$MAVERICKS_MODE" = cross ]; then :; fi'
+fails "check 41: tracked path with spaces" "$work/rn-spaced" 'toolchain-names build/tool mode.sh'
+
 with codex CMakeLists.txt 'if(MAVERICKS_MODE STREQUAL "cross")
 endif()'
 fails "check 41: codex's STREQUAL \"cross\"" "$work/rn-codex" 'toolchain-names CMakeLists.txt'

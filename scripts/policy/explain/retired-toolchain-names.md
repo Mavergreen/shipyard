@@ -1,8 +1,13 @@
 # retired-toolchain-names
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the shared family conventions gate on both hosts.
 
-Existing or intended home: `scripts/shipyard-launcher.sh`. Tier: operation.
+The gate inspects tracked shell, workflow, CMake and preset source outside
+the test directories. It reports removed toolchain names and same-line
+comparisons against old mode values, with the matching replacement. An
+existing grandfathered path or a scoped toolchain-names declaration applies
+only to that path. CMake independently rejects the retired variable during
+configuration, including when a previously configured build caches it.
 
 ## Source context
 
@@ -58,4 +63,4 @@ Binding: Finding:  retired-toolchain-names: check41 rejects specified retired fu
 
 > | **41.** No tracked `*.sh`, `*.yml`, `*.yaml`, `*.cmake`, `CMakeLists.txt`, `*.bats` or `CMakePresets.json` outside `tests/` and `test/` names, outside a whole comment line or a trailing ` #…` remark, `mavericks_require_expected_mode`, `MAVERICKS_EXPECTED_MODE`, the preset `mavericks-native` or `mavericks-cross`, or compares `MAVERICKS_MODE` or `mavericks_mode` (the variable, the function or `mavericks_mode.sh`) with `native` or `cross` on the same line (`= cross`, `!= cross`, `STREQUAL "cross"`, a quoted `"native"`, a `native|cross` case list), unless the path is grandfathered or INGREDIENTS.md declares `- toolchain-names:<path>: <reason, exit>`. Each message names the replacement: delete the call or the variable; `mavericks-x86_64` or `macos-arm64`; the values `mavericks` and `modern`. **Known false negatives:** a mode copied into another variable first, and a `case` whose patterns sit on later lines. Revisit (and retire the check) when no family repo has needed it for one release cycle after the unified-toolchains wave | The unified toolchains (2026-11-25) removed these names, and `@v1` carries the removal to every consumer at once. A removed preset or function fails loudly, but a comparison against an old mode value is simply false everywhere, so a repo builds the wrong way and can ship it. This turns that silent break into a named one, with the fix. It refuses; it is not a shim |
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/check-family-conventions-10-test.sh` for native gate fixtures.
