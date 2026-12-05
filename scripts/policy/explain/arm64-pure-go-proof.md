@@ -1,8 +1,16 @@
 # arm64-pure-go-proof
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by artifact conformance and the family workflow gate.
 
-Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
+A declared package slice requires exactly one complete matching measurement.
+Conformance verifies Go build settings, linker provenance, the allowed
+system libraries, the applicable macOS floor, the x86_64 companion slice,
+and every ad-hoc signature page. An unreadable, missing or contradictory
+measurement fails the exemption. Other package slices follow their
+applicable arm64 declarations.
+
+The native workflow reader enforces the smoke job boundary for pure-Go
+and ordinary arm64 declarations. The static proof has no launch evidence.
 
 ## Source context
 
@@ -69,4 +77,4 @@ Binding: Finding:  arm64-proof/arm64-pure-go-proof: check37 ordinary scoped arm6
 
 > | **37.** `release.yml` has a job named `modern-smoke`, whose `runs-on` names a `macos-*` runner and which the publish job (the one calling `publish-release.yml`, else `publish`) lists in `needs:`, exactly when INGREDIENTS.md declares an `- arm64:<glob>: <reason>` deviation; a declaration with no such job and a job with no declaration fail with different messages. An `- arm64-pure-go:<glob>: <reason>` declaration needs no job, and a job beside only such declarations fails with a third; conformance proves each slice one covers instead ("Pure-Go arm64 slices are proven on Linux"). At package time, `check-artifact-conformance.sh` fails every pkg Mach-O with an `arm64` or `arm64e` slice whose install path no `arm64:<glob>` or `arm64-pure-go:<glob>` matches, except inside a Sparkle updater bundle (the registry's derived updater app, where the product has one). A bare `- arm64: <reason>` or `- arm64-pure-go: <reason>`, or a glob of only `*`, `?` and `/`, is refused by `deviations.sh`. A repo grandfathered as `modern-smoke` skips the job check, and conformance reports its undeclared slices as `::warning::` instead | An arm64 slice is a deviation ("x86_64 by default; arm64 only with a reason", above), and one shipped untested runs first on a developer's Apple Silicon Mac. The job is that slice's on-target acceptance, as check 29's is the x86_64 slice's on 10.9. The modern-smoke job also needs its own `macos-runner` declaration (check 36), a Linux job in its `needs:` (check 38) and the publish job's `if:` (check 39) |
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-arm64-pure-go-proof-test.sh` and `tests/macho-pure-go-test.sh`.
