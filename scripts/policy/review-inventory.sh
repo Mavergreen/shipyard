@@ -12,16 +12,7 @@ done
 [ -r "$LEDGER" ] && [ -r "$REVIEWS" ] && [ -r "$SOURCE" ] && [ -d "$EVIDENCE_ROOT" ] || exit 2
 sh "$SELF/registry.sh" validate --registry "$REGISTRY" --ledger "$LEDGER" --source "$SOURCE" > /dev/null || exit 2
 w="$(mktemp -d "${TMPDIR:-/tmp}/inventory-review.XXXXXX")"; trap 'rm -rf "$w"' EXIT
-tab="$(printf '\t')"
-: > "$w/mappings"
-while IFS= read -r row; do
-  case "$row" in ''|\#*) continue ;; esac
-  key=${row%%"$tab"*}; rest=${row#*"$tab"}; source_digest=${rest%%"$tab"*}
-  printf '%s\n' "$row" > "$w/row"
-  shasum -a 256 "$w/row" > "$w/hash" || exit 2
-  read -r mapping_digest remainder < "$w/hash"
-  printf '%s\t%s\t%s\n' "$key" "$source_digest" "$mapping_digest" >> "$w/mappings"
-done < "$LEDGER"
+sh "$SELF/inventory-digests.sh" ledger "$LEDGER" > "$w/mappings" || exit 2
 awk -F '\t' '
   /^[[:space:]]*#/ || NF==0 {next}
   FILENAME==ARGV[1] {

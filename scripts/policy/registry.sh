@@ -87,17 +87,7 @@ if [ "$mode" = list ]; then awk -F '\t' '{print $1 "\t" $8}' "$w/rows"; exit 0; 
 if [ -n "$ledger$source" ]; then
   [ -r "$ledger" ] && [ -r "$source" ] || { echo 'policy-registry: ledger and source must both be readable' >&2; exit 2; }
   awk -f "$SELF/source-units.awk" "$source" > "$w/units" || exit 2
-  awk -F '\t' '$6=="prose-retired" {print $1}' "$ledger" > "$w/retired-keys"
-  : > "$w/digests"
-  while IFS="$tab" read -r key start end; do
-    sed -n "${start},${end}p" "$source" > "$w/span" || exit 2
-    shasum -a 256 "$w/span" > "$w/sha" || exit 2
-    read -r digest rest < "$w/sha"
-    marker=no
-    if [ "$start" = "$end" ] && [ -s "$w/retired-keys" ] && grep -qxF -e "$key" "$w/retired-keys" &&
-       grep -qxF -e "<!-- shipyard-policy retired $key -->" "$w/span";then marker=yes;fi
-    printf '%s\t%s\t%s\n' "$key" "$digest" "$marker" >> "$w/digests"
-  done < "$w/units"
+  sh "$SELF/inventory-digests.sh" source "$source" "$w/units" > "$w/digests" || exit 2
   awk -F '\t' '
     FILENAME==ARGV[1] { rules[$1]=$8; next }
     FILENAME==ARGV[2] { hashes[$1]=$2; markers[$1]=$3; next }
