@@ -1,6 +1,7 @@
 # platform: host-agnostic
 # spec: tests/policy-target-gap-test.sh -- observe only typed jobs, VM actions, publisher calls and direct needs.
-BEGIN {FS=OFS="\t"}
+# spec: tests/check-family-conventions-5-test.sh -- retain the historical Check 29 job roles in legacy mode.
+BEGIN {FS=OFS="\t";legacy=(rule=="legacy-check-29")}
 $1~/^(scalar|map|list)$/ {kind[$2]=$1;type[$2]=$3;value[$2]=$4}
 function tolerance(node, path) {
  path=node "/continue-on-error"
@@ -29,14 +30,19 @@ $1=="map" && $2~/^\$\/jobs\/[^\/]+$/ {
 }
 $2~/^\$\/jobs\/[^\/]+\/steps\/[0-9]+\/uses$/ {
  if($1!="scalar" || $3!="string")bad=1
- else if(tolower($4)~/^mavergreen\/mavericks-vm@[^@[:space:]]+$/) {
+ else if(tolower($4)~/^mavergreen\/mavericks-vm@[^@[:space:]]+$/ ||
+         (legacy && tolower($4)~/^mavergreen\/mavericks-vm@/)) {
   step=$2;sub(/\/uses$/,"",step);guest[++guests]=step
  }
  next
 }
 $2~/^\$\/jobs\/[^\/]+\/uses$/ && $1=="scalar" && $3=="string" {
- if(tolower($4)~/^(mavergreen\/shipyard\/\.github\/workflows\/publish-release[.]ya?ml@[^@[:space:]]+|[.]\/[.]github\/workflows\/publish-release[.]ya?ml)$/) {
-  split($2,path,"/");print "publisher",path[3];direct_publisher[path[3]]=1
+ split($2,path,"/")
+ if(legacy) {
+  if($4~/^[.]\/[.]github\/workflows\/[A-Za-z0-9_][A-Za-z0-9_.-]*[.]ya?ml$/)print "local",path[3],substr($4,3)
+  if(index($4,"publish-release.yml"))print "publisher",path[3]
+ } else if(tolower($4)~/^(mavergreen\/shipyard\/\.github\/workflows\/publish-release[.]ya?ml@[^@[:space:]]+|[.]\/[.]github\/workflows\/publish-release[.]ya?ml)$/) {
+  print "publisher",path[3];direct_publisher[path[3]]=1
  }
  next
 }

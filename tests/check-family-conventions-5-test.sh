@@ -39,6 +39,15 @@ vm none "$PUB
     needs: [build]"
 vm_fails none "$NOVM"
 
+# spec: scripts/check-family-conventions.sh check 29 -- a missing PyYAML import cannot disable the 10.9 acceptance requirement.
+no_yaml="$work/no-yaml"
+mkdir "$no_yaml"
+printf 'raise ImportError("No module named yaml")\n' > "$no_yaml/yaml.py"
+if out="$(cd "$work/vm-none" && PYTHONPATH="$no_yaml" sh "$S" 2>&1)";then
+  echo "FAIL: check 29 should reject a missing VM without PyYAML";exit 1
+fi
+printf '%s\n' "$out" | grep -Fq "$NOVM" || { echo "FAIL: check 29 should report a missing VM without PyYAML: $out";exit 1; }
+
 vm unneeded "$VMJOB
 $PUB
     needs: [build]"
@@ -127,6 +136,19 @@ $PUB
     needs: [build, on-mavericks]"
 callee local "$CALLEE"
 vm_passes local
+
+# spec: scripts/check-family-conventions.sh check 29 -- the legacy VM search stops after the caller's direct local reusable workflow.
+vm nested "$CALLER
+$PUB
+    needs: [build, on-mavericks]"
+callee nested 'name: on-mavericks
+on: workflow_call
+jobs:
+  e2e:
+    uses: ./.github/workflows/nested-vm.yml'
+printf '%s\n' "$CALLEE" > "$work/vm-nested/.github/workflows/nested-vm.yml"
+(cd "$work/vm-nested" && git add -A) >/dev/null 2>&1 || exit 1
+vm_fails nested "$NOVM"
 
 vm localunneeded "$CALLER
 $PUB
