@@ -70,4 +70,9 @@ sed 's/^identity	commit	.*/identity	commit	0000000000000000000000000000000000000
 mv "$w/stale" "$w/modern.tsv"
 run 2
 [ ! -s "$w/out" ]
+rc=0
+sh "$repo/scripts/policy/host-parity-report.sh" --profile enforcement \
+  --linux "$w/linux.tsv" --mavericks "$w/mavericks.tsv" > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/out" ] && grep -Fq 'missing modern-mac report' "$w/err" ||
+  { cat "$w/out" "$w/err"; echo 'FAIL: two measured hosts must never certify three-host parity'; exit 1; }
 printf 'PASS: policy-host-parity-report\n'
