@@ -1,11 +1,14 @@
 # transition-plan-current
 
-State: implemented for source-declared temporary compatibility decisions.
+State: implemented for declared, source-bound temporary decisions.
 The checkout gate compares the exit plan's accepted digest with both the
-reviewed decision and the current tracked source. A changed patch requires
-review before its earlier plan can be accepted again.
+reviewed decision and the current tracked source. A changed implementation
+requires review before its earlier plan can be accepted again. When the
+tracked regular file named as an implementation transition's trigger is
+present, the gate fails with the exact task name. A reviewer verifies the
+new implementation and resolves the temporary decision.
 
-Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
+Implementation is in `scripts/policy/rules/transitions.sh`. Tier is checkout.
 
 ## Source context
 

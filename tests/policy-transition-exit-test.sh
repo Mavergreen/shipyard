@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: scripts/policy/rules/transitions.sh -- temporary compatibility decisions have queueable exits bound to current source.
+# spec: scripts/policy/rules/transitions.sh -- reviewed temporary decisions have exit plans bound to current source.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/policy_fixture.sh"
@@ -58,4 +58,40 @@ snapshot
 verdict transition-exit-task fail
 printf 'changed plan after capture\n' >> "$root/transition-exits.tsv"
 verdict transition-exit-task blocked
+# spec: scripts/policy/rules/transitions.sh -- an accepted implementation transition needs its own exit in the reviewed plan.
+rm "$root/compatibility-decisions.tsv" "$root/transition-exits.tsv"
+mkdir "$root/src"
+printf 'delegates to the current implementation\n' > "$root/src/delegate.sh"
+digest=$(shasum -a 256 < "$root/src/delegate.sh" | awk '{print $1}')
+printf 'adopt-direct\tsrc/delegate.sh\t%s\n' "$digest" > "$root/transition-decisions.tsv"
+snapshot
+verdict transition-exit-task fail
+printf 'adopt-direct\tsrc/delegate.sh\t%s\ttracked-path\tsrc/shared.sh\tadopt-shared-implementation\n' \
+  "$digest" > "$root/transition-exits.tsv"
+snapshot
+verdict transition-exit-task pass
+verdict transition-plan-current pass
+printf 'shared implementation exists locally but is still untracked\n' > "$root/src/shared.sh"
+verdict transition-plan-current pass
+snapshot
+verdict transition-plan-current fail
+grep -F 'transition trigger is present in tracked source' "$w/result"
+rc=0
+sh "$here/scripts/policy-check.sh" --root "$root" --format records > "$w/checkout" || rc=$?
+[ "$rc" -ne 0 ]
+sh "$here/scripts/policy/format.sh" validate "$w/checkout"
+awk -F '\t' '
+  $1=="result" && $2=="transition-plan-current" && $3=="fail" && $5 ~ /transition trigger is present/ {found++}
+  END {exit found!=1}
+' "$w/checkout"
+rm "$root/src/shared.sh"
+printf 'delegate changed after review\n' >> "$root/src/delegate.sh"
+snapshot
+verdict transition-plan-current fail
+sed 's|src/shared.sh|../shared.sh|' "$root/transition-exits.tsv" > "$w/bad"
+cp "$w/bad" "$root/transition-exits.tsv"
+snapshot
+verdict transition-exit-task fail
+printf 'changed decision after capture\n' >> "$root/transition-decisions.tsv"
+verdict transition-plan-current blocked
 printf 'PASS: policy-transition-exit\n'

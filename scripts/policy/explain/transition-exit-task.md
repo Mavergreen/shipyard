@@ -1,12 +1,22 @@
 # transition-exit-task
 
-State: implemented for source-declared temporary compatibility decisions.
+State: implemented for declared, source-bound temporary decisions.
 The checkout gate requires a unique plan row in `transition-exits.tsv` for
-each temporary decision. It validates the scope, trigger type and operand,
-and named exit operation. Published-release receipts and completion remain
-separate evidence.
+each temporary decision. Compatibility patches use the existing
+`compatibility-decisions.tsv` records and published-release or
+upstream-commit triggers.
 
-Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
+An implementation transition can be recorded in `transition-decisions.tsv`.
+Each tab-separated row names its task ID, the tracked temporary
+implementation path reviewed, and the SHA-256 of those source bytes.
+The accompanying `transition-exits.tsv` row repeats the task ID, path and
+digest, then names `tracked-path`, the expected regular file that will
+contain the shared implementation, and `adopt-shared-implementation`.
+
+The gate checks the decision and plan records together. Whether to
+accept the temporary implementation remains a reviewer decision.
+
+Implementation is in `scripts/policy/rules/transitions.sh`. Tier is checkout.
 
 ## Source context
 
