@@ -193,6 +193,34 @@ git -C "$port" init -q
 git -C "$port" remote add origin https://github.com/Mavergreen/golang-port.git
 git -C "$port" add .
 git -C "$port" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm scaffold
+# spec: scripts/policy/explain/version-derived.md -- one generated and preflight-validated tag routes through the archive, release notes and publisher.
+sh "$here/scripts/policy/workflow/linux-gates.sh" --contract version-linux-gate --root "$port" --out "$w/port-version-gate" ||
+ { echo 'FAIL: generated port version route does not pass the native Linux gate';cat "$w/port-version-gate";exit 1; }
+awk -F '\t' '
+ $1=="result" && $2=="version-linux-gate" && $3=="pass" && $4~/release.yml:version-check$/ {producer++}
+ $1=="result" && $2=="version-linux-gate" && $3=="pass" && $4~/release.yml:publish$/ {publisher++}
+ END{exit !(producer==1 && publisher==1)}' "$w/port-version-gate"
+awk -F '\t' '
+ $1=="scalar" && $2~/^[$]\/jobs\/build\/steps\/[0-9]+\/env\/VERSION$/ {
+  if($4!="${{ needs.version-check.outputs.tag }}")bad=1
+  routes++
+ }
+ $1=="scalar" && $2=="$/jobs/publish/with/release-mode" && $4=="${{ needs.version-check.outputs.mode }}" {mode++}
+ END{exit bad || routes!=2 || mode!=1}' "$w/port-workflow"
+awk -F '\t' '$1=="scalar" && $2=="$/jobs/version-check/steps/2/run" {print $4}' "$w/port-workflow" > "$w/port-version-encoded"
+sh "$here/scripts/policy/format.sh" decode < "$w/port-version-encoded" > "$w/port-version-step"
+port_head=$(git -C "$port" rev-parse HEAD)
+for event in pull_request push workflow_dispatch; do
+ case "$event" in pull_request)ref=refs/pull/7/merge;;push)ref=refs/heads/main;;workflow_dispatch)ref=refs/heads/topic;;esac
+ : > "$w/port-version-output"
+ (
+  cd "$port"
+  GITHUB_EVENT_NAME=$event GITHUB_REF=$ref GITHUB_SHA=$port_head GITHUB_OUTPUT="$w/port-version-output" \
+   LOCAL_RELEASE= SHIPYARD_SCRIPTS="$here/scripts" sh "$w/port-version-step"
+ ) > "$w/port-version-log" 2> "$w/error" || { cat "$w/error";exit 1; }
+ printf 'tag=v0.0.1\nmode=auto\npublishing=no\n' > "$w/port-version-expected"
+ cmp -s "$w/port-version-output" "$w/port-version-expected" || { cat "$w/port-version-output";exit 1; }
+done
 rc=0;sh "$port/build/source-archive.sh" v0.1.0 "$w/port-dist" > "$w/archive" 2> "$w/error" || rc=$?
 [ "$rc" = 1 ] && [ ! -e "$w/port-dist/golang-port-0.1.0.tar.gz" ] &&
 grep -qF 'complete all four change rationale sections' "$w/error" ||
@@ -218,6 +246,33 @@ Remove this overlay after both upstream lines support the same SDK.
 PORT
 git -C "$port" add PORT.md
 git -C "$port" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm rationale
+# spec: scripts/templates/scaffold-port-release.yml.in -- the deliberate release runs both real consumers with the freshly derived and validated tag.
+mkdir -p "$port/release-notes/v0.1.0/changes" "$w/port-release-payload"
+printf 'minor\n' > "$port/release-notes/v0.1.0/kind"
+printf 'Publish a shared source overlay.\n' > "$port/release-notes/v0.1.0/changes/port"
+git -C "$port" add release-notes
+git -C "$port" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm notes
+port_head=$(git -C "$port" rev-parse HEAD)
+: > "$w/port-version-output"
+(
+ cd "$port"
+ GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main GITHUB_SHA=$port_head GITHUB_OUTPUT="$w/port-version-output" \
+  LOCAL_RELEASE= SHIPYARD_SCRIPTS="$here/scripts" sh "$w/port-version-step"
+) > "$w/port-version-log" 2> "$w/error" || { cat "$w/error";exit 1; }
+printf 'tag=v0.1.0\nmode=auto\npublishing=yes\n' > "$w/port-version-expected"
+cmp -s "$w/port-version-output" "$w/port-version-expected" || { cat "$w/port-version-output";exit 1; }
+port_tag=$(sed -n 's/^tag=//p' "$w/port-version-output")
+for step in 4 5;do
+ awk -F '\t' -v step="$step" '$1=="scalar" && $2=="$/jobs/build/steps/" step "/run" {print $4}' \
+  "$w/port-workflow" > "$w/port-build-encoded"
+ sh "$here/scripts/policy/format.sh" decode < "$w/port-build-encoded" > "$w/port-build-step"
+ (
+  cd "$port"
+  VERSION=$port_tag PRODUCT_NAME='Shared Go Port' RUNNER_TEMP="$w/port-release-payload" SHIPYARD_SCRIPTS="$here/scripts" sh "$w/port-build-step"
+ ) > "$w/port-build-log" 2> "$w/error" || { cat "$w/error";exit 1; }
+done
+[ -s "$w/port-release-payload/dist/golang-port-0.1.0.tar.gz" ]
+grep -qF 'Publish a shared source overlay.' "$w/port-release-payload/dist/RELEASE_NOTES.md"
 printf 'excluded fixture\n' > "$port/untracked.txt"
 sh "$port/build/source-archive.sh" v0.1.0 "$w/port-dist" > "$w/archive"
 archive=$(cat "$w/archive")

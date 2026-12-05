@@ -20,11 +20,12 @@ function version_command(line, args, i,key,arg,n) {
  return key
 }
 function version_recipe(step, jobpath, parts, n,i,line,separator,destination,command,tool,args,
-                        modevar,tagvar,publishvar,product,mode,checked,tagout,pubout) {
+                        modevar,tagvar,publishvar,product,mode,checked,tagout,pubout,modeout,guard) {
  if(!required(step) || value[step "/id"]!~/^[A-Za-z_][A-Za-z0-9_-]*$/ ||
     ((step "/working-directory") in kind && value[step "/working-directory"]!=".") ||
     ((step "/shell") in kind && value[step "/shell"]!~/^(sh|bash)$/) ||
-    ((step "/env/GITHUB_SHA") in kind) || ((step "/env/GITHUB_OUTPUT") in kind))return 0
+    ((step "/env/GITHUB_SHA") in kind) || ((step "/env/GITHUB_OUTPUT") in kind) ||
+    ((step "/env/GITHUB_EVENT_NAME") in kind) || ((step "/env/GITHUB_REF") in kind))return 0
  n=split(value[step "/run"],parts,"\n")
  for(i=1;i<=n;i++) {
   line=parts[i];sub(/^[ \t]+/,"",line);sub(/[ \t]+$/,"",line)
@@ -48,6 +49,13 @@ function version_recipe(step, jobpath, parts, n,i,line,separator,destination,com
    }
    return 0
   }
+  if(tagvar && modevar && !publishvar && line~/^[A-Za-z_][A-Za-z0-9_]*=no$/) {
+   destination=substr(line,1,length(line)-3)
+   if(destination==modevar || destination==tagvar || i==n)return 0
+   guard=parts[++i];sub(/^[ \t]+/,"",guard);sub(/[ \t]+$/,"",guard)
+   if(guard!="if [ \"$GITHUB_EVENT_NAME\" = workflow_dispatch ] && [ \"$GITHUB_REF\" = refs/heads/main ]; then " destination "=yes; fi")return 0
+   publishvar=destination;continue
+  }
   if(!checked && publishvar && version_command(line,args)=="check-release-version.sh" &&
      !args["--shipping"] && args["--product"]==product && args["--mode"]==mode &&
      args["--sha"]=="$GITHUB_SHA" && args["--version"]=="$" tagvar &&
@@ -57,17 +65,20 @@ function version_recipe(step, jobpath, parts, n,i,line,separator,destination,com
   if(!checked)return 0
   if(line=="echo \"tag=$" tagvar "\" >> \"$GITHUB_OUTPUT\"" && !tagout) {tagout=1;continue}
   if(line=="echo \"publishing=$" publishvar "\" >> \"$GITHUB_OUTPUT\"" && !pubout) {pubout=1;continue}
+  if(modevar && mode=="$" modevar && line=="echo \"mode=$" modevar "\" >> \"$GITHUB_OUTPUT\"" && !modeout) {modeout=1;continue}
   return 0
  }
  command="${{steps." value[step "/id"] ".outputs."
  return tagout && pubout && compact(value[jobpath "/outputs/tag"])==command "tag}}" &&
-        compact(value[jobpath "/outputs/publishing"])==command "publishing}}"
+        compact(value[jobpath "/outputs/publishing"])==command "publishing}}" &&
+        ((!modeout && !((jobpath "/outputs/mode") in kind)) ||
+         (modeout && compact(value[jobpath "/outputs/mode"])==command "mode}}"))
 }
 function inspect_version_job(job, path,i,step,command,p,root_ready,verified) {
  if(job!="version-check")return
  path="$/jobs/" job
  if(("$/defaults/run" in kind) || ((path "/defaults/run") in kind))return
- for(p in kind)if(p~/^[$]\/(env|jobs\/version-check\/env)\/(GITHUB_SHA|GITHUB_OUTPUT|SHIPYARD_SCRIPTS|MAVERICKS_ROOT)$/)return
+ for(p in kind)if(p~/^[$]\/(env|jobs\/version-check\/env)\/(GITHUB_SHA|GITHUB_OUTPUT|GITHUB_EVENT_NAME|GITHUB_REF|SHIPYARD_SCRIPTS|MAVERICKS_ROOT)$/)return
  version_installed=0
  for(i=0;((path "/steps/" i) in kind);i++) {
   step=path "/steps/" i;command=value[step "/uses"]
