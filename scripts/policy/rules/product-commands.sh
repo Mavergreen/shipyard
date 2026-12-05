@@ -5,7 +5,7 @@ set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 id=${1:-}
-cmake_only=0
+cmake_only=0; compiler=0
 case "$id" in
  launcher-only)
   all_runners=0;deviation=shipyard-cmake-only
@@ -13,6 +13,9 @@ case "$id" in
  packager-shared)
   all_runners=1;deviation=packager
   repair='use the shared portable packaging seam or declare an exact packager path with its reason and exit';;
+ compiler-deviation)
+  all_runners=0;compiler=1;deviation=apple-clang
+  repair='use pinned clang22 or cite the exact apple-clang declaration with a reason and exit';;
  cmake-https-offline)
   all_runners=0;cmake_only=1
   repair='fetch the pinned source with a shared fetch helper and give CMake a local source path';;
@@ -51,7 +54,8 @@ shell_calls() {
 workflow_calls() {
  sh "$SELF/workflow/model.sh" read "$1" --out "$w/model" &&
  sh "$SELF/structured/bind-source.sh" "$w/model" "$1" yaml || return 2
- awk -v all_runners="$all_runners" -v include_composite="$all_runners" -f "$SELF/workflow/launcher-runs.awk" "$w/model" > "$w/steps" || return 2
+ workflow_runners=$((all_runners || compiler))
+ awk -v all_runners="$workflow_runners" -v include_composite="$workflow_runners" -f "$SELF/workflow/launcher-runs.awk" "$w/model" > "$w/steps" || return 2
  while IFS="$tab" read -r shell encoded;do
   printf '%s' "$encoded" | sh "$SELF/format.sh" decode > "$w/command" || return 2
   shell_calls "$w/command" || return 2
@@ -67,7 +71,7 @@ inspect() {
   shell)shell_calls "$file" && cp "$w/calls" "$w/found";;
   workflow)workflow_calls "$file";;
   cmake)
-   awk -v network="$cmake_only" -f "$SELF/cmake-packager.awk" "$file" > "$w/cmake-tools" || return 2
+   awk -v network="$cmake_only" -v compiler="$compiler" -f "$SELF/cmake-packager.awk" "$file" > "$w/cmake-tools" || return 2
    if [ "$cmake_only" = 1 ]; then
     cp "$w/cmake-tools" "$w/found"
    else
@@ -82,6 +86,36 @@ report_downloads() {
   result fail "$path" "CMake requires an HTTPS downloader for $downloads" "$repair"
  elif grep -q '^unresolved[[:space:]]' "$w/found";then
   result blocked "$path" 'the download operand could resolve to HTTPS' "$repair"
+ fi
+}
+compiler_override() {
+ reason=$(awk -v path="$path" '$1=="apple-clang" && $2==path {
+   sub(/^[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+/,"")
+   reason=$0; matches++
+ } END{if(matches==1)print reason}' "$w/deviations")
+ commands=$(awk -F '\t' '!seen[$2]++ {out=out (out==""?"":", ") $2} END{print out}' "$w/found")
+ if [ "$path" = Mavericks.cmake ] && [ "$commands" = RequireAppleClang ];then
+  read_origin "$w/origin"
+  origin_status=$origin_rc; origin_checked=yes
+  if [ "$origin_status" = 0 ] && grep -qxF Mavergreen/shipyard "$w/origin";then return 0;fi
+ fi
+ if ! printf '%s\n' "$reason" | awk '
+  {clause=match(tolower($0),/[.,;][[:space:]]*exit([[:space:]]*:[[:space:]]*|[[:space:]]+when[[:space:]]+)/)
+   if(clause && substr($0,1,RSTART-1)~/[[:alnum:]]/ && substr($0,RSTART+RLENGTH)~/[[:alnum:]]/)found=1}
+  END{exit !found}
+ ';then
+  result fail "$path" "explicit system compiler selection $commands lacks a scoped reason and exit" "$repair"
+ elif ! APPLE_SCOPE="apple-clang:$path" awk '
+  /^[[:space:]]*# (spec|platform):/ {
+   marker=index($0,ENVIRON["APPLE_SCOPE"])
+   if(marker > 1 && substr($0,marker-1,1)~/[[:space:]]/ &&
+      substr($0,marker+length(ENVIRON["APPLE_SCOPE"]))~/^([[:space:]:]|$)/)found=1
+  }
+  END{exit !found}
+ ' "$file";then
+  result fail "$path" "explicit system compiler selection $commands must cite the scoped deviation in source" "$repair"
+ else
+  result exempt-with-record "$path" "$reason" 'retain the documented shared exit obligation'
  fi
 }
 origin_checked=no;origin_status=0
@@ -115,15 +149,15 @@ if [ "$kind" != product ];then
 elif ! sh "$SELF/source-scope.sh" "$root" "$snapshot" --out "$w/authored";then
  result blocked . 'authored source ownership is unavailable' 'restore verified tracked source ownership'
 else
- awk -F '\t' -v packager="$all_runners" -v network="$cmake_only" '
-  $1=="subject" && $7=="tracked" && $2!~/^tests\// && (!(packager || network) || $2!~/^test\//) {
+ awk -F '\t' -v packager="$all_runners" -v network="$cmake_only" -v compiler="$compiler" '
+  $1=="subject" && $7=="tracked" && $2!~/^tests\// && (!(packager || network || compiler) || $2!~/^test\//) {
    if(network) {
     if($2~/[.]cmake$/ || $2~/(^|\/)CMakeLists[.]txt$/)print "cmake\t" $2 "\t" $5
    }
    else if($2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ ||
-      (packager && $2~/(^|\/)action[.]ya?ml$/))print "workflow\t" $2 "\t" $5
+      ((packager || compiler) && $2~/(^|\/)action[.]ya?ml$/))print "workflow\t" $2 "\t" $5
    else if($2~/[.]sh$/)print "shell\t" $2 "\t" $5
-   else if(packager && ($2~/[.]cmake$/ || $2~/(^|\/)CMakeLists[.]txt$/))print "cmake\t" $2 "\t" $5
+   else if((packager || compiler) && ($2~/[.]cmake$/ || $2~/(^|\/)CMakeLists[.]txt$/))print "cmake\t" $2 "\t" $5
   }
  ' "$w/authored" > "$w/subjects"
  if [ ! -s "$w/subjects" ];then
@@ -141,6 +175,8 @@ else
     result blocked "$path" 'the native source reader could not establish command use' 'restore supported authored source and the complete native reader'
    elif [ "$cmake_only" = 1 ];then
     report_downloads
+   elif [ "$compiler" = 1 ] && [ -s "$w/found" ];then
+    compiler_override
    elif [ -s "$w/found" ];then
     reason=$(shipyard_deviation_reason "$w/facts" "$deviation" "$path")
     if [ -n "$reason" ];then

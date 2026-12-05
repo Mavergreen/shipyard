@@ -1,6 +1,10 @@
 # platform: host-agnostic
 # spec: tests/policy-packager-shared-test.sh -- identify literal executable operands in CMake command invocations.
 function report(tool) {
+ if(compiler) {
+  if (tool~/^\/usr\/bin\/clang([+][+])?$/)print tool
+  return
+ }
  sub(/.*\//,"",tool)
  if(tool~/^(pkgbuild|productbuild)$/)print tool
 }
@@ -34,6 +38,15 @@ function token(text, quoted) {
  if(depth!=1 || !invocation)return
  position++
  if(network) {download_token(text);return}
+ if(compiler && command=="include") {
+  if (position==1 && text~/(^|\/)RequireAppleClang([.]cmake)?$/)print "RequireAppleClang"
+  return
+ }
+ if(compiler && command=="set") {
+  if (position==1)compiler_operand=(text~/^CMAKE_(C|CXX|OBJC|OBJCXX)_COMPILER$/)
+  if (position==2 && compiler_operand)report(text)
+  return
+ }
  if(command=="add_test" && position==1)named_test=(text=="NAME")
  if(command=="add_test" && position==2 && !named_test) {report(text);return}
  if(exec_next) {
@@ -118,7 +131,7 @@ function start_bracket(remainder,is_comment, open) {
    if(ch=="(") {
     if(!depth) {
      if(network)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate)$/)
-     else invocation=(command~/^(execute_process|add_custom_command|add_custom_target|add_test|externalproject_add|externalproject_add_step)$/)
+     else invocation=(command~/^(execute_process|add_custom_command|add_custom_target|add_test|externalproject_add|externalproject_add_step)$/ || (compiler && command~/^(include|set)$/))
      position=exec_next=target_all=named_test=0
      download_kind=""
     }

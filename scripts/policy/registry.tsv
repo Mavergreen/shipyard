@@ -57,7 +57,7 @@ comparison-shared	operation	sparkle-version-and-notes-baseline	rules/release-not
 compat-exception-scoped	artifact	declared	-	typed	scoped	compat-exception-scoped.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 compat-floor	artifact	macho-deployment-and-package-floor	rules/artifact.sh	typed	scoped	compat-floor.md	implemented	check	artifact	shipped-slice-deployment-and-distribution-or-component-appcast-minimum	tests/policy-artifact-program-test.sh
 compat-symbols	artifact	declared	-	typed	scoped	compat-symbols.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
-compiler-deviation	operation	declared	-	typed	scoped	compiler-deviation.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
+compiler-deviation	checkout	authored-system-clang	rules/product-commands.sh	path	scoped	compiler-deviation.md	implemented	check	checkout	native-shell-cmake-explicit-overrides-and-exact-authored-decision	tests/policy-compiler-deviation-test.sh
 consumer-no-prefix-override	checkout	declared	-	typed	scoped	consumer-no-prefix-override.md	planned	check	checkout	legacy-home=scripts/policy/workflow/model.sh	pending
 consumer-preset-inheritance	checkout	consumer-target-presets	rules/presets.sh	configure-preset	none	consumer-preset-inheritance.md	implemented	check	checkout	tracked-consumer-and-shared-preset-roles	tests/policy-consumer-presets-test.sh
 contract-wording	decision	declared	-	typed	scoped	contract-wording.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
