@@ -19,7 +19,7 @@ function publishing_condition(path, condition) {
   if(condition!~/\}\}[ \t]*$/)return ""
   sub(/^[ \t]*\$\{\{[ \t]*/,"",condition);sub(/[ \t]*\}\}[ \t]*$/,"",condition)
  }
- if(condition !~ /^[ \t]*needs\.[-A-Za-z0-9_]+\.outputs\.[-A-Za-z0-9_]+[ \t]*==[ \t]*'yes'[ \t]*$/)return ""
+ if(condition !~ /^[ \t]*needs\.[-A-Za-z0-9_]+\.outputs\.[-A-Za-z0-9_]+[ \t]*==[ \t]*'(yes|no|true|false)'[ \t]*$/)return ""
  gsub(/[ \t]/,"",condition)
  return condition
 }
@@ -72,8 +72,10 @@ END {
  producer=job_of(selected);job=producer;sub(/^.*\//,"",job)
  if(value[publisher "/needs"]==job) needed=1
  for(i=0;(publisher "/needs/" i) in kind;i++)if(value[publisher "/needs/" i]==job)needed=1
- if(!needed || (!successful(publisher) && publishing_condition(publisher)==""))
+ if(!needed)
   reject(1,"the publisher must have the upload job as a successful dependency")
+ if(!successful(publisher) && publishing_condition(publisher)=="")
+  reject(2,"the publisher success condition is unresolved")
  if(!successful(selected) || (producer "/continue-on-error" in kind && value[producer "/continue-on-error"]!="false") ||
     (selected "/with/overwrite" in kind && value[selected "/with/overwrite"]!="false"))
   reject(1,"the selected upload and its producer must succeed without replacement")
@@ -98,6 +100,8 @@ END {
  for(i=1;i<=generator_count;i++){
   step=generator_step[i]
   if(job_of(step)!=producer || step_number(step)>=step_number(selected))continue
+  if(!successful(step) && publishing_condition(step)=="")
+   reject(2,"the same-job generator success condition is unresolved")
   if(!protected_generator(step,publisher) || !same_root(step))reject(1,"the same-job generator must run when its publisher is selected")
   generated=generator_out[i];sub(/^\.\//,"",generated)
   if(generated~/^[$]RUNNER_TEMP\// && ("$/env/RUNNER_TEMP" in kind ||

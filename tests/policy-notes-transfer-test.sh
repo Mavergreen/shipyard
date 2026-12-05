@@ -73,6 +73,10 @@ sed -e 's|Mavergreen/shipyard/\.github/workflows/publish-release.yml@v1|./.githu
   "$w/generated" > "$w/generated-local"
 cp "$w/generated-local" "$caller"
 check runner-temp 0 pass '$RUNNER_TEMP/dist/RELEASE_NOTES.md'
+sed "s/outputs.publishing == 'yes'/outputs.publishing == 'true'/g" "$w/generated-local" > "$caller"
+check true-publisher-guard 0 pass '$RUNNER_TEMP/dist/RELEASE_NOTES.md'
+sed "s/^    if: needs.version-check.outputs.publishing == 'yes'$/& \&\& github.ref == 'refs\/heads\/main'/" "$w/generated-local" > "$caller"
+check unsupported-publisher-guard 2 blocked 'publisher success condition is unresolved'
 sed 's|sh scripts/assert-tree-clean.sh$|sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh"|' "$w/generated-local" > "$caller"
 check runner-temp-unbound-guard 2 blocked 'could replace'
 sed 's|runner.temp }}/dist/|runner.temp }}/other/|' "$w/generated-local" > "$caller"
