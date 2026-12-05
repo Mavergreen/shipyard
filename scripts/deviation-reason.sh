@@ -30,6 +30,7 @@ shipyard_deviation_facts() {
 
 shipyard_deviation_reason() {  # $1 = facts file, $2 = check, $3 = the subject it concerns (optional)
   _mdr="$(sed -n "s/^deviation ${2} \(..*\)$/\1/p" "$1" | head -1)"
+  case "$_mdr" in *[[:alnum:]]*);;*)_mdr=;;esac
   if [ -z "$_mdr" ] && [ -n "${3:-}" ]; then
     while IFS= read -r _mdr_line; do
       _mdr_rest="${_mdr_line#deviation ${2}:}"
@@ -37,7 +38,7 @@ shipyard_deviation_reason() {  # $1 = facts file, $2 = check, $3 = the subject i
       _mdr_why="${_mdr_rest#* }"
       [ "$_mdr_why" = "$_mdr_rest" ] && _mdr_why=""      # no space => a glob with no reason, which is not a deviation
       case "$3" in
-        $_mdr_glob) [ -n "$_mdr_why" ] && _mdr="$_mdr_why" && break ;;
+        $_mdr_glob) case "$_mdr_why" in *[[:alnum:]]*)_mdr=$_mdr_why;break;;esac ;;
       esac
     done <<EOF
 $(grep "^deviation ${2}:" "$1" || true)
