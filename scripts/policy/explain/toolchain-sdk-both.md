@@ -4,11 +4,18 @@ State: the installed and packaged clang22 manifest can be measured. A merged
 release with unconditional dependencies on both SDKs is still pending.
 
 Run `sh scripts/policy/toolchain-sdk-dependencies.sh --package PKG` on the
-merged candidate, or use `--manifest FILE` on the staged or installed manifest.
-The check uses the unique manifest and requires both SDK products in the
-unconditional dependency array. It detects the current split clang22 manifest,
-which requires sdk10-9 and lacks sdk11-3. The check does not exercise either SDK
-with the compiler.
+merged candidate, or use `--manifest FILE` on a staged manifest. The checker
+requires both pinned SDK products in the unconditional dependency array and
+uses the shared version comparator for their declared minimums.
+
+On a host, use `--installed-prefix /usr/local/mavergreen` to inspect the same
+manifest and verify both physically installed SDK products. The checker binds
+the manifest identifiers and versions to their declared requirements and
+reads `SDKSettings.json` under each pinned SDK directory. It performs no
+installation. The current split clang22 manifest requires sdk10-9 and lacks
+sdk11-3. The physical Mavericks host also lacks the `sdk11-3` product at its
+current registered path. Compiler invocation and explicit target results are
+covered separately by `explicit-target-complete`.
 
 Contract: A toolchain installation requires sdk10-9 and sdk11-3 on every host, so explicit supported targets resolve floor and SDK without extra consumer flags.
 

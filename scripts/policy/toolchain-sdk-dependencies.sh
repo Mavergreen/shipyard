@@ -1,40 +1,103 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: tests/policy-toolchain-sdk-dependencies-test.sh -- measure unconditional SDK dependencies from the registered toolchain manifest.
+# spec: tests/policy-toolchain-sdk-dependencies-test.sh -- measure unconditional SDK dependencies and inspect their installed product manifests without changing them.
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-[ "$#" = 2 ] && [ -f "$2" ] && [ ! -L "$2" ] || exit 2
+. "$SELF/lib/requires.sh"
+. "$SELF/lib/vercmp.sh"
+. "$SELF/sdk-pins.sh"
+[ "$#" = 2 ] || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/toolchain-sdk-dependencies.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 blocked() { printf 'toolchain-sdk-dependencies: %s\n' "$1" >&2;exit 2; }
+status=0
+reject() { printf 'toolchain-sdk-dependencies: %s\n' "$1" >&2;status=1; }
+copy_manifest() {
+ [ -f "$1" ] && [ ! -L "$1" ] && cp "$1" "$2"
+}
+prefix=
 case "$1" in
- --manifest) cp "$2" "$w/manifest" || blocked 'cannot read the manifest';;
- --package) sh "$SELF/pkg_read.sh" manifest "$2" "$w/manifest" || blocked 'cannot read a unique package manifest';;
- *) printf '%s\n' 'usage: toolchain-sdk-dependencies.sh --manifest FILE | --package PKG' >&2;exit 2;;
+ --manifest) copy_manifest "$2" "$w/manifest" || blocked 'cannot read the manifest';;
+ --package)
+  [ -f "$2" ] && [ ! -L "$2" ] || blocked 'cannot read the package'
+  sh "$SELF/pkg_read.sh" manifest "$2" "$w/manifest" || blocked 'cannot read a unique package manifest';;
+ --installed-prefix)
+  prefix=$(CDPATH='' cd "$2" && pwd -P) || blocked 'cannot resolve the installed product prefix'
+  [ -d "$prefix/clang22" ] && [ ! -L "$prefix/clang22" ] &&
+    copy_manifest "$prefix/clang22/mavergreen.plist" "$w/manifest" || blocked 'cannot read a physical installed clang22 manifest';;
+ *) printf '%s\n' 'usage: toolchain-sdk-dependencies.sh --manifest FILE | --package PKG | --installed-prefix DIR' >&2;exit 2;;
 esac
 reader=$(sh "$SELF/fetch_stevedore.sh") || blocked 'cannot find the pinned plist reader'
+manifest_identity() {
+ actual_product=$("$reader" plist get "$1" product) || blocked "$2 manifest lacks a product"
+ actual_identifier=$("$reader" plist get "$1" identifier) || blocked "$2 manifest lacks an identifier"
+ expected=$(sh "$SELF/product-name.sh" identifier "$2") || blocked "cannot read the registered $2 identity"
+ [ "$actual_product" = "$2" ] && [ "$actual_identifier" = "$expected" ]
+}
+manifest_identity "$w/manifest" clang22 || blocked 'the clang22 manifest identity does not match its registry entry'
 "$reader" plist xml1 "$w/manifest" > "$w/canonical" || blocked 'cannot read the manifest plist'
-product=$("$reader" plist get "$w/manifest" product) || blocked 'the manifest lacks a product'
-[ "$product" = clang22 ] || blocked 'this check expects the registered clang22 toolchain'
-identifier=$("$reader" plist get "$w/manifest" identifier) || blocked 'the manifest lacks an identifier'
-expected=$(sh "$SELF/product-name.sh" identifier "$product") || blocked 'cannot read the registered toolchain identity'
-[ "$identifier" = "$expected" ] || blocked 'the toolchain manifest identifier does not match its registry entry'
-# spec: tests/policy-toolchain-sdk-dependencies-test.sh -- the pinned reader indents canonical XML with one tab per level.
-awk '
- $0=="\t<key>requires</key>" {next_line=1;next}
- next_line {reading=($0=="\t<array>");next_line=0;next}
- reading && $0=="\t</array>" {reading=0;next}
- reading && /^\t\t<string>sdk10-9(&gt;=[A-Za-z0-9._-]+)?<\/string>$/ {sdk109++}
- reading && /^\t\t<string>sdk11-3(&gt;=[A-Za-z0-9._-]+)?<\/string>$/ {sdk113++}
- END {
-  if(sdk109!=1)print "sdk10-9"
-  if(sdk113!=1)print "sdk11-3"
- }
-' "$w/canonical" > "$w/missing"
-status=0
-while IFS= read -r sdk;do
- printf 'toolchain-sdk-dependencies: clang22 must require exactly one %s for every host\n' "$sdk" >&2
- status=1
-done < "$w/missing"
+# spec: tests/policy-toolchain-sdk-dependencies-test.sh -- numeric dictionary keys are not unconditional array entries.
+if ! awk '
+ pending { if($0!="\t<array>" && $0!="\t<array/>")bad=1; pending=0 }
+ $0=="\t<key>requires</key>" { keys++; pending=1 }
+ END { exit (keys>1 || pending || bad) ? 1 : 0 }
+' "$w/canonical";then
+ reject 'clang22 unconditional dependencies must be an array'
+ exit "$status"
+fi
+if ! mavergreen_requires "$reader" "$w/manifest" "$w/requires-error" > "$w/requires";then
+ printf 'toolchain-sdk-dependencies: invalid unconditional clang22 dependencies%s\n' "$(cat "$w/requires-error")" >&2
+ exit 1
+fi
+check_installed_sdk() {
+ installed=$prefix/$sdk
+ if [ ! -d "$installed" ] || [ -L "$installed" ] ||
+    ! copy_manifest "$installed/mavergreen.plist" "$w/sdk-manifest";then
+  reject "$sdk has no physical installed product manifest"
+  return 0
+ fi
+ if ! manifest_identity "$w/sdk-manifest" "$sdk";then
+  reject "$sdk manifest does not match its registry entry"
+  return 0
+ fi
+ installed_version=$("$reader" plist get "$w/sdk-manifest" version) || blocked "$sdk manifest lacks a version"
+ order=$(mavergreen_vercmp "$installed_version" "${floor:-$installed_version}") || blocked "cannot order the installed $sdk version $installed_version"
+ [ "$order" -ge 0 ] || reject "$sdk version $installed_version is below required $floor"
+ sdk_root=$installed/SDKs/$directory
+ settings=$sdk_root/SDKSettings.json
+ if [ -L "$installed/SDKs" ] || [ -L "$sdk_root" ] || [ ! -f "$settings" ] || [ -L "$settings" ];then
+  reject "$sdk SDKSettings.json is missing from its physical SDK directory"
+  return 0
+ fi
+ awk -v source="$settings" -f "$SELF/policy/structured/json-library.awk" \
+  -f "$SELF/policy/structured/json.awk" "$settings" > "$w/sdk-nodes" || blocked "cannot read $sdk SDKSettings.json"
+ if ! awk -F '\t' -v version="$sdk_version" '
+  $1=="scalar" && $2=="$/CanonicalName" && $3=="string" && $4=="macosx" version { name=1 }
+  $1=="scalar" && $2=="$/Version" && $3=="string" && $4==version { matched_version=1 }
+  END { exit !(name && matched_version) }
+ ' "$w/sdk-nodes";then
+  reject "$sdk SDKSettings.json does not identify macosx$sdk_version"
+ fi
+}
+for arch in x86_64 arm64;do
+ pin=$(shipyard_sdk_pin "$arch") || blocked "cannot read the SDK pin for $arch"
+ directory=${pin##* };sdk_version=${directory#MacOSX};sdk_version=${sdk_version%.sdk}
+ sdk=$(shipyard_sdk_short "$sdk_version") || blocked "invalid SDK version pin for $arch"
+ count=0;floor=
+ while IFS= read -r spec;do
+  [ "${spec%%>=*}" = "$sdk" ] || continue
+  count=$((count + 1))
+  case "$spec" in
+   *'>='*)
+    floor=${spec#*>=}
+    if ! mavergreen_vercmp "$floor" "$floor" >/dev/null;then
+     reject "$sdk declares an unorderable minimum version $floor"
+     floor=
+    fi;;
+  esac
+ done < "$w/requires"
+ [ "$count" = 1 ] || reject "clang22 must require exactly one $sdk for every host"
+ [ -z "$prefix" ] || check_installed_sdk
+done
 exit "$status"

@@ -21,10 +21,45 @@ run() {
  want=$1;shift
  rc=0
  sh "$check" "$@" > "$w/out" 2> "$w/error" || rc=$?
- [ "$rc" = "$want" ] || { cat "$w/error";printf 'FAIL: got exit %s, expected %s\n' "$rc";exit 1; }
+ [ "$rc" = "$want" ] || { cat "$w/error";printf 'FAIL: got exit %s, expected %s\n' "$rc" "$want";exit 1; }
 }
 manifest '<key>requires</key><array><string>sdk10-9</string><string>sdk11-3&gt;=20261129.1</string></array>'
 run 0 --manifest "$m"
+
+# spec: scripts/install-products.sh -- compare installed SDK manifests with declared floors and require the materialized SDK settings at the provisioner's path.
+prefix=$w/installed
+mkdir -p "$prefix/clang22" "$prefix/sdk10-9/SDKs/MacOSX10.9.sdk" "$prefix/sdk11-3/SDKs/MacOSX11.3.sdk"
+cp "$m" "$prefix/clang22/mavergreen.plist"
+sdk() {
+  cat > "$prefix/$1/mavergreen.plist" <<PLIST
+<plist version="1.0"><dict>
+<key>product</key><string>$1</string>
+<key>identifier</key><string>$2</string>
+<key>version</key><string>$3</string>
+</dict></plist>
+PLIST
+}
+sdk sdk10-9 dev.mavergreen.longboat.sdk10-9 20261129.1
+sdk sdk11-3 dev.mavergreen.longboat.sdk11-3 20261129.1
+printf '%s\n' '{"CanonicalName":"macosx10.9","Version":"10.9"}' > "$prefix/sdk10-9/SDKs/MacOSX10.9.sdk/SDKSettings.json"
+settings=$prefix/sdk11-3/SDKs/MacOSX11.3.sdk/SDKSettings.json
+printf '%s\n' '{"CanonicalName":"macosx11.3","Version":"11.3"}' > "$settings"
+run 0 --installed-prefix "$prefix"
+sdk sdk11-3 dev.mavergreen.longboat.sdk11-3 20261128.2
+run 1 --installed-prefix "$prefix"
+grep -Fq 'below required 20261129.1' "$w/error"
+sdk sdk11-3 dev.mavergreen.longboat.sdk113 20261129.1
+run 1 --installed-prefix "$prefix"
+grep -Fq 'does not match its registry entry' "$w/error"
+sdk sdk11-3 dev.mavergreen.longboat.sdk11-3 20261129.1
+mv "$settings" "$w/settings"
+run 1 --installed-prefix "$prefix"
+grep -Fq 'SDKSettings.json is missing' "$w/error"
+cp "$prefix/sdk10-9/SDKs/MacOSX10.9.sdk/SDKSettings.json" "$settings"
+run 1 --installed-prefix "$prefix"
+grep -Fq 'does not identify macosx11.3' "$w/error"
+mv "$w/settings" "$settings"
+run 0 --installed-prefix "$prefix"
 mkdir -p "$w/tree/usr/local/mavergreen/clang22"
 cp "$m" "$w/tree/usr/local/mavergreen/clang22/"
 SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/build_component_pkg.sh" --root "$w/tree" \
@@ -37,6 +72,12 @@ manifest '<key>requires</key><dict><key>0</key><string>sdk10-9</string><key>1</k
 run 1 --manifest "$m"
 manifest '<key>requires</key><array><string>sdk10-9</string><string>sdk11-30</string></array><key>other</key><dict><key>requires</key><array><string>sdk11-3</string></array></dict>'
 run 1 --manifest "$m"
+manifest '<key>requires</key><array><string>sdk10-9</string><string>sdk11-3</string><string>sdk11-3&gt;=20261129.1</string></array>'
+run 1 --manifest "$m"
+grep -Fq 'exactly one sdk11-3' "$w/error"
+manifest '<key>requires</key><array><string>sdk10-9</string><string>sdk11-3&gt;=20261129.1-rc1</string></array>'
+run 1 --manifest "$m"
+grep -Fq 'sdk11-3 declares an unorderable minimum' "$w/error"
 printf '%s\n' '<plist><dict><key>identifier</key>' > "$m"
 run 2 --manifest "$m"
 printf 'PASS: policy-toolchain-sdk-dependencies\n'
