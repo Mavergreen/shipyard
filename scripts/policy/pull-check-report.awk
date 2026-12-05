@@ -45,6 +45,8 @@ END {
     !hex(value(job "/workflow_sha256"),64))
   report("blocked","an exact applicable Actions job is unavailable","read the check, run and attempt for this exact pull request")
  if(build) {
+  if(value("$/pull_request_author")!="renovate[bot]" || value("$/pull_request_author_type")!="Bot")
+   report("blocked","the associated PR author is not a verified Renovate bot","collect a current Fleet preflight report for the Renovate pull request")
   if(!hex(workflow_sha,64) || workflow_sha!=value(job "/workflow_sha256"))
    report("blocked","the named direct build step is unavailable in the matching PR workflow","provide the exact committed workflow and observed product build step")
   job_outcome=value("$/attempt_evidence/job_conclusion")
