@@ -142,7 +142,6 @@ chmod 755 "$work/no-python/python3"
 (
   PATH="$work/no-python:$PATH"
   export PATH
-  git -C "$work/mac-matrix" rm -f .github/renovate.json >/dev/null
   fails "check 36: native matrix reader without Python" "$work/mac-matrix" 'macos-runner ci.yml:mac'
   printf '\n## Conformance deviations\n\n- macos-runner:ci.yml:mac: the fixture runs on Apple Silicon; exit when Linux can run it\n' >> "$work/mac-matrix/INGREDIENTS.md"
   passes "check 36: accepts the exact blocker without Python" "$work/mac-matrix"

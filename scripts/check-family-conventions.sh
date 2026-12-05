@@ -71,6 +71,7 @@ fi
   || fail "no INGREDIENTS.md — the repo's build inputs are undocumented" \
           "list each input, where it is pinned, its Renovate status, and what a bump does"
 
+renovate_has_regex=no
 # spec: SKILL.md "Family conventions" check 4 -- no Renovate key may restate a value the shared
 #       preset already sets; the SAME key with a DIFFERENT value stays a legal override.
 if [ -f .github/renovate.json ]; then
@@ -84,28 +85,16 @@ if [ -f .github/renovate.json ]; then
               'delete the key (the preset owns it); keep it only to override with a different value' ;;
       *) fail 'cannot check the shared Renovate preset' 'restore the native preset predicate' ;;
     esac
+    # spec: tests/check-family-conventions-1-test.sh -- existing automerge exception reasons are read from the same native model.
+    awk -v description_only=1 -f "$SELF/policy/renovate-exception.awk" "$preset_work/model" ||
+      fail 'automerge exception with no description' 'say why a green build is not enough, or inherit the family default'
+    if awk -F '\t' '$1=="scalar" && $2~/^[$]\/customManagers\/[0-9]+\/customType$/ && $3=="string" && $4=="regex" {found=1} END{exit !found}' "$preset_work/model"; then
+      renovate_has_regex=yes
+    fi
   else
     fail 'cannot read the Renovate config as strict JSON' 'restore the native reader and fix any malformed JSON'
   fi
   rm -rf "$preset_work"
-fi
-
-# spec: SKILL.md "Family conventions" check 4b -- an automerge exception must carry a description
-#       saying why a green build isn't enough (BUILD FINE AND BE WRONG); unexplained, it reads as
-#       drift, not a decision.
-if [ -f .github/renovate.json ]; then
-  python3 - .github/renovate.json <<'PY' || status=1
-import json, sys
-bad = []
-for r in json.load(open(sys.argv[1])).get('packageRules', []):
-    if 'automerge' in r and not (r.get('description') or '').strip():
-        bad.append(r.get('matchDepNames') or r.get('matchPackageNames') or '(unnamed rule)')
-if bad:
-    print("check-family-conventions: automerge exception with no description: %s" % bad, file=sys.stderr)
-    print("    fix: say why a green build is not enough here (what would build fine and be wrong),", file=sys.stderr)
-    print("         or drop the rule and take the family default (ship-if-green)", file=sys.stderr)
-    sys.exit(1)
-PY
 fi
 
 # spec: SKILL.md "Family conventions" check 5 (weak form) -- some notes must reach the release;
@@ -307,7 +296,7 @@ fi
 # spec: SKILL.md "Family conventions" check 13 -- a Renovate manager whose captured pin ends in
 #       -mavericks.N needs regex versioning that compares N; default versioning coerces it away and
 #       every repackage compares equal (swift-runtime missed three releases this way).
-if [ -f .github/renovate.json ] && git rev-parse --git-dir >/dev/null 2>&1; then
+if [ "$renovate_has_regex" = yes ] && git rev-parse --git-dir >/dev/null 2>&1; then
   python3 - .github/renovate.json <<'PY' || status=1
 import fnmatch, json, re, subprocess, sys
 def js(rx):  # Renovate regexes are JS: (?<name>...) is Python's (?P<name>...); lookbehinds stay as they are
