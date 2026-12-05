@@ -1,8 +1,15 @@
 # queue-local
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the published Shipyard conventions plugin checkout.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+`shipyard-check --root .` verifies that the marketplace selects its tracked
+plugin and that the plugin registers the shipped `PreToolUse` permission hook
+for issue and pull request creation. The hook's decision must ask for express
+permission and give the ignored `.superpowers/QUEUE.md` location. Its tracked
+regression suite runs on the required strict Linux test host.
+
+Maintainers and agents place authorized work items in the local queue. The
+checkout check certifies the shipped hook's configuration and declared decision.
 
 ## Source context
 
@@ -31,4 +38,5 @@ Binding: Finding:  queue-local: work items with evidence in local QUEUE not GitH
 > Mavergreen repo. A `grep` for an existing backlog skips the gitignored `.superpowers/`, so read
 > `.superpowers/QUEUE.md` by name (container-tools filed two issues on 2026-10-18 after such a grep).
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-queue-local-test.sh` for the source binding and
+`tests/work-items-hook-test.sh` for the actual hook's permission requests.
