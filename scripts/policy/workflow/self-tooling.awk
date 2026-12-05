@@ -60,10 +60,28 @@ function strict_linux(source, i,path,parts,job,checkout,j,step) {
       ((source SUBSEP step "/with/ref") in kind && !is_expr(value[source,step "/with/ref"],"github.sha")) ||
       ((source SUBSEP step "/with/path") in kind && value[source,step "/with/path"]!="."))
     reject("Linux must test the caller's checkout at the release commit")
-   checkout++
+   checkout++;strict_checkout=j;strict_job=job
   }
  }
  if(checkout!=1)reject("the Linux workflow needs a required strict test of the release checkout")
+}
+# spec: tests/policy-self-policy-test.sh -- both required gates use the same checkout as the strict host suite.
+function checkout_gates(source, i,step,run,role,native,legacy) {
+ for(i=0;(source SUBSEP strict_job "/steps/" i) in kind;i++) {
+  step=strict_job "/steps/" i;run=value[source,step "/run"]
+  role=""
+  if(run~/^(sh|\/bin\/sh)[ \t]+scripts\/policy-check[.]sh([ \t]+--root[ \t]+[.])?([ \t]+--kind[ \t]+product)?$/)role="native"
+  if(run~/^(sh|\/bin\/sh)[ \t]+scripts\/check-family-conventions[.]sh([ \t]+--require-native-renovate-counter)?$/)role="legacy"
+  if(role=="")continue
+  if(i<=strict_checkout || !unconditional(value[source,step "/if"]) ||
+     !required_job_step(source,step) || value[source,step "/working-directory"]!~/^[.]?$/ ||
+     value[source,step "/shell"]!~/^(sh|bash)?$/)
+   reject("the checkout policy and legacy gates must be required on the same release checkout")
+  if(role=="native")native++
+  if(role=="legacy")legacy++
+ }
+ if(native!=1)reject("the required Linux job must call the checkout policy from this source")
+ if(legacy!=1)reject("the required Linux job must call the legacy family conventions gate from this source")
 }
 FILENAME==manifest {
  if($1=="workflow")model_source[bundle "/" $5]=$2
@@ -99,6 +117,11 @@ END {
  same_commit_checkout(publish)
  same_commit_checkout(scan)
  strict_linux(linux)
+ if(contract=="self-policy-tested") {
+  checkout_gates(linux)
+  print call[linux] "\tpublication requires both checkout gates from the same tested source"
+  exit
+ }
  print call[publish] "\tlocal publisher checks out the tested commit"
  print call[scan] "\tlocal scanner checks out the tested commit"
  print call[linux] "\tpublication requires the same-commit strict Linux suite"
