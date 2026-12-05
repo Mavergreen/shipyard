@@ -1,8 +1,13 @@
 # sdk-fetch-only
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The shared fetch selects an explicit version from the
+checksum-pinned SDK catalogue. The per-slice SDK rule takes its accepted
+version from the architecture's build pin, which admits only the 10.9
+and 11.3 build SDKs. A fetchable SDK such as 26.1 remains available by
+version without becoming a permitted build target.
 
-Existing or intended home: `scripts/sdk-pins.sh`. Tier: artifact.
+Implementation: `scripts/fetch_sdk.sh` and `scripts/sdk-pins.sh`.
+Tier: SDK fetch operation.
 
 ## Source context
 
