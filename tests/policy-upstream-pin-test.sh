@@ -29,9 +29,19 @@ printf '1.4.2\n2.5.3\n' > "$r/UPSTREAM_VERSION"
 run fail 1
 git -C "$r" rm -qf UPSTREAM_VERSION
 mkdir "$r/build"
-printf '#!/bin/sh\n# platform: host-agnostic\nexit 55\n' > "$r/build/derive-upstream-version.sh"
-git -C "$r" add build/derive-upstream-version.sh
+printf '1.4.2\n' > "$r/build/fixture-pin"
+cat > "$r/build/derive-upstream-version.sh" <<'SCRIPT'
+#!/bin/sh
+# platform: host-agnostic
+set -eu
+SELF="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$SELF/.." && pwd)"
+value=$(cat "$ROOT/build/fixture-pin")
+printf '%s\n' "$value" > "$ROOT/UPSTREAM_VERSION"
+SCRIPT
+git -C "$r" add build
 run not-applicable 0
+[ ! -e "$r/UPSTREAM_VERSION" ]
 git -C "$r" rm -qf build/derive-upstream-version.sh
 printf '# Inputs\n\n## Versioning\n\n- port components/pkg/version\n' > "$r/INGREDIENTS.md"
 git -C "$r" add INGREDIENTS.md

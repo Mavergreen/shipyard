@@ -1,8 +1,14 @@
 # derived-upstream
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for a tracked upstream derivation hook and source-bound configure sites.
 
-Existing or intended home: `scripts/release-version.sh`. Tier: checkout.
+Runner: `shipyard-check` uses `scripts/policy/rules/derived-upstream.sh`. Tier: checkout.
+
+The native reader binds the tracked hook's write to `UPSTREAM_VERSION` in its
+own checkout. A direct product CMake configure requires earlier required
+derivation in the same job and checkout. A new checkout clears earlier
+derivation evidence. Tracked shell wrappers that can configure before a
+verified derivation require a separate source binding.
 
 ## Source context
 
@@ -19,4 +25,4 @@ Binding: Finding: derived-upstream: if upstream derives from pin, tracked build/
 >   (ed25519: the pinned commit's date; tailscale: upstream's own `VERSION.txt`; the swift repos: their
 >   `SWIFT_VERSION` pin). It must run **before anything configures CMake**.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` for the current registry state.
