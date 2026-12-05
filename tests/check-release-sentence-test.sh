@@ -158,6 +158,25 @@ done
 ok "opener word inside" <<'X'
 Stop now works as we expected.
 X
+# spec: scripts/policy/explain/notes-concrete.md -- only the exact vague words apply to prospective authored changes.
+OPTS=--change
+for word in various some improvements;do
+  printf 'Downloads now show %s results.\n' "$word" | no "vague change $word" "vague word '$word'"
+done
+printf 'VARIOUS downloads now show their size.\n' | no 'case-insensitive vague word' "vague word 'VARIOUS'"
+ok "embedded token remains a word" <<'X'
+Run SOME_SETTING to keep the selected server.
+X
+ok "concrete action" <<'X'
+Run ssh-add to reload the keys after waking your Mac.
+X
+# spec: scripts/policy/explain/notes-user-effect.md -- refuse the exact generic fix lead without classifying every possible lead.
+printf 'Fixed an issue where Downloads stalled.\n' | no 'generic change lead' 'lead with the effect'
+printf 'fixed\tan issue Where Finder stalled.\n' | no 'case and whitespace in generic lead' 'lead with the effect'
+OPTS=
+ok "standing notice retains its existing wording" <<'X'
+Some configurations require a restart.
+X
 no "all-caps" "all-caps" <<'X'
 ACCEPTANCE IS STILL MANUAL.
 X

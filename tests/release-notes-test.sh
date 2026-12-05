@@ -274,6 +274,31 @@ for m in new minted; do
   fi
 done
 
+# spec: scripts/check-release-sentence.sh -- editorial checks apply to prospective changes, with minted prose preserved.
+for m in new minted;do
+  dset "editorial-$m";mkdir -p "$d/changes"
+  printf 'Fixed an issue where Downloads stalled.\n' > "$d/changes/downloads"
+  dgen "$m"
+  if [ "$m" = new ];then
+    refused dir-editorial-lead 'lead with the effect'
+  else
+    [ "$rc" -eq 0 ] && grep -q '^- Fixed an issue where Downloads stalled[.]$' "$r/OUT.md" || {
+      echo 'FAIL dir-editorial-minted: historical wording changed';cat "$r/ERR";exit 1;
+    }
+  fi
+done
+dset editorial-vague; mkdir -p "$d/changes"
+printf 'Various download improvements.\n' > "$d/changes/downloads"
+dgen new
+refused dir-editorial-vague 'vague word'
+dset editorial-standing-notice; mkdir -p "$d/changes"
+printf 'Run ssh-add to reload the keys after waking your Mac.\n' > "$d/changes/keys"
+printf 'Some configurations require a restart.\n' > "$r/release-notes/notice"
+dgen new
+[ "$rc" -eq 0 ] && grep -qxF 'Some configurations require a restart.' "$r/OUT.md" || {
+  echo 'FAIL dir-editorial-notice: the standing notice was rejected';cat "$r/ERR";exit 1;
+}
+
 for c in notes.md .DS_Store 'changes/Foo Bar' changes/ requires/; do
   for m in new minted; do
     dset "stray-$m-$(printf %s "$c" | tr -c a-zA-Z -)"; mkdir -p "$d/changes"

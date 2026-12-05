@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: check-release-sentence.sh [--allow WORD]... FILE
+#   usage: check-release-sentence.sh [--change] [--allow WORD]... FILE
 #          Is FILE one release-note sentence a reader of the update dialog can use? Exit 0 silently,
 #          1 with a one-line complaint naming the first rule broken, 2 on bad usage.
 #   rules, in the order checked:
@@ -29,11 +29,12 @@
 set -eu
 
 fail() { echo "check-release-sentence: $f: $1" >&2; exit 1; }
-usage() { echo "usage: check-release-sentence.sh [--allow WORD]... FILE" >&2; exit 2; }
+usage() { echo "usage: check-release-sentence.sh [--change] [--allow WORD]... FILE" >&2; exit 2; }
 
-allowed=
+allowed=;change=no
 while [ $# -gt 0 ]; do
   case "$1" in
+    --change) change=yes; shift ;;
     --allow) [ $# -ge 2 ] || usage; allowed="$allowed $2"; shift 2 ;;
     --*) usage ;;
     *) break ;;
@@ -99,6 +100,14 @@ term="$(printf '%s\n' "$first" | tr _ ' ' | grep -iowE "$pattern" 2>/dev/null | 
 has -i '\.yml' && fail "internal term '.yml' is not allowed"
 
 has -i '^(this release|this version|we |i |cut to|note:)' && fail "opens with process talk"
+
+# spec: scripts/policy/explain/notes-concrete.md and scripts/policy/explain/notes-user-effect.md -- check the named wording in a prospective change fragment.
+if [ "$change" = yes ];then
+  vague="$(printf '%s\n' "$first" | LC_ALL=C grep -iowE 'various|some|improvements' 2>/dev/null | head -n 1)"
+  [ -z "$vague" ] || fail "vague word '$vague' is not allowed in a change"
+  has -i '^fixed[[:blank:]]+an[[:blank:]]+issue[[:blank:]]+where([^[:alnum:]_]|$)' &&
+    fail "lead with the effect on the reader or the action they take"
+fi
 
 stop=" ECDSA DHCP HTTP HTTPS JSON NVRAM UEFI QEMU LLVM GODEBUG EPYC "
 caps="$(printf '%s\n' "$first" | awk -v stop="$stop" '{
