@@ -73,7 +73,7 @@ function installer_set_option(word) {
   else if (word=="--" || word!~/^[-+][A-Za-z]+$/)installer_set=0
 }
 # spec: tests/policy-native-guest-python-test.sh -- distinguish tracked shell invocations from arbitrary shell operands.
-function shell_trace() { return check=="native-python" || check=="native-clt" || check=="package-source" || check=="script-location" }
+function shell_trace() { return check=="native-python" || check=="native-clt" || check=="package-source" || check=="script-location" || check=="publisher-source" }
 # spec: tests/policy-native-guest-clt-test.sh -- an ambient executable cannot prove independence from stock stubs.
 function stock_tool(word,base) {
   if(base!~/^(ar|cc|clang([+][+])?|gcc|g[+][+]|git|install_name_tool|ld|ld64|libtool|lipo|make|nm|otool|ranlib|strings|xcrun)$/)return 0
@@ -165,15 +165,47 @@ function finish_wrapper_copy( i,path,destination,rooted,root_destination) {
  }
  wrapper_cp=wrapper_count=wrapper_recursive=wrapper_path_start=wrapper_invalid=0
 }
+# spec: tests/policy-shared-publisher-only-test.sh -- distinguish release writes from read-only CLI use and shell prose.
+function publisher_argument(argument) {
+ if(publisher_skip) {publisher_skip=0;return}
+ if(publisher_cli=="command") {
+  if(argument~/^(-R|--repo|--hostname)$/) {publisher_skip=1;return}
+  if(argument~/^--(repo|hostname)=/ || argument=="--")return
+  if(argument=="release" || argument=="api")publisher_cli=argument
+  else publisher_cli=""
+ } else if(publisher_cli=="release") {
+  if(argument~/^(create|upload)$/)printf "%d\t@publish\tgh release %s\n",publisher_line,argument
+  publisher_cli=""
+ } else if(publisher_cli=="api") {
+  if(publisher_method_arg) {publisher_method=toupper(argument);publisher_method_arg=0;return}
+  if(argument=="--method" || argument=="-X")publisher_method_arg=1
+  else if(argument~/^(-f|-F|--field|--raw-field|--input)(=|$)/)publisher_fields=1
+  else if(argument~/^--method=./)publisher_method=toupper(substr(argument,10))
+  else if(argument~/^-X./)publisher_method=toupper(substr(argument,3))
+  else if(argument~/^\/?repos\/.+\/releases(\/|$)/)publisher_endpoint=1
+ }
+}
+function finish_publisher() {
+ if(publisher_cli=="api" && publisher_endpoint &&
+    (publisher_method~/^(POST|PATCH|PUT)$/ || (publisher_method=="" && publisher_fields)))
+  printf "%d\t@publish\tgh api release write\n",publisher_line
+ publisher_cli=publisher_skip=publisher_method_arg=publisher_method=publisher_endpoint=publisher_fields=""
+}
 function word_done(   base,quoted,definition,active_star) {
   if (!inword) return
   inword = 0;quoted=word_quoted;word_quoted=0
   active_star=word_star;word_star=0
   if (case_word(quoted)) return
+  if (publisher_cli!="") {publisher_argument(w);return}
   if (wrapper_cp) {wrapper_operand(w,active_star);return}
   if (shell_trace() && wrapper_shell) {
-    if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/ && ((!guest_shell_line && check!="script-location") || w!~/s/)))return
+    if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/ && ((!guest_shell_line && check!="script-location" && check!="publisher-source") || w!~/s/)))return
     if (check=="script-location")shared_script_location(w,"shell")
+    else if (check=="publisher-source") {
+      if(w~/^-[A-Za-z]*[cs][A-Za-z]*$/)print FNR "\t@opaque"
+      else if(w~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*[.](sh|bash)$/)printf "%d\t@shell\t%s\n",FNR,w
+      else native_script(w,"shell")
+    }
     else if (check=="package-source" && !package_program(w)) {
       if (w=="-c" || (w~/^[$]/ && w!~/^[$](SHIPYARD_SCRIPTS|[{]SHIPYARD_SCRIPTS[}])\//))
         print FNR "\t@opaque"
@@ -272,6 +304,7 @@ function word_done(   base,quoted,definition,active_star) {
     if (!fndef && w~/^\/usr\/bin\/clang([+][+])?$/)report(w)
     if (!fndef && base~/^(cmake|shipyard-cmake)$/)compiler_configure=1
   } else if (shell_trace()) {
+    if (check=="publisher-source" && !fndef && base=="gh") {publisher_cli="command";publisher_line=FNR;return}
     if (check=="package-source" && !fndef && package_program(w))return
     if (check=="package-source" && !fndef && base=="stevedore") {package_stevedore=1;return}
     if (check=="package-source" && !fndef && base~/^(cp|mv|install)$/) {package_transfer=1;return}
@@ -281,7 +314,7 @@ function word_done(   base,quoted,definition,active_star) {
       wrapper_shell=1;cmdpos=1
       if (check=="native-python" || check=="native-clt")guest_shell_line=FNR
     }
-    else if (!fndef && (check=="native-python" || check=="native-clt") && w=="eval") print FNR "\t@opaque"
+    else if (!fndef && (check=="native-python" || check=="native-clt" || check=="publisher-source") && w=="eval") print FNR "\t@opaque"
     else if (!fndef && base~/^(cd|pushd|popd)$/) print FNR "\t@cwd"
     else if (!fndef && check=="script-location")shared_script_location(w,"exec")
     else if (!fndef) native_script(w,"exec")
@@ -303,6 +336,7 @@ function atcmd() {
   finish_unbound_shell()
   finish_cmake()
   finish_history()
+  finish_publisher()
   finish_wrapper_copy()
   cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0
   installer_set = installer_option = package_stevedore = package_transfer = 0
@@ -336,7 +370,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       i += 2; continue
     }
     if (c == "`") {
-      if (depth > 0 && substr(st[depth], 1, 1) == "`") { word_done(); finish_history(); finish_wrapper_copy(); q = substr(st[depth], 2, 1); if (q == "N") q = ""; depth--; i++; continue }
+      if (depth > 0 && substr(st[depth], 1, 1) == "`") { word_done(); finish_history(); finish_publisher(); finish_wrapper_copy(); q = substr(st[depth], 2, 1); if (q == "N") q = ""; depth--; i++; continue }
       start_substitution("`" (q == "D" ? "D" : "N")); q = ""; atcmd(); i++; continue
     }
     if (q == "D") {
@@ -345,8 +379,8 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       else if (inword) w = w c
       i++; continue
     }
-    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
-    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="") && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="") && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
     if (c == " " || c == "\t") { word_done(); i++; continue }
     if (c == "#" && !inword) break
     if (c == "$" && substr(s, i + 1, 1) == "(") {
@@ -368,7 +402,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       push("(N"); atcmd(); i++; continue
     }
     if (c == ")") {
-      word_done();finish_cmake();finish_history();finish_wrapper_copy()
+      word_done();finish_cmake();finish_history();finish_publisher();finish_wrapper_copy()
       if (case_at("pattern")) {case_phase[cases]="body";atcmd();i++;continue}
       if (depth > 0 && substr(st[depth], 1, 1) == "(") { q = substr(st[depth], 2, 1); if (q == "N") q = ""; depth--; cmdpos = 0 }
       else atcmd()
@@ -399,4 +433,4 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
   if (pend != "") hd = pend
 }
 
-END {finish_cmake();finish_history();finish_unbound_shell();finish_wrapper_copy()}
+END {finish_cmake();finish_history();finish_publisher();finish_unbound_shell();finish_wrapper_copy()}
