@@ -11,7 +11,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 S="$here/../scripts/release-notes.sh"
 # spec: scripts/policy/registry.tsv -- the documented release-note clauses have a public operation and fixture evidence.
 list=$(sh "$here/../scripts/policy-check.sh" --list)
-for id in notes-baseline notes-fail-closed notes-footer-spacing notes-layout notes-legacy-regeneration notes-no-duplicate-title notes-order notes-output-root notes-patch-inventory notes-release-reason notes-sentence;do
+for id in notes-baseline notes-fail-closed notes-footer-spacing notes-layout notes-legacy-regeneration notes-line-prefix notes-no-duplicate-title notes-order notes-output-root notes-patch-inventory notes-release-reason notes-sentence;do
  printf '%s\n' "$list" | awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {n++} END{exit n!=1}' ||
   { echo "FAIL: release-note coverage missing $id";exit 1; }
 done

@@ -179,7 +179,7 @@ notes-footer-spacing	operation	release-note-rendering	rules/release-notes.sh	typ
 notes-generator-only	operation	declared	-	typed	scoped	notes-generator-only.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
 notes-layout	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-layout.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh
 notes-legacy-regeneration	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-legacy-regeneration.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh
-notes-line-prefix	operation	declared	-	typed	scoped	notes-line-prefix.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
+notes-line-prefix	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-line-prefix.md	implemented	render-release-notes	release-notes	exact-release-context;actual-target-tag-line-membership	tests/release-notes-test.sh
 notes-link-readable	operation	declared	-	typed	scoped	notes-link-readable.md	planned	check	operation	legacy-home=scripts/upstream-notes.sh	pending
 notes-link-rendering	operation	upstream-notes-markdown-link	rules/upstream-notes.sh	typed	none	notes-link-rendering.md	implemented	render-upstream-notes	upstream-notes	single-http-or-https-hook-destination	tests/gen_appcast.bats
 notes-location	decision	declared	-	typed	scoped	notes-location.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
