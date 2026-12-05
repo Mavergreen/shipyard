@@ -80,6 +80,7 @@ clean	vendored-tree-immutable	not-applicable
 clean	vendored-tree-scan-exclusion	not-applicable
 clean	version-output-ignored	pass
 clean	version-untracked	pass
+clean	version-wrapper	not-applicable
 clean	version-wrapper-tracked	not-applicable
 clean	workflow-duplicate-keys	not-applicable
 clean	working-files-private	pass
@@ -142,6 +143,7 @@ tracked-version	vendored-tree-immutable	not-applicable
 tracked-version	vendored-tree-scan-exclusion	not-applicable
 tracked-version	version-output-ignored	pass
 tracked-version	version-untracked	fail
+tracked-version	version-wrapper	not-applicable
 tracked-version	version-wrapper-tracked	not-applicable
 tracked-version	workflow-duplicate-keys	not-applicable
 tracked-version	working-files-private	pass
@@ -204,6 +206,7 @@ tracked-work	vendored-tree-immutable	not-applicable
 tracked-work	vendored-tree-scan-exclusion	not-applicable
 tracked-work	version-output-ignored	pass
 tracked-work	version-untracked	pass
+tracked-work	version-wrapper	not-applicable
 tracked-work	version-wrapper-tracked	not-applicable
 tracked-work	workflow-duplicate-keys	not-applicable
 tracked-work	working-files-private	fail

@@ -33,7 +33,8 @@ function locator_source(path) {
  path=unquote(path)
  if(path=="$SELF/msc.sh" && bound["SELF"]=="script-directory")return 1
  if(path=="$HERE/msc.sh" && bound["HERE"]=="script-directory")return 1
- return (path=="$MAVERICKS_ROOT/build/msc.sh" && bound["MAVERICKS_ROOT"]=="checkout") ||
+ return (path=="$ROOT/build/msc.sh" && version_wrapper && bound["ROOT"]=="checkout") ||
+  (path=="$MAVERICKS_ROOT/build/msc.sh" && bound["MAVERICKS_ROOT"]=="checkout") ||
   (path=="$REPO_ROOT/build/msc.sh" && bound["REPO_ROOT"]=="checkout")
 }
 function build_source(path, variable_name) {
@@ -45,8 +46,29 @@ function build_source(path, variable_name) {
  return variable_name
 }
 function row(verdict,why) {print verdict "\t" why;evaluated=1}
+# spec: tests/policy-version-wrapper-test.sh -- quoted forwarding and rooted shared dispatch are part of the public version entrypoint.
+function version_dispatch(text, root_name) {
+ if(text!~/^exec sh "[$](SHIPYARD|SHIPYARD_SCRIPTS)\/(version|self-upstream-version)[.]sh"([ \t]|$)/)return 0
+ if(text~/^exec sh "[$](SHIPYARD|SHIPYARD_SCRIPTS)\/self-upstream-version[.]sh" --root "[$](ROOT|REPO_ROOT|MAVERICKS_ROOT)" "[$]@"$/) {
+  root_name=text
+  sub(/.*--root "[$]/,"",root_name);sub(/".*$/,"",root_name)
+ } else if(text~/^exec sh "[$](SHIPYARD|SHIPYARD_SCRIPTS)\/version[.]sh" "[$]@"$/)
+  root_name="MAVERICKS_ROOT"
+ else {
+  row("fail","the version wrapper must forward all caller arguments with quoted \"$@\"")
+  return 1
+ }
+ if(opaque)row("blocked","unresolved wrapper commands can change the shared version handoff")
+ else if(bound[root_name]!="checkout" || (text!~/ --root / && !exported[root_name]))
+  row("fail","the shared version wrapper does not bind its script-relative checkout")
+ else if(!locator || !canonical)
+  row("blocked","the shared version wrapper cannot bind its tracked Shipyard locator")
+ else row("pass","the checkout-rooted wrapper forwards all caller arguments to the shared version helper")
+ return 1
+}
 function inspect(text, suffix,name,set_value,path) {
  if(text=="" || text~/^#/ || text~/^set -e(u)?$/ || text=="umask 022")return
+ if(version_wrapper && version_dispatch(text))return
  if(kind=="version" && text~/^exec sh "[$](SHIPYARD|SHIPYARD_SCRIPTS)\/version[.]sh" "[$]@"$/) {
   if(opaque)row("blocked","the wrapper startup includes unresolved commands before the shared version handoff")
   else if(bound["MAVERICKS_ROOT"]!="checkout" || !exported["MAVERICKS_ROOT"])
@@ -69,7 +91,7 @@ function inspect(text, suffix,name,set_value,path) {
  if(text~/^export (MAVERICKS_ROOT|REPO_ROOT|MAVERICKS_UPSTREAM_FILE)$/) {
   exported[substr(text,8)]=1;return
  }
- if(text~/^(export[ \t]+)?(MAVERICKS_ROOT|REPO_ROOT|SELF|HERE)=/) {
+ if(text~/^(export[ \t]+)?(MAVERICKS_ROOT|REPO_ROOT|SELF|HERE)=/ || (version_wrapper && text~/^ROOT=/)) {
   if(sub(/^export[ \t]+/,"",text))exported[substr(text,1,index(text,"=")-1)]=1
   suffix=text
   if(sub(/^.*;[ \t]+export[ \t]+/,"",suffix) && suffix~/^(MAVERICKS_ROOT|REPO_ROOT)$/) {
@@ -85,4 +107,7 @@ function inspect(text, suffix,name,set_value,path) {
  opaque=1
 }
 !evaluated {inspect(clean($0))}
-END {if(!evaluated)row("not-applicable","no supported root-sensitive handoff was observed in this entrypoint")}
+END {
+ if(!evaluated && version_wrapper)row("fail","the version entrypoint has no canonical shared version handoff")
+ else if(!evaluated)row("not-applicable","no supported root-sensitive handoff was observed in this entrypoint")
+}

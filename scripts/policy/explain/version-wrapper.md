@@ -1,6 +1,16 @@
 # version-wrapper
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for tracked checkout entrypoints and authored CMake source.
+
+The checkout check verifies that a tracked root `build/version.sh` binds its own
+checkout, loads the shared locator, and delegates with the caller's complete
+argument list. It inspects CMake consumers for calls to the shared resolver and
+direct reads of the generated version file, including literal path aliases.
+Unsupported source before a delegation or an unresolved VERSION path blocks.
+
+The version operations separately verify reuse of generated VERSION and the
+shared release algorithms. Workflow operation ordering is recorded by the
+workflow contracts.
 
 Existing or intended home: `scripts/release-version.sh`. Tier: checkout.
 
@@ -82,4 +92,4 @@ Binding: Finding:  version-wrapper/notes-generator-only: build lib/version wrapp
 >    `$SHIPYARD_SCRIPTS/release-notes.sh` directly from `release.yml` (see Release notes, above) — do not
 >    copy `build/release-notes-file.sh`, which is legacy with zero product callers.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root .` to check the authored entrypoints.
