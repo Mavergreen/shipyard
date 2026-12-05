@@ -316,7 +316,7 @@ signer-pinned	operation	declared	-	typed	scoped	signer-pinned.md	planned	check	o
 signing-no-key-exposure	runtime	declared	-	typed	scoped	signing-no-key-exposure.md	planned	check	runtime	legacy-home=scripts/sign_and_appcast.sh	pending
 single-adaptive-artifact	artifact	declared	-	typed	scoped	single-adaptive-artifact.md	planned	check	artifact	legacy-home=scripts/stage_product.sh	pending
 single-resolved-product	operation	declared	-	typed	scoped	single-resolved-product.md	planned	check	operation	legacy-home=scripts/fetch_clang22.sh	pending
-skill-discovery	decision	declared	-	typed	scoped	skill-discovery.md	planned	check	decision	legacy-home=scripts/shipyard-scaffold.sh	pending
+skill-discovery	decision	minimally-owned-project-agent-discovery	rules/scaffold-render.sh	typed	none	skill-discovery.md	implemented	initialize-skill-discovery	shipyard-scaffold	new-project-settings-and-native-owned-file-check	tests/shipyard-scaffold-test.sh
 skip-accounted	operation	declared-host-test-suite	run-strict-host-tests.sh	test-suite	none	skip-accounted.md	implemented	run-strict-host-tests	strict-host	declared-test-host-and-observable-skip-results	tests/run-repo-tests-test.sh
 slim-exclusions	operation	installed-host-slim-exclusions	rules/installed-helper.sh	typed	none	slim-exclusions.md	implemented	mavergreen-slim	installed-helper	target-volume-host-macho-and-protected-payload	tests/policy-installed-helper-output-test.sh
 slim-host	runtime	declared	-	typed	scoped	slim-host.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending

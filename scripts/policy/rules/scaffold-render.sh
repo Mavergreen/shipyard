@@ -101,6 +101,23 @@ cp "$w/manifest" "$w/tree/.shipyard-scaffold.tsv"
 printf '/VERSION\n.superpowers/\n.idea/\n/_build/\n' > "$w/tree/.gitignore"
 printf 'platform\nspec\n' > "$w/tree/comment-reasons"
 owned_files='.shipyard-scaffold.tsv .gitignore comment-reasons .github/renovate.json build/msc.sh build/release-plan.sh'
+skill_discovery=$(value skill-discovery)
+if [ -n "$skill_discovery" ];then
+ mkdir "$w/tree/.claude"
+ cat > "$w/tree/.claude/settings.json" <<'JSON'
+{
+  "extraKnownMarketplaces": {
+    "mavergreen": {
+      "source": { "source": "github", "repo": "Mavergreen/shipyard" }
+    }
+  },
+  "enabledPlugins": {
+    "mavergreen@mavergreen": true
+  }
+}
+JSON
+ owned_files="$owned_files .claude/settings.json"
+fi
 build_host=$(value build-host)
 port_version=$(value shared-port-version)
 if [ -n "$build_host" ];then
@@ -229,6 +246,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 missing_owned() { echo "scaffold: missing owned file: $1" >&2;exit 1; }
 if [ -n "$check" ];then
  [ ! -L "$check/.github" ] && [ ! -L "$check/build" ] || exit 2
+ [ -z "$skill_discovery" ] || [ ! -L "$check/.claude" ] || exit 2
  if [ -n "$build_host" ] || [ "$kind" = shared-port ] || [ -n "$port_version" ];then
   [ ! -L "$check/.github/workflows" ] || exit 2
  fi

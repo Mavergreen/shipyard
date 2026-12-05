@@ -1,6 +1,6 @@
 # skill-discovery
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in newly generated scaffold projects. The owned project settings identify the Mavergreen Shipyard marketplace and its conventions plugin, with no skill copied into the project. The shared check verifies that configuration. Existing manifests without the discovery marker retain their original owned files. Installing the plugin in a contributor’s account remains a separate user action.
 
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: decision.
 

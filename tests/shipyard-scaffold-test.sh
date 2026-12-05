@@ -11,6 +11,24 @@ sh "$here/scripts/shipyard-scaffold.sh" outside-upstream widget --out "$w/widget
 [ -f "$w/widget/README.md" ] && [ -f "$w/widget/INGREDIENTS.md" ] && [ -f "$w/widget/build/msc.sh" ] || { echo 'FAIL: missing scaffold files';exit 1; }
 cmp -s "$here/scripts/templates/msc.sh" "$w/widget/build/msc.sh" || { echo 'FAIL: scaffold discovery drift';exit 1; }
 sh "$here/scripts/shipyard-scaffold.sh" --check "$w/widget" > "$w/check" 2> "$w/error"
+# spec: scripts/shipyard-scaffold.sh -- new repositories discover the canonical marketplace without copying a skill or editing user configuration.
+sh "$here/scripts/policy/structured/read.sh" read-json "$w/widget/.claude/settings.json" --out "$w/discovery-model"
+awk -F '\t' '
+ $1=="scalar" && $2=="$/extraKnownMarketplaces/mavergreen/source/source" && $3=="string" && $4=="github" {type=1}
+ $1=="scalar" && $2=="$/extraKnownMarketplaces/mavergreen/source/repo" && $3=="string" && $4=="Mavergreen/shipyard" {repo=1}
+ $1=="scalar" && $2=="$/enabledPlugins/mavergreen@mavergreen" && $3=="boolean" && $4=="true" {plugin=1}
+ END{exit !(type && repo && plugin)}' "$w/discovery-model" || { echo 'FAIL: scaffold did not declare the family marketplace';exit 1; }
+[ ! -e "$w/widget/.claude/skills" ] || { echo 'FAIL: scaffold copied local skill code';exit 1; }
+cp -pR "$w/widget" "$w/old-scaffold"
+rm "$w/old-scaffold/.claude/settings.json"
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="skill-discovery" {next} $1=="end" {$2--} {print}' \
+  "$w/widget/.shipyard-scaffold.tsv" > "$w/old-scaffold/.shipyard-scaffold.tsv"
+sh "$here/scripts/shipyard-scaffold.sh" --check "$w/old-scaffold" > "$w/old-check"
+cp "$w/widget/.claude/settings.json" "$w/settings"
+printf '{}\n' > "$w/widget/.claude/settings.json"
+rc=0;sh "$here/scripts/shipyard-scaffold.sh" --check "$w/widget" > "$w/discovery-drift" 2> "$w/error" || rc=$?
+[ "$rc" = 1 ] && grep -qF 'owned file drift: .claude/settings.json' "$w/error" || { echo 'FAIL: scaffold accepted different marketplace settings';exit 1; }
+cp "$w/settings" "$w/widget/.claude/settings.json"
 # spec: scripts/product-name.sh -- new scaffolds must reject reserved names and new cross products through the shared registry authority.
 for short in base mavergreen widget-cross;do
  rc=0;sh "$here/scripts/shipyard-scaffold.sh" outside-upstream "$short" --out "$w/forbidden-$short" --facts "$w/facts" > "$w/forbidden-output" 2> "$w/error" || rc=$?
