@@ -1,8 +1,12 @@
 # notes-no-tangents
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for explicit causal and historical markers in new authored change fragments.
 
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+The release-notes generator refuses a change that uses “because” as a separate
+word or starts with “historically”, “originally” or “for background”. It accepts
+a before-and-now account of a behavior the user can see. Standing notices,
+rebuild instructions and already-published notes retain their existing behavior.
+The decision that unrelated words constitute a tangent remains editorial.
 
 ## Source context
 

@@ -28,6 +28,26 @@ X
 ok "two sentences, one line" <<'X'
 Does it work? Yes.
 X
+OPTS=--change
+no "new changes split two sentences" 'put each change in its own file' <<'X'
+Downloads resume. Previews now open.
+X
+no "separate question and answer" 'put each change in its own file' <<'X'
+Does it work? Yes.
+X
+ok "version and abbreviation within a change" <<'X'
+On Mac OS X 10.9, filenames containing e.g. accented letters now appear.
+X
+ok "a before-and-now user outcome" <<'X'
+Downloads used to pause when you logged out and now continue.
+X
+no "a reason attached to a change" 'omit reasons or history' <<'X'
+Downloads resume because the connection timeout is longer.
+X
+no "a historical lead" 'omit reasons or history' <<'X'
+Historically, folder names appeared in capitals.
+X
+OPTS=
 printf 'Stop now stays stopped.\r' > "$work/s.txt"
 sh "$S" "$work/s.txt" >/dev/null 2>&1 || { echo "FAIL should pass: CRLF, no final newline"; exit 1; }
 ok "stoplist acronym" <<'X'
