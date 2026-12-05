@@ -1144,6 +1144,7 @@ if [ -n "$identity_output" ];then
       }
       if($1=="installs") count["install-path"]++
       if($1=="go-trimpath") count["go-trimpath"]++
+      if($1=="deviation" && $2~/^(sdk-pin|cxxabi)(:|$)/) count["compat-exception-scoped"]++
       if($1=="macho" && $4=="x86_64" && $5~/^(EXECUTE|DYLIB|BUNDLE)$/ && $6~/^10[.]9([.]0)*$/)
         mavericks[$2 SUBSEP $3]=1
       if($1=="macho-signature" && $4=="x86_64" && $5=="absent")
