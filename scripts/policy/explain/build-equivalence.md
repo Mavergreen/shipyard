@@ -1,8 +1,19 @@
 # build-equivalence
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-planned paired distributions and their declared
+comparable artifact roles.
 
-Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
+Implementation: `scripts/policy/equivalence-observation.sh`. Tier: artifact.
+
+`produce` compares the source-selected packages, standalone archives and
+programs through the shared `build-equivalence.sh` batch. It requires fresh
+conformance observations for both sides and one matching reader profile,
+binds the compared bytes, and checks deviation usage across the complete
+batch. `verify` independently replays the comparison before accepting the
+retained result. The native comparator preserves its two-input CLI and
+difference output. The caller supplies the two build outputs and their
+provenance. The comparator measures the artifacts without deciding where
+either build ran or which producer a family should adopt.
 
 The Recaulk `20261201.1` libraries from the published Linux-built package were
 compared with a 10.9.5 build from release commit `1ade7d41` using Clang
