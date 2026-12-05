@@ -346,7 +346,7 @@ stuck-renovate-diagnosed	remote	declared	-	typed	scoped	stuck-renovate-diagnosed
 subshell-status-read	checkout	declared	rules/shell.sh	source-path	scoped	subshell-status-read.md	implemented	check	checkout	authored-snapshot,structured-workflow-model	tests/policy-shell-contracts-test.sh
 system-replace-target	runtime	declared	-	typed	scoped	system-replace-target.md	planned	check	runtime	legacy-home=scripts/package-system-replace.sh	pending
 system-replace-validated	runtime	declared	-	typed	scoped	system-replace-validated.md	planned	check	runtime	legacy-home=scripts/package-system-replace.sh	pending
-system-restore-no-clobber	runtime	declared	-	typed	scoped	system-restore-no-clobber.md	planned	check	runtime	legacy-home=scripts/package-system-replace.sh	pending
+system-restore-no-clobber	operation	installed-system-restore	rules/installed-helper.sh	typed	none	system-restore-no-clobber.md	implemented	mavergreen-system-restore	installed-helper	target-volume-links-saved-originals-and-restore-retry	tests/policy-installed-helper-output-test.sh
 tag-history-immutable	operation	publish-tag-observation	rules/assert-tag-publishable.sh	typed	none	tag-history-immutable.md	implemented	inspect-publish-tag	release-publish	exact-remote-tag-inventory	tests/assert_tag_publishable.bats
 target-default	artifact	declared	-	typed	scoped	target-default.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
 target-default-triple-agrees	artifact	declared	-	typed	scoped	target-default-triple-agrees.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending

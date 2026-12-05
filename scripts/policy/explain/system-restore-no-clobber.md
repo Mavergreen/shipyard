@@ -1,8 +1,12 @@
 # system-restore-no-clobber
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. Restoration confines all
+destination parents to the selected volume, preserves foreign files, and
+retains state if any path cannot be restored. The helper remembers already
+restored originals so a retry can complete after a partial restoration.
+The helper's check command reports replacement drift.
 
-Existing or intended home: `scripts/package-system-replace.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 
