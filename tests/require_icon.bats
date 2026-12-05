@@ -86,6 +86,26 @@ EOF
   [[ "$out" == *"PLACEHOLDER"* ]] || { echo "$out"; return 1; }
 }
 
+@test "require_icon: an additional hash list cannot hide a registered placeholder" {
+  d="$(mktemp -d "${TMPDIR:-/tmp}/reqph.XXXXXX")"
+  mkdir -p "$d/src" "$d/shipyard/scripts/policy"
+  cp "$SHARED/MavericksDecisions.cmake" "$d/shipyard/"
+  cp "$SHARED/scripts/policy/icon-decision.cmake" "$d/shipyard/scripts/policy/"
+  printf 'registered placeholder fixture\n' > "$d/src/AppIcon.icns"
+  shasum -a 256 < "$d/src/AppIcon.icns" | awk '{print $1}' > "$d/shipyard/scripts/placeholder-icons.sha256"
+  : > "$d/extra.sha256"
+  cat > "$d/src/CMakeLists.txt" <<EOF
+cmake_minimum_required(VERSION 3.16)
+project(t LANGUAGES NONE)
+include("$d/shipyard/MavericksDecisions.cmake")
+add_custom_target(app)
+mavericks_require_icon(TARGET app ICNS "$d/src/AppIcon.icns")
+EOF
+  run cmake "-DMAVERICKS_PLACEHOLDER_DENYLIST=$d/extra.sha256" -S "$d/src" -B "$d/build"
+  st=$status; out=$output; rm -rf "$d"
+  [ "$st" -ne 0 ] && [[ "$out" == *"known PLACEHOLDER"* ]] || { echo "$out"; return 1; }
+}
+
 @test "require_icon: denylisted placeholder + MAVERICKS_ALLOW_GENERIC_ICON -> configures" {
   d="$(mktemp -d "${TMPDIR:-/tmp}/reqpha.XXXXXX")"; printf 'solid-fill placeholder\n' > "$d/AppIcon.icns"
   h="$(shasum -a 256 "$d/AppIcon.icns" | awk '{print $1}')"
