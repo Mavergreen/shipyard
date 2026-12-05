@@ -795,9 +795,21 @@ done
 #       binary or a declared sdk-pin:<glob> deviation names its path.
 while read -r kind file path arch ft mn sd sha; do
   [ "$kind" = macho ] || continue
-  shipyard_sdk_exempt_sha256 "$sha" && continue
-  why="$(shipyard_sdk_rule "$arch" "$ft" "$mn" "$sd")" \
-    || fail sdk-pin "$file installs $(dec "$path") ($arch): $why" "$(dec "$path")" "$file"
+  if shipyard_sdk_exempt_sha256 "$sha";then
+    identity_finding sdk-pin measured
+    identity_finding sdk-pin exempt-with-record
+    echo "conformance: sdk-pin: $file installs $(dec "$path") ($arch): pinned third-party bytes; SDK values are exempt"
+    continue
+  fi
+  if why="$(shipyard_sdk_rule "$arch" "$ft" "$mn" "$sd")";then
+    case "$arch:$ft:$mn:$sd" in
+      x86_64:KEXTBUNDLE:*|x86_64:OBJECT:10.9:n/a|x86_64:OBJECT:-:-) identity_finding sdk-pin unmeasured ;;
+      *) identity_finding sdk-pin measured ;;
+    esac
+  else
+    identity_finding sdk-pin measured
+    fail sdk-pin "$file installs $(dec "$path") ($arch): $why" "$(dec "$path")" "$file"
+  fi
 done < "$facts"
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Family conventions" check 37 --
@@ -1017,13 +1029,16 @@ if [ -n "$identity_output" ];then
     $2=="measured" {count[$1]+=$3}
     $2=="fail" {failed[$1]+=$3}
     $2=="exempt-with-record" {exempt[$1]+=$3}
+    $2=="unmeasured" {unmeasured[$1]+=$3}
     END {
       for(subject in unsigned_x86)if(subject in mavericks)count["x86-signature-optional"]++
       for(i=1;i<=rule_count;i++) {
         rule=rules[i]; n=count[rule]+0
-        if(failed[rule])print "result",rule,"fail","dist",failed[rule] " identity violation(s) among " n " measured subjects","fix the named conformance findings"
-        else if(exempt[rule])print "result",rule,"exempt-with-record","dist",exempt[rule] " documented identity deviation(s) among " n " measured subjects","see conformance findings"
-        else if(n)print "result",rule,"pass","dist",n " measured subjects","-"
+        partial=unmeasured[rule] ? "; " unmeasured[rule] " slices without usable SDK metadata" : ""
+        if(failed[rule])print "result",rule,"fail","dist",failed[rule] " identity violation(s) among " n " measured subjects" partial,"fix the named conformance findings"
+        else if(exempt[rule])print "result",rule,"exempt-with-record","dist",exempt[rule] " documented identity deviation(s) among " n " measured subjects" partial,"see conformance findings"
+        else if(n)print "result",rule,"pass","dist",n " measured subjects" partial,"-"
+        else if(unmeasured[rule])print "result",rule,"not-applicable","dist",unmeasured[rule] " slices observed without usable SDK metadata","-"
         else print "result",rule,"not-applicable","dist","no applicable subjects in the measured distribution","-"
       }
       print "end",rule_count

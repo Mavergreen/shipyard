@@ -114,11 +114,13 @@ shipyard_sdk_rule() {  # $1 arch, $2 filetype, $3 minos, $4 sdk
     [ "$1" = x86_64 ] && return 0
     echo "a kext must be x86_64, not $1"; return 1
   fi
-  case "$1" in
-    x86_64) _want_sdk=10.9 ;;
-    arm64)  _want_sdk=11.3 ;;
-    *) echo "arch $1 has no pinned SDK (only x86_64 and arm64 do)"; return 1 ;;
-  esac
+  _sdk_pin="$(shipyard_sdk_pin "$1")" || {
+    echo "arch $1 has no pinned SDK (only x86_64 and arm64 do)"
+    return 1
+  }
+  _want_sdk="${_sdk_pin##* }"
+  _want_sdk="${_want_sdk#MacOSX}"
+  _want_sdk="${_want_sdk%.sdk}"
   _want_min="$(shipyard_sdk_floor "$1")"
   # platform: an object file (a static archive's member, x86_64 only) may record sdk "n/a" when
   #           compiled against a 10.9 SDK with no SDKSettings.json to read a version from (Apple ships
@@ -140,4 +142,4 @@ shipyard_sdk_rule() {  # $1 arch, $2 filetype, $3 minos, $4 sdk
 SHIPYARD_SDK_EXEMPT_SHA256='95ad6ce1558b1ffef550455bf9aa05ad6686d434279631d170ab92fb3747c93f
 afc568f0d8d2a93eb9e59cda546cafab0a14cc60a4d78b4c611800d33ad5dced
 4ea4718635b69a7746078674aba2af31249d20e3155010bd06f1e9d5487c94b2'
-shipyard_sdk_exempt_sha256() { [ -n "$1" ] && printf '%s\n' "$SHIPYARD_SDK_EXEMPT_SHA256" | grep -qx "$1"; }
+shipyard_sdk_exempt_sha256() { [ -n "$1" ] && printf '%s\n' "$SHIPYARD_SDK_EXEMPT_SHA256" | grep -Fqx -- "$1"; }
