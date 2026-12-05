@@ -340,6 +340,19 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree, $3 = native dist
   ' "$sa_tmp/volume-origins" > "$sa_tmp/manifest-origins" ||
     { _pf_why="cannot validate installed manifest origins for $1";return 1; }
   cat "$sa_tmp/manifest-origins" || return 1
+  # spec: tests/set-install-floor-base-test.sh -- recheck multipart layout from the package's actual choices and validated installed manifest origin.
+  if LC_ALL=C awk '$1=="component" && $2~/^dev[.]mavergreen[.].*[.]part-/ && $3=="version" {found=1} END{exit !found}' "$3";then
+    _part_python=$(command -v python3 || command -v python) || { _pf_why='cannot read multipart Distribution without Python';return 1; }
+    _part_status=0
+    "$_part_python" "$SELF/policy/multipart-package-layout.py" "$2" "$sa_tmp/volume-origins" > "$sa_tmp/multipart.log" 2>&1 || _part_status=$?
+    case "$_part_status" in
+      0) printf 'multipart-package-layout %s pass -\n' "$1";;
+      1) printf 'multipart-package-layout %s fail %s\n' "$1" "$(tail -1 "$sa_tmp/multipart.log" | enc)";;
+      *) _pf_why="cannot measure multipart package $1: $(tail -1 "$sa_tmp/multipart.log")";return 1;;
+    esac
+  else
+    printf 'multipart-package-layout %s not-applicable -\n' "$1"
+  fi
   macho_facts "$1" "$_root" "$(printf '%s' "$_loc" | enc)" > "$sa_tmp/package-machos" || { _pf_why="$_mf_why"; return 1; }
   cat "$sa_tmp/package-machos" || return 1
   ( cd "$_root" && find . \( -type f -o -type l \) ) > "$sa_tmp/installed-paths" ||
@@ -566,6 +579,9 @@ for f in "$dist"/*; do
           ident="$(sed -n '/<pkg-info/ s/.*[[:space:]]identifier="\([^"]*\)".*/\1/p' "$x/x/PackageInfo" 2>/dev/null | head -1)"
           floor=""
           comps="$ident"
+          case "$ident" in dev.mavergreen.*.part-*)
+            sh "$SELF/pkg_read.sh" facts "$x/x" > "$x/distribution-facts" || { rm -rf "$x"; abort "cannot identify component of $b"; };;
+          esac
         fi
         # spec: tests/artifact-conformance-test.sh -- the fact stream is whitespace-delimited, so a
         #       value containing a space would silently shift the fields after it; collapsed to

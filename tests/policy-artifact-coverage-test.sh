@@ -14,6 +14,7 @@ asset build-info.txt 50
 asset program 60
 asset SHA256SUMS 70
 pkg p.pkg 1.2-mavericks.1 10.9.5 dev.mavergreen.p
+multipart-package-layout p.pkg not-applicable -
 standalone p.tar.gz ok
 standalone-checks p.tar.gz pass pass not-applicable pass
 standalone-relocation p.tar.gz pass
@@ -44,7 +45,7 @@ go-trimpath-scan p.tar.gz bin/program
 macho-signature p.tar.gz bin/program x86_64 absent
 FACTS
 run 0 "$w/payload-macho" inner-payload-digests
-for observation in standalone-checks standalone-relocation standalone-notes-view standalone-requires-view notes-standalone notes-standalone-requires go-trimpath-scan macho-signature;do
+for observation in standalone-checks standalone-relocation standalone-notes-view standalone-requires-view notes-standalone notes-standalone-requires go-trimpath-scan macho-signature multipart-package-layout;do
  awk -v missing="$observation" '$1!=missing' "$w/facts" > "$w/missing-observation"
  run 2 "$w/missing-observation" "missing-$observation"
 done

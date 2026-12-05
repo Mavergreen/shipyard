@@ -1,10 +1,10 @@
 # large-package-components
 
-State: planned for complete large-product acceptance. The component assembly and receipt-cleanup paths have scoped proof.
+State: implemented for the static package layout when a distribution declares numbered parts.
 
 Contract: Products over4GiB use ordered disjoint components in one archive after base. First product component carries identity/manifest/scripts; parts numbered from2 use identifier.part-N, no scripts or helper registration. Uninstall forgets part receipts. Revisit only on demonstrated10.9 acceptance of a component over4GiB.
 
-Intended home: `scripts/set_install_floor.sh`.
+Home: `scripts/set_install_floor.sh` and `scripts/policy/rules/artifact.sh`.
 
 The shared component writer rejected an aggregate of 4,294,967,296 bytes
 from two 2 GiB files on Mavericks with pinned Stevedore 20261202.1.
@@ -13,6 +13,12 @@ ordered component identities, script-free additional parts, and disjoint
 installed file paths. Exactly one regular product manifest must install from
 the first product component, even when a later part has its own install
 location. Validation uses the package reader's native namespace listing.
+The artifact gate reads the completed Distribution and its actual component
+metadata. It verifies that the base and primary precede the numbered parts,
+that no part is conditionally disabled, and that the primary owns the regular
+manifest in the validated installed namespace. Each declared part is
+script-free. Packages without numbered parts receive `not-applicable` from
+this layout adapter.
 
 With the same pinned writer on 10.9.5, a synthetic archive carrying two
 disjoint 2 GiB files and a 183-byte manifest assembled successfully. Its
