@@ -94,6 +94,23 @@ label="a malformed entry for ANY check fails the guard closed, even for a clean 
 ingredients '- scheme:no space after the colon'
 fails "$w/build/bin/good"
 
+# spec: scripts/policy/explain/compat-exception-scoped.md -- malformed SDK scopes stop both the build guard and package facts.
+mkdir "$w/scope-dist"
+printf 'fixture asset\n' > "$w/scope-dist/published.txt"
+for declaration in '- sdk-pin:*/bin/tool with spaces: bad scope' \
+ '- sdk-pin:*/bin/tool:extra: bad scope' '- sdk-pin : bad check delimiter';do
+  label="invalid SDK declaration $declaration"
+  ingredients "$declaration"
+  fails "$w/build/bin/good"
+  says 'sdk-pin'
+  if sh "$here/../scripts/artifact-facts.sh" "$w/scope-dist" 1.0-mavericks.1 "$w/repo" > "$w/scope-facts" 2> "$w/scope-error";then
+    echo "FAIL: package facts accepted $declaration"
+    exit 1
+  fi
+  grep -q '^abort ' "$w/scope-facts"
+  grep -q 'sdk-pin' "$w/scope-error"
+done
+
 label="an excuse covers only the sdk rule: an arch outside MAVERICKS_ALLOW_ARCHS still fails"
 ingredients '- sdk-pin:*/bin/armtool: prebuilt upstream'
 fails "$w/build/bin/armtool"; says "arches 'arm64' != 'x86_64'"
