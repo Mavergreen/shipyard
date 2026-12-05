@@ -108,7 +108,7 @@ function add_job_names(wf,job,prefix,wants_build, path,i,label,name,loc) {
 function inspect_jobs(wf,prefix,boundary,depth, i,j,path,target,root_job,name) {
  if(depth>64 || active[wf]++)fail("reusable workflow closure contains a cycle")
  for(i=0;i<job_count[wf];i++) {
-  j=jobs[wf,i];path="$/jobs/" j;root_job=(boundary==""?j:boundary);target=calls[wf,j]
+  j=jobs[wf,i];path="$/jobs/" j;root_job=(boundary==""?j:boundary);target=reusable_target[wf,j]
   if(target!="") {
    name=value[wf,path "/name"];if(name=="")name=j
    if(index(name,"${{") || kind[wf,path "/strategy"]!="")fail("a reusable caller needs a literal nonmatrix job name")
@@ -123,7 +123,7 @@ function inspect_jobs(wf,prefix,boundary,depth, i,j,path,target,root_job,name) {
 FILENAME==manifest {
  if($1=="identity" && $2=="entry")entry=$3
  if($1=="workflow")model_workflow[bundle "/" $5]=$2
- if($1=="call") {if($4!="local")fail("same-tree needs the complete local workflow closure");calls[$2,$3]=$5}
+ if($1=="call") {if($4!="local")fail("same-tree needs the complete local workflow closure");reusable_target[$2,$3]=$5}
  next
 }
 FILENAME==bindings {
