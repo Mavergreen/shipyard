@@ -29,6 +29,9 @@ for floor in 10.9 10.10;do
  sh "$here/scripts/policy/artifact-observation.sh" produce --root "$r" --plan "$w/$floor.plan" --dist "$w/dist" --evidence "$w/$floor.evidence" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: raw program floor $floor returned $rc expected $expected";cat "$w/error";if [ -f "$w/$floor.evidence/consumer.log" ];then cat "$w/$floor.evidence/consumer.log";fi;if [ -f "$w/$floor.evidence/observation.tsv" ];then cat "$w/$floor.evidence/observation.tsv";fi;exit 1; }
  awk '$1=="macho" && $2=="widget-1.2-mavericks.1" && $3==$2 && $4=="x86_64" {n++} END{exit n!=1}' "$w/$floor.evidence/facts.txt" || { echo 'FAIL: declared raw program was not actually measured';exit 1; }
+ verdict=fail; [ "$expected" -ne 0 ] || verdict=pass
+ awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="sdk-pin" && $3==verdict {n++} END{exit n!=1}' "$w/$floor.evidence/observation.tsv" \
+  || { echo "FAIL: native program did not report sdk-pin $verdict";exit 1; }
  rc=0
  sh "$here/scripts/policy/artifact-observation.sh" verify --root "$r" --plan "$w/$floor.plan" --dist "$w/dist" --evidence "$w/$floor.evidence" --out "$w/$floor.report" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: raw program verification returned $rc expected $expected";cat "$w/error";exit 1; }
@@ -47,6 +50,28 @@ for floor in 10.9 10.10;do
   NM=$w/nm-ok;export NM
  fi
 done
+# spec: scripts/policy/explain/sdk-fetch-only.md -- a 10.9-floor binary carrying a fetch-only SDK version still fails per-slice conformance.
+mkdir "$w/fetch-only"
+name=widget-1.2-mavericks.1
+"$cl/bin/clang" --no-default-config -w -fuse-ld=lld --ld-path="$cl/bin/ld64.lld" -target x86_64-apple-macos10.9 \
+ -isysroot "$sdk" -Wl,-platform_version,macos,10.9,26.1 "$w/main.c" -o "$w/fetch-only/$name"
+printf '%s\n' "$name" > "$w/programs"
+sh "$here/scripts/artifact-facts.sh" "$w/fetch-only" 1.2-mavericks.1 "$r" --programs "$w/programs" > "$w/fetch-only.facts"
+rc=0
+sh "$here/scripts/check-artifact-conformance.sh" --identity-observations "$w/fetch-only.report" \
+ < "$w/fetch-only.facts" > "$w/out" 2> "$w/error" || rc=$?
+[ "$rc" -eq 1 ] || { echo "FAIL: fetch-only SDK returned $rc";cat "$w/error";exit 1; }
+grep -q 'records minos 10.9 sdk 26.1' "$w/error"
+awk -F '\t' '$1=="result" && $2=="sdk-pin" && $3=="fail" {n++} END{exit n!=1}' "$w/fetch-only.report"
+
+# spec: scripts/policy/explain/sdk-pin.md -- metadata-less legacy slices cannot prove the SDK used to compile them.
+printf '%s\n' 'expected 1.2-mavericks.1' 'macho widget widget x86_64 OBJECT - - aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' \
+ 'macho widget plugin x86_64 KEXTBUNDLE - - bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' \
+ 'end-of-facts' > "$w/unrecorded.facts"
+sh "$here/scripts/check-artifact-conformance.sh" --identity-observations "$w/unrecorded.report" \
+ < "$w/unrecorded.facts" > "$w/out" 2> "$w/error" || { cat "$w/error";exit 1; }
+awk -F '\t' '$1=="result" && $2=="sdk-pin" && $3=="not-applicable" && $5 ~ /^2 slices observed without usable SDK metadata/ {n++} END{exit n!=1}' "$w/unrecorded.report"
+
 printf 'changed\n' >> "$w/dist/widget-1.2-mavericks.1"
 rc=0
 sh "$here/scripts/policy/artifact-observation.sh" verify --root "$r" --plan "$w/10.9.plan" --dist "$w/dist" --evidence "$w/10.9.evidence" --out "$w/stale.report" > "$w/out" 2> "$w/error" || rc=$?

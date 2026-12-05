@@ -99,5 +99,6 @@ for v in $(shipyard_sdk_versions); do shipyard_sdk_short "$v" >/dev/null || { ec
 shipyard_sdk_exempt_sha256 4ea4718635b69a7746078674aba2af31249d20e3155010bd06f1e9d5487c94b2 || { echo "FAIL: Sparkle fileop is exempt"; exit 1; }
 if shipyard_sdk_exempt_sha256 0000000000000000000000000000000000000000000000000000000000000000; then echo "FAIL: arbitrary bytes are not exempt"; exit 1; fi
 if shipyard_sdk_exempt_sha256 ''; then echo "FAIL: an empty digest is not exempt"; exit 1; fi
+if shipyard_sdk_exempt_sha256 '[0-9a-f]*'; then echo "FAIL: a pattern is not an SDK exemption digest"; exit 1; fi
 
 echo "PASS: sdk-pins"
