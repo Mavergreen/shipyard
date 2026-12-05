@@ -585,13 +585,9 @@ A consumer's Renovate config is **`.github/renovate.json`**: `{"$schema", "exten
   anywhere else, and configures through shipyard's CMake package, gets a second, preset-only config
   written beside it by its first build. That dirties the tree `assert-tree-clean.sh` checks, and
   Renovate reads only the first config it finds, so one of the two is silently dead.
-- `check-family-conventions.sh` reads only `.github/renovate.json`. Checks 4, 4b and 13 never see
-  a config kept at the root, so such a repo is exempt from them without anyone deciding it should
-  be. The gate now enforces the location (check 26): a tracked Renovate config at any other
-  path, with or without `.github/renovate.json` beside it, fails.
+<!-- shipyard-policy retired renovate-automerge:5 -->
 
-When you find a root `renovate.json`, move it (`git mv renovate.json .github/renovate.json`); do not
-copy it.
+<!-- shipyard-policy retired renovate-automerge:6 -->
 
 **The `ignoreTests` policy (load-bearing):** the preset now defaults **`ignoreTests: false`** — automerge
 waits for a green build. That only works if **your repo produces a CI status check on Renovate PRs**:
