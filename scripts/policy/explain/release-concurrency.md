@@ -6,6 +6,13 @@ Runner: `scripts/policy/rules/workflow.sh` over the single native workflow model
 
 Canonical release YAML is checked across its complete declared event set plus the family push/PR/dispatch contract. PR grouping preserves the full ref and is the sole cancellation case. Non-PR grouping preserves the full numeric run ID with a proven fixed pattern or common start/end boundary; branch refs and PR run IDs are unavailable where they would make the key depend on the wrong queue identity. Literal and formatted forms are supported. Unknown queue inputs, computed property access, unsupported identity transformations, unproven numeric arrangements and open reusable callers block inspection. This proof does not validate publication eligibility, job outcomes or actual execution. The expected event catalog, source/model bindings, result coverage and process status are independently checked; a missing case cannot pass after a completion recount. Missing release source is not applicable to this property; workflow presence and orchestration retain their separate contracts.
 
+The source proof also separates PR ref groups from numeric run groups under
+GitHub’s case-insensitive queue comparison. Every directly declared job in
+that release workflow must use a separate queue namespace. A literal job group
+or a group with a provably separate fixed ASCII prefix satisfies this check.
+An overlapping or opaque job group blocks the proof. Queues authored in other
+workflows or inside called workflows require separate source evidence.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

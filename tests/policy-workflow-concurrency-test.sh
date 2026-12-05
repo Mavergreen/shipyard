@@ -61,6 +61,33 @@ sed "s|refs/pull/{0}/merge|run-{0}|" "$w/shared-namespace" > "$w/workflow"
 run 0 separate-pr-and-release-prefixes
 sed 's/^  group:.*/  group: release-${{ github.event_name == '\''pull_request'\'' \&\& github.ref || github[(github.event_name == '\''push'\'' \&\& '\''actor'\'' || '\''run_id'\'')] || github.run_id }}/' "$w/original" > "$w/workflow"
 run 2 computed-queue-property
+cp "$w/original" "$w/workflow"
+cat >> "$w/workflow" <<'WORKFLOW'
+  package:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-${{ github.run_id }}
+      cancel-in-progress: true
+    steps:
+      - run: ':'
+WORKFLOW
+run 2 job-overlaps-release-namespace
+grep -Fq 'cannot prove job concurrency is separate from release run groups at $/jobs/package/concurrency' "$w/error"
+cp "$w/workflow" "$w/job-concurrency"
+sed 's|^      group: release-[$]|      group: RELEASE-$|' "$w/job-concurrency" > "$w/workflow"
+run 2 job-namespace-is-case-insensitive
+sed 's|^      group: release-[$].*|      group: release-refs/pull/123/merge|' "$w/job-concurrency" > "$w/workflow"
+run 2 job-overlaps-pr-namespace
+grep -Fq 'cannot prove job concurrency is separate from release PR groups at $/jobs/package/concurrency' "$w/error"
+sed 's|^      group: release-[$].*|      group: release-test-${{ matrix.part }}|' "$w/job-concurrency" > "$w/workflow"
+run 0 unrelated-job-expression-prefix
+sed 's|^      group: release-[$].*|      group: release-|' "$w/job-concurrency" > "$w/workflow"
+run 0 short-literal-job-name
+awk '/^    concurrency:$/ {print "    concurrency: build-test"; skip=2; next} skip {skip--; next} {print}' "$w/job-concurrency" > "$w/workflow"
+run 0 unrelated-job-scalar
+sed 's|^      group: release-[$].*|      group: ${{ inputs.queue }}|' "$w/job-concurrency" > "$w/workflow"
+run 2 job-group-unknown-prefix
+
 cp "$w/original" "$w/workflow";run 0 complete
 awk -F '\t' '$1=="result" {seen[$4]++;if($3!="pass")bad=1;n++} END{exit bad || n!=3 || seen["push"]!=1 || seen["pull_request"]!=1 || seen["workflow_dispatch"]!=1}' "$w/report" || { echo 'FAIL: event coverage is incomplete';exit 1; }
 catalog_hash=$(shasum -a 256 < "$w/catalog" | cut -c1-64)
