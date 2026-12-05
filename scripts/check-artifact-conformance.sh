@@ -142,6 +142,7 @@ fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (option
     reason="$(deviation_reason manifest "$_file")"
   fi
   if [ -n "$reason" ]; then
+    identity_finding exception-scoped measured
     identity_finding "$_observed" exempt-with-record
     echo "conformance: ${_c}: DECLARED DEVIATION${_file:+ (${_file})} -- $reason"
     return 0

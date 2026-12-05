@@ -167,6 +167,12 @@ for reason in 'A vendor runtime; exit: link the family runtime.' \
   printf '## Conformance deviations\n- cxxabi:lib/libc++abi.1.dylib: %s\n' "$reason" > "$w/INGREDIENTS.md"
   sh "$S" "$w" | grep -qxF "cxxabi lib/libc++abi.1.dylib $reason"
 done
+# spec: scripts/policy/explain/exception-scoped.md -- identity and artifact-neighbor exceptions must select actual subjects.
+for declaration in '- version: every package' '- floor:?: every feed' '- bundle-id:[a-z]*: every identifier' \
+                   '- install-path:Library/Bad Place/*: truncated scope' '- registry-read: every source path';do
+  printf '## Conformance deviations\n%s\n' "$declaration" > "$w/INGREDIENTS.md"
+  if sh "$S" "$w" > "$w/out" 2> "$w/error";then echo "FAIL: [$declaration] must be refused";exit 1;fi
+done
 # spec: SKILL.md "Conformance deviations" (build-equivalence) -- build-equivalence and build-equivalence-interface name the payload
 #       paths they excuse; a bare form or a glob of nothing but wildcards would excuse every difference.
 for kind in build-equivalence build-equivalence-interface; do
