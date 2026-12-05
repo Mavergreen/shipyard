@@ -78,6 +78,12 @@ verify() {
  sh "$here/scripts/policy/format.sh" validate "$w/$name.report"
 }
 verify release-assets-complete 0 "$original" published-artifact
+for foreign_input in 'run-id: 42' 'repository: Other/Project' 'artifact-ids: 123';do
+ awk -v input="$foreign_input" '{print} /^          name: [$][{][{] inputs[.]artifact [}][}]$/ {print "          " input}' \
+  "$original" > "$w/foreign-artifact.yml"
+ verify release-assets-complete 1 "$w/foreign-artifact.yml" foreign-artifact
+ rm "$w/foreign-artifact.report"
+done
 sed '/fail_on_unmatched_files:/d' "$original" > "$w/optional-uploads.yml"
 verify release-assets-complete 1 "$w/optional-uploads.yml" optional-uploads
 sed 's/body_path: dist/body_path: other/' "$original" > "$w/changed-body.yml"

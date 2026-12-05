@@ -1,8 +1,20 @@
 # artifact-gate-wired
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented as a checkout check in `scripts/policy/rules/package-source.sh`.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+For an authored package producer, the checkout check binds the final
+`artifact-facts.sh | check-artifact-conformance.sh` step to the exact directory
+collected by the required upload step. Scoped globs can select files under that
+directory. The native reader supports direct streams and a captured fact stream
+from the same shared producer, including a distribution directory bound through
+a literal runner-temp export. Unresolved steps between measurement and
+collection block the proof. The shared publisher must depend on the
+producer and consume that named artifact. A local shared publisher also has
+to pass the native release asset gate. A workflow can have a scoped
+`artifact-conformance` reason or delegate its package building to registered
+consumers as a `pkg-builder-library`. Custom collection or publication paths
+whose binding is unavailable report blocked. The check reads workflow source.
+The final conformance check runs when the workflow builds the actual package.
 
 ## Source context
 
