@@ -1,8 +1,17 @@
 # source-not-vendored
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the consumed source path supplied to the archive
+verification operation.
 
-Existing or intended home: `scripts/fetch_pinned_source.sh`. Tier: operation.
+Run `sh scripts/verify-fetched-source.sh --root PRODUCT --pin PATH --method
+github-tarball --archive ARCHIVE --tree SOURCE` before applying local patches.
+The operation checks the archive against the tracked pin, compares a fresh
+extraction with `SOURCE`, and observes whether that exact path contains tracked
+checkout files. A tracked source needs a verified immutable vendored directory
+and component pin to qualify for the documented exception.
+
+Select the actual source consumed by the build. The report binds its checkout
+snapshot, tracked pin, archive digest, and tree digest.
 
 ## Source context
 
@@ -30,4 +39,5 @@ Binding: Only declared tracked component-pinned immutable upstream trees qualify
 > vendored file is never edited: a change to upstream goes in a patch applied at build time, or upstream.
 > Revisit: a vendored tree needs a local edit.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-fetched-source-test.sh` for generated, tracked, and declared
+vendored source cases.

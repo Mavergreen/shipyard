@@ -38,8 +38,10 @@ pin)
   LC_ALL=C awk -v mode="$2" '
     /^#/ || /^[[:space:]]*$/ {next}
     { i=index($0,"="); k=substr($0,1,i-1); v=substr($0,i+1)
-      if(!i || k !~ /^(REPO|REF|DIGEST|SHA256|TREE_SHA256|TREE_FORMAT|URL|VERSION|TOP)$/ || v=="" || seen[k]++ || $0 ~ /[\r\t]/)bad=1
-      if(k ~ /^(URL|VERSION|TOP)$/ && mode!="release-archive")bad=1
+      if(!i || k !~ /^(REPO|REF|DIGEST|SHA256|TREE_SHA256|TREE_FORMAT|URL|VERSION|TOP|TARBALL_SHA256|LOCK_SHA256|TAG)$/ || v=="" || seen[k]++ || $0 ~ /[\r\t]/)bad=1
+      if(k ~ /^(URL|TOP)$/ && mode!="release-archive")bad=1
+      if(k=="VERSION" && mode!="release-archive" && mode!="component-tarball")bad=1
+      if(k ~ /^(TARBALL_SHA256|LOCK_SHA256|TAG)$/ && mode!="component-tarball")bad=1
       value[k]=v
     }
     END {
@@ -60,7 +62,15 @@ pin)
         exit
       }
       if(repo=="" || repo ~ /^-/ || length(d)!=40 || d ~ /[^a-f0-9]/ || seen["TREE_SHA256"] || seen["TREE_FORMAT"])bad=1
-      if(mode=="github-tarball") {if(length(sha)!=64 || sha ~ /[^a-f0-9]/ || repo !~ /^https:\/\/github.com\/[^\/]+\/[^\/]+$/)bad=1}
+      if(mode=="component-tarball") {
+        if(seen["SHA256"] && seen["TARBALL_SHA256"])bad=1
+        if(seen["TARBALL_SHA256"])sha=value["TARBALL_SHA256"]
+        lock_hash=value["LOCK_SHA256"]
+        if(seen["LOCK_SHA256"] && (length(lock_hash)!=64 || lock_hash~/[^a-f0-9]/))bad=1
+        if(seen["VERSION"] && value["VERSION"]!~/^[A-Za-z0-9][A-Za-z0-9._+-]*$/)bad=1
+        if(seen["TAG"] && value["TAG"]!~/^[A-Za-z0-9][A-Za-z0-9._+-]*$/)bad=1
+      }
+      if(mode=="github-tarball" || mode=="component-tarball") {if(length(sha)!=64 || sha ~ /[^a-f0-9]/ || repo !~ /^https:\/\/github.com\/[^\/]+\/[^\/]+$/)bad=1}
       else if(mode=="git") {if(value["REF"]=="" || value["REF"] ~ /^-/ || sha!="" || (repo !~ /^https:\/\/[^ ]+$/ && repo !~ /^file:\/\/\//))bad=1}
       else bad=1
       if(bad)exit 2

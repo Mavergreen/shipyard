@@ -1,8 +1,17 @@
 # source-verified
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for checksum-pinned GitHub commit tarballs and named
+release archives.
 
-Existing or intended home: `scripts/fetch_pinned_source.sh`. Tier: operation.
+Run `sh scripts/verify-fetched-source.sh --root PRODUCT --pin PATH --method
+github-tarball --archive ARCHIVE --tree SOURCE` before applying local patches.
+Select `release-archive` for a tracked URL, release version, archive digest,
+and expected archive root. The operation replays extraction from the retained
+archive offline and compares the actual consumed tree to that extraction.
+
+The report records a pinned commit or a named release as distinct identities.
+Upstream tag authenticity and signer identity require their own evidence.
+Maintainers choose and explain the strongest available verification method.
 
 ## Source context
 
@@ -29,4 +38,5 @@ Binding: Finding:  source-verified/deviation-reason: choose strongest upstream v
 
 > 7. Choose the upstream-verification method; note it if it deviates from a sibling.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-fetched-source-test.sh` for archive, consumed-tree and
+declaration fixtures.
