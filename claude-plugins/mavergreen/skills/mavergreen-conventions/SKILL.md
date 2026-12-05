@@ -1778,48 +1778,16 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   from the same YAML and, until this fix, got it wrong. A future split of "decide X" from "act on X
   already decided" needs one shared decision, never two independent parses of the same input.
 - **REQUIRED: every moved ingredient links to where its change is described.** `ingredient-notes.sh`
-  ends each `### Build ingredients` bullet with a link, resolved per pin (the file plus its KEY), the
-  first source that answers winning:
-  1. a `REF`, `TAG` or `VERSION` key in a `KEY=VALUE` pin that also carries
-     `REPO=https://github.com/<owner>/<repo>[.git]` links `<repo>/compare/<old>...<new>`. Only that key:
-     `BASE=` beside it in container-tools' `components/boot2docker/version` is a Debian image, and a
-     boot2docker compare would be a confidently wrong link for it;
-  2. the Renovate `customManager` that owns the pin — the repo's `.github/renovate.json` first, then
-     the shipyard preset it extends — where "owns" means its `managerFilePatterns` match the path and
-     its `matchStrings` put `currentValue` (or, with none, `currentDigest`) on that KEY's own line
-     (any line, for a whole-file pin). `github-releases` and `github-release-attachments` link
-     `https://github.com/<owner>/<repo>/releases/tag/<tag>`, `github-tags` links
-     `compare/<old tag>...<new tag>`; the tag is the version with `extractVersionTemplate`'s literal
-     text around `(?<version>…)` put back (`^v(?<version>.+)$` → `v<version>`,
-     `^swift-(?<version>.+)-RELEASE$` → `swift-<version>-RELEASE`), and `<owner>/<repo>` is
-     `packageNameTemplate`, else `depNameTemplate` when it has that shape. A template that is anything
-     but literal text around that one group — an optional `^v?`, alternation, a class — cannot say
-     which tag exists, so the manager owns the pin with no link rather than guess; so does a manager on
-     any other datasource (docker, git-refs). A manager whose upstream always tags with a `v` says
-     `^v`, not `^v?`;
-  3. this repo's own compare view, `https://github.com/<owner>/<repo>/compare/<prev tag>...<tag>`,
-     for a pin that is a whole file of this repo (our patch, script or template, a vendored blob like
-     `vendor/cacert.pem`, a TSV, a one-line version file no manager links), and for a KEY of a
-     `KEY=VALUE` pin that no manager owns (golang's `CA_SHA256` moving with `cacert.pem`, a config
-     literal like `MACOS_MIN`): the diff between the two releases is where its change is described.
-     A KEY a manager owns but cannot link (boot2docker's `BASE`, a `^v?` template) is not ours to
-     describe and goes on to 4. `<owner>/<repo>` is `GITHUB_REPOSITORY`, else the registry entry for
-     the lowercased product noun; with neither, this source does not apply;
-  4. otherwise a declared reason under `INGREDIENTS.md`'s `## Conformance deviations`:
-     `- unlinked:<pin path>[:KEY]: <reason>`, and the bullet ends `(no change notes: <reason>)`. The
-     scope is a shell glob matched against `<path>` or `<path>:<KEY>`, and `*` spans the colon: an
-     exact path does not cover a KEY in it, but a file glob does (`- unlinked:components/*: …` covers
-     every KEY of every file under `components/`). An unscoped `- unlinked: …` or `- unlinked:*: …`
-     would switch the rule off for the whole repo, so `deviations.sh` refuses it.
+  ends each `### Build ingredients` bullet with a link, resolved per pin (the file plus its KEY).
+  It tries the literal pin origin, then the Renovate manager that owns the pin. An unowned pin
+  can link to this repository's compare view. If no link applies, give a scoped reason. See
+  `shipyard-check --explain ingredient-link-owner` and `shipyard-check --explain ingredient-links`.
+<!-- shipyard-policy retired release-notes:38 -->
+<!-- shipyard-policy retired release-notes:39 -->
+<!-- shipyard-policy retired release-notes:40 -->
+<!-- shipyard-policy retired release-notes:41 -->
 
-  **One bump, one bullet:** in one pin file, when a key with a link moved or was added, every other
-  key of that file that moved or was added and has no owning manager of its own is part of that bump
-  — a `DIGEST` with its `REF`, python-315 sqlite's `SHA256` and `YEAR` with its `VERSION`, swift's
-  `*_SHA` and `*_TARBALL_SHA256` with their release keys, a new component file's `REPO` and `DIGEST`
-  with its `REF`, a `TARBALL_SHA256` added beside a moved `REF` — and gets no bullet. A key with its
-  own manager keeps its own bullet and link rule (boot2docker's `BASE`, which the docker manager owns,
-  still needs `unlinked:`). When no key in the file is linked, nothing folds: a `DIGEST` moving alone
-  is upstream re-tagging the same ref, and it links this repo's compare view like any unowned KEY.
+<!-- shipyard-policy retired release-notes:42 -->
 
   A bullet with none of these is bare, and **`check-release-notes.sh` refuses it**, naming the pin
   and the fixes — so the generator's self-check stops the release (saying the fix is in the repo,
@@ -1857,15 +1825,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   stripped ONLY under `--tag-glob`, never unconditionally — legacysupport carries a stray
   `v1.5.2-mavericks.1` tag beside the real `1.5.2-mavericks.1`, and stripping `v` on the default path
   would let the two collide.
-- **A pin that stops being a literal is still a real ingredient — just no longer a movable one.**
-  swift-runtime's `build.sh` pin `SWIFT_TAG` used to be a literal `KEY=VALUE` line and is now a DERIVED
-  expression (`SWIFT_TAG="swift-${SWIFT_VERSION}-RELEASE"`), exactly what "derive, never repeat" (above)
-  asks for. That used to read in the notes as `removed` — the same false statement in the other
-  direction from the `pins.env` false-positive above. It now reads
-  `still used, now computed rather than pinned (was <old value>)`, and never opens a
-  `### Build ingredients` section by itself: a pure derive-refactor with no literal pin actually
-  moving must still produce no section and no "rebuilt because build ingredients moved" claim — only
-  a real move earns the section, and the derived-pin bullet rides along with it when one does.
+<!-- shipyard-policy retired release-notes:46 -->
 - **Every gap is FATAL, and names its cause.** Notes used to be prose that must never fail a release,
   so every generated fragment was appended with `|| true` and `2>/dev/null` — which meant a broken
   hook, an unreadable pin, or a shallow checkout produced a *shorter* body and a green run. openssh
@@ -2732,13 +2692,8 @@ without building either:
   Linux-built one: 10.9's bsdtar 2.8 can neither record root:wheel nor leave out pax ctime. A `bin/`
   link is resolved within the staged root, absolute or relative; one landing in
   `Applications/<Name>.app` becomes `../<Name>.app/...`, and one that resolves nowhere fails.
-- **AppleDouble files are refused, never stripped.** `stage_standalone.sh` fails on a `._*` file in the
-  tree or a staged app, `check-standalone-archive.sh` on a `._*` entry, and `fetch_product_pkg.sh` on a
-  pkg whose Payload holds one, each naming the first.
-- **Nothing in a payload is group- or world-writable.** `build_component_pkg.sh` clears group and world
-  write on every entry but a symlink, keeping setuid and setgid (macfuse ships setuid helpers), and
-  makes the payload root 0755, so a umask-002 stage (Ubuntu's default) cannot make the installer chmod
-  `/` group-writable; `build-equivalence.sh` counts a mode difference as `bytes`.
+<!-- shipyard-policy retired standalone-archive:11 -->
+<!-- shipyard-policy retired standalone-archive:12 -->
 - **Judged by `check-standalone-archive.sh`**: the one top directory; no manifest, updater, launchd job,
   pkg scripts or AppleDouble entry; no symlink, `#!` script or text file naming `/usr/local/mavergreen`; every
   Mach-O's loads, rpaths and install name under `/usr/lib`, `/System`, `@rpath`, `@loader_path` or
@@ -2754,24 +2709,15 @@ without building either:
   (`share/man`, `share/doc`, `share/info`, `README*`, `LICENSE*`, `NOTICE*`, `CHANGELOG*`) and Mach-O
   strings naming a prefix only warn; configuration a program reads keeps failing. The release notes
   name the products the archive requires.
-- **Text that names a prefix on purpose is declared, path by path.** `- standalone-text:<archive-path
-  glob>: <reason>` under `## Conformance deviations` turns a script's or text file's findings (a
-  self-reference, an undeclared dependency, any `/usr/local/mavergreen` naming) into warnings for the
-  archive paths it matches, relative to `<short>-<version>/` (Go's
-  `src/crypto/x509/root_keychainunion_darwin*.go` names the CA bundles that programs built by the
-  toolchain read at run time). It never excuses a Mach-O load, rpath or install name, a symlink, or an
-  updater, manifest, launchd or AppleDouble finding; an entry that excuses nothing in any standalone
-  archive of the release fails as unused, and a bare form or an all-wildcard glob is refused. The
-  checker reads `--repo DIR` (default `.`), which `artifact-facts.sh` sets to the repo root, passing
-  `--defer-unused` so that unused entries are judged across the release.
+<!-- shipyard-policy retired standalone-archive:15 -->
 - **A dylib whose absolute install name is load-bearing is declared, path by path.**
   `- standalone-install-name:<glob>: <reason>` lets a matching dylib keep an install name outside the
   system and `@` prefixes only when that name is the file's own pkg install path, as libcxx22's
   `libc++abi.1.dylib` keeps `/usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib` so a process loads one
   libc++abi; any other name still fails. The glob is in pkg terms (`*/libcxx22/lib/libc++abi.1.dylib`)
   or the archive's own; loads and rpaths stay findings, and unused entries, bare forms and all-wildcard
-  globs fail as `standalone-text`'s do. Revisit: Drydock's C++-runtime checker ships, and the archive
-  check calls it instead.
+  globs fail under the same rule described by `shipyard-check --explain standalone-text`.
+  Revisit when Drydock's C++-runtime checker ships and the archive check calls it instead.
 - **A single static binary where the product allows it**, which a user can drop into `/usr/local/bin`
   or anywhere; otherwise the directory is the unit.
 - **The release notes describe the archive, from the archive.** `release-notes.sh --standalone
