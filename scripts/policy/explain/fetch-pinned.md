@@ -1,8 +1,16 @@
 # fetch-pinned
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for authored build and test fetch operands.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+Runner: `shipyard-check` uses `scripts/policy/rules/fetch-pinned.sh`.
+Legacy family check 28 uses the same native command readers. Tier: checkout.
+
+The reader locates fetch commands in shell, workflow, Dockerfile, and CMake
+source. Release tools must select a tag or endpoint explicitly. Command
+arguments for package installs and container images are checked for a
+`latest` selector. Scoped `unpinned` declarations preserve the authored
+reason for an intentional canary. The checkout gate freezes the tracked
+sources it reads.
 
 ## Source context
 
@@ -32,4 +40,4 @@ Binding: Finding:  ingredient-tracked/repackage-caller/ingredient-changes-report
 >    Wire `ingredient-notes.sh` into the notes step and `check-ingredient-pins.sh` into CI so releases
 >    state which ingredient moved.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` for the current registry state.
