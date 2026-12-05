@@ -14,7 +14,7 @@ stage() {  # $1 = scripts dir, then stage_product options
   _d="$1"; shift
   rm -rf "$w/stage"; mkdir -p "$w/stage/usr/local/mavergreen/swift-toolchain/bin"
   echo x > "$w/stage/usr/local/mavergreen/swift-toolchain/bin/swiftc"
-  sh "$S" --stage "$w/stage" --product swift-toolchain --name "Swift Toolchain" --version 1 --scripts-out "$_d" "$@"
+  sh "$S" --stage "$w/stage" --product swift-toolchain --name "Swift Toolchain" --version "${fixture_version:-1}" --scripts-out "$_d" "$@"
 }
 vol() {  # $1 = volume; products named after it are installed, with an old tree in place
   mkdir -p "$1/usr/local/mavergreen/swift-toolchain/bin"; echo old > "$1/usr/local/mavergreen/swift-toolchain/bin/swiftc"
@@ -85,4 +85,35 @@ test_refusals() {
 }
 test_x86_64_host_missing_runtime_refuses; test_arm64_host_skips_it; test_non_root_volume_enforces_on_arm64
 test_both_unmet_reported; test_versioned_form; test_refusals
+# spec: scripts/policy/explain/requires-on-host.md -- final conformance reads the actual packaged declaration and rejects a corrupted version floor independently of staging.
+scripts="$here/../scripts"
+fixture_version=1.0-mavericks.1
+stage "$w/scr-package" --requires-on-host 'x86_64:swift-runtime>=6.1'
+manifest="$w/stage/usr/local/mavergreen/swift-toolchain/mavergreen.plist"
+version=$fixture_version
+id=dev.mavergreen.swift-toolchain
+mkdir "$w/dist"
+SOURCE_DATE_EPOCH=1700000000; export SOURCE_DATE_EPOCH
+for mode in valid invalid; do
+  if [ "$mode" = invalid ];then
+    sed 's/6[.]1/future/' "$manifest" > "$w/bad-manifest"
+    mv "$w/bad-manifest" "$manifest"
+  fi
+  sh "$scripts/build_component_pkg.sh" --root "$w/stage" --identifier "$id" --version "$version" \
+    --install-location / --scripts "$w/scr-package" --out "$w/product.pkg" > "$w/build.log" 2>&1 ||
+    fail "cannot build the fixture component: $(cat "$w/build.log")"
+  sh "$scripts/set_install_floor.sh" --identifier "$id" --title Swift --base-version 4.12.3 \
+    --component "$w/product.pkg" --out "$w/dist/swift-toolchain.pkg" >> "$w/build.log" 2>&1 ||
+    fail "cannot build the fixture product: $(cat "$w/build.log")"
+  sh "$scripts/artifact-facts.sh" "$w/dist" "$version" "$w" > "$w/$mode.facts" ||
+    fail "cannot read actual product package"
+  result=pass; expected=0
+  if [ "$mode" = invalid ];then result=fail;expected=1;fi
+  rc=0; sh "$scripts/check-artifact-conformance.sh" --identity-observations "$w/$mode.report" \
+    < "$w/$mode.facts" > "$w/out" 2> "$w/err" || rc=$?
+  [ "$rc" = "$expected" ] || fail "packaged $mode requirement returned $rc: $(cat "$w/out" "$w/err")"
+  awk -F '\t' -v result="$result" '$1=="result" && $2=="requires-on-host" && $3==result {found++} END{exit found!=1}' "$w/$mode.report" ||
+    fail "packaged $mode requirement did not report $result: $(cat "$w/$mode.report")"
+done
+
 echo "PASS: stage-product-requires-on-host"

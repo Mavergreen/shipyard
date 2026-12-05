@@ -368,6 +368,7 @@ done
 #       shipyard registers, and never the manifest's own product.
 grep '^manifest-requires-on-host ' "$facts" > "$tmp/reqhost" || true
 while read -r _ rf ra rs rr; do
+  identity_finding requires-on-host measured
   case "$ra" in
     x86_64|arm64) : ;;
     *) fail requires-on-host "$rf requires ${rs%%>=*} on $ra, which is not x86_64 or arm64" "$rf"; continue ;;
@@ -376,6 +377,13 @@ while read -r _ rf ra rs rr; do
     || { fail requires-on-host "$rf requires ${rs%%>=*} on $ra, which is not in shipyard's scripts/product-names" "$rf"; continue; }
   [ "$(awk -v p="$rf" '$2 == p { print $3; exit }' "$tmp/manifests")" != "${rs%%>=*}" ] \
     || fail requires-on-host "$rf requires ${rs%%>=*} on $ra, which is its own product" "$rf"
+  case "$rs" in
+    *'>='*)
+      minimum="$(dec "${rs#*>=}")"
+      numeric "$(comparison_key "$minimum")" ||
+        fail requires-on-host "$rf requires ${rs%%>=*} on $ra with '$minimum', which is not an orderable version" "$rf"
+      ;;
+  esac
 done < "$tmp/reqhost"
 
 # spec: tests/artifact-conformance-test.sh -- slimming touches only slim-host files, so a product whose
