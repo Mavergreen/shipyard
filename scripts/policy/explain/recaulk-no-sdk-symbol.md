@@ -6,6 +6,12 @@ Contract: librecaulk.a defines no symbol exported by the pinned10.9 SDK; intenti
 
 Intended home: `scripts/check-artifact-conformance.sh`.
 
+Recaulk revision `a892cb0` deliberately lists hidden image-local definitions
+of SDK-exported names, including `_posix_spawn`, `_pselect`, and `_fma`, in
+`build/image-local-shadows.txt`. Its `tests/rule-backfills-add-only.sh` rejects
+unlisted, visible, and retired entries. The current Recaulk rule requires a
+source decision before Shipyard can enforce this blanket prohibition.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

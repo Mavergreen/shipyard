@@ -6,6 +6,15 @@ Contract: The built-in compiler target triple agrees with the default cfg even w
 
 Intended home: `scripts/assert_binary_compatible.sh`.
 
+Clang 22.1.8-mavericks.37 on Linux resolves the configured target to
+`x86_64-apple-macosx10.9.0` and the target with `--no-default-config` to
+`x86_64-unknown-linux-gnu`. On native Mavericks both modes resolve to
+`x86_64-apple-macosx10.9.0` and emit x86_64 Mach-O objects for 10.9. The Linux
+bootstrap in clang-22 revision `cea05e8` (`build/configure-linux.sh`) leaves
+`LLVM_DEFAULT_TARGET_TRIPLE` unset. The native build sets it in
+`build/build-native.sh`. A family-wide check needs a released Linux compiler
+that satisfies the contract or a source decision about the Linux bootstrap.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
