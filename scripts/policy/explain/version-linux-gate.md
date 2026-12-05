@@ -22,6 +22,12 @@ The native gate also recognizes the direct port recipe in the frozen
 tag-existence decision, and the publisher's direct `publish` output
 reference. A consumer with an indirect output route needs its own proof.
 
+The inventory-free packaged preflight binds one required installed call to
+`packaged-release-preflight.sh` after a full checkout. Its `version`, `publish`,
+and `mode` outputs go to the same product’s shared publisher. A caller-defined
+reconcile input or release inventory requires its own source and provenance
+proof.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

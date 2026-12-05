@@ -61,6 +61,16 @@ function publisher_target(target) {
  return target~/^[.]\/[.]github\/workflows\/publish-release[.]ya?ml$/ ||
         tolower(target)~/^mavergreen\/shipyard\/[.]github\/workflows\/publish-release[.]ya?ml@v1([.][0-9]+[.][0-9]+)?$/
 }
+# spec: tests/policy-packaged-release-model-test.sh -- packaged outputs preserve expression and quoted-literal boundaries.
+function packaged_publisher_bound(wf,j, prefix,condition) {
+ prefix="^[ \t]*[$][{][{][ \t]*needs[.]version-check[.]outputs[.]"
+ condition=conditions[wf,j];sub(/^[ \t]*/,"",condition);sub(/[ \t]*$/,"",condition)
+ if(condition~/^[$][{][{].*[}][}]$/)condition=substr(condition,4,length(condition)-5)
+ return product_input[wf,j]==publish_product[wf,"version-check"] &&
+        version_input[wf,j]~(prefix "version[ \t]*[}][}][ \t]*$") &&
+        mode_input[wf,j]~(prefix "mode[ \t]*[}][}][ \t]*$") &&
+        condition~/^[ \t]*needs[.]version-check[.]outputs[.]publish[ \t]*==[ \t]*\047yes\047[ \t]*$/
+}
 function required_linux(wf,j, key,k,dep,platform,outcome,result,condition) {
  key=wf SUBSEP j
  if(key in required_runner)return required_runner[key]
@@ -158,15 +168,18 @@ END {
    if(platform!="mac" && !publisher)continue
    outcome=required_linux(wf,j)
    if(publisher) {
+    if(publish_policy[wf,"version-check"]=="packaged-manual")bound=packaged_publisher_bound(wf,j)
+   else {
     input=version_input[wf,j];condition=conditions[wf,j]
-   published_mode=mode_input[wf,j];gsub(/[ \t\r\n]/,"",published_mode)
-   target_ok=(publish_policy[wf,"version-check"]!="untagged-port" ||
-              (product_input[wf,j]==publish_product[wf,"version-check"] && published_mode=="${{needs.version-check.outputs.mode}}"))
+    published_mode=mode_input[wf,j];gsub(/[ \t\r\n]/,"",published_mode)
+    target_ok=(publish_policy[wf,"version-check"]!="untagged-port" ||
+               (product_input[wf,j]==publish_product[wf,"version-check"] && published_mode=="${{needs.version-check.outputs.mode}}"))
     gsub(/[ \t\r\n]/,"",input);gsub(/[ \t\r\n]/,"",condition)
     if(condition~/^[$][{][{].*[}][}]$/)condition=substr(condition,4,length(condition)-5)
-    if(outcome=="required" && target_ok && duplicate_needs[wf,j,"version-check"] &&
-       input=="${{needs.version-check.outputs.tag}}" &&
-       condition=="needs.version-check.outputs." publish_output[wf,"version-check"] "==\047yes\047")
+    bound=(target_ok && input=="${{needs.version-check.outputs.tag}}" &&
+           condition=="needs.version-check.outputs." publish_output[wf,"version-check"] "==\047yes\047")
+   }
+   if(outcome=="required" && bound && duplicate_needs[wf,j,"version-check"])
      record("pass",subject,"the publisher requires the same validated tag and an affirmative publish decision","-")
     else record("fail",subject,"the publisher is not bound to the required version and publish-decision outputs","require version-check and consume its exact tag and publishing outputs")
     continue
