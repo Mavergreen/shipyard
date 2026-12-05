@@ -30,9 +30,13 @@ repository and organization IDs, branch revisions, old-base pull
 inventory, retargeted pull results, repository and Actions settings,
 and full classic protection. If the source declares the VM package,
 include the matching completed Fleet package preview showing Write
-access or stronger. A Pins Bot requirement without trusted
-installation evidence stays blocked. The fixtures exercise the
-complete matching case and withheld settings. Actual provider
+access or stronger. If the source declares Pins Bot, include
+`app_access` with `execution_authority` set to `none`, the exact
+`source_revision` and `source_digest`, and the installation `locator`
+and `metadata` verified by the shared App access rule. That metadata
+must match the readback's organization and exact reviewed repository.
+The fixtures exercise the complete matching case, withheld settings
+and mismatched installation evidence. Actual provider
 settlement remains pending whenever its authenticated evidence is
 unavailable, and the receipt grants no execution authority.
 

@@ -58,10 +58,8 @@ awk -v repo="$repo" -v revision="$revision" -v source="$source" -v need_app="$ap
 tab=$(printf '\t')
 IFS="$tab" read -r package app locator sampled < "$w/roles" || exit 2
 if [ "$app_needed" != 0 ] && [ "$locator" != - ];then
-  awk -v prefix='$/app_metadata' 'BEGIN{FS=OFS="\t"}
-    $2==prefix || index($2,prefix "/")==1 {$2="$" substr($2,length(prefix)+1);print}
-  ' "$w/model" > "$w/app"
-  awk -v slug=mavergreen-pins-bot -v repository="$repo" -v locator="$locator" -f "$here/remote-app.awk" "$w/app" > "$w/app-result"
+  awk -v metadata_prefix='$/app_metadata' -v slug=mavergreen-pins-bot -v repository="$repo" \
+    -v locator="$locator" -f "$here/remote-app.awk" "$w/model" > "$w/app-result" || exit 2
   IFS="$tab" read -r app ignored_remedy ignored_operation < "$w/app-result" || exit 2
 fi
 current_source && cmp -s "$observations" "$w/observations" ||
