@@ -1,6 +1,6 @@
 # hook-fixture-tested
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the reviewed Tailscale hook and its committed offline fixtures.
 
 Entry point: `scripts/upstream-notes.sh --verify-fixture --root ROOT --out REPORT`. Tier: operation.
 
