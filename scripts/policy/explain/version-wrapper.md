@@ -6,7 +6,8 @@ The checkout check verifies that a tracked root `build/version.sh` binds its own
 checkout, loads the shared locator, and delegates with the caller's complete
 argument list. It verifies a tracked root-pin hook before accepting the wrapper's
 required derivation prelude. It inspects CMake consumers for calls to the shared resolver and
-direct reads of the generated version file, including literal path aliases.
+direct reads of the generated version file, including literal path aliases. Shipyard’s package provider separately binds
+its own bootstrap VERSION read and the implementation of the shared resolver.
 Unsupported source before a delegation or an unresolved VERSION path blocks.
 
 The version operations separately verify reuse of generated VERSION and the

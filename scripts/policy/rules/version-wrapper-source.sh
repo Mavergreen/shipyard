@@ -48,6 +48,7 @@ inspect() {
  awk -F '\t' '
   $1=="subject" && $7=="tracked" && $2!~/(^|\/)tests?\// {
    if($2=="build/version.sh" || $2=="build/msc.sh" || $2=="build/derive-upstream-version.sh")kind="wrapper"
+   else if($2=="scripts/resolve-version.sh")kind="provider"
    else if($2~/[.]cmake$/ || $2~/(^|\/)CMakeLists[.]txt$/)kind="cmake"
    else next
    print kind "\t" $2 "\t" $5
@@ -65,19 +66,43 @@ inspect() {
  done < "$w/subjects"
  cmake_consumer=0
  if awk -F '\t' '$1=="consumer" {found=1} END{exit !found}' "$w/cmake";then cmake_consumer=1;fi
- if [ "$wrapper_found:$cmake_consumer" = 0:0 ];then return 0;fi
+ provider=0
+ # spec: tests/policy-version-wrapper-test.sh -- only the package provider’s exact bootstrap and resolver locations use their provider roles.
+ if [ -f "$w/staged/scripts/resolve-version.sh" ] &&
+    cmp -s "$w/staged/scripts/resolve-version.sh" "$SELF/../resolve-version.sh" &&
+    awk -F '\t' '
+     $1=="provider-project" && $3=="CMakeLists.txt" {project++}
+     $1=="provider-bootstrap" && $3=="CMakeLists.txt" {bootstrap++}
+     $1=="provider-config" && $3=="MavericksShipyardConfig.cmake" {config++}
+     $1=="provider-resolver" && $3=="MavericksVersion.cmake" {resolver++}
+     $1=="shadow" && $3=="MavericksVersion.cmake" {definitions++}
+     END{exit !(project==1 && bootstrap==1 && config==1 && resolver==1 && definitions==1)}
+    ' "$w/cmake";then
+  provider=1
+ fi
+ if [ "$wrapper_found:$cmake_consumer:$provider" = 0:0:0 ];then return 0;fi
  while IFS="$tab" read -r observation line encoded;do
   path=$(policy_decode_path "$encoded") || return 2
   case "$observation" in
-   consumer) ;;
+   consumer|provider-config|provider-project|provider-resolver) ;;
    resolver)
     if [ "$cmake_consumer" = 1 ];then
      result pass "$path:$line" 'CMake calls the shared build version resolver' -
     else
      result blocked "$path:$line" 'CMake does not bind the build version resolver to Shipyard' 'load the package with find_package(MavericksShipyard)'
     fi;;
-   shadow)result fail "$path:$line" 'CMake defines a product-local replacement for the shared version resolver' 'remove the replacement and load find_package(MavericksShipyard)';;
-   direct)result fail "$path:$line" 'CMake reads the generated VERSION directly' 'use mavericks_resolve_version from find_package(MavericksShipyard)';;
+   shadow)
+    if [ "$provider:$path" = 1:MavericksVersion.cmake ];then
+     result pass "$path:$line" 'the Shipyard provider defines the shared build version resolver' -
+    else
+     result fail "$path:$line" 'CMake defines a product-local replacement for the shared version resolver' 'remove the replacement and load find_package(MavericksShipyard)'
+    fi;;
+   direct|provider-bootstrap)
+    if [ "$provider:$path:$observation" = 1:CMakeLists.txt:provider-bootstrap ];then
+     result pass "$path:$line" 'the Shipyard provider reads its staged bootstrap version' -
+    else
+     result fail "$path:$line" 'CMake reads the generated VERSION directly' 'use mavericks_resolve_version from find_package(MavericksShipyard)'
+    fi;;
    unresolved)result blocked "$path:$line" 'CMake VERSION location cannot be resolved to its source' 'use mavericks_resolve_version instead of reading the build version file';;
    *)return 2;;
   esac
