@@ -1,8 +1,16 @@
 # target-required
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the release workflow dependency of a package producer.
 
-Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
+Checkout policy discovers authored package production and verifies that each
+publisher directly needs a mandatory job using Mavericks VM. A release-local
+reusable guest workflow can satisfy the gate. A publisher that overrides
+dependency success, a VM step that tolerates failure, an uncalled workflow
+and a remote reusable workflow cannot satisfy the dependency. Scoped coverage
+gaps leave the guest gate required; a complete recorded exemption can waive it.
+
+The runtime checks measure the installed package and required test results.
+The repository settings audit checks which GitHub contexts are required on main.
 
 ## Source context
 

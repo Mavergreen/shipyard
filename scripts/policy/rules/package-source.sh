@@ -5,7 +5,7 @@ set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 id=${1-}
-case "$id" in registry-member|artifact-gate-wired);;*)exit 2;;esac
+case "$id" in registry-member|artifact-gate-wired|target-required);;*)exit 2;;esac
 shift
 root=;snapshot=;kind=auto
 while [ "$#" -gt 0 ];do
@@ -147,6 +147,26 @@ check_artifact_wiring() {
   *)return 2;;
  esac
 }
+# spec: tests/policy-target-required-test.sh -- use the same authored package scope as the checkout packaging gate.
+check_target_acceptance() {
+ IFS="$tab" read -r producer shipped unresolved < "$w/scope"
+ if [ "$producer" = 0 ];then result not-applicable . 'no package producer was observed in authored source' -;return;fi
+ if ! read_deviations;then
+  result blocked INGREDIENTS.md 'package scope deviations could not be verified' 'restore source-bound scoped declarations';return
+ fi
+ library=$(shipyard_deviation_reason "$w/facts" pkg-builder-library .github/workflows/release.yml)
+ if [ -n "$library" ] && [ "$shipped" = 0 ];then
+  if [ "$unresolved" = 1 ];then
+   result blocked . 'the declared package-builder library has unresolved workflow entry points' 'bind the exact authored workflow shell and action paths'
+  else
+   result exempt-with-record . "$library" 'retain the declared package-builder library scope'
+  fi
+  return
+ fi
+ sh "$SELF/rules/target-gap.sh" target-required --root "$root" --snapshot "$snapshot" --kind "$kind" > "$w/target-report" || return 2
+ sh "$SELF/format.sh" validate "$w/target-report" || return 2
+ awk -F '\t' '$1=="result" {print}' "$w/target-report" >> "$w/results"
+}
 repository_identity() {
  origin_status=0
  sh "$SELF/git-read.sh" "$root" github-repository > "$w/origin" 2> "$w/origin-error" || origin_status=$?
@@ -222,7 +242,7 @@ case "$kind" in
  auto|non-product)result not-applicable . 'no declared product checkout context' -;;
  product)
   if discover;then
-   case "$id" in registry-member)check_membership;;artifact-gate-wired)check_artifact_wiring;;esac
+   case "$id" in registry-member)check_membership;;artifact-gate-wired)check_artifact_wiring;;target-required)check_target_acceptance || exit 2;;esac
   else result blocked . 'authored package producer scope cannot be verified' 'restore complete supported workflow and script source';fi;;
  *)exit 2;;
 esac
