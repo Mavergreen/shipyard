@@ -27,6 +27,7 @@ pkg go126-1.26.5-mavericks.1.pkg 1.26.5-mavericks.1 10.9.5 dev.mavergreen.golang
 asset go126-1.26.5-mavericks.1.pkg 4096
 component go126-1.26.5-mavericks.1.pkg dev.mavergreen.base
 component go126-1.26.5-mavericks.1.pkg dev.mavergreen.golang.go126
+multipart-package-layout go126-1.26.5-mavericks.1.pkg not-applicable -
 standalone go126-1.26.5-mavericks.1-macos-x86_64.tar.gz ok
 standalone-checks go126-1.26.5-mavericks.1-macos-x86_64.tar.gz pass pass not-applicable pass
 standalone-relocation go126-1.26.5-mavericks.1-macos-x86_64.tar.gz pass
@@ -74,6 +75,10 @@ for mutation in truncated wrong-version wrong-feed wrong-phase unknown;do
 done
 cp "$w/good-request" "$w/request";cp "$w/good-inventory" "$w/inventory"
 cp "$w/facts" "$w/good-facts"
+awk '$1!="multipart-package-layout"' "$w/good-facts" > "$w/facts"
+run missing-package-layout-result 2 --before-sign-request "$w/request" --inventory "$w/inventory"
+grep -q 'do not cover every measured selected subject' "$w/error" || { echo 'FAIL: missing package layout result failed for unrelated reason';cat "$w/error";exit 1; }
+cp "$w/good-facts" "$w/facts"
 for mutation in truncated dropped;do
  case "$mutation" in
   truncated)sed '$d' "$w/good-inventory" > "$w/inventory";;
