@@ -6,6 +6,11 @@ Contract: Shipyard releases run the Linux gate without macOS/VM CI jobs. After a
 
 Intended home: `scripts/maintainer-tests.sh`.
 
+The source gate `scripts/policy/workflow/shipyard-linux-jobs.sh` reads
+tracked workflow and composite-action models, requires literal Linux
+runner labels, and rejects a declared Mavericks VM or shell. Unknown
+reusable workflows block the gate until their host is established.
+
 `sh scripts/maintainer-tests.sh --list BOX` resolves the same files that
 the on-box runner selects. `--require-passed BOX` requires every listed
 test to finish successfully. `scripts/policy/maintainer-test-plan.sh`
