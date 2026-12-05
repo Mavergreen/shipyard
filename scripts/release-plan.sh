@@ -123,6 +123,8 @@ if [ -n "$port_publish_policy" ];then
   }
   END{exit !(mode==1 && target==1)}
  ' "$w/port-workflow" || fail 'shared-port release workflow must pass the checked release mode to the publisher'
+ sh "$P/workflow/source-port-version.sh" "$root" "$w/source" "$w/port-workflow.yml" "$w/port-workflow" "$product" ||
+  fail 'shared-port release workflow must pass the single checked tag to the source archive and release notes'
  sh "$P/workflow/model.sh" applicable --model "$w/port-workflow" --event workflow_dispatch \
   --ref refs/heads/main --default-ref refs/heads/main > "$w/port-applicable" ||
   fail 'shared-port release workflow dispatch applicability cannot be verified'

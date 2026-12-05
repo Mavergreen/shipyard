@@ -280,11 +280,14 @@ awk -F '\t' '$1=="identity" && $2=="publish" && $3=="yes" {decision=1}
  $1=="identity" && $2=="version" && $3=="v0.1.0" {version=1}
  END{exit !(decision && version)}' "$w/port-plan"
 cp "$port/.github/workflows/release.yml" "$w/port-release-source"
-for drift in main-guard dispatch-trigger mode-input;do
+for drift in main-guard dispatch-trigger mode-input wrong-archive-version wrong-notes-tag wrong-version-output;do
  case "$drift" in
   main-guard) edit='s/refs\/heads\/main ]; then publishing=yes/refs\/heads\/topic ]; then publishing=yes/' ;;
   dispatch-trigger) edit='/^  workflow_dispatch:$/d' ;;
   mode-input) edit='s/release-mode: .*/release-mode: auto/' ;;
+  wrong-archive-version) edit='s|build/source-archive.sh "$VERSION"|build/source-archive.sh "v99.0.0"|' ;;
+  wrong-notes-tag) edit='s/--tag "$VERSION"/--tag "v99.0.0"/' ;;
+  wrong-version-output) edit='s|VERSION: ${{ needs.version-check.outputs.tag }}|VERSION: ${{ needs.version-check.outputs.mode }}|' ;;
  esac
  sed "$edit" "$w/port-release-source" > "$port/.github/workflows/release.yml"
  if port_plan workflow_dispatch refs/heads/topic > "$w/plan-output" 2> "$w/error"; then
@@ -293,7 +296,21 @@ for drift in main-guard dispatch-trigger mode-input;do
  fi
  [ ! -e "$w/port-plan" ] && grep -qF 'shared-port release workflow' "$w/error"
 done
+awk '{print} /run-repo-tests.sh/ {print "      - run: sh \"$SHIPYARD_SCRIPTS/resolve-version.sh\""}' "$w/port-release-source" > "$port/.github/workflows/release.yml"
+if port_plan workflow_dispatch refs/heads/main > "$w/plan-output" 2> "$w/error";then
+ echo 'FAIL: the planner trusted an alternate source-port version deriver'
+ exit 1
+fi
+[ ! -e "$w/port-plan" ] && grep -qF 'shared-port release workflow' "$w/error"
 cp "$w/port-release-source" "$port/.github/workflows/release.yml"
+cp "$port/build/source-archive.sh" "$w/archive-source"
+printf '\nexit 99\n' >> "$port/build/source-archive.sh"
+if port_plan workflow_dispatch refs/heads/main > "$w/plan-output" 2> "$w/error";then
+ echo 'FAIL: the planner trusted a substituted archive version consumer'
+ exit 1
+fi
+[ ! -e "$w/port-plan" ] && grep -qF 'shared-port release workflow' "$w/error"
+cp "$w/archive-source" "$port/build/source-archive.sh"
 for step in 4 5;do
  awk -F '\t' -v step="$step" '$1=="scalar" && $2=="$/jobs/build/steps/" step "/run" {print $4}' \
   "$w/port-workflow" > "$w/port-build-encoded"
