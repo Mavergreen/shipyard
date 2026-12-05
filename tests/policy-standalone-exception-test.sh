@@ -3,9 +3,10 @@
 # spec: scripts/check-artifact-conformance.sh -- a no-standalone reason covers only its product and conflicts with an actual archive.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-scripts=$here/scripts
 w=$(mktemp -d "${TMPDIR:-/tmp}/standalone-exception.XXXXXX")
 trap 'rm -rf "$w"' EXIT
+cp -R "$here/scripts" "$w/scripts"
+scripts=$w/scripts
 version=1.2-mavericks.1
 pkg=sdl3-$version.pkg
 mkdir -p "$w/dist" "$w/repo" "$w/root/usr/local/mavergreen/sdl3/share"
@@ -31,8 +32,26 @@ check() {
  awk -F '\t' -v want="$want_verdict" '$1=="result" && $2=="standalone-exception" && $3==want {n++} END{exit n!=1}' "$w/$name.tsv" ||
   { echo "FAIL: $name omitted standalone-exception $want_verdict";cat "$w/$name.tsv";exit 1; }
 }
+required() {
+ awk -F '\t' -v want="$1" '$1=="result" && $2=="standalone-required" && $3==want {n++} END{exit n!=1}' "$w/$name.tsv" ||
+  { echo "FAIL: $name omitted standalone-required $1";cat "$w/$name.tsv";exit 1; }
+}
+check missing-companion 1 not-applicable
+required fail
+printf 'standalone sdl3 sdl3\n' > "$scripts/conventions-grandfathered"
+check grandfathered 0 not-applicable
+required exempt-with-record
+archive sdl3
+check adopted-with-stale-record 1 not-applicable
+required fail
+grep -q 'remove its standalone sdl3 sdl3 grandfathered line' "$w/log"
+rm -f "$scripts/conventions-grandfathered"
+check adopted 0 not-applicable
+required pass
+rm -f "$w/dist/sdl3-$version-macos-x86_64.tar.gz"
 printf '## Conformance deviations\n- no-standalone:sdl[0-9]: the fixture only installs data\n' > "$w/repo/INGREDIENTS.md"
 check package-scope 0 exempt-with-record
+required exempt-with-record
 archive unrelated
 check unrelated-archive 0 exempt-with-record
 archive sdl3

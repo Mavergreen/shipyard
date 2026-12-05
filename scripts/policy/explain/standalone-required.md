@@ -1,8 +1,14 @@
 # standalone-required
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. Conformance finds the standalone archive for each
+registered product installed by a package and checks its version and measured
+validation result. A product-specific grandfather record warns while the
+archive is absent. Shipping the archive requires retiring that record. A
+reasoned `no-standalone` exception records the scope when the product cannot
+ship an archive.
 
-Existing or intended home: `scripts/stage_pkg_from_archive.sh`. Tier: artifact.
+Home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+Fixture: `tests/artifact-conformance-standalone-test.sh`.
 
 ## Source context
 
@@ -31,4 +37,4 @@ Binding: Finding:  legacy-grandfather-burndown/standalone-required: standalone r
 >   deletes its line in the change that adopts the archive: at the product's next release or its
 >   Linux-runner conversion, whichever comes first.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+The checkout grandfather audit owns the adoption deadlines and registry ceiling.
