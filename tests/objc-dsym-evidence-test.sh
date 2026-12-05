@@ -74,13 +74,14 @@ guard optional 0 '' "$w/supported/bin/probe"
 cat > "$w/ignores-dsym" <<'SH'
 #!/bin/sh
 while [ "$#" -gt 0 ];do
- if [ "$1" = --report ];then
-  printf '%s\n' '{"mode": "strict", "complete_within_boundary": true, "findings": []}' > "$2"
-  exit 0
- fi
+ case "$1" in
+  --artifact) artifact_hash=$(shasum -a 256 < "$2");;
+  --references) reference_hash=$(shasum -a 256 < "$2/manifest.json");;
+  --report) report=$2;;
+ esac
  shift 2
 done
-exit 2
+printf '{"mode": "strict", "complete_within_boundary": true, "inputs": {"artifact": {"path": "bin/probe", "sha256": "%s"}, "references": {"manifest_sha256": "%s"}}, "findings": []}\n' "${artifact_hash%% *}" "${reference_hash%% *}" > "$report"
 SH
 chmod +x "$w/ignores-dsym"
 guard ignored 4 "$dsym" "$artifact" "$w/ignores-dsym"

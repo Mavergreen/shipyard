@@ -1,8 +1,14 @@
 # objc-send-proof
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented when strict Objective-C analysis is selected. The pinned
+analyzer checks the artifact's Objective-C sends against its Mavericks
+reference set. The guard accepts a verdict only from a completed strict
+report that records the measured binary and reference manifest digests.
+Unavailable analysis is a cannot-measure failure.
 
-Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
+Home: `scripts/assert_binary_compatible.sh`. Tier: operation.
+Fixtures: `tests/policy-compatibility-observations-test.sh` and
+`tests/objc-dsym-evidence-test.sh`.
 
 ## Source context
 
@@ -59,4 +65,5 @@ Binding: Retain all strict analyzer, bound schema2/build/link-map/object evidenc
 >     rather than be ignored. The default flips once every family product's binaries have been measured, with
 >     today's findings grandfathered (maintainer, 2026-11-07).
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Declared Objective-C exceptions retain their existing reviewed evidence and
+artifact scope. The optional dSYM check also verifies the DWARF digest.

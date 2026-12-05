@@ -280,12 +280,15 @@ shipyard_objc() {  # $1 binary, $2 report
   # spec: Drydock's src/objc/main.m header -- a verdict comes with its strict report: 0 only from a complete one, 1
   #       only with the blocking findings it names. Anything else is not a measurement.
   case "$objc_rc" in
-    0) grep -F '"mode": "strict", "complete_within_boundary": true,' "$_objc_report" >/dev/null 2>&1 ||
-         { echo "the analyzer exited 0 without a complete strict report at $_objc_report" >>"$work/objc.err"; objc_rc=4; } ;;
     1) [ -f "$_objc_report" ] && grep '^objc-compat: blocking: ' "$work/objc.err" >/dev/null ||
          { echo "the analyzer exited 1 without a report naming a blocking finding" >>"$work/objc.err"; objc_rc=4; } ;;
   esac
   case "$objc_rc" in 0|1)
+    if ! sh "$SELF/policy/objc-strict-report.sh" "$compat_artifact_digest" "$OBJC_REFS" "$_objc_report";then
+      echo "the Objective-C analyzer has no complete strict report or its report does not bind the analyzed artifact and reference manifest" >> "$work/objc.err"
+      objc_rc=4
+      return
+    fi
     if [ -n "${MAVERGREEN_OBJC_DSYM:-}" ] &&
        ! sh "$SELF/policy/objc-dsym-report.sh" "$MAVERGREEN_OBJC_DSYM" "$_objc_report";then
       echo "the Objective-C analyzer report does not record the supplied dSYM digest" >> "$work/objc.err"
