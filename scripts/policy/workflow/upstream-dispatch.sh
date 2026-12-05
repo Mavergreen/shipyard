@@ -1,14 +1,16 @@
 #!/bin/sh
 # platform: host-agnostic
-# usage: model.sh upstream-dispatch --root ROOT --paths CHANGED_PATHS --out REPORT
+# usage: model.sh upstream-dispatch --root ROOT --paths CHANGED_PATHS --out REPORT [--upstream-checkout DIR]
 # spec: tests/policy-upstream-dispatch-test.sh -- measure the authored main-push upstream dispatch route without invoking it.
 set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P);P=$SELF/..
 LC_ALL=C;export LC_ALL
-root=;paths=;out=
+root=;paths=;out=;upstream_checkout=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)root=$2;;--paths)paths=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in
+  --root)root=$2;;--paths)paths=$2;;--out)out=$2;;--upstream-checkout)upstream_checkout=$2;;*)exit 2;;
+ esac
  shift 2
 done
 [ -d "$root" ] && [ -f "$paths" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
@@ -64,7 +66,12 @@ verify() {
  if [ "$direct" = yes ];then
   result pass "$target" 'the target also matches the supplied direct main-push trigger' '-'
  else
-  result not-applicable "$target" 'the target has no applicable direct main-push trigger for the supplied paths' '-'
+  result not-applicable "$target" 'the target has no applicable direct main-push trigger for the supplied paths' '-' || return 2
+ fi
+ if [ "$eligible" = yes ] && [ -n "$upstream_checkout" ];then
+  sh "$SELF/upstream-forward.sh" "$root" "$w/source" "$upstream_checkout" "$target_digest" \
+   > "$w/forward" 2> "$w/forward-error" || { cat "$w/forward-error";return 2; }
+  result pass "$target:forward-only" 'the reviewed forward-only decision is bound to immutable upstream bytes and observed local tag refs' '-'
  fi
 }
 : > "$w/identity";: > "$w/results"
@@ -81,7 +88,7 @@ if ! cmp -s "$paths" "$w/paths" ||
  : > "$w/results"
 fi
 case "$status" in
- 0);;
+ 0)if [ -s "$w/forward" ];then cat "$w/forward" >> "$w/identity";fi;;
  1)result fail "$caller" "$(cat "$w/detail")" 'bind the dispatch to the same repository, main ref, and declared boolean input';;
  *)status=2;result blocked "$caller" "$(cat "$w/detail")" 'supply complete supported workflow and changed-path evidence';;
 esac
