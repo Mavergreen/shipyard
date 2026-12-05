@@ -15,7 +15,14 @@ case "$1 $2" in
       cat "$STUB/receipt"
       exit 0
     fi
+    if [ "$3" = GET ] && [ "$4" = repos/Mavergreen/thing ]; then
+      cat "$STUB/repository-id"; exit 0
+    fi
+    if [ "$3" = GET ] && [ "$4" = repos/Mavergreen/thing/git/refs/heads/main ]; then
+      cat "$STUB/ref-head"; exit 0
+    fi
     if [ "$3" = GET ] && [ "$4" = repos/Mavergreen/thing/contents/.github/workflows/release.yml ]; then
+      printf '%s\n' "$6" > "$STUB/workflow-ref"
       cat "$STUB/release.yml"; exit 0
     fi
     if [ "$3" = GET ] && [ "$4" = repos/Mavergreen/thing/releases ]; then
@@ -235,4 +242,73 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
 @test "cut-release-shared is registered at the release operation" {
   sh "$BATS_TEST_DIRNAME/../scripts/policy-check.sh" --list |
     awk -F '\t' '$1=="cut-release-shared" && $2=="implemented" {n++} END{exit n!=1}'
+}
+
+release_preflight() {
+  root=$WORK/source
+  mkdir "$root"
+  git -C "$root" init -q
+  mkdir -p "$root/.github/workflows"
+  cp "$STUB/release.yml" "$root/.github/workflows/release.yml"
+  git -C "$root" add -A
+  git -C "$root" -c core.hooksPath=/dev/null -c commit.gpgsign=false \
+    -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
+  revision=$(git -C "$root" rev-parse HEAD)
+  sh "$BATS_TEST_DIRNAME/../scripts/policy/snapshot.sh" --root "$root" --out "$WORK/snapshot"
+  snapshot=$(shasum -a 256 < "$WORK/snapshot")
+  snapshot=${snapshot%% *}
+  printf '42\n' > "$STUB/repository-id"
+  printf '%s\n' "$revision" > "$STUB/ref-head"
+  cp "$STUB/ref-head" "$STUB/run-head"
+  cp "$STUB/ref-head" "$STUB/tag-head"
+  {
+    printf 'schema\tshipyard-lifecycle-proposal/v1\nidentity\toperation\trelease\n'
+    printf 'identity\trepository\tMavergreen/thing\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\n'
+    printf 'identity\tbase-revision\t%s\nidentity\trevision\t%s\nidentity\tsnapshot-sha256\t%s\nidentity\tmutation-scope\trelease-publish\nend\t8\n' "$revision" "$revision" "$snapshot"
+  } > "$WORK/proposal"
+  {
+    printf 'schema\tshipyard-lifecycle-observation/v1\n'
+    printf 'identity\trepository\tMavergreen/thing\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\n'
+    printf 'identity\trevision\t%s\nidentity\tsampled-at\t%s\n' "$revision" "$(date +%s)"
+    printf 'coverage\tpulls\tcomplete\ncoverage\tissues\tcomplete\ncoverage\truns\tcomplete\ncoverage\treleases\tcomplete\nrelease\t42\nend\t10\n'
+  } > "$WORK/observed"
+}
+
+@test "optional lifecycle preflight measures an immutable workflow and dispatches the matching branch" {
+  dispatch_inputs local_release
+  release_preflight
+  echo 1.0-mavericks.2 > "$STUB/after"
+  run sh "$HELPER" thing --preflight "$root" "$WORK/proposal" "$WORK/observed"
+  [[ "$status" -eq 0 && "$output" == *"released 1.0-mavericks.2"* ]] || false
+  [ "$(cat "$STUB/workflow-ref")" = "ref=$revision" ]
+  grep -Fq 'ref=main -f inputs[local_release]=true' "$STUB/log"
+}
+
+@test "optional lifecycle preflight rejects stale evidence and changed branch or repository before dispatch" {
+  dispatch_inputs local_release
+  release_preflight
+  printf '43\n' > "$STUB/repository-id"
+  run sh "$HELPER" thing --preflight "$root" "$WORK/proposal" "$WORK/observed"
+  [[ "$status" -eq 1 && "$output" == *"repository identity differs"* ]] || false
+  [ ! -e "$STUB/log" ]
+  printf '42\n' > "$STUB/repository-id"
+  printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' > "$STUB/ref-head"
+  run sh "$HELPER" thing --preflight "$root" "$WORK/proposal" "$WORK/observed"
+  [[ "$status" -eq 1 && "$output" == *"branch commit differs"* ]] || false
+  [ ! -e "$STUB/log" ]
+  cp "$STUB/run-head" "$STUB/ref-head"
+  awk 'BEGIN{FS=OFS="\t"} $2=="sampled-at"{$3=1} {print}' "$WORK/observed" > "$WORK/stale"
+  run sh "$HELPER" thing --preflight "$root" "$WORK/proposal" "$WORK/stale"
+  [[ "$status" -eq 1 && "$output" == *"lifecycle preflight"* ]] || false
+  [ ! -e "$STUB/log" ]
+}
+
+@test "optional lifecycle preflight checks the actual run commit even when nothing publishes" {
+  dispatch_inputs local_release
+  release_preflight
+  printf 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' > "$STUB/run-head"
+  cp "$STUB/before" "$STUB/after"
+  run sh "$HELPER" thing --if-needed --preflight "$root" "$WORK/proposal" "$WORK/observed"
+  [[ "$status" -eq 1 && "$output" == *"run 4242 used a different commit"* ]] || false
+  [ -e "$STUB/log" ]
 }
