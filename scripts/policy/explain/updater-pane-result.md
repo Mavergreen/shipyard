@@ -1,6 +1,6 @@
 # updater-pane-result
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The updater uses one native outcome table for the available-version marker, completion date, and exit status. Each delegate supplies an explicit outcome and the table leaves markers alone when no pane key is configured.
 
 Existing or intended home: `MavericksSparkle.cmake`. Tier: operation.
 

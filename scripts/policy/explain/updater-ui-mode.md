@@ -1,6 +1,6 @@
 # updater-ui-mode
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The generated updater uses the typed launch decision before deciding whether to show UI or honor the automatic-check preference. The fixture also verifies the generated accessory-app setting and foreground code paths.
 
 Existing or intended home: `MavericksSparkle.cmake`. Tier: operation.
 

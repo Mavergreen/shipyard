@@ -9,7 +9,8 @@
 // modern clang (CI). Delegate = informal protocol (respondsToSelector:).
 #import <Cocoa/Cocoa.h>
 #include "relaunch_decision.h"   // pure post-relaunch decision (unit-tested; see tests/relaunch_decision.bats)
-#include "check_outcome.h"
+#include "updater-check-outcome.h"
+#include "updater-launch-mode.h"
 
 @interface SUUpdater : NSObject
 + (SUUpdater *)sharedUpdater;
@@ -90,15 +91,21 @@ static NSString *gFoundVersion = nil;
 }
 - (void)terminateNow { NSLog(@"[@MAVERICKS_C_LOG_PREFIX@] terminating"); [NSApp terminate:nil]; }
 - (void)cancelWatchdog { [gWatchdog invalidate]; gWatchdog = nil; }
-- (void)resolveCheck:(mav_check_outcome_t)outcome {
+- (void)resolveCheck:(mav_check_outcome_t)outcome version:(NSString *)version {
     int paneHint = strlen(MAVERICKS_PANE_HINT_KEY) > 0;
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    mav_check_hint_action_t action = mav_check_hint_action(paneHint, outcome);
+    if (action == MAV_CHECK_WRITE_HINT && version.length)
+        [defaults setObject:version forKey:kAvailableUpdateKey];
+    else if (action == MAV_CHECK_CLEAR_HINT)
+        [defaults removeObjectForKey:kAvailableUpdateKey];
     if (mav_check_records_completion(paneHint, outcome))
-        [[NSUserDefaults standardUserDefaults] setObject:[NSDate date] forKey:kCheckedAtKey];
+        [defaults setObject:[NSDate date] forKey:kCheckedAtKey];
     gExitStatus = mav_check_exit_status(paneHint, outcome);
 }
 - (void)watchdogFired:(NSTimer *)t {
     (void)t; gWatchdog = nil;
-    [self resolveCheck:MAV_CHECK_TIMED_OUT];
+    [self resolveCheck:MAV_CHECK_TIMED_OUT version:nil];
     NSLog(@"[@MAVERICKS_C_LOG_PREFIX@] watchdog: background check didn't resolve in %.0fs, forcing exit", kBackgroundWatchdogSeconds);
     [NSApp terminate:nil];
 }
@@ -108,8 +115,7 @@ static NSString *gFoundVersion = nil;
     gFoundVersion = v;   // remember the target so a post-relaunch check can tell if the install landed
     if (strlen(MAVERICKS_PANE_HINT_KEY) > 0) {
         // Pane-hint mode (trackpad2): record the available version for a host UI (About tab) to surface.
-        [self resolveCheck:MAV_CHECK_FOUND];
-        if (v.length) [[NSUserDefaults standardUserDefaults] setObject:v forKey:kAvailableUpdateKey];
+        [self resolveCheck:MAV_CHECK_FOUND version:v];
         [[NSUserDefaults standardUserDefaults] synchronize];
         if (!gUserInitiated) {
             // Silent probe -> no dialog; hint recorded; exit immediately (never leave a blocking dialog).
@@ -142,9 +148,7 @@ static NSString *gFoundVersion = nil;
 - (void)updaterDidNotFindUpdate:(SUUpdater *)updater {
     (void)updater;
     [self cancelWatchdog];   // check resolved (no update) -> we exit on our own below
-    // Up to date -> clear any stale "update available" hint the pane might be showing.
-    [[NSUserDefaults standardUserDefaults] removeObjectForKey:kAvailableUpdateKey];
-    [self resolveCheck:MAV_CHECK_NOT_FOUND];
+    [self resolveCheck:MAV_CHECK_NOT_FOUND version:nil];
     [[NSUserDefaults standardUserDefaults] synchronize];
     // Background (scheduled) mode shows no alert -> nothing to wait for; exit right away so the
     // LSUIElement process never lingers.
@@ -175,7 +179,7 @@ static NSString *gFoundVersion = nil;
 - (void)updater:(SUUpdater *)updater didAbortWithError:(NSError *)error {
     (void)updater;
     [self cancelWatchdog];   // cycle aborted -> nothing left to wait on
-    [self resolveCheck:MAV_CHECK_ABORTED];
+    [self resolveCheck:MAV_CHECK_ABORTED version:nil];
     // Silent/background abort: no alert to wait for -> exit now so the process never lingers.
     if (!gUserInitiated) {
         NSLog(@"[@MAVERICKS_C_LOG_PREFIX@] check aborted (%@); not user-initiated -> terminating", error.localizedDescription);
@@ -206,10 +210,9 @@ static NSString *gFoundVersion = nil;
 static MavericksUpdaterDelegate *gDelegate;  // strong; SUUpdater.delegate is unretained in 1.x
 
 int main(int argc, const char **argv) {
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--background") == 0) gBackground = YES;
-        else if (strcmp(argv[i], "--user") == 0)  gUserInitiated = YES;
-    }
+    mav_updater_launch_mode_t mode = mav_updater_launch_mode(argc, argv);
+    gBackground = (mode == MAV_UPDATER_BACKGROUND);
+    gUserInitiated = (mode == MAV_UPDATER_USER);
     @autoreleasepool {
         [NSApplication sharedApplication];
         if (strlen(MAVERICKS_PANE_HINT_KEY) > 0)
@@ -325,7 +328,7 @@ int main(int argc, const char **argv) {
         // Background (daily LaunchAgent) mode HONORS that checkbox: the probe runs regardless of the
         // setting, so gate it ourselves — auto-checks OFF means the daily agent does nothing.
         // (A user-initiated check is never gated.)
-        if (gBackground && ![ud boolForKey:@"SUEnableAutomaticChecks"]) {
+        if (!mav_updater_should_check(mode, [ud boolForKey:@"SUEnableAutomaticChecks"])) {
             NSLog(@"[@MAVERICKS_C_LOG_PREFIX@] background: auto-check disabled -> exiting");
             return 0;
         }

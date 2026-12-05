@@ -1,6 +1,6 @@
 # updater-identity
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The updater builder checks the registry before provisioning tools. Its configure derives the bundle identity and feed, and the real build fixture examines both in the output bundle.
 
 Existing or intended home: `scripts/build_updater.sh`. Tier: operation.
 
