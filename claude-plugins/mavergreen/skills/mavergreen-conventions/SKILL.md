@@ -3090,10 +3090,7 @@ Amitai extends it:**
 
 <!-- shipyard-policy retired comments-cite-a-reason-or-they-don-t-exist:10 -->
 
-**No budget, no density target.** There is no per-file cap, no ratio, no repo-wide ceiling. A cap
-rewards cramming several facts onto one line, and it makes deleting a *needed* comment the cheapest way
-to pass a count. Rarity is supposed to come from the friction of citing a real reason, plus review — not
-from a number.
+<!-- shipyard-policy retired comments-cite-a-reason-or-they-don-t-exist:11 -->
 
 **Exempt, structurally: shebangs, machine directives, `# usage:` blocks, and heredoc bodies** — `#!`,
 `# shellcheck …`, a `# usage:` block, and the payload of a heredoc (`package-pkg.sh` writes a whole
