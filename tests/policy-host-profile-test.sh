@@ -16,8 +16,21 @@ run() {
  sh "$r/scripts/verify-policy-host.sh" --profile enforcement --out "$w/$name.report" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$want" ] || { echo "FAIL: $name returned $rc expected $want";cat "$w/error";exit 1; }
 }
+cat > "$r/tests/policy-new-test.sh" <<'SCRIPT'
+#!/bin/sh
+if git config --local --get remote.origin.url >/dev/null 2>&1;then exit 1;fi
+printf 'PASS: policy-new\n'
+SCRIPT
 run 0 discovered
 awk -F '\t' '$1=="identity" && $2=="profile" && $3=="policy-host-enforcement/v2" {profile=1} $1=="identity" && $2=="policy-code-sha256" && length($3)==64 && $3!~/[^0-9a-f]/ {code=1} $1=="result" && $2=="host-policy-new" && $3=="pass" {found=1} END{exit !(profile && code && found)}' "$w/discovered.report"
+cat > "$r/tests/policy-new-test.sh" <<'SCRIPT'
+#!/bin/sh
+[ "$(git config --local --get remote.origin.url)" = https://github.com/Example/profile-fixture ] || exit 1
+printf 'PASS: policy-new\n'
+SCRIPT
+git -C "$r" remote add origin https://github.com/Example/profile-fixture
+run 0 literal-source-origin
+git -C "$r" remote remove origin
 catalog=$(sh "$r/scripts/verify-policy-host.sh" --profile enforcement --list)
 [ "$catalog" = policy-new ] || { echo "FAIL: host proof and its catalog disagree: $catalog";exit 1; }
 rc=0

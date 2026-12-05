@@ -40,8 +40,16 @@ if [ "$list" = yes ];then catalog;finished=yes;exit 0;fi
 git -C "$root" status --porcelain --untracked-files=normal > "$w/status" || exit 2
 [ ! -s "$w/status" ] || { echo 'policy-host: commit source changes before host verification' >&2; exit 2; }
 commit="$(git -C "$root" rev-parse HEAD)"
+# spec: tests/policy-host-profile-test.sh -- preserve source repository identity without the local clone transport.
+origin_status=0
+repository=$(sh "$root/scripts/policy/git-read.sh" "$root" github-repository) || origin_status=$?
 git clone --quiet --no-checkout --no-hardlinks "$root" "$w/source" || exit 2
 git -C "$w/source" checkout --quiet --detach "$commit" || exit 2
+case "$origin_status" in
+ 0) git -C "$w/source" remote set-url origin "https://github.com/$repository" || exit 2;;
+ 1) git -C "$w/source" remote remove origin || exit 2;;
+ *) printf '%s\n' 'policy-host: source repository identity is unavailable; use a literal GitHub origin or an origin-free checkout' >&2;exit 2;;
+esac
 root=$w/source
 suites=$(catalog) || exit 2
 format=$root/scripts/policy/format.sh
