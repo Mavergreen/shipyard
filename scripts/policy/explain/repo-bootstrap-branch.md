@@ -1,6 +1,7 @@
 # repo-bootstrap-branch
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for explicit verification of a supplied prospective
+before-main observation and committed bootstrap workflow coverage.
 
 A successful paginated branch inventory now supplies the setup command’s evidence for the presence or absence of `main`. An unavailable or inconsistent inventory stops settle before it writes settings.
 
@@ -22,8 +23,8 @@ first-push approval remain separate evidence.
 Use Fleet's complete JSON setup preflight on the proposed bootstrap ref:
 omit the per-workflow selector so Fleet reads the entire committed inventory.
 The native receiver is
-\`sh scripts/policy/remote.sh bootstrap-report --root PRODUCT --repo OWNER/REPO
---ref refs/heads/BRANCH --revision COMMIT --readback-sha256 SHA256\` with the
+`sh scripts/policy/remote.sh bootstrap-report --root PRODUCT --repo OWNER/REPO
+--ref refs/heads/BRANCH --revision COMMIT --readback-sha256 SHA256` with the
 exact before-main/v1 Fleet JSON on standard input. The receipt binds the clean
 local commit and repository, two complete branch reads with the same
 bootstrap head and main absent, all exact committed workflows, and a
@@ -35,7 +36,7 @@ A receipt describes the supplied observations. Creating or pushing a branch,
 maintainer approval and absence of changes after the last provider read
 remain separate.
 
-Existing or intended home: `fleet:configure`. Tier: remote.
+Native verifier: `scripts/policy/bootstrap-report.sh`. Tier: remote.
 
 ## Source context
 
@@ -45,7 +46,9 @@ records those bindings. Implementation state above remains authoritative.
 
 ### creating-a-family-repo:4 (3761–3765)
 
-Binding: Finding:  repo-bootstrap-branch: push history first to branch and prove only workflows that trigger there, then main; workflow list/dispatch may be absent before main, not stuck.
+Binding: The prospective supplied receipt checks that main is absent and only
+counts a run whose committed workflow applies to the bootstrap push. The
+historical GitHub workflow listing and maintainer approval are separate.
 
 > 2. Push the history to a branch first and let CI go green there (see "Propose a branch when only CI
 >    can prove it"), then push `main`. A workflow whose triggers all name `main` runs on no other
