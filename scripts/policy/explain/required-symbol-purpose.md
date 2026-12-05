@@ -14,8 +14,9 @@ For a direct x86_64 Mach-O call, run `scripts/policy/required-symbol-purpose.sh
 CLANG22_PREFIX BINARY CALLER SYMBOL ARCHIVE MEMBER`. It checks the caller's
 direct instruction, compares the linked definition with the selected
 archive member, and verifies the supported relocation targets. The Go probe
-passed with `_runtime.walltime_trampoline.abi0`, `_clock_gettime` and
-`fwd-42.o`. This operation measures supplied bytes. Release-wide selection
+and the installed `go` and `gofmt` passed with
+`_runtime.walltime_trampoline.abi0`, `_clock_gettime` and `fwd-42.o`.
+This operation measures supplied bytes. Release-wide selection
 of callers and providers still needs its own source binding.
 
 The published OpenSSH release `10.6p2-mavericks.16` was built from
