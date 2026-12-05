@@ -273,7 +273,7 @@ repository-topics-settle	remote	settled-repository	remote.sh	typed	none	reposito
 required-gate-complete	workflow	native-pull-request-context-discovery	workflow/required-gate-check.sh	workflow	none	required-gate-complete.md	implemented	check	workflow	complete-typed-workflow-and-registered-required-action	tests/required-checks.bats
 required-skip-policy	workflow	declared	-	typed	scoped	required-skip-policy.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
 required-symbol-purpose	artifact	declared	-	typed	scoped	required-symbol-purpose.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
-requires-on-host	artifact	declared	-	typed	scoped	requires-on-host.md	planned	check	artifact	legacy-home=scripts/stage_product.sh	pending
+requires-on-host	artifact	packaged-architecture-dependency	rules/artifact.sh	typed	scoped	requires-on-host.md	implemented	check	artifact	registered-nonself-product-and-orderable-version-for-selected-host-arch	tests/stage-product-requires-on-host-test.sh
 retired-lines-dir	checkout	declared	rules/layout.sh	typed	none	retired-lines-dir.md	implemented	check	checkout	complete-source-snapshot-and-root-path-type	tests/policy-retired-lines-test.sh
 retired-toolchain-names	operation	tracked-toolchain-consumers	rules/retired-toolchain-names.sh	typed	scoped	retired-toolchain-names.md	implemented	check-retired-toolchain-names	conventions-check	tracked-source-and-scoped-migration-declarations	tests/check-family-conventions-10-test.sh
 root-derived	checkout	declared	-	typed	scoped	root-derived.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending

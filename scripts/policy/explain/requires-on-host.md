@@ -1,8 +1,13 @@
 # requires-on-host
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through the shared product stage and final package
+conformance. The generated preinstall applies each host requirement on
+the matching boot host or any alternate target volume. Final conformance
+reads the installed manifest and requires a supported architecture, a
+different registered product, and an orderable minimum if one is given.
 
-Existing or intended home: `scripts/stage_product.sh`. Tier: artifact.
+Implementation: `scripts/stage_product.sh` and
+`scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 

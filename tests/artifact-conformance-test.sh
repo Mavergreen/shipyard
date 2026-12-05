@@ -1402,6 +1402,10 @@ ok "requires-on-host: a registered product on x86_64" "$GOOD
 manifest-requires-on-host x.pkg x86_64 swift-runtime swift"
 ok "requires-on-host: a registered product on arm64, with a floor" "$GOOD
 manifest-requires-on-host x.pkg arm64 swift-runtime>=5 swift"
+no "requires-on-host: the installed version floor must be orderable" "not an orderable version" "$GOOD
+manifest-requires-on-host x.pkg x86_64 swift-runtime>=future swift"
+no "requires-on-host: an empty installed version floor has no meaning" "not an orderable version" "$GOOD
+manifest-requires-on-host x.pkg x86_64 swift-runtime>= swift"
 no "requires-on-host: an arch that is neither" "requires-on-host: x.pkg requires swift-runtime on ppc, which is not x86_64 or arm64" "$GOOD
 manifest-requires-on-host x.pkg ppc swift-runtime swift"
 no "requires-on-host: a product the registry lacks" "requires-on-host: x.pkg requires nosuch on x86_64, which is not in shipyard's scripts/product-names" "$GOOD
