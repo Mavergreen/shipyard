@@ -19,7 +19,7 @@ automerge-policy	checkout	shared-renovate-preset	rules/renovate.sh	path	none	aut
 automerge-preset-no-repeat	checkout	tracked-canonical-config	rules/renovate.sh	path	none	automerge-preset-no-repeat.md	implemented	check	checkout	native-json-reader	tests/policy-renovate-preset-test.sh
 backfill-api-behavior	runtime	declared	-	typed	scoped	backfill-api-behavior.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
 backfill-forwarding	decision	declared	-	typed	scoped	backfill-forwarding.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
-backfill-no-duplicate	decision	declared	-	typed	scoped	backfill-no-duplicate.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
+backfill-no-duplicate	operation	macports-and-family-static-archives	check-backfill-symbols.sh	typed	none	backfill-no-duplicate.md	implemented	check-static-definitions	backfill-build	complete-exact-external-definitions-per-mach-o-architecture	tests/policy-backfill-symbols-test.sh
 base	artifact	declared	rules/artifact.sh	typed	scoped	base.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
 base-first	runtime	distribution-product-base-order	rules/artifact.sh	typed	none	base-first.md	implemented	verify-package-component-order	artifact-conformance	native-package-reader-and-base-component	tests/set-install-floor-base-test.sh
 base-no-downgrade	runtime	base-postinstall-version-monotonic	rules/build-base-component.sh	typed	none	base-no-downgrade.md	implemented	build-base-component	base-postinstall	target-helper-version-and-staged-payload	tests/base-component-test.sh
