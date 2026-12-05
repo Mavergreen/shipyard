@@ -1,6 +1,13 @@
 # test-version-not-literal
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for tracked shell product version assertions.
+
+The checkout check follows the registered product's actual `--version` argv
+into shell equality and case assertions, including simple captures and
+first-line filters. A hardcoded expected version fails even when assigned
+through a variable. The expected version must come from the tracked root
+`UPSTREAM_VERSION` or a supported tracked build version helper. Ambiguous
+expectations block the check. Comments and distinct mock executables do not establish a product assertion.
 
 Existing or intended home: `scripts/release-version.sh`. Tier: checkout.
 
@@ -23,4 +30,4 @@ Binding: Tests must not hard-code an upstream version.
 
 > - Hardcoding the upstream version in a test → self-blocks the next Renovate automerge.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root .` for the tracked test verdicts.
