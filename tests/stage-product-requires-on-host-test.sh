@@ -105,7 +105,7 @@ for mode in valid invalid; do
   sh "$scripts/set_install_floor.sh" --identifier "$id" --title Swift --base-version 4.12.3 \
     --component "$w/product.pkg" --out "$w/dist/swift-toolchain.pkg" >> "$w/build.log" 2>&1 ||
     fail "cannot build the fixture product: $(cat "$w/build.log")"
-  sh "$scripts/artifact-facts.sh" "$w/dist" "$version" "$w" > "$w/$mode.facts" ||
+  GITHUB_REPOSITORY=Mavergreen/swift sh "$scripts/artifact-facts.sh" "$w/dist" "$version" "$w" > "$w/$mode.facts" ||
     fail "cannot read actual product package"
   result=pass; expected=0
   if [ "$mode" = invalid ];then result=fail;expected=1;fi
