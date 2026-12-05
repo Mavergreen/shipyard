@@ -123,7 +123,7 @@ installed-client-trust	runtime	declared	-	typed	scoped	installed-client-trust.md
 intree-narrow	operation	in-tree-build-outputs	in-tree-output.sh	typed	none	intree-narrow.md	implemented	assert-tree-clean	post-build	literal-path-or-subtree-with-declared-reason	tests/assert-tree-clean-test.sh
 intree-tracked	operation	in-tree-build-outputs	in-tree-output.sh	typed	none	intree-tracked.md	implemented	assert-tree-clean	post-build	committed-regular-allowlist	tests/assert-tree-clean-test.sh
 kext-exception-exact	runtime	declared	-	typed	scoped	kext-exception-exact.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending
-kext-exception-remove	runtime	declared	-	typed	scoped	kext-exception-remove.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending
+kext-exception-remove	operation	installed-kext-exception-removal	rules/installed-helper.sh	typed	none	kext-exception-remove.md	implemented	mavergreen-uninstall	installed-helper	declared-exception-pair-removal-after-product-hook-on-selected-volume	tests/stage-product-boot-kext-test.sh
 kext-no-bespoke-edit	runtime	declared	-	typed	scoped	kext-no-bespoke-edit.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending
 kext-restart-after-write	runtime	declared	-	typed	scoped	kext-restart-after-write.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending
 key-bridge	runtime	declared	-	typed	scoped	key-bridge.md	planned	check	runtime	legacy-home=scripts/sign_and_appcast.sh	pending
