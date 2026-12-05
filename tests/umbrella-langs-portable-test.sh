@@ -31,6 +31,46 @@ cfg C
 cfg OBJC
 cfg "C OBJC"
 
+# spec: MavericksToolchain.cmake -- select the explicitly pinned compiler's own Mach-O companion tools on the native host and preserve a caller's tool override.
+d="$T/tool-project"
+mkdir -p "$d"
+cat > "$d/CMakeLists.txt" <<'CM'
+cmake_minimum_required(VERSION 3.16)
+project(pinned_tools LANGUAGES C)
+add_library(dependency SHARED dependency.c)
+add_library(client SHARED client.c)
+target_link_libraries(client PRIVATE dependency)
+set_target_properties(client PROPERTIES INSTALL_RPATH "@loader_path")
+install(TARGETS dependency client LIBRARY DESTINATION lib)
+CM
+printf 'void dependency(void) {}\n' > "$d/dependency.c"
+printf 'void dependency(void); void client(void) { dependency(); }\n' > "$d/client.c"
+sdk=$(sh "$SRC/scripts/fetch_sdk.sh" --arch x86_64)
+configure_tools() {
+  build=$1;shift
+  "$SC" -S "$d" -B "$build" $CCARGS -DCMAKE_C_COMPILER_TARGET=x86_64-apple-macos10.9 \
+    -DCMAKE_TOOLCHAIN_FILE="$SRC/MavericksToolchain.cmake" "$@" > "$T/tools.log" 2>&1 ||
+    { cat "$T/tools.log"; exit 1; }
+  grep -Fxq "CMAKE_OSX_SYSROOT:PATH=$sdk" "$build/CMakeCache.txt" ||
+    { echo 'FAIL: selecting companion tools must preserve the pinned SDK'; exit 1; }
+}
+configure_tools "$T/tools-build"
+grep -Fxq "CMAKE_INSTALL_NAME_TOOL:FILEPATH=$CL/bin/llvm-install-name-tool" "$T/tools-build/CMakeCache.txt" ||
+  { echo 'FAIL: the pinned Clang must select its Mach-O install_name_tool'; exit 1; }
+"$SC" --build "$T/tools-build" > "$T/tools-build.log" 2>&1 &&
+  "$SC" --install "$T/tools-build" --prefix "$T/tools-installed" >> "$T/tools-build.log" 2>&1 ||
+  { cat "$T/tools-build.log"; exit 1; }
+# platform: Linux CMake 3.28 omits LC_RPATH for this cross-build fixture; the native install exercises the rpath rewrite.
+if [ "$(uname -s)" = Darwin ];then
+  "$CL/bin/llvm-otool" -l "$T/tools-installed/lib/libclient.dylib" > "$T/client-loads"
+  awk '$1=="cmd" {rpath=$2=="LC_RPATH"} rpath && $1=="path" && $2=="@loader_path" {ok++} END{exit ok!=1}' "$T/client-loads" ||
+    { cat "$T/client-loads"; echo 'FAIL: the installed Mach-O must carry the requested loader-relative rpath'; exit 1; }
+fi
+ln -s "$CL/bin/llvm-install-name-tool" "$T/override-tool"
+configure_tools "$T/tools-override" "-DCMAKE_INSTALL_NAME_TOOL:FILEPATH=$T/override-tool"
+grep -Fxq "CMAKE_INSTALL_NAME_TOOL:FILEPATH=$T/override-tool" "$T/tools-override/CMakeCache.txt" ||
+  { echo 'FAIL: the explicitly selected install_name_tool must be retained'; exit 1; }
+
 # platform: without a toolchain file a Linux host configures for Linux and ignores CMAKE_OSX_*, so the
 #           try_compile links with no sysroot; naming Darwin applies the caller's own CMAKE_OSX_SYSROOT.
 sysname=""; [ "$(uname -s)" != Linux ] || sysname=-DCMAKE_SYSTEM_NAME=Darwin
