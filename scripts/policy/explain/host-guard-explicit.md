@@ -1,8 +1,15 @@
 # host-guard-explicit
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for tracked host-agnostic shell source.
 
-Existing or intended home: `scripts/check-host-tools.sh`. Tier: checkout.
+Runner: `shipyard-check` uses `scripts/policy/rules/host-guard.sh`. Tier: checkout.
+
+The checkout rule freezes authored shell files and reads their host headers
+and actual commands using the same reader as the family host-tool check.
+A macOS-only tool in a host-agnostic file requires the named guard marker on the
+immediately preceding line. Shell files with a macOS-only header have their
+scope declared in the header. The family host declaration check covers
+adoption and undeclared source.
 
 ## Source context
 
@@ -26,4 +33,4 @@ Binding: Finding:  host-guard-explicit: one guarded macOS-only call marker direc
 >   guard>` on the line directly above it. The comment covers that one line only: not the next one, and
 >   not across a blank line.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` for the current registry state.
