@@ -1,15 +1,19 @@
 # explicit-target-complete
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for explicit Clang C and C++ targets in a selected compiler prefix.
 
-Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
+Run `sh scripts/policy/clang-explicit-target.sh CLANG_PREFIX`. It compiles and
+links generated C and C++ probes for the two pinned architecture targets.
+The target is the only toolchain flag supplied, and ambient deployment or
+SDK variables are cleared. Each output must be one Mach-O executable slice
+with the requested architecture and the pinned SDK and deployment floor.
+The report carries the checksums of the successfully measured outputs.
+The linked probes are inspected without being launched.
 
-The released Clang `22.1.8-mavericks.37` native C and C++ drivers on 10.9.5 select
-the 10.9 SDK and produce x86_64 executables with a 10.9 floor, both by default
-and with `--target=x86_64-apple-macos10.9`. With `--target=arm64-apple-macos11`
-the same drivers retain the 10.9 SDK from their cfgs. C reports the missing
-AArch64 backend and C++ rejects the SDK headers. This split release leaves the
-explicit arm64 target path to the shared toolchain flags.
+The published Clang `22.1.8-mavericks.37` native Mavericks prefix passes
+both x86_64 probes and fails both explicit arm64 targets. Its cfg retains
+the 10.9 SDK and the C driver lacks that backend. The merged release and
+other toolchain entry points still need their own compiler evidence.
 
 ## Source context
 
