@@ -330,4 +330,32 @@ else
   echo "ok: --run notes it could not run here"
 fi
 
+# spec: scripts/check-standalone-archive.sh -- record only executed direct Mach-O bin entries from the frozen archive.
+macho @rpath/libx.dylib @loader_path/../lib
+printf '#!/bin/sh\n: > "%s"\n' "$w/ran-script" > "$w/t/w-1.0/bin/script"
+chmod 755 "$w/t/w-1.0/bin/script"
+ln -s tool "$w/t/w-1.0/bin/tool-alias"
+mk w-1.0-macos-x86_64.tar.gz
+native_check=$here/../scripts/policy/archive-native-execution.sh
+rc=0; sh "$native_check" "$A" "$w/native.tsv" > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] && [ ! -e "$w/ran-script" ] || fail "native execution receipt: exit $rc: $(cat "$w/out")"
+sh "$here/../scripts/policy/format.sh" validate "$w/native.tsv" || fail "native execution emitted an invalid receipt"
+sha=$(shasum -a 256 < "$A");sha=${sha%% *}
+awk -F '\t' -v sha="$sha" '$1=="identity" && $2=="archive-sha256" && $3==sha{found=1}END{exit !found}' "$w/native.tsv" ||
+  fail "native execution receipt lost the archive identity"
+if [ "$can_run" = yes ] && [ "$(uname -r | cut -d . -f 1)" = 13 ];then
+  awk -F '\t' '$1=="result" {n++;if($2=="rosetta-none" && $3=="pass" && $4=="bin/tool")ok=1}END{exit !(n==1 && ok)}' "$w/native.tsv" ||
+    fail "native execution did not identify the exact direct Mach-O program"
+  "$CL/bin/clang" --no-default-config -target i386-apple-macos10.9 -c "$w/lib.c" -o "$w/t/w-1.0/bin/wrong"
+  chmod +x "$w/t/w-1.0/bin/wrong"
+  mk w-1.0-macos-universal.tar.gz
+  rc=0; sh "$native_check" "$A" "$w/denied.tsv" --repo "$w/r-pin-run" > "$w/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] || fail "an archive without every native slice returned exit $rc: $(cat "$w/out")"
+  awk -F '\t' '$1=="result" {n++;if($2=="rosetta-none" && $3=="fail" && $4=="bin/wrong")ok=1}END{exit !(n==1 && ok)}' "$w/denied.tsv" ||
+    fail "the incompatible archive receipt did not name the unlaunchable program"
+else
+  awk -F '\t' '$1=="result" && $2=="rosetta-none" && $3=="not-applicable"{found=1}END{exit !found}' "$w/native.tsv" ||
+    fail "host outside the native execution scope reported a pass"
+fi
+
 echo "PASS: check-standalone-archive"
