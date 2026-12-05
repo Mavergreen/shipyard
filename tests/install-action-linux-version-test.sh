@@ -88,6 +88,12 @@ grep -qxF "SHIPYARD_SCRIPTS=$w/mg/shipyard/share/cmake/MavericksShipyard/scripts
   grep -qxF "$w/mg/bin" "$w/path" && ! grep -q '^MavericksShipyard_DIR=' "$w/env" ||
   { echo 'FAIL: macOS must publish the shared scripts and launchers while leaving CMake discovery implicit'; bad=1; }
 
+# spec: scripts/policy/shipyard-install-environment.sh -- a GUI can resolve the installed launcher without a login shell.
+launcher=$(env -i PATH=/usr/bin:/bin /bin/sh "$root/scripts/policy/shipyard-install-environment.sh" \
+  --launcher cmake "$w/mg/shipyard") ||
+  { echo 'FAIL: absolute launcher discovery required a login environment'; bad=1; }
+[ "$launcher" = "$w/mg/bin/shipyard-cmake" ] ||
+  { echo "FAIL: launcher discovery returned '$launcher'"; bad=1; }
 # spec: scripts/policy/shipyard-install-environment.sh -- a partial install may not publish environment values.
 : > "$w/env"; : > "$w/path"
 rc=0

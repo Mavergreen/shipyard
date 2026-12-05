@@ -1,6 +1,9 @@
 # launcher-discovery
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the native `--launcher cmake|ctest|cpack` operation in
+`scripts/policy/shipyard-install-environment.sh`. It returns the absolute
+installed launcher path after validating the prefix and link. The fixture
+exercises discovery with a minimal non-login environment.
 
 Existing or intended home: `scripts/shipyard-launcher.sh`. Tier: operation.
 
