@@ -2,8 +2,10 @@
 # platform: host-agnostic
 #   usage: run-repo-tests.sh [ctest-preset]
 #          run-repo-tests.sh --strict-host
+#          run-repo-tests.sh --required-guest tests/SMOKE.sh [tests/OTHER.sh ...]
 #          run-repo-tests.sh --plan PLAN --evidence NEW_DIR
 #          Plan mode captures selected observations with bound inputs and producer status.
+#          Inside release acceptance, --required-guest runs explicit shell suites and fails on 77.
 #          Runs this repo's tests the same way every repo does. With a preset and a CMakeLists.txt
 #          declaring `add_test`, drives ctest (container-tools, tailscale); otherwise runs every
 #          top-level tests/*.sh and tests/*.bats. Subdirectories are fixtures and sub-suites with
@@ -57,7 +59,45 @@ inspect_bats() {
     }
   ' "$1"
 }
+# spec: tests/policy-guest-required-tests-test.sh -- validate the full acceptance list before running it and reuse the bound runner verdict.
+required_guest() {
+  if [ "$#" -eq 0 ] || [ ! -d tests ] || [ -L tests ]; then
+    echo 'usage: run-repo-tests.sh --required-guest tests/SMOKE.sh [tests/OTHER.sh ...]' >&2
+    return 2
+  fi
+  for guest_test do
+    case "$guest_test" in
+      tests/*.sh) guest_name=${guest_test#tests/} ;;
+      *) printf 'run-repo-tests: invalid required guest suite: %s\n' "$guest_test" >&2;return 2 ;;
+    esac
+    case "$guest_name" in
+      -*|.*|*[!a-zA-Z0-9_.-]*)
+        printf 'run-repo-tests: invalid required guest suite: %s\n' "$guest_test" >&2;return 2 ;;
+    esac
+    if [ ! -f "$guest_test" ] || [ ! -r "$guest_test" ] || [ -L "$guest_test" ]; then
+      printf 'run-repo-tests: required guest suite is unavailable: %s\n' "$guest_test" >&2
+      return 2
+    fi
+  done
+  guest_log=$(mktemp "${TMPDIR:-/tmp}/required-guest-tests.XXXXXX") || return 2
+  trap 'rm -f "$guest_log"' EXIT
+  guest_status=0
+  for guest_test do
+    guest_rc=0
+    /bin/sh "$guest_test" > "$guest_log" 2>&1 || guest_rc=$?
+    guest_result=$(/bin/sh "$SELF/run-repo-tests.sh" --classify "$guest_test" "$guest_rc" "$guest_log") || return 2
+    if [ "$guest_result" = pass ]; then
+      printf 'PASS %s\n' "$guest_test"
+    else
+      printf 'FAIL %s (exit %s)\n' "$guest_test" "$guest_rc"
+      cat "$guest_log"
+      guest_status=1
+    fi
+  done
+  return "$guest_status"
+}
 case "${1-}" in
+ --required-guest) shift;required_guest "$@";exit $?;;
  --plan)shift;exec /bin/sh "$SELF/policy/run-test-plan.sh" --root "$PWD" --plan "$@";;
  --inspect-crash)
   [ $# = 3 ] && [ -n "$2" ] && [ -f "$3" ] && [ -r "$3" ] || exit 2
