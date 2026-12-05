@@ -398,4 +398,20 @@ grep -qF 'port decision is yes for 1.3-mavericks.1' "$w/unminted-port-release.re
 git -C "$r" remote set-url origin https://github.com/Mavergreen/other.git
 publication_plan wrong-port-origin 2
 awk -F '\t' '$1=="result" && $2=="publish-predicted" && $3=="blocked" {n++} END{exit n!=1}' "$w/wrong-port-origin.report"
+# spec: scripts/policy/explain/publish-predicted.md -- an unrecognized conventional release route needs visible review.
+git -C "$r" remote set-url origin https://github.com/Mavergreen/1password.git
+cat > "$r/.github/workflows/release.yml" <<'YAML'
+on:
+  push:
+    branches: [main]
+jobs:
+  private-release-recipe:
+    runs-on: ubuntu-latest
+    steps: [{run: sh ./product-release.sh}]
+YAML
+publication_commit unsupported-direct-recipe
+publication_plan unsupported-direct-recipe 2
+awk -F '\t' '
+ $1=="result" && $2=="publish-predicted" && $3=="blocked" && $4==".github/workflows/release.yml" {n++}
+ END{exit n!=1}' "$w/unsupported-direct-recipe.report"
 printf 'PASS: lifecycle-preflight\n'
