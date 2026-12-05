@@ -2718,15 +2718,13 @@ members need different bare names selected independently (one line's `go` with a
 
 ### The helper: `mavergreen`
 
-POSIX `sh`, 10.9-safe. Every command takes `--root <volume>` (default `/`), and the install scripts
-pass Installer's target volume rather than assuming `/`; with any other root it never runs
-`launchctl`, and it forgets receipts on that volume only.
+<!-- shipyard-policy retired the-helper-mavergreen:2 -->
 
 | Command | Does |
 |---|---|
-| `link <product>` | creates its `<cmd>-<line>` links, and the bare names if it is (or becomes) selected; idempotent |
-| `unlink <product>` | removes every farm link into it; never changes a selection |
-| `select <group> [<product>]` | prints the selection, or moves it: the group's bare links swap to that member |
+| `link <product>` | `shipyard-check --explain link-farm`<br>`shipyard-check --explain selection-preserved` <!-- shipyard-policy retired the-helper-mavergreen:5 --> |
+| `unlink <product>` | `shipyard-check --explain selection-preserved` <!-- shipyard-policy retired the-helper-mavergreen:6 --> |
+| `select <group> [<product>]` | `shipyard-check --explain selection-explicit` <!-- shipyard-policy retired the-helper-mavergreen:7 --> |
 | `list` | `shipyard-check --explain helper-list-fields` <!-- shipyard-policy retired the-helper-mavergreen:8 --> |
 | `check` | `shipyard-check --explain helper-check-drift` <!-- shipyard-policy retired the-helper-mavergreen:9 --> |
 | `uninstall <product>` | below |
