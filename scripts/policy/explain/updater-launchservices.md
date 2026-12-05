@@ -1,6 +1,7 @@
 # updater-launchservices
 
-State: planned migration; this entry does not claim portable enforcement.
+State: planned. A read-only native Mavericks lookup checks existing bundle
+registration. Interactive launch and self-relaunch still need runtime proof.
 
 Existing or intended home: `updater/main.m.in`. Tier: runtime.
 
@@ -10,6 +11,27 @@ The packaged plist fixture deliberately tests interactive arguments and an
 alternate executable, including an override through the `Program` key.
 Runtime coverage still needs the installed interactive menu action and a real
 LaunchServices session for the updater relaunch.
+
+Run `sh scripts/policy/inspect-updater-registration.sh PRODUCT NEW_REPORT`
+from a native Mavericks session. It verifies the installed manifest, bundle
+and LaunchAgent identities, checks the separate `--background` declaration, and
+uses LaunchServices to look up the existing bundle ID. The report binds the
+registered path and the installed file hashes and owners to that lookup.
+
+On Mavericks 10.9.5, the lookup selected the exact installed app paths for
+Shipyard `1.0.1003` (`dev.mavergreen.mavericks-shipyard.updater`) and Tailscale
+`1.104.7-mavericks.19` (`dev.mavergreen.tailscale.updater`). The corresponding
+root-owned LaunchAgents named the registered updater executable followed by
+`--background`. The read-only lookup reports have SHA-256 values
+`23abd4e56fdf61ca0c92ba7a3effad56c71d4c70639dc911f220d274b6f6286a`
+and `c09a800a436a31ed046be2d2f50fe7f55cbae78e31cae72b56f84cfd5dedbded`,
+respectively.
+
+An earlier synthetic updater fixture let `/usr/bin/open` reach LaunchServices.
+That attempted launch failed with status `-10810`. Intercepting its
+`NSTask` launch restored the fixture's intended synthetic route. Installed
+interactive launch, Sparkle authorization and NSWorkspace self-relaunch still
+need their own observed runs.
 
 ## Source context
 
