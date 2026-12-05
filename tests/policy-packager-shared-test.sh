@@ -83,5 +83,5 @@ fi
 SHELL
 run 1 fail build/package-pkg.sh
 git -C "$r" remote add origin https://github.com/Mavergreen/openssh.git
-run 0 exempt-with-record build/package-pkg.sh
+GITHUB_REPOSITORY=Mavergreen/openssh run 0 exempt-with-record build/package-pkg.sh
 printf 'PASS: policy-packager-shared\n'
