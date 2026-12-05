@@ -119,4 +119,19 @@ for scenario in exact dependency forged helper-copy;do
   fail "$scenario package has no typed script $script_verdict: $(cat "$w/$scenario.report")"
 done
 
+# spec: scripts/policy/explain/kext-no-bespoke-edit.md -- PackageInfo selects the installed script even when its filename is not postinstall.
+sh "$scripts/pkg_read.sh" expand "$w/recaulk-exact.pkg" "$w/alternate"
+sed 's#file="\./postinstall"#file="./local-settings"#' "$w/alternate/PackageInfo" > "$w/alternate-info"
+mv "$w/alternate/Scripts/postinstall" "$w/alternate/Scripts/local-settings"
+printf 'echo OSKextSigExceptionList\n' >> "$w/alternate/Scripts/local-settings"
+(cd "$w/alternate/Scripts" && printf '%s\n' './preinstall' './local-settings' | cpio -o -H odc) > "$w/alternate.cpio" 2> "$w/err" || fail "cannot create script archive: $(cat "$w/err")"
+gzip -c "$w/alternate.cpio" > "$w/alternate.gz"
+mkdir "$w/dist-alternate"
+"$STEVEDORE" xar --mtime 1700000000 --out "$w/dist-alternate/recaulk-$version.pkg" \
+ none Bom "$w/alternate/Bom" none PackageInfo "$w/alternate-info" \
+ none Payload "$w/alternate/Payload" none Scripts "$w/alternate.gz" > /dev/null
+sh "$scripts/artifact-facts.sh" "$w/dist-alternate" "$version" "$w/repo" > "$w/alternate-facts"
+grep -qx "excludelist-script recaulk-$version.pkg postinstall" "$w/alternate-facts" ||
+ fail "a bespoke edit in the actual metadata-selected postinstall is reported: $(cat "$w/alternate-facts")"
+
 echo "kext-facts OK"
