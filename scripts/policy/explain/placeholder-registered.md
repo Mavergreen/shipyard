@@ -1,16 +1,18 @@
 # placeholder-registered
 
-State: planned. The shared configure check rejects registered hashes. The
-same-change registration requirement also needs evidence that edited artwork
-was generated as a placeholder.
+State: implemented for explicitly declared placeholder changes and the shared configure denylist.
 
-Existing or intended home: `scripts/check-preset-icons.sh`. Tier: artifact.
+Run `sh scripts/policy/placeholder-registration.sh ICON_ROOT BASE HEAD ICON`
+to check the exact changed ICNS bytes and the registry in the reviewed commit.
+If the icon and registry live in separate repositories, pass the shared registry
+checkout and reviewed commit as the final two arguments. The report records
+both versions and the icon checksum. The caller declares the intent to use a
+placeholder. The operation derives the changed bytes and verifies registration.
 
-The shared configure gate checks the shipped registry even when a caller
-supplies an additional list. A native fixture covers the main app icon and
-the existing updater suite covers the same shared guard. The historical
-OpenSSH stand-in matches the registered SHA-256 and is rejected with an
-empty supplemental list. The fixtures exercise both explicit generic icon opt-ins.
+The shared configure gate still checks the shipped registry even when a caller
+supplies an additional list. Both the main app and updater call the same guard
+and retain the explicit generic icon opt-ins. The historical OpenSSH stand-in
+matches the registered SHA-256.
 
 ## Source context
 
