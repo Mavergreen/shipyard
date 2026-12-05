@@ -26,7 +26,7 @@ $2"; shift 2;;
   esac
 done
 [ -d "$A" ] && [ -d "$B" ] && [ -n "$OUT" ] || { echo "lipo-merge-tree: need --a DIR --b DIR --out DIR" >&2; exit 2; }
-[ ! -e "$OUT" ] || { echo "lipo-merge-tree: $OUT already exists" >&2; exit 2; }
+[ ! -e "$OUT" ] && [ ! -L "$OUT" ] || { echo "lipo-merge-tree: $OUT already exists" >&2; exit 2; }
 work="$(mktemp -d "${TMPDIR:-/tmp}/lipo-merge-tree.XXXXXX")"
 trap 'rm -rf "$work" "$OUT"' EXIT
 
@@ -52,9 +52,15 @@ COPYFILE_DISABLE=1 cp -R "$A" "$OUT"
 bad=0
 while IFS= read -r rel; do
   rel="${rel#./}"; fa="$A/$rel"; fb="$B/$rel"; fo="$OUT/$rel"
-  if [ -L "$fa" ]; then
-    [ "$(readlink "$fa")" = "$(readlink "$fb")" ] \
-      || { echo "lipo-merge-tree: symlink $rel differs between trees" >&2; bad=1; }
+  # spec: tests/lipo-merge-tree-test.sh -- equality of link referents cannot substitute for entry type or link target.
+  if [ -L "$fa" ] || [ -L "$fb" ];then
+    if [ ! -L "$fa" ] || [ ! -L "$fb" ];then
+      echo "lipo-merge-tree: entry type differs: $rel" >&2
+      bad=1
+    elif [ "$(readlink "$fa")" != "$(readlink "$fb")" ];then
+      echo "lipo-merge-tree: symlink $rel differs between trees" >&2
+      bad=1
+    fi
     continue
   fi
   cmp -s "$fa" "$fb" && continue
