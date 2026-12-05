@@ -461,6 +461,7 @@ if [ "$run" != no ]; then
     [ "$native_status" != 0 ] || native_hardware=$host_process
     native_kernel=$(/usr/bin/uname -r) || exit 2
     if [ "$host_os" = Darwin ];then
+      # platform: guarded macOS-only call -- record the Darwin release only after observing Darwin.
       native_release=$(/usr/bin/sw_vers -productVersion) || exit 2
       if [ "$host_process" = x86_64 ];then
         sh "$SELF/policy/mavericks-runtime-host.sh" "$host_os" "$native_release" "$native_kernel" "$host_process" x86_64 ||
