@@ -1,10 +1,12 @@
 # slim-marker-order
 
-State: planned; no executable enforcement is claimed.
+State: implemented in the installed helper and generated postinstall.
+Explicit slimming uses the running Mac's architecture and records it on
+the selected volume before modifying payload. The generated postinstall
+only invokes automatic slimming on the boot volume, as exercised by
+`tests/stage-product-slim-test.sh`.
 
-Contract: Record slim state before mutating payload. Automatic slimming is boot-volume only; explicit --root uses running-Mac architecture. Preserve signed bundles, hardlinks, archives and non-Mach-O files.
-
-Intended home: `scripts/mavergreen.sh`.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 

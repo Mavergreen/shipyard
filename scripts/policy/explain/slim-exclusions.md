@@ -1,8 +1,11 @@
 # slim-exclusions
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. Slimming leaves archives,
+non-Mach-O data, hard-linked files and files inside signed bundles intact.
+It identifies signed apps and versioned frameworks by their signature
+resources, including links to those resources.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 

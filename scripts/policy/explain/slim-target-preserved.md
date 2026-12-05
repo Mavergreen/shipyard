@@ -1,8 +1,11 @@
 # slim-target-preserved
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. Slimming selects files by
+component-wise host path patterns from the installed manifest. Products
+with target libraries outside those patterns retain their library bytes
+when their host programs are slimmed.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 

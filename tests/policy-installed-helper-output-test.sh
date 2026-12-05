@@ -334,4 +334,51 @@ grep -Fq "$FIXTURE_UNLINK_FAILURE" "$w/cleanup-error"
 grep -q 'could not forget.*dev.mavergreen.fd.part-2' "$w/cleanup-error"
 printf '%s\n' dev.mavergreen.fd dev.mavergreen.fd.part-2 dev.mavergreen.fd.part-13 > "$w/expected-receipts"
 cmp -s "$w/expected-receipts" "$FIXTURE_RECEIPT_LOG"
+# spec: scripts/policy/explain/slim-exclusions.md -- the installed helper measures candidate paths and keeps both signed app and framework bundles intact.
+product ed25519 ed25519 '' 1.0-mavericks.1 \
+ --slim-host 'bin/*' --slim-host 'demo.app/Extras/*' --slim-host 'demo.framework/Resources/*'
+slim_product=$farm/ed25519
+mkdir -p "$slim_product/demo.app/Contents/_CodeSignature" "$slim_product/demo.app/Extras" \
+ "$slim_product/demo.framework/Versions/A/_CodeSignature" "$slim_product/demo.framework/Resources" "$slim_product/lib"
+: > "$slim_product/demo.app/Contents/signature"
+ln -s ../signature "$slim_product/demo.app/Contents/_CodeSignature/CodeResources"
+: > "$slim_product/demo.framework/Versions/A/_CodeSignature/CodeResources"
+{
+ printf '\317\372\355\376\014\000\000\001'
+ printf '\000\000\000\000\002\000\000\000'
+ printf '\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000'
+} > "$w/thin-arm64"
+for path in bin/runtime bin/shared demo.app/Extras/tool demo.framework/Resources/tool lib/target.dylib;do
+ cp "$w/thin-arm64" "$slim_product/$path"
+done
+ln "$slim_product/bin/shared" "$slim_product/bin/shared-link"
+printf '!<arch>\n' > "$slim_product/bin/archive"
+printf 'not a Mach-O\n' > "$slim_product/bin/text"
+printf '\317\372\355\376\014\000\000\001' > "$slim_product/bin/truncated"
+FIXTURE_SLIM_MARKER=$farm/var/mavergreen/slimmed/ed25519
+FIXTURE_SLIM_PAYLOAD=$slim_product/bin/runtime
+export FIXTURE_SLIM_MARKER FIXTURE_SLIM_PAYLOAD
+mkdir -p "$FIXTURE_SLIM_MARKER" "$w/slim-tools"
+if MAVERGREEN_HOST_ARCH=x86_64 observe slim apply ed25519 > "$w/slim-out" 2> "$w/slim-error";then
+ echo 'FAIL: slim succeeded with an unwritable marker'
+ exit 1
+fi
+cmp -s "$w/thin-arm64" "$FIXTURE_SLIM_PAYLOAD"
+rmdir "$FIXTURE_SLIM_MARKER"
+cat > "$w/slim-tools/rm" <<'REMOVE'
+#!/bin/sh
+if [ "${2:-}" = "$FIXTURE_SLIM_PAYLOAD" ];then
+ [ "$(cat "$FIXTURE_SLIM_MARKER")" = x86_64 ] || exit 1
+fi
+exec /bin/rm "$@"
+REMOVE
+chmod 755 "$w/slim-tools/rm"
+PATH="$w/slim-tools:$PATH" MAVERGREEN_HOST_ARCH=x86_64 observe slim apply ed25519 > "$w/slim-out"
+[ ! -e "$slim_product/bin/runtime" ]
+for path in bin/shared bin/shared-link demo.app/Extras/tool demo.framework/Resources/tool lib/target.dylib;do
+ cmp -s "$w/thin-arm64" "$slim_product/$path" || { echo "FAIL: slim changed protected $path";exit 1; }
+done
+[ "$(cat "$slim_product/bin/archive")" = '!<arch>' ]
+[ "$(cat "$slim_product/bin/text")" = 'not a Mach-O' ]
+[ "$(wc -c < "$slim_product/bin/truncated" | tr -d ' ')" -eq 8 ]
 printf 'PASS: policy-installed-helper-output\n'

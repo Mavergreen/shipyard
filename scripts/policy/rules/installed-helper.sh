@@ -3,7 +3,7 @@
 # spec: tests/policy-installed-helper-output-test.sh -- inspect the helper that the base installed on the selected volume.
 set -eu
 usage() {
- echo 'usage: installed-helper.sh mavergreen-version|mavergreen-list|mavergreen-check|mavergreen-link|mavergreen-unlink|mavergreen-select|mavergreen-uninstall --root VOLUME [ARGS...]' >&2
+ echo 'usage: installed-helper.sh mavergreen-version|mavergreen-list|mavergreen-check|mavergreen-link|mavergreen-unlink|mavergreen-select|mavergreen-uninstall|mavergreen-slim --root VOLUME [ARGS...]' >&2
  exit 2
 }
 [ $# -ge 3 ] && [ "$2" = --root ] && [ -d "$3" ] || usage
@@ -14,6 +14,7 @@ case "$operation" in
  mavergreen-version|mavergreen-list|mavergreen-check) [ $# -eq 0 ] || usage;;
  mavergreen-link|mavergreen-unlink|mavergreen-uninstall) [ $# -eq 1 ] || usage;;
  mavergreen-select) [ $# -ge 1 ] && [ $# -le 2 ] || usage;;
+ mavergreen-slim) [ $# -eq 2 ] && [ "$1" = apply ] || usage;;
  *)usage;;
 esac
 command_name=${operation#mavergreen-}
