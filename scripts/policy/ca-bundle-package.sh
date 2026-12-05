@@ -72,7 +72,7 @@ if [ "$trust_index" = 1 ];then
  cmp -s "$w/volume$pristine" "$w/volume$bundle" || fail 'the initial CA bundle differs from the pristine copy'
  command -v openssl >/dev/null 2>&1 || blocked 'OpenSSL is required to read the indexed certificates'
  mkdir "$w/certificates"
- # spec: ca-certs ca_filter_bundle -- each index row governs the corresponding certificate in payload order.
+ # spec: tests/policy-ca-bundle-package-test.sh -- each index row governs the corresponding certificate in payload order.
  awk -v d="$w/certificates" '
   /^-----BEGIN CERTIFICATE-----$/ {
    if(open || n>=999999)exit 1
