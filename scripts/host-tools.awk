@@ -7,7 +7,7 @@ function report(tool) { printf "%d\t%s\t%s\n", FNR, tool, $0 }
 function push(v) { st[++depth] = v }
 # spec: tests/policy-launcher-only-test.sh -- case labels are patterns; commands in their bodies and selector substitutions still count.
 function scans_cases() {
-  return check=="launcher-only" || check=="history-version-use" ||
+  return check=="" || check=="launcher-only" || check=="history-version-use" ||
          check=="installer-hook" || shell_trace() || check=="compiler-deviation" ||
          check=="packager-shared"
 }
@@ -264,9 +264,13 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       else atcmd()
       i++; continue
     }
-    if (c==";" && case_at("body") && substr(s,i+1,1)~/^[;&]$/) {
-      atcmd();case_phase[cases]="pattern"
-      i+=(substr(s,i,3)==";;&" ? 3 : 2);continue
+    if (c==";" && scans_cases() && substr(s,i+1,1)~/^[;&]$/) {
+      # spec: tests/check-host-tools-test.sh -- a pending nested esac closes before the outer arm delimiter.
+      word_done()
+      if (case_at("body")) {
+        atcmd();case_phase[cases]="pattern"
+        i+=(substr(s,i,3)==";;&" ? 3 : 2);continue
+      }
     }
     if (c == ";" || c == "&" || c == "|") { atcmd(); i++; continue }
     if (c == "<" && substr(s, i + 1, 1) == "<" && substr(s, i + 2, 1) != "<") {

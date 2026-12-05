@@ -131,6 +131,8 @@ for call in '(otool -L x)' '/usr/bin/otool -L x' 'sudo -u "$u" launchctl list' '
 done
 n=0
 for notcall in 'command -v otool >/dev/null' 'echo "use otool to look"' 'otools --help' 'echo $((1 + 2)) lipo' \
+               'case "$1" in pkgbuild|productbuild) echo packaging ;; esac' \
+               'case "$1" in outer) case "$2" in inner) : ;; esac;; pkgbuild|productbuild) :;; esac' \
                'lipo() { echo stub; }' '# otool -L x' 'echo x  # not run; otool -L x would be' "printf '%%s\\\\n' 'a
 otool -L x'"; do
   n=$((n + 1)); mk "notcall$n"
