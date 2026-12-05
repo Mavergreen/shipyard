@@ -61,6 +61,8 @@ check moving-publisher 2 blocked 'publisher source is unresolved'
 cp "$base" "$caller"
 awk '{print} /name: \$\{\{ inputs.artifact \}\}/ {print "          run-id: 31415"}' "$shared" > "$publisher"
 check different-run 1 fail 'from this run'
+awk '{print} /^          path: [.]final-byte-replay$/ {print "          run-id: 31415"}' "$shared" > "$publisher"
+check different-replay-run 1 fail 'shared publisher'
 sed 's/body_path: dist/body_path: other/' "$shared" > "$publisher"
 check mismatched-body 1 fail 'shared publisher'
 awk '{print} /body_path:/ {print "          generate_release_notes: true"}' "$shared" > "$publisher"
