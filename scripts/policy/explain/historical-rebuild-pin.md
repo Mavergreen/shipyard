@@ -1,6 +1,7 @@
 # historical-rebuild-pin
 
-State: planned; no executable enforcement is claimed.
+State: implemented for the reviewed historical Swift macOS runtime
+packaging route with its retained published archive evidence.
 
 Contract: Rebuild a historical tag with the shipyard version it was built with rather than the newest, preserving removed helper compatibility.
 
