@@ -12,6 +12,15 @@ of SDK-exported names, including `_posix_spawn`, `_pselect`, and `_fma`, in
 unlisted, visible, and retired entries. The current Recaulk rule requires a
 source decision before Shipyard can enforce this blanket prohibition.
 
+The published Recaulk `20261201.1` archive has exactly the 25 declared hidden
+symbol definitions in its overlap with the measured 10.9 SDK exports. The
+final archive also contains one visible overlap, `_sysconf` in the MacPorts
+member `mp-sysconf.o`. The package's `system-overrides.txt` names that member.
+The tagged rule 1 test passes and rejects removing the `_posix_spawn` shadow
+declaration. Its overlap check reads the intermediate Recaulk backfill archive
+before MacPorts members are added, leaving the final `_sysconf` definition
+outside that test's scope.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
