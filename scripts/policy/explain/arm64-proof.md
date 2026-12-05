@@ -12,6 +12,14 @@ passes that version to the smoke suite. It also checks that the shared
 publisher depends on the job. The CMake release workflow uses this route.
 Hosted runner results and other smoke routes require separate proof.
 
+The published Recaulk `20261201.1` dispatch at `1ade7d41` passed its
+`modern-smoke` job before publication. The job downloads the same-run package,
+expands it, checks `hw.optional.arm64`, and runs the packaged
+`recaulk-materialize` with `arch -arm64`. It checks the version and materializes
+and verifies `swift-foundation` against the pinned SDK. This is execution
+evidence for that release and binary.
+[Public `modern-smoke` job](https://github.com/Mavergreen/recaulk/actions/runs/46573190322/job/142394871364)
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
