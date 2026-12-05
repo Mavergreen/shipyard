@@ -2727,7 +2727,7 @@ members need different bare names selected independently (one line's `go` with a
 | `select <group> [<product>]` | `shipyard-check --explain selection-explicit` <!-- shipyard-policy retired the-helper-mavergreen:7 --> |
 | `list` | `shipyard-check --explain helper-list-fields` <!-- shipyard-policy retired the-helper-mavergreen:8 --> |
 | `check` | `shipyard-check --explain helper-check-drift` <!-- shipyard-policy retired the-helper-mavergreen:9 --> |
-| `uninstall <product>` | below |
+| `uninstall <product>` | `shipyard-check --explain uninstall-complete` <!-- shipyard-policy retired the-helper-mavergreen:10 --> |
 | `system-replace <product>` / `system-restore <product>` | below |
 | `slim status\|on\|off` | shows or sets whether installed products are thinned to this Mac's arch (default on for an x86_64 Mac, off on Apple Silicon); `on` slims every installed product now; `off` restores nothing and names the products to reinstall. A Mac only |
 | `slim apply <product>` | thins that product's `slim-host` files now (see "The toolchain: one product, default target 10.9 x86_64"); every postinstall calls it |
@@ -2766,20 +2766,9 @@ the first error.
 
 <!-- shipyard-policy retired the-base-component-dev-mavergreen-base:2 -->
 
-**A product over 4 GiB ships as several components in one archive**, since a component's BOM records
-its total size in 32 bits. `set_install_floor.sh` takes `--component` once per component, in order,
-after the base. The first carries the product identifier, `mavergreen.plist` and the scripts; each
-further one is a part, `<identifier>.part-<N>` from N = 2, script-free, with a payload disjoint
-from the others and unregistered with the helper. `mavergreen uninstall` forgets the parts'
-receipts with the product's.
-Revisit trigger: 10.9's installer is shown to accept a component over 4 GiB.
+<!-- shipyard-policy retired the-base-component-dev-mavergreen-base:3 -->
 
-**The base never downgrades.** Its payload is only staged, under `.base/<version>/`; its postinstall
-installs the helper and the `paths.d`/`manpaths.d` entries only over a missing helper, a missing or malformed
-`installed-version`, or an older one, compared numerically (`1.0.10` is newer than `1.0.9`), and
-removes the staged copy either way. An old product installer run on a box with a newer helper keeps
-the newer helper. Reconsider if Installer turns out to refuse or mis-order a shared component across
-product archives.
+<!-- shipyard-policy retired the-base-component-dev-mavergreen-base:4 -->
 
 ### `stage_product.sh`: the one way to get install scripts
 
