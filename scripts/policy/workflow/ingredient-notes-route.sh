@@ -57,7 +57,7 @@ verify() {
  done
  status=0
  awk -v generator="$generator" -v upload="$upload" -v notes="$notes" \
-  -f "$SELF/expressions.awk" -f "$SELF/ingredient-notes-route.awk" "$w/known" "$w/caller.tsv" 2> "$w/error" || status=$?
+  -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/ingredient-notes-route.awk" "$w/known" "$w/caller.tsv" 2> "$w/error" || status=$?
  case "$status" in
   0)printf 'the generated %s feeds the appcast and the selected shared release body\n' "$notes";;
   3)cat "$w/error";return 1;;
