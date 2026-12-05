@@ -1,8 +1,26 @@
 # artifact-coherent
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at the artifact check and the shared release publisher.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+`scripts/check-artifact-conformance.sh` measures package and appcast versions,
+enclosure asset lengths, repository release URLs and the rendered notes in
+the complete source-declared distribution. The publisher uses the literal
+tag and the actual selected upload paths. It verifies checksums against those
+assets after checking coherence and uses the selected release body for the
+description comparison. A checked-out caller's committed scoped deviations
+cover only the named findings and files, such as a mirrored upstream pkg.
+
+When the publisher receives a release plan, before-sign evidence and final
+evidence, it uses `release-final-observation.sh` to verify the producer's
+distribution and checks its tag, repository and selected release body. The
+package metadata and XML readers cover callers without that producer context.
+`variant-inputs-agree` checks shared build ingredients. `notes-layout` and
+`release-assets-complete` cover the body shape and publisher asset selection.
+
+`tests/policy-publisher-artifact-coherence-test.sh` exercises real flat and
+distribution packages, the appcast and notes, a scoped mirror exception and
+checksum validation. `tests/policy-artifact-finalization-test.sh` exercises
+the publisher's reuse of the source-bound before-sign and final evidence.
 
 ## Source context
 
