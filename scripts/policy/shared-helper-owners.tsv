@@ -1,0 +1,16 @@
+# scope	name	owner path
+cmake	mavericks_add_updater_app	MavericksSparkle.cmake
+cmake	mavericks_assert_binary_compatible	MavericksCompatGuard.cmake
+cmake	mavericks_build_mode	MavericksMode.cmake
+shell	shipyard_curl	scripts/mavericks_fetch.sh
+script	apply_patches.sh	scripts/apply_patches.sh
+script	assert_binary_compatible.sh	scripts/assert_binary_compatible.sh
+script	build_updater.sh	scripts/build_updater.sh
+script	clone_pinned.sh	scripts/clone_pinned.sh
+script	fetch_sdk.sh	scripts/fetch_sdk.sh
+script	gen_appcast.sh	scripts/gen_appcast.sh
+script	mavericks_fetch.sh	scripts/mavericks_fetch.sh
+script	mavericks_mode.sh	scripts/mavericks_mode.sh
+script	set_install_floor.sh	scripts/set_install_floor.sh
+script	sign_and_appcast.sh	scripts/sign_and_appcast.sh
+script	stage_updater.sh	scripts/stage_updater.sh

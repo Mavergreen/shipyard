@@ -151,6 +151,10 @@ function token(text, quoted) {
  }
  if(depth!=1 || !invocation)return
  position++
+ if(shared_definitions) {
+  if(position==1 && command~/^(function|macro)$/)printf "%d\t%s\n",FNR,tolower(text)
+  return
+ }
  if(version_source) {version_token(text,quoted);return}
  if(fetch_pins) {cmake_fetch_token(text,quoted);return}
  if(network) {download_token(text);return}
@@ -261,6 +265,7 @@ function start_bracket(remainder,is_comment, open) {
       if(command~/^(if|function|macro|foreach|while|block)$/)version_depth++
       if(command~/^end(if|function|macro|foreach|while|block)$/ && version_depth>0)version_depth--
      }
+     else if(shared_definitions)invocation=(command~/^(function|macro)$/)
      else if(consumer_prefix)invocation=(command~/^(find_package|include|set|list)$/)
      else if(fetch_pins)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate|execute_process|add_custom_command|add_custom_target|externalproject_add|externalproject_add_step)$/)
      else if(network)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate)$/)
