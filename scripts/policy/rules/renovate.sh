@@ -3,7 +3,7 @@
 # spec: tests/policy-renovate-path-test.sh -- shared legacy config-location policy accounts for every tracked filename, with frozen declaration evidence and no candidate-code execution.
 set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-case "${1-}" in renovate-path|renovate-shared-preset|automerge-preset-no-repeat|automerge-policy|automerge-exception);;*)exit 2;;esac
+case "${1-}" in renovate-path|renovate-shared-preset|renovate-manager-current|automerge-preset-no-repeat|automerge-policy|automerge-exception);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=
 while [ $# -gt 0 ];do
@@ -120,6 +120,15 @@ else
   result blocked "$path" 'native JSON reader returned an incomplete or invalid structured model' 'restore the complete shared reader and model validator'
  elif ! sh "$SELF/structured/bind-source.sh" "$w/model" "$w/config" json;then
   result blocked "$path" 'native JSON model belongs to different source bytes, path, or format' 'parse the exact frozen canonical config through the shared native reader'
+ elif [ "$id" = renovate-manager-current ];then
+  rc=0
+  observed=$(awk -f "$SELF/renovate-managers.awk" "$w/model") || rc=$?
+  case "$rc" in
+   0)result pass "$path" "$observed" '-';;
+   1)result fail "$path" "$observed" 'use current managerFilePatterns and a named extraction appropriate to the configured datasource';;
+   3)result not-applicable "$path" 'no custom managers are declared' '-';;
+   *)result blocked "$path" 'custom manager declarations could not be inspected' 'restore the native Renovate predicate';;
+  esac
  elif [ "$id" = automerge-preset-no-repeat ];then
   rc=0
   awk -f "$SELF/renovate-preset-repeat.awk" "$w/model" || rc=$?
