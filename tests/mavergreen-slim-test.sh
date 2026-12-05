@@ -26,7 +26,13 @@ hexbytes() {
 }
 cpu_sub() { case "$1" in x86_64h) echo 00000008 ;; *) echo 00000000 ;; esac; }
 cpu_be() { case "$1" in x86_64|x86_64h) echo 01000007 ;; i386) echo 00000007 ;; arm64) echo 0100000c ;; esac; }
-cpu_le() { case "$1" in x86_64) echo 07000001 ;; i386) echo 07000000 ;; arm64) echo 0c000001 ;; esac; }
+cpu_le() { case "$1" in x86_64|x86_64h) echo 07000001 ;; i386) echo 07000000 ;; arm64) echo 0c000001 ;; esac; }
+thin_header() {
+  case "$1" in i386) hexbytes cefaedfe ;; *) hexbytes cffaedfe ;; esac
+  hexbytes "$(cpu_le "$1")"
+  hexbytes 0000000002000000000000000000000000000000
+  [ "$1" = i386 ] || hexbytes 00000000
+}
 mkfat_with() {
   _m="$1"; _f="$2"; shift 2
   mkdir -p "$(dirname "$_f")"
@@ -34,20 +40,22 @@ mkfat_with() {
     _i=0
     for _c in "$@"; do
       hexbytes "$(cpu_be "$_c")"; hexbytes "$(cpu_sub "$_c")"
-      hexbytes "$(printf %08x $((4096 * (_i + 1))))"; hexbytes 00000008; hexbytes 0000000c
+      hexbytes "$(printf %08x $((4096 * (_i + 1))))"
+      case "$_m:$_c" in mach:i386) hexbytes 0000001c ;; mach:*) hexbytes 00000020 ;; *) hexbytes 00000008 ;; esac
+      hexbytes 0000000c
       _i=$((_i + 1))
     done; } > "$_f"
   _i=0
   for _c in "$@"; do
     _pad=$((4096 * (_i + 1) - $(wc -c < "$_f")))
     dd if=/dev/zero bs="$_pad" count=1 2>/dev/null >> "$_f"
-    hexbytes "$_m" >> "$_f"
+    case "$_m" in mach) thin_header "$_c" ;; *) hexbytes "$_m" ;; esac >> "$_f"
     _i=$((_i + 1))
   done
 }
-mkfat() { _f="$1"; shift; mkfat_with cffaedfe0000 "$_f" "$@"; }
+mkfat() { _f="$1"; shift; mkfat_with mach "$_f" "$@"; }
 mkfatar() { _f="$1"; shift; mkfat_with 213c617263683e0a "$_f" "$@"; }
-mkthin() { mkdir -p "$(dirname "$1")"; { hexbytes cffaedfe; hexbytes "$(cpu_le "$2")"; hexbytes 0000000000000000; } > "$1"; }
+mkthin() { mkdir -p "$(dirname "$1")"; thin_header "$2" > "$1"; }
 mkthinar() { mkdir -p "$(dirname "$1")"; printf '!<arch>\n' > "$1"; }
 FX
 . "$w/fx.sh"
@@ -207,8 +215,8 @@ cmp -s "$T/p/lib/notmacho" "$w/notmacho.orig" || fail "a cafebabe file whose sli
 [ ! -s "$LOG" ] || fail "no ditto call for it"
 
 fresh; mkproduct p 'lib/*'
-mkfat_with cffaedfe0000 "$T/p/lib/unk" arm64 arm64
-mkfat_with cffaedfe0000 "$T/p/lib/mixed" arm64 i386
+mkfat_with mach "$T/p/lib/unk" arm64 arm64
+mkfat_with mach "$T/p/lib/mixed" arm64 i386
 mkfat "$T/p/lib/armonly" arm64 arm64
 MAVERGREEN_HOST_ARCH=x86_64 mg slim apply p >/dev/null || fail "apply must succeed"
 [ ! -e "$T/p/lib/unk" ] && [ ! -e "$T/p/lib/armonly" ] || fail "a fat file of arm64 slices only is removed on x86_64"

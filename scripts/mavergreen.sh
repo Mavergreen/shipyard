@@ -650,25 +650,38 @@ slim_in_signed_bundle() {
     case "$1" in "$_d"/*) exit 0 ;; esac
   done; exit 1; }
 }
+# spec: scripts/policy/explain/slim-exclusions.md -- a matching magic prefix alone is insufficient to treat data as Mach-O.
+slim_thin_arch() {
+  _sth="$(slim_hex "$1" "$2" 32)"
+  case "$_sth" in
+    cffaedfe*) [ "${#_sth}" -eq 64 ] || return 1 ;;
+    cefaedfe*) [ "${#_sth}" -ge 56 ] || return 1 ;;
+    *) return 1 ;;
+  esac
+  _stcpu="$(printf '%s' "$_sth" | cut -c9-16)"
+  printf '%s%s%s%s\n' "$(printf '%s' "$_stcpu" | cut -c7-8)" "$(printf '%s' "$_stcpu" | cut -c5-6)" \
+    "$(printf '%s' "$_stcpu" | cut -c3-4)" "$(printf '%s' "$_stcpu" | cut -c1-2)"
+}
 slim_arches() {
   _am="$(slim_hex "$1" 0 4)"
   case "$_am" in
     cafebabe)
-      _an=$((0x$(slim_hex "$1" 4 4)))
+      _an_bytes="$(slim_hex "$1" 4 4)"
+      [ "${#_an_bytes}" -eq 8 ] || return 1
+      _an=$((0x$_an_bytes))
       [ "$_an" -ge 1 ] && [ "$_an" -le 30 ] || return 1
       _ah="$(slim_hex "$1" 8 $((20 * _an)))"
+      [ "${#_ah}" -eq "$((40 * _an))" ] || return 1
       _ai=0; _al=""
       while [ "$_ai" -lt "$_an" ]; do
         _ac="$(printf '%s' "$_ah" | cut -c$((_ai * 40 + 1))-$((_ai * 40 + 8)))"
         _ao=$((0x$(printf '%s' "$_ah" | cut -c$((_ai * 40 + 17))-$((_ai * 40 + 24)))))
-        case "$(slim_hex "$1" "$_ao" 4)" in cffaedfe|cefaedfe) ;; *) return 1 ;; esac
+        [ "$_ao" -ge "$((8 + 20 * _an))" ] || return 1
+        [ "$(slim_thin_arch "$1" "$_ao")" = "$_ac" ] || return 1
         _al="$_al $_ac"; _ai=$((_ai + 1))
       done
       printf '%s\n' "$_al" | tr ' ' '\n' | sed '/^$/d' | sort -u ;;
-    cffaedfe|cefaedfe)
-      _ac="$(slim_hex "$1" 4 4)"
-      printf '%s%s%s%s\n' "$(printf %s "$_ac" | cut -c7-8)" "$(printf %s "$_ac" | cut -c5-6)" \
-        "$(printf %s "$_ac" | cut -c3-4)" "$(printf %s "$_ac" | cut -c1-2)" ;;
+    cffaedfe|cefaedfe) slim_thin_arch "$1" 0 ;;
     *) return 1 ;;
   esac
 }
@@ -708,10 +721,16 @@ slim_file() {
 slim_tree() {
   _host="$(mf_array "$1" slim-host)"
   _lst="$(mktemp "${TMPDIR:-/tmp}/mavergreen-slim.XXXXXX")"
-  _signed="$(find "$MG/$1" -type f -name CodeResources -path '*/_CodeSignature/CodeResources' 2>/dev/null \
+  _signed="$(find "$MG/$1" \( -type f -o -type l \) -path '*/_CodeSignature/CodeResources' 2>/dev/null \
     | while IFS= read -r _cr; do
-        _cr="${_cr#"$MG/$1/"}"
-        if [ "$_cr" = _CodeSignature/CodeResources ]; then printf '.\n'; else printf '%s\n' "${_cr%/_CodeSignature/CodeResources}"; fi
+        _bundle="${_cr#"$MG/$1/"}"
+        case "$_bundle" in
+          (_CodeSignature/CodeResources|Contents/_CodeSignature/CodeResources) _bundle=. ;;
+          (*/Contents/_CodeSignature/CodeResources) _bundle="${_bundle%/Contents/_CodeSignature/CodeResources}" ;;
+          (*.framework/Versions/*/_CodeSignature/CodeResources) _bundle="${_bundle%/Versions/*}" ;;
+          (*) _bundle="${_bundle%/_CodeSignature/CodeResources}" ;;
+        esac
+        printf '%s\n' "$_bundle"
       done)"
   find "$MG/$1" -type f -links 1 > "$_lst"
   _cnt=0
