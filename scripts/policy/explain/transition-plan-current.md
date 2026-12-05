@@ -1,6 +1,9 @@
 # transition-plan-current
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-declared temporary compatibility decisions.
+The checkout gate compares the exit plan's accepted digest with both the
+reviewed decision and the current tracked source. A changed patch requires
+review before its earlier plan can be accepted again.
 
 Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
 

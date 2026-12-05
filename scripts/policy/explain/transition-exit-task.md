@@ -1,6 +1,10 @@
 # transition-exit-task
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-declared temporary compatibility decisions.
+The checkout gate requires a unique plan row in `transition-exits.tsv` for
+each temporary decision. It validates the scope, trigger type and operand,
+and named exit operation. Published-release receipts and completion remain
+separate evidence.
 
 Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
 
