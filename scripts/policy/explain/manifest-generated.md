@@ -1,8 +1,13 @@
 # manifest-generated
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through product staging.
 
-Existing or intended home: `scripts/render-manifest.sh`. Tier: artifact.
+The stage operation generates the manifest from the registered product,
+its staging options, and the completed payload. It replaces a caller's
+existing manifest with the generated one and records declared generated
+paths without requiring those paths to be in the payload.
+
+Implementation: `scripts/render-manifest.sh`. Tier: stage-product operation.
 
 ## Source context
 
