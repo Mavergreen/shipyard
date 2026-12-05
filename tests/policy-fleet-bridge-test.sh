@@ -189,8 +189,11 @@ policy_fixture "$w/self-product";r=$w/self-product
 registry_adoption=1f102bde3b05be8bdac71853776788b67f596337
 git -C "$r" fetch --quiet --depth 1 --no-tags "$here" "$registry_adoption"
 git -C "$r" update-ref HEAD "$registry_adoption"
+# spec: tests/policy-self-policy-test.sh -- the self-selected checkout needs Shipyard's own release workflow closure.
 mkdir -p "$r/.github/workflows"
-printf 'on:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
+cp -p "$here"/.github/workflows/*.yml "$r/.github/workflows/"
+# spec: scripts/policy/rules/fetch-pinned.sh -- retain the production deviations for the copied source.
+cp -p "$here/INGREDIENTS.md" "$r/INGREDIENTS.md"
 cp -pR "$scripts" "$r/scripts"
 # spec: scripts/policy/rules/renovate.sh -- a self-selected policy with the validator pin must also track its preset.
 if [ -f "$scripts/renovate.pin" ]; then
