@@ -547,10 +547,12 @@ while IFS= read -r f; do
     1) printf 'standalone %s fail %s\n' "$b" "$(printf '%s\n' "$_sa_out" | sed -n "/^check-standalone-archive: $b: warning: /d; /^check-standalone-archive: $b: standalone-text used: /d; /^check-standalone-archive: $b: standalone-install-name used: /d; s|^check-standalone-archive: $b: ||p" | head -1 | enc)" ;;
     *) abort "check-standalone-archive.sh cannot judge $b: $(printf '%s\n' "$_sa_out" | tail -1)" ;;
   esac
-  _sa_shape= _sa_text= _sa_name= _sa_require= _sa_extra=
-  read -r _sa_shape _sa_text _sa_name _sa_require _sa_extra < "$sa_tmp/archive-checks" || abort "standalone checks are incomplete for $b"
+  _sa_shape= _sa_text= _sa_name= _sa_require= _sa_relocation= _sa_extra=
+  read -r _sa_shape _sa_text _sa_name _sa_require _sa_relocation _sa_extra < "$sa_tmp/archive-checks" || abort "standalone checks are incomplete for $b"
   [ -z "$_sa_extra" ] || abort "standalone checks have unexpected fields for $b"
   printf 'standalone-checks %s %s %s %s %s\n' "$b" "$_sa_shape" "$_sa_text" "$_sa_name" "$_sa_require"
+  case "$_sa_relocation" in pass|fail|exempt-with-record|not-applicable);;*) abort "standalone relocation measurement is incomplete for $b";;esac
+  printf 'standalone-relocation %s %s\n' "$b" "$_sa_relocation"
   _sa_note_digest=unreadable
   _sa_requirement_digest=unreadable
   _sa_requires=

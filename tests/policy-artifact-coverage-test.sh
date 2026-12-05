@@ -16,6 +16,7 @@ asset SHA256SUMS 70
 pkg p.pkg 1.2-mavericks.1 10.9.5 dev.mavergreen.p
 standalone p.tar.gz ok
 standalone-checks p.tar.gz pass pass not-applicable pass
+standalone-relocation p.tar.gz pass
 standalone-notes-view p.tar.gz aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 standalone-requires-view p.tar.gz none
 appcast p.xml 1.2-mavericks.1 p.pkg 10 10.9.5
@@ -43,10 +44,12 @@ go-trimpath-scan p.tar.gz bin/program
 macho-signature p.tar.gz bin/program x86_64 absent
 FACTS
 run 0 "$w/payload-macho" inner-payload-digests
-for observation in standalone-checks standalone-notes-view standalone-requires-view notes-standalone notes-standalone-requires go-trimpath-scan macho-signature;do
+for observation in standalone-checks standalone-relocation standalone-notes-view standalone-requires-view notes-standalone notes-standalone-requires go-trimpath-scan macho-signature;do
  awk -v missing="$observation" '$1!=missing' "$w/facts" > "$w/missing-observation"
  run 2 "$w/missing-observation" "missing-$observation"
 done
+awk '$1=="standalone-relocation" {$3="not-applicable"} {print}' "$w/facts" > "$w/skipped-relocation"
+run 2 "$w/skipped-relocation" 'accepted tree with missing relocation result'
 awk '$1=="asset"' "$w/facts" > "$w/names"
 run 2 "$w/names" names-only
 awk '$1!="pkg"' "$w/facts" > "$w/missing-pkg"

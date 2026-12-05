@@ -22,7 +22,15 @@ $1=="standalone-checks" {
     $5!~/^(pass|fail|not-applicable|exempt-with-record)$/ ||
     $6!~/^(pass|fail|not-applicable|exempt-with-record)$/ || standalone_checks[$2]++ ||
     ($3=="pass" && $4=="not-applicable"))bad=1
+ standalone_shape[$2]=$3
+ if($4=="fail" || $5=="fail")relocation_failed[$2]=1
  if($3=="fail" || $4=="fail" || $5=="fail" || $6=="fail") standalone_failure[$2]=1
+ next
+}
+$1=="standalone-relocation" {
+ if(expected[$2]!="standalone" || NF!=3 || $3!~/^(pass|fail|not-applicable|exempt-with-record)$/ || relocation[$2]++)bad=1
+ relocation_result[$2]=$3
+ if($3=="fail")standalone_failure[$2]=1
  next
 }
 function notes_hash(s) {return length(s)==64 && s~/^[a-f0-9]+$/}
@@ -96,8 +104,10 @@ END {
   if(!assets[p])bad=1
   if(expected[p]!="data" && !typed[p])bad=1
   if(expected[p]=="notes" && (note_sections[p]!=1 || note_requirements[p]!=1))bad=1
-  if(expected[p]=="standalone" && (standalone_checks[p]!=1 || archive_views[p]!=1 || requirement_views[p]!=1 ||
-     (standalone_failure[p] && standalone[p]!="fail")))bad=1
+  if(expected[p]=="standalone" && (standalone_checks[p]!=1 || relocation[p]!=1 || archive_views[p]!=1 || requirement_views[p]!=1 ||
+     (standalone_failure[p] && standalone[p]!="fail") ||
+     (standalone_shape[p]=="pass" && relocation_result[p]=="not-applicable") ||
+     (relocation_failed[p] && relocation_result[p]!="fail")))bad=1
   if(expected[p]~/^(package|standalone|feed|notes)$/ && typed[p]!=1)bad=1
  }
  exit (bad || !n) ? 2 : 0

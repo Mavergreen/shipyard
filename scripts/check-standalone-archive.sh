@@ -39,7 +39,7 @@
 #          cannot read a Mach-O.
 #          --extract-out exposes the validated top directory only after all checks succeed,
 #          preserving extracted modes; an existing destination is never replaced.
-#          --checks-out captures completed shape, text, install-name and requirement verdicts before the aggregate exit.
+#          --checks-out captures completed shape, text, install-name, requirement and relocation verdicts before the aggregate exit.
 # spec: tests/check-standalone-archive-test.sh and tests/policy-standalone-extract-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
@@ -98,6 +98,7 @@ fi
 : > "$t/text-findings"
 : > "$t/name-findings"
 shape=fail;text=not-applicable;name_result=not-applicable;requires_macho=pass
+relocation_links=not-applicable;relocation_loads=pass;relocation_start=pass
 reqs=""
 if [ -n "$plist" ]; then
   [ -f "$plist" ] || { echo "check-standalone-archive: no mavergreen.plist at $plist" >&2; exit 2; }
@@ -131,7 +132,13 @@ report() {
       *:exempt-with-record) requires_result=exempt-with-record ;;
       *) requires_result=pass ;;
     esac
-    (set -C; printf '%s %s %s %s\n' "$shape" "$text" "$name_result" "$requires_result" > "$checks_out") || exit 2
+    case "$relocation_links:$text:$relocation_loads:$relocation_start" in
+      *fail*) relocation=fail ;;
+      not-applicable:*) relocation=not-applicable ;;
+      *exempt-with-record*) relocation=exempt-with-record ;;
+      *) relocation=pass ;;
+    esac
+    (set -C; printf '%s %s %s %s %s\n' "$shape" "$text" "$name_result" "$requires_result" "$relocation" > "$checks_out") || exit 2
   fi
   sed "s|^|check-standalone-archive: $b: |" "$t/used" "$t/warnings"
   nf="$(wc -l < "$t/findings" | tr -d ' ')"
@@ -171,14 +178,26 @@ X="$u/$top"
 if [ ! -d "$X" ] || [ -L "$X" ];then finding "top directory $top is not a real directory";report;fi
 shipyard_assert_known_tree_entries "$X" "$t/unsupported" || exit 2
 if [ -d "$X" ]; then
+  relocation_links=pass
   (cd "$X" && find . -type l) > "$t/link-paths" 2> "$t/err" || unreadable "cannot enumerate standalone links"
   LC_ALL=C sort "$t/link-paths" > "$t/links" || exit 2
   while IFS= read -r l; do
     tg="$(readlink "$X/$l" 2> "$t/err")" || unreadable "cannot read standalone link $l"
+    relative=${l#./}
     case "$tg" in
-      /usr/local/mavergreen|/usr/local/mavergreen/*) finding "${l#./} links to $tg, which only the pkg installs";;
+      /usr/local/mavergreen|/usr/local/mavergreen/*)
+        finding "$relative links to $tg, which only the pkg installs"; relocation_links=fail; continue ;;
       /System/*|/bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/lib/*) :;;
-      /*) case "${l#./}" in bin/*) finding "${l#./} links to absolute path $tg; standalone bin links to product files must be relative";; esac;;
+      /*) case "$relative" in bin/*)
+        finding "$relative links to absolute path $tg; standalone bin links to product files must be relative"
+        relocation_links=fail; continue ;;
+      esac ;;
+    esac
+    case "$relative" in bin/*)
+      if ! shipyard_standalone_resolve_link "$X" "$relative" archive > /dev/null;then
+        finding "$relative links to $tg, which does not resolve inside the standalone tree or to a standard system path"
+        relocation_links=fail
+      fi ;;
     esac
   done < "$t/links"
   (cd "$X" && find . -type f) > "$t/file-paths" 2> "$t/err" || unreadable "cannot enumerate standalone files"
@@ -339,6 +358,8 @@ while IFS= read -r r; do
   sed -n 's/^F //p' "$t/mj" >> "$t/findings"
   sed -n 's/^D //p' "$t/mj" >> "$t/name-findings"
   sed -n 's/^W //p' "$t/mj" >> "$t/warnings"
+  if grep -q '^[FD] ' "$t/mj";then relocation_loads=fail
+  elif [ "$relocation_loads" = pass ] && grep -q '^W ' "$t/mj";then relocation_loads=exempt-with-record;fi
   if grep -qx 'R fail' "$t/mj";then requires_macho=fail
   elif [ "$requires_macho" = pass ] && grep -qx 'R exempt-with-record' "$t/mj";then requires_macho=exempt-with-record;fi
   if grep -q '^W ' "$t/mj";then name_result=exempt-with-record
@@ -384,6 +405,8 @@ done < "$t/pinned"
 
 ran=""
 if [ "$run" = yes ]; then
+  # spec: tests/check-standalone-archive-test.sh -- only run tools from archives that pass static checks.
+  [ ! -s "$t/findings" ] || report
   host=""
   if [ "$(uname -s)" = Darwin ]; then
     case "$(uname -m):$arch" in x86_64:universal|x86_64:x86_64|arm64:universal|arm64:arm64) host=yes ;; esac
@@ -406,7 +429,8 @@ if [ "$run" = yes ]; then
       nran=$((nran + 1))
       if [ -f "$t/timeout" ]; then
         echo "check-standalone-archive: $b: --run: $r was still running after 20s and was stopped; it started"
-      elif grep -q -E 'dyld|Library not loaded|image not found|Symbol not found' "$t/o" || [ "$rc" -eq 133 ] || [ "$rc" -eq 134 ]; then
+      elif grep -q -E 'dyld|Library not loaded|image not found|Symbol not found' "$t/o" || [ "$rc" -ge 126 ]; then
+        relocation_start=fail
         finding "$r did not start from $u (exit $rc): $(grep -m 1 -E 'dyld|Library not loaded|image not found|Symbol not found' "$t/o" || head -1 "$t/o")"
       else
         echo "check-standalone-archive: $b: --run: $r --version started (exit $rc)"

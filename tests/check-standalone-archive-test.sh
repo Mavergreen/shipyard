@@ -297,10 +297,22 @@ rc=0; sh "$C" --run "$A" > "$w/out" 2>&1 || rc=$?
 if [ "$can_run" = yes ]; then
   [ "$rc" -eq 0 ] || fail "--run: a relocatable tool starts: exit $rc: $(cat "$w/out")"
   grep -q 'bin/tool' "$w/out" || fail "--run names each bin/ entry it started: $(cat "$w/out")"
-  macho /usr/local/mavergreen/w/lib/libx.dylib -; mk w-1.0-macos-x86_64.tar.gz
+  fresh w-1.0
+  printf '#!/usr/bin/env shipyard-fixture-missing-interpreter\n' > "$w/t/w-1.0/bin/tool"
+  mk w-1.0-macos-x86_64.tar.gz
+  rc=0; sh "$C" --run "$A" > "$w/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] || fail "--run: a missing script interpreter must fail startup: exit $rc, want 1: $(cat "$w/out")"
+  grep -q 'bin/tool .*did not start' "$w/out" || fail "--run must name the script that could not start: $(cat "$w/out")"
+  macho @rpath/libx.dylib @loader_path/../lib
+  rm "$w/t/w-1.0/lib/libx.dylib"
+  mk w-1.0-macos-x86_64.tar.gz
   rc=0; sh "$C" --run "$A" > "$w/out" 2>&1 || rc=$?
   [ "$rc" -eq 1 ] || fail "--run: a tool that cannot find its library: exit $rc, want 1: $(cat "$w/out")"
   grep -q 'bin/tool .*did not start' "$w/out" || fail "--run says which tool did not start: $(cat "$w/out")"
+  printf '#!/bin/sh\n# invalid archive path /usr/local/mavergreen/w\n: > "%s"\n' "$w/ran-invalid" > "$w/t/w-1.0/bin/tool"
+  mk w-1.0-macos-x86_64.tar.gz
+  rc=0; sh "$C" --run "$A" > "$w/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && [ ! -e "$w/ran-invalid" ] || fail "--run executed an archive that failed static checks: $(cat "$w/out")"
   echo "ok: --run starts each bin/ entry from a relocated copy"
 else
   [ "$rc" -eq 0 ] || fail "--run on a host that cannot run x86_64: exit $rc: $(cat "$w/out")"

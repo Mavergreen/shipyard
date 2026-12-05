@@ -588,6 +588,18 @@ fi
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Standalone archive"
 while read -r kind file verdict why install_name requirements; do
+  if [ "$kind" = standalone-relocation ];then
+    case "$verdict" in
+      pass|fail|exempt-with-record) identity_finding standalone-relocatable measured;;
+      not-applicable);;
+      *) exit 2;;
+    esac
+    case "$verdict" in
+      fail) identity_finding standalone-relocatable fail; status=1;;
+      exempt-with-record) identity_finding standalone-relocatable exempt-with-record;;
+    esac
+    continue
+  fi
   if [ "$kind" = standalone-text-unused ]; then
     identity_finding standalone-text fail
     echo "conformance: standalone-text: INGREDIENTS.md's standalone-text:$file excuses nothing in any standalone archive of this release -- drop it" >&2; status=1; continue

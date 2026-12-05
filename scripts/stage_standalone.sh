@@ -19,6 +19,7 @@
 # spec: tests/stage-standalone-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
+. "$SELF/lib/standalone-tree.sh"
 usage='usage: stage_standalone.sh STAGED_PKG_ROOT SHORT VERSION ARCH OUT.tar.gz'
 [ $# -eq 5 ] || { echo "$usage" >&2; exit 2; }
 ROOT="${1%/}" P="$2" V="$3" ARCH="$4" OUT="$5"
@@ -48,46 +49,13 @@ for app in "$ROOT"/Applications/*.app; do
   cp -pRP "$app" "$work/$top/$n"
   printf '%s\n' "$n" >> "$work/apps"
 done
-# spec: tests/stage-standalone-test.sh -- interpret absolute links as paths on the staged volume.
-resolve_stage_link() (
-  pending=$1
-  resolved=
-  hops=0
-  while [ -n "$pending" ];do
-    component="${pending%%/*}"
-    case "$pending" in */*) pending="${pending#*/}" ;; *) pending= ;; esac
-    case "$component" in
-      ''|.) continue ;;
-      ..) [ -n "$resolved" ] || exit 1; resolved="${resolved%/*}"; continue ;;
-    esac
-    next="$resolved/$component"
-    if [ -L "$ROOT$next" ];then
-      hops=$((hops + 1))
-      [ "$hops" -le 40 ] || exit 1
-      target="$(readlink "$ROOT$next")" || exit 1
-      case "$target" in
-        /System/*|/bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/lib/*)
-          system="$target${pending:+/$pending}"
-          case "$system/" in *"/./"*|*"/../"*) exit 1 ;; esac
-          printf '%s\n' "$system"; exit 0 ;;
-        /*) resolved= ;;
-      esac
-      pending="$target${pending:+/$pending}"
-    else
-      [ -e "$ROOT$next" ] || exit 1
-      [ -z "$pending" ] || [ -d "$ROOT$next" ] || exit 1
-      resolved=$next
-    fi
-  done
-  printf '%s\n' "${resolved:-/}"
-)
 product_path="/usr/local/mavergreen/$P"
 if [ -d "$work/$top/bin" ];then
   for link in "$work/$top"/bin/*;do
     [ -L "$link" ] || continue
     name="${link##*/}"
     target="$(readlink "$link")"
-    resolved="$(resolve_stage_link "$product_path/bin/$name")" || {
+    resolved="$(shipyard_standalone_resolve_link "$ROOT" "$product_path/bin/$name" volume)" || {
       echo "stage_standalone: bin/$name links to $target, which does not resolve within $ROOT" >&2
       exit 1
     }
