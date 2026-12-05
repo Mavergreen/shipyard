@@ -57,9 +57,36 @@ SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/build_component_pkg.sh" --root "$
 SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/build_component_pkg.sh" --root "$w/root" \
  --identifier dev.mavergreen.sdl3.part-2 --version "$v" --install-location / --out "$w/part.pkg"
 rm -f "$w/dist/$asset"
+rc=0
 SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/set_install_floor.sh" --base-version 1.0.0 \
  --identifier dev.mavergreen.sdl3 --title SDL3 --component "$w/main.pkg" --component "$w/part.pkg" \
- --out "$w/dist/$asset" --host-arch x86_64 > "$w/package-log" 2>&1 || { cat "$w/package-log";exit 1; }
+ --out "$w/dist/$asset" --host-arch x86_64 > "$w/package-log" 2>&1 || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/dist/$asset" ] &&
+ grep -q 'multipart package has an invalid installed namespace' "$w/package-log" ||
+ { cat "$w/package-log";echo 'FAIL: the product writer must refuse the changed manifest owner';exit 1; }
+
+# spec: scripts/check-artifact-conformance.sh -- independently inspect an invalid archive from a lower-level writer.
+SD=$(sh "$here/scripts/fetch_stevedore.sh")
+SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/build-base-component.sh" --version 1.0.0 --out "$w/mavergreen-base.pkg" > "$w/package-log" 2>&1 ||
+ { cat "$w/package-log";exit 1; }
+cat > "$w/distribution.xml" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>SDL3</title>
+  <options hostArchitectures="x86_64"/>
+  <volume-check><allowed-os-versions><os-version min="10.9.5"/></allowed-os-versions></volume-check>
+  <choices-outline><line choice="base"/><line choice="main"/><line choice="part"/></choices-outline>
+  <choice id="base"><pkg-ref id="dev.mavergreen.base"/></choice>
+  <choice id="main"><pkg-ref id="dev.mavergreen.sdl3"/></choice>
+  <choice id="part"><pkg-ref id="dev.mavergreen.sdl3.part-2"/></choice>
+  <pkg-ref id="dev.mavergreen.base" version="1.0.0">mavergreen-base.pkg</pkg-ref>
+  <pkg-ref id="dev.mavergreen.sdl3" version="$v">main.pkg</pkg-ref>
+  <pkg-ref id="dev.mavergreen.sdl3.part-2" version="$v">part.pkg</pkg-ref>
+</installer-gui-script>
+PLIST
+"$SD" product --distribution "$w/distribution.xml" --package "$w/mavergreen-base.pkg" --package "$w/main.pkg" \
+ --package "$w/part.pkg" --out "$w/dist/$asset" --mtime 1700000000 >> "$w/package-log" 2>&1 ||
+ { cat "$w/package-log";exit 1; }
 observe multipart 1 fail
 grep -qF "manifest is owned by dev.mavergreen.sdl3.part-2, expected dev.mavergreen.sdl3" "$w/multipart.log"
 
