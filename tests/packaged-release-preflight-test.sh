@@ -3,6 +3,7 @@
 # spec: scripts/packaged-release-preflight.sh -- preserve the packaged release decision across events, mode, shipping changes, and reconcile state.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+scripts=${SHIPYARD_TEST_SCRIPTS:-"$here/scripts"}
 . "$here/tests/lib/policy_fixture.sh"
 w=$(mktemp -d "${TMPDIR:-/tmp}/packaged-release-preflight.XXXXXX")
 trap 'rm -rf "$w"' EXIT
@@ -32,7 +33,7 @@ printf 'Installed helper location.\n' > "$r/.shipyard/install-marker"
 printf '#!/bin/sh\n: > "$0.attempted"\nexit 99\n' > "$w/bin/gh"
 chmod +x "$w/bin/gh"
 : > "$w/empty"
-marker=$(sh "$here/scripts/release-state.sh" --root "$r")
+marker=$(sh "$scripts/release-state.sh" --root "$r")
 printf 'published-tag\tfalse\tMavergreen-State: %s\n' "$marker" > "$w/matching"
 printf 'published-tag\tfalse\tMavergreen-State: v2:unknown\n' > "$w/unreadable"
 printf 'draft-tag\ttrue\tMavergreen-State: %s\n' "$marker" > "$w/draft"
@@ -40,7 +41,7 @@ printf 'bad-response\tunexpected\tmissing\n' > "$w/malformed"
 run() {
  name=$1;expected=$2;mode=$3;version=$4;publish=$5;shift 5
  rc=0
- PATH="$w/bin:$PATH" MAVERICKS_RELEASES_RAW=ambient sh "$here/scripts/packaged-release-preflight.sh" \
+ PATH="$w/bin:$PATH" MAVERICKS_RELEASES_RAW=ambient sh "$scripts/packaged-release-preflight.sh" \
   --root "$r" --product widget --sha "${probe_sha:-$head_sha}" "$@" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { printf 'FAIL: %s exit %s, want %s\n' "$name" "$rc" "$expected";cat "$w/error";exit 1; }
  if [ "$expected" = 0 ];then
