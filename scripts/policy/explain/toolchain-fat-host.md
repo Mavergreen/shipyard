@@ -6,6 +6,13 @@ Contract: One toolchain product carries x86_64 host binaries built for 10.9 with
 
 Intended home: `scripts/check-artifact-conformance.sh`.
 
+Published Clang `22.1.8-mavericks.37` has two separate installer distributions.
+The native distribution admits only x86_64 at 10.9.5 and the cross distribution
+admits only arm64 at 11.0. A local merge of their `bin/` trees preserves both
+host slices and their SDK stamps. The installed LLVM `Targets.def` lists X86
+alone in the native package and X86 plus AArch64 in the cross package. A merged
+package with a common target set remains to be produced.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

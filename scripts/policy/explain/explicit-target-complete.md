@@ -4,6 +4,13 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
 
+The released Clang `22.1.8-mavericks.37` native C and C++ drivers on 10.9.5 select
+the 10.9 SDK and produce x86_64 executables with a 10.9 floor, both by default
+and with `--target=x86_64-apple-macos10.9`. With `--target=arm64-apple-macos11`
+the same drivers retain the 10.9 SDK from their cfgs. C reports the missing
+AArch64 backend and C++ rejects the SDK headers. This split release leaves the
+explicit arm64 target path to the shared toolchain flags.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
