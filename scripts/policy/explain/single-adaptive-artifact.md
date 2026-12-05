@@ -1,10 +1,23 @@
 # single-adaptive-artifact
 
-State: planned; no executable enforcement is claimed.
+State: planned for general host-adaptive releases. Shipyard's own package shape is checked.
 
 Contract: When developer hosts need different variants, ship a single artifact that selects the correct variant automatically; do not ask developers to choose between host-specific artifacts.
 
 Intended home: `scripts/stage_product.sh`.
+
+Shipyard now packages one registered Sparkle updater app with a universal
+executable. macOS selects the native slice when it launches that executable.
+The artifact conformance gate checks the distribution's admitted hosts,
+and the x86_64 and arm64 slices of the file selected by the app's
+`CFBundleExecutable`.
+
+The official Shipyard `v1.0.1014` package has one such app and declares
+`x86_64,arm64` at installer floor 10.9.5. The selected executable records
+10.9 and SDK 10.9 for x86_64, and 11.0 and SDK 11.3 for arm64.
+The measured package SHA-256 is
+`1a378c84527ba7303ebbc1e18c954bb8a616e9419e9f0cc32a8f88750cd7e1df`.
+Other host-adaptive product layouts and native launch evidence remain open.
 
 ## Source context
 

@@ -9,6 +9,7 @@
 #            bundle        <file> <path> <CFBundleIdentifier>     one per top-level bundle
 #            launchd       <file> <path> <Label>                  one per launchd job
 #            updater-agent-mode <file> <path> pass|fail <why>     registered LaunchAgent executable and background arguments
+#            shipyard-updater-adaptive <file> pass|fail <why>     one registered updater and both native slices
 #            manifest-origin <file> <installed-path> <component-id> <install-location> <kind>
 #            manifest      <file> <product> <identifier> <dir>    one per usr/local/mavergreen/<dir>/mavergreen.plist
 #            manifest-outside <file> <path>                       one per entry of that manifest's outside (%20-encoded)
@@ -510,6 +511,13 @@ if [ -n "$identity_output" ];then
     }
   ' "$facts" || { echo 'conformance: complete manifest appcast and line observations are required' >&2;exit 2; }
 fi
+
+# spec: tests/policy-artifact-adaptive-updater-test.sh -- one packaged Shipyard updater must serve both native hosts.
+while read -r kind package verdict finding;do
+  [ "$kind" = shipyard-updater-adaptive ] || continue
+  identity_finding updater measured
+  [ "$verdict" != fail ] || fail updater "$package: $(dec "$finding")" "$package"
+done < "$facts"
 
 # spec: tests/policy-artifact-updater-agent-test.sh -- a scheduled invocation is a measured updater identity obligation.
 while read -r kind package agent verdict finding;do

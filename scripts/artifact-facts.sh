@@ -237,8 +237,46 @@ archive_primary_facts() {
     *) _pf_why="cannot measure the archive derivation of $_ap_pkg: $(tail -1 "$sa_tmp/archive-primary.log")";return 1;;
   esac
 }
-payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a payload cannot be read, or the registry cannot answer (why in _pf_why).
-  _pf_why="";_pf_pkg=$1;_pf_expanded=$2
+# spec: tests/policy-artifact-adaptive-updater-test.sh -- the selected app executable serves both declared distribution hosts.
+shipyard_adaptive_updater() (
+  [ -n "$2" ] && [ "$3" -eq 1 ] || { echo 'expected one registered Shipyard Sparkle updater app';exit 1; }
+  if ! LC_ALL=C awk '
+    $1=="distribution" && $2=="host-architectures" {
+      if (++n!=1 || NF!=3 || $3!~/^(x86_64,arm64|arm64,x86_64)$/)bad=1
+    }
+    END {exit bad || n!=1}
+  ' "$4";then
+    echo 'the Shipyard distribution must admit x86_64 and arm64';exit 1
+  fi
+  app=${2#/}
+  expected=${app##*/};expected=${expected%.app}
+  info="$app/Contents/Info.plist"
+  executable="$app/Contents/MacOS/$expected"
+  if ! shipyard_standalone_real_parents "$1" "$info" || [ ! -f "$1/$info" ] || [ -L "$1/$info" ];then
+    echo 'the registered Shipyard updater Info.plist must be an installed regular file';exit 1
+  fi
+  feed=$("$STEVEDORE" plist get "$1/$info" SUFeedURL 2>/dev/null) || feed=
+  [ -n "$feed" ] || { echo 'the registered Shipyard updater must be the packaged Sparkle app';exit 1; }
+  # spec: scripts/policy/updater-agent-mode.sh -- the sentinel preserves trailing newlines in plist values.
+  newline='
+'
+  executable_key=$("$STEVEDORE" plist get "$1/$info" CFBundleExecutable 2>/dev/null && printf '.') || executable_key=
+  if [ "$executable_key" != "$expected$newline." ] || ! shipyard_standalone_real_parents "$1" "$executable" ||
+     [ ! -f "$1/$executable" ] || [ -L "$1/$executable" ] || [ ! -x "$1/$executable" ];then
+    echo 'CFBundleExecutable must select the installed registered Shipyard updater executable';exit 1
+  fi
+  encoded_executable=$(printf '%s' "$executable" | enc)
+  if ! LC_ALL=C awk -v path="$encoded_executable" '
+    $1=="macho" && $3==path {
+      if ($5!="EXECUTE" || $4!~/^(x86_64|arm64)$/ || slice[$4]++)bad=1
+    }
+    END {exit bad || slice["x86_64"]!=1 || slice["arm64"]!=1}
+  ' "$5";then
+    echo 'the same Shipyard updater executable must have x86_64 and arm64 slices';exit 1
+  fi
+)
+payload_facts() {  # $1 = pkg basename, $2 = its expanded tree, $3 = native distribution facts. Failure reason in _pf_why.
+  _pf_why="";_pf_pkg=$1;_pf_expanded=$2;_pf_distribution=$3
   _root=$2.volume;_loc=
   sh "$SELF/pkg_read.sh" volume "$2" "$_root" --manifest-origins > "$sa_tmp/volume-origins" ||
     { _pf_why="cannot prepare the validated installed volume of $1";return 1; }
@@ -269,6 +307,7 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
              for (i = 1; i < n; i++) if (c[i] ~ /\.(app|prefPane|kext|bundle|plugin|framework|appex|xpc|jdk)$/) nested = 1
              if (!nested) print }' "$sa_tmp/bundles" > "$sa_tmp/top-level-bundles" ||
     { _pf_why="cannot classify the bundles of $_pf_pkg";return 1; }
+  _pf_sparkle_count=0
   while IFS= read -r _bd; do
         _id=none; _feed=""
         for _ip in Contents/Info.plist Resources/Info.plist Info.plist; do
@@ -278,8 +317,11 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
         done
         case "$_id" in *[[:space:]]*)_id=none;;esac
         printf 'bundle %s %s%s %s\n' "$1" "$(printf '%s' "$_loc" | enc)" "$(printf '%s' "$_bd" | enc)" "${_id:-none}"
-        [ -z "$_feed" ] || printf 'sparkle %s %s%s %s\n' "$1" "$(printf '%s' "$_loc" | enc)" \
-          "$(printf '%s' "$_bd" | enc)" "$(printf '%s' "$_feed" | tr -s '[:space:]' '_')"
+        if [ -n "$_feed" ];then
+          printf 'sparkle %s %s%s %s\n' "$1" "$(printf '%s' "$_loc" | enc)" \
+            "$(printf '%s' "$_bd" | enc)" "$(printf '%s' "$_feed" | tr -s '[:space:]' '_')"
+          _pf_sparkle_count=$((_pf_sparkle_count+1))
+        fi
   done < "$sa_tmp/top-level-bundles"
   for _ld in Library/LaunchAgents Library/LaunchDaemons; do
     [ -z "$_loc" ] && [ -d "$_root/$_ld" ] || continue
@@ -296,7 +338,7 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
     set -- "$@" --component "${_pi%/PackageInfo}"
   done
   sh "$SELF/kext-facts.sh" "$@" || { _pf_why="kext-facts.sh cannot read $_pf_pkg";return 1; }
-  set -- "$_pf_pkg" "$_pf_expanded"
+  set -- "$_pf_pkg" "$_pf_expanded" "$_pf_distribution"
   # spec: tests/policy-artifact-package-layout-test.sh -- the shared installed volume includes relocated manifests; preserve existing encoded fact fields.
   for _mf in "$_root"/usr/local/mavergreen/*/mavergreen.plist; do
     [ -f "$_mf" ] && [ ! -L "$_mf" ] || continue
@@ -349,6 +391,13 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
     printf 'manifest-line %s %s\n' "$1" "$(printf '%s' "${_ml:-none}" | tr -s '[:space:]' '_')"
     printf 'manifest-appcast %s %s\n' "$1" "$(printf '%s' "${_ma:-none}" | tr -s '[:space:]' '_')"
     [ -z "$_dv" ] || printf 'derived %s %s\n' "$_mp" "$_dv"
+    if [ "$_mp" = shipyard ];then
+      if _adaptive_reason=$(shipyard_adaptive_updater "$_root" "$_updater_path" "$_pf_sparkle_count" "$3" "$sa_tmp/package-machos");then
+        printf 'shipyard-updater-adaptive %s pass -\n' "$1"
+      else
+        printf 'shipyard-updater-adaptive %s fail %s\n' "$1" "$(printf '%s' "$_adaptive_reason" | enc)"
+      fi
+    fi
     # spec: tests/policy-artifact-updater-agent-test.sh -- only the registered updater's installed LaunchAgent supplies the scheduled mode fact.
     if [ -n "$_updater_path" ] && [ -n "$_updater_agent" ] && { [ -e "$_root/$_updater_agent" ] || [ -L "$_root/$_updater_agent" ]; };then
       _updater_status=0
@@ -424,6 +473,7 @@ for f in "$dist"/*; do
       [ -n "${stevedore_checked:-}" ] || { STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")" && stevedore_checked=1; } || abort "cannot fetch stevedore to read $b"
       x="$(mktemp -d "${TMPDIR:-/tmp}/artifact-facts.XXXXXX")"   # template: 10.9 BSD mktemp requires one
       if "$STEVEDORE" expand "$f" "$x/x" >/dev/null 2>&1; then
+        : > "$x/distribution-facts"
         if [ -f "$x/x/Distribution" ]; then
           # platform: a product archive: version, floor and identity all live in Distribution. The
           #           version and identity are the product's, not those of the dev.mavergreen.base
@@ -464,7 +514,7 @@ for f in "$dist"/*; do
         printf '%s\n' "$comps" | while IFS= read -r c; do
           [ -z "$c" ] || printf 'component %s %s\n' "$b" "$(printf '%s' "$c" | tr -s '[:space:]' '_')"
         done
-        payload_facts "$b" "$x/x" || { rm -rf "$x"; abort "${_pf_why:-cannot read the payload of $b}"; }
+        payload_facts "$b" "$x/x" "$x/distribution-facts" || { rm -rf "$x"; abort "${_pf_why:-cannot read the payload of $b}"; }
       else
         printf 'pkg %s unreadable none none\n' "$b"
       fi
