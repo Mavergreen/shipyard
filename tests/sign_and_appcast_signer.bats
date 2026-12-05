@@ -117,27 +117,27 @@ sign() {  # sign HOST
   signer_tree "$WORK/cache/x/usr/local/mavergreen/ed25519" stale
   run env ED25519_HOST=Darwin sh "$ROOT/scripts/fetch_ed25519_tools.sh" "$WORK/cache"
   [ "$status" -ne 0 ]
-  [[ "$output" == *"ed25519-sign"* ]]
+  [[ "$output" == *"ed25519-sign"* ]] || false
   [ ! -e "$WORK/signed-by" ]
 }
 
 @test "Linux resolution requires a verifier in the same verified archive" {
   signer_tree "$WORK/tar/opt/mavergreen/ed25519" tarball
   rm "$WORK/tar/opt/mavergreen/ed25519/bin/ed25519-verify"
-  ( cd "$WORK/tar" && tar -czf "$REL/ed25519-$PIN-linux-x86_64.tar.gz" opt )
+  ( cd "$WORK/tar" && tar -czf "$REL/ed25519-$PIN-linux-x86_64.tar.gz" opt ) || return 1
   sums "ed25519-$PIN-linux-x86_64.tar.gz"
   run env ED25519_HOST=Linux sh "$ROOT/scripts/fetch_ed25519_tools.sh" "$WORK/cache"
   [ "$status" -ne 0 ]
-  [[ "$output" == *"ed25519-verify"* ]]
+  [[ "$output" == *"ed25519-verify"* ]] || false
 }
 
 @test "Linux signer selection rejects a linked archive member" {
   signer_tree "$WORK/tar/opt/mavergreen/ed25519" tarball
   mv "$WORK/tar/opt/mavergreen/ed25519/bin/ed25519-sign" "$WORK/tar/opt/mavergreen/ed25519/bin/alternate"
   ln -s alternate "$WORK/tar/opt/mavergreen/ed25519/bin/ed25519-sign"
-  ( cd "$WORK/tar" && tar -czf "$REL/ed25519-$PIN-linux-x86_64.tar.gz" opt )
+  ( cd "$WORK/tar" && tar -czf "$REL/ed25519-$PIN-linux-x86_64.tar.gz" opt ) || return 1
   sums "ed25519-$PIN-linux-x86_64.tar.gz"
   run env ED25519_HOST=Linux sh "$ROOT/scripts/fetch_ed25519_tools.sh" "$WORK/cache"
   [ "$status" -ne 0 ]
-  [[ "$output" == *"ed25519-sign"* ]]
+  [[ "$output" == *"ed25519-sign"* ]] || false
 }
