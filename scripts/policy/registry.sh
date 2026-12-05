@@ -87,32 +87,49 @@ if [ "$mode" = list ]; then awk -F '\t' '{print $1 "\t" $8}' "$w/rows"; exit 0; 
 if [ -n "$ledger$source" ]; then
   [ -r "$ledger" ] && [ -r "$source" ] || { echo 'policy-registry: ledger and source must both be readable' >&2; exit 2; }
   awk -f "$SELF/source-units.awk" "$source" > "$w/units" || exit 2
+  awk -F '\t' '$6=="prose-retired" {print $1}' "$ledger" > "$w/retired-keys"
   : > "$w/digests"
   while IFS="$tab" read -r key start end; do
     sed -n "${start},${end}p" "$source" > "$w/span" || exit 2
     shasum -a 256 "$w/span" > "$w/sha" || exit 2
     read -r digest rest < "$w/sha"
-    printf '%s\t%s\n' "$key" "$digest" >> "$w/digests"
+    marker=no
+    if [ "$start" = "$end" ] && [ -s "$w/retired-keys" ] && grep -qxF -e "$key" "$w/retired-keys" &&
+       grep -qxF -e "<!-- shipyard-policy retired $key -->" "$w/span";then marker=yes;fi
+    printf '%s\t%s\t%s\n' "$key" "$digest" "$marker" >> "$w/digests"
   done < "$w/units"
   awk -F '\t' '
-    FILENAME==ARGV[1] { rules[$1]=1; next }
-    FILENAME==ARGV[2] { hashes[$1]=$2; next }
+    FILENAME==ARGV[1] { rules[$1]=$8; next }
+    FILENAME==ARGV[2] { hashes[$1]=$2; markers[$1]=$3; next }
     /^[[:space:]]*#/ || NF==0 { next }
     function bad(s) { print "policy-registry: " FNR ": " s > "/dev/stderr"; errors=1 }
     {
       if(NF!=8) { bad("expected eight ledger fields"); next }
       if(seen[$1]++) bad("duplicate source unit " $1)
-      if($6!="prose-retired" && hashes[$1]!=$2) bad("missing or changed source unit " $1)
+      count++
+      if($6=="prose-retired") {
+        if(markers[$1]!="yes" || length($2)!=64 || $2~/[^a-f0-9]/)bad("invalid retirement marker or original digest for " $1)
+        retired[$1]=1
+      } else if(hashes[$1]!=$2)bad("missing or changed source unit " $1)
       if($3 !~ /^(action|philosophy|duplicate|superseded)$/) bad("unknown disposition")
       if($6 !~ /^(inventoried|implemented|verified|adopted|prose-retired)$/) bad("unknown migration state")
+      disposition[$1]=$3
       if($3=="duplicate") duplicates[$1]=$4
       if($3=="action") {
+        subjects[$1]=$4
         n=split($4, ids, ","); for(i=1;i<=n;i++) if(!rules[ids[i]]) bad("unknown rule " ids[i])
       }
       for(i=1;i<=NF;i++) if($i=="") bad("empty ledger field")
     }
     END { for(k in hashes) if(!seen[k]) bad("unaccounted source unit " k)
       for(k in duplicates) if(!seen[duplicates[k]] || duplicates[k]==k) bad("dangling canonical source " duplicates[k])
+      for(k in retired) {
+        target=k;distance=0
+        while((target in duplicates) && distance<count){target=duplicates[target];distance++}
+        if(distance==count || disposition[target]!="action") {bad("no unique actionable retirement source for " k);continue}
+        n=split(subjects[target],ids,",")
+        for(i=1;i<=n;i++)if(rules[ids[i]]!="implemented")bad("retired source " k " still requires " ids[i])
+      }
       exit errors ? 2 : 0 }
   ' "$w/rows" "$w/digests" "$ledger" || exit 2
 fi
