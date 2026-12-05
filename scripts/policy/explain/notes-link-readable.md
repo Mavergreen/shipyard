@@ -1,6 +1,6 @@
 # notes-link-readable
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the reviewed Swift tagged changelog and Ed25519 pinned history recipes.
 
 Entry point: `scripts/upstream-notes.sh --verify-link --root ROOT --out REPORT`. Tier: operation.
 
