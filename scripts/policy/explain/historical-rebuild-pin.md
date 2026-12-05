@@ -4,7 +4,27 @@ State: planned; no executable enforcement is claimed.
 
 Contract: Rebuild a historical tag with the shipyard version it was built with rather than the newest, preserving removed helper compatibility.
 
-Intended home: `scripts/lifecycle-preflight.sh`.
+The retained Swift macOS cross-build runtime package provides an exact
+historical packaging version when the release, tag and artifact digests
+agree, the tracked packaging recipe uses the installed base builder's
+default, and the embedded base metadata matches the earlier published
+Shipyard package. That route can be reviewed with
+`scripts/policy/historical-package-version.sh`. The report identifies
+the original packaged Shipyard release and digest and checks the
+requested reference against them.
+
+Supply the historical product checkout, exact product tag, a trusted
+pinned `STEVEDORE` reader outside the checkout and receipt directory,
+and a directory holding `product-release.json`, `product-ref.json`,
+`product-SHA256SUMS`, the published Swift runtime pkg,
+`shipyard-release.json`, `shipyard-ref.json`, `shipyard-SHA256SUMS`,
+and the original published Shipyard pkg. The check reads both
+archives and compares their immutable byte digests. It reports
+scope specifically for the reviewed runtime packaging job.
+Rebuilding other jobs, installing a package and provider authority
+require their own evidence and approval.
+
+Runner: `scripts/policy/historical-package-version.sh`. Tier: decision.
 
 ## Source context
 
