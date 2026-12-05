@@ -1,8 +1,8 @@
 # target-executables
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for selected Recaulk packages and their direct `bin/` entries.
 
-Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
+Implementation: `scripts/policy/target-bin-evidence.sh`. Tier: runtime.
 
 Both commands in the published Recaulk `20261201.1` product `bin/` were
 exercised on Mavericks 10.9.5 from an extracted package. `recaulk-config`
