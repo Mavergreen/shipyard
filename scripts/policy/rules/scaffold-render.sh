@@ -97,6 +97,14 @@ cp "$w/manifest" "$w/tree/.shipyard-scaffold.tsv"
 printf '/VERSION\n.superpowers/\n.idea/\n/_build/\n' > "$w/tree/.gitignore"
 printf 'platform\nspec\n' > "$w/tree/comment-reasons"
 owned_files='.shipyard-scaffold.tsv .gitignore comment-reasons .github/renovate.json build/msc.sh build/release-plan.sh'
+build_host=$(value build-host)
+if [ -n "$build_host" ];then
+ case "$build_host" in linux) build_runner=ubuntu-latest;;modern-macos) build_runner=macos-latest;;*) exit 2;;esac
+ [ -f "$SELF/templates/scaffold-build.yml.in" ] && [ ! -L "$SELF/templates/scaffold-build.yml.in" ] || exit 2
+ mkdir "$w/tree/.github/workflows"
+ sed "s/@build-runner@/$build_runner/" "$SELF/templates/scaffold-build.yml.in" > "$w/tree/.github/workflows/ci.yml" || exit 2
+ owned_files="$owned_files .github/workflows/ci.yml"
+fi
 if [ -n "$line_basis" ];then
  renovate_dependency=$(value renovate-dependency)
  renovate_dependency=${renovate_dependency:-$group}-$line
@@ -151,6 +159,7 @@ mode() { ls -ld "$1" | cut -c1-10; }
 missing_owned() { echo "scaffold: missing owned file: $1" >&2;exit 1; }
 if [ -n "$check" ];then
  [ ! -L "$check/.github" ] && [ ! -L "$check/build" ] || exit 2
+ [ -z "$build_host" ] || [ ! -L "$check/.github/workflows" ] || exit 2
  for path in $owned_files;do
   observed=$check/$path
   if [ -z "$snapshot" ];then
