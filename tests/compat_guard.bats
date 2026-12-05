@@ -50,6 +50,23 @@ teardown() { rm -rf "$WORK"; }
   [[ "$output" == *_mav_test_post109* ]] || false
 }
 
+@test "the guard denies a hard getattrlistbulk import stamped for Mavericks" {
+  printf 'extern int getattrlistbulk(int, void *, void *, unsigned long, unsigned long);\nint main(void){return getattrlistbulk(-1,0,0,0,0);}\n' > "$WORK/later.c"
+  cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -Wl,-undefined,dynamic_lookup "$WORK/later.c" -o "$WORK/later"
+  run sh "$GUARD" "$WORK/later"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"post-10.9 undefined import(s)"*"_getattrlistbulk"* ]] || false
+  run env MAVERICKS_ALLOW_GUARDED_WEAK=_getattrlistbulk sh "$GUARD" "$WORK/later"
+  [ "$status" -eq 1 ]
+
+  printf 'extern int getattrlistbulk(int, void *, void *, unsigned long, unsigned long) __attribute__((weak_import));\nint main(void){return getattrlistbulk ? getattrlistbulk(-1,0,0,0,0) : 0;}\n' > "$WORK/weak.c"
+  cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -Wl,-undefined,dynamic_lookup "$WORK/weak.c" -o "$WORK/weak"
+  run sh "$GUARD" "$WORK/weak"
+  [ "$status" -eq 1 ]
+  run env MAVERICKS_ALLOW_GUARDED_WEAK=_getattrlistbulk sh "$GUARD" "$WORK/weak"
+  [ "$status" -eq 0 ]
+}
+
 @test "MAVERICKS_REQUIRE_DEFINED_SYMBOLS passes when the symbol is defined" {
   run env MAVERICKS_REQUIRE_DEFINED_SYMBOLS='_mav_test_shim' sh "$GUARD" "$WORK/shim"
   [ "$status" -eq 0 ]
