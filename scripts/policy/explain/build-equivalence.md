@@ -4,6 +4,19 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
 
+The Recaulk `20261201.1` libraries from the published Linux-built package were
+compared with a 10.9.5 build from release commit `1ade7d41` using Clang
+`22.1.8-mavericks.35`, the 10.9 SDK and the pinned MacPorts sources. The main
+static archive, C++ ABI export archive, Objective-C archive and system wrapper
+dylib match byte for byte. The full `lib/` comparison through
+`build-equivalence.sh` found one unexcused byte difference. The AppKit stand-in
+dylib's `N_OSO` debug-map entry carries the absolute host build path, changing
+its string table and UUID while preserving its interface. Two private relinks
+of the same object with the linker's `-oso_prefix` option passed the shared
+comparison and retained the local method symbols. The published package still
+has the original debug-map path.
+[Public Recaulk release run](https://github.com/Mavergreen/recaulk/actions/runs/46573190322)
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
