@@ -11,6 +11,14 @@ forwarded to the guest, and requires a normal installer invocation before the
 versioned smoke suite. CMake uses this form. The source check and the separate
 target manifest version measurement do not establish a completed guest run.
 
+The published Recaulk `20261201.1` dispatch at `1ade7d41` passed its
+`on-mavericks` job before publication. The job downloads the run's package,
+checks that any previous Recaulk installation is gone, and invokes the normal
+guest installer. It checks the installed manifest version against the build
+output, exercises the runtime suite, and launches the updater. This is
+installation evidence for that release.
+[Public `on-mavericks` job](https://github.com/Mavergreen/recaulk/actions/runs/46573190322/job/142392189501)
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
