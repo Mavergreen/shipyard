@@ -515,12 +515,28 @@ if [ -n "$identity_output" ];then
   ' "$facts" || { echo 'conformance: complete manifest appcast and line observations are required' >&2;exit 2; }
 fi
 
-# spec: tests/policy-artifact-adaptive-updater-test.sh -- one packaged Shipyard updater must serve both native hosts.
+# spec: tests/policy-artifact-adaptive-updater-test.sh -- one Shipyard package must serve both native hosts.
+shipyard_packages=0
 while read -r kind package verdict finding;do
   [ "$kind" = shipyard-updater-adaptive ] || continue
+  shipyard_packages=$((shipyard_packages + 1))
   identity_finding updater measured
-  [ "$verdict" != fail ] || fail updater "$package: $(dec "$finding")" "$package"
+  identity_finding single-adaptive-artifact measured
+  case "$verdict" in
+    pass);;
+    fail)
+      identity_finding updater fail
+      identity_finding single-adaptive-artifact fail
+      printf 'conformance: single-adaptive-artifact: %s: %s\n' "$package" "$(dec "$finding")" >&2
+      status=1;;
+    *) exit 2;;
+  esac
 done < "$facts"
+if [ "$shipyard_packages" -gt 1 ]; then
+  identity_finding single-adaptive-artifact fail
+  printf 'conformance: single-adaptive-artifact: expected one Shipyard product package; found %s\n' "$shipyard_packages" >&2
+  status=1
+fi
 
 # spec: tests/policy-required-symbol-purpose-test.sh -- the native Go toolchain requires a measured caller and provider in the selected installed payload.
 while read -r kind package verdict finding;do
