@@ -77,6 +77,10 @@ $1=="derived" {
   updater_agent[$2]="Library/LaunchAgents/" $4 ".plist"
  next
 }
+$1=="shipyard-updater-adaptive" {
+ if(expected[$2]!="package" || NF!=4 || $3!~/^(pass|fail)$/ || ($3=="pass" && $4!="-") || adaptive_updater[$2]++)bad=1
+ next
+}
 $1=="updater-agent-mode" {
  if(expected[$2]!="package" || NF!=5 || $4!~/^(pass|fail)$/ || ($4=="pass" && $5!="-") ||
     updater_mode[$2 SUBSEP $3]++)bad=1
@@ -120,11 +124,14 @@ $1=="macho" {
 END {
  for(m in manifest) {
   split(m, member, SUBSEP)
+  if(member[2]=="shipyard")expected_adaptive_updater[member[1]]=1
   if(member[2] in updater_agent) {
    key=member[1] SUBSEP updater_agent[member[2]]
    if(key in installed) expected_updater_mode[key]=1
   }
  }
+ for(key in expected_adaptive_updater)if(adaptive_updater[key]!=1)bad=1
+ for(key in adaptive_updater)if(!(key in expected_adaptive_updater))bad=1
  for(key in expected_updater_mode)if(updater_mode[key]!=1)bad=1
  for(key in updater_mode)if(!(key in expected_updater_mode))bad=1
  for(p in preset)if(preset_source[p]!=1)bad=1
