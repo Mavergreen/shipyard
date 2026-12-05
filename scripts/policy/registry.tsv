@@ -125,7 +125,7 @@ intree-tracked	operation	in-tree-build-outputs	in-tree-output.sh	typed	none	intr
 kext-exception-exact	runtime	declared	-	typed	scoped	kext-exception-exact.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending
 kext-exception-remove	operation	installed-kext-exception-removal	rules/installed-helper.sh	typed	none	kext-exception-remove.md	implemented	mavergreen-uninstall	installed-helper	declared-exception-pair-removal-after-product-hook-on-selected-volume	tests/stage-product-boot-kext-test.sh
 kext-no-bespoke-edit	runtime	declared	-	typed	scoped	kext-no-bespoke-edit.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending
-kext-restart-after-write	runtime	declared	-	typed	scoped	kext-restart-after-write.md	planned	check	runtime	legacy-home=scripts/kext_sig_exception.sh	pending
+kext-restart-after-write	operation	staged-kext-restart-order	rules/stage-product.sh	typed	none	kext-restart-after-write.md	implemented	stage-product	stage-product	boot-guard-and-restart-ordered-between-link-and-updater-or-hook	tests/stage-product-boot-kext-test.sh
 key-bridge	runtime	declared	-	typed	scoped	key-bridge.md	planned	check	runtime	legacy-home=scripts/sign_and_appcast.sh	pending
 key-scan-before-publish	runtime	declared	-	typed	scoped	key-scan-before-publish.md	planned	check	runtime	legacy-home=scripts/sign_and_appcast.sh	pending
 large-package-components	artifact	declared	-	typed	scoped	large-package-components.md	planned	check	artifact	legacy-home=scripts/set_install_floor.sh	pending
