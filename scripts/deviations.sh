@@ -63,6 +63,12 @@ awk '
     # spec: tests/deviations-test.sh -- an unscoped or "*" unlinked: would switch the release-notes
     #       link rule off for the whole repo.
     pin_scope = glob; sub(/:.*/, "", pin_scope); gsub(/\[[^]]+\]/, "", pin_scope)
+    # spec: scripts/policy/explain/exception-scoped.md -- filename, installed identity and gate path exceptions never excuse a whole release or checkout.
+    scoped_check = check ~ /^(version|floor|identifier|bundle-id|launchd-label|install-path|manifest|manifest-outside-complete|base|updater|feed|line|repository|requires-on-host|slim-host|enclosure|length|enclosure-url|notes|registry-read|msc-template|shipyard-cmake-only|rosetta|renovate-path|unpinned)$/
+    if (scoped_check && (!scoped || glob ~ /[[:space:]]/ || pin_scope !~ /[[:alnum:]]/ || rest !~ /^ /)) {
+      print "deviations.sh: " check " needs a meaningful subject scope: - " check ":<glob>: <reason>" > "/dev/stderr"
+      bad = 1; next
+    }
     if (check == "unlinked" && (!scoped || pin_scope !~ /[A-Za-z0-9_]/)) {
       print "deviations.sh: \"unlinked\" must name the pins it excuses: \"- unlinked:<pin path>[:KEY]: <reason>\"" > "/dev/stderr"
       bad = 1; next

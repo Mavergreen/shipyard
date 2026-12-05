@@ -1,8 +1,13 @@
 # exception-scoped
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in artifact conformance. The shared parser
+requires meaningful scopes and reasons for identity and artifact
+exceptions. The checker applies each declaration to its named check
+and matching subject. Gate-only declarations retain their own
+scope and continue to go through the appropriate source checks.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+Implementation: `scripts/deviations.sh` and
+`scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 
