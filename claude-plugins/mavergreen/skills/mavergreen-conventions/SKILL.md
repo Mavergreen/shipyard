@@ -2945,17 +2945,17 @@ is the fact), twelve checks, each excusable only by a scoped, reasoned deviation
 
 | Check | Default rule | Deviation scoped to |
 |---|---|---|
-| `identifier` | the pkg's identifier is `dev.mavergreen.*` | the pkg filename |
-| `bundle-id` | every TOP-LEVEL bundle (`.app`, `.prefPane`, `.kext`, `.bundle`, `.framework`, `.jdk`, …; not one nested inside another, so Sparkle.framework inside an updater is not asked) has a `CFBundleIdentifier` under `dev.mavergreen.*` | the identifier |
-| `launchd-label` | every `Library/Launch{Agents,Daemons}/*.plist` has a `Label` under `dev.mavergreen.*`, and is named `<Label>.plist` | the Label |
-| `install-path` | every installed file or link is under `usr/local/mavergreen/<the product its manifest names>/`, `Applications/` or `Library/Application Support/Mavergreen/`, or is a `dev.mavergreen.*` launchd plist — or is under `usr/local/mavergreen/.base/` in an archive that carries `dev.mavergreen.base` | the installed path (glob; `*` spans `/` and spaces) |
-| `manifest` | a pkg that installs anything besides the base's staged helper carries exactly one manifest; its `product` is its directory; its `identifier` is the one the registry gives that product, and one of the pkg's components; its `outside` names everything installed outside the tree, exactly as uninstall would remove it (the entry itself, or a bundle directory and what is inside it), with no entry left unused and none in a shape the helper refuses; every `generated` entry has a shape the helper accepts, and need not be in the payload | the pkg filename |
-| `base` | a pkg carrying a manifest lists `dev.mavergreen.base` as its first component | the pkg filename |
-| `updater` | a Sparkle updater (a top-level bundle with `SUFeedURL`) is `Library/Application Support/Mavergreen/<short>-updater.app` with bundle id `<pkg identifier>.updater`; a pkg with an updater installs the LaunchAgent `<pkg identifier>-updatecheck`; every launchd Label containing `updatecheck` is that one | the pkg filename |
-| `feed` | an updater's `SUFeedURL` is `https://github.com/Mavergreen/<repo>/releases/latest/download/<short>.xml`; the dist carries `<short>.xml` for every updater its pkgs install (a build that does not sign runs `stand-in-feeds.sh`, which stages an unsigned stand-in); a manifest's `appcast` is that feed when the pkg ships an updater and empty when not; a feed describing a product's pkg is named `<short>.xml` | the pkg filename, or the feed's filename |
+| `identifier` | `shipyard-check --explain identifier` <!-- shipyard-policy retired where-a-product-may-install:5 --> | |
+| `bundle-id` | `shipyard-check --explain bundle-id` <!-- shipyard-policy retired where-a-product-may-install:6 --> | |
+| `launchd-label` | `shipyard-check --explain launchd-label` <!-- shipyard-policy retired where-a-product-may-install:7 --> | |
+| `install-path` | `shipyard-check --explain install-path` <!-- shipyard-policy retired where-a-product-may-install:8 --> | |
+| `manifest` | `shipyard-check --explain manifest`<br>`shipyard-check --explain manifest-outside-complete` <!-- shipyard-policy retired where-a-product-may-install:9 --> | |
+| `base` | `shipyard-check --explain base` <!-- shipyard-policy retired where-a-product-may-install:10 --> | |
+| `updater` | `shipyard-check --explain updater`<br>`shipyard-check --explain updater-identity` <!-- shipyard-policy retired where-a-product-may-install:11 --> | |
+| `feed` | `shipyard-check --explain feed` <!-- shipyard-policy retired where-a-product-may-install:12 --> | |
 | `line` | a product of a line repo (one whose registered repo ends in `-<number>`) declares a line; a lined product's line, minus a `-cross` suffix (which goes when `scripts/retiring-cross-names` is empty, at the last pair family's merge), is its repo's suffix (`golang-126`) and its version's first one or two components without the dot (`1.26.8` → `126`, `22.1.1` → `22`) | the pkg filename |
-| `repository` | with `$GITHUB_REPOSITORY` set, every product a release ships is registered to that repo (by name; the owner is not compared) | the pkg filename |
-| `requires-on-host` | every manifest `requires-on-host` entry names `x86_64` or `arm64`, and a product the registry names that is not the manifest's own (see "The toolchain: one product, default target 10.9 x86_64") | the pkg filename |
+| `repository` | `shipyard-check --explain repository` <!-- shipyard-policy retired where-a-product-may-install:14 --> | |
+| `requires-on-host` | `shipyard-check --explain requires-on-host` <!-- shipyard-policy retired where-a-product-may-install:15 --> | |
 | `slim-host` | a product with fat Mach-O under `bin/` or `libexec/` declares `slim-host` globs (see "The toolchain: one product, default target 10.9 x86_64") | the pkg filename |
 
 Paths are relative to `/`, after each component's `install-location`; a manifest is read only from a
