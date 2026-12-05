@@ -5,6 +5,7 @@
 #          pkg_read.sh list PKG COMPONENT_ID
 #          pkg_read.sh plist PKG KEY...
 #          pkg_read.sh manifest PKG NEW_FILE
+#          pkg_read.sh title PKG
 #          pkg_read.sh volume PKG NEW_DIR [--manifest-origins]
 #          pkg_read.sh namespace PKG [--manifest-owner ID]
 #          pkg_read.sh facts PKG
@@ -31,6 +32,7 @@
 #          component identifiers, declared install locations and entry kinds after volume validation.
 #          namespace: validate the same installed path namespace without extracting a volume.
 #          --manifest-owner requires one installed regular product manifest from the named component.
+#          title: read the unique plain Distribution title, with XML entities decoded.
 #          facts: sorted lines of `SUBJECT FACT VALUE...`:
 #            distribution host-architectures ARCHS
 #            distribution os-version-min VERSION      (and os-version-max, when declared)
@@ -45,7 +47,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 SELF="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd -P)"
 usage() {
-  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | manifest PKG NEW_FILE | volume PKG NEW_DIR [--manifest-origins] | namespace PKG [--manifest-owner ID] | facts PKG" >&2
+  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | manifest PKG NEW_FILE | title PKG | volume PKG NEW_DIR [--manifest-origins] | namespace PKG [--manifest-owner ID] | facts PKG" >&2
   exit 2
 }
 die() { echo "pkg_read: $*" >&2; exit 1; }
@@ -65,7 +67,7 @@ case "$cmd" in
       '') [ "$#" -eq 0 ] || usage ;;
       [!a-zA-Z0-9]*|*[!a-zA-Z0-9._+-]*) usage ;;
     esac ;;
-  facts) [ $# -eq 0 ] || usage ;;
+  facts|title) [ $# -eq 0 ] || usage ;;
   *) usage ;;
 esac
 case "$cmd" in
@@ -244,6 +246,24 @@ case "$cmd" in
       printf '%s\n' "$v"
     done
     fi
+    ;;
+  title)
+    expanded
+    [ -f "$X/Distribution" ] && [ ! -L "$X/Distribution" ] || die 'no readable package Distribution'
+    awk "$XML"'END {
+      rest=uncomment(s)
+      if(!next_el("installer-gui-script"))exit 2
+      sub(/^[[:space:]]+/,"",rest)
+      if(index(rest,"<title>")!=1)exit 2
+      rest=substr(rest,8)
+      close_tag=index(rest,"</title>")
+      if(!close_tag)exit 2
+      title=substr(rest,1,close_tag-1);rest=substr(rest,close_tag+8)
+      if(title ~ /[<>]/ || next_el("title"))exit 2
+      sub(/^[[:space:]]+/,"",title);sub(/[[:space:]]+$/,"",title)
+      if(title=="")exit 2
+      print unent(title)
+    }' "$X/Distribution" || die 'cannot read a unique plain package Distribution title'
     ;;
   facts)
     expanded
