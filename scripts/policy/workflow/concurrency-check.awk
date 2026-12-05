@@ -6,13 +6,32 @@ function unknown(message, id) {id=make("string","");unavailable[id]=message;retu
 #       PR refs are fully formed refs. Workflow run IDs start with a decimal digit.
 # spec: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency
 #       Concurrency group comparison ignores case. Prove separation with ASCII prefixes.
-function queue_namespaces_separate(pr_group,run_group,marker, pr_prefix,run_prefix,common) {
- pr_prefix=substr(pr_group,1,index(pr_group,marker)-1) "refs/"
- run_prefix=substr(run_group,1,index(run_group,marker)-1)
- if(pr_prefix~/[^ -~]/ || run_prefix~/[^ -~]/)return 0
- common=length(pr_prefix)<length(run_prefix)?length(pr_prefix):length(run_prefix)
- if(tolower(substr(pr_prefix,1,common))!=tolower(substr(run_prefix,1,common)))return 1
- return length(pr_prefix)>length(run_prefix) && substr(pr_prefix,common+1,1)!~/[0-9]/
+function queue_prefixes_separate(left,left_tail,right,right_tail, common) {
+ if(left~/[^ -~]/ || right~/[^ -~]/)return 0
+ common=length(left)<length(right)?length(left):length(right)
+ if(tolower(substr(left,1,common))!=tolower(substr(right,1,common)))return 1
+ if(length(left)<length(right))
+  return left_tail=="end" || (left_tail=="decimal" && substr(right,common+1,1)!~/[0-9]/)
+ if(length(right)<length(left))
+  return right_tail=="end" || (right_tail=="decimal" && substr(left,common+1,1)!~/[0-9]/)
+ return (left_tail=="end" && right_tail=="decimal") || (right_tail=="end" && left_tail=="decimal")
+}
+function identity_prefix(pattern,marker) {return substr(pattern,1,index(pattern,marker)-1)}
+function verify_job_groups(marker, job,c,path,group,expression,prefix,tail) {
+ for(job=1;job<=job_count;job++) {
+  path=job_concurrency[job]
+  group=(kinds[path]=="map"?path "/group":path)
+  if(kinds[group]!="scalar" || types_model[group]!="string" || value_model[group]=="")
+   fail("unsupported job concurrency group at " path)
+  expression=index(value_model[group],"${{")
+  prefix=expression?substr(value_model[group],1,expression-1):value_model[group]
+  tail=expression?"unknown":"end"
+  for(c=1;c<=n;c++)
+   if((c in run_pattern) && !queue_prefixes_separate(identity_prefix(run_pattern[c],marker),"decimal",prefix,tail))
+    fail("cannot prove job concurrency is separate from release run groups at " path)
+  if(pr_pattern!="" && !queue_prefixes_separate(identity_prefix(pr_pattern,marker) "refs/","unknown",prefix,tail))
+   fail("cannot prove job concurrency is separate from release PR groups at " path)
+ }
 }
 function cancellation( p) {
  p="$/concurrency/cancel-in-progress"
@@ -21,7 +40,10 @@ function cancellation( p) {
  return evaluate_expression(value_model[p])
 }
 FILENAME==ARGV[1] {
- if($1~/^(map|list|scalar)$/) {kinds[$2]=$1;types_model[$2]=$3;value_model[$2]=decode($4)}
+ if($1~/^(map|list|scalar)$/) {
+  kinds[$2]=$1;types_model[$2]=$3;value_model[$2]=decode($4)
+  if($2~/^[$]\/jobs\/[^\/]+\/concurrency$/)job_concurrency[++job_count]=$2
+ }
  next
 }
 FILENAME==ARGV[2] {if(NF!=1 || $0!~/^[a-z][a-z0-9_]*$/ || case_seen[$0]++)fail("invalid queue case catalog");events[++n]=$0;next}
@@ -63,8 +85,10 @@ END {
  }
  if(non_pr && !same_pattern && !all_start && !all_end)fail("cannot prove cross-event uniqueness of this numeric identity arrangement")
  for(i=1;i<=n;i++)
-  if(pr_pattern!="" && (i in run_pattern) && !queue_namespaces_separate(pr_pattern,run_pattern[i],marker))
+  if(pr_pattern!="" && (i in run_pattern) &&
+     !queue_prefixes_separate(identity_prefix(pr_pattern,marker) "refs/","unknown",identity_prefix(run_pattern[i],marker),"decimal"))
    fail("cannot prove PR and non-PR concurrency groups are distinct")
+ verify_job_groups(marker)
  for(i=1;i<=n;i++)emit(events[i],statuses[i],messages[i])
  exit code
 }
