@@ -239,7 +239,9 @@ PY
 
 # spec: .github/actions/install/action.yml -- the other half of the same design: a consumer gets the
 #       PKG at the ref it pinned, and only shipyard itself builds from source.
-python3 - "$here/../.github/actions/install/action.yml" <<'PY'
+env_fixture=$(mktemp -d "${TMPDIR:-/tmp}/shipyard-install-handoff.XXXXXX")
+trap 'rm -rf "$env_fixture"' EXIT
+python3 - "$here/../.github/actions/install/action.yml" "$env_fixture" <<'PY'
 import re, sys, yaml
 a = yaml.safe_load(open(sys.argv[1]))
 bad = []
@@ -281,37 +283,24 @@ def cmds(pred):
 rel_mac = cmds(lambda c: "runner.os == 'macOS'" in c)
 rel_oth = cmds(lambda c: "runner.os != 'macOS'" in c)
 
-def exports(cs, name):
-    """Set in GITHUB_ENV, so LATER STEPS see it. A diagnostic `echo "... NAME=$x"` mentions the name
-    without exporting anything -- and both modes print one, so a bare substring search for the name
-    stays green after the export itself is deleted."""
-    for i, c in enumerate(cs):
-        if not re.search(r'(^|[\s"{])%s=' % name, c):
-            continue
-        if re.search(r'>> "\$GITHUB_ENV"$', c):
-            return True
-        for later in cs[i + 1:]:          # a { ... } group: the redirect rides the closing brace
-            if re.match(r'^\}\s*>> "\$GITHUB_ENV"$', later):
-                return True
-            if later.startswith("}"):
-                break
-    return False
+def environment_handoff(commands, mode, prefix):
+    from pathlib import Path
+
+    helper = 'sh "$root/scripts/policy/shipyard-install-environment.sh"'
+    expected = "%s %s %s" % (helper, mode, prefix)
+    calls = [c for c in commands if c.startswith(helper)]
+    if calls != [expected]:
+        bad.append("the %s release path must delegate the selected prefix to the shared environment writer" % mode)
+        return
+    # Preserve the action's command and mode while supplying a disposable installed root.
+    fixture_call = calls[0][:-len(prefix)] + '"$p"'
+    (Path(sys.argv[2]) / (mode + ".sh")).write_text(fixture_call + "\n")
 
 for pat, why in ((r'resolve-action-version\.sh', "the macOS release path never resolves its ref to a version"),
                  (r'fetch-release-pkg\.sh" shipyard "v\$ver" "mavericks-shipyard-\$ver\.pkg" ', "the macOS release path never downloads the release's pkg through fetch-release-pkg.sh (retried, verified against SHA256SUMS)"),
                  (r'^sudo installer -pkg "\$pkg" ', "the macOS release path never installs the pkg it fetched")):
     if not any(re.search(pat, c) for c in rel_mac): bad.append(why)
-if not exports(rel_mac, "SHIPYARD_SCRIPTS"):
-    bad.append("the macOS release path never exports SHIPYARD_SCRIPTS")
-# Consumer-facing: every product's CI calls shipyard-cmake by bare name and reads $SHIPYARD_SCRIPTS.
-# The pkg exports its commands through the link farm, which only paths.d puts on PATH -- and a
-# runner's steps never read paths.d.
-if not any(re.search(r'^echo /usr/local/mavergreen/bin >> "\$GITHUB_PATH"$', c) for c in rel_mac):
-    bad.append("the macOS release path never puts /usr/local/mavergreen/bin on the job's PATH "
-               "(echo /usr/local/mavergreen/bin >> \"$GITHUB_PATH\"), so no later step finds shipyard-cmake")
-if not any(re.search(r'^scripts=/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts$', c) for c in rel_mac):
-    bad.append("the macOS release path must export SHIPYARD_SCRIPTS from the installed product "
-               "tree, /usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts")
+environment_handoff(rel_mac, "macos", "/usr/local/mavergreen/shipyard")
 
 # R-P1-18: a non-macOS runner gets shipyard's pkg prefix, staged from the action's own checkout at the
 # ref the consumer pinned (tests/linux-shipyard-prefix-test.sh proves it is the pkg's payload).
@@ -319,20 +308,12 @@ if not rel_oth:
     bad.append("install@v1 has no non-macOS release path; ubuntu jobs (repackage-on-ingredient-bump.yml) "
                "would fail (R-P1-18)")
 else:
-    if not exports(rel_oth, "SHIPYARD_SCRIPTS"):
-        bad.append("the non-macOS release path never exports SHIPYARD_SCRIPTS")
     if not any("GITHUB_ACTION_PATH" in c for c in rel_oth):
         bad.append("the non-macOS release path must stage shipyard from the action's OWN checkout "
                    "($GITHUB_ACTION_PATH/../../..), which is shipyard at the ref the consumer pinned")
     if not any(re.search(r'^p="\$\(sh "\$root/scripts/install-shipyard-prefix\.sh" ', c) for c in rel_oth):
         bad.append("the non-macOS release path must lay down the pkg's prefix with scripts/install-shipyard-prefix.sh")
-    if not any(re.search(r'^echo "\$\{p%/\*\}/bin" >> "\$GITHUB_PATH"$', c) for c in rel_oth):
-        bad.append("the non-macOS release path must put the installed launchers' directory on GITHUB_PATH, as macOS does")
-    # R-P1-23: find_package(MavericksShipyard) has to RESOLVE there too -- container-tools' two
-    # ubuntu-latest jobs do exactly that. SHIPYARD_SCRIPTS alone does not make find_package work.
-    if not exports(rel_oth, "MavericksShipyard_DIR"):
-        bad.append("the non-macOS release path never exports MavericksShipyard_DIR, so "
-                   "find_package(MavericksShipyard) cannot resolve on a Linux runner (R-P1-23)")
+    environment_handoff(rel_oth, "linux", '"$p"')
     if not any(re.search(r'^\[ -f "\$root/MavericksShipyardConfig\.cmake" \] \|\|', c) for c in rel_oth):
         bad.append("the non-macOS release path exports MavericksShipyard_DIR without checking the "
                    "config is actually there; a wrong path would surface as a consumer's find_package failure")
@@ -371,6 +352,38 @@ for b in bad: print("FAIL: " + b)
 if bad: sys.exit(1)
 print("ok: install@v1 installs the cmake product then the released pkg on macOS, and lays down the pkg's prefix elsewhere")
 PY
+
+# spec: scripts/policy/shipyard-install-environment.sh -- run both authored handoffs on a disposable installed prefix.
+installed=$env_fixture/mavergreen/shipyard
+modules=$installed/share/cmake/MavericksShipyard
+bin=$env_fixture/mavergreen/bin
+mkdir -p "$modules/scripts" "$installed/bin" "$bin"
+printf '# complete fixture config\n' > "$modules/MavericksShipyardConfig.cmake"
+for tool in shipyard-cmake shipyard-ctest shipyard-cpack; do
+  cat > "$installed/bin/$tool" <<'LAUNCHER'
+#!/bin/sh
+[ "$#" = 1 ] && [ "$1" = --version ] || exit 2
+printf 'fixture CMake version\n'
+LAUNCHER
+  chmod +x "$installed/bin/$tool"
+  ln -s "../shipyard/bin/$tool" "$bin/$tool"
+done
+for mode in macos linux; do
+  env_file=$env_fixture/$mode.env
+  path_file=$env_fixture/$mode.path
+  printf 'SHIPYARD_SCRIPTS=%s/scripts\n' "$modules" > "$env_fixture/expected.env"
+  if [ "$mode" = linux ]; then
+    printf 'MavericksShipyard_DIR=%s\n' "$modules" >> "$env_fixture/expected.env"
+  fi
+  printf '%s\n' "$bin" > "$env_fixture/expected.path"
+  root="$here/.." p="$installed" GITHUB_ENV="$env_file" GITHUB_PATH="$path_file" \
+    sh "$env_fixture/$mode.sh" > "$env_fixture/$mode.out"
+  if ! cmp -s "$env_fixture/expected.env" "$env_file" || ! cmp -s "$env_fixture/expected.path" "$path_file" ||
+     ! grep -qxF 'fixture CMake version' "$env_fixture/$mode.out"; then
+    printf 'FAIL: %s handoff did not verify the installed prefix and export its paths\n' "$mode"
+    exit 1
+  fi
+done
 
 # spec: 2026-10-09 C4 -- shipyard builds no CMake, so nothing of that build survives in the files
 #       that drove it, comments included.
