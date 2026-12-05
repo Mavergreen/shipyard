@@ -185,6 +185,32 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
   done < "$_ml"
   rm -f "$_ml"
 }
+# spec: tests/stage-pkg-from-archive-test.sh -- measure one declared matching archive against the package volume already extracted by the shared reader.
+archive_primary_facts() {
+  _ap_pkg=$1
+  _ap_short=$2
+  _ap_volume=$3
+  [ -f "$root/packaging/$_ap_short.standalone-bundled" ] || return 0
+  _ap_archive=
+  for _ap_arch in universal x86_64 arm64;do
+    _ap_candidate=$dist/${_ap_pkg%.pkg}-macos-$_ap_arch.tar.gz
+    [ -f "$_ap_candidate" ] && [ ! -L "$_ap_candidate" ] || continue
+    [ -z "$_ap_archive" ] || return 0
+    _ap_archive=$_ap_candidate
+  done
+  [ -n "$_ap_archive" ] || return 0
+  _ap_identity=$(shipyard_standalone_top "${_ap_archive##*/}") || return 0
+  [ "${_ap_identity##* }" = "$_ap_short" ] || return 0
+  sh "$SELF/policy/git-read.sh" "$root" rev-parse --verify 'HEAD^{commit}' >/dev/null 2>&1 || return 0
+  _ap_status=0
+  STEVEDORE="$STEVEDORE" sh "$SELF/policy/archive-primary-measure.sh" "$root" "$_ap_archive" --volume "$_ap_volume" \
+    > "$sa_tmp/archive-primary.log" 2>&1 || _ap_status=$?
+  case "$_ap_status" in
+    0) printf 'standalone-derivation %s pass %s -\n' "${_ap_archive##*/}" "$_ap_pkg";;
+    1) printf 'standalone-derivation %s fail %s %s\n' "${_ap_archive##*/}" "$_ap_pkg" "$(tail -1 "$sa_tmp/archive-primary.log" | enc)";;
+    *) _pf_why="cannot measure the archive derivation of $_ap_pkg: $(tail -1 "$sa_tmp/archive-primary.log")";return 1;;
+  esac
+}
 payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a payload cannot be read, or the registry cannot answer (why in _pf_why).
   _pf_why="";_pf_pkg=$1;_pf_expanded=$2
   _root=$2.volume;_loc=
@@ -276,6 +302,7 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
     _mp="$(printf '%s' "${_mp:-none}" | tr -s '[:space:]' '_')"
     printf 'manifest %s %s %s %s\n' "$1" "$_mp" "$(printf '%s' "${_mi:-none}" | tr -s '[:space:]' '_')" "$_dir"
     printf 'registered %s %s %s\n' "$_mp" "$(printf '%s' "${_reg:-none}" | tr -s '[:space:]' '_')" "${_repo:-none}"
+    archive_primary_facts "$1" "$_mf_short" "$_root" || return 1
     # spec: tests/policy-artifact-preset-source-test.sh -- a real installed Porthole preset selects the caller check even if its workflow was removed.
     for _preset in "$(dirname "$_mf")/share/porthole/presets/"*.conf;do
       [ -e "$_preset" ] || [ -L "$_preset" ] || continue

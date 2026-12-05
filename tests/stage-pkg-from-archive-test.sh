@@ -78,6 +78,25 @@ sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --versi
 status=0;measure "$w/changed.pkg" || status=$?
 [ "$status" = 1 ] && grep -Fq 'usr/local/mavergreen/w/bin/w differs from the derived file bytes' "$w/err" ||
   fail "a bundled-list declaration must not hide changed packaged bytes: $(cat "$w/err")"
+cp "$w/w.pkg" "$w/dist/w-1.0.pkg"
+artifact_facts() { MAVERGREEN_PRODUCT_NAMES="$w/product-names" sh "$S/artifact-facts.sh" "$w/dist" 1.0 "$w/repo" > "$w/facts" 2> "$w/err"; }
+artifact_facts || fail "collect validated archive-first evidence: $(cat "$w/err")"
+grep -Fxq 'standalone-derivation w-1.0-macos-x86_64.tar.gz pass w-1.0.pkg -' "$w/facts" ||
+  fail 'artifact fact production must bind the verified package and archive'
+printf 'artifact\tmain\tpackage\tw-1.0.pkg\tx86_64\t644\t-\nartifact\tarchive\tstandalone\tw-1.0-macos-x86_64.tar.gz\tx86_64\t644\t-\n' > "$w/inventory"
+coverage=$S/policy/artifact-fact-coverage.awk
+awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/facts" || fail 'the selected archive and package facts must match their inventory'
+awk '$1=="standalone-derivation" {$4="unrelated.pkg"} {print}' "$w/facts" > "$w/unpaired"
+if awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/unpaired";then
+  fail 'an unbound archive derivation package must fail artifact coverage'
+fi
+cp "$w/changed.pkg" "$w/dist/w-1.0.pkg"
+artifact_facts || fail "collect mismatched archive-first evidence: $(cat "$w/err")"
+grep -Fq 'standalone-derivation w-1.0-macos-x86_64.tar.gz fail w-1.0.pkg ' "$w/facts" ||
+  fail 'artifact fact production must expose changed bytes despite the declared bundled list'
+status=0;sh "$S/check-artifact-conformance.sh" < "$w/facts" > "$w/out" 2> "$w/err" || status=$?
+[ "$status" = 1 ] && grep -Fq 'archive-primary: w-1.0.pkg from w-1.0-macos-x86_64.tar.gz' "$w/err" ||
+  fail 'artifact conformance must reject the measured package derivation mismatch'
 cp -p "$w/original-w" "$R/usr/local/mavergreen/w/bin/w"
 chmod 644 "$R/usr/local/mavergreen/w/bin/w"
 sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --version 1.0 --install-location / \

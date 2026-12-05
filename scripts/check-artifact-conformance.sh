@@ -27,6 +27,7 @@
 #            standalone-text-unused <glob>                        a standalone-text deviation no archive used
 #            standalone-install-name-unused <glob>                a standalone-install-name deviation no archive used
 #            standalone-flow <file> archive-first|pkg-first       one per standalone archive: whether its repo declares packaging/<short>.standalone-bundled
+#            standalone-derivation <archive> pass|fail <pkg> <why>   exact one-to-one paired archive and installed product comparison
 #            macho         <artifact> <path> <arch> <filetype> <minos> <sdk> <sha256>  one per shipped Mach-O slice
 #            cxxabi-defines <artifact> <path> <arch> <symbol> <visible|hidden>  one per C++ runtime symbol a slice defines beyond Recaulk's back-fills
 #            cxxabi-loads  <artifact> <path> <arch> <load-path>   one per libc++abi a slice loads other than /usr/lib's or libcxx22's (%20-encoded)
@@ -646,6 +647,13 @@ while read -r kind file verdict why install_name requirements; do
   fi
   if [ "$kind" = standalone-flow ]; then
     [ "$verdict" != pkg-first ] || echo "conformance: standalone: $file: pkg-first, with no packaging/<short>.standalone-bundled; convert to archive-first (derive_pkg_tree.sh) at the next release"
+    continue
+  fi
+  if [ "$kind" = standalone-derivation ];then
+    if [ "$verdict" = fail ];then
+      printf 'conformance: archive-primary: %s from %s (%s)\n' "$why" "$file" "$(dec "$install_name")" >&2
+      status=1
+    fi
     continue
   fi
   if [ "$kind" = standalone-checks ];then
