@@ -5,6 +5,10 @@ set -eu
 LC_ALL=C;PATH=/usr/bin:/bin:/usr/sbin:/sbin;export LC_ALL PATH
 here=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 scripts=$here/..
+if [ "${1:-}" = --verify ]; then
+  shift
+  exec sh "$here/verify-updater-registration.sh" "$@"
+fi
 blocked() { printf 'inspect-updater-registration: %s\n' "$1" >&2;exit 2; }
 digest() { hash=$(shasum -a 256 < "$1") || return 2;printf '%s\n' "${hash%% *}"; }
 [ "$#" = 2 ] || blocked 'usage: inspect-updater-registration.sh PRODUCT NEW_REPORT'

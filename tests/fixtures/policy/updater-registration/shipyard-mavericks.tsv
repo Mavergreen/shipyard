@@ -1,0 +1,24 @@
+schema	shipyard-policy/v1
+identity	execution-authority	none
+identity	lookup-mode	bundle-id-read-only
+identity	product	shipyard
+identity	product-version	1.0.1003
+identity	product-identifier	dev.mavergreen.mavericks-shipyard
+identity	updater-bundle-id	dev.mavergreen.mavericks-shipyard.updater
+identity	updater-bundle-path	/Library/Application Support/Mavergreen/shipyard-updater.app
+identity	agent-label	dev.mavergreen.mavericks-shipyard-updatecheck
+identity	runtime-os-version	10.9.5
+identity	runtime-kernel	13.4.0
+identity	agent-mode	background
+identity	manifest-sha256	db09d845f19fdaef3d940a2b65a0dcee3ece873ef2250d11337d09f6685c7089
+identity	manifest-owner	0:0
+identity	info-sha256	ea43c52c5b8b3d685dbd469245c782d3ef294cb9aae1f62b6f78f736907daa3c
+identity	info-owner	0:0
+identity	executable-sha256	9957b38fa7f04e5a0bef2a9669ffd200838986a435a609325954a6a1a4b99a00
+identity	executable-owner	0:0
+identity	agent-sha256	34d9cda84cd1804fce09cefa994177a69377aa2262ece75f55f1de5e55b69228
+identity	agent-owner	0:0
+identity	lookup-osstatus	0
+identity	lookup-matches-installed-path	yes
+result	updater-launchservices	pass	shipyard	read-only installed bundle registration lookup	-
+end	22
