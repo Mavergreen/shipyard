@@ -61,4 +61,16 @@ printf 'on:\n  workflow_dispatch: invalid\njobs: {}\n' > "$w/input"
 sh "$S" read "$w/input" --out "$w/invalid-event"
 cp "$w/invalid-event" "$w/current"
 check cannot-verify --event workflow_dispatch --ref refs/heads/main
+for branch in main old; do
+  sh "$here/scripts/policy/remote.sh" workflow-applicable --event pull_request \
+    --ref refs/pull/12/merge --default-ref refs/heads/main --base-ref "refs/heads/$branch" \
+    < "$here/tests/fixtures/policy/workflows/shipyard--ci.workflow" > "$w/remote"
+  expected=no
+  [ "$branch" != main ] || expected=yes
+  awk -F '\t' -v ref="refs/heads/$branch" -v want="$expected" '
+    $1=="identity" && $2=="base-ref" && $3==ref {base=1}
+    $1=="applicable" && $2==want {verdict=1}
+    END{exit !(base && verdict)}
+  ' "$w/remote" || { cat "$w/remote"; exit 1; }
+done
 printf 'PASS: policy-workflow-applicable\n'

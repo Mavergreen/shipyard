@@ -17,7 +17,12 @@ case "$verb" in lifecycle-plan)sh "$SELF/lifecycle-plan.sh" "$@";exit $?;;releas
  sh "$SELF/release-plan-format.sh" "$w/release-plan" || exit 2
  cat "$w/release-plan"
  exit 0;;check-coverage)sh "$SELF/check-coverage.sh" "$@";exit $?;;version)[ $# = 0 ] || exit 2;printf '%s\n' "$version";exit 0;;workflow-applicable)
- [ $# = 6 ] && [ "$1" = --event ] && [ "$3" = --ref ] && [ "$5" = --default-ref ] || exit 2
+ case "$#" in
+  6);;
+  8)[ "$7" = --base-ref ] && [ "$2" = pull_request ] || exit 2;;
+  *)exit 2;;
+ esac
+ [ "$1" = --event ] && [ "$3" = --ref ] && [ "$5" = --default-ref ] || exit 2
  cat > "$w/workflow.yml"
  sh "$SELF/workflow/model.sh" read "$w/workflow.yml" --out "$w/model" || exit 2
  sh "$SELF/workflow/model.sh" applicable --model "$w/model" "$@"
