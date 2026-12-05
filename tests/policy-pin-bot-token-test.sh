@@ -118,4 +118,4 @@ mv "$repo/pins.env" "$repo/pins-data.env"
 ln -s pins-data.env "$repo/pins.env"
 git -C "$repo" add -A
 root_check linked-pins 2 blocked
-printf '%s\n' 'ok - separate pins calculation and scoped App token jobs'
+printf '%s\n' 'PASS: policy-pin-bot-token separate pins calculation and scoped App token jobs'

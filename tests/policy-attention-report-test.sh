@@ -72,4 +72,4 @@ for change in wrong-repo operation-payload duplicate-field no-draft unread;do
   *)[ ! -s "$w/rejected" ];;
  esac
 done
-printf '%s\n' 'ok - Fleet attention drafts remain scoped report evidence'
+printf '%s\n' 'PASS: policy-attention-report Fleet attention drafts remain scoped report evidence'
