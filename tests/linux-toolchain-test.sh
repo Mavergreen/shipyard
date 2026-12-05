@@ -8,6 +8,8 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/linux-host.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 T="$(CDPATH='' cd -P "$T" && pwd)"
 mkdir -p "$T/shipyard/scripts" "$T/project" "$T/SDK with spaces"
 cp "$ROOT/MavericksToolchain.cmake" "$T/shipyard/"
+mkdir -p "$T/shipyard/scripts/policy"
+cp "$ROOT/scripts/policy/check-build-directory.sh" "$T/shipyard/scripts/policy/"
 cat > "$T/shipyard/scripts/fetch_sdk.sh" <<'SH'
 #!/bin/sh
 printf '%s\n' "$TEST_SDK"

@@ -27,6 +27,7 @@ clean	automerge-exception	not-applicable
 clean	automerge-preset-no-repeat	not-applicable
 clean	automerge-policy	not-applicable
 clean	build-output-ignored	not-applicable
+clean	build-outside-source	not-applicable
 clean	cannot-verify-blocked	pass
 clean	cmake-https-offline	not-applicable
 clean	compiler-deviation	not-applicable
@@ -72,6 +73,7 @@ tracked-version	automerge-exception	not-applicable
 tracked-version	automerge-preset-no-repeat	not-applicable
 tracked-version	automerge-policy	not-applicable
 tracked-version	build-output-ignored	not-applicable
+tracked-version	build-outside-source	not-applicable
 tracked-version	cannot-verify-blocked	pass
 tracked-version	cmake-https-offline	not-applicable
 tracked-version	compiler-deviation	not-applicable
@@ -117,6 +119,7 @@ tracked-work	automerge-exception	not-applicable
 tracked-work	automerge-preset-no-repeat	not-applicable
 tracked-work	automerge-policy	not-applicable
 tracked-work	build-output-ignored	not-applicable
+tracked-work	build-outside-source	not-applicable
 tracked-work	cannot-verify-blocked	pass
 tracked-work	cmake-https-offline	not-applicable
 tracked-work	compiler-deviation	not-applicable

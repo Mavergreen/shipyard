@@ -1,7 +1,7 @@
 # platform: host-agnostic
 # spec: tests/policy-build-output-ignore-test.sh -- share command and preset readers with the legacy gate.
 policy_shell_outputs() {
- awk -v check=cmake-build-output -f "$policy/../host-tools.awk" "$2" > "$output_work/arguments" || return 2
+ awk -v check=cmake-build-output -v outside_checkout="${outside_checkout:-0}" -f "$policy/../host-tools.awk" "$2" > "$output_work/arguments" || return 2
  awk -v cwd="$1" '{print cwd "\t" $0}' "$output_work/arguments" >> "$output_work/paths"
 }
 policy_workflow_outputs() {

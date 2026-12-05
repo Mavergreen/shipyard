@@ -59,7 +59,7 @@ function start_history() {
  if(wrapper_path(w) && w~/^[$]/)history_root="$GITHUB_WORKSPACE"
 }
 function finish_cmake() {
-  if (cmake_output!="") print cmake_output
+  if (cmake_output!="" && (!outside_checkout || !cmake_moved || cmake_output~/^\//)) print cmake_output
   cmake_output="";cmake_call=0;cmake_operand=0
 }
 # spec: tests/policy-install-hook-status-test.sh -- a hook's set options must preserve its final status contract.
@@ -157,6 +157,7 @@ function word_done(   base,quoted,definition) {
     if (!fndef && w=="exit")report("exit")
     if (!fndef && w=="set")installer_set=1
   } else if (check == "cmake-build-output") {
+    if (outside_checkout && base~/^(cd|pushd|popd)$/) cmake_moved=1
     if (!fndef && base~/^(cmake|shipyard-cmake)$/) cmake_call=1
   } else if (check == "compiler-deviation") {
     if (!fndef && w~/^\/usr\/bin\/clang([+][+])?$/)report(w)

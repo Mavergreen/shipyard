@@ -12,6 +12,19 @@
 if(DEFINED MAVERICKS_PRESET_BUILD_ROOT)
   include("${CMAKE_CURRENT_LIST_DIR}/scripts/policy/cmake-preset-root.cmake")
 endif()
+# spec: tests/mavericks-presets-test.sh -- reject source-local build paths before fetching the SDK.
+get_property(_mav_try_compile GLOBAL PROPERTY IN_TRY_COMPILE)
+if(NOT _mav_try_compile)
+  execute_process(
+    COMMAND sh "${CMAKE_CURRENT_LIST_DIR}/scripts/policy/check-build-directory.sh"
+      "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}"
+    RESULT_VARIABLE _mav_build_boundary)
+  if(_mav_build_boundary STREQUAL "1")
+    message(FATAL_ERROR "MavericksToolchain.cmake: build directory must be outside the source checkout: ${CMAKE_BINARY_DIR}")
+  elseif(NOT _mav_build_boundary STREQUAL "0")
+    message(FATAL_ERROR "MavericksToolchain.cmake: could not verify the source and build directory boundary")
+  endif()
+endif()
 if(NOT CMAKE_OSX_ARCHITECTURES)
   set(CMAKE_OSX_ARCHITECTURES x86_64 CACHE STRING "one arch per configure" FORCE)
 endif()
