@@ -39,6 +39,9 @@ sh "$r/scripts/verify-policy-host.sh" --list --out "$w/list.report" > "$w/out" 2
 printf '#!/bin/sh\nexit 0\n' > "$r/tests/policy-new-test.sh"
 run 2 missing-completion-marker
 awk -F '\t' '$1=="result" && $2=="host-policy-new" && $3=="blocked" {found=1} END{exit !found}' "$w/missing-completion-marker.report"
+printf '#!/bin/sh\nprintf "PASS: policy-new\\n"\nexit 77\n' > "$r/tests/policy-new-test.sh"
+run 2 missing-required-tool
+awk -F '\t' '$1=="result" && $2=="host-policy-new" && $3=="blocked" {found=1} END{exit !found}' "$w/missing-required-tool.report"
 cat > "$r/tests/policy-new-test.sh" <<'SCRIPT'
 #!/bin/sh
 set -eu
@@ -76,6 +79,10 @@ printf '#!/bin/sh\n# platform: host-agnostic\nprintf "PASS: shared-registry-fixt
 printf '#!/bin/sh\n# platform: macOS-only -- native fixture\nexit 1\n' > "$r/tests/host-only-fixture-test.sh"
 printf 'shared-registry-fixture\toperation\tfixture\tformat.sh\ttyped\tnone\tfixture.md\timplemented\tcheck\truntime\tfixture\ttests/shared-registry-fixture-test.sh\n' >> "$r/scripts/policy/registry.tsv"
 printf 'host-only-fixture\toperation\tfixture\tformat.sh\ttyped\tnone\tfixture.md\timplemented\tcheck\truntime\tfixture\ttests/host-only-fixture-test.sh\n' >> "$r/scripts/policy/registry.tsv"
+# spec: .github/workflows/linux-host.yml -- the real Linux suites stay attached to the registry and run in strict Linux CI.
+for suite in linux-arm64-link linux-arm64-sdk-libcxx linux-toolchain;do
+ printf '#!/bin/sh\n# platform: host-agnostic\nexit 77\n' > "$r/tests/$suite-test.sh"
+done
 run 0 new-suites
 awk -F '\t' '$1=="result" {n++;if($3!="pass")bad=1} END{exit bad || n!=10}' "$w/new-suites.report" || { echo 'FAIL: host profile omitted an enforcement suite family';exit 1; }
 sh "$r/scripts/verify-policy-host.sh" --list --profile enforcement > "$w/catalog"
@@ -83,6 +90,7 @@ awk -F '\t' '$1=="result" {sub(/^host-/,"",$2);print $2}' "$w/new-suites.report"
 cmp -s "$w/catalog" "$w/reported" || { echo 'FAIL: the runner and its published suite catalog diverged';exit 1; }
 rm "$r/tests/policy-new-test.sh" "$r/tests/policy-later-test.sh" "$r/tests/test-plan-later-test.sh" "$r/tests/release-plan-test.sh" "$r/tests/release-version-test.sh" "$r/tests/release-inventory-test.sh" "$r/tests/test-evidence-later-test.sh" "$r/tests/lifecycle-preflight-test.sh" "$r/tests/shipyard-scaffold-test.sh"
 rm "$r/tests/shared-registry-fixture-test.sh" "$r/tests/host-only-fixture-test.sh"
+rm "$r/tests/linux-arm64-link-test.sh" "$r/tests/linux-arm64-sdk-libcxx-test.sh" "$r/tests/linux-toolchain-test.sh"
 run 2 no-suites
 # spec: scripts/run-repo-tests.sh -- use its normal isolated jobs for the selected policy host profile.
 if command -v perl >/dev/null 2>&1;then
