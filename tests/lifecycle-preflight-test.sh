@@ -418,4 +418,28 @@ publication_plan unsupported-direct-recipe 2
 awk -F '\t' '
  $1=="result" && $2=="publish-predicted" && $3=="blocked" && $4==".github/workflows/release.yml" {n++}
  END{exit n!=1}' "$w/unsupported-direct-recipe.report"
+# spec: scripts/policy/explain/transition-plan-current.md -- operation proposals must carry the checked exit state of declared transitions.
+r=$w/transition-operation
+policy_fixture "$r"
+publication_commit baseline
+publication_base=$(git -C "$r" rev-parse HEAD)
+publication_repository=Mavergreen/widget
+printf 'Temporary product implementation.\n' > "$r/delegate.txt"
+shasum -a 256 < "$r/delegate.txt" > "$w/hash";read -r reviewed_digest rest < "$w/hash"
+printf 'adopt-shared\tdelegate.txt\t%s\n' "$reviewed_digest" > "$r/transition-decisions.tsv"
+publication_commit missing-transition-exit
+publication_plan missing-transition-exit 1
+grep -qF 'temporary decision adopt-shared has no exit task' "$w/missing-transition-exit.report"
+printf 'adopt-shared\tdelegate.txt\t%s\ttracked-path\tshared.txt\tadopt-shared-implementation\n' "$reviewed_digest" > "$r/transition-exits.tsv"
+publication_commit pending-transition-exit
+publication_plan pending-transition-exit 0
+awk -F '\t' '$1=="result" && $2=="transition-plan-current" && $3=="pass" {n++} END{exit n!=1}' "$w/pending-transition-exit.report"
+printf 'Shared replacement.\n' > "$r/shared.txt"
+publication_commit due-transition-exit
+publication_plan due-transition-exit 1
+grep -qF 'transition trigger is present in tracked source for adopt-shared' "$w/due-transition-exit.report"
+remote_status=0
+sh "$here/scripts/policy/remote.sh" lifecycle-plan --root "$r" --operation push --repo Mavergreen/widget --repository-id 42 --ref refs/heads/main < "$w/observed" > "$w/remote-due-transition" || remote_status=$?
+[ "$remote_status" = 1 ]
+cmp "$w/due-transition-exit.report" "$w/remote-due-transition"
 printf 'PASS: lifecycle-preflight\n'
