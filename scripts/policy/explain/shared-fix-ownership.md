@@ -1,6 +1,17 @@
 # shared-fix-ownership
 
-State: planned migration; this entry does not claim portable enforcement.
+State: the pinned MacPorts ingredient can be checked locally before compilation.
+The broader ownership decision remains a review of the proposed change.
+
+Run `sh scripts/verify-fetched-source.sh unmodified-macports-ingredient --root
+RECAULK --archive MACPORTS_ARCHIVE --tree PREPARED_SOURCE`. This read-only
+operation freezes the tracked `components/macports-legacy-support/version`,
+requires the official MacPorts upstream, verifies the pinned archive and
+compares the complete prepared source before compilation. A changed source
+tree fails. Unavailable source, an unsupported pin or another upstream blocks.
+A family backfill outside the prepared ingredient is outside the comparison.
+Choosing which upstream or family repository should own a new fix, offering
+it upstream and recording genuinely local debt remain reviewed decisions.
 
 Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
 
