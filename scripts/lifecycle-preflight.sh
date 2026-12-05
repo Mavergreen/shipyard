@@ -4,12 +4,12 @@
 set -eu
 LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P);P=$SELF/policy
-operation=;root=;observed=;proposal=;out=;upstream_checkout=;pin_review=;booking=
+operation=;root=;observed=;proposal=;out=;upstream_checkout=;pin_review=;booking=;pr_review=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
  case "$1" in
   --operation)operation=$2;;--root)root=$2;;--observed)observed=$2;;--proposal)proposal=$2;;
-  --out)out=$2;;--upstream-checkout)upstream_checkout=$2;;--shipyard-pin-review)pin_review=$2;;--macos-booking)[ -n "$2" ] || exit 2;booking=$2;;*)exit 2;;
+  --out)out=$2;;--upstream-checkout)upstream_checkout=$2;;--shipyard-pin-review)pin_review=$2;;--macos-booking)[ -n "$2" ] || exit 2;booking=$2;;--pr-review)[ -n "$2" ] || exit 2;pr_review=$2;;*)exit 2;;
  esac
  shift 2
 done
@@ -50,7 +50,11 @@ result() {
 }
 result lifecycle-proposal-bound pass "$revision" 'source, repository, ref and operation match this planning proposal' '-'
 case "$operation" in
- setup|review)result lifecycle-operation-context blocked "$operation" 'this operation still requires its scoped history/review evidence adapter' 'complete the operation-specific review workflow before execution';;
+ setup)result lifecycle-operation-context blocked "$operation" 'this operation still requires its scoped history/review evidence adapter' 'complete the operation-specific review workflow before execution';;
+ review)
+  if [ -z "$pr_review" ];then
+   result lifecycle-operation-context blocked "$operation" 'this operation still requires its scoped history/review evidence adapter' 'complete the operation-specific review workflow before execution'
+  fi;;
  push|release)
   history_query=ancestor
   [ "$ref" != refs/heads/main ] || history_query=linear-ancestor
@@ -101,6 +105,19 @@ if [ -n "$booking" ];then
   3)result macos-runner-booking blocked "$ref" 'expected minutes do not match the exact hosted macOS job and runner inventory' 'supply one estimate per identified job and runner label';;
   *)result macos-runner-booking blocked "$ref" 'hosted runner scope lacks a complete source-bound workflow graph' 'resolve the trigger context, reusable workflow and runner source before requesting capacity';;
  esac
+fi
+# spec: tests/policy-pr-approval-request-test.sh -- a scoped review request can identify the protected check and ask for agreement but never create a PR.
+if [ -n "$pr_review" ];then
+ pr_sample=$(awk -F '\t' '$1=="observation" && $2=="sampled-at" {print $3}' "$w/data")
+ if [ "$operation" = review ] && sh "$P/workflow/pr-approval-request.sh" "$root" "$w/source" "$base" "$revision" \
+    "$repository" "$(value repository-id)" "$ref" "$pr_sample" "$pr_review" > "$w/pr-review";then
+  pr_tab=$(printf '\t')
+  IFS="$pr_tab" read -r pr_head pr_source pr_context pr_checks pr_reason < "$w/pr-review" || fail 'PR review request is unbound'
+  result pr-explicit-check pass "$pr_source" "observed GitHub Actions requirement $pr_context, checks SHA-256 $pr_checks" '-'
+  result pr-explicit blocked "$pr_head" "$pr_reason" 'ask the maintainer for explicit agreement for this PR before creating it'
+ else
+  result pr-explicit blocked "$ref" 'the PR request lacks a bound rationale and unique configured PR-only source check' 'review the target commit, source applicability and same-repository protection observations'
+ fi
 fi
 # spec: scripts/policy/explain/publish-predicted.md -- bind known direct and upstream-dispatched decisions to the actual main proposal.
 if [ "$operation:$ref" = push:refs/heads/main ];then

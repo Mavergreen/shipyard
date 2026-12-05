@@ -2,7 +2,31 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+Use `lifecycle-preflight.sh --operation review --pr-review DIRECTORY` with
+the ordinary main proposal and observations to prepare a request for a
+specific PR-only required check. The report binds the planned head ref, exact
+base and proposed source revisions, tracked workflow, canonical required
+aggregate and observed GitHub Actions requirement. It follows the current
+PR trigger and path filters and rejects ambiguous check names, additional
+events on the selected workflow, or a configured merge queue.
+
+The directory contains `checks.json` in Fleet's existing
+`github-required-check-metadata/v1` format. The named check must be
+configured for the observed repository and main, with a classic check or an
+active ruleset that identifies GitHub Actions as the producer. The
+`intent.tsv` uses schema `shipyard-pr-approval-intent/v1` and seven
+three-field `identity` records for `repository`, `base-revision`, `revision`,
+`sampled-at`, `head-ref`, `workflow`, and `reason`, followed by
+an `end` row with count 7. Use the same sample time as the bound lifecycle
+observation.
+
+A complete request records why this exact PR is proposed and stays blocked
+for explicit maintainer agreement. Actual check execution, agreement, and
+PR creation remain separate. Other reasons for requesting a PR and
+bot or contributor routes remain outside this source check.
+
+Runner: `scripts/policy/workflow/pr-approval-request.sh` via
+`scripts/lifecycle-preflight.sh`. Tier: decision.
 
 ## Source context
 
