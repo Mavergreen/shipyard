@@ -11,6 +11,7 @@ w="$(mktemp -d "${_tmp%/}/fetch-sdk-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 leftovers() { find "$1" -mindepth 1 -name '.*'; }
 fixture() {  # $1 = sdk dir name; prints "<tarball> <sha256>"
   mkdir -p "$w/src/$1/usr/lib"; : > "$w/src/$1/usr/lib/libSystem.tbd"
+  printf 'SDK document\n' > "$w/src/$1/SDK release notes"
   ( cd "$w/src" && tar -czf "$w/$1.tar" "$1" ) || return 1
   printf '%s %s\n' "$w/$1.tar" "$(shasum -a 256 "$w/$1.tar" | awk '{print $1}')"
 }
@@ -57,6 +58,8 @@ out="$(sib)" || { echo "FAIL: MAVERICKS_SDK_SETTINGS_JSON=1 must succeed"; exit 
   || { echo "FAIL: the sibling's SDKSettings.json must be the pin's JSON plus a newline"; exit 1; }
 [ -L "$out/usr" ] && [ "$(readlink "$out/usr")" = "$w/c9/MacOSX10.9.sdk/usr" ] \
   || { echo "FAIL: the sibling's entries must be symlinks to the pinned SDK's, absolute"; exit 1; }
+[ -L "$out/SDK release notes" ] && [ "$(readlink "$out/SDK release notes")" = "$w/c9/MacOSX10.9.sdk/SDK release notes" ] \
+  || { echo "FAIL: spaces in an SDK entry must survive the sibling overlay"; exit 1; }
 [ -f "$out/usr/lib/libSystem.tbd" ] || { echo "FAIL: the sibling must resolve usr/lib through the symlink"; exit 1; }
 [ ! -e "$w/c9/MacOSX10.9.sdk/SDKSettings.json" ] \
   && [ "$(cd "$w/c9" && find MacOSX10.9.sdk | LC_ALL=C sort)" = "$(cd "$w/src" && find MacOSX10.9.sdk | LC_ALL=C sort)" ] \
@@ -67,6 +70,33 @@ sib >/dev/null || { echo "FAIL: a repeated opt-in must succeed"; exit 1; }
 [ "$(ls -i "$out/SDKSettings.json" | awk '{print $1}')" = "$ino" ] || { echo "FAIL: a correct sibling must not be rebuilt"; exit 1; }
 
 printf '{"Version":' > "$out/SDKSettings.json"
+
+# spec: scripts/fetch_sdk.sh -- a concurrent overlay publisher owns the replacement while the lock is held.
+overlay_lock=$w/c9/with-sdk-settings-json/.mav-overlay.lock
+: > "$overlay_lock"
+if (SHIPYARD_FETCH_LOCK_TRIES=1 sib) > "$w/locked-overlay-out" 2> "$w/locked-overlay-error";then
+  echo "FAIL: sibling repair ran while another publisher held the lock"
+  exit 1
+fi
+grep -q 'SDK overlay lock is held' "$w/locked-overlay-error"
+[ "$(cat "$out/SDKSettings.json")" = '{"Version":' ]
+rm "$overlay_lock"
+
+mkdir "$w/fail-overlay-move"
+FIXTURE_OVERLAY_DEST=$out; export FIXTURE_OVERLAY_DEST
+cat > "$w/fail-overlay-move/mv" <<'MOVE'
+#!/bin/sh
+case "$1" in */.new.*/new) [ "$2" != "$FIXTURE_OVERLAY_DEST" ] || exit 1 ;; esac
+exec /bin/mv "$@"
+MOVE
+chmod 755 "$w/fail-overlay-move/mv"
+if (PATH="$w/fail-overlay-move:$PATH" sib) > "$w/overlay-move-out" 2> "$w/overlay-move-error";then
+  echo "FAIL: sibling succeeds after its staged directory could not be published"
+  exit 1
+fi
+grep -q 'cannot publish the SDK overlay' "$w/overlay-move-error"
+[ "$(cat "$out/SDKSettings.json")" = '{"Version":' ]
+[ -z "$(leftovers "$w/c9")" ]
 sib >/dev/null || { echo "FAIL: the opt-in must repair a sibling with wrong JSON"; exit 1; }
 [ "$(cat "$out/SDKSettings.json")" = "$want_json" ] || { echo "FAIL: the opt-in must replace a sibling's wrong JSON"; exit 1; }
 rm "$out/usr"
@@ -75,6 +105,10 @@ sib >/dev/null || { echo "FAIL: the opt-in must repair a sibling missing an entr
 ln -sfn /nonexistent "$out/usr"
 sib >/dev/null || { echo "FAIL: the opt-in must repair a sibling with a stale entry"; exit 1; }
 [ -f "$out/usr/lib/libSystem.tbd" ] || { echo "FAIL: the opt-in must restore a stale sibling entry"; exit 1; }
+
+relative_overlay="$(cd "$w" && MAVERICKS_SDK_SETTINGS_JSON=1 MAVERICKS_SDK_CACHE=relative-cache \
+  MAVERICKS_SDK_URL="file://$t109" MAVERICKS_SDK_SHA256="$s109" sh "$S")"
+[ -f "$w/$relative_overlay/usr/lib/libSystem.tbd" ] || { echo "FAIL: the relative cache overlay has dangling entries"; exit 1; }
 
 out="$(MAVERICKS_SDK_SETTINGS_JSON=1 MAVERICKS_SDK_CACHE="$w/c10" MAVERICKS_SDK_URL="file://$t113" MAVERICKS_SDK_SHA256="$s113" sh "$S" --arch arm64)" \
   || { echo "FAIL: the opt-in on arm64 must succeed"; exit 1; }

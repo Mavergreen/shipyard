@@ -1,8 +1,12 @@
 # sdk-overlay
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The shared fetch creates an opt-in sibling only for
+the Mavericks SDK. The sibling links to the pinned SDK's entries and
+stores the generated settings as its own file. Concurrent publishers
+serialize repairs, and a failed publish keeps the previous sibling.
+The 11.3 SDK uses its own settings.
 
-Existing or intended home: `scripts/sdk-pins.sh`. Tier: artifact.
+Implementation: `scripts/fetch_sdk.sh`. Tier: SDK fetch operation.
 
 ## Source context
 
