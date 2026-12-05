@@ -1,6 +1,24 @@
 # backfill-forwarding
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the generated forwarding inventory in the released
+Recaulk `20261201.1` static archive.
+
+Run `sh scripts/policy/recaulk-forwarding.sh CLANG22_PREFIX LIBRECAULK_A
+FORWARD_LIST IMAGE_LOCAL_DECLARATION` with the released archive, regenerated
+`forward/symbols.txt`, and the tagged `build/image-local-backfills.txt`.
+The verifier checks the pinned bytes, then reads the archive members, symbol
+visibility and Mach-O relocations. Each of the 145 public and two private
+trampolines has a definition, a slot, a direct resolver branch relocation and
+a reference to its independently defined fallback. The shared resolver has
+branch relocations for system lookup and host-version detection.
+
+The list was reproduced from tag `20261201.1` with the pinned 10.9 SDK and
+MacPorts input and compared to `librecaulk.a` from the published package. The
+same archive bytes came out of the retained native stage. This measurement
+covers linked forwarding structure. Upstream offers, upstream acceptance and
+observed per-API behavior remain distinct evidence.
+[Exact forwarding source](https://github.com/Mavergreen/recaulk/blob/1ade7d41ea3705507fa7756f6df9d80d1fe1e4bb/build/forward-set.sh),
+[published package](https://github.com/Mavergreen/recaulk/releases/tag/20261201.1).
 
 Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
 
