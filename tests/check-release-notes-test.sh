@@ -203,4 +203,51 @@ EOF
 
 printf '## OpenSSH 9.9p2 for Mavericks (9.9p2-mavericks.1)\n\nWords.\n<!-- edited by a human -->\n\n### What changed\n\n- a change\n' \
   | no 9.9p2-mavericks.1 "a body carrying the mark is refused" 'edited by a human'
+
+# spec: scripts/policy/explain/notes-location.md -- standing product documentation goes in README.
+for heading in 'Installation' 'Install steps' 'Usage' 'Known limits' 'Known limitations'; do
+  printf '## Product 1.0.0\n\n### What changed\n- A packaging change.\n\n   ### %s ###\n\nStanding instructions.\n' "$heading" |
+    no 1.0.0 "standing documentation under $heading" 'README.md'
+done
+no 1.0.0 "a Setext heading for standing usage" 'README.md' <<'BODY'
+## Product 1.0.0
+
+### What changed
+- A packaging change.
+
+Usage
+-----
+Standing instructions.
+BODY
+ok 1.0.0 "release-specific changes and historical Markdown samples" <<'BODY'
+## Product 1.0.0
+
+### What changed
+- Installation now preserves preferences.
+- Usage in safe mode has improved.
+
+### Installation changes
+The installer now prompts before replacing a running service.
+
+````markdown
+### Installation
+This example demonstrates a Markdown heading.
+```
+### Usage
+Still inside the outer example.
+````
+
+~~~
+### Known limitations
+Historical text inside a tilde fence.
+~~~
+
+<!--
+### Installation
+Hidden Markdown example from an old migration.
+-->
+
+    ### Usage
+    An indented example.
+BODY
 echo "PASS: check-release-notes"
