@@ -1,6 +1,13 @@
 # target-default-triple-agrees
 
-State: planned; no executable enforcement is claimed.
+State: executable measurement for the pinned Clang C and C++ drivers. The
+family-wide migration remains planned.
+
+Run `sh scripts/policy/clang-effective-target.sh CLANG22_PREFIX` to compare the
+compilation target with config on and off. The checker reports the code-generation
+triple from the driver's `-###` plan and rejects a different architecture or
+deployment floor. The raw driver target can have different spelling while
+resolving to the same compilation target on Mavericks.
 
 Contract: The built-in compiler target triple agrees with the default cfg even when default config is disabled; revisit when a modern-Mac product becomes the main consumer.
 
