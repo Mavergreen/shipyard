@@ -4,6 +4,11 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-shell-portability.sh`. Tier: operation.
 
+The native guest source reader traces literal tracked shell scripts, rejects
+explicit system CLT stubs, and blocks an unqualified stock tool if its PATH
+identity cannot be established. Runtime tool resolution, external build
+commands and complete stock guest execution evidence remain open.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
