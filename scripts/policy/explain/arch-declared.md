@@ -1,8 +1,13 @@
 # arch-declared
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in final artifact conformance. The checker
+measures each packaged arm64 slice and matches its installed path to a
+reasoned declaration. It records the registered Sparkle updater and
+historical modern-smoke exceptions. Workflow and consumer eligibility
+have their own policy contracts.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+Implementation: `scripts/deviations.sh` and
+`scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 

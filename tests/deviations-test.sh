@@ -125,7 +125,7 @@ sh "$S" "$w" | grep -qx 'packager build/package.sh oracle; exit when stevedore i
 sh "$S" "$w" | grep -qx 'macos-runner ci.yml:build needs macOS; exit when Linux' || { echo "FAIL: macos-runner scopes <file>:<job>"; exit 1; }
 # spec: SKILL.md "Family conventions" check 37 -- arm64 names the install paths it covers; a bare
 #       form or a glob of nothing but wildcards would declare the whole pkg universal, so it is refused.
-for line in '- arm64: every path' '- arm64:*: every path' '- arm64:*/*: every path' '- arm64:**: every path' '- arm64:?: every path'; do
+for line in '- arm64: every path' '- arm64:*: every path' '- arm64:*/*: every path' '- arm64:**: every path' '- arm64:?: every path' '- arm64:[a-z]*/[a-z]*: every path' '- arm64:usr/local/one two: ambiguous selector'; do
   printf '## Conformance deviations\n%s\n' "$line" > "$w/INGREDIENTS.md"
   if sh "$S" "$w" >/dev/null 2>&1; then echo "FAIL: [$line] must be refused"; exit 1; fi
 done
