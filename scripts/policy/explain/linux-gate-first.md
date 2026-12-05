@@ -1,8 +1,15 @@
 # linux-gate-first
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the workflow tier and used by conventions check 38.
 
-Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
+`workflow/linux-gates.sh` reads frozen workflow source and resolves matrix
+runner labels with the same native reader used by the Mac runner checks.
+Each applicable Mac or Xcode job needs a successful Ubuntu or qualifying
+shared workflow job through prerequisites. The check also follows local
+reusable workflows, verifies their complete runner inventory and checks
+callable-only workflows through their callers. A local dependency chain
+that can bypass prerequisite failure cannot supply this guarantee.
+Existing grandfathered entries apply to their exact repository and job.
 
 ## Source context
 
