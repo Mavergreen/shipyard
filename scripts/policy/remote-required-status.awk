@@ -2,7 +2,8 @@
 # spec: tests/policy-remote-contract-test.sh -- compare exact source contexts with complete classic and active ruleset metadata.
 BEGIN {
  FS="\t"
- if(expected_file=="")needed["ingredients-settled"]=1
+ if(empty_revision!="")returning_absence=1
+ else if(expected_file=="")needed["ingredients-settled"]=1
  else {
   while((read_status=(getline expected < expected_file))>0) {
    if(expected=="" || expected~/[\001-\037\177]/ || needed[expected]++)bad=1
@@ -27,6 +28,12 @@ $2=="$/legacy/strict" && $1=="scalar" && $3=="boolean" {strict++}
 $2=="$/legacy/contexts" && $1=="list" {classic_contexts++}
 $2=="$/legacy/checks" && $1=="list" {classic_checks++}
 $2=="$/rules" && $1=="list" {rules++}
+$2=="$/producer_evidence" && $1=="map" {producer++}
+$2=="$/producer_evidence/scope" && $1=="scalar" && $3=="string" && $4=="selected-main-source" {source_scope++}
+$2=="$/producer_evidence/state" && $1=="scalar" && $3=="string" && $4=="source-current" {source_current++}
+$2=="$/producer_evidence/revision" && $1=="scalar" && $3=="string" && $4==empty_revision {source_matches++}
+$2=="$/producer_evidence/jobs" && $1=="list" {job_list++}
+$2~/^\$\/producer_evidence\/jobs\/[0-9]+$/ {job_count++}
 $2~/^\$\/legacy\/contexts\/[0-9]+$/ {effective[status_context($1,$3,$4)]=1}
 $2~/^\$\/legacy\/checks\/[0-9]+$/ {
  if($1!="map")bad=1
@@ -66,6 +73,13 @@ END {
   if(rule_type[rule]=="required_status_checks")effective[rule_context[key]]=1
  }
  if(bad)exit 2
+ if(returning_absence) {
+  if(producer!=1 || source_scope!=1 || source_current!=1 ||
+     source_matches!=1 || job_list!=1 || job_count) {print "unbound";exit}
+  for(key in rule_type)if(rule_type[key]=="required_status_checks") {print "present";exit}
+  for(context in effective) {print "present";exit}
+  print "absent";exit
+ }
  for(context in needed)if(!(context in effective))missing=1
  print missing?"absent":"present"
 }

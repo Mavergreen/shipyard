@@ -14,12 +14,20 @@ printf '%s\n' "$revision" | awk 'length($0)==40 && /^[0-9a-f]+$/ {ok=1} END{exit
 [ "$actual" = "$revision" ] || { echo 'policy-remote: source revision mismatch' >&2;exit 2; }
 w=$(mktemp -d "${TMPDIR:-/tmp}/remote-export.XXXXXX");trap 'rm -rf "$w"' EXIT
 sh "$SELF/snapshot.sh" --root "$root" --out "$w/source" || exit 2
-sh "$SELF/../required-checks.sh" "$root" > "$w/checks" || exit 2
+sh "$SELF/../required-checks.sh" --snapshot "$w/source" "$root" > "$w/checks" || exit 2
 sh "$SELF/workflow/model.sh" capabilities --root "$root" --snapshot "$w/source" --out "$w/capabilities" || exit 2
 # spec: scripts/policy/remote.sh -- Check names remain declarations; evaluator blocks until producer trust is established.
 printf 'declared-contexts\n' > "$w/check-declaration"
 cat "$w/checks" >> "$w/check-declaration"
 shasum -a 256 < "$w/check-declaration" > "$w/hash";read -r checks rest < "$w/hash"
+# spec: tests/policy-remote-contract-test.sh -- an empty context list alone does not prove absence of workflow source.
+if [ ! -s "$w/checks" ];then
+ GIT_NO_REPLACE_OBJECTS=1 sh "$SELF/git-read.sh" "$root" ls-tree -rz "$revision" -- .github/workflows > "$w/workflow-tree" || exit 2
+ if [ ! -s "$w/workflow-tree" ] &&
+    awk -F '\t' '$1=="subject" && $2~/^[.]github(\/workflows(\/|$)|$)/ {found=1} END{exit found}' "$w/source";then
+  checks=no-workflows-at-selected-revision
+ fi
+fi
 sh "$SELF/snapshot.sh" --root "$root" --out "$w/after" || exit 2
 cmp -s "$w/source" "$w/after" || { echo 'policy-remote: source changed during export' >&2;exit 2; }
 shasum -a 256 < "$w/source" > "$w/hash";read -r source rest < "$w/hash"
