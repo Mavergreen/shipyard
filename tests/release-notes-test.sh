@@ -640,6 +640,14 @@ for line in "1.26" "1.26.*"; do
     && { echo "FAIL golang ($line): must not pick the newer 1.27.0 line as baseline"; cat "$r/OUT.md"; exit 1; }
 done
 
+# spec: scripts/policy/explain/notes-bounded.md -- a populated sibling line cannot supply this release's baseline.
+if wrong_line=$(gen "$r" 1.26.7-mavericks.1 --product Go --line '1.27.*' 2>&1); then
+  echo "FAIL golang: a populated 1.27 line supplied the baseline for a 1.26 release"
+  exit 1
+fi
+printf '%s\n' "$wrong_line" | grep -Fq 'matches no target release tag 1.26.7-mavericks.1' ||
+  { echo "FAIL golang: the diagnostic must name the mismatched release tag: $wrong_line"; exit 1; }
+
 # spec: the original openssh bug -- a real ingredient bump (components/libressl/version) reported
 #       as "packaging changes only" because the caller was under a name ingredient-pins.sh did not
 #       look for, or its own crash was swallowed. Reproduce both against this script directly, not
