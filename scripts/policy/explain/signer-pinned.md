@@ -1,14 +1,22 @@
 # signer-pinned
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the default Ed25519 signing and verification tools.
 
-Existing or intended home: `MavericksSparkle.cmake`. Tier: operation.
+Before signing, `sign_and_appcast.sh` uses
+`scripts/fetch_ed25519_tools.sh DIR` to resolve the default tool pair without a
+private key. The resolver reads the single `ed25519.pin` version, checks the
+host's exact release asset against that release's `SHA256SUMS`, and stages
+physical `ed25519-sign` and `ed25519-verify` files in a new private directory.
+Linux selects its x86_64 tarball. The other branch reads the package's installed
+namespace through the shared portable reader. A missing or linked tool fails
+selection.
 
 `scripts/policy/installer-signer.sh` checks a captured package using macOS
 Installer trust and compares the leaf signer with the exact pinned identity.
 It reports the SHA-256 of the verified bytes. The adapter has fixture coverage
-and native unsigned-package rejection. Its signed upstream and consumer
-adoption evidence remain pending. [Apple package signature verification](https://developer.apple.com/documentation/Security/resolving-common-notarization-issues)
+and native unsigned-package rejection. Swift's separate installer verification
+still needs adoption of the shared leaf check and an observed trusted-package
+result. [Apple package signature verification](https://developer.apple.com/documentation/Security/resolving-common-notarization-issues)
 
 ## Source context
 
