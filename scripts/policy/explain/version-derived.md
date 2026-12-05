@@ -3,11 +3,13 @@
 State: planned migration; this entry does not claim portable enforcement.
 
 A newly scaffolded shared source port exports the version preflight's tag
-and mode to the shared publisher. The archive and release-note steps consume
-that same tag. The source port's deliberate release model still requires a
-main-branch dispatch and the normal shared version check before any publisher
-can run. Other workflow forms and downstream product consumers remain in
-migration.
+and mode to the shared publisher. The native release plan also checks that
+both the archive and release-note steps consume that one checked tag from
+the same producer output. It requires the reviewed source-archive helper
+for the selected product and the direct shared notes command. The source
+port's deliberate release model still requires a main-branch dispatch and
+the normal shared version check before any publisher can run. Other workflow
+forms and downstream product consumers remain in migration.
 
 The family conventions gate reads version utility invocations from native
 workflow shell steps. A literal repeat of the same product at the root and current commit within
