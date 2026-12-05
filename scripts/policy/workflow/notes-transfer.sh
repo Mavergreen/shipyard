@@ -93,7 +93,15 @@ verify_transfer() {
   ' "$w/publisher.tsv" || { echo 'the shared publisher must download the selected artifact from this run';return 1; }
   sh "$SELF/publisher-retry.sh" --contract release-assets-complete --workflow "$w/publisher.yml" --out "$w/publisher-proof" > "$w/output" 2> "$w/error" ||
     { code=$?;echo 'the shared publisher does not prove a required download and identical checked notes through every release attempt';return "$code"; }
-  awk -F '\t' '$1=="result" {print;count++} END{exit count!=3}' "$w/publisher-proof" > "$w/publisher-verdicts" ||
+  # spec: scripts/policy/workflow/publisher-retry-result.awk -- bind all proved scenarios and require the notes cases even when the publisher supports optional replay.
+  awk -F '\t' '
+    $1=="result" {
+      if($2!="release-assets-complete" || $3!="pass" || $4=="" || seen[$4]++)invalid=1
+      print
+    }
+    END{exit (invalid || seen["versioned-release-body"]!=1 ||
+      seen["download-refused"]!=1 || seen["asset-preparation-refused"]!=1)}
+  ' "$w/publisher-proof" > "$w/publisher-verdicts" ||
     { echo 'the shared publisher proof is incomplete';return 2; }
   proof_sha=$(hash_file "$w/publisher-verdicts") || return 2
   printf 'identity\tpublisher-verdicts-sha256\t%s\n' "$proof_sha" >> "$w/report"
