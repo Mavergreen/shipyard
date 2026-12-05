@@ -86,4 +86,15 @@ if ! awk -v repo="$repository" -v main="$revision" -v source="$source_sha" -v re
  -f "$SELF/remote-package.awk" -f "$SELF/settle-report.awk" "$w/review" "$w/desired" "$w/repository-settings.tsv" "$w/actions-settings.tsv" "$w/readback.tsv" > "$w/result";then
  report blocked "$(cat "$w/result")" 'collect the complete matching readback before considering settlement'
 fi
-report pass 'supplied repository settings branch retention pull retargeting guarded contexts and package disposition match the reviewed main' '-'
+if [ -s "$w/result" ];then
+ read -r app_locator < "$w/result" || exit 2
+ app_result=$(awk -v metadata_prefix='$/app_access/metadata' -v slug=mavergreen-pins-bot \
+   -v repository="$repository" -v locator="$app_locator" -f "$SELF/remote-app.awk" "$w/readback.tsv") || exit 2
+ [ "$app_result" = "$(printf 'pass\t-\t-')" ] ||
+  report blocked 'the observed Pins Bot installation does not satisfy this repository' 'collect matching readable Pins Bot installation metadata'
+ current_source ||
+  report blocked 'the main checkout changed while validating the grants' 'read the exact same source revision again'
+ report pass 'supplied repository settings branch retention pull retargeting guarded contexts and declared grants match the reviewed main' '-'
+else
+ report pass 'supplied repository settings branch retention pull retargeting guarded contexts and package disposition match the reviewed main' '-'
+fi

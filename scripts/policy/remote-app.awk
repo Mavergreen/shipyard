@@ -1,6 +1,10 @@
 # platform: host-agnostic
 # spec: tests/policy-remote-app-test.sh -- current installation facts establish scoped metadata access, never token minting or successful workflow execution.
 BEGIN {FS="\t";OFS="\t"}
+metadata_prefix!="" {
+ if($2!=metadata_prefix && index($2,metadata_prefix "/")!=1)next
+ $2="$" substr($2,length(metadata_prefix)+1)
+}
 $1=="map" {if($2=="$")root++;else if($2=="$/permissions")permissions++;else bad=1;next}
 $1=="list" {bad=1;next}
 $1=="scalar" {

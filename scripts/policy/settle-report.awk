@@ -99,7 +99,16 @@ END {
      seen_check[V[p "/context"]]++ || !(id(p "/app_id") || typed(p "/app_id","null","null")))
    bad("the reported classic check bindings are invalid")
  if(i!=check_count)bad("the classic check bindings are incomplete")
- if(pins_required)bad("a declared Pins Bot requirement lacks supplied installation evidence")
  if(vm_required && package_grant("$/package_access",repo,R["repository-id"],V["$/organization_id"],main,source)!="pass")
    bad("the declared VM package grant is unavailable or does not match the source")
+ if(pins_required) {
+  app="$/app_access"
+  if(K[app]!="map" || !typed(app "/execution_authority","string","none") ||
+     !typed(app "/source_revision","string",main) || !typed(app "/source_digest","string",source) ||
+     !typed(app "/metadata/repository_id","number",R["repository-id"]) ||
+     !typed(app "/metadata/organization_id","number",V["$/organization_id"]) ||
+     T[app "/locator"]!="string" || V[app "/locator"]=="")
+   bad("the declared Pins Bot grant is unavailable or does not match the source")
+  print V[app "/locator"]
+ }
 }

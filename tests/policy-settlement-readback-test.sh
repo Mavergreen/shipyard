@@ -19,6 +19,10 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: Mavergreen/mavericks-vm@v1
+      - uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.PINS_BOT_APP_ID }}
+          private-key: ${{ secrets.PINS_BOT_PRIVATE_KEY }}
   required:
     name: required (ci)
     needs: [vm]
@@ -76,6 +80,11 @@ cat > "$w/readback.json" <<JSON
  "classic_protection":{"strict":false,"enforce_admins":false,"allow_force_pushes":false,"allow_deletions":false,
    "required_pull_request_reviews":null,"restrictions":null,"contexts":["required (ci)"],
    "checks":[{"context":"required (ci)","app_id":15368}]},
+ "app_access":{"execution_authority":"none","source_revision":"$main","source_digest":"$source",
+   "locator":"app-installation-metadata:Mavergreen/widget/23",
+   "metadata":{"schema":"github-app-access-metadata/v1","repository_id":42,"organization_id":27,
+     "app_id":52,"installation_id":23,"app_slug":"mavergreen-pins-bot","repository_selection":"selected",
+     "selected_repository":true,"suspended":false,"permissions":{"contents":"write","metadata":"read"}}},
  "package_access":{"repository":"Mavergreen/widget","repository_id":42,"organization_id":27,
    "resource_name":"mavericks-vm-images","resource_id":38,"actor":"reviewer","actor_id":13,
    "source_revision":"$main","source_digest":"$source","execution_authority":"none","complete":true,
@@ -95,7 +104,8 @@ awk -F '\t' '
  $1=="result" && $2=="repo-settle-complete" && $3=="pass" && $4=="Mavergreen/widget" {r++}
  END{exit !(authority==1 && r==1)}
 ' "$w/report"
-for change in missing-branch retained-pull wrong-pull stale-workflow-policy wrong-context missing-protection package-unread package-read wrong-package-source write-authority;
+for change in missing-branch retained-pull wrong-pull stale-workflow-policy wrong-context missing-protection package-unread package-read wrong-package-source write-authority \
+ app-withheld app-unselected app-suspended app-wrong-repository app-wrong-organization app-wrong-source app-wrong-locator app-read-only app-write-authority;
 do
  case "$change" in
   missing-branch) sed 's/"bootstrap":"bootstrap"/"bootstrap":"missing"/' "$w/readback.json" > "$w/candidate";;
@@ -104,11 +114,21 @@ do
   stale-workflow-policy) sed 's/"default_workflow_permissions":"read"/"default_workflow_permissions":"write"/' "$w/readback.json" > "$w/candidate";;
   wrong-context) sed 's/required (ci)/required (other)/g' "$w/readback.json" > "$w/candidate";;
   missing-protection) sed 's/"strict":false, //' "$w/readback.json" | sed 's/"strict":false,//' > "$w/candidate";;
+  app-withheld) sed '/^ "app_access":/,/^ "package_access":/{ /^ "package_access":/!d; }' "$w/readback.json" > "$w/candidate";;
+  app-unselected) sed 's/"selected_repository":true/"selected_repository":false/' "$w/readback.json" > "$w/candidate";;
+  app-suspended) sed 's/"suspended":false/"suspended":true/' "$w/readback.json" > "$w/candidate";;
+  app-wrong-repository) sed '/"metadata":{"schema":/s/"repository_id":42/"repository_id":43/' "$w/readback.json" > "$w/candidate";;
+  app-wrong-organization) sed '/"metadata":{"schema":/s/"organization_id":27/"organization_id":28/' "$w/readback.json" > "$w/candidate";;
+  app-wrong-source) sed "/^ \"app_access\":/s/$source/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/" "$w/readback.json" > "$w/candidate";;
+  app-wrong-locator) sed 's|widget/23|widget/24|' "$w/readback.json" > "$w/candidate";;
+  app-read-only) sed 's/"contents":"write"/"contents":"read"/' "$w/readback.json" > "$w/candidate";;
+  app-write-authority) sed '/^ "app_access":/s/"execution_authority":"none"/"execution_authority":"apply"/' "$w/readback.json" > "$w/candidate";;
   package-unread) sed 's/"complete":true/"complete":false/;s/"observation_status":"observed"/"observation_status":"denied"/' "$w/readback.json" > "$w/candidate";;
   package-read) sed 's/"current_role":"write"/"current_role":"read"/' "$w/readback.json" > "$w/candidate";;
   write-authority) sed 's/"execution_authority":"none"/"execution_authority":"apply"/' "$w/readback.json" > "$w/candidate";;
   wrong-package-source) sed "s/$source/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/" "$w/readback.json" > "$w/candidate";;
  esac
+ if cmp -s "$w/candidate" "$w/readback.json";then echo "FAIL: $change did not alter its fixture";exit 1;fi
  rc=0;verify < "$w/candidate" > "$w/report" || rc=$?
  [ "$rc" = 2 ] || { echo "FAIL: $change unexpectedly settled";exit 1; }
  sh "$policy/format.sh" validate "$w/report"
