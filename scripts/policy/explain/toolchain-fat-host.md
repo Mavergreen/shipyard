@@ -1,13 +1,13 @@
 # toolchain-fat-host
 
-State: planned. The primary Clang driver has an opt-in package check. Full host
-tool inventory and build provenance remain open.
+State: the scoped check covers the primary Clang driver. Full host tool
+inventory and build provenance remain open.
 
 Contract: One toolchain product carries x86_64 host binaries built for 10.9 with SDK10.9 and arm64 host binaries built for11.0 with SDK11.3, the same target set, and a10.9.5 package floor.
 
 Intended home: `scripts/check-artifact-conformance.sh`.
 
-Run `sh scripts/policy/toolchain-fat-driver.sh MERGED.pkg X86_64_STAGE ARM64_STAGE`
+Run `sh scripts/policy/toolchain-fat-driver.sh --report MERGED.pkg X86_64_STAGE ARM64_STAGE`
 with the two trusted thin build prefixes. The check reads the packaged `clang`
 entry point, verifies that both actual `clang-22` executable slices preserve
 the thin input bytes and match the pinned deployment and SDK, and compares the
@@ -19,7 +19,9 @@ the thin builds. The check does not execute the targets or establish where the
 stages were built.
 
 Published Clang `22.1.8-mavericks.37` has two separate installer distributions.
-The native distribution admits only x86_64 at 10.9.5 and the cross distribution
+The typed check fails each split distribution independently before inspecting
+the supplied build stages. The native distribution admits only x86_64 at
+10.9.5 and the cross distribution
 admits only arm64 at 11.0. A local merge of their `bin/` trees preserves both
 host slices and their SDK stamps. The installed LLVM `Targets.def` lists X86
 alone in the native package and X86 plus AArch64 in the cross package. A merged

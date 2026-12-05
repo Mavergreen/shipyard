@@ -62,6 +62,17 @@ awk -F '\t' '
             slice["x86_64"]=="10.9 10.9" && slice["arm64"]=="11.0 11.3")}
 ' "$w/proof"
 
+# spec: scripts/policy/toolchain-fat-driver.sh -- register the release-facing typed report for completed checks.
+typed_check() {
+  status=0
+  sh "$scripts/policy/toolchain-fat-driver.sh" --report "$w/product.pkg" "$w/x86" "$w/arm" > "$w/typed" 2> "$w/error" || status=$?
+  [ "$status" = "$1" ] && sh "$scripts/policy/format.sh" validate "$w/typed" ||
+    { cat "$w/typed" "$w/error" >&2;exit 1; }
+  awk -F '\t' -v verdict="$2" '$1=="result" && $2=="toolchain-fat-host" && $3==verdict{ok=1} END{exit !ok}' "$w/typed"
+}
+typed_check 0 pass
+awk -F '\t' '$1=="identity" && $2~/^(x86_64|arm64)-slice-sha256$/ && length($3)==64{n++} END{exit n!=2}' "$w/typed"
+
 printf 'LLVM_TARGET(X86)\n' > "$w/x86/$target_file"
 check 1 'host build target declarations differ'
 cp "$w/arm/$target_file" "$w/x86/$target_file"
@@ -72,6 +83,8 @@ rm "$w/x86/$target_file"
 cp "$w/arm/$target_file" "$w/x86/$target_file"
 package x86_64
 check 1 'distribution must admit x86_64 and arm64 at 10.9.5'
+typed_check 1 fail
+grep -Fqx "$(printf 'identity\tdistribution-host-architectures\tx86_64')" "$w/typed"
 package x86_64,arm64 10.10
 check 1 'distribution must admit x86_64 and arm64 at 10.9.5'
 cp "$w/x86/$driver" "$prefix/$driver"
