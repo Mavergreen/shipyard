@@ -1,7 +1,7 @@
 # toolchain-sdk-both
 
-State: the installed and packaged clang22 manifest can be measured. A merged
-release with unconditional dependencies on both SDKs is still pending.
+State: implemented for package and installed-prefix SDK dependency checks.
+A merged Clang release with both SDKs remains pending.
 
 Run `sh scripts/policy/toolchain-sdk-dependencies.sh --package PKG` on the
 merged candidate, or use `--manifest FILE` on a staged manifest. The checker
@@ -16,6 +16,12 @@ installation. The current split clang22 manifest requires sdk10-9 and lacks
 sdk11-3. The physical Mavericks host also lacks the `sdk11-3` product at its
 current registered path. Compiler invocation and explicit target results are
 covered separately by `explicit-target-complete`.
+
+Add `--report` before the input mode to emit the `toolchain-sdk-both` verdict
+and measured input digests. A package report binds the installer bytes and its
+unique manifest. An installed-prefix report binds the compiler and SDK product
+manifests and the settings read from each installed SDK. Exit 1 records a
+measured violation. Exit 2 records an unreadable or unsupported input.
 
 Contract: A toolchain installation requires sdk10-9 and sdk11-3 on every host, so explicit supported targets resolve floor and SDK without extra consumer flags.
 
