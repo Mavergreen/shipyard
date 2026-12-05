@@ -131,7 +131,7 @@ key-scan-before-publish	runtime	declared	-	typed	scoped	key-scan-before-publish.
 large-package-components	artifact	declared	-	typed	scoped	large-package-components.md	planned	check	artifact	legacy-home=scripts/set_install_floor.sh	pending
 launchd-label	artifact	declared	rules/artifact.sh	typed	scoped	launchd-label.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
 launcher-discovery	operation	declared	-	typed	scoped	launcher-discovery.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
-launcher-only	checkout	authored-cmake-invocations	rules/launcher-only.sh	path	scoped	launcher-only.md	implemented	check	checkout	native-workflow-and-shell-command-discovery	tests/policy-launcher-only-test.sh
+launcher-only	checkout	authored-cmake-invocations	rules/product-commands.sh	path	scoped	launcher-only.md	implemented	check	checkout	native-workflow-and-shell-command-discovery	tests/policy-launcher-only-test.sh
 layout-retirement	artifact	declared	-	typed	scoped	layout-retirement.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 legacy-gate-coverage	checkout	declared	-	typed	scoped	legacy-gate-coverage.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 legacy-grandfather-burndown	checkout	declared	-	typed	scoped	legacy-grandfather-burndown.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
@@ -205,7 +205,7 @@ package-inputs-clean	operation	original-package-inputs	package-inputs.sh	typed	n
 package-install-floor	artifact	declared	-	typed	scoped	package-install-floor.md	planned	check	artifact	legacy-home=scripts/set_install_floor.sh	pending
 package-portable	operation	shared-package-writers	package-writer.sh	typed	none	package-portable.md	implemented	resolve-package-writer	component-product-or-system-replace-package	pinned-stevedore-and-one-source-bound-epoch	tests/set-install-floor-base-test.sh
 package-tree-parity	operation	shipyard-package-and-linux-prefix	staged-package-prefix.sh	typed	none	package-tree-parity.md	implemented	stage-shipyard-prefix	prefix-stage	shared-staging-and-normalized-file-and-directory-modes	tests/linux-shipyard-prefix-test.sh
-packager-shared	checkout	declared	-	typed	scoped	packager-shared.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+packager-shared	checkout	authored-packager-invocations	rules/product-commands.sh	path	scoped	packager-shared.md	implemented	check	checkout	native-command-source-and-exact-existing-exceptions	tests/policy-packager-shared-test.sh
 patches-applied-once	operation	prepared-patch-sets	rules/sources.sh	typed	none	patches-applied-once.md	implemented	prepare	operation	ordered-patch-digests-and-receipt	tests/policy-prepared-sources-test.sh
 payload-modes	operation	component-package-payload	normalize-payload-modes.sh	typed	none	payload-modes.md	implemented	normalize-payload-modes	package-write	complete-payload-traversal-and-post-normalization-mode-observation	tests/build_component_pkg.bats
 pin-bot-token-separated	operation	declared	-	typed	scoped	pin-bot-token-separated.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending

@@ -22,13 +22,14 @@ function run_shell(step,job, field) {
 }
 $1~/^(map|list|scalar)$/ {
  kind[$2]=$1;typ[$2]=$3;value[$2]=$4
- if($1=="scalar" && $3=="string" && $2~/^[$]\/jobs\/[^\/]+\/steps\/[0-9]+\/run$/)script[++n]=$2
+ if($1=="scalar" && $3=="string" && ($2~/^[$]\/jobs\/[^\/]+\/steps\/[0-9]+\/run$/ || (include_composite && $2~/^[$]\/runs\/steps\/[0-9]+\/run$/)))script[++n]=$2
 }
 END {
  for(i=1;i<=n;i++) {
   step=script[i];sub(/\/run$/,"",step)
   job=step;sub(/\/steps\/[0-9]+$/,"",job)
-  if(known_nonapple(job))continue
+  if(job=="$/runs" && value["$/runs/using"]!="composite")continue
+  if(!all_runners && known_nonapple(job))continue
   shell=run_shell(step,job)
   if(shell~/^(python|pwsh|powershell|cmd)([[:space:]]|$)/)continue
   if(shell=="" || shell~/^(bash|sh|dash|ksh|zsh)([[:space:]]|$)/)
