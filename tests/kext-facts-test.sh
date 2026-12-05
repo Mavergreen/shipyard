@@ -103,7 +103,8 @@ for scenario in exact dependency forged helper-copy;do
  sh "$scripts/set_install_floor.sh" --identifier dev.mavergreen.recaulk --title Recaulk --base-version 4.12.3 \
   --component "$w/recaulk-$scenario.pkg" --out "$w/dist-$scenario/recaulk-$version.pkg" >> "$w/build.log" 2>&1 ||
   fail "$(cat "$w/build.log")"
- sh "$scripts/artifact-facts.sh" "$w/dist-$scenario" "$version" "$w/repo" > "$w/package-facts"
+ # spec: scripts/product-names -- the synthetic package belongs to Recaulk even when Shipyard CI supplies its own repository.
+ GITHUB_REPOSITORY=Mavergreen/recaulk sh "$scripts/artifact-facts.sh" "$w/dist-$scenario" "$version" "$w/repo" > "$w/package-facts"
  rc=0
  sh "$scripts/check-artifact-conformance.sh" --identity-observations "$w/$scenario.report" \
   < "$w/package-facts" > "$w/out" 2> "$w/err" || rc=$?
