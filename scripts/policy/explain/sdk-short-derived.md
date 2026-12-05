@@ -1,8 +1,13 @@
 # sdk-short-derived
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in final artifact conformance. The package payload
+supplies the SDK directory. Conformance derives its name through
+`shipyard_sdk_short` and compares it to the manifest and receipt.
+Existing sdk109 and sdk113 packages retain their supported identities
+for SDK versions 10.9 and 11.3.
 
-Existing or intended home: `scripts/sdk-pins.sh`. Tier: artifact.
+Implementation: `scripts/sdk-pins.sh` and
+`scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 
