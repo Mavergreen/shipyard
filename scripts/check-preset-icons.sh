@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- needs curl, dpkg, dpkg-deb and python3; exits 77 without them
-#   usage: check-preset-icons.sh [--require-sources] CONF
+#   usage: check-preset-icons.sh [--require-sources [--tracked-source REPO]] CONF
 #          A Porthole preset names where its app icon comes from: ICON_URL, a vendor-hosted PNG that
 #          Porthole fetches on the user's Mac at install, and ICON_GLOB, the icon's path inside the
 #          vendor's package, which Porthole extracts from the app's container. Either can move. This
@@ -24,11 +24,16 @@
 #          icon there as icon.png.
 # spec: tests/check-preset-icons-test.sh; SKILL.md "Porthole presets' vendor icons"
 set -eu
-usage() { echo "usage: check-preset-icons.sh [--require-sources | --accept [--search-back N]] CONF" >&2; exit 2; }
-accept= back=0 require_sources=
+usage() { echo "usage: check-preset-icons.sh [--require-sources [--tracked-source REPO] | --accept [--search-back N]] CONF" >&2; exit 2; }
+accept= back=0 require_sources= tracked_source=
 case "${1:-}" in
   --accept) accept=1; shift;;
-  --require-sources) require_sources=1; shift;;
+  --require-sources)
+    require_sources=1; shift
+    if [ "${1:-}" = --tracked-source ]; then
+      [ $# -ge 2 ] && [ -d "$2" ] || usage
+      tracked_source=$2; shift 2
+    fi;;
 esac
 [ -z "$accept" ] || [ "${1:-}" != --search-back ] || { [ $# -ge 2 ] || usage; back=$2; shift 2; }
 [ $# -eq 1 ] || usage
@@ -49,7 +54,7 @@ fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/mavericks_fetch.sh"
 W=$(mktemp -d "${TMPDIR:-/tmp}/check-preset-icons.XXXXXX"); trap 'rm -rf "$W"' EXIT
-fail=0 fp= pkgicon= current_icon= accepted_icon=
+fail=0 fp= pkgicon= current_icon= accepted_icon= current_package_sha= accepted_package_sha=
 tool() { python3 "$HERE/icon-tool.py" "$@"; }
 shasum_of() { python3 -c 'import hashlib, sys; print("sha256:" + hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"; }
 was() {
@@ -207,6 +212,9 @@ if [ -n "$ICON_GLOB" ] && [ -n "$APT_REPO" ] && [ -n "$APT_KEY_URL" ]; then
     if [ -n "$found" ]; then
       echo "ICON_GLOB ok in $pkg $bestv: $found"
       deb_member "$W/pkg.deb" "$found" "$W/root"
+      if [ -n "$tracked_source" ] && [ -f "$W/root/$found" ] && [ ! -L "$W/root/$found" ]; then
+        current_package_sha=$(shasum_of "$W/root/$found")
+      fi
       # spec: tests/check-preset-icons-test.sh -- an icon accepted as unlike the package's ("none ...") is not re-flagged until its bytes change
       case "$ICON_URL_SOURCE" in none\ *) [ "${fp%% *}" != "${ICON_URL_FINGERPRINT%% *}" ] || fp_known=1 ;; esac
       if [ -n "$fp" ] && [ -z "${fp_known:-}" ] && pkgicon=$(tool fingerprint "$W/root/$found" 2>/dev/null) && \
@@ -247,11 +255,21 @@ case "$ICON_URL_SOURCE" in '' | none\ *) ;; *)
       elif [ "${got%% *}" != "dhash:$sdist" ]; then
         echo "ICON_URL_SOURCE: $spath in $spkg $sver is no longer distance $sdist from the accepted icon ($got)"; fail=1
       else
+        accepted_package_sha=${sfp%% *}
         echo "ICON_URL_SOURCE ok: $spath in $spkg $sver, distance $sdist"
       fi
     fi
   fi
 esac
+fi
+
+# spec: tests/check-preset-icons-test.sh -- the workflow keeps vendor bytes outside the preset repository regardless of the committed filename.
+if [ -n "$tracked_source" ]; then
+  current_sha= accepted_sha=
+  if [ -n "$current_icon" ]; then current_sha=$(shasum_of "$W/icon"); fi
+  if [ "$accepted_fingerprint" = yes ]; then accepted_sha=${ICON_URL_FINGERPRINT%% *}; fi
+  python3 "$HERE/policy/preset-tracked-icons.py" "$tracked_source" \
+    "$current_sha" "$accepted_sha" "$current_package_sha" "$accepted_package_sha" || fail=1
 fi
 
 # spec: tests/check-preset-icons-test.sh -- show the measured pair on quiet runs and label a capture as accepted only after verifying its contents.
