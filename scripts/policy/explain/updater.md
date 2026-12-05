@@ -1,8 +1,13 @@
 # updater
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in final artifact conformance. A packaged Sparkle
+updater must have the registered bundle path and identifier and exactly
+one matching job at its LaunchAgent path. Conformance checks the
+installed plist path and Label together. The shared builder supplies
+the updater identity and staging supplies its daily-check LaunchAgent.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+Implementation: `scripts/stage_updater.sh` and
+`scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 

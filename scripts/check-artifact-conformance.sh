@@ -503,6 +503,7 @@ EOF
     fi
     awk -v p="$pk" '$1 == "sparkle" && $2 == p { print $3, $4 }' "$facts" > "$tmp/sparkle-$pk"
     while read -r spath sfeed; do
+      identity_finding updater measured
       [ "$spath" = "$want_app" ] \
         || fail updater "$pk installs a Sparkle updater at $(dec "$spath"); $P's is $(dec "$want_app"), from scripts/product-names" "$pk"
       sid="$(awk -v p="$pk" -v b="$spath" '$1 == "bundle" && $2 == p && $3 == b { print $4; exit }' "$facts")"
@@ -512,8 +513,11 @@ EOF
         || fail feed "$pk's updater polls $sfeed; $P's feed is $want_feed" "$pk"
     done < "$tmp/sparkle-$pk"
     if [ -s "$tmp/sparkle-$pk" ]; then
-      awk -v p="$pk" -v l="$want_label" '$1 == "launchd" && $2 == p && $4 == l { f = 1 } END { exit !f }' "$facts" \
-        || fail updater "$pk ships $P's updater but no LaunchAgent labelled $want_label -- nothing would run its daily check" "$pk"
+      awk -v p="$pk" -v l="$want_label" -v path="Library/LaunchAgents/$want_label.plist" '
+        $1=="launchd" && $2==p && $3==path && $4==l {n++}
+        END{exit n!=1}
+      ' "$facts" ||
+        fail updater "$pk ships $P's updater but no unique LaunchAgent labelled $want_label at Library/LaunchAgents/$want_label.plist" "$pk"
       if ! grep -q "^appcast $P\.xml " "$facts";then
         if [ -n "$before_request" ] && awk -F '\t' -v path="$P.xml" '$1=="feed" && $2==path {found=1} END{exit !found}' "$tmp/deferred-feeds";then
           printf 'conformance: feed: before-sign deferred production of %s\n' "$P.xml"
@@ -531,9 +535,11 @@ EOF
     ma="$(awk -v p="$pk" '$1 == "manifest-appcast" && $2 == p { print $3; exit }' "$facts")"
     [ -z "$ma" ] || [ "$ma" = "$want_ma" ] \
       || fail feed "$pk's manifest names the feed '$ma'; it should name '$want_ma' (a product with no updater names none)" "$pk"
-    awk -v p="$pk" '$1 == "launchd" && $2 == p && index($4, "updatecheck") { print $4 }' "$facts" > "$tmp/uc-$pk"
-    while read -r ul; do
-      [ "$ul" = "$want_label" ] || fail updater "$pk installs the update-check job $ul; $P's is $want_label" "$pk"
+    awk -v p="$pk" '$1 == "launchd" && $2 == p && index($4, "updatecheck") { print $3, $4 }' "$facts" > "$tmp/uc-$pk"
+    while read -r job_path ul; do
+      identity_finding updater measured
+      [ "$ul" = "$want_label" ] && [ "$job_path" = "Library/LaunchAgents/$want_label.plist" ] ||
+        fail updater "$pk installs the update-check job $ul at $(dec "$job_path"); $P's is $want_label under Library/LaunchAgents" "$pk"
     done < "$tmp/uc-$pk"
   fi
   ml="$(awk -v p="$pk" '$1 == "manifest-line" && $2 == p { print $3; exit }' "$facts")"
