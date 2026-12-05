@@ -18,7 +18,7 @@ verdict() {
 printf '{}\n' > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
 run 1;verdict fail
 valid='{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}'
-for content in "$valid" '{"ext\u0065nds":["github>Mavergreen/\u0073hipyard","config:recommended"],"$schema":"https://docs.renovatebot.com/renovate-schema.json","customManagers":[],"packageRules":[{"automerge":false,"description":"separate scoped rule obligation"}]}';do
+for content in "$valid" '{"ext\u0065nds":["github>Mavergreen/\u0073hipyard","config:recommended"],"$schema":"https://docs.renovatebot.com/renovate-schema.json","customManagers":[],"packageRules":[{"matchDepNames":["acme/widget"],"automerge":false,"description":"separate scoped rule obligation"}]}';do
  printf '%s\n' "$content" > "$r/.github/renovate.json";git -C "$r" add .github/renovate.json
  run 0;verdict pass
 done

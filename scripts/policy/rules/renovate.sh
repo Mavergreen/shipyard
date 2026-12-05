@@ -3,7 +3,7 @@
 # spec: tests/policy-renovate-path-test.sh -- shared legacy config-location policy accounts for every tracked filename, with frozen declaration evidence and no candidate-code execution.
 set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-case "${1-}" in renovate-path|renovate-shared-preset|automerge-preset-no-repeat|automerge-policy);;*)exit 2;;esac
+case "${1-}" in renovate-path|renovate-shared-preset|automerge-preset-no-repeat|automerge-policy|automerge-exception);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=
 while [ $# -gt 0 ];do
@@ -52,8 +52,25 @@ check_automerge_policy() {
   result fail default.json 'the shared preset weakens or overrides the default green-check automerge policy' 'keep boolean automerge true and ignoreTests false with the canonical inherited preset and no nested overrides'
  fi
 }
+check_automerge_exception() {
+ path=.github/renovate.json
+ if ! tracked "$path";then
+  result not-applicable . 'no tracked canonical Renovate config' -
+ elif ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$path" "$w/config" || ! read_model;then
+  result blocked "$path" 'the Renovate config cannot be read as unchanged native JSON' 'restore the regular valid config'
+ elif ! exception=$(awk -f "$SELF/renovate-exception.awk" "$w/model");then
+  result fail "$path" 'a merge override has invalid scope, type or a blank explanation' 'use a scoped package rule and explain what can build successfully and still be wrong'
+ elif [ "$exception" = ignore-tests ] &&
+      awk -F '\t' '$1=="subject" && $2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ && $7=="tracked" {found=1} END{exit !found}' "$snapshot";then
+  result blocked "$path" 'ignoring test status requires evidence that the tracked workflows have no build to gate' 'retain test-gated automerge when a build is available'
+ else
+  result pass "$path" 'merge overrides carry the required scope and explanation, and any check bypass has no tracked workflow' -
+ fi
+}
 if [ "$id" = automerge-policy ];then
  check_automerge_policy
+elif [ "$id" = automerge-exception ];then
+ check_automerge_exception
 else
 awk -F '\t' -v id="$id" '
  BEGIN{split("renovate.json renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5 .github/renovate.json .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5",paths," ");for(i in paths)config[paths[i]]=1}
