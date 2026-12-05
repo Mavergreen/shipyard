@@ -104,7 +104,7 @@ done
 printf 'PASS: policy-$side\n'
 SCRIPT
  done
- # The excluded file must never run even though it is a normal repo test.
+ # spec: scripts/verify-policy-host.sh -- the selected modes exclude this repository fixture.
  printf '#!/bin/sh\ntouch "%s/unselected"\nexit 1\n' "$POLICY_PROFILE_SYNC" > "$r/tests/unselected.sh"
  MAVERICKS_TEST_JOBS=2 run 0 parallel
  [ ! -e "$POLICY_PROFILE_SYNC/unselected" ]

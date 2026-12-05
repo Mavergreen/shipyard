@@ -20,7 +20,7 @@ product=$("$reader" plist get "$w/manifest" product) || blocked 'the manifest la
 identifier=$("$reader" plist get "$w/manifest" identifier) || blocked 'the manifest lacks an identifier'
 expected=$(sh "$SELF/product-name.sh" identifier "$product") || blocked 'cannot read the registered toolchain identity'
 [ "$identifier" = "$expected" ] || blocked 'the toolchain manifest identifier does not match its registry entry'
-# The pinned reader emits canonical XML with one tab per nesting level.
+# spec: tests/policy-toolchain-sdk-dependencies-test.sh -- the pinned reader indents canonical XML with one tab per level.
 awk '
  $0=="\t<key>requires</key>" {next_line=1;next}
  next_line {reading=($0=="\t<array>");next_line=0;next}
