@@ -1,8 +1,14 @@
 # fetch-verified
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for checksum-verified upstream and family release downloads.
+Tier: operation.
 
-Existing or intended home: `scripts/shipyard-launcher.sh`. Tier: operation.
+The shared fetcher verifies every downloaded or cached archive against the
+declared SHA-256 before publishing or extracting its bytes. A family release
+fetch selects the checksum from one exact filename in the freshly retrieved
+`SHA256SUMS`. Package fetching and product installation share that parser.
+Missing, duplicate and malformed entries fail. Upstreams that provide only a
+signature require the separate signer-identity proof.
 
 ## Source context
 

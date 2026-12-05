@@ -130,11 +130,7 @@ ge() {
 mver() {
   _v="$("$STEVEDORE" plist get "$1" version 2>/dev/null)" && [ -n "$_v" ] || die "$2: $1 has no version"
 }
-listed() {
-  _ls="$(awk -v f="$2" '$2 == f || $2 == "*" f { print $1 }' "$1")"
-  case "$_ls" in *[!0-9a-f]*|'') return 1 ;; esac
-  [ "${#_ls}" -eq 64 ]
-}
+listed() { _ls="$(shipyard_checksum_entry "$1" "$2")"; }
 enclosures() {
   awk '{ s = s $0 " " }
     END { while (match(s, /<enclosure[^>]*>/)) {
