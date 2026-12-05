@@ -7,8 +7,9 @@ inputs and steps whose shell is Mavericks. It follows literal checkout-relative
 shell scripts when their working directory remains bound to the checkout and
 checks each dependency against the frozen authored snapshot. Missing, untracked
 or unbound dependencies in that scope block the proof. Hosted CI steps stay
-outside the guest measurement. Dynamic commands and external build tools still
-need native execution evidence.
+outside the guest measurement. A dynamic shell operand, inline shell command,
+or eval blocks the static result. External build tools and other dynamic
+execution still need native evidence.
 
 ## Source context
 
