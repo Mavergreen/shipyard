@@ -1,8 +1,22 @@
 # app-package-grants
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-bound supplied GitHub grant readbacks.
 
-Existing or intended home: `fleet:configure`. Tier: remote.
+Implementation: `scripts/policy/app-package-grants.sh`. Tier: remote.
+
+Use `--root ROOT --repo Mavergreen/REPO --revision SHA --observations JSON`.
+Shipyard derives the required grants from the exact committed workflows. A
+`shipyard-app-package-grants/v1` observation binds the repository and
+organization IDs, source revision and digest, collection time, and
+`execution_authority: none`. Include the Fleet browser package
+`package_access` preview for a VM consumer, and `app_metadata` with its
+`app_locator` for a Pins Bot consumer. The package reviewer uses the same
+typed comparison as settlement. The App reviewer uses the existing
+installation metadata contract, including repository selection and
+permissions. The aggregate names each outcome and preserves unavailable
+readbacks as blocked. Actual provider changes use their own authority and
+readback. A successful App token job at an earlier revision is separate
+evidence from the grant sampled here.
 
 ## Source context
 

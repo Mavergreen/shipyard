@@ -83,7 +83,7 @@ if ! current_source;then
 fi
 if ! awk -v repo="$repository" -v main="$revision" -v source="$source_sha" -v review="$w/review" -v desired="$w/desired" \
  -v settings="$w/repository-settings.tsv" -v actions="$w/actions-settings.tsv" \
- -f "$SELF/settle-report.awk" "$w/review" "$w/desired" "$w/repository-settings.tsv" "$w/actions-settings.tsv" "$w/readback.tsv" > "$w/result";then
+ -f "$SELF/remote-package.awk" -f "$SELF/settle-report.awk" "$w/review" "$w/desired" "$w/repository-settings.tsv" "$w/actions-settings.tsv" "$w/readback.tsv" > "$w/result";then
  report blocked "$(cat "$w/result")" 'collect the complete matching readback before considering settlement'
 fi
 report pass 'supplied repository settings branch retention pull retargeting guarded contexts and package disposition match the reviewed main' '-'
