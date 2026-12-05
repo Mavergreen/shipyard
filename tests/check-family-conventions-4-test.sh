@@ -241,7 +241,7 @@ printf '%s\n' '#!/bin/sh' '/usr/bin/arch "-x86_64" ./host-tool' > "$work/rosetta
 printf '%s\n' 'jobs:' '  build:' '    steps:' '      - run: |' "          $_arch -e KEY=value $_x64 ./host-tool" > "$work/rosetta-argv/.github/workflows/x.yml"
 printf '%s\n' 'execute_process(COMMAND softwareupdate "--install-rosetta")' > "$work/rosetta-argv/build/probe.cmake"
 printf '%s\n' 'echo "a -x86_64 operand"' 'arch -arm64 ./host-tool -x86_64' > "$work/rosetta-argv/build/other.sh"
-(cd "$work/rosetta-argv" && git add -A) >/dev/null 2>&1
+(cd "$work/rosetta-argv" && git add -A) >/dev/null 2>&1 || exit 1
 out="$(cd "$work/rosetta-argv" && sh "$S" 2>&1)" && { echo 'FAIL: literal Rosetta argv must fail'; exit 1; }
 for f in build/cross.sh .github/workflows/x.yml build/probe.cmake;do
   printf '%s\n' "$out" | grep -Fq "$f depends on Rosetta" || { echo "FAIL: check 25 missed $f: $out"; exit 1; }
