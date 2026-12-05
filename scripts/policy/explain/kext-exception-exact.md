@@ -1,8 +1,13 @@
 # kext-exception-exact
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through product staging and final conformance.
+The checker compares the generated exception set to the actual installed
+bundle identifiers in the package. It refuses duplicate, ambiguous,
+unknown, or dependency-only entries. The generated script obtains the
+version from the installed bundle.
 
-Existing or intended home: `scripts/kext_sig_exception.sh`. Tier: runtime.
+Implementation: `scripts/stage_product.sh`, `scripts/kext-facts.sh`, and
+`scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 

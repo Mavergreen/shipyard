@@ -125,6 +125,7 @@ status=0
 if [ -n "$identity_output" ];then : > "$tmp/identity-findings";fi
 identity_finding() {
   [ -n "$identity_output" ] || return 0
+  [ "$1" != kext-sig-exception ] || set -- kext-exception-exact "$2" "${3:-1}"
   case " $artifact_measurement_rules " in
     *" $1 "*)printf '%s\t%s\t%s\n' "$1" "$2" "${3:-1}" >> "$tmp/identity-findings" || exit 2;;
   esac
@@ -1073,17 +1074,35 @@ nmacho="$(grep -c '^macho ' "$facts" || :)"
 #       stage_product.sh --boot-kext or declared '- kext-sig-exception:<id>: <reason>'; the facility lists
 #       only kexts the pkg ships; and no script edits Apple's exclude list itself, which no deviation excuses.
 while read -r kind file path id how; do
-  [ "$kind" = kext ] && [ "$how" = boot ] || continue
+  [ "$kind" = kext ] || continue
+  identity_finding kext-exception-exact measured
+  [ "$how" = boot ] || continue
   case "$path" in Library/Extensions/*.kext) ;; *) continue ;; esac
   case "${path#Library/Extensions/}" in */*) continue ;; esac
   awk -v p="$file" -v i="$id" '$1 == "kext-exception" && $2 == p && $3 == i { f = 1 } END { exit !f }' "$facts" \
     || fail kext-sig-exception "$file installs $(dec "$path") ($id), which 10.9's kextd refuses unsigned unless its id is in OSKextSigExceptionList -- stage it with stage_product.sh --boot-kext $id, or declare '- kext-sig-exception:$id: <reason>' under INGREDIENTS.md's ## Conformance deviations" "$id"
 done < "$facts"
-while read -r kind file id; do
-  [ "$kind" = kext-exception ] || continue
-  awk -v p="$file" -v i="$id" '$1 == "kext" && $2 == p && $4 == i { f = 1 } END { exit !f }' "$facts" \
-    || fail kext-sig-exception "$file lists $id in OSKextSigExceptionList but installs no kext with that CFBundleIdentifier -- the list carries exactly the kexts a product ships" "$id"
-done < "$facts"
+awk '
+  $1=="kext" {count[$2,$4]++; kind[$2,$4]=$5}
+  $1=="kext-exception" {entries[$2,$3]++}
+  END{
+    for(key in entries) {
+      split(key, fields, SUBSEP)
+      print fields[1], fields[2], entries[key], count[key]+0, kind[key]
+    }
+  }
+' "$facts" > "$tmp/kext-exceptions-unsorted" || exit 2
+LC_ALL=C sort "$tmp/kext-exceptions-unsorted" > "$tmp/kext-exceptions" || exit 2
+while read -r file id entries matches kind;do
+  identity_finding kext-exception-exact measured
+  case "$matches:$kind" in
+    0:*) fail kext-sig-exception "$file lists $id in OSKextSigExceptionList but installs no kext with that CFBundleIdentifier -- the list carries exactly the kexts a product ships" "$id" ;;
+    1:library) fail kext-exception-exact "$file lists the dependency-only kext $id in OSKextSigExceptionList" "$id" ;;
+    1:boot) ;;
+    *) fail kext-exception-exact "$file lists $id in OSKextSigExceptionList but more than one installed kext has that CFBundleIdentifier" "$id" ;;
+  esac
+  [ "$entries" = 1 ] || fail kext-exception-exact "$file lists $id twice or more in OSKextSigExceptionList" "$id"
+done < "$tmp/kext-exceptions"
 while read -r kind file script; do
   [ "$kind" = excludelist-script ] || continue
   echo "conformance: kext-exclude-list: $file's $script edits AppleKextExcludeList other than through stage_product.sh --boot-kext -- every other key of Apple's file is left alone, so declare the kext's id with --boot-kext and drop the hand-written edit" >&2

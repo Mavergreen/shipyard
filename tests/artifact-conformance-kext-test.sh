@@ -27,6 +27,17 @@ $K boot
 $E"
 ok "a library kext loads only as a dependency" "$GOOD
 kext p.pkg Library/Extensions/KPI.kext dev.mavergreen.p.kpi library"
+no "a dependency-only kext does not belong on the signature list" "dependency-only kext" "$GOOD
+kext p.pkg Library/Extensions/KPI.kext dev.mavergreen.p.kpi library
+kext-exception p.pkg dev.mavergreen.p.kpi"
+no "a generated exception names one actual installed kext" "more than one installed kext" "$GOOD
+$K boot
+kext p.pkg Library/Filesystems/x/Cloned.kext dev.mavergreen.p.boot boot
+$E"
+no "repeated exception entries are an error" "lists dev.mavergreen.p.boot twice" "$GOOD
+$K boot
+$E
+$E"
 ok "a kext nested in another bundle is not judged by its place" "$GOOD
 kext p.pkg Library/Extensions/Boot.kext/Contents/PlugIns/Inner.kext dev.mavergreen.p.inner boot
 kext p.pkg Library/Extensions/Boot.kext dev.mavergreen.p.boot boot

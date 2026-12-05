@@ -66,4 +66,36 @@ mkdir -p "$w/dist" "$w/repo"
 facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1.0-mavericks.1 "$w/repo" 2>"$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
 printf '%s\n' "$facts" | grep '^kext' > "$w/kfacts" || :
 printf '%s\n' "$want" | cmp -s - "$w/kfacts" || fail "artifact-facts.sh carries kext-facts.sh's facts from a real pkg: $(cat "$w/kfacts")"
+# spec: scripts/policy/explain/kext-exception-exact.md -- measure the generated exception set from an actual package even when metadata marks a dependency-only kext.
+scripts="$here/../scripts"
+version=1.0-mavericks.1
+SOURCE_DATE_EPOCH=1700000000;export SOURCE_DATE_EPOCH
+cat > "$w/repo/INGREDIENTS.md" <<'INGREDIENTS'
+## Conformance deviations
+
+- no-standalone:recaulk: an installer fixture contains only kext metadata.
+- install-path:Library/Extensions/*: the fixture reads boot kext metadata from the installed path.
+INGREDIENTS
+for scenario in exact dependency;do
+ mkdir "$w/dist-$scenario"
+ set -- --boot-kext dev.mavergreen.p.boot --boot-kext dev.mavergreen.p.plain --boot-kext dev.mavergreen.p.both
+ [ "$scenario" = exact ] || set -- "$@" --boot-kext dev.mavergreen.p.kpi
+ sh "$scripts/stage_product.sh" --stage "$st" --product recaulk --name Recaulk --version "$version" --scripts-out "$w/scr" "$@"
+ sh "$scripts/build_component_pkg.sh" --root "$st" --identifier dev.mavergreen.recaulk --version "$version" \
+  --install-location / --scripts "$w/scr" --out "$w/recaulk-$scenario.pkg" > "$w/build.log" 2>&1 ||
+  fail "$(cat "$w/build.log")"
+ sh "$scripts/set_install_floor.sh" --identifier dev.mavergreen.recaulk --title Recaulk --base-version 4.12.3 \
+  --component "$w/recaulk-$scenario.pkg" --out "$w/dist-$scenario/recaulk-$version.pkg" >> "$w/build.log" 2>&1 ||
+  fail "$(cat "$w/build.log")"
+ sh "$scripts/artifact-facts.sh" "$w/dist-$scenario" "$version" "$w/repo" > "$w/package-facts"
+ rc=0
+ sh "$scripts/check-artifact-conformance.sh" --identity-observations "$w/$scenario.report" \
+  < "$w/package-facts" > "$w/out" 2> "$w/err" || rc=$?
+ expected=0; verdict=pass
+ if [ "$scenario" = dependency ];then expected=1;verdict=fail;fi
+ [ "$rc" = "$expected" ] || fail "$scenario package returned $rc: $(cat "$w/out" "$w/err")"
+ awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="kext-exception-exact" && $3==verdict {found++} END{exit found!=1}' "$w/$scenario.report" ||
+  fail "$scenario package has no typed $verdict: $(cat "$w/$scenario.report")"
+done
+
 echo "kext-facts OK"
