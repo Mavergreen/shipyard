@@ -1,6 +1,6 @@
 # shared-fix-ownership
 
-State: the pinned MacPorts ingredient can be checked locally before compilation.
+State: implemented for the pinned MacPorts ingredient before compilation.
 The broader ownership decision remains a review of the proposed change.
 
 Run `sh scripts/verify-fetched-source.sh unmodified-macports-ingredient --root
@@ -13,7 +13,8 @@ A family backfill outside the prepared ingredient is outside the comparison.
 Choosing which upstream or family repository should own a new fix, offering
 it upstream and recording genuinely local debt remain reviewed decisions.
 
-Existing or intended home: `scripts/policy/decisions.sh`. Tier: decision.
+Local verifier: `scripts/verify-fetched-source.sh`. Tier: decision. The source
+contexts also retain the broader ownership review.
 
 ## Source context
 
@@ -35,7 +36,10 @@ Binding: Route fixes to their shared/upstream home, not sideways; scope local de
 
 ### where-family-authored-10-9-back-fills-live-headers-polyfill-symbols:2 (536–539)
 
-Binding: Finding:  shared-fix-ownership: MacPorts pinned unmodified ingredient, family-authored missing symbol/header alongside it, not inside it.
+Binding: The explicit pre-build verifier proves the official upstream pin,
+verified archive and exact consumed tree. Report location is
+`components/macports-legacy-support/version`. Choosing where new family
+code belongs remains reviewed.
 
 > When a build needs a 10.9-missing symbol or header that neither the 10.9 SDK **nor**
 > `macports-legacy-support` provides, someone has to hand-author the back-fill. MacPorts is an unmodified,
