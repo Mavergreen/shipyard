@@ -1,10 +1,14 @@
 # consumer-no-prefix-override
 
-State: planned; no executable enforcement is claimed.
+State: implemented as a checkout check in `scripts/policy/rules/consumer-discovery.sh`.
 
-Contract: Ordinary consumers use find_package with the installed shipyard action and do not supply CMAKE_PREFIX_PATH, vendor shipyard or hand-run install. A deliberate shipyard development prefix override remains allowed.
-
-Intended home: `scripts/policy/workflow/model.sh`.
+For an authored CMake consumer of Shipyard, the native readers check CMake
+commands, configure flags, presets, and declared workflow environments for
+prefix assignments, including explicitly empty settings. A direct inclusion of shared modules requires a package
+discovery call. An authored CMake install into the canonical Shipyard prefix
+requires migration to the shared release action. The developer's local
+launcher environment remains available, and Shipyard's own source can stage
+its development prefix.
 
 ## Source context
 
