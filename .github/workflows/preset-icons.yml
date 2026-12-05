@@ -38,9 +38,11 @@ jobs:
         run: |
           set -eu
           sh .shipyard/scripts/check-preset-icon-source.sh . "$PRESET_ICON_CONF"
-          sh .shipyard/scripts/check-preset-icons.sh --require-sources --tracked-source . "$PRESET_ICON_CONF"
+          mkdir -p "$ICON_OUT_DIR"
+          sh .shipyard/scripts/check-preset-icons.sh --require-sources --tracked-source . \
+            --report "$ICON_OUT_DIR/evidence.tsv" "$PRESET_ICON_CONF"
 
-      # spec: scripts/check-preset-icons.sh -- the icon this run fetched, kept beside its warnings
+      # spec: scripts/check-preset-icons.sh -- keep this run's measured icon and source-bound evidence together.
       - uses: actions/upload-artifact@v7
         if: always()
         with:

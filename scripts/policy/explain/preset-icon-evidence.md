@@ -11,7 +11,11 @@ fixture covers altered, omitted, extra, and duplicate declarations, plus
 valid package-time version metadata.
 
 The recurring check verifies recorded provider and capture contents when
-they are declared and keeps its fetched output for review. The November 30, 2026,
+they are declared and keeps its fetched output for review. The shared workflow's
+`--report` invocation writes `evidence.tsv` next to the fetched PNG. The report
+identifies the exact committed preset and its digest, binds the uploaded PNG
+to measured bytes, and records which accepted provider and capture checks were
+verified, unavailable or mismatched. The November 30, 2026,
 runs for 1Password and Signal completed the icon checks and published
 `preset-icon` artifacts. Their selected preset files matched the corresponding
 release commits byte for byte. Automated release binding of these workflow

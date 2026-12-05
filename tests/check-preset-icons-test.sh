@@ -142,6 +142,53 @@ fi
 grep -Fqx "| (no verified archived copy) | ![now](file://$W/good.png) |" "$W/wrong-capture-summary.md" ||
   { echo 'FAIL the summary presented an unverified capture as accepted'; exit 1; }
 
+# spec: .github/workflows/preset-icons.yml -- bind the upload to a committed preset and the measured icon bytes.
+mkdir "$W/report-root" "$W/report" "$W/stale-report" "$W/dirty-report" "$W/unavailable-report"
+git -C "$W/report-root" init -q
+save_report_conf() {
+  cp "$W/demo.conf" "$W/report-root/demo.conf"
+  git -C "$W/report-root" add demo.conf
+  git -C "$W/report-root" -c user.name=t -c user.email=t@t commit -qm 'select preset icon evidence'
+}
+report_run() {
+  (cd "$W/report-root" && ICON_OUT_DIR="$W/$1" sh "$S" --require-sources --tracked-source . --report "$W/$1/evidence.tsv" demo.conf) 2>&1
+}
+conf "file://$W/good.png" "$deep" "ICON_URL_FINGERPRINT='$FP'
+ICON_URL_SOURCE='$src2'
+ICON_URL_ARCHIVE=file://$W/archived.png"
+save_report_conf
+out=$(report_run report) || { echo "FAIL measured icon report: $out"; exit 1; }
+report="$W/report/evidence.tsv"
+sh "$here/../scripts/policy/format.sh" validate "$report"
+head_oid=$(git -C "$W/report-root" rev-parse HEAD)
+conf_hash=$(shasum -a 256 < "$W/report-root/demo.conf" | awk '{print $1}')
+icon_hash=$(shasum -a 256 < "$W/report/icon.png" | awk '{print $1}')
+awk -F '\t' -v commit="$head_oid" -v config="$conf_hash" -v icon="$icon_hash" '
+  $1=="identity" {value[$2]=$3}
+  END{exit !(value["source-commit"]==commit && value["preset-sha256"]==config && value["current-icon-sha256"]==icon &&
+       value["accepted-source"]=="verified" && value["accepted-archive"]=="verified" && value["status"]=="0")}
+' "$report" || { echo 'FAIL icon report lost native source, package or capture proof'; cat "$report"; exit 1; }
+cmp -s "$W/report/icon.png" "$W/good.png" || { echo 'FAIL report does not carry the downloaded icon'; exit 1; }
+cp "$report" "$W/original-report"
+rc=0; report_run report >/dev/null || rc=$?
+[ "$rc" = 2 ] && cmp -s "$report" "$W/original-report" || { echo 'FAIL icon report can be overwritten'; exit 1; }
+printf '\n# modified working copy\n' >> "$W/report-root/demo.conf"
+rc=0; report_run dirty-report >/dev/null || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$W/dirty-report/evidence.tsv" ] && [ ! -e "$W/dirty-report/icon.png" ] ||
+  { echo 'FAIL dirty preset source was reported as committed'; exit 1; }
+conf "file://$W/good.png" "$deep" "ICON_URL_FINGERPRINT='$FP'
+ICON_URL_ARCHIVE=file://$W/other.png"
+save_report_conf
+rc=0; report_run stale-report >/dev/null || rc=$?
+[ "$rc" = 1 ] && awk -F '\t' '$1=="identity" && $2=="accepted-archive" && $3=="mismatch"{seen=1} END{exit !seen}' "$W/stale-report/evidence.tsv" ||
+  { echo 'FAIL the report did not preserve the stale capture failure'; exit 1; }
+conf "file://$W/good.png" "$deep" "ICON_URL_FINGERPRINT='$FP'
+ICON_URL_ARCHIVE=file://$W/page.png"
+save_report_conf
+out=$(report_run unavailable-report) || { echo "FAIL capture outage changed the check verdict: $out"; exit 1; }
+awk -F '\t' '$1=="identity" && $2=="accepted-archive" && $3=="unavailable"{seen=1} END{exit !seen}' "$W/unavailable-report/evidence.tsv" ||
+  { echo 'FAIL capture outage did not remain unverified'; exit 1; }
+
 # spec: scripts/policy/preset-tracked-icons.py -- filename spelling and dirty files cannot hide bytes in the selected tracked source.
 mkdir "$W/tracked-preset"
 git -C "$W/tracked-preset" init -q
