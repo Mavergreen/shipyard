@@ -448,8 +448,7 @@ run. This is the single cheapest speedup available to this family.
   - The build mode's values are renamed: `native` is now `mavericks`, and `cross` is now `modern`
     (`mavericks_build_mode`, `MAVERICKS_MODE`, `mavericks_mode.sh`). A comparison against an old value
     fails nothing by itself; it is simply false everywhere, so compare against the new values.
-  - The presets `mavericks-native` and `mavericks-cross` are now `mavericks-x86_64` and, for an arm64
-    build, `macos-arm64`.
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:20 -->
 
   Conventions check 41 refuses each of these by name.
 - **A script-driven repo (no CMake presets) reads `$MAVERICKS_BUILD_ROOT` from the
@@ -462,18 +461,13 @@ run. This is the single cheapest speedup available to this family.
      {"name": "x86_64-local", "inherits": "x86_64",
       "environment": {"MAVERICKS_BUILD_ROOT": "/private/tmp/build/$env{USER}"}}]}
   ```
-  Preset names must be unique across both files, so a local preset takes a new
-  name rather than shadowing the shared one.
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:25 -->
 - **Do not "fix" this with a symlink** at `${sourceDir}/build-x86_64`. It works
   — CMake writes through it and the objects land locally — but a `.gitignore`
   entry written as `build-x86_64/` (with the trailing slash) matches a
   DIRECTORY and NOT a symlink, so the link shows up as untracked and pollutes
   `git status` for everyone. Verified, not assumed.
-- **`scripts/assert-tree-clean.sh` is what actually enforces this**, not the presets
-  themselves. It asks only what the source tree looks like before and after a build —
-  never how the build was run — so it holds for CMake, make, a shell script, or a
-  build system nobody has invented yet. A check that named specific build mechanisms
-  would exempt every new one by default; this one cannot be outgrown that way.
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:27 -->
 
 ## Build equivalence: a 10.9 build ≡ a build elsewhere (core invariant)
 
