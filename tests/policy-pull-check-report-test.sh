@@ -4,6 +4,11 @@
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 policy=$here/scripts/policy
+# spec: scripts/policy/registry.tsv -- the public list names the supplied-report scope.
+sh "$here/scripts/policy-check.sh" --list | awk -F '\t' '
+ $1=="branch-checks-real" && $2=="implemented" && $3=="matched-main-context-app-and-current-pr-job-outcome" {found++}
+ END{exit found!=1}
+'
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-pull-check.XXXXXX");trap 'rm -rf "$w"' EXIT
 cat > "$w/report.json" <<'JSON'
 {
