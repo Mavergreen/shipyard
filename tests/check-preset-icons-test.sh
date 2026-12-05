@@ -142,6 +142,32 @@ fi
 grep -Fqx "| (no verified archived copy) | ![now](file://$W/good.png) |" "$W/wrong-capture-summary.md" ||
   { echo 'FAIL the summary presented an unverified capture as accepted'; exit 1; }
 
+# spec: scripts/policy/preset-tracked-icons.py -- filename spelling and dirty files cannot hide bytes in the selected tracked source.
+mkdir "$W/tracked-preset"
+git -C "$W/tracked-preset" init -q
+cp "$W/f/blue-180.png" "$W/tracked-preset/authored.png"
+git -C "$W/tracked-preset" add authored.png
+git -C "$W/tracked-preset" -c user.name=t -c user.email=t@t commit -qm 'author separate artwork'
+cp "$W/good.png" "$W/tracked-preset/third-party artwork"
+conf "file://$W/good.png" "$deep"
+tracked() { sh "$S" --require-sources --tracked-source "$W/tracked-preset" "$W/demo.conf" 2>&1; }
+out=$(tracked) || { echo "FAIL independently authored artwork and untracked image: $out"; exit 1; }
+git -C "$W/tracked-preset" add 'third-party artwork'
+git -C "$W/tracked-preset" -c user.name=t -c user.email=t@t commit -qm 'commit the vendor PNG with no extension'
+cp "$W/f/blue-180.png" "$W/tracked-preset/third-party artwork"
+if out=$(tracked); then echo 'FAIL the workflow accepts copied vendor PNG bytes in HEAD'; exit 1; fi
+says 'the immutable blob is measured rather than its worktree contents' 'tracked file .*third-party artwork.* contains vendor PNG bytes'
+conf "file://$W/f/dark-64.png" "$deep" "ICON_URL_FINGERPRINT='$FP'"
+if out=$(tracked); then echo 'FAIL the workflow accepts old vendor PNG bytes in HEAD'; exit 1; fi
+says 'the accepted fingerprint also identifies exact vendor PNG bytes' 'tracked file .*third-party artwork.* contains vendor PNG bytes'
+cp "$W/f/dark-64.png" "$W/tracked-preset/package picture"
+git -C "$W/tracked-preset" rm -f 'third-party artwork' >/dev/null
+git -C "$W/tracked-preset" add 'package picture'
+git -C "$W/tracked-preset" -c user.name=t -c user.email=t@t commit -qm 'copy vendor package artwork instead'
+conf "file://$W/good.png" "$deep"
+if out=$(tracked); then echo 'FAIL the workflow accepts a copied icon from the vendor package'; exit 1; fi
+says 'the configured vendor package icon also identifies exact vendor bytes' 'tracked file .*package picture.* contains vendor PNG bytes'
+
 python3 - "$W" > "$W/port" <<'PY' &
 import http.server, os, sys
 d = sys.argv[1]
