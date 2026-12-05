@@ -6,6 +6,7 @@ OUT=;list=no
 case "$#:${3:-}" in
  2:) ;;
  3:--list-verified)list=yes;;
+ 3:--check-declarations)list=declarations;;
  4:--out)OUT=$4;;
  *)exit 2;;
 esac
@@ -37,6 +38,19 @@ awk 'NF {component=$NF; sub(/ [^ ]+$/, ""); print $0 "\t" component}' "$w/vendor
 tab="$(printf '\t')"
 while IFS="$tab" read -r path component; do
   [ -n "$path" ] || continue
+  if [ "$list" = declarations ];then
+    encoded=$(printf '%s' "$path" | sh "$SELF/format.sh" encode) || exit 2
+    rc=0
+    proof=$(sh "$SELF/ownership.sh" --declaration "$ROOT" "$SNAPSHOT" "$path" "$component") || rc=$?
+    case "$rc" in
+      0)verdict=pass;;
+      1)verdict=fail;;
+      2)verdict=blocked;proof='tracked directory or component pin changed or could not be read';;
+      *)exit 2;;
+    esac
+    printf '%s\t%s\t%s\n' "$encoded" "$verdict" "$proof" || exit 2
+    continue
+  fi
   sh "$SELF/ownership.sh" "$ROOT" "$SNAPSHOT" "$path" "$component" > "$w/tree-hash" || exit 2
   printf '%s/' "$path" | sh "$SELF/format.sh" encode >> "$w/verified" || exit 2
   printf '\n' >> "$w/verified"
@@ -54,5 +68,5 @@ if [ -n "$OUT" ]; then
   sh "$SELF/format.sh" validate "$w/scoped" || exit 2
   cp "$w/scoped" "$OUT" || exit 2
 fi
-[ "$list" = no ] || cat "$w/vendors"
+[ "$list" != yes ] || cat "$w/vendors"
 finished=1
