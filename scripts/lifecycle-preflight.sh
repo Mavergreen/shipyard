@@ -112,6 +112,17 @@ if [ "$operation" = release ];then
   esac
  fi
 fi
+# spec: tests/policy-notes-readme-test.sh -- review an existing legacy notes README for this release only.
+if [ "$operation" = release ];then
+ notes_readme=release-notes/README.md;notes_readme_status=0
+ sh "$P/rules/release-notes-readme.sh" "$root" "$w/source" || notes_readme_status=$?
+ case "$notes_readme_status" in
+  0)result notes-readme-next-release pass "$notes_readme" 'the selected release carries the generated one-line guide pointer' '-';;
+  1)result notes-readme-next-release fail "$notes_readme" 'the selected release still carries legacy notes instructions' 'generate the guide pointer with release-notes.sh --readme-pointer and commit it for this release';;
+  3)result notes-readme-next-release not-applicable "$notes_readme" 'this repository has no legacy notes README to migrate' '-';;
+  *)result notes-readme-next-release blocked "$notes_readme" 'the tracked notes README is unavailable as regular source' 'restore the exact tracked notes README for this release review';;
+ esac
+fi
 # spec: tests/lifecycle-preflight-test.sh -- a proposal updating main's workflow files needs an inactive observed queue.
 protect_workflows=no
 if [ "$operation" = push ] && [ "$ref" = refs/heads/main ]; then
