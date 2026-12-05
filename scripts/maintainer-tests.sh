@@ -12,13 +12,7 @@ case "${1-}" in --list)mode=list;shift;;--require-passed)mode=strict;shift;;esac
 [ $# -eq 1 ] && [ -n "$1" ] || { echo "usage: maintainer-tests.sh [--list | --require-passed] BOX" >&2; exit 2; }
 box=$1
 cd "$root"
-list=$(LC_ALL=C awk -v box="$box" '
-  /^[[:space:]]*#/ || NF==0 {next}
-  NF!=2 || $1!~/^[A-Za-z0-9_.-]+$/ ||
-   $2!~/^tests\/[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*[.](sh|bats)$/ || seen[$1,$2]++ {bad=1;next}
-  $1==box {print $2}
-  END {exit bad?2:0}
-' tests/maintainer-tests) || { echo 'maintainer-tests: malformed or duplicate test list entries' >&2;exit 2; }
+list=$(LC_ALL=C awk -v box="$box" -f scripts/lib/maintainer-test-catalog.awk tests/maintainer-tests) || { echo 'maintainer-tests: malformed or duplicate test list entries' >&2;exit 2; }
 [ -n "$list" ] || { echo "maintainer-tests: tests/maintainer-tests has no lines for '$box'" >&2; exit 2; }
 for t in $list;do
   parent=$(CDPATH='' cd "$(dirname "$t")" && pwd -P) || exit 2
