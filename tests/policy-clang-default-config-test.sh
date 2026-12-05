@@ -39,4 +39,4 @@ if [ "$rc" -ne 1 ] || ! grep -qF -- '--no-default-config must omit the Recaulk i
 fi
 cl=$(sh "$here/scripts/fetch_clang22.sh" "$here/components/clang22")
 sh "$checker" "$cl"
-printf 'PASS: clang-default-config\n'
+printf 'PASS: policy-clang-default-config\n'

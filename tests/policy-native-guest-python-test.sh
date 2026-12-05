@@ -57,4 +57,4 @@ cp "$w/clean" "$fixture"
 sed 's/python -V/exec python3 -V/' "$w/clean" > "$fixture"
 run fail
 grep -qF 'python3' "$w/records"
-printf 'PASS: native-guest-python\n'
+printf 'PASS: policy-native-guest-python\n'
