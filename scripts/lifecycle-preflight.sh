@@ -59,6 +59,19 @@ case "$operation" in
    *)result history-fast-forward blocked "$revision" 'original commit ancestry cannot be measured' 'restore complete original offline commit objects';;
   esac;;
 esac
+# spec: scripts/policy/explain/publish-predicted.md -- the canonical counter source reports its local direct publication decision.
+if [ "$operation:$ref" = push:refs/heads/main ] &&
+   [ "$(printf '%s' "$repository" | tr '[:upper:]' '[:lower:]')" = mavergreen/shipyard ];then
+ prediction=blocked
+ if [ "$ancestry" = 0 ];then
+  prediction=$(sh "$P/workflow/counter-shipping.sh" "$root" "$w/source" "$revision") || prediction=blocked
+ fi
+ case "$prediction" in
+  yes|no)result publish-predicted pass .github/workflows/release.yml "the bound main push counter shipping decision is $prediction at the observed local tags" '-';;
+  inapplicable)result publish-predicted pass .github/workflows/release.yml 'the direct release workflow excludes this main push' '-';;
+  *)result publish-predicted blocked .github/workflows/release.yml 'the counter shipping decision lacks a verified source route or local predecessor' 'inspect the tracked version and publish steps and restore the complete local release tags';;
+ esac
+fi
 # spec: scripts/check-readme-reviewed.sh -- only complete release history selects the existing first-release marker gate; Git tags do not.
 if [ "$operation" = release ];then
  release_coverage=$(awk -F '\t' '$1=="coverage" && $2=="releases" {print $3}' "$w/data")
