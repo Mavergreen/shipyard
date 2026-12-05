@@ -18,6 +18,7 @@ sh "$SELF/format.sh" validate "$snapshot" || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-derived-upstream.XXXXXX");trap 'rm -rf "$w"' EXIT
 . "$SELF/freeze-source-set.sh"
 . "$SELF/root-preserving-locator.sh"
+. "$SELF/derived-writer-proof.sh"
 tab=$(printf '\t')
 : > "$w/results"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
@@ -29,28 +30,22 @@ tracked() {
 }
 project_argv() {
  awk -v check=workflow-argv -f "$SELF/../host-tools.awk" "$1" > "$w/argv" &&
- awk -v mode="$2" -v hook="$hook" -f "$SELF/workflow/derived-upstream-argv.awk" "$w/argv" > "$w/sites"
+ awk -v mode=run -v hook="$hook" -f "$SELF/workflow/derived-upstream-argv.awk" "$w/argv" > "$w/sites"
 }
 inspect_hook() {
  sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$hook" "$w/hook" || return 2
- sh -n "$w/hook" >/dev/null 2>&1 && project_argv "$w/hook" hook || return 2
- if [ ! -s "$w/sites" ];then
-  result fail "$hook" 'the tracked derivation does not write UPSTREAM_VERSION' 'write the derived pin at the checkout root'
-  return 1
+ if tracked "${hook%/*}/msc.sh";then
+  sh "$SELF/freeze-input.sh" "$root" "$snapshot" "${hook%/*}/msc.sh" "$w/locator" || rm -f "$w/locator"
  fi
- if ! awk -F '\t' '$1=="writer" && NF==3 {found++;next} {unknown=1} END{exit unknown || found!=1}' "$w/sites" ||
-    ! IFS="$tab" read -r role writer root_var < "$w/sites" ||
-    ! awk -v writer="$writer" -v root_var="$root_var" -f "$SELF/derived-root-writer.awk" "$w/hook" > "$w/writer-evidence";then
-  result blocked "$hook" 'the UPSTREAM_VERSION write could not be bound to the hook checkout root' 'derive the output path from the tracked hook location before writing'
-  return 1
- fi
- if [ -s "$w/writer-evidence" ];then
-  if ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" "${hook%/*}/msc.sh" "$w/locator" ||
-     ! shipyard_root_preserving_locator "$w/locator";then
-   result blocked "$hook" 'the sourced locator does not establish a preserved checkout root' 'use a verified shared locator before deriving the root pin'
-   return 1
-  fi
- fi
+ status=0;proof=$(shipyard_derived_writer_proof "$w/hook" "$w/locator" "$w/writer") || status=$?
+ case "$status:$proof" in
+  0:)return 0;;
+  1:missing)result fail "$hook" 'the tracked derivation does not write UPSTREAM_VERSION' 'write the derived pin at the checkout root';;
+  1:unbound)result blocked "$hook" 'the UPSTREAM_VERSION write could not be bound to the hook checkout root' 'derive the output path from the tracked hook location before writing';;
+  1:locator)result blocked "$hook" 'the sourced locator does not establish a preserved checkout root' 'use a verified shared locator before deriving the root pin';;
+  *)return 2;;
+ esac
+ return 1
 }
 wrapper_configures() (
  relative=$1;depth=$2;visited=$3
@@ -83,7 +78,7 @@ inspect_workflow() {
    *)return 2;;
   esac
   printf '%s' "$body" | sh "$SELF/format.sh" decode > "$w/body" || return 2
-  project_argv "$w/body" run || return 2
+  project_argv "$w/body" || return 2
   awk -f "$SELF/workflow/derived-upstream-order.awk" "$w/body" "$w/sites" > "$w/order" || return 2
   while IFS="$tab" read -r operation operand;do
    subject=$workflow:$job/$step

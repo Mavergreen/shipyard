@@ -12,12 +12,41 @@ function derive_dir(text) {
     (text=="$(cd \"$HERE/..\" && pwd)" && location["HERE"]=="source-directory"))return "checkout"
  return ""
 }
+# spec: tests/policy-derived-upstream-test.sh -- a root writer may use a closed local printf-to-sed value function.
+function derived_stdout(code) {
+ return code~/^printf '%s\\n' "[$]1" [|] sed( -e '[^']+')+$/
+}
 {
  code=derive_trim($0)
  if(code=="" || code~/^#/)next
  if(FNR==writer) {
-  if(!unknown && depth==0 && root_var!="." && location[root_var]=="checkout")bound=1
+  if(!unknown && depth==0 && local_function=="" && !print_only && root_var!="." &&
+     location[root_var]=="checkout" && (writer_function=="" || safe_output[writer_function]==1))bound=1
   exit
+ }
+ if(writer_function!="" && !unknown && location[root_var]=="") {
+  if(local_function!="") {
+   if(code=="}") {
+    if(local_function==writer_function && function_lines==1 && function_output) safe_output[local_function]++
+    local_function=""
+   } else {
+    function_lines++
+    if(derived_stdout(code))function_output=1
+   }
+   next
+  }
+  if(print_only) {
+   if(code=="fi")print_only=0
+   else if(code~/^(else|elif|if)([ \t]|$)/)unknown=1
+   next
+  }
+  if(depth==0 && code~/^[A-Za-z_][A-Za-z_0-9]*[(][)][ \t]*[{]$/) {
+   local_function=substr(code,1,index(code,"(")-1)
+   if(function_names[local_function]++)unknown=1
+   function_lines=function_output=0
+   next
+  }
+  if(depth==0 && code=="if [ \"${1:-}\" = \"--print\" ]; then"){print_only=1;next}
  }
  if(code~/^set -e(u)?$/)next
  if(code~/^([.]|source)[ \t]+/) {
@@ -27,10 +56,13 @@ function derive_dir(text) {
  }
  if(code~/^(case|if|for|while|until)[ \t]/ && code!~/([ \t;])(esac|fi|done)$/)depth++
  if(code~/^(esac|fi|done)([ \t]+#.*)?$/)depth--
- if(code~/^[A-Za-z_][A-Za-z_0-9]*[ \t]*[(][)][ \t]*[{][ \t]*$/)depth++
- if(code=="{")depth++
- if(code=="}")depth--
+ if(code~/^[A-Za-z_][A-Za-z_0-9]*[ \t]*[(][)][ \t]*[{][ \t]*$/) {
+  depth++
+  if(writer_function!="")unknown=1
+ }
+ if(code=="{" || code~/ (\|\||&&) [{]$/)depth++
  if(code~/^exit([ \t]|$)/ && depth==0)unknown=1
+ if(code=="}" || code~/^exit [0-9]+;[ \t]*[}]$/)depth--
  assignment=code;sub(/^export[ \t]+/,"",assignment)
  if(assignment~/^[A-Za-z_][A-Za-z_0-9]*=/) {
   name=substr(assignment,1,index(assignment,"=")-1)

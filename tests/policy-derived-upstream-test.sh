@@ -54,6 +54,26 @@ cp "$w/workflow" "$workflow"
 check canonical pass 'derived root pin'
 printf 'ingredients\n' > "$r/INGREDIENTS.md"
 check legacy-hook pass 'derived root pin'
+cat > "$hook" <<'SCRIPT'
+#!/bin/sh
+# platform: host-agnostic
+set -eu
+render() {
+  printf '%s\n' "$1" | sed -e 's/^release-//'
+}
+if [ "${1:-}" = "--print" ]; then
+  render "$2"
+  exit 0
+fi
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+value=$(cat "$ROOT/components/tool/version")
+render "$value" > "$ROOT/UPSTREAM_VERSION"
+SCRIPT
+check local-value-function pass 'derived root pin'
+sed 's|sh build/derive-upstream-version.sh|sh build/derive-upstream-version.sh --print 4.5.6|' \
+ "$w/workflow" > "$workflow"
+check print-only-hook fail 'before'
+cp "$w/workflow" "$workflow"
 printf '## Versioning\n\n- port\n' > "$r/INGREDIENTS.md"
 sed 's|> "$ROOT/UPSTREAM_VERSION"|> "$ROOT/other-version"|' "$w/hook" > "$hook"
 check wrong-output fail 'UPSTREAM_VERSION'
