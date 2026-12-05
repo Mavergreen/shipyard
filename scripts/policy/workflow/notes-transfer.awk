@@ -12,15 +12,25 @@ function successful(path, condition) {
  return (!(path "/if" in kind) || condition ~ /^(success\(\)|\$\{\{success\(\)\}\})$/) &&
         (!(path "/continue-on-error" in kind) || value[path "/continue-on-error"]=="false")
 }
-function publisher_guard(path, condition) {
+function publishing_condition(path, condition) {
  condition=value[path "/if"]
- if(successful(path))return 1
- if(path "/continue-on-error" in kind && value[path "/continue-on-error"]!="false")return 0
+ if(path "/continue-on-error" in kind && value[path "/continue-on-error"]!="false")return ""
  if(condition~/^[ \t]*\$\{\{/) {
-  if(condition!~/\}\}[ \t]*$/)return 0
+  if(condition!~/\}\}[ \t]*$/)return ""
   sub(/^[ \t]*\$\{\{[ \t]*/,"",condition);sub(/[ \t]*\}\}[ \t]*$/,"",condition)
  }
- return condition ~ /^[ \t]*needs\.[-A-Za-z0-9_]+\.outputs\.[-A-Za-z0-9_]+[ \t]*==[ \t]*'yes'[ \t]*$/
+ if(condition !~ /^[ \t]*needs\.[-A-Za-z0-9_]+\.outputs\.[-A-Za-z0-9_]+[ \t]*==[ \t]*'yes'[ \t]*$/)return ""
+ gsub(/[ \t]/,"",condition)
+ return condition
+}
+function protected_generator(step,publisher,publish) {
+ publish=publishing_condition(publisher)
+ return successful(step) || (publish!="" && publish==publishing_condition(step))
+}
+function transfer_path(path, relative) {
+ relative=path
+ sub(/^[$]RUNNER_TEMP\//,"",relative)
+ return literal_path(relative)
 }
 function job_of(step) { sub(/\/steps\/[0-9]+$/,"",step);return step }
 function step_number(step) { sub(/^.*\//,"",step);return step+0 }
@@ -49,8 +59,6 @@ $1=="scalar" {
 }
 END {
  if(publisher_count!=1)reject(2,"expected one identifiable shared publisher call")
- if(value[publisher "/uses"]!="./.github/workflows/publish-release.yml")
-  reject(2,"unresolved publisher source outside the caller's tracked tree")
  artifact=value[publisher "/with/artifact"]
  if(type[publisher "/with/artifact"]!="string" || artifact!~/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/)
   reject(2,"the publish artifact name is not a supported literal")
@@ -64,7 +72,7 @@ END {
  producer=job_of(selected);job=producer;sub(/^.*\//,"",job)
  if(value[publisher "/needs"]==job) needed=1
  for(i=0;(publisher "/needs/" i) in kind;i++)if(value[publisher "/needs/" i]==job)needed=1
- if(!needed || !publisher_guard(publisher))
+ if(!needed || (!successful(publisher) && publishing_condition(publisher)==""))
   reject(1,"the publisher must have the upload job as a successful dependency")
  if(!successful(selected) || (producer "/continue-on-error" in kind && value[producer "/continue-on-error"]!="false") ||
     (selected "/with/overwrite" in kind && value[selected "/with/overwrite"]!="false"))
@@ -74,18 +82,30 @@ END {
     (producer "/strategy/matrix" in kind))
   reject(2,"unsupported upload action or matrix producer shape")
  upload_path=value[selected "/with/path"]
+ if(upload_path~/^[$]\{\{[ \t]*runner[.]temp[ \t]*\}\}\//) {
+  temporary_upload=1
+  sub(/^[$]\{\{[ \t]*runner[.]temp[ \t]*\}\}/,"$RUNNER_TEMP",upload_path)
+  sub(/\/[*]$/,"",upload_path)
+  if("$/env/RUNNER_TEMP" in kind || producer "/env/RUNNER_TEMP" in kind)
+   reject(2,"runner temporary path is shadowed in workflow or job environment")
+ }
  sub(/^\.\//,"",upload_path);sub(/\/$/,"",upload_path)
- if(!literal_path(upload_path))reject(2,"unsupported nonliteral upload path or path list")
+ if(!(temporary_upload ? transfer_path(upload_path) : literal_path(upload_path)))
+  reject(2,"unsupported nonliteral upload path or path list")
  for(step in unbound)
   if(job_of(step)==producer && step_number(step)<step_number(selected))
    reject(2,"unbound shell flow in a candidate notes generator step")
  for(i=1;i<=generator_count;i++){
   step=generator_step[i]
   if(job_of(step)!=producer || step_number(step)>=step_number(selected))continue
-  if(!successful(step) || !same_root(step))reject(1,"the same-job generator must succeed in the checkout root")
-  generated=generator_out[i];sub(/^\.\//,"",generated);witness=step;generator_witnesses++
+  if(!protected_generator(step,publisher) || !same_root(step))reject(1,"the same-job generator must run when its publisher is selected")
+  generated=generator_out[i];sub(/^\.\//,"",generated)
+  if(generated~/^[$]RUNNER_TEMP\// && ("$/env/RUNNER_TEMP" in kind ||
+     producer "/env/RUNNER_TEMP" in kind || step "/env/RUNNER_TEMP" in kind))
+   reject(2,"runner temporary path is shadowed in the generator environment")
+  witness=step;generator_witnesses++
  }
- if(generator_witnesses!=1 || !literal_path(generated))
+ if(generator_witnesses!=1 || !transfer_path(generated))
   reject(1,"the upload needs exactly one earlier direct notes generator in its job")
  if(upload_path==generated){relative=generated;sub(/^.*\//,"",relative)}
  else if(index(generated,upload_path "/")==1)relative=substr(generated,length(upload_path)+2)
@@ -94,5 +114,5 @@ END {
  notes=value[publisher "/with/notes-file"]
  if(!(publisher "/with/notes-file" in kind))notes="-"
  else if(type[publisher "/with/notes-file"]!="string" || !notes_name(notes))reject(2,"unsupported nonliteral notes-file input")
- print witness,generated,selected,artifact,publisher,relative,notes
+ print witness,generated,selected,artifact,publisher,relative,notes,value[publisher "/uses"]
 }
