@@ -61,6 +61,15 @@ cat > "$work/bin/gh" <<'EOF'
 #!/bin/sh
 if [ -n "${GH_FORBIDDEN:-}" ];then : > "$STUB/provider-called";exit 99;fi
 case "$1 $2" in
+  "api -H")
+    [ "$3" = 'Accept: application/vnd.github.raw' ] || exit 98
+    printf '%s\n' "$4" >> "$STUB/workflow-reads"
+    case "$4" in
+      repos/Mavergreen/good/contents/.github/workflows/release.yml) cat "$STUB/release.yml";;
+      repos/Mavergreen/good/contents/.github/workflows/legacy.yml) cat "$STUB/legacy.yml";;
+      *) exit 98;;
+    esac
+    exit $? ;;
   "repo view") [ -e "$STUB/exists" ]; exit ;;
   "repo create") echo "create $*" >> "$STUB/log"; : > "$STUB/exists"; exit 0 ;;
   "repo list") printf 'legacy\n' >> "$STUB/audit-calls"; cat "$STUB/list"; exit 0 ;;
@@ -86,6 +95,7 @@ if [ "$1" = api ] && [ "$2" = -X ]; then
 fi
 case "$2" in
   */topics) [ -e "$STUB/topics" ] || exit 1; cat "$STUB/topics"; exit 0 ;;
+  */branches/main/protection) cat "$STUB/required-contexts";exit $? ;;
   */branches/main) exit 1 ;;
   */actions/permissions/workflow) echo read-no-approve; exit 0 ;;
   */contents/*) exit 1 ;;
@@ -219,6 +229,67 @@ rm "$STUB/list-incomplete"
 printf '%s\n' "good $FAM cli" > "$STUB/list"
 sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1 || fail 'audit treated the missing subject warning as drift'
 grep -q '^good  *-> topics: warning: no subject topic' "$work/out" || fail 'audit omitted the subject warning'
+
+# spec: scripts/audit-repo-settings.sh -- real typed job names survive a direct and local reusable workflow read with PyYAML unavailable.
+cat > "$work/bin/python3" <<'EOF'
+#!/bin/sh
+: > "$STUB/python-used"
+exit 99
+EOF
+chmod 755 "$work/bin/python3"
+printf 'total 1\nworkflow 10 .github%%2Fworkflows%%2Frelease.yml active\n' > "$STUB/workflows"
+printf '%s\n' 'Native Mavericks 100%,implicit-id,Required Mac / Guest Tests,Required Mac / guest-id' > "$STUB/required-contexts"
+cat > "$STUB/release.yml" <<'EOF'
+name: release
+on: push
+jobs:
+  explicit-id:
+    name: 'Native Mavericks 100%'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Mavergreen/mavericks-vm@v1
+      - uses: Mavergreen/mavericks-vm@v1
+  implicit-id:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: MAVERGREEN/MAVERICKS-VM@v1
+  host-id:
+    name: Required Mac
+    uses: ./.github/workflows/legacy.yml
+  external-id:
+    uses: Mavergreen/external/.github/workflows/smoke.yml@v1
+EOF
+cat > "$STUB/legacy.yml" <<'EOF'
+name: callee
+on: workflow_call
+jobs:
+  guest:
+    name: Guest Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Mavergreen/mavericks-vm@v1
+  guest-id:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Mavergreen/mavericks-vm@v1
+  unsupported-depth:
+    uses: ./.github/workflows/deeper.yml
+EOF
+sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1 || fail "native workflow audit refused exact contexts: $(cat "$work/out")"
+[ ! -e "$STUB/python-used" ] || fail 'workflow audit invoked Python'
+[ "$(wc -l < "$STUB/workflow-reads" | tr -d ' ')" = 2 ] || fail 'audit read beyond one local reusable level'
+grep -qxF 'repos/Mavergreen/good/contents/.github/workflows/release.yml' "$STUB/workflow-reads" || fail 'audit omitted release workflow read'
+grep -qxF 'repos/Mavergreen/good/contents/.github/workflows/legacy.yml' "$STUB/workflow-reads" || fail 'audit omitted local workflow read'
+printf '%s\n' 'explicit-id,Required Mac / guest,unrelated' > "$STUB/required-contexts"
+if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted job IDs where GitHub uses declared names';fi
+[ "$(grep -cF 'main does not require' "$work/out")" = 4 ] || fail "audit did not report each exact named check once: $(cat "$work/out")"
+for check in 'Native Mavericks 100%' implicit-id 'Required Mac / Guest Tests' 'Required Mac / guest-id';do
+ grep -qF "main does not require $check, its 10.9 acceptance job" "$work/out" || fail "audit lost $check"
+done
+mv "$STUB/legacy.yml" "$STUB/unavailable-callee"
+if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted an unreadable local callee';fi
+grep -qF "cannot read release.yml's jobs" "$work/out" || fail 'audit omitted the unreadable callee status'
+[ ! -e "$STUB/python-used" ] || fail 'failure path invoked Python'
 
 # spec: scripts/setup-family-repo.sh -- a returned topic stays one API item and a missing subject stays advisory.
 printf '%s\n' 'mavergreen mavericks' macos osx retrocomputing cli > "$STUB/topics"

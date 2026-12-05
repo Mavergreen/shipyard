@@ -4,6 +4,8 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+names=no
+if [ "${1:-}" = --vm-check-names ];then names=yes;shift;fi
 [ "$#" -eq 1 ] && [ -f "$1" ] || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/legacy-target-dependencies.XXXXXX")
 trap 'rm -rf "$w"' EXIT
@@ -15,6 +17,34 @@ read_roles() {
   -f "$SELF/target-gap.awk" "$w/model"
 }
 read_roles "$1" > "$w/entry" || exit 2
+if [ "$names" = yes ];then
+ # spec: tests/repo-topics-test.sh -- show the exact GitHub check display names for the same typed one-hop VM jobs.
+ awk -F '\t' '
+  BEGIN {OFS=FS}
+  FILENAME==ARGV[1] {
+   if($2~/^[$]\/jobs\/[^\/]+\/name$/) {
+    split($2,path,"/");job=path[3]
+    if($1!="scalar" || $3!="string" || $4~/%(09|0A|0D)/)invalid[job]=1
+    else display[job]=$4
+   }
+   next
+  }
+  $1=="job" {jobs[++count]=$2}
+  $1=="vm" {vm[$2]=1}
+  $1=="local" {local[$2]=$3}
+  END {
+   for(i=1;i<=count;i++) {
+    job=jobs[i]
+    if(!(job in vm) && !(job in local))continue
+    if(job in invalid)exit 2
+    name=display[job]!=""?display[job]:job
+    if(job in vm)print "vm",name
+    else print "local",name,local[job]
+   }
+  }
+ ' "$w/model" "$w/entry" || exit 2
+ exit 0
+fi
 : > "$w/local-vms"
 tab=$(printf '\t')
 while IFS="$tab" read -r kind job target;do
