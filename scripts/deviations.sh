@@ -92,6 +92,15 @@ awk '
       print "deviations.sh: \"macos-runner\" names one job: \"- macos-runner:<workflow file>:<job>: <reason, exit>\", never a wildcard" > "/dev/stderr"
       bad = 1; next
     }
+    # spec: tests/deviations-test.sh -- a scoped Mac job records why it needs the runner and what retires that requirement.
+    if (check == "macos-runner") {
+      macos_exit = match(tolower(rest), /[.,;][[:space:]]*exit([[:space:]]*:[[:space:]]*|[[:space:]]+when[[:space:]]+)/)
+      if (!macos_exit || substr(rest, 1, RSTART - 1) !~ /[[:alnum:]]/ ||
+          substr(rest, RSTART + RLENGTH) !~ /[[:alnum:]]/) {
+        print "deviations.sh: macos-runner " glob " needs a reason and exit condition" > "/dev/stderr"
+        bad = 1; next
+      }
+    }
     # spec: SKILL.md "Family conventions" check 37 -- arm64 and arm64-pure-go name install paths; a
     #       bare form or an all-wildcard glob would declare the whole pkg universal.
     if ((check == "arm64" || check == "arm64-pure-go") && (!scoped || glob ~ /^[*?\/]+$/)) {
