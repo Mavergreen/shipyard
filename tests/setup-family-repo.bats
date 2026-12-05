@@ -81,6 +81,10 @@ if [ "$1" = api ] && [ "$2" = -X ]; then
   exit 0
 fi
 if [ "$1 $2" = "api repos/Mavergreen/newthing" ]; then
+  if [ "$4" = '[.id, .full_name] | @tsv' ];then
+    printf '42\tMavergreen/newthing\n'
+    exit 0
+  fi
   if [ "$4" = .default_branch ]; then cat "$STUB/default" 2>/dev/null || echo main; exit 0;fi
   if [ -e "$STUB/settings-drift" ]; then
     jq -r ".allow_auto_merge=false | $4" "$STUB/repo-written"
@@ -348,4 +352,26 @@ YAML
   [ "$status" -eq 2 ]
   run sh "$HELPER" frobnicate newthing
   [ "$status" -eq 2 ]
+}
+
+@test "settlement review reports the exact main, old base, checks and retention without writes" {
+  touch "$STUB/main"
+  printf 'ci\n' > "$STUB/default"
+  printf '7\n11\n' > "$STUB/prs"
+  run sh "$HELPER" settle-review newthing 'required (ci)' 'conventions / conventions'
+  [ "$status" -eq 0 ]
+  printf '%s\n' "$output" > "$WORK/review"
+  sh "$BATS_TEST_DIRNAME/../scripts/policy/format.sh" validate "$WORK/review"
+  grep -qx 'identity[[:space:]]execution-authority[[:space:]]none' "$WORK/review"
+  grep -qx 'identity[[:space:]]repository-id[[:space:]]42' "$WORK/review"
+  grep -qx 'identity[[:space:]]main-revision[[:space:]]0123456789abcdef0123456789abcdef01234567' "$WORK/review"
+  grep -qx 'identity[[:space:]]previous-default[[:space:]]ci' "$WORK/review"
+  grep -qx 'identity[[:space:]]previous-default-revision[[:space:]]0123456789abcdef0123456789abcdef01234567' "$WORK/review"
+  grep -qx 'identity[[:space:]]retarget-pulls[[:space:]]7%0A11' "$WORK/review"
+  grep -qx 'identity[[:space:]]required-checks[[:space:]]required (ci)%0Aconventions / conventions' "$WORK/review"
+  grep -qx 'identity[[:space:]]retain-previous-default[[:space:]]yes' "$WORK/review"
+  [ ! -e "$STUB/log" ]
+  [ ! -e "$STUB/repo-written" ]
+  [ ! -e "$STUB/protection-written" ]
+  [ "$(cat "$STUB/prs")" = "$(printf '7\n11')" ]
 }
