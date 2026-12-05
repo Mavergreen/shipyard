@@ -1,8 +1,20 @@
 # notes-only-declared
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the workflow tier for the shared reusable publisher.
 
-Existing or intended home: `.github/workflows/publish-release.yml`. Tier: workflow.
+A caller can request notes-only publication by passing `assets: none` and
+committing one bare `release-assets: none` deviation with a reason in
+`INGREDIENTS.md`. The shared publisher checks the original contents of the
+release target commit. The asset gate still validates the release notes,
+rejects additional files, and supplies an empty asset list. The default
+continues to require assets. The workflow proof checks a successful notes-only
+request and refuses publication when the declaration gate or either required
+checkout fails. `tests/policy-publisher-assets-test.sh` exercises the source
+proof and the production asset step with disposable caller commits and notes.
+
+```sh
+sh scripts/policy/workflow/publisher-retry.sh --contract notes-only-declared --workflow .github/workflows/publish-release.yml --out /tmp/notes-only-declared.tsv
+```
 
 ## Source context
 

@@ -10,7 +10,7 @@ if [ "${1-}" = --contract ];then
  [ $# -ge 2 ] || exit 2
  rule=$2;shift 2
 fi
-case "$rule" in publish-retry-cleanup|release-token-scoped-tag|version-rechecked|release-assets-complete);;*)exit 2;;esac
+case "$rule" in publish-retry-cleanup|release-token-scoped-tag|version-rechecked|release-assets-complete|notes-only-declared);;*)exit 2;;esac
 [ "$#" = 4 ] && [ "$1" = --workflow ] && [ "$3" = --out ] || exit 2
 workflow=$2;out=$4
 [ -f "$workflow" ] && [ ! -L "$workflow" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
@@ -49,6 +49,7 @@ else
       case "$verdict:$rule" in
        pass:*)remedy=-;;
        *:version-rechecked)remedy='require the target-bound publishing version check before every release attempt';;
+       *:notes-only-declared)remedy='require the checked-out publication target to authorize notes-only mode';;
        *:release-assets-complete)remedy='route every release attempt through complete asset and notes preparation';;
        *)remedy='restore retry and final cleanup eligibility';;
       esac
@@ -66,6 +67,8 @@ else
     result fail workflow "$(cat "$w/error")" 'bind each publishing action to its caller GitHub token'
    elif [ "$rule" = version-rechecked ];then
     result fail workflow "$(cat "$w/error")" 'require the target-bound publishing version check before every release attempt'
+   elif [ "$rule" = notes-only-declared ];then
+    result fail workflow "$(cat "$w/error")" 'require the checked-out publication target to authorize notes-only mode'
    elif [ "$rule" = release-assets-complete ];then
     result fail workflow "$(cat "$w/error")" 'route every release attempt through complete asset and notes preparation'
    else

@@ -55,9 +55,10 @@ function verify_version_step(path,target, wanted,shell,dir) {
     !same_caller_target(path "/env/NOTES","${{inputs.notes-file}}"))
   reject(1,"the required gate must rederive the target version with its publishing mode and notes")
 }
-function required_publisher_case(name,failed, i,outcome,expected) {
+function required_publisher_case(name,failed,asset_mode, i,outcome,expected,context) {
  if(required_publisher_cases++)printf ",\n"
- printf "{\"name\":\"%s\",\"context\":{},\"outcomes\":{\"%s\":\"%s\"},",name,job,(failed>=0?"failure":"success")
+ context=asset_mode==""?"{}":"{\"inputs\":{\"assets\":\"" asset_mode "\"}}"
+ printf "{\"name\":\"%s\",\"context\":%s,\"outcomes\":{\"%s\":\"%s\"},",name,context,job,(failed>=0?"failure":"success")
  printf "\"outputs\":{},\"cancelled\":false,\"step_outputs\":{},\"step_outcomes\":{\"%s\":[",job
  for(i=0;i<steps;i++) {
   if(i)printf ","
@@ -71,29 +72,37 @@ function required_publisher_case(name,failed, i,outcome,expected) {
  }
  printf "]}}"
 }
-function publisher_version( target,path,i,callers,gates,helpers) {
- target="${{inputs.target-commitish||github.sha}}"
+function publisher_checkouts(target,before, i,path,callers,helpers) {
  for(i=0;i<steps;i++) {
   path=prefix "/" i
   if(value[path "/with/path"]==".shipyard") {
    if(tolower(value[path "/uses"])!~/^actions\/checkout@[^ \t]+$/ ||
       value[path "/with/repository"]!="Mavergreen/shipyard" ||
       !same_caller_target(path "/with/ref","${{inputs.shipyard-ref}}") || !must_succeed(path))
-    reject(1,"the version gate must use the declared shared Shipyard checkout")
+    reject(1,"the gate must use the declared shared Shipyard checkout")
    helpers++;helper_checkout=i
   }
   if(value[path "/with/path"]==".caller") {
    verify_caller_checkout(path,target)
    caller_checkout=i;callers++
   }
+ }
+ if(helpers!=1 || callers!=1 || helper_checkout>=before || caller_checkout>=before)
+  reject(1,"the gate must follow both the target and shared Shipyard checkouts")
+ required_publisher_gate[caller_checkout]=required_publisher_gate[helper_checkout]=1
+}
+function publisher_version( target,path,i,gates) {
+ target="${{inputs.target-commitish||github.sha}}"
+ for(i=0;i<steps;i++) {
+  path=prefix "/" i
   if(value[path "/run"]~/check-release-version[.]sh/) {
    verify_version_step(path,target)
    verification=i;gates++
   }
  }
- if(!attempts || helpers!=1 || callers!=1 || gates!=1 || helper_checkout>=verification ||
-    caller_checkout>=verification || verification>=attempt[1])
-  reject(1,"one version gate must run between the target checkout and the first publication")
+ if(!attempts || gates!=1 || verification>=attempt[1])
+  reject(1,"one version gate must run before the first publication")
+ publisher_checkouts(target,verification)
  for(i=1;i<=attempts;i++) {
   path=prefix "/" attempt[i]
   if(!same_caller_target(path "/with/target_commitish",target) ||
@@ -102,7 +111,7 @@ function publisher_version( target,path,i,callers,gates,helpers) {
    reject(1,"each publication must use the version, target and notes the gate checked")
   is_release[attempt[i]]=1
  }
- required_publisher_gate[verification]=required_publisher_gate[caller_checkout]=required_publisher_gate[helper_checkout]=1
+ required_publisher_gate[verification]=1
  printf "{\"cases\":[\n"
  required_publisher_case("verified-version",-1)
  required_publisher_case("version-check-fails",verification)
