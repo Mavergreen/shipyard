@@ -71,12 +71,18 @@ cat > "$r/tests/shipyard-scaffold-test.sh" <<'SCAFFOLD'
 #!/bin/sh
 printf 'PASS: shipyard-scaffold\n'
 SCAFFOLD
+# spec: scripts/verify-policy-host.sh -- active tracked, portable fixtures join the enforcement profile catalog.
+printf '#!/bin/sh\n# platform: host-agnostic\nprintf "PASS: shared-registry-fixture\\n"\n' > "$r/tests/shared-registry-fixture-test.sh"
+printf '#!/bin/sh\n# platform: macOS-only -- native fixture\nexit 1\n' > "$r/tests/host-only-fixture-test.sh"
+printf 'shared-registry-fixture\toperation\tfixture\tformat.sh\ttyped\tnone\tfixture.md\timplemented\tcheck\truntime\tfixture\ttests/shared-registry-fixture-test.sh\n' >> "$r/scripts/policy/registry.tsv"
+printf 'host-only-fixture\toperation\tfixture\tformat.sh\ttyped\tnone\tfixture.md\timplemented\tcheck\truntime\tfixture\ttests/host-only-fixture-test.sh\n' >> "$r/scripts/policy/registry.tsv"
 run 0 new-suites
-awk -F '\t' '$1=="result" {n++;if($3!="pass")bad=1} END{exit bad || n!=9}' "$w/new-suites.report" || { echo 'FAIL: host profile omitted an enforcement suite family';exit 1; }
+awk -F '\t' '$1=="result" {n++;if($3!="pass")bad=1} END{exit bad || n!=10}' "$w/new-suites.report" || { echo 'FAIL: host profile omitted an enforcement suite family';exit 1; }
 sh "$r/scripts/verify-policy-host.sh" --list --profile enforcement > "$w/catalog"
 awk -F '\t' '$1=="result" {sub(/^host-/,"",$2);print $2}' "$w/new-suites.report" > "$w/reported"
 cmp -s "$w/catalog" "$w/reported" || { echo 'FAIL: the runner and its published suite catalog diverged';exit 1; }
 rm "$r/tests/policy-new-test.sh" "$r/tests/policy-later-test.sh" "$r/tests/test-plan-later-test.sh" "$r/tests/release-plan-test.sh" "$r/tests/release-version-test.sh" "$r/tests/release-inventory-test.sh" "$r/tests/test-evidence-later-test.sh" "$r/tests/lifecycle-preflight-test.sh" "$r/tests/shipyard-scaffold-test.sh"
+rm "$r/tests/shared-registry-fixture-test.sh" "$r/tests/host-only-fixture-test.sh"
 run 2 no-suites
 # spec: scripts/run-repo-tests.sh -- use its normal isolated jobs for the selected policy host profile.
 if command -v perl >/dev/null 2>&1;then
