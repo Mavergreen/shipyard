@@ -1,13 +1,14 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: packaged-release-preflight.sh --root ROOT --product SHORT --sha SHA --event EVENT --ref REF
-#          [--local-release true|false] [--reconcile true|false] [--release-inventory RAW_TSV]
+#          [--local-release true|false] [--reconcile true|false]
+#          [--github-repository OWNER/REPO | --release-inventory RAW_TSV]
 # spec: tests/packaged-release-preflight-test.sh -- use the established package release decision with supplied release inventory.
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 fail() { printf 'packaged-release-preflight: %s\n' "$1" >&2;exit 2; }
-root=;product=;sha=;event=;ref=;local_release=false;reconcile=false;inventory=
+root=;product=;sha=;event=;ref=;local_release=false;reconcile=false;inventory=;github_repository=
 while [ "$#" -gt 0 ];do
  [ "$#" -ge 2 ] && [ -n "$2" ] || fail 'every option requires a value'
  case "$1" in
@@ -19,6 +20,7 @@ while [ "$#" -gt 0 ];do
   --local-release)local_release=$2;;
   --reconcile)reconcile=$2;;
   --release-inventory)inventory=$2;;
+  --github-repository)github_repository=$2;;
   *)fail 'unknown option';;
  esac
  shift 2
@@ -29,6 +31,7 @@ case "${#sha}" in 40|64);;*)fail 'an exact checkout object ID is required';;esac
 case "$event" in push|pull_request|workflow_dispatch);;*)fail 'unsupported release event';;esac
 case "$ref" in refs/heads/*|refs/pull/*|refs/tags/*);;*)fail 'a full release ref is required';;esac
 case "$local_release:$reconcile" in true:true|true:false|false:true|false:false);;*)fail 'dispatch inputs must be boolean';;esac
+[ -z "$inventory" ] || [ -z "$github_repository" ] || fail 'select one release inventory source'
 
 clean() {
  env -i PATH="$PATH" LC_ALL=C TZ=UTC TMPDIR="${TMPDIR:-/tmp}" \
@@ -78,14 +81,35 @@ case "$event:$ref" in
 esac
 if [ "$event" = workflow_dispatch ] && [ "$local_release" = true ];then publish=yes;fi
 if [ "$publish" = yes ] && [ "$reconcile" = true ];then
- [ -n "$inventory" ] && [ -f "$inventory" ] && [ ! -L "$inventory" ] || fail 'reconcile requires a supplied release inventory'
- cp "$inventory" "$work/inventory" || fail 'release inventory could not be read'
- tr -d '\000' < "$work/inventory" > "$work/inventory-no-nul"
- cmp -s "$work/inventory" "$work/inventory-no-nul" || fail 'release inventory contains a NUL byte'
- raw_inventory=$(cat "$work/inventory") || fail 'release inventory could not be read'
  digest=$(clean sh "$SELF/release-state.sh" --root "$root" --ref "$sha") || fail 'declared state could not be computed'
- answer=$(clean env MAVERICKS_RELEASES_RAW="$raw_inventory" sh "$SELF/release-needed.sh" --digest "$digest" --version "$version") ||
-  fail 'supplied release inventory could not support reconciliation'
+ if [ -n "$github_repository" ];then
+  # spec: tests/packaged-release-preflight-test.sh -- only the bound GitHub repository and the scoped read token reach the existing provider reader.
+  origin=$(clean sh "$SELF/policy/git-read.sh" "$root" github-repository) || fail 'reconcile requires a literal GitHub origin'
+  printf '%s\n%s\n' "$github_repository" "$origin" |
+   awk 'NR==1 {requested=tolower($0)} NR==2 && requested==tolower($0) {same=1} END{exit !(same && NR==2)}' ||
+   fail 'the GitHub repository differs from the checkout origin'
+  [ -n "${GH_TOKEN:-}" ] || fail 'GitHub reconciliation requires a scoped read token'
+  mkdir "$work/gh-config"
+  answer=$(printf '%s\n' "$GH_TOKEN" | clean sh -c '
+   set -eu
+   IFS= read -r GH_TOKEN
+   if IFS= read -r extra_line;then exit 2;fi
+   [ -n "$GH_TOKEN" ]
+   GH_CONFIG_DIR=$1;GH_HOST=github.com;GH_PROMPT_DISABLED=1;GH_NO_UPDATE_NOTIFIER=1
+   export GH_TOKEN GH_CONFIG_DIR GH_HOST GH_PROMPT_DISABLED GH_NO_UPDATE_NOTIFIER
+   shift
+   exec sh "$@"
+  ' packaged-reconcile "$work/gh-config" "$SELF/release-needed.sh" --repo "$origin" --digest "$digest" --version "$version") ||
+   fail 'GitHub release inventory could not support reconciliation'
+ else
+  [ -n "$inventory" ] && [ -f "$inventory" ] && [ ! -L "$inventory" ] || fail 'reconcile requires a supplied release inventory or a bound GitHub repository'
+  cp "$inventory" "$work/inventory" || fail 'release inventory could not be read'
+  tr -d '\000' < "$work/inventory" > "$work/inventory-no-nul"
+  cmp -s "$work/inventory" "$work/inventory-no-nul" || fail 'release inventory contains a NUL byte'
+  raw_inventory=$(cat "$work/inventory") || fail 'release inventory could not be read'
+  answer=$(clean env MAVERICKS_RELEASES_RAW="$raw_inventory" sh "$SELF/release-needed.sh" --digest "$digest" --version "$version") ||
+   fail 'supplied release inventory could not support reconciliation'
+ fi
  case "$answer" in
   PUBLISH);;
   SKIP=already-released/*|SKIP=unreadable-marker/*)publish=no;;
