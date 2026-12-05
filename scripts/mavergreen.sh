@@ -661,7 +661,7 @@ forget_receipts() {
     case "$_receipt" in
       "$1") ;;
       "$1.part-"*)
-        case "${_receipt#"$1.part-"}" in ''|*[!0-9]*) continue ;; esac ;;
+        case "${_receipt#"$1.part-"}" in ''|*[!0-9]*|0*|1) continue ;; esac ;;
       *) continue ;;
     esac
     # platform: guarded macOS-only call -- only where command -v finds pkgutil

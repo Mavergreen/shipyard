@@ -455,7 +455,7 @@ cat > "$w/cleanup-tools/pkgutil" <<'RECEIPTS'
 #!/bin/sh
 [ "$1" = --volume ] && [ "$2" = "$FIXTURE_RECEIPT_VOLUME" ] || exit 1
 case "$3" in
- --pkgs) printf '%s\n' dev.mavergreen.fd dev.mavergreen.fd.part-2 dev.mavergreen.fd.part-13 dev.mavergreen.fdx.part-2 dev.mavergreen.fd.part-2.extra ;;
+ --pkgs) printf '%s\n' dev.mavergreen.fd dev.mavergreen.fd.part-2 dev.mavergreen.fd.part-13 dev.mavergreen.fdx.part-2 dev.mavergreen.fd.part-2.extra dev.mavergreen.fd.part-0 dev.mavergreen.fd.part-1 dev.mavergreen.fd.part-02 ;;
  --forget) printf '%s\n' "$4" >> "$FIXTURE_RECEIPT_LOG"; [ "$4" != dev.mavergreen.fd.part-2 ] ;;
  *) exit 1 ;;
 esac
@@ -483,7 +483,11 @@ link_target bin/tool ../rg/bin/tool
 grep -Fq "$FIXTURE_UNLINK_FAILURE" "$w/cleanup-error"
 grep -q 'could not forget.*dev.mavergreen.fd.part-2' "$w/cleanup-error"
 printf '%s\n' dev.mavergreen.fd dev.mavergreen.fd.part-2 dev.mavergreen.fd.part-13 > "$w/expected-receipts"
-cmp -s "$w/expected-receipts" "$FIXTURE_RECEIPT_LOG"
+cmp -s "$w/expected-receipts" "$FIXTURE_RECEIPT_LOG" || {
+ echo 'FAIL: uninstall must only forget the product receipt and its canonical parts numbered from two'
+ cat "$FIXTURE_RECEIPT_LOG"
+ exit 1
+}
 # spec: scripts/policy/explain/slim-exclusions.md -- the installed helper measures candidate paths and keeps both signed app and framework bundles intact.
 product ed25519 ed25519 '' 1.0-mavericks.1 \
  --slim-host 'bin/*' --slim-host 'demo.app/Extras/*' --slim-host 'demo.framework/Resources/*'
