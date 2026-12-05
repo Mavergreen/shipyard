@@ -1,7 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: setup-family-repo.sh create NAME DESCRIPTION KIND SUBJECT...
-#          setup-family-repo.sh settle NAME [CHECK...]
+#          setup-family-repo.sh settle|settle-review NAME [CHECK...]
 #          setup-family-repo.sh create-plan NAME DESCRIPTION KIND SUBJECT...
 #          setup-family-repo.sh create-review NAME DESCRIPTION KIND SUBJECT...
 #          setup-family-repo.sh create-reviewed PROPOSAL_SHA256 NAME DESCRIPTION KIND SUBJECT...
@@ -24,7 +24,7 @@ org=Mavergreen
 SELF="$(cd "$(dirname "$0")" && pwd)"
 die() { echo "setup-family-repo: $*" >&2; exit 1; }
 usage() {
-  echo "usage: setup-family-repo.sh create|create-plan|create-review NAME DESCRIPTION KIND SUBJECT... | create-reviewed PROPOSAL_SHA256 NAME DESCRIPTION KIND SUBJECT... | settle NAME [CHECK...]" >&2
+  echo "usage: setup-family-repo.sh create|create-plan|create-review NAME DESCRIPTION KIND SUBJECT... | create-reviewed PROPOSAL_SHA256 NAME DESCRIPTION KIND SUBJECT... | settle|settle-review NAME [CHECK...]" >&2
   exit 2
 }
 [ $# -ge 2 ] || usage
@@ -62,22 +62,22 @@ hash_stdin() {
   sum=$(shasum -a 256) || return 2
   printf '%s\n' "${sum%% *}"
 }
-create_identity() {
+report_identity() {
   encoded=$(printf '%s' "$2" | sh "$SELF/policy/format.sh" encode) || return 2
   printf 'identity\t%s\t%s\n' "$1" "$encoded"
 }
 create_review() {
   source_sha=$(hash_stdin < "$SELF/setup-family-repo.sh") || return 2
   printf 'schema\tshipyard-policy/v1\n'
-  create_identity scope repository-creation-review || return 2
-  create_identity execution-authority none || return 2
-  create_identity repository "$repo" || return 2
-  create_identity description "$desc" || return 2
-  create_identity initial-history empty || return 2
-  create_identity topics "$topic_payload" || return 2
-  create_identity repository-settings "$(repository_settings no)" || return 2
-  create_identity actions-settings "$(workflow_settings)" || return 2
-  create_identity setup-sha256 "$source_sha"
+  report_identity scope repository-creation-review || return 2
+  report_identity execution-authority none || return 2
+  report_identity repository "$repo" || return 2
+  report_identity description "$desc" || return 2
+  report_identity initial-history empty || return 2
+  report_identity topics "$topic_payload" || return 2
+  report_identity repository-settings "$(repository_settings no)" || return 2
+  report_identity actions-settings "$(workflow_settings)" || return 2
+  report_identity setup-sha256 "$source_sha"
 }
 
 # spec: tests/setup-family-repo.bats -- use a complete typed old-base pull inventory for retargeting and readback.
@@ -193,11 +193,13 @@ verify_protection() {
   [ "$observed" = "$expected" ] || die "main's protection requires different checks than requested"
 }
 
-settle() {
+prepare_settlement() {
   inventory="$(branch_inventory)" || die "could not observe $repo's complete branch inventory"
   main_revision="$(branch_revision "$inventory" main)"
   main=no
   old=
+  checks=
+  prs=
   if [ -n "$main_revision" ]; then
     main=yes
     checks="$(settle_checks "$@")" || exit 1
@@ -210,6 +212,58 @@ settle() {
       git check-ref-format "refs/heads/$old" || die "could not validate $repo's old default branch"
       [ -n "$(branch_revision "$inventory" "$old")" ] || die "could not observe $repo's old default branch"
       prs="$(open_pulls_on "$old")" || die "could not list all of $repo's open PRs on $old"
+    fi
+  fi
+}
+# spec: tests/setup-family-repo.bats -- report the same planned settings and exact observed PR targets without applying them.
+settlement_repository_id() {
+  metadata=$(gh api "repos/$repo" --jq '[.id, .full_name] | @tsv') || return 2
+  printf '%s\n' "$metadata" | LC_ALL=C awk -F '\t' -v repo="$repo" '
+    NR==1 && NF==2 && $1~/^[1-9][0-9]*$/ && tolower($2)==tolower(repo) {id=$1}
+    END{if(NR!=1 || id=="")exit 2;print id}
+  '
+}
+settle_review() {
+  repository_id=$(settlement_repository_id) || die "could not bind $repo's identity for settlement review"
+  prepare_settlement "$@"
+  current_inventory=$(branch_inventory) || die "could not resample $repo's complete branch inventory"
+  [ "$(branch_revision "$current_inventory" main)" = "$main_revision" ] || die "main changed during settlement review"
+  retain=no
+  old_revision=
+  if [ -n "$old" ];then
+    current_default=$(gh api "repos/$repo" --jq .default_branch) || die "could not resample $repo's default branch"
+    [ "$current_default" = "$old" ] || die "default branch changed during settlement review"
+    if [ "$old" != main ];then
+      old_revision=$(branch_revision "$inventory" "$old")
+      [ "$(branch_revision "$current_inventory" "$old")" = "$old_revision" ] ||
+        die "previous default branch changed during settlement review"
+      current_pulls=$(open_pulls_on "$old") || die "could not resample $repo's old-base pull requests"
+      [ "$(printf '%s\n' "$current_pulls" | LC_ALL=C sort)" = "$(printf '%s\n' "$prs" | LC_ALL=C sort)" ] ||
+        die "old-base pull requests changed during settlement review"
+      retain=yes
+    fi
+  fi
+  [ "$(settlement_repository_id)" = "$repository_id" ] || die "repository identity changed during settlement review"
+  printf 'schema\tshipyard-policy/v1\n'
+  report_identity scope repository-settlement-review
+  report_identity execution-authority none
+  report_identity repository "$repo"
+  report_identity repository-id "$repository_id"
+  report_identity main-revision "${main_revision:--}"
+  report_identity previous-default "${old:--}"
+  report_identity previous-default-revision "${old_revision:--}"
+  report_identity retain-previous-default "$retain"
+  report_identity retarget-pulls "${prs:--}"
+  report_identity required-checks "${checks:--}"
+  report_identity repository-settings "$(repository_settings "$main")"
+  report_identity actions-settings "$(workflow_settings)"
+  printf 'end\t12\n'
+}
+
+settle() {
+  prepare_settlement "$@"
+  if [ "$main" = yes ];then
+    if [ "$old" != main ]; then
       n=0
       for p in $prs; do
         gh pr edit "$p" -R "$repo" --base main >/dev/null || die "could not move $repo#$p from $old to main"
@@ -293,7 +347,7 @@ case "$cmd" in
         digest=$(printf '%s\n' "$proposal" | hash_stdin) || die "could not bind the create review"
         if [ "$cmd" = create-review ];then
           printf '%s\n' "$proposal"
-          create_identity proposal-sha256 "$digest"
+          report_identity proposal-sha256 "$digest"
           printf 'end\t10\n'
           exit 0
         fi
@@ -309,8 +363,8 @@ case "$cmd" in
       || die "could not write $repo's topics"
     echo "setup-family-repo: $repo's topics: $(printf '%s\n' "$planned" | paste -sd' ' -)"
     settle ;;
-  settle)
+  settle|settle-review)
     command -v gh >/dev/null 2>&1 || die "needs the gh CLI"
-    settle "$@" ;;
+    if [ "$cmd" = settle-review ];then settle_review "$@";else settle "$@";fi ;;
   *) usage ;;
 esac

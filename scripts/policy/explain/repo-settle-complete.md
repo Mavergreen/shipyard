@@ -13,6 +13,13 @@ applicability requires separate provider evidence.
 
 A successful paginated branch inventory now supplies the setup command’s evidence for the presence or absence of `main`. An unavailable or inconsistent inventory stops settle before it writes settings.
 
+`setup-family-repo.sh settle-review NAME [CHECK...]` exposes the same setup
+preflight as a read-only report. It binds the sampled `main` revision, the
+old default branch and open pull requests to be retargeted, the named check
+contexts, and the planned repository and Actions settings. It checks those
+provider identities again before reporting the plan. Exact pull-request
+workflow producer proof and post-mutation readback remain separate.
+
 Existing or intended home: `fleet:configure`. Tier: remote.
 
 ## Source context
