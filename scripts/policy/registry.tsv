@@ -166,7 +166,7 @@ no-cmake-user-registry	checkout	tracked-shipping-source	rules/authored-source.sh
 no-python-native	operation	declared	-	typed	scoped	no-python-native.md	planned	check	operation	legacy-home=scripts/check-shell-portability.sh	pending
 no-queue-citations	checkout	always	rules/checkout.sh	path	none	no-queue-citations.md	implemented	check	checkout	tracked-authored-source	tests/policy-queue-citations-test.sh
 no-tag-trigger	checkout	workflow-source	rules/workflow.sh	path	none	no-tag-trigger.md	implemented	check	checkout	native-workflow-reader	tests/policy-no-tag-trigger-test.sh
-no-vendored-shipyard	checkout	declared	-	typed	scoped	no-vendored-shipyard.md	planned	check	checkout	legacy-home=scripts/policy/workflow/model.sh	pending
+no-vendored-shipyard	checkout	product-consumer-source	rules/consumer-discovery.sh	typed	none	no-vendored-shipyard.md	implemented	check	checkout	frozen-vendored-source-markers-and-shared-install-ref	tests/policy-no-vendored-shipyard-test.sh
 nonshipping-no-publish	operation	automatic-release-change-comparison	rules/check-release-version.sh	typed	none	nonshipping-no-publish.md	implemented	inspect-shipping	release-version-gate	complete-base-and-candidate-history	tests/check-release-version-test.sh
 notes-baseline	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-baseline.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh
 notes-bounded	decision	declared	-	typed	scoped	notes-bounded.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
