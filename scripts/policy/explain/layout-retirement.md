@@ -1,6 +1,7 @@
 # layout-retirement
 
-State: planned migration; this entry does not claim portable enforcement.
+State: the scoped check verifies retention of literal predecessor package paths.
+A retirement plan and its execution are separate from this package observation.
 
 Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
@@ -20,6 +21,17 @@ a tracked retirement plan with its exit condition. The September flag-day
 retirement commit records that there were no existing installations to
 migrate at the time. [CMake release workflow](https://github.com/Mavergreen/cmake/blob/85818b20441cfcfa5c5df07b343d3bd427e45917/.github/workflows/release.yml),
 [flag-day retirement](https://github.com/Mavergreen/shipyard/commit/8eadddcb6d1d905ced9a24aaeaeabdab9fe6db34).
+
+Run `sh scripts/policy/product-display-identity.sh --layout-retirement PRODUCT
+BEFORE_PKG AFTER_PKG` with the approved predecessor and candidate package. It
+binds their package hashes and compares literal installed files and links in
+the product's `bin/`, `sbin/` and `libexec/` and under `Applications/` and
+`Library/`. It compares the registered manifest and updater identity as part
+of the same observation. New paths and changes to release-local resources
+under the product's own `share/` can coexist with retained predecessor paths.
+A removed or changed-kind predecessor path produces a finding naming the
+path. Choosing a supported predecessor and reviewing the retirement plan
+remain release decisions. The checker does not install either package.
 
 ## Source context
 
