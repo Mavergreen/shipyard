@@ -1,8 +1,17 @@
 # shared-helper-only
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for Shipyard's cataloged helper definitions and executable
+entry points in authored product source.
 
-Existing or intended home: `scripts/templates/msc.sh`. Tier: checkout.
+`shipyard-check --root . --kind product` reads tracked CMake, shell and
+workflow source to identify protected definitions and duplicated helper
+scripts. The owner catalog names each authoritative Shipyard definition.
+The documented Mavericks VM pre-install bootstrap copy has an exception
+bound to its exact repository, path, and verified historical Shipyard bytes.
+Changes to that pin require a renewed review of the bootstrap source.
+
+Independent rewrites under unrelated names require review. Runtime behavior
+of the shared facilities is proven by their individual operation contracts.
 
 ## Source context
 
@@ -111,4 +120,4 @@ Binding: Finding: source-digest-pinned/shared-helper-only: use shipyard clone_pi
 > into a shared cache and fails closed unless the checkout is exactly `DIGEST` (moved/forced tag, MITM,
 > wrong ref all bail). **Do not vendor your own `clone_pinned.sh`** — consume shipyard's.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-shared-helper-only-test.sh` for source and ownership fixtures.
