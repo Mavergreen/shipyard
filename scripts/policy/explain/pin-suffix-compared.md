@@ -1,8 +1,6 @@
 # pin-suffix-compared
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+State: implemented in the strict family conventions gate. Tier: operation.
 
 The offline RE2 adapter at `scripts/policy/renovate-counter.sh ROOT` checks
 locally declared regex managers against captured tracked pin files. It verifies
