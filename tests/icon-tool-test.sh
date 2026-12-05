@@ -44,6 +44,18 @@ sim dark-64.png dark-180.png || fail "the same picture at another size is simila
 [ "$(dist dark-64.png dark-64-trailing.png | cut -d' ' -f1)" = "dhash:0" ] || fail "bytes after IEND are ignored"
 out=$(python3 "$T" fingerprint "$W/f/dark-64-truncated.png" 2>&1) && fail "a truncated PNG is refused"
 case $out in "icon-tool: "*) ;; *) fail "a truncated PNG is refused cleanly, not with a traceback: $out" ;; esac
+python3 "$T" check-png "$W/f/dark-64.png" || fail 'valid PNG container rejected'
+python3 "$T" check-png "$W/f/dark-64-interlaced.png" || fail 'container validation must allow an interlaced PNG'
+head -c 8 "$W/f/dark-64.png" > "$W/f/signature-only.png"
+! python3 "$T" check-png "$W/f/signature-only.png" > /dev/null 2>&1 || fail 'a PNG signature alone is not an image'
+python3 - "$W/f/dark-64.png" "$W/f/bad-crc.png" <<'PY'
+from pathlib import Path
+import sys
+data = bytearray(Path(sys.argv[1]).read_bytes())
+data[-1] ^= 1
+Path(sys.argv[2]).write_bytes(data)
+PY
+! python3 "$T" check-png "$W/f/bad-crc.png" > /dev/null 2>&1 || fail 'a PNG chunk with a bad checksum was accepted'
 [ "$(dh dark-64.png dark-64-rgbkey.png)" -le 2 ] || fail "an RGB colour key (tRNS) is transparency: $(dist dark-64.png dark-64-rgbkey.png)"
 out=$(python3 "$T" fingerprint "$W/f/huge.png" 2>&1) && fail "an icon over 2048 px is refused"
 printf '%s' "$out" | grep -q 2048 || fail "the refusal names the limit: $out"
