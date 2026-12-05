@@ -58,7 +58,7 @@ need_product() {
 }
 group_of() { _g="$(mf "$1" group)"; printf '%s' "${_g:-$1}"; }
 selection() { cat "$SEL/$1" 2>/dev/null || true; }
-set_selection() { mkdir -p "$SEL"; printf '%s\n' "$2" > "$SEL/$1"; }
+set_selection() { mkdir -p "$SEL" && printf '%s\n' "$2" > "$SEL/$1"; }
 installed() { for _m in "$MG"/*/mavergreen.plist; do if [ -f "$_m" ]; then basename "$(dirname "$_m")"; fi; done; }
 
 exports() {
@@ -113,12 +113,18 @@ refusals() {
   done
 }
 place() {
-  printf '%s\n' "$2" | while IFS="	" read -r _link _rel; do
-    [ -n "$_link" ] || continue
-    mkdir -p "$MG/${_link%/*}"
-    rm -f "$MG/$_link"
-    ln -s "$(farm_target "$_link" "$1" "$_rel")" "$MG/$_link"
-  done
+  printf '%s\n' "$2" | (
+    _place_failed=0
+    while IFS="	" read -r _link _rel; do
+      [ -n "$_link" ] || continue
+      if ! mkdir -p "$MG/${_link%/*}" || ! rm -f "$MG/$_link" \
+        || ! ln -s "$(farm_target "$_link" "$1" "$_rel")" "$MG/$_link"; then
+        echo "mavergreen: could not place farm link $_link for $1" >&2
+        _place_failed=1
+      fi
+    done
+    exit "$_place_failed"
+  )
 }
 farm_dirs() {
   printf '%s\n' bin sbin
@@ -127,11 +133,23 @@ farm_dirs() {
   done
 }
 unlink_product() {
-  farm_dirs | while IFS= read -r _d; do
-    for _l in "$MG/$_d"/*; do
-      if [ -L "$_l" ] && [ "$(owner "$_l")" = "$1" ]; then rm -f "$_l"; fi
+  farm_dirs | (
+    _up_failed=0
+    while IFS= read -r _d; do
+      for _l in "$MG/$_d"/*; do
+        if [ -L "$_l" ] && [ "$(owner "$_l")" = "$1" ]; then
+          if ! parent_in_root "$_l"; then
+            echo "mavergreen: refusing to unlink $_l -- its parent directory resolves outside $ROOT" >&2
+            _up_failed=1
+          elif ! rm -f "$_l"; then
+            echo "mavergreen: could not unlink $_l" >&2
+            _up_failed=1
+          fi
+        fi
+      done
     done
-  done
+    exit "$_up_failed"
+  )
 }
 unlink_bare_of_group() {
   for _o in $(installed); do
@@ -372,18 +390,16 @@ remove_outside() {
 }
 remove_listed() {
   _rl_rc=0
-  _rl_entries="$(mf_array "$1" "$2")"
-  while IFS= read -r _o; do
-    [ -n "$_o" ] || continue
+  _rl_index=0
+  while _o="$(pl_get "$(manifest "$1")" "$2:$_rl_index")"; do
+    _rl_index=$((_rl_index + 1))
     if outside_shape_ok "$_o"; then
       remove_outside "$_o" || _rl_rc=1
     else
       echo "mavergreen: refusing to remove unsafe $2 path '$_o'" >&2
       _rl_rc=1
     fi
-  done <<EOF
-$_rl_entries
-EOF
+  done
   return "$_rl_rc"
 }
 run_pre_uninstall_hook() {
@@ -492,6 +508,32 @@ refuse_if_depended_on() {
   } >&2
   exit 1
 }
+# spec: scripts/policy/explain/uninstall-complete.md -- forget every matching receipt on this volume even if one operation fails.
+forget_receipts() {
+  [ -n "$1" ] && command -v pkgutil >/dev/null 2>&1 || return 0
+  # platform: guarded macOS-only call -- only where command -v finds pkgutil
+  _receipts="$(pkgutil --volume "$ROOT" --pkgs)" || {
+    echo "mavergreen: could not list package receipts on $ROOT" >&2
+    return 1
+  }
+  _fr_failed=0
+  while IFS= read -r _receipt; do
+    case "$_receipt" in
+      "$1") ;;
+      "$1.part-"*)
+        case "${_receipt#"$1.part-"}" in ''|*[!0-9]*) continue ;; esac ;;
+      *) continue ;;
+    esac
+    # platform: guarded macOS-only call -- only where command -v finds pkgutil
+    pkgutil --volume "$ROOT" --forget "$_receipt" >/dev/null || {
+      echo "mavergreen: could not forget package receipt $_receipt on $ROOT" >&2
+      _fr_failed=1
+    }
+  done <<EOF
+$_receipts
+EOF
+  return "$_fr_failed"
+}
 do_uninstall() {
   need_product "$1"
   refuse_if_depended_on "$1"
@@ -503,10 +545,16 @@ do_uninstall() {
   fi
   _g="$(group_of "$1")"; _id="$(mf "$1" identifier)"
   _failed=0
-  unlink_product "$1"
+  unlink_product "$1" || _failed=1
   remove_listed "$1" outside || _failed=1
   remove_listed "$1" generated || _failed=1
-  rm -f "$MG/var/mavergreen/slimmed/$1"
+  _marker="$MG/var/mavergreen/slimmed/$1"
+  if [ -e "$_marker" ] || [ -L "$_marker" ]; then
+    parent_in_root "$_marker" && rm -f "$_marker" || {
+      echo "mavergreen: could not remove $_marker safely" >&2
+      _failed=1
+    }
+  fi
   for _d in "$MG/$1" "$MG/var/$1"; do
     _pi=0; parent_in_root "$_d" || _pi=$?
     case "$_pi" in
@@ -518,21 +566,20 @@ do_uninstall() {
   if [ "$(selection "$_g")" = "$1" ]; then
     _left="$(for _p in $(installed); do if [ "$(group_of "$_p")" = "$_g" ]; then echo "$_p"; fi; done)"
     if [ -n "$_left" ] && [ "$(printf '%s\n' "$_left" | wc -l | tr -d ' ')" -eq 1 ]; then
-      set_selection "$_g" "$_left"; place "$_left" "$(plan_links "$_left" bare)"
+      _plan="$(plan_links "$_left" bare)"
+      _bad="$(refusals "$_left" "$_plan")"
+      if [ -n "$_bad" ]; then
+        printf 'mavergreen: could not select %s:\n%s\n' "$_left" "$_bad" >&2
+        _failed=1
+      elif ! set_selection "$_g" "$_left" || ! place "$_left" "$_plan"; then
+        echo "mavergreen: could not select $_left" >&2
+        _failed=1
+      fi
     else
-      rm -f "$SEL/$_g"
+      rm -f "$SEL/$_g" || { echo "mavergreen: could not clear selection for $_g" >&2; _failed=1; }
     fi
   fi
-  if [ -n "$_id" ] && command -v pkgutil >/dev/null 2>&1; then
-    # platform: guarded macOS-only call -- only where command -v finds pkgutil
-    pkgutil --volume "$ROOT" --forget "$_id" >/dev/null 2>&1 || true
-    _re="^$(printf '%s' "$_id" | sed 's/\./\\./g')\\.part-[0-9]+\$"
-    # platform: guarded macOS-only call -- only where command -v finds pkgutil
-    for _part in $(pkgutil --volume "$ROOT" --pkgs 2>/dev/null | grep -E "$_re" || true); do
-      # platform: guarded macOS-only call -- only where command -v finds pkgutil
-      pkgutil --volume "$ROOT" --forget "$_part" >/dev/null 2>&1 || true
-    done
-  fi
+  forget_receipts "$_id" || _failed=1
   [ "$_failed" -eq 0 ]
 }
 slim_host_arch() {

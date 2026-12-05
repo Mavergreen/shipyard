@@ -184,12 +184,19 @@ MAVERGREEN_HOST_ARCH=x86_64 mg slim apply p || fail "apply while off"
 
 fresh; mkproduct p
 mkdir -p "$T/var/mavergreen/slimmed"; echo x86_64 > "$T/var/mavergreen/slimmed/p"
-mg uninstall p >/dev/null 2>&1 || fail "uninstall p"
+mkdir "$w/receipt-tools"
+FIXTURE_VOLUME=$V; export FIXTURE_VOLUME
+cat > "$w/receipt-tools/pkgutil" <<'RECEIPT'
+#!/bin/sh
+[ "$1" = --volume ] && [ "$2" = "$FIXTURE_VOLUME" ] && [ "$3" = --pkgs ]
+RECEIPT
+chmod 755 "$w/receipt-tools/pkgutil"
+PATH="$w/receipt-tools:$PATH" mg uninstall p >/dev/null || fail "uninstall p"
 [ ! -e "$T/var/mavergreen/slimmed/p" ] || fail "uninstall removes slimmed/p"
 
 fresh; mkproduct p
 mkdir -p "$w/fakebin"; printf '#!/bin/sh\necho Linux\n' > "$w/fakebin/uname"; chmod +x "$w/fakebin/uname"
-out="$(env -u MAVERGREEN_HOST_ARCH PATH="$w/fakebin:$PATH" sh "$MGS" --root "$V" slim status 2>&1)" && fail "slim off a Mac must fail"
+out="$(unset MAVERGREEN_HOST_ARCH; PATH="$w/fakebin:$PATH" sh "$MGS" --root "$V" slim status 2>&1)" && fail "slim off a Mac must fail"
 case "$out" in *"slimming is for a Mac"*) ;; *) fail "refusal was: $out" ;; esac
 
 fresh; mkproduct p 'lib/*'

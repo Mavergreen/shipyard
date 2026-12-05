@@ -288,4 +288,45 @@ if [ -x /usr/libexec/PlistBuddy ];then
  [ "$(cat "$volume/usr/bin/tool")" = 'original system tool' ]
  [ ! -e "$mf" ] && [ ! -e "$saved" ] && [ ! -e "$farm/var/openssh" ] && [ ! -e "$volume/etc/openssh-fixture" ]
 fi
+# spec: scripts/policy/explain/uninstall-complete.md -- a failed unlink and receipt operation must leave later cleanup steps running on the explicit scratch volume.
+product fd fixture-cleanup 1 1.0-mavericks.1 --generated etc/cleanup-output --generated etc/never-created
+product rg fixture-cleanup 2 1.0-mavericks.1
+observe link fd
+observe link rg
+mkdir -p "$volume/etc" "$farm/var/fd" "$w/cleanup-tools"
+printf 'generated output\n' > "$volume/etc/cleanup-output"
+printf 'private state\n' > "$farm/var/fd/state"
+FIXTURE_UNLINK_FAILURE=$farm/bin/tool-1
+FIXTURE_RECEIPT_LOG=$w/cleanup-receipts
+export FIXTURE_UNLINK_FAILURE FIXTURE_RECEIPT_LOG
+cat > "$w/cleanup-tools/rm" <<'REMOVE'
+#!/bin/sh
+[ "${2:-}" != "$FIXTURE_UNLINK_FAILURE" ] || exit 1
+exec /bin/rm "$@"
+REMOVE
+cat > "$w/cleanup-tools/pkgutil" <<'RECEIPTS'
+#!/bin/sh
+[ "$1" = --volume ] && [ "$2" = "$FIXTURE_RECEIPT_VOLUME" ] || exit 1
+case "$3" in
+ --pkgs) printf '%s\n' dev.mavergreen.fd dev.mavergreen.fd.part-2 dev.mavergreen.fd.part-13 dev.mavergreen.fdx.part-2 dev.mavergreen.fd.part-2.extra ;;
+ --forget) printf '%s\n' "$4" >> "$FIXTURE_RECEIPT_LOG"; [ "$4" != dev.mavergreen.fd.part-2 ] ;;
+ *) exit 1 ;;
+esac
+RECEIPTS
+chmod 755 "$w/cleanup-tools/rm" "$w/cleanup-tools/pkgutil"
+rc=0
+PATH="$w/cleanup-tools:$PATH" observe uninstall fd > "$w/cleanup-out" 2> "$w/cleanup-error" || rc=$?
+if [ "$rc" -ne 1 ] || [ -e "$farm/fd" ] || [ -e "$farm/var/fd" ] || [ -e "$volume/etc/cleanup-output" ];then
+ echo "FAIL: uninstall returned $rc without completing later cleanup"
+ cat "$w/cleanup-error"
+ exit 1
+fi
+[ ! -L "$farm/sbin/tool-admin-1" ]
+[ ! -L "$farm/share/man/man1/tool-1.1.gz" ]
+[ "$(observe select fixture-cleanup)" = rg ]
+link_target bin/tool ../rg/bin/tool
+grep -Fq "$FIXTURE_UNLINK_FAILURE" "$w/cleanup-error"
+grep -q 'could not forget.*dev.mavergreen.fd.part-2' "$w/cleanup-error"
+printf '%s\n' dev.mavergreen.fd dev.mavergreen.fd.part-2 dev.mavergreen.fd.part-13 > "$w/expected-receipts"
+cmp -s "$w/expected-receipts" "$FIXTURE_RECEIPT_LOG"
 printf 'PASS: policy-installed-helper-output\n'
