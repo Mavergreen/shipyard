@@ -5,10 +5,10 @@ SHARED="${BATS_TEST_DIRNAME}/.."
 
 mk() {
   d="$(mktemp -d "${TMPDIR:-/tmp}/updgen.XXXXXX")"
-  mkdir -p "$d/Fake.framework"
-  printf 'solid-fill placeholder\n' > "$d/placeholder.icns"
-  shasum -a 256 "$d/placeholder.icns" > "$d/deny.sha256"
-  cat > "$d/CMakeLists.txt" <<EOF
+  mkdir -p "$d/src/Fake.framework"
+  printf 'solid-fill placeholder\n' > "$d/src/placeholder.icns"
+  shasum -a 256 "$d/src/placeholder.icns" > "$d/deny.sha256"
+  cat > "$d/src/CMakeLists.txt" <<EOF
 cmake_minimum_required(VERSION 3.16)
 project(t LANGUAGES OBJC)
 include("${SHARED}/MavericksSparkle.cmake")
@@ -16,13 +16,13 @@ set(MAVERICKS_PLACEHOLDER_DENYLIST "$d/deny.sha256")
 mavericks_add_updater_app(
   PRODUCT $1
   CONFIRM_TITLE T CONFIRM_BODY B
-  VERSION 1.0.0 ED_PUBKEY AAAA SPARKLE_FRAMEWORK "$d/Fake.framework"
+  VERSION 1.0.0 ED_PUBKEY AAAA SPARKLE_FRAMEWORK "$d/src/Fake.framework"
   $2)
 ${3:-}
 EOF
   objc_cmake_args "$SHARED"
   [ -z "${MK_REGISTRY:-}" ] || export MAVERGREEN_PRODUCT_NAMES="$MK_REGISTRY"
-  run objc_cmake -S "$d" -B "$d/b"
+  run objc_cmake -S "$d/src" -B "$d/b"
 }
 
 @test "add_updater_app: no ICON and no opt-in -> configure FATAL" {
