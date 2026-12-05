@@ -22,6 +22,11 @@ on:
         description: "Artifact holding the assets and the notes file."
         type: string
         required: true
+      final-byte-replay-artifact:
+        description: "Optional separate current-run artifact with plan.tsv, before/ and final/ for native final-byte replay."
+        type: string
+        required: false
+        default: ""
       notes-file:
         description: "Notes file within the artifact; becomes the Release body."
         type: string
@@ -96,6 +101,14 @@ jobs:
       - name: A signed release must have been scanned for the signing key
         run: sh .shipyard/scripts/require_key_scan.sh dist .keyscan
 
+      # spec: tests/policy-publisher-assets-test.sh -- final-byte replay reads an isolated current-run bundle before exposing release asset paths.
+      - name: Download final-byte replay inputs
+        if: ${{ inputs.final-byte-replay-artifact != '' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.final-byte-replay-artifact }}
+          path: .final-byte-replay
+
       - name: Select assets, verify the notes, checksum
         id: assets
         env:
@@ -103,6 +116,10 @@ jobs:
           CHECKSUMS: ${{ inputs.checksums }}
           VERSION: ${{ inputs.version }}
           ASSETS: ${{ inputs.assets }}
+          PUBLISHER_FINAL_BYTE_REPLAY: ${{ inputs.final-byte-replay-artifact != '' && '.final-byte-replay' || '' }}
+          PUBLISHER_FINAL_REPLAY_PRODUCT: ${{ inputs.product }}
+          PUBLISHER_FINAL_REPLAY_MODE: ${{ inputs.release-mode }}
+          PUBLISHER_FINAL_REPLAY_TARGET: ${{ inputs.target-commitish || github.sha }}
         run: sh .shipyard/scripts/prepare-release-assets.sh .caller dist "$NOTES" "$VERSION" "$ASSETS" "$CHECKSUMS"
 
       - name: The version follows the declared scheme, with its notes

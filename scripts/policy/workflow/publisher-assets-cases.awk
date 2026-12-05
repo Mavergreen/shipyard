@@ -19,6 +19,31 @@ function current_run_asset_input(path, key,inputs) {
  for(key in kind)if(index(key,inputs)==1 && key!=inputs "name" && key!=inputs "path")return 0
  return 1
 }
+function publisher_final_byte_replay(prepare, i,path,download,count,input,key,selected,quote) {
+ input="$/on/workflow_call/inputs/final-byte-replay-artifact"
+ quote=sprintf("%c",39)
+ selected="${{inputs.final-byte-replay-artifact!=" quote quote "}}"
+ for(i=0;i<steps;i++) {
+  path=prefix "/" i
+  if(value[path "/with/path"]==".final-byte-replay") {download=i;count++}
+ }
+ path=prefix "/" prepare
+ if(!(input in kind) && !count && !((path "/env/PUBLISHER_FINAL_BYTE_REPLAY") in kind))return
+ if(value[input "/type"]!="string" || type[input "/default"]!="string" || value[input "/default"]!="" ||
+    value[input "/required"]!="false" || count!=1 || download>=prepare)
+  reject(1,"the final-byte replay input needs one separate optional download before preparing uploads")
+ if(compact(value[path "/env/PUBLISHER_FINAL_BYTE_REPLAY"])!="${{inputs.final-byte-replay-artifact!=" quote quote "&&" quote ".final-byte-replay" quote "||" quote quote "}}" ||
+    !same_caller_target(path "/env/PUBLISHER_FINAL_REPLAY_PRODUCT","${{inputs.product}}") ||
+    !same_caller_target(path "/env/PUBLISHER_FINAL_REPLAY_MODE","${{inputs.release-mode}}") ||
+    !same_caller_target(path "/env/PUBLISHER_FINAL_REPLAY_TARGET","${{inputs.target-commitish||github.sha}}"))
+  reject(1,"requested final-byte replay must reach asset preparation for the checked product, mode and target")
+ path=prefix "/" download
+ if(tolower(value[path "/uses"])!~/^actions\/download-artifact@[^ \t]+$/ || compact(value[path "/if"])!=selected ||
+    !same_caller_target(path "/with/name","${{inputs.final-byte-replay-artifact}}") ||
+    !current_run_asset_input(path) || !must_succeed(path))
+  reject(1,"final-byte replay inputs must come from the requested separate current-run artifact")
+ publisher_replay_step=download+1
+}
 function publisher_assets( i,path,download_count,download,prepare_count,prepare,default_asset,default_checksum,target) {
  default_asset="$/on/workflow_call/inputs/assets/default"
  default_checksum="$/on/workflow_call/inputs/checksums/default"
@@ -41,6 +66,7 @@ function publisher_assets( i,path,download_count,download,prepare_count,prepare,
  if(!attempts || download_count!=1 || prepare_count!=1 || download>=prepare || prepare>=attempt[1])
   reject(1,"the publisher needs one required artifact download and asset gate before publication")
  required_publisher_gate[download]=required_publisher_gate[prepare]=1
+ publisher_final_byte_replay(prepare)
  if(check=="notes-only-declared") {
   target="${{inputs.target-commitish||github.sha}}"
   path="$/on/workflow_call/inputs/assets/type"
@@ -70,6 +96,11 @@ function publisher_assets( i,path,download_count,download,prepare_count,prepare,
   required_publisher_case("versioned-release-body",-1)
   required_publisher_case("download-refused",download)
   required_publisher_case("asset-preparation-refused",prepare)
+  if(publisher_replay_step) {
+   required_publisher_case("requested-final-byte-replay",-1,"required","fixture-final-replay")
+   required_publisher_case("final-byte-replay-download-refused",publisher_replay_step-1,"required","fixture-final-replay")
+   required_publisher_case("final-byte-replay-refused",prepare,"required","fixture-final-replay")
+  }
  }
  printf "\n]}\n"
 }
