@@ -90,4 +90,25 @@ if sh "$S" --a "$w/i" --b "$w/j" --out "$w/o7" >/dev/null 2>&1; then
   echo "FAIL: a file missing from one tree must be refused"; exit 1
 fi
 
+# spec: scripts/policy/explain/merge-equivalence.md -- equal bytes behind a symlink cannot hide an entry type change.
+mk "$w/type-a" "$w/m-fat"; mk "$w/type-b" "$w/m-fat"
+cp "$w/type-a/share/x/data.txt" "$w/type-a/share/x/target.txt"
+cp "$w/type-b/share/x/data.txt" "$w/type-b/share/x/target.txt"
+rm "$w/type-b/share/x/data.txt"
+ln -s target.txt "$w/type-b/share/x/data.txt"
+for side in a b;do
+  case "$side" in a) left=type-a;right=type-b ;; b) left=type-b;right=type-a ;; esac
+  rc=0
+  sh "$S" --a "$w/$left" --b "$w/$right" --out "$w/type-out" --allow-differ share/x/data.txt > "$w/type.log" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && [ ! -e "$w/type-out" ] || { echo "FAIL: a regular file and a symlink cannot merge";exit 1; }
+  grep -Fq 'entry type differs: share/x/data.txt' "$w/type.log" || { cat "$w/type.log";exit 1; }
+done
+
+ln -s absent-output-target "$w/dangling"
+rc=0
+sh "$S" --a "$w/e" --b "$w/f" --out "$w/dangling" > "$w/link.log" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] && [ "$(readlink "$w/dangling")" = absent-output-target ] && [ ! -e "$w/absent-output-target" ] ||
+  { echo "FAIL: a dangling output symlink must remain intact";exit 1; }
+grep -Fq 'already exists' "$w/link.log" || { cat "$w/link.log";exit 1; }
+
 echo "PASS: lipo-merge-tree"

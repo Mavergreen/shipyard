@@ -4,6 +4,13 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
 
+The 89 corresponding Mach-O files under `bin/` in the released Clang
+`22.1.8-mavericks.37` packages total 1,698,148,928 bytes on the x86_64 host slice
+and 1,752,788,720 bytes on the arm64 host slice. Both build records name the
+same x86_64 Mavericks default target. Measuring the backend cost requires two
+x86_64 builds with the same inputs and opposite AArch64 backend settings, plus
+the size and elapsed build time from each build.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

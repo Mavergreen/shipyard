@@ -4,6 +4,18 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
 
+The shared merge requires a new output path. It treats a dangling link as an
+existing entry and leaves that link intact on refusal. Corresponding source
+entries must share a file type. A declared content difference can apply to
+regular files that differ in bytes.
+
+The released Clang `22.1.8-mavericks.37` native and cross packages have the same
+125 staged `bin/` paths. They contain 24 matching links, 12 equal non-Mach-O
+files and 89 corresponding thin Mach-O files. A shared merge requiring x86_64
+and arm64 retained all 178 original slices byte for byte. The release still
+contains two package identities. Whole-payload equality and a released merged
+package remain to be measured.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
