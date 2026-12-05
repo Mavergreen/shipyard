@@ -40,6 +40,9 @@ while [ $# -gt 0 ]; do
 done
 [ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
 ARCHIVE="$1" LIST="$2" ROOT="${3%/}"
+[ -n "$ROOT" ] || die 'a non-root stage directory is required' 2
+case "$ROOT" in /*) ;; *) ROOT="$PWD/$ROOT" ;; esac
+case "$ROOT" in *"$nl"*) die 'the stage path contains a newline' 2 ;; esac
 [ -f "$ARCHIVE" ] || die "no archive at $ARCHIVE" 2
 [ -f "$LIST" ] || die "no bundled list at $LIST" 2
 b="${ARCHIVE##*/}"
@@ -54,7 +57,32 @@ TP="$(shipyard_standalone_pkg_path "$P" "")"; T="$ROOT/$TP"
 { [ -e "$T" ] || [ -L "$T" ]; } && die "$ROOT already holds $TP" 1
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/stage-pkg-from-archive.XXXXXX")"
-trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
+: > "$work/published"
+created_dirs=
+publish_lock=
+finished=no
+finish_stage() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  if [ "$finished" != yes ];then
+    while IFS= read -r path;do
+      rm -rf "$path" || status=1
+    done < "$work/published"
+  fi
+  if [ -n "$publish_lock" ];then rmdir "$publish_lock" || status=1;fi
+  if [ "$finished" != yes ] && [ -n "$created_dirs" ];then
+    while IFS= read -r path;do
+      [ -z "$path" ] || rmdir "$path" 2>/dev/null || :
+    done <<CREATED
+$created_dirs
+CREATED
+  fi
+  chmod -R u+w "$work" 2>/dev/null || :
+  rm -rf "$work"
+  exit "$status"
+}
+trap finish_stage EXIT
+trap 'exit 1' HUP INT TERM
 set -- --repo "$repo" --defer-unused
 if [ -n "$REQ" ]; then
   {
@@ -106,12 +134,56 @@ if [ -d "$work/tree/bin" ]; then
   done
 fi
 
-mkdir -p "$(dirname "$T")"
-mv "$work/tree" "$T"
+# spec: tests/stage-pkg-from-archive-test.sh -- validate every selected parent before publishing, then roll back only new outputs on failure.
+stage_directory() {
+  [ ! -L "$1" ] && { [ ! -e "$1" ] || [ -d "$1" ]; } ||
+    die "stage parent is not a directory: $1" 1
+}
+stage_directory "$ROOT"
+for parent in usr usr/local usr/local/mavergreen;do
+  stage_directory "$ROOT/$parent"
+done
+for app in "$work/apps"/*.app;do
+  [ -d "$app" ] || continue
+  stage_directory "$ROOT/Applications"
+  break
+done
+if [ ! -d "$ROOT" ];then
+  mkdir -p "$(dirname "$ROOT")" && mkdir "$ROOT" || die "cannot create $ROOT" 1
+  created_dirs=$ROOT
+fi
+root_physical="$(CDPATH='' cd "$ROOT" && pwd -P)" || die "cannot resolve $ROOT" 1
+[ "$root_physical" != / ] || die 'a non-root stage directory is required' 2
+ROOT=$root_physical
+T="$ROOT/$TP"
+lock_candidate="$ROOT/.shipyard-stage-archive-lock"
+(umask 077; mkdir "$lock_candidate") || die "$ROOT is already reserved by a staging operation" 1
+publish_lock=$lock_candidate
+create_stage_directory() {
+  stage_directory "$1"
+  [ -d "$1" ] && return 0
+  mkdir "$1" || die "cannot create '$1'" 1
+  created_dirs="$1
+$created_dirs"
+}
+publish_stage() {
+  [ ! -e "$2" ] && [ ! -L "$2" ] || die "stage already holds $2" 1
+  printf '%s\n' "$2" >> "$work/published" || die 'cannot record the stage publication' 1
+  mv "$1" "$2" || die "cannot publish '$2'" 1
+}
+for parent in usr usr/local usr/local/mavergreen;do
+  create_stage_directory "$ROOT/$parent"
+done
+for app in "$work/apps"/*.app;do
+  [ -d "$app" ] || continue
+  create_stage_directory "$ROOT/Applications"
+  break
+done
+publish_stage "$work/tree" "$T"
 for app in "$work/apps"/*.app; do
   [ -d "$app" ] || continue
   AP="$(shipyard_standalone_pkg_path "$P" "${app##*/}")"
-  mkdir -p "$(dirname "$ROOT/$AP")"
-  mv "$app" "$ROOT/$AP"
+  publish_stage "$app" "$ROOT/$AP"
 done
+finished=yes
 echo "stage_pkg_from_archive: staged $P from $b into $ROOT" >&2

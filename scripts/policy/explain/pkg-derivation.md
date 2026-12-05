@@ -1,8 +1,13 @@
 # pkg-derivation
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared archive-to-package stage. It checks
+the standalone archive, removes declared bundled requirements, restores
+applications and their package links, and adds declared package-only
+paths. Publication preserves unrelated stage files and rolls back its
+new outputs if a move fails.
 
-Existing or intended home: `scripts/stage_pkg_from_archive.sh`. Tier: artifact.
+Implementation: `scripts/stage_pkg_from_archive.sh` and
+`scripts/derive_pkg_tree.sh`. Tier: package-stage operation.
 
 ## Source context
 

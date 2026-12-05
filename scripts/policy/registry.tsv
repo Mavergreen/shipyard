@@ -212,7 +212,7 @@ pin-bot-token-separated	operation	declared	-	typed	scoped	pin-bot-token-separate
 pin-suffix-compared	checkout	declared	-	typed	scoped	pin-suffix-compared.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 pins-early	workflow	declared	-	typed	scoped	pins-early.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 pins-only-notes	operation	publishing-pins-only-exception	rules/check-release-version.sh	typed	none	pins-only-notes.md	implemented	validate-release	release-version-gate	complete-committed-comparison-and-generated-notes-evidence	tests/check-release-version-test.sh
-pkg-derivation	artifact	declared	-	typed	scoped	pkg-derivation.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
+pkg-derivation	operation	archive-to-package-stage	rules/stage-pkg-from-archive.sh	typed	none	pkg-derivation.md	implemented	stage-pkg-from-archive	package-stage	validated-archive-declared-requires-pkg-only-paths-and-contained-publication	tests/stage-pkg-from-archive-test.sh
 placeholder-registered	artifact	declared	-	typed	scoped	placeholder-registered.md	planned	check	artifact	legacy-home=scripts/check-preset-icons.sh	pending
 plugin-install-user	operation	declared	-	typed	scoped	plugin-install-user.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
 plugin-refresh	operation	declared	-	typed	scoped	plugin-refresh.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
