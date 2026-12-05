@@ -1,15 +1,17 @@
 # historical-rebuild-pin
 
-State: implemented for the reviewed historical Swift macOS runtime
-packaging route with its retained published archive evidence.
+State: implemented for the reviewed historical Swift runtime and
+pre-rename Tailscale macOS packaging routes with retained published
+archive evidence.
 
 Contract: Rebuild a historical tag with the shipyard version it was built with rather than the newest, preserving removed helper compatibility.
 
-The retained Swift macOS cross-build runtime package provides an exact
-historical packaging version when the release, tag and artifact digests
-agree, the tracked packaging recipe uses the installed base builder's
-default, and the embedded base metadata matches the earlier published
-Shipyard package. That route can be reviewed with
+The retained Swift macOS cross-build runtime package and pre-rename
+Tailscale package provide a historical packaging version when the
+release, tag and artifact digests agree, the tracked packaging recipe
+uses the installed base builder's default, and the embedded base
+metadata matches the earlier published Shipyard package. The Tailscale
+review also verifies the archived legacy fetch helper bytes. Use
 `scripts/policy/historical-package-version.sh`. The report identifies
 the original packaged Shipyard release and digest and checks the
 requested reference against them.
@@ -17,11 +19,11 @@ requested reference against them.
 Supply the historical product checkout, exact product tag, a trusted
 pinned `STEVEDORE` reader outside the checkout and receipt directory,
 and a directory holding `product-release.json`, `product-ref.json`,
-`product-SHA256SUMS`, the published Swift runtime pkg,
+`product-SHA256SUMS`, the published Swift runtime or Tailscale pkg,
 `shipyard-release.json`, `shipyard-ref.json`, `shipyard-SHA256SUMS`,
 and the original published Shipyard pkg. The check reads both
 archives and compares their immutable byte digests. It reports
-scope specifically for the reviewed runtime packaging job.
+the reviewed runtime or macOS package job as its scope.
 Rebuilding other jobs, installing a package and provider authority
 require their own evidence and approval.
 
