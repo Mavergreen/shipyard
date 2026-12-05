@@ -99,6 +99,23 @@ has end-of-facts "a run that read every Mach-O ends its stream"
 out="$(printf '%s\n' "$facts" | sh "$S" 2>&1)" && fail "a release carrying these fails conformance: $out"
 printf '%s\n' "$out" | grep -q '^conformance: cxxabi: ' || fail "the failure is cxxabi's: $out"
 
+# spec: scripts/artifact-facts.sh -- resolve only the loader-relative target physically selected in the installed package volume.
+prefix="$w/pkg-root/usr/local/mavergreen"
+mkdir -p "$prefix/private/bin" "$prefix/libcxx22/lib" "$prefix/linked/bin" "$prefix/external/bin" "$w/pkg-dist"
+cp -p stubs/loader1.dylib "$prefix/private/bin/libc++abi.1.dylib"
+cp -p stubs/loader1.dylib "$prefix/libcxx22/lib/libc++abi.1.dylib"
+ln -s ../../libcxx22/lib/libc++abi.1.dylib "$prefix/linked/bin/libc++abi.1.dylib"
+for folder in "$prefix/private/bin" "$prefix/libcxx22/lib" "$prefix/linked/bin" "$prefix/external/bin";do
+  cp -p src/bin/okloads "$folder/tool"
+done
+SOURCE_DATE_EPOCH=1700000000 sh "$here/../scripts/build_component_pkg.sh" --root "$w/pkg-root" --identifier dev.mavergreen.fixture \
+  --version 1.0 --install-location / --out "$w/pkg-dist/concrete.pkg" > "$w/pkg.log" 2>&1 || fail "build the loader-relative pkg: $(cat "$w/pkg.log")"
+facts=$(sh "$AF" "$w/pkg-dist" 1.0 "$w" 2> "$w/err") || fail "read the loader-relative pkg: $(cat "$w/err")"
+has 'cxxabi-loads concrete.pkg usr/local/mavergreen/private/bin/tool x86_64 @loader_path/libc++abi.1.dylib' \
+  'the packaged loader-relative private copy is a second runtime'
+[ "$(printf '%s\n' "$facts" | grep -c '^cxxabi-loads ')" = 1 ] ||
+  fail 'the packaged family target, its alias, and unresolved external target must retain their existing treatment'
+
 printf 'void x(void) {}\n' > plain.c
 mkdir -p plain/bin plain-dist
 build plain.c -dynamiclib -o plain/bin/plain.dylib

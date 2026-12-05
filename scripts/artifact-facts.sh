@@ -89,7 +89,7 @@ cxxabi_allowlist() {  # the allow-list, fetched at most once per run, into $cxxa
   printf '%s\n' "$_al" | awk '$1 == "__ZTVN10__cxxabiv119__pointer_type_infoE" || $1 == "__ZTVN10__cxxabiv129__pointer_to_member_type_infoE" { $2 = "hidden" } 1' \
     > "$cxxabi_tmp/allow"
 }
-cxxabi_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded). Non-zero, the reason in _mf_why, on abort.
+cxxabi_facts() {  # $1 = artifact, $2 = file, $3 = encoded path, $4 = volume, $5 = relative path.
   if [ -z "$cxxabi_tmp" ]; then
     cxxabi_tmp="$(mktemp -d "${TMPDIR:-/tmp}/cxxabi-facts.XXXXXX")"   # template: 10.9 BSD mktemp requires one
     trap 'rm -rf "$sa_tmp" ${cxxabi_tmp:+"$cxxabi_tmp"}' EXIT
@@ -108,7 +108,16 @@ cxxabi_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded). Non-
   esac
   printf '%s\n' "$_cx" | while read -r _ca _ck _cv; do
     [ "$_ck" = loads ] || continue
-    case "$_cv" in
+    _cx_selected=$_cv
+    # spec: tests/artifact-facts-cxxabi-test.sh -- a pkg's actual adjacent private copy remains visible through a loader-relative command.
+    case "$1:$_cv" in
+      *.pkg:@loader_path/*libc++abi.1.dylib)
+        if _cx_resolved=$(shipyard_standalone_resolve_link "$4" "$(dirname "./$5")/${_cv#@loader_path/}" volume) &&
+           { [ "$_cx_resolved" = /usr/lib/libc++abi.dylib ] || [ -f "$4$_cx_resolved" ]; };then
+          _cx_selected=$_cx_resolved
+        fi;;
+    esac
+    case "$_cx_selected" in
       /usr/lib/libc++abi.dylib|/usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib|@*/libc++abi.1.dylib) : ;;
       *) printf 'cxxabi-loads %s %s %s %s\n' "$1" "$3" "$_ca" "$(printf '%s' "$_cv" | enc)" ;;
     esac
@@ -179,7 +188,7 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
       !seen[$1]++ {print "macho-signature",asset,path,$1,$5}
       END{exit bad ? 2 : 0}
     ' || { rm -f "$_ml"; return 1; }
-    cxxabi_facts "$1" "$2/$_mf" "$_p" || { rm -f "$_ml"; return 1; }
+    cxxabi_facts "$1" "$2/$_mf" "$_p" "$2" "$_mf" || { rm -f "$_ml"; return 1; }
     pure_go_facts "$1" "$2/$_mf" "$_p" "$_sl" || { rm -f "$_ml"; return 1; }
     go_trimpath_facts "$1" "$2/$_mf" "$_p" || { rm -f "$_ml"; return 1; }
   done < "$_ml"

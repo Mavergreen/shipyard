@@ -8,8 +8,12 @@ For absolute Mach-O load commands, artifact conformance recognizes the
 registered libcxx22 install name
 `/usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib` and the system runtime.
 The compiled fixture also loads a runtime with the same basename and a
-`libcxx22` parent from a private vendor path, which is reported. Relative dyld
-resolution and complete prelink producer coverage remain open.
+`libcxx22` parent from a private vendor path, which is reported. The installed
+package reader also resolves a loader-relative reference when the target file
+is physically present in the measured package. It reports a private copy and
+retains the canonical runtime and links that resolve to it. Runtime search
+across `@rpath`, external dependencies, relocatable archives, and complete
+prelink producer coverage remain open.
 
 ## Source context
 
