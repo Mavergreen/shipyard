@@ -120,30 +120,80 @@ if [ -n "$json" ] && [ -f "$SDK/SDKSettings.json" ] && printf '%s\n' "$json" | c
 fi
 if [ "${MAVERICKS_SDK_SETTINGS_JSON:-}" = 1 ] && [ -n "$json" ]; then
   SIB="$CACHE/with-sdk-settings-json"
-  sibling_ok() {
-    [ -f "$SIB/$4/SDKSettings.json" ] && [ ! -L "$SIB/$4/SDKSettings.json" ] \
-      && printf '%s\n' "$json" | cmp -s - "$SIB/$4/SDKSettings.json" || return 1
-    _want="$(find "$SDK" -mindepth 1 -maxdepth 1 ! -name SDKSettings.json -exec basename {} \; | LC_ALL=C sort)"
-    _have="$(find "$SIB/$4" -mindepth 1 -maxdepth 1 ! -name SDKSettings.json -exec basename {} \; | LC_ALL=C sort)"
-    [ "$_want" = "$_have" ] || return 1
-    for _e in $_want; do
-      [ -L "$SIB/$4/$_e" ] && [ "$(readlink "$SIB/$4/$_e")" = "$SDK/$_e" ] || return 1
+  case "$SDK" in
+    /*) pinned_root=$SDK ;;
+    *) pinned_root="$(pwd -P)/$SDK" ;;
+  esac
+  overlay="$SIB/$4"
+  # spec: tests/fetch-sdk-test.sh -- compare entries without splitting paths, and allow only the generated metadata to be a regular file.
+  sibling_ok() (
+    [ -d "$overlay" ] && [ ! -L "$overlay" ] || exit 1
+    [ -f "$overlay/SDKSettings.json" ] && [ ! -L "$overlay/SDKSettings.json" ] \
+      && printf '%s\n' "$json" | cmp -s - "$overlay/SDKSettings.json" || exit 1
+    for entry in "$pinned_root"/* "$pinned_root"/.[!.]* "$pinned_root"/..?*;do
+      [ -e "$entry" ] || [ -L "$entry" ] || continue
+      name="${entry##*/}"
+      [ "$name" != SDKSettings.json ] || continue
+      [ -L "$overlay/$name" ] && [ "$(readlink "$overlay/$name")" = "$entry" ] || exit 1
     done
-  }
-  if ! sibling_ok "$@"; then
-    mkdir -p "$SIB"
-    t="$(mktemp -d "$SIB/.new.XXXXXX")" || { echo "fetch_sdk: cannot write into $SIB" >&2; exit 1; }
-    mkdir "$t/$4"
-    find "$SDK" -mindepth 1 -maxdepth 1 ! -name SDKSettings.json | while IFS= read -r e; do
-      ln -s "$e" "$t/$4/$(basename "$e")"
+    for entry in "$overlay"/* "$overlay"/.[!.]* "$overlay"/..?*;do
+      [ -e "$entry" ] || [ -L "$entry" ] || continue
+      name="${entry##*/}"
+      [ "$name" = SDKSettings.json ] || [ -e "$pinned_root/$name" ] || [ -L "$pinned_root/$name" ] || exit 1
     done
-    printf '%s\n' "$json" > "$t/$4/SDKSettings.json" && chmod 644 "$t/$4/SDKSettings.json" \
-      || { rm -rf "$t"; echo "fetch_sdk: cannot write SDKSettings.json into $SIB" >&2; exit 1; }
-    if [ -e "$SIB/$4" ]; then mv "$SIB/$4" "$t/old" || true; fi
-    mv "$t/$4" "$SIB/$4" 2>/dev/null || sibling_ok "$@" \
-      || { rm -rf "$t"; echo "fetch_sdk: cannot install $SIB/$4" >&2; exit 1; }
-    rm -rf "$t"
-  fi
+  )
+  # spec: tests/fetch-sdk-test.sh -- serialize overlay repairs and restore the previous complete directory if publication fails.
+  publish_sibling() (
+    mkdir -p "$SIB" || exit 1
+    lock="$SIB/.mav-overlay.lock"
+    shipyard_lock_take "$lock" "$((${SHIPYARD_FETCH_LOCK_TRIES:-120} - 1))" || {
+      echo "fetch_sdk: SDK overlay lock is held at $lock" >&2
+      exit 1
+    }
+    stage=
+    finish_overlay() {
+      rc=$?
+      if [ -n "$stage" ] && { [ -e "$stage/old" ] || [ -L "$stage/old" ]; } \
+        && [ ! -e "$overlay" ] && [ ! -L "$overlay" ];then
+        if ! mv "$stage/old" "$overlay";then
+          echo "fetch_sdk: could not restore the previous overlay from $stage/old" >&2
+          stage=
+          rc=1
+        fi
+      fi
+      if [ -n "$stage" ] && ! rm -rf "$stage";then
+        echo "fetch_sdk: could not remove the overlay staging directory $stage" >&2
+        rc=1
+      fi
+      shipyard_lock_release "$lock" || rc=1
+      exit "$rc"
+    }
+    trap finish_overlay EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    sibling_ok && exit 0
+    stage="$(mktemp -d "$SIB/.new.XXXXXX")" || exit 1
+    mkdir "$stage/new" || exit 1
+    for entry in "$pinned_root"/* "$pinned_root"/.[!.]* "$pinned_root"/..?*;do
+      [ -e "$entry" ] || [ -L "$entry" ] || continue
+      name="${entry##*/}"
+      [ "$name" != SDKSettings.json ] || continue
+      ln -s "$entry" "$stage/new/$name" || exit 1
+    done
+    printf '%s\n' "$json" > "$stage/new/SDKSettings.json" && chmod 644 "$stage/new/SDKSettings.json" || {
+      echo "fetch_sdk: cannot write SDKSettings.json into $SIB" >&2
+      exit 1
+    }
+    if [ -e "$overlay" ] || [ -L "$overlay" ];then
+      mv "$overlay" "$stage/old" || exit 1
+    fi
+    mv "$stage/new" "$overlay" || {
+      echo "fetch_sdk: cannot publish the SDK overlay at $overlay" >&2
+      exit 1
+    }
+  )
+  sibling_ok || publish_sibling
   SDK="$SIB/$4"
 fi
 echo "$SDK"
