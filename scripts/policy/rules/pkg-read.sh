@@ -109,6 +109,16 @@ function next_el(tag,   p) {
   el = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
   return 1
 }
+function uncomment(document,   before, after, visible) {
+  while ((before = index(document, "<!--"))) {
+    visible = visible substr(document, 1, before - 1)
+    document = substr(document, before + 4)
+    after = index(document, "-->")
+    if (!after) exit 2
+    document = substr(document, after + 3)
+  }
+  return visible document
+}
 { s = s " " $0 }
 '
 pkginfo() {
@@ -229,13 +239,14 @@ case "$cmd" in
     {
       if [ -f "$X/Distribution" ]; then
         awk "$XML"'END {
+          s = uncomment(s)
           rest = s; while (next_el("options")) { v = attr(el, "hostArchitectures"); if (v != "") print "distribution host-architectures " v }
           rest = s; while (next_el("os-version")) {
             v = attr(el, "min"); if (v != "") print "distribution os-version-min " v
             v = attr(el, "max"); if (v != "") print "distribution os-version-max " v
           }
           rest = s; while (next_el("pkg-ref")) { v = attr(el, "version"); if (v != "") print "distribution pkg-ref " attr(el, "id") " " v }
-        }' "$X/Distribution"
+        }' "$X/Distribution" || die "could not read the Distribution of $PKG"
       fi
       components > "$T/comps" || die "could not read the PackageInfo files of $PKG"
       [ -s "$T/comps" ] || die "$PKG has no PackageInfo"

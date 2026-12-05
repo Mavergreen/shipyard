@@ -1,10 +1,13 @@
 # package-install-floor
 
-State: planned; no executable enforcement is claimed.
+State: implemented. The shared writer stamps the product archive's installer
+minimum. Conformance reads the actual Distribution and requires 10.9.5 unless
+a package-scoped deviation explains its different minimum. Every Distribution
+must declare an installer minimum. Bare component packages are assessed
+through their appcast minimum under `compat-floor`.
 
-Contract: The shared package operation stamps a 10.9.5 install floor on a product package; consumers do not hand-edit Distribution or invoke native packagers.
-
-Intended home: `scripts/set_install_floor.sh`.
+Home: `scripts/set_install_floor.sh` and `scripts/check-artifact-conformance.sh`.
+Fixture: `tests/policy-artifact-package-layout-test.sh`.
 
 ## Source context
 
@@ -34,4 +37,4 @@ Binding: Finding:  version-scheme/identifier/bundle-id/launchd-label/install-pat
 
 > | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+The checkout `packager-shared` check covers consumer producer calls.
