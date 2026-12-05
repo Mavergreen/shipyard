@@ -1,8 +1,26 @@
 # preset-icon-current
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for installed Porthole presets.
 
-Existing or intended home: `scripts/check-preset-icons.sh`. Tier: artifact.
+Artifact conformance reads the actual installed preset config from the pkg and
+matches its provider fields to the committed config. The source validator uses
+the native workflow model to check a shared caller for the selected config on
+push and at least weekly. The reusable workflow performs the same source check
+before validating the vendor PNG and finding the configured path in the newest
+vendor package.
+
+The pkg check rejects the declared vendor icon path and a copy matching the
+measured vendor PNG digest. The shared Sparkle icon belongs to the product's
+registered updater. Other packaged artwork needs reliable provenance. An
+authored image can be declared under `## Conformance deviations` as
+`- preset-authored-art:<installed path>: sha256:<digest> <authored provenance>`.
+Unresolved artwork blocks measurement. A matching vendor path or digest fails
+even with an authored-art declaration.
+
+Fixtures cover the installed config and artwork, committed caller selection,
+the push and recurring trigger, and the actual vendor file path in a Debian
+package. See `tests/policy-artifact-preset-source-test.sh`,
+`tests/policy-preset-icon-source-test.sh` and `tests/check-preset-icons-test.sh`.
 
 ## Source context
 

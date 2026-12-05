@@ -313,9 +313,11 @@ fi
 # spec: tests/policy-artifact-preset-source-test.sh -- association with a Porthole preset is an installed pkg fact, independent of workflow presence.
 while read -r kind package path verdict finding;do
   [ "$kind" = preset-icon-source ] || continue
+  identity_finding preset-icon-current measured
   case "$verdict" in
     pass);;
     fail)
+      identity_finding preset-icon-current fail
       printf 'conformance: preset-icon-current: %s %s needs its shared preset icon workflow and matching provider sources (%s)\n' \
         "$package" "$(dec "$path")" "$(dec "$finding")" >&2
       status=1;;
