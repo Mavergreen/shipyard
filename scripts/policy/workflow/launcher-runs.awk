@@ -1,0 +1,39 @@
+# platform: host-agnostic
+# spec: tests/policy-launcher-only-test.sh -- select literal shell bodies unless the runner is positively non-Apple.
+BEGIN{FS="\t"}
+function known_nonapple(job, key,n,i,label,base) {
+ key=job "/runs-on"
+ if(kind[key]=="scalar" && typ[key]=="string")
+  return value[key]~/^(ubuntu|windows)-(latest|slim|[0-9][A-Za-z0-9.-]*)$/
+ if(kind[key]!="list")return 0
+ for(i=0;(key "/" i) in value;i++) {
+  base=key "/" i;label=tolower(value[base])
+  if(kind[base]!="scalar" || typ[base]!="string" || label!~/^[A-Za-z0-9_.-]+$/ || label~/^(macos|darwin)(-|$)/)return 0
+  if(label=="linux" || label=="windows")n++
+ }
+ return n==1
+}
+function run_shell(step,job, field) {
+ field=step "/shell"
+ if(field in kind)return value[field]
+ field=job "/defaults/run/shell"
+ if(field in kind)return value[field]
+ return value["$/defaults/run/shell"]
+}
+$1~/^(map|list|scalar)$/ {
+ kind[$2]=$1;typ[$2]=$3;value[$2]=$4
+ if($1=="scalar" && $3=="string" && $2~/^[$]\/jobs\/[^\/]+\/steps\/[0-9]+\/run$/)script[++n]=$2
+}
+END {
+ for(i=1;i<=n;i++) {
+  step=script[i];sub(/\/run$/,"",step)
+  job=step;sub(/\/steps\/[0-9]+$/,"",job)
+  if(known_nonapple(job))continue
+  shell=run_shell(step,job)
+  if(shell~/^(python|pwsh|powershell|cmd)([[:space:]]|$)/)continue
+  if(shell=="" || shell~/^(bash|sh|dash|ksh|zsh)([[:space:]]|$)/)
+   print "shell\t" value[script[i]]
+  else
+   print "unknown\t" value[script[i]]
+ }
+}

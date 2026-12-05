@@ -15,6 +15,7 @@ done
 [ -d "$root" ] && [ -f "$snapshot" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-build-outputs.XXXXXX");trap 'rm -rf "$w"' EXIT
+. "$SELF/freeze-source-set.sh"
 tab=$(printf '\t')
 : > "$w/results"
 : > "$w/paths"
@@ -60,32 +61,6 @@ prepare_ignore() {
   sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$encoded" "$w/git/$path" || return 2
  done < "$w/ignore-files"
 }
-decode_path() {
- case "$1" in *%*)printf '%s' "$1" | sh "$SELF/format.sh" decode;;*)printf '%s\n' "$1";;esac
-}
-freeze_sources() {
- [ -s "$w/subjects" ] || return 0
- mkdir "$w/staged" || return 2
- last_parent=.
- while IFS="$tab" read -r source_kind encoded digest;do
-  path=$(decode_path "$encoded") || return 2
-  parent=${path%/*};[ "$parent" != "$path" ] || parent=.
-  if [ "$parent" != "$last_parent" ];then
-   mkdir -p "$w/staged/$parent" || return 2
-   last_parent=$parent
-  fi
-  [ -f "$root/$path" ] && [ ! -L "$root/$path" ] && cp "$root/$path" "$w/staged/$path" || return 2
- done < "$w/subjects"
- sh "$SELF/snapshot.sh" --root "$w/staged" --tree --out "$w/staged-inventory" || return 2
- awk -F '\t' '
-  FILENAME==ARGV[1] {expected[$2]=$3;next}
-  $1=="subject" {
-   if($3!="file" || !($2 in expected) || expected[$2]!=$5)bad=1
-   delete expected[$2]
-  }
-  END {for(path in expected)bad=1;exit bad?2:0}
- ' "$w/subjects" "$w/staged-inventory"
-}
 inspect_sources() {
  awk -F '\t' '
   $1=="subject" && $7=="tracked" {
@@ -94,10 +69,10 @@ inspect_sources() {
    else if($2~/[.]sh$/)print "shell\t" $2 "\t" $5
   }
  ' "$w/authored" > "$w/subjects" || return 2
- freeze_sources || return 2
+ policy_freeze_source_set "$root" "$w/subjects" "$w/staged" "$w/staged-inventory" || return 2
  while IFS="$tab" read -r source_kind encoded digest;do
   rm -f "$w/model" || return 2
-  path=$(decode_path "$encoded") || return 2
+  path=$(policy_decode_path "$encoded") || return 2
   file=$w/staged/$path
   rc=0
   case "$source_kind" in

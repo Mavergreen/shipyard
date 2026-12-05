@@ -38,6 +38,9 @@ function word_done(   base) {
     if (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^(source|[.])$/) {wrapper_shell=1;return}
     if (wrapper_path(w))report("build/version.sh")
   }
+  if (check=="launcher-only" && w~/(^|\/)xcrun$/) { flags=1;cmdword=w;return }
+  if (flags && cmdword=="xcrun" && w~/^(--find|-f)$/) { cmdpos=0;flags=0;return }
+  if (flags && cmdword=="xcrun" && w~/^(--sdk|--toolchain|-sdk|-toolchain)$/) { skiparg=1;return }
   if (w in prefix) { flags = 1; sudo = (w == "sudo"); cmdword = w; return }
   if (flags && cmdword == "command" && w ~ /^-[vV]$/) { cmdpos = 0; flags = 0; return }
   if (flags && w ~ /^-/) { if (sudo && w ~ /^-[ugCph]$/) skiparg = 1; return }
@@ -45,6 +48,8 @@ function word_done(   base) {
   base = w; sub(/.*\//, "", base)
   if (check == "cmake-build-output") {
     if (!fndef && base~/^(cmake|shipyard-cmake)$/) cmake_call=1
+  } else if (check == "launcher-only") {
+    if (!fndef && base~/^(cmake|ctest|cpack)$/) report(base)
   } else if (check == "shared-helpers") {
     if (base in removed_alias) report(base)
   } else if (!fndef && (base in ban) && !guard) report(base)

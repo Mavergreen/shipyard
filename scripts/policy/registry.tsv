@@ -131,7 +131,7 @@ key-scan-before-publish	runtime	declared	-	typed	scoped	key-scan-before-publish.
 large-package-components	artifact	declared	-	typed	scoped	large-package-components.md	planned	check	artifact	legacy-home=scripts/set_install_floor.sh	pending
 launchd-label	artifact	declared	rules/artifact.sh	typed	scoped	launchd-label.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
 launcher-discovery	operation	declared	-	typed	scoped	launcher-discovery.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
-launcher-only	operation	declared	-	typed	scoped	launcher-only.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
+launcher-only	checkout	authored-cmake-invocations	rules/launcher-only.sh	path	scoped	launcher-only.md	implemented	check	checkout	native-workflow-and-shell-command-discovery	tests/policy-launcher-only-test.sh
 layout-retirement	artifact	declared	-	typed	scoped	layout-retirement.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 legacy-gate-coverage	checkout	declared	-	typed	scoped	legacy-gate-coverage.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 legacy-grandfather-burndown	checkout	declared	-	typed	scoped	legacy-grandfather-burndown.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending

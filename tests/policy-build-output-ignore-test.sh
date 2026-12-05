@@ -23,7 +23,7 @@ YAML
 cat > "$r/scripts/stage.sh" <<'SCRIPT'
 #!/bin/sh
 # platform: host-agnostic
-cmake -S . -B redundant \
+shipyard-cmake -S . -B redundant \
   -Bbuild/staged
 SCRIPT
 cat > "$r/CMakePresets.json" <<'JSON'
