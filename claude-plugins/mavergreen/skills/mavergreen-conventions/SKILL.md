@@ -2783,16 +2783,16 @@ has nothing left to prune.
 
 | Key | From | Notes |
 |---|---|---|
-| `identifier` | the registry | the pkg receipt; not a flag, so it cannot disagree with the registry |
-| `name` | `--name` | display |
-| `product` | `--product` | the short name; must equal the tree's directory name |
-| `group` | `--group` | defaults to `product` |
+| `identifier` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain registry-line-identity` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:5 --> | |
+| `name` | `shipyard-check --explain manifest-generated` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:6 --> | |
+| `product` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain product-single-prefix` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:7 --> | |
+| `group` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain line-group` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:8 --> | |
 | `line` | `--line` | empty for a product with one line |
-| `version` | `--version` | |
-| `appcast` | the registry | the product's feed (`product-name.sh feed <product>`) when it stages an updater, else empty; `--appcast` is refused |
-| `exports-exclude` | `--exclude`, repeatable | tree-relative paths kept out of the farm |
-| `replaces` | `--replaces /abs/path=tree/path`, repeatable | system-replace, below |
-| `outside` | **the stage itself** | every file or link staged outside the tree, collapsed to its enclosing `.app`, `.kext`, `.prefPane`, `.plugin`, `.bundle`, `.framework` or `.jdk` |
+| `version` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain version-derived` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:10 --> | |
+| `appcast` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain feed` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:11 --> | |
+| `exports-exclude` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain export-exclusions` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:12 --> | |
+| `replaces` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain system-replace-target` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:13 --> | |
+| `outside` | `shipyard-check --explain manifest-outside-complete` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:14 --> | |
 | `generated` | `--generated REL`, repeatable | files the product creates at install time outside its tree, which no payload carries (a preset's materialized viewer app); same shape rules as `outside`, never required to exist |
 
 <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:16 -->
