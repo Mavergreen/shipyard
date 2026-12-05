@@ -41,7 +41,10 @@ case "$1 $2" in
   "api --method")
     [ "$3:$4:$5" = 'GET:--paginate:repos/Mavergreen/thing/actions/workflows/release.yml/runs' ] || exit 97
     for arg in "$@"; do
-      case "$arg" in status=*) state=${arg#status=} ;; esac
+      case "$arg" in
+        branch=*) printf '%s\n' "$arg" >> "$STUB/queue-ref" ;;
+        status=*) state=${arg#status=} ;;
+      esac
     done
     if [ -f "$STUB/queue-$state" ]; then
       cat "$STUB/queue-$state"
@@ -102,6 +105,17 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
   run sh "$HELPER" thing
   [ "$status" -eq 0 ]
   grep -Fq 'ref=main -f inputs[repackage]=true' "$STUB/log"
+}
+
+@test "honors --ref when reading, checking and dispatching a release input" {
+  dispatch_inputs release
+  echo 1.0-mavericks.2 > "$STUB/after"
+  run sh "$HELPER" thing --ref topic/release
+  [ "$status" -eq 0 ]
+  [ "$(cat "$STUB/workflow-ref")" = 'ref=topic/release' ]
+  [ "$(sort -u "$STUB/queue-ref")" = 'branch=topic/release' ]
+  [ "$(wc -l < "$STUB/queue-ref" | tr -d ' ')" -eq 5 ]
+  grep -Fq 'ref=topic/release -f inputs[release]=true' "$STUB/log"
 }
 
 @test "dispatches plainly where the release.yml declares no input" {
