@@ -74,7 +74,23 @@ teardown() { rm -rf "$WORK"; }
   : > "$STUB/exists"; : > "$STUB/main"
   mkdir -p "$STUB/tree/.github/workflows"
   printf 'on: [push]\njobs:\n  conventions:\n    uses: ./.github/workflows/family-conventions.yml\n' > "$STUB/tree/.github/workflows/conv.yml"
-  printf 'on: pull_request\njobs:\n  required:\n    name: required (ci)\n' > "$STUB/tree/.github/workflows/ci.yml"
+  cat > "$STUB/tree/.github/workflows/ci.yml" <<'YAML'
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: true
+  required:
+    name: required (ci)
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Mavergreen/shipyard/.github/actions/required-gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
+YAML
   run sh "$HELPER" settle newthing
   [ "$status" -eq 0 ]
   grep -q '"delete_branch_on_merge":false,"default_branch":"main"}$' "$STUB/log"

@@ -14,8 +14,12 @@ wf() {
   git -C "$REPO" add ".github/workflows/$1"
 }
 
+build_job() {
+  printf '  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n'
+}
+
 gate() {
-  printf '  required:\n    name: required (%s)\n    needs: [build]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n' "$1"
+  printf '  required:\n    name: required (%s)\n    needs: [build]\n    if: always()\n    runs-on: ubuntu-latest\n    steps:\n      - uses: Mavergreen/shipyard/.github/actions/required-gate@v1\n        with:\n          needs: ${{ toJSON(needs) }}\n' "$1"
 }
 
 @test "map on: with pull_request is gated" {
@@ -26,14 +30,14 @@ gate() {
 }
 
 @test "scalar on: pull_request is gated" {
-  { printf 'on: pull_request\njobs:\n'; gate scalar; } | wf scalar.yml
+  { printf 'on: pull_request\njobs:\n'; build_job; gate scalar; } | wf scalar.yml
   run sh "$CHECKS" "$REPO"
   [ "$status" -eq 0 ]
   [ "$output" = "required (scalar)" ]
 }
 
 @test "list on: [push, pull_request] is gated" {
-  { printf 'on: [push, pull_request]\njobs:\n'; gate listy; } | wf listy.yml
+  { printf 'on: [push, pull_request]\njobs:\n'; build_job; gate listy; } | wf listy.yml
   run sh "$CHECKS" "$REPO"
   [ "$status" -eq 0 ]
   [ "$output" = "required (listy)" ]
@@ -76,8 +80,8 @@ gate() {
 
 @test "output is sorted and combines both kinds" {
   printf 'on: [push]\njobs:\n  conventions:\n    uses: ./.github/workflows/family-conventions.yml\n' | wf conv.yml
-  { printf 'on: pull_request\njobs:\n'; gate zed; } | wf zed.yml
-  { printf 'on: pull_request\njobs:\n'; gate alpha; } | wf alpha.yml
+  { printf 'on: pull_request\njobs:\n'; build_job; gate zed; } | wf zed.yml
+  { printf 'on: pull_request\njobs:\n'; build_job; gate alpha; } | wf alpha.yml
   run sh "$CHECKS" "$REPO"
   [ "$status" -eq 0 ]
   [ "$output" = "conventions / conventions
@@ -93,7 +97,7 @@ required (zed)" ]
 }
 
 @test "a gate with the wrong name fails naming the file" {
-  { printf 'on: pull_request\njobs:\n'; gate other; } | wf wrong.yml
+  { printf 'on: pull_request\njobs:\n'; build_job; gate other; } | wf wrong.yml
   run sh "$CHECKS" "$REPO"
   [ "$status" -eq 1 ]
   [[ "$output" == *"wrong.yml"* ]] || false
@@ -107,7 +111,7 @@ required (zed)" ]
 }
 
 @test "untracked workflows are ignored" {
-  { printf 'on: pull_request\njobs:\n'; gate ci; } | wf ci.yml
+  { printf 'on: pull_request\njobs:\n'; build_job; gate ci; } | wf ci.yml
   printf 'on: pull_request\njobs:\n  build:\n    runs-on: ubuntu-latest\n' > "$REPO/.github/workflows/untracked.yml"
   run sh "$CHECKS" "$REPO"
   [ "$status" -eq 0 ]
@@ -169,7 +173,7 @@ required (release)" ]
 }
 
 @test "native discovery is independent of a broken PyYAML installation" {
-  { printf 'on: pull_request\njobs:\n'; gate native; } | wf native.yml
+  { printf 'on: pull_request\njobs:\n'; build_job; gate native; } | wf native.yml
   mkdir "$REPO/no-yaml"
   printf 'raise ImportError("blocked reference parser")\n' > "$REPO/no-yaml/yaml.py"
   run env PYTHONPATH="$REPO/no-yaml" sh "$CHECKS" "$REPO"
@@ -178,7 +182,7 @@ required (release)" ]
 }
 
 @test "duplicate workflow keys cannot silently replace required-check wiring" {
-  { printf 'on: push\non: pull_request\njobs:\n'; gate duplicate; } | wf duplicate.yml
+  { printf 'on: push\non: pull_request\njobs:\n'; build_job; gate duplicate; } | wf duplicate.yml
   run sh "$CHECKS" "$REPO"
   [ "$status" -eq 1 ]
   [[ "$output" == *"duplicate"* ]] || false
@@ -203,4 +207,59 @@ required (release)" ]
   run sh "$CHECKS" "$REPO"
   [ "$status" -eq 1 ]
   [[ "$output" == *"empty.yml"* ]] || false
+}
+
+
+@test "a required job cannot omit another declared job" {
+  { printf 'on: pull_request\njobs:\n'; build_job; printf '  tests:\n    runs-on: ubuntu-latest\n'; gate ci; } | wf ci.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"every other job"* ]] || false
+}
+
+@test "a required job needs the always gate even after a failed dependency" {
+  { printf 'on: pull_request\njobs:\n'; build_job; gate ci | sed 's/always()/success()/'; } | wf ci.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"after failed dependencies"* ]] || false
+}
+
+@test "the required gate must receive the current exact needs context" {
+  { printf 'on: pull_request\njobs:\n'; build_job; gate ci | sed 's/toJSON(needs)/toJSON(inputs)/'; } | wf ci.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"toJSON(needs)"* ]] || false
+}
+
+@test "a lookalike required action and a conditional verified action cannot certify the gate" {
+  { printf 'on: pull_request\njobs:\n'; build_job; gate ci | sed 's@Mavergreen/shipyard@Other/untrusted@'; } | wf ci.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"registered shared required-gate action"* ]] || false
+  { printf 'on: pull_request\njobs:\n'; build_job; gate ci | sed 's/        with:/        if: ${{ false }}\
+        with:/'; } | wf ci.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"gate action must run and fail normally"* ]] || false
+}
+
+@test "the workflow rule uses the same source-bound discovery verdict" {
+  { printf 'on: pull_request\njobs:\n'; build_job; gate ci; } | wf ci.yml
+  parent="$BATS_TEST_DIRNAME/../scripts/policy"
+  snapshot=$BATS_TEST_TMPDIR/source
+  sh "$parent/snapshot.sh" --root "$REPO" --out "$snapshot"
+  run sh "$parent/workflow/required-gate-check.sh" required-gate-complete --root "$REPO" --snapshot "$snapshot" --kind product
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'result\trequired-gate-complete\tpass\t.'* ]] || false
+  printf '\n# mutate the checkout after capture\n' >> "$REPO/.github/workflows/ci.yml"
+  run sh "$parent/workflow/required-gate-check.sh" required-gate-complete --root "$REPO" --snapshot "$snapshot" --kind product
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'result\trequired-gate-complete\tblocked\t.'* ]] || false
+}
+
+@test "a local lookalike action is never accepted by its path alone" {
+  { printf 'on: pull_request\njobs:\n'; build_job; gate ci | sed 's#Mavergreen/shipyard/\.github/actions/required-gate@v1#./.github/actions/required-gate#'; } | wf ci.yml
+  run sh "$CHECKS" "$REPO"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"required checkout of the current source"* ]] || false
 }
