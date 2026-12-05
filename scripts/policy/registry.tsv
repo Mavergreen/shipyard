@@ -368,8 +368,8 @@ toolchain-path-parity	operation	validated-installed-action-prefix	shipyard-insta
 toolchain-pinned	workflow	declared	-	typed	scoped	toolchain-pinned.md	planned	check	workflow	legacy-home=.github/workflows/repackage-on-ingredient-bump.yml	pending
 toolchain-sdk-both	runtime	declared	-	typed	scoped	toolchain-sdk-both.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 toolchain-single-product	artifact	declared	-	typed	scoped	toolchain-single-product.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
-transition-exit-task	decision	declared	-	typed	scoped	transition-exit-task.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
-transition-plan-current	decision	declared	-	typed	scoped	transition-plan-current.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
+transition-exit-task	checkout	declared-temporary-compatibility	rules/transitions.sh	typed	none	transition-exit-task.md	implemented	check	checkout	source-bound-temporary-decision-and-typed-exit-record	tests/policy-transition-exit-test.sh
+transition-plan-current	checkout	declared-temporary-compatibility	rules/transitions.sh	typed	none	transition-plan-current.md	implemented	check	checkout	source-bound-temporary-decision-and-typed-exit-record	tests/policy-transition-exit-test.sh
 tree-clean-paired	operation	reviewed-build-workflow	workflow/graph.sh	build-step	none	tree-clean-paired.md	implemented	verify-tree-clean-pair	workflow-graph	complete-local-closure-reviewed-roles-and-selected-build-outcomes	tests/policy-tree-clean-paired-test.sh
 uninstall-complete	runtime	declared	-	typed	scoped	uninstall-complete.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 uninstall-dependents	operation	installed-dependent-links	rules/installed-helper.sh	typed	none	uninstall-dependents.md	implemented	mavergreen-uninstall	installed-helper	target-volume-product-trees-and-resolved-link-destinations	tests/policy-installed-helper-output-test.sh

@@ -49,6 +49,8 @@ clean	scaffold-drift	not-applicable
 clean	shell-helper-names	not-applicable
 clean	subshell-status-read	not-applicable
 clean	target-gap-scoped	not-applicable
+clean	transition-exit-task	not-applicable
+clean	transition-plan-current	not-applicable
 clean	upstream-pin	not-applicable
 clean	user-presets-private	not-applicable
 clean	vendored-tree-immutable	not-applicable
@@ -84,6 +86,8 @@ tracked-version	scaffold-drift	not-applicable
 tracked-version	shell-helper-names	not-applicable
 tracked-version	subshell-status-read	not-applicable
 tracked-version	target-gap-scoped	not-applicable
+tracked-version	transition-exit-task	not-applicable
+tracked-version	transition-plan-current	not-applicable
 tracked-version	upstream-pin	not-applicable
 tracked-version	user-presets-private	not-applicable
 tracked-version	vendored-tree-immutable	not-applicable
@@ -119,6 +123,8 @@ tracked-work	scaffold-drift	not-applicable
 tracked-work	shell-helper-names	not-applicable
 tracked-work	subshell-status-read	not-applicable
 tracked-work	target-gap-scoped	not-applicable
+tracked-work	transition-exit-task	not-applicable
+tracked-work	transition-plan-current	not-applicable
 tracked-work	upstream-pin	not-applicable
 tracked-work	user-presets-private	not-applicable
 tracked-work	vendored-tree-immutable	not-applicable
