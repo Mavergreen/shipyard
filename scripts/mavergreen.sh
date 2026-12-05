@@ -58,7 +58,7 @@ need_product() {
 }
 group_of() { _g="$(mf "$1" group)"; printf '%s' "${_g:-$1}"; }
 selection() { cat "$SEL/$1" 2>/dev/null || true; }
-set_selection() { mkdir -p "$SEL" && printf '%s\n' "$2" > "$SEL/$1"; }
+set_selection() { writable_selection "$1" && mkdir -p "$SEL" && printf '%s\n' "$2" > "$SEL/$1"; }
 installed() { for _m in "$MG"/*/mavergreen.plist; do if [ -f "$_m" ]; then basename "$(dirname "$_m")"; fi; done; }
 
 exports() {
@@ -96,6 +96,10 @@ refusals() {
   printf '%s\n' "$2" | while IFS="	" read -r _link _rel; do
     [ -n "$_link" ] || continue
     _full="$MG/$_link"
+    if ! selected_volume_parent "$_full";then
+      echo "$_link has a parent directory that resolves outside $ROOT"
+      continue
+    fi
     [ -L "$_full" ] || { [ ! -e "$_full" ] || echo "$_link exists and is not a mavergreen link"; continue; }
     _o="$(owner "$_full")"
     _actual="$(readlink "$_full")"
@@ -117,7 +121,7 @@ place() {
     _place_failed=0
     while IFS="	" read -r _link _rel; do
       [ -n "$_link" ] || continue
-      if ! mkdir -p "$MG/${_link%/*}" || ! rm -f "$MG/$_link" \
+      if ! selected_volume_parent "$MG/$_link" || ! mkdir -p "$MG/${_link%/*}" || ! rm -f "$MG/$_link" \
         || ! ln -s "$(farm_target "$_link" "$1" "$_rel")" "$MG/$_link"; then
         echo "mavergreen: could not place farm link $_link for $1" >&2
         _place_failed=1
@@ -155,14 +159,19 @@ unlink_bare_of_group() {
   for _o in $(installed); do
     [ "$(group_of "$_o")" = "$1" ] || continue
     exports "$_o" | while IFS= read -r _rel; do
-      if [ -L "$MG/$_rel" ] && [ "$(owner "$MG/$_rel")" = "$_o" ]; then rm -f "$MG/$_rel"; fi
+      if [ -L "$MG/$_rel" ] && [ "$(readlink "$MG/$_rel")" = "$(farm_target "$_rel" "$_o" "$_rel")" ];then
+        selected_volume_parent "$MG/$_rel" || die "refusing to unlink $_rel outside $ROOT"
+        rm -f "$MG/$_rel"
+      fi
     done
   done
 }
 
 do_link() {
   need_product "$1"
-  _g="$(group_of "$1")"; _s="$(selection "$_g")"
+  _g="$(group_of "$1")"
+  valid "$_g" || die "$1 declares an invalid group name: '$_g'"
+  _s="$(selection "$_g")"
   if [ -z "$_s" ] || [ ! -f "$(manifest "$_s")" ]; then _s="$1"; fi
   _mode=versioned; [ "$_s" = "$1" ] && _mode=bare
   _plan="$(plan_links "$1" "$_mode")"
@@ -180,6 +189,7 @@ do_select() {
   _plan="$(plan_links "$2" bare)"
   _bad="$(refusals "$2" "$_plan")"
   [ -z "$_bad" ] || die "refusing to select $2: $(printf '%s' "$_bad" | tr '\n' ';')"
+  writable_selection "$1" || return 1
   unlink_bare_of_group "$1"
   set_selection "$1" "$2"
   place "$2" "$_plan"
@@ -287,7 +297,7 @@ do_system_replace() {
   _volume="${_volume%/}"
   _product_root="$(phys_path "$MG/$1")" || die "cannot resolve $1's product tree"
   case "$_product_root/" in "$_volume/"*) ;; *) die "$1's product tree is outside $ROOT" ;; esac
-  restore_parent_in_root "$_b" "$_volume" && [ ! -L "$_b" ] \
+  path_parent_in_volume "$_b" "$_volume" && [ ! -L "$_b" ] \
     || die "$1's saved replacement state is outside $ROOT"
   _backup_root="$(phys_path "$_b")" || die "cannot resolve $1's saved replacement state"
   while IFS="	" read -r _abs _rel; do
@@ -307,9 +317,9 @@ do_system_replace() {
     [ -f "$_source" ] || [ -L "$_source" ] \
       || die "$1 declares $_abs -> $_rel, but $_rel is a directory or other unsupported type; system-replace swaps files and symlinks only"
     _want="/usr/local/mavergreen/$1/$_rel"; _cur="$R$_abs"
-    restore_parent_in_root "$_cur" "$_volume" \
+    path_parent_in_volume "$_cur" "$_volume" \
       || die "$1 declares $_abs -> $_rel, but $_abs resolves outside $ROOT"
-    restore_parent_in_root "$_b$_abs" "$_backup_root" \
+    path_parent_in_volume "$_b$_abs" "$_backup_root" \
       || die "$1 declares $_abs -> $_rel, but its backup resolves outside $ROOT"
     if [ -e "$_cur" ] && [ ! -f "$_cur" ] && [ ! -L "$_cur" ];then
       die "$1 declares $_abs -> $_rel, but $_abs is a directory or other unsupported type; system-replace swaps files and symlinks only"
@@ -334,10 +344,28 @@ EOF
 $_entries
 EOF
 }
-# spec: scripts/policy/explain/system-restore-no-clobber.md -- resolve even an absent destination's deepest existing parent under the selected root.
-restore_parent_in_root() {
-  _sr_dir="$(phys_path "$(dirname "$1")")" || return 1
-  case "$_sr_dir/" in "$2/"*) return 0 ;; *) return 1 ;; esac
+# spec: tests/policy-installed-helper-output-test.sh -- use the physical parent even when the final state directory has not been created.
+path_parent_in_volume() {
+  _root_parent="$(phys_path "$(dirname "$1")")" || return 1
+  case "$_root_parent/" in
+    *"/../"*|*"/./"*) return 1 ;;
+    "$2/"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+selected_volume_parent() {
+  _selected_root="$(CDPATH='' cd -P "$ROOT" && pwd -P)" || return 1
+  path_parent_in_volume "$1" "${_selected_root%/}"
+}
+writable_state() {
+  if ! selected_volume_parent "$2" || [ -L "$2" ];then
+    echo "mavergreen: refusing $1 -- its path is a symlink or resolves outside $ROOT" >&2
+    return 1
+  fi
+}
+writable_selection() {
+  valid "$1" || { echo "mavergreen: invalid selection group '$1'" >&2; return 1; }
+  writable_state "selection for $1" "$SEL/$1"
 }
 do_system_restore() {
   need_product "$1"
@@ -358,7 +386,7 @@ do_system_restore() {
   while IFS= read -r _relpath; do
     [ -n "$_relpath" ] || continue
     _abs="/$_relpath"; _cur="$R$_abs"
-    if ! restore_parent_in_root "$_cur" "${_volume%/}";then
+    if ! path_parent_in_volume "$_cur" "${_volume%/}";then
       echo "mavergreen: refusing to restore $_abs outside the selected volume $ROOT" >&2
       _rfail=1
       continue
@@ -393,7 +421,7 @@ EOF
     if [ -e "$_b$_abs" ] || [ -L "$_b$_abs" ];then continue;fi
     if [ -f "$_restored_log" ] && grep -qxF "${_abs#/}" "$_restored_log";then continue;fi
     _cur="$R$_abs"
-    if ! restore_parent_in_root "$_cur" "${_volume%/}";then
+    if ! path_parent_in_volume "$_cur" "${_volume%/}";then
       echo "mavergreen: refusing to restore $_abs outside the selected volume $ROOT" >&2
       _rfail=1
     elif owns_replace_link "$_cur" "$_want_prefix"; then
@@ -660,7 +688,10 @@ do_uninstall() {
         _failed=1
       fi
     else
-      rm -f "$SEL/$_g" || { echo "mavergreen: could not clear selection for $_g" >&2; _failed=1; }
+      if ! valid "$_g" || ! writable_selection "$_g" || ! rm -f "$SEL/$_g";then
+        echo "mavergreen: could not clear selection for $_g" >&2
+        _failed=1
+      fi
     fi
   fi
   forget_receipts "$_id" || _failed=1
@@ -800,9 +831,12 @@ slim_tree() {
 slim_apply() {
   need_product "$1"
   _eff="$(slim_setting "$2")"; _eff="${_eff%%	*}"
-  if [ "$_eff" = off ]; then rm -f "$(slim_dir)/slimmed/$1"; return 0; fi
+  _mk="$(slim_dir)/slimmed/$1"
+  if [ "$_eff" = off ]; then writable_state "$1's slim marker" "$_mk" && rm -f "$_mk"; return; fi
   if [ -z "$(mf_array "$1" slim-host)" ]; then echo "mavergreen: $1 declares no host payload; nothing to slim"; return 0; fi
-  _mk="$(slim_dir)/slimmed/$1"; _had=0
+  [ ! -L "$MG/$1" ] && selected_volume_parent "$MG/$1" || die "refusing to slim $1 outside $ROOT"
+  writable_state "$1's slim marker" "$_mk" || return 1
+  _had=0
   [ ! -f "$_mk" ] || _had=1
   mkdir -p "$(slim_dir)/slimmed"; printf '%s\n' "$2" > "$_mk"
   _n="$(slim_tree "$1" "$2")" || exit $?
@@ -819,10 +853,12 @@ do_slim() {
       _st="$(slim_setting "$_ha")"
       printf 'slim: %s, %s\n' "${_st%%	*}" "${_st#*	}" ;;
     on)
+      writable_state "slim setting" "$(slim_dir)/slim" || return 1
       mkdir -p "$(slim_dir)"; printf 'on\n' > "$(slim_dir)/slim"
       pick_reader
       for _p in $(installed); do slim_apply "$_p" "$_ha"; done ;;
     off)
+      writable_state "slim setting" "$(slim_dir)/slim" || return 1
       mkdir -p "$(slim_dir)"; printf 'off\n' > "$(slim_dir)/slim"
       _done="$(ls "$(slim_dir)/slimmed" 2>/dev/null | tr '\n' ' ')"; _done="${_done% }"
       if [ -n "$_done" ]; then echo "mavergreen: slimming is off; reinstall these to restore their other slices: $_done"

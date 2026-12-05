@@ -435,11 +435,12 @@ if [ -x /usr/libexec/PlistBuddy ];then
 fi
 
 # spec: scripts/policy/explain/uninstall-complete.md -- a failed unlink and receipt operation must leave later cleanup steps running on the explicit scratch volume.
-product fd fixture-cleanup 1 1.0-mavericks.1 --generated etc/cleanup-output --generated etc/never-created
+product fd fixture-cleanup 1 1.0-mavericks.1 --generated etc/cleanup-output --generated etc/never-created --generated Library/LaunchAgents/dev.mavergreen.fixture.plist
 product rg fixture-cleanup 2 1.0-mavericks.1
 observe link fd
 observe link rg
-mkdir -p "$volume/etc" "$farm/var/fd" "$w/cleanup-tools"
+mkdir -p "$volume/etc" "$farm/var/fd" "$w/cleanup-tools" "$volume/Library/LaunchAgents"
+printf 'fixture job\n' > "$volume/Library/LaunchAgents/dev.mavergreen.fixture.plist"
 printf 'generated output\n' > "$volume/etc/cleanup-output"
 printf 'private state\n' > "$farm/var/fd/state"
 FIXTURE_UNLINK_FAILURE=$farm/bin/tool-1
@@ -459,7 +460,13 @@ case "$3" in
  *) exit 1 ;;
 esac
 RECEIPTS
-chmod 755 "$w/cleanup-tools/rm" "$w/cleanup-tools/pkgutil"
+FIXTURE_LAUNCH_LOG=$w/cleanup-launchctl
+export FIXTURE_LAUNCH_LOG
+cat > "$w/cleanup-tools/launchctl" <<'LAUNCH'
+#!/bin/sh
+printf '%s\n' "$*" >> "$FIXTURE_LAUNCH_LOG"
+LAUNCH
+chmod 755 "$w/cleanup-tools/rm" "$w/cleanup-tools/pkgutil" "$w/cleanup-tools/launchctl"
 rc=0
 PATH="$w/cleanup-tools:$PATH" observe uninstall fd > "$w/cleanup-out" 2> "$w/cleanup-error" || rc=$?
 if [ "$rc" -ne 1 ] || [ -e "$farm/fd" ] || [ -e "$farm/var/fd" ] || [ -e "$volume/etc/cleanup-output" ];then
@@ -467,6 +474,8 @@ if [ "$rc" -ne 1 ] || [ -e "$farm/fd" ] || [ -e "$farm/var/fd" ] || [ -e "$volum
  cat "$w/cleanup-error"
  exit 1
 fi
+[ ! -e "$FIXTURE_LAUNCH_LOG" ] && [ ! -e "$volume/Library/LaunchAgents/dev.mavergreen.fixture.plist" ] \
+ || { echo 'FAIL: nonboot uninstall did not remove its job without contacting launchctl';exit 1; }
 [ ! -L "$farm/sbin/tool-admin-1" ]
 [ ! -L "$farm/share/man/man1/tool-1.1.gz" ]
 [ "$(observe select fixture-cleanup)" = rg ]
@@ -522,4 +531,44 @@ done
 [ "$(cat "$slim_product/bin/archive")" = '!<arch>' ]
 [ "$(cat "$slim_product/bin/text")" = 'not a Mach-O' ]
 [ "$(wc -c < "$slim_product/bin/truncated" | tr -d ' ')" -eq 8 ]
+# spec: scripts/policy/explain/helper-root-safe.md -- alternate-volume operations cannot publish farm links or selection state into a different volume.
+product tailscale tailscale '' 1.0-mavericks.1
+rm -rf "$farm/tailscale/bin" "$farm/tailscale/sbin" "$farm/tailscale/share"
+mkdir "$farm/tailscale/bin"
+printf 'fixture tool\n' > "$farm/tailscale/bin/fixture-tail"
+mv "$farm/bin" "$farm/inside-bin"
+mkdir "$w/outside-farm"
+ln -s "$w/outside-farm" "$farm/bin"
+if observe link tailscale > "$w/root-link-out" 2> "$w/root-link-error";then
+ echo 'FAIL: link followed a farm parent outside the selected volume'
+ exit 1
+fi
+grep -q 'bin/fixture-tail.*outside' "$w/root-link-error"
+[ ! -e "$w/outside-farm/fixture-tail" ] && [ ! -L "$w/outside-farm/fixture-tail" ] && [ "$(observe select tailscale)" = '' ]
+rm "$farm/bin"
+mv "$farm/inside-bin" "$farm/bin"
+selection_dir=$farm/var/mavergreen/selections
+mv "$selection_dir" "$w/selections"
+mkdir "$w/outside-selection"
+ln -s "$w/outside-selection" "$selection_dir"
+if observe select tailscale tailscale > "$w/root-select-out" 2> "$w/root-select-error";then
+ echo 'FAIL: select followed its state parent outside the selected volume'
+ exit 1
+fi
+grep -q 'selection.*outside' "$w/root-select-error"
+[ ! -e "$w/outside-selection/tailscale" ]
+rm "$selection_dir"
+mv "$w/selections" "$selection_dir"
+link_target bin/tool ../rg/bin/tool
+rm "$FIXTURE_SLIM_MARKER"
+printf 'untouched settings\n' > "$w/foreign-slim-state"
+ln -s "$w/foreign-slim-state" "$FIXTURE_SLIM_MARKER"
+cp "$w/thin-arm64" "$FIXTURE_SLIM_PAYLOAD"
+if MAVERGREEN_HOST_ARCH=x86_64 observe slim apply ed25519 > "$w/root-slim-out" 2> "$w/root-slim-error";then
+ echo 'FAIL: slim wrote through an unowned state symlink'
+ exit 1
+fi
+grep -q 'slim marker.*symlink' "$w/root-slim-error"
+[ "$(cat "$w/foreign-slim-state")" = 'untouched settings' ]
+cmp -s "$w/thin-arm64" "$FIXTURE_SLIM_PAYLOAD"
 printf 'PASS: policy-installed-helper-output\n'
