@@ -3410,10 +3410,8 @@ and checks a repo's set.
 - **Expected, two to six subject topics** saying what the software is: the upstream's name, its
   language, its domain (`openssh` `ssh` `sftp`; `ripgrep` `grep` `rust`). Not a product short name
   (`go126`). A repo with none passes with a warning.
-- **Refused:** a retired spelling of a family topic (`macosx`, `mac-os-x`, `osx-mavericks`,
-  `macos-mavericks`, `macosx-mavericks`, `osx-10-9`, `macos-10-9`), and anything outside GitHub's form:
-  `a-z`, `0-9` and `-`, starting with a letter or digit, at most 50 characters, at most 20 per repo.
-- **Exempt:** `.github`, the org's profile repo.
+<!-- shipyard-policy retired repository-topics:6 -->
+<!-- shipyard-policy retired repository-topics:7 -->
 
 `create` takes the kind and the subjects and adds the family topics, refusing before it creates
 anything when the set breaks the rule. `settle` ends by reading the repo's topics and exits 1, naming
