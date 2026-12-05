@@ -279,7 +279,7 @@ retired-toolchain-names	operation	tracked-toolchain-consumers	rules/retired-tool
 root-derived	checkout	rooted-build-and-version-entrypoints	rules/root-derived.sh	typed	scoped	root-derived.md	implemented	check	checkout	frozen-script-relative-startup-bindings	tests/policy-root-derived-test.sh
 rosetta-build-alternative	runtime	declared	-	typed	scoped	rosetta-build-alternative.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
 rosetta-exception-approved	runtime	declared	-	typed	scoped	rosetta-exception-approved.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
-rosetta-none	runtime	declared	-	typed	scoped	rosetta-none.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
+rosetta-none	runtime	declared	-	typed	scoped	rosetta-none.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh,family-declaration-retirement-and-indirect-execution-pending	tests/check-standalone-archive-test.sh
 rule-explanation-fixtures	checkout	policy-source	rules/registry-metadata.sh	path	none	rule-explanation-fixtures.md	implemented	check	checkout	tracked-rule-registry-and-fixtures	tests/policy-rule-metadata-test.sh
 run-queue-inspected	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	run-queue-inspected.md	implemented	preflight	lifecycle	fresh-complete-Fleet-run-observation	tests/lifecycle-preflight-test.sh
 runner-memory	operation	observed-linux-job-oom	cargo-runner-memory.sh	typed	none	runner-memory.md	implemented	cargo-runner-memory	post-oom-retry-environment	observed-oom-dedicated-swap-and-writable-mnt-build-root	tests/cargo-runner-memory-test.sh

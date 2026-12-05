@@ -53,6 +53,14 @@ Binding: Finding:  rosetta-none: check25 tracks spelled uses even quoted outside
 
 > | **25.** A tracked `*.sh`, `*.yml`, `*.yaml`, `*.cmake`, `CMakeLists.txt` or `*.bats` file, `tests/` included, whose content — outside a whole comment line or a trailing ` #…` remark — contains `arch -x86_64`, `arch -arch x86_64`, `/usr/bin/arch -x86_64` or `softwareupdate --install-rosetta`, carries a matching `rosetta:<path>` deviation | The family is retiring Rosetta (see "Rosetta", above) — an undeclared use is invisible until someone has to sweep every repo by hand the day macOS 28 ships. There is no exemption for `tests/`: a test that still runs the shipped x86_64 product under Rosetta runs translated, so it needs a declaration until it moves to the acceptance job. This is a text match, not a command-position check like 23's: a quoted MENTION on an otherwise-unrelated line (`echo "… arch -x86_64 …"`) still counts, because excluding quotes reliably is not practical in BWK awk/sed. **Known limits:** `arch -e VAR=… -x86_64` (something between `arch` and its flag) and `arch "-x86_64"` (the flag itself quoted) are both invisible, since the match needs the literal flag text directly after `arch`; so is a build that runs an x86_64 binary it built earlier some other way (an Apple Silicon build whose `make` just executes x86_64 host tools it compiled). Both still need a declaration and rely on it alone, not on being caught |
 
+`check-standalone-archive.sh --run` starts archive programs only when the
+measured hardware and process architecture agree. It preserves static checks
+on other hosts and blocks on an unreadable Darwin hardware query. Before
+starting any entries, it checks the executable slices of Mach-O files in
+`bin/`, including files reached through the archive's links. The host fixture
+covers a translated shell, and the archive fixture rejects a filename whose
+program lacks a native executable slice.
+
 The family gate also reads literal command arguments in shell sources, workflow
 steps and supported CMake invocations. It detects quoted translator options
 and architecture options after `arch -e` or `arch -u`, using the same path
