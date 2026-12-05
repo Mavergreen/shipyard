@@ -1,8 +1,13 @@
 # wrapper-closure
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented as a checkout check in `scripts/policy/rules/wrapper-closure.sh`.
 
-Existing or intended home: `scripts/templates/msc.sh`. Tier: checkout.
+The checkout check reads actual copy commands in tracked shell tests.
+When the source is the checkout's build wrappers and the destination is
+a fixture build directory, copy the entire build directory or expand
+`build/*.sh`. A quoted glob and a list of today's individual wrappers
+both fail. Recursive paths whose destination may nest the build directory
+report blocked so the fixture can name the directory contents explicitly.
 
 ## Source context
 
