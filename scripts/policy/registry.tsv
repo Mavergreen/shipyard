@@ -75,7 +75,7 @@ dev-prefix-override	operation	shipyard-module-and-script-discovery	dev-prefix.sh
 deviation-reason	decision	declared	-	typed	scoped	deviation-reason.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 display-register	decision	declared	-	typed	scoped	display-register.md	planned	check	decision	legacy-home=scripts/render-manifest.sh	pending
 download-retries	operation	shared-curl-download	download.sh	typed	none	download-retries.md	implemented	download	network-download	completed-transfer-and-bounded-retry	tests/mavericks_fetch.bats
-exception-scoped	artifact	declared	-	typed	scoped	exception-scoped.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
+exception-scoped	artifact	artifact-exception-subjects	rules/artifact.sh	typed	scoped	exception-scoped.md	implemented	check	artifact	shared-reasoned-source-declarations-and-per-artifact-matching	tests/policy-artifact-exception-scope-test.sh
 existing-tag-refused	workflow	declared	-	typed	scoped	existing-tag-refused.md	planned	check	workflow	legacy-home=.github/workflows/publish-release.yml	pending
 explicit-target-complete	artifact	declared	-	typed	scoped	explicit-target-complete.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
 export-exclusions	operation	installed-tree-export-scope	rules/installed-helper.sh	typed	none	export-exclusions.md	implemented	mavergreen-link	installed-helper	target-volume-manifest-and-repeatable-export-exclusions	tests/policy-installed-helper-output-test.sh
