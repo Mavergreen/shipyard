@@ -4,12 +4,12 @@
 set -eu
 LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P);P=$SELF/policy
-operation=;root=;observed=;proposal=;out=;upstream_checkout=
+operation=;root=;observed=;proposal=;out=;upstream_checkout=;pin_review=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
  case "$1" in
   --operation)operation=$2;;--root)root=$2;;--observed)observed=$2;;--proposal)proposal=$2;;
-  --out)out=$2;;--upstream-checkout)upstream_checkout=$2;;*)exit 2;;
+  --out)out=$2;;--upstream-checkout)upstream_checkout=$2;;--shipyard-pin-review)pin_review=$2;;*)exit 2;;
  esac
  shift 2
 done
@@ -62,6 +62,23 @@ case "$operation" in
    *)result history-fast-forward blocked "$revision" 'original commit ancestry cannot be measured' 'restore complete original offline commit objects';;
   esac;;
 esac
+# spec: tests/policy-consumer-pin-review-test.sh -- optional temporary patch review keeps provider observations separate from push authority.
+if [ -n "$pin_review" ];then
+ pin_status=2
+ if [ "$operation" = push ] && [ "$ancestry" = 0 ];then
+  pin_status=0
+  sh "$P/workflow/consumer-pin-review.sh" "$root" "$w/source" "$base" "$revision" "$pin_review" \
+   "$SHIPYARD_LIFECYCLE_NOW" > "$w/pin-review" || pin_status=$?
+ fi
+ case "$pin_status" in
+  0)
+   pin_tab=$(printf '\t')
+   IFS="$pin_tab" read -r pin_path pin_detail pin_exit < "$w/pin-review" || fail 'Shipyard pin review is unbound'
+   result shipyard-pin-explicit pass "$pin_path" "$pin_detail" "$pin_exit";;
+  1)result shipyard-pin-explicit fail "$ref" 'the workflow replacement, release identity, rationale or return to @v1 differs from the cited evidence' 'review the proposed diff and the exact prior Shipyard patch release';;
+  *)result shipyard-pin-explicit blocked "$ref" 'the temporary Shipyard patch review lacks complete source-bound release evidence' 'supply the current intent, exact published release and direct tag observation';;
+ esac
+fi
 # spec: scripts/policy/explain/publish-predicted.md -- bind known direct and upstream-dispatched decisions to the actual main proposal.
 if [ "$operation:$ref" = push:refs/heads/main ];then
  release_workflow=.github/workflows/release.yml;prediction_status=3
