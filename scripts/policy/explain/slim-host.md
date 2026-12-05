@@ -1,8 +1,14 @@
 # slim-host
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. The selected host
+architecture controls the default. The installed operation reports
+status, persists on or off, and applies declared component globs.
+Turning slimming off identifies products to reinstall for their full
+slices. Product staging and final conformance both validate the globs.
+Generated postinstall scripts request slimming only on the boot volume.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`, `scripts/render-manifest.sh`,
+and `scripts/check-artifact-conformance.sh`. Tier: installed helper operation.
 
 ## Source context
 

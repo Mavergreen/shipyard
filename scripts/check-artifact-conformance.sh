@@ -66,6 +66,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/standalone-tree.sh"
 . "$SELF/lib/artifact-measurement-rules.sh"
 . "$SELF/lib/vercmp.sh"
+. "$SELF/lib/slim-host-glob.sh"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/conformance.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT  # template: 10.9 BSD mktemp requires one
 facts="$tmp/facts"; cat > "$facts"
@@ -398,11 +399,18 @@ done < "$tmp/reqhost"
 
 # spec: tests/artifact-conformance-test.sh -- slimming touches only slim-host files, so a product whose
 #       bin/ or libexec/ holds fat Mach-O host executables declares where its host payload is.
+grep '^manifest-slim-host ' "$facts" > "$tmp/slim-globs" || true
+while read -r _ package encoded_glob;do
+  identity_finding slim-host measured
+  glob="$(dec "$encoded_glob")"
+  slim_host_ok "$glob" || fail slim-host "$package has invalid slim-host glob '$glob'" "$package"
+done < "$tmp/slim-globs"
 grep '^manifest-fat-host ' "$facts" > "$tmp/fathost" || true
 while read -r _ ff fh; do
   [ "$fh" = yes ] || continue
-  awk -v f="$ff" '$1 == "manifest-slim-host" && $2 == f { k = 1 } END { exit !k }' "$facts" \
-    || fail slim-host "$ff has fat host executables under bin/ or libexec/ but declares no --slim-host; declare the paths that hold its host programs and the libraries they load" "$ff"
+  awk -v f="$ff" '$2 == f {k=1} END{exit !k}' "$tmp/slim-globs" && continue
+  identity_finding slim-host measured
+  fail slim-host "$ff has fat host executables under bin/ or libexec/ but declares no --slim-host; declare the paths that hold its host programs and the libraries they load" "$ff"
 done < "$tmp/fathost"
 
 if [ -n "$identity_output" ];then

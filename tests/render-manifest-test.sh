@@ -74,6 +74,9 @@ sh "$S" --stage "$st" --product openssh --name x --version 1
 p requires-on-host:0 >/dev/null 2>&1 && fail "a product without the flag has no requires-on-host key"
 sh "$S" --stage "$st" --product openssh --name x --version 1 --slim-host 'bin/*' --slim-host 'lib/a b.dylib'
 [ "$(p slim-host:0)" = 'bin/*' ] && [ "$(p slim-host:1)" = 'lib/a b.dylib' ] || fail "slim-host entries are written verbatim, in order"
+sh "$S" --stage "$st" --product openssh --name x --version 1 --slim-host 'bin/**' 2>/dev/null &&
+  fail "recursive glob syntax must be refused"
+
 p slim-host:2 >/dev/null 2>&1 && fail "slim-host has exactly the entries given"
 sh "$S" --stage "$st" --product openssh --name x --version 1
 p slim-host:0 >/dev/null 2>&1 && fail "a product without the flag has no slim-host key"

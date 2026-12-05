@@ -508,6 +508,10 @@ printf '\317\372\355\376\014\000\000\001' > "$slim_product/bin/truncated"
 FIXTURE_SLIM_MARKER=$farm/var/mavergreen/slimmed/ed25519
 FIXTURE_SLIM_PAYLOAD=$slim_product/bin/runtime
 export FIXTURE_SLIM_MARKER FIXTURE_SLIM_PAYLOAD
+[ "$(MAVERGREEN_HOST_ARCH=x86_64 observe slim status)" = 'slim: on, the default on an x86_64 Mac' ]
+[ "$(MAVERGREEN_HOST_ARCH=arm64 observe slim status)" = 'slim: off, the default on an arm64 Mac' ]
+rc=0; MAVERGREEN_HOST_ARCH=x86_64 observe slim on extra > "$w/slim-out" 2> "$w/slim-error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$farm/var/mavergreen/slim" ]
 mkdir -p "$FIXTURE_SLIM_MARKER" "$w/slim-tools"
 if MAVERGREEN_HOST_ARCH=x86_64 observe slim apply ed25519 > "$w/slim-out" 2> "$w/slim-error";then
  echo 'FAIL: slim succeeded with an unwritable marker'
@@ -531,6 +535,15 @@ done
 [ "$(cat "$slim_product/bin/archive")" = '!<arch>' ]
 [ "$(cat "$slim_product/bin/text")" = 'not a Mach-O' ]
 [ "$(wc -c < "$slim_product/bin/truncated" | tr -d ' ')" -eq 8 ]
+MAVERGREEN_HOST_ARCH=x86_64 observe slim off > "$w/slim-out"
+grep -qF 'reinstall these to restore their other slices: ed25519' "$w/slim-out"
+[ "$(MAVERGREEN_HOST_ARCH=x86_64 observe slim status)" = 'slim: off, set with mavergreen slim off' ]
+[ ! -e "$FIXTURE_SLIM_PAYLOAD" ]
+cp "$w/thin-arm64" "$FIXTURE_SLIM_PAYLOAD"
+MAVERGREEN_HOST_ARCH=x86_64 observe slim on > "$w/slim-out"
+[ "$(MAVERGREEN_HOST_ARCH=arm64 observe slim status)" = 'slim: on, set with mavergreen slim on' ]
+[ ! -e "$FIXTURE_SLIM_PAYLOAD" ]
+
 # spec: scripts/policy/explain/helper-root-safe.md -- alternate-volume operations cannot publish farm links or selection state into a different volume.
 product tailscale tailscale '' 1.0-mavericks.1
 rm -rf "$farm/tailscale/bin" "$farm/tailscale/sbin" "$farm/tailscale/share"
