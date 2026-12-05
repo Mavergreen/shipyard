@@ -4,6 +4,7 @@
 set -eu
 LC_ALL=C; export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd)
+[ "${1:-}" != darwin-guest ] || { shift;exec sh "$SELF/darwin-guest.sh" "$@"; }
 case "${1:-}" in concurrency|matrix|capabilities|applicable|evaluate|closure|validate-closure|permissions|call-inputs|graph|producer|notes-transfer|upstream-dispatch|pin-bot-token|test-discovery|toolchain-pins|build-step-parity) command=$1;shift;exec sh "$SELF/$command.sh" "$@";;esac
 [ $# -ge 4 ] && [ "$1" = read ] || exit 2
 INPUT=$2;shift 2
