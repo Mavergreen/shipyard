@@ -2,7 +2,26 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `fleet:configure`. Tier: remote.
+Collect Fleet's JSON review preflight with --collaborator and without a
+thread selector. The native receiver consumes the exact main-ruleset/v1
+receipt on standard input:
+
+    sh scripts/policy/remote.sh bypass-report --repo OWNER/REPO \
+      --collaborator LOGIN:ID --expected-main COMMIT --ruleset Organization:ID \
+      --bypass-actor RepositoryRole:ID --expected-role maintain \
+      --expected-mode always --expected-repository-ids ID,ID \
+      --readback-sha256 SHA256
+
+A repository-owned ruleset binds to that repository's ID. For an
+organization-owned ruleset, Fleet uses the explicit repository-ID selector
+returned by the organization endpoint and checks that the current repository
+is among those IDs. Name and property selectors need separate repository
+reach evidence. The native receipt compares the complete supported ID set
+and the configured actor mode separately. Exact selected actor IDs and role
+expectations come from the caller. The receipt conveys no execution authority
+or proof of effective direct push. [GitHub organization rulesets](https://docs.github.com/en/rest/orgs/rules).
+
+Native verifier: scripts/policy/bypass-report.sh. Tier: remote.
 
 ## Source context
 

@@ -2,7 +2,14 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `fleet:configure`. Tier: remote.
+The native [bypass receipt](bypass-scope.md) compares the effective
+repository permission and the selected ruleset actor's configured mode with
+explicit expectations. Always applies to raw pushes within that ruleset.
+PR-only applies to eligible pull request merges. The report leaves the
+actor's effective direct-push authorization across all rules unproven.
+A numeric RepositoryRole actor identity remains a supplied expectation.
+
+Native verifier: scripts/policy/bypass-report.sh. Tier: remote.
 
 ## Source context
 
