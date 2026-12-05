@@ -1,16 +1,18 @@
 # single-adaptive-artifact
 
-State: planned for general host-adaptive releases. Shipyard's own package shape is checked.
+State: implemented for Shipyard's source-planned product package.
 
 Contract: When developer hosts need different variants, ship a single artifact that selects the correct variant automatically; do not ask developers to choose between host-specific artifacts.
 
-Intended home: `scripts/stage_product.sh`.
+Home: `scripts/policy/rules/artifact.sh` and `scripts/check-artifact-conformance.sh`.
 
 Shipyard now packages one registered Sparkle updater app with a universal
 executable. macOS selects the native slice when it launches that executable.
-The artifact conformance gate checks the distribution's admitted hosts,
-and the x86_64 and arm64 slices of the file selected by the app's
-`CFBundleExecutable`.
+The artifact conformance gate requires one Shipyard product package in the
+measured distribution. It checks the installer's admitted hosts and the
+x86_64 and arm64 slices of the file selected by the app's `CFBundleExecutable`.
+Two individually valid packages fail the one-package check. A distribution
+with no Shipyard package receives `not-applicable` from this adapter.
 
 The official Shipyard `v1.0.1014` package has one such app and declares
 `x86_64,arm64` at installer floor 10.9.5. The selected executable records

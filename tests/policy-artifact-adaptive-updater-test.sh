@@ -69,6 +69,8 @@ observe() {
     fail) [ "$status" -eq 1 ] && grep -Fq "shipyard-updater-adaptive $package fail " "$work/facts" && grep -Fq "$2" "$work/log" || fail "$2" ;;
   esac
   awk -F '\t' -v v="$1" '$1=="result" && $2=="updater" && $3==v {n++} END{exit n!=1}' "$work/report" || fail 'typed updater verdict'
+  awk -F '\t' -v v="$1" '$1=="result" && $2=="single-adaptive-artifact" && $3==v {n++} END{exit n!=1}' "$work/report" ||
+    fail 'typed single adaptive artifact verdict'
 }
 
 repack x86_64,arm64
@@ -79,6 +81,25 @@ coverage=$scripts/policy/artifact-fact-coverage.awk
 awk -F '\t' -f "$coverage" "$work/inventory" FS=' ' "$work/facts" || fail 'bind the adaptive result to the installed product'
 awk '$1!="shipyard-updater-adaptive"' "$work/facts" > "$work/omitted"
 if awk -F '\t' -f "$coverage" "$work/inventory" FS=' ' "$work/omitted";then fail 'coverage accepted an omitted adaptive result';fi
+
+other=mavericks-shipyard-alternate-$version.pkg
+cp -p "$work/dist/$package" "$work/dist/$other"
+sh "$scripts/artifact-facts.sh" "$work/dist" "$version" "$work/repo" > "$work/facts" 2> "$work/log" || fail 'read the two Shipyard packages'
+grep -Fxq "shipyard-updater-adaptive $package pass -" "$work/facts" && grep -Fxq "shipyard-updater-adaptive $other pass -" "$work/facts" ||
+  fail 'the duplicate case needs two individually valid universal packages'
+status=0
+sh "$scripts/check-artifact-conformance.sh" --identity-observations "$work/duplicate-report" < "$work/facts" > "$work/log" 2>&1 || status=$?
+[ "$status" -eq 1 ] && grep -Fq 'single-adaptive-artifact: expected one Shipyard product package; found 2' "$work/log" ||
+  fail 'two valid packages must fail one-artifact admission'
+awk -F '\t' '$1=="result" && $2=="single-adaptive-artifact" && $3=="fail"{n++} END{exit n!=1}' "$work/duplicate-report" ||
+  fail 'the duplicate case needs a typed failure'
+rm -f "$work/dist/$other"
+
+printf 'expected %s\nversioning * counter\nend-of-facts\n' "$version" > "$work/unrelated"
+sh "$scripts/check-artifact-conformance.sh" --identity-observations "$work/unrelated-report" < "$work/unrelated" > "$work/log" 2>&1 ||
+  fail 'a distribution outside the Shipyard scope'
+awk -F '\t' '$1=="result" && $2=="single-adaptive-artifact" && $3=="not-applicable"{n++} END{exit n!=1}' "$work/unrelated-report" ||
+  fail 'unrelated subjects need a not-applicable result'
 
 repack x86_64
 observe fail 'the Shipyard distribution must admit x86_64 and arm64'
