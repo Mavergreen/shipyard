@@ -60,10 +60,13 @@ PATH="$w/host" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo "$i
 if [ "$rc" != 2 ] || [ -e "$FLEET_BOUNDARY_MARKER" ];then echo 'FAIL: multi-line repository reached the credential provider';identity_bad=1;fi
 if grep -q credential-canary "$w/out" "$w/error";then echo 'FAIL: invalid repository contents disclosed';identity_bad=1;fi
 [ "$identity_bad" = 0 ] || exit 1
-rc=0
-TMPDIR="$r/ignored-work/tmp" PATH="$w/host" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo Mavergreen/demo --format records > "$w/out" 2> "$w/error" || rc=$?
-[ "$rc" = 2 ] && [ ! -e "$FLEET_BOUNDARY_MARKER" ] || { echo 'FAIL: Fleet ran in candidate-owned temporary storage';exit 1; }
-grep -q 'temporary workspace is candidate-owned' "$w/error" || { echo 'FAIL: candidate temporary workspace lacked its explicit ownership diagnosis';cat "$w/error";exit 1; }
+ln -s "$r/ignored-work/tmp" "$w/temporary-alias"
+for temporary in "$r/ignored-work/tmp" "$w/temporary-alias";do
+ rc=0
+ TMPDIR="$temporary" PATH="$w/host" sh "$scripts/policy-check.sh" --root "$r" --repo-state --repo Mavergreen/demo --format records > "$w/out" 2> "$w/error" || rc=$?
+ [ "$rc" = 2 ] && [ ! -e "$FLEET_BOUNDARY_MARKER" ] || { echo 'FAIL: Fleet ran in candidate-owned temporary storage';exit 1; }
+ grep -q 'temporary workspace is candidate-owned' "$w/error" || { echo 'FAIL: candidate temporary workspace lacked its explicit ownership diagnosis';cat "$w/error";exit 1; }
+done
 rm "$w/host/mavergreen-fleet"
 prefix=$w/prefix
 mkdir -p "$prefix/bin" "$prefix/share/cmake/MavericksShipyard"
