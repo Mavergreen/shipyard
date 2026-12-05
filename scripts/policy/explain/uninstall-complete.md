@@ -4,6 +4,17 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
 
+On the boot volume, the helper retains the selected launchctl context and
+checks a readable launchd listing for the plist's exact label after requesting
+unload. It reports a still-registered job or an unavailable listing and
+continues the remaining cleanup. A successful list with the label absent
+also covers jobs that were already unloaded. The test exercises these
+outcomes with isolated commands. A live boot-volume unload still needs
+target evidence.
+
+The Mavericks launchctl can log a per-job removal error while returning
+success from the enclosing command. [Apple's launchctl source for Mavericks](https://raw.githubusercontent.com/apple-oss-distributions/launchd/launchd-842.92.1/support/launchctl.c)
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
