@@ -89,6 +89,38 @@ add_unit() {
  printf '@@unit\t%s\n' "$units" >> "$w/units"
  LC_ALL=C awk -v start="$1" '{print start+NR-1 "\t" $0}' "$2" >> "$w/units"
 }
+# spec: tests/policy-native-guest-python-test.sh -- trace only literal local shell invocations tied to frozen tracked inputs.
+trace_python() {
+  trace_file=$1; trace_subject=$2; trace_start=$3; trace_mode=$4
+  if ! LC_ALL=C awk -v check=native-python -f "$SELF/../host-tools.awk" "$trace_file" > "$w/python-calls";then
+   result blocked "$trace_subject" 'guest shell commands could not be inspected' 'restore the native shell command reader'
+   return
+  fi
+  if [ "$trace_mode" = @exec ] && LC_ALL=C awk '
+    FNR==1 && /^#!.*[\/[:space:]]python3([.][0-9]+)?([[:space:]]|$)/ {found=1}
+    END {exit !found}
+   ' "$trace_file";then
+   result fail "$trace_subject" 'guest script shebang invokes Python 3' 'use a portable interpreter or move the operation to the hosted runner'
+  fi
+  trace_cwd=yes
+  if ! LC_ALL=C awk -F '\t' '$2=="@cwd" {changed=1} END{exit changed}' "$w/python-calls";then trace_cwd=no;fi
+  while IFS="$tab" read -r line command path;do
+   case "$command" in
+    @cwd) ;;
+    @exec|@shell)
+     if [ "$trace_cwd" = no ];then
+      result blocked "$trace_subject" "shell working directory cannot be bound for $path" 'keep the guest operation in its checkout or provide native execution evidence'
+     else
+      printf '%s\t%s\n' "$command" "$path" >> "$w/python-next"
+     fi;;
+    *) result fail "$trace_subject" "guest shell uses $command near line $((trace_start+line-1))" 'use a portable interpreter or move that step to the hosted runner';;
+   esac
+  done < "$w/python-calls"
+}
+if [ "$id" = no-python-native ];then
+ : > "$w/python-next"
+ : > "$w/python-seen"
+fi
 while IFS="$tab" read -r slot digest encoded;do
  source=$w/frozen/$slot
  rm -f "$w/model"
@@ -105,13 +137,7 @@ while IFS="$tab" read -r slot digest encoded;do
   fi
   if [ "$id" = no-python-native ];then
    units=$((units+1))
-   if ! LC_ALL=C awk -v check=native-python -f "$SELF/../host-tools.awk" "$w/guest-script" > "$w/python-calls";then
-    result blocked "$encoded" 'guest shell commands could not be inspected' 'restore the native shell command reader'
-    continue
-   fi
-   while IFS="$tab" read -r line command text;do
-    result fail "$encoded" "guest shell uses $command near workflow line $((first+line-1))" 'use a portable interpreter or move that step to the hosted runner'
-   done < "$w/python-calls"
+   trace_python "$w/guest-script" "$encoded" "$first" guest
   else
    add_unit "$first" "$w/guest-script"
   fi
@@ -122,7 +148,29 @@ if [ "$units" = 0 ];then
  publish
 fi
 if [ "$id" = no-python-native ];then
- [ -s "$w/results" ] || result pass . "no Python 3 command in $units authored Mavericks guest inputs" '-'
+ root_physical=$(CDPATH='' cd "$root" && pwd -P)
+ while [ -s "$w/python-next" ];do
+  LC_ALL=C sort -u "$w/python-next" > "$w/python-batch"
+  : > "$w/python-next"
+  while IFS="$tab" read -r mode target;do
+   key="$mode$tab$target"
+   if grep -qxF "$key" "$w/python-seen";then continue;fi
+   printf '%s\n' "$key" >> "$w/python-seen"
+   parent=${target%/*}; [ "$parent" != "$target" ] || parent=.
+   physical=$(CDPATH='' cd "$root/$parent" 2>/dev/null && pwd -P) || physical=
+   case "$physical/" in
+    "$root_physical/"*)
+     rm -f "$w/python-source"
+     if sh "$SELF/freeze-input.sh" "$root" "$w/authored" "$target" "$w/python-source";then
+      units=$((units+1))
+      trace_python "$w/python-source" "$target" 1 "$mode"
+      continue
+     fi;;
+   esac
+   result blocked "$target" 'guest shell dependency is not a verified authored script' 'restore the tracked regular source or provide native execution evidence'
+  done < "$w/python-batch"
+ done
+ [ -s "$w/results" ] || result pass . "no Python 3 command in $units guest inputs and literal authored dependencies" '-'
  publish
 fi
 # spec: tests/unchecked-subshell-test.sh -- legacy exceptions bind to the exact registered GitHub repository and source path.

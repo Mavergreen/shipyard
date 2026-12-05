@@ -71,10 +71,21 @@ function installer_set_option(word) {
   else if (word~/^-[A-Za-z]*e[A-Za-z]*$/)report("errexit")
   else if (word=="--" || word!~/^[-+][A-Za-z]+$/)installer_set=0
 }
+# spec: tests/policy-native-guest-python-test.sh -- distinguish tracked shell invocations from arbitrary shell operands.
+function native_script(word, mode,  path) {
+  path=word;sub(/^[.]\//,"",path)
+  if (path~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*[.]sh$/ && word~/\//)
+    printf "%d\t@%s\t%s\n", FNR, mode, path
+}
 function word_done(   base,quoted,definition) {
   if (!inword) return
   inword = 0;quoted=word_quoted;word_quoted=0
   if (case_word(quoted)) return
+  if (check=="native-python" && wrapper_shell) {
+    if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/))return
+    native_script(w,"shell")
+    wrapper_shell=0;cmdpos=0;return
+  }
   if (installer_set) {installer_set_option(w);return}
   if (compiler_xcrun) {
     if (compiler_xcrun_option) compiler_xcrun_option=0
@@ -135,7 +146,9 @@ function word_done(   base,quoted,definition) {
   if (check=="launcher-only" && w~/(^|\/)xcrun$/) { flags=1;cmdword=w;return }
   if (flags && cmdword=="xcrun" && w~/^(--find|-f)$/) { cmdpos=0;flags=0;return }
   if (flags && cmdword=="xcrun" && w~/^(--sdk|--toolchain|-sdk|-toolchain)$/) { skiparg=1;return }
-  if (w in prefix) { flags = 1; sudo = (w == "sudo"); cmdword = w; return }
+  if (w in prefix || (check=="native-python" && w=="/usr/bin/env")) {
+    flags=1; sudo=(w=="sudo"); cmdword=w; return
+  }
   if (flags && cmdword == "command" && w ~ /^-[vV]$/) { cmdpos = 0; flags = 0; return }
   if (flags && w ~ /^-/) { if (sudo && w ~ /^-[ugCph]$/) skiparg = 1; return }
   cmdpos = 0; flags = 0; sudo = 0
@@ -150,6 +163,9 @@ function word_done(   base,quoted,definition) {
     if (!fndef && base~/^(cmake|shipyard-cmake)$/)compiler_configure=1
   } else if (check == "native-python") {
     if (!fndef && base~/^python3([.][0-9]+)?$/) report(base)
+    else if (!fndef && (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^([.]|source)$/)) {wrapper_shell=1;cmdpos=1}
+    else if (!fndef && base~/^(cd|pushd|popd)$/) print FNR "\t@cwd"
+    else if (!fndef) native_script(w,"exec")
   } else if (check == "launcher-only") {
     if (!fndef && base~/^(cmake|ctest|cpack)$/) report(base)
   } else if (check == "packager-shared") {
