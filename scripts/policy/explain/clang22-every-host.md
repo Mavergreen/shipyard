@@ -1,8 +1,15 @@
 # clang22-every-host
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for C and C++ CMake compiler selections and their named LLVM companion tools.
 
-Existing or intended home: `MavericksToolchain.cmake`. Tier: operation.
+Run `sh scripts/policy/configured-clang-tools.sh VERSION_PIN CLANG_PREFIX CMAKE_CACHE`
+after a configure that selects the family Clang. The operation ties Clang and
+Clang++ and the cached ar, ranlib, nm, strip and install-name tool to the
+selected installed manifest and exact authored release pin. Tool paths must
+resolve to executable files in the selected prefix. It catches a host-tool
+fallback or a foreign symlink without executing those tools. Coverage of
+implicit build subprocesses, other entry points and every product’s adoption
+remains separate.
 
 ## Source context
 
