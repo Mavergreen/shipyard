@@ -20,7 +20,7 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/maintainer-release-summary.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 git_read version-refs > "$w/refs" || exit 2
 awk -F '\t' '$1~/^refs\/tags\/v[0-9]+[.][0-9]+[.][0-9]+$/ {print substr($1,11)}' "$w/refs" > "$w/tags"
-previous_tag=;previous=
+previous_tag=;previous=none
 while IFS= read -r candidate;do
  [ "$(ver_cmp "${candidate#v}" "${tag#v}")" = -1 ] || continue
  if [ -n "$previous_tag" ];then
@@ -35,15 +35,18 @@ while IFS= read -r candidate;do
   *)fail 'previous release ancestry cannot be established';;
  esac
 done < "$w/tags"
-[ -n "$previous" ] || fail 'no earlier release is available for the installation comparison'
 status=0
 sh "$SELF/maintainer-test-plan.sh" --root "$root" --previous "$previous" --release "$release" --out "$w/plan" || status=$?
 case "$status" in 0|1);;*)fail 'the maintainer test plan could not be established';;esac
 [ "$(git_read rev-parse --verify "refs/tags/$tag^{commit}")" = "$release" ] &&
- [ "$(git_read rev-parse --verify "refs/tags/$previous_tag^{commit}")" = "$previous" ] &&
  git_read version-refs > "$w/current-refs" && cmp -s "$w/refs" "$w/current-refs" ||
  fail 'a release reference changed during planning'
-printf '## Shipyard maintainer tests\n\n%s compared with %s.\n\n' "$tag" "$previous_tag"
+printf '## Shipyard maintainer tests\n\n'
+if [ "$previous" = none ];then
+ printf '%s is the first published Shipyard release on this history.\n\n' "$tag"
+else
+ printf '%s compared with %s.\n\n' "$tag" "$previous_tag"
+fi
 if [ "$status" = 0 ];then
  printf 'No installed Shipyard paths changed.\n'
 else

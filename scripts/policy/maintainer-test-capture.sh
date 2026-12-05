@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# usage: maintainer-test-capture.sh --root ROOT --previous COMMIT --version TAG --box BOX --out NEW_REPORT
+# usage: maintainer-test-capture.sh --root ROOT --previous COMMIT|none --version TAG --box BOX --out NEW_REPORT
 # spec: tests/policy-maintainer-capture-test.sh -- bind post-release on-box tests to the exact Git tag and root-volume receipt.
 set -eu
 LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS

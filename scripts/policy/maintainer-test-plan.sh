@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# usage: maintainer-test-plan.sh --root ROOT --previous COMMIT --release COMMIT --out NEW_REPORT
+# usage: maintainer-test-plan.sh --root ROOT --previous COMMIT|none --release COMMIT --out NEW_REPORT
 # spec: tests/policy-maintainer-impact-test.sh -- bind required host suites to a released source change and its immutable test catalog.
 set -eu
 LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS
@@ -16,16 +16,22 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/maintainer-test-plan.XXXXXX");pending=
 trap 'rm -rf "$w";[ -z "$pending" ] || rm -f "$pending"' EXIT
 fail() { printf 'maintainer-test-plan: %s\n' "$1" >&2;exit 2; }
 git_read() { sh "$SELF/git-read.sh" "$root" "$@"; }
-for commit in "$previous" "$release";do
- case "${#commit}" in 40|64);;*)fail 'use immutable commit IDs';;esac
- case "$commit" in *[!0-9a-f]*)fail 'use immutable commit IDs';;esac
- [ "$(git_read rev-parse --verify "$commit^{commit}")" = "$commit" ] || fail 'commit is unavailable'
-done
-git_read ancestor "$previous" "$release" || fail 'previous release is not an ancestor of the selected release'
+commit_available() {
+ case "${#1}" in 40|64);;*)fail 'use immutable commit IDs';;esac
+ case "$1" in *[!0-9a-f]*)fail 'use immutable commit IDs';;esac
+ [ "$(git_read rev-parse --verify "$1^{commit}")" = "$1" ] || fail 'commit is unavailable'
+}
+commit_available "$release"
 # spec: CMakeLists.txt and scripts/package-pkg.sh install the native modules, scripts, tools, pins and updater.
 #       The publish workflow and on-box catalog can change the installed or tested output.
-git_read diff --name-only --no-renames "$previous" "$release" -- > "$w/paths" ||
- fail 'release paths cannot be compared'
+if [ "$previous" = none ];then
+ git_read ls-tree -r --name-only "$release" > "$w/paths" || fail 'initial release paths are unavailable'
+else
+ commit_available "$previous"
+ git_read ancestor "$previous" "$release" || fail 'previous release is not an ancestor of the selected release'
+ git_read diff --name-only --no-renames "$previous" "$release" -- > "$w/paths" ||
+  fail 'release paths cannot be compared'
+fi
 awk '
  {
   path=$0;sub(/^"/,"",path);sub(/"$/,"",path)
