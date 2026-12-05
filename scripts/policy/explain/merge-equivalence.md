@@ -1,6 +1,8 @@
 # merge-equivalence
 
-State: planned migration; this entry does not claim portable enforcement.
+State: the shared merge verifies exact slice preservation. The full artifact
+contract remains planned until paired release builds and their packaging can be
+bound to the merge inputs.
 
 Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
 
@@ -11,9 +13,10 @@ regular files that differ in bytes.
 
 For every newly created Mach-O file, the merge checks that the output carries
 exactly the input architectures. It reads each slice back and compares its
-bytes with the corresponding input. The fixture rejects same-architecture
-replacement bytes and an added architecture despite a successful lipo
-creation. It also covers normal object, archive, and fat-input merges.
+bytes with the corresponding input. The fixture
+`tests/policy-lipo-slice-verification-test.sh` rejects same-architecture
+replacement bytes and an added architecture despite a successful lipo creation.
+It also covers normal object, archive, and fat-input merges.
 
 The released Clang `22.1.8-mavericks.37` native and cross packages have the same
 125 staged `bin/` paths. They contain 24 matching links, 12 equal non-Mach-O
