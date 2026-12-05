@@ -20,6 +20,26 @@ done
 for path in product-name.sh lib/product-registry.awk policy/registry-observation.awk policy/rules/product-registry.sh shipyard-scaffold.sh policy/scaffold-facts.awk policy/rules/layout.sh check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/release-phase-inventory.sh policy/release-phase-inventory.awk policy/release-phase-read.awk policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/compatibility-members.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
+# spec: scripts/policy/workflow/linux-gates.sh -- the installed checker reaches typed runner and matrix readers without source helpers.
+policy_fixture "$w/runner-closure"
+mkdir -p "$w/runner-closure/.github/workflows"
+cat > "$w/runner-closure/.github/workflows/ci.yml" <<'YAML'
+on: pull_request
+jobs:
+  preflight:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps: [{run: true}]
+  mac:
+    needs: preflight
+    runs-on: macos-latest
+    steps: [{run: true}]
+YAML
+git -C "$w/runner-closure" add .github
+sh "$prefix/share/cmake/MavericksShipyard/scripts/policy/workflow/linux-gates.sh" --root "$w/runner-closure" --out "$w/runner-report" || fail 'installed Linux gate dependency closure'
+awk -F '\t' '$1=="result" && $2=="linux-gate-first" && $3=="pass" && $4==".github/workflows/ci.yml:mac" {n++} END{exit n!=1}' "$w/runner-report" || fail 'installed Linux gate verdict'
 # spec: scripts/product-name.sh -- installed observations use the one row validator and completed-frame consumer, without requiring product code.
 printf 'installed dev.mavergreen.installed installed\n' > "$w/registry-names"
 printf '# none\n' > "$w/registry-retiring"
