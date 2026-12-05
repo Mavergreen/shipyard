@@ -19,6 +19,22 @@ expected lack of an applicable early run from original source and
 retained events. The pre-main workflow API response and explicit
 first-push approval remain separate evidence.
 
+Use Fleet's complete JSON setup preflight on the proposed bootstrap ref:
+omit the per-workflow selector so Fleet reads the entire committed inventory.
+The native receiver is
+\`sh scripts/policy/remote.sh bootstrap-report --root PRODUCT --repo OWNER/REPO
+--ref refs/heads/BRANCH --revision COMMIT --readback-sha256 SHA256\` with the
+exact before-main/v1 Fleet JSON on standard input. The receipt binds the clean
+local commit and repository, two complete branch reads with the same
+bootstrap head and main absent, all exact committed workflows, and a
+successful matching run and job set for each applicable push workflow. A
+supplied observation must have finished and begun within the previous ten
+minutes. Empty or excluded workflow sets cannot establish a successful run.
+
+A receipt describes the supplied observations. Creating or pushing a branch,
+maintainer approval and absence of changes after the last provider read
+remain separate.
+
 Existing or intended home: `fleet:configure`. Tier: remote.
 
 ## Source context
