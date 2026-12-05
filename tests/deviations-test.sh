@@ -154,6 +154,19 @@ for line in '- cxxabi: a bare cxxabi deviation; exit: never' '- cxxabi:*: every 
 done
 printf '## Conformance deviations\n- cxxabi:usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib: the family runtime; exit: none, it is the runtime\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qx 'cxxabi usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib the family runtime; exit: none, it is the runtime' || { echo "FAIL: an install-path glob is a cxxabi scope; got: $(sh "$S" "$w" 2>&1)"; exit 1; }
+# spec: scripts/policy/explain/compat-exception-scoped.md -- a scoped runtime exception records a reason and its retirement condition.
+for line in '- cxxabi:bin/tool: vendor runtime' '- cxxabi:bin/tool: vendor runtime; exit:' \
+            '- cxxabi:bin/tool: ; exit: replace it' '- cxxabi:lib/vendor path: a runtime; exit: replace it';do
+  printf '## Conformance deviations\n%s\n' "$line" > "$w/INGREDIENTS.md"
+  if sh "$S" "$w" > "$w/out" 2> "$w/error";then echo "FAIL: [$line] must be refused";exit 1;fi
+  grep -q 'cxxabi' "$w/error"
+done
+for reason in 'A vendor runtime; exit: link the family runtime.' \
+              'The released family forwarder. Exit when the checker recognizes the runtime identity.' \
+              'This is the verified family ABI forwarder. Retire with the matching libcxx22 declaration.';do
+  printf '## Conformance deviations\n- cxxabi:lib/libc++abi.1.dylib: %s\n' "$reason" > "$w/INGREDIENTS.md"
+  sh "$S" "$w" | grep -qxF "cxxabi lib/libc++abi.1.dylib $reason"
+done
 # spec: SKILL.md "Conformance deviations" (build-equivalence) -- build-equivalence and build-equivalence-interface name the payload
 #       paths they excuse; a bare form or a glob of nothing but wildcards would excuse every difference.
 for kind in build-equivalence build-equivalence-interface; do

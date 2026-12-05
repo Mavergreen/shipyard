@@ -25,6 +25,10 @@ awk '
     print "deviations.sh: \"sdk-pin\" must be followed immediately by a colon" > "/dev/stderr"
     bad = 1; next
   }
+  /^- *cxxabi([[:space:]]|:|$)/ && $0 !~ /^- *cxxabi:/ {
+    print "deviations.sh: \"cxxabi\" must be followed immediately by a colon" > "/dev/stderr"
+    bad = 1; next
+  }
   /^- *[a-z][a-z0-9_-]*(:[^ :]*)? *:/ {
     line = $0; sub(/^- */, "", line)
     i = index(line, ":"); check = substr(line, 1, i - 1); rest = substr(line, i + 1)
@@ -113,9 +117,15 @@ awk '
       print "deviations.sh: \"go-trimpath\" names the install paths it covers: \"- go-trimpath:<install-path glob>: <reason>; exit: <how it goes away>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }
-    if (check == "cxxabi" && (!scoped || glob ~ /^[*?\/]+$/)) {
-      print "deviations.sh: \"cxxabi\" names the install paths it covers: \"- cxxabi:<install-path glob>: <reason>; exit: <how it goes away>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
-      bad = 1; next
+    # spec: tests/deviations-test.sh -- accept the documented retirement clause and existing prose with equivalent meaning.
+    if (check == "cxxabi") {
+      cxx_exit = match(tolower(rest), /[.;][[:space:]]*(exit([[:space:]]*:[[:space:]]*|[[:space:]]+when[[:space:]]+)|retire[[:space:]]+with[[:space:]]+)/)
+      if (!scoped || glob ~ /^[\/]|[[:space:]]/ || pin_scope !~ /[[:alnum:]]/ || rest !~ /^ / ||
+          !cxx_exit || substr(rest, 1, RSTART - 1) !~ /[[:alnum:]]/ ||
+          substr(rest, RSTART + RLENGTH) !~ /[[:alnum:]]/) {
+        print "deviations.sh: \"cxxabi\" needs an install-path scope, reason and retirement condition: \"- cxxabi:<install-path glob>: <reason>; exit: <how it goes away>\"" > "/dev/stderr"
+        bad = 1; next
+      }
     }
     # spec: SKILL.md "Conformance deviations" (build-equivalence) -- build-equivalence names the payload paths it excuses; a bare form
     #       or an all-wildcard glob would excuse every difference between two builds.
