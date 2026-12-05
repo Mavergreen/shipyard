@@ -26,7 +26,9 @@ printf 'Maintainer documentation.\n' > "$r/README.md"
 commit docs-only
 git -C "$r" -c tag.gpgSign=false tag 1.2-mavericks.2
 head_sha=$(git -C "$r" rev-parse HEAD)
-mkdir "$w/bin"
+mkdir "$w/bin" "$r/.shipyard"
+printf '.shipyard/\n' >> "$r/.git/info/exclude"
+printf 'Installed helper location.\n' > "$r/.shipyard/install-marker"
 printf '#!/bin/sh\n: > "$0.attempted"\nexit 99\n' > "$w/bin/gh"
 chmod +x "$w/bin/gh"
 : > "$w/empty"
@@ -49,6 +51,11 @@ run() {
  fi
 }
 run docs-only-main 0 auto 1.2-mavericks.2 no --event push --ref refs/heads/main
+cp "$r/INGREDIENTS.md" "$w/committed-ingredients"
+printf '\n# Working-copy declaration\n' >> "$r/INGREDIENTS.md"
+run dirty-ingredients 2 - - - --event push --ref refs/heads/main
+grep -F 'tracked checkout differs from the committed source' "$w/error" >/dev/null
+cp "$w/committed-ingredients" "$r/INGREDIENTS.md"
 run plain-dispatch-without-shipping 0 auto 1.2-mavericks.2 no --event workflow_dispatch --ref refs/heads/topic
 run explicit-local-topic 0 local 1.2-mavericks.3 yes --event workflow_dispatch --ref refs/heads/topic --local-release true
 run reconcile-without-shipping 0 local 1.2-mavericks.3 no --event workflow_dispatch --ref refs/heads/main --reconcile true
@@ -76,7 +83,43 @@ run modified-upstream 2 - - - --event pull_request --ref refs/pull/1/merge
 printf '1.2\n' > "$r/UPSTREAM_VERSION"
 printf 'invalid\000inventory\n' > "$w/nul"
 run reconcile-nul 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --release-inventory "$w/nul"
+command -v git > "$w/bin/git-path"
+cat > "$w/bin/git" <<'GIT'
+#!/bin/sh
+set -eu
+fixture=${0%/*}
+IFS= read -r reader < "$fixture/git-path"
+case " $* " in
+ *' --no-renames --name-only refs/tags/'*)
+  "$reader" "$@"
+  if [ -e "$fixture/change-ref" ];then
+   "$reader" -C "$fixture/../repo" -c tag.gpgSign=false tag unrelated-branch-race
+  else
+   printf 'Changed during the shipping check.\n' >> "$fixture/../repo/README.md"
+  fi
+  : > "$fixture/mutated" ;;
+ *) exec "$reader" "$@" ;;
+esac
+GIT
+chmod +x "$w/bin/git"
+run checkout-drift 2 - - - --event push --ref refs/heads/main
+[ -e "$w/bin/mutated" ] || exit 1
+grep -F 'tracked checkout differs from the committed source' "$w/error" >/dev/null
+git -C "$r" show HEAD:README.md > "$r/README.md"
+: > "$w/bin/change-ref"
+run ref-drift 2 - - - --event push --ref refs/heads/main
+grep -F 'release refs changed during the decision' "$w/error" >/dev/null
+rm "$w/bin/git"
+git -C "$r" tag -d unrelated-branch-race >/dev/null
+printf '\n- ignored-fixture: .shipyard/install-marker\n' >> "$r/INGREDIENTS.md"
+commit untracked-declared-state
+head_sha=$(git -C "$r" rev-parse HEAD)
+run uncommitted-state-pin 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --release-inventory "$w/empty"
+grep -F "which $head_sha's tree does not have" "$w/error" >/dev/null
 rm "$r/release-notes/1.2-mavericks.3/changes/package"
+commit missing-notes
+head_sha=$(git -C "$r" rev-parse HEAD)
 run final-gate-refusal 2 - - - --event workflow_dispatch --ref refs/heads/topic --local-release true
+grep -F 'final version validation failed' "$w/error" >/dev/null
 [ ! -e "$w/bin/gh.attempted" ] || exit 1
 printf 'PASS: packaged-release-preflight\n'
