@@ -5,7 +5,7 @@ set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 id=${1-}
-case "$id" in vendored-tree-immutable|vendored-tree-scan-exclusion);;*)exit 2;;esac
+case "$id" in vendored-tree-declaration|vendored-tree-immutable|vendored-tree-scan-exclusion);;*)exit 2;;esac
 shift
 root=;snapshot=
 while [ $# -gt 0 ];do
@@ -29,7 +29,22 @@ result() {
 mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$w/source")
 set -- --root "$root" --out "$w/current"
 case "$mode" in git);;export)set -- "$@" --export-manifest "$w/source";;*)exit 2;;esac
-if ! sh "$SELF/source-scope.sh" "$root" "$w/source" --out "$w/authored" ||
+if [ "$id" = vendored-tree-declaration ];then
+ if ! sh "$SELF/source-scope.sh" "$root" "$w/source" --check-declarations > "$w/declared" ||
+    ! sh "$SELF/snapshot.sh" "$@" || ! cmp -s "$w/source" "$w/current";then
+  result blocked 'declared vendored ownership could not be bound to unchanged source' 'restore the tracked declaration and component pin'
+ elif [ ! -s "$w/declared" ];then
+  result not-applicable 'no vendored tree declarations are present' -
+ else
+  printf 'schema\tshipyard-policy/v1\n'
+  tab=$(printf '\t')
+  while IFS="$tab" read -r encoded verdict reason;do
+   case "$verdict" in pass)remedy=-;;fail|blocked)remedy='restore the declared tracked directory and supported component pin';;*)exit 2;;esac
+   printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$verdict" "$encoded" "$reason" "$remedy"
+  done < "$w/declared"
+  printf 'end\t%s\n' "$(awk 'END{print NR}' "$w/declared")"
+ fi
+elif ! sh "$SELF/source-scope.sh" "$root" "$w/source" --out "$w/authored" ||
      ! sh "$SELF/format.sh" validate "$w/authored";then
  result blocked 'vendored tree ownership could not be verified' 'restore complete tracked trees and matching supported component pins'
 elif [ "$id" = vendored-tree-scan-exclusion ] && cmp -s "$w/source" "$w/authored";then

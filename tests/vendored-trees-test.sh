@@ -94,6 +94,10 @@ full() {  # $1 = dir, $2 = declaration line or "", $3 = pin text or "", $4 = kee
 full "$work/f-decl" "$DECL" "$PIN" keep
 out="$(gate "$work/f-decl")" || { echo "FAIL: the conventions gate must pass a declared, pinned vendored tree: $out"; exit 1; }
 
+full "$work/f-spaces" '- vendored:vendor/up stream: up: an unmodified upstream tree' "$PIN" keep
+git -C "$work/f-spaces" mv vendor/up 'vendor/up stream'
+out="$(gate "$work/f-spaces")" || { echo "FAIL: the conventions gate split a pinned path containing spaces: $out"; exit 1; }
+
 full "$work/f-bare" "" "$PIN" keep
 if out="$(gate "$work/f-bare")"; then echo "FAIL: the conventions gate must fail the tree undeclared"; exit 1; fi
 for want in 'vendor/up/TODO' 'unpinned:vendor/up/tool.sh'; do

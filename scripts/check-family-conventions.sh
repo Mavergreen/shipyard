@@ -37,7 +37,10 @@ ci_present() {
 if [ -f "$SELF/lib/vendored.sh" ] && [ -f "$SELF/lib/vendored-filter.awk" ]; then
   if ! vendored_scopes=$(sh "$SELF/lib/vendored.sh" --verified-list .);then
     vendored_scopes=
-    fail "vendored tree ownership is unverified" "track the declarations, component pins and unchanged supported trees"
+    if vendored_diagnostic=$(sh "$SELF/lib/vendored.sh" --check-declarations . 2>&1);then
+      vendored_diagnostic='vendored tree ownership is unverified'
+    fi
+    fail "$vendored_diagnostic" "track the declarations, component pins and unchanged supported trees"
   fi
   tracked() { git ls-files -- "$@" 2>/dev/null | SHIPYARD_VENDORED_SCOPES=$vendored_scopes awk -f "$SELF/lib/vendored-filter.awk"; }
 else
@@ -450,21 +453,6 @@ fi
 if ! DEVS="$(sh "$SELF/deviations.sh" .)"; then
   fail "INGREDIENTS.md declares a conformance deviation that deviations.sh refuses (it says why, above)" "give every '- <check>[:<glob>]:' entry its reason on the same line, and fix any scope deviations.sh names"
 fi
-# spec: SKILL.md "Vendored upstream trees" -- a vendored:<path> is a tracked directory whose component's
-#       version file names its TREE_SHA256, so a skipped tree is always a pinned one.
-for _vt in $(printf '%s\n' "$DEVS" | awk '$1 == "vendored" { c = $3; sub(/:$/, "", c); print $2 "=" c }'); do
-  _vp="${_vt%%=*}"; _vc="${_vt#*=}"; _vpin="components/$_vc/version"
-  if [ ! -d "$_vp" ] || [ -z "$(git ls-files -- "$_vp/" 2>/dev/null | head -1)" ]; then
-    fail "vendored:$_vp is declared, but $_vp is not a tracked directory" \
-         "commit the vendored tree at $_vp, or correct or remove the declaration in INGREDIENTS.md"
-  elif ! git ls-files --error-unmatch -- "$_vpin" >/dev/null 2>&1; then
-    fail "vendored:$_vp names component $_vc, but $_vpin is not tracked" \
-         "pin the tree in $_vpin (REF, DIGEST and TREE_SHA256), or name the component that pins it"
-  elif ! grep -Eq '^TREE_SHA256=[0-9a-f]{64}$' "$_vpin"; then
-    fail "vendored:$_vp is not pinned: $_vpin names no TREE_SHA256" \
-         "add TREE_SHA256=<the tree's sha256> to $_vpin, written by the script that refreshes the tree"
-  fi
-done
 deviated() {  # $1 = check name, $2 = path: 0 if a declared deviation covers it
   printf '%s\n' "$DEVS" | { while read -r c g _; do
     [ "$c" = "$1" ] || continue

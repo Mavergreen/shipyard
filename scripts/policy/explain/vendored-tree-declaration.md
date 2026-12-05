@@ -1,6 +1,12 @@
 # vendored-tree-declaration
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented in the shared checkout ownership reader.
+
+The checkout and family gates use the same declaration parser and verify each
+literal tracked directory against its tracked regular component pin. A missing
+directory, absent pin, or invalid TREE_SHA256 fails the declaration. A changed
+or unreadable input blocks its result. The immutable-tree rule compares the
+complete contents to the declared digest before any scanner can skip a path.
 
 Contract: A vendored:path declaration identifies an unmodified tracked upstream directory, its component and reason. The tracked component version pin has TREE_SHA256 and only its refresh script changes the tree/pin. Invalid tracked-directory or pin declarations fail.
 
@@ -25,4 +31,4 @@ Binding: Only declared tracked component-pinned immutable upstream trees qualify
 > vendored file is never edited: a change to upstream goes in a patch applied at build time, or upstream.
 > Revisit: a vendored tree needs a local edit.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root .` to inspect the tracked declarations.
