@@ -22,6 +22,7 @@ for v in 2.0 3.0 1.0; do
     1.0) i= ;;
   esac
   [ -z "$i" ] || { mkdir -p "$i"; cp "$W/f/dark-64.png" "$i/demo.png"; }
+  [ "$v" != 3.0 ] || cp "$i/demo.png" "$i/vendor icon.png"
   [ "$v" != 2.0 ] || { mkdir -p "$d/usr/share/doc/demo"; cp "$W/page.png" "$d/usr/share/doc/demo/broken.png"; }
   dpkg-deb -b "$d" "$W/repo/pool/demo_$v.deb" >/dev/null
   printf 'Package: demo\nVersion: %s\nFilename: pool/demo_%s.deb\n\n' "$v" "$v" >> "$W/repo/dists/stable/main/binary-amd64/Packages"
@@ -47,6 +48,9 @@ no() {
 
 deep='/usr/share/icons/hicolor/*/*/apps/demo.png'
 conf "file://$W/good.png" "$deep";                                    ok "both sources work, and the newest version (listed mid-way) is the one checked"
+conf "file://$W/good.png" '/usr/share/icons/hicolor/*/*/apps/vendor icon.png'
+out=$(run) || { echo "FAIL the newest package has a matching icon name with a space: $out";exit 1; }
+says "the full installed filename is reported" 'ICON_GLOB ok in demo 3.0: /usr/share/icons/hicolor/512x512/extra/apps/vendor icon.png'
 conf "file://$W/gone.png" "$deep";                                    no "a 404 ICON_URL" ICON_URL
 conf "file://$W/page.png" "$deep";                                    no "a non-PNG ICON_URL" ICON_URL
 conf "file://$W/signature-only.png" "$deep";                          no "PNG magic without an image" 'ICON_URL: not a PNG'

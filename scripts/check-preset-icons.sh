@@ -30,7 +30,7 @@ accept= back=0
 [ -z "$accept" ] || [ "${1:-}" != --search-back ] || { [ $# -ge 2 ] || usage; back=$2; shift 2; }
 [ $# -eq 1 ] || usage
 CONF=$1
-for t in curl dpkg-deb dpkg python3; do
+for t in curl dpkg-deb dpkg python3 tar; do
   command -v "$t" >/dev/null 2>&1 || { echo "SKIP: check-preset-icons needs $t"; exit 77; }
 done
 ICON_URL= ICON_GLOB= APT_REPO= APT_KEY_URL= APT_PKGS=
@@ -179,11 +179,16 @@ if [ -n "$ICON_GLOB" ] && [ -n "$APT_REPO" ] && [ -n "$APT_KEY_URL" ]; then
     echo "ICON_GLOB: $pkg not found in $base $suite $comp"; fail=1
   else
     shipyard_curl "$base/$best" "$W/pkg.deb"
-    dpkg-deb -c "$W/pkg.deb" | awk '{ print substr($6, 2) }' > "$W/files"
+    # spec: tests/check-preset-icons-test.sh -- list archive member names without losing filename spaces or masking a failed package read.
+    if ! { dpkg-deb --fsys-tarfile "$W/pkg.deb" && : > "$W/list-completed"; } | tar -tf - > "$W/files" ||
+       [ ! -f "$W/list-completed" ];then
+      echo "ICON_GLOB: cannot list files in $pkg $bestv"; exit 1
+    fi
     depth() { printf '%s' "$1" | tr -cd / | wc -c | tr -d ' '; }
     want=$(depth "$ICON_GLOB")
     found=
-    while read -r path; do
+    while IFS= read -r member; do
+      path=/${member#./}
       [ "$(depth "$path")" = "$want" ] || continue
       case "$path" in $ICON_GLOB) found=$path; break ;; esac
     done < "$W/files"
