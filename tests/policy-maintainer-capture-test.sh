@@ -71,6 +71,7 @@ case "$(uname -s)" in
  Darwin)
   # platform: guarded macOS-only call -- read the real receipt and version on a Darwin host.
   installed=$(/usr/sbin/pkgutil --pkg-info dev.mavergreen.mavericks-shipyard 2>/dev/null | awk '$1=="version:" {print $2}')
+  # platform: guarded macOS-only call -- this branch runs only on Darwin.
   host_version=$(/usr/bin/sw_vers -productVersion)
   box=$(printf '%s\n' "$host_version" | awk '/^10[.]9([.][0-9]+)?$/ {print "10.9";next} $0+0>=11 {print "golden-gate"}')
   if [ -n "$box" ] && printf '%s\n' "$installed" | grep -E '^[0-9]+[.][0-9]+[.][0-9]+$' >/dev/null;then
