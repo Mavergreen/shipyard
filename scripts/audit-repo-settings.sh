@@ -27,6 +27,31 @@ repos="$(gh api --paginate "orgs/$org/repos?type=all&per_page=100" --jq '
 ')" || { echo "audit-repo-settings: could not list $org's repos and topics" >&2; exit 1; }
 [ -n "$repos" ] || { echo "audit-repo-settings: no repositories visible in $org" >&2; exit 1; }
 repos="$(printf '%s\n' "$repos" | LC_ALL=C sort)"
+w=$(mktemp -d "${TMPDIR:-/tmp}/audit-repo-settings.XXXXXX");trap 'rm -rf "$w"' EXIT
+vm_check_names() {
+  read_workflow() {
+    rm -f "$w/$2"
+    gh api -H 'Accept: application/vnd.github.raw' "repos/$org/$repo/contents/$1" > "$w/$2.yml" 2>/dev/null &&
+      [ -s "$w/$2.yml" ] &&
+      sh "$SELF/policy/workflow/legacy-target-dependencies.sh" --vm-check-names "$w/$2.yml" > "$w/$2"
+  }
+  check_name() { printf '%s' "$1" | sh "$SELF/policy/format.sh" decode; }
+  read_workflow .github/workflows/release.yml caller || return 2
+  tab=$(printf '\t')
+  while IFS="$tab" read -r role encoded target;do
+    name=$(check_name "$encoded") || return 2
+    if [ "$role" = vm ];then
+      printf '%s\n' "$name"
+    else
+      read_workflow "$target" callee || return 2
+      while IFS="$tab" read -r callee_role callee_encoded callee_target;do
+        [ "$callee_role" = vm ] || continue
+        callee_name=$(check_name "$callee_encoded") || return 2
+        printf '%s / %s\n' "$name" "$callee_name"
+      done < "$w/callee"
+    fi
+  done < "$w/caller"
+}
 bad=0
 printf '%-28s %-10s %-10s %s\n' REPO VISIBILITY AUTO-MERGE 'REQUIRED CHECKS ON main'
 while read -r repo topics <&3; do
@@ -99,29 +124,8 @@ while read -r repo topics <&3; do
   # spec: SKILL.md "Acceptance on real 10.9" -- main requires the release.yml job that runs
   #       Mavergreen/mavericks-vm, by its check name: its name: if set, else its job id; for a job
   #       calling a local reusable workflow, "<caller> / <called job>", as GitHub names it.
-  if ! relyml="$(gh api -H 'Accept: application/vnd.github.raw' "repos/$org/$repo/contents/.github/workflows/release.yml" 2>/dev/null)" \
-     || [ -z "$relyml" ] \
-     || ! vmjobs="$(printf '%s\n' "$relyml" | python3 -c '
-import subprocess, sys, yaml
-def jobs_of(wf):
-    j = wf.get("jobs") if isinstance(wf, dict) else None
-    return [(k, b) for k, b in j.items() if isinstance(b, dict)] if isinstance(j, dict) else []
-def runs_vm(b):
-    return any(isinstance(st, dict) and isinstance(st.get("uses"), str)
-               and st["uses"].lower().startswith("mavergreen/mavericks-vm@")
-               for st in (b.get("steps") or []))
-for j, b in jobs_of(yaml.safe_load(sys.stdin) or {}):
-    if runs_vm(b):
-        print(b.get("name") or j)
-    elif isinstance(b.get("uses"), str) and b["uses"].startswith("./.github/workflows/"):
-        called = subprocess.run(["gh", "api", "-H", "Accept: application/vnd.github.raw",
-                                 "repos/%s/contents/%s" % (sys.argv[1], b["uses"][2:])],
-                                capture_output=True, text=True, check=True).stdout
-        for cj, cb in jobs_of(yaml.safe_load(called) or {}):
-            if runs_vm(cb):
-                print("%s / %s" % (b.get("name") or j, cb.get("name") or cj))
-' "$org/$repo")"; then
-    printf '%-28s %s\n' '' "-> cannot read release.yml's jobs (needs gh, and python3 with PyYAML)"
+  if ! vmjobs=$(vm_check_names);then
+    printf '%-28s %s\n' '' "-> cannot read release.yml's jobs or one of its local reusable workflows"
     bad=$((bad + 1)); continue
   fi
   [ -n "$vmjobs" ] || continue
