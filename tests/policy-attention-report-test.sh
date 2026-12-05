@@ -11,7 +11,8 @@ cat > "$w/fleet.json" <<'JSON'
  "checked":{"repos":2,"prs":1,"issues":2,"runs":1},
  "findings":[
   {"repo":"widget","item":"widget#8","url":"https://github.com/Mavergreen/widget/pull/8",
-   "kind":"stuck-pr","since":"2026-12-03T00:00:00Z","why":"red","fix":"Review the failing check"},
+   "kind":"stuck-pr","since":"2026-12-03T00:00:00Z","why":"Verify Swift tarball pins failed","fix":"Review the failing check",
+   "pull_request_author":"renovate[bot]","blocker":"failed-current-head-check"},
   {"repo":"other","item":"other#9","url":"https://github.com/Mavergreen/other/issues/9",
    "kind":"needs-reply","since":"2026-12-03T00:00:00Z","why":"contributor spoke last","fix":"Suggested reply: other repository"},
   {"repo":"widget","item":"widget#2","url":"https://github.com/Mavergreen/widget/issues/2",
@@ -34,6 +35,25 @@ awk -F '\t' -v input="$digest" '
  $6~/^Suggested reply: .*100%25 reproducible issue/ {draft++}
  END{exit !(authority==1 && hash==1 && results==1 && draft==1)}
 ' "$w/report" || { cat "$w/report";exit 1; }
+sh "$policy/remote.sh" attention-report --repo Mavergreen/widget --finding renovate-diagnosis < "$w/fleet.json" > "$w/renovate"
+sh "$policy/format.sh" validate "$w/renovate"
+awk -F '\t' '
+ $1=="result" {results++}
+ $1=="result" && $2=="stuck-renovate-diagnosed" && $3=="pass" &&
+ $4=="https://github.com/Mavergreen/widget/pull/8" &&
+ $5=="Verify Swift tarball pins failed" && $6=="Review the failing check" {diagnosed++}
+ END{exit !(results==1 && diagnosed==1)}
+' "$w/renovate" || { cat "$w/renovate";exit 1; }
+for change in human-author no-blocker;do
+ case "$change" in
+  human-author) sed 's/renovate\[bot\]/maintainer/' "$w/fleet.json" > "$w/change";;
+  no-blocker) sed 's/,"blocker":"failed-current-head-check"//' "$w/fleet.json" > "$w/change";;
+ esac
+ status=0
+ sh "$policy/remote.sh" attention-report --repo Mavergreen/widget --finding renovate-diagnosis < "$w/change" > "$w/blocked" || status=$?
+ [ "$status" = 2 ] || exit 1
+ awk -F '\t' '$1=="result" && $2=="stuck-renovate-diagnosed" && $3=="blocked" {found=1} END{exit !found}' "$w/blocked"
+done
 # spec: scripts/policy/explain/reply-suggested-only.md -- missing or denied evidence cannot prove that nobody is waiting.
 for change in wrong-repo operation-payload duplicate-field no-draft unread;do
  case "$change" in
