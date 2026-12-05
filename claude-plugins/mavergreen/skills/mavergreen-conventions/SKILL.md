@@ -1765,9 +1765,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   - Concrete: name the menu item, command or program; no "various", "some", "improvements".
   - No tangents, no reasons, no history; before → now when the old behaviour was visible.
 
-  Known limits, install steps and usage belong in the repo's README, not in a release. The human-edit
-  mark `<!-- edited by a human -->` is retired: `release-notes.sh` neither requires nor writes it, and
-  `check-release-notes.sh` still refuses a body that carries it.
+<!-- shipyard-policy retired release-notes:31 -->
 - **The shape, in order:** title; a minted tag's legacy `.md` prose; `### Before you update` when `requires/` or `rebuild` exists (one
   `- Install <short> <min> or later first.` bullet per requirement, then the `rebuild` line); `### What
   changed` (the `changes/` bullets first, then the generated upstream line, which with `changes/`
