@@ -578,8 +578,7 @@ A consumer's Renovate config is **`.github/renovate.json`**: `{"$schema", "exten
 ["github>Mavergreen/shipyard"]}` plus your upstream manager and rules. The shared preset provides
 `config:recommended` + `automerge: true`.
 
-**That path, and no other.** Renovate itself accepts a config at the repo root, in `.github/`,
-`.gitlab/` or as `.renovaterc*`, but the family uses exactly one:
+<!-- shipyard-policy retired renovate-automerge:3 -->
 - `MavericksShipyardConfig.cmake` scaffolds `.github/renovate.json` on every configure when it is
   absent (opt out with `-DMAVERICKS_NO_RENOVATE_SCAFFOLD=ON`). So a repo that keeps its config
   anywhere else, and configures through shipyard's CMake package, gets a second, preset-only config
@@ -1668,15 +1667,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   11.0+ (see Artifact conformance, "structure matters more than it looks") — the notes describe one
   product, the appcast enforces each product's own truth, and they
   are allowed to disagree on purpose.
-- **Every footer line gets a blank line BEFORE it, never after the line it follows.** `gen_appcast.sh`'s
-  `md_to_html` joins consecutive non-blank lines into one `<p>` — correct Markdown — so a compare link
-  written directly under the floor line renders in the Sparkle dialog as one run-on sentence whose
-  second half is a link (`Requires Mac OS X 10.9.5 or later. All changes since 9.9p2-mavericks.5`).
-  That shipped in every release from the generator's landing until it was fixed. The rule binds
-  anything appended **after** the generator hands the file off, in another repo's script — the
-  `Mavergreen-State:` marker above is the live case — and the separator is emitted only when
-  something already precedes it, since a footer that opens with a blank line renders an empty leading
-  `<p>`.
+<!-- shipyard-policy retired release-notes:14 -->
 - **Release notes are files, not prose.** What a release says beyond the generated sections is a few
   small files, each one checkable fact or one checkable sentence; an agent may write them, a check that
   passes is the approval, and nothing in a release waits on a human. Today's layout:
@@ -1715,9 +1706,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   since that tag: removed or changed public behaviour is `major`; new behaviour is `minor`; fixes only is
   `patch`. It may be wrong; it may not skip. A semver release with no `kind` is refused.
 
-  **The `next/` workflow** (the directory is named for a version that does not exist yet): write
-  `release-notes/next/kind` (semver only), run `release-version.sh --product <short>`, rename
-  `release-notes/next` to the tag it prints, then write `changes/`. A `next/` left in place is refused.
+<!-- shipyard-policy retired release-notes:19 -->
 
   A repo that tags products separately (swift) nests the same under `release-notes/<short>/`, `notice`
   included, and passes `--short <short>` to `release-notes.sh`; given it, and when that directory
@@ -1749,13 +1738,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   <short>` at the commit that will be released; for `counter`, rename the directory if another release
   lands first. `release-notes/` is not own code, so committing the notes does not move a date version.
 
-  **Legacy `.md` prose.** A tag is *minted* when it exists locally on a commit other than `HEAD`
-  (checkouts are fetch-depth 0; publish-release.yml mints the tag after the notes are built). A
-  `release-notes/<TAG>.md` for a tag not minted is refused, with a message naming the directory form.
-  For a minted tag it is published verbatim with no mark required, right after the title and before
-  `### Before you update`, with any `<!-- edited by a human -->` line stripped; `release-notes/<TAG>/` for a
-  minted tag renders without the sentence check, so tightening the check never reddens the
-  regeneration of a published release. Old tags' `.md` files stay as they are.
+<!-- shipyard-policy retired release-notes:25 -->
 
   **Writing rules** for the sentences, which the check cannot test (from the `i-have-adhd` skill, MIT;
   its file disables model invocation, so agents cannot load it):
@@ -3655,29 +3638,16 @@ updater, no `.pkg`). A gate only some repos can run is not a family convention.
 
 ## Running a repo's tests
 
-- **Use the shared runner: `sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh" [ctest-preset]`.** It runs every
-  top-level `tests/*.sh` and `tests/*.bats` — or `ctest` where that is the driver — so a newly added
-  test file runs the day it lands. Subdirectories are fixtures and sub-suites with their own entry
-  points, not tests to run.
+<!-- shipyard-policy retired running-a-repo-s-tests:2 -->
 <!-- shipyard-policy retired running-a-repo-s-tests:3 -->
 - **A test that cannot run yet exits 77 to SKIP**, the same idiom as ctest's `SKIP_RETURN_CODE 77`.
   Guard on the artifact you need (`[ -d "$OUT" ] || { echo "not built — skipping"; exit 77; }`) rather
   than failing a CI run that was never going to have it. **"Cannot run" is a fact about the host, never
   a choice CI makes:** a test that executes x86_64 binaries SKIPs that half on any arm64 host,
   decided from the CPU and never by trying (see "Rosetta", above), and the acceptance job runs it on 10.9.
-- **A test declares where it can run** (check 22's header line). One declared `# platform: macOS-only --
-  <why>` is not run off macOS: the runner prints `SKIP <file> (macOS-only)` instead.
-  `run-repo-tests.sh --strict-host` is for a job whose purpose is proving the host-agnostic half works
-  on its host, as shipyard's Linux job does. Under it, every test must declare. A host-agnostic test
-  that skips, whether by exit 77 or a bats `# skip`, **fails**, because "needs a Mac" is already
-  declared and any other skip means broken. A run that ran no host-agnostic test fails too. It cannot be
-  combined with a ctest preset.
+<!-- shipyard-policy retired running-a-repo-s-tests:5 -->
 <!-- shipyard-policy retired running-a-repo-s-tests:6 -->
-- **An assertion must be able to fail — on 10.9 too.** On bash < 4.1 (10.9's `/bin/bash`, which
-  pkgsrc's bats runs under) a failing `[[ ]]` that is not a test's last command does not fail the
-  test, and on any bash a bare `! cmd` never trips errexit: both read as checks and check nothing.
-  End them `|| false` (or use `run ! cmd`). `check-shell-portability.sh` bans the bare forms; it found
-  seventeen in shipyard and fourteen in ed25519, all green on 10.9 whatever the code did.
+<!-- shipyard-policy retired running-a-repo-s-tests:7 -->
 - **A subshell's failure must be read, or 10.9 ignores it.** 10.9's `/bin/sh` is Apple's bash
   3.2.53. Under `-e` it does not stop when a `( … )` subshell or a `(( ))` command fails and nothing
   reads its status, and no ERR trap fires: at the top level, redirected, as the last item of an `&&`
@@ -3705,10 +3675,7 @@ updater, no `.pkg`). A gate only some repos can run is not a family convention.
   names the file, or a `tests/lib` helper it sources), the file FAILS. A child that died, and whose
   status the test checked, is not the test's death. The runner holds itself to the same rule. A test
   run by hand outside the runner has no such net: read its last line, not only its exit status.
-- **Never hand-enumerate test files in CI.** That is how `macports-legacy-support` ended up with nine
-  test files it had not run since each was written — two of which had rotted: one asserting Renovate's
-  pre-migration `fileMatch` key, one checking an `.icns` filename that changed when the repo was
-  renamed. Neither was a product bug; both were invisible because nothing ran them.
+<!-- shipyard-policy retired running-a-repo-s-tests:10 -->
 
 ## Cutting a release
 
