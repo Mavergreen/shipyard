@@ -1,8 +1,12 @@
 # cxxabi-single
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for selected static Mach-O archives before linking.
 
-Existing or intended home: `scripts/sdk-pins.sh`. Tier: artifact.
+Implementation: `scripts/policy/prebuilt-cxxabi.sh ARCHIVE EXPECTED_SHA256`.
+Tier: artifact. This operation freezes the selected bytes, runs the shared
+native guard, and records a complete typed result bound to the supplied hash.
+Its scope covers the named prelink input. Product workflows select those
+inputs and packaged dynamic references use artifact conformance.
 
 For absolute Mach-O load commands, artifact conformance recognizes the
 registered libcxx22 install name
