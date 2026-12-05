@@ -1,15 +1,33 @@
 # merge-cost-recorded
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for caller-trusted paired x86_64 build measurements.
 
-Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
+Implementation: `scripts/policy/toolchain-build-cost.sh`. Tier: artifact.
 
-The 89 corresponding Mach-O files under `bin/` in the released Clang
-`22.1.8-mavericks.37` packages total 1,698,148,928 bytes on the x86_64 host slice
-and 1,752,788,720 bytes on the arm64 host slice. Both build records name the
-same x86_64 Mavericks default target. Measuring the backend cost requires two
-x86_64 builds with the same inputs and opposite AArch64 backend settings, plus
-the size and elapsed build time from each build.
+Run `toolchain-build-cost.sh CONTROLS BASE_STAGE BASE_RECEIPT AARCH64_STAGE AARCH64_RECEIPT`.
+The controls file documents the common source revision, recipe, dependency pins
+and build configuration with the AArch64 backend setting omitted. Each build's
+independent producer supplies a complete `shipyard-policy/v1` receipt with
+these five identity fields.
+
+- `build-controls-sha256` hashes the controls file.
+- `runner-identity-sha256` hashes the runner and installed build tools profile.
+- `wall-seconds` is the elapsed build time in whole seconds.
+- `driver-sha256` hashes the resulting `bin/clang-22`.
+- `target-table-sha256` hashes `include/llvm/Config/Targets.def`.
+
+Use complete, clean builds with the same runner and inputs. The adapter binds
+the shared controls and both receipts to actual thin x86_64 drivers, reads the
+configured targets, and requires the AArch64 backend to be the only target
+change. It reports elapsed-time and driver-byte deltas. A build including the
+backend passes at exactly 21,600 seconds and fails above that. Size is reported
+at every measured verdict. Exit 2 means the pair could not be measured.
+
+The published Clang `22.1.8-mavericks.37` installers supply different host
+architectures. Their 89 corresponding Mach-O files under `bin/` total
+1,698,148,928 bytes on the x86_64 host slice and 1,752,788,720 bytes on the
+arm64 host slice. Neither is a matched AArch64-enabled x86_64 build.
+A comparable full build pair has yet to be produced for the published release.
 
 ## Source context
 
