@@ -8,6 +8,8 @@ SC="${CMAKE:-$(command -v shipyard-cmake || echo cmake)}"
 command -v "$SC" >/dev/null 2>&1 || { echo "SKIP: no cmake"; exit 77; }
 SRC="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 T=$(mktemp -d "${TMPDIR:-/tmp}/umbrella-portable.XXXXXX"); trap 'rm -rf "$T"' EXIT
+# platform: a trailing TMPDIR slash can produce doubled separators, which CMake normalizes in FILEPATH cache entries.
+T=$(CDPATH='' cd "$T" && pwd -P)
 CL="$(sh "$SRC/scripts/fetch_clang22.sh" "$SRC/components/clang22")"
 CC="$CL/bin/clang"
 CCARGS="-DCMAKE_C_COMPILER=$CC -DCMAKE_OBJC_COMPILER=$CC -DCMAKE_C_FLAGS=--no-default-config -DCMAKE_OBJC_FLAGS=--no-default-config -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld"
