@@ -205,7 +205,7 @@ printf '## OpenSSH 9.9p2 for Mavericks (9.9p2-mavericks.1)\n\nWords.\n<!-- edite
   | no 9.9p2-mavericks.1 "a body carrying the mark is refused" 'edited by a human'
 
 # spec: scripts/policy/explain/notes-location.md -- standing product documentation goes in README.
-for heading in 'Installation' 'Install steps' 'Usage' 'Known limits' 'Known limitations'; do
+for heading in 'Installation' 'Install steps' 'How to install' 'Usage' 'How to use' 'Known limits' 'Known limitations' '**Usage**' '__Known limits__'; do
   printf '## Product 1.0.0\n\n### What changed\n- A packaging change.\n\n   ### %s ###\n\nStanding instructions.\n' "$heading" |
     no 1.0.0 "standing documentation under $heading" 'README.md'
 done
@@ -217,6 +217,15 @@ no 1.0.0 "a Setext heading for standing usage" 'README.md' <<'BODY'
 
 Usage
 -----
+Standing instructions.
+BODY
+no 1.0.0 "a visible HTML heading for standing installation" 'README.md' <<'BODY'
+## Product 1.0.0
+
+### What changed
+- A packaging change.
+
+<h2>Installation</h2>
 Standing instructions.
 BODY
 ok 1.0.0 "release-specific changes and historical Markdown samples" <<'BODY'

@@ -49,43 +49,8 @@ if ! names_version "$ver" && ! names_version "$bare";then
 fi
 
 # spec: scripts/policy/explain/notes-location.md -- explicitly titled standing product documentation belongs in README.
-misplaced="$(LC_ALL=C awk '
-  function standing(text) {
-    sub(/[ \t]+$/, "", text)
-    return tolower(text) ~ /^(installation|install steps|usage|known limits|known limitations)$/
-  }
-  {
-    line=$0
-    sub(/\r$/, "", line)
-    if (match(line, /^ +/) && RLENGTH <= 3) line=substr(line, RLENGTH+1)
-    if (comment || (fence == "" && line ~ /^<!--/)) {
-      comment=(line !~ /-->/)
-      previous=""
-      next
-    }
-    if (match(line, /^(```+|~~~+)/)) {
-      delimiter=substr(line, 1, 1)
-      if (fence == "") {
-        fence=delimiter
-        width=RLENGTH
-      } else if (delimiter == fence && RLENGTH >= width && substr(line, RLENGTH+1) ~ /^[ \t]*$/) {
-        fence=""
-      }
-      previous=""
-      next
-    }
-    if (fence != "") next
-    if (match(line, /^#+[ \t]/) && RLENGTH <= 7) {
-      sub(/^#+[ \t]+/, "", line)
-      sub(/[ \t]+#+[ \t]*$/, "", line)
-      if (standing(line)) { print line; exit }
-    } else if (line ~ /^(=+|-+)[ \t]*$/ && standing(previous)) {
-      print previous
-      exit
-    }
-    previous=line
-  }
-' "$f")" || fail "could not inspect release notes headings"
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+misplaced="$(LC_ALL=C awk -f "$SELF/policy/notes-location.awk" "$f")" || fail "could not inspect release notes headings"
 [ -z "$misplaced" ] || fail "move the '$misplaced' section to README.md"
 
 # spec: tests/check-release-notes-test.sh -- a composed body owns its one title, including when it incorporates historical prose.
