@@ -6,6 +6,21 @@ Contract: A family backfill matches documented real API behavior and forwards to
 
 Intended home: `scripts/test-evidence.sh`.
 
+The native `tests/recaulk-backfill-runtime-test.sh` fixture extracts the pinned
+Recaulk package into a temporary volume and runs linked programs on Mavericks.
+It measures `strtonum` parsing and errors, `aligned_alloc` alignment and invalid
+inputs, and `preadv`/`pwritev` positional and short-transfer semantics in both
+library forms. The fixture checks which dylib dyld actually loaded.
+
+For Recaulk `20261201.1` at source
+`1ade7d41ea3705507fa7756f6df9d80d1fe1e4bb`, the released product's fuller tests
+for the same APIs passed on Mavericks 10.9.5 against the static archive and
+dylib extracted from the published package. That package's SHA-256
+`e15af0d3766a9165e69ffe91e4069f70df9bc0b0d75fb6ab3e12b50e39702886` matches
+the published checksum list and asset metadata. The remaining API contracts,
+newer-system forwarding branches, and header-inline and data-symbol
+classification require separate evidence.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
