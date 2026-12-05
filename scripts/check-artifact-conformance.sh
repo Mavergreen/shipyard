@@ -671,6 +671,26 @@ done < "$facts"
 #       nor the publisher can see (both run before the appcast exists). Edge cases (a notes file
 #       staged under a name this check doesn't recognize, an appcast with no matching render) are
 #       covered in tests/artifact-conformance-test.sh.
+# spec: tests/policy-artifact-before-sign-test.sh -- a matching appcast can still repeat an invented archive listing.
+awk '
+  $1=="notes-standalone" {notes[$2]=$3}
+  $1=="standalone-notes-view" {archives++; if($3!="unreadable") sections[$3]=1}
+  END {
+    for(file in notes) {
+      section=notes[file]
+      if(!archives && section=="none")continue
+      printf "%s\t%s\n", file, (section in sections) ? "pass" : "fail"
+    }
+  }
+' "$facts" > "$tmp/standalone-notes" || exit 2
+while IFS="$(printf '\t')" read -r note verdict;do
+  identity_finding standalone-notes measured
+  if [ "$verdict" = fail ];then
+    identity_finding standalone-notes fail
+    printf 'conformance: standalone-notes: %s does not describe a shipped standalone archive exactly\n' "$note" >&2
+    status=1
+  fi
+done < "$tmp/standalone-notes"
 # spec: tests/artifact-conformance-test.sh -- compare the final body to its owning package floor independently of appcast versions.
 if [ -z "$before_request" ]; then
   notes_floor_rc=0

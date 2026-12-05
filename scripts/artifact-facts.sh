@@ -26,6 +26,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"   # siblings live here (deviations.sh)
 . "$SELF/lib/mach-nm.sh"; NM="$(shipyard_mach_nm)"
 . "$SELF/deviation-reason.sh"
 . "$SELF/registry-lookup.sh"
+. "$SELF/lib/standalone-tree.sh"
 dist="${1:?artifact-facts: dist directory required}"
 version="${2:?artifact-facts: version required}"
 root="${3:-$(pwd)}"
@@ -403,6 +404,25 @@ for f in "$dist"/*; do
       [ -n "$render" ] \
         || abort "gen_appcast.sh --render-notes produced no output for $b"
       printf 'notes-render %s %s\n' "$b" "$(printf '%s\n' "$render" | shasum -a 256 | cut -d' ' -f1)"
+      # spec: tests/policy-artifact-before-sign-test.sh -- measure the delivered Markdown section independently of its rendered appcast body.
+      notes_section="$(LC_ALL=C awk '
+        {sub(/\r$/, "")}
+        /^[ \t]*[`][`][`]/ || /^[ \t]*~~~/ {fenced=!fenced; if(in_section) in_section=0; next}
+        !fenced && /^### Standalone archive[ \t]*$/ {section_count++; in_section=1}
+        in_section && !/^### Standalone archive[ \t]*$/ && (/^##*[ \t]/ || /^---[ \t]*$/) {in_section=0}
+        in_section {body=body $0 "\n"}
+        END {
+          if(section_count>1) print "duplicate"
+          else if(!section_count) print "none"
+          else printf "%s", body
+        }
+      ' "$f")" || abort "cannot read the standalone section of $b"
+      case "$notes_section" in
+        none|duplicate) notes_section_digest=$notes_section ;;
+        *) notes_section_digest="$(printf '%s\n' "$notes_section" | shasum -a 256 | cut -d' ' -f1)"
+           [ "${#notes_section_digest}" -eq 64 ] || abort "cannot hash the standalone section of $b" ;;
+      esac
+      printf 'notes-standalone %s %s\n' "$b" "$notes_section_digest"
       # spec: tests/artifact-conformance-test.sh -- observe the final footer, preserving malformed assertions as invalid evidence.
       notes_floor=$(LC_ALL=C awk '
         {sub(/\r$/, "")}
@@ -494,6 +514,12 @@ while IFS= read -r f; do
   read -r _sa_shape _sa_text _sa_name _sa_extra < "$sa_tmp/archive-checks" || abort "standalone checks are incomplete for $b"
   [ -z "$_sa_extra" ] || abort "standalone checks have unexpected fields for $b"
   printf 'standalone-checks %s %s %s %s\n' "$b" "$_sa_shape" "$_sa_text" "$_sa_name"
+  _sa_note_digest=unreadable
+  if [ "$_sa_shape" = pass ] && _sa_note="$(shipyard_standalone_notes "$f" "${version#v}" 2>"$sa_tmp/archive-notes-error")";then
+    _sa_note_digest="$(printf '%s\n' "$_sa_note" | shasum -a 256 | cut -d' ' -f1)"
+    [ "${#_sa_note_digest}" -eq 64 ] || abort "cannot hash the notes view of $b"
+  fi
+  printf 'standalone-notes-view %s %s\n' "$b" "$_sa_note_digest"
 done < "$sa_tmp/archives"
 if [ -n "${_devs:-}" ]; then
   printf '%s\n' "$_devs" | awk '$1 == "standalone-text" { print $2 }' | while IFS= read -r _g; do

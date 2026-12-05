@@ -1,8 +1,13 @@
 # standalone-notes
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The notes generator derives the section from the
+archive listing. Final artifact conformance independently compares the
+delivered section with the matching released archive, including when the
+appcast contains the same prose. The checkout convention gate checks
+that the publishing workflow uses the shared generator.
 
-Existing or intended home: `scripts/check-standalone-archive.sh`. Tier: artifact.
+Implementation: `scripts/lib/standalone-tree.sh` and
+`scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 
