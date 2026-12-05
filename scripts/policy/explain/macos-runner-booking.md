@@ -1,6 +1,7 @@
 # macos-runner-booking
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented for the booking request on a bound push with a closed
+tracked workflow graph and fixed runner labels.
 
 Contract: Before any push/dispatch/rerun that starts macos-* jobs, record repo, commit, jobs and expected minutes and obtain coordinator go-now/go-after approval. Book automatic ingredient-merge releases with the merge. Linux and 10.9 guests on Linux are exempt. Report hosted-capacity cancellation and do not independently redispatch; revisit with owned Mac capacity or stable hosted availability.
 
