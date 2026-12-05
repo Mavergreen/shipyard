@@ -365,4 +365,14 @@ grep -q 'locatable citation' "$w/comment-citation.out" || exit 1
 grep -q 'unknown reason' "$w/comment-reason.out" || exit 1
 grep -q 'before the first line of code' "$w/comment-exceptions.out" || exit 1
 
+printf '%s\n' '# a redundant statement of what code does' 'x=1' '# because: an unknown reason' > "$w/minimal.sh"
+rc=0
+sh "$here/../scripts/policy/rules/comment-contract.sh" comments-minimal --root "$here/.." "$w/minimal.sh" > "$w/minimal.out" 2>&1 || rc=$?
+[ "$rc" = 1 ] && [ "$(grep -cE 'minimal\.sh:[0-9]+: ' "$w/minimal.out")" = 1 ] ||
+  { cat "$w/minimal.out"; echo 'FAIL: minimal comments must flag bare prose only'; exit 1; }
+grep -Fq 'minimal.sh:1:' "$w/minimal.out" || exit 1
+awk 'BEGIN {print "x=1";for(i=1;i<=160;i++)print "# spec: tests/check-comments-test.sh reason " i}' > "$w/retained.sh"
+sh "$here/../scripts/policy/rules/comment-contract.sh" comments-minimal --root "$here/.." "$w/retained.sh" ||
+  { echo 'FAIL: individually cited comments must pass without a density limit'; exit 1; }
+
 echo "PASS: check-comments"

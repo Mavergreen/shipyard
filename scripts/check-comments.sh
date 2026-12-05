@@ -14,7 +14,7 @@ selected=all
 if [ "${1-}" = --contract ];then
   [ $# -ge 2 ] || { echo 'check-comments: --contract requires a contract ID' >&2;exit 2; }
   selected=$2;shift 2
-  case "$selected" in comment-reason|comment-citation|comment-exceptions);;*)echo "check-comments: unknown contract $selected" >&2;exit 2;;esac
+  case "$selected" in comment-reason|comment-citation|comment-exceptions|comments-minimal);;*)echo "check-comments: unknown contract $selected" >&2;exit 2;;esac
 fi
 ROOT="$(pwd)"
 REASONS="$ROOT/comment-reasons"
@@ -82,8 +82,8 @@ while IFS= read -r f; do
   LC_ALL=C awk -v FNAME="$f" -v ALT="$alt" -v COUNTFILE="$countfile" -v SELECTED="$selected" '
     BEGIN { split(ALT, r, "|"); for (i in r) ok[r[i]] = 1 }
 
-    function finding(rule, remedy) {
-      if (SELECTED != "all" && SELECTED != rule) return
+    function finding(rule, remedy, projection) {
+      if (SELECTED != "all" && SELECTED != rule && SELECTED != projection) return
       printf "%s:%d: %s\n    %s\n", FNAME, FNR, $0, remedy
       bad++
     }
@@ -203,7 +203,7 @@ while IFS= read -r f; do
       if (line ~ /^[a-z][a-z0-9_-]*:/)
         finding("comment-reason", "unknown reason \"" tag "\" -- propose a new reason to Amitai")
       else
-        finding("comment-reason", "cite a reason using # platform: <an external fact> or # spec: <where the decision lives>")
+        finding("comment-reason", "cite a reason using # platform: <an external fact> or # spec: <where the decision lives>", "comments-minimal")
     }
     END {
       if (bad > 0) {
