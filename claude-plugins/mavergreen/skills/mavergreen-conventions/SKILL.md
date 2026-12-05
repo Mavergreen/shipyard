@@ -3041,15 +3041,7 @@ on any of these. It exists because seven repos started from one shape and drifte
 four concurrency policies, three repos not running their own tests, and 11 copies of one incantation —
 none of which anything detected. A convention that is not checked is a convention that drifts.
 
-**"On a non-comment line" matters, and it is checked for, not assumed:** every presence question below
-goes through a shared `ci_mentions()`/`strip_arg()` helper that drops whole-line comments first (a
-trailing inline comment on a line that also carries code still counts — dropping the whole line would
-also drop a real `--out`). Unfiltered, this family's own habit of documenting a rule right in the
-workflow it governs makes it wrong in both directions: an appended `# never: cp
-release-notes/README.md dist/RELEASE_NOTES.md` turned a correct openssh red, and magic-trackpad2's five
-comment-only mentions of `release-notes.sh` kept the gate printing "ok" after its one real invocation
-was replaced by `:`. A gate a maintainer reddens by writing the rule down is the check-7d failure of
-2026-09-09 again, and `@v1` carries either direction to twelve other repos within minutes.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:3 -->
 
 **Finding a numbered check.** The table preserves the numbers used in diagnostics and `# spec:`
 citations. For a rule described by the registry, `shipyard-check --explain` shows its scope and
@@ -3234,16 +3226,12 @@ as itself), and so is any OTHER tracked file that is byte-identical to a templat
 (`build/msc.sh`, e.g.), which check 17 requires to stay byte-identical and which therefore cannot
 carry its own declaration.
 
-- **Declare in the header**, meaning after any `#!` and before the first line of code, exactly one of
-  `# platform: host-agnostic` or `# platform: macOS-only -- <why>`. The reason is required. A
-  declaration further down does not count, and the check says so.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:68 -->
 - **A host-agnostic file may not run** any of `otool lipo sw_vers installer pkgutil pkgbuild productbuild
   codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil
   PlistBuddy` at command position. Extend that list, never trim it. A tool that slips through is caught
   when shipyard's Linux job fails, which is why the job exists.
-- **A guarded call** in a host-agnostic file carries `# platform: guarded macOS-only call -- <the
-  guard>` on the line directly above it. The comment covers that one line only: not the next one, and
-  not across a blank line.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:70 -->
 - **It reads shell with a lexer, not a line regex.** A bare `(`, a path (`/usr/bin/lipo`), a prefix
   (`sudo -u x`, `env A=1`, `command`, `exec`, `time`, `xargs`, bats' `run`), `VAR=value`, `$(`,
   backticks, `case` patterns and `{ ...; }` all put a word at command position. `command -v tool` is a
