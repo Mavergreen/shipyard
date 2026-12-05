@@ -18,7 +18,49 @@ parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P);out=$parent/$(basename "$ou
 case "$out/" in "$root/"*)exit 2;;esac
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-linux-gate.XXXXXX");pending=
 trap 'rm -rf "$w";[ -z "$pending" ] || rm -f "$pending"' EXIT
-sh "$SELF/../snapshot.sh" --root "$root" --out "$w/source"
+# spec: tests/check-family-conventions-1-test.sh -- the ordinary topology check depends only on authored workflow inputs.
+topology_snapshot() (
+ tree=$1; manifest=$2; newline='
+'
+ mkdir -p "$tree/.github/workflows" || exit 2
+ : > "$tree/.workflow-topology"
+ dir=$root/.github/workflows
+ if [ -d "$dir" ];then
+  physical=$(CDPATH='' cd "$dir" && pwd -P) || exit 2
+  case "$physical/" in "$root/"*);;*)exit 2;;esac
+ fi
+ sh "$SELF/../git-read.sh" "$root" ls-files --cached -- .github/workflows > "$tree.index" || exit 2
+ awk '
+  /^"/ {bad=1}
+  /^[.]github\/workflows\/[^\/]+[.]ya?ml$/ {print}
+  END{if(bad)exit 2}
+ ' "$tree.index" > "$tree.paths" || exit 2
+ for input in "$dir"/*.yaml "$dir"/*.yml;do
+  if [ -e "$input" ] || [ -L "$input" ];then
+   case "$input" in *"$newline"*)exit 2;;esac
+   printf '%s\n' "${input#"$root"/}" >> "$tree.paths"
+  fi
+ done
+ sort -u "$tree.paths" > "$tree.sorted" || exit 2
+ while IFS= read -r source_path;do
+  case "$source_path" in .github/workflows/*.yaml|.github/workflows/*.yml);;*)exit 2;;esac
+  basename=${source_path#.github/workflows/}
+  case "$basename" in */*)exit 2;;esac
+  input=$root/$source_path
+  if [ ! -f "$input" ] || [ -L "$input" ] || ! cp -p "$input" "$tree/$source_path";then
+   printf '%s\n' "workflow topology: missing or unreadable workflow $source_path" >&2
+   exit 2
+  fi
+ done < "$tree.sorted"
+ sh "$SELF/../snapshot.sh" --root "$tree" --tree --out "$manifest"
+)
+source_root=$root
+if [ "$topology_only" = 1 ] && [ -z "$snapshot" ];then
+ source_root=$w/source-tree
+ topology_snapshot "$source_root" "$w/source" || exit 2
+else
+ sh "$SELF/../snapshot.sh" --root "$root" --out "$w/source"
+fi
 if [ -n "$snapshot" ];then cmp -s "$w/source" "$snapshot" || exit 2;fi
 if [ -z "$repository" ];then
  repo_url=$(sh "$SELF/../git-read.sh" "$root" github-repository 2>/dev/null) || repo_url=
@@ -39,7 +81,7 @@ fi
 set -- "$w/headers" "$w/grandfathered"
 while IFS= read -r path;do
  i=$((i+1));base=$w/workflow-$i
- if ! sh "$SELF/../freeze-input.sh" "$root" "$w/source" "$path" "$base.yml" --allow-candidate ||
+ if ! sh "$SELF/../freeze-input.sh" "$source_root" "$w/source" "$path" "$base.yml" --allow-candidate ||
     ! sh "$SELF/model.sh" read "$base.yml" --out "$base.model" ||
     ! sh "$SELF/../structured/bind-source.sh" "$base.model" "$base.yml" yaml ||
     ! sh "$SELF/macos-jobs.sh" --platforms "$base.yml" > "$w/runners";then
@@ -110,7 +152,14 @@ grandfather_unchanged() {
   [ -f "$grandfather_file" ] && [ ! -L "$grandfather_file" ] && cmp -s "$w/grandfathered" "$grandfather_file"
  else [ ! -e "$grandfather_file" ] && [ ! -L "$grandfather_file" ];fi
 }
-if ! sh "$SELF/../snapshot.sh" --root "$root" --out "$w/current" || ! cmp -s "$w/source" "$w/current" || ! grandfather_unchanged;then
+current_snapshot() {
+ if [ "$source_root" = "$root" ];then
+  sh "$SELF/../snapshot.sh" --root "$root" --out "$w/current"
+ else
+  topology_snapshot "$w/current-tree" "$w/current"
+ fi
+}
+if ! current_snapshot || ! cmp -s "$w/source" "$w/current" || ! grandfather_unchanged;then
  status=2;subject=.;: > "$w/rows"
 fi
 if [ "$status" = 2 ] && { [ "$subject" != . ] || [ ! -s "$w/rows" ]; };then
