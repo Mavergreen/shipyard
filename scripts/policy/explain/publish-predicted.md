@@ -21,6 +21,12 @@ prepared automatic version decision to the exact checked local tag.
 The planner distinguishes an existing tag from an unminted upstream
 without requiring a declared-state manifest for this observation.
 
+The upstream-dispatch source report matches supplied main-push paths against
+the tracked release-on-bump workflow. It verifies the exact same-repository
+dispatch to the target's boolean upstream-release input and reports the
+target's direct push applicability separately. Provider execution and the
+target's forward-only version decision still need their own evidence.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
