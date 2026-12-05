@@ -2925,17 +2925,7 @@ its manifest. It writes the manifest and both installer scripts. See
 <!-- shipyard-policy retired stage-product-sh-the-one-way-to-get-install-scripts:3 -->
 <!-- shipyard-policy retired stage-product-sh-the-one-way-to-get-install-scripts:4 -->
 
-`--requires` replaces a hand-written "is product X installed?" or "is it new enough?" check in a
-preinstall hook: 1password once checked for Porthole and Container Tools, signal-desktop only for
-Porthole, and Porthole for nothing, and the three drifted. Each `--requires <short>` must name a
-different, registered product (`scripts/product-names`); an unregistered or self-naming
-`--requires` fails staging (exit 2). A minimum (`--requires container-tools>=20261019.1`) is
-compared by `scripts/lib/vercmp.sh`, the family's one comparator, which the preinstall carries
-inline; a minimum it cannot order (empty, `1.0-rc1`, `abc`) fails staging (exit 2). The checks do
-not inspect old installation layouts. Staging also records the declared entries under `requires`
-and `requires-on-host` in the product manifest. `--requires-on-host ARCH:SHORT[>=VERSION]`
-scopes the requirement to one host architecture. See "The toolchain: one product, default target
-10.9 x86_64" for host requirements and `--slim-host`.
+<!-- shipyard-policy retired stage-product-sh-the-one-way-to-get-install-scripts:5 -->
 
 Require what you use, at the version that has it. The 10.9 SDK is installed once, by
 `sudo longboat sdk install 10.9`, as the product `sdk10-9`, and each toolchain's `SDKs` links to
