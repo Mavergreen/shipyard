@@ -2,10 +2,9 @@
 # platform: host-agnostic
 #   usage: resolve-action-version.sh <ref> [repo-url]
 #          What shipyard version is a consumer's `uses: Mavergreen/shipyard/...@<ref>` actually
-#          getting? An EXACT pin (v1.0.126) already IS the version, no network. A MOVING tag (v1) is
-#          dereferenced against the remote for the immutable v*.*.* tag pointing at the same commit.
-#          Anything else -- a raw SHA, a branch, an unreleased tag -- names no release and FAILS
-#          rather than invent a number; the caller falls back to the line and says why.
+#          getting? An exact pin (v1.0.126) spells the version and needs no tag lookup.
+#          A moving major or minor tag (v1 or v1.0) needs one version tag on the same commit.
+#          An unsupported ref or unresolved moving tag fails with the reason for the caller.
 # platform: a GitHub Action's own checkout is a TARBALL with no .git, so release-version.sh's
 #           tag-counting derivation cannot run there.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "shipyard: consume
@@ -16,8 +15,16 @@ set -eu
 ref="${1:?resolve-action-version: ref required}"
 url="${2:-https://github.com/Mavergreen/shipyard}"
 
-# spec: tests/resolve-action-version-test.sh -- an exact ref is the complete vX.Y.Z form.
-if printf '%s\n' "$ref" | LC_ALL=C awk 'NR==1 && /^v[0-9]+\.[0-9]+\.[0-9]+$/ {ok=1} END{exit !ok || NR!=1}';then
+# spec: tests/resolve-action-version-test.sh -- check the version ref shape before reading remote tag objects.
+kind=$(printf '%s\n' "$ref" | LC_ALL=C awk '
+  NR==1 && /^v[0-9]+[.][0-9]+[.][0-9]+$/ {kind="exact"}
+  NR==1 && /^v[0-9]+([.][0-9]+)?$/ {kind="moving"}
+  END{if(NR!=1 || kind=="")exit 1;print kind}
+') || {
+  echo 'resolve-action-version: unsupported version ref. Use a complete version or a moving major or minor tag.' >&2
+  exit 1
+}
+if [ "$kind" = exact ];then
   printf '%s\n' "${ref#v}"
   exit 0
 fi
@@ -39,7 +46,7 @@ result=$(printf '%s\n' "$refs" | LC_ALL=C awk '
    if(invalid)exit 2
    ref=ENVIRON["RESOLVE_ACTION_REF"];prefix="refs/tags/";tip=target(prefix ref)
    if(tip=="")exit 3
-   line=(ref~/^v[0-9]+(\.[0-9]+)?$/ ? prefix ref "." : prefix)
+   line=prefix ref "."
    for(tag in objects) {
     if(tag!~/^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ || index(tag,line)!=1 || target(tag)!=tip)continue
     version=substr(tag,length(prefix)+2);matched++
