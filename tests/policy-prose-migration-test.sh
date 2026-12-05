@@ -1,0 +1,59 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy/prose-migration.sh -- classify source obligations against complete, reviewed contract mappings.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-prose-migration.XXXXXX");trap 'rm -rf "$w"' EXIT
+policy=$w/scripts/policy
+skill=$w/claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md
+mkdir -p "$policy/explain" "$(dirname "$skill")"
+cat > "$skill" <<'MD'
+# Example
+
+Apply the encoded check.
+
+Apply both encoded and pending checks.
+
+Repeat the encoded check.
+
+Repeat the composite.
+MD
+runner=$policy/check.sh
+printf '%s\n' '#!/bin/sh' 'exit 0' > "$runner"
+printf 'fixture explanation\n' > "$policy/explain/checked.md"
+printf 'fixture explanation\n' > "$policy/explain/pending.md"
+printf 'checked\tcheckout\tfixture\tcheck.sh\ttyped\tnone\tchecked.md\timplemented\tcheck\tcheckout\tfixture\ttest-fixture\n' > "$policy/registry.tsv"
+printf 'pending\tcheckout\tfixture\t-\ttyped\tnone\tpending.md\tplanned\tcheck\tcheckout\tfixture\tpending\n' >> "$policy/registry.tsv"
+printf 'fixture review\n' > "$w/evidence"
+awk -f "$here/scripts/policy/source-units.awk" "$skill" > "$w/units"
+tab=$(printf '\t')
+while IFS="$tab" read -r key start stop;do
+ disposition=action;binding=checked
+ case "$key" in
+  example:1) disposition=philosophy;binding=-;;
+  example:3) binding=checked,pending;;
+  example:4) disposition=duplicate;binding=example:2;;
+  example:5) disposition=duplicate;binding=example:3;;
+ esac
+ hash=$(sed -n "${start},${stop}p" "$skill" | shasum -a 256 | awk '{print $1}')
+ printf '%s\t%s\t%s\t%s\tcheckout\tinventoried\tfixture\tfixture requirement\n' "$key" "$hash" "$disposition" "$binding" > "$w/row"
+ cat "$w/row" >> "$policy/obligations.tsv"
+ map_hash=$(shasum -a 256 < "$w/row" | awk '{print $1}')
+ printf '%s\t%s\t%s\taccepted\tevidence\n' "$key" "$hash" "$map_hash" >> "$policy/inventory-reviews.tsv"
+done < "$w/units"
+S=$here/scripts/policy/prose-migration.sh
+sh "$S" --root "$w" > "$w/out"
+sh "$here/scripts/policy/format.sh" validate "$w/out"
+awk -F '\t' '
+ $1=="identity" && $2=="execution-authority" && $3=="none" {authority++}
+ $1=="result" && $2=="skill-prose-migration" {outcome[$4]=$3;reason[$4]=$5}
+ END {exit !(authority==1 && outcome["example:1"]=="not-applicable" &&
+             outcome["example:2"]=="pass" && outcome["example:3"]=="blocked" &&
+             outcome["example:4"]=="pass" && outcome["example:5"]=="blocked" &&
+             reason["example:5"]~/pending/)}
+' "$w/out"
+printf '\nSource text changed after review.\n' >> "$skill"
+if sh "$S" --root "$w" > "$w/refused" 2> "$w/error" || [ -s "$w/refused" ];then
+ echo 'FAIL: stale source produced migration records';exit 1
+fi
+printf 'PASS: policy-prose-migration\n'
