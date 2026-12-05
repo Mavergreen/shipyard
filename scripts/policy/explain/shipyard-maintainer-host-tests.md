@@ -15,8 +15,10 @@ boxes from the newer commit. It returns 1 when those suites need to run,
 be verified. On each selected Mac, `scripts/policy/maintainer-test-capture.sh`
 checks the exact release checkout and boot-volume Installer receipt before
 and after running that box's full strict suite. Capture records the plan,
-receipt and run-output digests. Evidence from both actual installations
-is still required.
+receipt and run-output digests. `scripts/policy/maintainer-test-verify.sh`
+recomputes the plan from the local release tag and checks both reports for
+the exact source, host and complete suite set. A report documents what the
+capture observed on that machine. Verification does not query either host.
 
 ## Source context
 
