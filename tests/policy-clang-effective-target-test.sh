@@ -12,6 +12,7 @@ cat > "$w/compiler/bin/clang" <<'DRIVER'
 [ -z "${CCC_OVERRIDE_OPTIONS-}${MACOSX_DEPLOYMENT_TARGET-}${SDKROOT-}" ] || exit 9
 triple=x86_64-apple-macosx10.9.0
 case "${1-}:${0##*/}:${FIXTURE_MODE-}" in
+ --no-default-config:clang++:mixed) triple=x86_64-apple-macosx10.9;;
  --no-default-config:clang++:different) triple=x86_64-unknown-linux-gnu;;
  --no-default-config:clang++:missing) exit 0;;
  --no-default-config:clang++:duplicate) printf ' "/cc1" "-cc1" "-triple" "%s"\n' "$triple";;
@@ -24,6 +25,8 @@ cp "$w/compiler/bin/clang" "$w/compiler/bin/clang++"
 chmod 755 "$w/compiler/bin/clang" "$w/compiler/bin/clang++"
 CCC_OVERRIDE_OPTIONS=bad MACOSX_DEPLOYMENT_TARGET=11.0 SDKROOT=/ambient sh "$checker" "$w/compiler" > "$w/report"
 grep -Fq "$(printf 'clang++\tx86_64-apple-macosx10.9.0\tx86_64-apple-macosx10.9.0')" "$w/report"
+FIXTURE_MODE=mixed sh "$checker" "$w/compiler" > "$w/report"
+grep -Fq "$(printf 'clang++\tx86_64-apple-macosx10.9.0\tx86_64-apple-macosx10.9')" "$w/report"
 for mode in different wrong-floor missing duplicate;do
  status=0
  FIXTURE_MODE=$mode sh "$checker" "$w/compiler" > "$w/report" 2> "$w/error" || status=$?

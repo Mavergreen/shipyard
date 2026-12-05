@@ -33,8 +33,8 @@ for tool in clang clang++;do
   exit 2
  fi
  printf '%s\t%s\t%s\n' "$tool" "$configured" "$bare"
- case "$configured:$bare" in
-  x86_64-apple-macosx10.9:x86_64-apple-macosx10.9|x86_64-apple-macosx10.9.0:x86_64-apple-macosx10.9.0) ;;
+ case "${configured%.0}:${bare%.0}" in
+  x86_64-apple-macosx10.9:x86_64-apple-macosx10.9) ;;
   *)
    printf 'clang-effective-target: %s expected Mavericks x86_64 in both modes, got %s and %s\n' "$tool" "$configured" "$bare" >&2
    status=1;;

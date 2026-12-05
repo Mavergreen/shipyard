@@ -1,7 +1,6 @@
 # target-default-triple-agrees
 
-State: executable measurement for the pinned Clang C and C++ drivers. The
-family-wide migration remains planned.
+State: implemented for the pinned Clang C and C++ code-generation targets.
 
 Run `sh scripts/policy/clang-effective-target.sh CLANG22_PREFIX` to compare the
 compilation target with config on and off. The checker reports the code-generation
@@ -11,7 +10,7 @@ resolving to the same compilation target on Mavericks.
 
 Contract: The built-in compiler target triple agrees with the default cfg even when default config is disabled; revisit when a modern-Mac product becomes the main consumer.
 
-Intended home: `scripts/assert_binary_compatible.sh`.
+Both `10.9` and `10.9.0` identify the same deployment target in the comparison.
 
 Clang 22.1.8-mavericks.37 on Linux resolves the configured target to
 `x86_64-apple-macosx10.9.0` and the target with `--no-default-config` to
