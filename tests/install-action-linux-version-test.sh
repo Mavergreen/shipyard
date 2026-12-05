@@ -30,14 +30,42 @@ case "\${BROKEN_INSTALL:-}" in
 esac
 echo "\$prefix"
 EOF
-python3 - "$root/.github/actions/install/action.yml" "$w/step" <<'PY'
-import sys, yaml
-steps = yaml.safe_load(open(sys.argv[1]))["runs"]["steps"]
-off = [s for s in steps if "runner.os != 'macOS'" in (s.get("if") or "") and "inputs.products" not in (s.get("if") or "")]
-if len(off) != 1:
-    print("FAIL: install-action-linux-version: expected one release step off macOS, got %d" % len(off)); sys.exit(1)
-open(sys.argv[2], "w").write(off[0].get("run") or "")
-PY
+# spec: scripts/policy/workflow/model.sh -- execute the actual typed install steps without requiring PyYAML.
+action="$root/.github/actions/install/action.yml"
+sh "$root/scripts/policy/workflow/model.sh" read "$action" --out "$w/action.tsv"
+sh "$root/scripts/policy/structured/bind-source.sh" "$w/action.tsv" "$action" yaml
+awk -F '\t' -v linux_if="runner.os != 'macOS'" -v mac_if="runner.os == 'macOS'" '
+  $1=="scalar" && $3=="string" && $2~/^[$]\/runs\/steps\/[0-9]+\/(if|run)$/ {
+    path=$2
+    sub(/\/[^\/]+$/, "", path)
+    if($2~/\/if$/)condition[path]=$4
+    else {commands[path]=$4; steps[++n]=path}
+  }
+  END {
+    for(i=1;i<=n;i++) {
+      step=steps[i]; source=commands[step]
+      if(condition[step]==linux_if && index(source,"install-shipyard-prefix.sh") && !index(source,"inputs.products")) {
+        linux++
+        print "linux", source
+      } else if(condition[step]==mac_if && index(source,"fetch-release-pkg.sh")) {
+        if(index(source,"fetch-release-pkg.sh\" cmake ")) {
+          cmake++; cmake_step=i
+          print "cmake", source
+        } else if(index(source,"fetch-release-pkg.sh\" shipyard ")) {
+          mac++; mac_step=i
+          print "mac", source
+        }
+      }
+    }
+    if(linux!=1 || cmake!=1 || mac!=1 || cmake_step>=mac_step)exit 1
+  }
+' OFS='\t' "$w/action.tsv" > "$w/typed-steps" ||
+  { echo 'FAIL: install action must select the expected platform steps and install cmake first on Mac'; exit 1; }
+for label in linux cmake mac; do
+  awk -F '\t' -v label="$label" '$1==label {print $2}' "$w/typed-steps" > "$w/$label.encoded"
+  sh "$root/scripts/policy/format.sh" decode < "$w/$label.encoded" > "$w/$label.step"
+done
+cp "$w/linux.step" "$w/step"
 bad=0
 run() {  # $1 = github.action_ref  $2 = GITHUB_WORKSPACE
   sed -e "s|\${{ github.action_ref }}|$1|g" -e "s|sh \"\$root/scripts/install-shipyard-prefix\.sh\"|sh \"$w/bin/install-stub\"|" \
@@ -105,5 +133,43 @@ if grep -qE '^(MavericksShipyard_DIR|SHIPYARD_SCRIPTS)=' "$w/env" || [ -s "$w/pa
   echo "FAIL: the action published paths into a partial installation"
   bad=1
 fi
+# spec: .github/actions/install/action.yml -- Darwin must fetch separate release packages and install CMake first.
+action_root=$w/mac-action
+mkdir -p "$action_root/.github/actions/install" "$action_root/components/cmake" "$action_root/scripts/policy/rules"
+cp "$root/components/cmake/version" "$action_root/components/cmake/version"
+cp "$root/scripts/resolve-action-version.sh" "$action_root/scripts/"
+cp "$root/scripts/policy/rules/resolve-action-version.sh" "$action_root/scripts/policy/rules/"
+cp "$root/scripts/policy/shipyard-install-environment.sh" "$action_root/scripts/policy/"
+cat > "$action_root/scripts/fetch-release-pkg.sh" <<'FETCH'
+#!/bin/sh
+# spec: tests/install-action-linux-version-test.sh -- supply a fresh record instead of any real package.
+[ "$#" -eq 4 ] && [ -d "$4" ] || exit 2
+printf 'fetch %s %s %s\n' "$1" "$2" "$3" >> "$EVENTS"
+printf '%s\n' "$4/$3"
+FETCH
+cat > "$w/bin/sudo" <<'INSTALL'
+#!/bin/sh
+# spec: tests/install-action-linux-version-test.sh -- record exact Installer arguments without running Installer.
+[ "$#" -eq 5 ] && [ "$1 $2 $4 $5" = 'installer -pkg -target /' ] || exit 2
+printf 'install %s\n' "${3##*/}" >> "$EVENTS"
+INSTALL
+printf '#!/bin/sh\nprintf "cmake fixture\\n"\n' > "$w/bin/pinned-cmake"
+chmod +x "$w/bin/sudo" "$w/bin/pinned-cmake"
+sh "$w/bin/install-stub" > "$w/recovered-prefix"
+: > "$w/events"; : > "$w/env"; : > "$w/path"
+for label in cmake mac; do
+  sed -e 's|${{ github.action_ref }}|v1.2.3|g' \
+      -e "s|/usr/local/mavergreen/cmake/bin/cmake|$w/bin/pinned-cmake|g" \
+      -e "s|macos /usr/local/mavergreen/shipyard|macos \"$w/mg/shipyard\"|g" \
+      "$w/$label.step" > "$w/run-mac"
+  env PATH="$w/bin:$PATH" GITHUB_ACTION_PATH="$action_root/.github/actions/install" GITHUB_ENV="$w/env" \
+    GITHUB_PATH="$w/path" RUNNER_TEMP="$w" EVENTS="$w/events" bash "$w/run-mac"
+done
+cmake_pin=$(cat "$action_root/components/cmake/version")
+printf '%s\n' "fetch cmake $cmake_pin cmake-$cmake_pin.pkg" "install cmake-$cmake_pin.pkg" \
+  'fetch shipyard v1.2.3 mavericks-shipyard-1.2.3.pkg' 'install mavericks-shipyard-1.2.3.pkg' > "$w/expected"
+diff -u "$w/expected" "$w/events"
+grep -qxF "SHIPYARD_SCRIPTS=$w/mg/shipyard/share/cmake/MavericksShipyard/scripts" "$w/env"
+grep -qxF "$w/mg/bin" "$w/path"
 [ "$bad" -eq 0 ] || exit 1
 echo "PASS: install-action-linux-version"
