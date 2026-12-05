@@ -1,0 +1,76 @@
+# platform: host-agnostic
+# spec: tests/policy-workflow-presence-test.sh -- interpret actual shell invocations and their literal workflow arguments.
+BEGIN {FS="\t"}
+function pres_arg_decode(text) {
+ gsub(/%09/,"\t",text);gsub(/%0A/,"\n",text);gsub(/%0D/,"\r",text);gsub(/%25/,"%",text)
+ return text
+}
+function pres_arg_encode(text) {
+ gsub(/%/,"%25",text);gsub(/\t/,"%09",text);gsub(/\r/,"%0D",text);gsub(/\n/,"%0A",text)
+ return text
+}
+function pres_leaf(text) {sub(/.*\//,"",text);return text}
+function pres_fact(role,value) {print "fact\t" role "\t" (value==""?"-":pres_arg_encode(value))}
+function pres_notes_path(text) {return text~/(^|\/)RELEASE_NOTES[.]md$/}
+function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_flag) {
+ head=command_name[frame];base=pres_leaf(head);first=1
+ if(base~/^(sh|bash|dash|ksh|zsh)$/) {
+  for(i=1;i<=arg_count[frame];i++) {
+   arg=arguments[frame,i]
+   if(arg=="-c" || arg~/^-[A-Za-z]*c[A-Za-z]*$/)return
+   if(arg=="--" || arg~/^-[A-Za-z]+$/)continue
+   head=arg;base=pres_leaf(head);first=i+1
+   break
+  }
+ }
+ if(head~/(^|\/)build\/version[.]sh$/)pres_fact("version-wrapper")
+ if(base=="run-repo-tests.sh")pres_fact("run-repo-tests")
+ if(base~/^(ctest|shipyard-ctest)$/)pres_fact("ctest")
+ if(base=="sign_and_appcast.sh")pres_fact("sign-appcast")
+ if(base=="check-artifact-conformance.sh")pres_fact("artifact-conformance")
+ if(base=="assert-tree-clean.sh") {
+  if(first>arg_count[frame])pres_fact("tree-check")
+  if(arguments[frame,first]=="--record")pres_fact("tree-record")
+ }
+ if(base~/^(echo|printf)$/)return
+ if(base=="gh"){
+  operand=0
+  for(i=first;i<=arg_count[frame];i++) {
+   arg=arguments[frame,i]
+   if(operand){operand=0;continue}
+   if(arg~/^(-R|--repo)$/){operand=1;continue}
+   if(arg~/^-/)continue
+   if(gh_operation==""){gh_operation=arg;continue}
+   if(gh_operation=="release" && arg=="create")gh_operation="release-create"
+   break
+  }
+ }
+ for(i=first;i<=arg_count[frame];i++) {
+  arg=arguments[frame,i]
+  if(arg~/^[^[:cntrl:]]+[.]pkg$/)pres_fact("package-artifact")
+  if(gh_operation=="release-create" && arg~/^--generate-notes(=true)?$/)pres_fact("generated-notes")
+  if(base~/^(sign_and_appcast[.]sh|gen_appcast[.]sh)$/ || gh_operation=="release-create") {
+   if(arg=="--notes-file" || (gh_operation=="release-create" && arg=="-F")) {
+    if(i<arg_count[frame])pres_fact("notes-file",arguments[frame,++i])
+    notes_flag=1
+   } else if(arg~/^--notes-file=./) {pres_fact("notes-file",substr(arg,14));notes_flag=1}
+  }
+  if(arg!~/^-/)last=arg
+ }
+ if(base=="gen_appcast.sh" && !notes_flag && arg_count[frame]>=first+4)
+  pres_fact("notes-file",arguments[frame,first+4])
+ if(base=="cp" && pres_notes_path(last))pres_fact("notes-write")
+}
+$1=="start" && NF==4 && $2~/^[0-9]+$/ {
+ if($2 in command_name)invalid=1
+ command_name[$2]=pres_arg_decode($4);next
+}
+$1=="arg" && NF==3 && ($2 in command_name) {arguments[$2,++arg_count[$2]]=pres_arg_decode($3);next}
+$1=="write" && NF==3 && ($2 in command_name) {if(pres_notes_path(pres_arg_decode($3)))pres_fact("notes-write");next}
+$1=="end" && NF==2 && ($2 in command_name) {
+ pres_call($2)
+ for(index_arg=1;index_arg<=arg_count[$2];index_arg++)delete arguments[$2,index_arg]
+ delete arg_count[$2];delete command_name[$2];next
+}
+{invalid=1}
+END {for(frame in command_name)invalid=1;exit invalid?2:0}

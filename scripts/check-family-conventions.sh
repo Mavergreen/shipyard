@@ -18,17 +18,20 @@ REL=".github/workflows/release.yml"
 [ -f "$REL" ] || { echo "check-family-conventions: no $REL — not a product repo, nothing to check"; exit 0; }
 
 CI_FILES="$(ls .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null || true)"
-# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md, "Family
-#       conventions" -- "mentions" means on a non-comment line, and why; same test, same spelling, as
-#       scripts/release-notes.sh's is_caller().
-ci_mentions() {  # $1 = pattern. -e so a pattern starting with '-' (--notes-file) is not read as a flag.
-  [ -n "$CI_FILES" ] || return 1
-  # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
-  grep -hv '^[[:space:]]*#' $CI_FILES 2>/dev/null | grep -q -e "$1"
-}
-
 status=0
 fail() { echo "check-family-conventions: $1" >&2; echo "    fix: $2" >&2; status=1; }
+# spec: tests/policy-workflow-presence-test.sh -- workflow checks consume actual operation and operand facts.
+if ! workflow_presence=$(
+  for workflow in .github/workflows/*.yml .github/workflows/*.yaml;do
+    [ -f "$workflow" ] || continue
+    sh "$SELF/policy/workflow/legacy-presence.sh" "$workflow" || exit 2
+  done
+);then
+  fail "could not establish workflow operation presence" "restore supported workflow YAML and direct shell operations"
+fi
+ci_present() {
+  printf '%s\n' "$workflow_presence" | awk -F '\t' -v role="$1" '$1=="fact" && $2==role {found=1;exit} END{exit !found}'
+}
 # spec: SKILL.md "Vendored upstream trees" -- prove shared ownership once before the tracked scans.
 #       The shared filter excludes exactly the verified scopes and keeps all input on a refusal.
 if [ -f "$SELF/lib/vendored.sh" ] && [ -f "$SELF/lib/vendored-filter.awk" ]; then
@@ -68,7 +71,7 @@ printf '%s\n' "$CANCEL" | grep -q 'pull_request' \
 # spec: SKILL.md "Family conventions" check 2 -- test files that exist must be run by something; hand
 #       enumeration is how a suite quietly stops running.
 if [ -d tests ] && [ -n "$(ls tests/*.sh tests/*.bats 2>/dev/null || true)" ]; then
-  ci_mentions 'run-repo-tests' || ci_mentions 'ctest' \
+  ci_present run-repo-tests || ci_present ctest \
     || fail "tests/ has test files but no workflow runs them" \
             "add: sh \"\$SHIPYARD_SCRIPTS/run-repo-tests.sh\"   (or ctest, where that is the driver)"
 fi
@@ -107,8 +110,8 @@ fi
 # spec: SKILL.md "Family conventions" check 5 (weak form) -- some notes must reach the release;
 #       superseded for WIRING by check 14 below. --notes-file also matches a Sparkle appcast call, so
 #       this is weaker than it reads for a repo that hasn't adopted the shared publisher.
-ci_mentions 'publish-release.yml' || ci_mentions '--notes-file' || ci_mentions 'body_path' \
-  || ci_mentions '--generate-notes' \
+ci_present publish || ci_present notes-file || ci_present body-path \
+  || ci_present generated-notes \
   || fail "the release publishes no notes body" \
           "publish via publish-release.yml@v1, or pass --notes-file / body_path when creating the release"
 
@@ -152,7 +155,7 @@ fi
 # spec: SKILL.md "Family conventions" check 7c -- build/version.sh (and its wrapper siblings) must
 #       not be git-ignored; a too-broad pattern drops them silently and only CI's fresh checkout fails.
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  if ci_mentions 'build/version.sh' || [ -e build/version.sh ]; then
+  if ci_present version-wrapper || [ -e build/version.sh ]; then
     if git check-ignore -q build/version.sh 2>/dev/null; then
       fail "build/version.sh is git-ignored — a too-broad .gitignore pattern (e.g. build*/) drops the committed version wrappers; local passes, CI's fresh checkout fails 'no build/version.sh'" \
            "ignore only build OUTPUT dirs (/_build/, build-*/, build/work/) — never build/ itself"
@@ -269,8 +272,8 @@ fi
 
 # spec: SKILL.md "Family conventions" check 12 -- a workflow that signs must also call
 #       scan-for-key.yml; publish-release.yml refuses a signed release with no scan record.
-if ci_mentions 'sign_and_appcast'; then
-  ci_mentions 'scan-for-key.yml' \
+if ci_present sign-appcast; then
+  ci_present scan-key \
     || fail "a workflow signs (sign_and_appcast.sh) but none calls scan-for-key.yml — publish-release.yml refuses a signed release with no scan record" \
             "add a scan job between the signing job and publish, under always() (the snippet is at the top of shipyard's scan-for-key.yml), and make publish need it"
 fi
@@ -384,46 +387,30 @@ if [ -n "$CI_FILES" ]; then
     || fail "no workflow builds the release body with the shared generator (release-notes.sh)" \
             "call \$SHIPYARD_SCRIPTS/release-notes.sh --tag/--version/--product --out dist/RELEASE_NOTES.md"
 
-  if ci_mentions '>[[:space:]]*[^ ]*RELEASE_NOTES\.md' \
-     || ci_mentions '[[:space:]]cp[[:space:]][^;&|]*[[:space:]][^ ;&|]*RELEASE_NOTES\.md'; then
+  if ci_present notes-write;then
     fail "a workflow hand-writes the release body into RELEASE_NOTES.md" \
          "delete it -- release-notes.sh --out <path> is the only thing that writes that file"
   fi
 
-  if ci_mentions '--generate-notes'; then
+  if ci_present generated-notes; then
     fail "a workflow publishes GitHub's autogenerated notes (--generate-notes)" \
          "build the body with release-notes.sh; --generate-notes cannot say which ingredient moved"
   fi
 
-  # platform: a flag and its value are separated by a space OR an "=", and grep and sed see only
-  #           the characters, so the separator below is a character class rather than a literal
-  #           space. Demanding one of the two is also what keeps --out-dir and --output from
-  #           matching as --out.
-  strip_arg() {  # $1 = the flag itself, e.g. '--out'; prints each value it is given, unquoted, once
-    # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
-    grep -hv '^[[:space:]]*#' $CI_FILES 2>/dev/null \
-      | awk '
-          { if (buf != "") sub(/^[[:space:]]+/, "") }     # the indent of a continuation line is not data
-          /\\[[:space:]]*$/ {
-            sub(/\\[[:space:]]*$/, ""); sub(/[[:space:]]+$/, "")
-            buf = buf $0 " "                              # exactly one space: two would capture ""
-            next
-          }
-          { print buf $0; buf = "" }
-          END { if (buf != "") print buf }' \
-      | grep -o -e "$1[ =][\"']\{0,1\}[^ \"']*" \
-      | sed "s/^$1[ =][\"']\{0,1\}//" | sort -u
-  }
   outs=$(printf '%s\n' "$notes_wiring" | awk -F '\t' '$1=="out" {print $2}') || outs=
-  ins="$(strip_arg '--notes-file' || true)"
-  for n in $ins; do
+  ins=$(printf '%s\n' "$workflow_presence" | awk -F '\t' '$1=="fact" && $2=="notes-file" {print $3}' | sort -u)
+  while IFS= read -r encoded;do
+    [ -n "$encoded" ] || continue
+    n=$(printf '%s' "$encoded" | sh "$SELF/policy/format.sh" decode) || continue
     case "$n" in
       *'$'*|*'{'*|*'\'*) continue ;;
     esac
     printf '%s\n' "$outs" | grep -qxF "$n" \
       || fail "a workflow reads a notes file the generator does not write: --notes-file $n" \
               "pass the same path release-notes.sh was given as --out"
-  done
+  done <<EOF
+$ins
+EOF
 fi
 
 # spec: SKILL.md "Family conventions" check 15 -- every comment cites a reason (# platform: or
@@ -646,19 +633,13 @@ rm -f "$cmdlist" "$cmdhits"
 #       yet; requiring the call is what makes it impossible to skip by doing nothing. The
 #       design this replaces inspected CMakePresets.json's binaryDir instead, which would have
 #       exempted clang and golang -- the two repos with the MOST in-tree build references --
-#       because they build from shell scripts. ci_mentions strips comment lines, so a
-#       commented-out call is not a call.
-# spec: SKILL.md "Check 19" -- BOTH halves are required, because --record returns 0
-#       unconditionally: a repo that calls only --record has adopted the half that can never
-#       fail. Matching the call SHAPE rather than the bare script name is also what tells a call
-#       from a mention -- a step name or a trailing comment carries no leading "/" and no
-#       argument. The "*" allows the closing quote in `sh "$SHIPYARD_SCRIPTS/...sh" --record`;
-#       both that spelling and shipyard's own unquoted `sh scripts/...sh` are in use family-wide.
+#       because they build from shell scripts. The native presence reader observes both
+#       invocations, including their actual record operand and trailing inline comments.
 if [ -n "$CI_FILES" ]; then
-  ci_mentions '/assert-tree-clean\.sh"*[[:space:]]*--record' \
+  ci_present tree-record \
     || fail "no workflow records the source tree before the build -- assert-tree-clean.sh --record is never called" \
             "call \$SHIPYARD_SCRIPTS/assert-tree-clean.sh --record before the build; the bare call has nothing to compare against without it"
-  ci_mentions '/assert-tree-clean\.sh"*[[:space:]]*$' \
+  ci_present tree-check \
     || fail "no workflow asserts that the build wrote nothing into the source tree" \
             "call \$SHIPYARD_SCRIPTS/assert-tree-clean.sh after the build; --record on its own returns 0 unconditionally and can never fail"
 fi
@@ -679,7 +660,7 @@ for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -Ev
     && ! grandfathered artifact-conformance "$f" && stv_pkg="$f"
 done
 [ -n "$builds_pkg" ] || [ -z "$stv_pkg" ] || builds_pkg="$stv_pkg via stevedore"
-[ -n "$builds_pkg" ] || ! ci_mentions 'sign_and_appcast' || builds_pkg="a signing workflow"
+[ -n "$builds_pkg" ] || ! ci_present sign-appcast || builds_pkg="a signing workflow"
 # spec: SKILL.md "Family conventions" checks 21, 24 and 29 -- they judge the repo that PUBLISHES a pkg.
 #       What a release uploads is a directory filled by scripts, so it cannot be read statically; a
 #       repo that only holds pkg-building code for other repos declares "- pkg-builder-library:
@@ -688,8 +669,8 @@ done
 publishes_pkg="$builds_pkg"
 if [ -n "$builds_pkg" ] && deviated pkg-builder-library "$REL"; then
   _lib_why=""
-  ci_mentions '\.pkg' && _lib_why="a workflow names a .pkg"
-  ci_mentions 'sign_and_appcast' && _lib_why="a workflow signs an appcast"
+  ci_present package-artifact && _lib_why="a workflow names a .pkg"
+  ci_present sign-appcast && _lib_why="a workflow signs an appcast"
   _lib_set="$(mktemp "${TMPDIR:-/tmp}/conventions-lib.XXXXXX")"
   _lib_names="$(mktemp "${TMPDIR:-/tmp}/conventions-lib.XXXXXX")"
   _lib_files="$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -Ev '^tests?/' || true)"
@@ -716,7 +697,7 @@ if [ -n "$builds_pkg" ] && deviated pkg-builder-library "$REL"; then
     publishes_pkg=""
   fi
 fi
-if [ -n "$publishes_pkg" ] && ! ci_mentions 'check-artifact-conformance\.sh' && ! deviated artifact-conformance "$REL"; then
+if [ -n "$publishes_pkg" ] && ! ci_present artifact-conformance && ! deviated artifact-conformance "$REL"; then
   fail "this repo builds a .pkg ($builds_pkg) but no workflow runs check-artifact-conformance.sh -- nothing checks what it installs or under which identity" \
        "pipe artifact-facts.sh into check-artifact-conformance.sh at package time (see the conventions skill, 'Artifact conformance'), or declare '- artifact-conformance: <reason>' under INGREDIENTS.md's ## Conformance deviations"
 fi

@@ -1,10 +1,14 @@
 # workflow-mentions-comment-boundary
 
-State: planned; no executable enforcement is claimed.
+State: implemented for workflow operation presence in checkout policy and legacy family checks.
 
 Contract: Workflow presence checks ignore whole-comment lines, retain real code with trailing comments, and do not accept quoted prose alone as an actual operation.
 
-Intended home: `scripts/check-family-conventions.sh`.
+Runner: `shipyard-check` binds workflow source through
+`scripts/policy/rules/workflow.sh`. The family gate uses the same typed
+presence reader for its test, notes, signing, source-tree and packaging
+questions. It reads reusable references and action inputs from YAML and
+reads shell calls, flags and output redirections from command positions.
 
 ## Source context
 
@@ -26,4 +30,4 @@ Binding: Finding:  NEW workflow-mentions-comment-boundary: presence helpers igno
 > was replaced by `:`. A gate a maintainer reddens by writing the rule down is the check-7d failure of
 > 2026-09-09 again, and `@v1` carries either direction to twelve other repos within minutes.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` for the current registry state.
