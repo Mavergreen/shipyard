@@ -40,6 +40,7 @@ function ordinary_condition(wf,j, condition,normalized) {
 }
 function provides_gate(wf,j, target,k,child,condition) {
  if(contract=="linux-gate-first" || early[wf,j])return 1
+ if(contract=="version-linux-gate")return 0
  target=uses[wf,j]
  if(target!~/^[.]\/[.]github\/workflows\//)return 0
  target=enc(substr(target,3))
@@ -49,6 +50,10 @@ function provides_gate(wf,j, target,k,child,condition) {
   if(provides_gate(target,child))return 1
  }
  return 0
+}
+function publisher_target(target) {
+ return target~/^[.]\/[.]github\/workflows\/publish-release[.]ya?ml$/ ||
+        tolower(target)~/^mavergreen\/shipyard\/[.]github\/workflows\/publish-release[.]ya?ml@v1([.][0-9]+[.][0-9]+)?$/
 }
 function required_linux(wf,j, key,k,dep,platform,outcome,result,condition) {
  key=wf SUBSEP j
@@ -96,6 +101,7 @@ FILENAME==grandfathering {
   if($1!="map" || registered[wf,j]++)fail("unsupported job declaration")
   job[wf,++jobs[wf]]=j
  }
+ if(path=="$/jobs/" j "/with/version" && $1=="scalar")version_input[wf,j]=value
  if(path~/\/jobs\/[^\/]+\/uses$/ && $1=="scalar" && $3=="string")uses[wf,j]=value
  if(path~/\/jobs\/[^\/]+\/if$/ && $1=="scalar")conditions[wf,j]=value
  if(path~/\/jobs\/[^\/]+\/continue-on-error$/ && ($3!="boolean" || value!="false"))tolerates_failure[wf,j]=1
@@ -111,13 +117,41 @@ END {
   if(contract=="pins-early" && ENVIRON["SHIPYARD_EARLY_CALLER"]=="")continue
   if(!jobs[wf] || (events[wf]==1 && called[wf]))continue
   file=wf;sub(/^.*\//,"",file)
+  if(contract=="version-linux-gate") {
+   applicable=registered[wf,"version-check"]
+   for(i=1;i<=jobs[wf];i++) {
+    j=job[wf,i]
+    if(publisher_target(uses[wf,j]) || likely_linux(wf,j)=="mac")applicable=1
+   }
+   if(!applicable)continue
+   if(!registered[wf,"version-check"]) {
+    record("fail",wf,"the release has no version-check job","add a required Ubuntu job using the shared version preflight");continue
+   }
+   if(likely_linux(wf,"version-check")!="linux" || tolerates_failure[wf,"version-check"] ||
+      conditions[wf,"version-check"]!="" || !early[wf,"version-check"]) {
+    record("blocked",wf ":version-check","required Ubuntu version derivation and publishing validation cannot be verified","bind the exact derived tag and publish decision using a required shared version check");continue
+   }
+   record("pass",wf ":version-check","required Ubuntu work validates the derived tag with its publish decision","-")
+  }
   for(i=1;i<=jobs[wf];i++) {
    j=job[wf,i];platform=likely_linux(wf,j);subject=wf ":" j
    if(platform=="unknown") {
     record("blocked",subject,"runner or reusable source cannot be verified","use a literal runner or fully resolved local workflow");continue
    }
-   if(platform!="mac")continue
+   publisher=(contract=="version-linux-gate" && publisher_target(uses[wf,j]))
+   if(platform!="mac" && !publisher)continue
    outcome=required_linux(wf,j)
+   if(publisher) {
+    input=version_input[wf,j];condition=conditions[wf,j]
+    gsub(/[ \t\r\n]/,"",input);gsub(/[ \t\r\n]/,"",condition)
+    if(condition~/^[$][{][{].*[}][}]$/)condition=substr(condition,4,length(condition)-5)
+    if(outcome=="required" && duplicate_needs[wf,j,"version-check"] &&
+       input=="${{needs.version-check.outputs.tag}}" &&
+       condition=="needs.version-check.outputs.publishing==\047yes\047")
+     record("pass",subject,"the publisher requires the same validated tag and an affirmative publish decision","-")
+    else record("fail",subject,"the publisher is not bound to the required version and publish-decision outputs","require version-check and consume its exact tag and publishing outputs")
+    continue
+   }
    if(outcome=="required") {
     reason=(contract=="linux-gate-first"?(topology_only?"Linux work precedes this Mac job":"successful Linux work precedes this Mac job"):"the required " contract " check precedes this Mac job")
     record("pass",subject,reason,"-")

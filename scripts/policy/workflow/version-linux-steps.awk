@@ -1,0 +1,89 @@
+# platform: host-agnostic
+# spec: tests/policy-linux-preflight-test.sh -- the mandatory shared version check consumes the derived tag and publishes the resulting outputs.
+function version_command(line, args, i,key,arg,n) {
+ for(key in args)delete args[key]
+ n=split_arguments(line)
+ if(n<2 || words[1]!="sh" || quoted_literal[2])return ""
+ if(words[2]~/^[$]SHIPYARD_SCRIPTS\// && version_installed)key=substr(words[2],19)
+ else if(words[2]~/^scripts\// && ENVIRON["SHIPYARD_SELF_VERSION"]=="1")key=substr(words[2],9)
+ else return ""
+ for(i=3;i<=n;i++) {
+  arg=words[i]
+  if(arg=="--shipping") {
+   if(arg in args)return ""
+   args[arg]=1
+  } else if(arg~/^--(product|mode|version|sha|publishing)$/) {
+   if(arg in args || i==n || quoted_literal[i+1])return ""
+   args[arg]=words[++i]
+  } else return ""
+ }
+ return key
+}
+function version_recipe(step, jobpath, parts, n,i,line,separator,destination,command,tool,args,
+                        modevar,tagvar,publishvar,product,mode,checked,tagout,pubout) {
+ if(!required(step) || value[step "/id"]!~/^[A-Za-z_][A-Za-z0-9_-]*$/ ||
+    ((step "/working-directory") in kind && value[step "/working-directory"]!=".") ||
+    ((step "/shell") in kind && value[step "/shell"]!~/^(sh|bash)$/) ||
+    ((step "/env/GITHUB_SHA") in kind) || ((step "/env/GITHUB_OUTPUT") in kind))return 0
+ n=split(value[step "/run"],parts,"\n")
+ for(i=1;i<=n;i++) {
+  line=parts[i];sub(/^[ \t]+/,"",line);sub(/[ \t]+$/,"",line)
+  if(line=="" || substr(line,1,1)=="#" || line~/^set -e(u)?$/)continue
+  if(line~/^[A-Za-z_][A-Za-z0-9_]*="[$][(].*[)]"$/ && !checked) {
+   separator=index(line,"=");destination=substr(line,1,separator-1)
+   command=substr(line,separator+4,length(line)-separator-5)
+   tool=version_command(command,args)
+   if(tool=="release-mode.sh" && !modevar && !tagvar && !args["--product"] &&
+      !args["--mode"] && !args["--version"] && !args["--sha"] && !args["--publishing"] && !args["--shipping"]) {modevar=destination;continue}
+   if(tool=="release-version.sh" && !tagvar && destination!=modevar && args["--product"]~/^[A-Za-z0-9_-]+$/ &&
+      (!args["--mode"] || args["--mode"]~/^(auto|local)$/ ||
+       (modevar && args["--mode"]=="$" modevar)) && !args["--shipping"] &&
+      !args["--version"] && !args["--sha"] && !args["--publishing"]) {
+    tagvar=destination;product=args["--product"];mode=args["--mode"];continue
+   }
+   if(tool=="check-release-version.sh" && tagvar && !publishvar && destination!=tagvar && destination!=modevar &&
+      args["--shipping"] && args["--product"]==product && args["--sha"]=="$GITHUB_SHA" &&
+      !args["--mode"] && !args["--version"] && !args["--publishing"]) {
+    publishvar=destination;continue
+   }
+   return 0
+  }
+  if(!checked && publishvar && version_command(line,args)=="check-release-version.sh" &&
+     !args["--shipping"] && args["--product"]==product && args["--mode"]==mode &&
+     args["--sha"]=="$GITHUB_SHA" && args["--version"]=="$" tagvar &&
+     args["--publishing"]=="$" publishvar) {
+   checked=1;continue
+  }
+  if(!checked)return 0
+  if(line=="echo \"tag=$" tagvar "\" >> \"$GITHUB_OUTPUT\"" && !tagout) {tagout=1;continue}
+  if(line=="echo \"publishing=$" publishvar "\" >> \"$GITHUB_OUTPUT\"" && !pubout) {pubout=1;continue}
+  return 0
+ }
+ command="${{steps." value[step "/id"] ".outputs."
+ return tagout && pubout && compact(value[jobpath "/outputs/tag"])==command "tag}}" &&
+        compact(value[jobpath "/outputs/publishing"])==command "publishing}}"
+}
+function inspect_version_job(job, path,i,step,command,p,root_ready,verified) {
+ if(job!="version-check")return
+ path="$/jobs/" job
+ if(("$/defaults/run" in kind) || ((path "/defaults/run") in kind))return
+ for(p in kind)if(p~/^[$]\/(env|jobs\/version-check\/env)\/(GITHUB_SHA|GITHUB_OUTPUT|SHIPYARD_SCRIPTS|MAVERICKS_ROOT)$/)return
+ version_installed=0
+ for(i=0;((path "/steps/" i) in kind);i++) {
+  step=path "/steps/" i;command=value[step "/uses"]
+  if(command~/^actions\/checkout@v[0-9]+([.][0-9]+)*$/ && (value[step "/with/path"]=="" || value[step "/with/path"]==".")) {
+   root_ready=current_checkout(step) && value[step "/with/fetch-depth"]=="0";version_installed=0
+   continue
+  }
+  if(!root_ready)continue
+  if(tolower(command)~/^mavergreen\/shipyard\/[.]github\/actions\/install@v1([.][0-9]+[.][0-9]+)?$/ && required(step)) {
+   version_installed=1;continue
+  }
+  if(command~/^actions\/cache@v[0-9]+([.][0-9]+)*$/)continue
+  if(verified)continue
+  if(((step "/env/SHIPYARD_SCRIPTS") in kind) || ((step "/env/MAVERICKS_ROOT") in kind) ||
+     !version_recipe(step,path))return
+  verified=1
+ }
+ if(verified==1)print "early\t" job
+}

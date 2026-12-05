@@ -10,6 +10,11 @@ on:
         type: string
         required: false
         default: v1
+      linux-preflight:
+        description: "Require source-bound Linux version, release notes, and ingredient pin gates."
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   conventions:
@@ -48,3 +53,7 @@ jobs:
         env:
           SHIPYARD_REQUIRE_NATIVE_RENOVATE_COUNTER: '1'
         run: sh .shipyard/scripts/check-family-conventions.sh
+
+      - name: Verify the Linux release preflight
+        if: inputs.linux-preflight
+        run: sh .shipyard/scripts/check-linux-preflight.sh

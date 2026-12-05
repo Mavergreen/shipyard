@@ -119,5 +119,8 @@ $1~/^(map|list|scalar)$/ {
  if(path~/^[$]\/jobs\/[A-Za-z_][A-Za-z0-9_-]*$/ && $1=="map")jobs[++count]=substr(path,8)
 }
 END {
- for(i=1;i<=count;i++)inspect_job(jobs[i])
+ for(i=1;i<=count;i++) {
+  if(contract=="version-linux-gate")inspect_version_job(jobs[i])
+  else inspect_job(jobs[i])
+ }
 }

@@ -1,8 +1,21 @@
 # version-linux-gate
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented as a workflow-tier check in `scripts/policy/workflow/linux-gates.sh`.
 
-Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
+The shared Linux preflight is available from a product checkout as
+`sh /path/to/shipyard/scripts/check-linux-preflight.sh`. Callers of
+`family-conventions.yml` opt in with `with: {linux-preflight: true}`. The
+reusable workflow runs the same command on the caller's authored source. The
+ordinary conventions gate keeps its existing behavior.
+
+A release with a named version gate, Mac work, or a shared publisher requires
+a successful Ubuntu `version-check` that derives the tag and gives its
+publishing decision to the mandatory shared version validator. The job passes
+the validated tag and decision to the publisher. Both the Mac and publishing
+paths depend on that gate. The directly supported shell recipe pairs the same
+default, literal, or shared derived mode in the derivation and validation.
+Custom recipes with unresolved shell or output bindings report blocked. The
+publisher's second version check is covered by `version-rechecked`.
 
 ## Source context
 

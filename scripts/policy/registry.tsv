@@ -400,7 +400,7 @@ vendored-tree-scan-exclusion	checkout	verified-vendored-scopes	rules/ownership.s
 verified-tree-cache	operation	verified-product-tree	verified-tree-cache.sh	typed	none	verified-tree-cache.md	implemented	fetch-product-tar	cache-reuse	verified-archive-digest-and-complete-tree-identity	tests/fetch-verify-stamp-test.sh
 version-derived	operation	declared	-	typed	scoped	version-derived.md	planned	check	operation	legacy-home=scripts/release-version.sh	pending
 version-input-optional	operation	legacy-port-build-version-input	rules/resolve-version.sh	typed	none	version-input-optional.md	implemented	resolve-build-version	resolve-version	known-upstream-and-tag-derivation-or-generated-version	tests/resolve-version-test.sh
-version-linux-gate	workflow	declared	-	typed	scoped	version-linux-gate.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+version-linux-gate	workflow	release-version-check-or-mac-or-publisher	workflow/linux-gates.sh	typed	none	version-linux-gate.md	implemented	check-version-linux-gate	workflow	frozen-shared-version-validation-and-required-build-publish-outputs	tests/policy-linux-preflight-test.sh
 version-mode-shared	operation	event-bound-version-mode	rules/release-mode.sh	typed	none	version-mode-shared.md	implemented	select-version-mode	release-mode	workflow-event-and-literal-dispatch-flag	tests/release-mode-test.sh
 version-output-ignored	checkout	product	rules/checkout.sh	path	none	version-output-ignored.md	implemented	check	checkout	git	tests/policy-version-ignore-test.sh
 version-rechecked	workflow	shared-publisher	workflow/publisher-retry.sh	scenario	none	version-rechecked.md	implemented	check	workflow	source-bound-publisher-version-gate	tests/policy-publisher-version-test.sh
