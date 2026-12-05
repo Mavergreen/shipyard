@@ -20,7 +20,10 @@ if [ "$real_llvm" != "$pin" ]; then
   exit 1
 fi
 
-mkdir -p "$T/pin"
+mkdir -p "$T/pin" "$T/clang/bin"
+printf '%s\n' '#!/bin/sh' 'printf "clang version %s\n" "${FAKE_LLVM_VERSION:-22.1.8}"' > "$T/clang/bin/clang"
+cp "$T/clang/bin/clang" "$T/clang/bin/clang++"
+chmod 755 "$T/clang/bin/clang" "$T/clang/bin/clang++"
 printf '22.1.9-mavericks.1\n' >"$T/pin/version"
 printf '%s %s\n' "$pin" "$digest" >"$T/pin/llvm-project"
 rc=0; sh "$S" "$T/pin" "$T/clang" >"$T/out" 2>"$T/err" || rc=$?
@@ -29,13 +32,32 @@ if [ "$rc" = 1 ] && grep -q '22\.1\.9' "$T/err" && grep -q '22\.1\.8' "$T/err"; 
 else fail "mismatch: exit $rc"; fi
 
 printf '22.1.8-mavericks.1\n' >"$T/pin/version"
-mkdir -p "$T/cache/22.1.8-mavericks.1-pic/lib" "$T/cache/22.1.8-mavericks.1-pic/include/c++/v1"
-: >"$T/cache/22.1.8-mavericks.1-pic/lib/libc++.a"; : >"$T/cache/22.1.8-mavericks.1-pic/lib/libc++abi.a"; : >"$T/cache/22.1.8-mavericks.1-pic/include/c++/v1/__config_site"
-rc=0; out=$(MAVERGREEN_HOST_LIBCXX_CACHE="$T/cache" SHIPYARD_FETCH_TRIES=1 MAVERGREEN_RELEASES="file://$T/none" \
+cached="$T/cache/22.1.8-mavericks.1-pic"
+mkdir -p "$cached/lib" "$cached/include/c++/v1"
+printf '!<arch>\n' > "$cached/lib/libc++.a"
+printf '!<arch>\n' > "$cached/lib/libc++abi.a"
+printf '#pragma once\n' > "$cached/include/c++/v1/__config_site"
+printf '%s %s\n' "$pin" "$digest" > "$cached/.shipyard-llvm-project"
+rc=0
+out=$(FAKE_LLVM_VERSION=22.1.9 MAVERGREEN_HOST_LIBCXX_CACHE="$T/cache" \
   sh "$S" "$T/pin" "$T/clang" 2>"$T/err") || rc=$?
-if [ "$rc" = 0 ] && [ "$out" = "$T/cache/22.1.8-mavericks.1-pic" ]; then
-  pass 'a cached prefix is printed without a fetch'
+if [ "$rc" = 1 ] && [ -z "$out" ] && grep -q '22\.1\.9' "$T/err" && grep -q '22\.1\.8' "$T/err"; then
+  pass 'the selected compiler must match LLVM even when a cache entry exists'
+else fail "actual compiler version mismatch: exit $rc, printed '$out'"; fi
+rc=0
+out=$(MAVERGREEN_HOST_LIBCXX_CACHE="$T/cache" SHIPYARD_FETCH_TRIES=1 \
+  sh "$S" "$T/pin" "$T/clang" 2>"$T/err") || rc=$?
+if [ "$rc" = 0 ] && [ "$out" = "$cached" ]; then
+  pass 'a cache entry bound to the exact llvm-project pin is printed without a fetch'
 else fail "cache: exit $rc, printed '$out'"; fi
+mkdir "$cached.lock"
+printf '%s %064d\n' "$pin" 0 > "$cached/.shipyard-llvm-project"
+rc=0
+out=$(MAVERGREEN_HOST_LIBCXX_CACHE="$T/cache" SHIPYARD_FETCH_TRIES=1 \
+  sh "$S" "$T/pin" "$T/clang" 2>"$T/err") || rc=$?
+if [ "$rc" = 1 ] && [ -z "$out" ] && grep -q 'already building' "$T/err"; then
+  pass 'a changed source digest cannot hit the cache or take over an active build'
+else fail "unpinned cache: exit $rc, printed '$out'"; fi
 
 if [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ]; then
   cp "$CLANG22_PINS/version" "$T/pin/"
