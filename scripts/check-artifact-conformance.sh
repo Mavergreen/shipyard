@@ -103,7 +103,7 @@ fi
 grep '^deviation ' "$facts" > "$tmp/devs" || true
 if [ -n "$identity_output" ];then
   LC_ALL=C awk '
-    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception|variant-inputs-agree)(:|$)/ {
+    $2~/^(identifier|bundle-id|launchd-label|base|repository|manifest|manifest-outside-complete|feed|line|floor|install-path|go-trimpath|standalone-text|standalone-install-name|standalone-exception|variant-inputs-agree)(:|$)/ {
       scope=$2;sub(/^[^:]*:?/,"",scope)
       if(scope!~/[[:alnum:]]/ || NF<3)bad=1
     }
@@ -135,19 +135,25 @@ fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (option
   #       artifacts it names, and only with a reason (swift-toolchain's swift.org .pkg is the scoping
   #       example there).
   _c="$1"; _msg="$2"; _file="${3:-}"
+  _observed="$_c"; _companion=
+  case "$_c" in
+    floor) _observed=compat-floor;;
+    package-install-floor) _c=floor; _companion=compat-floor;;
+    no-standalone) _observed=standalone-required;;
+  esac
   if [ -n "${4:-}" ]; then reason="$(entry_deviation_reason "$_c" "$4" "$_file")"; else reason="$(deviation_reason "$_c" "$_file")"; fi
-  _observed="$_c"
-  case "$_c" in floor) _observed=compat-floor;; no-standalone) _observed=standalone-required;; esac
   if [ "$_c" = manifest-outside-complete ] && [ -z "$reason" ];then
     reason="$(deviation_reason manifest "$_file")"
   fi
   if [ -n "$reason" ]; then
     identity_finding exception-scoped measured
     identity_finding "$_observed" exempt-with-record
+    [ -z "$_companion" ] || identity_finding "$_companion" exempt-with-record
     echo "conformance: ${_c}: DECLARED DEVIATION${_file:+ (${_file})} -- $reason"
     return 0
   fi
   identity_finding "$_observed" fail
+  [ -z "$_companion" ] || identity_finding "$_companion" fail
   # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Conformance
   #       deviations" -- excusing requires a REASON; a bare "deviation <check>" with none must still
   #       fail here, the same way its sibling above (the completion sentinel) refuses to let any
@@ -212,6 +218,7 @@ while read -r kind file ver floor ident; do
   #           appcast instead. golang's cross product targets 10.9 but runs on 11.0+, so demanding
   #           10.9.5 of it would be wrong.
   identity_finding compat-floor measured
+  [ "$floor" = none ] || identity_finding package-install-floor measured
   case "$floor" in
     none)
       awk -v file="$file" '
@@ -222,9 +229,16 @@ while read -r kind file ver floor ident; do
         END{exit !(found && !invalid)}
       ' "$facts" || fail floor "$file declares no installer floor, and no valid appcast minimum system version for it was found" "$file"
       ;;
-    missing) fail floor "$file contains a Distribution without an installer floor" "$file" ;;
+    missing|invalid)
+      case "$floor" in
+        missing) echo "conformance: floor: $file contains a Distribution without an installer floor" >&2;;
+        invalid) echo "conformance: floor: $file contains a Distribution without one valid installer floor" >&2;;
+      esac
+      identity_finding package-install-floor fail
+      identity_finding compat-floor fail
+      status=1 ;;
     10.9.5) ;;
-    *) fail floor "$file declares an install floor of $floor, not 10.9.5" "$file" ;;
+    *) fail package-install-floor "$file declares an install floor of $floor, not 10.9.5" "$file" ;;
   esac
   case "$ident" in
     dev.mavergreen.?*) : ;;
