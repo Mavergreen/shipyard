@@ -85,4 +85,11 @@ printf 'nested:1\t1\t1\nnested:2\t3\t5\n' > "$w/nested.want"
 cmp -s "$w/nested.units" "$w/nested.want" || fail 'indented code fences must stay one complete source unit'
 printf 'schema\tshipyard-policy/v1\nresult\texample-rule\tpass\t.\tok\tfix\000hidden\nend\t1\n' > "$w/nul-stream"
 expect 2 sh "$F" validate "$w/nul-stream"
+# spec: scripts/policy/inventory-digests.sh -- hash the final source unit's actual bytes on both BSD and GNU hosts.
+cp "$w/source.md" "$w/unterminated.md"
+printf '\nLast source unit.' >> "$w/unterminated.md"
+digest="$(printf 'Last source unit.' | shasum -a 256 | cut -d' ' -f1)"
+cp "$w/ledger.tsv" "$w/unterminated.tsv"
+printf 'example:5\t%s\taction\texample-rule\tcheckout\tinventoried\tscripts/example.sh\tActual terminal bytes\n' "$digest" >> "$w/unterminated.tsv"
+expect 0 sh "$R" validate --registry "$w/registry.tsv" --ledger "$w/unterminated.tsv" --source "$w/unterminated.md"
 printf 'PASS: policy-registry\n'
