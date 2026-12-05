@@ -9,6 +9,9 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/run-repo-tests-test.XXXXXX")"; trap 'rm -rf "
 cd "$work"; mkdir -p tests
 
 mkdir -p empty && (cd empty && sh "$S" >/dev/null) || { echo "FAIL no-tests-dir should pass"; exit 1; }
+rc=0; out="$(cd empty && MAVERICKS_TEST_JOBS=0 sh "$S" 2>&1)" || rc=$?
+[ "$rc" -eq 2 ] || { echo "FAIL invalid job count with no tests must be a usage error, got $rc: $out"; exit 1; }
+printf '%s\n' "$out" | grep -q 'MAVERICKS_TEST_JOBS' || { echo "FAIL invalid job count must name its option: $out"; exit 1; }
 if out="$(cd empty && sh "$S" --strict-host 2>&1)"; then
   echo "FAIL strict: a checkout with no tests directory inspected no host-agnostic suite";exit 1
 fi
@@ -114,6 +117,17 @@ out="$(MAVERICKS_TEST_JOBS=2 sh "$S" 2>&1)" || { echo "FAIL refill: c.sh must st
 [ "$(printf '%s\n' "$out" | grep '^PASS')" = "PASS tests/a.sh
 PASS tests/b.sh
 PASS tests/c.sh" ] || { echo "FAIL refill: results must still print in file order: $out"; exit 1; }
+
+# spec: scripts/run-repo-tests.sh -- the first valid CPU probe also drives the strict-host wrapper.
+mkdir "$work/cpu"
+printf '#!/bin/sh\n[ "$1" = _NPROCESSORS_ONLN ] || exit 1\nprintf "2\\n"\n' > "$work/cpu/getconf"
+chmod +x "$work/cpu/getconf"
+rm -f "$work/c.started"
+out="$(unset MAVERICKS_TEST_JOBS; PATH="$work/cpu:$PATH" sh "$here/../scripts/policy/run-strict-host-tests.sh" --root "$work" 2>&1)" \
+  || { echo "FAIL default jobs: CPU probe must allow two files at once: $out"; exit 1; }
+[ "$(printf '%s\n' "$out" | grep '^PASS')" = "PASS tests/a.sh
+PASS tests/b.sh
+PASS tests/c.sh" ] || { echo "FAIL default jobs: strict wrapper changed result order: $out"; exit 1; }
 
 # spec: scripts/run-repo-tests.sh header (MAVERICKS_TEST_JOBS) -- each file holds a lock file for 2 s,
 #       so two files running at once make the second to take it fail, and one at a time never do.

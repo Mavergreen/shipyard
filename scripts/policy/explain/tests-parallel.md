@@ -1,8 +1,13 @@
 # tests-parallel
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the shared repository test runner. With Perl, the
+runner defaults to the CPU count and launches every test in its own process
+group with empty stdin. It prints results in file order even when a later test
+finishes first. An explicit job count of one or an environment without Perl
+runs tests serially. Invalid counts fail before discovery.
 
-Existing or intended home: `scripts/run-repo-tests.sh`. Tier: runtime.
+Home: `scripts/run-repo-tests.sh`. Tier: operation.
+Fixture: `tests/run-repo-tests-test.sh`.
 
 ## Source context
 
@@ -20,4 +25,5 @@ Binding: Finding:  tests-parallel: one test file per CPU, results file order, st
 >   `MAVERICKS_TEST_JOBS=1` restores serial runs, for a repo whose tests share a fixed path. Any other
 >   value that is not a positive integer is a usage error (exit 2).
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+The same scheduling code runs from `scripts/policy/run-strict-host-tests.sh`
+after the strict host checks select the test files.
