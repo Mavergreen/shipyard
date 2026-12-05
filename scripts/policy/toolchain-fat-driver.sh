@@ -5,6 +5,7 @@ set -eu
 LC_ALL=C;export LC_ALL
 scripts=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$scripts/lib/mach-nm.sh"
+. "$scripts/lib/llvm-targets.sh"
 . "$scripts/sdk-pins.sh"
 fail() { printf 'toolchain-fat-driver: %s\n' "$*" >&2;exit 1; }
 blocked() { printf 'toolchain-fat-driver: %s\n' "$*" >&2;exit 2; }
@@ -23,22 +24,9 @@ physical_file() {
   [ -f "$1" ] && [ ! -L "$1" ] &&
     [ "$(CDPATH='' cd "${1%/*}" && pwd -P)" = "${1%/*}" ]
 }
-targets() {
-  physical_file "$1" || return 1
-  awk '
-   /^LLVM_TARGET[[:space:]]*\(/ {
-     if($0!~/^LLVM_TARGET\([A-Za-z][A-Za-z_0-9]*\)[[:space:]]*$/){bad=1;next}
-     name=$0;sub(/^LLVM_TARGET\(/,"",name);sub(/\)[[:space:]]*$/,"",name)
-     if(seen[name]++)bad=1
-     print name;n++
-   }
-   END{exit bad || !n ? 1 : 0}
-  ' "$1" > "$w/targets.raw" || return 1
-  sort "$w/targets.raw"
-}
 fingerprint() { shasum -a 256 < "$1" > "$w/hash" && read -r digest rest < "$w/hash" && printf '%s\n' "$digest"; }
-targets "$x86/$target_file" > "$w/x86.targets" || blocked 'cannot read a physical x86_64 build target declaration'
-targets "$arm/$target_file" > "$w/arm.targets" || blocked 'cannot read a physical arm64 build target declaration'
+shipyard_llvm_targets "$x86/$target_file" > "$w/x86.targets" || blocked 'cannot read a physical x86_64 build target declaration'
+shipyard_llvm_targets "$arm/$target_file" > "$w/arm.targets" || blocked 'cannot read a physical arm64 build target declaration'
 cmp -s "$w/x86.targets" "$w/arm.targets" || fail 'host build target declarations differ'
 
 pkg_digest=$(fingerprint "$pkg") || blocked 'cannot hash the candidate package'
@@ -61,7 +49,7 @@ prefix=$w/volume/usr/local/mavergreen/clang22
 image=$prefix/$driver
 physical_file "$image" && [ -x "$image" ] || fail 'expected a physical executable at clang22/bin/clang-22'
 [ -L "$prefix/bin/clang" ] && [ "$(readlink "$prefix/bin/clang")" = clang-22 ] || fail 'the installed clang entry point must select clang-22'
-targets "$prefix/$target_file" > "$w/pkg.targets" || blocked 'cannot read a physical packaged build target declaration'
+shipyard_llvm_targets "$prefix/$target_file" > "$w/pkg.targets" || blocked 'cannot read a physical packaged build target declaration'
 cmp -s "$w/x86.targets" "$w/pkg.targets" || fail 'packaged target declaration differs from its host builds'
 
 LIPO=$(shipyard_mach_tool lipo) || blocked 'cannot select the Mach-O slice reader'
