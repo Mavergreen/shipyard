@@ -4,7 +4,7 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-case "${1:-}" in workflow-duplicate-keys|release-concurrency|no-tag-trigger|checkout-credentials-scoped|version-wrapper-tracked|history-complete);;*)exit 2;;esac
+case "${1:-}" in workflow-duplicate-keys|release-concurrency|no-tag-trigger|checkout-credentials-scoped|version-wrapper-tracked|history-complete|workflow-mentions-comment-boundary);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=;kind=
 while [ $# -gt 0 ];do
@@ -82,6 +82,15 @@ while IFS="$tab" read -r path type;do
  fi
  if ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$path" "$w/source" --allow-candidate;then
   result blocked "$path" 'workflow source is unavailable or changed' 'restore the complete source snapshot';continue
+ fi
+ if [ "$id" = workflow-mentions-comment-boundary ];then
+  if sh "$SELF/workflow/legacy-presence.sh" "$w/source" > "$w/presence" 2> "$w/error";then
+   result pass "$path" 'workflow presence is derived from typed uses, actual shell commands, and their arguments' -
+  else
+   result blocked "$path" 'workflow operation presence could not be read from complete source' 'restore supported workflow YAML and direct shell operations'
+  fi
+  rm -f "$w/source"
+  continue
  fi
  if sh "$SELF/workflow/model.sh" read "$w/source" --out "$w/model" > "$w/out" 2> "$w/error" && sh "$SELF/structured/bind-source.sh" "$w/model" "$w/source" yaml 2>> "$w/error";then
   if [ "$id" = workflow-duplicate-keys ];then

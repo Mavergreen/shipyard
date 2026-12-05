@@ -52,6 +52,7 @@ clean	preset-root-derived	not-applicable
 clean	root-derived	not-applicable
 clean	host-guard-explicit	not-applicable
 clean	fetch-pinned	not-applicable
+clean	workflow-mentions-comment-boundary	not-applicable
 clean	registry-line-identity	not-applicable
 clean	registry-member	not-applicable
 clean	registry-name-safe	not-applicable
@@ -110,6 +111,7 @@ tracked-version	preset-root-derived	not-applicable
 tracked-version	root-derived	not-applicable
 tracked-version	host-guard-explicit	not-applicable
 tracked-version	fetch-pinned	not-applicable
+tracked-version	workflow-mentions-comment-boundary	not-applicable
 tracked-version	registry-line-identity	not-applicable
 tracked-version	registry-member	not-applicable
 tracked-version	registry-name-safe	not-applicable
@@ -168,6 +170,7 @@ tracked-work	preset-root-derived	not-applicable
 tracked-work	root-derived	not-applicable
 tracked-work	host-guard-explicit	not-applicable
 tracked-work	fetch-pinned	not-applicable
+tracked-work	workflow-mentions-comment-boundary	not-applicable
 tracked-work	registry-line-identity	not-applicable
 tracked-work	registry-member	not-applicable
 tracked-work	registry-name-safe	not-applicable
