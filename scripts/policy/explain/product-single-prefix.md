@@ -1,8 +1,13 @@
 # product-single-prefix
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in product staging and the installed helper.
+The package owns the registered product tree. The generated preinstall
+clears that tree on upgrade while preserving product state. The installed
+helper exposes commands and manpages from the tree, then removes the
+tree, exports, and state on uninstall.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/stage_product.sh` and `scripts/mavergreen.sh`.
+Tier: installed helper operation.
 
 ## Source context
 
