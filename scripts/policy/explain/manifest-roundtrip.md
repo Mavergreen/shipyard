@@ -1,8 +1,13 @@
 # manifest-roundtrip
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through product staging.
 
-Existing or intended home: `scripts/render-manifest.sh`. Tier: artifact.
+The stage operation renders after the updater is staged. The manifest
+reader independently verifies all seven scalars before the candidate
+becomes the staged manifest. A failed readback preserves a previously
+verified manifest.
+
+Implementation: `scripts/render-manifest.sh`. Tier: stage-product operation.
 
 ## Source context
 

@@ -109,4 +109,52 @@ if STEVEDORE="$w/reject-name" sh "$S" --stage "$w/fresh" --product openssh --nam
  fail "a mismatched first readback cannot publish a manifest"
 fi
 [ ! -e "$w/fresh/usr/local/mavergreen/openssh/mavergreen.plist" ] || fail "a failed first render must leave the manifest absent"
+# spec: scripts/policy/explain/manifest-roundtrip.md -- verify every generated scalar through the public stage operation, after the updater adds its files.
+stage_rule="$here/../scripts/policy/rules/stage-product.sh"
+app="$w/openssh-updater.app"
+mkdir -p "$app/Contents/MacOS" "$w/public-stage/usr/local/mavergreen/openssh/bin"
+printf 'fixture payload\n' > "$w/public-stage/usr/local/mavergreen/openssh/bin/ssh"
+printf '#!/bin/sh\nexit 0\n' > "$app/Contents/MacOS/openssh-updater"
+chmod 755 "$app/Contents/MacOS/openssh-updater"
+cat > "$app/Contents/Info.plist" <<'APP'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.mavergreen.openssh.updater</string>
+<key>SUFeedURL</key><string>https://github.com/Mavergreen/openssh/releases/latest/download/openssh.xml</string>
+</dict></plist>
+APP
+public_stage() {
+ sh "$stage_rule" --stage "$w/public-stage" --product openssh --name "$1" --version "$2" --group openssh \
+  --line 10 --generated 'Applications/Fixture X.app' --updater-app "$app" --scripts-out "$w/public-scripts"
+}
+M="$w/public-stage/usr/local/mavergreen/openssh/mavergreen.plist"
+printf 'handwritten manifest fixture\n' > "$M"
+public_stage "$nasty_name" 10.5p1-mavericks.5
+[ "$(p identifier)" = dev.mavergreen.openssh ] && [ "$(p product)" = openssh ] && [ "$(p group)" = openssh ] &&
+ [ "$(p name)" = "$nasty_name" ] && [ "$(p version)" = 10.5p1-mavericks.5 ] && [ "$(p line)" = 10 ] &&
+ [ "$(p appcast)" = https://github.com/Mavergreen/openssh/releases/latest/download/openssh.xml ] ||
+ fail "the public stage manifest preserves all seven scalars"
+[ "$(p outside:0)" = 'Library/Application Support/Mavergreen/openssh-updater.app' ] &&
+ [ "$(p outside:1)" = Library/LaunchAgents/dev.mavergreen.openssh-updatecheck.plist ] &&
+ [ "$(p generated:0)" = 'Applications/Fixture X.app' ] ||
+ fail "public staging inventories the updater app and agent after staging and preserves generated entries"
+cp "$M" "$w/public-previous"
+cat > "$w/reject-scalar" <<'READER'
+#!/bin/sh
+# platform: host-agnostic
+if [ "${1-}:${2-}:${4-}" = "plist:get:$FIXTURE_MANIFEST_KEY" ];then
+ printf 'wrong readback\n'
+ exit 0
+fi
+exec "$FIXTURE_REAL_STEVEDORE" "$@"
+READER
+chmod 755 "$w/reject-scalar"
+for key in identifier name product group line version appcast;do
+ if FIXTURE_MANIFEST_KEY="$key" STEVEDORE="$w/reject-scalar" public_stage Changed 10.5p1-mavericks.6 > "$w/rejected" 2>&1;then
+  fail "public staging cannot publish a manifest with a mismatched $key"
+ fi
+ grep -q ":$key did not round-trip" "$w/rejected" || fail "the native readback rejected $key: $(cat "$w/rejected")"
+ cmp -s "$M" "$w/public-previous" || fail "a failed $key readback preserves the previously verified manifest"
+done
+
 echo "PASS: render-manifest"

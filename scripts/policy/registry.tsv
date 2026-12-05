@@ -153,9 +153,9 @@ local-compat-decision	checkout	declared	decisions.sh	typed	none	local-compat-dec
 macos-blocker	workflow	declared	-	typed	scoped	macos-blocker.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 macos-runner-booking	decision	declared	-	typed	scoped	macos-runner-booking.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 manifest	artifact	declared	rules/artifact.sh	typed	scoped	manifest.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/policy-manifest-placement-test.sh
-manifest-generated	artifact	declared	-	typed	scoped	manifest-generated.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending
+manifest-generated	operation	staged-product-manifest	rules/stage-product.sh	typed	none	manifest-generated.md	implemented	stage-product	stage-product	registered-identity-staging-options-updater-and-generated-paths	tests/render-manifest-test.sh
 manifest-outside-complete	artifact	declared	rules/artifact.sh	typed	scoped	manifest-outside-complete.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
-manifest-roundtrip	artifact	declared	-	typed	scoped	manifest-roundtrip.md	planned	check	artifact	legacy-home=scripts/render-manifest.sh	pending
+manifest-roundtrip	operation	staged-manifest-scalar-readback	rules/stage-product.sh	typed	none	manifest-roundtrip.md	implemented	stage-product	stage-product	native-scalar-readback-before-publishing-the-candidate	tests/render-manifest-test.sh
 merge-cost-recorded	artifact	declared	-	typed	scoped	merge-cost-recorded.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
 merge-equivalence	artifact	declared	-	typed	scoped	merge-equivalence.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending
 moving-tag-after-publish	workflow	shipyard-release	workflow/major-tag.sh	job	none	moving-tag-after-publish.md	implemented	check	workflow	source-bound-release-and-lease-checked-writer	tests/move-major-tag-test.sh
