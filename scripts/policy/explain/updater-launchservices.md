@@ -1,9 +1,9 @@
 # updater-launchservices
 
-State: planned. A read-only native Mavericks lookup checks existing bundle
-registration. Interactive launch and self-relaunch still need runtime proof.
+State: implemented for installed updater bundle registration and retained
+LaunchServices lookup receipts.
 
-Existing or intended home: `updater/main.m.in`. Tier: runtime.
+Implementation: `scripts/policy/inspect-updater-registration.sh`. Tier: runtime.
 
 Artifact conformance reads the installed updater and its registered LaunchAgent.
 The agent must name the registered executable and only pass `--background`.
@@ -17,6 +17,11 @@ from a native Mavericks session. It verifies the installed manifest, bundle
 and LaunchAgent identities, checks the separate `--background` declaration, and
 uses LaunchServices to look up the existing bundle ID. The report binds the
 registered path and the installed file hashes and owners to that lookup.
+
+Use `inspect-updater-registration.sh --verify PRODUCT RECEIPT EXPECTED_SHA256`
+to verify a caller-trusted native lookup on any host. It checks the product's
+registered path and identifiers, native Mavericks fields and the consistency
+of LaunchServices status, path match and reported result.
 
 On Mavericks 10.9.5, the lookup selected the exact installed app paths for
 Shipyard `1.0.1003` (`dev.mavergreen.mavericks-shipyard.updater`) and Tailscale

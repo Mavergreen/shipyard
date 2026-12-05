@@ -20,4 +20,22 @@ if [ "$status" != 2 ] || [ -e "$w/report" ] || ! grep -Fq "$expected" "$w/error"
   printf 'FAIL: expected exit 2 and no report when the observer %s\n' "$expected" >&2
   exit 1
 fi
+receipt=$here/tests/fixtures/policy/updater-registration/shipyard-mavericks.tsv
+sha=23abd4e56fdf61ca0c92ba7a3effad56c71d4c70639dc911f220d274b6f6286a
+observer=$here/scripts/policy/inspect-updater-registration.sh
+sh "$observer" --verify shipyard "$receipt" "$sha" > "$w/readback" ||
+  { echo 'FAIL: could not verify the captured physical Mavericks lookup'; exit 1; }
+sh "$here/scripts/policy/format.sh" validate "$w/readback"
+grep -Fq "$(printf 'identity\truntime-evidence-trust\tcaller-trusted')" "$w/readback"
+status=0
+sh "$observer" --verify tailscale "$receipt" "$sha" > "$w/readback" 2> "$w/error" || status=$?
+[ "$status" = 2 ] && [ ! -s "$w/readback" ] || { echo 'FAIL: wrong selected updater product'; exit 1; }
+awk -F '\t' 'BEGIN{OFS="\t"} $2=="lookup-osstatus" {$3=-10814} {print}' "$receipt" > "$w/bad"
+status=0
+sh "$observer" --verify shipyard "$w/bad" "$sha" > "$w/readback" 2> "$w/error" || status=$?
+[ "$status" = 2 ] && [ ! -s "$w/readback" ] || { echo 'FAIL: changed lookup receipt digest'; exit 1; }
+tampered=$(shasum -a 256 < "$w/bad")
+status=0
+sh "$observer" --verify shipyard "$w/bad" "${tampered%% *}" > "$w/readback" 2> "$w/error" || status=$?
+[ "$status" = 2 ] && [ ! -s "$w/readback" ] || { echo 'FAIL: inconsistent lookup status'; exit 1; }
 printf 'PASS: policy-updater-registration\n'
