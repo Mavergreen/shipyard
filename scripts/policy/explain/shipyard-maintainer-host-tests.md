@@ -10,6 +10,8 @@ The source gate `scripts/policy/workflow/shipyard-linux-jobs.sh` reads
 tracked workflow and composite-action models, requires literal Linux
 runner labels, and rejects a declared Mavericks VM or shell. Unknown
 reusable workflows block the gate until their host is established.
+Shipyard's post-publish Linux job records the required suites in the run
+summary against the newest earlier release on the same history.
 
 `sh scripts/maintainer-tests.sh --list BOX` resolves the same files that
 the on-box runner selects. `--require-passed BOX` requires every listed
