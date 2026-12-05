@@ -18,6 +18,13 @@ entry withholds a selected-runtime finding. Later run paths, inherited loader
 chains, external dependencies, relocatable archives, and complete prelink
 producer coverage remain open.
 
+To inspect a prebuilt static Mach-O archive before linking, run
+`scripts/check-prebuilt-cxxabi.sh ARCHIVE`. It reads a regular archive or
+its gzip-compressed form with the same symbol reader as artifact conformance.
+Visible and hidden runtime definitions both fail. An incomplete Mach-O
+measurement, including a bitcode member, blocks. A clean input reports its
+SHA-256 so the build can identify the exact checked archive.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
