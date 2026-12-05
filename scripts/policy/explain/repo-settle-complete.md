@@ -1,7 +1,8 @@
 # repo-settle-complete
 
-State: the setup command verifies its repository and classic protection
-readback. The composed Fleet settlement contract remains planned.
+State: implemented for explicit verification of a complete supplied settlement
+readback. The setup command also verifies its repository and classic protection
+readback. Provider changes require their own authority.
 
 For an observed `main`, the setup command derives the checks from that exact
 revision before moving pull requests unless the operator names the checks. It
@@ -45,7 +46,9 @@ records those bindings. Implementation state above remains authoritative.
 
 ### multiple-upstream-lines:13 (967–970)
 
-Binding: Finding:  repo-settle-complete: after main workflows settle family settings, auto-merge, required gates for each PR workflow and conventions where called.
+Binding: The scoped readback checks default main, review-derived settings and
+required contexts against the same source. Actual PR workflow producer
+coverage requires its own provider observations.
 
 > 5. `sh scripts/setup-family-repo.sh settle <product>-<line>` once `main` has its workflows: auto-merge,
 >    branch protection requiring each PR workflow's `required (<stem>)` gate, plus the conventions
@@ -54,7 +57,9 @@ Binding: Finding:  repo-settle-complete: after main workflows settle family sett
 
 ### creating-a-family-repo:5 (3766–3773)
 
-Binding: Finding:  repo-settle-complete: settle after main moves PR base, sets default/protection requiring PR workflow gates/conventions or explicit checks, fail missing gate; delete bootstrap branch only after retarget.
+Binding: The supplied verifier covers exact main, retargeted pulls, retained
+bootstrap, named checks and expected settings. Provider settlement and branch
+deletion remain separate operations.
 
 > 3. `sh scripts/setup-family-repo.sh settle NAME` again: with `main` there, it moves the open PRs based
 >    on the first-push branch to `main`, makes `main` the default branch and protects it, requiring what
