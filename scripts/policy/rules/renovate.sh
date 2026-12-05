@@ -3,7 +3,7 @@
 # spec: tests/policy-renovate-path-test.sh -- shared legacy config-location policy accounts for every tracked filename, with frozen declaration evidence and no candidate-code execution.
 set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-case "${1-}" in renovate-path|renovate-shared-preset|automerge-preset-no-repeat);;*)exit 2;;esac
+case "${1-}" in renovate-path|renovate-shared-preset|automerge-preset-no-repeat|automerge-policy);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=
 while [ $# -gt 0 ];do
@@ -19,6 +19,42 @@ trap 'rc=$?;rm -rf "$w";if [ "$rc" = 0 ] && [ "$finished" != 1 ];then exit 2;fi;
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
 result() { printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$(field "$2")" "$(field "$3")" "$(field "$4")" >> "$w/rows"; }
 complete() { printf 'schema\tshipyard-policy/v1\n';cat "$w/rows";printf 'end\t%s\n' "$(awk 'END{print NR}' "$w/rows")";finished=1; }
+tracked() {
+ awk -F '\t' -v path="$1" '$1=="subject" && $2==path && $7=="tracked" {found=1} END{exit !found}' "$snapshot"
+}
+read_model() {
+ sh "$SELF/structured/read.sh" read-json "$w/config" --out "$w/model" > "$w/reader-output" 2> "$w/reader-error" &&
+ LC_ALL=C awk -f "$SELF/structured/validate.awk" "$w/model" > "$w/model-validation" 2>&1 &&
+ sh "$SELF/structured/bind-source.sh" "$w/model" "$w/config" json
+}
+check_automerge_policy() {
+ if ! tracked scripts/renovate.pin;then
+  result not-applicable . 'no shared preset validation pin in this tracked source' -
+ elif ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" scripts/renovate.pin "$w/pin";then
+  result blocked scripts/renovate.pin 'preset validation source is not regular or changed' 'restore the frozen Renovate validator pin'
+ elif ! tracked default.json;then
+  result fail default.json 'shared preset is missing from tracked source' 'restore the canonical default.json'
+ elif ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" default.json "$w/config" || ! read_model;then
+  result blocked default.json 'the shared preset cannot be read as unchanged native JSON' 'restore the regular valid shared preset'
+ elif awk -F '\t' '
+  $1=="map" && $2=="$" {root++}
+  $1=="scalar" && $2=="$/automerge" && $3=="boolean" && $4=="true" {merge++}
+  $1=="scalar" && $2=="$/ignoreTests" && $3=="boolean" && $4=="false" {wait++}
+  $2~/\/(automerge|ignoreTests)$/ && $2!~/^[$]\/(automerge|ignoreTests)$/ {override=1}
+  index($2,"$/extends/")==1 {
+   if($2=="$/extends/0" && $1=="scalar" && $3=="string" && $4=="config:recommended")recommended++
+   else override=1
+  }
+  END{exit root!=1 || merge!=1 || wait!=1 || recommended!=1 || override}
+ ' "$w/model";then
+  result pass default.json 'the shared preset enables automerge gated on successful checks for every update type' -
+ else
+  result fail default.json 'the shared preset weakens or overrides the default green-check automerge policy' 'keep boolean automerge true and ignoreTests false with the canonical inherited preset and no nested overrides'
+ fi
+}
+if [ "$id" = automerge-policy ];then
+ check_automerge_policy
+else
 awk -F '\t' -v id="$id" '
  BEGIN{split("renovate.json renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5 .github/renovate.json .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5",paths," ");for(i in paths)config[paths[i]]=1}
  $1=="subject" && $7=="tracked" && ($2 in config) && (id=="renovate-path" || $2==".github/renovate.json") {print $2 "\t" $3}
@@ -89,6 +125,7 @@ else
  else
   result fail "$path" 'canonical config lacks valid shared schema or extends metadata' 'set $schema to https://docs.renovatebot.com/renovate-schema.json and include github>Mavergreen/shipyard in the top-level extends string array'
  fi
+fi
 fi
 mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$snapshot")
 case "$mode" in
