@@ -1,8 +1,10 @@
 # automerge-exception
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+State: implemented for the objective checkout evidence. An automerge
+package rule needs a valid matcher shape and a nonblank description. Review the
+description for why a successful build can still be wrong. The checkout gate
+can verify a test-status bypass only where there is no tracked workflow. It
+blocks when there are workflows and cannot establish a build-free repository.
 
 ## Source context
 

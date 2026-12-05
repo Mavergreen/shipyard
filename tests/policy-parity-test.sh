@@ -23,6 +23,7 @@ mkdir -p "$r/.superpowers"; printf 'private\n' > "$r/.superpowers/QUEUE.md"; git
 run_case tracked-work 1
 cat > "$w/expected" <<'DATA'
 clean	assertions-fail	not-applicable
+clean	automerge-exception	not-applicable
 clean	automerge-preset-no-repeat	not-applicable
 clean	automerge-policy	not-applicable
 clean	build-output-ignored	not-applicable
@@ -60,6 +61,7 @@ clean	version-wrapper-tracked	not-applicable
 clean	workflow-duplicate-keys	not-applicable
 clean	working-files-private	pass
 tracked-version	assertions-fail	not-applicable
+tracked-version	automerge-exception	not-applicable
 tracked-version	automerge-preset-no-repeat	not-applicable
 tracked-version	automerge-policy	not-applicable
 tracked-version	build-output-ignored	not-applicable
@@ -97,6 +99,7 @@ tracked-version	version-wrapper-tracked	not-applicable
 tracked-version	workflow-duplicate-keys	not-applicable
 tracked-version	working-files-private	pass
 tracked-work	assertions-fail	not-applicable
+tracked-work	automerge-exception	not-applicable
 tracked-work	automerge-preset-no-repeat	not-applicable
 tracked-work	automerge-policy	not-applicable
 tracked-work	build-output-ignored	not-applicable
