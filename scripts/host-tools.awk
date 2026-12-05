@@ -108,6 +108,8 @@ function word_done(   base,quoted) {
   base = w; sub(/.*\//, "", base)
   if (check == "cmake-build-output") {
     if (!fndef && base~/^(cmake|shipyard-cmake)$/) cmake_call=1
+  } else if (check == "native-python") {
+    if (!fndef && base~/^python3([.][0-9]+)?$/) report(base)
   } else if (check == "launcher-only") {
     if (!fndef && base~/^(cmake|ctest|cpack)$/) report(base)
   } else if (check == "packager-shared") {

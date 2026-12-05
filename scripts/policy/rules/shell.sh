@@ -7,6 +7,7 @@ id=${1-};shift
 case "$id" in
  subshell-status-read)inspection=--inspect-subshells;;
  assertions-fail)inspection=--inspect-assertions;;
+ no-python-native)inspection=;;
  *)exit 2;;
 esac
 root=;snapshot=
@@ -33,8 +34,9 @@ if ! sh "$SELF/source-scope.sh" "$root" "$snapshot" --out "$w/authored";then
 fi
 # spec: tests/policy-shell-contracts-test.sh -- freeze the complete shell source set before analysis and hash all captured regular files in batches.
 awk -F '\t' -v rule="$id" '$1=="subject" && $7=="tracked" {
- if($2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ || $2~/[.]bats$/ ||
-    ($2~/[.](sh|bash)$/ && (rule=="subshell-status-read" || $2~/(^|\/)tests\//)))
+ if($2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ ||
+    (rule!="no-python-native" && ($2~/[.]bats$/ ||
+      ($2~/[.](sh|bash)$/ && (rule=="subshell-status-read" || $2~/(^|\/)tests\//)))))
   print $2 "\t" $3 "\t" $5
 }' "$w/authored" > "$w/paths"
 mkdir "$w/frozen"; : > "$w/frozen-members"; : > "$w/frozen-slots"
@@ -101,11 +103,26 @@ while IFS="$tab" read -r slot digest encoded;do
    result blocked "$encoded" 'guest shell step could not be decoded' 'restore a supported workflow scalar'
    continue
   fi
-  add_unit "$first" "$w/guest-script"
+  if [ "$id" = no-python-native ];then
+   units=$((units+1))
+   if ! LC_ALL=C awk -v check=native-python -f "$SELF/../host-tools.awk" "$w/guest-script" > "$w/python-calls";then
+    result blocked "$encoded" 'guest shell commands could not be inspected' 'restore the native shell command reader'
+    continue
+   fi
+   while IFS="$tab" read -r line command text;do
+    result fail "$encoded" "guest shell uses $command near workflow line $((first+line-1))" 'use a portable interpreter or move that step to the hosted runner'
+   done < "$w/python-calls"
+  else
+   add_unit "$first" "$w/guest-script"
+  fi
  done < "$w/guest"
 done < "$w/workflows"
 if [ "$units" = 0 ];then
  [ -s "$w/results" ] || result not-applicable . 'no tracked shell scripts or guest step inputs apply' '-'
+ publish
+fi
+if [ "$id" = no-python-native ];then
+ [ -s "$w/results" ] || result pass . "no Python 3 command in $units authored Mavericks guest inputs" '-'
  publish
 fi
 # spec: tests/unchecked-subshell-test.sh -- legacy exceptions bind to the exact registered GitHub repository and source path.

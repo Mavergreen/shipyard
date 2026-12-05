@@ -2,7 +2,11 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `scripts/check-shell-portability.sh`. Tier: operation.
+The native shell policy can already measure direct Python 3 commands in
+Mavericks VM inputs and steps whose shell is Mavericks. It uses the typed
+workflow model to leave hosted CI steps outside the guest measurement.
+Invoked scripts and external build commands still need their own native
+execution evidence before this contract can be promoted.
 
 ## Source context
 
