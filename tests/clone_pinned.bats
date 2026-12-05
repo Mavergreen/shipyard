@@ -63,7 +63,7 @@ teardown() { rm -rf "$WORK"; }
 @test "the digest is an immutable object name rather than a revision expression" {
   run sh "$HELPER" "$UP" v1 HEAD "$DEST"
   [ "$status" -eq 2 ]
-  [[ "$output" == *"40 lowercase hexadecimal digits"* ]]
+  [[ "$output" == *"40 lowercase hexadecimal digits"* ]] || false
   [ ! -e "$DEST" ]
 }
 
@@ -73,6 +73,6 @@ teardown() { rm -rf "$WORK"; }
   printf 'local edit\n' > "$DEST/f"
   run sh "$HELPER" "$UP" v1 "$A" "$DEST"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"tracked files differ from the pinned commit"* ]]
+  [[ "$output" == *"tracked files differ from the pinned commit"* ]] || false
   [ "$(cat "$DEST/f")" = "local edit" ]
 }
