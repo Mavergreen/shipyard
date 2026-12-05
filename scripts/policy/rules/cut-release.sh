@@ -1,11 +1,14 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: cut-release.sh REPO [--ref REF] [--if-needed]
+#   usage: cut-release.sh REPO [--ref REF] [--if-needed] [--preflight ROOT PROPOSAL OBSERVED]
 #          Cuts a release of Mavergreen/REPO by dispatching its release.yml on REF (default main), and
 #          watches the run to its end. By default it asks for a publish: it passes whichever
 #          publish-anyway input that release.yml declares (local_release, repackage or release) as
 #          true, or dispatches plainly where it declares none. --if-needed dispatches plainly, so the
 #          repo's own logic decides. Refuses while a run of release.yml on REF is queued or running.
+#          --preflight evaluates a fresh lifecycle release proposal against the clean source checkout,
+#          then confirms the GitHub repository and branch still match before dispatching. It checks the
+#          returned run's commit since GitHub dispatch accepts a branch name, which can move.
 #          Prints the tag and URL it published. Exit 0 when it published (or, with --if-needed, when the
 #          run passed); 1 when the run failed, it refused, or a requested publish published nothing;
 #          2 on a usage error. Needs gh, authenticated.
@@ -14,16 +17,19 @@ set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/../.." && pwd -P)
 org=Mavergreen
 die() { echo "cut-release: $*" >&2; exit 1; }
-usage() { echo "usage: cut-release.sh REPO [--ref REF] [--if-needed]" >&2; exit 2; }
+usage() { echo "usage: cut-release.sh REPO [--ref REF] [--if-needed] [--preflight ROOT PROPOSAL OBSERVED]" >&2; exit 2; }
 command -v gh >/dev/null 2>&1 || die "needs the gh CLI"
 [ $# -ge 1 ] || usage
 name=$1; shift
 case "$name" in ''|*/*|.*|-*) usage ;; esac
-ref=main; mode=publish
+ref=main; mode=publish; preflight_root=
 while [ $# -gt 0 ]; do
   case "$1" in
     --ref) [ $# -ge 2 ] || usage; ref=$2; shift 2 ;;
     --if-needed) mode=if-needed; shift ;;
+    --preflight)
+      [ $# -ge 4 ] && [ -z "$preflight_root" ] && [ -n "$2" ] || usage
+      preflight_root=$2; proposal=$3; observed=$4; shift 4 ;;
     *) usage ;;
   esac
 done
@@ -33,8 +39,38 @@ poll="${CUT_RELEASE_POLL:-5}"
 work=$(mktemp -d "${TMPDIR:-/tmp}/cut-release.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
+# spec: tests/cut-release.bats -- remeasure the proposal before using its GitHub target.
+workflow_ref=$ref
+planned_commit=
+if [ -n "$preflight_root" ]; then
+  [ -f "$proposal" ] && [ ! -L "$proposal" ] && [ -f "$observed" ] && [ ! -L "$observed" ] ||
+    die "lifecycle preflight needs regular proposal and observation files"
+  cp "$proposal" "$work/proposal" && cp "$observed" "$work/observed" ||
+    die "could not copy lifecycle preflight inputs"
+  if ! sh "$SELF/lifecycle-preflight.sh" --operation release --root "$preflight_root" \
+      --proposal "$work/proposal" --observed "$work/observed" --out "$work/preflight"; then
+    if [ -f "$work/preflight" ]; then
+      awk -F '\t' '$1=="result" && ($3=="fail" || $3=="blocked") {print "  " $2 ": " $3}' "$work/preflight" >&2
+    fi
+    die "lifecycle preflight did not establish release readiness"
+  fi
+  preflight_value() {
+    awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$work/preflight"
+  }
+  planned_commit=$(preflight_value revision)
+  [ "$(preflight_value repository)" = "$repo" ] && [ "$(preflight_value ref)" = "refs/heads/$ref" ] ||
+    die "lifecycle preflight selected a different repository or ref"
+  [ "$(preflight_value base-revision)" = "$planned_commit" ] ||
+    die "lifecycle preflight release commit must already be the observed branch commit"
+  repo_id=$(gh api --method GET "repos/$repo" --jq '.id | tostring') ||
+    die "could not verify repository identity for $repo"
+  [ "$repo_id" = "$(preflight_value repository-id)" ] ||
+    die "repository identity differs from lifecycle preflight for $repo"
+  workflow_ref=$planned_commit
+fi
+
 # spec: tests/cut-release.bats -- parse the exact workflow on the selected ref with the native model.
-gh api --method GET "repos/$repo/contents/.github/workflows/$wf" -f ref="$ref" \
+gh api --method GET "repos/$repo/contents/.github/workflows/$wf" -f ref="$workflow_ref" \
   -H 'Accept: application/vnd.github.raw+json' > "$work/release.yml" ||
   die "could not read $repo's .github/workflows/$wf at $ref"
 sh "$SELF/policy/workflow/model.sh" read "$work/release.yml" --out "$work/model" ||
@@ -87,6 +123,16 @@ case "$guard_status" in
 $inflight" ;;
   *) die "could not verify the release run queue for $repo on $ref" ;;
 esac
+if [ -n "$planned_commit" ]; then
+  branch_commit=$(gh api --method GET "repos/$repo/git/refs/heads/$ref" \
+    --jq '.object | select(.type=="commit") | .sha') ||
+    die "could not verify branch commit for $repo on $ref"
+  [ "$branch_commit" = "$planned_commit" ] ||
+    die "branch commit differs from lifecycle preflight for $repo on $ref"
+  SHIPYARD_LIFECYCLE_NOW=$(date +%s) awk -f "$SELF/policy/lifecycle-frame.awk" \
+    "$work/proposal" "$work/observed" > /dev/null ||
+    die "lifecycle preflight observations expired before dispatch"
+fi
 # spec: tests/cut-release.bats -- bind the outcome to the run ID returned by the dispatch API.
 set -- --method POST "repos/$repo/actions/workflows/$wf/dispatches" \
   -H 'X-GitHub-Api-Version: 2026-03-10' -f ref="$ref"
@@ -125,6 +171,13 @@ if [ "$concl" != success ]; then
   die "run $run ended $concl: https://github.com/$repo/actions/runs/$run"
 fi
 
+if [ -n "$planned_commit" ]; then
+  run_commit=$(gh run view "$run" -R "$repo" --json headSha --jq .headSha) ||
+    die "could not read run $run's commit"
+  [ "$run_commit" = "$planned_commit" ] ||
+    die "run $run used a different commit from lifecycle preflight"
+fi
+
 published_tags > "$work/after" || die "could not verify release tags after run $run"
 LC_ALL=C comm -13 "$work/before" "$work/after" > "$work/new-tags"
 if [ ! -s "$work/new-tags" ];then
@@ -132,7 +185,10 @@ if [ ! -s "$work/new-tags" ];then
   die "run $run passed but published nothing; read the run's ver job for why"
 fi
 
-run_commit=$(gh run view "$run" -R "$repo" --json headSha --jq .headSha) || die "could not read run $run's commit"
+if [ -z "$planned_commit" ]; then
+  run_commit=$(gh run view "$run" -R "$repo" --json headSha --jq .headSha) ||
+    die "could not read run $run's commit"
+fi
 valid_sha() {
   case "${#1}" in 40|64);;*)return 1;;esac
   case "$1" in *[!0-9a-f]*)return 1;;esac
