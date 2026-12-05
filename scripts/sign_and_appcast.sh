@@ -2,7 +2,7 @@
 # platform: host-agnostic
 #   usage: sign_and_appcast.sh --product P --feed-dir DIR --channel-title T --version V --pkg-url URL \
 #            --notes-file FILE --pkg PKG [--signer BIN] [--verifier BIN] [--min-os 10.9.5] \
-#            [--pubkey B64] [--allow-key-change]
+#            [--pubkey B64] [--allow-key-change --key-change-reason REASON]
 #          (SPARKLE_PRIVATE_KEY must be in the environment)
 #          Signs a .pkg with the native EdDSA signer and writes its Sparkle feed to DIR/P.xml, in one
 #          call. P.xml is the file P's updater polls (scripts/product-name.sh feed P), so its name is
@@ -16,7 +16,7 @@
 #            --verifier  the ed25519-verify binary; OPTIONAL -- defaults to the one beside the signer
 #            --pkg       the .pkg to sign
 #            --pkg-url   the URL the enclosure will point at (the release-asset download URL)
-#            --pubkey, --allow-key-change   passed to assert_update_trusted.sh
+#            --pubkey, --allow-key-change, --key-change-reason   passed to assert_update_trusted.sh
 #            others      passed through to gen_appcast.sh
 #          After signing, assert_update_trusted.sh proves the clients ALREADY INSTALLED will accept
 #          the signature -- against the key in the live release's updater, not the repo's .pub -- and
@@ -33,9 +33,11 @@
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/registry-lookup.sh"
+. "$SELF/lib/sparkle-key-change.sh"
 
 PRODUCT=""; FEEDDIR=""
-SIGNER=""; VERIFIER=""; PUBKEY=""; ALLOW_CHANGE=no; CHANNEL=""; VER=""; URL=""; NOTES=""; PKG=""; MINOS="${MAVERICKS_MIN_OS:-10.9.5}"
+SIGNER=""; VERIFIER=""; PUBKEY=""; ALLOW_CHANGE=no; CHANGE_REASON=""
+CHANNEL=""; VER=""; URL=""; NOTES=""; PKG=""; MINOS="${MAVERICKS_MIN_OS:-10.9.5}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --product) PRODUCT="$2"; shift 2;;
@@ -44,6 +46,7 @@ while [ $# -gt 0 ]; do
     --verifier) VERIFIER="$2"; shift 2;;
     --pubkey) PUBKEY="$2"; shift 2;;
     --allow-key-change) ALLOW_CHANGE=yes; shift;;
+    --key-change-reason) [ "$#" -ge 2 ] || { echo 'sign_and_appcast: --key-change-reason needs a value' >&2; exit 2; }; CHANGE_REASON=$2; shift 2;;
     --channel-title) CHANNEL="$2"; shift 2;;
     --version) VER="$2"; shift 2;;
     --pkg-url) URL="$2"; shift 2;;
@@ -53,6 +56,10 @@ while [ $# -gt 0 ]; do
     *) echo "sign_and_appcast: unknown arg: $1" >&2; exit 2;;
   esac
 done
+shipyard_key_change_reason_valid "$ALLOW_CHANGE" "$CHANGE_REASON" || {
+  echo 'sign_and_appcast: pass --allow-key-change and a public, nonblank, single-line --key-change-reason together' >&2
+  exit 2
+}
 [ -n "$PRODUCT" ] && [ -n "$FEEDDIR" ] && [ -n "$CHANNEL" ] && [ -n "$VER" ] && [ -n "$URL" ] && [ -n "$NOTES" ] && [ -n "$PKG" ] \
   || { echo "sign_and_appcast: need --product --feed-dir --channel-title --version --pkg-url --notes-file --pkg" >&2; exit 2; }
 (registry_need sign_and_appcast identifier "$PRODUCT") || exit 2
@@ -76,7 +83,7 @@ unset SPARKLE_PRIVATE_KEY
 [ -n "$SIG" ] || { echo "sign_and_appcast: signer produced no signature" >&2; exit 1; }
 set -- --pkg "$PKG" --signature "$SIG" --verifier "$VERIFIER"
 [ -z "$PUBKEY" ] || set -- "$@" --pubkey "$PUBKEY"
-[ "$ALLOW_CHANGE" = no ] || set -- "$@" --allow-key-change
+[ "$ALLOW_CHANGE" = no ] || set -- "$@" --allow-key-change --key-change-reason "$CHANGE_REASON"
 sh "$SELF/assert_update_trusted.sh" "$@" \
   || { echo "sign_and_appcast: no appcast -- installed clients would not accept this signature" >&2; exit 1; }
 LEN=$(wc -c < "$PKG" | tr -d '[:space:]')

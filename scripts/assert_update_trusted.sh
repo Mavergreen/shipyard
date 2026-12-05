@@ -1,13 +1,13 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: assert_update_trusted.sh --pkg PKG --signature SIG --verifier ED25519_VERIFY
-#                                   [--pubkey B64] [--allow-key-change]
+#                                   [--pubkey B64] [--allow-key-change --key-change-reason REASON]
 #          Messages go to stderr. Exit 0 trusted, 1 not, 2 usage.
 #          --pubkey B64          the pkg installs no updater; name the key installed clients trust
 #                                 yourself.
 #          --allow-key-change    a deliberate hard switch that installed clients will NOT follow;
-#                                 the signature must then verify against the new key. Say why in the
-#                                 workflow that passes it.
+#                                 the signature must then verify against the new key. Pass the
+#                                 workflow's public explanation as --key-change-reason.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A signature must
 #       satisfy the clients ALREADY INSTALLED" -- a Sparkle client verifies against the SUPublicEDKey
 #       of the updater it HAS, which came from the pkg the feed offered LAST TIME, not the repo's

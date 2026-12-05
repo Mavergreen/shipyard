@@ -4,8 +4,9 @@
 set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)"
 . "$SELF/mavericks_fetch.sh"
+. "$SELF/lib/sparkle-key-change.sh"
 
-PKG=""; SIG=""; VERIFIER=""; PUBKEY=""; ALLOW_CHANGE=no
+PKG=""; SIG=""; VERIFIER=""; PUBKEY=""; ALLOW_CHANGE=no; CHANGE_REASON=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --pkg) PKG="$2"; shift 2;;
@@ -13,9 +14,14 @@ while [ $# -gt 0 ]; do
     --verifier) VERIFIER="$2"; shift 2;;
     --pubkey) PUBKEY="$2"; shift 2;;
     --allow-key-change) ALLOW_CHANGE=yes; shift;;
+    --key-change-reason) [ "$#" -ge 2 ] || { echo 'assert_update_trusted: --key-change-reason needs a value' >&2; exit 2; }; CHANGE_REASON=$2; shift 2;;
     *) echo "assert_update_trusted: unknown arg: $1" >&2; exit 2;;
   esac
 done
+shipyard_key_change_reason_valid "$ALLOW_CHANGE" "$CHANGE_REASON" || {
+  echo 'assert_update_trusted: pass --allow-key-change and a public, nonblank, single-line --key-change-reason together' >&2
+  exit 2
+}
 [ -n "$PKG" ] && [ -n "$SIG" ] && [ -n "$VERIFIER" ] \
   || { echo "assert_update_trusted: need --pkg --signature --verifier" >&2; exit 2; }
 
@@ -111,9 +117,10 @@ if [ "$ALLOW_CHANGE" = yes ]; then
     || { say "--allow-key-change, but the signature does not verify against $NEW_KEY (this pkg's key) either"; exit 1; }
   say "WARNING (--allow-key-change): signed by $NEW_KEY; clients on the live release trust $LIVE_KEY"
   say "and will not accept this update"
+  say "Reason for hard key change: $CHANGE_REASON"
   exit 0
 fi
 say "installed updaters trust $LIVE_KEY (from the live release's pkg, $URL), and this signature does not"
 say "verify against it: they would reject this update. Sign with that key; to move them to a new key,"
-say "ship the new key in a release signed by the old one (a bridge); to abandon them, --allow-key-change."
+say "ship the new key in a release signed by the old one (a bridge). A hard switch requires --allow-key-change and --key-change-reason."
 exit 1

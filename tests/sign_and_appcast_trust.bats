@@ -64,10 +64,23 @@ live_release() {  # KEY
 @test "bridge release: signed by the old key, shipping the new one, gets its appcast" {
   live_release "$KOLD"
   mkpkg "$T/new.pkg" "$KNEW" "$FEED" TestUpdater
-  run --separate-stderr sign_and_appcast old
+  run --separate-stderr sign_and_appcast old --pkg-url "file://$T/bridge.pkg"
   [ "$status" -eq 0 ]
   [ -s "$T/feeds/openssh.xml" ]
   [[ "$stderr" == *"next release"* ]] || false
+  sig="$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' "$T/feeds/openssh.xml")"
+  "$TOOLS/ed25519-verify" -p "$KOLD" "$T/new.pkg" "$sig"
+  mv "$T/new.pkg" "$T/bridge.pkg"
+  cp "$T/feeds/openssh.xml" "$T/appcast.xml"
+
+  mkpkg "$T/new.pkg" "$KNEW" "$FEED" TestUpdater
+  run --separate-stderr sign_and_appcast old
+  [ "$status" -eq 1 ]
+  cmp -s "$T/feeds/openssh.xml" "$T/appcast.xml"
+  run --separate-stderr sign_and_appcast new
+  [ "$status" -eq 0 ]
+  sig="$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' "$T/feeds/openssh.xml")"
+  "$TOOLS/ed25519-verify" -p "$KNEW" "$T/new.pkg" "$sig"
 }
 
 @test "unreadable live pkg fails closed: no appcast" {
@@ -101,5 +114,9 @@ live_release() {  # KEY
   run --separate-stderr sign_and_appcast new
   [ "$status" -ne 0 ]
   run --separate-stderr sign_and_appcast new --allow-key-change
+  [ "$status" -eq 2 ]
+  [[ "$stderr" == *"--key-change-reason"* ]] || false
+  run --separate-stderr sign_and_appcast new --allow-key-change --key-change-reason 'Fixture retires clients on the old feed'
   [ "$status" -eq 0 ]
+  [[ "$stderr" == *"Fixture retires clients on the old feed"* ]] || false
 }
