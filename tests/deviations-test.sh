@@ -57,6 +57,21 @@ for part in '*' 'docker-*' 'gui?'; do
   printf '%s\n' "$out" | grep -q 'one word' || { echo "FAIL: refusing on-target:$part should say a part is one word: $out"; exit 1; }
 done
 
+# spec: SKILL.md "Family conventions" check 41 -- toolchain exceptions name one path and its exit condition.
+for bad in '- toolchain-names: migrate next release, exit next migration' \
+           '- toolchain-names:build/*.sh: keep an old call, exit during migration' \
+           '- toolchain-names:build/x.sh: keep an old call' \
+           '- toolchain-names:build/x.sh: keep an old call; exit: ...' \
+           '- toolchain-names:build/x.sh: ...; exit: drop the old SDK';do
+  printf '## Conformance deviations\n%s\n' "$bad" > "$w/INGREDIENTS.md"
+  if out="$(sh "$S" "$w" 2>&1)";then echo "FAIL: '$bad' must be refused; got: $out";exit 1;fi
+  printf '%s\n' "$out" | grep -q 'toolchain-names'
+done
+printf '## Conformance deviations\n- toolchain-names:build/x.sh: keep an old call, exit during next migration\n' > "$w/INGREDIENTS.md"
+sh "$S" "$w" | grep -qx 'toolchain-names build/x.sh keep an old call, exit during next migration'
+printf '## Conformance deviations\n- toolchain-names:MavericksMode.cmake: the cached variable refusal. Reconsider when check 41 retires.\n' > "$w/INGREDIENTS.md"
+sh "$S" "$w" | grep -qx 'toolchain-names MavericksMode.cmake the cached variable refusal. Reconsider when check 41 retires.'
+
 printf '## Conformance deviations\n- scheme:a/b.pkg: a real scope\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qx 'scheme a/b.pkg a real scope' || { echo "FAIL: a scoped entry must still parse"; exit 1; }
 # spec: SKILL.md "Release notes" -- unlinked: is scoped to a pin, and a pin is a file plus its KEY,

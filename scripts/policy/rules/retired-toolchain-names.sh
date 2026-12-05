@@ -6,7 +6,7 @@ check_retired_toolchain_names() (
   #       refused by name. tests/ and test/ are excluded, as in check 35: a test asserting a name is gone
   #       has to name it. Like check 16, no pattern below spells a name it matches, or this gate is its
   #       own first offender.
-  _tn_mode='(MAVERICKS_MOD[E]|mavericks_mod[e])[^A-Za-z0-9_]'
+  _tn_mode='(MAVERICKS_MOD[E]|mavericks_(build_)?mod[e])[^A-Za-z0-9_]'
   _tn_fn="mavericks_require_expected_""mode"; _tn_var="MAVERICKS_EXPECTED_""MODE"
   _tn_pre="mavericks-""native and mavericks-""cross"
   files=$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' '*CMakePresets.json') ||

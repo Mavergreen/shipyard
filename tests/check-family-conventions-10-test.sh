@@ -35,6 +35,12 @@ with ed25519 build/build-tools.sh 'if [ "$(sh "$SCRIPTS/mavericks_mode.sh")" != 
   :
 fi'
 fails "check 41: ed25519's != cross" "$work/rn-ed25519" 'toolchain-names build/build-tools.sh'
+
+with buildmode build/build-tools.sh '[ "$(mavericks_build_mode)" != cross ]'
+fails "check 41: the shared build-mode helper compared to an old value" "$work/rn-buildmode" 'toolchain-names build/build-tools.sh'
+
+with currentbuildmode build/build-tools.sh '[ "$(mavericks_build_mode)" != modern ]'
+passes "check 41: the shared build-mode helper compared to a current value" "$work/rn-currentbuildmode"
 fails "check 41: names the new mode values" "$work/rn-ed25519" "mavericks"
 fails "check 41: names the new mode values" "$work/rn-ed25519" "modern"
 
