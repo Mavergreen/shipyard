@@ -860,9 +860,7 @@ suffix** moves for a packaging-only re-release (recipe/patch/updater/CA change, 
   use `mavericks_resolve_version(MYVAR)` (from the package Config, so plain `find_package` is enough —
   no `include(Mavericks)` needed) rather than `file(STRINGS VERSION …)`, which only ever worked because
   four repos committed the file.
-- **`scripts/resolve-version.sh [auto|local]`** — the one way to learn the version at build time. It
-  reuses an existing `VERSION` so **every job in one run agrees**, and derives+writes one otherwise.
-  An empty `VERSION` fails loudly: artifacts named `-mavericks.` with nothing in front look almost right.
+<!-- shipyard-policy retired versioning:23 -->
 - **`scripts/release-mode.sh`** — answers "is this run a repackage?" once, from the event. Every job
   that resolves a version must use it. container-tools built one `.pkg` from two jobs that disagreed —
   `build-macos` resolved `-mavericks.15`, `build-iso` resolved `.14`, same run, same commit — because
@@ -2140,11 +2138,7 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   stevedore, no `pkgutil`) elsewhere. A pin older than the first release with a tarball fails on Linux,
   naming the asset. `assert_update_trusted.sh` reads pkgs with stevedore too, so the whole signing step,
   trust check included, runs on either host.
-- **The app's `Info.plist` is refreshed on every build**, from the configured
-  `<short>-updater-Info.plist`, by a target the updater depends on. The version lives only there, not
-  in the executable, so when the copy ran only on relink, a rebuild at a new `VERSION` in the same
-  build directory kept the old one and re-offered the release it was built from
-  (`tests/updater_rebuild.bats`).
+<!-- shipyard-policy retired sparkle-updater:19 -->
 - **The signing key never meets a command line or a trace.** A public repo's Actions logs are public,
   and GitHub masks only the *literal* secret: a trace, a slice or a re-encoding goes out as-is.
   `sign_and_appcast.sh` feeds the key to `ed25519-sign -f -` with `printenv SPARKLE_PRIVATE_KEY |`, so
@@ -2412,7 +2406,7 @@ satisfies it, since publish needs it.
 - every executable the pkg ships runs, at least `--version` or an equivalent;
 - the smoke is keyed to the version the job installed: it asserts the installed manifest's version
   equals it, so a 10.9 box with an older install fails for the right reason;
-- the job's own smoke and guest tests fail on 77; `run-repo-tests.sh` keeps treating 77 as a skip;
+<!-- shipyard-policy retired acceptance-on-real-10-9:8 -->
 - the repo's own tests run, where it has any: `cp -R "$SHIPYARD_SCRIPTS" .shipyard-scripts` on the
   runner, then `SHIPYARD_SCRIPTS=$PWD/.shipyard-scripts sh .shipyard-scripts/run-repo-tests.sh` in
   the guest.
@@ -2499,10 +2493,7 @@ floor; a component package (`PackageInfo`) cannot — a floor belongs to a produ
 minimum lives in the appcast instead. `go126-cross` is exactly that: it TARGETS 10.9 but RUNS
 on 11.0+, so demanding 10.9.5 of it would be wrong.
 
-**Record what a variant was built FROM.** `sh "$SHIPYARD_SCRIPTS/build-info.sh" dist/build-info-<variant>.txt
-key=value …` at package time, and ship it as a release asset. Conformance compares any key appearing in
-more than one variant, except those that are *supposed* to differ (`variant`, `arch`, `prefix`, `pkg`,
-`identifier`).
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:14 -->
 
 This exists because **artifacts cannot answer the question**: `go126`'s `.pkg` carries the CA
 bundle and the legacy-support shim, and `go126-cross`'s legitimately does not (apps it builds look at
@@ -2686,18 +2677,13 @@ without building either:
   Drydock's; `MAX_STANDALONE` in `tests/check-family-conventions-7-test.sh` is the ceiling. A repo
   deletes its line in the change that adopts the archive: at the product's next release or its
   Linux-runner conversion, whichever comes first.
-- **Where a standalone form is meaningless** (a kext, a system extension, a launchd daemon, SDK or data
-  products, presets), declare `- no-standalone[:<short glob>]: <reason>` under `## Conformance
-  deviations`. Declaring it while also publishing an archive for that product fails.
+<!-- shipyard-policy retired standalone-archive:20 -->
 - **Revisit** when a product cannot be relocated without patching upstream, or when the Mavergreen
   CLI's design reaches how it fetches products.
 
 ## Install layout and identity
 
-**Every product owns exactly one directory, `/usr/local/mavergreen/<product>/`.** What installed a
-file is readable from its path; an upgrade replaces the directory wholesale, so a file the newer
-payload stopped carrying is gone rather than left behind (Installer itself never removes one); and
-uninstall is complete. Commands and manpages are still found without the user doing anything.
+<!-- shipyard-policy retired install-layout-and-identity:2 -->
 
 ```
 /usr/local/bin/mavergreen                  the helper; the only family file in /usr/local/bin
@@ -2855,11 +2841,7 @@ the first error.
 
 ### System replacement (10.9 only)
 
-A product that makes a sensible drop-in for a system tool declares it: `--replaces
-/usr/bin/ssh=bin/ssh` (openssh is the first). The product's own pkg never touches system files. A
-separate, payload-free **System Replace** pkg (`package-system-replace.sh`, identifier
-`<product identifier>.system-replace`) does, by running `mavergreen system-replace <product>`, and
-fails unless the product is installed.
+<!-- shipyard-policy retired system-replacement-10-9-only:2 -->
 
 - **10.9 only.** On modern macOS `/usr/bin` is on the sealed system volume, so the helper reads the
   target volume's version and refuses, saying why. That is the OS forbidding it, not a parity
@@ -2897,11 +2879,7 @@ product archives.
 
 ### `stage_product.sh`: the one way to get install scripts
 
-Stage the product's files under `<stage>/usr/local/mavergreen/<product>/` (and anything the OS
-dictates elsewhere), then call `sh "$SHIPYARD_SCRIPTS/stage_product.sh"`. It refuses a stage with
-nothing in it; a product whose every file lives where the OS dictates still gets a tree, holding just
-its manifest. It writes the manifest and both installer scripts. See
-`shipyard-check --explain install-order` for their target-volume behavior.
+<!-- shipyard-policy retired stage-product-sh-the-one-way-to-get-install-scripts:2 -->
 
 <!-- shipyard-policy retired stage-product-sh-the-one-way-to-get-install-scripts:3 -->
 <!-- shipyard-policy retired stage-product-sh-the-one-way-to-get-install-scripts:4 -->
