@@ -14,7 +14,12 @@ case "$operation" in
  mavergreen-version|mavergreen-list|mavergreen-check) [ $# -eq 0 ] || usage;;
  mavergreen-link|mavergreen-unlink|mavergreen-uninstall|mavergreen-system-replace|mavergreen-system-restore) [ $# -eq 1 ] || usage;;
  mavergreen-select) [ $# -ge 1 ] && [ $# -le 2 ] || usage;;
- mavergreen-slim) [ $# -eq 2 ] && [ "$1" = apply ] || usage;;
+ mavergreen-slim)
+  case "${1-}" in
+   status|on|off) [ $# -eq 1 ] || usage;;
+   apply) [ $# -eq 2 ] || usage;;
+   *) usage;;
+  esac;;
  *)usage;;
 esac
 command_name=${operation#mavergreen-}

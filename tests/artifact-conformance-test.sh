@@ -1436,6 +1436,9 @@ manifest-fat-host x.pkg yes"
 ok "slim-host: fat host executables with slim-host" "$GOOD
 manifest-fat-host x.pkg yes
 manifest-slim-host x.pkg bin/*"
+no "slim-host: malformed declaration cannot cover a fat host binary" "invalid slim-host glob" "$GOOD
+manifest-fat-host x.pkg yes
+manifest-slim-host x.pkg bin/**"
 ok "slim-host: no fat host executables needs no slim-host" "$GOOD
 manifest-fat-host x.pkg no"
 no "slim-host: another pkg's slim-host does not count" "slim-host: x.pkg has fat host" "$GOOD
