@@ -55,6 +55,7 @@ clean	transition-plan-current	not-applicable
 clean	upstream-pin	not-applicable
 clean	user-presets-private	not-applicable
 clean	vendored-tree-immutable	not-applicable
+clean	vendored-tree-scan-exclusion	not-applicable
 clean	version-output-ignored	pass
 clean	version-untracked	pass
 clean	version-wrapper-tracked	not-applicable
@@ -93,6 +94,7 @@ tracked-version	transition-plan-current	not-applicable
 tracked-version	upstream-pin	not-applicable
 tracked-version	user-presets-private	not-applicable
 tracked-version	vendored-tree-immutable	not-applicable
+tracked-version	vendored-tree-scan-exclusion	not-applicable
 tracked-version	version-output-ignored	pass
 tracked-version	version-untracked	fail
 tracked-version	version-wrapper-tracked	not-applicable
@@ -131,6 +133,7 @@ tracked-work	transition-plan-current	not-applicable
 tracked-work	upstream-pin	not-applicable
 tracked-work	user-presets-private	not-applicable
 tracked-work	vendored-tree-immutable	not-applicable
+tracked-work	vendored-tree-scan-exclusion	not-applicable
 tracked-work	version-output-ignored	pass
 tracked-work	version-untracked	pass
 tracked-work	version-wrapper-tracked	not-applicable

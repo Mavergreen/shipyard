@@ -9,8 +9,8 @@ r=$w/repo;scripts=$here/scripts
 policy_fixture "$r"
 
 assert_result() {
- awk -F '\t' -v verdict="$1" '$1=="result" && $2=="vendored-tree-immutable" {n++;if($3==verdict)found=1} END{exit !(n==1 && found)}' "$2" ||
-  { echo "FAIL: missing vendored-tree-immutable $1";cat "$2";exit 1; }
+ awk -F '\t' -v verdict="$1" -v id="${3:-vendored-tree-immutable}" '$1=="result" && $2==id {n++;if($3==verdict)found=1} END{exit !(n==1 && found)}' "$2" ||
+  { echo "FAIL: missing ${3:-vendored-tree-immutable} $1";cat "$2";exit 1; }
 }
 run() {
  expected=$1;verdict=$2;shift 2
@@ -18,6 +18,7 @@ run() {
  [ "$rc" = "$expected" ] || { echo "FAIL: $verdict exited $rc, expected $expected";cat "$w/error" "$w/report";exit 1; }
  sh "$scripts/policy/format.sh" validate "$w/report"
  assert_result "$verdict" "$w/report"
+ assert_result "$verdict" "$w/report" vendored-tree-scan-exclusion
 }
 run 0 not-applicable
 mkdir -p "$r/upstream tree/subdir" "$r/components/upstream" "$r/upstream-tools"

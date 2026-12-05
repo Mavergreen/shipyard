@@ -1,10 +1,11 @@
 # vendored-tree-scan-exclusion
 
-State: planned migration; no executable enforcement is claimed.
-
-Contract: Authored-source scans share the canonical vendored declaration parser and exclude only the declared upstream scope after ownership prerequisites are established. The foundation blocks unsupported vendored ownership rather than treating upstream files as authored or silently certifying immutability.
-
-Intended home: `scripts/policy/source-scope.sh`.
+State: implemented in the checkout ownership gate and the shared vendored
+filter used by the conventions, comment, host-tool, and shell-portability
+scans. The filter uses the same parser and tracked ownership proof as the
+native source scope. A changed, unsupported, or untracked declaration or
+tree prevents exclusion, leaving the original inventory available to the
+consumer.
 
 ## Source context
 

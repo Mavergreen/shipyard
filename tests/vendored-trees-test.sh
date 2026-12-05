@@ -12,15 +12,15 @@ passed=
 trap 'rc=$?; rm -rf "$work"; [ "$rc" -ne 0 ] || [ -n "$passed" ] || rc=1; exit $rc' EXIT
 
 DECL='- vendored:vendor/up: up: an unmodified upstream tree, refreshed only by script'
-PIN='REF=v1.0
-DIGEST=0123456789abcdef0123456789abcdef01234567
-TREE_SHA256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 
 vendor() {  # $1 = dir: an upstream tree that breaks every gate it reaches
   mkdir -p "$1/vendor/up"
   printf '#!/bin/sh\n# an upstream comment that cites nothing\nwork="$(mktemp -d)"\nsw_vers\ncurl -sL https://api.github.com/repos/u/up/releases/lates\164\n' > "$1/vendor/up/tool.sh"  # portability-ok: upstream text the gate must flag
   printf 'upstream things to do\n' > "$1/vendor/up/TODO"
 }
+vendor "$work/pinned-fixture"
+tree=$(sh "$SC/policy/tree-digest.sh" "$work/pinned-fixture/vendor/up")
+PIN=$(printf 'REF=v1.0\nDIGEST=0123456789abcdef0123456789abcdef01234567\nTREE_SHA256=%s\nTREE_FORMAT=shipyard-tree/v1\n' "$tree")
 pin() {  # $1 = dir, $2 = the pin's text
   mkdir -p "$1/components/up"; printf '%s\n' "$2" > "$1/components/up/version"
 }
@@ -49,6 +49,32 @@ out="$(sh "$SC/lib/vendored.sh" --list "$work/s-decl")"
 [ "$out" = "vendor/up up" ] || { echo "FAIL: --list should print 'vendor/up up': $out"; exit 1; }
 out="$(printf 'vendor/up/a.c\nvendor/upper/b.c\n100644 x 0\tvendor/up/c.sh\nscripts/base.sh\n' | sh "$SC/lib/vendored.sh" "$work/s-decl")"
 [ "$out" = "$(printf 'vendor/upper/b.c\nscripts/base.sh')" ] || { echo "FAIL: the filter keeps only what lies outside vendor/up: $out"; exit 1; }
+
+check_refused_exclusion() {
+ input=$(printf 'vendor/up/tool.sh\nscripts/base.sh')
+ rc=0
+ out=$(printf '%s\n' "$input" | sh "$SC/lib/vendored.sh" "$work/s-decl" 2> "$work/refusal") || rc=$?
+ [ "$rc" = 2 ] && [ "$out" = "$input" ] || { printf 'FAIL: unverified source was excluded (%s)\n' "$rc"; exit 1; }
+}
+printf '\n# edited locally\n' >> "$work/s-decl/vendor/up/tool.sh"
+check_refused_exclusion
+cp "$work/pinned-fixture/vendor/up/tool.sh" "$work/s-decl/vendor/up/tool.sh"
+git -C "$work/s-decl" rm -q --cached INGREDIENTS.md
+check_refused_exclusion
+git -C "$work/s-decl" add INGREDIENTS.md
+for g in check-comments.sh check-host-tools.sh check-shell-portability.sh; do
+ printf '\n# edited locally\n' >> "$work/s-decl/vendor/up/tool.sh"
+ rc=0
+ out=$(cd "$work/s-decl" && sh "$SC/$g" 2>&1) || rc=$?
+ expected=2
+ [ "$g" != check-shell-portability.sh ] || expected=1
+ if [ "$rc" != "$expected" ] || ! printf '%s\n' "$out" | grep -q 'refusing to skip any';then
+  printf 'FAIL: %s accepted a changed vendored tree (%s): %s\n' "$g" "$rc" "$out"
+  exit 1
+ fi
+ cp "$work/pinned-fixture/vendor/up/tool.sh" "$work/s-decl/vendor/up/tool.sh"
+done
+
 
 # spec: scripts/deviations.sh -- vendored: names one path, never a glob, and its component.
 for bad in '- vendored:vendor/*: up: a glob' '- vendored: up: unscoped' '- vendored:vendor/up: no component given' '- vendored:/vendor/up: up: absolute'; do
