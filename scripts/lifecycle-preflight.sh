@@ -4,10 +4,13 @@
 set -eu
 LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P);P=$SELF/policy
-operation=;root=;observed=;proposal=;out=
+operation=;root=;observed=;proposal=;out=;upstream_checkout=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
- case "$1" in --operation)operation=$2;;--root)root=$2;;--observed)observed=$2;;--proposal)proposal=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in
+  --operation)operation=$2;;--root)root=$2;;--observed)observed=$2;;--proposal)proposal=$2;;
+  --out)out=$2;;--upstream-checkout)upstream_checkout=$2;;*)exit 2;;
+ esac
  shift 2
 done
 case "$operation" in setup|push|release|review);;*)exit 2;;esac
@@ -59,25 +62,33 @@ case "$operation" in
    *)result history-fast-forward blocked "$revision" 'original commit ancestry cannot be measured' 'restore complete original offline commit objects';;
   esac;;
 esac
-# spec: scripts/policy/explain/publish-predicted.md -- recognized direct release workflows report their bound local decision.
+# spec: scripts/policy/explain/publish-predicted.md -- bind known direct and upstream-dispatched decisions to the actual main proposal.
 if [ "$operation:$ref" = push:refs/heads/main ];then
  release_workflow=.github/workflows/release.yml;prediction_status=3
  if [ "$ancestry" = 0 ] && { [ "$(printf '%s' "$repository" | tr '[:upper:]' '[:lower:]')" = mavergreen/shipyard ] ||
     awk -F '\t' -v path="$release_workflow" '$1=="subject" && $2==path {found=1} END{exit !found}' "$w/source"; };then
   prediction_status=0
-  sh "$P/workflow/main-publish-prediction.sh" "$root" "$w/source" "$revision" "$repository" > "$w/prediction" || prediction_status=$?
+  sh "$P/workflow/main-publish-prediction.sh" "$root" "$w/source" "$revision" "$repository" \
+   "$base" "$upstream_checkout" > "$w/prediction" || prediction_status=$?
  fi
  case "$prediction_status" in
   0)
-   read -r engine decision tag < "$w/prediction" || fail 'the publication prediction is unbound'
+   read -r engine decision tag newest < "$w/prediction" || fail 'the publication prediction is unbound'
    case "$engine:$decision" in
     counter:yes|counter:no)result publish-predicted pass "$release_workflow" "the bound main push counter shipping decision is $decision at the observed local tags" '-';;
     port:yes|port:no)result publish-predicted pass "$release_workflow" "the bound main push port decision is $decision for $tag at the observed local tags" '-';;
+    upstream:yes|upstream:no)result publish-predicted pass .github/workflows/release-on-bump.yml \
+      "the bound upstream-dispatched publication decision is $decision for upstream $tag against $newest at the observed local tags" '-';;
+    upstream-pending:)result publish-predicted blocked .github/workflows/release-on-bump.yml \
+      'the proposal selects the upstream dispatch, but the immutable upstream version input is unavailable' \
+      'supply the pinned upstream checkout to verify the forward-only decision';;
+    upstream-excluded:)result publish-predicted not-applicable .github/workflows/release-on-bump.yml \
+      'the upstream dispatch excludes the proposed main change paths' '-';;
     inapplicable:)result publish-predicted pass "$release_workflow" 'the direct release workflow excludes this main push' '-';;
     *)fail 'the publication prediction contains an unknown decision';;
    esac;;
   3) ;;
-  *)result publish-predicted blocked "$release_workflow" 'the direct publication decision lacks a verified source route or local tag evidence' 'inspect the tracked version and publish steps and restore the complete local release tags';;
+  *)result publish-predicted blocked "$release_workflow" 'the publication decision lacks a verified source route or immutable version and local tag evidence' 'inspect the tracked version and publish steps and restore the required version inputs and tags';;
  esac
 fi
 # spec: scripts/check-readme-reviewed.sh -- only complete release history selects the existing first-release marker gate; Git tags do not.
