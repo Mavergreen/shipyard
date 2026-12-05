@@ -39,7 +39,7 @@ cp "$w/original-names" "$names"
 cp "$w/original-retiring" "$retiring"
 run fail
 retire
-# The reintroduction tree is identical to the second parent of the merge.
+# spec: scripts/policy/rules/product-registry.sh -- a merge tree can reintroduce a retired row even when identical to its second parent.
 git -C "$r" checkout -qb topic
 git -C "$r" checkout "$anchor" -- scripts/product-names scripts/retiring-cross-names
 git -C "$r" commit -qm 'Restore removed cross product on topic branch'
@@ -48,7 +48,7 @@ git -C "$r" merge -q --no-ff --no-edit topic
 retire
 git -C "$r" commit -qam 'Remove cross product again'
 run fail
-# Preserve the required worktree while hiding the adoption commit from this Git checkout.
+# spec: scripts/policy/git-read.sh -- the required worktree cannot substitute for the missing adoption history.
 original=$r
 r=$w/shallow
 git clone -q --depth 1 "file://$original" "$r"
