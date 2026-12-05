@@ -6,6 +6,7 @@
 #          pkg_read.sh plist PKG KEY...
 #          pkg_read.sh manifest PKG NEW_FILE
 #          pkg_read.sh volume PKG NEW_DIR [--manifest-origins]
+#          pkg_read.sh namespace PKG
 #          pkg_read.sh facts PKG
 #          Reads a family .pkg, a product archive or a flat component, the same way on Linux, a modern
 #          Mac and 10.9, with no pkgutil, lsbom or PlistBuddy. Every PKG may instead be a directory that
@@ -28,6 +29,7 @@
 #          selected installer scripts and no declared payload contributes no installed files.
 #          With --manifest-origins, volume prints a complete stream of installed manifest paths,
 #          component identifiers, declared install locations and entry kinds after volume validation.
+#          namespace: validate the same installed path namespace without extracting a volume.
 #          facts: sorted lines of `SUBJECT FACT VALUE...`:
 #            distribution host-architectures ARCHS
 #            distribution os-version-min VERSION      (and os-version-max, when declared)
@@ -42,7 +44,7 @@ set -eu
 LC_ALL=C; export LC_ALL
 SELF="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd -P)"
 usage() {
-  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | manifest PKG NEW_FILE | volume PKG NEW_DIR [--manifest-origins] | facts PKG" >&2
+  echo "usage: pkg_read.sh expand PKG DIR | payload PKG COMPONENT_ID DIR [PATTERN...] | list PKG COMPONENT_ID | plist PKG KEY... | manifest PKG NEW_FILE | volume PKG NEW_DIR [--manifest-origins] | namespace PKG | facts PKG" >&2
   exit 2
 }
 die() { echo "pkg_read: $*" >&2; exit 1; }
@@ -56,11 +58,11 @@ case "$cmd" in
   manifest) [ $# = 1 ] || usage ;;
   volume)
     case "$#:${2-}" in 1:|2:--manifest-origins);;*)usage;;esac;;
-  facts) [ $# -eq 0 ] || usage ;;
+  facts|namespace) [ $# -eq 0 ] || usage ;;
   *) usage ;;
 esac
 case "$cmd" in
-  payload|list|plist|manifest|volume)
+  payload|list|plist|manifest|volume|namespace)
     for tool in gzip cpio; do
       command -v "$tool" > /dev/null 2>&1 || { echo "pkg_read: needs $tool to read a Payload; install the $tool package" >&2; exit 2; }
     done ;;
@@ -180,7 +182,7 @@ list_component() {
 }
 
 case "$cmd" in
-  volume)
+  volume|namespace)
     for volume_dependency in lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk lib/tree-entries.sh policy/snapshot.sh policy/regular-output-tree.sh policy/format.sh;do
       [ -f "$SELF/$volume_dependency" ] && [ -r "$SELF/$volume_dependency" ] && [ ! -L "$SELF/$volume_dependency" ] || { echo "pkg_read: volume needs reader data $volume_dependency" >&2;exit 2; }
     done

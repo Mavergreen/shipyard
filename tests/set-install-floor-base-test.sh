@@ -19,7 +19,13 @@ grep -q 'os-version min="10.9.5"' "$w/x/Distribution" || fail "the floor is stil
 awk '{ n += gsub(/<line choice=/, "&"); if (gsub(/<line choice=/, "&") > 1) bad = 1 } END { exit !(n == 3 && !bad) }' "$w/x/Distribution" \
   || fail "the Distribution carries one <line choice=...> per line, so a line-oriented parse never depends on the packager reformatting it: $(grep -n 'line choice' "$w/x/Distribution")"
 
-mkpart() { "$SD" component --root "$w/root" --identifier "$1" --version 1.0 --install-location / --mtime "$SOURCE_DATE_EPOCH" ${3:+--scripts "$3"} --out "$w/c/$2"; }
+mkpart() {
+  part_root="$w/${2%.pkg}-root"
+  mkdir -p "$part_root/usr/local/mavergreen/x"
+  printf 'part %s\n' "$2" > "$part_root/usr/local/mavergreen/x/${2%.pkg}"
+  "$SD" component --root "${4:-$part_root}" --identifier "$1" --version 1.0 \
+    --install-location "${5:-/}" --mtime "$SOURCE_DATE_EPOCH" ${3:+--scripts "$3"} --out "$w/c/$2"
+}
 choices() { sed -n 's/.*<line choice="\([^"]*\)".*/\1/p' "$1" | grep -v '^default$' | tr '\n' ' '; }
 mkpart dev.mavergreen.x.part-2 x-2.pkg; mkpart dev.mavergreen.x.part-3 x-3.pkg
 sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
@@ -34,6 +40,21 @@ sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title
 "$SD" expand "$w/three.pkg" "$w/x3"
 [ "$(choices "$w/x3/Distribution")" = "dev.mavergreen.base dev.mavergreen.x dev.mavergreen.x.part-2 dev.mavergreen.x.part-3 " ] \
   || fail "three components follow the base in the order given: $(choices "$w/x3/Distribution")"
+
+# spec: scripts/set_install_floor.sh -- different component install locations still share one installed namespace.
+mkpart dev.mavergreen.x.part-2 x-conflict.pkg '' "$w/root/usr/local/mavergreen/x" /usr/local/mavergreen/x
+rc=0
+sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
+  --component "$w/c/x-conflict.pkg" --out "$w/conflict.pkg" > "$w/err" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || fail "overlapping installed files must be refused (exit 2); got $rc"
+grep -Fq 'conflicting installed volume entry usr/local/mavergreen/x/f' "$w/err" ||
+  fail "the overlap diagnostic must name the installed file: $(cat "$w/err")"
+[ ! -e "$w/conflict.pkg" ] || fail "refusing an overlapping part leaves no output pkg"
+cp "$w/two.pkg" "$w/conflict.pkg"
+rc=0
+sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
+  --component "$w/c/x-conflict.pkg" --out "$w/conflict.pkg" > "$w/err" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] && cmp -s "$w/two.pkg" "$w/conflict.pkg" || fail "a rejected rebuild preserves the existing output"
 
 rc=0
 sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
