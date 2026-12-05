@@ -11,7 +11,7 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 S="$here/../scripts"
-E="$S/stage_pkg_from_archive.sh"
+E="$S/policy/rules/stage-pkg-from-archive.sh"
 w="$(mktemp -d "${TMPDIR:-/tmp}/stage-pkg-from-archive.XXXXXX")"; trap 'chmod -R u+w "$w" 2>/dev/null; rm -rf "$w"' EXIT
 fail() { echo "FAIL: stage-pkg-from-archive: $*"; exit 1; }
 want() {  # $1 = exit status, $2 = label, then the arguments
@@ -84,6 +84,45 @@ want 1 "a root already holding the tree" --repo "$w/repo" --requires clang22 "$A
 mkdir -p "$w/root4/Applications/X.app"
 want 1 "a root already holding the app" --repo "$w/repo" --requires clang22 "$A" "$L" "$w/root4"
 [ ! -e "$w/root4/usr/local" ] || fail "a refused app leaves the root as it was"
+
+mkdir "$w/root-blocked"
+printf 'unrelated output\n' > "$w/root-blocked/Applications"
+want 1 "an app parent is an existing regular file" --repo "$w/repo" --requires clang22 "$A" "$L" "$w/root-blocked"
+[ "$(cat "$w/root-blocked/Applications")" = 'unrelated output' ] && [ ! -e "$w/root-blocked/usr" ] ||
+  fail "a blocked app parent must leave the existing stage untouched"
+
+mkdir "$w/root-escaped" "$w/outside-apps"
+ln -s "$w/outside-apps" "$w/root-escaped/Applications"
+want 1 "an app parent is a redirected directory" --repo "$w/repo" --requires clang22 "$A" "$L" "$w/root-escaped"
+[ ! -e "$w/outside-apps/X.app" ] && [ ! -e "$w/root-escaped/usr" ] ||
+  fail "a redirected app parent must publish nothing"
+
+mkdir "$w/root-allowed"
+printf 'unrelated output\n' > "$w/root-allowed/metadata"
+want 0 "an existing stage with unrelated data" --repo "$w/repo" --requires clang22 "$A" "$L" "$w/root-allowed"
+[ "$(cat "$w/root-allowed/metadata")" = 'unrelated output' ] && [ -d "$w/root-allowed/Applications/X.app" ] ||
+  fail "a compatible existing stage keeps unrelated data and receives the package"
+mkdir "$w/root-rollback" "$w/move-tools"
+printf 'existing contents\n' > "$w/root-rollback/metadata"
+FIXTURE_STAGE=$(CDPATH='' cd "$w/root-rollback" && pwd -P)
+FIXTURE_MV=$(command -v mv);export FIXTURE_MV FIXTURE_STAGE
+cat > "$w/move-tools/mv" <<'MOVE'
+#!/bin/sh
+# platform: host-agnostic
+if [ "${2-}" = "$FIXTURE_STAGE/Applications/X.app" ];then
+ [ -d "$FIXTURE_STAGE/usr/local/mavergreen/w" ] || exit 1
+ mkdir "$2"
+ printf 'incomplete copy\n' > "$2/incomplete"
+ exit 1
+fi
+exec "$FIXTURE_MV" "$@"
+MOVE
+chmod 755 "$w/move-tools/mv"
+PATH="$w/move-tools:$PATH" want 1 "late application publication fails" --repo "$w/repo" --requires clang22 "$A" "$L" "$w/root-rollback"
+grep -q 'cannot publish.*Applications/X.app' "$w/err" || fail "the test must reach late publication"
+[ "$(cat "$w/root-rollback/metadata")" = 'existing contents' ] &&
+ [ "$(find "$w/root-rollback" -mindepth 1 -maxdepth 1 -print)" = "$w/root-rollback/metadata" ] ||
+ fail "a late error must remove both new trees, parents, and the staging reservation"
 
 cp "$A" "$w/w-1.0.tar.gz"
 want 2 "an archive not named <short>-<version>-macos-<arch>.tar.gz" --requires clang22 "$w/w-1.0.tar.gz" "$L" "$w/root5"
