@@ -1,8 +1,13 @@
 # archive-repeatable
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through standalone archive staging. It sorts the
+entries and applies the release epoch, root:wheel where supported, and
+a gzip header without the original filename or timestamp. It resolves
+product links on the selected staged root and writes them as relocatable
+links. The staging log reports old tar implementations that cannot
+normalize ownership.
 
-Existing or intended home: `scripts/stage_pkg_from_archive.sh`. Tier: artifact.
+Implementation: `scripts/stage_standalone.sh`. Tier: standalone archive operation.
 
 ## Source context
 

@@ -8,8 +8,9 @@
 #          as the pkg installs it, without its manifest (mavergreen.plist), and beside it each app the
 #          pkg installs at Applications/<Name>.app, as SHORT-VERSION/<Name>.app. A bin/ link is resolved
 #          within STAGED_PKG_ROOT, its target absolute or relative: one landing in
-#          Applications/<Name>.app/... becomes ../<Name>.app/..., and one that does not resolve there,
-#          or a relative one that does not resolve in the root, fails. The updater, its LaunchAgent,
+#          Applications/<Name>.app/... becomes ../<Name>.app/..., and one inside the product tree
+#          becomes relative to bin. A dangling, cyclic or excluded product link fails. Standard
+#          system links retain their absolute targets. The updater, its LaunchAgent,
 #          the install scripts and anything else staged outside the tree stay out, and stderr names what was left out. Entries are sorted, stamped at source-date-epoch.sh's time, root:wheel with no
 #          Mac metadata where this tar can say so, and gzipped without a name or time, so one tree gives
 #          the same bytes every run. Exit 1 when STAGED_PKG_ROOT holds no tree for SHORT, an app's name
@@ -27,7 +28,7 @@ case "$ARCH" in universal|x86_64|arm64) ;; *) echo "stage_standalone: ARCH is un
 want="$P-$V-macos-$ARCH.tar.gz"
 [ "${OUT##*/}" = "$want" ] || { echo "stage_standalone: $OUT must be named $want" >&2; exit 2; }
 TREE="$ROOT/usr/local/mavergreen/$P"
-[ -d "$TREE" ] || { echo "stage_standalone: $ROOT has no usr/local/mavergreen/$P to archive" >&2; exit 1; }
+[ -d "$TREE" ] && [ ! -L "$TREE" ] || { echo "stage_standalone: $ROOT has no real usr/local/mavergreen/$P to archive" >&2; exit 1; }
 EPOCH="$(sh "$SELF/source-date-epoch.sh")"
 stamp="$(date -u -d "@$EPOCH" +%Y%m%d%H%M.%S 2>/dev/null || date -u -r "$EPOCH" +%Y%m%d%H%M.%S)"
 
@@ -47,33 +48,63 @@ for app in "$ROOT"/Applications/*.app; do
   cp -pRP "$app" "$work/$top/$n"
   printf '%s\n' "$n" >> "$work/apps"
 done
-if [ -d "$work/$top/bin" ]; then
-  for l in "$work/$top"/bin/*; do
-    [ -L "$l" ] || continue
-    tg="$(readlink "$l")"
-    case "$tg" in /*) p="$tg" ;; *) p="usr/local/mavergreen/$P/bin/$tg" ;; esac
-    p="$(printf '%s\n' "$p" | awk '{
-        n = split($0, c, "/"); k = 0
-        for (i = 1; i <= n; i++) {
-          if (c[i] == "" || c[i] == ".") continue
-          if (c[i] == "..") { if (k == 0) { print "/"; exit } k--; continue }
-          o[++k] = c[i]
-        }
-        s = ""; for (i = 1; i <= k; i++) s = s (i > 1 ? "/" : "") o[i]; print s
-      }')"
-    case "$p" in
-      Applications/*)
-        rest="${p#Applications/}"; n="${rest%%/*}"
-        if grep -qxF "$n" "$work/apps" && { [ -e "$work/$top/$rest" ] || [ -L "$work/$top/$rest" ]; }; then
-          rm -f "$l"; ln -s "../$rest" "$l"
-        else
-          echo "stage_standalone: bin/${l##*/} links to $tg, which no app staged in $ROOT/Applications holds" >&2; exit 1
-        fi ;;
-      *)
-        case "$tg" in /*) continue ;; esac
-        [ -n "$p" ] && [ "$p" != / ] && { [ -e "$ROOT/$p" ] || [ -L "$ROOT/$p" ]; } \
-          || { echo "stage_standalone: bin/${l##*/} links to $tg, which does not resolve within $ROOT" >&2; exit 1; } ;;
+# spec: tests/stage-standalone-test.sh -- interpret absolute links as paths on the staged volume.
+resolve_stage_link() (
+  pending=$1
+  resolved=
+  hops=0
+  while [ -n "$pending" ];do
+    component="${pending%%/*}"
+    case "$pending" in */*) pending="${pending#*/}" ;; *) pending= ;; esac
+    case "$component" in
+      ''|.) continue ;;
+      ..) [ -n "$resolved" ] || exit 1; resolved="${resolved%/*}"; continue ;;
     esac
+    next="$resolved/$component"
+    if [ -L "$ROOT$next" ];then
+      hops=$((hops + 1))
+      [ "$hops" -le 40 ] || exit 1
+      target="$(readlink "$ROOT$next")" || exit 1
+      case "$target" in
+        /System/*|/bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/lib/*)
+          system="$target${pending:+/$pending}"
+          case "$system/" in *"/./"*|*"/../"*) exit 1 ;; esac
+          printf '%s\n' "$system"; exit 0 ;;
+        /*) resolved= ;;
+      esac
+      pending="$target${pending:+/$pending}"
+    else
+      [ -e "$ROOT$next" ] || exit 1
+      [ -z "$pending" ] || [ -d "$ROOT$next" ] || exit 1
+      resolved=$next
+    fi
+  done
+  printf '%s\n' "${resolved:-/}"
+)
+product_path="/usr/local/mavergreen/$P"
+if [ -d "$work/$top/bin" ];then
+  for link in "$work/$top"/bin/*;do
+    [ -L "$link" ] || continue
+    name="${link##*/}"
+    target="$(readlink "$link")"
+    resolved="$(resolve_stage_link "$product_path/bin/$name")" || {
+      echo "stage_standalone: bin/$name links to $target, which does not resolve within $ROOT" >&2
+      exit 1
+    }
+    case "$resolved" in
+      "$product_path") relocated=.. ;;
+      "$product_path/"*) relocated="../${resolved#"$product_path"/}" ;;
+      /Applications/*)
+        rest="${resolved#/Applications/}"
+        if ! grep -qxF "${rest%%/*}" "$work/apps";then
+          echo "stage_standalone: bin/$name links to $target, which no app staged in $ROOT/Applications holds" >&2
+          exit 1
+        fi
+        relocated="../$rest" ;;
+      /System/*|/bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/lib/*) relocated=$resolved ;;
+      *) echo "stage_standalone: bin/$name links to $target, outside the standalone inputs" >&2; exit 1 ;;
+    esac
+    [ "$target" = "$relocated" ] || { rm -f "$link"; ln -s "$relocated" "$link"; }
   done
 fi
 find "$work/$top" -name .DS_Store -exec rm -rf {} + 2>/dev/null || :
