@@ -41,6 +41,7 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
  measured=$status
  # spec: tests/policy-remote-contract-test.sh -- these checks validate evidence before reporting the profile exemption or protected secret names.
  case "$cap" in github-topics|github-organization-secret-shadowing)measured=observed;;esac
+ if [ "$rule:$desired" = remote-audit:declared-contexts: ];then measured=observed;fi
  case "$measured" in
  observed|missing)
   case "$cap" in
@@ -149,17 +150,26 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
     fi;;
    github-secret-runtime)remedy=runtime-proof-required;;
    github-required-checks)
-    if [ "$rule" != settled-required ];then remedy=trusted-check-producer-contract-required
+    case "$rule" in
+     settled-required) check_expected=;check_remedy=require-opted-in-ingredient-status;;
+     remote-audit)
+      check_expected=$w/check-expected
+      printf '%s' "${desired#declared-contexts:}" | sh "$SELF/format.sh" decode > "$check_expected" || exit 2
+      check_remedy=require-source-declared-main-checks;;
+     *)check_expected=;check_remedy=trusted-check-producer-contract-required;;
+    esac
+    if [ "$check_remedy" = trusted-check-producer-contract-required ];then remedy=$check_remedy
+    elif [ "$rule:$desired" = remote-audit:declared-contexts: ];then verdict=not-applicable;remedy=no-source-declared-required-contexts
     elif [ "$status" != observed ] || [ "$locator" != "required-check-metadata:$subject/main" ];then remedy=read-effective-main-check-metadata
     else
-     printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/settled.json" || exit 2
-     rm -f "$w/settled.model"
-     if sh "$SELF/structured/read.sh" read-json "$w/settled.json" --out "$w/settled.model" 2> "$w/settled.error" &&
-      awk -f "$SELF/structured/validate.awk" "$w/settled.model" 2> "$w/settled.error" &&
-      sh "$SELF/structured/bind-source.sh" "$w/settled.model" "$w/settled.json" json &&
-      awk -f "$SELF/remote-settled-status.awk" "$w/settled.model" > "$w/settled.result";then
-      if [ "$(cat "$w/settled.result")" = present ];then verdict=pass;remedy=-
-      else verdict=fail;remedy=require-opted-in-ingredient-status;fi
+     printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/required.json" || exit 2
+     rm -f "$w/required.model"
+     if sh "$SELF/structured/read.sh" read-json "$w/required.json" --out "$w/required.model" 2> "$w/required.error" &&
+      awk -f "$SELF/structured/validate.awk" "$w/required.model" 2> "$w/required.error" &&
+      sh "$SELF/structured/bind-source.sh" "$w/required.model" "$w/required.json" json &&
+      awk -v expected_file="$check_expected" -f "$SELF/remote-required-status.awk" "$w/required.model" > "$w/required.result";then
+      if [ "$(cat "$w/required.result")" = present ];then verdict=pass;remedy=-
+      else verdict=fail;remedy=$check_remedy;fi
      else remedy=malformed-required-check-metadata;fi
     fi;;
    github-app-access)

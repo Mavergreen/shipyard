@@ -36,6 +36,10 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
    if($4!="github-organization-secret-shadowing" || $2!="org-secret-only" || $5!="MAVERICKS_VM_KEY,PINS_BOT_PRIVATE_KEY,SPARKLE_PRIVATE_KEY" || $6!="repository")fail("invalid organization secret shadowing requirement")
    shadow_subject=$3
   }
+  if($2=="remote-audit") {
+   if($4!="github-required-checks" || index($5,"declared-contexts:")!=1 || $6!="repository")fail("invalid remote settings audit requirement")
+   audit_subject=$3
+  }
   if($2=="settled-required") {
    if($4!="github-required-checks" || $5!="ingredients-settled" || $6!="repository")fail("invalid settled status requirement")
    settled_subject=$3
@@ -57,6 +61,7 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
 END {
  if(!done || !nr)fail("incomplete input")
  if(shadow_subject!="" && shadow_subject!=values["repository"])fail("wrong organization secret shadowing subject")
+ if(audit_subject!="" && audit_subject!=values["repository"])fail("wrong remote settings audit subject")
  if(settled_subject!="" && settled_subject!=values["repository"])fail("wrong settled status subject")
  if(topic_subject!="" && topic_subject!=values["repository"])fail("wrong topic subject")
  for(rule in topic_rule) {
