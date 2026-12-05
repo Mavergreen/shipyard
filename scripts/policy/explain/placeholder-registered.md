@@ -6,6 +6,12 @@ was generated as a placeholder.
 
 Existing or intended home: `scripts/check-preset-icons.sh`. Tier: artifact.
 
+The shared configure gate checks the shipped registry even when a caller
+supplies an additional list. A native fixture covers the main app icon and
+the existing updater suite covers the same shared guard. The historical
+OpenSSH stand-in matches the registered SHA-256 and is rejected with an
+empty supplemental list. The fixtures exercise both explicit generic icon opt-ins.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
