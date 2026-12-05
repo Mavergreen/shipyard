@@ -1,8 +1,8 @@
 # notes-three-boundaries
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for a selected Sparkle release with a supported local shared publisher.
 
-Proposed runner: `scripts/policy/notes-boundaries.sh`. Tier: operation.
+Runner: `scripts/policy/notes-boundaries.sh`. Tier: operation.
 
 Run the verifier against a tracked release workflow with a supported
 local shared publisher and the selected release body and Sparkle

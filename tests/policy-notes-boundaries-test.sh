@@ -78,4 +78,6 @@ cp "$here/$entry" "$repo/$entry"
 
 mv "$dist/$appcast" "$dist/other.xml";appcast=other.xml
 run wrong-selected-artifact 1 fail pass pass
+sh "$scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="notes-three-boundaries" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry"
 printf 'PASS: policy-notes-boundaries\n'
