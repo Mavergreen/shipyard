@@ -106,20 +106,22 @@ version=$(fact release-version);mode=$(fact version-mode);release=$(fact release
 if [ -n "$port_publish_policy" ];then
  sh "$P/workflow/linux-gates.sh" --contract version-linux-gate --root "$root" --snapshot "$w/source" --out "$w/port-version-gate" ||
   fail 'shared-port release workflow does not prove the declared version and publishing route'
- awk -F '\t' -v policy="$port_publish_policy" '
+ awk -F '\t' -v policy="$port_publish_policy" -v product="$product" '
   $1=="identity" && $2=="version-publish-policy" && $3==policy {model++}
+  $1=="identity" && $2=="version-publish-product" && $3==product {producer++}
   $1=="result" && $2=="version-linux-gate" && $3=="pass" && $4==".github/workflows/release.yml:publish" {publisher++}
-  END{exit !(model==1 && publisher==1)}
+  END{exit !(model==1 && producer==1 && publisher==1)}
  ' "$w/port-version-gate" || fail 'shared-port release workflow must publish via the main dispatch and checked version'
  sh "$P/freeze-input.sh" "$root" "$w/source" .github/workflows/release.yml "$w/port-workflow.yml" ||
   fail 'shared-port release workflow source is unavailable'
  sh "$P/workflow/model.sh" read "$w/port-workflow.yml" --out "$w/port-workflow" ||
   fail 'shared-port release workflow model is unsupported'
- awk -F '\t' '
+ awk -F '\t' -v product="$product" '
+  $1=="scalar" && $2=="$/jobs/publish/with/product" && $3=="string" && $4==product {target++}
   $1=="scalar" && $2=="$/jobs/publish/with/release-mode" && $3=="string" {
    gsub(/[ \t]/,"",$4);if($4=="${{needs.version-check.outputs.mode}}")mode++
   }
-  END{exit mode!=1}
+  END{exit !(mode==1 && target==1)}
  ' "$w/port-workflow" || fail 'shared-port release workflow must pass the checked release mode to the publisher'
  sh "$P/workflow/model.sh" applicable --model "$w/port-workflow" --event workflow_dispatch \
   --ref refs/heads/main --default-ref refs/heads/main > "$w/port-applicable" ||

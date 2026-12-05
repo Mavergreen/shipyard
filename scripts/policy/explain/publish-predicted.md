@@ -10,6 +10,12 @@ tag and decision. A main workflow dispatch can publish. Other refs remain
 feedback-only. Dispatches through other workflows and provider outcomes
 require their own evidence.
 
+For Shipyard's own counter release, push preflight binds the main revision,
+the tracked shipping recipe and direct publisher, and a locally observed
+predecessor. Its guarded Git comparison distinguishes shipping changes
+from documentation-only updates. The result covers the direct route and
+the observed local tags.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

@@ -73,7 +73,10 @@ function version_recipe(step, jobpath, parts, n,i,line,separator,destination,com
         compact(value[jobpath "/outputs/publishing"])==command "publishing}}" &&
         ((!modeout && !((jobpath "/outputs/mode") in kind)) ||
          (modeout && compact(value[jobpath "/outputs/mode"])==command "mode}}"))
- if(matched && (publish_policy!="main-dispatch" || modeout))version_publish_policy=publish_policy
+ if(matched && (publish_policy!="main-dispatch" || modeout)) {
+  version_publish_policy=publish_policy
+  version_publish_product=product
+ }
  return matched
 }
 function inspect_version_job(job, path,i,step,command,p,root_ready,verified) {
@@ -98,5 +101,5 @@ function inspect_version_job(job, path,i,step,command,p,root_ready,verified) {
      !version_recipe(step,path))return
   verified=1
  }
- if(verified==1)print "early\t" job "\t" version_publish_policy
+ if(verified==1)print "early\t" job "\t" version_publish_policy "\t" version_publish_product
 }

@@ -280,4 +280,72 @@ run unobserved-workflow-queue 2
 workflow_result unobserved-workflow-queue blocked
 branch_result unobserved-workflow-queue blocked
 workflow_result main-queue-reported not-applicable
+# spec: scripts/policy/explain/publish-predicted.md -- the counter auto-cut proposal uses the actual checked shipping decision.
+r=$w/counter-auto-cut
+policy_fixture "$r"
+git -C "$r" remote add origin https://github.com/Mavergreen/shipyard.git
+mkdir -p "$r/scripts" "$r/.github/workflows"
+cp "$here/MavericksShipyardConfig.cmake" "$r/"
+cp "$here/scripts/release-version.sh" "$here/scripts/check-release-version.sh" "$r/scripts/"
+printf '# Ingredients\n\n## Versioning\n\n- counter\n' > "$r/INGREDIENTS.md"
+printf '1.0\n' > "$r/UPSTREAM_VERSION"
+cat > "$r/.github/workflows/release.yml" <<'YAML'
+on:
+  push:
+    branches: [main]
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      publishing: ${{ steps.ver.outputs.publishing }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - id: ver
+        run: |
+          set -eu
+          t="$(sh scripts/release-version.sh --product shipyard)"
+          p="$(sh scripts/check-release-version.sh --shipping --product shipyard --sha "$GITHUB_SHA")"
+          sh scripts/check-release-version.sh --product shipyard --version "$t" --sha "$GITHUB_SHA" --publishing "$p"
+          echo "tag=$t" >> "$GITHUB_OUTPUT"
+          echo "publishing=$p" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: version-check
+    if: needs.version-check.outputs.publishing == 'yes'
+    uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
+    with:
+      version: ${{ needs.version-check.outputs.tag }}
+      product: shipyard
+YAML
+counter_commit() {
+ git -C "$r" add -A
+ git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm "$1"
+}
+counter_commit 'published baseline'
+counter_base=$(git -C "$r" rev-parse HEAD)
+git -C "$r" -c tag.gpgsign=false tag v1.0.40
+counter_plan() {
+ counter_head=$(git -C "$r" rev-parse HEAD)
+ sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/source-$1"
+ shasum -a 256 < "$w/source-$1" > "$w/hash";read -r counter_snapshot rest < "$w/hash"
+ printf 'schema\tshipyard-lifecycle-proposal/v1\nidentity\toperation\tpush\nidentity\trepository\tMavergreen/shipyard\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\nidentity\tbase-revision\t%s\nidentity\trevision\t%s\nidentity\tsnapshot-sha256\t%s\nidentity\tmutation-scope\tgit-push\nend\t8\n' \
+  "$counter_base" "$counter_head" "$counter_snapshot" > "$w/proposal"
+ printf 'schema\tshipyard-lifecycle-observation/v1\nidentity\trepository\tMavergreen/shipyard\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\nidentity\trevision\t%s\nidentity\tsampled-at\t%s\ncoverage\tpulls\tcomplete\ncoverage\tissues\tcomplete\ncoverage\truns\tcomplete\nend\t8\n' \
+  "$counter_base" "$(date +%s)" > "$w/observed"
+ run "$1" "$2"
+}
+printf 'Documentation only.\n' > "$r/README.md"
+counter_commit docs
+counter_plan docs-only-counter 0
+grep -qF 'counter shipping decision is no' "$w/docs-only-counter.report" || { echo 'FAIL: documentation-only counter prediction missing';exit 1; }
+printf 'Runtime input.\n' > "$r/shipping-input"
+counter_commit shipping-change
+counter_plan changed-counter 0
+grep -qF 'counter shipping decision is yes' "$w/changed-counter.report" || { echo 'FAIL: shipping counter prediction missing';exit 1; }
+sed 's/--publishing "$p"/--publishing yes/' "$r/.github/workflows/release.yml" > "$w/edited-auto-cut"
+cp "$w/edited-auto-cut" "$r/.github/workflows/release.yml"
+counter_commit edited-workflow
+counter_plan unsupported-counter-workflow 2
+awk -F '\t' '$1=="result" && $2=="publish-predicted" && $3=="blocked" {n++} END{exit n!=1}' "$w/unsupported-counter-workflow.report"
 printf 'PASS: lifecycle-preflight\n'
