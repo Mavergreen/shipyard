@@ -223,3 +223,20 @@ jobs:
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: sh scripts/move-major-tag.sh "$RELEASE_TAG"
+
+  maintainer-hosts:
+    needs: [version-check, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record the required maintainer host tests
+        env:
+          RELEASE_TAG: ${{ needs.version-check.outputs.tag }}
+        run: sh scripts/policy/maintainer-release-summary.sh . "$RELEASE_TAG" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
