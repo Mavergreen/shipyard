@@ -21,6 +21,14 @@ cat > "$skill" <<'MD'
 | **9.** This check remains documented. | Its rationale. |
 | **40c.** Both checked rules apply. | Its rationale. |
 | **5. (weak form)** Another numbered check. | Its rationale. |
+
+| Architecture | Recorded version | Source |
+|---|---|---|
+| arm64 | Record the target version. | Obtain it using the checked source. |
+
+| Field | Claim |
+|---|---|
+| `bundle-id` | Check its form. |
 MD
 runner=$policy/check.sh
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$runner"
@@ -59,16 +67,17 @@ awk -F '\t' '
              outcome["example:4"]=="pass" && outcome["example:5"]=="blocked" &&
              reason["example:5"]~/pending/)}
 ' "$w/out"
-adopt() {
+set_phase() {
  key=$1
- awk -F '\t' -v key="$key" 'BEGIN{OFS="\t"} $1==key{$6="adopted"} {print}' "$policy/obligations.tsv" > "$w/adopted"
+ phase=${2:-adopted}
+ awk -F '\t' -v key="$key" -v phase="$phase" 'BEGIN{OFS="\t"} $1==key{$6=phase} {print}' "$policy/obligations.tsv" > "$w/adopted"
  mv "$w/adopted" "$policy/obligations.tsv"
  map_hash=$(awk -F '\t' -v key="$key" '$1==key' "$policy/obligations.tsv" | shasum -a 256 | awk '{print $1}')
  awk -F '\t' -v key="$key" -v hash="$map_hash" 'BEGIN{OFS="\t"} $1==key{$3=hash} {print}' "$policy/inventory-reviews.tsv" > "$w/accepted"
  mv "$w/accepted" "$policy/inventory-reviews.tsv"
 }
 cp "$skill" "$w/original"
-adopt example:2
+set_phase example:2
 sh "$S" --root "$w" --stage "$w/staged" > "$w/stage.out"
 cmp -s "$skill" "$w/original"
 sed 's/^- Apply the encoded check[.]/<!-- shipyard-policy retired example:2 -->/' "$skill" > "$w/expected"
@@ -78,8 +87,8 @@ sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv"
 awk -F '\t' '$1=="example:2" && $4=="pending" {changed++} $1!="example:2" && $4!="accepted" {bad=1}
  END{exit !(changed==1 && !bad)}' "$w/staged/inventory-reviews.tsv"
 # spec: scripts/policy/prose-migration.sh -- retiring a numbered row keeps the table and the exact explanation lookup.
-adopt example:8
-adopt example:10
+set_phase example:8
+set_phase example:10
 sh "$S" --root "$w" --stage "$w/table" > "$w/table.out"
 grep -Fx '| **8.** | `shipyard-check --explain checked` <!-- shipyard-policy retired example:8 --> |' "$w/table/SKILL.md"
 grep -Fx '| **9.** This check remains documented. | Its rationale. |' "$w/table/SKILL.md"
@@ -122,11 +131,27 @@ fi
 [ ! -s "$w/refused" ] && [ "$(cat "$w/race-stage/keep")" = occupant ]
 find "$w/race-stage" -type d -print > "$w/race-dirs"
 [ "$(cat "$w/race-dirs")" = "$w/race-stage" ]
-adopt example:11
+set_phase example:11
 if sh "$S" --root "$w" --stage "$w/unsupported-table" > "$w/refused" 2> "$w/error" || [ -e "$w/unsupported-table" ];then
  echo 'FAIL: unsupported layout silently lost its numbered table row';exit 1
 fi
-adopt example:3
+# spec: scripts/policy/prose-migration.sh -- retirement preserves a simple table label and column count.
+set_phase example:11 inventoried
+set_phase example:14
+set_phase example:17
+sh "$S" --root "$w" --stage "$w/labeled" > "$w/labeled.out"
+grep -Fx '| arm64 | `shipyard-check --explain checked` <!-- shipyard-policy retired example:14 --> | |' "$w/labeled/SKILL.md"
+grep -Fx '| `bundle-id` | `shipyard-check --explain checked` <!-- shipyard-policy retired example:17 --> |' "$w/labeled/SKILL.md"
+sed 's/^| arm64 |/| x86_64 |/' "$w/labeled/SKILL.md" > "$w/relabeled.md"
+sed '/^| arm64 |/s/| |$/|/' "$w/labeled/SKILL.md" > "$w/missing-column.md"
+for invalid in relabeled missing-column;do
+ if sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
+  --source "$w/$invalid.md" --ledger "$w/labeled/obligations.tsv" > "$w/refused" 2> "$w/error";then
+  printf '%s\n' "FAIL: $invalid changed the bound labeled row" >&2
+  exit 1
+ fi
+done
+set_phase example:3
 if sh "$S" --root "$w" --stage "$w/blocked" > "$w/refused" 2> "$w/error" || [ -e "$w/blocked" ];then
  echo 'FAIL: an adopted passage with an unimplemented contract was staged';exit 1
 fi

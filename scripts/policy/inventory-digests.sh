@@ -47,7 +47,9 @@ while (my $record = <$spans>) {
     if ($first == $last && !$marker) {
         my $rule_id = qr/[a-z][a-z0-9-]*/;
         my $explain = qr/`shipyard-check --explain $rule_id`/;
-        if ($content =~ m{\A\| \*\*[0-9]+[a-z]?(?:, [0-9]+[a-z]?)*\.\*\* \| ($explain(?:<br>$explain)*) \Q$marker_text\E \|\n?\z}) {
+        my $numbered = qr/\*\*[0-9]+[a-z]?(?:, [0-9]+[a-z]?)*\.\*\*/;
+        my $named = qr/[A-Za-z_][A-Za-z0-9_-]*|`[A-Za-z_][A-Za-z0-9_.-]*`/;
+        if ($content =~ m{\A\| (?:$numbered|$named) \| ($explain(?:<br>$explain)*) \Q$marker_text\E \|(?: \|){0,2}\n?\z}) {
             my @ids = $1 =~ /`shipyard-check --explain ($rule_id)`/g;
             $rules = join ',', @ids;
             $marker = 1;
