@@ -109,7 +109,11 @@ awk -F '\t' '
  FNR in unit {
   if($0~/^#+ /)exit 2
   marker="<!-- shipyard-policy retired " unit[FNR] " -->"
-  if(FNR==through[FNR] && match($0,/^\| [*][*][0-9]+[a-z]?(, [0-9]+[a-z]?)*[.][*][*] /)) {
+  if($0~/^\|/) {
+   if(FNR!=through[FNR] || !match($0,/^\| [*][*][0-9]+[a-z]?(, [0-9]+[a-z]?)*[.][*][*] /)) {
+    print "prose-migration: unsupported table row for " unit[FNR] > "/dev/stderr"
+    exit 2
+   }
    label=substr($0,1,RLENGTH)
    n=split(rules[FNR],ids,",")
    for(i=1;i<=n;i++)label=label (i==1?"| ":"<br>") "`shipyard-check --explain " ids[i] "`"
@@ -119,8 +123,18 @@ awk -F '\t' '
  }
  FNR>skip {print}
 ' "$w/retire" "$w/SKILL.md" > "$pending/SKILL.md" || exit 2
-awk -F '\t' 'BEGIN{OFS="\t"} FILENAME==ARGV[1]{retire[$1]=1;next} $1 in retire{$6="prose-retired"} {print}' \
- "$w/retire" "$w/obligations.tsv" > "$pending/obligations.tsv"
+awk -f "$SELF/source-units.awk" "$pending/SKILL.md" > "$w/staged-spans"
+sh "$SELF/inventory-digests.sh" source "$pending/SKILL.md" "$w/staged-spans" > "$w/staged-digests"
+awk -F '\t' '
+ BEGIN{OFS="\t"}
+ FILENAME==ARGV[1]{retire[$1]=1;next}
+ FILENAME==ARGV[2]{if($4!="")table[$1]=$2;next}
+ $1 in retire {
+  $6="prose-retired"
+  if($1 in table)$9=table[$1]
+ }
+ {print}
+' "$w/retire" "$w/staged-digests" "$w/obligations.tsv" > "$pending/obligations.tsv"
 : > "$w/review-digests"
 tab=$(printf '\t')
 while IFS="$tab" read -r key first last rules;do
@@ -133,6 +147,20 @@ awk -F '\t' 'BEGIN{OFS="\t"} FILENAME==ARGV[1]{digest[$1]=$2;next} $1 in digest{
 sh "$SELF/registry.sh" validate --source "$pending/SKILL.md" --registry "$policy/registry.tsv" \
  --ledger "$pending/obligations.tsv" > /dev/null || exit 2
 verify_inputs
+sh "$SELF/snapshot.sh" --tree --root "$pending" --out "$w/staged-tree"
 [ ! -e "$stage" ] && [ ! -L "$stage" ] || exit 2
-mv "$pending" "$stage";pending=
+mv "$pending" "$stage"
+nested=$stage/${pending##*/};pending=
+# spec: tests/policy-prose-migration-test.sh -- POSIX mv can nest the copy if another directory appeared.
+if [ -L "$stage" ] ||
+   ! sh "$SELF/snapshot.sh" --tree --root "$stage" --out "$w/published-tree" ||
+   ! cmp -s "$w/staged-tree" "$w/published-tree";then
+  if [ ! -L "$stage" ] && [ -d "$nested" ] && [ ! -L "$nested" ] &&
+     sh "$SELF/snapshot.sh" --tree --root "$nested" --out "$w/nested-tree" &&
+     cmp -s "$w/staged-tree" "$w/nested-tree";then
+    pending=$nested
+  fi
+  printf '%s\n' 'prose-migration: published stage differs from the prepared retirement tree' >&2
+  exit 2
+fi
 printf 'Staged retirement and pending review records in %s\n' "$stage"

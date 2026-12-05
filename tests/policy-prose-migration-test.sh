@@ -20,6 +20,7 @@ cat > "$skill" <<'MD'
 | **8.** Apply the encoded check. | Its rationale. |
 | **9.** This check remains documented. | Its rationale. |
 | **40c.** Both checked rules apply. | Its rationale. |
+| **5. (weak form)** Another numbered check. | Its rationale. |
 MD
 runner=$policy/check.sh
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$runner"
@@ -83,6 +84,15 @@ sh "$S" --root "$w" --stage "$w/table" > "$w/table.out"
 grep -Fx '| **8.** | `shipyard-check --explain checked` <!-- shipyard-policy retired example:8 --> |' "$w/table/SKILL.md"
 grep -Fx '| **9.** This check remains documented. | Its rationale. |' "$w/table/SKILL.md"
 grep -Fx '| **40c.** | `shipyard-check --explain checked`<br>`shipyard-check --explain alternate` <!-- shipyard-policy retired example:10 --> |' "$w/table/SKILL.md"
+sed 's/^[|] [*][*]8[.][*][*]/| **7.**/' "$w/table/SKILL.md" > "$w/renumbered.md"
+sed 's/^[|].*\(<!-- shipyard-policy retired example:8 -->\).*$/\1/' "$w/table/SKILL.md" > "$w/hidden-lookup.md"
+for invalid in renumbered hidden-lookup;do
+ if sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
+  --source "$w/$invalid.md" --ledger "$w/table/obligations.tsv" > "$w/refused" 2> "$w/error";then
+  printf '%s\n' "FAIL: $invalid changed the recorded numbered lookup" >&2
+  exit 1
+ fi
+done
 sed 's/--explain checked/--explain pending/' "$w/table/SKILL.md" > "$w/wrong-lookup.md"
 if sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
  --source "$w/wrong-lookup.md" --ledger "$w/table/obligations.tsv" > "$w/refused" 2> "$w/error";then
@@ -92,6 +102,29 @@ sed 's/<!-- shipyard-policy retired example:8 -->/Retain this instruction. &/' "
 if sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
  --source "$w/hidden-prose.md" --ledger "$w/table/obligations.tsv" > "$w/refused" 2> "$w/error";then
  echo 'FAIL: the retirement marker hid a remaining instruction';exit 1
+fi
+# spec: scripts/policy/prose-migration.sh -- a directory appearing at rename is preserved and never reported as our stage.
+mkdir "$w/bin"
+REAL_MV=$(command -v mv);export REAL_MV
+cat > "$w/bin/mv" <<'SH'
+#!/bin/sh
+case "$2" in
+ */race-stage)
+   mkdir "$2" || exit 1
+   printf '%s\n' occupant > "$2/keep" || exit 1 ;;
+esac
+exec "$REAL_MV" "$@"
+SH
+chmod +x "$w/bin/mv"
+if PATH="$w/bin:$PATH" sh "$S" --root "$w" --stage "$w/race-stage" > "$w/refused" 2> "$w/error";then
+ echo 'FAIL: an occupied destination was reported as our staged output';exit 1
+fi
+[ ! -s "$w/refused" ] && [ "$(cat "$w/race-stage/keep")" = occupant ]
+find "$w/race-stage" -type d -print > "$w/race-dirs"
+[ "$(cat "$w/race-dirs")" = "$w/race-stage" ]
+adopt example:11
+if sh "$S" --root "$w" --stage "$w/unsupported-table" > "$w/refused" 2> "$w/error" || [ -e "$w/unsupported-table" ];then
+ echo 'FAIL: unsupported layout silently lost its numbered table row';exit 1
 fi
 adopt example:3
 if sh "$S" --root "$w" --stage "$w/blocked" > "$w/refused" 2> "$w/error" || [ -e "$w/blocked" ];then
