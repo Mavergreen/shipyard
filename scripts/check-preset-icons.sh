@@ -49,7 +49,7 @@ fi
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/mavericks_fetch.sh"
 W=$(mktemp -d "${TMPDIR:-/tmp}/check-preset-icons.XXXXXX"); trap 'rm -rf "$W"' EXIT
-fail=0 fp= pkgicon=
+fail=0 fp= pkgicon= current_icon= accepted_icon=
 tool() { python3 "$HERE/icon-tool.py" "$@"; }
 shasum_of() { python3 -c 'import hashlib, sys; print("sha256:" + hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"; }
 was() {
@@ -145,6 +145,7 @@ if [ -n "$ICON_URL" ]; then
     echo "ICON_URL: not a PNG: $ICON_URL"; fail=1
   else
     echo "ICON_URL ok: $ICON_URL ($(wc -c < "$W/icon" | tr -d ' ') bytes)"
+    current_icon="![now]($ICON_URL)"
     [ -z "${ICON_OUT_DIR:-}" ] || { mkdir -p "$ICON_OUT_DIR" && cp "$W/icon" "$ICON_OUT_DIR/icon.png"; }
     case "$ICON_URL" in http://* | https://*)
       final=$(curl -sSL -o /dev/null -w '%{url_effective}' --max-time 60 "$ICON_URL" 2>/dev/null) || final=
@@ -180,6 +181,7 @@ if [ -n "$ICON_URL_ARCHIVE" ]; then
     echo "ICON_URL_ARCHIVE: $ICON_URL_ARCHIVE does not hold the accepted icon (${ICON_URL_FINGERPRINT%% *})"; fail=1
   else
     echo "ICON_URL_ARCHIVE ok: $ICON_URL_ARCHIVE"
+    accepted_icon="![accepted]($ICON_URL_ARCHIVE)"
   fi
 fi
 
@@ -252,12 +254,13 @@ case "$ICON_URL_SOURCE" in '' | none\ *) ;; *)
 esac
 fi
 
-if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -s "$W/summary" ]; then
+# spec: tests/check-preset-icons-test.sh -- show the measured pair on quiet runs and label a capture as accepted only after verifying its contents.
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && { [ -n "$current_icon$accepted_icon" ] || [ -s "$W/summary" ]; }; then
   {
     echo "### Preset icon: $CONF"; echo
-    cat "$W/summary"; echo
+    if [ -s "$W/summary" ]; then cat "$W/summary"; echo; fi
     echo "| accepted | now |"; echo "|---|---|"
-    echo "| ${ICON_URL_ARCHIVE:+![accepted]($ICON_URL_ARCHIVE)}${ICON_URL_ARCHIVE:-(no archived copy)} | ![now]($ICON_URL) |"
+    printf '| %s | %s |\n' "${accepted_icon:-(no verified archived copy)}" "${current_icon:-(no verified current image)}"
     [ -z "$ICON_URL_SOURCE" ] || { echo; echo "Accepted icon's source: \`$ICON_URL_SOURCE\`"; }
   } >> "$GITHUB_STEP_SUMMARY"
 fi
