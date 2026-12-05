@@ -1,8 +1,14 @@
 # standalone-relocatable
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the shared archive reader. Artifact conformance
+records link, text and Mach-O loader findings for each standalone archive,
+including allowed scoped exceptions. The reader's explicit `--run` mode
+also starts the accepted archive's `bin/` entries from a relocated copy on a
+Mac of the matching architecture and rejects startup failures.
 
-Existing or intended home: `scripts/stage_pkg_from_archive.sh`. Tier: artifact.
+Home: `scripts/check-standalone-archive.sh`. Tier: artifact.
+Fixtures: `tests/policy-standalone-shape-test.sh` and
+`tests/check-standalone-archive-test.sh`.
 
 ## Source context
 
@@ -52,4 +58,5 @@ Binding: Finding:  standalone-relocatable: revisit relocation requiring upstream
 > - **Revisit** when a product cannot be relocated without patching upstream, or when the Mavergreen
 >   CLI's design reaches how it fetches products.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+The portable artifact receipt records static relocation. The native startup
+check is an explicit execution mode.

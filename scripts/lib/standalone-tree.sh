@@ -48,6 +48,42 @@ shipyard_standalone_entry_pkg_path() {
   esac
 }
 
+# spec: tests/stage-standalone-test.sh -- resolve a product link inside a supplied tree, with standard system targets allowed.
+shipyard_standalone_resolve_link() (
+  link_root=$1
+  pending=$2
+  namespace=$3
+  resolved=
+  hops=0
+  while [ -n "$pending" ];do
+    component="${pending%%/*}"
+    case "$pending" in */*) pending="${pending#*/}" ;; *) pending= ;; esac
+    case "$component" in
+      ''|.) continue ;;
+      ..) [ -n "$resolved" ] || exit 1; resolved="${resolved%/*}"; continue ;;
+    esac
+    next="$resolved/$component"
+    if [ -L "$link_root$next" ];then
+      hops=$((hops + 1))
+      [ "$hops" -le 40 ] || exit 1
+      target="$(readlink "$link_root$next")" || exit 1
+      case "$target" in
+        /System/*|/bin/*|/sbin/*|/usr/bin/*|/usr/sbin/*|/usr/lib/*)
+          system="$target${pending:+/$pending}"
+          case "$system/" in *"/./"*|*"/../"*) exit 1 ;; esac
+          printf '%s\n' "$system"; exit 0 ;;
+        /*) [ "$namespace" = volume ] || exit 1; resolved= ;;
+      esac
+      pending="$target${pending:+/$pending}"
+    else
+      [ -e "$link_root$next" ] || exit 1
+      [ -z "$pending" ] || [ -d "$link_root$next" ] || exit 1
+      resolved=$next
+    fi
+  done
+  printf '%s\n' "${resolved:-/}"
+)
+
 # spec: tests/release-notes-test.sh -- the generator and artifact reader use identical archive contents to render the section.
 shipyard_standalone_notes() (
   archive=$1; version=$2; short=${3:-}; requirements=${4:-}

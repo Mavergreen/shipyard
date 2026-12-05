@@ -29,6 +29,7 @@ component go126-1.26.5-mavericks.1.pkg dev.mavergreen.base
 component go126-1.26.5-mavericks.1.pkg dev.mavergreen.golang.go126
 standalone go126-1.26.5-mavericks.1-macos-x86_64.tar.gz ok
 standalone-checks go126-1.26.5-mavericks.1-macos-x86_64.tar.gz pass pass not-applicable pass
+standalone-relocation go126-1.26.5-mavericks.1-macos-x86_64.tar.gz pass
 standalone-notes-view go126-1.26.5-mavericks.1-macos-x86_64.tar.gz aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 standalone-requires-view go126-1.26.5-mavericks.1-macos-x86_64.tar.gz none
 asset go126-1.26.5-mavericks.1-macos-x86_64.tar.gz 4096
