@@ -112,6 +112,14 @@ RACE
  [ ! -f "$w/raced-final/observation.tsv" ] || { echo 'FAIL: raced publication exposed a completed top-level report';exit 1; }
  finalize produce finalized 0
  finalize verify finalized 0 --out "$w/finalized-verified"
+ # spec: scripts/prepare-release-assets.sh -- reuse producer validation when the publisher is supplied complete source-bound final context.
+ if ! PUBLISHER_RELEASE_PLAN="$w/plan" PUBLISHER_BEFORE_EVIDENCE="$w/unsigned" \
+  PUBLISHER_FINAL_EVIDENCE="$w/finalized" GITHUB_REPOSITORY=Mavergreen/sdl3 GITHUB_OUTPUT="$w/publisher-output" \
+  sh "$scripts/prepare-release-assets.sh" "$r" "$w/dist" RELEASE_NOTES.md "$v" required false > "$w/publisher-log" 2>&1;then
+  cat "$w/publisher-log";exit 1
+ fi
+ grep -qF "verified final producer evidence for Mavergreen/sdl3 $v" "$w/publisher-log"
+ grep -qxF "$w/dist/sdl3-$v.pkg" "$w/publisher-output"
  cp -p "$w/dist/RELEASE_NOTES.md" "$w/notes-saved"
  printf '# SDL3 %s\n\n- Changed final notes.\n' "$v" > "$w/dist/RELEASE_NOTES.md"
  finalize verify finalized 2 --out "$w/changed-final-notes"

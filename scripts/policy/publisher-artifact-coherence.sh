@@ -1,0 +1,115 @@
+#!/bin/sh
+# platform: host-agnostic
+#   usage: publisher-artifact-coherence.sh CALLER TAG REPOSITORY NOTES < SELECTED_ASSETS
+# spec: tests/policy-publisher-artifact-coherence-test.sh -- compare the actual publication inputs using the shared package, XML, notes and enclosure authorities.
+set -eu
+[ "$#" -eq 4 ] || exit 2
+caller=$1;tag=$2;repository=$3;notes=$4
+version=${tag#v}
+SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+. "$SELF/lib/release-enclosure.sh"
+. "$SELF/deviation-reason.sh"
+w=$(mktemp -d "${TMPDIR:-/tmp}/publisher-artifact-coherence.XXXXXX")
+trap 'rm -rf "$w"' EXIT
+fail() { printf 'publisher artifact coherence: %s\n' "$*" >&2;exit 1; }
+# spec: tests/policy-publisher-artifact-coherence-test.sh -- mirror deviations come from the selected commit and only excuse their own matching upload.
+read_deviations() (
+ GIT_NO_REPLACE_OBJECTS=1;export GIT_NO_REPLACE_OBJECTS
+ git_root=$(sh "$SELF/policy/repository-root.sh" "$caller") || return 1
+ git_read() { sh "$SELF/policy/git-read.sh" "$git_root" "$@"; }
+ revision=$(git_read rev-parse --verify 'HEAD^{commit}') || return 1
+ git_read ls-tree "$revision" -- INGREDIENTS.md > "$w/tree" || return 1
+ LC_ALL=C awk -F '\t' 'NF==2 && $1~/^100(644|755) blob / && $2=="INGREDIENTS.md" {n++} END{exit !(NR==1 && n==1)}' "$w/tree" || return 1
+ git_read show "$revision:INGREDIENTS.md" > "$w/INGREDIENTS.md" || return 1
+ [ "$(git_read rev-parse --verify 'HEAD^{commit}')" = "$revision" ] || return 1
+ sh "$SELF/deviations.sh" "$w" > "$w/native-deviations" || return 1
+ shipyard_deviation_facts < "$w/native-deviations"
+)
+finding() {
+ if [ ! -f "$w/deviations" ];then
+  if ! read_deviations > "$w/deviations";then : > "$w/deviations";fi
+ fi
+ reason=$(shipyard_deviation_reason "$w/deviations" "$1" "$2")
+ [ -n "$reason" ] || fail "$3"
+ printf 'publisher artifact coherence: declared deviation (%s, %s) -- %s\n' "$1" "$2" "$reason" >&2
+}
+cat > "$w/assets"
+notes_digest=
+
+# spec: tests/policy-artifact-finalization-test.sh -- the existing final observer owns native replay when its full producer inputs are supplied.
+plan=${PUBLISHER_RELEASE_PLAN:-}
+before=${PUBLISHER_BEFORE_EVIDENCE:-}
+final=${PUBLISHER_FINAL_EVIDENCE:-}
+if [ -n "$plan$before$final" ];then
+ [ -n "$plan" ] && [ -n "$before" ] && [ -n "$final" ] || fail 'final producer context is incomplete'
+ sh "$SELF/policy/release-final-observation.sh" verify --root "$caller" --plan "$plan" --dist "$(dirname "$notes")" \
+  --before-evidence "$before" --evidence "$final" --out "$w/final-verification.tsv" || fail 'final producer evidence did not verify'
+ LC_ALL=C awk -F '\t' -v tag="$tag" -v repository="$repository" '
+   $1=="identity" && $2=="version" && ("x" $3)==("x" tag) {v++}
+   $1=="identity" && $2=="repository" && tolower($3)==tolower(repository) {r++}
+   END{exit !(v==1 && r==1)}
+ ' "$final/plan.tsv" || fail 'final producer evidence names another release tag or repository'
+ LC_ALL=C awk -F '\t' -v notes="${notes##*/}" '
+   $1=="artifact" && $3=="notes" {n++; if($4!=notes)bad=1}
+   END{exit !(n==1 && !bad)}
+ ' "$final/inventory.tsv" || fail 'final producer evidence names another release body'
+ while read -r kind name url;do
+  [ "$kind" = enclosure-url ] || continue
+  printf '%s\n' "$url" | shipyard_release_enclosure_url "$repository" "$version" "$tag" ||
+   finding enclosure-url "$name" "$name enclosure URL does not point to the exact repository release $repository $tag: $url"
+ done < "$final/final/facts.txt"
+ printf 'publisher artifact coherence: verified final producer evidence for %s %s\n' "$repository" "$tag"
+ exit 0
+fi
+
+while IFS= read -r asset;do
+ [ -n "$asset" ] || continue
+ name=${asset##*/}
+ [ -f "$asset" ] && [ ! -L "$asset" ] || fail "$name is unavailable as a regular upload"
+ case "$name" in
+  *.pkg)
+   sh "$SELF/pkg_read.sh" facts "$asset" > "$w/package" || fail "cannot measure package version in $name"
+   LC_ALL=C awk -v expected="$version" '
+     $1=="component" && $2!="dev.mavergreen.base" && $3=="version" {
+       components++;seen=$4; sub(/^v/,"",seen);if(NF!=4 || ("x" seen)!=("x" expected))bad=1
+     }
+     $1=="distribution" && $2=="pkg-ref" && $3!="dev.mavergreen.base" {
+       seen=$4;sub(/^v/,"",seen);if(NF!=4 || ("x" seen)!=("x" expected))bad=1
+     }
+     END{exit (!components || bad) ? 1 : 0}
+   ' "$w/package" || finding version "$name" "$name package version differs from release tag $tag"
+   ;;
+  *.xml)
+   feed_mode=--artifact
+   # spec: tests/policy-publisher-artifact-coherence-test.sh -- registered feed names need appcasts; a separate well-formed XML attachment can be ordinary data.
+   if ! LC_ALL=C awk -v product="${name%.xml}" '$1==product {known=1} END{exit !known}' "$SELF/product-names";then
+    feed_mode=--other-xml-allowed
+   fi
+   feed_status=0
+   sh "$SELF/policy/sparkle-appcast-read.sh" "$feed_mode" "$asset" > "$w/feed" || feed_status=$?
+   case "$feed_status" in
+    0);;
+    4) continue;;
+    *) fail "cannot measure the appcast $name";;
+   esac
+   IFS=' ' read -r url length appcast_version minimum description < "$w/feed" || fail "appcast $name is incomplete"
+   [ "${appcast_version#v}" = "$version" ] || finding version "$name" "$name appcast version $appcast_version differs from release tag $tag"
+   [ -n "$repository" ] && printf '%s\n' "$url" | shipyard_release_enclosure_url "$repository" "$version" "$tag" ||
+    finding enclosure-url "$name" "$name enclosure URL does not point to the exact repository release $repository $tag: $url"
+   enclosure=${url##*/}
+   if selected=$(LC_ALL=C awk -v name="$enclosure" '{file=$0;sub(/^.*\//,"",file);if(file==name){n++;print}} END{exit n!=1}' "$w/assets");then
+    actual_length=$(wc -c < "$selected" | tr -d ' ') || fail "cannot read enclosure length for $enclosure"
+    [ "$length" = "$actual_length" ] || finding length "$name" "$name enclosure length is $length; $enclosure is $actual_length bytes"
+   else
+    finding enclosure "$name" "$name enclosure $enclosure is not a selected upload"
+   fi
+   if [ -z "$notes_digest" ];then
+    rendered=$(sh "$SELF/gen_appcast.sh" --render-notes "$notes") || fail 'cannot render the selected release body'
+    [ -n "$rendered" ] || fail 'the selected release body rendered empty'
+    checksum=$(printf '%s\n' "$rendered" | shasum -a 256) || fail 'cannot hash the rendered release body'
+    notes_digest=${checksum%% *}
+   fi
+   [ "$description" = "$notes_digest" ] || finding notes "$name" "$name description differs from the release body"
+   ;;
+ esac
+done < "$w/assets"
