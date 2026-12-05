@@ -8,6 +8,11 @@ tracked regular file named as an implementation transition's trigger is
 present, the gate fails with the exact task name. A reviewer verifies the
 new implementation and resolves the temporary decision.
 
+When the source declares `transition-decisions.tsv`, the lifecycle preflight
+includes this same result in the bound operation report. A missing, stale or
+due exit prevents readiness. The remote lifecycle adapter carries that
+report through to its caller.
+
 Implementation is in `scripts/policy/rules/transitions.sh`. Tier is checkout.
 
 ## Source context
