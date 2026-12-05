@@ -19,9 +19,9 @@ jobs:
   version-check:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
       mode: ${{ steps.ver.outputs.mode }}
-      publish: ${{ steps.ver.outputs.publish }}
+      publishing: ${{ steps.ver.outputs.publishing }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,14 +31,14 @@ jobs:
       - id: ver
         run: |
           set -eu
-          mode=$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")
-          version=$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product @port@ --mode "$mode")
-          publish=no
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/main ]; then
-            publish=yes
-          fi
-          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product @port@ --version "$version" --mode "$mode" --sha "$GITHUB_SHA" --publishing "$publish"
-          printf 'version=%s\nmode=%s\npublish=%s\n' "$version" "$mode" "$publish" >> "$GITHUB_OUTPUT"
+          mode="$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")"
+          tag="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product @port@ --mode "$mode")"
+          publishing=no
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/main ]; then publishing=yes; fi
+          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product @port@ --version "$tag" --mode "$mode" --sha "$GITHUB_SHA" --publishing "$publishing"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "publishing=$publishing" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version-check
@@ -53,12 +53,12 @@ jobs:
       - run: sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh"
       - name: Archive the committed port source
         env:
-          VERSION: ${{ needs.version-check.outputs.version }}
+          VERSION: ${{ needs.version-check.outputs.tag }}
         run: sh build/source-archive.sh "$VERSION" "$RUNNER_TEMP/dist"
       - name: Render the release body
-        if: needs.version-check.outputs.publish == 'yes'
+        if: needs.version-check.outputs.publishing == 'yes'
         env:
-          VERSION: ${{ needs.version-check.outputs.version }}
+          VERSION: ${{ needs.version-check.outputs.tag }}
           PRODUCT_NAME: "@display@"
         run: sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$VERSION" --version "$VERSION" --product "$PRODUCT_NAME" --out "$RUNNER_TEMP/dist/RELEASE_NOTES.md"
       - run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh"
@@ -70,13 +70,13 @@ jobs:
 
   publish:
     needs: [version-check, build]
-    if: needs.version-check.outputs.publish == 'yes'
+    if: needs.version-check.outputs.publishing == 'yes'
     permissions:
       contents: write
     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
     with:
       product: @port@
-      version: ${{ needs.version-check.outputs.version }}
+      version: ${{ needs.version-check.outputs.tag }}
       release-mode: ${{ needs.version-check.outputs.mode }}
       artifact: @port@-source
       assets: required

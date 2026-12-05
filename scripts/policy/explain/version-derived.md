@@ -2,6 +2,13 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
+A newly scaffolded shared source port exports the version preflight's tag
+and mode to the shared publisher. The archive and release-note steps consume
+that same tag. The source port's deliberate release model still requires a
+main-branch dispatch and the normal shared version check before any publisher
+can run. Other workflow forms and downstream product consumers remain in
+migration.
+
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
 ## Source context
