@@ -1,8 +1,15 @@
 # publish-eligible
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-bound workflow graph scenarios. Tier: workflow.
 
-Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
+`workflow/model.sh graph --scope publish-eligible` binds signing and publishing
+operations to the source trigger, a successful reviewed version step and its
+actual output name. A positive decision permits publishing on a main push or
+an explicit dispatch. The graph checks the current workflow triggers through
+the native event reader. The scenario set covers shipping and idle main pushes,
+branch and tag pushes, ordinary and fork pull requests, privileged PR events,
+schedules, main and other-ref dispatches, and a dispatch that declines to ship.
+The report describes the source graph under those declared scenario values.
 
 ## Source context
 
