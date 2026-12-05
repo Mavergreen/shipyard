@@ -36,6 +36,15 @@ if [ "$1 $2 $3 $4 $5" = "api --method GET --paginate repos/Mavergreen/newthing/p
   [ ! -e "$STUB/pr-partial" ]
   exit
 fi
+if [ "$1 $2 $3" = "api --paginate repos/Mavergreen/newthing/branches?per_page=100" ];then
+  if [ -e "$STUB/branches-denied" ];then echo 'HTTP 403: branch inventory forbidden' >&2;exit 1;fi
+  if [ -e "$STUB/branches-partial" ];then printf 'page\t1\nbranch\tmain\t0123456789abcdef0123456789abcdef01234567\n';exit 1;fi
+  if [ -f "$STUB/branch-pages" ];then cat "$STUB/branch-pages";exit 0;fi
+  if [ -e "$STUB/main" ];then printf 'page\t1\nbranch\tmain\t0123456789abcdef0123456789abcdef01234567\n'
+  else printf 'page\t0\n'
+  fi
+  exit 0
+fi
 if [ "$1 $2" = "api repos/Mavergreen/newthing" ]; then cat "$STUB/default" 2>/dev/null || echo main; exit 0; fi
 if [ "$1" = api ] && [ "$2" = -X ]; then
   printf '%s %s ' "$3" "$4" >> "$STUB/log"; cat >> "$STUB/log"; exit 0
@@ -67,6 +76,40 @@ teardown() { rm -rf "$WORK"; }
   run sh "$HELPER" create newthing "desc" cli thing
   [ "$status" -eq 1 ]
   [[ "$output" == *"already exists; settle it instead"* ]] || false
+  [ ! -e "$STUB/log" ]
+}
+
+@test "settle rejects a denied or unfinished main-branch observation before writing settings" {
+  : > "$STUB/exists"; : > "$STUB/branches-denied"
+  run sh "$HELPER" settle newthing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"complete branch inventory"* ]] || false
+  [ ! -e "$STUB/log" ]
+  rm "$STUB/branches-denied"
+  : > "$STUB/branches-partial"
+  run sh "$HELPER" settle newthing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"complete branch inventory"* ]] || false
+  [ ! -e "$STUB/log" ]
+}
+
+@test "settle uses exact branch names and the whole complete inventory" {
+  : > "$STUB/exists"
+  printf 'page\t1\nbranch\tmain-backup\t0123456789abcdef0123456789abcdef01234567\n' > "$STUB/branch-pages"
+  run sh "$HELPER" settle newthing Build
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"has no main yet"* ]] || false
+  ! grep -q 'protection' "$STUB/log" || false
+  rm "$STUB/log"
+  printf 'page\t1\nbranch\tmain\t1123456789abcdef0123456789abcdef01234567\n' >> "$STUB/branch-pages"
+  run sh "$HELPER" settle newthing Build
+  [ "$status" -eq 0 ]
+  grep -q '^PUT repos/Mavergreen/newthing/branches/main/protection ' "$STUB/log"
+  rm "$STUB/log"
+  printf 'page\t2\nbranch\tmain\t0123456789abcdef0123456789abcdef01234567\n' > "$STUB/branch-pages"
+  run sh "$HELPER" settle newthing Build
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"complete branch inventory"* ]] || false
   [ ! -e "$STUB/log" ]
 }
 

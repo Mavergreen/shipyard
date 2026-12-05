@@ -66,6 +66,9 @@ case "$1 $2" in
   "repo list") printf 'legacy\n' >> "$STUB/audit-calls"; cat "$STUB/list"; exit 0 ;;
   "api --paginate")
     case "$3" in
+      repos/Mavergreen/*/branches?per_page=100)
+        printf 'page\t0\n'
+        exit 0 ;;
       repos/Mavergreen/*/actions/workflows?per_page=100)
         [ ! -e "$STUB/workflows-denied" ] || exit 1
         if [ -f "$STUB/workflows" ]; then cat "$STUB/workflows"; else echo 'total 0'; fi

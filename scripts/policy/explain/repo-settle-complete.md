@@ -2,6 +2,8 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
+A successful paginated branch inventory now supplies the setup command’s evidence for the presence or absence of `main`. An unavailable or inconsistent inventory stops settle before it writes settings.
+
 Existing or intended home: `fleet:configure`. Tier: remote.
 
 ## Source context

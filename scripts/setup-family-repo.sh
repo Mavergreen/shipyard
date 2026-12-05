@@ -49,8 +49,34 @@ open_pulls_on() {
   '
 }
 
+# spec: tests/setup-family-repo.bats -- only a complete successful branch inventory can show that main is absent.
+main_branch_state() {
+  inventory=$(gh api --paginate "repos/$repo/branches?per_page=100" --jq '
+    if type != "array" then error("invalid branch inventory") else
+      (["page", (length | tostring)] | @tsv),
+      (.[] | if (.name | type) == "string" and (.name | length) > 0
+          and (.name | test("[\u0000-\u001f\u007f]") | not)
+          and (.commit.sha | type) == "string"
+        then ["branch", .name, .commit.sha] | @tsv else error("invalid branch row") end)
+    end
+  ') || return 1
+  printf '%s\n' "$inventory" | LC_ALL=C awk -F '\t' '
+    $1=="page" {
+      if(NF!=2 || $2!~/^(0|[1-9][0-9]*)$/ || $2+0>100 || remaining)bad=1
+      pages++;remaining=$2+0;next
+    }
+    $1=="branch" && NF==3 && pages && remaining>0 && $2!="" &&
+     $2!~/[\001-\037\177\\]/ && $3~/^[0-9a-f]+$/ && (length($3)==40 || length($3)==64) {
+      if(seen[$2]++)bad=1
+      remaining--;next
+    }
+    {bad=1}
+    END{if(bad || !pages || remaining)exit 1; print ("main" in seen)?"yes":"no"}
+  '
+}
+
 settle() {
-  if gh api "repos/$repo/branches/main" --jq .name >/dev/null 2>&1; then main=yes; else main=no; fi
+  main=$(main_branch_state) || die "could not observe $repo's complete branch inventory"
   if [ "$main" = yes ]; then
     old="$(gh api "repos/$repo" --jq .default_branch)" || die "could not read $repo's default branch"
     if [ "$old" != main ]; then
