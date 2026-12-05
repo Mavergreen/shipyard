@@ -1,8 +1,21 @@
 # rosetta-none
 
-State: planned migration; this entry does not claim portable enforcement.
+State: the registered runtime observation covers direct archive executables.
+The family-wide migration remains open.
 
 Existing or intended home: `scripts/lib/host-arch.sh`. Tier: runtime.
+
+Run `sh scripts/policy/archive-native-execution.sh ARCHIVE NEW_REPORT` for
+a trusted archive. The scoped receipt binds the frozen archive
+SHA256 and the observed host to each direct physical Mach-O executable that
+starts from its extracted `bin/` tree. The x86_64 launch requires Darwin 13
+with macOS 10.9 on Intel hardware. A native arm64 macOS process can exercise
+the arm64 slice. The command preflights every selected executable before
+launch, checks each program's verified bytes before calling `--version`, and
+leaves scripts and symlinks outside this operation. A host outside the scope
+reports a typed skip. Missing native executable slices report failures before
+any program starts. Script descendants, producer builds and family debt
+retirement remain outside this measured scope.
 
 ## Source context
 
