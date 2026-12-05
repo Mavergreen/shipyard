@@ -2,7 +2,27 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
+Proposed runner: `scripts/policy/notes-boundaries.sh`. Tier: operation.
+
+Run the verifier against a tracked release workflow with a supported
+local shared publisher and the selected release body and Sparkle
+appcast from a built distribution.
+
+```sh
+sh scripts/policy/notes-boundaries.sh --root ROOT \
+  --entry .github/workflows/release.yml --dist DIST \
+  --notes RELEASE_NOTES.md --appcast PRODUCT.xml --version VERSION --out REPORT
+```
+
+The source verdict checks that the direct generator feeds the selected
+local publisher and the required appcast command. The publisher verdict
+runs the normal exact-version release body checker. The artifact verdict
+reads the staged appcast and applies the same rendered Markdown and
+description comparison used by artifact conformance. The source-selected
+filenames must match the measured files. A blocked remote publisher or
+missing measured artifact remains visible alongside the other verdicts.
+The report identifies the observed source snapshot and both artifact
+digests for review.
 
 ## Source context
 

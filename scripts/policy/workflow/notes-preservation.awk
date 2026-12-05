@@ -70,7 +70,7 @@ function notes_writes_path(words, n, i) {
  for(i=1;i<n;i++)if(notes_operator[i] && (words[i]==">" || words[i]==">>") && notes_path(words[i+1])==notes)return 1
  return 0
 }
-function notes_signer_step(words,n, i,key,path,feed,note_count,feed_count) {
+function notes_signer_step(words,n, i,key,path,feed,product,note_count,feed_count,product_count) {
  if(!notes_shared_helper(words[2],"sign_and_appcast.sh") || !known["gen_appcast.sh"])return 2
  for(i=3;i<=n;i++) {
   key=words[i]
@@ -80,11 +80,13 @@ function notes_signer_step(words,n, i,key,path,feed,note_count,feed_count) {
    return 2
   if(key=="--notes-file") {note_count++;path=notes_path(words[i+1])}
   if(key=="--feed-dir") {feed_count++;feed=notes_path(words[i+1])}
-  if(key=="--product" && words[i+1]!~/^[A-Za-z0-9_-]+$/)return 2
+  if(key=="--product") {product_count++;product=words[i+1]}
   if(key=="--pkg" && words[i+1]!~/[.]pkg$/)return 2
   i++
  }
  if(note_count!=1 || path!=notes || feed_count!=1 || feed!=notes_parent)return 1
+ if(product_count!=1 || product!~/^[A-Za-z0-9_-]+$/)return 2
+ signer_product=product
  return 0
 }
 function notes_verify_line(line, words,n,status) {
@@ -146,5 +148,8 @@ END {
   for(j=1;j<=n;j++)if(notes_verify_line(notes_trim(lines[j])))
    notes_reject(2,"an unresolved intervening shell command could replace the generated notes")
  }
- if(mode=="appcast" && signer!=1)notes_reject(3,"the appcast must consume the generated notes once before upload")
+ if(mode=="appcast") {
+  if(signer!=1)notes_reject(3,"the appcast must consume the generated notes once before upload")
+  print signer_product ".xml"
+ }
 }
