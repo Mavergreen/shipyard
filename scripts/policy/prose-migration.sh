@@ -110,14 +110,25 @@ awk -F '\t' '
   if($0~/^#+ /)exit 2
   marker="<!-- shipyard-policy retired " unit[FNR] " -->"
   if($0~/^\|/) {
-   if(FNR!=through[FNR] || !match($0,/^\| [*][*][0-9]+[a-z]?(, [0-9]+[a-z]?)*[.][*][*] /)) {
+   trailing=""
+   if(FNR==through[FNR] && match($0,/^\| [*][*][0-9]+[a-z]?(, [0-9]+[a-z]?)*[.][*][*] /)) {
+    label=substr($0,1,RLENGTH)
+   } else if(FNR==through[FNR] && $0!~/\\\|/ &&
+             match($0,/^\| ([A-Za-z_][A-Za-z0-9_-]*|`[A-Za-z_][A-Za-z0-9_.-]*`) \|/)) {
+    columns=split($0,cells,/\|/) - 2
+    if(columns<2 || columns>4 || cells[columns+2]!="") {
+     print "prose-migration: unsupported table columns for " unit[FNR] > "/dev/stderr"
+     exit 2
+    }
+    label=substr($0,1,RLENGTH-1)
+    for(i=2;i<columns;i++)trailing=trailing " |"
+   } else {
     print "prose-migration: unsupported table row for " unit[FNR] > "/dev/stderr"
     exit 2
    }
-   label=substr($0,1,RLENGTH)
    n=split(rules[FNR],ids,",")
    for(i=1;i<=n;i++)label=label (i==1?"| ":"<br>") "`shipyard-check --explain " ids[i] "`"
-   print label " " marker " |"
+   print label " " marker " |" trailing
   } else print marker
   skip=through[FNR];next
  }
