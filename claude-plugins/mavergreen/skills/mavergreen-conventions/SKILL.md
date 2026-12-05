@@ -1017,7 +1017,7 @@ before you push to its `main` — in the left column, that push is a release.
   tag used to (`gh workflow run … --ref <any ref>`). Most existing product repos still carry a
   `push: tags: ['*-mavericks.*']` trigger (checked 2026-09-26); it is legacy, to be removed, not a
   pattern to copy.
-- `checkout` with `fetch-depth: 0` (version.sh counts tags).
+<!-- shipyard-policy retired release-workflow:13 -->
 - A **`ver` step** (id `ver`) runs `version.sh auto|local`, then **forces `rel=no` unless this run is a
   push to `refs/heads/main` or an explicit `workflow_dispatch`** (so PRs and non-main-branch pushes never
   publish); writes `VERSION`; sets outputs `full`/`tag`/`release`.
