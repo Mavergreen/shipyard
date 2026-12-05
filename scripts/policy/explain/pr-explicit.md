@@ -1,6 +1,7 @@
 # pr-explicit
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for an exact PR-only required-check request in a
+source-bound review of main.
 
 Use `lifecycle-preflight.sh --operation review --pr-review DIRECTORY` with
 the ordinary main proposal and observations to prepare a request for a
