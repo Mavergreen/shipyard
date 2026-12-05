@@ -4,6 +4,13 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/sdk-pins.sh`. Tier: artifact.
 
+For absolute Mach-O load commands, artifact conformance recognizes the
+registered libcxx22 install name
+`/usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib` and the system runtime.
+The compiled fixture also loads a runtime with the same basename and a
+`libcxx22` parent from a private vendor path, which is reported. Relative dyld
+resolution and complete prelink producer coverage remain open.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

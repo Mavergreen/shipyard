@@ -50,6 +50,7 @@ stub loader1 @loader_path/libc++abi.1.dylib
 stub tree1 /usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib
 stub rpath0 @rpath/libc++abi.dylib
 stub vendor1 /opt/vendor/lib/libc++abi.1.dylib
+stub shadow1 '/opt/vendor bundle/libcxx22/lib/libc++abi.1.dylib'
 stub rpath2 @rpath/libc++abi.2.dylib
 printf 'void sys(void); void rpath1(void); void loader1(void); void tree1(void);\nint main(void) { sys(); rpath1(); loader1(); tree1(); return 0; }\n' > ok.c
 build ok.c stubs/sys.dylib stubs/rpath1.dylib stubs/loader1.dylib stubs/tree1.dylib -o src/bin/okloads
@@ -57,6 +58,8 @@ printf 'void rpath0(void);\nint main(void) { rpath0(); return 0; }\n' > rpathbad
 build rpathbad.c stubs/rpath0.dylib -o src/bin/rpathbad
 printf 'void vendor1(void);\nint main(void) { vendor1(); return 0; }\n' > second.c
 build second.c stubs/vendor1.dylib -o src/bin/second
+printf 'void shadow1(void);\nint main(void) { shadow1(); return 0; }\n' > shadow.c
+build shadow.c stubs/shadow1.dylib -o src/bin/shadow
 printf 'void reex(void) {}\n' > reex.c
 build -dynamiclib -install_name @rpath/libreex.dylib reex.c -Wl,-reexport_library,stubs/rpath2.dylib -o src/lib/reex.dylib
 
@@ -87,6 +90,7 @@ lacks "^cxxabi-defines $T lib/libhidden.a " "an archive member's hidden pointer-
 lacks "^cxxabi-loads $T bin/okloads " "/usr/lib/libc++abi.dylib and libcxx22's runtime are allowed loads"
 has "cxxabi-loads $T bin/rpathbad x86_64 @rpath/libc++abi.dylib" "an @rpath libc++abi other than libcxx22's fails"
 has "cxxabi-loads $T bin/second x86_64 /opt/vendor/lib/libc++abi.1.dylib" "loading a second libc++abi fails"
+has "cxxabi-loads $T bin/shadow x86_64 /opt/vendor%20bundle/libcxx22/lib/libc++abi.1.dylib" "a private libcxx22 path is also a second runtime"
 has "cxxabi-loads $T lib/reex.dylib x86_64 @rpath/libc++abi.2.dylib" "a re-exported libc++abi is a load"
 lacks "^cxxabi-loads $T lib/reex.dylib .*libreex" "a dylib's own install name is not a load"
 has "cxxabi-defines $T bin/fat i386 ___cxa_throw visible" "a definition in one slice of a fat binary fails"

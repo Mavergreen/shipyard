@@ -109,7 +109,7 @@ cxxabi_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded). Non-
   printf '%s\n' "$_cx" | while read -r _ca _ck _cv; do
     [ "$_ck" = loads ] || continue
     case "$_cv" in
-      /usr/lib/libc++abi.dylib|*/libcxx22/*/libc++abi.1.dylib|@*/libc++abi.1.dylib) : ;;
+      /usr/lib/libc++abi.dylib|/usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib|@*/libc++abi.1.dylib) : ;;
       *) printf 'cxxabi-loads %s %s %s %s\n' "$1" "$3" "$_ca" "$(printf '%s' "$_cv" | enc)" ;;
     esac
   done
