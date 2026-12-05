@@ -1702,14 +1702,9 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   sh "$SHIPYARD_SCRIPTS/check-release-sentence.sh" release-notes/<TAG>/changes/<slug>
   ```
 
-  (shipyard's own notes add `--allow shipyard`). To see the whole body, render it from the repo root
-  with tags fetched, as the release would: `sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag <TAG>
-  --version <VERSION> --product <noun> --out "$TMPDIR/notes.md"` (plus the `--line`, `--min-os` and
-  `--short` the repo's `release.yml` passes).
+<!-- shipyard-policy retired release-notes:23 -->
 
-  **Naming `<TAG>` before the release exists:** run `sh "$SHIPYARD_SCRIPTS/release-version.sh" --product
-  <short>` at the commit that will be released; for `counter`, rename the directory if another release
-  lands first. `release-notes/` is not own code, so committing the notes does not move a date version.
+<!-- shipyard-policy retired release-notes:24 -->
 
 <!-- shipyard-policy retired release-notes:25 -->
 
@@ -1778,46 +1773,10 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   generated in CI only, and the shipyard pkg installs `default.json` beside its `scripts/` for it.
   container-tools 20260727-mavericks.37's whole ingredient section was
   `- **docker-cli / REF**: v29.9.0 -> v29.9.1`, with docker/cli's notes left for the reader to find.
-- **REQUIRED: a self-upstream release says why it was cut**, mirroring a port's repackage wording:
-  `- First release of <product> <version>.` with no earlier release; for a `YYYYMMDD.N` version on
-  the same date as the previous one, `- Rebuilt because build ingredients moved (below); no change to
-  <product> itself.` when a pin moved, else `- Repackage of <product> <date>; packaging changes only.`;
-  with `changes/` present, a pin that moved gives `- Rebuilt because build ingredients moved (below).`
-  (the changes say what changed in the product), and none gives the `New release` line below;
-  otherwise `- New release of <product> <version> (was <prev>).` and a
-  `[Changes since <prev>](https://github.com/<owner>/<repo>/compare/<prev tag>...<tag>)` line, the
-  repo from `GITHUB_REPOSITORY`, else the registry entry for the lowercased product noun; with
-  neither, the link line is left out rather than guessed. It used to say "Release of <product>
-  <version>." for every one, so an ingredient-only repackage read like new code. "First release" is
-  a claim, so a checkout with no tags at all stops instead of making it when the repo evidently has
-  earlier releases: a `YYYYMMDD.N` with N > 1, or, in CI, any release `gh release list` finds.
-  A port with `changes/` and no moved pin or patch says
-  `- Built on upstream <product> <upstream> (no upstream change).` instead.
-- **A self-upstream repo gets a real baseline too, via `--tag-glob`.**
-  `previous-release-tag.sh`'s default glob is `*-mavericks.*`, which never matches a self-upstream
-  repo's own tags — shipyard (`vX.Y.Z`), porthole (`YYYYMMDD.N`), magic-trackpad2 (`vX.Y.Z`) — so those
-  three used to get neither a compare link nor a `### Build ingredients` section, even where a real one
-  existed: porthole has four Renovate-tracked ingredient pins (skalibs, s6, the Debian base image,
-  xpra — see its `INGREDIENTS.md`) its own generated notes could never have named. `--tag-glob PATTERN`
-  takes a tag shape verbatim instead of the `<upstream>-mavericks.*` shape every ported repo carries.
-  **No repo passes it for notes**: `release-notes.sh` derives the glob from the tag being published
-  (`v*.*.*` for `vX.Y.Z`, `[0-9]*` for porthole's `YYYYMMDD.N`) and calls `previous-release-tag.sh`
-  itself, so all three got a baseline with no per-repo change. The `--tag-glob 'v*.*.*'` you will find
-  in shipyard's own `release.yml` is a different caller — `assert_appcast_upgradeable.sh`. A leading `v` is
-  stripped ONLY under `--tag-glob`, never unconditionally — legacysupport carries a stray
-  `v1.5.2-mavericks.1` tag beside the real `1.5.2-mavericks.1`, and stripping `v` on the default path
-  would let the two collide.
+<!-- shipyard-policy retired release-notes:44 -->
+<!-- shipyard-policy retired release-notes:45 -->
 <!-- shipyard-policy retired release-notes:46 -->
-- **Every gap is FATAL, and names its cause.** Notes used to be prose that must never fail a release,
-  so every generated fragment was appended with `|| true` and `2>/dev/null` — which meant a broken
-  hook, an unreadable pin, or a shallow checkout produced a *shorter* body and a green run. openssh
-  never listed a moved ingredient in any release (its comparison key skipped every `9.9p2` tag —
-  see `comparison_key()` below), and signal-desktop shipped a new upstream with no link. Fatal now: no
-  visible tags when the version implies an earlier release exists (a shallow or tagless checkout
-  cannot decide new-upstream vs. repackage), a new upstream whose hook is missing (unless
-  `INGREDIENTS.md` declares `No upstream release notes: <reason>`) or broken, a repackage caller whose
-  ingredient pins cannot be read, an ambiguous caller (the conventional-path workflow isn't the one
-  calling `repackage-on-ingredient-bump.yml`, and more than one other workflow does), an empty result.
+<!-- shipyard-policy retired release-notes:47 -->
 - **Three enforcement layers, because each catches what the others structurally cannot.** The **gate**
   (`check-family-conventions.sh` check 14, on every PR) asks whether a repo's `release.yml` actually
   calls `release-notes.sh` — wiring, checked before anything ships, where a human can still fix it
@@ -1831,15 +1790,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   to publish "Automated release for Mac OS X 10.9 (Mavericks)." as their entire notes, tailscale shipped
   an empty body, and a 10.9 user's update dialog could quietly show different words than the Release
   page. Each layer sits at the one point in the pipeline where its failure is visible.
-- **`check-release-notes.sh <file> <version>`** is the publisher's shape check: a title naming this
-  exact version, a `### What changed`, no empty section, a non-empty body. **A leading `v` is not part
-  of the version** — shipyard tags `v1.0.209` but its generated title reads `## Shipyard 1.0.209` — so
-  the check strips a leading `v` before comparing (guarded against the degenerate case where the
-  version literally IS `v`, where stripping would leave an empty string that glob-matches anything).
-  The generator self-checks what it just wrote with it, and `publish-release.yml` calls it again at
-  release time — checked structurally (the call carries no `||`/`&&`/`;`/pipe fallback and no `set +e`
-  precedes it), not by grepping for a token list, so `|| true`, `|| exit 0`, or wrapping the call in
-  `set +e` are all caught the same as an outright missing call.
+<!-- shipyard-policy retired release-notes:49 -->
 <!-- shipyard-policy retired release-notes:50 -->
 
 ### A new upstream links upstream's own notes
@@ -2463,8 +2414,8 @@ disagree is incoherent however it was built.
 
 | Axis | Checked |
 |---|---|
-| Itself | `.pkg` / appcast / tag versions match; the enclosure names a published asset at its real length, and points into THIS release |
-| Neighbours | every `.pkg` of one release agrees on the version; **variants agree about their ingredients** |
+| Itself | `shipyard-check --explain artifact-coherent` <!-- shipyard-policy retired artifact-conformance-checked-at-package-time:8 --> |
+| Neighbours | `shipyard-check --explain artifact-coherent`<br>`shipyard-check --explain variant-inputs-agree` <!-- shipyard-policy retired artifact-conformance-checked-at-package-time:9 --> |
 | Siblings | the version has the shape of the scheme `## Versioning` declares (`<upstream>-mavericks.N` with none; see "Versioning"); pkg identifier, top-level bundle identifiers and launchd Labels under `dev.mavergreen.*`; installed files only where the family installs, with a manifest and the base component first (see "Install layout and identity", below); a product archive declares the 10.9.5 floor; every shipped Mach-O slice records its arch's pinned SDK (see "SDK pinning"); no shipped Mach-O carries or loads a second C++ runtime (below) |
 
 **This constrains outputs, not methods.** Products here build in genuinely different ways — a Go
