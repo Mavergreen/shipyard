@@ -46,6 +46,7 @@ clean	registry-name-safe	not-applicable
 clean	registry-no-new-cross	not-applicable
 clean	registry-unique	not-applicable
 clean	release-concurrency	not-applicable
+clean	renovate-manager-current	not-applicable
 clean	renovate-path	not-applicable
 clean	renovate-shared-preset	not-applicable
 clean	retired-lines-dir	pass
@@ -89,6 +90,7 @@ tracked-version	registry-name-safe	not-applicable
 tracked-version	registry-no-new-cross	not-applicable
 tracked-version	registry-unique	not-applicable
 tracked-version	release-concurrency	not-applicable
+tracked-version	renovate-manager-current	not-applicable
 tracked-version	renovate-path	not-applicable
 tracked-version	renovate-shared-preset	not-applicable
 tracked-version	retired-lines-dir	pass
@@ -132,6 +134,7 @@ tracked-work	registry-name-safe	not-applicable
 tracked-work	registry-no-new-cross	not-applicable
 tracked-work	registry-unique	not-applicable
 tracked-work	release-concurrency	not-applicable
+tracked-work	renovate-manager-current	not-applicable
 tracked-work	renovate-path	not-applicable
 tracked-work	renovate-shared-preset	not-applicable
 tracked-work	retired-lines-dir	pass
