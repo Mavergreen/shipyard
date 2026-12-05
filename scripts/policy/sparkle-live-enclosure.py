@@ -1,3 +1,4 @@
+# platform: host-agnostic
 # spec: tests/assert_update_trusted.bats -- select the single real enclosure in the live RSS feed.
 from __future__ import unicode_literals
 
