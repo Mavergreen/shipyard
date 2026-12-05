@@ -4,6 +4,13 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
 
+Run `sh scripts/policy/workflow/package-smoke-source.sh --guest JOB WORKFLOW
+PRODUCT tests/SMOKE.sh` to check a direct Mavericks VM recipe. It binds a
+required download to the same-run package, verifies that the version is
+forwarded to the guest, and requires a normal installer invocation before the
+versioned smoke suite. CMake uses this form. The source check and the separate
+target manifest version measurement do not establish a completed guest run.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
