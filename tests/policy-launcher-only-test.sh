@@ -35,6 +35,15 @@ cat > "$r/build/source with spaces.sh" <<'SCRIPT'
 #!/bin/sh
 # platform: host-agnostic
 echo '(cmake --build scratch)'
+case "$1" in
+  cmake) shift; shipyard-cmake "$@" ;;
+  (ctest|cpack) shipyard-ctest ;;
+  esac-example)
+    case "$2" in cpack) shipyard-cpack ;; esac ;;
+esac
+case in in
+  ctest) shipyard-ctest ;;
+esac
 shipyard-ctest
 SCRIPT
 printf 'cmake --build in-test\n' > "$r/tests/fixture.sh"
@@ -55,7 +64,7 @@ printf '          (env CHECK=1 /usr/bin/cmake --build scratch) # actual call\n' 
 run 1 fail .github/workflows/ci.yml
 printf '\n## Conformance deviations\n\n- shipyard-cmake-only:.github/workflows/ci.yml: test the system cmake during transition; remove after adopting the paired launcher.\n' >> "$r/INGREDIENTS.md"
 run 0 exempt-with-record .github/workflows/ci.yml
-printf 'env CHECK=1 /usr/local/bin/cpack\n' >> "$r/build/source with spaces.sh"
+printf 'case "$1" in cmake) env CHECK=1 /usr/local/bin/cpack ;; esac\n' >> "$r/build/source with spaces.sh"
 run 1 fail 'build/source with spaces.sh'
 run 0 not-applicable . --kind non-product
 printf 'printf "PASS: launcher fixture shell\n"\n' > "$r/build/source with spaces.sh"
