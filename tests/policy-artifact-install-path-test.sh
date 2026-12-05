@@ -26,9 +26,17 @@ check() {
  SOURCE_DATE_EPOCH=1700000000 sh "$scripts/set_install_floor.sh" --base-version 1.0.0 \
   --identifier dev.mavergreen.sdl3 --title Fixture --component "$d/component.pkg" \
   --out "$d/dist/$pkg" --host-arch x86_64 >> "$d/build.log" 2>&1 || { cat "$d/build.log";exit 1; }
- GITHUB_REPOSITORY=Mavergreen/sdl3 sh "$scripts/artifact-facts.sh" "$d/dist" "$version" "$d/repo" > "$d/facts"
- encoded=$(printf '%s' "$path" | sed 's/ /%20/g')
- grep -qxF "installs $pkg $encoded" "$d/facts"
+ producer_status=0
+ GITHUB_REPOSITORY=Mavergreen/sdl3 sh "$scripts/artifact-facts.sh" "$d/dist" "$version" "$d/repo" > "$d/facts" 2> "$d/producer.log" || producer_status=$?
+ if [ "$want_status" = 2 ];then
+  [ "$producer_status" = 1 ] && grep -q 'install-path needs a meaningful subject scope' "$d/producer.log" &&
+   grep -q '^abort cannot read conformance deviations' "$d/facts" ||
+   { echo "FAIL: $name did not refuse the blanket deviation at production";cat "$d/producer.log" "$d/facts";exit 1; }
+ else
+  [ "$producer_status" = 0 ] || { echo "FAIL: $name artifact facts failed";cat "$d/producer.log";exit 1; }
+  encoded=$(printf '%s' "$path" | sed 's/ /%20/g')
+  grep -qxF "installs $pkg $encoded" "$d/facts"
+ fi
  status=0
  sh "$scripts/check-artifact-conformance.sh" --identity-observations "$d/report" < "$d/facts" > "$d/check.log" 2>&1 || status=$?
  [ "$status" = "$want_status" ] || { echo "FAIL: $name exit $status, expected $want_status";cat "$d/check.log";exit 1; }
