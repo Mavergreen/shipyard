@@ -128,6 +128,20 @@ grep -qF "file://$W/archived.png" "$W/summary.md" && grep -qF "file://$W/f/bars-
   || { echo "FAIL the job summary shows the accepted and the current icon"; cat "$W/summary.md"; exit 1; }
 cmp -s "$W/out/icon.png" "$W/f/bars-64.png" || { echo "FAIL ICON_OUT_DIR keeps the fetched icon"; exit 1; }
 
+conf "file://$W/good.png" "$deep" "ICON_URL_FINGERPRINT='$FP'
+ICON_URL_ARCHIVE=file://$W/archived.png"
+out=$(GITHUB_STEP_SUMMARY="$W/quiet-summary.md" run) || { echo "FAIL the quiet summary run: $out"; exit 1; }
+grep -Fqx "| ![accepted](file://$W/archived.png) | ![now](file://$W/good.png) |" "$W/quiet-summary.md" ||
+  { echo 'FAIL the summary must compare icons even when measurements produce no warnings'; exit 1; }
+
+conf "file://$W/good.png" "$deep" "ICON_URL_FINGERPRINT='$FP'
+ICON_URL_ARCHIVE=file://$W/other.png"
+if out=$(GITHUB_STEP_SUMMARY="$W/wrong-capture-summary.md" run); then
+  echo 'FAIL a stale capture unexpectedly passed'; exit 1
+fi
+grep -Fqx "| (no verified archived copy) | ![now](file://$W/good.png) |" "$W/wrong-capture-summary.md" ||
+  { echo 'FAIL the summary presented an unverified capture as accepted'; exit 1; }
+
 python3 - "$W" > "$W/port" <<'PY' &
 import http.server, os, sys
 d = sys.argv[1]
