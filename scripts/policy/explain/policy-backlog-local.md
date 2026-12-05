@@ -1,8 +1,16 @@
 # policy-backlog-local
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the committed consolidation backlog.
 
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+The stable task IDs and landing states live in
+`scripts/policy/consolidation-backlog.tsv`. Review a proposed change with
+`sh scripts/policy/consolidation-backlog.sh ROOT BASE HEAD [LANDED_TASK ...]`.
+A published task cannot disappear or reopen after completion. When a reviewed
+change lands a task, list that ID in the review invocation. Its state must be
+landed and its evidence must be readable in the same proposed commit. New
+landing states are checked for tracked evidence even when the caller gave no
+task IDs. The operation reports exact base and proposed commits while the
+reviewer names which family increment the change completes.
 
 ## Source context
 
