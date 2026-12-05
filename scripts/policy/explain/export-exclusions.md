@@ -1,7 +1,8 @@
 # export-exclusions
 
 State: implemented in the installed helper. Link reads the rendered
-`exports-exclude` array and omits every named product-relative path. The
+`exports-exclude` array and omits every named product-relative path, and
+everything under an entry ending in `/`. The
 fixture verifies exclusions and ordinary exports from `bin`, `sbin` and
 `share/man/man1` for both bare and line-suffixed links.
 
