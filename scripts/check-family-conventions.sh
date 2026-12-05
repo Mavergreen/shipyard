@@ -915,83 +915,22 @@ if ! grandfathered modern-smoke release.yml:modern-smoke; then
   fi
 fi
 
-# spec: SKILL.md "Family conventions" check 38 -- a job on a macos-* or xcode-* runner needs, through
-#       needs:, a job on an ubuntu-* runner, so it never starts to fail on what Linux could have caught.
-#       A call to a shipyard reusable workflow (all on ubuntu-*, held by
-#       tests/shipyard-workflow-coupling-test.sh), or to a local one whose every job runs on ubuntu-*, is
-#       such a job; a workflow_call-only file is gated by its caller, and a call to a local workflow
-#       holding a macOS job is held to the rule itself. No PyYAML already failed check 8.
-if python3 -c 'import yaml' >/dev/null 2>&1; then
-  # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
-  _c38="$(python3 - $CI_FILES <<'PY'
-import json, os, re, sys, yaml
-MAC = re.compile(r"(macos|xcode)-", re.I)
-def load(path):
-    try:
-        wf = yaml.safe_load(open(path)) or {}
-    except Exception:
-        return {}
-    return wf if isinstance(wf, dict) else {}
-def jobs_of(wf):
-    jobs = wf.get("jobs")
-    return {str(k): v for k, v in jobs.items() if isinstance(v, dict)} if isinstance(jobs, dict) else {}
-def runs(job):
-    r = json.dumps(job.get("runs-on", ""))
-    if "matrix" in r:
-        r += json.dumps((job.get("strategy") or {}).get("matrix", ""))
-    return r
-def local(job):
-    u = job.get("uses")
-    if isinstance(u, str) and u.startswith("./.github/workflows/"):
-        return jobs_of(load(u[2:]))
-    return None
-def on_mac(job):
-    if MAC.search(runs(job)):
-        return True
-    called = local(job)
-    return bool(called) and any(MAC.search(runs(b)) for b in called.values())
-def on_linux(job):
-    u = job.get("uses")
-    if isinstance(u, str):
-        if u.startswith("Mavergreen/shipyard/.github/workflows/"):
-            return True
-        called = local(job)
-        return bool(called) and all(on_linux(b) for b in called.values())
-    r = runs(job)
-    return "ubuntu-" in r and not re.search(r"(macos|xcode|windows)-|self-hosted", r, re.I)
-def needs(job):
-    n = job.get("needs") or []
-    return [n] if isinstance(n, str) else [str(x) for x in n]
-def reusable_only(wf):
-    on = wf.get("on", wf.get(True))
-    keys = list(on) if isinstance(on, (dict, list)) else [on]
-    return keys == ["workflow_call"]
-for path in sys.argv[1:]:
-    wf = load(path)
-    if reusable_only(wf):
-        continue
-    jobs = jobs_of(wf)
-    for name, job in jobs.items():
-        if not on_mac(job):
-            continue
-        seen, todo, ok = set(), list(needs(job)), False
-        while todo and not ok:
-            n = todo.pop()
-            if n in seen or n not in jobs:
-                continue
-            seen.add(n)
-            ok = on_linux(jobs[n])
-            todo.extend(needs(jobs[n]))
-        if not ok:
-            print("%s:%s" % (os.path.basename(path), name))
-PY
-)" || fail "check 38 could not read the workflows (python3 failed)" "run python3 -c 'import yaml' and make sure it works"
-  for _j in $_c38; do
-    grandfathered linux-gate "$_j" && continue
-    fail "linux-gate $_j: that job runs on a macOS runner, and nothing it needs runs on Linux first -- it can spend a scarce macOS runner failing on what a Linux job would have caught" \
-         "add needs: on a Linux gate job (runs-on: ubuntu-latest) that runs the host-agnostic checks first: the release notes (release-notes.sh), check-ingredient-pins.sh and the family conventions (see the conventions skill, check 38)"
-  done
+# spec: tests/policy-linux-gate-first-test.sh and tests/check-family-conventions-8-test.sh -- require successful Linux work before a Mac job or its reusable caller.
+_linux_gate=$(mktemp -d "${TMPDIR:-/tmp}/family-linux-gates.XXXXXX") || exit 2
+_linux_status=0
+sh "$SELF/policy/workflow/linux-gates.sh" --root . --repo "$REPO_NAME" --out "$_linux_gate/report" || _linux_status=$?
+if [ "$_linux_status" != 0 ];then
+  if ! sh "$SELF/policy/format.sh" validate "$_linux_gate/report" 2>/dev/null;then
+    fail 'check 38 could not verify the native workflow bindings' 'restore complete workflow source and native runner facts'
+  else
+    awk -F '\t' '$1=="result" && ($3=="fail" || $3=="blocked") {subject=$4;sub(/^.*\//,"",subject);print subject "\t" $5}' "$_linux_gate/report" > "$_linux_gate/findings"
+    while IFS="$(printf '\t')" read -r _j _why; do
+      fail "linux-gate $_j: $_why" \
+           "add needs: on a Linux gate job (runs-on: ubuntu-latest) that runs the host-agnostic checks first: the release notes (release-notes.sh), check-ingredient-pins.sh and the family conventions (see the conventions skill, check 38)"
+    done < "$_linux_gate/findings"
+  fi
 fi
+rm -rf "$_linux_gate"
 
 # spec: SKILL.md "Family conventions" check 39 -- modern-smoke runs only in a run that will publish:
 #       its if: carries, as top-level && terms, every term of the publish job's if: but the status
