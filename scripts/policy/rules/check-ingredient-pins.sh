@@ -39,6 +39,15 @@ while IFS= read -r pin; do
     1)echo "check-ingredient-pins: pin '$pin' is not a tracked regular file" >&2;status=1;continue;;
     *)exit 2;;
   esac
+  # spec: tests/check-ingredient-pins-test.sh -- Swift release tags and upstream pkg paths have one source at each owner key.
+  if [ "$pin" = pins.env:SWIFT_VERSION ]; then
+    cp "$path" "$w/swift-pins" || exit 2
+    rc=0
+    LC_ALL=C awk -f "$SELF/policy/rules/swift-pin-derivation.awk" "$w/swift-pins" > "$w/swift-result" || rc=$?
+    cmp -s "$path" "$w/swift-pins" || { echo 'check-ingredient-pins: Swift pin source changed during inspection' >&2;exit 2; }
+    cat "$w/swift-result"
+    case "$rc" in 0);;1)status=1;;*)exit 2;;esac
+  fi
   # spec: tests/check-ingredient-pins-test.sh -- canonical git clone pins require a paired Renovate capture.
   rc=0; grep -Eq '^[[:blank:]]*(export[[:blank:]]+)?REPO=' "$path" || rc=$?
   case "$rc" in 0);;1)continue;;*)exit 2;;esac
