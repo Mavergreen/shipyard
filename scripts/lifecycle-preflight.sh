@@ -4,12 +4,12 @@
 set -eu
 LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P);P=$SELF/policy
-operation=;root=;observed=;proposal=;out=;upstream_checkout=;pin_review=;booking=;pr_review=
+operation=;root=;observed=;proposal=;out=;upstream_checkout=;pin_review=;booking=;pr_review=;push_purpose=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
  case "$1" in
   --operation)operation=$2;;--root)root=$2;;--observed)observed=$2;;--proposal)proposal=$2;;
-  --out)out=$2;;--upstream-checkout)upstream_checkout=$2;;--shipyard-pin-review)pin_review=$2;;--macos-booking)[ -n "$2" ] || exit 2;booking=$2;;--pr-review)[ -n "$2" ] || exit 2;pr_review=$2;;*)exit 2;;
+  --out)out=$2;;--upstream-checkout)upstream_checkout=$2;;--shipyard-pin-review)pin_review=$2;;--macos-booking)[ -n "$2" ] || exit 2;booking=$2;;--pr-review)[ -n "$2" ] || exit 2;pr_review=$2;;--push-purpose)[ -n "$2" ] || exit 2;push_purpose=$2;;*)exit 2;;
  esac
  shift 2
 done
@@ -117,6 +117,17 @@ if [ -n "$pr_review" ];then
   result pr-explicit blocked "$pr_head" "$pr_reason" 'ask the maintainer for explicit agreement for this PR before creating it'
  else
   result pr-explicit blocked "$ref" 'the PR request lacks a bound rationale and unique configured PR-only source check' 'review the target commit, source applicability and same-repository protection observations'
+ fi
+fi
+# spec: tests/policy-push-purpose-test.sh -- review the stated CI purpose for the exact push and any probe cleanup.
+if [ -n "$push_purpose" ];then
+ if [ "$operation" = push ] && [ "$ancestry" = 0 ] &&
+    sh "$P/workflow/push-purpose.sh" "$root" "$w/source" "$base" "$revision" "$ref" "$repository" "$push_purpose" > "$w/push-purpose";then
+  purpose_tab=$(printf '\t')
+  IFS="$purpose_tab" read -r purpose_path purpose_detail purpose_next < "$w/push-purpose" || fail 'push purpose is unbound'
+  result push-purpose pass "$purpose_path" "$purpose_detail" "$purpose_next"
+ else
+  result push-purpose blocked "$ref" 'the exact push lacks a bound CI purpose, applicable workflow or valid probe cleanup' 'review the intended workflow, commit range and any cleanup for the proposed branch'
  fi
 fi
 # spec: scripts/policy/explain/publish-predicted.md -- bind known direct and upstream-dispatched decisions to the actual main proposal.
