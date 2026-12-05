@@ -1,15 +1,14 @@
 # target-install
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the supported same-run package route. Other workflow routes require separate evidence.
 
-Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
+`scripts/policy/workflow/package-smoke-source.sh` implements the workflow check.
 
 Run `sh scripts/policy/workflow/package-smoke-source.sh --guest JOB WORKFLOW
 PRODUCT tests/SMOKE.sh` to check a direct Mavericks VM recipe. It binds a
 required download to the same-run package, verifies that the version is
 forwarded to the guest, and requires a normal installer invocation before the
-versioned smoke suite. CMake uses this form. The source check and the separate
-target manifest version measurement do not establish a completed guest run.
+versioned smoke suite. CMake uses this form. A completed guest run requires a provider result.
 
 The published Recaulk `20261201.1` dispatch at `1ade7d41` passed its
 `on-mavericks` job before publication. The job downloads the run's package,
@@ -18,6 +17,10 @@ guest installer. It checks the installed manifest version against the build
 output, exercises the runtime suite, and launches the updater. This is
 installation evidence for that release.
 [Public `on-mavericks` job](https://github.com/Mavergreen/recaulk/actions/runs/46573190322/job/142392189501)
+
+The CMake 4.5.1-mavericks.3 release at `85818b20` used this route. Its public
+VM job completed the versioned package installation and on-target suite
+before the publisher ran. [CMake Mavericks VM job](https://github.com/Mavergreen/cmake/actions/runs/46509768845/job/142184650220)
 
 ## Source context
 
