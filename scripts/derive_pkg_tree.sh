@@ -8,9 +8,9 @@
 #          its directory relative to the tree. Each SHORT must be one of the --requires, the product's
 #          declared requires as stage_product.sh takes them (read by scripts/lib/requires.sh), since the
 #          pkg installs SHORT's product instead of carrying it. Each --pkg-only copies SRC to DEST,
-#          relative to OUT_TREE, where the tree has nothing (an uninstall hook naming the install
-#          location has no place in a relocatable archive). A directory the removals leave empty goes
-#          too. Nothing else changes. OUT_TREE must not exist; a failed run leaves none.
+#          relative to OUT_TREE, where the original tree has nothing and outside bundle paths (an
+#          uninstall hook naming the install location has no place in a relocatable archive).
+#          A directory the removals leave empty goes too. OUT_TREE must not exist; a failed run leaves none.
 #          Exit 1 when a bundled SHORT is not a declared requires, a bundled PATH is not in
 #          STANDALONE_TREE, a parent is a symlink or a non-directory, or a DEST already is; 2 on a usage
 #          error, a bad --requires, a bad list line (not two fields, not a short name, an absolute path,
@@ -66,6 +66,19 @@ while read -r short path || [ -n "$short" ]; do
   { [ -e "$SA/$path" ] || [ -L "$SA/$path" ]; } || die "$short: $path is not in $SA" 1
   n=$((n + 1))
 done < "$LIST"
+
+# spec: tests/derive-pkg-tree-test.sh -- a package-only addition cannot restore a path that derivation must drop.
+i=1
+while [ "$i" -le "$nadd" ]; do
+  eval "dest=\$add_dest_$i"
+  shipyard_standalone_real_parents "$SA" "$dest" || die "--pkg-only destination $dest has a symlink or non-directory parent" 1
+  { [ ! -e "$SA/$dest" ] && [ ! -L "$SA/$dest" ]; } || die "--pkg-only destination $dest is already in $SA" 1
+  while read -r short path || [ -n "$short" ]; do
+    [ -n "$short" ] || continue
+    case "$dest" in "$path"/*) die "--pkg-only destination $dest is inside bundled path $path" 1;; esac
+  done < "$LIST"
+  i=$((i + 1))
+done
 
 mkdir -p "$(dirname "$OUT")" || die "cannot create the output parent for $OUT" 1
 work=$(mktemp -d "$OUT.derive.XXXXXX") || die "cannot reserve a derivation directory for $OUT" 1
