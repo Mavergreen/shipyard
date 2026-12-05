@@ -1,6 +1,13 @@
 # runner-memory
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented as a read-only observation before a repeat Linux build.
+`cargo-env.sh --runner-memory` takes the observed job outcome. A clear job or
+another host is outside the recipe. An unknown Linux outcome blocks the
+observation. For an OOM retry, the caller prepares the runner, then passes its
+dedicated swap path and actual build root. The operation verifies active swap
+capacity from `/proc/swaps` and a writable build directory under `/mnt`. Selecting
+unused runner software to remove and establishing that the job ran out of
+memory remain with the caller.
 
 Existing or intended home: `scripts/cargo-env.sh`. Tier: operation.
 
