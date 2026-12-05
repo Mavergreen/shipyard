@@ -19,6 +19,10 @@ malformed arrays, reports entries that are not strings, and continues to the
 later valid entries. The helper preserves exact string paths and completes
 later product, state, and receipt operations after an earlier list error. The
 fixture replaces the receipt command with a volume-scoped local stub.
+An unavailable or invalid package identifier fails receipt cleanup when the
+receipt tool is present. A malformed group fails reselection without reading
+or changing that selection. Other removals and valid receipt operations still
+run. The alternate-volume fixture also refuses any host service invocation.
 
 The Mavericks launchctl can log a per-job removal error while returning
 success from the enclosing command. [Apple's launchctl source for Mavericks](https://raw.githubusercontent.com/apple-oss-distributions/launchd/launchd-842.92.1/support/launchctl.c)
