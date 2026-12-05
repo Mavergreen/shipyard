@@ -169,6 +169,20 @@ awk -F '\t' -v commit="$head_oid" -v config="$conf_hash" -v icon="$icon_hash" '
        value["accepted-source"]=="verified" && value["accepted-archive"]=="verified" && value["status"]=="0")}
 ' "$report" || { echo 'FAIL icon report lost native source, package or capture proof'; cat "$report"; exit 1; }
 cmp -s "$W/report/icon.png" "$W/good.png" || { echo 'FAIL report does not carry the downloaded icon'; exit 1; }
+# spec: scripts/policy/preset-icon-receipt.sh -- independently bind the selected commit and retained artifact before using the receipt.
+receipt_check="$here/../scripts/policy/preset-icon-receipt.sh"
+verify_icon_receipt() {
+  expected=$1;shift
+  rc=0;sh "$receipt_check" "$W/report-root" "$@" > "$W/verified" 2> "$W/verify-error" || rc=$?
+  [ "$rc" = "$expected" ] || { cat "$W/verified" "$W/verify-error";echo "FAIL wanted icon verification $expected got $rc";exit 1; }
+}
+verify_icon_receipt 0 "$head_oid" demo.conf "$W/report"
+grep -q 'result[[:space:]]preset-icon-evidence[[:space:]]pass' "$W/verified"
+mkdir "$W/changed-upload"
+cp "$report" "$W/changed-upload/evidence.tsv"
+cp "$W/other.png" "$W/changed-upload/icon.png"
+verify_icon_receipt 2 "$head_oid" demo.conf "$W/changed-upload"
+verify_icon_receipt 2 "$head_oid" nonexistent.conf "$W/report"
 cp "$report" "$W/original-report"
 rc=0; report_run report >/dev/null || rc=$?
 [ "$rc" = 2 ] && cmp -s "$report" "$W/original-report" || { echo 'FAIL icon report can be overwritten'; exit 1; }
@@ -188,6 +202,12 @@ save_report_conf
 out=$(report_run unavailable-report) || { echo "FAIL capture outage changed the check verdict: $out"; exit 1; }
 awk -F '\t' '$1=="identity" && $2=="accepted-archive" && $3=="unavailable"{seen=1} END{exit !seen}' "$W/unavailable-report/evidence.tsv" ||
   { echo 'FAIL capture outage did not remain unverified'; exit 1; }
+verify_icon_receipt 2 HEAD demo.conf "$W/unavailable-report"
+grep -q 'result[[:space:]]preset-icon-evidence[[:space:]]blocked' "$W/verified"
+verify_icon_receipt 2 HEAD demo.conf "$W/stale-report"
+stale_oid=$(git -C "$W/report-root" rev-parse HEAD^)
+verify_icon_receipt 1 "$stale_oid" demo.conf "$W/stale-report"
+grep -q 'result[[:space:]]preset-icon-evidence[[:space:]]fail' "$W/verified"
 
 # spec: scripts/policy/preset-tracked-icons.py -- filename spelling and dirty files cannot hide bytes in the selected tracked source.
 mkdir "$W/tracked-preset"
@@ -302,4 +322,4 @@ printf "APT_KEY_URL=file://%s/key\nAPT_REPO='deb [arch=amd64 signed-by=/x.gpg] f
 out=$(run) || { echo "FAIL a source recorded without ICON_GLOB: $out"; exit 1; }
 says "a source is checked even without ICON_GLOB" "ICON_URL_SOURCE ok"
 
-echo "ok check-preset-icons"
+echo "PASS: check-preset-icons"
