@@ -39,6 +39,26 @@ check 0 'push and weekly shared caller'
 cp "$r/widget.conf" "$w/installed.conf"
 printf 'APP_VERSION=1.0\n' >> "$w/installed.conf"
 check 0 'packaged config with generated app version' "$w/installed.conf"
+printf "ICON_URL_SOURCE='none fabricated by the package'\n" >> "$w/installed.conf"
+check 1 'a packaged config must not invent an accepted icon source' "$w/installed.conf"
+cat >> "$r/widget.conf" <<'CONF'
+ICON_URL_FINGERPRINT='sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd dhash:0000000000000000 32x32 colour:ffffffffffff'
+ICON_URL_SOURCE='widget 1.2 /usr/share/icons/vendor.png distance:0'
+ICON_URL_ARCHIVE='https://web.archive.org/web/20261201012121id_/https://vendor.invalid/icon.png'
+CONF
+commit
+cp "$r/widget.conf" "$w/installed.conf"
+printf 'APP_VERSION=1.0\n' >> "$w/installed.conf"
+check 0 'packaged config preserves all accepted evidence' "$w/installed.conf"
+for field in ICON_URL_FINGERPRINT ICON_URL_SOURCE ICON_URL_ARCHIVE;do
+  sed "/^$field=/d" "$r/widget.conf" > "$w/installed.conf"
+  check 1 "packaged config omits $field" "$w/installed.conf"
+  sed "s/^$field=.*/$field=changed/" "$r/widget.conf" > "$w/installed.conf"
+  check 1 "packaged config changes $field" "$w/installed.conf"
+done
+cp "$r/widget.conf" "$w/installed.conf"
+printf "  export ICON_URL_SOURCE='none overriding accepted evidence'\n" >> "$w/installed.conf"
+check 1 'a second packaged declaration must not override the accepted original' "$w/installed.conf"
 sed 's|/icon.png|/replacement.png|' "$r/widget.conf" > "$w/installed.conf"
 check 1 'packaged config selects another icon source' "$w/installed.conf"
 printf '\n# local change\n' >> "$r/widget.conf"
