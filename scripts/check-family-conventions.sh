@@ -790,50 +790,10 @@ rm -rf "$_fetch_work"
 #       repo's release.yml has a job whose steps use Mavergreen/mavericks-vm, and its publish job
 #       needs that job directly; a job calling a LOCAL reusable workflow that does is that job. Only
 #       an unscoped on-target deviation stands in for the job; a scoped one declares a gap in the
-#       job's coverage. A workflow that does not parse is check 8's, and no PyYAML has already failed
-#       check 8.
-if [ -n "$publishes_pkg" ] && ! printf '%s\n' "$DEVS" | grep -q '^on-target \* ' \
-   && python3 -c 'import yaml' >/dev/null 2>&1; then
-  _c29="$(python3 - "$REL" <<'PY'
-import sys, yaml
-try:
-    wf = yaml.safe_load(open(sys.argv[1])) or {}
-except Exception:
-    sys.exit(0)
-jobs = wf.get("jobs") if isinstance(wf, dict) else None
-jobs = {str(k): v for k, v in jobs.items() if isinstance(v, dict)} if isinstance(jobs, dict) else {}
-def runs_vm(job):
-    return any(isinstance(st, dict) and isinstance(st.get("uses"), str)
-               and st["uses"].lower().startswith("mavergreen/mavericks-vm@")
-               for st in (job.get("steps") or []))
-def on_vm(job):
-    if runs_vm(job):
-        return True
-    u = job.get("uses")
-    if not isinstance(u, str) or not u.startswith("./.github/workflows/"):
-        return False
-    try:
-        called = yaml.safe_load(open(u[2:])) or {}
-    except Exception:
-        return False
-    cj = called.get("jobs") if isinstance(called, dict) else None
-    return isinstance(cj, dict) and any(isinstance(b, dict) and runs_vm(b) for b in cj.values())
-vm = [j for j, b in jobs.items() if on_vm(b)]
-pubs = [j for j, b in jobs.items() if isinstance(b.get("uses"), str) and "publish-release.yml" in b["uses"]]
-if not pubs and "publish" in jobs:
-    pubs = ["publish"]
-if not vm:
-    print("novm")
-elif not pubs:
-    print("nopub %s" % ",".join(vm))
-else:
-    for p in pubs:
-        needs = jobs[p].get("needs") or []
-        needs = [needs] if isinstance(needs, str) else [str(n) for n in needs]
-        if not any(v in needs for v in vm):
-            print("unneeded %s %s" % (p, ",".join(vm)))
-PY
-)" || fail "check 29 could not read $REL's jobs (python3 failed)" "run python3 -c 'import yaml' and make sure it works"
+#       job's coverage.
+if [ -n "$publishes_pkg" ] && ! printf '%s\n' "$DEVS" | grep -q '^on-target \* ';then
+  _c29="$(sh "$SELF/policy/workflow/legacy-target-dependencies.sh" "$REL")" ||
+    fail "check 29 could not verify $REL's release-local 10.9 acceptance jobs" "restore supported workflow YAML and the complete Shipyard scripts/policy tree"
   _decl="or, where no 10.9 acceptance job exists yet, declare '- on-target: <why, and its exit>' under INGREDIENTS.md's ## Conformance deviations (see the conventions skill, 'Acceptance on real 10.9')"
   while read -r _k _a _b; do
     case "$_k" in
