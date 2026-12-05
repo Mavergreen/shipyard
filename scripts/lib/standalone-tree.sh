@@ -48,6 +48,29 @@ shipyard_standalone_entry_pkg_path() {
   esac
 }
 
+# spec: tests/derive-pkg-tree-test.sh -- paths name archive members and real parent directories.
+shipyard_standalone_relative_path() {
+  case "/$1/" in *//*|*/./*|*/../*) return 1;; esac
+}
+
+shipyard_standalone_real_directory() {
+  [ ! -L "$1" ] && { [ ! -e "$1" ] || [ -d "$1" ]; }
+}
+
+shipyard_standalone_real_parents() (
+  parent=$1
+  remaining=$2
+  while :; do
+    case "$remaining" in
+      */*)
+        parent="$parent/${remaining%%/*}"
+        shipyard_standalone_real_directory "$parent" || exit 1
+        remaining=${remaining#*/};;
+      *) exit 0;;
+    esac
+  done
+)
+
 # spec: tests/stage-standalone-test.sh -- resolve a product link inside a supplied tree, with standard system targets allowed.
 shipyard_standalone_resolve_link() (
   link_root=$1
