@@ -149,7 +149,8 @@ function build_proof_graph( f,instance,wf,i,j,k,node,guard,target,step,key,path)
   }
  }
  for(node in proof_node)proof_visit(node)
- if(!operation_count || ((scope=="workflow-contracts" || scope=="publish-rebuilds") && !role_count["publish"]))fail("required reviewed recursive operation roles are unavailable")
+ if(scope=="required-skip-policy" && !role_count["build"])fail("required skip analysis needs reviewed build operations")
+ if(!operation_count || ((scope=="workflow-contracts" || scope=="publish-rebuilds" || scope=="required-skip-policy") && !role_count["publish"]))fail("required reviewed recursive operation roles are unavailable")
 }
 function load_step_model(wf,full_job,local_job, p,i) {
  for(p in kinds)delete kinds[p];for(p in types_model)delete types_model[p];for(p in value_model)delete value_model[p];for(p in source_line)delete source_line[p]
@@ -231,6 +232,7 @@ function run_frame(wf,instance,invoked,input_object,depth, base_context,context,
    root=context
    if(selected && args) {
     if(aggregate=="all-skipped") {
+     if(scope=="required-skip-policy")fail("skip outcomes of an all-skipped reusable workflow need an engine-result adapter")
      if(declared!~/^(success|skipped)$/)fail("caller result contradicts skipped callee jobs")
      print "assumption\t" enc(case_name) "\t" enc(instance) "\t" j "\t" declared "\tall-skipped-engine-result"
     }else if(declared!=aggregate)fail("caller result contradicts simulated callee jobs")
@@ -320,9 +322,9 @@ END {
  }
  for(wf in workflow)for(i=0;i<job_count[wf];i++) {j=jobs[wf,i];if(call[wf,j]!="") {bind_input_args(wf,call[wf,j],j,make("map",""),"declaration",1);validate_secret_bindings(wf,call[wf,j],j,"declaration")}}
  if(violations)exit 1
- if(scope=="required-gates" || scope=="workflow-contracts")verify_gate_coverage(scope=="required-gates")
+ if(scope=="required-gates" || scope=="workflow-contracts" || scope=="required-skip-policy")verify_gate_coverage(scope!="workflow-contracts")
  instances(entry,"root",0)
- if(scope=="workflow-contracts" || scope=="tree-clean-paired" || scope=="publish-rebuilds")build_proof_graph()
+ if(scope=="workflow-contracts" || scope=="tree-clean-paired" || scope=="publish-rebuilds" || scope=="required-skip-policy")build_proof_graph()
  for(i=0;i<frame_count;i++)print "frame\t" enc(frame_order[i]) "\t" frame_workflow[frame_order[i]]
  cases=required_member(contexts_root,"cases","list");if(!sizes[cases])fail("empty scenario set")
  for(case_index=0;case_index<sizes[cases];case_index++) {
@@ -334,7 +336,7 @@ END {
   for(i=0;i<sizes[outcomes];i++) {key=order[outcomes,i];if(!node_known[key] || types[members[outcomes,key]]!="string" || values[members[outcomes,key]]!~/^(success|failure|cancelled|skipped)$/)fail("unknown/invalid instance result fact")}
   isolation_fail=0;case_fail=0
   if(scope!="job-conditions") {step_outcomes=required_member(scenario,"step_outcomes","map");step_outputs=required_member(scenario,"step_outputs","map");validate_step_facts()}
-  if(scope=="signing-key-isolation" || scope=="workflow-contracts") {github=required_member(case_context,"github","map");case_event=values[required_member(github,"event_name","string")];if(scope=="workflow-contracts")case_ref=values[required_member(github,"ref","string")]}
+  if(scope=="signing-key-isolation" || scope=="workflow-contracts" || scope=="required-skip-policy") {github=required_member(case_context,"github","map");case_event=values[required_member(github,"event_name","string")];if(scope=="workflow-contracts")case_ref=values[required_member(github,"ref","string")]}
   run_frame(entry,"root",1,0,0)
   if(scope=="workflow-contracts") {
    root=clone_object(case_context);github_context=required_member(root,"github","map");load_step_model(entry,"root","-")
@@ -343,6 +345,7 @@ END {
   }
   if(scope=="tree-clean-paired")tree_clean_paired()
   if(scope=="publish-rebuilds")publish_rebuilds_case()
+  if(scope=="required-skip-policy")required_skip_case()
   if(scope=="signing-key-isolation") {
    status=(case_event!~/^pull_request(_target)?$/?"not-applicable":isolation_fail?"fail":"pass")
    print "verdict\tsigning-key-pr-isolation\t" enc(case_name) "\t-\t" status "\teligible expression fields and caller bindings must not request the signing key on PRs"
@@ -351,5 +354,6 @@ END {
  }
  if(scope=="tree-clean-paired")tree_clean_coverage()
  if(scope=="publish-rebuilds")publish_rebuilds_coverage()
+ if(scope=="required-skip-policy" && !policy_fail)required_skip_coverage()
  exit (violations || policy_fail)?1:0
 }

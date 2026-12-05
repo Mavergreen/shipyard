@@ -39,7 +39,7 @@ awk -F '\t' '
    else if($2=="source-sha256") {if(length($3)!=64 || $3!~/^[a-f0-9]+$/)fail("invalid source digest");sha=$3}
    else fail("unknown identity")
   } else if($1=="operation") {
-   if(NF!=5 || $2!~/^[A-Za-z_][A-Za-z_0-9-]*$/ || $3!~/^(0|[1-9][0-9]*)$/ || $4!~/^(source|version|build|portable-proof|artifact-proof|native-proof|modern-smoke|sign|key-scan|publish|reuse|auxiliary)$/ || $5!="reviewed-product" || covered[$2,$3]++)fail("invalid operation or unsupported producer contract")
+   if(NF!=5 || $2!~/^[A-Za-z_][A-Za-z_0-9-]*$/ || $3!~/^(0|[1-9][0-9]*)$/ || $4!~/^(source|version|build|portable-proof|artifact-proof|native-proof|modern-smoke|sign|key-scan|collect|publish|reuse|auxiliary)$/ || $5!="reviewed-product" || covered[$2,$3]++)fail("invalid operation or unsupported producer contract")
    print $0;operations++
   } else fail("unknown record")
  }
