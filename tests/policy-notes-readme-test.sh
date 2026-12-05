@@ -70,4 +70,6 @@ mkdir -p "$repo/release-notes"
 ln -s ../README.md "$repo/$path"
 commit link
 run linked-readme release 2 blocked
+sh "$scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="notes-readme-next-release" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry"
 printf 'PASS: policy-notes-readme\n'
