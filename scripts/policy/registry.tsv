@@ -377,7 +377,7 @@ uninstall-hook	operation	installed-pre-uninstall-hook	rules/installed-helper.sh	
 uninstall-restore-first	operation	installed-restore-before-removal	rules/installed-helper.sh	typed	none	uninstall-restore-first.md	implemented	mavergreen-uninstall	installed-helper	target-volume-replacement-backup-and-product-state	tests/policy-installed-helper-output-test.sh
 unlinked-scoped	operation	ingredient-notes	rules/ingredient-notes.sh	typed	scoped	unlinked-scoped.md	implemented	render-ingredient-notes	ingredient-notes	scoped-deviation-reason	tests/deviations-test.sh
 unset-root-refusal	operation	cmake-preset-configure	cmake-preset-root.cmake	typed	none	unset-root-refusal.md	implemented	validate-build-root	cmake-configure	preset-derived-build-root	tests/mavericks-presets-test.sh
-updater	artifact	declared	-	typed	scoped	updater.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
+updater	artifact	packaged-sparkle-updater	rules/artifact.sh	typed	scoped	updater.md	implemented	check	artifact	registry-bundle-path-identity-and-unique-launchagent-in-the-real-package	tests/policy-artifact-feed-test.sh
 updater-clang22	operation	shared-updater-builder	rules/build-updater.sh	typed	none	updater-clang22.md	implemented	build-updater	updater-build	verified-host-toolchain-and-declared-slices	tests/build-updater-test.sh
 updater-deadlock-observable	operation	declared	-	typed	scoped	updater-deadlock-observable.md	planned	check	operation	legacy-home=scripts/build_updater.sh	pending
 updater-flags	operation	configured-updater-compiler	updater.cmake	typed	none	updater-flags.md	implemented	configure-updater-compiler	cmake-updater-build	clang22-and-matching-target-or-appleclang-transition	tests/updater-compiler-policy-test.sh
