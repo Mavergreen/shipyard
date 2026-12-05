@@ -1,8 +1,21 @@
 # existing-tag-refused
 
-State: planned migration; this entry does not claim portable enforcement.
+Runner: `scripts/policy/workflow/publisher-retry.sh`. Tier: workflow.
 
-Existing or intended home: `.github/workflows/publish-release.yml`. Tier: workflow.
+The shared publishing job queues by version within the caller repository. A waiting job
+checks the caller's exact tag after the preceding same-tag job exits. A refused guard
+blocks all release attempts and their draft cleanup. The native model checks the queue
+and the complete step outcomes. The real Git fixture checks free, lightweight and
+annotated tags, including a tag on the caller's own checkout, and a repository it
+cannot read. A refused tag requires a new dispatch to derive and build the next version.
+
+GitHub Actions scopes the queue to jobs using the group. It permits up to 100
+pending jobs. Direct tag writes and publishers using a different group fall outside
+that queue.
+
+```sh
+sh scripts/policy/workflow/publisher-retry.sh --contract existing-tag-refused --workflow .github/workflows/publish-release.yml --out /tmp/publisher-tag.tsv
+```
 
 ## Source context
 

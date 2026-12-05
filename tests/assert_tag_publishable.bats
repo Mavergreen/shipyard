@@ -32,6 +32,14 @@ guard() { sh "$ROOT/scripts/assert_tag_publishable.sh" "$@"; }
   [ "$status" -eq 1 ]
 }
 
+@test "the same checkout's own tag also refuses" {
+  (cd "$URL" && git tag 1.0.0-mavericks.2 HEAD) || return 1
+  cd "$URL"
+  run --separate-stderr guard 1.0.0-mavericks.2 "$URL"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"already exists"* ]] || false
+}
+
 @test "three arguments is a usage error" {
   run --separate-stderr guard 1.0.0-mavericks.2 "$URL" extra
   [ "$status" -eq 2 ]

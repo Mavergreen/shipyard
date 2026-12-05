@@ -116,7 +116,7 @@ publisher_authority() {
  [ "$canonical_root" = 1 ] && [ "$path" = .github/workflows/publish-release.yml ] || return 1
  case "${publisher_proof-}" in pass)return 0;;fail)return 1;;esac
  publisher_proof=fail
- for contract in version-rechecked release-assets-complete release-token-scoped-tag;do
+ for contract in version-rechecked existing-tag-refused release-assets-complete release-token-scoped-tag;do
   sh "$SELF/workflow/publisher-retry.sh" --contract "$contract" --workflow "$w/staged/$path" --out "$w/$contract.report" || return 1
   awk -F '\t' -v id="$contract" '$1=="result" && $2==id && $3=="pass" {pass=1} END{exit !pass}' "$w/$contract.report" || return 1
  done
