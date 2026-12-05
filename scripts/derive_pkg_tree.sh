@@ -52,16 +52,12 @@ SA="${1%/}" LIST="$2" OUT="${3%/}"
 [ -f "$LIST" ] || die "no bundled list at $LIST" 2
 { [ -e "$OUT" ] || [ -L "$OUT" ]; } && die "$OUT already exists" 2
 
-while read -r short path extra || [ -n "$short" ]; do
-  [ -n "$short" ] || continue
-  { [ -n "${path-}" ] && [ -z "${extra-}" ]; } || die "$LIST: '$short${path:+ $path}${extra:+ $extra}' is not 'SHORT PATH'" 2
-  case "$short" in -*|*[!a-z0-9-]*) die "$LIST: '$short' is not a short name" 2 ;; esac
-  shipyard_standalone_relative_path "$path" || die "$LIST: $short: '$path' is not a path inside the tree" 2
-done < "$LIST"
+status=0
+bundle_error=$(shipyard_standalone_declared_bundles "$LIST" "$reqs" 2>&1) || status=$?
+[ "$status" -eq 0 ] || die "$bundle_error" "$status"
 n=0
 while read -r short path || [ -n "$short" ]; do
   [ -n "$short" ] || continue
-  case "$reqs" in *" $short "*) ;; *) die "$short: bundled by $LIST, but not among the product's requires (${reqs# })" 1 ;; esac
   shipyard_standalone_real_parents "$SA" "$path" || die "$short: a parent of $path is a symlink or not a directory" 1
   { [ -e "$SA/$path" ] || [ -L "$SA/$path" ]; } || die "$short: $path is not in $SA" 1
   n=$((n + 1))

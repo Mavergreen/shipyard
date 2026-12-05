@@ -53,6 +53,27 @@ shipyard_standalone_relative_path() {
   case "/$1/" in *//*|*/./*|*/../*) return 1;; esac
 }
 
+# spec: tests/derive-pkg-tree-test.sh -- staging and package measurement agree on bundle-list syntax and declared requirements.
+shipyard_standalone_declared_bundles() (
+  list=$1
+  requirements=$2
+  invalid() { printf '%s\n' "$1" >&2; exit "$2"; }
+  while read -r short path extra || [ -n "$short" ]; do
+    [ -n "$short" ] || continue
+    [ -n "$path" ] && [ -z "$extra" ] ||
+      invalid "$list: '$short${path:+ $path}${extra:+ $extra}' is not 'SHORT PATH'" 2
+    case "$short" in -*|*[!a-z0-9-]*) invalid "$list: '$short' is not a short name" 2 ;; esac
+    shipyard_standalone_relative_path "$path" || invalid "$list: $short: '$path' is not a path inside the tree" 2
+  done < "$list"
+  while read -r short path || [ -n "$short" ]; do
+    [ -n "$short" ] || continue
+    case "$requirements" in
+      *" $short "*) ;;
+      *) invalid "$short: bundled by $list, but not among the product's requires (${requirements# })" 1 ;;
+    esac
+  done < "$list"
+)
+
 shipyard_standalone_real_directory() {
   [ ! -L "$1" ] && { [ ! -e "$1" ] || [ -d "$1" ]; }
 }

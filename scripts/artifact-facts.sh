@@ -230,11 +230,18 @@ archive_primary_facts() {
   sh "$SELF/policy/git-read.sh" "$root" rev-parse --verify 'HEAD^{commit}' >/dev/null 2>&1 || return 0
   _ap_status=0
   STEVEDORE="$STEVEDORE" sh "$SELF/policy/archive-primary-measure.sh" "$root" "$_ap_archive" --volume "$_ap_volume" \
-    > "$sa_tmp/archive-primary.log" 2>&1 || _ap_status=$?
+    > "$sa_tmp/archive-primary.out" 2> "$sa_tmp/archive-primary.err" || _ap_status=$?
+  _ap_bundle=$(awk '$1=="bundled-requires" && $2~/^(pass|fail)$/ && NF==2 {if (++n==1) print $2} END {exit n>1}' \
+    "$sa_tmp/archive-primary.out") || return 1
   case "$_ap_status" in
     0) printf 'standalone-derivation %s pass %s -\n' "${_ap_archive##*/}" "$_ap_pkg";;
-    1) printf 'standalone-derivation %s fail %s %s\n' "${_ap_archive##*/}" "$_ap_pkg" "$(tail -1 "$sa_tmp/archive-primary.log" | enc)";;
-    *) _pf_why="cannot measure the archive derivation of $_ap_pkg: $(tail -1 "$sa_tmp/archive-primary.log")";return 1;;
+    1) printf 'standalone-derivation %s fail %s %s\n' "${_ap_archive##*/}" "$_ap_pkg" "$(tail -1 "$sa_tmp/archive-primary.err" | enc)";;
+    *) _pf_why="cannot measure the archive derivation of $_ap_pkg: $(tail -1 "$sa_tmp/archive-primary.err")";return 1;;
+  esac
+  case "$_ap_bundle" in
+    pass) printf 'bundled-requires %s pass %s -\n' "${_ap_archive##*/}" "$_ap_pkg";;
+    fail) printf 'bundled-requires %s fail %s %s\n' "${_ap_archive##*/}" "$_ap_pkg" "$(tail -1 "$sa_tmp/archive-primary.err" | enc)";;
+    '') [ "$_ap_status" -ne 0 ] || return 1;;
   esac
 }
 # spec: tests/policy-artifact-adaptive-updater-test.sh -- the selected app executable serves both declared distribution hosts.

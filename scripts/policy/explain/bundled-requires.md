@@ -1,8 +1,18 @@
 # bundled-requires
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for paired archive-first standalone and package artifacts.
 
-Existing or intended home: `scripts/stage_pkg_from_archive.sh`. Tier: artifact.
+The distribution gate uses the committed `packaging/<short>.standalone-bundled`
+list, the matching archive, and the package's installed volume and manifest.
+Staging and measurement share the same bundle declaration reader. Every listed
+product must appear in the package's requirements. The package must drop the
+listed tree and any empty parents left by the removal. A canonical relative
+link to the corresponding installed sibling product can replace the removed
+tree.
+
+Use `shipyard-check --dist` to measure the release distribution. The
+`bundled-requires` result describes the paired artifacts. For the independent
+build-time Recaulk check, see `single-resolved-product`.
 
 ## Source context
 
