@@ -1,0 +1,7 @@
+# inventory-implementation-adjudication/v1
+reviewer	Codex native executor
+contract	notes-three-boundaries
+scope	The existing three independent release-notes clauses also bind the composed check. Original source bytes and prior contract mappings are preserved.
+validation	tests/policy-inventory-review-test.sh; tests/policy-notes-boundaries-test.sh
+unit	release-notes:48	34f88db768f4db848f7f7ba22f523f40fec12ebadf826652e1e22749d04bcff0	1adddf3884b1c62fa2f2a7f1cac2cb23af1cb0b6e343ebdc38107dd158e6f91d	b366e71bfb6fd3a4252f2f4db54c98b1ce4645b2a08b7e568f43cf294be52195
+unit	consolidation-backlog:12	01c8374f9f0849b3f481bf950c93e307ecf104571d9559161680cb30fbd6ea07	8cb5e05205f90e43bfd834af9dbd3ce0ce619409b9ac827e105c86efff367bd0	ac70b899032ea0cf0b72aa745011ab388bf3e6703be075640f396bd25c906bbe
