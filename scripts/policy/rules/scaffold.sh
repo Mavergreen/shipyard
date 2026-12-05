@@ -42,7 +42,7 @@ elif [ "$status" = 0 ] && awk -F '\t' '
  {if(NF!=3 || $1!="identity" || seen[$2]++)bad=1;identity[$2]=$3}
  END {
   exit bad || NR!=8 || identity["operation"]!="check" ||
-   identity["kind"]!~/^(outside-upstream|own-upstream|no-pkg)$/ ||
+   identity["kind"]!~/^(outside-upstream|own-upstream|no-pkg|shared-port)$/ ||
    identity["short"]!~/^[a-z0-9][a-z0-9-]*$/ || identity["scope"]!="initialization" ||
    identity["execution-authority"]!="none" || identity["adoption-readiness"]!="incomplete"
  }

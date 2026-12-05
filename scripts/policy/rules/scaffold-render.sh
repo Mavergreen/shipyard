@@ -51,18 +51,6 @@ if [ -n "$line_basis" ];then
  stem=${registry_repo%"-$line"}
  identifier=dev.mavergreen.$stem.$short
  if [ -n "$check" ];then
-  if [ -e "$check/.git" ] || [ -L "$check/.git" ];then
-   origin_status=0
-   sh "$SELF/policy/git-read.sh" "$check" github-repository > "$w/origin" || origin_status=$?
-   case "$origin_status" in
-    0)
-     if ! LC_ALL=C awk -v expected="$repository" 'NR==1 && tolower($0)==tolower(expected) {matches=1} END{exit !(NR==1 && matches)}' "$w/origin";then
-      echo "scaffold: GitHub origin does not match line repo $repository" >&2;exit 1
-     fi;;
-    1);;
-    *)exit 2;;
-   esac
-  fi
   if [ -n "$snapshot" ];then
    sh "$SELF/policy/freeze-input.sh" "$check" "$snapshot" UPSTREAM_VERSION "$w/upstream" --allow-candidate || exit 2
   else
@@ -76,6 +64,22 @@ if [ -n "$line_basis" ];then
    echo "scaffold: upstream line has changed from $repository; a new line needs its own repo" >&2;exit 1
   fi
  fi
+fi
+repository_kind="line repo"
+if [ "$kind" = shared-port ];then repository=Mavergreen/$short;repository_kind="shared port repo";fi
+if [ -n "$check" ] && [ -n "$repository" ];then
+  if [ -e "$check/.git" ] || [ -L "$check/.git" ];then
+   origin_status=0
+   sh "$SELF/policy/git-read.sh" "$check" github-repository > "$w/origin" || origin_status=$?
+   case "$origin_status" in
+    0)
+     if ! LC_ALL=C awk -v expected="$repository" 'NR==1 && tolower($0)==tolower(expected) {matches=1} END{exit !(NR==1 && matches)}' "$w/origin";then
+      echo "scaffold: GitHub origin does not match $repository_kind $repository" >&2;exit 1
+     fi;;
+    1);;
+    *)exit 2;;
+   esac
+  fi
 fi
 # spec: tests/shipyard-scaffold-test.sh -- the shared native validator owns reserved names; an empty retirement list forbids new cross products.
 printf '%s %s %s\n' "$short" "$identifier" "$registry_repo" > "$w/names"
@@ -98,6 +102,7 @@ printf '/VERSION\n.superpowers/\n.idea/\n/_build/\n' > "$w/tree/.gitignore"
 printf 'platform\nspec\n' > "$w/tree/comment-reasons"
 owned_files='.shipyard-scaffold.tsv .gitignore comment-reasons .github/renovate.json build/msc.sh build/release-plan.sh'
 build_host=$(value build-host)
+port_version=$(value shared-port-version)
 if [ -n "$build_host" ];then
  case "$build_host" in linux) build_runner=ubuntu-latest;;modern-macos) build_runner=macos-latest;;*) exit 2;;esac
  [ -f "$SELF/templates/scaffold-build.yml.in" ] && [ ! -L "$SELF/templates/scaffold-build.yml.in" ] || exit 2
@@ -105,6 +110,36 @@ if [ -n "$build_host" ];then
  sed "s/@build-runner@/$build_runner/" "$SELF/templates/scaffold-build.yml.in" > "$w/tree/.github/workflows/ci.yml" || exit 2
  owned_files="$owned_files .github/workflows/ci.yml"
 fi
+if [ "$kind" = shared-port ];then
+ for template in scaffold-port-release.yml.in scaffold-port-archive.sh.in;do
+  [ -f "$SELF/templates/$template" ] && [ ! -L "$SELF/templates/$template" ] || exit 2
+ done
+ mkdir "$w/tree/.github/workflows"
+ sed -e "s/@port@/$short/g" -e "s/@display@/$product/g" "$SELF/templates/scaffold-port-release.yml.in" > "$w/tree/.github/workflows/release.yml" || exit 2
+ sed "s/@port@/$short/g" "$SELF/templates/scaffold-port-archive.sh.in" > "$w/tree/build/source-archive.sh" || exit 2
+ chmod 755 "$w/tree/build/source-archive.sh"
+ owned_files="$owned_files .github/workflows/release.yml build/source-archive.sh"
+ cat > "$w/tree/PORT.md" <<'PORT'
+# Shared port changes
+
+## What changes
+
+TODO: Describe the changes carried in the port.
+
+## Why
+
+TODO: Explain why those changes are shared by multiple upstream lines.
+
+## What has to stay true
+
+TODO: Record the invariant that each line relies on.
+
+## When to reconsider
+
+TODO: Explain what would allow the shared changes to be removed.
+PORT
+fi
+
 if [ -n "$line_basis" ];then
  renovate_dependency=$(value renovate-dependency)
  renovate_dependency=${renovate_dependency:-$group}-$line
@@ -118,6 +153,12 @@ if [ -n "$line_basis" ];then
   printf '    "depNameTemplate":"%s","packageNameTemplate":"%s",\n' "$renovate_dependency" "$renovate_package"
   if [ -n "$renovate_prefix" ];then printf '    "extractVersionTemplate":"^%s(?<version>.+)$",\n' "$renovate_prefix";fi
   printf '    "datasourceTemplate":"%s"\n' "$renovate_datasource"
+  if [ -n "$port_version" ];then
+   shared_port=$stem-port
+   printf '  },{"customType":"regex","managerFilePatterns":["/^components/%s/version$/"],\n' "$shared_port"
+   printf '%s\n' '    "matchStrings":["^(?<currentValue>\\S+)\\s*$"],'
+   printf '    "depNameTemplate":"Mavergreen/%s","datasourceTemplate":"github-releases","extractVersionTemplate":"^v(?<version>.+)$"\n' "$shared_port"
+  fi
   printf '%s\n' '  }],'
   printf '  "packageRules":[{"matchDepNames":["%s"],"allowedVersions":"%s"}]\n' "$renovate_dependency" "$cap"
   printf '%s\n' '}'
@@ -125,6 +166,31 @@ if [ -n "$line_basis" ];then
  [ -f "$SELF/templates/line-stage-product.sh" ] && [ ! -L "$SELF/templates/line-stage-product.sh" ] || exit 2
  cp -p "$SELF/templates/line-stage-product.sh" "$w/tree/build/stage-product.sh"
  owned_files="$owned_files build/stage-product.sh"
+ if [ -n "$port_version" ];then
+  shared_port=$stem-port
+  for template in scaffold-line-port-source.sh.in scaffold-line-port-repackage.yml.in;do
+   [ -f "$SELF/templates/$template" ] && [ ! -L "$SELF/templates/$template" ] || exit 2
+  done
+  mkdir -p "$w/tree/components/$shared_port" "$w/tree/.github/workflows"
+  printf '%s\n' "$port_version" > "$w/tree/components/$shared_port/version"
+  sed "s/@port@/$shared_port/g" "$SELF/templates/scaffold-line-port-source.sh.in" > "$w/tree/build/resolve-port-source.sh" || exit 2
+  sed "s/@port@/$shared_port/g" "$SELF/templates/scaffold-line-port-repackage.yml.in" > "$w/tree/.github/workflows/repackage-on-ingredient-bump.yml" || exit 2
+  chmod 755 "$w/tree/build/resolve-port-source.sh"
+  owned_files="$owned_files build/resolve-port-source.sh .github/workflows/repackage-on-ingredient-bump.yml"
+  if [ -n "$check" ];then
+   pin_path=components/$shared_port/version
+   [ ! -L "$check/components" ] && [ ! -L "$check/components/$shared_port" ] || exit 2
+   if [ -n "$snapshot" ];then
+    sh "$SELF/policy/freeze-input.sh" "$check" "$snapshot" "$pin_path" "$w/port-pin" --allow-candidate || exit 2
+   else
+    [ -f "$check/$pin_path" ] && [ ! -L "$check/$pin_path" ] || exit 2
+    cp "$check/$pin_path" "$w/port-pin" || exit 2
+   fi
+   if ! LC_ALL=C awk 'NR==1 && /^[0-9]+[.][0-9]+[.][0-9]+$/ {valid=1} END{exit !(NR==1 && valid)}' "$w/port-pin";then
+    echo 'scaffold: the shared port dependency must be pinned to a bare semver release' >&2;exit 1
+   fi
+  fi
+ fi
 else
  printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}' > "$w/tree/.github/renovate.json"
 fi
@@ -133,6 +199,10 @@ cp -p "$SELF/templates/msc.sh" "$w/tree/build/msc.sh"
 printf '# %s\n\n**This README has not been read or edited by a human yet.** Until it has, this project cannot cut its first release.\n' "$product" > "$w/tree/README.md"
 printf '# Ingredients\n\n## Versioning\n\n- %s\n\n## Declared state\n\n- upstream: UPSTREAM_VERSION\n' "$scheme" > "$w/tree/INGREDIENTS.md"
 printf '%s\n' "$upstream" > "$w/tree/UPSTREAM_VERSION"
+if [ -n "$port_version" ];then
+ printf '\n## Build ingredients\n\n| Ingredient | Pin | Renovate | On a bump |\n| --- | --- | --- | --- |\n' >> "$w/tree/INGREDIENTS.md"
+ printf '| %s | `components/%s/version` | GitHub releases | Repackage this line |\n' "$shared_port" "$shared_port" >> "$w/tree/INGREDIENTS.md"
+fi
 cat > "$w/tree/build/build.sh" <<'RECIPE'
 #!/bin/sh
 # platform: host-agnostic
@@ -159,7 +229,9 @@ mode() { ls -ld "$1" | cut -c1-10; }
 missing_owned() { echo "scaffold: missing owned file: $1" >&2;exit 1; }
 if [ -n "$check" ];then
  [ ! -L "$check/.github" ] && [ ! -L "$check/build" ] || exit 2
- [ -z "$build_host" ] || [ ! -L "$check/.github/workflows" ] || exit 2
+ if [ -n "$build_host" ] || [ "$kind" = shared-port ] || [ -n "$port_version" ];then
+  [ ! -L "$check/.github/workflows" ] || exit 2
+ fi
  for path in $owned_files;do
   observed=$check/$path
   if [ -z "$snapshot" ];then
