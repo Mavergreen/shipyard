@@ -48,4 +48,15 @@ printf '%s\n' '#!/bin/sh' '/usr/bin/otool -l binary' > "$repo/build/native-probe
 chmod 755 "$repo/build/native-probe"
 run fail
 grep -qF 'build/native-probe' "$w/report"
+printf '%s\n' '#!/bin/sh' 'exec /Library/Developer/CommandLineTools/usr/bin/clang -v' > "$hook"
+run fail
+grep -qF 'guest shell uses /Library/Developer/CommandLineTools/usr/bin/clang' "$w/report"
+printf '%s\n' '#!/bin/sh' 'exec "/Applications/Xcode 6.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang" -v' > "$hook"
+run fail
+grep -qF 'Xcode 6.2.app' "$w/report"
+printf '%s\n' '#!/bin/sh' 'xcodebuild -version' > "$hook"
+run fail
+grep -qF 'guest shell uses xcodebuild' "$w/report"
+printf '%s\n' '#!/bin/sh' '/usr/local/mavergreen/clang22/bin/clang -v' > "$hook"
+run pass
 printf 'PASS: policy-native-guest-clt\n'
