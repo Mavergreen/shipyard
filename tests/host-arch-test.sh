@@ -40,4 +40,33 @@ test_path_sysctl_is_ignored() {
   [ "$got" = "$want" ] || fail "a sysctl on PATH must not answer; /usr/sbin/sysctl does: got $got, want $want"
 }
 test_arm64_from_sysctl; test_unknown_oid_is_x86_64; test_override_wins; test_bad_override; test_path_sysctl_is_ignored
+
+# spec: scripts/check-standalone-archive.sh -- require confirmed native hardware and process identities before starting archive programs.
+native_run() {
+  expected=$1;shift
+  rc=0
+  ( . "$here/../scripts/lib/host-arch.sh"; mavergreen_can_run_mach_native "$@" "$w/bin/sysctl" ) > "$w/native-out" 2> "$w/native-error" || rc=$?
+  [ "$rc" = "$expected" ] || { cat "$w/native-error" >&2; fail "native Mach-O decision for $* returned $rc, want $expected"; }
+}
+stub 'echo 1'
+native_run 0 arm64 universal
+native_run 0 arm64 arm64
+native_run 1 arm64 x86_64
+native_run 1 x86_64 x86_64
+native_run 1 x86_64 universal
+native_run 2 i386 universal
+stub 'echo 0'
+native_run 0 x86_64 x86_64
+native_run 0 x86_64 universal
+native_run 1 x86_64 arm64
+stub 'echo "second level name optional in hw.optional.arm64 is invalid" >&2; exit 1'
+native_run 0 x86_64 x86_64
+stub 'echo "sysctl: unknown oid '\''hw.optional.arm64'\''" >&2; exit 1'
+native_run 0 x86_64 x86_64
+stub 'echo "sysctl: permission denied" >&2; exit 1'
+native_run 2 x86_64 x86_64
+stub 'echo 1; exit 1'
+native_run 2 arm64 universal
+stub 'echo 2'
+native_run 2 x86_64 universal
 echo "PASS: host-arch"

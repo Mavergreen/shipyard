@@ -33,7 +33,8 @@
 #          macho-slices.sh; with no OTOOL, LIPO or NM set and no installed clang22, the
 #          pinned one comes from fetch_clang22.sh. --run, on a Mac that runs ARCH natively, unpacks
 #          under a directory with a space and starts every bin/ entry with --version, finding any that
-#          dyld cannot start; elsewhere it says it did not run them.
+#          dyld cannot start. Execution requires matching measured hardware and process architectures.
+#          Elsewhere it reports the skip; an unknown Darwin hardware architecture blocks execution.
 #          Exit 0 with no findings, 1 with any, 2 on a usage or naming error, a PLIST that cannot be
 #          read, a DIR that is not one or declares an entry deviations.sh refuses, or a reader that
 #          cannot read a Mach-O.
@@ -407,13 +408,32 @@ ran=""
 if [ "$run" = yes ]; then
   # spec: tests/check-standalone-archive-test.sh -- only run tools from archives that pass static checks.
   [ ! -s "$t/findings" ] || report
-  host=""
-  if [ "$(uname -s)" = Darwin ]; then
-    case "$(uname -m):$arch" in x86_64:universal|x86_64:x86_64|arm64:universal|arm64:arm64) host=yes ;; esac
+  : > "$t/err"
+  host_os=$(/usr/bin/uname -s 2> "$t/err") && host_process=$(/usr/bin/uname -m 2> "$t/err") || unreadable 'cannot identify the archive execution host'
+  native_status=1
+  if [ "$host_os" = Darwin ]; then
+    . "$SELF/lib/host-arch.sh"
+    native_status=0
+    mavergreen_can_run_mach_native "$host_process" "$arch" /usr/sbin/sysctl 2> "$t/err" || native_status=$?
   fi
-  if [ -z "$host" ]; then
-    echo "check-standalone-archive: $b: --run: bin/ entries not run: this host ($(uname -s) $(uname -m)) does not run $arch macOS programs natively"
+  case "$native_status" in 0|1) ;; *) unreadable 'cannot establish native hardware for archive execution' ;; esac
+  if [ "$native_status" = 1 ]; then
+    echo "check-standalone-archive: $b: --run: bin/ entries not run: this host ($host_os $host_process) does not run $arch macOS programs natively"
   elif [ -d "$X/bin" ]; then
+    # spec: tests/check-standalone-archive-test.sh -- an archive filename cannot authorize starting a translated executable.
+    for f in "$X"/bin/*; do
+      [ -f "$f" ] && [ -x "$f" ] || continue
+      case "$(shipyard_mach_kind "$f")" in
+        thin|fat)
+          r="bin/${f##*/}"
+          sh "$SELF/macho-slices.sh" --require-readable "$f" > "$t/slices" 2> "$t/err" || unreadable "cannot identify the executable slices of $r"
+          if ! awk -v native="$host_process" '$1==native && $2=="EXECUTE"{found=1}END{exit !found}' "$t/slices"; then
+            relocation_start=fail
+            finding "$r has no native $host_process executable slice"
+          fi;;
+      esac
+    done
+    [ ! -s "$t/findings" ] || report
     mkdir "$t/cwd"
     nran=0
     for f in "$X"/bin/*; do

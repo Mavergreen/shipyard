@@ -291,12 +291,22 @@ rc=0; sh "$C" --repo "$w/r-pin-other" "$A" > "$w/out" 2>&1 || rc=$?
 echo "ok: every Mach-O slice records its arch's pinned minos and SDK, unless sdk-pin declares it"
 
 can_run=no
-[ "$(uname -s):$(uname -m)" != Darwin:x86_64 ] || can_run=yes
+if [ "$(uname -s):$(uname -m)" = Darwin:x86_64 ] &&
+   [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]; then can_run=yes;fi
 macho @rpath/libx.dylib @loader_path/../lib; mk w-1.0-macos-x86_64.tar.gz
 rc=0; sh "$C" --run "$A" > "$w/out" 2>&1 || rc=$?
 if [ "$can_run" = yes ]; then
   [ "$rc" -eq 0 ] || fail "--run: a relocatable tool starts: exit $rc: $(cat "$w/out")"
   grep -q 'bin/tool' "$w/out" || fail "--run names each bin/ entry it started: $(cat "$w/out")"
+  fresh w-1.0
+  printf '#!/bin/sh\n: > "%s"\n' "$w/ran-other" > "$w/t/w-1.0/bin/tool"
+  "$CL/bin/clang" --no-default-config -target i386-apple-macos10.9 -c "$w/lib.c" -o "$w/t/w-1.0/bin/wrong"
+  chmod +x "$w/t/w-1.0/bin/wrong"
+  repo "$w/r-pin-run" 'sdk-pin:w-1.0/bin/wrong: older architecture in native-selection fixture'
+  mk w-1.0-macos-universal.tar.gz
+  rc=0; sh "$C" --run --repo "$w/r-pin-run" "$A" > "$w/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && [ ! -e "$w/ran-other" ] || fail "--run trusted the archive architecture without checking executable slices: $(cat "$w/out")"
+  grep -q 'bin/wrong has no native x86_64 executable slice' "$w/out" || fail "--run must name the executable that lacks a native slice: $(cat "$w/out")"
   fresh w-1.0
   printf '#!/usr/bin/env shipyard-fixture-missing-interpreter\n' > "$w/t/w-1.0/bin/tool"
   mk w-1.0-macos-x86_64.tar.gz

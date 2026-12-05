@@ -23,3 +23,17 @@ mavergreen_host_arch() {
     printf 'x86_64\n'
   fi
 }
+
+# spec: tests/host-arch-test.sh -- a Mach-O launch requires agreement between hardware and process; ambiguous hardware is an error.
+mavergreen_can_run_mach_native() (
+  case "$1" in x86_64|arm64) ;; *) return 2 ;; esac
+  case "$2" in x86_64|arm64|universal) ;; *) return 2 ;; esac
+  rc=0
+  evidence=$(LC_ALL=C "$3" -n hw.optional.arm64 2>&1) || rc=$?
+  case "$rc:$evidence" in
+    0:1) hardware=arm64 ;;
+    0:0|"1:second level name optional in hw.optional.arm64 is invalid"|"1:sysctl: unknown oid 'hw.optional.arm64'") hardware=x86_64 ;;
+    *) printf 'unexpected hw.optional.arm64 status %s and response %s\n' "$rc" "$evidence" >&2; return 2 ;;
+  esac
+  [ "$1" = "$hardware" ] && { [ "$2" = universal ] || [ "$2" = "$hardware" ]; }
+)
