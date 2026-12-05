@@ -73,6 +73,7 @@ clean	target-gap-scoped	not-applicable
 clean	tests-discovered	not-applicable
 clean	transition-exit-task	not-applicable
 clean	transition-plan-current	not-applicable
+clean	line-bootstrap-cap	not-applicable
 clean	upstream-pin	not-applicable
 clean	user-presets-private	not-applicable
 clean	vendored-tree-declaration	not-applicable
@@ -136,6 +137,7 @@ tracked-version	target-gap-scoped	not-applicable
 tracked-version	tests-discovered	not-applicable
 tracked-version	transition-exit-task	not-applicable
 tracked-version	transition-plan-current	not-applicable
+tracked-version	line-bootstrap-cap	not-applicable
 tracked-version	upstream-pin	not-applicable
 tracked-version	user-presets-private	not-applicable
 tracked-version	vendored-tree-declaration	not-applicable
@@ -199,6 +201,7 @@ tracked-work	target-gap-scoped	not-applicable
 tracked-work	tests-discovered	not-applicable
 tracked-work	transition-exit-task	not-applicable
 tracked-work	transition-plan-current	not-applicable
+tracked-work	line-bootstrap-cap	not-applicable
 tracked-work	upstream-pin	not-applicable
 tracked-work	user-presets-private	not-applicable
 tracked-work	vendored-tree-declaration	not-applicable
