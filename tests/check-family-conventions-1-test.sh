@@ -285,9 +285,14 @@ mkrepo "$work/bcomment"
 cat > "$work/bcomment/note.sh" <<'SH'
 #!/bin/sh
 # Historically we ran cmake -S . -B legacy-build here; see the notes for why we stopped.
+printf '%s\n' 'To configure, run cmake -S . -B printed'
 exit 0
 SH
-(cd "$work/bcomment" && git add -A >/dev/null 2>&1; sh "$S" >/dev/null) || { echo "FAIL: a commented-out cmake line is not a build dir"; exit 1; }
+cat >> "$work/bcomment/.github/workflows/release.yml" <<'YML'
+      - name: Information about cmake -S . -B narrative
+        run: printf '%s\n' 'Example only'
+YML
+(cd "$work/bcomment" && git add -A >/dev/null 2>&1; sh "$S" >/dev/null) || { echo "FAIL: a CMake example in commentary is not a build dir"; exit 1; }
 
 # spec: check 7d must read only what the repo COMMITS. An earlier draft swept the worktree with
 #       `find`, so it also read build output and the AppleDouble `._*.sh` files an NFS checkout

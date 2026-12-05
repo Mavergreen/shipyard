@@ -168,31 +168,33 @@ fi
 #       git-ignored; mirrors check 7c. tailscale's untracked, unignored build/updater is the incident
 #       that motivated it. tests/check-family-conventions-*-test.sh covers the detection edge cases.
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  # platform: BSD sed aborts on binary content ("RE error: illegal byte sequence"), which a find(1)
-  #           sweep would hit via NFS AppleDouble ._*.sh files -- git ls-files reads only tracked
-  #           content, so this reads git ls-files instead.
-  bdirs="$(
-    {
-      [ -n "$CI_FILES" ] && cat $CI_FILES 2>/dev/null
-      tracked '*.sh' | tr '\n' '\000' | xargs -0 cat 2>/dev/null
-      :
-    } | sed -e 's/^[[:space:]]*#.*$//' \
-      | grep -oE 'cmake[^;|&]*-B[[:space:]]*[^[:space:];|&)]+' \
-      | sed -e 's/.*-B[[:space:]]*//' -e 's/^["'"'"']//' -e 's/["'"'"']$//' || true
+  scan_build_outputs() (
+    policy=$SELF/policy
+    tab=$(printf '\t')
+    output_work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-build-outputs.XXXXXX") || exit 2
+    trap 'rm -rf "$output_work"' EXIT
+    . "$policy/build-output-reader.sh" || exit 2
+    : > "$output_work/paths"
+    for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
+      [ -f "$workflow" ] || continue
+      policy_workflow_outputs "$workflow" || exit 2
+    done
+    sources=$(tracked '*.sh') || exit 2
+    while IFS= read -r source; do
+      [ -f "$source" ] || continue
+      policy_shell_outputs root "$source" || exit 2
+    done <<SOURCES
+$sources
+SOURCES
     if [ -f CMakePresets.json ]; then
-      sed -n 's/.*"binaryDir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' CMakePresets.json
+      policy_preset_outputs CMakePresets.json || exit 2
     fi
-    :
-  )"
-  for d in $bdirs; do
-    d="${d#\$\{sourceDir\}/}"          # presets say ${sourceDir}/build-native; we ask about build-native
-    d="${d%/}"
-    case "$d" in
-      ''|/*|~*|*'$'*|*..*) continue ;; # out of tree, or a path we cannot resolve: not ours to demand
-    esac
-    case "$d" in
-      *[!A-Za-z0-9._/+-]*) continue ;;
-    esac
+    awk -f "$policy/build-output-paths.awk" "$output_work/paths" || exit 2
+  )
+  bdirs=$(scan_build_outputs) ||
+    fail 'could not inspect literal CMake build directories' 'restore readable tracked build sources and the native readers'
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
     # platform: ask about "$d/", not "$d". A .gitignore pattern written `build/updater/` matches a
     #           DIRECTORY, and git can only tell a nonexistent path is one if the query says so.
     #           Build output is exactly the thing that does not exist in a fresh checkout, so
@@ -201,7 +203,9 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
     git check-ignore -q "$d/" 2>/dev/null && continue
     fail "$d is a build output directory this repo writes, but .gitignore does not cover it — one \`git add -A\` commits the build tree, and a stale CMakeCache keeps resolving a package that has been renamed away" \
          "add $d/ to .gitignore (any pattern that covers it; the family does not share one spelling)"
-  done
+  done <<DIRECTORIES
+$bdirs
+DIRECTORIES
 fi
 
 # spec: tests/check-family-conventions-1-test.sh -- use the shared complete native
