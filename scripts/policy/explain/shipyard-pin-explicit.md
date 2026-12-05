@@ -1,6 +1,7 @@
 # shipyard-pin-explicit
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the explicit temporary release pin review on a
+tracked GitHub workflow in a bound push proposal.
 
 Use `lifecycle-preflight.sh --shipyard-pin-review DIRECTORY` with the usual
 push proposal and observations to review one temporary patch pin. This

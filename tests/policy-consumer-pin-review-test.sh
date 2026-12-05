@@ -5,6 +5,12 @@ set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/policy_fixture.sh"
 w=$(mktemp -d "${TMPDIR:-/tmp}/consumer-pin-review-test.XXXXXX");trap 'rm -rf "$w"' EXIT
+# spec: scripts/policy/registry.tsv -- publish this exact temporary pin review scope.
+sh "$here/scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="shipyard-pin-explicit" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry" || {
+ echo 'FAIL: shipyard-pin-explicit is absent from implemented policy coverage'
+ exit 1
+}
 policy_fixture "$w/product";r=$w/product
 path=.github/workflows/conventions.yml
 uses=Mavergreen/shipyard/.github/workflows/family-conventions.yml
