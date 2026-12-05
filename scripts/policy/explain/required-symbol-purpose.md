@@ -10,6 +10,14 @@ On Mavericks 10.9.5, the installed Go 1.27.4-mavericks.31 toolchain built and
 ran a pure Go wall-clock probe. Its runtime trampoline directly calls
 `_clock_gettime`, which the linked Recaulk archive defines.
 
+For a direct x86_64 Mach-O call, run `scripts/policy/required-symbol-purpose.sh
+CLANG22_PREFIX BINARY CALLER SYMBOL ARCHIVE MEMBER`. It checks the caller's
+direct instruction, compares the linked definition with the selected
+archive member, and verifies the supported relocation targets. The Go probe
+passed with `_runtime.walltime_trampoline.abi0`, `_clock_gettime` and
+`fwd-42.o`. This operation measures supplied bytes. Release-wide selection
+of callers and providers still needs its own source binding.
+
 The published OpenSSH release `10.6p2-mavericks.16` was built from
 `0665f2a26d0f88a4e687f6ce8157812f241f66a2`. Its `ssh` imports
 `_gettimeofday` and its `_monotime_ts` also directly calls the linked Recaulk
