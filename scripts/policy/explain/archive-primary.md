@@ -4,13 +4,26 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/stage_pkg_from_archive.sh`. Tier: artifact.
 
-For a single canonical package and archive pair, artifact conformance measures
-whether the actual installed paths preserve the shared derivation's files
-and links, including the component writer's normalized file modes. The derivation uses the bundled list from the selected Git
-commit and the package's measured requirements. A covered dependency may be
-absent or represented by its canonical relative link to the separately
-installed product. The producer route and package-first migration still need
-source evidence across the remaining release shapes.
+Artifact conformance measures one standalone archive with a canonical same-stem
+package. The package must contain the product's physical manifest with the same
+version. The product's bundled list must be a regular file in the selected Git
+commit and match the checked-out source. The check derives the tree with the
+package's measured requirements, compares its surviving file bytes, normalized
+modes, and link destinations, and checks that each removed dependency is absent
+or linked by its canonical relative path to the separately installed product.
+
+The retained Brotli 1.2.1, FreeType 2.15.0, HarfBuzz 15.2.0, and libpng 1.6.59
+pairs passed this measurement. The retained Shaderc 2026.4 and OpenAL Soft 1.25.2
+archives were refused by the shared standalone verifier before comparison. Their
+bundled `deps/libcxx22/lib/libc++abi.1.dylib` declares the install name of the
+separately installed libcxx22 product. The verified exception permits the
+library's own derived install location within each archive's product tree.
+
+Multiple architecture archives for one package, noncanonical package names,
+archives without a paired package, and package-first migration remain open. The
+existing package-first notice does not establish whether a release adopted the
+archive for the first time. Matching package bytes and a tracked bundled list do
+not alone establish that the release workflow executed the archive-first route.
 
 ## Source context
 
