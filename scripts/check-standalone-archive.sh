@@ -39,7 +39,7 @@
 #          cannot read a Mach-O.
 #          --extract-out exposes the validated top directory only after all checks succeed,
 #          preserving extracted modes; an existing destination is never replaced.
-#          --checks-out captures completed shape, text and install-name verdicts before the aggregate exit.
+#          --checks-out captures completed shape, text, install-name and requirement verdicts before the aggregate exit.
 # spec: tests/check-standalone-archive-test.sh and tests/policy-standalone-extract-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
@@ -97,7 +97,7 @@ fi
 : > "$t/warnings"
 : > "$t/text-findings"
 : > "$t/name-findings"
-shape=fail;text=not-applicable;name_result=not-applicable
+shape=fail;text=not-applicable;name_result=not-applicable;requires_macho=pass
 reqs=""
 if [ -n "$plist" ]; then
   [ -f "$plist" ] || { echo "check-standalone-archive: no mavergreen.plist at $plist" >&2; exit 2; }
@@ -123,7 +123,15 @@ unreadable() {
 }
 report() {
   if [ -n "$checks_out" ];then
-    (set -C; printf '%s %s %s\n' "$shape" "$text" "$name_result" > "$checks_out") || exit 2
+    case "$shape:$text:$requires_macho" in
+      fail:*) requires_result=not-applicable ;;
+      *:fail:*) requires_result=fail ;;
+      *:fail) requires_result=fail ;;
+      *:exempt-with-record:*) requires_result=exempt-with-record ;;
+      *:exempt-with-record) requires_result=exempt-with-record ;;
+      *) requires_result=pass ;;
+    esac
+    (set -C; printf '%s %s %s %s\n' "$shape" "$text" "$name_result" "$requires_result" > "$checks_out") || exit 2
   fi
   sed "s|^|check-standalone-archive: $b: |" "$t/used" "$t/warnings"
   nf="$(wc -l < "$t/findings" | tr -d ' ')"
@@ -309,6 +317,7 @@ while IFS= read -r r; do
     ($2 == "dylib" || $2 == "id" || $2 == "rpath") && !ok(p) {
       if (!(w in a)) {
         o[++m] = w; a[w] = $1; c[w] = "F"
+        family_path[w] = (p == "/usr/local/mavergreen" || index(p, "/usr/local/mavergreen/") == 1)
         if ($2 == "id") {
           c[w] = "D"
           if (dg != "") { used = 1; c[w] = (p == own) ? "W" : "A" }
@@ -320,6 +329,7 @@ while IFS= read -r r; do
       if (used) print "U"
       for (i = 1; i <= m; i++) {
         x = r " (" a[o[i]] ") " o[i]
+        if (family_path[o[i]]) print "R " (c[o[i]] == "W" ? "exempt-with-record" : "fail")
         if (c[o[i]] == "W") print "W warning: " x ", excused by standalone-install-name:" dg
         else if (c[o[i]] == "A") print "D " x ": standalone-install-name:" dg " excuses only the file'"'"'s own install path; the name must be the file'"'"'s own install path " own
         else print c[o[i]] " " x ", outside /usr/lib, /System, @rpath, @loader_path and @executable_path"
@@ -329,6 +339,8 @@ while IFS= read -r r; do
   sed -n 's/^F //p' "$t/mj" >> "$t/findings"
   sed -n 's/^D //p' "$t/mj" >> "$t/name-findings"
   sed -n 's/^W //p' "$t/mj" >> "$t/warnings"
+  if grep -qx 'R fail' "$t/mj";then requires_macho=fail
+  elif [ "$requires_macho" = pass ] && grep -qx 'R exempt-with-record' "$t/mj";then requires_macho=exempt-with-record;fi
   if grep -q '^W ' "$t/mj";then name_result=exempt-with-record
   elif [ "$name_result" = not-applicable ] && grep -qx I "$t/mj";then name_result=pass;fi
 done < "$t/machos"

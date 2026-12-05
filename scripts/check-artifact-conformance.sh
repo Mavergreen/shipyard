@@ -510,7 +510,7 @@ if [ -n "$repository" ];then
 fi
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Standalone archive"
-while read -r kind file verdict why install_name; do
+while read -r kind file verdict why install_name requirements; do
   if [ "$kind" = standalone-text-unused ]; then
     identity_finding standalone-text fail
     echo "conformance: standalone-text: INGREDIENTS.md's standalone-text:$file excuses nothing in any standalone archive of this release -- drop it" >&2; status=1; continue
@@ -527,6 +527,7 @@ while read -r kind file verdict why install_name; do
     [ "$verdict" != fail ] || identity_finding standalone-shape fail
     case "$why" in fail|exempt-with-record) identity_finding standalone-text "$why";; esac
     case "$install_name" in fail|exempt-with-record) identity_finding standalone-install-name "$install_name";; esac
+    case "$requirements" in fail|exempt-with-record) identity_finding standalone-requires "$requirements";; esac
     continue
   fi
   [ "$kind" = standalone ] || continue
@@ -691,6 +692,22 @@ while IFS="$(printf '\t')" read -r note verdict;do
     status=1
   fi
 done < "$tmp/standalone-notes"
+# spec: tests/artifact-conformance-standalone-test.sh -- the release body must name the declared requirements of the exact archive it describes.
+awk '
+  $1=="standalone-requires-view" {required[$2]=$3}
+  $1=="notes-standalone-requires" {archive[$2]=$3; mentioned[$2]=$4}
+  END {
+    for(file in archive) {
+      asset=archive[file]
+      if(asset in required && required[asset]!="unreadable" && mentioned[file]!=required[asset])printf "%s\t%s\n", file, asset
+    }
+  }
+' "$facts" > "$tmp/standalone-requires-notes" || exit 2
+while IFS="$(printf '\t')" read -r note archive;do
+  identity_finding standalone-requires fail
+  printf 'conformance: standalone-requires: %s must name the packaged requirements for %s\n' "$note" "$archive" >&2
+  status=1
+done < "$tmp/standalone-requires-notes"
 # spec: tests/artifact-conformance-test.sh -- compare the final body to its owning package floor independently of appcast versions.
 if [ -z "$before_request" ]; then
   notes_floor_rc=0
@@ -974,6 +991,7 @@ if [ -n "$identity_output" ];then
       if($1=="launchd") count["launchd-label"]++
       if($1=="standalone-checks") {
         count["standalone-shape"]++
+        if($6!="not-applicable")count["standalone-requires"]++
         if($4!="not-applicable")count["standalone-text"]++
         if($5!="not-applicable")count["standalone-install-name"]++
       }
