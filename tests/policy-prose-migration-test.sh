@@ -14,12 +14,20 @@ cat > "$skill" <<'MD'
 - Apply both encoded and pending checks.
 - Repeat the encoded check.
 - Repeat the composite.
+
+| Check | Why |
+|---|---|
+| **8.** Apply the encoded check. | Its rationale. |
+| **9.** This check remains documented. | Its rationale. |
+| **40c.** Both checked rules apply. | Its rationale. |
 MD
 runner=$policy/check.sh
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$runner"
 printf 'fixture explanation\n' > "$policy/explain/checked.md"
 printf 'fixture explanation\n' > "$policy/explain/pending.md"
+printf 'fixture explanation\n' > "$policy/explain/alternate.md"
 printf 'checked\tcheckout\tfixture\tcheck.sh\ttyped\tnone\tchecked.md\timplemented\tcheck\tcheckout\tfixture\ttest-fixture\n' > "$policy/registry.tsv"
+printf 'alternate\tcheckout\tfixture\tcheck.sh\ttyped\tnone\talternate.md\timplemented\tcheck\tcheckout\tfixture\ttest-fixture\n' >> "$policy/registry.tsv"
 printf 'pending\tcheckout\tfixture\t-\ttyped\tnone\tpending.md\tplanned\tcheck\tcheckout\tfixture\tpending\n' >> "$policy/registry.tsv"
 printf 'fixture review\n' > "$w/evidence"
 awk -f "$here/scripts/policy/source-units.awk" "$skill" > "$w/units"
@@ -31,6 +39,7 @@ while IFS="$tab" read -r key start stop;do
   example:3) binding=checked,pending;;
   example:4) disposition=duplicate;binding=example:2;;
   example:5) disposition=duplicate;binding=example:3;;
+  example:10) binding=checked,alternate;;
  esac
  hash=$(sed -n "${start},${stop}p" "$skill" | shasum -a 256 | awk '{print $1}')
  printf '%s\t%s\t%s\t%s\tcheckout\tinventoried\tfixture\tfixture requirement\n' "$key" "$hash" "$disposition" "$binding" > "$w/row"
@@ -67,6 +76,23 @@ sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv"
  --source "$w/staged/SKILL.md" --ledger "$w/staged/obligations.tsv" > "$w/validated"
 awk -F '\t' '$1=="example:2" && $4=="pending" {changed++} $1!="example:2" && $4!="accepted" {bad=1}
  END{exit !(changed==1 && !bad)}' "$w/staged/inventory-reviews.tsv"
+# spec: scripts/policy/prose-migration.sh -- retiring a numbered row keeps the table and the exact explanation lookup.
+adopt example:8
+adopt example:10
+sh "$S" --root "$w" --stage "$w/table" > "$w/table.out"
+grep -Fx '| **8.** | `shipyard-check --explain checked` <!-- shipyard-policy retired example:8 --> |' "$w/table/SKILL.md"
+grep -Fx '| **9.** This check remains documented. | Its rationale. |' "$w/table/SKILL.md"
+grep -Fx '| **40c.** | `shipyard-check --explain checked`<br>`shipyard-check --explain alternate` <!-- shipyard-policy retired example:10 --> |' "$w/table/SKILL.md"
+sed 's/--explain checked/--explain pending/' "$w/table/SKILL.md" > "$w/wrong-lookup.md"
+if sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
+ --source "$w/wrong-lookup.md" --ledger "$w/table/obligations.tsv" > "$w/refused" 2> "$w/error";then
+ echo 'FAIL: the retired row points outside its bound policy';exit 1
+fi
+sed 's/<!-- shipyard-policy retired example:8 -->/Retain this instruction. &/' "$w/table/SKILL.md" > "$w/hidden-prose.md"
+if sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
+ --source "$w/hidden-prose.md" --ledger "$w/table/obligations.tsv" > "$w/refused" 2> "$w/error";then
+ echo 'FAIL: the retirement marker hid a remaining instruction';exit 1
+fi
 adopt example:3
 if sh "$S" --root "$w" --stage "$w/blocked" > "$w/refused" 2> "$w/error" || [ -e "$w/blocked" ];then
  echo 'FAIL: an adopted passage with an unimplemented contract was staged';exit 1

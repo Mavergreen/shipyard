@@ -85,21 +85,36 @@ stage=$parent/$(basename "$stage")
 awk -F '\t' '
  FILENAME==ARGV[1] {if($1=="result" && $3=="pass")encoded[$4]=1;next}
  FILENAME==ARGV[2] {first[$1]=$2;last[$1]=$3;next}
- $6=="adopted" {
-  if(!encoded[$1] || !($1 in first) || $1~/^preamble:/) {bad=1;next}
-  print $1 "\t" first[$1] "\t" last[$1];count++
+ {
+  kind[$1]=$3;links[$1]=$4
+  if($6=="adopted")adopted[++count]=$1
  }
- END{exit (bad || !count)?2:0}
+ END {
+  for(i=1;i<=count;i++) {
+   key=adopted[i]
+   if(!encoded[key] || !(key in first) || key~/^preamble:/)exit 2
+   target=key
+   while(kind[target]=="duplicate")target=links[target]
+   print key "\t" first[key] "\t" last[key] "\t" links[target]
+  }
+  if(!count)exit 2
+ }
 ' "$w/rows" "$w/spans" "$w/obligations.tsv" > "$w/retire" || {
  printf '%s\n' 'prose-migration: need adopted body passages with complete implemented bindings' >&2
  exit 2
 }
 pending=$(mktemp -d "$stage.pending.XXXXXX")
 awk -F '\t' '
- FILENAME==ARGV[1] {unit[$2]=$1;through[$2]=$3;next}
+ FILENAME==ARGV[1] {unit[$2]=$1;through[$2]=$3;rules[$2]=$4;next}
  FNR in unit {
   if($0~/^#+ /)exit 2
-  print "<!-- shipyard-policy retired " unit[FNR] " -->"
+  marker="<!-- shipyard-policy retired " unit[FNR] " -->"
+  if(FNR==through[FNR] && match($0,/^\| [*][*][0-9]+[a-z]?(, [0-9]+[a-z]?)*[.][*][*] /)) {
+   label=substr($0,1,RLENGTH)
+   n=split(rules[FNR],ids,",")
+   for(i=1;i<=n;i++)label=label (i==1?"| ":"<br>") "`shipyard-check --explain " ids[i] "`"
+   print label " " marker " |"
+  } else print marker
   skip=through[FNR];next
  }
  FNR>skip {print}
@@ -108,7 +123,7 @@ awk -F '\t' 'BEGIN{OFS="\t"} FILENAME==ARGV[1]{retire[$1]=1;next} $1 in retire{$
  "$w/retire" "$w/obligations.tsv" > "$pending/obligations.tsv"
 : > "$w/review-digests"
 tab=$(printf '\t')
-while IFS="$tab" read -r key first last;do
+while IFS="$tab" read -r key first last rules;do
  awk -F '\t' -v key="$key" '$1==key{print}' "$pending/obligations.tsv" > "$w/row"
  mapping=$(hash "$w/row")
  printf '%s\t%s\n' "$key" "$mapping" >> "$w/review-digests"

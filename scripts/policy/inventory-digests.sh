@@ -43,6 +43,16 @@ while (my $record = <$spans>) {
     }
     my $marker_text = "<!-- shipyard-policy retired $key -->";
     my $marker = $first == $last && ($content eq $marker_text || $content eq "$marker_text\n");
-    print join("\t", $key, sha256_hex($content), $marker ? 'yes' : 'no'), "\n";
+    my $rules = '';
+    if ($first == $last && !$marker) {
+        my $rule_id = qr/[a-z][a-z0-9-]*/;
+        my $explain = qr/`shipyard-check --explain $rule_id`/;
+        if ($content =~ m{\A\| \*\*[0-9]+[a-z]?(?:, [0-9]+[a-z]?)*\.\*\* \| ($explain(?:<br>$explain)*) \Q$marker_text\E \|\n?\z}) {
+            my @ids = $1 =~ /`shipyard-check --explain ($rule_id)`/g;
+            $rules = join ',', @ids;
+            $marker = 1;
+        }
+    }
+    print join("\t", $key, sha256_hex($content), $marker ? 'yes' : 'no', $rules), "\n";
 }
 PERL
