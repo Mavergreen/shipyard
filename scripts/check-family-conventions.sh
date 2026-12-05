@@ -928,94 +928,9 @@ else
 fi
 
 # spec: SKILL.md "Family conventions" check 40c -- release.yml has a version-check job on an ubuntu-*
-#       runner that runs check-release-version.sh --publishing, and every job on a macos-* or xcode-*
-#       runner, and the publish job, reaches it through needs:. No PyYAML already failed check 8.
-if python3 -c 'import yaml' >/dev/null 2>&1; then
-  _c40c="$(python3 - "$REL" <<'PY'
-import json, re, sys, yaml
-MAC = re.compile(r"(macos|xcode)-", re.I)
-def load(path):
-    try:
-        wf = yaml.safe_load(open(path)) or {}
-    except Exception:
-        return {}
-    return wf if isinstance(wf, dict) else {}
-def jobs_of(wf):
-    jobs = wf.get("jobs")
-    return {str(k): v for k, v in jobs.items() if isinstance(v, dict)} if isinstance(jobs, dict) else {}
-def runs(job):
-    r = json.dumps(job.get("runs-on", ""))
-    if "matrix" in r:
-        r += json.dumps((job.get("strategy") or {}).get("matrix", ""))
-    return r
-def local(job):
-    u = job.get("uses")
-    if isinstance(u, str) and u.startswith("./.github/workflows/"):
-        return jobs_of(load(u[2:]))
-    return None
-def on_mac(job):
-    if MAC.search(runs(job)):
-        return True
-    called = local(job)
-    return bool(called) and any(MAC.search(runs(b)) for b in called.values())
-def needs(job):
-    n = job.get("needs") or []
-    return [n] if isinstance(n, str) else [str(x) for x in n]
-def live(run):
-    return "\n".join(l for l in str(run).splitlines() if not l.lstrip().startswith("#"))
-jobs = jobs_of(load(sys.argv[1]))
-vc = jobs.get("version-check")
-if vc is None:
-    print("missing")
-else:
-    r = runs(vc)
-    if "ubuntu-" not in r or re.search(r"(macos|xcode|windows)-|self-hosted", r, re.I):
-        print("offlinux %s" % re.sub(r"\s+", "", r))
-    steps = vc.get("steps") if isinstance(vc.get("steps"), list) else []
-    if not any(isinstance(s, dict) and "check-release-version.sh" in live(s.get("run", ""))
-               and "--publishing" in live(s.get("run", "")) for s in steps):
-        print("nopublishing")
-    RV = re.compile(r"(^|[^-\w])release-version\.sh")
-    CRV = re.compile(r"check-release-version\.sh")
-    MODE = re.compile(r"(^|\s)--mode(\s|=|$)")
-    def calls(pattern):
-        text = "\n".join(live(s.get("run", "")) for s in steps if isinstance(s, dict))
-        for l in re.sub(r"\\\n", " ", text).splitlines():
-            for m in pattern.finditer(l):
-                yield re.split(r"&&|\|\||[;|]", l[m.end():])[0]
-    if any(MODE.search(c) for c in calls(RV)) and any(not MODE.search(c) and re.search(r"(^|\s)--version(\s|=|$)", c) for c in calls(CRV)):
-        print("nomode")
-pubs = [j for j, b in jobs.items() if isinstance(b.get("uses"), str) and "publish-release.yml" in b["uses"]]
-if not pubs and "publish" in jobs:
-    pubs = ["publish"]
-GH = re.compile(r"(^|[\s;&|(])gh\s+release\s+(create|upload)\b")
-for name, job in jobs.items():
-    if name in pubs:
-        continue
-    for body in [job] + list((local(job) or {}).values()):
-        steps = body.get("steps") if isinstance(body.get("steps"), list) else []
-        if any(isinstance(s, dict) and ("action-gh-release" in str(s.get("uses", "")) or GH.search(live(s.get("run", ""))))
-               for s in steps):
-            print("publisher %s" % name)
-            break
-for name, job in jobs.items():
-    if name == "version-check":
-        continue
-    kind = "publish" if name in pubs else "mac" if on_mac(job) else None
-    if kind is None:
-        continue
-    seen, todo, ok = set(), list(needs(job)), False
-    while todo and not ok:
-        n = todo.pop()
-        if n in seen or n not in jobs:
-            continue
-        seen.add(n)
-        ok = n == "version-check"
-        todo.extend(needs(jobs[n]))
-    if not ok:
-        print("%s %s" % (kind, name))
-PY
-)" || fail "check 40c could not read $REL's jobs (python3 failed)" "run python3 -c 'import yaml' and make sure it works"
+#       runner that names check-release-version.sh --publishing, and every job on a macos-* or xcode-*
+#       runner, and the publish job, reaches it through needs:.
+if _c40c="$(sh "$SELF/policy/workflow/legacy-version-gate.sh" "$REL")"; then
   _fix40c="add a job version-check to $REL, runs-on: ubuntu-latest, whose step runs V=\"\$(sh \"\$SHIPYARD_SCRIPTS/release-version.sh\" --product <short>)\" and sh \"\$SHIPYARD_SCRIPTS/check-release-version.sh\" --product <short> --version \"\$V\" --sha \"\$GITHUB_SHA\" --publishing <yes|no>, both with the same --mode when release-version.sh takes one"
   while read -r _k _j; do
     case "$_k" in
@@ -1037,6 +952,8 @@ PY
   done <<EOF
 $_c40c
 EOF
+else
+  fail "check 40c could not verify $REL's version-check topology" "restore supported workflow YAML and the complete Shipyard scripts/policy tree"
 fi
 
 # spec: SKILL.md "Family conventions" check 27 -- superpowers working files live in the gitignored

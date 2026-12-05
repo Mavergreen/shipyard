@@ -3,7 +3,6 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/lib/conventions_fixture.sh"
-python3 -c 'import yaml' 2>/dev/null || { echo "SKIP: needs a python3 with PyYAML"; exit 77; }
 
 gate() {  # $1 = dir
   (cd "$1" && sh "$S" 2>&1)
@@ -104,6 +103,21 @@ fails "check 40c: version-check on macOS" "$d" 'version-check version-check: .*u
 case_dir vcnopub
 edit "$d" 's/ --publishing yes//'; add "$d"
 fails "check 40c: version-check without --publishing" "$d" 'version-check version-check: .*--publishing'
+
+# spec: scripts/check-family-conventions.sh check 40c -- the publishing flag diagnostic survives a broken PyYAML import.
+no_yaml="$work/no-yaml"
+mkdir "$no_yaml"
+printf 'raise ImportError("No module named yaml")\n' > "$no_yaml/yaml.py"
+if out="$(cd "$d" && PYTHONPATH="$no_yaml" sh "$S" 2>&1)";then
+  echo "FAIL: check 40c should reject a missing publishing flag without PyYAML";exit 1
+fi
+printf '%s\n' "$out" | grep -Fq 'version-check version-check: no step runs check-release-version.sh with --publishing' ||
+  { echo "FAIL: check 40c should report the missing publishing flag without PyYAML: $out";exit 1; }
+
+# spec: scripts/policy/workflow/version-linux-steps.awk -- the modern verifier requires a bound helper invocation. Legacy 40c inspects authored command text.
+case_dir vcquotedpub
+edit "$d" "s@^          sh .*check-release-version[.]sh.*@          printf '%s' 'check-release-version.sh --publishing'@"; add "$d"
+lacks "check 40c: quoted helper text is sufficient for the historical predicate" "$d" 'version-check version-check: no step runs'
 
 case_dir vcnomode
 edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode "$(sh "$SHIPYARD_SCRIPTS\/release-mode.sh")")/'; add "$d"
