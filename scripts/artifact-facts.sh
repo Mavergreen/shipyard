@@ -185,18 +185,6 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
   done < "$_ml"
   rm -f "$_ml"
 }
-fat_host_macho() {
-  case "$(od -An -tx1 -N 8 "$1" 2>/dev/null | tr -d ' \n')" in cafebabe????????) ;; *) return 1 ;; esac
-  _fn="$(od -An -tx1 -j 4 -N 4 "$1" | tr -d ' \n')"; _fn=$((0x$_fn))
-  [ "$_fn" -ge 1 ] && [ "$_fn" -le 30 ] || return 1
-  _fi=0
-  while [ "$_fi" -lt "$_fn" ]; do
-    _fo="$(od -An -tx1 -j $((16 + 20 * _fi)) -N 4 "$1" 2>/dev/null | tr -d ' \n')"
-    case "$_fo" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) return 1 ;; esac
-    case "$(od -An -tx1 -j $((0x$_fo)) -N 4 "$1" 2>/dev/null | tr -d ' \n')" in cffaedfe|cefaedfe) ;; *) return 1 ;; esac
-    _fi=$((_fi + 1))
-  done
-}
 payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a payload cannot be read, or the registry cannot answer (why in _pf_why).
   _pf_why="";_pf_pkg=$1;_pf_expanded=$2
   _root=$2.volume;_loc=
@@ -215,7 +203,8 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
   ' "$sa_tmp/volume-origins" > "$sa_tmp/manifest-origins" ||
     { _pf_why="cannot validate installed manifest origins for $1";return 1; }
   cat "$sa_tmp/manifest-origins" || return 1
-  macho_facts "$1" "$_root" "$(printf '%s' "$_loc" | enc)" || { _pf_why="$_mf_why"; return 1; }
+  macho_facts "$1" "$_root" "$(printf '%s' "$_loc" | enc)" > "$sa_tmp/package-machos" || { _pf_why="$_mf_why"; return 1; }
+  cat "$sa_tmp/package-machos" || return 1
   ( cd "$_root" && find . \( -type f -o -type l \) ) > "$sa_tmp/installed-paths" ||
     { _pf_why="cannot enumerate installed paths of $_pf_pkg";return 1; }
   LC_ALL=C awk -v pkg="$1" '
@@ -309,9 +298,14 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
     while _h="$("$STEVEDORE" plist get "$_mf" "slim-host:$_k" 2>/dev/null)"; do
       printf 'manifest-slim-host %s %s\n' "$1" "$(printf '%s' "$_h" | tr '\n' ' ' | enc)"; _k=$((_k + 1))
     done
-    _fh=no
-    if [ -n "$(find "$(dirname "$_mf")/bin" "$(dirname "$_mf")/libexec" -type f 2>/dev/null \
-        | while IFS= read -r _ff; do if fat_host_macho "$_ff"; then echo yes; break; fi; done)" ]; then _fh=yes; fi
+    # spec: tests/policy-artifact-fat-host-test.sh -- classify host paths from the same verified slices, independent of the universal file header width.
+    _fh="$(LC_ALL=C awk -v root="usr/local/mavergreen/$_dir/" '
+      $1=="macho" && (index($3,root "bin/")==1 || index($3,root "libexec/")==1) {
+        if(!seen[$3,$4]++)slices[$3]++
+        if($4~/^(x86_64h?|arm64e?)$/)host[$3]=1
+      }
+      END {for(path in host)if(slices[path]>1){print "yes";exit};print "no"}
+    ' "$sa_tmp/package-machos")" || return 1
     printf 'manifest-fat-host %s %s\n' "$1" "$_fh"
   done
   return 0

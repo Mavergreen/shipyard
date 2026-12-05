@@ -1737,10 +1737,12 @@ PLIST
 {
   _fh="$(mktemp -d "${TMPDIR:-/tmp}/conformance-fathost.XXXXXX")"   # template: 10.9 BSD mktemp requires one
   _fh="$(cd -P "$_fh" && pwd)"
-  mkdir -p "$_fh/dist" "$_fh/bin"
-  printf '#!/bin/sh\nexit 1\n' > "$_fh/bin/lipo"; cp "$_fh/bin/lipo" "$_fh/bin/otool"; chmod +x "$_fh/bin/lipo" "$_fh/bin/otool"
-  _fatbytes() { printf '\312\376\272\276\000\000\000\002\001\000\000\007\000\000\000\000\000\000\000\100\000\000\000\010\000\000\000\014\001\000\000\014\000\000\000\000\000\000\000\110\000\000\000\010\000\000\000\014'
-    dd if=/dev/zero bs=16 count=1 2>/dev/null; printf '\317\372\355\376\007\000\000\001\317\372\355\376\014\000\000\001'; }
+  mkdir -p "$_fh/dist"
+  _fh_bin=$_fc4_cl/bin
+  printf 'int fixture(void) { return 0; }\n' > "$_fh/tool.c"
+  "$_fh_bin/clang" --no-default-config -target x86_64-apple-macos10.9 -c "$_fh/tool.c" -o "$_fh/x.o"
+  "$_fh_bin/clang" --no-default-config -target i386-apple-macos10.9 -c "$_fh/tool.c" -o "$_fh/i.o"
+  "$_fh_bin/llvm-lipo" -create "$_fh/x.o" "$_fh/i.o" -output "$_fh/fat"
   _fhplist() {
     { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>\n<key>product</key><string>%s</string>\n<key>identifier</key><string>dev.mavergreen.%s</string>\n' "$1" "$1"
       shift
@@ -1748,9 +1750,9 @@ PLIST
       printf '</dict></plist>\n'; }
   }
   for _p in fa fb; do mkdir -p "$_fh/$_p/usr/local/mavergreen/$_p/bin" "$_fh/$_p/usr/local/mavergreen/$_p/libexec" "$_fh/$_p/usr/local/mavergreen/$_p/lib"; done
-  _fatbytes > "$_fh/fa/usr/local/mavergreen/fa/libexec/tool"
+  cp "$_fh/fat" "$_fh/fa/usr/local/mavergreen/fa/libexec/tool"
   _fhplist fa 'bin/*' 'lib/a b' > "$_fh/fa/usr/local/mavergreen/fa/mavergreen.plist"
-  _fatbytes > "$_fh/fb/usr/local/mavergreen/fb/lib/libx.dylib"
+  cp "$_fh/fat" "$_fh/fb/usr/local/mavergreen/fb/lib/libx.dylib"
   { printf '\312\376\272\276\000\000\000\064'; dd if=/dev/zero bs=64 count=1 2>/dev/null; } > "$_fh/fb/usr/local/mavergreen/fb/bin/A.class"
   _fhplist fb > "$_fh/fb/usr/local/mavergreen/fb/mavergreen.plist"
   printf 'fa dev.mavergreen.fa fa\nfb dev.mavergreen.fb fb\n' > "$_fh/product-names"
@@ -1758,7 +1760,8 @@ PLIST
     "$SD" component --root "$_fh/$_p" --identifier "dev.mavergreen.$_p" --version 1.0.0-mavericks.1 --install-location / \
       --mtime 1700000000 --out "$_fh/dist/$_p-1.0.0-mavericks.1.pkg" >/dev/null
   done
-  _ff="$(LIPO="$_fh/bin/lipo" OTOOL="$_fh/bin/otool" MAVERGREEN_PRODUCT_NAMES="$_fh/product-names" sh "$AF" "$_fh/dist" 1.0.0-mavericks.1 "$_fh")"
+  _ff="$(LIPO="$_fh_bin/llvm-lipo" OTOOL="$_fh_bin/llvm-otool" NM="$_fh_bin/llvm-nm" AR="$_fh_bin/llvm-ar" \
+    MAVERGREEN_PRODUCT_NAMES="$_fh/product-names" sh "$AF" "$_fh/dist" 1.0.0-mavericks.1 "$_fh")"
   rm -rf "$_fh"
   for want in \
     'manifest-slim-host fa-1.0.0-mavericks.1.pkg bin/*' \
