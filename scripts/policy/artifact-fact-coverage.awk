@@ -12,6 +12,7 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  kind=($1=="pkg" ? "package" : ($1=="appcast" ? "feed" : ($1=="notes-render" ? "notes" : $1)))
  if(!($2 in expected) || expected[$2]!=kind)bad=1
  if(($1=="pkg" && (NF!=5 || $3=="unreadable")) || ($1=="standalone" && (NF<3 || $3!~/^(ok|fail)$/)) || ($1=="appcast" && NF!=6) || ($1=="notes-render" && (NF!=3 || length($3)!=64 || $3~/[^a-f0-9]/)) || ($1=="build-info" && NF<4))bad=1
+ if($1=="pkg" && $5~/^dev[.]mavergreen[.].*[.]part-/)multipart_selected[$2]=1
  if($1=="standalone") standalone[$2]=$3
  typed[$2]++
  next
@@ -84,6 +85,11 @@ $1=="shipyard-updater-adaptive" {
  if(expected[$2]!="package" || NF!=4 || $3!~/^(pass|fail)$/ || ($3=="pass" && $4!="-") || adaptive_updater[$2]++)bad=1
  next
 }
+$1=="multipart-package-layout" {
+ if(expected[$2]!="package" || NF!=4 || $3!~/^(pass|fail|not-applicable)$/ || ($3!="fail" && $4!="-") || multipart_seen[$2]++)bad=1
+ multipart_result[$2]=$3
+ next
+}
 $1=="required-symbol-purpose" {
  if(expected[$2]!="package" || NF!=4 || $3!~/^(pass|fail)$/ ||
     ($3=="pass" && $4!="-") || required_symbol[$2]++)bad=1
@@ -101,6 +107,7 @@ $1~/^(bundle|launchd)$/ {
 $1~/^(manifest|component)$/ {
  if(expected[$2]!="package" || ($1=="manifest" && NF!=5) || ($1=="component" && NF!=3))bad=1
  if($1=="manifest")manifest[$2 SUBSEP $3]=1
+ if($1=="component" && $3~/^dev[.]mavergreen[.].*[.]part-/)multipart_selected[$2]=1
  next
 }
 $1=="manifest-origin" {
@@ -162,6 +169,7 @@ END {
   if(!assets[p])bad=1
   if(expected[p]!="data" && !typed[p])bad=1
   if(expected[p]=="notes" && (note_sections[p]!=1 || note_requirements[p]!=1))bad=1
+  if(expected[p]=="package" && (multipart_seen[p]!=1 || (p in multipart_selected && multipart_result[p]=="not-applicable")))bad=1
   if(expected[p]=="standalone" && (standalone_checks[p]!=1 || relocation[p]!=1 || archive_views[p]!=1 || requirement_views[p]!=1 ||
      (standalone_failure[p] && standalone[p]!="fail") ||
      (standalone_shape[p]=="pass" && relocation_result[p]=="not-applicable") ||

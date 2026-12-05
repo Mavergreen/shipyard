@@ -117,6 +117,55 @@ sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title
 grep -q 'x-2s.pkg.*scripts' "$w/err" || fail "the refusal names the part: $(cat "$w/err")"
 [ ! -e "$w/bad-s.pkg" ] || fail "a refused part with scripts writes no output pkg"
 
+# spec: scripts/policy/explain/large-package-components.md -- publication rechecks real multipart package metadata independently of the writer.
+scripts=$here/../scripts
+mkdir -p "$w/layout-dist" "$w/layout-source"
+printf '## Versioning\n\n- counter\n' > "$w/layout-source/INGREDIENTS.md"
+layout_asset=mavericks-x-1.0.pkg
+measure_layout() {
+  layout_input=$1; layout_case=$2; layout_verdict=$3
+  cp "$layout_input" "$w/layout-dist/$layout_asset"
+  sh "$scripts/artifact-facts.sh" "$w/layout-dist" 1.0 "$w/layout-source" > "$w/$layout_case.facts" 2> "$w/err" ||
+    fail "read $layout_case package facts: $(cat "$w/err")"
+  layout_rc=0
+  sh "$scripts/check-artifact-conformance.sh" --identity-observations "$w/$layout_case.observation" \
+    < "$w/$layout_case.facts" > "$w/layout.log" 2>&1 || layout_rc=$?
+  [ "$layout_rc" -le 1 ] && awk -F '\t' -v verdict="$layout_verdict" '
+    $1=="result" && $2=="large-package-components" && $3==verdict {n++} END{exit n!=1}
+  ' "$w/$layout_case.observation" || fail "$layout_case multipart verdict must be $layout_verdict: $(cat "$w/layout.log")"
+}
+measure_layout "$w/two.pkg" layout-ordered pass
+measure_layout "$w/out.pkg" layout-single not-applicable
+printf 'artifact\tmain\tpackage\t%s\tx86_64\t644\t-\n' "$layout_asset" > "$w/layout.inventory"
+coverage=$scripts/policy/artifact-fact-coverage.awk
+awk -F '\t' -f "$coverage" "$w/layout.inventory" FS=' ' "$w/layout-ordered.facts" || fail 'bind the multipart verdict to the actual part'
+awk '$1!="multipart-package-layout"' "$w/layout-ordered.facts" > "$w/layout-omitted.facts"
+if awk -F '\t' -f "$coverage" "$w/layout.inventory" FS=' ' "$w/layout-omitted.facts"; then fail 'coverage accepted an omitted multipart verdict'; fi
+
+sh "$scripts/build-base-component.sh" --version 1.0.9 --out "$w/c/mavergreen-base.pkg" > "$w/err" 2>&1
+repack_layout() {
+  "$SD" product --distribution "$1" --package "$w/c/mavergreen-base.pkg" --package "$2" --package "$3" \
+    --mtime "$SOURCE_DATE_EPOCH" --out "$4" > "$w/err" 2>&1 || fail "repack actual multipart layout: $(cat "$w/err")"
+}
+awk '/<line choice="dev[.]mavergreen[.]x"\// {primary=$0;next}
+     {print} /<line choice="dev[.]mavergreen[.]x[.]part-2"\// {print primary}' "$w/x2/Distribution" > "$w/layout-reordered.xml"
+repack_layout "$w/layout-reordered.xml" "$w/c/x.pkg" "$w/c/x-2.pkg" "$w/layout-reordered.pkg"
+measure_layout "$w/layout-reordered.pkg" layout-reordered fail
+grep -Fq 'component choices must order base, product, then numbered parts' "$w/layout.log" || fail 'reordered part diagnostic'
+sed '/<choice id="dev[.]mavergreen[.]x[.]part-2"/s/visible="false"/visible="false" start_selected="false"/' \
+  "$w/x2/Distribution" > "$w/layout-unselected.xml"
+repack_layout "$w/layout-unselected.xml" "$w/c/x.pkg" "$w/c/x-2.pkg" "$w/layout-unselected.pkg"
+measure_layout "$w/layout-unselected.pkg" layout-unselected fail
+grep -Fq 'multipart choices must be selected and enabled' "$w/layout.log" || fail 'unselected part diagnostic'
+sed 's/x-2[.]pkg/x-2s.pkg/' "$w/x2/Distribution" > "$w/layout-scripted.xml"
+repack_layout "$w/layout-scripted.xml" "$w/c/x.pkg" "$w/c/x-2s.pkg" "$w/layout-scripted.pkg"
+measure_layout "$w/layout-scripted.pkg" layout-scripted fail
+grep -Fq 'additional part dev.mavergreen.x.part-2 carries installer scripts' "$w/layout.log" || fail 'scripted part diagnostic'
+sed 's/#x[.]pkg/#main-without-manifest.pkg/;s/#x-2[.]pkg/#x-moved-manifest.pkg/' "$w/x2/Distribution" > "$w/layout-moved.xml"
+repack_layout "$w/layout-moved.xml" "$w/c/main-without-manifest.pkg" "$w/c/x-moved-manifest.pkg" "$w/layout-moved.pkg"
+measure_layout "$w/layout-moved.pkg" layout-moved fail
+grep -Fq 'exactly one regular manifest must come from dev.mavergreen.x' "$w/layout.log" || fail 'manifest owner diagnostic'
+
 rc=0
 sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.base --title Base --component "$w/c/x.pkg" \
   --out "$w/out2.pkg" >/dev/null 2>&1 || rc=$?

@@ -10,6 +10,7 @@
 #            launchd       <file> <path> <Label>                  one per launchd job
 #            updater-agent-mode <file> <path> pass|fail <why>     registered LaunchAgent executable and background arguments
 #            shipyard-updater-adaptive <file> pass|fail <why>     one registered updater and both native slices
+#            multipart-package-layout <file> pass|fail|not-applicable <why>    installed parts and component ownership
 #            required-symbol-purpose <file> pass|fail <why>     packaged go and gofmt call the bundled Recaulk definition
 #            manifest-origin <file> <installed-path> <component-id> <install-location> <kind>
 #            manifest      <file> <product> <identifier> <dir>    one per usr/local/mavergreen/<dir>/mavergreen.plist
@@ -537,6 +538,21 @@ if [ "$shipyard_packages" -gt 1 ]; then
   printf 'conformance: single-adaptive-artifact: expected one Shipyard product package; found %s\n' "$shipyard_packages" >&2
   status=1
 fi
+
+# spec: tests/set-install-floor-base-test.sh -- a declared multipart package must retain static part order and ownership.
+while read -r kind package verdict finding;do
+  [ "$kind" = multipart-package-layout ] || continue
+  case "$verdict" in
+    not-applicable);;
+    pass) identity_finding large-package-components measured;;
+    fail)
+      identity_finding large-package-components measured
+      identity_finding large-package-components fail
+      printf 'conformance: large-package-components: %s: %s\n' "$package" "$(dec "$finding")" >&2
+      status=1;;
+    *) exit 2;;
+  esac
+done < "$facts"
 
 # spec: tests/policy-required-symbol-purpose-test.sh -- the native Go toolchain requires a measured caller and provider in the selected installed payload.
 while read -r kind package verdict finding;do
