@@ -1,6 +1,8 @@
 # pin-bot-token-separated
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the reviewed current Swift App-push workflow and its
+local pin writer. The historical `GITHUB_TOKEN` dispatch described below
+supplies source context for the separation requirement.
 
 Run `sh scripts/policy/workflow/model.sh pin-bot-token --root ROOT` for
 the reviewed current Swift App-push source. The report binds the tracked
@@ -14,7 +16,7 @@ by an App push require their own provider evidence.
 To examine just the workflow shape, use the separate
 `pin-bot-token --workflow .github/workflows/pins-bot.yml` invocation.
 
-Existing or intended home: `scripts/fetch_pinned_source.sh`. Tier: operation.
+Runner: `scripts/policy/workflow/pin-bot-token.sh`. Tier: operation.
 
 ## Source context
 
