@@ -1,6 +1,6 @@
 # contributor-role
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for exact supplied Fleet contributor role receipt verification.
 
 Use Fleet's read-only review preflight with --collaborator and
 --authored-thread to collect the exact actor, thread and effective role.
@@ -29,7 +29,8 @@ records those bindings. Implementation state above remains authoritative.
 
 ### contributor-access-who-may-push-to-main:2 (723–726)
 
-Binding: Finding:  contributor-role: Write alone allows branches/PRs, direct main push blocked by required check unless explicit exemption.
+Binding: The supplied receipt checks the exact human, thread and effective
+repository role. Actual direct push and bypass remain separate observations.
 
 > A green-gated `main` (above) changes what "giving someone access" means: **the Write role is not
 > direct-push to `main`.** A Write collaborator can push branches and open/merge PRs, but a *direct*
