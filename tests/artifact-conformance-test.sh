@@ -1614,6 +1614,7 @@ export STEVEDORE="$SD"
 <plist version="1.0"><dict>
 <key>product</key><string>x</string>
 <key>identifier</key><string>dev.mavergreen.x</string>
+<key>version</key><string>1.0.0-mavericks.1</string>
 <key>outside</key><array>
 <string>Library/Application Support/Mavergreen/x-updater.app</string>
 <string>Library/LaunchAgents/dev.mavergreen.x-updatecheck.plist</string>
@@ -1637,7 +1638,11 @@ PLIST
   SOURCE_DATE_EPOCH=1700000000 sh "$here/../scripts/stage_standalone.sh" "$_st" x 1.0.0-mavericks.1 x86_64 "$_pk/archive/x-1.0.0-mavericks.1-macos-x86_64.tar.gz" >/dev/null 2>&1 \
     || { echo "FAIL: stage_standalone.sh could not build the standalone archive this fixture reads"; exit 1; }
   _f="$(MAVERGREEN_PRODUCT_NAMES="$_pk/product-names" sh "$AF" "$_pk/dist" 1.0.0-mavericks.1 "$_pk")"
-  printf '## Notes\n\n- x\n' > "$_pk/archive/RELEASE_NOTES.md"
+  {
+    printf '## Notes\n\n- x\n\n'
+    . "$here/../scripts/lib/standalone-tree.sh"
+    shipyard_standalone_notes "$_pk/archive/x-1.0.0-mavericks.1-macos-x86_64.tar.gz" 1.0.0-mavericks.1 x w
+  } > "$_pk/archive/RELEASE_NOTES.md"
   _alen="$(wc -c < "$_pk/archive/x-1.0.0-mavericks.1.pkg" | tr -d ' ')"
   sh "$GA" X 1.0.0-mavericks.1 https://github.com/Mavergreen/x/releases/download/1.0.0-mavericks.1/x-1.0.0-mavericks.1.pkg \
     10.9.5 "$_pk/archive/RELEASE_NOTES.md" "sparkle:edSignature=\"x\" length=\"$_alen\"" > "$_pk/archive/x.xml"
@@ -1647,6 +1652,8 @@ PLIST
     || { echo "FAIL: stand-in-feeds.sh must stage a feed for a build that signs nothing"; exit 1; }
   [ -f "$_pk/rehearsal/x.xml" ] && [ -s "$_pk/rehearsal/RELEASE_NOTES.md" ] \
     || { echo "FAIL: stand-in-feeds.sh writes x.xml for x's updater, and stand-in notes for its description"; exit 1; }
+  grep -qxF '### Standalone archive' "$_pk/rehearsal/RELEASE_NOTES.md" ||
+    { echo "FAIL: stand-in notes include the real standalone archive section"; exit 1; }
   _sum="$(cksum < "$_pk/rehearsal/x.xml")"
   MAVERGREEN_PRODUCT_NAMES="$_pk/product-names" sh "$here/../scripts/stand-in-feeds.sh" "$_pk/rehearsal" 1.0.0-mavericks.1 2>/dev/null
   [ "$(cksum < "$_pk/rehearsal/x.xml")" = "$_sum" ] || { echo "FAIL: stand-in-feeds.sh never overwrites a feed"; exit 1; }

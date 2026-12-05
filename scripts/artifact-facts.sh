@@ -1,7 +1,8 @@
 #!/bin/sh
 # platform: host-agnostic -- Mach-O payloads need LIPO, OTOOL and NM off macOS (macho-slices.sh, macho-cxxabi.sh)
-#   usage: artifact-facts.sh <dist-dir> <version> [repo-root [--programs FILE]]
-#          FILE lists source-declared raw Mach-O program basenames, one per line.
+#   usage: artifact-facts.sh <dist-dir> <version> [repo-root [--programs FILE | --standalone-note-output FILE]]
+#          --programs reads source-declared raw Mach-O basenames, one per line.
+#          --standalone-note-output writes the first measured standalone section to a new file.
 #          Emits the fact stream check-artifact-conformance.sh consumes, by inspecting a built dist/
 #          directory and the repo it came from. Deliberately thin: all judgement lives in the
 #          checker, so this can be read in one sitting and the interesting logic stays testable
@@ -32,9 +33,14 @@ dist="${1:?artifact-facts: dist directory required}"
 version="${2:?artifact-facts: version required}"
 root="${3:-$(pwd)}"
 PROGRAMS=
+standalone_note_output=
 if [ $# -gt 3 ];then
-  [ $# = 5 ] && [ "$4" = --programs ] && [ -f "$5" ] && [ ! -L "$5" ] || exit 2
-  PROGRAMS=$5
+  [ $# = 5 ] && [ -n "$5" ] && [ ! -L "$5" ] || exit 2
+  case "$4" in
+    --programs) [ -f "$5" ] || exit 2; PROGRAMS=$5 ;;
+    --standalone-note-output) [ ! -e "$5" ] || exit 2; standalone_note_output=$5 ;;
+    *) exit 2 ;;
+  esac
 fi
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Artifact
@@ -553,6 +559,11 @@ while IFS= read -r f; do
       || abort "$b: cannot read paired requirements: $(cat "$sa_tmp/archive-requires-error")"
   fi
   if [ "$_sa_shape" = pass ] && _sa_note="$(shipyard_standalone_notes "$f" "${version#v}" "" "$_sa_requires" 2>"$sa_tmp/archive-notes-error")";then
+    if [ -n "$standalone_note_output" ];then
+      (set -C; printf '%s\n' "$_sa_note" > "$standalone_note_output") ||
+        abort "cannot publish the measured standalone notes for $b"
+      standalone_note_output=
+    fi
     _sa_note_digest="$(printf '%s\n' "$_sa_note" | shasum -a 256 | cut -d' ' -f1)"
     [ "${#_sa_note_digest}" -eq 64 ] || abort "cannot hash the notes view of $b"
     _sa_requirement_line="$(printf '%s\n' "$_sa_note" | sed -n '/^- It requires /p')"
