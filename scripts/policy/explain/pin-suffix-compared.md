@@ -4,6 +4,13 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
+The offline RE2 adapter at `scripts/policy/renovate-counter.sh ROOT` checks
+locally declared regex managers against captured tracked pin files. It verifies
+that a numeric versioning group covers the counter's exact bytes. Exit 1
+signals a comparison failure. Exit 2 signals unavailable evidence, including a
+missing local Go compiler or an unsupported manager configuration. Legacy
+Check 13 remains the CI entry point.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
