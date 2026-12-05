@@ -11,6 +11,7 @@ if [ "$verb" = topics-check ];then exec sh "$SELF/../repo-topics.sh" check "$@";
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-remote.XXXXXX");trap 'rm -rf "$w"' EXIT
 version=$(sh "$SELF/code-digest.sh") || exit 2
 case "$verb" in
+ create-eligibility)sh "$SELF/create-eligibility.sh" "$version" "$@";exit $?;;
  attention-report)exec sh "$SELF/attention-report.sh" "$version" "$@";;
  pull-check-report|pull-build-report)sh "$SELF/pull-check-report.sh" "$verb" "$version" "$@";exit $?;;
  lifecycle-plan)sh "$SELF/lifecycle-plan.sh" "$@";exit $?;;release-plan)
