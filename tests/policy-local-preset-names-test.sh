@@ -39,14 +39,19 @@ JSON
 run 1 duplicate-build-preset fail
 installed=$w/installed/shipyard
 runtime=$installed/share/cmake/MavericksShipyard/scripts/policy
-mkdir -p "$installed/bin" "$runtime"
+mkdir -p "$installed/bin" "$runtime" "$w/installed/cmake/bin"
 launcher=$installed/bin/shipyard-cmake
 cp "$here/scripts/shipyard-launcher.sh" "$launcher"
 cp "$here/scripts/policy/build-root-default.sh" "$runtime/"
 chmod +x "$launcher"
 native_tool=$cmake_tool
+# spec: scripts/shipyard-launcher.sh -- resolve the paired preset reader from the staged installation on either host.
+case "$native_tool" in
+ /*) ln -s "$native_tool" "$w/installed/cmake/bin/cmake";;
+ *) echo 'FAIL: cmake did not resolve to an executable path' >&2;exit 1;;
+esac
 cmake_tool=$launcher
-SHIPYARD_LAUNCHER_HOST=linux run 1 launcher-duplicate fail
+run 1 launcher-duplicate fail
 cmake_tool=$native_tool
 printf '{unreadable\n' > "$root/CMakeUserPresets.json"
 run 2 malformed blocked
