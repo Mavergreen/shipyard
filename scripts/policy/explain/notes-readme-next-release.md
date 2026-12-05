@@ -1,6 +1,6 @@
 # notes-readme-next-release
 
-State: planned; no executable enforcement is claimed.
+State: implemented for the legacy notes README in a selected committed release proposal.
 
 Contract: Replace stale per-repo release-notes README prose with the generated pointer during that repository next-release migration, rather than performing a family-wide sweep.
 
