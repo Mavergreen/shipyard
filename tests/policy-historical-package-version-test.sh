@@ -48,7 +48,7 @@ run() {
  label=$1;status=$2;verdict=$3;source=$4;evidence=$5;requested=$6
  rc=0
  sh "$p/historical-package-version.sh" --root "$source" --evidence "$evidence" \
-  --tag 6.4.2-mavericks.5 --shipyard-ref "$requested" --out "$w/$label.tsv" || rc=$?
+  --tag "$product_tag" --shipyard-ref "$requested" --out "$w/$label.tsv" || rc=$?
  [ "$rc" = "$status" ] && [ -f "$w/$label.tsv" ] || { echo "FAIL: $label returned $rc or missed its report";exit 1; }
  sh "$p/format.sh" validate "$w/$label.tsv"
  awk -F '\t' -v verdict="$verdict" '
@@ -56,7 +56,9 @@ run() {
   $1=="result" && $2=="historical-rebuild-pin" && $3==verdict {n++}
   END{exit !(authority==1 && n==1)}' "$w/$label.tsv"
 }
-if [ "$#" = 2 ];then
+product_tag=6.4.2-mavericks.5
+case "$#" in
+ 2)
  run exact-packaging-ref 0 pass "$1" "$2" v1.0.987
  run rolling-packaging-ref 1 fail "$1" "$2" v1
  run newer-packaging-ref 1 fail "$1" "$2" v1.0.1014
@@ -64,10 +66,16 @@ if [ "$#" = 2 ];then
  cp "$2"/* "$w/tampered/"
  printf 'changed physical bytes\n' >> "$w/tampered/swift-runtime-6.4.2-mavericks.5.pkg"
  run changed-archive 2 blocked "$1" "$w/tampered" v1.0.987
- shasum -a 256 < "$w/exact-packaging-ref.tsv"
-else
- [ "$#" = 0 ] || exit 2
+ shasum -a 256 < "$w/exact-packaging-ref.tsv";;
+ 3)
+ [ "$3" = tailscale ] || exit 2
+ product_tag=1.102.5-mavericks.3
+ run pre-rename-ref 0 pass "$1" "$2" v1.0.454
+ run newer-packaging-ref 1 fail "$1" "$2" v1.0.987
+ shasum -a 256 < "$w/pre-rename-ref.tsv";;
+ 0)
  mkdir "$w/source" "$w/evidence"
- STEVEDORE= run unresolved-original 2 blocked "$w/source" "$w/evidence" v1.0.987
-fi
+ STEVEDORE= run unresolved-original 2 blocked "$w/source" "$w/evidence" v1.0.987;;
+ *)exit 2;;
+esac
 printf '%s\n' 'PASS: policy-historical-package-version'
