@@ -45,14 +45,17 @@ case "$command" in
   GIT_NO_REPLACE_OBJECTS=1;GIT_GRAFT_FILE=/dev/null
   export GIT_NO_REPLACE_OBJECTS GIT_GRAFT_FILE;;
  # spec: tests/policy-registry-retirement-test.sh -- observe exact immutable first-parent history and changes to the two registry files.
- registry-first-parent|registry-change-commits)
-  case "$command:$#" in registry-first-parent:1|registry-change-commits:2);;*)exit 2;;esac
+ registry-first-parent|registry-change-commits|grandfathered-change-commits)
+  case "$command:$#" in registry-first-parent:1|registry-change-commits:2|grandfathered-change-commits:2);;*)exit 2;;esac
   for revision in "$@";do
    case "${#revision}" in 40|64);;*)exit 2;;esac
    case "$revision" in *[!0-9a-f]*)exit 2;;esac
   done
-  if [ "$command" = registry-first-parent ];then set -- --first-parent --parents "$1" --
-  else set -- --first-parent --full-history "$1..$2" -- scripts/product-names scripts/retiring-cross-names;fi
+  case "$command" in
+   registry-first-parent)set -- --first-parent --parents "$1" --;;
+   registry-change-commits)set -- --first-parent --full-history "$1..$2" -- scripts/product-names scripts/retiring-cross-names;;
+   grandfathered-change-commits)set -- --first-parent --full-history "$1..$2" -- scripts/conventions-grandfathered;;
+  esac
   command=rev-list
   GIT_NO_REPLACE_OBJECTS=1;GIT_GRAFT_FILE=/dev/null
   export GIT_NO_REPLACE_OBJECTS GIT_GRAFT_FILE;;

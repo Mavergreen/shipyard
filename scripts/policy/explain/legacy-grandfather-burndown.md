@@ -1,6 +1,14 @@
 # legacy-grandfather-burndown
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the authored grandfathering table in Shipyard's checkout.
+
+The checkout checker verifies sorted unique records and binds standalone
+exceptions to the registered owner. It compares first-parent versions of
+the actual table from the frozen conventions inventory at `1d94a834` through
+the current checkout. A new row or an attempt to restore a retired row fails
+even when the count stays unchanged. Incomplete history blocks the proof.
+The existing regeneration command still gathers observations from callers and
+shipped artifacts when maintainers review which rows should be removed.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
@@ -72,4 +80,4 @@ Binding: Finding:  legacy-grandfather-burndown: sorted unique well-formed per-ch
 > (or `LIPO`, `OTOOL` and `NM`), and a release it cannot read fails the run. A new check that needs the
 > treatment adds its name to that script, the test and this paragraph.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --root .` from a Shipyard checkout with the complete first-parent history.
