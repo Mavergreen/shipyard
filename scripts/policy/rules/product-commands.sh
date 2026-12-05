@@ -5,6 +5,7 @@ set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 id=${1:-}
+cmake_only=0
 case "$id" in
  launcher-only)
   all_runners=0;deviation=shipyard-cmake-only
@@ -12,6 +13,9 @@ case "$id" in
  packager-shared)
   all_runners=1;deviation=packager
   repair='use the shared portable packaging seam or declare an exact packager path with its reason and exit';;
+ cmake-https-offline)
+  all_runners=0;cmake_only=1
+  repair='fetch the pinned source with a shared fetch helper and give CMake a local source path';;
  *)exit 2;;
 esac
 shift
@@ -63,9 +67,22 @@ inspect() {
   shell)shell_calls "$file" && cp "$w/calls" "$w/found";;
   workflow)workflow_calls "$file";;
   cmake)
-   awk -f "$SELF/cmake-packager.awk" "$file" > "$w/cmake-tools" &&
-   awk '{print NR "\t" $0}' "$w/cmake-tools" > "$w/found";;
+   awk -v network="$cmake_only" -f "$SELF/cmake-packager.awk" "$file" > "$w/cmake-tools" || return 2
+   if [ "$cmake_only" = 1 ]; then
+    cp "$w/cmake-tools" "$w/found"
+   else
+    awk '{print NR "\t" $0}' "$w/cmake-tools" > "$w/found"
+   fi;;
  esac
+}
+report_downloads() {
+ awk -F '\t' '$1=="https" && !seen[$2]++ {line=line (line==""?"":", ") $2} END{print line}' "$w/found" > "$w/https"
+ IFS= read -r downloads < "$w/https"
+ if [ -n "$downloads" ];then
+  result fail "$path" "CMake requires an HTTPS downloader for $downloads" "$repair"
+ elif grep -q '^unresolved[[:space:]]' "$w/found";then
+  result blocked "$path" 'the download operand could resolve to HTTPS' "$repair"
+ fi
 }
 origin_checked=no;origin_status=0
 read_origin() {
@@ -98,9 +115,12 @@ if [ "$kind" != product ];then
 elif ! sh "$SELF/source-scope.sh" "$root" "$snapshot" --out "$w/authored";then
  result blocked . 'authored source ownership is unavailable' 'restore verified tracked source ownership'
 else
- awk -F '\t' -v packager="$all_runners" '
-  $1=="subject" && $7=="tracked" && $2!~/^tests\// && (!packager || $2!~/^test\//) {
-   if($2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ ||
+ awk -F '\t' -v packager="$all_runners" -v network="$cmake_only" '
+  $1=="subject" && $7=="tracked" && $2!~/^tests\// && (!(packager || network) || $2!~/^test\//) {
+   if(network) {
+    if($2~/[.]cmake$/ || $2~/(^|\/)CMakeLists[.]txt$/)print "cmake\t" $2 "\t" $5
+   }
+   else if($2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ ||
       (packager && $2~/(^|\/)action[.]ya?ml$/))print "workflow\t" $2 "\t" $5
    else if($2~/[.]sh$/)print "shell\t" $2 "\t" $5
    else if(packager && ($2~/[.]cmake$/ || $2~/(^|\/)CMakeLists[.]txt$/))print "cmake\t" $2 "\t" $5
@@ -108,7 +128,7 @@ else
  ' "$w/authored" > "$w/subjects"
  if [ ! -s "$w/subjects" ];then
   result not-applicable . 'no applicable authored command source' -
- elif ! staged_deviations;then
+ elif [ "$cmake_only" = 0 ] && ! staged_deviations;then
   result blocked INGREDIENTS.md 'command deviations cannot be verified' 'restore regular tracked declarations with a scope and reason'
  elif ! policy_freeze_source_set "$root" "$w/subjects" "$w/staged" "$w/staged-inventory";then
   result blocked . 'authored command source is unavailable or changed' 'restore unchanged regular tracked source'
@@ -119,6 +139,8 @@ else
    rm -f "$w/model"
    if ! inspect > "$w/parser-out" 2> "$w/parser-error";then
     result blocked "$path" 'the native source reader could not establish command use' 'restore supported authored source and the complete native reader'
+   elif [ "$cmake_only" = 1 ];then
+    report_downloads
    elif [ -s "$w/found" ];then
     reason=$(shipyard_deviation_reason "$w/facts" "$deviation" "$path")
     if [ -n "$reason" ];then
@@ -135,7 +157,13 @@ else
     fi
    fi
   done < "$w/subjects"
-  [ -s "$w/results" ] || result pass . 'applicable authored source has no unwrapped tool invocations' -
+  if [ ! -s "$w/results" ];then
+   if [ "$cmake_only" = 1 ];then
+    result pass . 'applicable CMake source has no HTTPS download operands' -
+   else
+    result pass . 'applicable authored source has no unwrapped tool invocations' -
+   fi
+  fi
  fi
 fi
 if [ "$origin_checked" = yes ];then

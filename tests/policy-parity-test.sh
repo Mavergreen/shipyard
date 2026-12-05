@@ -28,6 +28,7 @@ clean	automerge-preset-no-repeat	not-applicable
 clean	automerge-policy	not-applicable
 clean	build-output-ignored	not-applicable
 clean	cannot-verify-blocked	pass
+clean	cmake-https-offline	not-applicable
 clean	consumer-preset-inheritance	not-applicable
 clean	ingredients-present	pass
 clean	launcher-only	not-applicable
@@ -67,6 +68,7 @@ tracked-version	automerge-preset-no-repeat	not-applicable
 tracked-version	automerge-policy	not-applicable
 tracked-version	build-output-ignored	not-applicable
 tracked-version	cannot-verify-blocked	pass
+tracked-version	cmake-https-offline	not-applicable
 tracked-version	consumer-preset-inheritance	not-applicable
 tracked-version	ingredients-present	pass
 tracked-version	launcher-only	not-applicable
@@ -106,6 +108,7 @@ tracked-work	automerge-preset-no-repeat	not-applicable
 tracked-work	automerge-policy	not-applicable
 tracked-work	build-output-ignored	not-applicable
 tracked-work	cannot-verify-blocked	pass
+tracked-work	cmake-https-offline	not-applicable
 tracked-work	consumer-preset-inheritance	not-applicable
 tracked-work	ingredients-present	pass
 tracked-work	launcher-only	not-applicable

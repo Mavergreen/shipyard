@@ -1,10 +1,15 @@
 # cmake-https-offline
 
-State: planned; no executable enforcement is claimed.
+State: implemented by the checkout policy.
 
-Contract: The cmake product has no HTTPS downloader. Use shared pinned fetch/clone helpers and the offline FetchContent pattern rather than HTTPS file(DOWNLOAD) or FetchContent.
+The native reader checks tracked authored CMake files for HTTPS operands in
+`file(DOWNLOAD)`, `FetchContent_Declare` and `FetchContent_Populate`. It
+recognizes multiline invocations and bracket arguments. Comments, quoted
+examples and local sources can pass. When a download operand starts with
+an unresolved expansion, the check requires explicit source evidence.
 
-Intended home: `scripts/mavericks_fetch.sh`.
+Fetch dependencies through a shared pinned fetch helper and give CMake the
+local source directory or archive.
 
 ## Source context
 
@@ -22,4 +27,4 @@ Binding: Use shared pinned fetch/clone helpers and offline FetchContent; the pro
 >   (tarball, pinned SHA-256), `clone_pinned.sh` (git, pinned digest), or `fetch_pinned_source.sh`
 >   (a commit's tarball, pinned SHA-256).
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-cmake-https-offline-test.sh` for the public gate fixture.
