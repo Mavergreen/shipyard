@@ -3,12 +3,13 @@
 # spec: tests/policy-snapshot-test.sh -- complete current Git subjects or a verified export, never an empty fallback.
 set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
-ROOT=.; OUT=; IMPORT=; EXPORT=; REQUIRED=; TREE=0
+ROOT=.; OUT=; IMPORT=; EXPORT=; REQUIRED=; TREE=0; TRACKED_ONLY=0
 nl='
 '
 tab="$(printf '\t')"; cr="$(printf '\r')"
 while [ $# -gt 0 ]; do
   if [ "$1" = --tree ]; then TREE=1; shift; continue; fi
+  if [ "$1" = --tracked-only ]; then TRACKED_ONLY=1; shift; continue; fi
   [ $# -ge 2 ] || { echo 'policy-snapshot: option needs value' >&2; exit 2; }
   case "$1" in
     --require) REQUIRED="$REQUIRED$2$nl" ;;
@@ -18,6 +19,7 @@ while [ $# -gt 0 ]; do
   shift 2
 done
 [ "$TREE" = 0 ] || [ -z "$IMPORT$EXPORT$REQUIRED" ] || exit 2
+[ "$TRACKED_ONLY" = 0 ] || { [ "$TREE" = 0 ] && [ -z "$IMPORT$EXPORT$REQUIRED" ]; } || exit 2
 [ -z "$EXPORT" ] || { [ -z "$OUT$IMPORT" ] || { echo 'policy-snapshot: conflicting export options' >&2; exit 2; }; OUT=$EXPORT; }
 [ -n "$OUT" ] && [ -d "$ROOT" ] || { echo 'policy-snapshot: needs --root DIR and --out FILE (or --write-export FILE)' >&2; exit 2; }
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
@@ -60,7 +62,11 @@ elif [ -n "$IMPORT" ]; then
   done < "$IMPORT"
 else
   sh "$SELF/git-read.sh" "$ROOT" ls-files --cached > "$w/tracked" || die 'Git cannot enumerate tracked files (use a verified export without Git)'
-  sh "$SELF/git-read.sh" "$ROOT" ls-files --others --exclude-standard > "$w/candidates" || die 'Git cannot enumerate candidate files'
+  if [ "$TRACKED_ONLY" = 1 ];then
+    : > "$w/candidates"
+  else
+    sh "$SELF/git-read.sh" "$ROOT" ls-files --others --exclude-standard > "$w/candidates" || die 'Git cannot enumerate candidate files'
+  fi
   sh "$SELF/git-read.sh" "$ROOT" diff --name-only > "$w/changed" || die 'Git cannot compare the index'
   cat "$w/tracked" "$w/candidates" > "$w/raw" || die 'cannot combine subjects'
   LC_ALL=C sort -u "$w/raw" > "$w/paths" || die 'cannot sort subjects'

@@ -1,6 +1,11 @@
 # no-clt-native
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for declared Mavericks workflow shell source review.
+
+Run `native-guest-tools.sh ROOT` against a Git checkout to measure both guest
+tool rules against the same tracked snapshot. Exit 1 reports a measured
+violation. Exit 2 reports an unavailable or indeterminate measurement. The
+report identifies the snapshot and carries the per-rule results.
 
 Existing or intended home: `scripts/check-shell-portability.sh`. Tier: operation.
 
