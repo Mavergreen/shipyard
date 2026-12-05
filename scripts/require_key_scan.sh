@@ -17,12 +17,17 @@
 #       this script is where its absence becomes visible on publish.
 set -eu
 [ "$#" -eq 2 ] || { echo "usage: require_key_scan.sh DIST RECORD_DIR" >&2; exit 2; }
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 DIST="$1"; RECORD="$2/sparkle-key-scan.txt"
 
-grep -rlq 'sparkle:edSignature' "$DIST" 2>/dev/null || exit 0
-if [ -s "$RECORD" ]; then
-  echo "signing-key scan: $(cat "$RECORD")"
-  exit 0
-fi
-echo "::error::this release is signed (it carries a sparkle:edSignature), but no scan-for-key.yml job scanned this run's logs and release files for the signing key -- refusing to publish. Add one between the job that signs and publish, under always() (see scan-for-key.yml), or find out why it did not run."
+sh "$SELF/policy/regular-output-tree.sh" "$DIST" || { echo '::error::could not enumerate the release files for signature inspection' >&2;exit 2; }
+signature_status=0
+grep -rlF -- 'sparkle:edSignature' "$DIST" > /dev/null || signature_status=$?
+case "$signature_status" in
+  0);;
+  1)exit 0;;
+  *)echo '::error::could not inspect every release file for a signature' >&2;exit 2;;
+esac
+sh "$SELF/policy/key-scan-record.sh" verify "$DIST" "$RECORD" && exit 0
+echo "::error::this release is signed (it carries a sparkle:edSignature), but has no valid scan-for-key.yml record for this run attempt and these release files -- refusing to publish. Add a scan between the sign and publish jobs under always(), or inspect the scan job and its artifact."
 exit 1

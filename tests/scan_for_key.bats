@@ -1,9 +1,7 @@
 # platform: host-agnostic
 bats_require_minimum_version 1.5.0
 
-# scan_for_key.py FILE... fails when any file carries a piece of $SPARKLE_PRIVATE_KEY in any encoding
-# a log or a release file could plausibly carry it in -- and says where, never what. It is the check
-# every real signing run's logs go through (scan-for-key.yml). Keys here are throwaway random bytes.
+# spec: scripts/scan_for_key.py -- scan synthetic key fragments and verify that findings name their locations.
 setup() {
   command -v python3 >/dev/null || skip "python3 not installed (CI-only script)"
   ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -14,7 +12,7 @@ setup() {
 }
 
 scan() { SPARKLE_PRIVATE_KEY="$KEY" python3 "$ROOT/scripts/scan_for_key.py" "$@"; }
-# bytes START..START+LEN of the key blob, encoded as ENCODING
+# spec: scripts/scan_for_key.py -- generate a fragment of the fixture bytes in the selected encoding.
 slice() {  # START LEN ENCODING
   python3 - "$T/key.bin" "$1" "$2" "$3" <<'EOF'
 import base64, sys
@@ -63,10 +61,7 @@ plant() {  # TEXT -- a log with TEXT on its third line
   [ "$status" -eq 1 ]
 }
 
-# The public half is printed on purpose (assert_update_trusted.sh names the keys it checks), and
-# knowing it helps no one sign.
-# A release artifact is a tree, not a flat list: openssh's carries dist/pkg-scripts/, and the first
-# real scan refused to call "Is a directory" a pass -- correctly, but it had scanned nothing.
+# spec: .github/workflows/scan-for-key.yml -- scan nested release files as well as the job logs.
 @test "a directory is scanned file by file, all the way down" {
   mkdir -p "$T/dist/pkg-scripts/deeper"
   echo 'clean notes' > "$T/dist/RELEASE_NOTES.md"
@@ -104,6 +99,12 @@ plant() {  # TEXT -- a log with TEXT on its third line
 @test "no key to look for is a usage error, not a pass" {
   run --separate-stderr env -i PATH="$PATH" python3 "$ROOT/scripts/scan_for_key.py" "$T/clean.log"
   [ "$status" -eq 2 ]
+}
+
+@test "a key with no measurable window is a usage error" {
+  KEY=short run --separate-stderr scan "$T/clean.log"
+  [ "$status" -eq 2 ]
+  [[ "$stderr" == *"too short"* ]] || false
 }
 
 @test "a file it cannot read is an error, not a pass" {

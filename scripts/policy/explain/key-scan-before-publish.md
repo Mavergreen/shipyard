@@ -1,8 +1,13 @@
 # key-scan-before-publish
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The scan workflow records a completed scan of the
+finished logs and release files for one GitHub run attempt. The publisher
+requires the record for a signed release and checks the release inventory's
+relative paths and content digests against it. An unreadable distribution
+blocks signature inspection. A failed scan creates no record.
 
-Existing or intended home: `scripts/sign_and_appcast.sh`. Tier: runtime.
+Home: `scripts/require_key_scan.sh` and `scripts/policy/key-scan-record.sh`.
+Fixtures: `tests/require_key_scan.bats` and `tests/scan_for_key.bats`.
 
 ## Source context
 
@@ -46,4 +51,5 @@ Binding: Finding:  key-scan-before-publish: completed scan adoption, publisher s
 >       `check-family-conventions.sh` (check 12) fails a repo that signs without the job. compat is
 >       exempt by omission: it is not on GitHub
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+The workflow graph separately checks that the scan waits for the signing
+attempt and that publishing waits for the scan.
