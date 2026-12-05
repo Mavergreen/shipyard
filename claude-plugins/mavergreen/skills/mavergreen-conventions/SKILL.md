@@ -3974,10 +3974,8 @@ it here.** A silently dropped increment is how the family drifted in the first p
 - Hardcoding the upstream version in a test → self-blocks the next Renovate automerge.
 - `ignoreTests: false` (default) but no PR check → automerge **stalls forever**. Add the `pull_request`
   gate or set `ignoreTests: true`.
-- Auto-cutting on main with `cancel-in-progress: true` → a rapid second push cancels the release mid-flight.
-- Copying an older repo's **shared-group** `concurrency:` block → a queued publishing run is evicted by
-  the next arrival and its release silently never happens: no tag, nothing red. Key the group on
-  `github.run_id` so a run that can publish is alone in it.
+<!-- shipyard-policy retired common-mistakes:5 -->
+<!-- shipyard-policy retired common-mistakes:6 -->
 - Adding a PR trigger without the `rel=no unless main` guard → a PR build tries to publish.
 - Committing `VERSION`, or building assuming it exists → it's gitignored/workflow-written.
 - Reaching for a PAT to create the release tag → `gh release create` mints it under `GITHUB_TOKEN`.
