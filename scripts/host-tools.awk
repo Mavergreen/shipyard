@@ -9,7 +9,7 @@ function push(v) { st[++depth] = v }
 function scans_cases() {
   return check=="" || check=="launcher-only" || check=="history-version-use" ||
          check=="installer-hook" || shell_trace() || check=="compiler-deviation" ||
-         check=="packager-shared"
+         check=="packager-shared" || check=="consumer-prefix"
 }
 function case_at(phase) {
   return scans_cases() && cases>0 && case_depth[cases]==depth && case_phase[cases]==phase
@@ -100,6 +100,23 @@ function finish_unbound_shell() {
   if (guest_shell_line) print guest_shell_line "\t@opaque"
   guest_shell_line=0
 }
+function consumer_setting(word, leaf) {
+ if(word!~/^(CMAKE_PREFIX_PATH|MavericksShipyard_DIR)(:[A-Za-z]+)?=/)return
+ leaf=word;sub(/[:=].*/,"",leaf)
+ report(leaf)
+}
+function consumer_cmake_option(word, option) {
+ if(consumer_prefix_arg) {
+  if(word~/^\/usr\/local\/mavergreen\/shipyard(\/|$)/)report("manual-install")
+ } else if(consumer_define || substr(word,1,2)=="-D") {
+  option=word;if(!consumer_define)sub(/^-D/,"",option)
+  consumer_setting(option)
+ } else if(word=="--install")consumer_install=1
+ else if(consumer_install && word~/^--prefix=\/usr\/local\/mavergreen\/shipyard(\/|$)/)
+  report("manual-install")
+ consumer_define=(word=="-D")
+ consumer_prefix_arg=(consumer_install && word=="--prefix")
+}
 function word_done(   base,quoted,definition) {
   if (!inword) return
   inword = 0;quoted=word_quoted;word_quoted=0
@@ -126,6 +143,7 @@ function word_done(   base,quoted,definition) {
     }
     return
   }
+  if (consumer_cmake) {consumer_cmake_option(w);return}
   if (compiler_configure) {
     definition=w
     if (compiler_define || sub(/^-D/,"",definition)) {
@@ -153,6 +171,10 @@ function word_done(   base,quoted,definition) {
   if (!cmdpos) return
   if (skiparg) { skiparg = 0; return }
   if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
+    if(check=="consumer-prefix" && w~/^(CMAKE_PREFIX_PATH|MavericksShipyard_DIR)=/) {
+      if(cmdword=="export")consumer_setting(w)
+      else consumer_env=w
+    }
     if (check=="compiler-deviation" && w~/^(CC|CXX|OBJC|OBJCXX|CC_host|CXX_host)=\/usr\/bin\/clang([+][+])?$/)
       report("/usr/bin/clang")
     if(check=="history-version-use" && w~/^(MAVERICKS_ROOT|SHIPYARD_VERSION_SOURCE_ROOT)=/)history_env_override=1
@@ -176,7 +198,7 @@ function word_done(   base,quoted,definition) {
   if (check=="launcher-only" && w~/(^|\/)xcrun$/) { flags=1;cmdword=w;return }
   if (flags && cmdword=="xcrun" && w~/^(--find|-f)$/) { cmdpos=0;flags=0;return }
   if (flags && cmdword=="xcrun" && w~/^(--sdk|--toolchain|-sdk|-toolchain)$/) { skiparg=1;return }
-  if (w in prefix || (shell_trace() && w=="/usr/bin/env")) {
+  if ((check=="consumer-prefix" && w=="export") || w in prefix || (shell_trace() && w=="/usr/bin/env")) {
     flags=1; sudo=(w=="sudo"); cmdword=w; return
   }
   if (flags && cmdword == "command" && w ~ /^-[vV]$/) { cmdpos = 0; flags = 0; return }
@@ -189,6 +211,11 @@ function word_done(   base,quoted,definition) {
   } else if (check == "cmake-build-output") {
     if (outside_checkout && base~/^(cd|pushd|popd)$/) cmake_moved=1
     if (!fndef && base~/^(cmake|shipyard-cmake)$/) cmake_call=1
+  } else if (check == "consumer-prefix") {
+    if (!fndef && base~/^(cmake|shipyard-cmake)$/) {
+      consumer_cmake=1
+      if(consumer_env!="")consumer_setting(consumer_env)
+    }
   } else if (check == "compiler-deviation") {
     if (!fndef && w~/^\/usr\/bin\/clang([+][+])?$/)report(w)
     if (!fndef && base~/^(cmake|shipyard-cmake)$/)compiler_configure=1
@@ -223,6 +250,8 @@ function atcmd() {
   cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0
   installer_set = installer_option = package_stevedore = package_transfer = 0
   compiler_xcrun = compiler_xcrun_option = compiler_configure = compiler_define = 0
+  consumer_cmake = consumer_define = consumer_install = consumer_prefix_arg = 0
+  consumer_env=""
 }
 BEGIN {
   n = split("otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil PlistBuddy", b, " ")
@@ -259,8 +288,8 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       else if (inword) w = w c
       i++; continue
     }
-    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
-    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
     if (c == " " || c == "\t") { word_done(); i++; continue }
     if (c == "#" && !inword) break
     if (c == "$" && substr(s, i + 1, 1) == "(") {
