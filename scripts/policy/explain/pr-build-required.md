@@ -1,6 +1,16 @@
 # pr-build-required
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for a supplied Fleet current Renovate PR report
+with an observed named direct shared-CMake build step.
+
+Pass the Fleet `preflight --check-context` JSON to
+`sh scripts/policy/remote.sh pull-build-report --repo OWNER/NAME --pull-request N --expected-head SHA --expected-base SHA --check-context NAME --workflow-source FILE --build-step NAME`.
+The receiver checks the exact applicable workflow bytes, the observed
+Renovate author, the named direct configure/build recipe, and the same
+current PR job attempt. A reported failed step retains its failure
+conclusion. This scope proves a real PR build step, while the success
+of the build, all provider settings, and any explicit no-build
+Renovate exception have their own evidence.
 
 Existing or intended home: `fleet:configure`. Tier: remote.
 

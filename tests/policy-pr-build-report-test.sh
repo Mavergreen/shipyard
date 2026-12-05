@@ -4,6 +4,11 @@
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 policy=$here/scripts/policy
+# spec: scripts/policy/registry.tsv -- the public list names the direct supplied build scope.
+sh "$here/scripts/policy-check.sh" --list | awk -F '\t' '
+ $1=="pr-build-required" && $2=="implemented" && $3=="observed-renovate-pr-direct-shared-cmake-step" {found++}
+ END{exit found!=1}
+'
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-pr-build.XXXXXX");trap 'rm -rf "$w"' EXIT
 cat > "$w/workflow.yml" <<'YAML'
 name: Release
@@ -23,6 +28,7 @@ cat > "$w/report.in" <<'JSON'
 {
  "schema":"fleet/v1","command":"preflight","generated":"2026-12-05T16:55:48Z","execution_authority":"none",
  "repository":"Mavergreen/tailscale","repository_id":12341234,"pull_number":69,"context":"build",
+ "pull_request_author":"renovate[bot]","pull_request_author_type":"Bot",
  "head_revision":"c03ea87d57131f2dfc28364cbe678a063b3da6d9",
  "base_revision":"1ea5b3345e879e1d1a85b6c1d103d31ca9c9591c",
  "test_merge":"180e4fd4e697bb43e42c6b726bcd46e1cee15728",
@@ -53,7 +59,7 @@ awk -F '\t' '
  $1=="result" && $2=="pr-build-required" && $3=="pass" && $4=="https://github.com/Mavergreen/tailscale/pull/69" &&
  $5~/step=Build the product/ && $5~/number=8/ && $5~/conclusion=failure/ {n++} END{exit n!=1}
 ' "$w/out"
-for change in replaced-source no-build-command push-only skipped-step duplicate-step;
+for change in replaced-source no-build-command push-only wrong-author skipped-step duplicate-step;
 do
  cp "$w/workflow.yml" "$w/candidate"
  render "$w/workflow.yml"
@@ -63,6 +69,7 @@ do
    sed 's/shipyard-cmake --build/echo shipyard-cmake --build/' "$w/workflow.yml" > "$w/candidate"
    render "$w/candidate";;
   push-only) sed 's/  pull_request:/  push:/' "$w/workflow.yml" > "$w/candidate";render "$w/candidate";;
+  wrong-author) sed 's/"pull_request_author":"renovate\[bot\]"/"pull_request_author":"contributor"/' "$w/report.json" > "$w/replacement";mv "$w/replacement" "$w/report.json";;
   skipped-step) sed 's/"conclusion":"failure"/"conclusion":"skipped"/' "$w/report.json" > "$w/replacement";mv "$w/replacement" "$w/report.json";;
   duplicate-step)
    sed 's/{"name":"Build the product","number":8,"status":"completed","conclusion":"failure"}/&, &/' "$w/report.json" > "$w/replacement"
