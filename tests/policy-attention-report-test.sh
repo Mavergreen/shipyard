@@ -4,6 +4,12 @@
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 policy=$here/scripts/policy
+# spec: scripts/policy/registry.tsv -- supplied drafts have a visible read-only scope.
+sh "$here/scripts/policy-check.sh" --list | awk -F '\t' '
+ $1=="reply-suggested-only" && $2=="implemented" &&
+ $3=="bound-issue-or-pr-and-draft-text-without-execution-authority" {found++}
+ END{exit found!=1}
+'
 # spec: scripts/policy/registry.tsv -- verify the public receiver scope for typed, supplied evidence.
 sh "$here/scripts/policy-check.sh" --list | awk -F '\t' '
  $1=="stuck-renovate-diagnosed" && $2=="implemented" && $3=="matched-open-pull-and-provider-check-head-or-conflict" {found++}
@@ -77,9 +83,11 @@ for change in human-author no-blocker legacy-unbound wrong-check-head invalid-co
  awk -F '\t' '$1=="result" && $2=="stuck-renovate-diagnosed" && $3=="blocked" {found=1} END{exit !found}' "$w/blocked"
 done
 # spec: scripts/policy/explain/reply-suggested-only.md -- missing or denied evidence cannot prove that nobody is waiting.
-for change in wrong-repo operation-payload duplicate-field no-draft unread;do
+for change in wrong-repo wrong-item whitespace-draft operation-payload duplicate-field no-draft unread;do
  case "$change" in
   wrong-repo) sed 's@Mavergreen/widget/issues/2@another/widget/issues/2@' "$w/fleet.json" > "$w/change";;
+  wrong-item) sed 's/"item":"widget#2"/"item":"widget#3"/' "$w/fleet.json" > "$w/change";;
+  whitespace-draft) sed 's/Suggested reply: “Thanks for following up on the 100% reproducible issue.”/Suggested reply: “  ”/' "$w/fleet.json" > "$w/change";;
   operation-payload) sed 's/"kind":"needs-reply"/"operation":"post-comment","kind":"needs-reply"/' "$w/fleet.json" > "$w/change";;
   duplicate-field) sed 's/"schema":"fleet\/v1"/"schema":"fleet\/v1","schema":"fleet\/v1"/' "$w/fleet.json" > "$w/change";;
   no-draft) sed 's/"kind":"needs-reply"/"kind":"red-workflow"/g' "$w/fleet.json" > "$w/change";;

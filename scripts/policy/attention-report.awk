@@ -44,6 +44,12 @@ function diagnosis_evidence(path, head,base,check,check_head,name,conclusion) {
  why=why " [head=" head ", base=" base ", check=" check ", conclusion=" conclusion "]"
  return 1
 }
+# spec: tests/policy-attention-report-test.sh -- quote marks and whitespace alone supply no reply text.
+function has_reply_draft(text) {
+ if(!sub(/^Suggested reply: /,"",text))return 0
+ gsub(/"|“|”/,"",text)
+ return text~/[^[:space:]]/
+}
 function add_finding( number,prefix,pull) {
  prefix=repo "#"
  if(index(item,prefix)!=1)refuse("finding item is outside the selected repository")
@@ -53,7 +59,7 @@ function add_finding( number,prefix,pull) {
  if(number!~/^[1-9][0-9]*$/ || (!pull && (kind!="needs-reply" || locator!=prefix "/issues/" number)))
   refuse("finding locator is outside the selected repository")
  if(finding_seen[number]++ || why=="" || remedy=="" || remedy~/%09|%0A|%0D/ ||
-    (kind=="needs-reply" && remedy!~/^Suggested reply: .+/))
+    (kind=="needs-reply" && !has_reply_draft(remedy)))
   refuse("invalid or duplicate finding")
  records[++n]="result\t" rule "\tpass\t" locator "\t" why "\t" remedy
 }
