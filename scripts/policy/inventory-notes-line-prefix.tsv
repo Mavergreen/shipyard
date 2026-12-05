@@ -1,0 +1,8 @@
+# inventory-implementation-adjudication/v1
+reviewer	Codex native executor
+contract	notes-line-prefix
+runner	scripts/policy/rules/release-notes.sh
+scope	The exact authored tag-prefix clause also binds the renderer operation. The reviewed source bytes and other contract bindings are preserved.
+validation	tests/policy-inventory-review-test.sh; tests/release-notes-test.sh
+unit	multiple-upstream-lines:16	2db907ab101e3a073b7814935cfc2f5e886ced3bcb9d3c429000b3c79dc77ffa	f98c781d8c1e077dc1d800531ce0bd253bb69c593de894b972e4b445fb8b719c	f9f2f29e8b064fdb21796bfa70e6ad347c2948e3c9560a338a0cbcac1f4c02f2
+unit	release-notes:10	85a710b0be7cb39f24a9eace3a4c3f73758290ec91b35fabe0e3f98580bfcec2	e9dbb5ccfca63da9ef8ab76956ebffaacca3bb13c1c216acb4058d559305c7b8	542a505c8cfd16bbbecacd9fa79b0ff314683eff7986b7d05b22a346d4ced2ec
