@@ -4,6 +4,13 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
 
+The shared macOS product installer checks the target manifest against the
+version in the selected package before recording an installation. Its fixtures
+cover a successful installer exit with an older manifest, a missing manifest,
+and a valid package whose manifest version differs from its release tag. A
+release guest still needs evidence that it installed and checked its own
+source-selected package.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
