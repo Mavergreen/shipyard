@@ -4,6 +4,14 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
+The native workflow reader verifies the direct modern-smoke package route.
+Run `sh scripts/policy/workflow/modern-smoke-source.sh WORKFLOW PRODUCT
+tests/SMOKE.sh` to check that the required job downloads a single artifact from
+its own run, guards for an arm64 runner, installs the versioned package, and
+passes that version to the smoke suite. It also checks that the shared
+publisher depends on the job. The CMake release workflow uses this route.
+Hosted runner results and other smoke routes require separate proof.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
