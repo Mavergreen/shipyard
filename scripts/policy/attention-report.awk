@@ -22,22 +22,23 @@ function finding_fields(path) {
  if(kind!~/^(cannot-read|stuck-pr|red-workflow|needs-reply|retry-in-progress)$/)refuse("unknown finding kind")
 }
 # spec: tests/policy-attention-report-test.sh -- require the provider's observed current head and typed diagnostic fields.
-function diagnosis_evidence(path, head,base,check,name,conclusion) {
+function diagnosis_evidence(path, head,base,check,check_head,name,conclusion) {
  if(!(path in K))return 0
  require(path,"map")
  head=string_field(path "/head")
  base=string_field(path "/base")
  if(length(head)!=40 || head!~/^[0-9a-f]+$/ || base=="" || base~/%09|%0A|%0D/)return 0
  if(blocker=="merge-conflict") {
-  if((path "/check_id") in K || (path "/check_name") in K || (path "/conclusion") in K)return 0
+  if((path "/check_id") in K || (path "/check_head") in K || (path "/check_name") in K || (path "/conclusion") in K)return 0
   why=why " [head=" head ", base=" base "]"
   return 1
  }
  count_field(path "/check_id")
  check=V[path "/check_id"]
+ check_head=string_field(path "/check_head")
  name=string_field(path "/check_name")
  conclusion=string_field(path "/conclusion")
- if(check=="0" || name=="" ||
+ if(check=="0" || check_head!=head || name=="" ||
     (blocker=="failed-current-head-check" && conclusion!~/^(failure|timed_out)$/) ||
     (blocker=="workflow-approval-required" && conclusion!="action_required"))return 0
  why=why " [head=" head ", base=" base ", check=" check ", conclusion=" conclusion "]"
@@ -61,7 +62,7 @@ $1~/^(map|list|scalar)$/ {
  if($2=="$" || $2~/^\$\/(schema|command|generated|checked|findings)$/ ||
     $2~/^\$\/checked\/(repos|prs|issues|runs)$/ ||
     $2~/^\$\/findings\/[0-9]+(\/(repo|item|url|kind|since|why|fix|pull_request_author|blocker))?$/ ||
-    $2~/^\$\/findings\/[0-9]+\/blocker_evidence(\/(head|base|check_id|check_name|conclusion))?$/)next
+    $2~/^\$\/findings\/[0-9]+\/blocker_evidence(\/(head|base|check_id|check_head|check_name|conclusion))?$/)next
  bad=1
 }
 END {
