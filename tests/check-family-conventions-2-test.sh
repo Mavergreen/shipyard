@@ -83,7 +83,7 @@ sa_refused "$work/sa6" "a second call without --feed-dir"
 #       versioning that COMPARES N. Renovate's default coerces the suffix away, so .1 and .4
 #       compare equal and the bot proposes nothing: swift-runtime's swift-toolchain pin sat at
 #       6.3.3-mavericks.1 while .4 shipped, with a manager wired and green.
-MMVER='regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-mavericks\.(?<build>\d+)$'
+MMVER='regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-mavericks\\.(?<build>\\d+)$'
 mkrepo "$work/mv"   # swift-runtime's shape: an inline pin in a shared file, default versioning
 printf 'TOOLCHAIN_REF="6.3.3-mavericks.1"\n' > "$work/mv/build.sh"
 printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"regex","managerFilePatterns":["/^build\\.sh$/"],"matchStrings":["TOOLCHAIN_REF=\"(?<currentValue>[^\"]+)\""],"depNameTemplate":"Mavergreen/swift-toolchain","datasourceTemplate":"github-releases"}]}' \
@@ -94,12 +94,11 @@ printf '%s\n' "$out" | grep -q 'Mavergreen/swift-toolchain' || { echo "FAIL shou
 printf '%s\n' "$out" | grep -q 'mavericks' || { echo "FAIL should name the -mavericks.N versioning: $out"; exit 1; }
 # spec: with the family's versioning regex (container-tools/tailscale tracking golang), it must
 #       pass.
-python3 - "$work/mv/.github/renovate.json" "$MMVER" <<'PY'
-import json, sys
-p = sys.argv[1]; c = json.load(open(p))
-c["customManagers"][0]["versioningTemplate"] = sys.argv[2]
-json.dump(c, open(p, "w"))
-PY
+{
+  sed '$s/}]}$//' "$work/mv/.github/renovate.json"
+  printf ',"versioningTemplate":"%s"}]}\n' "$MMVER"
+} > "$work/renovate-with-counter"
+mv "$work/renovate-with-counter" "$work/mv/.github/renovate.json"
 (cd "$work/mv" && git add -A) >/dev/null 2>&1 || exit 1
 (cd "$work/mv" && sh "$S" >/dev/null) || { echo "FAIL a -mavericks.N pin with the family versioning should pass"; exit 1; }
 # spec: scripts/check-family-conventions.sh -- but a regex that matches the version without capturing N is the same bug, spelled

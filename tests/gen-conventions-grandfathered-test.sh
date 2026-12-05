@@ -3,7 +3,6 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/gen-gf-test.XXXXXX")"; trap 'rm -rf "$work"' EXIT
-python3 -c 'import yaml' 2>/dev/null || { echo "SKIP: needs a python3 with PyYAML"; exit 77; }
 
 # spec: scripts/gen-conventions-grandfathered.sh -- a stand-in gh serves the org's repo list from
 #       $FAKE_REPOS and clones from a local source repo, so the generator runs offline.

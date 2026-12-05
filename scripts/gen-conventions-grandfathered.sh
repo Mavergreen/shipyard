@@ -17,7 +17,7 @@
 #          installed path (%20-encoded) with a cxxabi fact and no cxxabi:<glob> declaration; standalone is one line per
 #          product a pkg installs with no standalone archive beside it and no no-standalone declaration. A release that cannot
 #          be read fails the run; a repo with no release, or none carrying a pkg, ships nothing.
-#          Needs gh, a python3 with PyYAML first on PATH, and lipo, otool and nm (or LIPO, OTOOL and NM).
+#          Needs gh, the PackageInfo reader's Python runtime, and native Mach-O readers (LIPO, OTOOL and NM).
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$SELF/.." && pwd)"
