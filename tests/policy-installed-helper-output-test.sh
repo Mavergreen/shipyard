@@ -293,6 +293,51 @@ if [ -x /usr/libexec/PlistBuddy ];then
  [ "$(cat "$volume/usr/bin/tool")" = 'original system tool' ]
  [ ! -e "$mf" ] && [ ! -e "$saved" ] && [ ! -e "$farm/var/openssh" ] && [ ! -e "$volume/etc/openssh-fixture" ]
 fi
+# platform: macOS PlistBuddy reads the exact replacement dictionary and only a temporary volume is passed to the installed helper.
+# spec: scripts/policy/explain/system-restore-no-clobber.md -- keep state on drift even when there was nothing to back up, and reject a link resolving outside the selected volume.
+if [ -x /usr/libexec/PlistBuddy ];then
+ product avxemu avxemu '' 1.0-mavericks.1
+ restore_manifest=$farm/avxemu/mavergreen.plist
+ /usr/libexec/PlistBuddy -c 'Add :replaces:/usr/bin/restore-empty string bin/tool' \
+  -c 'Add :replaces:/usr/bin/restore-saved string bin/tool' "$restore_manifest"
+ mkdir -p "$volume/usr/bin"
+ printf 'saved tool\n' > "$volume/usr/bin/restore-saved"
+ MAVERGREEN_PLISTBUDDY=/usr/libexec/PlistBuddy sh "$helper" --root "$volume" system-replace avxemu
+ restore() {
+  MAVERGREEN_PLISTBUDDY=/usr/libexec/PlistBuddy sh "$scripts/policy/rules/installed-helper.sh" \
+   mavergreen-system-restore --root "$volume" avxemu
+ }
+ backup=$farm/var/system-replace/avxemu
+ mv "$volume/usr/bin" "$volume/usr/bin-aside"
+ mkdir "$w/outside-system-bin"
+ ln -s "$w/outside-system-bin" "$volume/usr/bin"
+ if restore > "$w/restore-out" 2> "$w/restore-error";then
+  echo 'FAIL: system-restore wrote through a parent outside the selected volume'
+  exit 1
+ fi
+ [ -f "$backup/.replaced" ]
+ [ -f "$backup/usr/bin/restore-saved" ]
+ [ ! -e "$w/outside-system-bin/restore-saved" ]
+ grep -q 'outside.*volume' "$w/restore-error"
+ rm "$volume/usr/bin"
+ mv "$volume/usr/bin-aside" "$volume/usr/bin"
+ rm "$volume/usr/bin/restore-empty"
+ printf 'foreign tool\n' > "$volume/usr/bin/restore-empty"
+ if restore > "$w/restore-out" 2> "$w/restore-error";then
+  echo 'FAIL: system-restore accepted drift where the original was absent'
+  exit 1
+ fi
+ [ "$(cat "$volume/usr/bin/restore-empty")" = 'foreign tool' ]
+ [ "$(cat "$volume/usr/bin/restore-saved")" = 'saved tool' ]
+ [ -f "$backup/.replaced" ]
+ grep -q '/usr/bin/restore-empty' "$w/restore-error"
+ rm "$volume/usr/bin/restore-empty"
+ restore
+ [ ! -e "$backup" ]
+ [ "$(cat "$volume/usr/bin/restore-saved")" = 'saved tool' ]
+ restore
+fi
+
 # spec: scripts/policy/explain/uninstall-complete.md -- a failed unlink and receipt operation must leave later cleanup steps running on the explicit scratch volume.
 product fd fixture-cleanup 1 1.0-mavericks.1 --generated etc/cleanup-output --generated etc/never-created
 product rg fixture-cleanup 2 1.0-mavericks.1

@@ -287,48 +287,79 @@ EOF
 $_entries
 EOF
 }
+# spec: scripts/policy/explain/system-restore-no-clobber.md -- resolve even an absent destination's deepest existing parent under the selected root.
+restore_parent_in_root() {
+  _sr_dir="$(phys_path "$(dirname "$1")")" || return 1
+  case "$_sr_dir/" in "$2/"*) return 0 ;; *) return 1 ;; esac
+}
 do_system_restore() {
   need_product "$1"
   need_pb system-restore
   _b="$MG/var/system-replace/$1"
+  [ -e "$_b" ] || [ -L "$_b" ] || return 0
+  [ -d "$_b" ] && [ ! -L "$_b" ] && parent_in_root "$_b" \
+    || die "refusing to restore $1 from unsafe saved state at $_b"
+  _restored_log="$_b/.restored"
+  if [ -L "$_restored_log" ] || { [ -e "$_restored_log" ] && [ ! -f "$_restored_log" ]; };then
+    die "refusing to restore $1 with unsafe state record $_restored_log"
+  fi
+  _volume="$(CDPATH='' cd -P "$ROOT" && pwd -P)" || return 1
   _entries="$(replaces "$1")"
   _want_prefix="/usr/local/mavergreen/$1/"
   _rfail=0
-  _saved=""
-  if [ -d "$_b" ]; then
-    _saved="$(cd "$_b" && find . -mindepth 1 \( -type f -o -type l \) ! -name .replaced | sed 's|^\./||')"
-  fi
+  _saved="$(cd "$_b" && find . -mindepth 1 \( -type f -o -type l \) ! -path './.replaced' ! -path './.restored' | sed 's|^\./||')"
   while IFS= read -r _relpath; do
     [ -n "$_relpath" ] || continue
     _abs="/$_relpath"; _cur="$R$_abs"
+    if ! restore_parent_in_root "$_cur" "${_volume%/}";then
+      echo "mavergreen: refusing to restore $_abs outside the selected volume $ROOT" >&2
+      _rfail=1
+      continue
+    fi
     if owns_replace_link "$_cur" "$_want_prefix"; then rm -f "$_cur" 2>/dev/null || true; fi
     if [ -e "$_cur" ] || [ -L "$_cur" ]; then
       echo "mavergreen: $_abs still exists after removing $1's link; keeping the saved original" >&2
       _rfail=1
       continue
     fi
-    mkdir -p "$(dirname "$_cur")"
-    mv "$_b$_abs" "$_cur" || { echo "mavergreen: could not restore $_abs" >&2; _rfail=1; }
+    if [ ! -f "$_restored_log" ] || ! grep -qxF "$_relpath" "$_restored_log";then
+      printf '%s\n' "$_relpath" >> "$_restored_log" || {
+        echo "mavergreen: could not record restore of $_abs" >&2
+        _rfail=1
+        continue
+      }
+    fi
+    if ! mkdir -p "$(dirname "$_cur")" || ! mv "$_b$_abs" "$_cur"; then
+      echo "mavergreen: could not restore $_abs" >&2
+      _rfail=1
+    fi
   done <<EOF
 $_saved
 EOF
   while IFS="	" read -r _abs _rel; do
     [ -n "$_abs" ] || continue
-    if [ -e "$_b$_abs" ] || [ -L "$_b$_abs" ]; then continue; fi
     if ! replace_shape_ok "$_abs" "$_rel"; then
       echo "mavergreen: $1's replaces entry '$_abs' -> '$_rel' is unsafe; not touching it" >&2
       _rfail=1
       continue
     fi
+    if [ -e "$_b$_abs" ] || [ -L "$_b$_abs" ];then continue;fi
+    if [ -f "$_restored_log" ] && grep -qxF "${_abs#/}" "$_restored_log";then continue;fi
     _cur="$R$_abs"
-    if owns_replace_link "$_cur" "$_want_prefix"; then
+    if ! restore_parent_in_root "$_cur" "${_volume%/}";then
+      echo "mavergreen: refusing to restore $_abs outside the selected volume $ROOT" >&2
+      _rfail=1
+    elif owns_replace_link "$_cur" "$_want_prefix"; then
       rm -f "$_cur" || { echo "mavergreen: could not remove $_abs" >&2; _rfail=1; }
+    elif [ -e "$_cur" ] || [ -L "$_cur" ];then
+      echo "mavergreen: $_abs is no longer $1's replacement; leaving it in place" >&2
+      _rfail=1
     fi
   done <<EOF
 $_entries
 EOF
-  if [ "$_rfail" -eq 0 ]; then rm -rf "$_b"; fi
-  [ "$_rfail" -eq 0 ]
+  [ "$_rfail" -eq 0 ] || return 1
+  rm -rf "$_b" || { echo "mavergreen: could not clear restored state at $_b" >&2; return 1; }
 }
 replace_drift() {
   _msgs="$(replaces "$1" | while IFS="	" read -r _abs _rel; do
