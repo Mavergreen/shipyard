@@ -38,42 +38,42 @@ function step_shell(step,job, option) {
  if(option=="")option=value["$/defaults/run/working-directory"]
  return option=="" || option=="."
 }
-function script_is(token,name,self_scripts,installed) {
- return (self_scripts && (token=="scripts/" name || token=="\"scripts/" name "\"")) ||
-        (installed && token=="\"$SHIPYARD_SCRIPTS/" name "\"")
+function script_is(argument,name,self_scripts,installed) {
+ return (self_scripts && (argument=="scripts/" name || argument=="\"scripts/" name "\"")) ||
+        (installed && argument=="\"$SHIPYARD_SCRIPTS/" name "\"")
 }
-function unquote(token) {
- if(token~/^"[^"]*"$/)return substr(token,2,length(token)-2)
- if(index(token,"\""))return ""
- return token
+function unquote(argument) {
+ if(argument~/^"[^"]*"$/)return substr(argument,2,length(argument)-2)
+ if(index(argument,"\""))return ""
+ return argument
 }
-function bound_path(token) {
- if(token~/^[$](DIST|[{]DIST[}])($|\/)/) {
+function bound_path(argument) {
+ if(argument~/^[$](DIST|[{]DIST[}])($|\/)/) {
   if(dist_root=="")return ""
-  sub(/^[$](DIST|[{]DIST[}])/,dist_root,token)
+  sub(/^[$](DIST|[{]DIST[}])/,dist_root,argument)
  }
- if(token~/^[$][{][{][ \t]*env[.]DIST[ \t]*[}][}]($|\/)/) {
+ if(argument~/^[$][{][{][ \t]*env[.]DIST[ \t]*[}][}]($|\/)/) {
   if(dist_root=="")return ""
-  sub(/^[$][{][{][ \t]*env[.]DIST[ \t]*[}][}]/,dist_root,token)
+  sub(/^[$][{][{][ \t]*env[.]DIST[ \t]*[}][}]/,dist_root,argument)
  }
- sub(/^[$][{][{][ \t]*runner[.]temp[ \t]*[}][}]\//,"@temp/",token)
- return token
+ sub(/^[$][{][{][ \t]*runner[.]temp[ \t]*[}][}]\//,"@temp/",argument)
+ return argument
 }
-function directory(token) {
- token=unquote(token)
- if(token~/^@temp\//)return ""
- return clean_directory(bound_path(token))
+function directory(argument) {
+ argument=unquote(argument)
+ if(argument~/^@temp\//)return ""
+ return clean_directory(bound_path(argument))
 }
-function clean_directory(token) {
- sub(/^[.]\//,"",token);sub(/\/$/,"",token)
- if(token!~/^(@temp\/)?[A-Za-z0-9_][A-Za-z0-9_.\/-]*$/ || token~/(^|\/)\.\.?($|\/)|\/\//)return ""
- return token
+function clean_directory(argument) {
+ sub(/^[.]\//,"",argument);sub(/\/$/,"",argument)
+ if(argument!~/^(@temp\/)?[A-Za-z0-9_][A-Za-z0-9_.\/-]*$/ || argument~/(^|\/)\.\.?($|\/)|\/\//)return ""
+ return argument
 }
 function runner_path(text) {
  if(!sub(/^[$](RUNNER_TEMP|[{]RUNNER_TEMP[}])\//,"@temp/",text))return ""
  return clean_directory(text)
 }
-function declared_dist(body,installed, lines,n,i,line,origin,var,eq,token,value_text,block,output,complete) {
+function declared_dist(body,installed, lines,n,i,line,origin,var,eq,argument,value_text,block,output,complete) {
  if(index(body,"$GITHUB_ENV")==0)return "-"
  gsub(/;[ \t]+/,"\n",body)
  gsub(/[{][ \t]+echo /,"{\necho ",body)
@@ -94,10 +94,10 @@ function declared_dist(body,installed, lines,n,i,line,origin,var,eq,token,value_
    if(!block && !sub(/ >> "[$]GITHUB_ENV"$/,"",line))return ""
    if(!block)complete=1
    if(line!~/^echo "DIST=/)continue
-   token=substr(line,12,length(line)-12)
-   value_text=runner_path(token)
-   if(value_text=="" && var!="" && index(token,"$" var "/")==1)
-    value_text=clean_directory(origin substr(token,length(var)+2))
+   argument=substr(line,12,length(line)-12)
+   value_text=runner_path(argument)
+   if(value_text=="" && var!="" && index(argument,"$" var "/")==1)
+    value_text=clean_directory(origin substr(argument,length(var)+2))
    if(value_text=="" || output!="")return ""
    output=value_text;continue
   }
@@ -109,8 +109,8 @@ function version_expression(text) {
  gsub(/[$][{][{][ \t]*(steps|needs)[.][A-Za-z_0-9-]+[.]outputs[.][A-Za-z_0-9-]+[ \t]*[}][}]/,"1.0.0",text)
  return text
 }
-function command_version(token) {
- return unquote(token)~/^([$][A-Za-z_][A-Za-z0-9_]*|v?[0-9][A-Za-z0-9.+-]*)$/
+function command_version(argument) {
+ return unquote(argument)~/^([$][A-Za-z_][A-Za-z0-9_]*|v?[0-9][A-Za-z0-9.+-]*)$/
 }
 function known_read_only(text,checked,self_scripts,installed, words,n,path) {
  gsub(/\\[ \t]*\n[ \t]*/," ",text)

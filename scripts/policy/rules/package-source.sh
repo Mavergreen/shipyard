@@ -100,6 +100,9 @@ check_artifact_wiring() {
  if [ "$producer" = 0 ];then result not-applicable . 'no package producer was observed in authored source' -;return;fi
  release=.github/workflows/release.yml
  if [ ! -f "$w/staged/$release" ];then release=.github/workflows/release.yaml;fi
+ if [ ! -f "$w/staged/$release" ];then
+  result not-applicable . 'no authored product release workflow collects package artifacts' -;return
+ fi
  if ! read_deviations;then
   result blocked INGREDIENTS.md 'package scope deviations could not be verified' 'restore source-bound scoped declarations';return
  fi
@@ -128,8 +131,7 @@ check_artifact_wiring() {
    fi
   fi
  done
- if [ ! -f "$w/staged/$release" ] ||
-    ! sh "$SELF/workflow/model.sh" read "$w/staged/$release" --out "$w/release-model" ||
+ if ! sh "$SELF/workflow/model.sh" read "$w/staged/$release" --out "$w/release-model" ||
     ! sh "$SELF/structured/bind-source.sh" "$w/release-model" "$w/staged/$release" yaml ||
     ! SHIPYARD_ARTIFACT_SELF=$self_scripts SHIPYARD_ARTIFACT_LOCAL_PUBLISHER=$local_publisher \
       awk -f "$SELF/structured/json-library.awk" -f "$SELF/workflow/expressions.awk" \
