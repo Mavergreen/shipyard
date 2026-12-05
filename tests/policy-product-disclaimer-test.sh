@@ -22,6 +22,8 @@ printf '%s\n' '~~~markdown' 'Unofficial community build. Not affiliated with ups
 run 1
 printf '%s\n' '<!--' 'Unofficial community build. Not affiliated with upstream.' '-->' > "$r"
 run 1
+printf '%s\n' '<div hidden>' '' 'Unofficial community build. Not affiliated with upstream.' '' '</div>' > "$r"
+run 1
 printf '%s\n' '> Unofficial community build. Not affiliated with upstream.' > "$r"
 run 1
 printf '%s\n' '    Unofficial community build. Not affiliated with upstream.' > "$r"
