@@ -57,7 +57,7 @@ misplaced="$(LC_ALL=C awk '
   {
     line=$0
     sub(/\r$/, "", line)
-    sub(/^ ? ? ?/, "", line)
+    if (match(line, /^ +/) && RLENGTH <= 3) line=substr(line, RLENGTH+1)
     if (comment || (fence == "" && line ~ /^<!--/)) {
       comment=(line !~ /-->/)
       previous=""
