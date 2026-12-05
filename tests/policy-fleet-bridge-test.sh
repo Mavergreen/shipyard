@@ -69,11 +69,41 @@ PATH="$w/host-bin:$PATH" sh "$scripts/policy-check.sh" --root "$r" --repo-state 
 [ "$rc" = 0 ] || { echo "FAIL: complete read-only Fleet audit returned $rc expected 0";cat "$w/error";exit 1; }
 awk -F '\t' '$1=="identity" && $2=="scope" && $3=="fleet-configuration-audit" {scope=1} $1=="result" && ($2~/^github-/ || $2=="automerge-enabled") && $3=="pass" {n++} END{exit !(scope && n==4)}' "$w/out" || { echo 'FAIL: complete Fleet subjects were not represented';exit 1; }
 awk -F '\t' '$1=="result" && $2=="automerge-enabled" && $3=="pass" {ok=1} $1=="result" && $2=="github-automerge" {bad=1} END{exit !(ok && !bad)}' "$w/out" || { echo 'FAIL: public remote audit omitted its canonical registry leaf';exit 1; }
+readiness_matches() {
+ awk -F '\t' -v expected="$1" -v readiness="$2" '
+  $1=="summary" {summaries++;pending=$10}
+  $1=="identity" && $2=="adoption-readiness" {identities++;observed=$3}
+  END{exit !(summaries==1 && pending==expected && identities==1 && observed==readiness)}
+ ' "$w/out" || { echo "FAIL: Fleet slice did not report $1 deferred contracts and adoption readiness $2";cat "$w/out";exit 1; }
+}
 deferred=$(awk -F '\t' '$8=="planned" {n++} END{print n+0}' "$scripts/policy/registry.tsv")
-awk -F '\t' -v expected="$deferred" '$1=="summary" && $10==expected {coverage=1} $1=="identity" && $2=="adoption-readiness" && $3=="incomplete" {readiness=1} END{exit !(coverage && readiness)}' "$w/out" || { echo 'FAIL: Fleet slice concealed pending convention migration';exit 1; }
+readiness=not-asserted;[ "$deferred" = 0 ] || readiness=incomplete
+readiness_matches "$deferred" "$readiness"
 [ "$(cat "$w/policy")" = "$scripts" ] || { echo 'FAIL: Fleet used another policy installation';exit 1; }
 [ "$(cat "$w/cwd")" != "$r" ] || { echo 'FAIL: Fleet ran from product cwd';exit 1; }
 if grep -e '^--apply$' -e '^--dry-run$' "$w/args" > /dev/null;then echo 'FAIL: read-only audit requested another mode';exit 1;fi
+# spec: scripts/policy/fleet-bridge-read.awk -- exercise both parent migration states through the native adapter without mutating the selected installation.
+selected_scripts=$scripts
+mkdir "$w/parent"
+cp -pR "$scripts" "$w/parent/scripts"
+scripts=$w/parent/scripts
+awk -F '\t' '$8!="planned"' "$selected_scripts/policy/registry.tsv" > "$scripts/policy/registry.tsv"
+for readiness in not-asserted incomplete;do
+ deferred=0
+ if [ "$readiness" = incomplete ];then
+  awk -F '\t' 'BEGIN{OFS=FS} {if($1=="rosetta-build-alternative"){$4="-";$8="planned";$12="pending"};print}' "$scripts/policy/registry.tsv" > "$w/planned-registry"
+  mv "$w/planned-registry" "$scripts/policy/registry.tsv"
+  deferred=1
+ fi
+ make_report
+ rm -f "$w/out"
+ PATH="$w/host-bin:$PATH" sh "$scripts/policy/fleet-bridge.sh" --root "$r" --repo "$repo" --out "$w/out" > /dev/null 2> "$w/error" || {
+  echo "FAIL: native Fleet audit did not complete with parent readiness $readiness";cat "$w/error";exit 1;
+ }
+ readiness_matches "$deferred" "$readiness"
+done
+scripts=$selected_scripts
+make_report
 default_run() {
  expected=$1;rc=0
  PATH="$w/host-bin:$PATH" sh "$scripts/policy-check.sh" --root "$r" --repo-state --format records > "$w/out" 2> "$w/error" || rc=$?
