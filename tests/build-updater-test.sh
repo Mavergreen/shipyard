@@ -97,4 +97,4 @@ python3 -c 'import plistlib, sys; plistlib.load(open(sys.argv[1], "rb"))' "$app/
   || fail 'Info.plist is not well-formed XML with &, < and > in the display name'
 out2="$(build "$@" --generic-icon --out-dir "$T/out" 2> "$T/build.log")" || { cat "$T/build.log"; fail 'a second build into the same directory failed'; }
 [ "$out2" = "$out" ] && [ -f "$exe" ] || fail 'a second build must replace the .app in place'
-echo "PASS: build_updater.sh builds widget-updater.app for $archs with its inputs in Info.plist and the executable"
+echo "PASS: build-updater builds widget-updater.app for $archs with its inputs in Info.plist and the executable"

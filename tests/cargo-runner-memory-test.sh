@@ -53,4 +53,4 @@ observe oom "$swap" "$w/mnt/../outside"
 { header; printf '%s file 9000000 0 -4\n' "$swap"; printf '%s\n' 'truncated swap inventory'; } > "$w/swaps"
 observe oom "$swap" "$w/mnt/build"
 [ "$result" = 2 ] && grep -q '^blocked:' "$w/out" || fail 'a valid row cannot launder corrupt inventory'
-printf 'PASS: cargo runner memory\n'
+printf 'PASS: cargo-runner-memory\n'

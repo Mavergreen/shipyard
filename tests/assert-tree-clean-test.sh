@@ -215,5 +215,5 @@ if (cd "$work/newline" && sh "$S" 2>&1 | grep -q ': we$'); then
 (cd "$work/newline" && sh "$S" 2>&1 | grep -q 'we\\nird') \
   || say "a path containing a newline should be reported whole, with the newline escaped"
 
-[ "$fails" -eq 0 ] && echo "assert-tree-clean: ok"
+[ "$fails" -eq 0 ] && echo "PASS: assert-tree-clean"
 exit $([ "$fails" -eq 0 ] && echo 0 || echo 1)

@@ -106,4 +106,4 @@ TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/missing-compiler" 
 [ "$rc" -ne 0 ] && grep -q 'pinned clang22 has no CXX compiler' "$T/missing.log" ||
   { cat "$T/missing.log"; echo 'FAIL: a missing pinned C++ compiler must block the default configuration'; exit 1; }
 
-echo "PASS: Linux cross configuration selects the arch, its floor, the pinned SDK path, clang22 for every unnamed compiler and its Mach-O tools"
+echo "PASS: linux-toolchain cross configuration selects the arch, its floor, the pinned SDK path, clang22 for every unnamed compiler and its Mach-O tools"

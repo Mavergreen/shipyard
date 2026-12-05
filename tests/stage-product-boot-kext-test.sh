@@ -235,4 +235,4 @@ PATH="$stubs:$PATH" sh "$w/scr/postinstall.r" /x.pkg / / 2>"$w/err" || fail "a r
 grep -q "kext-dev-mode" "$w/err" || fail "a refused exclude list is reported: $(cat "$w/err")"
 [ "$(grep -c kextd "$log" || :)" = 0 ] || fail "with nothing listed, kextd is not restarted: $(cat "$log")"
 
-echo "stage-product-boot-kext OK"
+echo "PASS: stage-product-boot-kext"

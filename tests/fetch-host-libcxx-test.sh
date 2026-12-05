@@ -80,3 +80,4 @@ if [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ]; then
   fi
 else echo "NOTE: the full build runs on x86_64 Linux only"; fi
 [ "$fails" -eq 0 ]
+printf 'PASS: fetch-host-libcxx\n'

@@ -72,4 +72,4 @@ fetch || fail "a tree that cannot be stamped must still fetch"
 fetch || fail "an unstampable tree must keep fetching"
 [ "$(calls)" -ge 1 ] || fail "an unstampable tree must keep re-verifying"
 chmod u+w "$w/out/widget"
-echo PASS
+printf 'PASS: fetch-verify-stamp\n'

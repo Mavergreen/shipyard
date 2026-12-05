@@ -39,4 +39,4 @@ archs="$("$LLVM/bin/llvm-lipo" -info "$T/build/hello" | sed -n 's/.*: //p' | sed
 slices="$(LIPO="$LLVM/bin/llvm-lipo" OTOOL="$LLVM/bin/llvm-otool" sh "$ROOT/scripts/macho-slices.sh" "$T/build/hello")"
 [ "$slices" = 'arm64 EXECUTE 11.0 11.3' ] \
   || { echo "FAIL: the arm64 slice must record minos 11.0 and sdk 11.3 (deployment target and SDK pinned per arch), got '$slices'"; "$LLVM/bin/llvm-otool" -l "$T/build/hello" | grep -A4 -e LC_BUILD_VERSION -e LC_VERSION_MIN; exit 1; }
-echo 'PASS: Linux arm64 configure links Mach-O arm64, minos 11.0, sdk 11.3'
+echo 'PASS: linux-arm64-link configures and links Mach-O arm64, minos 11.0, sdk 11.3'
