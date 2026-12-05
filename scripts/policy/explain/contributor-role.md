@@ -2,7 +2,24 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `fleet:configure`. Tier: remote.
+Use Fleet's read-only review preflight with --collaborator and
+--authored-thread to collect the exact actor, thread and effective role.
+Pass the exact JSON to the native operation:
+
+    sh scripts/policy/remote.sh contributor-report --repo OWNER/REPO \
+      --thread pull:NUMBER --actor LOGIN --actor-id ID \
+      --expected-role write --readback-sha256 SHA256
+
+Use issue:NUMBER for an issue. This verifies the supplied human account and
+thread, provider association, and an independently observed effective
+repository role. The expected role can be write, maintain or admin. A
+different observed built-in role fails the comparison. Unreadable roles
+and custom role names block. The report preserves MEMBER and COLLABORATOR
+as distinct association labels and grants no execution authority. Private
+organization membership, grant origin, direct push, and bypass scope
+require their own proof.
+
+Native verifier: scripts/policy/contributor-report.sh. Tier: remote.
 
 ## Source context
 
