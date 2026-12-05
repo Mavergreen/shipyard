@@ -12,6 +12,18 @@ function root_go_manager(path, i,selector) {
  }
  return ""
 }
+# spec: tests/policy-line-discovery-test.sh -- recognize the actual retired notification-only Go release selector from 21aeb789.
+function notification_manager(path, i,selector) {
+ if(value[path "/datasourceTemplate"]!="golang-version" || value[path "/packageNameTemplate"]!="go")return 0
+ if(value[path "/depNameTemplate"]=="go-latest")return 1
+ for(i=0;(path "/managerFilePatterns/" i) in shape;i++) {
+  selector=value[path "/managerFilePatterns/" i]
+  if(selector=="/^NEXT-LINE-WATCH$/" || selector=="NEXT-LINE-WATCH")return 1
+ }
+ for(i=0;(path "/matchStrings/" i) in shape;i++)
+  if(value[path "/matchStrings/" i]~/^\^?LATEST_GO=[(][?]<currentValue>/)return 1
+ return 0
+}
 function exact_cap(dependency, rules, i,path,j,selector,found,matches,opaque,key) {
  for(i=0;(path=rules "/" i) in shape;i++) {
   if(!((path "/allowedVersions") in shape))continue
@@ -39,6 +51,14 @@ function exact_cap(dependency, rules, i,path,j,selector,found,matches,opaque,key
 }
 END {
  if(shape["$"]!="map")exit 2
+ if(inspect=="notification") {
+  for(branch=0;branch<2;branch++) {
+   base=branch?"$/regexManagers":"$/customManagers"
+   if(base in shape && shape[base]!="list")exit 2
+   for(i=0;(base "/" i) in shape;i++)if(notification_manager(base "/" i))print base "/" i
+  }
+  exit
+ }
  if(inspect=="identify") {
   path="$/customManagers"
   for(i=0;(path "/" i) in shape;i++) {

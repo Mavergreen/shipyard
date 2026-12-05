@@ -1,10 +1,12 @@
 #!/bin/sh
 # platform: host-agnostic
 # spec: tests/policy-line-bootstrap-cap-test.sh -- a tracked lined Go release caps its root pin and setup-go bootstrap compiler together.
+# spec: tests/policy-line-discovery-test.sh -- preserve the removal of notification-only Go line watchers.
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-[ "${1:-}" = line-bootstrap-cap ] || exit 2
+id=${1:-}
+case "$id" in line-bootstrap-cap|line-discovery-by-consumer);;*)exit 2;;esac
 shift
 root=;snapshot=;kind=auto
 while [ "$#" -gt 0 ];do
@@ -21,14 +23,34 @@ tab=$(printf '\t')
 : > "$w/results"
 conf=.github/renovate.json
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
-result() { printf 'result\tline-bootstrap-cap\t%s\t%s\t%s\t%s\n' "$1" "$(field "$2")" "$(field "$3")" "$(field "$4")" >> "$w/results"; }
+result() { printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$(field "$2")" "$(field "$3")" "$(field "$4")" >> "$w/results"; }
 tracked() { awk -F '\t' -v path="$1" '$1=="subject" && $2==path && $7=="tracked" {found=1} END{exit !found}' "$snapshot"; }
 freeze() { sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$1" "$2"; }
 inspect_config() {
  freeze "$conf" "$w/config" &&
  sh "$SELF/structured/read.sh" read-json "$w/config" --out "$w/json" &&
- sh "$SELF/structured/bind-source.sh" "$w/json" "$w/config" json &&
- awk -v inspect=identify -f "$SELF/go-bootstrap-renovate.awk" "$w/json" > "$w/manager"
+ sh "$SELF/structured/bind-source.sh" "$w/json" "$w/config" json
+}
+line_discovery() {
+ if tracked NEXT-LINE-WATCH;then
+  result fail NEXT-LINE-WATCH 'the retired tracked next-line watch file would restore the separate notification route' 'remove the watcher and review a consumer build that needs the next line'
+  return
+ fi
+ origin=$(sh "$SELF/git-read.sh" "$root" github-repository 2>/dev/null) || origin=
+ go_origin=0
+ if printf '%s\n' "$origin" | grep -Eiq '^mavergreen/golang-[0-9]+$';then go_origin=1;fi
+ if tracked "$conf";then
+  inspect_config && awk -v inspect=notification -f "$SELF/go-bootstrap-renovate.awk" "$w/json" > "$w/watches" || return 2
+  if [ -s "$w/watches" ];then
+   result fail "$conf" 'the retired notification-only Go release manager is still declared' 'use a consumer build failure to review the need for a new line'
+   return
+  fi
+  manager=$(awk -v inspect=identify -f "$SELF/go-bootstrap-renovate.awk" "$w/json") || return 2
+ elif [ "$go_origin" = 1 ];then return 2
+ else manager=;fi
+ if [ -n "$manager" ] || [ "$go_origin" = 1 ];then
+  result pass "$conf" 'the authored Go line leaves next-line discovery to a consumer build' -
+ else result not-applicable . 'no declared Go release line was observed' -;fi
 }
 inspect() {
  origin=$(sh "$SELF/git-read.sh" "$root" github-repository 2>/dev/null) || origin=
@@ -36,7 +58,7 @@ inspect() {
  manager=
  if tracked "$conf";then
   inspect_config || return 2
-  manager=$(cat "$w/manager") || return 2
+  manager=$(awk -v inspect=identify -f "$SELF/go-bootstrap-renovate.awk" "$w/json") || return 2
  fi
  if [ -z "$manager$repo_line" ];then
   result not-applicable . 'no declared Go bootstrap line was observed' -;return
@@ -92,6 +114,10 @@ inspect() {
 }
 if [ "$kind" = non-product ];then
  result not-applicable . 'no declared Go bootstrap line was observed' -
+elif [ "$id" = line-discovery-by-consumer ];then
+ if ! line_discovery;then
+  result blocked "$conf" 'the authored Go release-line tracker could not be verified' 'restore a regular tracked Renovate configuration'
+ fi
 elif ! inspect;then
  : > "$w/results"
  result blocked . 'the tracked Go bootstrap inputs or Renovate config could not be verified' 'restore the complete regular source and explicit bounds'

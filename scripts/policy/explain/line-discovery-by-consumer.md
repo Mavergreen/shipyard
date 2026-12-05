@@ -1,10 +1,17 @@
 # line-discovery-by-consumer
 
-State: planned; no executable enforcement is claimed.
+State: implemented for the tracked Go release watcher and its notification
+manager declarations.
 
 Contract: Do not add watch files or notification-only PRs for new upstream lines. A capped consumer Renovate build signals the need for a new line, then consumers migrate when their own bump requires it.
 
-Intended home: `scripts/policy/workflow/model.sh`.
+`shipyard-check --root .` checks the tracked Go line's Renovate configuration
+for the retired notification-only manager and detects the original
+`NEXT-LINE-WATCH` file. It also recognizes the retired manager if the path and
+dependency name have changed while it still captures the same `LATEST_GO`
+watch value. This preserves the retirement recorded in the Go line's
+`79efbbab` commit. Maintainers review a failed consumer build when deciding
+whether to create and adopt a new upstream line.
 
 ## Source context
 
@@ -22,4 +29,5 @@ Binding: Finding:  NEW line-discovery-by-consumer: do not use watch file or noti
 > bump that needs Go 1.27, say). Across the ecosystem, that failure is signal enough to decide whether
 > a new line repo is warranted.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-line-discovery-test.sh` for the retired file, manager and
+ordinary pinned Go line fixtures.

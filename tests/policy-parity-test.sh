@@ -55,6 +55,7 @@ clean	fetch-pinned	not-applicable
 clean	workflow-mentions-comment-boundary	not-applicable
 clean	self-policy-tested	not-applicable
 clean	legacy-gate-coverage	not-applicable
+clean	line-discovery-by-consumer	not-applicable
 clean	queue-local	not-applicable
 clean	shared-helper-only	not-applicable
 clean	derived-upstream	not-applicable
@@ -125,6 +126,7 @@ tracked-version	fetch-pinned	not-applicable
 tracked-version	workflow-mentions-comment-boundary	not-applicable
 tracked-version	self-policy-tested	not-applicable
 tracked-version	legacy-gate-coverage	not-applicable
+tracked-version	line-discovery-by-consumer	not-applicable
 tracked-version	queue-local	not-applicable
 tracked-version	shared-helper-only	not-applicable
 tracked-version	derived-upstream	not-applicable
@@ -195,6 +197,7 @@ tracked-work	fetch-pinned	not-applicable
 tracked-work	workflow-mentions-comment-boundary	not-applicable
 tracked-work	self-policy-tested	not-applicable
 tracked-work	legacy-gate-coverage	not-applicable
+tracked-work	line-discovery-by-consumer	not-applicable
 tracked-work	queue-local	not-applicable
 tracked-work	shared-helper-only	not-applicable
 tracked-work	derived-upstream	not-applicable
