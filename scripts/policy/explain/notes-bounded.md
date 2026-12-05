@@ -1,13 +1,15 @@
 # notes-bounded
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+State: implemented for new authored fragment sentence boundaries and the actual release tag line.
 
 The release-notes operation checks that its target tag belongs to the declared
 upstream line before it selects a previous release. A valid line may have no
-previous tag when it releases for the first time. The separate review of
-whether a change describes one bounded effect remains planned.
+previous tag when it releases for the first time. Prospective change fragments
+with sentence-ending punctuation followed by another sentence are rejected.
+Version numbers and the common abbreviations e.g., i.e., and vs. can appear
+within the sentence. This check measures sentence boundaries. The judgement
+that a complex sentence expresses one user-visible effect remains editorial.
+Minted releases and standing notes retain their existing behavior.
 
 ## Source context
 

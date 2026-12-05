@@ -103,6 +103,15 @@ has -i '^(this release|this version|we |i |cut to|note:)' && fail "opens with pr
 
 # spec: scripts/policy/explain/notes-concrete.md and scripts/policy/explain/notes-user-effect.md -- check the named wording in a prospective change fragment.
 if [ "$change" = yes ];then
+  # spec: scripts/policy/explain/notes-bounded.md -- split explicit sentence boundaries without splitting routine abbreviations or versions.
+  sentence_text="$(printf '%s\n' "$first" | LC_ALL=C sed -E 's/(^|[[:blank:]])(e[.]g|i[.]e|vs)[.]([[:blank:]])/\1\2\3/g')"
+  if printf '%s\n' "$sentence_text" | LC_ALL=C grep -Eq '[.!?][[:blank:]]+[^[:blank:]]';then
+    fail 'put each change in its own file'
+  fi
+  # spec: scripts/policy/explain/notes-no-tangents.md -- prefer the visible effect over named causal and historical clauses.
+  if has -i '(^|[^[:alnum:]_])because([^[:alnum:]_]|$)|^(historically|originally|for background)([^[:alnum:]_]|$)';then
+    fail 'omit reasons or history and describe the visible change'
+  fi
   vague="$(printf '%s\n' "$first" | LC_ALL=C grep -iowE 'various|some|improvements' 2>/dev/null | head -n 1)"
   [ -z "$vague" ] || fail "vague word '$vague' is not allowed in a change"
   has -i '^fixed[[:blank:]]+an[[:blank:]]+issue[[:blank:]]+where([^[:alnum:]_]|$)' &&

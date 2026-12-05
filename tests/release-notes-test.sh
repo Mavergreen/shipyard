@@ -11,7 +11,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 S="$here/../scripts/release-notes.sh"
 # spec: scripts/policy/registry.tsv -- the documented release-note clauses have a public operation and fixture evidence.
 list=$(sh "$here/../scripts/policy-check.sh" --list)
-for id in notes-baseline notes-concrete notes-fail-closed notes-footer-spacing notes-layout notes-legacy-regeneration notes-line-prefix notes-no-duplicate-title notes-order notes-output-root notes-patch-inventory notes-release-reason notes-sentence notes-user-effect;do
+for id in notes-baseline notes-bounded notes-concrete notes-fail-closed notes-footer-spacing notes-layout notes-legacy-regeneration notes-line-prefix notes-no-duplicate-title notes-no-tangents notes-order notes-output-root notes-patch-inventory notes-release-reason notes-sentence notes-user-effect;do
  printf '%s\n' "$list" | awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {n++} END{exit n!=1}' ||
   { echo "FAIL: release-note coverage missing $id";exit 1; }
 done
@@ -291,6 +291,18 @@ dset editorial-vague; mkdir -p "$d/changes"
 printf 'Various download improvements.\n' > "$d/changes/downloads"
 dgen new
 refused dir-editorial-vague 'vague word'
+dset editorial-two-changes;mkdir -p "$d/changes"
+printf 'Downloads finish. Previews now open.\n' > "$d/changes/downloads"
+dgen new
+refused dir-editorial-two-changes 'put each change in its own file'
+dset editorial-reason;mkdir -p "$d/changes"
+printf 'Downloads finish because the timeout is longer.\n' > "$d/changes/downloads"
+dgen new
+refused dir-editorial-reason 'omit reasons or history'
+dset editorial-history;mkdir -p "$d/changes"
+printf 'Historically, downloads were slower.\n' > "$d/changes/downloads"
+dgen minted
+[ "$rc" -eq 0 ] && grep -qxF -- '- Historically, downloads were slower.' "$r/OUT.md"
 dset editorial-standing-notice; mkdir -p "$d/changes"
 printf 'Run ssh-add to reload the keys after waking your Mac.\n' > "$d/changes/keys"
 printf 'Some configurations require a restart.\n' > "$r/release-notes/notice"
