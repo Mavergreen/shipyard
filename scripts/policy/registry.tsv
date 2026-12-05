@@ -43,7 +43,7 @@ checkout-credentials-scoped	workflow	authored-workflows	workflow/checkout-creden
 clang-cache-fallback	operation	linux-clang22-install-and-cache	clang-cache.sh	typed	none	clang-cache-fallback.md	implemented	fetch-clang22	toolchain-fetch	pinned-release-and-locked-install-prefix	tests/fetch_clang22.bats
 clang-default-config	operation	declared	-	typed	scoped	clang-default-config.md	planned	check	operation	legacy-home=scripts/fetch_clang22.sh	pending
 clang22-every-host	operation	declared	-	typed	scoped	clang22-every-host.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
-cmake-https-offline	operation	declared	-	typed	scoped	cmake-https-offline.md	planned	check	operation	legacy-home=scripts/mavericks_fetch.sh	pending
+cmake-https-offline	checkout	authored-cmake-downloads	rules/product-commands.sh	path	none	cmake-https-offline.md	implemented	check	checkout	native-cmake-download-operands	tests/policy-cmake-https-offline-test.sh
 cmake-version-paired	operation	macos-cmake-product-pair	cmake-paired.cmake	typed	none	cmake-version-paired.md	implemented	configure	cmake-configure	actual-host-cmake-identity-paired-launcher-and-kitware-minimum	tests/shipyard-cmake-refusal-test.sh
 comment-citation	decision	opt-in	rules/comment-contract.sh	comment	repo-wide	comment-citation.md	implemented	lint	comment-review	tracked-comment-reasons	tests/check-comments-test.sh
 comment-exceptions	decision	opt-in	rules/comment-contract.sh	comment	repo-wide	comment-exceptions.md	implemented	lint	comment-review	tracked-comment-reasons	tests/check-comments-test.sh

@@ -4,6 +4,28 @@ function report(tool) {
  sub(/.*\//,"",tool)
  if(tool~/^(pkgbuild|productbuild)$/)print tool
 }
+# spec: tests/policy-cmake-https-offline-test.sh -- inspect CMake download operands without running CMake.
+function download_operand(text, operation, lower) {
+ lower=tolower(text)
+ if(lower~/^https:\/\//)print "https\t" operation
+ else if(text~/^\$([<{]|ENV[{]|CACHE[{])/ &&
+         text!~/^\$[{]CMAKE_(CURRENT_)?(SOURCE|BINARY)_DIR[}](\/|$)/)
+  print "unresolved\t" operation
+}
+function download_token(text, call) {
+ if(command=="file") {
+  if(position==1)download_kind=(toupper(text)=="DOWNLOAD")
+  if(position==2 && download_kind)download_operand(text,"file(DOWNLOAD)")
+  return
+ }
+ if(position==1)return
+ if(text~/^(URL|GIT_REPOSITORY)$/) {download_kind=text;return}
+ if(text~/^[A-Z][A-Z0-9_]+$/)download_kind=""
+ if(download_kind=="")return
+ call=(command=="fetchcontent_declare"?"FetchContent_Declare":"FetchContent_Populate")
+ download_operand(text,call "(" download_kind ")")
+ if(download_kind=="GIT_REPOSITORY")download_kind=""
+}
 function token(text, quoted) {
  if(!depth) {
   command=tolower(text)
@@ -11,6 +33,7 @@ function token(text, quoted) {
  }
  if(depth!=1 || !invocation)return
  position++
+ if(network) {download_token(text);return}
  if(command=="add_test" && position==1)named_test=(text=="NAME")
  if(command=="add_test" && position==2 && !named_test) {report(text);return}
  if(exec_next) {
@@ -94,8 +117,10 @@ function start_bracket(remainder,is_comment, open) {
    flush()
    if(ch=="(") {
     if(!depth) {
-     invocation=(command~/^(execute_process|add_custom_command|add_custom_target|add_test|externalproject_add|externalproject_add_step)$/)
+     if(network)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate)$/)
+     else invocation=(command~/^(execute_process|add_custom_command|add_custom_target|add_test|externalproject_add|externalproject_add_step)$/)
      position=exec_next=target_all=named_test=0
+     download_kind=""
     }
     depth++
    } else {
