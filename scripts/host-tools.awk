@@ -73,7 +73,15 @@ function installer_set_option(word) {
   else if (word=="--" || word!~/^[-+][A-Za-z]+$/)installer_set=0
 }
 # spec: tests/policy-native-guest-python-test.sh -- distinguish tracked shell invocations from arbitrary shell operands.
-function shell_trace() { return check=="native-python" || check=="package-source" }
+function shell_trace() { return check=="native-python" || check=="native-clt" || check=="package-source" }
+# spec: tests/policy-native-guest-clt-test.sh -- an ambient executable cannot prove independence from stock stubs.
+function stock_tool(word,base) {
+  if(base!~/^(ar|cc|clang([+][+])?|gcc|g[+][+]|git|install_name_tool|ld|ld64|libtool|lipo|make|nm|otool|ranlib|strings|xcrun)$/)return 0
+  if(word=="/usr/bin/" base || word=="xcrun")report(word)
+  else if(base==word)printf "%d\t@ambient\t%s\n",FNR,base
+  else return 0
+  return 1
+}
 function package_program(word, base) {
   base=word;sub(/.*\//,"",base)
   if(base!~/^(pkgbuild|productbuild|build_component_pkg[.]sh|set_install_floor[.]sh|sign_and_appcast[.]sh|package-pkg[.]sh)$/)return 0
@@ -95,7 +103,7 @@ function word_done(   base,quoted,definition) {
       if (w=="-c" || (w~/^[$]/ && w!~/^[$](SHIPYARD_SCRIPTS|[{]SHIPYARD_SCRIPTS[}])\//))
         print FNR "\t@opaque"
       else native_script(w,"shell")
-    } else if(check=="native-python")native_script(w,"shell")
+    } else if(check!="package-source")native_script(w,"shell")
     wrapper_shell=0;cmdpos=0;return
   }
   if (installer_set) {installer_set_option(w);return}
@@ -178,6 +186,7 @@ function word_done(   base,quoted,definition) {
     if (check=="package-source" && !fndef && package_program(w))return
     if (check=="package-source" && !fndef && base=="stevedore") {package_stevedore=1;return}
     if (check=="package-source" && !fndef && base~/^(cp|mv|install)$/) {package_transfer=1;return}
+    if (check=="native-clt" && !fndef && stock_tool(w,base))return
     if (check=="native-python" && !fndef && base~/^python3([.][0-9]+)?$/) report(base)
     else if (!fndef && (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^([.]|source)$/)) {wrapper_shell=1;cmdpos=1}
     else if (!fndef && base~/^(cd|pushd|popd)$/) print FNR "\t@cwd"

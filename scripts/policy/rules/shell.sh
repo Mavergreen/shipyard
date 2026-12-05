@@ -4,10 +4,12 @@
 set -eu
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 id=${1-};shift
+guest_probe=
 case "$id" in
  subshell-status-read)inspection=--inspect-subshells;;
  assertions-fail)inspection=--inspect-assertions;;
- no-python-native)inspection=;;
+ no-python-native)guest_probe=native-python;;
+ no-clt-native)guest_probe=native-clt;;
  *)exit 2;;
 esac
 root=;snapshot=
@@ -33,9 +35,9 @@ if ! sh "$SELF/source-scope.sh" "$root" "$snapshot" --out "$w/authored";then
  publish
 fi
 # spec: tests/policy-shell-contracts-test.sh -- freeze the complete shell source set before analysis and hash all captured regular files in batches.
-awk -F '\t' -v rule="$id" '$1=="subject" && $7=="tracked" {
+awk -F '\t' -v rule="$id" -v guest="$guest_probe" '$1=="subject" && $7=="tracked" {
  if($2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ ||
-    (rule!="no-python-native" && ($2~/[.]bats$/ ||
+    (guest=="" && ($2~/[.]bats$/ ||
       ($2~/[.](sh|bash)$/ && (rule=="subshell-status-read" || $2~/(^|\/)tests\//)))))
   print $2 "\t" $3 "\t" $5
 }' "$w/authored" > "$w/paths"
@@ -90,36 +92,37 @@ add_unit() {
  LC_ALL=C awk -v start="$1" '{print start+NR-1 "\t" $0}' "$2" >> "$w/units"
 }
 # spec: tests/policy-native-guest-python-test.sh -- trace only literal local shell invocations tied to frozen tracked inputs.
-trace_python() {
+trace_guest() {
   trace_file=$1; trace_subject=$2; trace_start=$3; trace_mode=$4
-  if ! LC_ALL=C awk -v check=native-python -f "$SELF/../host-tools.awk" "$trace_file" > "$w/python-calls";then
+  if ! LC_ALL=C awk -v check="$guest_probe" -f "$SELF/../host-tools.awk" "$trace_file" > "$w/guest-calls";then
    result blocked "$trace_subject" 'guest shell commands could not be inspected' 'restore the native shell command reader'
    return
   fi
-  if [ "$trace_mode" = @exec ] && LC_ALL=C awk '
+  if [ "$guest_probe" = native-python ] && [ "$trace_mode" = @exec ] && LC_ALL=C awk '
     FNR==1 && /^#!.*[\/[:space:]]python3([.][0-9]+)?([[:space:]]|$)/ {found=1}
     END {exit !found}
    ' "$trace_file";then
    result fail "$trace_subject" 'guest script shebang invokes Python 3' 'use a portable interpreter or move the operation to the hosted runner'
   fi
   trace_cwd=yes
-  if ! LC_ALL=C awk -F '\t' '$2=="@cwd" {changed=1} END{exit changed}' "$w/python-calls";then trace_cwd=no;fi
+  if ! LC_ALL=C awk -F '\t' '$2=="@cwd" {changed=1} END{exit changed}' "$w/guest-calls";then trace_cwd=no;fi
   while IFS="$tab" read -r line command path;do
    case "$command" in
     @cwd) ;;
+    @ambient) result blocked "$trace_subject" "cannot bind $path to a non-CLT tool" 'name the installed family executable or provide native execution evidence';;
     @exec|@shell)
      if [ "$trace_cwd" = no ];then
       result blocked "$trace_subject" "shell working directory cannot be bound for $path" 'keep the guest operation in its checkout or provide native execution evidence'
      else
-      printf '%s\t%s\n' "$command" "$path" >> "$w/python-next"
+      printf '%s\t%s\n' "$command" "$path" >> "$w/guest-next"
      fi;;
     *) result fail "$trace_subject" "guest shell uses $command near line $((trace_start+line-1))" 'use a portable interpreter or move that step to the hosted runner';;
    esac
-  done < "$w/python-calls"
+  done < "$w/guest-calls"
 }
-if [ "$id" = no-python-native ];then
- : > "$w/python-next"
- : > "$w/python-seen"
+if [ -n "$guest_probe" ];then
+ : > "$w/guest-next"
+ : > "$w/guest-seen"
 fi
 while IFS="$tab" read -r slot digest encoded;do
  source=$w/frozen/$slot
@@ -135,9 +138,9 @@ while IFS="$tab" read -r slot digest encoded;do
    result blocked "$encoded" 'guest shell step could not be decoded' 'restore a supported workflow scalar'
    continue
   fi
-  if [ "$id" = no-python-native ];then
+  if [ -n "$guest_probe" ];then
    units=$((units+1))
-   trace_python "$w/guest-script" "$encoded" "$first" guest
+   trace_guest "$w/guest-script" "$encoded" "$first" guest
   else
    add_unit "$first" "$w/guest-script"
   fi
@@ -147,30 +150,35 @@ if [ "$units" = 0 ];then
  [ -s "$w/results" ] || result not-applicable . 'no tracked shell scripts or guest step inputs apply' '-'
  publish
 fi
-if [ "$id" = no-python-native ];then
+if [ -n "$guest_probe" ];then
  root_physical=$(CDPATH='' cd "$root" && pwd -P)
- while [ -s "$w/python-next" ];do
-  LC_ALL=C sort -u "$w/python-next" > "$w/python-batch"
-  : > "$w/python-next"
+ while [ -s "$w/guest-next" ];do
+  LC_ALL=C sort -u "$w/guest-next" > "$w/guest-batch"
+  : > "$w/guest-next"
   while IFS="$tab" read -r mode target;do
    key="$mode$tab$target"
-   if grep -qxF "$key" "$w/python-seen";then continue;fi
-   printf '%s\n' "$key" >> "$w/python-seen"
+   if grep -qxF "$key" "$w/guest-seen";then continue;fi
+   printf '%s\n' "$key" >> "$w/guest-seen"
    parent=${target%/*}; [ "$parent" != "$target" ] || parent=.
    physical=$(CDPATH='' cd "$root/$parent" 2>/dev/null && pwd -P) || physical=
    case "$physical/" in
     "$root_physical/"*)
-     rm -f "$w/python-source"
-     if sh "$SELF/freeze-input.sh" "$root" "$w/authored" "$target" "$w/python-source";then
+     rm -f "$w/guest-source"
+     if sh "$SELF/freeze-input.sh" "$root" "$w/authored" "$target" "$w/guest-source";then
       units=$((units+1))
-      trace_python "$w/python-source" "$target" 1 "$mode"
+      trace_guest "$w/guest-source" "$target" 1 "$mode"
       continue
      fi;;
    esac
    result blocked "$target" 'guest shell dependency is not a verified authored script' 'restore the tracked regular source or provide native execution evidence'
-  done < "$w/python-batch"
+  done < "$w/guest-batch"
  done
- [ -s "$w/results" ] || result pass . "no Python 3 command in $units guest inputs and literal authored dependencies" '-'
+ if [ ! -s "$w/results" ];then
+  case "$guest_probe" in
+   native-python) result pass . "no Python 3 command in $units guest inputs and literal authored dependencies" -;;
+   native-clt) result pass . "no explicit CLT stub or unresolved stock tool in $units guest inputs and literal authored dependencies" -;;
+  esac
+ fi
  publish
 fi
 # spec: tests/unchecked-subshell-test.sh -- legacy exceptions bind to the exact registered GitHub repository and source path.

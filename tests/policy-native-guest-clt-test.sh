@@ -1,0 +1,43 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy/explain/no-clt-native.md -- observe system tool dependencies only in actual Mavericks guest inputs.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+. "$here/tests/lib/policy_fixture.sh"
+w=$(mktemp -d "${TMPDIR:-/tmp}/native-guest-clt.XXXXXX");trap 'rm -rf "$w"' EXIT
+policy_fixture "$w/product"
+repo=$w/product
+mkdir -p "$repo/.github/workflows" "$repo/build"
+cat > "$repo/.github/workflows/check.yml" <<'YAML'
+on: pull_request
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - run: /usr/bin/git --version
+      - uses: Mavergreen/mavericks-vm@v1
+        with:
+          run: sh build/guest.sh
+YAML
+run() {
+ want=$1
+ git -C "$repo" add -A
+ rm -f "$w/snapshot"
+ sh "$here/scripts/policy/snapshot.sh" --root "$repo" --out "$w/snapshot"
+ sh "$here/scripts/policy/rules/shell.sh" no-clt-native --root "$repo" --snapshot "$w/snapshot" > "$w/report"
+ sh "$here/scripts/policy/format.sh" validate "$w/report"
+ awk -F '\t' -v want="$want" '$1=="result" && $2=="no-clt-native" && $3==want {found++} END{exit found!=1}' "$w/report" ||
+   { cat "$w/report"; exit 1; }
+}
+hook=$repo/build/guest.sh
+printf '%s\n' '#!/bin/sh' 'command -v git || :' '/usr/local/mavergreen/clang22/bin/llvm-otool -l binary' > "$hook"
+run pass
+printf '%s\n' '#!/bin/sh' 'exec /usr/bin/otool -l binary' > "$hook"
+run fail
+grep -qF 'guest shell uses /usr/bin/otool' "$w/report"
+printf '%s\n' '#!/bin/sh' 'git --version' > "$hook"
+run blocked
+grep -qF 'cannot bind git to a non-CLT tool' "$w/report"
+printf '%s\n' '#!/bin/sh' 'xcrun --find clang' > "$hook"
+run fail
+printf 'PASS: policy-native-guest-clt\n'
