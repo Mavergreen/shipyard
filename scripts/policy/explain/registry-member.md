@@ -1,8 +1,16 @@
 # registry-member
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented as a checkout check in `scripts/policy/rules/package-source.sh`.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+The checkout check recognizes native packaging commands and shared package
+helpers in tracked source and typed workflow steps. It compares the observed
+package producer's GitHub repository name to the selected shared product
+registry after validating that registry. Local checkout origin supplies the
+identity when CI metadata is absent. An in-scope `product-layout` declaration
+can excuse the membership check. A `pkg-builder-library` declaration requires
+that the product workflows leave package production to consumers. Literal
+local script and action chains lead to their tracked source. An unresolved
+chain blocks a library exemption.
 
 ## Source context
 
