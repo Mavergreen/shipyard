@@ -164,6 +164,16 @@ awk '
       print "deviations.sh: \"staged-by\" names the pinned library that stages the pkg: \"- staged-by:<library>: <reason>\", with components/<library>/version tracked" > "/dev/stderr"
       bad = 1; next
     }
+    # spec: tests/deviations-test.sh -- retired toolchain names may be excused on one path with a reason and exit condition.
+    if (check == "toolchain-names") {
+      toolchain_exit = match(tolower(rest), /[.,;][[:space:]]*(exit([[:space:]]*:[[:space:]]*|[[:space:]]+)|reconsider[[:space:]]+when[[:space:]]+)/)
+      if (!scoped || glob ~ /[[:space:]*?]/ || index(glob, "[") || glob ~ /^\/|(^|\/)\.\.(\/|$)/ ||
+          rest !~ /^ / || !toolchain_exit || substr(rest, 1, RSTART - 1) !~ /[[:alnum:]]/ ||
+          substr(rest, RSTART + RLENGTH) !~ /[[:alnum:]]/) {
+        print "deviations.sh: toolchain-names needs one path, reason and exit condition: - toolchain-names:<path>: <reason>; exit: <condition>" > "/dev/stderr"
+        bad = 1; next
+      }
+    }
     if (check == "packager" && (!scoped || glob ~ /[*?[]/)) {
       print "deviations.sh: \"packager\" names one path: \"- packager:<path>: <reason, exit>\", never a wildcard" > "/dev/stderr"
       bad = 1; next
