@@ -16,6 +16,13 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  typed[$2]++
  next
 }
+$1=="standalone-derivation" {
+ paired=$2
+ if(!sub(/-macos-(universal|x86_64|arm64)[.]tar[.]gz$/, ".pkg", paired) || paired!=$4 ||
+    expected[$2]!="standalone" || expected[$4]!="package" || NF!=5 || standalone_derivation[$2]++ ||
+    $3!~/^(pass|fail)$/ || ($3=="pass" && $5!="-"))bad=1
+ next
+}
 $1=="standalone-checks" {
  if(expected[$2]!="standalone" || NF!=6 || $3!~/^(pass|fail)$/ ||
     $4!~/^(pass|fail|not-applicable|exempt-with-record)$/ ||

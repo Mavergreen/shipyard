@@ -2,7 +2,12 @@
 # platform: host-agnostic
 # spec: tests/stage-pkg-from-archive-test.sh -- compare the shared derivation's surviving paths with the package's actual installed bytes and link targets.
 set -eu
-[ "$#" -eq 3 ] || { printf 'usage: archive-primary-measure.sh REPO ARCHIVE PACKAGE\n' >&2;exit 2; }
+usage() { printf 'usage: archive-primary-measure.sh REPO ARCHIVE (PACKAGE | --volume INSTALLED_VOLUME)\n' >&2;exit 2; }
+case "$#:${3:-}" in
+  3:--volume)usage;;
+  4:--volume|3:*) ;;
+  *)usage;;
+esac
 POLICY=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 SELF=$POLICY/..
 . "$SELF/lib/standalone-tree.sh"
@@ -10,9 +15,16 @@ SELF=$POLICY/..
 repo=$1
 archive=$2
 package=$3
+volume=
 say() { printf 'archive-primary: %s\n' "$1" >&2;exit "$2"; }
-[ -f "$archive" ] && [ ! -L "$archive" ] && [ -f "$package" ] && [ ! -L "$package" ] ||
-  say 'the paired archive and package must be regular files' 2
+[ -f "$archive" ] && [ ! -L "$archive" ] || say 'the archive must be a regular file' 2
+if [ "$#" = 4 ]; then
+  volume=$4
+  [ -d "$volume" ] && [ ! -L "$volume" ] || say 'the measured package volume must be a regular directory' 2
+  package='installed volume'
+else
+  [ -f "$package" ] && [ ! -L "$package" ] || say 'the paired package must be a regular file' 2
+fi
 identity=$(shipyard_standalone_top "${archive##*/}") || say 'the archive has no canonical product and version' 2
 top=${identity% *}
 product=${identity##* }
@@ -31,9 +43,12 @@ read_git show "$head:$list" > "$w/bundled" || say 'the committed bundled list ca
 shipyard_standalone_real_parents "$repo" "$list" && [ -f "$repo/$list" ] && [ ! -L "$repo/$list" ] &&
   cmp -s "$repo/$list" "$w/bundled" ||
   say "$list differs from the selected commit" 2
-sh "$SELF/pkg_read.sh" volume "$package" "$w/volume" || say 'cannot prepare the package installed volume' 2
-manifest=$w/volume/$product_tree/mavergreen.plist
-shipyard_standalone_real_parents "$w/volume" "$product_tree/mavergreen.plist" && [ -f "$manifest" ] && [ ! -L "$manifest" ] ||
+if [ -z "$volume" ]; then
+  volume=$w/volume
+  sh "$SELF/pkg_read.sh" volume "$package" "$volume" || say 'cannot prepare the package installed volume' 2
+fi
+manifest=$volume/$product_tree/mavergreen.plist
+shipyard_standalone_real_parents "$volume" "$product_tree/mavergreen.plist" && [ -f "$manifest" ] && [ ! -L "$manifest" ] ||
   say 'the paired package does not provide a physical product manifest' 2
 reader=$(sh "$SELF/fetch_stevedore.sh") || say 'cannot prepare the package manifest reader' 2
 requires=$(mavergreen_archive_requirements "$reader" "$manifest" "$w/requires-error" "$product" "$version") ||
@@ -60,8 +75,8 @@ file_mode() (
 count=0
 while IFS= read -r source;do
   path=${source#"$w/derived/"}
-  installed=$w/volume/$path
-  shipyard_standalone_real_parents "$w/volume" "$path" || say "$path has a redirected installed parent" 1
+  installed=$volume/$path
+  shipyard_standalone_real_parents "$volume" "$path" || say "$path has a redirected installed parent" 1
   if [ -L "$source" ];then
     [ -L "$installed" ] || say "$path is missing its derived symbolic link" 1
     expected=$(readlink "$source") && actual=$(readlink "$installed") || say "$path has an unreadable link target" 2
@@ -84,9 +99,9 @@ done < "$w/paths"
 while read -r requirement path || [ -n "$requirement" ];do
   [ -n "$requirement" ] || continue
   removed=$product_tree/$path
-  shipyard_standalone_real_parents "$w/volume" "$removed" || say "$removed has a redirected installed parent" 1
-  if [ -e "$w/volume/$removed" ] || [ -L "$w/volume/$removed" ]; then
-    shipyard_standalone_required_sibling_link "$path" "$requirement" "$w/volume/$removed" ||
+  shipyard_standalone_real_parents "$volume" "$removed" || say "$removed has a redirected installed parent" 1
+  if [ -e "$volume/$removed" ] || [ -L "$volume/$removed" ]; then
+    shipyard_standalone_required_sibling_link "$path" "$requirement" "$volume/$removed" ||
       say "$removed still carries the bundled requirement $requirement" 1
   fi
 done < "$w/bundled"

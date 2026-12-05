@@ -4,6 +4,14 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/stage_pkg_from_archive.sh`. Tier: artifact.
 
+For a single canonical package and archive pair, artifact conformance measures
+whether the actual installed paths preserve the shared derivation's files,
+modes, and links. The derivation uses the bundled list from the selected Git
+commit and the package's measured requirements. A covered dependency may be
+absent or represented by its canonical relative link to the separately
+installed product. The producer route and package-first migration still need
+source evidence across the remaining release shapes.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
