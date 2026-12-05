@@ -78,7 +78,10 @@ if [ -e "$grandfather_file" ] || [ -L "$grandfather_file" ];then
  cp "$grandfather_file" "$w/grandfathered"
  grandfather_present=1
 fi
-set -- "$w/headers" "$w/grandfathered"
+catalog=$SELF/shared-linux-workflows
+[ -f "$catalog" ] && [ ! -L "$catalog" ] || exit 2
+cp "$catalog" "$w/shared-linux-workflows"
+set -- "$w/headers" "$w/grandfathered" "$w/shared-linux-workflows"
 while IFS= read -r path;do
  i=$((i+1));base=$w/workflow-$i
  if ! sh "$SELF/../freeze-input.sh" "$source_root" "$w/source" "$path" "$base.yml" --allow-candidate ||
@@ -139,6 +142,7 @@ fi
 if [ "$status" = 0 ];then
  SHIPYARD_LINUX_GATE_REPO=$repository SHIPYARD_EARLY_CALLER=$caller SHIPYARD_EARLY_RELEASE=$release \
   awk -v contract="$contract" -v topology_only="$topology_only" -v headers="$w/headers" -v grandfathering="$w/grandfathered" \
+  -v shared_catalog="$w/shared-linux-workflows" \
   -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/linux-gates.awk" "$@" > "$w/raw" || status=$?
  if ! awk -F '\t' '
   $1=="result" && NF==6 && !done {print;n++;next}
@@ -159,7 +163,8 @@ current_snapshot() {
   topology_snapshot "$w/current-tree" "$w/current"
  fi
 }
-if ! current_snapshot || ! cmp -s "$w/source" "$w/current" || ! grandfather_unchanged;then
+if ! current_snapshot || ! cmp -s "$w/source" "$w/current" || ! grandfather_unchanged ||
+   [ ! -f "$catalog" ] || [ -L "$catalog" ] || ! cmp -s "$catalog" "$w/shared-linux-workflows";then
  status=2;subject=.;: > "$w/rows"
 fi
 if [ "$status" = 2 ] && { [ "$subject" != . ] || [ ! -s "$w/rows" ]; };then
@@ -167,7 +172,9 @@ if [ "$status" = 2 ] && { [ "$subject" != . ] || [ ! -s "$w/rows" ]; };then
 fi
 shasum -a 256 < "$w/source" > "$w/hash";read -r source_sha rest < "$w/hash"
 shasum -a 256 < "$w/grandfathered" > "$w/hash";read -r grandfather_sha rest < "$w/hash"
-printf 'schema\tshipyard-policy/v1\nidentity\tworkflow-snapshot-sha256\t%s\nidentity\tgrandfathered-sha256\t%s\n' "$source_sha" "$grandfather_sha" > "$w/report"
+shasum -a 256 < "$w/shared-linux-workflows" > "$w/hash";read -r catalog_sha rest < "$w/hash"
+printf 'schema\tshipyard-policy/v1\nidentity\tworkflow-snapshot-sha256\t%s\nidentity\tgrandfathered-sha256\t%s\nidentity\tshared-linux-workflows-sha256\t%s\n' \
+ "$source_sha" "$grandfather_sha" "$catalog_sha" > "$w/report"
 if [ "$status" = 0 ] && [ "$contract" = version-linux-gate ];then
  awk -F '\t' -v workflow="$release" '
   $1=="early" && $2==workflow && $3=="version-check" && $4~/^(shipping|main-dispatch|untagged-port)$/ && $5~/^[A-Za-z0-9_-]+$/ {policy=$4;product=$5;n++}
