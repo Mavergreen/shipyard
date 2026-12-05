@@ -73,7 +73,7 @@ function installer_set_option(word) {
   else if (word=="--" || word!~/^[-+][A-Za-z]+$/)installer_set=0
 }
 # spec: tests/policy-native-guest-python-test.sh -- distinguish tracked shell invocations from arbitrary shell operands.
-function shell_trace() { return check=="native-python" || check=="native-clt" || check=="package-source" }
+function shell_trace() { return check=="native-python" || check=="native-clt" || check=="package-source" || check=="script-location" }
 # spec: tests/policy-native-guest-clt-test.sh -- an ambient executable cannot prove independence from stock stubs.
 function stock_tool(word,base) {
   if(base!~/^(ar|cc|clang([+][+])?|gcc|g[+][+]|git|install_name_tool|ld|ld64|libtool|lipo|make|nm|otool|ranlib|strings|xcrun)$/)return 0
@@ -87,6 +87,13 @@ function package_program(word, base) {
   if(base!~/^(pkgbuild|productbuild|build_component_pkg[.]sh|set_install_floor[.]sh|sign_and_appcast[.]sh|package-pkg[.]sh)$/)return 0
   report(base)
   return 1
+}
+function shared_script_location(word,mode) {
+  if(word~/^[$](SHIPYARD_SCRIPTS|[{]SHIPYARD_SCRIPTS[}])\/[A-Za-z0-9_.-]+[.]sh$/)
+    printf "%d\t@installed-helper\t%s\n",FNR,word
+  else if(word~/^\/usr\/local\/mavergreen\/shipyard\/share\/cmake\/MavericksShipyard\/scripts\/[A-Za-z0-9_.-]+[.]sh$/)
+    printf "%d\t@absolute-helper\t%s\n",FNR,word
+  else native_script(word,mode)
 }
 function native_script(word, mode,  path) {
   path=word;sub(/^[.]\//,"",path)
@@ -165,8 +172,9 @@ function word_done(   base,quoted,definition,active_star) {
   if (case_word(quoted)) return
   if (wrapper_cp) {wrapper_operand(w,active_star);return}
   if (shell_trace() && wrapper_shell) {
-    if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/ && (!guest_shell_line || w!~/s/)))return
-    if (check=="package-source" && !package_program(w)) {
+    if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/ && ((!guest_shell_line && check!="script-location") || w!~/s/)))return
+    if (check=="script-location")shared_script_location(w,"shell")
+    else if (check=="package-source" && !package_program(w)) {
       if (w=="-c" || (w~/^[$]/ && w!~/^[$](SHIPYARD_SCRIPTS|[{]SHIPYARD_SCRIPTS[}])\//))
         print FNR "\t@opaque"
       else native_script(w,"shell")
@@ -214,6 +222,7 @@ function word_done(   base,quoted,definition,active_star) {
   if (!cmdpos) return
   if (skiparg) { skiparg = 0; return }
   if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
+    if(check=="script-location" && w~/^SHIPYARD_SCRIPTS=/)printf "%d\t@location-override\n",FNR
     if(check=="consumer-prefix" && w~/^(CMAKE_PREFIX_PATH|MavericksShipyard_DIR)=/) {
       if(cmdword=="export")consumer_setting(w)
       else consumer_env=w
@@ -241,7 +250,7 @@ function word_done(   base,quoted,definition,active_star) {
   if (check=="launcher-only" && w~/(^|\/)xcrun$/) { flags=1;cmdword=w;return }
   if (flags && cmdword=="xcrun" && w~/^(--find|-f)$/) { cmdpos=0;flags=0;return }
   if (flags && cmdword=="xcrun" && w~/^(--sdk|--toolchain|-sdk|-toolchain)$/) { skiparg=1;return }
-  if ((check=="consumer-prefix" && w=="export") || w in prefix || (shell_trace() && w=="/usr/bin/env")) {
+  if (((check=="consumer-prefix" || check=="script-location") && w=="export") || w in prefix || (shell_trace() && w=="/usr/bin/env")) {
     flags=1; sudo=(w=="sudo"); cmdword=w; return
   }
   if (flags && cmdword == "command" && w ~ /^-[vV]$/) { cmdpos = 0; flags = 0; return }
@@ -270,10 +279,11 @@ function word_done(   base,quoted,definition,active_star) {
     if (check=="native-python" && !fndef && base~/^python3([.][0-9]+)?$/) report(base)
     else if (!fndef && (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^([.]|source)$/)) {
       wrapper_shell=1;cmdpos=1
-      if (check!="package-source")guest_shell_line=FNR
+      if (check=="native-python" || check=="native-clt")guest_shell_line=FNR
     }
-    else if (!fndef && check!="package-source" && w=="eval") print FNR "\t@opaque"
+    else if (!fndef && (check=="native-python" || check=="native-clt") && w=="eval") print FNR "\t@opaque"
     else if (!fndef && base~/^(cd|pushd|popd)$/) print FNR "\t@cwd"
+    else if (!fndef && check=="script-location")shared_script_location(w,"exec")
     else if (!fndef) native_script(w,"exec")
   } else if (check == "launcher-only") {
     if (!fndef && base~/^(cmake|ctest|cpack)$/) report(base)
