@@ -51,6 +51,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: {name: widget-dist, path: dist}
       - run: sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22
+      - uses: Mavergreen/mavericks-vm@v1
+        with:
+          run: sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh" --required-guest tests/probe.sh
   worker:
     needs: [version-check, early]
     runs-on: macos-latest
@@ -82,6 +85,9 @@ cat > "$r/.github/renovate.json" <<'JSON'
 {"customManagers":[{"customType":"regex","managerFilePatterns":["/^components/clang22/version$/"],"matchStrings":["^(?<currentValue>\\S+)\\s*$"],"depNameTemplate":"Mavergreen/clang-22","datasourceTemplate":"github-releases"}]}
 JSON
 git -C "$r" add .github/renovate.json components/clang22/version
+mkdir -p "$r/tests"
+printf '#!/bin/sh\n# platform: macOS-only -- guest fixture\nexit 0\n' > "$r/tests/probe.sh"
+git -C "$r" add tests/probe.sh
 sh "$here/scripts/policy/workflow/model.sh" read "$here/.github/workflows/family-conventions.yml" --out "$w/model"
 awk -F '\t' '
  $2=="$/on/workflow_call/inputs/linux-preflight/type" && $4=="boolean" {type=1}
@@ -111,6 +117,10 @@ grep -F 'version-linux-gate: pass (.github/workflows/release.yml:publish)' "$w/c
 grep -F 'release-model-declared: pass (.github/workflows/release.yml) auto-cut on main' "$w/ci"
 grep -F 'linux-build: pass (.github/workflows/release.yml:early)' "$w/ci"
 grep -F 'toolchain-pinned: pass (.github/workflows/release.yml:early/' "$w/ci"
+grep -F 'darwin-guest: pass (.github/workflows/release.yml:early/' "$w/ci"
+awk '/uses: Mavergreen\/mavericks-vm@v1/ {skip_with=1;next} skip_with && /with:/ {next} skip_with {sub(/^          run:/,"      - run:");skip_with=0} {print}' "$w/release" > "$release"
+run host-guest-suite 1 "$w/ci-entry"
+grep -F 'darwin-guest: fail' "$w/host-guest-suite"
 sed 's|fetch_clang22.sh" components/clang22|fetch_clang22.sh" components/other|' "$w/release" > "$release"
 run unrelated-toolchain-directory 1 "$w/ci-entry"
 grep -F 'toolchain-pinned: fail' "$w/unrelated-toolchain-directory"

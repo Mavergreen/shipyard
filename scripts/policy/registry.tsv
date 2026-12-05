@@ -66,7 +66,7 @@ conventions-wired	checkout	family-product-release	rules/conventions-wired.sh	typ
 crash-not-pass	runtime	declared	rules/runtime.sh	typed	none	crash-not-pass.md	implemented	check	runtime	bound-plan-and-test-logs	tests/test-evidence-crash-test.sh
 cut-release-shared	remote	explicit-release-dispatch	rules/cut-release.sh	typed	none	cut-release-shared.md	implemented	cut-release	release-dispatch	selected-workflow;complete-run-queue;GitHub-dispatch-receipt	tests/cut-release.bats
 cxxabi-single	artifact	declared	-	typed	scoped	cxxabi-single.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
-darwin-guest	workflow	declared	-	typed	scoped	darwin-guest.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+darwin-guest	workflow	authored-required-mavericks-guest-suites	workflow/darwin-guest.sh	typed	scoped	darwin-guest.md	implemented	check	conventions-check	explicit-guest-runner-suite-ubuntu-vm-and-uncached-execution-route	tests/policy-darwin-guest-test.sh
 declared-state	operation	declared-release-state	rules/release-state.sh	typed	none	declared-state.md	implemented	render-state	release-state	regular-declared-inputs;native-renderer	tests/release-state-test.sh
 derived-pin-not-removal	operation	release-ingredient-renderer	rules/release-notes.sh	typed	none	derived-pin-not-removal.md	implemented	render-notes	release-notes	literal-and-computed-ingredient-history	tests/ingredient-notes-test.sh
 derived-pins	operation	declared	-	typed	scoped	derived-pins.md	planned	check	operation	legacy-home=scripts/check-ingredient-pins.sh	pending
