@@ -391,4 +391,4 @@ for id in notes-files notes-next-resolved semver-kind nonshipping-no-publish;do
  awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {n++} END{exit n!=1}' "$w/list" ||
   { echo "FAIL: release gate coverage missing $id";exit 1; }
 done
-echo "check-release-version-test: ok"
+echo "PASS: check-release-version"

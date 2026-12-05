@@ -232,4 +232,4 @@ for id in repository-subject-topics repository-topics-audit repository-topics-cr
  awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {found++} END{exit found!=1}' "$work/list" ||
   fail "registered public policy does not advertise $id"
 done
-passed=1; echo "PASS: repo-topics-test"
+passed=1; echo "PASS: repo-topics"

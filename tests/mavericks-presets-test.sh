@@ -224,5 +224,5 @@ else
     || say "shipyard-cmake with TMPDIR unset did not build under /tmp/mm-build ($bd1arm_notmp)"
 fi
 
-[ "$fails" -eq 0 ] && echo "mavericks-presets: ok"
+[ "$fails" -eq 0 ] && echo "PASS: mavericks-presets"
 exit $([ "$fails" -eq 0 ] && echo 0 || echo 1)

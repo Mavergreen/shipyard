@@ -116,4 +116,4 @@ full "$work/f-nocomp" "$DECL" "" keep
 if out="$(gate "$work/f-nocomp")"; then echo "FAIL: a declaration naming no tracked component must fail"; exit 1; fi
 printf '%s\n' "$out" | grep -q 'components/up/version' || { echo "FAIL: should name the missing components/up/version: $out"; exit 1; }
 
-passed=1; echo "PASS: vendored-trees-test"
+passed=1; echo "PASS: vendored-trees"

@@ -78,4 +78,4 @@ want="$(printf '%s\n' /usr/lib/libSystem.B.dylib /usr/lib/libc++.1.dylib | sort)
 slices="$(LIPO="$LLVM/bin/llvm-lipo" OTOOL="$LLVM/bin/llvm-otool" sh "$ROOT/scripts/macho-slices.sh" "$T/build/hello")"
 [ "$slices" = 'arm64 EXECUTE 11.0 11.3' ] \
   || { echo "FAIL: the arm64 C++ slice must record minos 11.0 and sdk 11.3, got '$slices'"; exit 1; }
-echo 'PASS: Linux arm64 C++ and Objective-C++ compile against the SDK libc++ headers and link its dylib, minos 11.0, sdk 11.3'
+echo 'PASS: linux-arm64-sdk-libcxx C++ and Objective-C++ compile against the SDK libc++ headers and link its dylib, minos 11.0, sdk 11.3'

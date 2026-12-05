@@ -185,4 +185,4 @@ if [ "$(uname -s)" = Darwin ]; then
     grep -qxF "distribution host-architectures $ha" "$W/got" || fail "facts disagree with xmllint on hostArchitectures $ha"
   done
 fi
-echo 'PASS: pkg_read.sh expands, lists, unpacks and reads the manifest and facts of a built and a published pkg'
+echo 'PASS: pkg-read expands, lists, unpacks and reads the manifest and facts of a built and a published pkg'

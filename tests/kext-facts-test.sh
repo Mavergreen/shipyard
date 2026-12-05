@@ -164,4 +164,4 @@ for alias in directory member parent;do
  ! grep -q '^kext-script p.pkg postinstall' "$w/linked-out" || fail "the linked $alias supplied postinstall evidence"
 done
 
-echo "kext-facts OK"
+echo "PASS: kext-facts"
