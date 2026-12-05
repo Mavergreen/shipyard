@@ -131,7 +131,7 @@ fi
 if [ -n "$ICON_URL" ]; then
   if ! shipyard_curl "$ICON_URL" "$W/icon"; then
     echo "ICON_URL: fetch failed: $ICON_URL"; fail=1
-  elif [ "$(head -c 8 "$W/icon" | od -An -tx1 | tr -d ' \n')" != 89504e470d0a1a0a ]; then
+  elif ! tool check-png "$W/icon" >/dev/null 2>&1; then
     echo "ICON_URL: not a PNG: $ICON_URL"; fail=1
   else
     echo "ICON_URL ok: $ICON_URL ($(wc -c < "$W/icon" | tr -d ' ') bytes)"
@@ -164,7 +164,7 @@ if [ -n "$ICON_URL_ARCHIVE" ]; then
     echo 'ICON_URL_ARCHIVE needs a valid ICON_URL_FINGERPRINT'; fail=1
   elif ! shipyard_curl "$ICON_URL_ARCHIVE" "$W/archived" 2>/dev/null; then
     warn "ICON_URL_ARCHIVE could not be fetched now: $ICON_URL_ARCHIVE"
-  elif [ "$(head -c 8 "$W/archived" | od -An -tx1 | tr -d ' \n')" != 89504e470d0a1a0a ]; then
+  elif ! tool check-png "$W/archived" >/dev/null 2>&1; then
     warn "ICON_URL_ARCHIVE did not serve a PNG now: $ICON_URL_ARCHIVE"
   elif [ "$(shasum_of "$W/archived")" != "${ICON_URL_FINGERPRINT%% *}" ]; then
     echo "ICON_URL_ARCHIVE: $ICON_URL_ARCHIVE does not hold the accepted icon (${ICON_URL_FINGERPRINT%% *})"; fail=1

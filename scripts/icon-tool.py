@@ -1,5 +1,6 @@
 # platform: host-agnostic -- Python 3 standard library only
 #   usage: icon-tool.py fingerprint FILE
+#          icon-tool.py check-png FILE
 #          icon-tool.py distance FINGERPRINT FINGERPRINT
 #          icon-tool.py similar FINGERPRINT FINGERPRINT
 #          icon-tool.py find FINGERPRINT ROOT
@@ -42,25 +43,47 @@ def ihdr(data):
     return w, h, depth, ctype, interlace
 
 
+def png_chunks(data):
+    w, h, _, _, _ = ihdr(data)
+    if not w or not h:
+        raise NotDecodable("a PNG with no pixels")
+    pos = 8
+    image_data = False
+    while pos + 12 <= len(data):
+        size, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        end = pos + size + 12
+        if end > len(data):
+            raise NotDecodable("truncated PNG chunk")
+        if pos == 8 and (kind != b"IHDR" or size != 13):
+            raise NotDecodable("missing PNG header chunk")
+        if pos != 8 and kind == b"IHDR":
+            raise NotDecodable("repeated PNG header chunk")
+        checksum = struct.unpack(">I", data[end - 4:end])[0]
+        if (zlib.crc32(data[pos + 4:end - 4]) & 0xffffffff) != checksum:
+            raise NotDecodable("PNG chunk has a bad checksum")
+        image_data = image_data or (kind == b"IDAT" and size > 0)
+        if kind == b"IEND":
+            if size != 0 or not image_data:
+                raise NotDecodable("invalid PNG end or missing image data")
+            return
+        yield kind, data[pos + 8:end - 4]
+        pos = end
+    raise NotDecodable("missing PNG end chunk")
+
+
 def decode(data):
     """PNG bytes -> (w, h, [(r, g, b, a)] row-major, 8 bits per channel)."""
     w, h, depth, ctype, interlace = ihdr(data)
-    if not w or not h:
-        raise NotDecodable("a PNG with no pixels")
     if interlace:
         raise NotDecodable("interlaced PNG (Adam7) is not supported")
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ctype)
     if channels is None:
         raise NotDecodable("unknown PNG colour type %d" % ctype)
-    pos, idat, pal, trns = 8, b"", [], None
-    while pos + 8 <= len(data):
-        n, t = struct.unpack(">I4s", data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if t == b"IEND": break
+    idat, pal, trns = b"", [], None
+    for t, body in png_chunks(data):
         if t == b"IDAT": idat += body
         elif t == b"PLTE": pal = [tuple(body[i:i + 3]) for i in range(0, len(body), 3)]
         elif t == b"tRNS": trns = body
-        pos += 12 + n
     raw = zlib.decompress(idat)
     if ctype == 3 and not pal:
         raise NotDecodable("a palette PNG with no palette")
@@ -217,6 +240,10 @@ def main(argv):
     try:
         if len(argv) == 3 and argv[1] == "fingerprint":
             with open(argv[2], "rb") as f: print(fingerprint(f.read()))
+        elif len(argv) == 3 and argv[1] == "check-png":
+            with open(argv[2], "rb") as f:
+                for _ in png_chunks(f.read()):
+                    pass
         elif len(argv) == 4 and argv[1] == "distance":
             d, c = distance(argv[2], argv[3])
             print("dhash:%d colour:%d" % (d, c))

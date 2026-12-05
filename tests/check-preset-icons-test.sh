@@ -11,6 +11,7 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/cpi-test.XXXXXX"); trap 'rm -rf "$W"' EXIT
 
 python3 "$here/icon-fixtures.py" "$W/f"
 cp "$W/f/dark-180.png" "$W/good.png"; printf '<html/>' > "$W/page.png"
+head -c 8 "$W/good.png" > "$W/signature-only.png"
 mkdir -p "$W/repo/dists/stable/main/binary-amd64" "$W/repo/pool"
 for v in 2.0 3.0 1.0; do
   d="$W/pkg$v"; mkdir -p "$d/DEBIAN"
@@ -48,6 +49,7 @@ deep='/usr/share/icons/hicolor/*/*/apps/demo.png'
 conf "file://$W/good.png" "$deep";                                    ok "both sources work, and the newest version (listed mid-way) is the one checked"
 conf "file://$W/gone.png" "$deep";                                    no "a 404 ICON_URL" ICON_URL
 conf "file://$W/page.png" "$deep";                                    no "a non-PNG ICON_URL" ICON_URL
+conf "file://$W/signature-only.png" "$deep";                          no "PNG magic without an image" 'ICON_URL: not a PNG'
 conf "file://$W/good.png" '/opt/moved/*.png';                         no "an ICON_GLOB the package no longer has" ICON_GLOB
 conf "file://$W/good.png" '/usr/share/icons/hicolor/*/apps/demo.png'; no "an icon moved one directory deeper (a * never crosses /)" ICON_GLOB
 conf "" "$deep";                                                      ok "no ICON_URL is fine"
