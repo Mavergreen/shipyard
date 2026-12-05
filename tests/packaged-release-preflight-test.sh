@@ -1,0 +1,82 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/packaged-release-preflight.sh -- preserve the packaged release decision across events, mode, shipping changes, and reconcile state.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+. "$here/tests/lib/policy_fixture.sh"
+w=$(mktemp -d "${TMPDIR:-/tmp}/packaged-release-preflight.XXXXXX")
+trap 'rm -rf "$w"' EXIT
+r=$w/repo
+policy_fixture "$r"
+commit() {
+ git -C "$r" add -A
+ git -C "$r" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm "$1"
+}
+printf '# Ingredients\n\n## Versioning\n\n- port\n\n## Declared state\n\n- upstream: UPSTREAM_VERSION\n' > "$r/INGREDIENTS.md"
+printf '1.2\n' > "$r/UPSTREAM_VERSION"
+printf 'original payload\n' > "$r/package.txt"
+for version in 1.2-mavericks.2 1.2-mavericks.3; do
+ mkdir -p "$r/release-notes/$version/changes"
+ printf 'Keep the package usable on Mavericks.\n' > "$r/release-notes/$version/changes/package"
+done
+commit baseline
+tagged=$(git -C "$r" rev-parse HEAD)
+git -C "$r" -c tag.gpgSign=false tag 1.2-mavericks.1
+printf 'Maintainer documentation.\n' > "$r/README.md"
+commit docs-only
+git -C "$r" -c tag.gpgSign=false tag 1.2-mavericks.2
+head_sha=$(git -C "$r" rev-parse HEAD)
+mkdir "$w/bin"
+printf '#!/bin/sh\n: > "$0.attempted"\nexit 99\n' > "$w/bin/gh"
+chmod +x "$w/bin/gh"
+: > "$w/empty"
+marker=$(sh "$here/scripts/release-state.sh" --root "$r")
+printf 'published-tag\tfalse\tMavergreen-State: %s\n' "$marker" > "$w/matching"
+printf 'published-tag\tfalse\tMavergreen-State: v2:unknown\n' > "$w/unreadable"
+printf 'draft-tag\ttrue\tMavergreen-State: %s\n' "$marker" > "$w/draft"
+printf 'bad-response\tunexpected\tmissing\n' > "$w/malformed"
+run() {
+ name=$1;expected=$2;mode=$3;version=$4;publish=$5;shift 5
+ rc=0
+ PATH="$w/bin:$PATH" MAVERICKS_RELEASES_RAW=ambient sh "$here/scripts/packaged-release-preflight.sh" \
+  --root "$r" --product widget --sha "${probe_sha:-$head_sha}" "$@" > "$w/out" 2> "$w/error" || rc=$?
+ [ "$rc" = "$expected" ] || { printf 'FAIL: %s exit %s, want %s\n' "$name" "$rc" "$expected";cat "$w/error";exit 1; }
+ if [ "$expected" = 0 ];then
+  printf 'version=%s\npublish=%s\nmode=%s\n' "$version" "$publish" "$mode" > "$w/wanted"
+  cmp -s "$w/wanted" "$w/out" || { printf 'FAIL: %s output mismatch\n' "$name";cat "$w/out";exit 1; }
+ else
+  [ ! -s "$w/out" ] || { printf 'FAIL: %s emitted job output\n' "$name";exit 1; }
+ fi
+}
+run docs-only-main 0 auto 1.2-mavericks.2 no --event push --ref refs/heads/main
+run plain-dispatch-without-shipping 0 auto 1.2-mavericks.2 no --event workflow_dispatch --ref refs/heads/topic
+run explicit-local-topic 0 local 1.2-mavericks.3 yes --event workflow_dispatch --ref refs/heads/topic --local-release true
+run reconcile-without-shipping 0 local 1.2-mavericks.3 no --event workflow_dispatch --ref refs/heads/main --reconcile true
+probe_sha=$tagged
+run wrong-head 2 - - - --event pull_request --ref refs/pull/1/merge
+unset probe_sha
+run mistyped-boolean 2 - - - --event workflow_dispatch --ref refs/heads/main --local-release True
+printf 'updated payload\n' > "$r/package.txt"
+commit shipping
+head_sha=$(git -C "$r" rev-parse HEAD)
+run existing-upstream-shipping-main 0 auto 1.2-mavericks.2 yes --event push --ref refs/heads/main
+run nonmain-push 0 auto 1.2-mavericks.2 no --event push --ref refs/heads/topic --local-release true
+run tag-push 0 auto 1.2-mavericks.2 no --event push --ref refs/tags/1.2-mavericks.2
+run pull-request 0 auto 1.2-mavericks.2 no --event pull_request --ref refs/pull/1/merge
+run plain-off-main-dispatch 0 auto 1.2-mavericks.2 yes --event workflow_dispatch --ref refs/heads/topic
+run reconcile-unseen 0 local 1.2-mavericks.3 yes --event workflow_dispatch --ref refs/heads/main --reconcile true --release-inventory "$w/empty"
+run reconcile-matching-off-main 0 local 1.2-mavericks.3 no --event workflow_dispatch --ref refs/heads/topic --reconcile true --release-inventory "$w/matching"
+run reconcile-precedes-local-override 0 local 1.2-mavericks.3 no --event workflow_dispatch --ref refs/heads/main --local-release true --reconcile true --release-inventory "$w/matching"
+run reconcile-unknown-marker 0 local 1.2-mavericks.3 no --event workflow_dispatch --ref refs/heads/main --reconcile true --release-inventory "$w/unreadable"
+run draft-is-not-published 0 local 1.2-mavericks.3 yes --event workflow_dispatch --ref refs/heads/main --reconcile true --release-inventory "$w/draft"
+run reconcile-unavailable 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true
+run reconcile-malformed 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --release-inventory "$w/malformed"
+printf '9.9\n' > "$r/UPSTREAM_VERSION"
+run modified-upstream 2 - - - --event pull_request --ref refs/pull/1/merge
+printf '1.2\n' > "$r/UPSTREAM_VERSION"
+printf 'invalid\000inventory\n' > "$w/nul"
+run reconcile-nul 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --release-inventory "$w/nul"
+rm "$r/release-notes/1.2-mavericks.3/changes/package"
+run final-gate-refusal 2 - - - --event workflow_dispatch --ref refs/heads/topic --local-release true
+[ ! -e "$w/bin/gh.attempted" ] || exit 1
+printf 'PASS: packaged-release-preflight\n'
