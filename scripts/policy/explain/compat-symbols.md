@@ -1,17 +1,23 @@
 # compat-symbols
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the complete supported native program set of a planned final distribution.
 
-Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
+Use `shipyard-check --root ROOT --dist DIST --release-context CONTEXT`
+or the equivalent `scripts/policy-check.sh` from a Shipyard checkout.
+The artifact gate requires fresh source and artifact identity, strict native
+compatibility with bound references, and coverage of the full discovered
+program set. It reports failure when a program imports a known unavailable
+Mavericks symbol and reports blocked when the required measurements cannot
+be collected. The guard retains its scoped weak-import rules and reads all
+relevant slices without running any supplied program.
 
-The shared guard rejects the measured `_getattrlistbulk` hard import even when
-the Mach-O records a 10.9 floor and SDK. Mavericks 10.9.5 exports
-`getattrlist`, and the same native symbol lookup for `getattrlistbulk` fails.
-Apple introduced the API in OS X 10.10. [Apple's XNU manual](https://github.com/apple/darwin-xnu/blob/main/bsd/man/man2/getattrlistbulk.2)
-
-The x86_64 Mach-O fixture covers the hard import and the existing guarded
-weak-import setting. A complete inventory of available symbols and their
-runtime providers remains open.
+The public gate fixture rejects hard `_clock_gettime` and `_getattrlistbulk`
+imports in binaries whose floor and SDK both say 10.9. Mavericks 10.9.5
+exports `getattrlist` and its native symbol lookup for `getattrlistbulk`
+fails. Apple introduced `getattrlistbulk` in OS X 10.10.
+[Apple's XNU manual](https://github.com/apple/darwin-xnu/blob/main/bsd/man/man2/getattrlistbulk.2)
+A complete inventory of every possible dynamic symbol/provider and consumers
+that do not call the guard are still outside this result.
 
 ## Source context
 
