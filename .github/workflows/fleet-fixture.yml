@@ -1,0 +1,11 @@
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo test
+      - uses: actions/create-github-app-token@fixture
+        with:
+          private-key: ${{ secrets.PINS_BOT_PRIVATE_KEY }}
+          app-id: ${{ vars.PINS_BOT_APP_ID }}
