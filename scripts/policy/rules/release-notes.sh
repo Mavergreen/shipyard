@@ -243,11 +243,12 @@ line1() {
     || die "could not read $1"
 }
 sentence() {
-  { [ -f "$1" ] && [ -r "$1" ]; } || die "cannot read $1"
+  note_file=$1;shift
+  { [ -f "$note_file" ] && [ -r "$note_file" ]; } || die "cannot read $note_file"
   [ "$MINTED" = yes ] && return 0
   # shellcheck disable=SC2086  # ALLOW is empty or one flag and its word
-  sh "$SELF/check-release-sentence.sh" $ALLOW "$1" \
-    || die "$1 is not one release-note sentence (see the complaint above); see SKILL.md \"Release notes\""
+  sh "$SELF/check-release-sentence.sh" $ALLOW "$@" "$note_file" \
+    || die "$note_file is not one release-note sentence (see the complaint above); see SKILL.md \"Release notes\""
 }
 if [ -d "$DIR" ]; then
   readable_dir "$DIR"
@@ -276,7 +277,7 @@ if [ -d "$DIR" ]; then
       [ -f "$e" ] || die "$e must be a file"
       if [ "$sub" = changes ]; then
         case "$b" in *[!a-z0-9-]*) die "$e: a change's name is [a-z0-9-]+ (the names order the bullets)" ;; esac
-        sentence "$e"
+        sentence "$e" --change
       else
         registered "$b" || die "$(registry_complaint "$e: $b")"
         [ -r "$e" ] || die "$e cannot be read; fix its permissions"
