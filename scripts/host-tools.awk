@@ -90,8 +90,11 @@ function installer_set_option(word) {
 function shell_trace() { return check=="native-python" || check=="native-clt" || check=="package-source" || check=="script-location" || check=="publisher-source" || check=="signing-source" }
 # spec: tests/policy-native-guest-clt-test.sh -- an ambient executable cannot prove independence from stock stubs.
 function stock_tool(word,base) {
-  if(base!~/^(ar|cc|clang([+][+])?|gcc|g[+][+]|git|install_name_tool|ld|ld64|libtool|lipo|make|nm|otool|ranlib|strings|xcrun)$/)return 0
-  if(word=="/usr/bin/" base || word=="xcrun")report(word)
+  if(base!~/^(ar|cc|clang([+][+])?|gcc|g[+][+]|git|install_name_tool|ld|ld64|libtool|lipo|make|nm|otool|ranlib|strings|xcodebuild|xcrun)$/)return 0
+  if(word=="/usr/bin/" base || word=="xcrun" || word=="xcodebuild" ||
+     word=="/Library/Developer/CommandLineTools/usr/bin/" base ||
+     word~/\/Xcode[^\/]*[.]app\/Contents\/Developer\/(Toolchains\/[^\/]+[.]xctoolchain\/)?usr\/bin\/[^\/]+$/)
+    report(word)
   else if(base==word)printf "%d\t@ambient\t%s\n",FNR,base
   else return 0
   return 1
