@@ -91,4 +91,6 @@ git -C "$repo" add -A
 run ed25519-pinned-history normal 0 pass
 printf 'missing-sha\n' > "$repo/UPSTREAM_COMMIT"
 run unknown-ed25519-pin normal 2 blocked
+sh "$scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="notes-link-readable" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry"
 printf 'PASS: policy-upstream-link\n'
