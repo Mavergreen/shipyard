@@ -1,0 +1,118 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy/explain/version-linux-gate.md -- execute the exact reusable workflow preflight command on an authored product.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+. "$here/tests/lib/policy_fixture.sh"
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-linux-preflight.XXXXXX")
+trap 'rm -rf "$w"' EXIT
+r=$w/repo
+policy_fixture "$r"
+mkdir -p "$r/.github/workflows"
+ln -s "$here" "$r/.shipyard"
+cat > "$w/release" <<'YAML'
+on: push
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      publishing: ${{ steps.ver.outputs.publishing }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - id: ver
+        run: |
+          set -eu
+          mode="$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")"
+          t="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product widget --mode "$mode")"
+          p="$(sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --shipping --product widget --sha "$GITHUB_SHA")"
+          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product widget --mode "$mode" --version "$t" --sha "$GITHUB_SHA" --publishing "$p"
+          echo "tag=$t" >> "$GITHUB_OUTPUT"
+          echo "publishing=$p" >> "$GITHUB_OUTPUT"
+  early:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - id: ver
+        run: |
+          set -eu
+          tag="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product widget)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - env:
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$TAG" --version "$TAG" --out "$RUNNER_TEMP/RELEASE_NOTES.md"
+      - run: sh "$SHIPYARD_SCRIPTS/check-ingredient-pins.sh" .github/workflows/pin-updates.yml
+  worker:
+    needs: [version-check, early]
+    runs-on: macos-latest
+    steps: [{run: build}]
+  publish:
+    needs: [version-check, worker]
+    if: needs.version-check.outputs.publishing == 'yes'
+    uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
+    with:
+      version: ${{ needs.version-check.outputs.tag }}
+YAML
+release=$r/.github/workflows/release.yml
+cp "$w/release" "$release"
+cat > "$r/.github/workflows/pin-updates.yml" <<'YAML'
+on:
+  push:
+    branches: [main]
+    paths: [components/widget/version]
+jobs:
+  dispatch:
+    permissions: {actions: write, contents: read}
+    uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1
+YAML
+git -C "$r" add .github
+sh "$here/scripts/policy/workflow/model.sh" read "$here/.github/workflows/family-conventions.yml" --out "$w/model"
+awk -F '\t' '
+ $2=="$/on/workflow_call/inputs/linux-preflight/type" && $4=="boolean" {type=1}
+ $2=="$/on/workflow_call/inputs/linux-preflight/default" && $3=="boolean" && $4=="false" {opt_in=1}
+ $2~/^[$]\/jobs\/conventions\/steps\/[0-9]+\/run$/ && $4=="sh .shipyard/scripts/check-linux-preflight.sh" {
+   path=$2;sub(/\/run$/,"",path);entry=$4
+ }
+ $2~/^[$]\/jobs\/conventions\/steps\/[0-9]+\/if$/ && $4=="inputs.linux-preflight" {
+   conditional=$2;sub(/\/if$/,"",conditional)
+ }
+ $2~/^[$]\/jobs\/conventions\/steps\/[0-9]+\/run$/ &&
+   $4=="sh .shipyard/scripts/check-family-conventions.sh" {ordinary=1}
+ END{if(!type || !opt_in || !ordinary || !entry || path!=conditional)exit 1;print entry}
+' "$w/model" > "$w/ci-entry"
+run() {
+ name=$1;expected=$2;entry=$3;rc=0
+ (cd "$r" && sh "$entry") > "$w/$name" 2>&1 || rc=$?
+ [ "$rc" = "$expected" ] || { cat "$w/$name"; echo "FAIL: $name returned $rc, expected $expected"; exit 1; }
+}
+run local 0 "$here/scripts/check-linux-preflight.sh"
+run ci 0 "$w/ci-entry"
+cmp "$w/local" "$w/ci"
+grep -F 'notes-early: pass' "$w/ci"
+grep -F 'pins-early: pass' "$w/ci"
+grep -F 'version-linux-gate: pass (.github/workflows/release.yml:worker)' "$w/ci"
+grep -F 'version-linux-gate: pass (.github/workflows/release.yml:publish)' "$w/ci"
+sed 's/--version "$t"/--version v1.0.0/' "$w/release" > "$release"
+run stale-tag 2 "$w/ci-entry"
+grep -F 'version-linux-gate: blocked (.github/workflows/release.yml:version-check)' "$w/stale-tag"
+sed 's/--version "$t"/--version "$t" || true/' "$w/release" > "$release"
+run ignored-check 2 "$w/ci-entry"
+sed 's/--mode "$mode" --version/--mode auto --version/' "$w/release" > "$release"
+run diverging-mode 2 "$w/ci-entry"
+sed 's/needs: \[version-check, early\]/needs: early/' "$w/release" > "$release"
+run ungated-mac 1 "$w/ci-entry"
+sed 's/version: ${{ needs.version-check.outputs.tag }}/version: v1.0.0/' "$w/release" > "$release"
+run stale-publisher 1 "$w/ci-entry"
+sed 's/needs: \[version-check, worker\]/needs: worker/' "$w/release" > "$release"
+run transitive-publisher-output 1 "$w/ci-entry"
+sed 's/--version "$TAG"/--version v1.0.0/' "$w/release" > "$release"
+run stale-notes 1 "$w/ci-entry"
+grep -F 'notes-early: fail' "$w/stale-notes"
+sed 's/check-ingredient-pins.sh" .github\/workflows\/pin-updates.yml/check-ingredient-pins.sh" .github\/workflows\/absent.yml/' "$w/release" > "$release"
+run wrong-pin-caller 1 "$w/ci-entry"
+grep -F 'pins-early: fail' "$w/wrong-pin-caller"
+printf 'PASS: policy-linux-preflight\n'

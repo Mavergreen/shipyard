@@ -11,7 +11,7 @@ while [ $# -gt 0 ];do
  case "$1" in --contract)contract=$2;;--root)root=$2;;--snapshot)snapshot=$2;;--repo)repository=$2;;--out)out=$2;;*)exit 2;;esac
  shift 2
 done
-case "$contract:$topology_only" in linux-gate-first:0|linux-gate-first:1|notes-early:0|pins-early:0);;*)exit 2;;esac
+case "$contract:$topology_only" in linux-gate-first:0|linux-gate-first:1|notes-early:0|pins-early:0|version-linux-gate:0);;*)exit 2;;esac
 [ -d "$root" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
 parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P);out=$parent/$(basename "$out")
@@ -49,7 +49,16 @@ while IFS= read -r path;do
  SHIPYARD_WORKFLOW_PATH=$path awk -F '\t' '{print "platform\t" ENVIRON["SHIPYARD_WORKFLOW_PATH"] "\t" $0}' "$w/runners" >> "$w/headers"
  set -- "$@" "$base.model"
 done < "$w/paths"
-caller=;release=.github/workflows/release.yml
+caller=;release=.github/workflows/release.yml;self_version=0
+if [ "$contract" = version-linux-gate ];then
+ if [ -f "$root/MavericksShipyardConfig.cmake" ] && [ ! -L "$root/MavericksShipyardConfig.cmake" ];then
+  self_version=1
+  for helper in release-version.sh check-release-version.sh;do
+   if ! sh "$SELF/../freeze-input.sh" "$root" "$w/source" "scripts/$helper" "$w/$helper" ||
+      ! cmp -s "$w/$helper" "$SELF/../../$helper";then self_version=0;fi
+  done
+ fi
+fi
 if [ "$status" = 0 ] && [ "$contract" != linux-gate-first ];then
  tab=$(printf '\t')
  awk -F '\t' '$1=="model" {print $2 "\t" $3}' "$w/headers" > "$w/models"
@@ -79,8 +88,8 @@ if [ "$status" = 0 ] && [ "$contract" != linux-gate-first ];then
  fi
  if [ "$status" = 0 ];then
   while IFS="$tab" read -r path model;do
-   SHIPYARD_EARLY_CALLER=$caller awk -v contract="$contract" -f "$SELF/../structured/json-library.awk" \
-      -f "$SELF/expressions.awk" -f "$SELF/linux-early-steps.awk" "$model" > "$w/roles" || { status=2;subject=$path;break; }
+   SHIPYARD_SELF_VERSION=$self_version SHIPYARD_EARLY_CALLER=$caller awk -v contract="$contract" -f "$SELF/../structured/json-library.awk" \
+      -f "$SELF/expressions.awk" -f "$SELF/linux-early-steps.awk" -f "$SELF/version-linux-steps.awk" "$model" > "$w/roles" || { status=2;subject=$path;break; }
    SHIPYARD_WORKFLOW_PATH=$path awk -F '\t' '$1=="early" {print "early\t" ENVIRON["SHIPYARD_WORKFLOW_PATH"] "\t" $2}' "$w/roles" >> "$w/headers"
   done < "$w/models"
  fi

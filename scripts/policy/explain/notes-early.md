@@ -10,6 +10,11 @@ the same earlier `release-version.sh` output. The generator performs its
 normal sentence and body validation. The Linux path propagates gate failure
 before allocating the Mac runner.
 
+Run `sh /path/to/shipyard/scripts/check-linux-preflight.sh` from the product
+checkout to check the three Linux release gates together. A caller of
+`family-conventions.yml` opts in to the same command with
+`with: {linux-preflight: true}`.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

@@ -9,6 +9,11 @@ the installed `check-ingredient-pins.sh` for that exact caller before taking
 a Mac runner. Gate failures propagate through the dependency chain. A source
 with no repackage caller is outside this contract's scope.
 
+Run `sh /path/to/shipyard/scripts/check-linux-preflight.sh` from the product
+checkout to check the three Linux release gates together. A caller of
+`family-conventions.yml` opts in to the same command with
+`with: {linux-preflight: true}`.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
