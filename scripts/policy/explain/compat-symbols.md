@@ -4,6 +4,15 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
 
+The shared guard rejects the measured `_getattrlistbulk` hard import even when
+the Mach-O records a 10.9 floor and SDK. Mavericks 10.9.5 exports
+`getattrlist`, and the same native symbol lookup for `getattrlistbulk` fails.
+Apple introduced the API in OS X 10.10. [Apple's XNU manual](https://github.com/apple/darwin-xnu/blob/main/bsd/man/man2/getattrlistbulk.2)
+
+The x86_64 Mach-O fixture covers the hard import and the existing guarded
+weak-import setting. A complete inventory of available symbols and their
+runtime providers remains open.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

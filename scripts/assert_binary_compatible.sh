@@ -151,7 +151,8 @@ else
   done
 fi
 
-POST_10_9='_clock_gettime|_clock_gettime_nsec_np|_os_unfair_lock_.*|_os_log.*'
+# spec: scripts/policy/explain/compat-symbols.md -- retain the verified post-Mavericks libSystem additions.
+POST_10_9='_clock_gettime|_clock_gettime_nsec_np|_os_unfair_lock_.*|_os_log.*|_getattrlistbulk'
 if [ -n "${MAVERICKS_POST_10_9_SYMBOLS:-}" ]; then
   POST_10_9="$POST_10_9|$MAVERICKS_POST_10_9_SYMBOLS"
 fi
