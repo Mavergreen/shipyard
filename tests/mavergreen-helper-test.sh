@@ -479,7 +479,7 @@ if command -v perl >/dev/null 2>&1; then
   printf '#!/bin/sh\nkill -INT 0\nsleep 5\n' > "$T/hookintgroup/libexec/mavergreen/pre-uninstall"
   chmod +x "$T/hookintgroup/libexec/mavergreen/pre-uninstall"
   rc=0
-  PATH="$stub:$PATH" perl -e 'setpgrp 0, 0; exec @ARGV' sh "$MG" --root "$V" uninstall hookintgroup 2>"$w/err" || rc=$?
+  PATH="$stub:$PATH" perl -e 'setpgrp(0, 0) or die "isolating hook process group: $!\n"; $SIG{INT} = "DEFAULT"; exec @ARGV' sh "$MG" --root "$V" uninstall hookintgroup 2>"$w/err" || rc=$?
   [ "$rc" -ne 0 ] || fail "uninstall must fail when a real Ctrl-C (delivered to the whole process group) kills its hook"
   grep -qi cancelled "$w/err" \
     || fail "the helper must survive a process-group SIGINT delivered while its hook runs, and report it as cancelled: $(cat "$w/err")"
