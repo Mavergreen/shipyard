@@ -832,7 +832,7 @@ it **drops the `-mavericks` suffix** and versions itself directly:
   it changes the digest, so it cuts a release by itself, the other lever besides a dispatch. Under
   this rule a version says whether our code moved (container-tools shipped 37 releases
   as `20260727-mavericks.N`, 21 of them its own code, two of them breaking, all under one date);
-- **semver `vX.Y.Z`** and dimmit's `v0.0.YYYYMMDD.N` (`date-semver`): see the table above.
+<!-- shipyard-policy retired versioning:18 -->
 
 Mechanics for a self-upstream repo: `UPSTREAM_VERSION` (if used) is the repo's OWN version, with no
 Renovate datasource — nothing external to track. There is **no `resolve-version.sh`** (it hardcodes
