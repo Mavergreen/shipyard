@@ -79,6 +79,42 @@ run reconcile-unknown-marker 0 local 1.2-mavericks.3 no --event workflow_dispatc
 run draft-is-not-published 0 local 1.2-mavericks.3 yes --event workflow_dispatch --ref refs/heads/main --reconcile true --release-inventory "$w/draft"
 run reconcile-unavailable 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true
 run reconcile-malformed 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --release-inventory "$w/malformed"
+
+# spec: scripts/packaged-release-preflight.sh -- reconciliation reads the bound repository from GitHub without ambient inventory overrides.
+git -C "$r" remote add origin https://github.com/Mavergreen/widget.git
+mv "$w/bin/gh" "$w/bin/offline-gh"
+cat > "$w/bin/gh" <<'GH'
+#!/bin/sh
+set -eu
+fixture=${0%/*}
+[ "${GH_TOKEN-}" = exact-fixture-read-token ] || exit 95
+[ "${GH_HOST-}" = github.com ] && [ "${GH_PROMPT_DISABLED-}" = 1 ] && [ -d "${GH_CONFIG_DIR-}" ] || exit 96
+[ "${MAVERICKS_RELEASES_RAW+x}${MAVERICKS_RELEASES+x}${MAVERICKS_GH+x}" = '' ] || exit 96
+[ "$#" = 5 ] && [ "$1" = api ] && [ "$2" = 'repos/Mavergreen/widget/releases?per_page=100' ] &&
+ [ "$3" = --paginate ] && [ "$4" = --jq ] || exit 97
+printf '%s\n' "$2" >> "$fixture/provider-calls"
+cat "$fixture/provider-rows"
+[ ! -e "$fixture/provider-unavailable" ] || exit 98
+GH
+chmod +x "$w/bin/gh"
+cp "$w/matching" "$w/bin/provider-rows"
+GH_TOKEN= run provider-no-token 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --github-repository Mavergreen/widget
+grep -F 'GitHub reconciliation requires a scoped read token' "$w/error" > /dev/null
+GH_TOKEN='exact-fixture-read-token
+unauthorized-second-line' run provider-multiline-token 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --github-repository Mavergreen/widget
+[ ! -e "$w/bin/provider-calls" ]
+GH_TOKEN=exact-fixture-read-token run provider-wrong-repo 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --github-repository Mavergreen/other
+[ ! -e "$w/bin/provider-calls" ]
+GH_TOKEN=exact-fixture-read-token run provider-mixed-ingress 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --github-repository Mavergreen/widget --release-inventory "$w/empty"
+[ ! -e "$w/bin/provider-calls" ]
+GH_TOKEN=exact-fixture-read-token MAVERICKS_GH=disallowed MAVERICKS_RELEASES=untrusted run provider-matching 0 local 1.2-mavericks.3 no --event workflow_dispatch --ref refs/heads/main --reconcile true --github-repository Mavergreen/widget
+: > "$w/bin/provider-rows"
+GH_TOKEN=exact-fixture-read-token run provider-complete-empty 0 local 1.2-mavericks.3 yes --event workflow_dispatch --ref refs/heads/main --reconcile true --github-repository Mavergreen/widget
+cp "$w/matching" "$w/bin/provider-rows"
+: > "$w/bin/provider-unavailable"
+GH_TOKEN=exact-fixture-read-token run provider-unavailable 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --github-repository Mavergreen/widget
+[ "$(awk 'END{print NR}' "$w/bin/provider-calls")" = 3 ]
+mv "$w/bin/offline-gh" "$w/bin/gh"
 printf '9.9\n' > "$r/UPSTREAM_VERSION"
 run modified-upstream 2 - - - --event pull_request --ref refs/pull/1/merge
 printf '1.2\n' > "$r/UPSTREAM_VERSION"
