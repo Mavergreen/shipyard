@@ -10,13 +10,10 @@ mkdir -p "$policy/explain" "$(dirname "$skill")"
 cat > "$skill" <<'MD'
 # Example
 
-Apply the encoded check.
-
-Apply both encoded and pending checks.
-
-Repeat the encoded check.
-
-Repeat the composite.
+- Apply the encoded check.
+- Apply both encoded and pending checks.
+- Repeat the encoded check.
+- Repeat the composite.
 MD
 runner=$policy/check.sh
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$runner"
@@ -52,6 +49,28 @@ awk -F '\t' '
              outcome["example:4"]=="pass" && outcome["example:5"]=="blocked" &&
              reason["example:5"]~/pending/)}
 ' "$w/out"
+adopt() {
+ key=$1
+ awk -F '\t' -v key="$key" 'BEGIN{OFS="\t"} $1==key{$6="adopted"} {print}' "$policy/obligations.tsv" > "$w/adopted"
+ mv "$w/adopted" "$policy/obligations.tsv"
+ map_hash=$(awk -F '\t' -v key="$key" '$1==key' "$policy/obligations.tsv" | shasum -a 256 | awk '{print $1}')
+ awk -F '\t' -v key="$key" -v hash="$map_hash" 'BEGIN{OFS="\t"} $1==key{$3=hash} {print}' "$policy/inventory-reviews.tsv" > "$w/accepted"
+ mv "$w/accepted" "$policy/inventory-reviews.tsv"
+}
+cp "$skill" "$w/original"
+adopt example:2
+sh "$S" --root "$w" --stage "$w/staged" > "$w/stage.out"
+cmp -s "$skill" "$w/original"
+sed 's/^- Apply the encoded check[.]/<!-- shipyard-policy retired example:2 -->/' "$skill" > "$w/expected"
+cmp -s "$w/staged/SKILL.md" "$w/expected"
+sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
+ --source "$w/staged/SKILL.md" --ledger "$w/staged/obligations.tsv" > "$w/validated"
+awk -F '\t' '$1=="example:2" && $4=="pending" {changed++} $1!="example:2" && $4!="accepted" {bad=1}
+ END{exit !(changed==1 && !bad)}' "$w/staged/inventory-reviews.tsv"
+adopt example:3
+if sh "$S" --root "$w" --stage "$w/blocked" > "$w/refused" 2> "$w/error" || [ -e "$w/blocked" ];then
+ echo 'FAIL: an adopted passage with an unimplemented contract was staged';exit 1
+fi
 printf '\nSource text changed after review.\n' >> "$skill"
 if sh "$S" --root "$w" > "$w/refused" 2> "$w/error" || [ -s "$w/refused" ];then
  echo 'FAIL: stale source produced migration records';exit 1

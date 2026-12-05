@@ -8,6 +8,9 @@ BEGIN { section="preamble" }
     next
   }
   if ($0 ~ /^[[:space:]]*```/) { flush(); start=last=NR; fence=1; next }
+  if ($0 ~ /^<!-- shipyard-policy retired [a-z0-9-]+:[0-9]+ -->$/) {
+    flush(); start=last=NR; flush(); next
+  }
   if ($0 ~ /^#+ /) {
     flush(); heading=$0; sub(/^#+ +/, "", heading); heading=tolower(heading)
     gsub(/[^a-z0-9]+/, "-", heading); sub(/^-/, "", heading); sub(/-$/, "", heading)
