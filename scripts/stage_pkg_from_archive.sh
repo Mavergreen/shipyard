@@ -136,8 +136,7 @@ fi
 
 # spec: tests/stage-pkg-from-archive-test.sh -- validate every selected parent before publishing, then roll back only new outputs on failure.
 stage_directory() {
-  [ ! -L "$1" ] && { [ ! -e "$1" ] || [ -d "$1" ]; } ||
-    die "stage parent is not a directory: $1" 1
+  shipyard_standalone_real_directory "$1" || die "stage parent is not a directory: $1" 1
 }
 stage_directory "$ROOT"
 for parent in usr usr/local usr/local/mavergreen;do

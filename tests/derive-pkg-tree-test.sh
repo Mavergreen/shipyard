@@ -69,6 +69,32 @@ diff -r "$SA" "$w/round" > "$w/diff" 2>&1 || fail "the pkg tree, its pkg-only pa
 want 0 "an empty list" "$SA" "$w/empty list" "$w/copy"
 diff -r "$SA" "$w/copy" > "$w/diff" 2>&1 || fail "an empty list and no pkg-only path copy the tree unchanged: $(cat "$w/diff")"
 
+# spec: scripts/derive_pkg_tree.sh -- an archive member may itself be a link, but its parents must be real directories.
+printf 'rg bin/version\n' > "$w/link list"
+want 0 "a bundled symlink" --requires rg "$SA" "$w/link list" "$w/without-link"
+[ ! -L "$w/without-link/bin/version" ] && [ -f "$w/without-link/share/w/version" ] && [ -L "$SA/bin/version" ] ||
+ fail "deriving drops the named link and preserves the source and its referent"
+ln -s ../share/w "$SA/libexec/alias"
+printf 'rg libexec/alias/version\n' > "$w/alias list"
+want 1 "a bundled descendant of an archive alias" --requires rg "$SA" "$w/alias list" "$w/no"
+grep -q 'parent.*symlink' "$w/err" || fail "the aliased bundled path is named: $(cat "$w/err")"
+want 1 "a pkg-only descendant of an archive alias" --pkg-only "$w/hooks/mavergreen=libexec/alias/pkg-only" "$SA" "$w/empty list" "$w/no"
+grep -q 'parent' "$w/err" || fail "the aliased package-only path is named: $(cat "$w/err")"
+[ ! -e "$w/no" ] && [ ! -e "$SA/share/w/pkg-only" ] && [ -f "$SA/share/w/version" ] ||
+ fail "a refused alias leaves the source intact and no generated tree"
+rm "$SA/libexec/alias"
+
+# spec: scripts/derive_pkg_tree.sh -- two requests for one path publish one complete tree.
+sh "$D" "$SA" "$w/empty list" "$w/concurrent" > "$w/one.log" 2>&1 &
+one=$!
+sh "$D" "$SA" "$w/empty list" "$w/concurrent" > "$w/two.log" 2>&1 &
+two=$!
+one_status=0; wait "$one" || one_status=$?
+two_status=0; wait "$two" || two_status=$?
+case "$one_status:$two_status" in 0:1|0:2|1:0|2:0) ;; *) fail "concurrent derivations returned $one_status and $two_status";; esac
+diff -r "$SA" "$w/concurrent" > "$w/diff" 2>&1 || fail "the concurrent result is incomplete: $(cat "$w/diff")"
+[ -z "$(find "$w" -name 'concurrent.derive.*' | head -1)" ] || fail "concurrent derivation left a work directory"
+
 want 1 "a bundle that is not a declared requires" --requires rg "$SA" "$L" "$w/no"
 grep -q 'ed25519: bundled by .*, but not among the product.s requires (rg )' "$w/err" || fail "the undeclared bundle is named: $(cat "$w/err")"
 [ ! -e "$w/no" ] || fail "a refused derivation leaves no output"
@@ -89,7 +115,7 @@ grep -q 'libexec/w/keep is already in' "$w/err" || fail "the clashing destinatio
 [ ! -e "$w/no" ] || fail "a clashing pkg-only path leaves no output"
 [ -z "$(find "$w" -name 'no.derive.*' | head -1)" ] || fail "a clashing pkg-only path leaves no work directory"
 
-for bad in "rg /abs/path" "rg ../up" "rg a/../../up" "rg a/./b" "rg ./a" "rg a/.." "rg" "rg ." "rg a b" "RG a" "-rg a"; do
+for bad in "rg /abs/path" "rg ../up" "rg a/../../up" "rg a/./b" "rg ./a" "rg a/.." "rg a//b" "rg a/" "rg" "rg ." "rg a b" "RG a" "-rg a"; do
   printf '%s\n' "$bad" > "$w/bad list"
   want 2 "a bad list line, '$bad'" --requires rg "$SA" "$w/bad list" "$w/no"
   [ ! -e "$w/no" ] || fail "a bad list line, '$bad', leaves no output"
@@ -97,7 +123,7 @@ done
 want 2 "a --requires naming no product" --requires 'R>=1' "$SA" "$L" "$w/no"
 want 2 "a missing pkg-only source" --pkg-only "$w/nowhere=libexec/x" "$SA" "$L" "$w/no"
 want 2 "a pkg-only argument with no =" --pkg-only "$w/k" "$SA" "$L" "$w/no"
-for dest in /abs ../up a/../b . ''; do
+for dest in /abs ../up a/../b a//b a/ . ''; do
   want 2 "a pkg-only destination outside the tree, '$dest'" --pkg-only "$w/k=$dest" "$SA" "$L" "$w/no"
 done
 want 2 "an existing output" --requires rg --requires ed25519 "$SA" "$L" "$w/pkg tree"
