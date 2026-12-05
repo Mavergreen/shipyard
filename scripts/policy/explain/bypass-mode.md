@@ -1,6 +1,6 @@
 # bypass-mode
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the explicit supplied Fleet ruleset receipt scope.
 
 The native [bypass receipt](bypass-scope.md) compares the effective
 repository permission and the selected ruleset actor's configured mode with

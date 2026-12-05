@@ -1,6 +1,6 @@
 # bypass-scope
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the explicit supplied Fleet ruleset receipt scope.
 
 Collect Fleet's JSON review preflight with --collaborator and without a
 thread selector. The native receiver consumes the exact main-ruleset/v1
