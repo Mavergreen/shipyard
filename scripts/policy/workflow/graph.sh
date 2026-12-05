@@ -10,7 +10,7 @@ while [ $# -gt 0 ];do
  case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--entry)entry=$2;;--closure)closure=$2;;--contexts)contexts=$2;;--scope)scope=$2;;--out)out=$2;;--contracts)contracts=$2;;*)exit 2;;esac
  shift 2
 done
-case "$scope" in job-conditions)scope_name=local-job-condition-simulation;;steps)scope_name=local-step-simulation;;required-gates)scope_name=local-required-gate-simulation;;signing-key-isolation)scope_name=local-signing-key-isolation-simulation;;workflow-contracts)scope_name=local-workflow-contract-simulation;;tree-clean-paired)scope_name=local-tree-clean-paired-simulation;;*)exit 2;;esac
+case "$scope" in job-conditions)scope_name=local-job-condition-simulation;;steps)scope_name=local-step-simulation;;required-gates)scope_name=local-required-gate-simulation;;signing-key-isolation)scope_name=local-signing-key-isolation-simulation;;workflow-contracts)scope_name=local-workflow-contract-simulation;;publish-rebuilds)scope_name=local-publish-rebuilds-simulation;;tree-clean-paired)scope_name=local-tree-clean-paired-simulation;;*)exit 2;;esac
 [ -f "$contexts" ] && [ -d "$root" ] && [ -f "$snapshot" ] && [ -d "$closure" ] && [ -n "$entry" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
 case "$out" in /*);;*)out=$PWD/$out;;esac
@@ -26,7 +26,7 @@ cp "$contexts" "$w/contexts"
 sh "$SELF/../structured/read.sh" read-json "$w/contexts" --out "$w/context-model" || exit 2
 awk -f "$SELF/../structured/validate.awk" "$w/context-model" || exit 2
 bindings_file=/dev/null
-if [ "$scope" = workflow-contracts ] || [ "$scope" = tree-clean-paired ];then
+if [ "$scope" = workflow-contracts ] || [ "$scope" = tree-clean-paired ] || [ "$scope" = publish-rebuilds ];then
  sh "$SELF/graph-bindings.sh" --root "$root" --snapshot "$w/snapshot" --entry "$entry" --closure "$w/verified" --contracts "$contracts" --out "$w/bindings" || exit 2
  bindings_file=$w/bindings
 fi
@@ -66,7 +66,7 @@ shasum -a 256 < "$w/verified/manifest.tsv" > "$w/hash";read -r closure_sha rest 
 printf 'schema\tshipyard-workflow-graph/v1\nidentity\tscope\t%s\nidentity\tclosure-sha256\t%s\nidentity\tpolicy-code-sha256\t%s\n' "$scope_name" "$closure_sha" "$code" > "$w/report"
 shasum -a 256 < "$w/contexts" > "$w/hash";read -r contexts_sha rest < "$w/hash"
 printf 'identity\tcontexts-sha256\t%s\n' "$contexts_sha" >> "$w/report"
-if [ "$scope" = workflow-contracts ] || [ "$scope" = tree-clean-paired ];then
+if [ "$scope" = workflow-contracts ] || [ "$scope" = tree-clean-paired ] || [ "$scope" = publish-rebuilds ];then
  shasum -a 256 < "$w/bindings" > "$w/hash";read -r bindings_sha rest < "$w/hash"
  printf 'identity\toperation-bindings-sha256\t%s\n' "$bindings_sha" >> "$w/report"
 fi
