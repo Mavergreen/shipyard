@@ -24,7 +24,7 @@ base	artifact	declared	rules/artifact.sh	typed	scoped	base.md	implemented	check	
 base-first	runtime	distribution-product-base-order	rules/artifact.sh	typed	none	base-first.md	implemented	verify-package-component-order	artifact-conformance	native-package-reader-and-base-component	tests/set-install-floor-base-test.sh
 base-no-downgrade	runtime	base-postinstall-version-monotonic	rules/build-base-component.sh	typed	none	base-no-downgrade.md	implemented	build-base-component	base-postinstall	target-helper-version-and-staged-payload	tests/base-component-test.sh
 bats-required	runtime	declared	rules/runtime.sh	typed	none	bats-required.md	implemented	check	runtime	bound-plan-and-bats-tap	tests/test-evidence-bats-test.sh
-branch-before-ci-only	decision	declared	-	typed	scoped	branch-before-ci-only.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
+branch-before-ci-only	decision	main-workflow-change-branch-proposal	lifecycle-plan.sh	path	scoped	branch-before-ci-only.md	implemented	propose-workflow-ci-branch	lifecycle-preflight	bound-linear-main-proposal-and-complete-current-inactive-run-observation	tests/lifecycle-preflight-test.sh
 branch-checks-real	remote	declared	-	typed	scoped	branch-checks-real.md	planned	check	remote	legacy-home=fleet:configure	pending
 build-equivalence	artifact	declared	-	typed	scoped	build-equivalence.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
 build-mode-values	operation	native-build-host	build-mode.sh	typed	none	build-mode-values.md	implemented	classify-host	build-mode	uname-and-completed-native-version-observation	tests/mavericks-mode-test.sh
