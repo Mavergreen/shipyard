@@ -3,6 +3,7 @@
 #   usage: render-manifest.sh --stage ROOT --product P --name N --version V [--group G] [--line L]
 #            [--exclude REL|DIR/]... [--replaces ABS=REL]... [--generated REL]... [--has-updater]
 #            [--requires SHORT[>=VERSION]]... [--requires-on-host ARCH:SHORT[>=VERSION]]... [--slim-host GLOB]...
+#          render-manifest.sh --validate-slim-host GLOB checks a declaration used by package conformance.
 #          Writes ROOT/usr/local/mavergreen/P/mavergreen.plist. Run it LAST: `outside` is read from
 #          whatever is staged at that moment.
 #          --exclude REL is written verbatim to `exports-exclude`. A REL ending in / names a directory: the helper keeps
@@ -22,10 +23,23 @@
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/registry-lookup.sh"
-. "$SELF/lib/slim-host-glob.sh"
 ST=""; P=""; NAME=""; VER=""; G=""; L=""; AC=""; HASUPD=""; EXCL=""; REPL=""; GEN=""; REQS=""; REQHS=""; SHOST=""
 nl='
 '
+slim_host_ok() {
+  case "$1" in
+    ''|/*|*/|*//*|*'**'*|*'
+'*) return 1 ;;
+  esac
+  case "/$1/" in *"/./"*|*"/../"*) return 1 ;; esac
+  case "$1" in *[!*?/]*) return 0 ;; esac
+  return 1
+}
+if [ "${1-}" = --validate-slim-host ];then
+  [ $# = 2 ] || exit 2
+  slim_host_ok "$2"
+  exit $?
+fi
 dotty() { case "/$1/" in *"/./"*|*"/../"*) return 0 ;; esac; return 1; }
 xesc() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 xstring() { printf '  <key>%s</key>\n  <string>%s</string>\n' "$(xesc "$1")" "$(xesc "$2")"; }
