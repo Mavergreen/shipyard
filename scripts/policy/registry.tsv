@@ -227,7 +227,7 @@ preset-name-unique	operation	local-cmake-presets	rules/local-preset-names.sh	pre
 preset-root-derived	checkout	shared-presets	rules/presets.sh	configure-preset	none	preset-root-derived.md	implemented	check	checkout	tracked-shared-preset-source	tests/policy-preset-roots-test.sh
 producer-complete	artifact	declared	rules/artifact.sh	typed	none	producer-complete.md	implemented	check	artifact	source-planned-dist,pinned-readers	tests/policy-distribution-tier-test.sh
 product-disclaimer	decision	declared	-	typed	scoped	product-disclaimer.md	planned	check	decision	legacy-home=scripts/render-manifest.sh	pending
-product-single-prefix	runtime	declared	-	typed	scoped	product-single-prefix.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
+product-single-prefix	operation	installed-product-prefix-lifecycle	rules/installed-helper.sh	typed	none	product-single-prefix.md	implemented	mavergreen-uninstall	installed-helper	registered-product-tree-upgrade-state-and-command-manpage-discovery	tests/policy-product-prefix-test.sh
 product-target	decision	declared-scaffold-build-target	rules/scaffold-render.sh	typed	none	product-target.md	implemented	initialize-build-target	shipyard-scaffold	declared-modern-ci-host-and-mavericks-deployment-target	tests/shipyard-scaffold-test.sh
 progress-observable	operation	shared-verified-download-progress	download.sh	typed	none	progress-observable.md	implemented	fetch-extract	network-download	opt-in-stderr-and-stable-stdout	tests/mavericks_fetch.bats
 publish-eligible	workflow	reviewed-publishing-operations	workflow/graph.sh	scenario	none	publish-eligible.md	implemented	verify-publication-eligibility	workflow-graph	complete-local-closure-reviewed-version-and-trigger-case-catalogue	tests/policy-publish-eligible-test.sh
