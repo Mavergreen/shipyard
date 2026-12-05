@@ -240,7 +240,7 @@ queue-local	checkout	declared	-	typed	scoped	queue-local.md	planned	check	checko
 recaulk-clang-cycle-break	operation	current-recaulk-release-state	rules/release-state.sh	typed	none	recaulk-clang-cycle-break.md	implemented	render-release-state	release-state	recaulk-origin-and-native-repackage-trigger	tests/release-state-test.sh
 recaulk-no-sdk-symbol	artifact	declared	-	typed	scoped	recaulk-no-sdk-symbol.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 registry-line-identity	checkout	declared	rules/product-registry.sh	typed	none	registry-line-identity.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
-registry-member	checkout	declared	-	typed	scoped	registry-member.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+registry-member	checkout	product-package-producer	rules/package-source.sh	typed	scoped	registry-member.md	implemented	check	checkout	frozen-package-source-and-repository-bound-shared-registry	tests/policy-registry-member-test.sh
 registry-name-safe	checkout	declared	rules/product-registry.sh	typed	none	registry-name-safe.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
 registry-no-new-cross	checkout	declared	rules/registry-retirement.sh	typed	none	registry-no-new-cross.md	implemented	check	checkout	complete-shipyard-first-parent-history-and-frozen-registry-pair	tests/policy-registry-retirement-test.sh
 registry-unique	checkout	declared	rules/product-registry.sh	typed	none	registry-unique.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh

@@ -8,7 +8,7 @@ function push(v) { st[++depth] = v }
 # spec: tests/policy-launcher-only-test.sh -- case labels are patterns; commands in their bodies and selector substitutions still count.
 function scans_cases() {
   return check=="launcher-only" || check=="history-version-use" ||
-         check=="installer-hook" || check=="native-python" || check=="compiler-deviation"
+         check=="installer-hook" || shell_trace() || check=="compiler-deviation"
 }
 function case_at(phase) {
   return scans_cases() && cases>0 && case_depth[cases]==depth && case_phase[cases]==phase
@@ -72,6 +72,13 @@ function installer_set_option(word) {
   else if (word=="--" || word!~/^[-+][A-Za-z]+$/)installer_set=0
 }
 # spec: tests/policy-native-guest-python-test.sh -- distinguish tracked shell invocations from arbitrary shell operands.
+function shell_trace() { return check=="native-python" || check=="package-source" }
+function package_program(word, base) {
+  base=word;sub(/.*\//,"",base)
+  if(base!~/^(pkgbuild|productbuild|build_component_pkg[.]sh|set_install_floor[.]sh|sign_and_appcast[.]sh|package-pkg[.]sh)$/)return 0
+  report(base)
+  return 1
+}
 function native_script(word, mode,  path) {
   path=word;sub(/^[.]\//,"",path)
   if (path~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*[.]sh$/ && word~/\//)
@@ -81,9 +88,13 @@ function word_done(   base,quoted,definition) {
   if (!inword) return
   inword = 0;quoted=word_quoted;word_quoted=0
   if (case_word(quoted)) return
-  if (check=="native-python" && wrapper_shell) {
+  if (shell_trace() && wrapper_shell) {
     if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/))return
-    native_script(w,"shell")
+    if (check=="package-source" && !package_program(w)) {
+      if (w=="-c" || (w~/^[$]/ && w!~/^[$](SHIPYARD_SCRIPTS|[{]SHIPYARD_SCRIPTS[}])\//))
+        print FNR "\t@opaque"
+      else native_script(w,"shell")
+    } else if(check=="native-python")native_script(w,"shell")
     wrapper_shell=0;cmdpos=0;return
   }
   if (installer_set) {installer_set_option(w);return}
@@ -146,7 +157,7 @@ function word_done(   base,quoted,definition) {
   if (check=="launcher-only" && w~/(^|\/)xcrun$/) { flags=1;cmdword=w;return }
   if (flags && cmdword=="xcrun" && w~/^(--find|-f)$/) { cmdpos=0;flags=0;return }
   if (flags && cmdword=="xcrun" && w~/^(--sdk|--toolchain|-sdk|-toolchain)$/) { skiparg=1;return }
-  if (w in prefix || (check=="native-python" && w=="/usr/bin/env")) {
+  if (w in prefix || (shell_trace() && w=="/usr/bin/env")) {
     flags=1; sudo=(w=="sudo"); cmdword=w; return
   }
   if (flags && cmdword == "command" && w ~ /^-[vV]$/) { cmdpos = 0; flags = 0; return }
@@ -162,8 +173,11 @@ function word_done(   base,quoted,definition) {
   } else if (check == "compiler-deviation") {
     if (!fndef && w~/^\/usr\/bin\/clang([+][+])?$/)report(w)
     if (!fndef && base~/^(cmake|shipyard-cmake)$/)compiler_configure=1
-  } else if (check == "native-python") {
-    if (!fndef && base~/^python3([.][0-9]+)?$/) report(base)
+  } else if (shell_trace()) {
+    if (check=="package-source" && !fndef && package_program(w))return
+    if (check=="package-source" && !fndef && base=="stevedore") {package_stevedore=1;return}
+    if (check=="package-source" && !fndef && base~/^(cp|mv|install)$/) {package_transfer=1;return}
+    if (check=="native-python" && !fndef && base~/^python3([.][0-9]+)?$/) report(base)
     else if (!fndef && (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^([.]|source)$/)) {wrapper_shell=1;cmdpos=1}
     else if (!fndef && base~/^(cd|pushd|popd)$/) print FNR "\t@cwd"
     else if (!fndef) native_script(w,"exec")
@@ -182,7 +196,7 @@ function atcmd() {
   finish_cmake()
   finish_history()
   cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0
-  installer_set = installer_option = 0
+  installer_set = installer_option = package_stevedore = package_transfer = 0
   compiler_xcrun = compiler_xcrun_option = compiler_configure = compiler_define = 0
 }
 BEGIN {
