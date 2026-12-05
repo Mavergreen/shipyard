@@ -64,4 +64,19 @@ run 0 pass shared-ubuntu-workflow
 cp "$w/entry" "$paths/release.yml"
 sed 's/matrix.os/vars.unavailable/' "$w/linux" > "$paths/linux.yml"
 run 2 blocked opaque-runner
+cp "$w/linux" "$paths/linux.yml"
+mkdir -p "$r/tests"
+printf 'fixture\n' > "$r/tests/unrelated.sh"
+git -C "$r" add tests/unrelated.sh
+rm "$r/tests/unrelated.sh"
+run 0 pass legacy-ignores-deleted-unrelated-source --topology-only
+rc=0
+sh "$here/scripts/policy/workflow/linux-gates.sh" --root "$r" --out "$w/strict-missing.report" 2> "$w/strict-missing.log" || rc=$?
+[ "$rc" = 2 ]
+grep -F 'tests/unrelated.sh' "$w/strict-missing.log"
+rm "$paths/linux.yml"
+rc=0
+sh "$here/scripts/policy/workflow/linux-gates.sh" --topology-only --root "$r" --out "$w/legacy-missing.report" 2> "$w/legacy-missing.log" || rc=$?
+[ "$rc" = 2 ]
+grep -F '.github/workflows/linux.yml' "$w/legacy-missing.log"
 printf 'PASS: policy-linux-gate-first\n'
