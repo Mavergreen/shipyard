@@ -4,6 +4,12 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
 
+For a proposed linear update to main, lifecycle preflight records each changed
+workflow path and suggests a separate CI ref tied to the proposed commit. A
+complete, inactive run sample supports the record. An unresolved sample or
+source history blocks it. The record contains no approval and observes no CI
+outcome for the suggested branch.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

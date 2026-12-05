@@ -128,6 +128,7 @@ fi
 if [ "$(coverage runs)" = complete ];then
  result run-queue-inspected pass "$repository" "complete input contains $active active main-associated runs; inspect the enumerated run contexts before approving an operation" '-'
 else result run-queue-inspected blocked "$repository" 'run queue could not be completely enumerated' 'obtain a complete current run observation';fi
+workflow_review=blocked
 if [ "$protect_workflows" = no ];then
  result workflow-no-inflight-change not-applicable "$ref" 'the proposal does not update workflow files on main' '-'
 elif [ "$(coverage runs)" != complete ];then
@@ -135,7 +136,29 @@ elif [ "$(coverage runs)" != complete ];then
 elif [ "$ancestry" != 0 ];then
  result workflow-no-inflight-change blocked "$ref" 'the proposed main update lacks verified linear history' 'resolve the history finding before reviewing the workflow update'
 elif [ "$unclassified_active" = 0 ];then
+ workflow_review=pass
  result workflow-no-inflight-change pass "$ref" 'the bound complete run observation contains no active runs at sample time' '-'
+fi
+# spec: scripts/policy/explain/branch-before-ci-only.md -- a changed workflow is a concrete candidate for exact-commit branch CI review.
+if [ "$protect_workflows" = yes ];then
+ ci_ref=refs/heads/shipyard-ci-$revision
+ sh "$P/git-read.sh" "$root" proposed-branch-ref "$ci_ref" || fail 'could not form a valid CI proposal ref'
+ while IFS= read -r workflow_path;do
+  case "$workflow_path" in
+   .github/workflows/*/*)continue;;
+   .github/workflows/*.yml|.github/workflows/*.yaml);;
+   *)continue;;
+  esac
+  if [ "$workflow_review" = pass ];then
+   result branch-before-ci-only pass "$workflow_path" \
+    'workflow change identified at the proposed commit with a complete inactive run sample' \
+    "propose $ci_ref for CI feedback and obtain maintainer agreement before pushing"
+  else
+   result branch-before-ci-only blocked "$workflow_path" \
+    'workflow change identified but its source history or inactive run sample is unresolved' \
+    "resolve the workflow update findings before proposing $ci_ref for CI feedback"
+  fi
+ done < "$w/workflow-changes"
 fi
 sh "$P/snapshot.sh" --root "$root" --out "$w/after" || exit 2
 cmp -s "$w/source" "$w/after" || fail 'source changed during preflight'

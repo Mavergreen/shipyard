@@ -252,16 +252,32 @@ workflow_result() {
  awk -F '\t' -v want="$2" '$1=="result" && $2=="workflow-no-inflight-change" && $3==want {n++} END{exit n!=1}' "$w/$1.report" ||
   { echo "FAIL: missing workflow update verdict $2 in $1";exit 1; }
 }
+# spec: scripts/policy/explain/branch-before-ci-only.md -- exact workflow edits get a read-only branch proposal.
+branch_result() {
+ awk -F '\t' -v want="$2" -v proposed_ref="refs/heads/shipyard-ci-$workflow_revision" '
+  $1=="result" && $2=="branch-before-ci-only" && $4==".github/workflows/ci.yml" {
+   n++;if($3==want && index($6,proposed_ref))matched++
+  }
+  END{exit !(n==1 && matched==1)}
+ ' "$w/$1.report" || { echo "FAIL: exact branch proposal $2 missing in $1";exit 1; }
+}
 run empty-workflow-queue 0
 workflow_result empty-workflow-queue pass
+branch_result empty-workflow-queue pass
+sh "$here/scripts/policy/remote.sh" lifecycle-plan --root "$r" --operation push --repo Mavergreen/widget \
+ --repository-id 42 --ref refs/heads/main < "$w/observed" > "$w/remote-workflow.report"
+sh "$here/scripts/policy/format.sh" validate "$w/remote-workflow.report"
+branch_result remote-workflow pass
 printf 'run-head\t29\tqueued\tworkflow_dispatch\ttopic\t%s\t.github/workflows/release.yml\n' "$revision" >> "$w/observed";recount "$w/observed"
 run unclassified-active-workflow 2
 workflow_result unclassified-active-workflow blocked
+branch_result unclassified-active-workflow blocked
 grep -q 'https://github.com/Mavergreen/widget/actions/runs/29' "$w/unclassified-active-workflow.report"
 cp "$w/observed-base" "$w/observed"
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="coverage" && $2=="runs" {$3="denied"} {print}' "$w/observed" > "$w/denied-queue"
 mv "$w/denied-queue" "$w/observed"
 run unobserved-workflow-queue 2
 workflow_result unobserved-workflow-queue blocked
+branch_result unobserved-workflow-queue blocked
 workflow_result main-queue-reported not-applicable
 printf 'PASS: lifecycle-preflight\n'
