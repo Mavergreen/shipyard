@@ -192,6 +192,9 @@ work="$(mktemp -d "${_tmp%/}/compat-guard.XXXXXX")"
 trap 'compat_exit=$?;rm -rf "$work";[ -z "$compat_pending" ] || rm -f "$compat_pending";exit "$compat_exit"' EXIT
 compat_completed=0
 : > "$work/compat-events"
+# spec: tests/compat_guard.bats -- split the declared names without pathname expansion or pattern matching.
+printf '%s\n' "$REQUIRE_DEFINED" | awk '{gsub(/[|]/, " ");for(i=1;i<=NF;i++)print $i}' > "$work/required-symbols" ||
+  shipyard_die 'cannot read the required symbol names'
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the guard
 #       honours the same sdk-pin:<glob> exemptions as the package-time rule, parsed by the same
@@ -450,15 +453,15 @@ EOF
     [ -z "$sel_leak" ] || { echo "compat guard: post-10.9 ObjC selector(s) sent in $b:" >&2; printf '%s\n' "$sel_leak" | sed 's/^/  /' >&2; fail=1; }
   fi
 
-  if [ -n "$REQUIRE_DEFINED" ]; then
+  if [ -s "$work/required-symbols" ]; then
     # platform: nm marks an undefined symbol's line with a leading 'U'/'u'; everything else counts
     #           as defined.
     _nm_all="$("$NM" "$x" 2>"$work/reader.err")" || shipyard_reader_die "$NM could not read $b's symbols"
     defined=$(printf '%s\n' "$_nm_all" | grep -vE '^[[:space:]]*[Uu] ' | awk '{print $NF}')
-    for _req in $(printf '%s\n' "$REQUIRE_DEFINED" | tr '|' ' '); do
-      printf '%s\n' "$defined" | grep -xq "$_req" \
+    while IFS= read -r _req; do
+      printf '%s\n' "$defined" | grep -Fxq -e "$_req" \
         || { echo "compat guard: required symbol '$_req' not DEFINED in $b" >&2; fail=1; }
-    done
+    done < "$work/required-symbols"
   fi
   compat_record_complete
 done
