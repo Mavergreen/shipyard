@@ -122,6 +122,12 @@ if [ -n "$accept" ]; then
   exit 0
 fi
 
+# spec: tests/check-preset-icons-test.sh -- every accepted source or capture binds to a complete fingerprint.
+accepted_fingerprint=no
+if [ -n "$ICON_URL_FINGERPRINT" ] && tool distance "$ICON_URL_FINGERPRINT" "$ICON_URL_FINGERPRINT" >/dev/null 2>&1; then
+  accepted_fingerprint=yes
+fi
+
 if [ -n "$ICON_URL" ]; then
   if ! shipyard_curl "$ICON_URL" "$W/icon"; then
     echo "ICON_URL: fetch failed: $ICON_URL"; fail=1
@@ -138,6 +144,8 @@ if [ -n "$ICON_URL" ]; then
       warn "ICON_URL could not be fingerprinted: $fp"; fp=
     elif [ -z "$ICON_URL_FINGERPRINT" ]; then
       warn "no ICON_URL_FINGERPRINT: run check-preset-icons.sh --accept $CONF and commit the lines it prints"
+    elif [ "$accepted_fingerprint" = no ]; then
+      warn "ICON_URL_FINGERPRINT can't be read: run --accept again"
     elif [ "${fp%% *}" != "${ICON_URL_FINGERPRINT%% *}" ]; then
       if ! d=$(tool distance "$ICON_URL_FINGERPRINT" "$fp" 2>&1); then
         warn "ICON_URL_FINGERPRINT can't be read ($d): run --accept again"
@@ -152,11 +160,13 @@ fi
 
 if [ -n "$ICON_URL_ARCHIVE" ]; then
   # spec: tests/check-preset-icons-test.sh -- the Wayback Machine has outages and serves HTML error pages; only a PNG with other bytes is a wrong record
-  if ! shipyard_curl "$ICON_URL_ARCHIVE" "$W/archived" 2>/dev/null; then
+  if [ "$accepted_fingerprint" = no ]; then
+    echo 'ICON_URL_ARCHIVE needs a valid ICON_URL_FINGERPRINT'; fail=1
+  elif ! shipyard_curl "$ICON_URL_ARCHIVE" "$W/archived" 2>/dev/null; then
     warn "ICON_URL_ARCHIVE could not be fetched now: $ICON_URL_ARCHIVE"
   elif [ "$(head -c 8 "$W/archived" | od -An -tx1 | tr -d ' \n')" != 89504e470d0a1a0a ]; then
     warn "ICON_URL_ARCHIVE did not serve a PNG now: $ICON_URL_ARCHIVE"
-  elif [ -n "$ICON_URL_FINGERPRINT" ] && [ "$(shasum_of "$W/archived")" != "${ICON_URL_FINGERPRINT%% *}" ]; then
+  elif [ "$(shasum_of "$W/archived")" != "${ICON_URL_FINGERPRINT%% *}" ]; then
     echo "ICON_URL_ARCHIVE: $ICON_URL_ARCHIVE does not hold the accepted icon (${ICON_URL_FINGERPRINT%% *})"; fail=1
   else
     echo "ICON_URL_ARCHIVE ok: $ICON_URL_ARCHIVE"
@@ -193,6 +203,9 @@ if [ -n "$ICON_GLOB" ] && [ -n "$APT_REPO" ] && [ -n "$APT_KEY_URL" ]; then
 fi
 
 # spec: tests/check-preset-icons-test.sh -- the recorded source is re-checked against the fingerprint, from the pool when old
+if [ -n "$ICON_URL_SOURCE" ] && [ "$accepted_fingerprint" = no ]; then
+  echo 'ICON_URL_SOURCE needs a valid ICON_URL_FINGERPRINT'; fail=1
+else
 case "$ICON_URL_SOURCE" in '' | none\ *) ;; *)
   r=$ICON_URL_SOURCE; spkg=${r%% *}; r=${r#* }; sver=${r%% *}; r=${r#* }
   sdist=${r##* distance:}; spath=${r% distance:*}
@@ -201,8 +214,6 @@ case "$ICON_URL_SOURCE" in '' | none\ *) ;; *)
     warn "ICON_URL_SOURCE is not checked: this preset names no APT_REPO"
   elif [ -z "${best:-}" ] || [ "$spkg" != "${pkg:-}" ]; then
     warn "ICON_URL_SOURCE names $spkg, which this preset's APT_PKGS does not lead with; not checked"
-  elif [ -z "$ICON_URL_FINGERPRINT" ]; then
-    warn "ICON_URL_SOURCE is not checked without ICON_URL_FINGERPRINT"
   else
     if [ "$sver" = "$bestv" ]; then sdeb=$W/pkg.deb; [ -s "$sdeb" ] || shipyard_curl "$base/$best" "$sdeb" || sdeb=
     else sdeb=$W/source.deb; pool_deb "$sver" "$sdeb" || sdeb=; fi
@@ -224,6 +235,7 @@ case "$ICON_URL_SOURCE" in '' | none\ *) ;; *)
     fi
   fi
 esac
+fi
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -s "$W/summary" ]; then
   {

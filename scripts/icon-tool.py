@@ -20,7 +20,7 @@
 #          A PNG this can't decode (interlaced, truncated, larger than 2048 px, or 1024 px for find)
 #          is refused by fingerprint and skipped by find, as are symlinks and unreadable archives.
 # spec: tests/icon-tool-test.sh; SKILL.md "Porthole presets' vendor icons"
-import hashlib, json, os, struct, sys, zlib
+import hashlib, json, os, re, struct, sys, zlib
 
 MAX_FIND = 1024
 MAX_FINGERPRINT = 2048
@@ -146,14 +146,13 @@ def fingerprint(data):
 
 
 def parse(fp):
-    try:
-        f = dict(p.split(":", 1) for p in fp.split() if ":" in p)
-        d, c = int(f["dhash"], 16), bytes.fromhex(f["colour"])
-    except (KeyError, ValueError):
+    fields = re.fullmatch(
+        r"sha256:[0-9a-f]{64} dhash:([0-9a-f]{16}) [1-9][0-9]*x[1-9][0-9]* colour:([0-9a-f]{12})",
+        fp,
+    )
+    if fields is None:
         raise NotDecodable("not a fingerprint: %r" % fp)
-    if len(c) != 6:
-        raise NotDecodable("not a fingerprint: %r" % fp)
-    return d, c
+    return int(fields[1], 16), bytes.fromhex(fields[2])
 
 
 def distance(a, b):
