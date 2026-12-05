@@ -24,6 +24,7 @@
 #          URL is HTTPS or a local file URI; VERSION is its release identity and TOP its
 #          expected single root directory. SHA256 is the archive digest, never a commit.
 #          Its source marker explicitly names release-archive and the release version.
+#          Prefix either extraction form with --local-archive FILE to verify and extract retained bytes offline.
 set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 exec sh "$SELF/policy/fetch-pinned-source.sh" "$@"
