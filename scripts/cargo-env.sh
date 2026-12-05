@@ -1,6 +1,8 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: cargo-env.sh [--sh] [--arch x86_64|arm64] [--rust PREFIX] [--clang22 PREFIX] [--sdk SDK] RUST_PIN_DIR [CLANG22_PIN_DIR]
+#          cargo-env.sh --runner-memory clear|unknown | oom SWAP_FILE BUILD_ROOT
+#          Verifies the active swap and build directory after an observed Linux runner OOM.
 #          cargo-env.sh --host-build [--rust PREFIX] RUST_PIN_DIR [CARGO_BUILD_ARGS...]
 #          Runs a separate locked release build with the pinned Cargo and explicit native Rust
 #          target for generators that run on the build host. Apple Silicon needs a native --rust
@@ -96,10 +98,10 @@ build_host() {
   export CARGO RUSTC RUSTDOC
   exec "$CARGO" build --release --locked --target "$target" "$@"
 }
-if [ "${1-}" = --host-build ]; then
-  shift
-  build_host "$@"
-fi
+case "${1-}" in
+  --host-build) shift; build_host "$@" ;;
+  --runner-memory) shift; exec sh "$S/policy/cargo-runner-memory.sh" "$@" ;;
+esac
 SH=""; R=""; CL=""; SDK=""; ARCH=x86_64
 while [ $# -gt 0 ]; do
   case "$1" in

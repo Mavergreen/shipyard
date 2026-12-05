@@ -282,7 +282,7 @@ rosetta-exception-approved	runtime	declared	-	typed	scoped	rosetta-exception-app
 rosetta-none	runtime	declared	-	typed	scoped	rosetta-none.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
 rule-explanation-fixtures	checkout	policy-source	rules/registry-metadata.sh	path	none	rule-explanation-fixtures.md	implemented	check	checkout	tracked-rule-registry-and-fixtures	tests/policy-rule-metadata-test.sh
 run-queue-inspected	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	run-queue-inspected.md	implemented	preflight	lifecycle	fresh-complete-Fleet-run-observation	tests/lifecycle-preflight-test.sh
-runner-memory	operation	declared	-	typed	scoped	runner-memory.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending
+runner-memory	operation	observed-linux-job-oom	cargo-runner-memory.sh	typed	none	runner-memory.md	implemented	cargo-runner-memory	post-oom-retry-environment	observed-oom-dedicated-swap-and-writable-mnt-build-root	tests/cargo-runner-memory-test.sh
 rust-linux	operation	linux-x86-64-cargo-10.9-environment	cargo-target-env.sh	typed	none	rust-linux.md	implemented	cargo-env	toolchain-environment	linux-x86-64-host-cc-and-pinned-rust-clang22-sdk	tests/cargo-env-test.sh
 same-tree-reuse	workflow	declared	-	typed	scoped	same-tree-reuse.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
 scaffold-drift	checkout	tracked-scaffold-manifest	rules/scaffold.sh	path	none	scaffold-drift.md	implemented	check	checkout	shared-native-source-bound-scaffold	tests/policy-scaffold-drift-test.sh
