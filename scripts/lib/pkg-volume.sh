@@ -4,16 +4,19 @@ shipyard_pkg_volume() (
  set -eu
  volume_pending=;volume_lock=
  trap 'volume_status=$?;if [ -n "$volume_pending" ];then find "$volume_pending" -type d -exec chmod u+rwx {} \;;rm -rf "$volume_pending";fi;find "$T" -type d -exec chmod u+rwx {} \;;[ -z "$volume_lock" ] || rmdir "$volume_lock";exit "$volume_status"' EXIT
- volume_out=$1;volume_origins=
- [ "${2-}" != --manifest-origins ] || volume_origins=$T/volume-manifest-origins
- case "$volume_out" in /*);;*)volume_out=$PWD/$volume_out;;esac
- volume_parent=$(CDPATH='' cd "$(dirname "$volume_out")" && pwd -P) || usage
- volume_out=$volume_parent/$(basename "$volume_out")
- [ ! -e "$volume_out" ] && [ ! -L "$volume_out" ] || usage
+ volume_out=;volume_origins=
+ if [ "$cmd" = volume ];then
+  volume_out=$1
+  [ "${2-}" != --manifest-origins ] || volume_origins=$T/volume-manifest-origins
+  case "$volume_out" in /*);;*)volume_out=$PWD/$volume_out;;esac
+  volume_parent=$(CDPATH='' cd "$(dirname "$volume_out")" && pwd -P) || usage
+  volume_out=$volume_parent/$(basename "$volume_out")
+  [ ! -e "$volume_out" ] && [ ! -L "$volume_out" ] || usage
+ fi
  [ ! -L "$PKG" ] || die 'volume input must not be a link'
  if [ -d "$PKG" ];then
   volume_original=$(CDPATH='' cd "$PKG" && pwd -P) || die 'cannot resolve expanded input'
-  case "$volume_out/" in "$volume_original/"*)usage;;esac
+  case "${volume_out:+$volume_out/}" in "$volume_original/"*)usage;;esac
   volume_workspace=$(CDPATH='' cd "$T" && pwd -P) || die 'cannot resolve private workspace'
   case "$volume_workspace/" in "$volume_original/"*)die 'temporary workspace is inside expanded input';;esac
   sh "$SELF/policy/regular-output-tree.sh" "$volume_original" || die 'unsupported expanded input tree'
@@ -44,11 +47,6 @@ shipyard_pkg_volume() (
   cmp -s "$T/volume-before" "$T/volume-source-after" && cmp -s "$T/volume-before" "$T/volume-frozen-after" || die 'package changed during volume export'
  }
  volume_check_input
- mkdir "$volume_out.pkg-volume-lock" 2>/dev/null || usage
- volume_lock=$volume_out.pkg-volume-lock
- volume_pending=$(mktemp -d "$volume_parent/.pkg-volume.XXXXXX") || die 'cannot reserve volume staging directory'
- volume_root=$volume_pending/tree
- mkdir -m 755 "$volume_root"
  expanded
  sh "$SELF/policy/regular-output-tree.sh" "$X" || die 'expanded package contains unsupported entries'
  components > "$T/volume-components" || die 'cannot read components'
@@ -96,6 +94,16 @@ shipyard_pkg_volume() (
    -v manifest_origins="$volume_origins" -v component_id="$volume_id" -f "$SELF/lib/pkg-volume-members.awk" "$volume_links" "$T/volume-list-$volume_component" >> "$T/volume-members" || die 'unsafe or unsupported payload member'
  done < "$T/volume-payload-components"
  awk -F '\t' -f "$SELF/lib/pkg-volume-namespace.awk" "$T/volume-locations" "$T/volume-members" > "$T/volume-expected-unsorted" || die 'ambiguous installed volume namespace'
+ # spec: tests/set-install-floor-base-test.sh -- reject conflicting component files without writing an unpacked release-sized volume.
+ if [ "$cmd" = namespace ];then
+  volume_check_input
+  exit 0
+ fi
+ mkdir "$volume_out.pkg-volume-lock" 2>/dev/null || usage
+ volume_lock=$volume_out.pkg-volume-lock
+ volume_pending=$(mktemp -d "$volume_parent/.pkg-volume.XXXXXX") || die 'cannot reserve volume staging directory'
+ volume_root=$volume_pending/tree
+ mkdir -m 755 "$volume_root"
  LC_ALL=C sort "$T/volume-expected-unsorted" > "$T/volume-expected"
  while IFS="$volume_tab" read -r volume_id volume_version volume_location volume_directory;do
   component "$volume_id"

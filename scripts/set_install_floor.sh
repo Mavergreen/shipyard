@@ -18,7 +18,7 @@
 #          directory afterward never sees it.
 #          --component repeats: the first is the product's own component; each further one is a part,
 #          listed after it in the order given, whose identifier must be <first's identifier>.part-N
-#          with N = 2, 3, ... and which must carry no scripts.
+#          with N = 2, 3, ... and which must carry no scripts or overlapping files.
 # spec: tests/shipyard-package-pkg-test.sh -- package-pkg.sh's own integration coverage exercises
 #       --host-arch end to end (both architectures must reach the Distribution).
 # spec: tests/set-install-floor-base-test.sh -- the base component must be first in the
@@ -118,7 +118,8 @@ $_pb"
 fi
 BASEDIR=$(mktemp -d "${TMPDIR:-/tmp}/mavergreen-base.XXXXXX")
 DIST="$BASEDIR/distribution.xml"
-trap 'rm -rf "$BASEDIR"' EXIT
+pending_archive=
+trap 'rm -rf "$BASEDIR";[ -z "$pending_archive" ] || rm -rf "$pending_archive"' EXIT
 . "$SELF/policy/package-writer.sh"
 resolve_package_writer "$SELF"
 
@@ -166,18 +167,30 @@ for _p in $PARTS; do set -- "$@" --package "$_p"; done
 set +f; IFS=$_oifs
 set -- "$@" --mtime "$EPOCH"
 [ -z "$RES" ] || set -- "$@" --resources "$RES"
-"$STEVEDORE" "$@" --out "$OUT" >&2
+PACKAGE_OUT=$OUT
+# spec: tests/set-install-floor-base-test.sh -- publish a multipart package only after its actual installed paths are unambiguous.
+if [ -n "$PARTS" ];then
+  case "$OUT" in /*)output_path=$OUT;;*)output_path=$PWD/$OUT;;esac
+  [ ! -d "$output_path" ] || { echo "productbuild_floor: $OUT is a directory" >&2;exit 2; }
+  pending_archive=$(mktemp -d "$(dirname "$output_path")/.mavergreen-package.XXXXXX")
+  PACKAGE_OUT=$pending_archive/$(basename "$output_path")
+fi
+"$STEVEDORE" "$@" --out "$PACKAGE_OUT" >&2
 
-X=$(mktemp -d "${TMPDIR:-/tmp}/pkgfloor.XXXXXX")
-"$STEVEDORE" expand "$OUT" "$X/x" >&2
-got=$(grep -o 'os-version min="[0-9.]*"' "$X/x/Distribution" || true)
-first="$(sed -n 's/.*<line choice="\([^"]*\)".*/\1/p' "$X/x/Distribution" | grep -v '^default$' | head -1)"
-concl="$(grep -c '<conclusion file=' "$X/x/Distribution" || true)"
-rm -rf "$X"
+X=$BASEDIR/expanded
+"$STEVEDORE" expand "$PACKAGE_OUT" "$X" >&2
+got=$(grep -o 'os-version min="[0-9.]*"' "$X/Distribution" || true)
+first="$(sed -n 's/.*<line choice="\([^"]*\)".*/\1/p' "$X/Distribution" | grep -v '^default$' | head -1)"
+concl="$(grep -c '<conclusion file=' "$X/Distribution" || true)"
 [ "$got" = "os-version min=\"$MIN_OS\"" ] \
   || { echo "productbuild_floor: FLOOR MISSING/WRONG in $OUT (got: ${got:-none}, want $MIN_OS)" >&2; exit 1; }
 [ "$first" = dev.mavergreen.base ] \
   || { echo "productbuild_floor: dev.mavergreen.base is not first in $OUT" >&2; exit 1; }
 [ -z "$CONCLUSION" ] || [ "$concl" -ge 1 ] \
   || { echo "productbuild_floor: the conclusion pane did not make it into $OUT" >&2; exit 1; }
+if [ -n "$PARTS" ];then
+  sh "$SELF/pkg_read.sh" namespace "$X" || { echo 'productbuild_floor: multipart package has an invalid installed namespace' >&2;exit 2; }
+  [ ! -d "$output_path" ] || { echo "productbuild_floor: $OUT is a directory" >&2;exit 2; }
+  mv -f "$PACKAGE_OUT" "$output_path"
+fi
 echo "productbuild_floor: $OUT built, install floor $MIN_OS enforced"
