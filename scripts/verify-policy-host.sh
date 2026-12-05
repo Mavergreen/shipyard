@@ -27,6 +27,13 @@ root="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-host.XXXXXX")"
 finished=no
 trap 'rc=$?; rm -rf "$w"; if [ "$finished" != yes ]; then exit 2; fi; exit "$rc"' EXIT
+# spec: .github/workflows/linux-host.yml and tests/policy-host-profile-test.sh -- keep the common catalog comparable across hosts. These Linux toolchain suites are required separately by strict Linux CI, where exit 77 fails the gate.
+strict_linux_fixture() {
+ case "$1" in
+  tests/linux-arm64-link-test.sh|tests/linux-arm64-sdk-libcxx-test.sh|tests/linux-toolchain-test.sh) return 0 ;;
+  *) return 1 ;;
+ esac
+}
 catalog() {
  if [ "$suites" != discover ];then printf '%s\n' $suites;return;fi
  git -C "$root" ls-files -- 'tests/policy-*-test.sh' 'tests/test-plan*-test.sh' 'tests/test-evidence*-test.sh' tests/release-plan-test.sh tests/release-version-test.sh tests/release-inventory-test.sh tests/lifecycle-preflight-test.sh tests/shipyard-scaffold-test.sh tests/prepare-product-sources-test.sh tests/source-provenance-test.sh tests/required-gate-native-test.sh tests/package-inputs-test.sh tests/deviations-test.sh tests/check-host-tools-test.sh tests/check-comments-test.sh > "$w/catalog" || exit 2
@@ -42,6 +49,7 @@ catalog() {
  ' "$root/scripts/policy/registry.tsv" "$w/catalog" "$w/tracked-shell" > "$w/registry-fixtures" || exit 2
  while IFS= read -r test_path;do
   [ -f "$root/$test_path" ] && [ ! -L "$root/$test_path" ] || exit 2
+  if strict_linux_fixture "$test_path";then continue;fi
   platform=$(sh "$root/scripts/host-of.sh" "$root/$test_path") || exit 2
   [ "$platform" != host-agnostic ] || printf '%s\n' "$test_path" >> "$w/catalog"
  done < "$w/registry-fixtures"
