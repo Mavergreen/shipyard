@@ -289,15 +289,15 @@ jobs:
 CYCLE
 git -C "$cycle" add .
 git -C "$cycle" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm 'no reciprocal release'
-sh "$S" --root "$cycle" > "$w/cycle-good"
+GITHUB_REPOSITORY= sh "$S" --root "$cycle" > "$w/cycle-good"
 printf '%s\n' '- clang22: components/clang22/version' >> "$cycle/INGREDIENTS.md"
-rc=0;sh "$S" --root "$cycle" > "$w/cycle-out" 2> "$w/cycle-error" || rc=$?
+rc=0;GITHUB_REPOSITORY= sh "$S" --root "$cycle" > "$w/cycle-out" 2> "$w/cycle-error" || rc=$?
 [ "$rc" = 2 ] && [ ! -s "$w/cycle-out" ] && grep -q 'Clang pin is in Recaulk' "$w/cycle-error" ||
   { echo 'FAIL: Recaulk digest accepted a reciprocal Clang declaration';exit 1; }
 git -C "$cycle" show HEAD:INGREDIENTS.md > "$cycle/INGREDIENTS.md"
 sed 's,components/drydock/version,components/**,' "$cycle/.github/workflows/repackage-on-ingredient-bump.yml" > "$w/cycle-workflow"
 mv "$w/cycle-workflow" "$cycle/.github/workflows/repackage-on-ingredient-bump.yml"
-rc=0;sh "$S" --root "$cycle" > "$w/cycle-out" 2> "$w/cycle-error" || rc=$?
+rc=0;GITHUB_REPOSITORY= sh "$S" --root "$cycle" > "$w/cycle-out" 2> "$w/cycle-error" || rc=$?
 [ "$rc" = 2 ] && [ ! -s "$w/cycle-out" ] && grep -q 'Clang pin still triggers Recaulk' "$w/cycle-error" ||
   { echo 'FAIL: Recaulk accepted a repackage glob including Clang';exit 1; }
 # spec: scripts/policy/registry.tsv -- release-state rules are executable through their own operation rather than prepared-source checks.
