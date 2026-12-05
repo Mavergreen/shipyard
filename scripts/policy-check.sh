@@ -48,6 +48,12 @@ if [ "$REPO_STATE" = yes ];then
  evidence_root=$ROOT
  . "$SELF/policy/test-evidence-library.sh"
  evidence_prepare_path || exit 2
+ # spec: tests/policy-fleet-boundary-test.sh -- reject candidate-owned scratch before checkout rules or credential discovery.
+ TMPDIR=$(CDPATH='' cd "${TMPDIR:-/tmp}" && pwd -P) || exit 2
+ case "$TMPDIR/" in
+  "${ROOT%/}/"*)echo 'shipyard-check: temporary workspace is candidate-owned; select a host TMPDIR' >&2;exit 2;;
+ esac
+ export TMPDIR
 elif [ -n "$REPO" ];then exit 2
 fi
 sh "$SELF/policy/registry.sh" validate > /dev/null || exit 2
