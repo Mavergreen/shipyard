@@ -4,8 +4,10 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P);SCRIPTS=$SELF/..
-[ $# = 4 ] && [ -d "$1" ] && [ -f "$2" ] || exit 2
+case "$#" in 4|6);;*)exit 2;;esac
+[ -d "$1" ] && [ -f "$2" ] || exit 2
 root=$1;snapshot=$2;revision=$3;repository=$4;workflow=.github/workflows/release.yml
+base=${5-};upstream_checkout=${6-}
 w=$(mktemp -d "${TMPDIR:-/tmp}/main-publish-prediction.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 evidence_root=$root
@@ -18,6 +20,35 @@ offline() {
 }
 source_git() { offline sh "$SELF/git-read.sh" "$root" "$@"; }
 repository=$(printf '%s' "$repository" | tr '[:upper:]' '[:lower:]')
+# spec: tests/policy-upstream-dispatch-test.sh -- a verified bump route reads the actual proposed paths and blocks a missing immutable upstream checkout.
+caller=.github/workflows/release-on-bump.yml
+if [ "$repository" = mavergreen/tailscale ] && [ -n "$base" ] &&
+   awk -F '\t' -v caller="$caller" '$1=="subject" && $2==caller {found=1} END{exit !found}' "$snapshot";then
+ origin=$(source_git github-repository) || exit 2
+ [ "$(printf '%s' "$origin" | tr '[:upper:]' '[:lower:]')" = "$repository" ] || exit 2
+ source_git diff --no-color --name-only --no-renames "$base" "$revision" -- > "$w/paths" || exit 2
+ awk '/^"/ {bad=1} END{exit bad?2:0}' "$w/paths" || exit 2
+ set -- upstream-dispatch --root "$root" --paths "$w/paths" --out "$w/dispatch"
+ [ -z "$upstream_checkout" ] || set -- "$@" --upstream-checkout "$upstream_checkout"
+ sh "$SELF/workflow/model.sh" "$@" || exit 2
+ shasum -a 256 < "$snapshot" > "$w/hash" && read -r snapshot_digest rest < "$w/hash" || exit 2
+ awk -F '\t' -v caller="$caller" -v target="$workflow" -v expected="$snapshot_digest" -v upstream="${upstream_checkout:+yes}" '
+  $1=="identity" {if (seen[$2]++) bad=1;value[$2]=$3}
+  $1=="result" && $2=="publish-predicted" && $4==caller {route=$3;n++}
+  $1=="result" && $2=="publish-predicted" && $4==target && $3=="not-applicable" {direct_excluded++}
+  END{
+   if(bad || n!=1 || direct_excluded!=1 || value["source-snapshot-sha256"]!=expected || value["execution-authority"]!="none")exit 2
+   if(route=="not-applicable"){print "upstream-excluded";exit}
+   if(route!="pass")exit 2
+   if(upstream==""){print "upstream-pending";exit}
+   if(value["forward-publication"]!~/^(yes|no)$/ || value["forward-tag-scope"]!="observed-local-refs" ||
+      value["forward-pinned-upstream"]!~/^[0-9]+[.][0-9]+[.][0-9]+$/ ||
+      value["forward-newest-local-upstream"]!~/^[0-9]+[.][0-9]+[.][0-9]+$/)exit 2
+   print "upstream",value["forward-publication"],value["forward-pinned-upstream"],value["forward-newest-local-upstream"]
+  }
+ ' "$w/dispatch"
+ exit 0
+fi
 unrecognized=3;[ "$repository" != mavergreen/shipyard ] || unrecognized=2
 sh "$SELF/workflow/linux-gates.sh" --contract version-linux-gate --root "$root" --snapshot "$snapshot" --out "$w/gate" || exit "$unrecognized"
 awk -F '\t' -v subject="$workflow:publish" '

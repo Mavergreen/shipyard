@@ -30,8 +30,11 @@ It reads immutable `VERSION.txt` bytes at the tracked upstream tag and
 digest and compares the numeric upstream against the newest observed local
 port tag. The report names the selected commit, raw version digest, local
 tag digest and yes/no prediction. An unavailable checkout, changed recipe
-or incomplete local tag baseline blocks the optional comparison. Provider
-execution and the complete remote tag set require separate observations.
+or incomplete local tag baseline blocks the optional comparison. Native lifecycle push preflight derives the caller's changed paths from the
+bound base and proposed main commit. An applicable route requires the
+optional upstream checkout to report a decision. Excluded paths affect
+only this named upstream route. Provider execution and the complete
+remote tag set require separate observations.
 
 ## Source context
 
