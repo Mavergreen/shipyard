@@ -104,11 +104,67 @@ function port_release_condition(step,jobpath,guard,inner,end_if,modevar,tagvar,p
         inner=="if [ \"$" modevar "\" = local ] || ! git rev-parse -q --verify \"refs/tags/$" tagvar "\" >/dev/null; then " publishvar "=yes; fi" &&
         end_if=="fi" && compact(value[step "/env/LOCAL_RELEASE"])=="${{inputs.local_release}}"
 }
-function inspect_version_job(job, path,i,step,command,p,root_ready,verified) {
+# spec: tests/policy-packaged-release-model-test.sh -- the inventory-free package route binds one exact call and all three outputs.
+function packaged_call_present(path, p) {
+ for(p in kind)
+  if(index(p,path "/steps/")==1 && p~/\/run$/ && index(value[p],"packaged-release-preflight.sh"))return 1
+ return 0
+}
+function packaged_call(path, checkout,install,step,inputs,p,program,id,output_prefix,n) {
+ checkout=path "/steps/0";install=path "/steps/1";step=path "/steps/2"
+ inputs="$/on/workflow_dispatch/inputs"
+ if((path "/steps/3") in kind || ("$/env") in kind || (path "/env") in kind ||
+    !required(checkout) || !required(install) || !required(step) ||
+    value[checkout "/uses"]!~/^actions\/checkout@v[0-9]+([.][0-9]+)*$/ ||
+    !current_checkout(checkout) || value[checkout "/with/fetch-depth"]!="0" ||
+    type[checkout "/with/persist-credentials"]!="boolean" || value[checkout "/with/persist-credentials"]!="false" ||
+    tolower(value[install "/uses"])!~/^mavergreen\/shipyard\/[.]github\/actions\/install@v1([.][0-9]+[.][0-9]+)?$/ ||
+    ((install "/with") in kind) || ((checkout "/env") in kind) || ((install "/env") in kind) ||
+    ((checkout "/run") in kind) || ((install "/run") in kind) || ((step "/uses") in kind) ||
+    ((step "/working-directory") in kind && value[step "/working-directory"]!=".") ||
+    ((step "/shell") in kind && value[step "/shell"]!~/^(sh|bash)$/))return ""
+ if(kind[inputs]!="map" || kind[inputs "/local_release"]!="map" ||
+    type[inputs "/local_release/type"]!="string" || value[inputs "/local_release/type"]!="boolean" ||
+    type[inputs "/local_release/default"]!="boolean" || value[inputs "/local_release/default"]!="false" ||
+    type[step "/env/LOCAL_RELEASE"]!="string" ||
+    value[step "/env/LOCAL_RELEASE"]!~/^[ \t]*[$][{][{][ \t]*inputs[.]local_release[ \t]*&&[ \t]*\047true\047[ \t]*[|][|][ \t]*\047false\047[ \t]*[}][}][ \t]*$/)return ""
+ for(p in kind) {
+  if(index(p,checkout "/with/")==1 && p!~/\/(repository|ref|path|fetch-depth|persist-credentials)$/)return ""
+  if(index(p,step "/env/")==1 && p!=step "/env/LOCAL_RELEASE")return ""
+  if(index(p,inputs "/")==1 && p !~ /\/local_release(\/(type|default|description|required))?$/)return ""
+  if(index(p,path "/outputs/")==1 && p!~/\/(version|publish|mode)$/)return ""
+ }
+ id=value[step "/id"]
+ if(id!~/^[A-Za-z_][A-Za-z0-9_-]*$/ || id==value[checkout "/id"] || id==value[install "/id"])return ""
+ output_prefix="^[ \t]*[$][{][{][ \t]*steps[.]" id "[.]outputs[.]"
+ if(value[path "/outputs/version"]!~(output_prefix "version[ \t]*[}][}][ \t]*$") ||
+    value[path "/outputs/publish"]!~(output_prefix "publish[ \t]*[}][}][ \t]*$") ||
+    value[path "/outputs/mode"]!~(output_prefix "mode[ \t]*[}][}][ \t]*$"))return ""
+ program=value[step "/run"]
+ gsub(/\\\n[ \t]*/," ",program);sub(/\n$/,"",program)
+ if(program~/[\r\n#]/ || !sub(/[ \t]+>>[ \t]+"\$GITHUB_OUTPUT"[ \t]*$/,"",program))return ""
+ if(program!~ /[ \t]+"\$SHIPYARD_SCRIPTS\/packaged-release-preflight[.]sh"[ \t]+/ ||
+    program!~ /[ \t]+"\$GITHUB_EVENT_NAME"[ \t]+/ || program!~ /[ \t]+"\$GITHUB_REF"[ \t]+/ ||
+    program!~ /[ \t]+"\$GITHUB_SHA"[ \t]+/ || program!~ /[ \t]+"\$LOCAL_RELEASE"[ \t]+/)return ""
+ n=split_arguments(program)
+ if(n!=16 || words[1]!="sh" || words[2]!="$SHIPYARD_SCRIPTS/packaged-release-preflight.sh" ||
+    words[3]!="--root" || words[4]!="." || words[5]!="--product" || words[6]!~/^[a-z0-9][a-z0-9-]*$/ ||
+    words[7]!="--event" || words[8]!="$GITHUB_EVENT_NAME" || words[9]!="--ref" || words[10]!="$GITHUB_REF" ||
+    words[11]!="--sha" || words[12]!="$GITHUB_SHA" || words[13]!="--local-release" || words[14]!="$LOCAL_RELEASE" ||
+    words[15]!="--reconcile" || words[16]!="false" || quoted_literal[2] || quoted_literal[8] ||
+    quoted_literal[10] || quoted_literal[12] || quoted_literal[14])return ""
+ return words[6]
+}
+function inspect_version_job(job, path,i,step,command,p,root_ready,verified,product) {
  if(job!="version-check")return
  path="$/jobs/" job
  if(("$/defaults/run" in kind) || ((path "/defaults/run") in kind))return
  for(p in kind)if(p~/^[$]\/(env|jobs\/version-check\/env)\/(GITHUB_SHA|GITHUB_OUTPUT|GITHUB_EVENT_NAME|GITHUB_REF|SHIPYARD_SCRIPTS|MAVERICKS_ROOT)$/)return
+ if(packaged_call_present(path)) {
+  product=packaged_call(path)
+  if(product!="")print "early\t" job "\tpackaged-manual\t" product "\tpublish"
+  return
+ }
  version_installed=0
  for(i=0;((path "/steps/" i) in kind);i++) {
   step=path "/steps/" i;command=value[step "/uses"]

@@ -9,6 +9,11 @@ uses the unminted derived tag decision and preserves its explicit local mode.
 The shared shipping decision runs on main pushes only. An unsupported recipe,
 changed source, or an unbound publisher cannot establish a model.
 
+The inventory-free packaged route uses the shared shipping decision and
+explicit local dispatch. Explicit branches, including branches other than
+main, remain reachable under this modeled route. An automated reconcile
+caller requires a measured inventory producer before it can use the gate.
+
 Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
 
 ## Source context
