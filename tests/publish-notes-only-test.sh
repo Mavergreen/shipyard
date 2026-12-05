@@ -24,7 +24,17 @@ PY
 
 # spec: SKILL.md "Publishing a release" -- the step's run: block, against a stand-in shipyard checkout and dist,
 #       as the runner would run it
-mkdir -p "$w/run/.shipyard"; cp -R "$root/scripts" "$w/run/.shipyard/scripts"
+mkdir -p "$w/run/.shipyard" "$w/run/.caller"
+cp -R "$root/scripts" "$w/run/.shipyard/scripts"
+git -C "$w/run/.caller" init -q
+cat > "$w/run/.caller/INGREDIENTS.md" <<'DECLARATION'
+# Release inputs
+
+## Conformance deviations
+
+- release-assets: none. This action is consumed by its tag.
+DECLARATION
+git -C "$w/run/.caller" add INGREDIENTS.md
 notes="$(printf '%s\n\n%s\n%s' '## thing 1.0.0' '### What changed' '- a change')"
 step() {  # $1 = ASSETS, $2.. = files to put in dist besides the notes
   a="$1"; shift
@@ -34,6 +44,10 @@ step() {  # $1 = ASSETS, $2.. = files to put in dist besides the notes
   (cd "$w/run" && ASSETS="$a" NOTES=RELEASE_NOTES.md CHECKSUMS=true VERSION=1.0.0 GITHUB_OUTPUT="$w/run/out" \
      sh -e "$w/assets-step.sh") > "$w/run/log" 2>&1
 }
+
+if step none; then echo "FAIL: an uncommitted notes-only declaration must fail"; exit 1; fi
+[ ! -s "$w/run/out" ] || { echo "FAIL: the uncommitted caller wrote publisher outputs"; exit 1; }
+git -C "$w/run/.caller" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm declaration
 
 step none || { echo "FAIL: assets: none with notes alone must pass:"; cat "$w/run/log"; exit 1; }
 files="$(sed -n '/^files<<EOF$/,/^EOF$/p' "$w/run/out" | sed '1d;$d')"
