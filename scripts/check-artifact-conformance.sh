@@ -895,6 +895,7 @@ fi
 pg_n=0
 pg_fail() {  # $1 = finding
   echo "conformance: arm64-pure-go: $file installs $p ($arch): $1 -- drop the arm64-pure-go declaration and run modern-smoke (see the conventions skill, check 37)" >&2
+  if [ "$pg_ok" = yes ]; then identity_finding arm64-pure-go-proof fail; fi
   status=1; pg_ok=no
 }
 pg_floor="$(shipyard_sdk_floor arm64)"
@@ -905,8 +906,21 @@ while read -r file path arch; do
   p="$(dec "$path")"
   [ -n "$(deviation_reason arm64-pure-go "$p")" ] || continue
   pg_ok=yes
-  pf="$(awk -v f="$file" -v q="$path" -v a="$arch" '$1 == "pure-go" && $2 == f && $3 == q && $4 == a { print $5, $6, $7, $8, $9, $10; exit }' "$facts")"
-  if [ -z "$pf" ]; then pg_fail "no pure-go facts -- artifact-facts.sh did not read it"; continue; fi
+  identity_finding arm64-pure-go-proof measured
+  pf="$(awk -v f="$file" -v q="$path" -v a="$arch" '
+    $1=="pure-go" && $2==f && $3==q && $4==a {
+      matches++
+      if (NF==10) proof=$5 " " $6 " " $7 " " $8 " " $9 " " $10
+    }
+    END {
+      if (matches==1 && proof!="") print proof
+      else if (matches) print "ambiguous"
+    }
+  ' "$facts")"
+  case "$pf" in
+    '') pg_fail "no pure-go facts -- artifact-facts.sh did not read it"; continue ;;
+    ambiguous) pg_fail "ambiguous pure-go facts -- expected exactly one complete record for this slice"; continue ;;
+  esac
   set -f; set -- $pf; set +f
   case "$1" in
     0) ;;

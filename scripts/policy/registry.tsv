@@ -9,7 +9,7 @@ arm64-cxx-header-floor	operation	linux-arm64-cxx-and-objcxx	linux-compiler.cmake
 arm64-eligibility	decision	declared	-	typed	scoped	arm64-eligibility.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 arm64-linux	operation	declared	-	typed	scoped	arm64-linux.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
 arm64-proof	artifact	declared	-	typed	scoped	arm64-proof.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
-arm64-pure-go-proof	workflow	declared	-	typed	scoped	arm64-pure-go-proof.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+arm64-pure-go-proof	artifact	declared-pure-go-arm64-package-slices	rules/artifact.sh	typed	scoped	arm64-pure-go-proof.md	implemented	check	artifact	complete-package-slices-native-mach-o-and-go-build-info-signature-facts	tests/policy-arm64-pure-go-proof-test.sh
 artifact-coherent	artifact	declared	-	typed	scoped	artifact-coherent.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
 artifact-gate-wired	checkout	declared	-	typed	scoped	artifact-gate-wired.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 assertions-fail	checkout	declared	rules/shell.sh	source-path	scoped	assertions-fail.md	implemented	check	checkout	authored-snapshot,structured-workflow-model	tests/policy-shell-assertions-test.sh
