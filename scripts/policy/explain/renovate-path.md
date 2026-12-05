@@ -1,6 +1,6 @@
 # renovate-path
 
-State: implemented checkout rule; adoption and prose retirement remain separate.
+State: implemented in the shared checkout rule and legacy check 26. The duplicated path rule and repair instruction have been retired from the skill.
 
 Runner: `scripts/policy/rules/renovate.sh`. Tier: checkout.
 
