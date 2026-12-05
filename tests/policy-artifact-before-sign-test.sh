@@ -162,6 +162,12 @@ RACE
  actions_download_modes "$w/dist"
  actions_download_modes "$w/replay-bundle"
  replay_assets 1 'final producer evidence did not verify' sdl3 "$replay_mode" "$replay_target"
+ mv "$w/dist/sdl3.xml" "$w/dist/RELEASE_NOTES.md" "$w/late/"
+ run produce transfer-ready-before 0 --phase before-sign
+ mv "$w/late/sdl3.xml" "$w/late/RELEASE_NOTES.md" "$w/dist/"
+ actions_download_modes "$w/transfer-ready-before"
+ mv "$w/replay-bundle/before" "$w/local-replay-before"
+ cp -pR "$w/transfer-ready-before" "$w/replay-bundle/before"
  FINALIZATION_BEFORE_EVIDENCE=$w/replay-bundle/before
  finalize produce transfer-ready-final 0
  unset FINALIZATION_BEFORE_EVIDENCE
