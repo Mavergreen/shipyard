@@ -4,7 +4,25 @@ State: planned migration; no executable enforcement is claimed.
 
 Contract: Before any push/dispatch/rerun that starts macos-* jobs, record repo, commit, jobs and expected minutes and obtain coordinator go-now/go-after approval. Book automatic ingredient-merge releases with the merge. Linux and 10.9 guests on Linux are exempt. Report hosted-capacity cancellation and do not independently redispatch; revisit with owned Mac capacity or stable hosted availability.
 
-Intended home: `scripts/lifecycle-preflight.sh`.
+For a bound GitHub push proposal, `lifecycle-preflight.sh --macos-booking FILE`
+reports the repository, revision, potentially scheduled hosted macOS jobs,
+their fixed runner labels and the supplied minutes. It applies the current
+tracked triggers to the proposed ref and changed paths, then follows closed
+local reusable workflow calls. Unresolved calls, runner labels or matrices
+block the request. The report includes conditional jobs that may run, and
+omits jobs explicitly disabled by a literal false condition.
+
+The estimates file uses schema `shipyard-macos-booking-minutes/v1`. Each
+four-field `job` row contains a workflow and instance-qualified job such as
+`.github/workflows/ci.yml#root/reusable/smoke`, its runner label, and a
+positive integer number of minutes. The `end` row carries the job count.
+A fully verified request remains blocked for coordinator approval. The
+report can show that booking is inapplicable when no hosted macOS job is
+possible in the supported source graph. Capacity, actual scheduling,
+dispatches, reruns and the coordinator's decision require separate evidence.
+
+Runner: `scripts/policy/workflow/macos-booking.sh` via
+`scripts/lifecycle-preflight.sh`.
 
 ## Source context
 

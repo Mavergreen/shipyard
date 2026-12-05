@@ -4,12 +4,12 @@
 set -eu
 LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P);P=$SELF/policy
-operation=;root=;observed=;proposal=;out=;upstream_checkout=;pin_review=
+operation=;root=;observed=;proposal=;out=;upstream_checkout=;pin_review=;booking=
 while [ $# -gt 0 ];do
  [ $# -ge 2 ] || exit 2
  case "$1" in
   --operation)operation=$2;;--root)root=$2;;--observed)observed=$2;;--proposal)proposal=$2;;
-  --out)out=$2;;--upstream-checkout)upstream_checkout=$2;;--shipyard-pin-review)pin_review=$2;;*)exit 2;;
+  --out)out=$2;;--upstream-checkout)upstream_checkout=$2;;--shipyard-pin-review)pin_review=$2;;--macos-booking)[ -n "$2" ] || exit 2;booking=$2;;*)exit 2;;
  esac
  shift 2
 done
@@ -77,6 +77,29 @@ if [ -n "$pin_review" ];then
    result shipyard-pin-explicit pass "$pin_path" "$pin_detail" "$pin_exit";;
   1)result shipyard-pin-explicit fail "$ref" 'the workflow replacement, release identity, rationale or return to @v1 differs from the cited evidence' 'review the proposed diff and the exact prior Shipyard patch release';;
   *)result shipyard-pin-explicit blocked "$ref" 'the temporary Shipyard patch review lacks complete source-bound release evidence' 'supply the current intent, exact published release and direct tag observation';;
+ esac
+fi
+# spec: tests/policy-macos-booking-test.sh -- a complete request lists coordinator evidence and leaves the operation blocked.
+if [ -n "$booking" ];then
+ booking_status=2
+ if [ "$operation" = push ] && [ "$ancestry" = 0 ];then
+  booking_status=0
+  sh "$P/workflow/macos-booking.sh" "$root" "$w/source" "$base" "$revision" "$ref" "$repository" \
+   "$booking" > "$w/booking" || booking_status=$?
+ fi
+ case "$booking_status" in
+  0)
+   if [ -s "$w/booking" ];then
+    booking_tab=$(printf '\t')
+    while IFS="$booking_tab" read -r job runner minutes;do
+     result macos-runner-booking-job pass "$job" "$runner, expected $minutes minutes" '-'
+    done < "$w/booking"
+    result macos-runner-booking blocked "$ref" 'complete macOS runner request for the bound repository and revision awaits coordinator approval' 'request go-now or go-after from the coordinator before initiating the operation'
+   else
+    result macos-runner-booking not-applicable "$ref" 'applicable tracked workflow graphs have no potential hosted macOS job' '-'
+   fi;;
+  3)result macos-runner-booking blocked "$ref" 'expected minutes do not match the exact hosted macOS job and runner inventory' 'supply one estimate per identified job and runner label';;
+  *)result macos-runner-booking blocked "$ref" 'hosted runner scope lacks a complete source-bound workflow graph' 'resolve the trigger context, reusable workflow and runner source before requesting capacity';;
  esac
 fi
 # spec: scripts/policy/explain/publish-predicted.md -- bind known direct and upstream-dispatched decisions to the actual main proposal.
