@@ -4,7 +4,8 @@ State: planned migration; this entry does not claim portable enforcement.
 
 The native shell policy measures direct Python 3 commands in Mavericks VM
 inputs and steps whose shell is Mavericks. It follows literal checkout-relative
-shell scripts when their working directory remains bound to the checkout and
+shell scripts, including direct executable paths without a suffix, when their
+working directory remains bound to the checkout and
 checks each dependency against the frozen authored snapshot. Missing, untracked
 or unbound dependencies in that scope block the proof. Hosted CI steps stay
 outside the guest measurement. A dynamic shell operand, inline shell command,

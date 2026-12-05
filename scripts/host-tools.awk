@@ -109,12 +109,15 @@ function shared_script_location(word,mode) {
     printf "%d\t@absolute-helper\t%s\n",FNR,word
   else native_script(word,mode)
 }
-function native_script(word, mode,  path) {
+function native_script(word, mode,  path,guest_executable) {
   path=word;sub(/^[.]\//,"",path)
-  if (path~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*[.]sh$/ && word~/\//) {
+  guest_executable=mode=="exec" && (check=="native-python" || check=="native-clt")
+  if (path~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/ &&
+      word~/\// && (path~/[.]sh$/ || guest_executable)) {
     printf "%d\t@%s\t%s\n", FNR, mode, path
     return 1
   }
+  if(guest_executable && word~/\// && word!~/^\//)printf "%d\t@opaque\n",FNR
   return 0
 }
 function finish_unbound_shell() {
