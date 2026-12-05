@@ -289,7 +289,7 @@ scaffold-drift	checkout	tracked-scaffold-manifest	rules/scaffold.sh	path	none	sc
 script-closure	operation	copied-shared-scripts	rules/script-closure.sh	path	none	script-closure.md	implemented	verify-copy	script-closure	literal-closure-plus-explicit-computed-dependencies	tests/script-closure.bats
 script-location	workflow	declared	-	typed	scoped	script-location.md	planned	check	workflow	legacy-home=.github/workflows/release.yml	pending
 sdk-bytes-immutable	operation	verified-sdk-extraction	sdk-framework-links.sh	typed	none	sdk-bytes-immutable.md	implemented	fetch-sdk	sdk-fetch	checksum-verified-sdk-archive-and-metadata-provenance	tests/fetch-sdk-test.sh
-sdk-fetch-only	artifact	declared	-	typed	scoped	sdk-fetch-only.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
+sdk-fetch-only	operation	verified-fetch-only-sdk-pins	sdk-framework-links.sh	typed	none	sdk-fetch-only.md	implemented	fetch-sdk	sdk-fetch	versioned-checksum-pins-and-arch-specific-target-allowlist	tests/fetch-sdk-test.sh
 sdk-framework-link-restoration	operation	staged-pinned-sdk	sdk-framework-links.sh	typed	none	sdk-framework-link-restoration.md	implemented	fetch-sdk	sdk-fetch	complete-framework-enumeration-and-mode-and-content-comparison	tests/fetch-sdk-test.sh
 sdk-overlay	operation	verified-sdk-settings-overlay	sdk-framework-links.sh	typed	none	sdk-overlay.md	implemented	fetch-sdk	sdk-fetch	verified-pinned-sdk-and-complete-opt-in-sibling	tests/fetch-sdk-test.sh
 sdk-pin	operation	declared	-	typed	scoped	sdk-pin.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
