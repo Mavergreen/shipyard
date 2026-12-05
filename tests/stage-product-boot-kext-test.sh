@@ -5,7 +5,7 @@
 #       10.9.5 (13F1911)'s AppleKextExcludeList Info.plist; launchctl is a stub
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
-S="$here/../scripts/stage_product.sh"
+S="$here/../scripts/policy/rules/stage-product.sh"
 REAL="$here/fixtures/kext-sig-exception/AppleKextExcludeList-13F1911.plist"
 SD="$(sh "$here/../scripts/fetch_stevedore.sh")" || { echo "FAIL: fetch_stevedore.sh failed"; exit 1; }; export STEVEDORE="$SD"
 w="$(cd -P "$(mktemp -d "${TMPDIR:-/tmp}/stage-boot-kext.XXXXXX")" && pwd)"; trap 'rm -rf "$w"' EXIT
@@ -25,15 +25,32 @@ stage() {  # $1 = stage dir
   kext "$1" Library/Extensions/Library.kext dev.mavergreen.example.library 3.0
 }
 stubs="$w/stubs"; log="$w/launchctl.log"; mkdir -p "$stubs"
-printf '#!/bin/sh\nprintf "%%s listed=%%s\\n" "$*" "$(grep -c "<key>%s</key>" "%s" 2>/dev/null || :)" >> "%s"\n' "$K1" "$w/vol/$XLREL" "$log" > "$stubs/launchctl"
-chmod +x "$stubs/launchctl"
+cat > "$stubs/launchctl" <<'LAUNCHCTL'
+#!/bin/sh
+# platform: host-agnostic
+printf '%s listed=%s\n' "$*" "$(grep -c "<key>$FIXTURE_ID</key>" "$FIXTURE_LIST" 2>/dev/null || :)" >> "$FIXTURE_LOG"
+[ "$1" != stop ] || [ "${FIXTURE_RESTART_FAIL:-}" != yes ]
+LAUNCHCTL
+FIXTURE_ID=$K1; FIXTURE_LIST=$w/vol/$XLREL; FIXTURE_LOG=$log; export FIXTURE_ID FIXTURE_LIST FIXTURE_LOG
+cat > "$stubs/stat" <<'CONSOLE'
+#!/bin/sh
+# platform: host-agnostic
+case "$2" in
+  %u) echo 501 ;;
+  %Su) echo fixture ;;
+  *) exit 1 ;;
+esac
+CONSOLE
+printf '#!/bin/sh\nexit 99\n' > "$stubs/sudo"
+chmod 755 "$stubs/launchctl" "$stubs/stat" "$stubs/sudo"
 cat > "$w/hook" <<'EOF'
 if [ -z "$ROOT" ]; then
   /bin/launchctl load /Library/LaunchDaemons/dev.mavergreen.example.loader.plist
 fi
 EOF
 redirect() {  # $1 = generated postinstall, $2 = volume: every target path and launchctl go to the test's
-  sed -e "s#\"\$ROOT/#\"$2/#g" -e "s#/bin/launchctl#$stubs/launchctl#g" "$1" > "$1.r"
+  sed -e "s#\"\$ROOT/#\"$2/#g" -e "s#/bin/launchctl#$stubs/launchctl#g" \
+    -e "s#^MAV_AGENT_PLIST=/Library/#MAV_AGENT_PLIST=$2/Library/#" "$1" > "$1.r"
   grep -q '"$ROOT/' "$1.r" && fail "the redirected postinstall still names a target path through \$ROOT"
   grep -q '/bin/launchctl' "$1.r" && fail "the redirected postinstall still runs the real launchctl"
   return 0
@@ -179,11 +196,40 @@ PATH="$stubs:$PATH" sh "$w/scr/postinstall.r" /x.pkg / / 2>"$w/err" || fail "a v
 [ "$(grep -c kextd "$log" || :)" = 0 ] || fail "with nothing listed, kextd is not restarted: $(cat "$log")"
 
 echo "== postinstall to the boot volume"
+app="$w/recaulk-updater.app"
+mkdir -p "$app/Contents/MacOS"
+printf '#!/bin/sh\nexit 0\n' > "$app/Contents/MacOS/recaulk-updater"
+chmod 755 "$app/Contents/MacOS/recaulk-updater"
+cat > "$app/Contents/Info.plist" <<'APP'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.mavergreen.recaulk.updater</string>
+<key>SUFeedURL</key><string>https://github.com/Mavergreen/recaulk/releases/latest/download/recaulk.xml</string>
+</dict></plist>
+APP
+sh "$S" --stage "$st" --product recaulk --name Recaulk --version 1 --scripts-out "$w/scr-app" \
+  --updater-app "$app" --postinstall-hook "$w/hook" --boot-kext "$K1" --boot-kext "$K2"
 volume "$V" "$st"; : > "$log"
-PATH="$stubs:$PATH" sh "$w/scr/postinstall.r" /x.pkg / / || fail "the boot-volume postinstall must succeed"
+redirect "$w/scr-app/postinstall" "$V"
+cat > "$V/usr/local/bin/mavergreen" <<'HELPER'
+#!/bin/sh
+# platform: host-agnostic
+printf '%s listed=%s\n' "$3" "$(grep -c "<key>$FIXTURE_ID</key>" "$FIXTURE_LIST" 2>/dev/null || :)" >> "$FIXTURE_LOG"
+HELPER
+PATH="$stubs:$PATH" sh "$w/scr-app/postinstall.r" /x.pkg / / || fail "the boot-volume postinstall must succeed"
 [ "$(entry "$K1")" = "$(printf '\t\t<string>2611.23.5</string>')" ] || fail "the boot volume lists $K1 at 2611.23.5: $(entry "$K1")"
-printf 'stop com.apple.kextd listed=1\nload /Library/LaunchDaemons/dev.mavergreen.example.loader.plist listed=1\n' | cmp -s - "$log" \
-  || fail "on the boot volume the entry is written, then kextd restarts, then the hook loads its daemon: $(cat "$log")"
+[ "$(sed -n '1p' "$log")" = 'link listed=0' ] || fail "link completes before the list is edited: $(cat "$log")"
+[ "$(sed -n '3p' "$log")" = 'stop com.apple.kextd listed=1' ] || fail "kextd restarts after the entry is written: $(cat "$log")"
+[ "$(sed -n '4p' "$log")" = "bootstrap gui/501 $V/Library/LaunchAgents/dev.mavergreen.recaulk-updatecheck.plist listed=1" ] ||
+  fail "the updater agent loads after the restart: $(cat "$log")"
+[ "$(sed -n '5p' "$log")" = 'load /Library/LaunchDaemons/dev.mavergreen.example.loader.plist listed=1' ] ||
+  fail "the postinstall hook loads its daemon after the restart: $(cat "$log")"
+volume "$V" "$st"; : > "$log"
+PATH="$stubs:$PATH" FIXTURE_RESTART_FAIL=yes sh "$w/scr-app/postinstall.r" /x.pkg / / 2>"$w/err" ||
+  fail "a failed kextd restart must allow install to proceed"
+grep -q 'kexts load from the next boot' "$w/err" || fail "restart refusal reports the next-boot fallback"
+grep -qF 'load /Library/LaunchDaemons/dev.mavergreen.example.loader.plist listed=1' "$log" ||
+  fail "postinstall hook still runs when restart fails"
 volume "$V" "$st"; printf '<?xml version="1.0"?>\n<plist version="1.0"><dict/></plist>\n' > "$V/$XLREL"; : > "$log"
 PATH="$stubs:$PATH" sh "$w/scr/postinstall.r" /x.pkg / / 2>"$w/err" || fail "a refused exclude list does not fail the install"
 grep -q "kext-dev-mode" "$w/err" || fail "a refused exclude list is reported: $(cat "$w/err")"

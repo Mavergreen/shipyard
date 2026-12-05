@@ -1,8 +1,13 @@
 # kext-restart-after-write
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the generated product postinstall. It updates
+the selected target list after linking, and requests the boot-volume
+restart before loading the updater agent or running the product hook.
+A failed restart emits the next-boot message and installation proceeds.
+The fixture runs the generated script with disposable files and a
+controlled launchctl command.
 
-Existing or intended home: `scripts/kext_sig_exception.sh`. Tier: runtime.
+Implementation: `scripts/stage_product.sh`. Tier: stage-product operation.
 
 ## Source context
 
