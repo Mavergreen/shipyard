@@ -4,7 +4,7 @@
 set -eu
 [ "$#" -ge 3 ] && [ "$2" = --root ] && [ -d "$3" ] || exit 2
 id=$1;root=$3;shift 3
-case "$id" in comment-reason|comment-citation|comment-exceptions);;*)exit 2;;esac
+case "$id" in comment-reason|comment-citation|comment-exceptions|comments-minimal);;*)exit 2;;esac
 SELF=$(CDPATH='' cd "$(dirname "$0")/../.." && pwd -P)
 cd "$root"
 exec sh "$SELF/check-comments.sh" --contract "$id" "$@"

@@ -1,8 +1,16 @@
 # comments-minimal
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for bare comments in opted-in shell and YAML review.
 
-Existing or intended home: `scripts/check-comments.sh`. Tier: decision.
+Implementation: `scripts/check-comments.sh --contract comments-minimal`,
+also reached through the complete family comment lint. Tier: decision.
+
+The existing structural parser finds bare prose comments without an eligible
+reason or a recognized exception. Each standalone comment is considered on
+its own. The fixture verifies that a large group of individually cited
+comments passes. The reason and citation contracts handle invalid tags or
+locators. Reviewers decide whether code or a test can convey the author’s
+intended information.
 
 ## Source context
 
