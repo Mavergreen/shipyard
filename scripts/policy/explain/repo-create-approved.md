@@ -2,6 +2,14 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
+`setup-family-repo.sh create-review NAME DESCRIPTION KIND SUBJECT...` produces
+a read-only proposal with the exact name, description, topics, initial
+settings and proposal SHA-256. The optional `create-reviewed SHA256 NAME
+DESCRIPTION KIND SUBJECT...` entry point checks that the supplied arguments
+and setup code still match the reviewed proposal before any provider call.
+The digest identifies the proposal. Maintainer approval is a separate
+requirement.
+
 Existing or intended home: `fleet:configure`. Tier: remote.
 
 ## Source context
