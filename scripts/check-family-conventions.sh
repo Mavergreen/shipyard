@@ -70,11 +70,25 @@ if [ ! -f "$REL" ]; then
 fi
 
 CI_FILES="$(ls .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null || true)"
+# spec: tests/check-family-conventions-2-test.sh -- the typed wrapper query is needed when Git
+#       has no checked-out regular canonical wrapper to satisfy a direct workflow call.
+wrapper_evidence=no
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  if ! wrapper_index=$(git ls-files --stage -- build/version.sh) ||
+     ! printf '%s\n' "$wrapper_index" | awk '
+       $1~/^100(644|755)$/ && $3=="0" && $4=="build/version.sh" {regular++}
+       END {exit NR!=1 || regular!=1}
+     ' || [ -L build ] || [ -L build/version.sh ] || [ ! -f build/version.sh ] || [ ! -r build/version.sh ]; then
+    wrapper_evidence=yes
+  fi
+fi
 # spec: tests/policy-workflow-presence-test.sh -- workflow checks consume actual operation and operand facts.
 if ! workflow_presence=$(
+  set -- --legacy-launchers
+  if [ "$wrapper_evidence" = yes ]; then set -- "$@" --wrapper-evidence; fi
   for workflow in .github/workflows/*.yml .github/workflows/*.yaml;do
     [ -f "$workflow" ] || continue
-    sh "$SELF/policy/workflow/legacy-presence.sh" --legacy-launchers "$workflow" || exit 2
+    sh "$SELF/policy/workflow/legacy-presence.sh" "$@" "$workflow" || exit 2
   done
 );then
   fail "could not establish workflow operation presence" "restore supported workflow YAML and direct shell operations"
@@ -188,6 +202,10 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
            "ignore only build OUTPUT dirs (/_build/, build-*/, build/work/) — never build/ itself"
     fi
   fi
+fi
+
+if ci_present version-wrapper-root; then
+  fail 'a root workflow invocation requires tracked build/version.sh as a readable regular file' 'restore and commit the canonical version wrapper'
 fi
 
 # spec: SKILL.md "Family conventions" check 7d -- every build output dir the repo writes must be

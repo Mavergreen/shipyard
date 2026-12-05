@@ -4,6 +4,67 @@ set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/lib/conventions_fixture.sh"
 
+# spec: scripts/policy/explain/version-wrapper-tracked.md -- check 7c measures the typed
+#       current root workflow call and Git membership, including nonignored missing files.
+mkrepo "$work/wrapper"
+d=$work/wrapper
+flow="$d/.github/workflows/developer-version.yml"
+cat > "$work/wrapper.yml" <<'YAML'
+name: Developer version
+on: push
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read version using checked-out sources
+        run: |
+          version="$(sh -e ./build/version.sh auto)"
+          printf '%s\n' "$version"
+YAML
+cp "$work/wrapper.yml" "$flow"
+git -C "$d" add .github/workflows/developer-version.yml
+if message=$(cd "$d" && sh "$S" 2>&1); then
+  echo 'FAIL: authored wrapper invocation passed with no tracked build/version.sh'; exit 1
+fi
+printf '%s\n' "$message" | grep -q 'requires tracked build/version.sh'
+printf '#!/bin/sh\nexit 0\n' > "$d/build/version.sh"
+if message=$(cd "$d" && sh "$S" 2>&1); then
+  echo 'FAIL: untracked version wrapper satisfied the authored invocation'; exit 1
+fi
+printf '%s\n' "$message" | grep -q 'requires tracked build/version.sh'
+git -C "$d" add build/version.sh
+if ! message=$(cd "$d" && sh "$S" 2>&1); then
+  echo "FAIL: tracked version wrapper should pass: $message"; exit 1
+fi
+git -C "$d" rm -f -q build/version.sh
+awk '/        run:/ {print "        working-directory: subproject"} {print}' "$work/wrapper.yml" > "$flow"
+if ! message=$(cd "$d" && sh "$S" 2>&1); then
+  echo "FAIL: nonroot invocation should not require a root wrapper: $message"; exit 1
+fi
+
+
+awk '/        run: [|]$/ {print; print "          echo cd subproject"; next} {print}' "$work/wrapper.yml" > "$flow"
+if message=$(cd "$d" && sh "$S" 2>&1); then
+  echo 'FAIL: mentioning cd as text excused a definite root wrapper call'; exit 1
+fi
+printf '%s\n' "$message" | grep -q 'requires tracked build/version.sh'
+mkdir -p "$d/subproject/build"
+printf '#!/bin/sh\nexit 0\n' > "$d/subproject/build/version.sh"
+git -C "$d" add subproject/build/version.sh
+awk '/        run: [|]$/ {print; print "          cd subproject || exit 1"; next} {print}' "$work/wrapper.yml" > "$flow"
+if ! message=$(cd "$d" && sh "$S" 2>&1); then
+  echo "FAIL: a relative call after shell directory change must not require root build/version.sh: $message"; exit 1
+fi
+awk '{print} /printf/ {print "          cd subproject || exit 1"}' "$work/wrapper.yml" > "$flow"
+if message=$(cd "$d" && sh "$S" 2>&1); then
+  echo 'FAIL: a later shell directory change excused a definite root wrapper call'; exit 1
+fi
+printf '%s\n' "$message" | grep -q 'requires tracked build/version.sh'
+awk '/        run:/ {print "        working-directory: ${{ vars.SOURCE }}"} {print}' "$work/wrapper.yml" > "$flow"
+if ! message=$(cd "$d" && sh "$S" 2>&1); then
+  echo "FAIL: the legacy gate should keep its scope when the wrapper root is opaque: $message"; exit 1
+fi
+
 mkrepo "$work/r2"
 printf '# Build ingredients\n\n## Versioning\n\n- port\n\n| I | Pinned in | Renovate | On a bump |\n|---|---|---|---|\n| Swift | `build.sh` | ❌ untracked | manual |\n' \
   > "$work/r2/INGREDIENTS.md"
