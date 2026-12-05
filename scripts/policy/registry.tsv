@@ -276,7 +276,7 @@ required-symbol-purpose	artifact	declared	-	typed	scoped	required-symbol-purpose
 requires-on-host	artifact	packaged-architecture-dependency	rules/artifact.sh	typed	scoped	requires-on-host.md	implemented	check	artifact	registered-nonself-product-and-orderable-version-for-selected-host-arch	tests/stage-product-requires-on-host-test.sh
 retired-lines-dir	checkout	declared	rules/layout.sh	typed	none	retired-lines-dir.md	implemented	check	checkout	complete-source-snapshot-and-root-path-type	tests/policy-retired-lines-test.sh
 retired-toolchain-names	operation	tracked-toolchain-consumers	rules/retired-toolchain-names.sh	typed	scoped	retired-toolchain-names.md	implemented	check-retired-toolchain-names	conventions-check	tracked-source-and-scoped-migration-declarations	tests/check-family-conventions-10-test.sh
-root-derived	checkout	declared	-	typed	scoped	root-derived.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
+root-derived	checkout	rooted-build-and-version-entrypoints	rules/root-derived.sh	typed	scoped	root-derived.md	implemented	check	checkout	frozen-script-relative-startup-bindings	tests/policy-root-derived-test.sh
 rosetta-build-alternative	runtime	declared	-	typed	scoped	rosetta-build-alternative.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
 rosetta-exception-approved	runtime	declared	-	typed	scoped	rosetta-exception-approved.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending
 rosetta-none	runtime	declared	-	typed	scoped	rosetta-none.md	planned	check	runtime	legacy-home=scripts/lib/host-arch.sh	pending

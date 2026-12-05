@@ -1,8 +1,17 @@
 # root-derived
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for tracked build and version entrypoint startup bindings.
 
-Existing or intended home: `scripts/release-version.sh`. Tier: checkout.
+Runner: `shipyard-check` uses `scripts/policy/rules/root-derived.sh`. Tier: checkout.
+
+The reader proves that the supported `build/build.sh` startup computes its root
+before sourcing a repo-local build helper. It proves that a `build/version.sh`
+wrapper exports its script-relative `MAVERICKS_ROOT` before the shared version
+handoff. For that root-preservation check, both the current tracked locator and
+the former canonical locator from before Shipyard changed dev-prefix failure
+handling are recognized by their bytes. It reports unresolved
+startup conditions separately when their effects cannot be established from
+frozen source. Product scripts are read for evidence without executing them.
 
 ## Source context
 
@@ -27,4 +36,4 @@ Binding: Finding: root-derived/shared-helper-only: wrapper sets MAVERICKS_ROOT f
 >   may be sourced where the root is already established. Repo-specific helpers go in the repo's
 >   `lib.sh` *after* sourcing the shared one — never as a copy of a shared function.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` for the current registry state.
