@@ -125,44 +125,35 @@ if [ -n "$pairs" ];then
   done < "$base_work/encoded-pairs"
 fi
 
-unpack() {
-  _sd="$(sh "$SELF/fetch_stevedore.sh" 2>/dev/null)" || die "no stevedore to expand $1 with"
-  "$_sd" expand "$1" "$work/expanded.$$" >/dev/null 2>&1 || die "$1 is not a pkg stevedore can expand"
-  mkdir -p "$2"
-  _found=0
-  for _comp in "$work/expanded.$$" "$work"/expanded.$$/*; do
-    [ -f "$_comp/Payload" ] || continue
-    _found=1
-    _loc="$(sed -n 's/.*install-location="\([^"]*\)".*/\1/p' "$_comp/PackageInfo" 2>/dev/null | head -1)"
-    mkdir -p "$2/$_loc"
-    gzip -dc "$_comp/Payload" | cpio -it 2>/dev/null | sed 's|^\./||' > "$work/members" || die "could not read $_comp/Payload of $1"
-    while IFS= read -r _m; do
-      [ -n "$_m" ] && [ "$_m" != . ] || continue
-      _p="$2/$_loc/$_m"
-      if [ ! -d "$_p" ] && { [ -e "$_p" ] || [ -L "$_p" ]; }; then die "two components of $1 install ${_loc#/}/$_m"; fi
-    done < "$work/members"
-    ( cd "$2/$_loc" && gzip -dc "$_comp/Payload" | cpio -id >/dev/null 2>&1 ) || die "could not unpack $_comp/Payload of $1"
-    [ -e "$_comp/Scripts" ] || continue
-    _id="$(sed -n 's/.*<pkg-info[^>]* identifier="\([^"]*\)".*/\1/p' "$_comp/PackageInfo" 2>/dev/null | head -1)"
-    case "$_id" in ''|.*|*/*) die "a component of $1 with scripts has no usable identifier: '$_id'" ;; esac
-    _sc="$work/scripts.$$/$_id"
-    [ ! -e "$_sc" ] || die "two components of $1 are both $_id"
-    mkdir -p "$_sc"
-    if [ -d "$_comp/Scripts" ]; then
-      cp -PpR "$_comp/Scripts/." "$_sc/" || die "could not copy $_comp/Scripts of $1"
-    else
-      ( cd "$_sc" && gzip -dc "$_comp/Scripts" | cpio -id >/dev/null 2>&1 ) || die "could not unpack $_comp/Scripts of $1"
+# spec: tests/build-equivalence-test.sh -- reuse the validated installed volume and include every component's expanded scripts.
+unpack() (
+  package=$1
+  volume=$2
+  expanded=$volume.expanded
+  sh "$SELF/pkg_read.sh" expand "$package" "$expanded" || die "$package is not a pkg stevedore can expand"
+  sh "$SELF/pkg_read.sh" volume "$expanded" "$volume" || die "cannot read the installed volume of $package"
+  has_payload=no
+  has_scripts=no
+  for metadata in "$expanded/PackageInfo" "$expanded"/*/PackageInfo;do
+    [ -f "$metadata" ] || continue
+    component=${metadata%/PackageInfo}
+    [ ! -f "$component/Payload" ] || has_payload=yes
+    if [ ! -e "$component/Scripts" ];then continue;fi
+    [ -d "$component/Scripts" ] || die "$package has no expanded installer scripts in $component"
+    if [ "$has_scripts" = no ];then
+      [ ! -e "$volume/.pkg" ] && [ ! -L "$volume/.pkg" ] || die "$package installs a .pkg at its root, where its scripts are compared"
+      has_scripts=yes
     fi
+    sh "$SELF/pkg_read.sh" facts "$component" > "$work/component-facts" || die "cannot identify the component of $package"
+    identifier=$(awk '$1=="component" && $3=="version" {n++;print $2} END {exit n!=1}' "$work/component-facts") ||
+      die "a component of $package with scripts has no usable identifier"
+    scripts="$volume/.pkg/$identifier/scripts"
+    mkdir -p "$scripts"
+    cp -PpR "$component/Scripts/." "$scripts/" || die "could not copy $component/Scripts of $package"
   done
-  if [ -d "$work/scripts.$$" ]; then
-    [ ! -e "$2/.pkg" ] && [ ! -L "$2/.pkg" ] || die "$1 installs a .pkg at its root, where its scripts are compared"
-    mkdir -p "$2/.pkg"
-    for _sc in "$work/scripts.$$"/*; do mkdir -p "$2/.pkg/${_sc##*/}"; mv "$_sc" "$2/.pkg/${_sc##*/}/scripts"; done
-    rm -rf "$work/scripts.$$"
-  fi
-  rm -rf "$work/expanded.$$"
-  [ "$_found" -eq 1 ] || die "$1 holds no payload"
-}
+  [ "$has_payload" = yes ] || die "$package holds no payload"
+  rm -rf "$expanded"
+)
 
 list() {
   _root="$1"; _side="$2"

@@ -193,4 +193,29 @@ only-b${T}.pkg/t.s/scripts/preinstall${T}-"
 mkscripts "$w/sc.pkg" 0 || fail "could not build the C scripts pkg"
 run --repo "$w/none" "$w/sa.pkg" "$w/sc.pkg"; want "pkgs with the same scripts" 0 ""
 echo "ok: each component's scripts compare under .pkg/<identifier>/scripts/"
+
+# spec: scripts/build-equivalence.sh -- a component need not install files to contribute installer scripts.
+mk_script_only_product() {
+  mkdir -p "$w/pk/extra-scripts"
+  printf '#!/bin/sh\n# spec: build-equivalence compares this fixture text %s\nexit 0\n' "$2" > "$w/pk/extra-scripts/postinstall"
+  chmod 755 "$w/pk/extra-scripts/postinstall"
+  rm -f "$w/pk/script.pkg"
+  "$SD" component --nopayload --identifier t.script --version 1 --install-location / --mtime 1700000000 \
+    --scripts "$w/pk/extra-scripts" --out "$w/pk/script.pkg" > /dev/null
+  cat > "$w/pk/script-product.xml" <<'DISTRIBUTION'
+<installer-gui-script minSpecVersion="1">
+  <choices-outline><line choice="t.s"/><line choice="t.script"/></choices-outline>
+  <choice id="t.s"><pkg-ref id="t.s"/></choice>
+  <choice id="t.script"><pkg-ref id="t.script"/></choice>
+  <pkg-ref id="t.s" version="1">#sc.pkg</pkg-ref>
+  <pkg-ref id="t.script" version="1">#script.pkg</pkg-ref>
+</installer-gui-script>
+DISTRIBUTION
+  "$SD" product --distribution "$w/pk/script-product.xml" --package "$w/sc.pkg" --package "$w/pk/script.pkg" \
+    --mtime 1700000000 --out "$1" > /dev/null
+}
+mk_script_only_product "$w/d.pkg" one
+mk_script_only_product "$w/e.pkg" two
+run --repo "$w/none" "$w/d.pkg" "$w/e.pkg"
+want 'a difference in a script-only component' 1 "bytes${T}.pkg/t.script/scripts/postinstall${T}-"
 echo "PASS: build-equivalence"

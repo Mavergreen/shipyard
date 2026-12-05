@@ -120,10 +120,7 @@ scan_script() (
 
 scan_component() (
   component=$1
-  if command -v python3 >/dev/null 2>&1;then xml_python=python3
-  elif command -v python >/dev/null 2>&1;then xml_python=python
-  else echo 'kext-facts: cannot read PackageInfo scripts without Python' >&2;exit 1;fi
-  "$xml_python" "$SELF/policy/package-script-paths.py" "$component/PackageInfo" > "$scratch/script-paths" || exit 1
+  sh "$SELF/policy/package-script-paths.sh" "$component/PackageInfo" > "$scratch/script-paths" || exit 1
   [ -s "$scratch/script-paths" ] || exit 0
   directory=$component/Scripts
   [ -d "$directory" ] && [ ! -L "$directory" ] || {

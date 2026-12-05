@@ -24,6 +24,8 @@
 #          in order. A missing key fails.
 #          manifest: export the uniquely selected regular manifest's exact bytes to NEW_FILE;
 #          refuse an existing output, a linked manifest or missing/ambiguous selection.
+#          volume: reconstruct the installed payload namespace. A component with explicitly
+#          selected installer scripts and no declared payload contributes no installed files.
 #          With --manifest-origins, volume prints a complete stream of installed manifest paths,
 #          component identifiers, declared install locations and entry kinds after volume validation.
 #          facts: sorted lines of `SUBJECT FACT VALUE...`:
