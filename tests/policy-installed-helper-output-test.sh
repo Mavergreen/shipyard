@@ -251,14 +251,19 @@ rc=0
 PATH="$w/receipt-tools:$PATH" observe uninstall porthole > "$w/hook-out" 2> "$w/hook-error" || rc=$?
 [ "$rc" -eq 130 ] && [ -f "$p/mavergreen.plist" ]
 grep -F "$hook" "$w/hook-error" | grep -q 'cancelled (status 130)'
+# spec: scripts/policy/explain/uninstall-hook.md -- background shell jobs inherit ignored SIGINT, so reset it before exercising a terminal-style process-group interrupt.
 if command -v perl >/dev/null 2>&1;then
  printf '#!/bin/sh\nkill -INT 0\nsleep 5\n' > "$hook"
  rc=0
  PATH="$w/receipt-tools:$PATH" STEVEDORE="$sd" MAVERGREEN_PLISTBUDDY="$w/no-plistbuddy" \
-  perl -e 'setpgrp 0, 0; exec @ARGV' sh "$scripts/policy/rules/installed-helper.sh" \
+  perl -e 'setpgrp(0, 0) or die "isolating hook process group: $!\n"; $SIG{INT} = "DEFAULT"; exec @ARGV' sh "$scripts/policy/rules/installed-helper.sh" \
   mavergreen-uninstall --root "$volume" porthole > "$w/hook-out" 2> "$w/hook-error" || rc=$?
- [ "$rc" -gt 128 ] && [ -f "$p/mavergreen.plist" ]
- grep -F "$hook" "$w/hook-error" | grep -q 'cancelled'
+ if [ "$rc" -le 128 ] || [ ! -f "$p/mavergreen.plist" ] \
+  || ! grep -F "$hook" "$w/hook-error" | grep -q 'cancelled';then
+  echo "FAIL: process-group SIGINT returned $rc without cancelling uninstall"
+  cat "$w/hook-out" "$w/hook-error"
+  exit 1
+ fi
 fi
 printf '#!/bin/sh\nexit 0\n' > "$hook"
 PATH="$w/receipt-tools:$PATH" observe uninstall porthole
