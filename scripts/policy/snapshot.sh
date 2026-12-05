@@ -27,10 +27,15 @@ w="$(mktemp -d "${TMPDIR:-/tmp}/policy-snapshot.XXXXXX")"; pending=
 trap 'st=$?; rm -rf "$w"; [ -z "$pending" ] || rm -f "$pending"; if [ "$st" = 0 ] && [ "${finished:-}" != 1 ]; then exit 2; fi' EXIT
 ROOT="$(CDPATH='' cd "$ROOT" && pwd -P)"; cd "$ROOT"
 die() { printf 'policy-snapshot: %s\n' "$*" >&2; exit 2; }
+# spec: tests/policy-snapshot-test.sh -- keep canonical escaping while handling ordinary paths in the collection shell.
 encode() {
-  case "$1" in *%*|*"$tab"*|*"$cr"*|*"$nl"*) printf '%s' "$1" | sh "$SELF/format.sh" encode ;; *) printf '%s' "$1" ;; esac
+  encoded=$1
+  case "$1" in *%*|*"$tab"*|*"$cr"*|*"$nl"*) encoded="$(printf '%s' "$1" | sh "$SELF/format.sh" encode)" ;; esac
 }
-decode() { case "$1" in *%*) printf '%s' "$1" | sh "$SELF/format.sh" decode ;; *) printf '%s' "$1" ;; esac; }
+decode() {
+  decoded=$1
+  case "$1" in *%*) decoded="$(printf '%s' "$1" | sh "$SELF/format.sh" decode)" ;; esac
+}
 valid_path() {
   case "$1" in ''|/*|.|..|../*|*/../*|*/..|*/./*|./*|*//*) return 1 ;; esac
   case "$1" in *'\'*|*'"'*|*"$tab"*|*"$cr"*|*"$nl"*) return 1 ;; esac
@@ -46,7 +51,8 @@ elif [ -n "$IMPORT" ]; then
   : > "$w/input"
   while IFS="$tab" read -r tag ep kind mode hash target origin; do
     case "$tag" in schema|end|identity|index-diff) continue ;; subject) ;; *) die "unexpected export record: $tag" ;; esac
-    p="$(decode "$ep")" || die 'invalid path encoding'
+    decode "$ep" || die 'invalid path encoding'
+    p=$decoded
     valid_path "$p" || die "unsafe export path: $p"
     case "$origin" in tracked|candidate) ;; *) die "export lacks tracked/candidate provenance: $p" ;; esac
     printf '%s\t%s\n' "$p" "$origin" >> "$w/input"
@@ -86,7 +92,8 @@ while IFS="$tab" read -r p origin; do
     case "$physical/" in "$ROOT/"*) ;; *) die "parent escapes source root: $p" ;; esac
     previous_parent=$parent
   fi
-  ep="$(encode "$p")"
+  encode "$p" || die "cannot encode source path: $p"
+  ep=$encoded
   if [ -L "$p" ]; then
     readlink -n "./$p" > "$w/link" || die "cannot read link: $p"
     [ -s "$w/link" ] && [ "$(wc -l < "$w/link" | tr -d ' ')" = 0 ] || die "unsupported link target: $p"
@@ -97,7 +104,8 @@ while IFS="$tab" read -r p origin; do
     read -r hash rest < "$w/link-hash" || die "missing link digest: $p"
     case "$hash" in *[!a-f0-9]*) die "invalid link digest: $p" ;; esac
     [ "${#hash}" = 64 ] || die "invalid link digest length: $p"
-    et="$(encode "$target")"
+    encode "$target" || die "cannot encode link target: $p"
+    et=$encoded
     printf '%s\t%s\tsymlink\t777\t%s\t%s\t%s\n' "$p" "$ep" "$hash" "$et" "$origin" >> "$w/subjects"
   elif [ -f "$p" ] && [ -r "$p" ]; then
     printf './%s\000' "$p" >> "$w/files0"
@@ -153,7 +161,8 @@ cat "$w/actual" >> "$w/result"
 while IFS= read -r p; do
   [ -n "$p" ] || continue
   valid_path "$p" || die "unsupported index path: $p"
-  printf 'index-diff\t%s\tworktree differs from index\n' "$(encode "$p")" >> "$w/result"
+  encode "$p" || die "cannot encode index path: $p"
+  printf 'index-diff\t%s\tworktree differs from index\n' "$encoded" >> "$w/result"
 done < "$w/changed"
 source_mode=git; [ -z "$IMPORT" ] || source_mode=export
 [ "$TREE" = 0 ] || source_mode=tree
