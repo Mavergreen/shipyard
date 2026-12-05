@@ -35,6 +35,12 @@ if [ "$applies" = no ];then printf 'inapplicable\n';exit 0;fi
 
 sh "$SCRIPTS/versioning.sh" --root "$root" --product shipyard > "$w/scheme" || exit 2
 [ "$(cut -f1 "$w/scheme")" = counter ] || exit 2
+# spec: tests/lifecycle-preflight-test.sh -- the source gate must use the reviewed underlying shipping and counter readers.
+for helper in policy/rules/check-release-version.sh versioning.sh policy/rules/versioning.sh lib.sh lib/vercmp.sh deviations.sh;do
+ sh "$SELF/freeze-input.sh" "$root" "$snapshot" "scripts/$helper" "$w/helper" &&
+  cmp -s "$SCRIPTS/$helper" "$w/helper" || exit 2
+ rm "$w/helper"
+done
 source_git version-refs > "$w/before" || exit 2
 previous=$(offline sh "$SCRIPTS/release-version.sh" --root "$root" --product shipyard --no-derive --previous) || exit 2
 [ -n "$previous" ] || exit 2

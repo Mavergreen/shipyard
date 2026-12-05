@@ -286,7 +286,10 @@ policy_fixture "$r"
 git -C "$r" remote add origin https://github.com/Mavergreen/shipyard.git
 mkdir -p "$r/scripts" "$r/.github/workflows"
 cp "$here/MavericksShipyardConfig.cmake" "$r/"
-cp "$here/scripts/release-version.sh" "$here/scripts/check-release-version.sh" "$r/scripts/"
+for helper in release-version.sh check-release-version.sh versioning.sh lib.sh lib/vercmp.sh deviations.sh policy/rules/versioning.sh policy/rules/check-release-version.sh;do
+ mkdir -p "$r/scripts/$(dirname "$helper")"
+ cp "$here/scripts/$helper" "$r/scripts/$helper"
+done
 printf '# Ingredients\n\n## Versioning\n\n- counter\n' > "$r/INGREDIENTS.md"
 printf '1.0\n' > "$r/UPSTREAM_VERSION"
 cat > "$r/.github/workflows/release.yml" <<'YAML'
@@ -343,6 +346,12 @@ printf 'Runtime input.\n' > "$r/shipping-input"
 counter_commit shipping-change
 counter_plan changed-counter 0
 grep -qF 'counter shipping decision is yes' "$w/changed-counter.report" || { echo 'FAIL: shipping counter prediction missing';exit 1; }
+cp "$r/scripts/policy/rules/check-release-version.sh" "$w/source-shipping-helper"
+printf '#!/bin/sh\nprintf "yes\\n"\n' > "$r/scripts/policy/rules/check-release-version.sh"
+counter_commit changed-shipping-helper
+counter_plan unsupported-counter-helper 2
+awk -F '\t' '$1=="result" && $2=="publish-predicted" && $3=="blocked" {n++} END{exit n!=1}' "$w/unsupported-counter-helper.report"
+cp "$w/source-shipping-helper" "$r/scripts/policy/rules/check-release-version.sh"
 sed 's/--publishing "$p"/--publishing yes/' "$r/.github/workflows/release.yml" > "$w/edited-auto-cut"
 cp "$w/edited-auto-cut" "$r/.github/workflows/release.yml"
 counter_commit edited-workflow

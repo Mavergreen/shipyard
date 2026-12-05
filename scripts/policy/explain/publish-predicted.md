@@ -11,8 +11,8 @@ feedback-only. Dispatches through other workflows and provider outcomes
 require their own evidence.
 
 For Shipyard's own counter release, push preflight binds the main revision,
-the tracked shipping recipe and direct publisher, and a locally observed
-predecessor. Its guarded Git comparison distinguishes shipping changes
+the tracked shipping recipe and helper closure, the direct publisher, and a
+locally observed predecessor. Its guarded Git comparison distinguishes shipping changes
 from documentation-only updates. The result covers the direct route and
 the observed local tags.
 
