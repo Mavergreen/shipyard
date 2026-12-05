@@ -1,10 +1,16 @@
 # backfill-api-behavior
 
-State: planned; no executable enforcement is claimed.
+State: implemented for the four measured Recaulk APIs on native Mavericks.
 
 Contract: A family backfill matches documented real API behavior and forwards to a system implementation where available, excluding header-inline and data symbols from generic forwarding.
 
-Intended home: `scripts/test-evidence.sh`.
+Home: `scripts/policy/recaulk-backfill-behavior.sh`.
+
+Run `sh scripts/policy/recaulk-backfill-behavior.sh PACKAGE EXPECTED_SHA256
+NEW_REPORT` on the native test host. Supply a selected package and its trusted
+SHA-256 from the release context. The explicit invocation runs a fixed probe
+linked against the selected package's libraries in scratch. Its report binds
+the package and library digests to the native static and dylib results.
 
 The native `tests/recaulk-backfill-runtime-test.sh` fixture extracts the pinned
 Recaulk package into a temporary volume and runs linked programs on Mavericks.

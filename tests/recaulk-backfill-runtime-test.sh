@@ -13,35 +13,20 @@ w="$(mktemp -d "${TMPDIR:-/tmp}/recaulk-backfill-runtime.XXXXXX")"; trap 'rm -rf
 w="$(cd -P "$w" && pwd)"
 pin="$(sed -n 's/^RECAULK_VERSION=//p' "$scripts/recaulk.pin")"
 [ -n "$pin" ] || exit 1
-CL="$(sh "$scripts/fetch_clang22.sh" "$here/../components/clang22")"
-SDK="$(sh "$scripts/fetch_sdk.sh")"
 sh "$scripts/fetch_product_pkg.sh" recaulk "$pin" "$w/product"
-lib="$w/product/lib"
-cd "$w"
-for linkage in static dylib;do
-  case "$linkage" in
-    static) input="$lib/librecaulk.a" ;;
-    dylib) input="$lib/libRecaulkSystem.dylib" ;;
-  esac
-  "$CL/bin/clang" --no-default-config -fuse-ld=lld --ld-path="$CL/bin/ld64.lld" \
-    -target x86_64-apple-macos10.9 -isysroot "$SDK" -isystem "$w/product/include/recaulk" \
-    -std=c11 -Wall -Werror "$here/fixtures/runtime/recaulk-api-contract.c" "$input" -o "$w/$linkage"
-  if ! env -i PATH=/usr/bin:/bin DYLD_PRINT_LIBRARIES=1 DYLD_LIBRARY_PATH="$lib" "$w/$linkage" 2>"$w/loads";then
-    cat "$w/loads" >&2
-    echo "recaulk-backfill-runtime: $linkage behavior failed" >&2
-    exit 1
-  fi
-  case "$linkage" in
-    static)
-      if grep -Fq libRecaulkSystem.dylib "$w/loads";then
-        echo 'recaulk-backfill-runtime: static program loaded shared Recaulk' >&2
-        exit 1
-      fi ;;
-    dylib)
-      if ! grep -Fxq "dyld: loaded: $input" "$w/loads";then
-        echo 'recaulk-backfill-runtime: shared program did not use the packaged dylib' >&2
-        exit 1
-      fi ;;
-  esac
-done
+repo=$(sh "$scripts/product-name.sh" repo recaulk)
+read -r product_identifier product_version package_sha < "$w/product.stamp"
+[ "$product_identifier" = dev.mavergreen.recaulk ] && [ "$product_version" = "$pin" ] || exit 1
+package="${MAVERGREEN_PKG_CACHE:-$HOME/Library/Caches/mavergreen-pkgs}/$repo/$pin/recaulk-$pin.pkg"
+observer=$scripts/policy/recaulk-backfill-behavior.sh
+sh "$observer" "$package" "$package_sha" "$w/evidence.tsv"
+sh "$scripts/policy/format.sh" validate "$w/evidence.tsv"
+awk -F '\t' -v sha="$package_sha" '
+  $1=="identity" && $2=="package-sha256" && $3==sha {package++}
+  $1=="result" && $2=="backfill-api-behavior" && $3=="pass" {link[$4]++}
+  END{exit !(package==1 && link["static"]==1 && link["dylib"]==1)}
+' "$w/evidence.tsv"
+status=0
+sh "$observer" "$package" "$(printf '%064d' 0)" "$w/wrong.tsv" > "$w/wrong.log" 2>&1 || status=$?
+[ "$status" = 2 ] && [ ! -e "$w/wrong.tsv" ] && grep -Fq 'package SHA-256 differs' "$w/wrong.log"
 echo 'PASS: packaged Recaulk backfills on Mavericks'
