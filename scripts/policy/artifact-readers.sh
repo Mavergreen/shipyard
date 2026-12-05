@@ -28,7 +28,7 @@ trap 'rc=$?;rm -rf "$w";exit "$rc"' EXIT
 printf 'schema\tshipyard-artifact-readers/v2\nidentity\texecution-authority\tnone\n' > "$w/profile"
 : > "$w/environment"
 reader_count=0
-reader_roles="STEVEDORE NM LIPO OTOOL AR STRINGS PYTHON3 GZIP CPIO TAR"
+reader_roles="STEVEDORE NM LIPO OTOOL AR OBJDUMP STRINGS PYTHON3 GZIP CPIO TAR"
 if [ -n "$drydock" ];then
  [ -f "$drydock" ] && [ -x "$drydock" ] || exit 2
  reader_roles="$reader_roles DRYDOCK"
@@ -40,6 +40,7 @@ for reader_role in $reader_roles;do
   LIPO)reader_name=$(shipyard_mach_tool lipo);;
   OTOOL)reader_name=$(shipyard_mach_tool otool);;
   AR)reader_name=$(shipyard_mach_tool ar);;
+  OBJDUMP)reader_name=$(shipyard_mach_tool objdump);;
   STRINGS)reader_name=$(shipyard_mach_tool strings);;
   PYTHON3)reader_name=python3;;
   GZIP)reader_name=gzip;;CPIO)reader_name=cpio;;TAR)reader_name=tar;;

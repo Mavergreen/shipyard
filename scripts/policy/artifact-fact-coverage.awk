@@ -84,6 +84,11 @@ $1=="shipyard-updater-adaptive" {
  if(expected[$2]!="package" || NF!=4 || $3!~/^(pass|fail)$/ || ($3=="pass" && $4!="-") || adaptive_updater[$2]++)bad=1
  next
 }
+$1=="required-symbol-purpose" {
+ if(expected[$2]!="package" || NF!=4 || $3!~/^(pass|fail)$/ ||
+    ($3=="pass" && $4!="-") || required_symbol[$2]++)bad=1
+ next
+}
 $1=="updater-agent-mode" {
  if(expected[$2]!="package" || NF!=5 || $4!~/^(pass|fail)$/ || ($4=="pass" && $5!="-") ||
     updater_mode[$2 SUBSEP $3]++)bad=1
@@ -134,6 +139,7 @@ END {
  for(m in manifest) {
   split(m, member, SUBSEP)
   if(member[2]=="shipyard")expected_adaptive_updater[member[1]]=1
+  if(member[2]=="go127")expected_symbol[member[1]]=1
   if(member[2] in updater_agent) {
    key=member[1] SUBSEP updater_agent[member[2]]
    if(key in installed) expected_updater_mode[key]=1
@@ -141,6 +147,8 @@ END {
  }
  for(key in expected_adaptive_updater)if(adaptive_updater[key]!=1)bad=1
  for(key in adaptive_updater)if(!(key in expected_adaptive_updater))bad=1
+ for(key in expected_symbol)if(required_symbol[key]!=1)bad=1
+ for(key in required_symbol)if(!(key in expected_symbol))bad=1
  for(key in expected_updater_mode)if(updater_mode[key]!=1)bad=1
  for(key in updater_mode)if(!(key in expected_updater_mode))bad=1
  for(p in preset)if(preset_source[p]!=1)bad=1

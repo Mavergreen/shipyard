@@ -10,18 +10,22 @@ cat > "$w/custom-nm" <<'READER'
 printf executed > "${0}.ran"
 exit 0
 READER
-chmod +x "$w/custom-nm";cp "$w/custom-nm" "$w/stevedore"
+chmod +x "$w/custom-nm";cp "$w/custom-nm" "$w/stevedore";cp "$w/custom-nm" "$w/custom-objdump"
+objdump=$w/custom-objdump
 run() {
  name=$1;nm=$2;expected=$3;rc=0
  set -- --root "$w/product" --stevedore "$w/stevedore" --out "$w/$name"
  [ -z "${artifact_root-}" ] || set -- "$@" --artifact-root "$artifact_root"
  [ -z "${drydock-}" ] || set -- "$@" --drydock "$drydock"
- NM="$nm" sh "$here/scripts/policy/artifact-readers.sh" "$@" > "$w/out" 2> "$w/error" || rc=$?
+ NM="$nm" OBJDUMP="$objdump" sh "$here/scripts/policy/artifact-readers.sh" "$@" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: $name readers returned $rc expected $expected";cat "$w/error";exit 1; }
 }
 run original "$w/custom-nm" 0
 awk -F '\t' '$1=="reader" && $2=="NM" && $3=="present" && length($4)==64 {ok=1} END{exit !ok}' "$w/original/profile.tsv" || { echo 'FAIL: selected reader bytes were not captured';exit 1; }
 [ ! -e "$w/custom-nm.ran" ] && [ ! -e "$w/stevedore.ran" ] || { echo 'FAIL: metadata collection executed a reader';exit 1; }
+awk -F '\t' '$1=="reader" && $2=="OBJDUMP" && $3=="present" && length($4)==64 {n++} END{exit n!=1}' \
+ "$w/original/profile.tsv" && [ ! -e "$w/custom-objdump.ran" ] ||
+ { echo 'FAIL: selected disassembler bytes were not safely captured';exit 1; }
 printf '\n# changed reader bytes\n' >> "$w/custom-nm"
 run changed "$w/custom-nm" 0
 cmp -s "$w/original/profile.tsv" "$w/changed/profile.tsv" && { echo 'FAIL: changed reader retained old context';exit 1; }
@@ -45,7 +49,7 @@ ln -s "$w/custom-nm" "$w/artifacts/host-reader-alias"
 run artifact-invocation "$w/artifacts/host-reader-alias" 2
 drydock=$w/custom-nm
 run analyzer-metadata "$w/custom-nm" 0
-awk -F '\t' '$1=="reader" && $2=="DRYDOCK" && $3=="present" && length($4)==64 {present++} $1=="end" && $2==13 {complete=1} END{exit present!=1 || !complete}' "$w/analyzer-metadata/profile.tsv" || { echo 'FAIL: actual analyzer role metadata absent';exit 1; }
+awk -F '\t' '$1=="reader" && $2=="DRYDOCK" && $3=="present" && length($4)==64 {present++} $1=="end" && $2==14 {complete=1} END{exit present!=1 || !complete}' "$w/analyzer-metadata/profile.tsv" || { echo 'FAIL: actual analyzer role metadata absent';exit 1; }
 [ ! -e "$w/custom-nm.ran" ] || { echo 'FAIL: collecting analyzer metadata executed it';exit 1; }
 drydock=$w/artifacts/host-reader-alias
 run analyzer-owned-invocation "$w/custom-nm" 2

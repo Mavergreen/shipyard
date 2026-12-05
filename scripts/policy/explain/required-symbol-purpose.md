@@ -1,8 +1,11 @@
 # required-symbol-purpose
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the packaged native Go 1.27 toolchain.
 
-Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
+The shared artifact gate selects the registered native `go127` package. Its
+`go` and `gofmt` must call the Recaulk definition in their own packaged
+`lib/librecaulk.a`. This measured scope covers the native package's two
+entry points. Other callers or providers need their own source binding.
 
 The guard can check whether a named definition is present. Evidence about a
 symbol's purpose also needs a measured caller and its actual linked provider.
@@ -16,8 +19,9 @@ direct instruction, compares the linked definition with the selected
 archive member, and verifies the supported relocation targets. The Go probe
 and the installed `go` and `gofmt` passed with
 `_runtime.walltime_trampoline.abi0`, `_clock_gettime` and `fwd-42.o`.
-This operation measures supplied bytes. Release-wide selection
-of callers and providers still needs its own source binding.
+The same proof passed on both binaries in the published native Go
+`1.27.4-mavericks.33` package, SHA-256
+`5d975677d3bddaddec5f005c5c0d15bf88e7e7cf3674ec0ccd19716db1b64ce9`.
 
 The published OpenSSH release `10.6p2-mavericks.16` was built from
 `0665f2a26d0f88a4e687f6ce8157812f241f66a2`. Its `ssh` imports
