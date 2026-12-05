@@ -1,8 +1,11 @@
 # system-replace-target
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. A separate payload-free System Replace package invokes
+the installed helper on the selected volume. The helper requires the
+product to be installed there and reads that volume's macOS version before
+accepting a replacement.
 
-Existing or intended home: `scripts/package-system-replace.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 

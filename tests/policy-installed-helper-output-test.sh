@@ -342,6 +342,98 @@ if [ -x /usr/libexec/PlistBuddy ];then
  restore
 fi
 
+# platform: native PlistBuddy on a temporary volume handles the separate System Replace package.
+# spec: scripts/policy/explain/system-replace-validated.md -- even an otherwise valid first mapping cannot make a later escaping mapping mutate the tree.
+if [ -x /usr/libexec/PlistBuddy ];then
+ product prospero prospero '' 1.0-mavericks.1 --replaces /usr/bin/replace-a=bin/tool --replaces /usr/bin/replace-z=bin/escaped
+ product_path=$farm/prospero
+ prospero_manifest=$product_path/mavergreen.plist
+ printf 'unrelated file\n' > "$w/escaped-tool"
+ ln -s "$w/escaped-tool" "$product_path/bin/escaped"
+ printf 'original a\n' > "$volume/usr/bin/replace-a"
+ printf 'original z\n' > "$volume/usr/bin/replace-z"
+ system_replace() {
+  MAVERGREEN_PLISTBUDDY=/usr/libexec/PlistBuddy sh "$scripts/policy/rules/installed-helper.sh" \
+   mavergreen-system-replace --root "$volume" prospero
+ }
+ if system_replace > "$w/replace-out" 2> "$w/replace-error";then
+  echo 'FAIL: system-replace accepted a tree link whose destination is outside the product'
+  exit 1
+ fi
+ grep -q 'bin/escaped.*outside' "$w/replace-error"
+ [ "$(cat "$volume/usr/bin/replace-a")" = 'original a' ]
+ [ "$(cat "$volume/usr/bin/replace-z")" = 'original z' ]
+ [ ! -e "$farm/var/system-replace/prospero" ]
+ rm "$product_path/bin/escaped"
+ ln -s tool "$product_path/bin/escaped"
+ # platform: guarded macOS-only call -- this block checks the native PlistBuddy executable before editing the scratch manifest.
+ /usr/libexec/PlistBuddy -c 'Add :replaces:/usr/bin/replace-invalid integer 1' "$prospero_manifest"
+ if system_replace > "$w/replace-out" 2> "$w/replace-error";then
+  echo 'FAIL: system-replace accepted a non-string mapping'
+  exit 1
+ fi
+ grep -q 'cannot read.*replaces dictionary' "$w/replace-error"
+ [ "$(cat "$volume/usr/bin/replace-a")" = 'original a' ]
+ # platform: guarded macOS-only call -- this block checks the native PlistBuddy executable before editing the scratch manifest.
+ /usr/libexec/PlistBuddy -c 'Delete :replaces:/usr/bin/replace-invalid' "$prospero_manifest"
+ mv "$volume/usr/bin/replace-z" "$w/replace-original-z"
+ mkfifo "$volume/usr/bin/replace-z"
+ if system_replace > "$w/replace-out" 2> "$w/replace-error";then
+  echo 'FAIL: system-replace accepted a non-file system destination'
+  exit 1
+ fi
+ grep -q 'replace-z.*unsupported type' "$w/replace-error"
+ [ "$(cat "$volume/usr/bin/replace-a")" = 'original a' ]
+ [ -p "$volume/usr/bin/replace-z" ]
+ rm "$volume/usr/bin/replace-z"
+ mv "$w/replace-original-z" "$volume/usr/bin/replace-z"
+ # spec: scripts/policy/explain/system-replace-target.md -- execute the actual payload-free component's postinstall against its declared target.
+ mkdir -p "$w/product-only/usr/local/mavergreen/prospero/bin"
+ cp "$product_path/bin/tool" "$w/product-only/usr/local/mavergreen/prospero/bin/tool"
+ sh "$scripts/stage_product.sh" --stage "$w/product-only" --product prospero --name Prospero \
+  --version 1.0-mavericks.1 --replaces /usr/bin/replace-a=bin/tool --scripts-out "$w/product-install-scripts"
+ if grep -q 'system-replace' "$w/product-install-scripts/preinstall" "$w/product-install-scripts/postinstall";then
+  echo 'FAIL: normal product install scripts call system replacement'
+  exit 1
+ fi
+ SOURCE_DATE_EPOCH=1700000000 sh "$scripts/package-system-replace.sh" --product prospero \
+  --title 'Prospero System Replace' --version 1.0-mavericks.1 --base-version "$base_version" --out "$w/system-replace.pkg"
+ sh "$scripts/pkg_read.sh" expand "$w/system-replace.pkg" "$w/system-replace"
+ replacement_component=$w/system-replace/system-replace.pkg
+ [ ! -e "$replacement_component/Payload" ]
+ [ ! -e "$replacement_component/Bom" ]
+ post=$replacement_component/Scripts/postinstall
+ [ -x "$post" ]
+ invoke_replace() {
+  MAVERGREEN_PLISTBUDDY=/usr/libexec/PlistBuddy sh "$post" "$w/system-replace.pkg" "$volume/" "$volume/"
+ }
+ mv "$prospero_manifest" "$w/prospero-manifest"
+ if invoke_replace > "$w/replace-out" 2> "$w/replace-error";then
+  echo 'FAIL: installed System Replace component accepted a missing product'
+  exit 1
+ fi
+ grep -q 'prospero is not installed' "$w/replace-error"
+ mv "$w/prospero-manifest" "$prospero_manifest"
+ os=$volume/System/Library/CoreServices/SystemVersion.plist
+ cp "$os" "$w/system-version"
+ sed 's/10[.]9[.]5/15.1/' "$w/system-version" > "$os"
+ if invoke_replace > "$w/replace-out" 2> "$w/replace-error";then
+  echo 'FAIL: installed System Replace component accepted a modern target'
+  exit 1
+ fi
+ grep -q '10.9-only.*15.1' "$w/replace-error"
+ [ "$(cat "$volume/usr/bin/replace-a")" = 'original a' ]
+ [ "$(cat "$w/escaped-tool")" = 'unrelated file' ]
+ cp "$w/system-version" "$os"
+ invoke_replace
+ [ "$(readlink "$volume/usr/bin/replace-a")" = /usr/local/mavergreen/prospero/bin/tool ]
+ [ "$(readlink "$volume/usr/bin/replace-z")" = /usr/local/mavergreen/prospero/bin/escaped ]
+ [ "$(cat "$farm/var/system-replace/prospero/usr/bin/replace-a")" = 'original a' ]
+ [ "$(cat "$farm/var/system-replace/prospero/usr/bin/replace-z")" = 'original z' ]
+ MAVERGREEN_PLISTBUDDY=/usr/libexec/PlistBuddy sh "$scripts/policy/rules/installed-helper.sh" \
+  mavergreen-system-restore --root "$volume" prospero
+fi
+
 # spec: scripts/policy/explain/uninstall-complete.md -- a failed unlink and receipt operation must leave later cleanup steps running on the explicit scratch volume.
 product fd fixture-cleanup 1 1.0-mavericks.1 --generated etc/cleanup-output --generated etc/never-created
 product rg fixture-cleanup 2 1.0-mavericks.1

@@ -3,7 +3,7 @@
 # spec: tests/policy-installed-helper-output-test.sh -- inspect the helper that the base installed on the selected volume.
 set -eu
 usage() {
- echo 'usage: installed-helper.sh mavergreen-version|mavergreen-list|mavergreen-check|mavergreen-link|mavergreen-unlink|mavergreen-select|mavergreen-uninstall|mavergreen-system-restore|mavergreen-slim --root VOLUME [ARGS...]' >&2
+ echo 'usage: installed-helper.sh mavergreen-version|mavergreen-list|mavergreen-check|mavergreen-link|mavergreen-unlink|mavergreen-select|mavergreen-uninstall|mavergreen-system-replace|mavergreen-system-restore|mavergreen-slim --root VOLUME [ARGS...]' >&2
  exit 2
 }
 [ $# -ge 3 ] && [ "$2" = --root ] && [ -d "$3" ] || usage
@@ -12,7 +12,7 @@ volume=$(CDPATH='' cd "$3" && pwd -P) || exit 2
 shift 3
 case "$operation" in
  mavergreen-version|mavergreen-list|mavergreen-check) [ $# -eq 0 ] || usage;;
- mavergreen-link|mavergreen-unlink|mavergreen-uninstall|mavergreen-system-restore) [ $# -eq 1 ] || usage;;
+ mavergreen-link|mavergreen-unlink|mavergreen-uninstall|mavergreen-system-replace|mavergreen-system-restore) [ $# -eq 1 ] || usage;;
  mavergreen-select) [ $# -ge 1 ] && [ $# -le 2 ] || usage;;
  mavergreen-slim) [ $# -eq 2 ] && [ "$1" = apply ] || usage;;
  *)usage;;

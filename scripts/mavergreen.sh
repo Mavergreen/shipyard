@@ -253,14 +253,42 @@ do_check() {
   [ "$_n" -eq 0 ]
 }
 need_pb() { [ -z "$SD" ] || die "$1 reads the manifest's :replaces dict, which needs $PB; stevedore reads only scalars"; }
+# spec: scripts/policy/explain/system-replace-validated.md -- read all typed dictionary entries before validating filesystem destinations.
 replaces() {
-  "$PB" -c "Print :replaces" "$(manifest "$1")" 2>/dev/null \
-    | sed -n 's/^[[:space:]]*\(\/[^ =]*\) = \(.*\)$/\1	\2/p'
+  _replacements="$("$PB" -x -c "Print :replaces" "$(manifest "$1")" 2>&1)" || {
+    case "$_replacements" in
+      *'Does Not Exist') return 0 ;;
+      *) printf '%s\n' "$_replacements" >&2; return 1 ;;
+    esac
+  }
+  printf '%s\n' "$_replacements" | LC_ALL=C awk '
+    function text(v) {
+      gsub(/&lt;/, "<", v); gsub(/&gt;/, ">", v); gsub(/&quot;/, "\"", v)
+      gsub(/&apos;/, "\047", v); gsub(/&amp;/, "\\&", v)
+      return v
+    }
+    {sub(/^[ \t]*/, "")}
+    /^<\?xml |^<!DOCTYPE plist |^<plist |^<\/plist>$/ {next}
+    $0=="<dict>" && !state {state=1; next}
+    $0=="<dict/>" && !state {state=2; next}
+    $0=="</dict>" && state==1 && key=="" {state=2; next}
+    state==1 && key=="" && /^<key>[^<]+<\/key>$/ {
+      key=text(substr($0, 6, length($0)-11)); next
+    }
+    state==1 && key!="" && /^<string>[^<]*<\/string>$/ {
+      value=text(substr($0, 9, length($0)-17))
+      if(key~/[\001-\037\177]/ || value~/[\001-\037\177]/ || seen[key]++)bad=1
+      else printf "%s\t%s\n", key, value
+      key=""
+      next
+    }
+    {bad=1}
+    END {exit bad || state!=2}'
 }
 replace_shape_ok() {
-  case "$1" in /*) : ;; *) return 1 ;; esac
+  case "$1" in /|*//*) return 1 ;; /*/) return 1 ;; /*) : ;; *) return 1 ;; esac
   case "/$1/" in *"/./"*|*"/../"*) return 1 ;; esac
-  case "$2" in ''|/*) return 1 ;; esac
+  case "$2" in ''|/*|*/|*//*) return 1 ;; esac
   case "/$2/" in *"/./"*|*"/../"*) return 1 ;; esac
   return 0
 }
@@ -272,10 +300,6 @@ owns_replace_link() {
   fi
   return 1
 }
-is_real_dir() {
-  [ -d "$1" ] || return 1
-  [ ! -L "$1" ]
-}
 do_system_replace() {
   need_product "$1"
   need_pb system-replace
@@ -285,16 +309,39 @@ do_system_replace() {
     *) die "system-replace is 10.9-only; this volume is macOS ${_pv:-unknown}, where /usr/bin belongs to the sealed system volume" ;;
   esac
   _b="$MG/var/system-replace/$1"
-  _entries="$(replaces "$1")"
+  _entries="$(replaces "$1")" || die "cannot read $1's replaces dictionary"
+  [ -n "$_entries" ] || die "$1 has no valid replaces entries"
+  _volume="$(CDPATH='' cd -P "$ROOT" && pwd -P)" || return 1
+  _volume="${_volume%/}"
+  _product_root="$(phys_path "$MG/$1")" || die "cannot resolve $1's product tree"
+  case "$_product_root/" in "$_volume/"*) ;; *) die "$1's product tree is outside $ROOT" ;; esac
+  restore_parent_in_root "$_b" "$_volume" && [ ! -L "$_b" ] \
+    || die "$1's saved replacement state is outside $ROOT"
+  _backup_root="$(phys_path "$_b")" || die "cannot resolve $1's saved replacement state"
   while IFS="	" read -r _abs _rel; do
     [ -n "$_abs" ] || continue
     replace_shape_ok "$_abs" "$_rel" || die "$1 declares an unsafe replaces entry: '$_abs' -> '$_rel'"
-    [ -e "$MG/$1/$_rel" ] || die "$1 declares $_abs -> $_rel, but $_rel is not in its tree"
-    is_real_dir "$MG/$1/$_rel" \
-      && die "$1 declares $_abs -> $_rel, but $_rel is a directory; system-replace swaps files and symlinks only"
+    _source="$MG/$1/$_rel"
+    if [ -L "$_source" ];then
+      _resolved="$(dependent_link_target "$_source" "$_volume")" || _resolved=
+    else
+      _resolved="$(phys_path "$_source")" || _resolved=
+    fi
+    case "$_resolved/" in
+      "$_product_root/"*) ;;
+      *) die "$1 declares $_abs -> $_rel, but $_rel resolves outside its tree" ;;
+    esac
+    [ -e "$_resolved" ] || die "$1 declares $_abs -> $_rel, but $_rel is not in its tree"
+    [ -f "$_source" ] || [ -L "$_source" ] \
+      || die "$1 declares $_abs -> $_rel, but $_rel is a directory or other unsupported type; system-replace swaps files and symlinks only"
     _want="/usr/local/mavergreen/$1/$_rel"; _cur="$R$_abs"
-    is_real_dir "$_cur" \
-      && die "$1 declares $_abs -> $_rel, but $_abs is a directory; system-replace swaps files and symlinks only"
+    restore_parent_in_root "$_cur" "$_volume" \
+      || die "$1 declares $_abs -> $_rel, but $_abs resolves outside $ROOT"
+    restore_parent_in_root "$_b$_abs" "$_backup_root" \
+      || die "$1 declares $_abs -> $_rel, but its backup resolves outside $ROOT"
+    if [ -e "$_cur" ] && [ ! -f "$_cur" ] && [ ! -L "$_cur" ];then
+      die "$1 declares $_abs -> $_rel, but $_abs is a directory or other unsupported type; system-replace swaps files and symlinks only"
+    fi
     if [ -L "$_cur" ] && [ "$(readlink "$_cur")" = "$_want" ]; then continue; fi
     if [ -e "$_b$_abs" ] || [ -L "$_b$_abs" ]; then
       die "$_abs was already saved once and has since changed; run system-restore $1 first"
@@ -332,7 +379,7 @@ do_system_restore() {
     die "refusing to restore $1 with unsafe state record $_restored_log"
   fi
   _volume="$(CDPATH='' cd -P "$ROOT" && pwd -P)" || return 1
-  _entries="$(replaces "$1")"
+  _entries="$(replaces "$1")" || die "cannot read $1's replaces dictionary"
   _want_prefix="/usr/local/mavergreen/$1/"
   _rfail=0
   _saved="$(cd "$_b" && find . -mindepth 1 \( -type f -o -type l \) ! -path './.replaced' ! -path './.restored' | sed 's|^\./||')"
@@ -390,7 +437,13 @@ EOF
   rm -rf "$_b" || { echo "mavergreen: could not clear restored state at $_b" >&2; return 1; }
 }
 replace_drift() {
-  _msgs="$(replaces "$1" | while IFS="	" read -r _abs _rel; do
+  _entries="$(replaces "$1")" || {
+    echo "mavergreen: cannot read $1's replaces dictionary" >&2
+    echo 1
+    return 0
+  }
+  _msgs="$(printf '%s\n' "$_entries" | while IFS="	" read -r _abs _rel; do
+    [ -n "$_abs" ] || continue
     if [ -L "$R$_abs" ] && [ "$(readlink "$R$_abs")" = "/usr/local/mavergreen/$1/$_rel" ]; then :; else
       echo "mavergreen: $_abs is no longer $1's replacement"; fi
   done)"
