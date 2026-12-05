@@ -1,5 +1,6 @@
 # platform: host-agnostic
 bats_require_minimum_version 1.5.0
+load lib/sparkle_pkg
 
 # platform: a shell trace prints expanded arguments, and Actions masks only the full secret.
 # spec: scripts/sign_and_appcast.sh -- record the stub signer's inputs with a throwaway key.
@@ -21,7 +22,7 @@ if printenv SPARKLE_PRIVATE_KEY >/dev/null;then : > "$T/verifier-key-env";fi
 exit 0
 EOF
   chmod +x "$T/ed25519-verify"
-  printf 'dummy pkg bytes\n' > "$T/x.pkg"
+  mkpkg "$T/x.pkg"
   printf '## Notes\n\n- thing\n' > "$T/notes.md"
 }
 

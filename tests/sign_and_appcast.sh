@@ -1,8 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: scripts/sign_and_appcast.sh -- mavericks-ed25519 carries the real ed25519-sign; this
-#       stubs the signer so the test exercises this script's orchestration, not the crypto (no
-#       compiler or network fetch needed).
+# spec: scripts/sign_and_appcast.sh -- exercise appcast generation for a real package with a stub signer.
 set -eu
 # spec: scripts/run-repo-tests.sh --strict-host -- a host-agnostic test must RUN when called bare,
 #       as the shared runner does when it globs tests/*.sh, so the root defaults to this checkout;
@@ -26,7 +24,10 @@ chmod +x "$T/sign"
 printf '#!/bin/sh\nexit 0\n' > "$T/ed25519-verify"
 chmod +x "$T/ed25519-verify"
 
-printf 'dummy pkg bytes\n' > "$T/x.pkg"
+mkdir "$T/root"
+printf 'fixture package bytes\n' > "$T/root/data"
+SOURCE_DATE_EPOCH=1700000000 sh "$ROOT/scripts/build_component_pkg.sh" --root "$T/root" \
+  --identifier dev.mavergreen.openssh --version 1.2.3 --install-location / --out "$T/x.pkg" > /dev/null
 printf '## Notes\n\n- thing one\n- thing two\n' > "$T/notes.md"
 LEN=$(wc -c < "$T/x.pkg" | tr -d '[:space:]')
 

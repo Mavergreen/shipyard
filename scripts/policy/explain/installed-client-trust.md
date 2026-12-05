@@ -1,8 +1,14 @@
 # installed-client-trust
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the shared signing trust check before the appcast is
+written. The check reads the packaged updater and verifies the new signature
+against the key shipped in the live feed's single enclosure. A first release
+uses the new updater's key. An unreadable or ambiguous package or feed blocks
+the operation. The explicit public-key route is available for a readable
+package with no Sparkle updater.
 
-Existing or intended home: `scripts/sign_and_appcast.sh`. Tier: runtime.
+Home: `scripts/assert_update_trusted.sh`. Tier: operation.
+Fixtures: `tests/assert_update_trusted.bats` and `tests/updater_pubkey.bats`.
 
 ## Source context
 
@@ -24,4 +30,5 @@ Binding: Finding: installed-client-trust: verify new signature with key of updat
 >   appcast is emitted on a refusal. A first release (feed 404) is checked against the new pkg's own
 >   key; a feed that can't be *read* fails closed rather than pretend to be a first release.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+A bridge signed by the installed key can carry a different key for the
+following release.
