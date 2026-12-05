@@ -1,8 +1,11 @@
 # automerge-policy
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+State: implemented for the shared preset exporter, identified by its tracked
+`scripts/renovate.pin`. Its frozen `default.json` must enable automerge and
+require passing checks at the top level. The runner checks the canonical
+inherited preset and rejects nested overrides that would alter that default
+for individual update types or package rules. Real repository branch checks
+and consumer exceptions have their own contracts.
 
 ## Source context
 
