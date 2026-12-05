@@ -10,6 +10,7 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/artifact-before-sign.XXXXXX");fixture_step=initia
 trap 'rc=$?;if [ "$rc" != 0 ];then printf "artifact-before-sign: failed during %s\n" "$fixture_step" >&2;for fixture_log in "$w"/*-log;do [ ! -f "$fixture_log" ] || tail -12 "$fixture_log" >&2;done;fi;rm -rf "$w";exit "$rc"' EXIT
 fixture_step=source-fixture
 release_fixture "$w";r=$w/product
+printf '\nNo upstream release notes: this package fixture has no upstream release.\n' >> "$r/INGREDIENTS.md"
 printf 'package\tpackage\tsdl3-{version}.pkg\tx86_64\nstandalone\tstandalone\tsdl3-{version}-macos-x86_64.tar.gz\tx86_64\nfeed\tfeed\tsdl3.xml\t-\nnotes\tnotes\tRELEASE_NOTES.md\t-\n' > "$r/release-artifacts.tsv"
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="product" {$3="sdl3"} $1=="identity" && $2=="repository" {$3="Mavergreen/sdl3"} {print}' "$w/context" > "$w/sdl3-context"
 git -C "$r" add .
@@ -41,22 +42,36 @@ fixture_step=distribution
 SOURCE_DATE_EPOCH=1700000000 sh "$scripts/set_install_floor.sh" --base-version 1.0.0 --identifier dev.mavergreen.sdl3 --title SDL3 --component "$w/component.pkg" --out "$w/dist/sdl3-$v.pkg" --host-arch x86_64 >> "$w/package-log" 2>&1
 fixture_step=standalone
 SOURCE_DATE_EPOCH=1700000000 sh "$scripts/stage_standalone.sh" "$w/payload" sdl3 "$v" x86_64 "$w/dist/sdl3-$v-macos-x86_64.tar.gz" > "$w/archive-log" 2>&1
-printf '# SDL3 %s\n\n- Fixture package for native inspection.\n' "$v" > "$w/dist/RELEASE_NOTES.md"
+MAVERICKS_ROOT="$r" GITHUB_REPOSITORY=Mavergreen/sdl3 sh "$scripts/release-notes.sh" \
+ --tag "$v" --version "$v" --product SDL3 --min-os 10.9.5 --out "$w/dist/RELEASE_NOTES.md" \
+ --standalone "$w/dist/sdl3-$v-macos-x86_64.tar.gz" > "$w/notes-log" 2>&1
 length=$(wc -c < "$w/dist/sdl3-$v.pkg" | tr -d ' ')
+render_feed() {
+ sh "$scripts/gen_appcast.sh" SDL3 "$v" "https://github.com/Mavergreen/sdl3/releases/download/$v/sdl3-$v.pkg" 10.9.5 "$w/dist/RELEASE_NOTES.md" "sparkle:edSignature=\"x\" length=\"$length\"" > "$w/dist/sdl3.xml"
+}
 fixture_step=appcast
-sh "$scripts/gen_appcast.sh" SDL3 "$v" "https://github.com/Mavergreen/sdl3/releases/download/$v/sdl3-$v.pkg" 10.9.5 "$w/dist/RELEASE_NOTES.md" "sparkle:edSignature=\"x\" length=\"$length\"" > "$w/dist/sdl3.xml"
+render_feed
 run() {
  mode=$1;name=$2;expected=$3;shift 3;rc=0
  sh "$scripts/policy/artifact-observation.sh" "$mode" --root "$r" --plan "$w/plan" --dist "$w/dist" --evidence "$w/$name" "$@" > "$w/out" 2> "$w/error" || rc=$?
- [ "$rc" = "$expected" ] || { echo "FAIL: $mode $name exit $rc expected $expected";cat "$w/error";if [ -f "$w/$name/consumer.log" ];then cat "$w/$name/consumer.log";fi;exit 1; }
+ [ "$rc" = "$expected" ] || { echo "FAIL: $mode $name exit $rc expected $expected";cat "$w/error";for log in producer consumer;do [ ! -f "$w/$name/$log.log" ] || cat "$w/$name/$log.log";done;exit 1; }
 }
 # spec: scripts/check-artifact-conformance.sh -- calibrate the actual package, bundle, agent, standalone, feed and notes before testing unsigned scope.
+fixture_step=standalone-notes-agreement
+cp "$w/dist/RELEASE_NOTES.md" "$w/canonical-notes"
+sed 's|/bin/tool|/bin/invented|g' "$w/canonical-notes" > "$w/dist/RELEASE_NOTES.md"
+cmp -s "$w/canonical-notes" "$w/dist/RELEASE_NOTES.md" && { echo 'FAIL: did not alter the archive command';exit 1; }
+render_feed
+run produce invented-archive-command 1
+awk -F '\t' '$1=="result" && $2=="standalone-notes" && $3=="fail" {f++} END{exit f!=1}' "$w/invented-archive-command/observation.tsv"
+cp "$w/canonical-notes" "$w/dist/RELEASE_NOTES.md"
+render_feed
 fixture_step=full-positive-control
 run produce complete 0
 awk -F '\t' '
- $1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|feed)$/ && $3=="pass" {passed[$2]++}
- END{exit !(passed["identifier"]==1 && passed["bundle-id"]==1 && passed["launchd-label"]==1 && passed["base"]==1 && passed["repository"]==1 && passed["feed"]==1)}
-' "$w/complete/observation.tsv" || { echo 'FAIL: actual package identity, updater bundle, agent, and feed were not all measured';exit 1; }
+ $1=="result" && $2~/^(identifier|bundle-id|launchd-label|base|repository|feed|standalone-notes)$/ && $3=="pass" {passed[$2]++}
+ END{exit !(passed["identifier"]==1 && passed["bundle-id"]==1 && passed["launchd-label"]==1 && passed["base"]==1 && passed["repository"]==1 && passed["feed"]==1 && passed["standalone-notes"]==1)}
+' "$w/complete/observation.tsv" || { echo 'FAIL: actual package identity, updater bundle, agent, feed, and standalone notes were not all measured';exit 1; }
 mv "$w/dist/sdl3.xml" "$w/dist/RELEASE_NOTES.md" "$w/late/"
 fixture_step=unsigned-producer
 run produce unsigned 0 --phase before-sign

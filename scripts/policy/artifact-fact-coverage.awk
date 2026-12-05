@@ -24,6 +24,17 @@ $1=="standalone-checks" {
  if($3=="fail" || $4=="fail" || $5=="fail") standalone_failure[$2]=1
  next
 }
+function notes_hash(s) {return length(s)==64 && s~/^[a-f0-9]+$/}
+$1=="notes-standalone" {
+ if(expected[$2]!="notes" || NF!=3 || note_sections[$2]++ ||
+    ($3!="none" && $3!="duplicate" && !notes_hash($3)))bad=1
+ next
+}
+$1=="standalone-notes-view" {
+ if(expected[$2]!="standalone" || NF!=3 || archive_views[$2]++ ||
+    ($3!="unreadable" && !notes_hash($3)))bad=1
+ next
+}
 $1=="installs" {
  if(expected[$2]!="package" || NF!=3 || $3~/^\/|\/\/|\/$/ ||
     ("/" $3 "/")~/\/\.\.?\// || installed[$2 SUBSEP $3]++)bad=1
@@ -72,7 +83,8 @@ END {
  for(p in expected) {
   if(!assets[p])bad=1
   if(expected[p]!="data" && !typed[p])bad=1
-  if(expected[p]=="standalone" && (standalone_checks[p]!=1 ||
+  if(expected[p]=="notes" && note_sections[p]!=1)bad=1
+  if(expected[p]=="standalone" && (standalone_checks[p]!=1 || archive_views[p]!=1 ||
      (standalone_failure[p] && standalone[p]!="fail")))bad=1
   if(expected[p]~/^(package|standalone|feed|notes)$/ && typed[p]!=1)bad=1
  }

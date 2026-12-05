@@ -332,7 +332,7 @@ source-verified	operation	declared	-	typed	scoped	source-verified.md	planned	che
 stage-product-only	operation	authored-package-caller	rules/stage-product-caller.sh	typed	scoped	stage-product-only.md	implemented	check-package-staging	conventions-check	package-build-scope-and-tracked-scoped-declarations	tests/check-family-conventions-4-test.sh
 standalone-exception	artifact	declared	rules/artifact.sh	typed	scoped	standalone-exception.md	implemented	check	artifact	source-planned-dist,conformance-deviations,package-manifest	tests/policy-standalone-exception-test.sh
 standalone-install-name	artifact	declared	rules/artifact.sh	typed	scoped	standalone-install-name.md	implemented	check	artifact	source-planned-dist,native-standalone-dylib-reader,conformance-deviations	tests/policy-standalone-install-name-test.sh
-standalone-notes	artifact	declared	-	typed	scoped	standalone-notes.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
+standalone-notes	artifact	release-notes-and-standalone-inventory	rules/artifact.sh	typed	none	standalone-notes.md	implemented	check	artifact	source-planned-notes-and-archive-derived-section	tests/policy-artifact-before-sign-test.sh
 standalone-relocatable	artifact	declared	-	typed	scoped	standalone-relocatable.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 standalone-required	artifact	declared	-	typed	scoped	standalone-required.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 standalone-requires	artifact	declared	-	typed	scoped	standalone-requires.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending

@@ -47,3 +47,49 @@ shipyard_standalone_entry_pkg_path() {
     *) return 1 ;;
   esac
 }
+
+# spec: tests/release-notes-test.sh -- the generator and artifact reader use identical archive contents to render the section.
+shipyard_standalone_notes() (
+  archive=$1; version=$2; short=${3:-}
+  standalone_notes_error() { printf 'release-notes: %s\n' "$1" >&2; exit 1; }
+  sa_name="${archive##*/}"
+  sa_short="${sa_name%-"$version"-macos-*.tar.gz}"
+  case "$sa_name" in
+    "$sa_short-$version-macos-universal.tar.gz"|"$sa_short-$version-macos-x86_64.tar.gz"|"$sa_short-$version-macos-arm64.tar.gz") ;;
+    *) standalone_notes_error "--standalone $archive is not named SHORT-$version-macos-ARCH.tar.gz (ARCH universal, x86_64 or arm64), so it is not this release's standalone archive" ;;
+  esac
+  case "$sa_short" in
+    ''|-*|*[!a-z0-9-]*) standalone_notes_error "--standalone $archive does not begin with a short name" ;;
+  esac
+  if [ -n "$short" ] && [ "$sa_short" != "$short" ]; then standalone_notes_error "--standalone $archive is $sa_short's archive, not --short $short's"; fi
+  [ -f "$archive" ] && [ -r "$archive" ] || standalone_notes_error "--standalone $archive cannot be read"
+  sa_top="$sa_short-$version"
+  sa_list="$(tar -tzf "$archive" 2>/dev/null)" || standalone_notes_error "--standalone $archive cannot be listed as a gzipped tar"
+  sa_bin="$(printf '%s\n' "$sa_list" | LC_ALL=C awk -v p="$sa_top/bin/" '
+    { sub(/^\.\//, "") }
+    index($0, p) == 1 { r = substr($0, length(p) + 1); if (r != "" && r !~ /\//) print r }' | LC_ALL=C sort -u)"
+  sa_apps="$(printf '%s\n' "$sa_list" | LC_ALL=C awk -v p="$sa_top/" '
+    { sub(/^\.\//, "") }
+    index($0, p) == 1 { r = substr($0, length(p) + 1); sub(/\/.*/, "", r); if (r ~ /\.app$/) print r }' | LC_ALL=C sort -u)"
+  printf '%s\n' "$sa_list" | LC_ALL=C awk -v t="$sa_top" '{ sub(/^\.\//, ""); sub(/\/$/, "") } $0 == t || index($0, t "/") == 1 { f = 1 } END { exit !f }' \
+    || standalone_notes_error "--standalone $archive has no top directory $sa_top/"
+  section="$(printf '### Standalone archive\n- `%s` unpacks anywhere and runs from there, with no installer and no root.\n' "$sa_name")"
+  sa_run="$(printf '%s\n' "$sa_bin" | awk -v t="$sa_top" '
+    NF { c[++n] = "`" $0 "`" }
+    END {
+      if (n == 1) { printf "- Run `%s/bin/%s`.\n", t, substr(c[1], 2, length(c[1]) - 2); exit }
+      if (n == 0) exit
+      m = (n > 5) ? 5 : n; s = c[1]
+      for (i = 2; i <= m; i++) s = s ((i == m && n <= 5) ? " and " : ", ") c[i]
+      if (n > 5) s = s " and " (n - 5) " more"
+      printf "- Its commands are in `%s/bin/`: %s.\n", t, s
+    }')"
+  sa_open="$(printf '%s\n' "$sa_apps" | awk -v t="$sa_top" 'NF { printf "- Open `%s/%s`.\n", t, $0 }')"
+  [ -z "$sa_run" ] || section="$section
+$sa_run"
+  [ -z "$sa_open" ] || section="$section
+$sa_open"
+  section="$section
+- It has no updater: install the pkg, or download a newer archive, to update."
+  printf '%s\n' "$section"
+)
