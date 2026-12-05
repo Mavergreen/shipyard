@@ -1,8 +1,14 @@
 # shipyard-install
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the shared install action. Tier: operation.
 
-Existing or intended home: `scripts/install-products.sh`. Tier: operation.
+The action resolves the selected release from its own ref. On macOS it fetches
+the pinned CMake package and installs it before Shipyard. On Linux it stages the
+resolved version into the installation prefix. The same installed-prefix
+validator is available locally and used by both action paths before exporting
+the scripts and launchers. The fixture reads and exercises the actual platform
+steps with offline package and Installer substitutes. Adoption by downstream
+workflows is measured separately.
 
 ## Source context
 
