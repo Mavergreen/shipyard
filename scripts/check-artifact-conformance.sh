@@ -66,6 +66,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/deviation-reason.sh"
 . "$SELF/lib/standalone-tree.sh"
 . "$SELF/lib/artifact-measurement-rules.sh"
+. "$SELF/lib/release-enclosure.sh"
 . "$SELF/lib/vercmp.sh"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/conformance.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT  # template: 10.9 BSD mktemp requires one
@@ -769,13 +770,7 @@ while read -r kind file url; do
   [ "$kind" = enclosure-url ] || continue
   # spec: tests/policy-artifact-appcast-xml-test.sh -- with repository evidence the enclosure names that repository's release asset.
   if [ -n "$repository" ];then
-    if ! printf '%s\n' "$url" | LC_ALL=C awk -F / -v repo="$repository" -v version="$expected" '
-      NF==9 && tolower($1)=="https:" && $2=="" && tolower($3)=="github.com" &&
-        tolower($4 "/" $5)==tolower(repo) && $6=="releases" && $7=="download" &&
-        ($8==version || $8=="v" version) && $9!~/[?#\\]/ && $9!="" &&
-        tolower($9)!~/%(2f|5c)/ && tolower($9)!~/^(\.|%2e)(\.|%2e)?$/ {matches++}
-      END {exit !(NR==1 && matches==1)}
-    ';then
+    if ! printf '%s\n' "$url" | shipyard_release_enclosure_url "$repository" "$expected";then
       fail enclosure-url "$file points outside this repository's release ($repository, $expected): $url" "$file"
     fi
     continue

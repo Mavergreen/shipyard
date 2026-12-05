@@ -16,14 +16,19 @@ FLOOR = NAMESPACE + "minimumSystemVersion"
 ITEM_FIELDS = (VERSION, FLOOR, "description")
 
 
-def read_appcast(feed, permit_missing_enclosure):
+def read_appcast(feed, permit_missing_enclosure, permit_other_document=False):
     path = []
+    root = []
     enclosures = []
     channels = []
     items = []
 
     def start(name, attributes):
         path.append(name)
+        if len(path) == 1:
+            root.append(name)
+        if permit_other_document and root[0] != "rss":
+            return
         if path == ["rss", "channel"]:
             channels.append(name)
         if path == ITEM:
@@ -55,6 +60,8 @@ def read_appcast(feed, permit_missing_enclosure):
     parser.CharacterDataHandler = character_data
     parser.StartDoctypeDeclHandler = doctype
     parser.ParseFile(feed)
+    if permit_other_document and root != ["rss"]:
+        return None, None
     if len(channels) == 1 and not enclosures and permit_missing_enclosure and len(items) <= 1:
         return {"url": "-"}, items[0] if items else {}
     if len(channels) != 1 or len(enclosures) != 1:
@@ -87,13 +94,16 @@ def artifact_fields(enclosure, item):
 if __name__ == "__main__":
     try:
         args = sys.argv[1:]
-        artifact = len(args) == 2 and args[0] == "--artifact"
+        mode = args[0] if len(args) == 2 else ""
+        artifact = mode in ("--artifact", "--other-xml-allowed")
         if artifact:
             args = args[1:]
         if len(args) != 1:
             sys.exit(2)
         with open(args[0], "rb") as feed:
-            enclosure, item = read_appcast(feed, artifact)
+            enclosure, item = read_appcast(feed, artifact, mode == "--other-xml-allowed")
+        if enclosure is None:
+            sys.exit(4)
         result = artifact_fields(enclosure, item) if artifact else enclosure["url"]
         os.write(1, result.encode("utf-8") + b"\n")
     except (IOError, ValueError, expat.ExpatError) as error:
