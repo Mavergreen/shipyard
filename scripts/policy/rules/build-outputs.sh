@@ -16,36 +16,14 @@ done
 root=$(CDPATH='' cd "$root" && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-build-outputs.XXXXXX");trap 'rm -rf "$w"' EXIT
 . "$SELF/freeze-source-set.sh"
+policy=$SELF; output_work=$w
+. "$policy/build-output-reader.sh"
 tab=$(printf '\t')
 : > "$w/results"
 : > "$w/paths"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
 result() {
  printf 'result\tbuild-output-ignored\t%s\t%s\t%s\t%s\n' "$1" "$(field "$2")" "$(field "$3")" "$(field "$4")" >> "$w/results"
-}
-shell_outputs() {
- awk -v check=cmake-build-output -f "$SELF/../host-tools.awk" "$2" > "$w/arguments" || return 2
- awk -v cwd="$1" '{print cwd "\t" $0}' "$w/arguments" >> "$w/paths"
-}
-workflow_outputs() {
- sh "$SELF/workflow/model.sh" read "$1" --out "$w/model" &&
- sh "$SELF/structured/bind-source.sh" "$w/model" "$1" yaml || return 2
- awk -v build_outputs=1 -f "$SELF/workflow/wrapper-invocations.awk" "$w/model" > "$w/steps" || return 2
- while IFS="$tab" read -r cwd command;do
-  printf '%s' "$command" | sh "$SELF/format.sh" decode > "$w/command" || return 2
-  shell_outputs "$cwd" "$w/command" || return 2
- done < "$w/steps"
-}
-preset_outputs() {
- sh "$SELF/structured/read.sh" read-json "$1" --out "$w/model" &&
- sh "$SELF/structured/bind-source.sh" "$w/model" "$1" json || return 2
- awk -F '\t' '
-  $2~/^[$]\/configurePresets\/[0-9]+\/binaryDir$/ {
-   if($1=="scalar" && $3=="string") print "root\t" $4
-   else bad=1
-  }
-  END{exit bad?2:0}
- ' "$w/model" >> "$w/paths"
 }
 ignore_git() {
  env -i PATH="$PATH" HOME="$w" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TEMPLATE_DIR="$w/template" \
@@ -71,14 +49,13 @@ inspect_sources() {
  ' "$w/authored" > "$w/subjects" || return 2
  policy_freeze_source_set "$root" "$w/subjects" "$w/staged" "$w/staged-inventory" || return 2
  while IFS="$tab" read -r source_kind encoded digest;do
-  rm -f "$w/model" || return 2
   path=$(policy_decode_path "$encoded") || return 2
   file=$w/staged/$path
   rc=0
   case "$source_kind" in
-   shell)shell_outputs root "$file" || rc=$?;;
-   workflow)workflow_outputs "$file" > "$w/reader-out" 2> "$w/reader-error" || rc=$?;;
-   presets)preset_outputs "$file" > "$w/reader-out" 2> "$w/reader-error" || rc=$?;;
+   shell)policy_shell_outputs root "$file" || rc=$?;;
+   workflow)policy_workflow_outputs "$file" > "$w/reader-out" 2> "$w/reader-error" || rc=$?;;
+   presets)policy_preset_outputs "$file" > "$w/reader-out" 2> "$w/reader-error" || rc=$?;;
   esac
   if [ "$rc" != 0 ];then result blocked "$path" 'CMake build destinations could not be inspected' 'restore a complete native source reader';fi
  done < "$w/subjects"
