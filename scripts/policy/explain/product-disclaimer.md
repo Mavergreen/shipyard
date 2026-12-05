@@ -1,15 +1,15 @@
 # product-disclaimer
 
-State: a portable check measures the supported README form. Migration into
-each product’s release workflow is still planned.
+State: implemented for the supported standalone statement in a third-party port README.
+
+The OpenSSH README uses this form. Each product applies the check in its
+source review.
 
 Run `sh scripts/policy/product-disclaimer.sh README.md` to check the README
 for a standalone statement of unofficial community build and non-affiliation.
 Wrapping and Markdown bold are accepted. Quotations, comments and code
 examples cannot provide the statement. Identifying the relevant upstream
 project and reviewing the wording remain editorial decisions.
-
-Existing or intended home: `scripts/render-manifest.sh`. Tier: decision.
 
 ## Source context
 

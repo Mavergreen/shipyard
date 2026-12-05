@@ -31,7 +31,7 @@ awk '
    paragraph_done()
    comment=(index($0,"-->")==0);next
   }
-  if(match(tolower(line),/^<(pre|script|style|textarea)([[:space:]>\/])/)) {
+  if(match(tolower(line),/^<(pre|script|style|textarea|div|section|article|template|blockquote)([[:space:]>\/])/)) {
    paragraph_done();raw=substr(tolower(line),2,RLENGTH-2)
    if(tolower(line)~("</" raw ">"))raw=""
    next
