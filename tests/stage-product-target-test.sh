@@ -29,6 +29,7 @@ chmod 0755 "$volume/usr/local/bin/mavergreen"
 cat > "$w/pre-hook" <<'HOOK'
 [ -f "$ROOT/usr/local/mavergreen/openssh/bin/ssh" ] || exit 91
 printf 'pre %s\n' "$ROOT" >> "$INSTALL_LOG"
+[ -z "${PRE_FAIL:-}" ]
 HOOK
 cat > "$w/post-hook" <<'HOOK'
 printf 'post %s\n' "$ROOT" >> "$INSTALL_LOG"
@@ -128,6 +129,36 @@ for version in 6.0 6.1-rc1 ''; do
 done
 [ ! -s "$INSTALL_LOG" ] || fail 'an insufficient installed version ran the helper or hook'
 write_version 6.1
+helper="$volume/usr/local/bin/mavergreen"
+mv "$helper" "$outside/mavergreen"
+ln -s "$outside/mavergreen" "$helper"
+for phase in "$preinstall" "$scripts/postinstall"; do
+  if PATH="$w/stubs:$PATH" sh "$phase" /fixture.pkg "$volume" "$volume/" > "$w/escape.out" 2>&1; then
+    fail "generated ${phase##*/} accepted a helper linked outside the target"
+  fi
+  grep -q 'helper must be a regular file on the target volume' "$w/escape.out" ||
+    fail "generated ${phase##*/} did not identify the escaping helper"
+done
+[ ! -s "$INSTALL_LOG" ] || fail 'an escaping helper or the product hook ran'
+rm "$helper"
+mv "$outside/mavergreen" "$helper"
+mv "$swift_manifest" "$outside/swift.plist"
+ln -s "$outside/swift.plist" "$swift_manifest"
+if sh "$preinstall" /fixture.pkg "$volume" "$volume/" > "$w/requirements.out" 2>&1; then
+  fail 'preinstall accepted a manifest linked outside the target'
+fi
+[ ! -s "$INSTALL_LOG" ] || fail 'an escaping requirement ran the helper or hook'
+rm "$swift_manifest"
+mv "$outside/swift.plist" "$swift_manifest"
+if PRE_FAIL=1 sh "$preinstall" /fixture.pkg "$volume" "$volume/" > "$w/pre-failure" 2>&1; then
+  fail 'preinstall ignored the product hook status'
+fi
+grep -q 'preinstall hook failed; the installed version is left in place' "$w/pre-failure" ||
+  fail 'preinstall did not report the failed hook'
+printf 'unlink %s/\npre %s\nlink %s/\n' "$volume" "$volume" "$volume" > "$w/expected"
+cmp "$w/expected" "$INSTALL_LOG" || fail 'failed preinstall must relink outgoing product'
+[ -f "$volume/$product_path/bin/ssh" ] || fail 'a failed preinstall hook removed the outgoing payload'
+: > "$INSTALL_LOG"
 sh "$preinstall" /fixture.pkg "$volume" "$volume/"
 printf 'unlink %s/\npre %s\n' "$volume" "$volume" > "$w/expected"
 cmp "$w/expected" "$INSTALL_LOG" || fail 'unlink and preinstall hook did not run in order'

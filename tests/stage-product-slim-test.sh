@@ -33,8 +33,9 @@ test_non_root_volume_never_slims() {
 }
 test_slim_failure_is_not_fatal() {
   stage
-  sed -e 's|^ROOT=.*|ROOT=""|' -e "s|^MG=.*|MG=\"$stub\"|" "$w/scr/postinstall" > "$w/po.boot"
+  sed -e 's|^ROOT=.*|ROOT=""|' -e "s|^_target_helper=.*|_target_helper=\"$stub\"|" "$w/scr/postinstall" > "$w/po.boot"
   grep -q '^ROOT=""$' "$w/po.boot" || fail "ROOT was forced empty"
+  grep -qxF "_target_helper=\"$stub\"" "$w/po.boot" || fail "boot fixture must use the stub helper"
   : > "$log"
   SLIM_FAILS=1 sh "$w/po.boot" x x / 2> "$w/err" || fail "a failing slim does not fail the postinstall"
   grep -q 'slim apply recaulk' "$log" || fail "slim ran on the boot volume"
