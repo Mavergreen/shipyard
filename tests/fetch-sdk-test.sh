@@ -38,7 +38,7 @@ want_json='{"CanonicalName":"macosx10.9","MaximumDeploymentTarget":"10.9","Versi
 
 mkdir -p "$w/c7/MacOSX10.9.sdk/usr/lib"
 printf '%s\n' "$want_json" > "$w/c7/MacOSX10.9.sdk/SDKSettings.json"
-out="$(MAVERICKS_SDK_CACHE="$w/c7" MAVERICKS_SDK_URL="file://$w/absent.tar" MAVERICKS_SDK_SHA256="$s109" sh "$S")" \
+out="$(MAVERICKS_SDK_CACHE="$w/c7" MAVERICKS_SDK_URL="file://$w/absent.tar" sh "$S")" \
   || { echo "FAIL: an already-unpacked 10.9 SDK must be used without a download"; exit 1; }
 [ "$out" = "$w/c7/MacOSX10.9.sdk" ] || { echo "FAIL: an already-unpacked SDK must print its dir, got: $out"; exit 1; }
 [ ! -e "$w/c7/MacOSX10.9.sdk/SDKSettings.json" ] || { echo "FAIL: the SDKSettings.json v1.0.544 wrote must be removed"; exit 1; }
@@ -46,9 +46,28 @@ out="$(MAVERICKS_SDK_CACHE="$w/c7" MAVERICKS_SDK_URL="file://$w/absent.tar" MAVE
 [ -z "$(leftovers "$w/c7")" ] || { echo "FAIL: healing the SDK left temp entries"; exit 1; }
 
 printf '{"Version":"10.9"}\n' > "$w/c7/MacOSX10.9.sdk/SDKSettings.json"
-MAVERICKS_SDK_CACHE="$w/c7" MAVERICKS_SDK_URL="file://$w/absent.tar" MAVERICKS_SDK_SHA256="$s109" sh "$S" >/dev/null \
+MAVERICKS_SDK_CACHE="$w/c7" MAVERICKS_SDK_URL="file://$w/absent.tar" sh "$S" >/dev/null \
   || { echo "FAIL: a foreign SDKSettings.json must not fail the fetch"; exit 1; }
 [ "$(cat "$w/c7/MacOSX10.9.sdk/SDKSettings.json")" = '{"Version":"10.9"}' ] || { echo "FAIL: a foreign SDKSettings.json must be left alone"; exit 1; }
+
+# spec: scripts/fetch_sdk.sh -- matching bytes from a verified archive are Apple SDK data, not the legacy locally generated file.
+mkdir "$w/vendor-sdk"
+cp -R "$w/src/MacOSX10.9.sdk" "$w/vendor-sdk/"
+printf '%s\n' "$want_json" > "$w/vendor-sdk/MacOSX10.9.sdk/SDKSettings.json"
+(cd "$w/vendor-sdk" && tar -czf "$w/vendor-sdk.tar" MacOSX10.9.sdk)
+vendor_sha="$(shasum -a 256 "$w/vendor-sdk.tar" | awk '{print $1}')"
+vendor_sdk() {
+  MAVERICKS_SDK_CACHE="$w/vendor-cache" MAVERICKS_SDK_URL="file://$w/vendor-sdk.tar" \
+   MAVERICKS_SDK_SHA256="$vendor_sha" sh "$S" --arch x86_64
+}
+vendor_root="$(vendor_sdk)"
+cmp -s "$w/vendor-sdk/MacOSX10.9.sdk/SDKSettings.json" "$vendor_root/SDKSettings.json" \
+ || { echo "FAIL: verified archive metadata was mistaken for locally generated settings"; exit 1; }
+[ "$(MAVERICKS_SDK_SETTINGS_JSON=1 vendor_sdk)" = "$vendor_root" ]
+cmp -s "$w/vendor-sdk/MacOSX10.9.sdk/SDKSettings.json" "$vendor_root/SDKSettings.json"
+rm "$w/vendor-cache/MacOSX10.9.sdk.tar.xz"
+[ "$(vendor_sdk)" = "$vendor_root" ]
+cmp -s "$w/vendor-sdk/MacOSX10.9.sdk/SDKSettings.json" "$vendor_root/SDKSettings.json"
 
 sib() { MAVERICKS_SDK_SETTINGS_JSON=1 MAVERICKS_SDK_CACHE="$w/c9" MAVERICKS_SDK_URL="file://$t109" MAVERICKS_SDK_SHA256="$s109" sh "$S" "$@"; }
 out="$(sib)" || { echo "FAIL: MAVERICKS_SDK_SETTINGS_JSON=1 must succeed"; exit 1; }

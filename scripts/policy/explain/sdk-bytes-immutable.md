@@ -1,8 +1,12 @@
 # sdk-bytes-immutable
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. Fetch extraction retains SDK file contents, including
+Mach-O stubs. Framework restoration replaces a copy only with an equivalent
+link. The fetcher preserves matching settings supplied by the verified
+archive and removes the exact legacy generated file only when it is known
+to be outside the archive's contents.
 
-Existing or intended home: `scripts/sdk-pins.sh`. Tier: artifact.
+Implementation: `scripts/fetch_sdk.sh`. Tier: SDK fetch operation.
 
 ## Source context
 

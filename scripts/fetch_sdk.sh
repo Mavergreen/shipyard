@@ -112,11 +112,32 @@ if [ ! -d "$SDK" ]; then
   shipyard_fetch_publish "$CACHE" "$x"
 fi
 [ -d "$SDK/usr/lib" ] || { echo "SDK missing usr/lib: $SDK" >&2; exit 1; }
-# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the pinned
-#       SDK stays as its archive shipped it; the SDKSettings.json v1.0.544 wrote into it goes, any other stays.
+# spec: tests/fetch-sdk-test.sh -- remove the exact legacy generated JSON only when the verified archive did not supply it.
+archive_has_sdk_settings() (
+  # spec: tests/fetch-sdk-test.sh -- the official Mavericks pin is known to have no JSON even if its archive was discarded.
+  if [ ! -f "$1" ];then
+    [ "$SHA" != "$3" ]
+    exit "$?"
+  fi
+  cached_hash="$(shasum -a 256 < "$1")" || exit 2
+  [ "${cached_hash%% *}" = "$SHA" ] || exit 2
+  members="$(tar -tf "$1")" || exit 2
+  printf '%s\n' "$members" | LC_ALL=C awk -v path="$2/SDKSettings.json" '
+    {sub(/^\.\//, "")}
+    $0==path {found=1}
+    END{exit !found}
+  '
+)
 json="$( [ -z "$ARCH" ] || shipyard_sdk_settings_json "$ARCH" || true)"
-if [ -n "$json" ] && [ -f "$SDK/SDKSettings.json" ] && printf '%s\n' "$json" | cmp -s - "$SDK/SDKSettings.json"; then
-  rm -f "$SDK/SDKSettings.json" || { echo "fetch_sdk: cannot remove the stale SDKSettings.json from $SDK" >&2; exit 1; }
+if [ -n "$json" ] && [ -f "$SDK/SDKSettings.json" ] && [ ! -L "$SDK/SDKSettings.json" ] \
+  && printf '%s\n' "$json" | cmp -s - "$SDK/SDKSettings.json";then
+  rc=0
+  archive_has_sdk_settings "$CACHE/$3" "$4" "$2" || rc=$?
+  case "$rc" in
+    0) json= ;;
+    1) rm -f "$SDK/SDKSettings.json" || { echo "fetch_sdk: cannot remove the stale SDKSettings.json from $SDK" >&2; exit 1; } ;;
+    *) echo "fetch_sdk: cannot verify the origin of SDKSettings.json in $SDK" >&2; exit 1 ;;
+  esac
 fi
 if [ "${MAVERICKS_SDK_SETTINGS_JSON:-}" = 1 ] && [ -n "$json" ]; then
   SIB="$CACHE/with-sdk-settings-json"

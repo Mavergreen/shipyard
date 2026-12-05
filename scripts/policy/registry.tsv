@@ -288,7 +288,7 @@ same-tree-reuse	workflow	declared	-	typed	scoped	same-tree-reuse.md	planned	chec
 scaffold-drift	checkout	tracked-scaffold-manifest	rules/scaffold.sh	path	none	scaffold-drift.md	implemented	check	checkout	shared-native-source-bound-scaffold	tests/policy-scaffold-drift-test.sh
 script-closure	operation	copied-shared-scripts	rules/script-closure.sh	path	none	script-closure.md	implemented	verify-copy	script-closure	literal-closure-plus-explicit-computed-dependencies	tests/script-closure.bats
 script-location	workflow	declared	-	typed	scoped	script-location.md	planned	check	workflow	legacy-home=.github/workflows/release.yml	pending
-sdk-bytes-immutable	artifact	declared	-	typed	scoped	sdk-bytes-immutable.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
+sdk-bytes-immutable	operation	verified-sdk-extraction	sdk-framework-links.sh	typed	none	sdk-bytes-immutable.md	implemented	fetch-sdk	sdk-fetch	checksum-verified-sdk-archive-and-metadata-provenance	tests/fetch-sdk-test.sh
 sdk-fetch-only	artifact	declared	-	typed	scoped	sdk-fetch-only.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
 sdk-framework-link-restoration	operation	staged-pinned-sdk	sdk-framework-links.sh	typed	none	sdk-framework-link-restoration.md	implemented	fetch-sdk	sdk-fetch	complete-framework-enumeration-and-mode-and-content-comparison	tests/fetch-sdk-test.sh
 sdk-overlay	operation	verified-sdk-settings-overlay	sdk-framework-links.sh	typed	none	sdk-overlay.md	implemented	fetch-sdk	sdk-fetch	verified-pinned-sdk-and-complete-opt-in-sibling	tests/fetch-sdk-test.sh
