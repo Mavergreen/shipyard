@@ -16,11 +16,13 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  typed[$2]++
  next
 }
-$1=="standalone-derivation" {
+$1=="standalone-derivation" || $1=="bundled-requires" {
  paired=$2
  if(!sub(/-macos-(universal|x86_64|arm64)[.]tar[.]gz$/, ".pkg", paired) || paired!=$4 ||
-    expected[$2]!="standalone" || expected[$4]!="package" || NF!=5 || standalone_derivation[$2]++ ||
+    expected[$2]!="standalone" || expected[$4]!="package" || NF!=5 || binding[$1 SUBSEP $2]++ ||
     $3!~/^(pass|fail)$/ || ($3=="pass" && $5!="-"))bad=1
+ if($1=="standalone-derivation")derivation[$2]=$3
+ else bundled[$2]=$3
  next
 }
 $1=="standalone-checks" {
@@ -122,6 +124,10 @@ $1=="macho" {
  }
 }
 END {
+ for(p in bundled)
+  if(!(p in derivation) || (bundled[p]=="fail" && derivation[p]!="fail"))bad=1
+ for(p in derivation)
+  if(derivation[p]=="pass" && bundled[p]!="pass")bad=1
  for(m in manifest) {
   split(m, member, SUBSEP)
   if(member[2]=="shipyard")expected_adaptive_updater[member[1]]=1

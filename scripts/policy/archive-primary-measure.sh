@@ -17,6 +17,7 @@ archive=$2
 package=$3
 volume=
 say() { printf 'archive-primary: %s\n' "$1" >&2;exit "$2"; }
+bundle_refuse() { printf 'bundled-requires fail\n';say "$1" 1; }
 [ -f "$archive" ] && [ ! -L "$archive" ] || say 'the archive must be a regular file' 2
 if [ "$#" = 4 ]; then
   volume=$4
@@ -54,12 +55,21 @@ reader=$(sh "$SELF/fetch_stevedore.sh") || say 'cannot prepare the package manif
 requires=$(mavergreen_archive_requirements "$reader" "$manifest" "$w/requires-error" "$product" "$version") ||
   say "$(cat "$w/requires-error")" 2
 set -- --repo "$repo"
+requirement_shorts=' '
 while IFS= read -r requirement;do
   [ -n "$requirement" ] || continue
+  requirement_shorts="$requirement_shorts$requirement "
   set -- "$@" --requires "$requirement"
 done <<REQUIRES
 $requires
 REQUIRES
+bundle_status=0
+bundle_error=$(shipyard_standalone_declared_bundles "$w/bundled" "$requirement_shorts" 2>&1) || bundle_status=$?
+case "$bundle_status" in
+  0);;
+  1) bundle_refuse "$bundle_error";;
+  *) say "$bundle_error" 2;;
+esac
 status=0
 sh "$SELF/stage_pkg_from_archive.sh" "$@" "$archive" "$w/bundled" "$w/derived" > "$w/derive.log" 2>&1 || status=$?
 case "$status" in
@@ -67,6 +77,25 @@ case "$status" in
   1) cat "$w/derive.log" >&2;say 'the shared derivation refused the paired archive' 1;;
   *) cat "$w/derive.log" >&2;say 'the shared derivation could not measure the paired archive' 2;;
 esac
+while read -r requirement path || [ -n "$requirement" ];do
+  [ -n "$requirement" ] || continue
+  removed=$product_tree/$path
+  shipyard_standalone_real_parents "$volume" "$removed" || bundle_refuse "$removed has a redirected installed parent"
+  if [ -e "$volume/$removed" ] || [ -L "$volume/$removed" ]; then
+    shipyard_standalone_required_sibling_link "$path" "$requirement" "$volume/$removed" ||
+      bundle_refuse "$removed still carries the bundled requirement $requirement"
+  fi
+  while [ "$removed" != "$product_tree" ];do
+    removed=${removed%/*}
+    [ "$removed" != "$product_tree" ] || break
+    [ ! -d "$w/derived/$removed" ] || break
+    [ -d "$volume/$removed" ] || continue
+    entries=$(find "$volume/$removed" -mindepth 1 -maxdepth 1 -print) ||
+      say "$removed cannot be enumerated" 2
+    [ -n "$entries" ] || bundle_refuse "$removed is an empty parent of bundled requirement $requirement"
+  done
+done < "$w/bundled"
+printf 'bundled-requires pass\n'
 # spec: tests/stage-pkg-from-archive-test.sh -- reproduce the component writer's normalization on the disposable expected tree before checking installed modes.
 sh "$SELF/policy/normalize-payload-modes.sh" "$w/derived" > "$w/normalize.log" 2>&1 ||
   say "cannot normalize the derived payload: $(tail -1 "$w/normalize.log")" 2
@@ -99,15 +128,6 @@ while IFS= read -r source;do
   fi
   count=$((count+1))
 done < "$w/paths"
-while read -r requirement path || [ -n "$requirement" ];do
-  [ -n "$requirement" ] || continue
-  removed=$product_tree/$path
-  shipyard_standalone_real_parents "$volume" "$removed" || say "$removed has a redirected installed parent" 1
-  if [ -e "$volume/$removed" ] || [ -L "$volume/$removed" ]; then
-    shipyard_standalone_required_sibling_link "$path" "$requirement" "$volume/$removed" ||
-      say "$removed still carries the bundled requirement $requirement" 1
-  fi
-done < "$w/bundled"
 [ "$(read_git rev-parse --verify 'HEAD^{commit}')" = "$head" ] && cmp -s "$repo/$list" "$w/bundled" ||
   say 'the source changed during measurement' 2
 printf 'archive-primary: %s preserved %s derived paths from %s\n' "${package##*/}" "$count" "${archive##*/}"

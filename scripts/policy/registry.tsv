@@ -33,7 +33,7 @@ build-outside-source	checkout	literal-local-build-outputs	rules/build-outputs.sh
 build-root-default	operation	launcher-and-universal-build	build-root-default.sh	typed	none	build-root-default.md	implemented	default-build-root	launch-build-tool	explicit-root-or-host-temp-directory	tests/shipyard-launcher-test.sh
 build-step-parity	workflow	declared-paired-builds-and-original-host-migrations	workflow/build-step-parity.sh	typed	scoped	build-step-parity.md	implemented	check	host-migration-review	shared-cmake-recipe-matrix-or-immutable-same-role-artifact-consumer	tests/policy-build-transition-test.sh
 bundle-id	artifact	declared	rules/artifact.sh	typed	scoped	bundle-id.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
-bundled-requires	artifact	declared	-	typed	scoped	bundled-requires.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
+bundled-requires	artifact	archive-first-packaged-requirements	rules/artifact.sh	typed	none	bundled-requires.md	implemented	check	artifact	paired-archive-committed-bundle-list-package-manifest-and-pruned-installed-paths	tests/stage-pkg-from-archive-test.sh
 bypass-mode	remote	declared	-	typed	scoped	bypass-mode.md	planned	check	remote	legacy-home=fleet:configure	pending
 bypass-scope	remote	declared	-	typed	scoped	bypass-scope.md	planned	check	remote	legacy-home=fleet:configure	pending
 ca-trust-contract	checkout	declared	-	typed	scoped	ca-trust-contract.md	planned	check	checkout	legacy-home=scripts/product-name.sh	pending

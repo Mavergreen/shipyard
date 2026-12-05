@@ -84,6 +84,8 @@ artifact_facts() { MAVERGREEN_PRODUCT_NAMES="$w/product-names" sh "$S/artifact-f
 artifact_facts || fail "collect validated archive-first evidence: $(cat "$w/err")"
 grep -Fxq 'standalone-derivation w-1.0-macos-x86_64.tar.gz pass w-1.0.pkg -' "$w/facts" ||
   fail 'artifact fact production must bind the verified package and archive'
+grep -Fxq 'bundled-requires w-1.0-macos-x86_64.tar.gz pass w-1.0.pkg -' "$w/facts" ||
+  fail 'artifact fact production must bind the verified bundled paths to their pair'
 printf 'artifact\tmain\tpackage\tw-1.0.pkg\tx86_64\t644\t-\nartifact\tarchive\tstandalone\tw-1.0-macos-x86_64.tar.gz\tx86_64\t644\t-\n' > "$w/inventory"
 coverage=$S/policy/artifact-fact-coverage.awk
 awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/facts" || fail 'the selected archive and package facts must match their inventory'
@@ -91,10 +93,16 @@ awk '$1=="standalone-derivation" {$4="unrelated.pkg"} {print}' "$w/facts" > "$w/
 if awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/unpaired";then
   fail 'an unbound archive derivation package must fail artifact coverage'
 fi
+awk '$1!="bundled-requires"' "$w/facts" > "$w/no-bundle"
+if awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/no-bundle";then
+  fail 'a successful archive comparison must provide its matching bundle result'
+fi
 cp "$w/changed.pkg" "$w/dist/w-1.0.pkg"
 artifact_facts || fail "collect mismatched archive-first evidence: $(cat "$w/err")"
 grep -Fq 'standalone-derivation w-1.0-macos-x86_64.tar.gz fail w-1.0.pkg ' "$w/facts" ||
   fail 'artifact fact production must expose changed bytes despite the declared bundled list'
+grep -Fxq 'bundled-requires w-1.0-macos-x86_64.tar.gz pass w-1.0.pkg -' "$w/facts" ||
+  fail 'changed program bytes must preserve the separate bundle result'
 status=0;sh "$S/check-artifact-conformance.sh" < "$w/facts" > "$w/out" 2> "$w/err" || status=$?
 [ "$status" = 1 ] && grep -Fq 'archive-primary: w-1.0.pkg from w-1.0-macos-x86_64.tar.gz' "$w/err" ||
   fail 'artifact conformance must reject the measured package derivation mismatch'
@@ -113,6 +121,32 @@ sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --versi
 status=0;measure "$w/bundled-copy.pkg" || status=$?
 [ "$status" = 1 ] && grep -Fq 'still carries the bundled requirement clang22' "$w/err" ||
   fail "the pkg must omit the dependency the archive bundles: $(cat "$w/err")"
+rm -rf "$R/usr/local/mavergreen/w/libexec/w"
+mkdir -p "$R/usr/local/mavergreen/w/libexec/w/bundled"
+sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --version 1.0 --install-location / \
+  --scripts "$w/scripts" --out "$w/empty-bundle-parent.pkg" > "$w/out" 2> "$w/err" || fail "build package with an empty bundle parent: $(cat "$w/err")"
+status=0;measure "$w/empty-bundle-parent.pkg" || status=$?
+[ "$status" = 1 ] && grep -Fq 'empty parent of bundled requirement clang22' "$w/err" ||
+  fail "the pkg must omit empty directories left by removing a bundle: $(cat "$w/err")"
+cp "$w/empty-bundle-parent.pkg" "$w/dist/w-1.0.pkg"
+artifact_facts || fail "collect retained empty directory evidence: $(cat "$w/err")"
+grep -Fq 'bundled-requires w-1.0-macos-x86_64.tar.gz fail w-1.0.pkg ' "$w/facts" ||
+  fail 'artifact fact production must expose the retained empty bundle directory'
+status=0;sh "$S/check-artifact-conformance.sh" --identity-observations "$w/bundle-results" \
+  < "$w/facts" > "$w/out" 2> "$w/err" || status=$?
+[ "$status" -eq 1 ] && awk -F '\t' '$1=="result" && $2=="bundled-requires" && $3=="fail" {seen=1} END {exit !seen}' "$w/bundle-results" ||
+  fail "conformance must report the bundled-requires result: $(cat "$w/err")"
+
+rm -rf "$R/usr/local/mavergreen/w/libexec/w"
+manifest=$R/usr/local/mavergreen/w/mavergreen.plist
+sed 's/clang22/zig/g' "$manifest" > "$w/manifest"
+cat "$w/manifest" > "$manifest"
+sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --version 1.0 --install-location / \
+  --scripts "$w/scripts" --out "$w/undeclared-bundle.pkg" > "$w/out" 2> "$w/err" || fail "build package with a missing require: $(cat "$w/err")"
+status=0;measure "$w/undeclared-bundle.pkg" || status=$?
+[ "$status" = 1 ] && grep -Fq "not among the product's requires" "$w/err" ||
+  fail "the package manifest must declare the dependency it replaces: $(cat "$w/err")"
+grep -Fxq 'bundled-requires fail' "$w/out" || fail 'a missing installed requirement belongs to the bundle result'
 
 T1="$w/root1/usr/local/mavergreen/n"; mkdir -p "$T1/bin" "$T1/libexec/n/clang22/bin"
 printf '#!/bin/sh\nexec /usr/local/mavergreen/clang22/bin/clang "$@"\n' > "$T1/bin/n"; chmod 755 "$T1/bin/n"
