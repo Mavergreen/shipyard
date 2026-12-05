@@ -120,7 +120,7 @@ grep -F "which $head_sha's tree does not have" "$w/error" >/dev/null
 rm "$r/release-notes/1.2-mavericks.3/changes/package"
 commit missing-notes
 head_sha=$(git -C "$r" rev-parse HEAD)
-run final-gate-refusal 2 - - - --event workflow_dispatch --ref refs/heads/topic --local-release true
-grep -F 'final version validation failed' "$w/error" >/dev/null
+run final-gate-refusal 1 - - - --event workflow_dispatch --ref refs/heads/topic --local-release true
+grep -F 'no release notes for 1.2-mavericks.3' "$w/error" >/dev/null
 [ ! -e "$w/bin/gh.attempted" ] || exit 1
 printf 'PASS: packaged-release-preflight\n'

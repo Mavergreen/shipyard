@@ -93,7 +93,7 @@ if [ "$publish" = yes ] && [ "$reconcile" = true ];then
  esac
 fi
 clean sh "$SELF/check-release-version.sh" --root "$root" --product "$product" --version "$version" \
- --sha "$sha" --publishing "$publish" --mode "$mode" >&2 || fail 'final version validation failed'
+ --sha "$sha" --publishing "$publish" --mode "$mode" >&2
 source_frame "$work/after-refs"
 cmp -s "$work/before-refs" "$work/after-refs" || fail 'release refs changed during the decision'
 printf 'version=%s\npublish=%s\nmode=%s\n' "$version" "$publish" "$mode"
