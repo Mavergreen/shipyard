@@ -50,6 +50,8 @@ function word_done(   base) {
     if (!fndef && base~/^(cmake|shipyard-cmake)$/) cmake_call=1
   } else if (check == "launcher-only") {
     if (!fndef && base~/^(cmake|ctest|cpack)$/) report(base)
+  } else if (check == "packager-shared") {
+    if (!fndef && base~/^(pkgbuild|productbuild)$/) report(base)
   } else if (check == "shared-helpers") {
     if (base in removed_alias) report(base)
   } else if (!fndef && (base in ban) && !guard) report(base)

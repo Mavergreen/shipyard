@@ -1,8 +1,10 @@
 # packager-shared
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+State: implemented for literal direct native packager calls in product shell,
+typed GitHub workflows and composite actions, and supported CMake command
+operands. Test-only source trees are excluded. Exact tracked deviations and
+reviewed grandfathered repository/path pairs remain effective. Packaging
+through dynamically selected executables requires the runtime package evidence.
 
 ## Source context
 

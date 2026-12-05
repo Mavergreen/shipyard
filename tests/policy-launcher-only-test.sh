@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: scripts/policy/rules/launcher-only.sh -- native command position and runner identity decide launcher adoption.
+# spec: scripts/policy/rules/product-commands.sh -- native command position and runner identity decide launcher adoption.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/policy_fixture.sh"
