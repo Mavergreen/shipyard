@@ -47,8 +47,23 @@ sh "$X" remove "$P" "$ID" || bad "remove failed"
 cmp -s "$P" "$REAL" || bad "remove did not restore Apple's file byte for byte"
 
 echo "== remove an absent entry"
+inode_before="$(ls -i "$P" | awk '{print $1}')"
 sh "$X" remove "$P" "$ID" || bad "removing an absent entry must succeed"
 cmp -s "$P" "$REAL" || bad "removing an absent entry changed the file"
+[ "$(ls -i "$P" | awk '{print $1}')" = "$inode_before" ] || bad "removing an absent entry replaced an unchanged file"
+
+# spec: scripts/policy/explain/kext-exception-remove.md -- edit the addressed pair without dropping the next entry.
+awk -v id="$ID" '
+  /<key>OSKextSigExceptionList<\/key>/ {armed=1}
+  {print}
+  armed && /<dict>/ {printf "\t\t<key>%s</key><string>1.0</string>\n", id; armed=0}
+' "$REAL" > "$P"
+sh "$X" remove "$P" "$ID" || bad "an XML pair on one line must be removable"
+cmp -s "$P" "$REAL" || bad "removing a one-line pair changed an unrelated entry"
+
+ln -s "$P" "$t/linked.plist"
+if sh "$X" remove "$t/linked.plist" "$ID" 2>/dev/null; then bad "a linked plist was accepted"; fi
+[ -L "$t/linked.plist" ] || bad "a linked plist was overwritten"
 
 echo "== round trips"
 for v in 1.0 2611.24.1 1.0.0d1; do

@@ -119,6 +119,58 @@ rm "$V/$XLREL"
 rm "$V/usr/local/mavergreen/recaulk/libexec/mavergreen/pre-uninstall.product"
 MAVERGREEN_ROOT="$V/" "$V/usr/local/mavergreen/recaulk/libexec/mavergreen/pre-uninstall" || fail "a volume with no exclude list is not a failure"
 
+echo "== packaged helper uninstall"
+scripts="$here/../scripts"
+SOURCE_DATE_EPOCH=1700000000 sh "$scripts/build-base-component.sh" --version 4.12.3 --out "$w/base.pkg" > "$w/base-build" 2>&1 ||
+  fail "cannot build base: $(cat "$w/base-build")"
+sh "$scripts/pkg_read.sh" expand "$w/base.pkg" "$w/base-expanded"
+sh "$scripts/pkg_read.sh" volume "$w/base.pkg" "$w/base-volume"
+sh "$w/base-expanded/Scripts/postinstall" "$w/base.pkg" "$w/base-volume/" "$w/base-volume/"
+FIXTURE_RECEIPT_VOLUME=$V; export FIXTURE_RECEIPT_VOLUME
+cat > "$stubs/pkgutil" <<'RECEIPTS'
+#!/bin/sh
+# platform: host-agnostic
+[ "$#" = 3 ] && [ "$1" = --volume ] && [ "$2" = "$FIXTURE_RECEIPT_VOLUME" ] && [ "$3" = --pkgs ]
+RECEIPTS
+chmod 755 "$stubs/pkgutil"
+uninstall_boot_kext() {
+  PATH="$stubs:$PATH" MAVERGREEN_PLISTBUDDY="$w/no-plistbuddy" \
+    sh "$scripts/policy/rules/installed-helper.sh" mavergreen-uninstall --root "$V" recaulk
+}
+prepare_packaged_uninstall() {
+  volume "$V" "$st"
+  sh "$w/post-other" /x.pkg "$V/" "$V/"
+  cp "$w/base-volume/usr/local/bin/mavergreen" "$V/usr/local/bin/mavergreen"
+}
+prepare_packaged_uninstall
+cp "$V/$XLREL" "$w/listed"
+product_hook="$V/usr/local/mavergreen/recaulk/libexec/mavergreen/pre-uninstall.product"
+printf '#!/bin/sh\nexit 3\n' > "$product_hook"
+rc=0; uninstall_boot_kext > "$w/uninstall.out" 2> "$w/uninstall.err" || rc=$?
+[ "$rc" = 3 ] && grep -q 'failed (status 3)' "$w/uninstall.err" ||
+  fail "the packaged helper preserves the product hook failure: status $rc: $(cat "$w/uninstall.err")"
+cmp -s "$V/$XLREL" "$w/listed" || fail "a failed packaged uninstall leaves both entries"
+[ -f "$product_hook" ] || fail "a failed packaged uninstall keeps the staged product"
+cat > "$product_hook" <<'PRODUCT_HOOK'
+#!/bin/sh
+# platform: host-agnostic
+cmp -s "$MAVERGREEN_ROOT/$FIXTURE_XLREL" "$FIXTURE_LISTED"
+PRODUCT_HOOK
+FIXTURE_XLREL=$XLREL; FIXTURE_LISTED=$w/listed; export FIXTURE_XLREL FIXTURE_LISTED
+uninstall_boot_kext > "$w/uninstall.out" 2> "$w/uninstall.err" ||
+  fail "the packaged helper runs the product hook before restoring Apple's list: $(cat "$w/uninstall.out" "$w/uninstall.err")"
+cmp -s "$V/$XLREL" "$REAL" || fail "packaged uninstall restores unrelated bytes exactly"
+[ ! -e "$V/usr/local/mavergreen/recaulk" ] || fail "packaged uninstall removes the product"
+prepare_packaged_uninstall
+mkdir "$w/outside-extensions"
+mv "$V/System/Library/Extensions/AppleKextExcludeList.kext" "$w/outside-extensions/"
+rmdir "$V/System/Library/Extensions"
+ln -s "$w/outside-extensions" "$V/System/Library/Extensions"
+uninstall_boot_kext > "$w/uninstall.out" 2> "$w/uninstall.err" ||
+  fail "packaged uninstall continues when Apple's list is outside the target: $(cat "$w/uninstall.out" "$w/uninstall.err")"
+cmp -s "$V/$XLREL" "$w/listed" || fail "packaged uninstall must leave the outside Apple plist unchanged"
+grep -q 'plist parent resolves outside' "$w/uninstall.err" || fail "a redirected Apple plist is diagnosed"
+
 echo "== a volume with no exclude list"
 volume "$V" "$st"; rm "$V/$XLREL"; : > "$log"
 redirect "$w/scr/postinstall" "$V"

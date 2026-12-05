@@ -1,8 +1,13 @@
 # kext-exception-remove
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through the packaged helper's uninstall operation.
+The generated pre-uninstall hook runs the product hook first and then
+removes the declared pairs from the selected volume's signature list.
+A missing pair is a no-op. Ambiguous or redirected plists are reported
+and preserved.
 
-Existing or intended home: `scripts/kext_sig_exception.sh`. Tier: runtime.
+Implementation: `scripts/kext_sig_exception.sh` via the generated
+pre-uninstall hook. Tier: installed helper operation.
 
 ## Source context
 
