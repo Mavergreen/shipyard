@@ -213,6 +213,15 @@ passes "check 39: modern-smoke gated on publish's own condition" "$work/sm-same"
 sm none '' "$DECIDE"
 fails "check 39: an ungated modern-smoke" "$work/sm-none" 'smoke-gate release.yml:modern-smoke'
 fails "check 39: the message names publish's condition" "$work/sm-none" "$DECIDE"
+# spec: scripts/check-family-conventions.sh check 39 -- missing PyYAML cannot bypass the smoke publication guard.
+no_yaml="$work/no-yaml"
+mkdir "$no_yaml"
+printf 'raise ImportError("No module named yaml")\n' > "$no_yaml/yaml.py"
+if out="$(cd "$work/sm-none" && PYTHONPATH="$no_yaml" GITHUB_REPOSITORY="$REPO" sh "$S2" 2>&1)";then
+  echo "FAIL: check 39 should reject ungated smoke without PyYAML";exit 1
+fi
+printf '%s\n' "$out" | grep -Fq 'smoke-gate release.yml:modern-smoke: modern-smoke can run where the publish job (publish) does not' ||
+  { echo "FAIL: check 39 should report ungated smoke without PyYAML: $out";exit 1; }
 sm wrapped "\${{ $DECIDE }}" "$DECIDE"
 passes "check 39: the \${{ }} spelling is the same condition" "$work/sm-wrapped"
 sm status "success() && ($DECIDE)" "always() && $DECIDE"
@@ -225,6 +234,10 @@ sm narrower "$DECIDE && github.ref == 'refs/heads/main'" "$DECIDE"
 passes "check 39: a narrower condition still runs only when publishing" "$work/sm-narrower"
 sm partial "$DECIDE" "$DECIDE && github.repository_owner == 'Mavergreen'"
 fails "check 39: every conjunct of publish's condition" "$work/sm-partial" 'smoke-gate release.yml:modern-smoke'
+# spec: scripts/check-family-conventions.sh check 39 -- operators and parentheses inside a quoted value stay inside the authored term.
+quoted="contains('a && (b)', 'a')"
+sm quoted "$DECIDE && ($quoted)" "$DECIDE && $quoted"
+passes "check 39: quoted operators belong to their own term" "$work/sm-quoted"
 sm nopubif "$DECIDE" ''
 fails "check 39: a publish job with no if: gives modern-smoke nothing to share" "$work/sm-nopubif" 'smoke-gate release.yml:modern-smoke: the publish job (publish) has no if:'
 sm reusable '' "$DECIDE" reusable
