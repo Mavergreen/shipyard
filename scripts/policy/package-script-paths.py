@@ -1,3 +1,4 @@
+# platform: host-agnostic
 # spec: tests/kext-facts-test.sh -- read the actual pre/postinstall paths chosen by PackageInfo.
 from __future__ import unicode_literals
 
