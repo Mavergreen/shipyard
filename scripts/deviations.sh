@@ -20,6 +20,11 @@ awk '
     print "deviations.sh: \"on-target\" must be followed immediately by a colon" > "/dev/stderr"
     bad = 1; next
   }
+  # spec: tests/compat-guard-exemptions-test.sh -- reject malformed SDK declarations rather than splitting them into a different scope.
+  /^- *sdk-pin([[:space:]]|:|$)/ && $0 !~ /^- *sdk-pin:/ {
+    print "deviations.sh: \"sdk-pin\" must be followed immediately by a colon" > "/dev/stderr"
+    bad = 1; next
+  }
   /^- *[a-z][a-z0-9_-]*(:[^ :]*)? *:/ {
     line = $0; sub(/^- */, "", line)
     i = index(line, ":"); check = substr(line, 1, i - 1); rest = substr(line, i + 1)
@@ -45,6 +50,11 @@ awk '
         }
         glob = glob ":" substr(rest, 1, RLENGTH - 1); rest = substr(rest, RLENGTH + 1)
       }
+    }
+    # spec: tests/compat-guard-exemptions-test.sh -- a scope is a single path glob, followed by a space and its reason.
+    if (check == "sdk-pin" && scoped && (glob ~ /[[:space:]]/ || rest !~ /^ /)) {
+      print "deviations.sh: \"sdk-pin\" needs one path glob before \": <reason>\"; the glob cannot contain spaces or colons" > "/dev/stderr"
+      bad = 1; next
     }
     # spec: tests/deviations-test.sh -- an unscoped or "*" unlinked: would switch the release-notes
     #       link rule off for the whole repo.
