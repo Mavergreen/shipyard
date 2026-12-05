@@ -28,7 +28,7 @@ tmpd="$(mktemp -d "${TMPDIR:-/tmp}/shell-portability.XXXXXX")"
 trap 'rm -rf "$tmpd"' EXIT
 inspection=;inspection_kind=
 case "${1-}" in
- --inspect-subshells|--inspect-assertions)
+ --inspect-subshells|--inspect-assertions|--inspect-hook-tail)
   [ $# = 2 ] && [ -f "$2" ] && [ -r "$2" ] || exit 2
   inspection=$2;inspection_kind=${1#--inspect-};;
 esac
@@ -76,6 +76,11 @@ function flush(   i, t) {
     return
   }
   if (ABORT) { print unit "\tparse\t" ln[ERRL] "\t" ERR; return }
+  if (inspection_kind=="hook-tail") {
+    if (t && kind[t]=="hook-tail") print unit "\t" ln[line[t]] "\thook-tail"
+    print unit "\tcomplete"
+    return
+  }
   if (t) tailof[t] = -1
   for (i = 1; i <= NN; i++) {
     if (inspection_kind=="assertions") {
@@ -375,13 +380,30 @@ function parse_list(k, owner, ignf,   so, si, t, tail, pend, st) {
   return tail
 }
 
-function parse_andor(   t) {
+# spec: tests/policy-install-hook-status-test.sh -- diagnose the final unhandled ROOT guard in the outer hook list.
+function parse_andor(   t, start, first_line, joined, guard_line, guard_text, inspect_tail) {
+  inspect_tail=(inspection_kind=="hook-tail" && CUR==0)
+  if (inspect_tail) {next_token();start=TS;first_line=TL;unget()}
   for (;;) {
     t = parse_pipeline()
     if (ABORT) return 0
     next_token()
-    if (TT == "OP" && (TV == "&&" || TV == "||")) { if (t) { ok[t] = 1; ig[t] = 1 }; skipnl(); continue }
-    unget(); return t
+    if (TT=="OP" && (TV=="&&" || TV=="||")) {
+      if (inspect_tail && !joined && TV=="&&") {
+        guard_text=substr(S,start,TS-start)
+        gsub(/\\\n/," ",guard_text)
+        if (guard_text~/^\[[[:space:]]+-z[[:space:]]+"\$(ROOT|[{]ROOT[}])"[[:space:]]+[]][[:space:]]*$/)
+          guard_line=first_line
+      }
+      joined=1
+      if (TV=="||") guard_line=0
+      if (t) {ok[t]=1;ig[t]=1}
+      skipnl()
+      continue
+    }
+    unget()
+    if (guard_line) return newnode("hook-tail",guard_line)
+    return t
   }
 }
 

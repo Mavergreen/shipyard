@@ -6,7 +6,10 @@
 function report(tool) { printf "%d\t%s\t%s\n", FNR, tool, $0 }
 function push(v) { st[++depth] = v }
 # spec: tests/policy-launcher-only-test.sh -- case labels are patterns; commands in their bodies and selector substitutions still count.
-function scans_cases() {return check=="launcher-only" || check=="history-version-use"}
+function scans_cases() {
+  return check=="launcher-only" || check=="history-version-use" ||
+         check=="installer-hook" || check=="native-python"
+}
 function case_at(phase) {
   return scans_cases() && cases>0 && case_depth[cases]==depth && case_phase[cases]==phase
 }
@@ -59,10 +62,20 @@ function finish_cmake() {
   if (cmake_output!="") print cmake_output
   cmake_output="";cmake_call=0;cmake_operand=0
 }
+# spec: tests/policy-install-hook-status-test.sh -- a hook's set options must preserve its final status contract.
+function installer_set_option(word) {
+  if (installer_option) {
+    if (word=="errexit")report("errexit")
+    installer_option=0
+  } else if (word=="-o")installer_option=1
+  else if (word~/^-[A-Za-z]*e[A-Za-z]*$/)report("errexit")
+  else if (word=="--" || word!~/^[-+][A-Za-z]+$/)installer_set=0
+}
 function word_done(   base,quoted) {
   if (!inword) return
   inword = 0;quoted=word_quoted;word_quoted=0
   if (case_word(quoted)) return
+  if (installer_set) {installer_set_option(w);return}
   if (cmake_call) {
     if (cmake_operand) {cmake_output=w;cmake_operand=0}
     else if (w~/^(-E|-P|--build|--install|--workflow|--open|--version|--help|--list-presets)(=|$)/) {
@@ -106,7 +119,10 @@ function word_done(   base,quoted) {
   if (flags && w ~ /^-/) { if (sudo && w ~ /^-[ugCph]$/) skiparg = 1; return }
   cmdpos = 0; flags = 0; sudo = 0
   base = w; sub(/.*\//, "", base)
-  if (check == "cmake-build-output") {
+  if (check == "installer-hook") {
+    if (!fndef && w=="exit")report("exit")
+    if (!fndef && w=="set")installer_set=1
+  } else if (check == "cmake-build-output") {
     if (!fndef && base~/^(cmake|shipyard-cmake)$/) cmake_call=1
   } else if (check == "native-python") {
     if (!fndef && base~/^python3([.][0-9]+)?$/) report(base)
@@ -120,7 +136,13 @@ function word_done(   base,quoted) {
     if (base in removed_alias) report(base)
   } else if (!fndef && (base in ban) && !guard) report(base)
 }
-function atcmd() { word_done(); finish_cmake(); finish_history(); cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0 }
+function atcmd() {
+  word_done()
+  finish_cmake()
+  finish_history()
+  cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0
+  installer_set = installer_option = 0
+}
 BEGIN {
   n = split("otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil PlistBuddy", b, " ")
   for (i = 1; i <= n; i++) ban[b[i]] = 1
@@ -156,8 +178,8 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       else if (inword) w = w c
       i++; continue
     }
-    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
-    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
     if (c == " " || c == "\t") { word_done(); i++; continue }
     if (c == "#" && !inword) break
     if (c == "$" && substr(s, i + 1, 1) == "(") {
