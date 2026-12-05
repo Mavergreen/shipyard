@@ -4,6 +4,12 @@
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P);p=$here/scripts/policy
 w=$(mktemp -d "${TMPDIR:-/tmp}/historical-package-version-test.XXXXXX");trap 'rm -rf "$w"' EXIT
+# spec: scripts/policy/registry.tsv -- publish the retained Swift runtime packaging scope.
+sh "$here/scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="historical-rebuild-pin" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry" || {
+ echo 'FAIL: historical-rebuild-pin is absent from implemented policy coverage'
+ exit 1
+}
 revision=6838fe0d934f3e010fe998a56e859fcdf7f24d11
 sums=188b5622768543063eb68da19391b83c30ef719f4ec79a81916cff358a38eef1
 asset=460820efbd9fecb89084423c33c8871f849093e36e4e206e623ca042336994a0
