@@ -1,6 +1,6 @@
 # notes-line-prefix
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared release notes operation.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 
