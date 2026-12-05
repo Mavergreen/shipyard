@@ -67,6 +67,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/standalone-tree.sh"
 . "$SELF/lib/artifact-measurement-rules.sh"
 . "$SELF/lib/release-enclosure.sh"
+. "$SELF/lib/appcast-notes.sh"
 . "$SELF/lib/vercmp.sh"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/conformance.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT  # template: 10.9 BSD mktemp requires one
@@ -869,36 +870,7 @@ if [ -z "$before_request" ]; then
     *) echo 'conformance: the release notes install-floor proof could not be measured' >&2; exit 2 ;;
   esac
 fi
-render="$(sed -n 's/^notes-render [^ ]* \(..*\)$/\1/p' "$facts" | head -1)"
-appcast_notes="$(grep '^appcast-notes ' "$facts" || true)"
-if [ -n "$render" ]; then
-  compared=0
-  while read -r _ file digest; do
-    [ -n "$file" ] || continue
-    compared=$((compared + 1))
-    if [ -z "$digest" ]; then
-      fail notes "$file carries no <description>; that is what a 10.9 user reads in the update dialog" "$file"
-    elif [ "$digest" != "$render" ]; then
-      fail notes "$file's <description> is not the release body; Sparkle users and the Release page would read different notes" "$file"
-    fi
-  done <<EOF
-$appcast_notes
-EOF
-  if [ "$compared" -gt 0 ]; then
-    echo "conformance: notes: compared $compared appcast description(s) against the rendered release body"
-  else
-    echo "conformance: notes: no appcast in this release (nothing to compare)"
-  fi
-elif [ -n "$appcast_notes" ]; then
-  while read -r _ file _digest; do
-    [ -n "$file" ] || continue
-    fail notes "$file carries a description, but no notes-render fact exists to compare it against -- the notes file may be staged under a name this check does not recognize" "$file"
-  done <<EOF
-$appcast_notes
-EOF
-else
-  echo "conformance: notes: no notes file staged (nothing to compare)"
-fi
+shipyard_appcast_notes_check "$facts" fail
 
 # spec: SKILL.md "Artifact conformance", "Record what a variant was built FROM" -- NEIGHBOURS:
 #       variants of one release must agree about their ingredients; the artifacts themselves cannot

@@ -50,9 +50,12 @@ verify() {
  IFS="$tab" read -r generator notes upload artifact publish relative body < "$w/binding" || return 2
  status=0
  sh "$SELF/notes-preservation.sh" appcast "$root" "$w/snapshot" "$w/caller.tsv" \
-  "$generator" "$upload" "$notes" 2> "$w/error" || status=$?
+  "$generator" "$upload" "$notes" > "$w/appcast" 2> "$w/error" || status=$?
  case "$status" in
-  0)printf 'the generated %s feeds the appcast and the selected shared release body\n' "$notes";;
+  0)
+   read -r appcast < "$w/appcast" || return 2
+   printf 'identity\tselected-notes-file\t%s\nidentity\tselected-appcast-file\t%s\n' "$relative" "$appcast" > "$w/selection" || return 2
+   printf 'the generated %s feeds the appcast and the selected shared release body\n' "$notes";;
   3)cat "$w/error";return 1;;
   *)cat "$w/error";return 2;;
  esac
@@ -70,8 +73,13 @@ case "$status" in
 esac
 reason=$(cat "$w/detail")
 [ -n "$reason" ] || reason='the native appcast notes verification could not complete'
-printf 'schema\tshipyard-policy/v1\nidentity\tsource-snapshot-sha256\t%s\nresult\tingredient-changes-reported\t%s\t%s\t%s\t%s\nend\t2\n' \
- "$snapshot_sha" "$verdict" "$(field "$entry")" "$(field "$reason")" "$(field "$remedy")" > "$w/report"
+{
+ printf 'schema\tshipyard-policy/v1\nidentity\tsource-snapshot-sha256\t%s\n' "$snapshot_sha"
+ if [ "$status" = 0 ];then cat "$w/selection";fi
+ printf 'result\tingredient-changes-reported\t%s\t%s\t%s\t%s\n' \
+  "$verdict" "$(field "$entry")" "$(field "$reason")" "$(field "$remedy")"
+} > "$w/report"
+printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$w/report")" >> "$w/report"
 sh "$SELF/../format.sh" validate "$w/report"
 pending=$(mktemp "$out.pending.XXXXXX");cp "$w/report" "$pending"
 [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
