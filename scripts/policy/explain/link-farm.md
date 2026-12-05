@@ -1,8 +1,14 @@
 # link-farm
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through the installed helper. It links the
+selected and versioned exports into the family farm. The installed
+base supplies the login-shell path files. Shipyard exports its named
+CMake launchers for non-login use and preserves its compatibility links
+inside the product tree. The install action publishes the same farm
+directory through `GITHUB_PATH`.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh` and the installed base.
+Tier: installed helper operation.
 
 ## Source context
 

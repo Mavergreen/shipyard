@@ -142,7 +142,7 @@ line-cap	operation	scaffold-line-renovate-cap	rules/scaffold-render.sh	typed	non
 line-discovery-by-consumer	workflow	declared	-	typed	scoped	line-discovery-by-consumer.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 line-group	operation	scaffold-line-staging-group	rules/scaffold-render.sh	typed	none	line-group.md	implemented	bind-line-stage	shipyard-scaffold	declared-group-and-single-root-derived-line	tests/shipyard-scaffold-test.sh
 line-repo	operation	scaffold-line-repository	rules/scaffold-render.sh	typed	none	line-repo.md	implemented	validate-line-repository	shipyard-scaffold	declared-repository-and-root-derived-line	tests/shipyard-scaffold-test.sh
-link-farm	runtime	declared	-	typed	scoped	link-farm.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
+link-farm	operation	installed-helper-export-discovery	rules/installed-helper.sh	typed	none	link-farm.md	implemented	mavergreen-link	installed-helper	selected-and-versioned-exports-login-path-and-nonlogin-launcher-discovery	tests/policy-installed-helper-output-test.sh
 link-ownership	operation	installed-farm-link-ownership	rules/installed-helper.sh	typed	none	link-ownership.md	implemented	mavergreen-link	installed-helper	target-volume-link-targets-and-group-membership	tests/policy-installed-helper-output-test.sh
 linux-build	workflow	declared	-	typed	scoped	linux-build.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 linux-compiler-defaults	operation	linux-host-darwin-cross-configure	linux-compiler.cmake	typed	none	linux-compiler-defaults.md	implemented	configure-linux-compiler	cmake-configure	selected-architecture-sdk-and-pinned-toolchain	tests/linux-toolchain-test.sh
