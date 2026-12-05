@@ -364,8 +364,14 @@ for f in "$dist"/*; do
           #           identifiers, in install order.
           nb="$(sed -n '/<pkg-ref[^>]*version=/p' "$x/x/Distribution" | grep -v 'id="dev\.mavergreen\.base"' || true)"
           ver="$(printf '%s\n' "$nb" | sed -n 's/.*<pkg-ref[^>]*version="\([^"]*\)".*/\1/p' | head -1)"
-          floor="$(sed -n 's/.*<os-version[^>]*min="\([^"]*\)".*/\1/p' "$x/x/Distribution" | head -1)"
-          floor="${floor:-missing}"
+          sh "$SELF/pkg_read.sh" facts "$x/x" > "$x/distribution-facts" || { rm -rf "$x"; abort "cannot read the Distribution minimum of $b"; }
+          floor="$(LC_ALL=C awk '
+            $1=="distribution" && $2=="os-version-min" {
+              count++; minimum=$3
+              if (NF!=3 || minimum!~/^[0-9]+[.][0-9]+([.][0-9]+)?$/) invalid=1
+            }
+            END { if (!count) print "missing"; else if (invalid || count!=1) print "invalid"; else print minimum }
+          ' "$x/distribution-facts")" || { rm -rf "$x"; abort "cannot classify the Distribution minimum of $b"; }
           ident="$(printf '%s\n' "$nb" | sed -n 's/.*<pkg-ref[^>]*id="\([^"]*\)".*/\1/p' | head -1)"
           comps="$(sed -n 's/.*<line choice="\([^"]*\)".*/\1/p' "$x/x/Distribution" | grep -v '^default$' || true)"
         else
