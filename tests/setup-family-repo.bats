@@ -8,12 +8,20 @@ setup() {
   mkdir -p "$WORK/bin" "$STUB"
   cat > "$WORK/bin/gh" <<'EOF'
 #!/bin/sh
+fixture_main() {
+  if [ ! -d "$STUB/tree/.git" ]; then
+    git -C "$STUB/tree" init -q && git -C "$STUB/tree" symbolic-ref HEAD refs/heads/main &&
+      git -C "$STUB/tree" add -A &&
+      git -C "$STUB/tree" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture || return 1
+  fi
+  git -C "$STUB/tree" rev-parse --verify HEAD
+}
 case "$1 $2" in
   "repo view") [ -e "$STUB/exists" ]; exit ;;
   "repo create") echo "create $*" >> "$STUB/log"; : > "$STUB/exists"; exit 0 ;;
   "repo clone")
     [ -e "$STUB/noclone" ] && exit 1
-    mkdir -p "$4" && git -C "$4" init -q && cp -R "$STUB/tree/." "$4/" && git -C "$4" add -A
+    fixture_main >/dev/null && git clone -q "$STUB/tree" "$4" || exit 1
     echo "clone $*" >> "$STUB/log"; exit 0 ;;
 esac
 case "$1 $2" in
@@ -40,15 +48,67 @@ if [ "$1 $2 $3" = "api --paginate repos/Mavergreen/newthing/branches?per_page=10
   if [ -e "$STUB/branches-denied" ];then echo 'HTTP 403: branch inventory forbidden' >&2;exit 1;fi
   if [ -e "$STUB/branches-partial" ];then printf 'page\t1\nbranch\tmain\t0123456789abcdef0123456789abcdef01234567\n';exit 1;fi
   if [ -f "$STUB/branch-pages" ];then cat "$STUB/branch-pages";exit 0;fi
-  if [ -e "$STUB/main" ];then printf 'page\t1\nbranch\tmain\t0123456789abcdef0123456789abcdef01234567\n'
-  else printf 'page\t0\n'
+  main=
+  old=
+  if [ -e "$STUB/main" ];then
+    main=0123456789abcdef0123456789abcdef01234567
+    if [ -d "$STUB/tree" ] && [ ! -e "$STUB/clone-drift" ];then main="$(fixture_main)" || exit 1;fi
+    if [ -e "$STUB/advance-after-settings" ] && [ -f "$STUB/repo-written" ]; then
+      main=1123456789abcdef0123456789abcdef01234567
+    fi
   fi
+  if [ -f "$STUB/default" ]; then old="$(cat "$STUB/default")";fi
+  if [ "$old" = main ] || { [ -e "$STUB/drop-old" ] && [ -f "$STUB/repo-written" ]; }; then old=;fi
+  count=0
+  [ -z "$main" ] || count=$((count+1))
+  [ -z "$old" ] || count=$((count+1))
+  printf 'page\t%s\n' "$count"
+  [ -z "$main" ] || printf 'branch\tmain\t%s\n' "$main"
+  [ -z "$old" ] || printf 'branch\t%s\t0123456789abcdef0123456789abcdef01234567\n' "$old"
   exit 0
 fi
-if [ "$1 $2" = "api repos/Mavergreen/newthing" ]; then cat "$STUB/default" 2>/dev/null || echo main; exit 0; fi
 if [ "$1" = api ] && [ "$2" = -X ]; then
-  printf '%s %s ' "$3" "$4" >> "$STUB/log"; cat >> "$STUB/log"; exit 0
+  case "$4" in
+    */branches/main/protection) state=protection ;;
+    */actions/permissions/workflow) state=permissions ;;
+    */topics) state=topics ;;
+    repos/Mavergreen/newthing) state=repo ;;
+    *) state=other ;;
+  esac
+  cat > "$STUB/$state-written"
+  printf '%s %s ' "$3" "$4" >> "$STUB/log"
+  cat "$STUB/$state-written" >> "$STUB/log"
+  exit 0
 fi
+if [ "$1 $2" = "api repos/Mavergreen/newthing" ]; then
+  if [ "$4" = .default_branch ]; then cat "$STUB/default" 2>/dev/null || echo main; exit 0;fi
+  if [ -e "$STUB/settings-drift" ]; then
+    jq -r ".allow_auto_merge=false | $4" "$STUB/repo-written"
+  elif [ -e "$STUB/default-drift" ]; then
+    jq -r ".default_branch=\"ci\" | $4" "$STUB/repo-written"
+  else
+    jq -r "(.default_branch //= \"main\") | $4" "$STUB/repo-written"
+  fi
+  exit
+fi
+case "$2" in
+  */actions/permissions/workflow)
+    if [ -e "$STUB/permissions-drift" ]; then
+      jq -r ".can_approve_pull_request_reviews=true | $4" "$STUB/permissions-written"
+    else
+      jq -r "$4" "$STUB/permissions-written"
+    fi
+    exit ;;
+  */branches/main/protection)
+    [ ! -e "$STUB/protection-unreadable" ] || exit 1
+    jq -r "(.enforce_admins, .allow_force_pushes, .allow_deletions) |= {enabled: .} | .required_status_checks.checks = [.required_status_checks.contexts[] | {context: ., app_id: 1}]" "$STUB/protection-written" > "$STUB/protection-read"
+    if [ -e "$STUB/protection-drift" ] || { [ -e "$STUB/protection-late-drift" ] && [ -f "$STUB/repo-written" ]; }; then
+      jq -r ".required_status_checks.checks += [{context: \"unexpected\", app_id: 9}] | $4" "$STUB/protection-read"
+    else
+      jq -r "$4" "$STUB/protection-read"
+    fi
+    exit ;;
+esac
 case "$2" in
   */branches/main) [ -e "$STUB/main" ]; exit ;;
   */topics) printf '%s\n' mavergreen mavericks macos osx retrocomputing cli thing; exit 0 ;;
@@ -151,7 +211,7 @@ YAML
   [ "$status" -eq 1 ]
   [[ "$output" == *"ci.yml"* ]] || false
   [[ "$output" == *"adopt the gate, or name the checks"* ]] || false
-  ! grep -q 'protection' "$STUB/log" || false
+  [ "$(cat "$STUB/log" | cut -d' ' -f1 | sort -u)" = clone ]
 }
 
 @test "settle with no checks dies when main cannot be cloned" {
@@ -179,7 +239,7 @@ YAML
   run sh "$HELPER" settle newthing build
   [ "$status" -eq 0 ]
   [ "$(grep -c '^pr edit' "$STUB/log")" -eq 35 ]
-  [ "$(grep -c -x 'paginated ci&bootstrap' "$STUB/pr-reads")" -eq 2 ]
+  [ "$(grep -c -x 'paginated ci&bootstrap' "$STUB/pr-reads")" -eq 3 ]
   [ ! -s "$STUB/prs" ]
 }
 
@@ -224,6 +284,59 @@ YAML
   [ "$status" -eq 0 ]
   ! grep -q 'protection' "$STUB/log" || false
   [[ "$output" == *"main is NOT protected"* ]] || false
+}
+
+@test "settle validates the live main revision before moving pull requests" {
+  : > "$STUB/main"; : > "$STUB/clone-drift"
+  mkdir -p "$STUB/tree"
+  printf 'ci\n' > "$STUB/default"; printf '9\n' > "$STUB/prs"
+  run sh "$HELPER" settle newthing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"main changed before required checks could be derived"* ]] || false
+  [ "$(cat "$STUB/log" | cut -d' ' -f1 | sort -u)" = clone ]
+  grep -qx 9 "$STUB/prs"
+}
+
+@test "settle requires readback of repository settings, default branch and Actions permissions" {
+  : > "$STUB/main"
+  for state in settings-drift default-drift permissions-drift; do
+    : > "$STUB/$state"
+    run sh "$HELPER" settle newthing "required (ci)"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"read back"* ]] || false
+    rm "$STUB/$state"
+    ! grep -q '^DELETE' "$STUB/log"
+  done
+}
+
+@test "settle requires exact completed protection readback" {
+  : > "$STUB/main"; : > "$STUB/protection-drift"
+  run sh "$HELPER" settle newthing "required (ci)"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"protection requires different checks"* ]] || false
+  [ ! -f "$STUB/repo-written" ]
+  rm "$STUB/protection-drift"; : > "$STUB/protection-unreadable"
+  run sh "$HELPER" settle newthing "required (ci)"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"could not read back main's protection"* ]] || false
+  rm "$STUB/protection-unreadable"; : > "$STUB/protection-late-drift"
+  run sh "$HELPER" settle newthing "required (ci)"
+  [ "$status" -eq 1 ]
+  [ -f "$STUB/repo-written" ]
+  [[ "$output" == *"protection requires different checks"* ]] || false
+}
+
+@test "settle requires main to stay fixed and leaves the bootstrap branch present" {
+  : > "$STUB/main"; : > "$STUB/advance-after-settings"
+  printf 'ci\n' > "$STUB/default"
+  run sh "$HELPER" settle newthing "required (ci)"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"main changed during settlement"* ]] || false
+  rm "$STUB/advance-after-settings" "$STUB/repo-written"; : > "$STUB/drop-old"
+  run sh "$HELPER" settle newthing "required (ci)"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"bootstrap branch ci disappeared"* ]] || false
+  ! grep -q '^DELETE' "$STUB/log"
 }
 
 @test "a name with a slash, or a missing description, kind or subject, is a usage error" {

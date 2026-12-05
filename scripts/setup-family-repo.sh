@@ -10,9 +10,10 @@
 #          auto-merge allowed; Actions' token read-only and unable to approve pull requests; once main
 #          exists, main as the default branch, after moving the open PRs based on the old default to
 #          main (deleting a PR's base closes it, and Renovate then ignores that update), and its branch
-#          protection. The protection requires each CHECK, or else what required-checks.sh prints for a
-#          clone of the repo's main: the conventions job and each PR workflow's required gate. If that
-#          fails, settle dies. Prints what GitHub's API cannot set. Last, settle reads the repo's
+#          protection. The protection requires each CHECK, or else what required-checks.sh prints for
+#          the observed main revision: the conventions job and each PR workflow's required gate.
+#          Settle verifies the written settings and protects the old PR base from automatic deletion.
+#          Prints what GitHub's API cannot set. Last, settle reads the repo's
 #          topics and exits 1, naming the fix, when repo-topics.sh check refuses them. Needs gh with
 #          admin on the repo.
 # spec: SKILL.md "Creating a family repo"
@@ -43,14 +44,14 @@ open_pulls_on() {
   ') || return 1
   printf '%s\n' "$pull_rows" | LC_ALL=C awk -F '\t' -v branch="$1" -v repo="$repo" '
     $0=="" {next}
-    NF!=3 || $1!~/^[1-9][0-9]*$/ || $2!=branch || tolower($3)!=tolower(repo) || seen[$1]++ {bad=1;next}
+    NF!=3 || $1!~/^[1-9][0-9]*$/ || ("ref:" $2)!=("ref:" branch) || tolower($3)!=tolower(repo) || seen[$1]++ {bad=1;next}
     {ids[++count]=$1}
     END {if(bad)exit 1; for(i=1;i<=count;i++)print ids[i]}
   '
 }
 
 # spec: tests/setup-family-repo.bats -- only a complete successful branch inventory can show that main is absent.
-main_branch_state() {
+branch_inventory() {
   inventory=$(gh api --paginate "repos/$repo/branches?per_page=100" --jq '
     if type != "array" then error("invalid branch inventory") else
       (["page", (length | tostring)] | @tsv),
@@ -67,20 +68,101 @@ main_branch_state() {
     }
     $1=="branch" && NF==3 && pages && remaining>0 && $2!="" &&
      $2!~/[\001-\037\177\\]/ && $3~/^[0-9a-f]+$/ && (length($3)==40 || length($3)==64) {
-      if(seen[$2]++)bad=1
+      if($2 in revision)bad=1
+      revision[$2]=$3
       remaining--;next
     }
     {bad=1}
-    END{if(bad || !pages || remaining)exit 1; print ("main" in seen)?"yes":"no"}
+    END{
+      if(bad || !pages || remaining)exit 1
+      for(branch in revision)print branch "\t" revision[branch]
+    }
   '
 }
 
+branch_revision() {
+  printf '%s\n' "$1" | LC_ALL=C awk -F '\t' -v branch="$2" '("ref:" $1)==("ref:" branch) {print $2}'
+}
+
+# spec: tests/setup-family-repo.bats -- resolve required gates before retargeting or changing settings.
+settle_checks() {
+  if [ "$#" -gt 0 ]; then
+    for check do
+      [ -n "$check" ] && [ "$check" = "$(printf '%s' "$check" | LC_ALL=C tr -d '[:cntrl:]')" ] ||
+        die "invalid or empty required check name"
+    done
+    printf '%s\n' "$@"
+  else
+    tree="$(mktemp -d "${TMPDIR:-/tmp}/settle.XXXXXX")" || die "could not make a temp dir to clone $repo into"
+    gh repo clone "$repo" "$tree/clone" -- --depth 1 --branch main >/dev/null \
+      || { rm -rf "$tree"; die "could not clone $repo's main"; }
+    cloned_revision="$(git -C "$tree/clone" rev-parse --verify HEAD)" \
+      || { rm -rf "$tree"; die "could not identify the checked-out main revision"; }
+    [ "$cloned_revision" = "$main_revision" ] \
+      || { rm -rf "$tree"; die "main changed before required checks could be derived; settle again"; }
+    derived="$(sh "$SELF/required-checks.sh" "$tree/clone")" \
+      || { rm -rf "$tree"; die "adopt the gate, or name the checks"; }
+    rm -rf "$tree"
+    printf '%s\n' "$derived"
+  fi
+}
+
+# spec: tests/setup-family-repo.bats -- a write response cannot stand in for fresh typed provider state.
+verify_settings() {
+  configured_branch="$(gh api "repos/$repo" --jq '
+    if .visibility == "public" and .has_issues == true and .has_projects == true and .has_wiki == false
+      and .allow_squash_merge == true and .allow_merge_commit == true and .allow_rebase_merge == true
+      and .allow_auto_merge == true and .delete_branch_on_merge == false and (.default_branch | type) == "string"
+    then .default_branch else error("repository settings differ from the requested values") end
+  ')" || die "could not read back $repo's repository settings"
+  [ "$main" = no ] || [ "$configured_branch" = main ] ||
+    die "could not read back main as $repo's default branch"
+  permissions="$(gh api "repos/$repo/actions/permissions/workflow" --jq '
+    if .default_workflow_permissions == "read" and .can_approve_pull_request_reviews == false
+    then "read-no-approve" else error("workflow token settings differ from the requested values") end
+  ')" || die "could not read back $repo's Actions token permissions"
+  [ "$permissions" = read-no-approve ] || die "invalid readback of $repo's Actions token permissions"
+}
+
+settle_protection() {
+  ctx="$(printf '%s\n' "$checks" | while IFS= read -r c; do json_string "$c"; echo; done | paste -sd, -)"
+  printf '{"required_status_checks":{"strict":false,"contexts":[%s]},"enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null,"allow_force_pushes":false,"allow_deletions":false}\n' "$ctx" \
+    | gh api -X PUT "repos/$repo/branches/main/protection" --input - >/dev/null \
+    || die "could not protect $repo's main"
+}
+verify_protection() {
+  observed="$(gh api "repos/$repo/branches/main/protection" --jq '
+    def valid_label: type == "string" and length > 0 and (test("[\u0000-\u001f\u007f]") | not);
+    if .enforce_admins.enabled == false and .allow_force_pushes.enabled == false and .allow_deletions.enabled == false
+      and .required_pull_request_reviews == null and .restrictions == null and .required_status_checks.strict == false
+    then .required_status_checks |
+      if (.contexts | type) == "array" and all(.contexts[]; valid_label)
+        and ((.checks == null) or ((.checks | type) == "array" and all(.checks[]; .context | valid_label)))
+      then (.contexts + [(.checks // [])[] | .context]) | unique | .[]
+      else error("invalid protected check list") end
+    else error("branch protection differs from the requested values") end
+  ')" || die "could not read back main's protection"
+  expected="$(printf '%s\n' "$checks" | LC_ALL=C sort)"
+  observed="$(printf '%s\n' "$observed" | LC_ALL=C sort)"
+  [ "$observed" = "$expected" ] || die "main's protection requires different checks than requested"
+}
+
 settle() {
-  main=$(main_branch_state) || die "could not observe $repo's complete branch inventory"
-  if [ "$main" = yes ]; then
+  inventory="$(branch_inventory)" || die "could not observe $repo's complete branch inventory"
+  main_revision="$(branch_revision "$inventory" main)"
+  main=no
+  old=
+  if [ -n "$main_revision" ]; then
+    main=yes
+    checks="$(settle_checks "$@")" || exit 1
+    if [ -n "$checks" ]; then
+      printf '%s\n' "$checks" | LC_ALL=C awk '$0=="" || /[\001-\037\177]/ || seen[$0]++ {bad=1} END{exit bad+0}' ||
+        die "invalid or duplicate required check name"
+    fi
     old="$(gh api "repos/$repo" --jq .default_branch)" || die "could not read $repo's default branch"
     if [ "$old" != main ]; then
       git check-ref-format "refs/heads/$old" || die "could not validate $repo's old default branch"
+      [ -n "$(branch_revision "$inventory" "$old")" ] || die "could not observe $repo's old default branch"
       prs="$(open_pulls_on "$old")" || die "could not list all of $repo's open PRs on $old"
       n=0
       for p in $prs; do
@@ -90,6 +172,10 @@ settle() {
       remaining="$(open_pulls_on "$old")" || die "could not verify PR retargeting on $old"
       [ -z "$remaining" ] || die "$old still has open PRs; leaving the default branch unchanged"
       echo "setup-family-repo: moved $n open PRs from $old to main; no open PRs remain on $old in the readback"
+    fi
+    if [ -n "$checks" ]; then
+      settle_protection
+      verify_protection
     fi
   fi
   {
@@ -102,31 +188,26 @@ settle() {
   printf '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}\n' \
     | gh api -X PUT "repos/$repo/actions/permissions/workflow" --input - >/dev/null \
     || die "could not write $repo's Actions token permissions"
-  echo "setup-family-repo: $repo is public, with the family's merge, auto-merge and Actions settings"
-
+  verify_settings
+  if [ "$main" = yes ] && [ -n "$checks" ]; then verify_protection; fi
+  afterward="$(branch_inventory)" || die "could not read back $repo's complete branch inventory"
+  [ "$(branch_revision "$afterward" main)" = "$main_revision" ] || die "main changed during settlement; settle again"
   if [ "$main" = no ]; then
     echo "setup-family-repo: $repo has no main yet: settle it again once main exists, to protect main"
   else
-    checks="$(printf '%s\n' "$@")"
-    if [ $# -eq 0 ]; then
-      tree="$(mktemp -d "${TMPDIR:-/tmp}/settle.XXXXXX")" || die "could not make a temp dir to clone $repo into"
-      gh repo clone "$repo" "$tree/clone" -- --depth 1 --branch main >/dev/null \
-        || { rm -rf "$tree"; die "could not clone $repo's main"; }
-      checks="$(sh "$SELF/required-checks.sh" "$tree/clone")" \
-        || { rm -rf "$tree"; die "adopt the gate, or name the checks"; }
-      rm -rf "$tree"
+    if [ "$old" != main ]; then
+      [ -n "$(branch_revision "$afterward" "$old")" ] || die "bootstrap branch $old disappeared during settlement"
+      remaining="$(open_pulls_on "$old")" || die "could not read back open PRs on $old"
+      [ -z "$remaining" ] || die "$old gained open PRs during settlement; settle again before deleting it"
     fi
     if [ -z "$checks" ]; then
       echo "setup-family-repo: main is NOT protected: $repo's main has no conventions job or PR workflow" \
         "to read checks from (or name the checks)"
     else
-      ctx="$(printf '%s\n' "$checks" | while IFS= read -r c; do json_string "$c"; echo; done | paste -sd, -)"
-      printf '{"required_status_checks":{"strict":false,"contexts":[%s]},"enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null,"allow_force_pushes":false,"allow_deletions":false}\n' "$ctx" \
-        | gh api -X PUT "repos/$repo/branches/main/protection" --input - >/dev/null \
-        || die "could not protect $repo's main"
       echo "setup-family-repo: main requires: $(printf '%s\n' "$checks" | paste -sd';' - | sed 's/;/; /g')"
     fi
   fi
+  echo "setup-family-repo: $repo is public, with the family's merge, auto-merge and Actions settings"
   cat <<EOF
 setup-family-repo: by hand, since GitHub's API cannot set them:
   - if a workflow runs Mavergreen/mavericks-vm, give $name Write on the mavericks-vm-images package:

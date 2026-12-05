@@ -87,8 +87,15 @@ fi
 case "$2" in
   */topics) [ -e "$STUB/topics" ] || exit 1; cat "$STUB/topics"; exit 0 ;;
   */branches/main) exit 1 ;;
+  */actions/permissions/workflow) echo read-no-approve; exit 0 ;;
   */contents/*) exit 1 ;;
-  repos/Mavergreen/*) case "$4" in *visibility) echo public ;; *) echo true ;; esac; exit 0 ;;
+  repos/Mavergreen/*)
+    case "$4" in
+      .visibility) echo public ;;
+      .allow_auto_merge) echo true ;;
+      *) echo main ;;
+    esac
+    exit 0 ;;
 esac
 echo "stub gh: unexpected $*" >&2; exit 1
 EOF
