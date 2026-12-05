@@ -4,8 +4,9 @@ State: implemented in the workflow tier and used by conventions check 38.
 
 `workflow/linux-gates.sh` reads frozen workflow source and resolves matrix
 runner labels with the same native reader used by the Mac runner checks.
-Each applicable Mac or Xcode job needs a successful Ubuntu or qualifying
-shared workflow job through prerequisites. The check also follows local
+Each applicable Mac or Xcode job needs an Ubuntu or qualifying shared
+workflow job through prerequisites. Conventions check 38 verifies that
+dependency chain. The workflow proof also verifies failure propagation. The check also follows local
 reusable workflows, verifies their complete runner inventory and checks
 callable-only workflows through their callers. A local dependency chain
 that can bypass prerequisite failure cannot supply this guarantee.

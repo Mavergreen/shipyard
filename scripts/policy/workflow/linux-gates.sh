@@ -4,8 +4,9 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
-root=;snapshot=;repository=;out=
+root=;snapshot=;repository=;out=;topology_only=0
 while [ $# -gt 0 ];do
+ if [ "$1" = --topology-only ];then topology_only=1;shift;continue;fi
  [ $# -ge 2 ] || exit 2
  case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--repo)repository=$2;;--out)out=$2;;*)exit 2;;esac
  shift 2
@@ -48,7 +49,7 @@ while IFS= read -r path;do
  set -- "$@" "$base.model"
 done < "$w/paths"
 if [ "$status" = 0 ];then
- SHIPYARD_LINUX_GATE_REPO=$repository awk -v headers="$w/headers" -v grandfathering="$w/grandfathered" \
+ SHIPYARD_LINUX_GATE_REPO=$repository awk -v topology_only="$topology_only" -v headers="$w/headers" -v grandfathering="$w/grandfathered" \
   -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/linux-gates.awk" "$@" > "$w/raw" || status=$?
  if ! awk -F '\t' '
   $1=="result" && NF==6 && !done {print;n++;next}

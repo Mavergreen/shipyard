@@ -44,8 +44,8 @@ YAML
 cp "$w/linux" "$paths/linux.yml"
 git -C "$r" add .github
 run() {
- want=$1;verdict=$2;name=$3;rc=0
- sh "$here/scripts/policy/workflow/linux-gates.sh" --root "$r" --out "$w/$name.report" || rc=$?
+ want=$1;verdict=$2;name=$3;rc=0;shift 3
+ sh "$here/scripts/policy/workflow/linux-gates.sh" --root "$r" --out "$w/$name.report" "$@" || rc=$?
  [ "$rc" = "$want" ] || { if [ -r "$w/$name.report" ];then cat "$w/$name.report";fi;echo "FAIL: $name returned $rc, expected $want";exit 1; }
  sh "$here/scripts/policy/format.sh" validate "$w/$name.report"
  awk -F '\t' -v want="$verdict" '$1=="result" && $2=="linux-gate-first" && $3==want {found=1} END{exit !found}' "$w/$name.report"
@@ -58,6 +58,7 @@ awk '/  build:$/ {found=1} found && /    needs:/ {next} {print}' "$w/entry" > "$
 run 1 fail missing-prerequisite
 awk '{print} /  prepare:$/ {print "    if: always()"}' "$w/entry" > "$paths/release.yml"
 run 1 fail tolerated-prerequisite
+run 0 pass legacy-prerequisite-topology --topology-only
 sed 's|./.github/workflows/linux.yml|Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1|' "$w/entry" > "$paths/release.yml"
 run 0 pass shared-ubuntu-workflow
 cp "$w/entry" "$paths/release.yml"

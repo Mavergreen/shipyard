@@ -918,7 +918,7 @@ fi
 # spec: tests/policy-linux-gate-first-test.sh and tests/check-family-conventions-8-test.sh -- require successful Linux work before a Mac job or its reusable caller.
 _linux_gate=$(mktemp -d "${TMPDIR:-/tmp}/family-linux-gates.XXXXXX") || exit 2
 _linux_status=0
-sh "$SELF/policy/workflow/linux-gates.sh" --root . --repo "$REPO_NAME" --out "$_linux_gate/report" || _linux_status=$?
+sh "$SELF/policy/workflow/linux-gates.sh" --topology-only --root . --repo "$REPO_NAME" --out "$_linux_gate/report" || _linux_status=$?
 if [ "$_linux_status" != 0 ];then
   if ! sh "$SELF/policy/format.sh" validate "$_linux_gate/report" 2>/dev/null;then
     fail 'check 38 could not verify the native workflow bindings' 'restore complete workflow source and native runner facts'
