@@ -258,7 +258,7 @@ repackage-caller	workflow	tracked-ingredient-caller	workflow/repackage-caller.sh
 repackage-owner-key	operation	repackage-decision	rules/repackage-decision.sh	typed	none	repackage-owner-key.md	implemented	decide-repackage	repackage-decision	literal-key-and-readable-before-commit	tests/repackage-decision-test.sh
 reply-suggested-only	remote	supplied-fleet-reply-draft	attention-report.sh	typed	scoped	reply-suggested-only.md	implemented	verify-supplied-reply-draft	fleet-attention-report	bound-issue-or-pr-and-draft-text-without-execution-authority	tests/policy-attention-report-test.sh
 repo-bootstrap-branch	remote	declared	-	typed	scoped	repo-bootstrap-branch.md	planned	check	remote	legacy-home=fleet:configure	pending
-repo-create-approved	remote	declared	-	typed	scoped	repo-create-approved.md	planned	check	remote	legacy-home=fleet:configure	pending
+repo-create-approved	remote	supplied-named-creation-decision	create-eligibility.sh	typed	scoped	repo-create-approved.md	implemented	verify-create-approval-eligibility	repository-creation-review	matched-setup-source-proposal-and-supplied-maintainer-identity	tests/policy-create-eligibility-test.sh
 repo-public	remote	source-declared-repository	remote.sh	typed	none	repo-public.md	implemented	check	remote	complete-source-and-fresh-Fleet-metadata	tests/policy-remote-contract-test.sh
 repo-settle-complete	remote	declared	-	typed	scoped	repo-settle-complete.md	planned	check	remote	legacy-home=fleet:configure	pending
 repository	artifact	declared	rules/artifact.sh	typed	scoped	repository.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
