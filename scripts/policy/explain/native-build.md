@@ -1,8 +1,33 @@
 # native-build
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the retained native stage of Recaulk `20261201.1` at
+`1ade7d41ea3705507fa7756f6df9d80d1fe1e4bb`. Other products and complete
+cross-host build equivalence remain separate.
 
-Existing or intended home: `scripts/check-shell-portability.sh`. Tier: operation.
+`build/build-lib.sh` completed on a MacPro6,1 running OS X 10.9.5. It used
+Recaulk's pinned Clang `22.1.8-mavericks.35`, the pinned 10.9 SDK and
+vendored MacPorts tree, and generated the Objective-C source receipt in the
+same invocation. Shipyard's receipt generator used the pinned Drydock and
+Clang `.37` libclang. The packaged AppKit stand-in still differs from the
+local stage in its debug-map build path. The sandbox refused incidental
+`xcrun` cache writes from GNU make. The stage procedure had no host install
+step. [Exact Recaulk source](https://github.com/Mavergreen/recaulk/tree/1ade7d41ea3705507fa7756f6df9d80d1fe1e4bb).
+
+Replay the retained capture with `sh scripts/policy/native-recaulk-stage.sh
+record EVIDENCE_DIR NEW_RECEIPT` and verify it with the same operands using
+`verify`. Keep the new receipt outside the evidence directory. The evidence
+holds the exact `source.tar.gz`, extracted `source/`, the source build's
+`clang35` and `gnu-make`, its `sdk.tar.xz`, the receipt generator's
+`receipt-libclang37` and `drydock-objc`, and the staged product root as
+`stage/`. Keep the real `build.log` and the captured exit code in `process-status`.
+Write the captured host as one tab-separated row in `host.tsv` with OS,
+kernel, process architecture, hardware architecture, version, and model.
+`invocation.tsv` uses three tab-separated key/value rows with keys `schema`,
+`entrypoint`, and `shipyard-commit`. The schema value is
+`shipyard-native-recaulk-invocation/v1`. The verifier checks the pinned input
+bytes, both source inventories, the status and completion records, and the
+staged outputs. A receipt grants no execution authority. Its host and status
+claims come from the original capture.
 
 ## Source context
 
