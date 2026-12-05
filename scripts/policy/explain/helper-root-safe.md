@@ -1,8 +1,12 @@
 # helper-root-safe
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. Installer scripts pass the
+target volume. The helper checks physical parents before writing farm
+links or state, refuses unsafe hook paths, and limits uninstall cleanup
+and receipt operations to the selected volume. A nonboot uninstall
+removes its job files without contacting launchctl.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 
