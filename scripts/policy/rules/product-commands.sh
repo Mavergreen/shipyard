@@ -95,6 +95,9 @@ compiler_override() {
  } END{if(matches==1)print reason}' "$w/deviations")
  commands=$(awk -F '\t' '!seen[$2]++ {out=out (out==""?"":", ") $2} END{print out}' "$w/found")
  if [ "$path" = Mavericks.cmake ] && [ "$commands" = RequireAppleClang ];then
+  # spec: tests/policy-self-check-test.sh -- a source-bundled Shipyard can identify its own module without an origin.
+  trusted_checkout=$(CDPATH='' cd "$SELF/../.." && pwd -P)
+  if [ "$root" = "$trusted_checkout" ];then return 0;fi
   read_origin "$w/origin"
   origin_status=$origin_rc; origin_checked=yes
   if [ "$origin_status" = 0 ] && grep -qxF Mavergreen/shipyard "$w/origin";then return 0;fi
