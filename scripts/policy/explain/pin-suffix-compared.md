@@ -8,8 +8,12 @@ The offline RE2 adapter at `scripts/policy/renovate-counter.sh ROOT` checks
 locally declared regex managers against captured tracked pin files. It verifies
 that a numeric versioning group covers the counter's exact bytes. Exit 1
 signals a comparison failure. Exit 2 signals unavailable evidence, including a
-missing local Go compiler or an unsupported manager configuration. Legacy
-Check 13 remains the CI entry point.
+missing local Go compiler or an unsupported manager configuration.
+`check-family-conventions.sh --require-native-renovate-counter` requires the
+same result locally. The shared CI workflow enables this mode and supplies
+its pinned compiler when tracked source declares an enabled regex manager.
+The ordinary local gate retains its legacy comparison when native evidence
+is unavailable.
 
 ## Source context
 

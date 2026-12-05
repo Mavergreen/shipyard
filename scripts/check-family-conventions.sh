@@ -1,10 +1,17 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: check-family-conventions.sh
+#   usage: check-family-conventions.sh [--require-native-renovate-counter]
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md, "Family
 #       conventions (checked, not just written down)" -- the why and history for every check below
 #       lives there; each check's fail() message carries the actionable summary.
 set -eu
+renovate_counter_required=${SHIPYARD_REQUIRE_NATIVE_RENOVATE_COUNTER:-0}
+case "$#:${1:-}" in
+  0:) ;;
+  1:--require-native-renovate-counter) renovate_counter_required=1 ;;
+  *) printf '%s\n' 'usage: check-family-conventions.sh [--require-native-renovate-counter]' >&2; exit 2 ;;
+esac
+renovate_counter_blocked=0
 SELF="$(cd "$(dirname "$0")" && pwd)"   # siblings live here (.shipyard/scripts in a consumer)
 . "$SELF/registry-lookup.sh"
 REL=".github/workflows/release.yml"
@@ -296,7 +303,29 @@ fi
 # spec: SKILL.md "Family conventions" check 13 -- a Renovate manager whose captured pin ends in
 #       -mavericks.N needs regex versioning that compares N; default versioning coerces it away and
 #       every repackage compares equal (swift-runtime missed three releases this way).
-if [ "$renovate_has_regex" = yes ] && git rev-parse --git-dir >/dev/null 2>&1; then
+counter_status=0
+if [ "$renovate_has_regex" = yes ]; then
+  if git ls-files --error-unmatch -- .github/renovate.json >/dev/null 2>&1; then
+    counter_result=$(sh "$SELF/policy/renovate-counter.sh" . 2>&1) || counter_status=$?
+  else
+    counter_status=2
+    counter_result='the canonical Renovate configuration is not tracked'
+  fi
+  case "$counter_status" in
+    0) printf '%s\n' "$counter_result" ;;
+    1) fail "$counter_result" 'give the regex manager a numeric versioning group covering the exact -mavericks.N counter' ;;
+    *)
+      if [ "$renovate_counter_required" = 1 ]; then
+        renovate_counter_blocked=1
+        fail "native Renovate suffix comparison is blocked: $counter_result" \
+             'use a working local Go compiler and tracked pin files with a supported regex manager'
+      else
+        printf 'check-family-conventions: native Renovate suffix comparison unavailable; using legacy comparison: %s\n' "$counter_result" >&2
+      fi ;;
+  esac
+fi
+if [ "$renovate_has_regex" = yes ] && [ "$counter_status" -gt 1 ] && [ "$renovate_counter_required" != 1 ] &&
+   git rev-parse --git-dir >/dev/null 2>&1; then
   python3 - .github/renovate.json <<'PY' || status=1
 import fnmatch, json, re, subprocess, sys
 def js(rx):  # Renovate regexes are JS: (?<name>...) is Python's (?P<name>...); lookbehinds stay as they are
@@ -1206,6 +1235,7 @@ else
   echo "check-family-conventions: not a git checkout — cannot check .superpowers/ and .idea/" >&2; status=1
 fi
 
+[ "$renovate_counter_blocked" -eq 0 ] || exit 2
 [ "$status" -eq 0 ] && echo "check-family-conventions: ok"
 
 exit "$status"

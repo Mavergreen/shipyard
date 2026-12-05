@@ -2,11 +2,18 @@
 # platform: host-agnostic
 # spec: tests/policy-renovate-counter-test.sh -- compare the suffix of the actual captured pin bytes through a native RE2 reader.
 #       usage: renovate-counter.sh ROOT [SNAPSHOT]
+#              renovate-counter.sh --requires-go ROOT
 #       Exit 1 for a missing numeric comparison and 2 for unavailable evidence.
 #       Applicable regex managers need an installed Go compiler for the offline reader.
 set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")" && pwd -P)"
 blocked() { printf 'renovate-counter: %s\n' "$*" >&2; exit 2; }
+requires_go=0
+if [ "${1:-}" = --requires-go ]; then
+  requires_go=1
+  shift
+  [ $# = 1 ] || blocked 'usage: renovate-counter.sh --requires-go ROOT'
+fi
 [ $# -ge 1 ] && [ $# -le 2 ] || blocked 'usage: renovate-counter.sh ROOT [SNAPSHOT]'
 root="$(CDPATH='' cd "$1" && pwd -P)" || blocked 'cannot resolve the checkout root'
 w="$(mktemp -d "${TMPDIR:-/tmp}/renovate-counter.XXXXXX")"
@@ -27,7 +34,7 @@ verify_snapshot() {
 }
 if ! awk -F '\t' '$1=="subject" && $2==".github/renovate.json" && $7=="tracked" {found=1} END{exit !found}' "$snapshot"; then
   if [ $# = 2 ]; then verify_snapshot; fi
-  printf '%s\n' 'no tracked canonical Renovate config'
+  if [ "$requires_go" = 1 ]; then printf '%s\n' false; else printf '%s\n' 'no tracked canonical Renovate config'; fi
   exit 0
 fi
 sh "$SELF/freeze-input.sh" "$root" "$snapshot" .github/renovate.json "$w/config" ||
@@ -36,11 +43,20 @@ sh "$SELF/structured/read.sh" read-json "$w/config" --out "$w/model" &&
   sh "$SELF/structured/bind-source.sh" "$w/model" "$w/config" json ||
   blocked 'the native JSON reader could not verify the tracked Renovate configuration'
 if ! awk -F '\t' '
-  $1=="scalar" && $2~/^[$]\/customManagers\/[0-9]+\/customType$/ && $3=="string" && $4=="regex" {found=1}
+  $1=="scalar" && $2~/^[$]\/customManagers\/[0-9]+\/(customType|enabled)$/ {
+    split($2,path,"/")
+    if(path[4]=="customType" && $3=="string" && $4=="regex")regex[path[3]]=1
+    if(path[4]=="enabled" && $3=="boolean" && $4=="false")disabled[path[3]]=1
+  }
+  END{for(manager in regex)if(!disabled[manager])found=1}
   END{exit !found}
 ' "$w/model"; then
   if [ $# = 2 ]; then verify_snapshot; fi
-  printf '%s\n' 'no declared regex managers'
+  if [ "$requires_go" = 1 ]; then printf '%s\n' false; else printf '%s\n' 'no declared regex managers'; fi
+  exit 0
+fi
+if [ "$requires_go" = 1 ]; then
+  printf '%s\n' true
   exit 0
 fi
 command -v go >/dev/null 2>&1 || blocked 'a Go compiler is unavailable for the native RE2 reader'
