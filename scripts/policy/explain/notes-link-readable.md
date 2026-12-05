@@ -2,7 +2,22 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `scripts/upstream-notes.sh`. Tier: operation.
+Entry point: `scripts/upstream-notes.sh --verify-link --root ROOT --out REPORT`. Tier: operation.
+
+The reviewed Swift recipe binds the exported release-tag format to
+`pins.env` and the tracked derivation reader. It verifies the public
+link and requires readable changelog text at both the tag and the
+tracked commit. It compares those exact bytes. The reviewed Ed25519
+recipe binds the public history URL to tracked `UPSTREAM_COMMIT` and
+requires the matching upstream commit with a readable message.
+Only the fixed public HTTPS destinations for these recipes are queried.
+Unavailable provider evidence or changed recipes produce blocked
+findings. A missing destination or conflicting content produces a failed
+finding. The historical Tailscale fixture is verified separately by
+`hook-fixture-tested`.
+
+- [Swift's tagged release changelog](https://github.com/swiftlang/swift/blob/swift-6.4.2-RELEASE/CHANGELOG.md)
+- [Ed25519 pinned upstream history](https://github.com/orlp/ed25519/commits/b1f19fab4aebe607805620d25a5e42566ce46a0e)
 
 ## Source context
 
