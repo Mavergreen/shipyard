@@ -7,15 +7,18 @@ import sys
 from xml.parsers import expat
 
 
-def installer_scripts(package_info):
+def installer_scripts(package_info, script_only):
     path = []
     scripts = {}
     phases = ("preinstall", "postinstall")
+    payload_declarations = []
 
     def start(name, attributes):
         if not path and name != "pkg-info":
             raise ValueError("expected a pkg-info document")
         path.append(name)
+        if path == ["pkg-info", "payload"]:
+            payload_declarations.append(name)
         if path == ["pkg-info", "scripts", name] and name in phases:
             relative = attributes.get("file", "")
             if relative.startswith("./"):
@@ -36,13 +39,21 @@ def installer_scripts(package_info):
     parser.EndElementHandler = end
     parser.StartDoctypeDeclHandler = doctype
     parser.ParseFile(package_info)
+    if script_only and (payload_declarations or not scripts):
+        raise ValueError("missing payload without an explicitly script-only component")
     return [(phase, scripts[phase]) for phase in phases if phase in scripts]
 
 
 if __name__ == "__main__":
     try:
-        with open(sys.argv[1], "rb") as package_info:
-            scripts = installer_scripts(package_info)
+        args = sys.argv[1:]
+        script_only = len(args) == 2 and args[0] == "--script-only"
+        if script_only:
+            args = args[1:]
+        if len(args) != 1:
+            sys.exit(2)
+        with open(args[0], "rb") as package_info:
+            scripts = installer_scripts(package_info, script_only)
         for phase, script in scripts:
             os.write(1, ("%s\t%s\n" % (phase, script)).encode("utf-8"))
     except (IOError, ValueError, expat.ExpatError) as error:

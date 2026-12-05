@@ -98,6 +98,20 @@ cmp "$W/prod/usr/local/mavergreen/widget/share/a dir/read me" "$W/product-volume
 [ "$(ls -ld "$W/product-volume/usr/local/mavergreen/widget/readonly" | cut -c1-10)" = dr-xr-xr-x ] || fail 'read-only directory mode'
 run_volume expanded-volume "$W/x" 0
 run_volume flat-volume "$W/prod.pkg" 0
+"$STEVEDORE" component --nopayload --identifier dev.mavergreen.script-only --version 1 \
+ --install-location / --mtime 1700000000 --scripts "$W/bs" --out "$W/script-only.pkg" > /dev/null
+run_volume script-only-volume "$W/script-only.pkg" 0
+[ -z "$(find "$W/script-only-volume" -mindepth 1 -print)" ] || fail 'a script-only component installed payload entries'
+cp -pR "$W/x" "$W/mixed"
+sh "$R" expand "$W/script-only.pkg" "$W/mixed/script-only.pkg"
+run_volume mixed-volume "$W/mixed" 0
+[ -f "$W/mixed-volume/usr/local/mavergreen/widget/bin/tool" ] || fail 'mixed package lost its payload'
+cp -pR "$W/x" "$W/missing-declared"
+rm "$W/missing-declared/prod.pkg/Payload"
+run_volume missing-declared-volume "$W/missing-declared" 1
+cp -pR "$W/mixed" "$W/missing-selected"
+rm "$W/missing-selected/script-only.pkg/Scripts/postinstall"
+run_volume missing-selected-volume "$W/missing-selected" 1
 mkdir "$W/relocated"
 printf 'relocated\n' > "$W/relocated/data"
 sh "$ROOT/scripts/build_component_pkg.sh" --root "$W/relocated" --identifier dev.mavergreen.relocated --version 1.0 --install-location /usr/local/mavergreen/relocated --out "$W/relocated.pkg" > "$W/build.log" 2>&1

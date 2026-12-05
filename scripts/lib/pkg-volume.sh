@@ -54,10 +54,25 @@ shipyard_pkg_volume() (
  components > "$T/volume-components" || die 'cannot read components'
  awk -F '\t' '{if(NF!=4 || $1!~/^[A-Za-z0-9][A-Za-z0-9._+-]*$/ || seen[$1]++ || $2=="" || $3!~/^\// || $3~/[\r\001-\037]/ || $4=="")bad=1;n++} END{exit bad || !n ? 1 : 0}' "$T/volume-components" || die 'missing, malformed or duplicate component registration'
  find "$X" -name Payload -print > "$T/volume-payloads" || die 'cannot enumerate payloads'
- awk -F '\t' 'FILENAME==ARGV[1] {payload[$4 "/Payload"]=1;next} {if(!($0 in payload) || seen[$0]++)bad=1} END{for(p in payload)if(!seen[p])bad=1;exit bad ? 1 : 0}' "$T/volume-components" "$T/volume-payloads" || die 'missing or unowned component payload'
- : > "$T/volume-members";: > "$T/volume-locations"
+ awk -F '\t' 'FILENAME==ARGV[1] {payload[$4 "/Payload"]=1;next} {if(!($0 in payload) || seen[$0]++)bad=1} END{exit bad ? 1 : 0}' \
+  "$T/volume-components" "$T/volume-payloads" || die 'unowned component payload'
+ # spec: tests/policy-pkg-volume-test.sh -- a script-only component contributes no volume entries, while declared missing payloads fail.
+ volume_tab=$(printf '\t')
+ : > "$T/volume-payload-components"
+ while IFS="$volume_tab" read -r volume_id volume_version volume_location volume_directory;do
+  if [ -f "$volume_directory/Payload" ];then
+   printf '%s\t%s\t%s\t%s\n' "$volume_id" "$volume_version" "$volume_location" "$volume_directory" >> "$T/volume-payload-components"
+   continue
+  fi
+  [ ! -e "$volume_directory/Payload" ] || die 'unsupported component payload'
+  sh "$SELF/policy/package-script-paths.sh" --script-only "$volume_directory/PackageInfo" > "$T/volume-script-paths" || die 'missing declared component payload'
+  while IFS="$volume_tab" read -r volume_phase volume_script;do
+   [ -f "$volume_directory/Scripts/$volume_script" ] || die "missing $volume_phase in script-only component $volume_id"
+  done < "$T/volume-script-paths"
+ done < "$T/volume-components"
+ : > "$T/volume-members";printf '.\n' > "$T/volume-locations"
  [ -z "$volume_origins" ] || : > "$volume_origins"
- volume_tab=$(printf '\t');volume_component=0
+ volume_component=0
  while IFS="$volume_tab" read -r volume_id volume_version volume_location volume_directory;do
   volume_component=$((volume_component+1))
   component "$volume_id"
@@ -70,7 +85,7 @@ shipyard_pkg_volume() (
   cmp -s "$T/volume-raw-sorted" "$T/volume-typed-sorted" || die 'ambiguous native payload names'
   awk -F '\t' -v location="$volume_location" -v locations="$T/volume-locations" \
    -v manifest_origins="$volume_origins" -v component_id="$volume_id" -f "$SELF/lib/pkg-volume-members.awk" "$volume_links" "$T/volume-list-$volume_component" >> "$T/volume-members" || die 'unsafe or unsupported payload member'
- done < "$T/volume-components"
+ done < "$T/volume-payload-components"
  awk -F '\t' -f "$SELF/lib/pkg-volume-namespace.awk" "$T/volume-locations" "$T/volume-members" > "$T/volume-expected-unsorted" || die 'ambiguous installed volume namespace'
  LC_ALL=C sort "$T/volume-expected-unsorted" > "$T/volume-expected"
  while IFS="$volume_tab" read -r volume_id volume_version volume_location volume_directory;do
@@ -80,7 +95,7 @@ shipyard_pkg_volume() (
   mkdir -p "$volume_destination" || die 'cannot create component location'
   (umask 000;cd "$volume_destination" && cpio_from "$volume_id" -idm --quiet) || die 'native payload extraction failed'
   find "$volume_root" -type d -exec chmod u+rwx '{}' + || die 'cannot prepare volume directory assembly'
- done < "$T/volume-components"
+ done < "$T/volume-payload-components"
  awk -F '\t' '$2=="dir" {p=$1;depth=gsub(/\//,"/",p);if($1!=".")depth++;print depth "\t" $1 "\t" $3}' "$T/volume-expected" > "$T/volume-directories"
  LC_ALL=C sort -k1,1nr "$T/volume-directories" > "$T/volume-directories-ordered"
  while IFS="$volume_tab" read -r volume_depth volume_path volume_mode;do
