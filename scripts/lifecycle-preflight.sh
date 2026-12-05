@@ -59,17 +59,25 @@ case "$operation" in
    *)result history-fast-forward blocked "$revision" 'original commit ancestry cannot be measured' 'restore complete original offline commit objects';;
   esac;;
 esac
-# spec: scripts/policy/explain/publish-predicted.md -- the canonical counter source reports its local direct publication decision.
-if [ "$operation:$ref" = push:refs/heads/main ] &&
-   [ "$(printf '%s' "$repository" | tr '[:upper:]' '[:lower:]')" = mavergreen/shipyard ];then
- prediction=blocked
- if [ "$ancestry" = 0 ];then
-  prediction=$(sh "$P/workflow/counter-shipping.sh" "$root" "$w/source" "$revision") || prediction=blocked
+# spec: scripts/policy/explain/publish-predicted.md -- recognized direct release workflows report their bound local decision.
+if [ "$operation:$ref" = push:refs/heads/main ];then
+ release_workflow=.github/workflows/release.yml;prediction_status=3
+ if [ "$ancestry" = 0 ] && { [ "$(printf '%s' "$repository" | tr '[:upper:]' '[:lower:]')" = mavergreen/shipyard ] ||
+    awk -F '\t' -v path="$release_workflow" '$1=="subject" && $2==path {found=1} END{exit !found}' "$w/source"; };then
+  prediction_status=0
+  sh "$P/workflow/main-publish-prediction.sh" "$root" "$w/source" "$revision" "$repository" > "$w/prediction" || prediction_status=$?
  fi
- case "$prediction" in
-  yes|no)result publish-predicted pass .github/workflows/release.yml "the bound main push counter shipping decision is $prediction at the observed local tags" '-';;
-  inapplicable)result publish-predicted pass .github/workflows/release.yml 'the direct release workflow excludes this main push' '-';;
-  *)result publish-predicted blocked .github/workflows/release.yml 'the counter shipping decision lacks a verified source route or local predecessor' 'inspect the tracked version and publish steps and restore the complete local release tags';;
+ case "$prediction_status" in
+  0)
+   read -r engine decision tag < "$w/prediction" || fail 'the publication prediction is unbound'
+   case "$engine:$decision" in
+    counter:yes|counter:no)result publish-predicted pass "$release_workflow" "the bound main push counter shipping decision is $decision at the observed local tags" '-';;
+    port:yes|port:no)result publish-predicted pass "$release_workflow" "the bound main push port decision is $decision for $tag at the observed local tags" '-';;
+    inapplicable:)result publish-predicted pass "$release_workflow" 'the direct release workflow excludes this main push' '-';;
+    *)fail 'the publication prediction contains an unknown decision';;
+   esac;;
+  3) ;;
+  *)result publish-predicted blocked "$release_workflow" 'the direct publication decision lacks a verified source route or local tag evidence' 'inspect the tracked version and publish steps and restore the complete local release tags';;
  esac
 fi
 # spec: scripts/check-readme-reviewed.sh -- only complete release history selects the existing first-release marker gate; Git tags do not.

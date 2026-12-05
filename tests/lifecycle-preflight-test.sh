@@ -321,40 +321,66 @@ jobs:
       version: ${{ needs.version-check.outputs.tag }}
       product: shipyard
 YAML
-counter_commit() {
+publication_commit() {
  git -C "$r" add -A
  git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm "$1"
 }
-counter_commit 'published baseline'
-counter_base=$(git -C "$r" rev-parse HEAD)
+publication_commit 'published baseline'
+publication_base=$(git -C "$r" rev-parse HEAD)
 git -C "$r" -c tag.gpgsign=false tag v1.0.40
-counter_plan() {
- counter_head=$(git -C "$r" rev-parse HEAD)
+publication_repository=Mavergreen/shipyard
+publication_plan() {
+ publication_head=$(git -C "$r" rev-parse HEAD)
  sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/source-$1"
- shasum -a 256 < "$w/source-$1" > "$w/hash";read -r counter_snapshot rest < "$w/hash"
- printf 'schema\tshipyard-lifecycle-proposal/v1\nidentity\toperation\tpush\nidentity\trepository\tMavergreen/shipyard\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\nidentity\tbase-revision\t%s\nidentity\trevision\t%s\nidentity\tsnapshot-sha256\t%s\nidentity\tmutation-scope\tgit-push\nend\t8\n' \
-  "$counter_base" "$counter_head" "$counter_snapshot" > "$w/proposal"
- printf 'schema\tshipyard-lifecycle-observation/v1\nidentity\trepository\tMavergreen/shipyard\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\nidentity\trevision\t%s\nidentity\tsampled-at\t%s\ncoverage\tpulls\tcomplete\ncoverage\tissues\tcomplete\ncoverage\truns\tcomplete\nend\t8\n' \
-  "$counter_base" "$(date +%s)" > "$w/observed"
+ shasum -a 256 < "$w/source-$1" > "$w/hash";read -r publication_snapshot rest < "$w/hash"
+ printf 'schema\tshipyard-lifecycle-proposal/v1\nidentity\toperation\tpush\nidentity\trepository\t%s\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\nidentity\tbase-revision\t%s\nidentity\trevision\t%s\nidentity\tsnapshot-sha256\t%s\nidentity\tmutation-scope\tgit-push\nend\t8\n' \
+  "$publication_repository" "$publication_base" "$publication_head" "$publication_snapshot" > "$w/proposal"
+ printf 'schema\tshipyard-lifecycle-observation/v1\nidentity\trepository\t%s\nidentity\trepository-id\t42\nidentity\tref\trefs/heads/main\nidentity\trevision\t%s\nidentity\tsampled-at\t%s\ncoverage\tpulls\tcomplete\ncoverage\tissues\tcomplete\ncoverage\truns\tcomplete\nend\t8\n' \
+  "$publication_repository" "$publication_base" "$(date +%s)" > "$w/observed"
  run "$1" "$2"
 }
 printf 'Documentation only.\n' > "$r/README.md"
-counter_commit docs
-counter_plan docs-only-counter 0
+publication_commit docs
+publication_plan docs-only-counter 0
 grep -qF 'counter shipping decision is no' "$w/docs-only-counter.report" || { echo 'FAIL: documentation-only counter prediction missing';exit 1; }
 printf 'Runtime input.\n' > "$r/shipping-input"
-counter_commit shipping-change
-counter_plan changed-counter 0
+publication_commit shipping-change
+publication_plan changed-counter 0
 grep -qF 'counter shipping decision is yes' "$w/changed-counter.report" || { echo 'FAIL: shipping counter prediction missing';exit 1; }
 cp "$r/scripts/policy/rules/check-release-version.sh" "$w/source-shipping-helper"
 printf '#!/bin/sh\nprintf "yes\\n"\n' > "$r/scripts/policy/rules/check-release-version.sh"
-counter_commit changed-shipping-helper
-counter_plan unsupported-counter-helper 2
+publication_commit changed-shipping-helper
+publication_plan unsupported-counter-helper 2
 awk -F '\t' '$1=="result" && $2=="publish-predicted" && $3=="blocked" {n++} END{exit n!=1}' "$w/unsupported-counter-helper.report"
 cp "$w/source-shipping-helper" "$r/scripts/policy/rules/check-release-version.sh"
 sed 's/--publishing "$p"/--publishing yes/' "$r/.github/workflows/release.yml" > "$w/edited-auto-cut"
 cp "$w/edited-auto-cut" "$r/.github/workflows/release.yml"
-counter_commit edited-workflow
-counter_plan unsupported-counter-workflow 2
+publication_commit edited-workflow
+publication_plan unsupported-counter-workflow 2
 awk -F '\t' '$1=="result" && $2=="publish-predicted" && $3=="blocked" {n++} END{exit n!=1}' "$w/unsupported-counter-workflow.report"
+# spec: scripts/policy/explain/publish-predicted.md -- the known direct port route needs no invented declared-state digest.
+r=$w/direct-port-auto-cut
+policy_fixture "$r"
+mkdir -p "$r/.github/workflows"
+cp "$here/tests/fixtures/policy/workflows/1password--release.workflow" "$r/.github/workflows/release.yml"
+git -C "$r" remote add origin https://github.com/Mavergreen/1password.git
+printf '# Ingredients\n\n## Versioning\n\n- port\n' > "$r/INGREDIENTS.md"
+printf '1.2\n' > "$r/UPSTREAM_VERSION"
+publication_commit 'published port baseline'
+publication_base=$(git -C "$r" rev-parse HEAD)
+git -C "$r" -c tag.gpgsign=false tag 1.2-mavericks.1
+publication_repository=Mavergreen/1password
+printf 'Packaging feedback.\n' > "$r/README.md"
+publication_commit already-published
+publication_plan existing-port-release 0
+grep -qF 'port decision is no for 1.2-mavericks.1' "$w/existing-port-release.report" ||
+ { echo 'FAIL: already minted port decision missing';exit 1; }
+printf '1.3\n' > "$r/UPSTREAM_VERSION"
+publication_commit new-upstream
+publication_plan unminted-port-release 0
+grep -qF 'port decision is yes for 1.3-mavericks.1' "$w/unminted-port-release.report" ||
+ { echo 'FAIL: unminted port decision missing';exit 1; }
+git -C "$r" remote set-url origin https://github.com/Mavergreen/other.git
+publication_plan wrong-port-origin 2
+awk -F '\t' '$1=="result" && $2=="publish-predicted" && $3=="blocked" {n++} END{exit n!=1}' "$w/wrong-port-origin.report"
 printf 'PASS: lifecycle-preflight\n'
