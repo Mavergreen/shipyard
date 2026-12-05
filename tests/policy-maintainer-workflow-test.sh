@@ -15,6 +15,7 @@ cp "$r/tests/old.sh" "$r/tests/new.sh"
 git -C "$r" add -A
 git -C "$r" commit -qm base
 git -C "$r" tag v1.0.1230
+first=$(git -C "$r" rev-parse HEAD)
 printf 'Documentation\n' > "$r/README.md"
 git -C "$r" add -A
 git -C "$r" commit -qm docs
@@ -28,6 +29,10 @@ release=$(git -C "$r" rev-parse HEAD)
 git -C "$r" tag v1.0.1233
 fail() { printf 'FAIL: policy-maintainer-workflow: %s\n' "$*" >&2;exit 1; }
 summary() { sh "$here/scripts/policy/maintainer-release-summary.sh" "$r" "$1" "$2"; }
+summary v1.0.1230 "$first" > "$w/first" || fail 'first published release could not plan native tests'
+grep -F 'first published Shipyard release' "$w/first" >/dev/null &&
+ grep -F 'tests/old.sh' "$w/first" >/dev/null && grep -F 'tests/new.sh' "$w/first" >/dev/null ||
+ fail 'the first release did not list both exact box suites'
 summary v1.0.1231 "$docs" > "$w/docs" || fail 'old published docs-only release could not use its actual predecessor'
 grep -F 'No installed Shipyard paths changed' "$w/docs" >/dev/null || fail 'docs-only release scheduled host tests'
 summary v1.0.1232 "$release" > "$w/updater" || fail 'published updater could not plan host tests'

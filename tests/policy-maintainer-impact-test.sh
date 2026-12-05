@@ -43,10 +43,11 @@ run() {
 run 0 "$base" "$docs" docs
 awk -F '\t' '$1=="result" && $2=="shipyard-maintainer-host-tests" && $3=="not-applicable" {n++}
 END{exit n!=1}' "$w/docs.report" || fail 'docs-only release scheduled a host action'
+run 1 none "$base" first
 run 1 "$docs" "$updater" updater
 run 1 "$updater" "$installer" installer
 run 1 "$installer" "$native" native
-for name in updater installer native;do
+for name in first updater installer native;do
  awk -F '\t' '$1=="result" && $2=="shipyard-maintainer-host-tests" && $3=="blocked" {found[$4]++}
  END{exit found["10.9:tests/mavericks-test.sh"]!=1 || found["golden-gate:tests/modern-test.sh"]!=1}' "$w/$name.report" ||
   fail "$name did not require the exact suites for both hosts"

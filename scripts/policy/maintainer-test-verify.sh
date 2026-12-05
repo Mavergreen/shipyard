@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# usage: maintainer-test-verify.sh --root ROOT --previous COMMIT --version TAG --mavericks TSV --modern-mac TSV
+# usage: maintainer-test-verify.sh --root ROOT --previous COMMIT|none --version TAG --mavericks TSV --modern-mac TSV
 # spec: tests/policy-maintainer-verify-test.sh -- compare both on-box reports to one source-bound plan.
 set -eu
 LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS
