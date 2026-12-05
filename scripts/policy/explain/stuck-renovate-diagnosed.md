@@ -4,10 +4,14 @@ State: planned migration; this entry does not claim portable enforcement.
 
 For Fleet builds that include an attributed blocker, pass the JSON report to
 `sh scripts/policy/remote.sh attention-report --repo OWNER/NAME --finding renovate-diagnosis`.
-The Shipyard report retains the observed failed head check or merge conflict
-and proposed next step for an attributed Renovate pull request. A report with
-no matching diagnosis remains blocked. The adapter binds the supplied report
-bytes and the pull request URL. GitHub readback and resolution remain separate.
+The Shipyard report retains the proposed next step for a named Renovate pull
+request with a confirmed head and base. A failed check or a check awaiting
+workflow approval also supplies the GitHub check ID, name and conclusion.
+A confirmed merge conflict may coexist with unproven checks. A legacy report
+without the typed provider record remains blocked. The adapter binds the
+supplied report bytes and the pull request URL and grants no execution authority.
+The published Fleet producer and the causes of specific Pins Bot or code
+failures still need separate evidence.
 
 Existing or intended home: `fleet:attention`. Tier: remote.
 
