@@ -451,18 +451,51 @@ replace_drift() {
   printf '%s\n' "$_msgs" >&2
   printf '%s\n' "$_msgs" | wc -l | tr -d ' '
 }
-unload() {
-  [ -z "$R" ] || return 0
-  command -v launchctl >/dev/null 2>&1 || return 0
+unload() (
+  [ -z "$R" ] || exit 0
+  command -v launchctl >/dev/null 2>&1 || exit 0
+  job="/$1"
   case "$1" in
-    # platform: guarded macOS-only call -- unload returns first unless the root is / and launchctl exists
-    Library/LaunchDaemons/*.plist) launchctl unload -w "/$1" 2>/dev/null || true ;;
+    Library/LaunchDaemons/*.plist) set -- launchctl ;;
     Library/LaunchAgents/*.plist)
-      _u="$(stat -f %Su /dev/console 2>/dev/null || echo root)"
-      # platform: guarded macOS-only call -- unload returns first unless the root is / and launchctl exists
-      [ "$_u" = root ] || sudo -u "$_u" launchctl unload -w "/$1" 2>/dev/null || true ;;
+      if ! user="$(stat -f %Su /dev/console 2>/dev/null)" || [ -z "$user" ];then
+        echo "mavergreen: could not identify the console user for $job" >&2
+        exit 1
+      fi
+      [ "$user" != root ] || exit 0
+      set -- sudo -u "$user" launchctl ;;
+    *) exit 0 ;;
   esac
-}
+  label=
+  newline='
+'
+  if [ ! -L "$job" ];then
+    label_record="$(pl_get "$job" Label && printf '.')" || label_record=
+    case "$label_record" in *"$newline.") label=${label_record%"$newline."} ;; esac
+  fi
+  case "$label" in
+    ''|*[[:space:]]*) echo "mavergreen: cannot read a launchd label from $job" >&2;exit 1 ;;
+  esac
+  # platform: guarded macOS-only call -- command selection above preserves the console user's launchctl context.
+  unload_message="$("$@" unload -w "$job" 2>&1)" || :
+  # spec: tests/policy-uninstall-launchd-test.sh -- on Mavericks a job removal error can accompany exit zero.
+  # platform: guarded macOS-only call -- query job registration through the same launchctl selection.
+  if ! jobs="$("$@" list 2>&1)";then
+    echo "mavergreen: could not query launchd after unloading $job" >&2
+    [ -z "$jobs" ] || printf '%s\n' "$jobs" >&2
+    [ -z "$unload_message" ] || printf '%s\n' "$unload_message" >&2
+    exit 1
+  fi
+  if printf '%s\n' "$jobs" | MAVERGREEN_UNLOAD_LABEL="$label" awk -F '\t' '
+    NR==1 {if(NF!=3 || $1!="PID" || $2!="Status" || $3!="Label")bad=1;next}
+    NF!=3 || $1!~/^(-|[0-9]+)$/ || $2!~/^(-|-?[0-9]+|[?][?][?])$/ || $3=="" {bad=1;next}
+    $3==ENVIRON["MAVERGREEN_UNLOAD_LABEL"] {loaded=1}
+    END {exit bad || !NR || loaded}
+  ';then exit 0;fi
+  echo "mavergreen: could not confirm that launchd unloaded $job ($label)" >&2
+  [ -z "$unload_message" ] || printf '%s\n' "$unload_message" >&2
+  exit 1
+)
 outside_shape_ok() {
   case "$1" in ''|/*|*/|*//*) return 1 ;; esac
   case "/$1/" in *"/./"*|*"/../"*) return 1 ;; esac
@@ -483,9 +516,10 @@ remove_outside() {
   [ "$_pi" -ne 2 ] || return 0
   [ "$_pi" -eq 0 ] || { echo "mavergreen: refusing to remove $1 -- its parent directory resolves outside $ROOT" >&2; return 1; }
   if [ -L "$_full" ] || [ -f "$_full" ]; then
-    unload "$1"
+    _outside_status=0
+    unload "$1" || _outside_status=1
     rm -f "$_full" || { echo "mavergreen: could not remove $1" >&2; return 1; }
-    return 0
+    return "$_outside_status"
   fi
   if [ -d "$_full" ]; then
     case "$(basename "$_full")" in
