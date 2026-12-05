@@ -1,8 +1,11 @@
 # launcher-only
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/shipyard-launcher.sh`. Tier: operation.
+State: implemented in the product checkout gate for literal CMake-family commands in
+tracked shipping shell files and typed executable shell workflow steps. Known
+non-Apple workflow runners retain their direct-tool allowance. The runner
+checks actual command positions and preserves scoped `shipyard-cmake-only`
+deviations. Launcher installation, binary pairing and variable-selected tools
+have separate runtime authorities.
 
 ## Source context
 

@@ -29,6 +29,7 @@ clean	build-output-ignored	not-applicable
 clean	cannot-verify-blocked	pass
 clean	consumer-preset-inheritance	not-applicable
 clean	ingredients-present	pass
+clean	launcher-only	not-applicable
 clean	local-compat-decision	pass
 clean	msc-template	not-applicable
 clean	no-cmake-user-registry	not-applicable
@@ -62,6 +63,7 @@ tracked-version	build-output-ignored	not-applicable
 tracked-version	cannot-verify-blocked	pass
 tracked-version	consumer-preset-inheritance	not-applicable
 tracked-version	ingredients-present	pass
+tracked-version	launcher-only	not-applicable
 tracked-version	local-compat-decision	pass
 tracked-version	msc-template	not-applicable
 tracked-version	no-cmake-user-registry	not-applicable
@@ -95,6 +97,7 @@ tracked-work	build-output-ignored	not-applicable
 tracked-work	cannot-verify-blocked	pass
 tracked-work	consumer-preset-inheritance	not-applicable
 tracked-work	ingredients-present	pass
+tracked-work	launcher-only	not-applicable
 tracked-work	local-compat-decision	pass
 tracked-work	msc-template	not-applicable
 tracked-work	no-cmake-user-registry	not-applicable
