@@ -7,6 +7,9 @@
 #       this asks only what the source tree looks like, never how the build
 #       ran, so it holds for CMake, make, a shell script, or anything else
 set -eu
+# spec: tests/assert-tree-clean-test.sh -- local replacement refs must not change the committed allowlist.
+GIT_NO_REPLACE_OBJECTS=1
+export GIT_NO_REPLACE_OBJECTS
 
 if ! root="$(git rev-parse --show-toplevel 2>/dev/null)"; then
   echo "assert-tree-clean: $PWD is not a git checkout, or git is unavailable -- refusing to certify a tree nothing could read" >&2
