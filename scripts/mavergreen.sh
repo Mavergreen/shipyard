@@ -451,9 +451,12 @@ replace_drift() {
   printf '%s\n' "$_msgs" >&2
   printf '%s\n' "$_msgs" | wc -l | tr -d ' '
 }
+manifest_xml() {
+  if [ -z "$SD" ]; then "$PB" -x -c Print "$1"; else "$SD" plist xml1 "$1"; fi
+}
 # spec: tests/policy-uninstall-path-types-test.sh -- both plist readers serialize an ordered array with one tab per XML nesting level.
 uninstall_path_types() {
-  if [ -z "$SD" ]; then "$PB" -x -c Print "$1"; else "$SD" plist xml1 "$1"; fi > "$3" || return 1
+  manifest_xml "$1" > "$3" || return 1
   awk -v key="$2" '
     /^<dict>$/ || /^<dict\/>$/ {root=1}
     pending {
@@ -468,6 +471,24 @@ uninstall_path_types() {
     END {exit (!root || pending || array || bad) ? 1 : 0}
   ' "$3"
 }
+# spec: tests/policy-uninstall-path-types-test.sh -- receipt and selection identifiers must be actual single-line strings.
+uninstall_string() (
+  xml=$(manifest_xml "$1") || exit 1
+  kind_status=0
+  printf '%s\n' "$xml" | awk -v key="$2" '
+    $0=="<dict>" || $0=="<dict/>" {root=1}
+    pending {if($0!~/^\t<string(>|\/>)/)bad=1;pending=0;next}
+    $0=="\t<key>" key "</key>" {if(seen++)bad=1;pending=1}
+    END {if(!root || pending || bad)exit 1; if(!seen)exit 2}
+  ' || kind_status=$?
+  [ "$kind_status" = 0 ] || exit "$kind_status"
+  newline='
+'
+  value=$(pl_get "$1" "$2" && printf '.') || exit 1
+  case "$value" in *"$newline.") value=${value%"$newline."};; *) exit 1;; esac
+  case "$value" in *"$newline"*) exit 1;; esac
+  printf '%s' "$value"
+)
 unload() (
   [ -z "$R" ] || exit 0
   command -v launchctl >/dev/null 2>&1 || exit 0
@@ -697,7 +718,12 @@ refuse_if_depended_on() {
 }
 # spec: scripts/policy/explain/uninstall-complete.md -- forget every matching receipt on this volume even if one operation fails.
 forget_receipts() {
-  [ -n "$1" ] && command -v pkgutil >/dev/null 2>&1 || return 0
+  command -v pkgutil >/dev/null 2>&1 || return 0
+  case "$1" in
+    ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._+-]*)
+      echo "mavergreen: missing or invalid installed package identifier for receipt cleanup on $ROOT" >&2
+      return 1;;
+  esac
   # platform: guarded macOS-only call -- only where command -v finds pkgutil
   _receipts="$(pkgutil --volume "$ROOT" --pkgs)" || {
     echo "mavergreen: could not list package receipts on $ROOT" >&2
@@ -730,8 +756,17 @@ do_uninstall() {
     do_system_restore "$1" \
       || die "system-restore failed for $1; uninstall stopped before removing anything else -- fix it, then retry"
   fi
-  _g="$(group_of "$1")"; _id="$(mf "$1" identifier)"
   _failed=0
+  _uninstall_manifest=$(manifest "$1")
+  _group_status=0
+  _g=$(uninstall_string "$_uninstall_manifest" group) || _group_status=$?
+  case "$_group_status" in 0|2) _g=${_g:-$1};; *) _g=;; esac
+  if ! valid "$_g"; then
+    echo "mavergreen: cannot reselect after uninstalling $1 because its manifest group is invalid" >&2
+    _g=; _failed=1
+  fi
+  _id=
+  if command -v pkgutil >/dev/null 2>&1; then _id=$(uninstall_string "$_uninstall_manifest" identifier) || _id=; fi
   unlink_product "$1" || _failed=1
   remove_listed "$1" outside || _failed=1
   remove_listed "$1" generated || _failed=1
@@ -750,7 +785,7 @@ do_uninstall() {
       *) echo "mavergreen: refusing to remove $_d -- its parent directory resolves outside $ROOT" >&2; _failed=1 ;;
     esac
   done
-  if [ "$(selection "$_g")" = "$1" ]; then
+  if [ -n "$_g" ] && [ "$(selection "$_g")" = "$1" ]; then
     _left="$(for _p in $(installed); do if [ "$(group_of "$_p")" = "$_g" ]; then echo "$_p"; fi; done)"
     if [ -n "$_left" ] && [ "$(printf '%s\n' "$_left" | wc -l | tr -d ' ')" -eq 1 ]; then
       _plan="$(plan_links "$_left" bare)"
