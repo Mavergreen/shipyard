@@ -14,6 +14,11 @@ function publisher_asset_step(path, command) {
     ((path "/shell") in kind && value[path "/shell"]!~/^(bash|sh)$/))
   reject(1,"the required assets step must prepare the complete declared artifact and versioned notes")
 }
+function current_run_asset_input(path, key,inputs) {
+ inputs=path "/with/"
+ for(key in kind)if(index(key,inputs)==1 && key!=inputs "name" && key!=inputs "path")return 0
+ return 1
+}
 function publisher_assets( i,path,download_count,download,prepare_count,prepare,default_asset,default_checksum,target) {
  default_asset="$/on/workflow_call/inputs/assets/default"
  default_checksum="$/on/workflow_call/inputs/checksums/default"
@@ -28,8 +33,8 @@ function publisher_assets( i,path,download_count,download,prepare_count,prepare,
   }
   if(value[path "/with/path"]=="dist") {
    if(tolower(value[path "/uses"])!~/^actions\/download-artifact@[^ \t]+$/ ||
-      !same_caller_target(path "/with/name","${{inputs.artifact}}") || (path "/with/pattern") in kind || !must_succeed(path))
-    reject(1,"the selected release artifact must be downloaded into the prepared directory")
+      !same_caller_target(path "/with/name","${{inputs.artifact}}") || !current_run_asset_input(path) || !must_succeed(path))
+    reject(1,"the selected release artifact must be downloaded from this run into the prepared directory")
    download=i;download_count++
   }
  }

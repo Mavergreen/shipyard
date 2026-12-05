@@ -22,6 +22,7 @@ git -C "$r" rm -q --cached VERSION; rm "$r/VERSION"
 mkdir -p "$r/.superpowers"; printf 'private\n' > "$r/.superpowers/QUEUE.md"; git -C "$r" add -f .superpowers/QUEUE.md
 run_case tracked-work 1
 cat > "$w/expected" <<'DATA'
+clean	artifact-gate-wired	not-applicable
 clean	assertions-fail	not-applicable
 clean	automerge-exception	not-applicable
 clean	automerge-preset-no-repeat	not-applicable
@@ -70,6 +71,7 @@ clean	version-untracked	pass
 clean	version-wrapper-tracked	not-applicable
 clean	workflow-duplicate-keys	not-applicable
 clean	working-files-private	pass
+tracked-version	artifact-gate-wired	not-applicable
 tracked-version	assertions-fail	not-applicable
 tracked-version	automerge-exception	not-applicable
 tracked-version	automerge-preset-no-repeat	not-applicable
@@ -118,6 +120,7 @@ tracked-version	version-untracked	fail
 tracked-version	version-wrapper-tracked	not-applicable
 tracked-version	workflow-duplicate-keys	not-applicable
 tracked-version	working-files-private	pass
+tracked-work	artifact-gate-wired	not-applicable
 tracked-work	assertions-fail	not-applicable
 tracked-work	automerge-exception	not-applicable
 tracked-work	automerge-preset-no-repeat	not-applicable

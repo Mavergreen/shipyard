@@ -5,7 +5,7 @@ set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 id=${1-}
-[ "$id" = registry-member ] || exit 2
+case "$id" in registry-member|artifact-gate-wired);;*)exit 2;;esac
 shift
 root=;snapshot=;kind=auto
 while [ "$#" -gt 0 ];do
@@ -95,6 +95,56 @@ discover() {
  done < "$w/subjects"
  awk -f "$SELF/package-source-closure.awk" "$w/edges" > "$w/scope" || return 2
 }
+check_artifact_wiring() {
+ IFS="$tab" read -r producer shipped unresolved < "$w/scope"
+ if [ "$producer" = 0 ];then result not-applicable . 'no package producer was observed in authored source' -;return;fi
+ release=.github/workflows/release.yml
+ if [ ! -f "$w/staged/$release" ];then release=.github/workflows/release.yaml;fi
+ if ! read_deviations;then
+  result blocked INGREDIENTS.md 'package scope deviations could not be verified' 'restore source-bound scoped declarations';return
+ fi
+ library=$(shipyard_deviation_reason "$w/facts" pkg-builder-library "$release")
+ if [ -n "$library" ] && [ "$shipped:$unresolved" = 0:0 ];then
+  result exempt-with-record "$release" "$library" 'retain the declared package-builder library scope';return
+ fi
+ reason=$(shipyard_deviation_reason "$w/facts" artifact-conformance "$release")
+ if [ -n "$reason" ];then
+  result exempt-with-record "$release" "$reason" 'retain the scoped artifact conformance obligation';return
+ fi
+ self_scripts=0
+ if [ -f "$root/MavericksShipyardConfig.cmake" ] && [ ! -L "$root/MavericksShipyardConfig.cmake" ];then
+  self_scripts=1
+  for helper in artifact-facts.sh check-artifact-conformance.sh assert-tree-clean.sh assert_appcast_upgradeable.sh;do
+   if ! cmp -s "$w/staged/scripts/$helper" "$SELF/../$helper";then self_scripts=0;fi
+  done
+ fi
+ local_publisher=
+ for suffix in yml yaml;do
+  candidate=.github/workflows/publish-release.$suffix
+  if [ -f "$w/staged/$candidate" ];then
+   if sh "$SELF/workflow/publisher-retry.sh" --contract release-assets-complete \
+     --workflow "$w/staged/$candidate" --out "$w/publisher-$suffix" > "$w/publisher-log" 2>&1;then
+    local_publisher=./$candidate
+   fi
+  fi
+ done
+ if [ ! -f "$w/staged/$release" ] ||
+    ! sh "$SELF/workflow/model.sh" read "$w/staged/$release" --out "$w/release-model" ||
+    ! sh "$SELF/structured/bind-source.sh" "$w/release-model" "$w/staged/$release" yaml ||
+    ! SHIPYARD_ARTIFACT_SELF=$self_scripts SHIPYARD_ARTIFACT_LOCAL_PUBLISHER=$local_publisher \
+      awk -f "$SELF/structured/json-library.awk" -f "$SELF/workflow/expressions.awk" \
+      -f "$SELF/workflow/artifact-wiring.awk" "$w/release-model" > "$w/wiring";then
+  result blocked "$release" 'the source-bound package conformance path cannot be verified' 'restore supported release workflow and reader inputs';return
+ fi
+ IFS= read -r verdict < "$w/wiring"
+ case "$verdict" in
+  pass)result pass "$release" 'the publisher consumes the directory from a required final conformance gate' -;;
+  fail)result fail "$release" 'the release artifact is not bound to an earlier required final conformance step' 'check the exact final directory before the required artifact upload and publisher';;
+  unresolved-mutation)result blocked "$release" 'steps between conformance and artifact collection may change the checked payload' 'place the final conformance check immediately before collection';;
+  unresolved)result blocked "$release" 'no supported artifact publisher was identified' 'bind the package collection to the shared publisher';;
+  *)return 2;;
+ esac
+}
 repository_identity() {
  origin_status=0
  sh "$SELF/git-read.sh" "$root" github-repository > "$w/origin" 2> "$w/origin-error" || origin_status=$?
@@ -169,7 +219,8 @@ check_membership() {
 case "$kind" in
  auto|non-product)result not-applicable . 'no declared product checkout context' -;;
  product)
-  if discover;then check_membership
+  if discover;then
+   case "$id" in registry-member)check_membership;;artifact-gate-wired)check_artifact_wiring;;esac
   else result blocked . 'authored package producer scope cannot be verified' 'restore complete supported workflow and script source';fi;;
  *)exit 2;;
 esac
