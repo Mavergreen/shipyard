@@ -43,6 +43,13 @@ cat > "$r/build/package.sh" <<'PACKAGE'
 # platform: host-agnostic
 sh "$SHIPYARD_SCRIPTS/build_component_pkg.sh" --root stage --identifier dev.mavergreen.widget dist/widget.pkg
 PACKAGE
+sed 's|sh build/package.sh|echo source-only|' "$w/direct" > "$release"
+run uncalled-package-probe not-applicable
+cp "$w/direct" "$r/.github/workflows/ci.yml"
+rm "$release"
+run package-without-release fail
+rm "$r/.github/workflows/ci.yml"
+cp "$w/direct" "$release"
 run direct pass
 public_status=0
 sh "$here/scripts/policy-check.sh" --root "$r" --kind product --format records > "$w/public.report" || public_status=$?
