@@ -36,6 +36,10 @@ check() {
   ' "$w/$label" || { cat "$w/$label" >&2; exit 1; }
 }
 check real 0 pass 'build'
+sed 's@/release-notes.sh@/release-notes-file.sh@' "$base" > "$caller"
+check legacy-wrapper 1 fail 'one earlier direct notes generator'
+sed 's@./.github/workflows/publish-release.yml@./.github/workflows/unresolved.yml@' "$base" > "$caller"
+check unresolved-publisher 2 blocked 'one identifiable shared publisher'
 awk '/- name: The build must not have written into the source tree$/ {print "      - run: cp release-notes/README.md dist/RELEASE_NOTES.md"} {print}' "$base" > "$caller"
 check replaced-after-generator 2 blocked 'could replace'
 awk '/- name: The build must not have written into the source tree$/ {print "      - run: printf replacement > dist/RELEASE_NOTES.md"} {print}' "$base" > "$caller"
@@ -59,6 +63,8 @@ awk '{print} /name: \$\{\{ inputs.artifact \}\}/ {print "          run-id: 31415
 check different-run 1 fail 'from this run'
 sed 's/body_path: dist/body_path: other/' "$shared" > "$publisher"
 check mismatched-body 1 fail 'shared publisher'
+awk '{print} /body_path:/ {print "          generate_release_notes: true"}' "$shared" > "$publisher"
+check generated-by-provider 1 fail 'shared publisher'
 # spec: scripts/templates/scaffold-port-release.yml.in -- the source port uses one runner-temporary directory for notes and the selected archive.
 cp "$shared" "$publisher"
 sed 's/@port@/fixture-port/g;s/@display@/Fixture Port/g' "$here/scripts/templates/scaffold-port-release.yml.in" > "$w/generated"
@@ -81,4 +87,6 @@ sed "s/        if: needs.version-check.outputs.publishing == 'yes'/        if: n
 check runner-temp-guard 1 fail 'generator'
 cp "$w/generated" "$caller"
 check runner-temp-moving 2 blocked '$RUNNER_TEMP/dist/RELEASE_NOTES.md'
+sh "$policy/../policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="notes-generator-only" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry"
 printf 'PASS: policy-notes-transfer\n'
