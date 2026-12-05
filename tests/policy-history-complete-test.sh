@@ -7,7 +7,18 @@ here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-history-complete.XXXXXX");trap 'rm -rf "$w"' EXIT
 policy_fixture "$w/product";r=$w/product
 mkdir -p "$r/.github/workflows" "$r/build"
-printf '#!/bin/sh\n# platform: host-agnostic\nprintf "unused fixture wrapper\n"\n' > "$r/build/version.sh"
+cp "$here/scripts/templates/msc.sh" "$r/build/msc.sh"
+printf '1.2.3\n' > "$r/UPSTREAM_VERSION"
+cat > "$r/build/version.sh" <<'SH'
+#!/bin/sh
+# platform: host-agnostic
+set -eu
+SELF="$(cd "$(dirname "$0")" && pwd)"
+MAVERICKS_ROOT="$(cd "$SELF/.." && pwd)"; export MAVERICKS_ROOT
+MAVERICKS_UPSTREAM_FILE="$MAVERICKS_ROOT/UPSTREAM_VERSION"; export MAVERICKS_UPSTREAM_FILE
+. "$SELF/msc.sh"
+exec sh "$SHIPYARD/version.sh" "$@"
+SH
 cat > "$w/complete" <<'YAML'
 on: workflow_dispatch
 jobs:
