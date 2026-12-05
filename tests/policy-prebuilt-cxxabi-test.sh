@@ -43,4 +43,16 @@ check 2 "$w/clean.o" 'regular Mach-O archive'
 "$cc" --no-default-config --target=x86_64-apple-macos10.9 -emit-llvm -c "$w/clean.c" -o "$w/unmeasured.bc"
 "$AR" rcs "$w/unmeasured.a" "$w/clean.o" "$w/unmeasured.bc"
 check 2 "$w/unmeasured.a" 'bitcode member'
+for spec in clean.a:pass:0 own.a.gz:fail:1 unmeasured.a:blocked:2;do
+  archive=${spec%%:*}; tail=${spec#*:}; verdict=${tail%%:*}; want=${tail#*:}
+  hash=$(shasum -a 256 < "$w/$archive")
+  rc=0
+  sh "$here/scripts/policy/prebuilt-cxxabi.sh" "$w/$archive" "${hash%% *}" > "$w/report" 2> "$w/error" || rc=$?
+  [ "$rc" = "$want" ] || { cat "$w/report" "$w/error"; echo "FAIL: bound archive $archive returned $rc"; exit 1; }
+  sh "$here/scripts/policy/format.sh" validate "$w/report"
+  grep -Fq "$(printf 'result\tcxxabi-single\t%s\t' "$verdict")" "$w/report"
+done
+rc=0
+sh "$here/scripts/policy/prebuilt-cxxabi.sh" "$w/clean.a" "${hash%% *}" > "$w/report" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/report" ] || { echo 'FAIL: archive changed relative to the selected digest'; exit 1; }
 printf 'PASS: policy-prebuilt-cxxabi\n'
