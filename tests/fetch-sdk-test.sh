@@ -54,7 +54,7 @@ MAVERICKS_SDK_CACHE="$w/c7" MAVERICKS_SDK_URL="file://$w/absent.tar" sh "$S" >/d
 mkdir "$w/vendor-sdk"
 cp -R "$w/src/MacOSX10.9.sdk" "$w/vendor-sdk/"
 printf '%s\n' "$want_json" > "$w/vendor-sdk/MacOSX10.9.sdk/SDKSettings.json"
-(cd "$w/vendor-sdk" && tar -czf "$w/vendor-sdk.tar" MacOSX10.9.sdk)
+(cd "$w/vendor-sdk" && tar -czf "$w/vendor-sdk.tar" MacOSX10.9.sdk) || exit 1
 vendor_sha="$(shasum -a 256 "$w/vendor-sdk.tar" | awk '{print $1}')"
 vendor_sdk() {
   MAVERICKS_SDK_CACHE="$w/vendor-cache" MAVERICKS_SDK_URL="file://$w/vendor-sdk.tar" \

@@ -305,7 +305,7 @@ YAML
     [ "$status" -eq 1 ]
     [[ "$output" == *"read back"* ]] || false
     rm "$STUB/$state"
-    ! grep -q '^DELETE' "$STUB/log"
+    ! grep -q '^DELETE' "$STUB/log" || false
   done
 }
 
@@ -336,7 +336,7 @@ YAML
   run sh "$HELPER" settle newthing "required (ci)"
   [ "$status" -eq 1 ]
   [[ "$output" == *"bootstrap branch ci disappeared"* ]] || false
-  ! grep -q '^DELETE' "$STUB/log"
+  ! grep -q '^DELETE' "$STUB/log" || false
 }
 
 @test "a name with a slash, or a missing description, kind or subject, is a usage error" {
