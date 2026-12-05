@@ -13,6 +13,7 @@ done
 case "$rule" in
  script-location)lexer=script-location;;
  shared-publisher-only)lexer=publisher-source;;
+ key-bridge)lexer=signing-source;;
  *)exit 2;;
 esac
 [ -d "$root" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
@@ -66,6 +67,12 @@ trace() (
  while IFS="$tab" read -r line operation path;do
   subject=$source_label:$line
   case "$operation" in
+   @key-bridge-documented)
+    result pass "$subject" 'the authored hard key switch supplies a literal public reason' -;;
+   @key-bridge-missing)
+    result fail "$subject" 'the authored hard key switch has no single public reason' 'supply one literal --key-change-reason with --allow-key-change';;
+   @key-bridge-unresolved)
+    result blocked "$subject" 'the signing options or hard-switch reason are not resolved in the authored call' 'supply explicit signing options and a literal public reason for a hard switch';;
    @publish)
     result fail "$subject" "authored shell uses $path to publish a release" 'call the shared publish-release workflow';;
    @opaque)
@@ -93,6 +100,10 @@ trace() (
     if [ -f "$w/staged/$path" ];then
      if [ "$checkout" = 1 ];then
       trace "$w/staged/$path" "$source_label/$path" "$checkout" "$provider" "$((depth+1))" "$visited" || exit 2
+     elif [ "$rule" = key-bridge ];then
+      if grep -q -e '--allow-key-change' "$w/staged/$path";then
+       result blocked "$subject" 'a wrapper naming a hard key switch has no bound checkout' 'bind the wrapper to the verified checkout or document the hard switch in the workflow'
+      fi
      elif [ "$rule" = shared-publisher-only ] || [ "$provider" != installed ];then
       result blocked "$subject" 'the local wrapper cannot be bound to the selected checkout directory' 'use a direct shared helper or keep script invocation in the verified checkout'
      fi
@@ -173,7 +184,7 @@ inspect() {
  awk -F '\t' -v rule="$rule" '
   $1=="subject" && $7=="tracked" {
    if($2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/)print "workflow\t" $2 "\t" $5
-   else if(rule=="shared-publisher-only" && $2~/^[.]github\/actions\/.+\/action[.]ya?ml$/)print "composite\t" $2 "\t" $5
+   else if((rule=="shared-publisher-only" || rule=="key-bridge") && $2~/^[.]github\/actions\/.+\/action[.]ya?ml$/)print "composite\t" $2 "\t" $5
    else if($2==".github/actions/install/action.yml")print "installer\t" $2 "\t" $5
    else if($2~/[.](sh|bash)$/)print "shell\t" $2 "\t" $5
   }
@@ -209,10 +220,21 @@ inspect() {
   done < "$w/publisher-missing"
  fi
 }
-sh "$SELF/snapshot.sh" --root "$root" --out "$w/source"
+source_mode=git
+if [ -n "$snapshot" ];then
+ source_mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$snapshot") || exit 2
+fi
+snapshot_workflow_source() {
+ case "$source_mode" in
+  git) sh "$SELF/snapshot.sh" --root "$root" --out "$1";;
+  export) sh "$SELF/snapshot.sh" --root "$root" --export-manifest "$snapshot" --out "$1";;
+  *) return 2;;
+ esac
+}
+snapshot_workflow_source "$w/source"
 if [ -n "$snapshot" ];then cmp -s "$snapshot" "$w/source" || exit 2;fi
 if ! inspect;then result blocked . 'the authored workflow source bindings could not be resolved' 'restore complete supported tracked source';fi
-if ! sh "$SELF/snapshot.sh" --root "$root" --out "$w/current" || ! cmp -s "$w/source" "$w/current";then
+if ! snapshot_workflow_source "$w/current" || ! cmp -s "$w/source" "$w/current";then
  : > "$w/results"
  result blocked . 'source changed during authored workflow inspection' 'check a fresh complete source snapshot'
 fi
@@ -220,6 +242,7 @@ if [ ! -s "$w/results" ];then
  case "$rule" in
   script-location)result not-applicable . 'no shared helper location was observed in the workflow shell source' -;;
   shared-publisher-only)result not-applicable . 'no supported release publication was observed in the authored workflow source' -;;
+  key-bridge)result not-applicable . 'no hard Sparkle key switch was observed in the authored workflow source' -;;
  esac
 fi
 printf 'schema\tshipyard-policy/v1\n' > "$w/report"

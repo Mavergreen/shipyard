@@ -35,6 +35,7 @@ function start_substitution(v) {
     if (inword) word_done()
     else case_phase[cases]="in"
   }
+  if (signing_call) suspend_signing(depth+1)
   push(v)
 }
 function wrapper_path(word) {
@@ -73,7 +74,7 @@ function installer_set_option(word) {
   else if (word=="--" || word!~/^[-+][A-Za-z]+$/)installer_set=0
 }
 # spec: tests/policy-native-guest-python-test.sh -- distinguish tracked shell invocations from arbitrary shell operands.
-function shell_trace() { return check=="native-python" || check=="native-clt" || check=="package-source" || check=="script-location" || check=="publisher-source" }
+function shell_trace() { return check=="native-python" || check=="native-clt" || check=="package-source" || check=="script-location" || check=="publisher-source" || check=="signing-source" }
 # spec: tests/policy-native-guest-clt-test.sh -- an ambient executable cannot prove independence from stock stubs.
 function stock_tool(word,base) {
   if(base!~/^(ar|cc|clang([+][+])?|gcc|g[+][+]|git|install_name_tool|ld|ld64|libtool|lipo|make|nm|otool|ranlib|strings|xcrun)$/)return 0
@@ -191,16 +192,76 @@ function finish_publisher() {
   printf "%d\t@publish\tgh api release write\n",publisher_line
  publisher_cli=publisher_skip=publisher_method_arg=publisher_method=publisher_endpoint=publisher_fields=""
 }
-function word_done(   base,quoted,definition,active_star) {
+# spec: tests/policy-key-bridge-source-test.sh -- classify argument words of real signing calls without evaluating shell text.
+function signing_start(word) {
+ if(word!~/(^|\/)sign_and_appcast[.]sh$/ || word~/[[:space:]]/)return 0
+ signing_call=1;signing_line=FNR
+ return 1
+}
+function signing_argument(argument,quoted,dynamic) {
+ if(signing_operand!="") {
+  if(signing_operand=="reason") {
+   signing_reasons++
+   if(dynamic)signing_unknown=1
+   else if(argument~/[^[:space:]]/ && argument!~/^--|[\001-\037\177]/)signing_reason=1
+  } else if(dynamic && (!quoted || argument~/[$]@|\[@\]/))signing_unknown=1
+  signing_operand=""
+  return
+ }
+ if(argument=="--allow-key-change")signing_override++
+ else if(argument=="--key-change-reason")signing_operand="reason"
+ else if(argument~/^--(product|feed-dir|signer|verifier|pubkey|channel-title|version|pkg-url|notes-file|pkg|min-os)$/)signing_operand="value"
+ else if(dynamic)signing_unknown=1
+}
+function finish_signing() {
+ if(signing_call) {
+  if(signing_unknown || signing_redirection)printf "%d\t@key-bridge-unresolved\n",signing_line
+  else if(signing_override) {
+   if(signing_override==1 && signing_reasons==1 && signing_reason && signing_operand=="")
+    printf "%d\t@key-bridge-documented\n",signing_line
+   else printf "%d\t@key-bridge-missing\n",signing_line
+  }
+ }
+ signing_call=signing_override=signing_reasons=signing_reason=signing_unknown=signing_inline=signing_redirection=0
+ signing_operand=""
+}
+function suspend_signing(frame) {
+ sign_line[frame]=signing_line;sign_override[frame]=signing_override
+ sign_reasons[frame]=signing_reasons;sign_reason[frame]=signing_reason
+ sign_unknown[frame]=signing_unknown;sign_operand[frame]=signing_operand;sign_redirect[frame]=signing_redirection
+ sign_word[frame]=inword?w:"";sign_quoted[frame]=word_quoted
+ signing_call=inword=word_quoted=word_dynamic=0
+}
+function resume_signing(frame) {
+ if(!(frame in sign_line))return
+ signing_call=1;signing_line=sign_line[frame];signing_override=sign_override[frame]
+ signing_reasons=sign_reasons[frame];signing_reason=sign_reason[frame]
+ signing_unknown=sign_unknown[frame];signing_operand=sign_operand[frame];signing_redirection=sign_redirect[frame]
+ inword=word_dynamic=1;word_quoted=sign_quoted[frame];w=sign_word[frame] "$()"
+ delete sign_line[frame]
+}
+function word_done(   base,quoted,definition,active_star,dynamic) {
   if (!inword) return
   inword = 0;quoted=word_quoted;word_quoted=0
+  dynamic=word_dynamic;word_dynamic=0
   active_star=word_star;word_star=0
   if (case_word(quoted)) return
+  if (signing_call) {
+    if(signing_redirection)signing_redirection=0
+    else signing_argument(w,quoted,dynamic)
+    return
+  }
   if (publisher_cli!="") {publisher_argument(w);return}
   if (wrapper_cp) {wrapper_operand(w,active_star);return}
   if (shell_trace() && wrapper_shell) {
     if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/ && ((!guest_shell_line && check!="script-location" && check!="publisher-source") || w!~/s/)))return
-    if (check=="script-location")shared_script_location(w,"shell")
+    if (check=="signing-source") {
+      if(w~/^-[A-Za-z]*c[A-Za-z]*$/) {signing_inline=1;return}
+      if(signing_inline) {
+        if(w~/sign_and_appcast[.]sh/ && w~/--allow-key-change/)print FNR "\t@key-bridge-unresolved"
+      } else if(!signing_start(w))native_script(w,"shell")
+    }
+    else if (check=="script-location")shared_script_location(w,"shell")
     else if (check=="publisher-source") {
       if(w~/^-[A-Za-z]*[cs][A-Za-z]*$/)print FNR "\t@opaque"
       else if(w~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*[.](sh|bash)$/)printf "%d\t@shell\t%s\n",FNR,w
@@ -317,6 +378,7 @@ function word_done(   base,quoted,definition,active_star) {
     else if (!fndef && (check=="native-python" || check=="native-clt" || check=="publisher-source") && w=="eval") print FNR "\t@opaque"
     else if (!fndef && base~/^(cd|pushd|popd)$/) print FNR "\t@cwd"
     else if (!fndef && check=="script-location")shared_script_location(w,"exec")
+    else if (!fndef && check=="signing-source" && signing_start(w))return
     else if (!fndef) native_script(w,"exec")
   } else if (check == "launcher-only") {
     if (!fndef && base~/^(cmake|ctest|cpack)$/) report(base)
@@ -337,6 +399,7 @@ function atcmd() {
   finish_cmake()
   finish_history()
   finish_publisher()
+  finish_signing()
   finish_wrapper_copy()
   cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0
   installer_set = installer_option = package_stevedore = package_transfer = 0
@@ -370,17 +433,17 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       i += 2; continue
     }
     if (c == "`") {
-      if (depth > 0 && substr(st[depth], 1, 1) == "`") { word_done(); finish_history(); finish_publisher(); finish_wrapper_copy(); q = substr(st[depth], 2, 1); if (q == "N") q = ""; depth--; i++; continue }
+      if (depth > 0 && substr(st[depth], 1, 1) == "`") { word_done(); finish_history(); finish_publisher(); finish_signing(); finish_wrapper_copy(); q = substr(st[depth], 2, 1); if (q == "N") q = ""; resume_signing(depth); depth--; i++; continue }
       start_substitution("`" (q == "D" ? "D" : "N")); q = ""; atcmd(); i++; continue
     }
     if (q == "D") {
       if (c == "\"") q = ""
       else if (c == "$" && substr(s, i + 1, 1) == "(" && substr(s, i + 2, 1) != "(") { start_substitution("(D"); q = ""; atcmd(); i += 2; continue }
-      else if (inword) w = w c
+      else if (inword) {w = w c;if(c=="$")word_dynamic=1}
       i++; continue
     }
-    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="") && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
-    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="") && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="" || signing_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="" || signing_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
     if (c == " " || c == "\t") { word_done(); i++; continue }
     if (c == "#" && !inword) break
     if (c == "$" && substr(s, i + 1, 1) == "(") {
@@ -392,7 +455,9 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
     }
     if (c == "$" && substr(s, i + 1, 1) == "{") {
       e = index(substr(s, i), "}"); if (e == 0) e = L - i + 1
-      if (inword) w = w substr(s, i, e); i += e; continue
+      if (signing_call && !inword) {inword=1;w=""}
+      if (inword) {w = w substr(s, i, e);word_dynamic=1}
+      i += e; continue
     }
     if (c == "(") {
       if (case_at("pattern") && !inword) {i++;continue}
@@ -402,9 +467,9 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       push("(N"); atcmd(); i++; continue
     }
     if (c == ")") {
-      word_done();finish_cmake();finish_history();finish_publisher();finish_wrapper_copy()
+      word_done();finish_cmake();finish_history();finish_publisher();finish_signing();finish_wrapper_copy()
       if (case_at("pattern")) {case_phase[cases]="body";atcmd();i++;continue}
-      if (depth > 0 && substr(st[depth], 1, 1) == "(") { q = substr(st[depth], 2, 1); if (q == "N") q = ""; depth--; cmdpos = 0 }
+      if (depth > 0 && substr(st[depth], 1, 1) == "(") { q = substr(st[depth], 2, 1); if (q == "N") q = ""; resume_signing(depth); depth--; cmdpos = 0 }
       else atcmd()
       i++; continue
     }
@@ -418,14 +483,25 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
     }
     if (c == ";" || c == "&" || c == "|") { atcmd(); i++; continue }
     if (c == "<" && substr(s, i + 1, 1) == "<" && substr(s, i + 2, 1) != "<") {
+      if(signing_call && inword && !word_quoted && w~/^[0-9]+$/)inword=0
       word_done(); r = substr(s, i + 2); hdtabs = (substr(r, 1, 1) == "-"); if (hdtabs) r = substr(r, 2)
+      if(signing_call)signing_redirection=1
       sub(/^[ \t]*/, "", r); gsub(/["'\\]/, "", r); match(r, /^[A-Za-z_][A-Za-z0-9_]*/)
       if (RLENGTH > 0) pend = substr(r, 1, RLENGTH)
       i += 2; continue
     }
-    if (c == "<" || c == ">") { word_done(); finish_unbound_shell(); cmdpos = 0; i++; continue }
+    if (c == "<" || c == ">") {
+      if(signing_call && inword && !word_quoted && w~/^[0-9]+$/)inword=0
+      word_done();finish_unbound_shell();cmdpos=0
+      if(signing_call) {
+        signing_redirection=1
+        if(substr(s,i+1,1)==c || substr(s,i+1,1)~/^[&|]$/)i++
+      }
+      i++;continue
+    }
     if (!inword) { inword = 1; w = "" }
     if (wrapper_cp && c == "*")word_star=1
+    if (signing_call && (c=="$" || c=="*" || c=="?" || c=="["))word_dynamic=1
     w = w c; i++
   }
   if (q == "") word_done()
@@ -433,4 +509,4 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
   if (pend != "") hd = pend
 }
 
-END {finish_cmake();finish_history();finish_publisher();finish_unbound_shell();finish_wrapper_copy()}
+END {finish_cmake();finish_history();finish_publisher();finish_signing();finish_unbound_shell();finish_wrapper_copy()}

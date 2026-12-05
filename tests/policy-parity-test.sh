@@ -38,6 +38,7 @@ clean	conventions-wired	not-applicable
 clean	deviation-reason	not-applicable
 clean	history-complete	not-applicable
 clean	ingredients-present	pass
+clean	key-bridge	not-applicable
 clean	launcher-only	not-applicable
 clean	local-compat-decision	pass
 clean	msc-template	not-applicable
@@ -93,6 +94,7 @@ tracked-version	conventions-wired	not-applicable
 tracked-version	deviation-reason	not-applicable
 tracked-version	history-complete	not-applicable
 tracked-version	ingredients-present	pass
+tracked-version	key-bridge	not-applicable
 tracked-version	launcher-only	not-applicable
 tracked-version	local-compat-decision	pass
 tracked-version	msc-template	not-applicable
@@ -148,6 +150,7 @@ tracked-work	conventions-wired	not-applicable
 tracked-work	deviation-reason	not-applicable
 tracked-work	history-complete	not-applicable
 tracked-work	ingredients-present	pass
+tracked-work	key-bridge	not-applicable
 tracked-work	launcher-only	not-applicable
 tracked-work	local-compat-decision	pass
 tracked-work	msc-template	not-applicable
