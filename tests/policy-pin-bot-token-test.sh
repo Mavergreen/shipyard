@@ -6,6 +6,12 @@ here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 scripts="${SHIPYARD_TEST_SCRIPTS:-$here/scripts}"
 model=$scripts/policy/workflow/model.sh
 w=$(mktemp -d "${TMPDIR:-/tmp}/pin-bot-token.XXXXXX");trap 'rm -rf "$w"' EXIT
+# spec: scripts/policy/registry.tsv -- publish the verified source-bound token-separation scope.
+sh "$scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="pin-bot-token-separated" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry" || {
+ echo 'FAIL: pin-bot-token-separated is absent from implemented policy coverage'
+ exit 1
+}
 cat > "$w/pins-bot.yml" <<'YAML'
 name: pins-bot
 on:
