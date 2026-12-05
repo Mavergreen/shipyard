@@ -4,6 +4,7 @@
 #          shipyard_latest_tag REPO
 #          shipyard_fetch_pinned URL SHA256 CACHE_DIR TARBALL_NAME [tar-member...]
 #          shipyard_release_sha RELEASE_URL ASSET
+#          shipyard_checksum_entry SHA256SUMS ASSET
 #          shipyard_fetch_verified URL SHA256 CACHE_DIR TARBALL_NAME
 #          shipyard_fetch_extract URL SHA256 CACHE_DIR TARBALL_NAME [tar-member...]
 #          shipyard_fetch_publish CACHE_DIR EXTRACT_DIR
@@ -158,16 +159,34 @@ shipyard_curl() {
   return "$_sc_out"
 }
 
+# spec: tests/mavericks_fetch.bats -- bind the digest to the complete checksum filename, including internal spaces.
+shipyard_checksum_entry() {
+  [ "$#" -eq 2 ] && [ -n "$2" ] && [ -r "$1" ] || return 1
+  LC_ALL=C SHIPYARD_CHECKSUM_ASSET="$2" awk '
+    /^[^ \t]+[ \t]/ {
+      name=substr($0,length($1)+1)
+      sub(/^[ \t]+/,"",name)
+      sub(/^\*/,"",name)
+      if(name==ENVIRON["SHIPYARD_CHECKSUM_ASSET"]) {
+        matches++
+        digest=$1
+      }
+    }
+    END {
+      if(matches!=1 || length(digest)!=64 || digest~/[^0-9a-f]/)exit 1
+      print digest
+    }
+  ' < "$1"
+}
+
 shipyard_release_sha() {
   _rs_t="$(mktemp "${TMPDIR:-/tmp}/shipyard_sums.XXXXXX")" || return 1
   shipyard_curl --quiet "$1/SHA256SUMS" "$_rs_t" || {
     rm -f "$_rs_t"; echo "shipyard_fetch: could not fetch $1/SHA256SUMS: $shipyard_curl_why" >&2; return 1; }
-  _rs_sha="$(awk -v f="$2" '$2 == f || $2 == "*" f { print $1 }' "$_rs_t")"
+  _rs_rc=0
+  _rs_sha="$(shipyard_checksum_entry "$_rs_t" "$2")" || _rs_rc=$?
   rm -f "$_rs_t"
-  case "$_rs_sha" in
-    *[!0-9a-f]*|'') echo "shipyard_fetch: $2 is not listed (once) in $1/SHA256SUMS" >&2; return 1 ;;
-  esac
-  [ "${#_rs_sha}" -eq 64 ] || { echo "shipyard_fetch: $2 is not listed (once) in $1/SHA256SUMS" >&2; return 1; }
+  [ "$_rs_rc" -eq 0 ] || { echo "shipyard_fetch: $2 is not listed (once) in $1/SHA256SUMS" >&2; return 1; }
   printf '%s\n' "$_rs_sha"
 }
 

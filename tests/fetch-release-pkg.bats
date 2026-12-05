@@ -31,6 +31,15 @@ teardown() { rm -rf "$WORK"; }
   [[ "$output" == *"other.pkg is not listed"* ]] || false
 }
 
+@test "a checksum record for a filename with the requested name as its first word does not verify it" {
+  mv "$REL/SHA256SUMS" "$WORK/original"
+  awk '{print $0 " copy"}' "$WORK/original" > "$REL/SHA256SUMS"
+  run sh "$HELPER" shipyard v1.0.9 mavericks-shipyard-1.0.9.pkg "$WORK/out"
+  [ "$status" -eq 1 ]
+  [ ! -e "$WORK/out/mavericks-shipyard-1.0.9.pkg" ]
+  [[ "$output" == *"mavericks-shipyard-1.0.9.pkg is not listed"* ]] || false
+}
+
 @test "a release with no SHA256SUMS fails" {
   rm "$REL/SHA256SUMS"
   run sh "$HELPER" shipyard v1.0.9 mavericks-shipyard-1.0.9.pkg "$WORK/out"

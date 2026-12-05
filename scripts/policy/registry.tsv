@@ -81,7 +81,7 @@ explicit-target-complete	artifact	declared	-	typed	scoped	explicit-target-comple
 export-exclusions	operation	installed-tree-export-scope	rules/installed-helper.sh	typed	none	export-exclusions.md	implemented	mavergreen-link	installed-helper	target-volume-manifest-and-repeatable-export-exclusions	tests/policy-installed-helper-output-test.sh
 feed	artifact	declared	rules/artifact.sh	typed	scoped	feed.md	implemented	check	artifact	source-planned-dist,native-package-and-appcast-reader	tests/policy-artifact-feed-test.sh
 fetch-pinned	checkout	declared	-	typed	scoped	fetch-pinned.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-fetch-verified	operation	declared	-	typed	scoped	fetch-verified.md	planned	check	operation	legacy-home=scripts/shipyard-launcher.sh	pending
+fetch-verified	operation	checksummed-upstream-and-release-assets	fetch-pinned-source.sh	typed	none	fetch-verified.md	implemented	fetch-verified	verified-source-fetch	declared-or-exact-published-sha256-before-archive-publication	tests/fetch-release-pkg.bats
 first-readme-reviewed	operation	first-published-release	lifecycle-plan.sh	path	none	first-readme-reviewed.md	implemented	release	lifecycle	authenticated-complete-release-history-and-committed-readme	tests/lifecycle-preflight-test.sh
 forced-build	workflow	same-tree-action	workflow/same-tree-force.sh	reuse-decision	none	forced-build.md	implemented	check	workflow	event-and-dispatch-input	tests/same-tree-action-test.sh
 github-topics	remote	source-declared-repository	remote.sh	typed	none	github-topics.md	implemented	check	remote	complete-source-and-fresh-Fleet-topics	tests/policy-remote-contract-test.sh

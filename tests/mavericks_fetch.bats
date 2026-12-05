@@ -546,6 +546,15 @@ bare_path() {  # $1 = dir: the tools a fetch uses, without shasum or sha256sum
   run shipyard_release_sha "file://$WORK" b.tar; [ "$status" -eq 0 ]; [ "$output" = "$SHA" ]
 }
 
+@test "shipyard_release_sha: shared checksum reader matches a complete filename" {
+  printf '%s  a.tar copy\n' "$SHA" > "$WORK/SHA256SUMS"
+  run shipyard_release_sha "file://$WORK" a.tar
+  [ "$status" -eq 1 ]
+  run shipyard_release_sha "file://$WORK" 'a.tar copy'
+  [ "$status" -eq 0 ]
+  [ "$output" = "$SHA" ]
+}
+
 @test "shipyard_release_sha: an unlisted, ambiguous or missing SHA256SUMS fails" {
   printf '%s  a.tar\n%s  a.tar\n' "$SHA" "$SHA" > "$WORK/SHA256SUMS"
   run shipyard_release_sha "file://$WORK" c.tar; [ "$status" -eq 1 ]; [[ "$output" == *"c.tar is not listed"* ]] || false

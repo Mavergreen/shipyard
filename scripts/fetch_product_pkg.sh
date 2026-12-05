@@ -62,11 +62,8 @@ trap 'exit 143' TERM
 tmp="$(mktemp -d "$DEST.tmp.XXXXXX")"
 shipyard_curl "$BASE/SHA256SUMS" "$tmp/SHA256SUMS" || {
   echo "fetch_product_pkg: could not fetch $BASE/SHA256SUMS: $shipyard_curl_why" >&2; exit 1; }
-SHA="$(awk -v f="$ASSET" '$2 == f || $2 == "*" f { print $1 }' "$tmp/SHA256SUMS")"
-case "$SHA" in
-  *[!0-9a-f]*|'') echo "fetch_product_pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1 ;;
-esac
-[ "${#SHA}" -eq 64 ] || { echo "fetch_product_pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1; }
+SHA="$(shipyard_checksum_entry "$tmp/SHA256SUMS" "$ASSET")" || {
+  echo "fetch_product_pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1; }
 shipyard_lock_take "$DEST.lock" "${SHIPYARD_LOCK_WAIT:-900}" || {
   echo "fetch_product_pkg: $DEST.lock is still held after ${shipyard_lock_waited}s; remove it if no fetch of $DEST is running" >&2; exit 1; }
 locked=1
