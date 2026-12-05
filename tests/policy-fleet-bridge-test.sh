@@ -178,6 +178,10 @@ policy_fixture "$w/self-product";r=$w/self-product
 mkdir -p "$r/.github/workflows"
 printf 'on:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
 cp -pR "$scripts" "$r/scripts"
+# spec: scripts/policy/rules/renovate.sh -- a self-selected policy with the validator pin must also track its preset.
+if [ -f "$scripts/renovate.pin" ]; then
+  cp -p "$scripts/../default.json" "$r/default.json"
+fi
 # spec: scripts/policy/registry.sh -- a self-selected policy checkout tracks its named suites along with its registry.
 awk -F '\t' '$8=="implemented" {print $12}' "$scripts/policy/registry.tsv" > "$w/fixture-paths"
 LC_ALL=C sort -u "$w/fixture-paths" > "$w/unique-fixtures"
