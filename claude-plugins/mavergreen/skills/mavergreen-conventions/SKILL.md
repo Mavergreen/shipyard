@@ -1352,14 +1352,9 @@ publish itself.
 
 ### A release is a declared state, not an event
 
-A release is the realisation of a declared state, not the side effect of an event. The design spec
-was a superpowers working file and is not tracked; this section is its durable form. It changes what "should this push
-publish" means: not "did something happen" but "does a release already carry this exact state" —
-which is why publishing is idempotent rather than triggered.
+<!-- shipyard-policy retired a-release-is-a-declared-state-not-an-event:2 -->
 
-**The declared state EXCLUDES the source tree.** That is what makes "a push causes CI feedback and
-almost never a release" a *property of the design* rather than a rule somebody has to remember: an
-ordinary commit moves no declared input, so it renders the same digest and publishes nothing.
+<!-- shipyard-policy retired a-release-is-a-declared-state-not-an-event:3 -->
 
 - **A product declares its state in a `## Declared state` section of `INGREDIENTS.md`**:
   `- <name>: <path>` or `- <name>: <path>:<KEY>`, one entry per line, names **canonical** so renaming
@@ -2407,10 +2402,7 @@ facts="$(sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" "$DIST" "$VER")"
 printf '%s\n' "$facts" | sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"
 ```
 
-It exists because every piece was already checked in isolation — the compat guard reads binaries,
-`set_install_floor` stamps a floor, `sign_and_appcast` signs, `publish-release` checksums — and
-**nothing asserted they agree with each other**. A release whose `.pkg`, appcast, checksums and tag
-disagree is incoherent however it was built.
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:5 -->
 
 | Axis | Checked |
 |---|---|
@@ -2454,9 +2446,7 @@ a user can read what a release was made from.
 - version:upstream-swift-*.pkg: mirrored verbatim from swift.org, so the version is upstream's own
 ```
 
-Scoping is the point: swift-toolchain republishing swift.org's `.pkg` must not license the
-build-support tarball it *does* build to drift. An unscoped deviation quietly covers artifacts nobody
-meant to excuse.
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:18 -->
 
 **The same block, and the same parser (`deviations.sh`), covers twelve of the family-conventions
 checks, under thirteen names** — name the check and scope it to the file: `registry-read:<path>` (check
@@ -2482,11 +2472,7 @@ declaration whose path is not a tracked directory or whose component names no `T
 vendored file is never edited: a change to upstream goes in a patch applied at build time, or upstream.
 Revisit: a vendored tree needs a local edit.
 
-Beyond the gate and the artifact checker, `ingredient-notes.sh` reads `unlinked:<pin path>[:KEY]`
-("Release notes", above): a moved pin with no change notes to link. It is the one kind whose scope
-may end in `:KEY` (uppercase, as the pin's assignment spells it), because a release-notes link
-belongs to a pin, the file plus its KEY; `deviations.sh` refuses a `:KEY` on any other kind, where it
-could never match and would excuse nothing in silence, and refuses an `unlinked` with no scope or `*`.
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:21 -->
 
 **One C++ runtime per process (`cxxabi`).** Two copies of libc++abi in one process each keep their own
 exception and type-info state, so a throw that passes from one to the other is not caught, or
@@ -2499,8 +2485,7 @@ path. Hidden definitions count: codex-cli's `bin/codex-code-mode-host` carried a
 private externals, and it is still a second runtime.
 
 <!-- shipyard-policy retired artifact-conformance-checked-at-package-time:23 -->
-- **A deliberate copy is declared**, scoped to the installed path:
-  `- cxxabi:<glob>: <reason>; exit: <how it goes away>`. The failure message prints the line to add.
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:24 -->
 - **Grandfathered paths warn.** A `cxxabi <repo> <path>` line in `scripts/conventions-grandfathered`
   (the path as the facts spell it, spaces as `%20`) turns that path's failure into a `::warning::` for
   that repo, known from `$GITHUB_REPOSITORY` (see "Grandfathered findings", below). Linking libcxx22, or
@@ -2641,9 +2626,7 @@ see it, so they use the absolute path, `/usr/local/mavergreen/bin/<cmd>` — on 
 adds that directory to `$GITHUB_PATH` for the job. Reconsider if a real user workflow cannot be made to work
 through `paths.d` plus absolute paths.
 
-Everything in a product's `bin/`, `sbin/` and `share/man/man*/` is exported by default; `--exclude
-<path in the tree>` keeps one out (shipyard excludes `bin/cmake`, `bin/ctest` and `bin/cpack`, so
-only its `shipyard-*` launchers reach the farm; the cmake product excludes those bare names too).
+<!-- shipyard-policy retired install-layout-and-identity:5 -->
 
 **A product's pre-uninstall hook** is a fixed path in its tree,
 `<product>/libexec/mavergreen/pre-uninstall` — no manifest key, and never a symlink (the helper
@@ -2783,15 +2766,7 @@ the first error.
 
 ### The base component, `dev.mavergreen.base`
 
-**Every product archive carries the helper, as the component `dev.mavergreen.base`, listed first**,
-so any single product installs on a clean box. `set_install_floor.sh` adds it — built by
-`build-base-component.sh` from the packaging shipyard's own copy of the helper, and versioned with
-that shipyard — checks that it came out first, and refuses `--identifier dev.mavergreen.base` for the
-product itself. First, for its postinstall: Installer lays down every payload before running any
-postinstall, then runs the postinstalls in Distribution order, so a base listed first has installed
-or upgraded `/usr/local/bin/mavergreen` before the product's postinstall runs it (a product's
-*preinstall* runs before the base's payload lands, so it uses the helper only if one is already
-installed). The product postinstall also falls back to the newest helper staged under `.base/`.
+<!-- shipyard-policy retired the-base-component-dev-mavergreen-base:2 -->
 
 **A product over 4 GiB ships as several components in one archive**, since a component's BOM records
 its total size in 32 bits. `set_install_floor.sh` takes `--component` once per component, in order,
