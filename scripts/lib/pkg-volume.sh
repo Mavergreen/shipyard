@@ -4,7 +4,11 @@ shipyard_pkg_volume() (
  set -eu
  volume_pending=;volume_lock=
  trap 'volume_status=$?;if [ -n "$volume_pending" ];then find "$volume_pending" -type d -exec chmod u+rwx {} \;;rm -rf "$volume_pending";fi;find "$T" -type d -exec chmod u+rwx {} \;;[ -z "$volume_lock" ] || rmdir "$volume_lock";exit "$volume_status"' EXIT
- volume_out=;volume_origins=
+ volume_out=;volume_origins=;volume_owner=
+ if [ "$cmd" = namespace ] && [ "${1-}" = --manifest-owner ];then
+  volume_origins=$T/volume-manifest-origins
+  volume_owner=$2
+ fi
  if [ "$cmd" = volume ];then
   volume_out=$1
   [ "${2-}" != --manifest-origins ] || volume_origins=$T/volume-manifest-origins
@@ -96,6 +100,13 @@ shipyard_pkg_volume() (
  awk -F '\t' -f "$SELF/lib/pkg-volume-namespace.awk" "$T/volume-locations" "$T/volume-members" > "$T/volume-expected-unsorted" || die 'ambiguous installed volume namespace'
  # spec: tests/set-install-floor-base-test.sh -- reject conflicting component files without writing an unpacked release-sized volume.
  if [ "$cmd" = namespace ];then
+  # spec: tests/set-install-floor-base-test.sh -- bind the manifest to the actual component after applying its install location.
+  if [ -n "$volume_owner" ];then
+   awk -F '\t' -v owner="$volume_owner" '
+    {if(NF!=5 || $1!="origin" || $3!=owner || $5!="file")bad=1;count++}
+    END{exit bad || count!=1}
+   ' "$volume_origins" || die "exactly one regular installed product manifest must belong to $volume_owner"
+  fi
   volume_check_input
   exit 0
  fi

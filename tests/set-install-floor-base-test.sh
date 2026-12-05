@@ -8,6 +8,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/floor-base.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 mkdir -p "$w/root/usr/local/mavergreen/x" "$w/c"; echo x > "$w/root/usr/local/mavergreen/x/f"
+cat > "$w/root/usr/local/mavergreen/x/mavergreen.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>product</key><string>x</string>
+  <key>identifier</key><string>dev.mavergreen.x</string>
+  <key>version</key><string>1.0</string>
+</dict></plist>
+PLIST
 SD="$(sh "$here/../scripts/fetch_stevedore.sh")" || fail "fetch_stevedore.sh failed -- the pkg block is the only gate for this seam, so it cannot be skipped"
 "$SD" component --root "$w/root" --identifier dev.mavergreen.x --version 1.0 --install-location / --mtime "$SOURCE_DATE_EPOCH" --out "$w/c/x.pkg"
 sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
@@ -43,6 +51,30 @@ sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title
 "$SD" expand "$w/three.pkg" "$w/x3"
 [ "$(choices "$w/x3/Distribution")" = "dev.mavergreen.base dev.mavergreen.x dev.mavergreen.x.part-2 dev.mavergreen.x.part-3 " ] \
   || fail "three components follow the base in the order given: $(choices "$w/x3/Distribution")"
+
+# spec: scripts/policy/explain/large-package-components.md -- only the first product component may own the installed manifest.
+mkdir -p "$w/main-without-manifest" "$w/relocated-part"
+printf 'main payload\n' > "$w/main-without-manifest/data"
+cp "$w/root/usr/local/mavergreen/x/mavergreen.plist" "$w/relocated-part/mavergreen.plist"
+"$SD" component --root "$w/main-without-manifest" --identifier dev.mavergreen.x --version 1.0 --install-location / \
+  --mtime "$SOURCE_DATE_EPOCH" --out "$w/c/main-without-manifest.pkg"
+mkpart dev.mavergreen.x.part-2 x-moved-manifest.pkg '' "$w/relocated-part" /usr/local/mavergreen/x
+rc=0
+sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/main-without-manifest.pkg" \
+  --component "$w/c/x-moved-manifest.pkg" --out "$w/moved-manifest.pkg" > "$w/err" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || fail "a relocated part manifest must be refused (exit 2); got $rc"
+grep -Fq 'installed product manifest must belong to dev.mavergreen.x' "$w/err" ||
+  fail "the manifest ownership diagnostic must name the main component: $(cat "$w/err")"
+[ ! -e "$w/moved-manifest.pkg" ] || fail 'a refused part manifest writes no output package'
+
+mkpart dev.mavergreen.x.part-2 x-other-manifest.pkg '' "$w/relocated-part" /usr/local/mavergreen/other
+rc=0
+sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
+  --component "$w/c/x-other-manifest.pkg" --out "$w/other-manifest.pkg" > "$w/err" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || fail "a second product manifest in a part must be refused (exit 2); got $rc"
+grep -Fq 'installed product manifest must belong to dev.mavergreen.x' "$w/err" ||
+  fail "the additional manifest was not rejected for its component ownership: $(cat "$w/err")"
+[ ! -e "$w/other-manifest.pkg" ] || fail 'a rejected second manifest writes no output package'
 
 # spec: scripts/set_install_floor.sh -- different component install locations still share one installed namespace.
 mkpart dev.mavergreen.x.part-2 x-conflict.pkg '' "$w/root/usr/local/mavergreen/x" /usr/local/mavergreen/x
@@ -178,5 +210,19 @@ chmod 0755 "$w/bin/git"
 ) > "$w/epoch-output" 2>&1 || { cat "$w/epoch-output"; fail "the wrapper must build with a checkout-derived epoch"; }
 [ "$(cat "$EPOCH_READS")" = read ] || fail "the wrapper and base must share a single checkout epoch read"
 cmp "$w/out.pkg" "$w/resolved-epoch.pkg" || fail "a checkout-derived epoch must give the same archive as the explicit epoch"
+
+# spec: scripts/policy/explain/large-package-components.md -- the actual writer must refuse the aggregate boundary before publishing.
+# platform: use sparse files on Linux so this fixture does not allocate 4 GiB on a Mavericks HFS+ volume.
+if [ "$(uname -s)" = Linux ];then
+  mkdir "$w/large"
+  dd if=/dev/null of="$w/large/first" bs=1024 count=0 seek=2097152 2>/dev/null
+  dd if=/dev/null of="$w/large/second" bs=1024 count=0 seek=2097152 2>/dev/null
+  rc=0
+  sh "$here/../scripts/build_component_pkg.sh" --root "$w/large" --identifier dev.mavergreen.x --version 1.0 \
+    --install-location / --out "$w/oversize.pkg" > "$w/err" 2>&1 || rc=$?
+  [ "$rc" -eq 2 ] && grep -Fq 'payload too large' "$w/err" ||
+    fail "the actual component writer must refuse 4 GiB of payload: $(cat "$w/err")"
+  [ ! -e "$w/oversize.pkg" ] || fail 'oversize payload published an output package'
+fi
 
 echo "PASS: set-install-floor-base"

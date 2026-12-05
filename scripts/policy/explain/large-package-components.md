@@ -1,10 +1,22 @@
 # large-package-components
 
-State: planned migration; no executable enforcement is claimed.
+State: planned for complete large-product acceptance. The component assembly and receipt-cleanup paths have scoped proof.
 
 Contract: Products over4GiB use ordered disjoint components in one archive after base. First product component carries identity/manifest/scripts; parts numbered from2 use identifier.part-N, no scripts or helper registration. Uninstall forgets part receipts. Revisit only on demonstrated10.9 acceptance of a component over4GiB.
 
 Intended home: `scripts/set_install_floor.sh`.
+
+The shared component writer rejected an aggregate of 4,294,967,296 bytes
+from two 2 GiB files on Mavericks with pinned Stevedore 20261202.1.
+It exited 2 before producing a package. The multipart writer checks the
+ordered component identities, script-free additional parts, and disjoint
+installed file paths. Exactly one regular product manifest must install from
+the first product component, even when a later part has its own install
+location. Validation uses the package reader's native namespace listing.
+
+The packaged helper fixture verifies that uninstall selects the product
+receipt and the matching `.part-N` receipt identifiers. A full install and
+uninstall of a genuinely split large product on the target remains open.
 
 ## Source context
 
