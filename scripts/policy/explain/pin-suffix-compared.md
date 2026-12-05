@@ -7,11 +7,9 @@ locally declared regex managers against captured tracked pin files. It verifies
 that a numeric versioning group covers the counter's exact bytes. Exit 1
 signals a comparison failure. Exit 2 signals unavailable evidence, including a
 missing local Go compiler or an unsupported manager configuration.
-`check-family-conventions.sh --require-native-renovate-counter` requires the
-same result locally. The shared CI workflow enables this mode and supplies
-its pinned compiler when tracked source declares an enabled regex manager.
-The ordinary local gate retains its legacy comparison when native evidence
-is unavailable.
+The family gate requires this result in both local and CI runs. The shared
+CI workflow supplies its pinned compiler when tracked source declares an
+enabled regex manager.
 
 ## Source context
 
