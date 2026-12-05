@@ -9,7 +9,7 @@
 #                                   rendering updater/{updatecheck.plist,agent-load}.in per product
 #   scripts/sign_and_appcast.sh  -- sign a .pkg (via ed25519-sign) then write its feed, <short>.xml (gen_appcast.sh)
 set(MAVERICKS_SHARED_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "mavericks-shipyard root")
-include("${MAVERICKS_SHARED_DIR}/MavericksDecisions.cmake")   # mavericks_reject_placeholder_icon()
+include("${MAVERICKS_SHARED_DIR}/MavericksDecisions.cmake")   # shipyard_require_icon_file()
 include("${MAVERICKS_SHARED_DIR}/MavericksCompatGuard.cmake")   # mavericks_assert_binary_compatible()
 include("${MAVERICKS_SHARED_DIR}/scripts/policy/updater.cmake")
 
@@ -167,7 +167,7 @@ function(mavericks_add_updater_app)
   # guard; NO icon requires an explicit generic opt-in and ships the standard macOS app icon
   # (empty CFBundleIconFile) -- embedding no artwork at all.
   if(A_ICON)
-    mavericks_reject_placeholder_icon("${A_NAME}" "${A_ICON}")
+    shipyard_require_icon_file("${A_NAME}" "${A_ICON}" "${A_ALLOW_GENERIC}")
     get_filename_component(MAVERICKS_ICON_NAME "${A_ICON}" NAME_WE)
   elseif(A_ALLOW_GENERIC OR MAVERICKS_ALLOW_GENERIC_ICON)
     set(MAVERICKS_ICON_NAME "")   # empty CFBundleIconFile => generic macOS app icon, no artwork shipped

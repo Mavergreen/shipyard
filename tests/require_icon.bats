@@ -1,10 +1,9 @@
 #!/usr/bin/env bats
 # platform: host-agnostic
-# mavericks_require_icon: forced icon decision (FATAL unless real .icns or explicit generic).
+# spec: MavericksDecisions.cmake -- configure requires a declared icon or explicit generic opt-in.
 SHARED="${BATS_TEST_DIRNAME}/.."
 
-# Configure a tiny project whose CMakeLists calls mavericks_require_icon with $1 (extra args).
-# Echoes cmake's combined output; status reflects configure success/failure.
+# platform: Bats run captures configure output and exit status for each generated project.
 try_icon() {  # $1 = the require-icon args line; $2 (optional) = extra -D flags
   d="$(mktemp -d "${TMPDIR:-/tmp}/reqicon.XXXXXX")"
   cat > "$d/CMakeLists.txt" <<EOF
@@ -54,6 +53,20 @@ EOF
   try_icon "TARGET app ICNS /no/such/AppIcon.icns"
   [ "$status" -ne 0 ] || { echo "$output"; return 1; }
   [[ "$output" == *"Refusing to build"* ]] || return 1
+}
+
+@test "require_icon: ICNS declared but no placeholder hash registry -> configure FATAL" {
+  d="$(mktemp -d "${TMPDIR:-/tmp}/reqph.XXXXXX")"; : > "$d/AppIcon.icns"
+  cat > "$d/CMakeLists.txt" <<EOF
+cmake_minimum_required(VERSION 3.16)
+project(t LANGUAGES NONE)
+include("${SHARED}/MavericksDecisions.cmake")
+add_custom_target(app)
+mavericks_require_icon(TARGET app ICNS "$d/AppIcon.icns")
+EOF
+  run cmake "-DMAVERICKS_PLACEHOLDER_DENYLIST=$d/missing" -S "$d" -B "$d/b"
+  st=$status; out="$output"; rm -rf "$d"
+  [ "$st" -ne 0 ] && [[ "$out" == *"without placeholder hash registry"* ]] || { echo "$out"; return 1; }
 }
 
 @test "require_icon: a denylisted PLACEHOLDER icns -> configure FATAL" {

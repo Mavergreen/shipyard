@@ -6,10 +6,13 @@ SHARED="${BATS_TEST_DIRNAME}/.."
 mk() {
   d="$(mktemp -d "${TMPDIR:-/tmp}/updgen.XXXXXX")"
   mkdir -p "$d/Fake.framework"
+  printf 'solid-fill placeholder\n' > "$d/placeholder.icns"
+  shasum -a 256 "$d/placeholder.icns" > "$d/deny.sha256"
   cat > "$d/CMakeLists.txt" <<EOF
 cmake_minimum_required(VERSION 3.16)
 project(t LANGUAGES OBJC)
 include("${SHARED}/MavericksSparkle.cmake")
+set(MAVERICKS_PLACEHOLDER_DENYLIST "$d/deny.sha256")
 mavericks_add_updater_app(
   PRODUCT $1
   CONFIRM_TITLE T CONFIRM_BODY B
@@ -26,6 +29,27 @@ EOF
   mk openssh ""
   [ "$status" -ne 0 ] || { echo "$output"; rm -rf "$d"; return 1; }
   [[ "$output" == *"no ICON"* ]] || { echo "$output"; rm -rf "$d"; return 1; }
+  rm -rf "$d"
+}
+
+@test "add_updater_app: declared missing icon or directory fails during configure" {
+  for specified in missing.icns Fake.framework; do
+    mk openssh "ICON \"\${CMAKE_CURRENT_SOURCE_DIR}/$specified\" ALLOW_GENERIC"
+    [ "$status" -ne 0 ] || { echo "$output"; rm -rf "$d"; return 1; }
+    [[ "$output" == *"Refusing to build openssh-updater"* ]] || { echo "$output"; rm -rf "$d"; return 1; }
+    rm -rf "$d"
+  done
+}
+
+@test "add_updater_app: registered placeholder requires explicit ALLOW_GENERIC" {
+  icon='ICON "${CMAKE_CURRENT_SOURCE_DIR}/placeholder.icns"'
+  mk openssh "$icon"
+  [ "$status" -ne 0 ] && [[ "$output" == *"PLACEHOLDER"* ]] || { echo "$output"; rm -rf "$d"; return 1; }
+  rm -rf "$d"
+  mk openssh "$icon ALLOW_GENERIC"
+  [ "$status" -eq 0 ] || { echo "$output"; rm -rf "$d"; return 1; }
+  grep -A1 CFBundleIconFile "$d/b/openssh-updater-Info.plist" | grep -q '<string>placeholder</string>' \
+    || { cat "$d/b/openssh-updater-Info.plist"; rm -rf "$d"; return 1; }
   rm -rf "$d"
 }
 

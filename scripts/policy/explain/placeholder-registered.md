@@ -1,6 +1,8 @@
 # placeholder-registered
 
-State: planned migration; this entry does not claim portable enforcement.
+State: planned. The shared configure check rejects registered hashes. The
+same-change registration requirement also needs evidence that edited artwork
+was generated as a placeholder.
 
 Existing or intended home: `scripts/check-preset-icons.sh`. Tier: artifact.
 

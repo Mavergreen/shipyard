@@ -1,8 +1,12 @@
 # icon-explicit
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented at configure time by both bundle entry points. A declared
+icon must be a file. The shared check refuses registered placeholders unless
+the caller explicitly opts into generic artwork. With no icon path, both entry
+points require an explicit generic opt-in.
 
-Existing or intended home: `scripts/check-preset-icons.sh`. Tier: artifact.
+Home: `scripts/policy/icon-decision.cmake`. Tier: operation.
+Fixtures: `tests/require_icon.bats` and `tests/updater_generic_icon.bats`.
 
 ## Source context
 
@@ -31,4 +35,5 @@ Binding: Finding: icon-explicit: every shipped app/updater has explicit icon, mi
 > listed in shipyard's `scripts/placeholder-icons.sha256`. The one way to ship a generic/
 > placeholder icon is the explicit opt-in `-DMAVERICKS_ALLOW_GENERIC_ICON=ON` (or `ALLOW_GENERIC`).
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+The standalone updater command also requires exactly one of `--icon` and
+`--generic-icon` before it configures.
