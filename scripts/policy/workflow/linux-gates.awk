@@ -42,13 +42,13 @@ function required_linux(wf,j, key,k,dep,platform,outcome,result,condition) {
  key=wf SUBSEP j
  if(key in required_runner)return required_runner[key]
  if(active_needs[key]++)fail("workflow prerequisites contain a cycle")
- condition=ordinary_condition(wf,j)
+ condition=(topology_only?"required":ordinary_condition(wf,j))
  result=(condition=="unknown"?"unknown":"absent")
  if(condition=="required")for(k=1;k<=needs_count[wf,j];k++) {
   dep=needs[wf,j,k]
   if(!registered[wf,dep])fail("workflow prerequisite is missing")
   platform=likely_linux(wf,dep)
-  if(platform=="linux" && !tolerates_failure[wf,dep]) {result="required";break}
+  if(platform=="linux" && (topology_only || !tolerates_failure[wf,dep])) {result="required";break}
   if(platform=="unknown")result="unknown"
   outcome=required_linux(wf,dep)
   if(outcome=="required") {result=outcome;break}
@@ -103,7 +103,7 @@ END {
    }
    if(platform!="mac")continue
    outcome=required_linux(wf,j)
-   if(outcome=="required")record("pass",subject,"successful Linux work precedes this Mac job","-")
+   if(outcome=="required")record("pass",subject,topology_only?"Linux work precedes this Mac job":"successful Linux work precedes this Mac job","-")
    else if(grandfather[file ":" j])record("exempt-with-record",subject,"the exact repository and job have an existing Linux gate allowance","remove the allowance when the job has a Linux predecessor")
    else if(outcome=="unknown")record("blocked",subject,"the Linux runner or the required dependency condition is unresolved","use a complete local runner and required needs declaration")
    else record("fail",subject,"no successful Ubuntu or shared Linux workflow precedes the Mac job","require a Linux gate through needs before taking a Mac runner")
