@@ -12,7 +12,9 @@ cat > "$w/fleet.json" <<'JSON'
  "findings":[
   {"repo":"widget","item":"widget#8","url":"https://github.com/Mavergreen/widget/pull/8",
    "kind":"stuck-pr","since":"2026-12-03T00:00:00Z","why":"Verify Swift tarball pins failed","fix":"Review the failing check",
-   "pull_request_author":"renovate[bot]","blocker":"failed-current-head-check"},
+   "pull_request_author":"renovate[bot]","blocker":"failed-current-head-check",
+   "blocker_evidence":{"head":"cccccccccccccccccccccccccccccccccccccccc","base":"main",
+     "check_id":301,"check_name":"Verify Swift tarball pins","conclusion":"failure"}},
   {"repo":"other","item":"other#9","url":"https://github.com/Mavergreen/other/issues/9",
    "kind":"needs-reply","since":"2026-12-03T00:00:00Z","why":"contributor spoke last","fix":"Suggested reply: other repository"},
   {"repo":"widget","item":"widget#2","url":"https://github.com/Mavergreen/widget/issues/2",
@@ -41,13 +43,26 @@ awk -F '\t' '
  $1=="result" {results++}
  $1=="result" && $2=="stuck-renovate-diagnosed" && $3=="pass" &&
  $4=="https://github.com/Mavergreen/widget/pull/8" &&
- $5=="Verify Swift tarball pins failed" && $6=="Review the failing check" {diagnosed++}
+ $5~/Verify Swift tarball pins failed/ && $5~/head=cccccccccccccccccccccccccccccccccccccccc/ &&
+ $5~/check=301/ && $6=="Review the failing check" {diagnosed++}
  END{exit !(results==1 && diagnosed==1)}
 ' "$w/renovate" || { cat "$w/renovate";exit 1; }
-for change in human-author no-blocker;do
+# spec: scripts/policy/explain/stuck-renovate-diagnosed.md -- conflict and approval use distinct provider evidence.
+for diagnosis in merge-conflict workflow-approval-required;do
+ case "$diagnosis" in
+  merge-conflict) sed 's/failed-current-head-check/merge-conflict/;s/"base":"main",/"base":"main"}},/;/"check_id"/d' "$w/fleet.json" > "$w/change";;
+  workflow-approval-required) sed 's/failed-current-head-check/workflow-approval-required/;s/"conclusion":"failure"/"conclusion":"action_required"/' "$w/fleet.json" > "$w/change";;
+ esac
+ sh "$policy/remote.sh" attention-report --repo Mavergreen/widget --finding renovate-diagnosis < "$w/change" > "$w/confirmed"
+ sh "$policy/format.sh" validate "$w/confirmed"
+ awk -F '\t' '$1=="result" && $2=="stuck-renovate-diagnosed" && $3=="pass" {found++} END{exit found!=1}' "$w/confirmed"
+done
+for change in human-author no-blocker legacy-unbound invalid-conclusion;do
  case "$change" in
   human-author) sed 's/renovate\[bot\]/maintainer/' "$w/fleet.json" > "$w/change";;
   no-blocker) sed 's/,"blocker":"failed-current-head-check"//' "$w/fleet.json" > "$w/change";;
+  legacy-unbound) sed '/"blocker_evidence"/d;/"check_id"/d;s/"blocker":"failed-current-head-check",/"blocker":"failed-current-head-check"},/' "$w/fleet.json" > "$w/change";;
+  invalid-conclusion) sed 's/"conclusion":"failure"/"conclusion":"cancelled"/' "$w/fleet.json" > "$w/change";;
  esac
  status=0
  sh "$policy/remote.sh" attention-report --repo Mavergreen/widget --finding renovate-diagnosis < "$w/change" > "$w/blocked" || status=$?

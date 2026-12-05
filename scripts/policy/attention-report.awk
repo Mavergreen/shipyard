@@ -21,6 +21,28 @@ function finding_fields(path) {
  blocker=((path "/blocker") in K?string_field(path "/blocker"):"")
  if(kind!~/^(cannot-read|stuck-pr|red-workflow|needs-reply|retry-in-progress)$/)refuse("unknown finding kind")
 }
+# spec: tests/policy-attention-report-test.sh -- require the provider's observed current head and typed diagnostic fields.
+function diagnosis_evidence(path, head,base,check,name,conclusion) {
+ if(!(path in K))return 0
+ require(path,"map")
+ head=string_field(path "/head")
+ base=string_field(path "/base")
+ if(length(head)!=40 || head!~/^[0-9a-f]+$/ || base=="" || base~/%09|%0A|%0D/)return 0
+ if(blocker=="merge-conflict") {
+  if((path "/check_id") in K || (path "/check_name") in K || (path "/conclusion") in K)return 0
+  why=why " [head=" head ", base=" base "]"
+  return 1
+ }
+ count_field(path "/check_id")
+ check=V[path "/check_id"]
+ name=string_field(path "/check_name")
+ conclusion=string_field(path "/conclusion")
+ if(check=="0" || name=="" ||
+    (blocker=="failed-current-head-check" && conclusion!~/^(failure|timed_out)$/) ||
+    (blocker=="workflow-approval-required" && conclusion!="action_required"))return 0
+ why=why " [head=" head ", base=" base ", check=" check ", conclusion=" conclusion "]"
+ return 1
+}
 function add_finding( number,prefix,pull) {
  prefix=repo "#"
  if(index(item,prefix)!=1)refuse("finding item is outside the selected repository")
@@ -38,7 +60,8 @@ $1~/^(map|list|scalar)$/ {
  K[$2]=$1;T[$2]=$3;V[$2]=$4
  if($2=="$" || $2~/^\$\/(schema|command|generated|checked|findings)$/ ||
     $2~/^\$\/checked\/(repos|prs|issues|runs)$/ ||
-    $2~/^\$\/findings\/[0-9]+(\/(repo|item|url|kind|since|why|fix|pull_request_author|blocker))?$/)next
+    $2~/^\$\/findings\/[0-9]+(\/(repo|item|url|kind|since|why|fix|pull_request_author|blocker))?$/ ||
+    $2~/^\$\/findings\/[0-9]+\/blocker_evidence(\/(head|base|check_id|check_name|conclusion))?$/)next
  bad=1
 }
 END {
@@ -55,7 +78,8 @@ END {
   if(actor_repo!=repo)continue
   if(finding=="reply-draft" && kind=="needs-reply")add_finding()
   if(finding=="renovate-diagnosis" && kind=="stuck-pr" && author=="renovate[bot]" &&
-     blocker~/^(failed-current-head-check|merge-conflict)$/)add_finding()
+     blocker~/^(failed-current-head-check|merge-conflict|workflow-approval-required)$/ &&
+     diagnosis_evidence("$/findings/" i "/blocker_evidence"))add_finding()
  }
  print "schema","shipyard-policy/v1"
  print "identity","scope","fleet-attention-report-observations"
