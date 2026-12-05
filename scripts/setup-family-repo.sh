@@ -3,6 +3,8 @@
 #   usage: setup-family-repo.sh create NAME DESCRIPTION KIND SUBJECT...
 #          setup-family-repo.sh settle NAME [CHECK...]
 #          setup-family-repo.sh create-plan NAME DESCRIPTION KIND SUBJECT...
+#          setup-family-repo.sh create-review NAME DESCRIPTION KIND SUBJECT...
+#          setup-family-repo.sh create-reviewed PROPOSAL_SHA256 NAME DESCRIPTION KIND SUBJECT...
 #          create makes Mavergreen/NAME, empty and public, with the family topics, the kind topic KIND
 #          and each SUBJECT topic (repo-topics.sh check refuses them, and nothing is created, unless
 #          they meet the rule), then settles it. settle writes the family's
@@ -21,9 +23,20 @@ set -eu
 org=Mavergreen
 SELF="$(cd "$(dirname "$0")" && pwd)"
 die() { echo "setup-family-repo: $*" >&2; exit 1; }
-usage() { echo "usage: setup-family-repo.sh create|create-plan NAME DESCRIPTION KIND SUBJECT... | settle NAME [CHECK...]" >&2; exit 2; }
+usage() {
+  echo "usage: setup-family-repo.sh create|create-plan|create-review NAME DESCRIPTION KIND SUBJECT... | create-reviewed PROPOSAL_SHA256 NAME DESCRIPTION KIND SUBJECT... | settle NAME [CHECK...]" >&2
+  exit 2
+}
 [ $# -ge 2 ] || usage
-cmd=$1; name=$2; shift 2
+cmd=$1;shift
+reviewed=
+if [ "$cmd" = create-reviewed ];then
+  reviewed=$1;shift
+  [ "${#reviewed}" = 64 ] || usage
+  case "$reviewed" in *[!a-f0-9]*)usage;;esac
+fi
+[ $# -ge 1 ] || usage
+name=$1;shift
 case "$name" in ''|*/*|.*) die "'$name' is not a repo name" ;; esac
 repo="$org/$name"
 
@@ -33,6 +46,39 @@ topics_json() {
 }
 
 json_string() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+
+# spec: tests/repo-topics-test.sh -- creation review and live setup render the same initial settings.
+repository_settings() {
+  printf '{"visibility":"public","has_issues":true,"has_projects":true,"has_wiki":false,'
+  printf '"allow_squash_merge":true,"allow_merge_commit":true,"allow_rebase_merge":true,'
+  printf '"allow_auto_merge":true,"delete_branch_on_merge":false'
+  [ "$1" != yes ] || printf ',"default_branch":"main"'
+  printf '}\n'
+}
+workflow_settings() {
+  printf '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}\n'
+}
+hash_stdin() {
+  sum=$(shasum -a 256) || return 2
+  printf '%s\n' "${sum%% *}"
+}
+create_identity() {
+  encoded=$(printf '%s' "$2" | sh "$SELF/policy/format.sh" encode) || return 2
+  printf 'identity\t%s\t%s\n' "$1" "$encoded"
+}
+create_review() {
+  source_sha=$(hash_stdin < "$SELF/setup-family-repo.sh") || return 2
+  printf 'schema\tshipyard-policy/v1\n'
+  create_identity scope repository-creation-review || return 2
+  create_identity execution-authority none || return 2
+  create_identity repository "$repo" || return 2
+  create_identity description "$desc" || return 2
+  create_identity initial-history empty || return 2
+  create_identity topics "$topic_payload" || return 2
+  create_identity repository-settings "$(repository_settings no)" || return 2
+  create_identity actions-settings "$(workflow_settings)" || return 2
+  create_identity setup-sha256 "$source_sha"
+}
 
 # spec: tests/setup-family-repo.bats -- use a complete typed old-base pull inventory for retargeting and readback.
 open_pulls_on() {
@@ -178,14 +224,8 @@ settle() {
       verify_protection
     fi
   fi
-  {
-    printf '{"visibility":"public","has_issues":true,"has_projects":true,"has_wiki":false,'
-    printf '"allow_squash_merge":true,"allow_merge_commit":true,"allow_rebase_merge":true,'
-    printf '"allow_auto_merge":true,"delete_branch_on_merge":false'
-    [ "$main" = no ] || printf ',"default_branch":"main"'
-    printf '}\n'
-  } | gh api -X PATCH "repos/$repo" --input - >/dev/null || die "could not write $repo's settings"
-  printf '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}\n' \
+  repository_settings "$main" | gh api -X PATCH "repos/$repo" --input - >/dev/null || die "could not write $repo's settings"
+  workflow_settings \
     | gh api -X PUT "repos/$repo/actions/permissions/workflow" --input - >/dev/null \
     || die "could not write $repo's Actions token permissions"
   verify_settings
@@ -238,7 +278,7 @@ EOF
 }
 
 case "$cmd" in
-  create|create-plan)
+  create|create-plan|create-review|create-reviewed)
     [ $# -ge 3 ] && [ -n "$1" ] || usage
     desc=$1
     planned=$(sh "$SELF/policy/rules/topics-create-plan.sh" "$name" "$@") || die "fix the topics and create intent; nothing was created"
@@ -247,6 +287,19 @@ case "$cmd" in
       printf '%s\n' "$topic_payload"
       exit 0
     fi
+    case "$cmd" in
+      create-review|create-reviewed)
+        proposal=$(create_review) || die "could not prepare the create review"
+        digest=$(printf '%s\n' "$proposal" | hash_stdin) || die "could not bind the create review"
+        if [ "$cmd" = create-review ];then
+          printf '%s\n' "$proposal"
+          create_identity proposal-sha256 "$digest"
+          printf 'end\t10\n'
+          exit 0
+        fi
+        [ "$digest" = "$reviewed" ] || die "create proposal differs from the reviewed digest"
+        ;;
+    esac
     command -v gh >/dev/null 2>&1 || die "needs the gh CLI"
     expected_topics=$(printf '%s\n' "$planned" | LC_ALL=C sort) || die "could not prepare $repo's topic readback"
     if gh repo view "$repo" --json name >/dev/null 2>&1; then die "$repo already exists; settle it instead"; fi

@@ -126,6 +126,38 @@ GH_FORBIDDEN=1 sh "$SC/setup-family-repo.sh" create-plan newthing "Thing for Mav
 grep -qx '{"names":\["mavergreen","mavericks","macos","osx","retrocomputing","cli","thing","other"\]}' "$work/create-plan" ||
  fail "create plan returned the wrong topic payload"
 [ ! -e "$STUB/provider-called" ] && [ ! -e "$STUB/log" ] && [ ! -e "$STUB/exists" ] || fail "create plan contacted the provider"
+# spec: scripts/policy/explain/repo-create-approved.md -- digest and exact arguments are compared before any provider call.
+GH_FORBIDDEN=1 sh "$SC/setup-family-repo.sh" create-review newthing "Thing for 100% Mavericks" cli thing other > "$work/create-review"
+sh "$SC/policy/format.sh" validate "$work/create-review"
+review_digest=$(awk -F '\t' '$1=="identity" && $2=="proposal-sha256" {print $3}' "$work/create-review")
+[ "${#review_digest}" = 64 ] || fail "create review lost its proposal digest"
+awk -F '\t' '
+ $1=="identity" && $2=="repository" && $3=="Mavergreen/newthing" {repo++}
+ $1=="identity" && $2=="description" && $3=="Thing for 100%25 Mavericks" {desc++}
+ $1=="identity" && $2=="execution-authority" && $3=="none" {authority++}
+ $1=="identity" && $2=="repository-settings" && $3~/"visibility":"public"/ {settings++}
+ $1=="identity" && $2=="actions-settings" && $3~/"default_workflow_permissions":"read"/ {actions++}
+ END{exit !(repo==1 && desc==1 && authority==1 && settings==1 && actions==1)}' "$work/create-review" ||
+ fail "create review lost its bound description or initial settings"
+for change in description repository topic;do
+ case "$change" in
+  description)set -- newthing "Changed description" cli thing other;;
+  repository)set -- another "Thing for 100% Mavericks" cli thing other;;
+  topic)set -- newthing "Thing for 100% Mavericks" cli thing different;;
+ esac
+ if GH_FORBIDDEN=1 sh "$SC/setup-family-repo.sh" create-reviewed "$review_digest" "$@" > "$work/out" 2>&1;then
+  fail "create reviewed accepted changed $change"
+ fi
+ grep -qF 'create proposal differs from the reviewed digest' "$work/out" || fail "changed create scope was not refused"
+done
+[ ! -e "$STUB/provider-called" ] && [ ! -e "$STUB/log" ] && [ ! -e "$STUB/exists" ] || fail "create review contacted the provider"
+printf '%s\n' $FAM cli thing other > "$STUB/topics"
+sh "$SC/setup-family-repo.sh" create-reviewed "$review_digest" newthing "Thing for 100% Mavericks" cli thing other > "$work/out" 2>&1 ||
+ fail "matching create review failed at the simulated provider"
+grep -qF 'create repo create Mavergreen/newthing --public --description Thing for 100% Mavericks --disable-wiki' "$STUB/log" ||
+ fail "matching review did not create the exact simulated repository"
+grep -qF 'PUT repos/Mavergreen/newthing/topics' "$STUB/log" || fail "matching review did not write topics to the simulated repository"
+rm -f "$STUB/log" "$STUB/exists" "$STUB/topics"
 for scenario in reused-family repeated-subject misplaced-kind;do
  case "$scenario" in
   reused-family)set -- cli macos;;
