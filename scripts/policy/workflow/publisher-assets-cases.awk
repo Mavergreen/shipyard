@@ -14,7 +14,7 @@ function publisher_asset_step(path, command) {
     ((path "/shell") in kind && value[path "/shell"]!~/^(bash|sh)$/))
   reject(1,"the required assets step must prepare the complete declared artifact and versioned notes")
 }
-function publisher_assets( i,path,download_count,download,prepare_count,prepare,default_asset,default_checksum) {
+function publisher_assets( i,path,download_count,download,prepare_count,prepare,default_asset,default_checksum,target) {
  default_asset="$/on/workflow_call/inputs/assets/default"
  default_checksum="$/on/workflow_call/inputs/checksums/default"
  if(type[default_asset]!="string" || value[default_asset]!="required" ||
@@ -36,6 +36,12 @@ function publisher_assets( i,path,download_count,download,prepare_count,prepare,
  if(!attempts || download_count!=1 || prepare_count!=1 || download>=prepare || prepare>=attempt[1])
   reject(1,"the publisher needs one required artifact download and asset gate before publication")
  required_publisher_gate[download]=required_publisher_gate[prepare]=1
+ if(check=="notes-only-declared") {
+  target="${{inputs.target-commitish||github.sha}}"
+  path="$/on/workflow_call/inputs/assets/type"
+  if(type[path]!="string" || value[path]!="string")reject(1,"notes only must be an explicit assets input")
+  publisher_checkouts(target,prepare)
+ }
  for(i=1;i<=attempts;i++) {
   path=prefix "/" attempt[i] "/with"
   if(value[path "/fail_on_unmatched_files"]!="true" ||
@@ -45,11 +51,20 @@ function publisher_assets( i,path,download_count,download,prepare_count,prepare,
      !absent_or_false(path "/generate_release_notes") || !absent_or_false(path "/append_body") ||
      (path "/body") in kind || ((path "/working_directory") in kind && value[path "/working_directory"]!="."))
    reject(1,"every publication must require every prepared upload and use the same checked notes")
+  if(check=="notes-only-declared" && !same_caller_target(path "/target_commitish",target))
+   reject(1,"the declaration checkout must match every publication target")
   is_release[attempt[i]]=1
  }
  printf "{\"cases\":[\n"
- required_publisher_case("versioned-release-body",-1)
- required_publisher_case("download-refused",download)
- required_publisher_case("asset-preparation-refused",prepare)
+ if(check=="notes-only-declared") {
+  required_publisher_case("declared-notes-only",-1,"none")
+  required_publisher_case("declaration-refused",prepare,"none")
+  required_publisher_case("target-checkout-fails",caller_checkout,"none")
+  required_publisher_case("helper-checkout-fails",helper_checkout,"none")
+ } else {
+  required_publisher_case("versioned-release-body",-1)
+  required_publisher_case("download-refused",download)
+  required_publisher_case("asset-preparation-refused",prepare)
+ }
  printf "\n]}\n"
 }

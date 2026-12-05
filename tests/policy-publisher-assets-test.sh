@@ -64,20 +64,36 @@ run 1 none hidden-extra
 rm "$w/dist/.hidden"
 printf 'bad notes\n' > "$w/dist/RELEASE_NOTES.md"
 run 1 none refused-notes-body
+printf '## Example 1.0.0\n\n### What changed\n\n- Prepare a release.\n' > "$w/dist/RELEASE_NOTES.md"
+allowed_commit=$(git -C "$w/.caller" rev-parse HEAD)
+git -C "$w/.caller" rm -q -f INGREDIENTS.md
+git -C "$w/.caller" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm 'No declaration'
+git -C "$w/.caller" replace HEAD "$allowed_commit"
+run 1 none replacement-declaration
 original=$here/.github/workflows/publish-release.yml
 verify() {
- want=$1;workflow=$2;name=$3;status=0
- sh "$here/scripts/policy/workflow/publisher-retry.sh" --contract release-assets-complete --workflow "$workflow" --out "$w/$name.report" || status=$?
- [ "$status" = "$want" ] || { cat "$w/$name.report";echo "FAIL: $name native proof returned $status expected $want";exit 1; }
+ contract=$1;want=$2;workflow=$3;name=$4;status=0
+ sh "$here/scripts/policy/workflow/publisher-retry.sh" --contract "$contract" --workflow "$workflow" --out "$w/$name.report" || status=$?
+ [ "$status" = "$want" ] || { if [ -r "$w/$name.report" ];then cat "$w/$name.report";fi;echo "FAIL: $name native proof returned $status expected $want";exit 1; }
  sh "$here/scripts/policy/format.sh" validate "$w/$name.report"
 }
-verify 0 "$original" published-artifact
+verify release-assets-complete 0 "$original" published-artifact
 sed '/fail_on_unmatched_files:/d' "$original" > "$w/optional-uploads.yml"
-verify 1 "$w/optional-uploads.yml" optional-uploads
+verify release-assets-complete 1 "$w/optional-uploads.yml" optional-uploads
 sed 's/body_path: dist/body_path: other/' "$original" > "$w/changed-body.yml"
-verify 1 "$w/changed-body.yml" changed-body
+verify release-assets-complete 1 "$w/changed-body.yml" changed-body
 awk '{print} /id: publish1$/ {print "        if: always()"}' "$original" > "$w/bypass.yml"
-verify 1 "$w/bypass.yml" bypass-assets
+verify release-assets-complete 1 "$w/bypass.yml" bypass-assets
 sed 's/prepare-release-assets.sh .caller/prepare-release-assets.sh wrong/' "$original" > "$w/changed-caller.yml"
-verify 1 "$w/changed-caller.yml" changed-caller
+verify release-assets-complete 1 "$w/changed-caller.yml" changed-caller
+verify notes-only-declared 0 "$original" notes-only-declaration
+awk -F '\t' '$1=="result" && $2=="notes-only-declared" && $3=="pass" {seen[$4]++}
+ END{exit seen["declared-notes-only"]!=1 || seen["declaration-refused"]!=1 || seen["target-checkout-fails"]!=1 || seen["helper-checkout-fails"]!=1}' "$w/notes-only-declaration.report"
+awk '{print} /id: publish1$/ {print "        if: inputs.assets != \047none\047"}' "$original" > "$w/skipped-notes-only.yml"
+verify notes-only-declared 1 "$w/skipped-notes-only.yml" skipped-notes-only
+sed 's/ref: ${{ inputs.target-commitish || github.sha }}/ref: ${{ github.sha }}/' "$original" > "$w/other-target.yml"
+verify notes-only-declared 1 "$w/other-target.yml" wrong-declaration-target
+sed 's/default: required/default: none/' "$original" > "$w/implicit-notes-only.yml"
+verify notes-only-declared 1 "$w/implicit-notes-only.yml" implicit-notes-only
+verify notes-only-declared 1 "$w/bypass.yml" bypass-declaration
 printf 'PASS: policy-publisher-assets\n'
