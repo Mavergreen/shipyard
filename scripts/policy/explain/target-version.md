@@ -1,13 +1,15 @@
 # target-version
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for a selected package and its installed target manifest.
 
-Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
+Runner: `scripts/policy/target-installed-version.sh`. Tier: runtime.
 
 The shared macOS product installer checks the target manifest against the
 version in the selected package before recording an installation. Its fixtures
 cover a successful installer exit with an older manifest, a missing manifest,
-and a valid package whose manifest version differs from its release tag. Run `sh scripts/policy/target-installed-version.sh PKG TARGET_ROOT
+and a valid package whose manifest version differs from its release tag.
+
+Run `sh scripts/policy/target-installed-version.sh PKG TARGET_ROOT
 EXPECTED_VERSION` to check the selected package and installed manifest against
 the version supplied by the caller. The receipt records both hashes and the
 product identity. A release guest still needs evidence that its workflow
