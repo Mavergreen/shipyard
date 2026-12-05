@@ -103,7 +103,9 @@ awk '
     }
     # spec: SKILL.md "Family conventions" check 37 -- arm64 and arm64-pure-go name install paths; a
     #       bare form or an all-wildcard glob would declare the whole pkg universal.
-    if ((check == "arm64" || check == "arm64-pure-go") && (!scoped || glob ~ /^[*?\/]+$/)) {
+    arm_path = glob; gsub(/\[[^]]+\]/, "", arm_path)
+    if ((check == "arm64" || check == "arm64-pure-go") &&
+        (!scoped || glob ~ /^[\/]|[[:space:]]/ || rest !~ /^ / || arm_path !~ /[[:alnum:]]/)) {
       print "deviations.sh: \"" check "\" names the install paths it covers: \"- " check ":<install-path glob>: <reason>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }

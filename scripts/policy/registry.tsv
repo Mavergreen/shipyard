@@ -2,7 +2,7 @@
 action-version-current	workflow	declared	-	typed	scoped	action-version-current.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 action-version-known	operation	action-install-version	rules/resolve-action-version.sh	typed	none	action-version-known.md	implemented	resolve-action-version	action-install	consumer-ref;remote-tags-for-moving-ref	tests/resolve-action-version-test.sh
 app-package-grants	remote	declared	-	typed	scoped	app-package-grants.md	planned	check	remote	legacy-home=fleet:configure	pending
-arch-declared	artifact	declared	-	typed	scoped	arch-declared.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
+arch-declared	artifact	packaged-arm64-slice-declarations	rules/artifact.sh	typed	scoped	arch-declared.md	implemented	check	artifact	native-package-slices-scoped-install-paths-and-registered-updater-exemption	tests/policy-artifact-arch-declared-test.sh
 archive-primary	artifact	declared	-	typed	scoped	archive-primary.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 archive-repeatable	operation	deterministic-standalone-archive	rules/stage-standalone.sh	typed	none	archive-repeatable.md	implemented	stage-standalone	standalone-archive	canonical-tar-order-epoch-gzip-header-and-contained-relocatable-bin-links	tests/stage-standalone-test.sh
 arm64-cxx-header-floor	operation	linux-arm64-cxx-and-objcxx	linux-compiler.cmake	typed	none	arm64-cxx-header-floor.md	implemented	configure-arm64-sdk-libcxx	cmake-configure	pinned-arm64-sdk-libcxx-header-and-deployment-floor	tests/linux-arm64-sdk-libcxx-test.sh

@@ -903,41 +903,60 @@ done < "$facts"
 arm_gf=no
 [ -n "$repository" ] && [ -f "$SELF/conventions-grandfathered" ] \
   && grep -qxF "modern-smoke ${repository#*/} release.yml:modern-smoke" "$SELF/conventions-grandfathered" && arm_gf=yes
-awk '$1 == "pkg" { pkg[$2] = 1 }
-     $1 == "manifest" { prod[$2] = $3 }
-     $1 == "derived" { app[$2] = $5 }
-     $1 == "sparkle" { spk[$2 "\t" $3] = 1 }
-     $1 == "macho" && $4 ~ /^arm64e?$/ { arm[$2 "\t" $3] = 1 }
-     END {
-       for (k in spk) {
-         split(k, u, "\t"); p = prod[u[1]]
-         if (p != "" && (p in app) && app[p] != u[2]) continue
-         upd[u[1] "\t" u[2] "/"] = 1
-       }
-       for (a in arm) {
-         split(a, m, "\t"); if (!(m[1] in pkg)) continue
-         exempt = 0
-         for (k in upd) { split(k, u, "\t"); if (u[1] == m[1] && index(m[2], u[2]) == 1) exempt = 1 }
-         if (!exempt) print m[1], m[2]
-       } }' "$facts" | sort -u > "$tmp/arm64"
+awk '
+  $1=="pkg" {package[$2]=1}
+  $1=="manifest" {product[$2]=$3}
+  $1=="derived" {registered_app[$2]=$5}
+  $1=="sparkle" {sparkle[$2,$3]=1}
+  $1=="macho" && $4~/^arm64e?$/ {slice[$2,$3,$4]=1}
+  END {
+    for(key in sparkle) {
+      split(key, fields, SUBSEP); file=fields[1]; app=fields[2]; short=product[file]
+      if(short!="" && (short in registered_app) && registered_app[short]!=app)continue
+      updater[file,app "/"]=1
+    }
+    for(key in slice) {
+      split(key, fields, SUBSEP); file=fields[1]; path=fields[2]; arch=fields[3]
+      if(!(file in package))continue
+      role="payload"
+      for(subject in updater) {
+        split(subject, fields, SUBSEP)
+        if(fields[1]==file && index(path,fields[2])==1){role="updater";break}
+      }
+      print file, path, arch, role
+    }
+  }
+' "$facts" > "$tmp/arm64-unsorted" || exit 2
+LC_ALL=C sort "$tmp/arm64-unsorted" > "$tmp/arm64" || exit 2
 arm_declared=0; arm_undeclared=0
-while read -r file path; do
-  if [ -n "$(deviation_reason arm64 "$(dec "$path")")$(deviation_reason arm64-pure-go "$(dec "$path")")" ]; then arm_declared=$((arm_declared + 1)); continue; fi
+while read -r file path arch role;do
+  identity_finding arch-declared measured
+  if [ "$role" = updater ];then
+    identity_finding arch-declared exempt-with-record
+    continue
+  fi
+  installed_path="$(dec "$path")"
+  ordinary="$(deviation_reason arm64 "$installed_path")"
+  pure="$(deviation_reason arm64-pure-go "$installed_path")"
+  if [ -n "$ordinary$pure" ];then arm_declared=$((arm_declared + 1));continue;fi
   arm_undeclared=$((arm_undeclared + 1))
-  [ "$arm_undeclared" -le 20 ] || continue
-  msg="arm64: $file installs $(dec "$path") with an arm64 slice, and no '- arm64:<glob>: <reason>' under INGREDIENTS.md's ## Conformance deviations matches that install path"
-  if [ "$arm_gf" = yes ]; then
-    echo "::warning::conformance: $msg (grandfathered: modern-smoke ${repository#*/})"
+  msg="arm64: $file installs $installed_path with an arm64 slice ($arch), and no '- arm64:<glob>: <reason>' under INGREDIENTS.md's ## Conformance deviations matches that install path"
+  if [ "$arm_gf" = yes ];then
+    identity_finding arch-declared exempt-with-record
+    [ "$arm_undeclared" -gt 20 ] ||
+      echo "::warning::conformance: $msg (grandfathered: modern-smoke ${repository#*/})"
   else
-    echo "conformance: $msg" >&2; status=1
+    identity_finding arch-declared fail
+    [ "$arm_undeclared" -gt 20 ] || echo "conformance: $msg" >&2
+    status=1
   fi
 done < "$tmp/arm64"
-if [ "$arm_undeclared" -gt 20 ]; then
-  if [ "$arm_gf" = yes ]; then echo "::warning::conformance: arm64: and $((arm_undeclared - 20)) more undeclared arm64 files"
-  else echo "conformance: arm64: and $((arm_undeclared - 20)) more undeclared arm64 files" >&2; fi
+if [ "$arm_undeclared" -gt 20 ];then
+  if [ "$arm_gf" = yes ];then echo "::warning::conformance: arm64: and $((arm_undeclared - 20)) more undeclared arm64 slices"
+  else echo "conformance: arm64: and $((arm_undeclared - 20)) more undeclared arm64 slices" >&2;fi
 fi
-[ "$arm_declared" -eq 0 ] && [ "$arm_undeclared" -eq 0 ] \
-  || echo "conformance: arm64: $arm_declared declared, $arm_undeclared undeclared non-updater arm64 files in pkgs"
+[ "$arm_declared" -eq 0 ] && [ "$arm_undeclared" -eq 0 ] ||
+  echo "conformance: arm64: $arm_declared declared, $arm_undeclared undeclared non-updater arm64 slices in pkgs"
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Family conventions" check 37 --
 #       a pkg's arm64 slice that '- arm64-pure-go:<glob>: <reason>' covers runs no modern-smoke, so it is
