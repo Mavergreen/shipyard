@@ -167,9 +167,19 @@ make_report
 FLEET_TEST_STATUS=0;export FLEET_TEST_STATUS
 default_run 0
 awk -F '\t' '
- $1=="result" && $3=="not-applicable" {count++;if($4=="Mavergreen/.github" && $2~/^(github-topics|repository-.*topic.*)$/)profile++}
- $1=="summary" {reported=$9}
- END{exit (profile!=5 || reported!=count)}
+ BEGIN {
+   n=split("github-topics repository-family-topics repository-kind-topic repository-topic-validity repository-topics-exemption repository-subject-topics", names, " ")
+   for(i=1;i<=n;i++)expected[names[i]]=1
+ }
+ $1=="result" && $3=="not-applicable" {count++}
+ $1=="result" && $4=="Mavergreen/.github" && ($2 in expected) {
+   if($3!="not-applicable" || seen[$2]++)bad=1
+ }
+ $1=="summary" {reported=$9;summaries++}
+ END{
+   for(rule in expected)if(seen[rule]!=1)bad=1
+   exit (bad || summaries!=1 || reported!=count)
+ }
 ' "$w/out" || { echo 'FAIL: organization profile topic verdicts or summary lost';exit 1; }
 repo=Mavergreen/demo
 scenario=self-selected-policy
