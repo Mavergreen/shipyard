@@ -4,6 +4,17 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
 
+On Mavericks 10.9.5, the published Clang `22.1.8-mavericks.37` native C and
+C++ drivers, installed Go `1.26.11-mavericks.32` and `1.27.4-mavericks.31`,
+Rust `1.99.1-mavericks.23`, and Swift `6.4.2-mavericks.5` each linked an x86_64
+program stamped for deployment 10.9 and SDK 10.9 with no target option. All six
+programs ran on the same host. The Go programs used the shipped default cgo
+compiler. Swift selected its materialized 10.9 SDK view and used a scratch
+module cache. The installed arm64 Go `1.26.10-mavericks.1` cross package also
+declares `GOOS=darwin` and `GOARCH=amd64` in `go.env`. Native execution of
+that driver and the remaining host and language entry points need their own
+measurements.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
