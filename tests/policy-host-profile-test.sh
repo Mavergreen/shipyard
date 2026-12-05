@@ -112,4 +112,22 @@ SCRIPT
  printf 'policy-first\npolicy-second\n' > "$w/expected-order"
  cmp -s "$w/observed-order" "$w/expected-order"
 fi
+# spec: scripts/verify-policy-host.sh -- an installed fixture must retain the actual CMake provider when it clears its environment.
+if real_cmake=$(command -v cmake);then
+ mkdir "$w/launchers"
+ cat > "$w/launchers/shipyard-cmake" <<SCRIPT
+#!/bin/sh
+exec "$real_cmake" "\$@"
+SCRIPT
+ chmod +x "$w/launchers/shipyard-cmake"
+ cat > "$r/tests/policy-cmake-provider-test.sh" <<'SCRIPT'
+#!/bin/sh
+set -eu
+selected=$(command -v cmake)
+env -i PATH=/usr/bin:/bin "$selected" --version
+printf 'PASS: policy-cmake-provider\n'
+SCRIPT
+ PATH="$w/launchers:$PATH" run 0 isolated-cmake-provider
+ awk -F '\t' '$1=="result" && $2=="host-policy-cmake-provider" && $3=="pass" {n++} END{exit n!=1}' "$w/isolated-cmake-provider.report"
+fi
 printf 'PASS: policy-host-profile\n'

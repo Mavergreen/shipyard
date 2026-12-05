@@ -91,15 +91,22 @@ case "$os" in
   *) identity os-version "$(uname -r)"; identity hardware-arch "$(uname -m)" ;;
 esac
 cmake_provider=
-for candidate in shipyard-cmake cmake; do
-  if command -v "$candidate" > /dev/null 2>&1; then cmake_provider="$(command -v "$candidate")"; break; fi
+# spec: tests/policy-host-profile-test.sh -- CMake fixtures copy or run the selected binary after clearing their environment.
+printf '%s\n' 'file(WRITE "${CMAKE_CURRENT_LIST_DIR}/cmake-command" "${CMAKE_COMMAND}\n")' > "$w/cmake-provider.cmake"
+for candidate in shipyard-cmake cmake;do
+ entry=$(command -v "$candidate") || continue
+ rm -f "$w/cmake-command"
+ "$entry" -P "$w/cmake-provider.cmake" > "$w/cmake-provider.log" 2>&1 || continue
+ [ -s "$w/cmake-command" ] && IFS= read -r binary < "$w/cmake-command" || continue
+ case "$binary" in /*/cmake);;*)continue;;esac
+ [ -x "$binary" ] && [ ! -d "$binary" ] || continue
+ cmake_provider=$binary
+ break
 done
-if [ -n "$cmake_provider" ]; then
-  mkdir "$w/bin"
-  printf '#!/bin/sh\nexec "$POLICY_HOST_CMAKE" "$@"\n' > "$w/bin/cmake"
-  chmod +x "$w/bin/cmake"
-  POLICY_HOST_CMAKE=$cmake_provider; export POLICY_HOST_CMAKE
-  PATH="$w/bin:$PATH"; export PATH
+if [ -n "$cmake_provider" ] && [ "$cmake_provider" != "$(command -v cmake || :)" ];then
+ mkdir "$w/bin"
+ ln -s "$cmake_provider" "$w/bin/cmake"
+ PATH="$w/bin:$PATH";export PATH
 fi
 # spec: tests/policy-host-profile-test.sh -- run the exact catalog through the same process scheduler as CI.
 mkdir "$w/batch"
