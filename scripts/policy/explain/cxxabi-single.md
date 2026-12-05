@@ -25,6 +25,14 @@ Visible and hidden runtime definitions both fail. An incomplete Mach-O
 measurement, including a bitcode member, blocks. A clean input reports its
 SHA-256 so the build can identify the exact checked archive.
 
+The pinned Codex x86_64 V8 150.4.0 input
+(`e0d9bb64e8b3a034c2930c83972f3f35760211148342fa0407b38250ef330856`)
+failed for hidden `___cxa_throw` and `___gxx_personality_v0` definitions.
+The archive produced by the tracked Codex stripping step passed after it
+removed the 16 runtime members. The clean archive SHA-256 was
+`662c371b14d331d2a6432c027a2a87f11a94b0d9c8723adf241f98e53b774112`.
+[Published V8 inputs](https://github.com/openai/codex/releases/tag/rusty-v8-v150.4.0)
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
