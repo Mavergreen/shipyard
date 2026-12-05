@@ -32,7 +32,7 @@ cat < "$binary" > "$w/program" && cat < "$archive" > "$w/provider.a" || blocked 
   "$reader" --macho --private-header "$w/member.o" > "$w/object" &&
   awk '$1=="MH_MAGIC_64" && $2=="X86_64" && $5=="OBJECT" {seen++} END {exit seen!=1}' "$w/object" ||
   blocked 'the archive member must be an x86_64 Mach-O object'
-disassemble() { "$reader" "--disassemble-symbols=$2" --symbolize-operands "$1"; }
+disassemble() { "$reader" "--disassemble-symbols=$2" --disassemble-zeroes --symbolize-operands "$1"; }
 disassemble "$w/program" "$caller" > "$w/caller" &&
 disassemble "$w/program" "$symbol" > "$w/linked" &&
 disassemble "$w/member.o" "$symbol" > "$w/original" &&
