@@ -18,7 +18,8 @@ cp -R "$here/../scripts" "$w/scripts"; rm -f "$w/scripts/conventions-grandfather
 S="$w/scripts/check-artifact-conformance.sh"
 fail() { echo "FAIL: conformance-standalone: $*"; exit 1; }
 run() {  # facts on stdin; sets rc and out
-  rc=0; out="$( { cat; printf 'end-of-facts\n'; } | sh "$S" 2>&1)" || rc=$?
+  rm -f "$w/standalone-observations"
+  rc=0; out="$( { cat; printf 'end-of-facts\n'; } | sh "$S" --identity-observations "$w/standalone-observations" 2>&1)" || rc=$?
 }
 ok() {  # $1 = label, $2 = facts
   run <<EOF
@@ -33,6 +34,10 @@ EOF
   [ "$rc" -ne 0 ] || fail "$1: expected failure: $out"
   printf '%s\n' "$out" | grep -q -- "$2" || fail "$1: should say '$2': $out"
 }
+required_verdict() {
+  awk -F '\t' -v verdict="$1" '$1=="result" && $2=="standalone-required" && $3==verdict {n++} END{exit n!=1}' "$w/standalone-observations" \
+    || fail "missing standalone-required verdict $1: $(cat "$w/standalone-observations")"
+}
 
 PK=w-1.0-mavericks.1.pkg
 BASE="expected 1.0-mavericks.1
@@ -40,6 +45,7 @@ pkg $PK 1.0-mavericks.1 10.9.5 dev.mavergreen.w
 component $PK dev.mavergreen.base
 component $PK dev.mavergreen.w
 manifest $PK w dev.mavergreen.w w
+manifest-origin $PK usr/local/mavergreen/w/mavergreen.plist dev.mavergreen.w / file
 manifest-line $PK none
 manifest-appcast $PK none
 registered w dev.mavergreen.w w
@@ -51,8 +57,14 @@ WITH="$BASE
 asset $SA 2048
 standalone $SA ok"
 
+printf 'standalone w w\n' > "$w/scripts/conventions-grandfathered"
+no "a product adopting an archive still carries a grandfathered entry" 'remove its standalone w w grandfathered line' "$WITH"
+required_verdict fail
+rm -f "$w/scripts/conventions-grandfathered"
 no "a product pkg with no standalone archive" "no-standalone: w: $PK ships w" "$BASE"
+required_verdict fail
 ok "a product pkg with a standalone archive that passed" "$WITH"
+required_verdict pass
 ok "a universal archive" "$BASE
 asset w-1.0-mavericks.1-macos-universal.tar.gz 2048
 standalone w-1.0-mavericks.1-macos-universal.tar.gz ok"
@@ -65,6 +77,7 @@ standalone v-1.0-mavericks.1-macos-x86_64.tar.gz ok"
 no "an archive check-standalone-archive refused" "standalone: $SA: bin/w x loads /usr/local/mavergreen/w/lib/libw.dylib" "$BASE
 asset $SA 2048
 standalone $SA fail bin/w%20x%20loads%20/usr/local/mavergreen/w/lib/libw.dylib"
+required_verdict fail
 no "an archive nobody checked" "standalone: $SA: artifact-facts.sh did not judge it" "$BASE
 asset $SA 2048"
 no "a refused archive fails whatever ships beside it" "standalone: v-1.0-macos-arm64.tar.gz: it holds an updater" "$WITH
@@ -83,12 +96,13 @@ deviation no-standalone"
 no "a no-standalone beside a standalone archive" "declares no-standalone" "$WITH
 deviation no-standalone a kext loads only from /Library/Extensions"
 no "another check's deviation" "no-standalone: w:" "$BASE
-deviation install-path a reason for something else"
+deviation install-path:Library/Resources/example a reason for something else"
 ok "a pkg with no product needs no archive" "expected 1.0-mavericks.1
 pkg base.pkg 1.0-mavericks.1 10.9.5 dev.mavergreen.base
 component base.pkg dev.mavergreen.base
 installs base.pkg usr/local/mavergreen/.base/1.0/mavergreen
 asset base.pkg 10"
+required_verdict not-applicable
 
 printf 'standalone w w\n' > "$w/scripts/conventions-grandfathered"
 run <<EOF
@@ -97,8 +111,11 @@ EOF
 [ "$rc" -eq 0 ] || fail "a grandfathered product without an archive warns, never fails: $out"
 printf '%s\n' "$out" | grep -q '^::warning::conformance: standalone: w: .*(grandfathered: standalone w w)$' \
   || fail "a grandfathered product is a ::warning:: naming its line: $out"
+required_verdict exempt-with-record
 printf 'standalone other w\n' > "$w/scripts/conventions-grandfathered"
 no "another repo's grandfathered line" "no-standalone: w:" "$BASE"
+ok "another repo's line does not cover or block this adoption" "$WITH"
+required_verdict pass
 printf 'macos-runner w w\n' > "$w/scripts/conventions-grandfathered"
 no "another check's grandfathered line" "no-standalone: w:" "$BASE"
 rm -f "$w/scripts/conventions-grandfathered"

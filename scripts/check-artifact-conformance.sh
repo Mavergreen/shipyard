@@ -137,7 +137,7 @@ fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (option
   _c="$1"; _msg="$2"; _file="${3:-}"
   if [ -n "${4:-}" ]; then reason="$(entry_deviation_reason "$_c" "$4" "$_file")"; else reason="$(deviation_reason "$_c" "$_file")"; fi
   _observed="$_c"
-  [ "$_c" != floor ] || _observed=compat-floor
+  case "$_c" in floor) _observed=compat-floor;; no-standalone) _observed=standalone-required;; esac
   if [ "$_c" = manifest-outside-complete ] && [ -z "$reason" ];then
     reason="$(deviation_reason manifest "$_file")"
   fi
@@ -625,9 +625,11 @@ while read -r kind archive _;do
   status=1
 done < "$facts"
 awk '!seen[$2]++' "$tmp/prod-of" > "$tmp/sa-products"
+# spec: tests/artifact-conformance-standalone-test.sh -- a release demonstrates adoption with an observed matching archive and retires its old exception.
 while read -r pk P; do
   repo="$(awk -v m="$P" '$1 == "registered" && $2 == m { print $4; exit }' "$facts")"
   [ -n "$repo" ] && [ "$repo" != none ] || continue
+  identity_finding standalone-required measured
   have=""
   for v in "$expected" "${expected#v}"; do
     for a in universal x86_64 arm64; do
@@ -637,16 +639,34 @@ while read -r pk P; do
     done
   done
   reason="$(deviation_reason no-standalone "$P")"
+  grandfathered=no
+  if [ -f "$SELF/conventions-grandfathered" ];then
+    grandfather_status=0
+    grep -qxF "standalone $repo $P" "$SELF/conventions-grandfathered" || grandfather_status=$?
+    case "$grandfather_status" in 0) grandfathered=yes;; 1);; *) exit 2;; esac
+  fi
   if [ -n "$have" ]; then
     for n in $have; do
-      awk -v n="$n" '$1 == "standalone" && $2 == n { f = 1 } END { exit !f }' "$facts" \
-        || { echo "conformance: standalone: $n: artifact-facts.sh did not judge it with check-standalone-archive.sh" >&2; status=1; }
+      archive_verdict=$(awk -v n="$n" '$1 == "standalone" && $2 == n { print $3; exit }' "$facts") || exit 2
+      case "$archive_verdict" in
+        ok) ;;
+        fail) identity_finding standalone-required fail ;;
+        *) echo "conformance: standalone: $n: artifact-facts.sh did not judge it with check-standalone-archive.sh" >&2
+           identity_finding standalone-required fail; status=1 ;;
+      esac
     done
+    if [ "$grandfathered" = yes ];then
+      echo "conformance: standalone: $P publishes $have; remove its standalone $repo $P grandfathered line" >&2
+      identity_finding standalone-required fail
+      status=1
+    fi
   elif [ -n "$reason" ];then
+    identity_finding standalone-required exempt-with-record
     identity_finding standalone-exception measured
     identity_finding standalone-exception exempt-with-record
     printf 'conformance: no-standalone: DECLARED DEVIATION (%s) -- %s\n' "$P" "$reason"
-  elif [ -f "$SELF/conventions-grandfathered" ] && grep -qxF "standalone $repo $P" "$SELF/conventions-grandfathered"; then
+  elif [ "$grandfathered" = yes ]; then
+    identity_finding standalone-required exempt-with-record
     echo "::warning::conformance: standalone: $P: $pk ships $P, and the release carries no $P-${expected#v}-macos-<arch>.tar.gz (grandfathered: standalone $repo $P)"
   else
     fail no-standalone "$P: $pk ships $P, and the release carries no $P-${expected#v}-macos-<universal|x86_64|arm64>.tar.gz beside it -- publish one with stage_standalone.sh, or declare '- no-standalone:$P: <reason>' under INGREDIENTS.md's ## Conformance deviations where a standalone form is meaningless" "$P"
