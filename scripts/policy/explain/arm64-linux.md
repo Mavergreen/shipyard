@@ -1,8 +1,13 @@
 # arm64-linux
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the shared Linux arm64 toolchain. Tier: operation.
 
-Existing or intended home: `MavericksToolchain.cmake`. Tier: operation.
+A Linux configure using the shared arm64 toolchain defaults to pinned clang22
+and its ld64.lld, SDK 11.3 and deployment target 11.0. The fixture builds an
+actual Mach-O without caller compiler or linker overrides and reads its final
+architecture and version fields using the pinned tools. The macOS runner
+exception is enforced through `macos-blocker`. The Cargo entry point refuses
+the arm64 target when the selected Rust release omits its standard library.
 
 ## Source context
 
