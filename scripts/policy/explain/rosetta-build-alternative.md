@@ -20,6 +20,22 @@ paired native generator binaries or generated outputs for byte comparison.
 [exact producer source](https://github.com/Mavergreen/nodejs-24/blob/8753c863ba796ae65986ffe9de2868c5929c9149/build/build.sh),
 [release run](https://github.com/Mavergreen/nodejs-24/actions/runs/46804063354).
 
+At the historical Node.js revision, the guard checks that staged host tool
+binaries match the build host when a cross-built tree is present. The public
+run inventory has no run for that exact revision, and no retained pair of
+`mksnapshot` binaries or generated snapshots was available for readback.
+[Historical guard](https://github.com/Mavergreen/nodejs-24/blob/8afbd72d42c76b782db33a4634869c6ac123b474/tests/rosetta-free-test.sh).
+
+The Go `1.27.4-mavericks.33` release provides a separate native-host example.
+Its exact workflow builds the x86_64 macOS, arm64 macOS and x86_64 Linux
+variants on Ubuntu. The modern macOS job exercises the finished cross
+toolchain on Apple Silicon. Published build-info assets 828635761,
+828635759 and 828635762 matched their provider digests and identify those
+three variants. They contain no retained per-generator outputs for an
+arm64 versus Mavericks comparison.
+[Go release](https://github.com/Mavergreen/golang-127/releases/tag/1.27.4-mavericks.33),
+[exact workflow](https://github.com/Mavergreen/golang-127/blob/a4a99e588b15ff2e80b9596a45d662e9821aecb0/.github/workflows/release.yml).
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
