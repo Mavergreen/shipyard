@@ -6,6 +6,8 @@ function done(status,message) {print message;exit status}
 function event_name(path) {return kind[path]=="scalar" && type[path]=="string" && value[path]!=""}
 END {
  on="$/on";push=on "/push"
+ if((push "/tags") in kind || (push "/tags-ignore") in kind)done(1,"push tag filters are retired, without exceptions")
+ if(explicit_tags_only)done(0,"no explicit push tag filters")
  if(kind[on]=="scalar") {
   if(!event_name(on))done(2,"event scalar is not a nonempty string")
   if(value[on]=="push")done(1,"unfiltered push admits tag events")
@@ -19,7 +21,6 @@ END {
  }
  if(kind[on]!="map" || !children[on])done(2,"missing or invalid event mapping")
  if(!(push in kind))done(0,"no push event")
- if((push "/tags") in kind || (push "/tags-ignore") in kind)done(1,"push tag filters are retired, without exceptions")
  if(kind[push]=="scalar" && type[push]=="null")done(1,"unfiltered push admits tag events")
  if(kind[push]!="map")done(2,"push trigger must be a filter mapping or null")
  if((push "/branches") in kind && (push "/branches-ignore") in kind)done(2,"mutually exclusive branch filters")

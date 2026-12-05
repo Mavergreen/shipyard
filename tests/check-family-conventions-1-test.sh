@@ -334,6 +334,18 @@ printf 'raise ImportError("No module named yaml")\n' > "$noyaml/yaml.py"
 if ! out="$(cd "$work/y3" && PYTHONPATH="$noyaml" sh "$S" 2>&1)"; then
   echo "FAIL native workflow parsing must not require PyYAML: $out"; exit 1
 fi
+# spec: scripts/check-family-conventions.sh check 40d -- the legacy check forbids explicit pushed-tag filters without PyYAML.
+printf 'name: broad\non: [push]\n# tags: [v1]\njobs: {}\n' > "$work/y3/.github/workflows/legacy-push.yml"
+printf 'name: paths\non:\n  push:\n    paths: [README.md]\njobs: {}\n' > "$work/y3/.github/workflows/legacy-paths.yml"
+if ! out="$(cd "$work/y3" && PYTHONPATH="$noyaml" sh "$S" 2>&1)"; then
+  echo "FAIL legacy check 40d should still accept pushes without an explicit tag filter: $out"; exit 1
+fi
+printf 'name: tags\non:\n  push:\n    tags: [v1]\njobs: {}\n' > "$work/y3/.github/workflows/tag-filter.yaml"
+if out="$(cd "$work/y3" && PYTHONPATH="$noyaml" sh "$S" 2>&1)"; then
+  echo "FAIL check 40d should reject explicit tag filters without PyYAML"; exit 1
+fi
+printf '%s\n' "$out" | grep -q 'tag-filter.yaml triggers on a pushed tag' || { echo "FAIL missing native tag filter diagnostic: $out"; exit 1; }
+rm "$work/y3/.github/workflows/tag-filter.yaml"
 # spec: scripts/policy/workflow/model.sh -- Deleting the trusted reader must fail closed rather than silently omit syntax checks.
 sc="$work/missing-reader";cp -R "$here/../scripts" "$sc"
 rm "$sc/policy/workflow/model.sh"
