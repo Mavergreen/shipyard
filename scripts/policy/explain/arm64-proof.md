@@ -1,8 +1,8 @@
 # arm64-proof
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the supported same-run package route. Other workflow routes require separate evidence.
 
-Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
+`scripts/policy/workflow/modern-smoke-source.sh` implements the workflow check.
 
 The native workflow reader verifies the direct modern-smoke package route.
 Run `sh scripts/policy/workflow/modern-smoke-source.sh WORKFLOW PRODUCT
@@ -19,6 +19,9 @@ expands it, checks `hw.optional.arm64`, and runs the packaged
 and verifies `swift-foundation` against the pinned SDK. This is execution
 evidence for that release and binary.
 [Public `modern-smoke` job](https://github.com/Mavergreen/recaulk/actions/runs/46573190322/job/142394871364)
+
+The CMake 4.5.1-mavericks.3 release at `85818b20` used this route. The public
+modern-smoke job succeeded, and the same run published the release. [CMake arm64 smoke job](https://github.com/Mavergreen/cmake/actions/runs/46509768845/job/142184650530)
 
 ## Source context
 
