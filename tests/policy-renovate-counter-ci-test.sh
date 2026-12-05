@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: scripts/check-family-conventions.sh -- the normal gate can require native proof and retains the legacy fallback for local tool outages.
+# spec: scripts/check-family-conventions.sh -- local and CI validation require the same native proof for declared Renovate regex managers.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 . "$here/lib/conventions_fixture.sh"
@@ -48,11 +48,11 @@ JSON
 git -C "$repo" add .github/renovate.json tool-version
 requires_go true
 gate required-no-compiler 2 'working local Go compiler' --require-native-renovate-counter
-gate compatible-no-compiler 0 'using legacy comparison'
+gate local-no-compiler 2 'working local Go compiler'
 PATH=$path
-gate exact-counter 0 'compares the captured suffix' --require-native-renovate-counter
+gate exact-counter 0 'compares the captured suffix'
 sed 's/(?<build>\[0-9\]+)/[0-9]+/' "$config" > "$work/replacement"
 cp "$work/replacement" "$config"
 git -C "$repo" add .github/renovate.json
-gate wrong-counter 1 'Mavergreen/tool' --require-native-renovate-counter
+gate wrong-counter 1 'Mavergreen/tool'
 printf 'PASS: policy-renovate-counter-ci\n'
