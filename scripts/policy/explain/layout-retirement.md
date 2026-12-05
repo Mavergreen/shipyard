@@ -4,6 +4,23 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
+The published CMake packages `4.4.5-mavericks.2` and `4.5.1-mavericks.3`
+install the same registered `dev.mavergreen.cmake` manifest at
+`/usr/local/mavergreen/cmake/mavergreen.plist`. The three command paths, updater
+app, LaunchAgent, and feed match. The unnormalized set of 209 packaged file and
+link paths under the product's `bin/` and the external application and library
+roots also matches. The versioned `share/cmake-4.4` directory becomes
+`share/cmake-4.5` inside the same product tree. [Earlier CMake release](https://github.com/Mavergreen/cmake/releases/tag/4.4.5-mavericks.2),
+[later CMake release](https://github.com/Mavergreen/cmake/releases/tag/4.5.1-mavericks.3).
+
+The later release workflow exercises installation in a Mavericks guest and
+on an Apple Silicon runner. That scope establishes current-layout test routes.
+A future public layout move needs an explicit supported predecessor scope and
+a tracked retirement plan with its exit condition. The September flag-day
+retirement commit records that there were no existing installations to
+migrate at the time. [CMake release workflow](https://github.com/Mavergreen/cmake/blob/85818b20441cfcfa5c5df07b343d3bd427e45917/.github/workflows/release.yml),
+[flag-day retirement](https://github.com/Mavergreen/shipyard/commit/8eadddcb6d1d905ced9a24aaeaeabdab9fe6db34).
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
