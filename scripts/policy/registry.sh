@@ -94,15 +94,15 @@ if [ -n "$ledger$source" ]; then
     /^[[:space:]]*#/ || NF==0 { next }
     function bad(s) { print "policy-registry: " FNR ": " s > "/dev/stderr"; errors=1 }
     {
-      if(NF!=8 && NF!=9) { bad("expected eight ledger fields and an optional table retirement digest"); next }
+      if(NF!=8 && NF!=9) { bad("expected eight ledger fields and an optional rendered retirement digest"); next }
       if(seen[$1]++) bad("duplicate source unit " $1)
       count++
       if($6=="prose-retired") {
         if(markers[$1]!="yes" || length($2)!=64 || $2~/[^a-f0-9]/)bad("invalid retirement marker or original digest for " $1)
-        if((lookups[$1]!="")!=(NF==9) || (NF==9 && $9!=hashes[$1]))bad("table retirement row differs from its recorded digest for " $1)
+        if((lookups[$1]!="")!=(NF==9) || (NF==9 && $9!=hashes[$1]))bad("visible retirement differs from its recorded digest for " $1)
         retired[$1]=1
       } else {
-        if(NF==9)bad("table retirement digest requires retired prose for " $1)
+        if(NF==9)bad("rendered retirement digest requires retired prose for " $1)
         if(hashes[$1]!=$2)bad("missing or changed source unit " $1)
       }
       if($3 !~ /^(action|philosophy|duplicate|superseded)$/) bad("unknown disposition")
@@ -121,7 +121,7 @@ if [ -n "$ledger$source" ]; then
         target=k;distance=0
         while((target in duplicates) && distance<count){target=duplicates[target];distance++}
         if(distance==count || disposition[target]!="action") {bad("no unique actionable retirement source for " k);continue}
-        if(lookups[k]!="" && lookups[k]!=subjects[target])bad("retired table row lookup differs from mapped rules for " k)
+        if(lookups[k]!="" && lookups[k]!=subjects[target])bad("retirement lookup differs from mapped rules for " k)
         n=split(subjects[target],ids,",")
         for(i=1;i<=n;i++)if(rules[ids[i]]!="implemented")bad("retired source " k " still requires " ids[i])
       }
