@@ -64,6 +64,26 @@ for invalid_input in missing linked replaced-parent; do
   printf '%s\n' "$message" | grep -q 'cannot read the tracked Renovate config as a regular file'
 done
 
+# spec: tests/policy-workflow-concurrency-test.sh -- the family gate needs an actual queue proof
+#       when the expected tokens are present in reversed, colliding, or unproven expressions.
+for shape in reversed-cancellation shared-pr-namespace unknown-group-input; do
+  mkrepo "$work/$shape"
+  workflow="$work/$shape/.github/workflows/release.yml"
+  case "$shape" in
+    reversed-cancellation)
+      sed "s|cancel-in-progress: .*|cancel-in-progress: \${{ github.event_name != 'pull_request' }}|" "$workflow" > "$work/variant" ;;
+    shared-pr-namespace)
+      sed "s|github.run_id|format('refs/pull/{0}/merge', github.run_id)|" "$workflow" > "$work/variant" ;;
+    unknown-group-input)
+      sed 's|release-[$]|release-${{ vars.QUEUE_PREFIX }}$|' "$workflow" > "$work/variant" ;;
+  esac
+  mv "$work/variant" "$workflow"
+  if message=$(cd "$work/$shape" && sh "$S" 2>&1); then
+    echo "FAIL: $shape must fail source-bound release concurrency"; exit 1
+  fi
+  printf '%s\n' "$message" | grep -qi 'release concurrency'
+done
+
 mkrepo "$work/c"; grep -v -e '^concurrency:' -e '^  group:' -e '^  cancel-in-progress:' \
   "$work/ok/.github/workflows/release.yml" > "$work/c/.github/workflows/release.yml"
 if (cd "$work/c" && sh "$S" >/dev/null 2>&1); then echo "FAIL missing concurrency should fail"; exit 1; fi

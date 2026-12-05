@@ -135,21 +135,16 @@ while IFS="$tab" read -r path type;do
    fi
   else
    query_rc=0
-   if sh "$SELF/workflow/model.sh" concurrency --catalog --model "$w/model" --out "$w/catalog" > "$w/out" 2> "$w/error";then
-    sh "$SELF/workflow/model.sh" concurrency --model "$w/model" --out "$w/proof" > "$w/out" 2> "$w/error" || query_rc=$?
-    case "$query_rc" in
-     0|1)
-      if shasum -a 256 < "$w/catalog" > "$w/hash" && read -r catalog_hash rest < "$w/hash" && sh "$SELF/format.sh" validate "$w/proof" 2>> "$w/error" && awk -v catalog_hash="$catalog_hash" -v expected_exit="$query_rc" -f "$SELF/workflow/concurrency-result.awk" "$w/catalog" "$w/proof" 2>> "$w/error";then
-       awk -F '\t' -v prefix="$path" 'BEGIN{OFS="\t"} $1=="result" {$4=prefix ":" $4;print}' "$w/proof" >> "$w/results"
-      else result blocked "$path" "queue proof is incomplete or unbound: $(cat "$w/error")" 'restore the complete native queue-property checker and expected case catalog';fi ;;
-     *) result blocked "$path" "queue identity cannot be proven: $(cat "$w/error")" 'use the canonical ref/run-ID concurrency contract or extend its registered proof adapter' ;;
-    esac
-   else result blocked "$path" "queue event coverage is unavailable: $(cat "$w/error")" 'restore a closed source event set and supported caller context';fi
+   sh "$SELF/workflow/concurrency-proof.sh" --model "$w/model" > "$w/proof" 2> "$w/error" || query_rc=$?
+   case "$query_rc" in
+    0|1)awk -F '\t' -v prefix="$path" 'BEGIN{OFS="\t"} $1=="result" {$4=prefix ":" $4;print}' "$w/proof" >> "$w/results" ;;
+    *)result blocked "$path" "queue identity cannot be proven: $(cat "$w/error")" 'use the canonical ref/run-ID concurrency contract or extend its registered proof adapter' ;;
+   esac
   fi
  else
   result blocked "$path" "$(cat "$w/error")" 'restore valid unchanged workflow source and the complete matching native reader'
  fi
- rm -f "$w/source" "$w/model" "$w/catalog" "$w/proof"
+ rm -f "$w/source" "$w/model" "$w/proof"
 done < "$w/subjects"
 if [ "$id" = version-wrapper-tracked ];then
  [ -s "$w/results" ] || result not-applicable build/version.sh 'no tracked wrapper or direct root-workflow invocation' '-'

@@ -91,27 +91,25 @@ else
   tracked() { git ls-files -- "$@" 2>/dev/null; }
 fi
 
-# spec: SKILL.md "Family conventions" check 1 -- release.yml must declare concurrency:; two publishes
-#       racing the same tag is a corrupt release, not a flaky build.
-grep -q '^concurrency:' "$REL" \
-  || fail "$REL declares no concurrency: — two publishes can race the same tag" \
-          "add a concurrency: block -- group keyed on github.run_id, cancel-in-progress naming pull_request"
-
-# spec: SKILL.md "Family conventions" check 1b -- a run that CAN PUBLISH must be alone in its
-#       concurrency group and cancellable by nothing. cancel-in-progress: false protects only the
-#       EXECUTING run, not a QUEUED one; the old shared-group shape discarded a mavericks-golang
-#       release silently, 13 seconds after the run that evicted it (2026-09-09).
-CONC="$(awk '/^concurrency:/{f=1;next} /^[^[:space:]#]/{f=0} f' "$REL")"
-GROUP="$(printf '%s\n' "$CONC" | awk '/^[[:space:]]*group:/{f=1;print;next} /^[[:space:]]*cancel-in-progress:/{f=0} f')"
-CANCEL="$(printf '%s\n' "$CONC" | awk '/^[[:space:]]*cancel-in-progress:/{f=1;print;next} /^[[:space:]]*group:/{f=0} f')"
-
-printf '%s\n' "$GROUP" | grep -q 'github\.run_id' \
-  || fail "$REL concurrency group is shared between runs that can publish — a queued one is evicted by the next arrival and its release silently never happens" \
-          "key the group per run: group: release-\${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
-
-printf '%s\n' "$CANCEL" | grep -q 'pull_request' \
-  || fail "$REL can cancel a run that publishes — cancel-in-progress must name pull_request, the only event that may supersede" \
-          "cancel-in-progress: \${{ github.event_name == 'pull_request' }}"
+# spec: tests/check-family-conventions-1-test.sh -- checks 1 and 1b need complete queue identity
+#       and cancellation evidence. A shared group can evict a queued release even with cancellation off.
+queue_status=0
+queue_report=$(
+  if [ -L .github ] || [ -L .github/workflows ]; then
+    echo 'release workflow parent is a link'
+    exit 2
+  fi
+  sh "$SELF/policy/workflow/concurrency-proof.sh" --source "$REL" 2>&1
+) || queue_status=$?
+queue_fix='key publishing runs on github.run_id to protect queued releases, and cancel only pull_request runs keyed by their ref'
+case "$queue_status" in
+  0) ;;
+  1)
+    queue_findings=$(printf '%s\n' "$queue_report" | awk -F '\t' '$1=="result" && $3=="fail" {printf "%s%s: %s",sep,$4,$5;sep=", "}')
+    fail "$REL release concurrency does not preserve queue isolation ($queue_findings)" "$queue_fix" ;;
+  *)
+    fail "$REL release concurrency could not be proven${queue_report:+ ($queue_report)}" "$queue_fix" ;;
+esac
 
 # spec: SKILL.md "Family conventions" check 2 -- test files that exist must be run by something; hand
 #       enumeration is how a suite quietly stops running.
