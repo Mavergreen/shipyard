@@ -164,7 +164,8 @@ fake="$w/fake"; mkdir -p "$fake/policy/rules"
 cp "$S" "$fake/stage_product.sh"
 cp "$here/../scripts/policy/rules/stage-product.sh" "$fake/policy/rules/"
 cp "$here/../scripts/product-name.sh" "$here/../scripts/registry-lookup.sh" "$here/../scripts/product-names" "$here/../scripts/fetch_stevedore.sh" "$here/../scripts/stevedore.pin" "$fake/"
-mkdir -p "$fake/lib"; cp "$here/../scripts/lib/vercmp.sh" "$fake/lib/"
+mkdir -p "$fake/lib"
+cp "$here/../scripts/lib/vercmp.sh" "$here/../scripts/lib/kext-postinstall.sh" "$fake/lib/"
 RM_LOG="$w/rm.log"; export RM_LOG
 cat > "$fake/render-manifest.sh" <<'EOF'
 #!/bin/sh
