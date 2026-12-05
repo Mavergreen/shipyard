@@ -1907,11 +1907,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   release time — checked structurally (the call carries no `||`/`&&`/`;`/pipe fallback and no `set +e`
   precedes it), not by grepping for a token list, so `|| true`, `|| exit 0`, or wrapping the call in
   `set +e` are all caught the same as an outright missing call.
-- **`comparison_key()` in `lib/vercmp.sh` (sourced by `lib.sh`) is the one Sparkle-comparable-version derivation**
-  (`-mavericks.N` and `-mavergreen.N` → `.N`, and OpenSSH-portable's `9.9p2` → `9.9.2`), now shared by `gen_appcast.sh` and
-  `previous-release-tag.sh`. Its absence from the latter is why no openssh release ever listed a moved
-  ingredient — the appcast's `<sparkle:version>` folded `p2` and found a baseline; the notes generator's
-  own numeric comparison didn't, and silently found none.
+<!-- shipyard-policy retired release-notes:50 -->
 
 ### A new upstream links upstream's own notes
 
@@ -3254,16 +3250,9 @@ Amitai extends it:**
   `body` field. Free prose on the tag line. The *decision* such a fact justifies is not this comment —
   it belongs in a `fail()`/FAIL message, its own separately-cited `# spec:`, or nowhere. Packing "…and
   that's why we do X" onto the same line is exactly how a closed set drifts into a catch-all.
-- **`# spec:`** — a pointer to where a decision lives, and the **tag line itself must carry a locatable
-  citation**: a path, a filename with a known extension, a `YYYY-MM-DD` date, or a numbered
-  decision/check/ruling (`check 14`, `decision 3`). Continuation lines, indented under the tag, stay
-  free prose — only the first line is checked. This is enforced, not aspirational: a review found 111 of
-  202 `# spec:` tags under `tests/` were the original untagged comment with a four-character prefix
-  bolted on — the closed set drifting into the catch-all it exists to prevent — and the tag-line rule
-  closed it (2026-09-13).
+<!-- shipyard-policy retired comments-cite-a-reason-or-they-don-t-exist:9 -->
 
-An unrecognised tag fails the gate, and the failure says so directly: **propose a new reason to Amitai,
-do not invent a tag.**
+<!-- shipyard-policy retired comments-cite-a-reason-or-they-don-t-exist:10 -->
 
 **No budget, no density target.** There is no per-file cap, no ratio, no repo-wide ceiling. A cap
 rewards cramming several facts onto one line, and it makes deleting a *needed* comment the cheapest way
@@ -3668,13 +3657,7 @@ updater, no `.pkg`). A gate only some repos can run is not a family convention.
   the rule are grandfathered per path (`unchecked-subshell <repo> <path>`, below) and warn.
   **Revisit when** the 10.9 guest's `/bin/sh` is no longer Apple's bash 3.2.53, or a masked failure
   turns up in something the check lets through.
-- **A crash is not a pass, even when it exits 0.** On 10.9, whose `sh` is bash 3.2, a script under
-  `set -eu` that dies on an unset variable (or a null `${x:?}`, or a bad substitution) exits **0** if
-  an EXIT trap then succeeds, as every test's `trap 'rm -rf "$T"' EXIT` does. So the runner does not
-  believe a `*.sh` test's status alone: when bash says the file's own shell died that way (the line
-  names the file, or a `tests/lib` helper it sources), the file FAILS. A child that died, and whose
-  status the test checked, is not the test's death. The runner holds itself to the same rule. A test
-  run by hand outside the runner has no such net: read its last line, not only its exit status.
+<!-- shipyard-policy retired running-a-repo-s-tests:9 -->
 <!-- shipyard-policy retired running-a-repo-s-tests:10 -->
 
 ## Cutting a release
@@ -3937,7 +3920,7 @@ search shows the family topics are not the ones people use.
 <!-- shipyard-policy retired common-mistakes:5 -->
 <!-- shipyard-policy retired common-mistakes:6 -->
 - Adding a PR trigger without the `rel=no unless main` guard → a PR build tries to publish.
-- Committing `VERSION`, or building assuming it exists → it's gitignored/workflow-written.
+<!-- shipyard-policy retired common-mistakes:8 -->
 - Reaching for a PAT to create the release tag → `gh release create` mints it under `GITHUB_TOKEN`.
 - Pushing a workflow change to a product while one of its release runs is in flight → that run's
   publish fails `403 Resource not accessible by integration` creating the release. `GITHUB_TOKEN`
