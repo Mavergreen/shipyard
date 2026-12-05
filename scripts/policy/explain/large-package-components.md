@@ -14,6 +14,12 @@ installed file paths. Exactly one regular product manifest must install from
 the first product component, even when a later part has its own install
 location. Validation uses the package reader's native namespace listing.
 
+With the same pinned writer on 10.9.5, a synthetic archive carrying two
+disjoint 2 GiB files and a 183-byte manifest assembled successfully. Its
+Distribution lists base, primary and `.part-2` in order at floor 10.9.5. Only
+the primary product component contains a script and manifest. The public
+package reader reconstructed both 2 GiB files byte for byte in scratch.
+
 The packaged helper fixture verifies that uninstall selects the product
 receipt and the matching `.part-N` receipt identifiers. A full install and
 uninstall of a genuinely split large product on the target remains open.
