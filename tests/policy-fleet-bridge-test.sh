@@ -142,12 +142,20 @@ variant() {
    print
   }' "$w/good-report" > "$w/report.json"
 }
+# spec: scripts/policy/fleet-bridge.sh -- provider frame mutations exercise the bridge directly; entry-point composition is covered by the successful, source-change and self-selected cases.
+run_invalid_provider() {
+ rc=0
+ rm -f "$w/out"
+ PATH="$w/host-bin:$PATH" sh "$scripts/policy/fleet-bridge.sh" --root "$r" --repo "$repo" --out "$w/out" > /dev/null 2> "$w/error" || rc=$?
+ [ "$rc" = 2 ] || { echo "FAIL: Fleet $scenario returned $rc expected 2";cat "$w/error" "$w/out";exit 1; }
+ sh "$scripts/policy/format.sh" validate "$w/out" || { echo "FAIL: Fleet $scenario published no complete native verdict";exit 1; }
+}
 for scenario in duplicate-capability duplicate-verdict unknown-capability-subject unknown-verdict-subject unknown-capability-field unknown-verdict-field unknown-principal-field pending-all-pass stale wrong-schema wrong-command wrong-policy wrong-source wrong-revision wrong-repo empty-verdicts missing-verdict missing-capability null-capabilities writes unknown-field incomplete;do
  variant "$scenario"
  FLEET_TEST_STATUS=0
  [ "$scenario" != pending-all-pass ] || FLEET_TEST_STATUS=1
  export FLEET_TEST_STATUS
- run 2
+ run_invalid_provider
 done
 for scenario in fail manual-fail blocked;do
  variant "$scenario";FLEET_TEST_STATUS=1;export FLEET_TEST_STATUS
