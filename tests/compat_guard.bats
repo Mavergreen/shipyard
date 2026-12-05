@@ -60,6 +60,14 @@ teardown() { rm -rf "$WORK"; }
   [ "$status" -ne 0 ]
 }
 
+@test "MAVERICKS_REQUIRE_DEFINED_SYMBOLS matches literal symbol names" {
+  run env MAVERICKS_REQUIRE_DEFINED_SYMBOLS='_main|_mav_test_shim' sh "$GUARD" "$WORK/shim"
+  [ "$status" -eq 0 ]
+  run env MAVERICKS_REQUIRE_DEFINED_SYMBOLS='_mav.test_shim' sh "$GUARD" "$WORK/shim"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"required symbol '_mav.test_shim' not DEFINED"* ]] || false
+}
+
 @test "post-10.9 ObjC selector (labelColor) is caught -- nm can't see it" {
   run sh "$GUARD" "$WORK/sel_bad"
   [ "$status" -ne 0 ]
