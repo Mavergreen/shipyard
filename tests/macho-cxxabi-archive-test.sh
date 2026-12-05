@@ -68,6 +68,16 @@ want="$(printf 'x86_64 defines ___cxa_throw visible\ni386 defines ___cxa_throw v
 [ "$(printf '%s\n' "$out" | LC_ALL=C sort)" = "$(printf '%s\n' "$want" | LC_ALL=C sort)" ] || fail "fat archive: got '$out'"
 echo "ok: every slice of a fat archive is read"
 
+# spec: scripts/macho-cxxabi.sh -- an ordinary archive may contain a fat64 Mach-O member beside thin and non-Mach-O files.
+printf 'void clean(void) {}\n' > clean.c
+"$CL/bin/clang" --no-default-config -target x86_64-apple-macos10.9 -c clean.c -o clean.o
+"$LIPO" -create -fat64 throw.o throw-i386.o -output fat64-member.o
+"$AR" rcS nested-fat64.a clean.o fat64-member.o lib.rmeta
+out="$(sh "$MC" nested-fat64.a)" || fail "mixed archive with a fat64 Mach-O member: exit $?"
+[ "$(printf '%s\n' "$out" | LC_ALL=C sort)" = "$(printf '%s\n' "$want" | LC_ALL=C sort)" ] ||
+  fail "C++ runtime definitions in a fat64 member were lost: '$out'"
+echo "ok: every slice of a nested fat64 Mach-O member is read"
+
 mkdir xnm
 printf '#!/bin/sh\ncase "$1" in --version) exec "%s" --version ;; esac\nfor a; do [ "$a" = --no-llvm-bc ] && exec "%s" "$@"; done\necho "nm: error: Not an int attribute" >&2; exit 1\n' "$NM" "$NM" > xnm/nm
 chmod +x xnm/nm
