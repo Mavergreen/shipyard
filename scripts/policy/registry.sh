@@ -90,7 +90,7 @@ if [ -n "$ledger$source" ]; then
   sh "$SELF/inventory-digests.sh" source "$source" "$w/units" > "$w/digests" || exit 2
   awk -F '\t' '
     FILENAME==ARGV[1] { rules[$1]=$8; next }
-    FILENAME==ARGV[2] { hashes[$1]=$2; markers[$1]=$3; next }
+    FILENAME==ARGV[2] { hashes[$1]=$2; markers[$1]=$3; lookups[$1]=$4; next }
     /^[[:space:]]*#/ || NF==0 { next }
     function bad(s) { print "policy-registry: " FNR ": " s > "/dev/stderr"; errors=1 }
     {
@@ -117,6 +117,7 @@ if [ -n "$ledger$source" ]; then
         target=k;distance=0
         while((target in duplicates) && distance<count){target=duplicates[target];distance++}
         if(distance==count || disposition[target]!="action") {bad("no unique actionable retirement source for " k);continue}
+        if(lookups[k]!="" && lookups[k]!=subjects[target])bad("retired table row lookup differs from mapped rules for " k)
         n=split(subjects[target],ids,",")
         for(i=1;i<=n;i++)if(rules[ids[i]]!="implemented")bad("retired source " k " still requires " ids[i])
       }
