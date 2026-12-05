@@ -285,6 +285,13 @@ shipyard_objc() {  # $1 binary, $2 report
     1) [ -f "$_objc_report" ] && grep '^objc-compat: blocking: ' "$work/objc.err" >/dev/null ||
          { echo "the analyzer exited 1 without a report naming a blocking finding" >>"$work/objc.err"; objc_rc=4; } ;;
   esac
+  case "$objc_rc" in 0|1)
+    if [ -n "${MAVERGREEN_OBJC_DSYM:-}" ] &&
+       ! sh "$SELF/policy/objc-dsym-report.sh" "$MAVERGREEN_OBJC_DSYM" "$_objc_report";then
+      echo "the Objective-C analyzer report does not record the supplied dSYM digest" >> "$work/objc.err"
+      objc_rc=4
+    fi ;;
+  esac
 }
 
 # spec: scripts/assert_binary_compatible.sh header -- the objc-api deviations whose declared glob matches the

@@ -1,10 +1,12 @@
 # objc-dsym-evidence
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented. When a strict build supplies a dSYM, the pinned analyzer
+matches it to the artifact and uses it to resolve inline frames. The guard
+requires a completed verdict to carry the supplied DWARF bytes' SHA-256.
+Strict analysis without dSYM evidence remains supported.
 
-Contract: When MAVERGREEN_OBJC_DSYM names the artifact dSYM, use it to resolve inlined Objective-C sends. Preserve strict fail-closed analyzer and bound evidence semantics; a dSYM is not unconditionally required and does not excuse unsupported sends.
-
-Intended home: `scripts/objc-compat.sh`.
+Home: `scripts/objc-compat.sh` and `scripts/policy/objc-dsym-report.sh`.
+Fixture: `tests/objc-dsym-evidence-test.sh`.
 
 ## Source context
 
@@ -42,4 +44,5 @@ Binding: Retain all strict analyzer, bound schema2/build/link-map/object evidenc
 >     rather than be ignored. The default flips once every family product's binaries have been measured, with
 >     today's findings grandfathered (maintainer, 2026-11-07).
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+The fixture builds a real inlined Objective-C send and proves resolution,
+unsupported-send rejection, and refusal of a dSYM from a different build.
