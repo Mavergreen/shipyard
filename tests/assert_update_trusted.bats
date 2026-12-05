@@ -65,11 +65,26 @@ live_release() {  # KEY
 @test "--allow-key-change lets a hard key change through, signed by the new key and nothing else" {
   live_release "$KOLD"
   mkpkg "$T/new.pkg" "$KNEW" "$FEED" TestUpdater
-  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KNEW" --allow-key-change
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KNEW" --allow-key-change --key-change-reason 'Fixture retires clients on the old feed'
   [ "$status" -eq 0 ]
   [[ "$stderr" == *"will not accept"* ]] || false
-  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KOTHER" --allow-key-change
+  [[ "$stderr" == *"Fixture retires clients on the old feed"* ]] || false
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KOTHER" --allow-key-change --key-change-reason 'Fixture retires clients on the old feed'
   [ "$status" -eq 1 ]
+}
+
+@test "a hard key change requires a nonblank documented reason" {
+  live_release "$KOLD"
+  mkpkg "$T/new.pkg" "$KNEW" "$FEED" TestUpdater
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KNEW" --allow-key-change
+  [ "$status" -eq 2 ]
+  [[ "$stderr" == *"--key-change-reason"* ]] || false
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KNEW" --allow-key-change --key-change-reason '   '
+  [ "$status" -eq 2 ]
+  [[ "$stderr" == *"--key-change-reason"* ]] || false
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KNEW" --allow-key-change --key-change-reason $'Fixture reason\nsecond line'
+  [ "$status" -eq 2 ]
+  [[ "$stderr" == *"--key-change-reason"* ]] || false
 }
 
 @test "a pkg with no updater is refused, unless --pubkey names the key clients trust" {

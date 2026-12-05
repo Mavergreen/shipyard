@@ -4,6 +4,14 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/sign_and_appcast.sh`. Tier: runtime.
 
+When a workflow deliberately strands installed clients, the shared signing
+command requires `--allow-key-change --key-change-reason 'PUBLIC REASON'`.
+It records the reason after validating the new signature. A bridged change
+still signs the first package with the live client's old key and the next
+package with the key read from the bridge package after publication. The
+runtime check leaves source-side workflow documentation and the release
+credential operator's timing outside its observation.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
