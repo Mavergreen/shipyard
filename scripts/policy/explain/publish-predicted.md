@@ -4,6 +4,12 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
 
+For its generated shared source port, the native release plan checks the
+tracked version recipe and the publisher's direct dependency on its checked
+tag and decision. A main workflow dispatch can publish. Other refs remain
+feedback-only. Dispatches through other workflows and provider outcomes
+require their own evidence.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

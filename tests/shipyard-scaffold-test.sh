@@ -209,6 +209,14 @@ awk -F '\t' '
  END{exit bad || routes!=2 || mode!=1}' "$w/port-workflow"
 awk -F '\t' '$1=="scalar" && $2=="$/jobs/version-check/steps/2/run" {print $4}' "$w/port-workflow" > "$w/port-version-encoded"
 sh "$here/scripts/policy/format.sh" decode < "$w/port-version-encoded" > "$w/port-version-step"
+# spec: scripts/policy/explain/publish-predicted.md -- the plan agrees with the generated release workflow.
+port_plan() {
+ plan_event=$1;plan_ref=$2
+ printf 'schema\tshipyard-release-context/v1\nidentity\tproduct\tgolang-port\nidentity\trepository\tMavergreen/golang-port\nidentity\tmodel\tdeliberate\nidentity\tevent\t%s\nidentity\tref\t%s\nidentity\tlocal-release\tfalse\nidentity\treconcile\tfalse\nidentity\tpackage\tfalse\nidentity\tmodern-smoke\tfalse\nidentity\treleases-complete\ttrue\nend\t10\n' \
+  "$plan_event" "$plan_ref" > "$w/port-plan-context"
+ rm -f "$w/port-plan"
+ SHIPYARD_SCRIPTS="$here/scripts" sh "$port/build/release-plan.sh" --context "$w/port-plan-context" --out "$w/port-plan"
+}
 port_head=$(git -C "$port" rev-parse HEAD)
 for event in pull_request push workflow_dispatch; do
  case "$event" in pull_request)ref=refs/pull/7/merge;;push)ref=refs/heads/main;;workflow_dispatch)ref=refs/heads/topic;;esac
@@ -220,6 +228,11 @@ for event in pull_request push workflow_dispatch; do
  ) > "$w/port-version-log" 2> "$w/error" || { cat "$w/error";exit 1; }
  printf 'tag=v0.0.1\nmode=auto\npublishing=no\n' > "$w/port-version-expected"
  cmp -s "$w/port-version-output" "$w/port-version-expected" || { cat "$w/port-version-output";exit 1; }
+ port_plan "$event" "$ref"
+ awk -F '\t' '$1=="identity" && $2=="publish" && $3=="no" {decision=1}
+   $1=="identity" && $2=="version" && $3=="v0.0.1" {version=1}
+   END{exit !(decision && version)}' "$w/port-plan" ||
+   { echo "FAIL: the plan disagrees with nonpublishing $event on $ref";cat "$w/port-plan";exit 1; }
 done
 rc=0;sh "$port/build/source-archive.sh" v0.1.0 "$w/port-dist" > "$w/archive" 2> "$w/error" || rc=$?
 [ "$rc" = 1 ] && [ ! -e "$w/port-dist/golang-port-0.1.0.tar.gz" ] &&
@@ -262,6 +275,25 @@ port_head=$(git -C "$port" rev-parse HEAD)
 printf 'tag=v0.1.0\nmode=auto\npublishing=yes\n' > "$w/port-version-expected"
 cmp -s "$w/port-version-output" "$w/port-version-expected" || { cat "$w/port-version-output";exit 1; }
 port_tag=$(sed -n 's/^tag=//p' "$w/port-version-output")
+port_plan workflow_dispatch refs/heads/main
+awk -F '\t' '$1=="identity" && $2=="publish" && $3=="yes" {decision=1}
+ $1=="identity" && $2=="version" && $3=="v0.1.0" {version=1}
+ END{exit !(decision && version)}' "$w/port-plan"
+cp "$port/.github/workflows/release.yml" "$w/port-release-source"
+for drift in main-guard dispatch-trigger mode-input;do
+ case "$drift" in
+  main-guard) edit='s/refs\/heads\/main ]; then publishing=yes/refs\/heads\/topic ]; then publishing=yes/' ;;
+  dispatch-trigger) edit='/^  workflow_dispatch:$/d' ;;
+  mode-input) edit='s/release-mode: .*/release-mode: auto/' ;;
+ esac
+ sed "$edit" "$w/port-release-source" > "$port/.github/workflows/release.yml"
+ if port_plan workflow_dispatch refs/heads/topic > "$w/plan-output" 2> "$w/error"; then
+  echo "FAIL: the planner trusted shared-port release workflow drift in $drift"
+  exit 1
+ fi
+ [ ! -e "$w/port-plan" ] && grep -qF 'shared-port release workflow' "$w/error"
+done
+cp "$w/port-release-source" "$port/.github/workflows/release.yml"
 for step in 4 5;do
  awk -F '\t' -v step="$step" '$1=="scalar" && $2=="$/jobs/build/steps/" step "/run" {print $4}' \
   "$w/port-workflow" > "$w/port-build-encoded"
