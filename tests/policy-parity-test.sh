@@ -54,6 +54,7 @@ clean	host-guard-explicit	not-applicable
 clean	fetch-pinned	not-applicable
 clean	workflow-mentions-comment-boundary	not-applicable
 clean	self-policy-tested	not-applicable
+clean	derived-upstream	not-applicable
 clean	registry-line-identity	not-applicable
 clean	registry-member	not-applicable
 clean	registry-name-safe	not-applicable
@@ -114,6 +115,7 @@ tracked-version	host-guard-explicit	not-applicable
 tracked-version	fetch-pinned	not-applicable
 tracked-version	workflow-mentions-comment-boundary	not-applicable
 tracked-version	self-policy-tested	not-applicable
+tracked-version	derived-upstream	not-applicable
 tracked-version	registry-line-identity	not-applicable
 tracked-version	registry-member	not-applicable
 tracked-version	registry-name-safe	not-applicable
@@ -174,6 +176,7 @@ tracked-work	host-guard-explicit	not-applicable
 tracked-work	fetch-pinned	not-applicable
 tracked-work	workflow-mentions-comment-boundary	not-applicable
 tracked-work	self-policy-tested	not-applicable
+tracked-work	derived-upstream	not-applicable
 tracked-work	registry-line-identity	not-applicable
 tracked-work	registry-member	not-applicable
 tracked-work	registry-name-safe	not-applicable

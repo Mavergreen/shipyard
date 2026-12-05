@@ -15,6 +15,7 @@ done
 [ -d "$root" ] && [ -f "$snapshot" ] || exit 2
 sh "$SELF/format.sh" validate "$snapshot" || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-root-derived.XXXXXX");trap 'rm -rf "$w"' EXIT
+. "$SELF/root-preserving-locator.sh"
 : > "$w/results"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
 result() {
@@ -23,17 +24,9 @@ result() {
 awk -F '\t' '$1=="subject" && $7=="tracked" && ($2=="build/version.sh" || $2=="build/build.sh") {print $2}' "$snapshot" > "$w/entries"
 if [ -s "$w/entries" ];then
  canonical=0
- if sh "$SELF/freeze-input.sh" "$root" "$snapshot" build/msc.sh "$w/msc";then
-  if cmp -s "$w/msc" "$SELF/../templates/msc.sh";then
-   canonical=1
-  else
-   # spec: scripts/policy/explain/root-derived.md -- the former shared locator leaves both root bindings intact.
-   if shasum -a 256 < "$w/msc" > "$w/msc-digest" &&
-      read -r digest rest < "$w/msc-digest" &&
-      [ "$digest" = 31f2236e301c132994151d3c93768c63965c355e91b4b72809e81fd9caf61308 ];then
-    canonical=1
-   fi
-  fi
+ if sh "$SELF/freeze-input.sh" "$root" "$snapshot" build/msc.sh "$w/msc" &&
+    shipyard_root_preserving_locator "$w/msc";then
+  canonical=1
  fi
  tab=$(printf '\t')
  while IFS= read -r entry;do
