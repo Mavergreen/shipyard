@@ -10,6 +10,10 @@ function report(tool) {
 }
 # spec: tests/policy-cmake-https-offline-test.sh -- inspect CMake download operands without running CMake.
 function download_operand(text, operation, lower) {
+ if(fetch_pins) {
+  printf "download\t%d\t%s\n",FNR,cmake_fetch_encode(text)
+  return
+ }
  lower=tolower(text)
  if(lower~/^https:\/\//)print "https\t" operation
  else if(text~/^\$([<{]|ENV[{]|CACHE[{])/ &&
@@ -49,6 +53,39 @@ function consumer_token(text) {
   if(prefix_variable~/^(CMAKE_PREFIX_PATH|MavericksShipyard_DIR)$/)print prefix_variable
  }
 }
+# spec: tests/policy-fetch-pinned-test.sh -- emit actual CMake executable and download operands in source order.
+function cmake_fetch_encode(text) {
+ gsub(/%/,"%25",text);gsub(/\t/,"%09",text);gsub(/\r/,"%0D",text);gsub(/\n/,"%0A",text)
+ return text
+}
+function cmake_fetch_end() {
+ if(fetch_call)printf "end\t%d\n",fetch_call
+ fetch_call=fetch_next=0
+}
+function cmake_fetch_token(text, quoted, base) {
+ if(command~/^(file|fetchcontent_declare|fetchcontent_populate)$/) {
+  download_token(text)
+  return
+ }
+ if(command=="externalproject_add" && !fetch_call && !fetch_next) {
+  if(fetch_download_next) {
+   fetch_download_next=0;download_operand(text,"ExternalProject_Add(URL)");return
+  }
+  if(!quoted && text=="URL"){fetch_download_next=1;return}
+ }
+ if(!quoted && (text=="COMMAND" || ((command=="externalproject_add" || command=="externalproject_add_step") &&
+     text~/^(CONFIGURE|BUILD|INSTALL|TEST|UPDATE|PATCH|DOWNLOAD)_COMMAND$/))) {
+  cmake_fetch_end();fetch_next=1;return
+ }
+ if(!quoted && text~/^(DEPENDS|BYPRODUCTS|WORKING_DIRECTORY|COMMENT|JOB_POOL|JOB_SERVER_AWARE|VERBATIM|USES_TERMINAL|COMMAND_EXPAND_LISTS|SOURCES|TIMEOUT|RESULT_VARIABLE|RESULTS_VARIABLE|OUTPUT_VARIABLE|ERROR_VARIABLE|INPUT_FILE|OUTPUT_FILE|ERROR_FILE|OUTPUT_QUIET|ERROR_QUIET|COMMAND_ECHO|OUTPUT_STRIP_TRAILING_WHITESPACE|ERROR_STRIP_TRAILING_WHITESPACE|ENCODING|ECHO_OUTPUT_VARIABLE|ECHO_ERROR_VARIABLE|COMMAND_ERROR_IS_FATAL|DEPENDEES|DEPENDERS|ALWAYS|EXCLUDE_FROM_MAIN|LOG|INDEPENDENT)$/) {
+  cmake_fetch_end();return
+ }
+ if(fetch_next) {
+  base=text;sub(/.*\//,"",base)
+  fetch_call=++fetch_serial;fetch_next=0
+  printf "start\t%d\t%d\t%s\n",fetch_call,FNR,cmake_fetch_encode(base)
+ } else if(fetch_call)printf "arg\t%d\t%s\n",fetch_call,cmake_fetch_encode(text)
+}
 function token(text, quoted) {
  if(!depth) {
   command=tolower(text)
@@ -56,6 +93,7 @@ function token(text, quoted) {
  }
  if(depth!=1 || !invocation)return
  position++
+ if(fetch_pins) {cmake_fetch_token(text,quoted);return}
  if(network) {download_token(text);return}
  if(test_discovery) {
   if(command=="include" && position==1 && text=="CTest")print "ctest"
@@ -159,15 +197,16 @@ function start_bracket(remainder,is_comment, open) {
       if(command=="enable_testing")print "ctest"
      }
      else if(consumer_prefix)invocation=(command~/^(find_package|include|set|list)$/)
+     else if(fetch_pins)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate|execute_process|add_custom_command|add_custom_target|externalproject_add|externalproject_add_step)$/)
      else if(network)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate)$/)
      else invocation=(command~/^(execute_process|add_custom_command|add_custom_target|add_test|externalproject_add|externalproject_add_step)$/ || (compiler && command~/^(include|set)$/))
      position=exec_next=target_all=named_test=0
-     download_kind=""
+     download_kind="";fetch_download_next=0
     }
     depth++
    } else {
     if(depth<1)bad=1
-    else depth--
+    else {if(fetch_pins && depth==1)cmake_fetch_end();depth--}
    }
    i++
    continue

@@ -9,7 +9,7 @@ function push(v) { st[++depth] = v }
 function scans_cases() {
   return check=="" || check=="launcher-only" || check=="history-version-use" ||
          check=="installer-hook" || shell_trace() || check=="compiler-deviation" ||
-         check=="packager-shared" || check=="consumer-prefix" || check=="wrapper-copy"
+         check=="packager-shared" || check=="consumer-prefix" || check=="wrapper-copy" || check=="fetch-argv"
 }
 function case_at(phase) {
   return scans_cases() && cases>0 && case_depth[cases]==depth && case_phase[cases]==phase
@@ -36,6 +36,7 @@ function start_substitution(v) {
     else case_phase[cases]="in"
   }
   if (signing_call) suspend_signing(depth+1)
+  if (fetch_call) suspend_fetch_argv(depth+1)
   push(v)
 }
 function wrapper_path(word) {
@@ -240,6 +241,31 @@ function resume_signing(frame) {
  inword=word_dynamic=1;word_quoted=sign_quoted[frame];w=sign_word[frame] "$()"
  delete sign_line[frame]
 }
+# spec: tests/policy-fetch-pinned-test.sh -- capture ordered fetch operands while preserving nested shell command boundaries.
+function fetch_encode(word) {
+ gsub(/%/,"%25",word);gsub(/\t/,"%09",word);gsub(/\r/,"%0D",word);gsub(/\n/,"%0A",word)
+ return word
+}
+function start_fetch_argv(base) {
+ if(base!~/^(gh|curl|wget|shipyard_curl|docker|podman|npm|pnpm|yarn|bun|npx|go|pipx|cargo|uvx)$/)return
+ fetch_call=++fetch_serial
+ printf "start\t%d\t%d\t%s\n",fetch_call,FNR,base
+}
+function finish_fetch_argv() {
+ if(fetch_call)printf "end\t%d\n",fetch_call
+ fetch_call=fetch_redirection=0
+}
+function suspend_fetch_argv(frame) {
+ fetch_frame[frame]=fetch_call;fetch_frame_redirect[frame]=fetch_redirection
+ fetch_frame_word[frame]=inword?w:"";fetch_frame_quote[frame]=word_quoted
+ fetch_call=fetch_redirection=inword=word_quoted=word_dynamic=0
+}
+function resume_fetch_argv(frame) {
+ if(!(frame in fetch_frame))return
+ fetch_call=fetch_frame[frame];fetch_redirection=fetch_frame_redirect[frame]
+ inword=word_dynamic=1;word_quoted=fetch_frame_quote[frame];w=fetch_frame_word[frame] "$()"
+ delete fetch_frame[frame]
+}
 function word_done(   base,quoted,definition,active_star,dynamic) {
   if (!inword) return
   inword = 0;quoted=word_quoted;word_quoted=0
@@ -249,6 +275,11 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
   if (signing_call) {
     if(signing_redirection)signing_redirection=0
     else signing_argument(w,quoted,dynamic)
+    return
+  }
+  if (fetch_call) {
+    if(fetch_redirection)fetch_redirection=0
+    else printf "arg\t%d\t%s\n",fetch_call,fetch_encode(w)
     return
   }
   if (publisher_cli!="") {publisher_argument(w);return}
@@ -343,7 +374,7 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
   if (check=="launcher-only" && w~/(^|\/)xcrun$/) { flags=1;cmdword=w;return }
   if (flags && cmdword=="xcrun" && w~/^(--find|-f)$/) { cmdpos=0;flags=0;return }
   if (flags && cmdword=="xcrun" && w~/^(--sdk|--toolchain|-sdk|-toolchain)$/) { skiparg=1;return }
-  if (((check=="consumer-prefix" || check=="script-location") && w=="export") || w in prefix || (shell_trace() && w=="/usr/bin/env")) {
+  if (((check=="consumer-prefix" || check=="script-location") && w=="export") || w in prefix || ((shell_trace() || check=="fetch-argv") && w=="/usr/bin/env")) {
     flags=1; sudo=(w=="sudo"); cmdword=w; return
   }
   if (flags && cmdword == "command" && w ~ /^-[vV]$/) { cmdpos = 0; flags = 0; return }
@@ -364,6 +395,8 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
   } else if (check == "compiler-deviation") {
     if (!fndef && w~/^\/usr\/bin\/clang([+][+])?$/)report(w)
     if (!fndef && base~/^(cmake|shipyard-cmake)$/)compiler_configure=1
+  } else if (check == "fetch-argv") {
+    if(!fndef)start_fetch_argv(base)
   } else if (shell_trace()) {
     if (check=="publisher-source" && !fndef && base=="gh") {publisher_cli="command";publisher_line=FNR;return}
     if (check=="package-source" && !fndef && package_program(w))return
@@ -400,6 +433,7 @@ function atcmd() {
   finish_history()
   finish_publisher()
   finish_signing()
+  finish_fetch_argv()
   finish_wrapper_copy()
   cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0
   installer_set = installer_option = package_stevedore = package_transfer = 0
@@ -433,7 +467,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       i += 2; continue
     }
     if (c == "`") {
-      if (depth > 0 && substr(st[depth], 1, 1) == "`") { word_done(); finish_history(); finish_publisher(); finish_signing(); finish_wrapper_copy(); q = substr(st[depth], 2, 1); if (q == "N") q = ""; resume_signing(depth); depth--; i++; continue }
+      if (depth > 0 && substr(st[depth], 1, 1) == "`") { word_done(); finish_history(); finish_publisher(); finish_signing(); finish_fetch_argv(); finish_wrapper_copy(); q = substr(st[depth], 2, 1); if (q == "N") q = ""; resume_signing(depth); resume_fetch_argv(depth); depth--; i++; continue }
       start_substitution("`" (q == "D" ? "D" : "N")); q = ""; atcmd(); i++; continue
     }
     if (q == "D") {
@@ -442,8 +476,8 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       else if (inword) {w = w c;if(c=="$")word_dynamic=1}
       i++; continue
     }
-    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="" || signing_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
-    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="" || signing_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="" || signing_call || fetch_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="" || signing_call || fetch_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
     if (c == " " || c == "\t") { word_done(); i++; continue }
     if (c == "#" && !inword) break
     if (c == "$" && substr(s, i + 1, 1) == "(") {
@@ -455,7 +489,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
     }
     if (c == "$" && substr(s, i + 1, 1) == "{") {
       e = index(substr(s, i), "}"); if (e == 0) e = L - i + 1
-      if (signing_call && !inword) {inword=1;w=""}
+      if ((signing_call || fetch_call) && !inword) {inword=1;w=""}
       if (inword) {w = w substr(s, i, e);word_dynamic=1}
       i += e; continue
     }
@@ -467,9 +501,9 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       push("(N"); atcmd(); i++; continue
     }
     if (c == ")") {
-      word_done();finish_cmake();finish_history();finish_publisher();finish_signing();finish_wrapper_copy()
+      word_done();finish_cmake();finish_history();finish_publisher();finish_signing();finish_fetch_argv();finish_wrapper_copy()
       if (case_at("pattern")) {case_phase[cases]="body";atcmd();i++;continue}
-      if (depth > 0 && substr(st[depth], 1, 1) == "(") { q = substr(st[depth], 2, 1); if (q == "N") q = ""; resume_signing(depth); depth--; cmdpos = 0 }
+      if (depth > 0 && substr(st[depth], 1, 1) == "(") { q = substr(st[depth], 2, 1); if (q == "N") q = ""; resume_signing(depth); resume_fetch_argv(depth); depth--; cmdpos = 0 }
       else atcmd()
       i++; continue
     }
@@ -483,20 +517,20 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
     }
     if (c == ";" || c == "&" || c == "|") { atcmd(); i++; continue }
     if (c == "<" && substr(s, i + 1, 1) == "<" && substr(s, i + 2, 1) != "<") {
-      if(signing_call && inword && !word_quoted && w~/^[0-9]+$/)inword=0
+      if((signing_call || fetch_call) && inword && !word_quoted && w~/^[0-9]+$/)inword=0
       word_done(); r = substr(s, i + 2); hdtabs = (substr(r, 1, 1) == "-"); if (hdtabs) r = substr(r, 2)
       if(signing_call)signing_redirection=1
+      if(fetch_call)fetch_redirection=1
       sub(/^[ \t]*/, "", r); gsub(/["'\\]/, "", r); match(r, /^[A-Za-z_][A-Za-z0-9_]*/)
       if (RLENGTH > 0) pend = substr(r, 1, RLENGTH)
       i += 2; continue
     }
     if (c == "<" || c == ">") {
-      if(signing_call && inword && !word_quoted && w~/^[0-9]+$/)inword=0
+      if((signing_call || fetch_call) && inword && !word_quoted && w~/^[0-9]+$/)inword=0
       word_done();finish_unbound_shell();cmdpos=0
-      if(signing_call) {
-        signing_redirection=1
-        if(substr(s,i+1,1)==c || substr(s,i+1,1)~/^[&|]$/)i++
-      }
+      if(signing_call)signing_redirection=1
+      if(fetch_call)fetch_redirection=1
+      if((signing_call || fetch_call) && (substr(s,i+1,1)==c || substr(s,i+1,1)~/^[&|]$/))i++
       i++;continue
     }
     if (!inword) { inword = 1; w = "" }
@@ -509,4 +543,4 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
   if (pend != "") hd = pend
 }
 
-END {finish_cmake();finish_history();finish_publisher();finish_signing();finish_unbound_shell();finish_wrapper_copy()}
+END {finish_cmake();finish_history();finish_publisher();finish_signing();finish_fetch_argv();finish_unbound_shell();finish_wrapper_copy()}

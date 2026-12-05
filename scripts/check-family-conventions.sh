@@ -780,28 +780,25 @@ for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats');
        "declare what runs translated, why it can't be native yet, and when to reconsider under INGREDIENTS.md's ## Conformance deviations as '- rosetta:$f: <reason>' (see the conventions skill, 'Rosetta')"
 done
 
-# spec: SKILL.md "Family conventions" check 28 -- what a build or test fetches is pinned, in a file
-#       Renovate bumps, so a newer release elsewhere changes nothing here without a commit. A fetch of
-#       whatever is newest needs a declared unpinned:<path> deviation. A feed URL or an install hint
-#       that names a newest-release URL fetches nothing, so only a fetch command's line counts. Like
-#       check 25, no pattern below may spell a form it matches contiguously, or the gate is its own
-#       first offender.
-_unp='(^|[^A-Za-z0-9_.-])gh[[:space:]]+release[[:space:]]+download([[:space:]]+-|[[:space:]]*$)'
-_unp="$_unp"'|(^|[^A-Za-z0-9_.-])gh[[:space:]]+release[[:space:]]+view[[:space:]]+(-R|--repo|-[^|;]*[[:space:]](-R|--repo))'
-_unp="$_unp"'|(curl|wget|shipyard_curl)[[:space:]][^|;]*/releases/lates[t]'
-_unp="$_unp"'|(^|[^A-Za-z0-9_.-])gh[[:space:]]+api[[:space:]]+[^[:space:]]*/releases/lates[t]'
-_unp="$_unp"'|((npm|pnpm|yarn|bun)[[:space:]]+(install|i|add|exec|x|dlx)|npx|go[[:space:]]+(install|run|get)|pipx[[:space:]]+(install|run)|cargo[[:space:]]+install|uvx)[[:space:]][^|;]*@lates[t]([^A-Za-z0-9_.-]|$)'
-_unp="$_unp"'|(FROM|image:|docker[[:space:]]+(pull|run))[[:space:]]+[^[:space:]]+:lates[t]([^A-Za-z0-9_.-]|$)'
-for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' 'Dockerfile*' '*/Dockerfile*'); do
-  hit="$(grep -v '^[[:space:]]*#' "$f" 2>/dev/null \
-    | sed 's/[[:space:]]#.*$//' \
-    | grep -E "$_unp" \
-    | head -1 | sed 's/^[[:space:]]*//' | cut -c1-90)"
-  [ -n "$hit" ] || continue
-  deviated unpinned "$f" && continue
-  fail "$f fetches whatever release is newest instead of a pinned version, with no declared unpinned:<path> deviation: $hit" \
-       "pin the version in a file a Renovate manager tracks and fetch that one, or declare under INGREDIENTS.md's ## Conformance deviations '- unpinned:$f: <why it must be the newest, and when to reconsider>' (see the conventions skill, check 28)"
-done
+# spec: tests/check-family-conventions-4-test.sh -- tracked build and test fetches share native operand checks.
+_fetch_work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-fetch-pins.XXXXXX") || exit 2
+if tracked '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' 'Dockerfile*' '*/Dockerfile*' > "$_fetch_work/paths";then
+  while IFS= read -r f;do
+    [ -f "$f" ] || continue
+    if ! sh "$SELF/policy/fetch-source.sh" "$f" "$f" > "$_fetch_work/hits" 2> "$_fetch_work/error";then
+      fail "check 28 could not inspect build fetch source $f" "restore supported complete authored source"
+      continue
+    fi
+    [ -s "$_fetch_work/hits" ] || continue
+    deviated unpinned "$f" && continue
+    hit=$(awk -F '\t' 'NR==1 {print $2}' "$_fetch_work/hits")
+    fail "$f fetches whatever release is newest instead of a pinned version, with no declared unpinned:$f deviation: $hit" \
+         "pin the fetched version or declare a scoped unpinned:$f reason and review condition under INGREDIENTS.md Conformance deviations"
+  done < "$_fetch_work/paths"
+else
+  fail "check 28 could not list tracked build fetch source" "restore the complete Git index"
+fi
+rm -rf "$_fetch_work"
 
 # spec: SKILL.md "Family conventions" check 29, and "Acceptance on real 10.9" -- a pkg-building
 #       repo's release.yml has a job whose steps use Mavergreen/mavericks-vm, and its publish job
