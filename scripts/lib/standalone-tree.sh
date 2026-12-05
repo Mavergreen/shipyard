@@ -50,7 +50,7 @@ shipyard_standalone_entry_pkg_path() {
 
 # spec: tests/release-notes-test.sh -- the generator and artifact reader use identical archive contents to render the section.
 shipyard_standalone_notes() (
-  archive=$1; version=$2; short=${3:-}
+  archive=$1; version=$2; short=${3:-}; requirements=${4:-}
   standalone_notes_error() { printf 'release-notes: %s\n' "$1" >&2; exit 1; }
   sa_name="${archive##*/}"
   sa_short="${sa_name%-"$version"-macos-*.tar.gz}"
@@ -89,6 +89,13 @@ shipyard_standalone_notes() (
 $sa_run"
   [ -z "$sa_open" ] || section="$section
 $sa_open"
+  if [ -n "$requirements" ];then
+    sa_requires="$(printf '%s\n' "$requirements" | LC_ALL=C awk '
+      NF { if (n++) printf ", "; printf "`%s`", $0 }
+    ')"
+    section="$section
+- It requires $sa_requires."
+  fi
   section="$section
 - It has no updater: install the pkg, or download a newer archive, to update."
   printf '%s\n' "$section"

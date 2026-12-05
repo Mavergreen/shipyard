@@ -335,7 +335,7 @@ standalone-install-name	artifact	declared	rules/artifact.sh	typed	scoped	standal
 standalone-notes	artifact	release-notes-and-standalone-inventory	rules/artifact.sh	typed	none	standalone-notes.md	implemented	check	artifact	source-planned-notes-and-archive-derived-section	tests/policy-artifact-before-sign-test.sh
 standalone-relocatable	artifact	declared	-	typed	scoped	standalone-relocatable.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
 standalone-required	artifact	declared	-	typed	scoped	standalone-required.md	planned	check	artifact	legacy-home=scripts/stage_pkg_from_archive.sh	pending
-standalone-requires	artifact	declared	-	typed	scoped	standalone-requires.md	planned	check	artifact	legacy-home=scripts/check-standalone-archive.sh	pending
+standalone-requires	artifact	standalone-payload-and-packaged-requires	rules/artifact.sh	typed	scoped	standalone-requires.md	implemented	check	artifact	standalone-prefix-references-paired-package-manifest-and-release-notes	tests/artifact-conformance-standalone-test.sh
 standalone-shape	artifact	declared	rules/artifact.sh	typed	none	standalone-shape.md	implemented	check	artifact	source-planned-dist,standalone-archive-reader	tests/policy-standalone-shape-test.sh
 standalone-text	artifact	declared	rules/artifact.sh	typed	scoped	standalone-text.md	implemented	check	artifact	source-planned-dist,standalone-archive-reader,conformance-deviations	tests/policy-standalone-shape-test.sh
 state-idempotent	operation	automated-release-state-decision	rules/release-needed.sh	typed	none	state-idempotent.md	implemented	decide-release-state	release-needed	canonical-digest-and-complete-published-release-records	tests/release-needed-test.sh

@@ -27,6 +27,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"   # siblings live here (deviations.sh)
 . "$SELF/deviation-reason.sh"
 . "$SELF/registry-lookup.sh"
 . "$SELF/lib/standalone-tree.sh"
+. "$SELF/lib/requires.sh"
 dist="${1:?artifact-facts: dist directory required}"
 version="${2:?artifact-facts: version required}"
 root="${3:-$(pwd)}"
@@ -260,8 +261,14 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
   # spec: tests/policy-artifact-package-layout-test.sh -- the shared installed volume includes relocated manifests; preserve existing encoded fact fields.
   for _mf in "$_root"/usr/local/mavergreen/*/mavergreen.plist; do
     [ -f "$_mf" ] && [ ! -L "$_mf" ] || continue
-    _dir="$(basename "$(dirname "$_mf")" | enc)"
-    cp "$_mf" "$sa_tmp/$(basename "$(dirname "$_mf")").plist" || { _pf_why="cannot keep $_mf"; return 1; }
+    _mf_short="$(basename "$(dirname "$_mf")")"
+    _dir="$(printf '%s' "$_mf_short" | enc)"
+    cp "$_mf" "$sa_tmp/$_mf_short.$_pf_pkg.plist" || { _pf_why="cannot keep $_mf"; return 1; }
+    if [ ! -f "$sa_tmp/$_mf_short.plist" ];then
+      cp "$_mf" "$sa_tmp/$_mf_short.plist" || { _pf_why="cannot keep $_mf"; return 1; }
+    elif ! cmp -s "$_mf" "$sa_tmp/$_mf_short.plist";then
+      : > "$sa_tmp/$_mf_short.ambiguous" || return 1
+    fi
     _mp="$("$STEVEDORE" plist get "$_mf" product 2>/dev/null)" || _mp=""
     _mi="$("$STEVEDORE" plist get "$_mf" identifier 2>/dev/null)" || _mi=""
     _reg=""; _repo=""; _dv=""
@@ -423,6 +430,20 @@ for f in "$dist"/*; do
            [ "${#notes_section_digest}" -eq 64 ] || abort "cannot hash the standalone section of $b" ;;
       esac
       printf 'notes-standalone %s %s\n' "$b" "$notes_section_digest"
+      notes_archive="$(printf '%s\n' "$notes_section" | LC_ALL=C awk -F '[`]' '
+        NR==2 && $1=="- " && $2~/^[A-Za-z0-9][A-Za-z0-9._+-]*[.]tar[.]gz$/ {print $2}
+      ')"
+      notes_requirements="$(printf '%s\n' "$notes_section" | LC_ALL=C awk '
+        /^- It requires / {line=$0; count++}
+        END { if(count>1) print "invalid"; else print line }
+      ')"
+      case "$notes_requirements" in
+        '') notes_requirements_digest=none ;;
+        invalid) notes_requirements_digest=invalid ;;
+        *) notes_requirements_digest="$(printf '%s\n' "$notes_requirements" | shasum -a 256 | cut -d' ' -f1)"
+           [ "${#notes_requirements_digest}" -eq 64 ] || abort "cannot hash the requirements in $b" ;;
+      esac
+      printf 'notes-standalone-requires %s %s %s\n' "$b" "${notes_archive:--}" "$notes_requirements_digest"
       # spec: tests/artifact-conformance-test.sh -- observe the final footer, preserving malformed assertions as invalid evidence.
       notes_floor=$(LC_ALL=C awk '
         {sub(/\r$/, "")}
@@ -494,7 +515,16 @@ done < "$sa_tmp/programs"
 while IFS= read -r f; do
   b="${f##*/}"
   _sa_short="$(printf '%s\n' "$b" | sed 's/-[0-9].*//')"
-  if [ -f "$sa_tmp/$_sa_short.plist" ]; then set -- --plist "$sa_tmp/$_sa_short.plist"; else set --; fi
+  _sa_package="${b%-macos-*.tar.gz}.pkg"
+  _sa_plist=
+  if [ -f "$sa_tmp/$_sa_short.$_sa_package.plist" ];then
+    _sa_plist="$sa_tmp/$_sa_short.$_sa_package.plist"
+  elif [ -f "$sa_tmp/$_sa_short.ambiguous" ];then
+    abort "cannot select one paired package manifest for $b"
+  elif [ -f "$sa_tmp/$_sa_short.plist" ];then
+    _sa_plist="$sa_tmp/$_sa_short.plist"
+  fi
+  if [ -n "$_sa_plist" ]; then set -- --plist "$_sa_plist"; else set --; fi
   rm -f "$sa_tmp/archive-checks" || abort "cannot prepare the standalone measurement"
   set -- "$@" --repo "$root" --defer-unused --checks-out "$sa_tmp/archive-checks"
   _sa_rc=0; _sa_out="$(sh "$SELF/check-standalone-archive.sh" "$@" "$f" 2>&1 < /dev/null)" || _sa_rc=$?
@@ -510,16 +540,30 @@ while IFS= read -r f; do
     1) printf 'standalone %s fail %s\n' "$b" "$(printf '%s\n' "$_sa_out" | sed -n "/^check-standalone-archive: $b: warning: /d; /^check-standalone-archive: $b: standalone-text used: /d; /^check-standalone-archive: $b: standalone-install-name used: /d; s|^check-standalone-archive: $b: ||p" | head -1 | enc)" ;;
     *) abort "check-standalone-archive.sh cannot judge $b: $(printf '%s\n' "$_sa_out" | tail -1)" ;;
   esac
-  _sa_shape= _sa_text= _sa_name= _sa_extra=
-  read -r _sa_shape _sa_text _sa_name _sa_extra < "$sa_tmp/archive-checks" || abort "standalone checks are incomplete for $b"
+  _sa_shape= _sa_text= _sa_name= _sa_require= _sa_extra=
+  read -r _sa_shape _sa_text _sa_name _sa_require _sa_extra < "$sa_tmp/archive-checks" || abort "standalone checks are incomplete for $b"
   [ -z "$_sa_extra" ] || abort "standalone checks have unexpected fields for $b"
-  printf 'standalone-checks %s %s %s %s\n' "$b" "$_sa_shape" "$_sa_text" "$_sa_name"
+  printf 'standalone-checks %s %s %s %s %s\n' "$b" "$_sa_shape" "$_sa_text" "$_sa_name" "$_sa_require"
   _sa_note_digest=unreadable
-  if [ "$_sa_shape" = pass ] && _sa_note="$(shipyard_standalone_notes "$f" "${version#v}" 2>"$sa_tmp/archive-notes-error")";then
+  _sa_requirement_digest=unreadable
+  _sa_requires=
+  if [ -n "$_sa_plist" ] && [ "$_sa_shape" = pass ];then
+    _sa_requires="$(mavergreen_archive_requirements "$STEVEDORE" "$_sa_plist" "$sa_tmp/archive-requires-error" "$_sa_short" "$version")" \
+      || abort "$b: cannot read paired requirements: $(cat "$sa_tmp/archive-requires-error")"
+  fi
+  if [ "$_sa_shape" = pass ] && _sa_note="$(shipyard_standalone_notes "$f" "${version#v}" "" "$_sa_requires" 2>"$sa_tmp/archive-notes-error")";then
     _sa_note_digest="$(printf '%s\n' "$_sa_note" | shasum -a 256 | cut -d' ' -f1)"
     [ "${#_sa_note_digest}" -eq 64 ] || abort "cannot hash the notes view of $b"
+    _sa_requirement_line="$(printf '%s\n' "$_sa_note" | sed -n '/^- It requires /p')"
+    if [ -z "$_sa_requirement_line" ];then
+      _sa_requirement_digest=none
+    else
+      _sa_requirement_digest="$(printf '%s\n' "$_sa_requirement_line" | shasum -a 256 | cut -d' ' -f1)"
+      [ "${#_sa_requirement_digest}" -eq 64 ] || abort "cannot hash the package requirements for $b"
+    fi
   fi
   printf 'standalone-notes-view %s %s\n' "$b" "$_sa_note_digest"
+  printf 'standalone-requires-view %s %s\n' "$b" "$_sa_requirement_digest"
 done < "$sa_tmp/archives"
 if [ -n "${_devs:-}" ]; then
   printf '%s\n' "$_devs" | awk '$1 == "standalone-text" { print $2 }' | while IFS= read -r _g; do

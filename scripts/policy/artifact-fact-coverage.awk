@@ -17,11 +17,12 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  next
 }
 $1=="standalone-checks" {
- if(expected[$2]!="standalone" || NF!=5 || $3!~/^(pass|fail)$/ ||
+ if(expected[$2]!="standalone" || NF!=6 || $3!~/^(pass|fail)$/ ||
     $4!~/^(pass|fail|not-applicable|exempt-with-record)$/ ||
-    $5!~/^(pass|fail|not-applicable|exempt-with-record)$/ || standalone_checks[$2]++ ||
+    $5!~/^(pass|fail|not-applicable|exempt-with-record)$/ ||
+    $6!~/^(pass|fail|not-applicable|exempt-with-record)$/ || standalone_checks[$2]++ ||
     ($3=="pass" && $4=="not-applicable"))bad=1
- if($3=="fail" || $4=="fail" || $5=="fail") standalone_failure[$2]=1
+ if($3=="fail" || $4=="fail" || $5=="fail" || $6=="fail") standalone_failure[$2]=1
  next
 }
 function notes_hash(s) {return length(s)==64 && s~/^[a-f0-9]+$/}
@@ -33,6 +34,17 @@ $1=="notes-standalone" {
 $1=="standalone-notes-view" {
  if(expected[$2]!="standalone" || NF!=3 || archive_views[$2]++ ||
     ($3!="unreadable" && !notes_hash($3)))bad=1
+ next
+}
+$1=="notes-standalone-requires" {
+ if(expected[$2]!="notes" || NF!=4 || note_requirements[$2]++ ||
+    ($3!="-" && $3!~/^[A-Za-z0-9][A-Za-z0-9._+-]*[.]tar[.]gz$/) ||
+    ($4!="none" && $4!="invalid" && !notes_hash($4)))bad=1
+ next
+}
+$1=="standalone-requires-view" {
+ if(expected[$2]!="standalone" || NF!=3 || requirement_views[$2]++ ||
+    ($3!="none" && $3!="unreadable" && !notes_hash($3)))bad=1
  next
 }
 $1=="installs" {
@@ -83,8 +95,8 @@ END {
  for(p in expected) {
   if(!assets[p])bad=1
   if(expected[p]!="data" && !typed[p])bad=1
-  if(expected[p]=="notes" && note_sections[p]!=1)bad=1
-  if(expected[p]=="standalone" && (standalone_checks[p]!=1 || archive_views[p]!=1 ||
+  if(expected[p]=="notes" && (note_sections[p]!=1 || note_requirements[p]!=1))bad=1
+  if(expected[p]=="standalone" && (standalone_checks[p]!=1 || archive_views[p]!=1 || requirement_views[p]!=1 ||
      (standalone_failure[p] && standalone[p]!="fail")))bad=1
   if(expected[p]~/^(package|standalone|feed|notes)$/ && typed[p]!=1)bad=1
  }

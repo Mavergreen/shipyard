@@ -64,3 +64,15 @@ mavergreen_requires() {
     _rq_i=$((_rq_i + 1))
   done
 }
+
+# spec: tests/artifact-conformance-standalone-test.sh -- bind the advertised requirements to the product manifest actually shipped in the paired pkg.
+mavergreen_archive_requirements() (
+  _ar_product="$("$1" plist get "$2" product 2>"$3")" || exit 1
+  _ar_version="$("$1" plist get "$2" version 2>"$3")" || exit 1
+  if [ "$_ar_product" != "$4" ] || [ "${_ar_version#v}" != "${5#v}" ];then
+    printf 'paired package manifest is for %s %s, expected %s %s\n' "$_ar_product" "$_ar_version" "$4" "$5" > "$3"
+    exit 1
+  fi
+  _ar_specs="$(mavergreen_requires "$1" "$2" "$3" all)" || exit 1
+  printf '%s\n' "$_ar_specs" | sed -e 's/>=.*//' -e '/^$/d' | LC_ALL=C sort -u
+)

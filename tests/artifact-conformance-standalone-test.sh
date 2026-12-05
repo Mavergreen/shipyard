@@ -137,6 +137,37 @@ printf '%s\n' "$facts" | grep -qx "standalone $SA ok" || fail "artifact-facts.sh
 printf '%s\n' "$facts" | grep -q '^standalone w-1.0-macos-arm64.tar.gz fail bin/w%20names%20/usr/local/mavergreen/zig:%20an%20undeclared%20dependency' \
   || fail "artifact-facts.sh carries an undeclared dependency: $facts"
 echo "ok: artifact-facts.sh judges each archive against its pkg's declared requires"
+
+# spec: scripts/policy/explain/standalone-requires.md -- both readers use the real paired package's requirements, even when the archive contains no manifest.
+mkdir "$w/notes-source"
+git -C "$w/notes-source" init -q
+printf 'No upstream release notes: a local fixture.\n' > "$w/notes-source/INGREDIENTS.md"
+git -C "$w/notes-source" add INGREDIENTS.md
+git -C "$w/notes-source" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm fixture
+GITHUB_REPOSITORY=Mavergreen/widget MAVERICKS_ROOT="$w/notes-source" \
+ sh "$w/scripts/release-notes.sh" --tag 1.0-mavericks.1 --version 1.0-mavericks.1 --product Widget \
+ --standalone "$w/dist2/$SA" --out "$w/dist2/RELEASE_NOTES.md" > "$w/notes.log" 2>&1 || fail "$(cat "$w/notes.log")"
+grep -qxF -- '- It requires `clang22`.' "$w/dist2/RELEASE_NOTES.md" \
+ || fail "release notes omitted the paired pkg's declared requirement"
+facts="$(sh "$w/scripts/artifact-facts.sh" "$w/dist2" 1.0-mavericks.1 "$w/repo" 2>"$w/err")" \
+ || fail "artifact-facts.sh failed with generated notes: $(cat "$w/err")"
+notes_section="$(printf '%s\n' "$facts" | awk '$1=="notes-standalone" {print $3}')"
+printf '%s\n' "$facts" | grep -qxF "standalone-notes-view $SA $notes_section" \
+ || fail "archive-derived section did not use the measured package requirements"
+printf '%s\n' "$facts" | grep -qxF "standalone-checks $SA pass pass not-applicable pass" \
+ || fail "the archive's declared requirement was not measured"
+sed '/^- It requires /d' "$w/dist2/RELEASE_NOTES.md" > "$w/notes-no-requirement"
+mv "$w/notes-no-requirement" "$w/dist2/RELEASE_NOTES.md"
+facts="$(sh "$w/scripts/artifact-facts.sh" "$w/dist2" 1.0-mavericks.1 "$w/repo" 2>"$w/err")" \
+ || fail "artifact-facts.sh failed with incomplete notes: $(cat "$w/err")"
+printf '%s\n' "$facts" | grep -q '^notes-standalone-requires RELEASE_NOTES.md .* none$' \
+ || fail "the notes fixture no longer observes the absent requirement"
+rc=0
+printf '%s\n' "$facts" | sh "$S" --identity-observations "$w/requirement-observations" > "$w/requires-out" 2> "$w/requires-error" || rc=$?
+[ "$rc" -eq 1 ] && grep -q 'standalone-requires: RELEASE_NOTES.md must name the packaged requirements' "$w/requires-error" \
+ || fail "standalone requirements did not reject the missing dependency: $(cat "$w/requires-error")"
+awk -F '\t' '$1=="result" && $2=="standalone-requires" && $3=="fail" {n++} END{exit n!=1}' "$w/requirement-observations" \
+ || fail "the measured artifact report omitted the failed requirement"
 mkdir -p "$w/dist3" "$w/repo3"; cp "$w/dist2/w-1.0-macos-arm64.tar.gz" "$w/dist3/"
 printf '## Conformance deviations\n- standalone-text:bin/w: the wrapper names zig\n' > "$w/repo3/INGREDIENTS.md"
 facts="$(sh "$w/scripts/artifact-facts.sh" "$w/dist3" 1.0-mavericks.1 "$w/repo3" 2>"$w/err")" || fail "artifact-facts.sh failed on a declared standalone-text: $(cat "$w/err")"

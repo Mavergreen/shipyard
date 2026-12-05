@@ -15,11 +15,13 @@ asset program 60
 asset SHA256SUMS 70
 pkg p.pkg 1.2-mavericks.1 10.9.5 dev.mavergreen.p
 standalone p.tar.gz ok
-standalone-checks p.tar.gz pass pass not-applicable
+standalone-checks p.tar.gz pass pass not-applicable pass
 standalone-notes-view p.tar.gz aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+standalone-requires-view p.tar.gz none
 appcast p.xml 1.2-mavericks.1 p.pkg 10 10.9.5
 notes-render RELEASE_NOTES.md aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 notes-standalone RELEASE_NOTES.md aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+notes-standalone-requires RELEASE_NOTES.md p.tar.gz none
 build-info build-info.txt variant release
 macho program program x86_64 MH_EXECUTE 10.9 10.9 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 go-trimpath-scan program program
@@ -41,7 +43,7 @@ go-trimpath-scan p.tar.gz bin/program
 macho-signature p.tar.gz bin/program x86_64 absent
 FACTS
 run 0 "$w/payload-macho" inner-payload-digests
-for observation in standalone-checks standalone-notes-view notes-standalone go-trimpath-scan macho-signature;do
+for observation in standalone-checks standalone-notes-view standalone-requires-view notes-standalone notes-standalone-requires go-trimpath-scan macho-signature;do
  awk -v missing="$observation" '$1!=missing' "$w/facts" > "$w/missing-observation"
  run 2 "$w/missing-observation" "missing-$observation"
 done

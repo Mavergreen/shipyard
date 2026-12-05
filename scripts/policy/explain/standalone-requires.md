@@ -1,8 +1,13 @@
 # standalone-requires
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. Standalone checks read dependency names from the
+paired package manifest and use them when checking script and text
+references. Mach-O references to Mavergreen prefixes also get a measured
+verdict. The notes generator reads the same package requirements, and
+artifact conformance verifies that the delivered notes list them.
 
-Existing or intended home: `scripts/check-standalone-archive.sh`. Tier: artifact.
+Implementation: `scripts/check-standalone-archive.sh` and
+`scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 

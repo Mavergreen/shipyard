@@ -1,7 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: release-notes.sh --tag T --version V --product P --out FILE [--line L] [--min-os M]
-#                           [--short S] [--standalone ARCHIVE]
+#                           [--short S] [--standalone ARCHIVE [--standalone-package PKG]]
 #     --tag/--version   the release tag and full version (equal for most repos; golang's differ)
 #     --product         the BARE product noun ("OpenSSH", "Go", "Signal Desktop"). This composes the
 #                       family's prose register: "OpenSSH 9.9p2 for Mavericks (9.9p2-mavericks.6)".
@@ -12,6 +12,7 @@
 #     --standalone      the standalone archive this release publishes, SHORT-VERSION-macos-ARCH.tar.gz;
 #                       its own name, top directory and bin/ and .app entries write the Standalone archive
 #                       section, and without it the notes have none
+#     --standalone-package  the paired product pkg if its name differs from the archive stem
 #     Generates ONE product's release notes: the Sparkle appcast <description> and the GitHub
 #     Release body, which are the same bytes by construction. Sections, in order: title, committed
 #     prose (verbatim, never rewritten), Before you update (only with requires/ or rebuild), What
@@ -29,7 +30,7 @@ set -eu
 SELF="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd -P)"
 . "$SELF/lib.sh"          # MAVERICKS_ROOT
 
-TAG=""; VER=""; PRODUCT=""; OUT=""; LINE=""; MINOS=""; SHORT=""; SHORT_SET=no; STANDALONE=""
+TAG=""; VER=""; PRODUCT=""; OUT=""; LINE=""; MINOS=""; SHORT=""; SHORT_SET=no; STANDALONE=""; STANDALONE_PKG=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --tag) TAG="$2"; shift 2;;
@@ -41,6 +42,7 @@ while [ $# -gt 0 ]; do
     --min-os) MINOS="$2"; shift 2;;
     --short) SHORT="$2"; SHORT_SET=yes; shift 2;;
     --standalone) STANDALONE="$2"; shift 2;;
+    --standalone-package) STANDALONE_PKG="$2"; shift 2;;
     *) echo "release-notes: unknown argument: $1" >&2; exit 2;;
   esac
 done
@@ -62,9 +64,29 @@ esac
 
 # spec: tests/release-notes-test.sh -- read the section from the archive supplied to the generator.
 . "$SELF/lib/standalone-tree.sh"
+. "$SELF/lib/requires.sh"
+standalone_pkg_requirements() (
+  sa_pkg=$1; sa_product=$2
+  [ -f "$sa_pkg" ] && [ ! -L "$sa_pkg" ] || die "cannot read standalone package $sa_pkg"
+  sa_tmp="$(mktemp -d "${TMPDIR:-/tmp}/release-notes-package.XXXXXX")" || exit 1
+  trap 'rm -rf "$sa_tmp"' EXIT
+  sh "$SELF/pkg_read.sh" manifest "$sa_pkg" "$sa_tmp/manifest.plist" || exit 1
+  sa_reader="$(sh "$SELF/fetch_stevedore.sh")" || exit 1
+  mavergreen_archive_requirements "$sa_reader" "$sa_tmp/manifest.plist" "$sa_tmp/error" "$sa_product" "$VER" \
+    || die "$(cat "$sa_tmp/error")"
+)
 STANDALONE_TEXT=
 if [ -n "$STANDALONE" ]; then
-  STANDALONE_TEXT="$(shipyard_standalone_notes "$STANDALONE" "$VER" "$SHORT")" || exit 1
+  sa_archive="${STANDALONE##*/}"
+  sa_product="${sa_archive%-"$VER"-macos-*.tar.gz}"
+  sa_pkg="${STANDALONE_PKG:-${STANDALONE%-macos-*.tar.gz}.pkg}"
+  sa_requires=
+  if [ -n "$STANDALONE_PKG" ] || [ -e "$sa_pkg" ] || [ -L "$sa_pkg" ];then
+    sa_requires="$(standalone_pkg_requirements "$sa_pkg" "$sa_product")" || exit 1
+  fi
+  STANDALONE_TEXT="$(shipyard_standalone_notes "$STANDALONE" "$VER" "$SHORT" "$sa_requires")" || exit 1
+elif [ -n "$STANDALONE_PKG" ];then
+  die "--standalone-package needs --standalone"
 fi
 
 if [ -n "$LINE" ]; then
