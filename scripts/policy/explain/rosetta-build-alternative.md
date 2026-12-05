@@ -4,6 +4,22 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lib/host-arch.sh`. Tier: runtime.
 
+Node.js 24's historical Apple Silicon build selected native Apple clang and
+clang++ for GYP host tools. The original change records V8's generated
+snapshot as byte-identical to its native Mavericks build. Both builds disabled
+the separate Node startup snapshot. [Original Node.js build change](https://github.com/Mavergreen/nodejs-24/commit/8afbd72d42c76b782db33a4634869c6ac123b474)
+
+The published `24.23.0-mavericks.1` build uses an Ubuntu host toolset and
+passes `--cross-compiling` for the x86_64 Mavericks target. Its exact
+`build-info-cross.txt` asset has SHA-256
+`3c8bb2f719de204fb9decc6defb00a2282c08da6c62d51c293c11372c6d6b9a2`.
+The release build passed the host-agnostic suite and the Mavericks guest
+passed its installed-product tests. The run's artifact inventory supplied no
+paired native generator binaries or generated outputs for byte comparison.
+[Published release](https://github.com/Mavergreen/nodejs-24/releases/tag/24.23.0-mavericks.1),
+[exact producer source](https://github.com/Mavergreen/nodejs-24/blob/8753c863ba796ae65986ffe9de2868c5929c9149/build/build.sh),
+[release run](https://github.com/Mavergreen/nodejs-24/actions/runs/46804063354).
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
