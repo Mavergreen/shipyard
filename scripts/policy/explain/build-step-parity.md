@@ -6,6 +6,14 @@ Contract: Linux and macOS use the same shared install, configure, build and test
 
 Intended home: `scripts/policy/workflow/model.sh`.
 
+`sh scripts/policy/workflow/model.sh build-step-parity --root . --entry
+.github/workflows/ci.yml --out REPORT` checks a shared CMake job that declares
+both Linux and macOS on its runner matrix. The source report binds the exact
+checkout, expands the matrix, and checks the shared install, configure, build,
+and test sequence for each matching configuration. The report distinguishes
+separate late smoke jobs from a shared dual-host build role. Automatic pairing
+across separate build jobs still needs an authored same-product relationship.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
