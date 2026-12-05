@@ -3,7 +3,8 @@
 # spec: scripts/policy/explain/pin-bot-token-separated.md -- read-only pin calculation and scoped App checkout use different jobs.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-model=$here/scripts/policy/workflow/model.sh
+scripts="${SHIPYARD_TEST_SCRIPTS:-$here/scripts}"
+model=$scripts/policy/workflow/model.sh
 w=$(mktemp -d "${TMPDIR:-/tmp}/pin-bot-token.XXXXXX");trap 'rm -rf "$w"' EXIT
 cat > "$w/pins-bot.yml" <<'YAML'
 name: pins-bot
@@ -56,7 +57,7 @@ jobs:
           git push origin "HEAD:refs/heads/$BRANCH"
 YAML
 sh "$model" pin-bot-token --workflow "$w/pins-bot.yml" > "$w/pass"
-sh "$here/scripts/policy/format.sh" validate "$w/pass"
+sh "$scripts/policy/format.sh" validate "$w/pass"
 awk -F '\t' '$1=="result" && $2=="pin-bot-token-separated" && $3=="pass" {found++} END{exit found!=1}' "$w/pass"
 # spec: scripts/policy/explain/pin-bot-token-separated.md -- refuse broad authority, injection points and unbound data routes.
 for mutation in writer-permissions persisted-fetch checkout-token writer-fetch missing-needs shared-runner;do
@@ -74,4 +75,41 @@ for mutation in writer-permissions persisted-fetch checkout-token writer-fetch m
  [ "$status" = 1 ] || { printf 'unexpected status %s for %s\n' "$status" "$mutation";exit 1; }
  awk -F '\t' '$1=="result" && $2=="pin-bot-token-separated" && $3=="fail" {found++} END{exit found!=1}' "$w/fail"
 done
+# spec: tests/fixtures/policy/pin-bot -- the real Swift App workflow and the tracked apply implementation share one source snapshot.
+repo=$w/swift
+fixture=$here/tests/fixtures/policy/pin-bot
+mkdir -p "$repo/.github/workflows" "$repo/scripts"
+git -C "$repo" init -q
+git -C "$repo" remote add origin https://github.com/Mavergreen/swift.git
+cp "$fixture/swift.workflow" "$repo/.github/workflows/pins-bot.yml"
+cp "$fixture/swift-writer.source" "$repo/scripts/pins-bot.sh"
+printf 'SWIFT_TARBALL_SHA256="%064d"\n' 0 > "$repo/pins.env"
+git -C "$repo" add .
+root_check() {
+ name=$1;want=$2;verdict=$3;status=0
+ sh "$model" pin-bot-token --root "$repo" > "$w/$name" || status=$?
+ [ "$status" = "$want" ] || { echo "FAIL: $name returned $status, expected $want";cat "$w/$name";exit 1; }
+ sh "$scripts/policy/format.sh" validate "$w/$name"
+ awk -F '\t' -v verdict="$verdict" '
+  $1=="result" && $2=="pin-bot-token-separated" && $3==verdict {n++}
+  $1=="identity" && $2=="execution-authority" && $3=="none" {authority++}
+  END{exit !(n==1 && authority==1)}
+ ' "$w/$name"
+}
+root_check source-bound-writer 0 pass
+awk -F '\t' '
+ $1=="identity" && $2=="source-snapshot-sha256" && length($3)==64 {source++}
+ $1=="identity" && $2=="writer-source-sha256" && $3=="15caa0c115ee0a8199a0e4bf8269003a00dfb08597c5f3cfc5e20e266b13ea07" {writer++}
+ END{exit !(source==1 && writer==1)}
+' "$w/source-bound-writer"
+printf '\nexit 99\n' >> "$repo/scripts/pins-bot.sh"
+root_check substituted-writer 2 blocked
+cp "$fixture/swift-writer.source" "$repo/scripts/pins-bot.sh"
+sed 's/persist-credentials: false/persist-credentials: true/' "$fixture/swift.workflow" > "$repo/.github/workflows/pins-bot.yml"
+root_check credentialed-fetch 1 fail
+cp "$fixture/swift.workflow" "$repo/.github/workflows/pins-bot.yml"
+mv "$repo/pins.env" "$repo/pins-data.env"
+ln -s pins-data.env "$repo/pins.env"
+git -C "$repo" add -A
+root_check linked-pins 2 blocked
 printf '%s\n' 'ok - separate pins calculation and scoped App token jobs'

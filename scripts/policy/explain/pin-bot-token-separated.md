@@ -2,12 +2,17 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-The current Swift App-push workflow can be inspected with
-`sh scripts/policy/workflow/model.sh pin-bot-token --workflow .github/workflows/pins-bot.yml`.
-The source-bound report verifies the two hosted jobs, the checked-pin handoff,
-the read-only checkout, and the separately scoped App write token. The App
-push currently triggers the build. The older dispatch flow below and its
-provider-side build outcome remain outside the source-only proof.
+Run `sh scripts/policy/workflow/model.sh pin-bot-token --root ROOT` for
+the reviewed current Swift App-push source. The report binds the tracked
+workflow, the exact local apply implementation, and a regular tracked
+`pins.env`. It checks the two hosted jobs, checked-pin handoff, read-only
+checkout, and separately scoped App write token. Missing or changed writer
+evidence blocks the source check. The proof concerns the workflow and
+writer source. App installation, token issuance, and the build triggered
+by an App push require their own provider evidence.
+
+To examine just the workflow shape, use the separate
+`pin-bot-token --workflow .github/workflows/pins-bot.yml` invocation.
 
 Existing or intended home: `scripts/fetch_pinned_source.sh`. Tier: operation.
 
