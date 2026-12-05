@@ -122,6 +122,14 @@ UP="${VER%%-mavericks.*}"
 SELF_UPSTREAM=no
 if [ "$UP" = "$VER" ]; then SELF_UPSTREAM=yes; fi
 
+# spec: scripts/policy/explain/notes-bounded.md -- the target tag itself must belong to the selected upstream line.
+if [ "$SELF_UPSTREAM" = no ] && [ -n "$LINE" ]; then
+  case "$TAG" in
+    ${LINE}-mavericks.*) ;;
+    *) die "--line $LINE matches no target release tag $TAG. Pass the prefix the tags actually carry (for example, 1.26)" ;;
+  esac
+fi
+
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Release notes"
 #       -- --tag-glob 'v*.*.*' (never 'v[0-9]*') excludes the moving major tag (v1, no dot) before
 #       it is ever compared. tests/release-notes-test.sh's "selfvglob" case is a mutation test for

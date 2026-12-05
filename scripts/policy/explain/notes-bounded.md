@@ -4,6 +4,11 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
 
+The release-notes operation checks that its target tag belongs to the declared
+upstream line before it selects a previous release. A valid line may have no
+previous tag when it releases for the first time. The separate review of
+whether a change describes one bounded effect remains planned.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
