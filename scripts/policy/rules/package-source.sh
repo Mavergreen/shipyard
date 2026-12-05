@@ -163,6 +163,15 @@ check_target_acceptance() {
   fi
   return
  fi
+ # spec: tests/policy-target-required-test.sh -- an uncalled packaging tool or probe does not establish a package release.
+ if [ "$shipped" = 0 ];then
+  if [ "$unresolved" = 1 ] && { [ -f "$w/staged/.github/workflows/release.yml" ] || [ -f "$w/staged/.github/workflows/release.yaml" ]; };then
+   result blocked . 'the reachable package release scope could not be verified' 'bind the authored package producer to the release workflow'
+  else
+   result not-applicable . 'no authored workflow package production was observed' -
+  fi
+  return
+ fi
  sh "$SELF/rules/target-gap.sh" target-required --root "$root" --snapshot "$snapshot" --kind "$kind" > "$w/target-report" || return 2
  sh "$SELF/format.sh" validate "$w/target-report" || return 2
  awk -F '\t' '$1=="result" {print}' "$w/target-report" >> "$w/results"
