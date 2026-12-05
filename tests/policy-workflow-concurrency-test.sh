@@ -41,6 +41,24 @@ sed 's/^on:.*/on: workflow_call/' "$w/original" > "$w/workflow";run 2 open-calle
 sed 's/^  group:.*/  group: release-${{ github.event_name == '\''pull_request'\'' \&\& github.ref || format('\''1{0}'\'', github.run_id) }}/' "$w/original" > "$w/workflow";run 0 fixed-numeric-prefix
 sed 's/^  group:.*/  group: ${{ github.event_name == '\''pull_request'\'' \&\& github.ref || format('\''{0}{1}'\'', github.event_name == '\''push'\'' \&\& '\''1'\'' || '\''11'\'', github.run_id) }}/' "$w/original" > "$w/workflow"
 run 2 cross-event-numeric-ambiguity
+cat > "$w/workflow" <<'WORKFLOW'
+on: [push, pull_request, workflow_dispatch]
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || format('refs/pull/{0}/merge', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ':'
+WORKFLOW
+run 2 shared-pr-and-release-namespace
+grep -q 'cannot prove PR and non-PR concurrency groups are distinct' "$w/error"
+cp "$w/workflow" "$w/shared-namespace"
+sed "s|refs/pull/{0}/merge|REFS/PULL/{0}/MERGE|" "$w/shared-namespace" > "$w/workflow"
+run 2 shared-pr-and-release-namespace-different-case
+sed "s|refs/pull/{0}/merge|run-{0}|" "$w/shared-namespace" > "$w/workflow"
+run 0 separate-pr-and-release-prefixes
 sed 's/^  group:.*/  group: release-${{ github.event_name == '\''pull_request'\'' \&\& github.ref || github[(github.event_name == '\''push'\'' \&\& '\''actor'\'' || '\''run_id'\'')] || github.run_id }}/' "$w/original" > "$w/workflow"
 run 2 computed-queue-property
 cp "$w/original" "$w/workflow";run 0 complete
