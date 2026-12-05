@@ -16,13 +16,14 @@ $1~/^(pkg|standalone|appcast|notes-render|build-info)$/ {
  typed[$2]++
  next
 }
-$1=="standalone-derivation" || $1=="bundled-requires" {
+$1~/^(standalone-derivation|bundled-requires|archive-primary)$/ {
  paired=$2
  if(!sub(/-macos-(universal|x86_64|arm64)[.]tar[.]gz$/, ".pkg", paired) || paired!=$4 ||
     expected[$2]!="standalone" || expected[$4]!="package" || NF!=5 || binding[$1 SUBSEP $2]++ ||
     $3!~/^(pass|fail)$/ || ($3=="pass" && $5!="-"))bad=1
  if($1=="standalone-derivation")derivation[$2]=$3
- else bundled[$2]=$3
+ else if($1=="bundled-requires")bundled[$2]=$3
+ else archive_route[$2]=$3
  next
 }
 $1=="standalone-checks" {
@@ -124,6 +125,8 @@ $1=="macho" {
  }
 }
 END {
+ for(p in archive_route)
+  if(!(p in derivation) || (archive_route[p]=="pass" && derivation[p]!="pass"))bad=1
  for(p in bundled)
   if(!(p in derivation) || (bundled[p]=="fail" && derivation[p]!="fail"))bad=1
  for(p in derivation)

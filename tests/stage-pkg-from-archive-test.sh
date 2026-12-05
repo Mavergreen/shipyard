@@ -66,8 +66,10 @@ out="$(sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w 
 # spec: scripts/policy/archive-primary-measure.sh -- compare a real packed volume against the same tracked source list and native derivation.
 mkdir -p "$w/repo/packaging"
 cp "$L" "$w/repo/packaging/w.standalone-bundled"
+. "$here/lib/policy_archive_recipe_fixture.sh"
+policy_archive_recipe_fixture "$w/repo" w "$here/.."
 git -C "$w/repo" init -q
-git -C "$w/repo" add packaging/w.standalone-bundled
+git -C "$w/repo" add .github build packaging
 git -C "$w/repo" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm 'declare archived bundled paths'
 measure() { sh "$S/policy/archive-primary-measure.sh" "$w/repo" "$A" "$1" > "$w/out" 2> "$w/err"; }
 measure "$w/w.pkg" || fail "the emitted pkg contains the archive-derived tree and restored app: $(cat "$w/err")"
@@ -86,6 +88,8 @@ grep -Fxq 'standalone-derivation w-1.0-macos-x86_64.tar.gz pass w-1.0.pkg -' "$w
   fail 'artifact fact production must bind the verified package and archive'
 grep -Fxq 'bundled-requires w-1.0-macos-x86_64.tar.gz pass w-1.0.pkg -' "$w/facts" ||
   fail 'artifact fact production must bind the verified bundled paths to their pair'
+grep -Fxq 'archive-primary w-1.0-macos-x86_64.tar.gz pass w-1.0.pkg -' "$w/facts" ||
+  fail 'artifact fact production must bind the source recipe to the observed artifact pair'
 printf 'artifact\tmain\tpackage\tw-1.0.pkg\tx86_64\t644\t-\nartifact\tarchive\tstandalone\tw-1.0-macos-x86_64.tar.gz\tx86_64\t644\t-\n' > "$w/inventory"
 coverage=$S/policy/artifact-fact-coverage.awk
 awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/facts" || fail 'the selected archive and package facts must match their inventory'
@@ -101,11 +105,23 @@ cp "$w/changed.pkg" "$w/dist/w-1.0.pkg"
 artifact_facts || fail "collect mismatched archive-first evidence: $(cat "$w/err")"
 grep -Fq 'standalone-derivation w-1.0-macos-x86_64.tar.gz fail w-1.0.pkg ' "$w/facts" ||
   fail 'artifact fact production must expose changed bytes despite the declared bundled list'
+grep -Fq 'archive-primary w-1.0-macos-x86_64.tar.gz fail w-1.0.pkg ' "$w/facts" ||
+  fail 'a correct source recipe cannot excuse a package that differs from its archive'
 grep -Fxq 'bundled-requires w-1.0-macos-x86_64.tar.gz pass w-1.0.pkg -' "$w/facts" ||
   fail 'changed program bytes must preserve the separate bundle result'
 status=0;sh "$S/check-artifact-conformance.sh" < "$w/facts" > "$w/out" 2> "$w/err" || status=$?
 [ "$status" = 1 ] && grep -Fq 'archive-primary: w-1.0.pkg from w-1.0-macos-x86_64.tar.gz' "$w/err" ||
   fail 'artifact conformance must reject the measured package derivation mismatch'
+cp "$w/w.pkg" "$w/dist/w-1.0.pkg"
+recipe="$w/repo/packaging/build-pkg.sh"
+cp "$recipe" "$w/archive-recipe"
+sed '/stage_pkg_from_archive/s@\$work/\$archive@\$work/other.tar.gz@' "$w/archive-recipe" > "$recipe"
+artifact_facts || fail "collect mismatched source recipe evidence: $(cat "$w/err")"
+grep -Fxq 'standalone-derivation w-1.0-macos-x86_64.tar.gz pass w-1.0.pkg -' "$w/facts" ||
+  fail 'paired bytes remain reproducible with an unrelated declared recipe'
+grep -Fq 'archive-primary w-1.0-macos-x86_64.tar.gz fail w-1.0.pkg ' "$w/facts" ||
+  fail 'matching package bytes cannot excuse a recipe which reads a different archive'
+cp "$w/archive-recipe" "$recipe"
 cp -p "$w/original-w" "$R/usr/local/mavergreen/w/bin/w"
 chmod 644 "$R/usr/local/mavergreen/w/bin/w"
 sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --version 1.0 --install-location / \

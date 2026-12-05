@@ -1,8 +1,11 @@
 # archive-primary
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the family archive-first shell release recipe and paired artifacts.
 
-Existing or intended home: `scripts/stage_pkg_from_archive.sh`. Tier: artifact.
+Run `shipyard-check --dist` with the complete release distribution. This result
+requires both the tracked archive-first release route and matching package
+bytes. The family shape uses `packaging/build-pkg.sh` and a tracked
+`packaging/<short>.standalone-bundled` file.
 
 Artifact conformance measures one standalone archive with a canonical same-stem
 package. The package must contain the product's physical manifest with the same

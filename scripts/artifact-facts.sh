@@ -212,6 +212,40 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
   rm -f "$_ml"
 }
 # spec: tests/stage-pkg-from-archive-test.sh -- measure one declared matching archive against the package volume already extracted by the shared reader.
+archive_recipe_fact() (
+  _route_archive=$1; _route_pkg=$2; _route_version=$3; _route_derivation=$4
+  _route_status=0
+  rm -f "$sa_tmp/archive-recipe.tsv"
+  sh "$SELF/policy/workflow/archive-recipe.sh" "$root" "$sa_tmp/archive-recipe.tsv" \
+    > "$sa_tmp/archive-recipe.out" 2> "$sa_tmp/archive-recipe.err" || _route_status=$?
+  case "$_route_status" in
+    0)
+      _route_expected=$(printf '%s\t%s\n' "$_route_archive" "$_route_pkg")
+      _route_actual=$(LC_ALL=C awk -F '\t' -v version="$_route_version" '
+        $1=="identity" && $2=="archive-pattern" {archive=$3}
+        $1=="identity" && $2=="package-pattern" {package=$3}
+        END {
+          sub(/[{]version[}]/,version,archive)
+          sub(/[{]version[}]/,version,package)
+          printf "%s\t%s\n",archive,package
+        }
+      ' "$sa_tmp/archive-recipe.tsv") || exit 2
+      if [ "$_route_expected" != "$_route_actual" ];then
+        _route_status=1
+        _route_reason=$(printf 'the source recipe selected different release artifacts' | enc)
+      elif [ "$_route_derivation" -eq 1 ];then
+        _route_status=1
+        _route_reason=$(tail -1 "$sa_tmp/archive-primary.err" | enc)
+      fi;;
+    1) _route_reason=$(awk -F '\t' '$1=="result" {printf "%s",$5}' "$sa_tmp/archive-recipe.tsv");;
+    *) exit 2;;
+  esac
+  case "$_route_status" in
+    0) printf 'archive-primary %s pass %s -\n' "$_route_archive" "$_route_pkg";;
+    1) printf 'archive-primary %s fail %s %s\n' "$_route_archive" "$_route_pkg" "$_route_reason";;
+  esac
+)
+# spec: tests/stage-pkg-from-archive-test.sh -- require both the declared source route and paired observed bytes before reporting archive-primary.
 archive_primary_facts() {
   _ap_pkg=$1
   _ap_short=$2
@@ -243,6 +277,12 @@ archive_primary_facts() {
     fail) printf 'bundled-requires %s fail %s %s\n' "${_ap_archive##*/}" "$_ap_pkg" "$(tail -1 "$sa_tmp/archive-primary.err" | enc)";;
     '') [ "$_ap_status" -ne 0 ] || return 1;;
   esac
+  if [ -f "$root/packaging/build-pkg.sh" ];then
+    _ap_version=${_ap_identity% *}
+    _ap_version=${_ap_version#"$_ap_short-"}
+    archive_recipe_fact "${_ap_archive##*/}" "$_ap_pkg" "$_ap_version" "$_ap_status" ||
+      { _pf_why="cannot verify the archive-first release recipe for $_ap_pkg";return 1; }
+  fi
 }
 # spec: tests/policy-artifact-adaptive-updater-test.sh -- the selected app executable serves both declared distribution hosts.
 shipyard_adaptive_updater() (
