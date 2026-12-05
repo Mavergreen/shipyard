@@ -42,9 +42,18 @@ cat >> "$release" <<'YAML'
           printf '%s\n' "$tag"
 YAML
 printf '\n/build/\n' >> "$r/.gitignore"
-printf '#!/bin/sh\n# platform: host-agnostic\nprintf "v1.0.0\\n"\n' > "$r/build/version.sh"
+cp "$here/scripts/templates/msc.sh" "$r/build/msc.sh"
+cat > "$r/build/version.sh" <<'SH'
+#!/bin/sh
+# platform: host-agnostic
+set -eu
+SELF="$(cd "$(dirname "$0")" && pwd)"
+MAVERICKS_ROOT="$(cd "$SELF/.." && pwd)"; export MAVERICKS_ROOT
+. "$SELF/msc.sh"
+exec sh "$SHIPYARD/version.sh" "$@"
+SH
 run 1 fail ignored-local-wrapper
-git -C "$r" add -f build/version.sh
+git -C "$r" add -f build/version.sh build/msc.sh
 run 0 pass committed-wrapper
 git -C "$r" rm -fq build/version.sh
 cp "$w/workflow" "$release"

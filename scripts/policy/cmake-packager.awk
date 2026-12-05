@@ -86,6 +86,45 @@ function cmake_fetch_token(text, quoted, base) {
   printf "start\t%d\t%d\t%s\n",fetch_call,FNR,cmake_fetch_encode(base)
  } else if(fetch_call)printf "arg\t%d\t%s\n",fetch_call,cmake_fetch_encode(text)
 }
+# spec: tests/policy-version-wrapper-test.sh -- follow literal generated-version paths through ordinary set/file operands.
+function version_path(text, quoted, variable_name) {
+ if(text=="VERSION" || text~/^(\.\/|[$][{](CMAKE_(CURRENT_)?(SOURCE|LIST)_DIR|PROJECT_SOURCE_DIR)[}]\/)VERSION$/)
+  return "direct"
+ if(quoted==2)return ""
+ if(text~/^[$][{][A-Za-z_][A-Za-z0-9_]*[}]$/) {
+  variable_name=substr(text,3,length(text)-3)
+  return version_paths[variable_name]
+ }
+ if(text~/^[$][{].*\/VERSION$/)return "unresolved"
+ return ""
+}
+function version_token(text, quoted, path_kind) {
+ if(position==1 && ((command=="find_package" && text=="MavericksShipyard") ||
+    (command=="include" && text~/(^|\/)(Mavericks|MavericksVersion)([.]cmake)?$/)))
+  print "consumer\t" FNR
+ if(position==1 && command~/^(function|macro)$/ && tolower(text)=="mavericks_resolve_version")
+  print "shadow\t" FNR
+ if(command=="mavericks_resolve_version" && position==1 && text~/^[A-Za-z_][A-Za-z0-9_]*$/)
+  print "resolver\t" FNR
+ if(command=="set") {
+  if(position==1) {version_variable=text;version_sets[text]++;if(text in version_paths)version_paths[text]="unresolved"}
+  if(position==2) {
+   path_kind=version_path(text,quoted)
+   if(path_kind!="") {
+    if(version_depth || version_sets[version_variable]>1 || path_kind=="unresolved")
+     version_paths[version_variable]="unresolved"
+    else version_paths[version_variable]=path_kind
+   }
+  }
+  return
+ }
+ if(command!="file")return
+ if(position==1)version_read=(text~/^(STRINGS|READ)$/)
+ if(position==2 && version_read) {
+  path_kind=version_path(text,quoted)
+  if(path_kind!="")print path_kind "\t" FNR
+ }
+}
 function token(text, quoted) {
  if(!depth) {
   command=tolower(text)
@@ -93,6 +132,7 @@ function token(text, quoted) {
  }
  if(depth!=1 || !invocation)return
  position++
+ if(version_source) {version_token(text,quoted);return}
  if(fetch_pins) {cmake_fetch_token(text,quoted);return}
  if(network) {download_token(text);return}
  if(test_discovery) {
@@ -138,7 +178,7 @@ function start_bracket(remainder,is_comment, open) {
  bracket_close="]" substr(open,2,RLENGTH-2) "]"
  bracket_comment=is_comment
  bracket_first=1
- if(!is_comment) {inword=word_quoted=1;word=""}
+ if(!is_comment) {inword=1;word_quoted=2;word=""}
  return RLENGTH
 }
 {
@@ -195,6 +235,11 @@ function start_bracket(remainder,is_comment, open) {
      if(test_discovery) {
       invocation=(command=="include")
       if(command=="enable_testing")print "ctest"
+     }
+     else if(version_source) {
+      invocation=(command~/^(file|set|mavericks_resolve_version|find_package|include|function|macro)$/)
+      if(command~/^(if|function|macro|foreach|while|block)$/)version_depth++
+      if(command~/^end(if|function|macro|foreach|while|block)$/ && version_depth>0)version_depth--
      }
      else if(consumer_prefix)invocation=(command~/^(find_package|include|set|list)$/)
      else if(fetch_pins)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate|execute_process|add_custom_command|add_custom_target|externalproject_add|externalproject_add_step)$/)

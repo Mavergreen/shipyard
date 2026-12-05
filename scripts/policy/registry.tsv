@@ -406,7 +406,7 @@ version-output-ignored	checkout	product	rules/checkout.sh	path	none	version-outp
 version-rechecked	workflow	shared-publisher	workflow/publisher-retry.sh	scenario	none	version-rechecked.md	implemented	check	workflow	source-bound-publisher-version-gate	tests/policy-publisher-version-test.sh
 version-scheme	operation	declared-versioning-for-release-and-package	rules/versioning.sh	typed	none	version-scheme.md	implemented	parse-version-scheme	release-version-gate	product-versioning-section	tests/versioning-test.sh
 version-untracked	checkout	declared	rules/checkout.sh	typed	none	version-untracked.md	implemented	check	checkout	source-snapshot	tests/policy-check-test.sh
-version-wrapper	checkout	declared	-	typed	scoped	version-wrapper.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
+version-wrapper	checkout	authored-build-version-entrypoints	rules/version-wrapper-source.sh	typed	scoped	version-wrapper.md	implemented	check	checkout	frozen-rooted-version-dispatch-and-cmake-resolver-operands	tests/policy-version-wrapper-test.sh
 version-wrapper-tracked	checkout	root-version-wrapper	rules/workflow.sh	workflow-command	none	version-wrapper-tracked.md	implemented	check	checkout	tracked-wrapper-and-native-executable-workflow-role	tests/policy-version-wrapper-tracked-test.sh
 workflow-duplicate-keys	checkout	declared	rules/workflow.sh	typed	none	workflow-duplicate-keys.md	implemented	check	checkout	complete-source-snapshot;native-workflow-reader	tests/policy-workflow-syntax-test.sh
 workflow-mentions-comment-boundary	checkout	authored-workflow-presence	rules/workflow.sh	typed	none	workflow-mentions-comment-boundary.md	implemented	check	checkout	typed-workflow-uses-and-shell-argv-presence	tests/policy-workflow-presence-test.sh
