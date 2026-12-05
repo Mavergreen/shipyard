@@ -2,7 +2,14 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+Runner: `scripts/policy/workflow/main-publish-prediction.sh` via
+`scripts/lifecycle-preflight.sh`. Tier: decision.
+
+The verified direct-main scope covers Shipyard's counter and the supported
+direct port recipe with locally observed tags. The preflight reports a
+blocked finding when a tracked conventional release workflow lacks a
+verified recipe. That finding calls for review of the authored version
+decision and any dispatch route before proposing the main push.
 
 For its generated shared source port, the native release plan checks the
 tracked version recipe and the publisher's direct dependency on its checked

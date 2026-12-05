@@ -131,10 +131,13 @@ if [ -n "$push_purpose" ];then
  fi
 fi
 # spec: scripts/policy/explain/publish-predicted.md -- bind known direct and upstream-dispatched decisions to the actual main proposal.
-if [ "$operation:$ref" = push:refs/heads/main ];then
- release_workflow=.github/workflows/release.yml;prediction_status=3
- if [ "$ancestry" = 0 ] && { [ "$(printf '%s' "$repository" | tr '[:upper:]' '[:lower:]')" = mavergreen/shipyard ] ||
-    awk -F '\t' -v path="$release_workflow" '$1=="subject" && $2==path {found=1} END{exit !found}' "$w/source"; };then
+release_workflow=.github/workflows/release.yml
+if [ "$operation:$ref" = push:refs/heads/main ] && {
+   [ "$(printf '%s' "$repository" | tr '[:upper:]' '[:lower:]')" = mavergreen/shipyard ] ||
+   awk -F '\t' -v path="$release_workflow" '$1=="subject" && $2==path {found=1} END{exit !found}' "$w/source"
+ };then
+ prediction_status=2
+ if [ "$ancestry" = 0 ];then
   prediction_status=0
   sh "$P/workflow/main-publish-prediction.sh" "$root" "$w/source" "$revision" "$repository" \
    "$base" "$upstream_checkout" > "$w/prediction" || prediction_status=$?
@@ -155,7 +158,7 @@ if [ "$operation:$ref" = push:refs/heads/main ];then
     inapplicable:)result publish-predicted pass "$release_workflow" 'the direct release workflow excludes this main push' '-';;
     *)fail 'the publication prediction contains an unknown decision';;
    esac;;
-  3) ;;
+  3)result publish-predicted blocked "$release_workflow" 'the tracked release workflow has no verified prediction recipe' 'review its actual version, dispatch and publish gates before proposing the main push';;
   *)result publish-predicted blocked "$release_workflow" 'the publication decision lacks a verified source route or immutable version and local tag evidence' 'inspect the tracked version and publish steps and restore the required version inputs and tags';;
  esac
 fi
