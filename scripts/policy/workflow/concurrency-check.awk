@@ -2,6 +2,18 @@
 # spec: tests/policy-workflow-concurrency-test.sh -- non-erasing symbolic identity, unknown queue values and common numeric boundary proofs prevent finite sample strings from masquerading as run isolation.
 function emit(event,status,message) {print "result\trelease-concurrency\t" status "\t" enc(event) "\t" enc(message) "\t-";if(status=="fail")code=1}
 function unknown(message, id) {id=make("string","");unavailable[id]=message;return id}
+# spec: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context
+#       PR refs are fully formed refs. Workflow run IDs start with a decimal digit.
+# spec: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency
+#       Concurrency group comparison ignores case. Prove separation with ASCII prefixes.
+function queue_namespaces_separate(pr_group,run_group,marker, pr_prefix,run_prefix,common) {
+ pr_prefix=substr(pr_group,1,index(pr_group,marker)-1) "refs/"
+ run_prefix=substr(run_group,1,index(run_group,marker)-1)
+ if(pr_prefix~/[^ -~]/ || run_prefix~/[^ -~]/)return 0
+ common=length(pr_prefix)<length(run_prefix)?length(pr_prefix):length(run_prefix)
+ if(tolower(substr(pr_prefix,1,common))!=tolower(substr(run_prefix,1,common)))return 1
+ return length(pr_prefix)>length(run_prefix) && substr(pr_prefix,common+1,1)!~/[0-9]/
+}
 function cancellation( p) {
  p="$/concurrency/cancel-in-progress"
  if(!(p in kinds) || types_model[p]=="null")return boolean(0)
@@ -22,6 +34,7 @@ END {
  if(computed_reference)fail("computed queue-property access needs a registered proof adapter")
  for(reference in references)if(reference!~/^github\/(event_name|ref|run_id)$/)fail("unproven queue context: " reference)
  marker=sprintf("%c",1);all_start=1;all_end=1;same_pattern=1
+ if(index(value_model["$/concurrency/group"],marker))fail("concurrency group contains a reserved control character")
  for(i=1;i<=n;i++) {
   event=events[i];is_pr=(event=="pull_request")
   root=make("map","");github=make("map","");put(root,"github",github)
@@ -35,7 +48,9 @@ END {
   else {
    text=string(group)
    if(!index(text,marker))fail("transformed queue identity needs a registered proof adapter")
-   if(!is_pr) {
+   if(is_pr)pr_pattern=text
+   else {
+    run_pattern[i]=text
     if(!non_pr++)first_pattern=text;else if(text!=first_pattern)same_pattern=0
     after=substr(text,2,1);before=substr(text,length(text)-1,1)
     starts=(substr(text,1,1)==marker && (length(text)==1 || (after!=marker && after!~/[0-9]/)))
@@ -47,6 +62,9 @@ END {
   statuses[i]=status;messages[i]=(message==""?"symbolic queue identity and cancellation satisfy the contract":message)
  }
  if(non_pr && !same_pattern && !all_start && !all_end)fail("cannot prove cross-event uniqueness of this numeric identity arrangement")
+ for(i=1;i<=n;i++)
+  if(pr_pattern!="" && (i in run_pattern) && !queue_namespaces_separate(pr_pattern,run_pattern[i],marker))
+   fail("cannot prove PR and non-PR concurrency groups are distinct")
  for(i=1;i<=n;i++)emit(events[i],statuses[i],messages[i])
  exit code
 }
