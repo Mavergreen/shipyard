@@ -95,7 +95,15 @@ for scenario in valid no-subject many-subjects missing-family extra-kind retired
  [ "$rc" = "$want" ] || { cat "$w/error" "$w/out";fail "$scenario topics returned $rc expected $want"; }
  if ! awk -F '\t' -v aggregate="$aggregate" -v family="$family_status" -v kind="$kind" -v validity="$validity" -v exemption="$exemption" -v subjects="$subject_status" -v scenario="$scenario" '
   BEGIN{expected["github-topics"]=aggregate;expected["repository-family-topics"]=family;expected["repository-kind-topic"]=kind;expected["repository-topic-validity"]=validity;expected["repository-topics-exemption"]=exemption;expected["repository-subject-topics"]=subjects}
-  $1=="result" {if(expected[$2]!=$3 || seen[$2]++)bad=1;if(($2=="github-topics" || $2=="repository-subject-topics") && scenario=="no-subject" && $6!="add-repository-subject-topic")bad=1;n++}
+  $1=="result" {
+   if(expected[$2]!=$3 || seen[$2]++)bad=1
+   if(($2=="github-topics" || $2=="repository-subject-topics") && scenario=="no-subject" && $6!="add-repository-subject-topic")bad=1
+   family_repair=($2=="github-topics" || $2=="repository-family-topics") && scenario=="missing-family"
+   if(family_repair && $6!="add-family-topics:mavergreen")bad=1
+   if(!family_repair && $6~/^add-family-topics:/)bad=1
+   n++
+  }
+  $1=="intent" {bad=1}
   END{exit (n!=6 || bad)}' "$w/out";then
   fail "$scenario topics omitted the individual rule outcomes"
  fi

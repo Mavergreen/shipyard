@@ -146,7 +146,21 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
          esac;;
        1)
          if [ "$rule" = repository-subject-topics ];then verdict=not-applicable;remedy=subject-topics-need-valid-vocabulary
-         else verdict=fail;remedy=repair-topic-vocabulary;fi;;
+         else
+          verdict=fail;remedy=repair-topic-vocabulary
+          # spec: tests/policy-remote-contract-test.sh -- suggest only additions that preserve the exact current topic set.
+          case "$rule" in
+           github-topics) shift 2;;
+           repository-family-topics) shift 3;;
+          esac
+          case "$rule" in
+           github-topics|repository-family-topics)
+            if missing=$(sh "$helper" missing-family "$name" "$@" 2> "$w/topics.error") && [ -n "$missing" ];then
+             additions=$(printf '%s\n' "$missing" | paste -sd, -) || exit 2
+             remedy=add-family-topics:$additions
+            fi;;
+          esac
+         fi;;
        *)remedy=topic-policy-helper-unavailable;;
       esac
      else remedy=malformed-topics-observation;fi

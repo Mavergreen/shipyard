@@ -39,6 +39,19 @@ for count in 0 1 2 6 7 14;do
   [ ! -s "$work/out" ] || fail "subject count $count invented a threshold warning"
  fi
 done
+# spec: scripts/repo-topics.sh -- only offer a family delta when every existing topic can be preserved.
+missing=$(sh "$SC/repo-topics.sh" missing-family x macos cli openssh mavergreen mavericks)
+[ "$missing" = "$(printf 'osx\nretrocomputing\n')" ] || fail 'missing family topic delta differs'
+sh "$SC/repo-topics.sh" check x macos cli openssh mavergreen mavericks $missing || fail 'delta dropped an observed subject'
+[ -z "$(sh "$SC/repo-topics.sh" missing-family x $FAM cli ssh)" ] || fail 'converged topic set proposed a change'
+[ -z "$(sh "$SC/repo-topics.sh" missing-family .github)" ] || fail 'profile topic scope proposed a change'
+for topics in 'macos ssh' 'macos cli library' 'macos macosx cli' 'macos cli cli' 'macos cli -bad';do
+ if sh "$SC/repo-topics.sh" missing-family x $topics >"$work/out" 2>&1;then fail "proposed a delta for $topics";fi
+done
+set -- macos cli
+n=0
+while [ "$n" -lt 15 ];do n=$((n+1));set -- "$@" "subject-$n";done
+if sh "$SC/repo-topics.sh" missing-family x "$@" >"$work/out" 2>&1;then fail 'a family delta exceeded the topic limit';fi
 refused 'missing family topics: osx retrocomputing' mavergreen mavericks macos cli ssh
 refused 'no kind topic' $FAM ssh
 refused 'more than one kind topic: library cli' $FAM cli library ssh
