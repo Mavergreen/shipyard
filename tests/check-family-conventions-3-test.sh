@@ -268,6 +268,24 @@ printf 'name: CI\njobs:\n  build:\n    runs-on: ${{ matrix.os }}\n    steps:\n  
 (cd "$work/p18expr" && git add -A) >/dev/null 2>&1 || exit 1
 lim18 "$work/p18expr" "an unresolvable runs-on expression (checked, not skipped)"
 
+# spec: scripts/policy/workflow/launcher-runs.awk -- the normal family entry point checks native run blocks without PyYAML.
+mkdir "$work/no-pyyaml"
+cat > "$work/no-pyyaml/python3" <<'SH'
+#!/bin/sh
+case "${1-}:${2-}" in '-c:import yaml') exit 1;; esac
+[ -n "$SHIPYARD_TEST_PYTHON3" ] || exit 127
+exec "$SHIPYARD_TEST_PYTHON3" "$@"
+SH
+chmod +x "$work/no-pyyaml/python3"
+(
+  SHIPYARD_TEST_PYTHON3=$(command -v python3 || :)
+  PATH=$work/no-pyyaml:$PATH
+  export PATH SHIPYARD_TEST_PYTHON3
+  lim18 "$work/p18mac" 'a macOS run block with PyYAML unavailable'
+  lim18 "$work/p18expr" 'an ambiguous runner with PyYAML unavailable'
+  (cd "$work/p18linux" && sh "$S" >/dev/null) || { echo 'FAIL 18: Linux launcher exemption changed without PyYAML'; exit 1; }
+) || exit 1
+
 # platform: check 18 reads its candidate lines through awk, and a failing awk must fail the gate
 #           and say so -- an empty hit list would read as "no plain cmake anywhere". The stub awk
 #           goes first on PATH and fails only the -F call check 18 makes (the gate's other awk
