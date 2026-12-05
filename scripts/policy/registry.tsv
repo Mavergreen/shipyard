@@ -284,7 +284,7 @@ rule-explanation-fixtures	checkout	policy-source	rules/registry-metadata.sh	path
 run-queue-inspected	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	run-queue-inspected.md	implemented	preflight	lifecycle	fresh-complete-Fleet-run-observation	tests/lifecycle-preflight-test.sh
 runner-memory	operation	observed-linux-job-oom	cargo-runner-memory.sh	typed	none	runner-memory.md	implemented	cargo-runner-memory	post-oom-retry-environment	observed-oom-dedicated-swap-and-writable-mnt-build-root	tests/cargo-runner-memory-test.sh
 rust-linux	operation	linux-x86-64-cargo-10.9-environment	cargo-target-env.sh	typed	none	rust-linux.md	implemented	cargo-env	toolchain-environment	linux-x86-64-host-cc-and-pinned-rust-clang22-sdk	tests/cargo-env-test.sh
-same-tree-reuse	workflow	declared	-	typed	scoped	same-tree-reuse.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
+same-tree-reuse	workflow	shared-same-tree-caller	workflow/same-tree-caller.sh	typed	none	same-tree-reuse.md	implemented	verify-same-tree-caller	workflow-graph	complete-local-closure-matrix-job-identities-and-runtime-reuse-gate	tests/policy-same-tree-caller-test.sh
 scaffold-drift	checkout	tracked-scaffold-manifest	rules/scaffold.sh	path	none	scaffold-drift.md	implemented	check	checkout	shared-native-source-bound-scaffold	tests/policy-scaffold-drift-test.sh
 script-closure	operation	copied-shared-scripts	rules/script-closure.sh	path	none	script-closure.md	implemented	verify-copy	script-closure	literal-closure-plus-explicit-computed-dependencies	tests/script-closure.bats
 script-location	workflow	declared	-	typed	scoped	script-location.md	planned	check	workflow	legacy-home=.github/workflows/release.yml	pending

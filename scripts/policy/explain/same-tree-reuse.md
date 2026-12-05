@@ -1,8 +1,21 @@
 # same-tree-reuse
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for a source-bound shared action caller. Tier: workflow.
 
-Existing or intended home: `scripts/same-tree-green.sh`. Tier: workflow.
+`workflow/same-tree-caller.sh` checks a complete local closure with reviewed
+operation roles. It binds the shared action to checkout, installation, the
+version step’s raw publish output, and the version job’s reuse output. Every
+reviewed build needs the version job and checks for empty reuse as a required
+part of its condition. The caller supplies the exact earlier-run job names,
+including names from explicit matrix templates and local reusable calls.
+
+`same-tree-green.sh` stamps the original checkout tree, the regular running
+workflow blob and the installed Shipyard version. Authenticated queries
+accept an earlier successful matching push or pull request only when all
+listed jobs succeeded by exact name. Missing, incomplete or ambiguous
+proof keeps building, as do publishing, scheduled and forced dispatch runs.
+The `publish-rebuilds` and `required-skip-policy` graph scopes check fresh
+publishing and skip behavior separately.
 
 ## Source context
 
