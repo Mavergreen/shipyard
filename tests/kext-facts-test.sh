@@ -141,4 +141,26 @@ rc=0; sh "$KF" p.pkg --component "$w/unexpanded" > "$w/unexpanded-out" 2> "$w/er
 [ "$rc" = 1 ] && [ ! -s "$w/unexpanded-out" ] && grep -q 'expected a Stevedore-expanded Scripts directory' "$w/err" ||
  fail "an unexpanded script archive cannot supply a verdict: $(cat "$w/unexpanded-out" "$w/err")"
 
+for alias in directory member parent;do
+ mkdir "$w/linked-$alias"
+ case "$alias" in
+  directory)
+   cp "$w/alternate-info" "$w/linked-$alias/PackageInfo"
+   ln -s "$w/alternate/Scripts" "$w/linked-$alias/Scripts";;
+  member)
+   cp "$w/alternate-info" "$w/linked-$alias/PackageInfo"
+   mkdir "$w/linked-$alias/Scripts"
+   cp "$w/alternate/Scripts/preinstall" "$w/linked-$alias/Scripts/preinstall"
+   ln -s "$w/alternate/Scripts/local-settings" "$w/linked-$alias/Scripts/local-settings";;
+  parent)
+   sed 's#\./local-settings#./nested/local-settings#' "$w/alternate-info" > "$w/linked-$alias/PackageInfo"
+   mkdir "$w/linked-$alias/Scripts"
+   cp "$w/alternate/Scripts/preinstall" "$w/linked-$alias/Scripts/preinstall"
+   ln -s "$w/alternate/Scripts" "$w/linked-$alias/Scripts/nested";;
+ esac
+ rc=0; sh "$KF" p.pkg --component "$w/linked-$alias" > "$w/linked-out" 2> "$w/err" || rc=$?
+ [ "$rc" = 1 ] || fail "the linked $alias supplied a package script verdict: $(cat "$w/linked-out" "$w/err")"
+ ! grep -q '^kext-script p.pkg postinstall' "$w/linked-out" || fail "the linked $alias supplied postinstall evidence"
+done
+
 echo "kext-facts OK"

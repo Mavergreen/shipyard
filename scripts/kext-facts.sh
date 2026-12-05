@@ -18,6 +18,7 @@
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/kext-postinstall.sh"
+. "$SELF/lib/expanded-installer-scripts.sh"
 pkg="${1:?kext-facts: pkg name required}"; shift
 roots=""; scripts=""; components=""
 nl='
@@ -122,17 +123,13 @@ scan_component() (
   component=$1
   sh "$SELF/policy/package-script-paths.sh" "$component/PackageInfo" > "$scratch/script-paths" || exit 1
   [ -s "$scratch/script-paths" ] || exit 0
-  directory=$component/Scripts
-  [ -d "$directory" ] && [ ! -L "$directory" ] || {
+  directory=$(shipyard_expanded_scripts_directory "$component") || {
     echo "kext-facts: expected a Stevedore-expanded Scripts directory in $component" >&2
     exit 1
   }
-  directory=$(CDPATH='' cd -P "$directory" && pwd -P) || exit 1
   tab=$(printf '\t')
   while IFS="$tab" read -r phase relative;do
-    script_path=$directory/$relative
-    parent=$(CDPATH='' cd -P "$(dirname "$script_path")" && pwd -P) || exit 1
-    case "$parent/" in "$directory/"*) ;; *) exit 1;; esac
+    script_path=$(shipyard_expanded_script "$directory" "$relative") || exit 1
     scan_script "$phase" "$script_path" || exit 1
   done < "$scratch/script-paths"
 )
