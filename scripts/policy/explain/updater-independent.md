@@ -1,6 +1,6 @@
 # updater-independent
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The native post-build reader checks the updater’s Mach-O loads. It allows the system libraries and the bundled Sparkle framework and refuses to certify an incomplete read.
 
 Existing or intended home: `scripts/build_updater.sh`. Tier: operation.
 

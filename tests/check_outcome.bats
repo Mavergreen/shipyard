@@ -1,8 +1,6 @@
 #!/usr/bin/env bats
 # platform: host-agnostic
-# Unit test for updater/check_outcome.h -- pane-hint mode records <PANE_HINT_KEY>CheckedAt only when a
-# check completed, and exits non-zero only when it failed -- and for main.m.in's use of it at each
-# delegate. Compiles a tiny C driver against the header and runs it.
+# spec: scripts/policy/updater-check-outcome.h -- exercise marker writes, completion time, and exit status in each mode.
 
 setup() {
   HDR_DIR="$BATS_TEST_DIRNAME/../updater"
@@ -14,13 +12,14 @@ teardown() { [ -n "${WORK:-}" ] && rm -rf "$WORK"; }
 probe() {
   cat > "$WORK/t.c" <<EOF2
 #include <stdio.h>
-#include "check_outcome.h"
+#include "updater-check-outcome.h"
 int main(void) {
-    printf("%d %d\n", mav_check_records_completion($1, $2), mav_check_exit_status($1, $2));
+    printf("%d %d %d\n", mav_check_records_completion($1, $2), mav_check_exit_status($1, $2),
+           mav_check_hint_action($1, $2));
     return 0;
 }
 EOF2
-  cc -Wall -Wextra -I "$HDR_DIR" -o "$WORK/t" "$WORK/t.c"
+  cc -Wall -Wextra -I "$BATS_TEST_DIRNAME/../scripts/policy" -o "$WORK/t" "$WORK/t.c"
   run "$WORK/t"
   [ "$status" -eq 0 ]
 }
@@ -31,35 +30,44 @@ method_body() {
 
 @test "a found update records CheckedAt and exits 0" {
   probe 1 MAV_CHECK_FOUND
-  [ "$output" = "1 0" ]
+  [ "$output" = "1 0 1" ]
   method_body '- (void)updater:(SUUpdater *)updater didFindValidUpdate:' | grep -q 'resolveCheck:MAV_CHECK_FOUND'
 }
 
 @test "no update records CheckedAt and exits 0" {
   probe 1 MAV_CHECK_NOT_FOUND
-  [ "$output" = "1 0" ]
+  [ "$output" = "1 0 2" ]
   method_body '- (void)updaterDidNotFindUpdate:' | grep -q 'resolveCheck:MAV_CHECK_NOT_FOUND'
 }
 
 @test "an abort or error records no CheckedAt and exits 1" {
   probe 1 MAV_CHECK_ABORTED
-  [ "$output" = "0 1" ]
+  [ "$output" = "0 1 0" ]
   method_body '- (void)updater:(SUUpdater *)updater didAbortWithError:' | grep -q 'resolveCheck:MAV_CHECK_ABORTED'
 }
 
 @test "a watchdog timeout records no CheckedAt and exits 1" {
   probe 1 MAV_CHECK_TIMED_OUT
-  [ "$output" = "0 1" ]
+  [ "$output" = "0 1 0" ]
   method_body '- (void)watchdogFired:' | grep -q 'resolveCheck:MAV_CHECK_TIMED_OUT'
 }
 
 @test "without PANE_HINT_KEY no outcome records CheckedAt or exits non-zero" {
   for o in MAV_CHECK_FOUND MAV_CHECK_NOT_FOUND MAV_CHECK_ABORTED MAV_CHECK_TIMED_OUT; do
     probe 0 "$o"
-    [ "$output" = "0 0" ]
+    [ "$output" = "0 0 0" ]
   done
   grep -q 'if (strlen(MAVERICKS_PANE_HINT_KEY) > 0)$' "$MAIN"
   [ "$(grep -c 'NSApplicationWillTerminateNotification' "$MAIN")" -eq 1 ]
+}
+
+@test "pane hint writes and clears use the one shared check outcome decision" {
+  method_body '- (void)resolveCheck:' > "$WORK/result"
+  grep -q 'mav_check_hint_action' "$WORK/result"
+  grep -q 'setObject:version forKey:kAvailableUpdateKey' "$WORK/result"
+  grep -q 'removeObjectForKey:kAvailableUpdateKey' "$WORK/result"
+  method_body '- (void)updaterDidNotFindUpdate:' > "$WORK/not-found"
+  ! grep -q 'removeObjectForKey:kAvailableUpdateKey' "$WORK/not-found" || false
 }
 
 @test "CheckedAt is written only through resolveCheck, under the hint's key" {
@@ -112,4 +120,25 @@ main_body() {
   grep -q 'launchApplicationAtURL:\[\[NSBundle mainBundle\] bundleURL\]' "$WORK/rl"
   grep -q 'options:NSWorkspaceLaunchNewInstance' "$WORK/rl"
   grep -q 'NSWorkspaceLaunchConfigurationArguments: @\[@"--user"\]' "$WORK/rl"
+}
+
+@test "an explicit user launch takes precedence over unattended background mode" {
+  cat > "$WORK/launch.c" <<'C'
+#include "updater-launch-mode.h"
+int main(void) {
+    const char *both[] = {"updater", "--background", "--user"};
+    const char *reverse[] = {"updater", "--user", "--background"};
+    const char *scheduled[] = {"updater", "--background"};
+    const char *silent[] = {"updater"};
+    return mav_updater_launch_mode(3, both) != MAV_UPDATER_USER ||
+           mav_updater_launch_mode(3, reverse) != MAV_UPDATER_USER ||
+           mav_updater_launch_mode(2, scheduled) != MAV_UPDATER_BACKGROUND ||
+           mav_updater_launch_mode(1, silent) != MAV_UPDATER_SILENT ||
+           !mav_updater_should_check(MAV_UPDATER_USER, 0) ||
+           mav_updater_should_check(MAV_UPDATER_BACKGROUND, 0);
+}
+C
+  cc -Wall -Wextra -I "$BATS_TEST_DIRNAME/../scripts/policy" -o "$WORK/launch" "$WORK/launch.c"
+  run "$WORK/launch"
+  [ "$status" -eq 0 ]
 }

@@ -1,6 +1,6 @@
 # updater-clang22
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented. The shared updater build selects the pinned host compiler, checks that the requested architecture is available, and applies the target floor before merging the measured output slices.
 
 Existing or intended home: `scripts/build_updater.sh`. Tier: operation.
 

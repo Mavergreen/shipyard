@@ -38,6 +38,32 @@ rc=0; build --arch x86_64 --icon "$T/key.pub" --generic-icon --out-dir "$T/u" > 
 rc=0; build --arch x86_64 --arch x86_64 --generic-icon --out-dir "$T/u" > /dev/null 2> "$T/err" || rc=$?
 [ "$rc" -eq 2 ] || fail "--arch x86_64 twice: exit $rc, want 2"
 
+# spec: scripts/build_updater.sh -- an unregistered product cannot generate an updater identity.
+rc=0
+build --product nobody-registered-this --arch x86_64 --generic-icon --out-dir "$T/u" \
+  > "$T/outcome" 2> "$T/err" || rc=$?
+[ "$rc" -eq 1 ] && grep -q 'nobody-registered-this is not in shipyard' "$T/err" ||
+  { cat "$T/err"; fail "the updater builder must refuse an unregistered identity"; }
+[ ! -e "$T/u" ] && [ ! -s "$T/outcome" ] || fail "a rejected product must leave no output"
+
+# spec: scripts/build_updater.sh -- Mavericks must refuse an arm64 slice before fetching its toolchain.
+mkdir "$T/legacy-host" "$T/unavailable-pin"
+cat > "$T/legacy-host/uname" <<'UNAME'
+#!/bin/sh
+# spec: tests/build-updater-test.sh -- report the legacy host for the negative architecture case only.
+case "$1" in -s) echo Darwin ;; -r) echo 13.4.0 ;; *) exec /usr/bin/uname "$@" ;; esac
+UNAME
+printf '#!/bin/sh\necho 10.9.5\n' > "$T/legacy-host/sw_vers"
+chmod 0755 "$T/legacy-host/uname" "$T/legacy-host/sw_vers"
+rc=0
+(
+  PATH="$T/legacy-host:$PATH"
+  export PATH
+  build --arch arm64 --clang22-pin "$T/unavailable-pin" --generic-icon --out-dir "$T/u"
+) > "$T/outcome" 2> "$T/err" || rc=$?
+[ "$rc" -eq 2 ] && grep -q 'arm64 updater slices require Linux or a newer Mac' "$T/err" ||
+  { cat "$T/err"; fail "a Mavericks arm64 request must fail during argument validation"; }
+[ ! -e "$T/u" ] && [ ! -s "$T/outcome" ] || fail "a rejected arm64 request must leave no output"
 archs="x86_64"; want='x86_64 10.9 '
 [ "$(sh "$ROOT/scripts/mavericks_mode.sh")" = mavericks ] || { archs="x86_64 arm64"; want='arm64 11.0 x86_64 10.9 '; }
 set --

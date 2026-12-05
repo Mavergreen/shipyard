@@ -198,12 +198,15 @@ function(mavericks_add_updater_app)
 
   add_executable(${A_NAME} "${CMAKE_BINARY_DIR}/${A_NAME}-main.m")
   shipyard_updater_compiler_flags("${A_NAME}")
-  target_include_directories(${A_NAME} PRIVATE "${MAVERICKS_SHARED_DIR}/updater")  # relaunch_decision.h
+  target_include_directories(${A_NAME} PRIVATE
+    "${MAVERICKS_SHARED_DIR}/updater" "${MAVERICKS_SHARED_DIR}/scripts/policy")
   target_link_libraries(${A_NAME} PRIVATE
     "-F${A_SPARKLE_FRAMEWORK}/.." "-framework Sparkle" "-framework Cocoa"
     "-Wl,-rpath,@executable_path/../Frameworks")
 
   add_custom_command(TARGET ${A_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E env "SHIPYARD_UPDATER_COMPILER=${CMAKE_OBJC_COMPILER}"
+            /bin/sh "${MAVERICKS_SHARED_DIR}/scripts/policy/updater-dependencies.sh" "$<TARGET_FILE:${A_NAME}>"
     COMMAND ${CMAKE_COMMAND} -E make_directory ${_app}/Contents/MacOS
     COMMAND ${CMAKE_COMMAND} -E make_directory ${_app}/Contents/Frameworks
     COMMAND ${CMAKE_COMMAND} -E make_directory ${_app}/Contents/Resources
