@@ -508,6 +508,19 @@ appcast appcast-cross.xml 1.26.5-mavericks.5 golang-cross.pkg 10 11.0
 asset golang-cross.pkg 10
 asset appcast-cross.xml 700'
 
+no "a component appcast with a malformed host minimum" "minimum system version" 'expected 1.26.5-mavericks.5
+pkg golang-cross.pkg 1.26.5-mavericks.5 none dev.mavergreen.golang.go126-cross
+appcast appcast-cross.xml 1.26.5-mavericks.5 golang-cross.pkg 10 11.future
+asset golang-cross.pkg 10
+asset appcast-cross.xml 700'
+
+no "a same-shaped enclosure cannot lend a component its floor" "minimum system version for it" 'expected 1.26.5-mavericks.5
+pkg golang-cross.pkg 1.26.5-mavericks.5 none dev.mavergreen.golang.go126-cross
+appcast appcast-cross.xml 1.26.5-mavericks.5 golang-crossXpkg 10 11.0
+asset golang-cross.pkg 10
+asset golang-crossXpkg 10
+asset appcast-cross.xml 700'
+
 no "a pkg with no floor and no appcast to declare one" "floor" 'expected 1.0.0-mavericks.1
 pkg orphan.pkg 1.0.0-mavericks.1 none dev.mavergreen.x
 asset orphan.pkg 10'

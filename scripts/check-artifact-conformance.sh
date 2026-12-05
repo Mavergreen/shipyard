@@ -135,15 +135,17 @@ fail() {  # $1 = check name, $2 = message, $3 = the artifact it concerns (option
   #       example there).
   _c="$1"; _msg="$2"; _file="${3:-}"
   if [ -n "${4:-}" ]; then reason="$(entry_deviation_reason "$_c" "$4" "$_file")"; else reason="$(deviation_reason "$_c" "$_file")"; fi
+  _observed="$_c"
+  [ "$_c" != floor ] || _observed=compat-floor
   if [ "$_c" = manifest-outside-complete ] && [ -z "$reason" ];then
     reason="$(deviation_reason manifest "$_file")"
   fi
   if [ -n "$reason" ]; then
-    identity_finding "$_c" exempt-with-record
+    identity_finding "$_observed" exempt-with-record
     echo "conformance: ${_c}: DECLARED DEVIATION${_file:+ (${_file})} -- $reason"
     return 0
   fi
-  identity_finding "$_c" fail
+  identity_finding "$_observed" fail
   # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Conformance
   #       deviations" -- excusing requires a REASON; a bare "deviation <check>" with none must still
   #       fail here, the same way its sibling above (the completion sentinel) refuses to let any
@@ -207,13 +209,21 @@ while read -r kind file ver floor ident; do
   #           (PackageInfo) cannot -- floors are a productbuild concept -- so its minimum lives in the
   #           appcast instead. golang's cross product targets 10.9 but runs on 11.0+, so demanding
   #           10.9.5 of it would be wrong.
-  if [ "$floor" = none ]; then
-    grep -q "^appcast .* $file [0-9][0-9]* [0-9]" "$facts" \
-      || fail floor "$file declares no install floor, and no appcast declares a minimum system version for it" "$file"
-  else
-    [ "$floor" = 10.9.5 ] \
-      || fail floor "$file declares an install floor of $floor, not 10.9.5" "$file"
-  fi
+  identity_finding compat-floor measured
+  case "$floor" in
+    none)
+      awk -v file="$file" '
+        $1=="appcast" && $4==file {
+          found++
+          if(NF!=6 || $6!~/^[0-9]+[.][0-9]+([.][0-9]+)?$/)invalid++
+        }
+        END{exit !(found && !invalid)}
+      ' "$facts" || fail floor "$file declares no installer floor, and no valid appcast minimum system version for it was found" "$file"
+      ;;
+    missing) fail floor "$file contains a Distribution without an installer floor" "$file" ;;
+    10.9.5) ;;
+    *) fail floor "$file declares an install floor of $floor, not 10.9.5" "$file" ;;
+  esac
   case "$ident" in
     dev.mavergreen.?*) : ;;
     *) fail identifier "$file has identifier '$ident', outside dev.mavergreen.*" "$file" ;;
@@ -803,6 +813,20 @@ done
 #       binary or a declared sdk-pin:<glob> deviation names its path.
 while read -r kind file path arch ft mn sd sha; do
   [ "$kind" = macho ] || continue
+  # spec: scripts/policy/explain/compat-floor.md -- floor and SDK can fail independently on the same slice.
+  if [ "$arch:$ft:$mn" = x86_64:OBJECT:- ] || [ "$arch:$ft" = x86_64:KEXTBUNDLE ];then
+    identity_finding compat-floor unmeasured
+  else
+    identity_finding compat-floor measured
+    pinned_floor=$(shipyard_sdk_floor "$arch") || pinned_floor=
+    if [ -z "$pinned_floor" ] || [ "$mn" != "$pinned_floor" ];then
+      if shipyard_sdk_exempt_sha256 "$sha" || [ -n "$(entry_deviation_reason sdk-pin "$file" "$(dec "$path")")" ];then
+        identity_finding compat-floor exempt-with-record
+      else
+        identity_finding compat-floor fail
+      fi
+    fi
+  fi
   if shipyard_sdk_exempt_sha256 "$sha";then
     identity_finding sdk-pin measured
     identity_finding sdk-pin exempt-with-record
@@ -1042,11 +1066,12 @@ if [ -n "$identity_output" ];then
       for(subject in unsigned_x86)if(subject in mavericks)count["x86-signature-optional"]++
       for(i=1;i<=rule_count;i++) {
         rule=rules[i]; n=count[rule]+0
-        partial=unmeasured[rule] ? "; " unmeasured[rule] " slices without usable SDK metadata" : ""
+        metadata=rule=="compat-floor" ? "deployment floor metadata" : "SDK metadata"
+        partial=unmeasured[rule] ? "; " unmeasured[rule] " slices without usable " metadata : ""
         if(failed[rule])print "result",rule,"fail","dist",failed[rule] " identity violation(s) among " n " measured subjects" partial,"fix the named conformance findings"
         else if(exempt[rule])print "result",rule,"exempt-with-record","dist",exempt[rule] " documented identity deviation(s) among " n " measured subjects" partial,"see conformance findings"
         else if(n)print "result",rule,"pass","dist",n " measured subjects" partial,"-"
-        else if(unmeasured[rule])print "result",rule,"not-applicable","dist",unmeasured[rule] " slices observed without usable SDK metadata","-"
+        else if(unmeasured[rule])print "result",rule,"not-applicable","dist",unmeasured[rule] " slices observed without usable " metadata,"-"
         else print "result",rule,"not-applicable","dist","no applicable subjects in the measured distribution","-"
       }
       print "end",rule_count

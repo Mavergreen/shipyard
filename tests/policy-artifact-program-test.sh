@@ -32,6 +32,8 @@ for floor in 10.9 10.10;do
  verdict=fail; [ "$expected" -ne 0 ] || verdict=pass
  awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="sdk-pin" && $3==verdict {n++} END{exit n!=1}' "$w/$floor.evidence/observation.tsv" \
   || { echo "FAIL: native program did not report sdk-pin $verdict";exit 1; }
+ awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="compat-floor" && $3==verdict {n++} END{exit n!=1}' "$w/$floor.evidence/observation.tsv" \
+  || { echo "FAIL: native program did not report compat-floor $verdict";exit 1; }
  rc=0
  sh "$here/scripts/policy/artifact-observation.sh" verify --root "$r" --plan "$w/$floor.plan" --dist "$w/dist" --evidence "$w/$floor.evidence" --out "$w/$floor.report" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$expected" ] || { echo "FAIL: raw program verification returned $rc expected $expected";cat "$w/error";exit 1; }
