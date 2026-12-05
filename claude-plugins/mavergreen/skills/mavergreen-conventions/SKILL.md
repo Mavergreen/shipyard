@@ -2036,15 +2036,11 @@ signal (see the auto-merge intent above — fix runtime regressions in `-maveric
 
 ### Git sources a 10.9 build fetches: the commit's tarball, by SHA-256
 
-A build that runs natively on 10.9 without the Command Line Tools has no git, so `clone_pinned.sh` is
-not available to it. It fetches **GitHub's tarball of the pinned commit** with
-**`scripts/fetch_pinned_source.sh REPO DIGEST SHA256 DEST`** (bats-tested): the tarball is cached,
-verified against the pinned SHA-256 (fail closed; a mismatch prints the SHA-256 it got), and DEST is
-replaced by a fresh extraction of it, with a `.mavergreen-source` stamp, so a build that patches the
-tree starts from upstream's bytes every time. `--url REPO DIGEST` prints the tarball's URL.
+<!-- shipyard-policy retired git-sources-a-10-9-build-fetches-the-commit-s-tarball-by-sha-256:2 -->
 
-The SHA-256 is the one hash here Renovate cannot move: it moves the commit, and the repo carries a script
-that writes the hash after checking, with git where git is, that the tarball holds exactly the commit's
+The SHA-256 passed to `fetch_pinned_source.sh` is the one hash here Renovate cannot move. See
+`shipyard-check --explain source-tarball-pinned` for the shared fetch operation. Renovate moves the commit,
+and the repo carries a script that writes the hash after checking, with git where git is, that the tarball holds exactly the commit's
 tree (swift's `scripts/pin-source-tarballs.sh`). A bot runs it on the bump's own branch, so the bump still
 merges on green: swift's `.github/workflows/pins-bot.yml`, on pushes to `renovate/**`. Its first job, with
 `contents: read` only, fetches the tarballs and computes and checks the pins: upstream's bytes are read
@@ -2837,17 +2833,10 @@ member always exports `<cmd>-<line>` (`go-126`; a manpage gets the line before i
 **selected**, and to nobody else — a member with no line that is not selected exports nothing, so
 the members of a multi-member group each declare a line.
 
-- **Installing never takes a selection.** The first member linked into a group with no selection (or
-  whose selected member is gone) is selected; installing a second leaves the first selected.
-- **`unlink` never changes a selection.** Every upgrade's preinstall runs it, and re-selecting there
-  would flip `go` to another line on every upgrade of the selected one; the postinstall's `link`
-  puts the bare names back.
-- **`select` moves it.** Besides `select`, and a `link` into a group with no selection or whose
-  selected member is gone, **only `uninstall` changes a selection**: uninstalling the selected
-  member selects the one member left, if exactly one is, and otherwise clears the selection for the
-  user to choose.
-- **A name owned by another group is an error, never an overwrite.** `link` and `select` refuse,
-  naming the owner — and refuse a farm path that is not the helper's link at all.
+<!-- shipyard-policy retired groups-lines-and-selection:3 -->
+<!-- shipyard-policy retired groups-lines-and-selection:4 -->
+<!-- shipyard-policy retired groups-lines-and-selection:5 -->
+<!-- shipyard-policy retired groups-lines-and-selection:6 -->
 
 Ownership is derived from each link's target, not recorded, so there is no database to drift: the
 selection files are the only state the link farm depends on (system-replace keeps its own, under
@@ -2903,15 +2892,9 @@ fails unless the product is installed.
 - **10.9 only.** On modern macOS `/usr/bin` is on the sealed system volume, so the helper reads the
   target volume's version and refuses, saying why. That is the OS forbidding it, not a parity
   failure. Reconsider when a modern-macOS use appears that does not need to write the system volume.
-- **Files and symlinks only**: a real directory on either side — the system path or the tree path
-  — is refused.
-- **Everything is validated before anything changes** — each entry's shape (the key absolute, the
-  value tree-relative, no `.` or `..`), that the target exists in the tree, and that no path saved
-  once has since changed (that one says to run `system-restore` first). Then each original is saved
-  under `var/system-replace/<product>/` and replaced by a link into the tree.
-- **`system-restore` puts back what was saved**, and never clobbers: a path that is no longer our link
-  is reported and its saved original kept. The saved state is cleared only when everything came
-  back. `check` reports any replacement that has drifted.
+<!-- shipyard-policy retired system-replacement-10-9-only:4 -->
+<!-- shipyard-policy retired system-replacement-10-9-only:5 -->
+<!-- shipyard-policy retired system-replacement-10-9-only:6 -->
 
 ### The base component, `dev.mavergreen.base`
 
