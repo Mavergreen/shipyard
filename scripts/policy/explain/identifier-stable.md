@@ -1,8 +1,15 @@
 # identifier-stable
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for packaged display-name changes.
 
-Existing or intended home: `scripts/render-manifest.sh`. Tier: decision.
+Runner: `scripts/policy/product-display-identity.sh`. Tier: operation.
+
+Run `sh scripts/policy/product-display-identity.sh PRODUCT BEFORE_PKG AFTER_PKG`
+to compare the registered product, updater identities, application identifiers
+and executables, and measured command, helper, LaunchAgent and icon paths.
+A top-level Applications bundle may change its display filename while preserving
+its internal identity. Runtime identifiers stored only in application code,
+such as hostinfo settings, require separate evidence.
 
 ## Source context
 
