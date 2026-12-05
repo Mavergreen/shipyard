@@ -1,6 +1,10 @@
 # platform: host-agnostic
 # spec: tests/policy-version-wrapper-tracked-test.sh -- read executable shell steps at the root checkout.
 BEGIN{FS="\t"}
+function version_disabled(path, condition) {
+ condition=value[path "/if"]
+ return condition~/^[ 	]*(false|[$][{][{][ 	]*false[ 	]*[}][}])[ 	]*$/
+}
 function effective(path,job,field, key) {
  key=path "/" field
  if(key in kind)return value[key]
@@ -16,6 +20,7 @@ END {
  for(i=1;i<=n;i++) {
   path=runs[i];sub(/\/run$/,"",path)
   job=path;sub(/\/steps\/[0-9]+$/,"",job)
+  if(version_source && (version_disabled(path) || version_disabled(job)))continue
   cwd=effective(path,job,"working-directory")
   shell=effective(path,job,"shell")
   if(shell~/^(python|pwsh|powershell|cmd)([[:space:]]|$)/)continue

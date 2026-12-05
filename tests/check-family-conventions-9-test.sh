@@ -56,6 +56,41 @@ case_dir norv
 edit "$d" '/V="$(sh "$SHIPYARD_SCRIPTS\/release-version.sh"/d'; add "$d"
 fails "check 40b: no release-version.sh call" "$d" 'never calls release-version.sh'
 
+# spec: scripts/policy/explain/version-derived.md -- a version command counts at shell command position.
+case_dir prose-version
+printf '%s\n' '      - run: echo "docs name scripts/resolve-version.sh"' >> "$(rel "$d")"; add "$d"
+passes "check 40b: alternate deriver in an echo operand" "$d"
+
+case_dir prose-not-source
+edit "$d" '/V="$(sh "$SHIPYARD_SCRIPTS\/release-version.sh"/d'
+printf '%s\n' '      - run: echo "sh scripts/release-version.sh --product widget"' >> "$(rel "$d")"; add "$d"
+fails "check 40b: command-shaped prose cannot supply the version" "$d" 'never calls release-version.sh'
+
+case_dir disabled-version
+printf '%s\n' '      - if: false' '        run: sh "$SHIPYARD_SCRIPTS/release-version.sh" --product widget' >> "$(rel "$d")"; add "$d"
+passes "check 40b: an explicitly disabled step adds no version producer" "$d"
+
+with_version_read() {
+  awk -v extra="$2" '{print}
+    /V="[$][(]sh .*release-version[.]sh"/ {
+      print "          other=\"$(sh \"$SHIPYARD_SCRIPTS/release-version.sh\" --product " extra ")\""
+    }
+  ' "$(rel "$1")" > "$1/rel.tmp"
+  mv "$1/rel.tmp" "$(rel "$1")"; add "$1"
+}
+
+case_dir duplicate-version
+with_version_read "$d" widget
+fails "check 40b: a second version derivation for the same product" "$d" 'derives the release version more than once'
+
+case_dir different-version-product
+with_version_read "$d" other-product
+passes "check 40b: a distinct product has its own version" "$d"
+
+case_dir previous-version-query
+with_version_read "$d" 'widget --previous'
+passes "check 40b: an explicit predecessor query does not derive the current version" "$d"
+
 # spec: SKILL.md "Family conventions" check 40c -- a Linux version-check job runs
 #       check-release-version.sh --publishing, and every macOS job and the publish job need it.
 case_dir novc
