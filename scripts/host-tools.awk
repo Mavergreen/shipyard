@@ -6,7 +6,8 @@
 function report(tool) { printf "%d\t%s\t%s\n", FNR, tool, $0 }
 function push(v) { st[++depth] = v }
 # spec: tests/policy-launcher-only-test.sh -- case labels are patterns; commands in their bodies and selector substitutions still count.
-function command_argv_mode() {return check=="fetch-argv" || check=="workflow-argv"}
+function command_argv_mode() {return check=="fetch-argv" || check=="workflow-argv" || test_version_argv()}
+function test_version_argv() {return check=="test-version-argv"}
 function scans_cases() {
   return check=="" || check=="launcher-only" || check=="history-version-use" ||
          check=="installer-hook" || shell_trace() || check=="compiler-deviation" ||
@@ -16,22 +17,36 @@ function case_at(phase) {
   return scans_cases() && cases>0 && case_depth[cases]==depth && case_phase[cases]==phase
 }
 function case_word(quoted) {
-  if (case_at("selector")) {case_phase[cases]="in";return 1}
+  if (case_at("selector")) {
+    if(test_version_argv())printf "case\t%d\t%d\t%s\t%d\n", test_case[cases], FNR, command_argv_encode(w), case_dynamic
+    case_phase[cases]="in";return 1
+  }
   if (case_at("in")) {
     if (w=="in" && !quoted) {case_phase[cases]="pattern";cmdpos=1}
     return 1
   }
   if (case_at("pattern") || (cmdpos && case_at("body") && w=="esac" && !quoted)) {
-    if (w=="esac" && !quoted) {cases--;cmdpos=0}
+    if (w=="esac" && !quoted) {
+      if(test_version_argv())printf "case-end\t%d\n", test_case[cases]
+      cases--;cmdpos=0
+    } else if(test_version_argv() && case_at("pattern"))
+      printf "pattern\t%d\t%d\t%s\t%d\n", test_case[cases], FNR, command_argv_encode(w), case_dynamic
     return 1
   }
   if (scans_cases() && cmdpos && w=="case" && !quoted) {
     case_depth[++cases]=depth;case_phase[cases]="selector"
+    if(test_version_argv())test_case[cases]=++test_case_serial
     return 1
   }
   return 0
 }
-function start_substitution(v) {
+# spec: tests/policy-test-version-not-literal-test.sh -- retain the receiving assignment when a test captures the program's version.
+function start_substitution(v, assignment) {
+  if(test_version_argv() && cmdpos && inword && !argv_call && w~/^[A-Za-z_][A-Za-z0-9_]*=$/) {
+    assignment=substr(w,1,length(w)-1)
+    start_command_argv("@assign:" assignment,"")
+    w=""
+  }
   if (case_at("selector")) {
     if (inword) word_done()
     else case_phase[cases]="in"
@@ -289,6 +304,7 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
   inword = 0;quoted=word_quoted;word_quoted=0
   dynamic=word_dynamic;word_dynamic=0
   active_star=word_star;word_star=0
+  case_dynamic=dynamic
   if (case_word(quoted)) return
   if (signing_call) {
     if(signing_redirection)signing_redirection=0
@@ -296,7 +312,10 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
     return
   }
   if (argv_call) {
-    if(argv_redirection=="write" && check=="workflow-argv")printf "write\t%d\t%s\n",argv_call,command_argv_encode(w)
+    if(test_version_argv()) {
+      if(argv_redirection=="read")printf "read\t%d\t%s\t%d\n",argv_call,command_argv_encode(w),dynamic
+      else if(!argv_redirection)printf "arg\t%d\t%s\t%d\n",argv_call,command_argv_encode(w),dynamic
+    } else if(argv_redirection=="write" && check=="workflow-argv")printf "write\t%d\t%s\n",argv_call,command_argv_encode(w)
     else if(!argv_redirection)printf "arg\t%d\t%s\n",argv_call,command_argv_encode(w)
     argv_redirection=0
     return
@@ -373,6 +392,7 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
   if (!cmdpos) return
   if (skiparg) { skiparg = 0; return }
   if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
+    if(test_version_argv())printf "assignment\t%d\t%s\t%d\n",FNR,command_argv_encode(w),dynamic
     if(check=="script-location" && w~/^SHIPYARD_SCRIPTS=/)printf "%d\t@location-override\n",FNR
     if(check=="consumer-prefix" && w~/^(CMAKE_PREFIX_PATH|MavericksShipyard_DIR)=/) {
       if(cmdword=="export")consumer_setting(w)
@@ -424,6 +444,8 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
     if (!fndef && base~/^(cmake|shipyard-cmake)$/)compiler_configure=1
   } else if (command_argv_mode()) {
     if(!fndef)start_command_argv(w,base)
+    else if(test_version_argv() && w~/^[A-Za-z_][A-Za-z0-9_]*$/)
+      printf "definition\t%d\t%s\n",FNR,w
   } else if (shell_trace()) {
     if (check=="publisher-source" && !fndef && base=="gh") {publisher_cli="command";publisher_line=FNR;return}
     if (check=="package-source" && !fndef && package_program(w))return
@@ -553,16 +575,21 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       i += 2; continue
     }
     if (c == "<" || c == ">") {
-      if((signing_call || argv_call) && inword && !word_quoted && w~/^[0-9]+$/)inword=0
+      descriptor=""
+      if((signing_call || argv_call) && inword && !word_quoted && w~/^[0-9]+$/) {descriptor=w;inword=0}
       word_done();finish_unbound_shell();cmdpos=0
       if(signing_call)signing_redirection=1
-      if(argv_call)argv_redirection=(c==">"?"write":1)
+      if(argv_call) {
+        argv_redirection=(c==">"?"write":1)
+        if(test_version_argv() && c=="<" && (descriptor=="" || descriptor=="0") &&
+           substr(s,i+1,1)!~/^[&]$/)argv_redirection="read"
+      }
       if((signing_call || argv_call) && (substr(s,i+1,1)==c || substr(s,i+1,1)~/^[&|]$/))i++
       i++;continue
     }
     if (!inword) { inword = 1; w = "" }
     if (wrapper_cp && c == "*")word_star=1
-    if (history_program_names && c == "$")word_dynamic=1
+    if ((history_program_names || test_version_argv()) && c == "$")word_dynamic=1
     if (signing_call && (c=="$" || c=="*" || c=="?" || c=="["))word_dynamic=1
     w = w c; i++
   }
