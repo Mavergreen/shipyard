@@ -1,7 +1,7 @@
 # platform: host-agnostic
 # spec: tests/policy-linux-gate-first-test.sh -- a typed local caller inherits its runner closure and a successful Linux predecessor must be unavoidable.
 function record(state,subject,reason,remedy) {
- print "result\tlinux-gate-first\t" state "\t" subject "\t" enc(reason) "\t" enc(remedy)
+ print "result\t" contract "\t" state "\t" subject "\t" enc(reason) "\t" enc(remedy)
  count++;if(state=="fail")failed_check=1;if(state=="blocked")blocked=1
 }
 function likely_linux(wf,j, key,target,i,child,p,all,uncertain,mac_work) {
@@ -38,6 +38,18 @@ function ordinary_condition(wf,j, condition,normalized) {
  if(normalized~/^(always\(\)|!cancelled\(\)|failure\(\)|cancelled\(\))$/)return "unsafe"
  return "unknown"
 }
+function provides_gate(wf,j, target,k,child,condition) {
+ if(contract=="linux-gate-first" || early[wf,j])return 1
+ target=uses[wf,j]
+ if(target!~/^[.]\/[.]github\/workflows\//)return 0
+ target=enc(substr(target,3))
+ for(k=1;k<=jobs[target];k++) {
+  child=job[target,k];condition=conditions[target,child];gsub(/[ \t\r\n]/,"",condition)
+  if(needs_count[target,child] || tolerates_failure[target,child] || (condition!="" && condition!~/^(success\(\)|[$][{][{]success\(\)[}][}])$/))continue
+  if(provides_gate(target,child))return 1
+ }
+ return 0
+}
 function required_linux(wf,j, key,k,dep,platform,outcome,result,condition) {
  key=wf SUBSEP j
  if(key in required_runner)return required_runner[key]
@@ -48,7 +60,7 @@ function required_linux(wf,j, key,k,dep,platform,outcome,result,condition) {
   dep=needs[wf,j,k]
   if(!registered[wf,dep])fail("workflow prerequisite is missing")
   platform=likely_linux(wf,dep)
-  if(platform=="linux" && (topology_only || !tolerates_failure[wf,dep])) {result="required";break}
+  if(platform=="linux" && (topology_only || !tolerates_failure[wf,dep]) && provides_gate(wf,dep)) {result="required";break}
   if(platform=="unknown")result="unknown"
   outcome=required_linux(wf,dep)
   if(outcome=="required") {result=outcome;break}
@@ -59,6 +71,7 @@ function required_linux(wf,j, key,k,dep,platform,outcome,result,condition) {
 }
 FILENAME==headers {
  if($1=="model") {workflow[$3]=$2;source[$2]=1}
+ if($1=="early")early[$2,$3]=1
  if($1=="platform") {
   if($3=="mac")mac[$2,$4]=1
   if($3=="linux")linux[$2,$4]=1
@@ -94,6 +107,8 @@ FILENAME==grandfathering {
 END {
  if(failed)exit 2
  for(wf in source) {
+  if(contract!="linux-gate-first" && wf!=ENVIRON["SHIPYARD_EARLY_RELEASE"])continue
+  if(contract=="pins-early" && ENVIRON["SHIPYARD_EARLY_CALLER"]=="")continue
   if(!jobs[wf] || (events[wf]==1 && called[wf]))continue
   file=wf;sub(/^.*\//,"",file)
   for(i=1;i<=jobs[wf];i++) {
@@ -103,13 +118,16 @@ END {
    }
    if(platform!="mac")continue
    outcome=required_linux(wf,j)
-   if(outcome=="required")record("pass",subject,topology_only?"Linux work precedes this Mac job":"successful Linux work precedes this Mac job","-")
-   else if(grandfather[file ":" j])record("exempt-with-record",subject,"the exact repository and job have an existing Linux gate allowance","remove the allowance when the job has a Linux predecessor")
+   if(outcome=="required") {
+    reason=(contract=="linux-gate-first"?(topology_only?"Linux work precedes this Mac job":"successful Linux work precedes this Mac job"):"the required " contract " check precedes this Mac job")
+    record("pass",subject,reason,"-")
+   } else if(contract=="linux-gate-first" && grandfather[file ":" j])record("exempt-with-record",subject,"the exact repository and job have an existing Linux gate allowance","remove the allowance when the job has a Linux predecessor")
    else if(outcome=="unknown")record("blocked",subject,"the Linux runner or the required dependency condition is unresolved","use a complete local runner and required needs declaration")
-   else record("fail",subject,"no successful Ubuntu or shared Linux workflow precedes the Mac job","require a Linux gate through needs before taking a Mac runner")
+   else if(contract=="linux-gate-first")record("fail",subject,"no successful Ubuntu or shared Linux workflow precedes the Mac job","require a Linux gate through needs before taking a Mac runner")
+   else record("fail",subject,"no required Linux predecessor runs the bound " contract " check","run the shared preflight on the exact release inputs before taking a Mac runner")
   }
  }
- if(!count)record("not-applicable",".","no applicable Mac runner jobs in the captured workflows","-")
+ if(!count)record("not-applicable",".","no applicable Mac release jobs or selected gate inputs","-")
  print "complete\t" count
  exit (blocked?2:failed_check?1:0)
 }

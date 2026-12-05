@@ -4,13 +4,14 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
-root=;snapshot=;repository=;out=;topology_only=0
+root=;snapshot=;repository=;out=;topology_only=0;contract=linux-gate-first
 while [ $# -gt 0 ];do
  if [ "$1" = --topology-only ];then topology_only=1;shift;continue;fi
  [ $# -ge 2 ] || exit 2
- case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--repo)repository=$2;;--out)out=$2;;*)exit 2;;esac
+ case "$1" in --contract)contract=$2;;--root)root=$2;;--snapshot)snapshot=$2;;--repo)repository=$2;;--out)out=$2;;*)exit 2;;esac
  shift 2
 done
+case "$contract:$topology_only" in linux-gate-first:0|linux-gate-first:1|notes-early:0|pins-early:0);;*)exit 2;;esac
 [ -d "$root" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
 parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P);out=$parent/$(basename "$out")
@@ -48,8 +49,45 @@ while IFS= read -r path;do
  SHIPYARD_WORKFLOW_PATH=$path awk -F '\t' '{print "platform\t" ENVIRON["SHIPYARD_WORKFLOW_PATH"] "\t" $0}' "$w/runners" >> "$w/headers"
  set -- "$@" "$base.model"
 done < "$w/paths"
+caller=;release=.github/workflows/release.yml
+if [ "$status" = 0 ] && [ "$contract" != linux-gate-first ];then
+ tab=$(printf '\t')
+ awk -F '\t' '$1=="model" {print $2 "\t" $3}' "$w/headers" > "$w/models"
+ if [ "$contract" = pins-early ];then
+  : > "$w/callers"
+  while IFS="$tab" read -r path model;do
+   if ! awk -v inspect=discover -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" \
+      -f "$SELF/repackage-caller.awk" "$model" > "$w/roles";then status=2;subject=$path;break;fi
+   if [ -s "$w/roles" ];then printf '%s\t%s\n' "$path" "$model" >> "$w/callers";fi
+  done < "$w/models"
+  if [ "$status" = 0 ] && [ -s "$w/callers" ];then
+   if ! awk -F '\t' '
+    $1==".github/workflows/repackage-on-ingredient-bump.yml" {canonical=$0}
+    {count++;only=$0}
+    END{if(canonical!="")print canonical;else if(count==1)print only;else exit 2}
+   ' "$w/callers" > "$w/caller";then status=2
+   else
+    IFS="$tab" read -r caller_path caller_model < "$w/caller"
+    caller=$(printf '%s' "$caller_path" | sh "$SELF/../format.sh" decode)
+    if awk -v inspect=caller -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" \
+       -f "$SELF/repackage-caller.awk" "$caller_model" > "$w/target";then
+     IFS="$tab" read -r release_file dispatch_key < "$w/target"
+     release=.github/workflows/$release_file
+    else status=2;subject=$caller_path;fi
+   fi
+  fi
+ fi
+ if [ "$status" = 0 ];then
+  while IFS="$tab" read -r path model;do
+   SHIPYARD_EARLY_CALLER=$caller awk -v contract="$contract" -f "$SELF/../structured/json-library.awk" \
+      -f "$SELF/expressions.awk" -f "$SELF/linux-early-steps.awk" "$model" > "$w/roles" || { status=2;subject=$path;break; }
+   SHIPYARD_WORKFLOW_PATH=$path awk -F '\t' '$1=="early" {print "early\t" ENVIRON["SHIPYARD_WORKFLOW_PATH"] "\t" $2}' "$w/roles" >> "$w/headers"
+  done < "$w/models"
+ fi
+fi
 if [ "$status" = 0 ];then
- SHIPYARD_LINUX_GATE_REPO=$repository awk -v topology_only="$topology_only" -v headers="$w/headers" -v grandfathering="$w/grandfathered" \
+ SHIPYARD_LINUX_GATE_REPO=$repository SHIPYARD_EARLY_CALLER=$caller SHIPYARD_EARLY_RELEASE=$release \
+  awk -v contract="$contract" -v topology_only="$topology_only" -v headers="$w/headers" -v grandfathering="$w/grandfathered" \
   -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/linux-gates.awk" "$@" > "$w/raw" || status=$?
  if ! awk -F '\t' '
   $1=="result" && NF==6 && !done {print;n++;next}
@@ -67,7 +105,7 @@ if ! sh "$SELF/../snapshot.sh" --root "$root" --out "$w/current" || ! cmp -s "$w
  status=2;subject=.;: > "$w/rows"
 fi
 if [ "$status" = 2 ] && { [ "$subject" != . ] || [ ! -s "$w/rows" ]; };then
- printf 'result\tlinux-gate-first\tblocked\t%s\tcomplete frozen workflow coverage is unavailable\trestore regular supported workflows and runner facts\n' "$subject" > "$w/rows"
+ printf 'result\t%s\tblocked\t%s\tcomplete frozen workflow coverage is unavailable\trestore regular supported workflows and runner facts\n' "$contract" "$subject" > "$w/rows"
 fi
 shasum -a 256 < "$w/source" > "$w/hash";read -r source_sha rest < "$w/hash"
 shasum -a 256 < "$w/grandfathered" > "$w/hash";read -r grandfather_sha rest < "$w/hash"

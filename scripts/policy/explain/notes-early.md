@@ -1,8 +1,14 @@
 # notes-early
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the source-bound Mac release preflight. Tier: workflow.
 
-Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
+`workflow/linux-gates.sh --contract notes-early` follows required Linux
+prerequisites before each Mac job in the release workflow. It recognizes a
+required direct call to the installed `release-notes.sh` after the candidate
+checkout and Shipyard installation. The tag and version arguments come from
+the same earlier `release-version.sh` output. The generator performs its
+normal sentence and body validation. The Linux path propagates gate failure
+before allocating the Mac runner.
 
 ## Source context
 
