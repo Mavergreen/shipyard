@@ -1,14 +1,17 @@
 # branch-before-ci-only
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for proposing a branch to check a changed main workflow.
 
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+Runner: `scripts/lifecycle-preflight.sh` via `scripts/policy/lifecycle-plan.sh`. Tier: decision.
 
-For a proposed linear update to main, lifecycle preflight records each changed
-workflow path and suggests a separate CI ref tied to the proposed commit. A
-complete, inactive run sample supports the record. An unresolved sample or
-source history blocks it. The record contains no approval and observes no CI
-outcome for the suggested branch.
+For a proposed linear update to main, the native lifecycle preflight records
+each changed workflow path and proposes `refs/heads/shipyard-ci-<commit>`.
+The report binds the source snapshot, base, commit and complete inactive
+run sample. Active runs or unresolved source history and queue evidence
+block the proposal. Stale or incomplete input fails admission. The report
+carries `execution-authority=none`. Maintainer approval and the actual CI
+outcome require their own evidence. Other CI-only change types remain
+under the corresponding review procedure.
 
 ## Source context
 
