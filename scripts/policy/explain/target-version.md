@@ -7,9 +7,11 @@ Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
 The shared macOS product installer checks the target manifest against the
 version in the selected package before recording an installation. Its fixtures
 cover a successful installer exit with an older manifest, a missing manifest,
-and a valid package whose manifest version differs from its release tag. A
-release guest still needs evidence that it installed and checked its own
-source-selected package.
+and a valid package whose manifest version differs from its release tag. Run `sh scripts/policy/target-installed-version.sh PKG TARGET_ROOT
+EXPECTED_VERSION` to check the selected package and installed manifest against
+the version supplied by the caller. The receipt records both hashes and the
+product identity. A release guest still needs evidence that its workflow
+installed its own package and used this check before the smoke suite.
 
 ## Source context
 
