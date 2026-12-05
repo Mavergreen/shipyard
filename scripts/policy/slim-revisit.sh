@@ -4,6 +4,10 @@
 set -eu
 LC_ALL=C;export LC_ALL
 here=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+if [ "${1:-}" = --provider ]; then
+  shift
+  exec sh "$here/slim-provider-revisit.sh" "$@"
+fi
 . "$here/../lib/llvm-targets.sh"
 blocked() { printf 'slim-revisit: %s\n' "$1" >&2;exit 2; }
 digest() { hash=$(shasum -a 256 < "$1") || return 2;printf '%s\n' "${hash%% *}"; }
