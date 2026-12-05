@@ -1,6 +1,6 @@
 # version-derived
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the generated shared source-port release plan.
 
 A newly scaffolded shared source port exports the version preflight's tag
 and mode to the shared publisher. The native release plan also checks that
@@ -17,7 +17,8 @@ one step is rejected. A predecessor query and a distinct product have separate
 purposes. The gate recognizes a direct call to the shared derivation while
 skipping command names in prose and disabled steps.
 
-Existing or intended home: `scripts/release-version.sh`. Tier: operation.
+Runner: `scripts/policy/workflow/source-port-version.sh`, invoked by
+`release-plan.sh` for the shared source-port model. Tier: operation.
 
 ## Source context
 
