@@ -84,6 +84,33 @@ for shape in reversed-cancellation shared-pr-namespace unknown-group-input; do
   printf '%s\n' "$message" | grep -qi 'release concurrency'
 done
 
+# spec: scripts/policy/explain/renovate-manager-current.md -- actual obsolete manager keys
+#       are rejected on both canonical config paths without requiring the full manager validator.
+for renovate_scope in standalone product; do
+  r="$work/manager-$renovate_scope"
+  if [ "$renovate_scope" = product ]; then
+    mkrepo "$r"
+  else
+    mkdir -p "$r/.github"
+    git -C "$r" init -q
+  fi
+  for body in \
+    '"customManagers":[{"customType":"jsonata","fileMatch":["^UPSTREAM_VERSION$"],"matchStrings":["version"]}]' \
+    '"regexManagers":[{"fileM\u0061tch":null}]'; do
+    printf '{"extends":["github>Mavergreen/shipyard"],%s}\n' "$body" > "$r/.github/renovate.json"
+    git -C "$r" add .github/renovate.json
+    if message=$(cd "$r" && sh "$S" 2>&1); then
+      echo "FAIL: $renovate_scope config accepted deprecated fileMatch"; exit 1
+    fi
+    printf '%s\n' "$message" | grep -q 'deprecated fileMatch; use managerFilePatterns'
+  done
+  printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"jsonata","managerFilePatterns":["/^UPSTREAM_VERSION$/"],"description":"fileMatch is deprecated"}]}' > "$r/.github/renovate.json"
+  git -C "$r" add .github/renovate.json
+  if ! message=$(cd "$r" && sh "$S" 2>&1); then
+    echo "FAIL: $renovate_scope config with modern field and a descriptive mention should pass: $message"; exit 1
+  fi
+done
+
 mkrepo "$work/c"; grep -v -e '^concurrency:' -e '^  group:' -e '^  cancel-in-progress:' \
   "$work/ok/.github/workflows/release.yml" > "$work/c/.github/workflows/release.yml"
 if (cd "$work/c" && sh "$S" >/dev/null 2>&1); then echo "FAIL missing concurrency should fail"; exit 1; fi

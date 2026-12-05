@@ -9,6 +9,13 @@ are separate observations.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
+The ordinary family gate shares the typed prohibition of a direct
+`fileMatch` field in `customManagers` or `regexManagers` entries. It
+reads the canonical configuration on the product path and regular tracked
+configurations without the historical release workflow. A descriptive
+mention of the old field is permitted. The strict checkout rule retains
+the other source, extraction and manager-shape checks.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
