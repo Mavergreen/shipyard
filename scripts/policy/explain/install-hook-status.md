@@ -2,7 +2,12 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `scripts/stage_product.sh`. Tier: operation.
+The native authored-hook checker in `scripts/policy/install-hook-status.sh`
+refuses syntax errors, direct `exit` or `errexit`, and an unhandled final
+ROOT guard. The focused fixture exercises both statuses without running
+the input. Existing generated preinstall and postinstall fixtures prove
+their own execution and failure handling. Adoption still needs to bind
+authored and generated hook files to each package caller.
 
 ## Source context
 
