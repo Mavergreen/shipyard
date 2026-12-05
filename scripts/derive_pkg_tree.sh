@@ -67,16 +67,25 @@ while read -r short path || [ -n "$short" ]; do
   n=$((n + 1))
 done < "$LIST"
 
-# spec: tests/derive-pkg-tree-test.sh -- a package-only addition cannot restore a path that derivation must drop.
+# spec: tests/derive-pkg-tree-test.sh -- only the canonical sibling-product link can replace an entire dropped bundle.
 i=1
 while [ "$i" -le "$nadd" ]; do
-  eval "dest=\$add_dest_$i"
+  eval "src=\$add_src_$i dest=\$add_dest_$i"
   shipyard_standalone_real_parents "$SA" "$dest" || die "--pkg-only destination $dest has a symlink or non-directory parent" 1
-  { [ ! -e "$SA/$dest" ] && [ ! -L "$SA/$dest" ]; } || die "--pkg-only destination $dest is already in $SA" 1
+  sibling_link=
   while read -r short path || [ -n "$short" ]; do
     [ -n "$short" ] || continue
-    case "$dest" in "$path"/*) die "--pkg-only destination $dest is inside bundled path $path" 1;; esac
+    case "$dest" in
+      "$path")
+        shipyard_standalone_required_sibling_link "$dest" "$short" "$src" ||
+          die "--pkg-only destination $dest is already in $SA; a bundle replacement must link to the required sibling $short" 1
+        sibling_link=$short;;
+      "$path"/*) die "--pkg-only destination $dest is inside bundled path $path" 1;;
+    esac
   done < "$LIST"
+  [ -n "$sibling_link" ] || { [ ! -e "$SA/$dest" ] && [ ! -L "$SA/$dest" ]; } ||
+    die "--pkg-only destination $dest is already in $SA" 1
+  eval "add_alias_$i=\$sibling_link"
   i=$((i + 1))
 done
 
@@ -95,11 +104,15 @@ while read -r short path || [ -n "$short" ]; do
 done < "$LIST"
 i=1
 while [ "$i" -le "$nadd" ]; do
-  eval "src=\$add_src_$i dest=\$add_dest_$i"
+  eval "src=\$add_src_$i dest=\$add_dest_$i sibling_link=\$add_alias_$i"
   shipyard_standalone_real_parents "$work" "$dest" || die "--pkg-only destination $dest has a symlink or non-directory parent" 1
   { [ -e "$work/$dest" ] || [ -L "$work/$dest" ]; } && die "--pkg-only destination $dest is already in $SA" 1
   mkdir -p "$work/$(dirname "$dest")"
   cp -pRP "$src" "$work/$dest"
+  if [ -n "$sibling_link" ]; then
+    shipyard_standalone_required_sibling_link "$dest" "$sibling_link" "$work/$dest" ||
+      die "--pkg-only destination $dest changed while copying its required sibling link" 1
+  fi
   i=$((i + 1))
 done
 lock_path="$OUT.derive.lock"

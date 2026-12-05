@@ -71,6 +71,20 @@ shipyard_standalone_real_parents() (
   done
 )
 
+# spec: tests/derive-pkg-tree-test.sh -- a removed bundle can become the canonical relative link to its declared installed requirement.
+shipyard_standalone_required_sibling_link() (
+  [ -L "$3" ] || exit 1
+  parent=$(dirname "$1") || exit 1
+  prefix=../
+  while [ "$parent" != . ]; do
+    prefix=../$prefix
+    parent=$(dirname "$parent") || exit 1
+  done
+  target=$(readlink "$3" && printf '.') || exit 1
+  [ "$target" = "$prefix$2
+." ]
+)
+
 # spec: tests/stage-standalone-test.sh -- resolve a product link inside a supplied tree, with standard system targets allowed.
 shipyard_standalone_resolve_link() (
   link_root=$1
