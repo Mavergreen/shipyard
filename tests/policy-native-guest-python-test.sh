@@ -57,4 +57,22 @@ cp "$w/clean" "$fixture"
 sed 's/python -V/exec python3 -V/' "$w/clean" > "$fixture"
 run fail
 grep -qF 'python3' "$w/records"
+mkdir -p "$r/build" "$r/tools"
+printf '%s\n' '#!/bin/sh' 'sh ./tools/shared.sh' > "$r/build/guest.sh"
+printf '%s\n' '#!/bin/sh' 'printf hello' > "$r/tools/shared.sh"
+printf '%s\n' '#!/bin/sh' 'python3 -V' > "$r/tools/hosted.sh"
+sed 's/python -V/sh "build\/guest.sh"/' "$w/clean" > "$fixture"
+run pass
+printf '%s\n' 'exec /usr/bin/env python3.12 -V' >> "$r/tools/shared.sh"
+run fail
+grep -qF 'tools/shared.sh' "$w/records"
+grep -qF 'python3.12' "$w/records"
+printf '%s\n' '#!/bin/sh' 'sh ./build/guest.sh' > "$r/tools/shared.sh"
+run pass
+printf '%s\n' '#!/bin/sh' 'sh ./tools/missing.sh' > "$r/tools/shared.sh"
+run blocked
+grep -qF 'tools/missing.sh' "$w/records"
+printf '%s\n' '#!/bin/sh' 'cd /tmp' 'sh ./build/guest.sh' > "$r/tools/shared.sh"
+run blocked
+grep -qF 'shell working directory' "$w/records"
 printf 'PASS: policy-native-guest-python\n'

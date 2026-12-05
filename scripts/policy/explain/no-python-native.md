@@ -2,11 +2,13 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-The native shell policy can already measure direct Python 3 commands in
-Mavericks VM inputs and steps whose shell is Mavericks. It uses the typed
-workflow model to leave hosted CI steps outside the guest measurement.
-Invoked scripts and external build commands still need their own native
-execution evidence before this contract can be promoted.
+The native shell policy measures direct Python 3 commands in Mavericks VM
+inputs and steps whose shell is Mavericks. It follows literal checkout-relative
+shell scripts when their working directory remains bound to the checkout and
+checks each dependency against the frozen authored snapshot. Missing, untracked
+or unbound dependencies in that scope block the proof. Hosted CI steps stay
+outside the guest measurement. Dynamic commands and external build tools still
+need native execution evidence.
 
 ## Source context
 
