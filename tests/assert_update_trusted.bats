@@ -156,6 +156,33 @@ live_release() {  # KEY
   [[ "$stderr" == *"no unique readable enclosure"* ]] || false
 }
 
+@test "a duplicate URL attribute cannot supply a live package" {
+  live_release "$KOLD"
+  mkpkg "$T/new.pkg" "$KOLD" "$FEED" TestUpdater
+  printf '<rss><channel><item><enclosure url="file://%s/prev.pkg" url="file://%s/other.pkg"/></item></channel></rss>\n' "$T" "$T" > "$T/appcast.xml"
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KOLD"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"no unique readable enclosure"* ]] || false
+}
+
+@test "an enclosure outside a channel item cannot supply a live package" {
+  live_release "$KOLD"
+  mkpkg "$T/new.pkg" "$KOLD" "$FEED" TestUpdater
+  printf '<rss><channel><enclosure url="file://%s/prev.pkg"/><item/></channel></rss>\n' "$T" > "$T/appcast.xml"
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KOLD"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"no unique readable enclosure"* ]] || false
+}
+
+@test "XML resolves a readable URL and ignores enclosure lookalikes in notes" {
+  live_release "$KOLD"
+  mkpkg "$T/new.pkg" "$KOLD" "$FEED" TestUpdater
+  mv "$T/prev.pkg" "$T/prev&a.pkg"
+  printf '<rss><channel><item><!-- <enclosure url="invalid"/> --><description><![CDATA[<enclosure url="invalid"/>]]></description><enclosure\n url="file://%s/prev&amp;a.pkg"/></item></channel></rss>\n' "$T" > "$T/appcast.xml"
+  run --separate-stderr trusted "$T/new.pkg" "signed-by:$KOLD"
+  [ "$status" -eq 0 ]
+}
+
 @test "unreadable live pkg fails closed" {
   printf 'not a pkg\n' > "$T/prev.pkg"
   mkfeed "$T/appcast.xml" "file://$T/prev.pkg"

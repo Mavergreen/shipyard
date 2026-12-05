@@ -77,34 +77,19 @@ if [ "$rc" -ne 0 ] || { [ "$code" != 200 ] && [ "$code" != 000 ]; }; then
 fi
 retries
 
-URL="$(LC_ALL=C awk '
-  function without(doc, opening, closing,   i,j,visible) {
-    while((i=index(doc,opening))) {
-      visible=visible substr(doc,1,i-1)
-      doc=substr(doc,i+length(opening))
-      j=index(doc,closing)
-      if(!j)exit 1
-      doc=substr(doc,j+length(closing))
-    }
-    return visible doc
-  }
-  {document=document " " $0}
-  END{
-    document=without(without(document,"<!--","-->"),"<![CDATA[","]]>")
-    if(document!~/<rss([[:space:]]|>)/ || document!~/<\/rss>[[:space:]]*$/)exit 1
-    while(match(document, /<enclosure([[:space:]][^>]*)?>/)) {
-      enclosure=substr(document,RSTART,RLENGTH)
-      document=substr(document,RSTART+RLENGTH)
-      count++
-      if(match(enclosure, /[[:space:]]url[[:space:]]*=[[:space:]]*"[^"]+"/)) {
-        url=substr(enclosure,RSTART,RLENGTH)
-        sub(/^[^"]*"/,"",url);sub(/"$/,"",url)
-      } else bad=1
-    }
-    if(count!=1 || bad || url=="")exit 1
-    print url
-  }
-' "$T/feed.xml")" || { say "the live feed $FEED offers no unique readable enclosure -- cannot tell which key installed clients trust"; exit 1; }
+# platform: a stock Mavericks host supplies Python 2.7. Linux release jobs use Python 3.
+if command -v python3 >/dev/null 2>&1; then
+  xml_python=python3
+elif command -v python >/dev/null 2>&1; then
+  xml_python=python
+else
+  say 'cannot read the live XML feed without Python'
+  exit 1
+fi
+URL="$("$xml_python" "$SELF/policy/sparkle-live-enclosure.py" "$T/feed.xml")" || {
+  say "the live feed $FEED offers no unique readable enclosure -- cannot tell which key installed clients trust"
+  exit 1
+}
 shipyard_curl "$URL" "$T/live.pkg" 2>"$T/curl.err" \
   || { say "cannot download the live release's pkg $URL ($shipyard_curl_why): $(cat "$T/curl.err")"; exit 1; }
 retries
