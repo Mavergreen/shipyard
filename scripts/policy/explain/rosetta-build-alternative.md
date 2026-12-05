@@ -1,8 +1,22 @@
 # rosetta-build-alternative
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for retained same-source generator pairs that have
+independently reviewed native execution receipts and the actual output bytes.
+The named published Node.js and Go runs still lack a complete pair.
 
-Existing or intended home: `scripts/lib/host-arch.sh`. Tier: runtime.
+Implementation: `scripts/policy/verify-rosetta-generator-pair.sh`. Tier: runtime.
+
+Run `sh scripts/policy/verify-rosetta-generator-pair.sh SOURCE_COMMIT RECIPE MAVERICKS_DIR MAVERICKS_RECEIPT_SHA256 ARM64_DIR ARM64_RECEIPT_SHA256 NEW_REPORT`.
+The two directories each supply `execution.tsv`, `generator`, `output` and
+`execution.log`. The caller selects each receipt digest independently. The
+receipt records the source commit and snapshot, the retained recipe and the
+generator name and argument digest, the generator and output byte hashes, and
+the successful exit and log hash. It also identifies the host hardware and
+OS and the actual generator's process architecture. The verifier reads the
+real generator's executable slice and files, checks native Mavericks and
+native arm64 macOS evidence, then compares the actual output hashes. A valid
+pair with different bytes reports failure. The controlled test records show
+the full frame in `tests/policy-rosetta-generator-pair-test.sh`.
 
 Node.js 24's historical Apple Silicon build selected native Apple clang and
 clang++ for GYP host tools. The original change records V8's generated
