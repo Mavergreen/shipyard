@@ -1,6 +1,8 @@
 #!/bin/sh
 # platform: host-agnostic
 set -eu
+# spec: scripts/build_component_pkg.sh -- direct fixture components model the canonical payload directory modes even under a group-writable caller umask.
+umask 022
 SOURCE_DATE_EPOCH=1700000000; export SOURCE_DATE_EPOCH
 here="$(cd "$(dirname "$0")" && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/floor-base.XXXXXX")"; trap 'rm -rf "$w"' EXIT
@@ -29,14 +31,15 @@ mkpart() {
 choices() { sed -n 's/.*<line choice="\([^"]*\)".*/\1/p' "$1" | grep -v '^default$' | tr '\n' ' '; }
 mkpart dev.mavergreen.x.part-2 x-2.pkg; mkpart dev.mavergreen.x.part-3 x-3.pkg
 sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
-  --component "$w/c/x-2.pkg" --out "$w/two.pkg" --base-version 1.0.9 >/dev/null 2>&1 || fail "an archive with two components must build"
+  --component "$w/c/x-2.pkg" --out "$w/two.pkg" --base-version 1.0.9 > "$w/err" 2>&1 ||
+  fail "an archive with two components must build: $(cat "$w/err")"
 "$SD" expand "$w/two.pkg" "$w/x2"
 [ "$(choices "$w/x2/Distribution")" = "dev.mavergreen.base dev.mavergreen.x dev.mavergreen.x.part-2 " ] \
   || fail "two components follow the base in the order given: $(choices "$w/x2/Distribution")"
 [ -d "$w/x2/x-2.pkg" ] || fail "the part ships in the archive"
 sh "$here/../scripts/set_install_floor.sh" --identifier dev.mavergreen.x --title X --component "$w/c/x.pkg" \
-  --component "$w/c/x-2.pkg" --component "$w/c/x-3.pkg" --out "$w/three.pkg" --base-version 1.0.9 >/dev/null 2>&1 \
-  || fail "an archive with three components must build"
+  --component "$w/c/x-2.pkg" --component "$w/c/x-3.pkg" --out "$w/three.pkg" --base-version 1.0.9 > "$w/err" 2>&1 \
+  || fail "an archive with three components must build: $(cat "$w/err")"
 "$SD" expand "$w/three.pkg" "$w/x3"
 [ "$(choices "$w/x3/Distribution")" = "dev.mavergreen.base dev.mavergreen.x dev.mavergreen.x.part-2 dev.mavergreen.x.part-3 " ] \
   || fail "three components follow the base in the order given: $(choices "$w/x3/Distribution")"
