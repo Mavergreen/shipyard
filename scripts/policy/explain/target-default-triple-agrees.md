@@ -1,10 +1,14 @@
 # target-default-triple-agrees
 
-State: planned; no executable enforcement is claimed.
+State: implemented for the supplied Clang 22 C and C++ drivers on the test
+host. The shared compiler check verifies their effective x86_64 macOS 10.9
+triples and the Mach-O objects they emit, with the installed configuration
+and with `--no-default-config`. The probe leaves the target unspecified.
+The check records a verdict for the executable toolchain supplied by the
+caller. Other language defaults remain part of `target-default`.
 
-Contract: The built-in compiler target triple agrees with the default cfg even when default config is disabled; revisit when a modern-Mac product becomes the main consumer.
-
-Intended home: `scripts/assert_binary_compatible.sh`.
+Home: `scripts/policy/clang-default-config.sh`. Tier: operation.
+Fixture: `tests/policy-clang-default-config-test.sh`.
 
 ## Source context
 
@@ -22,4 +26,6 @@ Binding: Finding:  target-default: every host/entry point defaults 10.9 x86_64, 
 > the cfgs, so `--no-default-config` changes nothing about the target. **Revisit when** a family
 > consumer's main product is a modern-Mac binary.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Clang can spell the driver target differently before resolving it. The check
+compares the canonical effective compiler target and verifies the resulting
+object header.

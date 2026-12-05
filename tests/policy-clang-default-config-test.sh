@@ -37,6 +37,30 @@ if [ "$rc" -ne 1 ] || ! grep -qF -- '--no-default-config must omit the Recaulk i
   printf 'FAIL: expected a rejected probe link plan, got exit %s\n' "$rc"
   exit 1
 fi
+cat > "$w/compiler/bin/clang" <<'DRIVER'
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/policy-clang-default-config-test.sh -- report valid link plans but the wrong default when configuration is disabled.
+case " $* " in
+  *' -c '*)
+    triple=x86_64-apple-macosx10.9.0
+    [ "${1-}" != --no-default-config ] || triple=arm64-apple-macosx11.0.0
+    printf ' "/tool/clang" "-cc1" "-triple" "%s"\n' "$triple" ;;
+  *)
+    case "${1-}" in
+      --no-default-config) printf '%s\n' ' "/tool/ld64.lld" "/scratch/probe-input.o" "-lSystem"';;
+      *) printf '%s\n' ' "/tool/ld64.lld" "/scratch/probe-input.o" "/tool/librecaulk.a" "-lSystem"';;
+    esac ;;
+esac
+DRIVER
+cp "$w/compiler/bin/clang" "$w/compiler/bin/clang++"
+rc=0
+sh "$checker" "$w/compiler" > "$w/out" 2> "$w/err" || rc=$?
+if [ "$rc" -ne 1 ] || ! grep -qF 'default target arm64-apple-macosx11.0.0 with --no-default-config' "$w/err";then
+  cat "$w/err"
+  printf 'FAIL: expected a rejected built-in target, got exit %s\n' "$rc"
+  exit 1
+fi
 cl=$(sh "$here/scripts/fetch_clang22.sh" "$here/components/clang22")
 sh "$checker" "$cl"
 printf 'PASS: policy-clang-default-config\n'
