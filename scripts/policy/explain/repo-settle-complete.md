@@ -20,6 +20,21 @@ contexts, and the planned repository and Actions settings. It checks those
 provider identities again before reporting the plan. Exact pull-request
 workflow producer proof and post-mutation readback remain separate.
 
+A supplied readback can be checked offline with
+`sh scripts/policy/remote.sh settle-report --root DIR --repo OWNER/NAME --expected-main SHA --review FILE --review-sha256 SHA`.
+It binds the reviewed bootstrap branch and PR list to the exact clean
+`main` checkout and readback. Supply a normalized
+`shipyard-settlement-readback/v1` JSON record with the sampling time,
+repository and organization IDs, branch revisions, old-base pull
+inventory, retargeted pull results, repository and Actions settings,
+and full classic protection. If the source declares the VM package,
+include the matching completed Fleet package preview showing Write
+access or stronger. A Pins Bot requirement without trusted
+installation evidence stays blocked. The fixtures exercise the
+complete matching case and withheld settings. Actual provider
+settlement remains pending whenever its authenticated evidence is
+unavailable, and the receipt grants no execution authority.
+
 Existing or intended home: `fleet:configure`. Tier: remote.
 
 ## Source context

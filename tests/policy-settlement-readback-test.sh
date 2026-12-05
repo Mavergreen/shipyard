@@ -1,0 +1,118 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy/explain/repo-settle-complete.md -- typed supplied observations must cover the reviewed branch move, policy and package disposition.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+policy=$here/scripts/policy
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-settlement-readback.XXXXXX");trap 'rm -rf "$w"' EXIT
+root=$w/product
+mkdir -p "$root/.github/workflows" "$w/bin"
+git -C "$root" init -q -b main
+git -C "$root" remote add origin https://github.com/Mavergreen/widget.git
+cat > "$root/.github/workflows/ci.yml" <<'YAML'
+name: PR CI
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  vm:
+    runs-on: macos-26
+    steps:
+      - uses: Mavergreen/mavericks-vm@v1
+  required:
+    name: required (ci)
+    needs: [vm]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Mavergreen/shipyard/.github/actions/required-gate@v1
+        with:
+          needs: ${{ toJSON(needs) }}
+YAML
+git -C "$root" add --all
+git -C "$root" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'main workflows'
+main=$(git -C "$root" rev-parse HEAD)
+bootstrap=1111111111111111111111111111111111111111
+cat > "$w/bin/gh" <<'SH'
+#!/bin/sh
+if [ "${SETTLEMENT_READBACK_OFFLINE:-no}" = yes ]; then
+ printf '%s\n' 'unexpected provider call' > "$SETTLEMENT_PROVIDER_MARKER"
+ exit 99
+fi
+[ "$1" = api ] || exit 99
+for arg do
+ case "$arg" in -X|--method=POST|POST|PUT|PATCH|DELETE)exit 99;;esac
+done
+case "$*" in
+ *repos/Mavergreen/widget/branches\?per_page=100*)
+  printf 'page\t2\nbranch\tmain\t%s\nbranch\tbootstrap\t%s\n' "$SETTLEMENT_MAIN" "$SETTLEMENT_BOOTSTRAP";;
+ *repos/Mavergreen/widget/pulls*)printf '17\tbootstrap\tMavergreen/widget\n';;
+ *repos/Mavergreen/widget*default_branch*)printf 'bootstrap\n';;
+ *repos/Mavergreen/widget*full_name*)printf '42\tMavergreen/widget\n';;
+ *)exit 99;;
+esac
+SH
+chmod +x "$w/bin/gh"
+SETTLEMENT_MAIN=$main
+SETTLEMENT_BOOTSTRAP=$bootstrap
+SETTLEMENT_PROVIDER_MARKER=$w/provider
+PATH=$w/bin:$PATH
+export SETTLEMENT_MAIN SETTLEMENT_BOOTSTRAP SETTLEMENT_PROVIDER_MARKER PATH
+sh "$here/scripts/setup-family-repo.sh" settle-review widget 'required (ci)' > "$w/review"
+sh "$policy/format.sh" validate "$w/review"
+shasum -a 256 < "$w/review" > "$w/hash"
+read -r review_digest rest < "$w/hash"
+sh "$policy/remote.sh" export --root "$root" --repo Mavergreen/widget --revision "$main" > "$w/desired"
+source=$(awk -F '\t' '$1=="identity" && $2=="source-sha256" {print $3}' "$w/desired")
+cat > "$w/readback.json" <<JSON
+{
+ "schema":"shipyard-settlement-readback/v1","execution_authority":"none","sampled_at":"2026-12-05T17:25:00Z","repository":"Mavergreen/widget","repository_id":42,"organization_id":27,
+ "branches":{"main_revision":"$main","default":"main","bootstrap":"bootstrap","bootstrap_revision":"$bootstrap"},
+ "bootstrap_open_pulls":[],"retargeted_pulls":[{"number":17,"state":"open","base":"main","repository_id":42}],
+ "repository_settings":{"visibility":"public","has_issues":true,"has_projects":true,"has_wiki":false,
+   "allow_squash_merge":true,"allow_merge_commit":true,"allow_rebase_merge":true,"allow_auto_merge":true,
+   "delete_branch_on_merge":false,"default_branch":"main"},
+ "actions_settings":{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false},
+ "classic_protection":{"strict":false,"enforce_admins":false,"allow_force_pushes":false,"allow_deletions":false,
+   "required_pull_request_reviews":null,"restrictions":null,"contexts":["required (ci)"],
+   "checks":[{"context":"required (ci)","app_id":15368}]},
+ "package_access":{"repository":"Mavergreen/widget","repository_id":42,"organization_id":27,
+   "resource_name":"mavericks-vm-images","resource_id":38,"actor":"reviewer","actor_id":13,
+   "source_revision":"$main","source_digest":"$source","execution_authority":"none","complete":true,
+   "observation_stage":"browser-settings","observation_status":"observed","current_role":"write","needs_change":false}
+}
+JSON
+SETTLEMENT_READBACK_OFFLINE=yes
+export SETTLEMENT_READBACK_OFFLINE
+verify() {
+ sh "$policy/remote.sh" settle-report --root "$root" --repo Mavergreen/widget --expected-main "$main" \
+  --review "$w/review" --review-sha256 "$review_digest"
+}
+verify < "$w/readback.json" > "$w/report" || { cat "$w/report";exit 1; }
+sh "$policy/format.sh" validate "$w/report"
+awk -F '\t' '
+ $1=="identity" && $2=="execution-authority" && $3=="none" {authority++}
+ $1=="result" && $2=="repo-settle-complete" && $3=="pass" && $4=="Mavergreen/widget" {r++}
+ END{exit !(authority==1 && r==1)}
+' "$w/report"
+for change in missing-branch retained-pull wrong-pull stale-workflow-policy wrong-context missing-protection package-unread package-read wrong-package-source write-authority;
+do
+ case "$change" in
+  missing-branch) sed 's/"bootstrap":"bootstrap"/"bootstrap":"missing"/' "$w/readback.json" > "$w/candidate";;
+  retained-pull) sed 's/"bootstrap_open_pulls":\[\]/"bootstrap_open_pulls":[17]/' "$w/readback.json" > "$w/candidate";;
+  wrong-pull) sed 's/"number":17/"number":18/' "$w/readback.json" > "$w/candidate";;
+  stale-workflow-policy) sed 's/"default_workflow_permissions":"read"/"default_workflow_permissions":"write"/' "$w/readback.json" > "$w/candidate";;
+  wrong-context) sed 's/required (ci)/required (other)/g' "$w/readback.json" > "$w/candidate";;
+  missing-protection) sed 's/"strict":false, //' "$w/readback.json" | sed 's/"strict":false,//' > "$w/candidate";;
+  package-unread) sed 's/"complete":true/"complete":false/;s/"observation_status":"observed"/"observation_status":"denied"/' "$w/readback.json" > "$w/candidate";;
+  package-read) sed 's/"current_role":"write"/"current_role":"read"/' "$w/readback.json" > "$w/candidate";;
+  write-authority) sed 's/"execution_authority":"none"/"execution_authority":"apply"/' "$w/readback.json" > "$w/candidate";;
+  wrong-package-source) sed "s/$source/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/" "$w/readback.json" > "$w/candidate";;
+ esac
+ rc=0;verify < "$w/candidate" > "$w/report" || rc=$?
+ [ "$rc" = 2 ] || { echo "FAIL: $change unexpectedly settled";exit 1; }
+ sh "$policy/format.sh" validate "$w/report"
+ awk -F '\t' '$1=="result" && $2=="repo-settle-complete" && $3=="blocked" {n++} END{exit n!=1}' "$w/report"
+done
+[ ! -e "$SETTLEMENT_PROVIDER_MARKER" ]
+printf '%s\n' 'PASS: policy-settlement-readback'
