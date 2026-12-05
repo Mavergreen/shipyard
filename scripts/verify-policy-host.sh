@@ -2,9 +2,10 @@
 # platform: host-agnostic
 # spec: tests/policy-parity-test.sh and tests/policy-host-profile-test.sh -- complete discovered policy-host proof supplements the full repo gate.
 set -eu
-out=;profile=foundation
+out=;profile=foundation;list=no
 while [ $# -gt 0 ];do
- [ $# -ge 2 ] || { echo 'usage: verify-policy-host.sh [--profile foundation|enforcement] [--out NEW_FILE]' >&2;exit 2; }
+ if [ "$1" = --list ];then list=yes;shift;continue;fi
+ [ $# -ge 2 ] || { echo 'usage: verify-policy-host.sh [--profile foundation|enforcement] [--list | --out NEW_FILE]' >&2;exit 2; }
  case "$1" in
   --out)out=$2;case "$out" in /*);;*)out="$PWD/$out";;esac;;
   --profile)profile=$2;;
@@ -12,6 +13,7 @@ while [ $# -gt 0 ];do
  esac
  shift 2
 done
+[ "$list" = no ] || [ -z "$out" ] || exit 2
 suites='policy-registry policy-inventory-review policy-snapshot policy-check policy-decisions policy-report package-inputs policy-installed policy-parity deviations'
 case "$profile" in
  foundation)profile_id=policy-host-verification/v1;;
@@ -25,20 +27,23 @@ root="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/policy-host.XXXXXX")"
 finished=no
 trap 'rc=$?; rm -rf "$w"; if [ "$finished" != yes ]; then exit 2; fi; exit "$rc"' EXIT
+catalog() {
+ if [ "$suites" != discover ];then printf '%s\n' $suites;return;fi
+ git -C "$root" ls-files -- 'tests/policy-*-test.sh' 'tests/test-plan*-test.sh' 'tests/test-evidence*-test.sh' tests/release-plan-test.sh tests/release-version-test.sh tests/release-inventory-test.sh tests/lifecycle-preflight-test.sh tests/shipyard-scaffold-test.sh tests/prepare-product-sources-test.sh tests/source-provenance-test.sh tests/required-gate-native-test.sh tests/package-inputs-test.sh tests/deviations-test.sh tests/check-host-tools-test.sh tests/check-comments-test.sh > "$w/catalog" || exit 2
+ awk '
+  {if($0!~/^tests\/[a-z][a-z0-9-]*-test[.]sh$/)exit 2;sub(/^tests\//, "");sub(/-test[.]sh$/, "");print}
+ ' "$w/catalog" > "$w/suites" || exit 2
+ [ -s "$w/suites" ] || { echo 'policy-host: no enforcement suites discovered' >&2;exit 2; }
+ LC_ALL=C sort -u "$w/suites"
+}
+if [ "$list" = yes ];then catalog;finished=yes;exit 0;fi
 git -C "$root" status --porcelain --untracked-files=normal > "$w/status" || exit 2
 [ ! -s "$w/status" ] || { echo 'policy-host: commit source changes before host verification' >&2; exit 2; }
 commit="$(git -C "$root" rev-parse HEAD)"
 git clone --quiet --no-checkout --no-hardlinks "$root" "$w/source" || exit 2
 git -C "$w/source" checkout --quiet --detach "$commit" || exit 2
 root=$w/source
-if [ "$suites" = discover ];then
- git -C "$root" ls-files -- 'tests/policy-*-test.sh' 'tests/test-plan*-test.sh' 'tests/test-evidence*-test.sh' tests/release-plan-test.sh tests/release-version-test.sh tests/release-inventory-test.sh tests/lifecycle-preflight-test.sh tests/shipyard-scaffold-test.sh tests/prepare-product-sources-test.sh tests/source-provenance-test.sh tests/required-gate-native-test.sh tests/package-inputs-test.sh tests/deviations-test.sh tests/check-host-tools-test.sh tests/check-comments-test.sh > "$w/catalog" || exit 2
- awk '
-  {if($0!~/^tests\/[a-z][a-z0-9-]*-test[.]sh$/)exit 2;sub(/^tests\//, "");sub(/-test[.]sh$/, "");print}
- ' "$w/catalog" > "$w/suites" || exit 2
- [ -s "$w/suites" ] || { echo 'policy-host: no enforcement suites discovered' >&2;exit 2; }
- suites=$(LC_ALL=C sort -u "$w/suites")
-fi
+suites=$(catalog) || exit 2
 format=$root/scripts/policy/format.sh
 field() { printf '%s' "$1" | sh "$format" encode; }
 identity() { printf 'identity\t%s\t' "$1" >> "$w/report"; field "$2" >> "$w/report"; printf '\n' >> "$w/report"; }

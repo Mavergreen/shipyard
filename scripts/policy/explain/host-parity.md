@@ -4,6 +4,12 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
 
+`scripts/policy/host-parity-report.sh` compares the Linux, Mavericks and
+modern Mac policy-host reports from the same checkout. It checks each
+platform identity, code and registry digest, and every required suite in the
+shared profile catalog. Product runtime and adaptive artifact evidence still
+need their own measurements.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
