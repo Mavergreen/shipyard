@@ -23,6 +23,7 @@ BEGIN {
   required["runtime-process-arch"]="arch"
   required["runtime-hardware-arch"]="arch"
   rules["target-suites"]=1
+  rules["target-no-skip"]=1
   rules["bats-required"]=1
   rules["crash-not-pass"]=1
  } else bad=1
@@ -61,7 +62,7 @@ END {
  } else if (status==1) {
   if (!counts["fail"] || counts["blocked"] ||
       (tier=="artifact" && verdict["artifact-coherent"]!="fail" && verdict["compat-symbols"]!="fail"))bad=1
-  if (tier=="runtime" && (verdict["target-suites"]!="fail" || !verdict["bats-required"] || !verdict["crash-not-pass"]))bad=1
+  if (tier=="runtime" && (verdict["target-suites"]!="fail" || verdict["target-no-skip"]!~/^(pass|fail)$/ || !verdict["bats-required"] || !verdict["crash-not-pass"]))bad=1
  } else if (status==2) {
   if (counts["blocked"]!=1 || counts["fail"])bad=1
  }

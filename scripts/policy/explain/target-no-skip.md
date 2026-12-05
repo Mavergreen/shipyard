@@ -1,8 +1,17 @@
 # target-no-skip
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for explicit release guest suites and verified native runtime plans.
 
-Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
+A release acceptance job can run its required shell tests with
+`sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh" --required-guest tests/smoke.sh`.
+The command validates all listed paths, executes the suites and fails when
+any exits 77. Ordinary discovery still treats exit 77 as a skip.
+
+`shipyard-check --runtime` also reports a required native test that exits 77
+from the shared runner's source- and artifact-bound results. Failed, missing
+or unverifiable runtime evidence cannot satisfy the runtime gate. The
+workflow coverage contract separately determines which release jobs are
+required to produce guest evidence.
 
 ## Source context
 

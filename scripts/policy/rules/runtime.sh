@@ -129,6 +129,19 @@ if [ "$status" = 0 ];then
 else
  result fail 'verified shared runner evidence records a failed required observation' 'repair the failing runtime tests and produce new evidence'
 fi
+# spec: tests/policy-runtime-tier-test.sh -- read exit 77 only from selected native results after validating the evidence and logs.
+LC_ALL=C awk -F '\t' '
+ FILENAME==ARGV[1] {
+  if($1=="observation" && $3=="selected" && $5~/(^|,)native-target(,|$)/)required[$2]=1
+  next
+ }
+ $1=="observation" && ($2 in required) {tested++;if($4==77)skipped++}
+ END {
+  if(tested<1)exit 2
+  if(skipped)printf "result\ttarget-no-skip\tfail\tdist\t%d required native suite(s) exited 77\trerun each required guest suite to completion\n",skipped
+  else printf "result\ttarget-no-skip\tpass\tdist\t%d required native suite(s) completed without exit 77\t-\n",tested
+ }
+' "$plan" "$frozen/results.tsv" >> "$RESULTS" || exit 2
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="result" && $2~/^(bats-required|crash-not-pass)$/ {$4="dist";print}' "$WORK/runtime-verification" >> "$RESULTS"
 printf 'identity\truntime-evidence-trust\tcaller-trusted-shared-runner\n' >> "$RESULTS"
 awk -F '\t' '$1=="identity" && $2~/^(host|plan-sha256|evidence-stream-sha256|runtime-os-version|runtime-kernel|runtime-process-arch|runtime-hardware-arch)$/ {if($2!~/^runtime-/)$2="runtime-" $2;OFS="\t";print $1,$2,$3}' "$WORK/runtime-verification" >> "$RESULTS"
