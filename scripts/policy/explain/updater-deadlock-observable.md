@@ -1,8 +1,26 @@
 # updater-deadlock-observable
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for portable review of retained Sparkle installer
+receipt and process observations.
 
-Existing or intended home: `scripts/build_updater.sh`. Tier: operation.
+Implementation: `scripts/policy/updater-stall-review.sh`. Tier: operation.
+
+Pass `PRODUCT EXPECTED_VERSION RECEIPT_PLIST SAMPLES`. The receipt is the
+retained `pkgutil --pkg-info-plist` result for the registered package on
+the boot volume. The sample stream starts with
+`schema<TAB>shipyard-updater-stall-samples/v1`, has exactly two chronological
+`sample` rows, and ends with `end<TAB>2`. Each row carries the observed
+epoch seconds, installer PID and process-instance SHA-256, Autoupdate PID
+and process-instance SHA-256, registered updater app path, observed installer
+state, and matching receipt SHA-256.
+
+The caller supplies trusted measurements. The two installer states are
+`verbose-installer-progressing` and
+`verbose-installer-socket-write-blocked`. A positive observation requires a
+current receipt and two socket-write blocks for the same process instances.
+The review identifies the involved processes and emits no execution
+authority. A future Engine must supply separate installer-output drainage
+evidence during its rollout.
 
 ## Source context
 
