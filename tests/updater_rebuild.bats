@@ -5,9 +5,9 @@ SHARED="${BATS_TEST_DIRNAME}/.."
 
 setup() {
   objc_cmake_args "$SHARED"
-  d="$BATS_TEST_TMPDIR/p"
-  mkdir -p "$d"
-  cat > "$d/CMakeLists.txt" <<EOF
+  d="$BATS_TEST_TMPDIR"
+  mkdir -p "$d/src"
+  cat > "$d/src/CMakeLists.txt" <<EOF
 cmake_minimum_required(VERSION 3.16)
 project(t LANGUAGES OBJC)
 include("${SHARED}/MavericksSparkle.cmake")
@@ -19,7 +19,7 @@ EOF
 }
 
 build_at() {
-  objc_cmake -S "$d" -B "$d/b" -DV="$1" >/dev/null && "$CMAKE" --build "$d/b"
+  objc_cmake -S "$d/src" -B "$d/b" -DV="$1" >/dev/null && "$CMAKE" --build "$d/b"
 }
 
 key() { grep -A1 "<key>$1</key>" "$d/b/openssh-updater.app/Contents/Info.plist" | sed -n 's|.*<string>\(.*\)</string>.*|\1|p'; }
