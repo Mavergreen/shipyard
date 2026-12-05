@@ -3398,8 +3398,9 @@ through `scripts/setup-family-repo.sh`, so every repo starts with the same setti
 
 **Every family repo carries GitHub topics that say it is ours, what kind of thing it is, and what it
 is**, so someone searching GitHub for a Mavericks build of a tool finds it. GitHub itself holds each
-repo's topics; shipyard holds only the rule, in `scripts/repo-topics.sh`, which prints the lists below
-and checks a repo's set.
+repo's topics; Shipyard holds the rule in `scripts/repo-topics.sh`. Run
+`sh scripts/repo-topics.sh family` for the five required family topics. The same helper's `kinds`
+command lists the accepted kinds, and `check` validates a repo's set.
 
 - **Required, all five family topics:** `mavergreen`, `mavericks`, `macos`, `osx`, `retrocomputing`
   (the spellings people search; `mavericks` is the one 10.9 spelling in use).
