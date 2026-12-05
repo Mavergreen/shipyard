@@ -1,6 +1,11 @@
 # renovate-manager-current
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for declared custom managers in the native checkout. The
+rule checks the current `managerFilePatterns` option, accepts regex and glob
+forms, and inspects declared Git tag extraction and Git ref/digest pairs. A
+literal `UPSTREAM_COMMIT` selector requires a Git ref/digest manager. Actual
+upstream tag availability, extractor execution, and a subsequent Renovate bump
+are separate observations.
 
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
