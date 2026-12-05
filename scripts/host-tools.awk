@@ -6,8 +6,9 @@
 function report(tool) { printf "%d\t%s\t%s\n", FNR, tool, $0 }
 function push(v) { st[++depth] = v }
 # spec: tests/policy-launcher-only-test.sh -- case labels are patterns; commands in their bodies and selector substitutions still count.
+function scans_cases() {return check=="launcher-only" || check=="history-version-use"}
 function case_at(phase) {
-  return check=="launcher-only" && cases>0 && case_depth[cases]==depth && case_phase[cases]==phase
+  return scans_cases() && cases>0 && case_depth[cases]==depth && case_phase[cases]==phase
 }
 function case_word(quoted) {
   if (case_at("selector")) {case_phase[cases]="in";return 1}
@@ -19,7 +20,7 @@ function case_word(quoted) {
     if (w=="esac" && !quoted) {cases--;cmdpos=0}
     return 1
   }
-  if (check=="launcher-only" && cmdpos && w=="case" && !quoted) {
+  if (scans_cases() && cmdpos && w=="case" && !quoted) {
     case_depth[++cases]=depth;case_phase[cases]="selector"
     return 1
   }
@@ -35,6 +36,24 @@ function start_substitution(v) {
 function wrapper_path(word) {
   return word=="build/version.sh" || word=="./build/version.sh" ||
          word=="$GITHUB_WORKSPACE/build/version.sh" || word=="${GITHUB_WORKSPACE}/build/version.sh"
+}
+function history_script(word) {
+ if(wrapper_path(word))return 1
+ return word~/^(\$SHIPYARD_SCRIPTS\/|\$[{]SHIPYARD_SCRIPTS[}]\/|[.]?\/[.]shipyard\/scripts\/|[.]shipyard\/scripts\/|[.]\/scripts\/|scripts\/)(release-version|self-upstream-version|check-release-version|resolve-version|upstream-notes|release-notes|version)[.]sh$/
+}
+function finish_history( target) {
+ if(history_call) {
+  target=history_root
+  if(history_need_root || target=="" || history_env_override ||
+     (history_moved && target!~/^[$](GITHUB_WORKSPACE|[{]GITHUB_WORKSPACE[}])($|\/)/))target="@unknown"
+  print history_line "\t" target
+ }
+ history_call=history_need_root=history_env_override=0
+ history_root=""
+}
+function start_history() {
+ history_call=1;history_line=FNR;history_root=".";cmdpos=0
+ if(wrapper_path(w) && w~/^[$]/)history_root="$GITHUB_WORKSPACE"
 }
 function finish_cmake() {
   if (cmake_output!="") print cmake_output
@@ -53,18 +72,31 @@ function word_done(   base,quoted) {
     else if (substr(w,1,2)=="-B") cmake_output=substr(w,3)
     return
   }
+  if(history_call) {
+    if(history_need_root){history_root=w;history_need_root=0}
+    else if(w=="--root")history_need_root=1
+    else if(w~/^--root=/)history_root="@unknown"
+    return
+  }
   if (!cmdpos) return
   if (skiparg) { skiparg = 0; return }
-  if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) return
-  if (check == "version-wrapper-use") {
+  if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
+    if(check=="history-version-use" && w~/^(MAVERICKS_ROOT|SHIPYARD_VERSION_SOURCE_ROOT)=/)history_env_override=1
+    return
+  }
+  if (check == "version-wrapper-use" || check=="history-version-use") {
     if (wrapper_shell) {
       if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/))return
-      if (wrapper_path(w))report("build/version.sh")
+      if (check=="history-version-use"){if(history_script(w))start_history()}
+      else if (wrapper_path(w))report("build/version.sh")
       wrapper_shell=0;cmdpos=0;return
     }
     base=w;sub(/.*\//,"",base)
     if (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^(source|[.])$/) {wrapper_shell=1;return}
-    if (wrapper_path(w))report("build/version.sh")
+    if (check=="history-version-use") {
+      if(base~/^(cd|pushd|popd)$/)history_moved=1
+      if(history_script(w)){start_history();return}
+    } else if (wrapper_path(w))report("build/version.sh")
   }
   if (check=="launcher-only" && w~/(^|\/)xcrun$/) { flags=1;cmdword=w;return }
   if (flags && cmdword=="xcrun" && w~/^(--find|-f)$/) { cmdpos=0;flags=0;return }
@@ -80,11 +112,13 @@ function word_done(   base,quoted) {
     if (!fndef && base~/^(cmake|ctest|cpack)$/) report(base)
   } else if (check == "packager-shared") {
     if (!fndef && base~/^(pkgbuild|productbuild)$/) report(base)
+  } else if (check == "history-version-use") {
+    return
   } else if (check == "shared-helpers") {
     if (base in removed_alias) report(base)
   } else if (!fndef && (base in ban) && !guard) report(base)
 }
-function atcmd() { word_done(); finish_cmake(); cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0 }
+function atcmd() { word_done(); finish_cmake(); finish_history(); cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0 }
 BEGIN {
   n = split("otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil PlistBuddy", b, " ")
   for (i = 1; i <= n; i++) ban[b[i]] = 1
@@ -111,7 +145,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       i += 2; continue
     }
     if (c == "`") {
-      if (depth > 0 && substr(st[depth], 1, 1) == "`") { word_done(); q = substr(st[depth], 2, 1); if (q == "N") q = ""; depth--; i++; continue }
+      if (depth > 0 && substr(st[depth], 1, 1) == "`") { word_done(); finish_history(); q = substr(st[depth], 2, 1); if (q == "N") q = ""; depth--; i++; continue }
       start_substitution("`" (q == "D" ? "D" : "N")); q = ""; atcmd(); i++; continue
     }
     if (q == "D") {
@@ -120,8 +154,8 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       else if (inword) w = w c
       i++; continue
     }
-    if (c == "'") { q = "S"; if ((cmdpos || cmake_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
-    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
+    if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
     if (c == " " || c == "\t") { word_done(); i++; continue }
     if (c == "#" && !inword) break
     if (c == "$" && substr(s, i + 1, 1) == "(") {
@@ -143,7 +177,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       push("(N"); atcmd(); i++; continue
     }
     if (c == ")") {
-      word_done();finish_cmake()
+      word_done();finish_cmake();finish_history()
       if (case_at("pattern")) {case_phase[cases]="body";atcmd();i++;continue}
       if (depth > 0 && substr(st[depth], 1, 1) == "(") { q = substr(st[depth], 2, 1); if (q == "N") q = ""; depth--; cmdpos = 0 }
       else atcmd()
@@ -169,4 +203,4 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
   if (pend != "") hd = pend
 }
 
-END {finish_cmake()}
+END {finish_cmake();finish_history()}

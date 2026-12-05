@@ -4,7 +4,7 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-case "${1:-}" in workflow-duplicate-keys|release-concurrency|no-tag-trigger|checkout-credentials-scoped|version-wrapper-tracked);;*)exit 2;;esac
+case "${1:-}" in workflow-duplicate-keys|release-concurrency|no-tag-trigger|checkout-credentials-scoped|version-wrapper-tracked|history-complete);;*)exit 2;;esac
 id=$1;shift
 root=;snapshot=;kind=
 while [ $# -gt 0 ];do
@@ -38,6 +38,25 @@ inspect_workflow_wrapper() {
  done < "$w/wrapper-runs"
  [ "$opaque" = 0 ] || return 2
  return 1
+}
+inspect_history() {
+ awk -v history=1 -f "$SELF/workflow/wrapper-invocations.awk" "$w/model" > "$w/version-runs" || return 2
+ : > "$w/version-observations"
+ while IFS="$tab" read -r step cwd command;do
+  printf '%s' "$command" | sh "$SELF/format.sh" decode > "$w/version-shell" || return 2
+  awk -v check=history-version-use -f "$SELF/../host-tools.awk" "$w/version-shell" > "$w/version-calls" || return 2
+  HISTORY_STEP=$step HISTORY_CWD=$cwd awk '{print ENVIRON["HISTORY_STEP"] "\t" ENVIRON["HISTORY_CWD"] "\t" $0}' "$w/version-calls" >> "$w/version-observations" || return 2
+ done < "$w/version-runs"
+ awk -f "$SELF/workflow/history-checkouts.awk" "$w/model" "$w/version-observations" > "$w/history-results" || return 2
+ while IFS="$tab" read -r verdict line why;do
+  case "$verdict" in
+   pass)remedy=-;;
+   fail)remedy='check out the version source first with fetch-depth 0';;
+   blocked)remedy='declare the source path and its successful full-history checkout';;
+   *)return 2;;
+  esac
+  result "$verdict" "$path:$line" "$why" "$remedy"
+ done < "$w/history-results"
 }
 awk -F '\t' -v id="$id" '
  $1=="subject" {
@@ -89,6 +108,10 @@ while IFS="$tab" read -r path type;do
     1): ;;
     *)result blocked "$path" 'cannot establish the shell or working directory for a wrapper call' 'use a source-bound root shell invocation or commit the canonical wrapper' ;;
    esac
+  elif [ "$id" = history-complete ];then
+   if ! inspect_history;then
+    result blocked "$path" 'native version-history inspection did not complete' 'restore a complete source-bound workflow reader'
+   fi
   elif [ "$id" = no-tag-trigger ];then
    tag_rc=0
    awk -f "$SELF/workflow/no-tag-trigger.awk" "$w/model" > "$w/tag-result" 2> "$w/error" || tag_rc=$?
@@ -121,6 +144,8 @@ while IFS="$tab" read -r path type;do
 done < "$w/subjects"
 if [ "$id" = version-wrapper-tracked ];then
  [ -s "$w/results" ] || result not-applicable build/version.sh 'no tracked wrapper or direct root-workflow invocation' '-'
+elif [ "$id" = history-complete ];then
+ [ -s "$w/results" ] || result not-applicable . 'no recognized version-history calls in workflow shell steps' '-'
 else
  [ "$n" != 0 ] || result not-applicable . 'no applicable workflow source subjects for this contract' '-'
 fi
