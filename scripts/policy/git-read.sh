@@ -28,7 +28,7 @@ version_log_args() {
  shift
  [ $# = 0 ] || [ "$1" = -- ]
 }
-ancestry=0;linear_range=;github_repository=0
+ancestry=0;linear_range=;github_repository=0;original_history=0
 case "$command" in
  github-repository)
   [ $# = 0 ] || exit 2
@@ -67,6 +67,19 @@ case "$command" in
  version-log)
   version_log_args "$@" || exit 2
   command=log;set -- --no-show-signature --no-notes --no-ext-diff --no-textconv --no-patch "$@";;
+ # spec: tests/policy-first-push-review-test.sh -- expose original commit lineage and subjects as review data.
+ original-review-log)
+  [ $# = 1 ] || exit 2
+  case "${#1}" in 40|64);;*)exit 2;;esac
+  case "$1" in *[!0-9a-f]*)exit 2;;esac
+  original_history=1;command=log
+  GIT_NO_REPLACE_OBJECTS=1;GIT_GRAFT_FILE=/dev/null
+  export GIT_NO_REPLACE_OBJECTS GIT_GRAFT_FILE
+  set -- --reverse --no-color --no-show-signature --no-notes --no-ext-diff --no-textconv --no-patch '--format=%H%x09%P%x09%s' "$1" --;;
+ proposed-branch-ref)
+  [ $# = 1 ] || exit 2
+  case "$1" in refs/heads/?*);;*)exit 2;;esac
+  command=check-ref-format;;
  version-patch)
   [ "$#" = 3 ] || exit 2
   for revision in "$1" "$2";do
@@ -118,6 +131,7 @@ while IFS= read -r key;do
 done < "$w/keys"
 # spec: tests/policy-git-boundary-test.sh -- check-ignore accepts literal filesystem names, not Git pathspec magic.
 case "$command" in check-ignore|log);;*)set -- --literal-pathspecs "$@";;esac
+[ "$original_history" = 0 ] || set -- --shallow-file /dev/null "$@"
 # spec: tests/policy-git-ancestry-test.sh -- a shallow boundary cannot turn unavailable original history into a negative ancestry answer.
 if [ "$ancestry" = 1 ];then
  set -- --shallow-file /dev/null "$@"
