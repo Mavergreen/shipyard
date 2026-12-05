@@ -412,7 +412,7 @@ workflow-duplicate-keys	checkout	declared	rules/workflow.sh	typed	none	workflow-
 workflow-mentions-comment-boundary	checkout	declared	-	typed	scoped	workflow-mentions-comment-boundary.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 workflow-no-inflight-change	remote	main-workflow-mutation	lifecycle-plan.sh	typed	none	workflow-no-inflight-change.md	implemented	observe-workflow-update	lifecycle-preflight	bound-linear-main-update-and-complete-run-collection	tests/lifecycle-preflight-test.sh
 working-files-private	checkout	declared	rules/checkout.sh	typed	none	working-files-private.md	implemented	check	checkout	source-snapshot;verified-ownership-if-vendored	tests/policy-check-test.sh
-wrapper-closure	checkout	declared	-	typed	scoped	wrapper-closure.md	planned	check	checkout	legacy-home=scripts/templates/msc.sh	pending
+wrapper-closure	checkout	authored-build-wrapper-fixture-copies	rules/wrapper-closure.sh	shell-command	none	wrapper-closure.md	implemented	check	checkout	frozen-test-copy-source-operands-and-complete-build-wrapper-set	tests/policy-wrapper-closure-test.sh
 x86-signature-optional	artifact	declared	rules/artifact.sh	typed	none	x86-signature-optional.md	implemented	check	artifact	source-planned-dist,macho-signature-command	tests/policy-x86-signature-optional-test.sh
 source-inputs-verified	operation	declared	rules/sources.sh	typed	none	source-inputs-verified.md	implemented	prepare	operation	complete-source-snapshot;prepared-sources/v1	tests/policy-prepared-sources-test.sh
 source-provenance-complete	operation	declared	rules/sources.sh	typed	none	source-provenance-complete.md	implemented	prepare	operation	complete-source-snapshot;prepared-sources/v1	tests/policy-prepared-sources-test.sh
