@@ -1,8 +1,21 @@
 # toolchain-pinned
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for source-bound shared toolchain inputs in an authored
+release workflow.
 
-Existing or intended home: `.github/workflows/repackage-on-ingredient-bump.yml`. Tier: workflow.
+The reusable family conventions workflow's `linux-preflight` input runs the
+same `sh scripts/check-linux-preflight.sh` that can inspect a checkout locally.
+The rule checks compiler fetch directory operands, supported shell installer
+substitutions, and shared install action inputs that read a prior same-job
+pin output. For each verified use it requires a regular tracked release pin
+and one Renovate `github-releases` manager targeting the registry's repository.
+Recaulk must come from the shared preset with no duplicate local manager.
+
+Runtime toolchain selection, release checksum verification and the effective
+Renovate service configuration require their own evidence. The source check
+covers the shared fetch and install operations it can identify in the authored
+workflow. Product-specific shell indirection and uninspected reusable jobs
+are outside that source scope.
 
 ## Source context
 
@@ -49,4 +62,5 @@ Binding: Finding: updater-clang22/toolchain-pinned: same updater function across
 >   the version is the only pin. `CL="$(sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22)"`
 >   prints the toolchain root for this host, fetched, verified and cached:
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-toolchain-pins-test.sh` and `tests/policy-linux-preflight-test.sh`
+for source fixtures and shared local and CI entry-point coverage.
