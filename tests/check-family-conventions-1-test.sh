@@ -343,6 +343,48 @@ YML
 printf 'build/updater/\n' >> "$work/bok/.gitignore"
 (cd "$work/bok" && git add -A >/dev/null 2>&1; sh "$S" >/dev/null) || { echo "FAIL: an ignored build output dir should pass"; exit 1; }
 
+
+# spec: tests/policy-build-output-ignore-test.sh -- only tracked Git ignore rules can
+#       protect a literal local build destination in a fresh checkout.
+mkrepo "$work/bo-local"
+repo="$work/bo-local"
+cat >> "$repo/.github/workflows/release.yml" <<'YML'
+      - run: shipyard-cmake -S . -B "build/work area"
+YML
+git -C "$repo" add .github/workflows/release.yml
+for ignore_source in info-exclude config-excludes untracked-nested; do
+  case "$ignore_source" in
+    info-exclude) printf '/build/work area/\n' > "$repo/.git/info/exclude" ;;
+    config-excludes)
+      printf '/build/work area/\n' > "$work/local-excludes"
+      git -C "$repo" config core.excludesFile "$work/local-excludes"
+      ;;
+    untracked-nested) printf '/work area/\n' > "$repo/build/.gitignore" ;;
+  esac
+  if message=$(cd "$repo" && sh "$S" 2>&1); then
+    echo "FAIL: $ignore_source satisfied a build output ignore needed by every checkout"; exit 1
+  fi
+  printf '%s\n' "$message" | grep -q 'build/work area is a build output directory'
+  case "$ignore_source" in
+    info-exclude) : > "$repo/.git/info/exclude" ;;
+    config-excludes) git -C "$repo" config --unset core.excludesFile ;;
+    untracked-nested) git -C "$repo" add build/.gitignore ;;
+  esac
+done
+if ! message=$(cd "$repo" && sh "$S" 2>&1); then
+  echo "FAIL: a tracked nested ignore should satisfy the build-output gate: $message"; exit 1
+fi
+printf '!/work area/\n' >> "$repo/build/.gitignore"
+if message=$(cd "$repo" && sh "$S" 2>&1); then
+  echo 'FAIL: a negated tracked build-output ignore passed'; exit 1
+fi
+printf '%s\n' "$message" | grep -q 'build/work area is a build output directory'
+rm "$repo/build/.gitignore"
+if message=$(cd "$repo" && sh "$S" 2>&1); then
+  echo 'FAIL: a missing tracked ignore file satisfied the build-output gate'; exit 1
+fi
+printf '%s\n' "$message" | grep -q 'could not inspect literal CMake build directories or tracked Git ignore rules'
+
 # spec: scripts/check-family-conventions.sh -- a build that already leaves the tree needs no ignore at all -- that is the point of
 #       leaving it.
 mkrepo "$work/boo"

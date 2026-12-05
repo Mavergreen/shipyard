@@ -4,8 +4,10 @@ State: implemented in the checkout gate for literal checkout-relative CMake
 destinations. The runner reads executable Bash-compatible workflow steps,
 tracked shell source, and configure presets. It resolves known working
 directories and tests the result with Git using tracked ignore files, including
-nested ignore files and negations. Dynamic paths and paths outside the checkout
-are outside this source check.
+nested ignore files and negations. The ordinary family gate uses the same
+tracked-only Git ignore view for its literal checkout-relative destinations.
+Clone-local excludes and untracked ignore files cannot supply that evidence.
+Dynamic paths and paths outside the checkout are outside this source check.
 
 ## Source context
 

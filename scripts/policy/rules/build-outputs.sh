@@ -20,6 +20,7 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/policy-build-outputs.XXXXXX");trap 'rm -rf "$w"' 
 policy=$SELF; output_work=$w; outside_checkout=0
 if [ "$id" = build-outside-source ];then outside_checkout=1;fi
 . "$policy/build-output-reader.sh"
+. "$policy/build-output-ignore.sh"
 tab=$(printf '\t')
 : > "$w/results"
 : > "$w/paths"
@@ -27,13 +28,8 @@ field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
 result() {
  printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$id" "$1" "$(field "$2")" "$(field "$3")" "$(field "$4")" >> "$w/results"
 }
-ignore_git() {
- env -i PATH="$PATH" HOME="$w" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TEMPLATE_DIR="$w/template" \
-  git -c core.excludesFile=/dev/null -c core.ignorecase=false -C "$w/git" "$@"
-}
 prepare_ignore() {
- mkdir "$w/git" "$w/template" || return 2
- ignore_git init -q || return 2
+ policy_build_ignore_view "$w" || return 2
  awk -F '\t' '$1=="subject" && $7=="tracked" && $2~/(^|\/)[.]gitignore$/ {print $2}' "$snapshot" > "$w/ignore-files" || return 2
  while IFS= read -r encoded;do
   path=$(printf '%s' "$encoded" | sh "$SELF/format.sh" decode) || return 2
@@ -85,7 +81,7 @@ else
    if prepare_ignore;then
     while IFS= read -r directory;do
      rc=0
-     if [ "$directory" = . ];then rc=1;else ignore_git check-ignore -q --no-index -- "$directory/" || rc=$?;fi
+     policy_build_output_ignored "$w" "$directory" || rc=$?
      case "$rc" in
       0)result pass "$directory" 'tracked Git ignore rules cover this build directory' -;;
       1)result fail "$directory" 'the checkout-relative build directory is exposed to staging' 'ignore the build directory in tracked Git rules';;
