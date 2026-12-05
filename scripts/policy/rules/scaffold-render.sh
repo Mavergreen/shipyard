@@ -242,6 +242,20 @@ exec sh "$SHIPYARD/release-plan.sh" --root "$ROOT" --context "$2" --out "$4"
 PLANNER
 chmod 755 "$w/tree/build/release-plan.sh"
 
+# spec: tests/policy-action-version-current-test.sh -- check native parsed workflow steps before publishing the staged scaffold.
+for path in $owned_files;do
+ case "$path" in .github/workflows/*.yml|.github/workflows/*.yaml);;*)continue;;esac
+ catalog=$SELF/policy/action-majors.tsv
+ [ -f "$catalog" ] && [ ! -L "$catalog" ] || exit 2
+ if ! sh "$SELF/policy/workflow/model.sh" read "$w/tree/$path" --out "$w/action-model" ||
+    ! sh "$SELF/policy/structured/bind-source.sh" "$w/action-model" "$w/tree/$path" yaml ||
+    ! LC_ALL=C awk -v workflow="$path" -f "$SELF/policy/workflow/action-version-current.awk" \
+      "$catalog" "$w/action-model";then
+  exit 2
+ fi
+ rm -f "$w/action-model"
+done
+
 mode() { ls -ld "$1" | cut -c1-10; }
 missing_owned() { echo "scaffold: missing owned file: $1" >&2;exit 1; }
 if [ -n "$check" ];then

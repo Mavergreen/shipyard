@@ -1,5 +1,5 @@
 # id	tier	applicability	runner	subject-kind	exception-mode	explanation	state	operation	trigger	prerequisites	fixture-suite
-action-version-current	workflow	declared	-	typed	scoped	action-version-current.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+action-version-current	operation	new-repository-generated-workflows	rules/scaffold-render.sh	typed	none	action-version-current.md	implemented	verify-official-action-majors	shipyard-scaffold	native-workflow-steps-and-reviewed-per-action-major-catalog	tests/policy-action-version-current-test.sh
 action-version-known	operation	action-install-version	rules/resolve-action-version.sh	typed	none	action-version-known.md	implemented	resolve-action-version	action-install	consumer-ref;remote-tags-for-moving-ref	tests/resolve-action-version-test.sh
 app-package-grants	remote	declared	-	typed	scoped	app-package-grants.md	planned	check	remote	legacy-home=fleet:configure	pending
 arch-declared	artifact	packaged-arm64-slice-declarations	rules/artifact.sh	typed	scoped	arch-declared.md	implemented	check	artifact	native-package-slices-scoped-install-paths-and-registered-updater-exemption	tests/policy-artifact-arch-declared-test.sh

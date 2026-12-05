@@ -1,10 +1,16 @@
 # action-version-current
 
-State: planned; no executable enforcement is claimed.
+State: implemented for generated workflows in new repository scaffolds.
 
-Contract: New repository workflows use the current family actions major (v7 in this frozen source); do not silently turn the historical runner/example list into perpetual repository membership.
-
-Intended home: `scripts/policy/workflow/model.sh`.
+Shipyard parses each generated workflow before exposing the scaffold and checks
+official GitHub Actions step references against its reviewed per-action major
+catalog. The same native reader runs during a scaffold check. The catalog
+records checkout v7, cache v6, upload-artifact v7 and download-artifact v8.
+Catalog changes can be reviewed with a template update.
+[Checkout](https://github.com/actions/checkout/releases/tag/v7)
+[Cache](https://github.com/actions/cache/releases/tag/v6)
+[Upload artifact](https://github.com/actions/upload-artifact/releases/tag/v7)
+[Download artifact](https://github.com/actions/download-artifact/releases/tag/v8)
 
 ## Source context
 
