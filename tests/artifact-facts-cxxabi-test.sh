@@ -108,13 +108,28 @@ ln -s ../../libcxx22/lib/libc++abi.1.dylib "$prefix/linked/bin/libc++abi.1.dylib
 for folder in "$prefix/private/bin" "$prefix/libcxx22/lib" "$prefix/linked/bin" "$prefix/external/bin";do
   cp -p src/bin/okloads "$folder/tool"
 done
+# spec: scripts/artifact-facts.sh -- a real executable's first packaged run path selects its runtime.
+mkdir -p "$prefix/private/rpath" "$prefix/linked/rpath" "$prefix/private/invalid"
+cp -p stubs/rpath1.dylib "$prefix/private/rpath/libc++abi.1.dylib"
+ln -s ../../libcxx22/lib/libc++abi.1.dylib "$prefix/linked/rpath/libc++abi.1.dylib"
+printf 'not a dylib\n' > "$prefix/private/invalid/libc++abi.1.dylib"
+printf 'void rpath1(void); int main(void) { rpath1(); return 0; }\n' > ordered.c
+printf 'void rpath1(void); void depends(void) { rpath1(); }\n' > depending.c
+build ordered.c stubs/rpath1.dylib -Wl,-rpath,@loader_path/../rpath -Wl,-rpath,/opt/unmeasured/example -o "$prefix/private/bin/ordered"
+build ordered.c stubs/rpath1.dylib -Wl,-rpath,@executable_path/../rpath -o "$prefix/linked/bin/ordered"
+build ordered.c stubs/rpath1.dylib -Wl,-rpath,/opt/unmeasured/example -Wl,-rpath,@loader_path/../rpath -o "$prefix/private/bin/external-first"
+build ordered.c stubs/rpath1.dylib -Wl,-rpath,@loader_path/../invalid -Wl,-rpath,@loader_path/../rpath -o "$prefix/private/bin/invalid-first"
+build depending.c stubs/rpath1.dylib -dynamiclib -Wl,-rpath,@loader_path/../rpath -o "$prefix/private/bin/depending.dylib"
+
 SOURCE_DATE_EPOCH=1700000000 sh "$here/../scripts/build_component_pkg.sh" --root "$w/pkg-root" --identifier dev.mavergreen.fixture \
   --version 1.0 --install-location / --out "$w/pkg-dist/concrete.pkg" > "$w/pkg.log" 2>&1 || fail "build the loader-relative pkg: $(cat "$w/pkg.log")"
 facts=$(sh "$AF" "$w/pkg-dist" 1.0 "$w" 2> "$w/err") || fail "read the loader-relative pkg: $(cat "$w/err")"
 has 'cxxabi-loads concrete.pkg usr/local/mavergreen/private/bin/tool x86_64 @loader_path/libc++abi.1.dylib' \
   'the packaged loader-relative private copy is a second runtime'
-[ "$(printf '%s\n' "$facts" | grep -c '^cxxabi-loads ')" = 1 ] ||
-  fail 'the packaged family target, its alias, and unresolved external target must retain their existing treatment'
+has 'cxxabi-loads concrete.pkg usr/local/mavergreen/private/bin/ordered x86_64 @rpath/libc++abi.1.dylib' \
+  'the private dylib from the executable first run path is a second runtime'
+[ "$(printf '%s\n' "$facts" | grep -c '^cxxabi-loads ')" = 2 ] ||
+  fail 'registered aliases, later candidates and an inherited loader chain are not additional runtime findings'
 
 printf 'void x(void) {}\n' > plain.c
 mkdir -p plain/bin plain-dist

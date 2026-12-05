@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- reads Mach-O through NM, LIPO, OTOOL and AR (clang22's llvm-nm, llvm-lipo, llvm-otool and llvm-ar off macOS)
-#   usage: [NM=<nm>] [LIPO=<lipo>] [OTOOL=<otool>] [AR=<ar>] macho-cxxabi.sh FILE
+#   usage: [NM=<nm>] [LIPO=<lipo>] [OTOOL=<otool>] [AR=<ar>] macho-cxxabi.sh [--first-rpath] FILE
 #          Prints, per slice of FILE, "<arch> defines <symbol> <visible|hidden>" for each symbol it defines
 #          that matches scripts/cxxabi-machinery.txt, whether exported or not (a private external, or a
 #          non-external symbol of a linked image, is hidden), and "<arch> loads <path>" for each dylib it
@@ -8,13 +8,16 @@
 #          a member that is not Mach-O (an rlib's lib.rmeta) is skipped, a bitcode member exits 4, and an
 #          archive with no Mach-O member is not Mach-O. An old toolchain's
 #          "<symbol>.eh" frame label counts as <symbol>.
+#          --first-rpath adds "<arch> first-rpath <path>" from the first LC_RPATH in each linked image slice.
 #          Exit 0; 1 if FILE is not Mach-O; 2 on a usage error; 4 if a reader is missing or failed,
 #          or a member with Mach-O magic could not be read.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/mach-nm.sh"
 LIPO="$(shipyard_mach_tool lipo)"; OTOOL="$(shipyard_mach_tool otool)"; NM="$(shipyard_mach_nm)"; export NM
-[ "$#" -eq 1 ] && [ -f "$1" ] || { echo "usage: macho-cxxabi.sh FILE" >&2; exit 2; }
+first_rpath=0
+if [ "${1:-}" = --first-rpath ];then first_rpath=1;shift;fi
+[ "$#" -eq 1 ] && [ -f "$1" ] || { echo 'usage: macho-cxxabi.sh [--first-rpath] FILE' >&2; exit 2; }
 f="$1"
 _tmp="${TMPDIR:-/tmp}"
 t="$(mktemp -d "${_tmp%/}/macho-cxxabi.XXXXXX")"; trap 'rm -rf "$t"' EXIT
@@ -54,8 +57,18 @@ read_slice() {
          print n, ((/ external / && !/ private external /) ? "visible" : "hidden") }' "$t/nm" \
     | grep -E -f "$SELF/cxxabi-machinery.txt" | LC_ALL=C sort -u | sed "s/^/$_a defines /"
   "$OTOOL" -l "$_s" > "$t/l" 2>"$t/err" || reader_died "$OTOOL -l"
-  awk -v a="$_a" '
-    $1 == "cmd" { load = ($2 ~ /^LC_(LOAD|LOAD_WEAK|REEXPORT|LAZY_LOAD|LOAD_UPWARD)_DYLIB$/); next }
+  awk -v a="$_a" -v first_rpath="${3:-$first_rpath}" '
+    $1 == "cmd" {
+      load = ($2 ~ /^LC_(LOAD|LOAD_WEAK|REEXPORT|LAZY_LOAD|LOAD_UPWARD)_DYLIB$/)
+      rpath = first_rpath && !seen_rpath && $2=="LC_RPATH"
+      if (rpath) seen_rpath=1
+      next
+    }
+    rpath && $1 == "path" {
+      p = $0; sub(/^[ \t]*path[ \t]+/, "", p); sub(/ \(offset [0-9]+\)$/, "", p)
+      print a " first-rpath " p
+      rpath = 0
+    }
     load && $1 == "name" {
       p = $0; sub(/^[ \t]*name[ \t]+/, "", p); sub(/ \(offset [0-9]+\)$/, "", p)
       b = p; sub(/.*\//, "", b)
@@ -64,14 +77,14 @@ read_slice() {
     }' "$t/l" | LC_ALL=C sort -u
 }
 read_member() {
-if _ma="$(thin_arch "$1")"; then read_slice "$1" "$_ma"; return; fi
+if _ma="$(thin_arch "$1")"; then read_slice "$1" "$_ma" 0; return; fi
   _mi="$("$LIPO" -info "$1" 2>"$t/err")" || reader_died "$LIPO -info"
   _marchs="$(printf '%s\n' "$_mi" | sed -n 's/.*: //p' | xargs)"
   [ -n "$_marchs" ] || reader_died "$LIPO -info"
   for _ma in $_marchs; do
     _ms="$1"
     case "$_mi" in Architectures*) "$LIPO" -thin "$_ma" "$1" -output "$t/mt.$_ma" >/dev/null 2>"$t/err" || reader_died "$LIPO -thin $_ma"; _ms="$t/mt.$_ma" ;; esac
-    read_slice "$_ms" "$_ma"
+    read_slice "$_ms" "$_ma" 0
   done
 }
 read_archive() {
