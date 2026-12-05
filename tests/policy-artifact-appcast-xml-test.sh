@@ -55,4 +55,24 @@ sh "$here/scripts/gen_appcast.sh" 'Research & Tools <beta>' 1.0-mavericks.1 \
 facts || fail "the generator produced XML the shared reader cannot measure: $(cat "$w/err")"
 grep -qxF 'enclosure-url appcast.xml https://example.invalid/1.0-mavericks.1/pkg&name.pkg' "$w/facts" ||
  fail 'the generator did not preserve the actual enclosure URL'
+
+# spec: scripts/check-artifact-conformance.sh -- a source-bound release enclosure cannot come from a different repository or host.
+release_enclosure() {
+  want=$1;url=$2;status=0
+  {
+    printf 'expected 1.0-mavericks.1\nrepository Mavergreen/Example\n'
+    printf 'asset sample.pkg 4096\nappcast appcast.xml 1.0-mavericks.1 sample.pkg 4096 10.9.5\n'
+    printf 'enclosure-url appcast.xml %s\nend-of-facts\n' "$url"
+  } > "$w/release-facts"
+  sh "$here/scripts/check-artifact-conformance.sh" < "$w/release-facts" > "$w/out" 2> "$w/err" || status=$?
+  [ "$status" = "$want" ] || fail "$url returned $status: $(cat "$w/err")"
+  [ "$want" = 0 ] || grep -q 'enclosure-url' "$w/err" || fail "the enclosure origin failure was hidden: $(cat "$w/err")"
+}
+release_enclosure 1 'https://github.com/Mavergreen/Elsewhere/releases/download/1.0-mavericks.1/sample.pkg'
+release_enclosure 1 'https://archive.invalid/Mavergreen/Example/releases/download/1.0-mavericks.1/sample.pkg'
+release_enclosure 1 'https://github.com/Mavergreen/Example/releases/download/1.0-mavericks.1/hidden/sample.pkg'
+release_enclosure 1 'https://github.com/Mavergreen/Example/releases/download/1.0-mavericks.1/hidden%2Fsample.pkg'
+release_enclosure 1 'https://github.com/Mavergreen/Example/releases/download/1.0-mavericks.1/%2e%2e'
+release_enclosure 0 'https://github.com/mavergreen/example/releases/download/1.0-mavericks.1/sample.pkg'
+release_enclosure 0 'https://github.com/Mavergreen/Example/releases/download/v1.0-mavericks.1/sample.pkg'
 printf 'PASS: policy-artifact-appcast-xml\n'
