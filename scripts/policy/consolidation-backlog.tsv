@@ -1,0 +1,14 @@
+# Stable task ID	State	Evidence path	Consolidation increment
+shared-scripts	landed	scripts/run-repo-tests.sh	Share the scripts directory, test runner and conventions gate.
+reusable-publisher	landed	.github/workflows/publish-release.yml	Publish through the reusable release workflow.
+shared-version-notes	landed	scripts/release-version.sh	Move version and release-note helpers into the shared project.
+one-publisher	landed	tests/policy-shared-publisher-only-test.sh	Consolidate product publishing into one workflow.
+automerge-policy	landed	default.json	Define the automerge policy in the shared Renovate preset.
+signer-stdin	landed	scripts/sign_and_appcast.sh	Feed signing material through standard input.
+signing-key-scan	landed	.github/workflows/scan-for-key.yml	Scan release artifacts before signing products publish.
+shared-note-generator	landed	scripts/release-notes.sh	Generate release notes with one shared renderer.
+product-note-migration	landed	tests/release-notes-test.sh	Migrate product release-note generation to the direct shared renderer.
+note-boundaries	landed	scripts/policy/inventory-notes-three-boundaries.tsv	Check the release-note workflow, published body and appcast.
+self-upstream-baseline	landed	scripts/previous-release-tag.sh	Use the real product tag pattern for self-upstream release notes.
+derived-swift-pin	landed	tests/ingredient-notes-test.sh	Preserve the distinction between derived and removed Swift pins.
+flag-day-retirement	landed	scripts/policy/explain/layout-retirement.md	Remove the temporary migration route after the no-user flag day.
