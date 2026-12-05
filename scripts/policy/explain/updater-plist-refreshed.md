@@ -1,6 +1,8 @@
 # updater-plist-refreshed
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the updater's explicit Info.plist build dependency.
+The portable rebuild fixture changes VERSION in one build directory and
+checks that the app contains the new configured plist.
 
 Existing or intended home: `MavericksSparkle.cmake`. Tier: operation.
 

@@ -11,6 +11,7 @@
 set(MAVERICKS_SHARED_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "mavericks-shipyard root")
 include("${MAVERICKS_SHARED_DIR}/MavericksDecisions.cmake")   # mavericks_reject_placeholder_icon()
 include("${MAVERICKS_SHARED_DIR}/MavericksCompatGuard.cmake")   # mavericks_assert_binary_compatible()
+include("${MAVERICKS_SHARED_DIR}/scripts/policy/updater.cmake")
 
 function(_mavericks_c_string out_var value)
   string(REPLACE "\\" "\\\\" value "${value}")
@@ -196,32 +197,7 @@ function(mavericks_add_updater_app)
   configure_file("${MAVERICKS_SHARED_DIR}/updater/main.m.in"     "${CMAKE_BINARY_DIR}/${A_NAME}-main.m"      @ONLY)
 
   add_executable(${A_NAME} "${CMAKE_BINARY_DIR}/${A_NAME}-main.m")
-  target_compile_options(${A_NAME} PRIVATE -fobjc-arc)
-  if(CMAKE_OBJC_COMPILER_ID STREQUAL "Clang")
-    if(NOT CMAKE_OBJC_COMPILER_VERSION MATCHES "^22\\.")
-      message(FATAL_ERROR
-        "mavericks_add_updater_app(${A_NAME}): the updater builds with clang22, the family's LLVM 22, but "
-        "this configure's OBJC compiler is Clang ${CMAKE_OBJC_COMPILER_VERSION} (${CMAKE_OBJC_COMPILER}).")
-    endif()
-    target_compile_options(${A_NAME} PRIVATE --no-default-config)
-    target_link_options(${A_NAME} PRIVATE --no-default-config -fuse-ld=lld)
-    list(LENGTH CMAKE_OSX_ARCHITECTURES _narch)
-    if(_narch EQUAL 1 AND CMAKE_OSX_DEPLOYMENT_TARGET)
-      set(_target "${CMAKE_OSX_ARCHITECTURES}-apple-macos${CMAKE_OSX_DEPLOYMENT_TARGET}")
-      if(CMAKE_OBJC_COMPILER_TARGET AND NOT CMAKE_OBJC_COMPILER_TARGET STREQUAL _target)
-        message(FATAL_ERROR
-          "mavericks_add_updater_app(${A_NAME}): CMAKE_OBJC_COMPILER_TARGET is '${CMAKE_OBJC_COMPILER_TARGET}', "
-          "but this configure's arch and deployment target make the updater's target ${_target}.")
-      endif()
-      target_compile_options(${A_NAME} PRIVATE "--target=${_target}")
-      target_link_options(${A_NAME} PRIVATE "--target=${_target}")
-    endif()
-  else()
-    message(WARNING
-      "mavericks_add_updater_app(${A_NAME}): built with ${CMAKE_OBJC_COMPILER_ID} (${CMAKE_OBJC_COMPILER}). "
-      "The updater builds with clang22 on every host; configure with -DCMAKE_OBJC_COMPILER=<clang22>/bin/clang "
-      "(SKILL.md \"Sparkle updater\").")
-  endif()
+  shipyard_updater_compiler_flags("${A_NAME}")
   target_include_directories(${A_NAME} PRIVATE "${MAVERICKS_SHARED_DIR}/updater")  # relaunch_decision.h
   target_link_libraries(${A_NAME} PRIVATE
     "-F${A_SPARKLE_FRAMEWORK}/.." "-framework Sparkle" "-framework Cocoa"
@@ -240,10 +216,7 @@ function(mavericks_add_updater_app)
     COMMAND sh ${MAVERICKS_SHARED_DIR}/scripts/assert_sparkle_pristine.sh
             ${_app}/Contents/Frameworks/Sparkle.framework ${A_SPARKLE_FRAMEWORK}
     COMMENT "Assembling ${A_NAME}.app")
-  add_custom_target(${A_NAME}_info_plist
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${_app}/Contents
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/${A_NAME}-Info.plist ${_app}/Contents/Info.plist)
-  add_dependencies(${A_NAME} ${A_NAME}_info_plist)
+  shipyard_refresh_updater_plist("${A_NAME}" "${CMAKE_BINARY_DIR}/${A_NAME}-Info.plist" "${_app}")
   mavericks_assert_binary_compatible(${A_NAME})
   if(A_ICON)
     add_custom_command(TARGET ${A_NAME} POST_BUILD
