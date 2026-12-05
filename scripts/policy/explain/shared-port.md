@@ -1,6 +1,6 @@
 # shared-port
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for scaffolded source ports and opted-in line consumers. Generate a `shared-port` with a `<product>-port` slug, `semver` and a deliberate release model. The source archiver requires the tracked `PORT.md` rationale in the archive commit. The generated publisher produces a checksummed source release without packaging an updater. On a lined scaffold, `shared-port-version` initializes the bare release pin, Renovate manager, repackage caller and checksum-verifying resolver. Maintainers still decide when to split existing repositories and which changes belong in the port.
 
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
 

@@ -1,0 +1,83 @@
+name: release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# spec: mavergreen-conventions "Release workflow" -- supersede feedback for the same PR and preserve release runs.
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      mode: ${{ steps.ver.outputs.mode }}
+      publish: ${{ steps.ver.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - id: ver
+        run: |
+          set -eu
+          mode=$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")
+          version=$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product @port@ --mode "$mode")
+          publish=no
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            publish=yes
+          fi
+          sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product @port@ --version "$version" --mode "$mode" --sha "$GITHUB_SHA" --publishing "$publish"
+          printf 'version=%s\nmode=%s\npublish=%s\n' "$version" "$mode" "$publish" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh" --record
+      - run: sh "$SHIPYARD_SCRIPTS/run-repo-tests.sh"
+      - name: Archive the committed port source
+        env:
+          VERSION: ${{ needs.version-check.outputs.version }}
+        run: sh build/source-archive.sh "$VERSION" "$RUNNER_TEMP/dist"
+      - name: Render the release body
+        if: needs.version-check.outputs.publish == 'yes'
+        env:
+          VERSION: ${{ needs.version-check.outputs.version }}
+          PRODUCT_NAME: "@display@"
+        run: sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$VERSION" --version "$VERSION" --product "$PRODUCT_NAME" --out "$RUNNER_TEMP/dist/RELEASE_NOTES.md"
+      - run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: @port@-source
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [version-check, build]
+    if: needs.version-check.outputs.publish == 'yes'
+    permissions:
+      contents: write
+    uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
+    with:
+      product: @port@
+      version: ${{ needs.version-check.outputs.version }}
+      release-mode: ${{ needs.version-check.outputs.mode }}
+      artifact: @port@-source
+      assets: required
+      checksums: true

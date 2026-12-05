@@ -152,4 +152,88 @@ sed '$d' "$w/facts" > "$w/unsupported-host"
 printf 'identity\tbuild-host\tmavericks\nend\t5\n' >> "$w/unsupported-host"
 rc=0;sh "$here/scripts/shipyard-scaffold.sh" outside-upstream widget --out "$w/native-build" --facts "$w/unsupported-host" > "$w/native-build-report" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/native-build" ] && [ ! -s "$w/native-build-report" ] || { echo 'FAIL: scaffold accepted a Mavericks CI runner';exit 1; }
+# spec: scripts/shipyard-scaffold.sh -- a shared port is source-only, publishes a checksummed archive and carries tracked rationale.
+cat > "$w/port-facts" <<'TSV'
+schema	shipyard-scaffold-facts/v1
+identity	product	Shared Go Port
+identity	versioning	semver
+identity	upstream-version	0.1.0
+identity	release-model	deliberate
+end	4
+TSV
+port=$w/golang-port
+sh "$here/scripts/shipyard-scaffold.sh" shared-port golang-port --out "$port" --facts "$w/port-facts" > "$w/port-scaffold"
+sh "$here/scripts/shipyard-scaffold.sh" --check "$port" > "$w/port-check"
+[ -f "$port/PORT.md" ] && [ ! -e "$port/build/stage-product.sh" ] || { echo 'FAIL: source port emitted the wrong product shape';exit 1; }
+sh "$here/scripts/policy/workflow/model.sh" read "$port/.github/workflows/release.yml" --out "$w/port-workflow"
+awk -F '\t' '
+ $1=="scalar" && $2=="$/jobs/publish/uses" && $4=="Mavergreen/shipyard/.github/workflows/publish-release.yml@v1" {publisher=1}
+ $1=="scalar" && $2=="$/jobs/publish/with/checksums" && $3=="boolean" && $4=="true" {hash=1}
+ $1=="scalar" && $2=="$/jobs/publish/with/artifact" && $4=="golang-port-source" {source=1}
+ END{exit !(publisher && hash && source)}' "$w/port-workflow" || { echo 'FAIL: port workflow does not check and publish the source artifact';exit 1; }
+git -C "$port" init -q
+git -C "$port" remote add origin https://github.com/Mavergreen/golang-port.git
+git -C "$port" add .
+git -C "$port" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm scaffold
+rc=0;sh "$port/build/source-archive.sh" v0.1.0 "$w/port-dist" > "$w/archive" 2> "$w/error" || rc=$?
+[ "$rc" = 1 ] && [ ! -e "$w/port-dist/golang-port-0.1.0.tar.gz" ] &&
+grep -qF 'complete all four change rationale sections' "$w/error" ||
+  { echo 'FAIL: the initial rationale placeholder produced a release archive';cat "$w/error";exit 1; }
+cat > "$port/PORT.md" <<'PORT'
+# Shared port changes
+
+## What changes
+
+Use the compatibility implementation in both Go toolchain branches.
+
+## Why
+
+The host syscall contract is identical across those branches.
+
+## What has to stay true
+
+Every line needs the same initializer ABI.
+
+## When to reconsider
+
+Remove this overlay after both upstream lines support the same SDK.
+PORT
+git -C "$port" add PORT.md
+git -C "$port" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm rationale
+printf 'excluded fixture\n' > "$port/untracked.txt"
+sh "$port/build/source-archive.sh" v0.1.0 "$w/port-dist" > "$w/archive"
+archive=$(cat "$w/archive")
+tar -tf "$archive" > "$w/archive-members"
+grep -qxF 'golang-port-0.1.0/PORT.md' "$w/archive-members"
+if grep -q 'untracked.txt' "$w/archive-members";then echo 'FAIL: the archive included uncommitted product material';exit 1;fi
+sh "$port/build/source-archive.sh" v0.1.0 "$w/second-port-dist" > "$w/second-archive"
+cmp -s "$archive" "$(cat "$w/second-archive")" || { echo 'FAIL: same port commit produced different archive bytes';exit 1; }
+sh "$here/scripts/shipyard-scaffold.sh" --check "$port" > "$w/edited-port-check"
+sed 's/Mavergreen\/widget/Mavergreen\/golang-port/;s/product	widget/product	golang-port/;s/auto-cut/deliberate/;s/package	false/package	true/' \
+  "$w/context" > "$w/pkg-port-context"
+rc=0;SHIPYARD_SCRIPTS="$here/scripts" sh "$port/build/release-plan.sh" --context "$w/pkg-port-context" --out "$w/port-pkg-plan" > "$w/pkg-port-result" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/port-pkg-plan" ] && grep -qF 'source-only scaffold cannot request a package' "$w/error" ||
+  { echo 'FAIL: shared port planner accepted package output';cat "$w/error";exit 1; }
+sed '$d' "$w/line-facts" > "$w/line-with-port-facts"
+printf 'identity\tshared-port-version\t0.1.0\nend\t10\n' >> "$w/line-with-port-facts"
+line_port=$w/line-with-port
+sh "$here/scripts/shipyard-scaffold.sh" outside-upstream go126 --out "$line_port" --facts "$w/line-with-port-facts" > "$w/line-port-result"
+sh "$here/scripts/shipyard-scaffold.sh" --check "$line_port" > "$w/line-port-check"
+git -C "$line_port" init -q; git -C "$line_port" add .
+grep -qF '"depNameTemplate":"Mavergreen/golang-port","datasourceTemplate":"github-releases"' "$line_port/.github/renovate.json"
+rc=0;watched=$(cd "$line_port" && sh "$here/scripts/ingredient-pins.sh") || rc=$?
+[ "$rc" = 0 ] && [ "$watched" = components/golang-port/version ] || { echo 'FAIL: repackage caller does not watch its shared port pin';exit 1; }
+release_fixture="$w/releases/Mavergreen/golang-port/releases/download/v0.1.0"
+mkdir -p "$release_fixture"
+cp "$archive" "$release_fixture/golang-port-0.1.0.tar.gz"
+(cd "$release_fixture" && shasum -a 256 golang-port-0.1.0.tar.gz > SHA256SUMS) || exit 1
+SHIPYARD_SCRIPTS="$here/scripts" MAVERGREEN_RELEASES="file://$w/releases" sh "$line_port/build/resolve-port-source.sh" "$w/verified" > "$w/verified-port"
+cmp -s "$archive" "$(cat "$w/verified-port")" || { echo 'FAIL: line did not consume the verified shared port archive';exit 1; }
+printf 'tampered\n' >> "$release_fixture/golang-port-0.1.0.tar.gz"
+rc=0;SHIPYARD_SCRIPTS="$here/scripts" MAVERGREEN_RELEASES="file://$w/releases" sh "$line_port/build/resolve-port-source.sh" "$w/unverified" > "$w/bad-port" 2> "$w/error" || rc=$?
+[ "$rc" = 1 ] && [ ! -s "$w/bad-port" ] && [ ! -e "$w/unverified/golang-port-0.1.0.tar.gz" ] ||
+  { echo 'FAIL: consumer accepted the tampered port archive';cat "$w/error";exit 1; }
+printf 'latest\n' > "$line_port/components/golang-port/version"
+rc=0;sh "$here/scripts/shipyard-scaffold.sh" --check "$line_port" > "$w/moving-port" 2> "$w/error" || rc=$?
+[ "$rc" = 1 ] && grep -qF 'pinned to a bare semver release' "$w/error" || { echo 'FAIL: line accepted a moving shared port tag';exit 1; }
 printf 'PASS: shipyard-scaffold\n'

@@ -1,0 +1,48 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/shipyard-scaffold-test.sh -- a shared port publishes its committed source and tracked change rationale.
+set -eu
+# platform: the archive reads its own checkout and never fetches or uses ambient replacement refs.
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
+export GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL= GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+[ "$#" = 2 ] || { echo 'usage: source-archive.sh VERSION OUTPUT-DIR' >&2; exit 2; }
+version=$1
+printf '%s\n' "$version" | LC_ALL=C awk 'NR==1 && /^v?[0-9]+[.][0-9]+[.][0-9]+$/ {valid=1} END{exit !(NR==1 && valid)}' || exit 2
+mkdir -p "$2"
+out=$(CDPATH='' cd "$2" && pwd -P)
+root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+prefix=@port@-${version#v}
+archive=$out/$prefix.tar.gz
+[ ! -e "$archive" ] && [ ! -L "$archive" ] || exit 2
+work=$(mktemp -d "$out/.shared-port.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+source_git() { git -C "$root" -c advice.graftFileDeprecated=false "$@"; }
+rev=$(source_git rev-parse --verify 'HEAD^{commit}') || exit 2
+source_git --literal-pathspecs ls-tree "$rev" -- PORT.md > "$work/port-mode" || exit 2
+LC_ALL=C awk -F '\t' 'NR==1 && $1~/^100(644|755) blob [0-9a-f]+$/ && $2=="PORT.md" {valid=1} END{exit !(NR==1 && valid)}' "$work/port-mode" || {
+ echo 'source-archive: PORT.md must be a committed regular file' >&2
+ exit 1
+}
+source_git show "$rev:PORT.md" > "$work/port" || exit 2
+LC_ALL=C awk '
+ /^## (What changes|Why|What has to stay true|When to reconsider)$/ {
+  section=substr($0,4);if(seen[section]++)bad=1;next
+ }
+ /^#/ {section="";next}
+ section!="" && /[^[:space:]]/ && $0 !~ /^[[:space:]]*TODO([[:space:]:]|$)/ {documented[section]=1}
+ END {for(section in documented)n++;exit bad || n!=4}
+' "$work/port" || {
+ echo 'source-archive: complete all four change rationale sections in PORT.md before archiving' >&2
+ exit 1
+}
+source_git archive --format=tar --prefix="$prefix/" "$rev" > "$work/source.tar" || exit 2
+tar -tf "$work/source.tar" > "$work/members" || exit 2
+grep -qxF "$prefix/PORT.md" "$work/members" || {
+ echo 'source-archive: PORT.md is excluded from the committed source archive' >&2
+ exit 1
+}
+gzip -n -c "$work/source.tar" > "$work/source.tar.gz" || exit 2
+ln "$work/source.tar.gz" "$archive" || exit 2
+printf '%s\n' "$archive"

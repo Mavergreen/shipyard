@@ -1,0 +1,16 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/shipyard-scaffold-test.sh -- consume only the lined repo's pinned shared port release and its publisher checksum.
+set -eu
+[ "$#" = 1 ] || { echo 'usage: resolve-port-source.sh OUTPUT-DIR' >&2; exit 2; }
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+ROOT=$(CDPATH='' cd "$SELF/.." && pwd -P)
+. "$SELF/msc.sh"
+pin_file=$ROOT/components/@port@/version
+[ ! -L "$ROOT/components" ] && [ ! -L "$ROOT/components/@port@" ] || exit 2
+[ -f "$pin_file" ] && [ ! -L "$pin_file" ] || exit 2
+pin=$(LC_ALL=C awk 'NR==1 && /^[0-9]+[.][0-9]+[.][0-9]+$/ {pin=$0} END{if(NR!=1 || pin=="")exit 2;print pin}' "$pin_file") || {
+ echo 'resolve-port-source: the port pin must be a bare semver release' >&2
+ exit 2
+}
+exec sh "$SHIPYARD/fetch-release-pkg.sh" @port@ "v$pin" "@port@-$pin.tar.gz" "$1"

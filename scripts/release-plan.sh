@@ -89,7 +89,13 @@ if [ -e "$root/.shipyard-scaffold.tsv" ] || [ -L "$root/.shipyard-scaffold.tsv" 
   sh "$SELF/shipyard-scaffold.sh" --line-bindings "$root" --snapshot "$w/source" > "$w/line-binding" ||
    fail 'scaffold line does not agree with current source'
  fi
- [ "$(scaffold_value kind):$package" != no-pkg:true ] || fail 'no-pkg scaffold cannot request a package'
+ case "$(scaffold_value kind):$package" in
+  no-pkg:true)fail 'no-pkg scaffold cannot request a package';;
+  shared-port:true)fail 'source-only scaffold cannot request a package';;
+ esac
+ if [ "$(scaffold_value kind)" = shared-port ];then
+  [ "$repository" = "Mavergreen/$product" ] || fail 'context repository differs from the declared shared port'
+ fi
 fi
 sh "$P/release-inputs.sh" --root "$root" --snapshot "$w/source" --product "$product" --event "$event" --local-release "$version_local" --out "$w/version-facts" || exit 2
 fact() { awk -F '\t' -v key="$1" '$1=="identity" && $2==key {print $3}' "$w/version-facts"; }
