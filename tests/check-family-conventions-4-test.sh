@@ -235,6 +235,20 @@ printf '\n- rosetta:build/prep.sh: installs Rosetta so a later step can run x86_
 (cd "$work/rosettainstall" && git add -A && sh "$S" >/dev/null 2>&1) \
   || { echo "FAIL: check 25: a declared rosetta:<path> deviation should excuse softwareupdate --install-rosetta: $(cd "$work/rosettainstall" && sh "$S" 2>&1)"; exit 1; }
 
+# spec: scripts/check-family-conventions.sh -- recognize literal translated commands with quoted or intervening operands.
+mkrepo "$work/rosetta-argv"
+printf '%s\n' '#!/bin/sh' '/usr/bin/arch "-x86_64" ./host-tool' > "$work/rosetta-argv/build/cross.sh"
+printf '%s\n' 'jobs:' '  build:' '    steps:' '      - run: |' "          $_arch -e KEY=value $_x64 ./host-tool" > "$work/rosetta-argv/.github/workflows/x.yml"
+printf '%s\n' 'execute_process(COMMAND softwareupdate "--install-rosetta")' > "$work/rosetta-argv/build/probe.cmake"
+printf '%s\n' 'echo "a -x86_64 operand"' 'arch -arm64 ./host-tool -x86_64' > "$work/rosetta-argv/build/other.sh"
+(cd "$work/rosetta-argv" && git add -A) >/dev/null 2>&1
+out="$(cd "$work/rosetta-argv" && sh "$S" 2>&1)" && { echo 'FAIL: literal Rosetta argv must fail'; exit 1; }
+for f in build/cross.sh .github/workflows/x.yml build/probe.cmake;do
+  printf '%s\n' "$out" | grep -Fq "$f depends on Rosetta" || { echo "FAIL: check 25 missed $f: $out"; exit 1; }
+  printf '\n- rosetta:%s: fixture expects a translated command\n' "$f" >> "$work/rosetta-argv/INGREDIENTS.md"
+done
+(cd "$work/rosetta-argv" && git add -A && sh "$S") || { echo 'FAIL: declared translated commands must pass'; exit 1; }
+
 # spec: SKILL.md "Family conventions" check 26 -- a Renovate config tracked anywhere but
 #       .github/renovate.json fails, naming the path and the git mv. The baseline (only
 #       .github/renovate.json) passes in the first case of

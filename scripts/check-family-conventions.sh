@@ -485,7 +485,7 @@ excused() {  # $1 = check name, $2 = job or path: a declared deviation or a gran
 #       the registry is prose, not a read. This check's own fail message may not spell the full path
 #       either, or the gate matches itself -- a first draft reported shipyard as the family's worst
 #       offender that way.
-for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' | grep -v '^tests/'); do
+for f in $(tracked '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' | grep -v '^tests/'); do
   # platform: the pattern must not be a literal occurrence of itself, or this gate is its own first
   #           offender. "package[s]" is the `ps | grep [f]oo` idiom; the bracket changes nothing about
   #           what it matches.
@@ -743,6 +743,13 @@ for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats');
     | sed 's/[[:space:]]#.*$//' \
     | grep -E '(^|[^A-Za-z0-9_./-])((/usr/bin/)?arch[[:space:]]+(-x86_64|-arch[[:space:]]+x86_64)|softwareupdate[[:space:]]+--install-rosetta)([[:space:]]|$)' \
     | head -1 | sed 's/^[[:space:]]*//' | cut -c1-70)"
+  if [ -z "$hit" ] && grep -Eq 'x86_64|install-rosetta' "$f";then
+    if ! locations=$(sh "$SELF/policy/rosetta-source.sh" "$f");then
+      fail "$f could not be inspected for Rosetta translation" "restore the tracked source or use supported literal operations"
+      continue
+    fi
+    [ -z "$locations" ] || hit="literal translator option near line $(printf '%s\n' "$locations" | sed -n '1p')"
+  fi
   [ -n "$hit" ] || continue
   deviated rosetta "$f" && continue
   fail "$f depends on Rosetta translation, with no declared rosetta:<path> deviation covering it: $hit" \
