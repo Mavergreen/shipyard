@@ -5,6 +5,12 @@ set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$here/tests/lib/policy_fixture.sh"
 w=$(mktemp -d "${TMPDIR:-/tmp}/push-purpose-test.XXXXXX");trap 'rm -rf "$w"' EXIT
+# spec: scripts/policy/registry.tsv -- publish the source-bound push intent check scope.
+sh "$here/scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="push-purpose" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry" || {
+ echo 'FAIL: push-purpose is absent from implemented policy coverage'
+ exit 1
+}
 policy_fixture "$w/product";r=$w/product
 git -C "$r" remote add origin https://github.com/Mavergreen/widget
 commit() { git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm "$@"; }
