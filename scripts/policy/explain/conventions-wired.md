@@ -1,8 +1,19 @@
 # conventions-wired
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for identified family product checkouts. Tier: checkout.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+`shipyard-check` verifies that a tracked workflow covering pull requests to
+`main` invokes the shared `family-conventions.yml` gate in a job that runs and
+fails normally. The shared gate accepts `v1` and full v1 release references.
+For Shipyard itself, the check also follows the tracked local workflow and
+requires the gate to run after checkout of the candidate source. A tracked
+`release.yml` gives the gate source to inspect. The native workflow reader
+checks the trigger separately from the gate job so a path filter or an opaque
+job condition cannot supply a passing verdict.
+
+Shipyard is identified by its tracked CMake package configuration. Consumer
+checkouts are identified by their literal Mavergreen GitHub origin and their
+tracked product release workflow.
 
 ## Source context
 
