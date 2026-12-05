@@ -89,3 +89,41 @@ function workflow_contracts( policy,publishing,reuse,required,n,i,j,key,proof,pa
  if(publishing && !pubs && healthy_publication_case())emit_verdict("publish-eligible","-","fail","all supplied outcome facts succeed, but the publishing scenario reaches no publisher")
  if(!case_fail)emit_verdict("workflow-case-contracts","-","pass","reviewed roles satisfy this explicit scenario; execution and complete scenario coverage are separate proof")
 }
+
+# spec: tests/policy-publish-rebuilds-test.sh -- a release cannot claim a prior run as evidence for its own reviewed build.
+function publish_rebuilds_case(policy,publishing,reuse,i,j,key,proof,parts,build_parts,job,step,builds,valid,selected) {
+ policy=required_member(scenario,"policy","map")
+ publishing=truth(required_member(policy,"publish","boolean"))
+ reuse=truth(required_member(policy,"reuse","boolean"))
+ for(i=0;i<operation_count;i++) {
+  key=operation_order[i]
+  if(operation_role[key]!="publish")continue
+  split(key,parts,SUBSEP);job=parts[1];step=parts[2]
+  if(!step_selected[case_index,job,step])continue
+  selected=1
+  if(publishing && !truth(cancelled_fact) && step_actual_outcomes[case_index,job,step]=="success")publish_covered[key]=1
+  builds=0;valid=1
+  for(j=0;j<operation_count;j++) {
+   proof=operation_order[j]
+   if(operation_role[proof]!="build")continue
+   builds++
+   split(proof,build_parts,SUBSEP)
+   if(!precedes(build_parts[1],build_parts[2],job,step) ||
+      !step_selected[case_index,build_parts[1],build_parts[2]] ||
+      step_actual_outcomes[case_index,build_parts[1],build_parts[2]]!="success")valid=0
+  }
+  if(reuse)emit_verdict("publish-rebuilds",job "/" step,"fail","publication uses an earlier run's build evidence")
+  else if(!builds || !valid)emit_verdict("publish-rebuilds",job "/" step,"fail","a successful fresh build does not precede publication")
+  else emit_verdict("publish-rebuilds",job "/" step,"pass","every reviewed build successfully preceded this publication with no earlier run reused")
+ }
+ if(publishing && reuse && !selected)
+  emit_verdict("publish-rebuilds","-","fail","the publishing decision selected reuse of an earlier run")
+}
+function publish_rebuilds_coverage(i,key,parts) {
+ for(i=0;i<operation_count;i++) {
+  key=operation_order[i]
+  if(operation_role[key]!="publish" || publish_covered[key])continue
+  split(key,parts,SUBSEP)
+  fail("missing successful publishing scenario for " parts[1] "/" parts[2])
+ }
+}

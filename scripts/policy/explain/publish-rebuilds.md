@@ -1,8 +1,21 @@
 # publish-rebuilds
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for reviewed publishing operations in verified local workflow
+graphs. Run the source-bound graph with `--scope publish-rebuilds`, a complete
+local closure, tracked operation-role evidence, and explicit scenario facts.
 
-Existing or intended home: `scripts/same-tree-green.sh`. Tier: workflow.
+```sh
+sh scripts/policy/workflow/model.sh graph --root ROOT --snapshot SNAPSHOT \
+  --entry .github/workflows/release.yml --closure CLOSURE --contexts CONTEXTS \
+  --scope publish-rebuilds --contracts TRACKED_ROLE_INDEX --out NEW_REPORT
+```
+
+Each reviewed publisher needs a supplied publishing scenario that reaches it
+successfully. Every selected publication fails the check if the scenario
+reuses an earlier run or a reviewed build failed, was skipped, or did not
+precede the publisher. Missing publishing scenarios or unresolved reusable
+workflows prevent verification. Actual same-tree candidate lookup is handled
+by `scripts/same-tree-green.sh` and the shared same-tree action.
 
 ## Source context
 

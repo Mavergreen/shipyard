@@ -232,7 +232,7 @@ product-target	decision	declared-scaffold-build-target	rules/scaffold-render.sh	
 progress-observable	operation	shared-verified-download-progress	download.sh	typed	none	progress-observable.md	implemented	fetch-extract	network-download	opt-in-stderr-and-stable-stdout	tests/mavericks_fetch.bats
 publish-eligible	workflow	declared	-	typed	scoped	publish-eligible.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 publish-predicted	decision	declared	-	typed	scoped	publish-predicted.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
-publish-rebuilds	workflow	declared	-	typed	scoped	publish-rebuilds.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
+publish-rebuilds	workflow	reviewed-publishing-operations	workflow/graph.sh	publish-step	none	publish-rebuilds.md	implemented	verify-fresh-publish-builds	workflow-graph	complete-local-closure-reviewed-roles-and-publishing-cases	tests/policy-publish-rebuilds-test.sh
 publish-retry-cleanup	workflow	shared-publisher	workflow/publisher-retry.sh	scenario	none	publish-retry-cleanup.md	implemented	check	workflow	native-source-bound-publisher-scenarios	tests/policy-publisher-retry-test.sh
 publish-retry-scoped	workflow	shared-retry-caller	workflow/retry-release.sh	scenario	none	publish-retry-scoped.md	implemented	check	workflow	source-bound-retry-caller-and-exact-remote-tag-decision	tests/policy-publish-retry-scoped-test.sh
 push-purpose	decision	declared	-	typed	scoped	push-purpose.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
