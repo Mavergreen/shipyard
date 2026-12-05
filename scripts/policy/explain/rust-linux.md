@@ -1,6 +1,11 @@
 # rust-linux
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the pinned 10.9 cross-build environment on Linux x86_64.
+The shared operation checks the host and its C compiler before it resolves Rust,
+clang22 and the SDK and emits Cargo's Darwin target environment. Rust selection
+continues to prefer a matching installed pin and otherwise verifies the Linux
+release archive in the user cache. Package symbols and launch evidence belong
+to the artifact and runtime checks.
 
 Existing or intended home: `scripts/cargo-env.sh`. Tier: operation.
 

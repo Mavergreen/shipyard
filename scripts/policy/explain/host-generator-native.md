@@ -1,6 +1,11 @@
 # host-generator-native
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared `cargo-env.sh --host-build` operation.
+It validates the Rust compiler's native target, clears inherited package target,
+SDK and compiler overrides, then invokes its Cargo with a locked release build
+for the native tuple. The requested generator and output directory stay with
+the caller. Apple Silicon needs an explicit native Rust prefix. Linux x86_64
+requires its host C compiler.
 
 Existing or intended home: `scripts/cargo-env.sh`. Tier: operation.
 

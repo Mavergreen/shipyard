@@ -11,6 +11,8 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 E="$here/../scripts/cargo-env.sh"
+CARGO_ENV_MACHINE=x86_64
+export CARGO_ENV_MACHINE
 w="$(mktemp -d "${TMPDIR:-/tmp}/cargo-env.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 fail() { echo "FAIL: cargo-env: $1"; [ ! -f "$w/out" ] || cat "$w/out"; exit 1; }
 mkdir -p "$w/rust/bin" "$w/cl/bin" "$w/sdk/usr/include" "$w/pins/rust" "$w/pins/clang22"
@@ -23,7 +25,8 @@ printf '22.1.8-mavericks.99\n' > "$w/pins/clang22/version"
 want() {
   grep -qxF "$1" "$w/out" || fail "no line $1"
 }
-CARGO_ENV_HOST=Linux sh "$E" --rust "$w/rust" --clang22 "$w/cl" --sdk "$w/sdk" "$w/pins/rust" > "$w/out" || fail "a complete toolchain is accepted"
+CARGO_ENV_HOST=Linux sh "$here/../scripts/policy/cargo-target-env.sh" \
+  --rust "$w/rust" --clang22 "$w/cl" --sdk "$w/sdk" "$w/pins/rust" > "$w/out" || fail "a complete toolchain is accepted"
 want "CARGO=$w/rust/bin/cargo"
 want "RUSTC=$w/rust/bin/rustc"
 want "RUSTDOC=$w/rust/bin/rustdoc"
@@ -138,4 +141,55 @@ fi
 if sh "$E" > /dev/null 2>&1; then fail "no pin is a usage error"; fi
 rc=0; sh "$E" --bogus "$w/pins/rust" > /dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || fail "an unknown option is a usage error (exit 2, got $rc)"
+for profile in Linux/aarch64 FreeBSD/x86_64; do
+  rc=0
+  CARGO_ENV_HOST="${profile%/*}" CARGO_ENV_MACHINE="${profile#*/}" \
+    sh "$E" --rust "$w/rust" --clang22 "$w/cl" --sdk "$w/sdk" "$w/pins/rust" > "$w/out" 2> "$w/err" || rc=$?
+  [ "$rc" -eq 1 ] && [ ! -s "$w/out" ] || fail "unsupported host $profile cannot emit a Cargo environment"
+  grep -qF "unsupported host $profile" "$w/err" || fail "unsupported host $profile is named"
+done
+
+cat > "$w/inst/rust/bin/rustc" <<'EOF'
+#!/bin/sh
+[ "$#" -eq 1 ] && [ "$1" = -vV ] || exit 17
+printf 'rustc 1.99.1\nhost: %s\n' "${TEST_RUST_HOST:-x86_64-unknown-linux-gnu}"
+EOF
+cat > "$w/inst/rust/bin/cargo" <<'EOF'
+#!/bin/sh
+set -eu
+[ "${SDKROOT-unset}:${MACOSX_DEPLOYMENT_TARGET-unset}:${CARGO_BUILD_TARGET-unset}" = unset:unset:unset ]
+[ "${CC-unset}:${CXX-unset}:${AR-unset}:${RUSTFLAGS-unset}" = unset:unset:unset:unset ]
+[ "${CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER-unset}:${CC_x86_64_apple_darwin-unset}" = unset:unset ]
+[ "$RUSTC" = "${0%/*}/rustc" ] && [ "$RUSTDOC" = "${0%/*}/rustdoc" ]
+printf '%s\n' "$@" "$CARGO_TARGET_DIR"
+exit "${TEST_CARGO_STATUS:-0}"
+EOF
+chmod +x "$w/inst/rust/bin/rustc" "$w/inst/rust/bin/cargo"
+RUST_INSTALLED="$w/inst/rust" RUST_HOST=linux CARGO_ENV_HOST=Linux \
+  SDKROOT="$w/sdk" MACOSX_DEPLOYMENT_TARGET=10.9 CARGO_BUILD_TARGET=x86_64-apple-darwin \
+  CC=target-cc CXX=target-cxx AR=target-ar RUSTFLAGS=target-flags CARGO_TARGET_DIR="$w/build" \
+  CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER=target-linker CC_x86_64_apple_darwin=target-cc \
+  sh "$E" --host-build "$w/pins/rust" --bin=make-man-pages > "$w/out" || fail "a pinned Linux host generator builds"
+printf '%s\n' build --release --locked --target x86_64-unknown-linux-gnu --bin=make-man-pages "$w/build" > "$w/expected"
+cmp -s "$w/expected" "$w/out" || fail "the generator uses the locked Linux host target, selector, and requested build directory"
+
+TEST_RUST_HOST=aarch64-apple-darwin CARGO_ENV_HOST=Darwin CARGO_ENV_MACHINE=arm64 CARGO_TARGET_DIR="$w/build" \
+  sh "$here/../scripts/policy/cargo-host-build.sh" --rust "$w/inst/rust" "$w/pins/rust" --bin=make-man-pages > "$w/out" \
+  || fail "an explicit native Apple Silicon Rust builds the host generator"
+want aarch64-apple-darwin
+
+rc=0
+TEST_RUST_HOST=x86_64-apple-darwin CARGO_ENV_HOST=Linux \
+  sh "$E" --host-build --rust "$w/inst/rust" "$w/pins/rust" > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" -eq 1 ] && [ ! -s "$w/out" ] || fail "a toolchain for a different host cannot build the generator"
+grep -qF 'expected x86_64-unknown-linux-gnu' "$w/err" || fail "host mismatch names the expected host"
+
+rc=0
+CARGO_ENV_HOST=Linux sh "$E" --host-build --rust "$w/inst/rust" "$w/pins/rust" --target=x86_64-apple-darwin > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" -eq 2 ] && [ ! -s "$w/out" ] || fail "a generator caller cannot add another target"
+
+rc=0
+TEST_CARGO_STATUS=42 CARGO_ENV_HOST=Linux CARGO_TARGET_DIR="$w/build" \
+  sh "$E" --host-build --rust "$w/inst/rust" "$w/pins/rust" > "$w/out" || rc=$?
+[ "$rc" -eq 42 ] || fail "the generator operation preserves Cargo's failure status"
 echo "PASS: cargo-env"

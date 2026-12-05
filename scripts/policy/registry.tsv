@@ -96,7 +96,7 @@ history-complete	checkout	declared	-	typed	scoped	history-complete.md	planned	ch
 history-fast-forward	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	history-fast-forward.md	implemented	preflight	lifecycle	immutable-local-and-remote-base-commits	tests/lifecycle-preflight-test.sh
 history-first-push-approved	operation	declared	-	typed	scoped	history-first-push-approved.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
 hook-fixture-tested	operation	declared	-	typed	scoped	hook-fixture-tested.md	planned	check	operation	legacy-home=scripts/upstream-notes.sh	pending
-host-generator-native	operation	declared	-	typed	scoped	host-generator-native.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending
+host-generator-native	operation	native-cargo-generator-build	cargo-host-build.sh	typed	none	host-generator-native.md	implemented	cargo-host-build	locked-release-build	pin-and-native-host-validated-before-cargo	tests/cargo-env-test.sh
 host-guard-explicit	checkout	declared	-	typed	scoped	host-guard-explicit.md	planned	check	checkout	legacy-home=scripts/check-host-tools.sh	pending
 host-libcxx-built	operation	declared	-	typed	scoped	host-libcxx-built.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
 host-parity	runtime	declared	-	typed	scoped	host-parity.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
@@ -283,7 +283,7 @@ rosetta-none	runtime	declared	-	typed	scoped	rosetta-none.md	planned	check	runti
 rule-explanation-fixtures	checkout	policy-source	rules/registry-metadata.sh	path	none	rule-explanation-fixtures.md	implemented	check	checkout	tracked-rule-registry-and-fixtures	tests/policy-rule-metadata-test.sh
 run-queue-inspected	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	run-queue-inspected.md	implemented	preflight	lifecycle	fresh-complete-Fleet-run-observation	tests/lifecycle-preflight-test.sh
 runner-memory	operation	declared	-	typed	scoped	runner-memory.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending
-rust-linux	operation	declared	-	typed	scoped	rust-linux.md	planned	check	operation	legacy-home=scripts/cargo-env.sh	pending
+rust-linux	operation	linux-x86-64-cargo-10.9-environment	cargo-target-env.sh	typed	none	rust-linux.md	implemented	cargo-env	toolchain-environment	linux-x86-64-host-cc-and-pinned-rust-clang22-sdk	tests/cargo-env-test.sh
 same-tree-reuse	workflow	declared	-	typed	scoped	same-tree-reuse.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
 scaffold-drift	checkout	tracked-scaffold-manifest	rules/scaffold.sh	path	none	scaffold-drift.md	implemented	check	checkout	shared-native-source-bound-scaffold	tests/policy-scaffold-drift-test.sh
 script-closure	operation	copied-shared-scripts	rules/script-closure.sh	path	none	script-closure.md	implemented	verify-copy	script-closure	literal-closure-plus-explicit-computed-dependencies	tests/script-closure.bats
