@@ -36,8 +36,10 @@ kext p.pkg Library/Extensions/Boot.kext/Contents/PlugIns/Inner.kext dev.mavergre
 kext p.pkg Library/Extensions/Both.kext dev.mavergreen.p.both boot
 kext p.pkg Library/Extensions/KPI.kext dev.mavergreen.p.kpi library
 kext p.pkg Library/Extensions/Plain%20Name.kext dev.mavergreen.p.plain boot
+kext-script p.pkg preinstall
 kext-exception p.pkg dev.mavergreen.p.boot
-kext-exception p.pkg dev.mavergreen.p.plain'
+kext-exception p.pkg dev.mavergreen.p.plain
+kext-script p.pkg postinstall'
 [ "$out" = "$want" ] || fail "want:
 $want
 got:
@@ -57,6 +59,13 @@ printf 'defaults write /System/Library/Extensions/AppleKextExcludeList.kext/Cont
 sh "$KF" p.pkg --scripts "$w/hand" | grep -qx 'excludelist-script p.pkg preinstall' || fail "a preinstall that edits the exclude list is reported"
 out="$(sh "$KF" p.pkg --scripts "$w/scr")"
 printf '%s\n' "$out" | grep -q excludelist-script && fail "the generated block alone is not reported: $out"
+mkdir "$w/forged"
+awk '{print} /^_kl=/ {print "cp \"$ROOT/tmp/altered.plist\" \"$_kl\""}' "$w/scr/postinstall" > "$w/forged/postinstall"
+out="$(sh "$KF" p.pkg --root "$st" --scripts "$w/forged")" || fail "cannot scan altered generated block"
+printf '%s\n' "$out" | grep -qx 'excludelist-script p.pkg postinstall' || fail "an extra write inside the generated block is reported: $out"
+sed '/^unset _kx _kl _kv _kx_added$/,$d' "$w/scr/postinstall" > "$w/forged/postinstall"
+out="$(sh "$KF" p.pkg --root "$st" --scripts "$w/forged")" || fail "cannot scan truncated generated block"
+printf '%s\n' "$out" | grep -qx 'excludelist-script p.pkg postinstall' || fail "a truncated generated block is reported: $out"
 out="$(sh "$KF" p.pkg --root "" --scripts "")" || fail "empty --root and --scripts are no work"
 [ -z "$out" ] || fail "empty --root and --scripts emit nothing: $out"
 
@@ -76,11 +85,18 @@ cat > "$w/repo/INGREDIENTS.md" <<'INGREDIENTS'
 - no-standalone:recaulk: an installer fixture contains only kext metadata.
 - install-path:Library/Extensions/*: the fixture reads boot kext metadata from the installed path.
 INGREDIENTS
-for scenario in exact dependency;do
+for scenario in exact dependency forged helper-copy;do
  mkdir "$w/dist-$scenario"
  set -- --boot-kext dev.mavergreen.p.boot --boot-kext dev.mavergreen.p.plain --boot-kext dev.mavergreen.p.both
- [ "$scenario" = exact ] || set -- "$@" --boot-kext dev.mavergreen.p.kpi
+ [ "$scenario" != dependency ] || set -- "$@" --boot-kext dev.mavergreen.p.kpi
  sh "$scripts/stage_product.sh" --stage "$st" --product recaulk --name Recaulk --version "$version" --scripts-out "$w/scr" "$@"
+ case "$scenario" in
+  forged)
+   awk '{print} /^_kl=/ {print "cp \"$ROOT/tmp/altered.plist\" \"$_kl\""}' "$w/scr/postinstall" > "$w/forged/postinstall"
+   cat "$w/forged/postinstall" > "$w/scr/postinstall";;
+  helper-copy)
+   printf '\n# fixture modified the packaged helper bytes\n' >> "$st/usr/local/mavergreen/recaulk/libexec/mavergreen/kext-sig-exception";;
+ esac
  sh "$scripts/build_component_pkg.sh" --root "$st" --identifier dev.mavergreen.recaulk --version "$version" \
   --install-location / --scripts "$w/scr" --out "$w/recaulk-$scenario.pkg" > "$w/build.log" 2>&1 ||
   fail "$(cat "$w/build.log")"
@@ -91,11 +107,16 @@ for scenario in exact dependency;do
  rc=0
  sh "$scripts/check-artifact-conformance.sh" --identity-observations "$w/$scenario.report" \
   < "$w/package-facts" > "$w/out" 2> "$w/err" || rc=$?
- expected=0; verdict=pass
- if [ "$scenario" = dependency ];then expected=1;verdict=fail;fi
+ expected=0; verdict=pass; script_verdict=pass
+ case "$scenario" in
+  dependency) expected=1;verdict=fail;;
+  forged|helper-copy) expected=1;verdict=fail;script_verdict=fail;;
+ esac
  [ "$rc" = "$expected" ] || fail "$scenario package returned $rc: $(cat "$w/out" "$w/err")"
  awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="kext-exception-exact" && $3==verdict {found++} END{exit found!=1}' "$w/$scenario.report" ||
   fail "$scenario package has no typed $verdict: $(cat "$w/$scenario.report")"
+ awk -F '\t' -v verdict="$script_verdict" '$1=="result" && $2=="kext-no-bespoke-edit" && $3==verdict {found++} END{exit found!=1}' "$w/$scenario.report" ||
+  fail "$scenario package has no typed script $script_verdict: $(cat "$w/$scenario.report")"
 done
 
 echo "kext-facts OK"
