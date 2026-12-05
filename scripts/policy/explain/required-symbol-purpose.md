@@ -4,6 +4,19 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
 
+The guard can check whether a named definition is present. Evidence about a
+symbol's purpose also needs a measured caller and its actual linked provider.
+On Mavericks 10.9.5, the installed Go 1.27.4-mavericks.31 toolchain built and
+ran a pure Go wall-clock probe. Its runtime trampoline directly calls
+`_clock_gettime`, which the linked Recaulk archive defines.
+
+The published OpenSSH release `10.6p2-mavericks.16` was built from
+`0665f2a26d0f88a4e687f6ce8157812f241f66a2`. Its `ssh` imports
+`_gettimeofday` and its `_monotime_ts` also directly calls the linked Recaulk
+`_clock_gettime`. The released `tests/compat-guard.sh` still describes the
+fallback-only behavior. The inspected package SHA-256 is
+`111863a3138fb6a8c14748122ced1ccf09e44dec1c5174e88be875d4f8cfd8c8`.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
