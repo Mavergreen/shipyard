@@ -18,6 +18,11 @@ run() {
 }
 run 0 discovered
 awk -F '\t' '$1=="identity" && $2=="profile" && $3=="policy-host-enforcement/v2" {profile=1} $1=="identity" && $2=="policy-code-sha256" && length($3)==64 && $3!~/[^0-9a-f]/ {code=1} $1=="result" && $2=="host-policy-new" && $3=="pass" {found=1} END{exit !(profile && code && found)}' "$w/discovered.report"
+catalog=$(sh "$r/scripts/verify-policy-host.sh" --profile enforcement --list)
+[ "$catalog" = policy-new ] || { echo "FAIL: host proof and its catalog disagree: $catalog";exit 1; }
+rc=0
+sh "$r/scripts/verify-policy-host.sh" --list --out "$w/list.report" > "$w/out" 2> "$w/error" || rc=$?
+[ "$rc" -eq 2 ] && [ ! -e "$w/list.report" ] || { echo 'FAIL: list accepted a reporting path';exit 1; }
 printf '#!/bin/sh\nexit 0\n' > "$r/tests/policy-new-test.sh"
 run 2 missing-completion-marker
 awk -F '\t' '$1=="result" && $2=="host-policy-new" && $3=="blocked" {found=1} END{exit !found}' "$w/missing-completion-marker.report"
@@ -55,6 +60,9 @@ printf 'PASS: shipyard-scaffold\n'
 SCAFFOLD
 run 0 new-suites
 awk -F '\t' '$1=="result" {n++;if($3!="pass")bad=1} END{exit bad || n!=9}' "$w/new-suites.report" || { echo 'FAIL: host profile omitted an enforcement suite family';exit 1; }
+sh "$r/scripts/verify-policy-host.sh" --list --profile enforcement > "$w/catalog"
+awk -F '\t' '$1=="result" {sub(/^host-/,"",$2);print $2}' "$w/new-suites.report" > "$w/reported"
+cmp -s "$w/catalog" "$w/reported" || { echo 'FAIL: the runner and its published suite catalog diverged';exit 1; }
 rm "$r/tests/policy-new-test.sh" "$r/tests/policy-later-test.sh" "$r/tests/test-plan-later-test.sh" "$r/tests/release-plan-test.sh" "$r/tests/release-version-test.sh" "$r/tests/release-inventory-test.sh" "$r/tests/test-evidence-later-test.sh" "$r/tests/lifecycle-preflight-test.sh" "$r/tests/shipyard-scaffold-test.sh"
 run 2 no-suites
 printf 'PASS: policy-host-profile\n'
