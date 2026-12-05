@@ -3655,8 +3655,7 @@ It checks out shipyard itself rather than expecting `$SHIPYARD_SCRIPTS`, so it a
 not consume shipyard's CMake side at all (swift-toolchain builds and mirrors — no install step, no
 updater, no `.pkg`). A gate only some repos can run is not a family convention.
 
-Adding a check is cheap; adding one **without its rule here** is a trap for the next person. Land both
-in the same commit.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:92 -->
 
 ## Running a repo's tests
 
@@ -3664,11 +3663,7 @@ in the same commit.
   top-level `tests/*.sh` and `tests/*.bats` — or `ctest` where that is the driver — so a newly added
   test file runs the day it lands. Subdirectories are fixtures and sub-suites with their own entry
   points, not tests to run.
-- **The runner runs test files in parallel, one per CPU, and prints results in file order.** A test
-  file gets stdin from `/dev/null` and runs in its own process group. Parallelism needs `perl` (every
-  macOS and Ubuntu runner has it); without it the runner runs files one at a time, as it used to.
-  `MAVERICKS_TEST_JOBS=1` restores serial runs, for a repo whose tests share a fixed path. Any other
-  value that is not a positive integer is a usage error (exit 2).
+<!-- shipyard-policy retired running-a-repo-s-tests:3 -->
 - **A test that cannot run yet exits 77 to SKIP**, the same idiom as ctest's `SKIP_RETURN_CODE 77`.
   Guard on the artifact you need (`[ -d "$OUT" ] || { echo "not built — skipping"; exit 77; }`) rather
   than failing a CI run that was never going to have it. **"Cannot run" is a fact about the host, never
@@ -3681,10 +3676,7 @@ in the same commit.
   that skips, whether by exit 77 or a bats `# skip`, **fails**, because "needs a Mac" is already
   declared and any other skip means broken. A run that ran no host-agnostic test fails too. It cannot be
   combined with a ctest preset.
-- **`bats` is required, not optional.** `install@v1` installs it on any runner that lacks it, so a
-  `.bats` file with no bats means a broken environment — `run-repo-tests.sh` reports **FAIL**, not
-  SKIP. A skipped assertion is one nobody is checking, which is the hole that let two tests rot.
-  Working locally without bats: `brew install bats-core` (or your platform's package).
+<!-- shipyard-policy retired running-a-repo-s-tests:6 -->
 - **An assertion must be able to fail — on 10.9 too.** On bash < 4.1 (10.9's `/bin/bash`, which
   pkgsrc's bats runs under) a failing `[[ ]]` that is not a test's last command does not fail the
   test, and on any bash a bare `! cmd` never trips errexit: both read as checks and check nothing.
