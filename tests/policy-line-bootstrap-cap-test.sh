@@ -77,6 +77,9 @@ sed 's/1\.27\.x/stable/' "$w/release" > "$release"
 run blocked 'setup-go' unbounded-floating-compiler
 cp "$w/release" "$release"
 git -C "$r" remote add origin https://github.com/Mavergreen/golang-127.git
+printf '[]\n' > "$config"
+run blocked 'could not be verified' known-go-nonobject
+cp "$w/config" "$config"
 git -C "$r" add -A
 status=0
 sh "$here/scripts/policy-check.sh" --root "$r" --kind product --format records > "$w/check" 2>"$w/error" || status=$?

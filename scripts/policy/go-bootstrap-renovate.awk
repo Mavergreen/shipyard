@@ -50,7 +50,11 @@ function exact_cap(dependency, rules, i,path,j,selector,found,matches,opaque,key
  return (found && cap==bound)?"pass":"fail"
 }
 END {
- if(shape["$"]!="map")exit 2
+ if(shape["$"]!="map") {
+  # A valid non-object root cannot declare a Go manager. A known Go repository still needs its configuration.
+  if(("$" in shape) && !go_repository && (inspect=="notification" || inspect=="identify"))exit 0
+  exit 2
+ }
  if(inspect=="notification") {
   for(branch=0;branch<2;branch++) {
    base=branch?"$/regexManagers":"$/customManagers"

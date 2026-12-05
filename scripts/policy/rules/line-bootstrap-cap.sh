@@ -40,12 +40,12 @@ line_discovery() {
  go_origin=0
  if printf '%s\n' "$origin" | grep -Eiq '^mavergreen/golang-[0-9]+$';then go_origin=1;fi
  if tracked "$conf";then
-  inspect_config && awk -v inspect=notification -f "$SELF/go-bootstrap-renovate.awk" "$w/json" > "$w/watches" || return 2
+  inspect_config && awk -v inspect=notification -v go_repository="$go_origin" -f "$SELF/go-bootstrap-renovate.awk" "$w/json" > "$w/watches" || return 2
   if [ -s "$w/watches" ];then
    result fail "$conf" 'the retired notification-only Go release manager is still declared' 'use a consumer build failure to review the need for a new line'
    return
   fi
-  manager=$(awk -v inspect=identify -f "$SELF/go-bootstrap-renovate.awk" "$w/json") || return 2
+  manager=$(awk -v inspect=identify -v go_repository="$go_origin" -f "$SELF/go-bootstrap-renovate.awk" "$w/json") || return 2
  elif [ "$go_origin" = 1 ];then return 2
  else manager=;fi
  if [ -n "$manager" ] || [ "$go_origin" = 1 ];then
@@ -58,7 +58,7 @@ inspect() {
  manager=
  if tracked "$conf";then
   inspect_config || return 2
-  manager=$(awk -v inspect=identify -f "$SELF/go-bootstrap-renovate.awk" "$w/json") || return 2
+  manager=$(awk -v inspect=identify -v go_repository="$repo_line" -f "$SELF/go-bootstrap-renovate.awk" "$w/json") || return 2
  fi
  if [ -z "$manager$repo_line" ];then
   result not-applicable . 'no declared Go bootstrap line was observed' -;return

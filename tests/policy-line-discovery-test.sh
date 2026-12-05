@@ -60,6 +60,10 @@ sed 's/NEXT-LINE-WATCH/other-pin/;s/go-latest/new-go-name/' "$w/retired" > "$con
 run renamed-manager fail 'notification-only Go release manager'
 rm "$config"
 run unavailable-config blocked 'could not be verified'
+printf '[]\n' > "$config"
+run known-go-nonobject blocked 'could not be verified'
 git -C "$r" remote set-url origin https://github.com/Mavergreen/widget
+run ordinary-nonobject not-applicable 'no declared Go release line'
+rm "$config"
 run ordinary-product not-applicable 'no declared Go release line'
 printf 'PASS: policy-line-discovery\n'
