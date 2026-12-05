@@ -31,6 +31,7 @@
 #            standalone-flow <file> archive-first|pkg-first       one per standalone archive: whether its repo declares packaging/<short>.standalone-bundled
 #            standalone-derivation <archive> pass|fail <pkg> <why>   exact one-to-one paired archive and installed product comparison
 #            bundled-requires <archive> pass|fail <pkg> <why>   packaged dependency list and paths pruned from the paired archive
+#            archive-primary <archive> pass|fail <pkg> <why>   selected release recipe and paired archive-derived package
 #            macho         <artifact> <path> <arch> <filetype> <minos> <sdk> <sha256>  one per shipped Mach-O slice
 #            cxxabi-defines <artifact> <path> <arch> <symbol> <visible|hidden>  one per C++ runtime symbol a slice defines beyond Recaulk's back-fills
 #            cxxabi-loads  <artifact> <path> <arch> <load-path>   one per libc++abi a slice loads other than /usr/lib's or libcxx22's (%20-encoded)
@@ -673,13 +674,13 @@ while read -r kind file verdict why install_name requirements; do
     fi
     continue
   fi
-  if [ "$kind" = bundled-requires ];then
-    identity_finding bundled-requires measured
+  if [ "$kind" = bundled-requires ] || [ "$kind" = archive-primary ];then
+    identity_finding "$kind" measured
     case "$verdict" in
       pass) ;;
       fail)
-        identity_finding bundled-requires fail
-        printf 'conformance: bundled-requires: %s from %s (%s)\n' "$why" "$file" "$(dec "$install_name")" >&2
+        identity_finding "$kind" fail
+        printf 'conformance: %s: %s from %s (%s)\n' "$kind" "$why" "$file" "$(dec "$install_name")" >&2
         status=1;;
       *) exit 2;;
     esac
