@@ -17,7 +17,13 @@ sdk=$(sh "$here/scripts/fetch_sdk.sh")
 NM=$cl/bin/llvm-nm;LIPO=$cl/bin/llvm-lipo;OTOOL=$cl/bin/llvm-otool;STRINGS=$cl/bin/llvm-strings;AR=$cl/bin/llvm-ar
 export NM LIPO OTOOL STRINGS AR
 printf 'extern int open(const char*,int,...); int main(void){open("%s/target-ran",1537,0600);return 99;}\n' "$w" > "$w/main.c"
-printf 'extern int clock_gettime(int,void*); int main(void){return clock_gettime(0,0);}\n' > "$w/incompatible.c"
+cat > "$w/incompatible.c" <<'C'
+extern int clock_gettime(int, void *);
+extern int getattrlistbulk(int, void *, void *, unsigned long, unsigned long);
+int main(void) {
+  return clock_gettime(0, 0) || getattrlistbulk(-1, 0, 0, 0, 0);
+}
+C
 compile() {
  "$cl/bin/clang" --no-default-config -w -isysroot "$sdk" -fuse-ld=lld --ld-path="$cl/bin/ld64.lld" -target x86_64-apple-macos10.9 -Wl,-undefined,dynamic_lookup -Wl,-platform_version,macos,10.9,10.9 -Wl,-no_adhoc_codesign "$1" -o "$asset"
 }
@@ -77,6 +83,9 @@ compile "$w/incompatible.c"
 run 1 --dist "$w/dist" --release-context "$w/no-package"
 check_result artifact-coherent pass
 check_result compat-symbols fail
+grep -q 'post-10.9 undefined import(s)' "$w/error" || fail 'the denied imports were not named'
+grep -Eq '^[[:space:]]*_clock_gettime$' "$w/error" || fail 'the clock import was not named'
+grep -Eq '^[[:space:]]*_getattrlistbulk$' "$w/error" || fail 'the later import was not named'
 
 printf '1.2\n' > "$r/VERSION";git -C "$r" add -f VERSION
 run 1 --dist "$w/dist" --release-context "$w/no-package"
@@ -84,4 +93,6 @@ check_result version-untracked fail
 if awk -F '\t' '$1=="result" && ($2=="artifact-coherent" || $2=="compat-symbols") {seen=1} END{exit !seen}' "$w/out";then
  fail 'artifact code ran after checkout failure'
 fi
+sh "$here/scripts/policy-check.sh" --list > "$w/registered"
+grep -q '^compat-symbols[[:blank:]]implemented[[:blank:]]' "$w/registered" || fail 'the measured compatibility gate was not registered'
 printf 'PASS: policy-distribution-tier\n'
