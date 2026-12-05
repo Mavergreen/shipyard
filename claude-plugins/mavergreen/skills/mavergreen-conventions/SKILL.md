@@ -2247,8 +2247,8 @@ is worse than none.
 
 | Slice | Records | SDK comes from |
 |---|---|---|
-| x86_64 | minos 10.9, sdk 10.9 | `fetch_sdk.sh` (MacOSX10.9.sdk) |
-| arm64 | minos 11.0, sdk 11.3 | `fetch_sdk.sh --arch arm64` (MacOSX11.3.sdk) |
+| x86_64 | `shipyard-check --explain sdk-pin` <!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:5 --> | |
+| arm64 | `shipyard-check --explain sdk-pin` <!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:6 --> | |
 
 This covers every toolchain's host slices too (clang22's and the cmake product's arm64 slices). The pins and the rule live in exactly one place, `scripts/sdk-pins.sh`.
 
