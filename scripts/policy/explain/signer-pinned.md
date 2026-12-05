@@ -14,9 +14,10 @@ selection.
 `scripts/policy/installer-signer.sh` checks a captured package using macOS
 Installer trust and compares the leaf signer with the exact pinned identity.
 It reports the SHA-256 of the verified bytes. The adapter has fixture coverage
-and native unsigned-package rejection. Swift's separate installer verification
-still needs adoption of the shared leaf check and an observed trusted-package
-result. [Apple package signature verification](https://developer.apple.com/documentation/Security/resolving-common-notarization-issues)
+and native unsigned-package rejection. The official Swift 6.4.2 macOS
+installer passed the exact Swift Open Source leaf check on macOS. Its observed
+SHA-256 was `0a7d8489900d21dbf5f0187cb570e646a4c0226d0ddef2cbde8c7f54dfe79736`.
+The Swift consumer still uses its own verifier. [Swift installer signing](https://www.swift.org/install/macos/package_installer/) [Swift 6.4.2 package](https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg)
 
 ## Source context
 
