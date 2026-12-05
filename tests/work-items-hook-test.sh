@@ -19,6 +19,7 @@ asks() {
   out="$(call "$@")" || fail "the hook exited non-zero for $2 in $1"
   printf '%s' "$out" | grep -q '"permissionDecision": *"ask"' || fail "no ask for $2 $3 in $1: $out"
   printf '%s' "$out" | grep -q 'QUEUE.md' || fail "the ask does not say where work items go: $out"
+  printf '%s' "$out" | grep -Fq 'Approve only if you asked for it.' || fail "the ask omits the approval condition: $out"
 }
 quiet() {
   out="$(call "$@")" || fail "the hook exited non-zero for $2 in $1"
