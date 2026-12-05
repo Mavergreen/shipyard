@@ -2,7 +2,30 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+Use `lifecycle-preflight.sh --shipyard-pin-review DIRECTORY` with the usual
+push proposal and observations to review one temporary patch pin. This
+option checks one named, tracked workflow's direct Shipyard `uses` change
+from `@v1` to a published `@v1.0.N`, alongside the rationale and the condition
+for restoring `@v1`. The report records the release ID, exact tag commit,
+GitHub's own immutability flag and the evidence digests. A tag whose API
+ref points directly to the commit is supported.
+
+The evidence directory contains `release.json` and `ref.json` from the
+public Shipyard `releases/tags/TAG` and `git/ref/tags/TAG` API endpoints.
+Its `intent.tsv` has the `shipyard-consumer-pin-intent/v1` schema, ten
+three-field `identity` rows and an `end` row with count 10. Use the proposal's
+`base-revision` and `revision`, the observation's Unix `sampled-at`, the
+`workflow` path, the `uses` target without its ref, the patch `tag` and its
+`commit`, the `reason`, `exit-ref` set to `@v1`, and a concrete `exit`
+condition. The observation must be current. The reviewer decides whether
+the selected release precedes the regression and whether the reason and
+exit condition warrant a temporary exception.
+
+The review operation is read-only. The supplied metadata remains an
+observation, and maintainer approval and push authorization are separate.
+
+Runner: `scripts/policy/workflow/consumer-pin-review.sh` via
+`scripts/lifecycle-preflight.sh`. Tier: decision.
 
 ## Source context
 
