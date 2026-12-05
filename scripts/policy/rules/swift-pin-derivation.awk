@@ -52,6 +52,7 @@ function require_tool_path(key, locator,uses_version,uses_tag) {
  locator=value[key]
  sub(/[?#].*$/,"",locator)
  if(key=="TOOLCHAIN_ASSET")sub(/^.*\//,"",locator)
+ else if(!sub(/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\/]+\//,"",locator))locator=""
  uses_version=index(locator,"${SWIFT_VERSION}")
  uses_tag=index(locator,"${SWIFT_TAG}")
  if(quoted[key] || !(uses_version || uses_tag) || tolower(locator)~/swift-[0-9]+([.][0-9]+)+-release/ ||
