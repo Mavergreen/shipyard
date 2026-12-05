@@ -9,6 +9,12 @@ main-branch dispatch and the normal shared version check before any publisher
 can run. Other workflow forms and downstream product consumers remain in
 migration.
 
+The family conventions gate reads version utility invocations from native
+workflow shell steps. A literal repeat of the same product at the root and current commit within
+one step is rejected. A predecessor query and a distinct product have separate
+purposes. The gate recognizes a direct call to the shared derivation while
+skipping command names in prose and disabled steps.
+
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
 ## Source context

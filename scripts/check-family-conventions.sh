@@ -1048,14 +1048,17 @@ fi
 
 # spec: SKILL.md "Family conventions" check 40b -- release.yml derives its version with
 #       release-version.sh and with no other deriver.
-_rel40="$(grep -v '^[[:space:]]*#' "$REL" || :)"
 _fix40b='derive the version once with sh "$SHIPYARD_SCRIPTS/release-version.sh" --product <short> --mode "$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")" and pass it to every job (see the conventions skill, check 40b)'
-for _n in resolve-version self-upstream-version shipyard-version version; do
-  printf '%s\n' "$_rel40" | grep -qE "(^|[^-[:alnum:]_])$_n\\.sh" \
-    && fail "$REL takes its version from $_n.sh, not release-version.sh" "$_fix40b"
-done
-printf '%s\n' "$_rel40" | grep -qE '(^|[^-[:alnum:]_])release-version\.sh' \
-  || fail "$REL never calls release-version.sh" "$_fix40b"
+if _version_programs=$(sh "$SELF/policy/rules/release-version-programs.sh" "$REL"); then
+  _version_alternate=$(printf '%s\n' "$_version_programs" | awk -F '\t' '$1~/^(resolve-version|self-upstream-version|shipyard-version|version)[.]sh$/ {print $1;exit}')
+  [ -z "$_version_alternate" ] || fail "$REL takes its version from $_version_alternate, not release-version.sh" "$_fix40b"
+  printf '%s\n' "$_version_programs" | awk -F '\t' '$1=="release-version.sh" {found=1} END{exit !found}' \
+    || fail "$REL never calls release-version.sh" "$_fix40b"
+  _version_duplicate=$(printf '%s\n' "$_version_programs" | awk -F '\t' '$1=="release-version.sh" && $2!="-" && seen[$2,$3]++ {print $2;exit}')
+  [ -z "$_version_duplicate" ] || fail "$REL derives the release version more than once in one step for $_version_duplicate" "$_fix40b"
+else
+  fail "could not inspect the release version commands in $REL" "$_fix40b"
+fi
 
 # spec: SKILL.md "Family conventions" check 40c -- release.yml has a version-check job on an ubuntu-*
 #       runner that runs check-release-version.sh --publishing, and every job on a macos-* or xcode-*

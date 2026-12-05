@@ -43,22 +43,33 @@ function wrapper_path(word) {
   return word=="build/version.sh" || word=="./build/version.sh" ||
          word=="$GITHUB_WORKSPACE/build/version.sh" || word=="${GITHUB_WORKSPACE}/build/version.sh"
 }
-function history_script(word) {
+function history_script(word,dynamic) {
+ if(history_program_names) {
+  if(fndef || (word~/^[$]/ && !dynamic))return 0
+  if(word~/(^|\/)(self-upstream-version|resolve-version|shipyard-version|version)[.]sh$/)return 1
+ }
  if(wrapper_path(word))return 1
  return word~/^(\$SHIPYARD_SCRIPTS\/|\$[{]SHIPYARD_SCRIPTS[}]\/|[.]?\/[.]shipyard\/scripts\/|[.]shipyard\/scripts\/|[.]\/scripts\/|scripts\/)(release-version|self-upstream-version|check-release-version|resolve-version|upstream-notes|release-notes|version)[.]sh$/
 }
-function finish_history( target) {
+function finish_history( target,product) {
  if(history_call) {
   target=history_root
   if(history_need_root || target=="" || history_env_override ||
      (history_moved && target!~/^[$](GITHUB_WORKSPACE|[{]GITHUB_WORKSPACE[}])($|\/)/))target="@unknown"
-  print history_line "\t" target
+  if(!history_program_names)print history_line "\t" target
+  else if(!history_program_historical) {
+   product=history_program_product
+   if(product=="" || target!="." || history_program_at_ref || ENVIRON["SHIPYARD_VERSION_CWD"]!=".")product="-"
+   print history_program "\t" product "\t" ENVIRON["SHIPYARD_VERSION_STEP"]
+  }
  }
  history_call=history_need_root=history_env_override=0
- history_root=""
+ history_root="";history_program_product=""
+ history_program_operand=history_program_historical=history_program_at_ref=0
 }
 function start_history() {
  history_call=1;history_line=FNR;history_root=".";cmdpos=0
+ history_program=w;sub(/.*\//,"",history_program)
  if(wrapper_path(w) && w~/^[$]/)history_root="$GITHUB_WORKSPACE"
 }
 function finish_cmake() {
@@ -338,6 +349,14 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
     return
   }
   if(history_call) {
+    if(history_program_names && history_program=="release-version.sh") {
+      if(history_program_operand) {
+        history_program_product=(!history_program_product && w~/^[A-Za-z0-9_][A-Za-z0-9_-]*$/)?w:"-"
+        history_program_operand=0
+      } else if(w=="--product")history_program_operand=1
+      else if(w=="--previous" || w=="--no-derive")history_program_historical=1
+      else if(w=="--ref")history_program_at_ref=1
+    }
     if(history_need_root){history_root=w;history_need_root=0}
     else if(w=="--root")history_need_root=1
     else if(w~/^--root=/)history_root="@unknown"
@@ -359,7 +378,7 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
   if (check == "version-wrapper-use" || check=="history-version-use") {
     if (wrapper_shell) {
       if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/))return
-      if (check=="history-version-use"){if(history_script(w))start_history()}
+      if (check=="history-version-use"){if(history_script(w,dynamic))start_history()}
       else if (wrapper_path(w))report("build/version.sh")
       wrapper_shell=0;cmdpos=0;return
     }
@@ -367,7 +386,7 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
     if (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^(source|[.])$/) {wrapper_shell=1;return}
     if (check=="history-version-use") {
       if(base~/^(cd|pushd|popd)$/)history_moved=1
-      if(history_script(w)){start_history();return}
+      if(history_script(w,dynamic)){start_history();return}
     } else if (wrapper_path(w))report("build/version.sh")
   }
   if (check=="compiler-deviation" && w~/(^|\/)xcrun$/) {compiler_xcrun=1;cmdpos=0;return}
@@ -535,6 +554,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
     }
     if (!inword) { inword = 1; w = "" }
     if (wrapper_cp && c == "*")word_star=1
+    if (history_program_names && c == "$")word_dynamic=1
     if (signing_call && (c=="$" || c=="*" || c=="?" || c=="["))word_dynamic=1
     w = w c; i++
   }
