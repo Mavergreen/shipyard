@@ -4,6 +4,12 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
 
+The release-body validator rejects standalone Markdown headings for installation,
+install steps, usage, and known limits or limitations. Fenced examples and
+release-specific change headings remain valid. The generator strips the retired
+human-edit mark and the validator refuses a body that still carries it. These
+checks leave the placement of arbitrary prose for review.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
