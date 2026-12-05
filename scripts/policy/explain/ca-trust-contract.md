@@ -1,13 +1,22 @@
 # ca-trust-contract
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the fixed CA package path and trust filter inputs.
 
-Use `sh scripts/policy/ca-bundle-package.sh PACKAGE` to check the packaged
-path and ownership from the actual component metadata and validated payload.
-The report binds the package and bundle digests. Installed TLS-deny behavior
-and consumer trust-union paths still need separate evidence.
+Run `sh scripts/policy/ca-bundle-package.sh --trust-index PACKAGE` to measure
+the actual registered component. The shipped initial bundle and pristine
+copy must be identical and root-owned, and the root-owned index must list the
+SHA-1 certificate fingerprints in exact bundle order. The CA filtering code
+uses those fingerprints to select the corresponding array positions when a
+Mac's administrator denies a root for TLS. The report includes SHA-256
+digests of the package, bundle and index. The existing one-argument
+package-path check is also available.
 
-Existing or intended home: `scripts/product-name.sh`. Tier: checkout.
+The exact published CA Certs package `3.135.0-mavericks.1`
+(`6e751930b6c005458f3a918161c2b800cb93aa9495988c45aa161e451ee4f071`)
+ships 109 indexed certificates. The CA repo's administrator-deny fixture
+also passes on Mavericks using an exported plist fixture. Installed
+certificate filtering and consumer keychain vetoes require their own
+native runtime evidence.
 
 ## Source context
 

@@ -46,4 +46,30 @@ build dev.mavergreen.ca-certs "$prefix" linked
 run linked 1
 grep -qF 'regular file at the fixed CA bundle path' "$w/err"
 run missing 2
+rm "$w/stage/$leaf"
+mkdir -p "$w/stage/share/ca-certs"
+idx=$w/stage/share/ca-certs/ca-certificates.sha1
+pristine=$w/stage/share/ca-certs/ca-certificates.crt
+for name in first second;do
+ openssl req -nodes -x509 -newkey rsa:2048 -days 1 -subj "/CN=$name" -keyout "$w/key" -out "$w/$name.pem" > "$w/openssl.log" 2>&1 || { cat "$w/openssl.log";exit 1; }
+ openssl x509 -in "$w/$name.pem" -noout -sha1 -fingerprint > "$w/fingerprint"
+ sed 's/^[^=]*=//;s/://g' "$w/fingerprint" >> "$idx"
+done
+cat "$w/first.pem" "$w/second.pem" > "$pristine"
+cp "$pristine" "$w/stage/$leaf"
+build dev.mavergreen.ca-certs "$prefix" indexed
+sh "$checker" --trust-index "$w/indexed.pkg" > "$w/out"
+sh "$here/scripts/policy/format.sh" validate "$w/out"
+grep -q 'result[[:space:]]ca-trust-contract[[:space:]]pass' "$w/out"
+awk '{line[NR]=$0} END{for(i=NR;i>0;i--)print line[i]}' "$idx" > "$w/reversed"
+cp "$w/reversed" "$idx"
+build dev.mavergreen.ca-certs "$prefix" reversed
+rc=0;sh "$checker" --trust-index "$w/reversed.pkg" > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" -eq 1 ] && [ ! -s "$w/out" ]
+grep -q 'fingerprints are not in the shipped certificate order' "$w/err"
+cp "$w/second.pem" "$w/stage/$leaf"
+build dev.mavergreen.ca-certs "$prefix" different-copy
+rc=0;sh "$checker" --trust-index "$w/different-copy.pkg" > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" -eq 1 ] && [ ! -s "$w/out" ]
+grep -q 'initial CA bundle differs from the pristine copy' "$w/err"
 printf 'PASS: policy-ca-bundle-package\n'
