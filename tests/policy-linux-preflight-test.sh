@@ -11,7 +11,9 @@ policy_fixture "$r"
 mkdir -p "$r/.github/workflows"
 ln -s "$here" "$r/.shipyard"
 cat > "$w/release" <<'YAML'
-on: push
+on:
+  push:
+    branches: [main]
 jobs:
   version-check:
     runs-on: ubuntu-latest
@@ -96,6 +98,10 @@ grep -F 'notes-early: pass' "$w/ci"
 grep -F 'pins-early: pass' "$w/ci"
 grep -F 'version-linux-gate: pass (.github/workflows/release.yml:worker)' "$w/ci"
 grep -F 'version-linux-gate: pass (.github/workflows/release.yml:publish)' "$w/ci"
+grep -F 'release-model-declared: pass (.github/workflows/release.yml) auto-cut on main' "$w/ci"
+sed 's/branches: \[main\]/branches: [main, feature]/' "$w/release" > "$release"
+run unguarded-shipping 1 "$w/ci-entry"
+grep -F 'release-model-declared: fail' "$w/unguarded-shipping"
 sed 's/--version "$t"/--version v1.0.0/' "$w/release" > "$release"
 run stale-tag 2 "$w/ci-entry"
 grep -F 'version-linux-gate: blocked (.github/workflows/release.yml:version-check)' "$w/stale-tag"
