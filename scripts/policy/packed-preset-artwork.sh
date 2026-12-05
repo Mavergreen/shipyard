@@ -8,23 +8,10 @@ volume=$1;product=$2;config=$3;deviations=$4
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$SELF/deviation-reason.sh"
 die() { printf 'packed-preset-artwork: %s\n' "$1" >&2;exit "$2"; }
-declaration() {
-  LC_ALL=C awk -v key="$1" '
-    index($0,key "=")==1 {
-      n++;v=substr($0,length(key)+2);sub(/\r$/,"",v);sub(/^[ \t]+/,"",v)
-      quote=substr(v,1,1)
-      if(quote=="\047" || quote=="\"") {
-        v=substr(v,2);end=index(v,quote)
-        if(!end || substr(v,end+1)!~/^[ \t]*(#.*)?$/)bad=1
-        v=substr(v,1,end-1)
-      } else {sub(/[ \t]+#.*/,"",v);sub(/[ \t]+$/,"",v);if(v~/[ \t]/)bad=1}
-    }
-    END{if(bad || n>1)exit 2;print v}
-  ' "$config"
-}
-vendor_path=$(declaration ICON_GLOB) || die 'cannot read a literal vendor ICON_GLOB' 2
+. "$SELF/policy/preset-literal.sh"
+vendor_path=$(shipyard_preset_declaration ICON_GLOB "$config") || die 'cannot read a literal vendor ICON_GLOB' 2
 case "$vendor_path" in /*);;*)die 'the vendor ICON_GLOB needs an absolute package path' 2;;esac
-fingerprint=$(declaration ICON_URL_FINGERPRINT) || die 'cannot read the recorded vendor image digest' 2
+fingerprint=$(shipyard_preset_declaration ICON_URL_FINGERPRINT "$config") || die 'cannot read the recorded vendor image digest' 2
 vendor_sha=${fingerprint%% *}
 case "$vendor_sha" in sha256:*)vendor_sha=${vendor_sha#sha256:};;*)vendor_sha=;;esac
 case "$vendor_sha" in *[!0-9a-f]*)vendor_sha=;;esac

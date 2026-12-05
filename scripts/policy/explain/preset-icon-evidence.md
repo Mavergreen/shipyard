@@ -1,8 +1,15 @@
 # preset-icon-evidence
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for exact supplied preset source-check receipts and retained PNG bytes.
 
-Existing or intended home: `scripts/check-preset-icons.sh`. Tier: artifact.
+Run `scripts/policy/preset-icon-receipt.sh ROOT COMMIT PRESET ARTIFACT_DIR`
+to replay the source binding and retained `icon.png` digest without running
+the preset or querying any external service. The expected commit is supplied
+by the caller. The receiver checks the committed accepted fingerprint and
+the declared source and archive types. A recorded mismatch is a measured
+failure and an unavailable required provider observation is blocked.
+The supplied receipt identifies external observations. Provenance of the
+workflow upload and automated release binding remain separate.
 
 The package artifact checker compares recorded fingerprint, source, and
 capture declarations with the exact committed preset. A packaged preset
