@@ -1,0 +1,22 @@
+name: build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: @build-runner@
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build for Mac OS X 10.9
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "10.9"
+        run: sh build/build.sh

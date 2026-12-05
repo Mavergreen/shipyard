@@ -135,4 +135,21 @@ printf 'clang22\tclang\t22\tMavergreen/clang-22\t<23\n' > "$w/clang-expected"
 cmp -s "$w/clang-expected" "$w/clang-line" || exit 1
 grep -qF '"matchDepNames":["llvm-22"],"allowedVersions":"<23"' "$w/clang-22/.github/renovate.json"
 grep -qF '"extractVersionTemplate":"^llvmorg-(?<version>.+)$"' "$w/clang-22/.github/renovate.json"
+# spec: scripts/shipyard-scaffold.sh -- product target initialization chooses a declared modern CI host while retaining the Mavericks deployment floor.
+for host in linux modern-macos;do
+ sed '$d' "$w/facts" > "$w/target-facts"
+ printf 'identity\tbuild-host\t%s\nend\t5\n' "$host" >> "$w/target-facts"
+ sh "$here/scripts/shipyard-scaffold.sh" outside-upstream widget --out "$w/target-$host" --facts "$w/target-facts" > "$w/target-result"
+ sh "$here/scripts/shipyard-scaffold.sh" --check "$w/target-$host" > "$w/target-check"
+ sh "$here/scripts/policy/workflow/model.sh" read "$w/target-$host/.github/workflows/ci.yml" --out "$w/target-$host.model"
+ case "$host" in linux) runner=ubuntu-latest;;modern-macos) runner=macos-latest;;esac
+ awk -F '\t' -v runner="$runner" '
+  $1=="scalar" && $2=="$/jobs/build/runs-on" && $3=="string" && $4==runner {host=1}
+  $1=="scalar" && $2=="$/jobs/build/steps/1/env/MACOSX_DEPLOYMENT_TARGET" && $3=="string" && $4=="10.9" {floor=1}
+  END {exit !(host && floor)}' "$w/target-$host.model" || { echo "FAIL: $host scaffold moved its deployment floor or used the wrong runner";exit 1; }
+done
+sed '$d' "$w/facts" > "$w/unsupported-host"
+printf 'identity\tbuild-host\tmavericks\nend\t5\n' >> "$w/unsupported-host"
+rc=0;sh "$here/scripts/shipyard-scaffold.sh" outside-upstream widget --out "$w/native-build" --facts "$w/unsupported-host" > "$w/native-build-report" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && [ ! -e "$w/native-build" ] && [ ! -s "$w/native-build-report" ] || { echo 'FAIL: scaffold accepted a Mavericks CI runner';exit 1; }
 printf 'PASS: shipyard-scaffold\n'

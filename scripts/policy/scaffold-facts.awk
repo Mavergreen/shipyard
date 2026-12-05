@@ -12,17 +12,19 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!=want)bad=1;next}
  if($1=="end") {if(NF!=2 || $2!~/^[0-9]+$/ || $2+0!=n)bad=1;done=1;next}
  n++
  if(NF!=3 || $1!="identity" || seen[$2]++)bad=1
- if(index(" " line_fields " " optional_fields " ", " " $2 " ") && $2!="")line_count++
+ if($2=="build-host")target_count++
+ else if(index(" " line_fields " " optional_fields " ", " " $2 " ") && $2!="")line_count++
  else if($2!~/^(product|versioning|upstream-version|release-model)$/ && (!manifest || $2!~/^(kind|short)$/))bad=1
  v[$2]=$3
 }
 END {
  kind=(manifest?v["kind"]:ENVIRON["SCAFFOLD_KIND"]);short=(manifest?v["short"]:ENVIRON["SCAFFOLD_SHORT"])
- if(!done || n!=(manifest?6:4)+line_count || kind!~/^(outside-upstream|own-upstream|no-pkg)$/ || short!~/^[a-z0-9][a-z0-9-]*$/)bad=1
+ if(!done || n!=(manifest?6:4)+line_count+target_count || kind!~/^(outside-upstream|own-upstream|no-pkg)$/ || short!~/^[a-z0-9][a-z0-9-]*$/)bad=1
  if(v["product"]!~/^[A-Za-z0-9][A-Za-z0-9 .+_-]*$/ || v["upstream-version"]!~/^[A-Za-z0-9][A-Za-z0-9.+_-]*$/)bad=1
  if(v["versioning"]!~/^(port|self-upstream-date|date-semver|counter|semver)$/ || v["release-model"]!~/^(auto-cut|deliberate)$/)bad=1
  if((kind=="outside-upstream" || v["release-model"]=="auto-cut") && v["versioning"]!="port")bad=1
  if(v["versioning"]=="counter" && v["upstream-version"]!~/^[0-9]+[.][0-9]+$/)bad=1
+ if(target_count && (kind=="no-pkg" || v["build-host"]!~/^(linux|modern-macos)$/))bad=1
  if(line_count) {
    if(kind!="outside-upstream" || !derive_line(v["upstream-version"],v["line-basis"],line))bad=1
    if(v["repository"]!~/^Mavergreen\/[a-z0-9]([a-z0-9-]*[a-z0-9])?-[0-9]+$/ ||
@@ -48,5 +50,6 @@ END {
    for(i=1;i<=5;i++)print "identity\t" line_keys[i] "\t" v[line_keys[i]]
    for(i=1;i<=2;i++)if(optional_keys[i] in seen)print "identity\t" optional_keys[i] "\t" v[optional_keys[i]]
  }
- print "end\t" 6+line_count
+ if(target_count)print "identity\tbuild-host\t" v["build-host"]
+ print "end\t" 6+line_count+target_count
 }

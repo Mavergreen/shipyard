@@ -1,6 +1,6 @@
 # product-target
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for package scaffolds with a declared build host. Set the scaffold fact `build-host` to `linux` or `modern-macos`. The owned build workflow targets Mac OS X 10.9 from that runner, while the product recipe remains editable. The emitted configuration is initialization evidence. A finished package, updater and compatibility proof are measured later.
 
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: decision.
 

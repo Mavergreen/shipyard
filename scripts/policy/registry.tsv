@@ -228,7 +228,7 @@ preset-root-derived	checkout	shared-presets	rules/presets.sh	configure-preset	no
 producer-complete	artifact	declared	rules/artifact.sh	typed	none	producer-complete.md	implemented	check	artifact	source-planned-dist,pinned-readers	tests/policy-distribution-tier-test.sh
 product-disclaimer	decision	declared	-	typed	scoped	product-disclaimer.md	planned	check	decision	legacy-home=scripts/render-manifest.sh	pending
 product-single-prefix	runtime	declared	-	typed	scoped	product-single-prefix.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
-product-target	decision	declared	-	typed	scoped	product-target.md	planned	check	decision	legacy-home=scripts/shipyard-scaffold.sh	pending
+product-target	decision	declared-scaffold-build-target	rules/scaffold-render.sh	typed	none	product-target.md	implemented	initialize-build-target	shipyard-scaffold	declared-modern-ci-host-and-mavericks-deployment-target	tests/shipyard-scaffold-test.sh
 progress-observable	operation	shared-verified-download-progress	download.sh	typed	none	progress-observable.md	implemented	fetch-extract	network-download	opt-in-stderr-and-stable-stdout	tests/mavericks_fetch.bats
 publish-eligible	workflow	declared	-	typed	scoped	publish-eligible.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
 publish-predicted	decision	declared	-	typed	scoped	publish-predicted.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
