@@ -159,6 +159,47 @@ for scenario in classic ruleset unrelated absent denied malformed;do
  awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="settled-required" && $3==verdict {ok=1} $1=="intent" {bad=1} END{exit !(ok && !bad)}' "$w/out" ||
   fail "$scenario settled status omitted a read-only verdict"
 done
+
+# spec: scripts/policy/remote.sh -- auditing configured branch contexts is independent of an authenticated PR producer proof.
+{
+ awk -F '\t' 'BEGIN{OFS="\t"} $1=="schema"{print} $1=="identity"{if($2=="kind")$3="observations";print} $1=="desired" && $2=="remote-audit"{print}' "$w/desired"
+ printf 'end\t6\n'
+} > "$w/settings-no-context"
+sh "$scripts/policy/remote.sh" evaluate < "$w/settings-no-context" > "$w/no-context-result" ||
+ fail 'source with no context declaration required remote metadata'
+awk -F '\t' '$1=="result" && $2=="remote-audit" && $3=="not-applicable" && $6=="no-source-declared-required-contexts" {found=1} END{exit !found}' "$w/no-context-result" ||
+ fail 'no declared branch status became a successful provider audit'
+printf 'on: pull_request\njobs:\n  conventions:\n    uses: Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1\n' > "$r/.github/workflows/conventions.yml"
+git -C "$r" add .github/workflows/conventions.yml
+git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'adopt a second declared check'
+sh "$scripts/policy/remote.sh" export --root "$r" --repo Mavergreen/demo --revision HEAD > "$w/settings-desired"
+contexts=$(printf '%s\n' 'conventions / conventions' ingredients-settled | sh "$scripts/policy/format.sh" encode)
+awk -F '\t' -v expected="declared-contexts:$contexts" '
+ $1=="desired" && $2=="remote-audit" && $3=="Mavergreen/demo" && $4=="github-required-checks" && $5==expected {found++}
+ END{exit found!=1}' "$w/settings-desired" || fail 'remote audit export did not preserve the exact source-declared contexts'
+for scenario in configured wrong-label unrelated-rule denied wrong-locator missing-classic;do
+ rc=0;want=0;verdict=pass;status=observed
+ locator=required-check-metadata:Mavergreen/demo/main
+ classic='"strict":false,"contexts":["conventions / conventions"],"checks":[]'
+ rules='[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"ingredients-settled","integration_id":7}]}}]'
+ case "$scenario" in
+  wrong-label)classic='"strict":false,"contexts":["conventions/conventions"],"checks":[]';want=1;verdict=fail;;
+  unrelated-rule)rules='[{"type":"update","parameters":{"required_status_checks":[{"context":"ingredients-settled"}]}}]';want=1;verdict=fail;;
+  denied)status=denied;want=2;verdict=blocked;;
+  wrong-locator)locator=required-check-metadata:Mavergreen/demo/other;want=2;verdict=blocked;;
+  missing-classic)classic='"strict":false,"contexts":["conventions / conventions"]';want=2;verdict=blocked;;
+ esac
+ value=$(printf '{"schema":"github-required-check-metadata/v1","repository_id":123,"branch":"main","legacy":{%s},"rules":%s}' "$classic" "$rules")
+ [ "$status" = observed ] || value=
+ {
+  awk -F '\t' 'BEGIN{OFS="\t"} $1=="schema" {print} $1=="identity" {if($2=="kind")$3="observations";print} $1=="desired" && $2=="remote-audit" {print}' "$w/settings-desired"
+  printf 'observation\tremote-audit\tMavergreen/demo\toperator\t%s\t%s\t%s\t2026-12-04T00:00:00Z\nend\t7\n' "$status" "$value" "$locator"
+ } > "$w/input"
+ sh "$scripts/policy/remote.sh" evaluate < "$w/input" > "$w/out" 2> "$w/error" || rc=$?
+ [ "$rc" = "$want" ] || { cat "$w/error" "$w/out";fail "$scenario remote settings returned $rc expected $want"; }
+ awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="remote-audit" && $3==verdict {found++} $1=="intent" {bad=1} END {exit (found!=1 || bad)}' "$w/out" ||
+  fail "$scenario remote settings omitted its read-only outcome"
+done
 sh "$scripts/policy-check.sh" --list > "$w/list"
 if ! awk -F '\t' '$1=="automerge-enabled" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage still hides the remote implementation';fi
 if ! awk -F '\t' '$1=="repo-public" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list repository visibility';fi
@@ -166,6 +207,7 @@ for id in $topic_rules;do
  if ! awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail "public coverage does not list $id";fi
 done
 if ! awk -F '\t' '$1=="org-secret-only" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list organization secret shadowing';fi
+if ! awk -F '\t' '$1=="remote-audit" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list the remote settings audit';fi
 if ! awk -F '\t' '$1=="settled-required" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list settled status';fi
 [ "$bad" = 0 ] || exit 1
 printf 'PASS: policy-remote-contract\n'

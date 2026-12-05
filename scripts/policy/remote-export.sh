@@ -27,6 +27,9 @@ printf 'schema\tshipyard-remote/v1\nidentity\tkind\tdesired\nidentity\tpolicy-ve
 printf 'desired\tautomerge-enabled\t%s\tgithub-automerge\ttrue\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\trepo-public\t%s\tgithub-repository-visibility\tpublic\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-required-checks\t%s\tgithub-required-checks\t%s\trepository\t%s\n' "$repo" "$checks" "$revision"
+# spec: tests/policy-remote-contract-test.sh -- the read-only settings audit keeps exact declared labels alongside the producer digest.
+declared_contexts=$(sh "$SELF/format.sh" encode < "$w/checks") || exit 2
+printf 'desired\tremote-audit\t%s\tgithub-required-checks\tdeclared-contexts:%s\trepository\t%s\n' "$repo" "$declared_contexts" "$revision"
 printf 'desired\torg-secret-only\t%s\tgithub-organization-secret-shadowing\tMAVERICKS_VM_KEY,PINS_BOT_PRIVATE_KEY,SPARKLE_PRIVATE_KEY\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-actions-policy\t%s\tgithub-actions-policy\tread-no-approve\trepository\t%s\n' "$repo" "$revision"
 topic_rules=0
@@ -41,4 +44,4 @@ if grep -qx ingredients-settled "$w/checks";then
  settled=1
 fi
 extra=$(awk -F '\t' '$1=="requirement" {n++} END{print n+0}' "$w/capabilities")
-printf 'end\t%s\n' "$((10+topic_rules+extra+settled))"
+printf 'end\t%s\n' "$((11+topic_rules+extra+settled))"

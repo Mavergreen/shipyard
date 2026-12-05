@@ -250,7 +250,7 @@ release-model-declared	workflow	declared	-	typed	scoped	release-model-declared.m
 release-run-lock	remote	release-dispatch	release-run-guard.sh	typed	none	release-run-lock.md	implemented	check	cut-release	complete-exact-release-run-queue	tests/cut-release.bats
 release-token-scoped-tag	workflow	shared-publisher	workflow/publisher-retry.sh	action-step	none	release-token-scoped-tag.md	implemented	check	workflow	source-bound-publisher-token-input	tests/policy-publisher-token-test.sh
 release-wire-migration	operation	release-state-decision	rules/release-needed.sh	typed	none	release-wire-migration.md	implemented	decide-release-state	release-needed	complete-release-records;versioned-state-digests	tests/release-needed-test.sh
-remote-audit	remote	declared	-	typed	scoped	remote-audit.md	planned	check	remote	legacy-home=fleet:configure	pending
+remote-audit	remote	source-declared-main-check-contexts	remote.sh	typed	none	remote-audit.md	implemented	check	remote	exact-source-contexts-and-observed-effective-main-protection	tests/policy-remote-contract-test.sh
 renovate-manager-current	checkout	declared	-	typed	scoped	renovate-manager-current.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 renovate-path	checkout	tracked-config-paths	rules/renovate.sh	path	scoped	renovate-path.md	implemented	check	checkout	shared-deviation-parser	tests/policy-renovate-path-test.sh
 renovate-shared-preset	checkout	tracked-canonical-config	rules/renovate.sh	path	none	renovate-shared-preset.md	implemented	check	checkout	native-json-reader	tests/policy-renovate-preset-test.sh

@@ -1,6 +1,6 @@
 # remote-audit
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the observed repository settings. Fleet reads auto-merge and the effective classic and active ruleset protections. The native audit compares the complete branch-protection observation with every exact context declared by the source workflows. It reports a missing required context as drift and unreadable protection as unavailable. Proving an actual pull-request producer and successful check run remains a separate contract.
 
 Existing or intended home: `fleet:configure`. Tier: remote.
 
