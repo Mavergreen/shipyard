@@ -34,6 +34,14 @@ pass=0; fail=0; skip=0
 for t in $list; do
   case "$t" in *.bats) set -- bats "$t" ;; *) set -- sh "$t" ;; esac
   rc=0; "$@" > "$log" 2>&1 < /dev/null || rc=$?
+  if [ "$mode" = strict ] && [ "$rc" -eq 0 ];then
+    if verdict=$(sh "$root/scripts/run-repo-tests.sh" --classify "$t" "$rc" "$log");then
+      [ "$verdict" = pass ] || rc=1
+    else
+      printf 'maintainer-tests: cannot classify %s\n' "$t" >> "$log"
+      rc=1
+    fi
+  fi
   case "$rc" in
     0) echo "PASS $t"; pass=$((pass + 1)) ;;
     77) echo "SKIP $t ($(tail -1 "$log"))"; skip=$((skip + 1)) ;;

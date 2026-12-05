@@ -8,7 +8,7 @@ set -eu
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/maintainer-tests.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 mkdir -p "$w/scripts" "$w/tests"
-cp "$root/scripts/maintainer-tests.sh" "$w/scripts/"
+cp "$root/scripts/maintainer-tests.sh" "$root/scripts/run-repo-tests.sh" "$w/scripts/"
 printf '#!/bin/sh\n[ "$SHIPYARD_ON_TARGET" = 1 ] || exit 3\necho ran >> "%s/ran.ok"\n' "$w" > "$w/tests/ok-test.sh"
 printf '#!/bin/sh\necho SKIP: not here; exit 77\n' > "$w/tests/skip-test.sh"
 printf '#!/bin/sh\necho it broke; exit 1\n' > "$w/tests/bad-test.sh"
@@ -41,8 +41,19 @@ rc=0; sh "$w/scripts/maintainer-tests.sh" no-such-box > /dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL: a box with no lines must be a usage error (2), got $rc"; bad=1; }
 rc=0; sh "$w/scripts/maintainer-tests.sh" > /dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL: no box must be a usage error (2), got $rc"; bad=1; }
+mkdir "$w/bin"
+cat > "$w/bin/bats" <<'BATS'
+#!/bin/sh
+printf '1..2\nok 1 ran\nok 2 unavailable # skip optional in default mode\n'
+BATS
+chmod +x "$w/bin/bats"
+printf '#!/usr/bin/env bats\n' > "$w/tests/partial.bats"
+printf '10.9 tests/partial.bats\ngolden-gate tests/other-test.sh\n' > "$w/tests/maintainer-tests"
+rc=0; out="$(PATH="$w/bin:$PATH" sh "$w/scripts/maintainer-tests.sh" --require-passed 10.9 2>&1)" || rc=$?
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q '^FAIL tests/partial.bats' ||
+ { echo 'FAIL: require-passed accepted a successful TAP stream with a skipped case';bad=1; }
 rm -f "$w/ran.ok"
-printf '10.9 tests/ok-test.sh\n' >> "$w/tests/maintainer-tests"
+printf '10.9 tests/ok-test.sh\n10.9 tests/ok-test.sh\n' >> "$w/tests/maintainer-tests"
 rc=0; sh "$w/scripts/maintainer-tests.sh" 10.9 > /dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] && [ ! -e "$w/ran.ok" ] || { echo 'FAIL: duplicate list entry reached test execution';bad=1; }
 [ "$bad" -eq 0 ] || exit 1
