@@ -62,6 +62,38 @@ out="$(sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w 
   --scripts "$w/scripts" --out "$w/w.pkg" 2> "$w/err")" || fail "build_component_pkg.sh takes the staged root: $(cat "$w/err")"
 [ "$out" = "$w/w.pkg" ] && [ -s "$w/w.pkg" ] || fail "build_component_pkg.sh builds the pkg: $out"
 
+# spec: scripts/policy/archive-primary-measure.sh -- compare a real packed volume against the same tracked source list and native derivation.
+mkdir -p "$w/repo/packaging"
+cp "$L" "$w/repo/packaging/w.standalone-bundled"
+git -C "$w/repo" init -q
+git -C "$w/repo" add packaging/w.standalone-bundled
+git -C "$w/repo" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm 'declare archived bundled paths'
+measure() { sh "$S/policy/archive-primary-measure.sh" "$w/repo" "$A" "$1" > "$w/out" 2> "$w/err"; }
+measure "$w/w.pkg" || fail "the emitted pkg contains the archive-derived tree and restored app: $(cat "$w/err")"
+grep -q 'preserved .* derived paths' "$w/out" || fail 'the paired artifact comparison must describe its observation'
+cp -p "$R/usr/local/mavergreen/w/bin/w" "$w/original-w"
+printf '#!/bin/sh\necho pkg-only replacement\n' > "$R/usr/local/mavergreen/w/bin/w"
+sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --version 1.0 --install-location / \
+  --scripts "$w/scripts" --out "$w/changed.pkg" > "$w/out" 2> "$w/err" || fail "build changed package: $(cat "$w/err")"
+status=0;measure "$w/changed.pkg" || status=$?
+[ "$status" = 1 ] && grep -Fq 'usr/local/mavergreen/w/bin/w differs from the derived file bytes' "$w/err" ||
+  fail "a bundled-list declaration must not hide changed packaged bytes: $(cat "$w/err")"
+cp -p "$w/original-w" "$R/usr/local/mavergreen/w/bin/w"
+chmod 644 "$R/usr/local/mavergreen/w/bin/w"
+sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --version 1.0 --install-location / \
+  --scripts "$w/scripts" --out "$w/changed-mode.pkg" > "$w/out" 2> "$w/err" || fail "build mode-change package: $(cat "$w/err")"
+status=0;measure "$w/changed-mode.pkg" || status=$?
+[ "$status" = 1 ] && grep -Fq 'usr/local/mavergreen/w/bin/w differs from the derived file mode' "$w/err" ||
+  fail "the pkg must preserve archive-derived executable permissions: $(cat "$w/err")"
+cp -p "$w/original-w" "$R/usr/local/mavergreen/w/bin/w"
+mkdir -p "$R/usr/local/mavergreen/w/libexec/w/bundled/clang22"
+printf 'unexpected bundled copy\n' > "$R/usr/local/mavergreen/w/libexec/w/bundled/clang22/copy"
+sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --version 1.0 --install-location / \
+  --scripts "$w/scripts" --out "$w/bundled-copy.pkg" > "$w/out" 2> "$w/err" || fail "build duplicate bundle package: $(cat "$w/err")"
+status=0;measure "$w/bundled-copy.pkg" || status=$?
+[ "$status" = 1 ] && grep -Fq 'still carries the bundled requirement clang22' "$w/err" ||
+  fail "the pkg must omit the dependency the archive bundles: $(cat "$w/err")"
+
 T1="$w/root1/usr/local/mavergreen/n"; mkdir -p "$T1/bin" "$T1/libexec/n/clang22/bin"
 printf '#!/bin/sh\nexec /usr/local/mavergreen/clang22/bin/clang "$@"\n' > "$T1/bin/n"; chmod 755 "$T1/bin/n"
 printf 'c\n' > "$T1/libexec/n/clang22/bin/clang"
