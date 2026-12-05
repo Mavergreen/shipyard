@@ -20,20 +20,37 @@ set -eu
 
 usage() { echo "usage: same-tree-green.sh stamp | find OWNER/REPO \"JOB-LINES\" | find-for-run EVENT FULL_BUILD PUBLISH OWNER/REPO \"JOB-LINES\"" >&2; exit 2; }
 
-stamp() {
-  [ -n "${SHIPYARD_VERSION:-}" ] || return 0
-  wf="${GITHUB_WORKFLOW_REF:-}"
-  wf="${wf%%@*}"
-  case "$wf" in (*/*/.github/*) ;; (*) return 0 ;; esac
-  wf="${wf#*/*/}"
-  if [ -n "${GITHUB_SHA:-}" ]; then
-    head="$(git rev-parse HEAD 2>/dev/null)" || return 0
-    [ "$head" = "$GITHUB_SHA" ] || return 0
-  fi
-  tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null)" || return 0
-  blob="$(git rev-parse "HEAD:$wf" 2>/dev/null)" || return 0
-  echo "same-tree.$tree.$blob.$SHIPYARD_VERSION"
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+workflow_path() {
+  EXPECTED_REPO=${1-} LC_ALL=C awk 'BEGIN {
+    raw=ENVIRON["GITHUB_WORKFLOW_REF"]
+    if(raw!~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+\/[.]github\/workflows\/[A-Za-z0-9_.-]+[.]ya?ml@[^@[:space:]]+$/)exit 1
+    split(raw,parts,"/");repo=parts[1] "/" parts[2]
+    if(parts[2]=="." || parts[2]==".." ||
+       (ENVIRON["EXPECTED_REPO"]!="" && tolower(ENVIRON["EXPECTED_REPO"])!=tolower(repo)))exit 1
+    raw=substr(raw,length(repo)+2);sub(/@.*$/,"",raw)
+    print raw
+  }'
 }
+
+# spec: tests/same-tree-green-test.sh -- the stamp describes the original commit and its regular workflow blob.
+stamp() (
+  wf="$1"
+  if ! printf '%s\n' "${SHIPYARD_VERSION:-}" | LC_ALL=C awk '/^v?[0-9]+[.][0-9]+[.][0-9]+$/ {ok=1} END{exit !(NR==1 && ok)}';then return 0;fi
+  GIT_NO_REPLACE_OBJECTS=1;export GIT_NO_REPLACE_OBJECTS
+  root=$(sh "$SELF/policy/repository-root.sh" . 2>/dev/null) || return 0
+  git_read() { sh "$SELF/policy/git-read.sh" "$root" "$@" 2>/dev/null; }
+  head=$(git_read rev-parse --verify 'HEAD^{commit}') || return 0
+  [ -z "${GITHUB_SHA:-}" ] || [ "$GITHUB_SHA" = "$head" ] || return 0
+  tree=$(git_read rev-parse --verify "$head^{tree}") || return 0
+  entry=$(git_read ls-tree "$head" -- "$wf") || return 0
+  blob=$(printf '%s\n' "$entry" | LC_ALL=C awk -v workflow="$wf" '
+    NF==4 && $1~/^100(644|755)$/ && $2=="blob" && $3~/^[0-9a-f]+$/ && (length($3)==40 || length($3)==64) && $4==workflow {blob=$3}
+    END{if(NR!=1 || !blob)exit 1;print blob}
+  ') || return 0
+  [ "$(git_read rev-parse --verify 'HEAD^{commit}')" = "$head" ] || return 0
+  printf 'same-tree.%s.%s.%s\n' "$tree" "$blob" "$SHIPYARD_VERSION"
+)
 
 api() {
   errf="$(mktemp "${TMPDIR:-/tmp}/same-tree-green.XXXXXX")"
@@ -48,18 +65,18 @@ api() {
 
 find_run() {
   repo="$1"; jobs_wanted="$2"
-  s="$(stamp)"
+  wfpath=$(workflow_path "$repo") || return 0
+  s="$(stamp "$wfpath")"
   [ -n "$s" ] || return 0
-  wfpath="${GITHUB_WORKFLOW_REF:-}"
-  wfpath="${wfpath%%@*}"
-  wfpath="${wfpath#*/*/}"
   ids="$(api "repos/$repo/actions/artifacts?name=$s&per_page=100" \
     -q 'if ((.artifacts | type) != "array" or .total_count != (.artifacts | length) or .total_count > 100)
         then error("incomplete artifact page")
         else [.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[] | .workflow_run.id end')" || return 0
   [ -n "$ids" ] || return 0
   repo_id="$(api "repos/$repo" -q .id)" || return 0
+  case "$repo_id" in ''|0|*[!0-9]*)return 0;;esac
   for id in $ids; do
+    case "$id" in ''|0|*[!0-9]*)return 0;;esac
     [ "$id" != "${GITHUB_RUN_ID:-}" ] || continue
     facts="$(api "repos/$repo/actions/runs/$id" \
       -q '"\(.head_repository.id) \(.event) \(.conclusion) \(.path)"')" || return 0
@@ -85,12 +102,14 @@ EOF
 }
 
 eligibility() {
-  self=$(CDPATH='' cd "$(dirname "$0")" && pwd -P) || return 2
-  sh "$self/policy/workflow/same-tree-force.sh" "$@"
+  sh "$SELF/policy/workflow/same-tree-force.sh" "$@"
 }
 
 case "${1:-}" in
-  (stamp) [ $# -eq 1 ] || usage; stamp ;;
+  (stamp)
+    [ $# -eq 1 ] || usage
+    wfpath=$(workflow_path) || exit 0
+    stamp "$wfpath";;
   (find) [ $# -eq 3 ] || usage; find_run "$2" "$3" ;;
   (eligibility) [ $# -eq 4 ] || usage; shift; eligibility "$@" ;;
   (find-for-run)
