@@ -1,8 +1,13 @@
 # notes-user-effect
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the explicit wording rule below.
 
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+Existing or intended home: `scripts/release-notes.sh`. Tier: decision.
+
+For a prospective changes/<slug> fragment, the shared release-note
+operation refuses the generic “Fixed an issue where” opener regardless
+of case. Identifying an actual reader-visible effect or action is an
+editorial decision.
 
 ## Source context
 
