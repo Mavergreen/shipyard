@@ -12,6 +12,15 @@ created a `swift-foundation` SDK view from the pinned 10.9 SDK in scratch.
 This covers those two commands. Installer hooks and other shipped executables
 require separate runs.
 
+`scripts/policy/target-bin-evidence.sh plan PACKAGE SHA256 OUTPUT` binds the
+Recaulk commands to the package bytes and `--version` arguments.
+Use `observe` in place of `plan` on native Mavericks to run the two version
+commands from the checksum-verified scratch payload and record their status
+and output digests. `verify PACKAGE SHA256 RECEIPT OUTPUT` checks a
+caller-trusted observation against a fresh package plan without execution.
+Both released commands matched the packaged version on OS X 10.9.5.
+The supported scope is the direct Recaulk `bin/` entries.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
