@@ -51,4 +51,26 @@ run 0 "$work/handled.sh"
 printf '%s\n' 'if then' > "$work/invalid.sh"
 run 1 "$work/invalid.sh"
 run 2 "$work/absent.sh"
+scripts=${SHIPYARD_TEST_SCRIPTS:-$here/scripts}
+stage="$work/stage"
+product="$stage/usr/local/mavergreen/openssh"
+mkdir -p "$product"
+printf '%s\n' payload > "$product/content"
+stage_hook() {
+  scripts_out=$1
+  shift
+  sh "$scripts/stage_product.sh" --stage "$stage" --product openssh --name OpenSSH \
+    --version 1 --scripts-out "$scripts_out" "$@"
+}
+rc=0
+stage_hook "$work/refused" --strict-hooks --preinstall-hook "$work/fail.sh" \
+  > "$work/stage-out" 2> "$work/stage-error" || rc=$?
+[ "$rc" = 1 ] && [ ! -e "$work/refused" ] && [ ! -e "$product/mavergreen.plist" ] ||
+  { cat "$work/stage-error"; exit 1; }
+grep -qF "preinstall:3: exit" "$work/stage-error"
+grep -qF "$work/fail.sh did not pass strict status checks" "$work/stage-error"
+stage_hook "$work/strict" --strict-hooks --postinstall-hook "$work/pass.sh"
+grep -qF '_rc=0' "$work/strict/postinstall"
+stage_hook "$work/legacy" --preinstall-hook "$work/fail.sh"
+grep -qF 'false || command exit 1' "$work/legacy/preinstall"
 printf 'PASS: policy-install-hook-status\n'

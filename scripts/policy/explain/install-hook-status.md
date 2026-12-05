@@ -1,13 +1,13 @@
 # install-hook-status
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for strict hook staging. Tier: operation.
 
-The native authored-hook checker in `scripts/policy/install-hook-status.sh`
-refuses syntax errors, direct `exit` or `errexit`, and an unhandled final
-ROOT guard. The focused fixture exercises both statuses without running
-the input. Existing generated preinstall and postinstall fixtures prove
-their own execution and failure handling. Adoption still needs to bind
-authored and generated hook files to each package caller.
+Use `stage_product.sh --strict-hooks` in both local and CI packaging. The
+operation freezes each supplied hook before validation and embeds those same
+bytes. It refuses syntax errors, direct `exit` or `errexit`, and an unhandled
+final ROOT guard before any staging output is written. Generated preinstall
+and postinstall use the hook's final status. Existing callers can adopt the
+strict flag after migrating their authored hooks.
 
 ## Source context
 

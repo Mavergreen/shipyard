@@ -3,7 +3,8 @@
 #   usage: stage_product.sh --stage ROOT --product P --name N --version V --scripts-out DIR
 #            [--group G] [--line L] [--exclude REL|DIR/]... [--replaces ABS=REL]... [--generated REL]...
 #            [--requires SHORT[>=VERSION]]... [--requires-on-host ARCH:SHORT[>=VERSION]]... [--slim-host GLOB]... [--updater-app P-updater.app] [--preinstall-hook FILE]
-#            [--postinstall-hook FILE] [--boot-kext BUNDLE_ID]...
+#            [--postinstall-hook FILE] [--strict-hooks] [--boot-kext BUNDLE_ID]...
+#          --strict-hooks validates the authored hook status contract before writing staging outputs.
 #          The one way a product pkg gets its install scripts and manifest. The caller has already
 #          staged its files under ROOT/usr/local/mavergreen/P/ (and anything the OS dictates elsewhere).
 #          The updater's place, label and feed are P's, from scripts/product-names: an updater built
@@ -40,7 +41,7 @@ SELF="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd -P)"
 nl='
 '
 shq() { printf '%s' "$1" | sed "s/'/'\\\\''/g"; }
-ST=""; P=""; SCR=""; APP=""; PREH=""; POSTH=""; NAME=""; REQ=""; REQH=""; KX=""
+ST=""; P=""; SCR=""; APP=""; PREH=""; POSTH=""; NAME=""; REQ=""; REQH=""; KX=""; strict_hooks=0
 set -- "$@" --end
 while [ "$1" != --end ]; do
   case "$1" in
@@ -54,6 +55,7 @@ while [ "$1" != --end ]; do
     --updater-app) APP="$2"; shift 2 ;;
     --preinstall-hook) PREH="$2"; shift 2 ;;
     --postinstall-hook) POSTH="$2"; shift 2 ;;
+    --strict-hooks) strict_hooks=1; shift ;;
     --name) NAME="$2"; set -- "$@" "$1" "$2"; shift 2 ;;
     --requires) REQ="$REQ$2$nl"; set -- "$@" "$1" "$2"; shift 2 ;;
     --requires-on-host) REQH="$REQH$2$nl"; set -- "$@" "$1" "$2"; shift 2 ;;
@@ -109,11 +111,36 @@ for r in $REQH; do
   IFS="$nl"
 done
 IFS="$_ifs"
-for h in "$PREH" "$POSTH"; do
-  if [ -n "$h" ]; then
-    sh -n "$h" || { echo "stage_product: hook $h is not valid sh; refusing to stage" >&2; exit 1; }
+if [ "$strict_hooks" = 1 ] && [ -n "$PREH$POSTH" ]; then
+  # spec: tests/policy-install-hook-status-test.sh -- stage only the same hook bytes the strict reader validated.
+  hook_work=$(mktemp -d "${TMPDIR:-/tmp}/stage-product-hooks.XXXXXX")
+  trap 'rm -rf "$hook_work"' EXIT
+  prepare_strict_hook() {
+    original_hook=$1
+    case "$original_hook" in /*) ;; *) original_hook=$PWD/$original_hook ;; esac
+    if [ ! -f "$original_hook" ] || [ -L "$original_hook" ] || ! cp "$original_hook" "$2"; then
+      printf 'stage_product: cannot copy regular hook %s; refusing to stage\n' "$original_hook" >&2
+      return 2
+    fi
+    if sh "$SELF/policy/install-hook-status.sh" "$2"; then return 0; else hook_rc=$?; fi
+    printf 'stage_product: hook %s did not pass strict status checks; refusing to stage\n' "$original_hook" >&2
+    return "$hook_rc"
+  }
+  if [ -n "$PREH" ]; then
+    prepare_strict_hook "$PREH" "$hook_work/preinstall"
+    PREH=$hook_work/preinstall
   fi
-done
+  if [ -n "$POSTH" ]; then
+    prepare_strict_hook "$POSTH" "$hook_work/postinstall"
+    POSTH=$hook_work/postinstall
+  fi
+else
+  for h in "$PREH" "$POSTH"; do
+    if [ -n "$h" ]; then
+      sh -n "$h" || { echo "stage_product: hook $h is not valid sh; refusing to stage" >&2; exit 1; }
+    fi
+  done
+fi
 kvawk='f == 0 && (i = index($0, "<key>CFBundleVersion</key>")) { $0 = substr($0, i + 26); f = 1 } f && match($0, /<string>[^<]*<\/string>/) { print substr($0, RSTART + 8, RLENGTH - 17); exit }'
 if [ -n "$KX" ]; then
   STEVEDORE="${STEVEDORE:-$(sh "$SELF/fetch_stevedore.sh")}"; export STEVEDORE
