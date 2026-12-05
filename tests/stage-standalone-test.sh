@@ -10,7 +10,7 @@
 #          AppleDouble file is refused.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
-S="$here/../scripts/stage_standalone.sh"
+S="$here/../scripts/policy/rules/stage-standalone.sh"
 C="$here/../scripts/check-standalone-archive.sh"
 w="$(mktemp -d "${TMPDIR:-/tmp}/stage-standalone.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 fail() { echo "FAIL: stage-standalone: $*"; exit 1; }
@@ -53,6 +53,8 @@ sh "$S" "$R" w 1.0 universal "$w/two/w-1.0-macos-universal.tar.gz" > /dev/null 2
   || fail "the second staging failed: $(cat "$w/err2")"
 cmp -s "$w/one/w-1.0-macos-universal.tar.gz" "$w/two/w-1.0-macos-universal.tar.gz" \
   || fail "two runs over one tree, its mtimes moved between them, give different bytes"
+[ "$(od -An -tu1 -j3 -N5 "$w/one/w-1.0-macos-universal.tar.gz" | awk '{$1=$1;print}')" = '0 0 0 0 0' ] ||
+  fail "the gzip header must omit its original filename and timestamp"
 
 tar -tzf "$w/one/w-1.0-macos-universal.tar.gz" | sed 's|/$||' > "$w/list"
 want='w-1.0
@@ -155,5 +157,34 @@ rc=0; sh "$S" "$R" x 1.0 x86_64 "$w/two/x-1.0-macos-x86_64.tar.gz" > /dev/null 2
 grep -q 'AppleDouble.*bin/._x' "$w/err" || fail "the AppleDouble entry in the tree is named: $(cat "$w/err")"
 [ ! -e "$w/two/x-1.0-macos-x86_64.tar.gz" ] || fail "a refused stage leaves no archive"
 rm "$T/bin/._x"
+
+# spec: scripts/policy/explain/archive-repeatable.md -- resolve the package-volume link chain before writing relocatable bin links.
+R="$w/linkroot"; T="$R/usr/local/mavergreen/w"
+mkdir -p "$T/bin" "$T/libexec" "$w/links"
+printf '#!/bin/sh\necho canonical\n' > "$T/libexec/run"
+chmod 755 "$T/libexec/run"
+ln -s /usr/local/mavergreen/w/libexec/run "$T/bin/absolute"
+ln -s absolute "$T/bin/chained"
+ln -s /usr/bin/true "$T/bin/system-tool"
+A="$w/links/w-1.0-macos-x86_64.tar.gz"
+sh "$S" "$R" w 1.0 x86_64 "$A" > "$w/out" 2> "$w/err" || fail "cannot stage normal link targets: $(cat "$w/err")"
+mkdir "$w/link-out"; tar -xzf "$A" -C "$w/link-out"
+[ "$(readlink "$w/link-out/w-1.0/bin/absolute")" = ../libexec/run ] &&
+ [ "$(readlink "$w/link-out/w-1.0/bin/chained")" = ../libexec/run ] &&
+ [ "$(readlink "$w/link-out/w-1.0/bin/system-tool")" = /usr/bin/true ] ||
+ fail "absolute product links and chained links must become relocatable"
+[ "$("$w/link-out/w-1.0/bin/chained")" = canonical ] || fail "the relocatable link still runs"
+rm "$A" "$T/bin/chained"
+ln -s /usr/local/mavergreen/w/libexec/absent "$T/bin/chained"
+rc=0; sh "$S" "$R" w 1.0 x86_64 "$A" > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && [ ! -e "$A" ] || fail "a dangling absolute product link stages nothing"
+rm "$T/bin/chained"
+ln -s chained "$T/bin/chained"
+rc=0; sh "$S" "$R" w 1.0 x86_64 "$A" > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && [ ! -e "$A" ] || fail "a cyclic product link stages nothing"
+rm "$T/bin/chained"
+ln -s ../libexec/run/../run "$T/bin/chained"
+rc=0; sh "$S" "$R" w 1.0 x86_64 "$A" > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && [ ! -e "$A" ] || fail "a link cannot traverse an executable as a parent directory"
 
 echo "PASS: stage-standalone"
