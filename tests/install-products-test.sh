@@ -212,6 +212,7 @@ cat > "$top/bin/installer" <<'FAKE'
 [ "$1" = -pkg ] && [ "$3" = -target ] && [ -n "$4" ] || exit 2
 echo "installer $(basename "$2")" >> "$FAKE_LOG"
 case "$2" in *"${FAKE_INSTALLER_FAIL:-//none//}"*) exit 1 ;; esac
+case "$2" in *"${FAKE_INSTALLER_NO_WRITE:-//none//}"*) exit 0 ;; esac
 d="$(mktemp -d "${TMPDIR:-/tmp}/fake-installer.XXXXXX")"
 "$STEVEDORE" expand "$2" "$d/x" > /dev/null || exit 1
 for pi in "$d"/x/PackageInfo "$d"/x/*/PackageInfo; do
@@ -244,7 +245,7 @@ real() {
   : > "$w/log"; : > "$w/installed"; rm -rf "$w/root"; mkdir -p "$w/root"
   export FAKE_LOG="$w/log" FAKE_ROOT="$w/root" MAVERGREEN_INSTALLED="$w/installed"
   export INSTALLER="$top/bin/installer" SUDO= PATH="$top/bin:$PATH"
-  unset FAKE_INSTALLER_FAIL FAKE_B_FAIL FAKE_B_NOMANIFEST
+  unset FAKE_INSTALLER_FAIL FAKE_INSTALLER_NO_WRITE FAKE_B_FAIL FAKE_B_NOMANIFEST
 }
 run() { rc=0; out="$(sh "$S" --root "$w/root" "$@" 2>&1)" || rc=$?; }
 
@@ -282,6 +283,22 @@ fresh; abc; latest b 3; real; export FAKE_INSTALLER_FAIL=b-3.pkg
 run a@1
 [ "$rc" -eq 1 ] && [ ! -s "$w/installed" ] && ! grep -q '^b ' "$w/log" \
   || fail "a failed step stops everything after it"
+
+# spec: scripts/install-products.sh -- a successful installer exit must leave the release's installed manifest before recording or continuing.
+fresh; abc; latest b 3; real; installed b 1; export FAKE_INSTALLER_NO_WRITE=b-3.pkg
+run a@1
+[ "$rc" -eq 1 ] && [ ! -s "$w/installed" ] && [ "$(cat "$w/log")" = 'installer b-3.pkg' ] &&
+  has 'installed manifest says 1, expected 3' || fail 'an installer that leaves a stale manifest must stop the install plan'
+
+fresh; release a 1 --version 5.2; real; export FAKE_INSTALLER_NO_WRITE=a-1.pkg
+run a@1
+[ "$rc" -eq 1 ] && [ ! -s "$w/installed" ] && has 'installer left no installed manifest' ||
+  fail 'an installer with no package manifest must not report the release as installed'
+
+fresh; release a 1 --version 5.2; real
+run a@1
+[ "$rc" -eq 0 ] && [ "$(cat "$w/installed")" = 'a 5.2' ] ||
+  fail 'installed acceptance must read the package manifest version rather than the release tag'
 
 fresh; release a 1 'c>=20261013'; release b 3; latest b 3; real
 run a@1

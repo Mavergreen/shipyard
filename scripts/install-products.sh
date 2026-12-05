@@ -18,11 +18,11 @@
 #          `install SHORT VERSION` or `provision SHORT via COMMAND...`. --dry-run prints it on stdout;
 #          otherwise each line is carried out and reported on stderr: install runs
 #          `$INSTALLER -pkg PKG -target DIR` on the verified cached pkg (default `installer`, under
-#          `sudo` unless root or no sudo is installed); provision runs COMMAND (under `sudo` likewise, and
-#          on Linux only when `sudo -n true` succeeds; SUDO= overrides) and then
-#          requires DIR/usr/local/mavergreen/SHORT/mavergreen.plist to exist. After each product, kept
-#          ones included, `SHORT VERSION` is appended to $MAVERGREEN_INSTALLED when set; the first
-#          failing step stops the run, so the file lists only what completed.
+#          `sudo` unless root or no sudo is installed) and checks the target manifest's version.
+#          Provision runs COMMAND (under `sudo` likewise, and on Linux only when `sudo -n true`
+#          succeeds; SUDO= overrides) and checks its installed manifest against the declared floor.
+#          After each product, kept ones included, `SHORT VERSION` is appended to $MAVERGREEN_INSTALLED
+#          when set; the first failing step stops the run, so the file lists only what completed.
 #          Exit 1 when a product cannot be resolved, fetched or verified, or a floor cannot be met;
 #          2 on a usage error. MAVERGREEN_RELEASES replaces https://github.com (the tests serve file://);
 #          MAVERGREEN_PRODUCT_NAMES replaces the registry.
@@ -414,6 +414,11 @@ while read -r act s rest; do
       echo "install-products: installing $s $v from $pkg into ${ROOT:-/}" >&2
       # shellcheck disable=SC2086
       $INSTALLER -pkg "$pkg" -target "${ROOT:-/}" < /dev/null >&2 || die "$s $v: the installer failed on $pkg"
+      # spec: tests/install-products-test.sh -- confirm the target manifest before recording an exact installed version.
+      pm="$ROOT/usr/local/mavergreen/$s/mavergreen.plist"
+      [ -f "$pm" ] || die "$s $v: installer left no installed manifest at $pm"
+      mver "$pm" "$s"
+      [ "$_v" = "$v" ] || die "$s: installed manifest says $_v, expected $v at $pm"
       ;;
     provision)
       cmd="${rest#via }"
