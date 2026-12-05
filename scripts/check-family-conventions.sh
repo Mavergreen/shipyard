@@ -218,6 +218,7 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
     output_work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-build-outputs.XXXXXX") || exit 2
     trap 'rm -rf "$output_work"' EXIT
     . "$policy/build-output-reader.sh" || exit 2
+    . "$policy/build-output-ignore.sh" || exit 2
     : > "$output_work/paths"
     for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
       [ -f "$workflow" ] || continue
@@ -233,20 +234,29 @@ SOURCES
     if [ -f CMakePresets.json ]; then
       policy_preset_outputs CMakePresets.json || exit 2
     fi
-    awk -f "$policy/build-output-paths.awk" "$output_work/paths" || exit 2
+    awk -f "$policy/build-output-paths.awk" "$output_work/paths" > "$output_work/directories" || exit 2
+    [ -s "$output_work/directories" ] || exit 0
+    source_root=$(pwd -P) || exit 2
+    policy_worktree_ignore_rules "$source_root" "$output_work" || exit 2
+    : > "$output_work/exposed"
+    while IFS= read -r directory; do
+      [ -n "$directory" ] || continue
+      ignore_status=0
+      policy_build_output_ignored "$output_work" "$directory" || ignore_status=$?
+      case "$ignore_status" in
+        0) ;;
+        1) printf '%s\n' "$directory" >> "$output_work/exposed" ;;
+        *) exit 2 ;;
+      esac
+    done < "$output_work/directories"
+    cat "$output_work/exposed"
   )
   bdirs=$(scan_build_outputs) ||
-    fail 'could not inspect literal CMake build directories' 'restore readable tracked build sources and the native readers'
+    fail 'could not inspect literal CMake build directories or tracked Git ignore rules' 'restore readable tracked build sources, ignore files, and the native readers'
   while IFS= read -r d; do
     [ -n "$d" ] || continue
-    # platform: ask about "$d/", not "$d". A .gitignore pattern written `build/updater/` matches a
-    #           DIRECTORY, and git can only tell a nonexistent path is one if the query says so.
-    #           Build output is exactly the thing that does not exist in a fresh checkout, so
-    #           querying without the slash would have failed every correctly-ignored repo the
-    #           moment this ran in CI.
-    git check-ignore -q "$d/" 2>/dev/null && continue
-    fail "$d is a build output directory this repo writes, but .gitignore does not cover it — one \`git add -A\` commits the build tree, and a stale CMakeCache keeps resolving a package that has been renamed away" \
-         "add $d/ to .gitignore (any pattern that covers it; the family does not share one spelling)"
+    fail "$d is a build output directory this repo writes, but tracked .gitignore rules do not cover it" \
+         "add $d/ to a tracked .gitignore (any pattern that covers it)"
   done <<DIRECTORIES
 $bdirs
 DIRECTORIES
