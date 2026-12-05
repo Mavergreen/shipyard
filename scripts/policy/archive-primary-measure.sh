@@ -67,6 +67,9 @@ case "$status" in
   1) cat "$w/derive.log" >&2;say 'the shared derivation refused the paired archive' 1;;
   *) cat "$w/derive.log" >&2;say 'the shared derivation could not measure the paired archive' 2;;
 esac
+# spec: tests/stage-pkg-from-archive-test.sh -- reproduce the component writer's normalization on the disposable expected tree before checking installed modes.
+sh "$SELF/policy/normalize-payload-modes.sh" "$w/derived" > "$w/normalize.log" 2>&1 ||
+  say "cannot normalize the derived payload: $(tail -1 "$w/normalize.log")" 2
 find "$w/derived" -mindepth 1 -print > "$w/paths" || say 'cannot enumerate the staged derivation' 2
 file_mode() (
   detail=$(LC_ALL=C ls -ld "$1") || exit 2
