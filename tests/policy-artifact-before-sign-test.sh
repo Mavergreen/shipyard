@@ -132,7 +132,7 @@ RACE
  replay_assets() {
   expected=$1;reason=$2;product=$3;mode=$4;target=$5;rc=0
   rm -f "$w/replay-outputs"
-  PUBLISHER_FINAL_BYTE_REPLAY="$w/replay-bundle" PUBLISHER_FINAL_REPLAY_PRODUCT="$product" \
+  PUBLISHER_FINAL_BYTE_REPLAY="${REPLAY_EVIDENCE_BUNDLE:-$w/replay-bundle}" PUBLISHER_FINAL_REPLAY_PRODUCT="$product" \
    PUBLISHER_FINAL_REPLAY_MODE="$mode" PUBLISHER_FINAL_REPLAY_TARGET="$target" \
    GITHUB_REPOSITORY=Mavergreen/sdl3 GITHUB_OUTPUT="$w/replay-outputs" \
    sh "$scripts/prepare-release-assets.sh" "$r" "$w/dist" RELEASE_NOTES.md "$v" required false > "$w/replay-publisher-log" 2>&1 || rc=$?
@@ -165,18 +165,53 @@ RACE
  mv "$w/dist/sdl3.xml" "$w/dist/RELEASE_NOTES.md" "$w/late/"
  run produce transfer-ready-before 0 --phase before-sign
  mv "$w/late/sdl3.xml" "$w/late/RELEASE_NOTES.md" "$w/dist/"
- actions_download_modes "$w/transfer-ready-before"
- mv "$w/replay-bundle/before" "$w/local-replay-before"
- cp -pR "$w/transfer-ready-before" "$w/replay-bundle/before"
- FINALIZATION_BEFORE_EVIDENCE=$w/replay-bundle/before
- finalize produce transfer-ready-final 0
- unset FINALIZATION_BEFORE_EVIDENCE
- mv "$w/replay-bundle/final" "$w/local-replay-final"
- cp -pR "$w/transfer-ready-final" "$w/replay-bundle/final"
- actions_download_modes "$w/dist"
- actions_download_modes "$w/replay-bundle"
- replay_assets 0 'verified final-byte replay' sdl3 "$replay_mode" "$replay_target"
+ fixture_step=publisher-bundle-producer
+ FINALIZATION_BEFORE_EVIDENCE=$w/transfer-ready-before
+ chmod 600 "$FINALIZATION_BEFORE_EVIDENCE/facts.txt"
+ sh "$scripts/policy/snapshot.sh" --tree --root "$FINALIZATION_BEFORE_EVIDENCE" --out "$w/input-before-tree"
+ sh "$scripts/policy/snapshot.sh" --tree --root "$w/dist" --out "$w/input-dist-tree"
+ (umask 077 && finalize bundle transport-ready-bundle 0) || exit 1
+ sh "$scripts/policy/snapshot.sh" --tree --root "$FINALIZATION_BEFORE_EVIDENCE" --out "$w/after-before-tree"
+ sh "$scripts/policy/snapshot.sh" --tree --root "$w/dist" --out "$w/after-dist-tree"
+ cmp -s "$w/input-before-tree" "$w/after-before-tree"
+ cmp -s "$w/input-dist-tree" "$w/after-dist-tree"
+ find "$w/transport-ready-bundle" \( -type d ! -perm 0755 -o -type f ! -perm 0644 \) -print > "$w/transport-modes"
+ [ ! -s "$w/transport-modes" ] || { echo 'FAIL: producer returned transport-incompatible evidence modes';exit 1; }
+ actions_download_modes "$w/transport-ready-bundle"
+ REPLAY_EVIDENCE_BUNDLE=$w/transport-ready-bundle replay_assets 0 'verified final-byte replay' sdl3 "$replay_mode" "$replay_target"
  grep -qxF "$w/dist/sdl3-$v.pkg" "$w/replay-outputs"
+ reject_bundle() {
+  name=$1;reason=$2
+  finalize bundle "$name" 2
+  [ ! -e "$w/$name" ] && grep -qF "$reason" "$w/error" || { cat "$w/error";exit 1; }
+ }
+ chmod 700 "$w/dist"
+ reject_bundle bad-dist-directory-mode 'distribution must use mode 0755 for directories and 0644 for files'
+ chmod 755 "$w/dist"
+ chmod 600 "$w/dist/RELEASE_NOTES.md"
+ reject_bundle bad-dist-file-mode 'distribution must use mode 0755 for directories and 0644 for files'
+ chmod 644 "$w/dist/RELEASE_NOTES.md"
+ mkdir "$w/dist/empty"
+ reject_bundle unplanned-dist-directory 'distribution must be a flat regular tree without links'
+ rmdir "$w/dist/empty"
+ printf 'unplanned\n' > "$w/dist/extra"
+ chmod 644 "$w/dist/extra"
+ reject_bundle unplanned-dist-file 'complete final distribution is required'
+ rm "$w/dist/extra"
+ ln "$w/dist/RELEASE_NOTES.md" "$w/dist-notes-link"
+ reject_bundle linked-dist-input 'distribution must be a flat regular tree without links'
+ rm "$w/dist-notes-link"
+ touch "$FINALIZATION_BEFORE_EVIDENCE/extra"
+ reject_bundle unplanned-before 'before-sign evidence has an unexpected file layout'
+ rm "$FINALIZATION_BEFORE_EVIDENCE/extra"
+ ln "$FINALIZATION_BEFORE_EVIDENCE/facts.txt" "$w/before-facts-link"
+ reject_bundle linked-before 'before-sign evidence must be a flat regular tree without links'
+ rm "$w/before-facts-link"
+ cp -p "$FINALIZATION_BEFORE_EVIDENCE/facts.txt" "$w/before-facts-saved"
+ printf 'stale evidence\n' >> "$FINALIZATION_BEFORE_EVIDENCE/facts.txt"
+ reject_bundle stale-before 'fresh passing before-sign evidence for unchanged selected bytes is required'
+ cp -p "$w/before-facts-saved" "$FINALIZATION_BEFORE_EVIDENCE/facts.txt"
+ unset FINALIZATION_BEFORE_EVIDENCE
  cp -p "$w/dist/RELEASE_NOTES.md" "$w/notes-saved"
  printf '# SDL3 %s\n\n- Changed final notes.\n' "$v" > "$w/dist/RELEASE_NOTES.md"
  finalize verify finalized 2 --out "$w/changed-final-notes"
