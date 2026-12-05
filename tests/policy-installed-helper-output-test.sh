@@ -571,4 +571,45 @@ fi
 grep -q 'slim marker.*symlink' "$w/root-slim-error"
 [ "$(cat "$w/foreign-slim-state")" = 'untouched settings' ]
 cmp -s "$w/thin-arm64" "$FIXTURE_SLIM_PAYLOAD"
+# spec: scripts/policy/explain/link-farm.md -- the production package tree and installed base expose only the family launchers, including from non-login shells.
+printf '/usr/local/mavergreen/bin\n/usr/local/mavergreen/sbin\n' | cmp -s - "$volume/etc/paths.d/mavergreen"
+printf '/usr/local/mavergreen/share/man\n' | cmp -s - "$volume/etc/manpaths.d/mavergreen"
+prefix=$w/shipyard-prefix
+modules=$prefix/share/cmake/MavericksShipyard
+mkdir -p "$prefix/bin" "$modules/scripts/policy" "$farm/cmake/bin"
+cp "$scripts/policy/build-root-default.sh" "$modules/scripts/policy/"
+cp "$scripts/shipyard-check-launcher.sh" "$prefix/bin/shipyard-check"
+chmod 755 "$prefix/bin/shipyard-check"
+printf 'set(MavericksShipyard_FOUND TRUE)\n' > "$modules/MavericksShipyardConfig.cmake"
+printf '  "toolchainFile": "/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/MavericksToolchain.cmake"\n' > "$modules/mavericks-presets.json"
+for tool in cmake ctest cpack;do
+ cp "$scripts/shipyard-launcher.sh" "$prefix/bin/shipyard-$tool"
+ chmod 755 "$prefix/bin/shipyard-$tool"
+ ln -s "shipyard-$tool" "$prefix/bin/$tool"
+ cat > "$farm/cmake/bin/$tool" <<'SIBLING'
+#!/bin/sh
+# platform: host-agnostic
+printf '%s %s %s\n' "${0##*/}" "$1" "${CMAKE_PREFIX_PATH:-}"
+SIBLING
+ chmod 755 "$farm/cmake/bin/$tool"
+done
+sh "$scripts/package-pkg.sh" --shipyard-prefix "$prefix" --version 1.2-mavericks.1 --tree-only "$farm/shipyard" > "$w/shipyard-pkg.out" 2> "$w/shipyard-pkg.err" ||
+ { cat "$w/shipyard-pkg.out" "$w/shipyard-pkg.err";exit 1; }
+observe link shipyard
+observe link shipyard
+for tool in cmake ctest cpack;do
+ link_target "bin/shipyard-$tool" "../shipyard/bin/shipyard-$tool"
+ [ "$(readlink "$farm/shipyard/bin/$tool")" = "shipyard-$tool" ]
+ [ ! -e "$farm/bin/$tool" ] && [ ! -L "$farm/bin/$tool" ]
+done
+[ "$(env -i PATH=/usr/bin:/bin SHIPYARD_LAUNCHER_HOST=mac CMAKE_PREFIX_PATH="$w/developer" \
+  "$farm/bin/shipyard-cmake" --version)" = "cmake --version $w/developer:$farm/shipyard" ]
+for tool in ctest cpack;do
+ [ "$(env -i PATH=/usr/bin:/bin SHIPYARD_LAUNCHER_HOST=mac "$farm/bin/shipyard-$tool" --version)" = "$tool --version " ]
+done
+GITHUB_ENV="$w/shipyard-env" GITHUB_PATH="$w/shipyard-path" SHIPYARD_LAUNCHER_HOST=mac \
+ sh "$scripts/policy/shipyard-install-environment.sh" macos "$farm/shipyard" > "$w/shipyard-ci"
+[ "$(cat "$w/shipyard-path")" = "$farm/bin" ]
+[ "$(find "$volume/usr/local/bin" -mindepth 1 -maxdepth 1 -print)" = "$helper" ]
+
 printf 'PASS: policy-installed-helper-output\n'
