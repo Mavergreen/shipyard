@@ -7,7 +7,8 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/maintainer-tests.XXXXXX")"; trap 'rm -rf "$w"' EXIT
-mkdir -p "$w/scripts" "$w/tests"
+mkdir -p "$w/scripts/lib" "$w/tests"
+cp "$root/scripts/lib/maintainer-test-catalog.awk" "$w/scripts/lib/"
 cp "$root/scripts/maintainer-tests.sh" "$root/scripts/run-repo-tests.sh" "$w/scripts/"
 printf '#!/bin/sh\n[ "$SHIPYARD_ON_TARGET" = 1 ] || exit 3\necho ran >> "%s/ran.ok"\n' "$w" > "$w/tests/ok-test.sh"
 printf '#!/bin/sh\necho SKIP: not here; exit 77\n' > "$w/tests/skip-test.sh"

@@ -8,8 +8,12 @@ Intended home: `scripts/maintainer-tests.sh`.
 
 `sh scripts/maintainer-tests.sh --list BOX` resolves the same files that
 the on-box runner selects. `--require-passed BOX` requires every listed
-test to finish successfully. The change path and receipt for a released
-installer still require separate evidence.
+test to finish successfully. `scripts/policy/maintainer-test-plan.sh`
+compares two exact release commits and lists the required suites on both
+boxes from the newer commit. It returns 1 when those suites need to run,
+0 when no on-box inputs changed, and 2 when the revision or catalog cannot
+be verified. Executing those suites on the released installation still
+requires host evidence.
 
 ## Source context
 
