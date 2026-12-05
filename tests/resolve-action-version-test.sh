@@ -36,6 +36,19 @@ fi
 rc=0; out="$(sh "$S" v1.0.126-candidate "file://$remote" 2>"$work/error")" || rc=$?
 [ "$rc" -eq 1 ] && [ -z "$out" ] || { echo 'FAIL: a release-shaped prefix became an exact version';exit 1; }
 
+git tag v1.0
+[ "$(sh "$S" v1.0 "file://$remote")" = 1.0.126 ] || { echo 'FAIL: moving minor line did not resolve its patch';exit 1; }
+
+# spec: scripts/resolve-action-version.sh -- tag existence does not give unsupported ref spellings a version.
+component_sha=$(git rev-parse HEAD)
+git tag current
+git tag "$component_sha"
+for alias in current "$component_sha";do
+ rc=0;out="$(sh "$S" "$alias" "file://$remote" 2>"$work/error")" || rc=$?
+ [ "$rc" -eq 1 ] && [ -z "$out" ] && grep -q 'unsupported version ref' "$work/error" ||
+  { echo "FAIL: nonversion alias resolved: $alias";exit 1; }
+done
+
 git tag v2.0.0
 git tag -a v2 -m 'v2 -> v2.0.0'
 [ "$(sh "$S" v2 "file://$remote")" = 2.0.0 ] || { echo 'FAIL: moving v2 read a release from a different major line';exit 1; }
