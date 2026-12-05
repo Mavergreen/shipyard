@@ -2498,12 +2498,7 @@ than `/usr/lib/libc++abi.dylib` or libcxx22's `libc++abi.1.dylib`. Conformance f
 path. Hidden definitions count: codex-cli's `bin/codex-code-mode-host` carried a whole libc++abi as
 private externals, and it is still a second runtime.
 
-- **The allow-list is what the pinned Recaulk defines.** `cxxabi-allowlist.sh` reads `lib/librecaulk.a`
-  of the release `scripts/recaulk.pin` names (Renovate bumps it), so a back-fill Recaulk adds is allowed
-  the day the pin moves. It is fetched only when a slice defines machinery. The two pointer-catch
-  vtables (`__ZTVN10__cxxabiv119__pointer_type_infoE`, `__ZTVN10__cxxabiv129__pointer_to_member_type_infoE`)
-  are allowed only hidden, as `librecaulk.a` links them; a visible one is a runtime's, which only libcxx22's
-  `libc++abi.1.dylib` may define, by declaration.
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:23 -->
 - **A deliberate copy is declared**, scoped to the installed path:
   `- cxxabi:<glob>: <reason>; exit: <how it goes away>`. The failure message prints the line to add.
 - **Grandfathered paths warn.** A `cxxabi <repo> <path>` line in `scripts/conventions-grandfathered`
@@ -2516,16 +2511,7 @@ private externals, and it is still a second runtime.
 
 **A product moving its build host proves equivalence with the tool (`build-equivalence`).** Run `sh "$SHIPYARD_SCRIPTS/build-equivalence.sh" [--repo DIR] A B`, where A and B are each a flat pkg or a staged payload tree, and `--repo DIR` is the directory whose `INGREDIENTS.md` supplies the entries (default `.`). A pkg's paths are relative to `/`, and each component's install scripts compare under `.pkg/<component identifier>/scripts/`; its PackageInfo and Distribution are not compared. The readers are the pinned clang22's `llvm-nm`, `llvm-otool` and `llvm-lipo`: `NM`, `OTOOL` and `LIPO` override them, else an installed clang22 or clang22-cross, else the tool fetches shipyard's pin with `fetch_clang22.sh`. It pairs files by path and compares two levels: `bytes` (the contents or the file mode differ; a mode difference prints `mode: A <octal>, B <octal>` beneath it) and `interface` (a Mach-O or archive whose exports, imports, linked dylibs, install name, rpaths, deployment target, SDK or section names differ). A `meta` difference (a symlink target or the executable bit) and a path in only one build (`only-a`, `only-b`) are never excusable. The product declares what remains in `INGREDIENTS.md`, under `## Conformance deviations`: `- build-equivalence:<glob>: <reason; revisit: ...>` excuses `bytes` differences on the matching paths, and `- build-equivalence-interface:<glob>: <reason; revisit: ...>` excuses `interface` differences too (and `bytes`). A glob is a shell `case` pattern over the normalised path relative to the install root, with `*` matching `/`: a `-<16 hex>.` in a file name reads `-H.` (`lib/libstd-H.rlib`), and in symbols rustc's `_rust_metadata_<crate>_<hash>` (1 to 16 hex digits, unpadded; the hash follows the last underscore) reads `_rust_metadata_<crate>_H`, LLVM's `_anon.<32 hex>.<n>` reads `_anon.H.<n>`, and LLVM's per-build `.llvm.<decimal>` suffix on any symbol reads `.llvm.N`; it cannot name a path holding a space or a colon (`deviations.sh` reads the glob as `[^ :]*`), so spell such a character `?` or `*`. A bare form, or a glob of nothing but wildcards, is refused. A broad `build-equivalence-interface:` glob excuses every interface change under it, so name the files it means. An entry that excuses nothing in the comparison **fails** as `unused`, so a fixed cause forces its entry out and each revisit trigger is mechanical. Crate-hash and legacy Rust symbol-hash normalisation can merge symbols from two versions of one crate, and `.llvm.N` two LLVM-promoted locals of one name; that is accepted. Revisit it when the weekly recurring reproduce check is designed (it calls this same tool), or when a difference arises that two levels cannot express.
 
-**A truncated fact stream fails.** The two scripts run as a pipeline
-(`artifact-facts.sh dist "$v" | check-artifact-conformance.sh`); a pipeline's exit status is its LAST
-command's and no workflow sets `pipefail`, so the producer dying does not fail the step — it just
-cuts the stream short, and every check here is a "stay quiet when there are no records" check. So
-`artifact-facts.sh` ends a successful run with an `end-of-facts` record and the checker refuses a
-stream that lacks it (no deviation can excuse that one, since deviations are emitted early enough to
-survive a truncation); a deliberate give-up emits `abort <reason>` first, so the operator reads why.
-A dist with an empty `RELEASE_NOTES.md` once printed "conformance: ok" while its appcast described
-other notes and pointed at another release's file — one added `exit 1` had switched the whole
-conformance layer off in the 8 repos that run it.
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:28 -->
 
 **The general rule, because this bites anywhere, not only here: never let a fallible producer's exit
 status travel through a pipe you rely on.** POSIX `sh` has no `pipefail` and GitHub's default `run:`
