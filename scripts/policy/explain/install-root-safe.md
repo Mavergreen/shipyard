@@ -1,8 +1,17 @@
 # install-root-safe
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the generated scripts from `scripts/stage_product.sh`.
+Tier: operation.
 
-Existing or intended home: `scripts/stage_product.sh`. Tier: operation.
+The generated preinstall and postinstall validate the supplied Installer
+volume before invoking helpers or hooks. A missing volume leaves preinstall
+with no work and fails postinstall. Alternate volumes cannot resolve to the
+boot root, and helper, product directory, and requirement paths are checked
+on the selected volume. Preinstall validates requirements before unlinking,
+relinks the outgoing version when its hook fails, and restricts cleanup to
+that product tree and valid prior bundle entries. Postinstall leaves installed
+payload in place when its hook fails. Separate authored-hook checks own which
+commands custom hooks may run against the boot volume.
 
 ## Source context
 

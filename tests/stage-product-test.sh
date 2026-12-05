@@ -141,20 +141,22 @@ for c in launchctl sudo; do printf '#!/bin/sh\necho %s "$@" >> "%s"\n' "$c" "$al
 printf '#!/bin/sh\ncase "$*" in *%%Su*) echo tester ;; *) echo 501 ;; esac\n' > "$stubs/stat"
 printf '#!/bin/sh\nexit 0\n' > "$stubs/mavergreen"
 chmod +x "$stubs"/*
-sed -e "s#/Library/LaunchAgents/#$sys/Library/LaunchAgents/#g" \
-    -e "s#^MG=\"\$ROOT/usr/local/bin/mavergreen\"\$#MG=\"$stubs/mavergreen\"#" \
+sed "s#/Library/LaunchAgents/#$sys/Library/LaunchAgents/#g" \
     "$SCRU/postinstall" > "$w/post-redirected"
 grep -q "^MAV_AGENT_PLIST=$sys/Library/LaunchAgents/" "$w/post-redirected" \
   || fail "the test must redirect the agent-load's running-system plist path, or it proves nothing"
-grep -q "^MG=\"$stubs/mavergreen\"\$" "$w/post-redirected" \
-  || fail "the test must stub the helper, or a / install would link on the running system"
-Vag="$w/volagent"; mkdir -p "$Vag/Library/LaunchAgents"
+Vag="$w/volagent"; mkdir -p "$Vag/Library/LaunchAgents" "$Vag/usr/local/bin"
+cp "$stubs/mavergreen" "$Vag/usr/local/bin/mavergreen"
 : > "$Vag/Library/LaunchAgents/dev.mavergreen.openssh-updatecheck.plist"
 : > "$alog"
 PATH="$stubs:$PATH" sh "$w/post-redirected" /x.pkg "$Vag/" "$Vag/" || fail "postinstall to another volume must succeed"
 [ ! -s "$alog" ] || fail "an install to a volume other than / must never run launchctl or sudo on the running system: $(cat "$alog")"
+sed "s#^_target_helper=.*#_target_helper=\"$stubs/mavergreen\"#" \
+    "$w/post-redirected" > "$w/post-boot"
+grep -qxF "_target_helper=\"$stubs/mavergreen\"" "$w/post-boot" \
+  || fail "the test must stub the helper, or a / install would link on the running system"
 : > "$alog"
-PATH="$stubs:$PATH" sh "$w/post-redirected" /x.pkg / / || fail "postinstall to / must succeed"
+PATH="$stubs:$PATH" sh "$w/post-boot" /x.pkg / / || fail "postinstall to / must succeed"
 grep -q '^launchctl bootstrap gui/501 ' "$alog" \
   || fail "an install to the boot volume loads the update-check agent into the console user's session: [$(cat "$alog")]"
 

@@ -118,7 +118,7 @@ install-order	operation	generated-installer-phase-order	rules/stage-product.sh	t
 install-path	artifact	declared	rules/artifact.sh	typed	scoped	install-path.md	implemented	check	artifact	source-planned-dist,native-package-reader,conformance-deviations	tests/policy-artifact-install-path-test.sh
 install-prefix-atomic	operation	linux-installed-product-prefix	install-prefix.sh	typed	none	install-prefix-atomic.md	implemented	install-products	prefix-install	per-product-lock-complete-staging-and-rollback	tests/install-products-test.sh
 install-requires	operation	declared-product-requirements	rules/stage-product.sh	typed	none	install-requires.md	implemented	stage-product	stage-product	registered-nonself-requirements-and-target-version-comparison	tests/stage-product-target-test.sh
-install-root-safe	operation	declared	-	typed	scoped	install-root-safe.md	planned	check	operation	legacy-home=scripts/stage_product.sh	pending
+install-root-safe	operation	generated-installer-target-operations	rules/stage-product.sh	typed	none	install-root-safe.md	implemented	stage-product	stage-product	validated-volume-contained-helper-and-requirements-pre-hook-recovery	tests/stage-product-target-test.sh
 installed-client-trust	runtime	declared	-	typed	scoped	installed-client-trust.md	planned	check	runtime	legacy-home=scripts/sign_and_appcast.sh	pending
 intree-narrow	operation	in-tree-build-outputs	in-tree-output.sh	typed	none	intree-narrow.md	implemented	assert-tree-clean	post-build	literal-path-or-subtree-with-declared-reason	tests/assert-tree-clean-test.sh
 intree-tracked	operation	in-tree-build-outputs	in-tree-output.sh	typed	none	intree-tracked.md	implemented	assert-tree-clean	post-build	committed-regular-allowlist	tests/assert-tree-clean-test.sh

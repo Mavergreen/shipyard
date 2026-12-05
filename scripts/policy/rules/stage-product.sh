@@ -209,7 +209,25 @@ target_contains_directory() {
 target_contains_directory "${ROOT}/usr/local" || exit 1
 target_contains_directory "${ROOT}/usr/local/bin" || exit 1
 target_contains_directory "${ROOT}/usr/local/mavergreen" || exit 1
+target_regular_file() {
+  [ ! -L "$1" ] && [ -f "$1" ] && target_contains_directory "${1%/*}"
+}
+_target_helper="$ROOT/usr/local/bin/mavergreen"
+if { [ -e "$_target_helper" ] || [ -L "$_target_helper" ]; } &&
+   ! target_regular_file "$_target_helper"; then
+  echo 'mavergreen helper must be a regular file on the target volume' >&2
+  exit 1
+fi
 TARGET_VOLUME
+  printf '_target_product="$ROOT/usr/local/mavergreen/%s"\n' "$P"
+  cat <<'TARGET_PRODUCT'
+if [ -L "$_target_product" ] ||
+   { [ -e "$_target_product" ] && [ ! -d "$_target_product" ]; } ||
+   ! target_contains_directory "$_target_product"; then
+  echo 'product prefix must be a directory on the target volume' >&2
+  exit 1
+fi
+TARGET_PRODUCT
 }
 {
   printf '#!/bin/sh\n'
@@ -225,7 +243,7 @@ TARGET_VOLUME
       registry_need stage_product repo "$_rs"; _reqrepo="$REG_V"
       _requrl="https://github.com/Mavergreen/$_reqrepo/releases/latest"
       _reqmsg="$NAME needs $_rs installed first: $_requrl -- install it, then run this installer again."
-      printf 'if [ ! -f "$ROOT/usr/local/mavergreen/%s/mavergreen.plist" ]; then\n' "$_rs"
+      printf 'if ! target_regular_file "$ROOT/usr/local/mavergreen/%s/mavergreen.plist"; then\n' "$_rs"
       printf "  echo '%s' >&2\n" "$(shq "$_reqmsg")"
       printf '  _reqs_missing=1\n'
       case "$1" in
@@ -279,7 +297,7 @@ TARGET_VOLUME
   sed "s/@P@/$P/g" <<'CLEARBUNDLES'
 _mf="$ROOT/usr/local/mavergreen/@P@/mavergreen.plist"
 _rr=""
-if [ -f "$_mf" ] && [ ! -L "$_mf" ]; then _rr="$(cd -P "$ROOT/" 2>/dev/null && pwd -P)" || _rr=""; fi
+if target_regular_file "$_mf" && [ -r "$_mf" ]; then _rr=$_target_path; fi
 _i=0
 while [ -n "$_rr" ] && _o="$(/usr/libexec/PlistBuddy -c "Print :outside:$_i" "$_mf" 2>/dev/null)"; do
   _i=$((_i + 1))
@@ -303,13 +321,13 @@ CLEARBUNDLES
   printf '#!/bin/sh\n'
   printf '[ -n "${3:-}" ] || { echo "%s: postinstall got no target volume" >&2; exit 1; }\n' "$P"
   emit_target_volume
-  printf 'MG="$ROOT/usr/local/bin/mavergreen"\n'
+  printf 'MG="$_target_helper"\n'
   cat "$SELF/lib/vercmp.sh"; printf '\n'
   cat <<'HELPERPICK'
 if [ ! -x "$MG" ]; then
   MG=""; MGV=""
   for _mg_c in "$ROOT"/usr/local/mavergreen/.base/*/mavergreen; do
-    [ -x "$_mg_c" ] || continue
+    [ -x "$_mg_c" ] && target_regular_file "$_mg_c" || continue
     _mg_v="${_mg_c%/mavergreen}"; _mg_v="${_mg_v##*/}"
     case "$_mg_v" in ''|*[!0-9.]*|.*|*.|*..*) continue ;; esac
     if [ -z "$MG" ] || [ "$(ver_cmp "$_mg_v" "$MGV")" = 1 ]; then MG="$_mg_c"; MGV="$_mg_v"; fi
