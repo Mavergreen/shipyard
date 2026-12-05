@@ -4,9 +4,13 @@
 set -eu
 LC_ALL=C;export LC_ALL
 blocked() { printf 'required-symbol-purpose: %s\n' "$1" >&2;exit 2; }
-[ "$#" -eq 6 ] || blocked 'usage: required-symbol-purpose.sh CLANG22_PREFIX BINARY CALLER SYMBOL ARCHIVE MEMBER'
-prefix=$(CDPATH='' cd "$1" && pwd -P) || blocked 'cannot resolve the pinned LLVM tool prefix'
-binary=$2;caller=$3;symbol=$4;archive=$5;member=$6
+case "$#:${1:-}" in
+  8:--readers) reader=$2;ar=$3;shift 3;;
+  6:*) prefix=$(CDPATH='' cd "$1" && pwd -P) || blocked 'cannot resolve the pinned LLVM tool prefix'
+    reader=$prefix/bin/llvm-objdump;ar=$prefix/bin/llvm-ar;shift;;
+  *) blocked 'usage: required-symbol-purpose.sh CLANG22_PREFIX BINARY CALLER SYMBOL ARCHIVE MEMBER';;
+esac
+binary=$1;caller=$2;symbol=$3;archive=$4;member=$5
 case "$binary" in /*);;*)binary=$PWD/$binary;;esac
 case "$archive" in /*);;*)archive=$PWD/$archive;;esac
 for name in "$caller" "$symbol" "$member";do
@@ -15,8 +19,6 @@ done
 for input in "$binary" "$archive";do
   [ -f "$input" ] && [ ! -L "$input" ] || blocked 'select physical binary and archive files'
 done
-reader=$prefix/bin/llvm-objdump
-ar=$prefix/bin/llvm-ar
 [ -x "$reader" ] && [ -x "$ar" ] || blocked 'the pinned LLVM disassembler or archive reader is missing'
 here=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/required-symbol-purpose.XXXXXX")

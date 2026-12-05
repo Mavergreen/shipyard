@@ -59,7 +59,7 @@ artifact_reader_environment "$w/readers" || exit 2
 # spec: tests/policy-artifact-replay-test.sh -- produce and verification use the same scrubbed native measurement invocation.
 collect_facts() {
  awk -F '\t' '$1=="artifact" && $3=="program" {print $4}' "$w/inventory" > "$w/programs" || return 2
- (cd "$root" && env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GITHUB_REPOSITORY="$repository" STEVEDORE="$stevedore" NM="$NM" LIPO="$LIPO" OTOOL="$OTOOL" AR="$AR" STRINGS="$STRINGS" sh "$scripts/artifact-facts.sh" "$dist" "$version" "$root" --programs "$w/programs") < /dev/null
+ (cd "$root" && env -i PATH="$trusted_path" LC_ALL=C LANG=C TZ=UTC HOME="$w/home" TMPDIR="$w/tmp/" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GITHUB_REPOSITORY="$repository" STEVEDORE="$stevedore" NM="$NM" LIPO="$LIPO" OTOOL="$OTOOL" AR="$AR" OBJDUMP="$OBJDUMP" STRINGS="$STRINGS" sh "$scripts/artifact-facts.sh" "$dist" "$version" "$root" --programs "$w/programs") < /dev/null
 }
 if [ "$mode" = produce ];then
  artifact_inventory --out "$w/inventory" || exit 2

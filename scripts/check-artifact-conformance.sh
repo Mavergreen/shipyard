@@ -10,6 +10,7 @@
 #            launchd       <file> <path> <Label>                  one per launchd job
 #            updater-agent-mode <file> <path> pass|fail <why>     registered LaunchAgent executable and background arguments
 #            shipyard-updater-adaptive <file> pass|fail <why>     one registered updater and both native slices
+#            required-symbol-purpose <file> pass|fail <why>     packaged go and gofmt call the bundled Recaulk definition
 #            manifest-origin <file> <installed-path> <component-id> <install-location> <kind>
 #            manifest      <file> <product> <identifier> <dir>    one per usr/local/mavergreen/<dir>/mavergreen.plist
 #            manifest-outside <file> <path>                       one per entry of that manifest's outside (%20-encoded)
@@ -519,6 +520,20 @@ while read -r kind package verdict finding;do
   [ "$kind" = shipyard-updater-adaptive ] || continue
   identity_finding updater measured
   [ "$verdict" != fail ] || fail updater "$package: $(dec "$finding")" "$package"
+done < "$facts"
+
+# spec: tests/policy-required-symbol-purpose-test.sh -- the native Go toolchain requires a measured caller and provider in the selected installed payload.
+while read -r kind package verdict finding;do
+  [ "$kind" = required-symbol-purpose ] || continue
+  identity_finding required-symbol-purpose measured
+  case "$verdict" in
+    pass);;
+    fail)
+      identity_finding required-symbol-purpose fail
+      printf 'conformance: required-symbol-purpose: %s: %s\n' "$package" "$(dec "$finding")" >&2
+      status=1;;
+    *)exit 2;;
+  esac
 done < "$facts"
 
 # spec: tests/policy-artifact-updater-agent-test.sh -- a scheduled invocation is a measured updater identity obligation.

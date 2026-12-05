@@ -12,7 +12,7 @@ shipyard_mach_nm() { shipyard_mach_tool nm; }
 shipyard_mach_tool() {
   case "$1" in
     # platform: guarded macOS-only call -- a name, not a call: Apple's tool runs only where uname -s is Darwin
-    nm|lipo|otool|ar|strip|strings|install-name-tool) : ;;
+    nm|lipo|otool|ar|objdump|strip|strings|install-name-tool) : ;;
     *) echo "shipyard_mach_tool: no Mach-O tool named '$1'" >&2; return 2 ;;
   esac
   _mt_n="$(printf '%s' "$1" | tr 'a-z-' 'A-Z_')"
@@ -25,11 +25,11 @@ shipyard_mach_tool() {
     esac
   done
   _mt_h=${SHIPYARD_MACH_HOST:-$(uname -s)}
-  if [ "$_mt_h" != Darwin ] || [ "$1" = nm ]; then
+  if [ "$_mt_h" != Darwin ] || [ "$1" = nm ] || [ "$1" = objdump ]; then
     for _mt_d in clang22 clang22-cross; do
       _mt_t="${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/$_mt_d/bin/llvm-$1"
       [ -x "$_mt_t" ] && { printf '%s\n' "$_mt_t"; return 0; }
     done
   fi
-  if [ "$_mt_h" = Darwin ]; then printf '%s\n' "$_mt_a"; else printf 'llvm-%s\n' "$1"; fi
+  if [ "$_mt_h" = Darwin ] && [ "$1" != objdump ]; then printf '%s\n' "$_mt_a"; else printf 'llvm-%s\n' "$1"; fi
 }

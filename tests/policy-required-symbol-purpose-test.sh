@@ -52,4 +52,62 @@ printf '%s\n' 'const char *provider(void) { return "ninety-one"; }' > "$w/altern
 fixture
 check 0 _main "$w/provider.a" provider.o 'calls _provider'
 check 1 _main "$w/alternate.a" alternate.o 'relocated provider string differs'
+
+cat > "$w/caller.c" <<'C'
+extern int clock_gettime_probe(void) __asm__("_clock_gettime");
+int walltime_probe(void) __asm__("_runtime.walltime_trampoline.abi0");
+int walltime_probe(void) { return clock_gettime_probe(); }
+int main(void) { return walltime_probe(); }
+C
+cat > "$w/provider.c" <<'C'
+int clock_gettime_probe(void) __asm__("_clock_gettime");
+int clock_gettime_probe(void) { return 37; }
+C
+fixture
+tree=$w/volume/usr/local/mavergreen/go127
+mkdir -p "$tree/bin" "$tree/lib"
+cp "$w/program" "$tree/bin/go"
+cp "$w/program" "$tree/bin/gofmt"
+cp "$w/provider.a" "$tree/lib/librecaulk.a"
+route=$here/scripts/policy/go-required-symbol-purpose.sh
+set -- "$prefix/bin/llvm-objdump" "$prefix/bin/llvm-nm" "$ar" "$w/volume"
+sh "$route" "$@" > "$w/route"
+grep -Fxq 'bin/go pass' "$w/route"
+grep -Fxq 'bin/gofmt pass' "$w/route"
+rm "$tree/bin/gofmt"
+rc=0;sh "$route" "$@" > "$w/route" 2> "$w/err" || rc=$?
+[ "$rc" -eq 1 ] && grep -Fxq 'bin/gofmt missing' "$w/route"
+
+mkdir "$w/dist" "$w/repo"
+cp "$w/program" "$tree/bin/gofmt"
+version=1.27.4-mavericks.33
+pkg=golang-$version.pkg
+sh "$here/scripts/stage_product.sh" --stage "$w/volume" --product go127 --name 'Native Go fixture' \
+  --version "$version" --scripts-out "$w/scripts" > "$w/stage.log" 2>&1
+collect_package() {
+  rm -f "$w/dist/$pkg"
+  sh "$here/scripts/build_component_pkg.sh" --root "$w/volume" --identifier dev.mavergreen.golang.go127 \
+    --version "$version" --install-location / --scripts "$w/scripts" --out "$w/dist/$pkg" > "$w/package.log" 2>&1
+  OBJDUMP="$prefix/bin/llvm-objdump" AR="$ar" NM="$prefix/bin/llvm-nm" OTOOL="$prefix/bin/llvm-otool" \
+    LIPO="$prefix/bin/llvm-lipo" sh "$here/scripts/artifact-facts.sh" "$w/dist" "$version" "$w/repo" > "$w/facts"
+  rm -f "$w/report"
+  rc=0;sh "$here/scripts/check-artifact-conformance.sh" --identity-observations "$w/report" \
+    < "$w/facts" > "$w/conformance.log" 2>&1 || rc=$?
+  [ "$rc" -lt 2 ] || { cat "$w/conformance.log" >&2;exit 1; }
+}
+collect_package
+grep -Fxq "required-symbol-purpose $pkg pass -" "$w/facts"
+awk -F '\t' '$1=="result" && $2=="required-symbol-purpose" && $3=="pass" {seen++} END {exit seen!=1}' "$w/report"
+printf 'artifact\tnative\tpackage\t%s\tx86_64\t644\t-\n' "$pkg" > "$w/inventory"
+coverage=$here/scripts/policy/artifact-fact-coverage.awk
+awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/facts"
+awk '$1!="required-symbol-purpose"' "$w/facts" > "$w/no-purpose"
+if awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/no-purpose";then
+  echo 'FAIL: native Go measurement accepted no required-symbol-purpose' >&2
+  exit 1
+fi
+rm "$tree/bin/gofmt"
+collect_package
+grep -Fxq "required-symbol-purpose $pkg fail bin/gofmt%20missing" "$w/facts"
+awk -F '\t' '$1=="result" && $2=="required-symbol-purpose" && $3=="fail" {seen++} END {exit seen!=1}' "$w/report"
 printf 'PASS: policy-required-symbol-purpose\n'

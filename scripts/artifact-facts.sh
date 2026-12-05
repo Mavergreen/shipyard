@@ -419,6 +419,22 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree, $3 = native dist
     printf 'manifest %s %s %s %s\n' "$1" "$_mp" "$(printf '%s' "${_mi:-none}" | tr -s '[:space:]' '_')" "$_dir"
     printf 'registered %s %s %s\n' "$_mp" "$(printf '%s' "${_reg:-none}" | tr -s '[:space:]' '_')" "${_repo:-none}"
     archive_primary_facts "$1" "$_mf_short" "$_root" || return 1
+    # spec: tests/policy-required-symbol-purpose-test.sh -- the native Go manifest selects both installed compiler entry points and their own archive.
+    if [ "$_mp" = go127 ];then
+      _go_objdump=$(command -v "${OBJDUMP-$(shipyard_mach_tool objdump)}") || {
+        _pf_why='cannot find the pinned llvm-objdump for the native Go package';return 1;
+      }
+      _go_nm=$(command -v "$NM") && _go_ar=$(command -v "${AR-$(shipyard_mach_tool ar)}") || {
+        _pf_why='cannot find the pinned Mach-O symbol and archive readers';return 1;
+      }
+      _go_status=0
+      sh "$SELF/policy/go-required-symbol-purpose.sh" "$_go_objdump" "$_go_nm" "$_go_ar" "$_root" > "$sa_tmp/go-purpose" 2>&1 || _go_status=$?
+      case "$_go_status" in
+        0) printf 'required-symbol-purpose %s pass -\n' "$1";;
+        1) printf 'required-symbol-purpose %s fail %s\n' "$1" "$(awk '$2!="pass"{print;exit}' "$sa_tmp/go-purpose" | enc)";;
+        *) _pf_why="cannot measure Go's required symbol from $1: $(tail -1 "$sa_tmp/go-purpose")";return 1;;
+      esac
+    fi
     # spec: tests/policy-artifact-preset-source-test.sh -- a real installed Porthole preset selects the caller check even if its workflow was removed.
     for _preset in "$(dirname "$_mf")/share/porthole/presets/"*.conf;do
       [ -e "$_preset" ] || [ -L "$_preset" ] || continue
