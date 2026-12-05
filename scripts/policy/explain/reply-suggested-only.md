@@ -1,14 +1,15 @@
 # reply-suggested-only
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the supplied Fleet draft report.
 
 A supplied `mavergreen-fleet attention --json` report can be read with
 `sh scripts/policy/remote.sh attention-report --repo OWNER/NAME < attention.json`.
 The Shipyard report binds the original input bytes and the exact repository
 item URL and preserves the draft for the maintainer. It carries no execution
 authority. Missing drafts and unreadable observations remain blocked. The
-adapter validates the supplied report; current GitHub observations still
-depend on the Fleet invocation.
+adapter validates the supplied report. Current GitHub observations and
+published Fleet support depend on the producer. A draft is a record for the
+maintainer to review, with any external sending subject to separate authority.
 
 Existing or intended home: `fleet:attention`. Tier: remote.
 

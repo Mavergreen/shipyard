@@ -256,7 +256,7 @@ renovate-path	checkout	tracked-config-paths	rules/renovate.sh	path	scoped	renova
 renovate-shared-preset	checkout	tracked-canonical-config	rules/renovate.sh	path	none	renovate-shared-preset.md	implemented	check	checkout	native-json-reader	tests/policy-renovate-preset-test.sh
 repackage-caller	workflow	tracked-ingredient-caller	workflow/repackage-caller.sh	workflow-call	none	repackage-caller.md	implemented	check	workflow	complete-tracked-workflow-and-ingredient-selection	tests/policy-repackage-caller-test.sh
 repackage-owner-key	operation	repackage-decision	rules/repackage-decision.sh	typed	none	repackage-owner-key.md	implemented	decide-repackage	repackage-decision	literal-key-and-readable-before-commit	tests/repackage-decision-test.sh
-reply-suggested-only	remote	declared	-	typed	scoped	reply-suggested-only.md	planned	check	remote	legacy-home=fleet:attention	pending
+reply-suggested-only	remote	supplied-fleet-reply-draft	attention-report.sh	typed	scoped	reply-suggested-only.md	implemented	verify-supplied-reply-draft	fleet-attention-report	bound-issue-or-pr-and-draft-text-without-execution-authority	tests/policy-attention-report-test.sh
 repo-bootstrap-branch	remote	declared	-	typed	scoped	repo-bootstrap-branch.md	planned	check	remote	legacy-home=fleet:configure	pending
 repo-create-approved	remote	declared	-	typed	scoped	repo-create-approved.md	planned	check	remote	legacy-home=fleet:configure	pending
 repo-public	remote	source-declared-repository	remote.sh	typed	none	repo-public.md	implemented	check	remote	complete-source-and-fresh-Fleet-metadata	tests/policy-remote-contract-test.sh
