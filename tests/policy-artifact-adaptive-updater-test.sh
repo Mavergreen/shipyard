@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: host-agnostic -- measures real packaged Mach-O slices using a cross-capable clang22
+# platform: host-agnostic -- measures real packaged Mach-O slices on native and cross compilers.
 # spec: scripts/policy/explain/single-adaptive-artifact.md -- both native hosts receive one Shipyard updater.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
@@ -17,20 +17,12 @@ name=${app##*/}; bin=${name%.app}
 source_app=$work/app/$name
 payload=$work/root
 CL=$(sh "$scripts/fetch_clang22.sh" "$here/components/clang22")
-if ! "$CL/bin/clang" -print-targets | grep -q aarch64;then
-  echo 'SKIP: need clang22 with an arm64 backend for the universal package fixture'
-  exit 77
-fi
 export NM=$CL/bin/llvm-nm LIPO=$CL/bin/llvm-lipo OTOOL=$CL/bin/llvm-otool STRINGS=$CL/bin/llvm-strings
 mkdir -p "$source_app/Contents/MacOS" "$payload/usr/local/mavergreen/shipyard" "$work/repo" "$work/dist"
-printf 'int main(void){return 0;}\n' > "$work/updater.c"
 fail() { printf 'FAIL: %s\n' "$*" >&2; cat "$work/log" >&2;exit 1; }
-for arch in x86_64 arm64;do
-  case "$arch" in x86_64)floor=10.9; sdk=10.9 ;; arm64)floor=11.0; sdk=11.3 ;; esac
-  "$CL/bin/clang" --no-default-config -nostdlib -fuse-ld=lld --ld-path="$CL/bin/ld64.lld" \
-    -target "$arch-apple-macos$floor" -Wl,-e,_main "-Wl,-platform_version,macos,$floor,$sdk" \
-    "$work/updater.c" -o "$work/$arch" > "$work/log" 2>&1 || fail "build $arch updater fixture"
-done
+fixture=$here/tests/lib/macho-executable-fixture.sh
+sh "$fixture" "$CL" x86_64 10.9 0 "$work/x86_64" > "$work/log" 2>&1 || fail 'build x86_64 updater fixture'
+sh "$fixture" "$CL" arm64 11.3 0 "$work/arm64" > "$work/log" 2>&1 || fail 'build arm64 updater fixture'
 "$LIPO" -create "$work/x86_64" "$work/arm64" -output "$source_app/Contents/MacOS/$bin"
 cp -p "$source_app/Contents/MacOS/$bin" "$work/universal"
 cat > "$source_app/Contents/Info.plist" <<PLIST

@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: host-agnostic -- use the pinned cross compiler to create both fixture slices.
+# platform: host-agnostic -- use real Mach-O fixtures on native and cross compilers.
 # spec: scripts/policy/toolchain-fat-driver.sh -- compare the package's actual driver to exact thin build inputs.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
@@ -8,10 +8,6 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/fat-driver-fixture.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 export SOURCE_DATE_EPOCH=1700000000
 cc=$(sh "$scripts/fetch_clang22.sh" "$here/components/clang22")
-if ! "$cc/bin/clang" -print-targets | grep -q aarch64;then
-  echo 'SKIP: the driver fixture needs an arm64 linker backend'
-  exit 77
-fi
 export LIPO=$cc/bin/llvm-lipo OTOOL=$cc/bin/llvm-otool
 product=usr/local/mavergreen/clang22
 target_file=include/llvm/Config/Targets.def
@@ -21,15 +17,11 @@ for prefix in "$w/x86" "$w/arm" "$w/stage/$product";do
   printf 'LLVM_TARGET(X86)\nLLVM_TARGET(AArch64)\n' > "$prefix/$target_file"
   ln -s clang-22 "$prefix/bin/clang"
 done
-compile() {
-  printf 'int main(void) { return %s; }\n' "$4" > "$w/main.c"
-  "$cc/bin/clang" --no-default-config -nostdlib -fuse-ld=lld --ld-path="$cc/bin/ld64.lld" \
-    --target="$2-apple-macos$3" -Wl,-e,_main "-Wl,-platform_version,macos,$3,$5" "$w/main.c" -o "$1"
-}
-compile "$w/x86/$driver" x86_64 10.9 0 10.9
-compile "$w/arm/$driver" arm64 11.0 0 11.3
-compile "$w/alternate" x86_64 10.9 17 10.9
-compile "$w/wrong-sdk" arm64 11.0 0 12.0
+fixture=$here/tests/lib/macho-executable-fixture.sh
+sh "$fixture" "$cc" x86_64 10.9 0 "$w/x86/$driver"
+sh "$fixture" "$cc" arm64 11.3 0 "$w/arm/$driver"
+sh "$fixture" "$cc" x86_64 10.9 17 "$w/alternate"
+sh "$fixture" "$cc" arm64 12.0 0 "$w/wrong-sdk"
 prefix=$w/stage/$product
 identifier=$(sh "$scripts/product-name.sh" identifier clang22)
 merge() { "$LIPO" -create "$1" "$2" -output "$prefix/$driver"; }
