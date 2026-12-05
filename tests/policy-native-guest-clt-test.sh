@@ -43,4 +43,9 @@ run fail
 printf '%s\n' '#!/bin/sh' 'sh -s < "$tool_script"' > "$hook"
 run blocked
 grep -qF 'dynamic shell execution near line 2' "$w/report"
+printf '%s\n' '#!/bin/sh' './build/native-probe' > "$hook"
+printf '%s\n' '#!/bin/sh' '/usr/bin/otool -l binary' > "$repo/build/native-probe"
+chmod 755 "$repo/build/native-probe"
+run fail
+grep -qF 'build/native-probe' "$w/report"
 printf 'PASS: policy-native-guest-clt\n'

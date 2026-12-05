@@ -94,15 +94,41 @@ add_unit() {
 # spec: tests/policy-native-guest-python-test.sh -- trace only literal local shell invocations tied to frozen tracked inputs.
 trace_guest() {
   trace_file=$1; trace_subject=$2; trace_start=$3; trace_mode=$4
+  if [ "$trace_mode" = @exec ];then
+   if ! LC_ALL=C tr -d '\000' < "$trace_file" > "$w/guest-text" || ! cmp -s "$trace_file" "$w/guest-text";then
+    result blocked "$trace_subject" 'native executable is not a shell source' 'provide native execution evidence'
+    return
+   fi
+   interpreter=$(LC_ALL=C awk '
+    NR==1 {
+     command=$0
+     if(command!~/^#!/) {print "shell";exit}
+     sub(/^#![[:space:]]*/,"",command)
+     if(command~/^\/[^[:space:]]*\/env[[:space:]]+/) {
+      sub(/^\/[^[:space:]]*\/env[[:space:]]+/,"",command)
+      sub(/^-S[[:space:]]+/,"",command)
+     }
+     sub(/[[:space:]].*$/,"",command)
+     sub(/.*\//,"",command)
+     if(command~/^(sh|bash|dash|ksh|zsh)$/)print "shell"
+     else if(command~/^python3([.][0-9]+)?$/)print "python3"
+     else print "unknown"
+     exit
+    }
+   ' "$trace_file") || exit 2
+   case "$guest_probe:$interpreter" in
+    *:shell);;
+    native-python:python3)
+     result fail "$trace_subject" 'guest script shebang invokes Python 3' 'use a portable interpreter or move the operation to the hosted runner'
+     return;;
+    *)
+     result blocked "$trace_subject" 'unverified native executable interpreter' 'use a supported shell entry or provide native execution evidence'
+     return;;
+   esac
+  fi
   if ! LC_ALL=C awk -v check="$guest_probe" -f "$SELF/../host-tools.awk" "$trace_file" > "$w/guest-calls";then
    result blocked "$trace_subject" 'guest shell commands could not be inspected' 'restore the native shell command reader'
    return
-  fi
-  if [ "$guest_probe" = native-python ] && [ "$trace_mode" = @exec ] && LC_ALL=C awk '
-    FNR==1 && /^#!.*[\/[:space:]]python3([.][0-9]+)?([[:space:]]|$)/ {found=1}
-    END {exit !found}
-   ' "$trace_file";then
-   result fail "$trace_subject" 'guest script shebang invokes Python 3' 'use a portable interpreter or move the operation to the hosted runner'
   fi
   trace_cwd=yes
   if ! LC_ALL=C awk -F '\t' '$2=="@cwd" {changed=1} END{exit changed}' "$w/guest-calls";then trace_cwd=no;fi
