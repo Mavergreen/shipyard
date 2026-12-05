@@ -1,6 +1,15 @@
 # repo-settle-complete
 
-State: planned migration; this entry does not claim portable enforcement.
+State: the setup command verifies its repository and classic protection
+readback. The composed Fleet settlement contract remains planned.
+
+For an observed `main`, the setup command derives the checks from that exact
+revision before moving pull requests unless the operator names the checks. It
+verifies the protected checks before changing the default branch and after
+settings are applied. It also reads back the repository settings, Actions token
+permissions, main revision and retention of the old default branch with no
+open pull requests remaining there. The result covers the state observed during the run. Current pull-request producer
+applicability requires separate provider evidence.
 
 A successful paginated branch inventory now supplies the setup command’s evidence for the presence or absence of `main`. An unavailable or inconsistent inventory stops settle before it writes settings.
 
