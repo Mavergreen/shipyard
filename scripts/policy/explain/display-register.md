@@ -1,8 +1,16 @@
 # display-register
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the package Distribution title and its registered updater bundle labels.
 
-Existing or intended home: `scripts/render-manifest.sh`. Tier: decision.
+Runner: `scripts/policy/display-register.sh`. Tier: operation.
+
+Run `sh scripts/policy/display-register.sh PRODUCT DISPLAY_NOUN PKG` to
+verify `Foo for Mavericks` in the installer title, with its optional release
+version, and `Mavericks Foo` in the updater display fields. The native
+package reader exposes the unique plain Distribution title through
+`pkg_read.sh title PKG`. CMake 4.5.1-mavericks.3 passes. Shipyard v1.0.1014
+uses its updater register in the installer title. README, appcast and
+compiled confirmation titles require their own source or output checks.
 
 ## Source context
 
