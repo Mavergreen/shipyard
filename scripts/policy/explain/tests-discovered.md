@@ -2,6 +2,13 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
+Use `sh scripts/policy/workflow/model.sh test-discovery --workflow PATH`
+to inspect the literal commands that discover a complete suite. The reader
+ignores workflow prose, disabled steps, handpicked tests, and CTest filters.
+It reports direct invocations of the shared shell runner and a configured
+CTest driver. Reusable workflow reachability, wrapper commands, and the
+configured CTest membership still require separate evidence.
+
 Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
 
 ## Source context
