@@ -45,7 +45,7 @@ CMAKE=cmake; export CMAKE
 fixture "$T/fix-same" same
 fixture "$T/fix-differ" differ
 
-env -u MAVERICKS_BUILD_ROOT TMPDIR="$T" sh "$S" --source "$T/fix-same" --out "$T/out" > "$T/out.log" 2>&1 \
+(unset MAVERICKS_BUILD_ROOT; TMPDIR="$T" sh "$S" --source "$T/fix-same" --out "$T/out") > "$T/out.log" 2>&1 \
   || { echo "FAIL: build_universal did not build the fixture"; sed 's/^/    | /' "$T/out.log"; exit 1; }
 for a in x86_64 arm64; do
   [ -f "$T/mm-build/fix-same-$a/CMakeCache.txt" ] || say "with MAVERICKS_BUILD_ROOT unset the $a build is not under TMPDIR/mm-build"
