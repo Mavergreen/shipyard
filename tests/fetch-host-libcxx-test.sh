@@ -8,6 +8,7 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$HERE/.." && pwd)
 T=$(mktemp -d "${TMPDIR:-/tmp}/fetch-host-libcxx-test.XXXXXX")
 trap 'rm -rf "$T"' EXIT
+T=$(CDPATH="" cd "$T" && pwd -P)
 fails=0
 pass() { echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; [ ! -f "$T/err" ] || sed 's/^/    | /' "$T/err"; fails=$((fails + 1)); }
