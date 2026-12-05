@@ -24,7 +24,7 @@ fixture() {
   new_object alternate
   "$ar" rcs "$w/provider.a" "$w/provider.o"
   "$ar" rcs "$w/alternate.a" "$w/alternate.o"
-  "$cc" --no-default-config --target=x86_64-apple-macos10.9 "-fuse-ld=$prefix/bin/ld64.lld" -nostdlib -Wl,-e,_main \
+  "$prefix/bin/ld64.lld" -arch x86_64 -platform_version macos 10.9 10.9 -e _main \
     "$w/caller.o" "$w/provider.a" -o "$w/program"
 }
 check() {
