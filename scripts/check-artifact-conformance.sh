@@ -337,6 +337,11 @@ EOF
     || fail manifest "$pk's manifest names identifier $mid, which is not one of its components" "$pk"
   printf '%s %s\n' "$pk" "$mdir" >> "$tmp/prod-of"
   if [ -n "$identity_output" ];then
+    # spec: tests/policy-manifest-placement-test.sh -- the registered component must own its manifest even when a later part shares its install tree.
+    manifest_owner="$(LC_ALL=C awk -v pkg="$pk" -v path="usr/local/mavergreen/$mdir/mavergreen.plist" '
+      $1=="manifest-origin" && $2==pkg && $3==path {print $4;exit}
+    ' "$facts")" || exit 2
+    [ "$manifest_owner" = "$mid" ] || fail manifest "$pk's manifest is owned by $manifest_owner, expected $mid" "$pk"
     LC_ALL=C awk -v pkg="$pk" '
       $2==pkg && $1=="installs" {print $3}
     ' "$facts" > "$tmp/outside-installed" || exit 2

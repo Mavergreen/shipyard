@@ -48,6 +48,21 @@ sh "$here/scripts/check-artifact-conformance.sh" --identity-observations "$w/omi
  < "$w/omitted-origin.facts" > "$w/omitted-origin.log" 2>&1 || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/omitted-origin.report" ] ||
  { echo 'FAIL: unavailable manifest origin produced a completed verdict';exit 1; }
+
+# spec: scripts/check-artifact-conformance.sh -- an installed part cannot carry the primary product's manifest.
+mkdir -p "$w/main/usr/local/mavergreen/sdl3/share"
+printf 'main documentation\n' > "$w/main/usr/local/mavergreen/sdl3/share/main"
+SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/build_component_pkg.sh" --root "$w/main" \
+ --identifier dev.mavergreen.sdl3 --version "$v" --install-location / --out "$w/main.pkg"
+SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/build_component_pkg.sh" --root "$w/root" \
+ --identifier dev.mavergreen.sdl3.part-2 --version "$v" --install-location / --out "$w/part.pkg"
+rm -f "$w/dist/$asset"
+SOURCE_DATE_EPOCH=1700000000 sh "$here/scripts/set_install_floor.sh" --base-version 1.0.0 \
+ --identifier dev.mavergreen.sdl3 --title SDL3 --component "$w/main.pkg" --component "$w/part.pkg" \
+ --out "$w/dist/$asset" --host-arch x86_64 > "$w/package-log" 2>&1 || { cat "$w/package-log";exit 1; }
+observe multipart 1 fail
+grep -qF "manifest is owned by dev.mavergreen.sdl3.part-2, expected dev.mavergreen.sdl3" "$w/multipart.log"
+
 rm -f "$w/component.pkg" "$w/dist/$asset"
 package "$w/relocated" /usr/local/mavergreen/sdl3
 [ "$(sh "$here/scripts/pkg_read.sh" plist "$w/dist/$asset" product)" = sdl3 ] ||
