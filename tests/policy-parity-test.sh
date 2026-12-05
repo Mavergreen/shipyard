@@ -42,6 +42,7 @@ clean	packager-shared	not-applicable
 clean	preset-root-derived	not-applicable
 clean	registry-line-identity	not-applicable
 clean	registry-name-safe	not-applicable
+clean	registry-no-new-cross	not-applicable
 clean	registry-unique	not-applicable
 clean	release-concurrency	not-applicable
 clean	renovate-path	not-applicable
@@ -83,6 +84,7 @@ tracked-version	packager-shared	not-applicable
 tracked-version	preset-root-derived	not-applicable
 tracked-version	registry-line-identity	not-applicable
 tracked-version	registry-name-safe	not-applicable
+tracked-version	registry-no-new-cross	not-applicable
 tracked-version	registry-unique	not-applicable
 tracked-version	release-concurrency	not-applicable
 tracked-version	renovate-path	not-applicable
@@ -124,6 +126,7 @@ tracked-work	packager-shared	not-applicable
 tracked-work	preset-root-derived	not-applicable
 tracked-work	registry-line-identity	not-applicable
 tracked-work	registry-name-safe	not-applicable
+tracked-work	registry-no-new-cross	not-applicable
 tracked-work	registry-unique	not-applicable
 tracked-work	release-concurrency	not-applicable
 tracked-work	renovate-path	not-applicable

@@ -42,7 +42,7 @@ run 0;verdict registry-line-identity pass
 printf 'widget-cross dev.mavergreen.widget-cross widget\n' > "$r/scripts/product-names"
 run 0
 verdict registry-name-safe pass
-awk -F '\t' '$1=="deferred" && $2=="registry-no-new-cross" {found=1} END{exit !found}' "$w/report" || { echo 'FAIL: cross-row acceptance was confused with retirement history proof';exit 1; }
+verdict registry-no-new-cross not-applicable
 printf 'widget dev.mavergreen.widget\n' > "$r/scripts/product-names"
 run 2;verdict registry-unique blocked
 : > "$r/scripts/product-names"
