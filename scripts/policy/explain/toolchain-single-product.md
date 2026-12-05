@@ -1,6 +1,6 @@
 # toolchain-single-product
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the stable Clang release asset inventory.
 
 Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
 
@@ -8,6 +8,17 @@ Clang `22.1.8-mavericks.37` still publishes `clang22` and `clang22-cross` as
 different package identities and installation prefixes. A local merge of their
 paired `bin/` trees proves those binaries can coexist in one prefix. The two
 released package identities remain distinct.
+
+Run `sh scripts/policy/toolchain-release-assets.sh RELEASE_JSON CLANG22_APPCAST`
+with the retained public release record and its `clang22.xml` asset. The
+checker binds the release to the registered repository, compares the feed's
+bytes with the published digest, and matches its enclosure to the single
+Clang installer by release tag, asset name and size. It requires the plain
+universal macOS archive and rejects host-specific Clang assets. The separately
+registered libc++ package and the Linux host archive may accompany it.
+The published `.37` release fails the inventory check. Installed commands,
+presets, and merged toolchain producer provenance require separate evidence.
+[Published Clang release](https://github.com/Mavergreen/clang-22/releases/tag/22.1.8-mavericks.37).
 
 ## Source context
 
