@@ -19,6 +19,8 @@
 #          <kind> is the load command (version_min_macosx, or build_version <platform>). Symbols pass through
 #          shipyard_rust_sym_normalize; in dylib and id paths "-<16 lowercase hex>." reads "-H.". A static
 #          archive prints only its Mach-O members' export and import lines; other members are skipped.
+#          An optional archive-symbols profile requires archives with only
+#          measurable Mach-O members and preserves the exact symbol spellings.
 #          Readers: NM, else shipyard_mach_nm's llvm-nm; OTOOL and LIPO, else the llvm-otool and llvm-lipo
 #          beside the chosen llvm-otool or llvm-nm, else an installed clang22's or clang22-cross's
 #          (SHIPYARD_MG_PREFIX, default /usr/local/mavergreen); llvm-ar likewise. Never one from PATH.
@@ -195,13 +197,18 @@ _mi_die() {
   exit 2
 }
 
+# spec: tests/policy-backfill-symbols-test.sh -- collision checks compare the names in the object table literally.
+_mi_symbol_names() {
+  if [ "$_mi_profile" = archive-symbols ]; then cat; else shipyard_rust_sym_normalize; fi
+}
+
 _mi_syms() {
   if [ "$3" = yes ]; then
     "$_mi_N" --no-llvm-bc -gU --defined-only -j "$1" > "$_mi_t/syms" 2> "$_mi_t/err" || _mi_die "$_mi_N -gU"
-    shipyard_rust_sym_normalize < "$_mi_t/syms" | awk -v a="$2" '$0 != "" { print a " export " $0 }'
+    _mi_symbol_names < "$_mi_t/syms" | awk -v a="$2" '$0 != "" { print a " export " $0 }'
   fi
   "$_mi_N" --no-llvm-bc -u -j "$1" > "$_mi_t/syms" 2> "$_mi_t/err" || _mi_die "$_mi_N -u"
-  shipyard_rust_sym_normalize < "$_mi_t/syms" | awk -v a="$2" '$0 != "" { print a " import " $0 }'
+  _mi_symbol_names < "$_mi_t/syms" | awk -v a="$2" '$0 != "" { print a " import " $0 }'
 }
 
 _mi_thin() {
@@ -263,6 +270,10 @@ _mi_archive() {
     [ -f "$_ma_x" ] || _mi_die "$_mi_A x $_ma_m wrote no $_ma_x"
     case "$(shipyard_mach_kind "$_ma_x")" in
       thin|fat) _mi_seen=1; _mi_file "$_ma_x" members ;;
+      *)
+        if [ "$_mi_profile" = archive-symbols ]; then
+          _mi_die "$_ma_m is not a measurable Mach-O member"
+        fi ;;
     esac
   done < "$_ma_d/members"
 }
@@ -279,8 +290,17 @@ _mi_file() {
         _mf_s="$(mktemp "$_mi_t/slice.XXXXXX")" || _mi_die "mktemp"
         "$_mi_L" -thin "$_mf_a" "$1" -output "$_mf_s" 2> "$_mi_t/err" || _mi_die "$_mi_L -thin $_mf_a"
         case "$(shipyard_mach_kind "$_mf_s"):$2" in
-          thin:*) _mi_thin "$_mf_s" "$2" "$_mf_a" ;;
-          archive:full) _mi_archive "$_mf_s" ;;
+          thin:*)
+            if [ "$_mi_profile" = archive-symbols ] && [ "$2" = full ]; then
+              _mi_die "its $_mf_a slice is not an archive"
+            fi
+            _mi_thin "$_mf_s" "$2" "$_mf_a" ;;
+          archive:full)
+            _mi_seen=0
+            _mi_archive "$_mf_s"
+            if [ "$_mi_profile" = archive-symbols ] && [ "$_mi_seen" -ne 1 ]; then
+              _mi_die "its $_mf_a archive has no Mach-O members"
+            fi ;;
           *) _mi_die "its $_mf_a slice is neither Mach-O nor an archive" ;;
         esac
       done ;;
@@ -291,7 +311,12 @@ _mi_file() {
 shipyard_mach_interface() (
   _mi_f="$1"
   _mi_k="$(shipyard_mach_kind "$_mi_f")"
-  [ "$_mi_k" != other ] || exit 1
+  _mi_profile=${2:-interface}
+  case "$_mi_profile:$_mi_k" in
+    interface:thin|interface:fat|interface:archive|archive-symbols:fat|archive-symbols:archive) ;;
+    interface:other|archive-symbols:thin|archive-symbols:other) exit 1 ;;
+    *) exit 2 ;;
+  esac
   _mi_N="$(shipyard_mach_nm)"
   if [ -z "${NM:-}" ] && { [ "$_mi_N" = nm ] || [ "$_mi_N" = llvm-nm ]; }; then echo "mach-interface: no pinned llvm-nm (set NM, or install clang22 under ${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen})" >&2; exit 2; fi
   _mi_O="${OTOOL:-}"; [ -n "$_mi_O" ] || _mi_O="$(_mi_tool otool)" || exit 2

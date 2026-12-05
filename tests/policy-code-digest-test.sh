@@ -10,7 +10,7 @@ printf '%s\n' "$a" | awk '/^[0-9a-f]+$/ {ok=1} END{exit !ok}'
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-code-dependencies.XXXXXX");trap 'rm -rf "$w"' EXIT
 cp -R "$here/scripts" "$w/scripts"
 bad=0
-for helper in lib/vendored.sh lib/vendored-filter.awk deviations.sh product-name.sh lib/product-registry.awk renovate-link.py policy/cmake-preset-root.cmake;do
+for helper in lib/vendored.sh lib/vendored-filter.awk lib/mach-interface.sh lib/mach-nm.sh deviations.sh product-name.sh lib/product-registry.awk renovate-link.py policy/cmake-preset-root.cmake;do
  before=$(sh "$w/scripts/policy/code-digest.sh")
  cp "$w/scripts/$helper" "$w/helper"
  printf '\n' >> "$w/scripts/$helper"
