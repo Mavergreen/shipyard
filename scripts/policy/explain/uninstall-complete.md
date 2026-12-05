@@ -1,9 +1,27 @@
 # uninstall-complete
 
-State: alternate-volume cleanup has portable fixture coverage. Live boot-volume
-launchd and installer receipt effects remain planned.
+State: implemented for verification of a staged alternate-volume filesystem
+after uninstall. Live boot-volume launchd and Installer receipt effects still
+need target evidence.
 
-Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
+Implementation: `scripts/policy/verify-uninstall-final-state.sh`. Tier: runtime.
+
+Run `sh scripts/policy/verify-uninstall-final-state.sh PRODUCT BEFORE_ROOT EXPECTED_ROOT AFTER_ROOT PRE_MANIFEST_SHA256 NEW_REPORT`
+with three separate staged roots. Save the installed volume and manifest digest
+before invoking the helper. Use the reviewed cleanup state as the expected
+root. The verifier binds the selected product to its pre-uninstall manifest.
+It compares all retained regular-file bytes and modes, symlink targets, and
+bundle directory paths, including empty bundles. It also checks the absence
+of the product tree, private state directory, and slimming marker. The report
+contains the three tree and bundle inventory digests and carries no execution
+authority.
+
+The Shipyard fixture stages its packaged base and product components, runs
+the staged `mavergreen --root` helper, and checks the resulting tree against
+an independently staged base-only volume. It catches changed preserved
+contents and an empty leftover updater app. The fixture also checks the
+manifest digest and the boot-volume refusal. Its receipt and service commands
+are local stubs.
 
 On the boot volume, the helper retains the selected launchctl context and
 checks a readable launchd listing for the plist's exact label after requesting
