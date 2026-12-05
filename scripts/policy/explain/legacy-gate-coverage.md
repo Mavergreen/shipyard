@@ -1,8 +1,16 @@
 # legacy-gate-coverage
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the checkout policy for Shipyard source.
 
-Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout.
+`shipyard-check --root .` checks that the default reusable workflow retains a
+required call to the shared `check-family-conventions.sh` and that Shipyard's
+release requires both checkout gates and the strict Linux suite on the same
+source commit. It verifies all nine original top-level family gate regression
+suites are tracked and declare host-agnostic execution through the shared runner.
+
+The legacy checker remains active. A passing result certifies the retained
+checkout wiring and suite entry points. Retiring an individual check requires
+separate evidence of its replacement and adoption.
 
 ## Source context
 
@@ -21,4 +29,4 @@ Binding: Discover the implemented checkout slice and its limits; retain existing
 > gates until their replacements are implemented and adopted; the inventory alone
 > does not enforce a contract.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-self-policy-test.sh` for positive and negative checkout fixtures.
