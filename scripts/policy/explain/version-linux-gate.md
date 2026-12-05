@@ -17,6 +17,11 @@ default, literal, or shared derived mode in the derivation and validation.
 Custom recipes with unresolved shell or output bindings report blocked. The
 publisher's second version check is covered by `version-rechecked`.
 
+The native gate also recognizes the direct port recipe in the frozen
+1Password workflow. It binds the full-history producer, mode, exact
+tag-existence decision, and the publisher's direct `publish` output
+reference. A consumer with an indirect output route needs its own proof.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

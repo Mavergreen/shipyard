@@ -76,7 +76,9 @@ function required_linux(wf,j, key,k,dep,platform,outcome,result,condition) {
 }
 FILENAME==headers {
  if($1=="model") {workflow[$3]=$2;source[$2]=1}
- if($1=="early")early[$2,$3]=1
+ if($1=="early") {
+  early[$2,$3]=1;publish_policy[$2,$3]=$4;publish_product[$2,$3]=$5;publish_output[$2,$3]=$6
+ }
  if($1=="platform") {
   if($3=="mac")mac[$2,$4]=1
   if($3=="linux")linux[$2,$4]=1
@@ -102,6 +104,8 @@ FILENAME==grandfathering {
   job[wf,++jobs[wf]]=j
  }
  if(path=="$/jobs/" j "/with/version" && $1=="scalar")version_input[wf,j]=value
+ if(path=="$/jobs/" j "/with/product" && $1=="scalar")product_input[wf,j]=value
+ if(path=="$/jobs/" j "/with/release-mode" && $1=="scalar")mode_input[wf,j]=value
  if(path~/\/jobs\/[^\/]+\/uses$/ && $1=="scalar" && $3=="string")uses[wf,j]=value
  if(path~/\/jobs\/[^\/]+\/if$/ && $1=="scalar")conditions[wf,j]=value
  if(path~/\/jobs\/[^\/]+\/continue-on-error$/ && ($3!="boolean" || value!="false"))tolerates_failure[wf,j]=1
@@ -143,11 +147,14 @@ END {
    outcome=required_linux(wf,j)
    if(publisher) {
     input=version_input[wf,j];condition=conditions[wf,j]
+   published_mode=mode_input[wf,j];gsub(/[ \t\r\n]/,"",published_mode)
+   target_ok=(publish_policy[wf,"version-check"]!="untagged-port" ||
+              (product_input[wf,j]==publish_product[wf,"version-check"] && published_mode=="${{needs.version-check.outputs.mode}}"))
     gsub(/[ \t\r\n]/,"",input);gsub(/[ \t\r\n]/,"",condition)
     if(condition~/^[$][{][{].*[}][}]$/)condition=substr(condition,4,length(condition)-5)
-    if(outcome=="required" && duplicate_needs[wf,j,"version-check"] &&
+    if(outcome=="required" && target_ok && duplicate_needs[wf,j,"version-check"] &&
        input=="${{needs.version-check.outputs.tag}}" &&
-       condition=="needs.version-check.outputs.publishing==\047yes\047")
+       condition=="needs.version-check.outputs." publish_output[wf,"version-check"] "==\047yes\047")
      record("pass",subject,"the publisher requires the same validated tag and an affirmative publish decision","-")
     else record("fail",subject,"the publisher is not bound to the required version and publish-decision outputs","require version-check and consume its exact tag and publishing outputs")
     continue

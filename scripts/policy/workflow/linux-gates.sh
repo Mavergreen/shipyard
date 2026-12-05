@@ -170,7 +170,7 @@ shasum -a 256 < "$w/grandfathered" > "$w/hash";read -r grandfather_sha rest < "$
 printf 'schema\tshipyard-policy/v1\nidentity\tworkflow-snapshot-sha256\t%s\nidentity\tgrandfathered-sha256\t%s\n' "$source_sha" "$grandfather_sha" > "$w/report"
 if [ "$status" = 0 ] && [ "$contract" = version-linux-gate ];then
  awk -F '\t' -v workflow="$release" '
-  $1=="early" && $2==workflow && $3=="version-check" && $4~/^(shipping|main-dispatch)$/ && $5~/^[A-Za-z0-9_-]+$/ {policy=$4;product=$5;n++}
+  $1=="early" && $2==workflow && $3=="version-check" && $4~/^(shipping|main-dispatch|untagged-port)$/ && $5~/^[A-Za-z0-9_-]+$/ {policy=$4;product=$5;n++}
   END{if(n==1) {
    print "identity\tversion-publish-policy\t" policy
    print "identity\tversion-publish-product\t" product
