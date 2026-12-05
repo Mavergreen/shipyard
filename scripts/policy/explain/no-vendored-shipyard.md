@@ -1,10 +1,13 @@
 # no-vendored-shipyard
 
-State: planned; no executable enforcement is claimed.
+State: implemented as a checkout check in `scripts/policy/rules/consumer-discovery.sh`.
 
-Contract: Consume shipyard through its installed action; do not vendor its source or SHA-pin the install action. Use moving @v1 normally and an explicitly justified immutable release when necessary.
-
-Intended home: `scripts/policy/workflow/model.sh`.
+The native checker rejects a tracked copy of the Shipyard package config or a
+Shipyard submodule in a product consumer. It accepts the root config in its own
+source checkout. Workflow and composite action `uses` entries must take the
+shared installer from `@v1` or an exact v1 release tag. A raw commit or branch
+cannot select the released toolchain through that installer. Exact release
+availability is checked by the installer.
 
 ## Source context
 
