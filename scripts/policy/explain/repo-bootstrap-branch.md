@@ -4,6 +4,21 @@ State: planned migration; this entry does not claim portable enforcement.
 
 A successful paginated branch inventory now supplies the setup command’s evidence for the presence or absence of `main`. An unavailable or inconsistent inventory stops settle before it writes settings.
 
+Fleet's read-only preflight distinguishes the current presence of
+`main`, a successfully observed bootstrap branch, and the CI workflows
+that actually apply to its push. A workflow excluded by the committed
+trigger cannot make that preflight green.
+
+Public dmg-codecs events show `first-push` creation and the
+`ci-nudge` push before `main` creation on November 26. The two
+original commits share the same three workflow blobs. The native
+trigger reader excludes both early branches from all three push
+workflows, and the retained public run list contains no `ci-nudge`
+push run. The first retained runs are on `main`. This establishes the
+expected lack of an applicable early run from original source and
+retained events. The pre-main workflow API response and explicit
+first-push approval remain separate evidence.
+
 Existing or intended home: `fleet:configure`. Tier: remote.
 
 ## Source context
