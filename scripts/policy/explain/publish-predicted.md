@@ -24,8 +24,14 @@ without requiring a declared-state manifest for this observation.
 The upstream-dispatch source report matches supplied main-push paths against
 the tracked release-on-bump workflow. It verifies the exact same-repository
 dispatch to the target's boolean upstream-release input and reports the
-target's direct push applicability separately. Provider execution and the
-target's forward-only version decision still need their own evidence.
+target's direct push applicability separately. With `--upstream-checkout`
+the report also evaluates the exact reviewed Tailscale forward-only recipe.
+It reads immutable `VERSION.txt` bytes at the tracked upstream tag and
+digest and compares the numeric upstream against the newest observed local
+port tag. The report names the selected commit, raw version digest, local
+tag digest and yes/no prediction. An unavailable checkout, changed recipe
+or incomplete local tag baseline blocks the optional comparison. Provider
+execution and the complete remote tag set require separate observations.
 
 ## Source context
 
