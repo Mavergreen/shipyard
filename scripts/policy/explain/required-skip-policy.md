@@ -1,8 +1,22 @@
 # required-skip-policy
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the workflow tier for source-bound graph scenarios.
 
-Existing or intended home: `scripts/same-tree-green.sh`. Tier: workflow.
+The `required-skip-policy` graph scope uses the shared required-gate producer
+and reviewed build, collection, publisher and smoke operation roles. It
+requires explicit healthy pull-request and reuse cases, a fresh publishing
+case for each operation, and publishing cases with each build or smoke
+prerequisite skipped. A healthy pull request without reuse must build. The
+aggregate gate can accept skipped dependencies. Collection requires a fresh
+successful build, and publishing also needs successful smoke work when
+that role is declared. The smoke skip case must demonstrate the outcome
+with successful builds so the build guard cannot mask a missing smoke guard.
+
+Use `scripts/policy/workflow/model.sh graph --scope required-skip-policy`
+with a complete local workflow closure, tracked operation contracts and a
+scenario catalogue. The graph report describes workflow eligibility and the
+native aggregate predicate for those cases. Reuse eligibility and actual
+execution are measured by their respective runtime operations.
 
 ## Source context
 
