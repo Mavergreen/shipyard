@@ -13,6 +13,18 @@ function known_nonapple(job, key,n,i,label,base) {
  }
  return n==1
 }
+# spec: tests/check-family-conventions-3-test.sh -- preserve the legacy runner exemption during reader migration.
+function legacy_nonapple(job, key,i,label) {
+ key=job "/runs-on"
+ if(kind[key]=="list") {
+  for(i=0;(key "/" i) in value;i++)
+   if(typ[key "/" i]!="string" || value[key "/" i]~/\$\{\{/ ||
+      tolower(value[key "/" i])~/macos/)return 0
+  return i>0
+ }
+ label=value[key]
+ return typ[key]=="string" && label!~/\$\{\{/ && tolower(label)!~/macos/
+}
 function run_shell(step,job, field) {
  field=step "/shell"
  if(field in kind)return value[field]
@@ -29,6 +41,10 @@ END {
   step=script[i];sub(/\/run$/,"",step)
   job=step;sub(/\/steps\/[0-9]+$/,"",job)
   if(job=="$/runs" && value["$/runs/using"]!="composite")continue
+  if(legacy) {
+   if(!legacy_nonapple(job))print value[script[i]]
+   continue
+  }
   if(!all_runners && known_nonapple(job))continue
   shell=run_shell(step,job)
   if(shell~/^(python|pwsh|powershell|cmd)([[:space:]]|$)/)continue

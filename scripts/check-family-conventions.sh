@@ -24,7 +24,7 @@ fail() { echo "check-family-conventions: $1" >&2; echo "    fix: $2" >&2; status
 if ! workflow_presence=$(
   for workflow in .github/workflows/*.yml .github/workflows/*.yaml;do
     [ -f "$workflow" ] || continue
-    sh "$SELF/policy/workflow/legacy-presence.sh" "$workflow" || exit 2
+    sh "$SELF/policy/workflow/legacy-presence.sh" --legacy-launchers "$workflow" || exit 2
   done
 );then
   fail "could not establish workflow operation presence" "restore supported workflow YAML and direct shell operations"
@@ -552,45 +552,19 @@ fi
 cmdlist="$(mktemp "${TMPDIR:-/tmp}/conventions-cmds.XXXXXX")"
 TAB="$(printf '\t')"
 {
-  if [ -n "$CI_FILES" ] && python3 -c 'import yaml' >/dev/null 2>&1; then
-    # shellcheck disable=SC2086  # deliberate word-split list of paths
-    python3 - $CI_FILES <<'PYEOF'
-import sys, yaml
-for p in sys.argv[1:]:
-    try:
-        wf = yaml.safe_load(open(p)) or {}
-    except Exception:
-        continue          # check 8 owns "this workflow does not parse"; do not report it twice
-    if not isinstance(wf, dict):
-        continue
-    for job in (wf.get("jobs") or {}).values():
-        if not isinstance(job, dict):
-            continue
-        # A job that demonstrably runs off macOS is skipped: there shipyard-cmake runs the host's own
-        # cmake, so plain cmake is the same tool -- the same reasoning
-        # MavericksShipyardConfig.cmake gives for skipping its refusal unless CMAKE_HOST_APPLE.
-        # Requiring it anyway broke container-tools' ubuntu jobs twice, most recently 2026-09-16.
-        # Skip ONLY when runs-on is plainly non-macOS; anything unresolvable (an expression, a
-        # matrix) is still checked, because a gate that stays silent when it cannot tell is the
-        # failure this family keeps paying for.
-        ro = job.get("runs-on")
-        labels = ro if isinstance(ro, list) else [ro]
-        if labels and all(isinstance(l, str) and "${{" not in l for l in labels) \
-           and not any("macos" in l.lower() for l in labels):
-            continue
-        for st in (job.get("steps") or []):
-            if not isinstance(st, dict):
-                continue
-            # `run:` is not necessarily a string. YAML reads an unquoted `run: true` as a BOOL, and
-            # `or ""` keeps a True -- which then has no .splitlines() and takes the whole gate down
-            # with a traceback pointing at stdin. Ask what it IS.
-            run = st.get("run")
-            if not isinstance(run, str):
-                continue
-            for line in run.splitlines():
-                print("%s\t%s" % (p, line))
-PYEOF
-  fi
+  # spec: tests/check-family-conventions-3-test.sh -- decode complete launcher blocks before applying the established line scan.
+  while IFS="$TAB" read -r kind path block;do
+    [ "$kind" = launcher ] || continue
+    if ! f=$(printf '%s' "$path" | sh "$SELF/policy/format.sh" decode) ||
+       ! lines=$(printf '%s' "$block" | sh "$SELF/policy/format.sh" decode);then
+      fail "check 18 could not decode a workflow run block" "restore the complete native workflow reader"
+      continue
+    fi
+    printf '%s\n' "$lines" | SOURCE_PATH="$f" awk '{ print ENVIRON["SOURCE_PATH"] "\t" $0 }' ||
+      fail "check 18 could not scan a workflow run block" "restore a working awk"
+  done <<WORKFLOWS
+$workflow_presence
+WORKFLOWS
   shell_sources=$(tracked '*.sh')
   while IFS= read -r f; do
     case "$f" in ''|tests/*) continue ;; esac
