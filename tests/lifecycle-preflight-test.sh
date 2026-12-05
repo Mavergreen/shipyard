@@ -235,7 +235,7 @@ awk -F '\t' '$1=="result" && $2=="history-fast-forward" && $3=="fail" && $5~/add
 reset
 git -C "$r" -c core.hooksPath=/dev/null checkout --quiet --detach "$next"
 mkdir -p "$r/.github/workflows"
-printf 'on: push\njobs: {}\n' > "$r/.github/workflows/ci.yml"
+cp "$here/.github/workflows/ci.yml" "$r/.github/workflows/ci.yml"
 git -C "$r" add .github/workflows/ci.yml
 git -C "$r" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm workflow
 workflow_revision=$(git -C "$r" rev-parse HEAD)
@@ -279,6 +279,17 @@ mv "$w/denied-queue" "$w/observed"
 run unobserved-workflow-queue 2
 workflow_result unobserved-workflow-queue blocked
 branch_result unobserved-workflow-queue blocked
+cp "$w/observed-base" "$w/observed"
+awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" && $2=="sampled-at" {$3=1} {print}' "$w/observed" > "$w/stale-queue"
+mv "$w/stale-queue" "$w/observed"
+run stale-workflow-queue 2 yes
+[ ! -e "$w/stale-workflow-queue.report" ] || { echo 'FAIL: stale queue produced a CI branch proposal';exit 1; }
+cp "$w/observed-base" "$w/observed"
+awk -F '\t' '$1!="coverage" || $2!="runs"' "$w/observed" > "$w/missing-queue"
+mv "$w/missing-queue" "$w/observed"
+recount "$w/observed"
+run missing-workflow-queue 2
+[ ! -e "$w/missing-workflow-queue.report" ] || { echo 'FAIL: missing queue produced a CI branch proposal';exit 1; }
 workflow_result main-queue-reported not-applicable
 # spec: scripts/policy/explain/publish-predicted.md -- the counter auto-cut proposal uses the actual checked shipping decision.
 r=$w/counter-auto-cut
