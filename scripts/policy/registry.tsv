@@ -62,7 +62,7 @@ consumer-no-prefix-override	checkout	declared	-	typed	scoped	consumer-no-prefix-
 consumer-preset-inheritance	checkout	consumer-target-presets	rules/presets.sh	configure-preset	none	consumer-preset-inheritance.md	implemented	check	checkout	tracked-consumer-and-shared-preset-roles	tests/policy-consumer-presets-test.sh
 contract-wording	decision	declared	-	typed	scoped	contract-wording.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 contributor-role	remote	declared	-	typed	scoped	contributor-role.md	planned	check	remote	legacy-home=fleet:configure	pending
-conventions-wired	checkout	declared	-	typed	scoped	conventions-wired.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
+conventions-wired	checkout	family-product-release	rules/conventions-wired.sh	typed	none	conventions-wired.md	implemented	check	checkout	tracked-main-pull-request-workflow-and-required-shared-gate	tests/policy-conventions-wired-test.sh
 crash-not-pass	runtime	declared	rules/runtime.sh	typed	none	crash-not-pass.md	implemented	check	runtime	bound-plan-and-test-logs	tests/test-evidence-crash-test.sh
 cut-release-shared	remote	explicit-release-dispatch	rules/cut-release.sh	typed	none	cut-release-shared.md	implemented	cut-release	release-dispatch	selected-workflow;complete-run-queue;GitHub-dispatch-receipt	tests/cut-release.bats
 cxxabi-single	artifact	declared	-	typed	scoped	cxxabi-single.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
