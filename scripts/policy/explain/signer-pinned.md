@@ -4,6 +4,12 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `MavericksSparkle.cmake`. Tier: operation.
 
+`scripts/policy/installer-signer.sh` checks a captured package using macOS
+Installer trust and compares the leaf signer with the exact pinned identity.
+It reports the SHA-256 of the verified bytes. The adapter has fixture coverage
+and native unsigned-package rejection. Its signed upstream and consumer
+adoption evidence remain pending. [Apple package signature verification](https://developer.apple.com/documentation/Security/resolving-common-notarization-issues)
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
