@@ -479,6 +479,23 @@ replace_drift() {
   printf '%s\n' "$_msgs" >&2
   printf '%s\n' "$_msgs" | wc -l | tr -d ' '
 }
+# spec: tests/policy-uninstall-path-types-test.sh -- both plist readers serialize an ordered array with one tab per XML nesting level.
+uninstall_path_types() {
+  if [ -z "$SD" ]; then "$PB" -x -c Print "$1"; else "$SD" plist xml1 "$1"; fi > "$3" || return 1
+  awk -v key="$2" '
+    /^<dict>$/ || /^<dict\/>$/ {root=1}
+    pending {
+      pending=0
+      if($0=="\t<array>") {array=1;next}
+      if($0=="\t<array/>")next
+      bad=1
+    }
+    $0=="\t<key>" key "</key>" { if(seen++)bad=1;pending=1;next }
+    array && $0=="\t</array>" {array=0;next}
+    array && /^\t\t<[a-z]/ {print /^\t\t<string([\/>])/ ? "string" : "invalid"}
+    END {exit (!root || pending || array || bad) ? 1 : 0}
+  ' "$3"
+}
 unload() (
   [ -z "$R" ] || exit 0
   command -v launchctl >/dev/null 2>&1 || exit 0
@@ -562,20 +579,44 @@ remove_outside() {
   fi
   return 0
 }
-remove_listed() {
+# spec: tests/policy-uninstall-path-types-test.sh -- preserve path bytes and process later valid array entries after an earlier type or removal error.
+remove_listed() (
+  _rl_tmp=$(mktemp -d "${TMPDIR:-/tmp}/mavergreen-uninstall.XXXXXX") || exit 1
+  trap 'rm -rf "$_rl_tmp"' EXIT
+  if ! cp "$(manifest "$1")" "$_rl_tmp/manifest"; then
+    echo "mavergreen: cannot read the manifest's $2 entries" >&2
+    exit 1
+  fi
+  if ! uninstall_path_types "$_rl_tmp/manifest" "$2" "$_rl_tmp/canonical" > "$_rl_tmp/types"; then
+    echo "mavergreen: $2 must be an array in a readable product manifest" >&2
+    exit 1
+  fi
   _rl_rc=0
   _rl_index=0
-  while _o="$(pl_get "$(manifest "$1")" "$2:$_rl_index")"; do
+  _rl_newline='
+'
+  while IFS= read -r _rl_type; do
+    case "$_rl_type" in
+      string)
+        if _rl_value=$(pl_get "$_rl_tmp/manifest" "$2:$_rl_index" && printf '.') &&
+           [ "${_rl_value%"$_rl_newline."}" != "$_rl_value" ]; then
+          _o=${_rl_value%"$_rl_newline."}
+          if outside_shape_ok "$_o"; then
+            remove_outside "$_o" || _rl_rc=1
+          else
+            echo "mavergreen: refusing to remove unsafe $2 path '$_o'" >&2
+            _rl_rc=1
+          fi
+        else
+          echo "mavergreen: cannot read $2 entry $_rl_index as a path" >&2
+          _rl_rc=1
+        fi ;;
+      *) echo "mavergreen: $2 entry $_rl_index is not a string" >&2;_rl_rc=1 ;;
+    esac
     _rl_index=$((_rl_index + 1))
-    if outside_shape_ok "$_o"; then
-      remove_outside "$_o" || _rl_rc=1
-    else
-      echo "mavergreen: refusing to remove unsafe $2 path '$_o'" >&2
-      _rl_rc=1
-    fi
-  done
-  return "$_rl_rc"
-}
+  done < "$_rl_tmp/types"
+  exit "$_rl_rc"
+)
 run_pre_uninstall_hook() {
   _puh="$MG/$1/libexec/mavergreen/pre-uninstall"
   _puh_pi=0; parent_in_root "$_puh" || _puh_pi=$?

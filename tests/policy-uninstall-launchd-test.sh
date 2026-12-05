@@ -63,6 +63,8 @@ pl_get() {
   esac
 }
 manifest() { printf '%s\n' "$work/manifest"; }
+: > "$work/manifest"
+uninstall_path_types() { printf 'string\nstring\n'; }
 run() {
   wanted=$1; job_path=$2; rc=0
   : > "$TOOL_TRACE"

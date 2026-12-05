@@ -1,6 +1,7 @@
 # uninstall-complete
 
-State: planned migration; this entry does not claim portable enforcement.
+State: alternate-volume cleanup has portable fixture coverage. Live boot-volume
+launchd and installer receipt effects remain planned.
 
 Existing or intended home: `scripts/mavergreen.sh`. Tier: runtime.
 
@@ -11,6 +12,13 @@ continues the remaining cleanup. A successful list with the label absent
 also covers jobs that were already unloaded. The test exercises these
 outcomes with isolated commands. A live boot-volume unload still needs
 target evidence.
+
+The alternate-volume fixture exercises the public uninstall operation with
+both plist readers. Cleanup distinguishes missing or empty path arrays from
+malformed arrays, reports entries that are not strings, and continues to the
+later valid entries. The helper preserves exact string paths and completes
+later product, state, and receipt operations after an earlier list error. The
+fixture replaces the receipt command with a volume-scoped local stub.
 
 The Mavericks launchctl can log a per-job removal error while returning
 success from the enclosing command. [Apple's launchctl source for Mavericks](https://raw.githubusercontent.com/apple-oss-distributions/launchd/launchd-842.92.1/support/launchctl.c)
