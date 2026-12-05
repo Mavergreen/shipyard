@@ -163,9 +163,12 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
     fi;;
    github-secret-runtime)remedy=runtime-proof-required;;
    github-required-checks)
-    case "$rule" in
-     settled-required) check_expected=;check_remedy=require-opted-in-ingredient-status;;
-     remote-audit)
+    empty_revision=
+    case "$rule:$desired" in
+     github-required-checks:no-workflows-at-selected-revision)
+      check_expected=;check_remedy=verify-empty-workflow-source;empty_revision=$revision;;
+     settled-required:*) check_expected=;check_remedy=require-opted-in-ingredient-status;;
+     remote-audit:*)
       check_expected=$w/check-expected
       printf '%s' "${desired#declared-contexts:}" | sh "$SELF/format.sh" decode > "$check_expected" || exit 2
       check_remedy=require-source-declared-main-checks;;
@@ -180,8 +183,16 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
      if sh "$SELF/structured/read.sh" read-json "$w/required.json" --out "$w/required.model" 2> "$w/required.error" &&
       awk -f "$SELF/structured/validate.awk" "$w/required.model" 2> "$w/required.error" &&
       sh "$SELF/structured/bind-source.sh" "$w/required.model" "$w/required.json" json &&
-      awk -v expected_file="$check_expected" -f "$SELF/remote-required-status.awk" "$w/required.model" > "$w/required.result";then
-      if [ "$(cat "$w/required.result")" = present ];then verdict=pass;remedy=-
+      awk -v expected_file="$check_expected" -v empty_revision="$empty_revision" -f "$SELF/remote-required-status.awk" "$w/required.model" > "$w/required.result";then
+      check_result=$(cat "$w/required.result")
+      if [ -n "$empty_revision" ];then
+       case "$check_result" in
+        absent)verdict=not-applicable;remedy=no-workflow-source-or-configured-required-contexts;;
+        present)remedy=provider-required-contexts-still-configured;;
+        unbound)remedy=current-main-workflow-source-unverified;;
+        *)exit 2;;
+       esac
+      elif [ "$check_result" = present ];then verdict=pass;remedy=-
       else verdict=fail;remedy=$check_remedy;fi
      else remedy=malformed-required-check-metadata;fi
     fi;;

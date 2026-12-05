@@ -200,6 +200,79 @@ for scenario in configured wrong-label unrelated-rule denied wrong-locator missi
  awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="remote-audit" && $3==verdict {found++} $1=="intent" {bad=1} END {exit (found!=1 || bad)}' "$w/out" ||
   fail "$scenario remote settings omitted its read-only outcome"
 done
+# spec: scripts/policy/remote.sh -- prove the selected workflow namespace and current provider policy before allowing producer evidence to be inapplicable.
+r="$w/no-workflow-source"
+mkdir "$r"
+git -C "$r" init -q
+git -C "$r" config user.email fixture@example.invalid
+git -C "$r" config user.name Fixture
+git -C "$r" config commit.gpgsign false
+git -C "$r" config core.hooksPath /dev/null
+git -C "$r" remote add origin https://github.com/Mavergreen/demo.git
+printf '# Fixture\n' > "$r/README.md"
+git -C "$r" add README.md
+git -C "$r" commit -qm fixture
+rev=$(git -C "$r" rev-parse HEAD)
+remote="$scripts/policy/remote.sh"
+format="$scripts/policy/format.sh"
+export_read() {
+  sh "$remote" export --root "$r" --repo Mavergreen/demo --revision HEAD
+}
+export_read >"$w/no-workflow-desired"
+awk -F '\t' '$1=="desired" && $2=="github-required-checks" && $5=="no-workflows-at-selected-revision" {n++} END{exit n!=1}' "$w/no-workflow-desired" || { echo 'FAIL empty source lacked an exact workflow disposition'; exit 1; }
+evaluation() {
+  assertion=$1; proof=$2; configured=$3; status=$4
+  if [ "$configured" = yes ]; then contexts='["outside gate"]'; else contexts='[]'; fi
+  observation=$(printf '{"schema":"github-required-check-metadata/v1","repository_id":42,"branch":"main","legacy":{"strict":false,"contexts":%s,"checks":[]},"rules":[],"producer_evidence":{"scope":"selected-main-source","state":"source-current","reason":"current-main-revision","revision":"%s","jobs":[]}}' "$contexts" "$proof" | sh "$format" encode)
+  {
+    awk -F '\t' 'BEGIN{OFS="\t"} $1=="schema"{print} $1=="identity"{if($2=="kind")$3="observations";print} $1=="desired" && $2=="github-required-checks"{print}' "$w/no-workflow-desired"
+    printf 'observation\tgithub-required-checks\tMavergreen/demo\toperator\t%s\t%s\trequired-check-metadata:Mavergreen/demo/main\t2026-12-05T00:00:00Z\nend\t7\n' "$status" "$observation"
+  } >"$w/input"
+  rc=0;want=2
+  [ "$assertion" != not-applicable ] || want=0
+  sh "$remote" evaluate <"$w/input" >"$w/evaluated" || rc=$?
+  [ "$rc" -eq "$want" ] || { printf 'unexpected evaluator status %s\n' "$rc"; exit 1; }
+  awk -F '\t' -v expected="$assertion" '$1=="result" && $2=="github-required-checks" && $3==expected {n++} $1=="intent" {bad=1} END{exit n!=1 || bad}' "$w/evaluated" || { cat "$w/evaluated";exit 1; }
+}
+evaluation not-applicable "$rev" no observed
+evaluation blocked ffffffffffffffffffffffffffffffffffffffff no observed
+evaluation blocked "$rev" yes observed
+evaluation blocked "$rev" no denied
+
+mkdir -p "$r/.github/workflows"
+workflow="$r/.github/workflows/ci.yml"
+cat >"$workflow" <<'YAML'
+on: push
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo test
+YAML
+git -C "$r" add .
+git -C "$r" commit -qm 'push workflow'
+export_read >"$w/push"
+awk -F '\t' '$1=="desired" && $2=="github-required-checks" && length($5)==64 && $5~/^[a-f0-9]+$/ {n++} END{exit n!=1}' "$w/push"
+git -C "$r" rm -q .github/workflows/ci.yml
+export_read >"$w/staged-deletion"
+awk -F '\t' '$1=="desired" && $2=="github-required-checks" && length($5)==64 && $5~/^[a-f0-9]+$/ {n++} END{exit n!=1}' "$w/staged-deletion"
+workflow_revision=$(git -C "$r" rev-parse HEAD)
+git -C "$r" replace "$workflow_revision" "$rev"
+export_read >"$w/replaced-workflow-tree"
+awk -F '\t' '$1=="desired" && $2=="github-required-checks" && length($5)==64 && $5~/^[a-f0-9]+$/ {n++} END{exit n!=1}' "$w/replaced-workflow-tree"
+git -C "$r" replace -d "$workflow_revision" >/dev/null
+git -C "$r" restore --source HEAD --staged --worktree .github/workflows/ci.yml
+sed 's/on: push/on: pull_request/' "$workflow" >"$w/edit"
+cp "$w/edit" "$workflow"
+git -C "$r" add .
+git -C "$r" commit -qm 'applicable PR workflow without a required gate'
+if export_read >"$w/pr" 2>"$w/pr.error"; then echo 'FAIL applicable PR without a gate produced a trusted export';exit 1;fi
+grep -F 'pull_request workflow needs a job' "$w/pr.error" >/dev/null
+printf 'on: [\n' >"$workflow"
+git -C "$r" add .
+git -C "$r" commit -qm 'unsupported workflow'
+if export_read >"$w/unknown" 2>"$w/unknown.error"; then echo 'FAIL an unknown workflow became an absence receipt';exit 1;fi
+
 sh "$scripts/policy-check.sh" --list > "$w/list"
 if ! awk -F '\t' '$1=="automerge-enabled" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage still hides the remote implementation';fi
 if ! awk -F '\t' '$1=="repo-public" && $2=="implemented" {ok=1} END{exit !ok}' "$w/list";then fail 'public coverage does not list repository visibility';fi
