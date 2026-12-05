@@ -3402,8 +3402,7 @@ repo's topics; Shipyard holds the rule in `scripts/repo-topics.sh`. Run
 `sh scripts/repo-topics.sh family` for the five required family topics. The same helper's `kinds`
 command lists the accepted kinds, and `check` validates a repo's set.
 
-- **Required, all five family topics:** `mavergreen`, `mavericks`, `macos`, `osx`, `retrocomputing`
-  (the spellings people search; `mavericks` is the one 10.9 spelling in use).
+<!-- shipyard-policy retired repository-topics:3 -->
 - **Required, exactly one kind topic:** `toolchain` (a compiler, runtime or build tool others build
   with), `library` (linked into other programs), `cli` (a command a user runs), `desktop-app` (a GUI
   or menu-bar app), `system-extension` (extends the OS: a kext, filesystem, codec, root certificates,
