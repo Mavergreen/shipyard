@@ -55,6 +55,19 @@ teardown() { rm -rf "$WORK"; }
   [ "$status" -eq 0 ]
 }
 
+@test "a match near the front of a large native symbol table does not emit a pipe error" {
+  cat > "$WORK/nm-large" <<'SH'
+#!/bin/sh
+case "$1" in -m) exec "$REAL_NM" "$@" ;; esac
+"$REAL_NM" "$@" || exit $?
+awk 'BEGIN {for (n=1;n<=12000;n++) printf "%016x T _extra_definition_%06d\n", n, n}'
+SH
+  chmod +x "$WORK/nm-large"
+  run env REAL_NM="$NM" NM="$WORK/nm-large" MAVERICKS_REQUIRE_DEFINED_SYMBOLS='_mav_test_shim' sh "$GUARD" "$WORK/shim"
+  [ "$status" -eq 0 ]
+  [ "$output" = "compat guard: 1 binaries clean (x86_64, pinned minos and SDK per arch, no post-10.9 imports)" ]
+}
+
 @test "MAVERICKS_REQUIRE_DEFINED_SYMBOLS fails when the symbol is absent" {
   run env MAVERICKS_REQUIRE_DEFINED_SYMBOLS='_mav_test_shim' sh "$GUARD" "$WORK/clean"
   [ "$status" -ne 0 ]

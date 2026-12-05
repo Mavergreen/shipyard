@@ -456,10 +456,12 @@ EOF
   if [ -s "$work/required-symbols" ]; then
     # platform: nm marks an undefined symbol's line with a leading 'U'/'u'; everything else counts
     #           as defined.
-    _nm_all="$("$NM" "$x" 2>"$work/reader.err")" || shipyard_reader_die "$NM could not read $b's symbols"
-    defined=$(printf '%s\n' "$_nm_all" | grep -vE '^[[:space:]]*[Uu] ' | awk '{print $NF}')
+    "$NM" "$x" > "$work/nm.definitions" 2> "$work/reader.err" || shipyard_reader_die "$NM could not read $b's symbols"
+    # spec: tests/compat_guard.bats -- a short-circuit match must not close a large symbol producer's pipe.
+    awk '$0 !~ /^[[:space:]]*[Uu] / {print $NF}' "$work/nm.definitions" > "$work/defined-symbols" 2> "$work/reader.err" \
+      || shipyard_reader_die "could not read defined symbols of $b"
     while IFS= read -r _req; do
-      printf '%s\n' "$defined" | grep -Fxq -e "$_req" \
+      grep -Fxq -e "$_req" "$work/defined-symbols" \
         || { echo "compat guard: required symbol '$_req' not DEFINED in $b" >&2; fail=1; }
     done < "$work/required-symbols"
   fi
