@@ -79,6 +79,11 @@ want 0 "a script naming a declared requires' prefix" --repo "$w/repo" --requires
 want 1 "a bundle that is not a declared requires" --repo "$w/repo" --requires zig "$A" "$L" "$w/root2"
 grep -q 'clang22: bundled by' "$w/err" || fail "the undeclared bundle is named: $(cat "$w/err")"
 [ ! -e "$w/root2" ] || fail "a refused derivation stages nothing"
+want 1 "a pkg-only path under a removed archive bundle" --repo "$w/repo" --requires clang22 \
+ --pkg-only "$w/hooks/mavergreen=libexec/w/bundled/clang22/pkg-only" "$A" "$L" "$w/root2"
+grep -Fq 'libexec/w/bundled/clang22/pkg-only is inside bundled path libexec/w/bundled/clang22' "$w/err" ||
+ fail "the archive's rejected destination and bundle are named"
+[ ! -e "$w/root2" ] || fail "a competing bundled path stages nothing"
 mkdir -p "$w/root3/usr/local/mavergreen/w"
 want 1 "a root already holding the tree" --repo "$w/repo" --requires clang22 "$A" "$L" "$w/root3"
 mkdir -p "$w/root4/Applications/X.app"

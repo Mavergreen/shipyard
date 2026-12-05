@@ -115,6 +115,20 @@ grep -q 'libexec/w/keep is already in' "$w/err" || fail "the clashing destinatio
 [ ! -e "$w/no" ] || fail "a clashing pkg-only path leaves no output"
 [ -z "$(find "$w" -name 'no.derive.*' | head -1)" ] || fail "a clashing pkg-only path leaves no work directory"
 
+# spec: scripts/derive_pkg_tree.sh -- a pkg-only path cannot replace or recreate a removed bundle.
+want 1 "a pkg-only replacement for a bundle" --requires rg --requires ed25519 \
+ --pkg-only "$w/k=libexec/w/bundled/rg" "$SA" "$L" "$w/no"
+grep -Fq 'libexec/w/bundled/rg is already in' "$w/err" || fail "the original archive destination is named"
+want 1 "a pkg-only child of a removed bundle" --requires rg --requires ed25519 \
+ --pkg-only "$w/k=libexec/w/bundled/rg/new" "$SA" "$L" "$w/no"
+grep -Fq 'libexec/w/bundled/rg/new is inside bundled path libexec/w/bundled/rg' "$w/err" ||
+ fail "the rejected descendant and its bundle are named"
+[ ! -e "$w/no" ] && [ -f "$SA/libexec/w/bundled/rg/bin/rg" ] || fail "a rejected addition must leave the archive and output untouched"
+want 0 "a pkg-only sibling of removed bundles" --requires rg --requires ed25519 \
+ --pkg-only "$w/k=libexec/w/bundled/pkg-only" "$SA" "$L" "$w/sibling"
+[ -f "$w/sibling/libexec/w/bundled/pkg-only" ] && [ ! -e "$w/sibling/libexec/w/bundled/rg" ] ||
+ fail "a new sibling does not recreate a removed bundle"
+
 for bad in "rg /abs/path" "rg ../up" "rg a/../../up" "rg a/./b" "rg ./a" "rg a/.." "rg a//b" "rg a/" "rg" "rg ." "rg a b" "RG a" "-rg a"; do
   printf '%s\n' "$bad" > "$w/bad list"
   want 2 "a bad list line, '$bad'" --requires rg "$SA" "$w/bad list" "$w/no"
