@@ -18,7 +18,8 @@ mkdir -p "$w/scripts/policy" "$w/bin" "$w/repo" "$w/build/bin" "$w/reference/obj
 for s in assert_binary_compatible.sh sdk-pins.sh deviations.sh deviation-reason.sh objc-reference-dir.sh fetch_drydock.sh objc-compat.sh; do
   cp "$here/../scripts/$s" "$w/scripts/"
 done
-cp "$here/../scripts/policy/objc-dsym-report.sh" "$w/scripts/policy/"
+cp "$here/../scripts/policy/objc-dsym-report.sh" "$here/../scripts/policy/objc-strict-report.sh" "$w/scripts/policy/"
+printf '{}\n' > "$w/reference/objc/manifest.json"
 cat > "$w/scripts/macho-slices.sh" <<'EOF'
 cat "$1"
 EOF
@@ -39,7 +40,8 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-printf '{"schema": 1, "mode": "strict", "complete_within_boundary": true, "findings": []%s}\n' "$dsym" > "$rep"
+zeros=0000000000000000000000000000000000000000000000000000000000000000
+printf '{"schema": 1, "mode": "strict", "complete_within_boundary": true, "inputs": {"artifact": {"path": "good", "sha256": "%s"}, "references": {"manifest_sha256": "%s"}}, "findings": []%s}\n' "$zeros" "$zeros" "$dsym" > "$rep"
 [ -e "$(dirname "$0")/objc-blocks" ] || exit 0
 echo 'objc-compat: blocking: x86_64@0x1:+[NSColor labelColor] unsupported: introduced 10.10' >&2
 exit 1
@@ -197,6 +199,7 @@ passes "$w/build/bin/good"
 ! grep -x -e --link-map -e --object-dir "$w/bin/argv" >/dev/null || { echo "FAIL ($label): passed when unset"; exit 1; }
 # spec: scripts/assert_binary_compatible.sh header -- the reference set is resolved where the analyzer runs: misuse is still
 #       misuse (2) when no Drydock can be had, and a binary's other findings are still said before the guard fails closed (4).
+rm "$w/reference/objc/manifest.json"
 rmdir "$w/reference/objc"
 MAVERGREEN_DRYDOCK_PREFIX="$w/no-drydock"; export MAVERGREEN_DRYDOCK_PREFIX
 label="evidence for two binaries, with no Drydock to be had, is misuse"; ingredients ''
@@ -208,6 +211,7 @@ run "$w/build/bin/tool"
 [ "$rc" -eq 4 ] || { echo "FAIL ($label): exit $rc, want 4:"; echo "$out"; exit 1; }; says 'sdk 26.5'; says 'no Objective-C reference set'
 unset MAVERGREEN_DRYDOCK_PREFIX
 mkdir "$w/reference/objc"
+printf '{}\n' > "$w/reference/objc/manifest.json"
 # spec: scripts/objc-compat.sh header -- with the real wrapper on a host uname calls Linux, strict runs the pinned Drydock's
 #       drydock-objc analyze (here a stub prefix that writes a complete strict report) and passes on its verdict.
 label="strict, with the real analyzer wrapper, on Linux"
@@ -218,7 +222,8 @@ cat > "$w/drydock/bin/drydock-objc" <<'EOF'
 printf '%s\n' "$@" > "$(dirname "$0")/argv"
 shift
 while [ $# -gt 0 ]; do [ "$1" = --report ] && rep=$2; shift 2; done
-printf '{"schema": 1, "mode": "strict", "complete_within_boundary": true, "findings": []}\n' > "$rep"
+zeros=0000000000000000000000000000000000000000000000000000000000000000
+printf '{"schema": 1, "mode": "strict", "complete_within_boundary": true, "inputs": {"artifact": {"path": "good", "sha256": "%s"}, "references": {"manifest_sha256": "%s"}}, "findings": []}\n' "$zeros" "$zeros" > "$rep"
 EOF
 chmod +x "$w/linux-bin/uname" "$w/drydock/bin/drydock-objc"
 run_linux() { (unset OBJC_COMPAT; MAVERGREEN_DRYDOCK_PREFIX="$w/drydock"; PATH="$w/linux-bin:$PATH"; export MAVERGREEN_DRYDOCK_PREFIX PATH

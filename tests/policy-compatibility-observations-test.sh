@@ -23,6 +23,35 @@ run legacy 0 "$w/root/program"
 run measured 0 --observations "$w/measurement" "$w/root/program"
 cmp -s "$w/legacy.out" "$w/measured.out" || { echo 'FAIL: observation option changed default guard stdout';exit 1; }
 awk -F '\t' 'NR==1 {if($1!="schema" || $2!="shipyard-compatibility-measurement/v1")bad=1} $1=="identity" && $2=="objc-mode" && $3=="strict" {strict=1} $1=="observation" && NF==6 && $2=="artifact" && $3=="pass" && $4==1 && $5==0 && $6==1 {measured=1} END{exit bad || !strict || !measured}' "$w/measurement" || { echo 'FAIL: real strict measurement was not accounted';exit 1; }
+
+# spec: scripts/assert_binary_compatible.sh -- a complete-frame marker cannot bless another artifact or reference set.
+cat > "$w/wrong-input-analyzer" <<'SH'
+#!/bin/sh
+while [ "$#" -gt 0 ];do
+ if [ "$1" = --report ];then
+  cat "$OBJC_FIXTURE_REPORT" > "$2"
+  exit 0
+ fi
+ shift 2
+done
+exit 2
+SH
+chmod +x "$w/wrong-input-analyzer"
+OBJC_COMPAT=$w/wrong-input-analyzer; OBJC_FIXTURE_REPORT=$w/wrong-input-report
+export OBJC_COMPAT OBJC_FIXTURE_REPORT
+artifact_sha=$(shasum -a 256 < "$w/root/program")
+references_sha=$(shasum -a 256 < "$refs/manifest.json")
+zeros=0000000000000000000000000000000000000000000000000000000000000000
+incorrect_report() {
+ printf '{"mode": "strict", "complete_within_boundary": true, "inputs": {"artifact": {"path": "program", "sha256": "%s"}, "references": {"manifest_sha256": "%s"}}, "findings": []}\n' "$1" "$2" > "$OBJC_FIXTURE_REPORT"
+}
+incorrect_report "$zeros" "${references_sha%% *}"
+run other-artifact 4 --observations "$w/other-artifact" "$w/root/program"
+[ ! -e "$w/other-artifact" ] && grep -q 'does not bind the analyzed artifact and reference manifest' "$w/other-artifact.error"
+incorrect_report "${artifact_sha%% *}" "$zeros"
+run other-references 4 --observations "$w/other-references" "$w/root/program"
+[ ! -e "$w/other-references" ] && grep -q 'does not bind the analyzed artifact and reference manifest' "$w/other-references.error"
+unset OBJC_COMPAT OBJC_FIXTURE_REPORT
 run existing 2 --observations "$w/measurement" "$w/root/program"
 run pollutes-input 2 --observations "$w/root/measurement" "$w/root/program"
 [ ! -e "$w/root/measurement" ] || { echo 'FAIL: observations polluted shipped root';exit 1; }

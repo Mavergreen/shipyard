@@ -198,7 +198,7 @@ notes-sentence	operation	release-note-rendering	rules/release-notes.sh	typed	non
 notes-three-boundaries	operation	declared	-	typed	scoped	notes-three-boundaries.md	planned	check	operation	legacy-home=scripts/release-notes.sh	pending
 notes-user-effect	decision	declared	-	typed	scoped	notes-user-effect.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 objc-dsym-evidence	operation	named-artifact-dsym	objc-dsym-report.sh	typed	none	objc-dsym-evidence.md	implemented	verify-objc-dsym-report	strict-objc-analysis	artifact-matched-dsym-inline-resolution-and-report-digest	tests/objc-dsym-evidence-test.sh
-objc-send-proof	artifact	declared	-	typed	scoped	objc-send-proof.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
+objc-send-proof	operation	strict-opted-in-compatibility-guard	objc-strict-report.sh	typed	scoped	objc-send-proof.md	implemented	verify-objc-strict-report	strict-objc-analysis	pinned-analyzer-artifact-and-reference-manifest-digests	tests/policy-compatibility-observations-test.sh
 open-work-inspected	remote	pushed-repository-lifecycle	lifecycle-plan.sh	typed	none	open-work-inspected.md	implemented	observe-open-work	lifecycle-preflight	complete-current-Fleet-issues-and-pulls	tests/lifecycle-preflight-test.sh
 org-secret-only	remote	source-declared-repository	remote.sh	typed	none	org-secret-only.md	implemented	check	remote	complete-source-and-complete-Fleet-secret-metadata	tests/policy-remote-contract-test.sh
 package-inputs-clean	operation	original-package-inputs	package-inputs.sh	typed	none	package-inputs-clean.md	implemented	validate-package-inputs	package-inputs	complete-original-tree-traversal	tests/package-inputs-test.sh
