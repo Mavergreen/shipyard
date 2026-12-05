@@ -100,6 +100,9 @@ grep -F 'CMARK_TAG must derive' swift-output >/dev/null
 sed 's|^TOOLCHAIN_URL=.*|TOOLCHAIN_URL="https://example.test/swift-6.4.2-RELEASE-osx.pkg?version=${SWIFT_VERSION}"|' swift-fixture > pins.env
 if sh "$S" > swift-output 2>&1;then echo 'FAIL: a Swift version query leaves the package path fixed';exit 1;fi
 grep -F 'TOOLCHAIN_URL must derive' swift-output >/dev/null
+sed 's|^TOOLCHAIN_URL=.*|TOOLCHAIN_URL="https://${SWIFT_VERSION}.example.test/fixed-toolchain.pkg"|' swift-fixture > pins.env
+if sh "$S" > swift-output 2>&1;then echo 'FAIL: a Swift version in the host leaves the package path fixed';exit 1;fi
+grep -F 'TOOLCHAIN_URL must derive' swift-output >/dev/null
 cp swift-fixture pins.env
 printf '%s\n' 'TOOLCHAIN_ASSET="upstream-swift-6.4.2-RELEASE-osx.pkg"' >> pins.env
 if sh "$S" > swift-output 2>&1;then echo 'FAIL: a second assignment can bypass the working derivation';exit 1;fi
