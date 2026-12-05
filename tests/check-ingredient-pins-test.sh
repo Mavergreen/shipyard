@@ -2,7 +2,7 @@
 # platform: host-agnostic
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
-S="$here/../scripts/check-ingredient-pins.sh"
+S="${SHIPYARD_TEST_SCRIPTS:-$here/../scripts}/check-ingredient-pins.sh"
 work="$(mktemp -d "${TMPDIR:-/tmp}/check-ingredient-pin.XXXXXX")"; trap 'rm -rf "$work"' EXIT
 cd "$work"
 git init -q -b main .
@@ -76,6 +76,39 @@ jobs:
       own-upstream-paths: pins.env:SWIFT_VERSION
 YML
 sh "$S" >/dev/null || { echo "FAIL: the swift-repo own-upstream form (path:KEY) must not be tested as a git path with the key still attached, since pins.env:SWIFT_VERSION is never a tracked file, only pins.env is -- path:KEY own-upstream form should pass"; exit 1; }
+
+# spec: scripts/policy/explain/derived-pins.md -- equal evaluated values do not certify an independent source derivation.
+cat > swift-fixture <<'PIN'
+SWIFT_VERSION="6.4.2"
+SWIFT_TAG="swift-${SWIFT_VERSION}-RELEASE"
+LLVM_SWIFT_RELEASE="6.4.2"
+LLVM_TAG="swift-${LLVM_SWIFT_RELEASE}-RELEASE"
+CMARK_SWIFT_RELEASE="6.4.2"
+CMARK_TAG="swift-${CMARK_SWIFT_RELEASE}-RELEASE"
+TOOLCHAIN_URL="https://download.swift.org/swift-${SWIFT_VERSION}-release/xcode/${SWIFT_TAG}/${SWIFT_TAG}-osx.pkg"
+TOOLCHAIN_ASSET="upstream-swift-$SWIFT_VERSION-RELEASE-osx.pkg"
+PIN
+cp swift-fixture pins.env
+sh "$S" > swift-output
+grep -F 'source-derived Swift tags and toolchain paths' swift-output >/dev/null
+sed 's/^SWIFT_TAG=.*/SWIFT_TAG="swift-6.4.2-RELEASE"/' swift-fixture > pins.env
+if sh "$S" > swift-output 2>&1;then echo 'FAIL: an equal Swift tag literal still has to follow the pin';exit 1;fi
+grep -F 'SWIFT_TAG must derive' swift-output >/dev/null
+sed 's/^CMARK_TAG=.*/CMARK_TAG="swift-${SWIFT_VERSION}-RELEASE"/' swift-fixture > pins.env
+if sh "$S" > swift-output 2>&1;then echo 'FAIL: swift-cmark uses its own independently managed release';exit 1;fi
+grep -F 'CMARK_TAG must derive' swift-output >/dev/null
+sed 's|^TOOLCHAIN_URL=.*|TOOLCHAIN_URL="https://example.test/swift-6.4.2-RELEASE-osx.pkg?version=${SWIFT_VERSION}"|' swift-fixture > pins.env
+if sh "$S" > swift-output 2>&1;then echo 'FAIL: a Swift version query leaves the package path fixed';exit 1;fi
+grep -F 'TOOLCHAIN_URL must derive' swift-output >/dev/null
+cp swift-fixture pins.env
+printf '%s\n' 'TOOLCHAIN_ASSET="upstream-swift-6.4.2-RELEASE-osx.pkg"' >> pins.env
+if sh "$S" > swift-output 2>&1;then echo 'FAIL: a second assignment can bypass the working derivation';exit 1;fi
+grep -F 'duplicate TOOLCHAIN_ASSET' swift-output >/dev/null
+cp swift-fixture pins.env
+printf '%s\n' '. "$UNVERIFIED_SCRIPT"' >> pins.env
+status=0
+sh "$S" > swift-output 2>&1 || status=$?
+[ "$status" -eq 2 ] && grep -F 'unsupported Swift pin assignment' swift-output >/dev/null
 
 # spec: scripts/check-ingredient-pins.sh -- one effective git-refs manager captures both source fields at the real watched path.
 mkdir -p components/git-tool

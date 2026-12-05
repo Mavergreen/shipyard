@@ -4,6 +4,12 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-ingredient-pins.sh`. Tier: operation.
 
+For the declared Swift owner selector `pins.env:SWIFT_VERSION`, the shared
+ingredient gate reads the pin source as data. It checks that the Swift,
+LLVM and swift-cmark release tags follow their respective earlier version
+pins, and that configured upstream package paths follow the Swift pin.
+Other product-specific derivations require their own evidence.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
