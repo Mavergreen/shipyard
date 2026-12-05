@@ -1,8 +1,18 @@
 # ingredient-propagation
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the shared repackage decision-to-dispatch authority.
 
-Existing or intended home: `.github/workflows/repackage-on-ingredient-bump.yml`. Tier: workflow.
+Runner: `scripts/policy/workflow/repackage-propagation.sh --workflow FILE
+--out NEW_REPORT`. Tier: workflow.
+
+The source-bound check verifies that the shared workflow runs on a main push,
+checks out full history, installs the shared decision helper, and uses the
+caller token to dispatch the selected release workflow on main only after the
+ingredient decision returns `DISPATCH`. It verifies the default
+`local_release=true` input and the source of the pre-push commit. The fixture
+runs the checked-in step against local Git histories with a recording GitHub
+CLI substitute. Companion caller and version checks verify the consumer's
+tracked ingredient filter, declared dispatch input, and mode selection.
 
 ## Source context
 
@@ -55,4 +65,4 @@ Binding: Finding: repackage-caller/ingredient-propagation: reusable workflow dis
 >   `uses:`) aren't in the caller's `paths:`, so they never repackage. This automates the `-mavericks.N` axis,
 >   driven by a dependency instead of a hand-run `local_release`.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` for the current registry state.

@@ -6,7 +6,47 @@ here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-ingredient-propagation.XXXXXX");trap 'rm -rf "$w"' EXIT
 original=$here/.github/workflows/repackage-on-ingredient-bump.yml
 model=$w/repackage.model
+runner=$here/scripts/policy/workflow/repackage-propagation.sh
+report() {
+ name=$1;file=$2;want=$3;verdict=$4;status=0
+ sh "$runner" --workflow "$file" --out "$w/$name.report" || status=$?
+ if [ "$status" != "$want" ];then
+  printf '%s returned %s, expected %s\n' "$name" "$status" "$want"
+  if [ -f "$w/$name.report" ];then cat "$w/$name.report";fi
+  exit 1
+ fi
+ sh "$here/scripts/policy/format.sh" validate "$w/$name.report"
+ awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="ingredient-propagation" && $3==verdict {found=1} END{exit !found}' "$w/$name.report"
+}
+report canonical "$original" 0 pass
+sed 's/SKIP=\*) exit 0/SKIP=*) :/' "$original" > "$w/unconditional.yml"
+report unconditional "$w/unconditional.yml" 1 fail
+sed 's/--ref main /--ref other /' "$original" > "$w/wrong-ref.yml"
+report wrong-ref "$w/wrong-ref.yml" 1 fail
+sed 's/gh workflow run "$DISPATCH_WORKFLOW".*/git push origin "refs\/tags\/$DISPATCH_FIELD"/' "$original" > "$w/tag.yml"
+report tag "$w/tag.yml" 1 fail
+sed 's/github.event.before/github.sha/' "$original" > "$w/changed-baseline.yml"
+report changed-baseline "$w/changed-baseline.yml" 1 fail
+sed 's/fetch-depth: 0/fetch-depth: 1/' "$original" > "$w/shallow.yml"
+report shallow "$w/shallow.yml" 1 fail
+sed 's/refs\/heads\/main/refs\/heads\/other/' "$original" > "$w/wrong-branch.yml"
+report wrong-branch "$w/wrong-branch.yml" 1 fail
+sed 's/refs\/heads\/main/refs\/heads\/m ain/' "$original" > "$w/spaced-branch.yml"
+report spaced-branch "$w/spaced-branch.yml" 1 fail
+awk '/valid[+][+]/ {print "            # " sprintf("%c",39) " quote boundary"} {print}' "$original" > "$w/quote.yml"
+report shell-quotes "$w/quote.yml" 1 fail
+sed 's/^          gh workflow run/          echo gh workflow run/' "$original" > "$w/prose.yml"
+report prose "$w/prose.yml" 1 fail
+
+sed 's/release dispatch needs a workflow filename/choose a workflow filename/' "$original" > "$w/diagnostic.yml"
+report diagnostic "$w/diagnostic.yml" 0 pass
+sed 's/required: false/required: true/' "$original" > "$w/required.yml"
+report required "$w/required.yml" 1 fail
 sh "$here/scripts/policy/workflow/model.sh" read "$original" --out "$model"
+sh "$here/scripts/policy/structured/bind-source.sh" "$model" "$original" yaml
+awk -F '\t' '$1=="identity" && ($2=="workflow-source-sha256" || $2=="source-sha256") {print $3}' \
+ "$model" "$w/canonical.report" > "$w/hashes"
+awk 'NR==1 {first=$0} NR==2 {same=first==$0} END{exit !(NR==2 && same)}' "$w/hashes"
 awk -F '\t' '$1=="scalar" && $2~/^[$]\/jobs\/repackage\/steps\/[0-9]+\/run$/ {n++;printf "%s",$4} END{exit n!=1}' "$model" > "$w/run-encoded"
 sh "$here/scripts/policy/format.sh" decode < "$w/run-encoded" > "$w/dispatch"
 mkdir "$w/product" "$w/bin" "$w/invalid-shipyard"
