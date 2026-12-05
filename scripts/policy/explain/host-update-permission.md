@@ -1,10 +1,28 @@
 # host-update-permission
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented for review of supplied controller updates of Shipyard.
 
-Contract: A family controller session may install a published shipyard release on its own host under standing permission only after verifying the selected release checksums. Mac uses sudo -n installer; Linux uses the verified archive. A subagent never installs under this grant or runs sudo, instead asking its controller. Higher-priority execution permissions remain binding; revisit after a granted update breaks a host.
+Implementation: `scripts/policy/host-update-eligibility.sh`. Tier: decision.
 
-Intended home: `scripts/lifecycle-preflight.sh`.
+Use `host-update-eligibility.sh local PROPOSAL EVIDENCE_DIR` on the intended
+host. `review` checks the same proposal offline using its stated OS, host
+and architecture. PROPOSAL is a complete `shipyard-policy/v1` stream with
+exactly seven identity fields.
+
+- `session-role` is `controller` or `subagent`, from the caller's trusted context.
+- `session-host` and `install-host` name the initiating and destination machines.
+- `operating-system` and `host-arch` name the destination platform.
+- `release-tag` and `release-revision` select the precise public release.
+
+The evidence directory contains retained public provider responses
+`release.json` and `ref.json`, the release's `SHA256SUMS`, and the
+artifact selected by the supported delivery route. The helper binds the
+artifact hash to both provider metadata and the release checksum list. The
+reported method is the noninteractive installer on Darwin or the released
+Shipyard x86_64 archive on Linux. A subagent or remote destination fails,
+and unresolved release bytes block. The helper emits no execution authority.
+The controller separately applies its operative execution permissions and
+records any update that breaks the host.
 
 ## Source context
 
