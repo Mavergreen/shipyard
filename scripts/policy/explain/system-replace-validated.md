@@ -1,8 +1,10 @@
 # system-replace-validated
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the installed helper. It validates the complete
+replacement dictionary, allowed file types, contained paths and saved
+originals before changing any path.
 
-Existing or intended home: `scripts/package-system-replace.sh`. Tier: runtime.
+Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
 
