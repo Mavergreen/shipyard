@@ -1,10 +1,22 @@
 # arm64-eligibility
 
-State: planned; no executable enforcement is claimed.
+State: implemented for the CMake bin declaration and a direct Apple Silicon CI consumer that builds for Mavericks.
 
 Contract: An arm64 declaration names actual CI or developer work producing, testing or investigating Mavericks artifacts; a library needs a real arm64 consumer. Reject speculative universal-by-default plans, and correct their specifications.
 
-Intended home: `scripts/policy/decisions.sh`.
+Run `scripts/policy/arm64-cmake-use.sh CMAKE_ROOT CONSUMER_ROOT WORKFLOW`
+for an evidence report. The operation checks the scoped CMake declaration
+and requires the same consumer job to check out its own source, install the
+family CMake, configure the shared Mavericks x86_64 preset and build it on
+a macos-26 runner. The checkout, preset assignments and workflow are read
+without running their commands. The result identifies the exact package
+declaration, consumer preset and workflow input by digest.
+
+The CMake declaration at `d4ad7ed054800ee6141be653a9eaa9cbfd8f3ec0` and
+the Codex CLI package build at `a6c4bb4b47d5b40e1da5849485054b073f495ee6`
+supply the reviewed positive route. It models the direct CMake tool case.
+Other tools, actual library consumers, local development uses and proof
+that a particular GitHub job ran require their own evidence.
 
 ## Source context
 
