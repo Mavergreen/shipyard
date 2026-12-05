@@ -44,6 +44,18 @@ case "$command" in
   ancestry=1;command=merge-base;set -- --is-ancestor "$@"
   GIT_NO_REPLACE_OBJECTS=1;GIT_GRAFT_FILE=/dev/null
   export GIT_NO_REPLACE_OBJECTS GIT_GRAFT_FILE;;
+ # spec: tests/policy-registry-retirement-test.sh -- observe exact immutable first-parent history and changes to the two registry files.
+ registry-first-parent|registry-change-commits)
+  case "$command:$#" in registry-first-parent:1|registry-change-commits:2);;*)exit 2;;esac
+  for revision in "$@";do
+   case "${#revision}" in 40|64);;*)exit 2;;esac
+   case "$revision" in *[!0-9a-f]*)exit 2;;esac
+  done
+  if [ "$command" = registry-first-parent ];then set -- --first-parent --parents "$1" --
+  else set -- --first-parent --full-history "$1..$2" -- scripts/product-names scripts/retiring-cross-names;fi
+  command=rev-list
+  GIT_NO_REPLACE_OBJECTS=1;GIT_GRAFT_FILE=/dev/null
+  export GIT_NO_REPLACE_OBJECTS GIT_GRAFT_FILE;;
  # spec: tests/policy-comment-mutation-test.sh -- archive one full immutable commit for disposable review fixtures.
  archive-commit)
   [ $# = 1 ] || exit 2
@@ -147,4 +159,4 @@ if [ "$github_repository" = 1 ];then
  cat "$w/repository"
  exit 0
 fi
-"$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false "$@"
+"$reader" --no-pager -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.untrackedCache=false -c core.precomposeunicode=false -c core.quotePath=false -c advice.graftFileDeprecated=false "$@"

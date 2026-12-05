@@ -242,7 +242,7 @@ recaulk-no-sdk-symbol	artifact	declared	-	typed	scoped	recaulk-no-sdk-symbol.md	
 registry-line-identity	checkout	declared	rules/product-registry.sh	typed	none	registry-line-identity.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
 registry-member	checkout	declared	-	typed	scoped	registry-member.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
 registry-name-safe	checkout	declared	rules/product-registry.sh	typed	none	registry-name-safe.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
-registry-no-new-cross	checkout	declared	-	typed	scoped	registry-no-new-cross.md	planned	check	checkout	legacy-home=scripts/product-name.sh	pending
+registry-no-new-cross	checkout	declared	rules/registry-retirement.sh	typed	none	registry-no-new-cross.md	implemented	check	checkout	complete-shipyard-first-parent-history-and-frozen-registry-pair	tests/policy-registry-retirement-test.sh
 registry-unique	checkout	declared	rules/product-registry.sh	typed	none	registry-unique.md	implemented	check	checkout	complete-source-snapshot-and-native-registry-observations	tests/policy-product-registry-test.sh
 release-assets-complete	workflow	shared-publisher	workflow/publisher-retry.sh	scenario	none	release-assets-complete.md	implemented	check	workflow	source-bound-artifact-and-required-asset-preparation	tests/policy-publisher-assets-test.sh
 release-concurrency	checkout	release-workflow-source	rules/workflow.sh	path	none	release-concurrency.md	implemented	check	checkout	native-workflow-reader-and-expression-engine	tests/policy-release-concurrency-test.sh

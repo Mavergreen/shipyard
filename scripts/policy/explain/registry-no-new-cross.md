@@ -1,8 +1,18 @@
 # registry-no-new-cross
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the Shipyard checkout tier.
 
-Existing or intended home: `scripts/product-name.sh`. Tier: checkout.
+`shipyard-check` finds the Shipyard registry owner in the source inventory and
+reads both tracked declarations from a frozen checkout. It starts at
+`1f102bde3b05be8bdac71853776788b67f596337`, the commit that adopted the retiring
+list, and checks first-parent changes to both registry files. Every revision
+must list the same cross products in both files. Each retained registry row
+must come from the preceding revision, so a later commit cannot restore a
+retired product or assign its old name to a different product. Shallow history
+is sufficient if it reaches the adoption commit. Missing history or
+unreadable declarations block the check.
+
+The standalone `product-name.sh check` also validates the current registry.
 
 ## Source context
 
