@@ -2,7 +2,23 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+Use `lifecycle-preflight.sh --operation push --push-purpose FILE` to
+record the CI purpose of a source-bound GitHub push. The check applies the
+named tracked workflow's push filters to the exact ref and changed paths.
+A source-change request can cover a whole local commit range. An empty
+probe uses one empty commit over the observed base and names the same
+non-main ref for cleanup after the result has been inspected.
+
+The file uses schema `shipyard-push-purpose/v1`. Its eight three-field
+`identity` records give the `repository`, `base-revision`, `revision`,
+`ref`, `kind`, `workflow`, `cleanup-ref`, and `purpose`, followed by
+an `end` row with count 8. Use `source-change` with cleanup `-`, or
+`empty-probe` with the exact branch ref as cleanup. The report records the
+stated purpose and source evidence. The CI outcome and permission for a
+push or branch deletion come from the responsible actor and provider.
+
+Runner: `scripts/policy/workflow/push-purpose.sh` via
+`scripts/lifecycle-preflight.sh`. Tier: decision.
 
 ## Source context
 
