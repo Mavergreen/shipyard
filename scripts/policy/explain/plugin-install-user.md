@@ -1,8 +1,13 @@
 # plugin-install-user
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for contributor install verification. Tier: operation.
 
-Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
+Pass an inventory from `claude plugin list --json` to
+`scripts/policy/plugin-install.sh`. The operation requires one enabled
+`mavergreen@mavergreen` installation at user scope and rejects additional
+install scopes for that plugin. It reads the supplied inventory without
+starting the client or modifying settings. The inventory describes
+installation state at collection time. [Claude Code plugin list reference](https://code.claude.com/docs/en/plugins/cli-reference#plugin-list)
 
 ## Source context
 
