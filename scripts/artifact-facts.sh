@@ -250,19 +250,10 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
     done
   done
   set -- "$_pf_pkg" --root "$_root"
-  find "$_pf_expanded" -name PackageInfo -type f -print > "$sa_tmp/package-components" || { _pf_why="cannot enumerate the components of $_pf_pkg";return 1; }
-  while IFS= read -r _pi;do
-    _dir=${_pi%/PackageInfo};_ks=
-    if [ -L "$_dir/Scripts" ];then _pf_why="scripts link in $_pf_pkg";return 1
-    elif [ -d "$_dir/Scripts" ];then _ks=$_dir/Scripts
-    elif [ -f "$_dir/Scripts" ];then
-      _ks=$_dir.scripts;mkdir -p "$_ks" || return 1
-      gzip -dc "$_dir/Scripts" > "$_dir.scripts.cpio" || { _pf_why="cannot decompress the scripts of $_pf_pkg";return 1; }
-      (cd "$_ks" && cpio -id < "$_dir.scripts.cpio" 2>/dev/null) || { _pf_why="cannot read the scripts of $_pf_pkg";return 1; }
-      rm -f "$_dir.scripts.cpio"
-    fi
-    [ -z "$_ks" ] || set -- "$@" --scripts "$_ks"
-  done < "$sa_tmp/package-components"
+  for _pi in "$_pf_expanded/PackageInfo" "$_pf_expanded"/*/PackageInfo;do
+    [ -f "$_pi" ] || continue
+    set -- "$@" --component "${_pi%/PackageInfo}"
+  done
   sh "$SELF/kext-facts.sh" "$@" || { _pf_why="kext-facts.sh cannot read $_pf_pkg";return 1; }
   set -- "$_pf_pkg" "$_pf_expanded"
   # spec: tests/policy-artifact-package-layout-test.sh -- the shared installed volume includes relocated manifests; preserve existing encoded fact fields.

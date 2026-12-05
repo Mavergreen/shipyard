@@ -2,7 +2,8 @@
 
 State: implemented artifact conformance check.
 
-The gate reads each packaged preinstall and postinstall. The permitted postinstall
+The gate reads the preinstall and postinstall files that each component's
+`PackageInfo` selects. The permitted postinstall
 block must match the staging renderer byte for byte, refer to the actual packaged
 kexts, and ship the shared exception helper. A reference to either Apple list name
 elsewhere in an installer script, an incomplete block, or a modified helper fails
