@@ -75,4 +75,9 @@ release_enclosure 1 'https://github.com/Mavergreen/Example/releases/download/1.0
 release_enclosure 1 'https://github.com/Mavergreen/Example/releases/download/1.0-mavericks.1/%2e%2e'
 release_enclosure 0 'https://github.com/mavergreen/example/releases/download/1.0-mavericks.1/sample.pkg'
 release_enclosure 0 'https://github.com/Mavergreen/Example/releases/download/v1.0-mavericks.1/sample.pkg'
+. "$here/scripts/lib/release-enclosure.sh"
+if printf '%s\n' 'https://github.com/Mavergreen/Example/releases/download/01/sample.pkg' |
+  shipyard_release_enclosure_url Mavergreen/Example 1 1;then
+ fail 'numeric-looking release tags must compare as exact text'
+fi
 printf 'PASS: policy-artifact-appcast-xml\n'
