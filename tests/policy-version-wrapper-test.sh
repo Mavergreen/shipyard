@@ -98,4 +98,16 @@ status=0
 sh "$here/scripts/policy-check.sh" --root "$r" --kind product --format records > "$w/report" 2>"$w/error" || status=$?
 [ "$status" = 0 ] || { cat "$w/error" "$w/report";exit 1; }
 awk -F '\t' '$1=="result" && $2=="version-wrapper" && $3=="pass"{count++} END{exit count!=2}' "$w/report"
+mkdir "$r/scripts"
+cp "$here/CMakeLists.txt" "$here/MavericksShipyardConfig.cmake" "$here/MavericksVersion.cmake" "$r/"
+cp "$here/scripts/resolve-version.sh" "$r/scripts/resolve-version.sh"
+rm "$r/build/version.sh"
+run pass CMakeLists.txt canonical-provider-bootstrap
+run pass MavericksVersion.cmake canonical-provider-definition
+mkdir "$r/consumer"
+cp "$w/project" "$r/consumer/CMakeLists.txt"
+printf '\nfile(STRINGS VERSION LOCAL_VERSION LIMIT_COUNT 1)\n' >> "$r/consumer/CMakeLists.txt"
+run fail consumer/CMakeLists.txt nested-consumer-is-still-checked
+rm "$r/scripts/resolve-version.sh"
+run fail CMakeLists.txt provider-shaped-consumer
 printf 'PASS: policy-version-wrapper\n'

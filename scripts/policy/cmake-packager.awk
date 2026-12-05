@@ -88,9 +88,9 @@ function cmake_fetch_token(text, quoted, base) {
 }
 # spec: tests/policy-version-wrapper-test.sh -- follow literal generated-version paths through ordinary set/file operands.
 function version_path(text, quoted, variable_name) {
+ if(quoted==2 && text!="VERSION" && text!="./VERSION")return ""
  if(text=="VERSION" || text~/^(\.\/|[$][{](CMAKE_(CURRENT_)?(SOURCE|LIST)_DIR|PROJECT_SOURCE_DIR)[}]\/)VERSION$/)
   return "direct"
- if(quoted==2)return ""
  if(text~/^[$][{][A-Za-z_][A-Za-z0-9_]*[}]$/) {
   variable_name=substr(text,3,length(text)-3)
   return version_paths[variable_name]
@@ -98,10 +98,28 @@ function version_path(text, quoted, variable_name) {
  if(text~/^[$][{].*\/VERSION$/)return "unresolved"
  return ""
 }
+function version_file_end() {
+ if(version_operand=="")return
+ if(version_operand=="direct" && position==5 && version_operation=="STRINGS" &&
+    version_source_path=="${CMAKE_CURRENT_SOURCE_DIR}/VERSION" && version_destination=="_MSC_VERSION" &&
+    version_option=="LIMIT_COUNT" && version_limit=="1")
+  print "provider-bootstrap\t" version_line
+ else print version_operand "\t" version_line
+}
 function version_token(text, quoted, path_kind) {
  if(position==1 && ((command=="find_package" && text=="MavericksShipyard") ||
     (command=="include" && text~/(^|\/)(Mavericks|MavericksVersion)([.]cmake)?$/)))
   print "consumer\t" FNR
+ if(command=="include" && position==1 && text=="MavericksVersion")
+  print "provider-config\t" FNR
+ if(command=="project" && position==1 && text=="MavericksShipyard")
+  print "provider-project\t" FNR
+ if(command=="execute_process") {
+  if(position==1)version_exec=(text=="COMMAND")
+  if(version_exec && version_previous=="sh" && text=="${MAVERICKS_SHARED_DIR}/scripts/resolve-version.sh")
+   print "provider-resolver\t" FNR
+  version_previous=text
+ }
  if(position==1 && command~/^(function|macro)$/ && tolower(text)=="mavericks_resolve_version")
   print "shadow\t" FNR
  if(command=="mavericks_resolve_version" && position==1 && text~/^[A-Za-z_][A-Za-z0-9_]*$/)
@@ -119,11 +137,12 @@ function version_token(text, quoted, path_kind) {
   return
  }
  if(command!="file")return
- if(position==1)version_read=(text~/^(STRINGS|READ)$/)
- if(position==2 && version_read) {
-  path_kind=version_path(text,quoted)
-  if(path_kind!="")print path_kind "\t" FNR
- }
+ if(position==1)version_operation=text
+ if(version_operation!~/^(STRINGS|READ)$/)return
+ if(position==2) {version_operand=version_path(text,quoted);version_source_path=text;version_line=FNR}
+ if(position==3)version_destination=text
+ if(position==4)version_option=text
+ if(position==5)version_limit=text
 }
 function token(text, quoted) {
  if(!depth) {
@@ -237,7 +256,8 @@ function start_bracket(remainder,is_comment, open) {
       if(command=="enable_testing")print "ctest"
      }
      else if(version_source) {
-      invocation=(command~/^(file|set|mavericks_resolve_version|find_package|include|function|macro)$/)
+      invocation=(command~/^(file|set|mavericks_resolve_version|find_package|include|function|macro|project|execute_process)$/)
+      version_operand=version_previous=""
       if(command~/^(if|function|macro|foreach|while|block)$/)version_depth++
       if(command~/^end(if|function|macro|foreach|while|block)$/ && version_depth>0)version_depth--
      }
@@ -251,7 +271,11 @@ function start_bracket(remainder,is_comment, open) {
     depth++
    } else {
     if(depth<1)bad=1
-    else {if(fetch_pins && depth==1)cmake_fetch_end();depth--}
+    else {
+     if(fetch_pins && depth==1)cmake_fetch_end()
+     if(version_source && depth==1 && command=="file")version_file_end()
+     depth--
+    }
    }
    i++
    continue
