@@ -100,16 +100,6 @@ END {
    bad("the reported classic check bindings are invalid")
  if(i!=check_count)bad("the classic check bindings are incomplete")
  if(pins_required)bad("a declared Pins Bot requirement lacks supplied installation evidence")
- if(vm_required) {
-  p="$/package_access"
-  if(K[p]!="map" || !typed(p "/repository","string",repo) || !typed(p "/repository_id","number",R["repository-id"]) ||
-     !typed(p "/organization_id","number",V["$/organization_id"]) || !id(p "/resource_id") || !id(p "/actor_id") ||
-     T[p "/actor"]!="string" || V[p "/actor"]!~/^[A-Za-z0-9][A-Za-z0-9-]*$/ || !typed(p "/resource_name","string","mavericks-vm-images") || !typed(p "/source_revision","string",main) ||
-     !typed(p "/source_digest","string",source) || !typed(p "/execution_authority","string","none") ||
-     !typed(p "/complete","boolean","true") || !typed(p "/observation_stage","string","browser-settings") ||
-     !typed(p "/observation_status","string","observed") ||
-     !(typed(p "/current_role","string","write") || typed(p "/current_role","string","admin")) ||
-     !typed(p "/needs_change","boolean","false"))
+ if(vm_required && package_grant("$/package_access",repo,R["repository-id"],V["$/organization_id"],main,source)!="pass")
    bad("the declared VM package grant is unavailable or does not match the source")
- }
 }
