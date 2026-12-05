@@ -1,10 +1,14 @@
 # linux-package-uninstall-test
 
-State: planned; no executable enforcement is claimed.
+State: implemented through the installed helper's uninstall operation.
+The portable fixture builds and expands a Shipyard package, applies its
+payloads and postinstall scripts to a disposable root, and uses the
+packaged helper to uninstall it. It verifies both Stevedore discovery
+paths and compares the remaining files with a base-only installation.
+The Linux run covers installation and uninstall with the portable reader.
 
-Contract: Run the complete package test, including postinstall and uninstall, on Linux. Provide pinned STEVEDORE for manifest reading; never suppress the uninstall half for lack of Apple readers.
-
-Intended home: `scripts/pkg_read.sh`.
+Implementation: `scripts/pkg_read.sh` and `scripts/mavergreen.sh`.
+Tier: installed helper operation.
 
 ## Source context
 

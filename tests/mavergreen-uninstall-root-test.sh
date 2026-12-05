@@ -74,6 +74,18 @@ install_into "$w/full" > "$w/install.log" 2>&1 \
 sh "$base/Scripts/postinstall" pkg dest "$w/base-only" > /dev/null 2>&1 || { echo "FAIL: the base postinstall failed"; exit 1; }
 entries "$w/base-only" > "$w/want" || exit 1
 
+# spec: tests/policy-installed-helper-output-test.sh -- a scratch payload root has no Installer receipt database.
+if command -v pkgutil >/dev/null 2>&1;then
+  mkdir "$w/receipts"
+  cat > "$w/receipts/pkgutil" <<'RECEIPTS'
+#!/bin/sh
+# platform: host-agnostic
+[ "$#" = 3 ] && [ "$1" = --volume ] && [ "$2" = "$FIXTURE_VOLUME" ] && [ "$3" = --pkgs ]
+RECEIPTS
+  chmod 755 "$w/receipts/pkgutil"
+  PATH="$w/receipts:$PATH"; export PATH
+fi
+
 run_uninstall() {  # $1 = label  $2 = root  [env assignments...]: uninstall shipyard; leave only the base
   _l="$1"; _r="$2"; shift 2
   install_into "$_r" > /dev/null 2>&1 || { fail "$_l: the fixture did not install"; return 0; }
@@ -82,7 +94,7 @@ run_uninstall() {  # $1 = label  $2 = root  [env assignments...]: uninstall ship
   [ "$_farm" = "shipyard-check shipyard-cmake shipyard-cpack shipyard-ctest " ] \
     || fail "$_l: link reads exports-exclude, so the farm holds only shipyard-check, -cmake, -cpack, -ctest; got '$_farm'"
   _rc=0
-  env "$@" "$_r/usr/local/bin/mavergreen" --root "$_r" uninstall shipyard > "$w/un.out" 2>&1 || _rc=$?
+  FIXTURE_VOLUME="$_r" env "$@" "$_r/usr/local/bin/mavergreen" --root "$_r" uninstall shipyard > "$w/un.out" 2>&1 || _rc=$?
   [ "$_rc" -eq 0 ] || { fail "$_l: uninstall exited $_rc:"; sed 's/^/    | /' "$w/un.out"; }
   entries "$_r" > "$w/got" || exit 1
   cmp -s "$w/want" "$w/got" || { fail "$_l: uninstall must leave only the base component (< want, > left):"; diff "$w/want" "$w/got" | sed 's/^/    | /' | head -20; }
