@@ -122,5 +122,8 @@ tracked-work	version-wrapper-tracked	not-applicable
 tracked-work	workflow-duplicate-keys	not-applicable
 tracked-work	working-files-private	fail
 DATA
-cmp -s "$w/expected" "$w/observed" || { cat "$w/observed"; fail 'host changed semantic verdicts'; }
+# spec: scripts/policy/evaluate.sh -- compare every case and verdict without depending on fixture row insertion order.
+LC_ALL=C sort "$w/expected" > "$w/expected-ordered"
+LC_ALL=C sort "$w/observed" > "$w/observed-ordered"
+diff -u "$w/expected-ordered" "$w/observed-ordered" || fail 'host changed semantic verdicts'
 printf 'PASS: policy-parity (three complete semantic cases)\n'
