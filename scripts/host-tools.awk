@@ -90,20 +90,30 @@ function package_program(word, base) {
 }
 function native_script(word, mode,  path) {
   path=word;sub(/^[.]\//,"",path)
-  if (path~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*[.]sh$/ && word~/\//)
+  if (path~/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*[.]sh$/ && word~/\//) {
     printf "%d\t@%s\t%s\n", FNR, mode, path
+    return 1
+  }
+  return 0
+}
+function finish_unbound_shell() {
+  if (guest_shell_line) print guest_shell_line "\t@opaque"
+  guest_shell_line=0
 }
 function word_done(   base,quoted,definition) {
   if (!inword) return
   inword = 0;quoted=word_quoted;word_quoted=0
   if (case_word(quoted)) return
   if (shell_trace() && wrapper_shell) {
-    if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/))return
+    if (w=="--" || (w~/^-[A-Za-z]+$/ && w!~/c/ && (!guest_shell_line || w!~/s/)))return
     if (check=="package-source" && !package_program(w)) {
       if (w=="-c" || (w~/^[$]/ && w!~/^[$](SHIPYARD_SCRIPTS|[{]SHIPYARD_SCRIPTS[}])\//))
         print FNR "\t@opaque"
       else native_script(w,"shell")
-    } else if(check!="package-source")native_script(w,"shell")
+    } else if (check!="package-source") {
+      if (native_script(w,"shell"))guest_shell_line=0
+      finish_unbound_shell()
+    }
     wrapper_shell=0;cmdpos=0;return
   }
   if (installer_set) {installer_set_option(w);return}
@@ -188,7 +198,11 @@ function word_done(   base,quoted,definition) {
     if (check=="package-source" && !fndef && base~/^(cp|mv|install)$/) {package_transfer=1;return}
     if (check=="native-clt" && !fndef && stock_tool(w,base))return
     if (check=="native-python" && !fndef && base~/^python3([.][0-9]+)?$/) report(base)
-    else if (!fndef && (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^([.]|source)$/)) {wrapper_shell=1;cmdpos=1}
+    else if (!fndef && (base~/^(sh|bash|dash|ksh|zsh)$/ || w~/^([.]|source)$/)) {
+      wrapper_shell=1;cmdpos=1
+      if (check!="package-source")guest_shell_line=FNR
+    }
+    else if (!fndef && check!="package-source" && w=="eval") print FNR "\t@opaque"
     else if (!fndef && base~/^(cd|pushd|popd)$/) print FNR "\t@cwd"
     else if (!fndef) native_script(w,"exec")
   } else if (check == "launcher-only") {
@@ -203,6 +217,7 @@ function word_done(   base,quoted,definition) {
 }
 function atcmd() {
   word_done()
+  finish_unbound_shell()
   finish_cmake()
   finish_history()
   cmdpos = 1; flags = 0; sudo = 0; skiparg = 0; wrapper_shell = 0
@@ -288,7 +303,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
       if (RLENGTH > 0) pend = substr(r, 1, RLENGTH)
       i += 2; continue
     }
-    if (c == "<" || c == ">") { word_done(); cmdpos = 0; i++; continue }
+    if (c == "<" || c == ">") { word_done(); finish_unbound_shell(); cmdpos = 0; i++; continue }
     if (!inword) { inword = 1; w = "" }
     w = w c; i++
   }
@@ -297,4 +312,4 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
   if (pend != "") hd = pend
 }
 
-END {finish_cmake();finish_history()}
+END {finish_cmake();finish_history();finish_unbound_shell()}

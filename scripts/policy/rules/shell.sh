@@ -109,6 +109,7 @@ trace_guest() {
   while IFS="$tab" read -r line command path;do
    case "$command" in
     @cwd) ;;
+    @opaque) result blocked "$trace_subject" "dynamic shell execution near line $((trace_start+line-1))" 'name the authored shell script or provide native execution evidence';;
     @ambient) result blocked "$trace_subject" "cannot bind $path to a non-CLT tool" 'name the installed family executable or provide native execution evidence';;
     @exec|@shell)
      if [ "$trace_cwd" = no ];then

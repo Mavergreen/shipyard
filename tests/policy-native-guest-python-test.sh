@@ -75,4 +75,13 @@ grep -qF 'tools/missing.sh' "$w/records"
 printf '%s\n' '#!/bin/sh' 'cd /tmp' 'sh ./build/guest.sh' > "$r/tools/shared.sh"
 run blocked
 grep -qF 'shell working directory' "$w/records"
+printf '%s\n' '#!/bin/sh' 'sh -ec "python3 -V"' > "$r/tools/shared.sh"
+run blocked
+grep -qF 'dynamic shell execution near line 2' "$w/records"
+printf '%s\n' '#!/bin/sh' 'sh "$GUEST_SCRIPT"' > "$r/tools/shared.sh"
+run blocked
+grep -qF 'dynamic shell execution near line 2' "$w/records"
+printf '%s\n' '#!/bin/sh' 'eval "$GUEST_COMMAND"' > "$r/tools/shared.sh"
+run blocked
+grep -qF 'dynamic shell execution near line 2' "$w/records"
 printf 'PASS: policy-native-guest-python\n'

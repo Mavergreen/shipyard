@@ -40,4 +40,7 @@ run blocked
 grep -qF 'cannot bind git to a non-CLT tool' "$w/report"
 printf '%s\n' '#!/bin/sh' 'xcrun --find clang' > "$hook"
 run fail
+printf '%s\n' '#!/bin/sh' 'sh -s < "$tool_script"' > "$hook"
+run blocked
+grep -qF 'dynamic shell execution near line 2' "$w/report"
 printf 'PASS: policy-native-guest-clt\n'
