@@ -11,14 +11,14 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/shipyard-linux-preflight.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 sh "$SELF/policy/snapshot.sh" --root . --out "$work/source"
 status=0
-for contract in notes-early pins-early version-linux-gate release-model-declared;do
+for contract in notes-early pins-early version-linux-gate release-model-declared linux-build;do
  result=0
  report=$work/$contract
- if [ "$contract" = release-model-declared ];then
-  sh "$SELF/policy/workflow/release-model.sh" --root . --snapshot "$work/source" --out "$report" || result=$?
- else
-  sh "$SELF/policy/workflow/linux-gates.sh" --root . --snapshot "$work/source" --contract "$contract" --out "$report" || result=$?
- fi
+ case "$contract" in
+  release-model-declared)sh "$SELF/policy/workflow/release-model.sh" --root . --snapshot "$work/source" --out "$report" || result=$?;;
+  linux-build)sh "$SELF/policy/workflow/linux-build.sh" --root . --snapshot "$work/source" --out "$report" || result=$?;;
+  *)sh "$SELF/policy/workflow/linux-gates.sh" --root . --snapshot "$work/source" --contract "$contract" --out "$report" || result=$?;;
+ esac
  if [ -f "$report" ];then
   awk -F '\t' '$1=="result" {printf "%s: %s (%s) %s\n",$2,$3,$4,$5}' "$report"
  else

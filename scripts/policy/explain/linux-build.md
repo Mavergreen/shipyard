@@ -1,6 +1,13 @@
 # linux-build
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the authored shared-publisher artifact chain.
+
+The native preflight follows a publisher's named same-run upload to the job
+that produces it and through named artifact downloads that feed that job.
+Those producer jobs must run on Ubuntu, including their resolved runner
+matrices. A downstream smoke job can consume the finished artifact without
+becoming a producer. A macOS producer needs the exact declared blocker and
+its exit condition. Opaque transfer sources and unresolved runners block.
 
 Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
 
@@ -62,4 +69,5 @@ Binding: Finding:  macos-blocker/linux-build: named reason+exit for builds impos
 > in principle: it declares that as its `macos-runner` deviation, with the reason, and this rule names
 > the exception.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run the installed or checked-out `check-linux-preflight.sh` from the product
+checkout, or set `linux-preflight: true` in its reusable family-conventions caller.

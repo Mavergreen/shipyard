@@ -48,6 +48,8 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
         run: sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$TAG" --version "$TAG" --out "$RUNNER_TEMP/RELEASE_NOTES.md"
       - run: sh "$SHIPYARD_SCRIPTS/check-ingredient-pins.sh" .github/workflows/pin-updates.yml
+      - uses: actions/upload-artifact@v7
+        with: {name: widget-dist, path: dist}
   worker:
     needs: [version-check, early]
     runs-on: macos-latest
@@ -58,6 +60,7 @@ jobs:
     uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
     with:
       version: ${{ needs.version-check.outputs.tag }}
+      artifact: widget-dist
 YAML
 release=$r/.github/workflows/release.yml
 cp "$w/release" "$release"
@@ -99,6 +102,7 @@ grep -F 'pins-early: pass' "$w/ci"
 grep -F 'version-linux-gate: pass (.github/workflows/release.yml:worker)' "$w/ci"
 grep -F 'version-linux-gate: pass (.github/workflows/release.yml:publish)' "$w/ci"
 grep -F 'release-model-declared: pass (.github/workflows/release.yml) auto-cut on main' "$w/ci"
+grep -F 'linux-build: pass (.github/workflows/release.yml:early)' "$w/ci"
 sed 's/branches: \[main\]/branches: [main, feature]/' "$w/release" > "$release"
 run unguarded-shipping 1 "$w/ci-entry"
 grep -F 'release-model-declared: fail' "$w/unguarded-shipping"
