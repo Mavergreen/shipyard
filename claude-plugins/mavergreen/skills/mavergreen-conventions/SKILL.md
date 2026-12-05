@@ -2338,13 +2338,9 @@ restores a stale SDK.
   payload, or the path inside the archive for a shipped tarball. It cannot contain a space (write `*`
   for one, as in `Application*Support`) or a colon. A bare `- sdk-pin: <reason>`, with no glob,
   excuses the rule for **every** file in the release: use it only when that is what you mean.
-- The compat guard honours the same globs at build time. It matches each glob against the path exactly
-  as its command line gives it, and reads INGREDIENTS.md from `MAVERICKS_DEVIATIONS_ROOT` (default: the
-  current directory; `mavericks_assert_binary_compatible` passes `CMAKE_SOURCE_DIR`). **Write each glob
-  with a leading `*/`**, as in `- sdk-pin:*/lib/libswiftCore.dylib: <reason>`, so that one glob matches
-  both the payload path and the staged or build path the guard sees. `*` spans `/`.
-- An excuse covers the minos/SDK rule only. The guard still checks the file's arches and its post-10.9
-  imports and its Objective-C sends (by list, or measured when opted in). A malformed entry fails the guard, as it fails packaging.
+  See `shipyard-check --explain compat-exception-scoped` for build-path matching and scope.
+<!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:18 -->
+<!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:19 -->
 
 **A vendor's prebuilt C++ archive may carry its own C++ runtime.** The family allows one libc++abi per
 process, the system's. Before linking a prebuilt `.a` that holds C++ (rusty_v8's V8, say), check it
@@ -2670,12 +2666,7 @@ without building either:
   the tree, so the one script runs from wherever the archive is unpacked and from the pkg's install
   location alike. codex-cli's finding: `check-standalone-archive.sh` reads a comment or a fallback as it
   reads any other line, and a fallback to the product's own install location is a self-reference.
-- **The bytes repeat.** `stage_standalone.sh` runs on Linux, 10.9 or modern macOS. Entries are sorted,
-  stamped at `source-date-epoch.sh`'s time, root:wheel where the tar can say so (10.9's bsdtar 2.8
-  cannot, and it says so), and gzipped without a name or time. The reproducible archive is the
-  Linux-built one: 10.9's bsdtar 2.8 can neither record root:wheel nor leave out pax ctime. A `bin/`
-  link is resolved within the staged root, absolute or relative; one landing in
-  `Applications/<Name>.app` becomes `../<Name>.app/...`, and one that resolves nowhere fails.
+<!-- shipyard-policy retired standalone-archive:10 -->
 <!-- shipyard-policy retired standalone-archive:11 -->
 <!-- shipyard-policy retired standalone-archive:12 -->
 - **Judged by `check-standalone-archive.sh`**: the one top directory; no manifest, updater, launchd job,
@@ -2930,30 +2921,11 @@ product archives.
 Stage the product's files under `<stage>/usr/local/mavergreen/<product>/` (and anything the OS
 dictates elsewhere), then call `sh "$SHIPYARD_SCRIPTS/stage_product.sh"`. It refuses a stage with
 nothing in it; a product whose every file lives where the OS dictates still gets a tree, holding just
-its manifest. It writes the manifest and both
-scripts:
+its manifest. It writes the manifest and both installer scripts. See
+`shipyard-check --explain install-order` for their target-volume behavior.
 
-- **preinstall**: first, for every `--requires <short>` (repeatable), refuses to proceed — before
-  `mavergreen unlink`, before anything else — if `usr/local/mavergreen/<short>/mavergreen.plist` is
-  missing on the target volume, naming this product's display name, `<short>`, and its releases URL
-  (from the registry) on stderr, and exits 1 having changed nothing. `--requires <short>>=<version>`
-  also refuses when that manifest's `version` is older than `<version>`, or is missing or
-  unorderable (`1.0-rc1`), naming the minimum and the installed version; every unmet requirement
-  is reported before it exits. Then `mavergreen unlink
-  <product>` if a helper exists; then the product's
-  `--preinstall-hook`, which still sees the outgoing version's tree and bundles; then removes each
-  bundle directory (`.app`, `.kext`, `.prefPane`, `.plugin`, `.bundle`, `.framework`, `.jdk`) that the
-  installed manifest lists in `outside`, so a file the new version drops (from Sparkle, say) cannot
-  linger inside a bundle and break its code-signature seal; then removes
-  `/usr/local/mavergreen/<product>` (never `var/`). Listed files are left for the payload to
-  overwrite, and an entry the helper's uninstall would refuse (absolute, `.`/`..`, in the tree, a
-  symlink, or under a parent that resolves off the volume) is left alone. With no readable manifest,
-  no bundle is removed. A bundle or tree it cannot remove is reported, never failing the install:
-  files the new version dropped may linger.
-- **postinstall**: `mavergreen link <product>`, failing the install if it fails; then, on the boot
-  volume only, `mavergreen slim apply <product>`, whose failure prints `<product>: could not slim; the
-  universal tree stays` and never fails the install; then the updater's agent load (`--updater-app`,
-  whose place and label come from the registry); then the `--postinstall-hook`.
+<!-- shipyard-policy retired stage-product-sh-the-one-way-to-get-install-scripts:3 -->
+<!-- shipyard-policy retired stage-product-sh-the-one-way-to-get-install-scripts:4 -->
 
 `--requires` replaces a hand-written "is product X installed?" or "is it new enough?" check in a
 preinstall hook: 1password once checked for Porthole and Container Tools, signal-desktop only for
