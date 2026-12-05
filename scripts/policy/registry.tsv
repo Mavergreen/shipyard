@@ -293,7 +293,7 @@ sdk-fetch-only	operation	verified-fetch-only-sdk-pins	sdk-framework-links.sh	typ
 sdk-framework-link-restoration	operation	staged-pinned-sdk	sdk-framework-links.sh	typed	none	sdk-framework-link-restoration.md	implemented	fetch-sdk	sdk-fetch	complete-framework-enumeration-and-mode-and-content-comparison	tests/fetch-sdk-test.sh
 sdk-overlay	operation	verified-sdk-settings-overlay	sdk-framework-links.sh	typed	none	sdk-overlay.md	implemented	fetch-sdk	sdk-fetch	verified-pinned-sdk-and-complete-opt-in-sibling	tests/fetch-sdk-test.sh
 sdk-pin	operation	declared	-	typed	scoped	sdk-pin.md	planned	check	operation	legacy-home=MavericksToolchain.cmake	pending
-sdk-short-derived	artifact	declared	-	typed	scoped	sdk-short-derived.md	planned	check	artifact	legacy-home=scripts/sdk-pins.sh	pending
+sdk-short-derived	artifact	longboat-package-sdk-identity	rules/artifact.sh	typed	scoped	sdk-short-derived.md	implemented	check	artifact	payload-sdk-directory-derived-product-and-receipt-with-registered-legacy-names	tests/policy-artifact-sdk-identity-test.sh
 selection-explicit	operation	installed-family-selection	rules/installed-helper.sh	typed	none	selection-explicit.md	implemented	mavergreen-select	installed-helper	target-volume-group-and-bare-links	tests/policy-installed-helper-output-test.sh
 selection-preserved	operation	installed-family-selection-lifecycle	rules/installed-helper.sh	typed	none	selection-preserved.md	implemented	mavergreen-link	installed-helper	target-volume-versioned-links-and-selection-state	tests/policy-installed-helper-output-test.sh
 self-policy-tested	checkout	declared	-	typed	scoped	self-policy-tested.md	planned	check	checkout	legacy-home=scripts/policy/evaluate.sh	pending

@@ -374,6 +374,50 @@ EOF
   done < "$tmp/generated-$pk"
 done
 
+# spec: tests/policy-artifact-sdk-identity-test.sh -- the packaged SDK directory independently identifies its product and receipt.
+awk '
+  $1=="manifest" && ($3~/^sdk[0-9]/ || $4~/^dev[.]mavergreen[.]longboat[.]sdk[0-9]/) {
+    product[$2]=$3; manifest_id[$2]=$4; directory[$2]=$5
+  }
+  $1=="pkg" {receipt[$2]=$5}
+  $1=="installs" {
+    depth=split($3, fields, "/")
+    if(depth>=7 && fields[1]=="usr" && fields[2]=="local" && fields[3]=="mavergreen" &&
+       fields[4]~/^sdk[0-9]/ && fields[5]=="SDKs" && fields[6]~/^MacOSX.*[.]sdk$/)
+      sdk[$2,fields[4],fields[6]]=1
+  }
+  END {
+    for(subject in sdk) {
+      split(subject, keys, SUBSEP)
+      file=keys[1]; tree=keys[2]; name=keys[3]
+      if((file in product) && tree==directory[file]) {
+        count[file]++
+        sub(/^MacOSX/, "", name); sub(/[.]sdk$/, "", name)
+        version[file]=name
+      }
+    }
+    for(file in product)
+      print file, product[file], manifest_id[file], (receipt[file]!="" ? receipt[file] : "none"), count[file]+0, version[file]
+  }
+' "$facts" > "$tmp/sdk-products" || exit 2
+while read -r package product manifest_id receipt sdk_count sdk_version;do
+  identity_finding sdk-short-derived measured
+  if [ "$sdk_count" != 1 ];then
+    fail sdk-short-derived "$package installs $sdk_count distinct SDK directories in $product; expected one" "$package"
+    continue
+  fi
+  if ! derived_short="$(shipyard_sdk_short "$sdk_version")";then
+    fail sdk-short-derived "$package has an SDK directory with an invalid version '$sdk_version'" "$package"
+    continue
+  fi
+  case "$sdk_version:$product" in
+    10.9:sdk109|11.3:sdk113) derived_short=$product ;;
+  esac
+  expected_id=dev.mavergreen.longboat.$derived_short
+  [ "$product" = "$derived_short" ] && [ "$manifest_id" = "$expected_id" ] && [ "$receipt" = "$expected_id" ] ||
+    fail sdk-short-derived "$package installs SDK $sdk_version as $product ($manifest_id, receipt $receipt); expected $derived_short with identifier $expected_id" "$package"
+done < "$tmp/sdk-products"
+
 # spec: tests/artifact-conformance-test.sh -- a requires-on-host entry names x86_64 or arm64 and a product
 #       shipyard registers, and never the manifest's own product.
 grep '^manifest-requires-on-host ' "$facts" > "$tmp/reqhost" || true
