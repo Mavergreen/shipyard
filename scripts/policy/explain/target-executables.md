@@ -4,6 +4,14 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/test-evidence.sh`. Tier: runtime.
 
+Both commands in the published Recaulk `20261201.1` product `bin/` were
+exercised on Mavericks 10.9.5 from an extracted package. `recaulk-config`
+passed the tagged relocation suite, which uses its flags to compile, link,
+and run test programs. `recaulk-materialize` emitted the shipped version and
+created a `swift-foundation` SDK view from the pinned 10.9 SDK in scratch.
+This covers those two commands. Installer hooks and other shipped executables
+require separate runs.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
