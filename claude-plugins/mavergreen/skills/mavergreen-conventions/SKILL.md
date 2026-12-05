@@ -782,11 +782,11 @@ A declared scheme needs no `- scheme:` deviation; one still excuses a version it
 
 | Scheme | Form | Deriver | What moves N or the date |
 |---|---|---|---|
-| `port` | `<upstream>-mavericks.N` | `version.sh` in the mode the release uses, via `release-version.sh` | N resets to 1 when the upstream moves; `auto` keeps the current N, `local` (a `local_release` dispatch) cuts max N+1 |
-| `self-upstream-date` | `YYYYMMDD.N` | `self-upstream-version.sh` | the date is the UTC day own code last changed, never before the last tag's, and N restarts at 1 with it; an ingredient-only release, or own code last changed on or before the last tag's date, keeps the tag's date with N+1 |
-| `semver` | `vX.Y.Z` or `X.Y.Z` | the newest semver tag, stepped | the step the version's notes declare in `kind` (see "Release notes") |
-| `date-semver` | `v0.0.YYYYMMDD.N` (dimmit) | `self-upstream-version.sh --prefix v0.0.` | as `self-upstream-date` |
-| `counter` | `vMAJOR.MINOR.N` (shipyard's `v1.0.N`) | the last tag's N+1 | N counts releases; MAJOR.MINOR move only by editing the upstream file |
+| `port` | `shipyard-check --explain version-scheme`<br>`shipyard-check --explain version-mode-shared` <!-- shipyard-policy retired versioning:6 --> | | |
+| `self-upstream-date` | `shipyard-check --explain self-upstream-date` <!-- shipyard-policy retired versioning:7 --> | | |
+| `semver` | `shipyard-check --explain semver-kind` <!-- shipyard-policy retired versioning:8 --> | | |
+| `date-semver` | `shipyard-check --explain self-upstream-date`<br>`shipyard-check --explain version-scheme` <!-- shipyard-policy retired versioning:9 --> | | |
+| `counter` | `shipyard-check --explain version-scheme` <!-- shipyard-policy retired versioning:10 --> | | |
 
 - **A push that ships nothing does not publish.** When everything changed since the last release tag is
   top-level `*.md`, `tests/**`, `release-notes/**` or a `- self-upstream-exclude:<glob>` path,
