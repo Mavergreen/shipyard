@@ -85,6 +85,13 @@ conf "file://$W/good.png" "$deep" "ICON_URL_FINGERPRINT='$FP'
 ICON_URL_ARCHIVE=file://$W/other.png"
 no "an archived copy that is not the accepted icon" ICON_URL_ARCHIVE
 
+conf "file://$W/good.png" "$deep" "ICON_URL_ARCHIVE=file://$W/archived.png"
+no "a capture needs an accepted fingerprint to verify its bytes" 'ICON_URL_ARCHIVE.*valid ICON_URL_FINGERPRINT'
+
+conf "file://$W/good.png" "$deep" "ICON_URL_FINGERPRINT='sha256:abc'
+ICON_URL_SOURCE='$src2'"
+no "a recorded source needs a usable accepted fingerprint" 'ICON_URL_SOURCE.*valid ICON_URL_FINGERPRINT'
+
 conf "file://$W/good.png" "$deep" "ICON_URL_FINGERPRINT='$FP'
 ICON_URL_SOURCE='$src2'"
 out=$(run) || { echo "FAIL a source in an older version (fetched from the pool) verifies: $out"; exit 1; }
