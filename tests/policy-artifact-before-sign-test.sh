@@ -89,7 +89,7 @@ if [ "${SHIPYARD_TEST_FINALIZATION:-false}" = true ];then
  fixture_step=finalization-transition
  finalize() {
   mode=$1;name=$2;expected=$3;shift 3;rc=0
-  sh "$scripts/policy/release-final-observation.sh" "$mode" --root "$r" --plan "$w/plan" --dist "$w/dist" --before-evidence "$w/unsigned" --evidence "$w/$name" "$@" > "$w/out" 2> "$w/error" || rc=$?
+  sh "$scripts/policy/release-final-observation.sh" "$mode" --root "$r" --plan "$w/plan" --dist "$w/dist" --before-evidence "${FINALIZATION_BEFORE_EVIDENCE:-$w/unsigned}" --evidence "$w/$name" "$@" > "$w/out" 2> "$w/error" || rc=$?
   [ "$rc" = "$expected" ] || { echo "FAIL: finalization $mode $name exit $rc expected $expected";cat "$w/error";exit 1; }
  }
  mkdir "$w/race-tools"
@@ -153,6 +153,24 @@ RACE
  touch "$w/replay-bundle/extra"
  replay_assets 1 'Unexpected final-byte replay bundle entry' sdl3 "$replay_mode" "$replay_target"
  rm "$w/replay-bundle/extra"
+ # spec: .github/workflows/publish-release.yml -- archive extraction gives both downloaded trees regular file mode 0644 and directory mode 0755.
+ actions_download_modes() {
+  find "$1" -type f -exec chmod 644 {} +
+  find "$1" -type d -exec chmod 755 {} +
+ }
+ fixture_step=replay-after-actions-download
+ actions_download_modes "$w/dist"
+ actions_download_modes "$w/replay-bundle"
+ replay_assets 1 'final producer evidence did not verify' sdl3 "$replay_mode" "$replay_target"
+ FINALIZATION_BEFORE_EVIDENCE=$w/replay-bundle/before
+ finalize produce transfer-ready-final 0
+ unset FINALIZATION_BEFORE_EVIDENCE
+ mv "$w/replay-bundle/final" "$w/local-replay-final"
+ cp -pR "$w/transfer-ready-final" "$w/replay-bundle/final"
+ actions_download_modes "$w/dist"
+ actions_download_modes "$w/replay-bundle"
+ replay_assets 0 'verified final-byte replay' sdl3 "$replay_mode" "$replay_target"
+ grep -qxF "$w/dist/sdl3-$v.pkg" "$w/replay-outputs"
  cp -p "$w/dist/RELEASE_NOTES.md" "$w/notes-saved"
  printf '# SDL3 %s\n\n- Changed final notes.\n' "$v" > "$w/dist/RELEASE_NOTES.md"
  finalize verify finalized 2 --out "$w/changed-final-notes"
