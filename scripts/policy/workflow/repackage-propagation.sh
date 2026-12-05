@@ -16,7 +16,7 @@ read -r digest rest < "$w/hash"
 status=0
 if sh "$SELF/model.sh" read "$w/source" --out "$w/model" > "$w/log" 2> "$w/error" &&
    sh "$SELF/../structured/bind-source.sh" "$w/model" "$w/source" yaml 2>> "$w/error";then
- awk -f "$SELF/expressions.awk" -f "$SELF/repackage-propagation.awk" "$w/model" 2> "$w/error" || status=$?
+ awk -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" -f "$SELF/repackage-propagation.awk" "$w/model" 2> "$w/error" || status=$?
 else
  status=2
  printf 'the shared workflow could not be bound to a complete native source model\n' > "$w/error"
