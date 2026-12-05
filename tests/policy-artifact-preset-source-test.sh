@@ -68,6 +68,13 @@ awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/facts" || fail 'complete pa
 awk '$1!="preset-icon-source" {print}' "$w/facts" > "$w/omitted"
 if awk -F '\t' -f "$coverage" "$w/inventory" FS=' ' "$w/omitted";then fail 'missing installed preset source evidence was accepted';fi
 
+printf "ICON_URL_ARCHIVE='https://web.archive.org/web/20261201012121id_/https://vendor.invalid/icon.png'\n" >> "$preset_dir/$conf"
+repack
+observe 1 fail
+grep -Fq 'changes the recorded accepted icon evidence' "$w/log" || fail 'the artifact ignored an uncommitted accepted-icon capture'
+cp "$repo/$conf" "$preset_dir/$conf"
+printf 'APP_VERSION=%s\n' "$version" >> "$preset_dir/$conf"
+
 # spec: scripts/policy/packed-preset-artwork.sh -- separate measured vendor bytes from exactly declared authored art and report unknown image provenance.
 perl -MMIME::Base64 -e 'print decode_base64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQTJ4JAAHGAR7bNYYtAAAAAElFTkSuQmCC")' > "$w/icon.png"
 hash=$(shasum -a 256 < "$w/icon.png");hash=${hash%% *}
@@ -87,6 +94,9 @@ commit
 observe 0 pass
 printf "ICON_URL_FINGERPRINT='sha256:%s dhash:0000000000000000 1x1 colour:ffffffffffff'\n" "$hash" >> "$repo/$conf"
 commit
+cp "$repo/$conf" "$preset_dir/$conf"
+printf 'APP_VERSION=%s\n' "$version" >> "$preset_dir/$conf"
+repack
 observe 1 fail
 grep -Fq 'ships the measured vendor PNG bytes' "$w/log" || fail 'a declaration cannot waive exact vendor bytes'
 rm "$product_dir/share/authored.png"

@@ -4,6 +4,19 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/check-preset-icons.sh`. Tier: artifact.
 
+The package artifact checker compares recorded fingerprint, source, and
+capture declarations with the exact committed preset. A packaged preset
+must preserve the declarations the recurring source check uses. The native
+fixture covers altered, omitted, extra, and duplicate declarations, plus
+valid package-time version metadata.
+
+The recurring check verifies recorded provider and capture contents when
+they are declared and keeps its fetched output for review. The November 30, 2026,
+runs for 1Password and Signal completed the icon checks and published
+`preset-icon` artifacts. Their selected preset files matched the corresponding
+release commits byte for byte. Automated release binding of these workflow
+reports remains open. [1Password scheduled run](https://github.com/Mavergreen/1password/actions/runs/46527961817) · [Signal scheduled run](https://github.com/Mavergreen/signal-desktop/actions/runs/46529639954)
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

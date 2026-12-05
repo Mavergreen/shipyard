@@ -37,6 +37,23 @@ if [ -n "$packaged" ];then
     }
     END{for(key in configured){n++;if(installed[key]!=1)bad=1};exit bad || n!=5}
   ' "$w/config" "$packaged" || refuse "the packaged $conf selects different or unavailable icon sources" 1
+  # spec: tests/policy-preset-icon-source-test.sh -- bind each accepted declaration to the source selected by the recurring check.
+  LC_ALL=C awk '
+    {
+      line=$0
+      sub(/\r$/,"",line)
+      sub(/^[ \t]*/,"",line)
+      sub(/^(export|readonly)[ \t]+/,"",line)
+      if(line!~/^ICON_URL_(FINGERPRINT|SOURCE|ARCHIVE)=/)next
+      field=line;sub(/=.*/,"",field)
+      value=substr(line,length(field)+2)
+      if(FILENAME==ARGV[1]) {
+        if(field in recorded)bad=1
+        recorded[field]=value
+      } else if(!(field in recorded) || value!=recorded[field] || installed[field]++)bad=1
+    }
+    END{for(field in recorded)if(installed[field]!=1)bad=1;exit bad}
+  ' "$w/config" "$packaged" || refuse "the packaged $conf changes the recorded accepted icon evidence" 1
 fi
 git_read ls-tree -r "$head" -- .github/workflows > "$w/tree" || exit 2
 LC_ALL=C awk -F '\t' '
