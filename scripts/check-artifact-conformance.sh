@@ -66,7 +66,6 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/standalone-tree.sh"
 . "$SELF/lib/artifact-measurement-rules.sh"
 . "$SELF/lib/vercmp.sh"
-. "$SELF/lib/slim-host-glob.sh"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/conformance.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT  # template: 10.9 BSD mktemp requires one
 facts="$tmp/facts"; cat > "$facts"
@@ -403,7 +402,7 @@ grep '^manifest-slim-host ' "$facts" > "$tmp/slim-globs" || true
 while read -r _ package encoded_glob;do
   identity_finding slim-host measured
   glob="$(dec "$encoded_glob")"
-  slim_host_ok "$glob" || fail slim-host "$package has invalid slim-host glob '$glob'" "$package"
+  sh "$SELF/render-manifest.sh" --validate-slim-host "$glob" || fail slim-host "$package has invalid slim-host glob '$glob'" "$package"
 done < "$tmp/slim-globs"
 grep '^manifest-fat-host ' "$facts" > "$tmp/fathost" || true
 while read -r _ ff fh; do
