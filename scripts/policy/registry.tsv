@@ -171,7 +171,7 @@ nonshipping-no-publish	operation	automatic-release-change-comparison	rules/check
 notes-baseline	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-baseline.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh
 notes-bounded	decision	declared	-	typed	scoped	notes-bounded.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
 notes-concrete	decision	declared	-	typed	scoped	notes-concrete.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
-notes-early	workflow	declared	-	typed	scoped	notes-early.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+notes-early	workflow	mac-release-with-shared-notes	workflow/linux-gates.sh	typed	none	notes-early.md	implemented	check-notes-early	workflow	frozen-linux-gate-and-exact-generated-version-output	tests/policy-linux-early-test.sh
 notes-fail-closed	operation	release-note-rendering	rules/release-notes.sh	typed	none	notes-fail-closed.md	implemented	render-release-notes	release-notes	exact-release-context;validated-release-body	tests/release-notes-test.sh
 notes-files	operation	publishing-committed-release-notes	rules/check-release-version.sh	typed	none	notes-files.md	implemented	validate-release	release-version-gate	exact-checkout-and-committed-note-files	tests/check-release-version-test.sh
 notes-floor-agrees	operation	explicit-notes-floor-on-final-artifacts	rules/notes-install-floor.sh	typed	scoped	notes-floor-agrees.md	implemented	verify-notes-floor	final-artifact-conformance	release-notes-footer-and-owning-package-floor	tests/artifact-conformance-test.sh
@@ -210,7 +210,7 @@ patches-applied-once	operation	prepared-patch-sets	rules/sources.sh	typed	none	p
 payload-modes	operation	component-package-payload	normalize-payload-modes.sh	typed	none	payload-modes.md	implemented	normalize-payload-modes	package-write	complete-payload-traversal-and-post-normalization-mode-observation	tests/build_component_pkg.bats
 pin-bot-token-separated	operation	declared	-	typed	scoped	pin-bot-token-separated.md	planned	check	operation	legacy-home=scripts/fetch_pinned_source.sh	pending
 pin-suffix-compared	checkout	declared	-	typed	scoped	pin-suffix-compared.md	planned	check	checkout	legacy-home=scripts/check-family-conventions.sh	pending
-pins-early	workflow	declared	-	typed	scoped	pins-early.md	planned	check	workflow	legacy-home=scripts/policy/workflow/model.sh	pending
+pins-early	workflow	mac-release-with-repackage-caller	workflow/linux-gates.sh	typed	none	pins-early.md	implemented	check-pins-early	workflow	frozen-linux-gate-and-exact-repackage-caller	tests/policy-linux-early-test.sh
 pins-only-notes	operation	publishing-pins-only-exception	rules/check-release-version.sh	typed	none	pins-only-notes.md	implemented	validate-release	release-version-gate	complete-committed-comparison-and-generated-notes-evidence	tests/check-release-version-test.sh
 pkg-derivation	operation	archive-to-package-stage	rules/stage-pkg-from-archive.sh	typed	none	pkg-derivation.md	implemented	stage-pkg-from-archive	package-stage	validated-archive-declared-requires-pkg-only-paths-and-contained-publication	tests/stage-pkg-from-archive-test.sh
 placeholder-registered	artifact	declared	-	typed	scoped	placeholder-registered.md	planned	check	artifact	legacy-home=scripts/check-preset-icons.sh	pending

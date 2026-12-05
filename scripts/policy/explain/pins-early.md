@@ -1,8 +1,13 @@
 # pins-early
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for the source-bound Mac repackage preflight. Tier: workflow.
 
-Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
+`workflow/linux-gates.sh --contract pins-early` resolves the authored repackage
+caller and its declared release target using the shared workflow reader.
+Each Mac job in that release workflow needs a Linux prerequisite that runs
+the installed `check-ingredient-pins.sh` for that exact caller before taking
+a Mac runner. Gate failures propagate through the dependency chain. A source
+with no repackage caller is outside this contract's scope.
 
 ## Source context
 
