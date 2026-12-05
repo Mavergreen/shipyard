@@ -4,6 +4,7 @@
 #          run-repo-tests.sh --strict-host
 #          run-repo-tests.sh --required-guest tests/SMOKE.sh [tests/OTHER.sh ...]
 #          run-repo-tests.sh --plan PLAN --evidence NEW_DIR
+#          run-repo-tests.sh --profile-results CATALOG PRIVATE_DIR
 #          Plan mode captures selected observations with bound inputs and producer status.
 #          Inside release acceptance, --required-guest runs explicit shell suites and fails on 77.
 #          Runs this repo's tests the same way every repo does. With a preset and a CMakeLists.txt
@@ -124,6 +125,15 @@ case "${1-}" in
   if [ -n "$shell_death" ];then printf 'fail\n';else printf 'pass\n';fi
   exit 0;;
 esac
+profile_catalog=;profile_results=;profile_pending=
+if [ "${1-}" = --profile-results ];then
+  # spec: tests/policy-host-profile-test.sh -- an explicit policy catalog reuses the normal process-group scheduler.
+  [ "$#" -eq 3 ] && [ -f "$2" ] && [ -d "$3" ] || exit 2
+  profile_catalog=$2
+  profile_results=$(CDPATH='' cd "$3" && pwd -P) || exit 2
+  [ ! -e "$profile_results/results.tsv" ] && [ ! -L "$profile_results/results.tsv" ] || exit 2
+  shift 3
+fi
 preset=""; strict=0
 for a in "$@"; do
   case "$a" in
@@ -230,6 +240,7 @@ stop_running() {
 #           dying so would report every file it never ran as nothing at all, and pass. It finishes
 #           only through the `rrt_done=1; exit` at its end (or an INT/TERM/HUP exit, which is non-zero).
 trap 'rrt_st=$?; rm -rf "$rdir"
+      [ -z "$profile_pending" ] || rm -f "$profile_pending"
       if [ "$rrt_st" = 0 ] && [ "${rrt_done:-}" != 1 ]; then
         echo "run-repo-tests: stopped before it finished (the shell error above) -- failing the run" >&2; exit 70
       fi' EXIT
@@ -251,6 +262,13 @@ drain_oldest() {
   IFS= read -r dhost < "$rdir/$di.host"
   IFS= read -r rc < "$rdir/$di.rc"
   log="$rdir/$di.log"
+  if [ -n "$profile_catalog" ];then
+    suite=${dt#tests/};suite=${suite%-test.sh}
+    cp "$log" "$profile_results/logs/$suite.log" || exit 2
+    printf '%s\t%s\n' "$suite" "$rc" >> "$rdir/profile.tsv" || exit 2
+    printf '%s: recorded exit %s\n' "$suite" "$rc" >&2
+    return 0
+  fi
   # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Running a repo's tests" --
   #       under --strict-host a skip is the second kind, "broken", never the first, "needs a Mac":
   #       those are declared, and were not run at all.
@@ -310,17 +328,36 @@ decide() {
   [ "${2:-}" != fail ] || : > "$rdir/$i.failed"
 }
 
+if [ -n "$profile_catalog" ];then
+  cp "$profile_catalog" "$rdir/profile-catalog" || exit 2
+  profile_catalog=$rdir/profile-catalog
+  awk '
+    $0 !~ /^[a-z][a-z0-9-]*$/ || seen[$0]++ {bad=1}
+    END {exit bad || !NR}
+  ' "$profile_catalog" || exit 2
+  while IFS= read -r requested || [ -n "$requested" ];do
+    [ -f "tests/$requested-test.sh" ] && [ ! -L "tests/$requested-test.sh" ] || exit 2
+  done < "$profile_catalog"
+  mkdir "$profile_results/logs" || exit 2
+  : > "$rdir/profile.tsv"
+fi
 status=0
 ran=0; agnostic=0; macskip=0
 i=0; running=0; live=""; pending=""
 for t in tests/*.sh tests/*.bats; do
   [ -f "$t" ] || continue
+  if [ -n "$profile_catalog" ];then
+    case "$t" in tests/*-test.sh);;*)continue;;esac
+    suite=${t#tests/};suite=${suite%-test.sh}
+    grep -Fxq "$suite" "$profile_catalog" || continue
+  fi
   ran=$((ran + 1))
   i=$((i + 1))
   print_ready
   pending="$pending $i"
   printf '%s\n' "$t" > "$rdir/$i.name"
-  host="$(sh "$SELF/host-of.sh" "$t" 2>/dev/null)" || host=""
+  host=
+  if [ -z "$profile_catalog" ];then host="$(sh "$SELF/host-of.sh" "$t" 2>/dev/null)" || host="";fi
   if [ "$strict" -eq 1 ] && [ -z "$host" ]; then
     decide "FAIL $t (declares no host; --strict-host needs '# platform: host-agnostic' or '# platform: macOS-only -- <why>' in its header)" fail
     continue
@@ -371,6 +408,16 @@ while [ -n "$pending" ]; do
   [ -z "$pending" ] || nap
 done
 wait
+if [ -n "$profile_catalog" ];then
+  awk -F '\t' '
+    FILENAME==ARGV[1] {expected[$1]=1;next}
+    NF!=2 || !($1 in expected) || seen[$1]++ || $2!~/^(0|[1-9][0-9]*)$/ || $2+0>255 {bad=1}
+    END {for(name in expected)if(seen[name]!=1)bad=1;exit bad}
+  ' "$profile_catalog" "$rdir/profile.tsv" || exit 2
+  profile_pending=$(mktemp "$profile_results/results.pending.XXXXXX") || exit 2
+  cp "$rdir/profile.tsv" "$profile_pending" && ln "$profile_pending" "$profile_results/results.tsv" || exit 2
+  rm -f "$profile_pending";profile_pending=
+fi
 [ "$ran" -gt 0 ] || echo "run-repo-tests: tests/ has no *.sh or *.bats at top level"
 if [ "$strict" -eq 1 ]; then
   echo "run-repo-tests: --strict-host on $os: $agnostic host-agnostic suites run, $macskip macOS-only not run"

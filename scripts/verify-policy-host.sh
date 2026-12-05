@@ -86,30 +86,43 @@ if [ -n "$cmake_provider" ]; then
   POLICY_HOST_CMAKE=$cmake_provider; export POLICY_HOST_CMAKE
   PATH="$w/bin:$PATH"; export PATH
 fi
+# spec: tests/policy-host-profile-test.sh -- run the exact catalog through the same process scheduler as CI.
+mkdir "$w/batch"
+printf '%s\n' $suites > "$w/catalog"
+if [ -z "$cmake_provider" ];then
+  awk '$0!="policy-installed"' "$w/catalog" > "$w/execution-catalog"
+else
+  cp "$w/catalog" "$w/execution-catalog"
+fi
+if [ -s "$w/execution-catalog" ];then
+  (cd "$root" && sh scripts/run-repo-tests.sh --profile-results "$w/execution-catalog" "$w/batch") || exit 2
+fi
 status=0
 for suite in $suites; do
-  rc=0
   if [ "$suite" = policy-installed ] && [ -z "$cmake_provider" ]; then
-    rc=2; echo 'CMake is required for the installed-policy fixture' > "$w/log"
+    rc=2;log=$w/missing-cmake.log
+    echo 'CMake is required for the installed-policy fixture' > "$log"
   else
-    (cd "$root" && sh "tests/$suite-test.sh") > "$w/log" 2>&1 || rc=$?
+    log=$w/batch/logs/$suite.log
+    rc=$(awk -F '\t' -v suite="$suite" '$1==suite {print $2;found++} END{exit found!=1}' "$w/batch/results.tsv") || exit 2
+    [ -f "$log" ] || exit 2
   fi
   # spec: tests/policy-host-profile-test.sh -- a PASS marker cannot hide shell death or a required TAP skip.
   if [ "$rc" = 0 ];then
     classifier_status=0
-    classification=$(sh "$root/scripts/run-repo-tests.sh" --classify "tests/$suite-test.sh" 0 "$w/log") || classifier_status=$?
+    classification=$(sh "$root/scripts/run-repo-tests.sh" --classify "tests/$suite-test.sh" 0 "$log") || classifier_status=$?
     case "$classifier_status:$classification" in 0:pass);;0:fail)rc=1;;*)rc=2;;esac
   fi
   verdict=blocked
   case "$rc" in
-    0) if grep -E "^PASS: $suite( |$)" "$w/log" > /dev/null; then verdict=pass; else rc=2; fi ;;
+    0) if grep -E "^PASS: $suite( |$)" "$log" > /dev/null; then verdict=pass; else rc=2; fi ;;
     1) verdict=fail ;;
     *) rc=2 ;;
   esac
   [ "$rc" != 2 ] || status=2
   if [ "$rc" = 1 ] && [ "$status" = 0 ]; then status=1; fi
   printf '%s: %s\n' "$suite" "$verdict" >&2
-  if [ "$verdict" != pass ]; then cat "$w/log" >&2; fi
+  if [ "$verdict" != pass ]; then cat "$log" >&2; fi
   printf 'result\thost-%s\t%s\t%s\t' "$suite" "$verdict" "$suite" >> "$w/report"
   field "fixture exit $rc; complete PASS marker required" >> "$w/report"
   printf '\trun this suite on the identified host\n' >> "$w/report"
