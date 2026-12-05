@@ -1,0 +1,42 @@
+schema	shipyard-policy/v1
+identity	execution-authority	none
+identity	package-sha256	e15af0d3766a9165e69ffe91e4069f70df9bc0b0d75fb6ab3e12b50e39702886
+identity	physical-model-confirmed-by-operator	MacPro6,1
+identity	runtime-model-observed	MacPro6,1
+identity	runtime-os	Darwin
+identity	runtime-os-version	10.9.5
+identity	runtime-kernel	13.4.0
+identity	runtime-process-arch	x86_64
+identity	runtime-hardware-arch	x86_64
+identity	backfill-receipt-sha256	571b186d7e127236aea1285ab3b3fff02097d0ca430811e534f88a890eba7201
+identity	backfill-execution-authority	none
+identity	backfill-package-sha256	e15af0d3766a9165e69ffe91e4069f70df9bc0b0d75fb6ab3e12b50e39702886
+identity	backfill-product	recaulk
+identity	backfill-product-version	20261201.1
+identity	backfill-runtime-os-version	10.9.5
+identity	backfill-runtime-kernel	13.4.0
+identity	backfill-static-library-sha256	e1f4c69492b0ed4868a9f1a846dad27c67a92a59da6a3415e50c78d435e663d5
+result	backfill-api-behavior	pass	static	strtonum, aligned_alloc, preadv and pwritev passed on native Mavericks	-
+identity	backfill-dylib-library-sha256	6c434a7a9b3efd67cac9858dd2e84354973949513b9e550c2fe12cb6d37a2b80
+result	backfill-api-behavior	pass	dylib	strtonum, aligned_alloc, preadv and pwritev passed on native Mavericks	-
+identity	bin-receipt-sha256	c3a4944502d37a340f736b8ba17055b80437cec8a19a1895147b132680301fe2
+identity	bin-package-sha256	e15af0d3766a9165e69ffe91e4069f70df9bc0b0d75fb6ab3e12b50e39702886
+identity	bin-product	recaulk
+identity	bin-product-version	20261201.1
+identity	bin-target-bin-recaulk-config-sha256	7601bf87e5619be65a0150041e06f3337e4b10dfb1fe05860fc3ff1ab6b67759
+identity	bin-target-bin-recaulk-config-arguments-sha256	f33a05f688572560c46ab9158f696b52b0f2b30b8aca340c9cda64497fedae2e
+identity	bin-target-bin-recaulk-materialize-sha256	13f2435d93382595e3d3659c524f5c422a34f2cf6decda13c456ad641e07da39
+identity	bin-target-bin-recaulk-materialize-arguments-sha256	f33a05f688572560c46ab9158f696b52b0f2b30b8aca340c9cda64497fedae2e
+identity	bin-runtime-os	Darwin
+identity	bin-runtime-os-version	10.9.5
+identity	bin-runtime-kernel	13.4.0
+identity	bin-runtime-process-arch	x86_64
+identity	bin-runtime-hardware-arch	x86_64
+identity	bin-target-bin-recaulk-config-exit	0
+identity	bin-target-bin-recaulk-config-output-sha256	80aa24751b14579bd0f773c2209beb7a75346b0d48c1aa52f590487136f14b96
+result	target-executables	pass	bin/recaulk-config	matched the packaged version	-
+identity	bin-target-bin-recaulk-materialize-exit	0
+identity	bin-target-bin-recaulk-materialize-output-sha256	c8263cb860877529006d4ab945124282be8cfc59092c61e96de20626d26cd8e3
+result	target-executables	pass	bin/recaulk-materialize	matched the packaged version	-
+result	target-revalidation	pass	recaulk-package	observed both packaged executable versions and linked library probes	-
+end	40
