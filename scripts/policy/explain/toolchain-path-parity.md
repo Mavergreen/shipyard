@@ -1,6 +1,10 @@
 # toolchain-path-parity
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented in the shared action environment writer. It checks the
+three launchers, scripts directory and CMake config under the selected prefix
+before publishing build paths. The portable fixtures exercise both publishing
+modes, reject an incomplete installation and compare the real Linux-staged
+prefix with the product package.
 
 Existing or intended home: `scripts/install-products.sh`. Tier: operation.
 

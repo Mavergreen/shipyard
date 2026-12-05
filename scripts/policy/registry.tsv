@@ -364,7 +364,7 @@ tests-discovered	checkout	declared	-	typed	scoped	tests-discovered.md	planned	ch
 tests-parallel	runtime	declared	-	typed	scoped	tests-parallel.md	planned	check	runtime	legacy-home=scripts/run-repo-tests.sh	pending
 tool-prerequisites	operation	install-action-tool-inventory	linux-tools.sh	typed	none	tool-prerequisites.md	implemented	linux-prerequisites	install-prerequisites	complete-tool-inventory-and-explicit-provisioning-capability	tests/linux-prerequisites-test.sh
 toolchain-fat-host	artifact	declared	-	typed	scoped	toolchain-fat-host.md	planned	check	artifact	legacy-home=scripts/check-artifact-conformance.sh	pending
-toolchain-path-parity	operation	declared	-	typed	scoped	toolchain-path-parity.md	planned	check	operation	legacy-home=scripts/install-products.sh	pending
+toolchain-path-parity	operation	validated-installed-action-prefix	shipyard-install-environment.sh	typed	none	toolchain-path-parity.md	implemented	export-installed-build-paths	prefix-install	selected-prefix-registered-launchers-and-readable-cmake-config	tests/install-action-linux-version-test.sh
 toolchain-pinned	workflow	declared	-	typed	scoped	toolchain-pinned.md	planned	check	workflow	legacy-home=.github/workflows/repackage-on-ingredient-bump.yml	pending
 toolchain-sdk-both	runtime	declared	-	typed	scoped	toolchain-sdk-both.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 toolchain-single-product	artifact	declared	-	typed	scoped	toolchain-single-product.md	planned	check	artifact	legacy-home=scripts/lipo-merge-tree.sh	pending

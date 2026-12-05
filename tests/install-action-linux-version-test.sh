@@ -16,8 +16,19 @@ mkdir -p "$w/bin"; printf '#!/bin/sh\nexit 128\n' > "$w/bin/git"; chmod +x "$w/b
 cat > "$w/bin/install-stub" <<EOF
 #!/bin/sh
 printf '%s\n' "\$*" > "$w/stub-args"
-mkdir -p "$w/mg/bin"; printf '#!/bin/sh\necho stub cmake\n' > "$w/mg/bin/shipyard-cmake"; chmod +x "$w/mg/bin/shipyard-cmake"
-echo "$w/mg/shipyard"
+prefix="$w/mg/shipyard"
+mkdir -p "$w/mg/bin" "\$prefix/bin" "\$prefix/share/cmake/MavericksShipyard/scripts"
+for tool in shipyard-cmake shipyard-ctest shipyard-cpack; do
+  printf '#!/bin/sh\necho stub cmake\n' > "\$prefix/bin/\$tool"
+  chmod +x "\$prefix/bin/\$tool"
+  ln -sf "../shipyard/bin/\$tool" "$w/mg/bin/\$tool"
+done
+config="\$prefix/share/cmake/MavericksShipyard/MavericksShipyardConfig.cmake"
+case "\${BROKEN_INSTALL:-}" in
+  yes) rm -f "\$config" ;;
+  *) printf '# fixture config\n' > "\$config" ;;
+esac
+echo "\$prefix"
 EOF
 python3 - "$root/.github/actions/install/action.yml" "$w/step" <<'PY'
 import sys, yaml
@@ -69,5 +80,24 @@ tmprun "TMPDIR empty with RUNNER_TEMP set exports RUNNER_TEMP" "TMPDIR=$w/rt" TM
 tmprun "TMPDIR and RUNNER_TEMP unset exports /tmp" "TMPDIR=/tmp" -u TMPDIR -u RUNNER_TEMP
 tmprun "TMPDIR unset with RUNNER_TEMP empty exports /tmp" "TMPDIR=/tmp" -u TMPDIR RUNNER_TEMP=
 tmprun "a set TMPDIR is left alone" "" TMPDIR="$w/mine" RUNNER_TEMP="$w/rt"
+# spec: scripts/policy/shipyard-install-environment.sh -- macOS and Linux share launcher paths; macOS uses normal CMake discovery.
+: > "$w/env"; : > "$w/path"
+GITHUB_ENV="$w/env" GITHUB_PATH="$w/path" sh "$root/scripts/policy/shipyard-install-environment.sh" macos "$w/mg/shipyard" > "$w/out" ||
+  { echo 'FAIL: the macOS environment writer refused a complete prefix'; bad=1; }
+grep -qxF "SHIPYARD_SCRIPTS=$w/mg/shipyard/share/cmake/MavericksShipyard/scripts" "$w/env" &&
+  grep -qxF "$w/mg/bin" "$w/path" && ! grep -q '^MavericksShipyard_DIR=' "$w/env" ||
+  { echo 'FAIL: macOS must publish the shared scripts and launchers while leaving CMake discovery implicit'; bad=1; }
+
+# spec: scripts/policy/shipyard-install-environment.sh -- a partial install may not publish environment values.
+: > "$w/env"; : > "$w/path"
+rc=0
+env BROKEN_INSTALL=yes PATH="$w/bin:$PATH" GITHUB_ACTION_PATH="$root/.github/actions/install" \
+  GITHUB_ENV="$w/env" GITHUB_PATH="$w/path" GITHUB_WORKSPACE="$root" \
+  bash "$w/step.sh" > "$w/out" 2>&1 || rc=$?
+[ "$rc" -ne 0 ] || { echo "FAIL: a partial installation without its CMake config must fail"; bad=1; }
+if grep -qE '^(MavericksShipyard_DIR|SHIPYARD_SCRIPTS)=' "$w/env" || [ -s "$w/path" ]; then
+  echo "FAIL: the action published paths into a partial installation"
+  bad=1
+fi
 [ "$bad" -eq 0 ] || exit 1
 echo "PASS: install-action-linux-version"
