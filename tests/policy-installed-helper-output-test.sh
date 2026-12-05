@@ -118,6 +118,7 @@ rm -f "$farm/bin/unowned" "$farm/bin/dangling"
 observe link go127
 observe check
 if [ -x /usr/libexec/PlistBuddy ];then
+ # platform: guarded macOS-only call -- this block checks the native PlistBuddy executable before editing the scratch manifest.
  /usr/libexec/PlistBuddy -c 'Add :replaces:/usr/bin/tool string bin/tool' "$mf"
  mkdir -p "$volume/System/Library/CoreServices" "$volume/usr/bin"
  printf '<plist version="1.0"><dict><key>ProductVersion</key><string>10.9.5</string></dict></plist>\n' > "$volume/System/Library/CoreServices/SystemVersion.plist"
@@ -272,7 +273,9 @@ PATH="$w/receipt-tools:$PATH" observe uninstall porthole
 # spec: scripts/policy/explain/uninstall-restore-first.md -- a restore failure leaves the complete installed product available for a retry.
 if [ -x /usr/libexec/PlistBuddy ];then
  cp "$w/good-openssh" "$mf"
+ # platform: guarded macOS-only call -- this block checks the native PlistBuddy executable before editing the scratch manifest.
  /usr/libexec/PlistBuddy -c 'Add :replaces:/usr/bin/tool string bin/tool' "$mf"
+ # platform: guarded macOS-only call -- this block checks the native PlistBuddy executable before editing the scratch manifest.
  /usr/libexec/PlistBuddy -c 'Add :outside:0 string etc/openssh-fixture' "$mf"
  mkdir -p "$volume/etc" "$farm/var/openssh"
  printf 'outside artifact\n' > "$volume/etc/openssh-fixture"
@@ -298,6 +301,7 @@ fi
 if [ -x /usr/libexec/PlistBuddy ];then
  product avxemu avxemu '' 1.0-mavericks.1
  restore_manifest=$farm/avxemu/mavergreen.plist
+ # platform: guarded macOS-only call -- this block checks the native PlistBuddy executable before editing the scratch manifest.
  /usr/libexec/PlistBuddy -c 'Add :replaces:/usr/bin/restore-empty string bin/tool' \
   -c 'Add :replaces:/usr/bin/restore-saved string bin/tool' "$restore_manifest"
  mkdir -p "$volume/usr/bin"
