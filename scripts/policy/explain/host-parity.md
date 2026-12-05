@@ -10,6 +10,15 @@ platform identity, code and registry digest, and every required suite in the
 shared profile catalog. Product runtime and adaptive artifact evidence still
 need their own measurements.
 
+The published Shipyard `v1.0.1014` points to
+`51097cb05cb0c67c2eeef21671e79fadc4d2e564`. The publicly listed run at that
+revision has six Ubuntu jobs, including the successful `linux / strict-host`
+job. Its two retained artifacts are `shipyard-dist` and `sparkle-key-scan`.
+The published run supplies the Linux-side result for that revision. Mavericks
+and modern macOS reports from the same revision are still needed for parity.
+[Published release run](https://github.com/Mavergreen/shipyard/actions/runs/47465271308),
+[strict Linux job](https://github.com/Mavergreen/shipyard/actions/runs/47465271308/job/145500383856).
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
