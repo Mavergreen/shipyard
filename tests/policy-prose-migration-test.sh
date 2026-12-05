@@ -30,6 +30,11 @@ cat > "$skill" <<'MD'
 |---|---|
 | `bundle-id` | Check its form. |
 | `select <group> [<product>]` | Apply the reviewed group selection. |
+
+7. Apply a checked operation.
+   Its rationale spans another line.
+8. This next step remains documented.
+9. Apply both checked operations.
 MD
 runner=$policy/check.sh
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$runner"
@@ -49,7 +54,7 @@ while IFS="$tab" read -r key start stop;do
   example:3) binding=checked,pending;;
   example:4) disposition=duplicate;binding=example:2;;
   example:5) disposition=duplicate;binding=example:3;;
-  example:10) binding=checked,alternate;;
+  example:10|example:21) binding=checked,alternate;;
  esac
  hash=$(sed -n "${start},${stop}p" "$skill" | shasum -a 256 | awk '{print $1}')
  printf '%s\t%s\t%s\t%s\tcheckout\tinventoried\tfixture\tfixture requirement\n' "$key" "$hash" "$disposition" "$binding" > "$w/row"
@@ -152,6 +157,23 @@ for invalid in relabeled missing-column changed-signature;do
  if sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
   --source "$w/$invalid.md" --ledger "$w/labeled/obligations.tsv" > "$w/refused" 2> "$w/error";then
   printf '%s\n' "FAIL: $invalid changed the bound labeled row" >&2
+  exit 1
+ fi
+done
+# spec: scripts/policy/prose-migration.sh -- ordered steps retain the exact ordinal and visible lookup after retirement.
+set_phase example:19
+set_phase example:21
+sh "$S" --root "$w" --stage "$w/ordered" > "$w/ordered.out"
+grep -Fx '7. `shipyard-check --explain checked` <!-- shipyard-policy retired example:19 -->' "$w/ordered/SKILL.md"
+grep -Fx '8. This next step remains documented.' "$w/ordered/SKILL.md"
+grep -Fx '9. `shipyard-check --explain checked`<br>`shipyard-check --explain alternate` <!-- shipyard-policy retired example:21 -->' "$w/ordered/SKILL.md"
+sed 's/^7\. /6. /' "$w/ordered/SKILL.md" > "$w/changed-ordinal.md"
+sed 's/^7\..*\(<!-- shipyard-policy retired example:19 -->\).*$/\1/' "$w/ordered/SKILL.md" > "$w/hidden-ordinal.md"
+sed '/^9\. /s/--explain alternate/--explain pending/' "$w/ordered/SKILL.md" > "$w/changed-ordered-lookup.md"
+for invalid in changed-ordinal hidden-ordinal changed-ordered-lookup;do
+ if sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
+  --source "$w/$invalid.md" --ledger "$w/ordered/obligations.tsv" > "$w/refused" 2> "$w/error";then
+  printf '%s\n' "FAIL: $invalid changed the recorded ordered step" >&2
   exit 1
  fi
 done

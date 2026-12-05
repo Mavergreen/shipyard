@@ -105,6 +105,11 @@ awk -F '\t' '
 }
 pending=$(mktemp -d "$stage.pending.XXXXXX")
 awk -F '\t' '
+ function lookups(rule_list, ids, count, i, value) {
+  count=split(rule_list,ids,",")
+  for(i=1;i<=count;i++)value=value (i==1?"":"<br>") "`shipyard-check --explain " ids[i] "`"
+  return value
+ }
  FILENAME==ARGV[1] {unit[$2]=$1;through[$2]=$3;rules[$2]=$4;next}
  FNR in unit {
   if($0~/^#+ /)exit 2
@@ -126,9 +131,9 @@ awk -F '\t' '
     print "prose-migration: unsupported table row for " unit[FNR] > "/dev/stderr"
     exit 2
    }
-   n=split(rules[FNR],ids,",")
-   for(i=1;i<=n;i++)label=label (i==1?"| ":"<br>") "`shipyard-check --explain " ids[i] "`"
-   print label " " marker " |" trailing
+   print label "| " lookups(rules[FNR]) " " marker " |" trailing
+  } else if(match($0,/^[ \t]*[0-9]+[.] /)) {
+   print substr($0,1,RLENGTH) lookups(rules[FNR]) " " marker
   } else print marker
   skip=through[FNR];next
  }
@@ -139,10 +144,10 @@ sh "$SELF/inventory-digests.sh" source "$pending/SKILL.md" "$w/staged-spans" > "
 awk -F '\t' '
  BEGIN{OFS="\t"}
  FILENAME==ARGV[1]{retire[$1]=1;next}
- FILENAME==ARGV[2]{if($4!="")table[$1]=$2;next}
+ FILENAME==ARGV[2]{if($4!="")rendered[$1]=$2;next}
  $1 in retire {
   $6="prose-retired"
-  if($1 in table)$9=table[$1]
+  if($1 in rendered)$9=rendered[$1]
  }
  {print}
 ' "$w/retire" "$w/staged-digests" "$w/obligations.tsv" > "$pending/obligations.tsv"
