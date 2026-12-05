@@ -284,7 +284,7 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
     fi
     _mp="$("$STEVEDORE" plist get "$_mf" product 2>/dev/null)" || _mp=""
     _mi="$("$STEVEDORE" plist get "$_mf" identifier 2>/dev/null)" || _mi=""
-    _reg=""; _repo=""; _dv=""
+    _reg=""; _repo=""; _dv=""; _updater_path=""; _updater_agent=""
     for _q in identifier repo updater-bundle-id agent-label updater-app feed; do
       _rc=0; registry_lookup "$_q" "$_mp" || _rc=$?
       [ "$_rc" -ne 1 ] || break
@@ -292,7 +292,8 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
       case "$_q" in
         identifier) _reg="$REG_V" ;;
         repo) _repo="$REG_V" ;;
-        updater-app) _dv="$_dv $(printf '%s' "$REG_V" | enc)" ;;
+        agent-label) _updater_agent="Library/LaunchAgents/$REG_V.plist";_dv="$_dv $REG_V";;
+        updater-app) _updater_path="$REG_V";_dv="$_dv $(printf '%s' "$REG_V" | enc)" ;;
         *) _dv="$_dv $REG_V" ;;
       esac
     done
@@ -322,6 +323,17 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
     printf 'manifest-line %s %s\n' "$1" "$(printf '%s' "${_ml:-none}" | tr -s '[:space:]' '_')"
     printf 'manifest-appcast %s %s\n' "$1" "$(printf '%s' "${_ma:-none}" | tr -s '[:space:]' '_')"
     [ -z "$_dv" ] || printf 'derived %s %s\n' "$_mp" "$_dv"
+    # spec: tests/policy-artifact-updater-agent-test.sh -- only the registered updater's installed LaunchAgent supplies the scheduled mode fact.
+    if [ -n "$_updater_path" ] && [ -n "$_updater_agent" ] && { [ -e "$_root/$_updater_agent" ] || [ -L "$_root/$_updater_agent" ]; };then
+      _updater_status=0
+      STEVEDORE="$STEVEDORE" sh "$SELF/policy/updater-agent-mode.sh" "$_root" "$_updater_agent" "$_updater_path" \
+        > "$sa_tmp/updater-agent-mode.log" 2>&1 || _updater_status=$?
+      case "$_updater_status" in
+        0) printf 'updater-agent-mode %s %s pass -\n' "$1" "$_updater_agent";;
+        1) printf 'updater-agent-mode %s %s fail %s\n' "$1" "$_updater_agent" "$(tail -1 "$sa_tmp/updater-agent-mode.log" | enc)";;
+        *) _pf_why="cannot measure $_updater_agent: $(tail -1 "$sa_tmp/updater-agent-mode.log")";return 1;;
+      esac
+    fi
     _k=0
     while _o="$("$STEVEDORE" plist get "$_mf" "outside:$_k" 2>/dev/null)"; do
       printf 'manifest-outside %s %s\n' "$1" "$(printf '%s' "$_o" | tr '\n' ' ' | enc)"; _k=$((_k + 1))

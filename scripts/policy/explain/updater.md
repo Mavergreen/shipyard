@@ -3,8 +3,10 @@
 State: implemented in final artifact conformance. A packaged Sparkle
 updater must have the registered bundle path and identifier and exactly
 one matching job at its LaunchAgent path. Conformance checks the
-installed plist path and Label together. The shared builder supplies
-the updater identity and staging supplies its daily-check LaunchAgent.
+installed plist path and Label together. The job must select that bundle's
+registered executable and pass `--background` as its only option. The shared
+builder supplies the updater identity and staging supplies its daily-check
+LaunchAgent.
 
 Implementation: `scripts/stage_updater.sh` and
 `scripts/check-artifact-conformance.sh`. Tier: artifact.
