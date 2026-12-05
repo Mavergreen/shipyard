@@ -59,4 +59,22 @@ run fail
 grep -qF 'guest shell uses xcodebuild' "$w/report"
 printf '%s\n' '#!/bin/sh' '/usr/local/mavergreen/clang22/bin/clang -v' > "$hook"
 run pass
+check="$here/scripts/policy/native-guest-tools.sh"
+mkdir "$repo/untracked-worktree"
+git -C "$repo/untracked-worktree" init -q
+printf 'personal scratch tree\n' > "$repo/untracked-worktree/README"
+
+sh "$check" "$repo" > "$w/combined"
+sh "$here/scripts/policy/format.sh" validate "$w/combined"
+awk -F '\t' '$1=="result" && $2~/^no-(clt|python)-native$/ && $3=="pass" {n++} END{exit n!=2}' "$w/combined"
+printf '%s\n' '/usr/bin/git --version' 'exec python3 -V' >> "$hook"
+git -C "$repo" add "$hook"
+rc=0
+sh "$check" "$repo" > "$w/combined" || rc=$?
+[ "$rc" = 1 ] && awk -F '\t' '$1=="result" && $3=="fail" {n++} END{exit n!=2}' "$w/combined"
+printf '%s\n' 'sh "$TOOL"' > "$hook"
+git -C "$repo" add "$hook"
+rc=0
+sh "$check" "$repo" > "$w/combined" || rc=$?
+[ "$rc" = 2 ] && awk -F '\t' '$1=="result" && $3=="blocked" {n++} END{exit n!=2}' "$w/combined"
 printf 'PASS: policy-native-guest-clt\n'
