@@ -23,7 +23,7 @@ on:
         type: string
         required: true
       final-byte-replay-artifact:
-        description: "Optional separate current-run artifact with plan.tsv, before/ and final/ for native final-byte replay."
+        description: "Optional separate current-run artifact with plan.tsv, before/ and final/. Produce final evidence from ZIP-normalized before-proof and dist regular file modes (0644)."
         type: string
         required: false
         default: ""

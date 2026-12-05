@@ -43,8 +43,8 @@ final=${PUBLISHER_FINAL_EVIDENCE:-}
 if [ -n "$plan$before$final" ];then
  [ -n "$plan" ] && [ -n "$before" ] && [ -n "$final" ] || fail 'final producer context is incomplete'
  replay=${PUBLISHER_FINAL_BYTE_REPLAY:-}
- if [ -n "$replay" ];then
-  target=${PUBLISHER_FINAL_REPLAY_TARGET:-};product=${PUBLISHER_FINAL_REPLAY_PRODUCT:-};mode=${PUBLISHER_FINAL_REPLAY_MODE:-}
+ replay_checkout() {
+  target=${PUBLISHER_FINAL_REPLAY_TARGET:-}
   case "$target" in ''|*[!a-f0-9]*)fail 'final-byte replay needs the exact release target commit';;esac
   [ "${#target}" = 40 ] || fail 'final-byte replay needs the exact release target commit'
   caller_root=$(sh "$SELF/policy/repository-root.sh" "$caller") || fail 'final-byte replay needs the complete caller checkout'
@@ -53,10 +53,16 @@ if [ -n "$plan$before$final" ];then
   caller_status=$(sh "$SELF/policy/git-read.sh" "$caller_root" status --porcelain --untracked-files=normal) || fail 'cannot check the publish target source'
   [ -z "$caller_status" ] || fail 'final-byte replay requires a clean caller checkout'
   caller_repo=$(sh "$SELF/policy/git-read.sh" "$caller_root" github-repository) || fail 'cannot bind the checkout repository'
+  LC_ALL=C awk -v origin="$caller_repo" -v expected="$repository" 'BEGIN{exit tolower(origin)!=tolower(expected)}' ||
+   fail 'final-byte replay checkout is not the requested repository'
+ }
+ if [ -n "$replay" ];then
+  replay_checkout
+  product=${PUBLISHER_FINAL_REPLAY_PRODUCT:-};mode=${PUBLISHER_FINAL_REPLAY_MODE:-}
   sh "$SELF/policy/release-plan-format.sh" "$plan" || fail 'invalid final-byte replay plan'
-  LC_ALL=C awk -F '\t' -v tag="$tag" -v repo="$repository" -v origin="$caller_repo" -v product="$product" -v mode="$mode" '
+  LC_ALL=C awk -F '\t' -v tag="$tag" -v repo="$repository" -v product="$product" -v mode="$mode" '
    $1=="identity" {identity[$2]=$3}
-   END {exit !(tolower(identity["repository"])==tolower(repo) && tolower(origin)==tolower(repo) &&
+   END {exit !(tolower(identity["repository"])==tolower(repo) &&
      ("x" identity["version"])==("x" tag) && identity["product"]==product && identity["mode"]==mode)}
   ' "$plan" || fail 'final-byte replay plan differs from the checked repository, product, mode or tag'
  fi
@@ -84,6 +90,7 @@ if [ -n "$plan$before$final" ];then
   LC_ALL=C sort "$w/measured-assets" > "$w/measured-sorted"
   LC_ALL=C sort "$w/assets" > "$w/selected-sorted"
   cmp -s "$w/measured-sorted" "$w/selected-sorted" || fail 'final-byte replay did not cover exactly the selected uploads'
+  replay_checkout
   printf 'publisher artifact coherence: verified final-byte replay for %s %s\n' "$repository" "$tag"
  else
   printf 'publisher artifact coherence: verified final producer evidence for %s %s\n' "$repository" "$tag"

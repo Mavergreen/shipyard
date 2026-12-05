@@ -22,33 +22,54 @@ esac
 files=$(sh "$SELF/release-assets.sh" "$@" "$dist" "$notes")
 sh "$SELF/check-release-notes.sh" "$dist/$notes" "$version"
 
-if [ -n "${PUBLISHER_FINAL_BYTE_REPLAY:-}" ];then
+replay_bundle=${PUBLISHER_FINAL_BYTE_REPLAY:-}
+check_replay_bundle() {
+ directory=$1
+ sh "$SELF/policy/regular-output-tree.sh" "$directory" && [ -f "$directory/plan.tsv" ] &&
+  [ -d "$directory/before" ] && [ -d "$directory/final" ] ||
+  { printf '::error::Provide a complete final-byte replay bundle\n' >&2;return 1; }
+ for entry in "$directory"/* "$directory"/.[!.]* "$directory"/..?*;do
+  [ -e "$entry" ] || continue
+  case "${entry##*/}" in plan.tsv|before|final);;*)printf '::error::Unexpected final-byte replay bundle entry\n' >&2;return 1;;esac
+ done
+}
+if [ -n "$replay_bundle" ];then
  [ "$assets" = required ] || { printf '::error::Final-byte replay requires release assets\n' >&2;exit 1; }
  [ -z "${PUBLISHER_RELEASE_PLAN:-}${PUBLISHER_BEFORE_EVIDENCE:-}${PUBLISHER_FINAL_EVIDENCE:-}" ] ||
   { printf '::error::Final-byte replay does not accept independent evidence paths\n' >&2;exit 1; }
- sh "$SELF/policy/regular-output-tree.sh" "$PUBLISHER_FINAL_BYTE_REPLAY" ||
-  { printf '::error::Provide a complete final-byte replay bundle\n' >&2;exit 1; }
- for entry in "$PUBLISHER_FINAL_BYTE_REPLAY"/* "$PUBLISHER_FINAL_BYTE_REPLAY"/.[!.]* "$PUBLISHER_FINAL_BYTE_REPLAY"/..?*;do
-  [ -e "$entry" ] || continue
-  case "${entry##*/}" in plan.tsv|before|final);;*)printf '::error::Unexpected final-byte replay bundle entry\n' >&2;exit 1;;esac
- done
- PUBLISHER_RELEASE_PLAN=$PUBLISHER_FINAL_BYTE_REPLAY/plan.tsv
- PUBLISHER_BEFORE_EVIDENCE=$PUBLISHER_FINAL_BYTE_REPLAY/before
- PUBLISHER_FINAL_EVIDENCE=$PUBLISHER_FINAL_BYTE_REPLAY/final
- [ -f "$PUBLISHER_RELEASE_PLAN" ] && [ -d "$PUBLISHER_BEFORE_EVIDENCE" ] && [ -d "$PUBLISHER_FINAL_EVIDENCE" ] ||
-  { printf '::error::Provide a complete final-byte replay bundle\n' >&2;exit 1; }
- export PUBLISHER_RELEASE_PLAN PUBLISHER_BEFORE_EVIDENCE PUBLISHER_FINAL_EVIDENCE
+ check_replay_bundle "$replay_bundle"
 fi
 
 checksum=;needs_snapshot=$checksums
 newline='
 '
 case "$files$newline" in *".pkg$newline"*|*".xml$newline"*)needs_snapshot=true;;esac
-[ -z "${PUBLISHER_RELEASE_PLAN:-}${PUBLISHER_BEFORE_EVIDENCE:-}${PUBLISHER_FINAL_EVIDENCE:-}" ] || needs_snapshot=true
+[ -z "$replay_bundle${PUBLISHER_RELEASE_PLAN:-}${PUBLISHER_BEFORE_EVIDENCE:-}${PUBLISHER_FINAL_EVIDENCE:-}" ] || needs_snapshot=true
 if [ "$needs_snapshot" = true ] && [ -n "$files" ];then
  scratch=$(mktemp -d "${TMPDIR:-/tmp}/prepare-release-assets.XXXXXX")
  pending_checksum=
  trap 'rm -rf "$scratch";[ -z "$pending_checksum" ] || rm -f "$pending_checksum"' EXIT
+ if [ -n "$replay_bundle" ];then
+  scratch=$(CDPATH='' cd "$scratch" && pwd -P)
+  replay_bundle=$(CDPATH='' cd "$replay_bundle" && pwd -P)
+  caller_boundary=$(CDPATH='' cd "$caller" && pwd -P)
+  dist_boundary=$(CDPATH='' cd "$dist" && pwd -P)
+  case "$scratch/" in
+   "$caller_boundary/"*|"$dist_boundary/"*|"$replay_bundle/"*)printf '::error::Final-byte replay needs host-owned scratch space\n' >&2;exit 1;;
+  esac
+  sh "$SELF/policy/snapshot.sh" --tree --root "$replay_bundle" --out "$scratch/replay-before"
+  mkdir -m 700 "$scratch/replay"
+  cp -pR "$replay_bundle/." "$scratch/replay/"
+  check_replay_bundle "$replay_bundle";check_replay_bundle "$scratch/replay"
+  sh "$SELF/policy/snapshot.sh" --tree --root "$replay_bundle" --out "$scratch/replay-after-copy"
+  sh "$SELF/policy/snapshot.sh" --tree --root "$scratch/replay" --out "$scratch/replay-frozen"
+  cmp -s "$scratch/replay-before" "$scratch/replay-after-copy" && cmp -s "$scratch/replay-before" "$scratch/replay-frozen" ||
+   { printf '::error::Final-byte replay bundle changed while freezing\n' >&2;exit 1; }
+  PUBLISHER_RELEASE_PLAN=$scratch/replay/plan.tsv
+  PUBLISHER_BEFORE_EVIDENCE=$scratch/replay/before
+  PUBLISHER_FINAL_EVIDENCE=$scratch/replay/final
+  export PUBLISHER_RELEASE_PLAN PUBLISHER_BEFORE_EVIDENCE PUBLISHER_FINAL_EVIDENCE
+ fi
  checksum=$scratch/SHA256SUMS
  expected=$(printf '%s\n' "$files" | while IFS= read -r file;do printf '%s\n' "${file#"$dist"/}";done)
  write_checksums() (
@@ -62,6 +83,12 @@ fi
 if [ -n "$files" ];then
  notes_checksum=$(shasum -a 256 < "$dist/$notes")
  printf '%s\n' "$files" | sh "$SELF/policy/publisher-artifact-coherence.sh" "$caller" "$version" "${GITHUB_REPOSITORY:-}" "$dist/$notes"
+ if [ -n "$replay_bundle" ];then
+  check_replay_bundle "$scratch/replay"
+  sh "$SELF/policy/snapshot.sh" --tree --root "$scratch/replay" --out "$scratch/replay-after-verification"
+  cmp -s "$scratch/replay-frozen" "$scratch/replay-after-verification" ||
+   { printf '::error::Frozen final-byte replay bundle changed during measurement\n' >&2;exit 1; }
+ fi
  [ "$notes_checksum" = "$(shasum -a 256 < "$dist/$notes")" ] ||
   { printf '::error::The selected release body changed during verification\n' >&2;exit 1; }
 fi

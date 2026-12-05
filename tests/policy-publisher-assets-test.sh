@@ -79,6 +79,27 @@ if PUBLISHER_FINAL_BYTE_REPLAY="$w/missing-replay" GITHUB_OUTPUT="$w/replay-outp
 fi
 grep -qF 'complete final-byte replay bundle' "$w/replay-log" || { cat "$w/replay-log";exit 1; }
 [ ! -e "$w/replay-output" ] || { echo 'FAIL: blocked final-byte replay exposed upload paths';exit 1; }
+# spec: scripts/prepare-release-assets.sh -- changing the downloaded tree during its private copy cannot authorize an upload.
+mkdir "$w/missing-replay/before" "$w/missing-replay/final" "$w/replay-race-bin"
+printf 'before\n' > "$w/missing-replay/plan.tsv"
+real_cp=$(command -v cp)
+cat > "$w/replay-race-bin/cp" <<'RACE'
+#!/bin/sh
+set -eu
+"$REPLAY_REAL_CP" "$@"
+replay_source=$(CDPATH='' cd "$PUBLISHER_FINAL_BYTE_REPLAY" && pwd -P)
+if [ "$#" = 3 ] && [ "$2" = "$replay_source/." ];then
+ printf 'concurrent change\n' >> "$replay_source/plan.tsv"
+fi
+RACE
+chmod 755 "$w/replay-race-bin/cp"
+if PUBLISHER_FINAL_BYTE_REPLAY="$w/missing-replay" GITHUB_OUTPUT="$w/replay-output" \
+ REPLAY_REAL_CP="$real_cp" PATH="$w/replay-race-bin:$PATH" \
+ sh "$here/scripts/prepare-release-assets.sh" "$w/.caller" "$w/dist" RELEASE_NOTES.md 1.0.0 required false > "$w/replay-log" 2>&1;then
+ echo 'FAIL: changing the replay bundle exposed a successful asset selection';exit 1
+fi
+grep -qF 'Final-byte replay bundle changed while freezing' "$w/replay-log" || { cat "$w/replay-log";exit 1; }
+[ ! -e "$w/replay-output" ] || { echo 'FAIL: changing the replay bundle exposed upload paths';exit 1; }
 original=$here/.github/workflows/publish-release.yml
 verify() {
  contract=$1;want=$2;workflow=$3;name=$4;status=0
