@@ -18,6 +18,10 @@ printf '%s\n' 'int tool(void) { return 2; }' > "$w/two.c"
 "$cc" --no-default-config --target=x86_64-apple-macos10.9 -O0 -c "$w/two.c" -o "$w/alternate"
 "$archive" rcs "$w/a/libtool.a" "$w/a/tool"
 "$archive" rcs "$w/b/libtool.a" "$w/b/tool"
+printf 'common data\n' > "$w/a/notice"
+cp "$w/a/notice" "$w/b/notice"
+ln -s tool "$w/a/tool-link"
+ln -s tool "$w/b/tool-link"
 checker=$here/scripts/lipo-merge-tree.sh
 sh "$checker" --a "$w/a" --b "$w/b" --out "$w/good" --require-archs 'x86_64 i386'
 for path in tool libtool.a;do
@@ -26,6 +30,40 @@ for path in tool libtool.a;do
   cmp "$w/left" "$w/a/$path"
   cmp "$w/right" "$w/b/$path"
 done
+
+# spec: scripts/lipo-merge-tree.sh -- remeasure an existing candidate without changing it or accepting copied path substitutions.
+sh "$checker" --a "$w/a" --b "$w/b" --verify "$w/good" --require-archs 'x86_64 i386'
+overlap_rc=0
+TMPDIR="$w/good" sh "$checker" --a "$w/a" --b "$w/b" --verify "$w/good" > "$w/out" 2> "$w/error" || overlap_rc=$?
+[ "$overlap_rc" = 2 ] && grep -Fq 'temp directory overlaps a verified tree' "$w/error"
+scope_rc=0
+sh "$here/scripts/policy/toolchain-bin-merge.sh" "$prefix" "$w/a" "$w/b" "$w/good" > "$w/out" 2> "$w/error" || scope_rc=$?
+[ "$scope_rc" = 2 ] && grep -Fq 'x86 bin does not match the published .37 native package' "$w/error"
+mkdir "$w/a/extra-directory"
+scope_rc=0
+sh "$here/scripts/policy/toolchain-bin-merge.sh" "$prefix" "$w/a" "$w/b" "$w/good" > "$w/out" 2> "$w/error" || scope_rc=$?
+[ "$scope_rc" = 2 ] && grep -Fq 'x86 bin does not have the published flat directory layout' "$w/error"
+rmdir "$w/a/extra-directory"
+cp -R "$w/good" "$w/candidate"
+"$LIPO" -create "$w/alternate" "$w/b/tool" -output "$w/replacement"
+mv "$w/replacement" "$w/candidate/tool"
+verify_fail() {
+  wanted=$1;pattern=$2;rc=0
+  sh "$checker" --a "$w/a" --b "$w/b" --verify "$w/candidate" --require-archs 'x86_64 i386' > "$w/out" 2> "$w/error" || rc=$?
+  [ "$rc" = "$wanted" ] && [ -d "$w/candidate" ] && grep -Fq "$pattern" "$w/error" || { cat "$w/error" >&2;exit 1; }
+}
+verify_fail 1 'tool x86_64 slice differs from its input'
+"$LIPO" -thin x86_64 "$w/candidate/tool" -output "$w/retained"
+cmp "$w/retained" "$w/alternate"
+cp "$w/good/tool" "$w/candidate/tool"
+printf 'different data\n' > "$w/candidate/notice"
+verify_fail 1 'candidate notice differs from its inputs'
+cp "$w/good/notice" "$w/candidate/notice"
+rm "$w/candidate/tool-link";ln -s notice "$w/candidate/tool-link"
+verify_fail 1 'candidate symlink tool-link differs from its inputs'
+rm "$w/candidate/tool-link";ln -s tool "$w/candidate/tool-link"
+mkdir "$w/candidate/extra-directory"
+verify_fail 1 'candidate has different directory paths'
 
 cat > "$w/lipo-stub" <<'SH'
 #!/bin/sh

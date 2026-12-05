@@ -1,12 +1,12 @@
 # merge-equivalence
 
-State: the shared merge verifies exact slice preservation. The full artifact
-contract remains planned until paired release builds and their packaging can be
-bound to the merge inputs.
+State: the scoped artifact check verifies an existing candidate against the
+published Clang 22.1.8-mavericks.37 native and cross bin trees. The release build
+and package lineage still needs a paired producer and corresponding receipts.
 
 Existing or intended home: `scripts/lipo-merge-tree.sh`. Tier: artifact.
 
-The shared merge requires a new output path. It treats a dangling link as an
+In creation mode the shared merge requires a new output path. It treats a dangling link as an
 existing entry and leaves that link intact on refusal. Corresponding source
 entries must share a file type. A declared content difference can apply to
 regular files that differ in bytes.
@@ -16,7 +16,19 @@ exactly the input architectures. It reads each slice back and compares its
 bytes with the corresponding input. The fixture
 `tests/policy-lipo-slice-verification-test.sh` rejects same-architecture
 replacement bytes and an added architecture despite a successful lipo creation.
-It also covers normal object, archive, and fat-input merges.
+It also covers normal object, archive, and fat-input merges. The shared script's
+`--verify CANDIDATE` mode checks an existing tree's path and directory sets,
+link targets, unchanged data and exact original slice bytes without changing
+the candidate.
+
+Run `sh scripts/policy/toolchain-bin-merge.sh CLANG22_PREFIX X86_BIN ARM_BIN
+CANDIDATE_BIN` with a trusted LLVM tool prefix, the two extracted released
+`bin/` trees, and the existing merged candidate. The rule checks the saved
+release input digests and flat directory layouts, compares per-entry modes, and
+remeasures all three trees after comparison. The typed result binds the
+candidate content and directory digests to those release inputs. Treat
+a missing or unrecognized input tree as blocked and a stable divergent
+candidate as failed.
 
 The released Clang `22.1.8-mavericks.37` native and cross packages have the same
 125 staged `bin/` paths. They contain 24 matching links, 12 equal non-Mach-O
