@@ -119,14 +119,20 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
        repository-family-topics)set -- check-rule family "$name" "$@";;
        repository-kind-topic)set -- check-rule kind "$name" "$@";;
        repository-topic-validity)set -- check-rule validity "$name" "$@";;
+       repository-subject-topics)set -- check-rule subjects "$name" "$@";;
        *)set -- check "$name" "$@";;
       esac
       topic_status=0
       sh "$helper" "$@" > "$w/topics.out" 2> "$w/topics.error" || topic_status=$?
       case "$topic_status" in
        0)verdict=pass;remedy=-
-         if [ "$rule" = github-topics ] && grep -q 'warning: no subject topic' "$w/topics.error";then remedy=add-repository-subject-topic;fi;;
-       1)verdict=fail;remedy=repair-topic-vocabulary;;
+         case "$rule" in
+          repository-subject-topics) if [ "$(cat "$w/topics.out")" = 0 ];then remedy=add-repository-subject-topic;fi;;
+          github-topics) if grep -q 'warning: no subject topic' "$w/topics.error";then remedy=add-repository-subject-topic;fi;;
+         esac;;
+       1)
+         if [ "$rule" = repository-subject-topics ];then verdict=not-applicable;remedy=subject-topics-need-valid-vocabulary
+         else verdict=fail;remedy=repair-topic-vocabulary;fi;;
        *)remedy=topic-policy-helper-unavailable;;
       esac
      else remedy=malformed-topics-observation;fi

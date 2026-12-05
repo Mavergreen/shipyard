@@ -40,8 +40,8 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
    if($4!="github-required-checks" || $5!="ingredients-settled" || $6!="repository")fail("invalid settled status requirement")
    settled_subject=$3
   }
-  if($4=="github-topics" || $2~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption)$/) {
-   if($4!="github-topics" || $2!~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption)$/ || $5!="valid" || $6!="repository")fail("invalid topic requirement")
+  if($4=="github-topics" || $2~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption|repository-subject-topics)$/) {
+   if($4!="github-topics" || $2!~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption|repository-subject-topics)$/ || $5!="valid" || $6!="repository")fail("invalid topic requirement")
    if(topic_subject!="" && topic_subject!=$3)fail("inconsistent topic subject")
    topic_subject=$3;topic_rule[$2]=1
   }

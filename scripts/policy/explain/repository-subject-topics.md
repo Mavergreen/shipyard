@@ -1,6 +1,6 @@
 # repository-subject-topics
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented for observed repository topics. The shared policy counts topics beyond the family and kind, emits an advisory when none are present, and preserves valid counts within the GitHub limit. The maintainer supplies and reviews the meaning of subjects.
 
 Contract: Choose descriptive upstream/language/domain subjects rather than a line short name. Two to six is advisory. Preserve published helper semantics: zero subjects passes with warning; other valid counts pass within total20. Semantic selection remains recorded operator judgment, not inferred from topic spelling.
 

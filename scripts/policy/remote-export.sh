@@ -29,8 +29,10 @@ printf 'desired\trepo-public\t%s\tgithub-repository-visibility\tpublic\treposito
 printf 'desired\tgithub-required-checks\t%s\tgithub-required-checks\t%s\trepository\t%s\n' "$repo" "$checks" "$revision"
 printf 'desired\torg-secret-only\t%s\tgithub-organization-secret-shadowing\tMAVERICKS_VM_KEY,PINS_BOT_PRIVATE_KEY,SPARKLE_PRIVATE_KEY\trepository\t%s\n' "$repo" "$revision"
 printf 'desired\tgithub-actions-policy\t%s\tgithub-actions-policy\tread-no-approve\trepository\t%s\n' "$repo" "$revision"
-for rule in github-topics repository-family-topics repository-kind-topic repository-topic-validity repository-topics-exemption;do
+topic_rules=0
+for rule in github-topics repository-family-topics repository-kind-topic repository-topic-validity repository-topics-exemption repository-subject-topics;do
  printf 'desired\t%s\t%s\tgithub-topics\tvalid\trepository\t%s\n' "$rule" "$repo" "$revision"
+ topic_rules=$((topic_rules+1))
 done
 awk -F '\t' -v repo="$repo" -v revision="$revision" '$1=="requirement" {print "desired\t" $2 "\t" repo "\t" $2 "\t" $3 "\trepository\t" revision}' "$w/capabilities"
 settled=0
@@ -39,4 +41,4 @@ if grep -qx ingredients-settled "$w/checks";then
  settled=1
 fi
 extra=$(awk -F '\t' '$1=="requirement" {n++} END{print n+0}' "$w/capabilities")
-printf 'end\t%s\n' "$((15+extra+settled))"
+printf 'end\t%s\n' "$((10+topic_rules+extra+settled))"

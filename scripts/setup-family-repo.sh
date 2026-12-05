@@ -2,6 +2,7 @@
 # platform: host-agnostic
 #   usage: setup-family-repo.sh create NAME DESCRIPTION KIND SUBJECT...
 #          setup-family-repo.sh settle NAME [CHECK...]
+#          setup-family-repo.sh create-plan NAME DESCRIPTION KIND SUBJECT...
 #          create makes Mavergreen/NAME, empty and public, with the family topics, the kind topic KIND
 #          and each SUBJECT topic (repo-topics.sh check refuses them, and nothing is created, unless
 #          they meet the rule), then settles it. settle writes the family's
@@ -19,12 +20,16 @@ set -eu
 org=Mavergreen
 SELF="$(cd "$(dirname "$0")" && pwd)"
 die() { echo "setup-family-repo: $*" >&2; exit 1; }
-usage() { echo "usage: setup-family-repo.sh create NAME DESCRIPTION KIND SUBJECT... | settle NAME [CHECK...]" >&2; exit 2; }
-command -v gh >/dev/null 2>&1 || die "needs the gh CLI"
+usage() { echo "usage: setup-family-repo.sh create|create-plan NAME DESCRIPTION KIND SUBJECT... | settle NAME [CHECK...]" >&2; exit 2; }
 [ $# -ge 2 ] || usage
 cmd=$1; name=$2; shift 2
 case "$name" in ''|*/*|.*) die "'$name' is not a repo name" ;; esac
 repo="$org/$name"
+
+expected_topics=
+topics_json() {
+  LC_ALL=C awk 'BEGIN{printf "{\"names\":["} {if(NR>1)printf ",";printf "\"%s\"",$0} END{print "]}"}'
+}
 
 json_string() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
 
@@ -108,6 +113,10 @@ EOF
     .names | if type == "array" and all(.[]; type == "string" and length > 0 and (test("[\n\r]") | not))
     then .[] else error("invalid topic list") end
   ')" || die "could not read $repo's topics"
+  if [ -n "$expected_topics" ];then
+    observed_topics=$(printf '%s\n' "$topics" | LC_ALL=C sort) || die "could not compare $repo's topics"
+    [ "$observed_topics" = "$expected_topics" ] || die "$repo's topics differ from the approved create plan"
+  fi
   set --
   if [ -n "$topics" ]; then
     while IFS= read -r topic; do set -- "$@" "$topic"; done <<EOF
@@ -122,21 +131,26 @@ EOF
 }
 
 case "$cmd" in
-  create)
+  create|create-plan)
     [ $# -ge 3 ] && [ -n "$1" ] || usage
-    desc=$1; shift
-    family="$(sh "$SELF/repo-topics.sh" family)" || die "could not read the family topic vocabulary"
-    set -- $family "$@"
-    sh "$SELF/policy/remote.sh" topics-check "$name" "$@" || die "fix the topics; nothing was created"
+    desc=$1
+    planned=$(sh "$SELF/policy/rules/topics-create-plan.sh" "$name" "$@") || die "fix the topics and create intent; nothing was created"
+    topic_payload=$(printf '%s\n' "$planned" | topics_json) || die "could not encode $repo's topic plan"
+    if [ "$cmd" = create-plan ];then
+      printf '%s\n' "$topic_payload"
+      exit 0
+    fi
+    command -v gh >/dev/null 2>&1 || die "needs the gh CLI"
+    expected_topics=$(printf '%s\n' "$planned" | LC_ALL=C sort) || die "could not prepare $repo's topic readback"
     if gh repo view "$repo" --json name >/dev/null 2>&1; then die "$repo already exists; settle it instead"; fi
     gh repo create "$repo" --public --description "$desc" --disable-wiki >/dev/null || die "could not create $repo"
     echo "setup-family-repo: created $repo (empty)"
-    names="$(for t do json_string "$t"; echo; done | paste -sd, -)"
-    printf '{"names":[%s]}\n' "$names" | gh api -X PUT "repos/$repo/topics" --input - >/dev/null \
+    printf '%s\n' "$topic_payload" | gh api -X PUT "repos/$repo/topics" --input - >/dev/null \
       || die "could not write $repo's topics"
-    echo "setup-family-repo: $repo's topics: $*"
+    echo "setup-family-repo: $repo's topics: $(printf '%s\n' "$planned" | paste -sd' ' -)"
     settle ;;
   settle)
+    command -v gh >/dev/null 2>&1 || die "needs the gh CLI"
     settle "$@" ;;
   *) usage ;;
 esac
