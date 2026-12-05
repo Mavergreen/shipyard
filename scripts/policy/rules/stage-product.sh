@@ -36,6 +36,7 @@ umask 022
 SELF="$(CDPATH='' cd "$(dirname "$0")/../.." && pwd -P)"
 . "$SELF/registry-lookup.sh"
 . "$SELF/lib/vercmp.sh"
+. "$SELF/lib/kext-postinstall.sh"
 nl='
 '
 shq() { printf '%s' "$1" | sed "s/'/'\\\\''/g"; }
@@ -139,7 +140,6 @@ else
     fi
   done
 fi
-kvawk='f == 0 && (i = index($0, "<key>CFBundleVersion</key>")) { $0 = substr($0, i + 26); f = 1 } f && match($0, /<string>[^<]*<\/string>/) { print substr($0, RSTART + 8, RLENGTH - 17); exit }'
 if [ -n "$KX" ]; then
   STEVEDORE="${STEVEDORE:-$(sh "$SELF/fetch_stevedore.sh")}"; export STEVEDORE
   _kxs="$( cd "$ST" && find . -type d -name '*.kext' | sed 's|^\./||' )"
@@ -161,7 +161,7 @@ if [ -n "$KX" ]; then
     _kip="$ST/$_rel/Contents/Info.plist"
     head -c 5 "$_kip" | grep -q '^<?xml' \
       || { echo "stage_product: --boot-kext $k: $_rel/Contents/Info.plist is not an XML plist, so the postinstall cannot read its CFBundleVersion" >&2; exit 1; }
-    _kv="$(awk "$kvawk" "$_kip")"
+    _kv="$(awk "$shipyard_kext_version_awk" "$_kip")"
     [ -n "$_kv" ] && [ "$_kv" = "$("$STEVEDORE" plist get "$_kip" CFBundleVersion 2>/dev/null || :)" ] \
       || { echo "stage_product: --boot-kext $k: $_rel has no top-level CFBundleVersion the postinstall can read (read '${_kv:-none}')" >&2; exit 1; }
     _kxn="$_kxn$k $_rel$nl"
@@ -365,17 +365,7 @@ HELPERPICK
   printf '"$MG" --root "$ROOT/" link %s || exit 1\n' "$P"
   printf 'if [ -z "$ROOT" ]; then "$MG" slim apply %s || echo "%s: could not slim; the universal tree stays" >&2; fi\n' "$P" "$P"
   if [ -n "$KX" ]; then
-    printf '_kx="$ROOT/usr/local/mavergreen/%s/libexec/mavergreen/kext-sig-exception"\n' "$P"
-    printf '_kl="$ROOT/System/Library/Extensions/AppleKextExcludeList.kext/Contents/Info.plist"\n'
-    printf '_kx_added=0\n'
-    printf 'if [ -f "$_kl" ]; then\n'
-    printf '%s' "$_kxn" | while read -r k rel; do
-      printf "  _kv=\"\$(awk '%s' \"\$ROOT/%s/Contents/Info.plist\" 2>/dev/null || :)\"\n" "$kvawk" "$rel"
-      printf '  if [ -n "$_kv" ] && sh "$_kx" add "$_kl" %s "$_kv"; then _kx_added=1; else echo "%s: could not list %s in $_kl; 10.9 loads it only with kext-dev-mode=1" >&2; fi\n' "$k" "$P" "$k"
-    done
-    printf 'fi\n'
-    printf 'if [ "$_kx_added" = 1 ] && [ -z "$ROOT" ]; then /bin/launchctl stop com.apple.kextd 2>/dev/null || echo "%s: could not restart kextd; its kexts load from the next boot" >&2; fi\n' "$P"
-    printf 'unset _kx _kl _kv _kx_added\n'
+    printf '%s' "$_kxn" | shipyard_kext_postinstall "$P"
   fi
   if [ -n "$snippet" ]; then cat "$snippet"; printf '\n'; fi
   if [ -n "$POSTH" ]; then

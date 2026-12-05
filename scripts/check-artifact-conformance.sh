@@ -38,6 +38,7 @@
 #            appcast-notes <appcast-file> [<sha256>]               digest of the appcast's <description> CDATA
 #            kext          <file> <path> <id> boot|library        one per kext a "/" payload carries (%20-encoded)
 #            kext-exception <file> <id>                           one per id stage_product.sh --boot-kext lists
+#            kext-script <file> <script>                          a package pre/postinstall checked for hand-written kext edits
 #            excludelist-script <file> <script>                   a pre/postinstall touching AppleKextExcludeList itself
 #            deviation     <check> <reason...>                    a declared, reasoned departure
 #            versioning    <short|*> <scheme>                     one per INGREDIENTS.md ## Versioning entry (versioning.sh)
@@ -1178,6 +1179,7 @@ done < "$tmp/kext-exceptions"
 while read -r kind file script; do
   [ "$kind" = excludelist-script ] || continue
   echo "conformance: kext-exclude-list: $file's $script edits AppleKextExcludeList other than through stage_product.sh --boot-kext -- every other key of Apple's file is left alone, so declare the kext's id with --boot-kext and drop the hand-written edit" >&2
+  identity_finding kext-no-bespoke-edit fail
   status=1
 done < "$facts"
 
@@ -1197,6 +1199,7 @@ if [ -n "$identity_output" ];then
       }
       if($1=="installs") count["install-path"]++
       if($1=="go-trimpath") count["go-trimpath"]++
+      if($1=="kext-script") count["kext-no-bespoke-edit"]++
       if($1=="deviation" && $2~/^(sdk-pin|cxxabi)(:|$)/) count["compat-exception-scoped"]++
       if($1=="macho" && $4=="x86_64" && $5~/^(EXECUTE|DYLIB|BUNDLE)$/ && $6~/^10[.]9([.]0)*$/)
         mavericks[$2 SUBSEP $3]=1

@@ -1,8 +1,14 @@
 # kext-no-bespoke-edit
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented artifact conformance check.
 
-Existing or intended home: `scripts/kext_sig_exception.sh`. Tier: runtime.
+The gate reads each packaged preinstall and postinstall. The permitted postinstall
+block must match the staging renderer byte for byte, refer to the actual packaged
+kexts, and ship the shared exception helper. A reference to either Apple list name
+elsewhere in an installer script, an incomplete block, or a modified helper fails
+conformance. The artifact report records a verdict when it reads installer scripts.
+
+Home: `scripts/kext-facts.sh` and `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
 ## Source context
 
