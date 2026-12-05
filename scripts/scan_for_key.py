@@ -67,9 +67,12 @@ def patterns(secret):
 
 def files_under(paths):
     """Each named file, and every file beneath each named directory, in a stable order."""
+    def cannot_walk(error):
+        raise error
+
     for path in paths:
         if os.path.isdir(path):
-            for root, dirs, names in os.walk(path):
+            for root, dirs, names in os.walk(path, onerror=cannot_walk):
                 dirs.sort()
                 for name in sorted(names):
                     yield os.path.join(root, name)
@@ -83,8 +86,16 @@ def main(argv):
               "(with no key there is nothing to look for, which is not a pass)", file=sys.stderr)
         return 2
     pats = patterns(secret_bytes(os.environ["SPARKLE_PRIVATE_KEY"]))
+    if not pats:
+        print("scan_for_key: key is too short to measure any secret window", file=sys.stderr)
+        return 2
+    try:
+        files = list(files_under(argv[1:]))
+    except OSError as e:
+        print("scan_for_key: cannot enumerate %s: %s" % (e.filename, e.strerror), file=sys.stderr)
+        return 2
     found = False
-    for path in files_under(argv[1:]):
+    for path in files:
         try:
             with open(path, "rb") as f:
                 data = f.read()
