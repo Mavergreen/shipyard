@@ -35,7 +35,10 @@ jobs:
         env:
           ICON_OUT_DIR: ${{ runner.temp }}/preset-icon
           PRESET_ICON_CONF: ${{ inputs.conf }}
-        run: sh .shipyard/scripts/check-preset-icons.sh --require-sources "$PRESET_ICON_CONF"
+        run: |
+          set -eu
+          sh .shipyard/scripts/check-preset-icon-source.sh . "$PRESET_ICON_CONF"
+          sh .shipyard/scripts/check-preset-icons.sh --require-sources "$PRESET_ICON_CONF"
 
       # spec: scripts/check-preset-icons.sh -- the icon this run fetched, kept beside its warnings
       - uses: actions/upload-artifact@v7

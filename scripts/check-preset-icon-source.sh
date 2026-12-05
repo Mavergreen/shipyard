@@ -1,0 +1,50 @@
+#!/bin/sh
+# platform: host-agnostic
+#   usage: check-preset-icon-source.sh CALLER_CHECKOUT PRESET_CONF
+# spec: tests/policy-preset-icon-source-test.sh -- inspect the checked-out preset and its immutable native workflow source.
+set -eu
+[ "$#" -eq 2 ] || exit 2
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+. "$SELF/lib/standalone-tree.sh"
+root=$(sh "$SELF/policy/repository-root.sh" "$1") || exit 2
+conf=$2
+case "$conf" in ''|*[!A-Za-z0-9._/-]*)exit 2;;esac
+shipyard_standalone_relative_path "$conf" || exit 2
+GIT_NO_REPLACE_OBJECTS=1;export GIT_NO_REPLACE_OBJECTS
+git_read() { sh "$SELF/policy/git-read.sh" "$root" "$@"; }
+head=$(git_read rev-parse --verify 'HEAD^{commit}') || exit 2
+w=$(mktemp -d "${TMPDIR:-/tmp}/preset-icon-source.XXXXXX")
+trap 'rm -rf "$w"' EXIT
+refuse() { printf 'check-preset-icon-source: %s\n' "$1" >&2;exit "$2"; }
+git_read ls-tree "$head" -- "$conf" > "$w/conf-tree" || exit 2
+LC_ALL=C awk -F '\t' -v path="$conf" '
+  NF==2 && $2==path && $1~/^100(644|755) blob / {found++}
+  END{exit !(NR==1 && found==1)}
+' "$w/conf-tree" || refuse "$conf must name a committed preset config" 2
+git_read show "$head:$conf" > "$w/config" || exit 2
+[ -f "$root/$conf" ] && [ ! -L "$root/$conf" ] && cmp -s "$w/config" "$root/$conf" ||
+  refuse "$conf differs from the selected commit" 2
+git_read ls-tree -r "$head" -- .github/workflows > "$w/tree" || exit 2
+LC_ALL=C awk -F '\t' '
+  NF==2 && $1~/^100(644|755) blob / && $2~/^[.]github\/workflows\/[A-Za-z0-9_.-]+[.]ya?ml$/ {print $2}
+' "$w/tree" > "$w/workflows"
+printf '%s\n' "$conf" > "$w/paths"
+shared=Mavergreen/shipyard/.github/workflows/preset-icons.yml@v1
+while IFS= read -r workflow;do
+  git_read show "$head:$workflow" > "$w/workflow" || exit 2
+  grep -qF 'Mavergreen/shipyard/.github/workflows/preset-icons.yml@' "$w/workflow" || continue
+  rm -f "$w/model"
+  sh "$SELF/policy/workflow/model.sh" read "$w/workflow" --out "$w/model" ||
+    refuse "cannot model the selected preset caller $workflow" 2
+  status=0
+  LC_ALL=C awk -v conf="$conf" -v shared="$shared" -f "$SELF/policy/workflow/preset-icon-source.awk" "$w/model" || status=$?
+  case "$status" in 0);;3)continue;;*)refuse "cannot classify the selected preset caller $workflow" 2;;esac
+  sh "$SELF/policy/workflow/model.sh" applicable --model "$w/model" --event push --ref refs/heads/main \
+    --default-ref refs/heads/main --paths "$w/paths" > "$w/push" || refuse "cannot measure push triggers for $workflow" 2
+  awk -F '\t' '$1=="applicable" && $2=="yes" {valid++} END{exit valid!=1}' "$w/push" || continue
+  [ "$(git_read rev-parse --verify 'HEAD^{commit}')" = "$head" ] && cmp -s "$w/config" "$root/$conf" ||
+    refuse 'the selected source changed during workflow validation' 2
+  printf 'check-preset-icon-source: %s calls the shared icon workflow for %s on push and at least weekly\n' "$workflow" "$conf"
+  exit 0
+done < "$w/workflows"
+refuse "$conf has no committed $shared caller covering a config push and at least a weekly schedule" 1
