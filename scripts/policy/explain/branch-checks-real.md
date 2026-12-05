@@ -1,6 +1,16 @@
 # branch-checks-real
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for a supplied Fleet preflight report with matching
+abbreviated classic protection and a corroborated PR job.
+
+Pass the JSON from Fleet `preflight --require-configured-check` to
+`sh scripts/policy/remote.sh pull-check-report --repo OWNER/NAME --pull-request N --expected-head SHA --expected-base SHA --check-context NAME`.
+The report binds the supplied bytes, expected open PR revisions, exact
+context and provider App, Actions job, and observed conclusion.
+A failed job stays a failure in the receipt. A skipped or unknown
+outcome leaves this scoped check blocked. Full classic update policy,
+effective administrator enforcement, and settings changes require
+separate provider evidence and authority.
 
 Existing or intended home: `fleet:configure`. Tier: remote.
 
