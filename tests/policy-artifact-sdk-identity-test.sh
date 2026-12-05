@@ -30,7 +30,7 @@ measure() {
   { cat "$w/build";exit 1; }
  sh "$scripts/set_install_floor.sh" --identifier "$id" --title SDK --base-version 4.12.3 --component "$w/$short.pkg" \
   --out "$w/dist-$short/$short-$version.pkg" >> "$w/build" 2>&1 || { cat "$w/build";exit 1; }
- sh "$scripts/artifact-facts.sh" "$w/dist-$short" "$version" "$w" > "$w/$short.facts"
+ GITHUB_REPOSITORY=Mavergreen/longboat sh "$scripts/artifact-facts.sh" "$w/dist-$short" "$version" "$w" > "$w/$short.facts"
  rc=0; sh "$scripts/check-artifact-conformance.sh" --identity-observations "$w/$short.report" \
   < "$w/$short.facts" > "$w/out" 2> "$w/err" || rc=$?
  expected=0; [ "$verdict" != fail ] || expected=1

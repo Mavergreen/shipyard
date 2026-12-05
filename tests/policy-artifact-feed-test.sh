@@ -78,6 +78,7 @@ cat > "$updater_app/Contents/Info.plist" <<PLIST
 <?xml version="1.0"?>
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>$bundle</string>
+<key>CFBundleExecutable</key><string>sdl3-updater</string>
 <key>SUFeedURL</key><string>$feed</string>
 </dict></plist>
 PLIST
