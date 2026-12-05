@@ -19,12 +19,19 @@ cat > "$w/tests/maintainer-tests" <<'L'
 golden-gate tests/other-test.sh
 L
 bad=0
+selected="$(sh "$w/scripts/maintainer-tests.sh" --list 10.9)"
+[ "$selected" = "$(printf 'tests/ok-test.sh\ntests/skip-test.sh\n')" ] ||
+ { echo 'FAIL: --list did not select the same box tests';exit 1; }
+[ ! -e "$w/ran.ok" ] && [ ! -e "$w/ran.other" ] || { echo 'FAIL: --list executed a test';exit 1; }
 rc=0; out="$(sh "$w/scripts/maintainer-tests.sh" 10.9 2>&1)" || rc=$?
 [ "$rc" -eq 0 ] || { echo "FAIL: a box whose tests pass or skip must exit 0, got $rc:"; printf '%s\n' "$out" | sed 's/^/    | /'; bad=1; }
 printf '%s\n' "$out" | grep -qx 'PASS tests/ok-test.sh' || { echo "FAIL: no PASS line for ok-test.sh"; bad=1; }
 printf '%s\n' "$out" | grep -q '^SKIP tests/skip-test.sh' || { echo "FAIL: no SKIP line for skip-test.sh"; bad=1; }
 [ -f "$w/ran.ok" ] || { echo "FAIL: ok-test.sh did not run with SHIPYARD_ON_TARGET=1"; bad=1; }
 [ ! -f "$w/ran.other" ] || { echo "FAIL: golden-gate's test ran for box 10.9"; bad=1; }
+rc=0; out="$(sh "$w/scripts/maintainer-tests.sh" --require-passed 10.9 2>&1)" || rc=$?
+[ "$rc" -eq 1 ] || { echo "FAIL: require-passed accepted a skipped test ($rc): $out"; bad=1; }
+printf '%s\n' "$out" | grep -q '^SKIP tests/skip-test.sh' || { echo 'FAIL: strict output hid the skipped test';bad=1; }
 echo "golden-gate tests/bad-test.sh" >> "$w/tests/maintainer-tests"
 rc=0; out="$(sh "$w/scripts/maintainer-tests.sh" golden-gate 2>&1)" || rc=$?
 [ "$rc" -eq 1 ] || { echo "FAIL: a failing test must exit 1, got $rc"; bad=1; }
@@ -34,5 +41,9 @@ rc=0; sh "$w/scripts/maintainer-tests.sh" no-such-box > /dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL: a box with no lines must be a usage error (2), got $rc"; bad=1; }
 rc=0; sh "$w/scripts/maintainer-tests.sh" > /dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL: no box must be a usage error (2), got $rc"; bad=1; }
+rm -f "$w/ran.ok"
+printf '10.9 tests/ok-test.sh\n' >> "$w/tests/maintainer-tests"
+rc=0; sh "$w/scripts/maintainer-tests.sh" 10.9 > /dev/null 2>&1 || rc=$?
+[ "$rc" -eq 2 ] && [ ! -e "$w/ran.ok" ] || { echo 'FAIL: duplicate list entry reached test execution';bad=1; }
 [ "$bad" -eq 0 ] || exit 1
 echo "PASS: maintainer-tests-runner"
