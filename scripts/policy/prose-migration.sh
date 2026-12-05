@@ -114,7 +114,7 @@ awk -F '\t' '
    if(FNR==through[FNR] && match($0,/^\| [*][*][0-9]+[a-z]?(, [0-9]+[a-z]?)*[.][*][*] /)) {
     label=substr($0,1,RLENGTH)
    } else if(FNR==through[FNR] && $0!~/\\\|/ &&
-             match($0,/^\| ([A-Za-z_][A-Za-z0-9_-]*|`[A-Za-z_][A-Za-z0-9_.-]*`) \|/)) {
+             match($0,/^\| ([A-Za-z_][A-Za-z0-9_-]*|`[A-Za-z_][^|`[:cntrl:]]*`) \|/)) {
     columns=split($0,cells,/\|/) - 2
     if(columns<2 || columns>4 || cells[columns+2]!="") {
      print "prose-migration: unsupported table columns for " unit[FNR] > "/dev/stderr"
