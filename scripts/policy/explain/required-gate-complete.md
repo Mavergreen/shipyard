@@ -1,8 +1,11 @@
 # required-gate-complete
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/required-gate.sh`. Tier: workflow.
+State: implemented at the required-check discovery entry point. A tracked
+pull-request aggregate must name every other job exactly once, run through
+failed dependencies, and pass the current `toJSON(needs)` to the registered
+shared gate in a step that can fail the job. Same-tree local gate use binds
+the registered producer bytes. Workflows consisting only of the existing
+conventions or ingredients-settled calls retain their own check contexts.
 
 ## Source context
 

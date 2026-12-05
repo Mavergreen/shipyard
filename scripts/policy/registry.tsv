@@ -270,7 +270,7 @@ repository-topics-audit	remote	selected-repository-enumeration	remote.sh	typed	n
 repository-topics-create	operation	explicit-family-repository-create-topic-arguments	rules/topics-create-plan.sh	typed	none	repository-topics-create.md	implemented	prepare-create-topics	setup-family-repo	literal-kind-subject-role-and-exact-topic-readback	tests/repo-topics-test.sh
 repository-topics-exemption	remote	source-declared-repository	remote.sh	typed	none	repository-topics-exemption.md	implemented	check	remote	complete-source-and-fresh-Fleet-topics	tests/policy-remote-contract-test.sh
 repository-topics-settle	remote	settled-repository	remote.sh	typed	none	repository-topics-settle.md	implemented	check	setup-family-repo	fresh-exact-topic-readback	tests/repo-topics-test.sh
-required-gate-complete	workflow	declared	-	typed	scoped	required-gate-complete.md	planned	check	workflow	legacy-home=scripts/required-gate.sh	pending
+required-gate-complete	workflow	native-pull-request-context-discovery	workflow/required-gate-check.sh	workflow	none	required-gate-complete.md	implemented	check	workflow	complete-typed-workflow-and-registered-required-action	tests/required-checks.bats
 required-skip-policy	workflow	declared	-	typed	scoped	required-skip-policy.md	planned	check	workflow	legacy-home=scripts/same-tree-green.sh	pending
 required-symbol-purpose	artifact	declared	-	typed	scoped	required-symbol-purpose.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
 requires-on-host	artifact	declared	-	typed	scoped	requires-on-host.md	planned	check	artifact	legacy-home=scripts/stage_product.sh	pending
