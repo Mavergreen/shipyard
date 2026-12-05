@@ -4,7 +4,8 @@ State: implemented for tracked checkout entrypoints and authored CMake source.
 
 The checkout check verifies that a tracked root `build/version.sh` binds its own
 checkout, loads the shared locator, and delegates with the caller's complete
-argument list. It inspects CMake consumers for calls to the shared resolver and
+argument list. It verifies a tracked root-pin hook before accepting the wrapper's
+required derivation prelude. It inspects CMake consumers for calls to the shared resolver and
 direct reads of the generated version file, including literal path aliases.
 Unsupported source before a delegation or an unresolved VERSION path blocks.
 

@@ -58,7 +58,8 @@ function version_dispatch(text, root_name) {
   row("fail","the version wrapper must forward all caller arguments with quoted \"$@\"")
   return 1
  }
- if(opaque)row("blocked","unresolved wrapper commands can change the shared version handoff")
+ if(hook_unbound)row("blocked","the root pin derivation cannot be bound to a required tracked writer")
+ else if(opaque)row("blocked","unresolved wrapper commands can change the shared version handoff")
  else if(bound[root_name]!="checkout" || (text!~/ --root / && !exported[root_name]))
   row("fail","the shared version wrapper does not bind its script-relative checkout")
  else if(!locator || !canonical)
@@ -67,6 +68,14 @@ function version_dispatch(text, root_name) {
  return 1
 }
 function inspect(text, suffix,name,set_value,path) {
+ if(version_wrapper && text~/^set -e(u)?$/)errexit=1
+ if(version_wrapper && (text=="sh \"$SELF/derive-upstream-version.sh\"" ||
+    text=="sh \"$SELF/derive-upstream-version.sh\" > /dev/null" ||
+    text=="[ -f \"$MAVERICKS_ROOT/UPSTREAM_VERSION\" ] || sh \"$SELF/derive-upstream-version.sh\"")) {
+  if(!hook_bound || !errexit || bound["SELF"]!="script-directory" || bound["MAVERICKS_ROOT"]!="checkout")
+   hook_unbound=1
+  return
+ }
  if(text=="" || text~/^#/ || text~/^set -e(u)?$/ || text=="umask 022")return
  if(version_wrapper && version_dispatch(text))return
  if(kind=="version" && text~/^exec sh "[$](SHIPYARD|SHIPYARD_SCRIPTS)\/version[.]sh" "[$]@"$/) {

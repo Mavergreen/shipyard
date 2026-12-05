@@ -21,15 +21,21 @@ function derive_program(frame, command,base,first,i,arg) {
   }
  }
  if(mode=="hook") {
-  if(base~/^(printf|echo)$/ && roots[frame]!="")
-   print "writer\t" lines[frame] "\t" roots[frame]
+  if(roots[frame]!="") {
+   if(base~/^(printf|echo)$/)print "writer\t" lines[frame] "\t" roots[frame]
+   else if(command~/^[A-Za-z_][A-Za-z0-9_]*$/ && sizes[frame]==1 && args[frame,1]~/^[$][A-Za-z_][A-Za-z0-9_]*$/)
+    print "writer\t" lines[frame] "\t" roots[frame] "\t" command
+   else print "unresolved\t" lines[frame]
+  }
   if(base=="eval")print "unresolved\t" lines[frame]
   return
  }
  sub(/^[.]\//,"",command)
  sub(/^[$](GITHUB_WORKSPACE|[{]GITHUB_WORKSPACE[}])\//,"",command)
- if(command==hook)print "derive\t" lines[frame]
- else if(command~/^([A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+[.]sh$/ &&
+ if(command==hook) {
+  if(first>sizes[frame])print "derive\t" lines[frame]
+  return
+ } else if(command~/^([A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+[.]sh$/ &&
          command!~/(^|\/)\.\.?\// && command!~/^[.]shipyard\//)
   print "wrapper\t" lines[frame] "\t" command
  if(base~/^(cd|pushd|popd)$/)print "move\t" lines[frame]

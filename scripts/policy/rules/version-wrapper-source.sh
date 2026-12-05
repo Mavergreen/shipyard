@@ -18,6 +18,7 @@ sh "$SELF/format.sh" validate "$snapshot" || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-version-wrapper.XXXXXX");trap 'rm -rf "$w"' EXIT
 . "$SELF/freeze-source-set.sh"
 . "$SELF/root-preserving-locator.sh"
+. "$SELF/derived-writer-proof.sh"
 tab=$(printf '\t')
 : > "$w/results"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
@@ -31,7 +32,12 @@ wrapper() {
  if [ -f "$w/staged/build/msc.sh" ];then
   if shipyard_root_preserving_locator "$w/staged/build/msc.sh";then canonical=1;fi
  fi
- awk -v kind=version -v version_wrapper=1 -v canonical="$canonical" \
+ hook_bound=0
+ if [ -f "$w/staged/build/derive-upstream-version.sh" ] &&
+    shipyard_derived_writer_proof "$w/staged/build/derive-upstream-version.sh" "$w/staged/build/msc.sh" "$w/writer" > "$w/hook-state";then
+  hook_bound=1
+ fi
+ awk -v kind=version -v version_wrapper=1 -v canonical="$canonical" -v hook_bound="$hook_bound" \
   -f "$SELF/build-root-source.awk" "$w/staged/build/version.sh" > "$w/wrapper" || return 2
  IFS="$tab" read -r verdict reason < "$w/wrapper" || return 2
  case "$verdict" in pass)remedy=-;;fail|blocked)remedy='restore the rooted shared version wrapper and tracked locator';;*)return 2;;esac
@@ -41,7 +47,7 @@ inspect() {
  sh "$SELF/source-scope.sh" "$root" "$snapshot" --out "$w/authored" || return 2
  awk -F '\t' '
   $1=="subject" && $7=="tracked" && $2!~/(^|\/)tests?\// {
-   if($2=="build/version.sh" || $2=="build/msc.sh")kind="wrapper"
+   if($2=="build/version.sh" || $2=="build/msc.sh" || $2=="build/derive-upstream-version.sh")kind="wrapper"
    else if($2~/[.]cmake$/ || $2~/(^|\/)CMakeLists[.]txt$/)kind="cmake"
    else next
    print kind "\t" $2 "\t" $5

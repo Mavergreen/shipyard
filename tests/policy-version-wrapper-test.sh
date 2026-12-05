@@ -72,6 +72,26 @@ exit 0
 run blocked build/version.sh unreachable-handoff
 sed 's@MAVERICKS_ROOT/UPSTREAM_VERSION@MAVERICKS_ROOT/other/UPSTREAM_VERSION@' "$w/wrapper" > "$r/build/version.sh"
 run blocked build/version.sh redirected-root-pin
+awk '/^MAVERICKS_UPSTREAM_FILE=/ {print "sh \"$SELF/derive-upstream-version.sh\" > /dev/null"} {print}' \
+ "$w/wrapper" > "$r/build/version.sh"
+cat > "$r/build/derive-upstream-version.sh" <<'SH'
+#!/bin/sh
+# platform: host-agnostic
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+value=$(cat "$ROOT/build/pin")
+[ -n "$value" ] || {
+  printf 'no upstream pin\n' >&2
+  exit 1; }
+printf '%s\n' "$value" > "$ROOT/UPSTREAM_VERSION"
+SH
+printf '9.8.7\n' > "$r/build/pin"
+run pass build/version.sh tracked-root-pin-hook
+[ "$(cat "$r/UPSTREAM_VERSION")" = 3.1.0 ]
+sed 's@ROOT/UPSTREAM_VERSION@ROOT/elsewhere@' "$r/build/derive-upstream-version.sh" > "$w/wrong-writer"
+cp "$w/wrong-writer" "$r/build/derive-upstream-version.sh"
+run blocked build/version.sh unverified-root-pin-hook
+rm "$r/build/derive-upstream-version.sh"
 cp "$w/wrapper" "$r/build/version.sh"
 git -C "$r" add -A
 status=0
