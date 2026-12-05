@@ -16,6 +16,11 @@ locally observed predecessor. Its guarded Git comparison distinguishes shipping 
 from documentation-only updates. The result covers the direct route and
 the observed local tags.
 
+For a verified direct port recipe, the same preflight compares the
+prepared automatic version decision to the exact checked local tag.
+The planner distinguishes an existing tag from an unminted upstream
+without requiring a declared-state manifest for this observation.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
