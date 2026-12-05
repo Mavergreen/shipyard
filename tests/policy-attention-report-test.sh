@@ -1,0 +1,55 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/policy/explain/reply-suggested-only.md -- imported attention output carries draft text and no posting authority.
+set -eu
+here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+policy=$here/scripts/policy
+w=$(mktemp -d "${TMPDIR:-/tmp}/policy-attention.XXXXXX");trap 'rm -rf "$w"' EXIT
+cat > "$w/fleet.json" <<'JSON'
+{
+ "schema":"fleet/v1","command":"attention","generated":"2026-12-05T09:00:00Z",
+ "checked":{"repos":2,"prs":1,"issues":2,"runs":1},
+ "findings":[
+  {"repo":"widget","item":"widget#8","url":"https://github.com/Mavergreen/widget/pull/8",
+   "kind":"stuck-pr","since":"2026-12-03T00:00:00Z","why":"red","fix":"Review the failing check"},
+  {"repo":"other","item":"other#9","url":"https://github.com/Mavergreen/other/issues/9",
+   "kind":"needs-reply","since":"2026-12-03T00:00:00Z","why":"contributor spoke last","fix":"Suggested reply: other repository"},
+  {"repo":"widget","item":"widget#2","url":"https://github.com/Mavergreen/widget/issues/2",
+   "kind":"needs-reply","since":"2026-12-04T00:00:00Z","why":"contributor spoke last",
+   "fix":"Suggested reply: “Thanks for following up on the 100% reproducible issue.”"}
+ ]
+}
+JSON
+run() { sh "$policy/remote.sh" attention-report --repo Mavergreen/widget; }
+run < "$w/fleet.json" > "$w/report"
+sh "$policy/format.sh" validate "$w/report"
+shasum -a 256 < "$w/fleet.json" > "$w/hash"
+read -r digest rest < "$w/hash"
+awk -F '\t' -v input="$digest" '
+ $1=="identity" && $2=="execution-authority" && $3=="none" {authority++}
+ $1=="identity" && $2=="input-sha256" && $3==input {hash++}
+ $1=="result" {results++}
+ $1=="result" && $2=="reply-suggested-only" && $3=="pass" &&
+ $4=="https://github.com/Mavergreen/widget/issues/2" && $5=="contributor spoke last" &&
+ $6~/^Suggested reply: .*100%25 reproducible issue/ {draft++}
+ END{exit !(authority==1 && hash==1 && results==1 && draft==1)}
+' "$w/report" || { cat "$w/report";exit 1; }
+# spec: scripts/policy/explain/reply-suggested-only.md -- missing or denied evidence cannot prove that nobody is waiting.
+for change in wrong-repo operation-payload duplicate-field no-draft unread;do
+ case "$change" in
+  wrong-repo) sed 's@Mavergreen/widget/issues/2@another/widget/issues/2@' "$w/fleet.json" > "$w/change";;
+  operation-payload) sed 's/"kind":"needs-reply"/"operation":"post-comment","kind":"needs-reply"/' "$w/fleet.json" > "$w/change";;
+  duplicate-field) sed 's/"schema":"fleet\/v1"/"schema":"fleet\/v1","schema":"fleet\/v1"/' "$w/fleet.json" > "$w/change";;
+  no-draft) sed 's/"kind":"needs-reply"/"kind":"red-workflow"/g' "$w/fleet.json" > "$w/change";;
+  unread) sed 's/"kind":"stuck-pr"/"kind":"cannot-read"/' "$w/fleet.json" > "$w/change";;
+ esac
+ status=0;run < "$w/change" > "$w/rejected" 2> "$w/error" || status=$?
+ [ "$status" = 2 ] || { echo "FAIL: expected blocked or invalid $change";cat "$w/rejected";exit 1; }
+ case "$change" in
+  no-draft|unread)
+   sh "$policy/format.sh" validate "$w/rejected"
+   awk -F '\t' '$1=="result" && $2=="reply-suggested-only" && $3=="blocked" {found=1} END{exit !found}' "$w/rejected";;
+  *)[ ! -s "$w/rejected" ];;
+ esac
+done
+printf '%s\n' 'ok - Fleet attention drafts remain scoped report evidence'
