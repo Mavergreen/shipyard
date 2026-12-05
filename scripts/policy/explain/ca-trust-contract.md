@@ -2,6 +2,11 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
+Use `sh scripts/policy/ca-bundle-package.sh PACKAGE` to check the packaged
+path and ownership from the actual component metadata and validated payload.
+The report binds the package and bundle digests. Installed TLS-deny behavior
+and consumer trust-union paths still need separate evidence.
+
 Existing or intended home: `scripts/product-name.sh`. Tier: checkout.
 
 ## Source context
