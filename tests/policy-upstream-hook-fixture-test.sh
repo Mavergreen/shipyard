@@ -39,4 +39,6 @@ cp "$fixture/hook.source" "$repo/build/upstream-release-notes-url.sh"
 git -C "$repo" rm -q --cached -f tests/fixtures/changelog.html
 rm "$repo/tests/fixtures/changelog.html"
 run missing-fixture 2
+sh "$scripts/policy-check.sh" --list > "$w/registry"
+awk -F '\t' '$1=="hook-fixture-tested" && $2=="implemented" {n++} END{exit n!=1}' "$w/registry"
 printf 'PASS: policy-upstream-hook-fixture\n'
