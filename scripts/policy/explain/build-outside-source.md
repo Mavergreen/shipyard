@@ -1,8 +1,17 @@
 # build-outside-source
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented as a checkout check in `scripts/policy/rules/build-outputs.sh`
+and as a configure-time guard in the installed `MavericksToolchain.cmake`.
 
-Existing or intended home: `scripts/assert-tree-clean.sh`. Tier: checkout.
+The checkout check rejects literal source-local CMake destinations in authored
+presets, shell commands, and workflows, and the known `build-x86_64` and
+`build-arm64` symlink names. The toolchain checks actual configure paths before
+SDK setup, including a caller-provided build root or explicit `-B`. It checks
+both the original path and its physical directory, so a symlink in either
+direction cannot put the build inside the source checkout. A separate sibling
+directory works normally. The typed checkout result is limited to destinations
+the source reader can resolve. The configure guard covers actual CMake
+destinations that reached the shared toolchain.
 
 ## Source context
 

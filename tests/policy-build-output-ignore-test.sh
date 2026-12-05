@@ -34,14 +34,15 @@ run() {
  want=$1;name=$2;subject=$3
  git -C "$r" add -A
  rc=0;sh "$here/scripts/policy-check.sh" --root "$r" --kind product --format records > "$w/report" 2> "$w/err" || rc=$?
- if [ "$rc" != "$want" ];then
+ if [ "$rc" != 1 ];then
   awk -F '\t' '$1=="result" && ($2=="build-output-ignored" || $3~/^(fail|blocked)$/)' "$w/report"
-  cat "$w/err";echo "FAIL: $name returned $rc expected $want";exit 1
+  cat "$w/err";echo "FAIL: $name must reject the in-tree builds, exit was $rc";exit 1
  fi
  awk -F '\t' -v subject="$subject" -v want="$want" '
   $1=="result" && $2=="build-output-ignored" {results++}
   $1=="result" && $2=="build-output-ignored" && $4==subject && $3==(want?"fail":"pass") {n++}
-  END{exit n!=1 || results!=3}
+  $1=="result" && $2=="build-outside-source" && $3=="fail" {outside++}
+  END{exit n!=1 || results!=3 || outside!=3}
  ' "$w/report"
 }
 run 1 omitted-preset-directory preset-build
@@ -49,4 +50,20 @@ printf '/preset-build/\n' >> "$r/.gitignore"
 run 0 tracked-ignore-rules 'build/folder with spaces'
 printf '!staged/\n' >> "$r/build/.gitignore"
 run 1 negated-build-directory build/staged
+git -C "$r" rm -qf .github/workflows/ci.yml scripts/stage.sh CMakePresets.json
+ln -s "$w/elsewhere" "$r/build-x86_64"
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/link-snapshot"
+sh "$here/scripts/policy/rules/build-outputs.sh" build-outside-source --root "$r" --snapshot "$w/link-snapshot" > "$w/link-report"
+awk -F '\t' '$1=="result" && $2=="build-outside-source" && $3=="fail" && $4=="build-x86_64" {found=1} END{exit !found}' "$w/link-report"
+rm "$r/build-x86_64"
+mkdir -p "$r/scripts"
+cat > "$r/scripts/stage.sh" <<'SCRIPT'
+#!/bin/sh
+# platform: host-agnostic
+cd "$RUNNER_TEMP" && shipyard-cmake -S "$GITHUB_WORKSPACE" -B independent
+SCRIPT
+git -C "$r" add scripts/stage.sh
+sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/cwd-snapshot"
+sh "$here/scripts/policy/rules/build-outputs.sh" build-outside-source --root "$r" --snapshot "$w/cwd-snapshot" > "$w/cwd-report"
+awk -F '\t' '$1=="result" && $2=="build-outside-source" && $3=="not-applicable" {found=1} END{exit !found}' "$w/cwd-report"
 printf 'PASS: policy-build-output-ignore\n'

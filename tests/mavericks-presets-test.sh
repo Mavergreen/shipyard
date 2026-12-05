@@ -142,6 +142,29 @@ esac
 outb="$(cmake -S "$work4/emptyroot" -B "$work4/plain-build" -DCMAKE_TOOLCHAIN_FILE="$installed/MavericksToolchain.cmake" 2>&1)" \
   || say "a configure with -B and the toolchain file, and no preset, does not configure: $outb"
 
+# spec: scripts/policy/explain/build-outside-source.md -- the installed toolchain refuses source-local
+#       preset output, explicit binary paths, and aliases that cross the source boundary.
+boundary_source="$work4/boundary-source"
+boundary_peer="$work4/boundary-source-peer"
+fixture "$boundary_source" "$consumer"
+mkdir -p "$boundary_source/actual" "$boundary_peer"
+ln -s "$boundary_source/actual" "$work4/alias-in"
+ln -s "$boundary_peer" "$boundary_source/alias-out"
+refuse_source_build() {
+  label=$1; shift
+  if boundary_log=$("$@" 2>&1);then
+    say "$label configured inside the source boundary"
+  elif ! printf '%s\n' "$boundary_log" | tr '\n' ' ' | tr -s ' ' | grep -q 'build directory must be outside the source checkout';then
+    say "$label did not report the source boundary: $boundary_log"
+  fi
+}
+refuse_source_build explicit-in-source cmake -S "$boundary_source" -B "$boundary_source/build" -DCMAKE_TOOLCHAIN_FILE="$installed/MavericksToolchain.cmake"
+refuse_source_build aliased-in-source cmake -S "$boundary_source" -B "$work4/alias-in/build" -DCMAKE_TOOLCHAIN_FILE="$installed/MavericksToolchain.cmake"
+refuse_source_build aliased-out-of-source cmake -S "$boundary_source" -B "$boundary_source/alias-out/build" -DCMAKE_TOOLCHAIN_FILE="$installed/MavericksToolchain.cmake"
+refuse_source_build preset-in-source env MAVERICKS_BUILD_ROOT="$boundary_source" cmake --preset x86_64 -S "$boundary_source"
+boundary_log="$(cmake -S "$boundary_source" -B "$boundary_peer/independent" -DCMAKE_TOOLCHAIN_FILE="$installed/MavericksToolchain.cmake" 2>&1)" \
+  || say "separate sibling checkout path did not configure: $boundary_log"
+
 # spec: scripts/shipyard-launcher.sh -- with MAVERICKS_BUILD_ROOT unset, shipyard-cmake supplies
 #       $TMPDIR/mm-build.
 outd="$(cd "$work1" && unset MAVERICKS_BUILD_ROOT && SHIPYARD_LAUNCHER_HOST=linux "$work4/prefix/bin/shipyard-cmake" --preset x86_64 2>&1)" \

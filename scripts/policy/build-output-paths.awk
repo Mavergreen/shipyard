@@ -1,8 +1,13 @@
 # platform: host-agnostic
 # spec: tests/policy-build-output-ignore-test.sh -- resolve literal CMake output paths against their checkout directories.
-BEGIN{FS="\t"}
+BEGIN{FS="\t";checkout=(outside_checkout?ENVIRON["SHIPYARD_OUTPUT_CHECKOUT"]:"")}
 function relative(cwd,location, parts,n,i,depth,component,out) {
- sub(/^\$[{]sourceDir[}]\//,"",location)
+ if(location=="${sourceDir}")return "."
+ if(sub(/^\$[{]sourceDir[}]\//,"",location))cwd="root"
+ if(checkout!="") {
+  if(location==checkout)return "."
+  if(index(location,checkout "/")==1) {location=substr(location,length(checkout)+2);cwd="root"}
+ }
  if(location!~/^[A-Za-z0-9_.+ -][A-Za-z0-9_.+\/ -]*$/)return ""
  if(cwd=="root")cwd="."
  n=split(cwd "/" location,parts,"/")
