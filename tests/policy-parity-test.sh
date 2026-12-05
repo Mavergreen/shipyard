@@ -73,6 +73,7 @@ clean	version-untracked	pass
 clean	version-wrapper-tracked	not-applicable
 clean	workflow-duplicate-keys	not-applicable
 clean	working-files-private	pass
+clean	wrapper-closure	not-applicable
 tracked-version	artifact-gate-wired	not-applicable
 tracked-version	assertions-fail	not-applicable
 tracked-version	automerge-exception	not-applicable
@@ -124,6 +125,7 @@ tracked-version	version-untracked	fail
 tracked-version	version-wrapper-tracked	not-applicable
 tracked-version	workflow-duplicate-keys	not-applicable
 tracked-version	working-files-private	pass
+tracked-version	wrapper-closure	not-applicable
 tracked-work	artifact-gate-wired	not-applicable
 tracked-work	assertions-fail	not-applicable
 tracked-work	automerge-exception	not-applicable
@@ -175,6 +177,7 @@ tracked-work	version-untracked	pass
 tracked-work	version-wrapper-tracked	not-applicable
 tracked-work	workflow-duplicate-keys	not-applicable
 tracked-work	working-files-private	fail
+tracked-work	wrapper-closure	not-applicable
 DATA
 # spec: scripts/policy/evaluate.sh -- compare every case and verdict without depending on fixture row insertion order.
 LC_ALL=C sort "$w/expected" > "$w/expected-ordered"
