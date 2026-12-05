@@ -14,7 +14,7 @@ FAMILY="mavergreen mavericks macos osx retrocomputing"
 KINDS="toolchain library cli desktop-app system-extension build-infrastructure"
 RETIRED="macosx mac-os-x osx-mavericks macos-mavericks macosx-mavericks osx-10-9 macos-10-9"
 
-usage() { echo "usage: repo-topics.sh family | kinds | retired | scope NAME | check NAME [TOPIC...]" >&2; exit 2; }
+usage() { echo "usage: repo-topics.sh family | kinds | retired | scope NAME | check NAME [TOPIC...] | check-rule subjects NAME [TOPIC...]" >&2; exit 2; }
 words() { printf '%s\n' $1; }
 scope() { case "$1" in .github) printf 'exempt\n' ;; *) printf 'required\n' ;; esac; }
 contains() {
@@ -25,6 +25,7 @@ contains() {
 has() { case " $1 " in *" $2 "*) return 0 ;; esac; return 1; }
 
 [ $# -ge 1 ] || usage
+show_subjects=no
 case "$1" in
   family) [ $# -eq 1 ] || usage; words "$FAMILY"; exit 0 ;;
   kinds) [ $# -eq 1 ] || usage; words "$KINDS"; exit 0 ;;
@@ -37,7 +38,7 @@ case "$1" in
   check-rule)
     [ $# -ge 3 ] || usage
     selected=$2
-    case "$selected" in family|kind|validity) ;; *) usage ;; esac
+    case "$selected" in family|kind|validity) ;; subjects) selected=all;show_subjects=yes ;; *) usage ;; esac
     shift
     [ -n "$2" ] || usage ;;
   *) usage ;;
@@ -80,4 +81,5 @@ done
 
 [ "$faults" -eq 0 ] || exit 1
 [ "$selected" != all ] || [ "$subjects" -gt 0 ] || echo "repo-topics: $name: warning: no subject topic says what the software is" >&2
+[ "$show_subjects" != yes ] || printf '%s\n' "$subjects"
 exit 0

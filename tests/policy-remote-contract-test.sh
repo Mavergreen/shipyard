@@ -59,18 +59,19 @@ for scenario in public private internal unknown missing denied;do
  fi
 done
 # spec: scripts/policy/remote.sh -- each named topic verdict reads the same authoritative list.
-topic_rules='github-topics repository-family-topics repository-kind-topic repository-topic-validity repository-topics-exemption'
+topic_rules='github-topics repository-family-topics repository-kind-topic repository-topic-validity repository-topics-exemption repository-subject-topics'
 for id in $topic_rules;do
  if ! awk -F '\t' -v id="$id" '$1=="desired" && $2==id && $3=="Mavergreen/demo" && $4=="github-topics" {n++} END{exit n!=1}' "$w/desired";then
   fail "native export omitted $id"
  fi
 done
 family='"mavergreen","mavericks","macos","osx","retrocomputing"'
-for scenario in valid no-subject missing-family extra-kind retired syntax embedded-spaces unreadable malformed profile;do
+for scenario in valid no-subject many-subjects missing-family extra-kind retired syntax embedded-spaces unreadable malformed profile;do
  repo=Mavergreen/demo;status=observed;value="[$family,\"cli\",\"test-fixture\"]"
  aggregate=pass;family_status=pass;kind=pass;validity=pass;exemption=pass;want=0
  case "$scenario" in
   no-subject)value="[$family,\"cli\"]";;
+  many-subjects)value="[$family,\"cli\",\"one\",\"two\",\"three\",\"four\",\"five\",\"six\",\"seven\"]";;
   missing-family)value='["mavericks","macos","osx","retrocomputing","cli"]';aggregate=fail;family_status=fail;exemption=fail;want=1;;
   extra-kind)value="[$family,\"cli\",\"library\"]";aggregate=fail;kind=fail;exemption=fail;want=1;;
   retired)value="[$family,\"cli\",\"macosx\"]";aggregate=fail;validity=fail;exemption=fail;want=1;;
@@ -80,20 +81,22 @@ for scenario in valid no-subject missing-family extra-kind retired syntax embedd
   malformed)value='{"names":[]}';aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;exemption=blocked;want=2;;
   profile)repo=Mavergreen/.github;status=cannot-read;value=;aggregate=not-applicable;family_status=not-applicable;kind=not-applicable;validity=not-applicable;exemption=not-applicable;;
  esac
+ subject_status=pass
+ case "$want:$scenario" in 1:*|0:profile)subject_status=not-applicable;;2:*)subject_status=blocked;;esac
  {
  awk -F '\t' -v repo="$repo" 'BEGIN{OFS="\t"} $1=="schema" {print} $1=="identity" {if($2=="kind")$3="observations";if($2=="repository")$3=repo;print} $1=="desired" && $4=="github-topics" {$3=repo;print}' "$w/desired"
  for id in $topic_rules;do
   printf 'observation\t%s\t%s\toperator\t%s\t%s\t/repos/%s/topics\t2026-12-04T00:00:00Z\n' "$id" "$repo" "$status" "$value" "$repo"
  done
- printf 'end\t15\n'
+ printf 'end\t17\n'
  } > "$w/input"
  rc=0
  sh "$scripts/policy/remote.sh" evaluate < "$w/input" > "$w/out" 2> "$w/error" || rc=$?
  [ "$rc" = "$want" ] || { cat "$w/error" "$w/out";fail "$scenario topics returned $rc expected $want"; }
- if ! awk -F '\t' -v aggregate="$aggregate" -v family="$family_status" -v kind="$kind" -v validity="$validity" -v exemption="$exemption" -v scenario="$scenario" '
-  BEGIN{expected["github-topics"]=aggregate;expected["repository-family-topics"]=family;expected["repository-kind-topic"]=kind;expected["repository-topic-validity"]=validity;expected["repository-topics-exemption"]=exemption}
-  $1=="result" {if(expected[$2]!=$3 || seen[$2]++)bad=1;if($2=="github-topics" && scenario=="no-subject" && $6!="add-repository-subject-topic")bad=1;n++}
-  END{exit (n!=5 || bad)}' "$w/out";then
+ if ! awk -F '\t' -v aggregate="$aggregate" -v family="$family_status" -v kind="$kind" -v validity="$validity" -v exemption="$exemption" -v subjects="$subject_status" -v scenario="$scenario" '
+  BEGIN{expected["github-topics"]=aggregate;expected["repository-family-topics"]=family;expected["repository-kind-topic"]=kind;expected["repository-topic-validity"]=validity;expected["repository-topics-exemption"]=exemption;expected["repository-subject-topics"]=subjects}
+  $1=="result" {if(expected[$2]!=$3 || seen[$2]++)bad=1;if(($2=="github-topics" || $2=="repository-subject-topics") && scenario=="no-subject" && $6!="add-repository-subject-topic")bad=1;n++}
+  END{exit (n!=6 || bad)}' "$w/out";then
   fail "$scenario topics omitted the individual rule outcomes"
  fi
 done

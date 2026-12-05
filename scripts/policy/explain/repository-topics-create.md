@@ -1,6 +1,6 @@
 # repository-topics-create
 
-State: planned migration; no executable enforcement is claimed.
+State: implemented through the shared setup command. `create-plan` validates the positional repository, description, kind and subjects and prints the exact topic request without invoking GitHub. `create` uses the same plan and verifies those topics after creation. The setup command still requires authorization for the named repository before its mutating form is used.
 
 Contract: Create NAME DESCRIPTION KIND SUBJECT... validates intent and topic set before creating the public repository, adding the family topics while preserving existing setup settings/authority.
 

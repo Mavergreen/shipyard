@@ -25,6 +25,20 @@ ok $FAM cli openssh ssh
 [ ! -s "$work/out" ] || fail "a complete set printed: $(cat "$work/out")"
 ok $FAM cli
 grep -q 'no subject topic' "$work/out" || fail "no warning without a subject topic"
+# spec: scripts/repo-topics.sh -- subject count is advisory and never used to infer descriptive meaning.
+for count in 0 1 2 6 7 14;do
+ set -- $FAM cli
+ n=0
+ while [ "$n" -lt "$count" ];do n=$((n + 1));set -- "$@" "subject-$n";done
+ sh "$SC/repo-topics.sh" check-rule subjects subject-review "$@" > "$work/subjects" 2> "$work/out" ||
+  fail "subject review rejected a complete set with $count subjects"
+ [ "$(cat "$work/subjects")" = "$count" ] || fail "subject review counted the family and kind in $count"
+ if [ "$count" = 0 ];then
+  grep -q 'warning: no subject topic' "$work/out" || fail "subject review omitted the advisory"
+ else
+  [ ! -s "$work/out" ] || fail "subject count $count invented a threshold warning"
+ fi
+done
 refused 'missing family topics: osx retrocomputing' mavergreen mavericks macos cli ssh
 refused 'no kind topic' $FAM ssh
 refused 'more than one kind topic: library cli' $FAM cli library ssh
@@ -45,6 +59,7 @@ export STUB="$work/stub"
 mkdir -p "$work/bin" "$STUB"
 cat > "$work/bin/gh" <<'EOF'
 #!/bin/sh
+if [ -n "${GH_FORBIDDEN:-}" ];then : > "$STUB/provider-called";exit 99;fi
 case "$1 $2" in
   "repo view") [ -e "$STUB/exists" ]; exit ;;
   "repo create") echo "create $*" >> "$STUB/log"; : > "$STUB/exists"; exit 0 ;;
@@ -94,6 +109,28 @@ if sh "$SC/setup-family-repo.sh" create newthing "Thing" cli >/dev/null 2>&1; th
 if sh "$SC/setup-family-repo.sh" create newthing "Thing" cli 'two words' >"$work/out" 2>&1; then fail "create split an invalid subject into valid topics"; fi
 grep -q 'may hold only a-z' "$work/out" || fail "create did not reject the exact malformed subject"
 [ ! -e "$STUB/log" ] || fail "create without a subject wrote something"
+
+# spec: scripts/setup-family-repo.sh -- create planning is read-only and preserves the exact kind and subject argument roles.
+GH_FORBIDDEN=1 sh "$SC/setup-family-repo.sh" create-plan newthing "Thing for Mavericks" cli thing other > "$work/create-plan" 2> "$work/out" ||
+ fail "read-only create plan refused a valid intent: $(cat "$work/out")"
+grep -qx '{"names":\["mavergreen","mavericks","macos","osx","retrocomputing","cli","thing","other"\]}' "$work/create-plan" ||
+ fail "create plan returned the wrong topic payload"
+[ ! -e "$STUB/provider-called" ] && [ ! -e "$STUB/log" ] && [ ! -e "$STUB/exists" ] || fail "create plan contacted the provider"
+for scenario in reused-family repeated-subject misplaced-kind;do
+ case "$scenario" in
+  reused-family)set -- cli macos;;
+  repeated-subject)set -- cli thing thing;;
+  misplaced-kind)set -- thing cli;;
+ esac
+ if sh "$SC/setup-family-repo.sh" create newthing "Thing" "$@" > "$work/out" 2>&1;then fail "create accepted $scenario";fi
+ [ ! -e "$STUB/log" ] && [ ! -e "$STUB/exists" ] || fail "create mutated with $scenario"
+done
+printf '%s\n' $FAM cli different > "$STUB/topics"
+if sh "$SC/setup-family-repo.sh" create newthing "Thing" cli thing > "$work/out" 2>&1;then
+ fail "create passed a provider readback that changed the approved subject set"
+fi
+grep -q 'topics differ from the approved create plan' "$work/out" || fail "create omitted the exact subject readback mismatch"
+rm -f "$STUB/log" "$STUB/exists"
 
 : > "$STUB/exists"
 printf 'mavergreen\nmavericks\nmacos\ncli\nthing\n' > "$STUB/topics"
@@ -149,7 +186,7 @@ printf '%s\n' $FAM cli > "$STUB/topics"
 sh "$SC/setup-family-repo.sh" settle newthing >"$work/out" 2>&1 || fail 'settle rejected the advisory missing subject'
 grep -q 'warning: no subject topic' "$work/out" || fail 'settle omitted the subject warning'
 sh "$SC/policy-check.sh" --list > "$work/list"
-for id in repository-topics-audit repository-topics-settle;do
+for id in repository-subject-topics repository-topics-audit repository-topics-create repository-topics-settle;do
  awk -F '\t' -v id="$id" '$1==id && $2=="implemented" {found++} END{exit found!=1}' "$work/list" ||
   fail "registered public policy does not advertise $id"
 done
