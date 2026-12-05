@@ -1,10 +1,22 @@
 # toolchain-fat-host
 
-State: planned; no executable enforcement is claimed.
+State: planned. The primary Clang driver has an opt-in package check. Full host
+tool inventory and build provenance remain open.
 
 Contract: One toolchain product carries x86_64 host binaries built for 10.9 with SDK10.9 and arm64 host binaries built for11.0 with SDK11.3, the same target set, and a10.9.5 package floor.
 
 Intended home: `scripts/check-artifact-conformance.sh`.
+
+Run `sh scripts/policy/toolchain-fat-driver.sh MERGED.pkg X86_64_STAGE ARM64_STAGE`
+with the two trusted thin build prefixes. The check reads the packaged `clang`
+entry point, verifies that both actual `clang-22` executable slices preserve
+the thin input bytes and match the pinned deployment and SDK, and compares the
+installed LLVM `Targets.def` with both staged declarations. It reads the
+10.9.5 distribution floor and both host architectures from the package. The
+report binds the selected package and the two measured slices by SHA-256. The
+staged target declarations establish the configured target set supplied with
+the thin builds. The check does not execute the targets or establish where the
+stages were built.
 
 Published Clang `22.1.8-mavericks.37` has two separate installer distributions.
 The native distribution admits only x86_64 at 10.9.5 and the cross distribution
