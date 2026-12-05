@@ -1598,11 +1598,23 @@ export STEVEDORE="$SD"
   umask 022
   _pk="$(mktemp -d "${TMPDIR:-/tmp}/conformance-pkg.XXXXXX")"   # template: 10.9 BSD mktemp requires one
   _st="$_pk/stage"; _ap="$_st/Library/Application Support/Mavergreen/x-updater.app/Contents"
-  mkdir -p "$_ap/Frameworks/Sparkle.framework/Resources" "$_st/Library/LaunchAgents" "$_st/usr/local/mavergreen/x/bin" "$_pk/dist" "$_pk/comp" "$_pk/archive"
+  mkdir -p "$_ap/MacOS" "$_ap/Frameworks/Sparkle.framework/Resources" "$_st/Library/LaunchAgents" "$_st/usr/local/mavergreen/x/bin" "$_pk/dist" "$_pk/comp" "$_pk/archive"
   _plist() { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>%s</key><string>%s</string></dict></plist>\n' "$1" "$2" > "$3"; }
-  printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.mavergreen.x.updater</string><key>SUFeedURL</key><string>https://github.com/Mavergreen/x/releases/latest/download/x.xml</string></dict></plist>\n' > "$_ap/Info.plist"
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.mavergreen.x.updater</string><key>CFBundleExecutable</key><string>x-updater</string><key>SUFeedURL</key><string>https://github.com/Mavergreen/x/releases/latest/download/x.xml</string></dict></plist>\n' > "$_ap/Info.plist"
   _plist CFBundleIdentifier org.sparkle-project.Sparkle "$_ap/Frameworks/Sparkle.framework/Resources/Info.plist"
-  _plist Label dev.mavergreen.x-updatecheck "$_st/Library/LaunchAgents/dev.mavergreen.x-updatecheck.plist"
+  # spec: tests/policy-artifact-updater-agent-test.sh -- the archive contains the executable and arguments declared by its scheduled updater.
+  printf '#!/bin/sh\nexit 99\n' > "$_ap/MacOS/x-updater"
+  chmod 755 "$_ap/MacOS/x-updater"
+  cat > "$_st/Library/LaunchAgents/dev.mavergreen.x-updatecheck.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>dev.mavergreen.x-updatecheck</string>
+<key>ProgramArguments</key><array>
+<string>/Library/Application Support/Mavergreen/x-updater.app/Contents/MacOS/x-updater</string>
+<string>--background</string>
+</array>
+</dict></plist>
+PLIST
   echo x > "$_st/usr/local/mavergreen/x/bin/x"; ln -s bin/x "$_st/usr/local/mavergreen/x/link"
   _macho=""
   if [ "$(uname -s)" = Darwin ] && command -v cc >/dev/null 2>&1 && command -v lipo >/dev/null 2>&1; then
@@ -1676,6 +1688,7 @@ PLIST
     'installs y-1.0.0-mavericks.1.pkg usr/local/y/bin/x' \
     'bundle x-1.0.0-mavericks.1.pkg Library/Application%20Support/Mavergreen/x-updater.app dev.mavergreen.x.updater' \
     'launchd x-1.0.0-mavericks.1.pkg Library/LaunchAgents/dev.mavergreen.x-updatecheck.plist dev.mavergreen.x-updatecheck' \
+    'updater-agent-mode x-1.0.0-mavericks.1.pkg Library/LaunchAgents/dev.mavergreen.x-updatecheck.plist pass -' \
     'manifest x-1.0.0-mavericks.1.pkg x dev.mavergreen.x x' \
     'component x-1.0.0-mavericks.1.pkg dev.mavergreen.x' \
     'registered x dev.mavergreen.x x' \
