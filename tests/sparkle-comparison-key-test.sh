@@ -28,6 +28,12 @@ check() {
   { echo "FAIL: appcast identity for $v";exit 1; }
 }
 check 9.9p2-mavericks.4 9.9.2.4
+git -C "$w" init -q
+git -C "$w" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit --allow-empty -qm fixture
+git -C "$w" tag 9.9p1-mavericks.99
+git -C "$w" tag 9.9p2-mavericks.3
+(cd "$w" && sh "$here/scripts/assert_appcast_upgradeable.sh" --appcast "$w/feed" --version 9.9p2-mavericks.4) > "$w/order" || exit 1
+grep -q '> previous 9.9.2.3 (tag 9.9p2-mavericks.3)' "$w/order"
 check 22.1.8-mavergreen.11 22.1.8.11
 check 20261203 20261203
 if cmake "-DSHIPYARD=$here" -DVERSION=1.2.3rc1 "-DOUTPUT=$w/invalid.plist" -P "$w/plist.cmake" > "$w/invalid.log" 2>&1;then

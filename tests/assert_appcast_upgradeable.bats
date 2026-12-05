@@ -1,8 +1,6 @@
 #!/usr/bin/env bats
 # platform: host-agnostic
-# Tests for scripts/assert_appcast_upgradeable.sh -- the "auto-update will see this as newer" gate.
-# A local fixture repo with prior -mavericks.N tags stands in for a release history; no network, no
-# Sparkle framework (the gate reasons over the numeric domain SUStandardVersionComparator orders).
+# spec: scripts/assert_appcast_upgradeable.sh -- exercise the updater's numeric comparison domain against local release tags.
 
 setup() {
   GATE="$BATS_TEST_DIRNAME/../scripts/assert_appcast_upgradeable.sh"
@@ -16,7 +14,7 @@ setup() {
 }
 teardown() { [ -n "${WORK:-}" ] && rm -rf "$WORK"; }
 
-# write an appcast carrying $1 as <sparkle:version>, echo its path
+# spec: scripts/gen_appcast.sh -- the appcast carries the key in the sparkle:version element.
 appcast() {
   f="$WORK/appcast.xml"
   printf '<rss><channel><item><sparkle:version>%s</sparkle:version></item></channel></rss>\n' "$1" > "$f"
@@ -27,6 +25,19 @@ appcast() {
   run sh -c "cd '$REPO' && sh '$GATE' --appcast '$(appcast 1.102.0.8)' --version 1.102.0-mavericks.8"
   [ "$status" -eq 0 ]
   echo "$output" | grep -q '> previous 1.102.0.7'
+}
+
+@test "a newer numeric key must match the shared release version" {
+  run sh -c "cd '$REPO' && sh '$GATE' --appcast '$(appcast 1.102.0.9)' --version 1.102.0-mavericks.8"
+  [ "$status" -eq 1 ]
+  echo "$output" | grep -q 'does not match release 1.102.0-mavericks.8 comparison key 1.102.0.8'
+}
+
+@test "first release must use an orderable release version" {
+  empty="$WORK/prerelease"; mkdir -p "$empty"; git -C "$empty" init -q
+  run sh -c "cd '$empty' && sh '$GATE' --appcast '$(appcast 1.2.3.1)' --version 1.2.3rc1"
+  [ "$status" -eq 1 ]
+  echo "$output" | grep -q 'not purely dotted-numeric'
 }
 
 @test "the shipped bug shape (sparkle:version still carries -mavericks.N): rejected" {
@@ -66,10 +77,7 @@ appcast() {
   echo "$output" | grep -q 'refusing to skip silently'
 }
 
-# --- --tag-glob: a repo whose tags are NOT <upstream>-mavericks.N ---------------------------------
-# shipyard tags vX.Y.Z. Without --tag-glob the default scope finds none of them, so every release
-# would take the "first release" exit -- the silent no-op this gate exists to refuse. The call below
-# is the one shipyard's release.yml makes; 'v*.*.*' also keeps out the moving major tag (v1).
+# spec: .github/workflows/release.yml -- shipyard's v*.*.* tag scope includes versioned releases and excludes its moving major tag.
 
 @test "default scope ignores v-tags (--tag-glob is opt-in; default behaviour unchanged)" {
   empty="$WORK/vonly"; mkdir -p "$empty"; git -C "$empty" init -q
@@ -82,8 +90,7 @@ appcast() {
 }
 
 @test "default scope still skips a stray v-prefixed twin of a -mavericks.N tag" {
-  # legacysupport really has v1.5.2-mavericks.1 beside 1.5.2-mavericks.1. Re-running the release it
-  # names must still compare against the PREDECESSOR, not against its own twin.
+  # spec: scripts/assert_appcast_upgradeable.sh -- legacy twin tags with a leading v stay outside the default scope.
   git -C "$REPO" tag v1.102.0-mavericks.8
   run sh -c "cd '$REPO' && sh '$GATE' --appcast '$(appcast 1.102.0.8)' --version 1.102.0-mavericks.8"
   [ "$status" -eq 0 ]

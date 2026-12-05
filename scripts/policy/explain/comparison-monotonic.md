@@ -1,8 +1,13 @@
 # comparison-monotonic
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented by the release appcast gate. A supported feed must carry
+the shared dotted-numeric key for the release. The gate checks that this key
+strictly advances over the highest comparable previous release tag in the
+selected line. It checks key agreement for a first release too.
 
-Existing or intended home: `updater/main.m.in`. Tier: runtime.
+Home: `scripts/assert_appcast_upgradeable.sh`. Tier: operation.
+Fixtures: `tests/assert_appcast_upgradeable.bats` and
+`tests/sparkle-comparison-key-test.sh`.
 
 ## Source context
 
@@ -52,4 +57,4 @@ Binding: Finding: comparison-shared/comparison-monotonic: add nonnumeric transfo
 >     decision (e.g. map the prerelease into a lower band like `1.2.2.9001`). The fail-closed gate is the
 >     point — it catches exactly the "compares EQUAL / compares backwards" bugs before they ship.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Both the updater plist and appcast preserve the human version separately.
