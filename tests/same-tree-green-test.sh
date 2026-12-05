@@ -56,6 +56,22 @@ got="$(GITHUB_SHA=0000000000000000000000000000000000000000 sh "$S" stamp)"
 got="$(GITHUB_SHA=$head sh "$S" stamp)"
 [ "$got" = "$want" ] || { echo "FAIL stamp when HEAD is GITHUB_SHA: expected $want, got: $got"; exit 1; }
 
+# spec: scripts/policy/explain/same-tree-reuse.md -- the stamp binds the original candidate commit and its regular workflow under the actual workflow directory.
+printf 'other\n' > .github/not-a-workflow.yml
+printf 'on: pull_request\n' > .github/workflows/release.yml
+git add .github
+git -c user.name=t -c user.email=t@t commit -qm alternate
+replacement=$(git rev-parse HEAD)
+got=$(GITHUB_WORKFLOW_REF=o/r/.github/not-a-workflow.yml@refs/heads/main sh "$S" stamp)
+[ -z "$got" ] || { echo 'FAIL stamp accepted a path outside .github/workflows';exit 1; }
+git reset --quiet --hard "$head"
+git replace "$head" "$replacement"
+got=$(GITHUB_SHA=$head sh "$S" stamp)
+[ "$got" = "$want" ] || { echo "FAIL stamp followed a replaced commit: $got";exit 1; }
+git replace -d "$head" >/dev/null
+got=$(SHIPYARD_VERSION='1.0.941&name=other' sh "$S" stamp)
+[ -z "$got" ] || { echo 'FAIL stamp accepted a malformed installed version';exit 1; }
+
 # platform: jq is absent on 10.9; CI has it. The find cases pipe the stub's fixtures through jq.
 if command -v jq >/dev/null 2>&1; then
 
