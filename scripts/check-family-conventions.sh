@@ -13,11 +13,55 @@ renovate_counter_blocked=0
 SELF="$(cd "$(dirname "$0")" && pwd)"   # siblings live here (.shipyard/scripts in a consumer)
 . "$SELF/registry-lookup.sh"
 REL=".github/workflows/release.yml"
-[ -f "$REL" ] || { echo "check-family-conventions: no $REL — not a product repo, nothing to check"; exit 0; }
-
-CI_FILES="$(ls .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null || true)"
 status=0
 fail() { echo "check-family-conventions: $1" >&2; echo "    fix: $2" >&2; status=1; }
+renovate_has_regex=no
+# spec: SKILL.md "Family conventions" check 4 -- no Renovate key may restate a value the shared
+#       preset already sets; the SAME key with a DIFFERENT value stays a legal override.
+check_renovate_config() {
+  [ -f .github/renovate.json ] || return 0
+  preset_work="$(mktemp -d "${TMPDIR:-/tmp}/family-renovate.XXXXXX")"
+  if sh "$SELF/policy/structured/read.sh" read-json .github/renovate.json --out "$preset_work/model"; then
+    preset_status=0
+    awk -f "$SELF/policy/renovate-preset-repeat.awk" "$preset_work/model" || preset_status=$?
+    case "$preset_status" in
+      0) ;;
+      1) fail 'renovate.json sets "ignoreTests": false, which repeats the shared preset' \
+              'delete the key (the preset owns it); keep it only to override with a different value' ;;
+      *) fail 'cannot check the shared Renovate preset' 'restore the native preset predicate' ;;
+    esac
+    if [ "$1" = product ]; then
+      # spec: tests/check-family-conventions-1-test.sh -- existing automerge exception reasons are read from the same native model.
+      awk -v description_only=1 -f "$SELF/policy/renovate-exception.awk" "$preset_work/model" ||
+        fail 'automerge exception with no description' 'say why a green build is not enough, or inherit the family default'
+      if awk -F '\t' '$1=="scalar" && $2~/^[$]\/customManagers\/[0-9]+\/customType$/ && $3=="string" && $4=="regex" {found=1} END{exit !found}' "$preset_work/model"; then
+        renovate_has_regex=yes
+      fi
+    fi
+  else
+    fail 'cannot read the Renovate config as strict JSON' 'restore the native reader and fix any malformed JSON'
+  fi
+  rm -rf "$preset_work"
+}
+
+if [ ! -f "$REL" ]; then
+  # spec: tests/check-family-conventions-1-test.sh -- the preset applies to regular tracked configs regardless of product workflow.
+  if renovate_index=$(git ls-files --stage -- .github/renovate.json 2>/dev/null) && [ -n "$renovate_index" ]; then
+    if printf '%s\n' "$renovate_index" | awk '
+         $1 ~ /^100(644|755)$/ && $3 == "0" && $4 == ".github/renovate.json" { regular++ }
+         END { exit NR != 1 || regular != 1 }
+       ' && [ ! -L .github ] && [ ! -L .github/renovate.json ] && [ -f .github/renovate.json ] && [ -r .github/renovate.json ]; then
+      check_renovate_config preset-only
+    else
+      fail 'cannot read the tracked Renovate config as a regular file' 'restore the regular .github/renovate.json in this checkout'
+    fi
+    [ "$status" -eq 0 ] || exit "$status"
+  fi
+  echo "check-family-conventions: no $REL — not a product repo, nothing to check"
+  exit 0
+fi
+
+CI_FILES="$(ls .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null || true)"
 # spec: tests/policy-workflow-presence-test.sh -- workflow checks consume actual operation and operand facts.
 if ! workflow_presence=$(
   for workflow in .github/workflows/*.yml .github/workflows/*.yaml;do
@@ -82,31 +126,7 @@ fi
   || fail "no INGREDIENTS.md — the repo's build inputs are undocumented" \
           "list each input, where it is pinned, its Renovate status, and what a bump does"
 
-renovate_has_regex=no
-# spec: SKILL.md "Family conventions" check 4 -- no Renovate key may restate a value the shared
-#       preset already sets; the SAME key with a DIFFERENT value stays a legal override.
-if [ -f .github/renovate.json ]; then
-  preset_work="$(mktemp -d "${TMPDIR:-/tmp}/family-renovate.XXXXXX")"
-  if sh "$SELF/policy/structured/read.sh" read-json .github/renovate.json --out "$preset_work/model"; then
-    preset_status=0
-    awk -f "$SELF/policy/renovate-preset-repeat.awk" "$preset_work/model" || preset_status=$?
-    case "$preset_status" in
-      0) ;;
-      1) fail 'renovate.json sets "ignoreTests": false, which repeats the shared preset' \
-              'delete the key (the preset owns it); keep it only to override with a different value' ;;
-      *) fail 'cannot check the shared Renovate preset' 'restore the native preset predicate' ;;
-    esac
-    # spec: tests/check-family-conventions-1-test.sh -- existing automerge exception reasons are read from the same native model.
-    awk -v description_only=1 -f "$SELF/policy/renovate-exception.awk" "$preset_work/model" ||
-      fail 'automerge exception with no description' 'say why a green build is not enough, or inherit the family default'
-    if awk -F '\t' '$1=="scalar" && $2~/^[$]\/customManagers\/[0-9]+\/customType$/ && $3=="string" && $4=="regex" {found=1} END{exit !found}' "$preset_work/model"; then
-      renovate_has_regex=yes
-    fi
-  else
-    fail 'cannot read the Renovate config as strict JSON' 'restore the native reader and fix any malformed JSON'
-  fi
-  rm -rf "$preset_work"
-fi
+check_renovate_config product
 
 # spec: SKILL.md "Family conventions" check 5 (weak form) -- some notes must reach the release;
 #       superseded for WIRING by check 14 below. --notes-file also matches a Sparkle appcast call, so

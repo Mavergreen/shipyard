@@ -8,6 +8,62 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 mkdir -p "$work/norel"; (cd "$work/norel" && sh "$S" >/dev/null) || { echo "FAIL: no release.yml at all (shipyard itself) should pass"; exit 1; }
 
+# spec: scripts/policy/explain/automerge-preset-no-repeat.md -- committed preset copies fail even
+#       when no release.yml enables the other product-only family checks.
+for release in absent yaml; do
+  repo="$work/renovate-$release"
+  mkdir -p "$repo/.github/workflows"
+  git -C "$repo" init -q
+  if [ "$release" = yaml ]; then
+    printf 'name: release\non: [push]\njobs: {}\n' > "$repo/.github/workflows/release.yaml"
+  fi
+  printf '{"extends":["github>Mavergreen/shipyard"],"ignoreTests":false}\n' > "$repo/.github/renovate.json"
+  git -C "$repo" add -A
+  git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
+  if message=$(cd "$repo" && sh "$S" 2>&1); then
+    echo "FAIL: repeated Renovate preset value must fail with release workflow $release"; exit 1
+  fi
+  printf '%s\n' "$message" | grep -q '"ignoreTests": false, which repeats the shared preset'
+  printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"ignoreTests":true,"packageRules":[{"automerge":false}],"customManagers":[{"customType":"regex"}]}' > "$repo/.github/renovate.json"
+  git -C "$repo" add -A
+  git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm override
+  if ! message=$(cd "$repo" && SHIPYARD_REQUIRE_NATIVE_RENOVATE_COUNTER=1 sh "$S" 2>&1); then
+    echo "FAIL: true override should pass and skip the product-only checks with release workflow $release: $message"; exit 1
+  fi
+  printf '{\n' > "$repo/.github/renovate.json"
+  git -C "$repo" add -A
+  git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm malformed
+  if message=$(cd "$repo" && sh "$S" 2>&1); then
+    echo "FAIL: unreadable Renovate config passed with release workflow $release"; exit 1
+  fi
+  printf '%s\n' "$message" | grep -q 'cannot read the Renovate config as strict JSON'
+done
+
+# spec: scripts/policy/explain/automerge-preset-no-repeat.md -- a selected config must be a
+#       regular file from the checkout, even if no workflow enables other product checks.
+repo="$work/renovate-input"
+mkdir -p "$repo/.github"
+git -C "$repo" init -q
+printf '{"ignoreTests":true}\n' > "$repo/.github/renovate.json"
+git -C "$repo" add .github/renovate.json
+git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm original
+mv "$repo/.github/renovate.json" "$work/external.json"
+for invalid_input in missing linked replaced-parent; do
+  case "$invalid_input" in
+    linked) ln -s "$work/external.json" "$repo/.github/renovate.json" ;;
+    replaced-parent)
+      rm "$repo/.github/renovate.json"
+      mv "$repo/.github" "$work/external-github"
+      cp "$work/external.json" "$work/external-github/renovate.json"
+      ln -s "$work/external-github" "$repo/.github"
+      ;;
+  esac
+  if message=$(cd "$repo" && sh "$S" 2>&1); then
+    echo "FAIL: tracked Renovate config accepted $invalid_input working input"; exit 1
+  fi
+  printf '%s\n' "$message" | grep -q 'cannot read the tracked Renovate config as a regular file'
+done
+
 mkrepo "$work/c"; grep -v -e '^concurrency:' -e '^  group:' -e '^  cancel-in-progress:' \
   "$work/ok/.github/workflows/release.yml" > "$work/c/.github/workflows/release.yml"
 if (cd "$work/c" && sh "$S" >/dev/null 2>&1); then echo "FAIL missing concurrency should fail"; exit 1; fi
