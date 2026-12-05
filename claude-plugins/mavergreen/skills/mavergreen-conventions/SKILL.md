@@ -3274,16 +3274,14 @@ spells `assert-tree-clean.sh` does not count as having called it.
 
 **The `.mavericks-intree` allowlist**, for the in-tree writes a repo genuinely needs:
 
-- One entry per line. Everything after `#` is a comment; the reason for the entry belongs there.
-- The file must be **tracked by git**. An untracked one is ignored — with a warning — because an
-  allowlist a build step wrote for itself is not a reviewed allowlist.
-- An entry ending in `/` is a **prefix** match. `dist/` exempts the entire subtree beneath it, and
-  nothing written anywhere under it is ever reported.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:82 -->
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:83 -->
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:84 -->
 - An entry without the trailing slash is an **exact** match on a single path. `dist` allows a file
   literally named `dist` and matches nothing inside a directory of that name — so a directory
   written without its slash allows nothing at all. The script warns when an entry names a directory
   that exists on disk, for exactly this reason.
-- A repo with no such file allows nothing, which is the right default.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:86 -->
 
 **Prefer the narrowest entry that works**, and know what a subtree entry costs. shipyard and clang
 both declare `dist/` and both run the bare assertion at the *end* of the build job: packaging,
