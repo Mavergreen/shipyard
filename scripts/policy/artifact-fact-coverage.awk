@@ -72,12 +72,23 @@ $1=="preset-icon-source" {
  if(expected[$2]!="package" || NF!=5 || $4!~/^(pass|fail)$/ || ($4=="pass" && $5!="-") || preset_source[$2 SUBSEP $3]++)bad=1
  next
 }
+$1=="derived" {
+ if(NF==6 && $4~/^dev[.]mavergreen[.][A-Za-z0-9_.-]+-updatecheck$/)
+  updater_agent[$2]="Library/LaunchAgents/" $4 ".plist"
+ next
+}
+$1=="updater-agent-mode" {
+ if(expected[$2]!="package" || NF!=5 || $4!~/^(pass|fail)$/ || ($4=="pass" && $5!="-") ||
+    updater_mode[$2 SUBSEP $3]++)bad=1
+ next
+}
 $1~/^(bundle|launchd)$/ {
  if(expected[$2]!="package" || NF!=4 || identities[$1 SUBSEP $2 SUBSEP $3]++)bad=1
  next
 }
 $1~/^(manifest|component)$/ {
  if(expected[$2]!="package" || ($1=="manifest" && NF!=5) || ($1=="component" && NF!=3))bad=1
+ if($1=="manifest")manifest[$2 SUBSEP $3]=1
  next
 }
 $1=="manifest-origin" {
@@ -107,6 +118,15 @@ $1=="macho" {
  }
 }
 END {
+ for(m in manifest) {
+  split(m, member, SUBSEP)
+  if(member[2] in updater_agent) {
+   key=member[1] SUBSEP updater_agent[member[2]]
+   if(key in installed) expected_updater_mode[key]=1
+  }
+ }
+ for(key in expected_updater_mode)if(updater_mode[key]!=1)bad=1
+ for(key in updater_mode)if(!(key in expected_updater_mode))bad=1
  for(p in preset)if(preset_source[p]!=1)bad=1
  for(p in preset_source)if(!(p in preset))bad=1
  for(p in macho_path)if(go_scan[p]!=1)bad=1

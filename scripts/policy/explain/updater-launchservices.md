@@ -4,6 +4,13 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `updater/main.m.in`. Tier: runtime.
 
+Artifact conformance reads the installed updater and its registered LaunchAgent.
+The agent must name the registered executable and only pass `--background`.
+The packaged plist fixture deliberately tests interactive arguments and an
+alternate executable, including an override through the `Program` key.
+Runtime coverage still needs the installed interactive menu action and a real
+LaunchServices session for the updater relaunch.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
