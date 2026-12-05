@@ -185,6 +185,10 @@ repo=Mavergreen/demo
 scenario=self-selected-policy
 original_scripts=$scripts
 policy_fixture "$w/self-product";r=$w/self-product
+# spec: scripts/policy/explain/registry-no-new-cross.md -- this fixture copies the real registry, so preserve its actual adoption history while keeping the candidate tree small.
+registry_adoption=1f102bde3b05be8bdac71853776788b67f596337
+git -C "$r" fetch --quiet --depth 1 --no-tags "$here" "$registry_adoption"
+git -C "$r" update-ref HEAD "$registry_adoption"
 mkdir -p "$r/.github/workflows"
 printf 'on:\n  push:\n    branches: [main]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo test\n' > "$r/.github/workflows/ci.yml"
 cp -pR "$scripts" "$r/scripts"
@@ -206,5 +210,8 @@ scripts=$(CDPATH='' cd "$r/scripts" && pwd -P)
 make_report
 FLEET_TEST_STATUS=0
 run 0
+awk -F '\t' '$1=="result" && $2=="registry-no-new-cross" && $3=="pass" {verified++} END{exit verified!=1}' "$w/out" || {
+ echo 'FAIL: the self-selected policy did not verify the copied registry history';cat "$w/out";exit 1;
+}
 printf 'PASS: policy-fleet-bridge\n'
 
