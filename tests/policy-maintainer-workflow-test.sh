@@ -38,10 +38,19 @@ if summary v1.0.1232 "$docs" > "$w/mismatched" 2>"$w/error";then fail 'the relea
 [ ! -s "$w/mismatched" ] || fail 'wrong release produced a visible plan'
 sh "$here/scripts/policy/workflow/model.sh" read "$here/.github/workflows/release.yml" --out "$w/model"
 awk -F '\t' '
- $1=="scalar" && $2~/^[$]\/jobs\/maintainer-hosts\/needs\/[0-9]+$/ {needs[$4]++}
- $1=="scalar" && $2=="$/jobs/maintainer-hosts/permissions/contents" && $4=="read" {read_only=1}
+ BEGIN{job="$/jobs/maintainer-hosts"}
+ $1=="scalar" && $2~/^[$]\/jobs\/maintainer-hosts\/needs\/[0-9]+$/ {needs[$4]++;count++}
+ $1=="scalar" && $2==job "/permissions/contents" && $4=="read" {read_only=1}
+ $1=="scalar" && $2==job "/runs-on" && $4=="ubuntu-latest" {linux=1}
+ $2==job "/if" || $2==job "/continue-on-error" {bad=1}
  $1=="scalar" && $2~/^[$]\/jobs\/maintainer-hosts\/steps\/[0-9]+\/run$/ &&
-  $4~/^sh scripts\/policy\/maintainer-release-summary[.]sh / {steps++}
- END{exit needs["publish"]!=1 || needs["version-check"]!=1 || !read_only || steps!=1}
+  $4=="sh scripts/policy/maintainer-release-summary.sh . \"$RELEASE_TAG\" \"$GITHUB_SHA\" >> \"$GITHUB_STEP_SUMMARY\"" {
+   call=$2;sub(/\/run$/,"",call);steps++
+  }
+ $1=="scalar" && index($2,job "/steps/")==1 {values[$2]=$4}
+ END{
+  exit bad || count!=2 || needs["publish"]!=1 || needs["version-check"]!=1 || !read_only || !linux || steps!=1 ||
+   values[call "/env/RELEASE_TAG"]!="${{ needs.version-check.outputs.tag }}"
+ }
 ' "$w/model" || fail 'the dedicated post-publish Linux job does not call the plan'
 printf 'PASS: policy-maintainer-workflow\n'

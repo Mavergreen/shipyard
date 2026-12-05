@@ -1,6 +1,9 @@
 # shipyard-maintainer-host-tests
 
-State: planned; no executable enforcement is claimed.
+The Linux release workflow records the on-box obligations. The verification
+command accepts two complete host reports bound to the published revision and its
+test plan. Until both boxes have reported, the release summary lists the test
+work to complete.
 
 Contract: Shipyard releases run the Linux gate without macOS/VM CI jobs. After a release changing installer, updater or the 10.9 path, execute the existing maintainer test lists on each required box.
 
