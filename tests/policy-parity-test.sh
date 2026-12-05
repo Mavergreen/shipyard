@@ -30,6 +30,7 @@ clean	build-output-ignored	not-applicable
 clean	cannot-verify-blocked	pass
 clean	cmake-https-offline	not-applicable
 clean	consumer-preset-inheritance	not-applicable
+clean	history-complete	not-applicable
 clean	ingredients-present	pass
 clean	launcher-only	not-applicable
 clean	local-compat-decision	pass
@@ -70,6 +71,7 @@ tracked-version	build-output-ignored	not-applicable
 tracked-version	cannot-verify-blocked	pass
 tracked-version	cmake-https-offline	not-applicable
 tracked-version	consumer-preset-inheritance	not-applicable
+tracked-version	history-complete	not-applicable
 tracked-version	ingredients-present	pass
 tracked-version	launcher-only	not-applicable
 tracked-version	local-compat-decision	pass
@@ -110,6 +112,7 @@ tracked-work	build-output-ignored	not-applicable
 tracked-work	cannot-verify-blocked	pass
 tracked-work	cmake-https-offline	not-applicable
 tracked-work	consumer-preset-inheritance	not-applicable
+tracked-work	history-complete	not-applicable
 tracked-work	ingredients-present	pass
 tracked-work	launcher-only	not-applicable
 tracked-work	local-compat-decision	pass

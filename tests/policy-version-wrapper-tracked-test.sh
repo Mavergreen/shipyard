@@ -13,6 +13,10 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: subproject, fetch-depth: 0, persist-credentials: false}
       - name: Demonstrates sh build/version.sh
         run: |
           # sh build/version.sh auto

@@ -92,7 +92,7 @@ helper-list-fields	operation	installed-product-inventory	rules/installed-helper.
 helper-root-safe	runtime	declared	-	typed	scoped	helper-root-safe.md	planned	check	runtime	legacy-home=scripts/mavergreen.sh	pending
 helper-version-output	operation	stamped-installed-helper	rules/installed-helper.sh	typed	none	helper-version-output.md	implemented	mavergreen-version	installed-helper	stamped-base-payload-and-installed-helper	tests/policy-installed-helper-output-test.sh
 historical-rebuild-pin	decision	declared	-	typed	scoped	historical-rebuild-pin.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
-history-complete	checkout	declared	-	typed	scoped	history-complete.md	planned	check	checkout	legacy-home=scripts/release-version.sh	pending
+history-complete	checkout	direct-workflow-version-history-calls	rules/workflow.sh	workflow-command	none	history-complete.md	implemented	check	checkout	typed-native-checkout-and-version-source-binding	tests/policy-history-complete-test.sh
 history-fast-forward	decision	bound-lifecycle-proposal	lifecycle-plan.sh	typed	none	history-fast-forward.md	implemented	preflight	lifecycle	immutable-local-and-remote-base-commits	tests/lifecycle-preflight-test.sh
 history-first-push-approved	operation	declared	-	typed	scoped	history-first-push-approved.md	planned	check	operation	legacy-home=scripts/shipyard-scaffold.sh	pending
 hook-fixture-tested	operation	declared	-	typed	scoped	hook-fixture-tested.md	planned	check	operation	legacy-home=scripts/upstream-notes.sh	pending

@@ -1,8 +1,13 @@
 # history-complete
 
-State: planned migration; this entry does not claim portable enforcement.
-
-Existing or intended home: `scripts/release-version.sh`. Tier: checkout.
+State: implemented for direct authored workflow version and notes calls
+using the shared scripts and the conventional product version wrapper. The
+native source gate binds the command's work directory and root argument to
+an earlier checkout of the same path with literal `fetch-depth: 0`. The
+tooling checkout and the version source are measured independently. Opaque roots and
+conditional checkout proof block when the direct calls are recognized.
+The version authority still checks the history of the checkout it actually
+reads at runtime.
 
 ## Source context
 
