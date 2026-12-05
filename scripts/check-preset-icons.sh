@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- needs curl, dpkg, dpkg-deb and python3; exits 77 without them
-#   usage: check-preset-icons.sh [--require-sources [--tracked-source REPO]] CONF
+#   usage: check-preset-icons.sh [--require-sources [--tracked-source REPO [--report NEW_FILE]]] CONF
 #          A Porthole preset names where its app icon comes from: ICON_URL, a vendor-hosted PNG that
 #          Porthole fetches on the user's Mac at install, and ICON_GLOB, the icon's path inside the
 #          vendor's package, which Porthole extracts from the app's container. Either can move. This
@@ -21,11 +21,12 @@
 #          accepted icon was. It fails when ICON_URL_SOURCE or ICON_URL_ARCHIVE no longer holds the
 #          accepted icon: a record that is wrong is worse than none. With GITHUB_STEP_SUMMARY set it
 #          adds the accepted and current icons side by side; with ICON_OUT_DIR, it keeps the fetched
-#          icon there as icon.png.
+#          icon there as icon.png. --report writes a new receipt beside that icon and binds the
+#          measurements to the exact committed, unchanged repo-relative CONF.
 # spec: tests/check-preset-icons-test.sh; SKILL.md "Porthole presets' vendor icons"
 set -eu
-usage() { echo "usage: check-preset-icons.sh [--require-sources [--tracked-source REPO] | --accept [--search-back N]] CONF" >&2; exit 2; }
-accept= back=0 require_sources= tracked_source=
+usage() { echo "usage: check-preset-icons.sh [--require-sources [--tracked-source REPO [--report NEW_FILE]] | --accept [--search-back N]] CONF" >&2; exit 2; }
+accept= back=0 require_sources= tracked_source= report=
 case "${1:-}" in
   --accept) accept=1; shift;;
   --require-sources)
@@ -33,6 +34,7 @@ case "${1:-}" in
     if [ "${1:-}" = --tracked-source ]; then
       [ $# -ge 2 ] && [ -d "$2" ] || usage
       tracked_source=$2; shift 2
+      if [ "${1:-}" = --report ]; then [ $# -ge 2 ] && [ -n "$2" ] || usage; report=$2; shift 2; fi
     fi;;
 esac
 [ -z "$accept" ] || [ "${1:-}" != --search-back ] || { [ $# -ge 2 ] || usage; back=$2; shift 2; }
@@ -41,9 +43,49 @@ CONF=$1
 for t in curl dpkg-deb dpkg python3 tar; do
   command -v "$t" >/dev/null 2>&1 || { echo "SKIP: check-preset-icons needs $t"; exit 77; }
 done
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/mavericks_fetch.sh"
+W=$(mktemp -d "${TMPDIR:-/tmp}/check-preset-icons.XXXXXX")
+pending=
+trap 'rm -rf "$W"; [ -z "$pending" ] || rm -f "$pending"' EXIT
+report_error() { printf 'check-preset-icons: %s\n' "$1" >&2; exit 2; }
+report_git() { GIT_NO_REPLACE_OBJECTS=1 sh "$HERE/policy/git-read.sh" "$report_root" "$@"; }
+report_source_unchanged() {
+  [ "$(report_git rev-parse --verify 'HEAD^{commit}')" = "$report_commit" ] &&
+    [ -f "$report_root/$CONF" ] && [ ! -L "$report_root/$CONF" ] && cmp -s "$W/config" "$report_root/$CONF"
+}
+report_new_file() {
+  pending=$(mktemp "$2.pending.XXXXXX") || return 2
+  cp "$1" "$pending" && ln "$pending" "$2" || return 2
+  rm -f "$pending"; pending=
+}
+config=$CONF
+if [ -n "$report" ]; then
+  # spec: tests/check-preset-icons-test.sh -- source the same immutable preset recorded in the upload receipt.
+  . "$HERE/lib/standalone-tree.sh"
+  case "$CONF" in ''|*[!A-Za-z0-9._/-]*) usage;; esac
+  shipyard_standalone_relative_path "$CONF" || usage
+  report_root=$(sh "$HERE/policy/repository-root.sh" "$tracked_source") || exit 2
+  report_commit=$(report_git rev-parse --verify 'HEAD^{commit}') || exit 2
+  report_git ls-tree "$report_commit" -- "$CONF" > "$W/config-tree" || exit 2
+  LC_ALL=C awk -F '\t' -v conf="$CONF" '
+    NF==2 && $2==conf && $1~/^100(644|755) blob / {found++}
+    END{exit !(NR==1 && found==1)}
+  ' "$W/config-tree" || report_error 'the report needs a regular committed preset config'
+  report_git show "$report_commit:$CONF" > "$W/config" || exit 2
+  report_source_unchanged || report_error 'the preset config differs from the selected commit'
+  config=$W/config
+  report_parent=$(CDPATH='' cd "$(dirname "$report")" && pwd -P) || exit 2
+  [ -n "${ICON_OUT_DIR:-}" ] && [ "$(CDPATH='' cd "$ICON_OUT_DIR" && pwd -P)" = "$report_parent" ] ||
+    report_error 'the report must be placed in the existing icon output directory'
+  case "$report_parent/" in "$report_root/"*) report_error 'the report must be outside the preset checkout';; esac
+  report=$report_parent/$(basename "$report")
+  [ "$report" != "$report_parent/icon.png" ] && [ ! -e "$report" ] && [ ! -L "$report" ] &&
+    [ ! -e "$report_parent/icon.png" ] && [ ! -L "$report_parent/icon.png" ] || report_error 'existing report or icon output'
+fi
 ICON_URL= ICON_GLOB= APT_REPO= APT_KEY_URL= APT_PKGS=
 ICON_URL_FINGERPRINT= ICON_URL_SOURCE= ICON_URL_ARCHIVE=
-case "$CONF" in */*) . "$CONF" ;; *) . "./$CONF" ;; esac
+case "$config" in */*) . "$config" ;; *) . "./$config" ;; esac
 # spec: tests/check-preset-icons-test.sh -- the scheduled and push workflow must actually measure both vendor sources.
 if [ -n "$require_sources" ];then
   [ -n "$ICON_URL" ] || { echo 'check-preset-icons: ICON_URL is required' >&2;exit 1; }
@@ -51,12 +93,11 @@ if [ -n "$require_sources" ];then
   [ -n "$APT_REPO" ] && [ -n "$APT_KEY_URL" ] && [ -n "$APT_PKGS" ] ||
     { echo 'check-preset-icons: APT_REPO, APT_KEY_URL and APT_PKGS are required for ICON_GLOB' >&2;exit 1; }
 fi
-HERE=$(cd "$(dirname "$0")" && pwd)
-. "$HERE/mavericks_fetch.sh"
-W=$(mktemp -d "${TMPDIR:-/tmp}/check-preset-icons.XXXXXX"); trap 'rm -rf "$W"' EXIT
 fail=0 fp= pkgicon= current_icon= accepted_icon= current_package_sha= accepted_package_sha=
+archive_status=unrecorded archive_sha= source_status=unrecorded
 tool() { python3 "$HERE/icon-tool.py" "$@"; }
 shasum_of() { python3 -c 'import hashlib, sys; print("sha256:" + hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$1"; }
+report_digest() { value=${1#sha256:}; printf '%s' "${value:--}"; }
 was() {
   w=${ICON_URL_SOURCE}
   [ -z "$ICON_URL_ARCHIVE" ] || w="${w:+$w; }archived at $ICON_URL_ARCHIVE"
@@ -151,7 +192,11 @@ if [ -n "$ICON_URL" ]; then
   else
     echo "ICON_URL ok: $ICON_URL ($(wc -c < "$W/icon" | tr -d ' ') bytes)"
     current_icon="![now]($ICON_URL)"
-    [ -z "${ICON_OUT_DIR:-}" ] || { mkdir -p "$ICON_OUT_DIR" && cp "$W/icon" "$ICON_OUT_DIR/icon.png"; }
+    if [ -n "$report" ]; then
+      report_new_file "$W/icon" "$report_parent/icon.png" || report_error 'cannot preserve the measured icon'
+    elif [ -n "${ICON_OUT_DIR:-}" ]; then
+      mkdir -p "$ICON_OUT_DIR" && cp "$W/icon" "$ICON_OUT_DIR/icon.png"
+    fi
     case "$ICON_URL" in http://* | https://*)
       final=$(curl -sSL -o /dev/null -w '%{url_effective}' --max-time 60 "$ICON_URL" 2>/dev/null) || final=
       [ -z "$final" ] || [ "$final" = "$ICON_URL" ] || warn "ICON_URL redirects to $final: the first sign a URL is going away"
@@ -175,18 +220,25 @@ if [ -n "$ICON_URL" ]; then
 fi
 
 if [ -n "$ICON_URL_ARCHIVE" ]; then
+  archive_status=unavailable
   # spec: tests/check-preset-icons-test.sh -- the Wayback Machine has outages and serves HTML error pages; only a PNG with other bytes is a wrong record
   if [ "$accepted_fingerprint" = no ]; then
+    archive_status=invalid
     echo 'ICON_URL_ARCHIVE needs a valid ICON_URL_FINGERPRINT'; fail=1
   elif ! shipyard_curl "$ICON_URL_ARCHIVE" "$W/archived" 2>/dev/null; then
     warn "ICON_URL_ARCHIVE could not be fetched now: $ICON_URL_ARCHIVE"
   elif ! tool check-png "$W/archived" >/dev/null 2>&1; then
     warn "ICON_URL_ARCHIVE did not serve a PNG now: $ICON_URL_ARCHIVE"
-  elif [ "$(shasum_of "$W/archived")" != "${ICON_URL_FINGERPRINT%% *}" ]; then
-    echo "ICON_URL_ARCHIVE: $ICON_URL_ARCHIVE does not hold the accepted icon (${ICON_URL_FINGERPRINT%% *})"; fail=1
   else
-    echo "ICON_URL_ARCHIVE ok: $ICON_URL_ARCHIVE"
-    accepted_icon="![accepted]($ICON_URL_ARCHIVE)"
+    archive_sha=$(shasum_of "$W/archived")
+    if [ "$archive_sha" != "${ICON_URL_FINGERPRINT%% *}" ]; then
+      archive_status=mismatch
+      echo "ICON_URL_ARCHIVE: $ICON_URL_ARCHIVE does not hold the accepted icon (${ICON_URL_FINGERPRINT%% *})"; fail=1
+    else
+      archive_status=verified
+      echo "ICON_URL_ARCHIVE ok: $ICON_URL_ARCHIVE"
+      accepted_icon="![accepted]($ICON_URL_ARCHIVE)"
+    fi
   fi
 fi
 
@@ -229,9 +281,11 @@ fi
 
 # spec: tests/check-preset-icons-test.sh -- the recorded source is re-checked against the fingerprint, from the pool when old
 if [ -n "$ICON_URL_SOURCE" ] && [ "$accepted_fingerprint" = no ]; then
+  source_status=invalid
   echo 'ICON_URL_SOURCE needs a valid ICON_URL_FINGERPRINT'; fail=1
 else
-case "$ICON_URL_SOURCE" in '' | none\ *) ;; *)
+case "$ICON_URL_SOURCE" in '') ;; none\ *) source_status=different-design;; *)
+  source_status=unavailable
   r=$ICON_URL_SOURCE; spkg=${r%% *}; r=${r#* }; sver=${r%% *}; r=${r#* }
   sdist=${r##* distance:}; spath=${r% distance:*}
   [ -n "${best:-}" ] || [ -z "$APT_REPO" ] || newest_package
@@ -247,14 +301,18 @@ case "$ICON_URL_SOURCE" in '' | none\ *) ;; *)
     else
       rm -rf "$W/src"; deb_member "$sdeb" "$spath" "$W/src" || :
       if ! tool cat "$W/src" "$spath" > "$W/srcicon" 2>/dev/null; then
+        source_status=mismatch
         echo "ICON_URL_SOURCE: $spkg $sver has no $spath"; fail=1
       elif ! sfp=$(tool fingerprint "$W/srcicon" 2>&1); then
+        source_status=mismatch
         echo "ICON_URL_SOURCE: $spath in $spkg $sver can't be read ($sfp)"; fail=1
       elif ! got=$(tool distance "$ICON_URL_FINGERPRINT" "$sfp" 2>&1); then
         warn "ICON_URL_SOURCE is not checked: $got"
       elif [ "${got%% *}" != "dhash:$sdist" ]; then
+        source_status=mismatch
         echo "ICON_URL_SOURCE: $spath in $spkg $sver is no longer distance $sdist from the accepted icon ($got)"; fail=1
       else
+        source_status=verified
         accepted_package_sha=${sfp%% *}
         echo "ICON_URL_SOURCE ok: $spath in $spkg $sver, distance $sdist"
       fi
@@ -281,5 +339,26 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && { [ -n "$current_icon$accepted_icon" ] |
     printf '| %s | %s |\n' "${accepted_icon:-(no verified archived copy)}" "${current_icon:-(no verified current image)}"
     [ -z "$ICON_URL_SOURCE" ] || { echo; echo "Accepted icon's source: \`$ICON_URL_SOURCE\`"; }
   } >> "$GITHUB_STEP_SUMMARY"
+fi
+if [ -n "$report" ]; then
+  # spec: tests/check-preset-icons-test.sh -- report outages and measured mismatches distinctly without granting execution authority.
+  report_source_unchanged || report_error 'the selected commit or preset changed during measurement'
+  if [ -n "$current_sha" ]; then
+    [ -f "$report_parent/icon.png" ] && [ ! -L "$report_parent/icon.png" ] && cmp -s "$W/icon" "$report_parent/icon.png" ||
+      report_error 'the retained icon differs from the measured bytes'
+  fi
+  preset_sha=$(shasum_of "$W/config") || exit 2
+  {
+    printf 'schema\tshipyard-policy/v1\nidentity\tscope\tpreset-icon-measurements\nidentity\texecution-authority\tnone\n'
+    printf 'identity\tsource-commit\t%s\nidentity\tpreset-path\t%s\nidentity\tpreset-sha256\t%s\n' "$report_commit" "$CONF" "${preset_sha#sha256:}"
+    printf 'identity\tcurrent-icon-sha256\t%s\nidentity\tcurrent-package-member-sha256\t%s\n' \
+      "$(report_digest "$current_sha")" "$(report_digest "$current_package_sha")"
+    printf 'identity\taccepted-icon-sha256\t%s\nidentity\taccepted-source\t%s\nidentity\taccepted-source-sha256\t%s\n' \
+      "$(report_digest "$accepted_sha")" "$source_status" "$(report_digest "$accepted_package_sha")"
+    printf 'identity\taccepted-archive\t%s\nidentity\taccepted-archive-sha256\t%s\nidentity\tstatus\t%s\n' \
+      "$archive_status" "$(report_digest "$archive_sha")" "$fail"
+  } > "$W/report"
+  printf 'end\t%s\n' "$(awk 'END{print NR-1}' "$W/report")" >> "$W/report"
+  sh "$HERE/policy/format.sh" validate "$W/report" && report_new_file "$W/report" "$report" || report_error 'cannot preserve the measured report'
 fi
 exit $fail
