@@ -4,6 +4,13 @@ set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 S="${SHIPYARD_TEST_SCRIPTS:-$here/../scripts}/check-ingredient-pins.sh"
 work="$(mktemp -d "${TMPDIR:-/tmp}/check-ingredient-pin.XXXXXX")"; trap 'rm -rf "$work"' EXIT
+# spec: scripts/policy/registry.tsv -- publish the exact Swift tag and package-path derivation check.
+sh "$here/../scripts/policy-check.sh" --list > "$work/registry"
+awk -F '\t' '$1=="derived-pins" && $2=="implemented" {n++} END{exit n!=1}' "$work/registry" || {
+ echo 'FAIL: derived-pins is absent from implemented policy coverage'
+ exit 1
+}
+rm "$work/registry"
 cd "$work"
 git init -q -b main .
 git config user.email t@example.com; git config user.name tester
