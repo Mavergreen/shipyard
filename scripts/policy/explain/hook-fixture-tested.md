@@ -2,7 +2,17 @@
 
 State: planned migration; this entry does not claim portable enforcement.
 
-Existing or intended home: `scripts/upstream-notes.sh`. Tier: operation.
+Entry point: `scripts/upstream-notes.sh --verify-fixture --root ROOT --out REPORT`. Tier: operation.
+
+The reviewed Tailscale hook, launcher, product test, and tracked fixture
+are frozen by exact digest. The runner replays the product test and checks
+an exact November 2026 client anchor against a short excerpt of the
+official changelog. The original product fixture also covers a missing
+release entry and unavailable fixture. Every curl request in this
+operation is confined to local files. Unsupported or changed tracked
+inputs produce a blocked finding.
+
+- [Official Tailscale changelog and pinned client entry](https://tailscale.com/changelog#2026-11-02-client)
 
 ## Source context
 
