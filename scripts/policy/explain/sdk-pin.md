@@ -1,8 +1,14 @@
 # sdk-pin
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for shipped Mach-O SDK metadata. Tier: artifact.
 
-Existing or intended home: `MavericksToolchain.cmake`. Tier: operation.
+The same artifact conformance reader is used for local distribution checks
+and package CI. Every observed eligible x86_64 or arm64 slice is checked
+against the architecture's shared SDK pin. A mismatch requires a scoped
+declaration or an exact registered third-party content hash. Known 10.9
+objects and x86_64 kexts can lack SDK metadata. The artifact result reports
+those slices separately from the measured ones. Their configure and build
+inputs need their own evidence.
 
 ## Source context
 

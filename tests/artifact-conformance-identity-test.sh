@@ -87,4 +87,18 @@ check 1 "$pkg" "$manifest" "$base" "$component" "$installed_bundle" \
  'manifest-outside widget.pkg Applications/Widget.app' \
  'manifest-outside widget.pkg Applications/Widget.app'
 expect manifest-outside-complete fail
+x86='macho widget.pkg usr/local/mavergreen/widget/bin/widget x86_64 EXECUTE 10.9 10.9 aa'
+arm='macho widget.pkg usr/local/mavergreen/widget/bin/widget arm64 EXECUTE 11.0 11.3 bb'
+arm_scope='deviation arm64:usr/local/mavergreen/widget/bin/widget developers need the tool on Apple Silicon'
+object='macho widget.pkg usr/local/mavergreen/widget/lib/widget.o x86_64 OBJECT - - cc'
+check 0 "$pkg" "$x86" "$arm" "$arm_scope" "$object"
+expect sdk-pin pass
+awk -F '\t' '$1=="result" && $2=="sdk-pin" && $5~/^2 measured subjects; 1 slices without usable SDK metadata$/ {found=1} END{exit !found}' "$w/report"
+check 0 "$pkg" "$object"
+expect sdk-pin not-applicable
+check 1 "$pkg" "$x86" "${arm%11.3 bb}26.0 bb" "$arm_scope"
+expect sdk-pin fail
+check 0 "$pkg" "$x86" "${arm%11.3 bb}26.0 bb" "$arm_scope" \
+ 'deviation sdk-pin:usr/local/mavergreen/widget/bin/widget third-party arm64 toolchain stamp'
+expect sdk-pin exempt-with-record
 printf 'PASS: artifact-conformance-identity\n'
