@@ -751,7 +751,7 @@ while read -r kind file ver enclosure length minos; do
   [ "$kind" = appcast ] || continue
   [ "$ver" = "$expected" ] \
     || fail version "$file advertises version $ver, the release is $expected" "$file"
-  actual="$(sed -n "s/^asset $enclosure \(..*\)$/\1/p" "$facts" | head -1)"
+  actual="$(awk -v enclosure="$enclosure" '$1=="asset" && $2==enclosure {print $3;exit}' "$facts")" || exit 2
   if [ -z "$actual" ]; then
     fail enclosure "$file points at '$enclosure', which is not among the published assets" "$file"
   elif [ "$actual" != "$length" ]; then
