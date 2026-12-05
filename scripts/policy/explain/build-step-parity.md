@@ -1,18 +1,23 @@
 # build-step-parity
 
-State: planned; no executable enforcement is claimed.
+State: implemented for shared CMake matrices and a selected build role's
+original macOS-to-Ubuntu transition.
 
 Contract: Linux and macOS use the same shared install, configure, build and test sequence; product-specific Linux wiring is refused.
-
-Intended home: `scripts/policy/workflow/model.sh`.
 
 `sh scripts/policy/workflow/model.sh build-step-parity --root . --entry
 .github/workflows/ci.yml --out REPORT` checks a shared CMake job that declares
 both Linux and macOS on its runner matrix. The source report binds the exact
 checkout, expands the matrix, and checks the shared install, configure, build,
 and test sequence for each matching configuration. The report distinguishes
-separate late smoke jobs from a shared dual-host build role. Automatic pairing
-across separate build jobs still needs an authored same-product relationship.
+separate late smoke jobs from a shared dual-host build role.
+
+For a migrated build, supply `--macos-baseline COMMIT --job JOB --artifact
+NAME` to compare one role against its full immutable first-parent baseline.
+The check compares the shared installer, configure/build/test commands and
+operative steps, and verifies the same required consumer of the named artifact.
+The gh transition from `21766a5` to `f15fe7e9` exercises this path. Artifact
+byte equivalence and runtime test results have separate evidence contracts.
 
 ## Source context
 
@@ -36,4 +41,5 @@ Binding: Example independently prescribes install@v1 and the shared configure/bu
 >   - run: shipyard-ctest --preset x86_64
 >   ```
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-build-step-parity-test.sh` for paired matrices and
+`tests/policy-build-transition-test.sh` for the original-history comparison.
