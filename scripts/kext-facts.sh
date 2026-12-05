@@ -126,12 +126,10 @@ scan_component() (
   "$xml_python" "$SELF/policy/package-script-paths.py" "$component/PackageInfo" > "$scratch/script-paths" || exit 1
   [ -s "$scratch/script-paths" ] || exit 0
   directory=$component/Scripts
-  [ ! -L "$directory" ] || exit 1
-  if [ -f "$directory" ];then
-    gzip -dc "$directory" > "$scratch/scripts.cpio" || exit 1
-    directory=$(mktemp -d "$scratch/scripts.XXXXXX") || exit 1
-    (cd "$directory" && cpio -id < "$scratch/scripts.cpio" 2>/dev/null) || exit 1
-  fi
+  [ -d "$directory" ] && [ ! -L "$directory" ] || {
+    echo "kext-facts: expected a Stevedore-expanded Scripts directory in $component" >&2
+    exit 1
+  }
   directory=$(CDPATH='' cd -P "$directory" && pwd -P) || exit 1
   tab=$(printf '\t')
   while IFS="$tab" read -r phase relative;do

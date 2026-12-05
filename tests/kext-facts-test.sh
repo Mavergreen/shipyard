@@ -134,4 +134,11 @@ sh "$scripts/artifact-facts.sh" "$w/dist-alternate" "$version" "$w/repo" > "$w/a
 grep -qx "excludelist-script recaulk-$version.pkg postinstall" "$w/alternate-facts" ||
  fail "a bespoke edit in the actual metadata-selected postinstall is reported: $(cat "$w/alternate-facts")"
 
+mkdir "$w/unexpanded"
+cp "$w/alternate-info" "$w/unexpanded/PackageInfo"
+cp "$w/alternate.gz" "$w/unexpanded/Scripts"
+rc=0; sh "$KF" p.pkg --component "$w/unexpanded" > "$w/unexpanded-out" 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && [ ! -s "$w/unexpanded-out" ] && grep -q 'expected a Stevedore-expanded Scripts directory' "$w/err" ||
+ fail "an unexpanded script archive cannot supply a verdict: $(cat "$w/unexpanded-out" "$w/err")"
+
 echo "kext-facts OK"
