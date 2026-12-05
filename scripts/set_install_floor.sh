@@ -189,7 +189,7 @@ concl="$(grep -c '<conclusion file=' "$X/Distribution" || true)"
 [ -z "$CONCLUSION" ] || [ "$concl" -ge 1 ] \
   || { echo "productbuild_floor: the conclusion pane did not make it into $OUT" >&2; exit 1; }
 if [ -n "$PARTS" ];then
-  sh "$SELF/pkg_read.sh" namespace "$X" || { echo 'productbuild_floor: multipart package has an invalid installed namespace' >&2;exit 2; }
+  sh "$SELF/pkg_read.sh" namespace "$X" --manifest-owner "$ID" || { echo 'productbuild_floor: multipart package has an invalid installed namespace' >&2;exit 2; }
   [ ! -d "$output_path" ] || { echo "productbuild_floor: $OUT is a directory" >&2;exit 2; }
   mv -f "$PACKAGE_OUT" "$output_path"
 fi
