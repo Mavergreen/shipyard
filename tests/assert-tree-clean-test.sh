@@ -141,6 +141,24 @@ if (cd "$work/tampered-allow" && sh "$S" > "$work/tampered-log" 2>&1); then
 fi
 grep -q 'leak/output' "$work/tampered-log" || say "the unapproved output must be named"
 
+# spec: scripts/assert-tree-clean.sh -- clone-local history cannot supply new authority for writes.
+mkrepo "$work/replaced-allow"
+repo="$work/replaced-allow"
+original=$(git -C "$repo" rev-parse HEAD)
+printf 'dist/  # clone-local rule\n' > "$repo/.mavericks-intree"
+git -C "$repo" add .mavericks-intree
+tree=$(git -C "$repo" write-tree)
+replacement=$(printf 'Local-only tree.\n' | git -C "$repo" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit-tree "$tree")
+git -C "$repo" reset -q HEAD -- .mavericks-intree
+rm "$repo/.mavericks-intree"
+git -C "$repo" replace "$original" "$replacement"
+(cd "$repo" && sh "$S" --record) >/dev/null 2>&1 || exit 1
+mkdir "$repo/dist"; : > "$repo/dist/output"
+if (cd "$repo" && sh "$S" > "$work/replacement-log" 2>&1); then
+  say "clone-local history must not authorize an in-tree output"
+fi
+grep -q 'dist/output' "$work/replacement-log" || say "the actual committed tree must leave the output exposed"
+
 mkrepo "$work/reasonless-allow"
 printf 'dist/\n' > "$work/reasonless-allow/.mavericks-intree"
 (cd "$work/reasonless-allow" && git add .mavericks-intree \
