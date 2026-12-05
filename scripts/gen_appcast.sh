@@ -114,6 +114,14 @@ SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 [ $# -eq 6 ] || { echo "usage: gen_appcast.sh <channel-title> <version> <pkg-url> <min-os> <notes-file> <enclosure-attrs>" >&2; exit 2; }
 CHANNEL_TITLE="$1"; VER="$2"; URL="$3"; MINOS="$4"; NOTES_FILE="$5"; ENCLOSURE_ATTRS="$6"
 
+# spec: tests/policy-artifact-appcast-xml-test.sh -- plain-text titles and literal enclosure URLs round-trip through XML.
+xml_escape() {
+  printf '%s\n' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'
+}
+channel_xml=$(xml_escape "$CHANNEL_TITLE")
+url_xml=$(xml_escape "$URL")
+floor_xml=$(xml_escape "$MINOS")
+
 # spec: tests/sparkle-comparison-key-test.sh -- the updater and appcast share the numeric comparison domain.
 BUILD_VER=$(sh "$SELF/sparkle-comparison-key.sh" "$VER") || exit "$?"
 
@@ -127,18 +135,18 @@ cat <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>$CHANNEL_TITLE</title>
+    <title>$channel_xml</title>
     <item>
       <title>Version $VER</title>
       <pubDate>$PUBDATE</pubDate>
       <sparkle:version>$BUILD_VER</sparkle:version>
       <sparkle:shortVersionString>$VER</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>$MINOS</sparkle:minimumSystemVersion>
+      <sparkle:minimumSystemVersion>$floor_xml</sparkle:minimumSystemVersion>
       <description><![CDATA[
 <style>body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:13px;}</style>
 $(md_to_html "$NOTES_FILE")
 ]]></description>
-      <enclosure url="$URL" type="application/octet-stream" $ENCLOSURE_ATTRS />
+      <enclosure url="$url_xml" type="application/octet-stream" $ENCLOSURE_ATTRS />
     </item>
   </channel>
 </rss>

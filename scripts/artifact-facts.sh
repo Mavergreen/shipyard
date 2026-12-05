@@ -476,31 +476,12 @@ for f in "$dist"/*; do
       ' "$f" || abort "invalid build-info record $b"
       ;;
     *.xml)
-      # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "The Sparkle
-      #       comparison version must be dotted-numeric AND monotonic" -- the version that IDENTIFIES
-      #       the release is the human shortVersionString; <sparkle:version> is a separate NUMERIC
-      #       comparison key Sparkle can order, deliberately NOT equal to the "-mavericks.N" release
-      #       version, so conformance reads shortVersionString here.
-      ver="$(sed -n 's|.*<sparkle:shortVersionString>\([^<]*\)<.*|\1|p' "$f" | head -1)"
-      minos="$(sed -n 's|.*<sparkle:minimumSystemVersion>\([^<]*\)<.*|\1|p' "$f" | head -1)"
-      url="$(sed -n 's/.*<enclosure[^>]*url="\([^"]*\)".*/\1/p' "$f" | head -1)"
-      len="$(sed -n 's/.*<enclosure[^>]*length="\([^"]*\)".*/\1/p' "$f" | head -1)"
-      printf 'appcast %s %s %s %s %s\n' "$b" "${ver:-unknown}" "${url##*/}" "${len:-0}" "${minos:-none}"
-      [ -z "$url" ] || printf 'enclosure-url %s %s\n' "$b" "$url"
-      # platform: a CDATA body spans lines, and sed is line-oriented, so it cannot isolate one.
-      # spec: tests/artifact-conformance-test.sh -- the <description> CDATA, digested. gen_appcast.sh
-      #       wraps the rendered notes in a leading blank line and an injected <style> block that
-      #       --render-notes never emits; both are stripped so this compares the NOTES against
-      #       notes-render, not gen_appcast's own CDATA wrapping. Emitted with no digest when the
-      #       appcast has no description at all -- the checker treats that as a failure.
-      desc="$(awk '
-        /<!\[CDATA\[/ { inside = 1; sub(/.*<!\[CDATA\[/, ""); }
-        inside {
-          if (match($0, /\]\]>/)) { $0 = substr($0, 1, RSTART - 1); inside = 0 }
-          if ($0 !~ /^[[:space:]]*$/ && $0 !~ /^<style[ >]/) print
-          if (inside == 0) exit
-        }' "$f" | shasum -a 256 | cut -d' ' -f1)"
-      if awk '/<!\[CDATA\[/ { found = 1 } END { exit !found }' "$f"; then
+      # spec: tests/policy-artifact-appcast-xml-test.sh -- the human version, floor, length and notes belong to the same real enclosure item.
+      sh "$SELF/policy/sparkle-appcast-read.sh" --artifact "$f" > "$sa_tmp/appcast-fields" || abort "cannot read appcast $b"
+      IFS=' ' read -r url len ver minos desc < "$sa_tmp/appcast-fields" || abort "incomplete appcast data for $b"
+      printf 'appcast %s %s %s %s %s\n' "$b" "$ver" "${url##*/}" "$len" "$minos"
+      [ "$url" = - ] || printf 'enclosure-url %s %s\n' "$b" "$url"
+      if [ "$desc" != - ]; then
         printf 'appcast-notes %s %s\n' "$b" "$desc"
       else
         printf 'appcast-notes %s\n' "$b"

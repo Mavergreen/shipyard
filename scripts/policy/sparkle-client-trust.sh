@@ -83,16 +83,7 @@ if [ "$rc" -ne 0 ] || { [ "$code" != 200 ] && [ "$code" != 000 ]; }; then
 fi
 retries
 
-# platform: a stock Mavericks host supplies Python 2.7. Linux release jobs use Python 3.
-if command -v python3 >/dev/null 2>&1; then
-  xml_python=python3
-elif command -v python >/dev/null 2>&1; then
-  xml_python=python
-else
-  say 'cannot read the live XML feed without Python'
-  exit 1
-fi
-URL="$("$xml_python" "$SELF/policy/sparkle-live-enclosure.py" "$T/feed.xml")" || {
+URL="$(sh "$SELF/policy/sparkle-appcast-read.sh" "$T/feed.xml")" || {
   say "the live feed $FEED offers no unique readable enclosure -- cannot tell which key installed clients trust"
   exit 1
 }
