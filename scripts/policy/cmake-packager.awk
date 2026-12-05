@@ -57,6 +57,10 @@ function token(text, quoted) {
  if(depth!=1 || !invocation)return
  position++
  if(network) {download_token(text);return}
+ if(test_discovery) {
+  if(command=="include" && position==1 && text=="CTest")print "ctest"
+  return
+ }
  if(consumer_prefix) {consumer_token(text);return}
  if(compiler && command=="include") {
   if (position==1 && text~/(^|\/)RequireAppleClang([.]cmake)?$/)print "RequireAppleClang"
@@ -150,7 +154,11 @@ function start_bracket(remainder,is_comment, open) {
    flush()
    if(ch=="(") {
     if(!depth) {
-     if(consumer_prefix)invocation=(command~/^(find_package|include|set|list)$/)
+     if(test_discovery) {
+      invocation=(command=="include")
+      if(command=="enable_testing")print "ctest"
+     }
+     else if(consumer_prefix)invocation=(command~/^(find_package|include|set|list)$/)
      else if(network)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate)$/)
      else invocation=(command~/^(execute_process|add_custom_command|add_custom_target|add_test|externalproject_add|externalproject_add_step)$/ || (compiler && command~/^(include|set)$/))
      position=exec_next=target_all=named_test=0
