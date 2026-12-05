@@ -1,10 +1,12 @@
 # clang-default-config
 
-State: planned; no executable enforcement is claimed.
+State: implemented by `scripts/policy/clang-default-config.sh`.
 
-Contract: The compiler default config links librecaulk at the tail before -lSystem; Recaulk-free probes use --no-default-config rather than stripped flags or the driver .bin directly.
-
-Intended home: `scripts/fetch_clang22.sh`.
+The check reads actual x86_64 Mavericks link plans from both pinned driver
+entry points. A normal plan must place `librecaulk.a` after the object and
+before `-lSystem`. The same probe with `--no-default-config` must omit
+both Recaulk archives. Both profiles use the delivered driver entry point.
+The strict host fixture verifies these plans without running the linker.
 
 ## Source context
 
@@ -27,4 +29,4 @@ Binding: Finding: clang22-every-host and no-clt-native: host-specific pinned cla
 > `ld64`, `libtool`, `ar`, `otool`, `lipo` or `nm`, on any host. This is the step toward a family-owned
 > distribution that replaces the Command Line Tools.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+See `tests/policy-clang-default-config-test.sh` for the native and Linux check.

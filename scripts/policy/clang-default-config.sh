@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: tests/clang-default-config-test.sh -- verify the actual default and opted-out link plans without invoking the linker.
+# spec: tests/policy-clang-default-config-test.sh -- verify the actual default and opted-out link plans without invoking the linker.
 set -eu
 LC_ALL=C; export LC_ALL
 unset CCC_OVERRIDE_OPTIONS
