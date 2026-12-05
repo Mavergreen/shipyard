@@ -4,12 +4,17 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
-root=;out=;snapshot=
+root=;out=;snapshot=;rule=script-location
 while [ "$#" -gt 0 ];do
  [ "$#" -ge 2 ] || exit 2
- case "$1" in --root)root=$2;;--out)out=$2;;--snapshot)snapshot=$2;;*)exit 2;;esac
+ case "$1" in --root)root=$2;;--out)out=$2;;--snapshot)snapshot=$2;;--contract)rule=$2;;*)exit 2;;esac
  shift 2
 done
+case "$rule" in
+ script-location)lexer=script-location;;
+ shared-publisher-only)lexer=publisher-source;;
+ *)exit 2;;
+esac
 [ -d "$root" ] && [ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
 parent=$(CDPATH='' cd "$(dirname "$out")" && pwd -P);out=$parent/$(basename "$out")
@@ -19,9 +24,10 @@ trap 'rm -rf "$w";[ -z "$pending" ] || rm -f "$pending"' EXIT
 . "$SELF/freeze-source-set.sh"
 tab=$(printf '\t')
 : > "$w/results"
+: > "$w/publisher-routes"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
 result() {
- printf 'result\tscript-location\t%s\t%s\t%s\t%s\n' "$1" "$(field "$2")" "$(field "$3")" "$(field "$4")" >> "$w/results"
+ printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$rule" "$1" "$(field "$2")" "$(field "$3")" "$(field "$4")" >> "$w/results"
 }
 trusted_locator() {
  locator=$(awk '
@@ -55,11 +61,15 @@ trace() (
   else provider=drifted;fi
  fi
  calls=$w/calls-$depth
- awk -v check=script-location -f "$SELF/../host-tools.awk" "$script" > "$calls" || exit 2
+ awk -v check="$lexer" -f "$SELF/../host-tools.awk" "$script" > "$calls" || exit 2
  if awk -F '\t' '$2=="@cwd" {moved=1} END{exit !moved}' "$calls";then checkout=0;fi
  while IFS="$tab" read -r line operation path;do
   subject=$source_label:$line
   case "$operation" in
+   @publish)
+    result fail "$subject" "authored shell uses $path to publish a release" 'call the shared publish-release workflow';;
+   @opaque)
+    result blocked "$subject" 'the workflow runs shell text whose publication commands cannot be resolved' 'invoke tracked shell source or call the shared publisher directly';;
    @cwd);;
    @location-override)provider=overridden;;
    @absolute-helper)
@@ -83,7 +93,7 @@ trace() (
     if [ -f "$w/staged/$path" ];then
      if [ "$checkout" = 1 ];then
       trace "$w/staged/$path" "$source_label/$path" "$checkout" "$provider" "$((depth+1))" "$visited" || exit 2
-     elif [ "$provider" != installed ];then
+     elif [ "$rule" = shared-publisher-only ] || [ "$provider" != installed ];then
       result blocked "$subject" 'the local wrapper cannot be bound to the selected checkout directory' 'use a direct shared helper or keep script invocation in the verified checkout'
      fi
     fi;;
@@ -91,12 +101,67 @@ trace() (
   esac
  done < "$calls"
 )
+publisher_authority() {
+ [ "$canonical_root" = 1 ] && [ "$path" = .github/workflows/publish-release.yml ] || return 1
+ case "${publisher_proof-}" in pass)return 0;;fail)return 1;;esac
+ publisher_proof=fail
+ for contract in version-rechecked release-assets-complete release-token-scoped-tag;do
+  sh "$SELF/workflow/publisher-retry.sh" --contract "$contract" --workflow "$w/staged/$path" --out "$w/$contract.report" || return 1
+  awk -F '\t' -v id="$contract" '$1=="result" && $2==id && $3=="pass" {pass=1} END{exit !pass}' "$w/$contract.report" || return 1
+ done
+ publisher_proof=pass
+}
+publisher_uses() {
+ awk -f "$SELF/structured/json-library.awk" -f "$SELF/workflow/expressions.awk" -f "$SELF/workflow/publisher-source-model.awk" "$w/model" > "$w/uses" || return 2
+ while IFS="$tab" read -r kind operand reference;do
+  location=$(printf '%s' "$operand" | sh "$SELF/format.sh" decode) || return 2
+  subject=$path:$location
+  if [ "$kind" = publish-job ];then
+   case "$path" in
+    .github/workflows/release.yml|.github/workflows/release.yaml|.github/workflows/promote.yml|.github/workflows/promote.yaml)
+     printf 'entry\t%s\t%s\n' "$path" "$location" >> "$w/publisher-routes";;
+   esac
+   continue
+  fi
+  target=$(printf '%s' "$reference" | sh "$SELF/format.sh" decode) || return 2
+  case "$kind:$target" in
+   job:./.github/workflows/*.yml|job:./.github/workflows/*.yaml)
+    if [ ! -f "$w/staged/${target#./}" ];then
+     result blocked "$subject" 'the called local workflow has no frozen tracked source' 'track the called workflow or call the shared publisher directly'
+     printf 'missing\t%s\t%s\n' "$path" "${location%/uses}" >> "$w/publisher-routes"
+    else
+     printf 'local\t%s\t%s\t%s\n' "$path" "${location%/uses}" "${target#./}" >> "$w/publisher-routes"
+    fi
+    continue;;
+  esac
+  normalized=$(printf '%s' "$target" | tr '[:upper:]' '[:lower:]')
+  case "$kind:$normalized" in
+   job:*/.github/workflows/publish-release.yml@*|job:*/.github/workflows/publish-release.yaml@*)
+    if [ "${normalized%@*}" = mavergreen/shipyard/.github/workflows/publish-release.yml ] &&
+       [ "${target%@*}" = "${target%/.github/workflows/*}/.github/workflows/publish-release.yml" ] &&
+       printf '%s\n' "${target##*@}" | awk '/^v1([.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*))?$/ {ok=1} END{exit !ok}';then
+     printf 'shared\t%s\t%s\n' "$path" "${location%/uses}" >> "$w/publisher-routes"
+     result pass "$subject" 'the job calls the canonical shared publisher on its v1 release line' -
+    else
+     result fail "$subject" 'the publish workflow reference does not select the canonical v1 publisher' 'call Mavergreen/shipyard/.github/workflows/publish-release.yml@v1'
+    fi;;
+   step:softprops/action-gh-release@*|step:ncipollo/release-action@*|step:actions/create-release@*|step:actions/upload-release-asset@*)
+    if [ "$normalized" = softprops/action-gh-release@v3 ] && publisher_authority;then
+     printf 'shared\t%s\t%s\n' "$path" "${location%/steps/*}" >> "$w/publisher-routes"
+     result pass "$subject" 'the canonical publisher binds its release action to the version, artifact, and caller-token gates' -
+    else
+     result fail "$subject" 'an authored release action bypasses the validated shared publisher' 'call the shared publish-release workflow'
+    fi;;
+  esac
+ done < "$w/uses"
+}
 workflow() {
  rm -f "$w/model" || return 2
  sh "$SELF/workflow/model.sh" read "$w/staged/$path" --out "$w/model" &&
  sh "$SELF/structured/bind-source.sh" "$w/model" "$w/staged/$path" yaml &&
+ if [ "$rule" = shared-publisher-only ];then publisher_uses || return 2;fi
  SHIPYARD_LOCAL_INSTALL=$local_install awk -f "$SELF/structured/json-library.awk" -f "$SELF/workflow/expressions.awk" \
-  -f "$SELF/workflow/script-location-model.awk" "$w/model" > "$w/steps" || return 2
+  -v source_kind="$source_kind" -f "$SELF/workflow/script-location-model.awk" "$w/model" > "$w/steps" || return 2
  while IFS="$tab" read -r job step checkout provider command;do
   : > "$w/visited"
   printf '%s' "$command" | sh "$SELF/format.sh" decode > "$w/step" || return 2
@@ -105,38 +170,58 @@ workflow() {
 }
 inspect() {
  sh "$SELF/source-scope.sh" "$root" "$w/source" --out "$w/authored" || return 2
- awk -F '\t' '
+ awk -F '\t' -v rule="$rule" '
   $1=="subject" && $7=="tracked" {
    if($2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/)print "workflow\t" $2 "\t" $5
+   else if(rule=="shared-publisher-only" && $2~/^[.]github\/actions\/.+\/action[.]ya?ml$/)print "composite\t" $2 "\t" $5
    else if($2==".github/actions/install/action.yml")print "installer\t" $2 "\t" $5
    else if($2~/[.](sh|bash)$/)print "shell\t" $2 "\t" $5
   }
  ' "$w/authored" > "$w/subjects" || return 2
  policy_freeze_source_set "$root" "$w/subjects" "$w/staged" "$w/staged-inventory" || return 2
- local_install=0
+ local_install=0;canonical_root=0
  policy_root=$(CDPATH='' cd "$SELF/../.." && pwd -P) || return 2
  if [ "$root" = "$policy_root" ] ||
     { sh "$SELF/git-read.sh" "$root" github-repository > "$w/origin" 2>/dev/null &&
       grep -ixq 'Mavergreen/shipyard' "$w/origin"; };then
+  if [ "$root" = "$policy_root" ] ||
+     cmp -s "$w/staged/.github/workflows/publish-release.yml" "$policy_root/.github/workflows/publish-release.yml";then
+   canonical_root=1
+  fi
   if cmp -s "$w/staged/.github/actions/install/action.yml" "$policy_root/.github/actions/install/action.yml" &&
      cmp -s "$w/staged/scripts/policy/shipyard-install-environment.sh" "$SELF/shipyard-install-environment.sh";then
    local_install=1
   fi
  fi
  while IFS="$tab" read -r source_kind encoded digest;do
-  [ "$source_kind" = workflow ] || continue
+  case "$source_kind" in workflow|composite);;*)continue;;esac
   path=$(policy_decode_path "$encoded") || return 2
   workflow || return 2
  done < "$w/subjects"
+ if [ "$rule" = shared-publisher-only ];then
+  awk -F '\t' -f "$SELF/workflow/publisher-routes.awk" "$w/publisher-routes" > "$w/publisher-missing" || return 2
+  while IFS="$tab" read -r verdict subject;do
+   case "$verdict" in
+    fail)result fail "$subject" 'the publish job does not reach the shared publisher' 'call the canonical shared publisher directly or through a tracked reusable workflow';;
+    blocked)result blocked "$subject" 'the publish job has an unresolved local publication route' 'provide a tracked non-cyclic route to the shared publisher';;
+    *)return 2;;
+   esac
+  done < "$w/publisher-missing"
+ fi
 }
 sh "$SELF/snapshot.sh" --root "$root" --out "$w/source"
 if [ -n "$snapshot" ];then cmp -s "$snapshot" "$w/source" || exit 2;fi
-if ! inspect;then result blocked . 'the authored workflow script bindings could not be resolved' 'restore complete supported tracked source';fi
+if ! inspect;then result blocked . 'the authored workflow source bindings could not be resolved' 'restore complete supported tracked source';fi
 if ! sh "$SELF/snapshot.sh" --root "$root" --out "$w/current" || ! cmp -s "$w/source" "$w/current";then
  : > "$w/results"
- result blocked . 'source changed during script location inspection' 'check a fresh complete source snapshot'
+ result blocked . 'source changed during authored workflow inspection' 'check a fresh complete source snapshot'
 fi
-if [ ! -s "$w/results" ];then result not-applicable . 'no shared helper location was observed in the workflow shell source' -;fi
+if [ ! -s "$w/results" ];then
+ case "$rule" in
+  script-location)result not-applicable . 'no shared helper location was observed in the workflow shell source' -;;
+  shared-publisher-only)result not-applicable . 'no supported release publication was observed in the authored workflow source' -;;
+ esac
+fi
 printf 'schema\tshipyard-policy/v1\n' > "$w/report"
 sort -u "$w/results" > "$w/ordered"
 cat "$w/ordered" >> "$w/report"

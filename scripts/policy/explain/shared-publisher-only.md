@@ -1,8 +1,23 @@
 # shared-publisher-only
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for authored workflow source.
 
-Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
+Runner: `scripts/policy/workflow/script-location.sh --contract shared-publisher-only
+--root PRODUCT --out NEW_REPORT`. Tier: workflow.
+
+The native workflow model checks typed reusable jobs and action steps in frozen
+tracked workflows and composite action descriptors. The shared v1 publisher is
+the accepted public release route. Named publish jobs in release and promotion
+workflows must reach it, either directly or through tracked reusable jobs.
+The canonical Shipyard implementation uses its existing version, asset, and
+caller-token checks to establish the authority for its release action.
+
+The shell reader rejects direct `gh release create` and `gh release upload`,
+writes to the GitHub Releases API through `gh api`, and follows tracked literal
+shell invocations bound to the same checkout. It reports a blocked result for an
+unavailable local reusable workflow or an opaque shell command string.
+The report covers these supported authored call sites and GitHub actions. GitHub
+run results and the internals of unrelated remote actions require their own evidence.
 
 ## Source context
 
@@ -59,4 +74,4 @@ Binding: Finding:  release-model-declared/version-derived/version-linux-gate/rel
 >    `cancel-in-progress` naming `pull_request`. (Not `cancel-in-progress: false`: it protects the
 >    RUNNING run, not the QUEUED one, and the gate rejects it.)
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` for the current registry state.

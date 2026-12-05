@@ -74,5 +74,12 @@ $1~/^(map|list|scalar)$/ {
 }
 END {
  if(failed)exit 2
- for(i=1;i<=n;i++)job_locations(jobs[i])
+ if(source_kind=="composite" && value["$/runs/using"]=="composite") {
+  for(i=0;("$/runs/steps/" i) in kind;i++) {
+   step="$/runs/steps/" i
+   shell=value[step "/shell"];body=value[step "/run"]
+   if(body!="" && shell~/^(sh|bash|dash|ksh|zsh)([ \t]|$)/)
+    print "composite\t" i "\t0\tunbound\t" enc(body)
+  }
+ } else for(i=1;i<=n;i++)job_locations(jobs[i])
 }
