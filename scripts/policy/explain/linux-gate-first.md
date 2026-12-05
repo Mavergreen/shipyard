@@ -11,6 +11,11 @@ reusable workflows, verifies their complete runner inventory and checks
 callable-only workflows through their callers. A local dependency chain
 that can bypass prerequisite failure cannot supply this guarantee.
 Existing grandfathered entries apply to their exact repository and job.
+The installed shared Linux workflow catalog identifies which Shipyard reusable
+workflow paths qualify at supported v1 references. Its test binds each path
+to a callable workflow in this source tree and checks that every authored
+job runs on Ubuntu. Workflow execution at a particular remote ref requires
+its own evidence.
 
 ## Source context
 

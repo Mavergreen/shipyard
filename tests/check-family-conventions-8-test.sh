@@ -135,6 +135,12 @@ $MAC
     needs: [conventions]" ci.yml:mac
 passes "check 38: a call to shipyard's family-conventions.yml is a Linux gate" "$work/lg-conv"
 
+wf ownrelease "  release:
+    uses: Mavergreen/shipyard/.github/workflows/release.yml@v1
+$MAC
+    needs: [release]" ci.yml:mac
+fails "check 38: Shipyard's non-callable release workflow cannot be the Linux predecessor" "$work/lg-ownrelease" 'linux-gate ci.yml:mac'
+
 wf remote "  elsewhere:
     uses: Someone/else/.github/workflows/x.yml@v1
 $MAC

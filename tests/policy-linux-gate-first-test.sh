@@ -61,6 +61,34 @@ run 1 fail tolerated-prerequisite
 run 0 pass legacy-prerequisite-topology --topology-only
 sed 's|./.github/workflows/linux.yml|Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1|' "$w/entry" > "$paths/release.yml"
 run 0 pass shared-ubuntu-workflow
+sed 's|./.github/workflows/linux.yml|Mavergreen/shipyard/.github/workflows/linux-host.yml@v1.2.3|' "$w/entry" > "$paths/release.yml"
+run 0 pass shared-linux-pinned-workflow
+# spec: scripts/policy/explain/linux-gate-first.md -- pair installed reusable identities with callable Ubuntu source.
+workflow=$here/scripts/policy/workflow
+while IFS= read -r reusable;do
+ source=$here/.github/workflows/$reusable
+ sh "$workflow/model.sh" read "$source" --out "$w/catalog-model"
+ sh "$here/scripts/policy/structured/bind-source.sh" "$w/catalog-model" "$source" yaml
+ awk -F '\t' '
+  $2=="$/on/workflow_call" ||
+  ($2=="$/on" && $4=="workflow_call") ||
+  ($2~/^[$]\/on\/[0-9]+$/ && $4=="workflow_call") {called=1}
+  $1=="map" && $2~/^[$]\/jobs\/[^\/]+$/ {n=split($2,path,"/");print path[n];jobs++}
+  $1=="scalar" && $2~/^[$]\/jobs\/[^\/]+\/uses$/ {nested=1}
+  END{exit !called || !jobs || nested}
+ ' "$w/catalog-model" > "$w/catalog-jobs"
+ sh "$workflow/macos-jobs.sh" --platforms "$source" > "$w/catalog-platforms"
+ awk -F '\t' '$1=="linux" && NF==2 {print $2;next} {bad=1} END{exit !NR || bad}' "$w/catalog-platforms" > "$w/catalog-linux"
+ LC_ALL=C sort "$w/catalog-jobs" > "$w/catalog-jobs.sorted"
+ LC_ALL=C sort -u "$w/catalog-linux" > "$w/catalog-linux.sorted"
+ cmp "$w/catalog-jobs.sorted" "$w/catalog-linux.sorted"
+ rm "$w/catalog-model"
+done < "$workflow/shared-linux-workflows"
+for unqualified in release.yml missing-gate.yml family-conventions.yaml;do
+ sed "s|./.github/workflows/linux.yml|Mavergreen/shipyard/.github/workflows/$unqualified@v1|" "$w/entry" > "$paths/release.yml"
+ run 1 fail "nonqualifying-$unqualified"
+ run 1 fail "legacy-nonqualifying-$unqualified" --topology-only
+done
 cp "$w/entry" "$paths/release.yml"
 sed 's/matrix.os/vars.unavailable/' "$w/linux" > "$paths/linux.yml"
 run 2 blocked opaque-runner

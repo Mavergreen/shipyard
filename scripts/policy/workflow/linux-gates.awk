@@ -4,6 +4,12 @@ function record(state,subject,reason,remedy) {
  print "result\t" contract "\t" state "\t" subject "\t" enc(reason) "\t" enc(remedy)
  count++;if(state=="fail")failed_check=1;if(state=="blocked")blocked=1
 }
+function declared_shared_linux(target, part, reference) {
+ if(split(target,part,"/")!=5 || tolower(part[1])!="mavergreen" || tolower(part[2])!="shipyard" ||
+    part[3]!=".github" || part[4]!="workflows")return 0
+ if(split(part[5],reference,"@")!=2 || reference[2]!~/^v1([.][0-9]+[.][0-9]+)?$/)return 0
+ return reference[1] in shared_linux
+}
 function likely_linux(wf,j, key,target,i,child,p,all,uncertain,mac_work) {
  key=wf SUBSEP j
  if(key in runner)return runner[key]
@@ -24,7 +30,7 @@ function likely_linux(wf,j, key,target,i,child,p,all,uncertain,mac_work) {
    }
    p=(mac_work?"mac":uncertain?"unknown":all && jobs[target]?"linux":"other")
   }
- } else if(tolower(target)~/^mavergreen\/shipyard\/[.]github\/workflows\/[^\/@]+[.]ya?ml@v1([.][0-9]+[.][0-9]+)?$/)p="linux"
+ } else if(declared_shared_linux(target))p="linux"
  else p="other"
  active_runner[key]--
  return runner[key]=p
@@ -86,6 +92,11 @@ FILENAME==headers {
  }
  next
 }
+FILENAME==shared_catalog {
+ if($0!~/^[a-z][a-z0-9-]+[.]yml$/ || shared_linux[$0]++)fail("invalid shared Linux workflow identity")
+ shared_count++
+ next
+}
 FILENAME==grandfathering {
  owner=ENVIRON["SHIPYARD_LINUX_GATE_REPO"];prefix="linux-gate " owner " "
  if(owner!="" && index($0,prefix)==1)grandfather[substr($0,length(prefix)+1)]=1
@@ -116,6 +127,7 @@ FILENAME==grandfathering {
 }
 END {
  if(failed)exit 2
+ if(!shared_count)fail("shared Linux workflow catalog is empty")
  for(wf in source) {
   if(contract!="linux-gate-first" && wf!=ENVIRON["SHIPYARD_EARLY_RELEASE"])continue
   if(contract=="pins-early" && ENVIRON["SHIPYARD_EARLY_CALLER"]=="")continue
