@@ -125,7 +125,8 @@ MAVERGREEN_PRODUCT_NAMES="$work/product-names"; export MAVERGREEN_PRODUCT_NAMES
 mkprod() {  # $1 = name, $2 = yes: the release carries its standalone archive
   r="$work/src/$1.release"; st="$work/stage-$1"; t="$st/usr/local/mavergreen/$1"; mkdir -p "$r" "$t/bin"; printf 'v1\n' > "$r/.tag"
   printf '#!/bin/sh\necho %s\n' "$1" > "$t/bin/$1"; chmod 755 "$t/bin/$1"
-  printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>identifier</key><string>dev.mavergreen.%s</string><key>product</key><string>%s</string></dict></plist>\n' "$1" "$1" > "$t/mavergreen.plist"
+  # spec: scripts/artifact-facts.sh -- the paired archive reads the component's complete versioned manifest.
+  sh "$here/../scripts/render-manifest.sh" --stage "$st" --product "$1" --name "$1" --version 1 >/dev/null
   "$STEVEDORE" component --root "$st" --identifier "dev.mavergreen.$1" --version 1 --install-location / \
     --mtime 1700000000 --out "$r/$1-1.pkg" >/dev/null || { echo "FAIL: stevedore could not build $1's fixture pkg"; exit 1; }
   [ "$2" = yes ] || return 0
