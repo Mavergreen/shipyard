@@ -102,7 +102,7 @@ host-libcxx-built	operation	linux-host-cxx-prefix	host-libcxx.sh	typed	none	host
 host-parity	runtime	declared	-	typed	scoped	host-parity.md	planned	check	runtime	legacy-home=scripts/test-evidence.sh	pending
 host-tools-declared	operation	tracked-scripts-after-host-policy-adoption	host-tools-declarations.sh	typed	none	host-tools-declared.md	implemented	check-host-tools	conventions-check	whole-tracked-script-inventory-and-host-headers	tests/check-host-tools-test.sh
 host-update-permission	decision	declared	-	typed	scoped	host-update-permission.md	planned	check	decision	legacy-home=scripts/lifecycle-preflight.sh	pending
-icon-explicit	artifact	declared	-	typed	scoped	icon-explicit.md	planned	check	artifact	legacy-home=scripts/check-preset-icons.sh	pending
+icon-explicit	operation	configured-main-or-updater-app	icon-decision.cmake	typed	none	icon-explicit.md	implemented	validate-icon-decision	cmake-configure	declared-icon-file-registered-placeholder-and-explicit-generic-opt-in	tests/updater_generic_icon.bats
 identifier	artifact	declared	rules/artifact.sh	typed	scoped	identifier.md	implemented	check	artifact	source-planned-dist,pinned-package-reader	tests/artifact-conformance-identity-test.sh
 identifier-stable	decision	declared	-	typed	scoped	identifier-stable.md	planned	check	decision	legacy-home=scripts/render-manifest.sh	pending
 ingredient-bullet-folding	operation	ingredient-notes	rules/ingredient-notes.sh	typed	none	ingredient-bullet-folding.md	implemented	render-ingredient-notes	ingredient-notes	same-file-moved-and-linked-pin-ownership	tests/ingredient-notes-test.sh
