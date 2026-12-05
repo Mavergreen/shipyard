@@ -1,14 +1,13 @@
 # notes-location
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for explicitly titled standing documentation in the generated and published body.
 
-Existing or intended home: `scripts/lifecycle-preflight.sh`. Tier: decision.
+Runner: `scripts/policy/notes-location.awk`. Tier: operation.
 
-The release-body validator rejects standalone Markdown headings for installation,
+The release-body validator rejects standalone Markdown and simple HTML headings for installation,
 install steps, usage, and known limits or limitations. Fenced examples and
 release-specific change headings remain valid. The generator strips the retired
-human-edit mark and the validator refuses a body that still carries it. These
-checks leave the placement of arbitrary prose for review.
+human-edit mark and the validator refuses a body that still carries it. The placement of untitled prose remains an editorial judgment.
 
 ## Source context
 
