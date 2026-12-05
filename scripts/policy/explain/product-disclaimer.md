@@ -1,6 +1,13 @@
 # product-disclaimer
 
-State: planned migration; this entry does not claim portable enforcement.
+State: a portable check measures the supported README form. Migration into
+each product’s release workflow is still planned.
+
+Run `sh scripts/policy/product-disclaimer.sh README.md` to check the README
+for a standalone statement of unofficial community build and non-affiliation.
+Wrapping and Markdown bold are accepted. Quotations, comments and code
+examples cannot provide the statement. Identifying the relevant upstream
+project and reviewing the wording remain editorial decisions.
 
 Existing or intended home: `scripts/render-manifest.sh`. Tier: decision.
 
