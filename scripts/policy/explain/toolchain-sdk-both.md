@@ -1,6 +1,14 @@
 # toolchain-sdk-both
 
-State: planned; no executable enforcement is claimed.
+State: the installed and packaged clang22 manifest can be measured. A merged
+release with unconditional dependencies on both SDKs is still pending.
+
+Run `sh scripts/policy/toolchain-sdk-dependencies.sh --package PKG` on the
+merged candidate, or use `--manifest FILE` on the staged or installed manifest.
+The check uses the unique manifest and requires both SDK products in the
+unconditional dependency array. It detects the current split clang22 manifest,
+which requires sdk10-9 and lacks sdk11-3. The check does not exercise either SDK
+with the compiler.
 
 Contract: A toolchain installation requires sdk10-9 and sdk11-3 on every host, so explicit supported targets resolve floor and SDK without extra consumer flags.
 
