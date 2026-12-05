@@ -1,8 +1,16 @@
 # ingredient-changes-reported
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented for appcast release workflows with a same-tree shared publisher.
 
-Existing or intended home: `.github/workflows/repackage-on-ingredient-bump.yml`. Tier: workflow.
+Runner: `scripts/policy/workflow/ingredient-notes-route.sh --root PRODUCT
+--entry .github/workflows/release.yml --out NEW_REPORT`. Tier: workflow.
+
+The shared renderer selects ingredient changes using the caller's pin ownership
+and the portable release baseline. The workflow check reuses the source-bound
+notes transfer proof, then verifies that a required shared appcast command
+reads the same generated path before its containing directory is uploaded. A
+known rewrite of the notes fails. An intervening command or publisher whose
+source cannot be bound yields a blocked result.
 
 ## Source context
 
@@ -50,4 +58,4 @@ Binding: Finding:  ingredient-tracked/repackage-caller/ingredient-changes-report
 >    Wire `ingredient-notes.sh` into the notes step and `check-ingredient-pins.sh` into CI so releases
 >    state which ingredient moved.
 
-Run `shipyard-check --list` for migration state. A source binding is not executable proof.
+Run `shipyard-check --list` for the current registry state.
