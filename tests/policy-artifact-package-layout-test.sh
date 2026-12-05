@@ -69,5 +69,12 @@ rc=0
 sh "$facts_reader" "$w/dist" 1.2-mavericks.1 "$r" > "$w/split-facts" 2> "$w/error" || rc=$?
 [ "$rc" = 0 ] || { echo "FAIL: genuine split bundle producer returned $rc";cat "$w/error";exit 1; }
 awk -v asset="$asset" '$1=="bundle" && $2==asset && $3=="Applications/Split.app" && $4=="org.libsdl.split-fixture" {n++} END{exit n!=1}' "$w/split-facts" || { echo 'FAIL: bundle composed by distinct component locations was omitted';failures=1; }
+# spec: scripts/policy/explain/compat-floor.md -- the existence of Distribution makes an installer floor mandatory, even alongside an appcast.
+sed '/<allowed-os-versions>/d' "$w/Distribution" > "$w/NoFloorDistribution"
+rm "$w/dist/$asset"
+"$sd" product --distribution "$w/NoFloorDistribution" --package "$w/component.pkg" --package "$w/executable.pkg" --package "$w/resources.pkg" --mtime 1700000000 --out "$w/dist/$asset" > "$w/repack.log" 2>&1 || { cat "$w/repack.log";exit 1; }
+sh "$facts_reader" "$w/dist" 1.2-mavericks.1 "$r" > "$w/no-floor.facts"
+awk -v asset="$asset" '$1=="pkg" && $2==asset && $4=="missing" {n++} END{exit n!=1}' "$w/no-floor.facts" ||
+ { echo 'FAIL: product archive with no installer floor was measured as a bare component';failures=1; }
 [ "$failures" = 0 ] || exit 1
 printf 'PASS: policy-artifact-package-layout\n'

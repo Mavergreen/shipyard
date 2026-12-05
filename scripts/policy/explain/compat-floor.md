@@ -1,8 +1,15 @@
 # compat-floor
 
-State: planned migration; this entry does not claim portable enforcement.
+State: implemented through final distribution conformance. The check
+records the deployment floor independently from the SDK version on
+shipped Mach-O slices. A product archive supplies its own install floor.
+A component package supplies the host minimum in an appcast that names
+that exact enclosure. Slices without usable deployment metadata and
+recorded exceptions are disclosed in the result.
 
-Existing or intended home: `scripts/assert_binary_compatible.sh`. Tier: artifact.
+Implementation: `scripts/artifact-facts.sh`,
+`scripts/check-artifact-conformance.sh`, and the early build guard
+`scripts/assert_binary_compatible.sh`. Tier: artifact.
 
 ## Source context
 
