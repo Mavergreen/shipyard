@@ -11,9 +11,12 @@ The compiled fixture also loads a runtime with the same basename and a
 `libcxx22` parent from a private vendor path, which is reported. The installed
 package reader also resolves a loader-relative reference when the target file
 is physically present in the measured package. It reports a private copy and
-retains the canonical runtime and links that resolve to it. Runtime search
-across `@rpath`, external dependencies, relocatable archives, and complete
-prelink producer coverage remain open.
+retains the canonical runtime and links that resolve to it. For an executable
+using `@rpath/libc++abi.1.dylib`, the reader can also prove a same-slice dylib
+in the first run-path entry of the measured package. An earlier unresolved
+entry withholds a selected-runtime finding. Later run paths, inherited loader
+chains, external dependencies, relocatable archives, and complete prelink
+producer coverage remain open.
 
 ## Source context
 

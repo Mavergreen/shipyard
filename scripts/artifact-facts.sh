@@ -89,14 +89,16 @@ cxxabi_allowlist() {  # the allow-list, fetched at most once per run, into $cxxa
   printf '%s\n' "$_al" | awk '$1 == "__ZTVN10__cxxabiv119__pointer_type_infoE" || $1 == "__ZTVN10__cxxabiv129__pointer_to_member_type_infoE" { $2 = "hidden" } 1' \
     > "$cxxabi_tmp/allow"
 }
-cxxabi_facts() {  # $1 = artifact, $2 = file, $3 = encoded path, $4 = volume, $5 = relative path.
+cxxabi_facts() {  # $1 = artifact, $2 = file, $3 = encoded path, $4 = volume, $5 = relative path, $6 = Mach-O slices.
   if [ -z "$cxxabi_tmp" ]; then
     cxxabi_tmp="$(mktemp -d "${TMPDIR:-/tmp}/cxxabi-facts.XXXXXX")"   # template: 10.9 BSD mktemp requires one
     trap 'rm -rf "$sa_tmp" ${cxxabi_tmp:+"$cxxabi_tmp"}' EXIT
   fi
   command -v "$NM" >/dev/null 2>&1 \
     || { _mf_why="NM: $NM not found; set NM to a Mach-O nm such as clang22's llvm-nm"; return 1; }
-  _cx="$(sh "$SELF/macho-cxxabi.sh" "$2" 2>"$cxxabi_tmp/err")" || {
+  _cx_rpath=
+  case "$1" in *.pkg) _cx_rpath=--first-rpath ;; esac
+  _cx="$(sh "$SELF/macho-cxxabi.sh" ${_cx_rpath:+"$_cx_rpath"} "$2" 2>"$cxxabi_tmp/err")" || {
     _mf_why="cannot read the C++ runtime symbols of $1:$3 (macho-cxxabi.sh exit $?): $(sed -n 's/^macho-cxxabi: //p' "$cxxabi_tmp/err" | head -1 | sed 's/ could not read .*//')"; return 1; }
   case "$_cx" in
     *" defines "*)
@@ -116,6 +118,21 @@ cxxabi_facts() {  # $1 = artifact, $2 = file, $3 = encoded path, $4 = volume, $5
            { [ "$_cx_resolved" = /usr/lib/libc++abi.dylib ] || [ -f "$4$_cx_resolved" ]; };then
           _cx_selected=$_cx_resolved
         fi;;
+      *.pkg:@rpath/libc++abi.1.dylib)
+        # spec: tests/artifact-facts-cxxabi-test.sh -- use only an executable's first run path in its measured package volume.
+        # spec: scripts/policy/explain/cxxabi-single.md -- an unknown earlier path or loader chain prevents a resolution claim.
+        printf '%s\n' "$6" | awk -v a="$_ca" '$1==a && $2=="EXECUTE" {found=1} END {exit !found}' || continue
+        _cx_first=$(printf '%s\n' "$_cx" | awk -v a="$_ca" '$1==a && $2=="first-rpath" {sub(/^[^ ]+ first-rpath /,"");print;exit}')
+        case "$_cx_first" in
+          @loader_path/*|@executable_path/*) _cx_lookup="$(dirname "./$5")/${_cx_first#*/}/${_cv#@rpath/}" ;;
+          /*) _cx_lookup="$_cx_first/${_cv#@rpath/}" ;;
+          *) continue ;;
+        esac
+        _cx_resolved=$(shipyard_standalone_resolve_link "$4" "$_cx_lookup" volume) || continue
+        [ -f "$4$_cx_resolved" ] && [ -r "$4$_cx_resolved" ] || continue
+        _cx_target=$(sh "$SELF/macho-slices.sh" "$4$_cx_resolved" 2>/dev/null) || continue
+        printf '%s\n' "$_cx_target" | awk -v a="$_ca" '$1==a && $2=="DYLIB" {found=1} END {exit !found}' || continue
+        _cx_selected=$_cx_resolved ;;
     esac
     case "$_cx_selected" in
       /usr/lib/libc++abi.dylib|/usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib|@*/libc++abi.1.dylib) : ;;
@@ -188,7 +205,7 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
       !seen[$1]++ {print "macho-signature",asset,path,$1,$5}
       END{exit bad ? 2 : 0}
     ' || { rm -f "$_ml"; return 1; }
-    cxxabi_facts "$1" "$2/$_mf" "$_p" "$2" "$_mf" || { rm -f "$_ml"; return 1; }
+    cxxabi_facts "$1" "$2/$_mf" "$_p" "$2" "$_mf" "$_sl" || { rm -f "$_ml"; return 1; }
     pure_go_facts "$1" "$2/$_mf" "$_p" "$_sl" || { rm -f "$_ml"; return 1; }
     go_trimpath_facts "$1" "$2/$_mf" "$_p" || { rm -f "$_ml"; return 1; }
   done < "$_ml"
