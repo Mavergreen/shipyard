@@ -50,6 +50,7 @@ jobs:
       - run: sh "$SHIPYARD_SCRIPTS/check-ingredient-pins.sh" .github/workflows/pin-updates.yml
       - uses: actions/upload-artifact@v7
         with: {name: widget-dist, path: dist}
+      - run: sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22
   worker:
     needs: [version-check, early]
     runs-on: macos-latest
@@ -75,6 +76,12 @@ jobs:
     uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1
 YAML
 git -C "$r" add .github
+mkdir -p "$r/components/clang22"
+printf '22.1.0-mavericks.1\n' > "$r/components/clang22/version"
+cat > "$r/.github/renovate.json" <<'JSON'
+{"customManagers":[{"customType":"regex","managerFilePatterns":["/^components/clang22/version$/"],"matchStrings":["^(?<currentValue>\\S+)\\s*$"],"depNameTemplate":"Mavergreen/clang-22","datasourceTemplate":"github-releases"}]}
+JSON
+git -C "$r" add .github/renovate.json components/clang22/version
 sh "$here/scripts/policy/workflow/model.sh" read "$here/.github/workflows/family-conventions.yml" --out "$w/model"
 awk -F '\t' '
  $2=="$/on/workflow_call/inputs/linux-preflight/type" && $4=="boolean" {type=1}
@@ -103,6 +110,10 @@ grep -F 'version-linux-gate: pass (.github/workflows/release.yml:worker)' "$w/ci
 grep -F 'version-linux-gate: pass (.github/workflows/release.yml:publish)' "$w/ci"
 grep -F 'release-model-declared: pass (.github/workflows/release.yml) auto-cut on main' "$w/ci"
 grep -F 'linux-build: pass (.github/workflows/release.yml:early)' "$w/ci"
+grep -F 'toolchain-pinned: pass (.github/workflows/release.yml:early/' "$w/ci"
+sed 's|fetch_clang22.sh" components/clang22|fetch_clang22.sh" components/other|' "$w/release" > "$release"
+run unrelated-toolchain-directory 1 "$w/ci-entry"
+grep -F 'toolchain-pinned: fail' "$w/unrelated-toolchain-directory"
 sed 's/branches: \[main\]/branches: [main, feature]/' "$w/release" > "$release"
 run unguarded-shipping 1 "$w/ci-entry"
 grep -F 'release-model-declared: fail' "$w/unguarded-shipping"
