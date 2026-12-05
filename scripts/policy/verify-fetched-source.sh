@@ -4,12 +4,19 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
+scope=
+if [ "${1:-}" = unmodified-macports-ingredient ];then scope=$1;shift;fi
 root=;pin=;method=;archive=;tree=
 while [ "$#" -gt 0 ];do
  [ "$#" -ge 2 ] && [ -n "$2" ] || exit 2
  case "$1" in --root)root=$2;;--pin)pin=$2;;--method)method=$2;;--archive)archive=$2;;--tree)tree=$2;;*)exit 2;;esac
  shift 2
 done
+if [ -n "$scope" ];then
+ [ -z "$pin" ] && [ -z "$method" ] || exit 2
+ pin=components/macports-legacy-support/version
+ method=github-tarball
+fi
 [ -d "$root" ] && [ -n "$pin" ] && [ -n "$archive" ] && [ -n "$tree" ] || exit 2
 case "$method" in github-tarball|release-archive);;*)exit 2;;esac
 root=$(sh "$SELF/policy/repository-root.sh" "$root")
@@ -17,6 +24,10 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/policy-fetched-source.XXXXXX");trap 'rm -rf "$w"'
 tab=$(printf '\t');status=0
 field() { printf '%s' "$1" | sh "$SELF/policy/format.sh" encode; }
 result() {
+ if [ -n "$scope" ];then
+  [ "$1" = source-verified ] || return 0
+  set -- shared-fix-ownership "$2" "$3" "$4" "$5"
+ fi
  printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$(field "$3")" "$(field "$4")" "$(field "$5")" >> "$w/results"
  case "$2" in blocked)status=2;;fail)if [ "$status" = 0 ];then status=1;fi;;esac
 }
@@ -51,6 +62,12 @@ observe() {
   unavailable 'the declared source pin is not a supported tracked archive pin';return
  fi
  IFS="$tab" read -r location version commit sha < "$w/fields" || return 2
+ if [ -n "$scope" ];then
+  case "$location" in
+   https://github.com/macports/macports-legacy-support|https://github.com/macports/macports-legacy-support.git);;
+   *)unavailable 'the tracked component pin does not identify the official MacPorts upstream';return;;
+  esac
+ fi
  case "$method" in
   github-tarball)set -- "$location" "$commit" "$sha";;
   release-archive)set -- --release-archive "$location" "$version" "$sha" "$commit";;
@@ -109,6 +126,9 @@ observe() {
 if ! sh "$SELF/policy/snapshot.sh" --root "$root" --out "$w/snapshot" || ! observe;then
  : > "$w/results";: > "$w/identities";status=0
  unavailable 'the checkout, source pin or source tree cannot be verified'
+fi
+if [ -n "$scope" ];then
+ printf 'identity\tscope\t%s\nidentity\texecution-authority\tnone\n' "$scope" >> "$w/identities"
 fi
 printf 'schema\tshipyard-policy/v1\n'
 cat "$w/identities" "$w/results"
