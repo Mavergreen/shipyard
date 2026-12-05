@@ -50,10 +50,19 @@ function inspect_line(line,    words, literal_dollar, word, n, i, c, quote, has_
         literal_dollar[n] = escaped_variable
     }
     line_quote = quote
-    if (started_quoted || quote != "") return
+    if (started_quoted || quote != "") { if (transfer_mode) transfer_unknown = 1; return }
     head = (words[1] == "sh" || words[1] == "bash" || words[1] == "/bin/sh" || words[1] == "/bin/bash") ? 2 : 1
-    if (literal_dollar[head] || !generator(words[head]))
+    if (literal_dollar[head] || !generator(words[head])) {
+        if (transfer_mode && n) {
+            sub(/^[ \t]+/, "", line); sub(/[ \t]+$/, "", line)
+            if (line ~ /^set[ \t]+-e(u)?$/) transfer_errexit = 1
+            else if (line !~ /^[A-Za-z_][A-Za-z_0-9]*='[$][{][{][ \t]*steps\.[A-Za-z0-9_-]+\.outputs\.[A-Za-z0-9_-]+[ \t]*[}][}]'$/ &&
+                     !(transfer_errexit && transfer_count && words[3] == transfer_out &&
+                       line ~ /^\[[ \t]+-s[ \t]+[A-Za-z0-9_.\/-]+[ \t]+\][ \t]+\|\|[ \t]+\{[ \t]+echo[ \t]+"[^"`$]*";[ \t]+exit[ \t]+1;[ \t]+\}$/))
+                transfer_unknown = 1
+        }
         return
+    }
     for (i = head + 1; i <= n; i++) {
         if (words[i] == "--out") {
             out = words[++i]
@@ -66,8 +75,14 @@ function inspect_line(line,    words, literal_dollar, word, n, i, c, quote, has_
     if (output_count != 1 || out == "" || out ~ /^--/)
         return
     print "call\t" step
-    if (out ~ /^[A-Za-z0-9_.\/-]+[.]md$/)
+    if (out ~ /^[A-Za-z0-9_.\/-]+[.]md$/) {
         print "out\t" out
+        if (transfer_mode) {
+            transfer_count++
+            transfer_out = out
+            if (after_operator) transfer_unknown = 1
+        }
+    }
 }
 $1 == "scalar" && $3 == "string" {
     if ($2 ~ /^[$]\/jobs\/[^\/]+\/steps\/[0-9]+\/run$/) {
@@ -88,6 +103,8 @@ END {
             continue
         lines = split(commands[step], shell_lines, "\n")
         pending = ""; line_quote = ""
+        transfer_count = transfer_unknown = transfer_errexit = 0
+        transfer_out = ""
         for (i = 1; i <= lines; i++) {
             line = shell_lines[i]
             if (pending != "") sub(/^[ \t]+/, "", line)
@@ -99,5 +116,9 @@ END {
                 pending = ""
             }
         }
+        if (transfer_count && (transfer_unknown || pending != "" || transfer_count != 1))
+            print "unbound-generator\t" step
+        else if (transfer_count)
+            print "generator\t" step "\t" transfer_out
     }
 }

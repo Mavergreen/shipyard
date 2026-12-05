@@ -4,6 +4,12 @@ State: planned migration; this entry does not claim portable enforcement.
 
 Existing or intended home: `scripts/release-notes.sh`. Tier: operation.
 
+The native `model.sh notes-transfer` report ties the direct notes generator
+and its literal output to one required upload job and the same-run download
+in the tracked shared publisher. It checks that every publication attempt uses
+the selected notes path. Remote reusable workflow refs and dynamic artifact
+paths require independently bound evidence. The report covers source routing.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
