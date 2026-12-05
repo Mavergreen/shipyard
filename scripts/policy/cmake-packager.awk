@@ -30,6 +30,25 @@ function download_token(text, call) {
  download_operand(text,call "(" download_kind ")")
  if(download_kind=="GIT_REPOSITORY")download_kind=""
 }
+function consumer_token(text) {
+ if(command=="find_package" && position==1 && text=="MavericksShipyard"){print "find-package";return}
+ if(command=="include" && position==1 && text~/(^|\/)(Mavericks|MavericksShipyardConfig)([.]cmake)?$/) {
+  print "direct-module";return
+ }
+ if(position==1) {
+  prefix_variable="";prefix_list_write=(text~/^(APPEND|PREPEND|INSERT|REMOVE_ITEM|REMOVE_AT|FILTER|TRANSFORM|REVERSE|SORT|POP_BACK|POP_FRONT)$/)
+  if(command=="set")prefix_variable=text
+  return
+ }
+ if(command=="list" && !prefix_list_write)return
+ if(position==2 && command=="list"){prefix_variable=text;return}
+ if((command=="set" && position!=2) || (command=="list" && position!=3))return
+ if((command=="set" || command=="list") && text!="" && text!~/^(CACHE|PARENT_SCOPE)$/) {
+  if(prefix_variable~/^ENV[{](CMAKE_PREFIX_PATH|MavericksShipyard_DIR)[}]$/)
+   prefix_variable=substr(prefix_variable,5,length(prefix_variable)-5)
+  if(prefix_variable~/^(CMAKE_PREFIX_PATH|MavericksShipyard_DIR)$/)print prefix_variable
+ }
+}
 function token(text, quoted) {
  if(!depth) {
   command=tolower(text)
@@ -38,6 +57,7 @@ function token(text, quoted) {
  if(depth!=1 || !invocation)return
  position++
  if(network) {download_token(text);return}
+ if(consumer_prefix) {consumer_token(text);return}
  if(compiler && command=="include") {
   if (position==1 && text~/(^|\/)RequireAppleClang([.]cmake)?$/)print "RequireAppleClang"
   return
@@ -130,7 +150,8 @@ function start_bracket(remainder,is_comment, open) {
    flush()
    if(ch=="(") {
     if(!depth) {
-     if(network)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate)$/)
+     if(consumer_prefix)invocation=(command~/^(find_package|include|set|list)$/)
+     else if(network)invocation=(command~/^(file|fetchcontent_declare|fetchcontent_populate)$/)
      else invocation=(command~/^(execute_process|add_custom_command|add_custom_target|add_test|externalproject_add|externalproject_add_step)$/ || (compiler && command~/^(include|set)$/))
      position=exec_next=target_all=named_test=0
      download_kind=""

@@ -1,11 +1,11 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: tests/policy-no-vendored-shipyard-test.sh -- inspect authored workflow action sources and tracked Shipyard package declarations.
+# spec: tests/policy-no-vendored-shipyard-test.sh and tests/policy-consumer-prefix-test.sh -- inspect authored Shipyard discovery and install sources.
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 id=${1-}
-[ "$id" = no-vendored-shipyard ] || exit 2
+case "$id" in no-vendored-shipyard|consumer-no-prefix-override);;*)exit 2;;esac
 shift
 root=;snapshot=;kind=auto
 while [ "$#" -gt 0 ];do
@@ -112,11 +112,99 @@ inspect() {
   inspect_actions || return 2
  done < "$w/subjects"
 }
+prefix_fact() {
+ case "$1" in
+  find-package)consumer_usage=1;has_find=1;;
+  direct-module)consumer_usage=1;printf '%s\n' "$path" >> "$w/direct-modules";;
+  MavericksShipyard_DIR|manual-install)
+   consumer_usage=1;printf '%s\t%s\n' "$path" "$1" >> "$w/prefix-overrides";;
+  CMAKE_PREFIX_PATH)printf '%s\t%s\n' "$path" "$1" >> "$w/prefix-overrides";;
+  *)return 2;;
+ esac
+}
+prefix_shell() {
+ awk -v check=consumer-prefix -f "$SELF/../host-tools.awk" "$1" > "$w/shell-prefix" || return 2
+ while IFS="$tab" read -r line symbol text;do
+  prefix_fact "$symbol" || return 2
+ done < "$w/shell-prefix"
+}
+prefix_model_values() {
+ awk -F '\t' '
+  $1=="scalar" && $4!="" &&
+   ($2~/^[$]\/(env|jobs\/[^\/]+\/env|jobs\/[^\/]+\/steps\/[0-9]+\/env|runs\/steps\/[0-9]+\/env)\/(CMAKE_PREFIX_PATH|MavericksShipyard_DIR)$/ ||
+    $2~/^[$]\/configurePresets\/[0-9]+\/(cacheVariables|environment)\/(CMAKE_PREFIX_PATH|MavericksShipyard_DIR)(\/value)?$/) {
+   key=$2;sub(/\/value$/,"",key);sub(/^.*\//,"",key);print key
+  }
+ ' "$w/model" > "$w/model-prefix" || return 2
+ while IFS= read -r symbol;do prefix_fact "$symbol" || return 2;done < "$w/model-prefix"
+}
+prefix_workflow() {
+ sh "$SELF/workflow/model.sh" read "$file" --out "$w/model" &&
+ sh "$SELF/structured/bind-source.sh" "$w/model" "$file" yaml &&
+ prefix_model_values || return 2
+ awk -v all_runners=1 -v include_composite=1 -f "$SELF/workflow/launcher-runs.awk" "$w/model" > "$w/steps" || return 2
+ while IFS="$tab" read -r shell encoded_command;do
+  printf '%s' "$encoded_command" | sh "$SELF/format.sh" decode > "$w/script" || return 2
+  prefix_shell "$w/script" || return 2
+ done < "$w/steps"
+}
+inspect_prefix() {
+ ownership || return 2
+ bound_owner=$owner
+ if [ "$owner" = shipyard ];then
+  result not-applicable . 'Shipyard source configures its own development prefix' -;return
+ fi
+ sh "$SELF/source-scope.sh" "$root" "$snapshot" --out "$w/authored" || return 2
+ awk -F '\t' '
+  $1=="subject" && $7=="tracked" && $2!~/(^|\/)tests?\// {
+   if($2~/^[.]github\/(workflows\/[^\/]+[.]ya?ml|actions\/.+\/action[.]ya?ml)$/)source="workflow"
+   else if($2=="CMakePresets.json")source="preset"
+   else if($2~/[.]cmake$/ || $2~/(^|\/)CMakeLists[.]txt$/)source="cmake"
+   else if($2~/[.](sh|bash)$/)source="shell"
+   else next
+   print source "\t" $2 "\t" $5
+  }
+ ' "$w/authored" > "$w/subjects" || return 2
+ policy_freeze_source_set "$root" "$w/subjects" "$w/staged" "$w/staged-inventory" || return 2
+ : > "$w/prefix-overrides";: > "$w/direct-modules";consumer_usage=0;has_find=0
+ while IFS="$tab" read -r source_kind encoded digest;do
+  path=$(policy_decode_path "$encoded") || return 2
+  file=$w/staged/$path
+  rm -f "$w/model" || return 2
+  case "$source_kind" in
+   shell)prefix_shell "$file" || return 2;;
+   workflow)prefix_workflow || return 2;;
+   preset)
+    sh "$SELF/structured/read.sh" read-json "$file" --out "$w/model" &&
+    sh "$SELF/structured/bind-source.sh" "$w/model" "$file" json &&
+    prefix_model_values || return 2;;
+   cmake)
+    awk -v consumer_prefix=1 -f "$SELF/cmake-packager.awk" "$file" > "$w/cmake-prefix" || return 2
+    while IFS= read -r symbol;do prefix_fact "$symbol" || return 2;done < "$w/cmake-prefix";;
+  esac
+ done < "$w/subjects"
+ if [ "$consumer_usage" = 0 ];then result not-applicable . 'no shared CMake package consumption or manual Shipyard install was observed' -;return;fi
+ sort -u "$w/prefix-overrides" > "$w/overrides"
+ while IFS="$tab" read -r path symbol;do
+  if [ "$symbol" = manual-install ];then
+   result fail "$path" 'an authored CMake install targets the shared Shipyard prefix' 'install Shipyard with the shared release action'
+  else result fail "$path" "the authored build overrides $symbol" 'use the shared action and find_package with the installed Shipyard launchers';fi
+ done < "$w/overrides"
+ if [ "$has_find" = 0 ];then
+  sort -u "$w/direct-modules" > "$w/modules"
+  while IFS= read -r path;do
+   result fail "$path" 'the consumer includes Shipyard modules without package discovery' 'load the installed modules through find_package(MavericksShipyard)'
+  done < "$w/modules"
+ fi
+ if [ ! -s "$w/results" ];then result pass . 'the authored consumer discovers the shared CMake package without a prefix override' -;fi
+}
 applicable=0;bound_owner=
 case "$kind" in
  auto|non-product)result not-applicable . 'no declared product checkout context' -;;
  product)
-  if ! inspect;then
+  if [ "$id" = consumer-no-prefix-override ];then
+   if ! inspect_prefix;then result blocked . 'the authored CMake discovery path cannot be verified' 'restore supported source-bound CMake, workflow and shell declarations';fi
+  elif ! inspect;then
    result blocked . 'Shipyard consumer source coverage cannot be verified' 'restore complete supported workflows and tracked source'
   elif [ ! -s "$w/results" ];then
    if [ "$applicable" = 1 ];then result pass . 'observed Shipyard source or consumption uses the intended shared route' -

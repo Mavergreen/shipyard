@@ -58,7 +58,7 @@ compat-exception-scoped	artifact	source-compatibility-deviations	rules/artifact.
 compat-floor	artifact	macho-deployment-and-package-floor	rules/artifact.sh	typed	scoped	compat-floor.md	implemented	check	artifact	shipped-slice-deployment-and-distribution-or-component-appcast-minimum	tests/policy-artifact-program-test.sh
 compat-symbols	artifact	declared	-	typed	scoped	compat-symbols.md	planned	check	artifact	legacy-home=scripts/assert_binary_compatible.sh	pending
 compiler-deviation	checkout	authored-system-clang	rules/product-commands.sh	path	scoped	compiler-deviation.md	implemented	check	checkout	native-shell-cmake-explicit-overrides-and-exact-authored-decision	tests/policy-compiler-deviation-test.sh
-consumer-no-prefix-override	checkout	declared	-	typed	scoped	consumer-no-prefix-override.md	planned	check	checkout	legacy-home=scripts/policy/workflow/model.sh	pending
+consumer-no-prefix-override	checkout	authored-shared-cmake-consumer	rules/consumer-discovery.sh	typed	none	consumer-no-prefix-override.md	implemented	check	checkout	frozen-cmake-consumer-configure-shell-and-workflow-prefix-inputs	tests/policy-consumer-prefix-test.sh
 consumer-preset-inheritance	checkout	consumer-target-presets	rules/presets.sh	configure-preset	none	consumer-preset-inheritance.md	implemented	check	checkout	tracked-consumer-and-shared-preset-roles	tests/policy-consumer-presets-test.sh
 contract-wording	decision	declared	-	typed	scoped	contract-wording.md	planned	check	decision	legacy-home=scripts/policy/decisions.sh	pending
 contributor-role	remote	declared	-	typed	scoped	contributor-role.md	planned	check	remote	legacy-home=fleet:configure	pending
