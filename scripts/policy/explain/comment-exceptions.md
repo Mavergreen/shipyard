@@ -4,11 +4,20 @@ State: implemented for opted-in repository comment review.
 
 Runner: `scripts/policy/rules/comment-contract.sh`. Tier: decision.
 
-The linter recognises structural shebangs, machine directives, header usage blocks and shell heredoc payloads. Family check 15 retains the repository-wide comments deviation and rejects scopes. The recognised exemptions do not determine whether free prose is needed or correct.
+The linter recognizes shebangs, machine directives, header usage
+blocks and shell heredoc payloads. Whether a comment is necessary
+or correct remains a review decision.
 
-Run `sh scripts/check-comments.sh --contract comment-exceptions` from the checkout to
-select this contract. The family conventions gate runs the complete linter.
-Evidence: `tests/check-comments-test.sh`.
+Family check 15 accepts at most one repo-wide comments deviation.
+Under `## Conformance deviations` in `INGREDIENTS.md`, write
+`- comments: <reason>`. The parser requires a reason and rejects
+scoped forms, including a literal wildcard, and duplicate rows.
+An accepted deviation turns off check 15 for the checkout.
+
+Run `sh scripts/check-comments.sh --contract comment-exceptions`
+to inspect structural exemptions. Run
+`sh scripts/check-family-conventions.sh` to check the repo-wide
+declaration through the same entry point used in CI.
 
 ## Source context
 

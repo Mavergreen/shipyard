@@ -6,12 +6,21 @@ Runner: `scripts/policy/rules/comment-contract.sh`. Tier: decision.
 
 The linter accepts only the configured subset of the two recognised reasons, platform and spec. An untagged comment, an unknown tag, an empty platform reason or a registry attempting to add a third tag is refused. A reviewer still judges whether a claimed platform fact is true and worth retaining.
 
-Run `sh scripts/check-comments.sh --contract comment-reason` from the checkout to
-select this contract. The family conventions gate runs the complete linter.
-Evidence: `tests/check-comments-test.sh`.
+In a product checkout with `.github/workflows/release.yml`, family
+check 15 runs the linter when the checkout has a regular
+`comment-reasons` file. List one recognized reason per line. A
+product without the file can adopt the rule after its comment sweep.
 
-The default scan asks Git for unquoted UTF-8 names of tracked `*.sh` and
-`*.yml` files. A path still quoted by Git causes an inventory error.
+Run `sh scripts/check-comments.sh [path...]` from an opted-in
+checkout. With no paths the linter reads tracked shell and YAML
+inputs ending in `.sh` or `.yml` outside verified vendored trees.
+It exits 0 for a clean scan, 1 for findings and 2 for a usage or
+inventory error, including a named path it cannot read. It asks Git
+for unquoted UTF-8 names and refuses a path Git still quotes.
+
+Use `--contract comment-reason` to select the recognized-reason
+check. Check 15 also reads the optional repo-wide deviation covered
+by `shipyard-check --explain comment-exceptions`.
 
 ## Source context
 

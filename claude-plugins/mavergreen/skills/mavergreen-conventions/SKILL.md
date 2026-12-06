@@ -2851,18 +2851,7 @@ this convention — a parser claim, a conformance-checker claim, a stale-marker 
 sounding authoritative — would have passed a citation check outright. Truth still costs a reviewer; this
 convention buys back volume, not correctness.
 
-**Enforced by `scripts/check-comments.sh`, run as check 15 below.** Optional paths, defaulting to every
-tracked `*.sh` and `*.yml`; exits 0 clean, 1 on any untagged or unrecognised comment, 2 on a usage error
-(a path named on the command line that isn't a readable file — a typo'd glob must not read as "clean").
-**It is opt-in, by a repo-local `comment-reasons` file** (one recognised tag per line: `platform`,
-`spec`). `check-family-conventions.sh` runs in all fourteen consumer repos through the moving `@v1` tag,
-so a check that fired the day it landed would redden every consumer at once — a repo adopts by sweeping
-its own tree and committing its own `comment-reasons`; until then check 15 exits 0 in that repo,
-silently. A repo that wants one declared exception states it under `INGREDIENTS.md`'s `## Conformance
-deviations`, in the same `- comments: <reason>` line shape `check-artifact-conformance.sh` already
-reads — but not its grammar: that checker's `<check>:<glob>` scoping is rejected here, not honoured, so
-the deviation is repo-wide, takes no glob, and a scoped form (`- comments:vendor/* …`) fails the gate
-rather than narrowing it.
+<!-- shipyard-policy retired comments-cite-a-reason-or-they-don-t-exist:14 -->
 
 ## Where superpowers working files go
 
@@ -2943,7 +2932,7 @@ enforcement.
 | **7d.** Every build output dir the repo writes IS ignored | The mirror of the above. tailscale configured its updater with `cmake -S updater -B build/updater`, a path the shared presets never name, so nothing connected it to `.gitignore`: 7.4MB of CMake output sat untracked AND unignored, one `git add -A` from being committed, its stale `CMakeCache.txt` still resolving a package renamed away months earlier. The family will not agree on one spelling and does not need to — the gate asks the REPO where it writes (every `cmake … -B <dir>` in its workflows and committed shell, plus every `binaryDir` in a committed `CMakePresets.json`) |
 | **21.** A repo that builds a `.pkg` (a tracked `pkgbuild`/`productbuild` call outside `tests/` and `test/`, a non-comment `stevedore component` or `stevedore product`, an invocation of `build_component_pkg.sh` or `set_install_floor.sh` (`sh …`, or the path at command position; an echo or comment is not one), or a workflow that runs `sign_and_appcast.sh`; a stevedore-only path can be grandfathered, below) runs `check-artifact-conformance.sh` in some workflow, on a non-comment line — or declares `- artifact-conformance: <reason>`. Checks 21, 24 and 29 judge the repo that publishes the pkg: a build-chain library whose release is a tarball (golang-port) declares `- pkg-builder-library: <reason>`, and the gate refuses that once any workflow names a `.pkg`, runs `sign_and_appcast.sh`, or runs a pkg-building file directly or through scripts that name one, since what a release uploads is filled by scripts and cannot be read statically | The identity and install-path rules ("Install layout and identity") live in the conformance checker, so a product that never calls it is exempt from all of them by omission — four products were, when those rules landed. Exempt-by-default is the opposite of a convention |
 | **10.** No shell construct the 10.9 base system lacks, and no `( … )` subshell whose status nothing reads, in tracked scripts and in the guest steps' `run:`/`prepare:` text (`check-shell-portability.sh`; see "A subshell's failure must be read") | These are invisible to CI by construction: they work on the runner and fail on the platform every repo here targets, so the machine that would catch them is the one machine CI never uses. shipyard shipped two (`sort -V`, a bare `mktemp -d`) and reached all seven repos through `@v1` before anyone noticed — one of them turning release notes silently empty rather than erroring |
-| **15.** Every comment cites `# platform:` or `# spec:`, delegated to `check-comments.sh`; **opt-in**, only in a repo with its own `comment-reasons` file | See "Comments cite a reason", above, for the full rule. Three false claims that reached review — each confidently wrong, each living in a comment rather than in code — are the reason this check exists at all: a comment is the one artifact that stays wrong while every test passes. Opt-in so `@v1` reaching all fourteen consumers doesn't redden a repo that hasn't swept yet; a swept repo states one declared exception under `INGREDIENTS.md`'s `## Conformance deviations` (`- comments: <reason>`) |
+| **15.** | `shipyard-check --explain comment-reason`<br>`shipyard-check --explain comment-exceptions` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:25 --> |
 | **16.** | `shipyard-check --explain no-cmake-user-registry` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:26 --> |
 | **17.** | `shipyard-check --explain msc-template` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:27 --> |
 | **18.** | `shipyard-check --explain launcher-only` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:28 --> |
