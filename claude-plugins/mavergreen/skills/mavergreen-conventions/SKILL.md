@@ -150,14 +150,7 @@ Start new projects with the shared `shipyard-scaffold.sh` initializer documented
   Compatibility links at `shipyard/bin/{cmake,ctest,cpack}` keep existing build directories
   regenerating. A missing cmake product produces an installation hint, not a dangling farm link.
 
-  **A GitHub Action's own checkout has no `.git`.** The runner unpacks an action as a tarball, not a
-  clone, so anything inside `install@v1` that tries to derive a version by reading tags
-  (`release-version.sh`'s normal method) finds no repository and silently falls back to the bare
-  line — every consumer's installed shipyard once reported `"1.0"` this way, an unidentifiable
-  install. `scripts/resolve-action-version.sh` is the fix: it resolves the version from the *ref the
-  consumer pinned* (`@v1`, `@v1.2.3`) against the remote instead of trying to derive it from commits
-  that were never checked out. Any action that needs to know its own version, not just shipyard's,
-  hits this same wall.
+<!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:11 -->
 
 <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:12 -->
 
