@@ -8,7 +8,11 @@ through dynamically selected executables requires the runtime package evidence.
 
 Ordinary Check 35 uses the same command readers for tracked shell and CMake
 files. A shell case label or a CMake message does not establish a packager
-invocation. The ordinary YAML check retains its non-comment text scan.
+invocation. In recognized workflow and composite action files that contain
+a literal packager name, ordinary Check 35 also looks for typed shell calls.
+Single-field metadata lines can clear a legacy text hit when the native model
+binds their path. The other non-comment text hits still count, including
+opaque shell bodies and YAML outside those recognized shapes.
 
 ## Source context
 

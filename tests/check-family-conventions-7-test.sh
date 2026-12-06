@@ -95,6 +95,79 @@ printf '%s\n' 'execute_process(COMMAND "/usr/bin/pkgbuild")' > "$work/pk-cmake-c
 add "$work/pk-cmake-call"
 fails "check 35: a quoted CMake executable operand invokes a packager" "$work/pk-cmake-call" 'packager CMakeLists.txt'
 
+# spec: tests/policy-packager-shared-test.sh -- ordinary workflow checks share direct command evidence.
+pk_workflow() {
+  pkok "$1" '# this fixture adds the command in workflow source'
+  cat > "$1/.github/workflows/package.yml" <<'YAML'
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+YAML
+  cat >> "$1/.github/workflows/package.yml"
+  add "$1"
+}
+
+pk_workflow "$work/pk-yaml-name" <<'YAML'
+      - name: "An example pkgbuild --root command"
+        run: echo ordinary
+YAML
+passes "check 35: typed workflow metadata is descriptive" "$work/pk-yaml-name"
+
+pk_workflow "$work/pk-yaml-call" <<'YAML'
+      - run: '"/usr/bin/pkgbuild"'
+YAML
+fails "check 35: a quoted workflow executable invokes a packager" "$work/pk-yaml-call" 'packager .github/workflows/package.yml'
+
+pkok "$work/pk-yaml-composite" '# this fixture adds the command in composite source'
+mkdir -p "$work/pk-yaml-composite/.github/actions/package"
+cat > "$work/pk-yaml-composite/.github/actions/package/action.yaml" <<'YAML'
+name: Package
+description: Build a package
+runs:
+  using: composite
+  steps:
+    - shell: sh
+      run: '"/usr/bin/productbuild"'
+YAML
+add "$work/pk-yaml-composite"
+fails "check 35: a composite executable invokes a packager" "$work/pk-yaml-composite" 'packager .github/actions/package/action.yaml'
+action="$work/pk-yaml-composite/.github/actions/package/action.yaml"
+sed 's/^description:.*/description: "An example pkgbuild --root command"/;s/^      run:.*/      run: echo ordinary/' "$action" > "$work/description.yaml"
+mv "$work/description.yaml" "$action"
+add "$work/pk-yaml-composite"
+passes "check 35: typed composite metadata is descriptive" "$work/pk-yaml-composite"
+
+pkok "$work/pk-yaml-unreadable-model" '# this fixture exercises an unsupported action source shape'
+mkdir -p "$work/pk-yaml-unreadable-model/.github/actions/legacy"
+printf '%s\n' 'name: Legacy' 'description: "An example pkgbuild --root command"' 'runs: &unsupported' \
+  '  using: composite' > "$work/pk-yaml-unreadable-model/.github/actions/legacy/action.yml"
+add "$work/pk-yaml-unreadable-model"
+fails "check 35: an unsupported action model keeps legacy coverage" "$work/pk-yaml-unreadable-model" 'packager .github/actions/legacy/action.yml'
+
+pk_workflow "$work/pk-yaml-python" <<'YAML'
+      - shell: python
+        run: print("pkgbuild --root")
+YAML
+fails "check 35: other shell languages retain legacy coverage" "$work/pk-yaml-python" 'packager .github/workflows/package.yml'
+
+pk_workflow "$work/pk-yaml-nested" <<'YAML'
+      - run: sh -c 'pkgbuild --root stage out.pkg'
+YAML
+fails "check 35: nested shell retains legacy coverage" "$work/pk-yaml-nested" 'packager .github/workflows/package.yml'
+
+pk_workflow "$work/pk-yaml-flow" <<'YAML'
+      - {name: "An example pkgbuild --root command", run: "echo ordinary"}
+YAML
+fails "check 35: a flow line can contain fields besides metadata" "$work/pk-yaml-flow" 'packager .github/workflows/package.yml'
+
+pkok "$work/pk-yaml-other" '# this fixture adds a non-workflow YAML source'
+mkdir -p "$work/pk-yaml-other/config"
+printf '%s\n' 'name: "An example pkgbuild --root command"' > "$work/pk-yaml-other/config/recipe.yml"
+add "$work/pk-yaml-other"
+fails "check 35: other YAML paths retain legacy coverage" "$work/pk-yaml-other" 'packager config/recipe.yml'
+
 # spec: SKILL.md "Family conventions" check 21 -- stevedore's component and product commands, and
 #       build_component_pkg.sh and set_install_floor.sh, also build a pkg; the path is grandfatherable.
 stv() {  # $1 = label, $2 = line, $3 = leaf (optional)
