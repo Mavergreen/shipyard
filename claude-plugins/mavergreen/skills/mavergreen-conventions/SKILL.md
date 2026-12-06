@@ -1503,10 +1503,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   changed. Revisit if generated notes mislead about what changed, or a ref bump that changes behaviour
   users notice ships with no committed note.
 
-  **semver adds `release-notes/<TAG>/kind`**: one word, `major`, `minor` or `patch`, and the version is
-  exactly that step from the newest semver tag. The agent writing the notes classifies from the diff
-  since that tag: removed or changed public behaviour is `major`; new behaviour is `minor`; fixes only is
-  `patch`. It may be wrong; it may not skip. A semver release with no `kind` is refused.
+<!-- shipyard-policy retired release-notes:18 -->
 
 <!-- shipyard-policy retired release-notes:19 -->
 
@@ -1600,6 +1597,10 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   page. Each layer sits at the one point in the pipeline where its failure is visible.
 <!-- shipyard-policy retired release-notes:49 -->
 <!-- shipyard-policy retired release-notes:50 -->
+
+**Choosing a semver kind.** The notes author classifies the diff since the newest semver tag. Use
+`major` for removed or changed public behaviour, `minor` for new behaviour, and `patch` for fixes
+only. See `shipyard-check --explain semver-kind` for the required kind file and exact version step.
 
 ### A new upstream links upstream's own notes
 
