@@ -2107,10 +2107,7 @@ to offer) is no arch's build target, so `shipyard_sdk_rule` never accepts it. Ea
 digest, or a cross-check against a second mirror when the first publishes none.
 Revisit trigger: a family product needs a fetch-only SDK as a build target.
 
-**An SDK product's short name** is `sdk` and its version with dots as hyphens, lowercased: 10.9 is
-`sdk10-9`, 11.3 `sdk11-3`, 26.1 `sdk26-1`, 10.4u `sdk10-4u`, and its pkg identifier is
-`dev.mavergreen.longboat.<short name>`. `shipyard_sdk_short` is the one place that rule lives;
-anything naming an SDK product calls it.
+<!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:9 -->
 
 **Why:** a 2026-09-24 audit of every family release found builds that go through `mavericks-clang`, the
 Go wrapper or an explicit sysroot recorded 10.9, while plain CMake builds with AppleClang silently linked
