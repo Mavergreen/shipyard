@@ -2695,9 +2695,7 @@ the first error.
 
 <!-- shipyard-policy retired system-replacement-10-9-only:2 -->
 
-- **10.9 only.** On modern macOS `/usr/bin` is on the sealed system volume, so the helper reads the
-  target volume's version and refuses, saying why. That is the OS forbidding it, not a parity
-  failure. Reconsider when a modern-macOS use appears that does not need to write the system volume.
+<!-- shipyard-policy retired system-replacement-10-9-only:3 -->
 <!-- shipyard-policy retired system-replacement-10-9-only:4 -->
 <!-- shipyard-policy retired system-replacement-10-9-only:5 -->
 <!-- shipyard-policy retired system-replacement-10-9-only:6 -->
