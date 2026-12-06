@@ -30,13 +30,13 @@ check_renovate_config() {
               'delete the key (the preset owns it); keep it only to override with a different value' ;;
       *) fail 'cannot check the shared Renovate preset' 'restore the native preset predicate' ;;
     esac
-    # spec: tests/check-family-conventions-1-test.sh -- the exact deprecated key check shares the native typed manager predicate.
+    # spec: tests/check-family-conventions-1-test.sh -- both source paths share the native typed file selector predicate.
     manager_status=0
-    manager_message=$(awk -v deprecated_only=1 -f "$SELF/policy/renovate-managers.awk" "$preset_work/model") || manager_status=$?
+    manager_message=$(awk -v file_selectors_only=1 -f "$SELF/policy/renovate-managers.awk" "$preset_work/model") || manager_status=$?
     case "$manager_status" in
       0) ;;
-      1) fail "renovate.json $manager_message" 'replace the obsolete manager field with managerFilePatterns' ;;
-      *) fail 'cannot check deprecated Renovate manager fields' 'restore the native manager predicate' ;;
+      1) fail "renovate.json $manager_message" 'declare current managerFilePatterns with nonempty file selectors' ;;
+      *) fail 'cannot check Renovate manager file selectors' 'restore the native manager predicate' ;;
     esac
     if [ "$1" = product ]; then
       # spec: tests/check-family-conventions-1-test.sh -- existing automerge exception reasons are read from the same native model.
