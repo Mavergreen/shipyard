@@ -549,6 +549,26 @@ printf '/build/out/\n/stage/nested dir/out/\n' >> "$repo/.gitignore"
 (cd "$repo" && sh "$S" >/dev/null) \
   || { echo 'FAIL: the actual paths after the literal cd must accept their tracked ignores';exit 1; }
 
+# spec: scripts/policy/build-output-reader.sh -- tracked shell names are literal operands while output paths stay relative to the checkout.
+mkrepo "$work/bo-operands"
+repo="$work/bo-operands"
+printf '#!/bin/sh\nshipyard-cmake -S . -B build/dash-witness\n' > "$repo/-fetch.sh"
+printf '#!/bin/sh\nshipyard-cmake -S . -B "build/assignment witness"\n' > "$repo/source=configure.sh"
+printf '#!/bin/sh\nshipyard-cmake -S . -B ignored-by-source-scope\n' > "$repo/untracked-build.sh"
+git -C "$repo" add -- -fetch.sh source=configure.sh
+if message="$(cd "$repo" && sh "$S" 2>&1)";then
+  echo 'FAIL: tracked dash and assignment-like scripts must expose their unignored build paths'
+  exit 1
+fi
+printf '%s\n' "$message" | grep -F 'build/dash-witness is a build output directory' >/dev/null ||
+  { printf '%s\n' "$message";exit 1; }
+printf '%s\n' "$message" | grep -F 'build/assignment witness is a build output directory' >/dev/null ||
+  { printf '%s\n' "$message";exit 1; }
+printf '/build/dash-witness/\n/build/assignment witness/\n' >> "$repo/.gitignore"
+git -C "$repo" add .gitignore
+(cd "$repo" && sh "$S" >/dev/null) ||
+  { echo 'FAIL: both tracked build paths are ignored and the untracked script is outside the check';exit 1; }
+
 # spec: check 7d, the way it actually runs -- family-conventions.yml checks shipyard out to
 #       .shipyard/ INSIDE the consumer's workspace and runs the gate from there. A sweep of "*.sh"
 #       therefore reads the gate's OWN source -- whose comments explain the rule using
