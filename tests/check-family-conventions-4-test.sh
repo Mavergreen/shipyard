@@ -168,6 +168,40 @@ for d in line-nopin line-emptypin; do
   printf '%s\n' "$out" | grep -q 'staged-by:golang-port is declared, but components/golang-port/version' || { echo "FAIL: $d: a refused staged-by names the pin path: $out"; exit 1; }
   printf '%s\n' "$out" | grep -q 'never calls stage_product.sh' || { echo "FAIL: $d: a refused staged-by leaves check 23 running: $out"; exit 1; }
 done
+# spec: scripts/policy/rules/stage-product-caller.sh -- the exception reads one indexed regular pin without following links.
+printf '%s\n' 1.2.0 > "$work/staged-by-pin"
+for pin_kind in tracked-link worktree-link linked-parent linked-components directory missing untracked dirty-empty; do
+  line_repo=$work/line-$pin_kind
+  line "$line_repo" "$STAGED" 1.2.0
+  file=components/golang-port/version
+  case "$pin_kind" in
+    tracked-link) rm "$line_repo/$file"; ln -s "$work/staged-by-pin" "$line_repo/$file"; git -C "$line_repo" add -- "$file" ;;
+    worktree-link) rm "$line_repo/$file"; ln -s "$work/staged-by-pin" "$line_repo/$file" ;;
+    linked-parent) mv "$line_repo/components/golang-port" "$work/staged-by-parent"; ln -s "$work/staged-by-parent" "$line_repo/components/golang-port" ;;
+    linked-components) mv "$line_repo/components" "$work/staged-by-components"; ln -s "$work/staged-by-components" "$line_repo/components" ;;
+    directory) rm "$line_repo/$file"; mkdir "$line_repo/$file"; printf '%s\n' 1.2.0 > "$line_repo/$file/child"; git -C "$line_repo" add -A ;;
+    missing) rm "$line_repo/$file" ;;
+    untracked) git -C "$line_repo" rm -q --cached -- "$file" ;;
+    dirty-empty) : > "$line_repo/$file" ;;
+  esac
+  if out=$(linegate "$line_repo" golang-127); then
+    echo "FAIL: Check 23 accepted a $pin_kind staged-by pin"; exit 1
+  fi
+  printf '%s\n' "$out" | grep -F 'staged-by:golang-port is declared, but components/golang-port/version' >/dev/null
+  printf '%s\n' "$out" | grep -F 'never calls stage_product.sh' >/dev/null
+done
+line "$work/line-alias" '- staged-by:..: fixtures exercise a normalized index alias'
+mkdir -p "$work/line-alias/components"
+printf '%s\n' 1.2.0 > "$work/line-alias/version"
+git -C "$work/line-alias" add -f -- version
+if out=$(linegate "$work/line-alias" golang-127); then
+  echo 'FAIL: Check 23 accepted a version outside the declared library directory'; exit 1
+fi
+printf '%s\n' "$out" | grep -F 'never calls stage_product.sh' >/dev/null
+line "$work/line-dirty" "$STAGED" 1.2.0
+printf '%s\n' 1.2.1 > "$work/line-dirty/components/golang-port/version"
+out=$(linegate "$work/line-dirty" golang-127) || { echo "FAIL: Check 23 should read a modified regular pin: $out"; exit 1; }
+
 line "$work/line-bare" '- staged-by: the library stages it'
 out="$(linegate "$work/line-bare" golang-127)" && { echo "FAIL: an unscoped staged-by must be rejected"; exit 1; }
 printf '%s\n' "$out" | grep -q 'staged-by:<library>' || { echo "FAIL: rejecting an unscoped staged-by names the form: $out"; exit 1; }
