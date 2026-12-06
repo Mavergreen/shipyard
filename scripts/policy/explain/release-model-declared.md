@@ -9,6 +9,13 @@ uses the unminted derived tag decision and preserves its explicit local mode.
 The shared shipping decision runs on main pushes only. An unsupported recipe,
 changed source, or an unbound publisher cannot establish a model.
 
+The inventory-free packaged route uses the shared shipping decision and
+explicit local dispatch. Explicit branches, including branches other than
+main, remain reachable under this modeled route. An automated reconcile
+caller can bind its own run token with `contents: read` and the exact GitHub
+repository. The source check establishes those inputs and their wiring. The
+reconcile operation measures the release inventory at runtime.
+
 Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
 
 ## Source context

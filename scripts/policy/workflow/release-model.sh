@@ -80,7 +80,7 @@ verify() {
   $1=="result" && $2=="version-linux-gate" && $3=="pass" && ($4 in expected) {expected[$4]--}
   END {
    for(publisher in expected)if(expected[publisher]!=0)bad=1
-   if(bad || bound!=1 || policies!=1 || products!=1 || policy!~/^(shipping|main-dispatch|untagged-port)$/)exit 2
+   if(bad || bound!=1 || policies!=1 || products!=1 || policy!~/^(shipping|main-dispatch|untagged-port|packaged-(manual|reconcile))$/)exit 2
    print policy
   }
  ' "$w/publishers" "$w/gate") || return 2
@@ -117,6 +117,14 @@ verify() {
  case "$model" in
   main-dispatch)result pass 'deliberate publish from an explicit main workflow dispatch' -;;
   untagged-port)result pass 'auto-cut on main for an unminted port tag or an explicit local release' -;;
+  packaged-manual|packaged-reconcile)
+   topic_dispatch=$(applicable workflow_dispatch refs/heads/topic '') || return 2
+   if [ "$topic_dispatch" != yes ];then
+    trigger_failure 'the packaged version decision must reach the version gate on an explicit branch dispatch';return
+   fi
+   description='packaged shipping and explicit local dispatch including other branches'
+   [ "$model" != packaged-reconcile ] || description="$description, with repository-bound reconciliation ingress"
+   result pass "$description" -;;
  esac
 }
 if ! verify;then cannot_verify 'the authored version decision or release event coverage cannot be verified';fi
