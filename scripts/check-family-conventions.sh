@@ -345,17 +345,31 @@ else
        "check out the whole repo (family-conventions.yml does), not just this one script"
 fi
 
-# spec: SKILL.md "Family conventions" check 11 -- a release shipping a new upstream must link
-#       upstream's own notes: a committed build/ or scripts/upstream-release-notes-url.sh, or
-#       INGREDIENTS.md saying why there is nothing to link.
-hook_tracked=no; hook_present=no
+# spec: tests/check-family-conventions-2-test.sh -- require the exact indexed hook file or one explicit reason.
+hook_tracked=no; hook_present=no; hook_invalid=
 for d in build scripts; do
-  if git ls-files --error-unmatch "$d/upstream-release-notes-url.sh" >/dev/null 2>&1; then hook_tracked=yes; fi
-  if [ -f "$d/upstream-release-notes-url.sh" ]; then hook_present=yes; fi
+  hook=$d/upstream-release-notes-url.sh
+  hook_index=$(git ls-files --stage -- "$hook" 2>/dev/null) || hook_index=
+  if [ -z "$hook_index" ]; then
+    if [ -f "$hook" ]; then hook_present=yes; fi
+    continue
+  fi
+  if [ ! -L "$d" ] && [ ! -L "$hook" ] && [ -f "$hook" ] && [ -r "$hook" ] &&
+     printf '%s\n' "$hook_index" | LC_ALL=C awk -v hook="$hook" '
+       $1~/^100(644|755)$/ && $3=="0" && $4==hook { regular++ }
+       END { exit NR!=1 || regular!=1 }
+     '; then
+    hook_tracked=yes
+    break
+  fi
+  hook_invalid=$hook
 done
 if [ "$hook_tracked" = no ] &&
    ! LC_ALL=C awk -f "$SELF/policy/upstream-notes-reason.awk" INGREDIENTS.md 2>/dev/null; then
-  if [ "$hook_present" = yes ]; then
+  if [ -n "$hook_invalid" ]; then
+    fail "$hook_invalid must be a committed, readable regular file" \
+         "restore the hook as a regular file or give one 'No upstream release notes: <reason>' line in INGREDIENTS.md"
+  elif [ "$hook_present" = yes ]; then
     fail "upstream-release-notes-url.sh exists but is not committed — a .gitignore'd build/ drops it silently, and CI's fresh checkout never sees it" \
          "git add -f it (and ignore only build OUTPUT dirs, never build/ itself)"
   else
