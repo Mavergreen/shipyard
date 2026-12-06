@@ -2,10 +2,12 @@
 
 State: implemented through final distribution conformance. The check
 records the deployment floor independently from the SDK version on
-shipped Mach-O slices. A product archive supplies its own install floor.
-A component package supplies the host minimum in an appcast that names
-that exact enclosure. Slices without usable deployment metadata and
-recorded exceptions are disclosed in the result.
+shipped Mach-O slices. A product archive declares the installer floor
+in its Distribution. A bare component's PackageInfo provides no installer
+floor. Conformance requires a valid host minimum in an appcast naming that
+exact component enclosure. A Distribution with a missing or invalid floor
+fails independently of its appcast. Slices without usable deployment
+metadata and recorded exceptions are disclosed in the result.
 
 Implementation: `scripts/artifact-facts.sh`,
 `scripts/check-artifact-conformance.sh`, and the early build guard
@@ -46,11 +48,23 @@ Binding: Finding: sdk-pin/compat-floor: post-build guard checks each arch agains
 
 ### artifact-conformance-checked-at-package-time:13 (2612–2615)
 
-Binding: Finding:  compat-floor: product archive Distribution holds floor, component PackageInfo cannot; appcast describes actual component host minimum e.g. cross toolchain target versus host distinction.
+Binding: Conformance reads a product archive’s installer floor from Distribution. A bare component has no installer floor, so conformance requires a valid host minimum in an appcast naming that exact enclosure. The historical cross Go component advertised 11.0 even though the toolchain targets 10.9.
 
-> **Structure matters more than it looks.** A product archive (`Distribution`) declares an install
-> floor; a component package (`PackageInfo`) cannot — a floor belongs to a product archive — so its
-> minimum lives in the appcast instead. `go126-cross` is exactly that: it TARGETS 10.9 but RUNS
-> on 11.0+, so demanding 10.9.5 of it would be wrong.
+Go 1.26.5-mavericks.5 shipped the cross toolchain as a bare component. Its
+appcast advertised macOS 11.0 for that enclosure, while the toolchain
+targeted 10.9. In Go 1.26.10-mavericks.2 the cross Distribution and its
+appcast both declared 11.0, and the flagship Distribution and its separate
+appcast declared 10.9.5. These are the declared package and update floors.
+Mach-O deployment metadata is measured independently.
+
+
+### artifact-conformance-checked-at-package-time:30
+
+The reported installer and update minima still need to match the
+requirements of the shipped host programs. The arm64 `bin/go` executable
+in both Go cross examples above records a macOS 12.0 Mach-O deployment
+floor. Their 11.0 appcast minima and the later 11.0 Distribution floor
+understate that recorded minimum. This observation is from packaged
+bytes. Runtime acceptance remains a separate requirement.
 
 Run `shipyard-check --list` for migration state. A source binding is not executable proof.
