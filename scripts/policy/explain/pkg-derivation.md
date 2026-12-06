@@ -3,7 +3,8 @@
 State: implemented in the shared archive-to-package stage. It checks
 the standalone archive, removes declared bundled requirements, restores
 applications and their package links, and adds declared package-only
-paths. Publication preserves unrelated stage files and rolls back its
+paths. The checker hands off its validated extraction with the archive
+modes intact. Package writing applies its own payload normalization. Publication preserves unrelated stage files and rolls back its
 new outputs if a move fails.
 
 Use `--pkg-only SRC=DEST` for a package-only path such as an uninstall hook.
