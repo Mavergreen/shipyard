@@ -1802,10 +1802,10 @@ upstream publishes — pick the strongest available and note the choice:
 
 | Upstream publishes… | Verify by | Example |
 |---|---|---|
-| a checksum feed/file | fetch that checksum, verify the download against it (frozen by the pinned version) | golang → go.dev `?mode=json` SHA256 |
+| `a checksum feed/file` | `shipyard-check --explain fetch-verified` <!-- shipyard-policy retired verifying-the-fetched-upstream-deviation-axis:5 --> | |
 | signed artifacts | signature/identity (verifies a version that doesn't exist yet) | swift-toolchain → Apple installer signer |
-| a git source we clone | pin the **commit digest** and verify the checkout against it | container-tools/tailscale/ed25519 → git-refs |
-| a git source a native 10.9 build fetches (no git there) | pin the commit digest **and** the SHA-256 of GitHub's tarball of that commit (`fetch_pinned_source.sh`) | swift → llvm-project, swift, swift-cmark |
+| `a git source we clone` | `shipyard-check --explain source-digest-pinned` <!-- shipyard-policy retired verifying-the-fetched-upstream-deviation-axis:7 --> | |
+| `a git source a native 10.9 build fetches` | `shipyard-check --explain source-tarball-pinned`<br>`shipyard-check --explain source-digest-pinned` <!-- shipyard-policy retired verifying-the-fetched-upstream-deviation-axis:8 --> | |
 
 Record the resulting digest in `SHA256SUMS` for the record even when the gate is a signature. **Don't
 invent a hand-maintained pinned hash when upstream already publishes one** — that's a divergence to avoid.
