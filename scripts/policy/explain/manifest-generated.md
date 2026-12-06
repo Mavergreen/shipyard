@@ -7,6 +7,14 @@ its staging options, and the completed payload. It replaces a caller's
 existing manifest with the generated one and records declared generated
 paths without requiring those paths to be in the payload.
 
+Pass `--generated REL` once per install-created path outside the product's
+tree. A preset can use it for a viewer app it materializes on the target.
+Paths are relative to the target volume root. Empty segments, dot segments,
+trailing slashes, newlines, and paths under `usr/local/mavergreen` are refused.
+The manifest preserves entry order. During uninstall the installed helper
+validates and removes the listed paths. Staging accepts entries before the
+paths exist.
+
 Implementation: `scripts/render-manifest.sh`. Tier: stage-product operation.
 
 ## Source context
