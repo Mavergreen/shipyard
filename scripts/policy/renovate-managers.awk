@@ -35,14 +35,10 @@ function captures(pattern, group, needle, i, c, bracket) {
  return 0
 }
 function manager(path, patterns, matches, i, source, pattern, regex, selector, commit, digest, ref, tag, association) {
- if(kind[path]!="map") {
-  if(!file_selectors_only)fail(path,"custom manager must be an object")
-  return
- }
+ if(kind[path]!="map") fail(path,"custom manager must be an object")
  if((path "/fileMatch") in kind) fail(path,"deprecated fileMatch; use managerFilePatterns")
  patterns=string_list(path "/managerFilePatterns",1)
  if(!patterns) fail(path,"custom manager needs nonempty managerFilePatterns")
- if(file_selectors_only)return
  matches=string_list(path "/matchStrings")
  if(!matches) fail(path,"custom manager needs nonempty matchStrings")
  selector=text[path "/customType"]
@@ -74,24 +70,17 @@ function manager(path, patterns, matches, i, source, pattern, regex, selector, c
 }
 $1~/^(map|list|scalar)$/ {kind[$2]=$1;type[$2]=$3;text[$2]=$4}
 END {
- if(kind["$"]!="map") {
-  if(file_selectors_only)exit
-  fail("$","Renovate config must be an object")
- }
+ if(kind["$"]!="map") fail("$","Renovate config must be an object")
  declared=0
  for(j=0;j<2;j++) {
   root=j ? "$/regexManagers" : "$/customManagers"
   if(!(root in kind)) continue
-  if(kind[root]!="list") {
-   if(file_selectors_only)continue
-   fail(root,"custom managers must be a list")
-  }
+  if(kind[root]!="list") fail(root,"custom managers must be a list")
   for(i=0;(root "/" i) in kind;i++) {
    manager(root "/" i)
    declared++
   }
  }
- if(file_selectors_only)exit
  if(declared) print "current managerFilePatterns and declared tag/ref extraction are consistent"
  else exit 3
 }

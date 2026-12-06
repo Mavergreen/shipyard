@@ -36,13 +36,14 @@ check_renovate_config() {
               'inherit those values or supply a different value for a deliberate override' ;;
       *) fail 'cannot check the shared Renovate preset' 'restore the native preset predicate and shared default.json' ;;
     esac
-    # spec: tests/check-family-conventions-1-test.sh -- both source paths share the native typed file selector predicate.
+    # spec: tests/policy-renovate-manager-test.sh -- both checkout gates
+    # validate the same declared selectors and tag or commit extraction.
     manager_status=0
-    manager_message=$(awk -v file_selectors_only=1 -f "$SELF/policy/renovate-managers.awk" "$preset_work/model") || manager_status=$?
+    manager_message=$(awk -f "$SELF/policy/renovate-managers.awk" "$preset_work/model") || manager_status=$?
     case "$manager_status" in
-      0) ;;
-      1) fail "renovate.json $manager_message" 'declare current managerFilePatterns with nonempty file selectors' ;;
-      *) fail 'cannot check Renovate manager file selectors' 'restore the native manager predicate' ;;
+      0|3) ;;
+      1) fail "renovate.json $manager_message" 'use current managerFilePatterns and a named extraction appropriate to the configured datasource' ;;
+      *) fail 'cannot check declared Renovate managers' 'restore the native manager predicate' ;;
     esac
     if [ "$1" = product ]; then
       # spec: tests/check-family-conventions-1-test.sh -- existing automerge exception reasons are read from the same native model.
