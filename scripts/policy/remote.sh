@@ -120,11 +120,20 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
       topics_value=$value;topics_read=invalid
       printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/topics.json" || exit 2
       rm -f "$w/topics.model"
-      # spec: tests/policy-remote-contract-test.sh -- encoded control bytes also violate the shared topic syntax.
+      # spec: tests/policy-remote-contract-test.sh -- repeat names invalidate the observed set even when their JSON spellings differ.
       if sh "$SELF/structured/read.sh" read-json "$w/topics.json" --out "$w/topics.model" 2> "$w/topics.error" &&
        awk -f "$SELF/structured/validate.awk" "$w/topics.model" 2> "$w/topics.error" &&
        sh "$SELF/structured/bind-source.sh" "$w/topics.model" "$w/topics.json" json &&
-       awk -F '\t' '$1=="list" && $2=="$" {root++;next} $1=="scalar" && $2~/^\$\/[0-9]+$/ && $3=="string" {print $4;next} $1~/^(map|list|scalar)$/ {bad=1} END{exit (root!=1 || bad)?2:0}' "$w/topics.model" > "$w/topics";then
+       awk -F '\t' '
+        $1=="list" && $2=="$" {root++;next}
+        $1=="scalar" && $2~/^\$\/[0-9]+$/ && $3=="string" {
+         if(seen["@" $4]++)bad=1
+         print $4
+         next
+        }
+        $1~/^(map|list|scalar)$/ {bad=1}
+        END{exit (root!=1 || bad)?2:0}
+       ' "$w/topics.model" > "$w/topics";then
        topics_read=valid
       fi
      fi
