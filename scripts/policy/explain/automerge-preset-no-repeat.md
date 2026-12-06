@@ -6,7 +6,8 @@ The native JSON reader verifies the tracked canonical Renovate
 configuration. Both checkout gates compare complete direct values
 in a config extending `github>Mavergreen/shipyard` against the
 trusted `default.json`. This includes booleans, maps and lists.
-A deliberate override with a different value stays legal.
+The duplication gate passes a different value. The automerge
+exception rule independently checks the override's scope and reason.
 The longstanding `ignoreTests: false` check also applies in a
 scoped package rule.
 

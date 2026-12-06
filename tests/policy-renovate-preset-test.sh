@@ -80,7 +80,7 @@ for case_name in duplicate escaped duplicate-package-rule shared-automerge share
   duplicate-package-rule) extra=',"packageRules":[{"ignoreTests":false}]';want=1;expected=fail;;
   shared-automerge) extra=',"automerge":true';want=1;expected=fail;;
   shared-alerts) extra=',"vulnerabilityAlerts":{"labels":["security"]}';want=1;expected=fail;;
-  automerge-override) extra=',"automerge":false';;
+  automerge-override) extra=',"automerge":false';want=1;;
   alert-override) extra=',"vulnerabilityAlerts":{"labels":["security","triage"]}';;
   override) extra=',"ignoreTests":true';;
   omitted) extra=;;
@@ -94,5 +94,9 @@ for case_name in duplicate escaped duplicate-package-rule shared-automerge share
   echo "FAIL: no canonical automerge preset verdict for $case_name"
   exit 1
  }
+ # spec: scripts/policy/rules/renovate.sh -- the separate exception rule refuses an unscoped automerge override.
+ if [ "$case_name" = automerge-override ];then
+  awk -F '\t' '$1=="result" && $2=="automerge-exception" && $3=="fail" {n++} END{exit n!=1}' "$w/report"
+ fi
 done
 printf 'PASS: policy-renovate-preset\n'
