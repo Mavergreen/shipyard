@@ -539,4 +539,16 @@ rc=0; PATH="$stub:$PATH" mg uninstall selfie 2>"$w/err" || rc=$?
 [ "$rc" -eq 0 ] || fail "links inside the product's own tree never block its uninstall: $(cat "$w/err")"
 [ ! -e "$T/selfie" ] || fail "a product with only its own links is removed"
 
+mkproduct rl1 rlg 1 bin/rl
+mkproduct rl2 rlg 2 bin/rl
+mg link rl1 && mg link rl2 || fail "setup: link both members of rlg"
+[ "$(mg select rlg)" = rl1 ] || fail "setup: rl1 holds rlg's selection"
+"$PB" -c "Delete :product" "$T/rl2/mavergreen.plist"
+rc=0; PATH="$stub:$PATH" mg uninstall rl1 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] || fail "uninstall fails when the member left in the group cannot take the selection: its manifest cannot be read"
+grep -q 'left unselected' "$w/err" || fail "uninstall says the member left is unselected: $(cat "$w/err")"
+[ ! -e "$T/var/mavergreen/selections/rlg" ] || fail "uninstall leaves no selection naming the product it removed: $(cat "$T/var/mavergreen/selections/rlg")"
+[ ! -L "$T/bin/rl" ] || fail "a member whose manifest cannot be read gets no bare links"
+rm -rf "$T/rl2"; rm -f "$T"/bin/rl-*
+
 echo "PASS: mavergreen-helper"
