@@ -94,7 +94,13 @@ fixture=${0%/*}
  [ "$3" = --paginate ] && [ "$4" = --jq ] || exit 97
 printf '%s\n' "$2" >> "$fixture/provider-calls"
 cat "$fixture/provider-rows"
-[ ! -e "$fixture/provider-unavailable" ] || exit 98
+if [ -e "$fixture/provider-unavailable" ];then
+ printf '%s\n' simulated-provider-diagnostic >&2
+ exit 98
+fi
+if [ -e "$fixture/provider-move-origin" ];then
+ git -C "$fixture/../repo" remote set-url origin https://github.com/Mavergreen/other.git
+fi
 GH
 chmod +x "$w/bin/gh"
 cp "$w/matching" "$w/bin/provider-rows"
@@ -113,7 +119,19 @@ GH_TOKEN=exact-fixture-read-token run provider-complete-empty 0 local 1.2-maveri
 cp "$w/matching" "$w/bin/provider-rows"
 : > "$w/bin/provider-unavailable"
 GH_TOKEN=exact-fixture-read-token run provider-unavailable 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --github-repository Mavergreen/widget
-[ "$(awk 'END{print NR}' "$w/bin/provider-calls")" = 3 ]
+provider_diagnostic_visible=no
+if grep -Fq simulated-provider-diagnostic "$w/error";then
+ printf '%s\n' 'FAIL: the provider diagnostic escaped the release decision'
+ provider_diagnostic_visible=yes
+fi
+rm "$w/bin/provider-unavailable"
+: > "$w/bin/provider-rows"
+: > "$w/bin/provider-move-origin"
+GH_TOKEN=exact-fixture-read-token run provider-origin-drift 2 - - - --event workflow_dispatch --ref refs/heads/main --reconcile true --github-repository Mavergreen/widget
+grep -F 'the GitHub origin changed during release observation' "$w/error" > /dev/null
+git -C "$r" remote set-url origin https://github.com/Mavergreen/widget.git
+[ "$(awk 'END{print NR}' "$w/bin/provider-calls")" = 4 ]
+[ "$provider_diagnostic_visible" = no ]
 mv "$w/bin/offline-gh" "$w/bin/gh"
 printf '9.9\n' > "$r/UPSTREAM_VERSION"
 run modified-upstream 2 - - - --event pull_request --ref refs/pull/1/merge
