@@ -4,6 +4,12 @@ State: implemented for a due link on the strict release notes path. The hook rec
 
 Existing or intended home: `scripts/upstream-notes.sh`. Tier: operation.
 
+Ordinary family conventions Check 11 accepts a readable regular hook tracked
+at `build/upstream-release-notes-url.sh` or `scripts/upstream-release-notes-url.sh`.
+A single nonblank `No upstream release notes: <reason>` line in `INGREDIENTS.md`
+also satisfies the check. Release-note generation determines when a link is
+due, verifies the committed hook bytes and validates the URL it produces.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
