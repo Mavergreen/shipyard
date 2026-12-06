@@ -280,6 +280,7 @@ clang_caught_up() {
   settled $((RUST_PUB + DAY - 60))
   [ "$status" -eq 1 ]
   [[ "$output" == *"WAITING clang22 for recaulk 20261025.1"* ]] || false
+  [[ "$output" == *$'\n'"WAITING at most 0h01m more (24h after rust 1.93.0-mavericks.1 was published)" ]] || false
 
   settled $((RUST_PUB + DAY))
   [ "$status" -eq 0 ]
