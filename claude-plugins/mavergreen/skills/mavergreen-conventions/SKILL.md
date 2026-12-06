@@ -3248,15 +3248,13 @@ cannot save the manifest. The bare call after the build compares the finished tr
 that baseline. The gate checks actual calls, so a step name or trailing comment that spells
 `assert-tree-clean.sh` does not satisfy either requirement.
 
-**The `.mavericks-intree` allowlist**, for the in-tree writes a repo genuinely needs:
+**The `.mavericks-intree` allowlist** covers necessary in-tree writes.
+Run `shipyard-check --explain intree-narrow` for the entry syntax.
 
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:82 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:83 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:84 -->
-- An entry without the trailing slash is an **exact** match on a single path. `dist` allows a file
-  literally named `dist` and matches nothing inside a directory of that name — so a directory
-  written without its slash allows nothing at all. The script warns when an entry names a directory
-  that exists on disk, for exactly this reason.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:85 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:86 -->
 
 **Prefer the narrowest entry that works**, and know what a subtree entry costs. shipyard and clang
