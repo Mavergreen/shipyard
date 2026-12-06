@@ -23,6 +23,14 @@ syntax. Ordinary CMake and workflow files are outside the script scan, as
 the success summary reports. A tracked executable is still a script input
 even when its extension is `.cmake`.
 
+Simple case labels and their alternatives are patterns. Direct commands in
+parenthesized case arms and substitutions inside double-quoted defaults are
+recognized in the measured forms. Spaced function headers and shell-shaped
+Python can still look like commands. Leading redirections, the documented
+wrapper forms, unquoted defaults with substitutions, and find's `-exec`
+arguments remain lexer limits. The quotations for source units 73 and 74
+below preserve the historical descriptions.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
