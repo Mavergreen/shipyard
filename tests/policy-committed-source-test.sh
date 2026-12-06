@@ -20,6 +20,32 @@ run() {
  [ "$rc" = "$want" ] && [ ! -s "$w/out" ] || { echo "FAIL: committed source $name returned $rc, want $want";cat "$w/out" "$w/error";exit 1; }
 }
 run original 0
+# spec: scripts/policy/committed-source.sh -- one bounded Git blob stream serves the whole snapshot and must finish.
+mkdir "$w/bin"
+committed_git=$(command -v git)
+committed_batch_calls=$w/batch-calls
+export committed_git committed_batch_calls
+cat > "$w/bin/git" <<'GIT'
+#!/bin/sh
+set -eu
+case " $* " in
+ *' cat-file --batch '*)
+  printf '%s\n' batch >> "$committed_batch_calls"
+  if [ "${committed_fixture:-complete}" = truncate ];then
+   IFS= read -r object
+   printf '%s blob 11\nshort' "$object"
+   exit 0
+  fi;;
+esac
+exec "$committed_git" "$@"
+GIT
+chmod +x "$w/bin/git"
+(PATH="$w/bin:$PATH";export PATH;run batched-original 0)
+[ -f "$w/batch-calls" ] && [ "$(awk 'END{print NR}' "$w/batch-calls")" = 1 ] || {
+ echo 'FAIL: one complete tracked snapshot should use one batch reader'
+ exit 1
+}
+(PATH="$w/bin:$PATH";committed_fixture=truncate;export PATH committed_fixture;run truncated-batch 2)
 mv "$r/dir" "$w/real-dir";ln -s "$w/real-dir" "$r/dir"
 rc=0;sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/linked-parent" > "$w/out" 2> "$w/error" || rc=$?
 [ "$rc" = 2 ] && [ ! -e "$w/linked-parent" ] || { echo 'FAIL: parent escaped source root';exit 1; }

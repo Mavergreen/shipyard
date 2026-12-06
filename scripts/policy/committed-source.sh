@@ -25,30 +25,51 @@ sh "$SELF/git-read.sh" "$root" ls-tree -r --full-tree "$revision" > "$w/tree" 2>
 status=0
 awk -f "$SELF/committed-source.awk" "$w/tree" "$w/provided" > "$w/subjects" || status=$?
 case "$status" in 0|1);;*)exit 2;;esac
-tab=$(printf '\t')
-while IFS="$tab" read -r encoded kind;do
- path=$(printf '%s' "$encoded" | sh "$SELF/format.sh" decode) || exit 2
- parent=$path
- while :;do
-  case "$parent" in */*)parent=${parent%/*};;*)break;;esac
-  if [ ! -d "$root/$parent" ] || [ -L "$root/$parent" ];then status=1;break;fi
- done
- [ "$status" = 0 ] || break
- sh "$SELF/git-read.sh" "$root" show "$revision:$path" > "$w/committed" 2> "$w/error" || { cat "$w/error" >&2;exit 2; }
+if [ "$status" = 0 ];then
+ cut -f1 "$w/subjects" > "$w/objects"
+ # spec: tests/policy-committed-source-test.sh -- compare the frozen content hashes against a complete original Git blob stream.
+ perl - "$SELF/git-read.sh" "$root" "$w/objects" "$w/subjects" <<'PERL' 2> "$w/error" || status=$?
+use strict;
+use warnings;
+use Digest::SHA;
+
+my ($reader, $root, $objects, $subjects_path) = @ARGV;
+open my $subjects, '<:raw', $subjects_path or exit 2;
+my $pid = open my $blobs, '-|';
+defined $pid or exit 2;
+if (!$pid) {
+    open STDIN, '<:raw', $objects or exit 2;
+    exec 'sh', $reader, $root, 'original-blobs' or exit 2;
+}
+binmode $blobs, ':raw';
+
+my $different = 0;
+while (my $subject = <$subjects>) {
+    $subject =~ /\A([a-f0-9]+)\t([a-f0-9]{64})\n\z/ or exit 2;
+    my ($object, $expected) = ($1, $2);
+    my $header = <$blobs>;
+    defined $header && $header =~ /\A\Q$object\E blob ([0-9]+)\n\z/ or exit 2;
+    my $remaining = $1;
+    my $digest = Digest::SHA->new(256);
+    while ($remaining > 0) {
+        my $limit = $remaining > 65536 ? 65536 : $remaining;
+        my $count = read($blobs, my $bytes, $limit);
+        defined $count && $count > 0 or exit 2;
+        $digest->add($bytes);
+        $remaining -= $count;
+    }
+    my $separator_size = read($blobs, my $separator, 1);
+    defined $separator_size && $separator_size == 1 && $separator eq "\n" or exit 2;
+    $different = 1 if $digest->hexdigest ne $expected;
+}
+my $trailing = read($blobs, my $unused, 1);
+defined $trailing && $trailing == 0 or exit 2;
+close $blobs or exit 2;
+exit $different;
+PERL
+ case "$status" in 0|1);;*)exit 2;;esac
  [ ! -s "$w/error" ] || { cat "$w/error" >&2;exit 2; }
- case "$kind" in
-  file)
-   [ -f "$root/$path" ] && [ ! -L "$root/$path" ] || { status=1;break; }
-   current=$root/$path;;
-  symlink)
-   [ -L "$root/$path" ] || { status=1;break; }
-   readlink -n "$root/$path" > "$w/current" || exit 2
-   current=$w/current;;
-  *)exit 2;;
- esac
- cmp_status=0;cmp -s "$w/committed" "$current" || cmp_status=$?
- case "$cmp_status" in 0);;1)status=1;break;;*)exit 2;;esac
-done < "$w/subjects"
+fi
 sh "$SELF/snapshot.sh" --root "$root" --out "$w/after" || exit 2
 cmp -s "$w/provided" "$w/after" || exit 2
 finished=1

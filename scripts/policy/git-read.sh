@@ -94,6 +94,11 @@ case "$command" in
  version-refs)
   [ $# = 0 ] || exit 2
   command=for-each-ref;set -- '--format=%(refname)%09%(objectname)%09%(*objectname)' refs/tags refs/replace;;
+ # spec: tests/policy-committed-source-test.sh -- read original blobs without per-file Git invocations or external filters.
+ original-blobs)
+  [ $# = 0 ] || exit 2
+  GIT_NO_REPLACE_OBJECTS=1;export GIT_NO_REPLACE_OBJECTS
+  command=cat-file;set -- --batch;;
  version-history)
   [ $# = 0 ] || exit 2
   command=rev-list;set -- --parents --format=raw --no-abbrev-commit HEAD --tags;;
