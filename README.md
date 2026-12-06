@@ -961,3 +961,5 @@ these requirements; it does not automatically mean a notes-only release.
 Counter guidance only.
 
 Another documentation-only fixture.
+
+Documentation-only measurement.
