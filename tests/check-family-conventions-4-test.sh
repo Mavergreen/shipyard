@@ -68,6 +68,24 @@ printf '      # - run: sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"\n' >
 (cd "$work/pkc" && git add -A && sh "$S" >/dev/null 2>&1) && { echo "FAIL: a commented-out conformance call must not count as wired"; exit 1; }
 printf '\n- artifact-conformance: ships a disk image, not a Mavergreen pkg\n- product-layout: ships a disk image, not a Mavergreen pkg\n' >> "$work/pkc/INGREDIENTS.md"
 (cd "$work/pkc" && git add -A && sh "$S" >/dev/null 2>&1) || { echo "FAIL: declared artifact-conformance and product-layout deviations should excuse it: $(cd "$work/pkc" && sh "$S" 2>&1)"; exit 1; }
+# spec: scripts/check-family-conventions.sh check 21 -- syntax checking the consumer does not check a package.
+mkrepo "$work/conformance-syntax"
+conformance_repo=$work/conformance-syntax
+pk_file=$conformance_repo/build/package.sh
+release=$conformance_repo/.github/workflows/release.yml
+printf '%s\n' '#!/bin/sh' 'pkgbuild --root stage --identifier dev.mavergreen.w out.pkg' \
+  'sh "$SHIPYARD_SCRIPTS/stage_product.sh" --stage stage' > "$pk_file"
+printf '%s\n' '      - run: sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" dist "$FULL" | sh -en "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"' >> "$release"
+git -C "$conformance_repo" add -A
+if out=$(cd "$conformance_repo" && sh "$S" 2>&1); then
+  echo 'FAIL: Check 21 accepted a syntax-only conformance consumer'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -F 'no workflow runs check-artifact-conformance.sh' >/dev/null
+printf '%s\n' '      - run: sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" dist "$FULL" | sh -e "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"' >> "$release"
+git -C "$conformance_repo" add .github/workflows/release.yml
+(cd "$conformance_repo" && sh "$S") || exit 1
+
 mkrepo "$work/pks"; printf '      - run: sh "$SHIPYARD_SCRIPTS/sign_and_appcast.sh" --product w --feed-dir dist --pkg dist/x.pkg\n  scan:\n    uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1\n' >> "$work/pks/.github/workflows/release.yml"
 (cd "$work/pks" && git add -A && sh "$S" 2>&1) | grep -q 'check-artifact-conformance.sh' || { echo "FAIL: a repo that signs an appcast builds a pkg, and must run conformance"; exit 1; }
 mkrepo "$work/pkt"; printf '#!/bin/sh\npkgbuild --root x t.pkg\n' > "$work/pkt/tests/fixture.sh"

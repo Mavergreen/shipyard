@@ -97,7 +97,7 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
      head=="${SHIPYARD_SCRIPTS}/sign_and_appcast.sh") && pres_sign_missing(frame,first))
    pres_fact("sign-arguments-missing")
  }
- if(base=="check-artifact-conformance.sh")pres_fact("artifact-conformance")
+ if(!syntax_only && !stdin_shell && base=="check-artifact-conformance.sh")pres_fact("artifact-conformance")
  if(!syntax_only && !stdin_shell && base=="assert-tree-clean.sh") {
   if(first>arg_count[frame])pres_fact("tree-check")
   if(arguments[frame,first]=="--record")pres_fact("tree-record")
