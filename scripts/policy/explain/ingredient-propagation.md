@@ -14,6 +14,13 @@ runs the checked-in step against local Git histories with a recording GitHub
 CLI substitute. Companion caller and version checks verify the consumer's
 tracked ingredient filter, declared dispatch input, and mode selection.
 
+For an upstream-triggered port, a change to a build ingredient does not
+move its own upstream version. To ship those changes automatically,
+configure the shared repackage caller to dispatch the consumer's release
+workflow. This contract measures the caller, ingredient decision and
+dispatch command. Downstream publication and any separate reconcile
+model follow their own decision paths.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

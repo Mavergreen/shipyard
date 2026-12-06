@@ -1719,17 +1719,10 @@ repo-local manager. Two things to wire deliberately:
 - **Download the toolchain asset prefix-tolerantly.** golang's cross `.pkg` was renamed `go126-` →
   `golang-` at 1.26.5-mavericks.1. Read the pinned release's `SHA256SUMS` and accept EITHER prefix (try
   `golang-…`, fall back to `go126-…`) so a pin bump across the rename never 404s.
-- **Auto-propagation via the shared reusable workflow (dispatch, NOT tag).** A toolchain bump alone does
-  NOT auto-cut a consumer release: the consumer's own auto-cut is driven by ITS upstream (N=1), not a
-  dependency. To ship the rebuilt product automatically, add a ~10-line caller:
-  ```yaml
-  on: { push: { branches: [main], paths: [ <ingredient pin files, e.g. components/golang/version> ] } }
-  jobs:
-    repackage:
-      permissions: { actions: write }   # dispatch release.yml — reusable perms can't be elevated by the callee
-      uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1
-      with: { own-upstream-paths: <path(s) meaning a NEW own upstream → N=1, excluded; omit if none> }
-  ```
+
+<!-- shipyard-policy retired consuming-a-mavergreen-toolchain-auto-propagation:4 -->
+<!-- shipyard-policy retired consuming-a-mavergreen-toolchain-auto-propagation:5 -->
+
   The reusable workflow decides "ingredient changed and not the own upstream?" and, if so, **dispatches**
   the consumer's `release.yml` via `gh workflow run … -f local_release=true`. It does NOT push a tag: a
   `GITHUB_TOKEN`-pushed tag can't trigger `release.yml` (GitHub's recursion guard), whereas
@@ -1739,17 +1732,7 @@ repo-local manager. Two things to wire deliberately:
   the same fix repairs any `release-on-bump.yml` that relies on a pushed tag). CI-only bumps (`.github/**` action
   `uses:`) aren't in the caller's `paths:`, so they never repackage. This automates the `-mavericks.N` axis,
   driven by a dependency instead of a hand-run `local_release`.
-- **Name that caller `.github/workflows/repackage-on-ingredient-bump.yml`.** The notes generator reads
-  the caller to learn this repo's ingredient pins, and the conventional path wins outright — a repo
-  that names it something else falls through to *discovery*, and discovery that finds more than one
-  candidate stops the release rather than guessing (an earlier-sorting decoy once reported its own
-  paths as the ingredients that moved: confidently wrong notes, the worse of the two failure shapes).
-  A candidate is recognised by **naming the reusable workflow on a line that is not a comment** — not
-  by a line matching `uses:.*<filename>`, because `uses: >-` with the URI on the continuation line is
-  a genuine call that puts the two on different lines, and anchoring on `uses:` read a wired-up repo
-  as having no caller and shipped "packaging changes only" over a real libressl bump, at exit 0.
-  Existence at the conventional path is only a name: a scaffolded placeholder that calls nothing falls
-  through the same content test rather than claiming this repo is wired up when it is not.
+<!-- shipyard-policy retired consuming-a-mavergreen-toolchain-auto-propagation:7 -->
 - **In a committed-`VERSION` repo, derive the repackage's N from TAGS, not from `VERSION`.** A
   dispatch-cut version is published without being committed back (the tag is minted by
   `action-gh-release` via `tag_name` + `target_commitish`), so reading N from the file recomputes the
