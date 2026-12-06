@@ -3210,8 +3210,7 @@ repo), or when GitHub's own topic search shows the family topics are not the one
    `plugin.json` deliberately has no `version`, so every push to shipyard's `main` is an update —
    with one pinned, contributors got an update only when someone remembered to bump it (three bumps
    against ten-plus skill edits left installs 200 lines behind).
-11. Copy `$SHIPYARD_SCRIPTS/templates/msc.sh` to `build/msc.sh` and commit it — the gate checks it
-   **verbatim**, so never edit your copy; fix the template in shipyard instead.
+11. `shipyard-check --explain msc-template`<br>`shipyard-check --explain scaffold-drift` <!-- shipyard-policy retired new-project-checklist:16 -->
 12. Use `shipyard-cmake` / `shipyard-ctest` / `shipyard-cpack` everywhere — workflows and `build/*.sh`.
    No plain `cmake`, and nothing that reads `~/.cmake/packages`; both are gate failures.
 
