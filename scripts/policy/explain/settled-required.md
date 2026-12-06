@@ -2,7 +2,16 @@
 
 State: implemented in the explicit remote tier.
 
-The shared required-check discovery selects this obligation when the repository has adopted the settled caller. Fleet supplies complete classic protection and active ruleset metadata for main. The required context must be exactly `ingredients-settled`. A partial metadata read blocks the audit. The finding reports the needed configuration for scoped follow-up.
+The shared required-check discovery selects `ingredients-settled` from the committed
+Shipyard settled caller. The legacy `setup-family-repo.sh settle-review NAME`
+command shows that automatic choice from the exact observed `main` without
+writing settings. When check names are supplied explicitly, the review uses
+the named list. Include `ingredients-settled` in that list for an adopted caller.
+
+The read-only native audit checks the exact `ingredients-settled` context using
+complete classic protection and active ruleset metadata for `main`. A partial
+metadata read blocks the audit. Updating hosted settings requires separate
+provider authority and verified readback.
 
 ## Source context
 
