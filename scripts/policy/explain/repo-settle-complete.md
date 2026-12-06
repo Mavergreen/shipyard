@@ -14,6 +14,13 @@ applicability requires separate provider evidence.
 
 A successful paginated branch inventory now supplies the setup command’s evidence for the presence or absence of `main`. An unavailable or inconsistent inventory stops settle before it writes settings.
 
+Run `sh scripts/setup-family-repo.sh settle NAME [CHECK...]` for an authorized
+settings reconciliation. The same script is available under the installed
+Shipyard scripts directory. Repeating settlement with the same main and checks
+yields the same managed settings and protection. Once main is the default,
+settle leaves pull requests on their current base. For the read-only
+organization audit, run `shipyard-check --explain remote-audit`.
+
 `setup-family-repo.sh settle-review NAME [CHECK...]` exposes the same setup
 preflight as a read-only report. It binds the sampled `main` revision, the
 old default branch and open pull requests to be retargeted, the named check
