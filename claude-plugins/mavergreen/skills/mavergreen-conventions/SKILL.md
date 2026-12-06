@@ -3243,10 +3243,10 @@ Dockerfile. **Exempt-by-default is the opposite of a convention.** Forgetting `-
 assertion *stricter*, not weaker: with no manifest it falls back to "nothing untracked or ignored
 may exist outside the allowlist" and says so.
 
-Both halves are required, and the gate checks for both: `--record` on its own returns 0
-unconditionally, so a repo that calls only that half has adopted the half of the contract that can
-never fail. The gate matches the call *shape*, so a step name or a trailing comment that merely
-spells `assert-tree-clean.sh` does not count as having called it.
+Both halves are required. `--record` captures the pre-build baseline and can fail if it
+cannot save the manifest. The bare call after the build compares the finished tree with
+that baseline. The gate checks actual calls, so a step name or trailing comment that spells
+`assert-tree-clean.sh` does not satisfy either requirement.
 
 **The `.mavericks-intree` allowlist**, for the in-tree writes a repo genuinely needs:
 

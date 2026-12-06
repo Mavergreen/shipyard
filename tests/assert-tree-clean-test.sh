@@ -20,6 +20,14 @@ mkrepo "$work/clean"
 (cd "$work/clean" && sh "$S" --record && sh "$S" >/dev/null 2>&1) \
   || say "a build that wrote nothing should pass"
 
+# spec: scripts/assert-tree-clean.sh -- a failed baseline write must return nonzero on either shell.
+mkrepo "$work/missing-parent"
+if (cd "$work/missing-parent" && RUNNER_TEMP="$work/absent" sh "$S" --record) > "$work/record-error" 2>&1; then
+  say "a baseline with no manifest parent should fail"
+fi
+grep -qF 'absent/mavericks-tree-manifest-' "$work/record-error" \
+  || say "a failed baseline write should report the manifest path"
+
 mkrepo "$work/dirty"
 (cd "$work/dirty" && sh "$S" --record) >/dev/null 2>&1 || exit 1
 mkdir -p "$work/dirty/build-native"; : > "$work/dirty/build-native/CMakeCache.txt"

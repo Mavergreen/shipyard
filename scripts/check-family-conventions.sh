@@ -655,7 +655,7 @@ if [ -n "$CI_FILES" ]; then
             "call \$SHIPYARD_SCRIPTS/assert-tree-clean.sh --record before the build; the bare call has nothing to compare against without it"
   ci_present tree-check \
     || fail "no workflow asserts that the build wrote nothing into the source tree" \
-            "call \$SHIPYARD_SCRIPTS/assert-tree-clean.sh after the build; --record on its own returns 0 unconditionally and can never fail"
+            "call \$SHIPYARD_SCRIPTS/assert-tree-clean.sh after the build to compare the finished tree with the baseline captured by --record"
   if ci_present tree-order-invalid;then
     tree_order_findings=$(printf '%s\n' "$workflow_presence" | awk -F '\t' '$1=="fact" && $2=="tree-order-invalid" {printf "%s%s",sep,$3;sep=", "}')
     fail "tree record and assertion are out of order around a direct build ($tree_order_findings)" \

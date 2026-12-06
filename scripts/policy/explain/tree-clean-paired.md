@@ -72,6 +72,10 @@ Binding: Finding:  tree-clean-paired: compare source tree after build independen
 
 ### family-conventions-checked-not-just-written-down:80 (3618–3621)
 
+The historical wording below predates the missing-manifest-parent fixture.
+Recording can fail while saving the baseline. The after-build invocation
+performs the comparison.
+
 Binding: Finding:  tree-clean-paired: check actual calls for both record and assertion, names/comments alone do not count; record alone cannot fail.
 
 > Both halves are required, and the gate checks for both: `--record` on its own returns 0
