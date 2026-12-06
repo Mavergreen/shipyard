@@ -4,7 +4,7 @@
 set -eu
 case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
 SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
-ROOT=.; FORMAT=text; KIND=auto; MODE=check; ID=; IMPORT=; PREPARED=; TIER=checkout; REPO_STATE=no; REPO=; DIST=; RUNTIME=; RELEASE_CONTEXT=
+ROOT=.; FORMAT=text; KIND=auto; MODE=check; ID=; IMPORT=; PREPARED=; TIER=checkout; REPO_STATE=no; FLEET_CONFIGURE_READY=no; REPO=; DIST=; RUNTIME=; RELEASE_CONTEXT=
 while [ $# -gt 0 ]; do
   case "$1" in
     --list) MODE=list; shift ;;
@@ -14,6 +14,7 @@ while [ $# -gt 0 ]; do
       case "$1" in --root) ROOT=$2 ;; --format) FORMAT=$2 ;; --kind) KIND=$2 ;; --export-manifest) IMPORT=$2 ;; --sources) PREPARED=$2; TIER=operation ;; esac
       shift 2 ;;
     --repo-state) REPO_STATE=yes; shift ;;
+    --fleet-configure-ready) [ "$FLEET_CONFIGURE_READY" = no ] || exit 2; FLEET_CONFIGURE_READY=yes; shift ;;
     --repo) [ $# -ge 2 ] && [ -n "$2" ] || { echo 'shipyard-check: --repo requires OWNER/REPO' >&2;exit 2; }; REPO=$2; shift 2 ;;
     --dist|--runtime|--release-context)
       [ $# -ge 2 ] && [ -n "$2" ] || exit 2
@@ -27,6 +28,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$FORMAT:$KIND" in text:auto|text:product|text:non-product|records:auto|records:product|records:non-product) ;; *) echo 'shipyard-check: invalid format or kind' >&2; exit 2 ;; esac
+if [ "$FLEET_CONFIGURE_READY" = yes ];then
+ [ "$MODE:$TIER:$REPO_STATE:$KIND" = check:checkout:no:auto ] && [ -z "$IMPORT$REPO$DIST$RUNTIME$RELEASE_CONTEXT" ] || exit 2
+ exec sh "$SELF/policy/fleet-configure-ready.sh" "$ROOT" "$FORMAT"
+fi
 if [ -n "$DIST$RUNTIME" ]; then
   [ "$MODE:$TIER:$REPO_STATE" = check:checkout:no ] && [ -z "$IMPORT$REPO" ] || exit 2
   [ "$KIND" != non-product ] || { echo 'shipyard-check: artifact and runtime checks require product checkout rules' >&2;exit 2; }
