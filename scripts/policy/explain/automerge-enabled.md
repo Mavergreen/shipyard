@@ -6,7 +6,7 @@ Native authority: `scripts/policy/remote.sh`; authenticated observations: `maver
 
 The native exporter binds this registry rule to the existing `github-automerge` capability and the complete source revision. Fresh readable `true` passes; `false` fails and proposes the scoped API operation; unavailable or malformed metadata blocks. `shipyard-check --repo-state` retains the checkout prerequisites and validates the complete Fleet report before exposing this verdict. The default checkout stays offline. Required-check producers, per-update merge policy, runtime credentials and adoption keep their own contracts.
 
-Run `shipyard-check --fleet-configure-ready` before adopting the Fleet configuration path. It reports the selected host Fleet release and its public single-repository configure options using local help. Credential and provider evidence is evaluated separately by the repository audit.
+Run `shipyard-check --fleet-configure-ready` before adopting the Fleet configuration path. The probe binds the selected host executable by SHA-256 and reads its reported version and single-repository configure options from an isolated host workspace. Verify the selected bytes against the published release artifact before relying on that release in local or CI callers. The repository audit separately evaluates credentials and provider observations.
 
 ## Source context
 
