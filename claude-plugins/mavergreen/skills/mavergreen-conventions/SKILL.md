@@ -2174,10 +2174,7 @@ is refused. A build info the reader cannot parse fails too. **Revisit when** Go 
 paths without `-trimpath`, or a family Go binary needs its host paths for a reason that outweighs
 equivalence.
 
-**Structure matters more than it looks.** A product archive (`Distribution`) declares an install
-floor; a component package (`PackageInfo`) cannot — a floor belongs to a product archive — so its
-minimum lives in the appcast instead. `go126-cross` is exactly that: it TARGETS 10.9 but RUNS
-on 11.0+, so demanding 10.9.5 of it would be wrong.
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:13 -->
 
 <!-- shipyard-policy retired artifact-conformance-checked-at-package-time:14 -->
 
@@ -2251,6 +2248,12 @@ check** before consuming (`x="$(producer)" || abort …; [ -n "$x" ] || abort �
 `artifact-facts.sh` does not write `render-notes | shasum`: that would digest sha256-of-empty and
 pass) or **end the stream with a sentinel** the consumer refuses to do without. A check that can go
 quiet without going red is not a check.
+
+**Verify the advertised host minimum against the required shipped tools.** The systems a
+toolchain targets are independent of the systems its host tools require. Check the host
+executables' deployment floors and reconcile any higher requirement with the installer and
+appcast minima before publishing. The Go 1.26 cross examples in
+`shipyard-check --explain compat-floor` illustrate separate installer, appcast and executable minima.
 
 ## Standalone archive
 
