@@ -78,10 +78,20 @@ display_required_contexts() {
     separator=,
   done < "$w/contexts"
 }
+read_main_revision() {
+  # spec: tests/repo-topics-test.sh -- compare protection and VM jobs from one observed main revision.
+  revision=$(gh api "repos/$org/$repo/git/ref/heads/main" --jq '
+    if .ref=="refs/heads/main" and .object.type=="commit" and (.object.sha | type=="string")
+    then .object.sha else error("invalid main ref") end
+  ') || return 2
+  [ "${#revision}" = 40 ] || return 2
+  case "$revision" in *[!0123456789abcdef]*)return 2;;esac
+  printf '%s\n' "$revision"
+}
 vm_check_names() {
   read_workflow() {
     rm -f "$w/$2"
-    gh api -H 'Accept: application/vnd.github.raw' "repos/$org/$repo/contents/$1" > "$w/$2.yml" 2>/dev/null &&
+    gh api -H 'Accept: application/vnd.github.raw' "repos/$org/$repo/contents/$1?ref=$main_revision" > "$w/$2.yml" 2>/dev/null &&
       [ -s "$w/$2.yml" ] &&
       sh "$SELF/policy/workflow/legacy-target-dependencies.sh" --vm-check-names "$w/$2.yml" > "$w/$2"
   }
@@ -102,6 +112,7 @@ vm_check_names() {
 bad=0
 settings_unavailable=0
 protection_unavailable=0
+source_unavailable=0
 printf '%-28s %-10s %-10s %s\n' REPO VISIBILITY AUTO-MERGE 'REQUIRED CHECKS ON main'
 while read -r repo topics <&3; do
   topic_status=0
@@ -169,10 +180,28 @@ while read -r repo topics <&3; do
     '?') settings_unavailable=$((settings_unavailable + 1));;
     false) bad=$((bad + 1));;
   esac
+  if ! main_revision=$(read_main_revision 2>/dev/null);then
+    printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(main revision unavailable)'
+    source_unavailable=$((source_unavailable + 1))
+    continue
+  fi
   # spec: tests/repo-topics-test.sh -- a failed response cannot establish which checks are required.
   if ! read_required_contexts 2>/dev/null || ! check_display=$(display_required_contexts); then
     printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(classic branch protection unavailable)'
     protection_unavailable=$((protection_unavailable + 1))
+    continue
+  fi
+  # spec: SKILL.md "Acceptance on real 10.9" -- main requires the release.yml job that runs
+  #       Mavergreen/mavericks-vm, by its check name: its name: if set, else its job id; for a job
+  #       calling a local reusable workflow, "<caller> / <called job>", as GitHub names it.
+  if ! vmjobs=$(vm_check_names);then
+    printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" "(cannot read release.yml's jobs or one of its local reusable workflows)"
+    source_unavailable=$((source_unavailable + 1))
+    continue
+  fi
+  if ! readback=$(read_main_revision 2>/dev/null) || [ "$readback" != "$main_revision" ];then
+    printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(main revision changed or became unavailable)'
+    source_unavailable=$((source_unavailable + 1))
     continue
   fi
   if [ ! -s "$w/contexts" ]; then
@@ -180,14 +209,6 @@ while read -r repo topics <&3; do
     bad=$((bad + 1))
   fi
   printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" "$check_display"
-
-  # spec: SKILL.md "Acceptance on real 10.9" -- main requires the release.yml job that runs
-  #       Mavergreen/mavericks-vm, by its check name: its name: if set, else its job id; for a job
-  #       calling a local reusable workflow, "<caller> / <called job>", as GitHub names it.
-  if ! vmjobs=$(vm_check_names);then
-    printf '%-28s %s\n' '' "-> cannot read release.yml's jobs or one of its local reusable workflows"
-    bad=$((bad + 1)); continue
-  fi
   [ -n "$vmjobs" ] || continue
   while IFS= read -r vj; do
     grep -Fqx -e "$vj" "$w/contexts" && continue
@@ -203,7 +224,7 @@ $repos
 EOF
 
 echo
-if [ "$bad" -eq 0 ] && [ "$settings_unavailable" -eq 0 ] && [ "$protection_unavailable" -eq 0 ]; then
+if [ "$bad" -eq 0 ] && [ "$settings_unavailable" -eq 0 ] && [ "$protection_unavailable" -eq 0 ] && [ "$source_unavailable" -eq 0 ]; then
   echo "audit-repo-settings: ok — every repo is public with the family's topics; observed release workflows have auto-merge and classic required checks"
   exit 0
 fi
@@ -212,6 +233,9 @@ if [ "$settings_unavailable" -ne 0 ]; then
 fi
 if [ "$protection_unavailable" -ne 0 ]; then
   echo "audit-repo-settings: classic branch protection unavailable for $protection_unavailable active release workflow(s)" >&2
+fi
+if [ "$source_unavailable" -ne 0 ]; then
+  echo "audit-repo-settings: main workflow source unavailable for $source_unavailable active release workflow(s)" >&2
 fi
 [ "$bad" -ne 0 ] || exit 1
 echo "audit-repo-settings: $bad setting(s) keep org secrets from a private repo, miss the family's topics, would stop a green Renovate bump from merging, or let a PR merge without its 10.9 acceptance job" >&2
