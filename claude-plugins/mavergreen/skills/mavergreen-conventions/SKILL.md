@@ -227,7 +227,7 @@ updaters, signing, or compat checks:**
 | Facility (CMake fn · script) | Does | Don't hand-roll |
 |---|---|---|
 | `mavericks_build_mode` · `MavericksMode` · `mavericks_mode.sh` | reports the build host: `mavericks` on a 10.9.x host, `modern` anywhere else | arch/host detection |
-| `mavericks_fetch_sdk` · `fetch_sdk.sh` | the pinned, integrity-checked MacOSX10.9 SDK | fetching an SDK yourself |
+| `mavericks_fetch_sdk · fetch_sdk.sh` | `shipyard-check --explain sdk-fetch-only`<br>`shipyard-check --explain sdk-pin` <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:27 --> | |
 | `RequireAppleClang` | enforces Apple `/usr/bin/clang` for a configure that still declares it; every caller is a leftover, not an exception (see "The compiler: clang22 on every host") | assuming the toolchain |
 | `mavericks_assert_binary_compatible` · `MavericksCompatGuard` · `assert_binary_compatible.sh` | proves a built binary is 10.9-safe (floor + recorded SDK + symbol set; with `OBJC_STRICT`, every Objective-C send) | a bespoke compat check |
 | `mavericks_add_updater_app` · `MavericksSparkle` · `stage_updater.sh` | builds/stages the Sparkle updater (self-fetches the framework) | wiring Sparkle by hand |
@@ -3350,9 +3350,7 @@ repo), or when GitHub's own topic search shows the family topics are not the one
     everything under `usr/local/mavergreen/<short name>/`; get the install scripts and manifest from
     `stage_product.sh` (product-specific steps as hooks); wrap with `set_install_floor.sh`, which
     adds `dev.mavergreen.base`. See "Install layout and identity".
-15. Configure through the shipyard presets or `-DCMAKE_TOOLCHAIN_FILE=<shipyard>/MavericksToolchain.cmake`,
-    never an SDK by hand; a build that calls the compiler itself passes
-    `-isysroot "$(sh "$SHIPYARD_SCRIPTS/fetch_sdk.sh" --arch <arch>)"`. See "SDK pinning".
+15. `shipyard-check --explain sdk-pin` <!-- shipyard-policy retired new-project-checklist:25 -->
 16. **Before the first push, rewrite the local history into clean, sequential commits** — each one a
     step a reader can follow in order, each building and passing, with the working-it-out (fixups,
     reverts, review rounds) folded in. Show the maintainer the resulting `git log` and push only on their
