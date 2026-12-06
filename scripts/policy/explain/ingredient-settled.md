@@ -2,7 +2,7 @@
 
 State: implemented through the shared ingredient status operation.
 
-The shared status decision evaluates declared ingredients of a Renovate PR against published dependencies. Exact urgent and security labels can settle a PR immediately. The public workflow sends each decision to the relevant head SHA and maps unreadable evidence to failure.
+The shared status decision evaluates declared ingredients of a Renovate PR against published dependencies. For a PR evaluated by the shared workflow, either exact GitHub label `urgent` or `security` settles the ingredient check immediately. The workflow filters exact label names in both PR and sweep mode, then sends the decision to the relevant head SHA. Unreadable evidence required for the decision produces a failure.
 
 Existing or intended home: `scripts/ingredients-settled.sh`. Tier: remote.
 

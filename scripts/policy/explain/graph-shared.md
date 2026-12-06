@@ -2,7 +2,7 @@
 
 State: implemented in the shared graph operation.
 
-`family-graph.sh` reads the validated product registry and the same declared-state parser used by release tooling. It emits the edges, diamonds and cycles deterministically. A skipped repository or unmapped declaration produces the available graph with the explicit incomplete exit and a diagnostic.
+Run `sh "$SHIPYARD_SCRIPTS/family-graph.sh"` to read registered repositories' declarations through GitHub, or pass `--from-dir DIR` to read local checkouts. The validated registry and shared declared-state parser yield sorted `consumer -> ingredient`, `DIAMOND` and `CYCLE` lines. A skipped repository or unmapped declaration still yields the available graph, with diagnostics on stderr and exit status 3.
 
 ## Source context
 
