@@ -89,4 +89,60 @@ rm "$dist/$package"
 tar -czf "$dist/sdl3-$version.tar.gz" -C "$w/root" usr
 printf '<metadata><enclosure>ordinary XML data</enclosure></metadata>\n' > "$dist/bom.xml"
 run 0 'archive and metadata with no updater feed'
+# spec: scripts/policy/publisher-artifact-coherence.sh -- the legacy publisher matches a paired standalone's declared dependencies without an appcast.
+rm "$dist/sdl3-$version.tar.gz" "$dist/bom.xml"
+standalone_name=sdl3-$version-macos-x86_64.tar.gz
+mkdir -p "$w/standalone/sdl3-$version/bin"
+printf '#!/bin/sh\nexit 0\n' > "$w/standalone/sdl3-$version/bin/example"
+chmod 755 "$w/standalone/sdl3-$version/bin/example"
+tar -czf "$dist/$standalone_name" -C "$w/standalone" "sdl3-$version"
+assemble_pair() {
+ rm -f "$dist/$package" "$w/component.pkg"
+ build "$version"
+ mv "$dist/$package" "$w/component.pkg"
+ sh "$here/scripts/set_install_floor.sh" --identifier dev.mavergreen.sdl3 --title SDL3 \
+  --component "$w/component.pkg" --out "$dist/$package" > "$w/log" 2>&1 || fail 'assemble standalone product Distribution'
+}
+build_pair() {
+ sh "$here/scripts/render-manifest.sh" --stage "$w/root" --product sdl3 --name SDL3 --version "$version" "$@"
+ assemble_pair
+}
+cp "$dist/$notes" "$w/notes-without-archive"
+build_pair
+run 0 'a manifest with no standalone requirements keeps accepting a body with no requirements'
+build_pair --requires clang22
+cat >> "$dist/$notes" <<NOTES
+
+### Standalone archive
+- \`$standalone_name\` unpacks anywhere and runs from there, with no installer and no root.
+- Run \`sdl3-$version/bin/example\`.
+- It requires \`clang22\`.
+- It has no updater: install the pkg, or download a newer archive, to update.
+NOTES
+cp "$dist/$notes" "$w/generated-standalone-notes"
+run 0 'the paired requirements pass without a feed'
+sed '/^- It requires /d' "$w/generated-standalone-notes" > "$dist/$notes"
+run 1 'must name the packaged requirements'
+length=$(wc -c < "$dist/$package" | tr -d ' ')
+feed "$url" "$version" "$dist/$notes" "$length"
+run 1 'must name the packaged requirements'
+rm "$dist/sdl3.xml"
+sed 's/It requires .*/It requires clang22./' "$w/generated-standalone-notes" > "$dist/$notes"
+run 1 'must name the packaged requirements'
+awk '/^- It requires / {print} {print}' "$w/generated-standalone-notes" > "$dist/$notes"
+run 1 'must name the packaged requirements'
+cp "$w/notes-without-archive" "$dist/$notes"
+run 1 'must name a selected standalone archive'
+sed 's/macos-x86_64.tar.gz/macos-arm64.tar.gz/' "$w/generated-standalone-notes" > "$dist/$notes"
+run 1 'must name a selected standalone archive'
+cp "$w/generated-standalone-notes" "$dist/$notes"
+manifest=$w/root/usr/local/mavergreen/sdl3/mavergreen.plist
+sed 's|<string>clang22</string>|<string>../clang22</string>|' "$manifest" > "$w/malformed.plist"
+cp "$manifest" "$w/original.plist"
+cp "$w/malformed.plist" "$manifest"
+assemble_pair
+run 1 'cannot measure standalone requirements'
+sed 's|<string>dev.mavergreen.sdl3</string>|<string>dev.mavergreen.other</string>|' "$w/original.plist" > "$manifest"
+assemble_pair
+run 1 'paired manifest identifier does not match'
 printf 'PASS: policy-publisher-artifact-coherence\n'

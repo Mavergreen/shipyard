@@ -6,6 +6,14 @@ references. Mach-O references to Mavergreen prefixes also get a measured
 verdict. The notes generator reads the same package requirements, and
 artifact conformance verifies that the delivered notes list them.
 
+The legacy publisher checks the selected body independently when the uploads
+contain one family Distribution and its conventionally paired standalone
+archive. The package manifest must identify a component in that Distribution. A nonempty requirements list must match the notes for
+one selected standalone archive, even if a feed is absent. An empty list
+preserves the legacy body format. Releases using the final-byte receipt
+continue through the full artifact replay. Distinct paired products and
+alternate asset names still need the full producer evidence for this proof.
+
 Implementation: `scripts/check-standalone-archive.sh` and
 `scripts/check-artifact-conformance.sh`. Tier: artifact.
 

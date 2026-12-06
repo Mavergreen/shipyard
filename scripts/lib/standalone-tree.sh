@@ -142,6 +142,35 @@ shipyard_standalone_resolve_link() (
   printf '%s\n' "${resolved:-/}"
 )
 
+# spec: tests/policy-publisher-artifact-coherence-test.sh -- the artifact and publisher checks share the delivered Markdown section boundary.
+shipyard_standalone_notes_section() {
+  LC_ALL=C awk '
+    {sub(/\r$/, "")}
+    /^[ \t]*[`][`][`]/ || /^[ \t]*~~~/ {fenced=!fenced; if(in_section) in_section=0; next}
+    !fenced && /^### Standalone archive[ \t]*$/ {section_count++; in_section=1}
+    in_section && !/^### Standalone archive[ \t]*$/ && (/^##*[ \t]/ || /^---[ \t]*$/) {in_section=0}
+    in_section {body=body $0 "\n"}
+    END {
+      if(section_count>1) print "duplicate"
+      else if(!section_count) print "none"
+      else printf "%s", body
+    }
+  ' "$1"
+}
+
+shipyard_standalone_notes_archive() {
+  LC_ALL=C awk -F '[`]' '
+    NR==2 && $1=="- " && $2~/^[A-Za-z0-9][A-Za-z0-9._+-]*[.]tar[.]gz$/ {print $2}
+  '
+}
+
+shipyard_standalone_notes_requirement() {
+  LC_ALL=C awk '
+    /^- It requires / {line=$0; count++}
+    END { if(count>1) print "invalid"; else print line }
+  '
+}
+
 # spec: tests/release-notes-test.sh -- the generator and artifact reader use identical archive contents to render the section.
 shipyard_standalone_notes() (
   archive=$1; version=$2; short=${3:-}; requirements=${4:-}
