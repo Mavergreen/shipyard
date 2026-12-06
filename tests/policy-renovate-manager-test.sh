@@ -23,9 +23,17 @@ result() {
     $1=="result" && $2=="renovate-manager-current" && $3==stage && index($5,detail) {found++}
     END{exit found!=1}
   ' "$w/result" || { cat "$w/result" >&2; exit 1; }
+  rc=0
+  (cd "$root" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 || rc=$?
+  case "$stage" in
+    pass|not-applicable) [ "$rc" = 0 ] ;;
+    fail) [ "$rc" = 1 ] && grep -Fq "$detail" "$w/ordinary" ;;
+  esac || { cat "$w/ordinary"; printf 'FAIL: ordinary Renovate manager expected %s for %s\n' "$stage" "$detail"; exit 1; }
 }
 cat > "$config" <<'JSON'
 {
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>Mavergreen/shipyard"],
   "customManagers": [
     {
       "customType": "regex",
@@ -62,6 +70,6 @@ sed '/currentValueTemplate/d; s/"git-refs",/"git-refs"/' "$w/current" > "$config
 result fail 'currentDigest requires an associated ref'
 sed 's/(?<currentDigest>/[(?<currentDigest>)](/' "$w/current" > "$config"
 result fail 'currentDigest capture'
-printf '{"extends":["github>Mavergreen/shipyard"]}\n' > "$config"
+printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}\n' > "$config"
 result not-applicable 'no custom managers'
 printf 'PASS: policy-renovate-manager\n'

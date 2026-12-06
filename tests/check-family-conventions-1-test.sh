@@ -32,7 +32,7 @@ for release in absent yaml; do
     exit 1
   fi
   printf '%s\n' "$message" | grep -qF 'automerge'
-  printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"ignoreTests":true,"packageRules":[{"automerge":false}],"customManagers":[{"customType":"regex","managerFilePatterns":["/^UPSTREAM_VERSION$/"]}]}' > "$repo/.github/renovate.json"
+  printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"ignoreTests":true,"packageRules":[{"automerge":false}],"customManagers":[{"customType":"regex","managerFilePatterns":["/^UPSTREAM_VERSION$/"],"matchStrings":["^(?<currentValue>.+)$"]}]}' > "$repo/.github/renovate.json"
   git -C "$repo" add -A
   git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm override
   if ! message=$(cd "$repo" && SHIPYARD_REQUIRE_NATIVE_RENOVATE_COUNTER=1 sh "$S" 2>&1); then
@@ -105,8 +105,8 @@ for shape in reversed-cancellation shared-pr-namespace unknown-group-input queue
   printf '%s\n' "$message" | grep -qi 'release concurrency'
 done
 
-# spec: scripts/policy/explain/renovate-manager-current.md -- current file selectors are required
-#       on both canonical config paths without requiring the full manager validator.
+# spec: scripts/policy/explain/renovate-manager-current.md -- both canonical
+# config paths use the same file selector and extraction validator.
 for renovate_scope in standalone product; do
   r="$work/manager-$renovate_scope"
   if [ "$renovate_scope" = product ]; then
@@ -138,7 +138,7 @@ for renovate_scope in standalone product; do
     printf '%s\n' "$message" | grep -q 'custom manager needs nonempty managerFilePatterns'
   done
   for selector in '/^UPSTREAM_VERSION$/' 'components/**/version'; do
-    printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"jsonata","managerFilePatterns":["%s"],"description":"fileMatch is deprecated"}]}\n' "$selector" > "$r/.github/renovate.json"
+    printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"jsonata","managerFilePatterns":["%s"],"matchStrings":["version"],"description":"fileMatch is deprecated"}]}\n' "$selector" > "$r/.github/renovate.json"
     git -C "$r" add .github/renovate.json
     if ! message=$(cd "$r" && sh "$S" 2>&1); then
       echo "FAIL: $renovate_scope config with a modern selector and a descriptive mention should pass: $message"; exit 1
