@@ -8,6 +8,8 @@ caller=$1;tag=$2;repository=$3;notes=$4
 version=${tag#v}
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 . "$SELF/lib/release-enclosure.sh"
+. "$SELF/lib/requires.sh"
+. "$SELF/lib/standalone-tree.sh"
 . "$SELF/deviation-reason.sh"
 w=$(mktemp -d "${TMPDIR:-/tmp}/publisher-artifact-coherence.XXXXXX")
 trap 'rm -rf "$w"' EXIT
@@ -98,6 +100,19 @@ if [ -n "$plan$before$final" ];then
  exit 0
 fi
 
+# spec: tests/policy-publisher-artifact-coherence-test.sh -- pair one family Distribution with its selected same-stem standalone archive.
+: > "$w/standalone-packages"
+record_standalone_package() (
+ case "$name" in *-"$version".pkg);;*)exit 0;;esac
+ LC_ALL=C awk '$1=="distribution" && $2=="pkg-ref" && $3=="dev.mavergreen.base" {n++} END {exit n!=1}' "$w/package" || exit 0
+ for arch in x86_64 arm64 universal;do
+  if grep -qxF -- "${asset%.pkg}-macos-$arch.tar.gz" "$w/assets";then
+   cp "$w/package" "$w/standalone-package-facts" || exit 1
+   printf '%s\n' "$asset"
+   break
+  fi
+ done
+)
 while IFS= read -r asset;do
  [ -n "$asset" ] || continue
  name=${asset##*/}
@@ -114,6 +129,7 @@ while IFS= read -r asset;do
      }
      END{exit (!components || bad) ? 1 : 0}
    ' "$w/package" || finding version "$name" "$name package version differs from release tag $tag"
+   record_standalone_package >> "$w/standalone-packages"
    ;;
   *.xml)
    feed_mode=--artifact
@@ -149,3 +165,39 @@ while IFS= read -r asset;do
    ;;
  esac
 done < "$w/assets"
+
+if [ "$(wc -l < "$w/standalone-packages" | tr -d ' ')" = 1 ];then
+ IFS= read -r package < "$w/standalone-packages"
+ package_name=${package##*/}
+ short=${package_name%-"$version".pkg}
+ sh "$SELF/pkg_read.sh" manifest "$package" "$w/standalone.plist" ||
+  fail "cannot read the paired manifest from $package_name"
+ reader=$(sh "$SELF/fetch_stevedore.sh") || fail "cannot read standalone requirements from $package_name"
+ identifier=$("$reader" plist get "$w/standalone.plist" identifier) || fail "cannot identify the paired manifest in $package_name"
+ case "$identifier" in dev.mavergreen.base|dev.mavergreen.)fail "invalid standalone product identifier in $package_name";;
+  dev.mavergreen.*);;*)fail "invalid standalone product identifier in $package_name";;
+ esac
+ LC_ALL=C awk -v id="$identifier" '$1=="distribution" && $2=="pkg-ref" && $3==id {n++} END {exit n!=1}' "$w/standalone-package-facts" ||
+  fail "paired manifest identifier does not match a component in $package_name"
+ requires=$(mavergreen_archive_requirements "$reader" "$w/standalone.plist" "$w/requires-error" "$short" "$version") ||
+  fail "cannot measure standalone requirements from $package_name: $(cat "$w/requires-error")"
+ if [ -n "$requires" ];then
+  section=$(shipyard_standalone_notes_section "$notes") || fail 'cannot read the standalone notes section'
+  archive=$(printf '%s\n' "$section" | shipyard_standalone_notes_archive) || fail 'cannot read the standalone archive in the notes'
+  case "$archive" in
+   "${package_name%.pkg}"-macos-x86_64.tar.gz|"${package_name%.pkg}"-macos-arm64.tar.gz|"${package_name%.pkg}"-macos-universal.tar.gz);;
+   *)fail "${notes##*/} must name a selected standalone archive paired with $package_name";;
+  esac
+  archive_path="$(dirname "$package")/$archive"
+  grep -qxF -- "$archive_path" "$w/assets" ||
+   fail "${notes##*/} must name a selected standalone archive paired with $package_name"
+  rendered=$(shipyard_standalone_notes "$archive_path" "$version" "$short" "$requires") ||
+   fail "cannot measure the standalone archive $archive"
+  expected_requirements=$(printf '%s\n' "$rendered" | shipyard_standalone_notes_requirement) ||
+   fail "cannot render the packaged requirements for $archive"
+  observed_requirements=$(printf '%s\n' "$section" | shipyard_standalone_notes_requirement) ||
+   fail "cannot read the notes requirements for $archive"
+  [ -n "$expected_requirements" ] && [ "$expected_requirements" = "$observed_requirements" ] ||
+   fail "${notes##*/} must name the packaged requirements for $archive"
+ fi
+fi

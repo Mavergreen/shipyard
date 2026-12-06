@@ -631,31 +631,15 @@ for f in "$dist"/*; do
         || abort "gen_appcast.sh --render-notes produced no output for $b"
       printf 'notes-render %s %s\n' "$b" "$(printf '%s\n' "$render" | shasum -a 256 | cut -d' ' -f1)"
       # spec: tests/policy-artifact-before-sign-test.sh -- measure the delivered Markdown section independently of its rendered appcast body.
-      notes_section="$(LC_ALL=C awk '
-        {sub(/\r$/, "")}
-        /^[ \t]*[`][`][`]/ || /^[ \t]*~~~/ {fenced=!fenced; if(in_section) in_section=0; next}
-        !fenced && /^### Standalone archive[ \t]*$/ {section_count++; in_section=1}
-        in_section && !/^### Standalone archive[ \t]*$/ && (/^##*[ \t]/ || /^---[ \t]*$/) {in_section=0}
-        in_section {body=body $0 "\n"}
-        END {
-          if(section_count>1) print "duplicate"
-          else if(!section_count) print "none"
-          else printf "%s", body
-        }
-      ' "$f")" || abort "cannot read the standalone section of $b"
+      notes_section="$(shipyard_standalone_notes_section "$f")" || abort "cannot read the standalone section of $b"
       case "$notes_section" in
         none|duplicate) notes_section_digest=$notes_section ;;
         *) notes_section_digest="$(printf '%s\n' "$notes_section" | shasum -a 256 | cut -d' ' -f1)"
            [ "${#notes_section_digest}" -eq 64 ] || abort "cannot hash the standalone section of $b" ;;
       esac
       printf 'notes-standalone %s %s\n' "$b" "$notes_section_digest"
-      notes_archive="$(printf '%s\n' "$notes_section" | LC_ALL=C awk -F '[`]' '
-        NR==2 && $1=="- " && $2~/^[A-Za-z0-9][A-Za-z0-9._+-]*[.]tar[.]gz$/ {print $2}
-      ')"
-      notes_requirements="$(printf '%s\n' "$notes_section" | LC_ALL=C awk '
-        /^- It requires / {line=$0; count++}
-        END { if(count>1) print "invalid"; else print line }
-      ')"
+      notes_archive="$(printf '%s\n' "$notes_section" | shipyard_standalone_notes_archive)" || abort "cannot read the standalone archive in $b"
+      notes_requirements="$(printf '%s\n' "$notes_section" | shipyard_standalone_notes_requirement)" || abort "cannot read the standalone requirements in $b"
       case "$notes_requirements" in
         '') notes_requirements_digest=none ;;
         invalid) notes_requirements_digest=invalid ;;
@@ -761,7 +745,7 @@ while IFS= read -r f; do
     fi
     _sa_note_digest="$(printf '%s\n' "$_sa_note" | shasum -a 256 | cut -d' ' -f1)"
     [ "${#_sa_note_digest}" -eq 64 ] || abort "cannot hash the notes view of $b"
-    _sa_requirement_line="$(printf '%s\n' "$_sa_note" | sed -n '/^- It requires /p')"
+    _sa_requirement_line="$(printf '%s\n' "$_sa_note" | shipyard_standalone_notes_requirement)"
     if [ -z "$_sa_requirement_line" ];then
       _sa_requirement_digest=none
     else
