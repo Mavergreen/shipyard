@@ -75,10 +75,11 @@ ordinary="$w/no-release"
 policy_fixture "$ordinary"
 git -C "$ordinary" rm -q -f --ignore-unmatch .github/workflows/release.yml
 rm -f "$ordinary/.github/workflows/release.yml"
-mkdir -p "$ordinary/.github" "$ordinary/.gitlab"
+mkdir -p "$ordinary/.github"
 printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}' > "$ordinary/.github/renovate.json"
 git -C "$ordinary" add .github/renovate.json
 for path in renovate.json renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5 .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5; do
+  mkdir -p "$ordinary/$(dirname "$path")"
   printf '{}\n' > "$ordinary/$path"
   (cd "$ordinary" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1
   git -C "$ordinary" add "$path"
@@ -94,6 +95,7 @@ printf '{}\n' > "$ordinary/renovate.json"
 git -C "$ordinary" add renovate.json INGREDIENTS.md
 (cd "$ordinary" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 ||
   { cat "$w/ordinary"; echo 'FAIL: ordinary non-product ignored the scoped deviation'; exit 1; }
+mkdir -p "$ordinary/.gitlab"
 printf '{}\n' > "$ordinary/.gitlab/renovate.json"
 git -C "$ordinary" add .gitlab/renovate.json
 rc=0
