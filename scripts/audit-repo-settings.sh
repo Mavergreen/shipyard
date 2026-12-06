@@ -40,6 +40,20 @@ LC_ALL=C awk -v org="$org" -f "$SELF/policy/github-repository.awk" -f - "$w/repo
   }
 AWK
 repos="$(LC_ALL=C sort "$w/repositories")"
+read_repository_settings() {
+  # spec: tests/repo-topics-test.sh -- compare typed settings from one exact repository response.
+  rm -f "$w/settings-model" &&
+    gh api "repos/$org/$repo" > "$w/settings.json" &&
+    sh "$SELF/policy/structured/read.sh" read-json "$w/settings.json" --out "$w/settings-model" &&
+    LC_ALL=C awk -F '\t' -v repository="$org/$repo" '
+      BEGIN {visibility="?";automerge="?"}
+      $1=="map" && $2=="$" {root++}
+      $1=="scalar" && $2=="$/full_name" && $3=="string" && tolower($4)==tolower(repository) {identity++}
+      $1=="scalar" && $2=="$/visibility" && $3=="string" && $4~/^(public|private|internal)$/ {visibility=$4}
+      $1=="scalar" && $2=="$/allow_auto_merge" && $3=="boolean" {automerge=$4}
+      END {if(root!=1 || identity!=1)exit 2;print visibility,automerge}
+    ' "$w/settings-model"
+}
 decode_context() { printf '%s' "$1" | sh "$SELF/policy/format.sh" decode; }
 read_required_contexts() {
   # spec: tests/repo-topics-test.sh -- preserve context identities as typed string records until display.
@@ -86,12 +100,10 @@ vm_check_names() {
   done < "$w/caller"
 }
 bad=0
+settings_unavailable=0
 protection_unavailable=0
 printf '%-28s %-10s %-10s %s\n' REPO VISIBILITY AUTO-MERGE 'REQUIRED CHECKS ON main'
 while read -r repo topics <&3; do
-  am="$(gh api "repos/$org/$repo" --jq '.allow_auto_merge' 2>/dev/null || echo '?')"
-  vis="$(gh api "repos/$org/$repo" --jq '.visibility' 2>/dev/null || echo '?')"
-  [ "$vis" = public ] || bad=$((bad + 1))
   topic_status=0
   why="$(sh "$SELF/policy/remote.sh" topics-check "$repo" $topics 2>&1 >/dev/null)" || topic_status=$?
   [ "$topic_status" = 0 ] || bad=$((bad + 1))
@@ -100,6 +112,18 @@ while read -r repo topics <&3; do
       printf '%-28s %s\n' "$repo" "$l"
     done
   fi
+
+  if ! settings=$(read_repository_settings 2>/dev/null);then
+    printf '%-28s %-10s %-10s %s\n' "$repo" '?' '?' '(repository settings unavailable)'
+    settings_unavailable=$((settings_unavailable + 1))
+    continue
+  fi
+  vis=${settings% *};am=${settings#* }
+  case "$vis" in
+    public) ;;
+    '?') settings_unavailable=$((settings_unavailable + 1));;
+    *) bad=$((bad + 1));;
+  esac
 
   # spec: tests/repo-topics-test.sh -- workflow absence is a verdict only after all pages match the advertised total.
   inventory_status=0
@@ -140,7 +164,11 @@ while read -r repo topics <&3; do
     *) printf '%-28s %-10s %-10s release.yml is %s\n' "$repo" "$vis" "$am" "$workflow_state"; bad=$((bad + 1)); continue ;;
   esac
 
-  [ "$am" = true ] || bad=$((bad + 1))
+  case "$am" in
+    true) ;;
+    '?') settings_unavailable=$((settings_unavailable + 1));;
+    false) bad=$((bad + 1));;
+  esac
   # spec: tests/repo-topics-test.sh -- a failed response cannot establish which checks are required.
   if ! read_required_contexts 2>/dev/null || ! check_display=$(display_required_contexts); then
     printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(classic branch protection unavailable)'
@@ -175,9 +203,12 @@ $repos
 EOF
 
 echo
-if [ "$bad" -eq 0 ] && [ "$protection_unavailable" -eq 0 ]; then
+if [ "$bad" -eq 0 ] && [ "$settings_unavailable" -eq 0 ] && [ "$protection_unavailable" -eq 0 ]; then
   echo "audit-repo-settings: ok — every repo is public with the family's topics; observed release workflows have auto-merge and classic required checks"
   exit 0
+fi
+if [ "$settings_unavailable" -ne 0 ]; then
+  echo "audit-repo-settings: repository settings unavailable for $settings_unavailable required observation(s)" >&2
 fi
 if [ "$protection_unavailable" -ne 0 ]; then
   echo "audit-repo-settings: classic branch protection unavailable for $protection_unavailable active release workflow(s)" >&2
