@@ -61,7 +61,7 @@ exit 91
 SH
 for host_tool in awk git gh;do cp "$r/.shipyard/bin/dirname" "$r/.shipyard/bin/$host_tool";done
 chmod 755 "$r/.shipyard/bin/"*
-PATH="$r/.shipyard/bin:$PATH" run caller-tools 0 auto 1.2-mavericks.2 no --event push --ref refs/heads/main
+( PATH="$r/.shipyard/bin:$PATH" run caller-tools 0 auto 1.2-mavericks.2 no --event push --ref refs/heads/main )
 [ ! -e "$r/.shipyard/bin/invoked" ]
 cp "$r/INGREDIENTS.md" "$w/committed-ingredients"
 printf '\n# Working-copy declaration\n' >> "$r/INGREDIENTS.md"
@@ -72,7 +72,8 @@ cp "$w/committed-ingredients" "$r/INGREDIENTS.md"
 for hint in assume-unchanged skip-worktree;do
  git -C "$r" update-index "--$hint" -- package.txt
  printf 'hidden payload edit\n' > "$r/package.txt"
- [ -z "$(git -C "$r" status --porcelain=v1 --untracked-files=no)" ] || exit 1
+ observed_status=$(git -C "$r" status --porcelain=v1 --untracked-files=no) || exit 1
+ [ -z "$observed_status" ] || exit 1
  run "hidden-$hint" 2 - - - --event pull_request --ref refs/pull/1/merge
  grep -F 'tracked checkout differs from the committed source' "$w/error" >/dev/null
  printf 'original payload\n' > "$r/package.txt"
