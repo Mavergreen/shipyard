@@ -106,6 +106,19 @@ printf '# Build ingredients\n\n## Versioning\n\n- port\n\nNo upstream release no
 (cd "$work/u1" && sh "$S" >/dev/null) || { echo "FAIL: the declaration, with a reason (a self-upstream repo; a bundle), is the other way to comply -- should pass"; exit 1; }
 printf '# Build ingredients\n\n## Versioning\n\n- port\n\nNo upstream release notes:\n' > "$work/u1/INGREDIENTS.md"
 if (cd "$work/u1" && sh "$S" >/dev/null 2>&1); then echo "FAIL: an empty reason is not a reason -- a reasonless declaration should fail"; exit 1; fi
+
+mkrepo "$work/u11-reason"
+(cd "$work/u11-reason" && git rm -fq build/upstream-release-notes-url.sh) || exit 1
+for candidate in prose repeated;do
+  case "$candidate" in
+    prose) printf '# Build ingredients\n\n## Versioning\n\n- port\n\nExample: No upstream release notes: this is documentation.\n';;
+    repeated) printf '# Build ingredients\n\n## Versioning\n\n- port\n\nNo upstream release notes: first explanation.\nNo upstream release notes: second explanation.\n';;
+  esac > "$work/u11-reason/INGREDIENTS.md"
+  if out="$(cd "$work/u11-reason" && sh "$S" 2>&1)";then
+    echo "FAIL 11: $candidate must not satisfy the unique upstream notes reason";exit 1
+  fi
+  printf '%s\n' "$out" | grep -qF 'No upstream release notes:'
+done
 mkrepo "$work/u2"; (cd "$work/u2" && mkdir scripts && git mv build/upstream-release-notes-url.sh scripts/) || exit 1
 [ -f "$work/u2/scripts/upstream-release-notes-url.sh" ] && [ ! -e "$work/u2/build/upstream-release-notes-url.sh" ] \
   || { echo "FAIL fixture: hook did not move to scripts/"; exit 1; }

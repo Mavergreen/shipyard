@@ -321,7 +321,8 @@ for d in build scripts; do
   if git ls-files --error-unmatch "$d/upstream-release-notes-url.sh" >/dev/null 2>&1; then hook_tracked=yes; fi
   if [ -f "$d/upstream-release-notes-url.sh" ]; then hook_present=yes; fi
 done
-if [ "$hook_tracked" = no ] && ! grep -q 'No upstream release notes: *[^ ]' INGREDIENTS.md 2>/dev/null; then
+if [ "$hook_tracked" = no ] &&
+   ! LC_ALL=C awk -f "$SELF/policy/upstream-notes-reason.awk" INGREDIENTS.md 2>/dev/null; then
   if [ "$hook_present" = yes ]; then
     fail "upstream-release-notes-url.sh exists but is not committed — a .gitignore'd build/ drops it silently, and CI's fresh checkout never sees it" \
          "git add -f it (and ignore only build OUTPUT dirs, never build/ itself)"
