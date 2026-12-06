@@ -10,8 +10,12 @@ revision=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 source=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 input() {
  rule=$1;cap=$2;desired=$3;status=$4;value=$5
- locator=repos/Mavergreen/demo
- [ "$cap" != github-topics ] || locator=/repos/Mavergreen/demo/topics
+ case "$cap" in
+  github-actions-policy)locator=/repos/Mavergreen/demo/actions/permissions/workflow;;
+  github-topics)locator=/repos/Mavergreen/demo/topics;;
+  *)locator=/repos/Mavergreen/demo;;
+ esac
+ locator=${6:-$locator}
  { printf 'schema\tshipyard-remote/v1\nidentity\tkind\tobservations\nidentity\tpolicy-version\t%s\nidentity\trepository\tMavergreen/demo\nidentity\tsource-revision\t%s\nidentity\tsource-sha256\t%s\n' "$version" "$revision" "$source"
  printf 'desired\t%s\tMavergreen/demo\t%s\t%s\trepository\t%s\n' "$rule" "$cap" "$desired" "$revision"
  printf 'observation\t%s\tMavergreen/demo\toperator\t%s\t%s\t%s\t2026-12-02T00:00:00Z\nend\t7\n' "$rule" "$status" "$value" "$locator"; } > "$w/input"
@@ -38,6 +42,33 @@ run 1
 awk -F '\t' '$1=="intent" && $5=="set-actions-policy" {ok=1} END{exit !ok}' "$w/report"
 input github-actions-policy github-actions-policy read-no-approve observed read-no-approve
 run 0
+# spec: scripts/policy/remote.sh -- repository settings need the exact endpoint and repository from the observed scope.
+mismatched=
+reject_mismatched_setting() {
+  label=$1;rc=0
+  sh "$S" evaluate < "$w/input" > "$w/report" 2> "$w/error" || rc=$?
+  if [ "$rc" != 2 ] || grep -q '^intent[[:space:]]' "$w/report";then
+   mismatched="$mismatched $label=$rc"
+  elif [ "$label" = automerge-unbound-subject ];then
+   [ ! -s "$w/report" ] || { echo 'FAIL: wrong repository subject published a receipt';exit 1; }
+  else
+   awk -F '\t' '$1=="result" && $3=="blocked" && $5=="" {n++} END{exit n!=1}' "$w/report" ||
+    { echo "FAIL: $label did not publish a scoped blocked result";exit 1; }
+  fi
+}
+input github-automerge github-automerge true observed true /repos/Mavergreen/other
+reject_mismatched_setting automerge-other-repository
+input github-actions-policy github-actions-policy read-no-approve observed read-no-approve /repos/Mavergreen/demo
+reject_mismatched_setting actions-unrelated-endpoint
+input github-actions-policy github-actions-policy read-no-approve observed write-approve /repos/Mavergreen/other/actions/permissions/workflow
+reject_mismatched_setting actions-unbound-intent
+input github-automerge github-automerge true missing - /repos/Mavergreen/other
+reject_mismatched_setting automerge-unbound-missing
+input github-automerge github-automerge true observed true /repos/Mavergreen/other
+awk -F '\t' 'BEGIN{OFS=FS} $1=="desired" || $1=="observation" {$3="Mavergreen/other"} {print}' "$w/input" > "$w/wrong-subject"
+cp "$w/wrong-subject" "$w/input"
+reject_mismatched_setting automerge-unbound-subject
+[ -z "$mismatched" ] || { echo "FAIL: accepted unbound repository settings:$mismatched";exit 1; }
 input github-secret-eligibility github-secret-eligibility organization missing -
 run 1
 awk -F '\t' '$1=="intent" && $4=="interaction" && $5=="request-existing-signing-key" {ok=1} $1=="intent" && $5~/create|generate|rotate/ {bad=1} END {exit !(ok && !bad)}' "$w/report"
