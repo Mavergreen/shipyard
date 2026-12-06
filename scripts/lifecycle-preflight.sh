@@ -33,6 +33,19 @@ awk -f "$P/lifecycle-frame.awk" "$w/proposal" "$w/observed" > "$w/data" || exit 
 value() { awk -F '\t' -v key="$1" '$1=="proposal" && $2==key {print $3}' "$w/data"; }
 [ "$(value operation)" = "$operation" ] || fail 'operation differs from the bound proposal'
 revision=$(value revision);base=$(value base-revision);ref=$(value ref);repository=$(value repository)
+# spec: tests/lifecycle-preflight-test.sh -- preserve origin-free offline planning and bind any configured GitHub origin.
+read_origin() {
+ origin_status=0
+ origin=$(sh "$P/git-read.sh" "$root" github-repository) || origin_status=$?
+ case "$origin_status" in
+  0)printf '%s\n' "$origin" | tr '[:upper:]' '[:lower:]';;
+  1)return 0;;
+  *)return 2;;
+ esac
+}
+bound_origin=$(read_origin) || fail 'repository origin binding requires one literal supported GitHub origin when configured'
+planned_origin=$(printf '%s\n' "$repository" | tr '[:upper:]' '[:lower:]')
+[ -z "$bound_origin" ] || [ "$bound_origin" = "$planned_origin" ] || fail 'GitHub origin does not match the planned repository'
 head=$(sh "$P/git-read.sh" "$root" rev-parse --verify HEAD) || fail 'current commit is unavailable'
 [ "$head" = "$revision" ] || fail 'source commit differs from the proposal'
 sh "$P/git-read.sh" "$root" status --porcelain --untracked-files=normal > "$w/status" || fail 'source status is unavailable'
@@ -48,7 +61,7 @@ result() {
  printf 'result\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$(field "$3")" "$(field "$4")" "$(field "$5")" >> "$w/results"
  case "$2" in blocked)status=2;;fail)[ "$status" = 2 ] || status=1;;esac
 }
-result lifecycle-proposal-bound pass "$revision" 'source, repository, ref and operation match this planning proposal' '-'
+result lifecycle-proposal-bound pass "$revision" 'source and operation match the proposal and the supplied repository and ref evidence' '-'
 # spec: scripts/policy/explain/transition-plan-current.md -- a declared transition carries its checked exit into the bound operation preflight.
 if awk -F '\t' '
  $1=="subject" && $2~/^(compatibility-decisions|transition-decisions|transition-exits)[.]tsv$/ {found=1}
@@ -310,6 +323,8 @@ disposition=ready-for-host-review;[ "$status" = 0 ] || disposition=blocked
  printf 'end\t%s\n' "$(awk 'END{print NR+14}' "$w/results")"
 } > "$w/report"
 sh "$P/format.sh" validate "$w/report" || exit 2
+after_origin=$(read_origin) || fail 'GitHub origin became unavailable during preflight'
+[ "$after_origin" = "$bound_origin" ] || fail 'GitHub origin changed during preflight'
 pending=$(mktemp "$out.pending.XXXXXX");cp "$w/report" "$pending"
 ln "$pending" "$out" || exit 2
 rm "$pending";pending=;finished=1

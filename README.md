@@ -892,7 +892,10 @@ kinds are compared with the actual snapshot; index hints cannot hide an edit.
 Observations bind the same repository and target ref, remote
 base commit, sampling time, and explicit collection coverage for issues, pull
 requests and runs. Both inputs use versioned, completed data frames; unknown
-fields, stale observations and changed source fail verification.
+fields, stale observations and changed source fail verification. If the checkout
+has an origin URL configured, preflight requires one literal GitHub origin that
+matches the proposed repository and rechecks its identity before publishing
+the report. Offline checkouts without an origin remain valid inputs.
 
 Fleet's `preflight --operation push --repo OWNER/NAME --root ROOT` obtains
 fresh repository identity, remote base, open issues, pull requests and active
