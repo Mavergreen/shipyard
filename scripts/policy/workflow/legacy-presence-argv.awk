@@ -85,7 +85,9 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
  pres_tree_role(frame,head,first)
  if(details && !stdin_shell && pres_legacy_notes(head,head_expanded))pres_fact("notes-wrapper")
  if(head~/(^|\/)build\/version[.]sh$/)pres_fact("version-wrapper")
- if(!syntax_only && base=="run-repo-tests.sh")pres_fact("run-repo-tests")
+ # spec: tests/policy-workflow-presence-test.sh -- the shared runner's inspection modes only classify existing evidence.
+ if(!syntax_only && base=="run-repo-tests.sh" && arguments[frame,first]!~/^--(inspect-crash|inspect-bats|classify)$/)
+  pres_fact("run-repo-tests")
  if(!syntax_only && base~/^(ctest|shipyard-ctest)$/ && !pres_ctest_query(frame,first))pres_fact("ctest")
  if(base=="sign_and_appcast.sh") {
   pres_fact("sign-appcast")

@@ -144,6 +144,15 @@ legacy() (
  done
  awk '/run: sh .*run-repo-tests[.]sh/ {sub(/run: sh /,"run: sh -e ")} {print}' "$work/original" > "$variant"
  (cd "$work/ok" && sh "$S") > "$w/shell-execution.log" 2>&1 || { cat "$w/shell-execution.log";exit 1; }
+ for runner_args in '--inspect-crash tests/a-test.sh tests/a-test.sh' '--inspect-bats tests/a-test.sh' \
+                    '--classify tests/a-test.sh 0 tests/a-test.sh';do
+  awk -v args="$runner_args" '/run: sh .*run-repo-tests[.]sh/ {$0=$0 " " args} {print}' "$work/original" > "$variant"
+  if (cd "$work/ok" && sh "$S") > "$w/runner-inspection.log" 2>&1;then
+   echo "FAIL: run-repo-tests.sh $runner_args satisfied the ordinary suite check"
+   exit 1
+  fi
+  grep -q 'no workflow runs them' "$w/runner-inspection.log"
+ done
  sed 's|sh "\$SHIPYARD_SCRIPTS/run-repo-tests.sh"|shipyard-ctest --test-dir out --output-on-failure|' "$work/original" > "$variant"
  (cd "$work/ok" && sh "$S") > "$w/ctest-execution.log" 2>&1 || { cat "$w/ctest-execution.log";exit 1; }
  awk '{print} /run-repo-tests[.]sh"/ {print "      - run: echo \"example --notes-file dist/unused.md\""}' "$work/original" > "$variant"
