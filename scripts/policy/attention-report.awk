@@ -7,7 +7,11 @@ BEGIN {
 function refuse(message) {print "attention-report: " message > "/dev/stderr";exit 2}
 function require(path,kind) {if(K[path]!=kind)refuse("missing or invalid " path)}
 function string_field(path) {require(path,"scalar");if(T[path]!="string")refuse("invalid string at " path);return V[path]}
-function count_field(path) {require(path,"scalar");if(T[path]!="number" || V[path]!~/^(0|[1-9][0-9]*)$/)refuse("invalid count at " path)}
+function count_field(path) {
+ require(path,"scalar")
+ if(T[path]!="number" || V[path]!~/^(0|[1-9][0-9]*)$/)refuse("invalid count at " path)
+ return V[path]
+}
 function finding_fields(path) {
  require(path,"map")
  actor_repo=string_field(path "/repo")
@@ -61,6 +65,9 @@ function add_finding(observed, number,prefix,pull) {
  if(finding_seen[number]++ || observed=="" || remedy=="" || remedy~/%09|%0A|%0D/ ||
     (kind=="needs-reply" && !has_reply_draft(remedy)))
   refuse("invalid or duplicate finding")
+ # spec: tests/policy-attention-report-test.sh -- the PR list supplies diagnoses and the issues list supplies drafts.
+ if(kind=="stuck-pr")selected_pulls++
+ else if(!pull)selected_issues++
  records[++n]="result\t" rule "\tpass\t" locator "\t" observed "\t" remedy
 }
 $1~/^(map|list|scalar)$/ {
@@ -78,7 +85,10 @@ END {
  generated=string_field("$/generated")
  if(length(generated)!=20 || generated!~/^[0-9-]+T[0-9:]+Z$/)refuse("invalid Fleet generation time")
  require("$/checked","map");require("$/findings","list")
- count_field("$/checked/repos");count_field("$/checked/prs");count_field("$/checked/issues");count_field("$/checked/runs")
+ checked_repos=count_field("$/checked/repos")
+ checked_pulls=count_field("$/checked/prs")
+ checked_issues=count_field("$/checked/issues")
+ count_field("$/checked/runs")
  for(i=0;("$/findings/" i) in K;i++) {
   finding_fields("$/findings/" i)
   if(kind=="cannot-read" && (actor_repo==repo || actor_repo==""))unread=1
@@ -90,6 +100,8 @@ END {
    if(observed!="")add_finding(observed)
   }
  }
+ inconsistent=(n && checked_repos==0) || selected_pulls>checked_pulls+0 || selected_issues>checked_issues+0
+ if(inconsistent)n=0
  print "schema","shipyard-policy/v1"
  print "identity","scope","fleet-attention-report-observations"
  print "identity","execution-authority","none"
@@ -99,7 +111,9 @@ END {
  print "identity","reported-generation-time",generated
  for(i=1;i<=n;i++)print records[i]
  if(unread || !n) {
-  reason=unread?"Fleet reports unreadable evidence for this repository":"Fleet output contains no matching finding for this repository"
+  reason="Fleet output contains no matching finding for this repository"
+  if(unread)reason="Fleet reports unreadable evidence for this repository"
+  if(inconsistent)reason="Fleet checked observation totals cannot support these findings"
   print "result",rule,"blocked",repository,reason,"Review a current authenticated Fleet observation"
  }
  print "end",6+n+((unread || !n)?1:0)
