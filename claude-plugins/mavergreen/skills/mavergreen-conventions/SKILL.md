@@ -1898,20 +1898,12 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   publish. `publish-release.yml` instead looks for the scan's record on any signed release
   (`require_key_scan.sh`) and **refuses to publish** without it; `check-family-conventions.sh` fails a
   repo whose workflows sign without calling `scan-for-key.yml`, so the gap shows on a PR first.
-- **A signature must satisfy the clients ALREADY INSTALLED — checked before the appcast exists.** A
-  Sparkle client verifies against the `SUPublicEDKey` of the updater it has, which came from the pkg
-  the feed offered last time: not the repo's `.pub`, and not the key the new pkg ships.
-  `ed25519-sign`'s self-check can't see a mismatch (it checks against the public half of the key it
-  was handed), so `sign_and_appcast.sh` runs `assert_update_trusted.sh` after signing: it reads the
-  new pkg's `SUFeedURL`, fetches that live feed's enclosure pkg, and `ed25519-verify`s the new
-  signature against *that* pkg's updater key (`updater_pubkey.sh` reads a pkg's key and feed). No
-  appcast is emitted on a refusal. A first release (feed 404) is checked against the new pkg's own
-  key; a feed that can't be *read* fails closed rather than pretend to be a first release.
-  - **Changing a product's key** (e.g. moving to the org-wide key): ship the new `.pub` in a **bridge
-    release signed with the OLD key** — the check passes and says the next release needs the new
-    key — then switch `SPARKLE_PRIVATE_KEY` after it publishes. Swapping key and secret together
-    fails the check, because every installed updater would reject that release. Only a deliberate
-    decision to strand installed clients passes `--allow-key-change`, and the workflow must say why.
+<!-- shipyard-policy retired sparkle-updater:22 -->
+- **Changing a product's key** (e.g. moving to the org-wide key): ship the new `.pub` in a **bridge
+  release signed with the OLD key** — the check passes and says the next release needs the new
+  key — then switch `SPARKLE_PRIVATE_KEY` after it publishes. Swapping key and secret together
+  fails the check, because every installed updater would reject that release. Only a deliberate
+  decision to strand installed clients passes `--allow-key-change`, and the workflow must say why.
 - **A menu/systray "Check for Updates" MUST launch the updater via LaunchServices, not fork+exec.** Run
   `/usr/bin/open "/Library/Application Support/Mavergreen/<short>-updater.app" --args --user`, NOT
   `NSTask`/`exec.Command` on the executable inside `Contents/MacOS`. Sparkle's package install runs its
@@ -3191,10 +3183,7 @@ repo), or when GitHub's own topic search shows the family topics are not the one
 - [x] Automerge policy stated in the preset — done 2026-07-30. **Ship-if-green**: patch, minor and
       major automerge once the build passes; fix forward in a `-mavericks.N+1` release. Exceptions
       only where a bad bump would build fine and be wrong, and the gate demands the reason
-- [x] **Remove `ed25519-sign -s`** (the key as an argv) — done 2026-09-11 (mavericks-ed25519
-      3efe029), once `sign_and_appcast.sh` passed the key with `-f -` on `main` (7369bd2) and
-      ed25519 20221003-mavericks.4 had shipped `-f`; shipyard v1.0.151 signed through that path.
-      The *release* dropping `-s` is the next ed25519 release after 3efe029
+<!-- shipyard-policy retired consolidation-backlog:8 -->
 - [x] **Every signing product calls `scan-for-key.yml`** — done 2026-09-11: openssh, tailscale,
       legacysupport, swift-runtime, porthole, golang, container-tools, clang, magic-trackpad2 and
       shipyard. `require_key_scan.sh` now refuses a signed release with no scan record, and
