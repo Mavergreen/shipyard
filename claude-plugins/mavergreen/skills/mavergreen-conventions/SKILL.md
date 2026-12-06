@@ -180,9 +180,9 @@ Start new projects with the shared `shipyard-scaffold.sh` initializer documented
 - Reuse a sibling checkout of shipyard locally; don't duplicate its logic.
 - **A product that copies scripts out of shipyard copies their closure.** `sh "$SHIPYARD_SCRIPTS/script-closure.sh" NAME...`
   prints, sorted, every path under `scripts/` the named scripts need at run time (themselves, what they source
-  or run beside them, and the pin or data files those read), transitively. Longboat and any other copier asks
-  it instead of keeping its own list, so a helper a script grows later (`fetch_stevedore.sh`, `stevedore.pin`,
-  `fetch-release-pkg.sh`, `source-date-epoch.sh`) arrives with it. It is a static scan of non-comment lines,
+  or run beside them, and the pin or data files those read), transitively. Use that list when copying
+  scripts. A later dependency such as `fetch_stevedore.sh` or `stevedore.pin` must travel with them.
+  The tool scans non-comment lines,
   so a sibling named through a computed path is missed, and so is a file outside `scripts/` (`../components`, `../updater`).
 
 **Pinning shipyard: `@v1` normally, `@vX.Y.Z` when you need to stand still.** `@v1` is a *moving*
