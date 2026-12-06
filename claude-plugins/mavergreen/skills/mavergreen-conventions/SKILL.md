@@ -230,7 +230,7 @@ updaters, signing, or compat checks:**
 | `mavericks_fetch_sdk · fetch_sdk.sh` | `shipyard-check --explain sdk-fetch-only`<br>`shipyard-check --explain sdk-pin` <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:27 --> | |
 | `RequireAppleClang` | enforces Apple `/usr/bin/clang` for a configure that still declares it; every caller is a leftover, not an exception (see "The compiler: clang22 on every host") | assuming the toolchain |
 | `mavericks_assert_binary_compatible` · `MavericksCompatGuard` · `assert_binary_compatible.sh` | proves a built binary is 10.9-safe (floor + recorded SDK + symbol set; with `OBJC_STRICT`, every Objective-C send) | a bespoke compat check |
-| `mavericks_add_updater_app` · `MavericksSparkle` · `stage_updater.sh` | builds/stages the Sparkle updater (self-fetches the framework) | wiring Sparkle by hand |
+| `mavericks_add_updater_app · MavericksSparkle · stage_updater.sh` | `shipyard-check --explain shared-helper-only`<br>`shipyard-check --explain updater` <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:30 --> | |
 | `apply_patches.sh SRC PATCHDIR` | applies `PATCHDIR/*.patch` to an unpacked source once, in name order with no fuzz; records their SHA-256s in `SRC/.mavergreen-patches`, no-ops on the same set, refuses a tree patched with another | a hand-rolled `patch` loop |
 | `build_component_pkg.sh` · `set_install_floor.sh` | builds a component `.pkg`; stamps the 10.9.5 install floor on a product `.pkg` (see "Seam hosts", below) | `pkgbuild`, `productbuild`, editing the pkg Distribution |
 | `sign_and_appcast.sh` · `gen_appcast.sh` | EdDSA-signs + renders the appcast (fetches `ed25519-sign` via `gh`) | rolling your own signing |
