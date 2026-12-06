@@ -5,6 +5,15 @@ Its portable fixtures expand packages, select components, read manifest
 fields and compare package facts. The base fixture and packaged-helper
 tests use the same reader to stage and exercise real installer payloads.
 
+The ordinary artifact collector uses the shared Mach-O readers on macOS and
+Linux. Explicit `LIPO`, `OTOOL` and `NM` values take precedence. An explicit
+LLVM reader can supply a sibling LLVM tool. Otherwise macOS uses `lipo` and
+`otool`, and prefers an installed clang22's `llvm-nm` when available. Linux
+looks for the LLVM tools in the installed clang22 toolchains and then on
+`PATH`. On macOS without Command Line Tools, point the overrides to the
+product-pinned LLVM tools. A required missing reader stops the fact stream
+and names the missing command on standard error.
+
 Existing or intended home: `scripts/install-products.sh`. Tier: operation.
 
 ## Source context
@@ -94,11 +103,14 @@ Binding: Finding: signer-pinned/portable-readers: shared Sparkle fetch and signe
 
 ### artifact-conformance-checked-at-package-time:3 (2575–2577)
 
-Binding: Finding:  portable-readers: artifact facts/checker host-portable, LIPO/OTOOL/NM overrides off Mac/no-CLT, missing reader aborts naming it.
+Binding: The ordinary Mach-O collector honors the shared host-specific reader selection and explicit overrides. A needed missing reader stops collection and names the missing command on stderr.
 
-> **It runs on any host.** It reads Mach-O through `LIPO`, `OTOOL` and `NM` (default `lipo`, `otool`
-> and `nm`). Off macOS, and on a 10.9 box without the Command Line Tools, export clang22's, and the
-> stream aborts naming whichever is missing:
+> **Run artifact conformance on macOS or Linux.** Set `LIPO`, `OTOOL` or `NM` to select the
+> Mach-O readers. Without overrides, macOS uses `lipo` and `otool` and prefers an installed clang22's
+> `llvm-nm` when available. Linux looks for LLVM readers in an installed clang22 toolchain and then on
+> `PATH`. On a Mac without the Command Line Tools, set the overrides to the pinned LLVM tools.
+> A missing reader stops a scan that needs it and names the missing command. Run this example from
+> the product checkout with its `components/clang22` pin:
 
 ### artifact-conformance-checked-at-package-time:4 (2579–2584)
 
