@@ -40,6 +40,31 @@ mkdir -p "$w/hooks/mavergreen"; printf '#!/bin/sh\n' > "$w/hooks/mavergreen/unin
 
 R="$w/root"
 want 0 "an archive-first stage" --repo "$w/repo" --requires 'clang22>=22.1' --pkg-only "$w/hooks/mavergreen=libexec/mavergreen" "$A" "$L" "$R"
+# spec: scripts/stage_pkg_from_archive.sh -- public staging consumes the checker's private extraction and preserves its archive modes.
+mkdir "$w/tar-tools"
+FIXTURE_TAR=$(command -v tar);export FIXTURE_TAR
+FIXTURE_TAR_TRACE=$w/tar-extractions;export FIXTURE_TAR_TRACE
+cat > "$w/tar-tools/tar" <<'TAR'
+#!/bin/sh
+# platform: host-agnostic
+case "$1" in
+ -xzf|-xpzf) printf '%s\n' "$2" >> "$FIXTURE_TAR_TRACE" || exit 1 ;;
+esac
+exec "$FIXTURE_TAR" "$@"
+TAR
+chmod 755 "$w/tar-tools/tar"
+traced=$w/traced-stage
+(umask 077; PATH="$w/tar-tools:$PATH" sh "$S/stage_pkg_from_archive.sh" --repo "$w/repo" --requires 'clang22>=22.1' \
+ --pkg-only "$w/hooks/mavergreen=libexec/mavergreen" "$A" "$L" "$traced") > "$w/traced.out" 2> "$w/traced.err" ||
+ fail "public archive staging failed under mixed modes: $(cat "$w/traced.err")"
+[ "$(wc -l < "$FIXTURE_TAR_TRACE" | tr -d ' ')" = 1 ] || fail "public staging extracted the archive more than once: $(cat "$FIXTURE_TAR_TRACE")"
+grep -q '/observed.tar.gz$' "$FIXTURE_TAR_TRACE" || fail "staging did not consume the privately validated archive"
+traced_info=$traced/Applications/X.app/Contents/Info.plist
+traced_bin=$traced/Applications/X.app/Contents/MacOS/x
+[ "$(ls -l "$traced_info" | cut -c1-10)" = '-rw-rw-r--' ] || fail "the validated app plist keeps its archive mode"
+[ "$(ls -l "$traced_bin" | cut -c1-10)" = '-rwxr-xr-x' ] || fail "the validated app executable keeps its archive mode"
+[ "$(readlink "$traced/usr/local/mavergreen/w/bin/x")" = /Applications/X.app/Contents/MacOS/x ] ||
+ fail "public staging still restores the app link"
 mkdir -p "$w/want/usr/local/mavergreen"
 cp -pRP "$R0/." "$w/want/"
 rm -rf "$w/want/usr/local/mavergreen/w/libexec/w"
@@ -62,6 +87,12 @@ MAVERGREEN_PRODUCT_NAMES="$w/product-names" sh "$S/stage_product.sh" --stage "$R
 out="$(sh "$S/build_component_pkg.sh" --root "$R" --identifier dev.mavergreen.w --version 1.0 --install-location / \
   --scripts "$w/scripts" --out "$w/w.pkg" 2> "$w/err")" || fail "build_component_pkg.sh takes the staged root: $(cat "$w/err")"
 [ "$out" = "$w/w.pkg" ] && [ -s "$w/w.pkg" ] || fail "build_component_pkg.sh builds the pkg: $out"
+sh "$S/pkg_read.sh" payload "$w/w.pkg" dev.mavergreen.w "$w/packed-mode-check" > /dev/null 2> "$w/err" ||
+ fail "read packaged modes: $(cat "$w/err")"
+[ "$(ls -l "$w/packed-mode-check/Applications/X.app/Contents/Info.plist" | cut -c1-10)" = '-rw-r--r--' ] ||
+ fail 'package writing still normalizes the staged plist group-write bit'
+[ -x "$w/packed-mode-check/Applications/X.app/Contents/MacOS/x" ] || fail 'the packaged app remains executable'
+
 
 # spec: scripts/policy/archive-primary-measure.sh -- compare a real packed volume against the same tracked source list and native derivation.
 mkdir -p "$w/repo/packaging"
@@ -174,6 +205,10 @@ want 1 "a script naming a prefix with no --requires" --repo "$w/repo" "$AN" "$w/
 grep -q 'check-standalone-archive.sh refuses n-1.0-macos-x86_64.tar.gz' "$w/err" || fail "the checker's refusal is named: $(cat "$w/err")"
 grep -q 'bin/n' "$w/err" || fail "the checker's finding is shown: $(cat "$w/err")"
 [ ! -e "$w/rootn" ] || fail "a refused archive stages nothing"
+rc=0
+sh "$S/check-standalone-archive.sh" --repo "$w/repo" --extract-out "$w/refused-extraction" "$AN" > "$w/out" 2> "$w/err" || rc=$?
+[ "$rc" -eq 1 ] && [ ! -e "$w/refused-extraction" ] && [ ! -e "$w/refused-extraction.standalone-extract-lock" ] ||
+ fail 'a refused archive exposes neither the validated tree nor its reservation'
 want 0 "a script naming a declared requires' prefix" --repo "$w/repo" --requires clang22 "$AN" "$w/nlist" "$w/rootn"
 [ -f "$w/rootn/usr/local/mavergreen/n/bin/n" ] && [ ! -e "$w/rootn/usr/local/mavergreen/n/libexec" ] \
   || fail "the tree is staged without its bundle, and the directories it leaves empty"

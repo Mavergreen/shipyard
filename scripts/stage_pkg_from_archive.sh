@@ -5,8 +5,8 @@
 #          The archive-first entry to the pkg: ARCHIVE, SHORT-VERSION-macos-ARCH.tar.gz, is judged by
 #          check-standalone-archive.sh (--repo DIR, default ., whose standalone-text deviations it
 #          honours, unused ones left to conformance; given --requires, against a manifest declaring
-#          them), then unpacked, and derive_pkg_tree.sh makes STAGED_ROOT/usr/local/mavergreen/SHORT
-#          from its SHORT-VERSION/ with BUNDLED_LIST, the --requires and the --pkg-only paths. Each app
+#          them). derive_pkg_tree.sh makes STAGED_ROOT/usr/local/mavergreen/SHORT from the checker's
+#          validated tree with BUNDLED_LIST, the --requires and the --pkg-only paths. Each app
 #          at the archive's top, <Name>.app, goes to STAGED_ROOT/Applications/<Name>.app, and a bin/
 #          link to ../<Name>.app/... becomes /Applications/<Name>.app/...: the inverse of
 #          stage_standalone.sh. STAGED_ROOT is then what stage_product.sh takes as --stage, given the
@@ -83,7 +83,8 @@ CREATED
 }
 trap finish_stage EXIT
 trap 'exit 1' HUP INT TERM
-set -- --repo "$repo" --defer-unused
+X="$work/x"
+set -- --repo "$repo" --defer-unused --extract-out "$X"
 if [ -n "$REQ" ]; then
   {
     printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n'
@@ -101,10 +102,7 @@ case "$rc" in
   *) die "check-standalone-archive.sh cannot judge $b" 2 ;;
 esac
 
-mkdir "$work/x"
-tar -xpzf "$ARCHIVE" -C "$work/x"
-X="$work/x/$top"
-[ -d "$X" ] || die "$b holds no $top/" 1
+[ -d "$X" ] && [ ! -L "$X" ] || die "$b holds no $top/" 1
 mkdir "$work/apps"
 for app in "$X"/*.app; do
   [ -d "$app" ] && [ ! -L "$app" ] || continue

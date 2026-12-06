@@ -213,7 +213,10 @@ entries="$(wc -l < "$t/list" | tr -d ' ')"
 
 u="$t/with space"
 mkdir "$u"
-tar -xzf "$archive" -C "$u" 2> "$t/err" || { finding "tar cannot unpack it: $(head -1 "$t/err")"; report; }
+extract_flags=-xzf
+# spec: tests/stage-pkg-from-archive-test.sh -- the validated handoff retains the modes that ordinary package staging previously extracted.
+[ -z "$extract_out" ] || extract_flags=-xpzf
+tar "$extract_flags" "$archive" -C "$u" 2> "$t/err" || { finding "tar cannot unpack it: $(head -1 "$t/err")"; report; }
 X="$u/$top"
 if [ ! -d "$X" ] || [ -L "$X" ];then finding "top directory $top is not a real directory";report;fi
 shipyard_assert_known_tree_entries "$X" "$t/unsupported" || exit 2
