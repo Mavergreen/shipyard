@@ -448,6 +448,28 @@ for dir in .superpowers docs/superpowers .idea; do
   printf '%s\n' "$out" | grep -q "git rm -r --cached $dir " || { echo "FAIL: check 27 should say git rm -r --cached $dir: $out"; exit 1; }
 done
 
+# spec: scripts/check-family-conventions.sh check 27 -- an exact private root is reserved even when it is a file or link.
+mkrepo "$work/sp-root"
+d=$work/sp-root
+mkdir -p "$d/docs" "$d/examples/.idea"
+ln -s private-notes "$d/.superpowers"
+printf 'IDE preferences\n' > "$d/.idea"
+ln -s old-plan "$d/docs/superpowers"
+printf 'public example\n' > "$d/.idea-template"
+printf 'public guide\n' > "$d/docs/superpowers-guide.md"
+printf 'nested example\n' > "$d/examples/.idea/settings"
+git -C "$d" add -f -- .superpowers .idea docs/superpowers .idea-template docs/superpowers-guide.md examples/.idea/settings
+if out="$(cd "$d" && sh "$S" 2>&1)";then
+  echo 'FAIL: a tracked entry occupying a private root must fail';exit 1
+fi
+for dir in .superpowers .idea docs/superpowers;do
+  printf '%s\n' "$out" | grep -F "git rm -r --cached $dir " >/dev/null ||
+    { printf '%s\n' "$out";exit 1; }
+done
+git -C "$d" rm -q --cached -- .superpowers .idea docs/superpowers
+(cd "$d" && sh "$S" >/dev/null) ||
+  { echo 'FAIL: untracked private roots, names sharing a prefix, and nested examples are outside this tracked-root check';exit 1; }
+
 for f in BACKLOG.md docs/TODO.md notes/queue.txt Backlog; do
   d="$work/bl-$(printf '%s' "$f" | tr -c 'A-Za-z' _)"; mkrepo "$d"
   mkdir -p "$(dirname "$d/$f")"; printf 'x\n' > "$d/$f"
