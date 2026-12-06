@@ -121,9 +121,15 @@ case "$2" in
   */actions/permissions/workflow) echo read-no-approve; exit 0 ;;
   */contents/*) exit 1 ;;
   repos/Mavergreen/*)
-    case "$4" in
+    if [ -f "$STUB/repository-settings" ];then
+      if [ "${3-}" = --jq ];then jq -r "$4" < "$STUB/repository-settings";else cat "$STUB/repository-settings";fi
+      exit $?
+    fi
+    if [ -f "$STUB/automerge-off" ];then automerge=false;else automerge=true;fi
+    case "${4-}" in
       .visibility) echo public ;;
-      .allow_auto_merge) if [ -f "$STUB/automerge-off" ];then echo false;else echo true;fi ;;
+      .allow_auto_merge) echo "$automerge" ;;
+      '') printf '{"full_name":"%s","visibility":"public","allow_auto_merge":%s}\n' "${2#repos/}" "$automerge" ;;
       *) echo main ;;
     esac
     exit 0 ;;
@@ -338,6 +344,38 @@ if grep -Eq '^(api -X |repo edit )|/check-runs' "$STUB/audit-paths";then
  fail 'the settings audit attempted a write or claimed a separate PR check observation'
 fi
 rm "$STUB/automerge-off"
+# spec: scripts/audit-repo-settings.sh -- typed repository data must belong to the requested repo.
+invalid_settings=
+for record in '{"full_name":"Mavergreen/good","visibility":"public","allow_auto_merge":"true"}' \
+ '{"full_name":"Mavergreen/different","visibility":"public","allow_auto_merge":true}';do
+ printf '%s\n' "$record" > "$STUB/repository-settings"
+ : > "$STUB/audit-paths"
+ if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then
+  invalid_settings="$invalid_settings $record"
+ else
+  grep -Fq 'repository settings unavailable' "$work/out" || fail 'audit lost unavailable repository settings'
+  case "$record" in
+   *Mavergreen/different*)
+    if grep -Eq '/actions/workflows|/branches/main/protection' "$STUB/audit-paths";then
+     fail 'audit read workflow or protection data after a repository identity mismatch'
+    fi;;
+  esac
+ fi
+done
+rm "$STUB/repository-settings"
+[ -z "$invalid_settings" ] || fail "audit accepted malformed or mismatched repository settings:$invalid_settings"
+cp "$STUB/workflows" "$STUB/active-workflows"
+printf 'total 0\n' > "$STUB/workflows"
+printf '%s\n' '{"full_name":"mavergreen/GOOD","visibility":"public"}' > "$STUB/repository-settings"
+: > "$STUB/audit-paths"
+sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1 ||
+ fail 'audit refused optional auto-merge metadata without a release workflow'
+grep -Eq '^good +public +[?] +[(]no release.yml in the complete workflow inventory[)]$' "$work/out" ||
+ fail 'audit lost the known visibility and unrequired auto-merge evidence'
+[ "$(grep -c '^api repos/Mavergreen/good $' "$STUB/audit-paths")" = 1 ] ||
+ fail 'audit did not bind repository settings to a single response'
+mv "$STUB/active-workflows" "$STUB/workflows"
+rm "$STUB/repository-settings"
 protection_contexts '["prefix,Native, Mavericks 100%,suffix","implicit-id","Required Mac / Guest, Tests","Required Mac / guest-id"]'
 if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit split a provider context at its literal commas';fi
 grep -qF 'main does not require Native, Mavericks 100%, its 10.9 acceptance job' "$work/out" ||
