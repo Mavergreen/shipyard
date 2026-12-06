@@ -9,7 +9,8 @@ request with a confirmed head and base. A failed check or a check awaiting
 workflow approval also supplies the GitHub check ID, name, conclusion and
 check head. The receiver requires the check head to match the pull request head.
 A diagnosis displays the name and outcome from that typed check evidence. The
-supplied suggested next step is retained for review.
+supplied suggested next step is retained for review. The checked repository
+and pull request totals must support the selected findings.
 A confirmed merge conflict may coexist with unproven checks. A legacy report
 without the typed provider record remains blocked. The adapter binds the
 supplied report bytes and the pull request URL and grants no execution authority.

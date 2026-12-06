@@ -122,4 +122,36 @@ for change in wrong-repo wrong-item whitespace-draft operation-payload duplicate
   *)[ ! -s "$w/rejected" ];;
  esac
 done
+# spec: scripts/policy/attention-report.awk -- selected findings cannot exceed their producer's checked inventory.
+for counter in repos issues prs;do
+ sed "s/\"$counter\":[0-9]*/\"$counter\":0/" "$w/fleet.json" > "$w/change"
+ status=0
+ if [ "$counter" = prs ];then
+  rule=stuck-renovate-diagnosed
+  sh "$policy/remote.sh" attention-report --repo Mavergreen/widget --finding renovate-diagnosis < "$w/change" > "$w/blocked" || status=$?
+ else
+  rule=reply-suggested-only
+  run < "$w/change" > "$w/blocked" || status=$?
+ fi
+ [ "$status" = 2 ] || { echo "FAIL: accepted selected finding with zero checked $counter";exit 1; }
+ sh "$policy/format.sh" validate "$w/blocked"
+ awk -F '\t' -v rule="$rule" '
+  $1=="result" {total++}
+  $1=="result" && $2==rule && $3=="blocked" && $5~/checked observation totals/ {blocked++}
+  END {exit total!=1 || blocked!=1}
+ ' "$w/blocked"
+done
+# spec: scripts/policy/attention-report.awk -- PR drafts are collected through the separate issues endpoint.
+cat > "$w/pr-reply.json" <<'JSON'
+{
+ "schema":"fleet/v1","command":"attention","generated":"2026-12-05T09:00:00Z",
+ "checked":{"repos":1,"prs":0,"issues":0,"runs":0},
+ "findings":[{"repo":"widget","item":"widget#2","url":"https://github.com/Mavergreen/widget/pull/2",
+ "kind":"needs-reply","since":"2026-12-04T00:00:00Z","why":"contributor spoke last",
+ "fix":"Suggested reply: Thanks for following up."}]
+}
+JSON
+run < "$w/pr-reply.json" > "$w/report"
+sh "$policy/format.sh" validate "$w/report"
+awk -F '\t' '$1=="result" && $2=="reply-suggested-only" && $3=="pass" && $4~/pull\/2$/ {n++} END{exit n!=1}' "$w/report"
 printf '%s\n' 'PASS: policy-attention-report Fleet attention drafts remain scoped report evidence'
