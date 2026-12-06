@@ -1156,7 +1156,7 @@ for this: the rust archive carries no manifest, so it fetches the 200 MB pkg onl
 | `otool`, `lipo`, `nm`, `ar`, `strip`, `install_name_tool` | `$OTOOL`, `$LIPO`, `$NM`, `$AR`, `$STRIP`, `$INSTALL_NAME_TOOL` (clang22's `llvm-*`, which `cargo-env.sh` sets) |
 | `ditto`, `pkgbuild`, `productbuild` | `stage_product.sh`, `build_component_pkg.sh`, `set_install_floor.sh` |
 | the updater from `/usr/bin/clang` and RequireAppleClang | `build_updater.sh ... --clang22-pin "$SHIPYARD_SCRIPTS/../components/clang22" --arch x86_64` |
-| `codesign` | nothing: a 10.9 x86_64 binary needs no signature |
+| `codesign` | `shipyard-check --explain x86-signature-optional` <!-- shipyard-policy retired a-rust-product-builds-on-linux:12 --> |
 
 **A Linux job that runs out of memory adds swap and builds on `/mnt`** (recommended, for a big Rust
 build on `ubuntu-latest` especially). After a step that removes what the runner preinstalls and the
