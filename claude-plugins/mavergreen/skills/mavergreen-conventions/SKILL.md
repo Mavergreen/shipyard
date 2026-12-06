@@ -427,18 +427,16 @@ run. This is the single cheapest speedup available to this family.
   NOT hardcode a developer's local path here, and do NOT use `${sourceDir}/build-*`
   — both put the build back inside the (possibly NFS) source tree.
 - **`shipyard-cmake`, `shipyard-ctest`, `shipyard-cpack` and `build_universal.sh` default an unset or
-  empty `MAVERICKS_BUILD_ROOT` to `$TMPDIR/mm-build`** (`/tmp` when `TMPDIR` is unset; GitHub's
-  Linux runners leave it unset, so `install@v1` exports `TMPDIR` as `$RUNNER_TEMP` or `/tmp` there). An exported
-  value wins. A bare `cmake --preset` with it unset puts `binaryDir` at `/<checkout>-x86_64`, and CMake
-  creates that directory before the toolchain file runs. As a non-root user, CMake fails first ("Unable
-  to (re)create the private pkgRedirects directory: /<checkout>-x86_64/..."). As root, the directory is
-  created at `/` and the toolchain then refuses: `MAVERICKS_BUILD_ROOT is unset: set it, or configure
-  through shipyard-cmake`. Either way, export `MAVERICKS_BUILD_ROOT` or use `shipyard-cmake`. Presets
-  cannot express a default, so the launchers are the entry point that works everywhere.
-- **The old preset names are gone, with no stand-ins.** A consumer still inheriting
-  a preset shipyard removed on 2026-11-25 (`mavericks-native`, `mavericks-cross`) gets CMake's own "Could not find inherited preset" error;
-  inherit `mavericks-x86_64`. `MAVERICKS_EXPECTED_MODE` is gone: defining it anywhere stops the
-  configure, and a build directory from an older shipyard that cached it reconfigures with `--fresh`.
+  empty `MAVERICKS_BUILD_ROOT` to `$TMPDIR/mm-build`.** The shared default uses `/tmp` when
+  `TMPDIR` is unset or empty. On Linux, `install@v1` fills an unset or empty `TMPDIR` from
+  `$RUNNER_TEMP`, then falls back to `/tmp`. A nonempty exported build root takes precedence.
+  For a bare `cmake --preset`, export the root yourself. CMake can attempt to create
+  `/<checkout>-x86_64` before the toolchain sees an empty root. When it reaches the toolchain,
+  the configure fails with `MAVERICKS_BUILD_ROOT is unset: set it, or configure through shipyard-cmake`.
+- **Use `mavericks-x86_64` in place of the removed `mavericks-native` and `mavericks-cross` presets.**
+  CMake rejects inheritance from either removed preset. The shared mode check also stops
+  configuration when the CMake variable `MAVERICKS_EXPECTED_MODE` is defined. Remove it from
+  the preset or arguments, then reconfigure with `--fresh` if an old build directory caches it.
 - **What else the unified toolchains removed or renamed (2026-11-25):**
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:17 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:18 -->
@@ -451,11 +449,10 @@ run. This is the single cheapest speedup available to this family.
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:23 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:24 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:25 -->
-- **Do not "fix" this with a symlink** at `${sourceDir}/build-x86_64`. It works
-  — CMake writes through it and the objects land locally — but a `.gitignore`
-  entry written as `build-x86_64/` (with the trailing slash) matches a
-  DIRECTORY and NOT a symlink, so the link shows up as untracked and pollutes
-  `git status` for everyone. Verified, not assumed.
+- **Keep `${sourceDir}/build-x86_64` out of the build path, including symlinks.** The shared
+  toolchain refuses a build path authored inside the checkout even when it resolves to
+  external storage. A `.gitignore` pattern of `build-x86_64/` matches directories, so that
+  pattern alone leaves a symlink of the same name visible to Git.
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:27 -->
 
 ## Build equivalence: a 10.9 build ≡ a build elsewhere (core invariant)

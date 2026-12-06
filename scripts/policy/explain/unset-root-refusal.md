@@ -8,6 +8,8 @@ supported. The fixture checks both cases.
 
 ## Source context
 
+A bare preset can fail before the toolchain if CMake cannot create its binary directory. The verified diagnostic here comes from the toolchain once CMake reaches it with an empty preset build root.
+
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.

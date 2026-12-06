@@ -15,6 +15,8 @@ destinations that reached the shared toolchain.
 
 ## Source context
 
+The historical symlink quotation below predates the shared toolchain guard. The current guard refuses the authored checkout path even when its symlink target is external. Git's trailing-slash ignore pattern still matches directories only.
+
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.

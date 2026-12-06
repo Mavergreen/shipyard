@@ -11,6 +11,8 @@ configuration, including when a previously configured build caches it.
 
 ## Source context
 
+CMake 3.28 and 4.5 use different messages for unresolved inheritance. Both refuse the removed presets. After the source presets are corrected, `--fresh` clears a stale cached CMake variable.
+
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
