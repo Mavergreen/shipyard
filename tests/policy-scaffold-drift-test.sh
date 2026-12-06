@@ -37,7 +37,7 @@ run() {
    exit 1
  fi
  case "$verdict" in
-   fail) grep -Eq 'owned (file|mode) drift: build/release-plan[.]sh|owned file must be tracked: build/msc[.]sh' "$w/ordinary" ;;
+   fail) grep -Eq 'owned (file|mode) drift: build/release-plan[.]sh|owned file must be tracked: build/msc[.]sh|local conventions skill shadows the Mavergreen marketplace' "$w/ordinary" ;;
    blocked) grep -Fq 'could not validate source-bound owned files' "$w/ordinary" ;;
  esac
 }
@@ -54,6 +54,27 @@ run 1 fail
 grep -Fq 'owned file must be tracked: build/msc.sh' "$w/report"
 grep -Fq 'owned file must be tracked: build/msc.sh' "$w/ordinary"
 git -C "$r" add build/msc.sh
+run 0 pass
+
+# spec: scripts/policy/rules/scaffold-render.sh -- new scaffold discovery uses the marketplace copy and rejects a local shadow.
+local_skill=.claude/skills/mavergreen-conventions/SKILL.md
+unrelated_skill=.claude/skills/unrelated/SKILL.md
+mkdir -p "$r/${local_skill%/*}" "$r/${unrelated_skill%/*}"
+printf '# Unrelated project skill\n' > "$r/$unrelated_skill"
+git -C "$r" add "$unrelated_skill"
+run 0 pass
+cp "$here/claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md" "$r/$local_skill"
+run 1 fail
+grep -Fq "local conventions skill shadows the Mavergreen marketplace: $local_skill" "$w/report"
+git -C "$r" add "$local_skill"
+run 1 fail
+grep -Fq "local conventions skill shadows the Mavergreen marketplace: $local_skill" "$w/report"
+grep -Fq "local conventions skill shadows the Mavergreen marketplace: $local_skill" "$w/ordinary"
+rc=0
+sh "$scripts/shipyard-scaffold.sh" --check "$r" > "$w/scratch-shadow" 2> "$w/error" || rc=$?
+[ "$rc" = 1 ] && [ ! -s "$w/scratch-shadow" ] || { echo 'FAIL: direct scaffold check accepted the local copy';exit 1; }
+grep -Fq "local conventions skill shadows the Mavergreen marketplace: $local_skill" "$w/error"
+git -C "$r" rm -q -f "$local_skill"
 run 0 pass
 
 cp "$r/build/release-plan.sh" "$w/release-plan"

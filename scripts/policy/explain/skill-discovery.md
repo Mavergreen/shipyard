@@ -1,6 +1,6 @@
 # skill-discovery
 
-State: implemented in newly generated scaffold projects. The owned project settings identify the Mavergreen Shipyard marketplace and its conventions plugin, with no skill copied into the project. The shared check verifies that configuration. Existing manifests without the discovery marker retain their original owned files. Installing the plugin in a contributor’s account remains a separate user action.
+State: implemented in newly generated scaffold projects. The owned project settings identify the Mavergreen Shipyard marketplace and its conventions plugin, with no skill copied into the project. The ordinary and strict scaffold checks verify the tracked project settings and refuse a local `.claude/skills/mavergreen-conventions/SKILL.md` shadow. Other project skills remain available. Existing manifests without the discovery marker retain their original owned files. Installing the plugin in a contributor’s account remains a separate user action.
 
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: decision.
 
