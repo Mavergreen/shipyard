@@ -3,15 +3,16 @@
 # spec: scripts/policy/explain/reply-suggested-only.md -- imported attention output carries draft text and no posting authority.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-policy=$here/scripts/policy
+scripts=${SHIPYARD_TEST_SCRIPTS:-$here/scripts}
+policy=$scripts/policy
 # spec: scripts/policy/registry.tsv -- supplied drafts have a visible read-only scope.
-sh "$here/scripts/policy-check.sh" --list | awk -F '\t' '
+sh "$scripts/policy-check.sh" --list | awk -F '\t' '
  $1=="reply-suggested-only" && $2=="implemented" &&
  $3=="bound-issue-or-pr-and-draft-text-without-execution-authority" {found++}
  END{exit found!=1}
 '
 # spec: scripts/policy/registry.tsv -- verify the public receiver scope for typed, supplied evidence.
-sh "$here/scripts/policy-check.sh" --list | awk -F '\t' '
+sh "$scripts/policy-check.sh" --list | awk -F '\t' '
  $1=="stuck-renovate-diagnosed" && $2=="implemented" && $3=="matched-open-pull-and-provider-check-head-or-conflict" {found++}
  END{exit found!=1}
 '
@@ -55,10 +56,24 @@ awk -F '\t' '
  $1=="result" {results++}
  $1=="result" && $2=="stuck-renovate-diagnosed" && $3=="pass" &&
  $4=="https://github.com/Mavergreen/widget/pull/8" &&
- $5~/Verify Swift tarball pins failed/ && $5~/head=cccccccccccccccccccccccccccccccccccccccc/ &&
+ $5~/^Provider check Verify Swift tarball pins reported failure/ && $5~/head=cccccccccccccccccccccccccccccccccccccccc/ &&
  $5~/check=301/ && $6=="Review the failing check" {diagnosed++}
  END{exit !(results==1 && diagnosed==1)}
 ' "$w/renovate" || { cat "$w/renovate";exit 1; }
+# spec: scripts/policy/attention-report.awk -- check identity comes from matching typed evidence rather than the supplied prose.
+sed 's/"why":"Verify Swift tarball pins failed"/"why":"An unrelated compile check failed"/' "$w/fleet.json" > "$w/conflicting"
+sh "$policy/remote.sh" attention-report --repo Mavergreen/widget --finding renovate-diagnosis < "$w/conflicting" > "$w/typed"
+sh "$policy/format.sh" validate "$w/typed"
+awk -F '\t' '
+ $1=="result" && $2=="stuck-renovate-diagnosed" && $3=="pass" &&
+ $5~/^Provider check Verify Swift tarball pins reported failure/ &&
+ $5!~/unrelated compile/ && $6=="Review the failing check" {verified++}
+ END{exit verified!=1}
+' "$w/typed" || { echo 'FAIL: diagnosis advertised supplied prose instead of its typed check';exit 1; }
+sed 's/"check_name":"Verify Swift tarball pins"/"check_name":"Named\\ncheck"/' "$w/fleet.json" > "$w/escaped"
+sh "$policy/remote.sh" attention-report --repo Mavergreen/widget --finding renovate-diagnosis < "$w/escaped" > "$w/typed"
+sh "$policy/format.sh" validate "$w/typed"
+grep -Fq 'Provider check Named%0Acheck reported failure' "$w/typed"
 # spec: scripts/policy/explain/stuck-renovate-diagnosed.md -- conflict and approval use distinct provider evidence.
 for diagnosis in merge-conflict workflow-approval-required;do
  case "$diagnosis" in
@@ -68,14 +83,19 @@ for diagnosis in merge-conflict workflow-approval-required;do
  sh "$policy/remote.sh" attention-report --repo Mavergreen/widget --finding renovate-diagnosis < "$w/change" > "$w/confirmed"
  sh "$policy/format.sh" validate "$w/confirmed"
  awk -F '\t' '$1=="result" && $2=="stuck-renovate-diagnosed" && $3=="pass" {found++} END{exit found!=1}' "$w/confirmed"
+ case "$diagnosis" in
+  merge-conflict) grep -Fq 'Fleet reports a merge conflict [head=' "$w/confirmed";;
+  workflow-approval-required) grep -Fq 'Provider check Verify Swift tarball pins reported action_required' "$w/confirmed";;
+ esac
 done
-for change in human-author no-blocker legacy-unbound wrong-check-head invalid-conclusion;do
+for change in human-author no-blocker legacy-unbound wrong-check-head invalid-conclusion blank-check-name;do
  case "$change" in
   human-author) sed 's/renovate\[bot\]/maintainer/' "$w/fleet.json" > "$w/change";;
   no-blocker) sed 's/,"blocker":"failed-current-head-check"//' "$w/fleet.json" > "$w/change";;
   legacy-unbound) sed '/"blocker_evidence"/d;/"check_id"/d;/"check_name"/d;s/"blocker":"failed-current-head-check",/"blocker":"failed-current-head-check"},/' "$w/fleet.json" > "$w/change";;
   wrong-check-head) sed 's/"check_head":"cccccccccccccccccccccccccccccccccccccccc"/"check_head":"dddddddddddddddddddddddddddddddddddddddd"/' "$w/fleet.json" > "$w/change";;
   invalid-conclusion) sed 's/"conclusion":"failure"/"conclusion":"cancelled"/' "$w/fleet.json" > "$w/change";;
+  blank-check-name) sed 's/"check_name":"Verify Swift tarball pins"/"check_name":"   "/' "$w/fleet.json" > "$w/change";;
  esac
  status=0
  sh "$policy/remote.sh" attention-report --repo Mavergreen/widget --finding renovate-diagnosis < "$w/change" > "$w/blocked" || status=$?
