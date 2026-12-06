@@ -179,6 +179,20 @@ if preset_export_pin=$(sh "$SELF/policy/git-read.sh" . ls-files --cached -- scri
   esac
 fi
 
+# spec: tests/policy-plugin-refresh-test.sh -- the ordinary marketplace
+#       provider uses the same tracked JSON predicates as strict checkout.
+plugin_index=$(sh "$SELF/policy/git-read.sh" . ls-files --cached -- \
+  .claude-plugin/marketplace.json claude-plugins/mavergreen/.claude-plugin/plugin.json 2>/dev/null) || plugin_index=
+if [ -n "$plugin_index" ]; then
+  plugin_status=0
+  check_frozen_checkout_rule plugin-refresh.sh plugin-refresh --tracked-only || plugin_status=$?
+  case "$plugin_status" in
+    0) ;;
+    1) status=1 ;;
+    *) fail 'could not check the conventions plugin publication metadata' 'restore the tracked plugin and marketplace JSON' ;;
+  esac
+fi
+
 # spec: tests/policy-transition-exit-test.sh -- explicit transition records use the same typed check before either repository route.
 transition_index=$(sh "$SELF/policy/git-read.sh" . ls-files --cached -- \
   compatibility-decisions.tsv transition-decisions.tsv transition-exits.tsv 2>/dev/null) || transition_index=

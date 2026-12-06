@@ -21,6 +21,17 @@ run() {
   sh "$here/scripts/policy/format.sh" validate "$w/result"
   awk -F '\t' -v want="$want" '$1=="result" && $2=="plugin-refresh" && $3==want {found++} END{exit found!=1}' "$w/result" ||
     { cat "$w/result"; exit 1; }
+  ordinary=0
+  (cd "$repo" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 || ordinary=$?
+  case "$want" in fail|blocked) expected=1;; *) expected=0;; esac
+  [ "$ordinary" = "$expected" ] || {
+    printf 'FAIL: ordinary plugin-refresh %s returned %s, expected %s\n' "$want" "$ordinary" "$expected"
+    cat "$w/ordinary"; exit 1
+  }
+  if [ "$expected" = 1 ]; then
+    awk -F '\t' '$1=="result" && $2=="plugin-refresh" {print $5}' "$w/result" > "$w/diagnostic"
+    grep -F -q -f "$w/diagnostic" "$w/ordinary"
+  fi
 }
 run not-applicable
 printf '%s\n' "$catalog_source" > "$catalog"
