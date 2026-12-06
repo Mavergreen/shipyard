@@ -492,28 +492,18 @@ $ins
 EOF
 fi
 
-# spec: SKILL.md "Family conventions" check 15 -- every comment cites a reason (# platform: or
-#       # spec:); delegates to check-comments.sh so the family's rule and shipyard's own scanner
-#       cannot drift apart. Opt-in falls out of check-comments.sh itself: it exits 0 with no
-#       comment-reasons file, so a consumer inherits this check through @v1 but not its failure,
-#       until it sweeps its own tree and adds one. A swept repo that still wants ONE declared
-#       exception states it under INGREDIENTS.md "## Conformance deviations" as
-#       "- comments: <reason>", and that switches the check off REPO-WIDE. The "<check>:<glob>"
-#       scoping that check-artifact-conformance.sh honours is NOT honoured here and is rejected
-#       rather than swallowed as part of the reason.
+# spec: scripts/deviations.sh -- one parser for conformance deviations, including the repository-wide comment opt-out.
+comments_deviation=
+if DEVS="$(sh "$SELF/deviations.sh" .)"; then
+  comments_deviation="$(printf '%s\n' "$DEVS" | sed -n 's/^comments [*] //p')"
+else
+  fail "INGREDIENTS.md declares a conformance deviation that deviations.sh refuses (it says why, above)" "give every '- <check>[:<glob>]:' entry its reason on the same line, and fix any scope deviations.sh names"
+fi
+
+# spec: tests/check-family-conventions-3-test.sh -- check 15 opts in through comment-reasons and accepts one repository-wide deviation.
 if [ -f "$SELF/check-comments.sh" ]; then
-  deviation=""; devscope=""
-  if [ -f INGREDIENTS.md ]; then
-    devscope="$(sed -n '/^## Conformance deviations/,/^## /p' INGREDIENTS.md \
-      | sed -n 's/^- *comments *:\([^ :][^ :]*\).*$/\1/p' | head -1)"
-    deviation="$(sed -n '/^## Conformance deviations/,/^## /p' INGREDIENTS.md \
-      | sed -n 's/^- *comments *: *\(..*\)$/\1/p' | head -1)"
-  fi
-  if [ -n "$devscope" ]; then
-    fail "INGREDIENTS.md scopes the comments deviation to \"$devscope\", but check 15's deviation is repo-wide and a glob is not honoured here" \
-         "write \"- comments: <reason>\" (a space after the colon) and accept that it switches comment checking off for the whole repo, or drop the deviation and tag the comments"
-  elif [ -n "$deviation" ]; then
-    echo "check-family-conventions: comments: DECLARED DEVIATION -- $deviation"
+  if [ -n "$comments_deviation" ]; then
+    echo "check-family-conventions: comments: DECLARED DEVIATION -- $comments_deviation"
   else
     sh "$SELF/check-comments.sh" \
       || fail "a comment cites no reason (see the lines named above)" \
@@ -524,11 +514,6 @@ else
        "check out the whole repo (family-conventions.yml does), not just this one script"
 fi
 
-# spec: scripts/deviations.sh -- ONE parser for the "## Conformance deviations" grammar, shared with
-#       check-artifact-conformance.sh, so a declared exception cannot mean two things.
-if ! DEVS="$(sh "$SELF/deviations.sh" .)"; then
-  fail "INGREDIENTS.md declares a conformance deviation that deviations.sh refuses (it says why, above)" "give every '- <check>[:<glob>]:' entry its reason on the same line, and fix any scope deviations.sh names"
-fi
 deviated() {  # $1 = check name, $2 = path: 0 if a declared deviation covers it
   printf '%s\n' "$DEVS" | { while read -r c g _; do
     [ "$c" = "$1" ] || continue

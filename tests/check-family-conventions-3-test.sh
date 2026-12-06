@@ -16,6 +16,17 @@ printf '# Build ingredients\n\n## Versioning\n\n- port\n\n## Conformance deviati
 (cd "$work/cm4" && git add -A) >/dev/null 2>&1 || exit 1
 (cd "$work/cm4" && sh "$S" >/dev/null) || { echo "FAIL: a declared deviation with a reason should pass"; exit 1; }
 
+printf '%s\n' '- comments: another reason to skip the same check' >> "$work/cm4/INGREDIENTS.md"
+if out="$(cd "$work/cm4" && sh "$S" 2>&1)"; then
+  echo "FAIL: two repository-wide comment deviations were accepted: $out"
+  exit 1
+fi
+printf '%s\n' "$out" | grep -q 'one repo-wide comments deviation'
+if printf '%s\n' "$out" | grep -q 'DECLARED DEVIATION'; then
+  echo "FAIL: a duplicate comment deviation was announced as accepted: $out"
+  exit 1
+fi
+
 mkrepo "$work/cm5"
 mkdir -p "$work/cm5/scripts"
 printf '#!/bin/sh\n# an untagged comment\nexit 0\n' > "$work/cm5/scripts/x.sh"
@@ -30,6 +41,18 @@ printf '%s\n' "$out" | grep -q -- '- comments: <reason>' \
   || { echo "FAIL: the rejection must name what to write instead: $out"; exit 1; }
 printf '%s\n' "$out" | grep -q 'DECLARED DEVIATION' \
   && { echo "FAIL: a scoped deviation must not also be announced as accepted: $out"; exit 1; }
+
+sed 's|comments:vendor/[*] upstream|comments:*: upstream|' "$work/cm5/INGREDIENTS.md" > "$work/cm5/ingredients-new"
+mv "$work/cm5/ingredients-new" "$work/cm5/INGREDIENTS.md"
+if out="$(cd "$work/cm5" && sh "$S" 2>&1)"; then
+  echo "FAIL: a literal wildcard was accepted as an unscoped comments deviation: $out"
+  exit 1
+fi
+printf '%s\n' "$out" | grep -q 'one repo-wide comments deviation'
+if printf '%s\n' "$out" | grep -q 'DECLARED DEVIATION'; then
+  echo "FAIL: a wildcard comment deviation was announced as accepted: $out"
+  exit 1
+fi
 
 mkrepo "$work/cm6"
 mkdir -p "$work/cm6/scripts"

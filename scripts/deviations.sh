@@ -32,6 +32,14 @@ awk '
   /^- *[a-z][a-z0-9_-]*(:[^ :]*)? *:/ {
     line = $0; sub(/^- */, "", line)
     i = index(line, ":"); check = substr(line, 1, i - 1); rest = substr(line, i + 1)
+    # spec: tests/check-family-conventions-3-test.sh -- at most one reasoned repository-wide comments deviation.
+    if (check ~ /^comments *$/) {
+      check = "comments"
+      if (rest !~ /^ / || ++comment_declarations > 1) {
+        print "deviations.sh: declare at most one repo-wide comments deviation as \"- comments: <reason>\"" > "/dev/stderr"
+        bad = 1; next
+      }
+    }
     glob = "*"; scoped = 0
     if (rest !~ /^ /) {
       scoped = 1
