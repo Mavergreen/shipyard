@@ -3143,8 +3143,7 @@ jobs:
   `failure`: it could not tell (a registry or Declared state it cannot read, or the job itself could not
   run). Never a silent pass.
 - **A PR labelled `urgent` or `security` is settled at once.**
-- **The 24h backstop:** a bump waits at most 24 hours after the newest bumped ingredient was published,
-  then goes through with a warning naming who lagged.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:56 -->
 - **The hourly sweep** (`mode: sweep`) re-judges every open same-repo `renovate/*` PR, since a release
   elsewhere or a late label changes the answer with no event on the PR. PR mode checks only same-repo
   PRs, because a fork PR's read-only token cannot post a status. The sweep runs in the base repo with

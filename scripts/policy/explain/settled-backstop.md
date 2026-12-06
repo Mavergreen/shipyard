@@ -2,7 +2,7 @@
 
 State: implemented through the shared ingredient status operation.
 
-The shared decision measures the latest publication time among all bumped ingredients, using their exact published tags. An unresolved dependency warns and settles at or after twenty-four hours. A draft, different tag, or unavailable publication date blocks the decision.
+The shared decision measures the latest publication time among all bumped ingredients, using their exact published tags. When readable dependencies remain behind, the decision settles at or after twenty-four hours and warns with each lagging project and pin. A draft, different tag, unavailable publication date or unreadable dependency state blocks the decision, even after the deadline.
 
 Existing or intended home: `scripts/ingredients-settled.sh`. Tier: remote.
 
