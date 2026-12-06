@@ -48,7 +48,7 @@ $2~/^\$\/rules\/[0-9]+$/ {
  rule_rows[$2]=1
 }
 $2~/^\$\/rules\/[0-9]+\/type$/ {
- if($1!="scalar" || $3!="string" || $4=="")bad=1
+ if($1!="scalar" || $3!="string" || $4!~/^[a-z][a-z0-9_]*$/)bad=1
  key=$2;sub(/\/type$/, "", key);rule_type[key]=$4
 }
 $2~/^\$\/rules\/[0-9]+\/parameters\/required_status_checks$/ {
