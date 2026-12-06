@@ -10,6 +10,13 @@ scenarios, covering success on each attempt, a failed cleanup before each
 retry, exhaustion and failed preflight. The complete report binds the
 workflow, model and selected scenarios.
 
+The cleanup after the final failure is conditioned on `failure()` and
+the first publishing attempt's failed outcome. This also catches a
+failed intermediate cleanup that prevents later publishing attempts from
+running. The runtime cleanup validates the matching draft again before
+deleting it. An existing published release or a draft of another tag is
+outside that cleanup subject.
+
 ```sh
 sh scripts/policy/workflow/publisher-retry.sh --workflow .github/workflows/publish-release.yml --out /tmp/publisher-retry.tsv
 ```
