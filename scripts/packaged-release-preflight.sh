@@ -99,8 +99,11 @@ if [ "$publish" = yes ] && [ "$reconcile" = true ];then
    export GH_TOKEN GH_CONFIG_DIR GH_HOST GH_PROMPT_DISABLED GH_NO_UPDATE_NOTIFIER
    shift
    exec sh "$@"
-  ' packaged-reconcile "$work/gh-config" "$SELF/release-needed.sh" --repo "$origin" --digest "$digest" --version "$version") ||
+  ' packaged-reconcile "$work/gh-config" "$SELF/release-needed.sh" --repo "$origin" --digest "$digest" --version "$version" 2>/dev/null) ||
    fail 'GitHub release inventory could not support reconciliation'
+  current_origin=$(clean sh "$SELF/policy/git-read.sh" "$root" github-repository) ||
+   fail 'the GitHub origin could not be rechecked'
+  [ "$origin" = "$current_origin" ] || fail 'the GitHub origin changed during release observation'
  else
   [ -n "$inventory" ] && [ -f "$inventory" ] && [ ! -L "$inventory" ] || fail 'reconcile requires a supplied release inventory or a bound GitHub repository'
   cp "$inventory" "$work/inventory" || fail 'release inventory could not be read'
