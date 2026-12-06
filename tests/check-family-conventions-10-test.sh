@@ -5,7 +5,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/lib/conventions_fixture.sh"
 
 REPO=Mavergreen/ed25519
-sc="$work/sc"; cp -R "$here/../scripts" "$sc"; rm -f "$sc/conventions-grandfathered"
+copy_conventions_source "$work/sc"
+sc="$work/sc/scripts"
+rm -f "$sc/conventions-grandfathered"
 S2="$sc/check-family-conventions.sh"
 grandfather() { printf '%s\n' "$@" | sort > "$sc/conventions-grandfathered"; }
 gate() {  # $1 = dir

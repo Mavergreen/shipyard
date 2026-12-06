@@ -692,7 +692,8 @@ fi
 printf '%s\n' "$out" | grep -q 'tag-filter.yaml triggers on a pushed tag' || { echo "FAIL missing native tag filter diagnostic: $out"; exit 1; }
 rm "$work/y3/.github/workflows/tag-filter.yaml"
 # spec: scripts/policy/workflow/model.sh -- Deleting the trusted reader must fail closed rather than silently omit syntax checks.
-sc="$work/missing-reader";cp -R "$here/../scripts" "$sc"
+copy_conventions_source "$work/missing-reader"
+sc="$work/missing-reader/scripts"
 rm "$sc/policy/workflow/model.sh"
 if out="$(cd "$work/y3" && sh "$sc/check-family-conventions.sh" 2>&1)";then
  echo "FAIL missing native reader must fail";exit 1

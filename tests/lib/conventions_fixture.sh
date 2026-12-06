@@ -7,6 +7,14 @@ unset GITHUB_REPOSITORY
 S="$here/../scripts/check-family-conventions.sh"
 work="$(mktemp -d "${TMPDIR:-/tmp}/family-conventions.XXXXXX")"; trap 'rm -rf "$work"' EXIT  # template: 10.9 BSD mktemp requires one
 
+# spec: scripts/policy/renovate-preset-repeat.sh -- mirror the source layout
+# with its trusted root preset when a case needs a writable checker copy.
+copy_conventions_source() {
+  mkdir -p "$1"
+  cp -R "$here/../scripts" "$1/scripts"
+  cp "$here/../default.json" "$1/default.json"
+}
+
 # spec: scripts/check-family-conventions.sh -- the baseline is a repo that satisfies EVERY
 #       check, so each case below can turn exactly one thing off. Since check 14 the release
 #       body has to come from the shared generator, so the
