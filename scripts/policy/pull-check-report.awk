@@ -53,11 +53,14 @@ END {
   if(value("$/attempt_evidence/job_status")!="completed" || job_outcome!~/^(failure|success|timed_out)$/)
    report("blocked","the selected PR build job lacks a corroborated completed outcome","collect the current workflow job attempt")
   steps="$/attempt_evidence/steps"
+  # spec: tests/policy-pr-build-report-test.sh -- Fleet reports one positive step number per job attempt row.
   for(i=0;((entry=steps "/" i) in K);i++) {
+   observed_number=id(entry "/number")
+   if(observed_number=="" || step_numbers["number-" observed_number]++)bad_step=1
    if(value(entry "/name")!=step)continue
    matches++
-   number=id(entry "/number");outcome=value(entry "/conclusion")
-   if(value(entry "/status")!="completed" || number=="" || outcome!~/^(failure|success|timed_out)$/ ||
+   number=observed_number;outcome=value(entry "/conclusion")
+   if(value(entry "/status")!="completed" || outcome!~/^(failure|success|timed_out)$/ ||
       (job_outcome=="success" && outcome!="success"))bad_step=1
   }
   if(K[steps]!="list" || matches!=1 || bad_step)
