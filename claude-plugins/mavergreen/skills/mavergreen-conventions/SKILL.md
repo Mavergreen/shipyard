@@ -418,17 +418,8 @@ run. This is the single cheapest speedup available to this family.
   of the consumer's own preset also removes a per-repo chance to typo the path. Do
   NOT hardcode a developer's local path here, and do NOT use `${sourceDir}/build-*`
   — both put the build back inside the (possibly NFS) source tree.
-- **`shipyard-cmake`, `shipyard-ctest`, `shipyard-cpack` and `build_universal.sh` default an unset or
-  empty `MAVERICKS_BUILD_ROOT` to `$TMPDIR/mm-build`.** The shared default uses `/tmp` when
-  `TMPDIR` is unset or empty. On Linux, `install@v1` fills an unset or empty `TMPDIR` from
-  `$RUNNER_TEMP`, then falls back to `/tmp`. A nonempty exported build root takes precedence.
-  For a bare `cmake --preset`, export the root yourself. CMake can attempt to create
-  `/<checkout>-x86_64` before the toolchain sees an empty root. When it reaches the toolchain,
-  the configure fails with `MAVERICKS_BUILD_ROOT is unset: set it, or configure through shipyard-cmake`.
-- **Use `mavericks-x86_64` in place of the removed `mavericks-native` and `mavericks-cross` presets.**
-  CMake rejects inheritance from either removed preset. The shared mode check also stops
-  configuration when the CMake variable `MAVERICKS_EXPECTED_MODE` is defined. Remove it from
-  the preset or arguments, then reconfigure with `--fresh` if an old build directory caches it.
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:14 -->
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:15 -->
 - **What else the unified toolchains removed or renamed (2026-11-25):**
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:17 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:18 -->
