@@ -5,8 +5,12 @@ State: implemented as a workflow-tier check in `scripts/policy/workflow/linux-ga
 The shared Linux preflight is available from a product checkout as
 `sh /path/to/shipyard/scripts/check-linux-preflight.sh`. Callers of
 `family-conventions.yml` opt in with `with: {linux-preflight: true}`. The
-reusable workflow runs the same command on the caller's authored source. The
-ordinary conventions gate keeps its existing behavior.
+reusable workflow runs the same command on the caller's authored source.
+
+Ordinary Check 40c uses the shared runner facts for `version-check`. Its
+runner must be one literal Ubuntu label or an Ubuntu-only resolved matrix.
+The historical direct recipe still uses its command-text predicate. Use the
+opt-in preflight to prove exact command and output wiring.
 
 A release with a named version gate, Mac work, or a shared publisher requires
 a successful Ubuntu `version-check` that derives the tag and gives its
