@@ -43,7 +43,11 @@ while IFS= read -r plist;do
   [ -f "$plist" ] && [ ! -L "$plist" ] && "$STEVEDORE" plist xml1 "$plist" > /dev/null || fail "cannot read $plist"
   key=$("$STEVEDORE" plist get "$plist" SUPublicEDKey 2>/dev/null) || key=
   feed=$("$STEVEDORE" plist get "$plist" SUFeedURL 2>/dev/null) || feed=
-  case "$key:$feed:$plist" in ::*-updater.app/*) fail "incomplete Sparkle updater metadata in $PKG";; ::*) continue;;esac
+  # platform: Sparkle embeds helper apps without their own key or feed.
+  case "$key:$feed:$plist" in
+    ::*-updater.app/Contents/Info.plist) fail "incomplete Sparkle updater metadata in $PKG";;
+    ::*) continue;;
+  esac
   [ -n "$key" ] && [ -n "$feed" ] || fail "incomplete Sparkle updater metadata in $PKG"
   case "$key$feed" in *"$tab"*|*"$cr"*|*"$nl"*) fail "invalid Sparkle updater metadata in $PKG";;esac
   printf '%s\t%s\n' "$key" "$feed"

@@ -36,6 +36,42 @@ SUFeedURL=$FEED" ]
   [[ "$stderr" == *"disagree"* ]] || false
 }
 
+@test "a nested Sparkle helper can omit its own key and feed" {
+  local helper='fixture-updater.app/Contents/Frameworks/Sparkle.framework/Versions/A/Resources/Autoupdate'
+  mkpkg "$T/p.pkg" "$K1" "$FEED" fixture-updater '' '' "$helper"
+  run --separate-stderr pubkey --classify "$T/p.pkg"
+  [ "$status" -eq 0 ]
+  [ "$output" = "SUPublicEDKey=$K1
+SUFeedURL=$FEED" ]
+}
+
+@test "a nested app's explicit Sparkle metadata participates in package agreement" {
+  local helper='fixture-updater.app/Contents/Resources/Autoupdate'
+  mkpkg "$T/agree.pkg" "$K1" "$FEED" fixture-updater "$K1" "$FEED" "$helper"
+  run --separate-stderr pubkey --classify "$T/agree.pkg"
+  [ "$status" -eq 0 ]
+  [ "$output" = "SUPublicEDKey=$K1
+SUFeedURL=$FEED" ]
+
+  mkpkg "$T/disagree.pkg" "$K1" "$FEED" fixture-updater "$K2" "$FEED" "$helper"
+  run --separate-stderr pubkey --classify "$T/disagree.pkg"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"disagree"* ]] || false
+
+  mkpkg "$T/incomplete.pkg" "$K1" "$FEED" fixture-updater "$K1" '' "$helper"
+  run --separate-stderr pubkey --classify "$T/incomplete.pkg"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"incomplete Sparkle updater metadata"* ]] || false
+}
+
+@test "a nested app's complete pair cannot satisfy its enclosing updater" {
+  local helper='fixture-updater.app/Contents/Resources/Autoupdate'
+  mkpkg "$T/p.pkg" '' '' fixture-updater "$K1" "$FEED" "$helper"
+  run --separate-stderr pubkey --classify "$T/p.pkg"
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"incomplete Sparkle updater metadata"* ]] || false
+}
+
 @test "a pkg that installs no updater says so" {
   mkpkg "$T/p.pkg"
   run --separate-stderr pubkey "$T/p.pkg"
