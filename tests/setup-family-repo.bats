@@ -273,6 +273,30 @@ YAML
   ! grep -q 'pr edit' "$STUB/log" || false
 }
 
+# spec: scripts/policy/explain/repo-settle-complete.md -- rerunning settle retains the same settings and leaves migrated PRs alone.
+@test "repeating settlement leaves the same managed state without moving PRs again" {
+  : > "$STUB/exists"; : > "$STUB/main"
+  printf 'ci\n' > "$STUB/default"
+  printf '4\n' > "$STUB/prs"
+  printf 'page\t2\nbranch\tci\t0123456789abcdef0123456789abcdef01234567\nbranch\tmain\t1123456789abcdef0123456789abcdef01234567\n' > "$STUB/branch-pages"
+  run sh "$HELPER" settle newthing build
+  [ "$status" -eq 0 ]
+  grep -qx 'pr edit pr edit 4 -R Mavergreen/newthing --base main' "$STUB/log"
+  [ ! -s "$STUB/prs" ]
+  for state in repo permissions protection;do
+    cp "$STUB/$state-written" "$STUB/$state-first"
+  done
+  jq -er '.default_branch | select(.=="main")' "$STUB/repo-written" > "$STUB/default"
+  rm "$STUB/log"
+  run sh "$HELPER" settle newthing build
+  [ "$status" -eq 0 ]
+  ! grep -q '^pr edit' "$STUB/log" || false
+  for state in repo permissions protection;do
+    cmp "$STUB/$state-first" "$STUB/$state-written"
+  done
+  grep -q '^branch[[:space:]]ci[[:space:]]' "$STUB/branch-pages"
+}
+
 @test "settle's named checks replace the files' and clone nothing" {
   : > "$STUB/exists"; : > "$STUB/main"
   run sh "$HELPER" settle newthing build vm-test
