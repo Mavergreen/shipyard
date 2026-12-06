@@ -9,8 +9,10 @@ Run `sh scripts/policy/run-strict-host-tests.sh --root ROOT` or run
 mode reports declared macOS-only tests on other hosts and fails any
 host-agnostic suite that reports a skip by exit 77 or TAP. It requires
 at least one host-agnostic suite to run, including when `tests/` is absent.
-Ordinary runs retain their normal exit 77 skip reporting. Evidence covers
-reported skips. An internal test omission requires separate evidence.
+Ordinary runs retain their normal exit 77 skip reporting. A suite can exit
+successfully after an internal branch omits cases without producing a TAP
+skip or status 77. The runner's result covers reported skips. Evidence for
+such an omission comes from the test itself.
 
 Evidence: `tests/run-repo-tests-test.sh` exercises both entrypoints and
 the missing directory, declared platform, skip and empty-coverage cases.

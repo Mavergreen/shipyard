@@ -16,6 +16,13 @@ through the actual audit and covers guard text, blank lines and interposed
 comments. The supported shell forms and remaining parser limits are listed
 in the source context.
 
+The host-tools audit includes tracked Python files in its shell scanner.
+Variable-selected commands, strings passed to `eval`, and Python subprocess
+calls can escape those checks. The audit does not parse CMake or workflow
+syntax. Ordinary CMake and workflow files are outside the script scan, as
+the success summary reports. A tracked executable is still a script input
+even when its extension is `.cmake`.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
