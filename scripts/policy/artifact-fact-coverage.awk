@@ -1,9 +1,38 @@
 # platform: host-agnostic
 # spec: tests/policy-artifact-test.sh -- expected file membership and expected content observations are distinct obligations; a complete list of names cannot stand in for package/archive/feed measurements.
-FILENAME==ARGV[1] {
+!go_trimpath_only && FILENAME==ARGV[1] {
  if($1=="artifact") {expected[$4]=$3;digest[$4]=$7;n++}
  next
 }
+# spec: tests/policy-artifact-go-trimpath-test.sh -- ordinary streams with a completion marker use the same path and slice coverage as inventory-bound streams.
+$1=="go-trimpath-scans-complete" {
+ if(NF!=1 || ++go_complete>1)bad=1
+ next
+}
+$1=="go-trimpath-scan" {
+ key=$2 SUBSEP $3
+ if((NF!=3 && NF!=4) || (NF==4 && $4!~/^[0-9]+$/) ||
+    (!go_trimpath_only && !($2 in expected)) || go_scan[key]++)bad=1
+ if(NF==4)go_expected[key]=$4+0
+ next
+}
+$1=="go-trimpath" {
+ if(NF!=5 || (!go_trimpath_only && !($2 in expected)) || $5!~/^(yes|no|unreadable)$/ ||
+    go_slice[$2 SUBSEP $3 SUBSEP $4]++)bad=1
+ go_results[$2 SUBSEP $3]++
+ next
+}
+$1=="macho" {
+ if((!go_trimpath_only && !($2 in expected)) || NF!=8 || length($8)!=64 || $8~/[^a-f0-9]/)bad=1
+ macho_path[$2 SUBSEP $3]=1
+ macho_slice[$2 SUBSEP $3 SUBSEP $4]=1
+ if(!go_trimpath_only && expected[$2]=="program") {
+  if($3!=$2 || $8!=digest[$2] || slices[$2 SUBSEP $4]++)bad=1
+  typed[$2]++
+ }
+ next
+}
+go_trimpath_only {next}
 $1=="asset" {
  if(NF!=3 || !($2 in expected) || assets[$2]++ || $3!~/^[0-9]+$/)bad=1
  next
@@ -114,29 +143,18 @@ $1=="manifest-origin" {
  if(expected[$2]!="package" || NF!=6 || $6!~/^(file|dir|symlink)$/ || origins[$2 SUBSEP $3]++)bad=1
  next
 }
-$1=="go-trimpath-scan" {
- if(NF!=3 || !($2 in expected) || go_scan[$2 SUBSEP $3]++)bad=1
- next
-}
-$1=="go-trimpath" {
- if(NF!=5 || !($2 in expected) || $5!~/^(yes|no|unreadable)$/ ||
-    go_slice[$2 SUBSEP $3 SUBSEP $4]++)bad=1
- next
-}
 $1=="macho-signature" {
  if(NF!=5 || !($2 in expected) || $5!~/^(present|absent)$/ || signature[$2 SUBSEP $3 SUBSEP $4]++)bad=1
  next
 }
-$1=="macho" {
- if(!($2 in expected) || NF!=8 || length($8)!=64 || $8~/[^a-f0-9]/)bad=1
- macho_path[$2 SUBSEP $3]=1
- macho_slice[$2 SUBSEP $3 SUBSEP $4]=1
- if(expected[$2]=="program") {
-  if($3!=$2 || $8!=digest[$2] || slices[$2 SUBSEP $4]++)bad=1
-  typed[$2]++
- }
-}
 END {
+ for(p in macho_path)if(go_scan[p]!=1)bad=1
+ for(p in go_scan) {
+  if(!(p in macho_path) || (go_complete && !(p in go_expected)) ||
+     ((p in go_expected) && go_results[p]!=go_expected[p]))bad=1
+ }
+ for(p in go_slice)if(!(p in macho_slice))bad=1
+ if(go_trimpath_only)exit (bad || go_complete!=1) ? 2 : 0
  for(p in archive_route)
   if(!(p in derivation) || (archive_route[p]=="pass" && derivation[p]!="pass"))bad=1
  for(p in bundled)
@@ -160,9 +178,6 @@ END {
  for(key in updater_mode)if(!(key in expected_updater_mode))bad=1
  for(p in preset)if(preset_source[p]!=1)bad=1
  for(p in preset_source)if(!(p in preset))bad=1
- for(p in macho_path)if(go_scan[p]!=1)bad=1
- for(p in go_scan)if(!(p in macho_path))bad=1
- for(p in go_slice)if(!(p in macho_slice))bad=1
  for(p in macho_slice)if(signature[p]!=1)bad=1
  for(p in signature)if(!(p in macho_slice))bad=1
  for(p in expected) {
