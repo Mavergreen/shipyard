@@ -129,6 +129,48 @@ fi
 printf '%s\n' "$out" | grep -Fq 'version-check version-check: no step runs check-release-version.sh with --publishing' ||
   { echo "FAIL: check 40c should report the missing publishing flag without PyYAML: $out";exit 1; }
 
+# spec: scripts/check-family-conventions.sh check 40c -- a disabled step cannot validate the release decision.
+for inactive in boolean wrapped;do
+  case "$inactive" in
+    boolean) condition=false ;;
+    wrapped) condition='${{ false }}' ;;
+  esac
+  case_dir "vc-disabled-$inactive"
+  awk -v disabled="$condition" '
+    /^          sh .*check-release-version[.]sh.*--publishing/ {
+      sub(/^[[:space:]]+/, "")
+      print "      - run: " $0
+      print "        if: " disabled
+      next
+    }
+    { print }
+  ' "$(rel "$d")" > "$d/rel.tmp"
+  mv "$d/rel.tmp" "$(rel "$d")"
+  add "$d"
+  fails "check 40c: a disabled step cannot run the publishing check" "$d" 'version-check version-check: no step runs check-release-version.sh'
+done
+
+case_dir vc-disabled-job
+awk '
+  /^  version-check:$/ { print; print "    if: false"; next }
+  { print }
+' "$(rel "$d")" > "$d/rel.tmp"
+mv "$d/rel.tmp" "$(rel "$d")"
+add "$d"
+fails "check 40c: a disabled version-check job supplies no validation" "$d" 'version-check version-check: no step runs check-release-version.sh'
+
+case_dir vc-disabled-mode
+awk -v derive='sh "$SHIPYARD_SCRIPTS/release-version.sh" --product widget --mode auto' '
+  /^  build:$/ {
+    print "      - if: false"
+    print "        run: " derive
+  }
+  { print }
+' "$(rel "$d")" > "$d/rel.tmp"
+mv "$d/rel.tmp" "$(rel "$d")"
+add "$d"
+passes "check 40c: a disabled alternate mode leaves the active check unchanged" "$d"
+
 # spec: scripts/policy/workflow/version-linux-steps.awk -- the modern verifier requires a bound helper invocation. Legacy 40c inspects authored command text.
 case_dir vcquotedpub
 edit "$d" "s@^          sh .*check-release-version[.]sh.*@          printf '%s' 'check-release-version.sh --publishing'@"; add "$d"
