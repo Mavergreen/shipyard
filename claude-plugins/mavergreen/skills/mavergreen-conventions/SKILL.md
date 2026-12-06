@@ -1455,22 +1455,9 @@ publish itself.
   swift-runtime set no body at all, because that wiring was per-repo.
 <!-- shipyard-policy retired publishing-a-release:9 -->
 <!-- shipyard-policy retired publishing-a-release:10 -->
-- **A failed upload must not strand a draft.** `action-gh-release` creates the release as a *draft*,
-  uploads, and publishes (minting the tag) only once every upload succeeds — and it does not retry a
-  failed upload. golang's `1.26.8-mavericks.3` lost one `.pkg` to `other side closed` and sat as a
-  tagless draft: invisible to Renovate, the appcast and every sibling, its ingredient bump unshipped,
-  with only a red run to show for it. So `publish-release.yml` makes three attempts, deleting this
-  tag's draft before each retry (`delete-draft-release.sh`: drafts of exactly this tag, never a
-  published release), and deletes it after the last failure too. **Recovery is "Re-run failed jobs"**
-  — the build artifacts are kept and the tag is still free — unless the caller's `main` gained a
-  workflow change since the run started (the tag then 403s; re-dispatch).
-  **The final cleanup step must key on the FIRST attempt's outcome, not the last.** If it checked
-  `steps.publish3.outcome == 'failure'` instead, a failure in an *intermediate* step (the
-  draft-delete-and-sleep between attempts, not the publish attempt itself) leaves `publish3` at
-  `skipped`, never `failure` — so that condition is silently false, cleanup never runs, and a draft
-  from the first attempt is left stranded with nothing to show for it. Keying on `publish1.outcome`
-  together with `failure()` catches every path that could have created a draft, not just the one
-  where the last attempt is the one that failed.
+- After a failed publish, use **Re-run failed jobs** to reuse the built artifacts. If the caller
+  changed its main workflow since the run began, dispatch the release from the new main revision.
+  Run `shipyard-check --explain publish-retry-cleanup` for the automatic retry and draft cleanup.
 - **A repo that ships the tooling publishes itself with the commit under test, not with `@v1`.**
   shipyard's own `release.yml` reaches `publish-release.yml` and `scan-for-key.yml` by a local `uses:`
   path, and pins their inner checkout to the same commit (`shipyard-ref`). Publishing through `@v1`
