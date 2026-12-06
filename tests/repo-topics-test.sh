@@ -123,7 +123,7 @@ case "$2" in
   repos/Mavergreen/*)
     case "$4" in
       .visibility) echo public ;;
-      .allow_auto_merge) echo true ;;
+      .allow_auto_merge) if [ -f "$STUB/automerge-off" ];then echo false;else echo true;fi ;;
       *) echo main ;;
     esac
     exit 0 ;;
@@ -328,6 +328,16 @@ grep -qxF 'repos/Mavergreen/good/contents/.github/workflows/release.yml' "$STUB/
 grep -qxF 'repos/Mavergreen/good/contents/.github/workflows/legacy.yml' "$STUB/workflow-reads" || fail 'audit omitted local workflow read'
 grep -qF 'Native, Mavericks 100%,implicit-id,Required Mac / Guest, Tests,Required Mac / guest-id' "$work/out" ||
   fail 'audit changed the printable contexts'
+# spec: scripts/policy/explain/remote-audit.md -- auto-merge drift is separate from protection and never changes settings.
+: > "$STUB/automerge-off"
+: > "$STUB/audit-paths"
+if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted disabled auto-merge on an active release workflow';fi
+grep -Eq '^good +public +false +.*Native, Mavericks 100%' "$work/out" ||
+ fail 'audit did not report both disabled auto-merge and exact readable classic protection'
+if grep -Eq '^(api -X |repo edit )|/check-runs' "$STUB/audit-paths";then
+ fail 'the settings audit attempted a write or claimed a separate PR check observation'
+fi
+rm "$STUB/automerge-off"
 protection_contexts '["prefix,Native, Mavericks 100%,suffix","implicit-id","Required Mac / Guest, Tests","Required Mac / guest-id"]'
 if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit split a provider context at its literal commas';fi
 grep -qF 'main does not require Native, Mavericks 100%, its 10.9 acceptance job' "$work/out" ||
