@@ -95,7 +95,8 @@ case "$os" in
     identity os-version "$(sw_vers -productVersion)"
     unset MAVERGREEN_HOST_ARCH MAVERGREEN_SYSCTL
     . "$root/scripts/lib/host-arch.sh"
-    identity hardware-arch "$(mavergreen_host_arch)" ;;
+    hardware=$(mavergreen_query_mach_hardware /usr/sbin/sysctl) || exit 2
+    identity hardware-arch "$hardware" ;;
   *) identity os-version "$(uname -r)"; identity hardware-arch "$(uname -m)" ;;
 esac
 cmake_provider=

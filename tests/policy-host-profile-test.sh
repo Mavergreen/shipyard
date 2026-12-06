@@ -138,4 +138,29 @@ SCRIPT
  PATH="$w/launchers:$PATH" run 0 isolated-cmake-provider
  awk -F '\t' '$1=="result" && $2=="host-policy-cmake-provider" && $3=="pass" {n++} END{exit n!=1}' "$w/isolated-cmake-provider.report"
 fi
+# spec: scripts/lib/host-arch.sh -- unavailable Darwin hardware must not
+#       produce a hardware identity inferred from the running shell.
+mkdir "$w/fake-darwin"
+cat > "$w/fake-darwin/uname" <<'SCRIPT'
+#!/bin/sh
+case "$1" in
+  -s) printf '%s\n' Darwin ;;
+  -r) printf '%s\n' 23.0.0 ;;
+  -m) printf '%s\n' x86_64 ;;
+  *) exit 2 ;;
+esac
+SCRIPT
+cat > "$w/fake-darwin/sw_vers" <<'SCRIPT'
+#!/bin/sh
+printf '%s\n' 14.0
+SCRIPT
+chmod +x "$w/fake-darwin/uname" "$w/fake-darwin/sw_vers"
+rm -f "$r/tests"/policy-*-test.sh
+printf '#!/bin/sh\nprintf "PASS: policy-new\n"\n' > "$r/tests/policy-new-test.sh"
+cat > "$r/scripts/lib/host-arch.sh" <<'SCRIPT'
+mavergreen_host_arch() { printf '%s\n' x86_64; }
+mavergreen_query_mach_hardware() { return 2; }
+SCRIPT
+PATH="$w/fake-darwin:$PATH" run 2 missing-darwin-hardware
+[ ! -e "$w/missing-darwin-hardware.report" ] || { echo 'FAIL: unavailable Darwin hardware published host proof';exit 1; }
 printf 'PASS: policy-host-profile\n'
