@@ -4,6 +4,12 @@ State: implemented for the tracked paths selected by a repackage workflow. For c
 
 Existing or intended home: `scripts/check-ingredient-pins.sh`. Tier: operation.
 
+Ordinary family conventions Check 9 fails an `INGREDIENTS.md` line containing
+❌ unless it also contains the word `untrackable` or `Untrackable`. A longer
+word such as `untrackableish` fails. The gate names the affected line and asks
+the author to configure Renovate or explain why the input is untrackable.
+The token check does not determine whether that explanation is sufficient.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
