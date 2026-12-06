@@ -2756,8 +2756,7 @@ is the fact), twelve checks, each excusable only by a scoped, reasoned deviation
 | `requires-on-host` | `shipyard-check --explain requires-on-host` <!-- shipyard-policy retired where-a-product-may-install:15 --> | |
 | `slim-host` | `shipyard-check --explain slim-host` <!-- shipyard-policy retired where-a-product-may-install:16 --> | |
 
-Paths are relative to `/`, after each component's `install-location`; a manifest is read only from a
-component installed at `/`, since a product tree always is.
+<!-- shipyard-policy retired where-a-product-may-install:17 -->
 
 **Why a default, and why deviations stay legal.** An identifier or path that isn't ours collides with
 someone else's: tailscale once installed its daemon as `com.tailscale.tailscaled`, the Label upstream's
