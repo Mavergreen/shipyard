@@ -68,6 +68,11 @@ blocked() {
   awk -F '\t' '$1=="result" && $2=="fleet-configure-interface" && $3=="blocked"{n++} END{exit n!=1}' "$w/out"
   grep -Fq "$patterns" "$w/out"
 }
+# spec: scripts/policy/fleet-configure-ready.sh -- a selected workspace must be host-owned before probing the executable.
+: > "$w/host/calls"
+ln -s "$w/root" "$w/candidate-temp"
+( export TMPDIR="$w/candidate-temp"; blocked 'temporary workspace is candidate-owned' ) || exit 1
+[ ! -s "$w/host/calls" ] || { echo 'FAIL: candidate-owned workspace entered Fleet';exit 1; }
 printf 'mavergreen-fleet: unknown command "configure"\n' > "$w/host/help"
 printf '2\n' > "$w/host/help-status"
 blocked 'selected Fleet release has no configure command'

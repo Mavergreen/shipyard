@@ -23,7 +23,9 @@ evidence_root=$root
 . "$SELF/test-evidence-library.sh"
 evidence_prepare_path || blocked 'host executable search path is unavailable'
 if selected=$(sh "$SELF/host-fleet.sh" "$root" 2>&1);then fleet=$selected;else blocked "$selected";fi
-w=$(mktemp -d "${TMPDIR:-/tmp}/fleet-configure-help.XXXXXX") || blocked 'cannot create an isolated Fleet workspace'
+workspace_parent=$(CDPATH='' cd "${TMPDIR:-/tmp}" && pwd -P) || blocked 'host temporary directory is unavailable'
+case "$workspace_parent/" in "${root%/}/"*)blocked 'temporary workspace is candidate-owned; select a host TMPDIR';;esac
+w=$(mktemp -d "${workspace_parent%/}/fleet-configure-help.XXXXXX") || blocked 'cannot create an isolated Fleet workspace'
 w=$(CDPATH='' cd "$w" && pwd -P)
 trap 'rm -rf "$w"' EXIT
 evidence_work=$w
