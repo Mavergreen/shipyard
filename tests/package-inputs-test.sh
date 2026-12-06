@@ -81,4 +81,43 @@ first=0; wait "$publisher" || first=$?
 mkdir "$w/held.package-stage-lock"
 run 2 sh "$S" --out "$w/held" --copy "$w/prefix" .
 [ -d "$w/held.package-stage-lock" ] || fail 'foreign publication reservation was removed'
+# spec: scripts/policy/restore-executable-tree.sh -- verify a complete received suite before restoring the declared modes in a separate destination.
+restore=$here/scripts/policy/restore-executable-tree.sh
+snapshot=$here/scripts/policy/snapshot.sh
+mkdir -p "$w/suite/bin" "$w/suite/ariel-tests/vterm"
+set -- bin/prospero_test bin/prospero_fonttest bin/prospero-desktop-test bin/ariel_test bin/ariel_fuzzcheck
+for probe in "$@";do printf '%s\n' "$probe" > "$w/suite/$probe";chmod 755 "$w/suite/$probe";done
+printf 'graphemes\n' > "$w/suite/ariel-tests/grapheme.txt"
+printf 'terminal fixture\n' > "$w/suite/ariel-tests/vterm/input.test"
+sh "$snapshot" --tree --root "$w/suite" --out "$w/producer.tsv"
+cp -pR "$w/suite" "$w/downloaded"
+chmod 644 "$w/downloaded"/bin/*
+sh "$snapshot" --tree --root "$w/downloaded" --out "$w/downloaded.tsv"
+run 0 sh "$restore" "$w/downloaded" "$w/producer.tsv" "$w/restored" "$@"
+sh "$snapshot" --tree --root "$w/restored" --out "$w/restored.tsv"
+cmp -s "$w/producer.tsv" "$w/restored.tsv" || fail 'restored suite differs from the producer'
+for variant in missing extra changed linked;do
+ cp -pR "$w/downloaded" "$w/$variant"
+ case "$variant" in
+  missing) rm "$w/$variant/ariel-tests/grapheme.txt" ;;
+  extra) printf 'unselected\n' > "$w/$variant/ariel-tests/extra.txt" ;;
+  changed) printf 'different bytes\n' >> "$w/$variant/ariel-tests/grapheme.txt" ;;
+  linked) rm "$w/$variant/bin/prospero_test";ln -s ../ariel-tests/grapheme.txt "$w/$variant/bin/prospero_test" ;;
+ esac
+ run 2 sh "$restore" "$w/$variant" "$w/producer.tsv" "$w/$variant-dest" "$@"
+ [ ! -e "$w/$variant-dest" ] || fail "$variant suite was published"
+done
+mkdir "$w/fail-publish-bin"
+cat > "$w/fail-publish-bin/mv" <<'STUB'
+#!/bin/sh
+[ "$2" != "$FAIL_SUITE_OUTPUT" ] || exit 83
+exec "$REAL_SUITE_MV" "$@"
+STUB
+chmod +x "$w/fail-publish-bin/mv"
+FAIL_SUITE_OUTPUT="$w/failed-dest" REAL_SUITE_MV="$(command -v mv)" PATH="$w/fail-publish-bin:$PATH" \
+ run 2 sh "$restore" "$w/downloaded" "$w/producer.tsv" "$w/failed-dest" "$@"
+grep -q 'cannot publish staged inputs' "$w/err"
+[ ! -e "$w/failed-dest" ] && [ ! -e "$w/failed-dest.package-stage-lock" ] || fail 'failed publication left output or a lock'
+sh "$snapshot" --tree --root "$w/downloaded" --out "$w/downloaded-after.tsv"
+cmp -s "$w/downloaded.tsv" "$w/downloaded-after.tsv" || fail 'the downloaded input was changed'
 printf 'PASS: package-inputs\n'
