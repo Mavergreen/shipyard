@@ -491,4 +491,34 @@ remote_status=0
 sh "$here/scripts/policy/remote.sh" lifecycle-plan --root "$r" --operation push --repo Mavergreen/widget --repository-id 42 --ref refs/heads/main < "$w/observed" > "$w/remote-due-transition" || remote_status=$?
 [ "$remote_status" = 1 ]
 cmp "$w/due-transition-exit.report" "$w/remote-due-transition"
+# spec: scripts/policy/explain/transition-plan-current.md -- compatibility decisions and exit-only records also require bound checks.
+r=$w/compatibility-transition-operation
+policy_fixture "$r"
+publication_commit baseline
+publication_base=$(git -C "$r" rev-parse HEAD)
+publication_repository=Mavergreen/widget
+mkdir "$r/patches"
+printf 'Temporary fallback.\n' > "$r/patches/local.patch"
+printf 'Scoped review.\n' > "$r/review.txt"
+shasum -a 256 < "$r/patches/local.patch" > "$w/hash";read -r reviewed_digest rest < "$w/hash"
+printf 'restore-shared\tpatches/local.patch\t%s\tpublished-release\tMavergreen/recaulk@v1.2.3\tremove-local-patch\n' \
+  "$reviewed_digest" > "$w/compatibility-exit"
+cp "$w/compatibility-exit" "$r/transition-exits.tsv"
+publication_commit orphan-compatibility-exit
+publication_plan orphan-compatibility-exit 1
+grep -qF 'plan task has no matching temporary decision' "$w/orphan-compatibility-exit.report"
+rm "$r/transition-exits.tsv"
+printf 'patches/local.patch\t%s\ttemporary-local\tFallback needed\treview.txt\tWait for shared support\tRecaulk\trestore-shared\n' \
+  "$reviewed_digest" > "$r/compatibility-decisions.tsv"
+publication_commit missing-compatibility-exit
+publication_plan missing-compatibility-exit 1
+grep -qF 'temporary decision restore-shared has no exit task' "$w/missing-compatibility-exit.report"
+cp "$w/compatibility-exit" "$r/transition-exits.tsv"
+publication_commit valid-compatibility-exit
+publication_plan valid-compatibility-exit 0
+awk -F '\t' '$1=="result" && $2=="transition-plan-current" && $3=="pass" {n++} END{exit n!=1}' "$w/valid-compatibility-exit.report"
+printf 'Fallback changed after review.\n' >> "$r/patches/local.patch"
+publication_commit stale-compatibility-exit
+publication_plan stale-compatibility-exit 1
+grep -qF 'plan restore-shared no longer matches the accepted source bytes' "$w/stale-compatibility-exit.report"
 printf 'PASS: lifecycle-preflight\n'

@@ -50,7 +50,10 @@ result() {
 }
 result lifecycle-proposal-bound pass "$revision" 'source, repository, ref and operation match this planning proposal' '-'
 # spec: scripts/policy/explain/transition-plan-current.md -- a declared transition carries its checked exit into the bound operation preflight.
-if awk -F '\t' '$1=="subject" && $2=="transition-decisions.tsv" {found=1} END{exit !found}' "$w/source";then
+if awk -F '\t' '
+ $1=="subject" && $2~/^(compatibility-decisions|transition-decisions|transition-exits)[.]tsv$/ {found=1}
+ END{exit !found}
+' "$w/source";then
  sh "$P/rules/transitions.sh" transition-plan-current --root "$root" --snapshot "$w/source" > "$w/transitions" ||
   fail 'the transition plan could not be checked'
  sh "$P/format.sh" validate "$w/transitions" || fail 'the checked transition plan is malformed'
