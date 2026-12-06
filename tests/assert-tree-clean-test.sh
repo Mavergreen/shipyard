@@ -46,11 +46,26 @@ printf '1.0.0\n' > "$work/declared/VERSION"
   || say "a declared in-tree path should pass"
 
 mkrepo "$work/nomanifest"
+(
+  cd "$work/nomanifest"
+  printf 'ignored/\n' > .gitignore
+  printf 'allowed  # this fixture declares one expected output\n' > .mavericks-intree
+  git add .gitignore .mavericks-intree
+  git -c user.email=t@t -c user.name=t commit -qm fallback
+)
 mkdir -p "$work/nomanifest/build-native"; : > "$work/nomanifest/build-native/x"
-if (cd "$work/nomanifest" && sh "$S" >/dev/null 2>&1); then
-  say "with no manifest, an in-tree write should still fail"; fi
-(cd "$work/nomanifest" && sh "$S" 2>&1 | grep -qi 'no manifest\|--record') \
-  || say "the fallback should say it did not have a manifest"
+mkdir -p "$work/nomanifest/ignored"
+: > "$work/nomanifest/ignored/x"
+: > "$work/nomanifest/allowed"
+if (cd "$work/nomanifest" && sh "$S") > "$work/fallback" 2>&1; then
+  say "with no manifest, untracked and ignored in-tree paths should fail"
+fi
+grep -qi 'no manifest' "$work/fallback" || say "the fallback should say it did not have a manifest"
+grep -qF 'build-native/x' "$work/fallback" || say "the fallback should name the untracked path"
+grep -qF 'ignored/x' "$work/fallback" || say "the fallback should name the ignored path"
+if grep -qF 'the build wrote into the source tree: allowed' "$work/fallback"; then
+  say "the fallback should respect the committed allowlist"
+fi
 
 mkrepo "$work/stale"
 printf 'NEVER_WRITTEN  # nothing writes this any more\n' > "$work/stale/.mavericks-intree"
