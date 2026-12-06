@@ -43,7 +43,7 @@ gate absent-manager 0 'check-family-conventions: ok' --require-native-renovate-c
 printf '%s\n' 'PIN=1.2.3-mavericks.3' > "$repo/tool-version"
 config=$repo/.github/renovate.json
 cat > "$config" <<'JSON'
-{"extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"regex","managerFilePatterns":["/^tool-version$/"],"matchStrings":["PIN=(?<currentValue>\\S+)"],"depNameTemplate":"Mavergreen/tool","datasourceTemplate":"github-releases","versioningTemplate":"regex:^(?<major>[0-9]+)\\.(?<minor>[0-9]+)\\.(?<patch>[0-9]+)-mavericks\\.(?<build>[0-9]+)$"}]}
+{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"regex","managerFilePatterns":["/^tool-version$/"],"matchStrings":["PIN=(?<currentValue>\\S+)"],"depNameTemplate":"Mavergreen/tool","datasourceTemplate":"github-releases","versioningTemplate":"regex:^(?<major>[0-9]+)\\.(?<minor>[0-9]+)\\.(?<patch>[0-9]+)-mavericks\\.(?<build>[0-9]+)$"}]}
 JSON
 git -C "$repo" add .github/renovate.json tool-version
 requires_go true
