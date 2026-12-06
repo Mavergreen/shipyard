@@ -96,6 +96,19 @@ mg link ossl
 [ -L "$T/bin/openssl" ] || fail "share/man/ leaves bin/ exported"
 mg unlink ossl; rm -rf "$T/ossl"
 
+mkproduct broken broken "" bin/broken share/man/man1/broken.1
+printf 'not a plist\n' > "$T/broken/mavergreen.plist"
+rc=0; mg link broken 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] || fail "link must fail when the manifest cannot be read: unread, its exports-exclude would be taken as empty"
+[ ! -L "$T/bin/broken" ] && [ ! -L "$T/share/man/man1/broken.1" ] || fail "a link that fails to read the manifest creates no links"
+grep -q 'cannot read' "$w/err" || fail "the refusal says the manifest cannot be read: $(cat "$w/err")"
+rc=0; mg select broken broken 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] || fail "select must fail when the manifest cannot be read"
+[ ! -L "$T/bin/broken" ] || fail "a select that fails to read the manifest creates no links"
+rc=0; mg check 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] && grep -q "cannot read .*broken" "$w/err" || fail "check reports a manifest it cannot read: rc=$rc $(cat "$w/err")"
+rm -rf "$T/broken" "$T/var/mavergreen/selections/broken"
+
 mg unlink openssh
 [ ! -L "$T/bin/ssh" ] && [ ! -L "$T/share/man/man1/ssh.1" ] || fail "unlink removes every link the product owns"
 [ -L "$T/bin/go" ] || fail "unlink removes only its own product's links"

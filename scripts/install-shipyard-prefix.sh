@@ -18,6 +18,7 @@
 #          --version is the version the tree and its manifest carry; without it, CMakeLists.txt's.
 #          Exit 1 on a failed stage or install, 2 on a usage error.
 # spec: tests/linux-shipyard-prefix-test.sh
+# spec: tests/install-shipyard-prefix-test.sh -- the bin/ entry and exact plain entries
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/mavericks_fetch.sh"

@@ -30,8 +30,11 @@ SEL="$MG/var/mavergreen/selections"
 die() { echo "mavergreen: $1" >&2; exit "${2:-1}"; }
 valid() { case "$1" in ''|-*|*[!a-z0-9-]*|var|bin|sbin|share|mavergreen|system-replace|base) return 1 ;; esac; }
 manifest() { printf '%s/%s/mavergreen.plist' "$MG" "$1"; }
+# spec: tests/mavergreen-helper-test.sh -- PlistBuddy prints its read error on stdout, so a failed read prints nothing.
 pl_get() {
-  if [ -z "$SD" ]; then "$PB" -c "Print :$2" "$1" 2>/dev/null; else "$SD" plist get "$1" "$2" 2>/dev/null; fi
+  if [ -z "$SD" ]; then _plv="$("$PB" -c "Print :$2" "$1" 2>/dev/null)" || return 1
+  else _plv="$("$SD" plist get "$1" "$2" 2>/dev/null)" || return 1; fi
+  printf '%s\n' "$_plv"
 }
 pick_reader() {
   [ ! -x "$PB" ] || return 0
@@ -65,6 +68,7 @@ installed() { for _m in "$MG"/*/mavergreen.plist; do if [ -f "$_m" ]; then basen
 #       directory out of the farm; any other entry matches one path exactly. One awk filters every file, so
 #       openssl's thousands of man3 pages cost no process each on 10.9.
 exports() {
+  pl_get "$(manifest "$1")" product > /dev/null || die "cannot read $(manifest "$1")"
   _ex="$(mf_array "$1" exports-exclude)"
   _fs="$(cd "$MG/$1" && for _f in bin/* sbin/* share/man/man*/*; do
       if [ -f "$_f" ] || [ -L "$_f" ]; then printf '%s\n' "$_f"; fi
@@ -92,10 +96,14 @@ owner() {
 
 plan_links() {
   _line="$(mf "$1" line)"
-  exports "$1" | while IFS= read -r _rel; do
+  _rels="$(exports "$1")" || exit 1
+  [ -n "$_rels" ] || return 0
+  while IFS= read -r _rel; do
     if [ -n "$_line" ]; then printf '%s\t%s\n' "$(versioned "$_rel" "$_line")" "$_rel"; fi
     if [ "$2" = bare ]; then printf '%s\t%s\n' "$_rel" "$_rel"; fi
-  done
+  done <<EOF
+$_rels
+EOF
 }
 refusals() {
   _g="$(group_of "$1")"
@@ -132,12 +140,23 @@ unlink_product() {
   done
 }
 unlink_bare_of_group() {
+  _bare=""
   for _o in $(installed); do
     [ "$(group_of "$_o")" = "$1" ] || continue
-    exports "$_o" | while IFS= read -r _rel; do
-      if [ -L "$MG/$_rel" ] && [ "$(owner "$MG/$_rel")" = "$_o" ]; then rm -f "$MG/$_rel"; fi
-    done
+    _rels="$(exports "$_o")" || exit 1
+    while IFS= read -r _rel; do
+      [ -z "$_rel" ] || _bare="$_bare$_o	$_rel
+"
+    done <<EOF
+$_rels
+EOF
   done
+  while IFS="	" read -r _o _rel; do
+    [ -n "$_rel" ] || continue
+    if [ -L "$MG/$_rel" ] && [ "$(owner "$MG/$_rel")" = "$_o" ]; then rm -f "$MG/$_rel"; fi
+  done <<EOF
+$_bare
+EOF
 }
 
 do_link() {
@@ -145,7 +164,7 @@ do_link() {
   _g="$(group_of "$1")"; _s="$(selection "$_g")"
   if [ -z "$_s" ] || [ ! -f "$(manifest "$_s")" ]; then _s="$1"; fi
   _mode=versioned; [ "$_s" = "$1" ] && _mode=bare
-  _plan="$(plan_links "$1" "$_mode")"
+  _plan="$(plan_links "$1" "$_mode")" || exit 1
   _bad="$(refusals "$1" "$_plan")"
   [ -z "$_bad" ] || die "refusing to link $1: $(printf '%s' "$_bad" | tr '\n' ';')"
   if [ "$_s" = "$1" ]; then set_selection "$_g" "$1"; fi
@@ -157,7 +176,7 @@ do_select() {
   if [ -z "${2:-}" ]; then selection "$1"; return 0; fi
   need_product "$2"
   [ "$(group_of "$2")" = "$1" ] || die "$2 is in group $(group_of "$2"), not $1"
-  _plan="$(plan_links "$2" bare)"
+  _plan="$(plan_links "$2" bare)" || exit 1
   _bad="$(refusals "$2" "$_plan")"
   [ -z "$_bad" ] || die "refusing to select $2: $(printf '%s' "$_bad" | tr '\n' ';')"
   unlink_bare_of_group "$1"
@@ -185,7 +204,9 @@ do_check() {
   for _p in $(installed); do
     [ "$(mf "$_p" product)" = "$_p" ] || { echo "mavergreen: $_p's manifest names product '$(mf "$_p" product)'" >&2; _n=$((_n + 1)); }
     _mode=versioned; [ "$(selection "$(group_of "$_p")")" = "$_p" ] && _mode=bare
-    _missing="$(plan_links "$_p" "$_mode" | while IFS="	" read -r _link _rel; do
+    _pl="$(plan_links "$_p" "$_mode")" || { _n=$((_n + 1)); continue; }
+    _missing="$(printf '%s\n' "$_pl" | while IFS="	" read -r _link _rel; do
+      [ -n "$_link" ] || continue
       [ -L "$MG/$_link" ] && [ "$(owner "$MG/$_link")" = "$_p" ] || echo "$_link"; done)"
     [ -z "$_missing" ] || { echo "mavergreen: $_p is missing links: $(printf '%s' "$_missing" | tr '\n' ' ')" >&2; _n=$((_n + 1)); }
     if [ -f "$MG/var/system-replace/$_p/.replaced" ]; then need_pb check; _n=$((_n + $(replace_drift "$_p"))); fi
@@ -461,7 +482,8 @@ do_uninstall() {
   if [ "$(selection "$_g")" = "$1" ]; then
     _left="$(for _p in $(installed); do if [ "$(group_of "$_p")" = "$_g" ]; then echo "$_p"; fi; done)"
     if [ -n "$_left" ] && [ "$(printf '%s\n' "$_left" | wc -l | tr -d ' ')" -eq 1 ]; then
-      set_selection "$_g" "$_left"; place "$_left" "$(plan_links "$_left" bare)"
+      if _pl="$(plan_links "$_left" bare)"; then set_selection "$_g" "$_left"; place "$_left" "$_pl"
+      else rm -f "$SEL/$_g"; echo "mavergreen: $_left is left unselected" >&2; _failed=1; fi
     else
       rm -f "$SEL/$_g"
     fi
