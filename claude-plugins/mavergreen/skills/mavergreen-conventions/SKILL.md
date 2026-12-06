@@ -2139,14 +2139,17 @@ the audit can stop inferring the check name from the job.
 The conventions gate constrains the REPO. `check-artifact-conformance.sh` constrains what comes OUT,
 and runs at package time — before publish, where the artifacts exist.
 
-**It runs on any host.** It reads Mach-O through `LIPO`, `OTOOL` and `NM` (default `lipo`, `otool`
-and `nm`). Off macOS, and on a 10.9 box without the Command Line Tools, export clang22's, and the
-stream aborts naming whichever is missing:
+**Run artifact conformance on macOS or Linux.** Set `LIPO`, `OTOOL` or `NM` to select the
+Mach-O readers. Without overrides, macOS uses `lipo` and `otool` and prefers an installed clang22's
+`llvm-nm` when available. Linux looks for LLVM readers in an installed clang22 toolchain and then on
+`PATH`. On a Mac without the Command Line Tools, set the overrides to the pinned LLVM tools.
+A missing reader stops a scan that needs it and names the missing command. Run this example from
+the product checkout with its `components/clang22` pin:
 
 ```sh
-CL="$(sh build/fetch-clang22.sh)"
+CL="$(sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22)" || exit 1
 export LIPO="$CL/bin/llvm-lipo" OTOOL="$CL/bin/llvm-otool" NM="$CL/bin/llvm-nm"
-facts="$(sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" "$DIST" "$VER")"
+facts="$(sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" "$DIST" "$VER")" || exit 1
 printf '%s\n' "$facts" | sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"
 ```
 
