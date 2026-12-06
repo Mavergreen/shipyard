@@ -13,6 +13,20 @@ non-settlement jobs still needs its aggregate.
 Required-check discovery reports authored context names. Repository
 settlement applies branch protection using those names.
 
+The aggregate job below assumes that `build` and `test` are the other
+jobs in `.github/workflows/ci.yml`. Use the actual job IDs for this workflow.
+
+```yaml
+  required:
+    name: required (ci)
+    if: always()
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Mavergreen/shipyard/.github/actions/required-gate@v1
+        with: { needs: "${{ toJSON(needs) }}" }
+```
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

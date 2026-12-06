@@ -19,6 +19,17 @@ The reusable job checks out Shipyard into `.shipyard` and runs
 `sh .shipyard/scripts/check-family-conventions.sh` from the caller checkout.
 This entry point can run without Shipyard's CMake modules installed.
 
+A dedicated product convention workflow can use this tracked caller.
+
+```yaml
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  conventions:
+    uses: Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1
+```
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

@@ -2921,18 +2921,9 @@ treatment adds its name to that script, the test and this paragraph.
 Protect those contexts when settling each repository. Conventions-only and settlement-only workflows
 use their own contexts. Other PR workflows use a `required (<stem>)` aggregate whose `needs:` lists
 every other job exactly once. Add later jobs to its `needs:` and keep the protected context name.
-Use this aggregate shape.
+Run `shipyard-check --explain required-gate-complete` for the aggregate job contract and example.
 
-```yaml
-  required:
-    name: required (<stem>)
-    if: always()
-    needs: [every other job]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: Mavergreen/shipyard/.github/actions/required-gate@v1
-        with: { needs: "${{ toJSON(needs) }}" }
-```
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:49 -->
 
 It fails when a needed job failed or was cancelled; skipped passes. `needs` is the action's only input,
 and an empty one is a misconfiguration (exit 2). `required-checks.sh [DIR]` prints what a repo's
@@ -3054,13 +3045,9 @@ declares `build/` "for one file" has handed every later change a repo-wide exemp
 
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:88 -->
 
-Wire it with the reusable workflow — three lines, and it never changes when a check is added:
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:89 -->
 
-```yaml
-jobs:
-  conventions:
-    uses: Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1
-```
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:90 -->
 
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:91 -->
 
