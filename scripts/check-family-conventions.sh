@@ -147,13 +147,16 @@ check_frozen_checkout_rule() (
   rule_id=$2
   shift 2
   location=0
-  if [ "${1-}" = --location ]; then location=1; shift; fi
   work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-frozen.XXXXXX") || exit 2
   trap 'rm -rf "$work"' EXIT
   policy=$SELF/policy
-  sh "$policy/snapshot.sh" --root . --out "$work/source" "$@" || exit 2
-  sh "$policy/rules/$rule_file" "$rule_id" --root . --snapshot "$work/source" \
-    > "$work/report" || exit 2
+  if [ "${1-}" = --ordinary ]; then
+    location=1
+  else
+    sh "$policy/snapshot.sh" --root . --out "$work/source" "$@" || exit 2
+    set -- --snapshot "$work/source"
+  fi
+  sh "$policy/rules/$rule_file" "$rule_id" --root . "$@" > "$work/report" || exit 2
   sh "$policy/format.sh" validate "$work/report" || exit 2
   LC_ALL=C awk -F '\t' -v rule_id="$rule_id" -v location="$location" '
     $1=="result" && $2==rule_id {
@@ -215,7 +218,7 @@ fi
 if git ls-files --error-unmatch -- UPSTREAM_VERSION >/dev/null 2>&1; then
   test_version_status=0
   check_frozen_checkout_rule test-version-not-literal.sh test-version-not-literal \
-    --location --tracked-only || test_version_status=$?
+    --ordinary || test_version_status=$?
   case "$test_version_status" in
     0) ;;
     1) status=1 ;;

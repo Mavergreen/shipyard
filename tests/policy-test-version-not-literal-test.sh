@@ -49,6 +49,13 @@ sed 's/fd \$PIN/fd 9.1.0/' "$w/check" > "$test_source"
 run fail tests/build-test.sh real-hardcoded-product-version
 ordinary 1 'hardcodes the expected upstream version'
 grep -Fq 'tests/build-test.sh:' "$w/ordinary"
+# spec: scripts/policy/rules/test-version-not-literal.sh -- ordinary non-product checkouts do not need a full assertion snapshot.
+git -C "$r" remote remove origin
+mv "$test_source" "$w/removed-test"
+ordinary 0 -
+[ ! -s "$w/ordinary" ] || ! grep -Fq 'policy-snapshot:' "$w/ordinary"
+mv "$w/removed-test" "$test_source"
+git -C "$r" remote add origin https://github.com/Mavergreen/fd.git
 sed 's/fd \$PIN/fd $PIN 9.1.0/' "$w/check" > "$test_source"
 run fail tests/build-test.sh literal-mixed-with-pin
 sed 's/PIN=$(cat .*UPSTREAM_VERSION")/PIN=9.1.0/' "$w/check" > "$test_source"
