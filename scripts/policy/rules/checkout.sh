@@ -85,11 +85,23 @@ case "$id" in
     result blocked . 'authored-source ownership is unavailable' 'restore matching tracked vendored tree pins and supported ownership evidence; keep existing gates'
   else
   if [ "$id" = working-files-private ]; then
-  for dir in .superpowers .idea; do
-    if [ ! -f "$ROOT/.gitignore" ] || ! grep -qxE "/?\\$dir/?" "$ROOT/.gitignore"; then
-      result fail .gitignore "$dir is not explicitly ignored" "add $dir/ to .gitignore"
+    if ! awk -F '\t' '$1=="subject" && $2==".gitignore" && $7=="tracked" {found=1} END{exit !found}' "$SNAPSHOT"; then
+      result fail .gitignore 'private working directories have no tracked ignore declaration' 'ignore .superpowers/ and .idea/ in the tracked root .gitignore'
+    elif ! sh "$SELF/freeze-input.sh" "$ROOT" "$SNAPSHOT" .gitignore "$w/ignore-input" ||
+         ! . "$SELF/build-output-ignore.sh" || ! policy_build_ignore_view "$w" || ! cp "$w/ignore-input" "$w/git/.gitignore"; then
+      result blocked .gitignore 'private ignore declarations are not available to native Git' 'restore the unchanged regular tracked root .gitignore and native Git reader'
+    else
+      for dir in .superpowers .idea; do
+        ignore_status=0
+        policy_explicit_directory_ignored "$w" "$dir" || ignore_status=$?
+        case "$ignore_status" in
+          0) ;;
+          1) result fail .gitignore "$dir/ is re-included by the tracked root .gitignore" "keep $dir/ ignored after all negated patterns" ;;
+          3) result fail .gitignore "$dir is not explicitly ignored" "add $dir/ to .gitignore" ;;
+          *) result blocked .gitignore "native Git could not check whether $dir/ is ignored" 'restore readable supported ignore declarations and Git' ;;
+        esac
+      done
     fi
-  done
   fi
   awk -F '\t' '
     $1=="subject" && $7=="tracked" {

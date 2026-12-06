@@ -6,6 +6,13 @@ Existing or intended home: `scripts/check-family-conventions.sh`. Tier: checkout
 
 Contract: Require explicit .superpowers/.idea ignore entries; refuse tracked private work, tracked queues and inaccessible queue-number citations, including wrapped citations. Authored ownership must be established; only observed tracked vendored trees matching their pinned supported tree identity are excluded. Missing or changed ownership evidence blocks the affected check.
 
+Both the ordinary family gate and the strict checkout rule check the
+tracked root `.gitignore`. They use the same isolated native Git view to
+confirm that the explicit directory rules still ignore `.superpowers/`
+and `.idea/` after any later patterns. The isolated view uses only the
+repository's root declarations. Local excludes and global Git settings
+cannot supply the proof.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

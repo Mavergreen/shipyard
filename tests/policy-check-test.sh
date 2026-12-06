@@ -42,6 +42,18 @@ git -C "$p" rm -q --cached .superpowers/QUEUE.md
 run 0 --root "$p"
 run 0 --root "$p" --format records
 sh "$here/scripts/policy/format.sh" validate "$w/out" || fail 'record report must be complete'
+# spec: scripts/policy/rules/checkout.sh -- root ignores must remain effective after explicit negations.
+cp "$p/.gitignore" "$w/private-ignore-baseline"
+printf '!/.superpowers/\n!/.idea/\n' >> "$p/.gitignore"
+printf '.superpowers/\n.idea/\n' >> "$p/.git/info/exclude"
+git -C "$p" add .gitignore
+run 1 --root "$p"
+for directory in .superpowers .idea; do
+  grep -Fq "working-files-private: fail at .gitignore: $directory/ is re-included" "$w/out" ||
+    fail "private rule did not name the reopened $directory/"
+done
+cp "$w/private-ignore-baseline" "$p/.gitignore"
+git -C "$p" add .gitignore
 run 2 --explain no-such-rule
 policy_fixture "$w/nonproduct"; rm "$w/nonproduct/INGREDIENTS.md"; git -C "$w/nonproduct" rm -q --cached INGREDIENTS.md
 run 0 --root "$w/nonproduct" --kind non-product
