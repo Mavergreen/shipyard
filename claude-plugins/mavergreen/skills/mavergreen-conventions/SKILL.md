@@ -531,9 +531,7 @@ runtime back-fills).
 
 ## Renovate & automerge
 
-A consumer's Renovate config is **`.github/renovate.json`**: `{"$schema", "extends":
-["github>Mavergreen/shipyard"]}` plus your upstream manager and rules. The shared preset provides
-`config:recommended` + `automerge: true`.
+<!-- shipyard-policy retired renovate-automerge:2 -->
 
 <!-- shipyard-policy retired renovate-automerge:3 -->
 <!-- shipyard-policy retired renovate-automerge:4 -->

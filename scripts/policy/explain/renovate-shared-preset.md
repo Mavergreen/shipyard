@@ -11,7 +11,13 @@ predicate for tracked canonical config metadata. The top-level
 `$schema` is `https://docs.renovatebot.com/renovate-schema.json`.
 The top-level string array `extends` names
 `github>Mavergreen/shipyard` exactly. Additional presets and
-product-owned manager rules remain supported.
+product-owned manager rules remain supported. The shared
+`default.json` provides `config:recommended` and boolean
+`automerge: true`. The preset exporter protects those values
+with `shipyard-check --explain automerge-policy`. Upstream
+tracking and product-specific exception requirements use
+`shipyard-check --explain ingredient-tracked` and
+`shipyard-check --explain automerge-exception`.
 
 ## Source context
 
