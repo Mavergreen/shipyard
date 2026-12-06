@@ -1240,7 +1240,15 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
            "git rm -r --cached $_d (the files stay on disk), and make sure .gitignore ignores it"
     fi
   done
-  _backlogs="$(tracked | grep -v '^\.superpowers/' | grep -iE '(^|/)(backlog|queue|todo)(\.(md|markdown|txt))?$' || :)"
+  _backlogs=
+  if _private_paths=$(sh "$SELF/policy/git-read.sh" . ls-files --cached) &&
+     _private_paths=$(printf '%s\n' "$_private_paths" |
+       SHIPYARD_VENDORED_SCOPES=${vendored_scopes:-} awk -f "$SELF/lib/vendored-filter.awk"); then
+    _backlogs="$(printf '%s\n' "$_private_paths" | grep -v '^\.superpowers/' |
+      grep -iE '(^|/)(backlog|queue|todo)(\.(md|markdown|txt))?"?$' || :)"
+  else
+    fail "could not enumerate tracked paths for private work queues" "restore the readable tracked source inventory"
+  fi
   [ -z "$_backlogs" ] || while IFS= read -r _f; do
     fail "$_f is a tracked backlog, which is never committed" \
          "move its entries into QUEUE.md under the gitignored .superpowers/, git rm $_f, and write inline the reason any tracked file cited one of its entries for"
@@ -1248,10 +1256,27 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
 $_backlogs
 EOF
   _cites="$(git grep -nIE '(BACKLOG|QUEUE)([.]md)? ?#[0-9]' | cut -d: -f1-2)"
-  _wrapped="$(git grep -lIE '(BACKLOG|QUEUE)([.]md)?[[:space:]]*$' | while IFS= read -r _f; do
-    awk -v f="$_f" 'held && /^[[:space:]]*((#|\/\/|[*]|--|;)[[:space:]]*)?#[0-9]/ { print f ":" (NR - 1) }
-                    { held = /(BACKLOG|QUEUE)([.]md)?[[:space:]]*$/ }' "$_f"
-  done)"
+  _wrapped=
+  _wrapped_status=0
+  _wrapped_paths=$(git -c core.quotePath=false grep -lIE '(BACKLOG|QUEUE)([.]md)?[[:space:]]*$') || _wrapped_status=$?
+  case "$_wrapped_status" in
+    0)
+      _wrapped="$(while IFS= read -r _f; do
+        [ "${_f#\"}" = "$_f" ] || exit 2
+        PRIVATE_QUEUE_SOURCE="$_f" awk '
+          held && /^[[:space:]]*((#|\/\/|[*]|--|;)[[:space:]]*)?#[0-9]/ {
+            print ENVIRON["PRIVATE_QUEUE_SOURCE"] ":" (NR - 1)
+          }
+          { held = /(BACKLOG|QUEUE)([.]md)?[[:space:]]*$/ }
+        ' "./$_f" || exit 2
+      done <<WRAPPED
+$_wrapped_paths
+WRAPPED
+      )" || fail "could not inspect a tracked source for a wrapped queue citation" "restore readable tracked files with representable paths"
+      ;;
+    1) ;;
+    *) fail "could not enumerate tracked sources for wrapped queue citations" "restore the readable tracked source inventory" ;;
+  esac
   _cites="$(printf '%s\n%s\n' "$_cites" "$_wrapped" | grep . || :)"
   [ -z "$_cites" ] || while IFS= read -r _c; do
     fail "$_c cites a queue entry by number, which no reader of a tracked file can look up" \
