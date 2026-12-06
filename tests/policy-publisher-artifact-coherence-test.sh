@@ -165,4 +165,48 @@ run 1 'cannot measure standalone requirements'
 sed 's|<string>dev.mavergreen.sdl3</string>|<string>dev.mavergreen.other</string>|' "$w/original.plist" > "$manifest"
 assemble_pair
 run 1 'paired manifest identifier does not match'
+# spec: scripts/policy/publisher-artifact-coherence.sh -- a legacy Distribution can carry independently registered manifests.
+(
+ GITHUB_REPOSITORY=Mavergreen/golang-126; export GITHUB_REPOSITORY
+ dist=$w/multi-dist
+ package=golang-$version.pkg
+ mkdir "$dist"
+ cp "$w/notes-without-archive" "$dist/$notes"
+ sh "$here/scripts/build-base-component.sh" --out "$w/base.pkg" > "$w/log" 2>&1 || fail 'build shared base'
+ for product in go126 go126-cross;do
+  set --
+  if [ "$product" = go126 ];then set -- --has-updater;fi
+  sh "$here/scripts/render-manifest.sh" --stage "$w/$product" --product "$product" \
+   --name "$product" --version "$version" "$@"
+  sh "$here/scripts/build_component_pkg.sh" --root "$w/$product" \
+   --identifier "dev.mavergreen.golang.$product" --version "$version" --install-location / \
+   --out "$w/$product.pkg" > "$w/log" 2>&1 || fail 'build registered Go component'
+ done
+ cat > "$w/multi.xml" <<DISTRIBUTION
+<installer-gui-script minSpecVersion="1">
+  <title>Go</title>
+  <choices-outline>
+    <line choice="base"/><line choice="go126"/><line choice="go126-cross"/>
+  </choices-outline>
+  <choice id="base"><pkg-ref id="dev.mavergreen.base"/></choice>
+  <choice id="go126"><pkg-ref id="dev.mavergreen.golang.go126"/></choice>
+  <choice id="go126-cross"><pkg-ref id="dev.mavergreen.golang.go126-cross"/></choice>
+  <pkg-ref id="dev.mavergreen.base" version="1.0">#base.pkg</pkg-ref>
+  <pkg-ref id="dev.mavergreen.golang.go126" version="$version">#go126.pkg</pkg-ref>
+  <pkg-ref id="dev.mavergreen.golang.go126-cross" version="$version">#go126-cross.pkg</pkg-ref>
+</installer-gui-script>
+DISTRIBUTION
+ reader=$(sh "$here/scripts/fetch_stevedore.sh")
+ "$reader" product --distribution "$w/multi.xml" --package "$w/base.pkg" --package "$w/go126.pkg" \
+  --package "$w/go126-cross.pkg" --mtime "$SOURCE_DATE_EPOCH" --out "$dist/$package" > "$w/log" 2>&1 ||
+  fail 'assemble the legacy multi-product Distribution'
+ url=https://github.com/Mavergreen/golang-126/releases/download/$tag/$package
+ length=$(wc -c < "$dist/$package" | tr -d ' ')
+ sh "$here/scripts/gen_appcast.sh" Go "$version" "$url" 10.9.5 "$dist/$notes" \
+  "sparkle:edSignature=\"fixture\" length=\"$length\"" > "$dist/go126.xml"
+ run 0 'selected Go feed with a second manifest that has no feed'
+ grep -qxF "$dist/go126.xml" "$GITHUB_OUTPUT" || fail 'selected Go feed was not offered'
+ rm "$dist/go126.xml"
+ run 1 'declares go126.xml but the selected uploads omit it'
+) || exit 1
 printf 'PASS: policy-publisher-artifact-coherence\n'

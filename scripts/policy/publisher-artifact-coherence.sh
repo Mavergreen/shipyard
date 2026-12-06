@@ -145,25 +145,24 @@ require_declared_feed() (
    END{exit !(refs==1 && roots==1)}
   ' "$w/package" || continue
   sh "$SELF/pkg_read.sh" list "$pkg" "$id" > "$w/feed-payload-list" || fail "cannot measure $short's installed manifest in $name"
-  manifest_count=$(LC_ALL=C awk -F '\t' -v member="usr/local/mavergreen/$short/mavergreen.plist" '
-   {path=$1;if(substr(path,1,2)=="./")path=substr(path,3);if(path==member)count++}
-   END{print count+0}
-  ' "$w/feed-payload-list") || fail "cannot locate $short's installed manifest in $name"
-  case "$manifest_count" in
-   0) continue;;
-   1);;
-   *) fail "ambiguous installed manifest for $short in $name";;
-  esac
+  manifest_member=$(LC_ALL=C awk -F '\t' -v member="usr/local/mavergreen/$short/mavergreen.plist" '
+   {path=$1;if(substr(path,1,2)=="./")path=substr(path,3);if(path==member){found=$1;count++}}
+   END{if(count>1)exit 2;if(count==1)print found}
+  ' "$w/feed-payload-list") || fail "ambiguous installed manifest for $short in $name"
+  [ -n "$manifest_member" ] || continue
 
-  rm -f "$w/feed-manifest"
-  sh "$SELF/pkg_read.sh" manifest "$pkg" "$w/feed-manifest" || fail "cannot read $short's installed manifest in $name"
+  manifest_dir=$(mktemp -d "$w/feed-manifest.XXXXXX") || fail "cannot stage $short's installed manifest in $name"
+  manifest=$manifest_dir/$manifest_member
+  sh "$SELF/pkg_read.sh" payload "$pkg" "$id" "$manifest_dir" "$manifest_member" ||
+   fail "cannot read $short's installed manifest in $name"
+  [ -f "$manifest" ] && [ ! -L "$manifest" ] || fail "cannot read $short's regular installed manifest in $name"
   reader=$(sh "$SELF/fetch_stevedore.sh") || fail "cannot read $short's installed manifest in $name"
-  "$reader" plist xml1 "$w/feed-manifest" > /dev/null || fail "cannot read $short's installed manifest in $name"
-  declared=$("$reader" plist get "$w/feed-manifest" appcast 2>/dev/null) || continue
+  "$reader" plist xml1 "$manifest" > /dev/null || fail "cannot read $short's installed manifest in $name"
+  declared=$("$reader" plist get "$manifest" appcast 2>/dev/null) || continue
   expected=$(sh "$SELF/product-name.sh" feed "$short") || fail "cannot identify the registered feed for $short"
   [ "$declared" = "$expected" ] || continue
-  [ "$("$reader" plist get "$w/feed-manifest" product)" = "$short" ] &&
-   [ "$("$reader" plist get "$w/feed-manifest" identifier)" = "$id" ] ||
+  [ "$("$reader" plist get "$manifest" product)" = "$short" ] &&
+   [ "$("$reader" plist get "$manifest" identifier)" = "$id" ] ||
     fail "installed feed declaration does not identify $short in $name"
   finding feed "$name" "$name declares $feed_asset but the selected uploads omit it" "$feed_asset"
  done
