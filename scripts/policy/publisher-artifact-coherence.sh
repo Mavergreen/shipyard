@@ -31,9 +31,14 @@ finding() {
  if [ ! -f "$w/deviations" ];then
   if ! read_deviations > "$w/deviations";then : > "$w/deviations";fi
  fi
- reason=$(shipyard_deviation_reason "$w/deviations" "$1" "$2")
+ subject=$2
+ reason=$(shipyard_deviation_reason "$w/deviations" "$1" "$subject")
+ if [ -z "$reason" ] && [ -n "${4:-}" ];then
+  subject=$4
+  reason=$(shipyard_deviation_reason "$w/deviations" "$1" "$subject")
+ fi
  [ -n "$reason" ] || fail "$3"
- printf 'publisher artifact coherence: declared deviation (%s, %s) -- %s\n' "$1" "$2" "$reason" >&2
+ printf 'publisher artifact coherence: declared deviation (%s, %s) -- %s\n' "$1" "$subject" "$reason" >&2
 }
 cat > "$w/assets"
 notes_digest=
@@ -113,6 +118,57 @@ record_standalone_package() (
   fi
  done
 )
+# spec: tests/policy-publisher-artifact-coherence-test.sh -- require the selected feed for an owned installed manifest that names the canonical URL.
+require_declared_feed() (
+ pkg=$1
+ repo=$(printf '%s' "$repository" | LC_ALL=C tr 'A-Z' 'a-z') || fail "cannot identify publisher repository"
+ case "$repo" in
+  mavergreen/*) repo=${repo#*/};;
+  *) exit 0;;
+ esac
+ LC_ALL=C awk '$1=="distribution" && $2=="pkg-ref" && $3=="dev.mavergreen.base" {found=1} END{exit !found}' "$w/package" || exit 0
+
+ lookup_status=0
+ shorts=$(sh "$SELF/product-name.sh" shorts "$repo") || lookup_status=$?
+ case "$lookup_status" in
+  0);;
+  1) exit 0;;
+  *) fail "cannot read product registry for $name";;
+ esac
+ for short in $shorts;do
+  feed_asset=$short.xml
+  grep -qxF -- "${pkg%/*}/$feed_asset" "$w/assets" && continue
+  id=$(sh "$SELF/product-name.sh" identifier "$short") || fail "cannot identify $short for $name"
+  LC_ALL=C awk -v id="$id" '
+   $1=="distribution" && $2=="pkg-ref" && $3==id {refs++}
+   $1=="component" && $2==id && $3=="install-location" && $4=="/" {roots++}
+   END{exit !(refs==1 && roots==1)}
+  ' "$w/package" || continue
+  sh "$SELF/pkg_read.sh" list "$pkg" "$id" > "$w/feed-payload-list" || fail "cannot measure $short's installed manifest in $name"
+  manifest_count=$(LC_ALL=C awk -F '\t' -v member="usr/local/mavergreen/$short/mavergreen.plist" '
+   {path=$1;if(substr(path,1,2)=="./")path=substr(path,3);if(path==member)count++}
+   END{print count+0}
+  ' "$w/feed-payload-list") || fail "cannot locate $short's installed manifest in $name"
+  case "$manifest_count" in
+   0) continue;;
+   1);;
+   *) fail "ambiguous installed manifest for $short in $name";;
+  esac
+
+  rm -f "$w/feed-manifest"
+  sh "$SELF/pkg_read.sh" manifest "$pkg" "$w/feed-manifest" || fail "cannot read $short's installed manifest in $name"
+  reader=$(sh "$SELF/fetch_stevedore.sh") || fail "cannot read $short's installed manifest in $name"
+  "$reader" plist xml1 "$w/feed-manifest" > /dev/null || fail "cannot read $short's installed manifest in $name"
+  declared=$("$reader" plist get "$w/feed-manifest" appcast 2>/dev/null) || continue
+  expected=$(sh "$SELF/product-name.sh" feed "$short") || fail "cannot identify the registered feed for $short"
+  [ "$declared" = "$expected" ] || continue
+  [ "$("$reader" plist get "$w/feed-manifest" product)" = "$short" ] &&
+   [ "$("$reader" plist get "$w/feed-manifest" identifier)" = "$id" ] ||
+    fail "installed feed declaration does not identify $short in $name"
+  finding feed "$name" "$name declares $feed_asset but the selected uploads omit it" "$feed_asset"
+ done
+)
+
 while IFS= read -r asset;do
  [ -n "$asset" ] || continue
  name=${asset##*/}
@@ -129,6 +185,7 @@ while IFS= read -r asset;do
      }
      END{exit (!components || bad) ? 1 : 0}
    ' "$w/package" || finding version "$name" "$name package version differs from release tag $tag"
+   require_declared_feed "$asset"
    record_standalone_package >> "$w/standalone-packages"
    ;;
   *.xml)
