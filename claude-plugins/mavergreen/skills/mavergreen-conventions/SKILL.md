@@ -3124,9 +3124,7 @@ carry its own declaration.
   (`sudo -u x`, `env A=1`, `command`, `exec`, `time`, `xargs`, bats' `run`), `VAR=value`, `$(`,
   backticks, `case` patterns and `{ ...; }` all put a word at command position. `command -v tool` is a
   query. A heredoc body, a multi-line single-quoted string, a comment and `name() {` are not calls.
-- **Known blind spots:** a tool named through a variable (`"$LIPO"`), `eval`, a `.py` file's
-  `subprocess` calls (a `.py` is lexed as if it were shell), and `*.cmake` and workflow `run:` blocks,
-  which are not scripts. The check's ok line says the last one out loud.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:72 -->
 - **Known false positives:** a `case` pattern at the start of a line (`  otool)`, `  otool|lipo)`), a
   function defined with a space (`otool () {`), and a `.py` line that merely happens to shape like
   shell (`defaults = {...}`); each is fixed by rewording the line, or by declaring the file
@@ -3134,8 +3132,7 @@ carry its own declaration.
 - **Known false negatives:** a redirection before the command (`2>/dev/null otool`), a `(a)`-style
   case pattern, a prefix wrapper other than the ones listed above (`nice`, `timeout`, `env -u X`,
   `xargs -n 1`), a `$(...)` inside a `${x:-...}` default, and `find ... -exec tool`.
-- **`--strict-host` cannot see a host-agnostic suite that skips PART of itself internally** without
-  exiting 77 or using bats' `# skip`.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:75 -->
 - **Opt-in by declaring.** A repo where no script declares a host passes and prints that it has not
   adopted the split. `--required` makes that a failure. shipyard's own test suite runs it that way, so
   shipyard cannot quietly un-adopt.
