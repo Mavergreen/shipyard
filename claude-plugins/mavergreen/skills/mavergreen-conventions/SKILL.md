@@ -2142,9 +2142,7 @@ restores a stale SDK.
 - **At package time, on everything the release contains (the gate).** `artifact-facts.sh` emits a
   `macho` fact for every Mach-O slice in every pkg payload and shipped tarball, and conformance's
   `sdk-pin` rule checks each one. Check 21 already makes every pkg-building repo run conformance.
-- **Right after each build (early feedback).** The compat guard checks each slice against its arch's
-  rule. `MAVERICKS_ALLOW_ARCHS` gives the exact arch set (`mavericks_assert_binary_compatible` passes
-  `CMAKE_OSX_ARCHITECTURES`).
+<!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:15 -->
 
 **Exemptions are declared, never implicit:**
 - Prebuilt third-party files and build-only files that are never installed go under INGREDIENTS.md
