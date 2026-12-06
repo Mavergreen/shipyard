@@ -46,6 +46,19 @@ out="$(sh "$S" --tag-glob 'v*.*.*' v1.0.192)"
 [ "$out" = v1.0.191 ] \
   || { echo "FAIL: self-upstream tag shapes (shipyard/magic-trackpad2's vX.Y.Z) match no *-mavericks.* glob, so without --tag-glob every release would report \"no baseline\" and drop its compare link: got '$out'"; exit 1; }
 
+# spec: scripts/previous-release-tag.sh -- opt in to an upper bound without changing positional callers.
+git tag v1.0.193
+out="$(sh "$S" --tag-glob 'v*.*.*' --before v1.0.192)"
+[ "$out" = v1.0.191 ] || { echo "FAIL strict predecessor: $out"; exit 1; }
+out="$(sh "$S" --tag-glob 'v*.*.*' v1.0.192)"
+[ "$out" = v1.0.193 ] || { echo "FAIL legacy newest except excluded: $out"; exit 1; }
+out="$(sh "$S" --before v1.0.5 --tag-glob 'v*.*.*')"
+[ -z "$out" ] || { echo "FAIL strict predecessor only has equal or newer tags: $out"; exit 1; }
+rc=0
+out="$(sh "$S" --tag-glob 'v*.*.*' --before v1.0.192-rc1 2>&1)" || rc=$?
+[ "$rc" -eq 2 ] && printf '%s\n' "$out" | grep -Fq 'cannot order --before version' \
+  || { echo "FAIL strict predecessor invalid bound: $rc:$out"; exit 1; }
+
 git tag v2
 out="$(sh "$S" --tag-glob 'v*.*.*' v2)"
 [ "$out" != v1 ] \

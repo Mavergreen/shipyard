@@ -160,7 +160,10 @@ fi
 #       release has no baseline); a NON-ZERO exit from previous-release-tag.sh itself is not, and
 #       must not be swallowed into the same "no baseline" reading.
 if [ -n "$SELF_GLOB" ]; then
-  PREV="$(sh "$SELF/previous-release-tag.sh" --tag-glob "$SELF_GLOB" "$TAG")" && prevrc=0 || prevrc=$?
+  # spec: tests/release-notes-test.sh -- replaying a self-upstream release ignores later tags.
+  ceiling=
+  if numeric "$(comparison_key "${TAG#v}")"; then ceiling=$TAG; fi
+  PREV="$(sh "$SELF/previous-release-tag.sh" --tag-glob "$SELF_GLOB" ${ceiling:+--before "$ceiling"} "$TAG")" && prevrc=0 || prevrc=$?
 else
   PREV="$(sh "$SELF/previous-release-tag.sh" "$TAG" ${LINE:+"$LINE"})" && prevrc=0 || prevrc=$?
 fi
