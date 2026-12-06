@@ -577,7 +577,7 @@ AWK
 units() {
   while IFS= read -r f; do
     [ -f "$f" ] || continue
-    [ "$(basename "$f")" = "$(basename "$0")" ] && continue
+    [ "${f##*/}" = "${0##*/}" ] && continue
     case "$f" in
       *.yml|*.yaml) LC_ALL=C awk -v f="$f" -f "$tmpd/guest.awk" < "$f" || return 2 ;;
       *) LC_ALL=C awk -v f="$f" 'BEGIN { print "@@unit\t" f } { print NR "\t" $0 }' < "$f" || return 2 ;;
@@ -586,7 +586,7 @@ units() {
 }
 
 scan_text() {
-  awk -v f="$1" -f "$tmpd/guest.awk" "$1" | awk '
+  awk -v f="$1" -f "$tmpd/guest.awk" < "$1" | awk '
     /^@@unit\t/ { next }
     { t = index($0, "\t"); l = substr($0, 1, t - 1) + 0; x[l] = substr($0, t + 1); if (l > m) m = l }
     END { for (i = 1; i <= m; i++) print x[i] }'
@@ -724,10 +724,10 @@ while IFS="$TAB" read -r pat sample what instead; do
   [ -n "$pat" ] || continue
   while IFS= read -r f; do
     [ -f "$f" ] || continue
-    [ "$(basename "$f")" = "$(basename "$0")" ] && continue
+    [ "${f##*/}" = "${0##*/}" ] && continue
     case "$f" in
       *.yml|*.yaml) hits="$(scan_text "$f" | sed -e 's/^[[:space:]]*#.*//' -e '/portability-ok:[[:space:]]*[^[:space:]]/s/.*//' | grep -nE "$pat" || true)" ;;
-      *) hits="$(sed -e 's/^[[:space:]]*#.*//' -e '/portability-ok:[[:space:]]*[^[:space:]]/s/.*//' "$f" | grep -nE "$pat" || true)" ;;
+      *) hits="$(sed -e 's/^[[:space:]]*#.*//' -e '/portability-ok:[[:space:]]*[^[:space:]]/s/.*//' < "$f" | grep -nE "$pat" || true)" ;;
     esac
     if [ "$what" = 'a bare !-negated command' ] && [ -n "$hits" ]; then
       hits="$(printf '%s\n' "$hits" | filter_negation_hits "$f")"
