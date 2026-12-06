@@ -14,10 +14,37 @@ policy_worktree_build_sources() (
   END{exit bad?2:0}
  ' "$output_work/build-source-authored"
 )
-policy_shell_outputs() {
- awk -v check=cmake-build-output -v outside_checkout="${outside_checkout:-0}" -f "$policy/../host-tools.awk" "$2" > "$output_work/arguments" || return 2
- awk -v cwd="$1" '{print cwd "\t" $0}' "$output_work/arguments" >> "$output_work/paths"
+# spec: tests/policy-build-output-ignore-test.sh -- only one literal foreground cd and direct CMake command establish the new cwd.
+policy_literal_build_cwd() {
+ awk -v check=workflow-argv -f "$policy/../host-tools.awk" "$output_work/cwd-hint" > "$output_work/cwd-argv" || return 2
+ awk -F '\t' '
+  $1=="start" {
+   count++
+   if(count==1 && $4=="cd")cd_frame=$2
+   if(count==2 && $4~/^(cmake|shipyard-cmake)$/)configure=1
+  }
+  $1=="arg" && $2==cd_frame {directory=$3;operands++}
+  END {
+   if(count==2 && cd_frame && configure && operands==1 && directory~/^[A-Za-z0-9_.][A-Za-z0-9_.\/ -]*$/)print directory
+  }
+ ' "$output_work/cwd-argv"
 }
+policy_shell_outputs() (
+ cwd=$1;outside_mode=${outside_checkout:-0}
+ : > "$output_work/cwd-hint" || return 2
+ awk -v check=cmake-build-output -v outside_checkout="$outside_mode" -v cmake_cwd_hint="$output_work/cwd-hint" \
+   -f "$policy/../host-tools.awk" "$2" > "$output_work/arguments" || return 2
+ if [ -s "$output_work/cwd-hint" ] && sh -n < "$output_work/cwd-hint" 2>/dev/null;then
+  directory=$(policy_literal_build_cwd) || return 2
+  if [ -n "$directory" ];then
+   case "$cwd" in root)cwd=$directory;;*)cwd=$cwd/$directory;;esac
+   if [ "$outside_mode" = 1 ];then
+    awk -v check=cmake-build-output -f "$policy/../host-tools.awk" "$output_work/cwd-hint" > "$output_work/arguments" || return 2
+   fi
+  fi
+ fi
+ awk -v cwd="$cwd" '{print cwd "\t" $0}' "$output_work/arguments" >> "$output_work/paths"
+)
 policy_workflow_outputs() {
  rm -f "$output_work/model" || return 2
  sh "$policy/workflow/model.sh" read "$1" --out "$output_work/model" &&
