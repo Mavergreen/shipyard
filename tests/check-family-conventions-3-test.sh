@@ -375,13 +375,17 @@ chmod +x "$work/no-pyyaml/python3"
   (cd "$work/p18linux" && sh "$S" >/dev/null) || { echo 'FAIL 18: Linux launcher exemption changed without PyYAML'; exit 1; }
 ) || exit 1
 
-# platform: check 18 reads its candidate lines through awk, and a failing awk must fail the gate
-#           and say so -- an empty hit list would read as "no plain cmake anywhere". The stub awk
-#           goes first on PATH and fails only the -F call check 18 makes (the gate's other awk
-#           calls must still work, or it would die earlier, in a different check); any other call
-#           runs the real awk, found by absolute path before PATH is changed.
+# spec: scripts/check-family-conventions.sh -- a failure reading check 18's command list has to name that check.
 mkdir -p "$work/badawk"
-printf '#!/bin/sh\ncase "${1:-}" in -F*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v awk)" > "$work/badawk/awk"
+SHIPYARD_FIXTURE_AWK=$(command -v awk)
+export SHIPYARD_FIXTURE_AWK
+cat > "$work/badawk/awk" <<'SH'
+#!/bin/sh
+for argument do
+  case "$argument" in */conventions-cmds.*) exit 1 ;; esac
+done
+exec "$SHIPYARD_FIXTURE_AWK" "$@"
+SH
 chmod +x "$work/badawk/awk"
 mkrepo "$work/p18awk"
 (cd "$work/p18awk" && git add -A) >/dev/null 2>&1 || exit 1
