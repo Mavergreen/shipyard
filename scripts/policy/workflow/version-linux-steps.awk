@@ -110,14 +110,17 @@ function packaged_call_present(path, p) {
   if(index(p,path "/steps/")==1 && p~/\/run$/ && index(value[p],"packaged-release-preflight.sh"))return 1
  return 0
 }
+function packaged_default_false(definition) {
+ return kind[definition]=="map" && type[definition "/type"]=="string" && value[definition "/type"]=="boolean" &&
+        type[definition "/default"]=="boolean" && value[definition "/default"]=="false"
+}
 function packaged_flag(inputs,step,name,variable, definition,expression,quote) {
  definition=inputs "/" name
  quote=sprintf("%c",39)
  expression="^[ \t]*[$][{][{][ \t]*inputs[.]" name "[ \t]*&&[ \t]*" quote "true" quote \
             "[ \t]*[|][|][ \t]*" quote "false" quote "[ \t]*[}][}][ \t]*$"
- return kind[definition]=="map" && type[definition "/type"]=="string" && value[definition "/type"]=="boolean" &&
-        type[definition "/default"]=="boolean" && value[definition "/default"]=="false" &&
-        type[step "/env/" variable]=="string" && value[step "/env/" variable]~expression
+ return packaged_default_false(definition) && type[step "/env/" variable]=="string" &&
+        value[step "/env/" variable]~expression
 }
 function packaged_read_permission(path, permissions,p) {
  permissions=(path "/permissions" in kind) ? path "/permissions" : "$/permissions"
@@ -125,7 +128,7 @@ function packaged_read_permission(path, permissions,p) {
  for(p in kind)if(index(p,permissions "/")==1 && p!=permissions "/contents")return 0
  return 1
 }
-function packaged_call(path, checkout,install,step,inputs,p,program,id,output_prefix,n,reconcile) {
+function packaged_call(path, checkout,install,step,inputs,p,program,id,output_prefix,n,reconcile,replay_input) {
  checkout=path "/steps/0";install=path "/steps/1";step=path "/steps/2"
  inputs="$/on/workflow_dispatch/inputs"
  if((path "/steps/3") in kind || ("$/env") in kind || (path "/env") in kind ||
@@ -139,6 +142,8 @@ function packaged_call(path, checkout,install,step,inputs,p,program,id,output_pr
     ((step "/working-directory") in kind && value[step "/working-directory"]!=".") ||
     ((step "/shell") in kind && value[step "/shell"]!~/^(sh|bash)$/))return ""
  if(kind[inputs]!="map" || !packaged_flag(inputs,step,"local_release","LOCAL_RELEASE"))return ""
+ replay_input=inputs "/final_byte_replay"
+ if((replay_input in kind) && !packaged_default_false(replay_input))return ""
  reconcile=((inputs "/reconcile") in kind)
  if(reconcile && (!packaged_flag(inputs,step,"reconcile","RECONCILE") || !packaged_read_permission(path) ||
     type[step "/env/GH_TOKEN"]!="string" ||
@@ -147,7 +152,7 @@ function packaged_call(path, checkout,install,step,inputs,p,program,id,output_pr
   if(index(p,checkout "/with/")==1 && p!~/\/(repository|ref|path|fetch-depth|persist-credentials)$/)return ""
   if(index(p,step "/env/")==1 && p!=step "/env/LOCAL_RELEASE" &&
      !(reconcile && (p==step "/env/RECONCILE" || p==step "/env/GH_TOKEN")))return ""
-  if(index(p,inputs "/")==1 && substr(p,length(inputs)+2)!~/^(local_release|reconcile)(\/(type|default|description|required))?$/)return ""
+  if(index(p,inputs "/")==1 && substr(p,length(inputs)+2)!~/^(local_release|reconcile|final_byte_replay)(\/(type|default|description|required))?$/)return ""
   if(index(p,path "/outputs/")==1 && p!~/\/(version|publish|mode)$/)return ""
  }
  id=value[step "/id"]
