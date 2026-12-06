@@ -2760,12 +2760,7 @@ because rendering lists it, so uninstall removes it; and even a product whose ev
 the OS dictates still stages a tree, since its manifest is how uninstall finds them. Sparkle updaters
 stay in `Library/Application Support/Mavergreen/` until Mavericks Lineup retires them.
 
-```markdown
-## Conformance deviations
-
-- install-path:Library/Extensions/*: 10.9 loads third-party kexts only from here
-- bundle-id:as.acidanthera.*: upstream's kext, shipped unmodified under upstream's identity
-```
+<!-- shipyard-policy retired where-a-product-may-install:19 -->
 
 **No upgrade migrations while the family has no users.** The 2026-09-22 flag day moved every
 identifier from `dev.modernmavericks.*` to `dev.mavergreen.*` without shipping code to retire the old

@@ -18,7 +18,16 @@ check() {
   printf '%s\n' "$reason" >> "$d/repo/INGREDIENTS.md"
  done
  mkdir -p "$d/root/$(dirname "$path")"
- printf '<plist version="1.0"><dict><key>Label</key><string>dev.mavergreen.fixture</string></dict></plist>\n' > "$d/root/$path"
+ case "$path" in
+  *.framework)
+   inside_framework=usr/local/mavergreen/sdl3/Frameworks/${path##*/}
+   mkdir -p "$d/root/$inside_framework/Resources"
+   printf '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>io.macfuse.frameworks.macfuse</string></dict></plist>\n' \
+    > "$d/root/$inside_framework/Resources/Info.plist"
+   ln -s "/$inside_framework" "$d/root/$path";;
+  *)
+   printf '<plist version="1.0"><dict><key>Label</key><string>dev.mavergreen.fixture</string></dict></plist>\n' > "$d/root/$path";;
+ esac
  sh "$scripts/stage_product.sh" --stage "$d/root" --product sdl3 --name Fixture --version "$version" \
   --scripts-out "$d/installer-scripts" > "$d/stage.log" 2>&1 || { cat "$d/stage.log";exit 1; }
  SOURCE_DATE_EPOCH=1700000000 sh "$scripts/build_component_pkg.sh" --root "$d/root" \
@@ -53,4 +62,18 @@ check application-support 'Library/Application Support/Mavergreen/fixture' 0 pas
 check scoped 'Library/PreferencePanes/fixture file' 0 exempt-with-record '- install-path:Library/PreferencePanes/*: The operating system requires this path'
 check unrelated 'Library/IdentityServices/fixture file' 1 fail '- install-path:Library/PreferencePanes/*: The operating system requires this path'
 check blanket 'Library/IdentityServices/fixture file' 2 - '- install-path:*: Fixture blanket bypass'
+# spec: SKILL.md "Where a product may install" -- an installed path exception and a foreign bundle ID exception apply independently.
+check paired Library/Frameworks/macFUSE.framework 0 exempt-with-record \
+ '- install-path:Library/Frameworks/macFUSE.framework: Third-party tools look for this framework there' \
+ '- bundle-id:io.macfuse.*: Third-party tools match these upstream identifiers'
+grep -qxF "bundle $pkg usr/local/mavergreen/sdl3/Frameworks/macFUSE.framework io.macfuse.frameworks.macfuse" "$d/facts"
+sh "$scripts/check-artifact-conformance.sh" < "$d/facts" > "$d/default.log" 2>&1 ||
+ { echo 'FAIL: ordinary conformance refused both matching deviations';cat "$d/default.log";exit 1; }
+for omitted in install-path bundle-id;do
+ awk -v rule="$omitted:" '$1!="deviation" || index($2,rule)!=1' "$d/facts" > "$d/missing-$omitted.facts"
+ rc=0
+ sh "$scripts/check-artifact-conformance.sh" < "$d/missing-$omitted.facts" > "$d/missing-$omitted.out" 2> "$d/missing-$omitted.err" || rc=$?
+ [ "$rc" = 1 ] && grep -q "^conformance: $omitted:" "$d/missing-$omitted.err" ||
+  { echo "FAIL: the other deviation excused $omitted";cat "$d/missing-$omitted.err";exit 1; }
+done
 printf 'PASS: policy-artifact-install-path\n'
