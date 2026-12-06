@@ -10,6 +10,14 @@ required download to the same-run package, verifies that the version is
 forwarded to the guest, and requires a normal installer invocation before the
 versioned smoke suite. CMake uses this form. A completed guest run requires a provider result.
 
+The SDL3 route uses separate current-run `sdl3` and `sdl3-smoke` artifacts.
+The same job uploads the package and builds two regular executable probes
+immediately before their exact file upload. The guest job downloads both
+artifacts through the standard action and sends those probes to its Aqua
+session. The source check binds both downloads, the versioned install, and
+the exact probe command. The package and probe run still need an observed
+guest result.
+
 The published Recaulk `20261201.1` dispatch at `1ade7d41` passed its
 `on-mavericks` job before publication. The job downloads the run's package,
 checks that any previous Recaulk installation is gone, and invokes the normal
