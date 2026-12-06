@@ -857,7 +857,17 @@ packager_sources=$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt') |
   fail "could not list tracked inputs for the system packager check" "restore readable tracked source"
 while IFS= read -r f; do
   case "$f" in ''|test/*|tests/*) continue;; esac
-  grep -v '^[[:space:]]*#' "$f" 2>/dev/null | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)' || continue
+  case "$f" in
+    *.sh)
+      [ -f "./$f" ] || continue
+      if ! packager_calls=$(LC_ALL=C awk -v check=packager-shared -f "$SELF/host-tools.awk" "./$f"); then
+        fail "check 35 could not inspect packager calls in $f" "restore the shared command reader and readable tracked shell source"
+        continue
+      fi
+      [ -n "$packager_calls" ] || continue
+      ;;
+    *) grep -v '^[[:space:]]*#' "$f" 2>/dev/null | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)' || continue ;;
+  esac
   excused packager "$f" && continue
   fail "packager $f: builds a pkg with the system packager directly, which only a macOS host has" \
        "build it with stevedore's component and product commands, or declare '- packager:$f: <why it must, and its exit>' under INGREDIENTS.md's ## Conformance deviations (see the conventions skill, check 35)"

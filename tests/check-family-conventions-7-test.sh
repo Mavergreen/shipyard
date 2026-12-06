@@ -70,6 +70,15 @@ passes "check 35: tests/ builds throwaway pkgs on purpose" "$work/pk-tests"
 pkok "$work/pk-comment" '# pkgbuild --root stage out.pkg'
 passes "check 35: a comment is not a call" "$work/pk-comment"
 
+pkok "$work/pk-prose" 'printf "%s\n" "Example pkgbuild --root stage out.pkg"'
+passes "check 35: shell prose naming a packager is not a call" "$work/pk-prose"
+
+pkok "$work/pk-pattern" 'case "$1" in pkgbuild | productbuild ) : ;; esac'
+passes "check 35: shell case patterns are not calls" "$work/pk-pattern"
+
+pkok "$work/pk-prefixed" 'case "$1" in pkg ) env PATH="$PATH" /usr/bin/productbuild --package w.pkg out.pkg ;; esac'
+fails "check 35: the shell case body invokes a packager" "$work/pk-prefixed" 'packager build/package.sh'
+
 # spec: SKILL.md "Family conventions" check 21 -- stevedore's component and product commands, and
 #       build_component_pkg.sh and set_install_floor.sh, also build a pkg; the path is grandfatherable.
 stv() {  # $1 = label, $2 = line, $3 = leaf (optional)
