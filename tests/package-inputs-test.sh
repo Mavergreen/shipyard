@@ -114,7 +114,9 @@ cat > "$w/fail-publish-bin/mv" <<'STUB'
 exec "$REAL_SUITE_MV" "$@"
 STUB
 chmod +x "$w/fail-publish-bin/mv"
-FAIL_SUITE_OUTPUT="$w/failed-dest" REAL_SUITE_MV="$(command -v mv)" PATH="$w/fail-publish-bin:$PATH" \
+# spec: scripts/stage-package-inputs.sh -- the publisher passes a canonical destination to mv, including with a trailing slash in TMPDIR.
+failed_output="$(CDPATH='' cd "$w" && pwd -P)/failed-dest"
+FAIL_SUITE_OUTPUT="$failed_output" REAL_SUITE_MV="$(command -v mv)" PATH="$w/fail-publish-bin:$PATH" \
  run 2 sh "$restore" "$w/downloaded" "$w/producer.tsv" "$w/failed-dest" "$@"
 grep -q 'cannot publish staged inputs' "$w/err"
 [ ! -e "$w/failed-dest" ] && [ ! -e "$w/failed-dest.package-stage-lock" ] || fail 'failed publication left output or a lock'
