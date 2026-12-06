@@ -853,6 +853,22 @@ fi
 # spec: SKILL.md "Family conventions" check 35 -- a pkg is built by stevedore, which runs on any host;
 #       a direct call to the system packager ties the build to a macOS runner. tests/ and test/ build
 #       throwaway pkgs on purpose, as in check 21.
+packager_legacy_yaml() {
+  grep -v '^[[:space:]]*#' "./$1" 2>/dev/null | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)'
+}
+packager_yaml_calls() {
+  case "${1%/*}:${1##*/}" in
+    .github/workflows:*) packager_role=workflow ;;
+    *:action.yml|*:action.yaml) packager_role=action ;;
+    *) packager_legacy_yaml "$1"; return ;;
+  esac
+  grep -qE 'pkgbuild|productbuild' "./$1" 2>/dev/null || return 1
+  if packager_evidence=$(sh "$SELF/policy/workflow/command-calls.sh" packager-shared "./$1" "$packager_role" 2>/dev/null); then
+    [ -n "$packager_evidence" ]
+  else
+    packager_legacy_yaml "$1"
+  fi
+}
 packager_sources=$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt') ||
   fail "could not list tracked inputs for the system packager check" "restore readable tracked source"
 while IFS= read -r f; do
@@ -862,7 +878,7 @@ while IFS= read -r f; do
     *.cmake|*/CMakeLists.txt|CMakeLists.txt) packager_reader="$SELF/policy/cmake-packager.awk" ;;
     *)
       packager_reader=
-      grep -v '^[[:space:]]*#' "$f" 2>/dev/null | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)' || continue
+      packager_yaml_calls "$f" || continue
       ;;
   esac
   if [ -n "$packager_reader" ]; then

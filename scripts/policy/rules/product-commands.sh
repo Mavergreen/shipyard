@@ -51,25 +51,11 @@ staged_deviations() {
 shell_calls() {
  awk -v check="$id" -f "$SELF/../host-tools.awk" "$1" > "$w/calls"
 }
-workflow_calls() {
- sh "$SELF/workflow/model.sh" read "$1" --out "$w/model" &&
- sh "$SELF/structured/bind-source.sh" "$w/model" "$1" yaml || return 2
- workflow_runners=$((all_runners || compiler))
- awk -v all_runners="$workflow_runners" -v include_composite="$workflow_runners" -f "$SELF/workflow/launcher-runs.awk" "$w/model" > "$w/steps" || return 2
- while IFS="$tab" read -r shell encoded;do
-  printf '%s' "$encoded" | sh "$SELF/format.sh" decode > "$w/command" || return 2
-  shell_calls "$w/command" || return 2
-  if [ -s "$w/calls" ];then
-   if [ "$shell" = unknown ];then return 2;fi
-   cat "$w/calls" >> "$w/found" || return 2
-  fi
- done < "$w/steps"
-}
 inspect() {
  : > "$w/found" || return 2
  case "$source_kind" in
   shell)shell_calls "$file" && cp "$w/calls" "$w/found";;
-  workflow)workflow_calls "$file";;
+  workflow)sh "$SELF/workflow/command-calls.sh" "$id" "$file" > "$w/found";;
   cmake)
    awk -v network="$cmake_only" -v compiler="$compiler" -f "$SELF/cmake-packager.awk" "$file" > "$w/cmake-tools" || return 2
    if [ "$cmake_only" = 1 ]; then
