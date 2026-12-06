@@ -51,7 +51,9 @@ while (my $record = <$spans>) {
         my $named = qr/[A-Za-z_][A-Za-z0-9_-]*|`[A-Za-z_][^|`\x00-\x1f\x7f]*`/;
         my $references = qr/$explain(?:<br>$explain)*/;
         my $visible = '';
-        if ($content =~ m{\A\| (?:$numbered|$named) \| ($references) \Q$marker_text\E \|(?: \|){0,2}\n?\z}
+        my $table_row = $content;
+        $table_row =~ s/\\[|]/__/g unless $table_row =~ /\\\\[|]/;
+        if ($table_row =~ m{\A\| (?:$numbered|$named) \| ($references) \Q$marker_text\E \|(?: \|){0,2}\n?\z}
             || $content =~ m{\A[ \t]*[0-9]+[.] ($references) \Q$marker_text\E\n?\z}) {
             $visible = $1;
         }
