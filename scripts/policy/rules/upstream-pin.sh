@@ -7,24 +7,58 @@ SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 SCRIPTS=$(CDPATH='' cd "$SELF/.." && pwd -P)
 [ "${1:-}" = upstream-pin ] || exit 2
 shift
-root=;snapshot=
+root=;snapshot=;ordinary=0
 while [ "$#" -gt 0 ];do
+ if [ "$1" = --ordinary ];then ordinary=1;shift;continue;fi
  [ "$#" -ge 2 ] || exit 2
  case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--kind):;;*)exit 2;;esac
  shift 2
 done
-[ -d "$root" ] && [ -r "$snapshot" ] || exit 2
+[ -d "$root" ] || exit 2
+case "$ordinary" in
+ 0) [ -r "$snapshot" ] || exit 2 ;;
+ 1) [ -z "$snapshot" ] || exit 2 ;;
+esac
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-upstream-pin.XXXXXX");trap 'rm -rf "$w"' EXIT
 : > "$w/results"
 field() { printf '%s' "$1" | sh "$SELF/format.sh" encode; }
 result() {
  printf 'result\tupstream-pin\t%s\t%s\t%s\t%s\n' "$1" "$2" "$(field "$3")" "$(field "$4")" > "$w/results"
 }
+# spec: tests/check-family-conventions-1-test.sh -- ordinary validation binds only the named pin and declaration inputs.
+ordinary_index() {
+ sh "$SELF/git-read.sh" "$root" ls-files --stage -- \
+  INGREDIENTS.md UPSTREAM_VERSION build/derive-upstream-version.sh scripts/derive-upstream-version.sh
+}
+if [ "$ordinary" = 1 ];then
+ ordinary_index > "$w/index" || exit 2
+ : > "$w/copied"
+fi
 tracked() {
- awk -F '\t' -v path="$1" '$1=="subject" && $2==path && $7=="tracked" {found=1} END{exit !found}' "$snapshot"
+ if [ "$ordinary" = 1 ];then
+  awk -F '\t' -v path="$1" '$2==path {found=1} END{exit !found}' "$w/index"
+ else
+  awk -F '\t' -v path="$1" '$1=="subject" && $2==path && $7=="tracked" {found=1} END{exit !found}' "$snapshot"
+ fi
+}
+ordinary_file() (
+ path=$1;parent=${path%/*}
+ [ "$parent" = "$path" ] || [ ! -L "$root/$parent" ] || exit 1
+ [ ! -L "$root/$path" ] && [ -f "$root/$path" ] && [ -r "$root/$path" ] || exit 1
+ awk -F '\t' -v path="$path" '
+  $2==path {n++; if($1~/^100(644|755) [0-9a-f]+ 0$/)regular++}
+  END{exit n!=1 || regular!=1}
+ ' "$w/index"
+)
+freeze_pin_input() {
+ if [ "$ordinary" = 1 ];then
+  ordinary_file "$1" && cp "$root/$1" "$2" && printf '%s\t%s\n' "$1" "$2" >> "$w/copied"
+ else
+  sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$1" "$2"
+ fi
 }
 declare_version() {
- sh "$SELF/freeze-input.sh" "$root" "$snapshot" INGREDIENTS.md "$w/INGREDIENTS.md" &&
+ freeze_pin_input INGREDIENTS.md "$w/INGREDIENTS.md" &&
  sh "$SCRIPTS/versioning.sh" --root "$w" > "$w/declaration"
 }
 pin_value() (
@@ -35,7 +69,7 @@ pin_value() (
  upstream_version
 )
 read_pin() {
- if ! sh "$SELF/freeze-input.sh" "$root" "$snapshot" UPSTREAM_VERSION "$w/UPSTREAM_VERSION";then
+ if ! freeze_pin_input UPSTREAM_VERSION "$w/UPSTREAM_VERSION";then
   result blocked UPSTREAM_VERSION 'the tracked upstream pin is unavailable' 'restore an unchanged regular tracked input'
  elif ! value=$(pin_value);then
   result blocked UPSTREAM_VERSION 'the shared upstream reader failed' 'restore the shared version reader'
@@ -60,7 +94,7 @@ elif awk -F '\t' '$2=="counter" && ($3=="" || $3=="UPSTREAM_VERSION") {found=1} 
 else
  for hook in build/derive-upstream-version.sh scripts/derive-upstream-version.sh;do
   if tracked "$hook";then
-   if sh "$SELF/freeze-input.sh" "$root" "$snapshot" "$hook" "$w/hook";then
+   if freeze_pin_input "$hook" "$w/hook";then
     result not-applicable UPSTREAM_VERSION 'the declared port uses tracked upstream derivation' -
    else
     result blocked UPSTREAM_VERSION 'the tracked derivation hook is unavailable' 'restore an unchanged regular tracked derivation hook'
@@ -69,6 +103,23 @@ else
   fi
  done
  [ -s "$w/results" ] || result fail UPSTREAM_VERSION 'the declared port has no tracked root pin or derivation hook' 'commit the bare upstream pin or its shared derivation hook'
+fi
+if [ "$ordinary" = 1 ];then
+ ordinary_unchanged() {
+  ordinary_index > "$w/current" && cmp -s "$w/index" "$w/current" || return 1
+  tab=$(printf '\t')
+  while IFS="$tab" read -r path copy;do
+   ordinary_file "$path" && cmp -s "$root/$path" "$copy" || return 1
+  done < "$w/copied"
+ }
+ if ! ordinary_unchanged;then
+  result blocked UPSTREAM_VERSION 'source changed during upstream pin inspection' 'check a stable upstream declaration'
+ fi
+ awk -F '\t' '
+  $3=="fail" || $3=="blocked" {printf "%s: %s\n",$4,$5;bad=1}
+  END{exit bad?1:0}
+ ' "$w/results"
+ exit
 fi
 mode=$(awk -F '\t' '$1=="identity" && $2=="mode" {print $3}' "$snapshot")
 set -- --root "$root" --out "$w/current"
