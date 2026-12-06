@@ -19,16 +19,17 @@ function current_run_asset_input(path, key,inputs) {
  for(key in kind)if(index(key,inputs)==1 && key!=inputs "name" && key!=inputs "path")return 0
  return 1
 }
-function publisher_final_byte_replay(prepare, i,path,download,count,input,key,selected,quote) {
+function publisher_final_byte_replay(prepare, i,path,download,count,input,selected,quote,readers,reader_count,reader_command) {
  input="$/on/workflow_call/inputs/final-byte-replay-artifact"
  quote=sprintf("%c",39)
  selected="${{inputs.final-byte-replay-artifact!=" quote quote "}}"
  for(i=0;i<steps;i++) {
   path=prefix "/" i
   if(value[path "/with/path"]==".final-byte-replay") {download=i;count++}
+  if(value[path "/id"]=="final-replay-readers") {readers=i;reader_count++}
  }
  path=prefix "/" prepare
- if(!(input in kind) && !count && !((path "/env/PUBLISHER_FINAL_BYTE_REPLAY") in kind))return
+ if(!(input in kind) && !count && !reader_count && !((path "/env/PUBLISHER_FINAL_BYTE_REPLAY") in kind))return
  if(value[input "/type"]!="string" || type[input "/default"]!="string" || value[input "/default"]!="" ||
     value[input "/required"]!="false" || count!=1 || download>=prepare)
   reject(1,"the final-byte replay input needs one separate optional download before preparing uploads")
@@ -42,7 +43,15 @@ function publisher_final_byte_replay(prepare, i,path,download,count,input,key,se
     !same_caller_target(path "/with/name","${{inputs.final-byte-replay-artifact}}") ||
     !current_run_asset_input(path) || !must_succeed(path))
   reject(1,"final-byte replay inputs must come from the requested separate current-run artifact")
+ path=prefix "/" readers
+ reader_command="sh .shipyard/scripts/linux-prerequisites.sh && sh .shipyard/scripts/policy/final-replay-readers.sh >> \"$GITHUB_ENV\""
+ if(reader_count!=1 || readers<=download || readers>=prepare || compact(value[path "/if"])!=selected ||
+    version_command(value[path "/run"])!=reader_command || !must_succeed(path) || (path "/env") in kind ||
+    ((path "/working-directory") in kind && value[path "/working-directory"]!=".") ||
+    ((path "/shell") in kind && value[path "/shell"]!~/^(bash|sh)$/))
+  reject(1,"requested final-byte replay must provide the required pinned readers before preparing uploads")
  publisher_replay_step=download+1
+ publisher_replay_readers_step=readers+1
 }
 function publisher_assets( i,path,download_count,download,prepare_count,prepare,default_asset,default_checksum,target) {
  default_asset="$/on/workflow_call/inputs/assets/default"
@@ -99,6 +108,7 @@ function publisher_assets( i,path,download_count,download,prepare_count,prepare,
   if(publisher_replay_step) {
    required_publisher_case("requested-final-byte-replay",-1,"required","fixture-final-replay")
    required_publisher_case("final-byte-replay-download-refused",publisher_replay_step-1,"required","fixture-final-replay")
+   required_publisher_case("final-byte-replay-readers-refused",publisher_replay_readers_step-1,"required","fixture-final-replay")
    required_publisher_case("final-byte-replay-refused",prepare,"required","fixture-final-replay")
   }
  }

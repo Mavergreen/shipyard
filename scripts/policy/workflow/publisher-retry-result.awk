@@ -49,15 +49,15 @@ END {
    if(name!~/^(declared-notes-only|declaration-refused|target-checkout-fails|helper-checkout-fails)$/ ||
       case_count[name]<3 || case_count[name]!=last_step[name]+1)invalid=1
   } else if(rule=="release-assets-complete") {
-   if(name~/^(requested-final-byte-replay|final-byte-replay-download-refused|final-byte-replay-refused)$/)has_replay_cases=1
-   if(name!~/^(versioned-release-body|download-refused|asset-preparation-refused|requested-final-byte-replay|final-byte-replay-download-refused|final-byte-replay-refused)$/ ||
+   if(name~/^(requested-final-byte-replay|final-byte-replay-download-refused|final-byte-replay-readers-refused|final-byte-replay-refused)$/)has_replay_cases=1
+   if(name!~/^(versioned-release-body|download-refused|asset-preparation-refused|requested-final-byte-replay|final-byte-replay-download-refused|final-byte-replay-readers-refused|final-byte-replay-refused)$/ ||
       case_count[name]<3 || case_count[name]!=last_step[name]+1)invalid=1
   } else if(case_count[name]!=6)invalid=1
   for(i=0;i<=last_step[name];i++)if(!seen_steps[name,case_job[name],i])invalid=1
   ncases++
  }
  expected_count=((rule=="version-rechecked" || rule=="notes-only-declared")?4:((rule=="release-assets-complete" || rule=="existing-tag-refused")?3:7))
- if(rule=="release-assets-complete" && has_replay_cases)expected_count=6
+ if(rule=="release-assets-complete" && has_replay_cases)expected_count=7
  if(invalid || ncases!=expected_count)exit 2
  for(name in case_count) {
   if(failures[name]!="") {print name "\tfail\t" failures[name];failed=1}

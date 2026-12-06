@@ -67,7 +67,8 @@ function required_publisher_case(name,failed,asset_mode,replay_name, i,outcome,e
   outcome=i==failed?"failure":"success"
   expected="any"
   if(required_publisher_gate[i])expected=failed>=0 && i>failed?"skipped":outcome
-  if(publisher_replay_step==i+1)expected=(replay_name=="" || (failed>=0 && i>failed))?"skipped":outcome
+  if(publisher_replay_step==i+1 || publisher_replay_readers_step==i+1)
+   expected=(replay_name=="" || (failed>=0 && i>failed))?"skipped":outcome
   if(failed>=0 && (is_release[i] || suppress_after_gate_failure[i]))expected="skipped"
   if(i==attempt[1] && failed<0)expected="success"
   printf "\"%s\"",outcome

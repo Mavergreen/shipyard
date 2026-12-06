@@ -109,6 +109,13 @@ jobs:
           name: ${{ inputs.final-byte-replay-artifact }}
           path: .final-byte-replay
 
+      # spec: tests/policy-publisher-assets-test.sh -- requested replay stops before asset preparation if pinned readers are unavailable.
+      - name: Provide pinned final-byte replay readers
+        id: final-replay-readers
+        if: ${{ inputs.final-byte-replay-artifact != '' }}
+        run: sh .shipyard/scripts/linux-prerequisites.sh &&
+          sh .shipyard/scripts/policy/final-replay-readers.sh >> "$GITHUB_ENV"
+
       - name: Select assets, verify the notes, checksum
         id: assets
         env:
