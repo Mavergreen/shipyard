@@ -39,18 +39,30 @@ function pres_ctest_query(frame,first, i,option) {
  }
  return 0
 }
-function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_flag) {
- head=command_name[frame];base=pres_leaf(head);first=1
+# spec: tests/policy-workflow-presence-test.sh -- retain only known compatibility wrapper paths and real variable expansion.
+function pres_legacy_notes(head,expanded) {
+ if(expanded)return head=="$SHIPYARD_SCRIPTS/release-notes-file.sh" ||
+                    head=="${SHIPYARD_SCRIPTS}/release-notes-file.sh"
+ if(head=="/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts/release-notes-file.sh")return 1
+ return scope=="shell-notes-root" && head~/^([.]\/)?(build|scripts|[.]shipyard\/scripts)\/release-notes-file[.]sh$/
+}
+function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_flag,head_expanded,stdin_shell,after_dash) {
+ head=command_name[frame];base=pres_leaf(head);first=1;head_expanded=command_expanded[frame]
  if(base~/^(sh|bash|dash|ksh|zsh)$/) {
   for(i=1;i<=arg_count[frame];i++) {
    arg=arguments[frame,i]
    if(arg=="-c" || arg~/^-[A-Za-z]*c[A-Za-z]*$/)return
-   if(arg=="--" || arg~/^-[A-Za-z]+$/)continue
-   head=arg;base=pres_leaf(head);first=i+1
+   if(arg=="--" || arg~/^-[A-Za-z]+$/) {
+    if(after_dash || arg~/^-[A-Za-z]*s[A-Za-z]*$/)stdin_shell=1
+    if(arg=="--")after_dash=1
+    continue
+   }
+   head=arg;base=pres_leaf(head);first=i+1;head_expanded=argument_expanded[frame,i]
    break
   }
  }
  pres_tree_role(frame,head,first)
+ if(details && !stdin_shell && pres_legacy_notes(head,head_expanded))pres_fact("notes-wrapper")
  if(head~/(^|\/)build\/version[.]sh$/)pres_fact("version-wrapper")
  if(base=="run-repo-tests.sh")pres_fact("run-repo-tests")
  if(base~/^(ctest|shipyard-ctest)$/ && !pres_ctest_query(frame,first))pres_fact("ctest")
@@ -89,16 +101,22 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
   pres_fact("notes-file",arguments[frame,first+4])
  if(base=="cp" && pres_notes_path(last))pres_fact("notes-write")
 }
-$1=="start" && NF==4 && $2~/^[0-9]+$/ {
+$1=="start" && NF==4+details && $2~/^[0-9]+$/ {
  if($2 in command_name)invalid=1
- command_name[$2]=pres_arg_decode($4);next
+ command_name[$2]=pres_arg_decode($4);command_expanded[$2]=$5+0;next
 }
-$1=="arg" && NF==3 && ($2 in command_name) {arguments[$2,++arg_count[$2]]=pres_arg_decode($3);next}
+$1=="arg" && NF==3+details && ($2 in command_name) {
+ arguments[$2,++arg_count[$2]]=pres_arg_decode($3)
+ argument_expanded[$2,arg_count[$2]]=$4+0;next
+}
 $1=="write" && NF==3 && ($2 in command_name) {if(pres_notes_path(pres_arg_decode($3)))pres_fact("notes-write");next}
 $1=="end" && NF==2 && ($2 in command_name) {
  pres_call($2)
- for(index_arg=1;index_arg<=arg_count[$2];index_arg++)delete arguments[$2,index_arg]
- delete arg_count[$2];delete command_name[$2];next
+ for(index_arg=1;index_arg<=arg_count[$2];index_arg++) {
+  delete arguments[$2,index_arg]
+  delete argument_expanded[$2,index_arg]
+ }
+ delete arg_count[$2];delete command_name[$2];delete command_expanded[$2];next
 }
 {invalid=1}
 END {

@@ -280,10 +280,10 @@ function command_argv_encode(word) {
  gsub(/%/,"%25",word);gsub(/\t/,"%09",word);gsub(/\r/,"%0D",word);gsub(/\n/,"%0A",word)
  return word
 }
-function start_command_argv(word,base) {
+function start_command_argv(word,base,dynamic) {
  if(check=="fetch-argv" && base!~/^(gh|curl|wget|shipyard_curl|docker|podman|npm|pnpm|yarn|bun|npx|go|pipx|cargo|uvx)$/)return
  argv_call=++argv_serial
- printf "start\t%d\t%d\t%s\n",argv_call,FNR,command_argv_encode(check=="fetch-argv"?base:word)
+ printf "start\t%d\t%d\t%s%s\n",argv_call,FNR,command_argv_encode(check=="fetch-argv"?base:word),(workflow_operand_metadata?"\t" (dynamic+0):"")
 }
 function finish_command_argv() {
  if(argv_call)printf "end\t%d\n",argv_call
@@ -317,7 +317,7 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
       if(argv_redirection=="read")printf "read\t%d\t%s\t%d\n",argv_call,command_argv_encode(w),dynamic
       else if(!argv_redirection)printf "arg\t%d\t%s\t%d\n",argv_call,command_argv_encode(w),dynamic
     } else if(argv_redirection=="write" && check=="workflow-argv")printf "write\t%d\t%s\n",argv_call,command_argv_encode(w)
-    else if(!argv_redirection)printf "arg\t%d\t%s\n",argv_call,command_argv_encode(w)
+    else if(!argv_redirection)printf "arg\t%d\t%s%s\n",argv_call,command_argv_encode(w),(workflow_operand_metadata?"\t" (dynamic+0):"")
     argv_redirection=0
     return
   }
@@ -444,7 +444,7 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
     if (!fndef && w~/^\/usr\/bin\/clang([+][+])?$/)report(w)
     if (!fndef && base~/^(cmake|shipyard-cmake)$/)compiler_configure=1
   } else if (command_argv_mode()) {
-    if(!fndef)start_command_argv(w,base)
+    if(!fndef)start_command_argv(w,base,dynamic)
     else if(test_version_argv() && w~/^[A-Za-z_][A-Za-z0-9_]*$/)
       printf "definition\t%d\t%s\n",FNR,w
   } else if (shell_trace()) {

@@ -120,7 +120,11 @@ if ! workflow_presence=$(
   if [ "$wrapper_evidence" = yes ]; then set -- "$@" --wrapper-evidence; fi
   for workflow in .github/workflows/*.yml .github/workflows/*.yaml;do
     [ -f "$workflow" ] || continue
-    sh "$SELF/policy/workflow/legacy-presence.sh" "$@" "$workflow" || exit 2
+    if [ "$workflow" = "$REL" ];then
+      sh "$SELF/policy/workflow/legacy-presence.sh" "$@" --notes-wrapper-evidence "$workflow" || exit 2
+    else
+      sh "$SELF/policy/workflow/legacy-presence.sh" "$@" "$workflow" || exit 2
+    fi
   done
 );then
   fail "could not establish workflow operation presence" "restore supported workflow YAML and direct shell operations"
@@ -445,6 +449,10 @@ if [ -n "$CI_FILES" ]; then
   printf '%s\n' "$notes_wiring" | awk -F '\t' '$1=="call" {found=1} END{exit !found}' \
     || fail "no workflow builds the release body with the shared generator (release-notes.sh)" \
             "call \$SHIPYARD_SCRIPTS/release-notes.sh --tag/--version/--product --out dist/RELEASE_NOTES.md"
+
+  if ci_present notes-wrapper;then
+    fail "$REL calls legacy release-notes-file.sh" "call release-notes.sh directly in the release workflow"
+  fi
 
   if ci_present notes-write;then
     fail "a workflow hand-writes the release body into RELEASE_NOTES.md" \

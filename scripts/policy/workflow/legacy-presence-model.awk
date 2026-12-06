@@ -50,6 +50,19 @@ function pres_tree_setting(path,kind, value) {
  value=values[path]
  return kind=="dir" ? (value=="." || value=="./") : (value=="bash" || value=="sh")
 }
+# spec: tests/policy-workflow-presence-test.sh -- legacy notes uses supported shell and checkout-relative path scopes.
+function pres_notes_scope(job,position, field) {
+ if(!legacy_notes)return "shell"
+ if(present[position "/shell"])field=position "/shell"
+ else if(present[job "/defaults/run/shell"])field=job "/defaults/run/shell"
+ else if(present["$/defaults/run/shell"])field="$/defaults/run/shell"
+ if(field!="" && (!strings[field] || values[field]!~/^(bash|sh)$/))return "shell"
+ if(field=="" && values[job "/runs-on"]!~/^(ubuntu|macos)-(latest|[0-9]+([.][0-9]+)?)$/)return "shell"
+ if(pres_tree_setting("$/defaults/run/working-directory","dir") &&
+    pres_tree_setting(job "/defaults/run/working-directory","dir") &&
+    pres_tree_setting(position "/working-directory","dir"))return "shell-notes-root"
+ return "shell-notes-absolute"
+}
 $1=="map" || $1=="list" || $1=="scalar" {present[pres_decode($2)]=1}
 $1=="scalar" {
  path=pres_decode($2);values[path]=pres_decode($4);raw[path]=$4
@@ -61,7 +74,7 @@ END {
   path=order[i];job=path;sub(/\/(uses|steps\/.*)$/,"",job)
   position=path;sub(/\/(run|uses)$/,"",position)
   if(pres_disabled(job) || pres_disabled(position))continue
-  if(path~/\/run$/) {print "shell\t" raw[path] "\t" pres_tree_site(job,position,values[path]);continue}
+  if(path~/\/run$/) {print pres_notes_scope(job,position) "\t" raw[path] "\t" pres_tree_site(job,position,values[path]);continue}
   reference=tolower(values[path])
   if(path~/^[$]\/jobs\/[^\/]+\/uses$/ &&
      reference~/^([.]\/|mavergreen\/shipyard\/)\.[g]ithub\/workflows\/(publish-release|scan-for-key)[.]ya?ml(@[^\/]+)?$/) {
