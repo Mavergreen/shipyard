@@ -20,6 +20,12 @@ expected lack of an applicable early run from original source and
 retained events. The pre-main workflow API response and explicit
 first-push approval remain separate evidence.
 
+Run `shipyard-check --fleet-preflight-ready` before adopting lifecycle
+preflight locally or in CI. It fingerprints the selected host executable
+and checks the preflight interface in isolation. Compare that fingerprint
+to the selected release artifact. Repository credentials and provider
+observations have their own acceptance steps.
+
 Use Fleet's complete JSON setup preflight on the proposed bootstrap ref:
 omit the per-workflow selector so Fleet reads the entire committed inventory.
 The native receiver is
