@@ -76,7 +76,7 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
   }
  }
  if(stage_product_only) {
-  if(!stdin_shell && head!~/[[:space:]=]/ &&
+  if(!syntax_only && !stdin_shell && head!~/[[:space:]=]/ &&
      ((first==1 && head~/\/stage_product[.]sh$/) ||
       (first>1 && command_name[frame]~/^(sh|\/bin\/sh)$/ && base=="stage_product.sh")))
    pres_fact("stage-product")

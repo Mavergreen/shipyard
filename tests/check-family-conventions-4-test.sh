@@ -47,6 +47,22 @@ EOF' ;;
   printf '%s\n' "$out" | grep -F 'never calls stage_product.sh' >/dev/null
 done
 
+# spec: scripts/check-family-conventions.sh check 23 -- a shell syntax check does not stage a package.
+mkrepo "$work/pksyntax"
+printf '%s\n' '#!/bin/sh' 'pkgbuild --root stage --identifier dev.mavergreen.w out.pkg' \
+  'sh -en "$SHIPYARD_SCRIPTS/stage_product.sh" --stage stage' > "$work/pksyntax/build/package.sh"
+printf '%s\n' '      - run: sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" dist "$FULL" | sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"' \
+  >> "$work/pksyntax/.github/workflows/release.yml"
+git -C "$work/pksyntax" add -A
+if out=$(cd "$work/pksyntax" && sh "$S" 2>&1); then
+  echo 'FAIL: Check 23 accepted a syntax-only shell invocation as package staging'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -F 'never calls stage_product.sh' >/dev/null
+printf '%s\n' 'sh -e "$SHIPYARD_SCRIPTS/stage_product.sh" --stage stage' >> "$work/pksyntax/build/package.sh"
+git -C "$work/pksyntax" add build/package.sh
+(cd "$work/pksyntax" && sh "$S") || exit 1
+
 mkrepo "$work/pkc"; printf '#!/bin/sh\npkgbuild --root stage out.pkg\n' > "$work/pkc/build/package.sh"
 printf '      # - run: sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"\n' >> "$work/pkc/.github/workflows/release.yml"
 (cd "$work/pkc" && git add -A && sh "$S" >/dev/null 2>&1) && { echo "FAIL: a commented-out conformance call must not count as wired"; exit 1; }
