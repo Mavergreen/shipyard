@@ -1,10 +1,13 @@
 #!/bin/sh
 # platform: host-agnostic -- stevedore lints and reads back the manifest it writes
 #   usage: render-manifest.sh --stage ROOT --product P --name N --version V [--group G] [--line L]
-#            [--exclude REL]... [--replaces ABS=REL]... [--generated REL]... [--has-updater]
+#            [--exclude REL|DIR/]... [--replaces ABS=REL]... [--generated REL]... [--has-updater]
 #            [--requires SHORT[>=VERSION]]... [--requires-on-host ARCH:SHORT[>=VERSION]]... [--slim-host GLOB]...
 #          Writes ROOT/usr/local/mavergreen/P/mavergreen.plist. Run it LAST: `outside` is read from
 #          whatever is staged at that moment.
+#          --exclude REL is written verbatim to `exports-exclude`. A REL ending in / names a directory: the helper keeps
+#          everything under it out of the farm. A REL that is empty, starts with /, has an empty, . or .. component is
+#          refused with exit 2; one that matches nothing staged is not an error.
 #          --requires entries are written verbatim, in order, as the manifest's `requires` array; stage_product.sh validates them.
 #          --requires-on-host entries likewise, as `requires-on-host`; the key is absent when there are none.
 #          --slim-host GLOB (repeatable) is written verbatim as `slim-host`: the host programs and the libraries they load, the only
@@ -41,7 +44,14 @@ while [ $# -gt 0 ]; do
     --line) L="$2"; shift 2 ;;
     --appcast) echo "render-manifest: --appcast is derived from shipyard's scripts/product-names; stop passing it" >&2; exit 2 ;;
     --has-updater) HASUPD=1; shift ;;
-    --exclude) EXCL="$EXCL$2$nl"; shift 2 ;;
+    --exclude)
+      case "$2" in
+        ''|/*) echo "render-manifest: --exclude wants a tree-relative path, got '$2'" >&2; exit 2 ;;
+        *"$nl"*) echo "render-manifest: --exclude may not contain a newline: $2" >&2; exit 2 ;;
+        *//*) echo "render-manifest: --exclude may not have an empty segment: $2" >&2; exit 2 ;;
+      esac
+      if dotty "$2"; then echo "render-manifest: --exclude has a . or .. component: $2" >&2; exit 2; fi
+      EXCL="$EXCL$2$nl"; shift 2 ;;
     --replaces)
       case "$2" in
         /*=?*) : ;;

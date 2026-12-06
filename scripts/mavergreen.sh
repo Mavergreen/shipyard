@@ -61,13 +61,20 @@ selection() { cat "$SEL/$1" 2>/dev/null || true; }
 set_selection() { mkdir -p "$SEL"; printf '%s\n' "$2" > "$SEL/$1"; }
 installed() { for _m in "$MG"/*/mavergreen.plist; do if [ -f "$_m" ]; then basename "$(dirname "$_m")"; fi; done; }
 
+# spec: tests/mavergreen-helper-test.sh -- an exports-exclude entry ending in / keeps everything under that
+#       directory out of the farm; any other entry matches one path exactly. One awk filters every file, so
+#       openssl's thousands of man3 pages cost no process each on 10.9.
 exports() {
   _ex="$(mf_array "$1" exports-exclude)"
-  ( cd "$MG/$1" && for _f in bin/* sbin/* share/man/man*/*; do
+  _fs="$(cd "$MG/$1" && for _f in bin/* sbin/* share/man/man*/*; do
       if [ -f "$_f" ] || [ -L "$_f" ]; then printf '%s\n' "$_f"; fi
-    done ) | while IFS= read -r _f; do
-    printf '%s\n' "$_ex" | grep -qxF -- "$_f" || printf '%s\n' "$_f"
-  done
+    done)" || die "cannot read $MG/$1"
+  [ -n "$_fs" ] || return 0
+  printf '%s\n' "$_fs" | MG_EXCLUDE="$_ex" awk '
+    BEGIN { n = split(ENVIRON["MG_EXCLUDE"], e, "\n")
+            for (i = 1; i <= n; i++) if (e[i] ~ /\/$/) d[++nd] = e[i]; else if (e[i] != "") x[e[i]] = 1 }
+    $0 in x { next }
+    { for (i = 1; i <= nd; i++) if (substr($0, 1, length(d[i])) == d[i]) next; print }'
 }
 versioned() {
   _d="${1%/*}"; _b="${1##*/}"

@@ -1,7 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic -- stevedore reads the updater's identity; the generated preinstall's PlistBuddy text runs on the target
 #   usage: stage_product.sh --stage ROOT --product P --name N --version V --scripts-out DIR
-#            [--group G] [--line L] [--exclude REL]... [--replaces ABS=REL]... [--generated REL]...
+#            [--group G] [--line L] [--exclude REL|DIR/]... [--replaces ABS=REL]... [--generated REL]...
 #            [--requires SHORT[>=VERSION]]... [--requires-on-host ARCH:SHORT[>=VERSION]]... [--slim-host GLOB]... [--updater-app P-updater.app] [--preinstall-hook FILE]
 #            [--postinstall-hook FILE] [--boot-kext BUNDLE_ID]...
 #          The one way a product pkg gets its install scripts and manifest. The caller has already
@@ -19,6 +19,8 @@
 #          scripts/lib/host-arch.sh) is ARCH. SHORT may not also be a plain --requires.
 #          Every postinstall ends its link step with `mavergreen slim apply P`, on the boot volume only and never
 #          fatally: a failure prints "P: could not slim; the universal tree stays" and the install succeeds.
+#          --exclude REL (repeatable) keeps a tree path out of the link farm; a REL ending in / keeps out everything
+#          under that directory. render-manifest.sh validates it.
 #          --slim-host GLOB (repeatable) is written to the manifest's `slim-host`: the host programs under the tree and the
 #          libraries they load, the only files slim thins. render-manifest.sh validates it; a product with none is never slimmed.
 #          A GLOB matches path by path component: as many components, each matched by sh `case`, so * and ? never match /

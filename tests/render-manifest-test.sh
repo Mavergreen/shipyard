@@ -81,4 +81,11 @@ for g in /abs '../x' 'a/../x' './x' 'a/.' '*/*' '*' '?' ''; do
   rc=0; sh "$S" --stage "$st" --product openssh --name x --version 1 --slim-host "$g" 2>/dev/null || rc=$?
   [ "$rc" = 2 ] || fail "--slim-host '$g' exits 2, got $rc"
 done
+sh "$S" --stage "$st" --product openssh --name x --version 1 --exclude bin/ssh --exclude 'share/man/man3/' --exclude 'share/nothing staged/'
+[ "$(p exports-exclude:0)" = bin/ssh ] && [ "$(p exports-exclude:1)" = share/man/man3/ ] && [ "$(p exports-exclude:2)" = 'share/nothing staged/' ] \
+  || fail "exclude entries, a directory's trailing / included, are written verbatim, in order, whether or not anything is staged there"
+for e in / /abs /abs/ '../x' '../x/' 'a/../b/' './x' 'a/./' 'a//b/' '//' ''; do
+  rc=0; sh "$S" --stage "$st" --product openssh --name x --version 1 --exclude "$e" 2>/dev/null || rc=$?
+  [ "$rc" = 2 ] || fail "--exclude '$e' exits 2, got $rc"
+done
 echo "PASS: render-manifest"

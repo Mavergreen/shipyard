@@ -2861,6 +2861,8 @@ through `paths.d` plus absolute paths.
 Everything in a product's `bin/`, `sbin/` and `share/man/man*/` is exported by default; `--exclude
 <path in the tree>` keeps one out (shipyard excludes `bin/cmake`, `bin/ctest` and `bin/cpack`, so
 only its `shipyard-*` launchers reach the farm; the cmake product excludes those bare names too).
+A path ending in `/` keeps out everything under that directory, as openssl35's one
+`--exclude share/man/man3/` does for its 6157 man3 pages; it never matches a sibling such as `share/man/man3x/`.
 
 **A product's pre-uninstall hook** is a fixed path in its tree,
 `<product>/libexec/mavergreen/pre-uninstall` — no manifest key, and never a symlink (the helper
@@ -2924,7 +2926,7 @@ has nothing left to prune.
 | `line` | `--line` | empty for a product with one line |
 | `version` | `--version` | |
 | `appcast` | the registry | the product's feed (`product-name.sh feed <product>`) when it stages an updater, else empty; `--appcast` is refused |
-| `exports-exclude` | `--exclude`, repeatable | tree-relative paths kept out of the farm |
+| `exports-exclude` | `--exclude`, repeatable | tree-relative paths kept out of the farm; one ending in `/` keeps out its whole directory |
 | `replaces` | `--replaces /abs/path=tree/path`, repeatable | system-replace, below |
 | `outside` | **the stage itself** | every file or link staged outside the tree, collapsed to its enclosing `.app`, `.kext`, `.prefPane`, `.plugin`, `.bundle`, `.framework` or `.jdk` |
 | `generated` | `--generated REL`, repeatable | files the product creates at install time outside its tree, which no payload carries (a preset's materialized viewer app); same shape rules as `outside`, never required to exist |

@@ -73,6 +73,29 @@ mg link shipyard
 [ ! -e "$T/bin/cmake" ] && [ ! -L "$T/bin/cmake" ] || fail "exports-exclude must keep a name out of the farm"
 [ -L "$T/bin/shipyard-cmake" ] || fail "names not excluded are still exported"
 
+mkproduct ossl ossl "" bin/openssl bin/c_rehash bin/c_rehash_x share/man/man1/openssl.1 \
+  share/man/man3/EVP.3 share/man/man3/SSL.3 share/man/man3x/foo.3x share/man/man5/conf.5
+"$PB" -c "Add :exports-exclude array" -c "Add :exports-exclude:0 string share/man/man3/" \
+  -c "Add :exports-exclude:1 string bin/c_rehash" -c "Add :exports-exclude:2 string share/man/man5" \
+  "$T/ossl/mavergreen.plist"
+mg link ossl || fail "a product whose exports-exclude has a directory entry links"
+[ ! -L "$T/share/man/man3/EVP.3" ] && [ ! -L "$T/share/man/man3/SSL.3" ] \
+  || fail "exports-exclude share/man/man3/ keeps every manpage under share/man/man3 out of the farm"
+[ -L "$T/share/man/man3x/foo.3x" ] || fail "share/man/man3/ must not exclude share/man/man3x/foo.3x, a sibling sharing its prefix"
+[ -L "$T/share/man/man1/openssl.1" ] && [ -L "$T/bin/openssl" ] || fail "a directory entry leaves other directories exported"
+[ ! -L "$T/bin/c_rehash" ] || fail "a plain entry still excludes its exact path"
+[ -L "$T/bin/c_rehash_x" ] || fail "a plain entry matches exactly: bin/c_rehash must not exclude bin/c_rehash_x"
+[ -L "$T/share/man/man5/conf.5" ] || fail "a plain entry without a trailing / is not a directory: share/man/man5 must not exclude share/man/man5/conf.5"
+mg check 2>"$w/err" || fail "check must not call a file under an excluded directory a missing link: $(cat "$w/err")"
+mg unlink ossl
+[ ! -L "$T/bin/openssl" ] && [ ! -L "$T/share/man/man3x/foo.3x" ] || fail "unlink removes a directory-excluding product's links"
+"$PB" -c "Set :exports-exclude:0 share/man/" "$T/ossl/mavergreen.plist"
+mg link ossl
+[ ! -L "$T/share/man/man1/openssl.1" ] && [ ! -L "$T/share/man/man3x/foo.3x" ] && [ ! -L "$T/share/man/man5/conf.5" ] \
+  || fail "exports-exclude share/man/ keeps files nested two directories down out of the farm"
+[ -L "$T/bin/openssl" ] || fail "share/man/ leaves bin/ exported"
+mg unlink ossl; rm -rf "$T/ossl"
+
 mg unlink openssh
 [ ! -L "$T/bin/ssh" ] && [ ! -L "$T/share/man/man1/ssh.1" ] || fail "unlink removes every link the product owns"
 [ -L "$T/bin/go" ] || fail "unlink removes only its own product's links"

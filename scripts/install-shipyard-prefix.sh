@@ -5,8 +5,9 @@
 #          wants it: DIR/usr/local/mavergreen/shipyard (DIR default /), staged by
 #          stage-shipyard-prefix.sh and package-pkg.sh --tree-only, so it is the pkg's prefix and
 #          mavergreen.plist, less the updater. Its exported names (bin/ less the manifest's
-#          exports-exclude) are linked into DIR/usr/local/mavergreen/bin, as the mavergreen helper
-#          links them on a Mac. Prints the installed prefix on stdout.
+#          exports-exclude, where an entry bin/ excludes them all) are linked into
+#          DIR/usr/local/mavergreen/bin, as the mavergreen helper links them on a Mac. Prints the
+#          installed prefix on stdout.
 #          Writes as root, else under sudo (when `sudo -n true` succeeds; SUDO= overrides), else into
 #          a writable DIR/usr/local/mavergreen; with none of those it installs into
 #          ${MAVERGREEN_USER_PREFIX:-$HOME/.local/mavergreen}/shipyard instead, saying so on stderr,
@@ -100,7 +101,7 @@ $fs mkdir -p "$MG/bin" || die "cannot make $MG/bin"
 for f in "$P"/bin/*; do
   [ -f "$f" ] || [ -h "$f" ] || continue
   n="${f##*/}"
-  ! printf '%s\n' "$ex" | grep -qxF -- "bin/$n" || continue
+  ! printf '%s\n' "$ex" | grep -qxF -e "bin/$n" -e bin/ || continue
   $fs rm -f "$MG/bin/$n" && $fs ln -s "../shipyard/bin/$n" "$MG/bin/$n" || die "cannot link $MG/bin/$n"
 done
 shipyard_lock_release "$lk"; lk=""

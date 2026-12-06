@@ -568,4 +568,19 @@ for bad in 'container-tools>=' 'container-tools>=1.0-rc1' 'container-tools>=abc'
   [ "$(cat "$w/err")" = "$want" ] || fail "the refusal names the value $bad: $(cat "$w/err")"
 done
 
+mkdir -p "$stp/usr/local/mavergreen/porthole/share/man/man3"
+echo p > "$stp/usr/local/mavergreen/porthole/share/man/man3/p.3"
+sh "$S" --stage "$stp" --product porthole --name Porthole --version 1 --scripts-out "$w/scr-exdir" \
+  --exclude share/man/man3/ --exclude 'share/nothing/' --exclude bin/porthole 2>"$w/err" \
+  || fail "staging with a directory --exclude, one matching nothing staged as a plain one may, must succeed: $(cat "$w/err")"
+[ "$("$SD" plist get "$MP" exports-exclude:0)" = share/man/man3/ ] && [ "$("$SD" plist get "$MP" exports-exclude:1)" = share/nothing/ ] \
+  && [ "$("$SD" plist get "$MP" exports-exclude:2)" = bin/porthole ] \
+  || fail "--exclude entries reach the manifest as given, a directory's trailing / included"
+for bad in / /usr/local/ /abs ../x/ 'share/../x/' ./x 'share//man/' ''; do
+  rc=0; sh "$S" --stage "$stp" --product porthole --name Porthole --version 1 --scripts-out "$w/scr-exbad" \
+    --exclude "$bad" 2>"$w/err" || rc=$?
+  [ "$rc" -eq 2 ] || fail "staging with --exclude '$bad' must exit 2, got $rc"
+  grep -qF -- "--exclude" "$w/err" || fail "the refusal of --exclude '$bad' names the option: $(cat "$w/err")"
+done
+
 echo "PASS: stage-product"
