@@ -11,6 +11,11 @@ Implementation: `scripts/artifact-facts.sh`,
 `scripts/check-artifact-conformance.sh`, and the early build guard
 `scripts/assert_binary_compatible.sh`. Tier: artifact.
 
+When matched native and cross Go or Clang product archives ship together with
+measured Distribution minimums, each final appcast must advertise its own
+enclosure's minimum. Shared notes separately describe the flagship package.
+A floor deviation scoped to a package does not also excuse its appcast.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
