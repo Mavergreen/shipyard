@@ -3,8 +3,13 @@
 State: implemented. The artifact tier reads each installed manifest line,
 checks it against the registered repository suffix and the release version’s
 first one or two upstream components, and checks the retirement registry before
-accepting a numeric line suffixed `-cross`. A named package with a recorded
-deviation can receive an exemption.
+accepting a numeric line suffixed `-cross`. A reasoned `line` deviation can
+exempt the matching package filename.
+
+Remove each product from `scripts/retiring-cross-names` when its family merges
+the pair. The last pair is Zig. When that list is empty, the ordinary checker
+will refuse the transitional suffix for every product unless a scoped deviation
+applies.
 
 Existing or intended home: `scripts/check-artifact-conformance.sh`. Tier: artifact.
 
