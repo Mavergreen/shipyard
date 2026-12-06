@@ -3099,11 +3099,7 @@ two consumers within the hour it shipped.
   genuinely is not a call; the bare `(` is a **deliberate blind spot** — it is what lets
   `echo "not built (cmake --build <dir>)"` through, which was the only hit in three compliant files.
   The cost is that a real `(cmake -S . -B x)` subshell is missed too; see the false negatives below.
-- **Still a call, even in a quoted string or a heredoc:** anything with `;`, `&&`/`|` or a backtick
-  immediately before the command. `echo "to rebuild: cmake -S . -B b; cmake --build b"` and an
-  ordinary ``usage() { cat <<EOF … EOF }`` block listing commands both **fail the gate**. Telling
-  those from a real call needs a shell parser. Write such prose as a `#` comment, or declare a
-  `shipyard-cmake-only:<path>` deviation with the reason.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:65 -->
 - **Known false negatives**, all deliberate, because widening would flag far more prose than calls:
   a bare subshell (`(cmake -S . -B x)`, the cost of the blind spot above), a path
   (`/usr/local/bin/cmake`), a variable (`"$CMAKE"`), and anything behind a prefix command —

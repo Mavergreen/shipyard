@@ -7,6 +7,12 @@ checks actual command positions and preserves scoped `shipyard-cmake-only`
 deviations. Launcher installation, binary pairing and variable-selected tools
 have separate runtime authorities.
 
+Ordinary Check 18 applies a line matcher after reading workflow run blocks.
+It can flag plain CMake-family examples after shell separators in quoted
+prose or inside heredoc help text. Write those examples in a whole-line
+comment or declare a scoped `shipyard-cmake-only:<path>` deviation with its
+reason.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
