@@ -10,6 +10,14 @@ also supported. Multiple alternate candidates fail discovery. The caller
 must watch explicit push paths on main, grant actions write, and target a
 tracked release workflow with the requested boolean dispatch input.
 
+The release-notes renderer has a compatibility selector for historical
+callers. It gives the conventional `.github/workflows/repackage-on-ingredient-bump.yml`
+precedence when a non-comment line in that file names the reusable workflow.
+A placeholder falls through to alternate `.yml` candidates. A folded call
+still qualifies, and multiple alternate candidates stop rendering with
+the candidate names. This text selector does not certify authored workflow
+semantics. Use the typed caller check above for that proof.
+
 The check uses the same GitHub path matcher as the native ingredient pin
 selector. It rejects watched CI-only GitHub files and requires the caller
 to cover release-moving pins declared under `## Declared state`. A release
