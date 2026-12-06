@@ -50,6 +50,20 @@ printf '%s\n' "$out" | grep -q 'check-host-tools' || { echo "FAIL: check 22 shou
 printf '#!/bin/sh\n# platform: host-agnostic\nexit 0\n' > "$work/host/tests/a-test.sh"
 (cd "$work/host" && git add -A && sh "$S" >/dev/null 2>&1) || { echo "FAIL: a clean, declared repo should pass check 22: $(cd "$work/host" && sh "$S" 2>&1)"; exit 1; }
 
+# spec: scripts/check-host-tools.sh -- ordinary Check 22 reads literal root file names too.
+for script in --probe.py probe=helper.py; do
+  printf '# platform: host-agnostic\npass\n' > "$work/host/$script"
+  git -C "$work/host" add -- "$script"
+  out="$(cd "$work/host" && sh "$S" </dev/null 2>&1)" \
+    || { echo "FAIL: check 22 should accept compliant $script: $out"; exit 1; }
+  printf '# platform: host-agnostic\notool - L\n' > "$work/host/$script"
+  out="$(cd "$work/host" && sh "$S" </dev/null 2>&1)" \
+    && { echo "FAIL: check 22 must inspect $script"; exit 1; }
+  printf '%s\n' "$out" | grep -F -- "check-host-tools: $script:2:" >/dev/null \
+    || { echo "FAIL: check 22 should identify $script: $out"; exit 1; }
+  git -C "$work/host" rm -f -- "$script" >/dev/null
+done
+
 # spec: scripts/check-family-conventions.sh check 24 -- the registry check applies to a repo that
 #       builds a .pkg and already satisfies checks 21 and 23, so $work/pk is the compliant pkg repo
 #       from the check 21/23 cases, rebuilt here because those cases live in another file.

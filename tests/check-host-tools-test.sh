@@ -60,6 +60,20 @@ out="$(cd "$work/quoted" && sh "$S" 2>&1)" || rc=$?
 [ "$rc" -eq 2 ] && printf '%s\n' "$out" | grep -q 'cannot inspect a quoted tracked path' \
   || { echo "FAIL: unmeasurable tracked names block instead of passing"; exit 1; }
 
+# spec: scripts/check-host-tools.sh -- root paths stay file operands for both host-tool entry points.
+for script in --probe.py probe=helper.py; do
+  mk operands
+  printf '%s\n' "$AGN" 'pass' > "$work/operands/$script"
+  git -C "$work/operands" add -- "$script"
+  passes operands "a host-declared root script with a tool-shaped name ($script)"
+  printf '%s\n' "$AGN" 'otool - L' > "$work/operands/$script"
+  rc=0
+  out="$(cd "$work/operands" && sh "$here/../scripts/policy/host-tools-declarations.sh" --required </dev/null 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F -- "check-host-tools: $script:2:" >/dev/null \
+    || { echo "FAIL: the host policy must inspect and name $script: $out"; exit 1; }
+  git -C "$work/operands" rm -f -- "$script" >/dev/null
+done
+
 mk late "scripts/late.sh${T}#!/bin/sh\necho hi\n$AGN\n"
 fails late "a declaration below the first line of code is not a header declaration"
 mk twice "scripts/twice.sh${T}#!/bin/sh\n$AGN\n$MAC\necho hi\n"
