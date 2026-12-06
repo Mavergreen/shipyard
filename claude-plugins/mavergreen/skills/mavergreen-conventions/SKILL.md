@@ -409,12 +409,8 @@ dozens of builds per task (one per commit, one per mutation test, one per
 verification round), and the test suites compile fixtures and dylibs on every
 run. This is the single cheapest speedup available to this family.
 
-- **shipyard's shared hidden presets (`mavericks-x86_64` and `macos-arm64`) take the build root from
-  the caller's `MAVERICKS_BUILD_ROOT` and derive their OWN `binaryDir` from it, keyed by
-  `${sourceDirName}`:**
-  ```json
-  "binaryDir": "$env{MAVERICKS_BUILD_ROOT}/${sourceDirName}-x86_64"
-  ```
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:9 -->
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:10 -->
   `mavericks-x86_64` is 10.9 x86_64 on any host; `macos-arm64` is 11.0 arm64 on Linux or a modern
   Mac. A consumer's presets are named `x86_64` and `arm64`, supply neither `MAVERICKS_BUILD_ROOT` nor
   `binaryDir`, and just inherit:

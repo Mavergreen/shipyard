@@ -25,6 +25,14 @@ Binding: Finding:  preset-root-derived: shared hidden presets derive own binaryD
 >   the caller's `MAVERICKS_BUILD_ROOT` and derive their OWN `binaryDir` from it, keyed by
 >   `${sourceDirName}`:**
 
+### build-out-of-the-source-tree-onto-fast-local-storage:10
+
+The x86_64 preset uses this exact build directory declaration.
+
+```json
+"binaryDir": "$env{MAVERICKS_BUILD_ROOT}/${sourceDirName}-x86_64"
+```
+
 ### build-out-of-the-source-tree-onto-fast-local-storage:11 (420–422)
 
 Binding: Finding:  target-default/preset-root-derived: shared preset target semantics; consumer x86_64/arm64 inherits shared names without binaryDir or root. NEW consumer-preset-inheritance if no exact contract.
