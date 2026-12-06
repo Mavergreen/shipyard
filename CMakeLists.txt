@@ -148,6 +148,8 @@ install(CODE "${_msc_presets_code}")
 # Scripts keep their executable bit (they are run via `sh` but stay +x for direct use).
 # scripts/ carries the Sparkle fetch scripts + native signer/keygen sources too.
 install(DIRECTORY scripts DESTINATION "${_dest}" USE_SOURCE_PERMISSIONS)
+# spec: tests/policy-installed-test.sh -- give the packaged release entry point its installed executable mode.
+install(PROGRAMS scripts/packaged-release-preflight.sh DESTINATION "${_dest}/scripts")
 # spec: tests/policy-installed-test.sh -- a standalone component verifies the installed fast checker without build-tool downloads.
 install(PROGRAMS scripts/shipyard-check-launcher.sh DESTINATION bin RENAME shipyard-check COMPONENT policy)
 # spec: tests/policy-installed-test.sh -- pure planning shares version/state operations and their transitive helper closure; copied helpers are data, not install-time commands.
@@ -155,7 +157,7 @@ install(DIRECTORY scripts DESTINATION "${_dest}" USE_SOURCE_PERMISSIONS COMPONEN
 # spec: tests/check-ingredient-pins-test.sh -- installed pin verification resolves the same family Renovate preset.
 install(FILES default.json DESTINATION "${_dest}" COMPONENT policy)
 install(PROGRAMS scripts/policy-check.sh scripts/repo-topics.sh scripts/required-checks.sh scripts/required-gate.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
-install(PROGRAMS scripts/source-provenance.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
+install(PROGRAMS scripts/source-provenance.sh scripts/packaged-release-preflight.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
 install(PROGRAMS scripts/deviations.sh DESTINATION "${_dest}/scripts" COMPONENT policy)
 install(PROGRAMS scripts/lib/vendored.sh DESTINATION "${_dest}/scripts/lib" COMPONENT policy)
 install(DIRECTORY scripts/policy DESTINATION "${_dest}/scripts" USE_SOURCE_PERMISSIONS COMPONENT policy)
