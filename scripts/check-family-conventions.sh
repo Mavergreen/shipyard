@@ -796,12 +796,17 @@ fi
 # spec: SKILL.md "Family conventions" check 35 -- a pkg is built by stevedore, which runs on any host;
 #       a direct call to the system packager ties the build to a macOS runner. tests/ and test/ build
 #       throwaway pkgs on purpose, as in check 21.
-for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -Ev '^tests?/'); do
+packager_sources=$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt') ||
+  fail "could not list tracked inputs for the system packager check" "restore readable tracked source"
+while IFS= read -r f; do
+  case "$f" in ''|test/*|tests/*) continue;; esac
   grep -v '^[[:space:]]*#' "$f" 2>/dev/null | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)' || continue
   excused packager "$f" && continue
   fail "packager $f: builds a pkg with the system packager directly, which only a macOS host has" \
        "build it with stevedore's component and product commands, or declare '- packager:$f: <why it must, and its exit>' under INGREDIENTS.md's ## Conformance deviations (see the conventions skill, check 35)"
-done
+done <<PACKAGER_SOURCES
+$packager_sources
+PACKAGER_SOURCES
 
 # spec: tests/check-family-conventions-10-test.sh -- apply the same retired-name decisions on each host.
 . "$SELF/policy/rules/retired-toolchain-names.sh"

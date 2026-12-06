@@ -39,6 +39,14 @@ fails "check 35: a direct pkgbuild call" "$work/pk-plain" 'packager build/packag
 pkok "$work/pk-product" 'productbuild --package w.pkg out.pkg'
 fails "check 35: a direct productbuild call" "$work/pk-product" 'packager build/package.sh'
 
+pkok "$work/pk-spaced" "$PKG" 'build/package builder.sh'
+fails "check 35: a direct packager call in a tracked path with spaces" "$work/pk-spaced" 'packager build/package builder.sh'
+grandfather "packager ed25519 build/another builder.sh"
+fails "check 35: another grandfathered path with spaces" "$work/pk-spaced" 'packager build/package builder.sh'
+grandfather "packager ed25519 build/package builder.sh"
+passes "check 35: the exact grandfathered path with spaces" "$work/pk-spaced"
+grandfather
+
 pkok "$work/pk-dev" "$PKG"
 printf '\n## Conformance deviations\n\n- packager:build/package.sh: the oracle compares against the system tool, exit when stevedore is the oracle\n' >> "$work/pk-dev/INGREDIENTS.md"
 add "$work/pk-dev"
