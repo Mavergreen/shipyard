@@ -1,6 +1,9 @@
 # user-presets-private
 
-State: implemented checkout rule; adoption and prose retirement remain separate.
+State: implemented by the default family conventions gate and the strict checkout rule.
+
+Check 20 protects the local override whenever the repository tracks root shared
+presets, including checkouts without a release workflow.
 
 Runner: `scripts/policy/rules/checkout.sh`. Tier: checkout.
 

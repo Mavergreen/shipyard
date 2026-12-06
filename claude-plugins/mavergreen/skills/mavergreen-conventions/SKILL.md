@@ -3284,10 +3284,7 @@ write there is checked. That is a deliberate trade — asserting last covers mor
 asserting before the first `mkdir` does — but it is a trade, not a freebie. A maintainer who
 declares `build/` "for one file" has handed every later change a repo-wide exemption.
 
-**20. A repo that commits `CMakePresets.json` must gitignore `CMakeUserPresets.json`.** That file
-is the per-developer build-location override, beside an exported `MAVERICKS_BUILD_ROOT`. Left unignored it sits in
-`git status` and gets committed by accident, pinning everyone to one person's paths. A repo with
-no committed presets file has no override channel and is not asked about one.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:88 -->
 
 Wire it with the reusable workflow — three lines, and it never changes when a check is added:
 
