@@ -1553,7 +1553,9 @@ standalone go126-1.26.8-mavericks.7-macos-x86_64.tar.gz ok
 installs go.pkg usr/local/mavergreen/go126/mavergreen.plist'
 ok "line: go126 is Go 1.26, built in golang-126" "$GO
 manifest-line go.pkg 126"
-ok "line: the cross variant's line is the version plus -cross" "$GO
+ok "line: the registered cross variant's line is the version plus -cross" "$(printf '%s\n' "$GO" | sed 's/go126/go126-cross/g')
+manifest-line go.pkg 126-cross"
+alone "line: the native product must not keep the transitional suffix" "line" "$GO
 manifest-line go.pkg 126-cross"
 alone "line: a line the version does not carry" "line" "$GO
 manifest-line go.pkg 127"
