@@ -448,14 +448,8 @@ run. This is the single cheapest speedup available to this family.
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:21 -->
 - **A script-driven repo (no CMake presets) reads `$MAVERICKS_BUILD_ROOT` from the
   environment directly**, with the same `${TMPDIR}/mm-build` fallback if it is unset.
-- **To move the build, export `MAVERICKS_BUILD_ROOT`, or repoint it in a gitignored
-  `CMakeUserPresets.json`** that inherits and sets the variable:
-  ```json
-  {"version": 6,
-   "configurePresets": [
-     {"name": "x86_64-local", "inherits": "x86_64",
-      "environment": {"MAVERICKS_BUILD_ROOT": "/private/tmp/build/$env{USER}"}}]}
-  ```
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:23 -->
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:24 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:25 -->
 - **Do not "fix" this with a symlink** at `${sourceDir}/build-x86_64`. It works
   — CMake writes through it and the objects land locally — but a `.gitignore`
