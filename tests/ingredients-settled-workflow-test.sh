@@ -194,7 +194,12 @@ else:
 
     sample = json.loads(env["SWEEP_PRS"])[0]
     clipped = json.dumps([dict(sample, number=i, headRefOid=f"listed-{i}") for i in range(1, 201)])
+    unknown_repo = dict(sample, number=2, headRefOid="unknown-head")
+    missing_repo = {key: value for key, value in unknown_repo.items() if key != "isCrossRepository"}
     for label, override in (
+        ("missing repository class", {"SWEEP_PRS": json.dumps([sample, missing_repo])}),
+        ("null repository class", {"SWEEP_PRS": json.dumps([sample, dict(unknown_repo, isCrossRepository=None)])}),
+        ("string repository class", {"SWEEP_PRS": json.dumps([sample, dict(unknown_repo, isCrossRepository="true")])}),
         ("failed list read", {"SWEEP_READ_FAIL": "1"}),
         ("malformed list", {"SWEEP_PRS": '{"message":"invalid"}'}),
         ("clipped list", {"SWEEP_PRS": clipped}),
