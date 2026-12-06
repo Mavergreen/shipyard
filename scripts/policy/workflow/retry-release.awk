@@ -23,7 +23,7 @@ function required(source,path) {
  return !((source SUBSEP path "/continue-on-error") in kind) ||
         (type[source,path "/continue-on-error"]=="boolean" && value[source,path "/continue-on-error"]=="false")
 }
-function retry_caller( publish,repeat,pub,version,parts,source,guard,i,facts,expected,needed,status,object,condition,allowed,workflow_file) {
+function retry_caller( publish,repeat,pub,version,parts,source,guard,i,facts,expected,needed,status,object,condition,allowed,workflow_file,replay_artifact,replay_selection,replay_input) {
  source="caller"
  publish=caller_job["publish"];repeat=caller_job["retry"]
  if(publish=="" || repeat=="" || caller_count["publish"]!=1 || caller_count["retry"]!=1)
@@ -41,6 +41,17 @@ function retry_caller( publish,repeat,pub,version,parts,source,guard,i,facts,exp
  if(type[source,"$/on/workflow_dispatch/inputs/reconcile/type"]!="string" ||
     value[source,"$/on/workflow_dispatch/inputs/reconcile/type"]!="boolean")
   reject("the release workflow must accept a boolean reconcile dispatch input")
+ replay_artifact=value[source,pub "/with/final-byte-replay-artifact"]
+ replay_selection=value[source,guard "/with/final-byte-replay"]
+ if(replay_artifact!="" || replay_selection!="") {
+  replay_input="$/on/workflow_dispatch/inputs/final_byte_replay"
+  if(retry_expression(replay_artifact)!~/^inputs[.]final_byte_replay[ ]+&&[ ]+'[A-Za-z0-9][A-Za-z0-9_.-]*'[ ]+[|][|][ ]+''$/ ||
+     retry_expression(replay_selection)!="inputs.final_byte_replay == true" ||
+     value[source,replay_input "/type"]!="boolean" ||
+     type[source,replay_input "/default"]!="boolean" || value[source,replay_input "/default"]!="false")
+   reject("retry must retain the same default-off final-byte replay selection as publication")
+  replay_requested=1
+ }
  workflow_file=value[source,guard "/with/release-workflow"]
  if(workflow_file=="")workflow_file="release.yml"
  if(workflow_file!=entry)reject("retry must dispatch its own release workflow")
@@ -68,7 +79,7 @@ function commands(text, lines,n,i,line,result) {
 function standard_run(path) {
  return value["reusable",path "/working-directory"]~/^[.]?$/ && value["reusable",path "/shell"]~/^(bash|sh)?$/
 }
-function retry_reusable( path,installer,decision,dispatch,command,facts,i,status,steps,object,outputs,condition,selected,dispatch_lines) {
+function retry_reusable( path,installer,decision,dispatch,command,facts,i,status,steps,object,outputs,condition,selected,dispatch_lines,dispatch_command,replay_input,replay_tail) {
  if(kind["reusable","$/on"]!="map" || kind["reusable","$/on/workflow_call"]!="map" || reusable_events!=1 ||
     value["reusable","$/on/workflow_call/inputs/version/type"]!="string" ||
     value["reusable","$/on/workflow_call/inputs/version/required"]!="true" ||
@@ -98,9 +109,22 @@ function retry_reusable( path,installer,decision,dispatch,command,facts,i,status
  if(commands(value["reusable",decision "/run"])!=command)
   reject("retry must publish only the unchanged successful decision result")
  command="gh workflow run \"$RELEASE_WORKFLOW\" --repo \"$GITHUB_REPOSITORY\" --ref main -f reconcile=true"
- if(split(commands(value["reusable",dispatch "/run"]),dispatch_lines,"\n")!=4 ||
-    dispatch_lines[1]!="set -eu" || dispatch_lines[2]!~/^echo "::notice::[^"`\\]*"$/ ||
-    index(dispatch_lines[2],"$VERSION")==0 || dispatch_lines[3]!=command ||
+ replay_input="$/on/workflow_call/inputs/final-byte-replay"
+ if(kind["reusable",replay_input]!="") {
+  if(value["reusable",replay_input "/type"]!="boolean" ||
+     type["reusable",replay_input "/required"]!="boolean" || value["reusable",replay_input "/required"]!="false" ||
+     type["reusable",replay_input "/default"]!="boolean" || value["reusable",replay_input "/default"]!="false" ||
+     retry_expression(value["reusable",dispatch "/env/FINAL_BYTE_REPLAY"])!="inputs.final-byte-replay")
+   reject("the reusable retry must accept a default-off boolean replay selection")
+  replay_tail="set --\ncase \"$FINAL_BYTE_REPLAY\" in\ntrue) set -- -f final_byte_replay=true ;;\nfalse) : ;;\n*) exit 2 ;;\nesac\n"
+  command=command " \"$@\""
+ } else if(replay_requested || value["reusable",dispatch "/env/FINAL_BYTE_REPLAY"]!="")
+  reject("the reusable retry must forward the requested final-byte replay")
+ dispatch_command=commands(value["reusable",dispatch "/run"])
+ split(dispatch_command,dispatch_lines,"\n")
+ if(dispatch_lines[1]!="set -eu" || dispatch_lines[2]!~/^echo "::notice::[^"`\\]*"$/ ||
+    index(dispatch_lines[2],"$VERSION")==0 ||
+    dispatch_command!=("set -eu\n" dispatch_lines[2] "\n" replay_tail command "\n") ||
     !standard_run(dispatch) ||
     retry_expression(value["reusable",dispatch "/env/RELEASE_WORKFLOW"])!="inputs.release-workflow" ||
     retry_expression(value["reusable",dispatch "/env/GH_TOKEN"])!="github.token" ||

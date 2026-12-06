@@ -12,6 +12,11 @@ on:
         type: string
         required: false
         default: "release.yml"
+      final-byte-replay:
+        description: "Keep the caller's selected final-byte replay on its reconcile run."
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -40,8 +45,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_WORKFLOW: ${{ inputs.release-workflow }}
+          FINAL_BYTE_REPLAY: ${{ inputs.final-byte-replay }}
           VERSION: ${{ inputs.version }}
         run: |
           set -eu
           echo "::notice::$VERSION exists after publication failed; re-dispatching $RELEASE_WORKFLOW with reconcile=true"
-          gh workflow run "$RELEASE_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main -f reconcile=true
+          set --
+          case "$FINAL_BYTE_REPLAY" in
+            true) set -- -f final_byte_replay=true ;;
+            false) : ;;
+            *) exit 2 ;;
+          esac
+          gh workflow run "$RELEASE_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main -f reconcile=true "$@"

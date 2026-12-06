@@ -52,6 +52,60 @@ sed 's/-f reconcile=true/-f reconcile=false/' "$original" > "$w/loop.yml"
 run 1 "$w/caller.yml" "$w/loop.yml" permits-loop
 sed "s/ == 'RETRY'/ != 'SKIP=not-main'/" "$original" > "$w/overbroad.yml"
 run 1 "$w/caller.yml" "$w/overbroad.yml" dispatches-on-skip
+# spec: .github/workflows/retry-release.yml -- preserve the existing dispatch arguments when replay is disabled.
+sh "$here/scripts/policy/workflow/model.sh" read "$original" --out "$w/dispatch-model"
+awk -F '\t' '$2=="$/jobs/retry/steps/2/run"{print $4}' "$w/dispatch-model" > "$w/dispatch.encoded"
+sh "$here/scripts/policy/format.sh" decode < "$w/dispatch.encoded" > "$w/dispatch.sh"
+mkdir "$w/recording-bin"
+cat > "$w/recording-bin/gh" <<'GH'
+#!/bin/sh
+set -eu
+printf '%s\n' "$@" > "$RECORD"
+exit "$RECORDER_STATUS"
+GH
+chmod 755 "$w/recording-bin/gh"
+printf '%s\n' workflow run release.yml --repo Mavergreen/widget --ref main -f reconcile=true > "$w/ordinary-argv"
+cp "$w/ordinary-argv" "$w/selected-argv"
+printf '%s\n' -f final_byte_replay=true >> "$w/selected-argv"
+dispatch() {
+ status=0
+ PATH="$w/recording-bin:$PATH" FINAL_BYTE_REPLAY="$1" RECORD="$w/$1.argv" RECORDER_STATUS="$2" \
+ GITHUB_REPOSITORY=Mavergreen/widget RELEASE_WORKFLOW=release.yml VERSION=v1.2.3 \
+ sh "$w/dispatch.sh" > "$w/$1.log" 2>&1 || status=$?
+ [ "$status" = "$3" ] || { cat "$w/$1.log"; echo "FAIL: $1 dispatch returned $status, expected $3"; exit 1; }
+}
+dispatch false 0 0
+cmp "$w/ordinary-argv" "$w/false.argv"
+dispatch true 0 0
+cmp "$w/selected-argv" "$w/true.argv"
+dispatch invalid 0 2
+[ ! -e "$w/invalid.argv" ]
+dispatch true 37 37
+# spec: scripts/policy/workflow/retry-release.awk -- caller and reusable bind the same optional replay.
+awk '
+ /^      reconcile:$/ {
+  print "      final_byte_replay:"
+  print "        type: boolean"
+  print "        default: false"
+ }
+ /^  ship:$/ {shipping=1}
+ /^  reconcile:$/ {shipping=0}
+ {print}
+ /^      version:/ && shipping {
+  printf "      final-byte-replay-artifact: ${{ inputs.final_byte_replay && %cproved-bytes%c || %c%c }}\n",39,39,39,39
+ }
+ ' "$w/caller.yml" > "$w/replay-dropped.yml"
+awk '
+ /^  reconcile:$/ {retry=1}
+ {print}
+ /^      version:/ && retry {print "      final-byte-replay: ${{ inputs.final_byte_replay == true }}"}
+ ' "$w/replay-dropped.yml" > "$w/replay.yml"
+run 0 "$w/replay.yml" "$original" replay-route
+run 1 "$w/replay-dropped.yml" "$original" drops-opt-in
+sed 's/inputs.final_byte_replay == true/true/' "$w/replay.yml" > "$w/replay-promoted.yml"
+run 1 "$w/replay-promoted.yml" "$original" broadens-opt-in
+sed 's/final_byte_replay=true/other_feature=true/' "$original" > "$w/replay-wrong-arg.yml"
+run 1 "$w/replay.yml" "$w/replay-wrong-arg.yml" wrong-replay-argument
 git init -q "$w/remote"
 git -C "$w/remote" -c user.name=fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
 [ "$(sh "$here/scripts/retry-decision.sh" v1.2.3 "$w/remote" refs/heads/main false)" = SKIP=tag-free ]
