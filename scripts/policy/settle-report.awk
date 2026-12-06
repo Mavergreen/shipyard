@@ -59,6 +59,7 @@ END {
   bad("main or the retained bootstrap branch differs from the review")
  if(K["$/bootstrap_open_pulls"]!="list" || ("$/bootstrap_open_pulls/0" in K))
   bad("the retained bootstrap branch still has open PRs or its inventory is incomplete")
+ if(R["retarget-pulls"]=="")bad("the reviewed pull request inventory is unavailable")
  if(R["retarget-pulls"]!="-") {
   pull_count=split(R["retarget-pulls"],pulls,/%0A/)
   for(i=1;i<=pull_count;i++) {

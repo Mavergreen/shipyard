@@ -50,7 +50,8 @@ done
 case "$*" in
  *repos/Mavergreen/widget/branches\?per_page=100*)
   printf 'page\t2\nbranch\tmain\t%s\nbranch\tbootstrap\t%s\n' "$SETTLEMENT_MAIN" "$SETTLEMENT_BOOTSTRAP";;
- *repos/Mavergreen/widget/pulls*)printf '17\tbootstrap\tMavergreen/widget\n';;
+ *repos/Mavergreen/widget/pulls*)
+  [ "${SETTLEMENT_REVIEW_EMPTY:-no}" = yes ] || printf '17\tbootstrap\tMavergreen/widget\n';;
  *repos/Mavergreen/widget*default_branch*)printf 'bootstrap\n';;
  *repos/Mavergreen/widget*full_name*)printf '42\tMavergreen/widget\n';;
  *)exit 99;;
@@ -63,6 +64,7 @@ SETTLEMENT_PROVIDER_MARKER=$w/provider
 PATH=$w/bin:$PATH
 export SETTLEMENT_MAIN SETTLEMENT_BOOTSTRAP SETTLEMENT_PROVIDER_MARKER PATH
 sh "$here/scripts/setup-family-repo.sh" settle-review widget 'required (ci)' > "$w/review"
+SETTLEMENT_REVIEW_EMPTY=yes sh "$here/scripts/setup-family-repo.sh" settle-review widget 'required (ci)' > "$w/empty-review"
 sh "$policy/format.sh" validate "$w/review"
 shasum -a 256 < "$w/review" > "$w/hash"
 read -r review_digest rest < "$w/hash"
@@ -105,13 +107,15 @@ awk -F '\t' '
  $5~/declared grants match the reviewed main/ {r++}
  END{exit !(authority==1 && r==1)}
 ' "$w/report"
-for change in missing-branch retained-pull wrong-pull stale-workflow-policy wrong-context missing-protection package-unread package-read wrong-package-source write-authority \
+for change in missing-branch retained-pull wrong-pull closed-pull wrong-pull-base stale-workflow-policy wrong-context missing-protection package-unread package-read wrong-package-source write-authority \
  app-withheld app-unselected app-suspended app-wrong-repository app-wrong-organization app-wrong-source app-wrong-locator app-read-only app-write-authority;
 do
  case "$change" in
   missing-branch) sed 's/"bootstrap":"bootstrap"/"bootstrap":"missing"/' "$w/readback.json" > "$w/candidate";;
   retained-pull) sed 's/"bootstrap_open_pulls":\[\]/"bootstrap_open_pulls":[17]/' "$w/readback.json" > "$w/candidate";;
   wrong-pull) sed 's/"number":17/"number":18/' "$w/readback.json" > "$w/candidate";;
+  closed-pull) sed 's/"state":"open","base":"main"/"state":"closed","base":"main"/' "$w/readback.json" > "$w/candidate";;
+  wrong-pull-base) sed 's/"state":"open","base":"main"/"state":"open","base":"other"/' "$w/readback.json" > "$w/candidate";;
   stale-workflow-policy) sed 's/"default_workflow_permissions":"read"/"default_workflow_permissions":"write"/' "$w/readback.json" > "$w/candidate";;
   wrong-context) sed 's/required (ci)/required (other)/g' "$w/readback.json" > "$w/candidate";;
   missing-protection) sed 's/"strict":false, //' "$w/readback.json" | sed 's/"strict":false,//' > "$w/candidate";;
@@ -150,6 +154,31 @@ awk -F '\t' '
  $1=="result" && $2=="repo-settle-complete" && $3=="blocked" && $5~/auto-merge.*declared source policy/ {n++}
  END{exit n!=1}
 ' "$w/report"
+# spec: scripts/policy/settle-report.awk -- an observed empty review is distinct from missing reviewed pull inventory.
+sed 's/"retargeted_pulls":\[{"number":17,"state":"open","base":"main","repository_id":42}\]/"retargeted_pulls":[]/' "$w/readback.json" > "$w/empty-readback"
+if cmp -s "$w/empty-readback" "$w/readback.json";then echo 'FAIL: fixture did not remove the retargeted pull';exit 1;fi
+awk -F '\t' '$1=="identity" && $2=="retarget-pulls" && $3=="-" {n++} END{exit n!=1}' "$w/empty-review"
+shasum -a 256 < "$w/empty-review" > "$w/hash"
+read -r empty_review_digest rest < "$w/hash"
+verify "$w/empty-review" "$empty_review_digest" < "$w/empty-readback" > "$w/report" || { cat "$w/report";exit 1; }
+sh "$policy/format.sh" validate "$w/report"
+awk -F '\t' '$1=="result" && $2=="repo-settle-complete" && $3=="pass" {n++} END{exit n!=1}' "$w/report"
+for shape in missing blank;do
+ awk -F '\t' -v shape="$shape" 'BEGIN{OFS=FS}
+  $1=="identity" && $2=="retarget-pulls" {if(shape=="missing")next; $3=""}
+  $1=="end" && shape=="missing" {$2--}
+  {print}
+ ' "$w/empty-review" > "$w/incomplete-review"
+ shasum -a 256 < "$w/incomplete-review" > "$w/hash"
+ read -r incomplete_review_digest rest < "$w/hash"
+ rc=0;verify "$w/incomplete-review" "$incomplete_review_digest" < "$w/empty-readback" > "$w/report" || rc=$?
+ [ "$rc" = 2 ] || { echo "FAIL: $shape reviewed pull inventory unexpectedly settled";exit 1; }
+ sh "$policy/format.sh" validate "$w/report"
+ awk -F '\t' '
+  $1=="result" && $2=="repo-settle-complete" && $3=="blocked" && $5~/reviewed pull request inventory is unavailable/ {n++}
+  END{exit n!=1}
+ ' "$w/report"
+done
 # spec: scripts/policy/settle-report.sh -- a changed Git remote invalidates the reviewed source identity even with the same clean commit.
 SETTLEMENT_REAL_GIT=$(command -v git)
 SETTLEMENT_SOURCE_ROOT=$root

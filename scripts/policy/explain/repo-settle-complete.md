@@ -31,7 +31,9 @@ checkout before emitting a pass. Supply a normalized
 `shipyard-settlement-readback/v1` JSON record with the sampling time,
 repository and organization IDs, branch revisions, old-base pull
 inventory, retargeted pull results, repository and Actions settings,
-and full classic protection. The reviewed and observed auto-merge values must
+and full classic protection. If the review observed no pulls to retarget, it
+contains `retarget-pulls` set to `-` and the readback has an empty `retargeted_pulls`
+array. The reviewed and observed auto-merge values must
 also match the independent native declaration. If the source declares the VM package,
 include the matching completed Fleet package preview showing Write
 access or stronger. If the source declares Pins Bot, include
