@@ -5,7 +5,13 @@ here="$(cd "$(dirname "$0")" && pwd)"
 w="$here/../.github/workflows/ingredients-settled.yml"
 
 python3 - "$w" <<'PY'
-import sys, yaml
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import yaml
 wf = yaml.safe_load(open(sys.argv[1]).read())
 def fail(m):
     print("FAIL: " + m); sys.exit(1)
@@ -59,7 +65,7 @@ for s in pr + sw:
         if "state=" + st not in r: fail("missing state " + st)
     if "0) state=success" not in r or "1) state=pending" not in r or "*) state=failure" not in r:
         fail("exit codes must map 0 success, 1 pending, anything else failure")
-    if "[:140]" not in r or "grep -v '^::'" not in r: fail("description must skip :: lines and be trimmed to 140 characters")
+    if "[:140]" not in r: fail("description must be trimmed to 140 characters")
     if "GH_TOKEN" not in str(s.get("env", {})): fail("step needs GH_TOKEN")
 
 last = steps[-1]
@@ -73,6 +79,78 @@ for s in steps:
     r = s.get("run") or ""
     if "gh run rerun" in r or "gh workflow run" in r: fail("no re-runs or dispatches")
     if "${{" in r: fail("an expression is interpolated into a run: script")
+
+with tempfile.TemporaryDirectory() as temp:
+    root = Path(temp)
+    fake_gh = root / "gh"
+    fake_gh.write_text("""#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+if args[:2] == ["pr", "list"]:
+    assert args[2:8] == ["--repo", "Mavergreen/example", "--state", "open", "--limit", "200"]
+    print(os.environ["SWEEP_PRS"])
+elif args[0] == "api" and args[1].startswith("repos/Mavergreen/example/statuses/"):
+    assert len(args) == 8 and args[2::2] == ["-f"] * 3
+    fields = dict(field.split("=", 1) for field in args[3::2])
+    assert set(fields) == {"state", "context", "description"}
+    assert len(fields["description"]) <= 140
+    with open(os.environ["STATUS_LOG"], "a") as log:
+        print(json.dumps([args[1], fields]), file=log)
+else:
+    sys.exit(90)
+""")
+    fake_gh.chmod(0o755)
+    settled = root / "ingredients-settled.sh"
+    settled.write_text('printf "%s\\n" "$FIXTURE_OUTPUT"\nexit "$FIXTURE_RESULT"\n')
+    status_log = root / "status.jsonl"
+    env = {
+        **os.environ, **job.get("env", {}),
+        "PATH": f"{root}:{os.environ['PATH']}", "GH_TOKEN": "", "GITHUB_TOKEN": "",
+        "SHIPYARD_SCRIPTS": str(root), "STATUS_LOG": str(status_log),
+        "REPO": "Mavergreen/example", "BASE": "base", "HEAD": "tested-head",
+        "BRANCH": "renovate/ingredient", "LABELS_JSON": "[]",
+        "SWEEP_PRS": json.dumps([
+            {"number": 1, "headRefName": "renovate/ingredient", "headRefOid": "tested-head",
+             "baseRefOid": "base", "isCrossRepository": False, "labels": []},
+            {"number": 2, "headRefName": "topic", "headRefOid": "fork-head",
+             "baseRefOid": "base", "isCrossRepository": True, "labels": []},
+        ]),
+    }
+    wait = "WAITING at most 23h09m more (24h after ingredient 1.2.3 was published)"
+    lag = "lagging for ingredient 1.2.3"
+    long_lag = lag + " " + "é" * 160
+    for label, step in (("pr", pr[0]), ("sweep", sw[0])):
+        for code, output, state, description in (
+            (1, f"::notice::ignore\nWAITING {lag}\n{wait}", "pending", f"WAITING up to 23h09m: {lag}"),
+            (1, f"WAITING {long_lag}\n{wait}", "pending", f"WAITING up to 23h09m: {long_lag}"[:140]),
+            (1, f"WAITING {lag}\n{wait.replace('23h09m', '23h69m')}", "pending", f"WAITING {lag}"),
+            (1, f"WAITING {lag}\n{wait}\nadditional output", "pending", f"WAITING {lag}"),
+            (1, wait, "pending", wait),
+            (0, f"::notice::ignore\nSETTLED labelled urgent\n{wait}", "success", "SETTLED labelled urgent"),
+            (2, f"FAILED upstream unavailable\n{wait}", "failure", "FAILED upstream unavailable"),
+        ):
+            status_log.write_text("")
+            subprocess.run(["bash", "-ec", step["run"]], cwd=root,
+                           env={**env, "FIXTURE_OUTPUT": output, "FIXTURE_RESULT": str(code)},
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+            got = [json.loads(line) for line in status_log.read_text().splitlines()]
+            expected = [["repos/Mavergreen/example/statuses/tested-head",
+                         {"state": state, "context": "ingredients-settled", "description": description}]]
+            if label == "sweep":
+                expected.append(["repos/Mavergreen/example/statuses/fork-head",
+                                 {"state": "success", "context": "ingredients-settled",
+                                  "description": "not a Renovate PR; not checked"}])
+            if got != expected:
+                fail(f"{label} status payload differs: {got!r} != {expected!r}")
+
+    status_log.write_text("")
+    subprocess.run(["bash", "-ec", last["run"]], cwd=root, env=env, check=True)
+    got = [json.loads(line) for line in status_log.read_text().splitlines()]
+    if got != [["repos/Mavergreen/example/statuses/tested-head",
+                {"state": "failure", "context": "ingredients-settled",
+                 "description": "ingredients-settled could not run; see the workflow log"}]]:
+        fail(f"PR job failure status differs: {got!r}")
+
 print("ok: ingredients-settled posts the status in both modes and skips fork PRs in pr mode and the sweep marks them not checked")
 PY
 echo "PASS: ingredients-settled-workflow"
