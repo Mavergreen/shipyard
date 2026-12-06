@@ -28,17 +28,31 @@ verdict() {
     END { exit !n || wrong }
   ' "$w/result" || { cat "$w/result"; exit 1; }
 }
+ordinary() {
+  expected=$1
+  reason=${2-}
+  rc=0
+  (cd "$root" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 || rc=$?
+  if [ "$rc" != "$expected" ] || { [ -n "$reason" ] && ! grep -Fq "$reason" "$w/ordinary"; }; then
+    printf 'FAIL: ordinary transition check returned %s, expected %s (%s)\n' "$rc" "$expected" "$reason"
+    cat "$w/ordinary"
+    exit 1
+  fi
+}
 snapshot
 verdict transition-exit-task not-applicable
+ordinary 0
 printf '%s\t%s\ttemporary-local\tLocal fallback\treview.txt\tWait for shared support\tRecaulk\tretire-local-shim\n' \
   "$subject" "$digest" > "$root/compatibility-decisions.tsv"
 snapshot
 verdict transition-exit-task fail
+ordinary 1 'temporary decision retire-local-shim has no exit task'
 printf 'retire-local-shim\t%s\t%s\tpublished-release\tMavergreen/recaulk@v1.2.3\tremove-local-patch\n' \
   "$subject" "$digest" > "$root/transition-exits.tsv"
 snapshot
 verdict transition-exit-task pass
 verdict transition-plan-current pass
+ordinary 0
 cp "$root/compatibility-decisions.tsv" "$w/original-decisions"
 cp "$root/$subject" "$root/patches/other.patch"
 printf 'patches/other.patch\t%s\ttemporary-local\tAnother fallback\treview.txt\tWait for shared support\tRecaulk\tretire-other-shim\n' \
@@ -76,6 +90,10 @@ verdict transition-plan-current pass
 snapshot
 verdict transition-plan-current fail
 grep -F 'transition trigger is present in tracked source' "$w/result"
+ordinary 1 'transition trigger is present in tracked source for adopt-direct'
+rm "$root/transition-exits.tsv"
+ordinary 1 'could not check the temporary source exit plan'
+git -C "$root" checkout -- transition-exits.tsv
 rc=0
 sh "$here/scripts/policy-check.sh" --root "$root" --format records > "$w/checkout" || rc=$?
 [ "$rc" -ne 0 ]
