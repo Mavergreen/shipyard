@@ -1,6 +1,6 @@
 # release-concurrency
 
-State: implemented checkout rule; adoption and prose retirement remain separate.
+State: implemented checkout rule, also run by the ordinary family conventions gate.
 
 Runner: `scripts/policy/rules/workflow.sh` over the single native workflow model and expression engine. Tier: checkout (workflow source).
 
@@ -13,6 +13,27 @@ or a group with a provably separate fixed ASCII prefix satisfies this check.
 An overlapping or opaque job group blocks the proof. Queues authored in other
 workflows or inside called workflows require separate source evidence.
 
+The cancellation rule applies before the version step decides whether a run
+will publish. A shared default queue can replace a pending run even when
+in-progress cancellation is false. A publishing run uses its own group so
+later runs in this workflow cannot replace it. A PR uses its full ref group
+so a newer run for the same ref can supersede it. GitHub's default queue
+mode and explicit `single` both support that PR behavior. The provider's
+`max` queue mode conflicts with cancellation and fails the check. This
+check measures queue identity in the declared workflow. Runner scheduling
+and cancellation by another authority can still affect execution.
+
+A supported workflow declaration is
+
+```yaml
+concurrency:
+  group: >-
+    release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+```
+
+[GitHub Actions concurrency queue behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
@@ -20,6 +41,8 @@ other contracts; their other clauses are outside this contract. The source ledge
 records those bindings. Implementation state above remains authoritative.
 
 ### release-workflow:16 (1054–1057)
+
+Historical source excerpt, retired where the ordinary gate exercises the contract.
 
 Binding: Finding:  release-concurrency: only PR runs cancel per ref; all publish-capable/non-PR events isolated by github.run_id, never cancel or evict.
 
@@ -29,6 +52,8 @@ Binding: Finding:  release-concurrency: only PR runs cancel per ref; all publish
 >   in a group of one: never queued, never evicted, never cancelled.
 
 ### release-workflow:20 (1076–1084)
+
+Historical source excerpt, retired where the ordinary gate exercises the contract.
 
 Binding: Finding:  release-concurrency: no branch push superseding; check both run_id group and PR cancel-in-progress; rationale is publish can occur after queuing.
 
