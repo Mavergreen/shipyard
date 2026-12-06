@@ -203,7 +203,8 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
       _mg="$(printf '%s' "$_mg" | LC_ALL=C tr -d ' \n')" ||
       { _mf_why="cannot read the Mach-O header of $1:$_mf"; return 1; }
     case "$_mg" in
-      cffaedfe|cefaedfe|feedfacf|feedface) _strict=1 ;;
+      # spec: tests/policy-packed-reader-test.sh -- recognize byte-swapped fat magic without accepting unreadable binaries.
+      cffaedfe|cefaedfe|feedfacf|feedface|bebafeca|bfbafeca) _strict=1 ;;
       cafebabe|cafebabf|213c6172) _strict=0 ;;
       *) continue ;;
     esac
