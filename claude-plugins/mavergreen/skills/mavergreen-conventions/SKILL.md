@@ -2653,9 +2653,7 @@ own ids.
 
 ### Where a product may install
 
-**Everything a pkg installs says it is ours, and lands where the family puts things.** Read from the
-payload itself (`artifact-facts.sh` expands each pkg; a filename or a recipe is a claim, the payload
-is the fact), twelve checks, each excusable only by a scoped, reasoned deviation:
+<!-- shipyard-policy retired where-a-product-may-install:2 -->
 
 | Check | Default rule | Deviation scoped to |
 |---|---|---|
@@ -2674,17 +2672,7 @@ is the fact), twelve checks, each excusable only by a scoped, reasoned deviation
 
 <!-- shipyard-policy retired where-a-product-may-install:17 -->
 
-**Why a default, and why deviations stay legal.** An identifier or path that isn't ours collides with
-someone else's: tailscale once installed its daemon as `com.tailscale.tailscaled`, the Label upstream's
-own `tailscaled install-system-daemon` writes, so the two installs could silently overwrite each other.
-But some products genuinely must go elsewhere, only where the OS dictates, and those say so: a kext
-loads only from `/Library/Extensions`, a prefpane only from `/Library/PreferencePanes`, a
-BezelServices plugin only from where BezelServices looks. (swift-runtime once kept `/usr/lib/swift` on
-this ground; since 6.4.0-mavericks.2 programs find it through an rpath into its tree,
-`/usr/local/mavergreen/swift-runtime/lib/swift`, so it needs no exception.) Each such file is still in `outside`,
-because rendering lists it, so uninstall removes it; and even a product whose every file lives where
-the OS dictates still stages a tree, since its manifest is how uninstall finds them. Sparkle updaters
-stay in `Library/Application Support/Mavergreen/` until Mavericks Lineup retires them.
+<!-- shipyard-policy retired where-a-product-may-install:18 -->
 
 <!-- shipyard-policy retired where-a-product-may-install:19 -->
 
