@@ -1487,8 +1487,9 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   glob is now fatal for a repackage**, not a silent drop: `release-notes.sh` refuses to ship a
   repackage with no compare link and no ingredient section, naming the fix in the failure ("pass the
   prefix the tags actually carry (1.26, not 126)") rather than publishing a body that only looks
-  complete because the title and `### What changed` are still there. (A brand-new upstream,
-  `-mavericks.1`, has no baseline to be missing and is unaffected.) clang's `--line 22`
+  complete because the title and `### What changed` are still there. (A new upstream
+  `-mavericks.1` may use an earlier tag on the selected line. It can also generate when
+  that line has no predecessor.) clang's `--line 22`
   (`${CLANG_LINE:-22}`) is correct only because its own tags happen to start `22.1.1-…` — the directory
   name and the version prefix coincide there by chance, not by rule. This bit the migration plan itself
   before it was corrected against the real tags; verify a line's actual tag shape, never assume it
