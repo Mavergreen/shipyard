@@ -3004,7 +3004,7 @@ enforcement.
 | **2.** Test files exist ⇒ some workflow runs them, on a non-comment line | Nine unrun tests, two silently rotted, is what "we'll wire it up later" looks like — a commented-out `run-repo-tests.sh` line must not read as wired |
 | **3.** | `shipyard-check --explain ingredients-present` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:9 --> |
 | **4.** No Renovate key the shared preset already sets | A local copy silently stops tracking the preset when the preset changes |
-| **5. (weak form)** some workflow mentions `publish-release.yml`, `--notes-file`, `body_path` or `--generate-notes`, on a non-comment line | Only asks whether *some* notes reached the release — an empty body ships unnoticed, as tailscale's did on every release. Kept for a repo that has not adopted `publish-release.yml`; superseded for wiring by check 14 below, which a `--generate-notes` repo now fails outright |
+| **5. (weak form)** A workflow has a recognized publisher, release-body option, or appcast notes-file call | This finds missing notes-related wiring. An appcast-only call can satisfy it, and the check does not inspect a published release body. Check 14 separately looks for the shared notes generator and rejects GitHub-generated notes |
 | **7.** | `shipyard-check --explain version-untracked` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:12 --> |
 | **8.** | `shipyard-check --explain workflow-duplicate-keys` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:13 --> |
 | **9.** No `INGREDIENTS.md` row marked ❌ unless it says **untrackable** | An ingredient nobody tracks goes stale silently; a bare ❌ reads as an oversight rather than a decision |
