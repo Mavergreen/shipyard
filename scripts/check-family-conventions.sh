@@ -945,6 +945,13 @@ fi
 #       check 16 avoids by writing "package[s]" -- or this check is its own first offender. tests/
 #       is scanned too: a best-effort test that SKIPs (77) without Rosetta still runs translated
 #       when it doesn't skip, so it still needs a declaration -- see "Rosetta", above.
+rosetta_operand_candidate() {
+  # spec: tests/check-family-conventions-4-test.sh -- a shell option can contain adjacent quoted pieces.
+  case "$1" in
+    *.sh|*.bats) return 0 ;;
+    *) grep -Eq -- 'x86_64|install-rosetta' "./$1" ;;
+  esac
+}
 rosetta_sources=$(git -c core.quotePath=false ls-files -- '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats') ||
   fail "could not list tracked inputs for the Rosetta check" "restore readable tracked source"
 if printf '%s\n' "$rosetta_sources" | LC_ALL=C grep -q '^"'; then
@@ -958,11 +965,11 @@ while IFS= read -r f; do
   [ -f "$f" ] || continue
   # spec: SKILL.md "Family conventions" check 25 -- a trailing " #..." remark is stripped (a "#"
   #       preceded by whitespace) before matching, so it cannot force a bogus declaration.
-  hit="$(grep -v -- '^[[:space:]]*#' "$f" 2>/dev/null \
+  hit="$(grep -v -- '^[[:space:]]*#' "./$f" 2>/dev/null \
     | sed 's/[[:space:]]#.*$//' \
     | grep -E '(^|[^A-Za-z0-9_./-])((/usr/bin/)?arch[[:space:]]+(-x86_64|-arch[[:space:]]+x86_64)|softwareupdate[[:space:]]+--install-rosetta)([[:space:]]|$)' \
     | head -1 | sed 's/^[[:space:]]*//' | cut -c1-70)"
-  if [ -z "$hit" ] && grep -Eq -- 'x86_64|install-rosetta' "$f";then
+  if [ -z "$hit" ] && rosetta_operand_candidate "$f";then
     if ! locations=$(sh "$SELF/policy/rosetta-source.sh" "$f");then
       fail "$f could not be inspected for Rosetta translation" "restore the tracked source or use supported literal operations"
       continue
