@@ -872,7 +872,7 @@ that users legitimately pin to independently — Go minors (`1.26.x`, `1.27.x`),
 `26.x`), an LLVM release series. For those, **a line is a product, and a product is a repo.**
 
 **`lines/<id>/` is the retired shape.** The Go, Node.js and Clang migration to one repo per line
-was recorded on 2026-09-22. Ordinary Check 7b rejects tracked entries under root `lines/`; strict
+was recorded on 2026-09-22. Ordinary Check 7b rejects tracked entries under root `lines/`. Strict
 checkout also rejects an empty or ignored root directory. See `shipyard-check --explain retired-lines-dir`.
 
 **The shape.** A product whose line carries a version part is **lined**, and each line is a repo
