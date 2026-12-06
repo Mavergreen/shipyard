@@ -3137,18 +3137,19 @@ jobs:
     with: { mode: "${{ github.event_name == 'schedule' && 'sweep' || 'pr' }}" }
 ```
 
-- **The status is `ingredients-settled`**, posted on the PR's head commit. `success`: nothing to wait
-  for (not a Renovate branch, no Mavergreen ingredient changed, every other product between has caught
-  up, or the PR is labelled). `pending`: waiting, and the description says on whom and for how long.
-  `failure`: it could not tell (a registry or Declared state it cannot read, or the job itself could not
-  run). Never a silent pass.
+- **The `ingredients-settled` status is tied to the PR head.** A completed decision reports `success`
+  for a non-Renovate branch, no family ingredient bump, dependencies that have caught up, or an exact
+  `urgent` or `security` label. `pending` names the lag and includes the remaining wait when the CLI
+  reports the release deadline. `failure` records an unverifiable decision. The PR job also attempts
+  to post `failure` to the event's head if an earlier step fails. A sweep that cannot read or accept its
+  PR list fails the job before posting statuses.
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:55 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:56 -->
-- **The hourly sweep** (`mode: sweep`) re-judges every open same-repo `renovate/*` PR, since a release
-  elsewhere or a late label changes the answer with no event on the PR. PR mode checks only same-repo
-  PRs, because a fork PR's read-only token cannot post a status. The sweep runs in the base repo with
-  write permission, so it also posts `success`, "not a Renovate PR; not checked", on the head of every
-  other open PR, forks included. Once the status is required, a fork PR's arrives within the hour.
+- **The scheduled sweep** (`mode: sweep`) uses the hourly schedule above to catch new releases or late
+  labels without a PR event. An accepted list supplies the open same-repo `renovate/*` PR heads to
+  recheck. The base-repo sweep also posts `success`, "not a Renovate PR; not checked", for the other
+  listed PRs, including forks. PR mode evaluates only same-repo PRs. A sweep list at the 200-PR limit
+  is treated as unavailable.
 - **`settle` requires the status** once this caller exists, via `required-checks.sh`.
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:59 -->
 

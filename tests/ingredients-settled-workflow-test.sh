@@ -88,6 +88,8 @@ import json, os, sys
 args = sys.argv[1:]
 if args[:2] == ["pr", "list"]:
     assert args[2:8] == ["--repo", "Mavergreen/example", "--state", "open", "--limit", "200"]
+    if os.environ["SWEEP_READ_FAIL"]:
+        sys.exit(1)
     print(os.environ["SWEEP_PRS"])
 elif args[0] == "api" and args[1].startswith("repos/Mavergreen/example/statuses/"):
     assert len(args) == 8 and args[2::2] == ["-f"] * 3
@@ -107,12 +109,13 @@ else:
         **os.environ, **job.get("env", {}),
         "PATH": f"{root}:{os.environ['PATH']}", "GH_TOKEN": "", "GITHUB_TOKEN": "",
         "SHIPYARD_SCRIPTS": str(root), "STATUS_LOG": str(status_log),
+        "SWEEP_READ_FAIL": "",
         "REPO": "Mavergreen/example", "BASE": "base", "HEAD": "tested-head",
         "BRANCH": "renovate/ingredient", "LABELS_JSON": "[]",
         "SWEEP_PRS": json.dumps([
             {"number": 1, "headRefName": "renovate/ingredient", "headRefOid": "tested-head",
              "baseRefOid": "base", "isCrossRepository": False, "labels": []},
-            {"number": 2, "headRefName": "topic", "headRefOid": "fork-head",
+            {"number": 2, "headRefName": "renovate/fork", "headRefOid": "fork-head",
              "baseRefOid": "base", "isCrossRepository": True, "labels": []},
         ]),
     }
@@ -142,6 +145,19 @@ else:
                                   "description": "not a Renovate PR; not checked"}])
             if got != expected:
                 fail(f"{label} status payload differs: {got!r} != {expected!r}")
+
+    sample = json.loads(env["SWEEP_PRS"])[0]
+    clipped = json.dumps([dict(sample, number=i, headRefOid=f"listed-{i}") for i in range(1, 201)])
+    for label, override in (
+        ("failed list read", {"SWEEP_READ_FAIL": "1"}),
+        ("malformed list", {"SWEEP_PRS": '{"message":"invalid"}'}),
+        ("clipped list", {"SWEEP_PRS": clipped}),
+    ):
+        status_log.write_text("")
+        result = subprocess.run(["bash", "-ec", sw[0]["run"]], cwd=root, env={**env, **override},
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if result.returncode == 0 or status_log.read_text():
+            fail(f"sweep did not stop before posting statuses for {label}")
 
     status_log.write_text("")
     subprocess.run(["bash", "-ec", last["run"]], cwd=root, env=env, check=True)

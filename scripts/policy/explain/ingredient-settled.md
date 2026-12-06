@@ -2,7 +2,9 @@
 
 State: implemented through the shared ingredient status operation.
 
-The shared status decision evaluates declared ingredients of a Renovate PR against published dependencies. For a PR evaluated by the shared workflow, either exact GitHub label `urgent` or `security` settles the ingredient check immediately. The workflow filters exact label names in both PR and sweep mode, then sends the decision to the relevant head SHA. Unreadable evidence required for the decision produces a failure.
+The shared status decision evaluates declared ingredients of a Renovate PR against published dependencies. Either exact GitHub label `urgent` or `security` settles the ingredient check immediately. Both workflow modes use exact labels and send each completed decision to its selected head SHA. A pending description includes the lag and the remaining wait when the CLI reports the release deadline. An unverifiable per-PR decision produces `failure`.
+
+The PR job also attempts to post `failure` to the event's head if an earlier step fails. A failed sweep list read or a rejected list, including one at the 200-PR limit, fails the job before status posting. With an accepted list, the base-repo sweep checks open same-repo Renovate PRs and posts the not-checked success status to the other listed heads, including forks. The example caller requests hourly polls.
 
 Existing or intended home: `scripts/ingredients-settled.sh`. Tier: remote.
 
@@ -11,6 +13,7 @@ Existing or intended home: `scripts/ingredients-settled.sh`. Tier: remote.
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
+The excerpts for :54 and :57 retain the earlier wording for review.
 
 ### family-conventions-checked-not-just-written-down:52 (3489–3491)
 
