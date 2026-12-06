@@ -330,13 +330,13 @@ for shape in '(cmake -S . -B /tmp/xyz) || exit 1' '/usr/local/bin/cmake -S . -B 
   'command cmake -S . -B /tmp/b' 'xcrun cmake -S . -B /tmp/b' 'time cmake -S . -B /tmp/b'; do
   mkrepo "$work/p18nested"
   printf '#!/bin/sh\n%s\n' "$shape" > "$work/p18nested/build/hidden.sh"
-  (cd "$work/p18nested" && git add -A) >/dev/null 2>&1
+  (cd "$work/p18nested" && git add -A) >/dev/null 2>&1 || exit 1
   lim18 "$work/p18nested" "$shape"
   rm -rf "$work/p18nested"
 done
 mkrepo "$work/p18unknown"
 printf '#!/bin/sh\n%s\n' '"$CMAKE" -S . -B /tmp/b' > "$work/p18unknown/build/hidden.sh"
-(cd "$work/p18unknown" && git add -A) >/dev/null 2>&1
+(cd "$work/p18unknown" && git add -A) >/dev/null 2>&1 || exit 1
 (cd "$work/p18unknown" && sh "$S" >/dev/null) || {
   echo "FAIL 18: a variable-selected executable has no literal command to check"; exit 1; }
 
