@@ -3155,13 +3155,9 @@ repo), or when GitHub's own topic search shows the family topics are not the one
    on: no `concurrency:`; test files nothing runs; no `INGREDIENTS.md`; a Renovate key the preset
    already sets; a release that publishes no notes body; a release body not built by `release-notes.sh`
    (check 14 — `--generate-notes` no longer passes).
-10. Check in `.claude/settings.json` pointing at the `mavergreen` marketplace (hosted in
-   `mavericks-shipyard`) so contributors' agents load these conventions — do NOT copy the SKILL.md:
-   ```json
-   {"extraKnownMarketplaces": {"mavergreen": {"source": {"source": "github", "repo": "Mavergreen/shipyard"}}},
-    "enabledPlugins": {"mavergreen@mavergreen": true}}
-   ```
-   **That file alone loads nothing.** It registers the marketplace and enables the plugin, but since
+10. `shipyard-check --explain skill-discovery`<br>`shipyard-check --explain scaffold-drift` <!-- shipyard-policy retired new-project-checklist:11 -->
+<!-- shipyard-policy retired new-project-checklist:12 -->
+   The generated `.claude/settings.json` registers the marketplace and enables the plugin. Since
    Claude Code 2.1.195 a project setting does not *install* a plugin from an external source — so a
    fresh clone, a new repo and a new contributor all get no conventions, silently. Each contributor
    installs once, at **user** scope, which then covers every family repo:
