@@ -63,6 +63,64 @@ done
 awk -F '\t' -v revision="$revision" '
  $1=="identity" {v[$2]=$3}
  END {exit !(v["repository"]=="Mavergreen/widget" && v["repository-id"]==42 && v["ref"]=="refs/heads/main" && v["base-revision"]==revision && v["mutation-scope"]=="git-push")}' "$w/remote-report" || { echo 'FAIL: remote report hides proposed target or scope';exit 1; }
+# spec: scripts/lifecycle-preflight.sh -- an explicit proposal cannot contradict its checkout's literal origin.
+origin_cases_bad=
+preflight_origin() {
+ name=$1;want=$2
+ rc=0
+ sh "$here/scripts/lifecycle-preflight.sh" --operation push --root "$r" --observed "$w/observed" --proposal "$w/proposal" --out "$w/$name.report" > "$w/$name.out" 2> "$w/$name.error" || rc=$?
+ if [ "$rc" != "$want" ] || [ -s "$w/$name.out" ];then
+  origin_cases_bad="$origin_cases_bad $name=$rc"
+ elif [ "$want" = 2 ];then
+  [ ! -e "$w/$name.report" ] || origin_cases_bad="$origin_cases_bad $name-published"
+ else
+  sh "$here/scripts/policy/format.sh" validate "$w/$name.report"
+ fi
+}
+git -C "$r" remote add origin git@github.com:maverGREEN/Widget.git
+preflight_origin equivalent-origin 0
+git -C "$r" remote set-url origin https://github.com/Mavergreen/other.git
+preflight_origin conflicting-origin 2
+remote_rc=0
+sh "$here/scripts/policy/remote.sh" lifecycle-plan --root "$r" --operation push --repo Mavergreen/widget --repository-id 42 --ref refs/heads/main < "$w/observed" > "$w/conflicting-origin.remote" 2> "$w/conflicting-origin.remote-error" || remote_rc=$?
+if [ "$remote_rc" != 2 ] || [ -s "$w/conflicting-origin.remote" ];then
+ origin_cases_bad="$origin_cases_bad conflicting-remote-origin=$remote_rc"
+fi
+git -C "$r" remote set-url origin https://github.com/Mavergreen/widget.git
+# spec: scripts/lifecycle-preflight.sh -- an origin read that changes during the operation cannot publish a receipt.
+mkdir "$w/changing-git"
+PREFLIGHT_TEST_GIT=$(command -v git)
+PREFLIGHT_TEST_ORIGIN_LOG="$w/origin-read"
+export PREFLIGHT_TEST_GIT PREFLIGHT_TEST_ORIGIN_LOG
+cat > "$w/changing-git/git" <<'EOF'
+#!/bin/sh
+set -eu
+case " $* " in
+ *" --get-all remote.origin.url "*)
+  if [ -s "$PREFLIGHT_TEST_ORIGIN_LOG" ];then
+   printf '%s
+' https://github.com/Mavergreen/other.git
+   exit 0
+  fi
+  printf '%s
+' first > "$PREFLIGHT_TEST_ORIGIN_LOG";;
+esac
+exec "$PREFLIGHT_TEST_GIT" "$@"
+EOF
+chmod 755 "$w/changing-git/git"
+original_path=$PATH
+PATH="$w/changing-git:$PATH"
+preflight_origin changed-origin 2
+PATH=$original_path
+git -C "$r" remote remove origin
+[ -z "$origin_cases_bad" ] || { echo "FAIL: preflight origin scope:$origin_cases_bad";exit 1; }
+grep -Fq 'GitHub origin does not match the planned repository' "$w/conflicting-origin.error"
+grep -Fq 'GitHub origin changed during preflight' "$w/changed-origin.error"
+# spec: scripts/lifecycle-preflight.sh -- scoped origin cases use the ordinary local and adapter entry points.
+if [ "${SHIPYARD_TEST_LIFECYCLE_ORIGIN_ONLY:-no}" = yes ];then
+ printf 'PASS: lifecycle-preflight origin scope\n'
+ exit 0
+fi
 cp "$w/proposal" "$w/proposal-base";cp "$w/observed" "$w/observed-base"
 recount() {
  awk -F '\t' 'BEGIN{OFS="\t"} $1!="end" {print;n++} END{print "end",n-1}' "$1" > "$w/recount"
@@ -450,7 +508,8 @@ grep -qF 'port decision is yes for 1.3-mavericks.1' "$w/unminted-port-release.re
  { echo 'FAIL: unminted port decision missing';exit 1; }
 git -C "$r" remote set-url origin https://github.com/Mavergreen/other.git
 publication_plan wrong-port-origin 2
-awk -F '\t' '$1=="result" && $2=="publish-predicted" && $3=="blocked" {n++} END{exit n!=1}' "$w/wrong-port-origin.report"
+[ ! -e "$w/wrong-port-origin.report" ] || { echo 'FAIL: mismatched origin reached publication prediction';exit 1; }
+grep -Fq 'GitHub origin does not match the planned repository' "$w/error"
 # spec: scripts/policy/explain/publish-predicted.md -- an unrecognized conventional release route needs visible review.
 git -C "$r" remote set-url origin https://github.com/Mavergreen/1password.git
 cat > "$r/.github/workflows/release.yml" <<'YAML'
