@@ -110,6 +110,18 @@ ln -s ../../libcxx22/lib/libc++abi.1.dylib "$prefix/linked/bin/libc++abi.1.dylib
 for folder in "$prefix/private/bin" "$prefix/libcxx22/lib" "$prefix/linked/bin" "$prefix/external/bin";do
   cp -p src/bin/okloads "$folder/tool"
 done
+# spec: scripts/artifact-facts.sh -- a loader-relative lookalike needs a same-slice dynamic library.
+mkdir -p "$prefix/text/bin" "$prefix/other-arch/bin" "$prefix/system/bin"
+printf 'not a dylib\n' > "$prefix/text/bin/libc++abi.1.dylib"
+ln -s /usr/lib/libc++abi.dylib "$prefix/system/bin/libc++abi.1.dylib"
+printf 'void loader1(void); void depends(void) { loader1(); }\n' > loader-depending.c
+build -dynamiclib loader-depending.c stubs/loader1.dylib -o "$prefix/private/bin/loader-depending.dylib"
+# platform: the pinned Linux and Mavericks linkers both emit an empty arm64 dylib without an arm64 compiler backend or SDK.
+"$CL/bin/ld64.lld" -dylib -arch arm64 -platform_version macos 11.0 11.3 -install_name @loader_path/libc++abi.1.dylib \
+  -o "$prefix/other-arch/bin/libc++abi.1.dylib"
+for folder in "$prefix/text/bin" "$prefix/other-arch/bin" "$prefix/system/bin";do
+  cp -p src/bin/okloads "$folder/tool"
+done
 # spec: scripts/artifact-facts.sh -- a real executable's first packaged run path selects its runtime.
 mkdir -p "$prefix/private/rpath" "$prefix/linked/rpath" "$prefix/private/invalid"
 cp -p stubs/rpath1.dylib "$prefix/private/rpath/libc++abi.1.dylib"
@@ -142,7 +154,15 @@ has 'cxxabi-loads concrete.pkg usr/local/mavergreen/private/bin/ordered x86_64 @
   'the private dylib from the executable first run path is a second runtime'
 has 'cxxabi-loads concrete.pkg usr/local/mavergreen/private/bin/direct x86_64 @executable_path/../rpath/libc++abi.1.dylib' \
   'a directly selected private dylib is a second runtime'
-[ "$(printf '%s\n' "$facts" | grep -c '^cxxabi-loads ')" = 3 ] ||
+lacks '^cxxabi-loads concrete.pkg usr/local/mavergreen/text/bin/tool ' \
+  'loader-relative text does not establish a selected runtime'
+lacks '^cxxabi-loads concrete.pkg usr/local/mavergreen/other-arch/bin/tool ' \
+  'an arm64-only loader-relative dylib does not establish an x86_64 runtime'
+has 'cxxabi-loads concrete.pkg usr/local/mavergreen/private/bin/loader-depending.dylib x86_64 @loader_path/libc++abi.1.dylib' \
+  'a dylib may resolve a package-owned same-slice loader-relative runtime'
+lacks '^cxxabi-loads concrete.pkg usr/local/mavergreen/system/bin/tool ' \
+  'the canonical system runtime alias stays accepted'
+[ "$(printf '%s\n' "$facts" | grep -c '^cxxabi-loads ')" = 4 ] ||
   fail 'registered aliases, invalid or external targets and inherited paths are not additional runtime findings'
 out="$(printf '%s\n' "$facts" | sh "$S" 2>&1)" && fail "a selected second runtime passes conformance: $out"
 printf '%s\n' "$out" | awk '/^conformance: cxxabi: / && index($0, "/private/bin/direct (x86_64), which loads @executable_path/") {n++} END {exit n!=1}' ||
