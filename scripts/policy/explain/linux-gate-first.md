@@ -2,20 +2,24 @@
 
 State: implemented in the workflow tier and used by conventions check 38.
 
-`workflow/linux-gates.sh` reads frozen workflow source and resolves matrix
-runner labels with the same native reader used by the Mac runner checks.
-Each applicable Mac or Xcode job needs an Ubuntu or qualifying shared
-workflow job through prerequisites. Conventions check 38 verifies that
-dependency chain. The workflow proof also verifies failure propagation. The check also follows local
-reusable workflows, verifies their complete runner inventory and checks
-callable-only workflows through their callers. A local dependency chain
-that can bypass prerequisite failure cannot supply this guarantee.
-Existing grandfathered entries apply to their exact repository and job.
-The installed shared Linux workflow catalog identifies which Shipyard reusable
-workflow paths qualify at supported v1 references. Its test binds each path
-to a callable workflow in this source tree and checks that every authored
-job runs on Ubuntu. Workflow execution at a particular remote ref requires
-its own evidence.
+Ordinary family check 38 reads the native topology of authored `.yml` and
+`.yaml` workflows. A Mac or Xcode job, including a caller of a local
+reusable workflow with Mac work, needs a Linux prerequisite directly or
+through other jobs. A prerequisite can be an Ubuntu job, a callable local
+workflow whose jobs all resolve to Ubuntu, or a workflow in the installed
+shared Linux catalog at `v1` or a supported `v1.x.y` ref. The local native
+model resolves supported literal runner matrices. Self-hosted or unresolved
+labels cannot supply a Linux prerequisite. Call-only workflows are checked
+through their local callers. A grandfathered record applies to its exact
+repository, workflow and job. The `macos-runner` declaration addresses a
+different check.
+
+The strict workflow proof additionally verifies failure propagation. A
+dependency that can bypass prerequisite failure cannot establish a successful
+Linux gate there. Separate early gates verify that the prerequisites run the
+release notes, pin, or version checks they claim. The catalog is tested
+against the callable all-Ubuntu workflows in this tree. Execution at a
+particular remote ref requires separate evidence.
 
 ## Source context
 
@@ -65,7 +69,7 @@ Binding: Finding: EXAMPLE ver/conventions/build YAML illustrates linux-gate-firs
 
 ### linux-gate-first:4 (1175–1182)
 
-Binding: Finding:  linux-gate-first/notes-early: shared workflow counts as Linux dependency but conventions alone does not prove notes, so both required; Mac build still writes shipped notes; revisit runner economics or last macOS job leaving.
+Binding: A catalog-qualified family-conventions.yml call can satisfy ordinary Check 38 topology. The release still needs its early notes controls and preserves the note-production and revisit instructions.
 
 > A call to a shipyard reusable workflow counts as a Linux job, so `needs: [conventions]` alone passes
 > the check; it does not run the notes, which is the failure the rule was written for, so a release
@@ -78,7 +82,7 @@ Binding: Finding:  linux-gate-first/notes-early: shared workflow counts as Linux
 
 ### family-conventions-checked-not-just-written-down:40 (3425–3425)
 
-Binding: Finding:  linux-gate-first: check38 every Mac/Xcode job/local reusable transitively needs qualifying Ubuntu or shared/local all-Linux workflow; workflow_call-only exempt, per-job grandfather but no deviation.
+Binding: Ordinary Check 38 validates transitive Ubuntu topology for Mac and Xcode jobs and local reusable callers. The installed catalog is authoritative for shared Linux workflows at supported v1 refs. Exact grandfathered job keys apply. The strict proof separately measures failure propagation.
 
 > | **38.** Every job in `.github/workflows/*.yml` whose `runs-on` names a `macos-*` or `xcode-*` runner (read as check 36 reads it), or that calls a local reusable workflow (`./.github/workflows/<file>.yml`) holding one, has in its `needs:`, directly or through other jobs' `needs:`, a job on an `ubuntu-*` runner (every matrix entry `ubuntu-*`), a call to a shipyard reusable workflow (`Mavergreen/shipyard/.github/workflows/…`), or a call to a local reusable workflow whose every job runs on `ubuntu-*`. A file whose only trigger is `workflow_call` is skipped: its caller is held to the rule. A self-hosted runner or a `runs-on` expression is not Linux. Grandfathered per job as `linux-gate <repo> <workflow file>:<job>`; no deviation excuses it | A macOS job is the family's scarcest minute, and one that starts before anything cheap has run spends it failing on what Linux would have caught: macfuse's release dispatch spent 3 macOS minutes failing only on a release-note sentence's word count, and recaulk's runs failed in checks that need no Mac. See "Linux gate first", above |
 
