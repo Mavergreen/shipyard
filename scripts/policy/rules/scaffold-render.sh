@@ -261,6 +261,13 @@ missing_owned() { echo "scaffold: missing owned file: $1" >&2;exit 1; }
 if [ -n "$check" ];then
  [ ! -L "$check/.github" ] && [ ! -L "$check/build" ] || exit 2
  [ -z "$skill_discovery" ] || [ ! -L "$check/.claude" ] || exit 2
+ # spec: tests/policy-scaffold-drift-test.sh -- use the declared marketplace for the family skill.
+ if [ -n "$skill_discovery" ];then
+  local_skill=.claude/skills/mavergreen-conventions/SKILL.md
+  if [ -e "$check/$local_skill" ] || [ -L "$check/$local_skill" ];then
+   printf 'scaffold: local conventions skill shadows the Mavergreen marketplace: %s\n' "$local_skill" >&2;exit 1
+  fi
+ fi
  if [ -n "$build_host" ] || [ "$kind" = shared-port ] || [ -n "$port_version" ];then
   [ ! -L "$check/.github/workflows" ] || exit 2
  fi
