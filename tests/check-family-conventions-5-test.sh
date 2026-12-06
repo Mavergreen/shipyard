@@ -35,6 +35,35 @@ VMJOB='  vm-test:
 NOVM='no job in .github/workflows/release.yml installs and runs the pkg on real 10.9'
 UNNEEDED='does not need its 10.9 acceptance job'
 
+# spec: scripts/check-family-conventions.sh check 29 -- a literally disabled VM action can never supply acceptance.
+inactive_step=$(printf '%s\n' "$VMJOB" | awk '
+  /^      - uses: Mavergreen\/mavericks-vm@/ {
+    sub(/^      - /, "        ")
+    print "      - if: false"
+  }
+  {print}
+')
+vm disabled-step "$inactive_step
+$PUB
+    needs: [build, vm-test]"
+vm_fails disabled-step "$NOVM"
+name_roles=$(sh "${S%/*}/policy/workflow/legacy-target-dependencies.sh" --vm-check-names \
+  "$work/vm-disabled-step/.github/workflows/release.yml")
+printf '%s\n' "$name_roles" | awk -F '\t' '$1=="vm" && $2=="vm-test" {n++} END {exit n!=1}'
+vm disabled-job "$(printf '%s\n' "$VMJOB" | awk '
+  { print }
+  /^  vm-test:$/ { print "    if: ${{ false }}" }
+')
+$PUB
+    needs: [build, vm-test]"
+vm_fails disabled-job "$NOVM"
+
+vm conditional "$VMJOB
+    if: needs.build.result == 'success'
+$PUB
+    needs: [build, vm-test]"
+vm_passes conditional
+
 vm none "$PUB
     needs: [build]"
 vm_fails none "$NOVM"
@@ -136,6 +165,22 @@ $PUB
     needs: [build, on-mavericks]"
 callee local "$CALLEE"
 vm_passes local
+
+vm disabled-caller "$CALLER
+    if: false
+$PUB
+    needs: [build, on-mavericks]"
+callee disabled-caller "$CALLEE"
+vm_fails disabled-caller "$NOVM"
+
+vm disabled-callee "$CALLER
+$PUB
+    needs: [build, on-mavericks]"
+callee disabled-callee "$(printf '%s\n' "$CALLEE" | awk '
+  { print }
+  /^  e2e:$/ { print "    if: false" }
+')"
+vm_fails disabled-callee "$NOVM"
 
 # spec: scripts/check-family-conventions.sh check 29 -- the legacy VM search stops after the caller's direct local reusable workflow.
 vm nested "$CALLER

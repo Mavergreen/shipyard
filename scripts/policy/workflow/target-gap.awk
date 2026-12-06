@@ -3,6 +3,12 @@
 # spec: tests/check-family-conventions-5-test.sh -- retain the historical Check 29 job roles in legacy mode.
 BEGIN {FS=OFS="\t";legacy=(rule=="legacy-check-29")}
 $1~/^(scalar|map|list)$/ {kind[$2]=$1;type[$2]=$3;value[$2]=$4}
+# spec: tests/check-family-conventions-5-test.sh -- a literal false condition cannot supply a VM acceptance role.
+function disabled(node, path) {
+ path=node "/if"
+ return kind[path]=="scalar" && (type[path]=="boolean" || type[path]=="string") &&
+        decode(value[path])~/^[[:space:]]*(false|[$][{][{][[:space:]]*false[[:space:]]*[}][}])[[:space:]]*$/
+}
 function tolerance(node, path) {
  path=node "/continue-on-error"
  return path in kind && !(type[path]=="boolean" && value[path]=="false")
@@ -39,7 +45,12 @@ $2~/^\$\/jobs\/[^\/]+\/steps\/[0-9]+\/uses$/ {
 $2~/^\$\/jobs\/[^\/]+\/uses$/ && $1=="scalar" && $3=="string" {
  split($2,path,"/")
  if(legacy) {
-  if($4~/^[.]\/[.]github\/workflows\/[A-Za-z0-9_][A-Za-z0-9_.-]*[.]ya?ml$/)print "local",path[3],substr($4,3)
+  if($4~/^[.]\/[.]github\/workflows\/[A-Za-z0-9_][A-Za-z0-9_.-]*[.]ya?ml$/) {
+   if(ordinary_acceptance) {
+    local_job[++local_count]=path[3]
+    local_workflow[local_count]=substr($4,3)
+   } else print "local",path[3],substr($4,3)
+  }
   if(index($4,"publish-release.yml"))print "publisher",path[3]
  } else if(tolower($4)~/^(mavergreen\/shipyard\/\.github\/workflows\/publish-release[.]ya?ml@[^@[:space:]]+|[.]\/[.]github\/workflows\/publish-release[.]ya?ml)$/) {
   print "publisher",path[3];direct_publisher[path[3]]=1
@@ -53,8 +64,11 @@ $2~/^\$\/jobs\/[^\/]+\/needs(\/[0-9]+)?$/ {
  else print "needs",path[3],$4
 }
 END {
+ for(i=1;i<=local_count;i++)
+  if(!disabled("$/jobs/" local_job[i]))print "local",local_job[i],local_workflow[i]
  for(i=1;i<=guests;i++) {
   split(guest[i],scope,"/")
+  if(ordinary_acceptance && (disabled(guest[i]) || disabled("$/jobs/" scope[3])))continue
   if(rule!="target-required" || (!tolerance(guest[i]) && default_success(guest[i])))print "vm",scope[3]
  }
  if(rule=="target-required")for(i=1;i<=jobs;i++) {

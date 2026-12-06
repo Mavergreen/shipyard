@@ -5,7 +5,8 @@ set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 names=no
-if [ "${1:-}" = --vm-check-names ];then names=yes;shift;fi
+ordinary_acceptance=1
+if [ "${1:-}" = --vm-check-names ];then names=yes;ordinary_acceptance=0;shift;fi
 [ "$#" -eq 1 ] && [ -f "$1" ] || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/legacy-target-dependencies.XXXXXX")
 trap 'rm -rf "$w"' EXIT
@@ -13,7 +14,7 @@ read_roles() {
  rm -f "$w/model"
  sh "$SELF/model.sh" read "$1" --out "$w/model" &&
  sh "$SELF/../structured/bind-source.sh" "$w/model" "$1" yaml &&
- awk -v rule=legacy-check-29 -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" \
+ awk -v rule=legacy-check-29 -v ordinary_acceptance="$ordinary_acceptance" -f "$SELF/../structured/json-library.awk" -f "$SELF/expressions.awk" \
   -f "$SELF/target-gap.awk" "$w/model"
 }
 read_roles "$1" > "$w/entry" || exit 2
