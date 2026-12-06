@@ -127,8 +127,31 @@ git -C "$w/source" -c user.name=fixture -c user.email=fixture@example.invalid co
 length=$(wc -c < "$dist/$package" | tr -d ' ')
 feed "$url" "$version" "$dist/$notes" "$length"
 run 0 'registered Distribution and the selected appcast'
-rm "$dist/sdl3.xml"
+# spec: scripts/policy/publisher-artifact-coherence.sh -- the named appcast must enclose a selected package that declares it.
+cp "$dist/$package" "$dist/sdl3-alternate-$version.pkg"
+feed "${url%/*}/sdl3-alternate-$version.pkg" "$version" "$dist/$notes" "$length"
+run 0 'the appcast can enclose either matching declared package'
+rm "$dist/sdl3-alternate-$version.pkg"
+mkdir "$w/unrelated"
+printf 'separate release attachment\n' > "$w/unrelated/readme"
+sibling=sibling-$version.pkg
+sh "$here/scripts/build_component_pkg.sh" --root "$w/unrelated" --identifier dev.example.sibling \
+ --version "$version" --install-location / --out "$dist/$sibling" > "$w/log" 2>&1 || fail 'build unrelated sibling'
+length=$(wc -c < "$dist/$sibling" | tr -d ' ')
+feed "${url%/*}/$sibling" "$version" "$dist/$notes" "$length"
+run 1 'sdl3.xml does not enclose a package that declares it'
+printf '%s\n' '- enclosure:sdl3.xml: Review allows this exact feed to enclose a mirrored sibling.' >> "$w/source/INGREDIENTS.md"
+run 1 'sdl3.xml does not enclose a package that declares it'
+git -C "$w/source" add INGREDIENTS.md
+git -C "$w/source" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm 'Review the scoped enclosure exception'
+run 0 'committed enclosure exception'
+grep -Fq 'declared deviation (enclosure, sdl3.xml)' "$w/log" || fail 'enclosure exception reason is missing'
+cp "$w/source-ingredients" "$w/source/INGREDIENTS.md"
+git -C "$w/source" add INGREDIENTS.md
+git -C "$w/source" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm 'End the fixture enclosure exception'
 build_pair
+run 0 'undeclared feed preserves legacy enclosure admission'
+rm "$dist/sdl3.xml" "$dist/$sibling"
 run 0 'a manifest with no standalone requirements keeps accepting a body with no requirements'
 build_pair --requires clang22
 cat >> "$dist/$notes" <<NOTES

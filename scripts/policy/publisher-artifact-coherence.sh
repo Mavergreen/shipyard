@@ -118,8 +118,9 @@ record_standalone_package() (
   fi
  done
 )
-# spec: tests/policy-publisher-artifact-coherence-test.sh -- require the selected feed for an owned installed manifest that names the canonical URL.
-require_declared_feed() (
+# spec: tests/policy-publisher-artifact-coherence-test.sh -- tie a product's canonical feed to its declaring package.
+mkdir "$w/feed-owners" "$w/feed-enclosures"
+record_declared_feeds() (
  pkg=$1
  repo=$(printf '%s' "$repository" | LC_ALL=C tr 'A-Z' 'a-z') || fail "cannot identify publisher repository"
  case "$repo" in
@@ -137,7 +138,6 @@ require_declared_feed() (
  esac
  for short in $shorts;do
   feed_asset=$short.xml
-  grep -qxF -- "${pkg%/*}/$feed_asset" "$w/assets" && continue
   id=$(sh "$SELF/product-name.sh" identifier "$short") || fail "cannot identify $short for $name"
   LC_ALL=C awk -v id="$id" '
    $1=="distribution" && $2=="pkg-ref" && $3==id {refs++}
@@ -164,7 +164,9 @@ require_declared_feed() (
   [ "$("$reader" plist get "$manifest" product)" = "$short" ] &&
    [ "$("$reader" plist get "$manifest" identifier)" = "$id" ] ||
     fail "installed feed declaration does not identify $short in $name"
-  finding feed "$name" "$name declares $feed_asset but the selected uploads omit it" "$feed_asset"
+  grep -qxF -- "${pkg%/*}/$feed_asset" "$w/assets" ||
+   finding feed "$name" "$name declares $feed_asset but the selected uploads omit it" "$feed_asset"
+  printf '%s\n' "$name" >> "$w/feed-owners/$feed_asset"
  done
 )
 
@@ -184,7 +186,7 @@ while IFS= read -r asset;do
      }
      END{exit (!components || bad) ? 1 : 0}
    ' "$w/package" || finding version "$name" "$name package version differs from release tag $tag"
-   require_declared_feed "$asset"
+   record_declared_feeds "$asset"
    record_standalone_package >> "$w/standalone-packages"
    ;;
   *.xml)
@@ -208,6 +210,7 @@ while IFS= read -r asset;do
    if selected=$(LC_ALL=C awk -v name="$enclosure" '{file=$0;sub(/^.*\//,"",file);if(file==name){n++;print}} END{exit n!=1}' "$w/assets");then
     actual_length=$(wc -c < "$selected" | tr -d ' ') || fail "cannot read enclosure length for $enclosure"
     [ "$length" = "$actual_length" ] || finding length "$name" "$name enclosure length is $length; $enclosure is $actual_length bytes"
+    printf '%s\n' "$enclosure" > "$w/feed-enclosures/$name"
    else
     finding enclosure "$name" "$name enclosure $enclosure is not a selected upload"
    fi
@@ -221,6 +224,15 @@ while IFS= read -r asset;do
    ;;
  esac
 done < "$w/assets"
+
+# spec: tests/policy-publisher-artifact-coherence-test.sh -- check the complete declaring package set regardless of upload order.
+for owners in "$w/feed-owners/"*.xml;do
+ feed_asset=${owners##*/}
+ [ -f "$w/feed-enclosures/$feed_asset" ] || continue
+ IFS= read -r enclosure < "$w/feed-enclosures/$feed_asset" || fail "cannot read $feed_asset enclosure"
+ grep -qxF -- "$enclosure" "$owners" ||
+  finding enclosure "$feed_asset" "$feed_asset does not enclose a package that declares it: $enclosure"
+done
 
 if [ "$(wc -l < "$w/standalone-packages" | tr -d ' ')" = 1 ];then
  IFS= read -r package < "$w/standalone-packages"
