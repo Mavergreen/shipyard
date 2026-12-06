@@ -156,4 +156,112 @@ awk '/^          done$/ {print;print "      - run: mutate-probes";next} {print}'
 run_dual intervening-build-step 1 "$w/intervening-build-step.yml"
 reject_dual linked-probe-directory 's/test ! -L "$RUNNER_TEMP\/smoke"/test -e "$RUNNER_TEMP\/smoke"/'
 reject_dual mutable-checkout 's/persist-credentials: false/persist-credentials: true/'
+cat > "$w/cross-suite.yml" <<'YAML'
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+  build:
+    runs-on: ubuntu-latest
+    needs: ver
+    steps:
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prospero
+          if-no-files-found: error
+          path: dist/*.pkg
+      - run: |
+          set -eu
+          sh build/stage-cross-tests.sh "$(dirname "$APP")" "$RUNNER_TEMP/prospero-cross-tests"
+          sh "$SHIPYARD_SCRIPTS/policy/snapshot.sh" --tree --root "$RUNNER_TEMP/prospero-cross-tests" \
+            --out "$RUNNER_TEMP/prospero-cross-tests.inputs.tsv"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prospero-cross-tests
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/prospero-cross-tests
+            ${{ runner.temp }}/prospero-cross-tests.inputs.tsv
+  vm-test:
+    runs-on: ubuntu-latest
+    needs: [ver, build]
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - uses: actions/download-artifact@v8
+        with: {name: prospero, path: dist}
+      - uses: actions/download-artifact@v8
+        with: {name: prospero-cross-tests, path: cross-download}
+      - run: |
+          set -eu
+          mkdir cross-tests
+          sh "$SHIPYARD_SCRIPTS/policy/restore-executable-tree.sh" cross-download/prospero-cross-tests \
+            cross-download/prospero-cross-tests.inputs.tsv cross-tests/prospero-cross-tests \
+            bin/prospero_test bin/prospero_fonttest bin/prospero-desktop-test bin/ariel_test bin/ariel_fuzzcheck
+      - run: |
+          set -eu
+          SDLV="$(tr -d '[:space:]' < components/sdl3/version)"
+          sh "$SHIPYARD_SCRIPTS/fetch-release-pkg.sh" sdl3 "$SDLV" "sdl3-$SDLV.pkg" dist
+      - uses: Mavergreen/mavericks-vm@v1
+        env:
+          PROSPERO_FULL_VERSION: ${{ needs.ver.outputs.version }}
+        with:
+          image-key: ${{ secrets.MAVERICKS_VM_KEY }}
+          envs: PROSPERO_FULL_VERSION
+          copyback: false
+          aqua-session: true
+          run: |
+            set -eu
+            sw_vers
+            SDLV="$(tr -d '[:space:]' < components/sdl3/version)"
+            sh build/check-sdl3-companion.sh "$SDLV" dist/build-info-release.txt "dist/sdl3-$SDLV.pkg"
+            sudo -n true || { echo "installer requires passwordless sudo"; exit 1; }
+            if [ -x /usr/local/bin/mavergreen ]; then
+              [ ! -f /usr/local/mavergreen/prospero/mavergreen.plist ] || sudo /usr/local/bin/mavergreen uninstall prospero
+              [ ! -f /usr/local/mavergreen/sdl3/mavergreen.plist ] || sudo /usr/local/bin/mavergreen uninstall sdl3
+            fi
+            sudo installer -pkg "dist/sdl3-$SDLV.pkg" -target /
+            sudo installer -pkg "dist/prospero-$PROSPERO_FULL_VERSION.pkg" -target /
+            /usr/local/bin/mavergreen check
+            sh tests/cross-on-target.sh cross-tests/prospero-cross-tests
+            sh tests/on-target.sh "$PROSPERO_FULL_VERSION"
+            sh build/launch-updater.sh
+  publish:
+    needs: [ver, build, vm-test]
+    if: needs.ver.outputs.publish == 'yes'
+    uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
+    with:
+      product: prospero
+      artifact: prospero
+YAML
+run_cross() {
+ label=$1;expected=$2;source=$3;status=0
+ sh "$checker" --guest vm-test "$source" prospero tests/on-target.sh > "$w/report" 2> "$w/error" || status=$?
+ [ "$status" = "$expected" ] || { cat "$w/error";printf 'FAIL: %s returned %s, want %s\n' "$label" "$status" "$expected";exit 1; }
+}
+sed 's/cmake/prospero/g;s/CMAKE_FULL_VERSION/PROSPERO_FULL_VERSION/g' "$w/release.yml" > "$w/legacy-prospero.yml"
+run_cross legacy-single-download 0 "$w/legacy-prospero.yml"
+awk '/^      - uses: Mavergreen\/mavericks-vm@/ {print "      - run: unexpected-preparation"} {print}' "$w/legacy-prospero.yml" > "$w/unbound-single-download.yml"
+run_cross unbound-legacy-preparation 1 "$w/unbound-single-download.yml"
+
+run_cross exact-cross-suite 0 "$w/cross-suite.yml"
+grep -q 'same-run smoke artifact prospero-cross-tests' "$w/report"
+reject_cross() {
+ sed "$2" "$w/cross-suite.yml" > "$w/mutated-cross.yml"
+ run_cross "$1" 1 "$w/mutated-cross.yml"
+}
+reject_cross missing-producer-receipt '/runner.temp.*inputs.tsv/d'
+reject_cross alternate-suite-download 's/path: cross-download/path: changed-download/'
+reject_cross missing-probe-mode 's/ bin\/ariel_fuzzcheck$//'
+reject_cross alternate-mode-receipt 's@cross-download/prospero-cross-tests.inputs.tsv cross-tests@cross-download/changed.tsv cross-tests@'
+reject_cross alternate-companion-pin 's@< components/sdl3/version@< components/other/version@'
+reject_cross wrong-companion-asset 's@"sdl3-\$SDLV.pkg" dist@"sdl3-other.pkg" dist@'
+reject_cross missing-companion-check '/sh build\/check-sdl3-companion.sh/d'
+reject_cross wrong-companion-receipt 's@dist/build-info-release.txt@dist/extra-build-info.txt@'
+reject_cross wrong-companion-install 's@sudo installer -pkg "dist/sdl3-\$SDLV.pkg"@sudo installer -pkg "dist/other.pkg"@'
+reject_cross wrong-fixture-route 's@sh tests/cross-on-target.sh cross-tests/prospero-cross-tests@sh tests/cross-on-target.sh other@'
+reject_cross missing-application-test '/sh tests\/on-target.sh "\$PROSPERO_FULL_VERSION"/d'
 printf 'PASS: policy-guest-package-source\n'
