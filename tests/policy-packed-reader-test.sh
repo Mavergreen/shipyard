@@ -36,4 +36,32 @@ for header in '\276\272\376\312' '\277\272\376\312';do
  if [ "$rc" != 4 ] || [ -s "$w/swapped-out" ];then echo "FAIL: swapped candidate vanished ($rc)";header_failed=1;fi
 done
 [ "$header_failed" = 0 ] || exit 1
+
+# spec: scripts/artifact-facts.sh -- unreadable swapped fat magic must not disappear from an otherwise complete archive scan.
+mkdir "$w/archive-tree" "$w/dist"
+NM=$cl/bin/llvm-nm
+AR=$cl/bin/llvm-ar
+STRINGS=$cl/bin/llvm-strings
+export NM AR STRINGS
+for header in '\276\272\376\312' '\277\272\376\312';do
+ printf '%b' "$header" > "$w/archive-tree/swapped"
+ (cd "$w/archive-tree" && tar -czf "$w/dist/native.tar.gz" swapped)
+ rc=0
+ sh "$here/scripts/artifact-facts.sh" "$w/dist" 1.0.0-mavericks.1 "$w" > "$w/facts" 2> "$w/error" || rc=$?
+ if [ "$rc" -ne 1 ] || ! grep -q '^abort cannot read a Mach-O' "$w/facts" || grep -qx 'end-of-facts' "$w/facts";then
+  echo "FAIL: the artifact collector omitted an unreadable swapped fat header (exit $rc)"
+  cat "$w/facts" "$w/error"
+  exit 1
+ fi
+done
+
+# spec: scripts/artifact-facts.sh -- the Java class marker still permits a normal non-Mach-O member.
+printf '\312\376\272\276\000\000\000\064' > "$w/archive-tree/Example.class"
+(cd "$w/archive-tree" && tar -czf "$w/dist/native.tar.gz" Example.class)
+sh "$here/scripts/artifact-facts.sh" "$w/dist" 1.0.0-mavericks.1 "$w" > "$w/facts" 2> "$w/error"
+grep -qx 'end-of-facts' "$w/facts"
+if grep -q '^macho .*Example.class' "$w/facts";then
+ echo 'FAIL: the Java class marker was treated as Mach-O'
+ exit 1
+fi
 printf 'PASS: policy-packed-reader\n'
