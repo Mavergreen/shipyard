@@ -49,6 +49,44 @@ jobs:
         with: {fetch-depth: 0, persist-credentials: false}
       - run: sh build/version.sh auto
 YAML
+# spec: scripts/policy/workflow/history-checkouts.awk -- a checked-out helper
+#       in an independent path cannot repair an earlier shallow caller.
+cat > "$w/ordinary-history" <<'YAML'
+on: workflow_dispatch
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: .caller, fetch-depth: 1, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: .shipyard, fetch-depth: 0, persist-credentials: false}
+      - run: sh .shipyard/scripts/release-version.sh --root .caller --product unit
+YAML
+ordinary_history() {
+  sh "$here/scripts/policy/workflow/legacy-presence.sh" --shallow-history-evidence "$1" > "$w/ordinary-report"
+}
+ordinary_history "$w/ordinary-history"
+grep -q "$(printf 'fact\tversion-history-shallow\t')" "$w/ordinary-report" || {
+  echo 'FAIL: ordinary history accepted a shallow caller with a separate helper checkout';exit 1
+}
+sed 's/path: .caller, fetch-depth: 1/path: .caller, fetch-depth: 0/' "$w/ordinary-history" > "$w/ordinary-complete"
+ordinary_history "$w/ordinary-complete"
+if grep -q 'version-history-shallow' "$w/ordinary-report";then
+  echo 'FAIL: ordinary history rejected a complete caller with a separate helper checkout';exit 1
+fi
+sed 's|path: .shipyard, fetch-depth: 0|path: .caller/nested, fetch-depth: 0|' "$w/ordinary-history" > "$w/ordinary-overlap"
+ordinary_history "$w/ordinary-overlap"
+if grep -q 'version-history-shallow' "$w/ordinary-report";then
+  echo 'FAIL: ordinary history treated overlapping checkouts as independent';exit 1
+fi
+awk '/- run: sh/ {print "      - run: git -C .caller fetch --unshallow"} {print}' \
+  "$w/ordinary-history" > "$w/ordinary-repair"
+ordinary_history "$w/ordinary-repair"
+if grep -q 'version-history-shallow' "$w/ordinary-report";then
+  echo 'FAIL: ordinary history ignored a possible explicit history repair';exit 1
+fi
+
 run() {
  want=$1;expected=$2;name=$3
  git -C "$r" add -A
