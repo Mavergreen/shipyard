@@ -3183,8 +3183,7 @@ jobs:
     uses: Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1
 ```
 
-The reusable workflow checks out Shipyard into `.shipyard` and runs its source gate from the
-caller checkout. A repo can run this gate without installing Shipyard's CMake modules.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:91 -->
 
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:92 -->
 
