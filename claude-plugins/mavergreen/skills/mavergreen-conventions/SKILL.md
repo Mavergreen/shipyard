@@ -536,11 +536,7 @@ A consumer's Renovate config is **`.github/renovate.json`**: `{"$schema", "exten
 `config:recommended` + `automerge: true`.
 
 <!-- shipyard-policy retired renovate-automerge:3 -->
-- `MavericksShipyardConfig.cmake` scaffolds `.github/renovate.json` on every configure when it is
-  absent (opt out with `-DMAVERICKS_NO_RENOVATE_SCAFFOLD=ON`). So a repo that keeps its config
-  anywhere else, and configures through shipyard's CMake package, gets a second, preset-only config
-  written beside it by its first build. That dirties the tree `assert-tree-clean.sh` checks, and
-  Renovate reads only the first config it finds, so one of the two is silently dead.
+<!-- shipyard-policy retired renovate-automerge:4 -->
 <!-- shipyard-policy retired renovate-automerge:5 -->
 
 <!-- shipyard-policy retired renovate-automerge:6 -->
