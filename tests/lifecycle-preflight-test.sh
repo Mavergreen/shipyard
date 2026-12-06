@@ -362,10 +362,59 @@ printf 'Documentation only.\n' > "$r/README.md"
 publication_commit docs
 publication_plan docs-only-counter 0
 grep -qF 'counter shipping decision is no' "$w/docs-only-counter.report" || { echo 'FAIL: documentation-only counter prediction missing';exit 1; }
+# spec: scripts/release-plan.sh -- the same committed workflow predicts the counter plan without inventing a declared-state marker.
+counter_release_plan() {
+ plan_name=$1;expected_status=$2;context_repo=$3
+ cat > "$w/counter-context" <<EOF
+schema	shipyard-release-context/v1
+identity	product	shipyard
+identity	repository	$context_repo
+identity	model	auto-cut
+identity	event	push
+identity	ref	refs/heads/main
+identity	local-release	false
+identity	reconcile	false
+identity	package	true
+identity	modern-smoke	true
+identity	releases-complete	false
+end	10
+EOF
+ actual_status=0
+ sh "$here/scripts/release-plan.sh" --root "$r" --context "$w/counter-context" --out "$w/$plan_name.plan" > "$w/$plan_name.stdout" 2> "$w/$plan_name.stderr" || actual_status=$?
+ [ "$actual_status" = "$expected_status" ] || {
+  printf 'FAIL: %s expected status %s, got %s\n' "$plan_name" "$expected_status" "$actual_status"
+  cat "$w/$plan_name.stderr";exit 1
+ }
+ [ ! -s "$w/$plan_name.stdout" ]
+ if [ "$expected_status" != 0 ];then [ ! -e "$w/$plan_name.plan" ];fi
+}
+counter_release_plan counter-plan-docs 0 Mavergreen/shipyard
+grep -qFx "$(printf 'identity\treason\tcounter-nonshipping')" "$w/counter-plan-docs.plan"
 printf 'Runtime input.\n' > "$r/shipping-input"
 publication_commit shipping-change
 publication_plan changed-counter 0
 grep -qF 'counter shipping decision is yes' "$w/changed-counter.report" || { echo 'FAIL: shipping counter prediction missing';exit 1; }
+counter_release_plan counter-plan-shipping 0 Mavergreen/shipyard
+awk -F '\t' '
+ $1=="identity" && $2=="reason" && $3=="counter-shipping" {reason++}
+ $1=="identity" && $2=="version" && $3=="1.0.41" {version++}
+ $1=="identity" && $2=="state" && $3=="-" {state++}
+ $1=="identity" && $2=="execution-authority" && $3=="none" {authority++}
+ $1=="stage" && $2=="state" && $3=="skipped" {skip++}
+ $1=="stage" && $2=="sign" && $3=="required" && $4=="artifact" {sign++}
+ $1=="stage" && $2=="scan" && $3=="required" && $5=="after-attempt" {scan++}
+ $1=="stage" && $2=="final-artifacts" && $3=="required" && $4=="sign,notes" {final++}
+ END{exit !(reason==1 && version==1 && state==1 && authority==1 && skip==1 && sign==1 && scan==1 && final==1)}
+' "$w/counter-plan-shipping.plan"
+counter_release_plan other-counter-repository 2 Mavergreen/other
+git -C "$r" remote set-url origin https://github.com/Mavergreen/other.git
+counter_release_plan other-counter-origin 2 Mavergreen/shipyard
+grep -qF 'GitHub origin does not match the planned repository' "$w/other-counter-origin.stderr"
+git -C "$r" remote set-url origin https://github.com/Mavergreen/shipyard.git
+printf 'Dirty runtime input.\n' > "$r/shipping-input"
+counter_release_plan dirty-counter-source 2 Mavergreen/shipyard
+grep -qF 'counter source must match the committed checkout' "$w/dirty-counter-source.stderr"
+printf 'Runtime input.\n' > "$r/shipping-input"
 cp "$r/scripts/policy/rules/check-release-version.sh" "$w/source-shipping-helper"
 printf '#!/bin/sh\nprintf "yes\\n"\n' > "$r/scripts/policy/rules/check-release-version.sh"
 publication_commit changed-shipping-helper
