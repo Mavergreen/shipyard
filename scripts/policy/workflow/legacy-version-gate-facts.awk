@@ -56,10 +56,8 @@ END {
  if(!entry)exit
  runner_labels=(legacy_runner?json(legacy_runner,0):"\"\"")
  if(index(runner_labels,"matrix"))runner_labels=runner_labels (legacy_matrix?json(legacy_matrix,0):"\"\"")
- if(!index(runner_labels,"ubuntu-") || tolower(runner_labels)~/(macos|xcode|windows)-|self-hosted/) {
-  gsub(/[[:space:]]/,"",runner_labels)
-  print "version-finding\tofflinux\t" runner_labels
- }
+ gsub(/[[:space:]]/,"",runner_labels)
+ print "version-runner\t" runner_labels
  if(!has_publish_text)print "version-finding\tnopublishing"
  program=""
  for(i=1;i<=step_count;i++)program=program (i==1?"":"\n") run_text[version_steps[i]]

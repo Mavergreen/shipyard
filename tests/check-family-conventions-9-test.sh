@@ -100,6 +100,21 @@ case_dir vcmac
 edit "$d" '/^  version-check:/,/^  [a-z]/s/ubuntu-latest/macos-26/'; add "$d"
 fails "check 40c: version-check on macOS" "$d" 'version-check version-check: .*ubuntu-'
 
+# spec: scripts/policy/workflow/macos-jobs.sh -- the ordinary version gate requires a runner proved Ubuntu for every tuple.
+case_dir vclookalike
+edit "$d" '/^  version-check:/,/^  [a-z]/s/ubuntu-latest/not-ubuntu-latest/'; add "$d"
+fails "check 40c: a substring does not identify Ubuntu" "$d" 'version-check version-check: .*ubuntu-'
+
+case_dir vcallubuntu
+edit "$d" '/^  version-check:/,/^  [a-z]/s/    runs-on: ubuntu-latest/    strategy: {matrix: {runner: [ubuntu-latest, ubuntu-24.04]}}\
+    runs-on: ${{ matrix.runner }}/'; add "$d"
+passes "check 40c: all actual matrix runners are Ubuntu" "$d"
+
+case_dir vcmixedunknown
+edit "$d" '/^  version-check:/,/^  [a-z]/s/    runs-on: ubuntu-latest/    strategy: {matrix: {runner: [ubuntu-latest, arm-runner]}}\
+    runs-on: ${{ matrix.runner }}/'; add "$d"
+fails "check 40c: one Ubuntu tuple cannot qualify an unknown runner" "$d" 'version-check version-check: .*ubuntu-'
+
 case_dir vcnopub
 edit "$d" 's/ --publishing yes//'; add "$d"
 fails "check 40c: version-check without --publishing" "$d" 'version-check version-check: .*--publishing'

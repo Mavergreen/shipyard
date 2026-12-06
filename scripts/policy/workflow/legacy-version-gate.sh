@@ -46,10 +46,15 @@ awk -F '\t' '
  $1=="publisher" {publisher[$2]=1;named++}
  $1=="direct-publisher" {manual[$2]=1}
  $1=="mac" {mac[$2]=1}
+ $1=="linux" {linux[$2]=1}
+ $1=="version-runner" {runner_labels=$2}
  $1=="version-finding" {version_findings[++issues]=$2 ($3==""?"":" " $3)}
  END {
   if(!("version-check" in registered))print "missing"
-  else for(i=1;i<=issues;i++)print version_findings[i]
+  else {
+   if(!linux["version-check"])print "offlinux",runner_labels
+   for(i=1;i<=issues;i++)print version_findings[i]
+  }
   if(!named && ("publish" in registered))publisher["publish"]=1
   for(i=1;i<=count;i++)if((jobs[i] in manual) && !(jobs[i] in publisher))print "publisher",jobs[i]
   for(i=1;i<=count;i++) {
