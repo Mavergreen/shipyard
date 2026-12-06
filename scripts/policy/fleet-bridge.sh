@@ -33,13 +33,18 @@ publish() {
 }
 case "$w/" in "$root/"*)blocked 'temporary workspace is candidate-owned; select a host TMPDIR';;esac
 mkdir "$w/tmp"
-derived_repo=no
+origin=$(sh "$SELF/git-read.sh" "$root" github-repository 2>/dev/null) || origin=
 if [ -z "$repo" ];then
- repo=$(sh "$SELF/git-read.sh" "$root" github-repository) || blocked 'use --repo OWNER/REPO when no unique literal GitHub origin is available'
- derived_repo=yes
+ [ -n "$origin" ] || blocked 'use --repo OWNER/REPO when no unique literal GitHub origin is available'
+ repo=$origin
 fi
-
 printf '%s\n' "$repo" | awk -v github_repository_query=name -f "$SELF/github-repository.awk" > /dev/null || blocked 'invalid GitHub repository'
+matches_repository() {
+ LC_ALL=C awk -v selected="$repo" -v observed="$1" 'BEGIN{exit tolower(selected)!=tolower(observed)}'
+}
+if [ -n "$origin" ] && ! matches_repository "$origin";then
+ blocked 'explicit repository disagrees with the checkout GitHub origin'
+fi
 fleet=$(sh "$SELF/host-fleet.sh" "$root" 2>&1) || blocked "$fleet"
 trusted_scripts=$scripts
 case "$scripts/" in "$root/"*)
@@ -62,9 +67,9 @@ deferred_contracts=$(awk -F '\t' '$8=="planned" {n++} END{print n+0}' "$SELF/reg
 awk -v deferred_contracts="$deferred_contracts" -v provider_status="$provider_status" -v started="$started" -v ended="$ended" -f "$SELF/fleet-bridge-read.awk" "$w/desired" "$w/model" > "$w/records" || blocked 'Fleet report did not cover this source and its complete requirements'
 sh "$SELF/remote.sh" export --root "$root" --repo "$repo" --revision "$revision" > "$w/after" || blocked 'source configuration changed during audit'
 cmp -s "$w/desired" "$w/after" || blocked 'source or selected policy changed during audit'
-if [ "$derived_repo" = yes ];then
- current_repo=$(sh "$SELF/git-read.sh" "$root" github-repository) || blocked 'origin identity changed during audit'
- [ "$repo" = "$current_repo" ] || blocked 'origin identity changed during audit'
+current_origin=$(sh "$SELF/git-read.sh" "$root" github-repository 2>/dev/null) || current_origin=
+if [ -n "$origin$current_origin" ] && ! matches_repository "$current_origin";then
+ blocked 'origin identity changed during audit'
 fi
 printf 'schema\tshipyard-policy/v1\n' > "$w/report"
 cat "$w/records" >> "$w/report"
