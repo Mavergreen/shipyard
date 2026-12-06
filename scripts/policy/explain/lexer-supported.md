@@ -26,9 +26,11 @@ even when its extension is `.cmake`.
 Simple case labels and their alternatives are patterns. Direct commands in
 parenthesized case arms and substitutions inside double-quoted defaults are
 recognized in the measured forms. Spaced function headers and shell-shaped
-Python can still look like commands. Leading redirections, the documented
-wrapper forms, unquoted defaults with substitutions, and find's `-exec`
-arguments remain lexer limits. The quotations for source units 73 and 74
+Python can still look like commands. Reword the line or declare a genuinely
+Mac-only file macOS-only. Leading redirections, unquoted defaults with
+substitutions, and find's `-exec` arguments remain lexer limits. Measured
+wrapper misses include `nice otool`, `timeout 1 otool`, `env -u X otool`
+and `xargs -n 1 otool`. The quotations for source units 73 and 74
 below preserve the historical descriptions.
 
 ## Source context
