@@ -4,8 +4,9 @@
 set -eu
 LC_ALL=C;GIT_NO_REPLACE_OBJECTS=1;export LC_ALL GIT_NO_REPLACE_OBJECTS
 SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
-root=;snapshot=;revision=
+root=;snapshot=;revision=;tracked_only=no
 while [ $# -gt 0 ];do
+ if [ "$1" = --tracked-only ];then tracked_only=yes;shift;continue;fi
  [ $# -ge 2 ] || exit 2
  case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--revision)revision=$2;;*)exit 2;;esac
  shift 2
@@ -18,7 +19,13 @@ w=$(mktemp -d "${TMPDIR:-/tmp}/committed-source.XXXXXX");finished=0
 trap 'rc=$?;rm -rf "$w";if [ "$finished" != 1 ];then exit 2;fi;exit "$rc"' EXIT
 cp "$snapshot" "$w/provided";tr -d '\000' < "$w/provided" > "$w/nonul";cmp -s "$w/provided" "$w/nonul" || exit 2
 sh "$SELF/format.sh" validate "$w/provided" || exit 2
-sh "$SELF/snapshot.sh" --root "$root" --out "$w/before" || exit 2
+# spec: tests/packaged-release-preflight-test.sh -- both observations use the selected tracked-only or complete working checkout scope.
+snapshot_current() {
+ set -- --root "$root" --out "$1"
+ [ "$tracked_only" != yes ] || set -- "$@" --tracked-only
+ sh "$SELF/snapshot.sh" "$@"
+}
+snapshot_current "$w/before" || exit 2
 cmp -s "$w/provided" "$w/before" || exit 2
 sh "$SELF/git-read.sh" "$root" ls-tree -r --full-tree "$revision" > "$w/tree" 2> "$w/error" || exit 2
 [ ! -s "$w/error" ] || { cat "$w/error" >&2;exit 2; }
@@ -70,7 +77,7 @@ PERL
  case "$status" in 0|1);;*)exit 2;;esac
  [ ! -s "$w/error" ] || { cat "$w/error" >&2;exit 2; }
 fi
-sh "$SELF/snapshot.sh" --root "$root" --out "$w/after" || exit 2
+snapshot_current "$w/after" || exit 2
 cmp -s "$w/provided" "$w/after" || exit 2
 finished=1
 exit "$status"

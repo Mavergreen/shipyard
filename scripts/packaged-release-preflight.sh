@@ -52,12 +52,12 @@ source_frame() {
  clean sh "$SELF/policy/git-read.sh" "$root" status --porcelain=v1 --untracked-files=no --ignore-submodules=none > "$work/status" ||
   fail 'tracked checkout status could not be read'
  [ ! -s "$work/status" ] || fail 'tracked checkout differs from the committed source'
+ clean sh "$SELF/policy/snapshot.sh" --root "$root" --tracked-only --out "$1.snapshot" &&
+  clean sh "$SELF/policy/committed-source.sh" --root "$root" --tracked-only --snapshot "$1.snapshot" --revision "$sha" ||
+  fail 'tracked checkout differs from the committed source'
  for subject in INGREDIENTS.md UPSTREAM_VERSION;do
-  [ -f "$root/$subject" ] && [ ! -L "$root/$subject" ] || fail "$subject must be a regular file"
-  clean sh "$SELF/policy/git-read.sh" "$root" ls-tree "$sha" -- "$subject" > "$work/tree" &&
-   awk '$1~/^100(644|755)$/ && $2=="blob" {regular++} END{exit !(NR==1 && regular==1)}' "$work/tree" &&
-   clean sh "$SELF/policy/git-read.sh" "$root" show "$sha:$subject" > "$work/subject" &&
-   cmp -s "$work/subject" "$root/$subject" || fail "$subject must match the committed checkout"
+  awk -F '\t' -v subject="$subject" '$1=="subject" && $2==subject && $3=="file" && $7=="tracked" {n++} END{exit n!=1}' "$1.snapshot" ||
+   fail "$subject must be a regular tracked file"
  done
  clean sh "$SELF/policy/git-read.sh" "$root" version-refs > "$1" || fail 'release refs could not be read'
 }
@@ -66,7 +66,7 @@ source_frame "$work/before-refs"
 declaration=$(clean sh "$SELF/versioning.sh" --root "$root" --product "$product") || fail 'the product version declaration could not be read'
 case "$declaration" in
  "$(printf 'port\t')"|"$(printf 'port\tUPSTREAM_VERSION')");;
- *)fail 'the prototype requires a port with a root UPSTREAM_VERSION pin';;
+ *)fail 'this release decision requires a port with a tracked root UPSTREAM_VERSION pin';;
 esac
 
 effective_local=$local_release

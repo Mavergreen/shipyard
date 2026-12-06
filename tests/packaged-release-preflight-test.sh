@@ -57,6 +57,19 @@ printf '\n# Working-copy declaration\n' >> "$r/INGREDIENTS.md"
 run dirty-ingredients 2 - - - --event push --ref refs/heads/main
 grep -F 'tracked checkout differs from the committed source' "$w/error" >/dev/null
 cp "$w/committed-ingredients" "$r/INGREDIENTS.md"
+# spec: scripts/packaged-release-preflight.sh -- the committed bytes decide even when Git status hides a tracked edit.
+for hint in assume-unchanged skip-worktree;do
+ git -C "$r" update-index "--$hint" -- package.txt
+ printf 'hidden payload edit\n' > "$r/package.txt"
+ [ -z "$(git -C "$r" status --porcelain=v1 --untracked-files=no)" ] || exit 1
+ run "hidden-$hint" 2 - - - --event pull_request --ref refs/pull/1/merge
+ grep -F 'tracked checkout differs from the committed source' "$w/error" >/dev/null
+ printf 'original payload\n' > "$r/package.txt"
+ git -C "$r" update-index "--no-$hint" -- package.txt
+done
+printf 'local output\n' > "$r/untracked-output"
+run untracked-output 0 auto 1.2-mavericks.2 no --event pull_request --ref refs/pull/1/merge
+rm "$r/untracked-output"
 run plain-dispatch-without-shipping 0 auto 1.2-mavericks.2 no --event workflow_dispatch --ref refs/heads/topic
 run explicit-local-topic 0 local 1.2-mavericks.3 yes --event workflow_dispatch --ref refs/heads/topic --local-release true
 run reconcile-without-shipping 0 local 1.2-mavericks.3 no --event workflow_dispatch --ref refs/heads/main --reconcile true
