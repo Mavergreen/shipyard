@@ -201,7 +201,16 @@ else:
     missing_repo = {key: value for key, value in unknown_repo.items() if key != "isCrossRepository"}
     fork_sample = json.loads(env["SWEEP_PRS"])[1]
     missing_fork_head = {key: value for key, value in fork_sample.items() if key != "headRefOid"}
+    selected = dict(sample, number=3, headRefOid="e" * 40)
+    missing_number = {key: value for key, value in selected.items() if key != "number"}
+    missing_base = {key: value for key, value in selected.items() if key != "baseRefOid"}
+    bad_inventories = []
     for label, override in (
+        ("multiple valid documents", {"SWEEP_PRS": json.dumps([sample]) + "\n" + json.dumps([fork_sample])}),
+        ("missing same-repo number", {"SWEEP_PRS": json.dumps([sample, missing_number])}),
+        ("invalid same-repo branch", {"SWEEP_PRS": json.dumps([sample, dict(selected, headRefName="")])}),
+        ("missing selected base", {"SWEEP_PRS": json.dumps([sample, missing_base])}),
+        ("missing selected label identity", {"SWEEP_PRS": json.dumps([sample, dict(selected, labels=[{}])])}),
         ("missing fork head", {"SWEEP_PRS": json.dumps([sample, missing_fork_head])}),
         ("null same-repo head", {"SWEEP_PRS": json.dumps([fork_sample, dict(sample, headRefOid=None)])}),
         ("malformed fork head", {"SWEEP_PRS": json.dumps([sample, dict(fork_sample, headRefOid=fork_head + "\n")])}),
@@ -216,7 +225,14 @@ else:
         result = subprocess.run(["bash", "-ec", sw[0]["run"]], cwd=root, env={**env, **override},
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if result.returncode == 0 or status_log.read_text():
-            fail(f"sweep did not stop before posting statuses for {label}")
+            bad_inventories.append(label)
+    if bad_inventories:
+        fail("sweep did not stop before posting statuses for " + ", ".join(bad_inventories))
+
+    status_log.write_text("")
+    subprocess.run(["bash", "-ec", sw[0]["run"]], cwd=root, env={**env, "SWEEP_PRS": "[]"}, check=True)
+    if status_log.read_text():
+        fail("an empty inventory produced statuses")
 
     status_log.write_text("")
     subprocess.run(["bash", "-ec", last["run"]], cwd=root, env=env, check=True)
