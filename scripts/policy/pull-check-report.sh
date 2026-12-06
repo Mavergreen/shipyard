@@ -8,7 +8,7 @@ case "$mode:$#" in pull-check-report:11|pull-build-report:15);;*)exit 2;;esac
 [ "$2:$4:$6:$8:${10}" = --repo:--pull-request:--expected-head:--expected-base:--check-context ] || exit 2
 repository=$(printf '%s\n' "$3" | awk -v github_repository_query=name -f "$SELF/github-repository.awk") || exit 2
 case "$5" in ''|0*|*[!0-9]*)exit 2;;esac
-case "$7:$9" in *[!0-9a-f:]*)exit 2;;esac
+case "$7$9" in *[!0123456789abcdef]*)exit 2;;esac
 [ "${#7}" = 40 ] && [ "${#9}" = 40 ] && [ -n "${11}" ] || exit 2
 encoded_context=$(printf '%s' "${11}" | sh "$SELF/format.sh" encode) || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/pull-check-report.XXXXXX");trap 'rm -rf "$w"' EXIT

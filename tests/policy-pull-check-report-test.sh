@@ -29,10 +29,11 @@ cat > "$w/report.json" <<'JSON'
  "protection_reason":"same-current-app-bound-context"
 }
 JSON
+head=def3be4a04bed8994582ad46994d6eba299d95c7
+base=13787ad40167c44664e6c1a75811b4c370e8ce22
 run() {
  sh "$policy/remote.sh" pull-check-report --repo Mavergreen/container-tools --pull-request 84 \
-  --expected-head def3be4a04bed8994582ad46994d6eba299d95c7 \
-  --expected-base 13787ad40167c44664e6c1a75811b4c370e8ce22 --check-context version-check
+  --expected-head "$head" --expected-base "$base" --check-context version-check
 }
 run < "$w/report.json" > "$w/out"
 sh "$policy/format.sh" validate "$w/out"
@@ -58,5 +59,18 @@ do
  [ "$rc" = 2 ] || { echo "FAIL: unexpectedly accepted $change";exit 1; }
  sh "$policy/format.sh" validate "$w/out"
  awk -F '\t' '$1=="result" && $2=="branch-checks-real" && $3=="blocked" {n++} END{exit n!=1}' "$w/out"
+done
+valid_head=$head;valid_base=$base
+for revision in head base;do
+ head=$valid_head;base=$valid_base
+ case "$revision" in
+  head)original=$head;head=":${head#?}";candidate=$head;;
+  base)original=$base;base=":${base#?}";candidate=$base;;
+ esac
+ sed "s/$original/$candidate/g" "$w/report.json" > "$w/candidate"
+ rc=0;run < "$w/candidate" > "$w/out" || rc=$?
+ [ "$rc" = 2 ] && [ ! -s "$w/out" ] || {
+  echo "FAIL: did not reject malformed expected $revision revision";exit 1;
+ }
 done
 printf '%s\n' 'PASS: policy-pull-check-report'
