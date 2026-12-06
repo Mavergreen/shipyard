@@ -206,7 +206,7 @@ updaters, signing, or compat checks:**
 
 | Facility (CMake fn · script) | Does | Don't hand-roll |
 |---|---|---|
-| `mavericks_build_mode` · `MavericksMode` · `mavericks_mode.sh` | reports the build host: `mavericks` on a 10.9.x host, `modern` anywhere else | arch/host detection |
+| `mavericks_build_mode` · `MavericksMode` · `mavericks_mode.sh` | `shipyard-check --explain shared-helper-only`<br>`shipyard-check --explain build-mode-values` <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:26 --> | |
 | `mavericks_fetch_sdk · fetch_sdk.sh` | `shipyard-check --explain sdk-fetch-only`<br>`shipyard-check --explain sdk-pin` <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:27 --> | |
 | `RequireAppleClang` | enforces Apple `/usr/bin/clang` for a configure that still declares it; every caller is a leftover, not an exception (see "The compiler: clang22 on every host") | assuming the toolchain |
 | `mavericks_assert_binary_compatible` · `MavericksCompatGuard` · `assert_binary_compatible.sh` | proves a built binary is 10.9-safe (floor + recorded SDK + symbol set; with `OBJC_STRICT`, every Objective-C send) | a bespoke compat check |
