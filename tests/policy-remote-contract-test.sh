@@ -22,6 +22,37 @@ if ! awk -F '\t' '$1=="desired" && $2=="automerge-enabled" && $3=="Mavergreen/de
  fail 'native export does not bind the canonical registry rule to its existing capability'
 fi
 revision=$(awk -F '\t' '$1=="identity" && $2=="source-revision" {print $3}' "$w/desired")
+# spec: scripts/policy/remote-input.awk -- a correct subject cannot overwrite a different subject for the same rule.
+for rule in repo-public org-secret-only github-required-checks remote-audit settled-required;do
+ cap=github-required-checks
+ locator='required-check-metadata:%s/main'
+ case "$rule" in
+  repo-public)cap=github-repository-visibility;expected=public;locator='/repos/%s';;
+  org-secret-only)cap=github-organization-secret-shadowing;expected=MAVERICKS_VM_KEY,PINS_BOT_PRIVATE_KEY,SPARKLE_PRIVATE_KEY;locator='/repos/%s/actions/secrets';;
+  github-required-checks)expected=no-workflows-at-selected-revision;;
+  remote-audit)expected=declared-contexts:;;
+  settled-required)expected=ingredients-settled;;
+ esac
+ {
+  awk -F '\t' 'BEGIN{OFS=FS} $1=="schema"{print} $1=="identity"{if($2=="kind")$3="observations";print}' "$w/desired"
+  for subject in Mavergreen/other Mavergreen/demo;do
+   printf 'desired\t%s\t%s\t%s\t%s\trepository\t%s\n' "$rule" "$subject" "$cap" "$expected" "$revision"
+   case "$rule" in
+    repo-public)value=public;;
+    org-secret-only)value='[]';;
+    *)value=;;
+   esac
+   observation=$(printf "$locator" "$subject")
+   printf 'observation\t%s\t%s\toperator\tobserved\t%s\t%s\t2026-12-04T00:00:00Z\n' "$rule" "$subject" "$value" "$observation"
+  done
+  printf 'end\t9\n'
+ } > "$w/input"
+ rc=0
+ sh "$scripts/policy/remote.sh" evaluate < "$w/input" > "$w/out" 2> "$w/error" || rc=$?
+ if [ "$rc" != 2 ] || [ -s "$w/out" ];then
+  fail "mixed repository subjects accepted for $rule (exit $rc)"
+ fi
+done
 for scenario in true false unreadable;do
  status=observed;value=$scenario;want=0;verdict=pass
  case "$scenario" in false)want=1;verdict=fail;;unreadable)status=cannot-read;value=-;want=2;verdict=blocked;;esac

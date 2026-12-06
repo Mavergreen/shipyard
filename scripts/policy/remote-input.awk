@@ -38,23 +38,23 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
   }
   if($4=="github-repository-visibility" || $2=="repo-public") {
    if($4!="github-repository-visibility" || $2!="repo-public" || $5!="public" || $6!="repository")fail("invalid public repository requirement")
-   visibility_subject=$3
+   visibility_subject[$3]=1
   }
   if($4=="github-organization-secret-shadowing" || $2=="org-secret-only") {
    if($4!="github-organization-secret-shadowing" || $2!="org-secret-only" || $5!="MAVERICKS_VM_KEY,PINS_BOT_PRIVATE_KEY,SPARKLE_PRIVATE_KEY" || $6!="repository")fail("invalid organization secret shadowing requirement")
-   shadow_subject=$3
+   shadow_subject[$3]=1
   }
   if($2=="github-required-checks" && $5=="no-workflows-at-selected-revision") {
    if($4!="github-required-checks" || $6!="repository")fail("invalid source-only required-check requirement")
-   absence_subject=$3
+   absence_subject[$3]=1
   }
   if($2=="remote-audit") {
    if($4!="github-required-checks" || index($5,"declared-contexts:")!=1 || $6!="repository")fail("invalid remote settings audit requirement")
-   audit_subject=$3
+   audit_subject[$3]=1
   }
   if($2=="settled-required") {
    if($4!="github-required-checks" || $5!="ingredients-settled" || $6!="repository")fail("invalid settled status requirement")
-   settled_subject=$3
+   settled_subject[$3]=1
   }
   if($4=="github-topics" || $2~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption|repository-subject-topics)$/) {
    if($4!="github-topics" || $2!~/^(github-topics|repository-family-topics|repository-kind-topic|repository-topic-validity|repository-topics-exemption|repository-subject-topics)$/ || $5!="valid" || $6!="repository")fail("invalid topic requirement")
@@ -72,10 +72,10 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
 }
 END {
  if(!done || !nr)fail("incomplete input")
- if(shadow_subject!="" && shadow_subject!=values["repository"])fail("wrong organization secret shadowing subject")
- if(absence_subject!="" && absence_subject!=values["repository"])fail("wrong source-only required-check subject")
- if(audit_subject!="" && audit_subject!=values["repository"])fail("wrong remote settings audit subject")
- if(settled_subject!="" && settled_subject!=values["repository"])fail("wrong settled status subject")
+ for(subject in shadow_subject)if(subject!=values["repository"])fail("wrong organization secret shadowing subject")
+ for(subject in absence_subject)if(subject!=values["repository"])fail("wrong source-only required-check subject")
+ for(subject in audit_subject)if(subject!=values["repository"])fail("wrong remote settings audit subject")
+ for(subject in settled_subject)if(subject!=values["repository"])fail("wrong settled status subject")
  if(topic_subject!="" && topic_subject!=values["repository"])fail("wrong topic subject")
  for(rule in topic_rule) {
   k=rule SUBSEP topic_subject
@@ -86,7 +86,7 @@ END {
  }
  for(subject in settings_subject)if(subject!=values["repository"])fail("wrong repository settings subject")
  for(subject in secret_eligibility_subject)if(subject!=values["repository"])fail("wrong repository secret eligibility subject")
- if(visibility_subject!="" && visibility_subject!=values["repository"])fail("wrong public repository subject")
+ for(subject in visibility_subject)if(subject!=values["repository"])fail("wrong public repository subject")
  if(!github_repository_valid(values["repository"]))fail("invalid GitHub repository identity")
  if(length(values["source-sha256"])!=64 || values["source-sha256"]!~/^[0-9a-f]+$/)fail("invalid source digest")
  if(values["kind"]!="observations" || values["policy-version"]!=version)fail("wrong policy identity")
