@@ -25,11 +25,16 @@ check_stage_product_caller() (
   done
   if [ -n "$builds_pkg" ] && [ -z "$staged_by" ] && ! deviated product-layout "$REL"; then
     staged=""
-    for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -v '^tests/'); do
-      grep -v '^[[:space:]]*#' "$f" 2>/dev/null \
+    stage_sources=$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt') ||
+      fail "could not list tracked inputs for the staging check" "restore readable tracked source"
+    while IFS= read -r f; do
+      case "$f" in ''|tests/*) continue;; esac
+      grep -v -- '^[[:space:]]*#' "$f" 2>/dev/null \
         | grep -Eq '(^|[;&|`]|[$]\(|[[:space:]]then|[[:space:]]do|[[:space:]]exec|^then|^do|^exec|^[[:space:]]*-?[[:space:]]*run:|[[:space:](]COMMAND)[[:space:]]*((if|elif|while|until|!)[[:space:]]+)*((/bin/)?sh([[:space:]]+-[A-Za-z]+)*[[:space:]]+[^[:space:]=]*stage_product\.sh|[^[:space:]=]*/stage_product\.sh)"*([[:space:]]|$)' \
         && { staged="$f"; break; }
-    done
+    done <<STAGE_SOURCES
+$stage_sources
+STAGE_SOURCES
     [ -n "$staged" ] || fail "this repo builds a .pkg ($builds_pkg) but never calls stage_product.sh -- its install scripts and manifest are hand-rolled" \
                             "stage the product under usr/local/mavergreen/<name>/ and call \$SHIPYARD_SCRIPTS/stage_product.sh (see the conventions skill, 'Install layout'), declare '- staged-by:<library>: <reason>' if a pinned library's build calls it (components/<library>/version), or declare '- product-layout: <reason>' under INGREDIENTS.md's ## Conformance deviations"
   fi

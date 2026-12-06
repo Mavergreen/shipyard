@@ -72,12 +72,16 @@ passes "check 35: a comment is not a call" "$work/pk-comment"
 
 # spec: SKILL.md "Family conventions" check 21 -- stevedore's component and product commands, and
 #       build_component_pkg.sh and set_install_floor.sh, also build a pkg; the path is grandfatherable.
-stv() {  # $1 = label, $2 = line
-  d="$work/stv-$1"; mkrepo7 "$d"; printf '#!/bin/sh\n%s\n' "$2" > "$d/build/pkg.sh"; add "$d"
+stv() {  # $1 = label, $2 = line, $3 = leaf (optional)
+  d="$work/stv-$1"; mkrepo7 "$d"; printf '#!/bin/sh\n%s\n' "$2" > "$d/build/${3:-pkg.sh}"; add "$d"
 }
 stv component 'stevedore component --root stage out.pkg'
 fails "check 21: stevedore component" "$work/stv-component" 'builds a .pkg (build/pkg.sh via stevedore)'
 fails "check 21: stevedore component" "$work/stv-component" 'check-artifact-conformance.sh'
+
+stv spaced 'stevedore component --root stage out.pkg' 'pkg builder.sh'
+fails "check 21: a tracked packager path can contain spaces" "$work/stv-spaced" 'builds a .pkg (build/pkg builder.sh via stevedore)'
+fails "check 21: the spaced packager still needs conformance" "$work/stv-spaced" 'check-artifact-conformance.sh'
 stv product '"$SD" product --distribution d.xml out.pkg'
 passes "check 21: a product subcommand on a variable is invisible" "$work/stv-product"
 stv product2 'stevedore product --distribution d.xml out.pkg'
