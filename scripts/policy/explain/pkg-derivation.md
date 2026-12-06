@@ -6,6 +6,12 @@ applications and their package links, and adds declared package-only
 paths. Publication preserves unrelated stage files and rolls back its
 new outputs if a move fails.
 
+Use `--pkg-only SRC=DEST` for a package-only path such as an uninstall hook.
+The derivation requires a vacant relative destination inside the archive
+tree. The special case is the exact relative link to a required sibling
+product at the root of its removed bundle. The derivation rejects other
+replacements and additions inside removed bundles.
+
 Implementation: `scripts/stage_pkg_from_archive.sh` and
 `scripts/derive_pkg_tree.sh`. Tier: package-stage operation.
 
@@ -26,6 +32,8 @@ Binding: Finding:  archive-primary/pkg-derivation: archive primary, derive pkg i
 ### standalone-archive:6 (2737–2738)
 
 Binding: Finding:  pkg-derivation: add declared --pkg-only SRC=DEST paths only where archive has nothing.
+
+The original instruction below predates the verified sibling-link case.
 
 > 3. **Add the pkg-only paths**, `--pkg-only SRC=DEST`, where the archive has nothing: an uninstall
 >    hook that names the install location, say.
