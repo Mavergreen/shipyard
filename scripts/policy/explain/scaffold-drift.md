@@ -9,8 +9,18 @@ planner callers. Products own their README, ingredients, version inputs and
 build recipe. A checkout without a scaffold manifest is not applicable. An
 invalid, untracked or unavailable manifest blocks the check.
 
-Historical templates and automatic CMake scaffolding require separate adoption
-work. The rule reads candidate files without executing them.
+The rule reads candidate files without executing them. The installed
+CMake package has a separate configure-time scaffold. In a Git
+checkout it creates a missing `.github/renovate.json` with the shared
+preset. An existing file is preserved. Set
+`-DMAVERICKS_NO_RENOVATE_SCAFFOLD=ON` to suppress creation.
+The installed configure fixture also verifies that a directory
+without Git metadata receives no file.
+
+An alternate config remains in place when configure creates the
+canonical file. The tree-clean assertion reports that extra write.
+The checkout rule for misplaced Renovate configuration is
+`shipyard-check --explain renovate-path`.
 
 ## Source context
 

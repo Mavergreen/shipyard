@@ -6,6 +6,11 @@ Runner: `scripts/policy/rules/renovate.sh`. Tier: checkout.
 
 The same eight alternative tracked filenames as legacy check 26 fail even beside `.github/renovate.json`. Untracked scratch is not a shipped subject. Existing shared deviation declarations retain their matcher semantics and produce an actual `exempt-with-record` reason for each matching path. Every tracked config is inspected independently. Missing configs are not applicable to this location rule; presence, scaffolding, JSON schema and the shared preset retain separate obligations. Changed or unbound declarations block inspection; a canonical symlink is not regular source. Exported tracked provenance uses the same path set.
 
+If ordinary CMake configure creates the missing canonical file,
+an existing alternate configuration can still take precedence.
+Renovate uses the first matching location in its search order.
+[Renovate configuration locations](https://docs.renovatebot.com/configuration-options/#locations-for-configuration-filenames)
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

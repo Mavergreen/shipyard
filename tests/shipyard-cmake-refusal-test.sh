@@ -146,4 +146,46 @@ out="$("$fx/shipyard/bin/cmake" --build "$w/regen" 2>&1)" \
 printf '%s' "$out" | grep -q "DIR=$fx/shipyard/share/cmake/MavericksShipyard" \
   || { echo "FAIL: the build did not re-run configure; got:"; echo "$out"; exit 1; }
 
+# spec: MavericksShipyardConfig.cmake -- configuring through the installed package scaffolds only an absent canonical Renovate config in a Git checkout.
+scaffold="$w/scaffold"
+alternate="$scaffold/renovate.json"
+canonical="$scaffold/.github/renovate.json"
+mkdir -p "$scaffold"
+cp "$w/c/CMakeLists.txt" "$scaffold/"
+printf '%s\n' '{"description":"existing alternate config"}' > "$w/alternate"
+cp "$w/alternate" "$alternate"
+git -C "$scaffold" init -q
+git -C "$scaffold" add -A
+git -C "$scaffold" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
+(cd "$scaffold" && RUNNER_TEMP="$w" sh "$root/scripts/assert-tree-clean.sh" --record) > "$w/scaffold-diff.log" \
+  || { echo 'FAIL: could not record the checkout before configure';cat "$w/scaffold-diff.log";exit 1; }
+"$sc" -S "$scaffold" -B "$w/scaffold-build" > "$w/scaffold.log" 2>&1 ||
+  { echo 'FAIL: configuring a checkout with an alternate Renovate file';cat "$w/scaffold.log";exit 1; }
+cmp "$w/alternate" "$alternate"
+sh "$root/scripts/policy/structured/read.sh" read-json "$canonical" --out "$w/scaffold-model"
+awk -F '\t' '
+  $1=="scalar" && $2=="$/$schema" && $3=="string" && $4=="https://docs.renovatebot.com/renovate-schema.json" {schema++}
+  $1=="scalar" && $2=="$/extends/0" && $3=="string" && $4=="github>Mavergreen/shipyard" {preset++}
+  END {exit schema!=1 || preset!=1}
+' "$w/scaffold-model"
+if (cd "$scaffold" && RUNNER_TEMP="$w" sh "$root/scripts/assert-tree-clean.sh") >> "$w/scaffold-diff.log" 2>&1; then
+  echo 'FAIL: tree assertion passed after configure wrote the second Renovate configuration'
+  exit 1
+fi
+grep -F '.github/renovate.json' "$w/scaffold-diff.log"
+cp "$w/alternate" "$canonical"
+"$sc" -S "$scaffold" -B "$w/scaffold-build" > "$w/scaffold-reconfigure.log" 2>&1 ||
+  { echo 'FAIL: reconfiguring with an existing canonical Renovate file';cat "$w/scaffold-reconfigure.log";exit 1; }
+cmp "$w/alternate" "$canonical"
+
+mkdir -p "$w/no-scaffold"
+cp "$w/c/CMakeLists.txt" "$w/no-scaffold/"
+"$sc" -S "$w/no-scaffold" -B "$w/no-scaffold-build" > "$w/no-scaffold.log" 2>&1 ||
+  { echo 'FAIL: configuring a source directory without Git';cat "$w/no-scaffold.log";exit 1; }
+test ! -e "$w/no-scaffold/.github/renovate.json"
+git -C "$w/no-scaffold" init -q
+"$sc" -DMAVERICKS_NO_RENOVATE_SCAFFOLD=ON -S "$w/no-scaffold" -B "$w/no-scaffold-build" > "$w/scaffold-optout.log" 2>&1 ||
+  { echo 'FAIL: configuring with the Renovate scaffold opt-out';cat "$w/scaffold-optout.log";exit 1; }
+test ! -e "$w/no-scaffold/.github/renovate.json"
+
 echo "PASS: shipyard-cmake-refusal"
