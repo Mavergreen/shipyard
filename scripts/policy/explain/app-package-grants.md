@@ -22,6 +22,10 @@ establish a role. Actual provider changes use their own authority and
 readback. A successful App token job at an earlier revision is separate
 evidence from the grant sampled here.
 
+The explicit Fleet configuration audit also binds each App observation to
+the source-selected report repository. A missing installation diagnosis
+requires a matching organization installation inventory observation.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

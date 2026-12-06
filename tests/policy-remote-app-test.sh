@@ -10,13 +10,18 @@ version=$(sh "$S" version)
 revision=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 source=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 facts='{"schema":"github-app-access-metadata/v1","repository_id":123,"organization_id":9,"installation_id":23,"app_id":42,"app_slug":"mavergreen-pins-bot","repository_selection":"selected","selected_repository":true,"suspended":false,"permissions":{"contents":"write","metadata":"read"}}'
-run() {
- want=$1;status=$2;value=$3;rc=0
- location=${4:-app-installation-metadata:Mavergreen/demo/23}
+evaluate() {
+ status=$1;value=$2
+ location=${3:-app-installation-metadata:Mavergreen/demo/23}
+ subject=${4:-Mavergreen/demo}
  { printf 'schema\tshipyard-remote/v1\nidentity\tkind\tobservations\nidentity\tpolicy-version\t%s\nidentity\trepository\tMavergreen/demo\nidentity\tsource-revision\t%s\nidentity\tsource-sha256\t%s\n' "$version" "$revision" "$source"
- printf 'desired\tgithub-app-access\tMavergreen/demo\tgithub-app-access\tmavergreen-pins-bot\trepository\t%s\n' "$revision"
- printf 'observation\tgithub-app-access\tMavergreen/demo\tgithub.com/operator\t%s\t%s\t%s\t2026-12-04T00:00:00Z\nend\t7\n' "$status" "$value" "$location"; } > "$w/input"
- sh "$S" evaluate < "$w/input" > "$w/out" 2> "$w/error" || rc=$?
+ printf 'desired\tgithub-app-access\t%s\tgithub-app-access\tmavergreen-pins-bot\trepository\t%s\n' "$subject" "$revision"
+ printf 'observation\tgithub-app-access\t%s\tgithub.com/operator\t%s\t%s\t%s\t2026-12-04T00:00:00Z\nend\t7\n' "$subject" "$status" "$value" "$location"; } > "$w/input"
+ rc=0;sh "$S" evaluate < "$w/input" > "$w/out" 2> "$w/error" || rc=$?
+}
+run() {
+ want=$1;shift
+ evaluate "$@"
  [ "$rc" = "$want" ] || { echo "FAIL: App metadata returned $rc expected $want";cat "$w/error" "$w/out";exit 1; }
 }
 run 0 observed "$facts"
@@ -43,6 +48,22 @@ run 2 observed '{}'
 run 2 unsupported-token -
 run 2 denied -
 run 2 transient -
-run 1 missing -
+# spec: scripts/policy/remote.sh -- App facts must belong to the report repository and absence must come from its organization inventory.
+rejected=
+evaluate observed "$facts" app-installation-metadata:Mavergreen/other/23 Mavergreen/other
+[ "$rc" = 2 ] && [ ! -s "$w/out" ] || rejected="$rejected foreign-app-access=$rc"
+unselected=$(printf '%s\n' "$facts" | sed 's/selected_repository":true/selected_repository":false/')
+evaluate observed "$unselected" app-installation-metadata:Mavergreen/other/23 Mavergreen/other
+[ "$rc" = 2 ] && [ ! -s "$w/out" ] || rejected="$rejected foreign-app-grant=$rc"
+for endpoint in /orgs/Other/installations app-installation-metadata:Mavergreen/demo/23;do
+ evaluate missing '' "$endpoint"
+ if [ "$rc" = 2 ];then
+  awk -F '\t' '$1=="result" && $2=="github-app-access" && $3=="blocked" && $5=="" {n++}
+              $1=="intent" {bad=1} END{exit (bad || n!=1)}' "$w/out" ||
+   { echo 'FAIL: unrelated App absence did not produce a scoped blocked result';exit 1; }
+ else rejected="$rejected $endpoint=$rc";fi
+done
+[ -z "$rejected" ] || { echo "FAIL: accepted unbound App evidence:$rejected";exit 1; }
+run 1 missing '' /orgs/Mavergreen/installations
 if grep '^intent' "$w/out" >/dev/null;then echo 'FAIL: missing installation manufactured an API grant';exit 1;fi
 printf 'PASS: policy-remote-app\n'

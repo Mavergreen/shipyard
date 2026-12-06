@@ -28,7 +28,7 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
  if($1=="desired") {
   if(NF!=7 || $2!~/^[a-z][a-z0-9-]*$/ || $3=="" || $5=="" || $6=="" || $7=="")fail("invalid requirement")
   if($4!~/^github-(automerge|required-checks|actions-policy|secret-eligibility|secret-runtime|app-access|package-access|topics|repository-visibility|organization-secret-shadowing)$/)fail("unknown capability")
-  if($4=="github-automerge" || $4=="github-actions-policy") {
+  if($4=="github-automerge" || $4=="github-actions-policy" || $4=="github-app-access") {
    if($6!="repository")fail("invalid repository settings requirement")
    settings_subject[$3]=1
   }

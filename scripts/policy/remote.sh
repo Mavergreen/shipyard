@@ -223,7 +223,9 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
     fi;;
    github-app-access)
     if [ "$desired" != mavergreen-pins-bot ];then remedy=unsupported-app-requirement
-    elif [ "$status" = missing ];then verdict=fail;remedy=configure-existing-app-repository-access
+    elif [ "$status" = missing ];then
+     if [ "$locator" = "/orgs/${subject%%/*}/installations" ];then verdict=fail;remedy=configure-existing-app-repository-access
+     else remedy=app-access-needs-complete-installation-metadata;value=;fi
     else
      printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/app.json" || exit 2
      rm -f "$w/app.model"
