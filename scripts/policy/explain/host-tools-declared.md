@@ -34,7 +34,11 @@ It covers `otool`, `lipo`, `sw_vers`, `installer`, `pkgutil`,
 these names from command recognition fails that suite. A Linux
 runtime test can also reveal a missed call by executing its path.
 
-The source-unit quotations for 67 and 69 below retain the older wording.
+The source-unit quotations for 29, 67 and 69 below retain the older wording.
+The numbered Check 22 was introduced after tools such as `otool` and `sw_vers`
+escaped the existing shell portability check and failed on Linux. On a product
+checkout with a canonical release workflow, the ordinary family gate invokes
+this audit. The shared family conventions workflow calls that same gate.
 
 ## Source context
 
