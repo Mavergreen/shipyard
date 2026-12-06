@@ -14,8 +14,9 @@ registered libcxx22 install name
 The compiled fixture also loads a runtime with the same basename and a
 `libcxx22` parent from a private vendor path, which is reported. The installed
 package reader also resolves a loader-relative reference when the target file
-is physically present in the measured package. It reports a private copy and
-retains the canonical runtime and links that resolve to it. For an executable
+is a readable dylib with the importing architecture in the measured package.
+A text file or an image for another architecture cannot establish a selected
+runtime. The check retains canonical system and family runtime aliases. For an executable
 directly importing `@executable_path/.../libc++abi.1.dylib`, the reader can
 prove a same-slice dylib at the resolved package-contained path. For
 `@rpath/libc++abi.1.dylib`, it can prove the same in the first run-path entry

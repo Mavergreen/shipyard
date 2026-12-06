@@ -111,13 +111,10 @@ cxxabi_facts() {  # $1 = artifact, $2 = file, $3 = encoded path, $4 = volume, $5
   printf '%s\n' "$_cx" | while read -r _ca _ck _cv; do
     [ "$_ck" = loads ] || continue
     _cx_selected=$_cv
-    # spec: tests/artifact-facts-cxxabi-test.sh -- a pkg's actual adjacent private copy remains visible through a loader-relative command.
+    _cx_lookup=
     case "$1:$_cv" in
       *.pkg:@loader_path/*libc++abi.1.dylib)
-        if _cx_resolved=$(shipyard_standalone_resolve_link "$4" "$(dirname "./$5")/${_cv#@loader_path/}" volume) &&
-           { [ "$_cx_resolved" = /usr/lib/libc++abi.dylib ] || [ -f "$4$_cx_resolved" ]; };then
-          _cx_selected=$_cx_resolved
-        fi;;
+        _cx_lookup="$(dirname "./$5")/${_cv#@loader_path/}" ;;
       *.pkg:@executable_path/libc++abi.1.dylib|*.pkg:@executable_path/*/libc++abi.1.dylib|*.pkg:@rpath/libc++abi.1.dylib)
         # spec: scripts/policy/explain/cxxabi-single.md -- resolve only against a measured main executable, not an unknown loader chain.
         printf '%s\n' "$6" | awk -v a="$_ca" '$1==a && $2=="EXECUTE" {found=1} END {exit !found}' || continue
@@ -131,13 +128,18 @@ cxxabi_facts() {  # $1 = artifact, $2 = file, $3 = encoded path, $4 = volume, $5
               /*) _cx_lookup="$_cx_first/${_cv#@rpath/}" ;;
               *) continue ;;
             esac ;;
-        esac
-        _cx_resolved=$(shipyard_standalone_resolve_link "$4" "$_cx_lookup" volume) || continue
+        esac ;;
+    esac
+    if [ -n "$_cx_lookup" ];then
+      # spec: tests/artifact-facts-cxxabi-test.sh -- a selected runtime must be a package-contained dylib for the consumer slice.
+      _cx_resolved=$(shipyard_standalone_resolve_link "$4" "$_cx_lookup" volume) || continue
+      if [ "$_cx_resolved" != /usr/lib/libc++abi.dylib ];then
         [ -f "$4$_cx_resolved" ] && [ -r "$4$_cx_resolved" ] || continue
         _cx_target=$(sh "$SELF/macho-slices.sh" "$4$_cx_resolved" 2>/dev/null) || continue
         printf '%s\n' "$_cx_target" | awk -v a="$_ca" '$1==a && $2=="DYLIB" {found=1} END {exit !found}' || continue
-        _cx_selected=$_cx_resolved ;;
-    esac
+      fi
+      _cx_selected=$_cx_resolved
+    fi
     case "$_cx_selected" in
       /usr/lib/libc++abi.dylib|/usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib|@*/libc++abi.1.dylib) : ;;
       *) printf 'cxxabi-loads %s %s %s %s\n' "$1" "$3" "$_ca" "$(printf '%s' "$_cv" | enc)" ;;
