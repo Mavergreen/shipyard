@@ -24,6 +24,14 @@ for release in absent yaml; do
     echo "FAIL: repeated Renovate preset value must fail with release workflow $release"; exit 1
   fi
   printf '%s\n' "$message" | grep -q '"ignoreTests": false, which repeats the shared preset'
+
+  printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"automerge":true}' > "$repo/.github/renovate.json"
+  git -C "$repo" add -A
+  if message=$(cd "$repo" && sh "$S" 2>&1); then
+    echo "FAIL: repeated shared automerge value passed with release workflow $release"
+    exit 1
+  fi
+  printf '%s\n' "$message" | grep -qF 'automerge'
   printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"ignoreTests":true,"packageRules":[{"automerge":false}],"customManagers":[{"customType":"regex","managerFilePatterns":["/^UPSTREAM_VERSION$/"]}]}' > "$repo/.github/renovate.json"
   git -C "$repo" add -A
   git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm override

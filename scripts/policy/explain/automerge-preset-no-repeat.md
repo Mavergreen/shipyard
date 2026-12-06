@@ -2,7 +2,19 @@
 
 State: implemented in the checkout tier.
 
-The native JSON reader verifies the tracked canonical Renovate configuration. A boolean `ignoreTests: false` repeats the shared preset and fails the check. The different value `true` remains legal under this rule. Missing reader evidence or invalid JSON blocks the check. The legacy family gate calls the same predicate even when a checkout lacks release.yml. Its numbered conventions fixture measures a committed canonical config with release.yaml, without a release workflow, and with the ordinary release.yml. It covers the explicit true override, malformed JSON, and missing or linked tracked inputs on the no-release path. The numbered rule 4 wording about other preset keys still requires separate coverage.
+The native JSON reader verifies the tracked canonical Renovate
+configuration. Both checkout gates compare complete direct values
+in a config extending `github>Mavergreen/shipyard` against the
+trusted `default.json`. This includes booleans, maps and lists.
+A deliberate override with a different value stays legal.
+The longstanding `ignoreTests: false` check also applies in a
+scoped package rule.
+
+Comparison covers the direct settings in Shipyard's shared file.
+The schema, preset selection and description fields carry metadata.
+A configuration inherited through another preset, and local
+values within a changed array or object, need their own evaluation.
+Missing reader or preset evidence blocks the check.
 
 ## Source context
 
