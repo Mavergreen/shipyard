@@ -1442,34 +1442,11 @@ publish itself.
   ```
   `publish-release.yml` re-derives the version at the commit it publishes and refuses a mismatch, or a
   version with no committed notes, before any upload.
-- **A repo's FIRST EVER release needs a README a human has read.** `publish-release.yml` refuses it
-  while the README still carries the generated marker line — plain visible prose under the heading,
-  not an HTML comment, so it renders on the repo's front page:
-  ```markdown
-  # <project>
-
-  **This README has not been read or edited by a human yet.** Until it has, this project cannot cut
-  its first release.
-  ```
-  A new repo ships that line; a human reads the README, makes it say what the project is, and
-  deletes it. The gate keys on the substring `not been read or edited by a human`, so the wording
-  around it is yours. Only the first release is gated — "has released before" is read as "has any
-  release" (the Releases API, `gh api repos/<repo>/releases?per_page=1`), because a repo that has
-  published has a README somebody shipped. **Not "has any tag"**: an earlier version of the check
-  tested that, and it fails open — a repo carrying an unrelated tag (a `backup/*` from a rebase, an
-  old annotation, anything a human pushed once) looks like it has already published and the gate
-  silently switches itself off, the worst behaviour available to a guard. Three such tags were found
-  sitting in one family checkout. This job checks out shipyard, never the calling repo, so there is
-  no working tree to read locally; `GH_TOKEN` is the job's own token, because the unauthenticated
-  API limit (60/hour) is shared across every runner's outbound IP and an authenticated read is the
-  difference between a guard and a coin flip. The README itself is fetched at the commit being
-  released (`target-commitish`, defaulting to `github.sha`), not the default branch's head — the
-  release is cut from that commit, and that is the README the release will be read beside; a missing
-  README is the underlying script's to refuse, so an empty fetch still runs it. Nothing inspects git
-  authorship: it cannot tell a human's edit from an assistant committing a human's words, and the
-  publish job has no checkout of your repo to inspect anyway. The point is narrow and worth it — the
-  README is the page every visitor lands on, and nobody reads their own front door until something
-  makes them.
+<!-- shipyard-policy retired publishing-a-release:5 -->
+<!-- shipyard-policy retired publishing-a-release:6 -->
+  Before the first release, a human reads the scaffolded README, makes it explain the project, and
+  removes the visible review marker. Run `shipyard-check --explain first-readme-reviewed` for the
+  gate's exact evidence and refusal conditions.
 
 - Put the assets **and** `RELEASE_NOTES.md` in that artifact. The workflow regenerates `SHA256SUMS`
   (so drop any local `shasum` step), uses the notes as the Release body, and **fails if the notes are
