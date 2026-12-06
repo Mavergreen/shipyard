@@ -402,6 +402,24 @@ for f in build/cross.sh .github/workflows/x.yml build/probe.cmake;do
 done
 (cd "$work/rosetta-argv" && git add -A && sh "$S") || { echo 'FAIL: declared translated commands must pass'; exit 1; }
 
+# spec: scripts/check-family-conventions.sh check 25 -- adjacent quoted shell pieces form one literal translator option.
+mkrepo "$work/rosetta-adjacent"
+adjacent_repo=$work/rosetta-adjacent
+printf '%s\n' '#!/bin/sh' 'ar"ch" -x86_"64" ./host-tool' > "$adjacent_repo/build/cross.sh"
+printf '%s\n' '#!/bin/sh' 'soft"wareupdate" --install-"rosetta"' > "$adjacent_repo/tests/prepare-test.sh"
+printf '%s\n' '#!/bin/sh' 'printf "%s\n" "ar""ch" "-x86""_64"' > "$adjacent_repo/build/example.sh"
+git -C "$adjacent_repo" add -A
+if out=$(cd "$adjacent_repo" && sh "$S" 2>&1);then
+  echo 'FAIL: Check 25 missed literal translated commands assembled from adjacent quoted pieces'
+  exit 1
+fi
+for f in build/cross.sh tests/prepare-test.sh;do
+  printf '%s\n' "$out" | grep -Fq "$f depends on Rosetta translation" || { printf '%s\n' "$out";exit 1; }
+  printf '\n- rosetta:%s: fixture expects a translated command\n' "$f" >> "$adjacent_repo/INGREDIENTS.md"
+done
+git -C "$adjacent_repo" add INGREDIENTS.md
+(cd "$adjacent_repo" && sh "$S") || { echo 'FAIL: adjacent quoted examples as data and covered commands should pass';exit 1; }
+
 # spec: SKILL.md "Family conventions" check 26 -- a Renovate config tracked anywhere but
 #       .github/renovate.json fails, naming the path and the git mv. The baseline (only
 #       .github/renovate.json) passes in the first case of

@@ -8,7 +8,7 @@ SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/rosetta-source.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 shell_calls() {
- awk -v check=workflow-argv -f "$SELF/../host-tools.awk" "$1" > "$w/argv" &&
+ awk -v check=workflow-argv -f "$SELF/../host-tools.awk" < "$1" > "$w/argv" &&
  awk -f "$SELF/rosetta-operands.awk" "$w/argv"
 }
 case "$1" in
