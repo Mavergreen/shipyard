@@ -164,4 +164,25 @@ reject_ingress repository-literal 's/"$GITHUB_REPOSITORY"/Mavergreen\/other/'
 reject_ingress inventory-file 's/--github-repository "$GITHUB_REPOSITORY"/--release-inventory fixture.tsv/'
 awk '/^          GH_TOKEN:/ {print "          GITHUB_REPOSITORY: Mavergreen/other"} {print}' "$w/reconcile" > "$release"
 run overridden-repository 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+# spec: scripts/policy/workflow/version-linux-steps.awk -- independent replay opt-in has no ingress to the packaged decision.
+awk '/^jobs:$/ {print "      final_byte_replay:\n        type: boolean\n        default: false"} {print}' "$w/reconcile" > "$w/replay"
+cp "$w/replay" "$release"
+run replay-input 0 gate 'the publisher requires the same validated tag and an affirmative publish decision'
+run replay-release-model 0 release-model 'packaged shipping and explicit local dispatch including other branches'
+sed '/^      final_byte_replay:$/,$s/default: false/default: true/' "$w/replay" > "$release"
+run replay-default-on 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+sed '/^      final_byte_replay:$/,$s/default: false/default: "false"/' "$w/replay" > "$release"
+run replay-string-default 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+sed '/^      final_byte_replay:$/,$s/type: boolean/type: string/' "$w/replay" > "$release"
+run replay-string-input 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+sed 's/^      final_byte_replay:/      unrelated_input:/' "$w/replay" > "$release"
+run unknown-dispatch-input 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+sed 's/inputs.local_release/inputs.final_byte_replay/' "$w/replay" > "$release"
+run replay-local-flag-override 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+sed 's/inputs.reconcile/inputs.final_byte_replay/' "$w/replay" > "$release"
+run replay-reconcile-flag-override 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+sed 's/--local-release "$LOCAL_RELEASE"/--local-release "$FINAL_BYTE_REPLAY"/' "$w/replay" > "$release"
+run replay-argv-override 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+awk '/^          GH_TOKEN:/ {print "          FINAL_BYTE_REPLAY: ${{ inputs.final_byte_replay }}"} {print}' "$w/replay" > "$release"
+run replay-environment-ingress 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
 printf 'PASS: policy-packaged-release-model\n'
