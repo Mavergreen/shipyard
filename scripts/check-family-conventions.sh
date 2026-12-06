@@ -1254,8 +1254,8 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
     fail "cannot inspect the tracked root .gitignore" "restore a writable temporary directory"
   fi
   for _d in .superpowers docs/superpowers .idea; do
-    if [ -n "$(git ls-files -- "$_d/" | head -1)" ]; then
-      fail "files are tracked under $_d/, which is never committed" \
+    if [ -n "$(git ls-files -- "$_d" | head -1)" ]; then
+      fail "entries are tracked at or under $_d, which is never committed" \
            "git rm -r --cached $_d (the files stay on disk), and make sure .gitignore ignores it"
     fi
   done

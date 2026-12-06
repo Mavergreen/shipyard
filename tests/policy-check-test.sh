@@ -34,6 +34,26 @@ rm "$p/INGREDIENTS.md"; git -C "$p" rm -q --cached INGREDIENTS.md
 run 1 --root "$p"
 grep -q 'ingredients-present' "$w/out" || fail 'missing ingredients must name the rule'
 printf 'ingredients\n' > "$p/INGREDIENTS.md"; git -C "$p" add INGREDIENTS.md
+# spec: scripts/policy/rules/checkout.sh -- classify exact private roots without changing the separate citation scope.
+mkdir -p "$p/docs" "$p/examples/.idea"
+ln -s private-notes "$p/.superpowers"
+printf '%s %s\n' QUEUE.md '#41' > "$p/.idea"
+ln -s old-plan "$p/docs/superpowers"
+printf 'public example\n' > "$p/.idea-template"
+printf 'public guide\n' > "$p/docs/superpowers-guide.md"
+printf 'nested example\n' > "$p/examples/.idea/settings"
+git -C "$p" add -f -- .superpowers .idea docs/superpowers .idea-template docs/superpowers-guide.md examples/.idea/settings
+run 1 --root "$p" --format records
+awk -F '\t' '
+  $1=="result" && $2=="working-files-private" && $3=="fail" && $5=="private work is tracked" {seen[$4]++}
+  $1=="result" && $2=="no-queue-citations" && $3=="fail" && $4==".idea" {citation++}
+  END{exit !(seen[".superpowers"]==1 && seen[".idea"]==1 && seen["docs/superpowers"]==1 &&
+             !seen[".idea-template"] && !seen["docs/superpowers-guide.md"] && !seen["examples/.idea/settings"] && citation==1)}
+' "$w/out" || fail 'private root entries and standalone citation scope must remain distinct'
+git -C "$p" rm -q --cached -- .superpowers .idea docs/superpowers
+run 0 --root "$p"
+rm "$p/.superpowers" "$p/.idea" "$p/docs/superpowers"
+
 mkdir -p "$p/.superpowers"; printf 'private\n' > "$p/.superpowers/QUEUE.md"
 git -C "$p" add -f .superpowers/QUEUE.md
 run 1 --root "$p"

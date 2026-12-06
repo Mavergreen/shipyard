@@ -103,11 +103,12 @@ case "$id" in
       done
     fi
   fi
-  awk -F '\t' '
+  awk -F '\t' -v rule="$id" '
+    BEGIN {private_root="^([.]superpowers|docs/superpowers|[.]idea)"}
     $1=="subject" && $7=="tracked" {
       p=$2; base=p; sub(/^.*\//,"",base)
       category="other"
-      if(p ~ /^([.]superpowers|docs\/superpowers|[.]idea)\//)category="private"
+      if(p ~ (private_root "/") || (rule=="working-files-private" && p ~ (private_root "$")))category="private"
       else if(tolower(base) ~ /^(backlog|queue|todo)([.](md|markdown|txt))?$/)category="queue"
       else if($3=="symlink" && $6 ~ /(BACKLOG|QUEUE)([.]md)? ?#[0-9]/)category="link-citation"
       else if($3=="file")category="source"
