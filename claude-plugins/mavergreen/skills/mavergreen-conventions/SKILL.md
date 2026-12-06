@@ -2635,7 +2635,7 @@ has nothing left to prune.
 | `exports-exclude` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain export-exclusions` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:12 --> | |
 | `replaces` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain system-replace-target` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:13 --> | |
 | `outside` | `shipyard-check --explain manifest-outside-complete` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:14 --> | |
-| `generated` | `--generated REL`, repeatable | files the product creates at install time outside its tree, which no payload carries (a preset's materialized viewer app); same shape rules as `outside`, never required to exist |
+| `generated` | `shipyard-check --explain manifest-generated` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:15 --> | |
 
 <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:16 -->
 
