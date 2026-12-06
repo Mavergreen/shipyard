@@ -577,10 +577,10 @@ waits for a green build. That only works if **your repo produces a CI status che
      printf '{"required_status_checks":{"strict":false,"contexts":["build"]},"enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null}' \
        | gh api -X PUT repos/OWNER/REPO/branches/main/protection --input -
      ```
-  The context is the build **job name** (`build`, `build-macos`, or a job's `name:` string) — read the exact string from a real check-run first
-  (`gh api repos/OWNER/REPO/commits/main/check-runs --jq '[.check_runs[].name]|unique'`); a typo requires a
-  check that never reports and **blocks every merge**. Without the required check, `allow_auto_merge` is
-  inert and the PR merges only on Renovate's next scan (still gated, just not instant).
+  Use the exact check-run name from an applicable workflow on the current pull request before configuring
+  the required context. A typo can require a check that never reports and **block every merge**.
+  Without the required check, `allow_auto_merge` is inert and the PR merges only on Renovate's next
+  scan (still gated, just not instant).
 
 **These two settings are the only conventions the gate cannot check — audit them.**
 `check-family-conventions.sh` reads a checkout, so every rule it enforces is file-shaped. "Allow
@@ -593,12 +593,11 @@ Run `sh scripts/audit-repo-settings.sh` (needs `gh`, and admin — reading branc
 admin-only, which is why this is not a CI gate). It prints both settings for every product repo and
 exits non-zero when a green bump could not merge.
 
-**Read the required context from a real check-run, never by analogy.** The context is the build job
-name, and the right one is a job that runs *on pull requests*. shipyard's own release job is named
-`build` but its workflow is push-only, so requiring `build` there would have blocked every PR
-forever. Its PR-visible check is `ci.yml`'s gate job, `required (ci)`, which needs `linux` and
-`package` (`sh scripts/required-checks.sh` prints it). Check first:
-`gh api repos/OWNER/REPO/commits/main/check-runs --jq '[.check_runs[].name]|unique'`
+**Verify the required context on the current pull request.** Match the exact observed check
+name to the current pull request head and an applicable workflow for its base branch. The Shipyard
+release workflow's `build` job runs on pushes to `main`. For pull requests to `main`,
+`sh scripts/required-checks.sh` discovers `ci.yml`'s `required (ci)` gate over `linux` and `package`.
+If the current pull request has reported no matching check, its outcome is still unproven.
 
 **Every build ingredient must be able to auto-update — wire a customManager when the standard managers
 don't reach it.** An ingredient nobody tracks goes stale silently and nothing reports it: swift-runtime
