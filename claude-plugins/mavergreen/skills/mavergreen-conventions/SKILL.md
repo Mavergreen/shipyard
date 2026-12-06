@@ -2751,7 +2751,7 @@ is the fact), twelve checks, each excusable only by a scoped, reasoned deviation
 | `base` | `shipyard-check --explain base` <!-- shipyard-policy retired where-a-product-may-install:10 --> | |
 | `updater` | `shipyard-check --explain updater`<br>`shipyard-check --explain updater-identity` <!-- shipyard-policy retired where-a-product-may-install:11 --> | |
 | `feed` | `shipyard-check --explain feed` <!-- shipyard-policy retired where-a-product-may-install:12 --> | |
-| `line` | a product of a line repo (one whose registered repo ends in `-<number>`) declares a line; a lined product's line, minus a `-cross` suffix (which goes when `scripts/retiring-cross-names` is empty, at the last pair family's merge), is its repo's suffix (`golang-126`) and its version's first one or two components without the dot (`1.26.8` → `126`, `22.1.1` → `22`) | the pkg filename |
+| `line` | `shipyard-check --explain line` <!-- shipyard-policy retired where-a-product-may-install:13 --> | |
 | `repository` | `shipyard-check --explain repository` <!-- shipyard-policy retired where-a-product-may-install:14 --> | |
 | `requires-on-host` | `shipyard-check --explain requires-on-host` <!-- shipyard-policy retired where-a-product-may-install:15 --> | |
 | `slim-host` | `shipyard-check --explain slim-host` <!-- shipyard-policy retired where-a-product-may-install:16 --> | |
