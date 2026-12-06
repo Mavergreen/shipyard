@@ -728,7 +728,10 @@ fi
 #       check 16 avoids by writing "package[s]" -- or this check is its own first offender. tests/
 #       is scanned too: a best-effort test that SKIPs (77) without Rosetta still runs translated
 #       when it doesn't skip, so it still needs a declaration -- see "Rosetta", above.
-for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats'); do
+rosetta_sources=$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats') ||
+  fail "could not list tracked inputs for the Rosetta check" "restore readable tracked source"
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
   # spec: SKILL.md "Family conventions" check 25 -- a trailing " #..." remark is stripped (a "#"
   #       preceded by whitespace) before matching, so it cannot force a bogus declaration.
   hit="$(grep -v '^[[:space:]]*#' "$f" 2>/dev/null \
@@ -746,7 +749,9 @@ for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats');
   deviated rosetta "$f" && continue
   fail "$f depends on Rosetta translation, with no declared rosetta:<path> deviation covering it: $hit" \
        "declare what runs translated, why it can't be native yet, and when to reconsider under INGREDIENTS.md's ## Conformance deviations as '- rosetta:$f: <reason>' (see the conventions skill, 'Rosetta')"
-done
+done <<ROSETTA_SOURCES
+$rosetta_sources
+ROSETTA_SOURCES
 
 # spec: tests/check-family-conventions-4-test.sh -- tracked build and test fetches share native operand checks.
 _fetch_work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-fetch-pins.XXXXXX") || exit 2
