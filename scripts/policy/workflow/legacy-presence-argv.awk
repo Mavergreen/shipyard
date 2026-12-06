@@ -82,7 +82,7 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
    pres_fact("stage-product")
   return
  }
- pres_tree_role(frame,head,first)
+ if(!syntax_only && !stdin_shell)pres_tree_role(frame,head,first)
  if(details && !stdin_shell && pres_legacy_notes(head,head_expanded))pres_fact("notes-wrapper")
  if(head~/(^|\/)build\/version[.]sh$/)pres_fact("version-wrapper")
  if(!syntax_only && !stdin_shell) {
@@ -98,7 +98,7 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
    pres_fact("sign-arguments-missing")
  }
  if(base=="check-artifact-conformance.sh")pres_fact("artifact-conformance")
- if(base=="assert-tree-clean.sh") {
+ if(!syntax_only && !stdin_shell && base=="assert-tree-clean.sh") {
   if(first>arg_count[frame])pres_fact("tree-check")
   if(arguments[frame,first]=="--record")pres_fact("tree-record")
  }
