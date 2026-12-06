@@ -4,6 +4,8 @@
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 scripts=$here/scripts
+STEVEDORE=$(sh "$scripts/fetch_stevedore.sh")
+export STEVEDORE
 w=$(mktemp -d "${TMPDIR:-/tmp}/artifact-line.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 check() {
@@ -17,8 +19,11 @@ check() {
  if [ "$want_verdict" = exempt-with-record ];then
   printf '%s\n' "- line:$product-$version.pkg: The fixture represents a historical product line" >> "$d/repo/INGREDIENTS.md"
  fi
- sh "$scripts/stage_product.sh" --stage "$d/root" --product "$product" --name Fixture --version "$version" \
-  --line "$line" --scripts-out "$d/installer-scripts" > "$d/stage.log" 2>&1 || { cat "$d/stage.log";exit 1; }
+ set -- --stage "$d/root" --product "$product" --name Fixture --version "$version" --scripts-out "$d/installer-scripts"
+ [ -z "$line" ] || set -- "$@" --line "$line"
+ sh "$scripts/stage_product.sh" "$@" > "$d/stage.log" 2>&1 || { cat "$d/stage.log";exit 1; }
+ recorded_line=$("$STEVEDORE" plist get "$d/root/usr/local/mavergreen/$product/mavergreen.plist" line)
+ [ "$recorded_line" = "$line" ] || { echo "FAIL: $name generated line '$recorded_line', expected '$line'";exit 1; }
  SOURCE_DATE_EPOCH=1700000000 sh "$scripts/build_component_pkg.sh" --root "$d/root" \
   --identifier "$identifier" --version "$version" --install-location / --out "$d/component.pkg" > "$d/build.log" 2>&1 || { cat "$d/build.log";exit 1; }
  SOURCE_DATE_EPOCH=1700000000 sh "$scripts/set_install_floor.sh" --base-version 1.0.0 \

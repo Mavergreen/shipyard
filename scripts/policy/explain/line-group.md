@@ -2,6 +2,9 @@
 
 State: implemented for lined scaffolds. The generated staging caller takes the declared common group and derives the line from the root pin. It checks the registered product repository and passes the binding to the shared staging operation. The installed selection and link behavior is covered by the separate selection contract.
 
+For direct product staging, `--line LINE` supplies the generated manifest
+scalar. Products without a line leave it empty by omitting that option.
+
 Existing or intended home: `scripts/shipyard-scaffold.sh`. Tier: operation.
 
 ## Source context

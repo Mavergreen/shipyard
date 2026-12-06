@@ -2578,7 +2578,7 @@ has nothing left to prune.
 | `name` | `shipyard-check --explain manifest-generated` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:6 --> | |
 | `product` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain product-single-prefix` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:7 --> | |
 | `group` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain line-group` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:8 --> | |
-| `line` | `--line` | empty for a product with one line |
+| `line` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain line-group` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:9 --> | |
 | `version` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain version-derived` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:10 --> | |
 | `appcast` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain feed` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:11 --> | |
 | `exports-exclude` | `shipyard-check --explain manifest-generated`<br>`shipyard-check --explain export-exclusions` <!-- shipyard-policy retired the-manifest-product-mavergreen-plist:12 --> | |

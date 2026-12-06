@@ -7,6 +7,10 @@ its staging options, and the completed payload. It replaces a caller's
 existing manifest with the generated one and records declared generated
 paths without requiring those paths to be in the payload.
 
+Pass `--line LINE` to record the product's line in the generated manifest.
+Omit the option for an unlined product. Staging then writes an empty line
+scalar, which the package facts report as `none`.
+
 Pass `--generated REL` once per install-created path outside the product's
 tree. A preset can use it for a viewer app it materializes on the target.
 Paths are relative to the target volume root. Empty segments, dot segments,
