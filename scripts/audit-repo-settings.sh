@@ -4,7 +4,7 @@
 #          Prints a verdict line and exits non-zero when anything is off (a private repo, which on the
 #          org's free plan gets no org secrets; topics that repo-topics.sh check refuses; auto-merge
 #          off; main without a required check, or without its release.yml's Mavergreen/mavericks-vm
-#          job among them), to be usable from a scheduled job with a PAT later.
+#          job among them). An unreadable classic-protection response also exits non-zero.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "These two
 #       settings are the only conventions the gate cannot check -- audit them" -- "Allow auto-merge"
 #       (OFF by GitHub default) and branch protection on main requiring the PR build check are GitHub
@@ -65,6 +65,7 @@ vm_check_names() {
   done < "$w/caller"
 }
 bad=0
+protection_unavailable=0
 printf '%-28s %-10s %-10s %s\n' REPO VISIBILITY AUTO-MERGE 'REQUIRED CHECKS ON main'
 while read -r repo topics <&3; do
   am="$(gh api "repos/$org/$repo" --jq '.allow_auto_merge' 2>/dev/null || echo '?')"
@@ -118,20 +119,21 @@ while read -r repo topics <&3; do
     *) printf '%-28s %-10s %-10s release.yml is %s\n' "$repo" "$vis" "$am" "$workflow_state"; bad=$((bad + 1)); continue ;;
   esac
 
-  # platform: take the EXIT STATUS, not the output. On a 404 (no protection) gh prints its error
-  #           JSON to STDOUT and exits non-zero; `|| true` kept that JSON as the value, so a repo
-  #           with no protection at all looked like a repo with a required check named
-  #           `{"message":"Branch not protected"...}` and the audit reported ok.
-  if ctx="$(gh api "repos/$org/$repo/branches/main/protection" \
-              --jq '.required_status_checks.contexts | join(",")' 2>/dev/null)"; then
-    [ -n "$ctx" ] || ctx='NONE (protected, but no required check)'
-  else
-    ctx='NONE'
+  [ "$am" = true ] || bad=$((bad + 1))
+  # spec: tests/repo-topics-test.sh -- a failed response cannot establish which checks are required.
+  if ! ctx="$(gh api "repos/$org/$repo/branches/main/protection" \
+                --jq '.required_status_checks.contexts | join(",")' 2>/dev/null)"; then
+    printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(classic branch protection unavailable)'
+    protection_unavailable=$((protection_unavailable + 1))
+    continue
   fi
-
-  printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" "$ctx"
-  [ "$am" = true ] || { bad=$((bad + 1)); }
-  case "$ctx" in NONE*) bad=$((bad + 1)) ;; esac
+  if [ -n "$ctx" ]; then
+    check_display="$ctx"
+  else
+    check_display='NONE (protected, but no required check)'
+    bad=$((bad + 1))
+  fi
+  printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" "$check_display"
 
   # spec: SKILL.md "Acceptance on real 10.9" -- main requires the release.yml job that runs
   #       Mavergreen/mavericks-vm, by its check name: its name: if set, else its job id; for a job
@@ -154,10 +156,14 @@ $repos
 EOF
 
 echo
-if [ "$bad" -eq 0 ]; then
+if [ "$bad" -eq 0 ] && [ "$protection_unavailable" -eq 0 ]; then
   echo "audit-repo-settings: ok — every repo is public with the family's topics; observed release workflows have auto-merge and classic required checks"
   exit 0
 fi
+if [ "$protection_unavailable" -ne 0 ]; then
+  echo "audit-repo-settings: classic branch protection unavailable for $protection_unavailable active release workflow(s)" >&2
+fi
+[ "$bad" -ne 0 ] || exit 1
 echo "audit-repo-settings: $bad setting(s) keep org secrets from a private repo, miss the family's topics, would stop a green Renovate bump from merging, or let a PR merge without its 10.9 acceptance job" >&2
 echo "    fix: sh scripts/setup-family-repo.sh settle <repo>   (writes every family repo setting, idempotently)" >&2
 echo "    or by hand: gh api -X PATCH repos/$org/<repo> -F allow_auto_merge=true" >&2
