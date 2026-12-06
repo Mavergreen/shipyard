@@ -871,9 +871,9 @@ right, and this whole section does not apply. But some upstreams support **sever
 that users legitimately pin to independently — Go minors (`1.26.x`, `1.27.x`), Node majors (`24.x`,
 `26.x`), an LLVM release series. For those, **a line is a product, and a product is a repo.**
 
-**`lines/<id>/` is the RETIRED shape.** golang, nodejs and clang have all migrated to one repo per
-line (2026-09-22); no family repo carries `lines/` any more. `check-family-conventions.sh`'s check 7b
-fails the build if one reappears.
+**`lines/<id>/` is the retired shape.** The Go, Node.js and Clang migration to one repo per line
+was recorded on 2026-09-22. Ordinary Check 7b rejects tracked entries under root `lines/`; strict
+checkout also rejects an empty or ignored root directory. See `shipyard-check --explain retired-lines-dir`.
 
 **The shape.** A product whose line carries a version part is **lined**, and each line is a repo
 named `<product>-<line version>`: `Mavergreen/golang-126`, `Mavergreen/clang-22`,
