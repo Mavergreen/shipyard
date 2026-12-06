@@ -9,6 +9,13 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/gen-gf-test.XXXXXX")"; trap 'rm -rf "$work"' 
 mkdir -p "$work/bin" "$work/root" "$work/src"
 cp -R "$here/../scripts" "$work/root/scripts"; rm -f "$work/root/scripts/conventions-grandfathered"
 G="$work/root/scripts/gen-conventions-grandfathered.sh"
+# spec: scripts/gen-conventions-grandfathered.sh -- refuse a partial trusted
+# checkout before a provider can supply any repository input.
+rc=0; sh "$G" "$work/missing-preset-clones" > "$work/missing-preset.out" 2> "$work/missing-preset.err" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$work/missing-preset.out" ] &&
+  grep -Fq 'cannot copy the trusted Renovate preset' "$work/missing-preset.err" ||
+  { cat "$work/missing-preset.err"; echo 'FAIL: generator accepted an incomplete trusted source'; exit 1; }
+cp "$here/../default.json" "$work/root/default.json"
 cat > "$work/bin/gh" <<'SH'
 #!/bin/sh
 case "$1 $2" in
