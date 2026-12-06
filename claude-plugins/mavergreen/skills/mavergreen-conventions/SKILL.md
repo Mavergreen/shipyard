@@ -1364,10 +1364,12 @@ publish itself.
 
 ## Version scaffolding (shared, wrapped)
 
-- **`version.sh`, `lib.sh`, and `release-notes-file.sh` live in shipyard.** A repo carries only
-  thin wrappers: `build/msc.sh` locates the installed scripts (`$SHIPYARD_SCRIPTS` → CMake user package
-  registry → sibling checkout), and `build/version.sh` / `build/release-notes-file.sh` exec the shared
-  implementation. Only the product name passed to the notes builder is genuinely per-repo.
+- **`version.sh` and `lib.sh` live in shipyard.** Keep `build/version.sh` as a thin wrapper around
+  the shared version script. The canonical `build/msc.sh` uses a valid `$SHIPYARD_SCRIPTS`
+  directory or runs `find_package(MavericksShipyard)` through `shipyard-cmake` to locate the
+  scripts. To use a sibling checkout, set `SHIPYARD_SCRIPTS` to its `scripts/` directory.
+  New release workflows call the shared `release-notes.sh` with the product name. The legacy
+  `release-notes-file.sh` wrapper remains available for existing callers and tests.
 - **`resolve-version.sh` stays the build-time reader of `VERSION`**, and `release.yml` writes `VERSION`
   from the tag `release-version.sh` derived, so every build job agrees with the gates.
 - Wrapping rather than deleting keeps every call site working: `sh build/version.sh auto` on a dev

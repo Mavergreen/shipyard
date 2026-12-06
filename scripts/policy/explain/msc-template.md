@@ -6,6 +6,12 @@ Runner: `scripts/policy/rules/templates.sh`. Canonical data: `scripts/templates/
 
 Tracked `build/msc.sh` and root `msc.sh` are compared byte for byte using frozen source. Scratch copies are not subjects. Missing authoritative data or unbound inputs block inspection; measured drift fails with the first native byte difference. Shared deviation declarations preserve their existing matcher semantics and produce `exempt-with-record` with the actual reason; each copy is evaluated separately. No candidate script is executed. This contract does not prove wrapper presence or discovery behavior; those retain their own obligations.
 
+The canonical locator uses a valid `SHIPYARD_SCRIPTS` directory or discovers the
+installed CMake package through `shipyard-cmake`. A developer can set
+`SHIPYARD_SCRIPTS` to a sibling checkout's scripts directory. The qualifier
+about CMake user registry and sibling fallback below quotes the earlier prose.
+The current locator behavior is covered by `tests/msc-template-test.sh`.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
