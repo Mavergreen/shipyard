@@ -3,8 +3,8 @@
 State: implemented for source-controlled plugin refresh inputs. Tier: checkout.
 
 The shared checkout check binds the family marketplace to its tracked plugin
-manifest and refuses a version pin in either file. It exercises the same native
-JSON reader locally and in CI. Marketplace auto-update and session reload
+manifest and refuses a version pin in either file. The ordinary and strict
+checkout gates invoke the same native JSON reader locally and in CI. Marketplace auto-update and session reload
 depend on contributor settings and the running client.
 
 ## Source context
