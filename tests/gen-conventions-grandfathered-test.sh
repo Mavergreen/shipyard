@@ -13,6 +13,7 @@ G="$work/root/scripts/gen-conventions-grandfathered.sh"
 #       checkout before a provider can supply any repository input.
 rc=0; sh "$G" "$work/missing-preset-clones" > "$work/missing-preset.out" 2> "$work/missing-preset.err" || rc=$?
 [ "$rc" = 2 ] && [ ! -s "$work/missing-preset.out" ] &&
+  [ ! -e "$work/missing-preset-clones" ] &&
   grep -Fq 'cannot copy the trusted Renovate preset' "$work/missing-preset.err" ||
   { cat "$work/missing-preset.err"; echo 'FAIL: generator accepted an incomplete trusted source'; exit 1; }
 cp "$here/../default.json" "$work/root/default.json"

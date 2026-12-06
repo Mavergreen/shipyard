@@ -27,7 +27,6 @@ if [ -d "$clones" ] && [ ! -f "$clones/$sentinel" ] && [ -n "$(ls -A "$clones")"
   echo "gen-conventions-grandfathered: $clones is not empty and is not a directory this script made (no $sentinel in it); give it an empty or new directory" >&2
   exit 2
 fi
-mkdir -p "$clones"; : > "$clones/$sentinel"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/gen-grandfathered.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT
 cp -R "$SELF" "$tmp/scripts"; rm -f "$tmp/scripts/conventions-grandfathered"
 # spec: scripts/policy/renovate-preset-repeat.sh -- the copied checker
@@ -36,6 +35,7 @@ cp "$ROOT/default.json" "$tmp/default.json" || {
   echo "gen-conventions-grandfathered: cannot copy the trusted Renovate preset" >&2; exit 2
 }
 . "$tmp/scripts/deviation-reason.sh"
+mkdir -p "$clones"; : > "$clones/$sentinel"
 { echo shipyard; gh repo list Mavergreen --no-archived --limit 500 --json name -q '.[].name' </dev/null; } | sort -u > "$tmp/repos"
 while read -r repo; do
   [ "$repo" != .github ] || continue
