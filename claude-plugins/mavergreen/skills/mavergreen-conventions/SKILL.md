@@ -1837,14 +1837,10 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   clang22's `OTOOL`, `LIPO`, `NM` and `STRINGS` off macOS. shipyard's own updater is built this way by
   `tests/lib/build-updater.sh`, in `release.yml`, in `ci.yml` and on Linux.
   A product does none of this itself: it calls
-  ```sh
-  app="$(sh "$SHIPYARD_SCRIPTS/build_updater.sh" --product <short> --display-name "<name>" \
-    --confirm-title "<title>" --confirm-body "<body>" --pubkey updater/ed25519_key.pub \
-    --version "$VERSION" --clang22-pin components/clang22 --arch x86_64 [--arch arm64] \
-    --generic-icon --out-dir "$OUT")"
-  ```
-  which configures shipyard's `updater/product` project per arch, merges, and prints the `.app`. The
-  arches are the product's decision; arm64 is built on Linux or a modern Mac, not 10.9.
+<!-- shipyard-policy retired sparkle-updater:13 -->
+  `build_updater.sh` configures Shipyard's `updater/product` project per architecture, merges the
+  requested slices, and prints the `.app` path. The product chooses the architectures. An arm64
+  build requires Linux or a modern Mac.
 
   `mavericks_add_updater_app` gives the updater `--no-default-config` (clang22's `clang.cfg` would add
   Recaulk and libc++ to it) and `-fuse-ld=lld`. Given one arch and a deployment target, it also gives it
@@ -1863,13 +1859,7 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   as "couldn't check". `SULastCheckTime` proves nothing: Sparkle 1.27.3 writes it when a check starts.
   Without `PANE_HINT_KEY` nothing changes: no marker, and every check exits 0. The flag-day Engine's
   `outdated --plist` supersedes the marker. Revisit: the flag day retires the Sparkle updaters.
-- `mavericks_add_updater_app()` self-fetches the Sparkle framework at configure time; signing/appcast use
-  the shared `sign_and_appcast.sh`. **The signer is per-host, and signing may run on Linux.** With no
-  `--signer` it takes `ed25519-sign` and `ed25519-verify` from the ed25519 release `ed25519.pin` names,
-  verified against that release's `SHA256SUMS`: the `linux-x86_64` tarball on Linux, the `.pkg` (read by
-  stevedore, no `pkgutil`) elsewhere. A pin older than the first release with a tarball fails on Linux,
-  naming the asset. `assert_update_trusted.sh` reads pkgs with stevedore too, so the whole signing step,
-  trust check included, runs on either host.
+<!-- shipyard-policy retired sparkle-updater:18 -->
 <!-- shipyard-policy retired sparkle-updater:19 -->
 - **The signing key never meets a command line or a trace.** A public repo's Actions logs are public,
   and GitHub masks only the *literal* secret: a trace, a slice or a re-encoding goes out as-is.
