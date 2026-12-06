@@ -3091,18 +3091,10 @@ to retain the shared template's bytes, including its header. `build-base-compone
   backticks, `case` patterns and `{ ...; }` all put a word at command position. `command -v tool` is a
   query. A heredoc body, a multi-line single-quoted string, a comment and `name() {` are not calls.
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:72 -->
-- **Known false positives:** a spaced function header (`otool () {`) and shell-shaped Python
-  (`defaults = {...}`) can look like commands. Reword the line or declare a genuinely Mac-only
-  file macOS-only. Simple `case` labels (`otool)`) and alternatives (`otool|lipo)`) are recognized
-  as patterns.
-- **Known false negatives:** a leading redirection (`2>/dev/null otool`), wrapper forms such as
-  `nice otool`, `timeout 1 otool`, `env -u X otool`, and `xargs -n 1 otool`, a substitution in
-  an unquoted default (`${x:-$(otool ...)}`), and `find ... -exec tool`. Direct commands in
-  `(a)`-style case arms and substitutions in double-quoted defaults are recognized in these forms.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:73 -->
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:74 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:75 -->
-- **Opt-in by declaring.** A repo where no script declares a host passes and prints that it has not
-  adopted the split. `--required` makes that a failure. shipyard's own test suite runs it that way, so
-  shipyard cannot quietly un-adopt.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:76 -->
 
 **19. A repo whose CI builds must CALL the out-of-tree assertion.** `--record` before the build,
 a bare call after it:

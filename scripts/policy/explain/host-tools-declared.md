@@ -9,6 +9,11 @@ commands. UTF-8 paths are inspected. File names the line protocol cannot represe
 block the measurement. The fixture covers opt-in, template and vendored
 exclusions, malformed declarations, and guarded commands.
 
+The ordinary audit reports an unadopted checkout when no applicable tracked
+script declares an accepted host. It succeeds in that case. Pass `--required`
+to make missing adoption a failure. Shipyard's strict Linux test workflow
+runs the suite that applies `--required` to Shipyard's own checkout.
+
 The scanner selects tracked script extensions and shebangs. Other tracked
 executables qualify after the NUL-byte filter. Verified vendor trees, the
 template directory, and byte-identical copies with the matching basename
