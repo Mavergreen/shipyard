@@ -74,6 +74,13 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
    break
   }
  }
+ if(stage_product_only) {
+  if(!stdin_shell && head!~/[[:space:]=]/ &&
+     ((first==1 && head~/\/stage_product[.]sh$/) ||
+      (first>1 && command_name[frame]~/^(sh|\/bin\/sh)$/ && base=="stage_product.sh")))
+   pres_fact("stage-product")
+  return
+ }
  pres_tree_role(frame,head,first)
  if(details && !stdin_shell && pres_legacy_notes(head,head_expanded))pres_fact("notes-wrapper")
  if(head~/(^|\/)build\/version[.]sh$/)pres_fact("version-wrapper")

@@ -28,6 +28,25 @@ out="$(cd "$work/pkassign" && git add -A && sh "$S" 2>&1)" \
 printf '%s\n' "$out" | grep -q 'never calls stage_product.sh' \
   || { echo "FAIL: check 23 must be what fails when stage_product.sh's path is only assigned or echoed: $out"; exit 1; }
 
+# spec: scripts/policy/rules/stage-product-caller.sh -- command separators inside one shell operand are still prose.
+for stage_example in quoted heredoc; do
+  case "$stage_example" in
+    quoted) example='printf "%s\n" "example; sh ./stage_product.sh --stage stage"' ;;
+    heredoc) example='cat <<EOF
+sh ./stage_product.sh --stage stage
+EOF' ;;
+  esac
+  example_repo=$work/pkexample-$stage_example
+  mkrepo "$example_repo"
+  printf '#!/bin/sh\npkgbuild --root stage --identifier dev.mavergreen.w out.pkg\n%s\n' "$example" > "$example_repo/build/package.sh"
+  printf '      - run: sh "$SHIPYARD_SCRIPTS/artifact-facts.sh" dist "$FULL" | sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"\n' >> "$example_repo/.github/workflows/release.yml"
+  git -C "$example_repo" add -A
+  if out=$(cd "$example_repo" && sh "$S" 2>&1); then
+    echo "FAIL: Check 23 accepted a stage_product.sh example in $stage_example"; exit 1
+  fi
+  printf '%s\n' "$out" | grep -F 'never calls stage_product.sh' >/dev/null
+done
+
 mkrepo "$work/pkc"; printf '#!/bin/sh\npkgbuild --root stage out.pkg\n' > "$work/pkc/build/package.sh"
 printf '      # - run: sh "$SHIPYARD_SCRIPTS/check-artifact-conformance.sh"\n' >> "$work/pkc/.github/workflows/release.yml"
 (cd "$work/pkc" && git add -A && sh "$S" >/dev/null 2>&1) && { echo "FAIL: a commented-out conformance call must not count as wired"; exit 1; }
