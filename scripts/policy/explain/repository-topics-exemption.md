@@ -2,7 +2,7 @@
 
 State: implemented in the explicit remote tier.
 
-The published helper exempts the organization profile `.github`. Every other repository remains subject to the full topic policy.
+The published helper exempts the organization profile `.github`. Its topic checks are not applicable. For every other declared repository, this check reports `required` independently of the topic inventory. The aggregate, family, kind, validity and subject checks continue to use their own topic observations.
 
 Contract: Only the organization profile repository .github is exempt from repository-topic requirements.
 
