@@ -2900,12 +2900,17 @@ backlog by any of its usual names, and a tracked line citing a queue entry by nu
 ## Before you plan or execute: open issues and pull requests
 
 In a repo that has been pushed to GitHub, when a session starts, and again before planning or
-executing superpowers work in it, list its open issues (except Renovate's Dependency Dashboard) and its
-open pull requests, Renovate's included:
+executing superpowers work in it, list its open issues except Renovate's Dependency Dashboard and
+its open pull requests, including Renovate's. Read every page. A failed request leaves the list
+incomplete even if earlier pages produced rows.
 
 ```sh
-gh issue list -R Mavergreen/<repo> --state open   # ignore "Dependency Dashboard"
-gh pr list -R Mavergreen/<repo> --state open
+repo=Mavergreen/REPO
+gh api --paginate "repos/$repo/issues?state=open&per_page=100" \
+  --jq '.[] | select(.pull_request == null and (.user.login != "renovate[bot]" or .title != "Dependency Dashboard")) |
+    [.number, .user.login, .title, .html_url] | @tsv' &&
+gh api --paginate "repos/$repo/pulls?state=open&per_page=100" \
+  --jq '.[] | [.number, .user.login, .title, .html_url] | @tsv'
 ```
 
 Renovate pull requests should merge themselves; one that stays open is a symptom, not a backlog. For
