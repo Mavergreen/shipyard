@@ -15,11 +15,18 @@ check_stage_product_caller() (
   #       while components/<library>/version is tracked and non-empty.
   staged_by=""
   for _sb in $(printf '%s\n' "$DEVS" | awk '$1 == "staged-by" { print $2 }'); do
-    _pin="components/$_sb/version"
-    if git ls-files --error-unmatch -- "$_pin" >/dev/null 2>&1 && grep -q '[^[:space:]]' "$_pin"; then
+    _pin_dir="components/$_sb"
+    _pin="$_pin_dir/version"
+    if [ ! -L components ] && [ ! -L "$_pin_dir" ] && [ ! -L "$_pin" ] &&
+       [ -f "$_pin" ] && [ -r "$_pin" ] &&
+       _pin_index=$(sh "$SELF/policy/git-read.sh" . ls-files --stage -- "$_pin") &&
+       printf '%s\n' "$_pin_index" | awk -F '\t' -v path="$_pin" '
+         NR==1 && $1~/^100(644|755) [0-9a-f]+ 0$/ && $2==path {regular=1}
+         END {exit !(NR==1 && regular)}
+       ' && grep -q '[^[:space:]]' "$_pin"; then
       staged_by="$_sb"
     else
-      fail "staged-by:$_sb is declared, but $_pin is not a tracked, non-empty file -- the library is not a pinned ingredient, so nothing says its build stages this pkg" \
+      fail "staged-by:$_sb is declared, but $_pin is not a tracked, readable, non-empty regular file -- the library is not a pinned ingredient, so nothing says its build stages this pkg" \
            "pin the library's release in $_pin, or remove the staged-by:$_sb deviation from INGREDIENTS.md"
     fi
   done
