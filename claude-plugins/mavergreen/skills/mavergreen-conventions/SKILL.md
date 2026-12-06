@@ -812,8 +812,8 @@ still publish via `publish-release.yml@v1`. **Everything below — the two bump 
 - Other tests that encode the upstream version also read it from `UPSTREAM_VERSION`. A hardcoded
   version fails the test on the next Renovate bump and blocks automerge.
 
-Renovate updates the checked-in default `UPSTREAM_VERSION` for a port that
-uses that pin.
+Renovate tracks the authoritative upstream pin. If the checked-in
+`UPSTREAM_VERSION` comes from a component pin, verify the two agree.
 
 ## Multiple upstream lines
 
