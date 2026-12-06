@@ -41,6 +41,8 @@
 #            pure-go       <artifact> <path> <arch> <cgo> <linker> <loads> <platform> <minos> <codesig>
 #                                                                 one per arm64 slice an arm64-pure-go deviation covers (macho-pure-go.py)
 #            go-trimpath   <artifact> <path> <arch> yes|no|unreadable  one per slice of every Go binary: does its build info record -trimpath=true
+#            go-trimpath-scan <artifact> <path> <result-count>  completed scan for a measured Mach-O path
+#            go-trimpath-scans-complete                        the native producer measured Go build info for every Mach-O path
 #            notes-floor   <notes-file> <version>                 install-floor assertion in the final notes footer
 #            notes-render  <notes-file> <sha256>                  digest of gen_appcast.sh --render-notes
 #            appcast-notes <appcast-file> [<sha256>]               digest of the appcast's <description> CDATA
@@ -1167,6 +1169,12 @@ while read -r file path arch; do
   [ "$pg_ok" = no ] || pg_n=$((pg_n + 1))
 done < "$tmp/pure-go"
 [ "$pg_n" -eq 0 ] || echo "conformance: arm64-pure-go: proved $pg_n arm64 slices statically"
+
+# spec: tests/policy-artifact-go-trimpath-test.sh -- require scan coverage on current native streams without changing the older unframed input convention.
+if LC_ALL=C grep -Eq '^[[:space:]]*go-trimpath-scans-complete([[:space:]]|$)' "$facts";then
+  LC_ALL=C awk -v go_trimpath_only=1 -f "$SELF/policy/artifact-fact-coverage.awk" "$facts" ||
+    { echo 'conformance: complete Go build-info scan facts are required' >&2;exit 2; }
+fi
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Artifact conformance" -- every
 #       Go binary in a pkg or archive, any arch, records -trimpath=true: without it Go stamps CGO_* flags

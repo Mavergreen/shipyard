@@ -159,14 +159,18 @@ go_trimpath_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded).
       _gt="$(python3 "$SELF/macho-pure-go.py" --go-trimpath "$2" 2>&1)" ||
         { _mf_why="cannot read the Go build info of $1:$3: $(printf '%s' "$_gt" | head -1)"; return 1; }
       if [ -n "$_gt" ]; then
-        printf '%s\n' "$_gt" | while read -r _ga _gv; do
-          printf 'go-trimpath %s %s %s %s\n' "$1" "$3" "$_ga" "$_gv" || exit 1
-        done || return 1
+        printf '%s\n' "$_gt" | LC_ALL=C SHIPYARD_NATIVE_ASSET="$1" SHIPYARD_NATIVE_PATH="$3" awk '
+          BEGIN {asset=ENVIRON["SHIPYARD_NATIVE_ASSET"];path=ENVIRON["SHIPYARD_NATIVE_PATH"]}
+          NF!=2 || $2!~/^(yes|no|unreadable)$/ {bad=1;next}
+          {print "go-trimpath",asset,path,$1,$2;n++}
+          END {if(bad)exit 1;print "go-trimpath-scan",asset,path,n+0}
+        ' || return 1
+        return 0
       fi;;
     1);;
     *) _mf_why="cannot scan $1:$3 for Go build info"; return 1;;
   esac
-  printf 'go-trimpath-scan %s %s\n' "$1" "$3"
+  printf 'go-trimpath-scan %s %s 0\n' "$1" "$3"
 }
 macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = path prefix (encoded, may be empty). Non-zero on abort, the reason in _mf_why when known.
   # platform: the file list is captured to a temp file and the loop below reads it via "< $_ml",
@@ -772,4 +776,5 @@ if [ -n "${_devs:-}" ]; then
 fi
 
 # spec: tests/policy-manifest-placement-test.sh -- the default consumer can distinguish complete native origins from historical fact streams.
-printf 'manifest-origins-complete\nend-of-facts\n'
+# spec: tests/policy-artifact-go-trimpath-test.sh -- a current ordinary stream includes the complete per-path Go scans and result counts.
+printf 'manifest-origins-complete\ngo-trimpath-scans-complete\nend-of-facts\n'
