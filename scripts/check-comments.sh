@@ -204,6 +204,11 @@ while IFS= read -r f; do
         #       there.
         if (tag == "spec") {
           rest = line; sub(/^spec:[ \t]*/, "", rest)
+          if (rest ~ /^`?([.][.]?\/)*([.]superpowers|docs\/superpowers)\/(specs|plans|sdd)\/[^ \t`]+[.](md|markdown)([`:# \t]|$)/) {
+            finding("comment-citation", "spec: cites ignored working material; cite tracked authority and keep the reason here")
+            intag = 0
+            next
+          }
           if (rest !~ /[^ \t\/]+\/[^ \t\/]+|\.(sh|yml|md|cmake|bats)|[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|check[ \t]+[0-9]+[a-z]*|decision[ \t]+[0-9]+|ruling[ \t]+[0-9]+|[A-Z][A-Za-z0-9]*-[A-Za-z0-9]+-[0-9]+/) {
             finding("comment-citation", "spec: needs a locatable citation, such as SKILL.md check 15 or a tracked test")
             intag = 0

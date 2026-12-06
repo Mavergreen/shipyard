@@ -4,7 +4,11 @@ State: implemented for opted-in repository comment review.
 
 Runner: `scripts/policy/rules/comment-contract.sh`. Tier: decision.
 
-The linter requires a locatable citation on the spec tag line itself. Continuations may provide explanation. A reviewer still verifies that the cited authority exists, applies and supports the claim.
+The linter requires a locatable citation on the spec tag line itself.
+It rejects a leading literal plan, specification or ledger path in an
+ignored working directory. A tracked authority can mention such a path in
+its explanation. A reviewer still verifies other cited authority and the
+claim it supports.
 
 Run `sh scripts/check-comments.sh --contract comment-citation` from the checkout to
 select this contract. The family conventions gate runs the complete linter.

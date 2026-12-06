@@ -91,6 +91,32 @@ ok spec_citation_path <<'EOF'
 echo hi
 EOF
 
+private_work='.superpowers'
+legacy_work='docs/superpowers'
+bad spec_private_plan 'spec: cites ignored working material' <<EOF
+#!/bin/sh
+# spec: $private_work/plans/rebuild.md -- the staged input must be checked
+true
+EOF
+
+bad spec_private_nested_ledger 'spec: cites ignored working material' <<EOF
+#!/bin/sh
+# spec: \`../$private_work/sdd/rebuild/progress.md#review\` -- delayed output is normal
+true
+EOF
+
+bad spec_old_private_spec_root 'spec: cites ignored working material' <<EOF
+#!/bin/sh
+# spec: $legacy_work/specs/rebuild.markdown:12 -- preserve the authoring route
+true
+EOF
+
+ok spec_public_authority_mentions_private_path <<EOF
+#!/bin/sh
+# spec: tests/policy-check-test.sh -- excludes $private_work/plans/rebuild.md
+true
+EOF
+
 ok spec_citation_check <<'EOF'
 #!/bin/sh
 # spec: check 14
