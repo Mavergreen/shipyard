@@ -698,10 +698,12 @@ separate, deliberate grant. Decide per person:
   - **Classic branch protection** (`…/branches/main/protection` with `enforce_admins:false`, above):
     admins are already exempt, so granting **Admin** gives direct push — that is the "maintainers keep
     direct-push" this doc means.
-- **Bypass mode is load-bearing:** **Always** = may push straight to `main`; **For pull requests only**
-  = may only bypass a *PR merge*, never a raw push.
-- **Org rulesets are org-wide:** editing the bypass list changes `main` across every `mavericks-*` repo
-  unless the ruleset is scoped; use a repo-level ruleset for per-repo control.
+- **Bypass mode.** **Always** can bypass the selected ruleset on a direct push. **For pull requests
+  only** limits bypass to eligible PR merges. Other applicable controls still determine whether a
+  contributor can push directly to `main`.
+- **Ruleset scope.** Review the actual repository audience before changing bypass. An organization
+  ruleset's selector determines which repositories it reaches. A repository ruleset confines the
+  rule to that repository.
 - **The trade-off:** adding someone to bypass removes the build gate for *their own* direct commits —
   the protection you just built. Default to Write + PR; reserve bypass/admin for trusted maintainers.
 
