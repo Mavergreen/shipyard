@@ -14,12 +14,18 @@ rm "$w/source"
 [ -x "$prefix/bin/shipyard-check" ] || fail 'the command must actually be installed'
 # spec: tests/policy-installed-test.sh -- data installs first; the following assertions require PROGRAMS executable modes.
 mode() { ls -ld "$1" | cut -c1-10; }
-for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh deviations.sh lib/vendored.sh;do
+for path in policy-check.sh repo-topics.sh required-checks.sh required-gate.sh source-provenance.sh packaged-release-preflight.sh deviations.sh lib/vendored.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = -rwxr-xr-x ] || fail "overlapping PROGRAMS install lost 0755: $path"
 done
 for path in product-name.sh lib/product-registry.awk policy/registry-observation.awk policy/rules/product-registry.sh shipyard-scaffold.sh policy/scaffold-facts.awk policy/rules/layout.sh check-readme-reviewed.sh policy/lifecycle-plan.sh lifecycle-preflight.sh policy/lifecycle-frame.awk policy/committed-source.sh policy/committed-source.awk policy/structured/bind-source.sh release-plan.sh release-version.sh lib/vercmp.sh lib/tree-entries.sh lib/pkg-volume.sh lib/pkg-volume-members.awk lib/pkg-volume-namespace.awk pkg_read.sh lib/compatibility-batch.sh lib/compatibility-measurement.awk lib/compatibility-inputs.awk lib/compatibility-ambient.sh assert_binary_compatible.sh build-equivalence.sh check-standalone-archive.sh policy/release-plan-format.sh policy/version-git.sh policy/release-inventory.sh policy/release-phase-inventory.sh policy/release-phase-inventory.awk policy/release-phase-read.awk policy/artifact-inventory.sh policy/equivalence-result.sh policy/compatibility-result.sh policy/compatibility-observation.sh policy/compatibility-members.sh policy/regular-output-tree.sh;do
  [ "$(mode "$prefix/share/cmake/MavericksShipyard/scripts/$path")" = "$(mode "$root/scripts/$path")" ] || fail "script data permissions changed: $path"
 done
+# spec: tests/packaged-release-preflight-test.sh -- the real packaged helper runs with its installed decision dependencies.
+installed_scripts=$prefix/share/cmake/MavericksShipyard/scripts
+cmp -s "$root/scripts/packaged-release-preflight.sh" "$installed_scripts/packaged-release-preflight.sh" ||
+ fail 'packaged release preflight installed bytes'
+SHIPYARD_TEST_SCRIPTS="$installed_scripts" sh "$root/tests/packaged-release-preflight-test.sh" > "$w/packaged-preflight.log" 2>&1 ||
+ { cat "$w/packaged-preflight.log";fail 'packaged release decision install closure'; }
 # spec: scripts/policy/workflow/linux-gates.sh -- the installed checker reaches typed runner and matrix readers without source helpers.
 policy_fixture "$w/runner-closure"
 mkdir -p "$w/runner-closure/.github/workflows"
