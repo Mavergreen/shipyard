@@ -21,28 +21,28 @@ function finding_fields(path) {
  blocker=((path "/blocker") in K?string_field(path "/blocker"):"")
  if(kind!~/^(cannot-read|stuck-pr|red-workflow|needs-reply|retry-in-progress)$/)refuse("unknown finding kind")
 }
-# spec: tests/policy-attention-report-test.sh -- require the provider's observed current head and typed diagnostic fields.
-function diagnosis_evidence(path, head,base,check,check_head,name,conclusion) {
- if(!(path in K))return 0
+# spec: tests/policy-attention-report-test.sh -- render the diagnosis from the typed evidence for the observed head.
+function diagnosis_observation(path, head,base,check,check_head,name,nonblank,conclusion) {
+ if(!(path in K))return ""
  require(path,"map")
  head=string_field(path "/head")
  base=string_field(path "/base")
- if(length(head)!=40 || head!~/^[0-9a-f]+$/ || base=="" || base~/%09|%0A|%0D/)return 0
+ if(length(head)!=40 || head!~/^[0-9a-f]+$/ || base=="" || base~/%09|%0A|%0D/)return ""
  if(blocker=="merge-conflict") {
-  if((path "/check_id") in K || (path "/check_head") in K || (path "/check_name") in K || (path "/conclusion") in K)return 0
-  why=why " [head=" head ", base=" base "]"
-  return 1
+  if((path "/check_id") in K || (path "/check_head") in K || (path "/check_name") in K || (path "/conclusion") in K)return ""
+  return "Fleet reports a merge conflict [head=" head ", base=" base "]"
  }
  count_field(path "/check_id")
  check=V[path "/check_id"]
  check_head=string_field(path "/check_head")
  name=string_field(path "/check_name")
  conclusion=string_field(path "/conclusion")
- if(check=="0" || check_head!=head || name=="" ||
+ nonblank=name
+ gsub(/%09|%0A|%0D/,"",nonblank)
+ if(check=="0" || check_head!=head || nonblank!~/[^[:space:]]/ ||
     (blocker=="failed-current-head-check" && conclusion!~/^(failure|timed_out)$/) ||
-    (blocker=="workflow-approval-required" && conclusion!="action_required"))return 0
- why=why " [head=" head ", base=" base ", check=" check ", conclusion=" conclusion "]"
- return 1
+    (blocker=="workflow-approval-required" && conclusion!="action_required"))return ""
+ return "Provider check " name " reported " conclusion " [head=" head ", base=" base ", check=" check "]"
 }
 # spec: tests/policy-attention-report-test.sh -- quote marks and whitespace alone supply no reply text.
 function has_reply_draft(text) {
@@ -50,7 +50,7 @@ function has_reply_draft(text) {
  gsub(/"|“|”/,"",text)
  return text~/[^[:space:]]/
 }
-function add_finding( number,prefix,pull) {
+function add_finding(observed, number,prefix,pull) {
  prefix=repo "#"
  if(index(item,prefix)!=1)refuse("finding item is outside the selected repository")
  number=substr(item,length(prefix)+1)
@@ -58,10 +58,10 @@ function add_finding( number,prefix,pull) {
  pull=(locator==prefix "/pull/" number)
  if(number!~/^[1-9][0-9]*$/ || (!pull && (kind!="needs-reply" || locator!=prefix "/issues/" number)))
   refuse("finding locator is outside the selected repository")
- if(finding_seen[number]++ || why=="" || remedy=="" || remedy~/%09|%0A|%0D/ ||
+ if(finding_seen[number]++ || observed=="" || remedy=="" || remedy~/%09|%0A|%0D/ ||
     (kind=="needs-reply" && !has_reply_draft(remedy)))
   refuse("invalid or duplicate finding")
- records[++n]="result\t" rule "\tpass\t" locator "\t" why "\t" remedy
+ records[++n]="result\t" rule "\tpass\t" locator "\t" observed "\t" remedy
 }
 $1~/^(map|list|scalar)$/ {
  K[$2]=$1;T[$2]=$3;V[$2]=$4
@@ -83,10 +83,12 @@ END {
   finding_fields("$/findings/" i)
   if(kind=="cannot-read" && (actor_repo==repo || actor_repo==""))unread=1
   if(actor_repo!=repo)continue
-  if(finding=="reply-draft" && kind=="needs-reply")add_finding()
+  if(finding=="reply-draft" && kind=="needs-reply")add_finding(why)
   if(finding=="renovate-diagnosis" && kind=="stuck-pr" && author=="renovate[bot]" &&
-     blocker~/^(failed-current-head-check|merge-conflict|workflow-approval-required)$/ &&
-     diagnosis_evidence("$/findings/" i "/blocker_evidence"))add_finding()
+     blocker~/^(failed-current-head-check|merge-conflict|workflow-approval-required)$/) {
+   observed=diagnosis_observation("$/findings/" i "/blocker_evidence")
+   if(observed!="")add_finding(observed)
+  }
  }
  print "schema","shipyard-policy/v1"
  print "identity","scope","fleet-attention-report-observations"
