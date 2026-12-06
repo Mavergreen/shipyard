@@ -43,6 +43,26 @@ printf '%s\n' "$out" | grep -q 'repo-wide' \
   || { echo "FAIL: the rejection must say check 15's deviation is repo-wide, or the author just retries the same glob: $out"; exit 1; }
 printf '%s\n' "$out" | grep -q 'DECLARED DEVIATION' \
   && { echo "FAIL: a scoped deviation must not also be announced as accepted: $out"; exit 1; }
+
+# spec: tests/check-comments-test.sh -- the ordinary gate must not skip a tracked Unicode comment path.
+mkrepo "$work/cm-utf8"
+utf_repo=$work/cm-utf8
+utf_file=$(printf 'caf\303\251.yml')
+printf 'platform\nspec\n' > "$utf_repo/comment-reasons"
+printf 'key: fixture\n# untagged Unicode-path comment\n' > "$utf_repo/$utf_file"
+git -C "$utf_repo" config core.quotePath true
+git -C "$utf_repo" config core.precomposeunicode false
+git -C "$utf_repo" add -A
+if out=$(cd "$utf_repo" && sh "$S" 2>&1);then
+  echo 'FAIL check 15: a tracked Unicode path with an untagged comment should fail'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -qF '# untagged Unicode-path comment'
+printf '%s\n' "$out" | grep -qF 'a comment cites no reason'
+printf 'key: fixture\n# spec: tests/check-comments-test.sh\n' > "$utf_repo/$utf_file"
+(cd "$utf_repo" && sh "$S" >/dev/null) ||
+  { echo 'FAIL check 15: a cited comment on the same tracked Unicode path should pass';exit 1; }
+
 # spec: SKILL.md "Family conventions" check 16 -- nothing tracked reads the CMake user package
 #       registry, because nothing writes it any more.
 mkrepo "$work/r16"; printf '#!/bin/sh\ncat "$HOME/.cmake/packages/MavericksShipyard/"*\n' > "$work/r16/build/x.sh"
