@@ -73,6 +73,7 @@ mkdir -p "$work/bin" "$STUB"
 cat > "$work/bin/gh" <<'EOF'
 #!/bin/sh
 if [ -n "${GH_FORBIDDEN:-}" ];then : > "$STUB/provider-called";exit 99;fi
+printf '%s %s %s\n' "$1" "$2" "${3-}" >> "$STUB/audit-paths"
 case "$1 $2" in
   "api -H")
     [ "$3" = 'Accept: application/vnd.github.raw' ] || exit 98
@@ -239,6 +240,21 @@ rm "$STUB/workflows"
 if sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1; then fail 'audit accepted a partial list'; fi
 grep -q 'could not list' "$work/out" || fail 'audit silently processed a partial list'
 rm "$STUB/list-incomplete"
+
+# spec: scripts/audit-repo-settings.sh -- repeated repository identities invalidate the whole listing before any repo read.
+for duplicate in identical case-alias;do
+  case "$duplicate" in
+    identical) printf '%s\n' "good $FAM cli thing" "good $FAM cli thing" > "$STUB/list";;
+    case-alias) printf '%s\n' "good $FAM cli thing" 'Good cli' > "$STUB/list";;
+  esac
+  : > "$STUB/audit-paths"
+  if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail "audit accepted the $duplicate repository repeat";fi
+  grep -q 'repeated repository name' "$work/out" || fail "audit did not diagnose the $duplicate repository repeat"
+  [ "$(cat "$STUB/audit-paths")" = 'api --paginate orgs/Mavergreen/repos?type=all&per_page=100' ] ||
+    fail "audit started repository reads for the $duplicate repeat"
+  if grep -q '^REPO ' "$work/out";then fail "audit printed a verdict table for the $duplicate repeat";fi
+done
+
 printf '%s\n' "good $FAM cli" > "$STUB/list"
 sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1 || fail 'audit treated the missing subject warning as drift'
 grep -q '^good  *-> topics: warning: no subject topic' "$work/out" || fail 'audit omitted the subject warning'

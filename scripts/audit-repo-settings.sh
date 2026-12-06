@@ -26,6 +26,11 @@ repos="$(gh api --paginate "orgs/$org/repos?type=all&per_page=100" --jq '
   then ([.name] + .topics) | join(" ") else error("invalid repository topic metadata") end
 ')" || { echo "audit-repo-settings: could not list $org's repos and topics" >&2; exit 1; }
 [ -n "$repos" ] || { echo "audit-repo-settings: no repositories visible in $org" >&2; exit 1; }
+# spec: tests/repo-topics-test.sh -- repeated repository names make the paginated inventory ambiguous.
+if ! printf '%s\n' "$repos" | LC_ALL=C awk 'seen[tolower($1)]++ {exit 1}';then
+  echo "audit-repo-settings: repeated repository name in the $org inventory" >&2
+  exit 1
+fi
 repos="$(printf '%s\n' "$repos" | LC_ALL=C sort)"
 w=$(mktemp -d "${TMPDIR:-/tmp}/audit-repo-settings.XXXXXX");trap 'rm -rf "$w"' EXIT
 vm_check_names() {
