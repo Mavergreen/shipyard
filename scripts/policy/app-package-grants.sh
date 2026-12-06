@@ -31,12 +31,12 @@ report() {
   case "$verdict" in blocked)exit 2;;fail)exit 1;;*)exit 0;;esac
 }
 current_source() {
-  observed_revision=$(sh "$here/git-read.sh" "$root" rev-parse --verify HEAD) &&
+  observed_repo=$(sh "$here/git-read.sh" "$root" github-repository) &&
+    observed_revision=$(sh "$here/git-read.sh" "$root" rev-parse --verify HEAD) &&
     changes=$(sh "$here/git-read.sh" "$root" status --porcelain --untracked-files=no) || return 2
-  [ "$observed_revision" = "$revision" ] && [ -z "$changes" ]
+  [ "$observed_repo" = "$repo" ] && [ "$observed_revision" = "$revision" ] && [ -z "$changes" ]
 }
-reported_repo=$(sh "$here/git-read.sh" "$root" github-repository) || exit 2
-[ "$reported_repo" = "$repo" ] && current_source ||
+current_source ||
   report blocked 'the clean checkout does not identify the requested repository and revision' 'select the exact declared source'
 policy=$(sh "$here/code-digest.sh") || exit 2
 sh "$here/remote-export.sh" "$policy" --root "$root" --repo "$repo" --revision "$revision" > "$w/desired" ||
@@ -45,6 +45,8 @@ source=$(awk -F '\t' '$1=="identity" && $2=="source-sha256"{print $3}' "$w/desir
 app_needed=$(awk -F '\t' '$1=="desired" && $2=="github-app-access"{n++}END{print n+0}' "$w/desired")
 package_needed=$(awk -F '\t' '$1=="desired" && $2=="github-package-access"{n++}END{print n+0}' "$w/desired")
 if [ "$app_needed:$package_needed" = 0:0 ];then
+  current_source ||
+    report blocked 'the source changed during verification' 'select the exact declared source'
   app=not-applicable; package=not-applicable
   report not-applicable 'the committed workflows declare neither grant' '-'
 fi
@@ -62,8 +64,10 @@ if [ "$app_needed" != 0 ] && [ "$locator" != - ];then
     -v locator="$locator" -f "$here/remote-app.awk" "$w/model" > "$w/app-result" || exit 2
   IFS="$tab" read -r app ignored_remedy ignored_operation < "$w/app-result" || exit 2
 fi
-current_source && cmp -s "$observations" "$w/observations" ||
+if ! current_source || ! cmp -s "$observations" "$w/observations"; then
+  app=blocked; package=blocked
   report blocked 'the source or provider observations changed during verification' 'collect an unchanged review input'
+fi
 case "$app:$package" in
   *blocked*) report blocked 'at least one declared grant lacks complete matching provider evidence' 'read the package Actions grant or App installation metadata';;
   *fail*) report fail 'an observed provider grant differs from the declared workflow requirement' 'review the specific package or App grant';;

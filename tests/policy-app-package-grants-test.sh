@@ -53,6 +53,39 @@ verify() {
 result() { grep -Fq "$(printf 'result\tapp-package-grants\t%s\t' "$1")" "$w/report"; }
 verify 0 "$w/observations.json"
 result pass
+# spec: scripts/policy/app-package-grants.sh -- matching evidence cannot pass when the repository origin changes during review.
+grant_real_git=$(command -v git)
+grant_origin_seen=$w/origin-seen
+export grant_real_git grant_origin_seen
+mkdir "$w/git-reader"
+cat > "$w/git-reader/git" <<'STUB'
+#!/bin/sh
+# platform: host-agnostic
+# spec: tests/policy-app-package-grants-test.sh -- simulate a checkout origin change or refusal after its first read.
+last=
+for arg do last=$arg; done
+case "$last" in
+  remote.origin.url)
+    if [ -f "$grant_origin_seen" ]; then
+      case "$grant_origin_change" in
+        replaced) printf '%s\n' https://github.com/Mavergreen/other.git; exit 0;;
+        denied) exit 128;;
+      esac
+    fi
+    : > "$grant_origin_seen";;
+esac
+exec "$grant_real_git" "$@"
+STUB
+chmod +x "$w/git-reader/git"
+for grant_origin_change in replaced denied; do
+  rm -f "$grant_origin_seen"
+  export grant_origin_change
+  ( PATH="$w/git-reader:$PATH"; export PATH; verify 2 "$w/observations.json" ) || exit 1
+  result blocked
+  grep -Fq 'the source or provider observations changed during verification' "$w/report"
+  grep -Fxq "$(printf 'identity\tpins-app-metadata\tblocked')" "$w/report"
+  grep -Fxq "$(printf 'identity\tvm-package-grant\tblocked')" "$w/report"
+done
 sed 's/"current_role":"write","needs_change":false/"current_role":"read","needs_change":true/' "$w/observations.json" > "$w/variant"
 verify 1 "$w/variant"
 result fail
