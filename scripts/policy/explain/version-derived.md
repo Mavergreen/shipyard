@@ -17,6 +17,13 @@ one step is rejected. A predecessor query and a distinct product have separate
 purposes. The gate recognizes a direct call to the shared derivation while
 skipping command names in prose and disabled steps.
 
+Ordinary Check 40b also accepts the typed installed
+`packaged-release-preflight.sh` decision. It requires a single packaged
+producer and uses the same native Linux proof for its checked version and
+publisher bindings. Combining it with a direct release-version producer
+fails. The ordinary gate rejects executable calls to the named obsolete
+version utilities in supported shell positions.
+
 Runner: `scripts/policy/workflow/source-port-version.sh`, invoked by
 `release-plan.sh` for the shared source-port model. Tier: operation.
 
@@ -76,6 +83,8 @@ Binding: Finding:  manifest-generated/version-derived: version value from --vers
 > | `version` | `--version` | |
 
 ### family-conventions-checked-not-just-written-down:43 (3428–3428)
+
+Historical source excerpt from before the packaged decision was adopted.
 
 Binding: Finding:  version-derived: check40b release.yml calls shared release-version only, disallows alternate derivers on noncomment lines, no exemption.
 
