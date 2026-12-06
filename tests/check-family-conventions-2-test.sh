@@ -261,6 +261,35 @@ grep -v 'release-notes\.sh' "$work/ok/.github/workflows/release.yml" > "$work/g1
 if out="$(cd "$work/g1" && sh "$S" 2>&1)"; then echo "FAIL a repo with no generator call should fail"; exit 1; fi
 printf '%s\n' "$out" | grep -q 'release-notes.sh' || { echo "FAIL should name the generator: $out"; exit 1; }
 
+# spec: scripts/check-family-conventions.sh -- an active legacy wrapper is drift even beside a direct generator.
+mkrepo "$work/g-legacy-mixed"
+cat >> "$work/g-legacy-mixed/.github/workflows/release.yml" <<'YML'
+      - shell: bash
+        run: |
+          OLD="$(sh "$SHIPYARD_SCRIPTS/release-notes-file.sh" "$TAG" "$FULL" Widget)"
+          printf '%s\n' "$OLD"
+YML
+if out="$(cd "$work/g-legacy-mixed" && sh "$S" 2>&1)"; then
+  echo 'FAIL: a direct generator must not excuse an active legacy notes wrapper'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -F 'calls legacy release-notes-file.sh' >/dev/null \
+  || { echo "FAIL: the gate should identify the active notes wrapper: $out";exit 1; }
+
+# spec: scripts/check-family-conventions.sh -- disabled release steps and authored examples do not invoke the wrapper.
+mkrepo "$work/g-legacy-examples"
+cat >> "$work/g-legacy-examples/.github/workflows/release.yml" <<'YML'
+      - shell: bash
+        run: |
+          echo 'sh "$SHIPYARD_SCRIPTS/release-notes-file.sh" "$TAG" "$FULL" Widget'
+          sh '$SHIPYARD_SCRIPTS/release-notes-file.sh' "$TAG" "$FULL" Widget
+      - if: false
+        shell: bash
+        run: sh "$SHIPYARD_SCRIPTS/release-notes-file.sh" "$TAG" "$FULL" Widget
+YML
+(cd "$work/g-legacy-examples" && sh "$S" >/dev/null) \
+  || { echo "FAIL: legacy notes examples must not fail the gate: $(cd "$work/g-legacy-examples" && sh "$S" 2>&1)";exit 1; }
+
 # spec: check-release-notes.sh is the PUBLISHER's shape gate, a different script. A substring
 #       match on "release-notes.sh" would let a repo that only runs the shape gate pass while
 #       writing no body.

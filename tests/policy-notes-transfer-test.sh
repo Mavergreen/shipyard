@@ -38,6 +38,11 @@ check() {
 check real 0 pass 'build'
 sed 's@/release-notes.sh@/release-notes-file.sh@' "$base" > "$caller"
 check legacy-wrapper 1 fail 'one earlier direct notes generator'
+# spec: scripts/policy/workflow/notes-preservation.sh -- a legacy wrapper added between the direct generator and the upload has no approved preservation proof.
+awk '/- name: The build must not have written into the source tree$/ {
+  print "      - run: sh scripts/release-notes-file.sh"
+} {print}' "$base" > "$caller"
+check mixed-legacy 2 blocked 'could replace'
 sed 's@./.github/workflows/publish-release.yml@./.github/workflows/unresolved.yml@' "$base" > "$caller"
 check unresolved-publisher 2 blocked 'one identifiable shared publisher'
 awk '/- name: The build must not have written into the source tree$/ {print "      - run: cp release-notes/README.md dist/RELEASE_NOTES.md"} {print}' "$base" > "$caller"

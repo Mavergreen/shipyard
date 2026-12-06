@@ -33,6 +33,13 @@ shipped appcast and release-body equality have their own checks. The
 historical migration record and the retained weaker nonadopter check remain
 source context.
 
+Ordinary Check 14 inspects the canonical release workflow. In supported shell
+steps it refuses known calls to the legacy `release-notes-file.sh` wrapper,
+even when a separate step calls the direct generator. This includes a wrapper
+invocation inside a command substitution. The file-transfer operation above
+supplies the independent evidence for the selected publisher. The compatibility
+wrapper remains available to its standalone callers.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

@@ -86,6 +86,36 @@ tree-record	-
 version-wrapper	-
 EXPECTED
 diff -u "$w/expected" "$w/observed"
+# spec: scripts/check-family-conventions.sh -- use executable shell argv for the exact legacy notes path forms.
+cat > "$w/notes-wrapper.yml" <<'YAML'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sh -e "${SHIPYARD_SCRIPTS}/release-notes-file.sh" "$TAG" "$FULL" Widget
+      - run: OLD="$(sh ./build/release-notes-file.sh "$TAG" "$FULL" Widget)"
+      - run: sh /usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts/release-notes-file.sh
+      - shell: python
+        run: sh ./build/release-notes-file.sh
+      - working-directory: vendor
+        run: sh ./build/release-notes-file.sh
+      - run: sh './notes-examples/release-notes-file.sh'
+      - run: sh '$SHIPYARD_SCRIPTS/release-notes-file.sh'
+      - run: sh -s ./build/release-notes-file.sh
+      - run: echo 'sh ./build/release-notes-file.sh'
+      - if: false
+        run: sh ./build/release-notes-file.sh
+      - run: |
+          cat <<'EXAMPLE'
+          sh ./build/release-notes-file.sh
+          EXAMPLE
+YAML
+sh "$runner" --notes-wrapper-evidence "$w/notes-wrapper.yml" > "$w/notes-wrapper"
+awk -F '\t' '$1=="fact" && $2=="notes-wrapper" {n++} END {exit n!=3}' "$w/notes-wrapper" \
+  || { echo 'FAIL: expected only the three active legacy notes wrapper forms'; cat "$w/notes-wrapper";exit 1; }
+sh "$runner" "$w/notes-wrapper.yml" > "$w/notes-wrapper-default"
+awk -F '\t' '$1=="fact" && $2=="notes-wrapper" {n++} END {exit n!=0}' "$w/notes-wrapper-default"
+
 legacy() (
  here=$here/tests
  . "$here/lib/conventions_fixture.sh"
