@@ -1,0 +1,3 @@
+package	package	mavericks-shipyard-{version}.pkg	universal
+notes	notes	RELEASE_NOTES.md	-
+feed	feed	shipyard.xml	-
