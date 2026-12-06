@@ -196,9 +196,12 @@ fi
 #       any declared scheme when no manifest names a declared product; <upstream>-mavericks.N with none.
 awk '$1 == "versioning" { print $2, $3 }' "$facts" > "$tmp/versioning"
 if [ ! -s "$tmp/versioning" ]; then
-  case "$expected" in
-    *-mavericks.[0-9]*) : ;;
-    *) fail scheme "version '$expected' is not <upstream>-mavericks.N" ;;
+  port_shape_status=0
+  sh "$SELF/versioning.sh" --validate port "$expected" || port_shape_status=$?
+  case "$port_shape_status" in
+    0) ;;
+    1) fail scheme "version '$expected' is not <upstream>-mavericks.N" ;;
+    *) echo "conformance: could not validate the default port version scheme" >&2; exit 2 ;;
   esac
 else
   awk 'NR == FNR { if ($1 == "manifest") shipped[$3] = 1; next }

@@ -410,6 +410,20 @@ scheme_no() {
   out="$(printf '%s\nend-of-facts\n' "$3" | sh "$S" 2>&1)" && { echo "FAIL $1: expected failure"; exit 1; }
   printf '%s\n' "$out" | grep '^conformance: scheme: ' | grep -qF -- "$2" || { echo "FAIL $1: the scheme check should say '$2', got: $out"; exit 1; }
 }
+for v in 1.0.0-mavericks.1 v1.0.0-mavericks.1; do
+  ok "the undeclared port scheme accepts $v" "expected $v
+pkg p.pkg $v 10.9.5 dev.mavergreen.x
+asset p.pkg 10"
+done
+for v in 1.0.0-mavericks.1junk -mavericks.1; do
+  scheme_no "the undeclared port scheme refuses $v" "version '$v' is not <upstream>-mavericks.N" "expected $v
+pkg p.pkg $v 10.9.5 dev.mavergreen.x
+asset p.pkg 10"
+done
+ok "an undeclared port scheme retains a stated deviation" 'expected 1.0.0-mavericks.1junk
+deviation scheme this release retains the old suffix for compatibility
+pkg p.pkg 1.0.0-mavericks.1junk 10.9.5 dev.mavergreen.x
+asset p.pkg 10'
 ok "a declared self-upstream-date version needs no deviation" 'expected 20261128.1
 versioning * self-upstream-date
 pkg p.pkg 20261128.1 10.9.5 dev.mavergreen.x
