@@ -5,10 +5,13 @@ State: implemented through the shared host tools audit.
 Runner: `scripts/policy/host-tools-declarations.sh`. Tier: operation.
 
 From a checkout, run `sh PATH_TO_SHIPYARD/scripts/policy/host-tools-declarations.sh --required`
-to audit the tracked scripts. The shell lexer recognizes direct commands,
-the documented command prefixes and assignments, substitutions and groups.
-It treats command queries, comments, payload strings, heredoc content and
-function headers as their respective source roles. A guarded call needs a
+to audit the tracked scripts. The lexer recognizes a bare
+opening parenthesis, a command path, assignment prefixes, command
+substitution, backticks, case arms and brace groups. Tested command
+prefixes include `sudo -u`, `env NAME=value`, `command`, `exec`,
+`time`, `xargs` and Bats `run`. It recognizes `command -v` as a
+query and skips comments, multiline single-quoted strings, heredoc
+payload and an unspaced function header such as `name() {`. A guarded call needs a
 named guard on the immediately preceding line.
 
 Evidence: `tests/check-host-tools-test.sh` exercises the command cases
