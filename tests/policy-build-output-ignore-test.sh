@@ -91,4 +91,37 @@ awk -F '\t' '$1=="result" {n++;if($2!="build-output-ignored" || $3!="not-applica
 git -C "$scope_repo" add .github/workflows/troubleshooting.yml CMakePresets.json
 scope_result staged
 awk -F '\t' '$1=="result" {n++;if($2=="build-output-ignored" && $3=="fail"){seen[$4]++}} END{exit n!=2 || seen["build/workflow-witness"]!=1 || seen["preset-witness"]!=1}' "$w/scope-staged.report"
+# spec: scripts/policy/build-output-reader.sh -- join a literal successful cd to the typed workflow working directory.
+cwd_repo=$w/direct-cwd
+policy_fixture "$cwd_repo"
+mkdir -p "$cwd_repo/.github/workflows"
+printf '/out/\n/stage/out/\n' >> "$cwd_repo/.gitignore"
+printf '#!/bin/sh\ncd build && shipyard-cmake -S .. -B out\n' > "$cwd_repo/configure.sh"
+cat > "$cwd_repo/.github/workflows/build-directory.yml" <<'YML'
+on: workflow_dispatch
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    steps:
+      - working-directory: stage
+        run: cd 'nested dir' && shipyard-cmake -S ../.. -B out
+YML
+git -C "$cwd_repo" add .gitignore .github/workflows/build-directory.yml configure.sh
+cwd_result() {
+  sh "$here/scripts/policy/snapshot.sh" --root "$cwd_repo" --out "$w/direct-cwd-$1.snapshot"
+  for rule in build-output-ignored build-outside-source;do
+    sh "$here/scripts/policy/rules/build-outputs.sh" "$rule" --root "$cwd_repo" \
+      --snapshot "$w/direct-cwd-$1.snapshot" > "$w/direct-cwd-$1-$rule.report"
+  done
+}
+cwd_result exact
+for rule in build-output-ignored build-outside-source;do
+  awk -F '\t' '$1=="result" {n++;if($3=="fail"){seen[$4]++}} END{exit n!=2 || seen["build/out"]!=1 || seen["stage/nested dir/out"]!=1}' \
+    "$w/direct-cwd-exact-$rule.report" || { echo "FAIL: $rule must name the literal resolved destinations";exit 1; }
+done
+git -C "$cwd_repo" rm -qf .github/workflows/build-directory.yml
+printf '#!/bin/sh\ncd build; shipyard-cmake -S .. -B out\n' > "$cwd_repo/configure.sh"
+cwd_result ambiguous
+awk -F '\t' '$1=="result" {n++;if($3!="pass" || $4!="out")bad=1} END{exit n!=1 || bad}' "$w/direct-cwd-ambiguous-build-output-ignored.report"
+awk -F '\t' '$1=="result" {n++;if($3!="not-applicable")bad=1} END{exit n!=1 || bad}' "$w/direct-cwd-ambiguous-build-outside-source.report"
 printf 'PASS: policy-build-output-ignore\n'

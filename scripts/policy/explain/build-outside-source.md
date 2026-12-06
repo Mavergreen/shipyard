@@ -13,6 +13,10 @@ directory works normally. The typed checkout result is limited to destinations
 the source reader can resolve. The configure guard covers actual CMake
 destinations that reached the shared toolchain.
 
+A source-relative destination in a sole literal `cd ... && cmake ...` chain
+is resolved from the directory selected by that chain. In a workflow, the
+step's declared working directory supplies the starting location.
+
 ## Source context
 
 The historical symlink quotation below predates the shared toolchain guard. The current guard refuses the authored checkout path even when its symlink target is external. Git's trailing-slash ignore pattern still matches directories only.

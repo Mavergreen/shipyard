@@ -472,6 +472,31 @@ if message="$(cd "$repo" && sh "$S" 2>&1)";then
 fi
 printf '%s\n' "$message" | grep -F 'could not inspect literal CMake build directories or tracked Git ignore rules' >/dev/null
 
+# spec: scripts/policy/build-output-reader.sh -- resolve destinations after a literal cd and direct CMake chain.
+mkrepo "$work/bo-cwd"
+repo="$work/bo-cwd"
+printf '/out/\n/stage/out/\n' >> "$repo/.gitignore"
+printf '#!/bin/sh\ncd build && shipyard-cmake -S .. -B out\n' > "$repo/build/configure.sh"
+cat > "$repo/.github/workflows/build-directory.yml" <<'YML'
+on: workflow_dispatch
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    steps:
+      - working-directory: stage
+        run: cd 'nested dir' && shipyard-cmake -S ../.. -B out
+YML
+git -C "$repo" add .github/workflows/build-directory.yml build/configure.sh
+if message="$(cd "$repo" && sh "$S" 2>&1)";then
+  echo 'FAIL: ignoring the old cwd must not hide the literal cd destinations'
+  exit 1
+fi
+printf '%s\n' "$message" | grep -F 'build/out is a build output directory' >/dev/null
+printf '%s\n' "$message" | grep -F 'stage/nested dir/out is a build output directory' >/dev/null
+printf '/build/out/\n/stage/nested dir/out/\n' >> "$repo/.gitignore"
+(cd "$repo" && sh "$S" >/dev/null) \
+  || { echo 'FAIL: the actual paths after the literal cd must accept their tracked ignores';exit 1; }
+
 # spec: check 7d, the way it actually runs -- family-conventions.yml checks shipyard out to
 #       .shipyard/ INSIDE the consumer's workspace and runs the gate from there. A sweep of "*.sh"
 #       therefore reads the gate's OWN source -- whose comments explain the rule using

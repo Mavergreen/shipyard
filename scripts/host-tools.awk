@@ -502,6 +502,12 @@ BEGIN {
   for (i = 1; i <= n; i++) prefix[b[i]] = 1
   q = ""; hd = ""; depth = 0; cont = 0
 }
+# spec: tests/policy-build-output-ignore-test.sh -- expose a sole cd-and-CMake line for ordered argv verification.
+check=="cmake-build-output" && cmake_cwd_hint!="" && $0~/^[ \t]*[^ \t#]/ {
+  cmake_source_lines++
+  if(cmake_source_lines==1 && $0~/^[ \t]*cd[ \t]+[^;&|<>`]+[ \t]+&&[ \t]+(cmake|shipyard-cmake)[ \t]+[^;&|<>`]+$/)
+    cmake_cd_chain=$0
+}
 hd != "" { t = $0; if (hdtabs) sub(/^\t+/, "", t); if (t == hd) hd = ""; next }
 FNR == 1 && /^#!/ { next }
 q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS-only call -- [ \t]*[^ \t\r]/); next }
@@ -600,4 +606,7 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
   if (pend != "") hd = pend
 }
 
-END {finish_cmake();finish_history();finish_publisher();finish_signing();finish_command_argv();finish_unbound_shell();finish_wrapper_copy()}
+END {
+  if(cmake_source_lines==1 && cmake_cd_chain!="")print cmake_cd_chain > cmake_cwd_hint
+  finish_cmake();finish_history();finish_publisher();finish_signing();finish_command_argv();finish_unbound_shell();finish_wrapper_copy()
+}
