@@ -11,6 +11,10 @@ exception rule independently checks the override's scope and reason.
 The longstanding `ignoreTests: false` check also applies in a
 scoped package rule.
 
+Ordinary Check 4 compares tracked canonical configuration before a
+project adds `release.yml`. The separate metadata gate still requires
+the canonical schema and shared preset.
+
 Comparison covers the direct settings in Shipyard's shared file.
 The schema, preset selection and description fields carry metadata.
 A configuration inherited through another preset, and local

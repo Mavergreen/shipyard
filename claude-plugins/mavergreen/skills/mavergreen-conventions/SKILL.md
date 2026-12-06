@@ -634,6 +634,11 @@ a `components/*/version` file this way. **GitHub Actions pins** (`uses: …@vN`,
 need no custom config: Renovate's built-in github-actions manager updates them through the same green-gate +
 patch-automerge — that's the intended auto-update for the workflow's actions.
 
+**Layered presets and collections.** Review the effective configuration for repeated inherited
+values when another preset supplies a setting or a local list or map changes. Keep inherited
+defaults in the preset and use different local values for deliberate overrides. For the direct
+values Check 4 measures, see `shipyard-check --explain automerge-preset-no-repeat`.
+
 ## Contributor access: who may push to `main`
 
 A green-gated `main` (above) changes what "giving someone access" means: **the Write role is not
@@ -2746,7 +2751,7 @@ enforcement.
 | **1, 1b.** | `shipyard-check --explain release-concurrency` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:7 --> |
 | **2.** Test files exist ⇒ some workflow runs them, on a non-comment line | Nine unrun tests, two silently rotted, is what "we'll wire it up later" looks like — a commented-out `run-repo-tests.sh` line must not read as wired |
 | **3.** | `shipyard-check --explain ingredients-present` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:9 --> |
-| **4.** No Renovate key the shared preset already sets | A local copy silently stops tracking the preset when the preset changes |
+| **4.** | `shipyard-check --explain automerge-preset-no-repeat` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:10 --> |
 | **5. (weak form)** A workflow has a recognized publisher, release-body option, or appcast notes-file call | This finds missing notes-related wiring. An appcast-only call can satisfy it, and the check does not inspect a published release body. Check 14 separately looks for the shared notes generator and rejects GitHub-generated notes |
 | **7.** | `shipyard-check --explain version-untracked` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:12 --> |
 | **8.** | `shipyard-check --explain workflow-duplicate-keys` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:13 --> |
