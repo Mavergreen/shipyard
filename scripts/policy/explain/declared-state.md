@@ -4,6 +4,12 @@ State: implemented at the release-state operation.
 
 The shared release-state operation checks the declaration grammar, binds its canonical names to regular product inputs, and renders a digest from those inputs. It rejects invalid names, ambiguous sections, unreadable values, and hash failures. An unrelated source edit leaves the digest unchanged.
 
+The `Mavergreen/shipyard` counter release uses one exact exception. The
+planner requires its automatic main-push package route, a matching literal
+origin and complete committed checkout, and the tracked shipping gate.
+The plan records `state` as `-` and skips the declared-state stage.
+The shipping gate still determines whether there is a publication to plan.
+
 Existing or intended home: `scripts/release-state.sh`. Tier: operation.
 
 ## Source context
@@ -95,6 +101,9 @@ Binding: Finding: declared-state/upstream-state-agrees: canonical name:path[:KEY
 ### a-release-is-a-declared-state-not-an-event:8 (1483–1486)
 
 Binding: Finding: declared-state: shipyard counter product explicitly exempt from adoption; its no-section exception is not general precedent. RULING shipyard declared-state exception does not waive nonshipping change filter. Adjudication: Shipyard is exempt from declared-state adoption, not from its separately specified nonshipping-change publication filter.
+
+Historical wording from before the counter planning proof follows. The
+current route uses the shipping decision described above.
 
 > - **shipyard itself does not adopt this.** Its version is `v<line>.N` (scheme `counter`), so its
 >   own state changes on every push, and every push already publishes by design (see "Release
