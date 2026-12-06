@@ -716,10 +716,7 @@ Each refuses a version that differs from the derived one, naming the mode it der
 without committed notes (see "Release notes"). A version chosen by hand, a check that runs only on
 macOS, and a pushed tag as a trigger are what this forbids.
 
-At package time, conformance holds the version to the declared scheme's shape (`versioning.sh --shape`;
-the version is the tag, with or without its `v`): the scheme of each product the release's manifests
-name, else any declared scheme. A repo with no `## Versioning` is held to `<upstream>-mavericks.N`.
-A declared scheme needs no `- scheme:` deviation; one still excuses a version its scheme refuses.
+<!-- shipyard-policy retired versioning:3 -->
 
 | Scheme | Form | Deriver | What moves N or the date |
 |---|---|---|---|
@@ -783,10 +780,7 @@ gate still applies unchanged (committed `UPSTREAM_VERSION` + uncommitted `VERSIO
 still publish via `publish-release.yml@v1`. **Everything below — the two bump axes, `resolve-version.sh`,
 `build/version.sh`, the `-mavericks.N` suffix — is for the PORT case.**
 
-**Two independent bump axes.** The **upstream component** moves when upstream releases: Renovate edits
-`UPSTREAM_VERSION`, and `version.sh auto` cuts `<new>-mavericks.1` (N resets to 1). The **`-mavericks.N`
-suffix** moves for a packaging-only re-release (recipe/patch/updater/CA change, upstream unchanged): via
-`workflow_dispatch local_release=true`, which cuts N+1. Never hand-edit `VERSION` for either — it's computed.
+<!-- shipyard-policy retired versioning:20 -->
 
 - **`UPSTREAM_VERSION`** — committed, bare (`1.4.2`, no `v`), Renovate-edits it. Read by `build/lib.sh`'s
   `upstream_version()`.
