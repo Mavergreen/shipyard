@@ -22,6 +22,15 @@ The native gate also recognizes the direct port recipe in the frozen
 tag-existence decision, and the publisher's direct `publish` output
 reference. A consumer with an indirect output route needs its own proof.
 
+The inventory-free packaged preflight binds one required installed call to
+`packaged-release-preflight.sh` after a full checkout. Its `version`, `publish`,
+and `mode` outputs go to the same product’s shared publisher. A caller-defined
+reconcile input is supported with the run's GitHub token at effective
+`contents: read`, and the exact repository from `GITHUB_REPOSITORY`. The
+version job requires both boolean dispatch inputs to default to false. The
+runtime planner still checks its local origin and requires a successful
+release observation before reconciliation can publish.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
