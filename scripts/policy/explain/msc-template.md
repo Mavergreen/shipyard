@@ -12,6 +12,12 @@ installed CMake package through `shipyard-cmake`. A developer can set
 about CMake user registry and sibling fallback below quotes the earlier prose.
 The current locator behavior is covered by `tests/msc-template-test.sh`.
 
+The new-project scaffold writes `build/msc.sh` from this template.
+The strict checkout and the ordinary conventions gate enforce the
+tracked scaffold's owned files. A correct but untracked wrapper is
+rejected because it would be absent from the CI checkout. Update
+the shared template and regenerate or copy the owned file.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
