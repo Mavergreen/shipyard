@@ -402,6 +402,12 @@ if ci_present sign-appcast; then
             "add a scan job between the signing job and publish, under always() (the snippet is at the top of shipyard's scan-for-key.yml), and make publish need it"
 fi
 
+# spec: tests/check-family-conventions-2-test.sh -- literal signer options must be separate argv words with values.
+if ci_present sign-arguments-missing; then
+  fail "a call to sign_and_appcast.sh must pass --product and --feed-dir with nonempty values as actual options" \
+       'pass each option and value as separate arguments to the signer'
+fi
+
 # spec: SKILL.md "Family conventions" check 12 -- sign_and_appcast.sh writes <feed-dir>/<product>.xml
 #       itself, so every call passes both and redirects nothing; a line ending in \ continues the call.
 _bad12="$(for f in $CI_FILES; do
