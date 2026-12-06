@@ -520,24 +520,29 @@ excused() {  # $1 = check name, $2 = job or path: a declared deviation or a gran
   deviated "$1" "$2" || grandfathered "$1" "$2"
 }
 
-# spec: SKILL.md "Family conventions" check 16 -- nothing tracked may read the CMake user package
-#       registry. tests/ is excluded for the same reason check 18 excludes it: a test that asserts the
-#       registry is GONE has to name it, and a sweep that cannot tell an assertion from a usage would
-#       report that proof as the violation. What a repo SHIPS is what is checked, so a COMMENT naming
-#       the registry is prose, not a read. This check's own fail message may not spell the full path
-#       either, or the gate matches itself -- a first draft reported shipyard as the family's worst
-#       offender that way.
-registry_sources=$(tracked '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats') ||
-  fail "could not list tracked inputs for the CMake user package registry check" "restore readable tracked source"
+# spec: tests/check-family-conventions-3-test.sh -- keep the same tracked paths and scoped deviations
+#       while sharing ordinary and strict discovery of retired registry reads.
+registry_sources=
+if [ -r "$SELF/policy/cmake-user-registry.sh" ];then
+  . "$SELF/policy/cmake-user-registry.sh"
+  registry_sources=$(tracked '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats') ||
+    fail "could not list tracked inputs for the CMake user package registry check" "restore readable tracked source"
+else
+  fail "cannot inspect CMake user package registry reads" "restore the native registry source reader"
+fi
 while IFS= read -r f; do
   case "$f" in ''|tests/*) continue;; esac
-  # platform: the pattern must not be a literal occurrence of itself, or this gate is its own first
-  #           offender. "package[s]" is the `ps | grep [f]oo` idiom; the bracket changes nothing about
-  #           what it matches.
-  grep -v '^[[:space:]]*#' "$f" 2>/dev/null | grep -q '\.cmake/package[s]' || continue
-  deviated registry-read "$f" && continue
-  fail "$f reads the CMake user package registry (the ~/.cmake export(PACKAGE) tree), which nothing writes any more" \
-       "source msc.sh (it asks the shipyard-cmake launcher and exports SHIPYARD_SCRIPTS), or use \$SHIPYARD_SCRIPTS in CI"
+  [ -f "./$f" ] && [ -r "./$f" ] || continue
+  registry_status=0
+  shipyard_cmake_registry_read "$SELF/host-tools.awk" "./$f" || registry_status=$?
+  case "$registry_status" in
+    0)
+      deviated registry-read "$f" && continue
+      fail "$f reads the CMake user package registry (the ~/.cmake export(PACKAGE) tree), which nothing writes any more" \
+           "source msc.sh (it asks the shipyard-cmake launcher and exports SHIPYARD_SCRIPTS), or use \$SHIPYARD_SCRIPTS in CI" ;;
+    1) ;;
+    *) fail "cannot inspect CMake user package registry reads in $f" "restore the native reader and readable tracked source" ;;
+  esac
 done <<REGISTRY_SOURCES
 $registry_sources
 REGISTRY_SOURCES

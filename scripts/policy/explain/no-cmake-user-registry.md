@@ -6,6 +6,10 @@ Runner: `scripts/policy/rules/authored-source.sh`. Tier: checkout.
 
 Check for the retired registry path on active lines of tracked shipping shell,
 CMake and workflow sources. Whole-comment lines and test sources are excluded.
+For shipping shell files, ordinary and strict checks also recognize adjacent
+quoted segments in a `cat` operand or standard-input redirect when the path
+uses a direct HOME expansion and contains the literal registry suffix. Separate
+operands and paths assembled from unknown values remain outside this proof.
 A `registry-read` declaration applies through the shared scoped deviation
 matcher. Resolve current installations through the shared launcher or the
 exported `SHIPYARD_SCRIPTS` path.

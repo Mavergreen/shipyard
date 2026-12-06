@@ -29,4 +29,18 @@ run 0 exempt-with-record 'build/old helper.sh'
 cp "$r/build/old helper.sh" "$r/build/new.sh"
 git -C "$r" add build/new.sh
 run 1 fail build/new.sh
+git -C "$r" rm -qf build/new.sh
+cat > "$r/build/read.sh" <<'SH'
+cat "$HOME/.cmake/" 'packages/MavericksShipyard'
+cat '$HOME/.cmake/''packages/MavericksShipyard'
+printf '%s' "$HOME/.cmake/"'packages/MavericksShipyard'
+cat "$selected"/pack'ages'
+cat "$selected/.cmake/"'packages/MavericksShipyard'
+SH
+git -C "$r" add build/read.sh
+run 0 exempt-with-record 'build/old helper.sh'
+cat >> "$r/build/read.sh" <<'SH'
+cat 0< "${HOME}/.cmake/"'packages/MavericksShipyard'
+SH
+run 1 fail build/read.sh
 printf 'PASS: policy-cmake-user-registry\n'

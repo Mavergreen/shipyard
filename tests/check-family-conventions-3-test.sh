@@ -62,6 +62,28 @@ printf '%s\n' "$out" | grep -qF 'build/old helper.sh reads the CMake user packag
 printf '\n- registry-read:build/old*: a shim that leaves with the flag day\n' >> "$work/r16space/INGREDIENTS.md"
 (cd "$work/r16space" && sh "$S" >/dev/null) || { echo "FAIL 16: the matching registry-read deviation should pass for a path with spaces";exit 1; }
 
+# spec: scripts/policy/cmake-user-registry.sh -- the bounded shell reader joins adjacent literals
+#       in one path operand while leaving separate words and a wholly computed path unresolved.
+mkrepo "$work/r16words"
+cat > "$work/r16words/build/read.sh" <<'SH'
+#!/bin/sh
+cat "$HOME/.cmake/" 'packages/MavericksShipyard'
+cat "$selected"/pack'ages'
+cat "$selected/.cmake/"'packages/MavericksShipyard'
+printf '%s' "$HOME/.cmake/"'packages/MavericksShipyard'
+SH
+(cd "$work/r16words" && git add -A) || exit 1
+(cd "$work/r16words" && sh "$S" >/dev/null) || { echo 'FAIL 16: unrelated or unresolved words should pass';exit 1; }
+cat >> "$work/r16words/build/read.sh" <<'SH'
+cat "$HOME/.cmake/"'packages/MavericksShipyard'
+SH
+if out="$(cd "$work/r16words" && sh "$S" 2>&1)";then
+  echo 'FAIL 16: adjacent literals in a registry read should fail';exit 1
+fi
+printf '%s\n' "$out" | grep -qF 'build/read.sh reads the CMake user package registry'
+printf '\n- registry-read:build/read.sh: an exact temporary exception\n' >> "$work/r16words/INGREDIENTS.md"
+(cd "$work/r16words" && sh "$S" >/dev/null) || { echo 'FAIL 16: the exact scoped deviation should still pass';exit 1; }
+
 # spec: tests/shipyard-release-workflow-test.sh -- a test asserting the registry is GONE has to be
 #       able to name it, so check 16 reads what a repo SHIPS and not what it asserts about itself.
 mkrepo "$work/r16ok"
