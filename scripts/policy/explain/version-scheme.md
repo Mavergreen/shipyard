@@ -2,6 +2,14 @@
 
 State: implemented in the native versioning reader used by release derivation and artifact checks. It reads exactly one section when present, validates one scheme per product and refuses invalid upstream paths. The publication gate requires a declaration for its product.
 
+Package conformance checks a global declaration or the declarations for
+manifest products. If none matches the shipped manifests, any declared
+scheme can supply the shape. A stream with no versioning declarations
+uses the shared port validator, which requires a nonempty upstream and
+a terminal numeric `-mavericks.N` suffix. A recorded `scheme` deviation can
+excuse a shape mismatch. The publishing version gate still requires its
+product to declare a scheme.
+
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
 ## Source context

@@ -2,6 +2,12 @@
 
 State: implemented in the shared native version-mode operation used by build callers and release planning. A true local-release request selects local mode only on a workflow dispatch. Version gates rederive under the supplied mode.
 
+For an external port, `version.sh auto` derives `-mavericks.1` when the
+upstream has no matching tags and otherwise keeps the largest existing N.
+A manual dispatch with `local_release=true` uses `local` to derive N+1 for
+the same upstream. The public version helper derives from the upstream pin
+and tags. An edited generated `VERSION` does not select a release version.
+
 Existing or intended home: `scripts/release-version.sh`. Tier: operation.
 
 ## Source context
