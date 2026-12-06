@@ -2365,13 +2365,9 @@ bundle and the legacy-support shim, and `go126-cross`'s legitimately does not (a
 inspection can settle — so the build writes it down rather than a checker guessing later. It also means
 a user can read what a release was made from.
 
-**Deviations are declared in `INGREDIENTS.md`, with a reason, scoped to a filename glob:**
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:16 -->
 
-```markdown
-## Conformance deviations
-
-- version:upstream-swift-*.pkg: mirrored verbatim from swift.org, so the version is upstream's own
-```
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:17 -->
 
 <!-- shipyard-policy retired artifact-conformance-checked-at-package-time:18 -->
 
