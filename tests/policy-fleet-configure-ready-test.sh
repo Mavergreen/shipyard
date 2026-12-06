@@ -102,4 +102,4 @@ ln -s alias "$w/host/mavergreen-fleet"
 blocked 'candidate-owned Fleet'
 if check --fleet-configure-ready --root "$w/root" --repo-state >/dev/null 2>&1;then exit 1;fi
 [ "$HOME" = "$caller_home" ] && [ "$GH_TOKEN" = fixture-must-not-be-forwarded ]
-printf 'PASS: Fleet configure adoption reads only trusted host version and help\n'
+printf 'PASS: policy-fleet-configure-ready Fleet configure adoption reads only trusted host version and help\n'
