@@ -14,9 +14,9 @@ policy_build_output_ignored() {
  policy_build_ignore_git "$1" check-ignore -q --no-index -- "$2/"
 }
 policy_worktree_ignore_rules() (
- root=$1; work=$2
+ root=$1; work=$2; shift 2
  policy_build_ignore_view "$work" || return 2
- sh "$policy/git-read.sh" "$root" ls-files --stage > "$work/ignore-index" || return 2
+ sh "$policy/git-read.sh" "$root" ls-files --stage "$@" > "$work/ignore-index" || return 2
  awk -F '\t' '
   $2~/^".*\/\.gitignore"$/ {bad=1}
   $2~/(^|\/)\.gitignore$/ {

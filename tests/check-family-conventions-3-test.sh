@@ -408,6 +408,39 @@ printf 'CMakeUserPresets.json\n' >> "$work/withuser/.gitignore"
 (cd "$work/withuser" && sh "$S" >/dev/null) \
   || { echo "FAIL: a preset repo that ignores the override should pass"; exit 1; }
 
+mkrepo "$work/user-exclude"
+printf '{ "version": 6 }\n' > "$work/user-exclude/CMakePresets.json"
+(cd "$work/user-exclude" && git add CMakePresets.json) || exit 1
+printf 'CMakeUserPresets.json\n' >> "$work/user-exclude/.git/info/exclude"
+if out="$(cd "$work/user-exclude" && sh "$S" 2>&1)";then
+  echo 'FAIL 20: a clone-local exclude cannot protect user presets in a fresh checkout';exit 1
+fi
+printf '%s\n' "$out" | grep -qF CMakeUserPresets.json
+printf 'CMakeUserPresets.json\n' > "$work/global-excludes"
+printf '# empty checkout-local excludes\n' > "$work/user-exclude/.git/info/exclude"
+(cd "$work/user-exclude" && git config core.excludesFile "$work/global-excludes") || exit 1
+if out="$(cd "$work/user-exclude" && sh "$S" 2>&1)";then
+  echo 'FAIL 20: a Git excludesFile cannot protect user presets in a fresh checkout';exit 1
+fi
+printf '%s\n' "$out" | grep -qF CMakeUserPresets.json
+
+mkrepo "$work/user-no-release"
+printf '{ "version": 6 }\n' > "$work/user-no-release/CMakePresets.json"
+(cd "$work/user-no-release" && git rm -fq .github/workflows/release.yml && git add CMakePresets.json) || exit 1
+if out="$(cd "$work/user-no-release" && sh "$S" 2>&1)";then
+  echo 'FAIL 20: tracked shared presets need the ignore rule even without release.yml';exit 1
+fi
+printf '%s\n' "$out" | grep -qF CMakeUserPresets.json
+printf '/CMakeUserPresets.json\n' >> "$work/user-no-release/.gitignore"
+(cd "$work/user-no-release" && git add .gitignore && sh "$S" >/dev/null) ||
+  { echo 'FAIL 20: tracked root ignore should protect presets without release.yml';exit 1; }
+printf '{ "version": 6 }\n' > "$work/user-no-release/CMakeUserPresets.json"
+(cd "$work/user-no-release" && git add -f CMakeUserPresets.json) || exit 1
+if out="$(cd "$work/user-no-release" && sh "$S" 2>&1)";then
+  echo 'FAIL 20: a forced tracked override cannot be private';exit 1
+fi
+printf '%s\n' "$out" | grep -qF CMakeUserPresets.json
+
 # spec: check 20 keys on a COMMITTED CMakePresets.json. A repo with no presets has no override
 #       channel to protect, and the baseline (tests/lib/conventions_fixture.sh) is exactly that repo -- it passes already,
 #       which is what makes the two cases above attributable to the presets file.

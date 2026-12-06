@@ -52,6 +52,38 @@ check_renovate_config() {
   rm -rf "$preset_work"
 }
 
+# spec: tests/check-family-conventions-3-test.sh -- a fresh checkout inherits only the tracked root ignore declaration.
+check_user_presets() {
+  git ls-files --error-unmatch -- CMakePresets.json >/dev/null 2>&1 || return 0
+  if [ -L CMakePresets.json ] || [ ! -f CMakePresets.json ] || [ ! -r CMakePresets.json ]; then
+    fail "cannot read the tracked CMakePresets.json as a regular file" "restore the shared preset source in this checkout"
+    return
+  fi
+  if git ls-files --error-unmatch -- CMakeUserPresets.json >/dev/null 2>&1; then
+    fail "CMakeUserPresets.json is tracked, and it is the per-developer build-location override" \
+         "remove CMakeUserPresets.json from the index and ignore it in the root .gitignore"
+    return
+  fi
+  preset_ignore_status=0
+  (
+    policy=$SELF/policy
+    source_root=$(pwd -P) || exit 2
+    ignore_work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-user-presets.XXXXXX") || exit 2
+    trap 'rm -rf "$ignore_work"' EXIT
+    . "$policy/build-output-ignore.sh" || exit 2
+    policy_worktree_ignore_rules "$source_root" "$ignore_work" -- .gitignore || exit 2
+    policy_build_ignore_git "$ignore_work" check-ignore -q --no-index -- CMakeUserPresets.json
+  ) || preset_ignore_status=$?
+  case "$preset_ignore_status" in
+    0) ;;
+    1) fail "CMakeUserPresets.json is not gitignored by the tracked root .gitignore" \
+            "add CMakeUserPresets.json to the tracked root .gitignore" ;;
+    *) fail "cannot verify tracked ignore rules for CMakeUserPresets.json" \
+            "restore the readable root .gitignore and native Git reader" ;;
+  esac
+}
+check_user_presets
+
 if [ ! -f "$REL" ]; then
   # spec: tests/check-family-conventions-1-test.sh -- the canonical Renovate predicates apply to regular tracked configs regardless of product workflow.
   if renovate_index=$(git ls-files --stage -- .github/renovate.json 2>/dev/null) && [ -n "$renovate_index" ]; then
@@ -63,8 +95,8 @@ if [ ! -f "$REL" ]; then
     else
       fail 'cannot read the tracked Renovate config as a regular file' 'restore the regular .github/renovate.json in this checkout'
     fi
-    [ "$status" -eq 0 ] || exit "$status"
   fi
+  [ "$status" -eq 0 ] || exit "$status"
   echo "check-family-conventions: no $REL — not a product repo, nothing to check"
   exit 0
 fi
@@ -677,16 +709,6 @@ fi
 if [ -n "$publishes_pkg" ] && ! ci_present artifact-conformance && ! deviated artifact-conformance "$REL"; then
   fail "this repo builds a .pkg ($builds_pkg) but no workflow runs check-artifact-conformance.sh -- nothing checks what it installs or under which identity" \
        "pipe artifact-facts.sh into check-artifact-conformance.sh at package time (see the conventions skill, 'Artifact conformance'), or declare '- artifact-conformance: <reason>' under INGREDIENTS.md's ## Conformance deviations"
-fi
-
-# spec: SKILL.md "Family conventions" check 20 -- CMakeUserPresets.json is the per-developer
-#       preset override. It must be gitignored, or it pollutes git status and gets committed by
-#       accident. Keyed on a COMMITTED CMakePresets.json: a repo with no presets has no override
-#       channel to protect.
-if [ -f CMakePresets.json ] && git ls-files --error-unmatch CMakePresets.json >/dev/null 2>&1; then
-  git check-ignore -q CMakeUserPresets.json 2>/dev/null \
-    || fail "CMakeUserPresets.json is not gitignored, and it is the per-developer build-location override" \
-            "add CMakeUserPresets.json to .gitignore"
 fi
 
 # spec: SKILL.md "Family conventions" check 22 -- every tracked script declares its host, and a
