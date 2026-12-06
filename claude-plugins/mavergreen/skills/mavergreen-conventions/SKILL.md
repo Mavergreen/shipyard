@@ -1493,15 +1493,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   |---|---|
     | `10.9.5` | 1password, signal-desktop, porthole (bare `10.9` until the 2026-09-22 flag day, which found it was drift), openssh, container-tools, clang, golang, macports-legacy-support, ed25519, tailscale, swift, magic-trackpad2, ca-certs, shipyard |
 
-  **Dual-product repos (clang-22, golang), until each family merges: the notes' floor line describes
-  the plain product's `.pkg` (`clang22`, `go126`), while each appcast enforces its own artifact's real
-  minimum — this split is deliberate, do not "fix" it.** Both repos pass `--min-os 10.9.5` to
-  `release-notes.sh` because that describes the flagship most users install; the second product's own
-  (`clang22-cross`, `go126-cross`) `sign_and_appcast.sh` call separately passes `--min-os 11.0` for
-  its own appcast feed, independent of what the notes say. That product TARGETS 10.9 but RUNS on
-  11.0+ (see Artifact conformance, "structure matters more than it looks") — the notes describe one
-  product, the appcast enforces each product's own truth, and they
-  are allowed to disagree on purpose.
+<!-- shipyard-policy retired release-notes:13 -->
 <!-- shipyard-policy retired release-notes:14 -->
 - **Release notes are files, not prose.** What a release says beyond the generated sections is a few
   small files, each one checkable fact or one checkable sentence; an agent may write them, a check that
