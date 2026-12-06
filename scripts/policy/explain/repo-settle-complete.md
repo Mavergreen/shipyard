@@ -26,8 +26,10 @@ same review to check the final readback.
 A supplied readback can be checked offline with
 `sh scripts/policy/remote.sh settle-report --root DIR --repo OWNER/NAME --expected-main SHA --review FILE --review-sha256 SHA`.
 It binds the reviewed bootstrap branch and PR list to the exact clean
-`main` checkout and readback. The verifier rechecks the local origin and clean
-checkout before emitting a pass. Supply a normalized
+`main` checkout and readback. Before emitting a pass, the verifier checks
+the exported declarations' source snapshot against the original commit tree
+and rechecks the local origin. If the commit bytes cannot be verified, it
+stops without emitting a receipt. Supply a normalized
 `shipyard-settlement-readback/v1` JSON record with the sampling time,
 repository and organization IDs, branch revisions, old-base pull
 inventory, retargeted pull results, repository and Actions settings,
