@@ -46,13 +46,10 @@ printf '1.0.0\n' > "$work/declared/VERSION"
   || say "a declared in-tree path should pass"
 
 mkrepo "$work/nomanifest"
-(
-  cd "$work/nomanifest"
-  printf 'ignored/\n' > .gitignore
-  printf 'allowed  # this fixture declares one expected output\n' > .mavericks-intree
-  git add .gitignore .mavericks-intree
-  git -c user.email=t@t -c user.name=t commit -qm fallback
-)
+printf 'ignored/\n' > "$work/nomanifest/.gitignore"
+printf 'allowed  # this fixture declares one expected output\n' > "$work/nomanifest/.mavericks-intree"
+git -C "$work/nomanifest" add .gitignore .mavericks-intree
+git -C "$work/nomanifest" -c user.email=t@t -c user.name=t commit -qm fallback
 mkdir -p "$work/nomanifest/build-native"; : > "$work/nomanifest/build-native/x"
 mkdir -p "$work/nomanifest/ignored"
 : > "$work/nomanifest/ignored/x"
