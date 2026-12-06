@@ -27,6 +27,7 @@ evidence from the grant sampled here.
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
+The historical setup note below describes the setup script's handoff to a maintainer.
 
 ### creating-a-family-repo:6 (3774–3776)
 

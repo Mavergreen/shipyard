@@ -3364,11 +3364,12 @@ through `scripts/setup-family-repo.sh`, so every repo starts with the same setti
    Public is not a preference: on the org's free plan an organization secret never reaches a private
    repo, so a private product's `vm-test` gets an empty `MAVERICKS_VM_KEY` and its publish has no
    `SPARKLE_PRIVATE_KEY` (python-315 and make, 2026-10-18).
-2. Push the history to a branch first and let CI go green there (see "Propose a branch when only CI
-   can prove it"), then push `main`. A workflow whose triggers all name `main` runs on no other
-   branch, and GitHub lists no workflow until one has run: so `actions/workflows` counting 0 and
-   `workflow_dispatch` returning 404 before `main` exists is expected, not a stuck repo (dmg-codecs,
-   2026-11-26). Only a workflow that triggers on the first-push branch can go green there.
+2. Push the history to a branch first and let its applicable CI go green before pushing `main`
+   (see "Propose a branch when only CI can prove it"). Check the committed push triggers and the
+   successful runs for that branch and commit. Workflows restricted to pushes on `main` exclude the
+   first branch. The dmg-codecs setup note recorded an empty workflow inventory and a dispatch 404
+   before `main` on 2026-11-26. Use the exact branch and run evidence to distinguish excluded
+   workflows from unavailable observations.
 3. `sh scripts/setup-family-repo.sh settle NAME` again: with `main` there, it moves the open PRs based
    on the first-push branch to `main`, makes `main` the default branch and protects it, requiring what
    `scripts/required-checks.sh` prints for `main`'s workflow files: each PR workflow's
@@ -3377,9 +3378,11 @@ through `scripts/setup-family-repo.sh`, so every repo starts with the same setti
    inert (see Renovate, above).
    Delete the first-push branch only after this: deleting a PR's base closes the PR, and Renovate
    reads that as a rejection and ignores the update (python-315 and make, 2026-10-18).
-4. By hand, since GitHub's API cannot set them, as the script reminds you: Write on the org's
-   `mavericks-vm-images` package for a repo whose workflow runs `Mavergreen/mavericks-vm`, and the
-   `mavergreen-pins-bot` installation for one that runs the pins bot.
+4. Verify the grants required by the repo's workflows. A workflow using `Mavergreen/mavericks-vm`
+   needs Write on the org's `mavericks-vm-images` package. A workflow using the pins bot needs the
+   `mavergreen-pins-bot` installation to cover the repo. For missing grants, have an authorized
+   maintainer review the settings links printed by the setup script. See
+   `shipyard-check --explain app-package-grants` for the separate readbacks.
 5. For each reserved secret the workflows need, check that the organization's access settings cover
    the public repo. Do not tell the maintainer to add a repository-level copy of `SPARKLE_PRIVATE_KEY`,
    `MAVERICKS_VM_KEY` or `PINS_BOT_PRIVATE_KEY`.

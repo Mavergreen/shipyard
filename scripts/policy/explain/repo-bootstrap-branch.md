@@ -43,6 +43,7 @@ Native verifier: `scripts/policy/bootstrap-report.sh`. Tier: remote.
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
+The historical setup note below predates the exact branch and run evidence review.
 
 ### creating-a-family-repo:4 (3761–3765)
 
