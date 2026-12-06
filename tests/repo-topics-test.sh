@@ -69,6 +69,7 @@ set +e; sh "$SC/repo-topics.sh" check >/dev/null 2>&1; rc=$?; set -e
 [ "$rc" -eq 2 ] || fail "check with no NAME exited $rc, not 2"
 
 export STUB="$work/stub"
+export STUB_MAIN=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 mkdir -p "$work/bin" "$STUB"
 cat > "$work/bin/gh" <<'EOF'
 #!/bin/sh
@@ -79,8 +80,10 @@ case "$1 $2" in
     [ "$3" = 'Accept: application/vnd.github.raw' ] || exit 98
     printf '%s\n' "$4" >> "$STUB/workflow-reads"
     case "$4" in
-      repos/Mavergreen/good/contents/.github/workflows/release.yml) cat "$STUB/release.yml";;
-      repos/Mavergreen/good/contents/.github/workflows/legacy.yml) cat "$STUB/legacy.yml";;
+      repos/Mavergreen/good/contents/.github/workflows/release.yml)
+        if [ -f "$STUB/default-release.yml" ];then cat "$STUB/default-release.yml";else cat "$STUB/release.yml";fi;;
+      repos/Mavergreen/good/contents/.github/workflows/release.yml"?ref=$STUB_MAIN") cat "$STUB/release.yml";;
+      repos/Mavergreen/good/contents/.github/workflows/legacy.yml|repos/Mavergreen/good/contents/.github/workflows/legacy.yml"?ref=$STUB_MAIN") cat "$STUB/legacy.yml";;
       *) exit 98;;
     esac
     exit $? ;;
@@ -109,6 +112,14 @@ if [ "$1" = api ] && [ "$2" = -X ]; then
 fi
 case "$2" in
   */topics) [ -e "$STUB/topics" ] || exit 1; cat "$STUB/topics"; exit 0 ;;
+  */git/ref/heads/main)
+    [ "${3-}" = --jq ] && [ "$#" -eq 4 ] || exit 98
+    [ ! -e "$STUB/main-unavailable" ] || exit 1
+    main=$STUB_MAIN
+    if [ -f "$STUB/main-move" ] && [ -f "$STUB/main-seen" ];then main=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;fi
+    : > "$STUB/main-seen"
+    printf '{"ref":"refs/heads/main","object":{"type":"commit","sha":"%s"}}\n' "$main" | jq -r "$4"
+    exit $? ;;
   */branches/main/protection)
     if [ -f "$STUB/protection-error" ];then
       printf '%s\n' '{"message":"Branch not protected"}'
@@ -330,8 +341,8 @@ EOF
 sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1 || fail "native workflow audit refused exact contexts: $(cat "$work/out")"
 [ ! -e "$STUB/python-used" ] || fail 'workflow audit invoked Python'
 [ "$(wc -l < "$STUB/workflow-reads" | tr -d ' ')" = 2 ] || fail 'audit read beyond one local reusable level'
-grep -qxF 'repos/Mavergreen/good/contents/.github/workflows/release.yml' "$STUB/workflow-reads" || fail 'audit omitted release workflow read'
-grep -qxF 'repos/Mavergreen/good/contents/.github/workflows/legacy.yml' "$STUB/workflow-reads" || fail 'audit omitted local workflow read'
+grep -Eq '^repos/Mavergreen/good/contents/\.github/workflows/release\.yml(\?ref=[a-f0-9]{40})?$' "$STUB/workflow-reads" || fail 'audit omitted release workflow read'
+grep -Eq '^repos/Mavergreen/good/contents/\.github/workflows/legacy\.yml(\?ref=[a-f0-9]{40})?$' "$STUB/workflow-reads" || fail 'audit omitted local workflow read'
 grep -qF 'Native, Mavericks 100%,implicit-id,Required Mac / Guest, Tests,Required Mac / guest-id' "$work/out" ||
   fail 'audit changed the printable contexts'
 # spec: scripts/policy/explain/remote-audit.md -- auto-merge drift is separate from protection and never changes settings.
@@ -412,6 +423,39 @@ grep -qF 'NONE (protected, but no required check)' "$work/out" || fail 'audit lo
 protection_contexts '["NONE reported","Native, Mavericks 100%","implicit-id","Required Mac / Guest, Tests","Required Mac / guest-id"]'
 sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1 || fail 'audit mistook a context name for its empty result marker'
 
+# spec: scripts/audit-repo-settings.sh -- compare main protection with main workflow bytes even with a different default branch.
+cat > "$STUB/default-release.yml" <<'YAML'
+on:
+  push:
+jobs:
+  unrelated:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo default branch
+YAML
+protection_contexts '["unrelated"]'
+: > "$STUB/workflow-reads"
+if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted protection based on the unrelated default branch';fi
+grep -qF 'main does not require Native, Mavericks 100%, its 10.9 acceptance job' "$work/out" ||
+ fail 'audit missed the required context on main'
+for file in release legacy;do
+ grep -qxF "repos/Mavergreen/good/contents/.github/workflows/$file.yml?ref=$STUB_MAIN" "$STUB/workflow-reads" ||
+  fail "audit did not pin $file to the selected main commit"
+done
+rm "$STUB/default-release.yml"
+protection_contexts '["Native, Mavericks 100%","implicit-id","Required Mac / Guest, Tests","Required Mac / guest-id"]'
+rm -f "$STUB/main-seen"
+: > "$STUB/main-move"
+if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit passed main after the revision changed';fi
+grep -qF 'main revision changed or became unavailable' "$work/out" || fail 'audit did not report main revision drift'
+if grep -Eq 'main does not require|^ +fix:' "$work/out";then fail 'audit inferred drift from a moved main';fi
+rm "$STUB/main-move"
+: > "$STUB/main-unavailable"
+: > "$STUB/workflow-reads"
+if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit passed unavailable main';fi
+grep -qF 'main revision unavailable' "$work/out" || fail 'audit did not report missing main evidence'
+[ ! -s "$STUB/workflow-reads" ] || fail 'audit fetched workflows without a main revision'
+rm "$STUB/main-unavailable"
 mv "$STUB/legacy.yml" "$STUB/unavailable-callee"
 if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted an unreadable local callee';fi
 grep -qF "cannot read release.yml's jobs" "$work/out" || fail 'audit omitted the unreadable callee status'
