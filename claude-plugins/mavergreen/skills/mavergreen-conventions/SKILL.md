@@ -2081,8 +2081,7 @@ record of what the old icon looked like; the Wayback Machine had only its redire
 choose an icon, run `check-preset-icons.sh --accept CONF` (`--search-back N` also looks in the last N
 versions the preset shipped, from the apt pool) and commit the lines it prints:
 <!-- shipyard-policy retired app-icons-forced-decision-no-unopted-placeholders:6 -->
-- `ICON_URL_SOURCE`: the closest icon in the vendor's package, or `none ...` when the web icon is
-  another design.
+<!-- shipyard-policy retired app-icons-forced-decision-no-unopted-placeholders:7 -->
 - `ICON_URL_ARCHIVE`: a Wayback Machine capture, recorded only once its bytes match.
 These are derived data and links, never the vendor's PNG. Each run then warns, naming the accepted
 icon, on a redirect, new bytes, a substantial change, or an icon unlike the package's. The job

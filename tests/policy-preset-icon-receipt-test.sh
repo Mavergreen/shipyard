@@ -45,6 +45,12 @@ check() {
 }
 write_report verified "$icon_sha" 0 > "$report"
 check 0 pass
+write_report verified "$icon_sha" 0 | awk -F '\t' '
+  BEGIN {OFS=FS}
+  $1=="identity" && $2=="accepted-source" {$3="unrecorded"}
+  {print}
+' > "$report"
+check 2 none
 write_report mismatch "$alternate_sha" 1 > "$report"
 check 1 fail
 write_report unavailable - 0 > "$report"
