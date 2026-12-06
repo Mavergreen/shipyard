@@ -10,6 +10,9 @@ Run `sh scripts/check-comments.sh --contract comment-reason` from the checkout t
 select this contract. The family conventions gate runs the complete linter.
 Evidence: `tests/check-comments-test.sh`.
 
+The default scan asks Git for unquoted UTF-8 names of tracked `*.sh` and
+`*.yml` files. A path still quoted by Git causes an inventory error.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

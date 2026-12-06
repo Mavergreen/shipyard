@@ -285,6 +285,33 @@ rc=0
 grep -q "named.sh:3:" "$w/spacedrepo.out" \
   || { echo "FAIL spaced-repo: expected the untagged comment at line 3 to be named: $(cat "$w/spacedrepo.out")"; exit 1; }
 
+# spec: scripts/check-comments.sh -- the default inventory reads tracked Unicode paths and refuses Git escapes.
+utf_repo="$w/utf8-repo"
+mkdir -p "$utf_repo/scripts"
+printf 'platform\nspec\n' > "$utf_repo/comment-reasons"
+utf_file=$(printf 'scripts/caf\303\251.sh')
+printf '#!/bin/sh\n# untagged Unicode-path comment\nexit 0\n' > "$utf_repo/$utf_file"
+git -C "$utf_repo" init -q
+git -C "$utf_repo" config core.quotePath true
+git -C "$utf_repo" config core.precomposeunicode false
+git -C "$utf_repo" add -A
+rc=0
+(cd "$utf_repo" && sh "$S") > "$w/utf8repo.out" 2>&1 || rc=$?
+test "$rc" = 1 || { echo "FAIL: the tracked Unicode path should expose its untagged comment (exit $rc)";exit 1; }
+grep -qF '# untagged Unicode-path comment' "$w/utf8repo.out"
+rc=0
+sh "$here/../scripts/policy/rules/comment-contract.sh" comment-reason --root "$utf_repo" > "$w/utf8contract.out" 2>&1 || rc=$?
+test "$rc" = 1 || { echo "FAIL: the native comment-reason contract should find the same Unicode-path comment (exit $rc)";exit 1; }
+grep -qF '# untagged Unicode-path comment' "$w/utf8contract.out"
+printf '#!/bin/sh\n# platform: POSIX shell syntax\nexit 0\n' > "$utf_repo/$utf_file"
+(cd "$utf_repo" && sh "$S") > "$w/utf8clean.out" 2>&1 || { cat "$w/utf8clean.out";exit 1; }
+printf '#!/bin/sh\nexit 0\n' > "$utf_repo/scripts/has\"quote.sh"
+git -C "$utf_repo" add -A
+rc=0
+(cd "$utf_repo" && sh "$S") > "$w/quotedrepo.out" 2>&1 || rc=$?
+test "$rc" = 2 || { echo "FAIL: an unrepresentable tracked path should block (exit $rc)";exit 1; }
+grep -qF 'cannot inspect a quoted tracked comment path' "$w/quotedrepo.out"
+
 nongit="$w/not a git checkout"
 mkdir -p "$nongit/scripts"
 printf 'platform\nspec\n' > "$nongit/comment-reasons"
