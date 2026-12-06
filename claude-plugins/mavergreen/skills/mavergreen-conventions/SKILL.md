@@ -3387,10 +3387,7 @@ command lists the accepted kinds, and `check` validates a repo's set. Use
 `shipyard-check --explain repository-kind-topic` for the definitions when choosing a kind.
 
 <!-- shipyard-policy retired repository-topics:3 -->
-- **Required, exactly one kind topic:** `toolchain` (a compiler, runtime or build tool others build
-  with), `library` (linked into other programs), `cli` (a command a user runs), `desktop-app` (a GUI
-  or menu-bar app), `system-extension` (extends the OS: a kext, filesystem, codec, root certificates,
-  CPU emulation), `build-infrastructure` (the family's own build, packaging, CI and mirror machinery).
+<!-- shipyard-policy retired repository-topics:4 -->
 - **Expected, two to six subject topics** saying what the software is: the upstream's name, its
   language, its domain (`openssh` `ssh` `sftp`; `ripgrep` `grep` `rust`). Not a product short name
   (`go126`). A repo with none passes with a warning.
