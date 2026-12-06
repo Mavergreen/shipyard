@@ -192,6 +192,37 @@ printf '\n- rosetta:build/cross*: revisit when the host tool builds natively\n' 
 (cd "$work/rosettaspace" && git add -A && sh "$S" >/dev/null 2>&1) ||
   { echo 'FAIL: check 25: a matching scoped Rosetta declaration must cover a path with spaces';exit 1; }
 
+# spec: scripts/check-family-conventions.sh check 25 -- the tracked path must reach the existing renderer as written.
+mkrepo "$work/rosetta-utf8"
+rosetta_repo="$work/rosetta-utf8"
+git -C "$rosetta_repo" config core.quotePath true
+git -C "$rosetta_repo" config core.precomposeunicode false
+rosetta_file=$(printf 'tests/ros\303\251.yaml')
+printf 'probe: %s %s ./host-tool\n' "$_arch" "$_x64" > "$rosetta_repo/$rosetta_file"
+git -C "$rosetta_repo" add -A
+rosetta_index_path=$(git -C "$rosetta_repo" -c core.quotePath=false ls-files -- 'tests/ros*.yaml')
+test -n "$rosetta_index_path"
+if out=$(cd "$rosetta_repo" && sh "$S" 2>&1);then
+  echo 'FAIL check 25: a translated call on a tracked Unicode path should fail'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -qF "$rosetta_index_path depends on Rosetta translation" || { printf '%s\n' "$out";exit 1; }
+printf '\n- rosetta:%s: fixture expects this translated command\n' "$rosetta_index_path" >> "$rosetta_repo/INGREDIENTS.md"
+git -C "$rosetta_repo" add INGREDIENTS.md
+if ! out=$(cd "$rosetta_repo" && sh "$S" 2>&1);then
+  printf '%s\n' "$out";exit 1
+fi
+if printf '%s\n' "$out" | grep -qF 'No such file or directory';then
+  printf '%s\n' "$out";exit 1
+fi
+printf 'key: fixture\n' > "$rosetta_repo/tests/has\"quote.yaml"
+git -C "$rosetta_repo" add -A
+if out=$(cd "$rosetta_repo" && sh "$S" 2>&1);then
+  echo 'FAIL check 25: a Git-quoted source path should leave the inventory unavailable'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -qF 'cannot inspect a quoted tracked Rosetta path'
+
 # spec: scripts/check-family-conventions.sh check 25 -- the other two spellings the gate scans for.
 mkrepo "$work/rosetta2"; printf '#!/bin/sh\narch -arch x86_64 ./host-tool\n' > "$work/rosetta2/build/cross.sh"
 (cd "$work/rosetta2" && git add -A) >/dev/null 2>&1 || exit 1
