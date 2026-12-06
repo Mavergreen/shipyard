@@ -16,19 +16,20 @@ REL=".github/workflows/release.yml"
 status=0
 fail() { echo "check-family-conventions: $1" >&2; echo "    fix: $2" >&2; status=1; }
 renovate_has_regex=no
-# spec: SKILL.md "Family conventions" check 4 -- no Renovate key may restate a value the shared
-#       preset already sets; the SAME key with a DIFFERENT value stays a legal override.
+# spec: tests/check-family-conventions-1-test.sh -- both routes reject exact copies of direct shared preset values.
 check_renovate_config() {
   [ -f .github/renovate.json ] || return 0
   preset_work="$(mktemp -d "${TMPDIR:-/tmp}/family-renovate.XXXXXX")"
   if sh "$SELF/policy/structured/read.sh" read-json .github/renovate.json --out "$preset_work/model"; then
     preset_status=0
-    awk -f "$SELF/policy/renovate-preset-repeat.awk" "$preset_work/model" || preset_status=$?
-    case "$preset_status" in
-      0) ;;
-      1) fail 'renovate.json sets "ignoreTests": false, which repeats the shared preset' \
+    repeated=$(sh "$SELF/policy/renovate-preset-repeat.sh" "$preset_work/model") || preset_status=$?
+    case "$preset_status:$repeated" in
+      0:) ;;
+      1:ignoreTests) fail 'renovate.json sets "ignoreTests": false, which repeats the shared preset' \
               'delete the key (the preset owns it); keep it only to override with a different value' ;;
-      *) fail 'cannot check the shared Renovate preset' 'restore the native preset predicate' ;;
+      1:*) fail "renovate.json repeats shared preset values for $repeated" \
+              'inherit those values or supply a different value for a deliberate override' ;;
+      *) fail 'cannot check the shared Renovate preset' 'restore the native preset predicate and shared default.json' ;;
     esac
     # spec: tests/check-family-conventions-1-test.sh -- both source paths share the native typed file selector predicate.
     manager_status=0

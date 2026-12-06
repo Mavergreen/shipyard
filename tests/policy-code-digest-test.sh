@@ -9,6 +9,12 @@ b=$(sh "$here/scripts/policy/remote.sh" version)
 printf '%s\n' "$a" | awk '/^[0-9a-f]+$/ {ok=1} END{exit !ok}'
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-code-dependencies.XXXXXX");trap 'rm -rf "$w"' EXIT
 cp -R "$here/scripts" "$w/scripts"
+cp "$here/default.json" "$w/default.json"
+before=$(sh "$w/scripts/policy/code-digest.sh")
+[ "$before" = "$a" ] || { echo 'FAIL: relocating the preset and scripts changed policy identity';exit 1; }
+printf '\n' >> "$w/default.json"
+after=$(sh "$w/scripts/policy/code-digest.sh")
+[ "$before" != "$after" ] || { echo 'FAIL: changed preset bytes retained the policy identity';exit 1; }
 bad=0
 for helper in lib/vendored.sh lib/vendored-filter.awk lib/mach-interface.sh lib/mach-nm.sh check-shell-portability.sh mavericks_fetch.sh deviations.sh product-name.sh lib/product-registry.awk renovate-link.py policy/cmake-preset-root.cmake policy/sparkle-live-enclosure.py;do
  before=$(sh "$w/scripts/policy/code-digest.sh")

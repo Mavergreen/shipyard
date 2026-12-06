@@ -72,12 +72,16 @@ mv "$r/.github/renovate.json" "$w/outside-config";ln -s "$w/outside-config" "$r/
 run 2;verdict blocked
 # spec: scripts/policy/rules/renovate.sh -- local false repeats the shared preset while an explicit true changes it.
 rm "$r/.github/renovate.json"
-for case_name in duplicate escaped duplicate-package-rule override omitted string-literal invalid;do
+for case_name in duplicate escaped duplicate-package-rule shared-automerge shared-alerts automerge-override alert-override override omitted string-literal invalid;do
  want=0;expected=pass
  case "$case_name" in
   duplicate) extra=',"ignoreTests":false';want=1;expected=fail;;
   escaped) extra=',"ignoreT\u0065sts":false';want=1;expected=fail;;
   duplicate-package-rule) extra=',"packageRules":[{"ignoreTests":false}]';want=1;expected=fail;;
+  shared-automerge) extra=',"automerge":true';want=1;expected=fail;;
+  shared-alerts) extra=',"vulnerabilityAlerts":{"labels":["security"]}';want=1;expected=fail;;
+  automerge-override) extra=',"automerge":false';;
+  alert-override) extra=',"vulnerabilityAlerts":{"labels":["security","triage"]}';;
   override) extra=',"ignoreTests":true';;
   omitted) extra=;;
   string-literal) extra=',"description":"text containing \"ignoreTests\":false"';;

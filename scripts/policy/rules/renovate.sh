@@ -131,11 +131,11 @@ else
   esac
  elif [ "$id" = automerge-preset-no-repeat ];then
   rc=0
-  awk -f "$SELF/renovate-preset-repeat.awk" "$w/model" || rc=$?
-  case "$rc" in
-   0)result pass "$path" 'the configuration does not repeat the shared ignoreTests false default' '-';;
-   1)result fail "$path" 'the local ignoreTests false repeats the shared preset default' 'remove ignoreTests false and inherit the shared default';;
-   *)result blocked "$path" 'the shared preset predicate could not complete' 'restore the native preset predicate';;
+  repeated=$(sh "$SELF/renovate-preset-repeat.sh" "$w/model") || rc=$?
+  case "$rc:$repeated" in
+   0:)result pass "$path" 'the configuration does not repeat direct shared preset values' '-';;
+   1:*)result fail "$path" "the local config repeats shared preset values for $repeated" 'inherit those values or supply a different value for a deliberate override';;
+   *)result blocked "$path" 'the shared preset predicate could not complete' 'restore the native predicate and shared default.json';;
   esac
  elif awk -F '\t' '
   $1=="map" && $2=="$" {root++}
