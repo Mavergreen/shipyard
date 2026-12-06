@@ -48,6 +48,13 @@ Binding: Finding:  conventions-wired: call reusable family-conventions workflow 
 
 ### family-conventions-checked-not-just-written-down:91 (3656–3658)
 
+The reusable job checks out Shipyard into `.shipyard` and invokes the source
+gate from the caller checkout. Its caller can use the gate without installing
+Shipyard's CMake modules. The historical Swift example below describes an
+older release shape. The Swift release workflow at `6239a113` installs
+Shipyard and publishes packages. Its PR conventions workflow uses the
+reusable source gate.
+
 Binding: Finding:  conventions-wired: reusable workflow checks out shipyard itself and works for repos not installing shipyard CMake.
 
 > It checks out shipyard itself rather than expecting `$SHIPYARD_SCRIPTS`, so it also gates repos that do
