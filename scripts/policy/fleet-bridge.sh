@@ -40,18 +40,7 @@ if [ -z "$repo" ];then
 fi
 
 printf '%s\n' "$repo" | awk -v github_repository_query=name -f "$SELF/github-repository.awk" > /dev/null || blocked 'invalid GitHub repository'
-fleet=$(command -v mavergreen-fleet) || blocked 'install host mavergreen-fleet for read-only repository state checks'
-case "$fleet" in /*);;*)blocked 'Fleet must be an external absolute host executable';;esac
-cursor=$fleet;links=0
-while [ -L "$cursor" ];do
- links=$((links+1));[ "$links" -le 40 ] || blocked 'Fleet symlink loop'
- target=$(readlink "$cursor") || blocked 'cannot resolve Fleet'
- case "$target" in /*)cursor=$target;;*)cursor=$(dirname "$cursor")/$target;;esac
-done
-parent=$(CDPATH='' cd "$(dirname "$cursor")" && pwd -P) || blocked 'cannot resolve Fleet parent'
-fleet=$parent/$(basename "$cursor")
-case "$fleet" in "$root"/*)blocked 'candidate-owned Fleet cannot receive credentials';;esac
-[ -f "$fleet" ] && [ -x "$fleet" ] || blocked 'Fleet executable is unavailable'
+fleet=$(sh "$SELF/host-fleet.sh" "$root" 2>&1) || blocked "$fleet"
 trusted_scripts=$scripts
 case "$scripts/" in "$root/"*)
  selected_helpers=$(sh "$SELF/helper-digest.sh") || blocked 'selected policy is not a complete regular implementation'
