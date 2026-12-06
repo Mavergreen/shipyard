@@ -66,19 +66,26 @@ for id in $topic_rules;do
  fi
 done
 family='"mavergreen","mavericks","macos","osx","retrocomputing"'
-for scenario in valid no-subject many-subjects missing-family extra-kind retired syntax embedded-spaces unreadable malformed wrong-locator no-observations profile-lookalike profile;do
+for scenario in valid no-subject many-subjects distinct-numeric missing-family extra-kind retired syntax embedded-spaces unreadable malformed duplicate-topic escaped-duplicate wrong-locator no-observations profile-lookalike profile;do
  repo=Mavergreen/demo;status=observed;value="[$family,\"cli\",\"test-fixture\"]"
  aggregate=pass;family_status=pass;kind=pass;validity=pass;exemption=pass;want=0;locator_repo=$repo
  case "$scenario" in
   no-subject)value="[$family,\"cli\"]";;
   many-subjects)value="[$family,\"cli\",\"one\",\"two\",\"three\",\"four\",\"five\",\"six\",\"seven\"]";;
+  distinct-numeric)value="[$family,\"cli\",\"1\",\"01\"]";;
   missing-family)value='["mavericks","macos","osx","retrocomputing","cli"]';aggregate=fail;family_status=fail;want=1;;
   extra-kind)value="[$family,\"cli\",\"library\"]";aggregate=fail;kind=fail;want=1;;
   retired)value="[$family,\"cli\",\"macosx\"]";aggregate=fail;validity=fail;want=1;;
   syntax)value="[$family,\"cli\",\"-BAD\"]";aggregate=fail;validity=fail;want=1;;
   embedded-spaces)value='["mavergreen mavericks","macos","osx","retrocomputing","cli"]';aggregate=fail;family_status=fail;validity=fail;want=1;;
   unreadable)status=cannot-read;value=;aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;want=2;;
-  malformed)value='{"names":[]}';aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;want=2;;
+  malformed|duplicate-topic|escaped-duplicate)
+   aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;want=2
+   case "$scenario" in
+    malformed)value='{"names":[]}';;
+    duplicate-topic)value="[$family,\"cli\",\"cli\"]";;
+    escaped-duplicate)value="[$family,\"cli\","'"\u0063li"]';;
+   esac;;
   wrong-locator|no-observations|profile-lookalike)
    aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;want=2
    case "$scenario" in
@@ -109,6 +116,8 @@ for scenario in valid no-subject many-subjects missing-family extra-kind retired
    if(expected[$2]!=$3 || seen[$2]++)bad=1
    if($2=="repository-topics-exemption" && exemption=="pass" && $5!="required")bad=1
    if($2=="repository-topics-exemption" && exemption=="not-applicable" && $6!="organization-profile-repository")bad=1
+   if(($2=="github-topics" || $2=="repository-topic-validity") && scenario~/^(duplicate-topic|escaped-duplicate)$/ &&
+      $6!="malformed-topics-observation")bad=1
    if(($2=="github-topics" || $2=="repository-subject-topics") && scenario=="no-subject" && $6!="add-repository-subject-topic")bad=1
    family_repair=($2=="github-topics" || $2=="repository-family-topics") && scenario=="missing-family"
    if(family_repair && $6!="add-family-topics:mavergreen")bad=1
