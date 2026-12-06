@@ -109,7 +109,13 @@ if [ "$1" = api ] && [ "$2" = -X ]; then
 fi
 case "$2" in
   */topics) [ -e "$STUB/topics" ] || exit 1; cat "$STUB/topics"; exit 0 ;;
-  */branches/main/protection) cat "$STUB/required-contexts";exit $? ;;
+  */branches/main/protection)
+    if [ -f "$STUB/protection-error" ];then
+      printf '%s\n' '{"message":"Branch not protected"}'
+      cat "$STUB/protection-error" >&2
+      exit 1
+    fi
+    cat "$STUB/required-contexts";exit $? ;;
   */branches/main) exit 1 ;;
   */actions/permissions/workflow) echo read-no-approve; exit 0 ;;
   */contents/*) exit 1 ;;
@@ -322,6 +328,26 @@ if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted 
 for check in 'Native Mavericks 100%' implicit-id 'Required Mac / Guest Tests' 'Required Mac / guest-id';do
  grep -qF "main does not require $check, its 10.9 acceptance job" "$work/out" || fail "audit lost $check"
 done
+
+# spec: scripts/audit-repo-settings.sh -- unobservable protection does not establish a missing requirement.
+for error_code in 403 404 503;do
+  printf 'gh: Error (HTTP %s)\n' "$error_code" > "$STUB/protection-error"
+  : > "$STUB/workflow-reads"
+  if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail "audit passed unavailable HTTP $error_code protection";fi
+  grep -qF 'classic branch protection unavailable' "$work/out" || fail "audit misclassified HTTP $error_code as known protection"
+  if grep -Eq 'main does not require|Branch not protected|^ +fix:' "$work/out";then
+    fail "audit treated the HTTP $error_code response as required-check metadata"
+  fi
+  [ ! -s "$STUB/workflow-reads" ] || fail 'audit read job names without protection evidence'
+done
+rm "$STUB/protection-error"
+: > "$STUB/required-contexts"
+if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted observed empty contexts';fi
+grep -qF 'NONE (protected, but no required check)' "$work/out" || fail 'audit lost the observed empty protection result'
+[ "$(grep -cF 'main does not require' "$work/out")" = 4 ] || fail 'audit did not compare known empty contexts'
+printf '%s\n' 'NONE reported,Native Mavericks 100%,implicit-id,Required Mac / Guest Tests,Required Mac / guest-id' > "$STUB/required-contexts"
+sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1 || fail 'audit mistook a context name for its empty result marker'
+
 mv "$STUB/legacy.yml" "$STUB/unavailable-callee"
 if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted an unreadable local callee';fi
 grep -qF "cannot read release.yml's jobs" "$work/out" || fail 'audit omitted the unreadable callee status'
