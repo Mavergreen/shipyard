@@ -17,6 +17,13 @@ must preserve the declarations the recurring source check uses. The native
 fixture covers altered, omitted, extra, and duplicate declarations, plus
 valid package-time version metadata.
 
+For `ICON_URL_SOURCE`, the ordinary `--accept` command looks for a
+sufficiently similar packaged icon. It records the package, version,
+member path and measured difference-hash distance. It emits an explicit
+`none` record if no packaged icon it checked was sufficiently similar.
+The receipt binds a recorded source or different-design decision to the
+exact committed preset. A missing source record remains a separate state.
+
 The recurring check verifies recorded provider and capture contents when
 they are declared and keeps its fetched output for review. The shared workflow's
 `--report` invocation writes `evidence.tsv` next to the fetched PNG. The report
