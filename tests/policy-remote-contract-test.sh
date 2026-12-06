@@ -256,8 +256,9 @@ export_read >"$w/no-workflow-desired"
 awk -F '\t' '$1=="desired" && $2=="github-required-checks" && $5=="no-workflows-at-selected-revision" {n++} END{exit n!=1}' "$w/no-workflow-desired" || { echo 'FAIL empty source lacked an exact workflow disposition'; exit 1; }
 evaluation() {
   assertion=$1; proof=$2; configured=$3; status=$4
+  rules_payload=${5:-[]}
   if [ "$configured" = yes ]; then contexts='["outside gate"]'; else contexts='[]'; fi
-  observation=$(printf '{"schema":"github-required-check-metadata/v1","repository_id":42,"branch":"main","legacy":{"strict":false,"contexts":%s,"checks":[]},"rules":[],"producer_evidence":{"scope":"selected-main-source","state":"source-current","reason":"current-main-revision","revision":"%s","jobs":[]}}' "$contexts" "$proof" | sh "$format" encode)
+  observation=$(printf '{"schema":"github-required-check-metadata/v1","repository_id":42,"branch":"main","legacy":{"strict":false,"contexts":%s,"checks":[]},"rules":%s,"producer_evidence":{"scope":"selected-main-source","state":"source-current","reason":"current-main-revision","revision":"%s","jobs":[]}}' "$contexts" "$rules_payload" "$proof" | sh "$format" encode)
   {
     awk -F '\t' 'BEGIN{OFS="\t"} $1=="schema"{print} $1=="identity"{if($2=="kind")$3="observations";print} $1=="desired" && $2=="github-required-checks"{print}' "$w/no-workflow-desired"
     printf 'observation\tgithub-required-checks\tMavergreen/demo\toperator\t%s\t%s\trequired-check-metadata:Mavergreen/demo/main\t2026-12-05T00:00:00Z\nend\t7\n' "$status" "$observation"
@@ -265,13 +266,21 @@ evaluation() {
   rc=0;want=2
   [ "$assertion" != not-applicable ] || want=0
   sh "$remote" evaluate <"$w/input" >"$w/evaluated" || rc=$?
-  [ "$rc" -eq "$want" ] || { printf 'unexpected evaluator status %s\n' "$rc"; exit 1; }
+  [ "$rc" -eq "$want" ] || { printf 'unexpected evaluator status %s for %s with rules %s\n' "$rc" "$assertion" "$rules_payload"; exit 1; }
   awk -F '\t' -v expected="$assertion" '$1=="result" && $2=="github-required-checks" && $3==expected {n++} $1=="intent" {bad=1} END{exit n!=1 || bad}' "$w/evaluated" || { cat "$w/evaluated";exit 1; }
 }
 evaluation not-applicable "$rev" no observed
 evaluation blocked ffffffffffffffffffffffffffffffffffffffff no observed
 evaluation blocked "$rev" yes observed
 evaluation blocked "$rev" no denied
+evaluation not-applicable "$rev" no observed '[{"type":"deletion"}]'
+evaluation blocked "$rev" no observed '[{}]'
+evaluation blocked "$rev" no observed '[null]'
+evaluation blocked "$rev" no observed '[{"type":" "}]'
+evaluation blocked "$rev" no observed '[{"type":"required_status_checks ","parameters":{"required_status_checks":[{"context":"build"}]}}]'
+grep -Fq 'malformed-required-check-metadata' "$w/evaluated"
+evaluation blocked "$rev" no observed '[{"parameters":{"required_status_checks":[{"context":"build"}]}}]'
+evaluation blocked "$rev" no observed '[{"type":"required_status_checks","parameters":{"required_status_checks":[]}}]'
 
 mkdir -p "$r/.github/workflows"
 workflow="$r/.github/workflows/ci.yml"

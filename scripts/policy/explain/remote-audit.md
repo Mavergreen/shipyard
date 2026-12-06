@@ -2,7 +2,9 @@
 
 State: implemented for the observed repository settings. Fleet reads auto-merge and the effective classic and active ruleset protections. The native audit compares the complete branch-protection observation with every exact context declared by the source workflows. It reports a missing required context as drift and unreadable protection as unavailable. Proving an actual pull-request producer and successful check run remains a separate contract.
 
-The read-only `audit-repo-settings.sh` reports visibility, topics, auto-merge and readable classic checks for active release workflows among repositories visible to its credential. A failed or incomplete workflow inventory read is reported as unavailable. Its `NONE` label also covers an unsuccessful classic protection lookup.
+On a workflow-free checkout, a not-applicable result requires a fresh, complete classic and ruleset observation bound to the selected `main` revision. A missing or malformed provider rule type blocks that result.
+
+The read-only `audit-repo-settings.sh` reports visibility, topics, auto-merge and readable classic checks for active release workflows among repositories visible to its credential. A failed or incomplete workflow inventory read is reported as unavailable. An unsuccessful classic protection read is also unavailable. The `NONE` label describes a successfully read empty classic context list.
 
 Existing or intended home: `fleet:configure`. Tier: remote.
 
