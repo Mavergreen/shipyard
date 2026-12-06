@@ -171,6 +171,17 @@ printf '\n- rosetta:build/cross.sh: the cross build runs a host tool under Roset
 (cd "$work/rosetta" && git add -A && sh "$S" >/dev/null 2>&1) \
   || { echo "FAIL: check 25: a declared rosetta:<path> deviation should excuse it: $(cd "$work/rosetta" && sh "$S" 2>&1)"; exit 1; }
 
+mkrepo "$work/rosettaspace"
+printf '#!/bin/sh\narch -x86_64 ./host-tool\n' > "$work/rosettaspace/build/cross mode.sh"
+(cd "$work/rosettaspace" && git add -A) >/dev/null 2>&1 || exit 1
+if out="$(cd "$work/rosettaspace" && sh "$S" 2>&1)";then
+  echo 'FAIL: check 25: a Rosetta call at a tracked source path with spaces must fail';exit 1
+fi
+printf '%s\n' "$out" | grep -qF 'build/cross mode.sh depends on Rosetta translation'
+printf '\n- rosetta:build/cross*: revisit when the host tool builds natively\n' >> "$work/rosettaspace/INGREDIENTS.md"
+(cd "$work/rosettaspace" && git add -A && sh "$S" >/dev/null 2>&1) ||
+  { echo 'FAIL: check 25: a matching scoped Rosetta declaration must cover a path with spaces';exit 1; }
+
 # spec: scripts/check-family-conventions.sh check 25 -- the other two spellings the gate scans for.
 mkrepo "$work/rosetta2"; printf '#!/bin/sh\narch -arch x86_64 ./host-tool\n' > "$work/rosetta2/build/cross.sh"
 (cd "$work/rosetta2" && git add -A) >/dev/null 2>&1 || exit 1
