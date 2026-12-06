@@ -314,7 +314,7 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
     sources=$(tracked '*.sh') || exit 2
     while IFS= read -r source; do
       [ -f "$source" ] || continue
-      policy_shell_outputs root "$source" || exit 2
+      policy_shell_outputs root "$source_root/$source" || exit 2
     done <<SOURCES
 $sources
 SOURCES
