@@ -52,6 +52,16 @@ if (cd "$work/r16" && sh "$S" >/dev/null 2>&1); then echo "FAIL 16: a registry r
 printf '\n- registry-read:build/x.sh: a shim that leaves with the flag day\n' >> "$work/r16/INGREDIENTS.md"
 (cd "$work/r16" && sh "$S" >/dev/null) || { echo "FAIL 16: a declared registry-read deviation should pass"; exit 1; }
 
+mkrepo "$work/r16space"
+printf '#!/bin/sh\ncat "$HOME/.cmake/packages/MavericksShipyard/"*\n' > "$work/r16space/build/old helper.sh"
+(cd "$work/r16space" && git add -A) >/dev/null 2>&1 || exit 1
+if out="$(cd "$work/r16space" && sh "$S" 2>&1)";then
+  echo 'FAIL 16: a registry read in a tracked path with spaces should fail';exit 1
+fi
+printf '%s\n' "$out" | grep -qF 'build/old helper.sh reads the CMake user package registry'
+printf '\n- registry-read:build/old*: a shim that leaves with the flag day\n' >> "$work/r16space/INGREDIENTS.md"
+(cd "$work/r16space" && sh "$S" >/dev/null) || { echo "FAIL 16: the matching registry-read deviation should pass for a path with spaces";exit 1; }
+
 # spec: tests/shipyard-release-workflow-test.sh -- a test asserting the registry is GONE has to be
 #       able to name it, so check 16 reads what a repo SHIPS and not what it asserts about itself.
 mkrepo "$work/r16ok"

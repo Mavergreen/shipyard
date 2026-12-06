@@ -498,7 +498,10 @@ excused() {  # $1 = check name, $2 = job or path: a declared deviation or a gran
 #       the registry is prose, not a read. This check's own fail message may not spell the full path
 #       either, or the gate matches itself -- a first draft reported shipyard as the family's worst
 #       offender that way.
-for f in $(tracked '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' | grep -v '^tests/'); do
+registry_sources=$(tracked '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats') ||
+  fail "could not list tracked inputs for the CMake user package registry check" "restore readable tracked source"
+while IFS= read -r f; do
+  case "$f" in ''|tests/*) continue;; esac
   # platform: the pattern must not be a literal occurrence of itself, or this gate is its own first
   #           offender. "package[s]" is the `ps | grep [f]oo` idiom; the bracket changes nothing about
   #           what it matches.
@@ -506,7 +509,9 @@ for f in $(tracked '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '
   deviated registry-read "$f" && continue
   fail "$f reads the CMake user package registry (the ~/.cmake export(PACKAGE) tree), which nothing writes any more" \
        "source msc.sh (it asks the shipyard-cmake launcher and exports SHIPYARD_SCRIPTS), or use \$SHIPYARD_SCRIPTS in CI"
-done
+done <<REGISTRY_SOURCES
+$registry_sources
+REGISTRY_SOURCES
 
 # spec: SKILL.md "Family conventions" check 26 -- a family repo's Renovate config is
 #       .github/renovate.json and no other path: checks 4, 4b and 13 read only that file, and
