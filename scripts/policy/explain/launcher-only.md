@@ -13,10 +13,10 @@ subshell command positions and recognized prefixes. Quoted help text and
 heredoc bodies do not count as commands. A variable-selected executable has
 no literal verb to verify.
 
-Ordinary Check 18 retains its line matcher for workflow run blocks. It can
-flag text after shell separators in those blocks. Strict checkout interprets
-supported typed shell blocks with the command parser. Both use the shared
-workflow reader and preserve the known non-Apple runner allowance.
+Both routes interpret known shell workflow blocks through the same command
+parser and skip known non-shell interpreters. The ordinary gate retains its
+existing runner scope and a line matcher for unknown interpreters. Strict
+checkout distinguishes unresolved interpreter and runner evidence.
 
 On Apple hosts, a configure that loads `MavericksShipyard` separately
 checks the running CMake executable and minimum version. That guard

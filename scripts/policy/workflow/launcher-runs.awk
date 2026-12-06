@@ -41,11 +41,7 @@ END {
   step=script[i];sub(/\/run$/,"",step)
   job=step;sub(/\/steps\/[0-9]+$/,"",job)
   if(job=="$/runs" && value["$/runs/using"]!="composite")continue
-  if(legacy) {
-   if(!legacy_nonapple(job))print value[script[i]]
-   continue
-  }
-  if(!all_runners && known_nonapple(job))continue
+  if(legacy ? legacy_nonapple(job) : (!all_runners && known_nonapple(job)))continue
   shell=run_shell(step,job)
   if(shell~/^(python|pwsh|powershell|cmd)([[:space:]]|$)/)continue
   # spec: tests/check-family-conventions-2-test.sh -- share the selected run identities with the ordinary notes checker.

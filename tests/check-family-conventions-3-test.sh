@@ -340,6 +340,35 @@ printf '#!/bin/sh\n%s\n' '"$CMAKE" -S . -B /tmp/b' > "$work/p18unknown/build/hid
 (cd "$work/p18unknown" && sh "$S" >/dev/null) || {
   echo "FAIL 18: a variable-selected executable has no literal command to check"; exit 1; }
 
+# spec: scripts/policy/workflow/launcher-runs.awk -- ordinary workflow commands use
+#       the bound effective interpreter. Opaque interpreter commands retain the legacy check.
+launcher_workflow() {
+  name=$1
+  shell=$2
+  body=$3
+  expected=$4
+  mkrepo "$work/$name"
+  printf 'name: CI\njobs:\n  build:\n    runs-on: macos-26\n    steps:\n      - shell: %s\n        run: |\n          %s\n' \
+    "$shell" "$body" > "$work/$name/.github/workflows/ci.yml"
+  git -C "$work/$name" add -A
+  rc=0
+  (cd "$work/$name" && sh "$S") > "$work/$name.log" 2>&1 || rc=$?
+  found=no
+  if grep -Fq '.github/workflows/ci.yml runs plain cmake/ctest/cpack' "$work/$name.log"; then
+    found=yes
+  fi
+  if [ "$found" != "$expected" ] || [ "$rc" -gt 1 ]; then
+    echo "FAIL 18: expected workflow launcher finding $expected for $name"
+    cat "$work/$name.log"
+    exit 1
+  fi
+}
+launcher_workflow p18workflowpath bash '/usr/local/bin/cmake --version' yes
+launcher_workflow p18workflowprefix bash 'command ctest --output-on-failure' yes
+launcher_workflow p18workflowhelp sh "printf '%s\\n' 'for help use; cmake --help'" no
+launcher_workflow p18workflowpython python 'cmake --help' no
+launcher_workflow p18workflowunknown 'custom {0}' 'cmake --help' yes
+
 # platform: a step's `run:` is not necessarily a STRING -- YAML reads an unquoted `run: true` as a
 #           bool, and `(st.get("run") or "").splitlines()` then dies on it, taking the whole gate
 #           down with a traceback against a repo whose only sin is an odd-looking step.

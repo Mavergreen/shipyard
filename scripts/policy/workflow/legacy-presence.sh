@@ -67,9 +67,9 @@ fi
 if [ "$legacy_launchers" = yes ];then
  workflow=$(printf '%s' "$1" | sh "$SELF/../format.sh" encode)
  awk -v legacy=1 -f "$SELF/launcher-runs.awk" "$w/model" > "$w/launcher-runs"
- while IFS= read -r block;do
+ while IFS="$(printf '\t')" read -r shell block;do
   [ -n "$block" ] || continue
-  printf 'launcher\t%s\t%s\n' "$workflow" "$block"
+  printf 'launcher-%s\t%s\t%s\n' "$shell" "$workflow" "$block"
  done < "$w/launcher-runs"
 fi
 # spec: tests/check-family-conventions-2-test.sh -- reject the measured shallow cases without changing missing history proof into an ordinary failure.

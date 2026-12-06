@@ -759,22 +759,41 @@ else
   done
 fi
 
-# spec: tests/check-family-conventions-3-test.sh -- use the shared command parser for authored
-#       shell sources. Workflow run blocks retain the established line matcher.
+# spec: tests/check-family-conventions-3-test.sh -- use shared command parsing for authored
+#       shell and known shell workflow blocks. Unknown interpreters retain the line matcher.
 cmdlist="$(mktemp "${TMPDIR:-/tmp}/conventions-cmds.XXXXXX")"
 cmdhits="$(mktemp "${TMPDIR:-/tmp}/conventions-hits.XXXXXX")"
 TAB="$(printf '\t')"
+append_launcher_hits() {
+  [ -n "$2" ] || return 0
+  while IFS="$TAB" read -r _source_line _tool line; do
+    printf '%s\t%s\n' "$1" "$line"
+  done >> "$cmdhits" <<HITS
+$2
+HITS
+}
 {
   # spec: tests/check-family-conventions-3-test.sh -- decode complete launcher blocks before applying the established line scan.
   while IFS="$TAB" read -r kind path block;do
-    [ "$kind" = launcher ] || continue
+    case "$kind" in launcher-shell|launcher-unknown) ;; *) continue;; esac
     if ! f=$(printf '%s' "$path" | sh "$SELF/policy/format.sh" decode) ||
        ! lines=$(printf '%s' "$block" | sh "$SELF/policy/format.sh" decode);then
       fail "check 18 could not decode a workflow run block" "restore the complete native workflow reader"
       continue
     fi
-    printf '%s\n' "$lines" | SOURCE_PATH="$f" awk '{ print ENVIRON["SOURCE_PATH"] "\t" $0 }' ||
-      fail "check 18 could not scan a workflow run block" "restore a working awk"
+    if [ "$kind" = launcher-shell ]; then
+      if shell_hits=$(LC_ALL=C awk -v check=launcher-only -f "$SELF/host-tools.awk" <<BODY
+$lines
+BODY
+      ); then
+        append_launcher_hits "$f" "$shell_hits"
+      else
+        fail "check 18 could not scan a workflow run block" "restore a working awk"
+      fi
+    else
+      printf '%s\n' "$lines" | SOURCE_PATH="$f" awk '{ print ENVIRON["SOURCE_PATH"] "\t" $0 }' ||
+        fail "check 18 could not scan a workflow run block" "restore a working awk"
+    fi
   done <<WORKFLOWS
 $workflow_presence
 WORKFLOWS
@@ -793,13 +812,7 @@ WORKFLOWS
       fail "check 18 could not scan tracked shell file $f" "restore the tracked shell source and a working awk"
       continue
     fi
-    if [ -n "$shell_hits" ]; then
-      while IFS="$TAB" read -r _source_line _tool line; do
-        printf '%s\t%s\n' "$f" "$line"
-      done >> "$cmdhits" <<HITS
-$shell_hits
-HITS
-    fi
+    append_launcher_hits "$f" "$shell_hits"
   done <<SOURCES
 $shell_sources
 SOURCES
