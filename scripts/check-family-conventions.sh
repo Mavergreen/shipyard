@@ -316,13 +316,14 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
           policy_workflow_outputs "$file" || exit 2 ;;
       esac
     done < "$output_work/build-sources"
-    sources=$(tracked '*.sh') || exit 2
+    git -c core.quotePath=false ls-files -- '*.sh' > "$output_work/shell-index" || exit 2
+    SHIPYARD_VENDORED_SCOPES=${vendored_scopes:-} awk -f "$SELF/lib/vendored-filter.awk" \
+      "$output_work/shell-index" > "$output_work/shell-authored" || exit 2
     while IFS= read -r source; do
+      case "$source" in \"*) exit 2 ;; esac
       [ -f "$source" ] || continue
       policy_shell_outputs root "$source_root/$source" || exit 2
-    done <<SOURCES
-$sources
-SOURCES
+    done < "$output_work/shell-authored"
     awk -f "$policy/build-output-paths.awk" "$output_work/paths" > "$output_work/directories" || exit 2
     [ -s "$output_work/directories" ] || exit 0
     policy_worktree_ignore_rules "$source_root" "$output_work" || exit 2

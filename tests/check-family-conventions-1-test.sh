@@ -580,6 +580,35 @@ git -C "$repo" add .gitignore
 (cd "$repo" && sh "$S" >/dev/null) ||
   { echo 'FAIL: both tracked build paths are ignored and the untracked script is outside the check';exit 1; }
 
+# spec: scripts/check-family-conventions.sh -- Git's display quoting must not hide tracked UTF-8 shell inputs.
+mkrepo "$work/bo-utf8"
+repo="$work/bo-utf8"
+utf_shell=$(printf 'build/configure e\314\201.sh')
+printf '#!/bin/sh\nshipyard-cmake -S . -B build/utf8-witness\n' > "$repo/$utf_shell"
+git -C "$repo" config core.precomposeunicode false
+git -C "$repo" config core.quotePath true
+git -C "$repo" add -- "$utf_shell"
+if message="$(cd "$repo" && sh "$S" 2>&1)";then
+  echo 'FAIL: a tracked UTF-8 script must expose its unignored build destination'
+  exit 1
+fi
+printf '%s\n' "$message" | grep -F 'build/utf8-witness is a build output directory' >/dev/null ||
+  { printf '%s\n' "$message";exit 1; }
+printf '/build/utf8-witness/\n' >> "$repo/.gitignore"
+git -C "$repo" add .gitignore
+(cd "$repo" && sh "$S" >/dev/null) ||
+  { echo 'FAIL: the tracked ignore covers the build destination in UTF-8 source';exit 1; }
+
+quoted_shell='build/configure "fixture".sh'
+printf '#!/bin/sh\nshipyard-cmake -S . -B build/quoted-witness\n' > "$repo/$quoted_shell"
+git -C "$repo" add -- "$quoted_shell"
+if message="$(cd "$repo" && sh "$S" 2>&1)";then
+  echo 'FAIL: a tracked Git-escaped source name must not be skipped'
+  exit 1
+fi
+printf '%s\n' "$message" | grep -F 'could not inspect literal CMake build directories' >/dev/null ||
+  { printf '%s\n' "$message";exit 1; }
+
 # spec: check 7d, the way it actually runs -- family-conventions.yml checks shipyard out to
 #       .shipyard/ INSIDE the consumer's workspace and runs the gate from there. A sweep of "*.sh"
 #       therefore reads the gate's OWN source -- whose comments explain the rule using
