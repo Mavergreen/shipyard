@@ -656,6 +656,11 @@ if [ -n "$CI_FILES" ]; then
   ci_present tree-check \
     || fail "no workflow asserts that the build wrote nothing into the source tree" \
             "call \$SHIPYARD_SCRIPTS/assert-tree-clean.sh after the build; --record on its own returns 0 unconditionally and can never fail"
+  if ci_present tree-order-invalid;then
+    tree_order_findings=$(printf '%s\n' "$workflow_presence" | awk -F '\t' '$1=="fact" && $2=="tree-order-invalid" {printf "%s%s",sep,$3;sep=", "}')
+    fail "tree record and assertion are out of order around a direct build ($tree_order_findings)" \
+         "call assert-tree-clean.sh --record before shipyard-cmake --build, then call the bare assertion"
+  fi
 fi
 
 # spec: SKILL.md "Family conventions" check 21 -- a repo that builds a .pkg must run artifact
