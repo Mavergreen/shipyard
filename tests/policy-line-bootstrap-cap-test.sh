@@ -85,4 +85,39 @@ status=0
 sh "$here/scripts/policy-check.sh" --root "$r" --kind product --format records > "$w/check" 2>"$w/error" || status=$?
 [ "$status" = 0 ] || { cat "$w/error";awk -F '\t' '$1=="result" && ($2=="line-bootstrap-cap" || $3~/^(fail|blocked)$/)' "$w/check";exit 1; }
 awk -F '\t' '$1=="result" && $2=="line-bootstrap-cap" && $3=="pass"{found++} END{exit found!=1}' "$w/check"
+
+ordinary_go_line() (
+  here=$here/tests
+  . "$here/lib/conventions_fixture.sh"
+  product=$work/go-line
+  mkrepo "$product"
+  printf '1.27.4\n' > "$product/UPSTREAM_VERSION"
+  git -C "$product" config remote.origin.url https://github.com/Mavergreen/golang-127.git
+  cp "$w/config" "$product/.github/renovate.json"
+  cat >> "$product/.github/workflows/release.yml" <<'YAML'
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-go@v7
+        with: {go-version: '1.27.x'}
+YAML
+  git -C "$product" add -A
+  printf 'watch\n' > "$product/NEXT-LINE-WATCH"
+  (cd "$product" && sh "$S") > "$work/ordinary" 2>&1 || { cat "$work/ordinary";exit 1; }
+  sed 's/"go"],"allowedVersions":"<1.28"/"go"],"allowedVersions":"<1.29"/' "$w/config" > "$product/.github/renovate.json"
+  git -C "$product" add -- .github/renovate.json
+  if (cd "$product" && sh "$S") > "$work/ordinary" 2>&1;then
+    echo 'FAIL: the ordinary Go line gate accepted an incorrect bootstrap cap';exit 1
+  fi
+  grep -F 'the bootstrap dependency go must have one applicable bound <1.28' "$work/ordinary"
+  cp "$w/config" "$product/.github/renovate.json"
+  git -C "$product" add -A
+  if (cd "$product" && sh "$S") > "$work/ordinary" 2>&1;then
+    echo 'FAIL: the ordinary Go line gate accepted a tracked next-line watcher';exit 1
+  fi
+  grep -F 'the retired tracked next-line watch file' "$work/ordinary"
+  git -C "$product" config remote.origin.url https://github.com/Mavergreen/other-product.git
+  (cd "$product" && sh "$S") > "$work/ordinary" 2>&1 || { cat "$work/ordinary";exit 1; }
+)
+ordinary_go_line
 printf 'PASS: policy-line-bootstrap-cap\n'

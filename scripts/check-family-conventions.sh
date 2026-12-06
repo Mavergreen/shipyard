@@ -308,6 +308,20 @@ fi
 
 check_renovate_config product
 
+# spec: tests/policy-line-bootstrap-cap-test.sh -- apply the tracked Go line rules to canonical Go release repositories.
+go_line_repository=$(sh "$SELF/policy/git-read.sh" . github-repository 2>/dev/null) || go_line_repository=
+if printf '%s\n' "$go_line_repository" | grep -Eiq '^mavergreen/golang-[0-9]+$'; then
+  for go_line_rule in line-bootstrap-cap line-discovery-by-consumer; do
+    go_line_status=0
+    check_frozen_checkout_rule line-bootstrap-cap.sh "$go_line_rule" --tracked-only || go_line_status=$?
+    case "$go_line_status" in
+      0) ;;
+      1) status=1 ;;
+      *) fail "could not check $go_line_rule" 'restore the tracked Go line inputs and readable Git checkout' ;;
+    esac
+  done
+fi
+
 # spec: SKILL.md "Family conventions" check 5 (weak form) -- some notes must reach the release;
 #       superseded for WIRING by check 14 below. --notes-file also matches a Sparkle appcast call, so
 #       this is weaker than it reads for a repo that hasn't adopted the shared publisher.

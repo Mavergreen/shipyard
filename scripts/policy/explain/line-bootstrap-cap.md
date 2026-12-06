@@ -9,6 +9,9 @@ workflow setup-go input. Both package rules must set the derived bound and the
 selected compiler must remain below it. Ambiguous match conditions or compiler
 inputs block the check.
 
+The ordinary local and reusable CI gate runs this check for release
+checkouts whose GitHub origin is `Mavergreen/golang-<digits>`.
+
 Contract: When a product has a bootstrap-version cap, set it for the new line alongside the next-line Renovate cap.
 
 Intended home: `scripts/check-family-conventions.sh`.

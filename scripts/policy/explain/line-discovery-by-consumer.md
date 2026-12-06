@@ -13,6 +13,10 @@ watch value. This preserves the retirement recorded in the Go line's
 `79efbbab` commit. Maintainers review a failed consumer build when deciding
 whether to create and adopt a new upstream line.
 
+The ordinary local and reusable CI gate checks the tracked watcher and
+notification manager for release checkouts whose GitHub origin is
+`Mavergreen/golang-<digits>`.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
