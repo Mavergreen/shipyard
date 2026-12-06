@@ -47,6 +47,8 @@ stub() {  # $1 = stub name, $2 = install name
 stub sys /usr/lib/libc++abi.dylib
 stub rpath1 @rpath/libc++abi.1.dylib
 stub loader1 @loader_path/libc++abi.1.dylib
+stub executable1 @executable_path/../rpath/libc++abi.1.dylib
+stub invalid1 @executable_path/../invalid/libc++abi.1.dylib
 stub tree1 /usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib
 stub rpath0 @rpath/libc++abi.dylib
 stub vendor1 /opt/vendor/lib/libc++abi.1.dylib
@@ -121,6 +123,16 @@ build ordered.c stubs/rpath1.dylib -Wl,-rpath,/opt/unmeasured/example -Wl,-rpath
 build ordered.c stubs/rpath1.dylib -Wl,-rpath,@loader_path/../invalid -Wl,-rpath,@loader_path/../rpath -o "$prefix/private/bin/invalid-first"
 build depending.c stubs/rpath1.dylib -dynamiclib -Wl,-rpath,@loader_path/../rpath -o "$prefix/private/bin/depending.dylib"
 
+# spec: scripts/artifact-facts.sh -- a direct executable path uses the measured executable, even without LC_RPATH.
+printf 'void executable1(void); int main(void) { executable1(); return 0; }\n' > executable.c
+printf 'void executable1(void); void depends(void) { executable1(); }\n' > executable-depending.c
+printf 'void invalid1(void); int main(void) { invalid1(); return 0; }\n' > invalid.c
+for folder in "$prefix/private" "$prefix/linked" "$prefix/external"; do
+  build executable.c stubs/executable1.dylib -o "$folder/bin/direct"
+done
+build executable-depending.c stubs/executable1.dylib -dynamiclib -o "$prefix/private/bin/direct-depending.dylib"
+build invalid.c stubs/invalid1.dylib -o "$prefix/private/bin/direct-invalid"
+
 SOURCE_DATE_EPOCH=1700000000 sh "$here/../scripts/build_component_pkg.sh" --root "$w/pkg-root" --identifier dev.mavergreen.fixture \
   --version 1.0 --install-location / --out "$w/pkg-dist/concrete.pkg" > "$w/pkg.log" 2>&1 || fail "build the loader-relative pkg: $(cat "$w/pkg.log")"
 facts=$(sh "$AF" "$w/pkg-dist" 1.0 "$w" 2> "$w/err") || fail "read the loader-relative pkg: $(cat "$w/err")"
@@ -128,8 +140,13 @@ has 'cxxabi-loads concrete.pkg usr/local/mavergreen/private/bin/tool x86_64 @loa
   'the packaged loader-relative private copy is a second runtime'
 has 'cxxabi-loads concrete.pkg usr/local/mavergreen/private/bin/ordered x86_64 @rpath/libc++abi.1.dylib' \
   'the private dylib from the executable first run path is a second runtime'
-[ "$(printf '%s\n' "$facts" | grep -c '^cxxabi-loads ')" = 2 ] ||
-  fail 'registered aliases, later candidates and an inherited loader chain are not additional runtime findings'
+has 'cxxabi-loads concrete.pkg usr/local/mavergreen/private/bin/direct x86_64 @executable_path/../rpath/libc++abi.1.dylib' \
+  'a directly selected private dylib is a second runtime'
+[ "$(printf '%s\n' "$facts" | grep -c '^cxxabi-loads ')" = 3 ] ||
+  fail 'registered aliases, invalid or external targets and inherited paths are not additional runtime findings'
+out="$(printf '%s\n' "$facts" | sh "$S" 2>&1)" && fail "a selected second runtime passes conformance: $out"
+printf '%s\n' "$out" | awk '/^conformance: cxxabi: / && index($0, "/private/bin/direct (x86_64), which loads @executable_path/") {n++} END {exit n!=1}' ||
+  fail "ordinary conformance did not name exactly one direct-load finding: $out"
 
 printf 'void x(void) {}\n' > plain.c
 mkdir -p plain/bin plain-dist

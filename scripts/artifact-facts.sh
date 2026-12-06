@@ -118,15 +118,19 @@ cxxabi_facts() {  # $1 = artifact, $2 = file, $3 = encoded path, $4 = volume, $5
            { [ "$_cx_resolved" = /usr/lib/libc++abi.dylib ] || [ -f "$4$_cx_resolved" ]; };then
           _cx_selected=$_cx_resolved
         fi;;
-      *.pkg:@rpath/libc++abi.1.dylib)
-        # spec: tests/artifact-facts-cxxabi-test.sh -- use only an executable's first run path in its measured package volume.
-        # spec: scripts/policy/explain/cxxabi-single.md -- an unknown earlier path or loader chain prevents a resolution claim.
+      *.pkg:@executable_path/libc++abi.1.dylib|*.pkg:@executable_path/*/libc++abi.1.dylib|*.pkg:@rpath/libc++abi.1.dylib)
+        # spec: scripts/policy/explain/cxxabi-single.md -- resolve only against a measured main executable, not an unknown loader chain.
         printf '%s\n' "$6" | awk -v a="$_ca" '$1==a && $2=="EXECUTE" {found=1} END {exit !found}' || continue
-        _cx_first=$(printf '%s\n' "$_cx" | awk -v a="$_ca" '$1==a && $2=="first-rpath" {sub(/^[^ ]+ first-rpath /,"");print;exit}')
-        case "$_cx_first" in
-          @loader_path/*|@executable_path/*) _cx_lookup="$(dirname "./$5")/${_cx_first#*/}/${_cv#@rpath/}" ;;
-          /*) _cx_lookup="$_cx_first/${_cv#@rpath/}" ;;
-          *) continue ;;
+        case "$_cv" in
+          @executable_path/*) _cx_lookup="$(dirname "./$5")/${_cv#@executable_path/}" ;;
+          @rpath/*)
+            # spec: tests/artifact-facts-cxxabi-test.sh -- an earlier unmeasured run path can shadow a packaged candidate.
+            _cx_first=$(printf '%s\n' "$_cx" | awk -v a="$_ca" '$1==a && $2=="first-rpath" {sub(/^[^ ]+ first-rpath /,"");print;exit}')
+            case "$_cx_first" in
+              @loader_path/*|@executable_path/*) _cx_lookup="$(dirname "./$5")/${_cx_first#*/}/${_cv#@rpath/}" ;;
+              /*) _cx_lookup="$_cx_first/${_cv#@rpath/}" ;;
+              *) continue ;;
+            esac ;;
         esac
         _cx_resolved=$(shipyard_standalone_resolve_link "$4" "$_cx_lookup" volume) || continue
         [ -f "$4$_cx_resolved" ] && [ -r "$4$_cx_resolved" ] || continue
