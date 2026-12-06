@@ -68,6 +68,56 @@ result blocked
 sed 's/"repository_id":42,"organization_id":27,"installation_id"/"repository_id":54,"organization_id":27,"installation_id"/' "$w/observations.json" > "$w/variant"
 verify 2 "$w/variant"
 result blocked
+# spec: scripts/policy/app-package-grants.awk -- consume the supplied no-authority Fleet preview without inventing separate App evidence.
+preview() {
+  cat > "$w/fleet-package.json" <<JSON
+{"schema":"fleet/v1","command":"configure","generated":"2026-12-05T18:30:00Z",
+ "evidence_kind":"package-access-preview/v1","execution_authority":"none","repository":"$repo",
+ "repository_id":42,"organization_id":27,"source_revision":"$rev","source_digest":"$source",
+ "actor":"reviewer","actor_id":46,"resource_name":"mavericks-vm-images","resource_id":64,
+ "observation_stage":"$1","observation_status":"$2","complete":$3,"current_role":"$4","needs_change":$5}
+JSON
+}
+outcomes() {
+  grep -Fq "$(printf 'identity\tpins-app-metadata\t%s' "$1")" "$w/report"
+  grep -Fq "$(printf 'identity\tvm-package-grant\t%s' "$2")" "$w/report"
+}
+preview browser-settings observed true write false
+verify 2 "$w/fleet-package.json"
+result blocked
+outcomes blocked pass
+
+sed '/      - uses: actions\/create-github-app-token@v2/,$d' "$root/.github/workflows/ci.yml" > "$w/vm-only"
+cp "$w/vm-only" "$root/.github/workflows/ci.yml"
+git -C "$root" add --all
+git -C "$root" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'VM workflow only'
+rev=$(git -C "$root" rev-parse HEAD)
+sh "$policy/remote.sh" export --root "$root" --repo "$repo" --revision "$rev" > "$w/desired"
+source=$(awk -F '\t' '$1=="identity" && $2=="source-sha256" {print $3}' "$w/desired")
+preview browser-settings observed true write false
+verify 0 "$w/fleet-package.json"
+result pass
+outcomes not-applicable pass
+for invalid in actor source repository command marker authority; do
+  case "$invalid" in
+    actor) sed 's/"actor_id":46/"actor_id":0/' "$w/fleet-package.json" > "$w/fleet-invalid";;
+    source) sed 's/"source_digest":"[^"]*"/"source_digest":"other"/' "$w/fleet-package.json" > "$w/fleet-invalid";;
+    repository) sed 's/"repository":"Mavergreen\/widget"/"repository":"Mavergreen\/other"/' "$w/fleet-package.json" > "$w/fleet-invalid";;
+    command) sed 's/"command":"configure"/"command":"preflight"/' "$w/fleet-package.json" > "$w/fleet-invalid";;
+    marker) sed 's/"evidence_kind":"package-access-preview\/v1"/"evidence_kind":"other"/' "$w/fleet-package.json" > "$w/fleet-invalid";;
+    authority) sed 's/"execution_authority":"none"/"execution_authority":"apply"/' "$w/fleet-package.json" > "$w/fleet-invalid";;
+  esac
+  verify 2 "$w/fleet-invalid"
+  result blocked
+done
+preview browser-settings observed true read true
+verify 1 "$w/fleet-package.json"
+result fail
+outcomes not-applicable fail
+preview package-metadata-recheck denied false "" false
+verify 2 "$w/fleet-package.json"
+result blocked
+outcomes not-applicable blocked
 printf 'name: Empty route\non: push\njobs:\n  local:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo local\n' > "$root/.github/workflows/ci.yml"
 git -C "$root" add --all
 git -C "$root" -c core.hooksPath=/dev/null -c commit.gpgsign=false -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm 'ordinary checkout workflow'

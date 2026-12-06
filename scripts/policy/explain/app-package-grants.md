@@ -14,7 +14,11 @@ organization IDs, source revision and digest, collection time, and
 typed comparison as settlement. The App reviewer uses the existing
 installation metadata contract, including repository selection and
 permissions. The aggregate names each outcome and preserves unavailable
-readbacks as blocked. Actual provider changes use their own authority and
+readbacks as blocked. A Fleet `configure --json --preview-package-access`
+report with evidence kind `package-access-preview/v1` can be supplied directly
+for the package decision. An independently declared App grant stays blocked
+until its own readback is supplied. An incomplete package preview cannot
+establish a role. Actual provider changes use their own authority and
 readback. A successful App token job at an earlier revision is separate
 evidence from the grant sampled here.
 
