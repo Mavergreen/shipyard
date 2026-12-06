@@ -312,6 +312,29 @@ rc=0
 test "$rc" = 2 || { echo "FAIL: an unrepresentable tracked path should block (exit $rc)";exit 1; }
 grep -qF 'cannot inspect a quoted tracked comment path' "$w/quotedrepo.out"
 
+# spec: scripts/check-comments.sh -- named file operands and diagnostic paths are separate inputs.
+named_repo="$w/named-operands"
+mkdir -p "$named_repo"
+printf 'platform\nspec\n' > "$named_repo/comment-reasons"
+for named_file in probe=literal.sh -literal.sh 'has\tescape.sh'; do
+  printf '# an untagged named-path comment\nexit 0\n' > "$named_repo/$named_file"
+  rc=0
+  (cd "$named_repo" && sh "$S" "$named_file" </dev/null) > "$w/named-operand.out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] \
+    || { echo "FAIL: named path $named_file must report its violation (exit $rc)";exit 1; }
+  grep -F -- "$named_file:1: # an untagged named-path comment" "$w/named-operand.out" >/dev/null
+  grep -qF '1 comments cite no reason' "$w/named-operand.out"
+  rc=0
+  sh "$here/../scripts/policy/rules/comment-contract.sh" comment-reason --root "$named_repo" "$named_file" \
+    </dev/null > "$w/named-operand.out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] || { cat "$w/named-operand.out"; exit 1; }
+  grep -F -- "$named_file:1: # an untagged named-path comment" "$w/named-operand.out" >/dev/null
+  printf '# spec: tests/check-comments-test.sh\nexit 0\n' > "$named_repo/$named_file"
+  (cd "$named_repo" && sh "$S" --contract comment-reason "$named_file" </dev/null) > "$w/named-operand.out" 2>&1 \
+    || { cat "$w/named-operand.out"; exit 1; }
+  test ! -s "$w/named-operand.out"
+done
+
 nongit="$w/not a git checkout"
 mkdir -p "$nongit/scripts"
 printf 'platform\nspec\n' > "$nongit/comment-reasons"
