@@ -2,7 +2,14 @@
 
 State: implemented in the shared release version gate.
 
-The shared version gate requires the calculated semver kind to be a regular file committed at the release revision. An uncommitted or changed kind cannot authorize publishing. The shared version resolver checks that major, minor, or patch selects the correct step from the latest tag.
+For a semver release, the shared version gate requires a regular, committed
+`release-notes/<TAG>/kind` file containing `major`, `minor` or `patch`. For
+product-specific notes it reads `release-notes/<product>/<TAG>/kind`. It
+refuses a missing, changed or uncommitted file. The resolver checks that the
+release version takes exactly that step from the newest semver tag.
+
+The notes author classifies the public-behaviour changes. Passing the gate
+verifies the recorded kind and version step.
 
 Existing or intended home: `scripts/check-release-version.sh`. Tier: operation.
 
@@ -46,5 +53,10 @@ Binding: Finding: semver-kind: kind one of major/minor/patch derived from diff a
 >   exactly that step from the newest semver tag. The agent writing the notes classifies from the diff
 >   since that tag: removed or changed public behaviour is `major`; new behaviour is `minor`; fixes only is
 >   `patch`. It may be wrong; it may not skip. A semver release with no `kind` is refused.
+
+### release-notes:51
+
+The active notes-author decision describes how to classify the diff since the
+previous semver tag.
 
 Run `shipyard-check --list` for migration state. A source binding is not executable proof.
