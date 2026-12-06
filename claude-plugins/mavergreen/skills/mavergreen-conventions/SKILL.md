@@ -2478,14 +2478,7 @@ without building either:
   strings naming a prefix only warn; configuration a program reads keeps failing. The release notes
   name the products the archive requires.
 <!-- shipyard-policy retired standalone-archive:15 -->
-- **A dylib whose absolute install name is load-bearing is declared, path by path.**
-  `- standalone-install-name:<glob>: <reason>` lets a matching dylib keep an install name outside the
-  system and `@` prefixes only when that name is the file's own pkg install path, as libcxx22's
-  `libc++abi.1.dylib` keeps `/usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib` so a process loads one
-  libc++abi; any other name still fails. The glob is in pkg terms (`*/libcxx22/lib/libc++abi.1.dylib`)
-  or the archive's own; loads and rpaths stay findings, and unused entries, bare forms and all-wildcard
-  globs fail under the same rule described by `shipyard-check --explain standalone-text`.
-  Revisit when Drydock's C++-runtime checker ships and the archive check calls it instead.
+<!-- shipyard-policy retired standalone-archive:16 -->
 - **A single static binary where the product allows it**, which a user can drop into `/usr/local/bin`
   or anywhere; otherwise the directory is the unit.
 <!-- shipyard-policy retired standalone-archive:18 -->

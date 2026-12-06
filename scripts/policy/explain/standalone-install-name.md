@@ -1,9 +1,14 @@
 # standalone-install-name
 
 State: implemented. The artifact tier reads the Mach-O install name of each
-standalone dylib. A matching declared scope can exempt an absolute name equal
-to that dylib’s own package install path. Unused scopes fail across the
-release’s archives. Dylib load and rpath findings still fail conformance.
+standalone dylib. A reasoned `standalone-install-name` glob can exempt an
+absolute install name equal to that dylib’s own package install path. Match the
+package path, such as `*/libcxx22/lib/libc++abi.1.dylib`, or the archive path.
+The parser refuses bare and wildcard-only scopes. A scope unused across the
+release’s archives fails. Dylib load and rpath findings still fail conformance.
+
+Revisit this rule when Drydock’s C++ runtime checker ships and the shared
+archive check calls it.
 
 Existing or intended home: `scripts/check-standalone-archive.sh`. Tier: artifact.
 
