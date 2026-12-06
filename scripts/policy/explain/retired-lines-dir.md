@@ -4,7 +4,18 @@ State: implemented checkout check; required host adoption and prose retirement r
 
 Executable home: `scripts/policy/rules/layout.sh`. Tier: checkout.
 
-The complete unchanged source frame and a root-path type witness enforce the\ndirectory-only contract. Empty, ignored and untracked root directories fail;\na root symlink blocks without following its target. A regular file named\n`lines` and nested directories of that name are allowed. Explicit non-product\ncontext is not applicable. No lineage, naming, registry or rename approval is\ninferred from this leaf check.\n\n## Source context
+The complete unchanged source frame and a root-path type witness enforce the
+directory-only contract. Empty, ignored and untracked root directories fail;
+a root symlink blocks without following its target. A regular file named
+`lines` and nested directories of that name are allowed. Explicit non-product
+context is not applicable. No lineage, naming, registry or rename approval is
+inferred from this leaf check.
+
+Ordinary family conventions check 7b rejects tracked entries under the root
+`lines/` directory. It permits untracked leftovers such as AppleDouble files
+after a migration.
+
+## Source context
 
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger

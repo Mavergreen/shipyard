@@ -2,6 +2,9 @@
 
 State: implemented by the family conventions gate.
 
+The family gate parses workflow YAML with the installed native workflow model.
+The archived source context records the earlier PyYAML dependency.
+
 The workflow model reads direct runner declarations and expands literal
 matrix runner expressions with the same evaluator on every host. It
 honors matrix inclusions and exclusions. A measured Mac or Xcode job
