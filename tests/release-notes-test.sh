@@ -232,7 +232,8 @@ dgen new
 grep -q 'packaging changes only' "$r/OUT.md" && { echo "FAIL dir-changes: changes are not packaging only"; cat "$r/OUT.md"; exit 1; }
 grep -q '### Before you update' "$r/OUT.md" && { echo "FAIL dir-changes: no requires/ or rebuild, no section"; exit 1; }
 r="$work/dir-changes-self"; mkrepo "$r"
-( cd "$r" && git tag 20260802.4 && git tag 20260802.5 ) || exit 1
+# spec: replaying the same release with later checkout tags keeps its predecessor.
+( cd "$r" && git tag 20260802.4 && git tag 20260802.5 && git tag 20260802.7 ) || exit 1
 mkdir -p "$r/release-notes/20260802.6/changes"; printf 'Pure-Go programs now run on Mavericks.\n' > "$r/release-notes/20260802.6/changes/go"
 ( cd "$r" && git add -A && git commit -qm notes ) || exit 1
 gen "$r" 20260802.6 --product Porthole --min-os 10.9 >/dev/null 2>"$r/ERR" || { echo "FAIL dir-changes-self: ships"; cat "$r/ERR"; exit 1; }
@@ -539,7 +540,8 @@ grep -q 'for Mavericks (' "$r/OUT.md" && { echo "FAIL self: port-shaped title"; 
 #       this overrides both to exercise the porthole (YYYYMMDD.N) tag shape through the shared
 #       fixture.
 r="$work/selfglob"; mkrepo "$r"
-( cd "$r" && git tag 20260802.4 && git tag 20260802.5 ) || exit 1
+# spec: replaying the same release with later checkout tags keeps its predecessor.
+( cd "$r" && git tag 20260802.4 && git tag 20260802.5 && git tag 20260802.7 ) || exit 1
 gen "$r" 20260802.6 --product Porthole --min-os 10.9 >/dev/null
 grep -q '^## Porthole 20260802.6$' "$r/OUT.md" \
   || { echo "FAIL selfglob: title"; cat "$r/OUT.md"; exit 1; }
@@ -552,7 +554,9 @@ grep -q '^\[All changes since 20260802\.5\](.*compare/20260802\.5\.\.\.20260802\
 #       leaves the v-shaped branch (shipyard/magic-trackpad2) uncovered: deleting the v[0-9]*
 #       case left the whole suite green until this was added.
 r="$work/selfvglob"; mkrepo "$r"
-( cd "$r" && git tag v0.5.1 && git tag v0.5.2 ) || exit 1
+# spec: v-prefixed versions also skip the target, equal comparison keys and later tags.
+( cd "$r" && git tag v0.5.1 && git tag v0.5.2 && git tag v0.5.3 \
+    && git tag v00.5.3 && git tag v0.5.4 ) || exit 1
 gen "$r" v0.5.3 --product MagicTrackpad2 --min-os 10.9 >/dev/null
 grep -q '^## MagicTrackpad2 v0.5.3$' "$r/OUT.md" \
   || { echo "FAIL selfvglob: title"; cat "$r/OUT.md"; exit 1; }
