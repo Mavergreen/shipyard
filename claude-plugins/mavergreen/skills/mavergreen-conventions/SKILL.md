@@ -582,16 +582,16 @@ waits for a green build. That only works if **your repo produces a CI status che
   Without the required check, `allow_auto_merge` is inert and the PR merges only on Renovate's next
   scan (still gated, just not instant).
 
-**These two settings are the only conventions the gate cannot check — audit them.**
-`check-family-conventions.sh` reads a checkout, so every rule it enforces is file-shaped. "Allow
-auto-merge" and branch protection are GitHub repo state, reachable only through the API, and no
-`renovate.json` preset can set them. They drifted exactly that way: four repos created 2026-08-02 to
-08-04 had neither, so their Renovate bumps never merged — signal-desktop's Signal 8.26.0 sat green
-and unmerged for a month with nothing anywhere going red.
+**Audit the GitHub settings used by this automerge setup.**
+A checkout and its Renovate preset describe source policy. "Allow auto-merge" and branch protection
+are repository settings. Four repos created 2026-08-02 to 08-04 had neither setting, so their Renovate
+bumps never merged. signal-desktop's Signal 8.26.0 sat green and unmerged for a month with nothing
+anywhere going red.
 
-Run `sh scripts/audit-repo-settings.sh` (needs `gh`, and admin — reading branch protection is
-admin-only, which is why this is not a CI gate). It prints both settings for every product repo and
-exits non-zero when a green bump could not merge.
+Run `sh scripts/audit-repo-settings.sh` with `gh` access to the repository settings. For repositories
+visible to that credential, the audit reads auto-merge and classic required checks for active release
+workflows. Detected drift or unavailable required observations produce a nonzero exit. Proof that a
+check actually ran on the current pull request takes a separate observation.
 
 **Verify the required context on the current pull request.** Match the exact observed check
 name to the current pull request head and an applicable workflow for its base branch. The Shipyard
