@@ -12,7 +12,9 @@ changed source, or an unbound publisher cannot establish a model.
 The inventory-free packaged route uses the shared shipping decision and
 explicit local dispatch. Explicit branches, including branches other than
 main, remain reachable under this modeled route. An automated reconcile
-caller requires a measured inventory producer before it can use the gate.
+caller can bind its own run token with `contents: read` and the exact GitHub
+repository. The source check establishes those inputs and their wiring. The
+reconcile operation measures the release inventory at runtime.
 
 Existing or intended home: `scripts/policy/workflow/model.sh`. Tier: workflow.
 

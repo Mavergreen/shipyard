@@ -168,7 +168,7 @@ END {
    if(platform!="mac" && !publisher)continue
    outcome=required_linux(wf,j)
    if(publisher) {
-    if(publish_policy[wf,"version-check"]=="packaged-manual")bound=packaged_publisher_bound(wf,j)
+    if(publish_policy[wf,"version-check"]~/^packaged-(manual|reconcile)$/)bound=packaged_publisher_bound(wf,j)
    else {
     input=version_input[wf,j];condition=conditions[wf,j]
     published_mode=mode_input[wf,j];gsub(/[ \t\r\n]/,"",published_mode)

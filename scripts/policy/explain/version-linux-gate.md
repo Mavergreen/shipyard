@@ -25,8 +25,11 @@ reference. A consumer with an indirect output route needs its own proof.
 The inventory-free packaged preflight binds one required installed call to
 `packaged-release-preflight.sh` after a full checkout. Its `version`, `publish`,
 and `mode` outputs go to the same product’s shared publisher. A caller-defined
-reconcile input or release inventory requires its own source and provenance
-proof.
+reconcile input is supported with the run's GitHub token at effective
+`contents: read`, and the exact repository from `GITHUB_REPOSITORY`. The
+version job requires both boolean dispatch inputs to default to false. The
+runtime planner still checks its local origin and requires a successful
+release observation before reconciliation can publish.
 
 ## Source context
 

@@ -129,4 +129,39 @@ mutate 's/type: boolean/type: string/'
 run untyped-dispatch-input 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
 awk '/^jobs:$/ {print "      reconcile:\n        type: boolean\n        default: false"} {print}' "$w/canonical" > "$release"
 run declared-unmodeled-reconcile 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+
+# spec: scripts/policy/workflow/version-linux-steps.awk -- binding the read-only workflow credential is separate from observing releases.
+awk '
+ /^jobs:$/ {print "      reconcile:\n        type: boolean\n        default: false"}
+ /^          LOCAL_RELEASE:/ {
+  quote=sprintf("%c",39)
+  print "          GH_TOKEN: ${{ github.token }}"
+  print "          RECONCILE: ${{ inputs.reconcile && " quote "true" quote " || " quote "false" quote " }}"
+ }
+ /--local-release/ {sub(/--reconcile false/,"--reconcile \"$RECONCILE\" --github-repository \"$GITHUB_REPOSITORY\"")}
+ {print}
+ /^  version-check:$/ {print "    permissions: {contents: read}"}
+' "$w/canonical" > "$w/reconcile"
+cp "$w/reconcile" "$release"
+run provider-source 0 gate 'the publisher requires the same validated tag and an affirmative publish decision'
+grep -Fx "$(printf 'identity\tversion-publish-policy\tpackaged-reconcile')" "$w/provider-source" >/dev/null
+run provider-release-model 0 release-model 'packaged shipping and explicit local dispatch including other branches'
+awk '/^jobs:$/ {print "permissions: {contents: read}"} /^    permissions:/ {next} {print}' "$w/reconcile" > "$w/root-permissions"
+cp "$w/root-permissions" "$release"
+run inherited-read-scope 0 gate 'the publisher requires the same validated tag and an affirmative publish decision'
+awk '{print} /^  version-check:$/ {print "    permissions: {contents: write}"}' "$w/root-permissions" > "$release"
+run job-overrides-root-read 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+reject_ingress() {
+ sed "$2" "$w/reconcile" > "$release"
+ run "$1" 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
+}
+reject_ingress write-permission 's/contents: read/contents: write/'
+reject_ingress additional-permission 's/contents: read/contents: read, packages: read/'
+reject_ingress missing-permission '/permissions: {contents: read}/d'
+reject_ingress alternate-token 's/github.token/secrets.OTHER_TOKEN/'
+reject_ingress rebound-reconcile 's/inputs.reconcile/inputs.local_release/'
+reject_ingress repository-literal 's/"$GITHUB_REPOSITORY"/Mavergreen\/other/'
+reject_ingress inventory-file 's/--github-repository "$GITHUB_REPOSITORY"/--release-inventory fixture.tsv/'
+awk '/^          GH_TOKEN:/ {print "          GITHUB_REPOSITORY: Mavergreen/other"} {print}' "$w/reconcile" > "$release"
+run overridden-repository 2 gate 'required Ubuntu version derivation and publishing validation cannot be verified'
 printf 'PASS: policy-packaged-release-model\n'

@@ -104,13 +104,28 @@ function port_release_condition(step,jobpath,guard,inner,end_if,modevar,tagvar,p
         inner=="if [ \"$" modevar "\" = local ] || ! git rev-parse -q --verify \"refs/tags/$" tagvar "\" >/dev/null; then " publishvar "=yes; fi" &&
         end_if=="fi" && compact(value[step "/env/LOCAL_RELEASE"])=="${{inputs.local_release}}"
 }
-# spec: tests/policy-packaged-release-model-test.sh -- the inventory-free package route binds one exact call and all three outputs.
+# spec: tests/policy-packaged-release-model-test.sh -- the package route binds one exact call and all three outputs.
 function packaged_call_present(path, p) {
  for(p in kind)
   if(index(p,path "/steps/")==1 && p~/\/run$/ && index(value[p],"packaged-release-preflight.sh"))return 1
  return 0
 }
-function packaged_call(path, checkout,install,step,inputs,p,program,id,output_prefix,n) {
+function packaged_flag(inputs,step,name,variable, definition,expression,quote) {
+ definition=inputs "/" name
+ quote=sprintf("%c",39)
+ expression="^[ \t]*[$][{][{][ \t]*inputs[.]" name "[ \t]*&&[ \t]*" quote "true" quote \
+            "[ \t]*[|][|][ \t]*" quote "false" quote "[ \t]*[}][}][ \t]*$"
+ return kind[definition]=="map" && type[definition "/type"]=="string" && value[definition "/type"]=="boolean" &&
+        type[definition "/default"]=="boolean" && value[definition "/default"]=="false" &&
+        type[step "/env/" variable]=="string" && value[step "/env/" variable]~expression
+}
+function packaged_read_permission(path, permissions,p) {
+ permissions=(path "/permissions" in kind) ? path "/permissions" : "$/permissions"
+ if(kind[permissions]!="map" || type[permissions "/contents"]!="string" || value[permissions "/contents"]!="read")return 0
+ for(p in kind)if(index(p,permissions "/")==1 && p!=permissions "/contents")return 0
+ return 1
+}
+function packaged_call(path, checkout,install,step,inputs,p,program,id,output_prefix,n,reconcile) {
  checkout=path "/steps/0";install=path "/steps/1";step=path "/steps/2"
  inputs="$/on/workflow_dispatch/inputs"
  if((path "/steps/3") in kind || ("$/env") in kind || (path "/env") in kind ||
@@ -123,15 +138,16 @@ function packaged_call(path, checkout,install,step,inputs,p,program,id,output_pr
     ((checkout "/run") in kind) || ((install "/run") in kind) || ((step "/uses") in kind) ||
     ((step "/working-directory") in kind && value[step "/working-directory"]!=".") ||
     ((step "/shell") in kind && value[step "/shell"]!~/^(sh|bash)$/))return ""
- if(kind[inputs]!="map" || kind[inputs "/local_release"]!="map" ||
-    type[inputs "/local_release/type"]!="string" || value[inputs "/local_release/type"]!="boolean" ||
-    type[inputs "/local_release/default"]!="boolean" || value[inputs "/local_release/default"]!="false" ||
-    type[step "/env/LOCAL_RELEASE"]!="string" ||
-    value[step "/env/LOCAL_RELEASE"]!~/^[ \t]*[$][{][{][ \t]*inputs[.]local_release[ \t]*&&[ \t]*\047true\047[ \t]*[|][|][ \t]*\047false\047[ \t]*[}][}][ \t]*$/)return ""
+ if(kind[inputs]!="map" || !packaged_flag(inputs,step,"local_release","LOCAL_RELEASE"))return ""
+ reconcile=((inputs "/reconcile") in kind)
+ if(reconcile && (!packaged_flag(inputs,step,"reconcile","RECONCILE") || !packaged_read_permission(path) ||
+    type[step "/env/GH_TOKEN"]!="string" ||
+    value[step "/env/GH_TOKEN"]!~/^[ \t]*[$][{][{][ \t]*github[.]token[ \t]*[}][}][ \t]*$/))return ""
  for(p in kind) {
   if(index(p,checkout "/with/")==1 && p!~/\/(repository|ref|path|fetch-depth|persist-credentials)$/)return ""
-  if(index(p,step "/env/")==1 && p!=step "/env/LOCAL_RELEASE")return ""
-  if(index(p,inputs "/")==1 && p !~ /\/local_release(\/(type|default|description|required))?$/)return ""
+  if(index(p,step "/env/")==1 && p!=step "/env/LOCAL_RELEASE" &&
+     !(reconcile && (p==step "/env/RECONCILE" || p==step "/env/GH_TOKEN")))return ""
+  if(index(p,inputs "/")==1 && substr(p,length(inputs)+2)!~/^(local_release|reconcile)(\/(type|default|description|required))?$/)return ""
   if(index(p,path "/outputs/")==1 && p!~/\/(version|publish|mode)$/)return ""
  }
  id=value[step "/id"]
@@ -147,12 +163,20 @@ function packaged_call(path, checkout,install,step,inputs,p,program,id,output_pr
     program!~ /[ \t]+"\$GITHUB_EVENT_NAME"[ \t]+/ || program!~ /[ \t]+"\$GITHUB_REF"[ \t]+/ ||
     program!~ /[ \t]+"\$GITHUB_SHA"[ \t]+/ || program!~ /[ \t]+"\$LOCAL_RELEASE"[ \t]+/)return ""
  n=split_arguments(program)
- if(n!=16 || words[1]!="sh" || words[2]!="$SHIPYARD_SCRIPTS/packaged-release-preflight.sh" ||
+ if(words[1]!="sh" || words[2]!="$SHIPYARD_SCRIPTS/packaged-release-preflight.sh" ||
     words[3]!="--root" || words[4]!="." || words[5]!="--product" || words[6]!~/^[a-z0-9][a-z0-9-]*$/ ||
     words[7]!="--event" || words[8]!="$GITHUB_EVENT_NAME" || words[9]!="--ref" || words[10]!="$GITHUB_REF" ||
     words[11]!="--sha" || words[12]!="$GITHUB_SHA" || words[13]!="--local-release" || words[14]!="$LOCAL_RELEASE" ||
-    words[15]!="--reconcile" || words[16]!="false" || quoted_literal[2] || quoted_literal[8] ||
+    words[15]!="--reconcile" || quoted_literal[2] || quoted_literal[8] ||
     quoted_literal[10] || quoted_literal[12] || quoted_literal[14])return ""
+ if(reconcile) {
+  if(n!=18 || words[16]!="$RECONCILE" || words[17]!="--github-repository" || words[18]!="$GITHUB_REPOSITORY" ||
+     quoted_literal[16] || quoted_literal[18] || program!~/[ \t]+"\$RECONCILE"[ \t]+--github-repository[ \t]+"\$GITHUB_REPOSITORY"[ \t]*$/)return ""
+  version_publish_policy="packaged-reconcile"
+ } else {
+  if(n!=16 || words[16]!="false")return ""
+  version_publish_policy="packaged-manual"
+ }
  return words[6]
 }
 function inspect_version_job(job, path,i,step,command,p,root_ready,verified,product) {
@@ -162,7 +186,7 @@ function inspect_version_job(job, path,i,step,command,p,root_ready,verified,prod
  for(p in kind)if(p~/^[$]\/(env|jobs\/version-check\/env)\/(GITHUB_SHA|GITHUB_OUTPUT|GITHUB_EVENT_NAME|GITHUB_REF|SHIPYARD_SCRIPTS|MAVERICKS_ROOT)$/)return
  if(packaged_call_present(path)) {
   product=packaged_call(path)
-  if(product!="")print "early\t" job "\tpackaged-manual\t" product "\tpublish"
+  if(product!="")print "early\t" job "\t" version_publish_policy "\t" product "\tpublish"
   return
  }
  version_installed=0
