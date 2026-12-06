@@ -1885,18 +1885,15 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   `Mavergreen/clang-22`); its Linux archive is verified against that release's own `SHA256SUMS`, so
   the version is the only pin. `CL="$(sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22)"`
   prints the toolchain root for this host, fetched, verified and cached:
-  - Linux: the pinned `linux-x86_64` archive, verified against the release's `SHA256SUMS`.
+<!-- shipyard-policy retired sparkle-updater:7 -->
   - A Mac: the `clang22-cross` pkg, through stevedore, until clang-22 merges.
-  - Mac OS X 10.9: the `clang22` pkg, since `clang22-cross` does not run there and 10.9 has no
-    AArch64 backend, so x86_64 only.
+<!-- shipyard-policy retired sparkle-updater:9 -->
   - Either Mac: an installed `clang22-cross` (`clang22` on 10.9) at the pinned release.
   An updater-only configure sets `MAVERICKS_REQUIRE_APPLECLANG OFF` before `include(Mavericks)`. The
   AppleClang gate is per configure, not per target, and it stays for every other caller. Configure once
-  per arch through `MavericksToolchain.cmake` with:
-  ```sh
-  -DCMAKE_OBJC_COMPILER="$CL/bin/clang" -DCMAKE_OBJC_COMPILER_TARGET=<arch>-apple-macos<floor>
-  -DCMAKE_OBJC_FLAGS=--no-default-config -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
-  ```
+  per arch through `MavericksToolchain.cmake`. See `shipyard-check --explain updater-flags` for the
+  compiler and linker options.
+<!-- shipyard-policy retired sparkle-updater:11 -->
   x86_64 is at 10.9 and arm64 at 11.0. CMake's own compiler checks need these flags on Linux. Merge the
   two apps with `lipo-merge-tree.sh` under `LIPO="$CL/bin/llvm-lipo"`, and give the compat guard
   clang22's `OTOOL`, `LIPO`, `NM` and `STRINGS` off macOS. shipyard's own updater is built this way by
