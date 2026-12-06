@@ -3387,8 +3387,10 @@ through `scripts/setup-family-repo.sh`, so every repo starts with the same setti
    the public repo. Do not tell the maintainer to add a repository-level copy of `SPARKLE_PRIVATE_KEY`,
    `MAVERICKS_VM_KEY` or `PINS_BOT_PRIVATE_KEY`.
 
-`settle` is idempotent, so it also brings an existing repo back in line;
-`sh scripts/audit-repo-settings.sh` lists every repo that has drifted.
+`settle` is idempotent, so it also brings an existing repo back in line.
+`sh scripts/audit-repo-settings.sh` reads the organization repositories visible to its credential.
+It reports visibility, topics, auto-merge and the main checks it can read for active release
+workflows. An unreadable or incomplete workflow inventory is reported as unavailable.
 
 ### Repository topics
 
@@ -3412,9 +3414,9 @@ command lists the accepted kinds, and `check` validates a repo's set.
 `create` takes the kind and the subjects and adds the family topics, refusing before it creates
 anything when the set breaks the rule. `settle` ends by reading the repo's topics and exits 1, naming
 `gh repo edit Mavergreen/NAME --add-topic ...`, when they break it. `audit-repo-settings.sh` reports
-every repo whose topics break it, from the one `gh repo list` it already makes. **Revisit when** a
-repo fits no kind, or two kinds equally (add a kind, or split the repo), or when GitHub's own topic
-search shows the family topics are not the ones people use.
+topic findings from one paginated enumeration of the organization repositories visible to its
+credential. **Revisit when** a repo fits no kind, or two kinds equally (add a kind, or split the
+repo), or when GitHub's own topic search shows the family topics are not the ones people use.
 
 ## New-project checklist
 
