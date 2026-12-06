@@ -88,6 +88,13 @@ Binding: Finding: sdk-pin/artifact-gate-wired: package facts enumerate each slic
 
 ### sdk-pinning-checked-on-what-ships:15 (2420–2422)
 
+The post-build guard is the ordinary `scripts/assert_binary_compatible.sh`
+check. The shared CMake helper forwards the configured architecture set from
+`CMAKE_OSX_ARCHITECTURES` to `MAVERICKS_ALLOW_ARCHS` in the target's
+`POST_BUILD` command. The guard defaults to x86_64 where no set is supplied.
+The compatibility tests exercise both a valid universal image and an image
+with one mismatched SDK under the same exact allowed architecture set.
+
 Binding: Finding: sdk-pin/compat-floor: post-build guard checks each arch against sdk rule and exact MAVERICKS_ALLOW_ARCHS.
 
 > - **Right after each build (early feedback).** The compat guard checks each slice against its arch's
