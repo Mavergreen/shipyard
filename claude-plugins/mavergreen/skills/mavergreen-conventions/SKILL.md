@@ -1489,11 +1489,9 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   name and the version prefix coincide there by chance, not by rule. This bit the migration plan itself
   before it was corrected against the real tags; verify a line's actual tag shape, never assume it
   matches its directory name.
-- **`--min-os` must describe what the shipped `.pkg` actually declares, verified against the artifact
-  — not assumed from a survey.** A survey got this wrong twice before each repo's real build was
-  checked. As migrated:
+<!-- shipyard-policy retired release-notes:11 -->
 
-  | `--min-os` passed | Repos |
+  | `--min-os` during migration | Repos |
   |---|---|
     | `10.9.5` | 1password, signal-desktop, porthole (bare `10.9` until the 2026-09-22 flag day, which found it was drift), openssh, container-tools, clang, golang, macports-legacy-support, ed25519, tailscale, swift, magic-trackpad2, ca-certs, shipyard |
 
