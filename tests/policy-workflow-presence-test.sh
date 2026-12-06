@@ -153,6 +153,15 @@ legacy() (
   fi
   grep -q 'no workflow runs them' "$w/runner-inspection.log"
  done
+ # spec: scripts/policy/workflow/legacy-presence-argv.awk -- a script-shaped argument to a stdin shell is data.
+ awk '/run: sh .*run-repo-tests[.]sh/ {sub(/run: sh /,"run: sh -s ");$0=$0 " < /dev/null"} {print}' "$work/original" > "$variant"
+ if (cd "$work/ok" && sh "$S") > "$w/stdin-only.log" 2>&1;then
+  echo 'FAIL: a script operand to sh -s satisfied the ordinary suite check'
+  exit 1
+ fi
+ grep -q 'no workflow runs them' "$w/stdin-only.log"
+ awk '/run: sh .*run-repo-tests[.]sh/ {sub(/run: sh /,"run: sh -- ")} {print}' "$work/original" > "$variant"
+ (cd "$work/ok" && sh "$S") > "$w/shell-delimiter.log" 2>&1 || { cat "$w/shell-delimiter.log";exit 1; }
  sed 's|sh "\$SHIPYARD_SCRIPTS/run-repo-tests.sh"|shipyard-ctest --test-dir out --output-on-failure|' "$work/original" > "$variant"
  (cd "$work/ok" && sh "$S") > "$w/ctest-execution.log" 2>&1 || { cat "$w/ctest-execution.log";exit 1; }
  awk '{print} /run-repo-tests[.]sh"/ {print "      - run: echo \"example --notes-file dist/unused.md\""}' "$work/original" > "$variant"
