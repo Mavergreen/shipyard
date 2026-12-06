@@ -324,11 +324,7 @@ SH
 (cd "$work/p18lim4" && git add -A) >/dev/null 2>&1 || exit 1
 lim18 "$work/p18lim4" "a usage() heredoc listing commands"
 
-# spec: SKILL.md "Check 18" -- the known false negatives, asserted for the same reason: a bare
-#       subshell, a path, a variable or a prefix command hides a real call from this check, and each
-#       is caught at configure time instead. Dropping the bare `(` from the separator class is what
-#       killed the three real false positives, so the miss is the deliberate price, NOT evidence that
-#       `(` means prose.
+# spec: scripts/policy/explain/launcher-only.md -- bare subshells, paths, variables and prefix commands can escape the ordinary matcher.
 mkrepo "$work/p18fn"
 cat > "$work/p18fn/build/hidden.sh" <<'SH'
 #!/bin/sh
@@ -344,7 +340,7 @@ SH
 (cd "$work/p18fn" && git add -A) >/dev/null 2>&1 || exit 1
 (cd "$work/p18fn" && sh "$S" >/dev/null) || {
   echo "FAIL 18: the documented false negatives must stay documented -- if one now FAILS, the comment"
-  echo "         above check 18 (and the SKILL.md row) is out of date:"
+  echo "         above check 18 (and the installed launcher-only explanation) is out of date:"
   (cd "$work/p18fn" && sh "$S" 2>&1 | grep 'plain cmake') || exit 1; exit 1; }
 
 # platform: a step's `run:` is not necessarily a STRING -- YAML reads an unquoted `run: true` as a

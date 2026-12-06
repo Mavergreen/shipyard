@@ -612,10 +612,8 @@ else
 fi
 
 # spec: SKILL.md "Family conventions" check 18 -- configure, test and package with shipyard-cmake /
-#       shipyard-ctest / shipyard-cpack. It reads lines, not shell syntax; SKILL.md's "Check 18" notes
-#       state the deliberate blind spot (a bare "(" before the command), the shapes that still count
-#       as a call inside quotes and heredocs, and the known false negatives. Every one of them is
-#       pinned by tests/check-family-conventions-*-test.sh, so the list cannot quietly go stale.
+#       shipyard-ctest / shipyard-cpack. scripts/policy/explain/launcher-only.md records the measured
+#       line-matcher limits checked by tests/check-family-conventions-3-test.sh.
 cmdlist="$(mktemp "${TMPDIR:-/tmp}/conventions-cmds.XXXXXX")"
 TAB="$(printf '\t')"
 {

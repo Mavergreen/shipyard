@@ -13,6 +13,18 @@ prose or inside heredoc help text. Write those examples in a whole-line
 comment or declare a scoped `shipyard-cmake-only:<path>` deviation with its
 reason.
 
+Whole-line comments and a bare opening parenthesis leave the line
+outside that command match. This accepts parenthesized help text and
+can miss a real bare subshell. Command paths, variable-selected
+commands and the tested prefixes `sudo`, `env`, `command`, `xcrun`
+and `time` can also escape the ordinary matcher.
+
+On Apple hosts, a configure that loads `MavericksShipyard` separately
+checks the running CMake executable and minimum version. That guard
+does not cover an install-only command or a configure that never
+loads the package. The Linux package load does not require a paired
+CMake installation.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

@@ -3066,19 +3066,11 @@ its own — the gate exits early in a repo with none — which is how a defect i
 invisible in the one repo whose files contain example `cmake … -B` command lines, until it reddened
 two consumers within the hour it shipped.
 
-**Check 18** reads **lines, not shell syntax**, so know its edges before you write around it:
+**Check 18** reads lines. See `shipyard-check --explain launcher-only` for its measured limits.
 
-- **Not *treated* as a call:** a whole comment line, and a bare `(` before the command. A comment
-  genuinely is not a call; the bare `(` is a **deliberate blind spot** — it is what lets
-  `echo "not built (cmake --build <dir>)"` through, which was the only hit in three compliant files.
-  The cost is that a real `(cmake -S . -B x)` subshell is missed too; see the false negatives below.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:64 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:65 -->
-- **Known false negatives**, all deliberate, because widening would flag far more prose than calls:
-  a bare subshell (`(cmake -S . -B x)`, the cost of the blind spot above), a path
-  (`/usr/local/bin/cmake`), a variable (`"$CMAKE"`), and anything behind a prefix command —
-  `sudo cmake`, `env FOO=1 cmake`, `command cmake`, `xcrun cmake`, `time cmake`. Each is still caught
-  at configure time, where the config refuses the foreign cmake by name however it was spelled. The
-  gate moves the common case earlier; it is not the only thing standing there.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:66 -->
 
 **Check 22** selects tracked `*.sh`, `*.bats`, `*.bash` and `*.py`, any file starting with `#!`,
 and other tracked executables without NUL bytes. This includes test scripts outside Check 18's
