@@ -4,6 +4,9 @@ State: implemented in ordinary family conventions and strict checkout.
 
 Executable home: `scripts/policy/rules/layout.sh`. Tier: checkout.
 
+The Go, Node.js and Clang migrations away from root `lines/` were recorded
+on 2026-09-22.
+
 The complete unchanged source frame and a root-path type witness enforce the
 directory-only contract. Empty, ignored and untracked root directories fail;
 a root symlink blocks without following its target. A regular file named

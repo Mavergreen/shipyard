@@ -10,7 +10,8 @@ for the retired notification-only manager and detects the original
 `NEXT-LINE-WATCH` file. It also recognizes the retired manager if the path and
 dependency name have changed while it still captures the same `LATEST_GO`
 watch value. This preserves the retirement recorded in the Go line's
-`79efbbab` commit. Maintainers review a failed consumer build when deciding
+`79efbbab` commit. The conventions recorded the removal on 2026-09-22.
+Maintainers review a failed consumer build when deciding
 whether to create and adopt a new upstream line.
 
 The ordinary local and reusable CI gate checks the tracked watcher and
