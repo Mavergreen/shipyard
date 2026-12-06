@@ -108,6 +108,26 @@ build_pair() {
  assemble_pair
 }
 cp "$dist/$notes" "$w/notes-without-archive"
+
+# spec: scripts/policy/publisher-artifact-coherence.sh -- the selected registered Distribution requires its declared appcast.
+build_pair --has-updater
+run 1 'declares sdl3.xml but the selected uploads omit it'
+(GITHUB_REPOSITORY=MAVERGREEN/SDL3;export GITHUB_REPOSITORY;run 1 'declares sdl3.xml but the selected uploads omit it') || exit 1
+(GITHUB_REPOSITORY=Example/sdl3;export GITHUB_REPOSITORY;run 0 'unregistered caller Distribution preserves legacy admission') || exit 1
+cp "$w/source/INGREDIENTS.md" "$w/source-ingredients"
+printf '%s\n' '- feed:sdl3.xml: Review waived this exact feed for the fixture.' >> "$w/source/INGREDIENTS.md"
+run 1 'declares sdl3.xml but the selected uploads omit it'
+git -C "$w/source" add INGREDIENTS.md
+git -C "$w/source" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm 'Review the explicit feed exception'
+run 0 'committed scoped feed exception'
+grep -Fq 'declared deviation (feed, sdl3.xml)' "$w/log" || fail 'feed exception reason is missing'
+cp "$w/source-ingredients" "$w/source/INGREDIENTS.md"
+git -C "$w/source" add INGREDIENTS.md
+git -C "$w/source" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm 'End the fixture feed exception'
+length=$(wc -c < "$dist/$package" | tr -d ' ')
+feed "$url" "$version" "$dist/$notes" "$length"
+run 0 'registered Distribution and the selected appcast'
+rm "$dist/sdl3.xml"
 build_pair
 run 0 'a manifest with no standalone requirements keeps accepting a body with no requirements'
 build_pair --requires clang22
