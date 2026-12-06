@@ -270,7 +270,7 @@ if ! workflow_presence=$(
   for workflow in .github/workflows/*.yml .github/workflows/*.yaml;do
     [ -f "$workflow" ] || continue
     if [ "$workflow" = "$REL" ];then
-      sh "$SELF/policy/workflow/legacy-presence.sh" "$@" --notes-wrapper-evidence --shallow-history-evidence "$workflow" || exit 2
+      sh "$SELF/policy/workflow/legacy-presence.sh" "$@" --notes-wrapper-evidence --shallow-history-evidence --release-scan-evidence "$workflow" || exit 2
     else
       sh "$SELF/policy/workflow/legacy-presence.sh" "$@" "$workflow" || exit 2
     fi
@@ -561,9 +561,13 @@ fi
 # spec: SKILL.md "Family conventions" check 12 -- a workflow that signs must also call
 #       scan-for-key.yml; publish-release.yml refuses a signed release with no scan record.
 if ci_present sign-appcast; then
-  ci_present scan-key \
-    || fail "a workflow signs (sign_and_appcast.sh) but none calls scan-for-key.yml — publish-release.yml refuses a signed release with no scan record" \
-            "add a scan job between the signing job and publish, under always() (the snippet is at the top of shipyard's scan-for-key.yml), and make publish need it"
+  if ! ci_present scan-key;then
+    fail "a workflow signs (sign_and_appcast.sh) but none calls scan-for-key.yml — publish-release.yml refuses a signed release with no scan record" \
+         "add a scan job between the signing job and publish, under always() (the snippet is at the top of shipyard's scan-for-key.yml), and make publish need it"
+  elif ci_present release-scan-evidence-missing;then
+    fail "$REL signs and calls the shared publisher, so the same release workflow must call scan-for-key.yml — a separate run cannot supply its scan record" \
+         "move the scan call between the signer and publisher in $REL, under always(), and make publish need it"
+  fi
 fi
 
 # spec: tests/check-family-conventions-2-test.sh -- literal signer options must be separate argv words with values.
