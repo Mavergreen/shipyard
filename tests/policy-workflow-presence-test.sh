@@ -133,6 +133,17 @@ legacy() (
   exit 1
  fi
  grep -q 'no workflow runs them' "$w/ctest-version.log"
+ for shell_mode in 'sh -n' 'bash -en';do
+  awk -v shell_mode="$shell_mode" '/run: sh .*run-repo-tests[.]sh/ {sub(/run: sh /,"run: " shell_mode " ")} {print}' \
+    "$work/original" > "$variant"
+  if (cd "$work/ok" && sh "$S") > "$w/syntax-only.log" 2>&1;then
+   echo "FAIL: $shell_mode syntax checking satisfied the ordinary suite check"
+   exit 1
+  fi
+  grep -q 'no workflow runs them' "$w/syntax-only.log"
+ done
+ awk '/run: sh .*run-repo-tests[.]sh/ {sub(/run: sh /,"run: sh -e ")} {print}' "$work/original" > "$variant"
+ (cd "$work/ok" && sh "$S") > "$w/shell-execution.log" 2>&1 || { cat "$w/shell-execution.log";exit 1; }
  sed 's|sh "\$SHIPYARD_SCRIPTS/run-repo-tests.sh"|shipyard-ctest --test-dir out --output-on-failure|' "$work/original" > "$variant"
  (cd "$work/ok" && sh "$S") > "$w/ctest-execution.log" 2>&1 || { cat "$w/ctest-execution.log";exit 1; }
  awk '{print} /run-repo-tests[.]sh"/ {print "      - run: echo \"example --notes-file dist/unused.md\""}' "$work/original" > "$variant"

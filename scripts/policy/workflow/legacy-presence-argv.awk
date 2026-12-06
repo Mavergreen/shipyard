@@ -59,7 +59,7 @@ function pres_sign_missing(frame,first, i,key,value,product,feed) {
  }
  return product=="" || feed==""
 }
-function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_flag,head_expanded,stdin_shell,after_dash) {
+function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_flag,head_expanded,stdin_shell,after_dash,syntax_only) {
  head=command_name[frame];base=pres_leaf(head);first=1;head_expanded=command_expanded[frame]
  if(base~/^(sh|bash|dash|ksh|zsh)$/) {
   for(i=1;i<=arg_count[frame];i++) {
@@ -67,6 +67,7 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
    if(arg=="-c" || arg~/^-[A-Za-z]*c[A-Za-z]*$/)return
    if(arg=="--" || arg~/^-[A-Za-z]+$/) {
     if(after_dash || arg~/^-[A-Za-z]*s[A-Za-z]*$/)stdin_shell=1
+    if(!after_dash && arg~/^-[A-Za-z]*n[A-Za-z]*$/)syntax_only=1
     if(arg=="--")after_dash=1
     continue
    }
@@ -84,8 +85,8 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
  pres_tree_role(frame,head,first)
  if(details && !stdin_shell && pres_legacy_notes(head,head_expanded))pres_fact("notes-wrapper")
  if(head~/(^|\/)build\/version[.]sh$/)pres_fact("version-wrapper")
- if(base=="run-repo-tests.sh")pres_fact("run-repo-tests")
- if(base~/^(ctest|shipyard-ctest)$/ && !pres_ctest_query(frame,first))pres_fact("ctest")
+ if(!syntax_only && base=="run-repo-tests.sh")pres_fact("run-repo-tests")
+ if(!syntax_only && base~/^(ctest|shipyard-ctest)$/ && !pres_ctest_query(frame,first))pres_fact("ctest")
  if(base=="sign_and_appcast.sh") {
   pres_fact("sign-appcast")
   if(!stdin_shell && (head=="$SHIPYARD_SCRIPTS/sign_and_appcast.sh" ||
