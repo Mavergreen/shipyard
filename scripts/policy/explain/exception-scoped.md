@@ -3,8 +3,12 @@
 State: implemented in artifact conformance. The shared parser
 requires meaningful scopes and reasons for identity and artifact
 exceptions. The checker applies each declaration to its named check
-and matching subject. Gate-only declarations retain their own
-scope and continue to go through the appropriate source checks.
+and matching subject. An `install-path` glob matches the installed path,
+while a `bundle-id` glob matches the measured bundle identifier.
+For a third-party bundle that needs both exceptions, record both with
+their separate reasons. The examples below illustrate the syntax.
+Gate-only declarations retain their own scope and go through the
+appropriate source checks.
 
 Implementation: `scripts/deviations.sh` and
 `scripts/check-artifact-conformance.sh`. Tier: artifact.
