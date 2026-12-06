@@ -1,1 +1,1 @@
-Lets a product exclude a whole directory from the link farm: an --exclude entry ending in / (for example share/man/man3/) drops everything under it. Link, select and check stop on a manifest the mavergreen helper cannot read, and uninstall reports a failed relink of a group's remaining member.
+An --exclude entry ending in / (such as share/man/man3/) drops that whole directory from the link farm; the helper stops on a manifest it cannot read.
