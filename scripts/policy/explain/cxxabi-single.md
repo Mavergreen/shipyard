@@ -16,11 +16,13 @@ The compiled fixture also loads a runtime with the same basename and a
 package reader also resolves a loader-relative reference when the target file
 is physically present in the measured package. It reports a private copy and
 retains the canonical runtime and links that resolve to it. For an executable
-using `@rpath/libc++abi.1.dylib`, the reader can also prove a same-slice dylib
-in the first run-path entry of the measured package. An earlier unresolved
-entry withholds a selected-runtime finding. Later run paths, inherited loader
-chains, external dependencies, relocatable archives, and complete prelink
-producer coverage remain open.
+directly importing `@executable_path/.../libc++abi.1.dylib`, the reader can
+prove a same-slice dylib at the resolved package-contained path. For
+`@rpath/libc++abi.1.dylib`, it can prove the same in the first run-path entry
+of the measured package. An earlier unresolved entry withholds a selected
+runtime finding. Later run paths, inherited loader chains, external
+dependencies, relocatable archives, and complete prelink producer coverage
+remain open.
 
 To inspect a prebuilt static Mach-O archive before linking, run
 `scripts/check-prebuilt-cxxabi.sh ARCHIVE`. It reads a regular archive or
