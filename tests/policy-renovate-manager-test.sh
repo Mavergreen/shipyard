@@ -52,6 +52,8 @@ sed 's/"managerFilePatterns"/"fileMatch"/' "$w/current" > "$config"
 result fail 'deprecated fileMatch'
 sed 's/"components\/\*\*\/version"//' "$w/current" > "$config"
 result fail 'nonempty managerFilePatterns'
+sed 's/"components\/\*\*\/version"/"\\t"/' "$w/current" > "$config"
+result fail 'nonempty managerFilePatterns'
 sed 's/\^v(?<version>.+)\$/^v(.+)\$/' "$w/current" > "$config"
 result fail 'version capture'
 sed 's/"components\/\*\*\/version"/"UPSTREAM_COMMIT"/; s/"git-refs"/"github-tags"/' "$w/current" > "$config"

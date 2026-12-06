@@ -24,7 +24,7 @@ for release in absent yaml; do
     echo "FAIL: repeated Renovate preset value must fail with release workflow $release"; exit 1
   fi
   printf '%s\n' "$message" | grep -q '"ignoreTests": false, which repeats the shared preset'
-  printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"ignoreTests":true,"packageRules":[{"automerge":false}],"customManagers":[{"customType":"regex"}]}' > "$repo/.github/renovate.json"
+  printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"ignoreTests":true,"packageRules":[{"automerge":false}],"customManagers":[{"customType":"regex","managerFilePatterns":["/^UPSTREAM_VERSION$/"]}]}' > "$repo/.github/renovate.json"
   git -C "$repo" add -A
   git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm override
   if ! message=$(cd "$repo" && SHIPYARD_REQUIRE_NATIVE_RENOVATE_COUNTER=1 sh "$S" 2>&1); then
@@ -84,8 +84,8 @@ for shape in reversed-cancellation shared-pr-namespace unknown-group-input; do
   printf '%s\n' "$message" | grep -qi 'release concurrency'
 done
 
-# spec: scripts/policy/explain/renovate-manager-current.md -- actual obsolete manager keys
-#       are rejected on both canonical config paths without requiring the full manager validator.
+# spec: scripts/policy/explain/renovate-manager-current.md -- current file selectors are required
+#       on both canonical config paths without requiring the full manager validator.
 for renovate_scope in standalone product; do
   r="$work/manager-$renovate_scope"
   if [ "$renovate_scope" = product ]; then
@@ -104,11 +104,25 @@ for renovate_scope in standalone product; do
     fi
     printf '%s\n' "$message" | grep -q 'deprecated fileMatch; use managerFilePatterns'
   done
-  printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"jsonata","managerFilePatterns":["/^UPSTREAM_VERSION$/"],"description":"fileMatch is deprecated"}]}' > "$r/.github/renovate.json"
-  git -C "$r" add .github/renovate.json
-  if ! message=$(cd "$r" && sh "$S" 2>&1); then
-    echo "FAIL: $renovate_scope config with modern field and a descriptive mention should pass: $message"; exit 1
-  fi
+  for manager in \
+    '{"customType":"jsonata"}' \
+    '{"customType":"jsonata","managerFilePatterns":[]}' \
+    '{"customType":"jsonata","managerFilePatterns":[null]}' \
+    '{"customType":"jsonata","managerFilePatterns":["\t"]}'; do
+    printf '{"extends":["github>Mavergreen/shipyard"],"customManagers":[%s]}\n' "$manager" > "$r/.github/renovate.json"
+    git -C "$r" add .github/renovate.json
+    if message=$(cd "$r" && sh "$S" 2>&1); then
+      echo "FAIL: $renovate_scope custom manager without nonempty file selectors should fail"; exit 1
+    fi
+    printf '%s\n' "$message" | grep -q 'custom manager needs nonempty managerFilePatterns'
+  done
+  for selector in '/^UPSTREAM_VERSION$/' 'components/**/version'; do
+    printf '{"extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"jsonata","managerFilePatterns":["%s"],"description":"fileMatch is deprecated"}]}\n' "$selector" > "$r/.github/renovate.json"
+    git -C "$r" add .github/renovate.json
+    if ! message=$(cd "$r" && sh "$S" 2>&1); then
+      echo "FAIL: $renovate_scope config with a modern selector and a descriptive mention should pass: $message"; exit 1
+    fi
+  done
 done
 
 mkrepo "$work/c"; grep -v -e '^concurrency:' -e '^  group:' -e '^  cancel-in-progress:' \

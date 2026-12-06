@@ -8,11 +8,16 @@ function fail(path, reason) {
 function nonempty(path) {
  return kind[path]=="scalar" && type[path]=="string" && text[path]~/[^ \t\r\n]/
 }
-function string_list(path, child, count) {
+function string_list(path, selectors, child, count, value) {
  if(kind[path]!="list") return 0
  count=0
  while((child=path "/" count) in kind) {
   if(!nonempty(child)) return 0
+  if(selectors) {
+   value=text[child]
+   gsub(/%09|%0A|%0D/," ",value)
+   if(value!~/[^ ]/) return 0
+  }
   count++
  }
  return count
@@ -31,14 +36,14 @@ function captures(pattern, group, needle, i, c, bracket) {
 }
 function manager(path, patterns, matches, i, source, pattern, regex, selector, commit, digest, ref, tag, association) {
  if(kind[path]!="map") {
-  if(!deprecated_only)fail(path,"custom manager must be an object")
+  if(!file_selectors_only)fail(path,"custom manager must be an object")
   return
  }
  if((path "/fileMatch") in kind) fail(path,"deprecated fileMatch; use managerFilePatterns")
- if(deprecated_only)return
- patterns=string_list(path "/managerFilePatterns")
- matches=string_list(path "/matchStrings")
+ patterns=string_list(path "/managerFilePatterns",1)
  if(!patterns) fail(path,"custom manager needs nonempty managerFilePatterns")
+ if(file_selectors_only)return
+ matches=string_list(path "/matchStrings")
  if(!matches) fail(path,"custom manager needs nonempty matchStrings")
  selector=text[path "/customType"]
  if(!nonempty(path "/customType") || (selector!="regex" && selector!="jsonata")) fail(path,"unsupported customType")
@@ -70,7 +75,7 @@ function manager(path, patterns, matches, i, source, pattern, regex, selector, c
 $1~/^(map|list|scalar)$/ {kind[$2]=$1;type[$2]=$3;text[$2]=$4}
 END {
  if(kind["$"]!="map") {
-  if(deprecated_only)exit
+  if(file_selectors_only)exit
   fail("$","Renovate config must be an object")
  }
  declared=0
@@ -78,7 +83,7 @@ END {
   root=j ? "$/regexManagers" : "$/customManagers"
   if(!(root in kind)) continue
   if(kind[root]!="list") {
-   if(deprecated_only)continue
+   if(file_selectors_only)continue
    fail(root,"custom managers must be a list")
   }
   for(i=0;(root "/" i) in kind;i++) {
@@ -86,7 +91,7 @@ END {
    declared++
   }
  }
- if(deprecated_only)exit
+ if(file_selectors_only)exit
  if(declared) print "current managerFilePatterns and declared tag/ref extraction are consistent"
  else exit 3
 }
