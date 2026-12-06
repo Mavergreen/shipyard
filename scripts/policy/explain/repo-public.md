@@ -2,13 +2,14 @@
 
 State: implemented in the explicit remote tier.
 
-Native authority: `scripts/policy/remote.sh`. Fleet reads the exact repository's visibility through GitHub. Public visibility passes, private or internal visibility fails, and unavailable visibility blocks the check. A visibility change requires a separate decision. Visibility establishes only this prerequisite for receiving organization secrets.
+Native authority: `scripts/policy/remote.sh`. Fleet reads the exact repository's visibility through GitHub. Public visibility passes, private or internal visibility fails, and unavailable visibility blocks the check. A visibility change requires a separate decision. Public visibility meets the family's visibility requirement. Organization secret eligibility also depends on whether the organization's access settings cover that repository. Runtime delivery requires separate evidence.
 
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
-records those bindings. Implementation state above remains authoritative.
+records those bindings. These historical excerpts predate the current distinction between
+the public-repository requirement and coverage by the organization's secret access settings.
 
 ### mavergreen-project-conventions:7 (54–59)
 
