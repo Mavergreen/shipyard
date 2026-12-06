@@ -680,7 +680,7 @@ never reaches this repo's automerge at all; it becomes a new repo (`golang-127`)
 ]
 ```
 
-- Use **`managerFilePatterns`** (regex-delimited `"/^UPSTREAM_VERSION$/"`), not the deprecated `fileMatch`.
+<!-- shipyard-policy retired renovate-automerge:30 -->
 - Pick the datasource for how upstream ships: `github-tags` (+`extractVersionTemplate` to strip `v`),
   `golang-version`, `git-refs`/`currentDigest` for a raw commit, etc.
 - Track the pin in a dedicated bare file (`UPSTREAM_VERSION` = `1.4.2`) matched whole-file, **or** an
