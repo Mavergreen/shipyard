@@ -113,6 +113,7 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
     if [ "$scope_result" = exempt ];then
      verdict=not-applicable;remedy=organization-profile-repository
     elif [ "$scope_result" != required ];then remedy=topic-policy-helper-unavailable
+    elif [ "$rule" = repository-topics-exemption ];then verdict=pass;value=$scope_result;remedy=-
     elif [ "$status" != observed ] || [ "$locator" != "/repos/$subject/topics" ];then remedy=topics-need-observation
     else
      if [ "$topics_value" != "$value" ] || [ "$topics_read" = no ];then

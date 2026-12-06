@@ -58,7 +58,7 @@ for scenario in public private internal unknown missing denied;do
   fail "$scenario visibility did not return a canonical read-only verdict"
  fi
 done
-# spec: scripts/policy/remote.sh -- each named topic verdict reads the same authoritative list.
+# spec: scripts/policy/remote.sh -- the fixed profile scope is independent of observed topic categories.
 topic_rules='github-topics repository-family-topics repository-kind-topic repository-topic-validity repository-topics-exemption repository-subject-topics'
 for id in $topic_rules;do
  if ! awk -F '\t' -v id="$id" '$1=="desired" && $2==id && $3=="Mavergreen/demo" && $4=="github-topics" {n++} END{exit n!=1}' "$w/desired";then
@@ -66,29 +66,39 @@ for id in $topic_rules;do
  fi
 done
 family='"mavergreen","mavericks","macos","osx","retrocomputing"'
-for scenario in valid no-subject many-subjects missing-family extra-kind retired syntax embedded-spaces unreadable malformed profile;do
+for scenario in valid no-subject many-subjects missing-family extra-kind retired syntax embedded-spaces unreadable malformed wrong-locator no-observations profile-lookalike profile;do
  repo=Mavergreen/demo;status=observed;value="[$family,\"cli\",\"test-fixture\"]"
- aggregate=pass;family_status=pass;kind=pass;validity=pass;exemption=pass;want=0
+ aggregate=pass;family_status=pass;kind=pass;validity=pass;exemption=pass;want=0;locator_repo=$repo
  case "$scenario" in
   no-subject)value="[$family,\"cli\"]";;
   many-subjects)value="[$family,\"cli\",\"one\",\"two\",\"three\",\"four\",\"five\",\"six\",\"seven\"]";;
-  missing-family)value='["mavericks","macos","osx","retrocomputing","cli"]';aggregate=fail;family_status=fail;exemption=fail;want=1;;
-  extra-kind)value="[$family,\"cli\",\"library\"]";aggregate=fail;kind=fail;exemption=fail;want=1;;
-  retired)value="[$family,\"cli\",\"macosx\"]";aggregate=fail;validity=fail;exemption=fail;want=1;;
-  syntax)value="[$family,\"cli\",\"-BAD\"]";aggregate=fail;validity=fail;exemption=fail;want=1;;
-  embedded-spaces)value='["mavergreen mavericks","macos","osx","retrocomputing","cli"]';aggregate=fail;family_status=fail;validity=fail;exemption=fail;want=1;;
-  unreadable)status=cannot-read;value=;aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;exemption=blocked;want=2;;
-  malformed)value='{"names":[]}';aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;exemption=blocked;want=2;;
-  profile)repo=Mavergreen/.github;status=cannot-read;value=;aggregate=not-applicable;family_status=not-applicable;kind=not-applicable;validity=not-applicable;exemption=not-applicable;;
+  missing-family)value='["mavericks","macos","osx","retrocomputing","cli"]';aggregate=fail;family_status=fail;want=1;;
+  extra-kind)value="[$family,\"cli\",\"library\"]";aggregate=fail;kind=fail;want=1;;
+  retired)value="[$family,\"cli\",\"macosx\"]";aggregate=fail;validity=fail;want=1;;
+  syntax)value="[$family,\"cli\",\"-BAD\"]";aggregate=fail;validity=fail;want=1;;
+  embedded-spaces)value='["mavergreen mavericks","macos","osx","retrocomputing","cli"]';aggregate=fail;family_status=fail;validity=fail;want=1;;
+  unreadable)status=cannot-read;value=;aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;want=2;;
+  malformed)value='{"names":[]}';aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;want=2;;
+  wrong-locator|no-observations|profile-lookalike)
+   aggregate=blocked;family_status=blocked;kind=blocked;validity=blocked;want=2
+   case "$scenario" in
+    wrong-locator)locator_repo=Mavergreen/other;;
+    profile-lookalike)repo=Mavergreen/.github-helper;locator_repo=$repo;status=cannot-read;value=;;
+   esac;;
+  profile)repo=Mavergreen/.github;locator_repo=$repo;status=cannot-read;value=;aggregate=not-applicable;family_status=not-applicable;kind=not-applicable;validity=not-applicable;exemption=not-applicable;;
  esac
  subject_status=pass
  case "$want:$scenario" in 1:*|0:profile)subject_status=not-applicable;;2:*)subject_status=blocked;;esac
  {
  awk -F '\t' -v repo="$repo" 'BEGIN{OFS="\t"} $1=="schema" {print} $1=="identity" {if($2=="kind")$3="observations";if($2=="repository")$3=repo;print} $1=="desired" && $4=="github-topics" {$3=repo;print}' "$w/desired"
- for id in $topic_rules;do
-  printf 'observation\t%s\t%s\toperator\t%s\t%s\t/repos/%s/topics\t2026-12-04T00:00:00Z\n' "$id" "$repo" "$status" "$value" "$repo"
- done
- printf 'end\t17\n'
+ if [ "$scenario" = no-observations ];then
+  printf 'end\t11\n'
+ else
+  for id in $topic_rules;do
+   printf 'observation\t%s\t%s\toperator\t%s\t%s\t/repos/%s/topics\t2026-12-04T00:00:00Z\n' "$id" "$repo" "$status" "$value" "$locator_repo"
+  done
+  printf 'end\t17\n'
+ fi
  } > "$w/input"
  rc=0
  sh "$scripts/policy/remote.sh" evaluate < "$w/input" > "$w/out" 2> "$w/error" || rc=$?
@@ -97,6 +107,8 @@ for scenario in valid no-subject many-subjects missing-family extra-kind retired
   BEGIN{expected["github-topics"]=aggregate;expected["repository-family-topics"]=family;expected["repository-kind-topic"]=kind;expected["repository-topic-validity"]=validity;expected["repository-topics-exemption"]=exemption;expected["repository-subject-topics"]=subjects}
   $1=="result" {
    if(expected[$2]!=$3 || seen[$2]++)bad=1
+   if($2=="repository-topics-exemption" && exemption=="pass" && $5!="required")bad=1
+   if($2=="repository-topics-exemption" && exemption=="not-applicable" && $6!="organization-profile-repository")bad=1
    if(($2=="github-topics" || $2=="repository-subject-topics") && scenario=="no-subject" && $6!="add-repository-subject-topic")bad=1
    family_repair=($2=="github-topics" || $2=="repository-family-topics") && scenario=="missing-family"
    if(family_repair && $6!="add-family-topics:mavergreen")bad=1
@@ -104,7 +116,12 @@ for scenario in valid no-subject many-subjects missing-family extra-kind retired
    n++
   }
   $1=="intent" {bad=1}
-  END{exit (n!=6 || bad)}' "$w/out";then
+  $1=="summary" {
+   summaries++
+   if($2!=(aggregate=="blocked"?"false":"true"))bad=1
+  }
+  END{exit (n!=6 || summaries!=1 || bad)}' "$w/out";then
+  cat "$w/out" >&2
   fail "$scenario topics omitted the individual rule outcomes"
  fi
 done
