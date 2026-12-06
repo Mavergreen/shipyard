@@ -10,6 +10,8 @@ wrapper_evidence=no
 if [ "${1-}" = --wrapper-evidence ];then wrapper_evidence=yes;shift;fi
 legacy_notes=0
 if [ "${1-}" = --notes-wrapper-evidence ];then legacy_notes=1;shift;fi
+history_evidence=no
+if [ "${1-}" = --shallow-history-evidence ];then history_evidence=yes;shift;fi
 [ "$#" = 1 ] && [ -f "$1" ] || exit 2
 w=$(mktemp -d "${TMPDIR:-/tmp}/legacy-workflow-presence.XXXXXX");trap 'rm -rf "$w"' EXIT
 sh "$SELF/model.sh" read "$1" --out "$w/model"
@@ -56,6 +58,11 @@ if [ "$legacy_launchers" = yes ];then
   [ -n "$block" ] || continue
   printf 'launcher\t%s\t%s\n' "$workflow" "$block"
  done < "$w/launcher-runs"
+fi
+# spec: tests/check-family-conventions-2-test.sh -- reject the measured shallow cases without changing missing history proof into an ordinary failure.
+if [ "$history_evidence" = yes ];then
+ sh "$SELF/history-probe.sh" --ordinary "$w/model" > "$w/history"
+ awk -F '\t' '$1=="fail" {print "fact\tversion-history-shallow\t" $2}' "$w/history"
 fi
 # spec: tests/check-family-conventions-2-test.sh -- use the same canonical wrapper query as strict checkout.
 if [ "$wrapper_evidence" = yes ]; then

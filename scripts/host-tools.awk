@@ -60,6 +60,7 @@ function wrapper_path(word) {
          word=="$GITHUB_WORKSPACE/build/version.sh" || word=="${GITHUB_WORKSPACE}/build/version.sh"
 }
 function history_script(word,dynamic) {
+ if(history_ordinary && (fndef || (word~/^[$]/ && !dynamic)))return 0
  if(history_program_names) {
   if(fndef || (word~/^[$]/ && !dynamic))return 0
   if(word~/(^|\/)(self-upstream-version|resolve-version|shipyard-version|version)[.]sh$/)return 1

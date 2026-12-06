@@ -20,11 +20,12 @@ END {
  for(i=1;i<=n;i++) {
   path=runs[i];sub(/\/run$/,"",path)
   job=path;sub(/\/steps\/[0-9]+$/,"",job)
-  if(version_source && (version_disabled(path) || version_disabled(job)))continue
+  if((version_source || ordinary) && (version_disabled(path) || version_disabled(job)))continue
   cwd=effective(path,job,"working-directory")
   shell=effective(path,job,"shell")
   if(shell~/^(python|pwsh|powershell|cmd)([[:space:]]|$)/)continue
   if(history) {
+   if(ordinary && shell!="" && shell!~/^(bash|sh)$/)continue
    if(cwd=="" || cwd==".")cwd="."
    if(shell!="" && shell!~/^(bash|sh|dash|ksh|zsh)([[:space:]]|$)/)cwd="@unknown"
    print path "\t" cwd "\t" value[runs[i]]
