@@ -2140,12 +2140,7 @@ the audit can stop inferring the check name from the job.
 The conventions gate constrains the REPO. `check-artifact-conformance.sh` constrains what comes OUT,
 and runs at package time — before publish, where the artifacts exist.
 
-**Run artifact conformance on macOS or Linux.** Set `LIPO`, `OTOOL` or `NM` to select the
-Mach-O readers. Without overrides, macOS uses `lipo` and `otool` and prefers an installed clang22's
-`llvm-nm` when available. Linux looks for LLVM readers in an installed clang22 toolchain and then on
-`PATH`. On a Mac without the Command Line Tools, set the overrides to the pinned LLVM tools.
-A missing reader stops a scan that needs it and names the missing command. Run this example from
-the product checkout with its `components/clang22` pin:
+<!-- shipyard-policy retired artifact-conformance-checked-at-package-time:3 -->
 
 ```sh
 CL="$(sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22)" || exit 1
