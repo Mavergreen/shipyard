@@ -84,6 +84,40 @@ check_user_presets() {
 }
 check_user_presets
 
+# spec: tests/policy-transition-exit-test.sh -- explicit transition records use the same typed check before either repository route.
+transition_index=$(sh "$SELF/policy/git-read.sh" . ls-files --cached -- \
+  compatibility-decisions.tsv transition-decisions.tsv transition-exits.tsv 2>/dev/null) || transition_index=
+if [ -n "$transition_index" ] || [ -e compatibility-decisions.tsv ] || [ -L compatibility-decisions.tsv ] ||
+   [ -e transition-decisions.tsv ] || [ -L transition-decisions.tsv ] ||
+   [ -e transition-exits.tsv ] || [ -L transition-exits.tsv ]; then
+  transition_status=0
+  (
+    transition_work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-transition.XXXXXX") || exit 2
+    trap 'rm -rf "$transition_work"' EXIT
+    policy=$SELF/policy
+    sh "$policy/snapshot.sh" --tracked-only --root . --out "$transition_work/source" || exit 2
+    sh "$policy/rules/transitions.sh" transition-plan-current --root . --snapshot "$transition_work/source" \
+      > "$transition_work/report" || exit 2
+    sh "$policy/format.sh" validate "$transition_work/report" || exit 2
+    LC_ALL=C awk -F '\t' '
+      $1=="result" && $2=="transition-plan-current" {
+        seen++
+        if($3=="fail" || $3=="blocked") {
+          print "check-family-conventions: " $5 > "/dev/stderr"
+          print "    fix: " $6 > "/dev/stderr"
+          failed=1
+        }
+      }
+      END {exit !seen ? 2 : failed ? 1 : 0}
+    ' "$transition_work/report"
+  ) || transition_status=$?
+  case "$transition_status" in
+    0) ;;
+    1) status=1 ;;
+    *) fail 'could not check the temporary source exit plan' 'restore the tracked decisions, plan records and readable Git checkout' ;;
+  esac
+fi
+
 if [ ! -f "$REL" ]; then
   # spec: tests/check-family-conventions-1-test.sh -- the canonical Renovate predicates apply to regular tracked configs regardless of product workflow.
   if renovate_index=$(git ls-files --stage -- .github/renovate.json 2>/dev/null) && [ -n "$renovate_index" ]; then

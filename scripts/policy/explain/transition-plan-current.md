@@ -8,6 +8,12 @@ tracked regular file named as an implementation transition's trigger is
 present, the gate fails with the exact task name. A reviewer verifies the
 new implementation and resolves the temporary decision.
 
+The ordinary local and reusable CI conventions gate applies the same
+rule when the checkout declares a compatibility decision, an
+implementation transition or an exit plan. Keep the plan in tracked
+`transition-exits.tsv` with its matching decision. An absent, stale
+or due exit blocks the gate.
+
 When the source includes `compatibility-decisions.tsv`,
 `transition-decisions.tsv` or `transition-exits.tsv`, lifecycle preflight
 includes the checked plan in the bound operation report. A missing, stale,
