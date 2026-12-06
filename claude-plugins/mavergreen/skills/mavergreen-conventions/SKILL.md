@@ -242,6 +242,7 @@ updaters, signing, or compat checks:**
 | `pkg_read.sh` | a family `.pkg` read the same way on every host: `expand`, one component's `payload`, its `list` (the format of `lsbom -p fmug`), the manifest's `plist` keys, and `facts` (identifiers, versions, install-location, `hostArchitectures`, the OS floor, scripts) | `pkgutil`, `lsbom` or PlistBuddy in a package test, or a hand-rolled `gzip -dc Payload \| cpio` |
 | `build_updater.sh` | a product's Sparkle updater `.app` from its inputs, per arch with clang22 and merged, on Linux, a modern Mac or 10.9 | a per-repo copy of the per-arch configure and `lipo-merge-tree.sh` merge |
 | `fetch_product_pkg.sh` | one component of a pinned Mavergreen release's `.pkg` (`librecaulk.a` out of Recaulk's, say), verified against that release's `SHA256SUMS`, picked by the identifier the registry gives its short name, extracted afresh through `pkg_read.sh`; runs on 10.9 and Linux | `pkgutil --expand-full` (absent on 10.9), or a per-repo copy of this fetch |
+| `cc-env.sh [--sh] [--arch ARCH] [CLANG22_PIN_DIR]` | one arch's C/C++ cross environment for a script-driven build: clang22's `CC`, `CXX` and llvm- tools, `SDKROOT` (`fetch_sdk.sh --arch`), `MACOSX_DEPLOYMENT_TARGET` (`shipyard_sdk_floor`), and `CFLAGS`/`CXXFLAGS`/`LDFLAGS` carrying `--target`, the floor and `-isysroot` (arm64 also `--no-default-config`, lld and the SDK's libc++ headers); refuses an arch `sdk-pins.sh` has no rule for, and arm64 on 10.9 | hand-written `--target`, floor or `-isysroot` flags for an upstream `Configure` or Makefile |
 
 **Seam hosts.** `build_component_pkg.sh`, `set_install_floor.sh`, `build-base-component.sh`,
 `package-system-replace.sh` and the pkg readers (`artifact-facts.sh`, `fetch_product_pkg.sh`)
@@ -311,6 +312,8 @@ arch it names. Until clang-22 merges, shipyard still passes arm64 its own flags 
 `ld64.lld` and the 11.3 SDK's libc++ headers; see "SDK pinning"). On Apple Silicon "the
 host" means arm64 at 11.0 with the 11.3 SDK, the family's arm64, never the running macOS with Xcode's
 SDK. So a toolchain requires `sdk10-9` and `sdk11-3` on every host.
+
+**Script-driven C/C++ builds take their target, floor and sysroot from `cc-env.sh --arch ARCH`.**
 
 **One toolchain is one product.** No product, prefix, command, archive or preset is named for the host
 it runs on. The merged product keeps the plain name's identity (`clang22`: its prefix, identifier,

@@ -1,0 +1,1 @@
+cc-env.sh prints the compiler, tools, SDK and flags a configure or Makefile build of one architecture needs, so ports like openssl35 build the same way on every host.
