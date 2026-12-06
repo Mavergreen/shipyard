@@ -4,8 +4,11 @@ State: implemented at the required-check discovery entry point. A tracked
 pull-request aggregate must name every other job exactly once, run through
 failed dependencies, and pass the current `toJSON(needs)` to the registered
 shared gate in a step that can fail the job. Same-tree local gate use binds
-the registered producer bytes. Workflows consisting only of the existing
-conventions or ingredients-settled calls retain their own check contexts.
+the registered producer bytes. An all-conventions workflow retains its own
+check context. A workflow whose jobs all call the shared
+`ingredients-settled.yml` uses the `ingredients-settled` context without a
+separate `required` aggregate job. A pull request workflow with additional
+non-settlement jobs still needs its aggregate.
 
 ## Source context
 
