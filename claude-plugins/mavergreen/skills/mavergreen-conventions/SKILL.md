@@ -2973,9 +2973,11 @@ finds with no archive); that needs `lipo`, `otool` and `nm`
 (or `LIPO`, `OTOOL` and `NM`), and a release it cannot read fails the run. A new check that needs the
 treatment adds its name to that script, the test and this paragraph.
 
-**The required gate (checks 30-34, not landed yet; adopted per repo).** Branch protection requires one check
-per PR-triggered workflow, `required (<stem>)`, so a job added later is covered without touching the
-protection. Each such workflow ends in this job, which lists every other job in its `needs:`:
+**The required gate.** `required-checks.sh` validates authored gates and lists the check contexts.
+Protect those contexts when settling each repository. Conventions-only and settlement-only workflows
+use their own contexts. Other PR workflows use a `required (<stem>)` aggregate whose `needs:` lists
+every other job exactly once. Add later jobs to its `needs:` and keep the protected context name.
+Use this aggregate shape.
 
 ```yaml
   required:

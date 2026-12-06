@@ -10,6 +10,9 @@ check context. A workflow whose jobs all call the shared
 separate `required` aggregate job. A pull request workflow with additional
 non-settlement jobs still needs its aggregate.
 
+Required-check discovery reports authored context names. Repository
+settlement applies branch protection using those names.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
@@ -33,7 +36,7 @@ Binding: Finding: EXAMPLE YAML canonical smoke-only-in-a-publishing-run:2; share
 
 ### family-conventions-checked-not-just-written-down:48 (3458–3460)
 
-Binding: Finding:  required-gate-complete: proposed checks30–34 not yet landed, adopted per repo; each PR workflow has required(stem) final gate needing all other jobs and branch protection requires it.
+Binding: The native required-check discovery validates authored aggregate jobs and lists the protected context names. Conventions-only and settlement-only workflows use their own contexts. Applying branch protection remains a repository settlement step.
 
 > **The required gate (checks 30-34, not landed yet; adopted per repo).** Branch protection requires one check
 > per PR-triggered workflow, `required (<stem>)`, so a job added later is covered without touching the
