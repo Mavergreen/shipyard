@@ -151,18 +151,21 @@ else:
     settled = root / "ingredients-settled.sh"
     settled.write_text('printf "%s\\n" "$FIXTURE_OUTPUT"\nexit "$FIXTURE_RESULT"\n')
     status_log = root / "status.jsonl"
+    head = "a" * 40
+    fork_head = "b" * 40
+    base = "c" * 40
     env = {
         **os.environ, **job.get("env", {}),
         "PATH": f"{root}:{os.environ['PATH']}", "GH_TOKEN": "", "GITHUB_TOKEN": "",
         "SHIPYARD_SCRIPTS": str(root), "STATUS_LOG": str(status_log),
         "SWEEP_READ_FAIL": "",
-        "REPO": "Mavergreen/example", "BASE": "base", "HEAD": "tested-head",
+        "REPO": "Mavergreen/example", "BASE": base, "HEAD": head,
         "BRANCH": "renovate/ingredient", "LABELS_JSON": "[]",
         "SWEEP_PRS": json.dumps([
-            {"number": 1, "headRefName": "renovate/ingredient", "headRefOid": "tested-head",
-             "baseRefOid": "base", "isCrossRepository": False, "labels": []},
-            {"number": 2, "headRefName": "renovate/fork", "headRefOid": "fork-head",
-             "baseRefOid": "base", "isCrossRepository": True, "labels": []},
+            {"number": 1, "headRefName": "renovate/ingredient", "headRefOid": head,
+             "baseRefOid": base, "isCrossRepository": False, "labels": []},
+            {"number": 2, "headRefName": "renovate/fork", "headRefOid": fork_head,
+             "baseRefOid": base, "isCrossRepository": True, "labels": []},
         ]),
     }
     wait = "WAITING at most 23h09m more (24h after ingredient 1.2.3 was published)"
@@ -183,20 +186,25 @@ else:
                            env={**env, "FIXTURE_OUTPUT": output, "FIXTURE_RESULT": str(code)},
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
             got = [json.loads(line) for line in status_log.read_text().splitlines()]
-            expected = [["repos/Mavergreen/example/statuses/tested-head",
+            expected = [[f"repos/Mavergreen/example/statuses/{head}",
                          {"state": state, "context": "ingredients-settled", "description": description}]]
             if label == "sweep":
-                expected.append(["repos/Mavergreen/example/statuses/fork-head",
+                expected.append([f"repos/Mavergreen/example/statuses/{fork_head}",
                                  {"state": "success", "context": "ingredients-settled",
                                   "description": "not a Renovate PR; not checked"}])
             if got != expected:
                 fail(f"{label} status payload differs: {got!r} != {expected!r}")
 
     sample = json.loads(env["SWEEP_PRS"])[0]
-    clipped = json.dumps([dict(sample, number=i, headRefOid=f"listed-{i}") for i in range(1, 201)])
-    unknown_repo = dict(sample, number=2, headRefOid="unknown-head")
+    clipped = json.dumps([dict(sample, number=i, headRefOid=f"{i:040x}") for i in range(1, 201)])
+    unknown_repo = dict(sample, number=2, headRefOid="d" * 40)
     missing_repo = {key: value for key, value in unknown_repo.items() if key != "isCrossRepository"}
+    fork_sample = json.loads(env["SWEEP_PRS"])[1]
+    missing_fork_head = {key: value for key, value in fork_sample.items() if key != "headRefOid"}
     for label, override in (
+        ("missing fork head", {"SWEEP_PRS": json.dumps([sample, missing_fork_head])}),
+        ("null same-repo head", {"SWEEP_PRS": json.dumps([fork_sample, dict(sample, headRefOid=None)])}),
+        ("malformed fork head", {"SWEEP_PRS": json.dumps([sample, dict(fork_sample, headRefOid=fork_head + "\n")])}),
         ("missing repository class", {"SWEEP_PRS": json.dumps([sample, missing_repo])}),
         ("null repository class", {"SWEEP_PRS": json.dumps([sample, dict(unknown_repo, isCrossRepository=None)])}),
         ("string repository class", {"SWEEP_PRS": json.dumps([sample, dict(unknown_repo, isCrossRepository="true")])}),
@@ -213,7 +221,7 @@ else:
     status_log.write_text("")
     subprocess.run(["bash", "-ec", last["run"]], cwd=root, env=env, check=True)
     got = [json.loads(line) for line in status_log.read_text().splitlines()]
-    if got != [["repos/Mavergreen/example/statuses/tested-head",
+    if got != [[f"repos/Mavergreen/example/statuses/{head}",
                 {"state": "failure", "context": "ingredients-settled",
                  "description": "ingredients-settled could not run; see the workflow log"}]]:
         fail(f"PR job failure status differs: {got!r}")
