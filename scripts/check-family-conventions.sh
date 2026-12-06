@@ -58,6 +58,40 @@ check_renovate_config() {
   rm -rf "$preset_work"
 }
 
+deviated() {  # $1 = check name, $2 = path: 0 if a declared deviation covers it
+  printf '%s\n' "$DEVS" | { while read -r c g _; do
+    [ "$c" = "$1" ] || continue
+    # shellcheck disable=SC2254  # $g is a glob on purpose
+    case "$2" in $g) exit 0;; esac
+  done; exit 1; }
+}
+# spec: tests/policy-renovate-path-test.sh -- both checkout routes check the same locations and scoped declarations.
+check_renovate_location() {
+  if ! alternate_configs=$(sh "$SELF/policy/git-read.sh" . ls-files --cached -- \
+    renovate.json renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5 \
+    .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5); then
+    fail "cannot enumerate tracked Renovate config paths" "restore the native Git reader and readable checkout"
+    return
+  fi
+  [ -n "$alternate_configs" ] || return 0
+  if [ "${1:-}" = checkout ] && ! DEVS="$(sh "$SELF/deviations.sh" .)"; then
+    fail "INGREDIENTS.md declares a conformance deviation that deviations.sh refuses (it says why, above)" \
+         "give every '- <check>[:<glob>]:' entry its reason on the same line, and fix any scope deviations.sh names"
+    return
+  fi
+  while IFS= read -r f; do
+    case "$f" in
+      renovate.json|renovate.json5|.renovaterc|.renovaterc.json|.renovaterc.json5|.github/renovate.json5|.gitlab/renovate.json|.gitlab/renovate.json5) ;;
+      *) continue ;;
+    esac
+    deviated renovate-path "$f" && continue
+    fail "$f is a tracked Renovate config, and the family's is .github/renovate.json only -- checks 4, 4b and 13 never read $f" \
+         "git mv $f .github/renovate.json (merge into the existing .github/renovate.json instead if there is one), or declare '- renovate-path:$f: <reason>' under INGREDIENTS.md's ## Conformance deviations"
+  done <<EOF
+$alternate_configs
+EOF
+}
+
 # spec: tests/check-family-conventions-3-test.sh -- a fresh checkout inherits only the tracked root ignore declaration.
 check_user_presets() {
   git ls-files --error-unmatch -- CMakePresets.json >/dev/null 2>&1 || return 0
@@ -144,6 +178,9 @@ if [ -n "$transition_index" ] || [ -e compatibility-decisions.tsv ] || [ -L comp
 fi
 
 if [ ! -f "$REL" ]; then
+  if git rev-parse --git-dir >/dev/null 2>&1; then
+    check_renovate_location checkout
+  fi
   # spec: tests/check-family-conventions-1-test.sh -- the canonical Renovate predicates apply to regular tracked configs regardless of product workflow.
   if renovate_index=$(git ls-files --stage -- .github/renovate.json 2>/dev/null) && [ -n "$renovate_index" ]; then
     if printf '%s\n' "$renovate_index" | awk '
@@ -580,13 +617,6 @@ else
        "check out the whole repo (family-conventions.yml does), not just this one script"
 fi
 
-deviated() {  # $1 = check name, $2 = path: 0 if a declared deviation covers it
-  printf '%s\n' "$DEVS" | { while read -r c g _; do
-    [ "$c" = "$1" ] || continue
-    # shellcheck disable=SC2254  # $g is a glob on purpose
-    case "$2" in $g) exit 0;; esac
-  done; exit 1; }
-}
 # spec: scripts/conventions-grandfathered -- "<check> <repo> <job|path>" lines naming what predates a
 #       check, so moving @v1 reddens no repo. The repo is $GITHUB_REPOSITORY's name (as in check 24),
 #       else the last path component of origin's URL, https or ssh, so a local run through
@@ -632,20 +662,7 @@ done <<REGISTRY_SOURCES
 $registry_sources
 REGISTRY_SOURCES
 
-# spec: SKILL.md "Family conventions" check 26 -- a family repo's Renovate config is
-#       .github/renovate.json and no other path: checks 4, 4b and 13 read only that file, and
-#       shipyard's configure step scaffolds it when absent, so a config tracked anywhere else is dead
-#       beside the scaffold and exempts its repo from those checks. These are every other place
-#       Renovate itself looks for a config file (package.json's "renovate" key is not a file and is
-#       not scanned). Tracked paths only, like checks 7 and 16; a repo holding BOTH fails too, since
-#       Renovate takes one by precedence and the other is dead config.
-for f in renovate.json renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5 \
-         .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5; do
-  git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 || continue
-  deviated renovate-path "$f" && continue
-  fail "$f is a tracked Renovate config, and the family's is .github/renovate.json only -- checks 4, 4b and 13 never read $f" \
-       "git mv $f .github/renovate.json (merge into the existing .github/renovate.json instead if there is one), or declare '- renovate-path:$f: <reason>' under INGREDIENTS.md's ## Conformance deviations"
-done
+check_renovate_location
 
 # spec: SKILL.md "Family conventions" check 17 -- a product's msc.sh must equal shipyard's canonical
 #       template byte for byte. TRACKED copies only, the same rule checks 7c/7d apply: an untracked

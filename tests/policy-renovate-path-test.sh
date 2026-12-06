@@ -69,4 +69,38 @@ cp "$w/ingredients" "$r/INGREDIENTS.md"
 git -C "$r" rm -q --cached renovate.json;rm "$r/renovate.json"
 mv "$r/.github/renovate.json" "$w/outside-config";ln -s "$w/outside-config" "$r/.github/renovate.json"
 run 2;verdict .github/renovate.json blocked
+# spec: scripts/check-family-conventions.sh -- the ordinary checkout without a
+# release workflow enforces the same tracked locations and scoped exceptions.
+ordinary="$w/no-release"
+policy_fixture "$ordinary"
+git -C "$ordinary" rm -q -f --ignore-unmatch .github/workflows/release.yml
+rm -f "$ordinary/.github/workflows/release.yml"
+mkdir -p "$ordinary/.github" "$ordinary/.gitlab"
+printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}' > "$ordinary/.github/renovate.json"
+git -C "$ordinary" add .github/renovate.json
+for path in renovate.json renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5 .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5; do
+  printf '{}\n' > "$ordinary/$path"
+  (cd "$ordinary" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1
+  git -C "$ordinary" add "$path"
+  rc=0
+  (cd "$ordinary" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 || rc=$?
+  if [ "$rc" != 1 ] || ! grep -Fq "$path is a tracked Renovate config" "$w/ordinary"; then
+    cat "$w/ordinary"; printf 'FAIL: ordinary non-product did not reject %s\n' "$path"; exit 1
+  fi
+  git -C "$ordinary" rm -q -f "$path"
+done
+printf '\n## Conformance deviations\n\n- renovate-path:renovate.json: fixture-specific alternate consumer; exit: move to canonical location\n' >> "$ordinary/INGREDIENTS.md"
+printf '{}\n' > "$ordinary/renovate.json"
+git -C "$ordinary" add renovate.json INGREDIENTS.md
+(cd "$ordinary" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 ||
+  { cat "$w/ordinary"; echo 'FAIL: ordinary non-product ignored the scoped deviation'; exit 1; }
+printf '{}\n' > "$ordinary/.gitlab/renovate.json"
+git -C "$ordinary" add .gitlab/renovate.json
+rc=0
+(cd "$ordinary" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 || rc=$?
+[ "$rc" = 1 ] && grep -Fq '.gitlab/renovate.json is a tracked Renovate config' "$w/ordinary" ||
+  { cat "$w/ordinary"; echo 'FAIL: ordinary non-product extended a scoped deviation to a different location'; exit 1; }
+if grep -q '^check-family-conventions: renovate.json is a tracked Renovate config' "$w/ordinary"; then
+  cat "$w/ordinary"; echo 'FAIL: ordinary non-product rejected the excused location'; exit 1
+fi
 printf 'PASS: policy-renovate-path\n'
