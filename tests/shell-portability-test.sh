@@ -32,6 +32,30 @@ if out="$(sh "$S" "$work/space name.sh" 2>&1)"; then
   echo "FAIL an explicitly named script with a space must be checked"; exit 1
 fi
 printf '%s\n' "$out" | grep -q 'space name.sh:2'
+# spec: scripts/check-shell-portability.sh -- use literal file paths for tracked and named scans.
+mkrepo "$work/option-path"
+printf '#!/bin/sh\nbase64 -d < input\n' > "$work/option-path/--probe.sh"  # portability-ok: a lint fixture must contain its violation
+git -C "$work/option-path" add -- --probe.sh
+for route in tracked named; do
+  set --
+  [ "$route" != named ] || set -- --probe.sh
+  rc=0
+  out="$(cd "$work/option-path" && sh "$here/../scripts/policy/portable-shell.sh" "$@" </dev/null 2>&1)" || rc=$?
+  [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F 'check-shell-portability: --probe.sh:2 uses' >/dev/null \
+    || { echo "FAIL: $route option-like shell path must report its violation: $out"; exit 1; }
+done
+printf '#!/bin/sh\nbase64 --decode < input\n' > "$work/option-path/--probe.sh"
+out="$(cd "$work/option-path" && sh "$S" </dev/null 2>&1)" \
+  || { echo "FAIL: a compliant option-like shell path must pass: $out"; exit 1; }
+[ "$out" = 'check-shell-portability: ok — no 10.9-unavailable constructs' ] \
+  || { echo "FAIL: reading a literal shell path must have no option diagnostics: $out"; exit 1; }
+
+printf '%s\n' jobs: '  guest:' '    steps:' '      - shell: mavericks' \
+  '        run: base64 -d < input' > "$work/option-path/guest=ports.yml"  # portability-ok: a lint fixture must contain its violation
+rc=0
+out="$(cd "$work/option-path" && sh "$S" guest=ports.yml </dev/null 2>&1)" || rc=$?
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -F 'check-shell-portability: guest=ports.yml:5 uses' >/dev/null \
+  || { echo "FAIL: a named guest workflow must be read as a file: $out"; exit 1; }
 mkdir "$work/git-shim"
 cat > "$work/git-shim/git" <<'SH'
 #!/bin/sh

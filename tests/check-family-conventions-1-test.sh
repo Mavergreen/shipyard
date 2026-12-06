@@ -525,6 +525,15 @@ printf '#!/bin/sh\nd="$(mktemp -d)"\n' > "$work/p1/tool.sh"  # portability-ok: f
 if out="$(cd "$work/p1" && sh "$S" 2>&1)"; then echo "FAIL a 10.9-unportable script should fail the gate"; exit 1; fi
 printf '%s\n' "$out" | grep -q 'tool.sh:2' || { echo "FAIL should name file:line: $out"; exit 1; }
 
+# spec: scripts/check-shell-portability.sh -- ordinary Check 10 preserves the literal tracked path.
+mv "$work/p1/tool.sh" "$work/p1/--tool.sh"
+git -C "$work/p1" add -A
+if out="$(cd "$work/p1" && sh "$S" </dev/null 2>&1)"; then
+  echo 'FAIL: a 10.9-unportable script at an option-like path must fail the gate'; exit 1
+fi
+printf '%s\n' "$out" | grep -F 'check-shell-portability: --tool.sh:2 uses' >/dev/null \
+  || { echo "FAIL: Check 10 should identify the option-like path: $out"; exit 1; }
+
 # spec: SKILL.md "Renovate & automerge" -- every build ingredient must be able to auto-update. An
 #       ingredient nobody tracks is one that silently goes stale: swift-runtime's swift-toolchain
 #       pin sat at 6.3.3-mavericks.1 while that repo shipped .3, because updating it meant a human
