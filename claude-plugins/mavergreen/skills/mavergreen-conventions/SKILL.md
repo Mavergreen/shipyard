@@ -1431,11 +1431,10 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
 
 ## Release notes
 
-- **One generator, called directly: `$SHIPYARD_SCRIPTS/release-notes.sh`.** This is now the family
-  shape, not one option among several — every product repo and shipyard itself call it
-  straight from `release.yml`. It writes the ONE file that becomes both the Sparkle appcast
-  `<description>` and the GitHub Release body, so the two cannot disagree. See the
-  generator invocation in `shipyard-check --explain notes-generator-only`.
+- **Call `$SHIPYARD_SCRIPTS/release-notes.sh` directly from `release.yml`.** Pass its output file
+  to the shared publisher for the GitHub Release body. When the product publishes a Sparkle
+  appcast, pass that same file to the appcast writer for its `<description>`. See the generator
+  invocation and the source-bound transfer check in `shipyard-check --explain notes-generator-only`.
 <!-- shipyard-policy retired release-notes:3 -->
   `--product` is the BARE product noun; the script composes the family's prose register
   (`## OpenSSH 9.9p2 for Mavericks (9.9p2-mavericks.6)`, and `## Porthole 20260802.6` for a
@@ -1445,13 +1444,10 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   The generator `cd`s to the repo root before it runs, so **`--out` resolves against the repo root**,
   not the caller's cwd — a relative path from a subdirectory (a `build/` step, say) will not land where
   you typed it; pass an absolute path or one rooted at `$MAVERICKS_ROOT` from anywhere but the root.
-- **`release-notes-file.sh` is now legacy — no product repo calls it.** It was kept as a thin
-  back-compat wrapper (positional `<TAG> <FULL_VERSION> [PRODUCT_NAME]`, `MAVERICKS_NOTES_LINE`
-  forwarded to `--line`) specifically so the repos still on the old signature would get the standard
-  body before each migrated. The per-repo migration (2026-09-12) converted every remaining caller to
-  the direct form above; a repo-wide grep across all 13 product repos finds zero callers of
-  `release-notes-file.sh` left (shipyard itself still references it — in the wrapper, its test, a historical comment in `check-shell-portability.sh`, and this doc — since it is not deleted; that is a separate decision). But a new or copied workflow that
-  calls it is drift, not precedent: write the direct call instead.
+- **Keep `release-notes-file.sh` for compatibility.** The wrapper accepts positional
+  `<TAG> <FULL_VERSION> [PRODUCT_NAME]` and forwards `MAVERICKS_NOTES_LINE` to `--line`.
+  The migration record for 2026-09-12 found zero callers across the 13 product repos it checked.
+  Use the direct generator call in new or copied release workflows.
 - **macho-tools is deliberately out of scope for this migration.** It has no release infrastructure at
   all (no `release.yml`, no `.pkg`, no updater) to point at the generator; its own plan needs
   correcting before any release-notes work applies to it.
@@ -3160,9 +3156,9 @@ repo), or when GitHub's own topic search shows the family topics are not the one
 3. `INGREDIENTS.md` `## Versioning` declaring the product's scheme (check 40; see "Versioning");
    `UPSTREAM_VERSION` (bare); `/VERSION` in `.gitignore`, and `.superpowers/` and `.idea/` there too (check 27;
    see "Where superpowers working files go").
-4. `build/lib.sh` (`upstream_version()`), `build/version.sh` — copy from golang; call
-   `$SHIPYARD_SCRIPTS/release-notes.sh` directly from `release.yml` (see Release notes, above) — do not
-   copy `build/release-notes-file.sh`, which is legacy with zero product callers.
+4. Use the shared `lib.sh` for `upstream_version()` and keep `build/version.sh` as a thin wrapper.
+   Call `$SHIPYARD_SCRIPTS/release-notes.sh` directly from `release.yml`.
+   The legacy notes wrapper remains available for compatibility.
 5. `release.yml`: pick a release model; three triggers; a `ver` step that takes the version from
    `release-version.sh` with the non-main guard; a `version-check` job on `ubuntu-latest`, in the
    `needs:` of every macOS job and the publish job (checks 40b, 40c); `gh release create`; the `concurrency:` block from "Release workflow" above — group keyed on `github.run_id`,

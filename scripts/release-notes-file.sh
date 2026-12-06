@@ -1,8 +1,8 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: MAVERICKS_NOTES_LINE=<line> release-notes-file.sh <TAG> <FULL_VERSION> [PRODUCT_NAME]
-#          Back-compat wrapper delegating to the generator, release-notes.sh: six repos still call
-#          this positional signature from their release.yml. The PRODUCT argument here is the
+#          Compatibility wrapper that delegates the former positional interface to release-notes.sh.
+#          New release workflows call the generator directly. The PRODUCT argument here is the
 #          family's older prose phrase ("Mavericks OpenSSH"); the generator wants the bare noun, so a
 #          leading "Mavericks " / trailing " for Mavericks" is stripped when present. A repo shipping
 #          one line of several (golang: --line 1.26, the prefix its tags carry) scopes the baseline
