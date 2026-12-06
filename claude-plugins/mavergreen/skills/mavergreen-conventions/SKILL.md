@@ -3383,7 +3383,8 @@ workflows. An unreadable or incomplete workflow inventory is reported as unavail
 is**, so someone searching GitHub for a Mavericks build of a tool finds it. GitHub itself holds each
 repo's topics; Shipyard holds the rule in `scripts/repo-topics.sh`. Run
 `sh scripts/repo-topics.sh family` for the five required family topics. The same helper's `kinds`
-command lists the accepted kinds, and `check` validates a repo's set.
+command lists the accepted kinds, and `check` validates a repo's set. Use
+`shipyard-check --explain repository-kind-topic` for the definitions when choosing a kind.
 
 <!-- shipyard-policy retired repository-topics:3 -->
 - **Required, exactly one kind topic:** `toolchain` (a compiler, runtime or build tool others build
