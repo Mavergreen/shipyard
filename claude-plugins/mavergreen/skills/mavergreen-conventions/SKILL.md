@@ -2342,20 +2342,12 @@ through `paths.d` plus absolute paths.
 
 <!-- shipyard-policy retired install-layout-and-identity:5 -->
 
-**A product's pre-uninstall hook** is a fixed path in its tree,
-`<product>/libexec/mavergreen/pre-uninstall` — no manifest key, and never a symlink (the helper
-refuses one outright, unread: the payload is ours, so a hook is never legitimately a link).
-`mavergreen uninstall <product>` runs it, by its own shebang, before system-restore, unlink or any
-removal, with `MAVERGREEN_ROOT` set to the helper's root (`/` by default) and `MAVERGREEN_PRODUCT`
-set to the product; stdin, stdout and stderr are inherited, so it may prompt. Exit 0 lets the
-uninstall proceed; anything else stops it before anything is removed, naming the hook's path and
-its exit status. A real Ctrl-C at that prompt delivers `SIGINT` to the hook and the helper together
-(they share the terminal's process group); the helper ignores its own copy while the hook runs, so
-it survives to see the hook's signal-killed exit status (above 128) and reports the uninstall as
-cancelled rather than failed. The hook decides what applies to that root — the helper never skips
-it for a non-`/` root — so work that only makes sense on the running system starts
-`[ "${MAVERGREEN_ROOT:-/}" = / ] || exit 0`. Like any tracked script it is host-declared on line 2,
-and it exits 0 when it has nothing to do.
+<!-- shipyard-policy retired install-layout-and-identity:6 -->
+
+Declare the product's pre-uninstall hook host on line 2. The helper invokes the hook for the
+selected root. For a hook whose work only applies to the running system, start with
+`[ "${MAVERGREEN_ROOT:-/}" = / ] || exit 0`. Return 0 when the hook has no work.
+See `shipyard-check --explain uninstall-hook` for the fixed path and helper behavior.
 
 ### Short names: the registry
 
