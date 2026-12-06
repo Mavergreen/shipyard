@@ -2520,12 +2520,8 @@ shipped it first (0.6.3), and a user outside the family confirmed it works for t
 derivation is three declared steps and nothing else, so what separates the two forms can be read
 without building either:
 
-1. **Drop the bundled requirements.** `packaging/<short>.standalone-bundled` has one `SHORT PATH` line
-   per requirement the archive carries in its tree (PATH relative to `<short>-<version>/`); the pkg
-   leaves each out, with any directory that leaves empty. An empty list bundles nothing.
-2. **Keep `requires`.** Every bundled SHORT must be one of the product's `requires`, since the pkg
-   installs that product instead of carrying it; the same `--requires` go to the derivation and to
-   `stage_product.sh`.
+1. `shipyard-check --explain bundled-requires` <!-- shipyard-policy retired standalone-archive:4 -->
+2. `shipyard-check --explain bundled-requires`<br>`shipyard-check --explain install-requires` <!-- shipyard-policy retired standalone-archive:5 -->
 3. **Add the pkg-only paths**, `--pkg-only SRC=DEST`, where the archive has nothing: an uninstall
    hook that names the install location, say.
 
