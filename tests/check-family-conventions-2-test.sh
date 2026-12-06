@@ -246,6 +246,42 @@ printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"customManagers":[{"cus
 (cd "$work/mv3" && git add -A) >/dev/null 2>&1 || exit 1
 (cd "$work/mv3" && sh "$S" >/dev/null) || { echo "FAIL a non-mavericks pin should pass"; exit 1; }
 
+# spec: scripts/policy/workflow/history-probe.sh -- ordinary validation refuses a proved shallow source checkout.
+mkrepo "$work/version-history"
+history_release="$work/version-history/.github/workflows/release.yml"
+cp "$history_release" "$work/history-original"
+history_variant() {
+  awk -v depth="$1" -v repair="$2" '
+    /^  version-check:/ {version=1}
+    version && /^    steps:/ {
+      print
+      print "      - uses: actions/checkout@v7"
+      print "        with:"
+      print "          persist-credentials: false"
+      if(depth!="default")print "          fetch-depth: " depth
+      if(repair=="yes")print "      - run: git fetch --unshallow"
+      version=0
+      next
+    }
+    {print}
+  ' "$work/history-original" > "$history_release"
+}
+for checkout_depth in default 2; do
+  history_variant "$checkout_depth" no
+  if out="$(cd "$work/version-history" && sh "$S" 2>&1)";then
+    echo "FAIL: the ordinary gate accepted a proved shallow checkout ($checkout_depth)"
+    exit 1
+  fi
+  printf '%s\n' "$out" | grep -F 'version command reads an earlier shallow checkout' >/dev/null \
+    || { echo "FAIL: the ordinary gate should explain the shallow history: $out";exit 1; }
+done
+history_variant 0 no
+(cd "$work/version-history" && sh "$S" >/dev/null) \
+  || { echo 'FAIL: complete version history should pass the ordinary gate';exit 1; }
+history_variant default yes
+(cd "$work/version-history" && sh "$S" >/dev/null) \
+  || { echo 'FAIL: a separate history preparation step stays outside the ordinary scope';exit 1; }
+
 # spec: SKILL.md "Family conventions" check 14 -- the release body comes from the shared
 #       generator, and every consumer reads that same file. Before Plan 2 six products published
 #       "Automated release for Mac OS X 10.9 (Mavericks)." as their entire notes and tailscale

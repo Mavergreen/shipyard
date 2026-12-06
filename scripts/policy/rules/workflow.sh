@@ -26,14 +26,7 @@ if [ "$id" = version-wrapper-tracked ];then
  fi
 fi
 inspect_history() {
- awk -v history=1 -f "$SELF/workflow/wrapper-invocations.awk" "$w/model" > "$w/version-runs" || return 2
- : > "$w/version-observations"
- while IFS="$tab" read -r step cwd command;do
-  printf '%s' "$command" | sh "$SELF/format.sh" decode > "$w/version-shell" || return 2
-  awk -v check=history-version-use -f "$SELF/../host-tools.awk" "$w/version-shell" > "$w/version-calls" || return 2
-  HISTORY_STEP=$step HISTORY_CWD=$cwd awk '{print ENVIRON["HISTORY_STEP"] "\t" ENVIRON["HISTORY_CWD"] "\t" $0}' "$w/version-calls" >> "$w/version-observations" || return 2
- done < "$w/version-runs"
- awk -f "$SELF/workflow/history-checkouts.awk" "$w/model" "$w/version-observations" > "$w/history-results" || return 2
+ sh "$SELF/workflow/history-probe.sh" "$w/model" > "$w/history-results" || return 2
  while IFS="$tab" read -r verdict line why;do
   case "$verdict" in
    pass)remedy=-;;

@@ -121,7 +121,7 @@ if ! workflow_presence=$(
   for workflow in .github/workflows/*.yml .github/workflows/*.yaml;do
     [ -f "$workflow" ] || continue
     if [ "$workflow" = "$REL" ];then
-      sh "$SELF/policy/workflow/legacy-presence.sh" "$@" --notes-wrapper-evidence "$workflow" || exit 2
+      sh "$SELF/policy/workflow/legacy-presence.sh" "$@" --notes-wrapper-evidence --shallow-history-evidence "$workflow" || exit 2
     else
       sh "$SELF/policy/workflow/legacy-presence.sh" "$@" "$workflow" || exit 2
     fi
@@ -132,6 +132,14 @@ fi
 ci_present() {
   printf '%s\n' "$workflow_presence" | awk -F '\t' -v role="$1" '$1=="fact" && $2==role {found=1;exit} END{exit !found}'
 }
+# spec: tests/check-family-conventions-2-test.sh -- the direct version step must read a complete source checkout.
+shallow_history=$(printf '%s\n' "$workflow_presence" | awk -F '\t' '
+  $1=="fact" && $2=="version-history-shallow" {printf "%s%s",sep,$3;sep=", "}
+')
+if [ -n "$shallow_history" ];then
+ fail "$REL:$shallow_history version command reads an earlier shallow checkout" \
+      "set fetch-depth: 0 on the source checkout that the version command reads"
+fi
 # spec: SKILL.md "Vendored upstream trees" -- prove shared ownership once before the tracked scans.
 #       The shared filter excludes exactly the verified scopes and keeps all input on a refusal.
 if [ -f "$SELF/lib/vendored.sh" ] && [ -f "$SELF/lib/vendored-filter.awk" ]; then
