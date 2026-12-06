@@ -96,7 +96,7 @@ You can work on shipyard without a Mac: edit its scripts, run its gates, and run
 not need Apple tools. On Debian or Ubuntu:
 
 ```sh
-sudo apt-get install bats cmake python3-yaml jq
+sudo apt-get install bats cmake python3 jq
 sh scripts/run-repo-tests.sh --strict-host      # every host-agnostic suite; a skip counts as a failure
 sh scripts/check-family-conventions.sh          # the gate every product repo runs
 ```
