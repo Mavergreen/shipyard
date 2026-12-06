@@ -48,24 +48,26 @@ TAB="$(printf '\t')"
 nscripts=0; nagnostic=0; nmacos=0
 while IFS="$TAB" read -r meta p; do
   case "$p" in scripts/templates/*) continue ;; esac
+  # spec: tests/check-host-tools-test.sh -- root filenames can resemble options or awk assignments.
+  file="./$p"
   # platform: a file deleted in the worktree but not yet from the index is still listed
-  [ -f "$p" ] || continue
+  [ -f "$file" ] || continue
   # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md check 22 -- a
   #       consumer's byte-for-byte copy of a shipyard template (check 17's build/msc.sh, e.g.) is
   #       that template's problem to declare, not this one's: declaring in the copy breaks check
   #       17 against the template, and declaring in the template breaks check 17 for every OTHER
   #       consumer's copy.
-  tmpl="$SELF/templates/$(basename "$p")"
-  [ -f "$tmpl" ] && cmp -s "$p" "$tmpl" && continue
+  tmpl="$SELF/templates/${p##*/}"
+  [ -f "$tmpl" ] && cmp -s "$file" "$tmpl" && continue
   case "$p" in
     *.sh|*.bats|*.bash|*.py) ;;
     *) case "$meta" in
-         100755' '*) [ "$(head -c 2 "$p")" = '#!' ] || LC_ALL=C tr -d '\000' < "$p" | cmp -s - "$p" || continue ;;
-         *) [ "$(head -c 2 "$p")" = '#!' ] || continue ;;
+         100755' '*) [ "$(head -c 2 "$file")" = '#!' ] || LC_ALL=C tr -d '\000' < "$file" | cmp -s - "$file" || continue ;;
+         *) [ "$(head -c 2 "$file")" = '#!' ] || continue ;;
        esac ;;
   esac
   nscripts=$((nscripts + 1))
-  rc=0; host="$(sh "$SELF/host-of.sh" "$p")" || rc=$?
+  rc=0; host="$(sh "$SELF/host-of.sh" "$file")" || rc=$?
   case "$rc" in
     0) ;;
     1) printf '%s\n' "$p" >> "$undeclared"; continue ;;
@@ -76,7 +78,7 @@ while IFS="$TAB" read -r meta p; do
   nagnostic=$((nagnostic + 1))
   # platform: macOS 26's awk exits 2 ("towc: multibyte conversion failure") on a byte its UTF-8
   #           locale cannot decode; byte-wise, any file reads.
-  LC_ALL=C awk -f "$SELF/host-tools.awk" "$p" > "$hits"
+  LC_ALL=C awk -f "$SELF/host-tools.awk" "$file" > "$hits"
   while IFS="$TAB" read -r ln tool text; do
     fail "$p:$ln: declares itself host-agnostic but runs $tool, which Linux does not have: $(printf '%s' "$text" | sed 's/^[[:space:]]*//' | cut -c1-70)" \
          "declare the file '# platform: macOS-only -- $tool', or guard the call and say so on the line above it: # platform: guarded macOS-only call -- <the guard>"
@@ -94,7 +96,7 @@ if [ "$((nagnostic + nmacos))" -eq 0 ]; then
 fi
 
 while IFS= read -r p; do
-  if grep -qE '^# platform: (host-agnostic|macOS-only)' "$p"; then
+  if grep -qE '^# platform: (host-agnostic|macOS-only)' "./$p"; then
     fail "$p has a '# platform: host-agnostic|macOS-only' line that is not an accepted declaration: it must sit in the header, match exactly '# platform: host-agnostic' (optionally ' -- <note>') or '# platform: macOS-only -- <why>', with no trailing whitespace" \
          "move it into the header, before any code: # platform: host-agnostic, or # platform: macOS-only -- <why>"
   else
