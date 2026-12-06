@@ -57,6 +57,16 @@ Binding: Finding: notes-generator-only/notes-only-declared: directly invoke rele
 >   straight from `release.yml`. It writes the ONE file that becomes both the Sparkle appcast
 >   `<description>` and the GitHub Release body, so the two cannot disagree:
 
+### release-notes:3
+
+This command writes the OpenSSH note file and emits its install floor.
+The selected workflow and publisher determine which file ships.
+
+>   ```sh
+>   sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$TAG" --version "$FULL" \
+>      --product OpenSSH --min-os 10.9.5 --out dist/RELEASE_NOTES.md
+>   ```
+
 ### release-notes:5 (1613–1619)
 
 Binding: Finding: notes-generator-only: legacy release-notes-file wrapper remains for compatibility but product workflow callers must migrate to direct generator; retain shipyard historical/test references.

@@ -36,6 +36,21 @@ Binding: Finding: notes-sentence/notes-early: validate changes/rebuild/notice se
 >   refused, never trimmed. A publishing run's `check-release-version.sh` refuses the same sentences, so
 >   `version-check` fails before any macOS job starts. Check each file before committing it:
 
+### release-notes:22
+
+For a new file under `changes/`, include `--change` to apply the
+prospective rules the renderer uses. Substitute the actual tag and slug.
+
+```sh
+sh "$SHIPYARD_SCRIPTS/check-release-sentence.sh" --change "release-notes/$TAG/changes/$slug"
+```
+
+The original example runs the base sentence checks.
+
+>   ```sh
+>   sh "$SHIPYARD_SCRIPTS/check-release-sentence.sh" release-notes/<TAG>/changes/<slug>
+>   ```
+
 ### release-notes:23 (1747–1750)
 
 Binding: Finding: notes-sentence: shipyard exception --allow shipyard; render body with full tags and same release options from root to preview.
