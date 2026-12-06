@@ -93,6 +93,7 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
  }
  if(base=="sign_and_appcast.sh") {
   pres_fact("sign-appcast")
+  if(release_scan && details && !syntax_only && !stdin_shell)pres_fact("release-sign-appcast")
   if(!stdin_shell && (head=="$SHIPYARD_SCRIPTS/sign_and_appcast.sh" ||
      head=="${SHIPYARD_SCRIPTS}/sign_and_appcast.sh") && pres_sign_missing(frame,first))
    pres_fact("sign-arguments-missing")

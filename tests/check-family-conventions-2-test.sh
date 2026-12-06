@@ -186,6 +186,94 @@ YML
 (cd "$work/k" && git add -A) >/dev/null 2>&1 || exit 1
 (cd "$work/k" && sh "$S" >/dev/null) || { echo "FAIL a signing workflow with a scan job should pass: $(cd "$work/k" && sh "$S" 2>&1)"; exit 1; }
 
+# spec: scripts/check-family-conventions.sh check 12 -- an independently triggered scan cannot supply the signing run's record.
+signs "$work/scan-run" 'sh "$SHIPYARD_SCRIPTS/sign_and_appcast.sh" --product w --feed-dir dist --pkg dist/x.pkg'
+scan_repo=$work/scan-run
+release_workflow=$scan_repo/.github/workflows/release.yml
+awk '
+  /^  publish:$/ {
+    print
+    print "    needs: [vm-test, version-check]"
+    print "    uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1"
+    print "    with: { version: 1.0.0-mavericks.1, product: w, artifact: dist }"
+    replacing=1
+    next
+  }
+  /^  scan:$/ { exit }
+  /^  build:$/ {
+    replacing=0
+    print
+    print "    runs-on: ubuntu-latest"
+    next
+  }
+  /^  [^ ]/ { replacing=0 }
+  !replacing { print }
+' "$release_workflow" > "$work/release"
+mv "$work/release" "$release_workflow"
+cat > "$scan_repo/.github/workflows/separate-scan.yml" <<'YML'
+on: workflow_dispatch
+jobs:
+  scan:
+    permissions: { actions: read, contents: read }
+    uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1
+    with: { artifact: dist }
+    secrets: inherit
+YML
+git -C "$scan_repo" add -A
+if out=$(cd "$scan_repo" && sh "$S" 2>&1);then
+  echo 'FAIL: Check 12 accepted a scan from an independent workflow run'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -F 'the same release workflow must call scan-for-key.yml' >/dev/null
+cp "$release_workflow" "$work/unbound-release"
+sed 's/sh "\$SHIPYARD_SCRIPTS\/sign_and_appcast[.]sh"/sh -n "$SHIPYARD_SCRIPTS\/sign_and_appcast.sh"/' "$work/unbound-release" > "$release_workflow"
+(cd "$scan_repo" && sh "$S") || exit 1
+cp "$work/unbound-release" "$release_workflow"
+cat >> "$release_workflow" <<'YML'
+  scan:
+    if: false
+    permissions: { actions: read, contents: read }
+    uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1
+    with: { artifact: dist }
+    secrets: inherit
+YML
+if out=$(cd "$scan_repo" && sh "$S" 2>&1);then
+  echo 'FAIL: Check 12 accepted a disabled scan inside the release workflow'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -F 'the same release workflow must call scan-for-key.yml' >/dev/null
+sed 's/needs: \[vm-test, version-check\]/needs: [vm-test, version-check, scan]/' "$work/unbound-release" > "$release_workflow"
+cat >> "$release_workflow" <<'YML'
+  scan:
+    needs: [build]
+    if: always()
+    permissions: { actions: read, contents: read }
+    uses: ./.github/workflows/scan-wrapper.yml
+    secrets: inherit
+YML
+cat > "$scan_repo/.github/workflows/scan-wrapper.yml" <<'YML'
+on: workflow_call
+jobs:
+  scan:
+    permissions: { actions: read, contents: read }
+    uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1
+    with: { artifact: dist }
+    secrets: inherit
+YML
+git -C "$scan_repo" add -A
+(cd "$scan_repo" && sh "$S") || exit 1
+awk '
+  /^    uses: [.]\/[.]github\/workflows\/scan-wrapper[.]yml$/ {
+    print "    uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1"
+    print "    with: { artifact: dist }"
+    next
+  }
+  { print }
+' "$release_workflow" > "$work/release"
+mv "$work/release" "$release_workflow"
+git -C "$scan_repo" add .github/workflows/release.yml
+(cd "$scan_repo" && sh "$S") || exit 1
+
 SA='sh "$SHIPYARD_SCRIPTS/sign_and_appcast.sh"'
 signs "$work/sa1" "$SA --product w --feed-dir dist --pkg dist/x.pkg"
 (cd "$work/sa1" && sh "$S" >/dev/null 2>&1) || { echo "FAIL: check 12: a one-line call with --product and --feed-dir passes: $(cd "$work/sa1" && sh "$S" 2>&1)"; exit 1; }

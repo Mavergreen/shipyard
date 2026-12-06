@@ -80,7 +80,8 @@ END {
      reference~/^([.]\/|mavergreen\/shipyard\/)\.[g]ithub\/workflows\/(publish-release|scan-for-key)[.]ya?ml(@[^\/]+)?$/) {
    if(reference~/\/publish-release[.]ya?ml(@[^\/]+)?$/)print "fact\tpublish\t-"
    if(reference~/\/scan-for-key[.]ya?ml(@[^\/]+)?$/)print "fact\tscan-key\t-"
-  }
+  } else if(release_scan && path~/^[$]\/jobs\/[^\/]+\/uses$/)
+   print "fact\tscan-key-callee-unresolved\t-"
   if(path~/\/steps\/[0-9]+\/uses$/ &&
      reference~/^(softprops\/action-gh-release|ncipollo\/release-action|actions\/create-release)@/ &&
      values[position "/with/body_path"]!="")print "fact\tbody-path\t-"
