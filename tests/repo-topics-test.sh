@@ -241,18 +241,25 @@ if sh "$SC/audit-repo-settings.sh" >"$work/out" 2>&1; then fail 'audit accepted 
 grep -q 'could not list' "$work/out" || fail 'audit silently processed a partial list'
 rm "$STUB/list-incomplete"
 
-# spec: scripts/audit-repo-settings.sh -- repeated repository identities invalidate the whole listing before any repo read.
+# spec: scripts/audit-repo-settings.sh -- unusable inventory identities stop the audit before any repository read.
+audit_inventory_rejected() {
+  : > "$STUB/audit-paths"
+  if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail "audit accepted $2";fi
+  grep -Fq "$1" "$work/out" || fail "audit did not diagnose $2"
+  [ "$(cat "$STUB/audit-paths")" = 'api --paginate orgs/Mavergreen/repos?type=all&per_page=100' ] ||
+    fail "audit started repository reads for $2"
+  if grep -q '^REPO ' "$work/out";then fail "audit printed a verdict table for $2";fi
+}
 for duplicate in identical case-alias;do
   case "$duplicate" in
     identical) printf '%s\n' "good $FAM cli thing" "good $FAM cli thing" > "$STUB/list";;
     case-alias) printf '%s\n' "good $FAM cli thing" 'Good cli' > "$STUB/list";;
   esac
-  : > "$STUB/audit-paths"
-  if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail "audit accepted the $duplicate repository repeat";fi
-  grep -q 'repeated repository name' "$work/out" || fail "audit did not diagnose the $duplicate repository repeat"
-  [ "$(cat "$STUB/audit-paths")" = 'api --paginate orgs/Mavergreen/repos?type=all&per_page=100' ] ||
-    fail "audit started repository reads for the $duplicate repeat"
-  if grep -q '^REPO ' "$work/out";then fail "audit printed a verdict table for the $duplicate repeat";fi
+  audit_inventory_rejected 'repeated repository name' "the $duplicate repository repeat"
+done
+for invalid_name in . ..;do
+  printf '%s\n' "good $FAM cli thing" "$invalid_name $FAM cli thing" > "$STUB/list"
+  audit_inventory_rejected 'invalid repository name' "repository name $invalid_name"
 done
 
 printf '%s\n' "good $FAM cli" > "$STUB/list"
