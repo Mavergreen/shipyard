@@ -7,17 +7,16 @@ checks actual command positions and preserves scoped `shipyard-cmake-only`
 deviations. Launcher installation, binary pairing and variable-selected tools
 have separate runtime authorities.
 
-Ordinary Check 18 applies a line matcher after reading workflow run blocks.
-It can flag plain CMake-family examples after shell separators in quoted
-prose or inside heredoc help text. Write those examples in a whole-line
-comment or declare a scoped `shipyard-cmake-only:<path>` deviation with its
-reason.
+Ordinary Check 18 and strict checkout share the command parser for tracked
+shell files in their authored scope. Both recognize literal executable paths,
+subshell command positions and recognized prefixes. Quoted help text and
+heredoc bodies do not count as commands. A variable-selected executable has
+no literal verb to verify.
 
-Whole-line comments and a bare opening parenthesis leave the line
-outside that command match. This accepts parenthesized help text and
-can miss a real bare subshell. Command paths, variable-selected
-commands and the tested prefixes `sudo`, `env`, `command`, `xcrun`
-and `time` can also escape the ordinary matcher.
+Ordinary Check 18 retains its line matcher for workflow run blocks. It can
+flag text after shell separators in those blocks. Strict checkout interprets
+supported typed shell blocks with the command parser. Both use the shared
+workflow reader and preserve the known non-Apple runner allowance.
 
 On Apple hosts, a configure that loads `MavericksShipyard` separately
 checks the running CMake executable and minimum version. That guard
