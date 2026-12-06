@@ -2,6 +2,18 @@
 
 State: implemented in lifecycle preflight and the shared publisher. The check requires complete release history and inspects the README at the proposed release commit when no earlier release exists. The marker records that review remains due.
 
+The scaffold puts the review marker in visible README prose below the
+project heading. The shared publisher checks the committed README at
+`target-commitish` (or `github.sha`) against the exact checked-out caller
+revision. It refuses an absent, linked or still-marked README on the first
+release. The marker match is the literal phrase
+`not been read or edited by a human`. Its removal is a human attestation.
+
+The publisher uses its job token to read the Releases API and treats an
+unreadable or malformed release response as blocked. An existing release
+satisfies the first-release exception. An unrelated tag leaves the README
+requirement in force.
+
 Runner: `scripts/policy/lifecycle-plan.sh`. Publish gate: `scripts/publish-check-readme.sh`. Tier: operation.
 
 ## Source context
@@ -25,6 +37,8 @@ Binding: Finding: first-readme-reviewed: first release refused while human-revie
 >   not an HTML comment, so it renders on the repo's front page:
 
 ### publishing-a-release:7 (1532–1550)
+
+Historical description of the earlier publishing workflow. The current checkout and verification are described above.
 
 Binding: Finding: first-readme-reviewed: new README marker removed after human reads/edits; existing release not arbitrary tag exempts first-release check; authenticated Releases API and README at target commit, missing README fails, no git-author proof.
 
