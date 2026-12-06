@@ -130,6 +130,42 @@ mkrepo "$work/u3"; (cd "$work/u3" && git rm -q --cached build/upstream-release-n
 if out="$(cd "$work/u3" && sh "$S" 2>&1)"; then echo "FAIL an uncommitted hook should fail"; exit 1; fi
 printf '%s\n' "$out" | grep -qi 'not committed' || { echo "FAIL should say it is not committed: $out"; exit 1; }
 
+# spec: scripts/check-family-conventions.sh check 11 -- a directory or link is not a tracked hook file.
+for hook_kind in directory linked missing;do
+ hook_repo=$work/u11-$hook_kind
+ mkrepo "$hook_repo"
+ hook=$hook_repo/build/upstream-release-notes-url.sh
+ case "$hook_kind" in
+  directory)
+   git -C "$hook_repo" rm -qf build/upstream-release-notes-url.sh
+   mkdir -p "$hook"
+   printf '%s\n' 'a tracked child is not a hook' > "$hook/child"
+   git -C "$hook_repo" add build
+   ;;
+  linked)
+   git -C "$hook_repo" rm -qf build/upstream-release-notes-url.sh
+   printf '#!/bin/sh\nprintf "https://example.invalid/notes/%%s\\n" "$1"\n' > "$hook_repo/note-source"
+   mkdir -p "$hook_repo/build"
+   ln -s ../note-source "$hook"
+   git -C "$hook_repo" add build note-source
+   ;;
+  missing) rm "$hook" ;;
+ esac
+ hook_status=0
+ (cd "$hook_repo" && sh "$S") > "$work/$hook_kind.log" 2>&1 || hook_status=$?
+ if [ "$hook_status" = 0 ];then
+  printf 'FAIL: ordinary Check 11 accepted %s hook\n' "$hook_kind"
+  cat "$work/$hook_kind.log"
+  exit 1
+ fi
+ grep -qF 'build/upstream-release-notes-url.sh must be a committed, readable regular file' "$work/$hook_kind.log"
+ printf 'PASS: ordinary Check 11 refused %s hook\n' "$hook_kind"
+done
+hook_repo=$work/u11-directory
+printf '\nNo upstream release notes: the fixtures test the reason alternative.\n' >> "$hook_repo/INGREDIENTS.md"
+(cd "$hook_repo" && sh "$S") > "$work/reason.log" 2>&1 || { cat "$work/reason.log";exit 1; }
+printf '%s\n' 'PASS: an explicit reason still satisfies ordinary Check 11'
+
 # spec: a workflow that signs must call scan-for-key.yml -- publish-release.yml refuses a signed
 #       release without its record, and a missing job should fail a PR here, not a release there.
 mkrepo "$work/k"
