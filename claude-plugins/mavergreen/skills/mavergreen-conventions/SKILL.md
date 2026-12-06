@@ -840,12 +840,7 @@ from its registry line, so two lines never share one. Every feed is
 that line's, so no line needs a fixed per-line feed release. Renaming a line repo is a flag-day step
 and is asked for, never done in passing.
 
-**The lines of one upstream share a group.** Each line repo stages with the same `--group` (`go`)
-and its own `--line` (`126`, `127`). Every member always exports `<cmd>-<line>` (`go-126`,
-`gofmt-127`); the bare names (`go`, `gofmt`) belong to the one member the group has **selected**.
-The first member installed is selected; installing another never takes the selection, and neither
-does upgrading one; `mavergreen select go go127` moves it. The mechanism is in "Install layout and
-identity".
+<!-- shipyard-policy retired multiple-upstream-lines:5 -->
 
 **Ports.** A product with several lines that carries changes or infrastructure every line needs
 splits into `<product>-port` and `<product>-<line>` repos. The port is a self-upstream ingredient
@@ -2505,9 +2500,7 @@ cannot package until it builds with a shipyard release that carries its line. An
 
 ### The manifest (`<product>/mavergreen.plist`)
 
-Written by `stage_product.sh`, never by hand. Anything that wants to know what is installed — the
-helper, conformance — globs `/usr/local/mavergreen/*/mavergreen.plist`, so a product that is gone
-has nothing left to prune.
+<!-- shipyard-policy retired the-manifest-product-mavergreen-plist:2 -->
 
 | Key | From | Notes |
 |---|---|---|
@@ -2527,11 +2520,7 @@ has nothing left to prune.
 
 ### Groups, lines and selection
 
-Every product belongs to a **group** (by default, just itself) and may declare a **line**. A line
-member always exports `<cmd>-<line>` (`go-126`; a manpage gets the line before its section,
-`go-126.1.gz`). A group's bare names (`go`, `gofmt`) belong to the member the group has
-**selected**, and to nobody else — a member with no line that is not selected exports nothing, so
-the members of a multi-member group each declare a line.
+<!-- shipyard-policy retired groups-lines-and-selection:2 -->
 
 <!-- shipyard-policy retired groups-lines-and-selection:3 -->
 <!-- shipyard-policy retired groups-lines-and-selection:4 -->
