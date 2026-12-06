@@ -13,23 +13,29 @@ trap 'rm -rf "$t"' EXIT
 fails=0
 bad() { echo "FAIL: install-action-pyyaml: $1"; fails=1; }
 
-python3 - "$here/../.github/actions/install/action.yml" "$t/run.sh" <<'PY' || exit 1
-import sys, yaml
-steps = yaml.safe_load(open(sys.argv[1]))["runs"]["steps"]
-bad = []
-m = [s for s in steps if s.get("id") == "mav-pyyaml"]
-if len(m) != 1:
-    print("FAIL: install-action-pyyaml: expected exactly one step with id mav-pyyaml, got %d" % len(m)); sys.exit(1)
-s = m[0]
-if s.get("if"):
-    bad.append("the mav-pyyaml step must run on every runner and every source, not only when: %s" % s["if"])
-for o in steps:
-    if "setup-python" in (o.get("uses") or ""):
-        bad.append("install@v1 must not replace the job's python3 (setup-python): a consumer's build may depend on it")
-if bad:
-    print("FAIL: install-action-pyyaml:\n  " + "\n  ".join(bad)); sys.exit(1)
-open(sys.argv[2], "w").write(s["run"])
-PY
+action="$here/../.github/actions/install/action.yml"
+policy="$here/../scripts/policy"
+# spec: scripts/policy/workflow/model.sh -- preserve the installer compatibility proof using the native action reader.
+sh "$policy/workflow/model.sh" read "$action" --out "$t/action.tsv"
+sh "$policy/structured/bind-source.sh" "$t/action.tsv" "$action" yaml
+awk -F '\t' '
+  $1=="scalar" && $2~/^[$]\/runs\/steps\/[0-9]+\/(id|if|run|uses)$/ {
+    step=$2
+    field=step
+    sub(/\/[^\/]+$/, "", step)
+    sub(/^.*\//, "", field)
+    if(field=="id" && $3=="string" && $4=="mav-pyyaml"){count++; selected=step}
+    if(field=="if" && $4!="")conditions[step]=$4
+    if(field=="run" && $3=="string")commands[step]=$4
+    if(field=="uses" && index($4,"setup-python"))replacement=1
+  }
+  END {
+    if(count!=1 || selected in conditions || !(selected in commands) || replacement)exit 1
+    print commands[selected]
+  }
+' "$t/action.tsv" > "$t/run.encoded" ||
+  { bad "expected one unconditional compatibility step without replacing the caller's Python"; exit 1; }
+sh "$policy/format.sh" decode < "$t/run.encoded" > "$t/run.sh"
 
 mkdir -p "$t/bin"
 cat > "$t/bin/python3" <<'FAKE'
