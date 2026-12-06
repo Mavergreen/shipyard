@@ -2789,8 +2789,7 @@ had written down when the transition ends, so it did not.
 - **Name the exit condition when you accept the compromise**, not later:
   "delegate by subprocess until `ordinals` is extracted; then convert" is a
   task. "Defensible for now" is not.
-- **Put it in the plan, not only in the review.** Reviews are read once;
-  plans are executed.
+<!-- shipyard-policy retired a-transitional-decision-without-an-exit-task-is-a-permanent-one:6 -->
 - **A later plan that assumes the transitional thing is finished is the
   failure mode.** The follow-up plan here was written against what the CLI was
   *specified* to be rather than what it *was* — and only a whole-branch review
