@@ -2605,7 +2605,7 @@ members need different bare names selected independently (one line's `go` with a
 | `list` | `shipyard-check --explain helper-list-fields` <!-- shipyard-policy retired the-helper-mavergreen:8 --> |
 | `check` | `shipyard-check --explain helper-check-drift` <!-- shipyard-policy retired the-helper-mavergreen:9 --> |
 | `uninstall <product>` | `shipyard-check --explain uninstall-complete` <!-- shipyard-policy retired the-helper-mavergreen:10 --> |
-| `system-replace <product>` / `system-restore <product>` | below |
+| `system-replace <product> / system-restore <product>` | `shipyard-check --explain system-replace-target`<br>`shipyard-check --explain system-restore-no-clobber` <!-- shipyard-policy retired the-helper-mavergreen:11 --> |
 | `slim status\|on\|off` | `shipyard-check --explain slim-host` <!-- shipyard-policy retired the-helper-mavergreen:12 --> |
 | `slim apply <product>` | `shipyard-check --explain slim-host` <!-- shipyard-policy retired the-helper-mavergreen:13 --> |
 | `version` | `shipyard-check --explain helper-version-output` <!-- shipyard-policy retired the-helper-mavergreen:14 --> |
