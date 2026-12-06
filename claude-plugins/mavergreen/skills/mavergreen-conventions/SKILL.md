@@ -3070,11 +3070,7 @@ two consumers within the hour it shipped.
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:67 -->
 
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:68 -->
-- **Guard macOS-only calls in host-agnostic files.** Check 22 flags these tools at command position
-  unless the preceding line names the guard with `# platform: guarded macOS-only call -- <why>`:
-  `otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips
-  defaults launchctl softwareupdate system_profiler diskutil PlistBuddy`. Extend that list, never
-  trim it. The Linux test suite can expose a missed call when it exercises that path.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:69 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:70 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:71 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:72 -->

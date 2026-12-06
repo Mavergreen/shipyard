@@ -25,6 +25,15 @@ The base component emitter fills `@MAVERGREEN_VERSION@` in
 line immediately above it and names the guard. The audit checks that
 annotation. Executing the guarded path provides runtime evidence.
 
+The host-tools suite requires a finding for each supported macOS-only
+command in an otherwise host-agnostic file without guard annotations.
+It covers `otool`, `lipo`, `sw_vers`, `installer`, `pkgutil`,
+`pkgbuild`, `productbuild`, `codesign`, `xcrun`, `plutil`,
+`hdiutil`, `sips`, `defaults`, `launchctl`, `softwareupdate`,
+`system_profiler`, `diskutil` and `PlistBuddy`. Removing any of
+these names from command recognition fails that suite. A Linux
+runtime test can also reveal a missed call by executing its path.
+
 The source-unit quotations for 67 and 69 below retain the older wording.
 
 ## Source context
