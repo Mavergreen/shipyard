@@ -105,7 +105,11 @@ awk -F '\t' '
 }
 pending=$(mktemp -d "$stage.pending.XXXXXX")
 awk -F '\t' '
- function lookups(rule_list, ids, count, i, value) {
+ BEGIN {
+ code_label="`[A-Za-z_][^|`[:cntrl:]]*`"
+ named_label="^\\| ([A-Za-z_][A-Za-z0-9_-]*|" code_label "( · " code_label ")*) \\|"
+}
+function lookups(rule_list, ids, count, i, value) {
   count=split(rule_list,ids,",")
   for(i=1;i<=count;i++)value=value (i==1?"":"<br>") "`shipyard-check --explain " ids[i] "`"
   return value
@@ -123,7 +127,7 @@ awk -F '\t' '
    if(FNR==through[FNR] && match($0,/^\| [*][*][0-9]+[a-z]?(, [0-9]+[a-z]?)*[.][*][*] /)) {
     label=substr($0,1,RLENGTH)
    } else if(FNR==through[FNR] &&
-             match(table_row,/^\| ([A-Za-z_][A-Za-z0-9_-]*|`[A-Za-z_][^|`[:cntrl:]]*`) \|/)) {
+             match(table_row,named_label)) {
     columns=split(table_row,cells,/\|/) - 2
     if(columns<2 || columns>4 || cells[columns+2]!="") {
      print "prose-migration: unsupported table columns for " unit[FNR] > "/dev/stderr"

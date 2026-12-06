@@ -40,6 +40,7 @@ cat > "$skill" <<'MD'
 |---|---|
 | `slim status\|on\|off` | Read or set the mode. |
 | `slim status\\|on` | Ambiguous column boundary. |
+| `build_mode` · `BuildMode` · `build-mode.sh` | Report the known build host. |
 MD
 runner=$policy/check.sh
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$runner"
@@ -152,7 +153,9 @@ set_phase example:14
 set_phase example:17
 set_phase example:18
 set_phase example:24
+set_phase example:26
 sh "$S" --root "$w" --stage "$w/labeled" > "$w/labeled.out"
+grep -Fx '| `build_mode` · `BuildMode` · `build-mode.sh` | `shipyard-check --explain checked` <!-- shipyard-policy retired example:26 --> |' "$w/labeled/SKILL.md"
 grep -Fx '| arm64 | `shipyard-check --explain checked` <!-- shipyard-policy retired example:14 --> | |' "$w/labeled/SKILL.md"
 grep -Fx '| `bundle-id` | `shipyard-check --explain checked` <!-- shipyard-policy retired example:17 --> |' "$w/labeled/SKILL.md"
 grep -Fx '| `select <group> [<product>]` | `shipyard-check --explain checked` <!-- shipyard-policy retired example:18 --> |' "$w/labeled/SKILL.md"
@@ -162,7 +165,8 @@ sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv"
 sed 's/^| arm64 |/| x86_64 |/' "$w/labeled/SKILL.md" > "$w/relabeled.md"
 sed '/^| arm64 |/s/| |$/|/' "$w/labeled/SKILL.md" > "$w/missing-column.md"
 sed 's/<product>/<different>/' "$w/labeled/SKILL.md" > "$w/changed-signature.md"
-for invalid in relabeled missing-column changed-signature;do
+sed 's/`BuildMode`/`OtherMode`/' "$w/labeled/SKILL.md" > "$w/changed-api-label.md"
+for invalid in relabeled missing-column changed-signature changed-api-label;do
  if sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
   --source "$w/$invalid.md" --ledger "$w/labeled/obligations.tsv" > "$w/refused" 2> "$w/error";then
   printf '%s\n' "FAIL: $invalid changed the bound labeled row" >&2
