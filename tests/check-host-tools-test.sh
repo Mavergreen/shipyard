@@ -133,6 +133,24 @@ printf '# a local edit\n' >> "$work/tmplcopydiff/build/msc.sh"
 fails tmplcopydiff "a build/msc.sh that DIFFERS from the template and declares nothing is not exempt -- the skip is identity, not name"
 
 # spec: scripts/host-tools.awk -- command position, as a shell sees it.
+# spec: scripts/policy/explain/host-tools-declared.md -- every supported macOS command must keep a named guard or a macOS-only declaration.
+required_mac_tools='otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil PlistBuddy'
+mk required-mac-tools
+tool_fixture=$work/required-mac-tools/scripts/native-tools.sh
+printf '#!/bin/sh\n%s\n' "$AGN" > "$tool_fixture"
+for mac_tool in $required_mac_tools;do
+  printf '%s --fixture\n' "$mac_tool" >> "$tool_fixture"
+done
+git -C "$work/required-mac-tools" add -- scripts/native-tools.sh
+if out="$(cd "$work/required-mac-tools" && sh "$S" --required 2>&1)";then
+  echo 'FAIL: missing host guards passed the ordinary audit'
+  exit 1
+fi
+for mac_tool in $required_mac_tools;do
+  printf '%s\n' "$out" | grep -Fq "declares itself host-agnostic but runs $mac_tool," ||
+    { printf 'FAIL: missing host guard for %s was not reported\n%s\n' "$mac_tool" "$out";exit 1; }
+done
+
 n=0
 for call in '(otool -L x)' '/usr/bin/otool -L x' 'sudo -u "$u" launchctl list' 'env A=1 otool -L x' \
             'A=1 otool -L x' 'echo "$(otool -L x)"' 'x=`otool -L x`' 'if otool -L x; then :; fi' \
