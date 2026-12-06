@@ -15,6 +15,10 @@ Shipyard is identified by its tracked CMake package configuration. Consumer
 checkouts are identified by their literal Mavergreen GitHub origin and their
 tracked product release workflow.
 
+The reusable job checks out Shipyard into `.shipyard` and runs
+`sh .shipyard/scripts/check-family-conventions.sh` from the caller checkout.
+This entry point can run without Shipyard's CMake modules installed.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
@@ -48,9 +52,7 @@ Binding: Finding:  conventions-wired: call reusable family-conventions workflow 
 
 ### family-conventions-checked-not-just-written-down:91 (3656–3658)
 
-The reusable job checks out Shipyard into `.shipyard` and invokes the source
-gate from the caller checkout. Its caller can use the gate without installing
-Shipyard's CMake modules. The historical Swift example below describes an
+The historical Swift example below describes an
 older release shape. The Swift release workflow at `6239a113` installs
 Shipyard and publishes packages. Its PR conventions workflow uses the
 reusable source gate.
