@@ -21,6 +21,11 @@ check_renovate_config() {
   [ -f .github/renovate.json ] || return 0
   preset_work="$(mktemp -d "${TMPDIR:-/tmp}/family-renovate.XXXXXX")"
   if sh "$SELF/policy/structured/read.sh" read-json .github/renovate.json --out "$preset_work/model"; then
+    # spec: tests/check-family-conventions-1-test.sh -- both gates classify the same direct preset metadata.
+    if ! LC_ALL=C awk -f "$SELF/policy/renovate-shared-metadata.awk" "$preset_work/model"; then
+      fail 'renovate.json needs the canonical schema and shared preset' \
+           'set the top-level Renovate schema and extend github>Mavergreen/shipyard'
+    fi
     preset_status=0
     repeated=$(sh "$SELF/policy/renovate-preset-repeat.sh" "$preset_work/model") || preset_status=$?
     case "$preset_status:$repeated" in

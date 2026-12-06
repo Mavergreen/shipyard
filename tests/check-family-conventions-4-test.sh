@@ -378,7 +378,7 @@ for loc in renovate.json renovate.json5 .renovaterc .renovaterc.json .renovaterc
            .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5; do
   d="$work/rp-$(printf '%s' "$loc" | tr '/.' '__')"
   mkrepo "$d"
-  mkdir -p "$d/$(dirname "$loc")"; printf '{"extends":["github>Mavergreen/shipyard"]}\n' > "$d/$loc"
+  mkdir -p "$d/$(dirname "$loc")"; printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}\n' > "$d/$loc"
   (cd "$d" && git add -A) >/dev/null 2>&1 || exit 1
   out="$(cd "$d" && sh "$S" 2>&1)" && { echo "FAIL: check 26: tracked $loc beside .github/renovate.json must fail"; exit 1; }
   printf '%s\n' "$out" | grep -q "$loc is a tracked Renovate config" || { echo "FAIL: check 26 should name $loc: $out"; exit 1; }
