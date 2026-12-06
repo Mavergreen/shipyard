@@ -779,8 +779,7 @@ still publish via `publish-release.yml@v1`. **Everything below — the two bump 
 
 <!-- shipyard-policy retired versioning:20 -->
 
-- **`UPSTREAM_VERSION`** — committed, bare (`1.4.2`, no `v`), Renovate-edits it. Read by `build/lib.sh`'s
-  `upstream_version()`.
+<!-- shipyard-policy retired versioning:21 -->
 - **`VERSION`** — `<upstream>-mavericks.N`, **a BUILD PRODUCT**: gitignored (`/VERSION`), written by
   `resolve-version.sh`, never committed. `check-family-conventions.sh` fails a *tracked* one. In CMake
   use `mavericks_resolve_version(MYVAR)` (from the package Config, so plain `find_package` is enough —
@@ -812,6 +811,9 @@ still publish via `publish-release.yml@v1`. **Everything below — the two bump 
   never a `lines/` directory either. See the next section.
 - Other tests that encode the upstream version also read it from `UPSTREAM_VERSION`. A hardcoded
   version fails the test on the next Renovate bump and blocks automerge.
+
+Renovate updates the checked-in default `UPSTREAM_VERSION` for a port that
+uses that pin.
 
 ## Multiple upstream lines
 
