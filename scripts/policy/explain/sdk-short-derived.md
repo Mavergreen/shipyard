@@ -1,10 +1,16 @@
 # sdk-short-derived
 
-State: implemented in final artifact conformance. The package payload
-supplies the SDK directory. Conformance derives its name through
-`shipyard_sdk_short` and compares it to the manifest and receipt.
-Existing sdk109 and sdk113 packages retain their supported identities
-for SDK versions 10.9 and 11.3.
+State: implemented in ordinary artifact conformance. The package payload
+supplies the SDK directory. The shared `shipyard_sdk_short` helper lowercases
+the version, replaces dots with hyphens and prefixes `sdk`. For example,
+`10.4U` yields `sdk10-4u` and `26.1` yields `sdk26-1`. Longboat uses the
+same helper when offering packages. The ordinary checker compares the
+derived name with the installed manifest and checks the identifier
+`dev.mavergreen.longboat.<short name>` in both manifest and package receipt.
+
+The registered `sdk109` and `sdk113` identities remain valid for SDK versions
+10.9 and 11.3, respectively. Longboat still offers the explicit legacy
+selection while dependent toolchain releases transition.
 
 Implementation: `scripts/sdk-pins.sh` and
 `scripts/check-artifact-conformance.sh`. Tier: artifact.

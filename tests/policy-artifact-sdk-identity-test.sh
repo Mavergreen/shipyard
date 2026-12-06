@@ -16,6 +16,7 @@ cat > "$w/INGREDIENTS.md" <<'INGREDIENTS'
 
 - no-standalone:sdk10-4u: this package fixture contains headers, no standalone command.
 - no-standalone:sdk109: the legacy package fixture contains headers, no standalone command.
+- no-standalone:sdk113: the legacy package fixture contains headers, no standalone command.
 INGREDIENTS
 measure() {
  short=$1; sdk_version=$2; verdict=$3
@@ -38,9 +39,14 @@ measure() {
   { echo "FAIL: $short carrying $sdk_version returned $rc, want $expected";cat "$w/out" "$w/err";exit 1; }
  awk -F '\t' -v verdict="$verdict" '$1=="result" && $2=="sdk-short-derived" && $3==verdict {found++} END{exit found!=1}' "$w/$short.report" ||
   { echo "FAIL: $short carrying $sdk_version did not produce a typed $verdict";cat "$w/$short.report";exit 1; }
+ rc=0; sh "$scripts/check-artifact-conformance.sh" < "$w/$short.facts" > "$w/out" 2> "$w/err" || rc=$?
+ [ "$rc" = "$expected" ] ||
+  { echo "FAIL: ordinary conformance for $short carrying $sdk_version returned $rc, want $expected";cat "$w/out" "$w/err";exit 1; }
 }
 measure sdk11-3 10.9 fail
+grep -Fq 'expected sdk10-9 with identifier dev.mavergreen.longboat.sdk10-9' "$w/err"
 measure sdk10-9 10.9 pass
-measure sdk10-4u 10.4u pass
+measure sdk10-4u 10.4U pass
 measure sdk109 10.9 pass
+measure sdk113 11.3 pass
 printf 'PASS: policy-artifact-sdk-identity\n'
