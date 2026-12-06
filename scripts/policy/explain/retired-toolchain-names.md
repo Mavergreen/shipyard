@@ -16,6 +16,11 @@ A consumer that loads `MavericksMode.cmake` gets a configure error if
 or arguments. If an existing build directory caches it, reconfigure with
 `--fresh`.
 
+This source check observes same-line comparisons. It cannot follow a mode
+copied into another variable or a case pattern on a later line. The shared
+family conventions workflow runs the same script as the ordinary local
+gate and reports scoped exceptions with the source path.
+
 ## Source context
 
 CMake 3.28 and 4.5 use different messages for unresolved inheritance. Both refuse the removed presets. After the source presets are corrected, `--fresh` clears a stale cached CMake variable.
