@@ -11,6 +11,11 @@ toolchain guard. The native checker verifies the complete tracked JSON.
 
 Evidence: `tests/policy-preset-roots-test.sh`.
 
+The shared presets derive their path from the exported build root and the final
+component of the source path. Two checkouts with the same directory name and
+shared root select the same cache. Use a separate exported root for the second
+checkout.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
