@@ -3,9 +3,10 @@
 # spec: scripts/policy/explain/pr-build-required.md -- real observed PR step proof uses the exact verified workflow source and attempt.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
-policy=$here/scripts/policy
+scripts=${SHIPYARD_TEST_SCRIPTS:-$here/scripts}
+policy=$scripts/policy
 # spec: scripts/policy/registry.tsv -- the public list names the direct supplied build scope.
-sh "$here/scripts/policy-check.sh" --list | awk -F '\t' '
+sh "$scripts/policy-check.sh" --list | awk -F '\t' '
  $1=="pr-build-required" && $2=="implemented" && $3=="observed-renovate-pr-direct-shared-cmake-step" {found++}
  END{exit found!=1}
 '
@@ -37,6 +38,7 @@ cat > "$w/report.in" <<'JSON'
   "run_id":47283395115,"run_attempt":1,"job_id":144874360834,
   "workflow":".github/workflows/release.yml","workflow_sha256":"WORKFLOW_SHA"}],
  "attempt_evidence":{"referenced_workflows":[],"steps":[
+  {"name":"Set up job","number":7,"status":"completed","conclusion":"success"},
   {"name":"Build the product","number":8,"status":"completed","conclusion":"failure"}],
   "job_status":"completed","job_conclusion":"failure"}
 }
@@ -59,7 +61,7 @@ awk -F '\t' '
  $1=="result" && $2=="pr-build-required" && $3=="pass" && $4=="https://github.com/Mavergreen/tailscale/pull/69" &&
  $5~/step=Build the product/ && $5~/number=8/ && $5~/conclusion=failure/ {n++} END{exit n!=1}
 ' "$w/out"
-for change in replaced-source no-build-command push-only wrong-author skipped-step duplicate-step;
+for change in replaced-source no-build-command push-only wrong-author skipped-step duplicate-step conflicting-step-number invalid-step-number;
 do
  cp "$w/workflow.yml" "$w/candidate"
  render "$w/workflow.yml"
@@ -73,6 +75,12 @@ do
   skipped-step) sed 's/"conclusion":"failure"/"conclusion":"skipped"/' "$w/report.json" > "$w/replacement";mv "$w/replacement" "$w/report.json";;
   duplicate-step)
    sed 's/{"name":"Build the product","number":8,"status":"completed","conclusion":"failure"}/&, &/' "$w/report.json" > "$w/replacement"
+   mv "$w/replacement" "$w/report.json";;
+  invalid-step-number)
+   sed '/"name":"Set up job"/s/"number":7/"number":0/' "$w/report.json" > "$w/replacement"
+   mv "$w/replacement" "$w/report.json";;
+  conflicting-step-number)
+   sed '/"name":"Set up job"/s/"number":7/"number":8/' "$w/report.json" > "$w/replacement"
    mv "$w/replacement" "$w/report.json";;
  esac
  rc=0;run "$w/candidate" < "$w/report.json" > "$w/out" || rc=$?
