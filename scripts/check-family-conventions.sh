@@ -759,10 +759,10 @@ else
   done
 fi
 
-# spec: SKILL.md "Family conventions" check 18 -- configure, test and package with shipyard-cmake /
-#       shipyard-ctest / shipyard-cpack. scripts/policy/explain/launcher-only.md records the measured
-#       line-matcher limits checked by tests/check-family-conventions-3-test.sh.
+# spec: tests/check-family-conventions-3-test.sh -- use the shared command parser for authored
+#       shell sources. Workflow run blocks retain the established line matcher.
 cmdlist="$(mktemp "${TMPDIR:-/tmp}/conventions-cmds.XXXXXX")"
+cmdhits="$(mktemp "${TMPDIR:-/tmp}/conventions-hits.XXXXXX")"
 TAB="$(printf '\t')"
 {
   # spec: tests/check-family-conventions-3-test.sh -- decode complete launcher blocks before applying the established line scan.
@@ -789,8 +789,16 @@ WORKFLOWS
       ''|tests/*|\"tests/*) continue ;;
       \"*) fail "check 18 cannot inspect a quoted tracked shell path" "use a source pathname the tracking inventory can represent"; continue ;;
     esac
-    if [ ! -f "$f" ] || ! SOURCE_PATH="$f" awk '{ print ENVIRON["SOURCE_PATH"] "\t" $0 }' "./$f"; then
+    if [ ! -f "$f" ] || ! shell_hits=$(LC_ALL=C awk -v check=launcher-only -f "$SELF/host-tools.awk" "./$f"); then
       fail "check 18 could not scan tracked shell file $f" "restore the tracked shell source and a working awk"
+      continue
+    fi
+    if [ -n "$shell_hits" ]; then
+      while IFS="$TAB" read -r _source_line _tool line; do
+        printf '%s\t%s\n' "$f" "$line"
+      done >> "$cmdhits" <<HITS
+$shell_hits
+HITS
     fi
   done <<SOURCES
 $shell_sources
@@ -804,7 +812,6 @@ SOURCES
 #       "$(", or then/do/exec. A bare "(" is deliberately NOT command position: a whole-org survey
 #       found three compliant repos whose only hit was `... || { echo "not built (cmake --build
 #       <dir>)"; }`. A `(cd x && cmake ...)` still matches, on the "&".
-cmdhits="$(mktemp "${TMPDIR:-/tmp}/conventions-hits.XXXXXX")"
 # platform: a failed awk must fail the gate, not pass it as "no hits" -- `set -e` alone would end the
 #           run with no word about which check died.
 awk -F"$TAB" '{
@@ -812,7 +819,7 @@ awk -F"$TAB" '{
   t = l; sub(/^[[:space:]]+/, "", t)
   if (t == "" || substr(t, 1, 1) == "#") next
   if (l ~ /(^|[;&|`]|[$]\(|[[:space:]]then|[[:space:]]do|[[:space:]]exec|^then|^do|^exec)[[:space:]]*(cmake|ctest|cpack)([[:space:]]|$)/) print
-}' "$cmdlist" > "$cmdhits" \
+}' "$cmdlist" >> "$cmdhits" \
   || fail "check 18 could not scan shell lines (awk failed)" \
           "run \`command -v awk\` ($(command -v awk || echo none)) and make sure it is a working awk"
 while IFS="$TAB" read -r f line; do

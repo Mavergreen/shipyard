@@ -277,16 +277,11 @@ printf '#!/bin/sh\n\t# cmake -S . -B b\nexit 0\n' > "$work/p18tabc/build/x.sh"
 (cd "$work/p18tabc" && git add -A) >/dev/null 2>&1 || exit 1
 (cd "$work/p18tabc" && sh "$S" >/dev/null) || { echo "FAIL 18: a tab-indented comment should pass"; exit 1; }
 
-# spec: SKILL.md "Check 18" -- the LIMIT of "prose is not a call". A quoted message or a heredoc
-#       whose text carries `;`, `&&` or a backtick immediately before the command still matches;
-#       separating those from a real call needs a shell parser. Asserted here so the limitation is a
-#       written rule rather than something a contributor rediscovers when an ordinary usage() block
-#       reddens a PR. lim18 <repo> <what> demands the repo fail ON CHECK 18, not merely fail: several
-#       of these fixtures also trip check 7d, so "exit != 0" alone would pass even if check 18 had
-#       stopped matching entirely.
+# spec: scripts/check-family-conventions.sh -- distinguish executable commands from
+#       references in tracked shell source while preserving the workflow runner boundary.
 lim18() {
   if (cd "$1" && sh "$S" >/dev/null 2>&1); then
-    echo "FAIL 18: $2 is (knowingly) still flagged -- assert it"; exit 1; fi
+    echo "FAIL 18: $2 must fail the ordinary launcher gate"; exit 1; fi
   (cd "$1" && sh "$S" 2>&1 | grep -q 'runs plain cmake/ctest/cpack') \
     || { echo "FAIL 18: $2 failed, but not on check 18 -- the assertion is not testing what it says"; exit 1; }
 }
@@ -297,7 +292,8 @@ cat > "$work/p18lim/build/prose.sh" <<'SH'
 echo "to rebuild: cmake -S . -B /tmp/b; cmake --build /tmp/b"
 SH
 (cd "$work/p18lim" && git add -A) >/dev/null 2>&1 || exit 1
-lim18 "$work/p18lim" "a quoted message separated by ';'"
+(cd "$work/p18lim" && sh "$S" >/dev/null) || {
+  echo "FAIL 18: a quoted message separated by ';' should pass"; exit 1; }
 
 mkrepo "$work/p18lim2"
 cat > "$work/p18lim2/build/prose.sh" <<'SH'
@@ -305,12 +301,14 @@ cat > "$work/p18lim2/build/prose.sh" <<'SH'
 echo "or: shipyard-cmake -S . -B /tmp/b && cmake --build /tmp/b"
 SH
 (cd "$work/p18lim2" && git add -A) >/dev/null 2>&1 || exit 1
-lim18 "$work/p18lim2" "a quoted message separated by '&&'"
+(cd "$work/p18lim2" && sh "$S" >/dev/null) || {
+  echo "FAIL 18: a quoted message separated by '&&' should pass"; exit 1; }
 
 mkrepo "$work/p18lim3"
 printf '#!/bin/sh\nprintf %s\n' "'try \`cmake --version\` first\\n'" > "$work/p18lim3/build/prose.sh"
 (cd "$work/p18lim3" && git add -A) >/dev/null 2>&1 || exit 1
-lim18 "$work/p18lim3" "a backtick-quoted command in prose"
+(cd "$work/p18lim3" && sh "$S" >/dev/null) || {
+  echo "FAIL 18: a backtick-quoted command in prose should pass"; exit 1; }
 
 mkrepo "$work/p18lim4"
 cat > "$work/p18lim4/build/prose.sh" <<'SH'
@@ -322,26 +320,25 @@ EOF
 }
 SH
 (cd "$work/p18lim4" && git add -A) >/dev/null 2>&1 || exit 1
-lim18 "$work/p18lim4" "a usage() heredoc listing commands"
+(cd "$work/p18lim4" && sh "$S" >/dev/null) || {
+  echo "FAIL 18: a usage() heredoc listing commands should pass"; exit 1; }
 
-# spec: scripts/policy/explain/launcher-only.md -- bare subshells, paths, variables and prefix commands can escape the ordinary matcher.
-mkrepo "$work/p18fn"
-cat > "$work/p18fn/build/hidden.sh" <<'SH'
-#!/bin/sh
-(cmake -S . -B /tmp/xyz) || exit 1
-/usr/local/bin/cmake -S . -B /tmp/b
-"$CMAKE" -S . -B /tmp/b
-sudo cmake --install /tmp/b
-env FOO=1 cmake -S . -B /tmp/b
-command cmake -S . -B /tmp/b
-xcrun cmake -S . -B /tmp/b
-time cmake -S . -B /tmp/b
-SH
-(cd "$work/p18fn" && git add -A) >/dev/null 2>&1 || exit 1
-(cd "$work/p18fn" && sh "$S" >/dev/null) || {
-  echo "FAIL 18: the documented false negatives must stay documented -- if one now FAILS, the comment"
-  echo "         above check 18 (and the installed launcher-only explanation) is out of date:"
-  (cd "$work/p18fn" && sh "$S" 2>&1 | grep 'plain cmake') || exit 1; exit 1; }
+# spec: scripts/policy/explain/launcher-only.md -- literal command paths, subshells
+#       and recognized executable prefixes use the same parser as strict checkout.
+for shape in '(cmake -S . -B /tmp/xyz) || exit 1' '/usr/local/bin/cmake -S . -B /tmp/b' \
+  'sudo cmake --install /tmp/b' 'env FOO=1 cmake -S . -B /tmp/b' \
+  'command cmake -S . -B /tmp/b' 'xcrun cmake -S . -B /tmp/b' 'time cmake -S . -B /tmp/b'; do
+  mkrepo "$work/p18nested"
+  printf '#!/bin/sh\n%s\n' "$shape" > "$work/p18nested/build/hidden.sh"
+  (cd "$work/p18nested" && git add -A) >/dev/null 2>&1
+  lim18 "$work/p18nested" "$shape"
+  rm -rf "$work/p18nested"
+done
+mkrepo "$work/p18unknown"
+printf '#!/bin/sh\n%s\n' '"$CMAKE" -S . -B /tmp/b' > "$work/p18unknown/build/hidden.sh"
+(cd "$work/p18unknown" && git add -A) >/dev/null 2>&1
+(cd "$work/p18unknown" && sh "$S" >/dev/null) || {
+  echo "FAIL 18: a variable-selected executable has no literal command to check"; exit 1; }
 
 # platform: a step's `run:` is not necessarily a STRING -- YAML reads an unquoted `run: true` as a
 #           bool, and `(st.get("run") or "").splitlines()` then dies on it, taking the whole gate
