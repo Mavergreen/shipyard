@@ -5,14 +5,8 @@
 #          org's free plan gets no org secrets; topics that repo-topics.sh check refuses; auto-merge
 #          off; main without a required check, or without its release.yml's Mavergreen/mavericks-vm
 #          job among them). An unreadable classic-protection response also exits non-zero.
-# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "These two
-#       settings are the only conventions the gate cannot check -- audit them" -- "Allow auto-merge"
-#       (OFF by GitHub default) and branch protection on main requiring the PR build check are GitHub
-#       repo state, reachable only through the API, so no renovate.json preset can set them; they
-#       drifted exactly that way (four repos created 2026-08-02..08-04 had neither, and
-#       signal-desktop's Signal 8.26.0 sat green and unmerged for a MONTH with nothing going red).
-#       Not a CI gate: reading branch protection requires ADMIN, which a workflow's default
-#       GITHUB_TOKEN does not have, so this runs with a human's `gh` credentials instead.
+# spec: tests/repo-topics-test.sh -- this read-only audit checks hosted settings through the
+#       operator's gh credential. The checkout gate reads only the repository's files.
 set -eu
 org="${1:-Mavergreen}"
 SELF="$(cd "$(dirname "$0")" && pwd)"
