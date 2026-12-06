@@ -69,9 +69,11 @@ jobs:
           failed=0
           gh pr list --repo "$REPO" --state open --limit 200 \
             --json number,headRefName,headRefOid,baseRefOid,isCrossRepository,labels > prs.json || exit 1
-          # spec: tests/ingredients-settled-workflow-test.sh -- require an unclipped list with a known repository class for every PR.
-          jq -e 'type=="array" and length < 200 and all(.[]; (.isCrossRepository | type)=="boolean")' prs.json >/dev/null || {
-            echo "Cannot verify sweep inventory: expected fewer than 200 PRs with a boolean isCrossRepository field" >&2
+          # spec: tests/ingredients-settled-workflow-test.sh -- certify all repository classes and status destinations before posting.
+          jq -e 'type=="array" and length < 200 and all(.[];
+            (.isCrossRepository | type)=="boolean" and
+            (.headRefOid | type=="string" and test("\\A[0-9a-f]{40}\\z")))' prs.json >/dev/null || {
+            echo "Cannot verify sweep inventory: expected fewer than 200 PRs with a boolean isCrossRepository field and an exact head SHA" >&2
             exit 1
           }
           jq -r '.[] | select(.isCrossRepository == false and (.headRefName | startswith("renovate/")))
