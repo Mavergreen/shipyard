@@ -185,15 +185,23 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
   #           only exits the subshell and this function would silently keep going and return 0. A
   #           redirected-in loop has no such subshell, so `return` here really does abort the caller.
   _mf_why=""
-  _ml="$(mktemp "${TMPDIR:-/tmp}/macho-facts-list.XXXXXX")"   # template: 10.9 BSD mktemp requires one
+  _ml="$sa_tmp/macho-files"
+  # spec: tests/artifact-facts-cxxabi-test.sh -- a prematurely stopped census or read cannot complete the facts stream.
   if [ -f "$2" ];then
     _mf_file=${2##*/}
     set -- "$1" "${2%/*}" "$3"
-    printf '%s\n' "$_mf_file" > "$_ml"
-  else ( cd "$2" && find . -type f ) | sed 's|^\./||' > "$_ml";fi
+    printf '%s\n' "$_mf_file" > "$_ml" ||
+      { _mf_why="cannot enumerate native-file candidates in $1"; return 1; }
+  else
+    ( cd "$2" && find . -type f ) > "$_ml" ||
+      { _mf_why="cannot enumerate native-file candidates in $1"; return 1; }
+  fi
   while IFS= read -r _mf; do
-    [ -r "$2/$_mf" ] || { echo "artifact-facts: cannot read $1:$_mf" >&2; rm -f "$_ml"; return 1; }
-    _mg="$(head -c 4 "$2/$_mf" | od -An -tx1 | tr -d ' \n')"
+    _mf=${_mf#./}
+    [ -r "$2/$_mf" ] || { _mf_why="cannot read $1:$_mf"; return 1; }
+    _mg="$(LC_ALL=C od -An -tx1 -N4 "$2/$_mf")" &&
+      _mg="$(printf '%s' "$_mg" | LC_ALL=C tr -d ' \n')" ||
+      { _mf_why="cannot read the Mach-O header of $1:$_mf"; return 1; }
     case "$_mg" in
       cffaedfe|cefaedfe|feedfacf|feedface) _strict=1 ;;
       cafebabe|cafebabf|213c6172) _strict=0 ;;
@@ -204,9 +212,15 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
     #       reader that is missing or failed, and any other status is unexpected: both abort, never vanish.
     if [ "$_rc" -ne 0 ]; then
       [ "$_strict" = 0 ] && [ "$_rc" -eq 1 ] && continue
-      echo "artifact-facts: cannot read Mach-O $1:$_mf (macho-slices.sh exit $_rc)" >&2; rm -f "$_ml"; return 1
+      echo "artifact-facts: cannot read Mach-O $1:$_mf (macho-slices.sh exit $_rc)" >&2; return 1
     fi
-    _sha="$(shasum -a 256 "$2/$_mf" | awk '{print $1}')"
+    _sha="$(shasum -a 256 < "$2/$_mf")" ||
+      { _mf_why="cannot hash the Mach-O file $1:$_mf"; return 1; }
+    _sha=${_sha%% *}
+    case "$_sha" in
+      ''|*[!0-9a-f]*) _mf_why="invalid Mach-O digest for $1:$_mf"; return 1 ;;
+    esac
+    [ "${#_sha}" -eq 64 ] || { _mf_why="invalid Mach-O digest for $1:$_mf"; return 1; }
     _p="$3$(printf '%s' "$_mf" | enc)"
     printf '%s\n' "$_sl" | LC_ALL=C SHIPYARD_NATIVE_ASSET="$1" SHIPYARD_NATIVE_PATH="$_p" SHIPYARD_NATIVE_SHA="$_sha" awk '
       BEGIN {asset=ENVIRON["SHIPYARD_NATIVE_ASSET"];path=ENVIRON["SHIPYARD_NATIVE_PATH"];digest=ENVIRON["SHIPYARD_NATIVE_SHA"]}
@@ -214,12 +228,11 @@ macho_facts() {  # $1 = artifact name, $2 = root dir or declared raw file, $3 = 
       {print "macho",asset,path,$1,$2,$3,$4,digest}
       !seen[$1]++ {print "macho-signature",asset,path,$1,$5}
       END{exit bad ? 2 : 0}
-    ' || { rm -f "$_ml"; return 1; }
-    cxxabi_facts "$1" "$2/$_mf" "$_p" "$2" "$_mf" "$_sl" || { rm -f "$_ml"; return 1; }
-    pure_go_facts "$1" "$2/$_mf" "$_p" "$_sl" || { rm -f "$_ml"; return 1; }
-    go_trimpath_facts "$1" "$2/$_mf" "$_p" || { rm -f "$_ml"; return 1; }
+    ' || return 1
+    cxxabi_facts "$1" "$2/$_mf" "$_p" "$2" "$_mf" "$_sl" || return 1
+    pure_go_facts "$1" "$2/$_mf" "$_p" "$_sl" || return 1
+    go_trimpath_facts "$1" "$2/$_mf" "$_p" || return 1
   done < "$_ml"
-  rm -f "$_ml"
 }
 # spec: tests/stage-pkg-from-archive-test.sh -- measure one declared matching archive against the package volume already extracted by the shared reader.
 archive_recipe_fact() (
