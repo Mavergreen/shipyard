@@ -58,29 +58,37 @@ for release in absent yaml; do
   printf '%s\n' "$message" | grep -q 'cannot read the Renovate config as strict JSON'
 done
 
-# spec: scripts/policy/explain/automerge-preset-no-repeat.md -- a selected config must be a
-#       regular file from the checkout, even if no workflow enables other product checks.
-repo="$work/renovate-input"
-mkdir -p "$repo/.github"
-git -C "$repo" init -q
-printf '{"ignoreTests":true}\n' > "$repo/.github/renovate.json"
-git -C "$repo" add .github/renovate.json
-git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm original
-mv "$repo/.github/renovate.json" "$work/external.json"
-for invalid_input in missing linked replaced-parent; do
-  case "$invalid_input" in
-    linked) ln -s "$work/external.json" "$repo/.github/renovate.json" ;;
-    replaced-parent)
-      rm "$repo/.github/renovate.json"
-      mv "$repo/.github" "$work/external-github"
-      cp "$work/external.json" "$work/external-github/renovate.json"
-      ln -s "$work/external-github" "$repo/.github"
-      ;;
-  esac
-  if message=$(cd "$repo" && sh "$S" 2>&1); then
-    echo "FAIL: tracked Renovate config accepted $invalid_input working input"; exit 1
+# spec: scripts/policy/explain/automerge-preset-no-repeat.md -- both ordinary
+#       entry paths require an indexed config to remain a regular checkout file.
+for config_scope in standalone product; do
+  repo="$work/renovate-input-$config_scope"
+  if [ "$config_scope" = product ]; then
+    mkrepo "$repo"
+  else
+    mkdir -p "$repo/.github"
+    git -C "$repo" init -q
   fi
-  printf '%s\n' "$message" | grep -q 'cannot read the tracked Renovate config as a regular file'
+  external="$work/external-$config_scope.json"
+  fixture_only='{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}'
+  printf '%s\n' "$fixture_only" > "$repo/.github/renovate.json"
+  git -C "$repo" add .github/renovate.json
+  git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm original
+  mv "$repo/.github/renovate.json" "$external"
+  for invalid_input in missing linked replaced-parent; do
+    case "$invalid_input" in
+      linked) ln -s "$external" "$repo/.github/renovate.json" ;;
+      replaced-parent)
+        rm "$repo/.github/renovate.json"
+        mv "$repo/.github" "$work/external-github-$config_scope"
+        cp "$external" "$work/external-github-$config_scope/renovate.json"
+        ln -s "$work/external-github-$config_scope" "$repo/.github"
+        ;;
+    esac
+    if message=$(cd "$repo" && sh "$S" 2>&1); then
+      echo "FAIL: $config_scope accepted $invalid_input tracked Renovate working input"; exit 1
+    fi
+    printf '%s\n' "$message" | grep -q 'cannot read the tracked Renovate config as a regular file'
+  done
 done
 
 # spec: tests/policy-workflow-concurrency-test.sh -- the family gate needs an actual queue proof

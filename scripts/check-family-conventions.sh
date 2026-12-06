@@ -18,9 +18,24 @@ fail() { echo "check-family-conventions: $1" >&2; echo "    fix: $2" >&2; status
 renovate_has_regex=no
 # spec: tests/check-family-conventions-1-test.sh -- both routes reject exact copies of direct shared preset values.
 check_renovate_config() {
-  [ -f .github/renovate.json ] || return 0
+  config=.github/renovate.json
+  renovate_index=$(git ls-files --stage -- "$config" 2>/dev/null) || renovate_index=
+  regular_index=yes
+  if [ -z "$renovate_index" ]; then
+    [ "$1" = product ] && [ -f "$config" ] || return 0
+  elif ! printf '%s\n' "$renovate_index" | awk '
+     $1 ~ /^100(644|755)$/ && $3 == "0" && $4 == ".github/renovate.json" { regular++ }
+     END { exit NR != 1 || regular != 1 }
+   '; then
+    regular_index=no
+  fi
+  if [ "$regular_index" != yes ] || [ -L .github ] || [ -L "$config" ] || [ ! -f "$config" ] || [ ! -r "$config" ]; then
+    fail 'cannot read the tracked Renovate config as a regular file' 'restore the regular .github/renovate.json in this checkout'
+    return
+  fi
   preset_work="$(mktemp -d "${TMPDIR:-/tmp}/family-renovate.XXXXXX")"
-  if sh "$SELF/policy/structured/read.sh" read-json .github/renovate.json --out "$preset_work/model"; then
+  if sh "$SELF/policy/structured/read.sh" read-json "$config" --out "$preset_work/model" &&
+     sh "$SELF/policy/structured/bind-source.sh" "$preset_work/model" "$config" json; then
     # spec: tests/check-family-conventions-1-test.sh -- both gates classify the same direct preset metadata.
     if ! LC_ALL=C awk -f "$SELF/policy/renovate-shared-metadata.awk" "$preset_work/model"; then
       fail 'renovate.json needs the canonical schema and shared preset' \
@@ -196,17 +211,7 @@ if [ ! -f "$REL" ]; then
   if git rev-parse --git-dir >/dev/null 2>&1; then
     check_renovate_location checkout
   fi
-  # spec: tests/check-family-conventions-1-test.sh -- the canonical Renovate predicates apply to regular tracked configs regardless of product workflow.
-  if renovate_index=$(git ls-files --stage -- .github/renovate.json 2>/dev/null) && [ -n "$renovate_index" ]; then
-    if printf '%s\n' "$renovate_index" | awk '
-         $1 ~ /^100(644|755)$/ && $3 == "0" && $4 == ".github/renovate.json" { regular++ }
-         END { exit NR != 1 || regular != 1 }
-       ' && [ ! -L .github ] && [ ! -L .github/renovate.json ] && [ -f .github/renovate.json ] && [ -r .github/renovate.json ]; then
-      check_renovate_config checkout
-    else
-      fail 'cannot read the tracked Renovate config as a regular file' 'restore the regular .github/renovate.json in this checkout'
-    fi
-  fi
+  check_renovate_config checkout
   [ "$status" -eq 0 ] || exit "$status"
   echo "check-family-conventions: no $REL — not a product repo, nothing to check"
   exit 0
