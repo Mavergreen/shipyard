@@ -34,4 +34,10 @@ preset '{"automerge":true,"ignoreTests":false,"extends":["config:recommended"],"
 run 1 fail
 preset '{"automerge":true,"ignoreTests":false,"extends":["config:recommended"],"packageRules":[{"matchUpdateTypes":["major"],"description":"Documentation mentioning automerge and ignoreTests"}]}'
 run 0 pass
+# spec: scripts/check-family-conventions.sh -- merely having an untracked
+# validation pin in a consumer does not opt it into exporter policy.
+git -C "$r" rm -f --cached scripts/renovate.pin >/dev/null
+preset '{"automerge":true,"ignoreTests":true,"extends":["config:recommended"]}'
+(cd "$r" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 ||
+  { cat "$w/ordinary"; echo 'FAIL: untracked exporter pin changed ordinary consumer behavior'; exit 1; }
 printf 'PASS: policy-automerge-policy\n'
