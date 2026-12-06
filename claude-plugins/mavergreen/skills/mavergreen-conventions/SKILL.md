@@ -2506,8 +2506,7 @@ without building either:
 
 1. `shipyard-check --explain bundled-requires` <!-- shipyard-policy retired standalone-archive:4 -->
 2. `shipyard-check --explain bundled-requires`<br>`shipyard-check --explain install-requires` <!-- shipyard-policy retired standalone-archive:5 -->
-3. **Add the pkg-only paths**, `--pkg-only SRC=DEST`, where the archive has nothing: an uninstall
-   hook that names the install location, say.
+3. `shipyard-check --explain pkg-derivation` <!-- shipyard-policy retired standalone-archive:6 -->
 
 - **Archive first, then the pkg.** Stage the tree and its apps in a root holding nothing else and
   archive it with `sh "$SHIPYARD_SCRIPTS/stage_standalone.sh" ROOT SHORT VERSION ARCH dist/<archive>`.
