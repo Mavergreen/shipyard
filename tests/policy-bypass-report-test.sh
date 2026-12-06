@@ -50,4 +50,13 @@ sed 's/"repository_reach_status":"observed"/"repository_reach_status":"cannot-re
 run unresolved-scope 2 pass blocked Organization:75 User:9 pull_request 42
 sed 's/"repository_ids":\[42,9007199254740993\]/"repository_ids":[42,42]/' "$w/rules" > "$w/repeated-selector"
 run repeated-selector 2 pass blocked Organization:75 User:9 pull_request 42
+original=$main;main=":${main#?}"
+sed "s/$original/$main/g" "$w/rules" > "$w/invalid-main"
+hash=$(shasum -a 256 < "$w/invalid-main" | cut -d ' ' -f 1)
+rc=0
+sh "$here/scripts/policy/remote.sh" bypass-report --repo o/port --collaborator alice:9 \
+ --expected-main "$main" --ruleset Repository:81 --bypass-actor RepositoryRole:23 --expected-role maintain \
+ --expected-mode always --expected-repository-ids 42 --readback-sha256 "$hash" \
+ < "$w/invalid-main" > "$w/report" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/report" ] || { echo "FAIL: did not reject malformed expected main revision";exit 1; }
 printf 'PASS: policy-bypass-report\n'

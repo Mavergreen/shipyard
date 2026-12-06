@@ -15,7 +15,7 @@ case "$ruleset" in Repository:*|Organization:*);;*)exit 2;;esac
 case "$actor" in User:*|RepositoryRole:*);;*)exit 2;;esac
 case "$role" in write|maintain|admin);;*)exit 2;;esac
 case "$mode" in always|pull_request);;*)exit 2;;esac
-case "$revision:$expected_sha" in *[!0-9a-f:]*)exit 2;;esac
+case "$revision$expected_sha" in *[!0123456789abcdef]*)exit 2;;esac
 [ "${#revision}" = 40 ] && [ "${#expected_sha}" = 64 ] || exit 2
 case "$ids" in ''|*[!0-9,]*)exit 2;;esac
 for id in "$person_id" "${ruleset#*:}" "${actor#*:}";do
