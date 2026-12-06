@@ -1,6 +1,6 @@
 # retired-lines-dir
 
-State: implemented checkout check; required host adoption and prose retirement remain separate.
+State: implemented in ordinary family conventions and strict checkout.
 
 Executable home: `scripts/policy/rules/layout.sh`. Tier: checkout.
 
@@ -11,9 +11,10 @@ a root symlink blocks without following its target. A regular file named
 context is not applicable. No lineage, naming, registry or rename approval is
 inferred from this leaf check.
 
-Ordinary family conventions check 7b rejects tracked entries under the root
-`lines/` directory. It permits untracked leftovers such as AppleDouble files
-after a migration.
+Ordinary family conventions Check 7b rejects tracked entries under the root
+`lines/` directory. It permits empty directories and untracked leftovers such
+as ignored AppleDouble files after a migration. The broader physical-directory
+rule applies in the strict checkout check.
 
 ## Source context
 

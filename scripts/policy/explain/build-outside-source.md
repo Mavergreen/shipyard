@@ -54,6 +54,13 @@ Binding: Finding:  build-outside-source: no sourceDir/build-x86_64 symlink; slas
 >   DIRECTORY and NOT a symlink, so the link shows up as untracked and pollutes
 >   `git status` for everyone. Verified, not assumed.
 
+The later checked instruction preserves the source boundary and Git's directory rule.
+
+> - **Keep `${sourceDir}/build-x86_64` out of the build path, including symlinks.** The shared
+>   toolchain refuses a build path authored inside the checkout even when it resolves to
+>   external storage. A `.gitignore` pattern of `build-x86_64/` matches directories, so that
+>   pattern alone leaves a symlink of the same name visible to Git.
+
 ### a-rust-product-builds-on-linux:3 (1194–1211)
 
 Binding: Finding: EXAMPLE Rust CI YAML illustrates :2 plus history-complete, shipyard-install, build-outside-source and package gates; specific runner timeout is example unless separately required.

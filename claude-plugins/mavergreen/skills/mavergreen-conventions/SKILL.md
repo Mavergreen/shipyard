@@ -450,10 +450,7 @@ run. This is the single cheapest speedup available to this family.
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:23 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:24 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:25 -->
-- **Keep `${sourceDir}/build-x86_64` out of the build path, including symlinks.** The shared
-  toolchain refuses a build path authored inside the checkout even when it resolves to
-  external storage. A `.gitignore` pattern of `build-x86_64/` matches directories, so that
-  pattern alone leaves a symlink of the same name visible to Git.
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:26 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:27 -->
 
 ## Build equivalence: a 10.9 build ≡ a build elsewhere (core invariant)
@@ -3015,7 +3012,7 @@ enforcement.
 | **9.** No `INGREDIENTS.md` row marked ❌ unless it says **untrackable** | An ingredient nobody tracks goes stale silently; a bare ❌ reads as an oversight rather than a decision |
 | **11.** | `shipyard-check --explain upstream-notes-hook` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:15 --> |
 | **12.** A workflow that runs `sign_and_appcast.sh` has some workflow calling `scan-for-key.yml`, on a non-comment line; and every call to `sign_and_appcast.sh` passes `--product` and `--feed-dir` and redirects nothing (`>`, other than `2>`), read as one command across lines that end in `\` | A signing run's logs are public and GitHub masks only the literal secret; `publish-release.yml` refuses a signed release with no scan record, and this catches the missing job on a PR instead — a commented-out mention no longer vouches for the job existing. `sign_and_appcast.sh` writes `<feed-dir>/<product>.xml` itself, so the retired `--pkg … > dist/appcast.xml` call fails here on a PR rather than at signing time |
-| **7b.** No `lines/` directory exists at the repo root | `lines/<id>/` is the RETIRED per-line shape (see "Multiple upstream lines" above) — one repo per upstream line now. A reappearing `lines/` means the retired shape crept back |
+| **7b.** | `shipyard-check --explain retired-lines-dir` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:17 --> |
 | **13.** | `shipyard-check --explain pin-suffix-compared` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:18 --> |
 | **14.** | `shipyard-check --explain notes-generator-only` <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:19 --> |
 | **4b.** A `packageRules` entry touching `automerge` carries a `description` saying why | The family default is ship-if-green. An exception is legitimate only where a bad bump would BUILD FINE AND BE WRONG (swift-toolchain: a minor Swift bump needs `LLVM_BRANCH` to follow, which no regex can infer). Unexplained, an exception is indistinguishable from drift |
