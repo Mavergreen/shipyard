@@ -159,11 +159,7 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   that were never checked out. Any action that needs to know its own version, not just shipyard's,
   hits this same wall.
 
-  Point **GUI/IDE tooling** (CLion, VS Code's CMake Tools, an Xcode wrapper) and launchd jobs at
-  `/usr/local/mavergreen/bin/shipyard-cmake`, by absolute path, as their CMake executable. They never
-  run a login shell, so `paths.d` does not reach them and a bare `shipyard-cmake` is not found; and an
-  IDE's bundled cmake is one of the ones the config refuses, a failure that surfaces as an
-  unexplained configure error inside the IDE.
+<!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:12 -->
 
   CMake.app (`cmake-gui`) uses its own bundled CMake and cannot be pointed at the launcher.
   It can open a build directory first configured with `shipyard-cmake`.
@@ -174,9 +170,7 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   (tarball, pinned SHA-256), `clone_pinned.sh` (git, pinned digest), or `fetch_pinned_source.sh`
   (a commit's tarball, pinned SHA-256).
 
-  `--install` is for **developing shipyard itself**. Install into a prefix of your own and override
-  one configure with `CMAKE_PREFIX_PATH=<that prefix> shipyard-cmake …`; it is searched first, so the
-  launcher appends the installed prefix after yours. The dev copy needs no cmake beside it.
+<!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:15 -->
 - `@v1` is the **moving major tag**; Renovate's native github-actions manager tracks it — **no custom
   manager, no SHA pin, no marker comment** for it. It moves **automatically**: shipyard's `release.yml`
   runs on every push to `main`, derives the version with `scripts/release-version.sh` (shipyard declares `counter`:
@@ -189,14 +183,7 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   job: it is unlikely to break on 10.9, and a break is found quickly. Its tests that need a 10.9 box or
   a modern Mac are listed in `tests/maintainer-tests`, by box, and run by hand: after a release that
   changes the installer, the updater or the 10.9 path, run `sh scripts/maintainer-tests.sh BOX` on each box.
-- **After `install@v1`, use `$SHIPYARD_SCRIPTS`** — the action exports the installed scripts dir.
-  **Everywhere else, source `msc.sh`**: copy `$SHIPYARD_SCRIPTS/templates/msc.sh` to your repo's
-  `build/msc.sh` and `. build/msc.sh`. It honours `SHIPYARD_SCRIPTS` when CI has set it, and otherwise
-  asks `shipyard-cmake` (from `PATH`, else `/usr/local/mavergreen/bin/shipyard-cmake`, so a shell
-  that predates the install still works) where `find_package(MavericksShipyard)` lands — so a
-  `CMAKE_PREFIX_PATH` dev override moves the scripts together with the modules. The gate requires your copy to match the
-  template **byte for byte**: eleven hand-kept copies had already drifted into three variants. Change
-  it in shipyard, not in your repo.
+<!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:17 -->
 - Reuse a sibling checkout of shipyard locally; don't duplicate its logic.
 - **A product that copies scripts out of shipyard copies their closure.** `sh "$SHIPYARD_SCRIPTS/script-closure.sh" NAME...`
   prints, sorted, every path under `scripts/` the named scripts need at run time (themselves, what they source
