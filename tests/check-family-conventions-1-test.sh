@@ -293,6 +293,50 @@ mkdir -p "$work/v5/build"; printf '#!/bin/sh\n: > UPSTREAM_VERSION\n' > "$work/v
 (cd "$work/v5" && git add -A) >/dev/null 2>&1 || exit 1
 (cd "$work/v5" && sh "$S" >/dev/null) || { echo "FAIL derived upstream should pass"; exit 1; }
 
+# spec: scripts/policy/rules/upstream-pin.sh -- ordinary default port and counter inputs agree with the strict pin reader.
+mkrepo "$work/default-upstream"
+pin_repo=$work/default-upstream
+upstream_reject() {
+  if out=$(cd "$pin_repo" && sh "$S" 2>&1); then
+    echo "FAIL: ordinary upstream pin check accepted $1"; exit 1
+  fi
+  printf '%s\n' "$out" | grep -F "$2" >/dev/null || { printf '%s\n' "$out"; exit 1; }
+}
+printf 'v1.2.3\n' > "$pin_repo/UPSTREAM_VERSION"
+git -C "$pin_repo" add UPSTREAM_VERSION
+upstream_reject 'a v-prefixed tracked pin' 'the pin must contain exactly one bare upstream version'
+printf '1.2.3\n2.4.6\n' > "$pin_repo/UPSTREAM_VERSION"
+upstream_reject 'a dirty multiline pin' 'the pin must contain exactly one bare upstream version'
+printf '1.2.3\n\n' > "$pin_repo/UPSTREAM_VERSION"
+upstream_reject 'a trailing empty line' 'the pin must contain exactly one bare upstream version'
+printf '1.2.3\n' > "$pin_repo/UPSTREAM_VERSION"
+(cd "$pin_repo" && sh "$S" >/dev/null) || exit 1
+cp "$pin_repo/UPSTREAM_VERSION" "$work/alternate-upstream"
+rm "$pin_repo/UPSTREAM_VERSION"
+ln -s "$work/alternate-upstream" "$pin_repo/UPSTREAM_VERSION"
+upstream_reject 'a working symlink at the tracked pin' 'the tracked upstream pin is unavailable'
+rm "$pin_repo/UPSTREAM_VERSION"
+printf '1.2.3\n' > "$pin_repo/UPSTREAM_VERSION"
+git -C "$pin_repo" rm -q -f --cached UPSTREAM_VERSION
+upstream_reject 'a bare but untracked root pin' 'the declared port has no tracked root pin or derivation hook'
+printf '#!/bin/sh\n: > UPSTREAM_VERSION\n' > "$pin_repo/build/derive-upstream-version.sh"
+git -C "$pin_repo" add build/derive-upstream-version.sh
+rm "$pin_repo/UPSTREAM_VERSION"
+(cd "$pin_repo" && sh "$S" >/dev/null) || exit 1
+printf 'v1.2.3\n' > "$pin_repo/UPSTREAM_VERSION"
+(cd "$pin_repo" && sh "$S" >/dev/null) || exit 1
+printf '# Inputs\n\n## Versioning\n\n- counter UPSTREAM_VERSION\n' > "$pin_repo/INGREDIENTS.md"
+git -C "$pin_repo" add INGREDIENTS.md
+upstream_reject 'a counter without a tracked root pin' 'the counter scheme requires a tracked root pin'
+printf '1.2.3\n' > "$pin_repo/UPSTREAM_VERSION"
+git -C "$pin_repo" add UPSTREAM_VERSION
+(cd "$pin_repo" && sh "$S" >/dev/null) || exit 1
+printf 'v1.2.3\n' > "$pin_repo/UPSTREAM_VERSION"
+printf '# Inputs\n\n## Versioning\n\n- port build/pin\n' > "$pin_repo/INGREDIENTS.md"
+printf '1.2.3\n' > "$pin_repo/build/pin"
+git -C "$pin_repo" add INGREDIENTS.md build/pin UPSTREAM_VERSION
+(cd "$pin_repo" && sh "$S" >/dev/null) || exit 1
+
 # spec: scripts/check-family-conventions.sh -- check 7b fails a repo with a TRACKED lines/ dir --
 #       golang, nodejs and clang have all migrated off it (2026-09-22), so a reappearing tracked
 #       lines/ means the retired per-line directory shape crept back in, not a legitimate

@@ -1066,6 +1066,16 @@ if _v40="$(sh "$SELF/versioning.sh" 2>/dev/null)"; then
   [ -n "$_v40" ] \
     || fail "INGREDIENTS.md declares no versioning scheme — every release is held to one" \
             "add \"## Versioning\" with \"- <scheme>\" (port, self-upstream-date, semver, date-semver or counter), or \"- <short>: <scheme>\" per product (see the conventions skill, check 40)"
+  # spec: tests/check-family-conventions-1-test.sh -- the ordinary route checks the same tracked default pin as strict checkout.
+  if printf '%s\n' "$_v40" | awk -F '\t' '
+      $2~/^(port|counter)$/ && ($3=="" || $3=="UPSTREAM_VERSION") {found=1}
+      END{exit !found}
+    '; then
+    if ! _default_upstream=$(sh "$SELF/policy/rules/upstream-pin.sh" upstream-pin --ordinary --root .);then
+      fail "${_default_upstream:-the default UPSTREAM_VERSION input could not be inspected}" \
+           'restore a tracked bare upstream pin or the declared port derivation hook'
+    fi
+  fi
 else
   _v40="$(sh "$SELF/versioning.sh" 2>&1 >/dev/null || :)"
   while IFS= read -r _m; do

@@ -7,6 +7,11 @@ tracked file containing one bare version and verifies it through the shared
 source obligation. Custom upstream paths are declared by versioning and fall
 outside this root-pin rule.
 
+Ordinary family conventions uses the same predicate for declared port and
+counter schemes that use the default root pin. It binds the named Git index
+entries and observed working bytes. Custom upstream paths retain their
+existing route.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
