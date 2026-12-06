@@ -6,6 +6,8 @@ Native authority: `scripts/policy/remote.sh`; authenticated observations: `maver
 
 The native exporter binds this registry rule to the existing `github-automerge` capability and the complete source revision. Fresh readable `true` passes; `false` fails and proposes the scoped API operation; unavailable or malformed metadata blocks. `shipyard-check --repo-state` retains the checkout prerequisites and validates the complete Fleet report before exposing this verdict. The default checkout stays offline. Required-check producers, per-update merge policy, runtime credentials and adoption keep their own contracts.
 
+The required repository setting is **Allow auto-merge**. Use `mavergreen-fleet configure --repo OWNER/REPO --root CHECKOUT --dry-run` to inspect a source-bound proposal. For a complete audit and an explicitly authorized apply, Fleet sends the Boolean `allow_auto_merge: true` to the selected repository and checks fresh readback. A repeat with the desired value already verified has no Auto-merge operation.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

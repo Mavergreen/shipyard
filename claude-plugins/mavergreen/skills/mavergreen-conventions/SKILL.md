@@ -580,8 +580,7 @@ waits for a green build. That only works if **your repo produces a CI status che
   — this is the one legitimate use; shipyard itself does it.
 <!-- shipyard-policy retired renovate-automerge:11 -->
 - **For a green-gated PR to merge *promptly*, native auto-merge needs BOTH** (either alone is inert):
-  1. the repo's **"Allow auto-merge"** enabled — off by GitHub default:
-     `gh api -X PATCH repos/OWNER/REPO -f allow_auto_merge=true`; and
+  1. `shipyard-check --explain automerge-enabled` <!-- shipyard-policy retired renovate-automerge:13 -->
   2. **branch protection on `main` requiring the PR build check** — GitHub only *arms* auto-merge when a
      required check is pending. Set `strict:false` (no forced rebases) + `enforce_admins:false`
      (maintainers keep direct-push):
