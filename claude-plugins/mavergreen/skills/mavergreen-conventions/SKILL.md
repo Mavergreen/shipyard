@@ -61,12 +61,12 @@ organization secret and would miss its key rotation.
 
 ## Canonical templates (copy these, not the others)
 
-The family has an older/simpler variant and a current/mature variant. **Start from the mature one.**
+Start new projects with the shared `shipyard-scaffold.sh` initializer documented in the Shipyard README.
 
-| Copy from | For | Notes |
+| Shared entry point | For | Notes |
 |---|---|---|
-| **mavericks-golang** | the whole modern shape: `UPSTREAM_VERSION` + `build/version.sh`, green-gated `release.yml`, `.github/renovate.json` | most complete reference |
-| macho-tools, container-tools | the **deliberate-publish** release model (see below) | when you don't auto-cut on main |
+| `shipyard-scaffold.sh` | version input, shared release-plan caller and owned `.github/renovate.json` | author the product build and release workflow after initialization |
+| `release-model=deliberate` in scaffold facts | the **deliberate-publish** release model (see below) | verify the authored workflow with Shipyard’s Linux preflight |
 
 ## shipyard: consume its facilities, never hand-roll them
 
