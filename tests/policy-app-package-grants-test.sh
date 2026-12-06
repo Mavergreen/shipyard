@@ -51,8 +51,24 @@ verify() {
   sh "$policy/format.sh" validate "$w/report"
 }
 result() { grep -Fq "$(printf 'result\tapp-package-grants\t%s\t' "$1")" "$w/report"; }
+# spec: scripts/policy/app-package-grants.awk -- invalid sample times cannot authorize grant or preview verdicts.
+bad_sample=
+invalid_sample() {
+  sample_case=$1
+  status=0
+  sh "$policy/app-package-grants.sh" --root "$root" --repo "$repo" --revision "$rev" --observations "$2" > "$w/report" 2> "$w/errors" || status=$?
+  if [ "$status" != 2 ];then
+    bad_sample="$bad_sample $sample_case=$status"
+  else
+    sh "$policy/format.sh" validate "$w/report"
+    result blocked
+    grep -Fxq "$(printf 'identity\treported-sampled-at\t-')" "$w/report"
+  fi
+}
 verify 0 "$w/observations.json"
 result pass
+sed 's/2026-12-05T18:30:00Z/2026-12-05T24:00:00Z/' "$w/observations.json" > "$w/impossible-sample"
+invalid_sample grant "$w/impossible-sample"
 # spec: scripts/policy/app-package-grants.sh -- matching evidence cannot pass when the repository origin changes during review.
 grant_real_git=$(command -v git)
 grant_origin_seen=$w/origin-seen
@@ -131,6 +147,13 @@ preview browser-settings observed true write false
 verify 0 "$w/fleet-package.json"
 result pass
 outcomes not-applicable pass
+sed 's/2026-12-05T18:30:00Z/2000-02-29T18:30:00Z/' "$w/fleet-package.json" > "$w/historical-preview"
+verify 0 "$w/historical-preview"
+result pass
+grep -Fxq "$(printf 'identity\treported-sampled-at\t2000-02-29T18:30:00Z')" "$w/report"
+sed 's/2026-12-05T18:30:00Z/2026-02-29T18:30:00Z/' "$w/fleet-package.json" > "$w/impossible-preview"
+invalid_sample fleet-preview "$w/impossible-preview"
+[ -z "$bad_sample" ] || { echo "FAIL: grant receiver accepted impossible UTC timestamps:$bad_sample";exit 1; }
 for invalid in actor source repository command marker authority; do
   case "$invalid" in
     actor) sed 's/"actor_id":46/"actor_id":0/' "$w/fleet-package.json" > "$w/fleet-invalid";;

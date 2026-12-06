@@ -55,7 +55,7 @@ sh "$here/structured/read.sh" read-json "$w/observations" --out "$w/model" &&
   sh "$here/structured/bind-source.sh" "$w/model" "$w/observations" json ||
   report blocked 'the supplied grant observations are unreadable' 'collect complete provider readbacks'
 awk -v repo="$repo" -v revision="$revision" -v source="$source" -v need_app="$app_needed" -v need_package="$package_needed" \
-  -f "$here/remote-package.awk" -f "$here/app-package-grants.awk" "$w/model" > "$w/roles" ||
+  -f "$here/remote-package.awk" -f "$here/utc-timestamp.awk" -f "$here/app-package-grants.awk" "$w/model" > "$w/roles" ||
   report blocked 'the observations do not cover the declared source, repository and organization' 'collect complete matching provider readbacks'
 tab=$(printf '\t')
 IFS="$tab" read -r package app locator sampled < "$w/roles" || exit 2

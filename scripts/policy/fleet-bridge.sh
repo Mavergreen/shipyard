@@ -64,7 +64,7 @@ ended=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 case "$provider_status" in 0|1);;*)blocked 'Fleet did not complete its audit';;esac
 sh "$SELF/structured/read.sh" read-json "$w/provider.json" --out "$w/model" || blocked 'Fleet returned invalid or incomplete JSON'
 deferred_contracts=$(awk -F '\t' '$8=="planned" {n++} END{print n+0}' "$SELF/registry.tsv")
-awk -v deferred_contracts="$deferred_contracts" -v provider_status="$provider_status" -v started="$started" -v ended="$ended" -f "$SELF/fleet-bridge-read.awk" "$w/desired" "$w/model" > "$w/records" || blocked 'Fleet report did not cover this source and its complete requirements'
+awk -v deferred_contracts="$deferred_contracts" -v provider_status="$provider_status" -v started="$started" -v ended="$ended" -f "$SELF/utc-timestamp.awk" -f "$SELF/fleet-bridge-read.awk" "$w/desired" "$w/model" > "$w/records" || blocked 'Fleet report did not cover this source and its complete requirements'
 sh "$SELF/remote.sh" export --root "$root" --repo "$repo" --revision "$revision" > "$w/after" || blocked 'source configuration changed during audit'
 cmp -s "$w/desired" "$w/after" || blocked 'source or selected policy changed during audit'
 current_origin=$(sh "$SELF/git-read.sh" "$root" github-repository 2>/dev/null) || current_origin=

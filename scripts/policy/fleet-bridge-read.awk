@@ -5,16 +5,7 @@ function problem(s) {print "fleet-bridge: " s > "/dev/stderr";bad=1}
 function scalar(p,t) {return types[p]==t}
 function value(p) {return values[p]}
 function positive(p) {return scalar(p,"number") && value(p)~/^[1-9][0-9]*$/}
-function stamp(p, t,y,m,d,h,mi,se,days) {
- t=value(p)
- if(!scalar(p,"string") || t!~/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/)return 0
- y=substr(t,1,4)+0;m=substr(t,6,2)+0;d=substr(t,9,2)+0
- h=substr(t,12,2)+0;mi=substr(t,15,2)+0;se=substr(t,18,2)+0
- if(y<1 || m<1 || m>12 || h>23 || mi>59 || se>59)return 0
- days=31;if(m==4 || m==6 || m==9 || m==11)days=30
- if(m==2)days=(y%400==0 || (y%4==0 && y%100!=0))?29:28
- return d>=1 && d<=days
-}
+function stamp(p) {return scalar(p,"string") && valid_utc_timestamp(value(p))}
 FILENAME==ARGV[1] {
  if($1=="identity")identity[$2]=$3
  if($1=="desired") {k=$2 SUBSEP $3;required[k]=$4;rules[++n]=$2;subjects[n]=$3}

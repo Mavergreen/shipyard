@@ -4,7 +4,7 @@ BEGIN {FS=OFS="\t"}
 function typed(path,type,want) {return K[path]=="scalar" && T[path]==type && ("@" V[path])==("@" want)}
 function id(path) {return K[path]=="scalar" && T[path]=="number" && V[path]~/^[1-9][0-9]*$/}
 function timestamp(path) {
- return K[path]=="scalar" && T[path]=="string" && length(V[path])==20 && V[path]~/^[0-9-]+T[0-9:]+Z$/
+ return K[path]=="scalar" && T[path]=="string" && valid_utc_timestamp(V[path])
 }
 $1~/^(map|list|scalar)$/ {K[$2]=$1;T[$2]=$3;V[$2]=$4}
 END {

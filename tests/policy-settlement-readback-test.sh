@@ -107,6 +107,16 @@ awk -F '\t' '
  $5~/declared grants match the reviewed main/ {r++}
  END{exit !(authority==1 && r==1)}
 ' "$w/report"
+# spec: scripts/policy/settle-report.sh -- retained reports need a real UTC date, without a freshness window.
+sed 's/2026-12-05T17:25:00Z/2000-02-29T17:25:00Z/' "$w/readback.json" > "$w/leap-readback"
+verify < "$w/leap-readback" > "$w/report" || { echo 'FAIL: rejected a valid historical settlement date';exit 1; }
+grep -Fxq "$(printf 'identity\treported-sampled-at\t2000-02-29T17:25:00Z')" "$w/report"
+sed 's/2026-12-05T17:25:00Z/1900-02-29T17:25:00Z/' "$w/readback.json" > "$w/impossible-readback"
+rc=0;verify < "$w/impossible-readback" > "$w/report" || rc=$?
+[ "$rc" = 2 ] || { echo "FAIL: settlement accepted impossible UTC date (exit $rc)";exit 1; }
+sh "$policy/format.sh" validate "$w/report"
+grep -Fq "$(printf 'result\trepo-settle-complete\tblocked\t')" "$w/report"
+grep -Fxq "$(printf 'identity\treported-sampled-at\t-')" "$w/report"
 # spec: scripts/policy/settle-report.sh -- a matching supplied digest cannot promote dirty bytes concealed by Git index hints.
 cp "$root/.github/workflows/ci.yml" "$w/original-ci.yml"
 git -C "$root" update-index --assume-unchanged .github/workflows/ci.yml
