@@ -125,15 +125,16 @@ check_user_presets() {
 }
 check_user_presets
 
-# spec: tests/policy-transition-exit-test.sh tests/policy-automerge-policy-test.sh -- reuse
-#       the frozen checkout rule and its record contract at the ordinary entry point.
+# spec: tests/policy-transition-exit-test.sh tests/policy-automerge-policy-test.sh
+#       tests/policy-scaffold-drift-test.sh -- both entry points use the frozen rule.
 check_frozen_checkout_rule() (
   rule_file=$1
   rule_id=$2
+  shift 2
   work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-frozen.XXXXXX") || exit 2
   trap 'rm -rf "$work"' EXIT
   policy=$SELF/policy
-  sh "$policy/snapshot.sh" --tracked-only --root . --out "$work/source" || exit 2
+  sh "$policy/snapshot.sh" --root . --out "$work/source" "$@" || exit 2
   sh "$policy/rules/$rule_file" "$rule_id" --root . --snapshot "$work/source" \
     > "$work/report" || exit 2
   sh "$policy/format.sh" validate "$work/report" || exit 2
@@ -155,7 +156,7 @@ check_frozen_checkout_rule() (
 if preset_export_pin=$(sh "$SELF/policy/git-read.sh" . ls-files --cached -- scripts/renovate.pin 2>/dev/null) &&
    [ "$preset_export_pin" = scripts/renovate.pin ]; then
   preset_export_status=0
-  check_frozen_checkout_rule renovate.sh automerge-policy || preset_export_status=$?
+  check_frozen_checkout_rule renovate.sh automerge-policy --tracked-only || preset_export_status=$?
   case "$preset_export_status" in
     0) ;;
     1) status=1 ;;
@@ -170,11 +171,24 @@ if [ -n "$transition_index" ] || [ -e compatibility-decisions.tsv ] || [ -L comp
    [ -e transition-decisions.tsv ] || [ -L transition-decisions.tsv ] ||
    [ -e transition-exits.tsv ] || [ -L transition-exits.tsv ]; then
   transition_status=0
-  check_frozen_checkout_rule transitions.sh transition-plan-current || transition_status=$?
+  check_frozen_checkout_rule transitions.sh transition-plan-current --tracked-only || transition_status=$?
   case "$transition_status" in
     0) ;;
     1) status=1 ;;
     *) fail 'could not check the temporary source exit plan' 'restore the tracked decisions, plan records and readable Git checkout' ;;
+  esac
+fi
+
+# spec: tests/policy-scaffold-drift-test.sh -- check explicitly scaffolded
+#       projects even before a release workflow has been authored.
+if [ -e .shipyard-scaffold.tsv ] || [ -L .shipyard-scaffold.tsv ] ||
+   git ls-files --error-unmatch -- .shipyard-scaffold.tsv >/dev/null 2>&1; then
+  scaffold_status=0
+  check_frozen_checkout_rule scaffold.sh scaffold-drift || scaffold_status=$?
+  case "$scaffold_status" in
+    0) ;;
+    1) status=1 ;;
+    *) fail 'could not verify the declared scaffold' 'restore a valid tracked scaffold manifest and readable checkout' ;;
   esac
 fi
 

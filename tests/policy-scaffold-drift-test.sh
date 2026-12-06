@@ -26,6 +26,20 @@ run() {
  [ "$rc" = "$expected" ] || { echo "FAIL: $verdict returned $rc, expected $expected";cat "$w/error" "$w/report";exit 1; }
  sh "$scripts/policy/format.sh" validate "$w/report"
  assert_result "$verdict" "$w/report"
+ [ "$#" = 0 ] || return 0
+ ordinary_expected=$expected
+ [ "$expected" != 2 ] || ordinary_expected=1
+ ordinary_status=0
+ (cd "$r" && sh "$scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 || ordinary_status=$?
+ if [ "$ordinary_status" != "$ordinary_expected" ]; then
+   cat "$w/ordinary"
+   printf 'FAIL: ordinary scaffold %s returned %s, expected %s\n' "$verdict" "$ordinary_status" "$ordinary_expected"
+   exit 1
+ fi
+ case "$verdict" in
+   fail) grep -Eq 'owned (file|mode) drift: build/release-plan[.]sh' "$w/ordinary" ;;
+   blocked) grep -Fq 'could not validate source-bound owned files' "$w/ordinary" ;;
+ esac
 }
 run 0 pass
 [ ! -e "$w/ran" ] && [ "$(cat "$r/README.md")" = 'Product-owned README' ] ||
