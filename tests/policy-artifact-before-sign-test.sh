@@ -180,6 +180,11 @@ RACE
  actions_download_modes "$w/transport-ready-bundle"
  REPLAY_EVIDENCE_BUNDLE=$w/transport-ready-bundle replay_assets 0 'verified final-byte replay' sdl3 "$replay_mode" "$replay_target"
  grep -qxF "$w/dist/sdl3-$v.pkg" "$w/replay-outputs"
+ # spec: scripts/policy/artifact-readers.sh -- an identical executable at a different invocation cannot replay downloaded evidence.
+ mkdir "$w/replay-reader-alias"
+ ln -s "$LIPO" "$w/replay-reader-alias/llvm-lipo"
+ REPLAY_EVIDENCE_BUNDLE=$w/transport-ready-bundle LIPO="$w/replay-reader-alias/llvm-lipo" \
+  replay_assets 1 'selected reader context changed since observation' sdl3 "$replay_mode" "$replay_target"
  reject_bundle() {
   name=$1;reason=$2
   finalize bundle "$name" 2

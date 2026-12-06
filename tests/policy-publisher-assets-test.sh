@@ -109,7 +109,15 @@ verify() {
 }
 verify release-assets-complete 0 "$original" published-artifact
 awk -F '\t' '$1=="result" && $3=="pass" {seen[$4]++}
- END{exit seen["requested-final-byte-replay"]!=1 || seen["final-byte-replay-download-refused"]!=1 || seen["final-byte-replay-refused"]!=1}' "$w/published-artifact.report"
+ END{exit seen["requested-final-byte-replay"]!=1 || seen["final-byte-replay-download-refused"]!=1 ||
+   seen["final-byte-replay-readers-refused"]!=1 || seen["final-byte-replay-refused"]!=1}' "$w/published-artifact.report" ||
+ { echo 'FAIL: requested final-byte replay does not prove required reader provisioning';exit 1; }
+sed '/id: final-replay-readers/s/final-replay-readers/missing-reader-step/' "$original" > "$w/missing-reader-step.yml"
+verify release-assets-complete 1 "$w/missing-reader-step.yml" missing-reader-step
+awk '/^        id: final-replay-readers$/ {print; getline; print "        if: always()"; next} {print}' "$original" > "$w/unguarded-readers.yml"
+verify release-assets-complete 1 "$w/unguarded-readers.yml" unguarded-readers
+awk '{print} /^        id: final-replay-readers$/ {print "        continue-on-error: true"}' "$original" > "$w/optional-readers.yml"
+verify release-assets-complete 1 "$w/optional-readers.yml" optional-readers
 awk '{print} /^          path: [.]final-byte-replay$/ {print "          run-id: 42"}' "$original" > "$w/foreign-final-replay.yml"
 verify release-assets-complete 1 "$w/foreign-final-replay.yml" foreign-final-replay
 sed '/PUBLISHER_FINAL_REPLAY_MODE:/d' "$original" > "$w/unbound-final-replay.yml"
