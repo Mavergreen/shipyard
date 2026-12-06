@@ -2,7 +2,9 @@
 
 State: implemented at the lifecycle preflight.
 
-The read-only Fleet preflight binds complete issue and pull request observations to the repository and revision. It excludes the Renovate Dependency Dashboard issue and surfaces each other open item for explicit review. A missing collection blocks preflight. A maintainer still decides each surfaced item's relevance and any response.
+With a Fleet build that exposes `preflight`, the read-only command binds complete issue and pull request observations to the repository and revision. It excludes the Renovate Dependency Dashboard issue and surfaces each other open item for explicit review. A missing collection blocks preflight. A maintainer still decides each surfaced item's relevance and any response.
+
+For releases without `preflight`, use the paginated, read-only GitHub CLI example in the guide. A failed page leaves the inventory incomplete. Fleet `attention` reports selected findings for review.
 
 ## Source context
 
