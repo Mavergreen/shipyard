@@ -1,5 +1,19 @@
 # platform: host-agnostic
 # spec: tests/policy-build-output-ignore-test.sh -- share command and preset readers with the legacy gate.
+# spec: tests/check-family-conventions-1-test.sh -- select the tracked regular workflow and preset inputs in the ordinary gate.
+policy_worktree_build_sources() (
+ root=$1
+ sh "$policy/git-read.sh" "$root" ls-files --stage -- CMakePresets.json .github/workflows > "$output_work/build-source-index" || return 2
+ SHIPYARD_VENDORED_SCOPES="${vendored_scopes-}" awk -f "$policy/../lib/vendored-filter.awk" "$output_work/build-source-index" > "$output_work/build-source-authored" || return 2
+ awk -F '\t' '
+  $2~/^"[.]github\/workflows\/[^\/]+[.]ya?ml"$/ {bad=1}
+  $2=="CMakePresets.json" || $2~/^[.]github\/workflows\/[^\/]+[.]ya?ml$/ {
+   if(NF!=2 || $1!~/^100(644|755) [a-f0-9]+ 0$/ || seen[$2]++)bad=1
+   else print $2
+  }
+  END{exit bad?2:0}
+ ' "$output_work/build-source-authored"
+)
 policy_shell_outputs() {
  awk -v check=cmake-build-output -v outside_checkout="${outside_checkout:-0}" -f "$policy/../host-tools.awk" "$2" > "$output_work/arguments" || return 2
  awk -v cwd="$1" '{print cwd "\t" $0}' "$output_work/arguments" >> "$output_work/paths"
