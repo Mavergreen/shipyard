@@ -417,9 +417,10 @@ run. This is the single cheapest speedup available to this family.
   ```json
   {"name": "x86_64", "inherits": "mavericks-x86_64"}
   ```
-  `${sourceDirName}` is the name of the checkout directory, so it differs per
-  checkout — this matters because shipyard itself has three checkouts in this tree
-  at once, and a repo can be checked out under more than one path spelling. A
+  `${sourceDirName}` is the final component of the checkout path. Checkouts with
+  different directory names get distinct build directories under the same root.
+  If two checkouts have the same directory name, give each its own
+  `MAVERICKS_BUILD_ROOT` so they use separate caches. A
   `binaryDir` that did not vary by checkout would make two checkouts of the same
   repo share one `CMakeCache.txt`, and CMake would refuse to reconfigure either one
   ("does not match the source ... used to generate cache"). Leaving `binaryDir` out
