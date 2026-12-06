@@ -95,7 +95,7 @@ SETTLEMENT_READBACK_OFFLINE=yes
 export SETTLEMENT_READBACK_OFFLINE
 verify() {
  sh "$policy/remote.sh" settle-report --root "$root" --repo Mavergreen/widget --expected-main "$main" \
-  --review "$w/review" --review-sha256 "$review_digest"
+  --review "${1:-$w/review}" --review-sha256 "${2:-$review_digest}"
 }
 verify < "$w/readback.json" > "$w/report" || { cat "$w/report";exit 1; }
 sh "$policy/format.sh" validate "$w/report"
@@ -135,6 +135,21 @@ do
  sh "$policy/format.sh" validate "$w/report"
  awk -F '\t' '$1=="result" && $2=="repo-settle-complete" && $3=="blocked" {n++} END{exit n!=1}' "$w/report"
 done
+# spec: scripts/policy/settle-report.awk -- two matching receipts cannot override the declared auto-merge policy.
+sed 's/"allow_auto_merge":true/"allow_auto_merge":false/' "$w/review" > "$w/disabled-review"
+sed 's/"allow_auto_merge":true/"allow_auto_merge":false/' "$w/readback.json" > "$w/disabled-readback"
+if cmp -s "$w/disabled-review" "$w/review" || cmp -s "$w/disabled-readback" "$w/readback.json";then
+ echo 'FAIL: auto-merge fixture did not change both supplied inputs';exit 1
+fi
+shasum -a 256 < "$w/disabled-review" > "$w/hash"
+read -r disabled_review_digest rest < "$w/hash"
+rc=0;verify "$w/disabled-review" "$disabled_review_digest" < "$w/disabled-readback" > "$w/report" || rc=$?
+[ "$rc" = 2 ] || { echo 'FAIL: matching disabled auto-merge unexpectedly settled';exit 1; }
+sh "$policy/format.sh" validate "$w/report"
+awk -F '\t' '
+ $1=="result" && $2=="repo-settle-complete" && $3=="blocked" && $5~/auto-merge.*declared source policy/ {n++}
+ END{exit n!=1}
+' "$w/report"
 # spec: scripts/policy/settle-report.sh -- a changed Git remote invalidates the reviewed source identity even with the same clean commit.
 SETTLEMENT_REAL_GIT=$(command -v git)
 SETTLEMENT_SOURCE_ROOT=$root
