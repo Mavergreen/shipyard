@@ -30,7 +30,7 @@ if ! awk -v guest="$guest" -v directory="$directory" -v product="$2" -v suite="$
   install="sudo installer -pkg \"" directory "/" product "-$" version ".pkg\" -target /"
   test="sh " suite " \"$" version "\""
   if(probe_artifact=="sdl3-smoke") {
-   dual=1
+   lines=10
    expected[1]="set -eu"
    expected[2]="sw_vers"
    expected[3]="sudo -n true || { echo \"installer requires passwordless sudo\"; exit 1; }"
@@ -42,11 +42,30 @@ if ! awk -v guest="$guest" -v directory="$directory" -v product="$2" -v suite="$
    expected[9]=test " smoke/sdl3-mavericks-smoke"
    expected[10]="sh build/launch-updater.sh"
   }
+  if(probe_artifact=="prospero-cross-tests") {
+   lines=15
+   quote=sprintf("%c",39)
+   expected[1]="set -eu"
+   expected[2]="sw_vers"
+   expected[3]="SDLV=\"$(tr -d " quote "[:space:]" quote " < components/sdl3/version)\""
+   expected[4]="sh build/check-sdl3-companion.sh \"$SDLV\" dist/build-info-release.txt \"dist/sdl3-$SDLV.pkg\""
+   expected[5]="sudo -n true || { echo \"installer requires passwordless sudo\"; exit 1; }"
+   expected[6]="if [ -x /usr/local/bin/mavergreen ]; then"
+   expected[7]="[ ! -f /usr/local/mavergreen/prospero/mavergreen.plist ] || sudo /usr/local/bin/mavergreen uninstall prospero"
+   expected[8]="[ ! -f /usr/local/mavergreen/sdl3/mavergreen.plist ] || sudo /usr/local/bin/mavergreen uninstall sdl3"
+   expected[9]="fi"
+   expected[10]="sudo installer -pkg \"dist/sdl3-$SDLV.pkg\" -target /"
+   expected[11]=install
+   expected[12]="/usr/local/bin/mavergreen check"
+   expected[13]="sh tests/cross-on-target.sh cross-tests/prospero-cross-tests"
+   expected[14]=test
+   expected[15]="sh build/launch-updater.sh"
+  }
  }
  {
   sub(/^[[:space:]]+/,""); sub(/[[:space:]]+$/,"")
   if($0=="" || /^#/)next
-  if(dual){if($0!=expected[++i])bad=1;next}
+  if(lines){if($0!=expected[++i])bad=1;next}
   if(guest && i==2 && ($0=="sw_vers" ||
       $0=="if [ -e /Library/Developer/CommandLineTools ]; then echo \"this guest has the Command Line Tools\"; else echo \"this guest has no Command Line Tools\"; fi" ||
       $0~/^sudo -n true \|\| \{ echo "[A-Za-z0-9_.,: \047-]+"; exit 1; \}$/))next
@@ -59,9 +78,10 @@ if ! awk -v guest="$guest" -v directory="$directory" -v product="$2" -v suite="$
   if(i==5 && $0=="sh build/launch-updater.sh")next
   bad=1
  }
- END {exit (bad || (dual ? i!=10 : i<4))}
+ END {exit (bad || (lines ? i!=lines : i<4))}
 ' "$w/shell";then fail;fi
 printf 'package-smoke-source: same-run artifact %s supplies the versioned %s package to %s\n' "$name" "$2" "$3"
-if [ "$probe_artifact" != - ];then
- printf 'package-smoke-source: same-run smoke artifact %s supplies both SDL probes to the guest suite\n' "$probe_artifact"
-fi
+case "$probe_artifact" in
+ sdl3-smoke) printf 'package-smoke-source: same-run smoke artifact %s supplies both SDL probes to the guest suite\n' "$probe_artifact" ;;
+ prospero-cross-tests) printf 'package-smoke-source: same-run smoke artifact %s supplies the verified Prospero probes and Ariel fixtures\n' "$probe_artifact" ;;
+esac

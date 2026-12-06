@@ -18,6 +18,13 @@ session. The source check binds both downloads, the versioned install, and
 the exact probe command. The package and probe run still need an observed
 guest result.
 
+The Prospero route carries a snapshot beside its separately downloaded
+cross-suite tree. The runner verifies the complete download and publishes a
+separate copy with the five declared executable modes. The source check
+binds that tree to the guest suite and requires the pinned SDL3 companion
+check before installation. The guest still measures the actual package
+installation, cross-suite, GUI and updater behavior.
+
 The published Recaulk `20261201.1` dispatch at `1ade7d41` passed its
 `on-mavericks` job before publication. The job downloads the run's package,
 checks that any previous Recaulk installation is gone, and invokes the normal
