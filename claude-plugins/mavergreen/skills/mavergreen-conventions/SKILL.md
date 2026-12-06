@@ -213,7 +213,7 @@ updaters, signing, or compat checks:**
 | `mavericks_add_updater_app · MavericksSparkle · stage_updater.sh` | `shipyard-check --explain shared-helper-only`<br>`shipyard-check --explain updater` <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:30 --> | |
 | `apply_patches.sh SRC PATCHDIR` | `shipyard-check --explain shared-helper-only`<br>`shipyard-check --explain patches-applied-once` <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:31 --> | |
 | `build_component_pkg.sh` · `set_install_floor.sh` | builds a component `.pkg`; stamps the 10.9.5 install floor on a product `.pkg` (see "Seam hosts", below) | `pkgbuild`, `productbuild`, editing the pkg Distribution |
-| `sign_and_appcast.sh` · `gen_appcast.sh` | EdDSA-signs + renders the appcast (fetches `ed25519-sign` via `gh`) | rolling your own signing |
+| `sign_and_appcast.sh` · `gen_appcast.sh` | Signs with EdDSA and renders the appcast. The default signer and verifier come from the checksummed release in `ed25519.pin` | rolling your own signing |
 | `mavericks_fetch` · `MavericksFetch` · `mavericks_fetch.sh` (`shipyard_fetch_pinned`, `shipyard_fetch_verified`) | fetches a tarball against a pinned SHA-256 | ad-hoc `curl` |
 | `shipyard_curl · mavericks_fetch.sh` | `shipyard-check --explain download-retries`<br>`shipyard-check --explain shared-helper-only` <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:35 --> | |
 | `fetch_pinned_source.sh` | `shipyard-check --explain source-tarball-pinned`<br>`shipyard-check --explain source-digest-pinned`<br>`shipyard-check --explain fetch-verified` <!-- shipyard-policy retired shipyard-consume-its-facilities-never-hand-roll-them:36 --> | |
