@@ -95,7 +95,10 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
    github-secret-eligibility)
     # spec: tests/policy-remote-test.sh -- Eligibility and runtime validity are distinct capabilities.
     if [ "$desired" != organization ];then remedy=unsupported-secret-scope
-    elif [ "$status" = missing ];then verdict=fail;provider=interaction;operation=request-existing-signing-key;remedy=$operation
+    elif [ "$status" = missing ];then
+     if [ "$locator" = "/orgs/${subject%%/*}/actions/secrets" ];then verdict=fail;provider=interaction;operation=request-existing-signing-key;remedy=$operation
+     else remedy=secret-eligibility-needs-scope-evidence;value=;fi
+    elif [ "$locator" != "secret-metadata:$subject/SPARKLE_PRIVATE_KEY" ];then remedy=secret-eligibility-needs-scope-evidence;value=
     else
      printf '%s' "$value" | sh "$SELF/format.sh" decode > "$w/secret.json" || exit 2
      rm -f "$w/secret.model"

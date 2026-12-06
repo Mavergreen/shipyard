@@ -12,6 +12,11 @@ input() {
  rule=$1;cap=$2;desired=$3;status=$4;value=$5
  case "$cap" in
   github-actions-policy)locator=/repos/Mavergreen/demo/actions/permissions/workflow;;
+  github-secret-eligibility)
+   case "$status" in
+    missing)locator=/orgs/Mavergreen/actions/secrets;;
+    *)locator=secret-metadata:Mavergreen/demo/SPARKLE_PRIVATE_KEY;;
+   esac;;
   github-topics)locator=/repos/Mavergreen/demo/topics;;
   *)locator=/repos/Mavergreen/demo;;
  esac
@@ -69,12 +74,41 @@ awk -F '\t' 'BEGIN{OFS=FS} $1=="desired" || $1=="observation" {$3="Mavergreen/ot
 cp "$w/wrong-subject" "$w/input"
 reject_mismatched_setting automerge-unbound-subject
 [ -z "$mismatched" ] || { echo "FAIL: accepted unbound repository settings:$mismatched";exit 1; }
+# spec: scripts/policy/remote.sh -- eligibility cannot consume a different repository or inventory endpoint.
+secret_eligible='{"name":"SPARKLE_PRIVATE_KEY","visibility":"selected","repository_id":123,"repository_private":false,"selected_repository":true,"repository_shadow":false}'
+secret_unselected='{"name":"SPARKLE_PRIVATE_KEY","visibility":"selected","repository_id":123,"repository_private":false,"selected_repository":false,"repository_shadow":false}'
+mismatched=
+reject_mismatched_secret() {
+ label=$1;rc=0
+ sh "$S" evaluate < "$w/input" > "$w/report" 2> "$w/error" || rc=$?
+ if [ "$rc" != 2 ] || grep -q '^intent[[:space:]]' "$w/report";then
+  mismatched="$mismatched $label=$rc"
+ elif [ "$label" = foreign-secret-subject ];then
+  [ ! -s "$w/report" ] || { echo 'FAIL: foreign secret subject published a receipt';exit 1; }
+ else
+  awk -F '\t' '$1=="result" && $3=="blocked" && $5=="" {n++} END{exit n!=1}' "$w/report" ||
+   { echo "FAIL: $label did not publish a scoped blocked result";exit 1; }
+ fi
+}
+input github-secret-eligibility github-secret-eligibility organization observed "$secret_eligible" secret-metadata:Mavergreen/other/SPARKLE_PRIVATE_KEY
+reject_mismatched_secret other-repo-eligibility
+input github-secret-eligibility github-secret-eligibility organization observed "$secret_unselected" /orgs/Mavergreen/actions/secrets
+reject_mismatched_secret unbound-grant
+input github-secret-eligibility github-secret-eligibility organization missing - /orgs/Other/actions/secrets
+reject_mismatched_secret unrelated-org-missing
+input github-secret-eligibility github-secret-eligibility organization missing - /repos/Mavergreen/demo/actions/secrets
+reject_mismatched_secret unrelated-endpoint-missing
+input github-secret-eligibility github-secret-eligibility organization observed "$secret_eligible" secret-metadata:Mavergreen/other/SPARKLE_PRIVATE_KEY
+awk -F '\t' 'BEGIN{OFS=FS} $1=="desired" || $1=="observation" {$3="Mavergreen/other"} {print}' "$w/input" > "$w/wrong-subject"
+cp "$w/wrong-subject" "$w/input"
+reject_mismatched_secret foreign-secret-subject
+[ -z "$mismatched" ] || { echo "FAIL: accepted unbound signing metadata:$mismatched";exit 1; }
 input github-secret-eligibility github-secret-eligibility organization missing -
 run 1
 awk -F '\t' '$1=="intent" && $4=="interaction" && $5=="request-existing-signing-key" {ok=1} $1=="intent" && $5~/create|generate|rotate/ {bad=1} END {exit !(ok && !bad)}' "$w/report"
-input github-secret-eligibility github-secret-eligibility organization observed '{"name":"SPARKLE_PRIVATE_KEY","visibility":"selected","repository_id":123,"repository_private":false,"selected_repository":true,"repository_shadow":false}'
+input github-secret-eligibility github-secret-eligibility organization observed "$secret_eligible"
 run 0
-input github-secret-eligibility github-secret-eligibility organization observed '{"name":"SPARKLE_PRIVATE_KEY","visibility":"selected","repository_id":123,"repository_private":false,"selected_repository":false,"repository_shadow":false}'
+input github-secret-eligibility github-secret-eligibility organization observed "$secret_unselected"
 run 1
 awk -F '\t' '$1=="intent" && $5=="grant-secret-repository" {ok=1} END{exit !ok}' "$w/report"
 input github-secret-eligibility github-secret-eligibility organization observed '{"name":"SPARKLE_PRIVATE_KEY","visibility":"selected","repository_id":123,"repository_private":false,"selected_repository":true,"repository_shadow":true}'

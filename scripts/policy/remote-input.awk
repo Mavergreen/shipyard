@@ -32,6 +32,10 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
    if($6!="repository")fail("invalid repository settings requirement")
    settings_subject[$3]=1
   }
+  if($4=="github-secret-eligibility") {
+   if($6!="repository")fail("invalid repository secret eligibility requirement")
+   secret_eligibility_subject[$3]=1
+  }
   if($4=="github-repository-visibility" || $2=="repo-public") {
    if($4!="github-repository-visibility" || $2!="repo-public" || $5!="public" || $6!="repository")fail("invalid public repository requirement")
    visibility_subject=$3
@@ -81,6 +85,7 @@ END {
   }
  }
  for(subject in settings_subject)if(subject!=values["repository"])fail("wrong repository settings subject")
+ for(subject in secret_eligibility_subject)if(subject!=values["repository"])fail("wrong repository secret eligibility subject")
  if(visibility_subject!="" && visibility_subject!=values["repository"])fail("wrong public repository subject")
  if(!github_repository_valid(values["repository"]))fail("invalid GitHub repository identity")
  if(length(values["source-sha256"])!=64 || values["source-sha256"]!~/^[0-9a-f]+$/)fail("invalid source digest")
