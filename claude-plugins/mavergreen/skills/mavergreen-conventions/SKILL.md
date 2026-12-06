@@ -916,7 +916,8 @@ a new line repo is warranted.
 5. `sh scripts/setup-family-repo.sh settle <product>-<line>` once `main` has its workflows: auto-merge,
    branch protection requiring each PR workflow's `required (<stem>)` gate, plus the conventions
    job where a caller exists (read from `main`'s tracked workflow files), and the rest of the family's
-   settings.
+   settings. For a change of default branch from bootstrap to `main`, see "Creating a family repo"
+   for the read-only review and the check of the final provider readback.
 6. Check that the organization's `SPARKLE_PRIVATE_KEY` access covers the new public repository.
    Do not add a repository-level copy (see Sparkle updater).
 7. Get a README a human has read (`publish-release.yml` refuses a first release without one).
@@ -3246,14 +3247,19 @@ through `scripts/setup-family-repo.sh`, so every repo starts with the same setti
    first branch. The dmg-codecs setup note recorded an empty workflow inventory and a dispatch 404
    before `main` on 2026-11-26. Use the exact branch and run evidence to distinguish excluded
    workflows from unavailable observations.
-3. `sh scripts/setup-family-repo.sh settle NAME` again: with `main` there, it moves the open PRs based
-   on the first-push branch to `main`, makes `main` the default branch and protects it, requiring what
-   `scripts/required-checks.sh` prints for `main`'s workflow files: each PR workflow's
-   `required (<stem>)` and the conventions job, where a caller exists (name the checks instead to
-   choose; a PR workflow with no such gate makes settle fail). Without that protection auto-merge is
-   inert (see Renovate, above).
-   Delete the first-push branch only after this: deleting a PR's base closes the PR, and Renovate
-   reads that as a rejection and ignores the update (python-315 and make, 2026-10-18).
+3. With `main` present, `sh scripts/setup-family-repo.sh settle NAME` moves the open PRs based on the
+   first-push branch to `main`, protects `main`, and makes it the default branch. It requires the
+   contexts printed by `scripts/required-checks.sh` for `main`'s tracked workflows, including each PR
+   workflow's `required (<stem>)` and the conventions job where a caller exists. You can also name
+   the checks explicitly. A PR workflow with no applicable gate makes automatic discovery fail.
+   Without that protection auto-merge is inert (see Renovate, above).
+   For a source-bound bootstrap-to-`main` readback, save the result of the read-only
+   `sh scripts/setup-family-repo.sh settle-review NAME` and its SHA-256 before changing the default
+   branch. See `shipyard-check --explain repo-settle-complete` for checking the final supplied
+   observations against that review. The receipt checks that the old branch is retained and every
+   reviewed pull request is observed open on `main`.
+   Before deleting the first-push branch, confirm the retargeted PRs. Deleting a PR's base closes it,
+   and Renovate reads that as a rejection and ignores the update (python-315 and make, 2026-10-18).
 4. Verify the grants required by the repo's workflows. A workflow using `Mavergreen/mavericks-vm`
    needs Write on the org's `mavericks-vm-images` package. A workflow using the pins bot needs the
    `mavergreen-pins-bot` installation to cover the repo. For missing grants, have an authorized
