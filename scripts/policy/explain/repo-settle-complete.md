@@ -19,12 +19,15 @@ preflight as a read-only report. It binds the sampled `main` revision, the
 old default branch and open pull requests to be retargeted, the named check
 contexts, and the planned repository and Actions settings. It checks those
 provider identities again before reporting the plan. Exact pull-request
-workflow producer proof and post-mutation readback remain separate.
+workflow producer proof and post-mutation readback remain separate. Save the
+review and its SHA-256 before changing the default branch, then use that
+same review to check the final readback.
 
 A supplied readback can be checked offline with
 `sh scripts/policy/remote.sh settle-report --root DIR --repo OWNER/NAME --expected-main SHA --review FILE --review-sha256 SHA`.
 It binds the reviewed bootstrap branch and PR list to the exact clean
-`main` checkout and readback. Supply a normalized
+`main` checkout and readback. The verifier rechecks the local origin and clean
+checkout before emitting a pass. Supply a normalized
 `shipyard-settlement-readback/v1` JSON record with the sampling time,
 repository and organization IDs, branch revisions, old-base pull
 inventory, retargeted pull results, repository and Actions settings,
