@@ -1403,12 +1403,11 @@ publish itself.
 - After a failed publish, use **Re-run failed jobs** to reuse the built artifacts. If the caller
   changed its main workflow since the run began, dispatch the release from the new main revision.
   Run `shipyard-check --explain publish-retry-cleanup` for the automatic retry and draft cleanup.
-- **A repo that ships its release tooling publishes with the commit under test.**
-  Shipyard's `release.yml` calls the local `publish-release.yml` and `scan-for-key.yml` workflows.
-  Both receive `${{ github.sha }}` as `shipyard-ref`. Publication waits for the key scan and the
-  same-commit strict Linux suite. A moving `@v1` may resolve to an earlier commit and miss a defect
-  in the tooling being released. See `shipyard-check --explain self-tooling-tested` for Shipyard's
-  checked wiring.
+<!-- shipyard-policy retired publishing-a-release:12 -->
+
+- **A repo that ships its release tooling publishes with the commit under test.** A moving `@v1`
+  may resolve to an earlier commit and miss a defect in the tooling being released.
+  See `shipyard-check --explain self-tooling-tested` for Shipyard's checked wiring.
 
 ### An existing tag refuses the publish
 

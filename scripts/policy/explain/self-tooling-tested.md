@@ -4,10 +4,10 @@ State: implemented for Shipyard's own release workflow.
 
 Runner: `scripts/policy/workflow/self-tooling.sh`. Tier: workflow.
 
-Shipyard publishes and scans through its tracked local reusable workflows,
-both selecting the caller's commit for their tooling checkout. Publication
-depends on the scanner and the local strict Linux workflow, which tests
-the same release checkout.
+Shipyard publishes and scans through its tracked local reusable workflows.
+The caller passes `${{ github.sha }}` as `shipyard-ref`. Both workflows use
+it for their tooling checkout. Publication depends on the successful scanner
+and local strict Linux jobs. The Linux job tests the same release checkout.
 
 ```sh
 sh scripts/policy/workflow/self-tooling.sh --root . --out /tmp/shipyard-self-tooling.tsv
