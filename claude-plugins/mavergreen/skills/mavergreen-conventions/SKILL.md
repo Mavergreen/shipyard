@@ -1585,28 +1585,8 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   The family's per-repo `release-notes/README.md` files still describe the old convention; each is
   replaced by one generated line pointing here in the migration of that repo's next release, not by a
   sweep.
-- **Three generator defects surfaced by this migration's family sweep, fixed before any product push**
-  (`f54a0cd`, `a566a06`, `26d6139`): `ingredient-notes.sh` dispatched per-key vs. opaque-blob rendering
-  by filename extension (`*.sh`), so a `KEY=VALUE` pin file under any other name (swift-toolchain's
-  `pins.env`) fell into the byte-delta fallback and reported a rewritten DERIVED expression as an
-  ingredient move that never happened; `ingredient-pins.sh` understood only a whole-path
-  `own-upstream-paths` entry, so `repackage-decision.sh`'s `path:KEY` form (`pins.env:SWIFT_VERSION`)
-  was silently ignored there, leaving the repackage trigger and the release notes free to disagree on
-  the swift repos' own-upstream bump; and the footer's `---` rule printed even with nothing after it.
-  Switching the first defect's dispatch from extension to content (does this file contain a
-  `KEY=VALUE` line?) then needed two more review rounds to hold: an uppercase-only key class still
-  matched a base64 CA-bundle padding line (`MK9=`) as a one-line "assignment", which would have
-  published base64 fragments as a build ingredient on golang's next CA-bundle refresh had the first
-  round shipped alone — caught before it ever reached a real release. **The shape worth remembering:
-  two scripts were answering the same question differently** — `repackage-decision.sh` decides
-  whether a pin is the repo's own upstream, and `ingredient-pins.sh` had to re-derive that same answer
-  from the same YAML and, until this fix, got it wrong. A future split of "decide X" from "act on X
-  already decided" needs one shared decision, never two independent parses of the same input.
-- **REQUIRED: every moved ingredient links to where its change is described.** `ingredient-notes.sh`
-  ends each `### Build ingredients` bullet with a link, resolved per pin (the file plus its KEY).
-  It tries the literal pin origin, then the Renovate manager that owns the pin. An unowned pin
-  can link to this repository's compare view. If no link applies, give a scoped reason. See
-  `shipyard-check --explain ingredient-link-owner` and `shipyard-check --explain ingredient-links`.
+<!-- shipyard-policy retired release-notes:36 -->
+<!-- shipyard-policy retired release-notes:37 -->
 <!-- shipyard-policy retired release-notes:38 -->
 <!-- shipyard-policy retired release-notes:39 -->
 <!-- shipyard-policy retired release-notes:40 -->
@@ -1614,8 +1594,8 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
 
 <!-- shipyard-policy retired release-notes:42 -->
 
-  A bullet with none of these is bare, and **`check-release-notes.sh` refuses it**, naming the pin
-  and the fixes — so the generator's self-check stops the release (saying the fix is in the repo,
+  A moved ingredient bullet needs a link or an accepted scoped reason. **`check-release-notes.sh`
+  refuses a bullet missing both**, naming the pin and the fixes — so the generator's self-check stops the release (saying the fix is in the repo,
   not the generator), and `publish-release.yml` stops a hand-rolled body. A `removed` or `still used, now computed` bullet moved nothing upstream
   and needs no link. Reading Renovate's JSON takes python3 (`renovate-link.py`); release notes are
   generated in CI only, and the shipyard pkg installs `default.json` beside its `scripts/` for it.
