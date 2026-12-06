@@ -14,6 +14,12 @@ FILENAME==review && $1=="identity" {
  R[$2]=$3;next
 }
 FILENAME==desired && $1=="desired" {
+ # spec: tests/policy-settlement-readback-test.sh -- the configured auto-merge value comes from the native declaration.
+ if($2=="automerge-enabled") {
+  if($3!=repo || $4!="github-automerge" || $5!~/^(true|false)$/)bad("the declared auto-merge policy is unavailable")
+  automerge_desired=$5
+  automerge_count++
+ }
  if($2=="remote-audit") {
   if($3!=repo || $5!~/^declared-contexts:/)bad("the source check context declaration is unavailable")
   checks_source=substr($5,length("declared-contexts:")+1)
@@ -70,6 +76,8 @@ END {
  if(i!=pull_count)bad("the retargeted PR readback does not cover the full review")
  expected_map(repository_settings,rs_count,"$/repository_settings",10)
  expected_map(actions_settings,as_count,"$/actions_settings",2)
+ if(automerge_count!=1 || !typed("$/repository_settings/allow_auto_merge","boolean",automerge_desired))
+  bad("the observed auto-merge setting differs from the declared source policy")
  if(!typed("$/repository_settings/visibility","string","public") ||
     !typed("$/repository_settings/default_branch","string","main") ||
     !typed("$/repository_settings/delete_branch_on_merge","boolean","false") ||
