@@ -6,9 +6,9 @@ operands. Test-only source trees are excluded. Exact tracked deviations and
 reviewed grandfathered repository/path pairs remain effective. Packaging
 through dynamically selected executables requires the runtime package evidence.
 
-Ordinary Check 35 uses the same command reader for tracked shell files.
-Quoted mentions and case labels do not count as calls. The ordinary YAML and
-CMake checks retain their non-comment text scan.
+Ordinary Check 35 uses the same command readers for tracked shell and CMake
+files. A shell case label or a CMake message does not establish a packager
+invocation. The ordinary YAML check retains its non-comment text scan.
 
 ## Source context
 
