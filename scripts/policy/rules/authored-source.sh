@@ -5,7 +5,11 @@ set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 id=${1-}
-case "$id" in shell-helper-names|no-cmake-user-registry);;*)exit 2;;esac
+case "$id" in
+ shell-helper-names);;
+ no-cmake-user-registry) . "$SELF/cmake-user-registry.sh";;
+ *)exit 2;;
+esac
 shift
 root=;snapshot=
 while [ $# -gt 0 ];do
@@ -31,9 +35,8 @@ registry_deviations() {
  shipyard_deviation_facts < "$w/deviations" > "$w/facts"
 }
 inspect_registry() {
- # spec: tests/check-family-conventions-3-test.sh -- whole-comment lines and tests explaining the old path do not ship it.
  status=0
- awk '!/^[[:space:]]*#/ && /[.]cmake\/package[s]/ {found=1} END{exit !found}' "$file" || status=$?
+ shipyard_cmake_registry_read "$SELF/../host-tools.awk" "$file" || status=$?
  case "$status" in
   0)
    reason=$(shipyard_deviation_reason "$w/facts" registry-read "$path")
