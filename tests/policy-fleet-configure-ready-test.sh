@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: scripts/policy/fleet-configure-ready.sh -- witness only installed configure help under an empty credential environment.
+# spec: scripts/policy/fleet-configure-ready.sh -- witness installed configure and preflight help under an empty credential environment.
 set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 if [ "$#" -gt 1 ];then exit 2;fi
@@ -21,7 +21,7 @@ here=${0%/*}
 printf '%s\n' "$*" >> "$here/calls"
 case "$*" in
  --version) cat "$here/version";;
- 'configure --help')
+ 'configure --help'|'preflight --help')
    cat "$here/help" >&2
    if [ -f "$here/change-executable" ];then printf '\n' >> "$0";fi
    exit "$(cat "$here/help-status")";;
@@ -94,6 +94,62 @@ cp "$w/help-supported" "$w/host/help"
 : > "$w/host/change-executable"
 blocked 'Fleet executable changed during the probe'
 rm "$w/host/change-executable"
+# spec: scripts/policy/fleet-configure-ready.sh -- lifecycle adoption requires its separate, exact preflight interface.
+cat > "$w/preflight-help" <<'EOF'
+usage: mavergreen-fleet [--json] preflight [--root DIR] --operation setup|push|release|review --repo OWNER/NAME [--create-prerequisite] [--ref refs/heads/main] [--bootstrap-revision SHA [--bootstrap-workflow PATH]] [--pull-request N --expected-head SHA --check-context NAME [--require-configured-check]] [--collaborator LOGIN [--authored-thread issue:N|pull:N]]
+inspect source-bound lifecycle readiness with fresh observations
+See: man mavergreen-fleet
+EOF
+preflight() {
+  expected=$1
+  status=0
+  check --fleet-preflight-ready --root "$w/root" --format records > "$w/out" || status=$?
+  if [ "$expected" != "$status" ];then
+    printf 'FAIL: preflight readiness returned %s, expected %s\n' "$status" "$expected" >&2
+    cat "$w/out" >&2
+    exit 1
+  fi
+  sh "$here/scripts/policy/format.sh" validate "$w/out"
+  if [ "$expected" = 0 ];then wanted=pass;else wanted=blocked;fi
+  awk -F '\t' -v wanted="$wanted" '
+   $1=="identity" && $2=="scope" && $3=="fleet-preflight-adoption" {scope++}
+   $1=="identity" && $2=="execution-authority" && $3=="none" {authority++}
+   $1=="result" && $2=="fleet-preflight-interface" && $3==wanted {result++}
+   END{exit !(scope==1 && authority==1 && result==1)}
+  ' "$w/out"
+}
+: > "$w/host/calls"
+cp "$w/preflight-help" "$w/host/help"
+preflight 0
+printf '%s\n' --version 'preflight --help' > "$w/expected"
+cmp "$w/expected" "$w/host/calls"
+check --fleet-preflight-ready --root "$w/root" > "$w/out"
+grep -Fq 'Preflight interface: pass' "$w/out"
+printf 'mavergreen-fleet: unknown command "preflight"\n' > "$w/host/help"
+printf '2\n' > "$w/host/help-status"
+preflight 2
+grep -Fq 'selected Fleet release has no preflight command' "$w/out"
+cat "$w/preflight-help" >> "$w/host/help"
+preflight 2
+grep -Fq 'unrecognized preflight interface' "$w/out"
+printf '0\n' > "$w/host/help-status"
+sed 's/--expected-head SHA/--expected-head N/' "$w/preflight-help" > "$w/host/help"
+preflight 2
+grep -Fq 'unrecognized preflight interface' "$w/out"
+cp "$w/preflight-help" "$w/host/help"
+sed -n '1s/^usage: /       /p' "$w/preflight-help" >> "$w/host/help"
+preflight 2
+grep -Fq 'unrecognized preflight interface' "$w/out"
+cp "$w/preflight-help" "$w/host/help"
+: > "$w/host/change-executable"
+preflight 2
+grep -Fq 'Fleet executable changed during the probe' "$w/out"
+rm "$w/host/change-executable"
+: > "$w/host/calls"
+if check --fleet-preflight-ready --fleet-configure-ready --root "$w/root" > /dev/null 2>&1;then exit 1;fi
+if check --fleet-preflight-ready --repo-state --root "$w/root" > /dev/null 2>&1;then exit 1;fi
+[ ! -s "$w/host/calls" ] || exit 1
+
 printf 'mavergreen-fleet 20261120.1\nmavergreen-fleet 20261121.1\n' > "$w/host/version"
 blocked 'unrecognized Fleet release identity'
 ln -s "$w/root/fleet" "$w/host/alias"
@@ -102,4 +158,4 @@ ln -s alias "$w/host/mavergreen-fleet"
 blocked 'candidate-owned Fleet'
 if check --fleet-configure-ready --root "$w/root" --repo-state >/dev/null 2>&1;then exit 1;fi
 [ "$HOME" = "$caller_home" ] && [ "$GH_TOKEN" = fixture-must-not-be-forwarded ]
-printf 'PASS: policy-fleet-configure-ready Fleet configure adoption reads only trusted host version and help\n'
+printf 'PASS: policy-fleet-configure-ready Fleet adoption reads only trusted host version and help\n'
