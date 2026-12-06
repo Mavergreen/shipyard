@@ -38,6 +38,10 @@ Binding: Finding:  no-cmake-user-registry: check16 forbids tracked reads ~/.cmak
 
 > | **16.** Nothing tracked reads the CMake **user package registry** (`~/.cmake/packages`) | the `shipyard-cmake` launcher supplies shipyard's prefix and nothing writes that registry any more, so a script reading it reads a file that is no longer there — and reads it *silently*, resolving to an empty path rather than failing |
 
+The final numbered wording states the measured rule for the ordinary gate.
+
+> | **16.** Recognized CMake **user package registry** paths (`~/.cmake/packages`) in tracked shipping shell files, workflows or CMake sources require a matching `registry-read` deviation. The check skips whole-comment lines and `tests/` and can miss paths assembled from unknown values | The `shipyard-cmake` launcher supplies Shipyard’s prefix. Resolve it through the launcher or use `SHIPYARD_SCRIPTS` in CI |
+
 ### new-project-checklist:17 (3876–3877)
 
 Binding: Finding:  launcher-only/no-cmake-user-registry: use shipyard cmake/ctest/cpack in workflows/build scripts and never read ~/.cmake/packages.
