@@ -1544,11 +1544,9 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
 - **One generator, called directly: `$SHIPYARD_SCRIPTS/release-notes.sh`.** This is now the family
   shape, not one option among several — every product repo and shipyard itself call it
   straight from `release.yml`. It writes the ONE file that becomes both the Sparkle appcast
-  `<description>` and the GitHub Release body, so the two cannot disagree:
-  ```sh
-  sh "$SHIPYARD_SCRIPTS/release-notes.sh" --tag "$TAG" --version "$FULL" \
-     --product OpenSSH --min-os 10.9.5 --out dist/RELEASE_NOTES.md
-  ```
+  `<description>` and the GitHub Release body, so the two cannot disagree. See the
+  generator invocation in `shipyard-check --explain notes-generator-only`.
+<!-- shipyard-policy retired release-notes:3 -->
   `--product` is the BARE product noun; the script composes the family's prose register
   (`## OpenSSH 9.9p2 for Mavericks (9.9p2-mavericks.6)`, and `## Porthole 20260802.6` for a
   self-upstream product that is its own upstream). `--min-os` emits the install-floor line — omit it
@@ -1675,11 +1673,10 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   header lists every rule, one per line, and its test holds the cases, so they are not restated here),
   and `requires/<short>` is checked as a registered short name plus a version. A file that fails is
   refused, never trimmed. A publishing run's `check-release-version.sh` refuses the same sentences, so
-  `version-check` fails before any macOS job starts. Check each file before committing it:
+  `version-check` fails before any macOS job starts. See
+  `shipyard-check --explain notes-sentence` for the pre-commit command.
 
-  ```sh
-  sh "$SHIPYARD_SCRIPTS/check-release-sentence.sh" release-notes/<TAG>/changes/<slug>
-  ```
+<!-- shipyard-policy retired release-notes:22 -->
 
 <!-- shipyard-policy retired release-notes:23 -->
 
