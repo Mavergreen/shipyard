@@ -4,6 +4,12 @@ State: implemented for the tracked paths selected by a repackage workflow. For c
 
 Existing or intended home: `scripts/check-ingredient-pins.sh`. Tier: operation.
 
+Ordinary family conventions Check 9 requires each line of `INGREDIENTS.md`
+marked ❌ to include the standalone word `untrackable` or `Untrackable`.
+For example, `❌ **untrackable — manual refresh**` passes, and
+`❌ untrackableish` fails. Maintainers review the reason and whether the
+available tracking covers the ingredient.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
