@@ -121,6 +121,36 @@ DIAMOND app: bottom via lib" ]
   [ "$stderr" = "UNMAPPED a: clang" ]
 }
 
+@test "the default graph reads registered repositories and reports unavailable declarations" {
+  reg app lib missing
+  declare_in app lib unknown
+  declare_in lib
+  mkdir "$W/bin"
+  export GRAPH_FIXTURES="$W/fam"
+  cat > "$W/bin/gh" <<'SH'
+#!/bin/sh
+# platform: host-agnostic
+[ "$#" -eq 4 ] && [ "$1" = api ] && [ "$2" = -H ] &&
+  [ "$3" = 'Accept: application/vnd.github.raw' ] || exit 70
+case "$4" in
+  repos/Mavergreen/app/contents/INGREDIENTS.md) cat "$GRAPH_FIXTURES/app/INGREDIENTS.md" ;;
+  repos/Mavergreen/lib/contents/INGREDIENTS.md) cat "$GRAPH_FIXTURES/lib/INGREDIENTS.md" ;;
+  repos/Mavergreen/missing/contents/INGREDIENTS.md)
+    printf '%s\n' 'gh: Not Found (HTTP 404)' >&2
+    exit 1 ;;
+  *) exit 70 ;;
+esac
+SH
+  chmod +x "$W/bin/gh"
+  export PATH="$W/bin:$PATH"
+
+  run --separate-stderr sh "$GRAPH"
+  [ "$status" -eq 3 ]
+  [ "$output" = "app -> lib" ]
+  [ "$stderr" = "UNMAPPED app: unknown
+SKIP missing: no INGREDIENTS.md (HTTP 404)" ]
+}
+
 @test "everything read means exit 0 and a silent stderr" {
   reg a b
   declare_in a b

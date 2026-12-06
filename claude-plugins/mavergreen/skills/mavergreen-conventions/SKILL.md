@@ -3142,7 +3142,7 @@ jobs:
   up, or the PR is labelled). `pending`: waiting, and the description says on whom and for how long.
   `failure`: it could not tell (a registry or Declared state it cannot read, or the job itself could not
   run). Never a silent pass.
-- **A PR labelled `urgent` or `security` is settled at once.**
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:55 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:56 -->
 - **The hourly sweep** (`mode: sweep`) re-judges every open same-repo `renovate/*` PR, since a release
   elsewhere or a late label changes the answer with no event on the PR. PR mode checks only same-repo
@@ -3152,9 +3152,7 @@ jobs:
 - **`settle` requires the status** once this caller exists, via `required-checks.sh`.
 - **The caller needs no `required` job**: a workflow whose every job is this call is exempt from the gate.
 
-`sh "$SHIPYARD_SCRIPTS/family-graph.sh" [--from-dir DIR]` prints the family's ingredient graph
-(`consumer -> ingredient`, then `DIAMOND` and `CYCLE` lines); it exits 3 when the graph is incomplete
-(a repo skipped or a name unmapped, listed on stderr), though the graph still prints.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:60 -->
 
 **Cannot-verify is a FAILURE, never a pass.** Where a check needs something the environment may not
 have, such as a Git checkout or Go for the Renovate counter, it fails and names the missing input,
