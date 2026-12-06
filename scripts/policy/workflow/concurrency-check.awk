@@ -52,6 +52,13 @@ END {
  if(n<3)fail("queue case coverage is incomplete")
  has_group=(kinds["$/concurrency"]=="map" && kinds["$/concurrency/group"]=="scalar" && types_model["$/concurrency/group"]=="string")
  if(!has_group) {for(i=1;i<=n;i++)emit(events[i],"fail","release concurrency needs a group mapping preserving queue identity");exit 1}
+ # spec: tests/policy-workflow-concurrency-test.sh -- GitHub's optional maximum queue cannot accompany the required PR cancellation.
+ queue_node="$/concurrency/queue"
+ if(queue_node in kinds) {
+  if(kinds[queue_node]!="scalar" || types_model[queue_node]!="string" || value_model[queue_node]!~/^(single|max)$/)
+   fail("unsupported concurrency queue mode")
+  queue_mode=value_model[queue_node]
+ }
  computed_reference=0;inspection=1;render_template(value_model["$/concurrency/group"]);cancellation();inspection=0
  if(computed_reference)fail("computed queue-property access needs a registered proof adapter")
  for(reference in references)if(reference!~/^github\/(event_name|ref|run_id)$/)fail("unproven queue context: " reference)
@@ -81,6 +88,7 @@ END {
    }
   }
   if(truth(cancel)!=is_pr) {status="fail";message=message (message==""?"":"; ") (is_pr?"PR runs must supersede their ref":"a non-PR run can be cancelled")}
+  if(is_pr && queue_mode=="max") {status="fail";message=message (message==""?"":"; ") "queue: max is incompatible with required PR cancellation"}
   statuses[i]=status;messages[i]=(message==""?"symbolic queue identity and cancellation satisfy the contract":message)
  }
  if(non_pr && !same_pattern && !all_start && !all_end)fail("cannot prove cross-event uniqueness of this numeric identity arrangement")
