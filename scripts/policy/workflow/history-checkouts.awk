@@ -22,6 +22,9 @@ function target(cwd,root, a,b) {
  return b=="."?a:a "/" b
 }
 function report(status,line,reason) {if(!ordinary || status!="blocked")print status "\t" line "\t" reason}
+function disjoint(path,other) {
+ return path!="." && other!="." && index(path "/",other "/")!=1 && index(other "/",path "/")!=1
+}
 function gated(step, condition,ignore,verdict) {
  condition=step "/if";ignore=step "/continue-on-error";verdict=value[condition]
  gsub(/[[:space:]]+/,"",verdict)
@@ -29,7 +32,7 @@ function gated(step, condition,ignore,verdict) {
  return ((condition in kind) && !(type[condition]~/^(string|boolean)$/ && verdict~/^(success\(\)|true)$/)) ||
         ((ignore in kind) && !(type[ignore]=="boolean" && value[ignore]=="false"))
 }
-function check(path,cwd,root,offset, job,step_num,source,i,prior,uses,checkout,depth,line,reason) {
+function check(path,cwd,root,offset, job,step_num,source,i,prior,uses,checkout,depth,line,reason,release_checkout) {
  job=path;sub(/\/steps\/[0-9]+$/,"",job)
  step_num=path;sub(/^.*\//,"",step_num)
  line=lines[path "/run"]+offset-1
@@ -44,14 +47,21 @@ function check(path,cwd,root,offset, job,step_num,source,i,prior,uses,checkout,d
  }
  for(i=step_num-1;i>=0;i--) {
   prior=job "/steps/" i;uses=tolower(value[prior "/uses"])
-  if(uses!~/^actions\/checkout(@|$)/)continue
+  if(uses!~/^actions\/checkout(@|$)/) {
+   if(ordinary)return
+   continue
+  }
+  release_checkout=uses~/^actions\/checkout@v[0-9]+([.][0-9]+)*$/
   checkout=relative(value[prior "/with/path"])
   if(checkout=="@unknown" || ((prior "/with/path") in kind && type[prior "/with/path"]!="string")) {
    report("blocked",line,"an earlier checkout has an unresolved source path");return
   }
-  if(checkout!=source)continue
-  if(ordinary && (i!=step_num-1 || uses!~/^actions\/checkout@v[0-9]+([.][0-9]+)*$/ ||
-    ((prior "/with/repository") in kind) || ((prior "/with/ref") in kind)))return
+  if(checkout!=source) {
+   # spec: tests/policy-history-complete-test.sh -- an independent helper checkout cannot change the source history.
+   if(ordinary && (!release_checkout || gated(prior) || !disjoint(checkout,source)))return
+   continue
+  }
+  if(ordinary && (!release_checkout || ((prior "/with/repository") in kind) || ((prior "/with/ref") in kind)))return
   if(uses!~/^actions\/checkout@[A-Za-z0-9_.\/-]+$/ || gated(prior)) {
    report("blocked",line,"the producing checkout is conditional or has an unresolved action reference");return
   }

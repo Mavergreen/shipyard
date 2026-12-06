@@ -11,9 +11,10 @@ reads at runtime.
 
 The ordinary family gate also checks the canonical release workflow. Its
 scoped check rejects default or positive depth when an active direct version
-or notes read is the first substantive command in the step immediately after
-its source checkout. The strict source check and version runtime retain their
-separate evidence requirements for other job layouts.
+or notes read is the first substantive command after its source checkout.
+An intervening literal checkout to a disjoint helper path preserves that
+observation. For other job layouts, the strict source check and version
+runtime retain their existing evidence requirements.
 
 ## Source context
 
