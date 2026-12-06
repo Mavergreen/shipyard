@@ -1,11 +1,26 @@
 # slim-host
 
-State: implemented in the installed helper. The selected host
-architecture controls the default. The installed operation reports
-status, persists on or off, and applies declared component globs.
-Turning slimming off identifies products to reinstall for their full
-slices. Product staging and final conformance both validate the globs.
-Generated postinstall scripts request slimming only on the boot volume.
+The installed Darwin helper defaults to on for x86_64 and off for arm64.
+`mavergreen slim status` reports the effective setting. `slim on` stores
+the setting and applies it to the installed products. `slim off` preserves
+the current files, stores the new setting and names products that need a
+reinstall to recover their full slices.
+
+`stage_product.sh --slim-host GLOB` accepts repeat declarations for the
+manifest's `slim-host` array. Each ordinary `*` or `?` matches within one
+path component. The staging validator rejects recursive `**`. The
+installed helper touches files matched by the selected product's globs.
+On x86_64 it removes a matched arm64-only Mach-O file. A product
+without globs retains its components.
+
+A generated postinstall calls `mavergreen slim apply <product>` on the boot
+volume only. A slimming failure prints the product's warning and lets
+the installation finish. Final package conformance requires a declaration
+for fat host binaries in `bin/` or `libexec/` unless the package filename
+has the corresponding scoped deviation.
+
+Evidence includes `tests/mavergreen-slim-test.sh`,
+`tests/stage-product-slim-test.sh` and `tests/artifact-conformance-test.sh`.
 
 Implementation: `scripts/mavergreen.sh`, `scripts/render-manifest.sh`,
 and `scripts/check-artifact-conformance.sh`. Tier: installed helper operation.

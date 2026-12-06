@@ -335,25 +335,16 @@ which Rosetta answers. A Linux install never takes a Mac host's requirement. SHO
 plain `--requires`. Conformance check `requires-on-host` fails an ARCH other than those two, an
 unregistered SHORT, or the product itself; a deviation can excuse it.
 
-**Slimming thins only a product's host payload.** `mavergreen slim apply <product>`, run by every
-postinstall on the boot volume and never fatally, strips the other host arch's slice from the programs
-that run on this Mac and the libraries they load. It is on by default on an x86_64 Mac and off on
-Apple Silicon; `mavergreen slim on|off|status` sets and shows it, and the setting survives updates.
-`slim off` restores nothing: reinstall a slimmed product to get its other slices back. On an x86_64
-Mac a thin arm64-only Mach-O file in the host payload is deleted outright, not thinned.
+<!-- shipyard-policy retired the-toolchain-one-product-default-target-10-9-x86-64:9 -->
 
-- **A product declares its host payload** with `stage_product.sh --slim-host GLOB` (repeatable;
-  manifest array `slim-host`), and slim touches only files matching those globs. A product with none
-  is never slimmed. A glob matches one path component at a time, as many components as it has: `*`
-  and `?` never match `/`, and there is no `**`.
+<!-- shipyard-policy retired the-toolchain-one-product-default-target-10-9-x86-64:10 -->
 - **Target libraries are never slimmed**, including a library both host programs load and output
   links against (openssl's `lib/*.dylib`): such a product declares only its programs.
 - **Slim never touches** a file inside a signed bundle, a hard-linked file, an archive, or a non-Mach-O
   file. It writes its marker, `var/mavergreen/slimmed/<product>`, before it changes anything. The postinstall
   never slims a volume other than `/`. An explicit `mavergreen --root VOL slim apply` does, using the
   running Mac's arch.
-- **Conformance check `slim-host`** fails a product with fat Mach-O under `bin/` or `libexec/` that
-  declares no `slim-host`; a deviation can excuse it.
+<!-- shipyard-policy retired the-toolchain-one-product-default-target-10-9-x86-64:13 -->
 
 **Revisit when** a product's host and target files share paths so that no glob separates them (the
 slimming rule); GitHub changes macOS runner availability or pricing; a toolchain's slices cannot share
@@ -2678,8 +2669,8 @@ members need different bare names selected independently (one line's `go` with a
 | `check` | `shipyard-check --explain helper-check-drift` <!-- shipyard-policy retired the-helper-mavergreen:9 --> |
 | `uninstall <product>` | `shipyard-check --explain uninstall-complete` <!-- shipyard-policy retired the-helper-mavergreen:10 --> |
 | `system-replace <product>` / `system-restore <product>` | below |
-| `slim status\|on\|off` | shows or sets whether installed products are thinned to this Mac's arch (default on for an x86_64 Mac, off on Apple Silicon); `on` slims every installed product now; `off` restores nothing and names the products to reinstall. A Mac only |
-| `slim apply <product>` | thins that product's `slim-host` files now (see "The toolchain: one product, default target 10.9 x86_64"); every postinstall calls it |
+| `slim status\|on\|off` | `shipyard-check --explain slim-host` <!-- shipyard-policy retired the-helper-mavergreen:12 --> |
+| `slim apply <product>` | `shipyard-check --explain slim-host` <!-- shipyard-policy retired the-helper-mavergreen:13 --> |
 | `version` | `shipyard-check --explain helper-version-output` <!-- shipyard-policy retired the-helper-mavergreen:14 --> |
 
 **`uninstall`** first refuses, exit 1 and nothing removed, while another installed product's tree (a directory under the prefix holding a `mavergreen.plist`) holds a symlink that resolves into this product's tree, relative or absolute and even if its target is missing; it prints why, then one `sudo mavergreen uninstall <dependent>` line per dependent product. Links inside the product's own tree never count. Then it runs the tree's `libexec/mavergreen/pre-uninstall` hook, if there is one, by its
@@ -2804,7 +2795,7 @@ is the fact), twelve checks, each excusable only by a scoped, reasoned deviation
 | `line` | a product of a line repo (one whose registered repo ends in `-<number>`) declares a line; a lined product's line, minus a `-cross` suffix (which goes when `scripts/retiring-cross-names` is empty, at the last pair family's merge), is its repo's suffix (`golang-126`) and its version's first one or two components without the dot (`1.26.8` → `126`, `22.1.1` → `22`) | the pkg filename |
 | `repository` | `shipyard-check --explain repository` <!-- shipyard-policy retired where-a-product-may-install:14 --> | |
 | `requires-on-host` | `shipyard-check --explain requires-on-host` <!-- shipyard-policy retired where-a-product-may-install:15 --> | |
-| `slim-host` | a product with fat Mach-O under `bin/` or `libexec/` declares `slim-host` globs (see "The toolchain: one product, default target 10.9 x86_64") | the pkg filename |
+| `slim-host` | `shipyard-check --explain slim-host` <!-- shipyard-policy retired where-a-product-may-install:16 --> | |
 
 Paths are relative to `/`, after each component's `install-location`; a manifest is read only from a
 component installed at `/`, since a product tree always is.
