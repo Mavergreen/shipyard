@@ -822,9 +822,7 @@ right, and this whole section does not apply. But some upstreams support **sever
 that users legitimately pin to independently — Go minors (`1.26.x`, `1.27.x`), Node majors (`24.x`,
 `26.x`), an LLVM release series. For those, **a line is a product, and a product is a repo.**
 
-**`lines/<id>/` is the retired shape.** The Go, Node.js and Clang migration to one repo per line
-was recorded on 2026-09-22. Ordinary Check 7b rejects tracked entries under root `lines/`. Strict
-checkout also rejects an empty or ignored root directory. See `shipyard-check --explain retired-lines-dir`.
+<!-- shipyard-policy retired multiple-upstream-lines:3 -->
 
 **The shape.** A product whose line carries a version part is **lined**, and each line is a repo
 named `<product>-<line version>`: `Mavergreen/golang-126`, `Mavergreen/clang-22`,
@@ -854,11 +852,11 @@ a carried change whose reason lives only in gitignored docs gets quietly undone 
 single-line product keeps its port in its own repo; when it gains a second line, extract
 `<product>-port` and rename the repo to `<product>-<line>`.
 
-**How a new line gets noticed:** not by a watch file or a notification-only PR — golang tried one
-and dropped it (2026-09-22). A capped repo structurally can't see past its own cap, so the signal
-is a *consumer's* routine Renovate PR failing its build because it needs the next line (a tailscale
-bump that needs Go 1.27, say). Across the ecosystem, that failure is signal enough to decide whether
-a new line repo is warranted.
+**How a new line gets noticed.** Keep separate watch files and notification-only PRs out of this
+process. A capped repo cannot see past its own cap. Let a failed consumer build in a routine
+Renovate PR signal the need for a new line, then review whether to open one. A Tailscale bump that
+requires a newer Go line is one example. For Go's tracked watcher checks, see
+`shipyard-check --explain line-discovery-by-consumer`.
 
 **Starting a new line.**
 1. Fork the previous line's repo as `<product>-<line>` (`golang-127`).
@@ -866,7 +864,8 @@ a new line repo is warranted.
    (`go127 dev.mavergreen.golang.go127 golang-127`), and push shipyard first:
    nothing packages, and no updater builds, for an unregistered name.
 3. Set the Renovate cap to the next line.
-4. Set the bootstrap cap, where the product has one.
+4. Set the bootstrap cap, where the product has one. For a Go line using `setup-go`, see
+   `shipyard-check --explain line-bootstrap-cap`.
 5. `sh scripts/setup-family-repo.sh settle <product>-<line>` once `main` has its workflows: auto-merge,
    branch protection requiring each PR workflow's `required (<stem>)` gate, plus the conventions
    job where a caller exists (read from `main`'s tracked workflow files), and the rest of the family's
