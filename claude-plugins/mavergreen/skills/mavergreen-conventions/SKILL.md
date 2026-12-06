@@ -1010,13 +1010,11 @@ before you push to its `main` — in the left column, that push is a release.
   `softprops/action-gh-release` + a PAT; `gh release create` is the family way.)
 <!-- shipyard-policy retired release-workflow:16 -->
 <!-- shipyard-policy retired release-workflow:17 -->
-  **`cancel-in-progress: false` was never the protection it looked like.** It protects the run that is
-  EXECUTING and not one that is QUEUED: GitHub keeps only the newest pending run per group and cancels the
-  rest. So the old shape — one shared group, `cancel-in-progress: false`, sold as a version-bump lock —
-  silently discarded runs. mavericks-golang lost one on 2026-09-09, 13 seconds after the run that evicted
-  it. Reproduced deliberately with a throwaway probe: two same-SHA dispatches merely queue, and the *third*
-  cancels the queued one while `cancel-in-progress` evaluates to `false`. A lock that only holds for two is
-  not a lock.
+  With GitHub's default queue mode, a new run in a shared group replaces a pending
+  predecessor even when `cancel-in-progress: false` keeps the running job active.
+  A third same-SHA dispatch reproduced the eviction of the pending run.
+  `mavericks-golang` lost a release this way on 2026-09-09.
+  Run `shipyard-check --explain release-concurrency` for the queue rule and evidence.
 - **Nothing replaced that lock, and nothing needed to.** Two dispatches can now compute the same
   `-mavericks.(N+1)`; both build, and shipyard's `publish-release.yml` refuses the loser at publish time
   with a message naming the tag. A wasted build with a red X beats a release that silently never happened.
