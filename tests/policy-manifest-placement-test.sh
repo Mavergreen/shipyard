@@ -40,8 +40,21 @@ observe() {
  awk -F '\t' -v want="$verdict" '$1=="result" && $2=="manifest" && $3==want {n++} END{exit n!=1}' "$w/$suffix.report" ||
   { echo "FAIL: $suffix report omitted manifest verdict $verdict";cat "$w/$suffix.report";exit 1; }
 }
+# spec: scripts/check-artifact-conformance.sh -- ordinary package conformance enforces the measured location without requesting an identity report.
+ordinary() {
+ suffix=$1;want=$2
+ rc=0
+ sh "$here/scripts/check-artifact-conformance.sh" < "$w/$suffix.facts" > "$w/$suffix.default.log" 2>&1 || rc=$?
+ [ "$rc" = "$want" ] || { echo "FAIL: $suffix ordinary conformance exit $rc, expected $want";cat "$w/$suffix.default.log";exit 1; }
+}
 package "$w/root" /
 observe root 0 pass
+ordinary root 0
+grep -qx 'manifest-origins-complete' "$w/root.facts"
+awk '$1!="manifest-origin" && $1!="manifest-origins-complete"' "$w/root.facts" > "$w/legacy.facts"
+ordinary legacy 0
+awk '$0=="manifest-origins-complete" {print} {print}' "$w/root.facts" > "$w/duplicate-marker.facts"
+ordinary duplicate-marker 2
 awk '$1!="manifest-origin" {print}' "$w/root.facts" > "$w/omitted-origin.facts"
 rc=0
 sh "$here/scripts/check-artifact-conformance.sh" --identity-observations "$w/omitted-origin.report" \
@@ -95,6 +108,14 @@ package "$w/relocated" /usr/local/mavergreen/sdl3
 [ "$(sh "$here/scripts/pkg_read.sh" plist "$w/dist/$asset" product)" = sdl3 ] ||
  { echo 'FAIL: generic reader lost the relocated manifest';exit 1; }
 observe relocated 1 fail
+ordinary relocated 1
+grep -Fq 'its component must install at /' "$w/relocated.default.log"
+awk '$1!="manifest-origins-complete"' "$w/relocated.facts" > "$w/relocated-unmarked.facts"
+ordinary relocated-unmarked 1
 printf '%s\n' "- manifest:$asset: This exact fixture keeps a vendor component's install location" >> "$w/repo/INGREDIENTS.md"
 observe scoped 0 exempt-with-record
+ordinary scoped 0
+grep -Fq "manifest: DECLARED DEVIATION ($asset)" "$w/scoped.default.log"
+ordinary omitted-origin 2
+grep -Fq 'complete installed manifest origin facts are required' "$w/omitted-origin.default.log"
 printf 'PASS: policy-manifest-placement\n'

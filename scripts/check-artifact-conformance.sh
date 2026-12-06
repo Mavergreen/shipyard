@@ -13,6 +13,7 @@
 #            multipart-package-layout <file> pass|fail|not-applicable <why>    installed parts and component ownership
 #            required-symbol-purpose <file> pass|fail <why>     packaged go and gofmt call the bundled Recaulk definition
 #            manifest-origin <file> <installed-path> <component-id> <install-location> <kind>
+#            manifest-origins-complete                            the native producer checked every package for manifest origins
 #            manifest      <file> <product> <identifier> <dir>    one per usr/local/mavergreen/<dir>/mavergreen.plist
 #            manifest-outside <file> <path>                       one per entry of that manifest's outside (%20-encoded)
 #            manifest-generated <file> <path>                     one per entry of that manifest's generated (%20-encoded)
@@ -288,9 +289,10 @@ done < "$facts"
 #       collapses to, and refuses the shapes outside_shape_ok rejects.
 grep '^manifest ' "$facts" > "$tmp/manifests" || true
 grep '^component ' "$facts" > "$tmp/components" || true
-if [ -n "$identity_output" ];then
-  # spec: tests/policy-manifest-placement-test.sh -- the installed path alone cannot identify the owning component location.
+# spec: tests/policy-manifest-placement-test.sh -- use measured origins in ordinary conformance while retaining legacy streams without origin facts.
+if [ -n "$identity_output" ] || LC_ALL=C grep -Eq '^(manifest-origin|manifest-origins-complete)([[:space:]]|$)' "$facts";then
   LC_ALL=C awk '
+    $1=="manifest-origins-complete" {if(NF!=1 || ++complete>1)bad=1}
     $1=="installs" && $3~/^usr\/local\/mavergreen\/[^\/]+\/mavergreen[.]plist$/ {installed[$2 SUBSEP $3]=1}
     $1=="manifest" {records[$2 SUBSEP "usr/local/mavergreen/" $5 "/mavergreen.plist"]=1}
     $1=="manifest-origin" {

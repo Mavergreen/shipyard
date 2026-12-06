@@ -771,4 +771,5 @@ if [ -n "${_devs:-}" ]; then
   done
 fi
 
-printf 'end-of-facts\n'
+# spec: tests/policy-manifest-placement-test.sh -- the default consumer can distinguish complete native origins from historical fact streams.
+printf 'manifest-origins-complete\nend-of-facts\n'
