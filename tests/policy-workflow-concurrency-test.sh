@@ -30,6 +30,15 @@ run() {
 }
 run 1 shared-group
 cp "$w/original" "$w/workflow";run 0 canonical
+# spec: scripts/policy/workflow/concurrency-check.awk -- the optional provider queue mode must support required PR cancellation.
+queue_mode() {
+ awk -v mode="$1" '/^  cancel-in-progress:/ {print "  queue: " mode} {print}' "$w/original" > "$w/workflow"
+}
+queue_mode single;run 0 explicit-single-queue
+queue_mode max;run 1 maximum-queue-cannot-replace-pr
+awk -F '\t' '$1=="result" && $3=="fail" && $4=="pull_request" && $5~/required PR cancellation/ {n++} END{exit n!=1}' "$w/report"
+queue_mode other;run 2 unsupported-queue-mode
+queue_mode '${{ vars.QUEUE_MODE }}';run 2 computed-queue-mode
 sed "s/^  group:.*/  group: \${{ format('release-{0}', github.event_name == 'pull_request' \&\& github.ref || github.run_id) }}/" "$w/original" > "$w/workflow"
 run 0 formatted
 sed 's/^  cancel-in-progress:.*/  cancel-in-progress: true/' "$w/original" > "$w/workflow";run 1 cancellable-publish
