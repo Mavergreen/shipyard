@@ -3071,13 +3071,7 @@ two consumers within the hour it shipped.
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:65 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:66 -->
 
-**Check 22** selects tracked `*.sh`, `*.bats`, `*.bash` and `*.py`, any file starting with `#!`,
-and other tracked executables without NUL bytes. This includes test scripts outside Check 18's
-inventory. The executable-only filter skips binary fixtures such as drydock's Mach-O test input.
-Verified vendored trees and `scripts/templates/` are skipped. A byte-identical copy under the
-same basename is also skipped, such as a consumer's `build/msc.sh`. Check 17 requires that copy
-to retain the shared template's bytes, including its header. `build-base-component.sh` renders
-`base-postinstall.sh` with `@MAVERGREEN_VERSION@` filled in before use.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:67 -->
 
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:68 -->
 - **Guard macOS-only calls in host-agnostic files.** Check 22 flags these tools at command position
@@ -3086,10 +3080,7 @@ to retain the shared template's bytes, including its header. `build-base-compone
   defaults launchctl softwareupdate system_profiler diskutil PlistBuddy`. Extend that list, never
   trim it. The Linux test suite can expose a missed call when it exercises that path.
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:70 -->
-- **It reads shell with a lexer, not a line regex.** A bare `(`, a path (`/usr/bin/lipo`), a prefix
-  (`sudo -u x`, `env A=1`, `command`, `exec`, `time`, `xargs`, bats' `run`), `VAR=value`, `$(`,
-  backticks, `case` patterns and `{ ...; }` all put a word at command position. `command -v tool` is a
-  query. A heredoc body, a multi-line single-quoted string, a comment and `name() {` are not calls.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:71 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:72 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:73 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:74 -->

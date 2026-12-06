@@ -14,10 +14,14 @@ script declares an accepted host. It succeeds in that case. Pass `--required`
 to make missing adoption a failure. Shipyard's strict Linux test workflow
 runs the suite that applies `--required` to Shipyard's own checkout.
 
-The scanner selects tracked script extensions and shebangs. Other tracked
-executables qualify after the NUL-byte filter. Verified vendor trees, the
-template directory, and byte-identical copies with the matching basename
-are excluded. The annotation for a guarded macOS-only call belongs on the
+The scanner selects tracked `.sh`, `.bats`, `.bash` and `.py` files
+and tracked files with a shebang, including tests. A tracked executable
+without those markers qualifies after the NUL-byte filter. Verified
+vendor trees, the template directory, and byte-identical copies with
+the matching basename are excluded. Check 17 separately checks that a
+tracked `msc.sh` copy retains the canonical bytes and host header.
+The base component emitter fills `@MAVERGREEN_VERSION@` in
+`base-postinstall.sh` before the script is used. The annotation for a guarded macOS-only call belongs on the
 line immediately above it and names the guard. The audit checks that
 annotation. Executing the guarded path provides runtime evidence.
 
