@@ -2363,17 +2363,7 @@ without building either:
 2. `shipyard-check --explain bundled-requires`<br>`shipyard-check --explain install-requires` <!-- shipyard-policy retired standalone-archive:5 -->
 3. `shipyard-check --explain pkg-derivation` <!-- shipyard-policy retired standalone-archive:6 -->
 
-- **Archive first, then the pkg.** Stage the tree and its apps in a root holding nothing else and
-  archive it with `sh "$SHIPYARD_SCRIPTS/stage_standalone.sh" ROOT SHORT VERSION ARCH dist/<archive>`.
-  Then `sh "$SHIPYARD_SCRIPTS/stage_pkg_from_archive.sh" --repo . --requires <each> [--pkg-only
-  SRC=DEST]... dist/<archive> packaging/<short>.standalone-bundled STAGED_ROOT` runs
-  `check-standalone-archive.sh` on the archive and goes no further unless it passes, has
-  `derive_pkg_tree.sh` make `STAGED_ROOT/usr/local/mavergreen/<short>/`, and puts each app back at
-  `Applications/<Name>.app`, its `bin/` link absolute again. `STAGED_ROOT` is what `stage_product.sh
-  --stage` and `build_component_pkg.sh --root` take, as before. `derive_pkg_tree.sh [--requires
-  SHORT[>=FLOOR]]... [--pkg-only SRC=DEST]... STANDALONE_TREE BUNDLED_LIST OUT_TREE` also runs alone;
-  a bundle that is not a declared requires, a bundled path the tree lacks, or a pkg-only path the tree
-  already has fails, and a failed run leaves no output. codex-cli is the worked example.
+<!-- shipyard-policy retired standalone-archive:7 -->
 - **New adopters go archive-first; a product already shipping pkg-first converts at its next
   release.** Until then pkg-first keeps working: `stage_standalone.sh STAGED_PKG_ROOT ...` reads the
   root `stage_product.sh` filled for the pkg, leaving out the manifest, the updater, its LaunchAgent
@@ -2383,11 +2373,7 @@ without building either:
   yet. **Revisit** when a product's pkg cannot be reproduced unchanged by the derivation (static
   dependencies linked into its binaries, say): that product declares it, and the rule is reopened
   rather than bent.
-- **A script in the archive never names `/usr/local/mavergreen`**, not in a comment, not in a
-  fallback. It finds its own files from its own location, and a bundled sibling product relative to
-  the tree, so the one script runs from wherever the archive is unpacked and from the pkg's install
-  location alike. codex-cli's finding: `check-standalone-archive.sh` reads a comment or a fallback as it
-  reads any other line, and a fallback to the product's own install location is a self-reference.
+<!-- shipyard-policy retired standalone-archive:9 -->
 <!-- shipyard-policy retired standalone-archive:10 -->
 <!-- shipyard-policy retired standalone-archive:11 -->
 <!-- shipyard-policy retired standalone-archive:12 -->
