@@ -76,8 +76,12 @@ done
 if ! read_model "$w/readback" "$w/readback.tsv";then
  report blocked 'the supplied readback is unavailable or malformed' 'collect a complete read-only provider observation'
 fi
-reported_sample=$(awk -F '\t' '$1=="scalar" && $2=="$/sampled_at" && $3=="string" && length($4)==20 && $4~/^[0-9-]+T[0-9:]+Z$/ {print $4}' "$w/readback.tsv")
-[ -n "$reported_sample" ] || report blocked 'the readback observation time is unavailable' 'collect a dated read-only observation'
+valid_sample=$(awk -F '\t' -f "$SELF/utc-timestamp.awk" -f - "$w/readback.tsv" <<'AWK'
+ $1=="scalar" && $2=="$/sampled_at" && $3=="string" && valid_utc_timestamp($4) {print $4}
+AWK
+)
+[ -n "$valid_sample" ] || report blocked 'the readback observation time is unavailable' 'collect a dated read-only observation'
+reported_sample=$valid_sample
 if ! awk -v repo="$repository" -v main="$revision" -v source="$source_sha" -v review="$w/review" -v desired="$w/desired" \
  -v settings="$w/repository-settings.tsv" -v actions="$w/actions-settings.tsv" \
  -f "$SELF/remote-package.awk" -f "$SELF/settle-report.awk" "$w/review" "$w/desired" "$w/repository-settings.tsv" "$w/actions-settings.tsv" "$w/readback.tsv" > "$w/result";then
