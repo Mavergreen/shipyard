@@ -30,6 +30,18 @@ run() {
  sh "$S" evaluate < "$w/input" > "$w/report" 2> "$w/error" || rc=$?
  [ "$rc" = "$want" ] || { echo "FAIL: remote exit $rc expected $want";cat "$w/error";cat "$w/report";exit 1; }
 }
+# spec: scripts/policy/remote-input.awk -- a retained observation needs a real UTC date, without a freshness requirement.
+input github-automerge github-automerge true observed true
+run 0
+cp "$w/input" "$w/dated-input"
+cp "$w/report" "$w/dated-report"
+sed 's/2026-12-02T00:00:00Z/2000-02-29T00:00:00Z/' "$w/dated-input" > "$w/input"
+run 0
+cmp -s "$w/dated-report" "$w/report" || { echo 'FAIL: historical observation changed the evaluation output';exit 1; }
+sed 's/2026-12-02T00:00:00Z/1900-02-29T00:00:00Z/' "$w/dated-input" > "$w/input"
+rc=0;sh "$S" evaluate < "$w/input" > "$w/report" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/report" ] || { echo "FAIL: raw observation accepted impossible UTC date (exit $rc)";exit 1; }
+grep -Fq 'invalid observation' "$w/error"
 input github-automerge github-automerge true observed false
 run 1
 awk -F '\t' '$1=="result" && $3=="fail" {drift=1} $1=="intent" && $4=="api" && $5=="set-repository-automerge" {intent=1} $1=="end" {end=1} END {exit !(drift && intent && end)}' "$w/report"

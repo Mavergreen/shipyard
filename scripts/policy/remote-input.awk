@@ -64,7 +64,7 @@ NR==1 {if(NF!=2 || $1!="schema" || $2!="shipyard-remote/v1")fail("unsupported sc
   k=$2 SUBSEP $3;if(req[k]++)fail("duplicate requirement");revisions[k]=$7;nr++;next
  }
  if($1=="observation") {
-  if(NF!=8 || $4=="" || $7=="" || $8!~/^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$/)fail("invalid observation")
+  if(NF!=8 || $4=="" || $7=="" || !valid_utc_timestamp($8))fail("invalid observation")
   if($5!~/^(observed|missing|cannot-read|denied|transient|unsupported-token)$/)fail("invalid observation status")
   k=$2 SUBSEP $3;if(obs[k]++)fail("duplicate observation");facts[k]=$4 SUBSEP $5 SUBSEP $6 SUBSEP $7 SUBSEP $8;next
  }

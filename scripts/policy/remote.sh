@@ -38,7 +38,7 @@ case "$verb" in
 cat > "$w/input"
 tr -d '\000' < "$w/input" > "$w/clean"
 cmp -s "$w/input" "$w/clean" || exit 2
-awk -v version="$version" -f "$SELF/github-repository.awk" -f "$SELF/remote-input.awk" "$w/input" || exit 2
+awk -v version="$version" -f "$SELF/github-repository.awk" -f "$SELF/utc-timestamp.awk" -f "$SELF/remote-input.awk" "$w/input" || exit 2
 printf 'schema\tshipyard-remote/v1\n' > "$w/report"
 awk -F '\t' 'BEGIN{OFS="\t"} $1=="identity" {if($2=="kind")$3="evaluation";print}' "$w/input" >> "$w/report"
 # spec: tests/policy-remote-test.sh -- A non-whitespace separator preserves empty fields. It cannot occur in a validated frame.
