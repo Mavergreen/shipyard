@@ -2022,12 +2022,7 @@ is worse than none.
 
 This covers every toolchain's host slices too (clang22's and the cmake product's arm64 slices). The pins and the rule live in exactly one place, `scripts/sdk-pins.sh`.
 
-**Fetch-only SDKs** are pinned by version beside the build targets: `shipyard_sdk_versions` lists every
-fetchable SDK, `shipyard_sdk_pin_version <ver>` gives its pin, and `fetch_sdk.sh --version <ver>` fetches it with
-the same cache and checksum check. A fetch-only SDK (every listed version but 10.9 and 11.3, for Longboat
-to offer) is no arch's build target, so `shipyard_sdk_rule` never accepts it. Each pin records where its sha256 came from: the mirror's published
-digest, or a cross-check against a second mirror when the first publishes none.
-Revisit trigger: a family product needs a fetch-only SDK as a build target.
+<!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:8 -->
 
 <!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:9 -->
 
@@ -2055,22 +2050,7 @@ there: the toolchain file uses the same fetched pin and never asks xcrun, so a 1
 same with or without the Command Line Tools (vision area 18 A; swift-gg found the old xcrun probe
 running ten times in one ninja build, 2026-10-18).
 
-**The SDK stays as Apple shipped it, on every host.** `fetch_sdk.sh` never converts the 10.9 SDK's
-`MH_DYLIB_STUB` libraries to `.tbd`. Stubs are the one form every family linker reads: lld reads both
-forms, but CLT 6.2's ld64-241.9 can't read `.tbd`. Stubs are also the one form that links to the same bytes
-everywhere: lld orders a `.tbd`'s exports by name and a stub's in export-trie order, so the two forms give
-different symbol tables. It used to convert wherever tapi existed, which meant only on a modern Mac, so
-that host alone linked C differently from 10.9 and Linux (measured 2026-10-13). The cost is that Apple's
-ld from Xcode 15 on warns once per stub it reads, but the family links with lld. The pinned SDK is never
-modified (clang22's `setup-sdk` verifies the tree against the archive). Restoring Apple's framework links
-over byte-identical copies (some mirrors' archives flatten them) is the only change `fetch_sdk.sh` makes,
-and it changes no file's content. Swift needs an `SDKSettings.json` that Apple's 10.9 SDK lacks (swiftc reads the SDK version only from the JSON), so with
-`MAVERICKS_SDK_SETTINGS_JSON=1` `fetch_sdk.sh` prints a sibling, `<cache>/with-sdk-settings-json/MacOSX10.9.sdk`:
-symlinks to the pinned SDK's entries plus that file (`shipyard_sdk_settings_json`, the three keys LLVM's
-`DarwinSDKInfo` needs). The 11.3 SDK ships its own, so the opt-in is a no-op for arm64. The sibling is
-interim until `setup-sdk` accepts the file in the pinned SDK. A cache key for the
-fetched SDK covers `fetch_sdk.sh` as well as `sdk-pins.sh`, so a change to what the fetch produces never
-restores a stale SDK.
+<!-- shipyard-policy retired sdk-pinning-checked-on-what-ships:12 -->
 
 **Where it is enforced:**
 - **At package time, on everything the release contains (the gate).** `artifact-facts.sh` emits a
