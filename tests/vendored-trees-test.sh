@@ -15,7 +15,7 @@ DECL='- vendored:vendor/up: up: an unmodified upstream tree, refreshed only by s
 
 vendor() {  # $1 = dir: an upstream tree that breaks every gate it reaches
   mkdir -p "$1/vendor/up"
-  printf '#!/bin/sh\n# an upstream comment that cites nothing\nwork="$(mktemp -d)"\nsw_vers\ncurl -sL https://api.github.com/repos/u/up/releases/lates\164\n' > "$1/vendor/up/tool.sh"  # portability-ok: upstream text the gate must flag
+  printf '#!/bin/sh\n# an upstream comment that cites nothing\nwork="$(mktemp -d)"\nsw_vers\ncurl -sL https://api.github.com/repos/u/up/releases/lates\164\nshipyard-cmake -S . -B build/vendor-witness\n' > "$1/vendor/up/tool.sh"  # portability-ok: upstream text the gate must flag
   printf 'upstream things to do\n' > "$1/vendor/up/TODO"
 }
 vendor "$work/pinned-fixture"
@@ -100,7 +100,7 @@ out="$(gate "$work/f-spaces")" || { echo "FAIL: the conventions gate split a pin
 
 full "$work/f-bare" "" "$PIN" keep
 if out="$(gate "$work/f-bare")"; then echo "FAIL: the conventions gate must fail the tree undeclared"; exit 1; fi
-for want in 'vendor/up/TODO' 'unpinned:vendor/up/tool.sh'; do
+for want in 'vendor/up/TODO' 'unpinned:vendor/up/tool.sh' 'build/vendor-witness is a build output directory'; do
   printf '%s\n' "$out" | grep -qF "$want" || { echo "FAIL: undeclared, the gate should name $want: $out"; exit 1; }
 done
 
