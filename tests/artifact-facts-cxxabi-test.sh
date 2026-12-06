@@ -199,4 +199,53 @@ mkdir -p txt-src txt-dist; echo x > txt-src/f
 txtfacts="$(NM=/nonexistent/nm MAVERGREEN_RELEASES="file://$w/no-releases" MAVERGREEN_PKG_CACHE="$w/no-cache" sh "$AF" "$w/txt-dist" 1.0.0-mavericks.1 "$w" 2>&1)" \
   || fail "a release with no Mach-O needs neither NM nor the allow-list: $txtfacts"
 
+# spec: scripts/artifact-facts.sh -- finding, identifying and hashing every shipped Mach-O must finish before the facts stream can end.
+mkdir "$w/failed-native-tools"
+for tool in find od shasum;do
+ command -v "$tool" > "$w/failed-native-tools/$tool.real"
+done
+cat > "$w/failed-native-tools/wrapper" <<'TOOL'
+#!/bin/sh
+set -eu
+tool=${0##*/}
+IFS= read -r real < "$0.real"
+case "$FAIL_NATIVE_STAGE:$tool" in
+ census:find)
+  if [ "$*" = '. -type f' ];then printf './ordinary-data\n';exit 7;fi;;
+ header:od)
+  if [ "${1:-}" = -An ] && [ "${2:-}" = -tx1 ];then exit 7;fi;;
+ digest:shasum)
+  if [ "${1:-}" = -a ] && [ "${2:-}" = 256 ];then exit 7;fi;;
+esac
+exec "$real" "$@"
+TOOL
+for tool in find od shasum;do
+ cp "$w/failed-native-tools/wrapper" "$w/failed-native-tools/$tool"
+ chmod +x "$w/failed-native-tools/$tool"
+done
+printf 'ordinary data\n' > plain/ordinary-data
+(cd plain && tar -czf "$w/plain-dist/p.tgz" .) || exit 1
+sh "$AF" "$w/plain-dist" 1.0.0-mavericks.1 "$w" > "$w/native-complete.facts"
+sh "$S" < "$w/native-complete.facts" >/dev/null
+regression=0
+for premature in census header digest;do
+ rc=0
+ PATH="$w/failed-native-tools:$PATH" FAIL_NATIVE_STAGE="$premature" \
+  sh "$AF" "$w/plain-dist" 1.0.0-mavericks.1 "$w" > "$w/$premature.facts" 2> "$w/$premature.err" || rc=$?
+ case "$premature" in
+  census) expected='abort cannot enumerate native-file candidates in p.tgz';;
+  header) expected='abort cannot read the Mach-O header of p.tgz:bin/plain.dylib';;
+  digest) expected='abort cannot hash the Mach-O file p.tgz:bin/plain.dylib';;
+ esac
+ check_rc=0
+ sh "$S" < "$w/$premature.facts" > "$w/$premature.check" 2>&1 || check_rc=$?
+ if [ "$rc" -ne 1 ] || ! grep -qxF "$expected" "$w/$premature.facts" ||
+    grep -qxF end-of-facts "$w/$premature.facts" || [ "$check_rc" -eq 0 ];then
+  printf 'FAIL: %s failure left producer exit %s and conformance exit %s\n' "$premature" "$rc" "$check_rc"
+  cat "$w/$premature.facts"
+  regression=1
+ fi
+done
+[ "$regression" = 0 ]
+
 echo "PASS: artifact-facts-cxxabi"
