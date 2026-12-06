@@ -10,6 +10,7 @@
 #          stderr. Exit 0 clean, 1 if any violation was found, 2 on a usage
 #          error.
 set -eu
+SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 selected=all
 if [ "${1-}" = --contract ];then
   [ $# -ge 2 ] || { echo 'check-comments: --contract requires a contract ID' >&2;exit 2; }
@@ -40,7 +41,8 @@ _tmp="${TMPDIR:-/tmp}"
 countfile="$(mktemp "${_tmp%/}/check-comments-count.XXXXXX")"
 listfile="$(mktemp "${_tmp%/}/check-comments-list.XXXXXX")"
 rawfile="$(mktemp "${_tmp%/}/check-comments-raw.XXXXXX")"
-trap 'rm -f "$countfile" "$listfile" "$rawfile"' EXIT
+offsets="$(mktemp "${_tmp%/}/check-comments-offsets.XXXXXX")"
+trap 'rm -f "$countfile" "$listfile" "$rawfile" "$offsets"' EXIT
 
 if [ "$#" -gt 0 ]; then
   # spec: SKILL.md "Comments cite a reason" -- a path NAMED on the command
@@ -83,12 +85,24 @@ rc=0
 while IFS= read -r f; do
   [ -f "$f" ] || continue
   awk_rc=0
+  : > "$offsets"
+  case "$f" in
+    *.sh)
+      if LC_ALL=C grep -q '#.*<<' < "$f"; then
+        LC_ALL=C awk -v check=inline-comment-offsets -f "$SELF/host-tools.awk" < "$f" > "$offsets" || {
+          printf 'check-comments: could not inspect shell comment boundaries in %s\n' "$f" >&2
+          exit 2
+        }
+      fi ;;
+  esac
   # spec: tests/check-comments-test.sh -- read each file literally and preserve its diagnostic path.
   COMMENT_SOURCE="$f" LC_ALL=C awk -v ALT="$alt" -v COUNTFILE="$countfile" -v SELECTED="$selected" '
     BEGIN {
       FNAME = ENVIRON["COMMENT_SOURCE"]
       split(ALT, r, "|"); for (i in r) ok[r[i]] = 1
     }
+
+    FILENAME == ARGV[1] { split($0, position, "\t"); inline[position[1]]=position[2]; next }
 
     function finding(rule, remedy, projection) {
       if (SELECTED != "all" && SELECTED != rule && SELECTED != projection) return
@@ -132,7 +146,7 @@ while IFS= read -r f; do
       #       when neither kind has an odd (still-open) count there. When a real operator and a
       #       quoted fake share one line, the LAST real one wins: that is the one the shell
       #       actually opens.
-      line = $0
+      line = (FNR in inline ? substr($0, 1, inline[FNR] - 1) : $0)
       lastreal = 0; searchfrom = 1
       while ((p = index(substr(line, searchfrom), "<<")) > 0) {
         pos = searchfrom + p - 1
@@ -220,7 +234,7 @@ while IFS= read -r f; do
         exit 1
       }
     }
-  ' < "$f" || awk_rc=$?
+  ' "$offsets" - < "$f" || awk_rc=$?
   case "$awk_rc" in 0);;1)rc=1;;*)echo "check-comments: could not inspect $f" >&2;exit 2;;esac
 done < "$listfile"
 

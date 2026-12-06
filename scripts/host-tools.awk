@@ -475,7 +475,7 @@ function word_done(   base,quoted,definition,active_star,dynamic) {
     return
   } else if (check == "shared-helpers") {
     if (base in removed_alias) report(base)
-  } else if (!fndef && (base in ban) && !guard) report(base)
+  } else if (check!="inline-comment-offsets" && !fndef && (base in ban) && !guard) report(base)
 }
 function atcmd() {
   word_done()
@@ -536,7 +536,11 @@ q == "" && !cont && /^[ \t]*#/ { guard = ($0 ~ /^[ \t]*# platform: guarded macOS
     if (c == "'") { q = "S"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="" || signing_call || argv_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
     if (c == "\"") { q = "D"; if ((cmdpos || cmake_call || history_call || installer_set || compiler_xcrun || compiler_configure || consumer_cmake || wrapper_cp || publisher_cli!="" || signing_call || argv_call) && !inword) { inword = 1; w = "" } if (inword) word_quoted=1; i++; continue }
     if (c == " " || c == "\t") { word_done(); i++; continue }
-    if (c == "#" && !inword) break
+    if (c == "#" && !inword) {
+      # spec: tests/check-comments-test.sh -- use the shell token boundary when detecting heredoc delimiters.
+      if (check=="inline-comment-offsets") printf "%d\t%d\n", FNR, i
+      break
+    }
     if (c == "$" && substr(s, i + 1, 1) == "(") {
       if (substr(s, i + 2, 1) == "(") {
         e = index(substr(s, i), "))"); if (e == 0) e = L - i

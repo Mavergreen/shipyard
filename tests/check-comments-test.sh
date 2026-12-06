@@ -223,6 +223,28 @@ echo "x<<EOF"
 # canary code quoted double
 EOF
 
+# spec: scripts/check-comments.sh -- an inline shell comment cannot open a heredoc or replace its real delimiter.
+bad inline_comment_marker 'canary after inline comment' <<'EOF'
+#!/bin/sh
+printf '%s\n' '# literal' # <<NOT_A_HEREDOC
+# canary after inline comment
+EOF
+
+bad inline_comment_after_real_heredoc 'canary after actual payload' <<'EOF'
+#!/bin/sh
+cat <<'PAYLOAD' # <<NOT_A_HEREDOC
+# this is payload, not commentary
+PAYLOAD
+# canary after actual payload
+EOF
+
+ok quoted_hash_before_heredoc <<'EOF'
+#!/bin/sh
+printf '%s\n' 'a # b' > out <<'PAYLOAD'
+# quoted hash is not a comment boundary
+PAYLOAD
+EOF
+
 bad untagged 'platform:' <<'EOF'
 #!/bin/sh
 # this explains what the next line does
