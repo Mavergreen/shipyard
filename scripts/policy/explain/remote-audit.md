@@ -4,7 +4,9 @@ State: implemented for the observed repository settings. Fleet reads auto-merge 
 
 On a workflow-free checkout, a not-applicable result requires a fresh, complete classic and ruleset observation bound to the selected `main` revision. A missing or malformed provider rule type blocks that result.
 
-The read-only `audit-repo-settings.sh` reports visibility, topics, auto-merge and readable classic checks for active release workflows among repositories visible to its credential. A failed or incomplete workflow inventory read is reported as unavailable. An unsuccessful classic protection read is also unavailable. The `NONE` label describes a successfully read empty classic context list.
+Run `sh scripts/audit-repo-settings.sh` from a Shipyard checkout or run `sh <prefix>/share/cmake/MavericksShipyard/scripts/audit-repo-settings.sh` from an installation. The audit uses the `gh` credential for read access to the organization's repositories and their settings.
+
+It reports visibility, topics, auto-merge and readable classic checks for active release workflows among repositories visible to that credential. Detected drift, an unavailable workflow inventory, or an unsuccessful required classic protection read produces a nonzero exit. The `NONE` label describes a successfully read empty classic context list. Establishing that a check actually ran on the current pull request requires a separate observation.
 
 Existing or intended home: `fleet:configure`. Tier: remote.
 
