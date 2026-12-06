@@ -83,8 +83,12 @@ rc=0
 while IFS= read -r f; do
   [ -f "$f" ] || continue
   awk_rc=0
-  LC_ALL=C awk -v FNAME="$f" -v ALT="$alt" -v COUNTFILE="$countfile" -v SELECTED="$selected" '
-    BEGIN { split(ALT, r, "|"); for (i in r) ok[r[i]] = 1 }
+  # spec: tests/check-comments-test.sh -- read each file literally and preserve its diagnostic path.
+  COMMENT_SOURCE="$f" LC_ALL=C awk -v ALT="$alt" -v COUNTFILE="$countfile" -v SELECTED="$selected" '
+    BEGIN {
+      FNAME = ENVIRON["COMMENT_SOURCE"]
+      split(ALT, r, "|"); for (i in r) ok[r[i]] = 1
+    }
 
     function finding(rule, remedy, projection) {
       if (SELECTED != "all" && SELECTED != rule && SELECTED != projection) return
@@ -216,7 +220,7 @@ while IFS= read -r f; do
         exit 1
       }
     }
-  ' "$f" || awk_rc=$?
+  ' < "$f" || awk_rc=$?
   case "$awk_rc" in 0);;1)rc=1;;*)echo "check-comments: could not inspect $f" >&2;exit 2;;esac
 done < "$listfile"
 
