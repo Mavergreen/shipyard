@@ -89,9 +89,11 @@ function inspect_line(line,    words, literal_dollar, word, n, i, c, quote, has_
             transfer_unknown = 1
     }
 }
+selected_shell_sites && FILENAME == ARGV[1] { shell_sites[$0] = 1; next }
 $1 == "scalar" && $3 == "string" {
     if ($2 ~ /^[$]\/jobs\/[^\/]+\/steps\/[0-9]+\/run$/) {
         step = $2; sub(/\/run$/, "", step)
+        if (selected_shell_sites && !(step in shell_sites)) next
         run_order[++count] = step
         commands[step] = decode($4)
     } else if ($2 ~ /^[$]\/jobs\/[^\/]+\/(steps\/[0-9]+\/)?if$/)

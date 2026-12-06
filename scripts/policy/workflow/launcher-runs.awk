@@ -48,6 +48,8 @@ END {
   if(!all_runners && known_nonapple(job))continue
   shell=run_shell(step,job)
   if(shell~/^(python|pwsh|powershell|cmd)([[:space:]]|$)/)continue
+  # spec: tests/check-family-conventions-2-test.sh -- share the selected run identities with the ordinary notes checker.
+  if(emit_step_paths) {print step;continue}
   if(shell=="" || shell~/^(bash|sh|dash|ksh|zsh)([[:space:]]|$)/)
    print "shell\t" value[script[i]]
   else
