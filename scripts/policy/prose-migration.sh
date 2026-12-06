@@ -116,11 +116,15 @@ awk -F '\t' '
   marker="<!-- shipyard-policy retired " unit[FNR] " -->"
   if($0~/^\|/) {
    trailing=""
+   # spec: tests/policy-prose-migration-test.sh -- keep original label offsets when an escaped pipe is literal text.
+   table_row=$0
+   if(table_row~/\\\\[|]/)table_row=""
+   else gsub(/\\[|]/,"__",table_row)
    if(FNR==through[FNR] && match($0,/^\| [*][*][0-9]+[a-z]?(, [0-9]+[a-z]?)*[.][*][*] /)) {
     label=substr($0,1,RLENGTH)
-   } else if(FNR==through[FNR] && $0!~/\\\|/ &&
-             match($0,/^\| ([A-Za-z_][A-Za-z0-9_-]*|`[A-Za-z_][^|`[:cntrl:]]*`) \|/)) {
-    columns=split($0,cells,/\|/) - 2
+   } else if(FNR==through[FNR] &&
+             match(table_row,/^\| ([A-Za-z_][A-Za-z0-9_-]*|`[A-Za-z_][^|`[:cntrl:]]*`) \|/)) {
+    columns=split(table_row,cells,/\|/) - 2
     if(columns<2 || columns>4 || cells[columns+2]!="") {
      print "prose-migration: unsupported table columns for " unit[FNR] > "/dev/stderr"
      exit 2

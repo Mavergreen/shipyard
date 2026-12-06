@@ -35,6 +35,11 @@ cat > "$skill" <<'MD'
    Its rationale spans another line.
 8. This next step remains documented.
 9. Apply both checked operations.
+
+| Command | Behavior |
+|---|---|
+| `slim status\|on\|off` | Read or set the mode. |
+| `slim status\\|on` | Ambiguous column boundary. |
 MD
 runner=$policy/check.sh
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$runner"
@@ -146,10 +151,14 @@ set_phase example:11 inventoried
 set_phase example:14
 set_phase example:17
 set_phase example:18
+set_phase example:24
 sh "$S" --root "$w" --stage "$w/labeled" > "$w/labeled.out"
 grep -Fx '| arm64 | `shipyard-check --explain checked` <!-- shipyard-policy retired example:14 --> | |' "$w/labeled/SKILL.md"
 grep -Fx '| `bundle-id` | `shipyard-check --explain checked` <!-- shipyard-policy retired example:17 --> |' "$w/labeled/SKILL.md"
 grep -Fx '| `select <group> [<product>]` | `shipyard-check --explain checked` <!-- shipyard-policy retired example:18 --> |' "$w/labeled/SKILL.md"
+grep -Fx '| `slim status\|on\|off` | `shipyard-check --explain checked` <!-- shipyard-policy retired example:24 --> |' "$w/labeled/SKILL.md"
+sh "$here/scripts/policy/registry.sh" validate --registry "$policy/registry.tsv" \
+ --source "$w/labeled/SKILL.md" --ledger "$w/labeled/obligations.tsv" > "$w/validated"
 sed 's/^| arm64 |/| x86_64 |/' "$w/labeled/SKILL.md" > "$w/relabeled.md"
 sed '/^| arm64 |/s/| |$/|/' "$w/labeled/SKILL.md" > "$w/missing-column.md"
 sed 's/<product>/<different>/' "$w/labeled/SKILL.md" > "$w/changed-signature.md"
@@ -160,6 +169,11 @@ for invalid in relabeled missing-column changed-signature;do
   exit 1
  fi
 done
+set_phase example:25
+if sh "$S" --root "$w" --stage "$w/ambiguous-table" > "$w/refused" 2> "$w/error" || [ -e "$w/ambiguous-table" ];then
+ echo 'FAIL: ambiguous backslashes before a table delimiter were accepted';exit 1
+fi
+set_phase example:25 inventoried
 # spec: scripts/policy/prose-migration.sh -- ordered steps retain the exact ordinal and visible lookup after retirement.
 set_phase example:19
 set_phase example:21
