@@ -1005,9 +1005,7 @@ before you push to its `main` — in the left column, that push is a release.
 - A **`ver` step** (id `ver`) runs `version.sh auto|local`, then **forces `rel=no` unless this run is a
   push to `refs/heads/main` or an explicit `workflow_dispatch`** (so PRs and non-main-branch pushes never
   publish); writes `VERSION`; sets outputs `full`/`tag`/`release`.
-- **`gh release create "$TAG" dist/* …` mints the tag itself** — no `git tag`/push, **no PAT**. A
-  `GITHUB_TOKEN`-created tag can't retrigger the workflow, so no second-hop/loop. (Don't reach for
-  `softprops/action-gh-release` + a PAT; `gh release create` is the family way.)
+<!-- shipyard-policy retired release-workflow:15 -->
 <!-- shipyard-policy retired release-workflow:16 -->
 <!-- shipyard-policy retired release-workflow:17 -->
   With GitHub's default queue mode, a new run in a shared group replaces a pending
@@ -1486,8 +1484,7 @@ publish itself.
   shipped one on every release — including hand-tagged ones that had a committed notes file — and
   swift-runtime set no body at all, because that wiring was per-repo.
 <!-- shipyard-policy retired publishing-a-release:9 -->
-- It publishes with `action-gh-release` (`tag_name` + `target_commitish`), which mints the tag inline.
-  The dispatch-cut repos need that: a `GITHUB_TOKEN`-pushed tag triggers nothing.
+<!-- shipyard-policy retired publishing-a-release:10 -->
 - **A failed upload must not strand a draft.** `action-gh-release` creates the release as a *draft*,
   uploads, and publishes (minting the tag) only once every upload succeeds — and it does not retry a
   failed upload. golang's `1.26.8-mavericks.3` lost one `.pkg` to `other side closed` and sat as a
@@ -3537,7 +3534,7 @@ repo), or when GitHub's own topic search shows the family topics are not the one
 <!-- shipyard-policy retired common-mistakes:6 -->
 - Adding a PR trigger without the `rel=no unless main` guard → a PR build tries to publish.
 <!-- shipyard-policy retired common-mistakes:8 -->
-- Reaching for a PAT to create the release tag → `gh release create` mints it under `GITHUB_TOKEN`.
+<!-- shipyard-policy retired common-mistakes:9 -->
 - Pushing a workflow change to a product while one of its release runs is in flight → that run's
   publish fails `403 Resource not accessible by integration` creating the release. `GITHUB_TOKEN`
   may not create a tag on a commit whose `.github/workflows/` differ from the default branch's, and

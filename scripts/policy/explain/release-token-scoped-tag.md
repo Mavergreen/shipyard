@@ -9,7 +9,11 @@ and mutations of its GitHub token, job permission and checkout inputs.
 
 Contract: Release tag creation uses GITHUB_TOKEN through the shared publisher rather than a personal access token; historical hand-written gh release commands are superseded.
 
-Intended home: `.github/workflows/publish-release.yml`.
+Implementation: `.github/workflows/publish-release.yml`.
+
+The shared publisher supplies the checked release version as the tag and
+the selected source as the target commit to each release action. The ordinary
+source checks and the publisher's own token checks provide separate evidence.
 
 ## Source context
 
@@ -19,6 +23,8 @@ records those bindings. Implementation state above remains authoritative.
 
 ### release-workflow:15 (1051–1053)
 
+Historical source excerpt.
+
 Binding: Finding:  SUPERSEDED shared-publisher-only: older hand-written gh release create mechanism is superseded by current shared publisher/action-gh-release; retain GITHUB_TOKEN tag mint and no PAT. Adjudication: The historical hand-written gh command is superseded by the shared publisher, while GITHUB_TOKEN/no-PAT tag creation remains required.
 
 > - **`gh release create "$TAG" dist/* …` mints the tag itself** — no `git tag`/push, **no PAT**. A
@@ -26,6 +32,8 @@ Binding: Finding:  SUPERSEDED shared-publisher-only: older hand-written gh relea
 >   `softprops/action-gh-release` + a PAT; `gh release create` is the family way.)
 
 ### publishing-a-release:10 (1563–1564)
+
+Historical source excerpt.
 
 Binding: Finding: RULING shared-publisher-only: current shared publish-release workflow uses action-gh-release and supersedes older hand-written gh release create; preserve GITHUB_TOKEN and no PAT. Adjudication: The current shared action-gh-release implementation owns the release operation; its token creates the tag, without a separate PAT tag push.
 
@@ -43,6 +51,8 @@ Binding: Finding:  release-model-declared/version-derived/version-linux-gate/rel
 >    RUNNING run, not the QUEUED one, and the gate rejects it.)
 
 ### common-mistakes:9 (3993–3993)
+
+Historical source excerpt.
 
 Binding: Create release tags through the shared publisher using GITHUB_TOKEN rather than a PAT.
 
