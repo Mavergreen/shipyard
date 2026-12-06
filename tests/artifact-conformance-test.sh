@@ -578,6 +578,42 @@ printf '%s\n' "$_xerr" | grep -q 'golang-1.26.8-native-mavericks.7.pkg declares 
 printf '%s\n' "$_xerr" | grep -q 'cross-mavericks.7.pkg declares' \
   && { echo "FAIL: the cross archive is excused and must not be reported: $_xerr"; exit 1; }
 
+# spec: scripts/check-artifact-conformance.sh -- each shipped Go/Clang pair's appcast keeps
+#       its enclosure's own measured Distribution floor even after a package floor deviation.
+PAIRED_GO="$CROSS
+pkg golang-1.26.8-native-mavericks.7.pkg 1.26.8-mavericks.7 10.9.5 dev.mavergreen.golang.go126
+asset golang-1.26.8-native-mavericks.7.pkg 10"
+GO_FEEDS='appcast go126.xml 1.26.8-mavericks.7 golang-1.26.8-native-mavericks.7.pkg 10 10.9.5
+appcast go126-cross.xml 1.26.8-mavericks.7 golang-1.26.8-cross-mavericks.7.pkg 10 11.0'
+ok "paired notices retain independent appcast minima" "$PAIRED_GO
+$GO_FEEDS"
+ok "an equivalent spelling of the cross floor passes" "$PAIRED_GO
+$(printf '%s\n' "$GO_FEEDS" | sed 's/ 11\.0$/ 11.0.0/')"
+no "the cross appcast cannot advertise the flagship floor" 'go126-cross.xml.*10\.9\.5.*11\.0' "$PAIRED_GO
+$(printf '%s\n' "$GO_FEEDS" | sed 's/ 11\.0$/ 10.9.5/')"
+no "the flagship appcast cannot advertise the cross floor" 'go126.xml.*11\.0.*10\.9\.5' "$PAIRED_GO
+$(printf '%s\n' "$GO_FEEDS" | sed 's/ 10\.9\.5$/ 11.0/')"
+no "a paired cross appcast cannot omit its floor" 'go126-cross.xml.*11\.0' "$PAIRED_GO
+$(printf '%s\n' "$GO_FEEDS" | sed 's/ 11\.0$/ -/')"
+ok "a bare cross component still uses the appcast minimum" "$(printf '%s\n' "$PAIRED_GO" | sed 's/ 11\.0 dev.mavergreen.golang.go126-cross/ none dev.mavergreen.golang.go126-cross/')
+$(printf '%s\n' "$GO_FEEDS" | sed 's/ 11\.0$/ 10.9.5/')"
+ok "a standalone archive product's historical feed policy is unchanged" "$CROSS
+$(printf '%s\n' "$GO_FEEDS" | sed -n 's/ 11\.0$/ 10.9.5/p')"
+ok "unrelated package identifiers retain the generic appcast policy" "$(printf '%s\n' "$PAIRED_GO" | sed 's/dev\.mavergreen\.golang\.go126/dev.mavergreen.other/')
+$(printf '%s\n' "$GO_FEEDS" | sed 's/ 11\.0$/ 10.9.5/')"
+
+PAIRED_CLANG='expected 22.1.8-mavericks.37
+deviation floor:clang-cross.pkg the cross toolchain runs on macOS 11 and targets 10.9
+pkg clang-native.pkg 22.1.8-mavericks.37 10.9.5 dev.mavergreen.clang.clang22
+pkg clang-cross.pkg 22.1.8-mavericks.37 11.0 dev.mavergreen.clang.clang22-cross
+asset clang-native.pkg 10
+asset clang-cross.pkg 10
+appcast clang22.xml 22.1.8-mavericks.37 clang-native.pkg 10 10.9.5
+appcast clang22-cross.xml 22.1.8-mavericks.37 clang-cross.pkg 10 11.0'
+ok "paired Clang appcasts advertise their corresponding minima" "$PAIRED_CLANG"
+no "a paired Clang feed cannot advertise an older cross minimum" 'clang22-cross.xml.*10\.9\.5.*11\.0' \
+  "$(printf '%s\n' "$PAIRED_CLANG" | sed 's/clang-cross.pkg 10 11\.0$/clang-cross.pkg 10 10.9.5/')"
+
 # spec: scripts/check-artifact-conformance.sh's scoped deviations -- swift-toolchain
 #       republishes swift.org's .pkg verbatim so the correspondence with download.swift.org
 #       stays checkable. Its version, floor and identifier are UPSTREAM's and must stay that way

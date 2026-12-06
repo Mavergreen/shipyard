@@ -856,6 +856,29 @@ if [ "$nfail" -gt 0 ]; then
 fi
 echo "conformance: install-path: checked $installs_seen installed files"
 
+# spec: tests/artifact-conformance-test.sh -- the final feed of a paired Clang or Go
+#       Distribution advertises its own package minimum, independently of the shared notes.
+: > "$tmp/paired-toolchain-floors"
+if [ -z "$before_request" ];then
+  LC_ALL=C awk -v version="$expected" '
+    function valid(v) {return v~/^[0-9]+[.][0-9]+([.][0-9]+)?$/}
+    $1=="pkg" && $3==version && $5~/^dev[.]mavergreen[.](clang[.]clang[0-9]+|golang[.]go[0-9]+)(-cross)?$/ {
+      count[$5]++; file[$5]=$2; floor[$5]=$4
+    }
+    END {
+      for(id in count) {
+        if(id!~/-cross$/)continue
+        native=id; sub(/-cross$/, "", native)
+        if(!(native in count) || count[id]!=1 || count[native]!=1)continue
+        if(valid(floor[id]) && valid(floor[native])) {
+          print file[id], floor[id]
+          print file[native], floor[native]
+        }
+      }
+    }
+  ' "$facts" > "$tmp/paired-toolchain-floors" || exit 2
+fi
+
 # spec: SKILL.md "Artifact conformance" axis table -- ITSELF: the appcast describes this release, and
 #       its enclosure names a published asset at its real length.
 while read -r kind file ver enclosure length minos; do
@@ -867,6 +890,12 @@ while read -r kind file ver enclosure length minos; do
     fail enclosure "$file points at '$enclosure', which is not among the published assets" "$file"
   elif [ "$actual" != "$length" ]; then
     fail length "$file says '$enclosure' is $length bytes; it is $actual" "$file"
+  fi
+  if [ -s "$tmp/paired-toolchain-floors" ];then
+    package_minimum="$(awk -v enclosure="$enclosure" '$1==enclosure {print $2;exit}' "$tmp/paired-toolchain-floors")" || exit 2
+    if [ -n "$package_minimum" ] && { ! numeric "$minos" || [ "$(ver_cmp "$minos" "$package_minimum")" != 0 ]; };then
+      fail floor "$file advertises install floor ${minos:--}, but $enclosure declares $package_minimum" "$file"
+    fi
   fi
 done < "$facts"
 
