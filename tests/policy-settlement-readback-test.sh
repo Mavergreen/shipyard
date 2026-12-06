@@ -107,6 +107,22 @@ awk -F '\t' '
  $5~/declared grants match the reviewed main/ {r++}
  END{exit !(authority==1 && r==1)}
 ' "$w/report"
+# spec: scripts/policy/settle-report.sh -- a matching supplied digest cannot promote dirty bytes concealed by Git index hints.
+cp "$root/.github/workflows/ci.yml" "$w/original-ci.yml"
+git -C "$root" update-index --assume-unchanged .github/workflows/ci.yml
+printf '\n# Different bytes, same declared jobs.\n' >> "$root/.github/workflows/ci.yml"
+[ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ] || {
+ echo 'FAIL: fixture did not hide the tracked edit from status';exit 1;
+}
+sh "$policy/remote.sh" export --root "$root" --repo Mavergreen/widget --revision "$main" > "$w/modified-desired"
+modified_source=$(awk -F '\t' '$1=="identity" && $2=="source-sha256" {print $3}' "$w/modified-desired")
+[ "$source" != "$modified_source" ] || { echo 'FAIL: the changed workflow retained its source digest';exit 1; }
+sed "s/$source/$modified_source/g" "$w/readback.json" > "$w/modified-readback"
+rc=0;verify < "$w/modified-readback" > "$w/report" 2> "$w/error" || rc=$?
+[ "$rc" = 2 ] && [ ! -s "$w/report" ] || { echo "FAIL: settlement certified uncommitted source (exit $rc)";exit 1; }
+grep -Fq 'declared settlement source differs from the committed main tree' "$w/error"
+cp "$w/original-ci.yml" "$root/.github/workflows/ci.yml"
+git -C "$root" update-index --no-assume-unchanged .github/workflows/ci.yml
 for change in missing-branch retained-pull wrong-pull closed-pull wrong-pull-base stale-workflow-policy wrong-context missing-protection package-unread package-read wrong-package-source write-authority \
  app-withheld app-unselected app-suspended app-wrong-repository app-wrong-organization app-wrong-source app-wrong-locator app-read-only app-write-authority;
 do

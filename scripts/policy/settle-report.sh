@@ -92,6 +92,15 @@ if [ -s "$w/result" ];then
   report blocked 'the observed Pins Bot installation does not satisfy this repository' 'collect matching readable Pins Bot installation metadata'
  observed_settlement='supplied repository settings branch retention pull retargeting guarded contexts and declared grants match the reviewed main'
 fi
+# spec: tests/policy-settlement-readback-test.sh -- verify the exported snapshot against original commit bytes before publishing a pass.
+if ! sh "$SELF/snapshot.sh" --root "$root" --out "$w/committed" ||
+   ! shasum -a 256 < "$w/committed" > "$w/hash" ||
+   ! read -r committed_sha rest < "$w/hash" ||
+   [ "$committed_sha" != "$source_sha" ] ||
+   ! sh "$SELF/committed-source.sh" --root "$root" --snapshot "$w/committed" --revision "$revision";then
+ printf '%s\n' 'settle-report: declared settlement source differs from the committed main tree or could not be verified' >&2
+ exit 2
+fi
 current_checkout ||
  report blocked 'the checkout origin or source changed while validating the settlement readback' 'read the exact same repository and source revision again'
 report pass "$observed_settlement" '-'
