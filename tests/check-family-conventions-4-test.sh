@@ -348,6 +348,18 @@ for form in '.idea/' '/.idea/' '.idea' '/.idea'; do
   (cd "$d" && sh "$S" >/dev/null 2>&1) || { echo "FAIL: check 27: ignore line '$form' should pass: $(cd "$d" && sh "$S" 2>&1)"; exit 1; }
 done
 
+# spec: scripts/check-family-conventions.sh check 27 -- a checked-in override can reopen both private roots.
+mkrepo "$work/sp-negated"
+printf '/VERSION\n.superpowers/\n.idea/\n!/.superpowers/\n!/.idea/\n' > "$work/sp-negated/.gitignore"
+printf '.superpowers/\n.idea/\n' >> "$work/sp-negated/.git/info/exclude"
+git -C "$work/sp-negated" add .gitignore
+out="$(cd "$work/sp-negated" && sh "$S" 2>&1)" &&
+  { echo "FAIL: check 27 must refuse explicit overrides that reopen private directories"; exit 1; }
+for directory in .superpowers .idea; do
+  printf '%s\n' "$out" | grep -Fq "$directory/ is re-included by the tracked root .gitignore" ||
+    { printf 'FAIL: check 27 must report the reopened %s/: %s\n' "$directory" "$out"; exit 1; }
+done
+
 mkrepo "$work/sp1"; printf '/VERSION\n.idea/\n' > "$work/sp1/.gitignore"
 out="$(cd "$work/sp1" && sh "$S" 2>&1)" && { echo "FAIL: check 27: no .superpowers/ ignore line must fail"; exit 1; }
 printf '%s\n' "$out" | grep -q "add a line '.superpowers/' to .gitignore" || { echo "FAIL: check 27 should say to add .superpowers/: $out"; exit 1; }

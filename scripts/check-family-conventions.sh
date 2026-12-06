@@ -1093,11 +1093,30 @@ fi
 #       anywhere (a repo's backlog is QUEUE.md under .superpowers/), nor a line citing one of its
 #       entries. Needs git, like check 7.
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  for _d in .superpowers .idea; do
-    grep -qxE "/?\\$_d/?" .gitignore 2>/dev/null \
-      || fail ".gitignore has no line ignoring $_d/" \
-              "add a line '$_d/' to .gitignore"
-  done
+  if _private_ignore="$(mktemp -d "${TMPDIR:-/tmp}/conventions-private-ignore.XXXXXX")"; then
+    policy=$SELF/policy
+    if . "$policy/build-output-ignore.sh" && _private_root="$(pwd -P)" &&
+       policy_worktree_ignore_rules "$_private_root" "$_private_ignore" -- .gitignore; then
+      for _d in .superpowers .idea; do
+        _ignore_result=0
+        policy_explicit_directory_ignored "$_private_ignore" "$_d" || _ignore_result=$?
+        case "$_ignore_result" in
+          0) ;;
+          1) fail "$_d/ is re-included by the tracked root .gitignore" \
+                  "keep $_d/ ignored after all negated patterns" ;;
+          3) fail ".gitignore has no line ignoring $_d/" \
+                  "add a line '$_d/' to .gitignore" ;;
+          *) fail "cannot check whether the tracked root .gitignore ignores $_d/" \
+                  "restore the readable ignore file and native Git reader" ;;
+        esac
+      done
+    else
+      fail "cannot verify tracked ignore rules for private working files" "restore the readable root .gitignore and native Git reader"
+    fi
+    rm -rf "$_private_ignore"
+  else
+    fail "cannot inspect the tracked root .gitignore" "restore a writable temporary directory"
+  fi
   for _d in .superpowers docs/superpowers .idea; do
     if [ -n "$(git ls-files -- "$_d/" | head -1)" ]; then
       fail "files are tracked under $_d/, which is never committed" \

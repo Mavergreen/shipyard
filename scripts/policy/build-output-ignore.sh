@@ -13,6 +13,15 @@ policy_build_output_ignored() {
  [ "$2" != . ] || return 1
  policy_build_ignore_git "$1" check-ignore -q --no-index -- "$2/"
 }
+# spec: tests/check-family-conventions-4-test.sh -- require an explicit directory rule that survives later overrides.
+policy_explicit_directory_ignored() {
+ [ -f "$1/git/.gitignore" ] || return 3
+ awk -v dir="$2" '
+   $0==dir || $0==dir "/" || $0=="/" dir || $0=="/" dir "/" {found=1}
+   END {exit !found}
+ ' "$1/git/.gitignore" || return 3
+ policy_build_output_ignored "$1" "$2"
+}
 policy_worktree_ignore_rules() (
  root=$1; work=$2; shift 2
  policy_build_ignore_view "$work" || return 2
