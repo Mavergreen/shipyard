@@ -4,11 +4,14 @@ State: implemented in the explicit remote tier.
 
 A complete repository Actions secret inventory must contain no repository copy of `MAVERICKS_VM_KEY`, `PINS_BOT_PRIVATE_KEY`, or `SPARKLE_PRIVATE_KEY`. Fleet reports only those reserved names. An incomplete or denied inventory blocks the check. The policy reports a conflict for separate resolution and issues no secret write intent.
 
+The public-repository check is separate from organization secret eligibility. For a signing secret with selected access, the exact repository must appear in the organization's selection. Runtime delivery and key validity require their own evidence.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
-records those bindings. Implementation state above remains authoritative.
+records those bindings. These historical excerpts predate the current distinction between
+the public-repository requirement and coverage by the organization's secret access settings.
 
 ### mavergreen-project-conventions:7 (54–59)
 

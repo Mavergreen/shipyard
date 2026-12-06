@@ -51,12 +51,13 @@ updater's slices are exempt (only the registry's updater bundle, where the regis
 A pure-Go arm64 slice is declared `- arm64-pure-go:<glob>: <reason>` instead, and conformance proves it
 on Linux in place of the job (see "Pure-Go arm64 slices are proven on Linux", below).
 
-**A repo has no secrets to set. Never list one as a setup or release step.** `SPARKLE_PRIVATE_KEY`,
-`MAVERICKS_VM_KEY` and `PINS_BOT_PRIVATE_KEY` are ORGANIZATION secrets, and every public Mavergreen
-repo already sees them; `gh api repos/Mavergreen/<repo>/actions/organization-secrets --jq
-'[.secrets[].name]'` shows it. Agents keep telling the maintainer to add them to a new repo; that is
-wrong. Never add a repo-level secret of those names either: it shadows the org one, so a key rotation
-would miss that repo. The repo must be public for them to arrive (see "Creating a family repo").
+**Never list repository-level copies of reserved secrets as a setup or release step.**
+`SPARKLE_PRIVATE_KEY`, `MAVERICKS_VM_KEY` and `PINS_BOT_PRIVATE_KEY` belong to the organization.
+Keep the repository public and verify that the organization's access settings cover each secret its
+workflows need. When access is limited to selected repositories, check that this repository is selected.
+`gh api repos/Mavergreen/<repo>/actions/organization-secrets --jq '[.secrets[].name]'` lists names.
+That metadata does not prove a workflow received a usable secret. A repository-level copy shadows the
+organization secret and would miss its key rotation.
 
 ## Canonical templates (copy these, not the others)
 
@@ -939,8 +940,8 @@ a new line repo is warranted.
    branch protection requiring each PR workflow's `required (<stem>)` gate, plus the conventions
    job where a caller exists (read from `main`'s tracked workflow files), and the rest of the family's
    settings.
-6. Nothing to set for `SPARKLE_PRIVATE_KEY`: it is an org secret every public repo already sees (see
-   Sparkle updater).
+6. Check that the organization's `SPARKLE_PRIVATE_KEY` access covers the new public repository.
+   Do not add a repository-level copy (see Sparkle updater).
 7. Get a README a human has read (`publish-release.yml` refuses a first release without one).
 8. Pass `--line <tag prefix>` to `release-notes.sh` (`--line 1.27`, the prefix the tags carry).
 9. Consumers move by hand, repo and short name, when one of their own bumps needs the line.
@@ -1997,12 +1998,12 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   output unread.
 - Every product ships a Sparkle updater `.app` that **must not link the product it updates** (self-update
   circularity — assert with `otool -L`). EdDSA-signed; private key is the `SPARKLE_PRIVATE_KEY` secret.
-- **`SPARKLE_PRIVATE_KEY` is an ORGANIZATION secret, visible to every public Mavergreen repo: a new repo
-  sets nothing.** It keeps being listed as a per-repo setup step; it is not one. A private repo gets it
-  empty, on the org's free plan, though
-  `gh api repos/Mavergreen/<repo>/actions/organization-secrets --jq '[.secrets[].name]'` lists it all
-  the same: so check the repo is public (see "Creating a family repo"). Never add a
-  repo-level secret of the same name: it shadows the org one, so a key rotation would miss that repo.
+- **`SPARKLE_PRIVATE_KEY` belongs to the organization.** Keep the repository public and check that
+  the organization's access settings cover it. If access is limited to selected repositories, verify
+  that it is selected. On the org's free plan, the name can appear in a private repository's metadata
+  even when a workflow receives an empty value (see "Creating a family repo"). Never add a
+  repository-level secret of the same name. It shadows the organization secret and would miss its
+  key rotation.
 - **An updater's identity is derived, never chosen.** From the product's registry line (`<short>
   <pkg identifier> <repo>`), `product-name.sh` derives the bundle id `<pkg identifier>.updater`, the app
   `Library/Application Support/Mavergreen/<short>-updater.app` (installed under `/`), the
@@ -3379,8 +3380,9 @@ through `scripts/setup-family-repo.sh`, so every repo starts with the same setti
 4. By hand, since GitHub's API cannot set them, as the script reminds you: Write on the org's
    `mavericks-vm-images` package for a repo whose workflow runs `Mavergreen/mavericks-vm`, and the
    `mavergreen-pins-bot` installation for one that runs the pins bot.
-5. No secrets: the repo already sees the org's `SPARKLE_PRIVATE_KEY`, `MAVERICKS_VM_KEY` and
-   `PINS_BOT_PRIVATE_KEY`, because it is public. Do not tell the maintainer to set any.
+5. For each reserved secret the workflows need, check that the organization's access settings cover
+   the public repo. Do not tell the maintainer to add a repository-level copy of `SPARKLE_PRIVATE_KEY`,
+   `MAVERICKS_VM_KEY` or `PINS_BOT_PRIVATE_KEY`.
 
 `settle` is idempotent, so it also brings an existing repo back in line;
 `sh scripts/audit-repo-settings.sh` lists every repo that has drifted.
@@ -3436,8 +3438,8 @@ search shows the family topics are not the ones people use.
    Release notes); no `release-notes/README.md`, since each release adds its own
    `release-notes/<TAG>/`, whose notes are `release-notes/<TAG>/changes/<slug>` files of one sentence
    each, checked by `check-release-sentence.sh` (see Release notes), never a prose
-   `release-notes/<TAG>.md`; Sparkle updater target. (`SPARKLE_PRIVATE_KEY` is an org secret the
-   new repo already sees, being public -- set nothing; see Sparkle updater.)
+   `release-notes/<TAG>.md`; Sparkle updater target. (For signing, check that the organization's
+   `SPARKLE_PRIVATE_KEY` access covers the public repo. See Sparkle updater.)
 7. Choose the upstream-verification method; note it if it deviates from a sibling.
 8. If the repo bakes in build ingredients (anything it's built WITH, not the upstream it ports): make
    each pin a **file**, give each a Renovate customManager, add the `repackage-on-ingredient-bump`
@@ -3579,8 +3581,8 @@ search shows the family topics are not the ones people use.
 
 ## Common mistakes
 
-- Telling the maintainer to add `SPARKLE_PRIVATE_KEY` or `MAVERICKS_VM_KEY` to a repo → they are org
-  secrets every public repo already has; a repo-level copy would shadow the org's.
+- Telling the maintainer to add `SPARKLE_PRIVATE_KEY` or `MAVERICKS_VM_KEY` to a repo → check the
+  organization's access settings for the public repo. A repository-level copy shadows the org secret.
 - Hardcoding the upstream version in a test → self-blocks the next Renovate automerge.
 - `ignoreTests: false` (default) but no PR check → automerge **stalls forever**. Add the `pull_request`
   gate or set `ignoreTests: true`.
