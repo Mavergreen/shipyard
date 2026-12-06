@@ -16,6 +16,7 @@ function conjuncts(text,split_terms,parts, i,n,start,depth,quote,character) {
   else if(character=="\047" || character=="\042")quote=character
   else if(character=="(")depth++
   else if(character==")")depth--
+  else if(split_terms && !depth && substr(text,i,2)=="||")return 0
   else if(split_terms && !depth && substr(text,i,2)=="&&") {
    parts[n++]=substr(text,start,i-start);i++;start=i+1
   }
@@ -38,6 +39,7 @@ function strip_condition(text,inner,ignored) {
 function terms(text,parts, raw,n,i,count,term) {
  text=strip_condition(text)
  n=conjuncts(text,1,raw)
+ # spec: tests/check-family-conventions-8-test.sh -- a top-level disjunction is one condition, since its branches can bypass conjunctions.
  if(!n) {n=1;raw[1]=text}
  count=0
  for(i=1;i<=n;i++) {

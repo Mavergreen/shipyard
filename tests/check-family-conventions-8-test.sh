@@ -237,12 +237,20 @@ sm other "github.event_name == 'workflow_dispatch'" "$DECIDE"
 fails "check 39: a condition of its own" "$work/sm-other" 'smoke-gate release.yml:modern-smoke'
 sm wider "$DECIDE || github.event_name == 'push'" "$DECIDE"
 fails "check 39: a disjunction that also runs on a push" "$work/sm-wider" 'smoke-gate release.yml:modern-smoke'
+# spec: scripts/check-family-conventions.sh check 39 -- a top-level disjunction can bypass a preceding conjunction.
+sm mixed-precedence "$DECIDE && success() || github.event_name == 'push'" "$DECIDE"
+fails "check 39: another branch can bypass the publication decision" "$work/sm-mixed-precedence" 'smoke-gate release.yml:modern-smoke'
+sm nested-disjunction "$DECIDE && (success() || github.event_name == 'push')" "$DECIDE"
+passes "check 39: a disjunction inside the second conjunct still requires publishing" "$work/sm-nested-disjunction"
+publish_choice="$DECIDE || github.event_name == 'workflow_dispatch'"
+sm shared-disjunction "($publish_choice) && success()" "$publish_choice"
+passes "check 39: a complete shared disjunction can be a required conjunct" "$work/sm-shared-disjunction"
 sm narrower "$DECIDE && github.ref == 'refs/heads/main'" "$DECIDE"
 passes "check 39: a narrower condition still runs only when publishing" "$work/sm-narrower"
 sm partial "$DECIDE" "$DECIDE && github.repository_owner == 'Mavergreen'"
 fails "check 39: every conjunct of publish's condition" "$work/sm-partial" 'smoke-gate release.yml:modern-smoke'
 # spec: scripts/check-family-conventions.sh check 39 -- operators and parentheses inside a quoted value stay inside the authored term.
-quoted="contains('a && (b)', 'a')"
+quoted="contains('a && (b) || c', 'a')"
 sm quoted "$DECIDE && ($quoted)" "$DECIDE && $quoted"
 passes "check 39: quoted operators belong to their own term" "$work/sm-quoted"
 sm nopubif "$DECIDE" ''
