@@ -1444,16 +1444,11 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   The generator `cd`s to the repo root before it runs, so **`--out` resolves against the repo root**,
   not the caller's cwd — a relative path from a subdirectory (a `build/` step, say) will not land where
   you typed it; pass an absolute path or one rooted at `$MAVERICKS_ROOT` from anywhere but the root.
-- **Keep `release-notes-file.sh` for compatibility.** The wrapper accepts positional
-  `<TAG> <FULL_VERSION> [PRODUCT_NAME]` and forwards `MAVERICKS_NOTES_LINE` to `--line`.
-  The migration record for 2026-09-12 found zero callers across the 13 product repos it checked.
-  Use the direct generator call in new or copied release workflows.
+<!-- shipyard-policy retired release-notes:5 -->
 - **macho-tools is deliberately out of scope for this migration.** It has no release infrastructure at
   all (no `release.yml`, no `.pkg`, no updater) to point at the generator; its own plan needs
   correcting before any release-notes work applies to it.
-- **The per-repo `--product` noun is a DECISION, not a derivation.** The generator can't infer
-  register or brand from a bare upstream name, so each repo's choice is recorded here — read it before
-  re-litigating "Linux 1Password" or "Container Tools":
+<!-- shipyard-policy retired release-notes:7 -->
 
   | Repo | `--product` | Why, where not obvious |
   |---|---|---|
@@ -1471,7 +1466,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   | magic-trackpad2 | `Mavericks Trackpad 2` | genuinely self-upstream (`vX.Y.Z`, no `-mavericks.N`) |
   | ca-certs | `CA Certificates` | the version is NSS's (`3.130.0`); the roots are Mozilla's data, not a product of ours |
 
-  (shipyard itself, a caller but not a "product", passes `Shipyard`.)
+<!-- shipyard-policy retired release-notes:9 -->
 - **`--line` takes the prefix the TAGS carry, not the repo's own product id or any other per-repo
   identifier.** golang's product id is `126` (tree `/usr/local/mavergreen/go126`), but its release
   tags are `1.26.7-mavericks.N`, so `--line` must be `1.26` (derived in `release.yml` as
