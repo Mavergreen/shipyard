@@ -207,6 +207,18 @@ signs "$work/sa6" "$SA --product w --feed-dir dist --pkg dist/x.pkg
 $SA --product w-cross --pkg dist/y.pkg"
 sa_refused "$work/sa6" "a second call without --feed-dir"
 
+# spec: scripts/check-family-conventions.sh check 12 -- prose in one argument cannot supply two required options.
+signs "$work/sa-title-flags" "$SA --channel-title 'Release --product w --feed-dir dist' --pkg dist/x.pkg"
+sa_refused "$work/sa-title-flags" "a channel title containing both required flag spellings"
+signs "$work/sa-empty" "$SA --product '' --feed-dir dist --pkg dist/x.pkg"
+sa_refused "$work/sa-empty" "a literally empty product operand"
+signs "$work/sa-empty-later" "$SA --product w --feed-dir dist --feed-dir '' --pkg dist/x.pkg"
+sa_refused "$work/sa-empty-later" "a later feed-dir operand overriding an earlier one"
+signs "$work/sa-title-valid" "$SA --product w --feed-dir dist --channel-title 'Release --product w --feed-dir dist' --pkg dist/x.pkg 2>&1"
+(cd "$work/sa-title-valid" && sh "$S" >/dev/null 2>&1) || { echo "FAIL: check 12: actual flags and a title containing flag spellings should pass"; exit 1; }
+signs "$work/sa-open" "$SA --product w --feed-dir dist --pkg dist/x.pkg \$SIGN_ARGS"
+(cd "$work/sa-open" && sh "$S" >/dev/null 2>&1) || { echo "FAIL: check 12: the legacy dynamic operand case should remain accepted"; exit 1; }
+
 # spec: SKILL.md "Renovate & automerge" -- a pin on a -mavericks.N release must be read with
 #       versioning that COMPARES N. Renovate's default coerces the suffix away, so .1 and .4
 #       compare equal and the bot proposes nothing: swift-runtime's swift-toolchain pin sat at

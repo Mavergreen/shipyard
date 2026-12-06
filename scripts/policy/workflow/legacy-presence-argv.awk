@@ -46,6 +46,19 @@ function pres_legacy_notes(head,expanded) {
  if(head=="/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts/release-notes-file.sh")return 1
  return scope=="shell-notes-root" && head~/^([.]\/)?(build|scripts|[.]shipyard\/scripts)\/release-notes-file[.]sh$/
 }
+# spec: tests/check-family-conventions-2-test.sh -- closed literal signer operands follow the shared signer's option grammar.
+function pres_sign_missing(frame,first, i,key,value,product,feed) {
+ for(i=first;i<=arg_count[frame];i++) {
+  key=arguments[frame,i]
+  if(key=="--allow-key-change")continue
+  if(key!~/^--(product|feed-dir|signer|verifier|pubkey|key-change-reason|channel-title|version|pkg-url|notes-file|pkg|min-os)$/)return 0
+  value=arguments[frame,++i]
+  if(value~/[$`*?{}~]/ || index(value,"[") || index(value,"]"))return 0
+  if(key=="--product")product=value
+  if(key=="--feed-dir")feed=value
+ }
+ return product=="" || feed==""
+}
 function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_flag,head_expanded,stdin_shell,after_dash) {
  head=command_name[frame];base=pres_leaf(head);first=1;head_expanded=command_expanded[frame]
  if(base~/^(sh|bash|dash|ksh|zsh)$/) {
@@ -66,7 +79,12 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
  if(head~/(^|\/)build\/version[.]sh$/)pres_fact("version-wrapper")
  if(base=="run-repo-tests.sh")pres_fact("run-repo-tests")
  if(base~/^(ctest|shipyard-ctest)$/ && !pres_ctest_query(frame,first))pres_fact("ctest")
- if(base=="sign_and_appcast.sh")pres_fact("sign-appcast")
+ if(base=="sign_and_appcast.sh") {
+  pres_fact("sign-appcast")
+  if(!stdin_shell && (head=="$SHIPYARD_SCRIPTS/sign_and_appcast.sh" ||
+     head=="${SHIPYARD_SCRIPTS}/sign_and_appcast.sh") && pres_sign_missing(frame,first))
+   pres_fact("sign-arguments-missing")
+ }
  if(base=="check-artifact-conformance.sh")pres_fact("artifact-conformance")
  if(base=="assert-tree-clean.sh") {
   if(first>arg_count[frame])pres_fact("tree-check")
