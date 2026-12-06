@@ -59,11 +59,11 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
  observed|missing)
   case "$cap" in
    github-automerge)
-    if [ "$desired" = true ] || [ "$desired" = false ];then
-     if [ "$status" = observed ] && [ "$value" = "$desired" ];then verdict=pass;remedy=-
-     elif [ "$status" = missing ] || [ "$value" = true ] || [ "$value" = false ];then verdict=fail;provider=api;operation=set-repository-automerge;remedy=$operation
-     else remedy=malformed-automerge-observation;fi
-    else remedy=unsupported-automerge-requirement;fi;;
+    if [ "$desired" != true ] && [ "$desired" != false ];then remedy=unsupported-automerge-requirement
+    elif [ "$locator" != "/repos/$subject" ];then remedy=automerge-needs-repository-observation;value=
+    elif [ "$status" = observed ] && [ "$value" = "$desired" ];then verdict=pass;remedy=-
+    elif [ "$status" = missing ] || [ "$value" = true ] || [ "$value" = false ];then verdict=fail;provider=api;operation=set-repository-automerge;remedy=$operation
+    else remedy=malformed-automerge-observation;fi;;
    github-repository-visibility)
     if [ "$status" = observed ] && [ "$locator" = "/repos/$subject" ];then
      case "$value" in
@@ -178,6 +178,7 @@ while IFS="$sep" read -r rule subject cap desired scope revision;do
    github-actions-policy)
     if [ "$desired" != read-no-approve ];then remedy=unsupported-actions-requirement
     elif [ "$status" != observed ];then remedy=actions-policy-needs-observation
+    elif [ "$locator" != "/repos/$subject/actions/permissions/workflow" ];then remedy=actions-policy-needs-repository-observation;value=
     else
      case "$value" in
       read-no-approve)verdict=pass;remedy=-;;

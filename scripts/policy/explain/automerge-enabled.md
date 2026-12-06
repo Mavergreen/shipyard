@@ -4,7 +4,7 @@ State: implemented in the explicit remote tier.
 
 Native authority: `scripts/policy/remote.sh`; authenticated observations: `mavergreen-fleet configure`. Tier: remote.
 
-The native exporter binds this registry rule to the existing `github-automerge` capability and the complete source revision. Fresh readable `true` passes; `false` fails and proposes the scoped API operation; unavailable or malformed metadata blocks. `shipyard-check --repo-state` retains the checkout prerequisites and validates the complete Fleet report before exposing this verdict. The default checkout stays offline. Required-check producers, per-update merge policy, runtime credentials and adoption keep their own contracts.
+The native exporter binds this registry rule to the existing `github-automerge` capability and the complete source revision. Fresh readable `true` from the exact repository endpoint passes. A verified `false` fails and proposes the scoped API operation. Unavailable, malformed or mismatched metadata blocks. `shipyard-check --repo-state` retains the checkout prerequisites and validates the complete Fleet report before exposing this verdict. The default checkout stays offline. Required-check producers, per-update merge policy, runtime credentials and adoption keep their own contracts.
 
 Run `shipyard-check --fleet-configure-ready` before adopting the Fleet configuration path. The probe binds the selected host executable by SHA-256 and reads its reported version and single-repository configure options from an isolated host workspace. Verify the selected bytes against the published release artifact before relying on that release in local or CI callers. The repository audit separately evaluates credentials and provider observations.
 
