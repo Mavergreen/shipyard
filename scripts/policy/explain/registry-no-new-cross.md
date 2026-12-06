@@ -13,6 +13,8 @@ is sufficient if it reaches the adoption commit. Missing history or
 unreadable declarations block the check.
 
 The standalone `product-name.sh check` also validates the current registry.
+The tracked `scripts/retiring-cross-names` lists the still-registered cross
+names. Their full product rows live in `scripts/product-names`.
 
 ## Source context
 

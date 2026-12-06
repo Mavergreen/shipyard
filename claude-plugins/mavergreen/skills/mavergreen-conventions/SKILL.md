@@ -311,8 +311,7 @@ x86_64 slice's, 10.9.5; no arm64 Mac runs below 11.0. Download size roughly doub
   pkgs of the family's last release; a report of what the AArch64 backend costs the x86_64 slice in build time and size (a
   report, not a gate, unless it breaks the 6-hour job cap); and `build-equivalence.sh` comparing the
   merged x86_64 slice with the family's last 10.9-hosted release.
-- **The pairs still registered** are listed in `scripts/retiring-cross-names` (see "Short names: the
-  registry").
+<!-- shipyard-policy retired the-toolchain-one-product-default-target-10-9-x86-64:7 -->
 
 **A requirement can hold on one host arch only.** `stage_product.sh --requires-on-host
 ARCH:SHORT[>=V]` (repeatable; ARCH is `x86_64` or `arm64`) is `--requires` for that arch: swift's
@@ -1415,12 +1414,12 @@ publish itself.
 - After a failed publish, use **Re-run failed jobs** to reuse the built artifacts. If the caller
   changed its main workflow since the run began, dispatch the release from the new main revision.
   Run `shipyard-check --explain publish-retry-cleanup` for the automatic retry and draft cleanup.
-- **A repo that ships the tooling publishes itself with the commit under test, not with `@v1`.**
-  shipyard's own `release.yml` reaches `publish-release.yml` and `scan-for-key.yml` by a local `uses:`
-  path, and pins their inner checkout to the same commit (`shipyard-ref`). Publishing through `@v1`
-  would ship a version using the *previous* version's tooling, which by construction cannot catch a
-  defect in the tooling being shipped. The same reasoning applies to any repo whose release artifacts
-  are what the release process runs on.
+- **A repo that ships its release tooling publishes with the commit under test.**
+  Shipyard's `release.yml` calls the local `publish-release.yml` and `scan-for-key.yml` workflows.
+  Both receive `${{ github.sha }}` as `shipyard-ref`. Publication waits for the key scan and the
+  same-commit strict Linux suite. A moving `@v1` may resolve to an earlier commit and miss a defect
+  in the tooling being released. See `shipyard-check --explain self-tooling-tested` for Shipyard's
+  checked wiring.
 
 ### An existing tag refuses the publish
 
@@ -2908,10 +2907,11 @@ must be guarded against being empty**: a glob alternative built from an empty st
 matches *every* string in every shell tested here, so one degenerate input turns the whole check into
 a silent no-op rather than a loud failure.
 
-**shipyard must satisfy every convention it exports.** It could not before it had a `release.yml` of
-its own — the gate exits early in a repo with none — which is how a defect in check 7d stayed
-invisible in the one repo whose files contain example `cmake … -B` command lines, until it reddened
-two consumers within the hour it shipped.
+**Shipyard must satisfy the conventions it exports.** Its release workflow requires the same-commit
+Linux suite to run both checkout policy and the ordinary family-conventions gate. Before Shipyard
+had its own `release.yml`, the ordinary gate skipped the product checks. The gap hid a Check 7d
+defect in Shipyard's own `cmake … -B` examples until a release caused two consumer gates to fail.
+See `shipyard-check --explain self-policy-tested` for the current source checks.
 
 **Check 18** reads lines. See `shipyard-check --explain launcher-only` for its measured limits.
 
