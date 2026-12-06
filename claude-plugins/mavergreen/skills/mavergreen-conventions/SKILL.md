@@ -1443,10 +1443,7 @@ publish itself.
   so a format bump means recompute, never republish — recompute each affected release's digest with
   `--ref <tag>` and re-record it. Until then `release-needed.sh` refuses to publish rather than read
   an unreadable marker as an absent one.
-- **shipyard itself does not adopt this.** Its version is `v<line>.N` (scheme `counter`), so its
-  own state changes on every push, and every push already publishes by design (see "Release
-  workflow" above and shipyard's own `INGREDIENTS.md`). That is shipyard's declared exception, not a
-  pattern to copy — shipyard has no `## Declared state` section of its own.
+<!-- shipyard-policy retired a-release-is-a-declared-state-not-an-event:8 -->
 
 ## Version scaffolding (shared, wrapped)
 
