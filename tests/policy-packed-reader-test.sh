@@ -45,7 +45,7 @@ STRINGS=$cl/bin/llvm-strings
 export NM AR STRINGS
 for header in '\276\272\376\312' '\277\272\376\312';do
  printf '%b' "$header" > "$w/archive-tree/swapped"
- (cd "$w/archive-tree" && tar -czf "$w/dist/native.tar.gz" swapped)
+ (cd "$w/archive-tree" && tar -czf "$w/dist/native.tar.gz" swapped) || { echo 'FAIL: cannot create the swapped Mach-O archive' >&2;exit 1; }
  rc=0
  sh "$here/scripts/artifact-facts.sh" "$w/dist" 1.0.0-mavericks.1 "$w" > "$w/facts" 2> "$w/error" || rc=$?
  if [ "$rc" -ne 1 ] || ! grep -q '^abort cannot read a Mach-O' "$w/facts" || grep -qx 'end-of-facts' "$w/facts";then
@@ -57,7 +57,7 @@ done
 
 # spec: scripts/artifact-facts.sh -- the Java class marker still permits a normal non-Mach-O member.
 printf '\312\376\272\276\000\000\000\064' > "$w/archive-tree/Example.class"
-(cd "$w/archive-tree" && tar -czf "$w/dist/native.tar.gz" Example.class)
+(cd "$w/archive-tree" && tar -czf "$w/dist/native.tar.gz" Example.class) || { echo 'FAIL: cannot create the Java class archive' >&2;exit 1; }
 sh "$here/scripts/artifact-facts.sh" "$w/dist" 1.0.0-mavericks.1 "$w" > "$w/facts" 2> "$w/error"
 grep -qx 'end-of-facts' "$w/facts"
 if grep -q '^macho .*Example.class' "$w/facts";then
