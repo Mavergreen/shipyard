@@ -62,6 +62,59 @@ awk -F '\t' -v digest="$proposal" '
  $1=="result" && $2=="repo-create-approved" && $3=="pass" && $4=="Mavergreen/widget" {result++}
  END{exit !(authority==1 && source==1 && proposal==1 && result==1)}
 ' "$w/report"
+# spec: scripts/policy/create-eligibility.sh -- keep namespace readback, source and supplied authorization separate.
+provider_receipt() {
+ cat > "$w/provider-receipt.json" <<JSON
+{"schema":"fleet/v1","command":"preflight","generated":"2026-12-05T23:15:00Z",
+ "evidence_kind":"create-prerequisite/v1","execution_authority":"none","repository":"Mavergreen/widget",
+ "actor":"observer","actor_id":17,"status":"$1","observation_stage":"repository",
+ "create_prerequisite":"blocked","reason":"scoped provider observation"$2}
+JSON
+}
+verify_composed() {
+ rc=0
+ sh "$policy/remote.sh" create-eligibility --source-root "$root" --source-revision "$revision" \
+  --maintainer maintainer --maintainer-id 9007199254740993 --provider-observation "$w/provider-receipt.json" \
+  -- widget 'Widget for 100% of Mavericks' cli widget < "$1" > "$w/report" || rc=$?
+ [ "$rc" = 2 ] && [ -s "$w/report" ] || {
+  printf 'FAIL: composed review did not emit a blocked report (exit %s)\n' "$rc" >&2
+  cat "$w/report"
+  exit 1
+ }
+ sh "$policy/format.sh" validate "$w/report"
+ awk -F '\t' -v source="$2" -v approval="$3" -v namespace="$4" -v actor="$5" '
+  $1=="identity" && $2=="source-evidence" && $3==source {source_n++}
+  $1=="identity" && $2=="approval-evidence" && $3==approval {approval_n++}
+  $1=="identity" && $2=="namespace-evidence" && $3==namespace {namespace_n++}
+  $1=="identity" && $2=="provider-actor-id" && $3==actor {actor_n++}
+  $1=="identity" && $2=="execution-authority" && $3=="none" {no_authority++}
+  $1=="result" && $2=="repo-create-approved" && $3=="blocked" {blocked++}
+  END {exit !(source_n==1 && approval_n==1 && namespace_n==1 && actor_n==1 && no_authority==1 && blocked==1)}
+ ' "$w/report" || { cat "$w/report"; exit 1; }
+}
+provider_receipt ambiguous-not-found ',"provider_http_status":404'
+verify_composed /dev/null matched pending ambiguous-not-found 17
+verify_composed "$w/approval" matched supplied-matching ambiguous-not-found 17
+available_root=$root
+root=$w/no-source
+verify_composed /dev/null unavailable unverified ambiguous-not-found 17
+root=$available_root
+provider_receipt present ',"repository_id":42,"organization_id":28'
+verify_composed "$w/approval" matched supplied-matching present 17
+sed 's/approve-repository-creation/denied/' "$w/approval" > "$w/decision-mismatch"
+verify_composed "$w/decision-mismatch" matched supplied-mismatch present 17
+provider_receipt denied ',"provider_http_status":403'
+verify_composed /dev/null matched pending denied 17
+provider_receipt unavailable ',"provider_http_status":503'
+verify_composed /dev/null matched pending unavailable 17
+sed 's@Mavergreen/widget@Mavergreen/other@' "$w/provider-receipt.json" > "$w/wrong-provider"
+mv "$w/wrong-provider" "$w/provider-receipt.json"
+verify_composed "$w/approval" matched supplied-matching invalid -
+provider_receipt ambiguous-not-found ',"provider_http_status":403'
+verify_composed "$w/approval" matched supplied-matching invalid -
+provider_receipt ambiguous-not-found ',"provider_http_status":404,"plan":{}'
+verify_composed "$w/approval" matched supplied-matching invalid -
+
 for mutation in wrong-actor neighboring-id wrong-repo wrong-revision wrong-digest denied duplicate-decision;
 do
  case "$mutation" in

@@ -19,6 +19,16 @@ counting the six identity rows. The reporter checks the selected
 expected values and compares the trusted setup and topic policy files
 with the committed source.
 
+The same review accepts an optional
+`--provider-observation FILE` immediately before `--`. Use a retained
+`mavergreen-fleet --json preflight --operation setup --repo Mavergreen/NAME --create-prerequisite`
+report for that exact repository. The native review records source evidence,
+authorization evidence and namespace evidence separately. Empty decision input
+records pending authorization after confirming the source. The provider actor
+identifies who made the lookup. The maintainer identity still comes from the
+supplied decision. The composed review always reports blocked with no authority
+to create a repository.
+
 The resulting receipt labels the decision as supplied and carries
 execution authority `none`. Authentic approval by the maintainer and
 any GitHub creation remain subject to separate authorization.
