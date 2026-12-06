@@ -270,9 +270,16 @@ if [ -n "$check" ];then
    [ -f "$observed" ] && [ ! -L "$observed" ] || missing_owned "$path"
   else
    captured_mode=$(awk -F '\t' -v path="$path" '
-    $1=="subject" && $2==path {n++;if($3=="file" && $4~/^[0-7][0-7]?[0-7]?[0-7]?$/)mode=$4}
+    $1=="subject" && $2==path {
+      n++
+      if($7=="candidate")mode="candidate"
+      else if($7=="tracked" && $3=="file" && $4~/^[0-7][0-7]?[0-7]?[0-7]?$/)mode=$4
+    }
     END{if(n>1 || (n==1 && mode==""))exit 2;print mode}
    ' "$snapshot") || exit 2
+   if [ "$captured_mode" = candidate ];then
+    printf 'scaffold: owned file must be tracked: %s\n' "$path" >&2;exit 1
+   fi
    if [ -z "$captured_mode" ];then
     [ ! -e "$observed" ] && [ ! -L "$observed" ] || exit 2
     missing_owned "$path"
@@ -281,7 +288,7 @@ if [ -n "$check" ];then
     observed=$w/facts
    else
     observed=$w/owned
-    sh "$SELF/policy/freeze-input.sh" "$check" "$snapshot" "$path" "$observed" --allow-candidate || exit 2
+    sh "$SELF/policy/freeze-input.sh" "$check" "$snapshot" "$path" "$observed" || exit 2
    fi
    chmod "$captured_mode" "$observed" || exit 2
   fi

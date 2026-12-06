@@ -37,7 +37,7 @@ run() {
    exit 1
  fi
  case "$verdict" in
-   fail) grep -Eq 'owned (file|mode) drift: build/release-plan[.]sh' "$w/ordinary" ;;
+   fail) grep -Eq 'owned (file|mode) drift: build/release-plan[.]sh|owned file must be tracked: build/msc[.]sh' "$w/ordinary" ;;
    blocked) grep -Fq 'could not validate source-bound owned files' "$w/ordinary" ;;
  esac
 }
@@ -46,6 +46,15 @@ run 0 pass
  { echo 'FAIL: checkout executed or rewrote editable source';exit 1; }
 sh "$scripts/policy/snapshot.sh" --root "$r" --write-export "$w/export"
 run 0 pass --export-manifest "$w/export"
+
+# spec: scripts/policy/rules/scaffold-render.sh -- a locally present,
+#       unindexed generated wrapper would be absent in CI.
+git -C "$r" rm -q --cached build/msc.sh
+run 1 fail
+grep -Fq 'owned file must be tracked: build/msc.sh' "$w/report"
+grep -Fq 'owned file must be tracked: build/msc.sh' "$w/ordinary"
+git -C "$r" add build/msc.sh
+run 0 pass
 
 cp "$r/build/release-plan.sh" "$w/release-plan"
 printf '# different owned caller\n' >> "$r/build/release-plan.sh"
