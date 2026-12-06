@@ -8,6 +8,8 @@ mm-build. The Linux install action prepares TMPDIR from RUNNER_TEMP when needed.
 
 ## Source context
 
+The historical quotation below includes a runner environment observation and one CMake diagnostic. The current contract follows the action's conditional TMPDIR assignment and the shared toolchain's refusal.
+
 These are source contexts for this named contract. Composite units also map to
 other contracts; their other clauses are outside this contract. The source ledger
 records those bindings. Implementation state above remains authoritative.
