@@ -79,6 +79,22 @@ passes "check 35: shell case patterns are not calls" "$work/pk-pattern"
 pkok "$work/pk-prefixed" 'case "$1" in pkg ) env PATH="$PATH" /usr/bin/productbuild --package w.pkg out.pkg ;; esac'
 fails "check 35: the shell case body invokes a packager" "$work/pk-prefixed" 'packager build/package.sh'
 
+pkok "$work/pk-cmake-prose" '# no packager command here'
+cat > "$work/pk-cmake-prose/build/package notes.cmake" <<'CMAKE'
+message(STATUS "Example pkgbuild --root stage out.pkg")
+#[=[
+execute_process(COMMAND /usr/bin/pkgbuild)
+]=]
+add_custom_target(example COMMAND "${CMAKE_COMMAND}" -E echo "productbuild --package")
+CMAKE
+add "$work/pk-cmake-prose"
+passes "check 35: CMake messages, bracket comments and command operands are not packager calls" "$work/pk-cmake-prose"
+
+pkok "$work/pk-cmake-call" '# no shell packager command here'
+printf '%s\n' 'execute_process(COMMAND "/usr/bin/pkgbuild")' > "$work/pk-cmake-call/CMakeLists.txt"
+add "$work/pk-cmake-call"
+fails "check 35: a quoted CMake executable operand invokes a packager" "$work/pk-cmake-call" 'packager CMakeLists.txt'
+
 # spec: SKILL.md "Family conventions" check 21 -- stevedore's component and product commands, and
 #       build_component_pkg.sh and set_install_floor.sh, also build a pkg; the path is grandfatherable.
 stv() {  # $1 = label, $2 = line, $3 = leaf (optional)

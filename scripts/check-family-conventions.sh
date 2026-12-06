@@ -858,16 +858,21 @@ packager_sources=$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt') |
 while IFS= read -r f; do
   case "$f" in ''|test/*|tests/*) continue;; esac
   case "$f" in
-    *.sh)
-      [ -f "./$f" ] || continue
-      if ! packager_calls=$(LC_ALL=C awk -v check=packager-shared -f "$SELF/host-tools.awk" "./$f"); then
-        fail "check 35 could not inspect packager calls in $f" "restore the shared command reader and readable tracked shell source"
-        continue
-      fi
-      [ -n "$packager_calls" ] || continue
+    *.sh) packager_reader="$SELF/host-tools.awk" ;;
+    *.cmake|*/CMakeLists.txt|CMakeLists.txt) packager_reader="$SELF/policy/cmake-packager.awk" ;;
+    *)
+      packager_reader=
+      grep -v '^[[:space:]]*#' "$f" 2>/dev/null | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)' || continue
       ;;
-    *) grep -v '^[[:space:]]*#' "$f" 2>/dev/null | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)' || continue ;;
   esac
+  if [ -n "$packager_reader" ]; then
+    [ -f "./$f" ] || continue
+    if ! packager_calls=$(LC_ALL=C awk -v check=packager-shared -f "$packager_reader" "./$f"); then
+      fail "check 35 could not inspect packager calls in $f" "restore the shared command reader and readable tracked source"
+      continue
+    fi
+    [ -n "$packager_calls" ] || continue
+  fi
   excused packager "$f" && continue
   fail "packager $f: builds a pkg with the system packager directly, which only a macOS host has" \
        "build it with stevedore's component and product commands, or declare '- packager:$f: <why it must, and its exit>' under INGREDIENTS.md's ## Conformance deviations (see the conventions skill, check 35)"
