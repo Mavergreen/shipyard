@@ -52,6 +52,17 @@ run() {
  fi
 }
 run docs-only-main 0 auto 1.2-mavericks.2 no --event push --ref refs/heads/main
+# spec: scripts/packaged-release-preflight.sh -- ignored caller tools cannot supply the release decision's host commands.
+mkdir "$r/.shipyard/bin"
+cat > "$r/.shipyard/bin/dirname" <<'SH'
+#!/bin/sh
+: > "${0%/*}/invoked"
+exit 91
+SH
+for host_tool in awk git gh;do cp "$r/.shipyard/bin/dirname" "$r/.shipyard/bin/$host_tool";done
+chmod 755 "$r/.shipyard/bin/"*
+PATH="$r/.shipyard/bin:$PATH" run caller-tools 0 auto 1.2-mavericks.2 no --event push --ref refs/heads/main
+[ ! -e "$r/.shipyard/bin/invoked" ]
 cp "$r/INGREDIENTS.md" "$w/committed-ingredients"
 printf '\n# Working-copy declaration\n' >> "$r/INGREDIENTS.md"
 run dirty-ingredients 2 - - - --event push --ref refs/heads/main

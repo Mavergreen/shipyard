@@ -6,7 +6,8 @@
 # spec: tests/packaged-release-preflight-test.sh -- use the established package release decision with supplied release inventory.
 set -eu
 LC_ALL=C;export LC_ALL
-SELF=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+case "$0" in */*)self_dir=${0%/*};;*)self_dir=.;;esac
+SELF=$(CDPATH='' cd "$self_dir" && pwd -P)
 fail() { printf 'packaged-release-preflight: %s\n' "$1" >&2;exit 2; }
 root=;product=;sha=;event=;ref=;local_release=false;reconcile=false;inventory=;github_repository=
 while [ "$#" -gt 0 ];do
@@ -25,6 +26,11 @@ while [ "$#" -gt 0 ];do
  esac
  shift 2
 done
+[ -d "$root" ] || fail 'the complete checkout root is required'
+root=$(CDPATH='' cd "$root" && pwd -P) || fail 'the complete checkout root is required'
+evidence_root=$root
+. "$SELF/policy/test-evidence-library.sh"
+evidence_prepare_path || fail 'trusted host tools are unavailable'
 printf '%s\n' "$product" | awk 'NR==1 && /^[a-z0-9][a-z0-9-]*$/ {ok=1} END{exit !(ok && NR==1)}' || fail 'invalid product'
 case "$sha" in ''|*[!0-9a-f]*)fail 'an exact checkout object ID is required';;esac
 case "${#sha}" in 40|64);;*)fail 'an exact checkout object ID is required';;esac
