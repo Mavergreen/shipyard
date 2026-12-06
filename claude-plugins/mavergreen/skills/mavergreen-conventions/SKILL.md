@@ -1138,8 +1138,8 @@ for this: the rust archive carries no manifest, so it fetches the 200 MB pkg onl
 | `pkgutil --expand` + `tar` of a toolchain pkg (`build/fetch-rust.sh`) | `fetch_rust.sh`, `fetch_product_pkg.sh`, `pkg_read.sh` |
 | `plutil`, `PlistBuddy` | `stevedore plist get`, `pkg_read.sh plist` |
 | `otool`, `lipo`, `nm`, `ar`, `strip`, `install_name_tool` | `$OTOOL`, `$LIPO`, `$NM`, `$AR`, `$STRIP`, `$INSTALL_NAME_TOOL` (clang22's `llvm-*`, which `cargo-env.sh` sets) |
-| `ditto`, `pkgbuild`, `productbuild` | `stage_product.sh`, `build_component_pkg.sh`, `set_install_floor.sh` |
-| the updater from `/usr/bin/clang` and RequireAppleClang | `build_updater.sh ... --clang22-pin "$SHIPYARD_SCRIPTS/../components/clang22" --arch x86_64` |
+| `ditto, pkgbuild, productbuild` | `shipyard-check --explain packager-shared` <!-- shipyard-policy retired a-rust-product-builds-on-linux:10 --> |
+| `updater from /usr/bin/clang and RequireAppleClang` | `shipyard-check --explain updater-clang22` <!-- shipyard-policy retired a-rust-product-builds-on-linux:11 --> |
 | `codesign` | `shipyard-check --explain x86-signature-optional` <!-- shipyard-policy retired a-rust-product-builds-on-linux:12 --> |
 
 **A Linux job that runs out of memory adds swap and builds on `/mnt`** (recommended, for a big Rust
