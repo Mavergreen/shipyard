@@ -957,3 +957,5 @@ report `scope=initialization`, `execution-authority=none` and incomplete adoptio
 Release orchestration, upstream verification, product build/proof recipes,
 registry/setup and review still need their required integrations. No-pkg keeps
 these requirements; it does not automatically mean a notes-only release.
+
+Counter guidance only.
