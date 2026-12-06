@@ -12,6 +12,8 @@ that the product workflows leave package production to consumers. Literal
 local script and action chains lead to their tracked source. An unresolved
 chain blocks a library exemption.
 
+Ordinary family check 24 uses the existing package-production test and the repository name in `GITHUB_REPOSITORY`. The reusable CI workflow calls that same checker. An in-scope `product-layout` declaration excuses membership. The package-time `repository` check still checks each shipped short name.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to
@@ -34,7 +36,7 @@ Binding: Finding:  registry-member: register new short names and repo in shipyar
 
 ### family-conventions-checked-not-just-written-down:31 (3416–3416)
 
-Binding: Finding:  registry-member: check24 pkg builder GITHUB_REPOSITORY matches registered repo name, owner ignored; product-layout exception.
+Binding: Ordinary Check 24 applies its package-producer test when GITHUB_REPOSITORY is set, checks the short-name registry by repository name, and respects product-layout. The source-bound registry-member check additionally measures origin and typed package source.
 
 > | **24.** A repo that builds a `.pkg` (the same test as 21), where `$GITHUB_REPOSITORY` is set, is the repo of at least one short name in shipyard's `scripts/product-names` (by name, not owner); a `product-layout` deviation exempts it | Every feed URL and updater identity is derived from the registry's repo, so a repo the registry does not name publishes feeds no installed updater polls. The short names themselves are known only at package time, where conformance's `repository` check holds each to its registered repo; this finds an unregistered or renamed repo on the PR |
 
