@@ -354,6 +354,58 @@ sed -e 's|sh "$SHIPYARD_SCRIPTS/release-notes\.sh" .*|echo "$SHIPYARD_SCRIPTS/re
 if out="$(cd "$work/g-decoy" && sh "$S" 2>&1)"; then echo "FAIL printing the generator command should fail"; exit 1; fi
 printf '%s\n' "$out" | grep -q 'no workflow builds the release body' || { echo "FAIL should name the missing direct call: $out"; exit 1; }
 
+# spec: scripts/check-family-conventions.sh -- the effective workflow shell determines whether a notes call can run.
+mkrepo "$work/g-python"
+generator_workflow=$work/g-python/.github/workflows/release.yml
+notes_shell_fixture() {
+  awk -v workflow_shell="$1" -v job_shell="$2" -v step_shell="$3" '
+    /^jobs:$/ && workflow_shell!="" {
+      print "defaults:"
+      print "  run:"
+      print "    shell: " workflow_shell
+    }
+    /^  version-check:$/ && workflow_shell!="" {
+      print
+      print "    defaults:"
+      print "      run:"
+      print "        shell: bash"
+      next
+    }
+    /^  build:$/ && job_shell!="" {
+      print
+      print "    defaults:"
+      print "      run:"
+      print "        shell: " job_shell
+      next
+    }
+    /^      - run: [|]$/ && step_shell!="" {
+      if (getline command > 0 && command ~ /release-notes[.]sh/) {
+        print "      - shell: " step_shell
+        print "        run: |"
+      } else print
+      print command
+      next
+    }
+    { print }
+  ' "$work/ok/.github/workflows/release.yml" > "$generator_workflow"
+}
+for interpreter_case in workflow job step;do
+  case "$interpreter_case" in
+    workflow) notes_shell_fixture python '' '' ;;
+    job) notes_shell_fixture bash python '' ;;
+    step) notes_shell_fixture '' bash python ;;
+  esac
+  if out=$(cd "$work/g-python" && sh "$S" 2>&1);then
+    echo "FAIL: Check 14 accepted a notes generator in Python from the $interpreter_case shell"
+    exit 1
+  fi
+  printf '%s\n' "$out" | grep -F 'no workflow builds the release body' >/dev/null
+done
+notes_shell_fixture python bash ''
+(cd "$work/g-python" && sh "$S") || exit 1
+notes_shell_fixture '' python bash
+(cd "$work/g-python" && sh "$S") || exit 1
+
 mkrepo "$work/g-document"
 sed -e 's|sh "$SHIPYARD_SCRIPTS/release-notes\.sh" .*|true|' \
   -e '/--product Widget --min-os/d' "$work/ok/.github/workflows/release.yml" > "$work/g-document/.github/workflows/release.yml"
