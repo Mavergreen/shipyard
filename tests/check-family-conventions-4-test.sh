@@ -113,6 +113,16 @@ lib_fails "a refused pkg-builder-library still asks for conformance" "$work/lib-
 lib "$work/lib-wrap" '      - run: sh build/release.sh dist' declare
 printf '#!/bin/sh\nsh build/package.sh "$1"\n' > "$work/lib-wrap/build/release.sh"; (cd "$work/lib-wrap" && git add -A) >/dev/null 2>&1 || exit 1
 lib_fails "pkg-builder-library on a workflow that runs the pkg build through a wrapper" "$work/lib-wrap" 'pkg-builder-library is declared, but'
+
+lib "$work/lib-wrap-spaced" '' declare
+(cd "$work/lib-wrap-spaced" && git mv build/package.sh 'build/package builder.sh') || exit 1
+out="$(libgate "$work/lib-wrap-spaced")" ||
+  { echo "FAIL: a declared package library with a spaced source path should pass: $out";exit 1; }
+printf '#!/bin/sh\nsh "build/package builder.sh" "$1"\n' > "$work/lib-wrap-spaced/build/release driver.sh"
+printf '      - run: sh "build/release driver.sh" dist\n' >> "$work/lib-wrap-spaced/.github/workflows/release.yml"
+(cd "$work/lib-wrap-spaced" && git add -A) || exit 1
+lib_fails "pkg-builder-library on a workflow that reaches packaging through spaced tracked paths" \
+  "$work/lib-wrap-spaced" 'pkg-builder-library is declared, but .github/workflows/release.yml builds a pkg'
 lib "$work/lib-sign" '      - run: sh "$SHIPYARD_SCRIPTS/sign_and_appcast.sh" --product w --feed-dir dist --pkg "$P"' declare
 lib_fails "pkg-builder-library on a workflow that signs an appcast" "$work/lib-sign" 'pkg-builder-library is declared, but'
 

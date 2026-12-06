@@ -660,14 +660,20 @@ fi
 #       fixtures build throwaway pkgs on purpose.
 _stv_call='(^|[^A-Za-z0-9_.-])stevedore[[:space:]]+(component|product)([[:space:]]|$)'
 _stv_call="$_stv_call"'|(^|[;&|`]|[$]\(|[[:space:]]then|[[:space:]]do|^[[:space:]]*-?[[:space:]]*run:)[[:space:]]*((/bin/)?sh([[:space:]]+-[A-Za-z]+)*[[:space:]]+)?"?[^[:space:]=]*(build_component_pkg|set_install_floor)\.sh'
+package_sources=$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt') ||
+  fail "could not list tracked inputs for package detection" "restore readable tracked source"
+package_sources=$(printf '%s\n' "$package_sources" | awk 'NF && !/^tests?\//')
 builds_pkg=""; stv_pkg=""
-for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -Ev '^tests?/'); do
-  body="$(grep -v '^[[:space:]]*#' "$f" 2>/dev/null || true)"
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  body="$(grep -v -- '^[[:space:]]*#' "$f" 2>/dev/null || true)"
   printf '%s\n' "$body" | grep -qE '(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|$)' && { builds_pkg="$f"; break; }
   [ -z "$stv_pkg" ] || continue
   printf '%s\n' "$body" | grep -qE "$_stv_call" \
     && ! grandfathered artifact-conformance "$f" && stv_pkg="$f"
-done
+done <<PACKAGE_SOURCES
+$package_sources
+PACKAGE_SOURCES
 [ -n "$builds_pkg" ] || [ -z "$stv_pkg" ] || builds_pkg="$stv_pkg via stevedore"
 [ -n "$builds_pkg" ] || ! ci_present sign-appcast || builds_pkg="a signing workflow"
 # spec: SKILL.md "Family conventions" checks 21, 24 and 29 -- they judge the repo that PUBLISHES a pkg.
@@ -682,19 +688,24 @@ if [ -n "$builds_pkg" ] && deviated pkg-builder-library "$REL"; then
   ci_present sign-appcast && _lib_why="a workflow signs an appcast"
   _lib_set="$(mktemp "${TMPDIR:-/tmp}/conventions-lib.XXXXXX")"
   _lib_names="$(mktemp "${TMPDIR:-/tmp}/conventions-lib.XXXXXX")"
-  _lib_files="$(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' | grep -Ev '^tests?/' || true)"
-  for f in $_lib_files; do
-    grep -v '^[[:space:]]*#' "$f" 2>/dev/null \
-      | grep -qE "(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|\$)|$_stv_call" && echo "$f"
-  done > "$_lib_set"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    grep -v -- '^[[:space:]]*#' "$f" 2>/dev/null \
+      | grep -qE "(^|[^A-Za-z0-9_-])(pkgbuild|productbuild)([[:space:]]|\$)|$_stv_call" && printf '%s\n' "$f"
+  done > "$_lib_set" <<PACKAGE_SOURCES
+$package_sources
+PACKAGE_SOURCES
   _lib_n=-1
   while [ "$(($(wc -l < "$_lib_set")))" -ne "$_lib_n" ]; do
     _lib_n="$(($(wc -l < "$_lib_set")))"
     sed 's|.*/||' "$_lib_set" > "$_lib_names"
-    for f in $_lib_files; do
-      grep -qxF "$f" "$_lib_set" && continue
-      grep -v '^[[:space:]]*#' "$f" 2>/dev/null | grep -qF -f "$_lib_names" && echo "$f" >> "$_lib_set"
-    done
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      grep -qxF -- "$f" "$_lib_set" && continue
+      grep -v -- '^[[:space:]]*#' "$f" 2>/dev/null | grep -qF -f "$_lib_names" && printf '%s\n' "$f" >> "$_lib_set"
+    done <<PACKAGE_SOURCES
+$package_sources
+PACKAGE_SOURCES
   done
   _lib_wf="$(grep '^\.github/workflows/' "$_lib_set" | head -1 || true)"
   [ -z "$_lib_wf" ] || _lib_why="$_lib_wf builds a pkg or runs a script that does"
