@@ -480,6 +480,46 @@ for wrap in md sh; do
   out="$(cd "$d" && sh "$S" 2>&1)" && { echo "FAIL: check 27: a citation wrapped across lines in notes.$wrap must fail"; exit 1; }
   printf '%s\n' "$out" | grep -q "notes.$wrap:1 cites a queue entry" || { echo "FAIL: check 27 should name notes.$wrap:1: $out"; exit 1; }
 done
+# spec: scripts/check-family-conventions.sh check 27 -- private records use literal tracked paths.
+mkrepo "$work/private-literal"
+d=$work/private-literal
+git -C "$d" config core.precomposeunicode false
+git -C "$d" config core.quotePath true
+private_dir=$(printf 'notes-e\314\201')
+mkdir -p "$d/$private_dir"
+printf 'an obsolete list\n' > "$d/$private_dir/BACKLOG.md"
+git -C "$d" add -- "$private_dir/BACKLOG.md"
+if out="$(cd "$d" && sh "$S" 2>&1)";then
+  echo 'FAIL: a tracked UTF-8 directory does not excuse a backlog';exit 1
+fi
+printf '%s\n' "$out" | grep -F "$private_dir/BACKLOG.md is a tracked backlog" >/dev/null ||
+  { printf '%s\n' "$out";exit 1; }
+git -C "$d" rm -q --cached "$private_dir/BACKLOG.md"
+
+for f in "$private_dir/notes.md" -review.md fixture=review.md;do
+  printf 'reference to %s\n#52\n' "$q" > "$d/$f"
+done
+git -C "$d" add -- "$private_dir/notes.md" -review.md fixture=review.md
+if out="$(cd "$d" && sh "$S" 2>&1)";then
+  echo 'FAIL: literal tracked filenames must not hide wrapped citations';exit 1
+fi
+for f in "$private_dir/notes.md" -review.md fixture=review.md;do
+  printf '%s\n' "$out" | grep -F -- "$f:1 cites a queue entry" >/dev/null ||
+    { printf '%s\n' "$out";exit 1; }
+done
+git -C "$d" rm -q --cached -- "$private_dir/notes.md" -review.md fixture=review.md
+(cd "$d" && sh "$S" >/dev/null) ||
+  { echo 'FAIL: untracked private records beyond the explicitly ignored roots are outside these scans';exit 1; }
+
+quoted_queue_source='review "notes".md'
+printf 'reference to %s\n#52\n' "$q" > "$d/$quoted_queue_source"
+git -C "$d" add -- "$quoted_queue_source"
+if out="$(cd "$d" && sh "$S" 2>&1)";then
+  echo 'FAIL: a Git-escaped citation candidate must not be skipped';exit 1
+fi
+printf '%s\n' "$out" | grep -F 'could not inspect a tracked source for a wrapped queue citation' >/dev/null ||
+  { printf '%s\n' "$out";exit 1; }
+
 mkrepo "$work/ci-near"
 printf '# the run queue #ofjobs, a %s of work, TODO #4, the %s\n# #ofthem\n' "$b" "$q" > "$work/ci-near/notes.sh"
 (cd "$work/ci-near" && git add notes.sh && sh "$S" >/dev/null 2>&1) \
