@@ -18,11 +18,11 @@ LC_ALL=C awk -F '\t' -f "$SELF/github-repository.awk" -f - "$w" <<'AWK'
    else if($2=="product") {if($3!~/^[a-z0-9][a-z0-9-]*$/)bad=1}
    else if($2=="repository") {if(!github_repository_valid($3))bad=1}
    else if($2=="model") {if($3!~/^(auto-cut|deliberate)$/)bad=1}
-   else if($2=="state") {s=$3;sub(/^v1:sha256:/,"",s);if(s==$3 || !hash(s))bad=1}
+   else if($2=="state") {s=$3;if(s!="-"){sub(/^v1:sha256:/,"",s);if(s==$3 || !hash(s))bad=1}}
    else if($2=="version") {if($3!~/^[A-Za-z0-9][A-Za-z0-9._+-]*$/)bad=1}
    else if($2=="mode") {if($3!~/^(auto|local)$/)bad=1}
    else if($2=="publish") {if($3!~/^(yes|no|blocked)$/)bad=1}
-   else if($2=="reason") {if($3!~/^(feedback-only|explicit-dispatch|new-upstream|existing-upstream|release-observation-unavailable|already-released|unreadable-marker)$/)bad=1}
+   else if($2=="reason") {if($3!~/^(feedback-only|explicit-dispatch|new-upstream|existing-upstream|release-observation-unavailable|already-released|unreadable-marker|counter-shipping|counter-nonshipping)$/)bad=1}
    else if($2=="execution-authority") {if($3!="none")bad=1}
    else if($2~/^(package|modern-smoke)$/) {if($3!~/^(true|false)$/)bad=1}
    else bad=1
@@ -37,13 +37,22 @@ LC_ALL=C awk -F '\t' -f "$SELF/github-repository.awk" -f - "$w" <<'AWK'
   split("source build portable-tests artifact runtime notes state sign scan modern-smoke final-artifacts publish",keys," ")
   for(i=1;i<=12;i++)if(stages[keys[i]]!=1)bad=1
   for(s in stages)if(s!~/^(source|build|portable-tests|artifact|runtime|notes|state|sign|scan|modern-smoke|final-artifacts|publish)$/)bad=1
-  if(needs["source"]!="-" || needs["build"]!="source" || needs["portable-tests"]!="build" || needs["artifact"]!="build" || needs["runtime"]!="artifact" || needs["notes"]!="build" || needs["state"]!="notes" || needs["sign"]!="artifact,state" || needs["scan"]!="sign" || needs["modern-smoke"]!="sign" || needs["final-artifacts"]!="sign,notes,state")bad=1
-  pub="portable-tests,artifact,runtime,notes,state,sign,scan,final-artifacts"
+  counter=(v["state"]=="-")
+  if(counter) {
+   if(v["product"]!="shipyard" || tolower(v["repository"])!="mavergreen/shipyard" ||
+      v["model"]!="auto-cut" || v["mode"]!="auto" || v["package"]!="true" ||
+      v["version"]!~/^[0-9]+[.][0-9]+[.][0-9]+$/ ||
+      !(v["publish"]=="yes" && v["reason"]=="counter-shipping" ||
+        v["publish"]=="no" && v["reason"]=="counter-nonshipping"))bad=1
+  } else if(v["reason"]~/^counter-/)bad=1
+  state_need=counter ? "" : ",state"
+  if(needs["source"]!="-" || needs["build"]!="source" || needs["portable-tests"]!="build" || needs["artifact"]!="build" || needs["runtime"]!="artifact" || needs["notes"]!="build" || needs["state"]!="notes" || needs["sign"]!=("artifact" state_need) || needs["scan"]!="sign" || needs["modern-smoke"]!="sign" || needs["final-artifacts"]!=("sign,notes" state_need))bad=1
+  pub="portable-tests,artifact,runtime,notes" state_need ",sign,scan,final-artifacts"
   smoke=(v["publish"]=="yes" && v["modern-smoke"]=="true")
   if(smoke)pub=pub ",modern-smoke"
   if(needs["publish"]!=pub)bad=1
   for(s in stages) {
-   expected=(s~/^(source|build|portable-tests|artifact|runtime)$/ || (v["publish"]=="yes" && (s!="modern-smoke" || smoke))) ? "required" : "skipped"
+   expected=(s~/^(source|build|portable-tests|artifact|runtime)$/ || (v["publish"]=="yes" && !(counter && s=="state") && (s!="modern-smoke" || smoke))) ? "required" : "skipped"
    if(status[s]!=expected || when[s]!=(s=="scan" ? "after-attempt" : "success"))bad=1
   }
   if(!done)bad=1;exit bad ? 2 : 0

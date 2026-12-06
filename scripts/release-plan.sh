@@ -135,53 +135,80 @@ fi
 mkdir "$w/state"
 sh "$P/freeze-input.sh" "$root" "$w/source" INGREDIENTS.md "$w/state/INGREDIENTS.md" || exit 2
 sh "$SELF/declared-state.sh" "$w/state" > "$w/declarations" || exit 2
-[ -s "$w/declarations" ] || fail 'a release plan requires declared state'
-sh "$SELF/versioning.sh" --root "$w/state" --product "$product" > "$w/versioning" || exit 2
-upfile=$(cut -f2 "$w/versioning");[ -n "$upfile" ] || upfile=UPSTREAM_VERSION
-tab=$(printf '\t')
-while IFS="$tab" read -r name spec;do
- path=${spec%%:*}
- # spec: tests/release-plan-test.sh -- Derived-pin bindings require the prepared-source adapter; never execute a derivation hook here.
- [ "$name" != upstream ] || [ "$spec" = "$upfile" ] || fail 'derived upstream state requires a prepared-source binding'
- case "$path" in ''|/*|.|..|../*|*/../*|*/..|*/./*|./*|*//*)fail 'unsafe declared state path';;esac
- [ ! -e "$w/state/$path" ] || continue
- mkdir -p "$w/state/$(dirname "$path")"
- encoded=$(printf '%s' "$path" | sh "$P/format.sh" encode)
- sh "$P/freeze-input.sh" "$root" "$w/source" "$encoded" "$w/state/$path" --allow-candidate || fail 'declared state input is unavailable'
-done < "$w/declarations"
-digest=$(env -i PATH="$PATH" LC_ALL=C MAVERICKS_UPSTREAM_FILE="$upfile" sh "$SELF/release-state.sh" --root "$w/state") || fail 'declared state could not be computed'
-publish=no;reason=feedback-only
-case "$event" in
- workflow_dispatch)
-  if [ -z "$port_publish_policy" ] || [ "$ref" = refs/heads/main ];then
-   publish=yes;reason=explicit-dispatch
+counter_revision=
+# spec: scripts/policy/workflow/main-publish-prediction.sh -- Shipyard's counter release uses its observed shipping gate and carries no declared state.
+if [ "$scheme:$product" = counter:shipyard ] &&
+   [ "$(printf '%s' "$repository" | tr '[:upper:]' '[:lower:]')" = mavergreen/shipyard ];then
+ [ "$model:$event:$ref:$local_release:$reconcile:$package" = auto-cut:push:refs/heads/main:false:false:true ] ||
+  fail 'the Shipyard counter plan requires an automatic main push with a package'
+ [ ! -s "$w/declarations" ] || fail 'the Shipyard counter plan conflicts with declared state'
+ require_repository_origin=yes
+ evidence_root=$root
+ . "$P/test-evidence-library.sh"
+ evidence_prepare_path || fail 'trusted Git tools are unavailable'
+ check_repository_origin
+ counter_revision=$(sh "$P/git-read.sh" "$root" rev-parse --verify HEAD) || fail 'counter source revision is unavailable'
+ sh "$P/committed-source.sh" --root "$root" --snapshot "$w/source" --revision "$counter_revision" ||
+  fail 'counter source must match the committed checkout'
+ counter_refs=$(fact git-refs-sha256)
+ prediction=$(sh "$P/workflow/main-publish-prediction.sh" "$root" "$w/source" "$counter_revision" "$repository" '' '' "$counter_refs") ||
+  fail 'the tracked counter workflow could not verify the main push decision'
+ case "$prediction" in
+  'counter yes')publish=yes;reason=counter-shipping;;
+  'counter no')publish=no;reason=counter-nonshipping;;
+  *)fail 'the tracked counter workflow did not return a shipping decision';;
+ esac
+ case "$version" in v[0-9]*)version=${version#v};;*)fail 'counter version must have the canonical v prefix';;esac
+ digest=-
+else
+ [ -s "$w/declarations" ] || fail 'a release plan requires declared state'
+ sh "$SELF/versioning.sh" --root "$w/state" --product "$product" > "$w/versioning" || exit 2
+ upfile=$(cut -f2 "$w/versioning");[ -n "$upfile" ] || upfile=UPSTREAM_VERSION
+ tab=$(printf '\t')
+ while IFS="$tab" read -r name spec;do
+  path=${spec%%:*}
+  # spec: tests/release-plan-test.sh -- Derived-pin bindings require the prepared-source adapter; never execute a derivation hook here.
+  [ "$name" != upstream ] || [ "$spec" = "$upfile" ] || fail 'derived upstream state requires a prepared-source binding'
+  case "$path" in ''|/*|.|..|../*|*/../*|*/..|*/./*|./*|*//*)fail 'unsafe declared state path';;esac
+  [ ! -e "$w/state/$path" ] || continue
+  mkdir -p "$w/state/$(dirname "$path")"
+  encoded=$(printf '%s' "$path" | sh "$P/format.sh" encode)
+  sh "$P/freeze-input.sh" "$root" "$w/source" "$encoded" "$w/state/$path" --allow-candidate || fail 'declared state input is unavailable'
+ done < "$w/declarations"
+ digest=$(env -i PATH="$PATH" LC_ALL=C MAVERICKS_UPSTREAM_FILE="$upfile" sh "$SELF/release-state.sh" --root "$w/state") || fail 'declared state could not be computed'
+ publish=no;reason=feedback-only
+ case "$event" in
+  workflow_dispatch)
+   if [ -z "$port_publish_policy" ] || [ "$ref" = refs/heads/main ];then
+    publish=yes;reason=explicit-dispatch
+   fi;;
+  push)if [ "$ref" = refs/heads/main ] && [ "$model" = auto-cut ];then
+   [ "$scheme" = port ] || fail 'auto-cut requires an existing port RELEASE decision'
+   if [ "$release" = yes ];then publish=yes;reason=new-upstream;else reason=existing-upstream;fi
   fi;;
- push)if [ "$ref" = refs/heads/main ] && [ "$model" = auto-cut ];then
-  [ "$scheme" = port ] || fail 'auto-cut requires an existing port RELEASE decision'
-  if [ "$release" = yes ];then publish=yes;reason=new-upstream;else reason=existing-upstream;fi
- fi;;
-esac
-# spec: tests/release-plan-test.sh -- Human local release stays ungated. Automated reconcile must still test declared state.
-if [ "$publish" = yes ] && { [ "$local_release" != true ] || [ "$reconcile" = true ]; };then
- if [ "$(value releases-complete)" != true ];then publish=blocked;reason=release-observation-unavailable
- else
-  . "$SELF/lib.sh"
-  awk -F '\t' '$1=="release" || $1=="release-body" {print}' "$w/context" > "$w/release-rows"
-  : > "$w/releases"
-  while IFS="$tab" read -r record tag payload;do
-   if [ "$record" = release-body ];then
-    printf '%s' "$payload" | sh "$P/format.sh" decode > "$w/release-body" || fail 'malformed release body encoding'
-    marker=$(state_marker < "$w/release-body") || fail 'release marker could not be read'
-   else marker=$payload;[ "$marker" != - ] || marker=;fi
-   printf '%s\t%s\n' "$tag" "$marker" >> "$w/releases"
-  done < "$w/release-rows"
-  decision=$(env -i PATH="$PATH" LC_ALL=C MAVERICKS_RELEASES="$(cat "$w/releases")" sh "$SELF/release-needed.sh" --digest "$digest" --version "$version") || fail 'release state decision failed'
-  case "$decision" in
-   PUBLISH);;
-   SKIP=already-released/*)publish=no;reason=already-released;;
-   SKIP=unreadable-marker/*)publish=blocked;reason=unreadable-marker;;
-   *)fail 'release state authority returned an unsupported decision';;
-  esac
+ esac
+ # spec: tests/release-plan-test.sh -- Human local release stays ungated. Automated reconcile must still test declared state.
+ if [ "$publish" = yes ] && { [ "$local_release" != true ] || [ "$reconcile" = true ]; };then
+  if [ "$(value releases-complete)" != true ];then publish=blocked;reason=release-observation-unavailable
+  else
+   . "$SELF/lib.sh"
+   awk -F '\t' '$1=="release" || $1=="release-body" {print}' "$w/context" > "$w/release-rows"
+   : > "$w/releases"
+   while IFS="$tab" read -r record tag payload;do
+    if [ "$record" = release-body ];then
+     printf '%s' "$payload" | sh "$P/format.sh" decode > "$w/release-body" || fail 'malformed release body encoding'
+     marker=$(state_marker < "$w/release-body") || fail 'release marker could not be read'
+    else marker=$payload;[ "$marker" != - ] || marker=;fi
+    printf '%s\t%s\n' "$tag" "$marker" >> "$w/releases"
+   done < "$w/release-rows"
+   decision=$(env -i PATH="$PATH" LC_ALL=C MAVERICKS_RELEASES="$(cat "$w/releases")" sh "$SELF/release-needed.sh" --digest "$digest" --version "$version") || fail 'release state decision failed'
+   case "$decision" in
+    PUBLISH);;
+    SKIP=already-released/*)publish=no;reason=already-released;;
+    SKIP=unreadable-marker/*)publish=blocked;reason=unreadable-marker;;
+    *)fail 'release state authority returned an unsupported decision';;
+   esac
+  fi
  fi
 fi
 sh "$P/snapshot.sh" --root "$root" --out "$w/after" || exit 2
@@ -203,15 +230,17 @@ stage artifact required build success
 stage runtime required artifact success
 late=skipped;[ "$publish" != yes ] || late=required
 stage notes "$late" build success
-stage state "$late" notes success
-stage sign "$late" artifact,state success
+state_stage=$late;state_need=,state
+if [ "$digest" = - ];then state_stage=skipped;state_need=;fi
+stage state "$state_stage" notes success
+stage sign "$late" "artifact$state_need" success
 # spec: tests/release-plan-test.sh -- The security scan follows every signing attempt, including a failed attempt.
 stage scan "$late" sign after-attempt
 smoke=skipped;[ "$publish:$modern" != yes:true ] || smoke=required
 stage modern-smoke "$smoke" sign success
 # spec: tests/release-plan-test.sh -- signing generates late release assets; publication requires a new complete inventory after assembly.
-stage final-artifacts "$late" sign,notes,state success
-prereqs=portable-tests,artifact,runtime,notes,state,sign,scan,final-artifacts
+stage final-artifacts "$late" "sign,notes$state_need" success
+prereqs="portable-tests,artifact,runtime,notes$state_need,sign,scan,final-artifacts"
 [ "$smoke" != required ] || prereqs=$prereqs,modern-smoke
 stage publish "$late" "$prereqs" success
 identity package "$package";identity modern-smoke "$modern"
@@ -220,5 +249,12 @@ sh "$P/release-plan-format.sh" "$w/plan" || fail 'invalid generated plan'
 [ "$(fact helper-tree-sha256)" = "$(sh "$P/helper-digest.sh")" ] && [ "$(fact policy-code-sha256)" = "$(sh "$P/code-digest.sh")" ] || fail 'trusted implementation changed during planning'
 pending=$(mktemp "$out.pending.XXXXXX");cp "$w/plan" "$pending"
 check_repository_origin
+if [ -n "$counter_revision" ];then
+ [ "$counter_revision" = "$(sh "$P/git-read.sh" "$root" rev-parse --verify HEAD)" ] ||
+  fail 'counter commit changed during planning'
+ sh "$P/git-read.sh" "$root" version-refs > "$w/final-refs" ||
+  fail 'counter release refs could not be rechecked'
+ [ "$counter_refs" = "$(sha "$w/final-refs")" ] || fail 'counter release refs changed during planning'
+fi
 ln "$pending" "$out" || exit 2
 rm -f "$pending";pending=

@@ -4,10 +4,10 @@
 set -eu
 LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P);SCRIPTS=$SELF/..
-case "$#" in 4|6);;*)exit 2;;esac
+case "$#" in 4|6|7);;*)exit 2;;esac
 [ -d "$1" ] && [ -f "$2" ] || exit 2
 root=$1;snapshot=$2;revision=$3;repository=$4;workflow=.github/workflows/release.yml
-base=${5-};upstream_checkout=${6-}
+base=${5-};upstream_checkout=${6-};expected_counter_refs=${7-}
 w=$(mktemp -d "${TMPDIR:-/tmp}/main-publish-prediction.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 evidence_root=$root
@@ -71,6 +71,7 @@ sh "$SELF/workflow/model.sh" applicable --model "$w/model" --event push --ref re
 applies=$(awk -F '\t' '$1=="applicable" && $2~/^(yes|no)$/ {answer=$2;n++} END{if(n!=1)exit 2;print answer}' "$w/applicable") || exit 2
 if [ "$applies" = no ];then printf 'inapplicable\n';exit 0;fi
 
+[ -z "$expected_counter_refs" ] || [ "$policy" = shipping ] || exit 2
 if [ "$policy" = untagged-port ];then
  sh "$SELF/release-inputs.sh" --root "$root" --snapshot "$snapshot" --product "$product" \
   --event push --local-release false --out "$w/version-facts" || exit 2
@@ -101,6 +102,10 @@ for helper in policy/rules/check-release-version.sh versioning.sh policy/rules/v
  rm "$w/helper"
 done
 source_git version-refs > "$w/before" || exit 2
+if [ -n "$expected_counter_refs" ];then
+ shasum -a 256 < "$w/before" > "$w/hash";read -r observed_refs rest < "$w/hash"
+ [ "$observed_refs" = "$expected_counter_refs" ] || exit 2
+fi
 previous=$(offline sh "$SCRIPTS/release-version.sh" --root "$root" --product shipyard --no-derive --previous) || exit 2
 [ -n "$previous" ] || exit 2
 decision=$(offline sh "$SCRIPTS/check-release-version.sh" --root "$root" --product shipyard --sha "$revision" --shipping) || exit 2
