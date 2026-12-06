@@ -3105,11 +3105,9 @@ command lists the accepted kinds, and `check` validates a repo's set. Use
 <!-- shipyard-policy retired repository-topics:6 -->
 <!-- shipyard-policy retired repository-topics:7 -->
 
-`create` takes the kind and the subjects and adds the family topics, refusing before it creates
-anything when the set breaks the rule. `settle` ends by reading the repo's topics and exits 1, naming
-`gh repo edit Mavergreen/NAME --add-topic ...`, when they break it. `audit-repo-settings.sh` reports
-topic findings from one paginated enumeration of the organization repositories visible to its
-credential. **Revisit when** a repo fits no kind, or two kinds equally (add a kind, or split the
+<!-- shipyard-policy retired repository-topics:8 -->
+
+**Revisit when** a repo fits no kind, or two kinds equally (add a kind, or split the
 repo), or when GitHub's own topic search shows the family topics are not the ones people use.
 
 ## New-project checklist
