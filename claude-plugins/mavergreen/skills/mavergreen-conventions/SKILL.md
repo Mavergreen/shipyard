@@ -445,12 +445,10 @@ run. This is the single cheapest speedup available to this family.
 - **What else the unified toolchains removed or renamed (2026-11-25):**
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:17 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:18 -->
-  - The build mode's values are renamed: `native` is now `mavericks`, and `cross` is now `modern`
-    (`mavericks_build_mode`, `MAVERICKS_MODE`, `mavericks_mode.sh`). A comparison against an old value
-    fails nothing by itself; it is simply false everywhere, so compare against the new values.
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:19 -->
 <!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:20 -->
 
-  Conventions check 41 refuses each of these by name.
+<!-- shipyard-policy retired build-out-of-the-source-tree-onto-fast-local-storage:21 -->
 - **A script-driven repo (no CMake presets) reads `$MAVERICKS_BUILD_ROOT` from the
   environment directly**, with the same `${TMPDIR}/mm-build` fallback if it is unset.
 - **To move the build, export `MAVERICKS_BUILD_ROOT`, or repoint it in a gitignored
