@@ -13,8 +13,12 @@ An unresolved shell or working directory blocks a matching missing-wrapper
 check. An actual shell directory change at or before an otherwise root
 call also leaves the root unresolved. The ordinary family gate uses this
 query for proven root calls when the checkout lacks a regular tracked root
-wrapper. The legacy Git ignore check still applies when a call has an
-unresolved source context.
+wrapper.
+
+Ordinary Check 7c also asks Git whether `build/version.sh` is ignored if
+the file exists or a workflow indicates a wrapper call. An already tracked
+wrapper stays visible in the index. Keep new wrappers trackable by ignoring
+only build outputs such as `/_build/` and `build/work/`.
 
 Evidence: `tests/policy-version-wrapper-tracked-test.sh` checks a quoted
 mention, an ignored local copy, a tracked wrapper and working-directory
