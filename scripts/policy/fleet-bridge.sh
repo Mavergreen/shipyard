@@ -49,11 +49,20 @@ fleet=$(sh "$SELF/host-fleet.sh" "$root" 2>&1) || blocked "$fleet"
 trusted_scripts=$scripts
 case "$scripts/" in "$root/"*)
  selected_helpers=$(sh "$SELF/helper-digest.sh") || blocked 'selected policy is not a complete regular implementation'
+ selected_code=$(sh "$SELF/code-digest.sh") || blocked 'selected policy dependencies are unavailable'
  mkdir "$w/selected-policy"
  cp -pR "$scripts" "$w/selected-policy/scripts" || blocked 'cannot freeze selected policy'
+ # spec: tests/policy-fleet-bridge-test.sh -- the canonical preset beside scripts participates in the code digest.
+ preset=$scripts/../default.json
+ if [ -e "$preset" ] || [ -L "$preset" ];then
+  [ -f "$preset" ] && [ ! -L "$preset" ] &&
+  cp -p "$preset" "$w/selected-policy/default.json" || blocked 'cannot freeze the selected policy preset'
+ fi
  trusted_scripts=$w/selected-policy/scripts
  [ "$selected_helpers" = "$(sh "$trusted_scripts/policy/helper-digest.sh")" ] &&
- [ "$selected_helpers" = "$(sh "$SELF/helper-digest.sh")" ] || blocked 'selected policy changed while freezing'
+ [ "$selected_helpers" = "$(sh "$SELF/helper-digest.sh")" ] &&
+ [ "$selected_code" = "$(sh "$trusted_scripts/policy/code-digest.sh")" ] &&
+ [ "$selected_code" = "$(sh "$SELF/code-digest.sh")" ] || blocked 'selected policy changed while freezing'
  ;;esac
 revision=$(sh "$SELF/git-read.sh" "$root" rev-parse --verify HEAD) || blocked 'source revision is unavailable'
 sh "$trusted_scripts/policy/remote.sh" export --root "$root" --repo "$repo" --revision "$revision" > "$w/desired" || blocked 'source configuration requirements are unavailable'
