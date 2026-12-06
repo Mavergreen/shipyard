@@ -17,7 +17,7 @@ for release in absent yaml; do
   if [ "$release" = yaml ]; then
     printf 'name: release\non: [push]\njobs: {}\n' > "$repo/.github/workflows/release.yaml"
   fi
-  printf '{"extends":["github>Mavergreen/shipyard"],"ignoreTests":false}\n' > "$repo/.github/renovate.json"
+  printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"ignoreTests":false}\n' > "$repo/.github/renovate.json"
   git -C "$repo" add -A
   git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm initial
   if message=$(cd "$repo" && sh "$S" 2>&1); then
@@ -25,19 +25,30 @@ for release in absent yaml; do
   fi
   printf '%s\n' "$message" | grep -q '"ignoreTests": false, which repeats the shared preset'
 
-  printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"automerge":true}' > "$repo/.github/renovate.json"
+  printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"automerge":true}' > "$repo/.github/renovate.json"
   git -C "$repo" add -A
   if message=$(cd "$repo" && sh "$S" 2>&1); then
     echo "FAIL: repeated shared automerge value passed with release workflow $release"
     exit 1
   fi
   printf '%s\n' "$message" | grep -qF 'automerge'
-  printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"ignoreTests":true,"packageRules":[{"automerge":false}],"customManagers":[{"customType":"regex","managerFilePatterns":["/^UPSTREAM_VERSION$/"]}]}' > "$repo/.github/renovate.json"
+  printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"ignoreTests":true,"packageRules":[{"automerge":false}],"customManagers":[{"customType":"regex","managerFilePatterns":["/^UPSTREAM_VERSION$/"]}]}' > "$repo/.github/renovate.json"
   git -C "$repo" add -A
   git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm override
   if ! message=$(cd "$repo" && SHIPYARD_REQUIRE_NATIVE_RENOVATE_COUNTER=1 sh "$S" 2>&1); then
     echo "FAIL: true override should pass and skip the product-only checks with release workflow $release: $message"; exit 1
   fi
+  for invalid_metadata in \
+    '{"extends":["github>Mavergreen/shipyard"]}' \
+    '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard-copy"]}'; do
+    printf '%s\n' "$invalid_metadata" > "$repo/.github/renovate.json"
+    git -C "$repo" add -A
+    if message=$(cd "$repo" && sh "$S" 2>&1); then
+      echo "FAIL: invalid canonical preset metadata passed with release workflow $release"
+      exit 1
+    fi
+    printf '%s\n' "$message" | grep -qF 'renovate.json needs the canonical schema and shared preset'
+  done
   printf '{\n' > "$repo/.github/renovate.json"
   git -C "$repo" add -A
   git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm malformed
@@ -107,7 +118,7 @@ for renovate_scope in standalone product; do
   for body in \
     '"customManagers":[{"customType":"jsonata","fileMatch":["^UPSTREAM_VERSION$"],"matchStrings":["version"]}]' \
     '"regexManagers":[{"fileM\u0061tch":null}]'; do
-    printf '{"extends":["github>Mavergreen/shipyard"],%s}\n' "$body" > "$r/.github/renovate.json"
+    printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],%s}\n' "$body" > "$r/.github/renovate.json"
     git -C "$r" add .github/renovate.json
     if message=$(cd "$r" && sh "$S" 2>&1); then
       echo "FAIL: $renovate_scope config accepted deprecated fileMatch"; exit 1
@@ -119,7 +130,7 @@ for renovate_scope in standalone product; do
     '{"customType":"jsonata","managerFilePatterns":[]}' \
     '{"customType":"jsonata","managerFilePatterns":[null]}' \
     '{"customType":"jsonata","managerFilePatterns":["\t"]}'; do
-    printf '{"extends":["github>Mavergreen/shipyard"],"customManagers":[%s]}\n' "$manager" > "$r/.github/renovate.json"
+    printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"customManagers":[%s]}\n' "$manager" > "$r/.github/renovate.json"
     git -C "$r" add .github/renovate.json
     if message=$(cd "$r" && sh "$S" 2>&1); then
       echo "FAIL: $renovate_scope custom manager without nonempty file selectors should fail"; exit 1
@@ -127,7 +138,7 @@ for renovate_scope in standalone product; do
     printf '%s\n' "$message" | grep -q 'custom manager needs nonempty managerFilePatterns'
   done
   for selector in '/^UPSTREAM_VERSION$/' 'components/**/version'; do
-    printf '{"extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"jsonata","managerFilePatterns":["%s"],"description":"fileMatch is deprecated"}]}\n' "$selector" > "$r/.github/renovate.json"
+    printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"customManagers":[{"customType":"jsonata","managerFilePatterns":["%s"],"description":"fileMatch is deprecated"}]}\n' "$selector" > "$r/.github/renovate.json"
     git -C "$r" add .github/renovate.json
     if ! message=$(cd "$r" && sh "$S" 2>&1); then
       echo "FAIL: $renovate_scope config with a modern selector and a descriptive mention should pass: $message"; exit 1
@@ -215,7 +226,7 @@ mkrepo "$work/i"; rm -f "$work/i/INGREDIENTS.md"
 if (cd "$work/i" && sh "$S" >/dev/null 2>&1); then echo "FAIL missing INGREDIENTS.md should fail"; exit 1; fi
 
 mkrepo "$work/r"
-printf '{"extends":["github>Mavergreen/shipyard"],"ignoreTests":false}\n' > "$work/r/.github/renovate.json"
+printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"ignoreTests":false}\n' > "$work/r/.github/renovate.json"
 if (cd "$work/r" && sh "$S" >/dev/null 2>&1); then echo "FAIL: a Renovate key restating the preset's own value is redundant and should fail"; exit 1; fi
 (cd "$work/r" && sh "$S" 2>&1 | grep -qi ignoreTests) || { echo "FAIL should name the key"; exit 1; }
 
@@ -223,7 +234,7 @@ if (cd "$work/r" && sh "$S" >/dev/null 2>&1); then echo "FAIL: a Renovate key re
 #       no build to gate legitimately opts back into blind automerge with ignoreTests:true; the
 #       gate must allow it.
 mkrepo "$work/r2"
-printf '{"extends":["github>Mavergreen/shipyard"],"ignoreTests":true}\n' > "$work/r2/.github/renovate.json"
+printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"ignoreTests":true}\n' > "$work/r2/.github/renovate.json"
 (cd "$work/r2" && sh "$S" >/dev/null) || { echo "FAIL deliberate ignoreTests:true override should pass"; exit 1; }
 
 mkrepo "$work/n"; grep -v 'notes-file' "$work/ok/.github/workflows/release.yml" > "$work/n/.github/workflows/release.yml"
@@ -234,18 +245,18 @@ if (cd "$work/n" && sh "$S" >/dev/null 2>&1); then echo "FAIL: a release that pu
 #       be wrong -- the case a green build cannot catch. Unexplained, that is indistinguishable
 #       from drift.
 mkrepo "$work/am"
-printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"packageRules":[{"matchDepNames":["x"],"matchUpdateTypes":["minor"],"automerge":false}]}' \
+printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"packageRules":[{"matchDepNames":["x"],"matchUpdateTypes":["minor"],"automerge":false}]}' \
   > "$work/am/.github/renovate.json"
 if (cd "$work/am" && sh "$S" >/dev/null 2>&1); then echo "FAIL undescribed automerge exception should fail"; exit 1; fi
 (cd "$work/am" && sh "$S" 2>&1 | grep -qi 'automerge') || { echo "FAIL should name the automerge rule"; exit 1; }
 
 mkrepo "$work/am2"
-printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"packageRules":[{"description":"A minor bump needs LLVM_BRANCH to follow, which no regex can infer: it would build fine and be wrong.","matchDepNames":["x"],"matchUpdateTypes":["minor"],"automerge":false}]}' \
+printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"packageRules":[{"description":"A minor bump needs LLVM_BRANCH to follow, which no regex can infer: it would build fine and be wrong.","matchDepNames":["x"],"matchUpdateTypes":["minor"],"automerge":false}]}' \
   > "$work/am2/.github/renovate.json"
 (cd "$work/am2" && sh "$S" >/dev/null) || { echo "FAIL: with a reason, the exception should pass"; exit 1; }
 
 mkrepo "$work/am3"
-printf '%s\n' '{"extends":["github>Mavergreen/shipyard"],"packageRules":[{"matchDepNames":["x"],"allowedVersions":"/^v?[0-9.]+$/"}]}' \
+printf '%s\n' '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"],"packageRules":[{"matchDepNames":["x"],"allowedVersions":"/^v?[0-9.]+$/"}]}' \
   > "$work/am3/.github/renovate.json"
 (cd "$work/am3" && sh "$S" >/dev/null) || { echo "FAIL: a rule that does NOT touch automerge (e.g. allowedVersions) needs no such reason, should pass"; exit 1; }
 

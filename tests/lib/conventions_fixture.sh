@@ -63,7 +63,7 @@ YML
   #       heading, and tests/check-family-conventions-7-test.sh, which tests check 35 itself, replaces
   #       the whole file with a bare INGREDIENTS.md.
   printf '# Build ingredients\n\n## Versioning\n\n- port\n\n## Conformance deviations\n\n- packager:build/package.sh: fixtures build pkgs with the system packager\n' > "$1/INGREDIENTS.md"
-  printf '{"extends":["github>Mavergreen/shipyard"]}\n' > "$1/.github/renovate.json"
+  printf '{"$schema":"https://docs.renovatebot.com/renovate-schema.json","extends":["github>Mavergreen/shipyard"]}\n' > "$1/.github/renovate.json"
   printf '#!/bin/sh\nexit 0\n' > "$1/tests/a-test.sh"
   # spec: scripts/check-family-conventions.sh -- a compliant repo commits UPSTREAM_VERSION and
   #       gitignores VERSION (a build product), and the gate asks git what is tracked -- so the

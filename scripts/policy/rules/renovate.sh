@@ -137,16 +137,7 @@ else
    1:*)result fail "$path" "the local config repeats shared preset values for $repeated" 'inherit those values or supply a different value for a deliberate override';;
    *)result blocked "$path" 'the shared preset predicate could not complete' 'restore the native predicate and shared default.json';;
   esac
- elif awk -F '\t' '
-  $1=="map" && $2=="$" {root++}
-  $1=="scalar" && $2=="$/$schema" && $3=="string" && $4=="https://docs.renovatebot.com/renovate-schema.json" {schema++}
-  $1=="list" && $2=="$/extends" {extends++}
-  index($2,"$/extends/")==1 {
-   if($1!="scalar" || $3!="string" || $2!~/^[$]\/extends\/[0-9]+$/)bad=1
-   if($1=="scalar" && $3=="string" && $4=="github>Mavergreen/shipyard")preset++
-  }
-  END{exit root!=1 || schema!=1 || extends!=1 || !preset || bad}
- ' "$w/model";then
+ elif LC_ALL=C awk -f "$SELF/renovate-shared-metadata.awk" "$w/model";then
   result pass "$path" 'canonical schema and top-level shared preset metadata are valid' '-'
  else
   result fail "$path" 'canonical config lacks valid shared schema or extends metadata' 'set $schema to https://docs.renovatebot.com/renovate-schema.json and include github>Mavergreen/shipyard in the top-level extends string array'
