@@ -39,6 +39,8 @@ Binding: Finding:  self-upstream-kind/version-derived/version-untracked/shared-p
 
 ### release-workflow:15 (1051–1053)
 
+Historical source excerpt.
+
 Binding: Finding:  SUPERSEDED shared-publisher-only: older hand-written gh release create mechanism is superseded by current shared publisher/action-gh-release; retain GITHUB_TOKEN tag mint and no PAT. Adjudication: The historical hand-written gh command is superseded by the shared publisher, while GITHUB_TOKEN/no-PAT tag creation remains required.
 
 > - **`gh release create "$TAG" dist/* …` mints the tag itself** — no `git tag`/push, **no PAT**. A
@@ -52,6 +54,8 @@ Binding: Finding: shared-publisher-only: publish through shared workflow, not ha
 > - **Publish with the shared workflow, never by hand.** A publish job is:
 
 ### publishing-a-release:10 (1563–1564)
+
+Historical source excerpt.
 
 Binding: Finding: RULING shared-publisher-only: current shared publish-release workflow uses action-gh-release and supersedes older hand-written gh release create; preserve GITHUB_TOKEN and no PAT. Adjudication: The current shared action-gh-release implementation owns the release operation; its token creates the tag, without a separate PAT tag push.
 
