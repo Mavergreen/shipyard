@@ -3155,7 +3155,7 @@ repo), or when GitHub's own topic search shows the family topics are not the one
    which is why the toggle is a step at all. It cannot be set from a repo: the per-marketplace
    `autoUpdate` field is honoured only in MANAGED (enterprise) settings. So someone must act when:
    - a contributor is new to the marketplace (install once, enable auto-update once);
-   - the plugin declares a `version` (nothing ships until it is bumped — hence ours has none);
+<!-- shipyard-policy retired new-project-checklist:20 -->
    - a change is needed in the CURRENT session (refresh, then `/reload-plugins` or restart; `-p`
      sessions can reload only on 2.1.260+);
    - refresh is suppressed — `DISABLE_AUTOUPDATER`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, a
