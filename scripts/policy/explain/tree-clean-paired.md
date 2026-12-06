@@ -28,6 +28,13 @@ through `SHIPYARD_SCRIPTS`. Conditional steps, other working directories and
 ambiguous role sets remain outside this ordering check. The reviewed graph
 establishes which operations run and whether they succeed.
 
+The ordinary gate requires actual calls for the record and assertion. Step
+names and trailing comments do not satisfy either. The assertion accepts
+the build's effect on source paths as input regardless of build system.
+Recording needs a writable manifest location. When no baseline exists,
+the assertion identifies that fallback in its diagnostic and counts each
+untracked or ignored path outside the committed allowlist.
+
 Evidence: `tests/policy-tree-clean-paired-test.sh` includes the production
 Linux host workflow and tests missing and misplaced assertions.
 `tests/assert-tree-clean-test.sh` exercises the runtime comparison of
@@ -58,6 +65,8 @@ Binding: Finding:  tree-clean-paired: CI builds call assert-tree-clean --record 
 
 ### family-conventions-checked-not-just-written-down:79 (3608–3616)
 
+Historical source excerpt.
+
 Binding: Finding:  tree-clean-paired: compare source tree after build independent of build mechanism; no baseline uses stricter untracked/ignored check and says so.
 
 > The assertion asks what the source tree looks like **after** a build, never how the build ran, so
@@ -71,6 +80,8 @@ Binding: Finding:  tree-clean-paired: compare source tree after build independen
 > may exist outside the allowlist" and says so.
 
 ### family-conventions-checked-not-just-written-down:80 (3618–3621)
+
+Historical source excerpt.
 
 The historical wording below predates the missing-manifest-parent fixture.
 Recording can fail while saving the baseline. The after-build invocation

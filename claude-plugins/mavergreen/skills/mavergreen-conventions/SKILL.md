@@ -3215,20 +3215,9 @@ a bare call after it:
 - run: sh "$SHIPYARD_SCRIPTS/assert-tree-clean.sh"
 ```
 
-The assertion asks what the source tree looks like **after** a build, never how the build ran, so
-one mechanism covers all six build shapes in this family and a build system nobody has invented
-yet. The check requires the *call*, not a build location, and that is the whole point: the design
-it replaced inspected `CMakePresets.json`'s `binaryDir`, which would have silently exempted
-`clang` and `golang` — the two repos with the most in-tree build references — because they build
-from shell scripts, and would have exempted by default any future repo using meson, cargo or a
-Dockerfile. **Exempt-by-default is the opposite of a convention.** Forgetting `--record` makes the
-assertion *stricter*, not weaker: with no manifest it falls back to "nothing untracked or ignored
-may exist outside the allowlist" and says so.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:79 -->
 
-Both halves are required. `--record` captures the pre-build baseline and can fail if it
-cannot save the manifest. The bare call after the build compares the finished tree with
-that baseline. The gate checks actual calls, so a step name or trailing comment that spells
-`assert-tree-clean.sh` does not satisfy either requirement.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:80 -->
 
 **The `.mavericks-intree` allowlist** covers necessary in-tree writes.
 Run `shipyard-check --explain intree-narrow` for the entry syntax.
