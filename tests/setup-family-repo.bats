@@ -375,3 +375,31 @@ YAML
   [ ! -e "$STUB/protection-written" ]
   [ "$(cat "$STUB/prs")" = "$(printf '7\n11')" ]
 }
+
+# spec: scripts/policy/explain/settled-required.md -- automatic legacy discovery and named overrides are different read-only plans.
+@test "settlement review discovers the adopted settled context and preserves named overrides" {
+  touch "$STUB/main"
+  mkdir -p "$STUB/tree/.github/workflows"
+  cat > "$STUB/tree/.github/workflows/ingredients-settled.yml" <<'YAML'
+on:
+  pull_request:
+jobs:
+  settled:
+    uses: Mavergreen/shipyard/.github/workflows/ingredients-settled.yml@v1
+YAML
+  run sh "$HELPER" settle-review newthing
+  [ "$status" -eq 0 ]
+  printf '%s\n' "$output" > "$WORK/automatic"
+  sh "$BATS_TEST_DIRNAME/../scripts/policy/format.sh" validate "$WORK/automatic"
+  grep -Fx "$(printf 'identity\texecution-authority\tnone')" "$WORK/automatic"
+  grep -Fx "$(printf 'identity\trequired-checks\tingredients-settled')" "$WORK/automatic"
+  [ "$(cut -d' ' -f1 "$STUB/log")" = clone ]
+
+  run sh "$HELPER" settle-review newthing 'required (manual)'
+  [ "$status" -eq 0 ]
+  printf '%s\n' "$output" > "$WORK/manual"
+  sh "$BATS_TEST_DIRNAME/../scripts/policy/format.sh" validate "$WORK/manual"
+  grep -Fx "$(printf 'identity\texecution-authority\tnone')" "$WORK/manual"
+  grep -Fx "$(printf 'identity\trequired-checks\trequired (manual)')" "$WORK/manual"
+  [ "$(cut -d' ' -f1 "$STUB/log")" = clone ]
+}

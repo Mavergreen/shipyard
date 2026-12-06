@@ -3035,8 +3035,9 @@ reconcile run, tag taken):
 ```
 
 **The settled check (coalesced ingredient bumps).** A repo whose ingredients are products of other
-family repos would otherwise merge a bump of X before the product between them has taken X. A repo
-that wants the check adds this caller, as `.github/workflows/ingredients-settled.yml`:
+family repos would otherwise merge a bump of X before the product between them has taken X. If you
+pass explicit check names to `settle` for a repo using this check, include `ingredients-settled` in
+the named list. A repo that wants the check adds this caller as `.github/workflows/ingredients-settled.yml`:
 
 ```yaml
 on: { pull_request: { branches: [main] }, schedule: [{ cron: "17 * * * *" }] }
@@ -3063,7 +3064,7 @@ jobs:
   recheck. The base-repo sweep also posts `success`, "not a Renovate PR; not checked", for the other
   listed PRs, including forks. PR mode evaluates only same-repo PRs. A sweep list at the 200-PR limit
   is treated as unavailable.
-- **`settle` requires the status** once this caller exists, via `required-checks.sh`.
+<!-- shipyard-policy retired family-conventions-checked-not-just-written-down:58 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:59 -->
 
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:60 -->
