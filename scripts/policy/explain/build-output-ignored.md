@@ -9,6 +9,11 @@ tracked-only Git ignore view for its literal checkout-relative destinations.
 Clone-local excludes and untracked ignore files cannot supply that evidence.
 Dynamic paths and paths outside the checkout are outside this source check.
 
+Ordinary Check 7d selects tracked workflows, shared CMake presets, and shell
+sources. It reads the working copies so staged sources and working edits can
+be checked before committing. The strict checkout runner additionally binds
+these inputs to a source snapshot.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

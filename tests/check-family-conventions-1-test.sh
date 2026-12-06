@@ -425,6 +425,53 @@ printf '{"version":6,"configurePresets":[{"name":"n","binaryDir":"${sourceDir}/b
 if (cd "$work/bpre" && git add -A >/dev/null 2>&1; sh "$S" >/dev/null 2>&1); then echo "FAIL: an unignored preset binaryDir should fail"; exit 1; fi
 (cd "$work/bpre" && sh "$S" 2>&1 | grep -q 'build-native') || { echo "FAIL: should name the preset binaryDir"; exit 1; }
 
+# spec: scripts/policy/build-output-reader.sh -- the ordinary build-output inventory selects the same tracked preset and workflow sources.
+mkrepo "$work/bo-source-scope"
+repo="$work/bo-source-scope"
+printf '/CMakeUserPresets.json\n' >> "$repo/.gitignore"
+cat > "$repo/CMakePresets.json" <<'JSON'
+{"version":6,"configurePresets":[{"name":"scratch","binaryDir":"${sourceDir}/preset-witness"}]}
+JSON
+cat > "$repo/.github/workflows/troubleshooting.yml" <<'YML'
+on: workflow_dispatch
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    steps:
+      - run: shipyard-cmake -S . -B build/workflow-witness
+YML
+if ! message="$(cd "$repo" && sh "$S" 2>&1)";then
+  echo "FAIL: untracked build sources must not make Check 7d fail: $message"
+  exit 1
+fi
+git -C "$repo" add .github/workflows/troubleshooting.yml
+if message="$(cd "$repo" && sh "$S" 2>&1)";then
+  echo 'FAIL: staging the workflow must expose its build output'
+  exit 1
+fi
+printf '%s\n' "$message" | grep -F 'build/workflow-witness is a build output directory' >/dev/null
+if printf '%s\n' "$message" | grep -F 'preset-witness is a build output directory' >/dev/null;then
+  echo 'FAIL: the untracked preset must remain outside build-output inspection'
+  exit 1
+fi
+git -C "$repo" add CMakePresets.json
+if message="$(cd "$repo" && sh "$S" 2>&1)";then
+  echo 'FAIL: staging both sources must expose the two build outputs'
+  exit 1
+fi
+printf '%s\n' "$message" | grep -F 'build/workflow-witness is a build output directory' >/dev/null
+printf '%s\n' "$message" | grep -F 'preset-witness is a build output directory' >/dev/null
+printf '/build/workflow-witness/\n/preset-witness/\n' >> "$repo/.gitignore"
+(cd "$repo" && sh "$S" >/dev/null) \
+  || { echo 'FAIL: both tracked outputs have corresponding tracked ignore rules';exit 1; }
+
+rm "$repo/CMakePresets.json"
+if message="$(cd "$repo" && sh "$S" 2>&1)";then
+  echo 'FAIL: a disappeared tracked preset must block its build-output inspection'
+  exit 1
+fi
+printf '%s\n' "$message" | grep -F 'could not inspect literal CMake build directories or tracked Git ignore rules' >/dev/null
+
 # spec: check 7d, the way it actually runs -- family-conventions.yml checks shipyard out to
 #       .shipyard/ INSIDE the consumer's workspace and runs the gate from there. A sweep of "*.sh"
 #       therefore reads the gate's OWN source -- whose comments explain the rule using

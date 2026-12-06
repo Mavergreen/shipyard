@@ -264,10 +264,18 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
     . "$policy/build-output-reader.sh" || exit 2
     . "$policy/build-output-ignore.sh" || exit 2
     : > "$output_work/paths"
-    for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
-      [ -f "$workflow" ] || continue
-      policy_workflow_outputs "$workflow" || exit 2
-    done
+    source_root=$(pwd -P) || exit 2
+    policy_worktree_build_sources "$source_root" > "$output_work/build-sources" || exit 2
+    while IFS= read -r source; do
+      file=$source_root/$source
+      [ -f "$file" ] && [ ! -L "$file" ] && [ -r "$file" ] || exit 2
+      case "$source" in
+        CMakePresets.json) policy_preset_outputs "$file" || exit 2 ;;
+        .github/workflows/*)
+          [ ! -L "$source_root/.github" ] && [ ! -L "$source_root/.github/workflows" ] || exit 2
+          policy_workflow_outputs "$file" || exit 2 ;;
+      esac
+    done < "$output_work/build-sources"
     sources=$(tracked '*.sh') || exit 2
     while IFS= read -r source; do
       [ -f "$source" ] || continue
@@ -275,12 +283,8 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
     done <<SOURCES
 $sources
 SOURCES
-    if [ -f CMakePresets.json ]; then
-      policy_preset_outputs CMakePresets.json || exit 2
-    fi
     awk -f "$policy/build-output-paths.awk" "$output_work/paths" > "$output_work/directories" || exit 2
     [ -s "$output_work/directories" ] || exit 0
-    source_root=$(pwd -P) || exit 2
     policy_worktree_ignore_rules "$source_root" "$output_work" || exit 2
     : > "$output_work/exposed"
     while IFS= read -r directory; do

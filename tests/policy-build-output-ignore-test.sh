@@ -66,4 +66,29 @@ git -C "$r" add scripts/stage.sh
 sh "$here/scripts/policy/snapshot.sh" --root "$r" --out "$w/cwd-snapshot"
 sh "$here/scripts/policy/rules/build-outputs.sh" build-outside-source --root "$r" --snapshot "$w/cwd-snapshot" > "$w/cwd-report"
 awk -F '\t' '$1=="result" && $2=="build-outside-source" && $3=="not-applicable" {found=1} END{exit !found}' "$w/cwd-report"
+# spec: scripts/policy/rules/build-outputs.sh -- candidates alone cannot supply build-output destinations.
+scope_repo=$w/source-scope
+policy_fixture "$scope_repo"
+mkdir -p "$scope_repo/.github/workflows"
+cat > "$scope_repo/.github/workflows/troubleshooting.yml" <<'YML'
+on: workflow_dispatch
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    steps:
+      - run: shipyard-cmake -S . -B build/workflow-witness
+YML
+cat > "$scope_repo/CMakePresets.json" <<'JSON'
+{"version":6,"configurePresets":[{"name":"scratch","binaryDir":"${sourceDir}/preset-witness"}]}
+JSON
+scope_result() {
+ sh "$here/scripts/policy/snapshot.sh" --root "$scope_repo" --out "$w/scope-$1.snapshot"
+ sh "$here/scripts/policy/rules/build-outputs.sh" build-output-ignored --root "$scope_repo" \
+   --snapshot "$w/scope-$1.snapshot" > "$w/scope-$1.report"
+}
+scope_result candidates
+awk -F '\t' '$1=="result" {n++;if($2!="build-output-ignored" || $3!="not-applicable")bad=1} END{exit n!=1 || bad}' "$w/scope-candidates.report"
+git -C "$scope_repo" add .github/workflows/troubleshooting.yml CMakePresets.json
+scope_result staged
+awk -F '\t' '$1=="result" {n++;if($2=="build-output-ignored" && $3=="fail"){seen[$4]++}} END{exit n!=2 || seen["build/workflow-witness"]!=1 || seen["preset-witness"]!=1}' "$w/scope-staged.report"
 printf 'PASS: policy-build-output-ignore\n'
