@@ -125,7 +125,7 @@ check_user_presets() {
 check_user_presets
 
 # spec: tests/policy-transition-exit-test.sh tests/policy-automerge-policy-test.sh -- reuse
-# the frozen checkout rule and its record contract at the ordinary entry point.
+#       the frozen checkout rule and its record contract at the ordinary entry point.
 check_frozen_checkout_rule() (
   rule_file=$1
   rule_id=$2
@@ -150,7 +150,7 @@ check_frozen_checkout_rule() (
 )
 
 # spec: tests/policy-automerge-policy-test.sh -- only repositories that export
-# the shared preset own its defaults, even if there is no release workflow.
+#       the shared preset own its defaults, even if there is no release workflow.
 if preset_export_pin=$(sh "$SELF/policy/git-read.sh" . ls-files --cached -- scripts/renovate.pin 2>/dev/null) &&
    [ "$preset_export_pin" = scripts/renovate.pin ]; then
   preset_export_status=0

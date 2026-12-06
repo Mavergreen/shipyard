@@ -10,7 +10,7 @@ mkdir -p "$work/bin" "$work/root" "$work/src"
 cp -R "$here/../scripts" "$work/root/scripts"; rm -f "$work/root/scripts/conventions-grandfathered"
 G="$work/root/scripts/gen-conventions-grandfathered.sh"
 # spec: scripts/gen-conventions-grandfathered.sh -- refuse a partial trusted
-# checkout before a provider can supply any repository input.
+#       checkout before a provider can supply any repository input.
 rc=0; sh "$G" "$work/missing-preset-clones" > "$work/missing-preset.out" 2> "$work/missing-preset.err" || rc=$?
 [ "$rc" = 2 ] && [ ! -s "$work/missing-preset.out" ] &&
   grep -Fq 'cannot copy the trusted Renovate preset' "$work/missing-preset.err" ||

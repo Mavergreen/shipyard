@@ -70,7 +70,7 @@ git -C "$r" rm -q --cached renovate.json;rm "$r/renovate.json"
 mv "$r/.github/renovate.json" "$w/outside-config";ln -s "$w/outside-config" "$r/.github/renovate.json"
 run 2;verdict .github/renovate.json blocked
 # spec: scripts/check-family-conventions.sh -- the ordinary checkout without a
-# release workflow enforces the same tracked locations and scoped exceptions.
+#       release workflow enforces the same tracked locations and scoped exceptions.
 ordinary="$w/no-release"
 policy_fixture "$ordinary"
 git -C "$ordinary" rm -q -f --ignore-unmatch .github/workflows/release.yml
@@ -81,7 +81,8 @@ git -C "$ordinary" add .github/renovate.json
 for path in renovate.json renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5 .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5; do
   mkdir -p "$ordinary/$(dirname "$path")"
   printf '{}\n' > "$ordinary/$path"
-  (cd "$ordinary" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1
+  (cd "$ordinary" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 ||
+    { cat "$w/ordinary"; printf 'FAIL: ordinary non-product inspected untracked %s\n' "$path"; exit 1; }
   git -C "$ordinary" add "$path"
   rc=0
   (cd "$ordinary" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 || rc=$?
