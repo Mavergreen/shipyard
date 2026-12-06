@@ -40,6 +40,30 @@ LC_ALL=C awk -v org="$org" -f "$SELF/policy/github-repository.awk" -f - "$w/repo
   }
 AWK
 repos="$(LC_ALL=C sort "$w/repositories")"
+decode_context() { printf '%s' "$1" | sh "$SELF/policy/format.sh" decode; }
+read_required_contexts() {
+  # spec: tests/repo-topics-test.sh -- preserve context identities as typed string records until display.
+  rm -f "$w/context-model" &&
+    gh api "repos/$org/$repo/branches/main/protection" \
+      --jq '.required_status_checks.contexts | @json' > "$w/context.json" &&
+    sh "$SELF/policy/structured/read.sh" read-json "$w/context.json" --out "$w/context-model" &&
+    LC_ALL=C awk -F '\t' '
+      $2=="$" && $1=="list" {list++}
+      $2~/^\$\/[0-9]+$/ {
+        if($1!="scalar" || $3!="string" || $4=="" || $4~/%(09|0A|0D)|[\177]/)bad=1
+        else print $4
+      }
+      END {if(list!=1 || bad)exit 2}
+    ' "$w/context-model" > "$w/contexts"
+}
+display_required_contexts() {
+  separator=
+  while IFS= read -r encoded;do
+    name=$(decode_context "$encoded") || return 2
+    printf '%s%s' "$separator" "$name"
+    separator=,
+  done < "$w/contexts"
+}
 vm_check_names() {
   read_workflow() {
     rm -f "$w/$2"
@@ -47,19 +71,16 @@ vm_check_names() {
       [ -s "$w/$2.yml" ] &&
       sh "$SELF/policy/workflow/legacy-target-dependencies.sh" --vm-check-names "$w/$2.yml" > "$w/$2"
   }
-  check_name() { printf '%s' "$1" | sh "$SELF/policy/format.sh" decode; }
   read_workflow .github/workflows/release.yml caller || return 2
   tab=$(printf '\t')
   while IFS="$tab" read -r role encoded target;do
-    name=$(check_name "$encoded") || return 2
     if [ "$role" = vm ];then
-      printf '%s\n' "$name"
+      printf '%s\n' "$encoded"
     else
       read_workflow "$target" callee || return 2
       while IFS="$tab" read -r callee_role callee_encoded callee_target;do
         [ "$callee_role" = vm ] || continue
-        callee_name=$(check_name "$callee_encoded") || return 2
-        printf '%s / %s\n' "$name" "$callee_name"
+        printf '%s / %s\n' "$encoded" "$callee_encoded"
       done < "$w/callee"
     fi
   done < "$w/caller"
@@ -121,15 +142,12 @@ while read -r repo topics <&3; do
 
   [ "$am" = true ] || bad=$((bad + 1))
   # spec: tests/repo-topics-test.sh -- a failed response cannot establish which checks are required.
-  if ! ctx="$(gh api "repos/$org/$repo/branches/main/protection" \
-                --jq '.required_status_checks.contexts | join(",")' 2>/dev/null)"; then
+  if ! read_required_contexts 2>/dev/null || ! check_display=$(display_required_contexts); then
     printf '%-28s %-10s %-10s %s\n' "$repo" "$vis" "$am" '(classic branch protection unavailable)'
     protection_unavailable=$((protection_unavailable + 1))
     continue
   fi
-  if [ -n "$ctx" ]; then
-    check_display="$ctx"
-  else
+  if [ ! -s "$w/contexts" ]; then
     check_display='NONE (protected, but no required check)'
     bad=$((bad + 1))
   fi
@@ -144,10 +162,11 @@ while read -r repo topics <&3; do
   fi
   [ -n "$vmjobs" ] || continue
   while IFS= read -r vj; do
-    case ",$ctx," in
-      *",$vj,"*) ;;
-      *) printf '%-28s %s\n' '' "-> main does not require $vj, its 10.9 acceptance job"; bad=$((bad + 1)) ;;
-    esac
+    grep -Fqx -e "$vj" "$w/contexts" && continue
+    [ "$?" -eq 1 ] || exit 1
+    vm_name=$(decode_context "$vj") || exit 1
+    printf '%-28s %s\n' '' "-> main does not require $vm_name, its 10.9 acceptance job"
+    bad=$((bad + 1))
   done <<EOF
 $vmjobs
 EOF

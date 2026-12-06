@@ -115,7 +115,8 @@ case "$2" in
       cat "$STUB/protection-error" >&2
       exit 1
     fi
-    cat "$STUB/required-contexts";exit $? ;;
+    [ "$3" = --jq ] && [ "$#" -eq 4 ] || exit 98
+    jq -r "$4" < "$STUB/protection.json";exit $? ;;
   */branches/main) exit 1 ;;
   */actions/permissions/workflow) echo read-no-approve; exit 0 ;;
   */contents/*) exit 1 ;;
@@ -280,13 +281,16 @@ exit 99
 EOF
 chmod 755 "$work/bin/python3"
 printf 'total 1\nworkflow 10 .github%%2Fworkflows%%2Frelease.yml active\n' > "$STUB/workflows"
-printf '%s\n' 'Native Mavericks 100%,implicit-id,Required Mac / Guest Tests,Required Mac / guest-id' > "$STUB/required-contexts"
+protection_contexts() {
+  printf '{"required_status_checks":{"contexts":%s}}\n' "$1" > "$STUB/protection.json"
+}
+protection_contexts '["Native, Mavericks 100%","implicit-id","Required Mac / Guest, Tests","Required Mac / guest-id"]'
 cat > "$STUB/release.yml" <<'EOF'
 name: release
 on: push
 jobs:
   explicit-id:
-    name: 'Native Mavericks 100%'
+    name: 'Native, Mavericks 100%'
     runs-on: ubuntu-latest
     steps:
       - uses: Mavergreen/mavericks-vm@v1
@@ -306,7 +310,7 @@ name: callee
 on: workflow_call
 jobs:
   guest:
-    name: Guest Tests
+    name: 'Guest, Tests'
     runs-on: ubuntu-latest
     steps:
       - uses: Mavergreen/mavericks-vm@v1
@@ -322,10 +326,16 @@ sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1 || fail "native workflow audi
 [ "$(wc -l < "$STUB/workflow-reads" | tr -d ' ')" = 2 ] || fail 'audit read beyond one local reusable level'
 grep -qxF 'repos/Mavergreen/good/contents/.github/workflows/release.yml' "$STUB/workflow-reads" || fail 'audit omitted release workflow read'
 grep -qxF 'repos/Mavergreen/good/contents/.github/workflows/legacy.yml' "$STUB/workflow-reads" || fail 'audit omitted local workflow read'
-printf '%s\n' 'explicit-id,Required Mac / guest,unrelated' > "$STUB/required-contexts"
+grep -qF 'Native, Mavericks 100%,implicit-id,Required Mac / Guest, Tests,Required Mac / guest-id' "$work/out" ||
+  fail 'audit changed the printable contexts'
+protection_contexts '["prefix,Native, Mavericks 100%,suffix","implicit-id","Required Mac / Guest, Tests","Required Mac / guest-id"]'
+if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit split a provider context at its literal commas';fi
+grep -qF 'main does not require Native, Mavericks 100%, its 10.9 acceptance job' "$work/out" ||
+  fail 'audit did not name the exact absent check'
+protection_contexts '["explicit-id","Required Mac / guest","unrelated"]'
 if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted job IDs where GitHub uses declared names';fi
 [ "$(grep -cF 'main does not require' "$work/out")" = 4 ] || fail "audit did not report each exact named check once: $(cat "$work/out")"
-for check in 'Native Mavericks 100%' implicit-id 'Required Mac / Guest Tests' 'Required Mac / guest-id';do
+for check in 'Native, Mavericks 100%' implicit-id 'Required Mac / Guest, Tests' 'Required Mac / guest-id';do
  grep -qF "main does not require $check, its 10.9 acceptance job" "$work/out" || fail "audit lost $check"
 done
 
@@ -341,11 +351,17 @@ for error_code in 403 404 503;do
   [ ! -s "$STUB/workflow-reads" ] || fail 'audit read job names without protection evidence'
 done
 rm "$STUB/protection-error"
-: > "$STUB/required-contexts"
+for invalid_contexts in 'null' '{}' '[7]' '[""]' '["forged\ncontext"]';do
+  protection_contexts "$invalid_contexts"
+  if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail "audit accepted invalid context evidence: $invalid_contexts";fi
+  grep -qF 'classic branch protection unavailable' "$work/out" || fail 'audit did not diagnose malformed context evidence'
+  if grep -qF 'main does not require' "$work/out";then fail 'audit inferred missing checks from malformed context evidence';fi
+done
+protection_contexts '[]'
 if sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1;then fail 'audit accepted observed empty contexts';fi
 grep -qF 'NONE (protected, but no required check)' "$work/out" || fail 'audit lost the observed empty protection result'
 [ "$(grep -cF 'main does not require' "$work/out")" = 4 ] || fail 'audit did not compare known empty contexts'
-printf '%s\n' 'NONE reported,Native Mavericks 100%,implicit-id,Required Mac / Guest Tests,Required Mac / guest-id' > "$STUB/required-contexts"
+protection_contexts '["NONE reported","Native, Mavericks 100%","implicit-id","Required Mac / Guest, Tests","Required Mac / guest-id"]'
 sh "$SC/audit-repo-settings.sh" > "$work/out" 2>&1 || fail 'audit mistook a context name for its empty result marker'
 
 mv "$STUB/legacy.yml" "$STUB/unavailable-callee"
