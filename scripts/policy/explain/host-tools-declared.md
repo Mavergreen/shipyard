@@ -9,6 +9,15 @@ commands. UTF-8 paths are inspected. File names the line protocol cannot represe
 block the measurement. The fixture covers opt-in, template and vendored
 exclusions, malformed declarations, and guarded commands.
 
+The scanner selects tracked script extensions and shebangs. Other tracked
+executables qualify after the NUL-byte filter. Verified vendor trees, the
+template directory, and byte-identical copies with the matching basename
+are excluded. The annotation for a guarded macOS-only call belongs on the
+line immediately above it and names the guard. The audit checks that
+annotation. Executing the guarded path provides runtime evidence.
+
+The source-unit quotations for 67 and 69 below retain the older wording.
+
 ## Source context
 
 These are source contexts for this named contract. Composite units also map to

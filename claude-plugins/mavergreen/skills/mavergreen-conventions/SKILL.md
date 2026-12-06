@@ -3091,22 +3091,20 @@ two consumers within the hour it shipped.
   at configure time, where the config refuses the foreign cmake by name however it was spelled. The
   gate moves the common case earlier; it is not the only thing standing there.
 
-**Check 22** is `check-host-tools.sh`. It scans the **whole tracked tree**, `tests/` included: every
-`*.sh`, `*.bats`, `*.bash` and `*.py`, every file tracked executable, and every file starting `#!`.
-Those three shapes are exactly where check 18 is blind. A tracked executable with no `#!` that holds
-a NUL byte is compiled, not a script (drydock's Mach-O test fixture), and is not scanned: it can
-carry no declaration. `scripts/templates/` is skipped, because
-check 17 byte-compares `msc.sh` there against other repos (the other template, `base-postinstall.sh`,
-is a template `build-base-component.sh` renders, filling in `@MAVERGREEN_VERSION@`, and never runs
-as itself), and so is any OTHER tracked file that is byte-identical to a template there -- a consumer's own copy of it
-(`build/msc.sh`, e.g.), which check 17 requires to stay byte-identical and which therefore cannot
-carry its own declaration.
+**Check 22** selects tracked `*.sh`, `*.bats`, `*.bash` and `*.py`, any file starting with `#!`,
+and other tracked executables without NUL bytes. This includes test scripts outside Check 18's
+inventory. The executable-only filter skips binary fixtures such as drydock's Mach-O test input.
+Verified vendored trees and `scripts/templates/` are skipped. A byte-identical copy under the
+same basename is also skipped, such as a consumer's `build/msc.sh`. Check 17 requires that copy
+to retain the shared template's bytes, including its header. `build-base-component.sh` renders
+`base-postinstall.sh` with `@MAVERGREEN_VERSION@` filled in before use.
 
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:68 -->
-- **A host-agnostic file may not run** any of `otool lipo sw_vers installer pkgutil pkgbuild productbuild
-  codesign xcrun plutil hdiutil sips defaults launchctl softwareupdate system_profiler diskutil
-  PlistBuddy` at command position. Extend that list, never trim it. A tool that slips through is caught
-  when shipyard's Linux job fails, which is why the job exists.
+- **Guard macOS-only calls in host-agnostic files.** Check 22 flags these tools at command position
+  unless the preceding line names the guard with `# platform: guarded macOS-only call -- <why>`:
+  `otool lipo sw_vers installer pkgutil pkgbuild productbuild codesign xcrun plutil hdiutil sips
+  defaults launchctl softwareupdate system_profiler diskutil PlistBuddy`. Extend that list, never
+  trim it. The Linux test suite can expose a missed call when it exercises that path.
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:70 -->
 - **It reads shell with a lexer, not a line regex.** A bare `(`, a path (`/usr/bin/lipo`), a prefix
   (`sudo -u x`, `env A=1`, `command`, `exec`, `time`, `xargs`, bats' `run`), `VAR=value`, `$(`,
