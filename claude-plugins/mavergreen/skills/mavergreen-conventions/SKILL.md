@@ -3276,9 +3276,8 @@ jobs:
     uses: Mavergreen/shipyard/.github/workflows/family-conventions.yml@v1
 ```
 
-It checks out shipyard itself rather than expecting `$SHIPYARD_SCRIPTS`, so it also gates repos that do
-not consume shipyard's CMake side at all (swift-toolchain builds and mirrors — no install step, no
-updater, no `.pkg`). A gate only some repos can run is not a family convention.
+The reusable workflow checks out Shipyard into `.shipyard` and runs its source gate from the
+caller checkout. A repo can run this gate without installing Shipyard's CMake modules.
 
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:92 -->
 
