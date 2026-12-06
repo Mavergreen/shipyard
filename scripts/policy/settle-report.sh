@@ -35,11 +35,11 @@ origin_matches() {
  actual=$(sh "$SELF/git-read.sh" "$root" github-repository) || return 2
  [ "$(printf '%s' "$actual" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$repository" | tr '[:upper:]' '[:lower:]')" ]
 }
-current_source() {
+current_checkout() {
  observed=$(sh "$SELF/git-read.sh" "$root" rev-parse --verify HEAD) || return 2
  [ "$observed" = "$revision" ] || return 2
  changes=$(sh "$SELF/git-read.sh" "$root" status --porcelain --untracked-files=no) || return 2
- [ -z "$changes" ]
+ [ -z "$changes" ] && origin_matches
 }
 read_model() {
  sh "$SELF/structured/read.sh" read-json "$1" --out "$2" &&
@@ -59,7 +59,7 @@ if [ "$(review_value scope)" != repository-settlement-review ] ||
    [ "$(review_value main-revision)" != "$revision" ];then
  report blocked 'the supplied review does not cover this repository and main revision' 'prepare a new settlement review'
 fi
-if ! origin_matches || ! current_source;then
+if ! current_checkout;then
  report blocked 'local source does not match the clean expected main checkout' 'select the exact same-repository revision'
 fi
 if ! sh "$SELF/remote-export.sh" "$policy_sha" --root "$root" --repo "$repository" --revision "$revision" > "$w/desired";then
@@ -78,23 +78,20 @@ if ! read_model "$w/readback" "$w/readback.tsv";then
 fi
 reported_sample=$(awk -F '\t' '$1=="scalar" && $2=="$/sampled_at" && $3=="string" && length($4)==20 && $4~/^[0-9-]+T[0-9:]+Z$/ {print $4}' "$w/readback.tsv")
 [ -n "$reported_sample" ] || report blocked 'the readback observation time is unavailable' 'collect a dated read-only observation'
-if ! current_source;then
- report blocked 'the main checkout changed while validating the observations' 'read the exact same source revision again'
-fi
 if ! awk -v repo="$repository" -v main="$revision" -v source="$source_sha" -v review="$w/review" -v desired="$w/desired" \
  -v settings="$w/repository-settings.tsv" -v actions="$w/actions-settings.tsv" \
  -f "$SELF/remote-package.awk" -f "$SELF/settle-report.awk" "$w/review" "$w/desired" "$w/repository-settings.tsv" "$w/actions-settings.tsv" "$w/readback.tsv" > "$w/result";then
  report blocked "$(cat "$w/result")" 'collect the complete matching readback before considering settlement'
 fi
+observed_settlement='supplied repository settings branch retention pull retargeting guarded contexts and package disposition match the reviewed main'
 if [ -s "$w/result" ];then
  read -r app_locator < "$w/result" || exit 2
  app_result=$(awk -v metadata_prefix='$/app_access/metadata' -v slug=mavergreen-pins-bot \
    -v repository="$repository" -v locator="$app_locator" -f "$SELF/remote-app.awk" "$w/readback.tsv") || exit 2
  [ "$app_result" = "$(printf 'pass\t-\t-')" ] ||
   report blocked 'the observed Pins Bot installation does not satisfy this repository' 'collect matching readable Pins Bot installation metadata'
- current_source ||
-  report blocked 'the main checkout changed while validating the grants' 'read the exact same source revision again'
- report pass 'supplied repository settings branch retention pull retargeting guarded contexts and declared grants match the reviewed main' '-'
-else
- report pass 'supplied repository settings branch retention pull retargeting guarded contexts and package disposition match the reviewed main' '-'
+ observed_settlement='supplied repository settings branch retention pull retargeting guarded contexts and declared grants match the reviewed main'
 fi
+current_checkout ||
+ report blocked 'the checkout origin or source changed while validating the settlement readback' 'read the exact same repository and source revision again'
+report pass "$observed_settlement" '-'

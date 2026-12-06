@@ -101,7 +101,8 @@ verify < "$w/readback.json" > "$w/report" || { cat "$w/report";exit 1; }
 sh "$policy/format.sh" validate "$w/report"
 awk -F '\t' '
  $1=="identity" && $2=="execution-authority" && $3=="none" {authority++}
- $1=="result" && $2=="repo-settle-complete" && $3=="pass" && $4=="Mavergreen/widget" {r++}
+ $1=="result" && $2=="repo-settle-complete" && $3=="pass" && $4=="Mavergreen/widget" &&
+ $5~/declared grants match the reviewed main/ {r++}
  END{exit !(authority==1 && r==1)}
 ' "$w/report"
 for change in missing-branch retained-pull wrong-pull stale-workflow-policy wrong-context missing-protection package-unread package-read wrong-package-source write-authority \
@@ -134,5 +135,36 @@ do
  sh "$policy/format.sh" validate "$w/report"
  awk -F '\t' '$1=="result" && $2=="repo-settle-complete" && $3=="blocked" {n++} END{exit n!=1}' "$w/report"
 done
+# spec: scripts/policy/settle-report.sh -- a changed Git remote invalidates the reviewed source identity even with the same clean commit.
+SETTLEMENT_REAL_GIT=$(command -v git)
+SETTLEMENT_SOURCE_ROOT=$root
+SETTLEMENT_ORIGIN_CHANGED=$w/origin-changed
+export SETTLEMENT_REAL_GIT SETTLEMENT_SOURCE_ROOT SETTLEMENT_ORIGIN_CHANGED
+cat > "$w/bin/git" <<'GIT'
+#!/bin/sh
+set -eu
+if [ ! -e "$SETTLEMENT_ORIGIN_CHANGED" ];then
+ case " $* " in
+  *' config --local --no-includes --get-all remote.origin.url ')
+   "$SETTLEMENT_REAL_GIT" "$@"
+   "$SETTLEMENT_REAL_GIT" -C "$SETTLEMENT_SOURCE_ROOT" remote set-url origin https://github.com/Mavergreen/other.git
+   : > "$SETTLEMENT_ORIGIN_CHANGED"
+   exit 0;;
+ esac
+fi
+exec "$SETTLEMENT_REAL_GIT" "$@"
+GIT
+chmod +x "$w/bin/git"
+rc=0;verify < "$w/readback.json" > "$w/report" || rc=$?
+[ -e "$SETTLEMENT_ORIGIN_CHANGED" ] && [ "$(git -C "$root" rev-parse HEAD)" = "$main" ] &&
+ [ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ] || {
+ echo 'FAIL: fixture did not change only the settlement origin';exit 1;
+}
+[ "$rc" = 2 ] || { echo 'FAIL: changed checkout origin unexpectedly settled';exit 1; }
+sh "$policy/format.sh" validate "$w/report"
+awk -F '\t' '
+ $1=="result" && $2=="repo-settle-complete" && $3=="blocked" && $5~/checkout origin or source changed/ {n++}
+ END{exit n!=1}
+' "$w/report"
 [ ! -e "$SETTLEMENT_PROVIDER_MARKER" ]
 printf '%s\n' 'PASS: policy-settlement-readback'
