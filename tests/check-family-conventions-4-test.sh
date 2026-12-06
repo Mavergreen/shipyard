@@ -542,6 +542,30 @@ fi
 printf '%s\n' "$out" | grep -F 'could not inspect a tracked source for a wrapped queue citation' >/dev/null ||
   { printf '%s\n' "$out";exit 1; }
 
+# spec: scripts/check-family-conventions.sh check 27 -- a tracked link's literal target is source text, while its destination is outside the scan.
+mkrepo "$work/private-link"
+d=$work/private-link
+git -C "$d" config core.precomposeunicode false
+mkdir -p "$d/$private_dir"
+printf '%s %s\n' "$q" '#52' > "$work/external-text"
+for f in "$private_dir/link" -review-link fixture=review-link;do
+  ln -s "$work/external-text" "$d/$f"
+done
+ln -s "$b #12" "$d/untracked-link"
+git -C "$d" add -- "$private_dir/link" -review-link fixture=review-link
+(cd "$d" && sh "$S" >/dev/null) ||
+  { echo 'FAIL: links to external files and untracked links are outside the citation scan';exit 1; }
+rm "$d/$private_dir/link" "$d/-review-link"
+ln -s "$q.md #52" "$d/$private_dir/link"
+ln -s "$b#32" "$d/-review-link"
+if out="$(cd "$d" && sh "$S" 2>&1)";then
+  echo 'FAIL: a tracked link target citing a queue entry must fail';exit 1
+fi
+for f in "$private_dir/link" -review-link;do
+  printf '%s\n' "$out" | grep -F -- "$f cites a queue entry" >/dev/null ||
+    { printf '%s\n' "$out";exit 1; }
+done
+
 mkrepo "$work/ci-near"
 printf '# the run queue #ofjobs, a %s of work, TODO #4, the %s\n# #ofthem\n' "$b" "$q" > "$work/ci-near/notes.sh"
 (cd "$work/ci-near" && git add notes.sh && sh "$S" >/dev/null 2>&1) \

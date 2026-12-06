@@ -1274,7 +1274,36 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
   done <<EOF
 $_backlogs
 EOF
-  _cites="$(git grep -nIE '(BACKLOG|QUEUE)([.]md)? ?#[0-9]' | cut -d: -f1-2)"
+  _citation_pattern='(BACKLOG|QUEUE)([.]md)? ?#[0-9]'
+  _cites="$(git grep -nIE "$_citation_pattern" | cut -d: -f1-2)"
+  # spec: tests/check-family-conventions-4-test.sh -- inspect the target text of authored tracked links without following them.
+  _link_cites="$(
+    _link_work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-private-links.XXXXXX") || exit 2
+    trap 'rm -rf "$_link_work"' EXIT
+    _link_root=$(pwd -P) || exit 2
+    sh "$SELF/policy/git-read.sh" . ls-files --cached -z > "$_link_work/tracked" || exit 2
+    xargs -0 sh -c '
+      root=$1; pattern=$2; scopes=$3; shift 3
+      for path do
+        [ -L "./$path" ] || continue
+        while IFS= read -r scope; do
+          [ -n "$scope" ] || continue
+          scope=${scope% *}
+          case "$path" in "$scope"|"$scope"/*) continue 2;; esac
+        done <<SCOPES
+$scopes
+SCOPES
+        parent=${path%/*}
+        [ "$parent" != "$path" ] || parent=.
+        physical=$(CDPATH="" cd "./$parent" && pwd -P) || exit 2
+        case "$physical/" in "$root/"*) ;; *) exit 2;; esac
+        target=$(readlink -n "./$path" && printf ".") || exit 2
+        rc=0
+        printf "%s\n" "${target%.}" | LC_ALL=C grep -qE "$pattern" || rc=$?
+        case "$rc" in 0) printf "%s\n" "$path";; 1) ;; *) exit 2;; esac
+      done
+    ' sh "$_link_root" "$_citation_pattern" "${vendored_scopes:-}" < "$_link_work/tracked"
+  )" || fail "could not inspect tracked link targets for queue citations" "restore readable links with parents inside the checkout"
   _wrapped=
   _wrapped_status=0
   _wrapped_paths=$(git -c core.quotePath=false grep -lIE '(BACKLOG|QUEUE)([.]md)?[[:space:]]*$') || _wrapped_status=$?
@@ -1296,7 +1325,7 @@ WRAPPED
     1) ;;
     *) fail "could not enumerate tracked sources for wrapped queue citations" "restore the readable tracked source inventory" ;;
   esac
-  _cites="$(printf '%s\n%s\n' "$_cites" "$_wrapped" | grep . || :)"
+  _cites="$(printf '%s\n%s\n%s\n' "$_cites" "$_wrapped" "$_link_cites" | grep . || :)"
   [ -z "$_cites" ] || while IFS= read -r _c; do
     fail "$_c cites a queue entry by number, which no reader of a tracked file can look up" \
          "write the reason itself on that line, where a reader without the queue can use it"
