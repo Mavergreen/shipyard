@@ -808,11 +808,12 @@ still publish via `publish-release.yml@v1`. **Everything below — the two bump 
   from `UPSTREAM_VERSION` and falls back to `version.sh auto` when `VERSION` is absent (so a fresh checkout
   builds without a committed `VERSION`).
 <!-- shipyard-policy retired versioning:29 -->
-- **A test that encodes the upstream version MUST read it from `UPSTREAM_VERSION`, never hardcode** — a
-  hardcoded version fails its own CI on the next Renovate bump and blocks the automerge.
+<!-- shipyard-policy retired versioning:30 -->
 - **When upstream ships several concurrently-supported lines** users want independently (Go minors,
   Node majors), each line is its own REPO — never a track folded into one `UPSTREAM_VERSION`, and
   never a `lines/` directory either. See the next section.
+- Other tests that encode the upstream version also read it from `UPSTREAM_VERSION`. A hardcoded
+  version fails the test on the next Renovate bump and blocks automerge.
 
 ## Multiple upstream lines
 
