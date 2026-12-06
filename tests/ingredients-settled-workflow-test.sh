@@ -1,29 +1,67 @@
 #!/bin/sh
 # platform: host-agnostic
 set -eu
-here="$(cd "$(dirname "$0")" && pwd)"
-w="$here/../.github/workflows/ingredients-settled.yml"
+root="$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)"
+workflow="$root/.github/workflows/ingredients-settled.yml"
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/ingredients-settled-workflow.XXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+# spec: scripts/policy/workflow/model.sh -- read the source-bound native model before exercising the actual workflow scripts.
+sh "$root/scripts/policy/workflow/model.sh" read "$workflow" --out "$scratch/workflow.tsv"
+sh "$root/scripts/policy/structured/bind-source.sh" "$scratch/workflow.tsv" "$workflow" yaml
 
-python3 - "$w" <<'PY'
+python3 - "$scratch/workflow.tsv" <<'PY'
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import yaml
-wf = yaml.safe_load(open(sys.argv[1]).read())
+from urllib.parse import unquote
+
+
 def fail(m):
     print("FAIL: " + m); sys.exit(1)
 
-on = wf.get("on", wf.get(True))
-mode = on["workflow_call"]["inputs"].get("mode") or fail("no mode input")
-if not mode.get("required"): fail("mode must be required")
+containers = {}
+scalars = {}
+with open(sys.argv[1], encoding="utf-8") as model:
+    for line in model:
+        record = line.rstrip("\n").split("\t")
+        if record[0] in ("map", "list"):
+            containers[record[1]] = record[0]
+        elif record[0] == "scalar":
+            _, path, kind, value, _line = record
+            scalars[path] = (kind, unquote(value, errors="strict"))
 
-jobs = list(wf["jobs"].values())
+
+def direct_children(parent, paths):
+    prefix = parent + "/"
+    return [path for path in paths if path.startswith(prefix) and "/" not in path[len(prefix):]]
+
+
+def fields(parent):
+    values = {}
+    for path in direct_children(parent, scalars):
+        kind, value = scalars[path]
+        if kind == "number":
+            value = json.loads(value)
+        elif kind == "boolean":
+            value = value == "true"
+        values[path.rsplit("/", 1)[-1]] = value
+    return values
+
+
+mode = fields("$/on/workflow_call/inputs/mode")
+if mode.get("required") is not True: fail("mode must be required")
+
+jobs = direct_children("$/jobs", {**containers, **scalars})
 if len(jobs) != 1: fail("expected exactly one job")
-job = jobs[0]
-perms = job.get("permissions", wf.get("permissions"))
+job_path = jobs[0]
+if containers.get(job_path) != "map": fail("job must be a map")
+job = fields(job_path)
+job["env"] = fields(job_path + "/env")
+permissions = job_path + "/permissions"
+perms = fields(permissions if permissions in containers or permissions in scalars else "$/permissions")
 if perms != {"contents": "read", "statuses": "write", "pull-requests": "read"}:
     fail("wrong permissions: %r" % perms)
 if job["runs-on"] != "ubuntu-latest": fail("Linux runners only")
@@ -33,7 +71,15 @@ if "github.event.pull_request.head.repo.full_name == github.repository" not in c
     fail("a fork pull request must skip: %r" % cond)
 if "inputs.mode == 'sweep'" not in cond: fail("the sweep must not be skipped by the fork test")
 
-steps = job["steps"]
+steps_path = job_path + "/steps"
+if containers.get(steps_path) != "list": fail("steps must be a list")
+step_paths = direct_children(steps_path, {**containers, **scalars})
+if not step_paths or any(containers.get(path) != "map" for path in step_paths):
+    fail("each step must be a map")
+steps = [
+    {**fields(path), "with": fields(path + "/with"), "env": fields(path + "/env")}
+    for path in sorted(step_paths, key=lambda path: int(path.rsplit("/", 1)[-1]))
+]
 co = [s for s in steps if str(s.get("uses", "")).startswith("actions/checkout")]
 if len(co) != 1 or co[0].get("with", {}).get("fetch-depth") != 0:
     fail("checkout must use fetch-depth: 0")
