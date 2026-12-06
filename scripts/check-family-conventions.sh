@@ -37,7 +37,7 @@ check_renovate_config() {
       *) fail 'cannot check the shared Renovate preset' 'restore the native preset predicate and shared default.json' ;;
     esac
     # spec: tests/policy-renovate-manager-test.sh -- both checkout gates
-    # validate the same declared selectors and tag or commit extraction.
+    #       validate the same declared selectors and tag or commit extraction.
     manager_status=0
     manager_message=$(awk -f "$SELF/policy/renovate-managers.awk" "$preset_work/model") || manager_status=$?
     case "$manager_status" in

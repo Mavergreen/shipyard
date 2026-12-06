@@ -106,7 +106,7 @@ for shape in reversed-cancellation shared-pr-namespace unknown-group-input queue
 done
 
 # spec: scripts/policy/explain/renovate-manager-current.md -- both canonical
-# config paths use the same file selector and extraction validator.
+#       config paths use the same file selector and extraction validator.
 for renovate_scope in standalone product; do
   r="$work/manager-$renovate_scope"
   if [ "$renovate_scope" = product ]; then
