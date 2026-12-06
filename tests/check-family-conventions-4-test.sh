@@ -498,6 +498,8 @@ printf '%s\n' "$out" | grep -q 'cannot check .superpowers/' || { echo "FAIL: che
 _g="gh"; _r="release"; _l="latest"
 unpinned() {  # $1 = name, $2 = file, $3 = line: undeclared must fail naming unpinned; declared must pass
   d="$work/unp-$1"; mkrepo "$d"; mkdir -p "$(dirname "$d/$2")"
+  git -C "$d" config core.precomposeunicode false
+  git -C "$d" config core.quotePath true
   printf '%s\n' "$3" > "$d/$2"
   (cd "$d" && git add -A) >/dev/null 2>&1 || return 1
   out="$(cd "$d" && sh "$S" 2>&1)" && { echo "FAIL: check 28: $1 must fail undeclared: $3"; exit 1; }
@@ -512,6 +514,15 @@ unpinned redirect build/fetch.sh "$(printf 'curl -fsSL -o /dev/null -w "%%{url_e
 unpinned api build/fetch.sh "$(printf 't="$(%s api repos/Mavergreen/x/releases/%s --jq .tag_name)"' "$_g" "$_l")"
 unpinned npm tests/e2e.sh "$(printf 'npm install -g some-tool@%s' "$_l")"
 unpinned image docker/Dockerfile "$(printf 'FROM alpine:%s' "$_l")"
+# spec: scripts/check-family-conventions.sh check 28 -- the Git path identity and shell reader operand are separate.
+utf8_fetch=$(printf 'build/fetch-e\314\201.sh')
+unpinned utf8 "$utf8_fetch" "$(printf 'curl https://example.invalid/releases/%s' "$_l")"
+unpinned assignment source=fetch.sh "$(printf 'curl https://example.invalid/releases/%s' "$_l")"
+unpinned option -fetch.bash "$(printf 'curl https://example.invalid/releases/%s' "$_l")"
+mkrepo "$work/untracked-fetch"
+printf 'curl https://example.invalid/releases/%s\n' "$_l" > "$work/untracked-fetch/build/fetch.sh"
+(cd "$work/untracked-fetch" && sh "$S" >/dev/null) || { echo 'FAIL: Check 28 inspected an untracked fetch'; exit 1; }
+
 pinned() {  # $1 = name, $2 = line: must pass undeclared
   d="$work/pin-$1"; mkrepo "$d"; printf '%s\n' "$2" > "$d/build/fetch.sh"
   (cd "$d" && git add -A && sh "$S" >/dev/null 2>&1) \

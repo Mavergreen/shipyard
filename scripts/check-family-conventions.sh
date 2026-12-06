@@ -870,10 +870,20 @@ ROSETTA_SOURCES
 
 # spec: tests/check-family-conventions-4-test.sh -- tracked build and test fetches share native operand checks.
 _fetch_work=$(mktemp -d "${TMPDIR:-/tmp}/conventions-fetch-pins.XXXXXX") || exit 2
-if tracked '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' 'Dockerfile*' '*/Dockerfile*' > "$_fetch_work/paths";then
+_fetch_paths=$_fetch_work/paths
+if git -c core.quotePath=false ls-files -- \
+   '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' 'Dockerfile*' '*/Dockerfile*' > "$_fetch_paths";then
+  if [ -f "$SELF/lib/vendored-filter.awk" ];then
+    if SHIPYARD_VENDORED_SCOPES=${vendored_scopes:-} awk -f "$SELF/lib/vendored-filter.awk" "$_fetch_paths" > "$_fetch_work/authored";then
+      _fetch_paths=$_fetch_work/authored
+    else
+      fail "check 28 could not filter tracked build fetch source" "restore the verified vendored source inventory"
+      _fetch_paths=/dev/null
+    fi
+  fi
   while IFS= read -r f;do
     [ -f "$f" ] || continue
-    if ! sh "$SELF/policy/fetch-source.sh" "$f" "$f" > "$_fetch_work/hits" 2> "$_fetch_work/error";then
+    if ! sh "$SELF/policy/fetch-source.sh" "$f" "./$f" > "$_fetch_work/hits" 2> "$_fetch_work/error";then
       fail "check 28 could not inspect build fetch source $f" "restore supported complete authored source"
       continue
     fi
@@ -882,7 +892,7 @@ if tracked '*.sh' '*.bash' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' 
     hit=$(awk -F '\t' 'NR==1 {print $2}' "$_fetch_work/hits")
     fail "$f fetches whatever release is newest instead of a pinned version, with no declared unpinned:$f deviation: $hit" \
          "pin the fetched version or declare a scoped unpinned:$f reason and review condition under INGREDIENTS.md Conformance deviations"
-  done < "$_fetch_work/paths"
+  done < "$_fetch_paths"
 else
   fail "check 28 could not list tracked build fetch source" "restore the complete Git index"
 fi
