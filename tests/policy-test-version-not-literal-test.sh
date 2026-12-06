@@ -33,15 +33,30 @@ run() {
   END{exit found!=1}
  ' "$w/report" || { printf 'FAIL: %s must report %s at %s\n' "$name" "$expected" "$where";cat "$w/report";exit 1; }
 }
+ordinary() {
+ expected=$1; diagnostic=$2
+ rc=0
+ (cd "$r" && sh "$here/scripts/check-family-conventions.sh") > "$w/ordinary" 2>&1 || rc=$?
+ [ "$rc" = "$expected" ] || {
+  printf 'FAIL: ordinary expected exit %s but returned %s\n' "$expected" "$rc"
+  cat "$w/ordinary"; exit 1
+ }
+ [ "$diagnostic" = - ] || grep -Fq "$diagnostic" "$w/ordinary"
+}
 run pass tests/build-test.sh pinned-direct-assertion
+ordinary 0 -
 sed 's/fd \$PIN/fd 9.1.0/' "$w/check" > "$test_source"
 run fail tests/build-test.sh real-hardcoded-product-version
+ordinary 1 'hardcodes the expected upstream version'
+grep -Fq 'tests/build-test.sh:' "$w/ordinary"
 sed 's/fd \$PIN/fd $PIN 9.1.0/' "$w/check" > "$test_source"
 run fail tests/build-test.sh literal-mixed-with-pin
 sed 's/PIN=$(cat .*UPSTREAM_VERSION")/PIN=9.1.0/' "$w/check" > "$test_source"
 run fail tests/build-test.sh hardcoded-expectation-through-variable
 sed 's/fd \$PIN/fd $ELSEWHERE/' "$w/check" > "$test_source"
 run blocked tests/build-test.sh unknown-version-source
+ordinary 1 'the product version expectation cannot be bound to UPSTREAM_VERSION'
+grep -Fq 'tests/build-test.sh:' "$w/ordinary"
 awk '/^PIN=/ {print "cat() { printf \0479.1.0\\n\047; }"} {print}' "$w/check" > "$test_source"
 run blocked tests/build-test.sh shadowed-pin-reader
 awk '/^PIN=/ {print "PIN=$(tr -d \047\\n\047 2< \"$ROOT/UPSTREAM_VERSION\" < /dev/null)";next} {print}' \
