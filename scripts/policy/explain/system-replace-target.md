@@ -5,6 +5,12 @@ the installed helper on the selected volume. The helper requires the
 product to be installed there and reads that volume's macOS version before
 accepting a replacement.
 
+The helper reads `ProductVersion` from the selected target volume's
+`SystemVersion.plist`. A Mavericks 10.9 target permits replacement after
+the other checks pass. A different or unreadable target version stops the
+operation before it replaces a file. The diagnostic names the observed
+version when available.
+
 Implementation: `scripts/mavergreen.sh`. Tier: installed helper operation.
 
 ## Source context
@@ -36,6 +42,8 @@ Binding: Finding: system-replace-target: product declares absolute system to rel
 > fails unless the product is installed.
 
 ### system-replacement-10-9-only:3 (3007–3009)
+
+Historical source context for the current 10.9 limit.
 
 Binding: Finding: system-replace-target: allow target volume 10.9 only, report modern volume refusal; reconsider non-system-volume modern use.
 
