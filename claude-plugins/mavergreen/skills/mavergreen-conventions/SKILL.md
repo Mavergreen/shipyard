@@ -1724,8 +1724,7 @@ See `shipyard-check --explain upstream-notes-hook`.
   10.9-safe sh (BWK awk — it runs wherever notes are generated); is tested against a **fixture** of the
   real page, not the network; and when it cannot find the specific entry (no entry for that release,
   page unreachable) prints a less specific but working URL and says why on stderr.
-- **Never fails a release.** No hook, a failing hook, or output that is not exactly one `http(s)` URL
-  → no section, a warning on stderr. Notes are prose.
+<!-- shipyard-policy retired a-new-upstream-links-upstream-s-own-notes:11 -->
 <!-- shipyard-policy retired a-new-upstream-links-upstream-s-own-notes:12 -->
 
 ## Consuming a Mavergreen toolchain + auto-propagation
@@ -3372,8 +3371,7 @@ repo), or when GitHub's own topic search shows the family topics are not the one
       shipyard. `require_key_scan.sh` now refuses a signed release with no scan record, and
       `check-family-conventions.sh` (check 12) fails a repo that signs without the job. compat is
       exempt by omission: it is not on GitHub
-- [x] One release-notes generator for the family (`release-notes.sh`), one shape, gaps fatal rather
-      than silent — done 2026-09-11
+<!-- shipyard-policy retired consolidation-backlog:10 -->
 - [x] Per-repo migration onto the generator (13 product repos plus shipyard itself, swift-runtime
       first) — done 2026-09-12. Every `release.yml` in the family now calls `release-notes.sh`
       directly; `release-notes-file.sh` is legacy, with zero product-repo callers (shipyard retains the
@@ -3385,13 +3383,8 @@ repo), or when GitHub's own topic search shows the family topics are not the one
       `publish-release.yml`: does the body about to publish have the family shape), conformance
       (`check-artifact-conformance.sh`'s `notes` check: does the appcast agree with the body) — done
       2026-09-12. See Release notes, "Three enforcement layers", above
-- [x] `previous-release-tag.sh --tag-glob` closed the self-upstream baseline gap — done 2026-09-12.
-      shipyard, porthole and magic-trackpad2 now get a real compare link and `### Build ingredients`
-      section from their own tag shape. See Release notes, above
-- [x] swift-runtime's `build.sh` pin `SWIFT_TAG` no longer reads as falsely *removed* now that it is a
-      derived expression rather than a literal — done 2026-09-12: it reports
-      `still used, now computed rather than pinned (was <old value>)`, and never opens a
-      `### Build ingredients` section by itself. See Release notes, above
+<!-- shipyard-policy retired consolidation-backlog:13 -->
+<!-- shipyard-policy retired consolidation-backlog:14 -->
 - [x] **Retire the flag-day migration** — done 2026-09-24, ahead of its exit condition: with no
       users, nothing needed migrating, so the retirement code went from shipyard and every product
 - [ ] **North star, not yet designed:** should a product repo carry build machinery at all? One
