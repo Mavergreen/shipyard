@@ -41,6 +41,12 @@ cp "$w/cmake" "$r/CMakeLists.txt"
 printf '\nshipyard_curl() { echo replacement; }\n' >> "$r/build/tools.sh"
 run shadowed-shell fail 'shipyard_curl'
 cp "$w/shell" "$r/build/tools.sh"
+printf '\nshipyard_fetch_pinned() { echo unchecked; }\n' >> "$r/build/tools.sh"
+run shadowed-pinned-fetch fail 'shipyard_fetch_pinned'
+cp "$w/shell" "$r/build/tools.sh"
+printf '\nshipyard_fetch_verified() { echo unchecked; }\n' >> "$r/build/tools.sh"
+run shadowed-verified-fetch fail 'shipyard_fetch_verified'
+cp "$w/shell" "$r/build/tools.sh"
 cat > "$r/.github/workflows/release.yml" <<'YAML'
 on: push
 jobs:

@@ -3,6 +3,8 @@ cmake	mavericks_add_updater_app	MavericksSparkle.cmake
 cmake	mavericks_assert_binary_compatible	MavericksCompatGuard.cmake
 cmake	mavericks_build_mode	MavericksMode.cmake
 shell	shipyard_curl	scripts/mavericks_fetch.sh
+shell	shipyard_fetch_pinned	scripts/mavericks_fetch.sh
+shell	shipyard_fetch_verified	scripts/mavericks_fetch.sh
 script	apply_patches.sh	scripts/apply_patches.sh
 script	assert_binary_compatible.sh	scripts/assert_binary_compatible.sh
 script	build_updater.sh	scripts/build_updater.sh
