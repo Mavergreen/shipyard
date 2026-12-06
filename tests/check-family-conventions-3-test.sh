@@ -165,6 +165,43 @@ printf '#!/bin/sh\n# cmake -S would be wrong here, but this is a comment\n' > "$
 printf '\n- shipyard-cmake-only:build/t.sh: exercising the deviation path\n' >> "$work/p18b/INGREDIENTS.md"
 (cd "$work/p18b" && sh "$S" >/dev/null) || { echo "FAIL 18: a declared shipyard-cmake-only deviation should pass"; exit 1; }
 
+# spec: scripts/check-family-conventions.sh check 18 -- use the tracked path as written in the source scan.
+mkrepo "$work/p18utf8"
+launcher_repo=$work/p18utf8
+git -C "$launcher_repo" config core.quotePath true
+git -C "$launcher_repo" config core.precomposeunicode false
+launcher_path=$(printf 'build/caf\303\251.sh')
+printf '#!/bin/sh\nshipyard-cmake --version\n' > "$launcher_repo/$launcher_path"
+git -C "$launcher_repo" add -A
+launcher_index_path=$(git -C "$launcher_repo" -c core.quotePath=false ls-files -- 'build/caf*.sh')
+test -n "$launcher_index_path"
+if ! out=$(cd "$launcher_repo" && sh "$S" 2>&1);then
+  printf 'FAIL check 18: a launcher on a tracked Unicode path should pass\n%s\n' "$out"
+  exit 1
+fi
+printf '#!/bin/sh\nctest --version\n' > "$launcher_repo/$launcher_path"
+if out=$(cd "$launcher_repo" && sh "$S" 2>&1);then
+  echo 'FAIL check 18: a plain launcher command on a tracked Unicode path should fail'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -qF "$launcher_index_path runs plain cmake/ctest/cpack" ||
+  { printf '%s\n' "$out";exit 1; }
+printf '\n- shipyard-cmake-only:%s: exercise an exact scoped launcher deviation\n' "$launcher_index_path" >> "$launcher_repo/INGREDIENTS.md"
+launcher_test_path=$(printf 'tests/caf\303\251.sh')
+printf '#!/bin/sh\nctest --version\n' > "$launcher_repo/$launcher_test_path"
+git -C "$launcher_repo" add -A
+if ! out=$(cd "$launcher_repo" && sh "$S" 2>&1);then
+  printf 'FAIL check 18: a scoped deviation and a test-only command should pass\n%s\n' "$out"
+  exit 1
+fi
+printf '#!/bin/sh\nexit 0\n' > "$launcher_repo/build/has\"quote.sh"
+git -C "$launcher_repo" add -A
+if out=$(cd "$launcher_repo" && sh "$S" 2>&1);then
+  echo 'FAIL check 18: a still-quoted tracked shell path should fail'
+  exit 1
+fi
+printf '%s\n' "$out" | grep -qF 'check 18 cannot inspect a quoted tracked shell path'
+
 # spec: SKILL.md "Check 18" -- the shapes a whole-org survey turned up that are NOT an invocation.
 #       Each was a false positive on a first draft and would have put a compliant repo on the
 #       migration queue: CMake language in a probe heredoc; a prose word in a message, variable, URL

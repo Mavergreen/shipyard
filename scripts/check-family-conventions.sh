@@ -621,10 +621,20 @@ TAB="$(printf '\t')"
   done <<WORKFLOWS
 $workflow_presence
 WORKFLOWS
-  shell_sources=$(tracked '*.sh')
+  shell_sources=$(git -c core.quotePath=false ls-files -- '*.sh') ||
+    fail "check 18 could not list tracked shell paths" "restore readable tracked source"
+  if [ -f "$SELF/lib/vendored-filter.awk" ]; then
+    shell_sources=$(printf '%s\n' "$shell_sources" | SHIPYARD_VENDORED_SCOPES=${vendored_scopes:-} awk -f "$SELF/lib/vendored-filter.awk") ||
+      fail "check 18 could not filter tracked shell paths" "restore the verified vendored source inventory"
+  fi
   while IFS= read -r f; do
-    case "$f" in ''|tests/*) continue ;; esac
-    SOURCE_PATH="$f" awk '{ print ENVIRON["SOURCE_PATH"] "\t" $0 }' "$f"
+    case "$f" in
+      ''|tests/*|\"tests/*) continue ;;
+      \"*) fail "check 18 cannot inspect a quoted tracked shell path" "use a source pathname the tracking inventory can represent"; continue ;;
+    esac
+    if [ ! -f "$f" ] || ! SOURCE_PATH="$f" awk '{ print ENVIRON["SOURCE_PATH"] "\t" $0 }' "./$f"; then
+      fail "check 18 could not scan tracked shell file $f" "restore the tracked shell source and a working awk"
+    fi
   done <<SOURCES
 $shell_sources
 SOURCES
