@@ -25,6 +25,12 @@ jobs:
           echo 'sh scripts/check-artifact-conformance.sh'
           echo 'The fixture package is product.pkg'
           gh release create "$TAG" --generate-notes=false
+          shipyard-ctest --version
+          ctest --help
+          shipyard-ctest -N
+          shipyard-ctest --test-dir out "--show-only=json-v1"
+          ctest --preset ci --output-on-failure --show-only
+          echo 'ctest --version'
           cat <<'EXAMPLE'
           sh scripts/run-repo-tests.sh
           echo hi > dist/RELEASE_NOTES.md
@@ -91,6 +97,14 @@ legacy() (
   exit 1
  fi
  grep -q 'no workflow runs them' "$w/no-suite.log"
+ sed 's|sh "\$SHIPYARD_SCRIPTS/run-repo-tests.sh"|shipyard-ctest --version|' "$work/original" > "$variant"
+ if (cd "$work/ok" && sh "$S") > "$w/ctest-version.log" 2>&1;then
+  echo 'FAIL: a CTest version query satisfied the ordinary suite check'
+  exit 1
+ fi
+ grep -q 'no workflow runs them' "$w/ctest-version.log"
+ sed 's|sh "\$SHIPYARD_SCRIPTS/run-repo-tests.sh"|shipyard-ctest --test-dir out --output-on-failure|' "$work/original" > "$variant"
+ (cd "$work/ok" && sh "$S") > "$w/ctest-execution.log" 2>&1 || { cat "$w/ctest-execution.log";exit 1; }
  awk '{print} /run-repo-tests[.]sh"/ {print "      - run: echo \"example --notes-file dist/unused.md\""}' "$work/original" > "$variant"
  (cd "$work/ok" && sh "$S") > "$w/quoted-notes.log" 2>&1 || { cat "$w/quoted-notes.log";exit 1; }
 )

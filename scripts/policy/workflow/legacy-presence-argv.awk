@@ -28,6 +28,17 @@ function pres_tree_role(frame,head,first, arg,total) {
      (arg=="--preset" && arguments[frame,first+2]~/^[A-Za-z0-9_.-]+$/))tree_role="build"
  }
 }
+# spec: tests/policy-workflow-presence-test.sh -- known CTest query options cannot run tests.
+function pres_ctest_query(frame,first, i,option) {
+ for(i=first;i<=arg_count[frame];i++) {
+  option=arguments[frame,i]
+  if(option~/^(--help|--version|-N|--show-only(=(human|json-v1))?)$/)return 1
+  if(option~/^--(test-dir|preset)$/ && i<arg_count[frame]) {i++;continue}
+  if(option=="--output-on-failure")continue
+  return 0
+ }
+ return 0
+}
 function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_flag) {
  head=command_name[frame];base=pres_leaf(head);first=1
  if(base~/^(sh|bash|dash|ksh|zsh)$/) {
@@ -42,7 +53,7 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
  pres_tree_role(frame,head,first)
  if(head~/(^|\/)build\/version[.]sh$/)pres_fact("version-wrapper")
  if(base=="run-repo-tests.sh")pres_fact("run-repo-tests")
- if(base~/^(ctest|shipyard-ctest)$/)pres_fact("ctest")
+ if(base~/^(ctest|shipyard-ctest)$/ && !pres_ctest_query(frame,first))pres_fact("ctest")
  if(base=="sign_and_appcast.sh")pres_fact("sign-appcast")
  if(base=="check-artifact-conformance.sh")pres_fact("artifact-conformance")
  if(base=="assert-tree-clean.sh") {
