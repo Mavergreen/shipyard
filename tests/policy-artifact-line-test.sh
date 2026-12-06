@@ -31,11 +31,17 @@ check() {
  [ "$status" = "$want_status" ] || { echo "FAIL: $name exit $status, expected $want_status";cat "$d/check.log";exit 1; }
  awk -F '\t' -v want="$want_verdict" '$1=="result" && $2=="line" && $3==want {n++} END{exit n!=1}' "$d/report" ||
   { echo "FAIL: $name omitted line verdict $want_verdict";cat "$d/report";exit 1; }
+ status=0
+ sh "$scripts/check-artifact-conformance.sh" < "$d/facts" > "$d/default.log" 2>&1 || status=$?
+ [ "$status" = "$want_status" ] || { echo "FAIL: $name ordinary conformance exit $status, expected $want_status";cat "$d/default.log";exit 1; }
 }
 check default go126 1.26.8-mavericks.2 126 0 pass
 check major clang22 22.1.8-mavericks.2 22 0 pass
 check transitioning go126-cross 1.26.8-mavericks.2 126-cross 0 pass
 check stale-cross go126 1.26.8-mavericks.2 126-cross 1 fail
+grep -Fq 'uses transitional line 126-cross, but go126 is absent from the retiring cross products' "$w/stale-cross/default.log"
+check scoped-cross go126 1.26.8-mavericks.2 126-cross 0 exempt-with-record
+grep -Fq 'line: DECLARED DEVIATION (go126-1.26.8-mavericks.2.pkg)' "$w/scoped-cross/default.log"
 check wrong-version go126 1.27.1-mavericks.2 126 1 fail
 check missing go126 1.26.8-mavericks.2 '' 1 fail
 check scoped go126 1.27.1-mavericks.2 126 0 exempt-with-record

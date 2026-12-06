@@ -652,15 +652,13 @@ EOF
     ''|none|cross) lv="";;
     *-cross)
       lv="${ml%-cross}"
-      if [ -n "$identity_output" ];then
-        retirement_status=0
-        grep -qxF "$P" "$SELF/retiring-cross-names" || retirement_status=$?
-        case "$retirement_status" in
-          0);;
-          1)fail line "$pk uses transitional line $ml, but $P is absent from the retiring cross products" "$pk";;
-          *)exit 2;;
-        esac
-      fi;;
+      retirement_status=0
+      grep -qxF "$P" "$SELF/retiring-cross-names" || retirement_status=$?
+      case "$retirement_status" in
+        0);;
+        1)fail line "$pk uses transitional line $ml, but $P is absent from the retiring cross products" "$pk";;
+        *)exit 2;;
+      esac;;
     *) lv="$ml";;
   esac
   case "$repo" in
