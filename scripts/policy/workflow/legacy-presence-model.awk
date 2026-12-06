@@ -8,8 +8,52 @@ function pres_decode(text) {
 function pres_disabled(path) {
  return values[path "/if"]~/^[ \t]*(false|[$][{][{][ \t]*false[ \t]*[}][}])[ \t]*$/
 }
+# spec: tests/check-family-conventions-tree-order-test.sh -- mark literal, root-bound sites after an ordinary checkout and shared install.
+function pres_tree_site(job,position,run, step,name,prior,i,checkout,install,reference) {
+ if(values[job "/runs-on"]!~/^ubuntu-(latest|[0-9][0-9][.][0-9][0-9])$/ ||
+    present[job "/if"] || present[job "/strategy"] || present[job "/container"] ||
+    present["$/env/SHIPYARD_SCRIPTS"] || present[job "/env/SHIPYARD_SCRIPTS"] ||
+    present[position "/env/SHIPYARD_SCRIPTS"] ||
+    !pres_tree_step(job,position) ||
+    run!~/^[ \t]*(sh[ \t]+|shipyard-cmake[ \t]+)/ ||
+    run~/[\r\n;&|<>`'\\]/ || run~/[$][(]/)return ""
+ name=job;sub(/^[$]\/jobs\//,"",name)
+ if(name!~/^[A-Za-z_][A-Za-z0-9_-]*$/)return ""
+ step=position;sub(/.*\//,"",step);step+=0
+ for(i=0;i<step;i++) {
+  prior=job "/steps/" i
+  reference=tolower(values[prior "/uses"])
+  if(reference~/^actions\/checkout@[^\/]+$/) {
+   if(!pres_tree_step(job,prior) || present[prior "/with/repository"] ||
+      present[prior "/with/path"])return ""
+   checkout++;install=0
+  }
+  if(reference~/^mavergreen\/shipyard\/[.]github\/actions\/install@[^\/]+$/) {
+   if(!pres_tree_step(job,prior) || checkout!=1)return ""
+   install++
+  }
+ }
+ return checkout==1 && install==1 ? name ":" step : ""
+}
+function pres_tree_step(job,position) {
+ return !present[position "/if"] && !present[position "/continue-on-error"] &&
+        pres_tree_setting("$/defaults/run/working-directory","dir") &&
+        pres_tree_setting(job "/defaults/run/working-directory","dir") &&
+        pres_tree_setting(position "/working-directory","dir") &&
+        pres_tree_setting("$/defaults/run/shell","shell") &&
+        pres_tree_setting(job "/defaults/run/shell","shell") &&
+        pres_tree_setting(position "/shell","shell")
+}
+function pres_tree_setting(path,kind, value) {
+ if(!present[path])return 1
+ if(!strings[path])return 0
+ value=values[path]
+ return kind=="dir" ? (value=="." || value=="./") : (value=="bash" || value=="sh")
+}
+$1=="map" || $1=="list" || $1=="scalar" {present[pres_decode($2)]=1}
 $1=="scalar" {
  path=pres_decode($2);values[path]=pres_decode($4);raw[path]=$4
+ if($3=="string")strings[path]=1
  if($3=="string" && path~/^[$]\/jobs\/[^\/]+\/(uses|steps\/[0-9]+\/(run|uses))$/)order[++n]=path
 }
 END {
@@ -17,7 +61,7 @@ END {
   path=order[i];job=path;sub(/\/(uses|steps\/.*)$/,"",job)
   position=path;sub(/\/(run|uses)$/,"",position)
   if(pres_disabled(job) || pres_disabled(position))continue
-  if(path~/\/run$/) {print "shell\t" raw[path];continue}
+  if(path~/\/run$/) {print "shell\t" raw[path] "\t" pres_tree_site(job,position,values[path]);continue}
   reference=tolower(values[path])
   if(path~/^[$]\/jobs\/[^\/]+\/uses$/ &&
      reference~/^([.]\/|mavergreen\/shipyard\/)\.[g]ithub\/workflows\/(publish-release|scan-for-key)[.]ya?ml(@[^\/]+)?$/) {

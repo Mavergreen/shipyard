@@ -12,6 +12,22 @@ function pres_arg_encode(text) {
 function pres_leaf(text) {sub(/.*\//,"",text);return text}
 function pres_fact(role,value) {print "fact\t" role "\t" (value==""?"-":pres_arg_encode(value))}
 function pres_notes_path(text) {return text~/(^|\/)RELEASE_NOTES[.]md$/}
+# spec: tests/check-family-conventions-tree-order-test.sh -- keep this direct ordering witness separate from role discovery.
+function pres_tree_role(frame,head,first, arg,total) {
+ if(tree_site=="")return
+ tree_commands++
+ total=arg_count[frame]-first+1
+ if(head=="$SHIPYARD_SCRIPTS/assert-tree-clean.sh" ||
+    head=="${SHIPYARD_SCRIPTS}/assert-tree-clean.sh") {
+  if(total==0)tree_role="assertion"
+  if(total==1 && arguments[frame,first]=="--record")tree_role="record"
+ } else if(command_name[frame]=="shipyard-cmake" && total>=2 &&
+           arguments[frame,first]=="--build") {
+  arg=arguments[frame,first+1]
+  if((arg~/^[A-Za-z0-9_.\/][A-Za-z0-9_.\/-]*$/) ||
+     (arg=="--preset" && arguments[frame,first+2]~/^[A-Za-z0-9_.-]+$/))tree_role="build"
+ }
+}
 function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_flag) {
  head=command_name[frame];base=pres_leaf(head);first=1
  if(base~/^(sh|bash|dash|ksh|zsh)$/) {
@@ -23,6 +39,7 @@ function pres_call(frame, head,base,i,arg,first,gh_operation,operand,last,notes_
    break
   }
  }
+ pres_tree_role(frame,head,first)
  if(head~/(^|\/)build\/version[.]sh$/)pres_fact("version-wrapper")
  if(base=="run-repo-tests.sh")pres_fact("run-repo-tests")
  if(base~/^(ctest|shipyard-ctest)$/)pres_fact("ctest")
@@ -73,4 +90,11 @@ $1=="end" && NF==2 && ($2 in command_name) {
  delete arg_count[$2];delete command_name[$2];next
 }
 {invalid=1}
-END {for(frame in command_name)invalid=1;exit invalid?2:0}
+END {
+ for(frame in command_name)invalid=1
+ if(!invalid && tree_commands==1 && tree_role!="" && tree_out!="") {
+  split(tree_site,site,":")
+  printf "%s\t%s\t%s\n",site[1],site[2],tree_role >> tree_out
+ }
+ exit invalid?2:0
+}

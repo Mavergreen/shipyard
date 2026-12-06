@@ -21,6 +21,13 @@ install action to have succeeded earlier in the same job. Unresolved
 reusable workflows, opaque build actions without a source-root contract
 and unsupported checkout paths block the proof.
 
+The ordinary family gate also detects an inverted authored sequence in a
+simple Ubuntu job. It recognizes a root checkout and shared install followed
+by one direct tree record, one `shipyard-cmake --build` and one assertion
+through `SHIPYARD_SCRIPTS`. Conditional steps, other working directories and
+ambiguous role sets remain outside this ordering check. The reviewed graph
+establishes which operations run and whether they succeed.
+
 Evidence: `tests/policy-tree-clean-paired-test.sh` includes the production
 Linux host workflow and tests missing and misplaced assertions.
 `tests/assert-tree-clean-test.sh` exercises the runtime comparison of

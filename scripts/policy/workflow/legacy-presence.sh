@@ -14,16 +14,35 @@ sh "$SELF/model.sh" read "$1" --out "$w/model"
 sh "$SELF/../structured/bind-source.sh" "$w/model" "$1" yaml
 awk -f "$SELF/legacy-presence-model.awk" "$w/model" > "$w/sites"
 tab=$(printf '\t')
+: > "$w/tree-order"
 while IFS="$tab" read -r kind role value;do
  case "$kind" in
   fact)printf 'fact\t%s\t%s\n' "$role" "$value";;
   shell)
    printf '%s' "$role" | sh "$SELF/../format.sh" decode > "$w/command"
    awk -v check=workflow-argv -f "$SELF/../../host-tools.awk" "$w/command" > "$w/arguments"
-   awk -f "$SELF/legacy-presence-argv.awk" "$w/arguments";;
+   awk -v tree_site="$value" -v tree_out="$w/tree-order" -f "$SELF/legacy-presence-argv.awk" "$w/arguments";;
   *)exit 2;;
  esac
 done < "$w/sites"
+# spec: tests/check-family-conventions-tree-order-test.sh -- compare only one unambiguous direct sequence per job.
+if [ -s "$w/tree-order" ];then
+ workflow=$(printf '%s' "$1" | sh "$SELF/../format.sh" encode)
+ awk -F '\t' -v workflow="$workflow" '
+  {
+   if(!job_seen[$1]++)jobs[++job_count]=$1
+   count[$1,$3]++;step[$1,$3]=$2+0
+  }
+  END {
+   for(i=1;i<=job_count;i++) {
+    job=jobs[i]
+    if(count[job,"record"]==1 && count[job,"build"]==1 && count[job,"assertion"]==1 &&
+       !(step[job,"record"]<step[job,"build"] && step[job,"build"]<step[job,"assertion"]))
+     print "fact\ttree-order-invalid\t" workflow ":" job
+   }
+  }
+ ' "$w/tree-order"
+fi
 # spec: tests/check-family-conventions-3-test.sh -- reuse the bound workflow model for the legacy launcher scan.
 if [ "$legacy_launchers" = yes ];then
  workflow=$(printf '%s' "$1" | sh "$SELF/../format.sh" encode)
