@@ -58,6 +58,7 @@ printf '%s\n' "$SHIPYARD_SCRIPTS" > "$FLEET_TEST_POLICY"
 fresh_time=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 sed "s/$FLEET_TEST_BASE_TIME/$fresh_time/g" "$FLEET_TEST_REPORT"
 if [ -n "${FLEET_TEST_MUTATE-}" ];then printf 'changed\n' >> "$FLEET_TEST_MUTATE";fi
+if [ -n "${FLEET_TEST_ORIGIN-}" ];then git -C "$FLEET_TEST_ROOT" remote set-url origin "$FLEET_TEST_ORIGIN";fi
 exit "${FLEET_TEST_STATUS:-0}"
 FLEET
 chmod 755 "$w/host-bin/mavergreen-fleet"
@@ -126,6 +127,26 @@ run() {
  [ "$rc" = "$expected" ] || { echo "FAIL: Fleet $scenario returned $rc expected $expected";cat "$w/error" "$w/out";exit 1; }
  sh "$scripts/policy/format.sh" validate "$w/out" || { echo "FAIL: Fleet $scenario published no complete native verdict";exit 1; }
 }
+# spec: scripts/policy/fleet-bridge.sh -- a selected repository may fill a missing origin, but a known conflicting origin must stop before Fleet.
+scenario=explicit-origin-conflict
+git -C "$r" remote set-url origin https://github.com/Mavergreen/other.git
+rm -f "$FLEET_TEST_ENTERED"
+run 2
+[ ! -e "$FLEET_TEST_ENTERED" ] || { echo 'FAIL: conflicting explicit origin reached Fleet';exit 1; }
+grep -Fq 'explicit repository disagrees with the checkout GitHub origin' "$w/error"
+scenario=explicit-origin-caseless
+git -C "$r" remote set-url origin https://github.com/mavergreen/DEMO.git
+run 0
+scenario=explicit-origin-unrecognized
+git -C "$r" remote set-url origin git@alias:Mavergreen/demo.git
+run 0
+scenario=explicit-origin-changed
+git -C "$r" remote set-url origin https://github.com/Mavergreen/demo.git
+FLEET_TEST_ORIGIN=https://github.com/Mavergreen/other.git;export FLEET_TEST_ORIGIN
+run 2
+grep -Fq 'origin identity changed during audit' "$w/error"
+unset FLEET_TEST_ORIGIN
+git -C "$r" remote set-url origin https://github.com/Mavergreen/demo.git
 scenario=partial-repository-root
 whole_root=$r;r=$r/component
 rm -f "$FLEET_TEST_ENTERED"

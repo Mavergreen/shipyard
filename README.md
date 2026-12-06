@@ -408,7 +408,8 @@ configuration audit to an external host `mavergreen-fleet`. Checkout checks run
 first; a local failure stops before credential lookup. Completed audit reports
 retain both sets of results. It reports the observed
 account and source-bound settings; missing or incomplete evidence blocks. Omit
-`--repo` only when origin is one literal GitHub URL. This command applies no
+`--repo` only when origin is one literal GitHub URL. An explicit repository
+must agree with any recognized checkout origin. This command applies no
 repairs and does not prove runtime credentials or complete convention adoption.
 Declared vendored trees are excluded from authored-source privacy and patch rules
 only after their tracked pin and observed files match `TREE_SHA256` using the
