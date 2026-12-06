@@ -2164,7 +2164,7 @@ nor a native alternative can serve yet.
 the family's checkouts, or read check 25's output. When the inventory is empty, make any Rosetta use a
 hard failure, not just an undeclared one.
 
-**Parity:** the native 10.9 leg never uses Rosetta, because it already targets and runs x86_64.
+<!-- shipyard-policy retired rosetta-none-ci-included-x86-64-runs-on-10-9:8 -->
 
 ## Acceptance on real 10.9
 
