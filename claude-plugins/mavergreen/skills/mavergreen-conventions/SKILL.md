@@ -3051,19 +3051,24 @@ jobs:
     with: { mode: "${{ github.event_name == 'schedule' && 'sweep' || 'pr' }}" }
 ```
 
-- **The `ingredients-settled` status is tied to the PR head.** A completed decision reports `success`
-  for a non-Renovate branch, no family ingredient bump, dependencies that have caught up, or an exact
-  `urgent` or `security` label. `pending` names the lag and includes the remaining wait when the CLI
-  reports the release deadline. `failure` records an unverifiable decision. The PR job also attempts
-  to post `failure` to the event's head if an earlier step fails. A sweep that cannot read or accept its
-  PR list fails the job before posting statuses.
+- **The `ingredients-settled` status is tied to the PR head.** The selected reusable workflow and the
+  matching Linux installer CLI must support exact label matching, the pending wait description, and
+  sweep-list rejection before posting. See `shipyard-check --explain ingredient-settled` for the
+  published-ref requirements. A completed decision reports `success` for a
+  non-Renovate branch, no family ingredient bump, dependencies that have caught up, or an exact
+  `urgent` or `security` label. A single comma-bearing label containing one of those names does not
+  settle the check. `pending` names the lag and includes the remaining wait when the CLI reports the
+  release deadline. `failure` records an unverifiable decision. The PR job also attempts to post
+  `failure` to the event's head if an earlier step fails. A sweep that cannot read or accept its PR
+  list fails the job before posting statuses.
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:55 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:56 -->
 - **The scheduled sweep** (`mode: sweep`) uses the hourly schedule above to catch new releases or late
   labels without a PR event. An accepted list supplies the open same-repo `renovate/*` PR heads to
   recheck. The base-repo sweep also posts `success`, "not a Renovate PR; not checked", for the other
-  listed PRs, including forks. PR mode evaluates only same-repo PRs. A sweep list at the 200-PR limit
-  is treated as unavailable.
+  listed PRs, including forks. PR mode evaluates only same-repo PRs. For this list to drive hosted
+  sweep statuses, the selected public workflow must treat the 200-PR limit or an unknown repository
+  class as an unavailable inventory.
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:58 -->
 <!-- shipyard-policy retired family-conventions-checked-not-just-written-down:59 -->
 
