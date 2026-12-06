@@ -9,6 +9,13 @@ existing grandfathered path or a scoped toolchain-names declaration applies
 only to that path. CMake independently rejects the retired variable during
 configuration, including when a previously configured build caches it.
 
+Installed CMake presets reject inheritance from `mavericks-native` and
+`mavericks-cross`. Inherit `mavericks-x86_64` for the 10.9 x86_64 build.
+A consumer that loads `MavericksMode.cmake` gets a configure error if
+`MAVERICKS_EXPECTED_MODE` is defined. Remove the variable from the preset
+or arguments. If an existing build directory caches it, reconfigure with
+`--fresh`.
+
 ## Source context
 
 CMake 3.28 and 4.5 use different messages for unresolved inheritance. Both refuse the removed presets. After the source presets are corrected, `--fresh` clears a stale cached CMake variable.

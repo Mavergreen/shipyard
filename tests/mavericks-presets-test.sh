@@ -91,6 +91,7 @@ installed="$work4/prefix/share/cmake/MavericksShipyard"
 sdk="$work3/MacOSX10.9.sdk"
 
 fixture "$work1" "$consumer"
+printf 'include("%s/MavericksMode.cmake")\n' "$installed" >> "$work1/CMakeLists.txt"
 fixture "$work2" "$consumer"
 
 # platform: presets cannot default a variable, so binaryDir takes MAVERICKS_BUILD_ROOT as the caller
@@ -100,6 +101,20 @@ MAVERICKS_BUILD_ROOT="$broot"; export MAVERICKS_BUILD_ROOT
 out1="$(cd "$work1" && cmake --preset x86_64 2>&1)" \
   || say "checkout 1 does not configure: $out1"
 if [ -e "$work1/CMakeCache.txt" ]; then say "checkout 1 configured INSIDE its own source tree"; fi
+
+# spec: MavericksMode.cmake -- the removed variable in an existing build cache
+#       still blocks configure. The diagnostic's --fresh remedy must work.
+printf '\nMAVERICKS_EXPECTED_MODE:STRING=native\n' >> "$bd1/CMakeCache.txt"
+if stale="$(cd "$work1" && cmake --preset x86_64 2>&1)"; then
+  say "a cache with the removed mode variable configured"
+else
+  case "$(printf '%s' "$stale" | tr '\n' ' ' | tr -s ' ')" in
+    *"MAVERICKS_EXPECTED_MODE is gone"*"reconfigure with --fresh)"*) ;;
+    *) say "a cache with the removed mode variable has no recovery diagnostic: $stale" ;;
+  esac
+fi
+fresh="$(cd "$work1" && cmake --preset x86_64 --fresh 2>&1)" \
+  || say "reconfiguring a stale cache with --fresh did not recover: $fresh"
 
 out2="$(cd "$work2" && cmake --preset x86_64 2>&1)" \
   || say "checkout 2 does not configure: $out2"
