@@ -1136,7 +1136,7 @@ for this: the rust archive carries no manifest, so it fetches the 200 MB pkg onl
 | On a Mac | On Linux |
 |---|---|
 | `pkgutil --expand` + `tar` of a toolchain pkg (`build/fetch-rust.sh`) | `fetch_rust.sh`, `fetch_product_pkg.sh`, `pkg_read.sh` |
-| `plutil`, `PlistBuddy` | `stevedore plist get`, `pkg_read.sh plist` |
+| `plutil, PlistBuddy` | `shipyard-check --explain portable-readers` <!-- shipyard-policy retired a-rust-product-builds-on-linux:8 --> |
 | `otool`, `lipo`, `nm`, `ar`, `strip`, `install_name_tool` | `$OTOOL`, `$LIPO`, `$NM`, `$AR`, `$STRIP`, `$INSTALL_NAME_TOOL` (clang22's `llvm-*`, which `cargo-env.sh` sets) |
 | `ditto, pkgbuild, productbuild` | `shipyard-check --explain packager-shared` <!-- shipyard-policy retired a-rust-product-builds-on-linux:10 --> |
 | `updater from /usr/bin/clang and RequireAppleClang` | `shipyard-check --explain updater-clang22` <!-- shipyard-policy retired a-rust-product-builds-on-linux:11 --> |
