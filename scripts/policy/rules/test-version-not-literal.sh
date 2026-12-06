@@ -6,15 +6,20 @@ LC_ALL=C;export LC_ALL
 SELF=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 [ "${1:-}" = test-version-not-literal ] || exit 2
 shift
-root=;snapshot=;kind=auto
+root=;snapshot=;kind=auto;ordinary=0
 while [ "$#" -gt 0 ];do
+ if [ "$1" = --ordinary ];then ordinary=1;shift;continue;fi
  [ "$#" -ge 2 ] || exit 2
  case "$1" in --root)root=$2;;--snapshot)snapshot=$2;;--kind)kind=$2;;*)exit 2;;esac
  shift 2
 done
-[ -d "$root" ] && [ -f "$snapshot" ] || exit 2
+[ -d "$root" ] || exit 2
 root=$(CDPATH='' cd "$root" && pwd -P)
-sh "$SELF/format.sh" validate "$snapshot" || exit 2
+if [ "$ordinary" = 1 ];then
+ [ -z "$snapshot" ] || exit 2
+else
+ [ -f "$snapshot" ] && sh "$SELF/format.sh" validate "$snapshot" || exit 2
+fi
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-test-version.XXXXXX");trap 'rm -rf "$w"' EXIT
 . "$SELF/freeze-source-set.sh"
 . "$SELF/root-preserving-locator.sh"
@@ -35,6 +40,12 @@ inspect() {
  lookup=0
  MAVERGREEN_PRODUCT_NAMES=$registry sh "$SELF/../product-name.sh" shorts "${repository#*/}" > "$w/products" || lookup=$?
  case "$lookup" in 0);;1)return 0;;*)return 2;;esac
+ # spec: tests/policy-test-version-not-literal-test.sh -- non-product source
+ #       requires no snapshot for the ordinary product assertion check.
+ if [ "$ordinary" = 1 ];then
+  snapshot=$w/snapshot
+  sh "$SELF/snapshot.sh" --root "$root" --tracked-only --out "$snapshot" || return 2
+ fi
  if ! awk -F '\t' '$1=="subject" && $2=="UPSTREAM_VERSION" && $7=="tracked" {found=1} END{exit !found}' "$snapshot";then return 0;fi
  sh "$SELF/freeze-input.sh" "$root" "$snapshot" UPSTREAM_VERSION "$w/upstream" || return 2
  sh "$SELF/source-scope.sh" "$root" "$snapshot" --out "$w/authored" || return 2

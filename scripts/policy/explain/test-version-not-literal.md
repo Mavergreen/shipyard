@@ -2,6 +2,10 @@
 
 State: implemented for tracked shell product version assertions.
 
+The ordinary family gate runs the same source check for a tracked root
+`UPSTREAM_VERSION`, using local or CI checkout bytes and identifying the
+file and line of rejected assertions.
+
 The checkout check follows the registered product's actual `--version` argv
 into shell equality and case assertions, including simple captures and
 first-line filters. A hardcoded expected version fails even when assigned
