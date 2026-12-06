@@ -293,16 +293,12 @@ fi
 # spec: SKILL.md "Family conventions" check 9 -- every ❌ ingredient row must say "untrackable" or
 #       wire a Renovate manager; a bare ❌ reads as an oversight, not a decision.
 if [ -f INGREDIENTS.md ]; then
-  while IFS= read -r line; do
-    case "$line" in
-      *❌*)
-        case "$line" in
-          *[Uu]ntrackable*) : ;;   # declared, with a reason nearby
-          *) fail "INGREDIENTS.md marks an ingredient as not auto-updating: $(printf '%s' "$line" | cut -c1-60)..." \
-                  "wire a Renovate customManager for it (a pinned hash that blocks the bot can verify against upstream's published SHA256SUMS instead), or mark it **untrackable** and say why" ;;
-        esac
-        ;;
-    esac
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in *❌*) ;; *) continue;; esac
+    if ! printf '%s\n' "$line" | grep -Eq '(^|[^[:alnum:]_])[Uu]ntrackable([^[:alnum:]_]|$)'; then
+      fail "INGREDIENTS.md marks an ingredient as not auto-updating: $(printf '%s' "$line" | cut -c1-60)..." \
+           "wire a Renovate customManager for it (a pinned hash that blocks the bot can verify against upstream's published SHA256SUMS instead), or mark it **untrackable** and say why"
+    fi
   done < INGREDIENTS.md
 fi
 

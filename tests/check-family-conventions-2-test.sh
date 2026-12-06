@@ -78,6 +78,24 @@ printf '# Build ingredients\n\n## Versioning\n\n- port\n\n| I | Pinned in | Reno
   > "$work/r3/INGREDIENTS.md"
 (cd "$work/r3" && sh "$S" >/dev/null) || { echo "FAIL declared-untrackable should pass"; exit 1; }
 
+mkrepo "$work/r9-lookalike"
+printf '\n| Some input | build/pin | ❌ untrackableish | used by build |\n' >> "$work/r9-lookalike/INGREDIENTS.md"
+if out="$(cd "$work/r9-lookalike" && sh "$S" 2>&1)";then
+  echo 'FAIL 9: a token merely beginning with untrackable should fail';exit 1
+fi
+printf '%s\n' "$out" | grep -qF 'INGREDIENTS.md marks an ingredient as not auto-updating'
+
+mkrepo "$work/r9-unterminated"
+printf '\n| Some input | build/pin | ❌ untracked | used by build |' >> "$work/r9-unterminated/INGREDIENTS.md"
+if out="$(cd "$work/r9-unterminated" && sh "$S" 2>&1)";then
+  echo 'FAIL 9: a final marked ingredient line without a newline should fail';exit 1
+fi
+printf '%s\n' "$out" | grep -qF 'INGREDIENTS.md marks an ingredient as not auto-updating'
+mkrepo "$work/r9-explicit"
+printf '\n| Some input | build/pin | ❌ Untrackable: fixture input | used by build |' >> "$work/r9-explicit/INGREDIENTS.md"
+(cd "$work/r9-explicit" && sh "$S" >/dev/null) ||
+  { echo 'FAIL 9: an exact Untrackable token should pass';exit 1; }
+
 # spec: scripts/check-family-conventions.sh -- a release shipping a new upstream links upstream's notes: the repo commits the hook that
 #       says where, or says in INGREDIENTS.md why there is nothing to link.
 mkrepo "$work/u1"; (cd "$work/u1" && git rm -q --cached build/upstream-release-notes-url.sh && rm -r build) || exit 1
