@@ -1383,32 +1383,16 @@ publish itself.
 
 ## Publishing a release
 
-- **Publish with the shared workflow, never by hand.** A publish job is:
-  ```yaml
-  publish:
-    needs: [version-check, build]
-    if: needs.build.outputs.publish == 'true'
-    permissions: { contents: write }
-    uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
-    with:
-      version: "${{ needs.build.outputs.version }}"
-      product: <short>
-      release-mode: "${{ needs.build.outputs.release-mode }}"
-      artifact: <artifact name>
-  ```
-  `publish-release.yml` re-derives the version at the commit it publishes and refuses a mismatch, or a
-  version with no committed notes, before any upload.
+- **Publish with the shared workflow, never by hand.** See `shipyard-check --explain shared-publisher-only` for the supported caller route.
+<!-- shipyard-policy retired publishing-a-release:3 -->
+<!-- shipyard-policy retired publishing-a-release:4 -->
 <!-- shipyard-policy retired publishing-a-release:5 -->
 <!-- shipyard-policy retired publishing-a-release:6 -->
   Before the first release, a human reads the scaffolded README, makes it explain the project, and
   removes the visible review marker. Run `shipyard-check --explain first-readme-reviewed` for the
   gate's exact evidence and refusal conditions.
 
-- Put the assets **and** `RELEASE_NOTES.md` in that artifact. The workflow regenerates `SHA256SUMS`
-  (so drop any local `shasum` step), uses the notes as the Release body, and **fails if the notes are
-  missing or empty**. An empty body is not a degraded release, it is the defect this removes: tailscale
-  shipped one on every release — including hand-tagged ones that had a committed notes file — and
-  swift-runtime set no body at all, because that wiring was per-repo.
+<!-- shipyard-policy retired publishing-a-release:8 -->
 <!-- shipyard-policy retired publishing-a-release:9 -->
 <!-- shipyard-policy retired publishing-a-release:10 -->
 - After a failed publish, use **Re-run failed jobs** to reuse the built artifacts. If the caller
