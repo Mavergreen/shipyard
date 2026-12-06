@@ -178,4 +178,67 @@ case_dir tagsignore
 printf "name: ci\non:\n  push:\n    tags-ignore: ['v*']\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n" > "$d/.github/workflows/ci.yml"; add "$d"
 fails "check 40d: ci.yml triggers on tags but those it ignores" "$d" 'ci.yml triggers on a pushed tag'
 
+# spec: scripts/check-family-conventions.sh -- the ordinary gate consumes
+#       the typed packaged version decision and still requires the exact publisher binding.
+packaged_dir() {
+  case_dir "$1"
+  sed -n '/^  build:$/,$p' "$(rel "$d")" > "$work/packaged-build"
+  cat > "$(rel "$d")" <<'YAML'
+name: release
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      local_release:
+        type: boolean
+        default: false
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      publish: ${{ steps.ver.outputs.publish }}
+      mode: ${{ steps.ver.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: Mavergreen/shipyard/.github/actions/install@v1
+      - id: ver
+        env:
+          LOCAL_RELEASE: ${{ inputs.local_release && 'true' || 'false' }}
+        run: |
+          sh "$SHIPYARD_SCRIPTS/packaged-release-preflight.sh" --root . --product widget \
+            --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" --sha "$GITHUB_SHA" \
+            --local-release "$LOCAL_RELEASE" --reconcile false >> "$GITHUB_OUTPUT"
+  publish:
+    needs: [version-check, build]
+    if: needs.version-check.outputs.publish == 'yes'
+    uses: Mavergreen/shipyard/.github/workflows/publish-release.yml@v1
+    with:
+      version: ${{ needs.version-check.outputs.version }}
+      release-mode: ${{ needs.version-check.outputs.mode }}
+      product: widget
+      artifact: widget
+YAML
+  awk '{print} /^  build:$/ {print "    runs-on: ubuntu-latest"}' "$work/packaged-build" >> "$(rel "$d")"
+  add "$d"
+}
+packaged_dir typed
+passes "check 40: installed packaged release decision" "$d"
+packaged_dir detached-output
+edit "$d" 's/needs.version-check.outputs.version/needs.version-check.outputs.tag/'; add "$d"
+fails "check 40: detached packaged publisher input" "$d" 'does not prove the packaged release decision'
+packaged_dir mixed-version
+printf '      - run: sh "%s/release-version.sh" --product widget\n' '$SHIPYARD_SCRIPTS' >> "$(rel "$d")"; add "$d"
+fails "check 40: mixed packaged and ordinary producers" "$d" 'mixes version producers'
+packaged_dir changed-ref
+edit "$d" 's/"\$GITHUB_REF"/refs\/heads\/main/'; add "$d"
+fails "check 40: packaged decision for an unbound ref" "$d" 'does not prove the packaged release decision'
+
 echo "PASS: check-family-conventions-9 (checks 40-40d)"

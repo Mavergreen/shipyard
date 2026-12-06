@@ -63,6 +63,7 @@ function history_script(word,dynamic) {
  if(history_program_names) {
   if(fndef || (word~/^[$]/ && !dynamic))return 0
   if(word~/(^|\/)(self-upstream-version|resolve-version|shipyard-version|version)[.]sh$/)return 1
+  if(word~/(^|\/)packaged-release-preflight[.]sh$/)return 1
  }
  if(wrapper_path(word))return 1
  return word~/^(\$SHIPYARD_SCRIPTS\/|\$[{]SHIPYARD_SCRIPTS[}]\/|[.]?\/[.]shipyard\/scripts\/|[.]shipyard\/scripts\/|[.]\/scripts\/|scripts\/)(release-version|self-upstream-version|check-release-version|resolve-version|upstream-notes|release-notes|version)[.]sh$/

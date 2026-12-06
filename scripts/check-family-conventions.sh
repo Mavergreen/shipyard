@@ -988,11 +988,32 @@ fi
 # spec: SKILL.md "Family conventions" check 40b -- release.yml derives its version with
 #       release-version.sh and with no other deriver.
 _fix40b='derive the version once with sh "$SHIPYARD_SCRIPTS/release-version.sh" --product <short> --mode "$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")" and pass it to every job (see the conventions skill, check 40b)'
+_uses_packaged_version=no
 if _version_programs=$(sh "$SELF/policy/rules/release-version-programs.sh" "$REL"); then
   _version_alternate=$(printf '%s\n' "$_version_programs" | awk -F '\t' '$1~/^(resolve-version|self-upstream-version|shipyard-version|version)[.]sh$/ {print $1;exit}')
   [ -z "$_version_alternate" ] || fail "$REL takes its version from $_version_alternate, not release-version.sh" "$_fix40b"
-  printf '%s\n' "$_version_programs" | awk -F '\t' '$1=="release-version.sh" {found=1} END{exit !found}' \
-    || fail "$REL never calls release-version.sh" "$_fix40b"
+  if printf '%s\n' "$_version_programs" | awk -F '\t' '$1=="packaged-release-preflight.sh" {n++} END{exit !n}'; then
+    _uses_packaged_version=yes
+    _fix_packaged='use one installed packaged-release-preflight.sh in the required Ubuntu version-check job and bind the publisher to its outputs'
+    if ! printf '%s\n' "$_version_programs" | awk -F '\t' '
+      $1=="packaged-release-preflight.sh" {packaged++}
+      $1=="release-version.sh" {direct++}
+      END{exit !(packaged==1 && !direct)}
+    '; then
+      fail "$REL mixes version producers or calls packaged-release-preflight.sh more than once" "$_fix_packaged"
+    elif _version_work=$(mktemp -d "${TMPDIR:-/tmp}/family-version-proof.XXXXXX"); then
+      if ! sh "$SELF/policy/workflow/linux-gates.sh" --root . --contract version-linux-gate --out "$_version_work/report" ||
+         ! awk -F '\t' '$1=="identity" && $2=="version-publish-policy" && $3~/^packaged-(manual|reconcile)$/ {n++} END{exit n!=1}' "$_version_work/report"; then
+        fail "$REL does not prove the packaged release decision and its publisher binding" "$_fix_packaged"
+      fi
+      rm -rf "$_version_work"
+    else
+      fail "$REL could not prepare packaged release version proof" "$_fix_packaged"
+    fi
+  else
+    printf '%s\n' "$_version_programs" | awk -F '\t' '$1=="release-version.sh" {found=1} END{exit !found}' \
+      || fail "$REL never calls release-version.sh" "$_fix40b"
+  fi
   _version_duplicate=$(printf '%s\n' "$_version_programs" | awk -F '\t' '$1=="release-version.sh" && $2!="-" && seen[$2,$3]++ {print $2;exit}')
   [ -z "$_version_duplicate" ] || fail "$REL derives the release version more than once in one step for $_version_duplicate" "$_fix40b"
 else
@@ -1012,7 +1033,7 @@ if _c40c="$(sh "$SELF/policy/workflow/legacy-version-gate.sh" "$REL")"; then
                      "give version-check runs-on: ubuntu-latest (see the conventions skill, check 40c)" ;;
       nomode) fail "version-check version-check: release-version.sh there takes --mode but a check-release-version.sh --version call does not — it checks against auto, so every local-mode release is refused" \
                    "pass check-release-version.sh the same --mode \"\$mode\" that release-version.sh gets (see the conventions skill, check 40c)" ;;
-      nopublishing) fail "version-check version-check: no step runs check-release-version.sh with --publishing — the job checks neither the version nor, in a run that publishes, its notes" \
+      nopublishing) [ "$_uses_packaged_version" = yes ] || fail "version-check version-check: no step runs check-release-version.sh with --publishing — the job checks neither the version nor, in a run that publishes, its notes" \
                          "$_fix40c (see the conventions skill, check 40c)" ;;
       mac) fail "version-check $_j: that job runs on a macOS runner and does not reach version-check through needs: — it can spend a scarce runner on a release whose version or notes are wrong" \
                 "add version-check to $_j's needs:, or to the needs: of a job it needs (see the conventions skill, check 40c)" ;;
