@@ -86,6 +86,15 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
       if(_mav_lang MATCHES "XX$")
         string(APPEND CMAKE_${_mav_lang}_FLAGS_INIT " -nostdinc++ -isystem \"${CMAKE_OSX_SYSROOT}/usr/include/c++/v1\"")
       endif()
+    elseif(MAVERICKS_NO_RECAULK AND _mav_lang STREQUAL "C")
+      # spec: tests/linux-toolchain-test.sh -- a product that declares MAVERICKS_NO_RECAULK (INGREDIENTS.md
+      #       "- no-recaulk: <reason>") compiles and links its C and assembly without clang.cfg, so without
+      #       Recaulk's headers and archives; the target, SDK and floor come from CMake as for arm64.
+      # platform: avxemu, injected into other processes, found and patched Recaulk's own CPU-feature
+      #           paths in itself and lost its analysis cache. C++ and Objective-C keep clang.cfg.
+      set(CMAKE_C_FLAGS_INIT "--no-default-config")
+      set(CMAKE_ASM_FLAGS_INIT "--no-default-config")
+      set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_C_COMPILER_TARGET}")
     endif()
   endforeach()
   foreach(_mav_lang OBJC C CXX OBJCXX)

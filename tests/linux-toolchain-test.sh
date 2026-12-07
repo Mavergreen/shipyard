@@ -63,7 +63,16 @@ if("$ENV{TEST_ARCH}" STREQUAL "arm64")
       message(FATAL_ERROR "arm64 ${lang} flags are '${CMAKE_${lang}_FLAGS_INIT}', not the SDK's own libc++ headers, quoted")
     endif()
   endforeach()
-elseif(CMAKE_EXE_LINKER_FLAGS_INIT OR CMAKE_CXX_FLAGS_INIT OR CMAKE_C_FLAGS_INIT)
+elseif(DEFINED ENV{TEST_NO_RECAULK})
+  if(NOT CMAKE_C_FLAGS_INIT STREQUAL "--no-default-config" OR NOT CMAKE_ASM_FLAGS_INIT STREQUAL "--no-default-config"
+     OR NOT CMAKE_ASM_COMPILER_TARGET STREQUAL "x86_64-apple-macos$ENV{TEST_FLOOR}")
+    message(FATAL_ERROR "MAVERICKS_NO_RECAULK: C '${CMAKE_C_FLAGS_INIT}', ASM '${CMAKE_ASM_FLAGS_INIT}' "
+      "targeting '${CMAKE_ASM_COMPILER_TARGET}': C and assembly must skip clang.cfg and keep the floor")
+  endif()
+  if(CMAKE_CXX_FLAGS_INIT OR CMAKE_OBJC_FLAGS_INIT OR CMAKE_OBJCXX_FLAGS_INIT OR CMAKE_EXE_LINKER_FLAGS_INIT)
+    message(FATAL_ERROR "MAVERICKS_NO_RECAULK reached C++ or Objective-C, which keep clang.cfg")
+  endif()
+elseif(CMAKE_EXE_LINKER_FLAGS_INIT OR CMAKE_CXX_FLAGS_INIT OR CMAKE_C_FLAGS_INIT OR CMAKE_ASM_FLAGS_INIT)
   message(FATAL_ERROR "x86_64 links with '${CMAKE_EXE_LINKER_FLAGS_INIT}' and compiles with "
     "'${CMAKE_C_FLAGS_INIT}' '${CMAKE_CXX_FLAGS_INIT}', overriding clang22's own config as 10.9 does not")
 endif()
@@ -75,6 +84,7 @@ endif()
 CMAKE
 export TEST_SDK="$T/SDK with spaces"
 TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/build" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake"
+TEST_NO_RECAULK=1 TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/norecaulk" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DMAVERICKS_NO_RECAULK=ON
 TEST_ARCH=arm64 TEST_FLOOR=11.0 cmake -S "$T/project" -B "$T/arm" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DCMAKE_OSX_ARCHITECTURES=arm64
 TEST_C=/bin/true TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/named" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DCMAKE_C_COMPILER=/bin/true
 mkdir -p "$T/tools"
