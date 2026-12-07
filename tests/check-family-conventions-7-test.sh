@@ -6,6 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 REPO=Mavergreen/ed25519
 sc="$work/sc"; cp -R "$here/../scripts" "$sc"; rm -f "$sc/conventions-grandfathered"
+mkdir -p "$work/components" && cp -R "$here/../components/fleet" "$work/components/"
 S2="$sc/check-family-conventions.sh"
 grandfather() { printf '%s\n' "$@" | sort > "$sc/conventions-grandfathered"; }
 gate() {  # $1 = dir
@@ -265,13 +266,13 @@ grandfather
 #       duplicates, naming a repo of the org; each runner conversion or packager move deletes its
 #       lines, so the per-check count may only go down.
 GF="$here/../scripts/conventions-grandfathered"
-MAX_MACOS_RUNNER=28
+MAX_MACOS_RUNNER=1
 MAX_PACKAGER=6
 MAX_ARTIFACT_CONFORMANCE=0
 MAX_MODERN_SMOKE=6
 MAX_CXXABI=2
 MAX_STANDALONE=32
-MAX_LINUX_GATE=22
+MAX_LINUX_GATE=1
 MAX_SMOKE_GATE=7
 MAX_UNCHECKED_SUBSHELL=148
 [ -f "$GF" ] || { echo "FAIL: scripts/conventions-grandfathered is missing"; exit 1; }
