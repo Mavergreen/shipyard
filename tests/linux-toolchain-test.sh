@@ -72,6 +72,16 @@ elseif(DEFINED ENV{TEST_NO_RECAULK})
   if(CMAKE_CXX_FLAGS_INIT OR CMAKE_OBJC_FLAGS_INIT OR CMAKE_OBJCXX_FLAGS_INIT OR CMAKE_EXE_LINKER_FLAGS_INIT)
     message(FATAL_ERROR "MAVERICKS_NO_RECAULK reached C++ or Objective-C, which keep clang.cfg")
   endif()
+elseif(DEFINED ENV{TEST_NO_CPU_DISPATCH})
+  foreach(lang C CXX OBJC OBJCXX)
+    if(NOT CMAKE_${lang}_FLAGS_INIT STREQUAL "-DRECAULK_NO_CPU_DISPATCH")
+      message(FATAL_ERROR "MAVERICKS_RECAULK_NO_CPU_DISPATCH: ${lang} flags are '${CMAKE_${lang}_FLAGS_INIT}', "
+        "not -DRECAULK_NO_CPU_DISPATCH alone: every language that can include math.h defines it and keeps clang.cfg")
+    endif()
+  endforeach()
+  if(CMAKE_ASM_FLAGS_INIT OR CMAKE_EXE_LINKER_FLAGS_INIT)
+    message(FATAL_ERROR "MAVERICKS_RECAULK_NO_CPU_DISPATCH reached assembly or the link, which keep clang.cfg as they are")
+  endif()
 elseif(CMAKE_EXE_LINKER_FLAGS_INIT OR CMAKE_CXX_FLAGS_INIT OR CMAKE_C_FLAGS_INIT OR CMAKE_ASM_FLAGS_INIT)
   message(FATAL_ERROR "x86_64 links with '${CMAKE_EXE_LINKER_FLAGS_INIT}' and compiles with "
     "'${CMAKE_C_FLAGS_INIT}' '${CMAKE_CXX_FLAGS_INIT}', overriding clang22's own config as 10.9 does not")
@@ -85,6 +95,12 @@ CMAKE
 export TEST_SDK="$T/SDK with spaces"
 TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/build" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake"
 TEST_NO_RECAULK=1 TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/norecaulk" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DMAVERICKS_NO_RECAULK=ON
+TEST_NO_CPU_DISPATCH=1 TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/nodispatch" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DMAVERICKS_RECAULK_NO_CPU_DISPATCH=ON
+if TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/both" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
+     -DMAVERICKS_NO_RECAULK=ON -DMAVERICKS_RECAULK_NO_CPU_DISPATCH=ON > "$T/both.log" 2>&1; then
+  echo "FAIL: MAVERICKS_NO_RECAULK with MAVERICKS_RECAULK_NO_CPU_DISPATCH configured" >&2; exit 1
+fi
+grep -q 'MAVERICKS_NO_RECAULK leaves Recaulk out' "$T/both.log" || { cat "$T/both.log" >&2; echo "FAIL: the conflict did not name both knobs" >&2; exit 1; }
 TEST_ARCH=arm64 TEST_FLOOR=11.0 cmake -S "$T/project" -B "$T/arm" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DCMAKE_OSX_ARCHITECTURES=arm64
 TEST_C=/bin/true TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/named" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DCMAKE_C_COMPILER=/bin/true
 mkdir -p "$T/tools"
@@ -105,4 +121,4 @@ endforeach()
 CMAKE
 TEST_LLVM="$T/llvm" cmake -S "$T/tools" -B "$T/tools-build" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
   -DCMAKE_OBJC_COMPILER="$T/llvm/bin/clang"
-echo "PASS: Linux cross configuration selects the arch, its floor, the pinned SDK path, clang22 for every unnamed compiler and its Mach-O tools"
+echo "PASS: Linux cross configuration selects the arch, its floor, the pinned SDK path, clang22 for every unnamed compiler and its Mach-O tools, and each Recaulk knob"

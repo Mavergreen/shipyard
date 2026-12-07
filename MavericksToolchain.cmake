@@ -53,6 +53,10 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
   #       so it links as clang22 on 10.9 does: Recaulk, the toolchain's libc++ and the cfg's linker.
   # spec: tests/linux-arm64-sdk-libcxx-test.sh -- arm64 C++ compiles against the SDK's libc++ headers.
   # platform: arm64 skips them and uses the SDK's own libc++, headers and dylib together.
+  if(MAVERICKS_NO_RECAULK AND MAVERICKS_RECAULK_NO_CPU_DISPATCH)
+    message(FATAL_ERROR "MavericksToolchain.cmake: MAVERICKS_NO_RECAULK leaves Recaulk out, "
+      "MAVERICKS_RECAULK_NO_CPU_DISPATCH links it: set one")
+  endif()
   set(_mav_cl "")
   foreach(_mav_lang C CXX OBJC OBJCXX)
     if(DEFINED CMAKE_${_mav_lang}_COMPILER OR DEFINED ENV{${_mav_lang}})
@@ -95,6 +99,12 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
       set(CMAKE_C_FLAGS_INIT "--no-default-config")
       set(CMAKE_ASM_FLAGS_INIT "--no-default-config")
       set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_C_COMPILER_TARGET}")
+    elseif(MAVERICKS_RECAULK_NO_CPU_DISPATCH)
+      # spec: tests/linux-toolchain-test.sh -- a product that sets MAVERICKS_RECAULK_NO_CPU_DISPATCH keeps
+      #       clang.cfg, so links Recaulk, and defines RECAULK_NO_CPU_DISPATCH in every language that can
+      #       include math.h: Recaulk then takes its software paths, never its FMA/AVX2 ones.
+      # platform: avxemu refuses VEX/FMA instructions in its own __text. arm64 has no Recaulk.
+      set(CMAKE_${_mav_lang}_FLAGS_INIT "-DRECAULK_NO_CPU_DISPATCH")
     endif()
   endforeach()
   foreach(_mav_lang OBJC C CXX OBJCXX)
