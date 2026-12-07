@@ -22,7 +22,9 @@
 #               is a pin only when its diff changes literal KEY=VALUE lines alone.
 #            9. Prints "check-release-version: ok — D" and why it passed.
 #   usage: check-release-version.sh --shipping --product SHORT --sha SHA [--mode auto|local] [--root DIR]
-#          Prints yes when something ships changed since --previous (or there is none), else no:
+#          Prints yes when something ships changed since --previous (or there is none), else no; when
+#          the derived version is already a tag on an earlier commit merged into SHA, that tag is the
+#          base instead (a retry on the tagged commit itself still ships):
 #          top-level *.md, tests/**, release-notes/** and the self-upstream-exclude globs ship nothing.
 #          A push that ships nothing does not publish.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Versioning"
@@ -90,6 +92,9 @@ if [ "$SHIPPING" = yes ]; then
   _rc=0; rv --previous > "$work/b" 2>"$work/err" || _rc=$?
   [ "$_rc" = 0 ] || { sed 's/^/check-release-version: /' "$work/err" >&2; exit 2; }
   B="$(cat "$work/b")"
+  _d="$(rv 2>/dev/null)" || _d=""
+  if [ -n "$_d" ] && git -C "$ROOT" merge-base --is-ancestor "refs/tags/$_d" "$sha" 2>/dev/null \
+     && [ "$(git -C "$ROOT" rev-parse "refs/tags/$_d^{commit}")" != "$(git -C "$ROOT" rev-parse "$sha^{commit}")" ]; then B="$_d"; fi
   [ -n "$B" ] || { echo yes; exit 0; }
   sh "$SELF/deviations.sh" "$ROOT" > "$work/devs" || exit 2
   set -- . ':(exclude,glob)*.md' ':(exclude,glob)tests/**' ':(exclude,glob)release-notes/**'

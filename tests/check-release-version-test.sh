@@ -336,6 +336,20 @@ printf '# Ingredients\n\n## Versioning\n\n- counter\n\n## Conformance deviations
 at 2026-10-13T12:00:00Z docs/guide.txt
 ships no "a self-upstream-exclude glob does not ship"
 
+empty shipbumped
+at 2026-10-12T12:00:00Z src/main.c
+decl "- port"
+upstream UPSTREAM_VERSION 1.1
+git -C "$R" tag 1.1-mavericks.1
+at 2026-10-13T12:00:00Z src/main.c
+upstream UPSTREAM_VERSION 1.2
+git -C "$R" tag 1.2-mavericks.1
+ships yes "a retry on the commit the derived tag names still ships"
+at 2026-10-14T12:00:00Z README.md
+ships no "a README-only push after a released upstream bump does not ship: the derived tag is merged, so it is the base"
+at 2026-10-14T13:00:00Z src/main.c
+ships yes "own code after a released upstream bump ships"
+
 empty shipfirst
 at 2026-10-12T12:00:00Z README.md
 decl "- counter"
