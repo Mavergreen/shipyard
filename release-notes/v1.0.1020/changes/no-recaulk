@@ -1,0 +1,1 @@
+A product can build its C and assembly without Recaulk by setting MAVERICKS_NO_RECAULK, as avxemu does: it is injected into other programs.
