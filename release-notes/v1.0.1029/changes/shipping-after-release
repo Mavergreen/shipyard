@@ -1,0 +1,1 @@
+A documentation-only push right after a release no longer fails the release run by trying to republish the version just released.
