@@ -1,0 +1,1 @@
+Linux x86_64 builds now use clang22 22.1.8-mavericks.38 with Recaulk 20261207.1, which MAVERICKS_RECAULK_NO_CPU_DISPATCH needs.
