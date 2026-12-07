@@ -1,0 +1,1 @@
+The family conventions check now runs mavergreen-fleet check first, fetched and verified at a pinned version, and fails closed if it cannot.
