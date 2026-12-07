@@ -53,7 +53,9 @@ grep -Fq 'tests/build-test.sh:' "$w/ordinary"
 git -C "$r" remote remove origin
 mv "$test_source" "$w/removed-test"
 ordinary 0 -
-[ ! -s "$w/ordinary" ] || ! grep -Fq 'policy-snapshot:' "$w/ordinary"
+if [ -s "$w/ordinary" ] && grep -Fq 'policy-snapshot:' "$w/ordinary";then
+  printf 'FAIL: an ordinary non-product checkout must not require a policy snapshot\n';cat "$w/ordinary";exit 1
+fi
 mv "$w/removed-test" "$test_source"
 git -C "$r" remote add origin https://github.com/Mavergreen/fd.git
 sed 's/fd \$PIN/fd $PIN 9.1.0/' "$w/check" > "$test_source"
