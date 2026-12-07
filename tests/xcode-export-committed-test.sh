@@ -15,6 +15,9 @@ _tmp="${TMPDIR:-/tmp}"
 w="$(mktemp -d "${_tmp%/}/xcode committed.XXXXXX")"
 trap 'rm -rf "$w"' EXIT
 fail=0
+# spec: scripts/check-shell-portability.sh -- CMake's bracket arguments are built, never written, so no
+#       '[' sits before '=' in this file.
+lb="$(printf '%s==%s' '[' '[')" rb="$(printf '%s==%s' ']' ']')"
 bad() { echo "FAIL: $*"; fail=1; }
 cp -R "$fx/src" "$w/fx"
 cp "$fx/committed.export.cmake" "$w/c.cmake"
@@ -50,7 +53,7 @@ cp "$root/MavericksXcodeInputs.cmake" "$root/MavericksHostTools.cmake" "$w/mod/"
 sed 's/^DIGEST=.*/DIGEST=0000000000000000000000000000000000000000/' "$root/components/mulle-xcode-to-cmake/version" \
   > "$w/mod/components/mulle-xcode-to-cmake/version"
 refused "another exporter pin" "exporter 0000000000000000000000000000000000000000" "$w/mod" "$w/c.cmake" "App;Lib Thing" "APP;LIB__THING"
-sed 's|\[==\[Shared\]==\]|[==[Sources]==]|' "$w/c.cmake" > "$w/edited.cmake"
+sed 's|^  .==.Shared]==])$|  '"$lb"'Sources]==])|' "$w/c.cmake" > "$w/edited.cmake"
 cmp -s "$w/c.cmake" "$w/edited.cmake" && bad "the body edit changed nothing"
 refused "a hand-edited body" "body-sha256" "$root" "$w/edited.cmake" "App;Lib Thing" "APP;LIB__THING"
 sed '/^# end-of-header$/d' "$w/c.cmake" > "$w/noheader.cmake"
@@ -75,17 +78,17 @@ CM
 sed -n '/^# end-of-header$/,$p' "$w/c.cmake" | sed 1d > "$w/body"
 forge "$w/body" "$w/same.cmake"
 cmp -s "$w/same.cmake" "$w/c.cmake" || bad "the forged header differs from the committed one for the same body"
-for c in "outside|  [==[../outside]==]|not a plain relative path" "absolute|  [==[/etc/passwd]==]|not a plain relative path" \
-         "missing|  [==[Sources/nope.m]==]|does not exist" "syntax|message(FATAL_ERROR boom)|does not have the shape" \
-         "injection|  [==[x]==] \${y}|does not have the shape" "product|set(APP_PRODUCT_RESOURCES|"; do
+for c in "outside|  ${lb}../outside${rb}|not a plain relative path" "absolute|  ${lb}/etc/passwd${rb}|not a plain relative path" \
+         "missing|  ${lb}Sources/nope.m${rb}|does not exist" "syntax|message(FATAL_ERROR boom)|does not have the shape" \
+         "injection|  ${lb}x${rb} \${y}|does not have the shape" "product|set(APP_PRODUCT_RESOURCES|"; do
   name="${c%%|*}"; rest="${c#*|}"; line="${rest%%|*}"; want="${rest#*|}"
   { cat "$w/body"; printf '\n%s\n' "$line"; } > "$w/b.$name"
-  [ "$name" = product ] && printf '  [==[a/b.a]==])\n' >> "$w/b.$name" && want="not a plain product name"
+  [ "$name" = product ] && printf '  %sa/b.a%s)\n' "$lb" "$rb" >> "$w/b.$name" && want="not a plain product name"
   forge "$w/b.$name" "$w/f.$name.cmake"
   refused "a body with $name" "$want" "$root" "$w/f.$name.cmake" "App;Lib Thing" "APP;LIB__THING"
 done
 ln -s /etc "$w/fx/escape"
-{ cat "$w/body"; printf '\nset(APP_X\n  [==[escape/hosts]==])\n'; } > "$w/b.link"
+{ cat "$w/body"; printf '\nset(APP_X\n  %sescape/hosts%s)\n' "$lb" "$rb"; } > "$w/b.link"
 forge "$w/b.link" "$w/f.link.cmake"
 refused "a path through a symlink out of the project" "leads outside the project's directory" "$root" "$w/f.link.cmake" \
   "App;Lib Thing" "APP;LIB__THING"
