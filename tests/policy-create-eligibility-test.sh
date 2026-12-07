@@ -82,10 +82,10 @@ verify_composed() {
   exit 1
  }
  sh "$policy/format.sh" validate "$w/report"
- awk -F '\t' -v source="$2" -v approval="$3" -v namespace="$4" -v actor="$5" '
+ awk -F '\t' -v source="$2" -v approval="$3" -v namespace_evidence="$4" -v actor="$5" '
   $1=="identity" && $2=="source-evidence" && $3==source {source_n++}
   $1=="identity" && $2=="approval-evidence" && $3==approval {approval_n++}
-  $1=="identity" && $2=="namespace-evidence" && $3==namespace {namespace_n++}
+  $1=="identity" && $2=="namespace-evidence" && $3==namespace_evidence {namespace_n++}
   $1=="identity" && $2=="provider-actor-id" && $3==actor {actor_n++}
   $1=="identity" && $2=="execution-authority" && $3=="none" {no_authority++}
   $1=="result" && $2=="repo-create-approved" && $3=="blocked" {blocked++}
