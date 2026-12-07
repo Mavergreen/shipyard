@@ -7,6 +7,7 @@ python3 -c 'import yaml' 2>/dev/null || { echo "SKIP: needs a python3 with PyYAM
 
 REPO=Mavergreen/ed25519
 sc="$work/sc"; cp -R "$here/../scripts" "$sc"; rm -f "$sc/conventions-grandfathered"
+mkdir -p "$work/components" && cp -R "$here/../components/fleet" "$work/components/"
 S2="$sc/check-family-conventions.sh"
 grandfather() { printf '%s\n' "$@" | sort > "$sc/conventions-grandfathered"; }
 gate() {  # $1 = dir
