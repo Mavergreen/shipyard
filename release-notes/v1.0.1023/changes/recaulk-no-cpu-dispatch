@@ -1,0 +1,1 @@
+A product can link Recaulk without its CPU dispatch by setting MAVERICKS_RECAULK_NO_CPU_DISPATCH, as avxemu will: Recaulk then takes only its software paths.
