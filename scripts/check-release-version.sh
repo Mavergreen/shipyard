@@ -4,6 +4,7 @@
 #                                   [--mode auto|local] [--root DIR] [--notes-file FILE]
 #          Exit 0 passes, 1 refuses, 2 is a usage or checkout error. In order:
 #            1. --publishing is yes or no, --mode auto or local, and the checkout at DIR is SHA.
+#               A publishing run's GITHUB_REF, when set, is refs/heads/main.
 #            2. V is the version release-version.sh derives (D) under MODE, else it says why D differs,
 #               and names the --mode to pass when the other mode derives V.
 #            3. --publishing no passes here: notes are only required of a publishing run.
@@ -59,6 +60,10 @@ else
   case "$PUBLISHING" in yes|no) : ;; *) echo "check-release-version: --publishing must be yes or no, got '$PUBLISHING'" >&2; usage ;; esac
 fi
 case "$MODE" in auto|local) : ;; *) echo "check-release-version: --mode must be auto or local, got '$MODE'" >&2; usage ;; esac
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A release is a declared state, not an event" -- a release is cut only from main; an unset GITHUB_REF is a developer's shell
+if [ "$PUBLISHING" = yes ] && [ -n "${GITHUB_REF:-}" ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+  refuse "$GITHUB_REF is not refs/heads/main, and only main publishes — dispatch the release on main"
+fi
 if [ -n "$NOTES" ] && [ ! -f "$NOTES" ]; then
   echo "check-release-version: --notes-file $NOTES does not exist" >&2
   exit 2

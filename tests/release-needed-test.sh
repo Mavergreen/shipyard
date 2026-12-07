@@ -21,11 +21,21 @@ TAB="$(printf '\t')"
 #       and the two bugs that hid behind the higher injection point were both reproduced: an
 #       invalid --json field made every night answer PUBLISH in all 14 repos, and any gh failure
 #       answered PUBLISH too.
+unset GITHUB_REF
 run() { MAVERICKS_RELEASES="$1" sh "$S" --digest "$2" --version "$3"; }
 raw() { MAVERICKS_RELEASES_RAW="$1" sh "$S" --digest "$2" --version "$3"; }
 
 got="$(run "" "$D1" 1.2.3-mavericks.1)"
 [ "$got" = PUBLISH ] || { echo "FAIL: nothing released yet must publish: got '$got'"; exit 1; }
+
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A release is a declared state, not an event" -- a release is cut only from main: a run on another ref is answered SKIP
+#       before any release is read, and main and an unset ref (a developer's shell) are unchanged.
+got="$(GITHUB_REF=refs/heads/try-a-thing MAVERICKS_RELEASES_RAW="garbage" sh "$S" --digest "$D1" --version 1.2.3-mavericks.1)"
+[ "$got" = SKIP=not-main ] || { echo "FAIL: a run on another branch must answer SKIP=not-main: got '$got'"; exit 1; }
+got="$(GITHUB_REF=refs/heads/main MAVERICKS_RELEASES="" sh "$S" --digest "$D1" --version 1.2.3-mavericks.1)"
+[ "$got" = PUBLISH ] || { echo "FAIL: main must still decide by digest: got '$got'"; exit 1; }
+got="$(GITHUB_REF=refs/tags/1.2.3-mavericks.1 MAVERICKS_RELEASES="" sh "$S" --digest "$D1" --version 1.2.3-mavericks.1)"
+[ "$got" = SKIP=not-main ] || { echo "FAIL: a tag ref is not main: got '$got'"; exit 1; }
 
 got="$(run "1.2.3-mavericks.1${TAB}${D1}" "$D1" 1.2.3-mavericks.1)"
 [ "$got" = "SKIP=already-released/1.2.3-mavericks.1" ] || { echo "FAIL: a release carrying this digest must skip, naming the tag that has it: got '$got'"; exit 1; }

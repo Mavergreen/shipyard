@@ -8,7 +8,8 @@
 #          repo's own logic decides. Refuses while a run of release.yml on REF is queued or running.
 #          Prints the tag and URL it published. Exit 0 when it published (or, with --if-needed, when the
 #          run passed); 1 when the run failed, it refused, or a requested publish published nothing;
-#          2 on a usage error. Needs gh, authenticated.
+#          2 on a usage error. Needs gh, authenticated. Only main publishes: a REF other than main is
+#          refused unless --if-needed, which then builds REF without publishing.
 # spec: SKILL.md "Cutting a release"
 set -eu
 org=Mavergreen
@@ -26,6 +27,8 @@ while [ $# -gt 0 ]; do
     *) usage ;;
   esac
 done
+[ "$ref" = main ] || [ "$mode" = if-needed ] \
+  || die "only main publishes: pass --if-needed to build $ref without publishing"
 repo="$org/$name"; wf=release.yml
 poll="${CUT_RELEASE_POLL:-5}"
 

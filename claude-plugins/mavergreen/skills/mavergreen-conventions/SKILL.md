@@ -1041,7 +1041,7 @@ before you push to its `main` — in the left column, that push is a release.
 - Three entry points: `push: branches:[main]`, `pull_request: branches:[main]` (the automerge gate),
   `workflow_dispatch` with a `local_release` boolean (repackage escape hatch). **A new repo adds no
   `tags:` trigger** — tags are retired as a release input; a `workflow_dispatch` covers every case a
-  tag used to (`gh workflow run … --ref <any ref>`). Most existing product repos still carry a
+  tag used to (`gh workflow run … --ref main`; any other ref builds but never publishes). Most existing product repos still carry a
   `push: tags: ['*-mavericks.*']` trigger (checked 2026-09-26); it is legacy, to be removed, not a
   pattern to copy.
 - `checkout` with `fetch-depth: 0` (version.sh counts tags).
@@ -1473,10 +1473,11 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   `release-state-record.sh --tag T --digest "$(release-state.sh --ref T)" [--repo R]`. `--ref` renders
   the *current* declaration using *that revision's* values, which is exactly the question worth
   asking — a pre-migration tag has no `## Declared state` section of its own.
-- **Two rules an implementer otherwise gets wrong.** An automatic publish also requires
-  `refs/heads/main` — the digest says whether a state *should* be released, not whether it is
-  *declared*; a `workflow_dispatch` may target any ref, because a human choosing one IS the
-  declaration. And the rendering is a **wire format**: changing it invalidates every recorded digest,
+- **Two rules an implementer otherwise gets wrong.** Every publish requires `refs/heads/main`,
+  a dispatch included — the digest says whether a state *should* be released, not whether it is
+  *declared*. A dispatch on another branch builds and tests but never publishes:
+  `release-needed.sh` answers `SKIP=not-main`, `check-release-version.sh --publishing yes` refuses,
+  and `publish-release.yml` refuses as the backstop. And the rendering is a **wire format**: changing it invalidates every recorded digest,
   so a format bump means recompute, never republish — recompute each affected release's digest with
   `--ref <tag>` and re-record it. Until then `release-needed.sh` refuses to publish rather than read
   an unreadable marker as an absent one.
@@ -3912,7 +3913,7 @@ search shows the family topics are not the ones people use.
     dispatch, failing as silently as the lost release it exists to catch (the family already
     documents this trap in `scan-for-key.yml`'s header; say it here too, because this is the caller
     people will copy); do not add a `tags:` trigger — tags are retired as an input, and dispatch
-    covers every case they served (`gh workflow run … --ref <any ref>`).
+    covers every case they served (`gh workflow run … --ref main`).
 14. If it ships a `.pkg`: register its short name, pkg identifier and repo in shipyard's
     `scripts/product-names` first; stage
     everything under `usr/local/mavergreen/<short name>/`; get the install scripts and manifest from

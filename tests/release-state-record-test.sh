@@ -5,6 +5,7 @@
 #       one line and touches nothing else, is idempotent so the nightly backstop can run forever,
 #       and a conflicting digest stops it rather than overwriting.
 set -eu
+unset GITHUB_REF
 here="$(cd "$(dirname "$0")" && pwd)"
 S="$here/../scripts/release-state-record.sh"
 _tmp="${TMPDIR:-/tmp}"

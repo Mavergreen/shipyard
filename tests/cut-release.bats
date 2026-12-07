@@ -10,7 +10,7 @@ setup() {
 #!/bin/sh
 case "$1 $2" in
   "run list") case "$*" in *workflow_dispatch*) cat "$STUB/newrun" 2>/dev/null ;; *) cat "$STUB/inflight" 2>/dev/null ;; esac; exit 0 ;;
-  "api repos/Mavergreen/thing/contents/.github/workflows/release.yml?ref=main") base64 < "$STUB/release.yml"; exit 0 ;;
+  "api repos/Mavergreen/thing/contents/.github/workflows/release.yml?ref=main"|"api repos/Mavergreen/thing/contents/.github/workflows/release.yml?ref=try-a-thing") base64 < "$STUB/release.yml"; exit 0 ;;
   "release view") n=$(cat "$STUB/views" 2>/dev/null || echo 0); echo $((n + 1)) > "$STUB/views"
     if [ "$n" -eq 0 ]; then cat "$STUB/before" 2>/dev/null; else cat "$STUB/after" 2>/dev/null; fi; exit 0 ;;
   "workflow run") echo "dispatch $*" >> "$STUB/log"; exit 0 ;;
@@ -72,6 +72,22 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
   [ "$status" -eq 0 ]
   grep -qx 'dispatch workflow run release.yml -R Mavergreen/thing --ref main' "$STUB/log"
   [[ "$output" == *"published nothing: none was needed"* ]] || false
+}
+
+@test "a publish asked for on a ref other than main is refused before dispatching" {
+  dispatch_inputs local_release
+  run sh "$HELPER" thing --ref try-a-thing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"only main publishes"* ]] || false
+  [ ! -e "$STUB/log" ]
+}
+
+@test "--if-needed on another ref dispatches there, to build without publishing" {
+  dispatch_inputs local_release
+  echo 1.0-mavericks.1 > "$STUB/after"
+  run sh "$HELPER" thing --ref try-a-thing --if-needed
+  [ "$status" -eq 0 ]
+  grep -qx 'dispatch workflow run release.yml -R Mavergreen/thing --ref try-a-thing' "$STUB/log"
 }
 
 @test "a requested publish that publishes nothing fails" {

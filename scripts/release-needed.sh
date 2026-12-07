@@ -7,6 +7,8 @@
 #            SKIP=already-released/<tag>    a published release carries this digest
 #            SKIP=unreadable-marker/<tag>   no match, and <tag> records a marker this shipyard cannot
 #                                            read -- NOT "no marker"
+#            SKIP=not-main                  GITHUB_REF is set and is not refs/heads/main: only main
+#                                            releases, so no release is read
 # spec: SKILL.md "A release is a declared state, not an event" (ruling 16) -- the answer depends
 #       only on the digest, never the version. A pre-migration release's state is computed from its
 #       own tree (release-state.sh --ref) and recorded once, rather than inferred backward from
@@ -34,6 +36,12 @@ case "$DIGEST" in
     || { echo "release-needed: --digest is not v1:sha256:<lowercase hex>: $DIGEST" >&2; exit 2; } ;;
   *) echo "release-needed: --digest must start with v1:sha256: (got '$DIGEST')" >&2; exit 2;;
 esac
+
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A release is a declared state, not an event" -- a release is cut only from main; an unset GITHUB_REF is a developer's shell
+if [ -n "${GITHUB_REF:-}" ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+  echo "release-needed: $GITHUB_REF is not refs/heads/main, and only main releases" >&2
+  echo SKIP=not-main; exit 0
+fi
 
 TAB="$(printf '\t')"
 _tmp="${TMPDIR:-/tmp}"

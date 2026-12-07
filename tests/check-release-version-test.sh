@@ -10,6 +10,7 @@ w="$(mktemp -d "${_tmp%/}/check-release-version-test.XXXXXX")"; trap 'rm -rf "$w
 n=0
 GIT_CEILING_DIRECTORIES="$w"; export GIT_CEILING_DIRECTORIES
 TZ=PST8PDT; export TZ
+unset GITHUB_REF
 
 empty() {   # $1 = name; R becomes a new repo with no commits
   R="$w/$1"
@@ -130,6 +131,15 @@ port_repo() {   # $1 = case, $2 = the "## Versioning" entry, $3 = upstream file
   upstream "$3" 1.2
   git -C "$R" tag 1.2-mavericks.1
 }
+
+port_repo offmain "- port" UPSTREAM_VERSION
+at 2026-10-13T12:00:00Z src/main.c release-notes/1.2-mavericks.2/changes/fix
+(GITHUB_REF=refs/heads/try-a-thing; export GITHUB_REF; chk 1 "refs/heads/try-a-thing is not refs/heads/main" "a publishing run off main" \
+  --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes) || exit 1
+(GITHUB_REF=refs/heads/try-a-thing; export GITHUB_REF; chk 0 "not publishing" "a non-publishing run off main" \
+  --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing no) || exit 1
+(GITHUB_REF=refs/heads/main; export GITHUB_REF; chk 0 "check-release-version: ok — 1.2-mavericks.2" "a publishing run on main" \
+  --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes) || exit 1
 
 port_repo minted "- port" UPSTREAM_VERSION
 at 2026-10-13T12:00:00Z src/main.c release-notes/1.2-mavericks.1/changes/fix

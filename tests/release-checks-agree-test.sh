@@ -3,6 +3,7 @@
 # spec: SKILL.md "Release notes" -- version-check (no notes yet) and the publish gate (the generated
 #       notes) give one verdict, so a release refused at publish was already refused before any build.
 set -eu
+unset GITHUB_REF
 here="$(cd "$(dirname "$0")" && pwd)"
 SCR="$here/../scripts"
 _tmp="${TMPDIR:-/tmp}"

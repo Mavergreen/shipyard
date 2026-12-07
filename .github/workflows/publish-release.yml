@@ -54,6 +54,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A release is a declared state, not an event" -- only main publishes; GITHUB_REF here is the caller's ref
+      - name: Refuse a ref other than main
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] \
+            || { echo "::error::$GITHUB_REF is not refs/heads/main, and only main publishes -- dispatch the release on main"; exit 1; }
       - name: Check out shipyard (for release-assets.sh)
         uses: actions/checkout@v7
         with:
