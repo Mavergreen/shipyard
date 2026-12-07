@@ -30,11 +30,12 @@ SEL="$MG/var/mavergreen/selections"
 die() { echo "mavergreen: $1" >&2; exit "${2:-1}"; }
 valid() { case "$1" in ''|-*|*[!a-z0-9-]*|var|bin|sbin|share|mavergreen|system-replace|base) return 1 ;; esac; }
 manifest() { printf '%s/%s/mavergreen.plist' "$MG" "$1"; }
-# spec: tests/mavergreen-helper-test.sh -- PlistBuddy prints its read error on stdout, so a failed read prints nothing.
+# spec: tests/mavergreen-helper-test.sh -- PlistBuddy prints its read error on stdout, so a failed read prints nothing;
+#       tests/policy-uninstall-path-types-test.sh -- a value's trailing newlines survive.
 pl_get() {
-  if [ -z "$SD" ]; then _plv="$("$PB" -c "Print :$2" "$1" 2>/dev/null)" || return 1
-  else _plv="$("$SD" plist get "$1" "$2" 2>/dev/null)" || return 1; fi
-  printf '%s\n' "$_plv"
+  if [ -z "$SD" ]; then _plv="$("$PB" -c "Print :$2" "$1" 2>/dev/null && printf .)" || return 1
+  else _plv="$("$SD" plist get "$1" "$2" 2>/dev/null && printf .)" || return 1; fi
+  printf '%s' "${_plv%.}"
 }
 pick_reader() {
   [ ! -x "$PB" ] || return 0
