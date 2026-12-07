@@ -12,8 +12,7 @@
 #   writer at a time per key. <out_var> is set to the bin directory.
 include_guard(GLOBAL)
 set(_MHT_DIR "${CMAKE_CURRENT_LIST_DIR}")
-set(_MHT_TOOLS "mulle-xcode-to-cmake=mulle/mulle-xcode-to-cmake" "mavericks-xcode-inputs=mavericks-xcode-inputs"
-  "mavericks-resource-extract=mavericks-resource-extract")
+set(_MHT_TOOLS "mulle-xcode-to-cmake=mulle/mulle-xcode-to-cmake" "mavericks-xcode-inputs=mavericks-xcode-inputs")
 
 function(_mht_fail msg)
   message(FATAL_ERROR "mavericks_build_host_tools: ${msg}")
@@ -47,8 +46,7 @@ function(_mht_host_plan prefix)
     endif()
     execute_process(COMMAND "${uname}" -m OUTPUT_VARIABLE machine OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
     if(machine STREQUAL "arm64")
-      _mht_fail("sysctl cannot say whether this Mac is Apple Silicon, but uname says arm64; refusing to "
-        "build x86_64 tools that would run under Rosetta")
+      _mht_fail("sysctl cannot say whether this Mac is Apple Silicon, but uname says arm64; refusing to build x86_64 tools that would run under Rosetta")
     endif()
     set(arch x86_64)
     set(min 10.9)

@@ -339,24 +339,27 @@ mavericks_extract_resource_members(resources_dir
   MEMBER_PREFIX  "iTerm.app/Contents/Resources/"
   VERSION_MEMBER "iTerm.app/Contents/Info.plist"
   EXPECT_VERSION 3.0.15
-  HOST_COMPILER  /usr/local/mavergreen/bin/clang-22-cross
   OUTPUT_DIR     "${CMAKE_BINARY_DIR}/resources")
 ```
 
 The manifest's header is `member`, `destination`, `kind`, `bytes`, `sha256` (tab-separated); each line
 names a regular file under `MEMBER_PREFIX`, where it goes, `file`, and its exact size and SHA-256.
-`mavericks-resource-extract` checks the archive's SHA-256 before reading any member, reads it with the
-system's libarchive, and stages each selected member only after its type, size and SHA-256 hold while
-it streams (written mode 0644, never as a link). `VERSION_MEMBER` must say `EXPECT_VERSION` as both
-`CFBundleVersion` and `CFBundleShortVersionString`; it is read, not staged. A member that is a Mach-O
-file (thin or fat) is refused, so upstream code cannot ride in as a resource, and `MEMBER_PREFIX` must
-name a directory. Names are compared in Unicode composed form (a zip made on macOS stores them
-decomposed). It refuses an unsafe path (absolute, `.`, `..`, empty segments, or `;`, `[`, `]`, which
-CMake would read as syntax), two members with one destination or one inside another, a name
-the archive holds twice, a missing member, a damaged, truncated or encrypted archive, and an output
-directory that exists or whose parent is a link. The output appears complete or not at all, and
-nothing outside it is written. On 10.9, libarchive 2.8.3 reads a zip's symbolic link as a regular file
-holding the link's text; such a member is still refused, because its bytes are not the manifest's.
+It uses CMake alone, the same on every host (10.9, a modern Mac, Linux), with no host tools. It checks
+the archive's SHA-256 before reading anything, then its listing: each selected member and
+`VERSION_MEMBER` must be there exactly once, no two names may match alike (a leading `/` or `./`, a `//`
+or `/./` do not make a new name), and no entry may sit under a selected member. That listing check is
+what keeps extraction inside its private stage: CMake's extraction writes a matched entry's children
+too, through a link it extracted first, so an archive that could do so is refused before anything is
+written (`tests/resource-inputs-test.sh` proves it with hostile archives). Only the selected entries
+are then extracted, and the stage must hold exactly them, each a regular file of its manifest size and
+SHA-256; each is moved to its destination, mode 0644. `VERSION_MEMBER` must say `EXPECT_VERSION` as
+both `CFBundleVersion` and `CFBundleShortVersionString`, read with the pinned stevedore; it is never
+staged. A Mach-O member (thin or fat) is refused, so upstream code cannot ride in as a resource, and
+`MEMBER_PREFIX` must name a directory. Every name, destination, the prefix and `VERSION_MEMBER` are
+extraction patterns, so each must be printable ASCII with no glob or list character (`* ? [ ] \ ;`),
+no leading `-` or `/`, and no empty, `.` or `..` segment. It also refuses two members with one
+destination or one inside another, a missing member, and a damaged, truncated or encrypted archive.
+The output appears complete or not at all; any refusal removes the stage.
 The same inputs reuse the staged members while each still has its manifest size, SHA-256 and mode and
 nothing else is there; anything else is refused and left as it is.
 
