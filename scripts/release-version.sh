@@ -94,7 +94,7 @@ read_merged_tags() {
 }
 select_scheme_tags() {
   read_merged_tags
-  LC_ALL=C awk -v shape="$shape" '$0 ~ shape' "$work/tags" > "$work/shape" || exit 2
+  LC_ALL=C SHAPE="$shape" awk '$0 ~ ENVIRON["SHAPE"]' "$work/tags" > "$work/shape" || exit 2
 }
 
 sh "$SELF/versioning.sh" --root "$ROOT" --product "$PRODUCT" > "$work/decl" || exit 1
