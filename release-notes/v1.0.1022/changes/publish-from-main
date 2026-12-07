@@ -1,0 +1,1 @@
+Releases now publish only from main: a release run started on another branch builds and tests but publishes nothing.
