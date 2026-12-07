@@ -69,6 +69,10 @@ two subsystems share one namespace under one header.
 
 - counter
 
+## Trust
+
+- trust: none: verifies checksums and signatures it was handed; TLS is the host curl, git and gh
+
 ## Conformance deviations
 
 `check-artifact-conformance.sh` holds each release's artifacts to the family's schemes; the version
