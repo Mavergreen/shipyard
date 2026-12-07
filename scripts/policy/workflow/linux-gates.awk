@@ -57,7 +57,10 @@ function provides_gate(wf,j, target,k,child,condition) {
  }
  return 0
 }
+# spec: tests/lifecycle-preflight-test.sh -- the target is copied to a string first: GNU awk 5.2 frees a never-assigned
+#       array element passed here (a job without uses) and then reads it, corrupting the heap.
 function publisher_target(target) {
+ target=target ""
  return target~/^[.]\/[.]github\/workflows\/publish-release[.]ya?ml$/ ||
         tolower(target)~/^mavergreen\/shipyard\/[.]github\/workflows\/publish-release[.]ya?ml@v1([.][0-9]+[.][0-9]+)?$/
 }
