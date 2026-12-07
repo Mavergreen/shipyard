@@ -7,18 +7,19 @@
 #            2. V is the version release-version.sh derives (D) under MODE, else it says why D differs,
 #               and names the --mode to pass when the other mode derives V.
 #            3. --publishing no passes here: notes are only required of a publishing run.
-#            4. NR/next is gone (NR is release-notes/, or release-notes/SHORT/ when that exists).
-#            5. semver: NR/D/kind exists.
-#            6. Unless D is a tag on another commit, each NR/D/changes/ file, NR/D/rebuild and NR/notice
+#            4. A publishing run's D is not a tag on another commit: that release is already out.
+#            5. NR/next is gone (NR is release-notes/, or release-notes/SHORT/ when that exists).
+#            6. semver: NR/D/kind exists.
+#            7. Each NR/D/changes/ file, NR/D/rebuild and NR/notice
 #               passes check-release-sentence.sh, as release-notes.sh requires (shipyard may say
 #               shipyard).
-#            7. NR/D/changes/ commits a file named [a-z0-9-]+, or only pins moved since --previous
+#            8. NR/D/changes/ commits a file named [a-z0-9-]+, or only pins moved since --previous
 #               (no own code, nothing in .github/ but action refs, a pin or an action ref, and FILE,
 #               when given, has "### Build ingredients", "### Pinned actions" or "- New upstream: ").
 #               The pins are own-code-pathspecs.sh --pins, less any upstream outside port (a
 #               counter's line is no upstream bump); a "path:KEY" pin file from ingredient-pins.sh
 #               is a pin only when its diff changes literal KEY=VALUE lines alone.
-#            8. Prints "check-release-version: ok — D" and why it passed.
+#            9. Prints "check-release-version: ok — D" and why it passed.
 #   usage: check-release-version.sh --shipping --product SHORT --sha SHA [--mode auto|local] [--root DIR]
 #          Prints yes when something ships changed since --previous (or there is none), else no:
 #          top-level *.md, tests/**, release-notes/** and the self-upstream-exclude globs ship nothing.
@@ -189,6 +190,10 @@ if [ "$PUBLISHING" = no ]; then
   exit 0
 fi
 
+_t="$(git -C "$ROOT" rev-parse -q --verify "refs/tags/$D^{commit}" 2>/dev/null)" || _t=""
+[ -z "$_t" ] || [ "$_t" = "$sha" ] \
+  || refuse "$D is already tagged on another commit ($_t), so this run would republish a release — derive the next version with release-version.sh --mode local"
+
 nr="$ROOT/release-notes"; [ ! -d "$nr/$PRODUCT" ] || nr="$nr/$PRODUCT"
 NR="${nr#"$ROOT"/}"
 
@@ -198,21 +203,18 @@ if [ "$scheme" = semver ] && [ ! -f "$nr/$D/kind" ]; then
   refuse "semver release $D has no kind — write major, minor or patch to $NR/$D/kind"
 fi
 
-_t="$(git -C "$ROOT" rev-parse -q --verify "refs/tags/$D^{commit}" 2>/dev/null)" || _t=""
-if [ -z "$_t" ] || [ "$_t" = "$sha" ]; then
-  ALLOW=""; [ "$PRODUCT" != shipyard ] || ALLOW="--allow shipyard"
-  set --
-  for _e in "$nr/$D/changes"/* "$nr/$D/changes"/.* "$nr/$D/rebuild" "$nr/notice"; do
-    case "${_e##*/}" in .|..) continue ;; esac
-    [ -f "$_e" ] || continue
-    set -- "$@" "${_e#"$ROOT"/}"
-  done
-  for _e in "$@"; do
-    # shellcheck disable=SC2086  # ALLOW is empty or one flag and its word
-    (cd "$ROOT" && sh "$SELF/check-release-sentence.sh" $ALLOW "$_e") 2>"$work/sentence" \
-      || refuse "$(sed -n '1s/^check-release-sentence: //p' "$work/sentence") — release-notes.sh would refuse it; see SKILL.md \"Release notes\""
-  done
-fi
+ALLOW=""; [ "$PRODUCT" != shipyard ] || ALLOW="--allow shipyard"
+set --
+for _e in "$nr/$D/changes"/* "$nr/$D/changes"/.* "$nr/$D/rebuild" "$nr/notice"; do
+  case "${_e##*/}" in .|..) continue ;; esac
+  [ -f "$_e" ] || continue
+  set -- "$@" "${_e#"$ROOT"/}"
+done
+for _e in "$@"; do
+  # shellcheck disable=SC2086  # ALLOW is empty or one flag and its word
+  (cd "$ROOT" && sh "$SELF/check-release-sentence.sh" $ALLOW "$_e") 2>"$work/sentence" \
+    || refuse "$(sed -n '1s/^check-release-sentence: //p' "$work/sentence") — release-notes.sh would refuse it; see SKILL.md \"Release notes\""
+done
 
 TAB="$(printf '\t')"
 git -C "$ROOT" ls-tree "$sha" -- "$NR/$D/changes/" > "$work/tree"

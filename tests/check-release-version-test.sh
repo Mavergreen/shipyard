@@ -131,6 +131,15 @@ port_repo() {   # $1 = case, $2 = the "## Versioning" entry, $3 = upstream file
   git -C "$R" tag 1.2-mavericks.1
 }
 
+port_repo minted "- port" UPSTREAM_VERSION
+at 2026-10-13T12:00:00Z src/main.c release-notes/1.2-mavericks.1/changes/fix
+chk 1 "1.2-mavericks.1 is already tagged on another commit" "minted, auto names a released tag" \
+  --product x --version 1.2-mavericks.1 --sha HEAD --publishing yes
+chk 0 "not publishing" "minted, a non-publishing run may name it" --product x --version 1.2-mavericks.1 --sha HEAD --publishing no
+git -C "$R" tag -f 1.2-mavericks.1 >/dev/null
+chk 0 "check-release-version: ok — 1.2-mavericks.1" "minted here, a retried publish passes" \
+  --product x --version 1.2-mavericks.1 --sha HEAD --publishing yes
+
 port_repo pinsonly "- port" UPSTREAM_VERSION
 at 2026-10-13T12:00:00Z components/zlib/version
 chk 0 "check-release-version: ok — 1.2-mavericks.2" "pinsonly" --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
