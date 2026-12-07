@@ -103,14 +103,14 @@ function flow_value(path,depth, c,kind,key,child,value,n) {
   kind=(c=="{"?"map":"list");emit(kind,path,"","",line);fp++;flow_ws();n=0
   if(substr(flow,fp,1)==(kind=="map"?"}":"]")) {fp++;return}
   while(1) {
-   if(kind=="map") {value=flow_token(1);key=key_value(value);if(value !~ /^[\047\"]/ && substr(flow,fp+1,1) !~ /[ \t\n]/)fail("plain flow keys require a separated colon");flow_ws();if(substr(flow,fp++,1)!=":")fail("missing flow mapping colon");child=member(path,key,line)} else child=path "/" n++
+   if(kind=="map") {value=flow_token(1);key=key_value(value);if(value !~ /^[\047"]/ && substr(flow,fp+1,1) !~ /[ \t\n]/)fail("plain flow keys require a separated colon");flow_ws();if(substr(flow,fp++,1)!=":")fail("missing flow mapping colon");child=member(path,key,line)} else child=path "/" n++
    flow_value(child,depth+1);flow_ws();c=substr(flow,fp++,1)
    if(c==(kind=="map"?"}":"]"))return
    if(c!=",")fail("missing flow comma or closing delimiter")
    flow_ws();if(substr(flow,fp,1)==(kind=="map"?"}":"]")) {fp++;return}
   }
  }
- key=flow_token(0);if(key !~ /^[\047\"]/ && key ~ /[\[\]{}]/)fail("reserved flow character in plain scalar");value=scalar_value(key);emit("scalar",path,value,scalar_type,line)
+ key=flow_token(0);if(key !~ /^[\047"]/ && key ~ /[\[\]{}]/)fail("reserved flow character in plain scalar");value=scalar_value(key);emit("scalar",path,value,scalar_type,line)
 }
 function block_scalar(path,header,parent, at,j,b,contentind,style,chomp,s,out,lastmore,more,blank,pending,k,hastext) {
  at=line;style=substr(header,1,1);chomp="";contentind=-1

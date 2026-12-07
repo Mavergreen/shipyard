@@ -7,7 +7,7 @@ function pattern(s, i,c,out,part,j,last,k,a,b,alphabet) {
   c=substr(s,i,1)
   if(c=="\\") {c=substr(s,++i,1);if(c=="")finish("cannot-verify","incomplete filter escape");if(c ~ /[.\[\]()*+?^$|\\{}]/)out=out "\\";out=out c;last=1}
   else if(c=="*") {
-   if(substr(s,i+1,1)=="*") {i++;if(substr(s,i+1,1)=="/") {i++;out=out "(.*/)?"}else out=out ".*"}else out=out "[^\/]*"
+   if(substr(s,i+1,1)=="*") {i++;if(substr(s,i+1,1)=="/") {i++;out=out "(.*/)?"}else out=out ".*"}else out=out "[^/]*"
    last=0
   } else if(c=="+" || c=="?") {if(!last)finish("cannot-verify","unsupported filter quantifier");out=out c;last=0}
   else if(c=="[") {
