@@ -2375,12 +2375,8 @@ where a hand-edited registry lists it. **A registered tree path can be a contrac
 registered ahead of its repo, and its tree path
 `/usr/local/mavergreen/ca-certs/etc/openssl/certs/ca-certificates.crt` is a contract, which nothing
 in code enforces: ca-certs installs its bundle exactly there, root-owned, and leaves out any root the
-running Mac's admin trust settings deny for TLS. golang-127's keychain-union patch (`0008`) already
-lists that file among the roots it trusts; golang-126's patch lists only its own bundle and the system
-paths, not this one. That's a union with the keychain, in which a
-keychain deny vetoes a root found anywhere, not a search order. The family's rule for trust on a Mac
-is that every consumer reaches the keychain's verdict: a consumer that can read the keychain takes
-its verdict, and the bundle serves those that can't.
+running Mac's admin trust settings deny for TLS. Every trust-making consumer reads it first (see
+"Trust").
 **Adding a product means adding its line there and pushing shipyard**:
 `render-manifest.sh` reads the registry beside it and refuses an unregistered name, so the product
 cannot package until it builds with a shipyard release that carries its line. Anything packaged separately is a product of its own (`libcxx22`).
@@ -2572,6 +2568,19 @@ maintainer removes them by hand, once. A pkg's pre/postinstall handles upgrades 
 identity and layout only. The day the family has real users, a rename or a move needs a retirement
 plan, written with its exit condition (see "A "transitional" decision without an exit task is a
 permanent one", below).
+
+## Trust
+
+Default trust is the union of the keychain's trusted anchors (user, admin and system domains,
+resolved for the SSL policy) and every bundle file, ca-certs' contract path first. It is not a
+search order and not a fallback. A keychain Deny vetoes a chain, root or intermediate, wherever the
+certificate came from. `SSL_CERT_FILE` and `SSL_CERT_DIR` shape the file half and never remove the
+keychain or its veto. Off macOS the keychain half is inert, so Linux trusts the bundles alone.
+Apple's 0.9.8-style fallback is not the model: it ignores a Deny whenever the bundle alone verifies.
+Worked examples: golang-127's `PORT.md` "Trust invariants" and its keychain-union patch, and
+openssl35's anchor lookup with the veto applied after the chain is built.
+
+Each product attests which of three things holds: `shipyard-check --explain trust-declared`.
 
 ## A "transitional" decision without an exit task is a permanent one
 

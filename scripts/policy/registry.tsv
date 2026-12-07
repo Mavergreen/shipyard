@@ -416,3 +416,4 @@ wrapper-closure	checkout	authored-build-wrapper-fixture-copies	rules/wrapper-clo
 x86-signature-optional	artifact	declared	rules/artifact.sh	typed	none	x86-signature-optional.md	implemented	check	artifact	source-planned-dist,macho-signature-command	tests/policy-x86-signature-optional-test.sh
 source-inputs-verified	operation	declared	rules/sources.sh	typed	none	source-inputs-verified.md	implemented	prepare	operation	complete-source-snapshot;prepared-sources/v1	tests/policy-prepared-sources-test.sh
 source-provenance-complete	operation	declared	rules/sources.sh	typed	none	source-provenance-complete.md	implemented	prepare	operation	complete-source-snapshot;prepared-sources/v1	tests/policy-prepared-sources-test.sh
+trust-declared	checkout	registered-product-checkouts	rules/trust-declared.sh	path	none	trust-declared.md	implemented	check	checkout	frozen-ingredient-declarations-and-tracked-trust-test	tests/policy-trust-declared-test.sh

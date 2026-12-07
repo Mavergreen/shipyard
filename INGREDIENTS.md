@@ -69,6 +69,10 @@ two subsystems share one namespace under one header.
 
 - counter
 
+## Trust
+
+- trust: none: shipyard verifies release checksums and signatures it was handed, and leaves every TLS decision to the curl, git and gh it runs
+
 ## Conformance deviations
 
 `check-artifact-conformance.sh` holds each release's artifacts to the family's schemes; the version

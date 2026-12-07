@@ -52,6 +52,7 @@ clean	preset-root-derived	not-applicable
 clean	root-derived	not-applicable
 clean	host-guard-explicit	not-applicable
 clean	fetch-pinned	not-applicable
+clean	trust-declared	not-applicable
 clean	workflow-mentions-comment-boundary	not-applicable
 clean	self-policy-tested	not-applicable
 clean	legacy-gate-coverage	not-applicable
@@ -123,6 +124,7 @@ tracked-version	preset-root-derived	not-applicable
 tracked-version	root-derived	not-applicable
 tracked-version	host-guard-explicit	not-applicable
 tracked-version	fetch-pinned	not-applicable
+tracked-version	trust-declared	not-applicable
 tracked-version	workflow-mentions-comment-boundary	not-applicable
 tracked-version	self-policy-tested	not-applicable
 tracked-version	legacy-gate-coverage	not-applicable
@@ -194,6 +196,7 @@ tracked-work	preset-root-derived	not-applicable
 tracked-work	root-derived	not-applicable
 tracked-work	host-guard-explicit	not-applicable
 tracked-work	fetch-pinned	not-applicable
+tracked-work	trust-declared	not-applicable
 tracked-work	workflow-mentions-comment-boundary	not-applicable
 tracked-work	self-policy-tested	not-applicable
 tracked-work	legacy-gate-coverage	not-applicable
