@@ -6,6 +6,13 @@
 unset GITHUB_REPOSITORY
 S="$here/../scripts/check-family-conventions.sh"
 work="$(mktemp -d "${TMPDIR:-/tmp}/family-conventions.XXXXXX")"; trap 'rm -rf "$work"' EXIT  # template: 10.9 BSD mktemp requires one
+# spec: tests/check-family-conventions-fleet-test.sh -- the gate runs mavergreen-fleet check first; these
+#       cases judge the shell checks, so a passing fleet at the pin stands in, and nothing is fetched.
+mkdir -p "$work/fleet-stub"
+printf '#!/bin/sh\n[ "$1" = --version ] && { echo "mavergreen-fleet %s"; exit 0; }\nexit 0\n' \
+  "$(tr -d ' \t\n' < "$here/../components/fleet/version")" > "$work/fleet-stub/mavergreen-fleet"
+chmod +x "$work/fleet-stub/mavergreen-fleet"
+MAVERGREEN_FLEET="$work/fleet-stub/mavergreen-fleet"; export MAVERGREEN_FLEET
 
 # spec: scripts/check-family-conventions.sh -- the baseline is a repo that satisfies EVERY
 #       check, so each case below can turn exactly one thing off. Since check 14 the release
