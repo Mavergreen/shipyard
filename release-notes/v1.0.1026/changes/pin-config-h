@@ -1,0 +1,1 @@
+New config.h helper holds chosen autoconf macros at a native 10.9 configure's values, and fails when configure stops writing one.
