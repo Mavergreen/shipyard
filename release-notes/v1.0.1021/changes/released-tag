@@ -1,0 +1,1 @@
+A release can no longer reuse a version that is already published: the version check refuses it before anything is built.
