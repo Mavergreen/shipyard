@@ -308,6 +308,25 @@ project runs, and no link, ARC or bundle setting is translated: those belong to 
 CMake. The same inputs reuse the export while it matches its stamp; a changed or unstamped export is
 refused and left as it is (remove it to export again).
 
+A product that builds on a host the exporter does not (Linux) commits the export instead, and names it
+with `COMMITTED <abs file>`; `HOST_COMPILER` and `OUTPUT_DIR` are then needed only to regenerate:
+
+```cmake
+mavericks_export_xcode_sources(sources_cmake
+  PROJECT   "${src}/iTerm2.xcodeproj"
+  TARGETS   iTerm2 iTerm2Shared
+  PREFIXES  ITERM2 ITERM2_SHARED
+  COMMITTED "${CMAKE_SOURCE_DIR}/cmake/exports/iTerm2.sources.cmake")
+```
+
+The committed file is used only while its header matches the prepared project: the SHA-256 of
+`project.pbxproj`, `TARGETS` and `PREFIXES` in order, the exporter pin's `DIGEST`, and the SHA-256 of the
+body below the header, whose lines and paths must still pass the checks above. Anything else is refused,
+naming what differs. To make or refresh it, configure once on a Mac with
+`-DMAVERICKS_REGENERATE_XCODE_EXPORT=ON` (and `HOST_COMPILER`, `OUTPUT_DIR`): the export runs and is
+written to `COMMITTED` with its header, for committing. A product's macOS job that regenerates and diffs
+it, run when the upstream version or the exporter pin moves, keeps it honest.
+
 `MavericksResourceInputs` stages a chosen subset of a pinned zip archive, such as compiled nibs from an
 upstream release, without unpacking or running the rest:
 

@@ -1,0 +1,1 @@
+mavericks_export_xcode_sources can use a committed export, checked against the project's hash, so products build Xcode projects on Linux.

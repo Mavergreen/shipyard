@@ -3,7 +3,8 @@
 # usage: sh tests/xcode-inputs-test.sh
 #        mavericks-xcode-inputs and mavericks_export_xcode_sources against a fixture project and the
 #        pinned iTerm2 3.0.15 project: source-phase membership, multiplicity, paths with spaces, variant
-#        groups and models; every malformed or unsafe input refused before any generated CMake exists.
+#        groups and models; every malformed or unsafe input refused before any generated CMake exists;
+#        and regenerating the committed export (tests/xcode-export-committed-test.sh) reproduces it.
 #        MAVERICKS_HOST_TOOLS_CC names the compiler (default: clang-22 on 10.9, clang-22-cross on a
 #        modern Mac). Without one the test skips, unless SHIPYARD_ON_TARGET=1 (tests/maintainer-tests).
 set -eu
@@ -168,6 +169,16 @@ if export_ "$w/metal/fx.xcodeproj" "App;Lib Thing" "APP;LIB__THING" "$w/out-meta
   grep -q LIB__THING_NOT_COMPILED "$gm" && bad "exporter: a target with nothing uncompiled defines a NOT_COMPILED list"
 else
   bad "exporter refused a Metal shader: $(cat "$w/export.log")"
+fi
+
+echo "== committed: regenerating the fixture's committed export reproduces it byte for byte"
+if "$SC" -DMODULE_DIR="$root" -DPROJECT="$P" -DTARGETS="App;Lib Thing" -DPREFIXES="APP;LIB__THING" \
+    -DCOMMITTED="$w/committed.cmake" -DMAVERICKS_REGENERATE_XCODE_EXPORT=ON -DCOMPILER="$CC" -DOUT="$w/out-committed" \
+    -DRESULT="$w/result" -P "$fx/committed.cmake" > "$w/export.log" 2>&1; then
+  cmp -s "$w/committed.cmake" "$fx/committed.export.cmake" \
+    || bad "committed: the regenerated export differs from tests/fixtures/xcode-inputs/committed.export.cmake (commit the new one if the change is meant): $(diff "$fx/committed.export.cmake" "$w/committed.cmake" | head -6 | tr '\n' '|')"
+else
+  bad "committed: regenerating failed: $(cat "$w/export.log")"
 fi
 
 echo "== wrong_prefix, unknown_target"
