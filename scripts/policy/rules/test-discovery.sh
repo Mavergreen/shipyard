@@ -2,6 +2,7 @@
 # platform: host-agnostic
 # spec: tests/policy-tests-discovered-test.sh -- compare tracked suites with reachable, bound workflow discovery routes.
 set -eu
+LC_ALL=C;export LC_ALL
 [ "${1-}" = tests-discovered ] || exit 2
 shift
 root=;snapshot=;kind=auto

@@ -49,6 +49,15 @@ check() {
   { cat "$w/report";exit 1; }
 }
 check pass
+# spec: scripts/policy/rules/test-discovery.sh -- the verdict does not depend on the caller's locale or awk.
+utf8=$(locale -a 2>/dev/null | grep -i -m 1 -E '^(C|en_US)\.utf-?8$' || true)
+for impl in awk gawk;do
+ command -v "$impl" > /dev/null 2>&1 && [ -n "$utf8" ] || continue
+ mkdir -p "$w/bin-$impl";ln -sf "$(command -v "$impl")" "$w/bin-$impl/awk"
+ PATH="$w/bin-$impl:$PATH" LC_ALL=$utf8 sh "$here/scripts/policy/rules/test-discovery.sh" tests-discovered --kind product --root "$repo" --snapshot "$w/snapshot" > "$w/report" ||
+  { echo "FAIL: $impl in $utf8 cannot discover tests";exit 1; }
+ grep -q '^result	tests-discovered	pass' "$w/report" || { echo "FAIL: $impl in $utf8 changed the verdict";cat "$w/report";exit 1; }
+done
 cp "$w/call" "$release"
 check pass
 grep -qF '.github/workflows/linux.yml:suite/2' "$w/report"
