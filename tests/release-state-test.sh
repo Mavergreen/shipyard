@@ -31,6 +31,11 @@ echo 'int main(void){return 0;}' > "$w/a/main.c"
 got="$(sh "$S" --root "$w/a")"
 [ "$got" = "$GOLD" ] || { echo "FAIL: a SOURCE change must not move the digest -- a push that only changes code has nothing to realise: $got"; exit 1; }
 
+mk "$w/t"
+printf '%s\n' '' '## Trust' '' '- trust: none: no TLS' >> "$w/t/INGREDIENTS.md"
+got="$(sh "$S" --root "$w/t")"
+[ "$got" = "$GOLD" ] || { echo "FAIL: a trust attestation is not an ingredient -- seeding a \"## Trust\" line must not move the digest and mint a release: $got"; exit 1; }
+
 mk "$w/b"; printf 'CMAKE_VERSION=4.4.4\nOTHER=ignored\n' > "$w/b/pins.env"
 got="$(sh "$S" --root "$w/b")"
 want='v1:sha256:405b7fdda86a03f4ef636aceb3c7c819fe5d93208118cd365a0b962cb37c8004'
