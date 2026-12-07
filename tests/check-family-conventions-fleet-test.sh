@@ -1,7 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic
-# spec: .superpowers/plans/2026-12-07-fast-enforcement.md Task 4 -- the gate runs the pinned
-#       mavergreen-fleet check first; its findings fail the gate, a clean check leaves the shell checks
+# spec: scripts/check-family-conventions.sh -- the gate runs the pinned mavergreen-fleet check
+#       first; its findings fail the gate, a clean check leaves the shell checks
 #       running, and a fleet that cannot be had fails the gate rather than skipping it.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"

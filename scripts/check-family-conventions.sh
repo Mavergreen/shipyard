@@ -22,8 +22,8 @@ ci_mentions() {  # $1 = pattern. -e so a pattern starting with '-' (--notes-file
 
 status=0
 fail() { echo "check-family-conventions: $1" >&2; echo "    fix: $2" >&2; status=1; }
-# spec: .superpowers/plans/2026-12-07-fast-enforcement.md Task 4 -- the pinned mavergreen-fleet check
-#       judges the repo first; a fleet that cannot be had fails the gate, never skips it.
+# spec: tests/check-family-conventions-fleet-test.sh -- the pinned mavergreen-fleet check judges
+#       the repo first; a fleet that cannot be had fails the gate, never skips it.
 if FLEET="$(sh "$SELF/fetch_fleet.sh" "$SELF/../components/fleet")"; then
   "$FLEET" check --grandfathered "$SELF/conventions-grandfathered" . || fail "mavergreen-fleet check found the problems above" \
                            "fix each line; mavergreen-fleet check --rule NAME . reruns one rule"
