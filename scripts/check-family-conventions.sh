@@ -22,6 +22,15 @@ ci_mentions() {  # $1 = pattern. -e so a pattern starting with '-' (--notes-file
 
 status=0
 fail() { echo "check-family-conventions: $1" >&2; echo "    fix: $2" >&2; status=1; }
+# spec: .superpowers/plans/2026-12-07-fast-enforcement.md Task 4 -- the pinned mavergreen-fleet check
+#       judges the repo first; a fleet that cannot be had fails the gate, never skips it.
+if FLEET="$(sh "$SELF/fetch_fleet.sh" "$SELF/../components/fleet")"; then
+  "$FLEET" check --grandfathered "$SELF/conventions-grandfathered" . || fail "mavergreen-fleet check found the problems above" \
+                           "fix each line; mavergreen-fleet check --rule NAME . reruns one rule"
+else
+  fail "could not get the pinned mavergreen-fleet (components/fleet/version) to run its check" \
+       "see fetch_fleet's message above; MAVERGREEN_FLEET names a mavergreen-fleet at the pin"
+fi
 # spec: SKILL.md "Vendored upstream trees" -- every content scan below lists tracked files through
 #       lib/vendored.sh, which drops a declared vendored tree; on a refusal it drops nothing.
 if [ -f "$SELF/lib/vendored.sh" ]; then

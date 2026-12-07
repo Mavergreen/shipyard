@@ -21,6 +21,15 @@
     },
     {
       "customType": "regex",
+      "description": "The fleet release whose mavergreen-fleet check runs first in check-family-conventions.sh (components/fleet/version, a bare YYYYMMDD.N tag). scripts/fetch_fleet.sh fetches it, verified against the release's SHA256SUMS. A bump changes what every family repo's conventions gate judges, so it lands only after the family dry run is clean.",
+      "managerFilePatterns": ["/^components/fleet/version$/"],
+      "matchStrings": ["^(?<currentValue>\\S+)\\s*$"],
+      "depNameTemplate": "Mavergreen/fleet",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "regex:^(?<major>\\d{8})\\.(?<minor>\\d+)$"
+    },
+    {
+      "customType": "regex",
       "description": "The cmake product shipyard's launchers run and its pkg requires (components/cmake/version). install@v1 installs this release, verified against its SHA256SUMS; a bump releases shipyard on green.",
       "managerFilePatterns": ["/^components/cmake/version$/"],
       "matchStrings": ["^(?<currentValue>\\S+)\\s*$"],
