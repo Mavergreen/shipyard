@@ -32,7 +32,7 @@ retain_legacy() {
    exit 0
   fi
  done
- # spec: 1d94a834357dcc53857b40a45eaf7ea5b93dd2b3, tests/check-family-conventions-*-test.sh -- retain the original strict Linux regression entry points during migration.
+ # spec: tests/check-family-conventions-*-test.sh -- retain the original strict Linux regression entry points during migration.
  for number in 1 2 3 4 5 7 8 9 10;do
   path=tests/check-family-conventions-$number-test.sh
   if ! awk -F '\t' -v path="$path" '$1=="subject" && $2==path && $7=="tracked" {found=1} END{exit !found}' "$snapshot";then

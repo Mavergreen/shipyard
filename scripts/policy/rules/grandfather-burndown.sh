@@ -30,7 +30,7 @@ if ! awk -F '\t' '
 fi
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-grandfather-burndown.XXXXXX");trap 'rm -rf "$w"' EXIT
 # spec: scripts/policy/explain/legacy-grandfather-burndown.md -- the frozen conventions inventory fixes the allowance independently of edits to the measured list.
-anchor=1d94a834357dcc53857b40a45eaf7ea5b93dd2b3
+anchor=d8f9943b21b86173d1d504a82fb9c46e414de12f
 export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null
 git_read() { sh "$SELF/git-read.sh" "$root" "$@"; }
 if ! awk -F '\t' '$1=="identity" && $2=="mode" && $3=="git" {found=1} END{exit !found}' "$snapshot" ||

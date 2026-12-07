@@ -5,7 +5,7 @@ set -eu
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd -P)
 w=$(mktemp -d "${TMPDIR:-/tmp}/policy-grandfather-burndown.XXXXXX");trap 'rm -rf "$w"' EXIT
 r=$w/repo
-anchor=1d94a834357dcc53857b40a45eaf7ea5b93dd2b3
+anchor=d8f9943b21b86173d1d504a82fb9c46e414de12f
 git init -q "$r"
 git -C "$r" config user.name 'Policy fixture'
 git -C "$r" config user.email 'policy@example.invalid'

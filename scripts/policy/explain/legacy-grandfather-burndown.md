@@ -4,7 +4,7 @@ State: implemented for the authored grandfathering table in Shipyard's checkout.
 
 The checkout checker verifies sorted unique records and binds standalone
 exceptions to the registered owner. It compares first-parent versions of
-the actual table from the frozen conventions inventory at `1d94a834` through
+the actual table from the frozen conventions inventory at `d8f9943b` through
 the current checkout. A new row or an attempt to restore a retired row fails
 even when the count stays unchanged. Incomplete history blocks the proof.
 The existing regeneration command still gathers observations from callers and
