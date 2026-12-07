@@ -57,10 +57,10 @@ function provides_gate(wf,j, target,k,child,condition) {
  }
  return 0
 }
-# spec: tests/lifecycle-preflight-test.sh -- the target is copied to a string first: GNU awk 5.2 frees a never-assigned
-#       array element passed here (a job without uses) and then reads it, corrupting the heap.
+# spec: tests/lifecycle-preflight-test.sh -- a job without uses must not reach a function as a never-assigned element:
+#       GNU awk 5.2 then frees it twice and 5.3 aborts reading it ("fixtype: expected Node_val").
+function uses_of(wf,j) {return ((wf,j) in uses)?uses[wf,j]:""}
 function publisher_target(target) {
- target=target ""
  return target~/^[.]\/[.]github\/workflows\/publish-release[.]ya?ml$/ ||
         tolower(target)~/^mavergreen\/shipyard\/[.]github\/workflows\/publish-release[.]ya?ml@v1([.][0-9]+[.][0-9]+)?$/
 }
@@ -150,7 +150,7 @@ END {
    applicable=registered[wf,"version-check"]
    for(i=1;i<=jobs[wf];i++) {
     j=job[wf,i]
-    if(publisher_target(uses[wf,j]) || likely_linux(wf,j)=="mac")applicable=1
+    if(publisher_target(uses_of(wf,j)) || likely_linux(wf,j)=="mac")applicable=1
    }
    if(!applicable)continue
    if(!registered[wf,"version-check"]) {
@@ -167,7 +167,7 @@ END {
    if(platform=="unknown") {
     record("blocked",subject,"runner or reusable source cannot be verified","use a literal runner or fully resolved local workflow");continue
    }
-   publisher=(contract=="version-linux-gate" && publisher_target(uses[wf,j]))
+   publisher=(contract=="version-linux-gate" && publisher_target(uses_of(wf,j)))
    if(platform!="mac" && !publisher)continue
    outcome=required_linux(wf,j)
    if(publisher) {

@@ -1,9 +1,12 @@
 # platform: host-agnostic
 # spec: tests/policy-artifact-gate-wired-test.sh -- match a required final conformance stream to the exact collected and published directory.
 BEGIN {FS="\t"}
+# spec: tests/policy-artifact-gate-wired-test.sh -- a user function never receives a never-assigned element:
+#       GNU awk 5.3 aborts reading it back once the function has modified its parameter.
+function val(key) {return (key in value)?value[key]:""}
 function compact(text) {gsub(/[ \t\r\n]/,"",text);return text}
 function required(node, cond,foreground) {
- cond=compact(value[node "/if"])
+ cond=compact(val(node "/if"))
  foreground=(!(node "/continue-on-error" in kind) ||
              (type[node "/continue-on-error"]=="boolean" && value[node "/continue-on-error"]=="false"))
  return foreground && (cond=="" || cond=="success()" || cond=="${{success()}}")
@@ -23,7 +26,7 @@ function a_normal_publisher(node, cond) {
          (type[node "/continue-on-error"]=="boolean" && value[node "/continue-on-error"]=="false"))
 }
 function source_checkout(step, ref,repo,path) {
- ref=compact(value[step "/with/ref"]);repo=compact(value[step "/with/repository"]);path=value[step "/with/path"]
+ ref=compact(val(step "/with/ref"));repo=compact(val(step "/with/repository"));path=value[step "/with/path"]
  return required(step) && (ref=="" || ref=="${{github.sha}}") &&
         (repo=="" || repo=="${{github.repository}}") && (path=="" || path==".")
 }
@@ -208,8 +211,8 @@ function inspect_uploads(job, path,i,step,target,checked,installed,self_scripts,
    if(name~/^[A-Za-z0-9_.-]+$/) {
     upload_count[name]++
     if(job_required && required(step)) {
-     if(checked!="" && verified_paths(value[step "/with/path"],checked))verified_upload[name]=job
-     else if(unresolved_directory!="" && verified_paths(value[step "/with/path"],unresolved_directory))
+     if(checked!="" && verified_paths(val(step "/with/path"),checked))verified_upload[name]=job
+     else if(unresolved_directory!="" && verified_paths(val(step "/with/path"),unresolved_directory))
       unresolved_upload[name]=job
     }
    }
@@ -217,14 +220,14 @@ function inspect_uploads(job, path,i,step,target,checked,installed,self_scripts,
   }
   if(!ready || !step_shell(step,path) ||
      step "/env/SHIPYARD_SCRIPTS" in kind || step "/env/MAVERICKS_ROOT" in kind || step "/env/DIST" in kind) {checked="";continue}
-  if(checked!="" && known_read_only(value[step "/run"],checked,self_scripts,installed))continue
+  if(checked!="" && known_read_only(val(step "/run"),checked,self_scripts,installed))continue
   if(checked!="") {
-   unresolved_directory=(writes_checked_directory(value[step "/run"],checked)?"":checked)
-  } else if(unresolved_directory!="" && writes_checked_directory(value[step "/run"],unresolved_directory))
+   unresolved_directory=(writes_checked_directory(val(step "/run"),checked)?"":checked)
+  } else if(unresolved_directory!="" && writes_checked_directory(val(step "/run"),unresolved_directory))
    unresolved_directory=""
-  exported=declared_dist(value[step "/run"],installed)
+  exported=declared_dist(val(step "/run"),installed)
   if(exported!="-")dist_root=(required(step)?exported:"")
-  gate=(required(step)?inspect_gate(value[step "/run"],self_scripts,installed):"")
+  gate=(required(step)?inspect_gate(val(step "/run"),self_scripts,installed):"")
   if(gate!="")unresolved_directory=""
   checked=gate
  }
