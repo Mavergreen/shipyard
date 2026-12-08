@@ -14,9 +14,36 @@
 #          same one key while still reporting the file's other, genuinely-ingredient keys.
 #          --own-upstream prints those own-upstream-paths entries instead, one per line.
 set -eu
-OWN_ONLY=no
+OWN_ONLY=no; CALLER_ONLY=no
+if [ "${1:-}" = --caller-only ]; then CALLER_ONLY=yes; shift; fi
 if [ "${1:-}" = --own-upstream ]; then OWN_ONLY=yes; shift; fi
 caller="${1:-.github/workflows/repackage-on-ingredient-bump.yml}"
+# spec: tests/ingredient-pins-test.sh "declared state" -- INGREDIENTS.md's "## Declared state" names pins
+#       too: every entry but `upstream` is an ingredient, and an upstream that is one KEY of a file prints that
+#       file as "path:KEY", the caller's own-upstream form, so its other keys stay ingredients. While a repo
+#       still has its repackage caller (being retired, QUEUE 230) the two lists are unioned, so retiring it
+#       changes nothing until its wave commit moves any caller-only pin into the Declared state.
+_ds=""; [ "$CALLER_ONLY" = yes ] || _ds="$(sh "$(cd "$(dirname "$0")" && pwd)/declared-state.sh" .)"
+declared_pins() {
+  _up="$(printf '%s\n' "$_ds" | awk -F'\t' '$1 == "upstream" { print $2 }')"
+  if [ "$OWN_ONLY" = yes ]; then [ -z "$_up" ] || printf '%s\n' "$_up"; return 0; fi
+  case "$_up" in *:*) _upfile="${_up%%:*}" ;; *) _upfile="$_up" ;; esac
+  printf '%s\n' "$_ds" | awk -F'\t' -v up="$_up" -v upfile="$_upfile" '
+    $1 == "upstream" { next }
+    { p = $2; if (p ~ /:/) sub(/:[^:]*$/, "", p)
+      if (p == upfile) { if (up ~ /:/) print up; next }
+      print p }'
+}
+if [ -n "$_ds" ]; then
+  # spec: tests/ingredient-pins-test.sh "declared state" -- a path the caller also lists prints once, the
+  #       caller's path:KEY form winning over a bare path for the same file
+  _own=""; [ "$OWN_ONLY" = no ] || _own=--own-upstream
+  { declared_pins; [ ! -f "$caller" ] || sh "$0" --caller-only $_own "$caller"; } \
+    | awk '{ f = $0; sub(/:.*/, "", f)
+             if (!(f in val)) { ord[++n] = f; val[f] = $0 } else if ($0 ~ /:/) val[f] = $0 }
+           END { for (i = 1; i <= n; i++) print val[ord[i]] }'
+  exit 0
+fi
 [ -f "$caller" ] || exit 0
 
 # spec: tests/ingredient-pins-test.sh -- both YAML forms the family uses: paths: ['a', 'b']  and

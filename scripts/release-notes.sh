@@ -329,6 +329,11 @@ default_caller="$MAVERICKS_ROOT/.github/workflows/repackage-on-ingredient-bump.y
 is_caller() {
   grep -v '^[[:space:]]*#' "$1" 2>/dev/null | grep -Fq 'repackage-on-ingredient-bump.yml'
 }
+# spec: scripts/ingredient-pins.sh -- it also reads the Declared state,
+#       so a repo whose caller has retired still names its pins, and its notes never call a real bump
+#       packaging-only
+DECLARED="$(cd "$MAVERICKS_ROOT" && sh "$SELF/declared-state.sh" .)" \
+  || die "declared-state.sh cannot read INGREDIENTS.md's Declared state (see the complaint above)"
 if [ -f "$default_caller" ] && is_caller "$default_caller"; then
   CALLER="$default_caller"
 else
@@ -343,7 +348,10 @@ else
     || die "more than one workflow names repackage-on-ingredient-bump.yml and none of them is at the conventional path .github/workflows/repackage-on-ingredient-bump.yml, so which one defines this repo's ingredient pins is ambiguous: $candidates (rename the real caller to the conventional path, or drop the mention from the other)"
 fi
 PINS=""
-if [ -n "$CALLER" ]; then
+if [ -n "$DECLARED" ]; then
+  PINS="$(cd "$MAVERICKS_ROOT" && sh "$SELF/ingredient-pins.sh" ${CALLER:+"$CALLER"})" \
+    || die "ingredient-pins.sh failed reading the Declared state's pins"
+elif [ -n "$CALLER" ]; then
   PINS="$(sh "$SELF/ingredient-pins.sh" "$CALLER")" \
     || die "ingredient-pins.sh failed reading the pins $CALLER watches; a repackage caller whose pins cannot be read must not ship notes that call it packaging-only"
   [ -n "$PINS" ] || die "$CALLER calls repackage-on-ingredient-bump.yml but ingredient-pins.sh found no pins in it (check its 'paths:' list and own-upstream-paths)"

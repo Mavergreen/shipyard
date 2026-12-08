@@ -185,3 +185,56 @@ out="$(sh "$S" | tr '\n' ' ')"
   || { echo "FAIL: the last matching pattern decides, as in GitHub's paths filter (block form): a positive pattern after a '!' one re-includes its files, and the '!' still excludes the rest: got '$out'"; exit 1; }
 
 echo "PASS: ingredient-pins"
+
+# spec: scripts/ingredient-pins.sh -- with a "## Declared state" section, it is the
+#       source of truth: every entry but `upstream` is an ingredient, and the caller (being retired) is not read
+cd "$work" && rm -rf ds && mkdir ds && cd ds
+git init -q -b main .; git config user.email t@example.com; git config user.name tester
+mkdir -p .github/workflows components/golang components/longboat
+printf '1.26.5\n' > UPSTREAM_VERSION; printf 'x\n' > components/golang/version; printf 'y\n' > components/longboat/version
+printf 'SWIFT_VERSION=6.2\nLLVM_REF=abc\n' > pins.env
+cat > INGREDIENTS.md <<'MD'
+# x
+
+## Declared state
+
+- upstream: UPSTREAM_VERSION
+- golang: components/golang/version
+MD
+cat > .github/workflows/repackage-on-ingredient-bump.yml <<'YML'
+on:
+  push:
+    branches: [main]
+    paths: ['components/**']
+jobs:
+  repackage:
+    uses: Mavergreen/shipyard/.github/workflows/repackage-on-ingredient-bump.yml@v1
+    with:
+      own-upstream-paths: UPSTREAM_VERSION
+YML
+git add -A; git commit -qm ds
+out="$(sh "$S")"
+[ "$(echo $out)" = "components/golang/version components/longboat/version" ] || { echo "FAIL: while the caller exists, its pins and the declared ones are unioned, each once: got '$out'"; exit 1; }
+out="$(sh "$S" .github/workflows/repackage-on-ingredient-bump.yml)"
+[ "$(echo $out)" = "components/golang/version components/longboat/version" ] || { echo "FAIL: the same union when the caller is named: got '$out'"; exit 1; }
+out="$(sh "$S" --own-upstream)"
+[ "$out" = UPSTREAM_VERSION ] || { echo "FAIL: --own-upstream is the declared upstream: got '$out'"; exit 1; }
+rm .github/workflows/repackage-on-ingredient-bump.yml
+out="$(sh "$S")"
+[ "$out" = components/golang/version ] || { echo "FAIL: with the caller gone, the declared state alone names the pins (no test-only longboat): got '$out'"; exit 1; }
+
+# spec: tests/ingredient-pins-test.sh -- swift's shape: the upstream is one KEY of a shared pins file, the file's other keys are ingredients
+cat > INGREDIENTS.md <<'MD'
+# x
+
+## Declared state
+
+- upstream: pins.env:SWIFT_VERSION
+- llvm: pins.env:LLVM_REF
+- golang: components/golang/version
+MD
+out="$(sh "$S" | tr '\n' ' ')"
+[ "$out" = "pins.env:SWIFT_VERSION components/golang/version " ] || { echo "FAIL: a file holding the upstream KEY is printed in the path:KEY exclusion form, once: got '$out'"; exit 1; }
+out="$(sh "$S" --own-upstream)"
+[ "$out" = pins.env:SWIFT_VERSION ] || { echo "FAIL: --own-upstream keeps the path:KEY form: got '$out'"; exit 1; }
+echo "PASS declared state"

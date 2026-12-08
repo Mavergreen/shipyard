@@ -1,0 +1,1 @@
+Release notes read a product's pinned versions from its Declared state too, so they keep naming what moved once automatic repackaging is retired.
