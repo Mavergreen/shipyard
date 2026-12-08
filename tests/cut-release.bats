@@ -9,7 +9,7 @@ setup() {
   cat > "$WORK/bin/gh" <<'EOF'
 #!/bin/sh
 case "$1 $2" in
-  "run list") case "$*" in *workflow_dispatch*) cat "$STUB/newrun" 2>/dev/null ;; *) cat "$STUB/inflight" 2>/dev/null ;; esac; exit 0 ;;
+  "run list") case "$*" in *workflow_dispatch*) [ ! -f "$STUB/log" ] || cat "$STUB/newrun" 2>/dev/null; cat "$STUB/prior" 2>/dev/null ;; *) cat "$STUB/inflight" 2>/dev/null ;; esac; exit 0 ;;
   "api repos/Mavergreen/thing/contents/.github/workflows/release.yml?ref=main"|"api repos/Mavergreen/thing/contents/.github/workflows/release.yml?ref=try-a-thing") base64 < "$STUB/release.yml"; exit 0 ;;
   "release view") n=$(cat "$STUB/views" 2>/dev/null || echo 0); echo $((n + 1)) > "$STUB/views"
     if [ "$n" -eq 0 ]; then cat "$STUB/before" 2>/dev/null; else cat "$STUB/after" 2>/dev/null; fi; exit 0 ;;
@@ -133,4 +133,22 @@ dispatch_inputs() {  # the release.yml's workflow_dispatch inputs, one name per 
   [ "$status" -eq 0 ]
   [ "$(cat "$STUB/polls")" -ge 4 ]
   [[ "$output" == *"released 1.0-mavericks.2"* ]] || false
+}
+
+@test "finds the new run however the clocks differ: the one not listed before the dispatch" {
+  dispatch_inputs local_release
+  printf '4241\n4240\n' > "$STUB/prior"
+  echo 1.0-mavericks.2 > "$STUB/after"
+  run sh "$HELPER" thing
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"actions/runs/4242"* ]] || false
+}
+
+@test "says so when no run appears that was not there before the dispatch" {
+  dispatch_inputs local_release
+  printf '4241\n' > "$STUB/prior"
+  : > "$STUB/newrun"
+  run sh "$HELPER" thing
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"found no new run"* ]] || false
 }

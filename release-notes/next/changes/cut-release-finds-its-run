@@ -1,0 +1,1 @@
+cut-release.sh now finds the release it started even when this computer's clock runs ahead of GitHub's, instead of reporting that no release started.

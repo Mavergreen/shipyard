@@ -52,7 +52,13 @@ if [ "$mode" = publish ]; then
 fi
 
 before="$(gh release view -R "$repo" --json tagName --jq .tagName 2>/dev/null || :)"
-since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+_tmp="${TMPDIR:-/tmp}"
+prior="$(mktemp "${_tmp%/}/cut-release.XXXXXX")"; trap 'rm -f "$prior"' EXIT
+dispatch_runs() {
+  gh run list -R "$repo" --workflow "$wf" --branch "$ref" --event workflow_dispatch --limit 20 \
+    --json databaseId --jq '.[].databaseId'
+}
+dispatch_runs > "$prior" || die "could not list $repo's $wf runs"
 if [ -n "$field" ]; then
   gh workflow run "$wf" -R "$repo" --ref "$ref" -f "$field" >/dev/null || die "could not dispatch $repo's $wf"
   echo "cut-release: dispatched $repo's $wf on $ref with -f $field"
@@ -61,11 +67,12 @@ else
   echo "cut-release: dispatched $repo's $wf on $ref"
 fi
 
+# platform: the new run is the newest one not listed before the dispatch. A createdAt cutoff from
+#           this host's clock missed it whenever the clock ran ahead of GitHub's (codex-cli, recaulk).
 run=""; n=0
-while [ -z "$run" ] && [ "$n" -lt 24 ]; do
+while [ -z "$run" ] && [ "$n" -lt 60 ]; do
   sleep "$poll"; n=$((n + 1))
-  run="$(gh run list -R "$repo" --workflow "$wf" --branch "$ref" --event workflow_dispatch --limit 5 \
-    --json databaseId,createdAt --jq "[.[] | select(.createdAt >= \"$since\")][0].databaseId // \"\"")"
+  run="$(dispatch_runs | awk -v f="$prior" 'BEGIN { while ((getline l < f) > 0) seen[l] } !($0 in seen) { print; exit }')" || run=""
 done
 [ -n "$run" ] || die "dispatched, but found no new run of $wf on $ref; look at https://github.com/$repo/actions"
 echo "cut-release: watching https://github.com/$repo/actions/runs/$run"
