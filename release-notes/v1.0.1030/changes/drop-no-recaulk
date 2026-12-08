@@ -1,0 +1,1 @@
+MAVERICKS_NO_RECAULK is gone: avxemu, its only user, now links Recaulk with MAVERICKS_RECAULK_NO_CPU_DISPATCH.
