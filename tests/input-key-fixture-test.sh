@@ -95,7 +95,7 @@ rc=0; fx bad > "$W/o" 2> "$W/e" || rc=$?
 check fail-rc1 same_ "$rc" 1
 check fail-no-entry absent "$FDIR/$kb"
 check fail-no-lock absent "$FDIR/$kb.lock"
-check fail-no-tmp sh -c 'for f in "$1"/*.tmp.*; do [ -e "$f" ] && exit 1; done; exit 0' sh "$FDIR/$kb"
+check fail-no-tmp sh -c 'for f in "$1".tmp.*; do [ -e "$f" ] && exit 1; done; exit 0' sh "$FDIR/$kb"
 logp="$(head -n 1 "$W/e")"
 check fail-log-named exists "$logp"
 check fail-log-has-output has "$logp" oops-from-fixture
@@ -160,6 +160,55 @@ check evict-cap-all-older-gone sh -c '[ ! -e "$1" ] && [ ! -e "$2" ]' sh "$pcb" 
 check evict-cap-just-published-stays exists "$pcd/f"
 unset SHIPYARD_FIXTURE_CAP_KB SHIPYARD_FIXTURE_MAX_AGE_DAYS
 
+
+# spec: scripts/lib/input-key.sh fixture_path -- case partial-lock
+wipe
+mkfix part 'echo x >> "$COUNT"; echo built > "$2/f"'
+kp="$(keyof part)"
+mkdir -p "$FDIR/$kp.lock"; echo "$(hostname):" > "$FDIR/$kp.lock/holder"
+t0="$(date +%s)"
+rc=0; ( SHIPYARD_FIXTURE_WAIT=2; export SHIPYARD_FIXTURE_WAIT; fx part ) > "$W/o" 2> "$W/e" || rc=$?
+check partial-lock-fresh-is-waited-for same_ "$rc" 1
+check partial-lock-fresh-kept exists "$FDIR/$kp.lock"
+touch -t 202001010000 "$FDIR/$kp.lock"
+rc=0; ( SHIPYARD_FIXTURE_WAIT=2; export SHIPYARD_FIXTURE_WAIT; fx part ) > "$W/o" 2> "$W/e" || rc=$?
+check partial-lock-old-broken same_ "$rc" 0
+check partial-lock-old-built same_ "$(runs)" 1
+
+# spec: scripts/lib/input-key.sh ik_lock_break -- case break-race: a break mutex left by a dead breaker
+#       is cleared when old, and held while fresh
+wipe
+mkfix brk 'echo x >> "$COUNT"; echo built > "$2/f"'
+kk="$(keyof brk)"
+sh -c 'exit 0' & dp=$!; wait "$dp" || true
+mkdir -p "$FDIR/$kk.lock" "$FDIR/$kk.tmp.brk"; echo "$(hostname):$dp" > "$FDIR/$kk.lock/holder"
+rc=0; ( SHIPYARD_FIXTURE_WAIT=2; export SHIPYARD_FIXTURE_WAIT; fx brk ) > "$W/o" 2> "$W/e" || rc=$?
+check break-race-fresh-mutex-waited-for same_ "$rc" 1
+touch -t 202001010000 "$FDIR/$kk.tmp.brk"
+rc=0; ( SHIPYARD_FIXTURE_WAIT=2; export SHIPYARD_FIXTURE_WAIT; fx brk ) > "$W/o" 2> "$W/e" || rc=$?
+check break-race-old-mutex-cleared same_ "$rc" 0
+check break-race-mutex-gone absent "$FDIR/$kk.tmp.brk"
+# spec: scripts/lib/input-key.sh ik_lock_break -- a lock that is live when the breaker looks again
+#       (it was retaken after the caller read a dead holder) must stay
+mkdir -p "$FDIR/live.lock"; echo "$(hostname):$$" > "$FDIR/live.lock/holder"
+(ik_lock_break "$FDIR/live.lock" "$(hostname):$dp" "$(hostname)") || true
+check break-race-live-lock-kept exists "$FDIR/live.lock"
+(ik_lock_break "$FDIR/live.lock" "$(hostname):$$" "$(hostname)") || true
+check break-race-live-lock-still-kept exists "$FDIR/live.lock"
+rm -rf "$FDIR/live.lock"
+
+# spec: scripts/lib/input-key.sh fixture_path -- case lost-lock: a lock retaken mid-build is not published
+#       over and not released
+wipe
+mkfix lost 'echo x >> "$COUNT"; echo other:9 > "$LOCKH"; echo built > "$2/f"'
+kl="$(keyof lost)"; LOCKH="$FDIR/$kl.lock/holder"; export LOCKH
+rc=0; fx lost > "$W/o" 2> "$W/e" || rc=$?
+check lost-lock-rc1 same_ "$rc" 1
+check lost-lock-named has "$W/e" "lost"
+check lost-lock-not-published absent "$FDIR/$kl"
+check lost-lock-successor-kept has "$FDIR/$kl.lock/holder" other:9
+check lost-lock-no-tmp sh -c 'for f in "$1".tmp.*; do [ -e "$f" ] && exit 1; done; exit 0' sh "$FDIR/$kl"
+
 # spec: scripts/lib/input-key.sh fixture_path -- case no-cache
 wipe
 mkfix nc 'echo x >> "$COUNT"; echo built > "$2/f"'
@@ -181,6 +230,11 @@ check honesty-undeclared-fails same_ "$rc" 1
 rc=0; hn="$(fx hbad 2> "$W/e")" || rc=$?
 check honesty-off-undeclared-succeeds same_ "$rc" 0
 check honesty-cache-untouched-by-honesty absent "$FDIR/$(keyof hok)"
+mkfix hrel 'cat other.txt > "$2/o"'
+rc=0; ( SHIPYARD_FIXTURE_HONESTY=1; export SHIPYARD_FIXTURE_HONESTY; fx hrel ) > "$W/o" 2> "$W/e" || rc=$?
+check honesty-undeclared-relative-fails same_ "$rc" 1
+rc=0; hr="$(fx hrel 2> "$W/e")" || rc=$?
+check honesty-off-relative-succeeds same_ "$rc" 0
 
 # spec: scripts/lib/input-key.sh fixture_path -- case ci
 wipe

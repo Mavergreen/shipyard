@@ -289,30 +289,33 @@ ik_stage() (
 # spec: tests/input-key-fixture-test.sh "evict-*" -- ik_evict FDIR KEEP: remove entries whose .used is
 #       older than SHIPYARD_FIXTURE_MAX_AGE_DAYS, then the oldest-used ones until FDIR is under
 #       SHIPYARD_FIXTURE_CAP_KB; KEEP (the entry just published) and any *.lock or *.tmp.* are never
-#       touched. Entries are read-only, so each removal makes them writable first.
+#       touched. Entries are read-only, so each removal makes them writable first. A victim that
+#       survives its removal (another user's, on a shared home) ends the loop rather than spinning.
 ik_evict() (
   fdir=$1; keep=$2
   age=${SHIPYARD_FIXTURE_MAX_AGE_DAYS:-7}; cap=${SHIPYARD_FIXTURE_CAP_KB:-20971520}
   cd "$fdir" || return 0
+  work="$(mktemp "${TMPDIR:-/tmp}/input-key-evict.XXXXXX")" || return 1
   # platform: find -mtime +N means "more than N whole days old" on both BSD and GNU find.
-  find . -maxdepth 2 -name .used -type f -mtime "+$age" -print 2>/dev/null | sed 's|^\./||; s|/\.used$||' > "$fdir.ev.$$" || true
+  find . -maxdepth 2 -name .used -type f -mtime "+$age" -print 2>/dev/null | sed 's|^\./||; s|/\.used$||' > "$work" || true
   while IFS= read -r k; do
     ik_evictable "$k" "$keep" || continue
     chmod -R u+w "$k" 2>/dev/null || true
     rm -rf "$k"
-  done < "$fdir.ev.$$"
+  done < "$work"
   while [ "$(ik_evsize)" -gt "$cap" ]; do
     # platform: ls -t sorts by mtime on BSD and GNU alike; keys are hex, so word splitting is safe.
-    ls -tr */.used 2>/dev/null | sed 's|/\.used$||' > "$fdir.ev.$$" || true
+    ls -tr */.used 2>/dev/null | sed 's|/\.used$||' > "$work" || true
     victim=
     while IFS= read -r k; do
       if ik_evictable "$k" "$keep"; then victim=$k; break; fi
-    done < "$fdir.ev.$$"
+    done < "$work"
     [ -n "$victim" ] || break
     chmod -R u+w "$victim" 2>/dev/null || true
     rm -rf "$victim"
+    [ ! -e "$victim" ] || break
   done
-  rm -f "$fdir.ev.$$"
+  rm -f "$work"
   return 0
 )
 
@@ -335,18 +338,52 @@ ik_evictable() {
   [ "$1" != "$2" ] && [ -d "$1" ]
 }
 
-# spec: tests/input-key-fixture-test.sh "fail" -- ik_fx_run SCRIPT SRC OUT SCRATCH LOG: the fixture's
-#       contract: sh SCRIPT SRC OUT with TMPDIR at SCRATCH, output to LOG.
+# spec: tests/input-key-fixture-test.sh "honesty-undeclared-relative" -- ik_fx_run SCRIPT SRC OUT SCRATCH LOG:
+#       the fixture's contract: sh SCRIPT SRC OUT from SRC (so a relative read sees what an absolute
+#       one does, and in honesty mode nothing undeclared), with TMPDIR at SCRATCH, output to LOG.
 ik_fx_run() {
   mkdir -p "$4" || return 1
-  TMPDIR="$4" sh "$1" "$2" "$3" > "$5" 2>&1
+  (cd "$2" && TMPDIR="$4" sh "$1" "$2" "$3") > "$5" 2>&1
 }
 
-# spec: tests/input-key-fixture-test.sh "fail" -- ik_fx_cleanup TMP LOCK: the exit trap. It must not
-#       change the exit status (a failing chmod on an already-removed TMP would), so it ends in true.
+# spec: tests/input-key-fixture-test.sh "lost-lock" -- ik_fx_cleanup TMP LOCK MINE: the exit trap. It must
+#       not change the exit status (a failing chmod on an already-removed TMP would), so it ends in
+#       true, and it removes LOCK only while its holder is still MINE: a lock someone else took after
+#       ours was broken is theirs. MINE empty means we died between mkdir and writing the holder.
 ik_fx_cleanup() {
   if [ -n "$1" ]; then chmod -R u+w "$1" 2>/dev/null || true; rm -rf "$1"; fi
-  rm -rf "$2"
+  ik_h="$(cat "$2/holder" 2>/dev/null)" || ik_h=
+  if [ "$ik_h" = "$3" ]; then rm -rf "$2"; fi
+  return 0
+}
+
+# spec: tests/input-key-fixture-test.sh "stale-lock", "partial-lock" -- ik_lock_stale LOCK HOLDER HOST:
+#       0 when nobody can be holding LOCK: a "host:pid" holder on HOST whose pid is gone, or a holder
+#       that is empty or malformed (its taker died mid-write) on a lock over a minute old.
+ik_lock_stale() {
+  case $2 in
+    ?*:[0-9]*)
+      case ${2##*:} in *[!0-9]*) ;; *)
+        [ "${2%:*}" = "$3" ] && ! kill -0 "${2##*:}" 2>/dev/null
+        return;;
+      esac;;
+  esac
+  # platform: find -mmin +1 is "over a minute" on BSD and GNU find.
+  [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]
+}
+
+# spec: tests/input-key-fixture-test.sh "stale-lock", "break-race" -- ik_lock_break LOCK HOLDER HOST: remove a
+#       stale LOCK. Breakers take <lock>.tmp.brk one at a time and, inside it, look at the holder
+#       again: a lock taken fresh since the caller read HOLDER is alive and stays. Only breakers
+#       remove another's lock and a live holder only its own, so nothing replaces the lock between
+#       the second look and the removal. A break mutex over a minute old is its breaker's corpse.
+ik_lock_break() {
+  ik_b="${1%.lock}.tmp.brk"
+  if [ -d "$ik_b" ] && [ -n "$(find "$ik_b" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rmdir "$ik_b" 2>/dev/null || true; fi
+  mkdir "$ik_b" 2>/dev/null || return 1
+  ik_cur="$(cat "$1/holder" 2>/dev/null)" || ik_cur=
+  if [ -d "$1" ] && [ "$ik_cur" = "$2" ] && ik_lock_stale "$1" "$ik_cur" "$3"; then rm -rf "$1"; fi
+  rmdir "$ik_b"
   return 0
 }
 
@@ -388,14 +425,11 @@ fixture_path() (
   while :; do
     if mkdir "$lock" 2>/dev/null; then break; fi
     holder="$(cat "$lock/holder" 2>/dev/null)" || holder=
-    hh=${holder%:*}; hp=${holder##*:}
     # spec: tests/input-key-fixture-test.sh "stale-lock" -- a holder on this host that is gone left the
-    #       lock behind; one on another host cannot be checked, so it is waited for. A lock with no
-    #       holder yet is its taker mid-write. The dead lock is renamed away (a *.tmp.* name eviction
-    #       leaves alone) so only one breaker wins.
-    if [ -n "$holder" ] && [ "$hh" = "$me" ] && [ -n "$hp" ] && ! kill -0 "$hp" 2>/dev/null; then
-      mv "$lock" "$fdir/$key.tmp.dead.$$.$waited" 2>/dev/null && rm -rf "$fdir/$key.tmp.dead.$$.$waited"
-      continue
+    #       lock behind; one on another host cannot be checked, so it is waited for. A lock whose
+    #       holder never got written is its taker's corpse once it is a minute old.
+    if [ -d "$lock" ] && ik_lock_stale "$lock" "$holder" "$me"; then
+      ik_lock_break "$lock" "$holder" "$me" && continue
     fi
     if [ "$waited" -ge "$wait" ]; then
       echo "fixture $name: $lock is held by ${holder:-an unknown process} after ${wait}s" >&2
@@ -403,15 +437,16 @@ fixture_path() (
     fi
     sleep 1; waited=$((waited + 1))
   done
-  tmp=
+  tmp=; mine=
   # spec: tests/input-key-fixture-test.sh "fail" -- always release the lock and remove the scratch
   #       tree, a failed build or a signal included; the log is outside it.
-  trap 'ik_fx_cleanup "$tmp" "$lock"' EXIT
+  trap 'ik_fx_cleanup "$tmp" "$lock" "$mine"' EXIT
   trap 'exit 1' HUP INT TERM
   # spec: tests/input-key-fixture-test.sh "stale-lock" -- $$ is the parent shell inside a ( ) subshell and
   #       a $( ) would be gone when read, so the shell child reports its own PPID: this process.
   printf '%s:' "$me" > "$lock/holder"
   sh -c 'echo $PPID' >> "$lock/holder"
+  mine="$(cat "$lock/holder")"
 
   # spec: tests/input-key-fixture-test.sh "parallel" -- whoever waited finds the winner's entry.
   if [ -d "$final" ]; then touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
@@ -425,15 +460,22 @@ fixture_path() (
   : > "$tmp/out/.used" || return 1
   chmod -R a-w "$tmp/out"
   chmod u+w "$tmp/out" "$tmp/out/.used"
+  # spec: tests/input-key-fixture-test.sh "lost-lock" -- publishing is for the lock's holder; one whose
+  #       lock was taken from it takes the entry if the new holder already published it and otherwise
+  #       fails, leaving its successor's lock alone.
+  if [ "$(cat "$lock/holder" 2>/dev/null)" != "$mine" ] && [ ! -d "$final" ]; then
+    echo "fixture $name: lost $lock while building; not publishing" >&2
+    return 1
+  fi
   # platform: moving a directory to another parent needs write permission on the directory itself
   #           (it rewrites ..), so the top of the entry is writable for the mv and sealed after.
-  # spec: tests/input-key-fixture-test.sh "parallel" -- a lock broken while its holder was only slow lets
-  #       two builds race; the second finds the entry in place and discards its own copy.
-  if [ -d "$final" ]; then chmod -R u+w "$tmp"; touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
+  # spec: tests/input-key-fixture-test.sh "parallel" -- mv would nest OUT inside an entry already in
+  #       place, so an existing entry is a hit and ours is discarded.
+  if [ -d "$final" ]; then touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
   mv "$tmp/out" "$final" || return 1
   chmod a-w "$final"
   chmod -R u+w "$tmp" 2>/dev/null || true
   rm -rf "$tmp"
-  ik_evict "$fdir" "$key"
+  ik_evict "$fdir" "$key" || true
   printf '%s\n' "$final"
 )
