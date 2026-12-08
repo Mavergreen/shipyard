@@ -187,21 +187,23 @@ semver_repo() {   # $1 = case, $2 = tag or empty
   [ -z "$2" ] || git -C "$R" tag "$2"
 }
 
-semver_repo semverminor v1.2.5
-kind v1.3.0/kind 'minor\n'
-want v1.3.0 "semver takes the minor step from v1.2.5's committed kind" --product x
-oneline
-
 semver_repo semvernext v1.2.5
 kind next/kind 'major\n'
 want v2.0.0 "semver reads next/kind" --product x
-stderr_has "rename release-notes/next to release-notes/v2.0.0"
+oneline
 want v1.2.5 "semver --previous is the newest semver tag" --product x --previous
 
-semver_repo semverwrongdir v1.2.5
-kind v1.3.0/kind 'patch\n'
-fails 1 "the patch step is v1.2.6" "a kind whose step is not its directory" --root "$R" --product x
-grep -qF "release-notes/v1.3.0/kind says patch, but v1.3.0 is the minor step from v1.2.5" "$w/out" || { echo "FAIL: wrong-dir message"; cat "$w/out"; exit 1; }
+# spec: SKILL.md "Release notes" -- a kind an earlier release shipped is not this one's.
+git -C "$R" tag v2.0.0
+at 2026-10-13T12:00:00Z src/main.c
+want v2.0.1 "a shipped next/kind is ignored: the patch step" --product x
+stderr_has "no kind declared"
+kind next/kind 'minor\n'
+want v2.1.0 "a next/kind changed since the last release is this one's" --product x
+
+semver_repo semverstepdir v1.2.5
+kind v1.3.0/kind 'minor\n'
+want v1.2.6 "a directory named for a step is not read" --product x
 
 semver_repo semverbare 1.2.5
 kind next/kind 'patch\n'
@@ -224,14 +226,8 @@ semver_repo semverbadkind v1.2.5
 kind next/kind 'Minor\n'
 fails 1 "major, minor or patch" "semver refuses a kind that is not one lowercase word" --root "$R" --product x
 
-semver_repo semvertwo v1.2.5
-kind next/kind 'patch\n'
-kind v1.3.0/kind 'minor\n'
-fails 1 "release-notes/next/kind" "semver names every kind it found" --root "$R" --product x
-grep -qF "release-notes/v1.3.0/kind" "$w/out" || { echo "FAIL: second kind not named"; cat "$w/out"; exit 1; }
-
 semver_repo semvernest v1.2.5
-kind w/v1.3.0/kind 'minor\n'
+kind w/next/kind 'minor\n'
 want v1.3.0 "semver reads release-notes/<short>/ when it exists" --product w
 
 

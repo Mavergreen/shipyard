@@ -1687,16 +1687,27 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   passes is the approval, and nothing in a release waits on a human. Today's layout:
 
   ```
-  release-notes/<TAG>/
+  release-notes/next/
     changes/<slug>      one per user-visible change; <slug> is [a-z0-9-]+ and orders them by ls
                         line 1: one sentence; no other lines
     rebuild             OPTIONAL: present means users must rebuild something; line 1 says what
     requires/<short>    OPTIONAL: a dependency newly required or raised; <short> is a registered
                         product short name; line 1 is its minimum version
+    kind                semver only: major, minor or patch
   release-notes/notice  OPTIONAL, standing: line 1 opens every release's footer
   ```
 
-  **Every published version has `release-notes/<TAG>/changes/<slug>`**, at least one, checked by
+  **A release's notes are the entries under `next/` added since the previous release tag**, read from
+  git history by `release-notes-entries.sh` (`kind`, `rebuild` and `requires/<short>` also count when
+  changed). No branch names the version it will ship as, so branches in flight never collide and a
+  release that lands first never strands another's notes. Entries stay in `next/` after they ship; a
+  shipped `changes/<slug>` is never edited (a new sentence is a new slug), and deleting one ships
+  nothing. A directory named for a released tag is history and stays; one named for any version not yet
+  tagged is refused by `check-release-version.sh` and `release-notes.sh`, saying to `git mv` its entries
+  into `next/`. A repo still holding such a directory moves it on its next touch. Revisit if
+  `next/` growing makes the tree hard to read: prune shipped entries then, as `fleet check` warns.
+
+  **Every published version adds a `release-notes/next/changes/<slug>`**, at least one, checked by
   `check-release-version.sh` in `version-check` and again in `publish-release.yml`. Only a run that
   publishes needs them; a feedback push does not. The one exception is a **pins-only release**: since
   the last release tag no own code changed (`own-code-pathspecs.sh`'s list, with the declared upstream
@@ -1715,23 +1726,18 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   changed. Revisit if generated notes mislead about what changed, or a ref bump that changes behaviour
   users notice ships with no committed note.
 
-  **semver adds `release-notes/<TAG>/kind`**: one word, `major`, `minor` or `patch`, and the version is
-  exactly that step from the newest semver tag. The agent writing the notes classifies from the diff
+  **semver writes `release-notes/next/kind`**: one word, `major`, `minor` or `patch`, and the version is
+  exactly that step from the newest semver tag. A `kind` unchanged since that tag is the last release's,
+  so it is the patch step and a publishing run refuses it. The agent writing the notes classifies from the diff
   since that tag: removed or changed public behaviour is `major`; new behaviour is `minor`; fixes only is
   `patch`. It may be wrong; it may not skip. A semver release with no `kind` is refused.
 
-  **The `next/` workflow** (the directory is named for a version that does not exist yet): write
-  `release-notes/next/kind` (semver only), run `release-version.sh --product <short>`, rename
-  `release-notes/next` to the tag it prints, then write `changes/`. A `next/` left in place is refused.
-
   A repo that tags products separately (swift) nests the same under `release-notes/<short>/`, `notice`
   included, and passes `--short <short>` to `release-notes.sh`; given it, and when that directory
-  exists, only the nested tree is read. An unknown entry in `release-notes/<TAG>/` fails the release,
-  naming it; nothing else from the directory reaches the body. A directory beside it named for any
-  other tag fails a new release too, naming the tag it expected: only `<TAG>`, an existing tag's
-  directory, or a registered product's nest may sit there (a minted tag's regeneration leaves notes
-  staged for a later release alone). At the flag day the tree moves under
-  `.mavergreen/`: `changes/` and `rebuild` to `.mavergreen/release-notes/<TAG>/`, `requires/` is derived
+  exists, only the nested tree is read. An unknown entry in `next/` fails the release, naming it;
+  nothing else from the directory reaches the body. Beside `next/` only an existing tag's directory or
+  a registered product's nest may sit. A minted tag regenerates from its own commit's entries. At the flag day the tree moves under
+  `.mavergreen/`: `changes/` and `rebuild` to `.mavergreen/release-notes/next/`, `requires/` is derived
   from `products/<short>/requires/<dep>/min` changing since the previous tag, and `notice` becomes
   `products/<short>/notice`.
 
@@ -1742,7 +1748,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   `version-check` fails before any macOS job starts. Check each file before committing it:
 
   ```sh
-  sh "$SHIPYARD_SCRIPTS/check-release-sentence.sh" release-notes/<TAG>/changes/<slug>
+  sh "$SHIPYARD_SCRIPTS/check-release-sentence.sh" release-notes/next/changes/<slug>
   ```
 
   (shipyard's own notes add `--allow shipyard`). To see the whole body, render it from the repo root
@@ -1750,16 +1756,14 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   --version <VERSION> --product <noun> --out "$TMPDIR/notes.md"` (plus the `--line`, `--min-os` and
   `--short` the repo's `release.yml` passes).
 
-  **Naming `<TAG>` before the release exists:** run `sh "$SHIPYARD_SCRIPTS/release-version.sh" --product
-  <short>` at the commit that will be released; for `counter`, rename the directory if another release
-  lands first. `release-notes/` is not own code, so committing the notes does not move a date version.
+  `release-notes/` is not own code, so committing the notes does not move a date version.
 
   **Legacy `.md` prose.** A tag is *minted* when it exists locally on a commit other than `HEAD`
   (checkouts are fetch-depth 0; publish-release.yml mints the tag after the notes are built). A
   `release-notes/<TAG>.md` for a tag not minted is refused, with a message naming the directory form.
   For a minted tag it is published verbatim with no mark required, right after the title and before
-  `### Before you update`, with any `<!-- edited by a human -->` line stripped; `release-notes/<TAG>/` for a
-  minted tag renders without the sentence check, so tightening the check never reddens the
+  `### Before you update`, with any `<!-- edited by a human -->` line stripped; a minted tag's
+  entries (or its historical `release-notes/<TAG>/`) render without the sentence check, so tightening the check never reddens the
   regeneration of a published release. Old tags' `.md` files stay as they are.
 
   **Writing rules** for the sentences, which the check cannot test (from the `i-have-adhd` skill, MIT;
@@ -1779,7 +1783,7 @@ on one (check 40d). Revisit if a release path that needs a tag-triggered run ret
   present never says "packaging changes only": a port's repackage that moved no pin and no patch
   says `- Built on upstream <P> <UP> (no upstream change).`); `### Our patches` when one of our modifications
   changed; `### Build ingredients` when a pin moved; then a footer (`notice` first, then the floor
-  line and a compare link). A release with no `release-notes/<TAG>/` still says what changed.
+  line and a compare link). A release with no `next/` entries still says what changed.
   `patch-notes.sh` finds "our patches" as any `*.patch`/`*.diff`, or anything under a `patches/` or
   `overlays/` directory, at any depth (never `release-notes/`, and never a pin `ingredient-notes.sh`
   already reports), changed since the previous tag — so a repackage that adds one (tailscale's
@@ -3845,9 +3849,8 @@ search shows the family topics are not the ones people use.
    `cancel-in-progress` naming `pull_request`. (Not `cancel-in-progress: false`: it protects the
    RUNNING run, not the QUEUED one, and the gate rejects it.)
 6. `build/upstream-release-notes-url.sh` (a port: where upstream's notes for a version live — see
-   Release notes); no `release-notes/README.md`, since each release adds its own
-   `release-notes/<TAG>/`, whose notes are `release-notes/<TAG>/changes/<slug>` files of one sentence
-   each, checked by `check-release-sentence.sh` (see Release notes), never a prose
+   Release notes); no `release-notes/README.md`, since each change adds a
+   `release-notes/next/changes/<slug>` file of one sentence, checked by `check-release-sentence.sh` (see Release notes), never a prose
    `release-notes/<TAG>.md`; Sparkle updater target. (`SPARKLE_PRIVATE_KEY` is an org secret the
    new repo already sees, being public -- set nothing; see Sparkle updater.)
 7. Choose the upstream-verification method; note it if it deviates from a sibling.

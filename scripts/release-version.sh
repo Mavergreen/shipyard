@@ -141,6 +141,7 @@ case "$scheme" in
     base="$(newest_tag "$work/shape" "")"
     if [ "$PREVIOUS" = yes ]; then [ -z "$base" ] || printf '%s\n' "$base"; exit 0; fi
     pfx=""; case "$base" in v*) pfx=v ;; esac
+    tb="$base"
     [ -n "$base" ] || { base=v0.0.0; pfx=v; }
     IFS=. read -r bx by bz <<EOF
 ${base#v}
@@ -148,36 +149,22 @@ EOF
     step_major="$pfx$((bx + 1)).0.0"; step_minor="$pfx$bx.$((by + 1)).0"; step_patch="$pfx$bx.$by.$((bz + 1))"
     nr="$ROOT/release-notes"; [ ! -d "$nr/$PRODUCT" ] || nr="$nr/$PRODUCT"
     rel="${nr#"$ROOT"/}"
-    found=""; nfound=0; tag=""; where=""; kindword=""
-    for dir in next "$step_major" "$step_minor" "$step_patch"; do
-      [ -f "$nr/$dir/kind" ] || continue
-      word="$(awk '
+    # spec: SKILL.md "Release notes" -- the kind is next/kind when it was added or changed since the
+    #       newest tag; one left from an earlier release is that release's, and a directory named for a
+    #       step is refused by check-release-version.sh.
+    tag="$step_patch"; why="no kind declared, so the patch step from $base; a publishing run refuses it"
+    sh "$SELF/release-notes-entries.sh" --root "$ROOT" --notes "$rel" --base "$tb" --rev "$rev" > "$work/entries" || exit 1
+    if grep -qx kind "$work/entries"; then
+      word="$(git -C "$ROOT" show "$rev:$rel/next/kind" | awk '
         NR == 1 { l = $0; gsub(/\r/, "", l); sub(/^[[:space:]]+/, "", l); sub(/[[:space:]]+$/, "", l); w = l; next }
         /[^[:space:]]/ { extra = 1 }
-        END { if (!extra && (w == "major" || w == "minor" || w == "patch")) print w }' "$nr/$dir/kind")"
+        END { if (!extra && (w == "major" || w == "minor" || w == "patch")) print w }')"
       [ -n "$word" ] || {
-        echo "release-version: $rel/$dir/kind must be one word, major, minor or patch" >&2
+        echo "release-version: $rel/next/kind must be one word, major, minor or patch" >&2
         exit 1
       }
-      case "$word" in major) want_tag="$step_major" ;; minor) want_tag="$step_minor" ;; *) want_tag="$step_patch" ;; esac
-      if [ "$dir" != next ] && [ "$dir" != "$want_tag" ]; then
-        if [ "$dir" = "$step_major" ]; then dirstep=major; elif [ "$dir" = "$step_minor" ]; then dirstep=minor; else dirstep=patch; fi
-        echo "release-version: $rel/$dir/kind says $word, but $dir is the $dirstep step from $base; the $word step is $want_tag" >&2
-        exit 1
-      fi
-      nfound=$((nfound + 1)); found="$found $rel/$dir/kind"; tag="$want_tag"; where="$dir"; kindword="$word"
-    done
-    if [ "$nfound" -gt 1 ]; then
-      echo "release-version: more than one kind is committed:$found; keep one" >&2
-      exit 1
-    fi
-    if [ "$nfound" = 0 ]; then
-      tag="$step_patch"
-      why="no kind declared, so the patch step from $base; a publishing run refuses it"
-    elif [ "$where" = next ]; then
-      why="the $kindword step from $base, per $rel/next/kind — rename $rel/next to $rel/$tag before you commit"
-    else
-      why="the $kindword step from $base, per $rel/$where/kind"
+      case "$word" in major) tag="$step_major" ;; minor) tag="$step_minor" ;; *) tag="$step_patch" ;; esac
+      why="the $word step from $base, per $rel/next/kind"
     fi
     ;;
 esac

@@ -93,32 +93,32 @@ chk 1 "own code changed on 2026-11-24 (a/, b/, c/, d/, e/, …): this release" "
   --product x --version 20261025.20 --sha HEAD --publishing no
 
 R="$w/mismatch"
-chk 1 "no release notes for 20261124.1 — add release-notes/20261124.1/changes/<slug> (own code changed since 20261025.19: menubar/, payload/)" \
+chk 1 "no release notes for 20261124.1 — add release-notes/next/changes/<slug> (own code changed since 20261025.19: menubar/, payload/)" \
   "notes" --product x --version 20261124.1 --sha HEAD --publishing yes
-at 2026-11-24T14:00:00Z release-notes/20261124.1/changes/stop-stays
+at 2026-11-24T14:00:00Z release-notes/next/changes/stop-stays
 chk 0 "check-release-version: ok — 20261124.1" "committed notes pass" --product x --version 20261124.1 --sha HEAD --publishing yes
 
 # spec: SKILL.md "Release notes" -- a publishing run refuses at version-check the sentences
 #       release-notes.sh would refuse at the build's notes step.
 sentence_case() {   # $1 = case, $2 = notes path under release-notes/, $3 = its text, $4 = the complaint
   selfdate_repo "$1"
-  at 2026-11-24T12:00:00Z payload/x release-notes/20261124.1/changes/fine
+  at 2026-11-24T12:00:00Z payload/x release-notes/next/changes/fine
   mkdir -p "$(dirname "$R/release-notes/$2")"
   printf '%s\n' "$3" > "$R/release-notes/$2"
   git -C "$R" add -A; git -C "$R" commit -qm "notes $2"
   chk 1 "release-notes/$2: $4 — release-notes.sh would refuse it" "$1" --product x --version 20261124.1 --sha HEAD --publishing yes
   chk 0 "not publishing" "$1, not publishing" --product x --version 20261124.1 --sha HEAD --publishing no
 }
-sentence_case longnote 20261124.1/changes/long "$(printf 'word %.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31)end." "32 words; at most 30 words"
-sentence_case termnote 20261124.1/changes/term "The CI now passes." "internal term 'CI' is not allowed"
-sentence_case anglenote 20261124.1/changes/angle "Accepts <tags> now." "contains formatting character '<'"
-sentence_case rebuildnote 20261124.1/rebuild "rebuild everything" "must end with '.', '!' or '?'"
+sentence_case longnote next/changes/long "$(printf 'word %.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31)end." "32 words; at most 30 words"
+sentence_case termnote next/changes/term "The CI now passes." "internal term 'CI' is not allowed"
+sentence_case anglenote next/changes/angle "Accepts <tags> now." "contains formatting character '<'"
+sentence_case rebuildnote next/rebuild "rebuild everything" "must end with '.', '!' or '?'"
 sentence_case noticenote notice "Uses the shipyard updater." "internal term 'shipyard' is not allowed"
 
 selfdate_repo shipyardword
 at 2026-11-24T12:00:00Z payload/x
-mkdir -p "$R/release-notes/20261124.1/changes"
-echo "The shipyard updater relaunches cleanly." > "$R/release-notes/20261124.1/changes/word"
+mkdir -p "$R/release-notes/next/changes"
+echo "The shipyard updater relaunches cleanly." > "$R/release-notes/next/changes/word"
 git -C "$R" add -A; git -C "$R" commit -qm notes
 chk 0 "check-release-version: ok — 20261124.1" "shipyard may name itself, as release-notes.sh allows" \
   --product shipyard --version 20261124.1 --sha HEAD --publishing yes
@@ -133,7 +133,7 @@ port_repo() {   # $1 = case, $2 = the "## Versioning" entry, $3 = upstream file
 }
 
 port_repo offmain "- port" UPSTREAM_VERSION
-at 2026-10-13T12:00:00Z src/main.c release-notes/1.2-mavericks.2/changes/fix
+at 2026-10-13T12:00:00Z src/main.c release-notes/next/changes/fix
 (GITHUB_REF=refs/heads/try-a-thing; export GITHUB_REF; chk 1 "refs/heads/try-a-thing is not refs/heads/main" "a publishing run off main" \
   --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes) || exit 1
 (GITHUB_REF=refs/heads/try-a-thing; export GITHUB_REF; chk 0 "not publishing" "a non-publishing run off main" \
@@ -142,7 +142,7 @@ at 2026-10-13T12:00:00Z src/main.c release-notes/1.2-mavericks.2/changes/fix
   --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes) || exit 1
 
 port_repo minted "- port" UPSTREAM_VERSION
-at 2026-10-13T12:00:00Z src/main.c release-notes/1.2-mavericks.1/changes/fix
+at 2026-10-13T12:00:00Z src/main.c release-notes/next/changes/fix
 chk 1 "1.2-mavericks.1 is already tagged on another commit" "minted, auto names a released tag" \
   --product x --version 1.2-mavericks.1 --sha HEAD --publishing yes
 chk 0 "not publishing" "minted, a non-publishing run may name it" --product x --version 1.2-mavericks.1 --sha HEAD --publishing no
@@ -255,7 +255,7 @@ chk 0 "only pins moved" "actionlogic: a CI change beside an action bump needs no
   --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
 # spec: scripts/check-release-version.sh step 8 -- shipyard's .github/ is its product (reusable workflows and
 #       actions run @v1), so there a change beyond an action's ref still needs a note
-chk 1 "no release notes for 1.2-mavericks.2 — add release-notes/1.2-mavericks.2/changes/<slug> (.github/ changed other than an action's ref since 1.2-mavericks.1: .github/workflows/ci.yml)" \
+chk 1 "no release notes for 1.2-mavericks.2 — add release-notes/next/changes/<slug> (.github/ changed other than an action's ref since 1.2-mavericks.1: .github/workflows/ci.yml)" \
   "actionlogic, shipyard" --product shipyard --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
 
 action_repo actionadd
@@ -292,8 +292,25 @@ chk 1 "own code changed" "rename" --product x --version 1.2-mavericks.2 --sha HE
 
 port_repo nested "- w: port" UPSTREAM_VERSION
 at 2026-10-12T13:00:00Z release-notes/w/1.2-mavericks.1/changes/first
-at 2026-10-13T12:00:00Z src/main.c release-notes/1.2-mavericks.2/changes/x
-chk 1 "release-notes/w/1.2-mavericks.2/changes/<slug>" "nested" --product w --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
+at 2026-10-13T12:00:00Z src/main.c release-notes/next/changes/x
+chk 1 "release-notes/w/next/changes/<slug>" "nested" --product w --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
+
+# spec: SKILL.md "Release notes" -- a notes directory for a version not yet tagged is refused, saying
+#       where its entries go; a shipped entry, edited, is refused; the next release ships only its own.
+port_repo unreleased "- port" UPSTREAM_VERSION
+at 2026-10-13T12:00:00Z src/main.c release-notes/1.2-mavericks.2/changes/fix
+chk 1 "release-notes/1.2-mavericks.2 names 1.2-mavericks.2, which is not released — move its entries into release-notes/next/" \
+  "unreleased" --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
+chk 1 "git mv release-notes/1.2-mavericks.2/* release-notes/next/" "unreleased, not publishing: refused here on Linux, not later in a macOS build" --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing no
+
+port_repo shipped "- port" UPSTREAM_VERSION
+at 2026-10-13T12:00:00Z src/main.c release-notes/next/changes/fix
+git -C "$R" tag 1.2-mavericks.2
+at 2026-10-14T12:00:00Z src/main.c
+chk 1 "no release notes for 1.2-mavericks.3" "a shipped entry is not the next release's" --product x --version 1.2-mavericks.3 --sha HEAD --mode local --publishing yes
+at 2026-10-14T13:00:00Z release-notes/next/changes/fix
+chk 1 "release-notes/next/changes/fix shipped in an earlier release" "an edited shipped entry" --product x --version 1.2-mavericks.3 --sha HEAD --mode local --publishing yes
+chk 1 "release-notes/next/changes/fix shipped in an earlier release" "an edited shipped entry, not publishing" --product x --version 1.2-mavericks.3 --sha HEAD --mode local --publishing no
 
 semver_repo() {   # $1 = case
   empty "$1"
@@ -303,16 +320,19 @@ semver_repo() {   # $1 = case
 }
 
 semver_repo next
-at 2026-10-13T12:00:00Z src/main.c release-notes/v1.3.0/changes/feature
+at 2026-10-13T12:00:00Z src/main.c release-notes/next/changes/feature
 mkdir -p "$R/release-notes/next"
 printf 'minor\n' > "$R/release-notes/next/kind"
 git -C "$R" add release-notes
 git -C "$R" commit -qm "kind"
-chk 1 "release-notes/next is still there — rename it to release-notes/v1.3.0" "next" --product x --version v1.3.0 --sha HEAD --publishing yes
+chk 0 "ok — v1.3.0 (committed notes in release-notes/next/changes/)" "semver next/ with its kind" --product x --version v1.3.0 --sha HEAD --publishing yes
+git -C "$R" tag v1.3.0
+at 2026-10-14T12:00:00Z src/main.c release-notes/next/changes/later
+chk 1 "semver release v1.3.1 has no kind" "a kind v1.3.0 shipped is not v1.3.1's" --product x --version v1.3.1 --sha HEAD --publishing yes
 
 semver_repo semverkind
-at 2026-10-13T12:00:00Z src/main.c release-notes/v1.2.6/changes/fix
-chk 1 "semver release v1.2.6 has no kind — write major, minor or patch to release-notes/v1.2.6/kind" "semverkind" \
+at 2026-10-13T12:00:00Z src/main.c release-notes/next/changes/fix
+chk 1 "semver release v1.2.6 has no kind — write major, minor or patch to release-notes/next/kind" "semverkind" \
   --product x --version v1.2.6 --sha HEAD --publishing yes
 chk 0 "" "semverkind, not publishing" --product x --version v1.2.6 --sha HEAD --publishing no
 
@@ -325,7 +345,7 @@ ships() {   # $1 = yes or no, $2 = what it proves; further args, run in $R
 counter_repo shipreadme
 at 2026-10-13T12:00:00Z README.md
 ships no "a README-only push does not ship"
-at 2026-10-13T13:00:00Z tests/a-test.sh release-notes/v1.0.921/changes/x
+at 2026-10-13T13:00:00Z tests/a-test.sh release-notes/next/changes/x
 ships no "tests and release notes do not ship"
 at 2026-10-13T14:00:00Z src/main.c
 ships yes "own code ships"
@@ -371,7 +391,7 @@ empty first
 at 2026-10-12T12:00:00Z src/main.c
 decl "- port"
 upstream UPSTREAM_VERSION 1.2
-chk 1 "no release notes for 1.2-mavericks.1 — add release-notes/1.2-mavericks.1/changes/<slug> (a first release)" "first" \
+chk 1 "no release notes for 1.2-mavericks.1 — add release-notes/next/changes/<slug> (a first release)" "first" \
   --product x --version 1.2-mavericks.1 --sha HEAD --mode local --publishing yes
 
 echo "check-release-version-test: ok"

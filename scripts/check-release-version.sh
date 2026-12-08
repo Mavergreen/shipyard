@@ -7,14 +7,18 @@
 #               A publishing run's GITHUB_REF, when set, is refs/heads/main.
 #            2. V is the version release-version.sh derives (D) under MODE, else it says why D differs,
 #               and names the --mode to pass when the other mode derives V.
-#            3. --publishing no passes here: notes are only required of a publishing run.
+#            3. --publishing no passes here, after step 5's notes-directory and edited-entry checks:
+#               notes are only required of a publishing run.
 #            4. A publishing run's D is not a tag on another commit: that release is already out.
-#            5. NR/next is gone (NR is release-notes/, or release-notes/SHORT/ when that exists).
-#            6. semver: NR/D/kind exists.
-#            7. Each NR/D/changes/ file, NR/D/rebuild and NR/notice
+#            5. No directory under NR (NR is release-notes/, or release-notes/SHORT/ when that exists) names
+#               a version that is not a tag: move its entries into NR/next/. NR/next/'s entries for this
+#               release are those added since --previous (release-notes-entries.sh), and none it already
+#               shipped was edited.
+#            6. semver: one of them is kind.
+#            7. Each of them under changes/, rebuild, and NR/notice
 #               passes check-release-sentence.sh, as release-notes.sh requires (shipyard may say
 #               shipyard).
-#            8. NR/D/changes/ commits a file named [a-z0-9-]+, or only pins moved since --previous
+#            8. One of them is changes/<slug>, <slug> [a-z0-9-]+, or only pins moved since --previous
 #               (no own code, nothing in shipyard's .github/ but action refs, a pin or an action ref, and FILE,
 #               when given, has "### Build ingredients", "### Pinned actions" or "- New upstream: ").
 #               The pins are own-code-pathspecs.sh --pins, less any upstream outside port (a
@@ -195,6 +199,24 @@ if [ "$V" != "$D" ]; then
   refuse "version $V but $reason: this release is $D under --mode $MODE — release.yml must take its version from release-version.sh"
 fi
 
+nr="$ROOT/release-notes"; [ ! -d "$nr/$PRODUCT" ] || nr="$nr/$PRODUCT"
+NR="${nr#"$ROOT"/}"
+
+# spec: SKILL.md "Release notes" -- a release's notes are NR/next/'s entries added since B; a directory
+#       named for a version is history, so one for a version not yet tagged is refused. Every run checks
+#       this, publishing or not: release-notes.sh refuses the same in the build, so a feedback push
+#       learns it here, on Linux, before any macOS job.
+for _e in "$nr"/*; do
+  [ -d "$_e" ] || continue
+  _b="${_e##*/}"
+  [ "$_b" != next ] || continue
+  [ "$nr" = "$ROOT/release-notes" ] && sh "$SELF/product-name.sh" repo "$_b" >/dev/null 2>&1 && continue
+  git -C "$ROOT" rev-parse -q --verify "refs/tags/$_b^{commit}" >/dev/null && continue
+  refuse "$NR/$_b names $_b, which is not released — move its entries into $NR/next/ (mkdir -p $NR/next && git mv $NR/$_b/* $NR/next/ && rmdir $NR/$_b), where the release that ships them picks them up"
+done
+sh "$SELF/release-notes-entries.sh" --root "$ROOT" --notes "$NR" --base "$B" --rev "$sha" > "$work/entries" 2>"$work/err" \
+  || refuse "$(sed -n '1s/^release-notes-entries: //p' "$work/err")"
+
 if [ "$PUBLISHING" = no ]; then
   echo "check-release-version: ok — $V (not publishing, so notes are not required)"
   exit 0
@@ -204,41 +226,28 @@ _t="$(git -C "$ROOT" rev-parse -q --verify "refs/tags/$D^{commit}" 2>/dev/null)"
 [ -z "$_t" ] || [ "$_t" = "$sha" ] \
   || refuse "$D is already tagged on another commit ($_t), so this run would republish a release — derive the next version with release-version.sh --mode local"
 
-nr="$ROOT/release-notes"; [ ! -d "$nr/$PRODUCT" ] || nr="$nr/$PRODUCT"
-NR="${nr#"$ROOT"/}"
-
-[ ! -e "$nr/next" ] || refuse "$NR/next is still there — rename it to $NR/$D"
-
-if [ "$scheme" = semver ] && [ ! -f "$nr/$D/kind" ]; then
-  refuse "semver release $D has no kind — write major, minor or patch to $NR/$D/kind"
+if [ "$scheme" = semver ] && ! grep -qx kind "$work/entries"; then
+  refuse "semver release $D has no kind — write major, minor or patch to $NR/next/kind"
 fi
 
 ALLOW=""; [ "$PRODUCT" != shipyard ] || ALLOW="--allow shipyard"
 set --
-for _e in "$nr/$D/changes"/* "$nr/$D/changes"/.* "$nr/$D/rebuild" "$nr/notice"; do
-  case "${_e##*/}" in .|..) continue ;; esac
-  [ -f "$_e" ] || continue
-  set -- "$@" "${_e#"$ROOT"/}"
-done
+while IFS= read -r _e; do
+  case "$_e" in changes/*|rebuild) set -- "$@" "$NR/next/$_e" ;; esac
+done < "$work/entries"
+[ ! -f "$nr/notice" ] || set -- "$@" "$NR/notice"
 for _e in "$@"; do
   # shellcheck disable=SC2086  # ALLOW is empty or one flag and its word
   (cd "$ROOT" && sh "$SELF/check-release-sentence.sh" $ALLOW "$_e") 2>"$work/sentence" \
     || refuse "$(sed -n '1s/^check-release-sentence: //p' "$work/sentence") — release-notes.sh would refuse it; see SKILL.md \"Release notes\""
 done
 
-TAB="$(printf '\t')"
-git -C "$ROOT" ls-tree "$sha" -- "$NR/$D/changes/" > "$work/tree"
-if awk -F"$TAB" '
-  { split($1, m, " ") }
-  (m[1] == "100644" || m[1] == "100755") && m[2] == "blob" {
-    n = split($2, p, "/"); if (p[n] ~ /^[a-z0-9-]+$/) found = 1
-  }
-  END { exit !found }' "$work/tree"; then
-  echo "check-release-version: ok — $D (committed notes in $NR/$D/changes/)"
+if grep -qE '^changes/[a-z0-9-]+$' "$work/entries"; then
+  echo "check-release-version: ok — $D (committed notes in $NR/next/changes/)"
   exit 0
 fi
 
-missing="no release notes for $D — add $NR/$D/changes/<slug>"
+missing="no release notes for $D — add $NR/next/changes/<slug>"
 [ -n "$B" ] || refuse "$missing (a first release)"
 owned
 [ ! -s "$work/owned" ] || refuse "$missing (own code changed since $B: $(dirs < "$work/owned"))"

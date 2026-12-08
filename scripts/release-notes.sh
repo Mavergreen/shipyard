@@ -43,7 +43,10 @@ while [ $# -gt 0 ]; do
     *) echo "release-notes: unknown argument: $1" >&2; exit 2;;
   esac
 done
-die() { echo "release-notes: $1" >&2; exit 1; }
+# spec: tests/release-notes-test.sh "dir-bad-sentence" -- next/'s entries are read into $tmp.d, and a
+#       complaint names the file in the repo, never the copy.
+shown() { if [ -n "${tmp:-}" ]; then sed "s|$tmp.d/|$MAVERICKS_ROOT/|g"; else cat; fi; }
+die() { echo "release-notes: $1" | shown >&2; exit 1; }
 [ -n "$TAG" ] || die "--tag is required"
 [ -n "$VER" ] || die "--version is required"
 [ -n "$PRODUCT" ] || die "--product is required (the bare product noun, e.g. OpenSSH)"
@@ -176,7 +179,7 @@ fi
 
 tmp="$(mktemp "${TMPDIR:-/tmp}/release-notes.XXXXXX")"
 footer_tmp="$(mktemp "${TMPDIR:-/tmp}/release-notes-footer.XXXXXX")"
-trap 'rm -f "$tmp" "$footer_tmp" "$tmp.err" "$tmp.pins" "$tmp.notpins"' EXIT
+trap 'rm -rf "$tmp" "$footer_tmp" "$tmp.err" "$tmp.pins" "$tmp.notpins" "$tmp.d" "$tmp.sent"' EXIT
 
 if [ "$SELF_UPSTREAM" = yes ]; then
   printf '## %s %s\n' "$PRODUCT" "$VER" > "$tmp"
@@ -229,10 +232,42 @@ if [ "$MINTED" = no ]; then
     b="${e##*/}"
     [ "$b" = "$TAG" ] && continue
     [ "$b" = "$SHORT" ] && continue
+    [ "$b" = next ] && continue
     git rev-parse -q --verify "refs/tags/$b^{commit}" >/dev/null && continue
     sh "$SELF/product-name.sh" repo "$b" >/dev/null 2>&1 && continue
-    die "$e is release notes for $b, which is not an existing tag; this release is $TAG, so rename it $DIR (see SKILL.md \"Release notes\")"
+    die "$e is release notes for $b, which is not an existing tag; move its entries into $ROOT/next/ (see SKILL.md \"Release notes\")"
   done
+fi
+# spec: SKILL.md "Release notes" -- a release's notes are the entries under next/ added since the
+#       previous release tag, so no branch names the version it will ship as; a minted tag reads them
+#       at its own commit. A release-notes/<TAG>/ is history: only a minted tag may have one.
+if [ -d "$DIR" ]; then
+  [ "$MINTED" = yes ] || die "$DIR names $TAG, which is not released yet; move its entries into $ROOT/next/ (git mv $DIR/* $ROOT/next/), where the release that ships them picks them up (see SKILL.md \"Release notes\")"
+else
+  REV=HEAD; [ "$MINTED" = no ] || REV="$TAG"
+  NREL="${ROOT#"$MAVERICKS_ROOT"/}"
+  # spec: tests/release-notes-test.sh "dir-twice" -- the entries' base is the release tag nearest
+  #       before REV in history: previous-release-tag.sh gives the newest other tag, which for a
+  #       minted tag's regeneration is a LATER release.
+  from="$REV"
+  if [ "$(git -C "$MAVERICKS_ROOT" rev-parse -q --verify "refs/tags/$TAG^{commit}" 2>/dev/null)" = "$(git -C "$MAVERICKS_ROOT" rev-parse "$REV^{commit}")" ]; then
+    from="$REV^"
+  fi
+  EBASE=""
+  if git -C "$MAVERICKS_ROOT" rev-parse -q --verify "$from^{commit}" >/dev/null; then
+    EBASE="$(git -C "$MAVERICKS_ROOT" describe --tags --abbrev=0 --match "${SELF_GLOB:-${LINE:-*}-mavericks.*}" "$from" 2>/dev/null)" || EBASE=""
+  fi
+  ents="$(sh "$SELF/release-notes-entries.sh" --root "$MAVERICKS_ROOT" --notes "$NREL" --base "$EBASE" --rev "$REV")" \
+    || die "cannot tell which of $ROOT/next/'s entries this release ships (see the complaint above)"
+  if [ -n "$ents" ]; then
+    DIR="$tmp.d/$NREL/next"
+    while IFS= read -r e; do
+      mkdir -p "$(dirname "$DIR/$e")"
+      git -C "$MAVERICKS_ROOT" show "$REV:$NREL/next/$e" > "$DIR/$e" || die "cannot read $NREL/next/$e at $REV"
+    done <<EOF
+$ents
+EOF
+  fi
 fi
 ALLOW=""; if [ "$PRODUCT" = Shipyard ]; then ALLOW="--allow shipyard"; fi
 line1() {
@@ -243,8 +278,8 @@ sentence() {
   { [ -f "$1" ] && [ -r "$1" ]; } || die "cannot read $1"
   [ "$MINTED" = yes ] && return 0
   # shellcheck disable=SC2086  # ALLOW is empty or one flag and its word
-  sh "$SELF/check-release-sentence.sh" $ALLOW "$1" \
-    || die "$1 is not one release-note sentence (see the complaint above); see SKILL.md \"Release notes\""
+  sh "$SELF/check-release-sentence.sh" $ALLOW "$1" 2>"$tmp.sent" \
+    || { shown < "$tmp.sent" >&2; die "$1 is not one release-note sentence (see the complaint above); see SKILL.md \"Release notes\""; }
 }
 if [ -d "$DIR" ]; then
   readable_dir "$DIR"

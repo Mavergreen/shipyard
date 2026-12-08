@@ -168,8 +168,8 @@ done
 #       a standing release-notes/notice opens the footer. Each sentence is checked unless the tag is
 #       minted; the tree's shape is checked always.
 T=9.9p2-mavericks.2
-dset() {  # $1 = case; leaves $r with tag 9.9p2-mavericks.1 and $d = its release-notes/$T
-  r="$work/dir-$1"; mkrepo "$r"; ( cd "$r" && git tag 9.9p2-mavericks.1 ) || return 1; d="$r/release-notes/$T"
+dset() {  # $1 = case; leaves $r with tag 9.9p2-mavericks.1 and $d = its release-notes/next, where $T's notes go
+  r="$work/dir-$1"; mkrepo "$r"; ( cd "$r" && git tag 9.9p2-mavericks.1 ) || return 1; d="$r/release-notes/next"
 }
 dgen() {  # $1 = minted|new, rest = extra args; tags $T, generates $T, leaves $rc and $r/ERR
   m="$1"; shift
@@ -194,7 +194,7 @@ grep -q 'packaging changes only' "$r/OUT.md" && { echo "FAIL dir-changes: change
 grep -q '### Before you update' "$r/OUT.md" && { echo "FAIL dir-changes: no requires/ or rebuild, no section"; exit 1; }
 r="$work/dir-changes-self"; mkrepo "$r"
 ( cd "$r" && git tag 20260802.4 && git tag 20260802.5 ) || exit 1
-mkdir -p "$r/release-notes/20260802.6/changes"; printf 'Pure-Go programs now run on Mavericks.\n' > "$r/release-notes/20260802.6/changes/go"
+mkdir -p "$r/release-notes/next/changes"; printf 'Pure-Go programs now run on Mavericks.\n' > "$r/release-notes/next/changes/go"
 ( cd "$r" && git add -A && git commit -qm notes ) || exit 1
 gen "$r" 20260802.6 --product Porthole --min-os 10.9 >/dev/null 2>"$r/ERR" || { echo "FAIL dir-changes-self: ships"; cat "$r/ERR"; exit 1; }
 [ "$(awk '/^### What changed$/{f=1; next} f{print} f&&++n==3{exit}' "$r/OUT.md")" = "$(printf -- '- Pure-Go programs now run on Mavericks.\n- New release of Porthole 20260802.6 (was 20260802.5).\n  [Changes since 20260802.5](https://github.com/Mavergreen/mavericks-openssh/compare/20260802.5...20260802.6)')" ] \
@@ -235,7 +235,9 @@ for m in new minted; do
   fi
 done
 
-for c in notes.md .DS_Store 'changes/Foo Bar' changes/ requires/; do
+# spec: scripts/release-notes-entries.sh -- a release's entries are read from git, which keeps no empty
+#       directory, so an empty changes/ or requires/ in next/ is not an entry and has no case here.
+for c in notes.md .DS_Store 'changes/Foo Bar'; do
   for m in new minted; do
     dset "stray-$m-$(printf %s "$c" | tr -c a-zA-Z -)"; mkdir -p "$d/changes"
     case "$c" in
@@ -246,6 +248,27 @@ for c in notes.md .DS_Store 'changes/Foo Bar' changes/ requires/; do
     refused "dir-stray $c $m" "$want"
   done
 done
+
+# spec: SKILL.md "Release notes" -- a directory named for the release being made is refused: the
+#       version a branch ships as is the one the release mints, so its notes go in next/.
+dset unreleased; mkdir -p "$r/release-notes/$T/changes"; printf 'Keys load again.\n' > "$r/release-notes/$T/changes/keys"
+dgen new
+refused dir-unreleased "not released yet"
+grep -qF "release-notes/next/" "$r/ERR" || { echo "FAIL dir-unreleased: the complaint says where the entries go"; cat "$r/ERR"; exit 1; }
+
+# spec: scripts/release-notes-entries.sh -- the next release ships only what was added after this one.
+dset twice; mkdir -p "$d/changes"; printf 'Keys load again.\n' > "$d/changes/keys"
+dgen new
+[ "$rc" -eq 0 ] || { echo "FAIL dir-twice: the first release ships"; cat "$r/ERR"; exit 1; }
+printf 'Stop now stays stopped.\n' > "$d/changes/stop"
+( cd "$r" && git add -A && git commit -qm more && git tag 9.9p2-mavericks.3 ) || exit 1
+rm -f "$r/OUT.md"; rc=0; gen "$r" 9.9p2-mavericks.3 >/dev/null 2>"$r/ERR" || rc=$?
+[ "$rc" -eq 0 ] && grep -q '^- Stop now stays stopped\.$' "$r/OUT.md" && ! grep -q 'Keys load again' "$r/OUT.md" \
+  || { echo "FAIL dir-twice: the second release ships its own entry and not the first's"; cat "$r/OUT.md" "$r/ERR"; exit 1; }
+( cd "$r" && echo x >> README.md && git add -A && git commit -qm later ) || exit 1
+rm -f "$r/OUT.md"; rc=0; gen "$r" "$T" >/dev/null 2>"$r/ERR" || rc=$?
+[ "$rc" -eq 0 ] && grep -q '^- Keys load again\.$' "$r/OUT.md" && ! grep -q 'Stop now' "$r/OUT.md" \
+  || { echo "FAIL dir-twice: a minted tag regenerates from its own commit"; cat "$r/OUT.md" "$r/ERR"; exit 1; }
 
 dset crlf; mkdir -p "$d/changes"; printf 'Works now.  \r' > "$d/changes/w"
 dgen new
@@ -265,8 +288,8 @@ for c in 'nosuch 1.0' 'clang22 1 .0' 'clang22 v1.0'; do
   done
 done
 
-dset short; n="$r/release-notes/swift-runtime"; mkdir -p "$n/$T/changes" "$d"
-printf 'Runtime loads faster.\n' > "$n/$T/changes/x"; printf 'Use the runtime from here.\n' > "$n/notice"
+dset short; n="$r/release-notes/swift-runtime"; mkdir -p "$n/next/changes" "$d"
+printf 'Runtime loads faster.\n' > "$n/next/changes/x"; printf 'Use the runtime from here.\n' > "$n/notice"
 printf 'Stray.\n' > "$d/notes.md"; printf 'Top-level notice.\n' > "$r/release-notes/notice"
 dgen new --short swift-runtime
 [ "$rc" -eq 0 ] || { echo "FAIL dir-short: ships"; cat "$r/ERR"; exit 1; }
@@ -277,7 +300,7 @@ rm -f "$r/OUT.md"; rc=0; gen "$r" "$T" --short openssh >/dev/null 2>"$r/ERR" || 
 refused dir-short-fallback "$d/notes.md"
 r="$work/dir-changes-self-ing"; mkrepo "$r"
 ( cd "$r" && git tag 20260802.5 && printf '3.9.2\n' > components/libressl/version ) || exit 1
-mkdir -p "$r/release-notes/20260802.6/changes"; printf 'Pure-Go programs now run on Mavericks.\n' > "$r/release-notes/20260802.6/changes/go"
+mkdir -p "$r/release-notes/next/changes"; printf 'Pure-Go programs now run on Mavericks.\n' > "$r/release-notes/next/changes/go"
 ( cd "$r" && git add -A && git commit -qm "bump libressl" ) || exit 1
 gen "$r" 20260802.6 --product Porthole --min-os 10.9 >/dev/null 2>"$r/ERR" || { echo "FAIL dir-changes-self-ing: ships"; cat "$r/ERR"; exit 1; }
 [ "$(awk '/^### What changed$/{f=1; next} f{print} f&&++n==2{exit}' "$r/OUT.md")" = "$(printf -- '- Pure-Go programs now run on Mavericks.\n- Rebuilt because build ingredients moved (below).')" ] \
@@ -303,7 +326,7 @@ grep -q '^- Works now\.$' "$r/OUT.md" || { echo "FAIL dir-vt: line 1 is stripped
 dset wrongtag; w="$r/release-notes/9.9p2-mavericks.9"; mkdir -p "$w/changes"; printf 'Keys load again.\n' > "$w/changes/keys"
 dgen new
 refused dir-wrongtag "$w"
-grep -qF "$T" "$r/ERR" || { echo "FAIL dir-wrongtag: the complaint names the expected $T"; cat "$r/ERR"; exit 1; }
+grep -qF "release-notes/next/" "$r/ERR" || { echo "FAIL dir-wrongtag: the complaint says to move the entries into next/"; cat "$r/ERR"; exit 1; }
 dset wrongtag-short; w="$r/release-notes/swift-runtime/9.9p2-mavericks.9"; mkdir -p "$w/changes"; printf 'Keys load again.\n' > "$w/changes/keys"
 dgen new --short swift-runtime
 refused dir-wrongtag-short "$w"
@@ -316,17 +339,17 @@ dgen new
 [ "$rc" -eq 0 ] || { echo "FAIL dir-oldtag: an existing tag's directory and a product's nest are not strays"; cat "$r/ERR"; exit 1; }
 grep -q 'Old news\|runtime from here' "$r/OUT.md" && { echo "FAIL dir-oldtag: neither is read"; cat "$r/OUT.md"; exit 1; }
 
-# spec: scripts/release-notes.sh -- a notes directory that cannot be read is refused, not read as absent.
+# spec: scripts/release-notes-entries.sh -- next/'s entries are read from git, so the checkout's
+#       permissions on next/ cannot hide one: an unreadable next/ still ships its notes.
 if [ "$(id -u)" != 0 ]; then
-  for mode in 000 644; do
-    for sub in "" changes; do
-      dset "unreadable-$mode-$sub"; mkdir -p "$d/changes"; printf 'Keys load again.\n' > "$d/changes/keys"
-      ( cd "$r" && git add -A && git commit -qm notes && git tag "$T" ) || exit 1
-      chmod "$mode" "$d${sub:+/$sub}"
-      rc=0; gen "$r" "$T" >/dev/null 2>"$r/ERR" || rc=$?
-      chmod 755 "$d${sub:+/$sub}"
-      refused "dir-unreadable $mode $sub" "$d${sub:+/$sub}"
-    done
+  for sub in "" changes; do
+    dset "unreadable-$sub"; mkdir -p "$d/changes"; printf 'Keys load again.\n' > "$d/changes/keys"
+    ( cd "$r" && git add -A && git commit -qm notes && git tag "$T" ) || exit 1
+    chmod 000 "$d${sub:+/$sub}"
+    rc=0; gen "$r" "$T" >/dev/null 2>"$r/ERR" || rc=$?
+    chmod 755 "$d${sub:+/$sub}"
+    [ "$rc" -eq 0 ] && grep -q '^- Keys load again\.$' "$r/OUT.md" \
+      || { echo "FAIL dir-unreadable $sub: next/ is read from git"; cat "$r/ERR"; exit 1; }
   done
 fi
 
@@ -335,8 +358,8 @@ if [ "$(id -u)" != 0 ]; then
   for mode in 000 644; do
     for level in top nest; do
       dset "unreadable-$level-$mode"; n="$r/release-notes"
-      mkdir -p "$d/changes" "$n/swift-runtime/$T/changes"
-      printf 'Keys load again.\n' > "$d/changes/keys"; printf 'Runtime loads faster.\n' > "$n/swift-runtime/$T/changes/x"
+      mkdir -p "$d/changes" "$n/swift-runtime/next/changes"
+      printf 'Keys load again.\n' > "$d/changes/keys"; printf 'Runtime loads faster.\n' > "$n/swift-runtime/next/changes/x"
       ( cd "$r" && git add -A && git commit -qm notes && git tag "$T" ) || exit 1
       if [ "$level" = top ]; then victim="$n"; extra=""; else victim="$n/swift-runtime"; extra="--short swift-runtime"; fi
       chmod "$mode" "$victim"
@@ -350,12 +373,12 @@ if [ "$(id -u)" != 0 ]; then
   chmod 000 "$d/requires/clang22"
   rc=0; gen "$r" "$T" >/dev/null 2>"$r/ERR" || rc=$?
   chmod 644 "$d/requires/clang22"
-  refused dir-requires-unreadable "$d/requires/clang22"
-  grep -q 'integer expression' "$r/ERR" && { echo "FAIL dir-requires-unreadable: a shell error leaked"; cat "$r/ERR"; exit 1; }
+  [ "$rc" -eq 0 ] && grep -q 'Install clang22 22.1.8 or later first' "$r/OUT.md" \
+    || { echo "FAIL dir-requires-unreadable: next/ is read from git, so the checkout's mode cannot hide it"; cat "$r/ERR"; exit 1; }
 fi
 
 # spec: scripts/release-notes.sh -- a registry that cannot be read is said so, not called "not registered".
-dset registry-short; n="$r/release-notes/swift-runtime"; mkdir -p "$n/$T/changes"; printf 'Runtime loads faster.\n' > "$n/$T/changes/x"
+dset registry-short; n="$r/release-notes/swift-runtime"; mkdir -p "$n/next/changes"; printf 'Runtime loads faster.\n' > "$n/next/changes/x"
 dgen new --short swift-runtime --out "$r/OUT.md"
 [ "$rc" -eq 0 ] || { echo "FAIL registry-short: baseline ships"; cat "$r/ERR"; exit 1; }
 rm -f "$r/OUT.md"; rc=0; ( MAVERGREEN_PRODUCT_NAMES="$work/no-such-registry"; export MAVERGREEN_PRODUCT_NAMES; gen "$r" "$T" --short swift-runtime ) >/dev/null 2>"$r/ERR" || rc=$?
@@ -382,8 +405,8 @@ grep -q '^- Install clang22 22\.1\.8 or later first\.$' "$r/OUT.md" \
 
 # spec: scripts/release-notes.sh -- --short names a registered product, in the form a short name takes.
 for sv in .. a/b '' Foo -x swift-runtime-other; do
-  dset "short-bad-$(printf %s "$sv" | tr -c a-z0-9 -)"; n="$r/release-notes/swift-runtime"; mkdir -p "$n/$T/changes"
-  printf 'Runtime loads faster.\n' > "$n/$T/changes/x"
+  dset "short-bad-$(printf %s "$sv" | tr -c a-z0-9 -)"; n="$r/release-notes/swift-runtime"; mkdir -p "$n/next/changes"
+  printf 'Runtime loads faster.\n' > "$n/next/changes/x"
   dgen new --short "$sv"
   refused "dir-short-bad '$sv'" "--short"
 done
@@ -436,7 +459,7 @@ rc="$(cat "$r/RC")"
 
 for p in Shipyard Porthole; do
   r="$work/dir-shipyard-$p"; mkrepo "$r"; ( cd "$r" && git tag v1.0.1 ) || exit 1
-  mkdir -p "$r/release-notes/v1.0.2/changes"; printf 'Shipyard now installs beside cmake.\n' > "$r/release-notes/v1.0.2/changes/x"
+  mkdir -p "$r/release-notes/next/changes"; printf 'Shipyard now installs beside cmake.\n' > "$r/release-notes/next/changes/x"
   ( cd "$r" && git add -A && git commit -qm notes ) || exit 1
   rc=0; gen "$r" v1.0.2 --product "$p" >/dev/null 2>"$r/ERR" || rc=$?
   if [ "$p" = Shipyard ]; then

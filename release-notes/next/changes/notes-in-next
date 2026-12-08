@@ -1,0 +1,1 @@
+Release notes now go in release-notes/next/, so a branch no longer names the version it will ship as.
