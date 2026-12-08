@@ -533,7 +533,7 @@ while read -r kind file path arch ft mn sd sha; do
     || fail sdk-pin "$file installs $(dec "$path") ($arch): $why" "$(dec "$path")" "$file"
 done < "$facts"
 
-# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Family conventions" check 37 --
+# spec: Mavergreen/fleet modern-smoke --
 #       a pkg ships x86_64 unless INGREDIENTS.md declares '- arm64:<glob>: <reason>' for the install
 #       path; a Sparkle updater's slices are exempt, and where the registry derives the product's
 #       updater, only that bundle's. A repo grandfathered as modern-smoke is warned.
@@ -576,7 +576,7 @@ fi
 [ "$arm_declared" -eq 0 ] && [ "$arm_undeclared" -eq 0 ] \
   || echo "conformance: arm64: $arm_declared declared, $arm_undeclared undeclared non-updater arm64 files in pkgs"
 
-# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Family conventions" check 37 --
+# spec: Mavergreen/fleet modern-smoke --
 #       a pkg's arm64 slice that '- arm64-pure-go:<glob>: <reason>' covers runs no modern-smoke, so it is
 #       proven here: Go without cgo, Go's own linker, only the libraries Go's runtime loads, a macOS
 #       LC_BUILD_VERSION at the arm64 floor, an x86_64 slice beside it, and every page of an ad-hoc

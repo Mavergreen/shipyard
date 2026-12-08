@@ -51,11 +51,10 @@ describe that status quo more slowly -- it is shipyard's declared exception, not
 
 ## Comment-reasons surface
 
-`comment-reasons` and `scripts/check-comments.sh` ship as of this release, run as check 15 in
-`check-family-conventions.sh`. Consumers reach both the same way they reach everything else here:
-through the moving `@v1` tag. A consumer adopts the check by sweeping its own tree and committing its
-own `comment-reasons` (one recognised tag per line — `platform`, `spec`); check 15 exits 0, silently, in
-a repo that has not swept yet. A repo that wants one declared exception states it under `## Conformance
+`comment-reasons` ships here; fleet's `comments-cite` rule, run by `check-family-conventions.sh`, reads
+it. A consumer adopts the rule by sweeping its own tree and committing its own `comment-reasons` (one
+recognised tag per line — `platform`, `spec`); the rule passes, silently, in a repo that has not swept
+yet. A repo that wants one declared exception states it under `## Conformance
 deviations` below (`- comments: <reason>`), the same grammar `check-artifact-conformance.sh` already
 reads. What the two tolerated reasons are, and the test that decides whether a comment is warranted at
 all, is documented in the conventions skill ("Comments cite a reason").

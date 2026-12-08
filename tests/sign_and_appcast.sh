@@ -53,7 +53,7 @@ rc=0; SPARKLE_PRIVATE_KEY=x sh "$ROOT/scripts/sign_and_appcast.sh" --signer "$T/
   --notes-file "$T/notes.md" --pkg "$T/x.pkg" --pubkey stub 2>/dev/null || rc=$?
 [ "$rc" -eq 2 ] || fail "--feed-dir is required; expected exit 2, got $rc"
 
-# spec: SKILL.md "Family conventions" check 28 -- with no --signer, the signer is the pinned ed25519 release,
+# spec: Mavergreen/fleet fetches-pinned -- with no --signer, the signer is the pinned ed25519 release,
 #       verified: a release whose SHA256SUMS does not list that release's pkg is refused, by version.
 pin="$(sed -n 's/^ED25519_VERSION=//p' "$ROOT/scripts/ed25519.pin")"
 [ -n "$pin" ] || fail "scripts/ed25519.pin names an ED25519_VERSION"
