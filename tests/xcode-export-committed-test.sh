@@ -15,7 +15,7 @@ _tmp="${TMPDIR:-/tmp}"
 w="$(mktemp -d "${_tmp%/}/xcode committed.XXXXXX")"
 trap 'rm -rf "$w"' EXIT
 fail=0
-# spec: scripts/check-shell-portability.sh -- CMake's bracket arguments are built, never written, so no
+# spec: Mavergreen/fleet shell-portability -- CMake's bracket arguments are built, never written, so no
 #       '[' sits before '=' in this file.
 lb="$(printf '%s==%s' '[' '[')" rb="$(printf '%s==%s' ']' ']')"
 bad() { echo "FAIL: $*"; fail=1; }

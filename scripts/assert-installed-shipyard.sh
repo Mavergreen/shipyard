@@ -104,7 +104,7 @@ if [ -x "$CM" ]; then
 fi
 
 # platform: 10.9's lipo has no -archs, so read the slices with lipo -info;
-#           check-shell-portability.sh bans the idiom outright.
+#           Mavergreen/fleet shell-portability bans the idiom outright.
 if [ -f "$EXE" ]; then
   if [ "$SLICES" -eq 1 ]; then
     archs="$("$LIPO" -info "$EXE" 2>&1 || true)"
