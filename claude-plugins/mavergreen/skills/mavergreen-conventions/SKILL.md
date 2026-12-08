@@ -1391,9 +1391,13 @@ ordinary commit moves no declared input, so it renders the same digest and publi
 
 - **A product declares its state in a `## Declared state` section of `INGREDIENTS.md`**:
   `- <name>: <path>` or `- <name>: <path>:<KEY>`, one entry per line, names **canonical** so renaming
-  a pin file can't move the digest. Exactly one entry must be named `upstream` — the upstream version
-  file for a port, or (for a product that IS its own source) the version file it commits itself.
-  **`upstream` must name the very file `version.sh` reads**, i.e. `${MAVERICKS_UPSTREAM_FILE:-UPSTREAM_VERSION}`,
+  a pin file can't move the digest. Whether one entry is named `upstream` follows `## Versioning`
+  (QUEUE 232: only a port has an external upstream). A **port** must declare it, the upstream version
+  file it wraps. **semver** must not: its version is the newest tag stepped by `release-notes/next/kind`,
+  so a declared file would lie; its entries are only the ingredient pins, and `release-needed.sh
+  --own-code` sees the code. **counter**, **self-upstream-date** and **date-semver** may declare the
+  line file they commit (packer keeps `UPSTREAM_VERSION`). A repo with no `## Versioning` must declare one.
+  **A declared `upstream` must name the very file `version.sh` reads**, i.e. `${MAVERICKS_UPSTREAM_FILE:-UPSTREAM_VERSION}`,
   and `release-state.sh` **exits 2 naming both paths** when it does not. Otherwise a product could
   track one file for its digest while the version came from another, and then publish `N+1` of the
   *previous* upstream carrying the new upstream's contents. So a product whose upstream is not

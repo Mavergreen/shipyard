@@ -11,7 +11,10 @@
 #       entry per line, in the same shape as "## Conformance deviations", parsed by deviations.sh, so
 #       one file means one thing): "- <canonical-name>: <path>" (the whole file's contents,
 #       whitespace-trimmed) or "- <canonical-name>: <path>:<KEY>" (the value assigned to KEY inside
-#       that file). Exactly one entry must be named `upstream`. Names are canonical and stable:
+#       that file). Whether an entry is named `upstream` follows ## Versioning (versioning.sh): a
+#       port must declare one, the upstream it wraps; semver must not, since its version is tags plus
+#       release-notes' kind and no file holds it; counter, self-upstream-date and date-semver may
+#       declare their line file; with no ## Versioning, one is required. Names are canonical and stable:
 #       renaming a pin FILE must not change the digest, so the digest is keyed on the name, never the
 #       path. This section is AUTHORITATIVE for release identity, and deliberately a SUBSET of the
 #       prose table above it in INGREDIENTS.md, which documents everything baked in including things
@@ -19,8 +22,12 @@
 set -eu
 root="${1:-.}"
 [ -f "$root/INGREDIENTS.md" ] || exit 0
+# spec: SKILL.md "A release is a declared state, not an event" (QUEUE 232) -- only a port has an
+#       external upstream; the schemes come from every ## Versioning entry, so one port among them
+#       requires the entry and one semver refuses it
+schemes="$(sh "$(cd "$(dirname "$0")" && pwd)/versioning.sh" --root "$root" | cut -f2 | tr '\n' ' ')" || exit 1
 
-sed -n '/^## Declared state/,/^## /p' "$root/INGREDIENTS.md" | awk '
+sed -n '/^## Declared state/,/^## /p' "$root/INGREDIENTS.md" | awk -v schemes=" $schemes" '
   /^- *[^:]+:/ {
     line = $0; sub(/^- */, "", line)
     i = index(line, ":"); name = substr(line, 1, i - 1); rest = substr(line, i + 1)
@@ -46,9 +53,16 @@ sed -n '/^## Declared state/,/^## /p' "$root/INGREDIENTS.md" | awk '
     next
   }
   END {
-    if (n > 0 && !has_upstream) {
-      print "declared-state.sh: no \"upstream\" entry -- every product declares one: the upstream it" > "/dev/stderr"
-      print "  wraps, or (for a product that IS its own source) the version file it commits" > "/dev/stderr"
+    need = (schemes ~ / port / || schemes ~ /^ *$/)
+    if (n > 0 && need && !has_upstream) {
+      print "declared-state.sh: no \"upstream\" entry -- a port declares the upstream version file it" > "/dev/stderr"
+      print "  wraps (and a repo with no ## Versioning must declare one)" > "/dev/stderr"
+      bad = 1
+    }
+    if (has_upstream && schemes ~ / semver /) {
+      print "declared-state.sh: \"upstream\" is declared, but ## Versioning says semver, whose version is" > "/dev/stderr"
+      print "  the newest tag stepped by release-notes/next/kind, so no file holds it -- drop the entry;" > "/dev/stderr"
+      print "  the other entries are the ingredients, and release-needed.sh --own-code sees the code" > "/dev/stderr"
       bad = 1
     }
     if (bad) exit 1

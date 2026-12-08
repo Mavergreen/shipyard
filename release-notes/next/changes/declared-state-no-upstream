@@ -1,0 +1,1 @@
+A semver product can declare its release state without an upstream entry, since tags and the release-notes kind make its version; a port still needs one.

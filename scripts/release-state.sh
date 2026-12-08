@@ -53,7 +53,7 @@ fi
   echo "release-state: $ROOT/INGREDIENTS.md declares no \"## Declared state\"" >&2
   echo "    add the section -- see scripts/declared-state.sh for the grammar:" >&2
   echo "        ## Declared state" >&2
-  echo "        - upstream: UPSTREAM_VERSION" >&2
+  echo "        - upstream: UPSTREAM_VERSION    (a port must; semver must not; others may)" >&2
   echo "        - <name>: <path>[:<KEY>]" >&2
   exit 2
 }

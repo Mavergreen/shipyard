@@ -64,4 +64,25 @@ got="$(sh "$S" "$w/j")"
 [ "$got" = "$(printf 'upstream%sUPSTREAM_VERSION' "$TAB")" ] \
   || { echo "FAIL: prose inside the section must be ignored, so the section can explain itself: got '$got'"; exit 1; }
 
+# spec: SKILL.md "A release is a declared state, not an event" (QUEUE 232) -- only a port has an
+#       external upstream, so ## Versioning decides whether the entry is required, refused or optional
+ingv() {   # $1 = dir, $2 = the ## Versioning entry, rest = lines of the "## Declared state" section
+  _d="$1"; _v="$2"; shift 2; ing "$_d" "$@"; printf '\n%s\n\n%s\n' '## Versioning' "$_v" >> "$_d/INGREDIENTS.md"
+}
+ingv "$w/k" '- semver' '- cctools: components/cctools/version'
+got="$(sh "$S" "$w/k")" || { echo "FAIL: semver with no upstream entry must pass, since tags and kind make its version"; exit 1; }
+[ "$got" = "$(printf 'cctools%scomponents/cctools/version' "$TAB")" ] || { echo "FAIL: semver's ingredients must render: got '$got'"; exit 1; }
+ingv "$w/l" '- semver' '- upstream: UPSTREAM_VERSION' '- cctools: components/cctools/version'
+if sh "$S" "$w/l" >"$w/l.out" 2>&1; then echo "FAIL: semver declaring an upstream file was accepted, but no file holds its version"; exit 1; fi
+grep -q 'says semver' "$w/l.out" || { echo "FAIL: the semver refusal does not say why: $(cat "$w/l.out")"; exit 1; }
+ingv "$w/m" '- port' '- cmake: pins.env:CMAKE_VERSION'
+if sh "$S" "$w/m" >"$w/m.out" 2>&1; then echo "FAIL: a port with no upstream entry was accepted"; exit 1; fi
+grep -q 'a port declares' "$w/m.out" || { echo "FAIL: the port refusal does not say why: $(cat "$w/m.out")"; exit 1; }
+for v in counter self-upstream-date date-semver; do
+  ingv "$w/n-$v" "- $v" '- cmake: pins.env:CMAKE_VERSION'
+  sh "$S" "$w/n-$v" >/dev/null || { echo "FAIL: $v without an upstream entry must pass"; exit 1; }
+  ingv "$w/o-$v" "- $v" '- upstream: UPSTREAM_VERSION' '- cmake: pins.env:CMAKE_VERSION'
+  sh "$S" "$w/o-$v" >/dev/null || { echo "FAIL: $v may declare its line file as upstream"; exit 1; }
+done
+
 echo "PASS: declared-state"
