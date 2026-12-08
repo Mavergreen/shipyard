@@ -3406,6 +3406,9 @@ them along with every other unreasoned comment in the file. A check is now ident
 message and, where it needs to cite an authority, a `# spec: SKILL.md "Family conventions" check N`
 pointing back into the row below — so this table, not the script, is where a check number is defined.
 
+Checks ported to `mavergreen-fleet check` leave this table: the rule's message states the rule and
+the fix, and `mavergreen-fleet check --rule NAME` runs one. Ported so far: 8 (`workflow-parses`).
+
 | Check | Why it is a gate |
 |---|---|
 | **1, 1b.** `release.yml` declares `concurrency:`, its group IS keyed on `github.run_id`, and `cancel-in-progress` names `pull_request` | A run that can publish must be alone in its group. `cancel-in-progress: false` protects the RUNNING job and not the QUEUED one, so a shared group silently discards releases — golang lost one 13 seconds after the run that evicted it. Both halves are checked, because either alone lets the old shape back in |
@@ -3414,7 +3417,6 @@ pointing back into the row below — so this table, not the script, is where a c
 | **4.** No Renovate key the shared preset already sets | A local copy silently stops tracking the preset when the preset changes |
 | **5. (weak form)** some workflow mentions `publish-release.yml`, `--notes-file`, `body_path` or `--generate-notes`, on a non-comment line | Only asks whether *some* notes reached the release — an empty body ships unnoticed, as tailscale's did on every release. Kept for a repo that has not adopted `publish-release.yml`; superseded for wiring by check 14 below, which a `--generate-notes` repo now fails outright |
 | **7.** `VERSION` is **not committed** (an untracked one is fine — it's a build product) | The committed copy drifts: container-tools built `-mavericks.14` from a file saying `.2`, which also made its tag path (`tag == VERSION`) impossible to satisfy |
-| **8.** Every workflow parses **with duplicate keys rejected** | A second `with:` on one step is legal YAML — last key wins — so ordinary parsers accept it and GitHub refuses to run the workflow. No other gate can catch it, because CI never starts |
 | **9.** No `INGREDIENTS.md` row marked ❌ unless it says **untrackable** | An ingredient nobody tracks goes stale silently; a bare ❌ reads as an oversight rather than a decision |
 | **11.** A **committed** `build/` or `scripts/upstream-release-notes-url.sh`, or an `INGREDIENTS.md` line `No upstream release notes: <reason>` | A `-mavericks.1` exists to ship someone else's changes; notes that name the version without linking what changed leave the reader to go find it |
 | **12.** A workflow that runs `sign_and_appcast.sh` has some workflow calling `scan-for-key.yml`, on a non-comment line; and every call to `sign_and_appcast.sh` passes `--product` and `--feed-dir` and redirects nothing (`>`, other than `2>`), read as one command across lines that end in `\` | A signing run's logs are public and GitHub masks only the literal secret; `publish-release.yml` refuses a signed release with no scan record, and this catches the missing job on a PR instead — a commented-out mention no longer vouches for the job existing. `sign_and_appcast.sh` writes `<feed-dir>/<product>.xml` itself, so the retired `--pkg … > dist/appcast.xml` call fails here on a PR rather than at signing time |

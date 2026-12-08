@@ -201,49 +201,15 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
   done
 fi
 
-# spec: SKILL.md "Family conventions" check 8 -- every workflow must PARSE with duplicate keys
-#       rejected; GitHub silently refuses to run a workflow with one, so nothing else in CI can catch
-#       it. Cannot-verify (no python3, no PyYAML) still FAILS -- SKILL.md "Cannot-verify is a FAILURE,
-#       never a pass."
+# spec: SKILL.md "Cannot-verify is a FAILURE, never a pass." -- the checks below that read workflows
+#       do it with python3 and PyYAML (mavergreen-fleet check judges that each workflow parses).
 if [ -n "$CI_FILES" ] && ! command -v python3 >/dev/null 2>&1; then
-  fail "no python3 — cannot verify that the workflows parse, so a duplicate key would ship unseen" \
+  fail "no python3 — the checks that read the workflows cannot run" \
        "install python3 with PyYAML (10.9 ships only Python 2)"
-elif [ -n "$CI_FILES" ]; then
+elif [ -n "$CI_FILES" ] && ! python3 -c 'import yaml' >/dev/null 2>&1; then
   # platform: GitHub's macOS runner python3 ships without PyYAML.
-  if ! python3 -c 'import yaml' >/dev/null 2>&1; then
-    fail "$(command -v python3) has no PyYAML — cannot verify that the workflows parse, so a duplicate key would ship unseen" \
-         "put a python3 that has PyYAML first on PATH (python-315's python3 has none until phase 2), or install it there (python3 -m pip install pyyaml); in CI, Mavergreen/shipyard/.github/actions/install@v1 provisions it"
-  else
-  # shellcheck disable=SC2086  # deliberate word-split list of paths
-  python3 - $CI_FILES <<'PYEOF' || status=1
-import sys, yaml
-
-class Strict(yaml.SafeLoader):
-    pass
-
-def no_duplicate_keys(loader, node, deep=False):
-    seen = set()
-    for key_node, _ in node.value:
-        key = loader.construct_object(key_node, deep=deep)
-        if key in seen:
-            raise ValueError("duplicate key %r on line %d" % (key, key_node.start_mark.line + 1))
-        seen.add(key)
-    return yaml.SafeLoader.construct_mapping(loader, node, deep)
-
-Strict.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, no_duplicate_keys)
-
-rc = 0
-for path in sys.argv[1:]:
-    try:
-        with open(path) as fh:
-            yaml.load(fh, Strict)
-    except Exception as exc:
-        sys.stderr.write("check-family-conventions: %s does not parse: %s\n" % (path, exc))
-        sys.stderr.write("    fix: GitHub rejects the whole workflow -- it never runs, so no other gate sees this\n")
-        rc = 1
-sys.exit(rc)
-PYEOF
-  fi
+  fail "$(command -v python3) has no PyYAML — the checks that read the workflows cannot run" \
+       "put a python3 that has PyYAML first on PATH (python-315's python3 has none until phase 2), or install it there (python3 -m pip install pyyaml); in CI, Mavergreen/shipyard/.github/actions/install@v1 provisions it"
 fi
 
 # spec: SKILL.md "Family conventions" check 9 -- every ❌ ingredient row must say "untrackable" or
@@ -573,7 +539,7 @@ for p in sys.argv[1:]:
     try:
         wf = yaml.safe_load(open(p)) or {}
     except Exception:
-        continue          # check 8 owns "this workflow does not parse"; do not report it twice
+        continue          # mavergreen-fleet's workflow-parses owns "this workflow does not parse"
     if not isinstance(wf, dict):
         continue
     for job in (wf.get("jobs") or {}).values():
@@ -829,8 +795,8 @@ done
 #       repo's release.yml has a job whose steps use Mavergreen/mavericks-vm, and its publish job
 #       needs that job directly; a job calling a LOCAL reusable workflow that does is that job. Only
 #       an unscoped on-target deviation stands in for the job; a scoped one declares a gap in the
-#       job's coverage. A workflow that does not parse is check 8's, and no PyYAML has already failed
-#       check 8.
+#       job's coverage. A workflow that does not parse is fleet's workflow-parses, and no PyYAML has already failed
+#       the python3 guard.
 if [ -n "$publishes_pkg" ] && ! printf '%s\n' "$DEVS" | grep -q '^on-target \* ' \
    && python3 -c 'import yaml' >/dev/null 2>&1; then
   _c29="$(python3 - "$REL" <<'PY'
@@ -926,7 +892,7 @@ done
 
 # spec: SKILL.md "Family conventions" check 36 -- a job on a macos-* runner needs a declared reason:
 #       those runners are scarce. A runs-on of ${{ matrix.X }} is read through the job's matrix. No
-#       PyYAML already failed check 8.
+#       PyYAML already failed the python3 guard.
 if python3 -c 'import yaml' >/dev/null 2>&1; then
   # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
   _c36="$(python3 - $CI_FILES <<'PY'
@@ -963,7 +929,7 @@ fi
 #       declares one runs it: release.yml has a modern-smoke job on a macos-* runner that publish
 #       needs exactly when INGREDIENTS.md declares '- arm64:<glob>: <reason>'. An
 #       '- arm64-pure-go:<glob>: <reason>' slice is proven statically at conformance instead, so it
-#       alone needs no job. Conformance holds the pkg to the declaration. No PyYAML already failed check 8.
+#       alone needs no job. Conformance holds the pkg to the declaration. No PyYAML already failed the python3 guard.
 _ms="modern-smoke release.yml:modern-smoke"
 if ! grandfathered modern-smoke release.yml:modern-smoke && python3 -c 'import yaml' >/dev/null 2>&1; then
   _c37="$(python3 - "$REL" <<'PY'
@@ -1021,7 +987,7 @@ fi
 #       A call to a shipyard reusable workflow (all on ubuntu-*, held by
 #       tests/shipyard-workflow-coupling-test.sh), or to a local one whose every job runs on ubuntu-*, is
 #       such a job; a workflow_call-only file is gated by its caller, and a call to a local workflow
-#       holding a macOS job is held to the rule itself. No PyYAML already failed check 8.
+#       holding a macOS job is held to the rule itself. No PyYAML already failed the python3 guard.
 if python3 -c 'import yaml' >/dev/null 2>&1; then
   # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
   _c38="$(python3 - $CI_FILES <<'PY'
@@ -1097,7 +1063,7 @@ fi
 # spec: SKILL.md "Family conventions" check 39 -- modern-smoke runs only in a run that will publish:
 #       its if: carries, as top-level && terms, every term of the publish job's if: but the status
 #       functions, so the decision is the publish job's own (one shared output, never a second copy).
-#       No PyYAML already failed check 8.
+#       No PyYAML already failed the python3 guard.
 if ! grandfathered smoke-gate release.yml:modern-smoke && python3 -c 'import yaml' >/dev/null 2>&1; then
   _c39="$(python3 - "$REL" <<'PY'
 import re, sys, yaml
@@ -1196,7 +1162,7 @@ printf '%s\n' "$_rel40" | grep -qE '(^|[^-[:alnum:]_])release-(version|decision)
 
 # spec: SKILL.md "Family conventions" check 40c -- release.yml has a version-check job on an ubuntu-*
 #       runner that runs check-release-version.sh --publishing, and every job on a macos-* or xcode-*
-#       runner, and the publish job, reaches it through needs:. No PyYAML already failed check 8.
+#       runner, and the publish job, reaches it through needs:. No PyYAML already failed the python3 guard.
 if python3 -c 'import yaml' >/dev/null 2>&1; then
   _c40c="$(python3 - "$REL" <<'PY'
 import json, re, sys, yaml
@@ -1307,7 +1273,7 @@ EOF
 fi
 
 # spec: SKILL.md "Family conventions" check 40d -- no workflow triggers on a pushed tag: a release's
-#       version is derived, never hand-chosen. No PyYAML already failed check 8.
+#       version is derived, never hand-chosen. No PyYAML already failed the python3 guard.
 if [ -n "$CI_FILES" ] && python3 -c 'import yaml' >/dev/null 2>&1; then
   # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
   _c40d="$(python3 - $CI_FILES <<'PY'

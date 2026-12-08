@@ -306,21 +306,6 @@ printf 'binary-\000-junk\n' > "$work/buntracked/._decoy.sh"
 if (cd "$work/buntracked" && sh "$S" >/dev/null 2>&1); then echo "FAIL: a COMMITTED build script's dir must be required to be ignored"; exit 1; fi
 (cd "$work/buntracked" && sh "$S" 2>&1 | grep -q 'never-committed-build') || { echo "FAIL: should name the tracked script's build dir"; exit 1; }
 
-# spec: scripts/check-family-conventions.sh -- workflow YAML must parse with DUPLICATE KEYS REJECTED. A second `with:` on one step is
-#       valid YAML (last key wins) and ordinary parsers accept it, but GitHub refuses to run the
-#       workflow: the run shows up named after the file path, "likely failed because of a
-#       workflow file issue", with no step logs at all. swift-runtime shipped exactly that.
-mkrepo "$work/y1"
-awk '{print} /^    steps:$/ && !d {print "      - uses: actions/checkout@v7"; print "        with:"; print "          fetch-depth: 0"; print "        with:"; print "          fetch-depth: 1"; d=1}' \
-  "$work/ok/.github/workflows/release.yml" > "$work/y1/.github/workflows/release.yml"
-if out="$(cd "$work/y1" && sh "$S" 2>&1)"; then echo "FAIL duplicate key should fail"; exit 1; fi
-printf '%s\n' "$out" | grep -qi 'duplicate' || { echo "FAIL should say duplicate: $out"; exit 1; }
-
-mkrepo "$work/y2"
-printf 'name: x\non: [push]\njobs:\n  a:\n   steps:\n  - bad indent\n' > "$work/y2/.github/workflows/broken.yml"
-if out="$(cd "$work/y2" && sh "$S" 2>&1)"; then echo "FAIL: malformed YAML should fail too, naming the file"; exit 1; fi
-printf '%s\n' "$out" | grep -q 'broken.yml' || { echo "FAIL should name the file: $out"; exit 1; }
-
 # spec: scripts/check-family-conventions.sh -- when PyYAML itself is missing, the gate must NAME the absent dependency rather than dump
 #       a ModuleNotFoundError traceback at a repo that is fully compliant. GitHub's macOS runner
 #       python3 ships without PyYAML, so this reported a bare "FAIL compliant repo should pass" on
