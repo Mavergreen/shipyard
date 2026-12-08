@@ -111,8 +111,8 @@ mkrel() {  # $1 = name, $2 = tool|throws|updater|none: where the pkg's arm64 Mac
     --mtime 1700000000 --out "$r/$1-1.pkg" >/dev/null || { echo "FAIL: stevedore could not build $1's fixture pkg"; exit 1; }
 }
 mksrc alpha yes; mksrc bravo no; mksrc charlie yes
-# spec: scripts/gen-conventions-grandfathered.sh -- linux-gate and smoke-gate come from the gate's own
-#       findings: every fixture's macOS build needs no Linux job, and charlie's modern-smoke has no if:.
+# spec: scripts/gen-conventions-grandfathered.sh -- linux-gate comes from fleet's findings: every
+#       fixture's macOS build needs no Linux job, nor does charlie's modern-smoke.
 printf '  publish:\n    needs: [build, modern-smoke]\n    if: needs.build.outputs.publish == '"'yes'"'\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n  modern-smoke:\n    needs: [build]\n    runs-on: macos-26\n    steps:\n      - run: true\n' \
   >> "$work/src/charlie/.github/workflows/release.yml"
 (cd "$work/src/charlie" && git add -A && git -c user.name=t -c user.email=t@t commit -q -m smoke) || exit 1
@@ -168,7 +168,6 @@ modern-smoke delta release.yml:modern-smoke
 modern-smoke echo release.yml:modern-smoke
 modern-smoke golf release.yml:modern-smoke
 modern-smoke hotel release.yml:modern-smoke
-smoke-gate charlie release.yml:modern-smoke
 standalone india india'
 [ "$out" = "$want" ] || { echo "FAIL: a repo with no workflows must not swallow the repos after it; delta ships an undeclared arm64 tool, echo declares one with no job, foxtrot's arm64 is its updater's; the generator lists golf, whose latest release defines ___cxa_throw, and not hotel, which declares it; india ships its product with no standalone archive, juliet with one: got [$out]"; exit 1; }
 [ -f "$work/clones/.gen-conventions-grandfathered" ] || { echo "FAIL: the generator must mark the directory it owns"; exit 1; }
