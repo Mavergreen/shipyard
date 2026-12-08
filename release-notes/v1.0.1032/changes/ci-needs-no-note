@@ -1,0 +1,1 @@
+A change only to a product's automated build checks no longer demands a release note, matching what triggers a release; shipyard's shared build steps still need one.

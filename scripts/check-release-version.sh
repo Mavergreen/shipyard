@@ -15,7 +15,7 @@
 #               passes check-release-sentence.sh, as release-notes.sh requires (shipyard may say
 #               shipyard).
 #            8. NR/D/changes/ commits a file named [a-z0-9-]+, or only pins moved since --previous
-#               (no own code, nothing in .github/ but action refs, a pin or an action ref, and FILE,
+#               (no own code, nothing in shipyard's .github/ but action refs, a pin or an action ref, and FILE,
 #               when given, has "### Build ingredients", "### Pinned actions" or "- New upstream: ").
 #               The pins are own-code-pathspecs.sh --pins, less any upstream outside port (a
 #               counter's line is no upstream bump); a "path:KEY" pin file from ingredient-pins.sh
@@ -245,7 +245,10 @@ owned
 _rc=0; sh "$SELF/action-ref-moves.sh" --root "$ROOT" "refs/tags/$B" "$sha" > "$work/actions" 2>"$work/err" || _rc=$?
 case "$_rc" in
   0) : ;;
-  1) refuse "$missing ($(sed -n "s/^action-ref-moves: \(.*\): /\1 since $B: /p" "$work/err"))" ;;
+  # spec: tests/check-release-version-test.sh "actionlogic" -- only shipyard ships its .github/ (reusable
+  #       workflows and actions, run @v1); elsewhere it is CI, which own-code-pathspecs.sh leaves out of own
+  #       code, so "needs a note" stays "needs a release" (release-needed.sh --own-code)
+  1) [ "$PRODUCT" != shipyard ] || refuse "$missing ($(sed -n "s/^action-ref-moves: \(.*\): /\1 since $B: /p" "$work/err"))" ;;
   *) sed 's/^/check-release-version: /' "$work/err" >&2; exit 2 ;;
 esac
 pathspecs pins

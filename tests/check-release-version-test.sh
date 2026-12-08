@@ -249,8 +249,14 @@ chk 1 "do not say what moved" "actionbump, generated notes without markers" \
 action_repo actionlogic
 wf "4567def # v4.2.0" "make check" v1 ""
 bump "bump checkout, and test too"
+# spec: scripts/check-release-version.sh step 8 -- "needs a note" is "needs a release": a product's .github/ is CI,
+#       which own-code-pathspecs.sh (and so release-needed.sh --own-code) leaves out, so it asks for no note
+chk 0 "only pins moved" "actionlogic: a CI change beside an action bump needs no note" \
+  --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
+# spec: scripts/check-release-version.sh step 8 -- shipyard's .github/ is its product (reusable workflows and
+#       actions run @v1), so there a change beyond an action's ref still needs a note
 chk 1 "no release notes for 1.2-mavericks.2 — add release-notes/1.2-mavericks.2/changes/<slug> (.github/ changed other than an action's ref since 1.2-mavericks.1: .github/workflows/ci.yml)" \
-  "actionlogic" --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
+  "actionlogic, shipyard" --product shipyard --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
 
 action_repo actionadd
 wf "0123abc # v4.1.1" make v1 "      - uses: actions/cache@v4
@@ -266,7 +272,8 @@ chk 0 "only pins moved" "mixed" --product x --version 1.2-mavericks.2 --sha HEAD
 
 port_repo workflowonly "- port" UPSTREAM_VERSION
 at 2026-10-13T12:00:00Z .github/workflows/ci.yml
-chk 1 ".github/ changed other than an action's ref" "workflowonly" --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
+chk 1 "no pin moved since 1.2-mavericks.1" "workflowonly: a CI-only change is no release, so a release of it is refused" --product x --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
+chk 1 ".github/ changed other than an action's ref" "workflowonly, shipyard" --product shipyard --version 1.2-mavericks.2 --sha HEAD --mode local --publishing yes
 
 port_repo modes "- port" UPSTREAM_VERSION
 at 2026-10-13T12:00:00Z src/main.c
