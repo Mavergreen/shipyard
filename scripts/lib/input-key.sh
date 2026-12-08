@@ -17,9 +17,9 @@ IK_SOURCE="${BASH_SOURCE:-}"
 
 # platform: 10.9 has shasum (perl) and no sha256sum; Linux has both, sha256sum always.
 ik_sum() {
-  _h="$( { if command -v shasum >/dev/null 2>&1; then shasum -a 256; else sha256sum; fi; } 2>/dev/null | awk '{print $1}')"
-  [ -n "$_h" ] || { echo "input-key: no working sha256 tool (shasum or sha256sum)" >&2; return 1; }
-  printf '%s\n' "$_h"
+  ik_h="$( { if command -v shasum >/dev/null 2>&1; then shasum -a 256; else sha256sum; fi; } 2>/dev/null | awk '{print $1}')"
+  [ -n "$ik_h" ] || { echo "input-key: no working sha256 tool (shasum or sha256sum)" >&2; return 1; }
+  printf '%s\n' "$ik_h"
 }
 
 # platform: xargs -0 runs the command once with no arguments on empty input under GNU; callers
@@ -29,11 +29,11 @@ ik_xsum() {
 }
 
 # spec: tests/input-key-test.sh -- ik_emit NAME VALUE / ik_efile NAME FILE: one key line whose digest is of the value or content.
-ik_emit() { _d="$(printf '%s' "$2" | ik_sum)" || return 1; printf '%s  %s\n' "$_d" "$1"; }
+ik_emit() { ik_d="$(printf '%s' "$2" | ik_sum)" || return 1; printf '%s  %s\n' "$ik_d" "$1"; }
 ik_efile() {
   [ -r "$2" ] || { echo "input-key: cannot read $2 (for $1)" >&2; return 1; }
-  _d="$(ik_sum < "$2")" || return 1
-  printf '%s  %s\n' "$_d" "$1"
+  ik_d="$(ik_sum < "$2")" || return 1
+  printf '%s  %s\n' "$ik_d" "$1"
 }
 
 # spec: tests/input-key-test.sh "multi-line" -- ik_tokens FILE: the whitespace-split words of every "# inputs:" line in the header (the comment
@@ -84,16 +84,18 @@ $lt" $((d + 1)) "$f" "$ctx" || return 1
 #       fails, nothing matches, or a match cannot be read.
 ik_walk() (
   root=$1; dir=$2; re=$3; pfx=$4; errf=$5; ctx=$6
-  if ! find -L "$dir" -type f > "$errf.list" 2> "$errf"; then
-    echo "input-key: cannot list $ctx: $(head -n 1 "$errf")" >&2
-    return 1
-  fi
+  # platform: GNU find -L exits nonzero on a loop ("File system loop detected") and would mask the
+  #           reason, so the loop check runs first and a loop reads "symlink loop" on every platform.
   # platform: 10.9's find -L follows a directory symlink back into a directory it is already inside
   #           without an error (it lists the files once and exits 0), so cycles of any length are
   #           looked for directly, on physical paths.
   if [ -d "$dir" ]; then
     phys="$(cd "$dir" && pwd -P)"
     ik_loopchk "$phys" "$phys" 0 "$errf" "$ctx" || return 1
+  fi
+  if ! find -L "$dir" -type f > "$errf.list" 2> "$errf"; then
+    echo "input-key: cannot list $ctx: $(head -n 1 "$errf")" >&2
+    return 1
   fi
   IK_ROOT="$root" IK_RE="$re" awk '
     BEGIN { re = ENVIRON["IK_RE"]; n = (ENVIRON["IK_ROOT"] == "/") ? 2 : length(ENVIRON["IK_ROOT"]) + 2 }
