@@ -9,6 +9,7 @@ python3 -c 'import yaml' 2>/dev/null || { echo "SKIP: needs a python3 with PyYAM
 #       $FAKE_REPOS and clones from a local source repo, so the generator runs offline.
 mkdir -p "$work/bin" "$work/root" "$work/src"
 cp -R "$here/../scripts" "$work/root/scripts"; rm -f "$work/root/scripts/conventions-grandfathered"
+mkdir -p "$work/root/components" && cp -R "$here/../components/fleet" "$work/root/components/"
 G="$work/root/scripts/gen-conventions-grandfathered.sh"
 cat > "$work/bin/gh" <<'SH'
 #!/bin/sh

@@ -6,7 +6,8 @@
 #          script: new or empty, or marked by a sentinel file; it refuses anything else, and a
 #          clone whose origin is not Mavergreen/<name>), keeps those whose workflows
 #          reference family-conventions.yml (the repos this gate runs in, registered or not), runs a
-#          copy of this gate WITHOUT the grandfathered file in each, and prints what the checks that
+#          copy of this gate with an empty grandfathered file in each (and the pinned mavergreen-fleet,
+#          whose macos-runner-declared and macos-needs-linux-first find macos-runner and linux-gate), and prints what the checks that
 #          consult it (packager, macos-runner, artifact-conformance, modern-smoke, linux-gate,
 #          smoke-gate, and check-shell-portability.sh's unchecked-subshell, one line per path) find, as sorted
 #          "<check> <repo> <job|path>" lines (standalone's key is the product's short name). shipyard itself is read from this working tree,
@@ -29,7 +30,8 @@ if [ -d "$clones" ] && [ ! -f "$clones/$sentinel" ] && [ -n "$(ls -A "$clones")"
 fi
 mkdir -p "$clones"; : > "$clones/$sentinel"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/gen-grandfathered.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT
-cp -R "$SELF" "$tmp/scripts"; rm -f "$tmp/scripts/conventions-grandfathered"
+cp -R "$SELF" "$tmp/scripts"; : > "$tmp/scripts/conventions-grandfathered"
+mkdir -p "$tmp/components"; cp -R "$ROOT/components/fleet" "$tmp/components/fleet"
 . "$tmp/scripts/deviation-reason.sh"
 { echo shipyard; gh repo list Mavergreen --no-archived --limit 500 --json name -q '.[].name' </dev/null; } | sort -u > "$tmp/repos"
 while read -r repo; do
@@ -56,12 +58,12 @@ while read -r repo; do
     [ -e "$1" ] || continue
     grep -qs 'family-conventions\.yml' "$@" </dev/null || continue
   fi
-  (cd "$dir" && GITHUB_REPOSITORY="Mavergreen/$repo" sh "$tmp/scripts/check-family-conventions.sh" 2>&1 >/dev/null </dev/null || :) \
+  (cd "$dir" && GITHUB_REPOSITORY="Mavergreen/$repo" sh "$tmp/scripts/check-family-conventions.sh" 2>&1 </dev/null || :) \
     | sed -n \
         -e "s|^check-family-conventions: \(packager\) \([^ ]*\): .*|\1 $repo \2|p" \
-        -e "s|^check-family-conventions: \(macos-runner\) \([^ ]*\): .*|\1 $repo \2|p" \
+        -e "s|^[^ ]*:[0-9]*: macos-runner-declared: \(macos-runner\) \([^ ]*\): .*|\1 $repo \2|p" \
         -e "s|^check-family-conventions: \(modern-smoke\) \([^ ]*\): .*|\1 $repo \2|p" \
-        -e "s|^check-family-conventions: \(linux-gate\) \([^ ]*\): .*|\1 $repo \2|p" \
+        -e "s|^[^ ]*:[0-9]*: macos-needs-linux-first: \(linux-gate\) \([^ ]*\): .*|\1 $repo \2|p" \
         -e "s|^check-family-conventions: \(smoke-gate\) \([^ ]*\): .*|\1 $repo \2|p" \
         -e "s|^check-shell-portability: \([^ ]*\):[0-9]* uses an unchecked subshell.*|unchecked-subshell $repo \1|p" \
         -e "s|.*builds a \.pkg (\([^ )]*\) via stevedore).*|artifact-conformance $repo \1|p"

@@ -868,41 +868,6 @@ for f in $(tracked '*.sh' '*.yml' '*.yaml' '*.cmake' 'CMakeLists.txt' '*.bats' '
        "make each change named above, or declare '- toolchain-names:$f: <reason, exit>' under INGREDIENTS.md's ## Conformance deviations (see the conventions skill, check 41)"
 done
 
-# spec: SKILL.md "Family conventions" check 36 -- a job on a macos-* runner needs a declared reason:
-#       those runners are scarce. A runs-on of ${{ matrix.X }} is read through the job's matrix. No
-#       PyYAML already failed the python3 guard.
-if python3 -c 'import yaml' >/dev/null 2>&1; then
-  # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
-  _c36="$(python3 - $CI_FILES <<'PY'
-import json, os, re, sys, yaml
-seen = set()
-for path in sys.argv[1:]:
-    try:
-        wf = yaml.safe_load(open(path)) or {}
-    except Exception:
-        continue
-    jobs = wf.get("jobs") if isinstance(wf, dict) else None
-    if not isinstance(jobs, dict):
-        continue
-    for name, job in jobs.items():
-        key = "%s:%s" % (os.path.basename(path), name)
-        if not isinstance(job, dict) or key in seen:
-            continue
-        runs = json.dumps(job.get("runs-on", ""))
-        if "matrix" in runs:
-            runs += json.dumps((job.get("strategy") or {}).get("matrix", ""))
-        if re.search(r"(macos|xcode)-", runs, re.I):
-            seen.add(key)
-            print(key)
-PY
-)" || fail "check 36 could not read the workflows (python3 failed)" "run python3 -c 'import yaml' and make sure it works"
-  for _j in $_c36; do
-    excused macos-runner "$_j" && continue
-    fail "macos-runner $_j: that job runs on a macos-* runner, and those are scarce" \
-         "move the job to Linux (stevedore builds pkgs there), or declare '- macos-runner:$_j: <why it needs macOS, and its exit>' under INGREDIENTS.md's ## Conformance deviations (see the conventions skill, check 36)"
-  done
-fi
-
 # spec: SKILL.md "Family conventions" check 37 -- an arm64 slice is a declared deviation, and what
 #       declares one runs it: release.yml has a modern-smoke job on a macos-* runner that publish
 #       needs exactly when INGREDIENTS.md declares '- arm64:<glob>: <reason>'. An
@@ -958,84 +923,6 @@ PY
            "add modern-smoke to $_p's needs: in $REL (see the conventions skill, check 37)"
     done
   fi
-fi
-
-# spec: SKILL.md "Family conventions" check 38 -- a job on a macos-* or xcode-* runner needs, through
-#       needs:, a job on an ubuntu-* runner, so it never starts to fail on what Linux could have caught.
-#       A call to a shipyard reusable workflow (all on ubuntu-*, held by
-#       tests/shipyard-workflow-coupling-test.sh), or to a local one whose every job runs on ubuntu-*, is
-#       such a job; a workflow_call-only file is gated by its caller, and a call to a local workflow
-#       holding a macOS job is held to the rule itself. No PyYAML already failed the python3 guard.
-if python3 -c 'import yaml' >/dev/null 2>&1; then
-  # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
-  _c38="$(python3 - $CI_FILES <<'PY'
-import json, os, re, sys, yaml
-MAC = re.compile(r"(macos|xcode)-", re.I)
-def load(path):
-    try:
-        wf = yaml.safe_load(open(path)) or {}
-    except Exception:
-        return {}
-    return wf if isinstance(wf, dict) else {}
-def jobs_of(wf):
-    jobs = wf.get("jobs")
-    return {str(k): v for k, v in jobs.items() if isinstance(v, dict)} if isinstance(jobs, dict) else {}
-def runs(job):
-    r = json.dumps(job.get("runs-on", ""))
-    if "matrix" in r:
-        r += json.dumps((job.get("strategy") or {}).get("matrix", ""))
-    return r
-def local(job):
-    u = job.get("uses")
-    if isinstance(u, str) and u.startswith("./.github/workflows/"):
-        return jobs_of(load(u[2:]))
-    return None
-def on_mac(job):
-    if MAC.search(runs(job)):
-        return True
-    called = local(job)
-    return bool(called) and any(MAC.search(runs(b)) for b in called.values())
-def on_linux(job):
-    u = job.get("uses")
-    if isinstance(u, str):
-        if u.startswith("Mavergreen/shipyard/.github/workflows/"):
-            return True
-        called = local(job)
-        return bool(called) and all(on_linux(b) for b in called.values())
-    r = runs(job)
-    return "ubuntu-" in r and not re.search(r"(macos|xcode|windows)-|self-hosted", r, re.I)
-def needs(job):
-    n = job.get("needs") or []
-    return [n] if isinstance(n, str) else [str(x) for x in n]
-def reusable_only(wf):
-    on = wf.get("on", wf.get(True))
-    keys = list(on) if isinstance(on, (dict, list)) else [on]
-    return keys == ["workflow_call"]
-for path in sys.argv[1:]:
-    wf = load(path)
-    if reusable_only(wf):
-        continue
-    jobs = jobs_of(wf)
-    for name, job in jobs.items():
-        if not on_mac(job):
-            continue
-        seen, todo, ok = set(), list(needs(job)), False
-        while todo and not ok:
-            n = todo.pop()
-            if n in seen or n not in jobs:
-                continue
-            seen.add(n)
-            ok = on_linux(jobs[n])
-            todo.extend(needs(jobs[n]))
-        if not ok:
-            print("%s:%s" % (os.path.basename(path), name))
-PY
-)" || fail "check 38 could not read the workflows (python3 failed)" "run python3 -c 'import yaml' and make sure it works"
-  for _j in $_c38; do
-    grandfathered linux-gate "$_j" && continue
-    fail "linux-gate $_j: that job runs on a macOS runner, and nothing it needs runs on Linux first -- it can spend a scarce macOS runner failing on what a Linux job would have caught" \
-         "add needs: on a Linux gate job (runs-on: ubuntu-latest) that runs the host-agnostic checks first: the release notes (release-notes.sh), check-ingredient-pins.sh and the family conventions (see the conventions skill, check 38)"
-  done
 fi
 
 # spec: SKILL.md "Family conventions" check 39 -- modern-smoke runs only in a run that will publish:
