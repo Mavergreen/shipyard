@@ -1,1 +1,1 @@
-Applying patches with GNU patch no longer leaves numbered backup files (such as Target.zig.~1~) in a product's source tree when a hunk applies at an offset.
+Applying patches with GNU patch no longer leaves numbered backup copies of patched files in a product's source tree when a hunk applies at an offset.
