@@ -30,12 +30,12 @@ decl() { # repo, header lines (printed verbatim, one # inputs: per argument)
   { printf '#!/bin/sh\n'; for _l in "$@"; do printf '# inputs: %s\n' "$_l"; done; printf 'echo body\n'; } > "$W/$_r/decl.sh"
 }
 is_hex64() { case "$1" in *[!0-9a-f]*) return 1;; esac; [ "${#1}" -eq 64 ]; }
-# platform: a bare "! cmd" is banned by the portability lint, and "sh -c" would not see the functions -- nokey REPO: input_key must fail.
-nokey() {
-  if (cd "$W/$1" && input_key "${2:-decl.sh}") >/dev/null 2>&1; then return 1; fi
-  return 0
+# platform: a bare "! cmd" is banned by the portability lint, and "sh -c" would not see the functions --
+#           failing REPO REASON runs input_key in-process and wants rc 1 with REASON on stderr.
+failing() {
+  if _e="$( (cd "$W/$1" && input_key "${3:-decl.sh}") 2>&1 >/dev/null )"; then return 1; fi
+  printf '%s\n' "$_e" | grep -q -F -e "$2"
 }
-nokey_env() { _r="$1"; shift; if (cd "$W/$_r" && env "$@" sh -c '. "$INPUT_KEY_LIB"; input_key decl.sh') >/dev/null 2>&1; then return 1; fi; return 0; }
 differ() { [ "$1" != "$2" ]; }
 same_() { [ "$1" = "$2" ]; }
 
@@ -65,22 +65,34 @@ repo sl; mkdir "$W/sl/a"; echo real > "$W/sl/t.txt"; ln -s ../t.txt "$W/sl/a/l.t
 s1="$(key sl)"; echo changed > "$W/sl/t.txt"; s2="$(key sl)"
 check symlink differ "$s1" "$s2"
 e="$(explain sl | grep -e ' a/l.txt$' | cut -c1-64)"
-check symlink-digest-is-target sh -c '[ "$1" = "$2" ]' sh "$e" "$(shasum -a 256 < "$W/sl/t.txt" 2>/dev/null | cut -c1-64 || sha256sum < "$W/sl/t.txt" | cut -c1-64)"
+check symlink-digest-is-target sh -c '[ "$1" = "$2" ]' sh "$e" "$(ik_sum < "$W/sl/t.txt")"
 
 repo lp; mkdir "$W/lp/a"; echo 1 > "$W/lp/a/x"; ln -s . "$W/lp/a/loop"; decl lp 'a/**'
-check symlink-loop nokey lp
+check symlink-loop failing lp 'symlink loop'
+repo l2; mkdir "$W/l2/a" "$W/l2/b"; echo 1 > "$W/l2/a/x"; echo 2 > "$W/l2/b/y"
+ln -s ../b "$W/l2/a/l1"; ln -s ../a "$W/l2/b/l2"; decl l2 'a/**'
+check symlink-loop-2 failing l2 'symlink loop'
+repo l3; mkdir "$W/l3/a" "$W/l3/real"; echo 1 > "$W/l3/real/x"; ln -s ../real "$W/l3/a/r"; ln -s .. "$W/l3/real/up"
+decl l3 'a/**'
+check symlink-loop-under-link failing l3 'symlink loop'
+repo l4; mkdir "$W/l4/d"; echo 1 > "$W/l4/d/x"; ln -s d "$W/l4/dl"; ln -s .. "$W/l4/d/up"; decl l4 '$FOO_DIR/**'
+var_root_link() ( FOO_DIR="$W/l4/dl"; failing l4 'symlink loop' )
+check symlink-loop-var-root-link var_root_link
 
 repo eg; decl eg 'nope/*'
 err="$(cd "$W/eg" && input_key decl.sh 2>&1 >/dev/null)" && rc=0 || rc=$?
 check empty-glob sh -c '[ "$1" -eq 1 ] && echo "$2" | grep -q -F "nope/*"' sh "$rc" "$err"
 
 repo ed; mkdir "$W/ed/emptydir"; decl ed 'emptydir/**'
-check empty-dir nokey ed
+check empty-dir failing ed 'no file matches'
 
 if [ "$(id -u)" -ne 0 ]; then
   repo ur; mkdir "$W/ur/a"; echo 1 > "$W/ur/a/secret.c"; chmod 000 "$W/ur/a/secret.c"; decl ur 'a/*.c'
   err="$(cd "$W/ur" && input_key decl.sh 2>&1 >/dev/null)" && rc=0 || rc=$?
   check unreadable sh -c '[ "$1" -eq 1 ] && echo "$2" | grep -q -F "secret.c"' sh "$rc" "$err"
+  repo sd; echo 1 > "$W/sd/f"; decl sd 'f'; mkdir "$W/sdk"; echo '<plist/>' > "$W/sdk/SDKSettings.plist"; chmod 000 "$W/sdk/SDKSettings.plist"
+  sdk_unreadable() ( SDKROOT="$W/sdk"; failing sd 'SDKSettings.plist' )
+  check unreadable-auto-line sdk_unreadable
 else
   printf 'SKIP: input-key: unreadable (running as root)\n'
 fi
@@ -97,10 +109,13 @@ check var same_ "$v1" "$v2"
 e="$(cd "$W/va" && FOO_DIR="$W/d1" input_key_explain decl.sh)"
 check var-name sh -c 'echo "$1" | grep -q -F "  \$FOO_DIR/sub/f"' sh "$e"
 
-check var-unset nokey va
-check var-empty nokey_env va FOO_DIR=
+var_unset() ( unset FOO_DIR; failing va 'unset or empty' )
+check var-unset var_unset
+var_empty() ( FOO_DIR=; failing va 'unset or empty' )
+check var-empty var_empty
 repo vb; decl vb '$foo/x'
-check var-bad nokey_env vb foo=/tmp
+var_bad() ( foo=/tmp; failing vb 'bad variable' )
+check var-bad var_bad
 
 repo dc; echo 1 > "$W/dc/f"; decl dc 'f'; d1="$(key dc)"; echo '# more' >> "$W/dc/decl.sh"; d2="$(key dc)"
 check decl differ "$d1" "$d2"

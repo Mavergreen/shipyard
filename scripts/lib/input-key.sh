@@ -17,7 +17,9 @@ IK_SOURCE="${BASH_SOURCE:-}"
 
 # platform: 10.9 has shasum (perl) and no sha256sum; Linux has both, sha256sum always.
 ik_sum() {
-  if command -v shasum >/dev/null 2>&1; then shasum -a 256; else sha256sum; fi | awk '{print $1}'
+  _h="$( { if command -v shasum >/dev/null 2>&1; then shasum -a 256; else sha256sum; fi; } 2>/dev/null | awk '{print $1}')"
+  [ -n "$_h" ] || { echo "input-key: no working sha256 tool (shasum or sha256sum)" >&2; return 1; }
+  printf '%s\n' "$_h"
 }
 
 # platform: xargs -0 runs the command once with no arguments on empty input under GNU; callers
@@ -27,8 +29,12 @@ ik_xsum() {
 }
 
 # spec: tests/input-key-test.sh -- ik_emit NAME VALUE / ik_efile NAME FILE: one key line whose digest is of the value or content.
-ik_emit() { printf '%s  %s\n' "$(printf '%s' "$2" | ik_sum)" "$1"; }
-ik_efile() { printf '%s  %s\n' "$(ik_sum < "$2")" "$1"; }
+ik_emit() { _d="$(printf '%s' "$2" | ik_sum)" || return 1; printf '%s  %s\n' "$_d" "$1"; }
+ik_efile() {
+  [ -r "$2" ] || { echo "input-key: cannot read $2 (for $1)" >&2; return 1; }
+  _d="$(ik_sum < "$2")" || return 1
+  printf '%s  %s\n' "$_d" "$1"
+}
 
 # spec: tests/input-key-test.sh "multi-line" -- ik_tokens FILE: the whitespace-split words of every "# inputs:" line in the header (the comment
 #       block before the first non-comment line; a #! first line is allowed), one per line.
@@ -52,6 +58,26 @@ ik_tokens() {
     { exit }' "$1"
 }
 
+# spec: tests/input-key-test.sh "symlink-loop-2" -- ik_loopchk R STACK DEPTH ERRFILE CTX: R is a
+#       physical directory and STACK the newline-separated physical directories followed to reach it.
+#       Each symlink to a directory found under R is a loop when its target is, or contains, the
+#       link's own parent or any directory in STACK; otherwise the target is checked in turn.
+ik_loopchk() (
+  r=$1; stack=$2; d=$3; f=$4; ctx=$5
+  find "$r" -type l > "$f.lnk$d" 2>/dev/null || true
+  while IFS= read -r l; do
+    [ -d "$l" ] || continue
+    lt="$(cd "$l" && pwd -P)"; lp="$(cd "$(dirname "$l")" && pwd -P)"
+    { printf '%s\n' "$lp"; printf '%s\n' "$stack"; } > "$f.cand$d"
+    while IFS= read -r c; do
+      case "$c/" in "${lt%/}/"*) echo "input-key: symlink loop at $l (from $ctx)" >&2; return 1;; esac
+    done < "$f.cand$d"
+    ik_loopchk "$lt" "$stack
+$lt" $((d + 1)) "$f" "$ctx" || return 1
+  done < "$f.lnk$d"
+  return 0
+)
+
 # spec: tests/input-key-test.sh "excluded" -- ik_walk ROOT DIR REGEX NAMEPFX ERRFILE CTX: list the regular files under DIR (symlinks followed, so
 #       a loop is find's error), keep those whose path relative to ROOT matches REGEX and is not an mc,
 #       ModuleCache or .pcm path, and print "<sha256>  NAMEPFX<rel>". Return 1 with a reason when find
@@ -62,17 +88,15 @@ ik_walk() (
     echo "input-key: cannot list $ctx: $(head -n 1 "$errf")" >&2
     return 1
   fi
-  # platform: 10.9's find -L follows a directory symlink back to an ancestor without an error (it lists
-  #           the files once and exits 0), so a loop is looked for directly: a symlink to a directory
-  #           that is the link's own parent or an ancestor of it.
-  find "$dir" -type l > "$errf.lnk" 2> "$errf" || true
-  while IFS= read -r l; do
-    [ -d "$l" ] || continue
-    lt="$(cd "$l" && pwd -P)"; lp="$(cd "$(dirname "$l")" && pwd -P)"
-    case "$lp/" in "${lt%/}/"*) echo "input-key: symlink loop at $l (from $ctx)" >&2; return 1;; esac
-  done < "$errf.lnk"
+  # platform: 10.9's find -L follows a directory symlink back into a directory it is already inside
+  #           without an error (it lists the files once and exits 0), so cycles of any length are
+  #           looked for directly, on physical paths.
+  if [ -d "$dir" ]; then
+    phys="$(cd "$dir" && pwd -P)"
+    ik_loopchk "$phys" "$phys" 0 "$errf" "$ctx" || return 1
+  fi
   IK_ROOT="$root" IK_RE="$re" awk '
-    BEGIN { re = ENVIRON["IK_RE"]; n = length(ENVIRON["IK_ROOT"]) + 2 }
+    BEGIN { re = ENVIRON["IK_RE"]; n = (ENVIRON["IK_ROOT"] == "/") ? 2 : length(ENVIRON["IK_ROOT"]) + 2 }
     { rel = substr($0, n)
       if (rel !~ re) next
       k = split(rel, seg, "/")
@@ -91,7 +115,7 @@ ik_walk() (
     return 1
   fi
   IK_ROOT="$root" IK_PFX="$pfx" awk '
-    BEGIN { n = length(ENVIRON["IK_ROOT"]) + 2; pfx = ENVIRON["IK_PFX"] }
+    BEGIN { n = (ENVIRON["IK_ROOT"] == "/") ? 2 : length(ENVIRON["IK_ROOT"]) + 2; pfx = ENVIRON["IK_PFX"] }
     { printf "%s  %s%s\n", substr($0, 1, 64), pfx, substr($0, 67 + n - 1) }' "$errf.sum"
 )
 
@@ -105,7 +129,7 @@ ik_glob() (
     *) prefix=$glob;;
   esac
   root=${base:-.}
-  dir=$root${prefix:+/$prefix}
+  case $root in /) dir=$root$prefix;; *) dir=$root${prefix:+/$prefix};; esac
   re="$(IK_GLOB="$glob" awk '
     BEGIN { g = ENVIRON["IK_GLOB"]; out = "^"; n = length(g)
       for (i = 1; i <= n; i++) { c = substr(g, i, 1)
@@ -132,7 +156,7 @@ ik_toolpath() {
 }
 
 ik_lines_main() (
-  decl=$1; t=$2
+  decl=${1#./}; t=$2
   export LC_ALL=C
   [ -f "$decl" ] && [ -r "$decl" ] || { echo "input-key: cannot read declaring file $decl" >&2; return 1; }
   ik_tokens "$decl" > "$t.tok"
@@ -145,17 +169,17 @@ ik_lines_main() (
         eval "val=\${$var-}"
         [ -n "$val" ] || { echo "input-key: $decl: \$$var is unset or empty (needed by $tok)" >&2; return 1; }
         [ -n "$glob" ] || { echo "input-key: $decl: no path after \$$var/ in $tok" >&2; return 1; }
-        val=${val%/}
+        [ "$val" = / ] || val=${val%/}
         ik_glob "$val" "$glob" "\$$var/" "$t" "$tok" || return 1;;
       /*) echo "input-key: $decl: absolute input $tok (use \$VAR/rel)" >&2; return 1;;
       *) ik_glob "" "${tok#./}" "" "$t" "$tok" || return 1;;
     esac
   done < "$t.tok"
 
-  ik_efile "decl:$decl" "$decl"
+  ik_efile "decl:$decl" "$decl" || return 1
   lib="${INPUT_KEY_LIB:-$IK_SOURCE}"
   [ -n "$lib" ] && [ -r "$lib" ] || { echo "input-key: cannot find input-key.sh itself; set INPUT_KEY_LIB" >&2; return 1; }
-  ik_efile helper:input-key "$lib"
+  ik_efile helper:input-key "$lib" || return 1
 
   : > "$t.paths"
   for n in CC CXX AR NM LIPO LD OTOOL; do
@@ -163,15 +187,15 @@ ik_lines_main() (
     [ -n "$v" ] || continue
     p="$(ik_toolpath "$n" "$v")" || return 1
     printf '%s\n' "$p" >> "$t.paths"
-    ik_efile "tool:$n:$p" "$p"
+    ik_efile "tool:$n:$p" "$p" || return 1
   done
   set -f
   for e in ${SHIPYARD_KEY_TOOLS-}; do
-    e=${e%/}
+    [ "$e" = / ] || e=${e%/}
     if [ -d "$e" ]; then
       ik_walk "$e" "$e" '^.*$' "tool:$e/" "$t" "SHIPYARD_KEY_TOOLS $e" || return 1
     elif [ -f "$e" ] && [ -r "$e" ]; then
-      ik_efile "tool:$e" "$e"
+      ik_efile "tool:$e" "$e" || return 1
     else
       echo "input-key: cannot read SHIPYARD_KEY_TOOLS entry $e" >&2; return 1
     fi
@@ -185,25 +209,26 @@ ik_lines_main() (
         /^pkgid:/ { id = $0; sub(/^pkgid:[ \t]*/, "", id) }
         /^pkg-version:/ { v = $0; sub(/^pkg-version:[ \t]*/, "", v); print id, v }'
     done < "$t.paths" > "$t.pkg"
-    while read -r id ver; do ik_emit "pkg:$id" "$ver"; done < "$t.pkg"
+    while read -r id ver; do ik_emit "pkg:$id" "$ver" || return 1; done < "$t.pkg"
   fi
 
   for f in /usr/local/mavergreen/sdk*/mavergreen.plist; do
-    [ -f "$f" ] && ik_efile "sdk:$f" "$f"
+    if [ -f "$f" ]; then ik_efile "sdk:$f" "$f" || return 1; fi
   done
-  if [ -n "${SDKROOT-}" ] && [ -f "$SDKROOT/SDKSettings.plist" ]; then
-    ik_efile "sdk:$SDKROOT/SDKSettings.plist" "$SDKROOT/SDKSettings.plist"
+  if [ -n "${SDKROOT-}" ] && [ -e "$SDKROOT/SDKSettings.plist" ]; then
+    ik_efile "sdk:$SDKROOT/SDKSettings.plist" "$SDKROOT/SDKSettings.plist" || return 1
   fi
 
   pl=/System/Library/CoreServices/SystemVersion.plist
-  if [ "$(uname -s)" = Darwin ] && [ -r "$pl" ]; then
+  if [ "$(uname -s)" = Darwin ] && [ -e "$pl" ]; then
+    [ -r "$pl" ] || { echo "input-key: cannot read $pl (for host:)" >&2; return 1; }
     for k in ProductVersion ProductBuildVersion; do
       v="$(awk -v k="$k" '$0 ~ "<key>" k "</key>" { getline; gsub(/<[^>]*>/, ""); gsub(/^[ \t]+/, ""); gsub(/[ \t]+$/, ""); print; exit }' "$pl")"
-      ik_emit "host:$k" "$v"
+      ik_emit "host:$k" "$v" || return 1
     done
   else
-    [ -r /etc/os-release ] && ik_efile host:os-release /etc/os-release
-    ik_emit host:uname "$(uname -srm)"
+    if [ -e /etc/os-release ]; then ik_efile host:os-release /etc/os-release || return 1; fi
+    ik_emit host:uname "$(uname -srm)" || return 1
   fi
   return 0
 )
