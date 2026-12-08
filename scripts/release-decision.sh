@@ -7,7 +7,8 @@
 #          one change has one publisher. Prints four lines, for $GITHUB_OUTPUT:
 #            version=<tag>  publish=yes|no  mode=auto|local  reason=<why>
 #          Only main publishes (reason=not-main otherwise). On main:
-#            local-release   a dispatch asked for local_release: N+1
+#            local-release   a person's dispatch asked for local_release: N+1, ungated (choosing it is the
+#                            decision); a *[bot] actor's (reconcile, a retry) is gated like a push below
 #            new-version     port only: the auto version is not a tag yet (a new upstream, N=1)
 #            PUBLISH...      release-needed.sh --own-code answers PUBLISH: the declared state has no release,
 #                            or own code changed since the release carrying it; publishes the next version
@@ -46,9 +47,9 @@ case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
       else
         reason=SKIP=held
       fi
-    elif [ "$mode" = local ]; then
+    elif [ "$mode" = local ] && case "$actor" in *'[bot]') false ;; *) true ;; esac; then
       rel=yes; reason=local-release
-    elif [ "$scheme" = port ] && ! git rev-parse -q --verify "refs/tags/$full" > /dev/null; then
+    elif [ "$mode" = auto ] && [ "$scheme" = port ] && ! git rev-parse -q --verify "refs/tags/$full" > /dev/null; then
       rel=yes; reason=new-version
     else
       digest="$(sh "$SELF/release-state.sh")"

@@ -62,6 +62,12 @@ git tag 1.2-mavericks.2; RELEASES="1.2-mavericks.2${TAB}$(sh "$SCR/release-state
 $RELEASES"
 want "the next push after that release, same state: back-to-back merges publish once" \
   "version=1.2-mavericks.2 publish=no mode=auto reason=SKIP=already-released/1.2-mavericks.2" push refs/heads/main
+# spec: SKILL.md "A release is a declared state, not an event" -- reconcile's local_release dispatch is gated: it
+#       publishes only what is still missing when it runs, so racing the push that already published cuts nothing
+GITHUB_TRIGGERING_ACTOR='github-actions[bot]' LOCAL_RELEASE=true; export GITHUB_TRIGGERING_ACTOR LOCAL_RELEASE
+want "a bot's local_release dispatch (reconcile) publishes nothing a release already carries" \
+  "version=1.2-mavericks.3 publish=no mode=local reason=SKIP=already-released/1.2-mavericks.2" workflow_dispatch refs/heads/main
+unset GITHUB_TRIGGERING_ACTOR LOCAL_RELEASE
 change build/b.sh 'echo 2'
 want "own code changed since the release publishes N+1 (QUEUE 232)" \
   "version=1.2-mavericks.3 publish=yes mode=local reason=PUBLISH=own-code/build/b.sh" push refs/heads/main
@@ -69,7 +75,10 @@ want "own code changed since the release publishes N+1 (QUEUE 232)" \
 LOCAL_RELEASE=true; export LOCAL_RELEASE
 want "an explicit local_release dispatch publishes N+1" \
   "version=1.2-mavericks.3 publish=yes mode=local reason=local-release" workflow_dispatch refs/heads/main
-unset LOCAL_RELEASE
+GITHUB_TRIGGERING_ACTOR='github-actions[bot]'; export GITHUB_TRIGGERING_ACTOR
+want "a bot's local_release dispatch publishes what is missing" \
+  "version=1.2-mavericks.3 publish=yes mode=local reason=PUBLISH=own-code/build/b.sh" workflow_dispatch refs/heads/main
+unset GITHUB_TRIGGERING_ACTOR LOCAL_RELEASE
 
 git tag 1.2-mavericks.3
 change UPSTREAM_VERSION 1.3; printf '1.3\n' > UPSTREAM_VERSION; git add -A; git commit -qm upstream

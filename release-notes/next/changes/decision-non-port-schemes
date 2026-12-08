@@ -1,1 +1,1 @@
-A product versioned by date or counter no longer releases on every change; it releases only when what it ships has changed.
+A product versioned by date or counter releases only when what it ships or its own code has changed, and the nightly check never releases twice.

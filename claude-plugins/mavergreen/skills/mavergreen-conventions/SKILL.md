@@ -1463,6 +1463,17 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   `dispatch-field: reconcile=true`, and `release.yml`'s `reconcile` input selects `local` mode and
   then publishes only if `release-needed.sh` still says `PUBLISH`. A human's `local_release=true`
   stays ungated, because choosing it by hand is the decision to publish.
+- **One decision: `release-decision.sh` (QUEUE 230).** A migrated `release.yml` asks it on every push
+  and dispatch, and nothing else publishes (no repackage caller). On main it publishes when the
+  declared state has no release, or when own code (`own-code-pathspecs.sh`) changed since the release
+  carrying that state, under EVERY scheme: that is QUEUE 232's ruling, so a first-party product's
+  own-code merge releases itself rather than waiting for a hand-bumped `UPSTREAM_VERSION`. Only under
+  `port` does "the auto version is not a tag yet" mean anything (a new upstream, N=1); every other
+  scheme's auto version is always the next one, so it publishes at that version, while port publishes
+  `N+1` in `local` mode. A person's `local_release` dispatch publishes ungated; the same dispatch from
+  a `*[bot]` actor (reconcile, a retry) is gated like a push, so a reconcile racing the push that
+  already published cuts nothing. A product that deliberately batches own-code changes declares a
+  hold (`- hold: <reason; until …>`) instead of relying on a manual bump.
 - **A version match is NEVER a state match, and `release-needed.sh` does not look at the version.**
   `version.sh auto` returns the *existing* tag's `N` whenever the upstream already has one, so it maps
   every declared state of a given upstream to **one** version. An earlier cut inferred
