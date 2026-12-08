@@ -9,7 +9,7 @@
 #          copy of this gate with an empty grandfathered file in each (and the pinned mavergreen-fleet,
 #          whose macos-runner-declared and macos-needs-linux-first find macos-runner and linux-gate), and prints what the checks that
 #          consult it (packager, macos-runner, artifact-conformance, modern-smoke, linux-gate,
-#          smoke-gate, and check-shell-portability.sh's unchecked-subshell, one line per path) find, as sorted
+#          and check-shell-portability.sh's unchecked-subshell, one line per path) find, as sorted
 #          "<check> <repo> <job|path>" lines (standalone's key is the product's short name). shipyard itself is read from this working tree,
 #          and the org's .github profile repo is skipped.
 #          modern-smoke, cxxabi and standalone are also found in what each repo last shipped: the latest release's pkgs and standalone archives,
@@ -64,7 +64,6 @@ while read -r repo; do
         -e "s|^[^ ]*:[0-9]*: macos-runner-declared: \(macos-runner\) \([^ ]*\): .*|\1 $repo \2|p" \
         -e "s|^check-family-conventions: \(modern-smoke\) \([^ ]*\): .*|\1 $repo \2|p" \
         -e "s|^[^ ]*:[0-9]*: macos-needs-linux-first: \(linux-gate\) \([^ ]*\): .*|\1 $repo \2|p" \
-        -e "s|^check-family-conventions: \(smoke-gate\) \([^ ]*\): .*|\1 $repo \2|p" \
         -e "s|^check-shell-portability: \([^ ]*\):[0-9]* uses an unchecked subshell.*|unchecked-subshell $repo \1|p" \
         -e "s|.*builds a \.pkg (\([^ )]*\) via stevedore).*|artifact-conformance $repo \1|p"
   rc=0; view="$(gh release view --repo "Mavergreen/$repo" --json tagName,assets --jq '.tagName, (.assets[].name)' </dev/null 2>"$tmp/err")" || rc=$?
