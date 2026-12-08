@@ -77,6 +77,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          # spec: scripts/release-hold.sh -- QUEUE 245: a declared hold is not a missing release; the backstop
+          #       says so and dispatches nothing (release-decision.sh would refuse its bot dispatch anyway)
+          if reason="$(sh "$SHIPYARD_SCRIPTS/release-hold.sh")"; then
+            echo "SKIP=held: $reason"
+            echo "answer=SKIP=held" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # spec: scripts/release-needed.sh --own-code -- the backstop asks what every version-check asks
           #       (release-decision.sh), so it also catches an own-code merge whose push run never published
           answer="$(sh "$SHIPYARD_SCRIPTS/release-needed.sh" \

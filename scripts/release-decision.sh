@@ -1,7 +1,8 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: release-decision.sh --product SHORT [--repo OWNER/NAME]
-#          env in: GITHUB_EVENT_NAME, GITHUB_REF, LOCAL_RELEASE (the workflow's local_release input)
+#          env in: GITHUB_EVENT_NAME, GITHUB_REF, LOCAL_RELEASE (the workflow's local_release input),
+#                  GITHUB_TRIGGERING_ACTOR else GITHUB_ACTOR (who asked: a hold yields only to a person)
 #          The one publish decision a release.yml version-check makes, on a push and on a dispatch alike, so
 #          one change has one publisher. Prints four lines, for $GITHUB_OUTPUT:
 #            version=<tag>  publish=yes|no  mode=auto|local  reason=<why>
@@ -11,6 +12,8 @@
 #            PUBLISH...      release-needed.sh --own-code answers PUBLISH: the declared state has no release,
 #                            or own code changed since the release carrying it; publishes N+1 (mode local)
 #            SKIP=...        release-needed.sh's SKIP, unchanged
+#            SKIP=held       release-hold.sh: a declared hold stops every path above but one:
+#            local-release-over-hold  a local_release dispatch by a person (not a *[bot] actor) publishes N+1
 #          Exit 2 on a usage error; a failing helper exits non-zero and decides nothing.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A release is a declared state, not an event"
 # spec: tests/release-decision-test.sh
@@ -32,7 +35,15 @@ full="$(sh "$SELF/release-version.sh" --product "$P" --mode "$mode")"
 rel=no
 case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
   push:refs/heads/main|workflow_dispatch:refs/heads/main)
-    if [ "$mode" = local ]; then
+    # spec: scripts/release-hold.sh -- QUEUE 245: reconcile and retry dispatch local_release as github-actions[bot]
+    actor="${GITHUB_TRIGGERING_ACTOR:-${GITHUB_ACTOR:-}}"
+    if sh "$SELF/release-hold.sh" > /dev/null; then
+      if [ "$mode" = local ] && [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ -n "$actor" ]; then
+        case "$actor" in *'[bot]') reason=SKIP=held ;; *) rel=yes; reason=local-release-over-hold ;; esac
+      else
+        reason=SKIP=held
+      fi
+    elif [ "$mode" = local ]; then
       rel=yes; reason=local-release
     elif ! git rev-parse -q --verify "refs/tags/$full" > /dev/null; then
       rel=yes; reason=new-version

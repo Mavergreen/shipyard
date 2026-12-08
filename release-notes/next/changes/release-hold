@@ -1,0 +1,1 @@
+A product can declare a release hold; no automatic release, including the nightly check, publishes it until the hold is lifted or a person asks for a release.

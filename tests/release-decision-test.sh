@@ -9,6 +9,8 @@ SCR="$here/../scripts"
 _tmp="${TMPDIR:-/tmp}"
 w="$(mktemp -d "${_tmp%/}/release-decision-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 TAB="$(printf '\t')"
+# platform: Actions sets these for the run executing this test; a case sets them itself or not at all
+unset GITHUB_TRIGGERING_ACTOR GITHUB_ACTOR LOCAL_RELEASE
 R="$w/r"; mkdir -p "$R" && cd "$R"
 git init -q -b main .; git config user.email t@example.com; git config user.name tester
 mkdir -p build components/foo tests docs
@@ -73,6 +75,30 @@ git tag 1.2-mavericks.3
 change UPSTREAM_VERSION 1.3; printf '1.3\n' > UPSTREAM_VERSION; git add -A; git commit -qm upstream
 want "a new upstream publishes N=1, in auto mode" \
   "version=1.3-mavericks.1 publish=yes mode=auto reason=new-version" push refs/heads/main
+
+# spec: scripts/release-hold.sh -- QUEUE 245: a declared hold stops every automatic publisher (push, reconcile's
+#       bot dispatch); only a person's local_release dispatch overrides it, and lifting it is a commit
+git tag 1.3-mavericks.1; RELEASES="1.3-mavericks.1${TAB}$(sh "$SCR/release-state.sh")
+$RELEASES"
+change build/b.sh 'echo 3'
+printf '\n- hold: 1.3 crashes ZGC at start; until the fix lands\n' >> INGREDIENTS.md; git add -A; git commit -qm hold
+want "a held product's push publishes nothing, even with own code changed" \
+  "version=1.3-mavericks.1 publish=no mode=auto reason=SKIP=held" push refs/heads/main
+GITHUB_TRIGGERING_ACTOR='github-actions[bot]' GITHUB_ACTOR=a-maintainer LOCAL_RELEASE=true
+export GITHUB_TRIGGERING_ACTOR GITHUB_ACTOR LOCAL_RELEASE
+want "a bot's local_release dispatch (reconcile, a retry) does not override a hold" \
+  "version=1.3-mavericks.2 publish=no mode=local reason=SKIP=held" workflow_dispatch refs/heads/main
+GITHUB_TRIGGERING_ACTOR=a-maintainer; export GITHUB_TRIGGERING_ACTOR
+want "a person's local_release dispatch overrides a hold" \
+  "version=1.3-mavericks.2 publish=yes mode=local reason=local-release-over-hold" workflow_dispatch refs/heads/main
+unset GITHUB_TRIGGERING_ACTOR GITHUB_ACTOR LOCAL_RELEASE
+out="$(sh "$SCR/release-hold.sh" --root .)" || { echo "FAIL: release-hold.sh must exit 0 when held"; exit 1; }
+[ "$out" = "1.3 crashes ZGC at start; until the fix lands" ] || { echo "FAIL: release-hold.sh prints the reason: got '$out'"; exit 1; }
+echo "PASS release-hold.sh prints the reason"
+sed -i.bak '/^- hold:/d' INGREDIENTS.md; rm -f INGREDIENTS.md.bak; git add -A; git commit -qm lift
+if sh "$SCR/release-hold.sh" --root . > /dev/null; then echo "FAIL: release-hold.sh must exit 1 with no hold"; exit 1; fi
+want "lifting the hold is a commit, and the next push publishes" \
+  "version=1.3-mavericks.2 publish=yes mode=local reason=PUBLISH=own-code/build/b.sh" push refs/heads/main
 
 if sh "$S" > /dev/null 2>&1; then echo "FAIL: a missing --product must be a usage error"; exit 1; fi
 echo "PASS usage"
