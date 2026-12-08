@@ -49,7 +49,7 @@ python3 -I "$P" "$w/text" >/dev/null 2>&1 && fail "a file that is not Mach-O exi
 _rc=0; python3 -I "$P" >/dev/null 2>&1 || _rc=$?
 [ "$_rc" -eq 2 ] || fail "no FILE is a usage error"
 
-# spec: SKILL.md "Family conventions" check 37 -- the proof is only as good as its reading of what Go's
+# spec: Mavergreen/fleet modern-smoke -- the proof is only as good as its reading of what Go's
 #       own linker writes, so a real CGO_ENABLED=0 darwin/arm64 executable must read clean, and one byte
 #       changed in it must fail its page hash.
 real="${PURE_GO_ARM64:-}"

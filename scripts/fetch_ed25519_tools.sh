@@ -4,7 +4,7 @@
 #          Fetches the ed25519 release ed25519.pin names, verified against its SHA256SUMS, and unpacks
 #          it under DIR. Prints the directory holding ed25519-sign and ed25519-verify (and
 #          ed25519-keygen). ED25519_HOST replaces `uname -s` (test-only).
-# spec: SKILL.md "Family conventions" check 28 -- the signer of every release is pinned in ed25519.pin
+# spec: Mavergreen/fleet fetches-pinned -- the signer of every release is pinned in ed25519.pin
 #       and verified against its release's SHA256SUMS, never whatever ed25519 release is newest.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"

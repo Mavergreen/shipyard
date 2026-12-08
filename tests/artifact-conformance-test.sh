@@ -89,7 +89,7 @@ cxxabi-defines $SA $ST/bin/go arm64 ___cxa_throw visible"
 no "an undeclared archive entry still fails cxxabi" "cxxabi: $SA installs $ST/bin/go" "$GOOD
 cxxabi-defines $SA $ST/bin/go arm64 ___cxa_throw visible"
 
-# spec: SKILL.md "Family conventions" check 37 -- a pkg's arm64 slice is a declared deviation,
+# spec: Mavergreen/fleet modern-smoke -- a pkg's arm64 slice is a declared deviation,
 #       '- arm64:<glob>: <reason>' matched against the install path; a Sparkle updater's slices are
 #       exempt, and a repo grandfathered as modern-smoke is warned rather than failed.
 T='macho golang-1.26.5-native-mavericks.5.pkg usr/local/mavergreen/go126/bin/go'
@@ -137,7 +137,7 @@ macho tools.tar.gz bin/go arm64 EXECUTE 11.0 11.3 aa"
 no "arm64e is an arm64 slice" "with an arm64 slice" "$GOOD
 $T arm64e EXECUTE 11.0 11.3 aa"
 
-# spec: SKILL.md "Family conventions" check 37 -- an '- arm64-pure-go:<glob>: <reason>' slice is
+# spec: Mavergreen/fleet modern-smoke -- an '- arm64-pure-go:<glob>: <reason>' slice is
 #       declared like an arm64 one and needs no modern-smoke job, because conformance proves it on Linux:
 #       a Go binary without cgo, linked by Go's own linker, loading only what Go's runtime loads, a macOS
 #       LC_BUILD_VERSION at the arm64 floor, an x86_64 slice beside it, and an ad-hoc signature whose every

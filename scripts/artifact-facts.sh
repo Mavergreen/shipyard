@@ -94,7 +94,7 @@ cxxabi_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded). Non-
     esac
   done
 }
-# spec: SKILL.md "Family conventions" check 37 -- an arm64 slice an '- arm64-pure-go:<glob>: <reason>'
+# spec: Mavergreen/fleet modern-smoke -- an arm64 slice an '- arm64-pure-go:<glob>: <reason>'
 #       covers is read by macho-pure-go.py, with no codesign, so the checker can prove it on any host.
 pure_go_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded), $4 = its macho-slices.sh lines. Non-zero, the reason in _mf_why, on abort.
   printf '%s\n' "$4" | grep -q '^arm64e\{0,1\} ' || return 0

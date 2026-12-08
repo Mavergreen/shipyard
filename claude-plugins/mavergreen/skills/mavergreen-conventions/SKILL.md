@@ -47,7 +47,7 @@ The glob is matched against the install path in the pkg (`usr/local/mavergreen/c
 build script's path; a bare `- arm64: <reason>`, or a glob of nothing but wildcards, is refused.
 Conformance fails a pkg whose Mach-O carries an arm64 slice that no declaration covers; the Sparkle
 updater's slices are exempt (only the registry's updater bundle, where the registry derives one). A repo that declares one has a `modern-smoke` job in
-`release.yml`, on a `macos-*` runner, that runs the arm64 slice and that publish needs (check 37).
+`release.yml`, on a `macos-*` runner, that runs the arm64 slice and that publish needs (fleet's `modern-smoke`).
 A pure-Go arm64 slice is declared `- arm64-pure-go:<glob>: <reason>` instead, and conformance proves it
 on Linux in place of the job (see "Pure-Go arm64 slices are proven on Linux", below).
 
@@ -210,7 +210,7 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
 **Pinning shipyard: `@v1` normally, `@vX.Y.Z` when you need to stand still.** `@v1` is a *moving*
 tag — it advances on every push to shipyard's `main` and reaches every consumer within minutes, which
 is what makes a shared fix propagate for free. The cost is that a bad shipyard reaches everyone just as
-fast: on 2026-09-09 a defect in conventions check 7d reddened two repos within the hour.
+fast: on 2026-09-09 a defect in the conventions gate's build-output check (now fleet's `build-output-ignored`) reddened two repos within the hour.
 
 Since shipyard cuts `v1.0.N` on every push (`scripts/release-version.sh`, scheme `counter`), every one of those
 pushes is a real, downloadable, pinnable release. So when `@v1` breaks you and you cannot wait for a
@@ -457,7 +457,7 @@ run. This is the single cheapest speedup available to this family.
   - The presets `mavericks-native` and `mavericks-cross` are now `mavericks-x86_64` and, for an arm64
     build, `macos-arm64`.
 
-  Conventions check 41 refuses each of these by name.
+  Fleet's `toolchain-names` refuses each of these by name.
 - **A script-driven repo (no CMake presets) reads `$MAVERICKS_BUILD_ROOT` from the
   environment directly**, with the same `${TMPDIR}/mm-build` fallback if it is unset.
 - **To move the build, export `MAVERICKS_BUILD_ROOT`, or repoint it in a gitignored
@@ -588,9 +588,9 @@ A consumer's Renovate config is **`.github/renovate.json`**: `{"$schema", "exten
   anywhere else, and configures through shipyard's CMake package, gets a second, preset-only config
   written beside it by its first build. That dirties the tree `assert-tree-clean.sh` checks, and
   Renovate reads only the first config it finds, so one of the two is silently dead.
-- `check-family-conventions.sh` reads only `.github/renovate.json`. Checks 4, 4b and 13 never see
+- `check-family-conventions.sh` reads only `.github/renovate.json`. Fleet's `renovate-no-restated-preset`, `automerge-exception-described` and `renovate-suffix-versioning` never see
   a config kept at the root, so such a repo is exempt from them without anyone deciding it should
-  be. The gate now enforces the location (check 26): a tracked Renovate config at any other
+  be. The gate now enforces the location (fleet's `renovate-config-path`): a tracked Renovate config at any other
   path, with or without `.github/renovate.json` beside it, fails.
 
 When you find a root `renovate.json`, move it (`git mv renovate.json .github/renovate.json`); do not
@@ -918,7 +918,7 @@ that users legitimately pin to independently — Go minors (`1.26.x`, `1.27.x`),
 `26.x`), an LLVM release series. For those, **a line is a product, and a product is a repo.**
 
 **`lines/<id>/` is the RETIRED shape.** golang, nodejs and clang have all migrated to one repo per
-line (2026-09-22); no family repo carries `lines/` any more. `check-family-conventions.sh`'s check 7b
+line (2026-09-22); no family repo carries `lines/` any more. fleet's `no-lines-dir`
 fails the build if one reappears.
 
 **The shape.** A product whose line carries a version part is **lined**, and each line is a repo
@@ -1095,7 +1095,7 @@ before you push to its `main` — in the left column, that push is a release.
 
 **Preparing any release includes moving its build to Linux-hosted runners.** The pkg, its payload
 and every slice are built on Linux through shipyard (clang22, stevedore, `pkg_read.sh`), whatever the
-release is for. Only a late `modern-smoke` job, the arm64 and Apple Silicon proof (check 37), stays
+release is for. Only a late `modern-smoke` job, the arm64 and Apple Silicon proof (fleet's `modern-smoke`), stays
 on macOS.
 
 **A macOS job in a release needs a named blocker:** a grandfathered `macos-runner` line in
@@ -1105,7 +1105,7 @@ on macOS.
 
 **Pure-Go arm64 slices are proven on Linux; modern-smoke stays for everything else.** An arm64 slice
 whose install path `- arm64-pure-go:<install-path glob>: <who runs it on Apple Silicon, and why>`
-covers needs no `modern-smoke` job (check 37): `check-artifact-conformance.sh` proves it statically
+covers needs no `modern-smoke` job (fleet's `modern-smoke`): `check-artifact-conformance.sh` proves it statically
 from the pkg instead, reading each covered slice with `scripts/macho-pure-go.py` (python3, never
 `codesign`). The slice must be a Go binary whose build info records `CGO_ENABLED=0`, linked by Go's own
 linker (no `-linkmode=external`, no tool in `LC_BUILD_VERSION`); load only what Go's runtime loads
@@ -1115,7 +1115,7 @@ Security frameworks `crypto/x509` loads); carry an `LC_BUILD_VERSION` for macOS 
 x86_64 slice in the same fat file; and carry an ad-hoc SHA-256 CodeDirectory whose every page hash,
 recomputed up to its `codeLimit`, matches. Any finding fails the release, naming what failed; the fix
 is to drop the declaration and run `modern-smoke`. A repo whose only arm64 declarations are
-`arm64-pure-go` and that still has a `modern-smoke` job fails check 37, since the job proves nothing
+`arm64-pure-go` and that still has a `modern-smoke` job fails fleet's `modern-smoke`, since the job proves nothing
 conformance has not. Anything with cgo, C, Swift or other non-Go code keeps `- arm64:<glob>` and the
 job. **What is lost:** nothing shows that macOS actually launches the binary: a Go runtime bug on new
 macOS, a loader or Gatekeeper change, or a signature macOS rejects for a reason this reader does not
@@ -1635,7 +1635,7 @@ on one (fleet's `no-tag-trigger`). Revisit if a release path that needs a tag-tr
   forwarded to `--line`) specifically so the repos still on the old signature would get the standard
   body before each migrated. The per-repo migration (2026-09-12) converted every remaining caller to
   the direct form above; a repo-wide grep across all 13 product repos finds zero callers of
-  `release-notes-file.sh` left (shipyard itself still references it — in the wrapper, its test, a historical comment in `check-shell-portability.sh`, and this doc — since it is not deleted; that is a separate decision). But a new or copied workflow that
+  `release-notes-file.sh` left (shipyard itself still references it — in the wrapper, its test, and this doc — since it is not deleted; that is a separate decision). But a new or copied workflow that
   calls it is drift, not precedent: write the direct call instead.
 - **macho-tools is deliberately out of scope for this migration.** It has no release infrastructure at
   all (no `release.yml`, no `.pkg`, no updater) to point at the generator; its own plan needs
@@ -1933,7 +1933,7 @@ on one (fleet's `no-tag-trigger`). Revisit if a release path that needs a tag-tr
   ingredient pins cannot be read, an ambiguous caller (the conventional-path workflow isn't the one
   calling `repackage-on-ingredient-bump.yml`, and more than one other workflow does), an empty result.
 - **Three enforcement layers, because each catches what the others structurally cannot.** The **gate**
-  (`check-family-conventions.sh` check 14, on every PR) asks whether a repo's `release.yml` actually
+  (fleet's `notes-shared`, run by `check-family-conventions.sh` on every PR) asks whether a repo's `release.yml` actually
   calls `release-notes.sh` — wiring, checked before anything ships, where a human can still fix it
   cheaply. The **publisher** (`check-release-notes.sh`, run from `publish-release.yml` at release time)
   asks whether the body about to be published has the family shape, which the gate cannot see: a
@@ -2438,7 +2438,7 @@ restores a stale SDK.
 **Where it is enforced:**
 - **At package time, on everything the release contains (the gate).** `artifact-facts.sh` emits a
   `macho` fact for every Mach-O slice in every pkg payload and shipped tarball, and conformance's
-  `sdk-pin` rule checks each one. Check 21 already makes every pkg-building repo run conformance.
+  `sdk-pin` rule checks each one. Fleet's `pkg-conformance` already makes every pkg-building repo run conformance.
 - **Right after each build (early feedback).** The compat guard checks each slice against its arch's
   rule. `MAVERICKS_ALLOW_ARCHS` gives the exact arch set (`mavericks_assert_binary_compatible` passes
   `CMAKE_OSX_ARCHITECTURES`).
@@ -2514,21 +2514,21 @@ build's. It guards the result with `tests/rosetta-free-test.sh`, as golang does 
 
 **Existing uses are debt, declared until they are gone.** A repo that still runs something
 translated declares it in `INGREDIENTS.md` under `## Conformance deviations` as
-`- rosetta:<scope>: <what runs translated>; exit: <where it moves>`, and check 25 refuses an
+`- rosetta:<scope>: <what runs translated>; exit: <where it moves>`, and fleet's `rosetta-declared` refuses an
 undeclared spelled use. The exit for a test use is the acceptance job's guest, now, not "before macOS
 28"; the exit for a build use is its arm64-native alternative. A new `rosetta:` declaration is not a
 way to add a use: it needs the maintainer's explicit OK, and its reason names why neither the guest
 nor a native alternative can serve yet.
 
 **Inventory:** list every declaration family-wide with `grep -h '^- rosetta:' */INGREDIENTS.md` across
-the family's checkouts, or read check 25's output. When the inventory is empty, make any Rosetta use a
+the family's checkouts, or read fleet's `rosetta-declared`'s output. When the inventory is empty, make any Rosetta use a
 hard failure, not just an undeclared one.
 
 **Parity:** the native 10.9 leg never uses Rosetta, because it already targets and runs x86_64.
 
 ## Acceptance on real 10.9
 
-**Every product that ships a `.pkg` is installed and run on real 10.9 before it publishes.** Check 29
+**Every product that ships a `.pkg` is installed and run on real 10.9 before it publishes.** Fleet's `on-target-acceptance`
 (see the family-conventions checks table, further below) enforces that the job exists and that publish
 waits for it; what the job covers is the convention below, not a check.
 
@@ -2539,7 +2539,7 @@ The publish job (the one calling `publish-release.yml`) lists it in `needs:` dir
 only need jobs in its own workflow, so the job is in `release.yml`: either the `uses:` is among its
 own steps, or it calls a LOCAL reusable workflow (`uses: ./.github/workflows/<file>.yml`, claude-code's
 `on-mavericks`) whose own steps run it. A job elsewhere that release.yml does not call does not count,
-and neither does a remote reusable workflow (`owner/repo/…@ref`), which check 29 cannot read. A job
+and neither does a remote reusable workflow (`owner/repo/…@ref`), which fleet's `on-target-acceptance` cannot read. A job
 that runs only on publishing runs (`if:` publish, as container-tools' `on-mavericks` does) still
 satisfies it, since publish needs it.
 
@@ -2575,7 +2575,7 @@ needs fails, so the VM job's failure fails the PR.
 **Declared, never silently skipped.** Under `INGREDIENTS.md`'s `## Conformance deviations`:
 
 - `- on-target: <reason>` (bare) stands in for the job, and is the only thing that exempts a repo from
-  check 29. Legitimate where the guest cannot be the target: real hardware (magic-trackpad2's kext
+  fleet's `on-target-acceptance`. Legitimate where the guest cannot be the target: real hardware (magic-trackpad2's kext
   drives a physical trackpad), a library proven through its consumers (recaulk), or tooling whose
   10.9 break its consumers' own 10.9 jobs find quickly (shipyard, whose on-target tests the maintainer
   runs by hand from `tests/maintainer-tests`). Otherwise it is
@@ -2586,7 +2586,7 @@ needs fails, so the VM job's failure fails the PR.
   glob (`- on-target:*: …`) loudly rather than read it as the bare form (container-tools: `docker-vm`, since Fusion cannot nest inside QEMU;
   `menubar-gui`, its menu-bar app's GUI). It does not exempt the repo: the job still has to exist.
 
-**Revisit** when the flag day renames the jobs to `on-target`: check 29 can then ask for the name, and
+**Revisit** when the flag day renames the jobs to `on-target`: fleet's `on-target-acceptance` can then ask for the name, and
 the audit can stop inferring the check name from the job.
 
 ## Artifact conformance (checked at package time)
@@ -2661,12 +2661,12 @@ meant to excuse.
 
 **The same block, and the same parser (`deviations.sh`), covers twelve of the family-conventions
 checks, under thirteen names** — name the check and scope it to the file: `registry-read:<path>` (check
-16), `msc-template:<path>` (check 17), `shipyard-cmake-only:<path>` (check 18), `rosetta:<path>`
-(check 25, "Rosetta", above), `renovate-path:<path>` (check 26) and `unpinned:<path>` (check 28), `packager:<path>` (check 35) and
-`macos-runner:<workflow file>:<job>` (fleet's `macos-runner-declared`), the last two refusing a wildcard; and, for the whole repo, `artifact-conformance` (check 21), `product-layout` (checks 23 and 24), `pkg-builder-library` (checks 21, 24 and 29), `staged-by:<library>` (check 23 only) and a
-bare `on-target` (check 29, "Acceptance on real 10.9", above). `on-target:<part>` is the one scoped
+16), `msc-template:<path>` (fleet's `msc-canonical`), `shipyard-cmake-only:<path>` (fleet's `launcher-only`), `rosetta:<path>`
+(fleet's `rosetta-declared`, "Rosetta", above), `renovate-path:<path>` (fleet's `renovate-config-path`) and `unpinned:<path>` (fleet's `fetches-pinned`), `packager:<path>` (fleet's `no-system-packager`) and
+`macos-runner:<workflow file>:<job>` (fleet's `macos-runner-declared`), the last two refusing a wildcard; and, for the whole repo, `artifact-conformance` (fleet's `pkg-conformance`), `product-layout` (fleet's `pkg-staged` and `pkg-registered`), `pkg-builder-library` (fleet's `pkg-conformance`, `pkg-registered` and `on-target-acceptance`), `staged-by:<library>` (fleet's `pkg-staged` only) and a
+bare `on-target` (fleet's `on-target-acceptance`, "Acceptance on real 10.9", above). `on-target:<part>` is the one scoped
 form no check acts on: it records a gap in the 10.9 job's coverage, and `deviations.sh` refuses a glob
-there, so it can never pass for the bare form. Check 15's `comments` is the exception: the gate reads
+there, so it can never pass for the bare form. `comments-cite`'s `comments` is the exception: the gate reads
 it with its own pattern, not `deviations.sh`, and refuses any scope. All of these are gate-only.
 `artifact-facts.sh` puts every entry on the fact stream, and `check-artifact-conformance.sh` consults
 only its own checks' names there, so it neither rejects these entries nor checks them against
@@ -2851,7 +2851,7 @@ without building either:
   `RELEASE_NOTES.md` is generated, and the gate refuses one written by hand.
 - **Adoption is grandfathered.** A `standalone <repo> <short>` line in `scripts/conventions-grandfathered`
   turns the missing archive into a `::warning::`. Seeded 2026-11-22 with every registered product but
-  Drydock's; `MAX_STANDALONE` in `tests/check-family-conventions-7-test.sh` is the ceiling. A repo
+  Drydock's; `MAX_STANDALONE` in `tests/conventions-grandfathered-test.sh` is the ceiling. A repo
   deletes its line in the change that adopts the archive: at the product's next release or its
   Linux-runner conversion, whichever comes first.
 - **Where a standalone form is meaningless** (a kext, a system extension, a launchd daemon, SDK or data
@@ -3137,7 +3137,7 @@ links into it.
 Both anchor on Installer's target volume and never on `/`: with none, the preinstall removes nothing
 and the postinstall fails. **A product's own steps go in the hooks**, appended to the generated
 scripts, never in a hand-written script: that is what keeps unlink-remove-link the same in every
-product, and check 23 enforces the call. Hooks see the volume as `$ROOT` (empty for the boot
+product, and fleet's `pkg-staged` enforces the call. Hooks see the volume as `$ROOT` (empty for the boot
 volume), and **a hook touches the running system (`launchctl`, `kextload`, `open`, …) only inside
 `if [ -z "$ROOT" ]; then … fi`**: an install to another volume must not load that volume's jobs or
 kexts into the system doing the installing. The updater's agent load follows the same rule. **Each
@@ -3346,13 +3346,13 @@ this convention — a parser claim, a conformance-checker claim, a stale-marker 
 sounding authoritative — would have passed a citation check outright. Truth still costs a reviewer; this
 convention buys back volume, not correctness.
 
-**Enforced by `scripts/check-comments.sh`, run as check 15 below.** Optional paths, defaulting to every
+**Enforced by fleet's `comments-cite`.** Optional paths, defaulting to every
 tracked `*.sh` and `*.yml`; exits 0 clean, 1 on any untagged or unrecognised comment, 2 on a usage error
 (a path named on the command line that isn't a readable file — a typo'd glob must not read as "clean").
 **It is opt-in, by a repo-local `comment-reasons` file** (one recognised tag per line: `platform`,
 `spec`). `check-family-conventions.sh` runs in all fourteen consumer repos through the moving `@v1` tag,
 so a check that fired the day it landed would redden every consumer at once — a repo adopts by sweeping
-its own tree and committing its own `comment-reasons`; until then check 15 exits 0 in that repo,
+its own tree and committing its own `comment-reasons`; until then fleet's `comments-cite` exits 0 in that repo,
 silently. A repo that wants one declared exception states it under `INGREDIENTS.md`'s `## Conformance
 deviations`, in the same `- comments: <reason>` line shape `check-artifact-conformance.sh` already
 reads — but not its grammar: that checker's `<check>:<glob>` scoping is rejected here, not honoured, so
@@ -3377,7 +3377,7 @@ Mavergreen repo. A `grep` for an existing backlog skips the gitignored `.superpo
 They are ephemeral: a plan describes a transition, not a system, and is wrong about the system it
 produced once the transition lands. So no tracked file cites one of them, or a plan task, review
 finding or round: write the reason in, where a reader without the file can use it. `.idea/` (an IDE's
-per-user state) is likewise ignored and never tracked. Check 27 below enforces both, and fails a tracked
+per-user state) is likewise ignored and never tracked. Fleet's `superpowers-ignored` enforces both, and fails a tracked
 backlog by any of its usual names, and a tracked line citing a queue entry by number.
 
 ## Before you plan or execute: open issues and pull requests
@@ -3403,78 +3403,38 @@ each item, tell the maintainer before starting the work:
 ## Family conventions (checked, not just written down)
 
 `sh "$SHIPYARD_SCRIPTS/check-family-conventions.sh"` runs in every product repo's CI and **fails the build**
-on any of these. It exists because seven repos started from one shape and drifted into two publishers,
+on any finding of `mavergreen-fleet check`, at the fleet version shipyard pins in `components/fleet/version`.
+It exists because seven repos started from one shape and drifted into two publishers,
 four concurrency policies, three repos not running their own tests, and 11 copies of one incantation —
 none of which anything detected. A convention that is not checked is a convention that drifts.
 
-**"On a non-comment line" matters, and it is checked for, not assumed:** every presence question below
-goes through a shared `ci_mentions()`/`strip_arg()` helper that drops whole-line comments first (a
-trailing inline comment on a line that also carries code still counts — dropping the whole line would
-also drop a real `--out`). Unfiltered, this family's own habit of documenting a rule right in the
-workflow it governs makes it wrong in both directions: an appended `# never: cp
-release-notes/README.md dist/RELEASE_NOTES.md` turned a correct openssh red, and magic-trackpad2's five
-comment-only mentions of `release-notes.sh` kept the gate printing "ok" after its one real invocation
-was replaced by `:`. A gate a maintainer reddens by writing the rule down is the check-7d failure of
-2026-09-09 again, and `@v1` carries either direction to twelve other repos within minutes.
+Each rule's message states the rule and the fix; `mavergreen-fleet check --rule NAME .` reruns one,
+locally as in CI.
 
-**This table is the checks' authority, not the script's comments.** `check-family-conventions.sh` used
-to label each check with its own numbered `# 1.`, `# 2.` header; the comments sweep (2026-09-13) removed
-them along with every other unreasoned comment in the file. A check is now identified by its `fail()`
-message and, where it needs to cite an authority, a `# spec: SKILL.md "Family conventions" check N`
-pointing back into the row below — so this table, not the script, is where a check number is defined.
-
-Checks ported to `mavergreen-fleet check` leave this table: the rule's message states the rule and
-the fix, and `mavergreen-fleet check --rule NAME` runs one. Ported so far: 8 (`workflow-parses`), 40d (`no-tag-trigger`), 1 and 1b (`release-concurrency`), 36 (`macos-runner-declared`), 38 (`macos-needs-linux-first`), 39 (in `macos-job-gated`), 40b (`version-derived`), 40c (`version-check-job`).
-
-| Check | Why it is a gate |
-|---|---|
-| **2.** Test files exist ⇒ some workflow runs them, on a non-comment line | Nine unrun tests, two silently rotted, is what "we'll wire it up later" looks like — a commented-out `run-repo-tests.sh` line must not read as wired |
-| **3.** `INGREDIENTS.md` exists | An input nobody documented is an input nobody is watching |
-| **4.** No Renovate key the shared preset already sets | A local copy silently stops tracking the preset when the preset changes |
-| **5. (weak form)** some workflow mentions `publish-release.yml`, `--notes-file`, `body_path` or `--generate-notes`, on a non-comment line | Only asks whether *some* notes reached the release — an empty body ships unnoticed, as tailscale's did on every release. Kept for a repo that has not adopted `publish-release.yml`; superseded for wiring by check 14 below, which a `--generate-notes` repo now fails outright |
-| **7.** `VERSION` is **not committed** (an untracked one is fine — it's a build product) | The committed copy drifts: container-tools built `-mavericks.14` from a file saying `.2`, which also made its tag path (`tag == VERSION`) impossible to satisfy |
-| **9.** No `INGREDIENTS.md` row marked ❌ unless it says **untrackable** | An ingredient nobody tracks goes stale silently; a bare ❌ reads as an oversight rather than a decision |
-| **11.** A **committed** `build/` or `scripts/upstream-release-notes-url.sh`, or an `INGREDIENTS.md` line `No upstream release notes: <reason>` | A `-mavericks.1` exists to ship someone else's changes; notes that name the version without linking what changed leave the reader to go find it |
-| **12.** A workflow that runs `sign_and_appcast.sh` has some workflow calling `scan-for-key.yml`, on a non-comment line; and every call to `sign_and_appcast.sh` passes `--product` and `--feed-dir` and redirects nothing (`>`, other than `2>`), read as one command across lines that end in `\` | A signing run's logs are public and GitHub masks only the literal secret; `publish-release.yml` refuses a signed release with no scan record, and this catches the missing job on a PR instead — a commented-out mention no longer vouches for the job existing. `sign_and_appcast.sh` writes `<feed-dir>/<product>.xml` itself, so the retired `--pkg … > dist/appcast.xml` call fails here on a PR rather than at signing time |
-| **7b.** No `lines/` directory exists at the repo root | `lines/<id>/` is the RETIRED per-line shape (see "Multiple upstream lines" above) — one repo per upstream line now. A reappearing `lines/` means the retired shape crept back |
-| **13.** A Renovate manager whose captured pin ends in `-mavericks.N` has a `regex:` versioning that captures N | Default versioning coerces `-mavericks.N` away, so every repackage compares equal and the pin never moves — silently, with the dep listed as tracked. swift-runtime missed three swift-toolchain releases this way |
-| **14.** Some workflow calls `release-notes.sh` (not just names it) to build the body, on a non-comment line; the body is never hand-written into `RELEASE_NOTES.md`; no workflow passes `--generate-notes` | This is the check that replaced five hand-rolled shapes: six products published "Automated release for Mac OS X 10.9 (Mavericks)." as their entire notes — every release, including Renovate repackages whose only reason to exist was an ingredient bump — and tailscale published an empty body. Check 5 above only asks whether *some* notes reached the release; this asks whether they came from the one shared generator, checked on the PR, where a human can still fix it cheaply. The publisher (`check-release-notes.sh`, below) checks the body's SHAPE at release time — this checks the WIRING before that |
-| **4b.** A `packageRules` entry touching `automerge` carries a `description` saying why | The family default is ship-if-green. An exception is legitimate only where a bad bump would BUILD FINE AND BE WRONG (swift-toolchain: a minor Swift bump needs `LLVM_BRANCH` to follow, which no regex can infer). Unexplained, an exception is indistinguishable from drift |
-| **7c.** `build/version.sh` is **not** git-ignored, where the repo uses the wrappers | The version wrappers live in COMMITTED `build/*.sh`. A too-broad ignore (`build/`, `build*/`) makes `git add` skip them without a word: everything works locally and only CI's fresh checkout fails, far from the cause. Ignore build OUTPUT dirs (`/_build/`, `build-*/`, `build/work/`) — never `build/` itself |
-| **7d.** Every build output dir the repo writes IS ignored | The mirror of the above. tailscale configured its updater with `cmake -S updater -B build/updater`, a path the shared presets never name, so nothing connected it to `.gitignore`: 7.4MB of CMake output sat untracked AND unignored, one `git add -A` from being committed, its stale `CMakeCache.txt` still resolving a package renamed away months earlier. The family will not agree on one spelling and does not need to — the gate asks the REPO where it writes (every `cmake … -B <dir>` in its workflows and committed shell, plus every `binaryDir` in a committed `CMakePresets.json`) |
-| **21.** A repo that builds a `.pkg` (a tracked `pkgbuild`/`productbuild` call outside `tests/` and `test/`, a non-comment `stevedore component` or `stevedore product`, an invocation of `build_component_pkg.sh` or `set_install_floor.sh` (`sh …`, or the path at command position; an echo or comment is not one), or a workflow that runs `sign_and_appcast.sh`; a stevedore-only path can be grandfathered, below) runs `check-artifact-conformance.sh` in some workflow, on a non-comment line — or declares `- artifact-conformance: <reason>`. Checks 21, 24 and 29 judge the repo that publishes the pkg: a build-chain library whose release is a tarball (golang-port) declares `- pkg-builder-library: <reason>`, and the gate refuses that once any workflow names a `.pkg`, runs `sign_and_appcast.sh`, or runs a pkg-building file directly or through scripts that name one, since what a release uploads is filled by scripts and cannot be read statically | The identity and install-path rules ("Install layout and identity") live in the conformance checker, so a product that never calls it is exempt from all of them by omission — four products were, when those rules landed. Exempt-by-default is the opposite of a convention |
-| **10.** No shell construct the 10.9 base system lacks, and no `( … )` subshell whose status nothing reads, in tracked scripts and in the guest steps' `run:`/`prepare:` text (`check-shell-portability.sh`; see "A subshell's failure must be read") | These are invisible to CI by construction: they work on the runner and fail on the platform every repo here targets, so the machine that would catch them is the one machine CI never uses. shipyard shipped two (`sort -V`, a bare `mktemp -d`) and reached all seven repos through `@v1` before anyone noticed — one of them turning release notes silently empty rather than erroring |
-| **15.** Every comment cites `# platform:` or `# spec:`, delegated to `check-comments.sh`; **opt-in**, only in a repo with its own `comment-reasons` file | See "Comments cite a reason", above, for the full rule. Three false claims that reached review — each confidently wrong, each living in a comment rather than in code — are the reason this check exists at all: a comment is the one artifact that stays wrong while every test passes. Opt-in so `@v1` reaching all fourteen consumers doesn't redden a repo that hasn't swept yet; a swept repo states one declared exception under `INGREDIENTS.md`'s `## Conformance deviations` (`- comments: <reason>`) |
-| **16.** Nothing tracked reads the CMake **user package registry** (`~/.cmake/packages`) | the `shipyard-cmake` launcher supplies shipyard's prefix and nothing writes that registry any more, so a script reading it reads a file that is no longer there — and reads it *silently*, resolving to an empty path rather than failing |
-| **17.** A repo's **committed** `build/msc.sh` (or `./msc.sh`) equals `$SHIPYARD_SCRIPTS/templates/msc.sh` **byte for byte** | It is the one piece each product carries in order to find shipyard. Eleven hand-kept copies had drifted into three variants, so "the incantation" meant three different things depending on which repo you opened. Tracked copies only — an untracked scratch copy in your worktree is not what the repo ships, and the failure shows the first differing line |
-| **18.** No plain `cmake` / `ctest` / `cpack` at command position — in workflow `run:` bodies or in committed `*.sh` outside `tests/` | `MavericksShipyardConfig.cmake` refuses foreign or too-old cmakes on macOS; this finds the call in the PR instead of in the release. `tests/` is excluded because fixtures quote the command on purpose |
-| **22.** Every tracked script declares its host in its header — `# platform: host-agnostic` or `# platform: macOS-only -- <why>` — and a host-agnostic one runs no macOS-only tool at command position (`check-host-tools.sh`); **opt-in**, in a repo where at least one script declares | Nothing stopped a script that a Linux job depends on from growing an `otool` or `sw_vers`: it passed every gate and broke on the runner. `check-shell-portability.sh` cannot see it — flawless POSIX sh can still call `lipo`. An undeclared script **fails** rather than defaulting to host-agnostic, because a default makes the gate silently incomplete. Opt-in, like 15, so `@v1` reaching fourteen consumers reddens none of them |
-| **23.** A repo that builds a `.pkg` (the same test as 21) calls `stage_product.sh`, on a non-comment line of a tracked, non-test `*.sh`, `*.yml`, `*.yaml`, `*.cmake` or `CMakeLists.txt`, at command position — line start, after `;` `&` `\|` or a backtick, after `$(`, `then`, `do` or `exec`, after a YAML `run:` or a CMake `COMMAND`, any of these optionally followed by `if`, `elif`, `while`, `until` or `!` — spelled `sh` or `/bin/sh` (with any option flags, `sh -e`) and a word ending `stage_product.sh`, or a word ending `/stage_product.sh` (`"$SHIPYARD_SCRIPTS"/stage_product.sh`, `./stage_product.sh`); or declares `- product-layout: <reason>`. A line whose pkg is built by a pinned build-chain library's own script (golang-127 runs golang-port's `build/package.sh`) declares `- staged-by:<library>: <reason>` instead, which the gate honours only while `components/<library>/version` is tracked and non-empty, and which excuses check 23 alone, never 24; revisit when a second library-staged line appears whose library is not a family repo with a release tarball — then teach check 23 to read the pinned library's tarball instead | Conformance enforces the install layout, and `stage_product.sh` is what produces it: the manifest, and the unlink–remove–link install scripts that make an upgrade replace the tree while keeping the selection. A hand-rolled pkg fails `manifest` only at package time; this finds it on the PR. A mention is not a call — `echo "sh stage_product.sh"` does not count, and neither does an assignment (`SP="$S/stage_product.sh"`: a word holding `=`). **Known false negatives:** a bare `stage_product.sh` found on `PATH`; `bash` or `.` instead of `sh`; a call behind a prefix command (`sudo`, `env`, `time`, `command`) or opening a `{ … }` group or a `( … )` subshell; a path with a space or `=` in it (`"$(dirname "$0")"/stage_product.sh`); and a call followed directly by `;` or `)` (`then sh "$S/stage_product.sh"; fi`, `$(sh …/stage_product.sh)`) — give the call its own line, or at least a space before the separator |
-| **24.** A repo that builds a `.pkg` (the same test as 21), where `$GITHUB_REPOSITORY` is set, is the repo of at least one short name in shipyard's `scripts/product-names` (by name, not owner); a `product-layout` deviation exempts it | Every feed URL and updater identity is derived from the registry's repo, so a repo the registry does not name publishes feeds no installed updater polls. The short names themselves are known only at package time, where conformance's `repository` check holds each to its registered repo; this finds an unregistered or renamed repo on the PR |
-| **25.** A tracked `*.sh`, `*.yml`, `*.yaml`, `*.cmake`, `CMakeLists.txt` or `*.bats` file, `tests/` included, whose content — outside a whole comment line or a trailing ` #…` remark — contains `arch -x86_64`, `arch -arch x86_64`, `/usr/bin/arch -x86_64` or `softwareupdate --install-rosetta`, carries a matching `rosetta:<path>` deviation | The family is retiring Rosetta (see "Rosetta", above) — an undeclared use is invisible until someone has to sweep every repo by hand the day macOS 28 ships. There is no exemption for `tests/`: a test that still runs the shipped x86_64 product under Rosetta runs translated, so it needs a declaration until it moves to the acceptance job. This is a text match, not a command-position check like 23's: a quoted MENTION on an otherwise-unrelated line (`echo "… arch -x86_64 …"`) still counts, because excluding quotes reliably is not practical in BWK awk/sed. **Known limits:** `arch -e VAR=… -x86_64` (something between `arch` and its flag) and `arch "-x86_64"` (the flag itself quoted) are both invisible, since the match needs the literal flag text directly after `arch`; so is a build that runs an x86_64 binary it built earlier some other way (an Apple Silicon build whose `make` just executes x86_64 host tools it compiled). Both still need a declaration and rely on it alone, not on being caught |
-| **26.** No tracked Renovate config other than `.github/renovate.json` (`renovate.json`, `renovate.json5`, `.renovaterc`, `.renovaterc.json`, `.renovaterc.json5`, `.github/renovate.json5`, `.gitlab/renovate.json`, `.gitlab/renovate.json5`), alone **or** beside it; a path is excused by `- renovate-path:<path>: <reason>` | Checks 4, 4b and 13 read only `.github/renovate.json`, and shipyard's configure step scaffolds it when absent, so a config kept elsewhere exempts its repo from them without anyone deciding it should, and beside the scaffold is dead config (Renovate takes one by precedence). Fix: `git mv <path> .github/renovate.json` |
-| **27.** `.gitignore` has a line ignoring `.superpowers/` and one ignoring `.idea/` (`.superpowers/`, `/.superpowers/`, `.superpowers` or `/.superpowers`, likewise for `.idea`), no file is tracked under `.superpowers/`, `docs/superpowers/` or `.idea/`, and no backlog is tracked anywhere (a file named `BACKLOG`, `QUEUE` or `TODO`, any case, bare or `.md`, `.markdown` or `.txt`), and no tracked line cites a queue entry by number (`QUEUE #n`, `BACKLOG #n`, also when a line break splits the name from the number) | Superpowers specs, plans, ledgers and backlogs are ephemeral: a plan describes a transition, not a system, and once the transition lands the plan is wrong about the system it produced. Committed, it reads as documentation and misleads the next reader (and `docs/superpowers/` is not a place the family uses at all). An IDE's per-user state is the user's, not the project's: committed, it churns on every checkout and fights each contributor's own settings. Both belong in the working tree and out of history, and an ignore line alone is not enough, since it does nothing for a file already tracked, so the check asks git as well. A backlog is the same kind of file under another name: two repos kept theirs as a tracked `BACKLOG.md`, and a code comment cited an entry by number. A citation resolves only in the checkout that has the queue, so a reader elsewhere gets a number and no reason |
-| **28.** Nothing a build or test fetches is taken as whatever is newest: no tagless `gh release download`, no `gh release view` of another repo without a tag, no fetch command (`curl`, `wget`, `shipyard_curl`) or `gh api` on a `/releases/latest` URL, no `@latest` install (`npm install`, `npx`, `go install`, `pipx`, `cargo install`, `uvx`), no `:latest` image (`FROM`, `image:`, `docker pull/run`) — in `*.sh`, `*.yml`, `*.yaml`, `*.cmake`, `CMakeLists.txt`, `*.bats` and Dockerfiles, tests included, comments excepted — unless INGREDIENTS.md's `## Conformance deviations` declares `- unpinned:<path>: <why it must be the newest, and when to reconsider>` | A pin in a file a Renovate manager tracks makes every change a commit with CI attached; "latest" lets someone else's release change this repo's results with no commit to blame. It drifted exactly that way: python-315's CI installed longboat's latest, shipyard's on-target job python-315's latest, and `sign_and_appcast.sh` signed every family release with the latest `ed25519` pkg, unverified (all 2026-10-18). A feed URL, an install hint or an end-user `install.sh` names a newest-release URL without fetching it at build time, so only a fetch command's line counts |
-| **29.** A repo that builds a `.pkg` (the same test as 21) has a job in `release.yml` whose steps use `Mavergreen/mavericks-vm@`, or that calls a local reusable workflow (`./.github/workflows/<file>.yml`) whose steps do (comments do not count; an uncalled job in another workflow file and a remote reusable workflow do not count), and the job calling `publish-release.yml` (else the job named `publish`) lists one such job in `needs:`, as a list or a scalar; or `INGREDIENTS.md` declares a bare `- on-target: <reason>`. A scoped `- on-target:<part>: <reason>` declares a coverage gap and exempts nothing; a glob for `<part>` is refused | A pkg nobody installed on 10.9 is the one failure every modern-host gate misses by construction: the runner that would catch a missing symbol, a postinstall that assumes a newer tool or a stale install is never 10.9. Two failures: no such job, and a publish that does not need it, since a job publish does not wait for is a report, not a gate. See "Acceptance on real 10.9", above |
-| **35.** No tracked `*.sh`, `*.yml`, `*.yaml`, `*.cmake` or `CMakeLists.txt` outside `tests/` and `test/` calls the system `pkgbuild` or `productbuild` on a non-comment line, unless the path is grandfathered or INGREDIENTS.md declares `- packager:<path>: <reason, exit>` | The pkg is built by stevedore, which runs on any host; a direct call keeps the build on a scarce macOS runner. This steers repos off the system packager one path at a time, and `@v1` moving reddens none of them while their lines stand |
-| **37.** `release.yml` has a job named `modern-smoke`, whose `runs-on` names a `macos-*` runner and which the publish job (the one calling `publish-release.yml`, else `publish`) lists in `needs:`, exactly when INGREDIENTS.md declares an `- arm64:<glob>: <reason>` deviation; a declaration with no such job and a job with no declaration fail with different messages. An `- arm64-pure-go:<glob>: <reason>` declaration needs no job, and a job beside only such declarations fails with a third; conformance proves each slice one covers instead ("Pure-Go arm64 slices are proven on Linux"). At package time, `check-artifact-conformance.sh` fails every pkg Mach-O with an `arm64` or `arm64e` slice whose install path no `arm64:<glob>` or `arm64-pure-go:<glob>` matches, except inside a Sparkle updater bundle (the registry's derived updater app, where the product has one). A bare `- arm64: <reason>` or `- arm64-pure-go: <reason>`, or a glob of only `*`, `?` and `/`, is refused by `deviations.sh`. A repo grandfathered as `modern-smoke` skips the job check, and conformance reports its undeclared slices as `::warning::` instead | An arm64 slice is a deviation ("x86_64 by default; arm64 only with a reason", above), and one shipped untested runs first on a developer's Apple Silicon Mac. The job is that slice's on-target acceptance, as check 29's is the x86_64 slice's on 10.9. The modern-smoke job also needs its own `macos-runner` declaration (fleet's `macos-runner-declared`), a Linux job in its `needs:` (fleet's `macos-needs-linux-first`) and the publish job's `if:` (fleet's `macos-job-gated`) |
-| **40.** INGREDIENTS.md has a `## Versioning` section: one `- <scheme>` line (or `- <short>: <scheme>` per product) whose scheme is `port`, `self-upstream-date`, `semver`, `date-semver` or `counter`, read by `versioning.sh`; an unknown scheme, a malformed entry or no section fails. No deviation or grandfathered line excuses it | Which scheme a product follows was implied by the script its workflow happened to call, so nothing could say a release broke it: container-tools shipped own-code changes as `20261025.17` and `.19`. A declaration is what the gates compare a version against. See "Versioning", above |
-| **41.** No tracked `*.sh`, `*.yml`, `*.yaml`, `*.cmake`, `CMakeLists.txt`, `*.bats` or `CMakePresets.json` outside `tests/` and `test/` names, outside a whole comment line or a trailing ` #…` remark, `mavericks_require_expected_mode`, `MAVERICKS_EXPECTED_MODE`, the preset `mavericks-native` or `mavericks-cross`, or compares `MAVERICKS_MODE` or `mavericks_mode` (the variable, the function or `mavericks_mode.sh`) with `native` or `cross` on the same line (`= cross`, `!= cross`, `STREQUAL "cross"`, a quoted `"native"`, a `native|cross` case list), unless the path is grandfathered or INGREDIENTS.md declares `- toolchain-names:<path>: <reason, exit>`. Each message names the replacement: delete the call or the variable; `mavericks-x86_64` or `macos-arm64`; the values `mavericks` and `modern`. **Known false negatives:** a mode copied into another variable first, and a `case` whose patterns sit on later lines. Revisit (and retire the check) when no family repo has needed it for one release cycle after the unified-toolchains wave | The unified toolchains (2026-11-25) removed these names, and `@v1` carries the removal to every consumer at once. A removed preset or function fails loudly, but a comparison against an old mode value is simply false everywhere, so a repo builds the wrong way and can ship it. This turns that silent break into a named one, with the fix. It refuses; it is not a shim |
+**"On a non-comment line" matters, and it is checked for, not assumed:** every presence question
+reads workflows with whole-line comments dropped first (a trailing inline comment on a line that also
+carries code still counts — dropping the whole line would also drop a real `--out`). Unfiltered, this
+family's own habit of documenting a rule right in the workflow it governs makes it wrong in both
+directions: an appended `# never: cp release-notes/README.md dist/RELEASE_NOTES.md` turned a correct
+openssh red, and magic-trackpad2's five comment-only mentions of `release-notes.sh` kept the gate
+printing "ok" after its one real invocation was replaced by `:`. A gate a maintainer reddens by
+writing the rule down is the build-output failure of 2026-09-09 again, and `@v1` carries either
+direction to twelve other repos within minutes.
 
 **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
-finding that predates checks 21 (widened), 35, 36, 37, 38 and 41, conformance's `cxxabi` and `no-standalone`, and check 10's unchecked subshell, under the check names `artifact-conformance`,
-`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `toolchain-names`, `cxxabi`, `standalone` and `unchecked-subshell`; a line, like a declared deviation, excuses its finding. An
+finding that predates fleet's `pkg-conformance` (widened), `no-system-packager`, `macos-runner-declared`, `modern-smoke`, `macos-needs-linux-first` and `toolchain-names`, conformance's `cxxabi` and `no-standalone`, and `shell-portability`'s unchecked subshell, under the check names `artifact-conformance`,
+`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `toolchain-names`, `cxxabi`, `standalone`, `unchecked-subshell` and `sdk-names`; a line, like a declared deviation, excuses its finding. An
 `unchecked-subshell` line is keyed per tracked path (`unchecked-subshell <repo> <path>`): that path's findings warn, and a new path fails, but a path already listed may gain one unnoticed. A
 `cxxabi` line is keyed per installed path (`cxxabi <repo> <path>`, spaces as `%20`), so a new path with a
 second runtime in a grandfathered repo still fails. A `standalone` line is keyed per product
 (`standalone <repo> <short>`, the short registered to that repo; see "Standalone archive"), and
 conformance reads its repo from the registry, so it warns in a local run too. A
-`modern-smoke` line is keyed per repo (`modern-smoke <repo> release.yml:modern-smoke`): it skips check 37's
+`modern-smoke` line is keyed per repo (`modern-smoke <repo> release.yml:modern-smoke`): it skips `modern-smoke`'s
 job check, and conformance warns about that repo's undeclared arm64 slices instead of failing them.
 Conformance knows the repo only from `$GITHUB_REPOSITORY`, so a local conformance run without it fails a
 grandfathered repo's slices and paths rather than warning. A repo is its
 `$GITHUB_REPOSITORY`, else the name in `origin`'s URL (https or ssh), so a local run agrees with CI. It exists so moving `@v1` turns no repo red without a push per repo; converting a
-runner or a packager call deletes that repo's line. `tests/check-family-conventions-7-test.sh` asserts it
+runner or a packager call deletes that repo's line. `tests/conventions-grandfathered-test.sh` asserts it
 is sorted, free of duplicates and well-formed (the repo set is every org repo whose workflows call `family-conventions.yml`, registered or not), and pins each check's line count as a
 ceiling that may only go down. Regenerate with `sh scripts/gen-conventions-grandfathered.sh <clones-dir> > scripts/conventions-grandfathered`
 (an empty or new `<clones-dir>`, which it marks and owns; it lists the org's repos with `gh`, clones or refreshes each, keeps those calling `family-conventions.yml`, runs the gate
@@ -3564,37 +3524,24 @@ matches *every* string in every shell tested here, so one degenerate input turns
 a silent no-op rather than a loud failure.
 
 **shipyard must satisfy every convention it exports.** It could not before it had a `release.yml` of
-its own — the gate exits early in a repo with none — which is how a defect in check 7d stayed
+its own — the gate exits early in a repo with none — which is how a defect in fleet's `build-output-ignored` stayed
 invisible in the one repo whose files contain example `cmake … -B` command lines, until it reddened
 two consumers within the hour it shipped.
 
-**Check 18** reads **lines, not shell syntax**, so know its edges before you write around it:
+**Fleet's `launcher-only`** reads shell with a parser: a quoted mention or a heredoc line is no call,
+and a call in a subshell, by path, or behind `sudo`, `env`, `command`, `xcrun`, `nice` or `time` is
+found. A command named through a variable (`"$CMAKE"`) is not, and a script that does not parse falls
+back to a line matcher; configure time still refuses a foreign cmake by name however it was spelled.
 
-- **Not *treated* as a call:** a whole comment line, and a bare `(` before the command. A comment
-  genuinely is not a call; the bare `(` is a **deliberate blind spot** — it is what lets
-  `echo "not built (cmake --build <dir>)"` through, which was the only hit in three compliant files.
-  The cost is that a real `(cmake -S . -B x)` subshell is missed too; see the false negatives below.
-- **Still a call, even in a quoted string or a heredoc:** anything with `;`, `&&`/`|` or a backtick
-  immediately before the command. `echo "to rebuild: cmake -S . -B b; cmake --build b"` and an
-  ordinary ``usage() { cat <<EOF … EOF }`` block listing commands both **fail the gate**. Telling
-  those from a real call needs a shell parser. Write such prose as a `#` comment, or declare a
-  `shipyard-cmake-only:<path>` deviation with the reason.
-- **Known false negatives**, all deliberate, because widening would flag far more prose than calls:
-  a bare subshell (`(cmake -S . -B x)`, the cost of the blind spot above), a path
-  (`/usr/local/bin/cmake`), a variable (`"$CMAKE"`), and anything behind a prefix command —
-  `sudo cmake`, `env FOO=1 cmake`, `command cmake`, `xcrun cmake`, `time cmake`. Each is still caught
-  at configure time, where the config refuses the foreign cmake by name however it was spelled. The
-  gate moves the common case earlier; it is not the only thing standing there.
-
-**Check 22** is `check-host-tools.sh`. It scans the **whole tracked tree**, `tests/` included: every
+**Fleet's `host-tools`** scans the **whole tracked tree**, `tests/` included: every
 `*.sh`, `*.bats`, `*.bash` and `*.py`, every file tracked executable, and every file starting `#!`.
-Those three shapes are exactly where check 18 is blind. A tracked executable with no `#!` that holds
+A tracked executable with no `#!` that holds
 a NUL byte is compiled, not a script (drydock's Mach-O test fixture), and is not scanned: it can
 carry no declaration. `scripts/templates/` is skipped, because
-check 17 byte-compares `msc.sh` there against other repos (the other template, `base-postinstall.sh`,
+fleet's `msc-canonical` byte-compares `msc.sh` there against other repos (the other template, `base-postinstall.sh`,
 is a template `build-base-component.sh` renders, filling in `@MAVERGREEN_VERSION@`, and never runs
 as itself), and so is any OTHER tracked file that is byte-identical to a template there -- a consumer's own copy of it
-(`build/msc.sh`, e.g.), which check 17 requires to stay byte-identical and which therefore cannot
+(`build/msc.sh`, e.g.), which fleet's `msc-canonical` requires to stay byte-identical and which therefore cannot
 carry its own declaration.
 
 - **Declare in the header**, meaning after any `#!` and before the first line of code, exactly one of
@@ -3707,7 +3654,7 @@ in the same commit.
   than failing a CI run that was never going to have it. **"Cannot run" is a fact about the host, never
   a choice CI makes:** a test that executes x86_64 binaries SKIPs that half on any arm64 host,
   decided from the CPU and never by trying (see "Rosetta", above), and the acceptance job runs it on 10.9.
-- **A test declares where it can run** (check 22's header line). One declared `# platform: macOS-only --
+- **A test declares where it can run** (the header line fleet's `host-tools` reads). One declared `# platform: macOS-only --
   <why>` is not run off macOS: the runner prints `SKIP <file> (macOS-only)` instead.
   `run-repo-tests.sh --strict-host` is for a job whose purpose is proving the host-agnostic half works
   on its host, as shipyard's Linux job does. Under it, every test must declare. A host-agnostic test
@@ -3721,7 +3668,7 @@ in the same commit.
 - **An assertion must be able to fail — on 10.9 too.** On bash < 4.1 (10.9's `/bin/bash`, which
   pkgsrc's bats runs under) a failing `[[ ]]` that is not a test's last command does not fail the
   test, and on any bash a bare `! cmd` never trips errexit: both read as checks and check nothing.
-  End them `|| false` (or use `run ! cmd`). `check-shell-portability.sh` bans the bare forms; it found
+  End them `|| false` (or use `run ! cmd`). Fleet's `shell-portability` bans the bare forms; it found
   seventeen in shipyard and fourteen in ed25519, all green on 10.9 whatever the code did.
 - **A subshell's failure must be read, or 10.9 ignores it.** 10.9's `/bin/sh` is Apple's bash
   3.2.53. Under `-e` it does not stop when a `( … )` subshell or a `(( ))` command fails and nothing
@@ -3729,7 +3676,7 @@ in the same commit.
   or `||` list or of a pipeline, and inside an `if`/`for`/`while`/`case` body, a `{ }` group or a
   function unless it is the function's last command. bash 4.0 and later, and Apple's patched
   3.2.57 on modern macOS, stop on every one, so no Linux or modern-macOS run can show it; swift's
-  release gate in the guest discarded its verdict three runs running. `check-shell-portability.sh`
+  release gate in the guest discarded its verdict three runs running. Fleet's `shell-portability`
   refuses such a subshell in every tracked `*.sh` and `*.bats` and in the `run:`/`prepare:` text
   of every step that runs in the guest (`uses: Mavergreen/mavericks-vm`, or `shell: mavericks`).
   It passes one that is followed by `||`, `&&`, `|` or `&`, is an `if`/`while`/`until` condition
@@ -3903,9 +3850,9 @@ search shows the family topics are not the ones people use.
 2. `comment-reasons` (one recognised tag per line: `platform`, `spec`), from the first commit — see
    "Comments cite a reason", above. A new project has no comment debt to sweep, so it does not start by
    writing file headers explaining what the code does and sweeping them out later; it starts with the
-   file in place and check 15 already green.
-3. `INGREDIENTS.md` `## Versioning` declaring the product's scheme (check 40; see "Versioning");
-   `UPSTREAM_VERSION` (bare); `/VERSION` in `.gitignore`, and `.superpowers/` and `.idea/` there too (check 27;
+   file in place and fleet's `comments-cite` already green.
+3. `INGREDIENTS.md` `## Versioning` declaring the product's scheme (fleet's `versioning-declared`; see "Versioning");
+   `UPSTREAM_VERSION` (bare); `/VERSION` in `.gitignore`, and `.superpowers/` and `.idea/` there too (fleet's `superpowers-ignored`;
    see "Where superpowers working files go").
 4. `build/lib.sh` (`upstream_version()`), `build/version.sh` — copy from golang; call
    `$SHIPYARD_SCRIPTS/release-notes.sh` directly from `release.yml` (see Release notes, above) — do not
@@ -3926,7 +3873,7 @@ search shows the family topics are not the ones people use.
    caller, and record the lot in `INGREDIENTS.md` — including any ingredient you deliberately left
    untracked and why. No file-based ingredient pins → no caller (say that in `INGREDIENTS.md` too).
    A tool a build or test only installs (a test's compiler, longboat) is pinned the same way, with a
-   Renovate manager but no repackage, and listed as CI only; check 28 fails a fetch of whatever is
+   Renovate manager but no repackage, and listed as CI only; fleet's `fetches-pinned` fails a fetch of whatever is
    newest. Where a repackage trigger or a cache key watches `components/**`, exclude that pin
    (`'!components/longboat/**'`), or its every bump cuts a release and empties the cache (rust,
    2026-10-18).
@@ -3935,7 +3882,7 @@ search shows the family topics are not the ones people use.
 9. Call `check-family-conventions.sh` in CI, and run the suite with `run-repo-tests.sh`. The gate fails
    on: no `concurrency:`; test files nothing runs; no `INGREDIENTS.md`; a Renovate key the preset
    already sets; a release that publishes no notes body; a release body not built by `release-notes.sh`
-   (check 14 — `--generate-notes` no longer passes).
+   (fleet's `notes-shared` — `--generate-notes` no longer passes).
 10. Check in `.claude/settings.json` pointing at the `mavergreen` marketplace (hosted in
    `mavericks-shipyard`) so contributors' agents load these conventions — do NOT copy the SKILL.md:
    ```json
@@ -4032,7 +3979,7 @@ it here.** A silently dropped increment is how the family drifted in the first p
 - [x] **Every signing product calls `scan-for-key.yml`** — done 2026-09-11: openssh, tailscale,
       legacysupport, swift-runtime, porthole, golang, container-tools, clang, magic-trackpad2 and
       shipyard. `require_key_scan.sh` now refuses a signed release with no scan record, and
-      `check-family-conventions.sh` (check 12) fails a repo that signs without the job. compat is
+      `check-family-conventions.sh` (fleet's `signing-scanned`) fails a repo that signs without the job. compat is
       exempt by omission: it is not on GitHub
 - [x] One release-notes generator for the family (`release-notes.sh`), one shape, gaps fatal rather
       than silent — done 2026-09-11
@@ -4042,7 +3989,7 @@ it here.** A silently dropped increment is how the family drifted in the first p
       wrapper and its test until the wrapper is retired). See Release notes,
       above, for the per-repo `--product`/`--line`/`--min-os` decisions this migration recorded and the
       three generator defects it found and fixed
-- [x] **The three enforcement layers** — gate (`check-family-conventions.sh` check 14: does a repo's
+- [x] **The three enforcement layers** — gate (fleet's `notes-shared`, via `check-family-conventions.sh`: does a repo's
       PR actually wire `release-notes.sh`), publisher (`check-release-notes.sh` inside
       `publish-release.yml`: does the body about to publish have the family shape), conformance
       (`check-artifact-conformance.sh`'s `notes` check: does the appcast agree with the body) — done

@@ -62,7 +62,7 @@ sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" | awk '
       print "deviations.sh: \"on-target:" glob "\" -- on-target:<part> is one word naming what stays untested in the guest, never a glob; a bare \"- on-target: <reason>\" is the one that stands in for the job" > "/dev/stderr"
       bad = 1; next
     }
-    # spec: SKILL.md "Family conventions" checks 35 and 36 -- a wildcard would excuse every path or job
+    # spec: Mavergreen/fleet no-system-packager and macos-runner-declared -- a wildcard would excuse every path or job
     #       at once, which defeats a check meant to be burned down one entry at a time. macos-runner
     #       is keyed "<workflow file>:<job>", so a job id alone cannot excuse the same id elsewhere.
     if (check == "macos-runner" && scoped && match(rest, /^[A-Za-z0-9_-]+:/)) {
@@ -72,7 +72,7 @@ sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" | awk '
       print "deviations.sh: \"macos-runner\" names one job: \"- macos-runner:<workflow file>:<job>: <reason, exit>\", never a wildcard" > "/dev/stderr"
       bad = 1; next
     }
-    # spec: SKILL.md "Family conventions" check 37 -- arm64 and arm64-pure-go name install paths; a
+    # spec: Mavergreen/fleet modern-smoke -- arm64 and arm64-pure-go name install paths; a
     #       bare form or an all-wildcard glob would declare the whole pkg universal.
     if ((check == "arm64" || check == "arm64-pure-go") && (!scoped || glob ~ /^[*?\/]+$/)) {
       print "deviations.sh: \"" check "\" names the install paths it covers: \"- " check ":<install-path glob>: <reason>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
@@ -106,7 +106,7 @@ sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" | awk '
       print "deviations.sh: \"standalone-install-name\" names the archive paths whose install name it excuses: \"- standalone-install-name:<archive-path glob>: <reason>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }
-    # spec: SKILL.md "Family conventions" check 23 -- the gate verifies staged-by against
+    # spec: Mavergreen/fleet pkg-staged -- the gate verifies staged-by against
     #       components/<library>/version, so the scope is one repo name, never a path or a glob.
     if (check == "staged-by" && (!scoped || glob !~ /^[A-Za-z0-9._-]+$/)) {
       print "deviations.sh: \"staged-by\" names the pinned library that stages the pkg: \"- staged-by:<library>: <reason>\", with components/<library>/version tracked" > "/dev/stderr"

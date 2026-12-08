@@ -481,8 +481,12 @@ sh "$S" --stage "$stp" --product porthole --name Porthole --version 1 --scripts-
   --requires 'container-tools>=20261019.1' \
   || fail "staging porthole with --requires container-tools>=20261019.1 must succeed"
 sh -n "$SCRM/preinstall" || fail "generated preinstall with a minimum must be valid sh"
-sh "$here/../scripts/check-shell-portability.sh" "$SCRM/preinstall" >/dev/null \
-  || fail "generated preinstall with a minimum must pass check-shell-portability.sh"
+PR="$w/portability"; mkdir -p "$PR/.github/workflows"; cp "$SCRM/preinstall" "$PR/preinstall.sh"
+printf 'name: release\non: push\njobs:\n  b:\n    runs-on: ubuntu-latest\n    steps:\n      - run: "true"\n' > "$PR/.github/workflows/release.yml"
+(cd "$PR" && git init -q && git add -A) || fail "could not make a repo of the generated preinstall"
+FLEET="$(sh "$here/../scripts/fetch_fleet.sh" "$here/../components/fleet")" || fail "could not get the pinned mavergreen-fleet"
+"$FLEET" check --rule shell-portability "$PR" >"$w/err" 2>&1 \
+  || fail "generated preinstall with a minimum must pass fleet's shell-portability: $(cat "$w/err")"
 grep -q mavergreen_vercmp "$SCRP/preinstall" && fail "a preinstall with no minimum carries no comparator"
 for v in 20261019.1 20261019.2; do
   V="$w/vol-min-$v"; reqvol "$V" container-tools "$v"

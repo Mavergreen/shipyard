@@ -21,7 +21,7 @@ out="$(sh "$S" "$w")"
 printf '%s\n' "$out" | grep -qx 'scheme \* shipyard ports nothing' || { echo "FAIL: unscoped entry; got:"; echo "$out"; exit 1; }
 printf '%s\n' "$out" | grep -qx 'enclosure-url appcast.xml the tag carries a v' || { echo "FAIL: scoped entry; got:"; echo "$out"; exit 1; }
 printf '%s\n' "$out" | grep -qx 'shipyard-cmake-only build/legacy.sh runs under the host cmake to bootstrap' || { echo "FAIL: path-scoped entry"; exit 1; }
-# spec: SKILL.md "Family conventions" check 25 -- rosetta:<scope> is a deviation key like any
+# spec: Mavergreen/fleet rosetta-declared -- rosetta:<scope> is a deviation key like any
 #       other; this parser accepts any check name, so the family-conventions gate's check 25 can
 #       rely on it without deviations.sh naming rosetta specially.
 printf '%s\n' "$out" | grep -qx 'rosetta build/cross.sh gyp'\''s host tools are x86_64 and run under Rosetta' || { echo "FAIL: rosetta:<path> entry must parse like any other scoped deviation; got:"; echo "$out"; exit 1; }
@@ -102,7 +102,7 @@ done
 printf '## Conformance deviations\n- unlinked:components/*: a glob covers every KEY of every file under it\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qx 'unlinked components/\* a glob covers every KEY of every file under it' \
   || { echo "FAIL: a file glob is a scope"; exit 1; }
-# spec: SKILL.md "Family conventions" checks 35 and 36 -- packager names one path and macos-runner one
+# spec: Mavergreen/fleet no-system-packager and macos-runner-declared -- packager names one path and macos-runner one
 #       <workflow file>:<job>; a bare form or a wildcard would excuse everything, so it is refused.
 for line in '- packager: every path' '- packager:*: every path' '- packager:build/*: every path' \
             '- macos-runner: every job' '- macos-runner:*: every job' '- macos-runner:ci.yml:*: every job' \
@@ -113,7 +113,7 @@ done
 printf '## Conformance deviations\n- packager:build/package.sh: oracle; exit when stevedore is it\n- macos-runner:ci.yml:build: needs macOS; exit when Linux\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qx 'packager build/package.sh oracle; exit when stevedore is it' || { echo "FAIL: a named packager path is a scope"; exit 1; }
 sh "$S" "$w" | grep -qx 'macos-runner ci.yml:build needs macOS; exit when Linux' || { echo "FAIL: macos-runner scopes <file>:<job>"; exit 1; }
-# spec: SKILL.md "Family conventions" check 37 -- arm64 names the install paths it covers; a bare
+# spec: Mavergreen/fleet modern-smoke -- arm64 names the install paths it covers; a bare
 #       form or a glob of nothing but wildcards would declare the whole pkg universal, so it is refused.
 for line in '- arm64: every path' '- arm64:*: every path' '- arm64:*/*: every path' '- arm64:**: every path' '- arm64:?: every path'; do
   printf '## Conformance deviations\n%s\n' "$line" > "$w/INGREDIENTS.md"
@@ -121,7 +121,7 @@ for line in '- arm64: every path' '- arm64:*: every path' '- arm64:*/*: every pa
 done
 printf '## Conformance deviations\n- arm64:usr/local/mavergreen/cmake/*: developers on Apple Silicon run it\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qx 'arm64 usr/local/mavergreen/cmake/\* developers on Apple Silicon run it' || { echo "FAIL: an install-path glob is an arm64 scope"; exit 1; }
-# spec: SKILL.md "Family conventions" check 37 -- arm64-pure-go is an arm64 declaration that
+# spec: Mavergreen/fleet modern-smoke -- arm64-pure-go is an arm64 declaration that
 #       conformance proves statically, so it names install paths as narrowly as arm64 does.
 for line in '- arm64-pure-go: every path' '- arm64-pure-go:*: every path' '- arm64-pure-go:*/*: every path'; do
   printf '## Conformance deviations\n%s\n' "$line" > "$w/INGREDIENTS.md"
@@ -172,7 +172,7 @@ for line in '- standalone-install-name: every dylib' '- standalone-install-name:
 done
 printf '## Conformance deviations\n- standalone-install-name:*/libcxx22/lib/libc++abi.1.dylib: one libc++abi per process\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qxF 'standalone-install-name */libcxx22/lib/libc++abi.1.dylib one libc++abi per process' || { echo "FAIL: an archive-path glob is a standalone-install-name scope; got: $(sh "$S" "$w" 2>&1)"; exit 1; }
-# spec: SKILL.md "Family conventions" check 23 -- staged-by names the pinned library whose release
+# spec: Mavergreen/fleet pkg-staged -- staged-by names the pinned library whose release
 #       stages the pkg; the gate reads components/<library>/version, so the scope is one repo name.
 for line in '- staged-by: the library stages it' '- staged-by:*: every library' '- staged-by:golang-*: a glob' '- staged-by:components/golang-port: a path'; do
   printf '## Conformance deviations\n%s\n' "$line" > "$w/INGREDIENTS.md"
