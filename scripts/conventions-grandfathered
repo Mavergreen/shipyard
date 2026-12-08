@@ -13,13 +13,6 @@ packager stevedore build/oracle-pkg.sh
 packager swift build.sh
 packager swift package-toolchain.sh
 packager swift package.sh
-smoke-gate cctools release.yml:modern-smoke
-smoke-gate cmake release.yml:modern-smoke
-smoke-gate ed25519 release.yml:modern-smoke
-smoke-gate golang-126 release.yml:modern-smoke
-smoke-gate golang-127 release.yml:modern-smoke
-smoke-gate ninja release.yml:modern-smoke
-smoke-gate zig release.yml:modern-smoke
 standalone avxemu avxemu
 standalone ca-certs ca-certs
 standalone cctools cctools
