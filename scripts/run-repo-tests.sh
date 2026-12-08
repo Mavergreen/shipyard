@@ -12,6 +12,9 @@
 #          and running no host-agnostic test at all fails.
 #          MAVERICKS_TEST_JOBS=<n> runs up to n test files at once (default: the CPU count; 1 = one
 #          after another). Results still print in file order, each file's log only if it fails.
+#          Each file that ran ends its PASS/FAIL/SKIP line with its wall time in whole seconds,
+#          " [<n>s]", and the run ends with a "ten slowest" block, "  <n>s <file>" slowest first.
+#          Seconds come from `date +%s`; a host whose date lacks it prints no seconds and no block.
 #          A *.sh test whose own shell died on an expansion error (bash's "unbound variable",
 #          "parameter null or not set" or "bad substitution", from the file or a tests/lib helper it
 #          sources) FAILS whatever its exit status, and so does this runner if it dies that way.
@@ -139,15 +142,20 @@ drain_oldest() {
   fi
   IFS= read -r dhost < "$rdir/$di.host"
   IFS= read -r rc < "$rdir/$di.rc"
+  # spec: scripts/run-repo-tests.sh header (seconds) -- tm is the file's wall time in seconds (dt is its
+  #       NAME), "" when no clock reading was possible; tms is the suffix appended to its line.
+  tm=""; tms=""
+  [ ! -f "$rdir/$di.secs" ] || IFS= read -r tm < "$rdir/$di.secs" || tm=""
+  [ -z "$tm" ] || { tms=" [${tm}s]"; printf '%s %s\n' "$tm" "$dt" >> "$rdir/times"; }
   log="$rdir/$di.log"
   # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Running a repo's tests" --
   #       under --strict-host a skip is the second kind, "broken", never the first, "needs a Mac":
   #       those are declared, and were not run at all.
   if [ "$strict" -eq 1 ] && [ "$dhost" = host-agnostic ]; then
     case "$rc" in
-      77) echo "FAIL $dt (skipped, but it declares itself host-agnostic, so it must run on $os)"; sed 's/^/    | /' "$log"; status=1; return 0 ;;
+      77) echo "FAIL $dt (skipped, but it declares itself host-agnostic, so it must run on $os)$tms"; sed 's/^/    | /' "$log"; status=1; return 0 ;;
       0) if grep -q '^ok [0-9][0-9]* .*# skip' "$log"; then
-           echo "FAIL $dt (skipped some of its cases, but it declares itself host-agnostic, so they must run on $os)"; sed 's/^/    | /' "$log"; status=1; return 0
+           echo "FAIL $dt (skipped some of its cases, but it declares itself host-agnostic, so they must run on $os)$tms"; sed 's/^/    | /' "$log"; status=1; return 0
          fi ;;
     esac
   fi
@@ -155,13 +163,13 @@ drain_oldest() {
     *.sh:0|*.sh:77)
       died="$(own_death "$dt" "$log")"
       if [ -n "$died" ]; then
-        echo "FAIL $dt (exit $rc, but its shell died: $died)"; sed 's/^/    | /' "$log"; status=1; return 0
+        echo "FAIL $dt (exit $rc, but its shell died: $died)$tms"; sed 's/^/    | /' "$log"; status=1; return 0
       fi ;;
   esac
   case "$rc" in
-    0)  echo "PASS $dt" ;;
-    77) echo "SKIP $dt (unmet prerequisites)" ;;
-    *)  echo "FAIL $dt (exit $rc)"; sed 's/^/    | /' "$log"; status=1 ;;
+    0)  echo "PASS $dt$tms" ;;
+    77) echo "SKIP $dt (unmet prerequisites)$tms" ;;
+    *)  echo "FAIL $dt (exit $rc)$tms"; sed 's/^/    | /' "$log"; status=1 ;;
   esac
 }
 
@@ -193,6 +201,26 @@ count_running() {
     running=$((running + 1)); still="$still $r"
   done
   live="$still"
+}
+
+# platform: POSIX sh has no sub-second clock and no `times` for a child, so a file's wall time is the
+#           difference of two `date +%s` readings -- whole seconds, which is all a 28-minute suite
+#           needs. `date +%s` is not in POSIX, but BSD (10.9 included), GNU and busybox all have it;
+#           a date that echoes "%s" back or prints anything non-numeric yields no reading, and the
+#           file then simply carries no seconds.
+now() {
+  nw="$(date +%s 2>/dev/null)" || nw=""
+  case "$nw" in ''|*[!0-9]*) nw="" ;; esac
+  printf '%s\n' "$nw"
+}
+# platform: elapsed START END prints END - START, or nothing when either reading is missing -- a
+#           date without %s gave none, and a file with no reading carries no seconds.
+elapsed() {
+  case "${1:-}:${2:-}" in
+    ''|:*|*:) return 0 ;;
+  esac
+  el=$(($2 - $1)); [ "$el" -ge 0 ] || el=0
+  printf '%s\n' "$el"
 }
 
 # platform: nothing in POSIX sh sleeps until a file appears, so the runner polls. 0.2 s is a
@@ -246,11 +274,13 @@ for t in tests/*.sh tests/*.bats; do
     #           by rename so the rc file appears whole. Its errors are muted: an orphan left by a
     #           killed runner finds the results directory gone.
     (
+      t0="$(now)"
       perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; setpgrp(0, 0); exec @ARGV or die "run-repo-tests: exec $ARGV[0]: $!\n"' -- "$@" > "$rdir/$i.log" 2>&1 < /dev/null &
       pid=$!
       {
         printf '%s\n' "$pid" > "$rdir/$i.pid"
         rc=0; wait "$pid" || rc=$?
+        elapsed "$t0" "$(now)" > "$rdir/$i.secs"
         printf '%s\n' "$rc" > "$rdir/$i.rc.tmp"
         mv "$rdir/$i.rc.tmp" "$rdir/$i.rc"
       } 2>/dev/null
@@ -258,8 +288,9 @@ for t in tests/*.sh tests/*.bats; do
     printf '%s\n' "$!" > "$rdir/$i.wpid"
     live="$live $i"
   else
-    rc=0
+    rc=0; t0="$(now)"
     "$@" > "$rdir/$i.log" 2>&1 || rc=$?
+    elapsed "$t0" "$(now)" > "$rdir/$i.secs"
     printf '%s\n' "$rc" > "$rdir/$i.rc"
   fi
 done
@@ -269,6 +300,14 @@ while [ -n "$pending" ]; do
 done
 wait
 [ "$ran" -gt 0 ] || echo "run-repo-tests: tests/ has no *.sh or *.bats at top level"
+# spec: scripts/run-repo-tests.sh header (seconds) -- the ten slowest files, slowest first, ties in name
+#       order. Printed only when some file was timed. Placed before the --strict-host summary line.
+if [ -s "$rdir/times" ]; then
+  echo "run-repo-tests: ten slowest"
+  sort -k1,1nr -k2 "$rdir/times" | head -n 10 | while IFS=' ' read -r ts tn; do
+    printf '  %ss %s\n' "$ts" "$tn"
+  done
+fi
 if [ "$strict" -eq 1 ]; then
   echo "run-repo-tests: --strict-host on $os: $agnostic host-agnostic suites run, $macskip macOS-only not run"
   [ "$agnostic" -gt 0 ] || { echo "run-repo-tests: --strict-host ran no host-agnostic suite -- a gate that examined nothing has not passed"; status=1; }
