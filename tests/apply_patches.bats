@@ -131,3 +131,12 @@ EOF2
   [ "$status" -eq 0 ]
   [ ! -e "$T/src/gone.txt" ]
 }
+
+@test "an_offset_hunk_leaves_no_backup_file" {
+  printf 'x\ny\none\ntwo\nthree\n' > "$T/src/f.txt"
+  rm "$T/patches/02-b.patch"
+  run --separate-stderr apply "$T/src" "$T/patches"
+  [ "$status" -eq 0 ]
+  [ "$(sed -n 4p "$T/src/f.txt")" = "TWO" ]
+  [ -z "$(cd "$T/src" && ls -A | grep -v -e '^f\.txt$' -e '^\.mavergreen-patches$')" ]
+}

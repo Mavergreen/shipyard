@@ -17,10 +17,12 @@ if [ -f "$src/.mavergreen-patches" ]; then
   echo "apply_patches.sh: $src was patched with a different set than $dir holds; unpack it afresh" >&2
   exit 1
 fi
+nobackup=
+if patch --no-backup-if-mismatch --version >/dev/null 2>&1; then nobackup=--no-backup-if-mismatch; fi
 for p in "$dir"/*.patch; do
   [ -f "$p" ] || continue
   echo "applying ${p##*/}"
-  (cd "$src" && patch -p1 -E -F 0 -N -t -s -V none < "$p") \
+  (cd "$src" && patch $nobackup -p1 -E -F 0 -N -t -s -V none < "$p") \
     || { echo "apply_patches.sh: ${p##*/} does not apply cleanly to $src" >&2; exit 1; }
   awk '/^--- /{f=$2} /^\+\+\+ \/dev\/null/{print f}' "$p" | while IFS= read -r f; do
     f="${f#*/}"
