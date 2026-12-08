@@ -8,9 +8,11 @@
 #            version=<tag>  publish=yes|no  mode=auto|local  reason=<why>
 #          Only main publishes (reason=not-main otherwise). On main:
 #            local-release   a dispatch asked for local_release: N+1
-#            new-version     the auto version is not a tag yet (a new upstream, N=1)
+#            new-version     port only: the auto version is not a tag yet (a new upstream, N=1)
 #            PUBLISH...      release-needed.sh --own-code answers PUBLISH: the declared state has no release,
-#                            or own code changed since the release carrying it; publishes N+1 (mode local)
+#                            or own code changed since the release carrying it; publishes the next version
+#                            (port: N+1, mode local; every other scheme: the auto version, which is
+#                            already the next one -- never a tag before it publishes)
 #            SKIP=...        release-needed.sh's SKIP, unchanged
 #            SKIP=held       release-hold.sh: a declared hold stops every path above but one:
 #            local-release-over-hold  a local_release dispatch by a person (not a *[bot] actor) publishes N+1
@@ -31,6 +33,7 @@ done
 [ -n "$P" ] || usage
 
 mode="$(sh "$SELF/release-mode.sh")"
+scheme="$(sh "$SELF/versioning.sh" --product "$P" | cut -f1)"
 full="$(sh "$SELF/release-version.sh" --product "$P" --mode "$mode")"
 rel=no
 case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
@@ -45,15 +48,17 @@ case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
       fi
     elif [ "$mode" = local ]; then
       rel=yes; reason=local-release
-    elif ! git rev-parse -q --verify "refs/tags/$full" > /dev/null; then
+    elif [ "$scheme" = port ] && ! git rev-parse -q --verify "refs/tags/$full" > /dev/null; then
       rel=yes; reason=new-version
     else
       digest="$(sh "$SELF/release-state.sh")"
       reason="$(sh "$SELF/release-needed.sh" --digest "$digest" --version "$full" ${REPO:+--repo "$REPO"} --own-code)"
       case "$reason" in
         PUBLISH*)
-          rel=yes; mode=local
-          full="$(sh "$SELF/release-version.sh" --product "$P" --mode local)" ;;
+          rel=yes
+          if [ "$scheme" = port ]; then
+            mode=local; full="$(sh "$SELF/release-version.sh" --product "$P" --mode local)"
+          fi ;;
       esac
     fi ;;
   *) reason=not-main ;;

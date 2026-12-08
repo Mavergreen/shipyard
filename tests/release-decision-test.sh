@@ -100,5 +100,42 @@ if sh "$SCR/release-hold.sh" --root . > /dev/null; then echo "FAIL: release-hold
 want "lifting the hold is a commit, and the next push publishes" \
   "version=1.3-mavericks.2 publish=yes mode=local reason=PUBLISH=own-code/build/b.sh" push refs/heads/main
 
+# spec: scripts/release-decision.sh -- under self-upstream-date (and counter) the auto version is never a tag
+#       before it publishes, so "not a tag yet" says nothing there; the state and own code decide
+D="$w/d"; mkdir -p "$D" && cd "$D"
+git init -q -b main .; git config user.email t@example.com; git config user.name tester
+mkdir -p build components/foo; printf '1\n' > components/foo/version; printf 'echo\n' > build/b.sh
+printf '2026.1\n' > UPSTREAM_VERSION
+cat > INGREDIENTS.md <<'MD'
+# d
+
+## Versioning
+
+- self-upstream-date
+
+## Declared state
+
+- upstream: UPSTREAM_VERSION
+- foo: components/foo/version
+MD
+export GIT_AUTHOR_DATE='2026-12-01T12:00:00Z' GIT_COMMITTER_DATE='2026-12-01T12:00:00Z'
+git add -A; git commit -qm base
+v1="$(sh "$SCR/release-version.sh" --product d --mode auto 2>/dev/null)"; git tag "$v1"
+RELEASES="$v1${TAB}$(sh "$SCR/release-state.sh")"
+export GIT_AUTHOR_DATE='2026-12-02T12:00:00Z' GIT_COMMITTER_DATE='2026-12-02T12:00:00Z'
+change README.md x
+want "self-upstream-date: a push changing nothing that ships publishes nothing" \
+  "version=$(sh "$SCR/release-version.sh" --product d --mode auto 2>/dev/null) publish=no mode=auto reason=SKIP=already-released/$v1" push refs/heads/main
+change components/foo/version 2
+want "self-upstream-date: an ingredient bump publishes the auto version" \
+  "version=$(sh "$SCR/release-version.sh" --product d --mode auto 2>/dev/null) publish=yes mode=auto reason=PUBLISH" push refs/heads/main
+git reset -q --hard HEAD~1
+export GIT_AUTHOR_DATE='2026-12-03T12:00:00Z' GIT_COMMITTER_DATE='2026-12-03T12:00:00Z'
+change build/b.sh 'echo 2'
+want "self-upstream-date: an own-code change publishes the auto version, dated by it" \
+  "version=20261203.1 publish=yes mode=auto reason=PUBLISH=own-code/build/b.sh" push refs/heads/main
+unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
+cd "$R"
+
 if sh "$S" > /dev/null 2>&1; then echo "FAIL: a missing --product must be a usage error"; exit 1; fi
 echo "PASS usage"
