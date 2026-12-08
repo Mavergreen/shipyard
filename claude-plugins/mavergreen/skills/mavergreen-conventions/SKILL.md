@@ -1048,9 +1048,10 @@ before you push to its `main` — in the left column, that push is a release.
 - A **`ver` step** (id `ver`) runs `version.sh auto|local`, then **forces `rel=no` unless this run is a
   push to `refs/heads/main` or an explicit `workflow_dispatch`** (so PRs and non-main-branch pushes never
   publish); writes `VERSION`; sets outputs `full`/`tag`/`release`.
-- **`gh release create "$TAG" dist/* …` mints the tag itself** — no `git tag`/push, **no PAT**. A
-  `GITHUB_TOKEN`-created tag can't retrigger the workflow, so no second-hop/loop. (Don't reach for
-  `softprops/action-gh-release` + a PAT; `gh release create` is the family way.)
+- **The publish job calls shipyard's `publish-release.yml@v1`, which mints the tag itself** — no
+  `git tag`/push, **no PAT**. A `GITHUB_TOKEN`-created tag can't retrigger the workflow, so no
+  second-hop/loop. No other workflow creates, uploads to or edits a release (fleet's
+  `only-shared-publisher`).
 - **`concurrency` — a run that can publish is alone in its group and is cancelled by nothing.** Only a
   `pull_request` supersedes, keyed per ref so a force-push replaces its own predecessor. Everything else —
   a branch push, a `*-mavericks.*` tag, a `workflow_dispatch` — is keyed on `github.run_id`, which puts it
@@ -1500,8 +1501,8 @@ ordinary commit moves no declared input, so it renders the same digest and publi
 ## Version scaffolding (shared, wrapped)
 
 - **`version.sh`, `lib.sh`, and `release-notes-file.sh` live in shipyard.** A repo carries only
-  thin wrappers: `build/msc.sh` locates the installed scripts (`$SHIPYARD_SCRIPTS` → CMake user package
-  registry → sibling checkout), and `build/version.sh` / `build/release-notes-file.sh` exec the shared
+  thin wrappers: `build/msc.sh` locates the installed scripts (`$SHIPYARD_SCRIPTS`, else where
+  `shipyard-cmake`'s `find_package(MavericksShipyard)` lands), and `build/version.sh` / `build/release-notes-file.sh` exec the shared
   implementation. Only the product name passed to the notes builder is genuinely per-repo.
 - **`resolve-version.sh` stays the build-time reader of `VERSION`**, and `release.yml` writes `VERSION`
   from the tag `release-version.sh` derived, so every build job agrees with the gates.
@@ -2000,8 +2001,6 @@ not the `-mavericks.N` tag).
   10.9-safe sh (BWK awk — it runs wherever notes are generated); is tested against a **fixture** of the
   real page, not the network; and when it cannot find the specific entry (no entry for that release,
   page unreachable) prints a less specific but working URL and says why on stderr.
-- **Never fails a release.** No hook, a failing hook, or output that is not exactly one `http(s)` URL
-  → no section, a warning on stderr. Notes are prose.
 - `gen_appcast.sh` renders `[text](scheme:url)` and `### ` headings for the Sparkle `<description>`;
   write notes links in that form, not as bare URLs.
 
@@ -3851,7 +3850,7 @@ search shows the family topics are not the ones people use.
    copy `build/release-notes-file.sh`, which is legacy with zero product callers.
 5. `release.yml`: pick a release model; three triggers; a `ver` step that takes the version from
    `release-version.sh` with the non-main guard; a `version-check` job on `ubuntu-latest`, in the
-   `needs:` of every macOS job and the publish job (fleet's `version-derived` and `version-check-job`); `gh release create`; the `concurrency:` block from "Release workflow" above — group keyed on `github.run_id`,
+   `needs:` of every macOS job and the publish job (fleet's `version-derived` and `version-check-job`); a `publish` job calling `publish-release.yml@v1`; the `concurrency:` block from "Release workflow" above — group keyed on `github.run_id`,
    `cancel-in-progress` naming `pull_request`. (Not `cancel-in-progress: false`: it protects the
    RUNNING run, not the QUEUED one, and the gate rejects it.)
 6. `build/upstream-release-notes-url.sh` (a port: where upstream's notes for a version live — see
@@ -4014,7 +4013,7 @@ it here.** A silently dropped increment is how the family drifted in the first p
   `github.run_id` so a run that can publish is alone in it.
 - Adding a PR trigger without the `rel=no unless main` guard → a PR build tries to publish.
 - Committing `VERSION`, or building assuming it exists → it's gitignored/workflow-written.
-- Reaching for a PAT to create the release tag → `gh release create` mints it under `GITHUB_TOKEN`.
+- Reaching for a PAT to create the release tag → `publish-release.yml` mints it under `GITHUB_TOKEN`.
 - Pushing a workflow change to a product while one of its release runs is in flight → that run's
   publish fails `403 Resource not accessible by integration` creating the release. `GITHUB_TOKEN`
   may not create a tag on a commit whose `.github/workflows/` differ from the default branch's, and
