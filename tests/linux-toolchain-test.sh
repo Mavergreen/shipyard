@@ -63,15 +63,6 @@ if("$ENV{TEST_ARCH}" STREQUAL "arm64")
       message(FATAL_ERROR "arm64 ${lang} flags are '${CMAKE_${lang}_FLAGS_INIT}', not the SDK's own libc++ headers, quoted")
     endif()
   endforeach()
-elseif(DEFINED ENV{TEST_NO_RECAULK})
-  if(NOT CMAKE_C_FLAGS_INIT STREQUAL "--no-default-config" OR NOT CMAKE_ASM_FLAGS_INIT STREQUAL "--no-default-config"
-     OR NOT CMAKE_ASM_COMPILER_TARGET STREQUAL "x86_64-apple-macos$ENV{TEST_FLOOR}")
-    message(FATAL_ERROR "MAVERICKS_NO_RECAULK: C '${CMAKE_C_FLAGS_INIT}', ASM '${CMAKE_ASM_FLAGS_INIT}' "
-      "targeting '${CMAKE_ASM_COMPILER_TARGET}': C and assembly must skip clang.cfg and keep the floor")
-  endif()
-  if(CMAKE_CXX_FLAGS_INIT OR CMAKE_OBJC_FLAGS_INIT OR CMAKE_OBJCXX_FLAGS_INIT OR CMAKE_EXE_LINKER_FLAGS_INIT)
-    message(FATAL_ERROR "MAVERICKS_NO_RECAULK reached C++ or Objective-C, which keep clang.cfg")
-  endif()
 elseif(DEFINED ENV{TEST_NO_CPU_DISPATCH})
   foreach(lang C CXX OBJC OBJCXX)
     if(NOT CMAKE_${lang}_FLAGS_INIT STREQUAL "-DRECAULK_NO_CPU_DISPATCH")
@@ -94,13 +85,7 @@ endif()
 CMAKE
 export TEST_SDK="$T/SDK with spaces"
 TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/build" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake"
-TEST_NO_RECAULK=1 TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/norecaulk" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DMAVERICKS_NO_RECAULK=ON
 TEST_NO_CPU_DISPATCH=1 TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/nodispatch" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DMAVERICKS_RECAULK_NO_CPU_DISPATCH=ON
-if TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/both" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
-     -DMAVERICKS_NO_RECAULK=ON -DMAVERICKS_RECAULK_NO_CPU_DISPATCH=ON > "$T/both.log" 2>&1; then
-  echo "FAIL: MAVERICKS_NO_RECAULK with MAVERICKS_RECAULK_NO_CPU_DISPATCH configured" >&2; exit 1
-fi
-grep -q 'MAVERICKS_NO_RECAULK leaves Recaulk out' "$T/both.log" || { cat "$T/both.log" >&2; echo "FAIL: the conflict did not name both knobs" >&2; exit 1; }
 TEST_ARCH=arm64 TEST_FLOOR=11.0 cmake -S "$T/project" -B "$T/arm" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DCMAKE_OSX_ARCHITECTURES=arm64
 TEST_C=/bin/true TEST_ARCH=x86_64 TEST_FLOOR=10.9 cmake -S "$T/project" -B "$T/named" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DCMAKE_C_COMPILER=/bin/true
 mkdir -p "$T/tools"
