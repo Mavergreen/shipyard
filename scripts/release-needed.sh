@@ -1,10 +1,13 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: release-needed.sh --digest v1:sha256:<hex> --version <full> [--repo OWNER/NAME]
+#   usage: release-needed.sh --digest v1:sha256:<hex> --version <full> [--repo OWNER/NAME] [--own-code]
 #          Has this declared state already been released? One line out; decides nothing about HOW to
 #          publish.
 #            PUBLISH                        no published release carries this digest
-#            SKIP=already-released/<tag>    a published release carries this digest
+#            SKIP=already-released/<tag>    a published release carries this digest (and, with
+#                                            --own-code, no own code changed since <tag>)
+#            PUBLISH=own-code/<path>        --own-code: <tag> carries this digest, but <path>, own code
+#                                            (own-code-pathspecs.sh), changed between <tag> and HEAD
 #            SKIP=unreadable-marker/<tag>   no match, and <tag> records a marker this shipyard cannot
 #                                            read -- NOT "no marker"
 #            SKIP=not-main                  GITHUB_REF is set and is not refs/heads/main: only main
@@ -20,12 +23,13 @@ set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib.sh"                    # state_marker(): the family's ONE reader of a recorded marker
 
-DIGEST=""; VERSION=""; REPO=""
+DIGEST=""; VERSION=""; REPO=""; OWN=no
 while [ $# -gt 0 ]; do
   case "$1" in
     --digest) DIGEST="$2"; shift 2;;
     --version) VERSION="$2"; shift 2;;
     --repo) REPO="$2"; shift 2;;
+    --own-code) OWN=yes; shift;;
     *) echo "release-needed: unknown option $1" >&2; exit 2;;
   esac
 done
@@ -123,6 +127,25 @@ while IFS= read -r rec || [ -n "$rec" ]; do
   if [ -z "$alien_tag" ] && ! state_digest_readable "$dg"; then alien_tag="$tag"; alien_value="$dg"; fi
 done < "$work/records"
 
+# spec: tests/release-needed-test.sh "own-code" -- QUEUE 232: the digest leaves the source tree out, so a
+#       change to a product's own code (a patch, a build script) is a release the state alone never asks for
+if [ -n "$match_tag" ] && [ "$OWN" = yes ]; then
+  _t="$(git rev-parse -q --verify "refs/tags/$match_tag^{commit}" 2>/dev/null)" || {
+    echo "release-needed: $match_tag, the release carrying $DIGEST, is not a tag here -- fetch tags" >&2
+    echo "    (fetch-depth: 0) before asking whether own code changed since it; refusing to guess" >&2
+    exit 1
+  }
+  sh "$SELF/own-code-pathspecs.sh" --root . > "$work/own" || exit 1
+  # platform: these variables turn the :(exclude,glob) pathspec magic off.
+  unset GIT_LITERAL_PATHSPECS GIT_GLOB_PATHSPECS GIT_NOGLOB_PATHSPECS GIT_ICASE_PATHSPECS
+  set -- .
+  while IFS= read -r _p; do set -- "$@" "$_p"; done < "$work/own"
+  _first="$(git diff --no-renames --name-only "$_t" HEAD -- "$@" | head -1)"
+  if [ -n "$_first" ]; then
+    echo "release-needed: $match_tag realises $DIGEST, but own code changed since it ($_first); $VERSION would be published" >&2
+    printf 'PUBLISH=own-code/%s\n' "$_first"; exit 0
+  fi
+fi
 if [ -n "$match_tag" ]; then
   echo "release-needed: $match_tag already realises $DIGEST; $VERSION will not be published" >&2
   printf 'SKIP=already-released/%s\n' "$match_tag"

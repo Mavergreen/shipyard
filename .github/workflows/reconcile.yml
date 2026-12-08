@@ -77,10 +77,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          # spec: scripts/release-needed.sh --own-code -- the backstop asks what every version-check asks
+          #       (release-decision.sh), so it also catches an own-code merge whose push run never published
           answer="$(sh "$SHIPYARD_SCRIPTS/release-needed.sh" \
             --digest '${{ steps.state.outputs.digest }}' \
             --version '${{ steps.state.outputs.version }}' \
-            --repo '${{ github.repository }}')"
+            --repo '${{ github.repository }}' --own-code)"
           echo "$answer"
           echo "answer=$answer" >> "$GITHUB_OUTPUT"
           # spec: an unreadable marker blocks publishing on purpose (release-needed.sh) -- warn

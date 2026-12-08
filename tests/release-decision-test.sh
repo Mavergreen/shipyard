@@ -1,0 +1,78 @@
+#!/bin/sh
+# platform: host-agnostic
+# spec: scripts/release-decision.sh -- QUEUE 230: the one publish decision a version-check makes, on push and on
+#       dispatch alike, so that a change has exactly one publisher
+set -eu
+here="$(cd "$(dirname "$0")" && pwd)"
+S="$here/../scripts/release-decision.sh"
+SCR="$here/../scripts"
+_tmp="${TMPDIR:-/tmp}"
+w="$(mktemp -d "${_tmp%/}/release-decision-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
+TAB="$(printf '\t')"
+R="$w/r"; mkdir -p "$R" && cd "$R"
+git init -q -b main .; git config user.email t@example.com; git config user.name tester
+mkdir -p build components/foo tests docs
+printf '1.2\n' > UPSTREAM_VERSION; printf '1\n' > components/foo/version; printf 'echo\n' > build/b.sh
+cat > INGREDIENTS.md <<'MD'
+# x
+
+## Versioning
+
+- port
+
+## Declared state
+
+- upstream: UPSTREAM_VERSION
+- foo: components/foo/version
+
+## Conformance deviations
+
+- self-upstream-exclude:docs/**: prose, which ships nothing
+MD
+git add -A; git commit -qm base; git tag 1.2-mavericks.1
+RELEASES="1.2-mavericks.1${TAB}$(sh "$SCR/release-state.sh")"
+
+change() { printf '%s\n' "$2" >> "$1"; git add -A; git commit -qm "$1"; }
+decide() {  # $1 = event, $2 = ref; LOCAL_RELEASE from the environment
+  GITHUB_EVENT_NAME="$1" GITHUB_REF="$2" MAVERICKS_RELEASES="$RELEASES" sh "$S" --product x 2>"$w/err"
+}
+want() {  # $1 = what it proves, $2 = expected output (lines joined by spaces); event and ref follow
+  _why="$1"; _want="$2"; shift 2
+  _got="$(decide "$@" | tr '\n' ' ' | sed 's/ $//')" || { echo "FAIL: $_why: exited non-zero"; cat "$w/err"; exit 1; }
+  [ "$_got" = "$_want" ] || { echo "FAIL: $_why"; echo "    want: $_want"; echo "    got:  $_got"; cat "$w/err"; exit 1; }
+  echo "PASS $_why"
+}
+
+want "a push changing nothing since the release publishes nothing" \
+  "version=1.2-mavericks.1 publish=no mode=auto reason=SKIP=already-released/1.2-mavericks.1" push refs/heads/main
+change tests/t.sh x; change docs/d.md x; change README.md x
+want "tests, top-level prose and a declared self-upstream-exclude are not a release" \
+  "version=1.2-mavericks.1 publish=no mode=auto reason=SKIP=already-released/1.2-mavericks.1" push refs/heads/main
+change components/foo/version 2
+want "an ingredient bump publishes N+1 from the push run itself" \
+  "version=1.2-mavericks.2 publish=yes mode=local reason=PUBLISH" push refs/heads/main
+want "a dispatch on main decides the same way" \
+  "version=1.2-mavericks.2 publish=yes mode=local reason=PUBLISH" workflow_dispatch refs/heads/main
+want "a push to another branch never publishes" \
+  "version=1.2-mavericks.1 publish=no mode=auto reason=not-main" push refs/heads/try-a-thing
+
+git tag 1.2-mavericks.2; RELEASES="1.2-mavericks.2${TAB}$(sh "$SCR/release-state.sh")
+$RELEASES"
+want "the next push after that release, same state: back-to-back merges publish once" \
+  "version=1.2-mavericks.2 publish=no mode=auto reason=SKIP=already-released/1.2-mavericks.2" push refs/heads/main
+change build/b.sh 'echo 2'
+want "own code changed since the release publishes N+1 (QUEUE 232)" \
+  "version=1.2-mavericks.3 publish=yes mode=local reason=PUBLISH=own-code/build/b.sh" push refs/heads/main
+
+LOCAL_RELEASE=true; export LOCAL_RELEASE
+want "an explicit local_release dispatch publishes N+1" \
+  "version=1.2-mavericks.3 publish=yes mode=local reason=local-release" workflow_dispatch refs/heads/main
+unset LOCAL_RELEASE
+
+git tag 1.2-mavericks.3
+change UPSTREAM_VERSION 1.3; printf '1.3\n' > UPSTREAM_VERSION; git add -A; git commit -qm upstream
+want "a new upstream publishes N=1, in auto mode" \
+  "version=1.3-mavericks.1 publish=yes mode=auto reason=new-version" push refs/heads/main
+
+if sh "$S" > /dev/null 2>&1; then echo "FAIL: a missing --product must be a usage error"; exit 1; fi
+echo "PASS usage"

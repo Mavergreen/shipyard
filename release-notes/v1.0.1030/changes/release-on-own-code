@@ -1,0 +1,1 @@
+A release now also happens when a product's own build changed since its last release, decided the same way on every push, dispatch and nightly check.

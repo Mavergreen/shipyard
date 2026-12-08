@@ -217,4 +217,30 @@ else
   echo "note: jq absent, skipping the real-jq cases"
 fi
 
+# spec: scripts/release-needed.sh --own-code -- QUEUE 232: when the declared state is already released, own code
+#       (own-code-pathspecs.sh: not pins, .github, tests, release-notes, top-level *.md or a self-upstream-exclude
+#       glob) changed since the release carrying that state still publishes; everything else stays SKIP
+g="$w/own"; mkdir -p "$g" && cd "$g"
+git init -q -b main .; git config user.email t@example.com; git config user.name tester
+mkdir -p build components/foo tests .github/workflows docs
+printf '1.0\n' > UPSTREAM_VERSION; printf '1\n' > components/foo/version; printf 'echo\n' > build/b.sh
+printf '# x\n\n## Declared state\n\n- upstream: UPSTREAM_VERSION\n\n## Conformance deviations\n\n- self-upstream-exclude:docs/**: prose\n' > INGREDIENTS.md
+git add -A; git commit -qm base; git tag 1.0-mavericks.1
+own() { MAVERICKS_RELEASES="1.0-mavericks.1${TAB}${D1}" sh "$S" --digest "$D1" --version 1.0-mavericks.1 --own-code; }
+change() { printf '%s\n' "$2" >> "$1"; git add -A; git commit -qm "$1"; }
+got="$(own)"; [ "$got" = SKIP=already-released/1.0-mavericks.1 ] || { echo "FAIL own-code: nothing changed: got '$got'"; exit 1; }
+change tests/t.sh x; change .github/workflows/ci.yml x; change README.md x; change docs/d.md x; change components/foo/version 2
+got="$(own)"; [ "$got" = SKIP=already-released/1.0-mavericks.1 ] || { echo "FAIL own-code: tests, CI, docs and a pin are not own code: got '$got'"; exit 1; }
+got="$(MAVERICKS_RELEASES="1.0-mavericks.1${TAB}${D1}" sh "$S" --digest "$D1" --version 1.0-mavericks.1)"
+[ "$got" = SKIP=already-released/1.0-mavericks.1 ] || { echo "FAIL: without --own-code the answer is unchanged: got '$got'"; exit 1; }
+change build/b.sh 'echo 2'
+got="$(own)"; [ "$got" = PUBLISH=own-code/build/b.sh ] || { echo "FAIL own-code: a build script changed since the release: got '$got'"; exit 1; }
+got="$(MAVERICKS_RELEASES="1.0-mavericks.1${TAB}${D1}" sh "$S" --digest "$D1" --version 1.0-mavericks.1)"
+[ "$got" = SKIP=already-released/1.0-mavericks.1 ] || { echo "FAIL: without --own-code own code is not looked at: got '$got'"; exit 1; }
+got="$(MAVERICKS_RELEASES="1.0-mavericks.2${TAB}${D1}" sh "$S" --digest "$D1" --version 1.0-mavericks.2 --own-code 2>"$w/err")" && rc=0 || rc=$?
+[ "$rc" = 1 ] && grep -q 'not a tag here' "$w/err" || { echo "FAIL own-code: a release whose tag is not fetched must refuse, not guess: rc=$rc got '$got'"; cat "$w/err"; exit 1; }
+got="$(MAVERICKS_RELEASES="" sh "$S" --digest "$D1" --version 1.0-mavericks.1 --own-code)"
+[ "$got" = PUBLISH ] || { echo "FAIL own-code: an unreleased state publishes as before: got '$got'"; exit 1; }
+cd "$here"
+
 echo "PASS: release-needed"
