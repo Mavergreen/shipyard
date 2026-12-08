@@ -254,3 +254,186 @@ input_key() (
   lines="$(input_key_explain "$1")" || return 1
   printf '%s\n' "$lines" | ik_sum
 )
+
+# spec: tests/input-key-fixture-test.sh "cache-root-*" -- ik_cache_root: where shared fixtures
+#       (<root>/fixtures/<repo>/<key>/) and pass records (<root>/passes/<repo>/<key>/<test>) live.
+ik_cache_root() { printf '%s\n' "${SHIPYARD_CACHE_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen}"; }
+
+# spec: tests/input-key-fixture-test.sh "repo-name-*" -- ik_repo_name: SHIPYARD_REPO_NAME, else the
+#       origin URL's basename less .git, else the repo root's basename, so every worktree of one repo
+#       shares its cache entries.
+ik_repo_name() (
+  if [ -n "${SHIPYARD_REPO_NAME-}" ]; then printf '%s\n' "$SHIPYARD_REPO_NAME"; return 0; fi
+  u="$(git config --get remote.origin.url 2>/dev/null)" || u=
+  if [ -z "$u" ]; then u="$(git rev-parse --show-toplevel 2>/dev/null)" || u=$(pwd); fi
+  u=${u%/}; u=${u##*/}; u=${u##*:}; u=${u%.git}
+  printf '%s\n' "$u"
+)
+
+# spec: tests/input-key-fixture-test.sh "honesty-undeclared" -- ik_stage DECL DIR: copy the declaring
+#       file and every declared repo-relative input (no tool:, pkg:, sdk:, host:, helper:, decl: or
+#       $VAR names) into DIR, keeping paths, so a fixture run there can read nothing undeclared.
+ik_stage() (
+  decl=${1#./}; dir=$2
+  all="$(ik_lines "$decl")" || return 1
+  mkdir -p "$dir/$(dirname "$decl")" && cp -p "$decl" "$dir/$decl" || return 1
+  printf '%s\n' "$all" | awk '{ n = substr($0, 67)
+    if (n ~ /^(tool|pkg|sdk|host|helper|decl):/ || n ~ /^\$/) next
+    print n }' > "$dir.names"
+  while IFS= read -r n; do
+    mkdir -p "$dir/$(dirname "$n")" && cp -p "$n" "$dir/$n" || return 1
+  done < "$dir.names"
+  rm -f "$dir.names"
+)
+
+# spec: tests/input-key-fixture-test.sh "evict-*" -- ik_evict FDIR KEEP: remove entries whose .used is
+#       older than SHIPYARD_FIXTURE_MAX_AGE_DAYS, then the oldest-used ones until FDIR is under
+#       SHIPYARD_FIXTURE_CAP_KB; KEEP (the entry just published) and any *.lock or *.tmp.* are never
+#       touched. Entries are read-only, so each removal makes them writable first.
+ik_evict() (
+  fdir=$1; keep=$2
+  age=${SHIPYARD_FIXTURE_MAX_AGE_DAYS:-7}; cap=${SHIPYARD_FIXTURE_CAP_KB:-20971520}
+  cd "$fdir" || return 0
+  # platform: find -mtime +N means "more than N whole days old" on both BSD and GNU find.
+  find . -maxdepth 2 -name .used -type f -mtime "+$age" -print 2>/dev/null | sed 's|^\./||; s|/\.used$||' > "$fdir.ev.$$" || true
+  while IFS= read -r k; do
+    ik_evictable "$k" "$keep" || continue
+    chmod -R u+w "$k" 2>/dev/null || true
+    rm -rf "$k"
+  done < "$fdir.ev.$$"
+  while [ "$(ik_evsize)" -gt "$cap" ]; do
+    # platform: ls -t sorts by mtime on BSD and GNU alike; keys are hex, so word splitting is safe.
+    ls -tr */.used 2>/dev/null | sed 's|/\.used$||' > "$fdir.ev.$$" || true
+    victim=
+    while IFS= read -r k; do
+      if ik_evictable "$k" "$keep"; then victim=$k; break; fi
+    done < "$fdir.ev.$$"
+    [ -n "$victim" ] || break
+    chmod -R u+w "$victim" 2>/dev/null || true
+    rm -rf "$victim"
+  done
+  rm -f "$fdir.ev.$$"
+  return 0
+)
+
+# spec: tests/input-key-fixture-test.sh "evict-cap" -- ik_evsize: the kilobytes held by published entries and
+#       their logs, run in the repo's fixture directory. The lock this process holds and any build
+#       in flight are not the cache and would make a cap just above the entries unreachable.
+ik_evsize() {
+  ik_l=
+  for ik_e in *; do
+    case $ik_e in \*|*.lock|*.tmp.*) continue;; esac
+    ik_l="$ik_l $ik_e"
+  done
+  [ -n "$ik_l" ] || { echo 0; return 0; }
+  # platform: word splitting is intended, and safe: entries are hex keys and .log files.
+  du -sk $ik_l | awk '{ s += $1 } END { print s + 0 }'
+}
+
+ik_evictable() {
+  case $1 in *.lock|*.tmp.*) return 1;; esac
+  [ "$1" != "$2" ] && [ -d "$1" ]
+}
+
+# spec: tests/input-key-fixture-test.sh "fail" -- ik_fx_run SCRIPT SRC OUT SCRATCH LOG: the fixture's
+#       contract: sh SCRIPT SRC OUT with TMPDIR at SCRATCH, output to LOG.
+ik_fx_run() {
+  mkdir -p "$4" || return 1
+  TMPDIR="$4" sh "$1" "$2" "$3" > "$5" 2>&1
+}
+
+# spec: tests/input-key-fixture-test.sh "fail" -- ik_fx_cleanup TMP LOCK: the exit trap. It must not
+#       change the exit status (a failing chmod on an already-removed TMP would), so it ends in true.
+ik_fx_cleanup() {
+  if [ -n "$1" ]; then chmod -R u+w "$1" 2>/dev/null || true; rm -rf "$1"; fi
+  rm -rf "$2"
+  return 0
+}
+
+# spec: tests/input-key-fixture-test.sh -- fixture_path NAME: print the directory a build of
+#       tests/fixtures/NAME.fixture.sh produced for the current input key (run from the repo root;
+#       the script gets SRC = the repo root and OUT = the new directory), building it only when no
+#       entry exists. Published entries are read-only, with a .used stamp each hit touches. A miss
+#       takes <key>.lock (holder "host:pid"), waits SHIPYARD_FIXTURE_WAIT seconds for another
+#       holder, breaks a lock held by a dead process on this host, rechecks, builds in
+#       <key>.tmp.*, and moves the output into place. A failed build returns 1 and prints the log
+#       path (<key>.log beside the entries, or log in the scratch directory of the modes below).
+#       SHIPYARD_FIXTURE_HONESTY=1 builds against a copy holding only the declared inputs, and
+#       SHIPYARD_NO_CACHE=1 builds against the repo; both print a fresh directory and never touch
+#       the cache.
+fixture_path() (
+  name=$1
+  decl=tests/fixtures/$name.fixture.sh
+  key="$(input_key "$decl")" || return 1
+  src="$(pwd)"
+  if [ -n "${SHIPYARD_FIXTURE_HONESTY-}" ] || [ -n "${SHIPYARD_NO_CACHE-}" ]; then
+    d="$(mktemp -d "${TMPDIR:-/tmp}/fixture-$name.XXXXXX")" || return 1
+    script=$src/$decl
+    if [ -n "${SHIPYARD_FIXTURE_HONESTY-}" ]; then
+      ik_stage "$decl" "$d/src" || return 1
+      src=$d/src; script=$d/src/$decl
+    fi
+    mkdir "$d/out" || return 1
+    if ik_fx_run "$script" "$src" "$d/out" "$d/tmp" "$d/log"; then printf '%s\n' "$d/out"; return 0; fi
+    printf '%s\n' "$d/log" >&2
+    return 1
+  fi
+
+  fdir="$(ik_cache_root)/fixtures/$(ik_repo_name)"
+  final=$fdir/$key; lock=$fdir/$key.lock; log=$fdir/$key.log
+  if [ -d "$final" ]; then touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
+  mkdir -p "$fdir" || return 1
+
+  wait=${SHIPYARD_FIXTURE_WAIT:-7200}; waited=0; me="$(hostname)"
+  while :; do
+    if mkdir "$lock" 2>/dev/null; then break; fi
+    holder="$(cat "$lock/holder" 2>/dev/null)" || holder=
+    hh=${holder%:*}; hp=${holder##*:}
+    # spec: tests/input-key-fixture-test.sh "stale-lock" -- a holder on this host that is gone left the
+    #       lock behind; one on another host cannot be checked, so it is waited for. A lock with no
+    #       holder yet is its taker mid-write. The dead lock is renamed away (a *.tmp.* name eviction
+    #       leaves alone) so only one breaker wins.
+    if [ -n "$holder" ] && [ "$hh" = "$me" ] && [ -n "$hp" ] && ! kill -0 "$hp" 2>/dev/null; then
+      mv "$lock" "$fdir/$key.tmp.dead.$$.$waited" 2>/dev/null && rm -rf "$fdir/$key.tmp.dead.$$.$waited"
+      continue
+    fi
+    if [ "$waited" -ge "$wait" ]; then
+      echo "fixture $name: $lock is held by ${holder:-an unknown process} after ${wait}s" >&2
+      return 1
+    fi
+    sleep 1; waited=$((waited + 1))
+  done
+  tmp=
+  # spec: tests/input-key-fixture-test.sh "fail" -- always release the lock and remove the scratch
+  #       tree, a failed build or a signal included; the log is outside it.
+  trap 'ik_fx_cleanup "$tmp" "$lock"' EXIT
+  trap 'exit 1' HUP INT TERM
+  # spec: tests/input-key-fixture-test.sh "stale-lock" -- $$ is the parent shell inside a ( ) subshell and
+  #       a $( ) would be gone when read, so the shell child reports its own PPID: this process.
+  printf '%s:' "$me" > "$lock/holder"
+  sh -c 'echo $PPID' >> "$lock/holder"
+
+  # spec: tests/input-key-fixture-test.sh "parallel" -- whoever waited finds the winner's entry.
+  if [ -d "$final" ]; then touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
+  tmp="$(mktemp -d "$fdir/$key.tmp.XXXXXX")" || return 1
+  mkdir "$tmp/out" || return 1
+  if ! ik_fx_run "$src/$decl" "$src" "$tmp/out" "$tmp/tmp" "$log"; then
+    printf '%s\n' "$log" >&2
+    return 1
+  fi
+  rm -f "$log"
+  : > "$tmp/out/.used" || return 1
+  chmod -R a-w "$tmp/out"
+  chmod u+w "$tmp/out" "$tmp/out/.used"
+  # platform: moving a directory to another parent needs write permission on the directory itself
+  #           (it rewrites ..), so the top of the entry is writable for the mv and sealed after.
+  # spec: tests/input-key-fixture-test.sh "parallel" -- a lock broken while its holder was only slow lets
+  #       two builds race; the second finds the entry in place and discards its own copy.
+  if [ -d "$final" ]; then chmod -R u+w "$tmp"; touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
+  mv "$tmp/out" "$final" || return 1
+  chmod a-w "$final"
+  chmod -R u+w "$tmp" 2>/dev/null || true
+  rm -rf "$tmp"
+  ik_evict "$fdir" "$key"
+  printf '%s\n' "$final"
+)

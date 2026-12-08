@@ -1,0 +1,203 @@
+#!/bin/sh
+# platform: host-agnostic
+#   usage: input-key-fixture-test.sh
+#          scripts/lib/input-key.sh: fixture_path NAME builds tests/fixtures/NAME.fixture.sh once per
+#          input key into a shared, read-only cache entry, under a host-aware lock, with age and size
+#          eviction and an honesty mode that stages only the declared inputs. Each case uses its own
+#          cache under a scratch directory. Exit 0 clean, 1 on failure.
+set -eu
+here="$(cd "$(dirname "$0")" && pwd)"
+LIB="$here/../scripts/lib/input-key.sh"
+# spec: scripts/lib/input-key.sh header -- a sourced library cannot name its own file under dash, so
+#       the caller says where it lives; the helper:input-key line hashes that file.
+INPUT_KEY_LIB="$LIB"; export INPUT_KEY_LIB
+unset CC CXX AR NM LIPO LD OTOOL SHIPYARD_KEY_TOOLS SDKROOT CI SHIPYARD_NO_CACHE SHIPYARD_FIXTURE_HONESTY \
+  SHIPYARD_FIXTURE_WAIT SHIPYARD_FIXTURE_CAP_KB SHIPYARD_FIXTURE_MAX_AGE_DAYS XDG_CACHE_HOME || true
+. "$LIB"
+
+W="$(mktemp -d "${TMPDIR:-/tmp}/input-key-fixture-test.XXXXXX")"
+trap 'chmod -R u+rwx "$W" 2>/dev/null; rm -rf "$W"' EXIT
+# spec: scripts/lib/input-key.sh fixture_path -- the no-cache and honesty modes leave their directories for the caller, so they go under $W.
+mkdir "$W/tmp"; TMPDIR="$W/tmp"; export TMPDIR
+CACHE="$W/cache"; SHIPYARD_CACHE_ROOT="$CACHE"; export SHIPYARD_CACHE_ROOT
+SHIPYARD_REPO_NAME=fx; export SHIPYARD_REPO_NAME
+FDIR="$CACHE/fixtures/fx"
+COUNT="$W/count"; export COUNT
+
+fails=0
+pass() { printf 'PASS: input-key-fixture: %s\n' "$1"; }
+fail() { printf 'FAIL: input-key-fixture: %s\n' "$1"; fails=$((fails + 1)); }
+check() { # name, then a command that must succeed
+  _n="$1"; shift
+  if "$@"; then pass "$_n"; else fail "$_n"; fi
+}
+same_() { [ "$1" = "$2" ]; }
+differ() { [ "$1" != "$2" ]; }
+exists() { [ -e "$1" ]; }
+absent() { [ ! -e "$1" ]; }
+has() { grep -q -F -e "$2" "$1"; }
+is_root() { [ "$(id -u)" = 0 ]; }
+# platform: a bare "! cmd" is banned by the portability lint, so a refused write is an if.
+not_writable() {
+  if ( : > "$1/new" ) 2>/dev/null; then rm -f "$1/new"; return 1; fi
+  return 0
+}
+runs() { if [ -f "$COUNT" ]; then wc -l < "$COUNT" | tr -d ' '; else echo 0; fi; }
+wipe() { chmod -R u+w "$CACHE" 2>/dev/null || true; rm -rf "$CACHE"; : > "$COUNT"; }
+mkfix() { # name, body; the header declares src/*.c
+  mkdir -p "$W/r/tests/fixtures"
+  { printf '#!/bin/sh\n# inputs: src/*.c\n'; printf '%s\n' "$2"; } > "$W/r/tests/fixtures/$1.fixture.sh"
+}
+fx() { (cd "$W/r" && fixture_path "$1"); }
+keyof() { (cd "$W/r" && input_key "tests/fixtures/$1.fixture.sh"); }
+size_kb() { (cd "$FDIR" && du -sk . | awk '{print $1}'); }
+
+mkdir -p "$W/r/src"; echo one > "$W/r/src/a.c"; echo other > "$W/r/other.txt"
+: > "$COUNT"
+
+# spec: scripts/lib/input-key.sh fixture_path -- case build-once
+mkfix once 'echo x >> "$COUNT"; echo "$TMPDIR" > "$COUNT.tmpdir"; echo "$2" > "$COUNT.out"; echo built > "$2/f"'
+p1="$(fx once)"; p2="$(fx once)"
+check build-once-same same_ "$p1" "$p2"
+check build-once-ran-once same_ "$(runs)" 1
+check build-once-built has "$p1/f" built
+check build-once-used exists "$p1/.used"
+check build-once-stamp-writable [ -w "$p1/.used" ]
+if is_root; then pass build-once-readonly-skipped-root; else
+  check build-once-dir-readonly not_writable "$p1"
+  check build-once-file-readonly [ ! -w "$p1/f" ]
+fi
+check build-once-tmpdir-beside-out same_ "$(dirname "$(cat "$COUNT.tmpdir")")" "$(dirname "$(cat "$COUNT.out")")"
+check build-once-tmp-removed absent "$(cat "$COUNT.out" | sed 's|/out$||')"
+
+# spec: scripts/lib/input-key.sh fixture_path -- case rekey
+echo two >> "$W/r/src/a.c"
+p3="$(fx once)"
+check rekey-new-path differ "$p1" "$p3"
+check rekey-ran-twice same_ "$(runs)" 2
+
+# spec: scripts/lib/input-key.sh fixture_path -- case parallel
+wipe
+mkfix par 'echo x >> "$COUNT"; sleep 1; echo built > "$2/f"'
+for i in 1 2 3 4; do fx par > "$W/par.$i" & done
+wait
+check parallel-ran-once same_ "$(runs)" 1
+check parallel-same-1-2 same_ "$(cat "$W/par.1")" "$(cat "$W/par.2")"
+check parallel-same-1-3 same_ "$(cat "$W/par.1")" "$(cat "$W/par.3")"
+check parallel-same-1-4 same_ "$(cat "$W/par.1")" "$(cat "$W/par.4")"
+check parallel-built has "$(cat "$W/par.1")/f" built
+
+# spec: scripts/lib/input-key.sh fixture_path -- case fail
+wipe
+mkfix bad 'echo x >> "$COUNT"; echo oops-from-fixture; exit 3'
+kb="$(keyof bad)"
+rc=0; fx bad > "$W/o" 2> "$W/e" || rc=$?
+check fail-rc1 same_ "$rc" 1
+check fail-no-entry absent "$FDIR/$kb"
+check fail-no-lock absent "$FDIR/$kb.lock"
+check fail-no-tmp sh -c 'for f in "$1"/*.tmp.*; do [ -e "$f" ] && exit 1; done; exit 0' sh "$FDIR/$kb"
+logp="$(head -n 1 "$W/e")"
+check fail-log-named exists "$logp"
+check fail-log-has-output has "$logp" oops-from-fixture
+rc=0; fx bad > "$W/o" 2> "$W/e" || rc=$?
+check fail-again-rc1 same_ "$rc" 1
+check fail-reran same_ "$(runs)" 2
+
+# spec: scripts/lib/input-key.sh fixture_path -- case stale-lock
+wipe
+mkfix stale 'echo x >> "$COUNT"; echo built > "$2/f"'
+ks="$(keyof stale)"
+sh -c 'exit 0' & dp=$!; wait "$dp" || true
+mkdir -p "$FDIR/$ks.lock"; echo "$(hostname):$dp" > "$FDIR/$ks.lock/holder"
+rc=0; ps_="$(fx stale 2> "$W/e")" || rc=$?
+check stale-lock-rc0 same_ "$rc" 0
+check stale-lock-built same_ "$(runs)" 1
+check stale-lock-released absent "$FDIR/$ks.lock"
+
+# spec: scripts/lib/input-key.sh fixture_path -- case foreign-lock
+wipe
+mkfix foreign 'echo x >> "$COUNT"; echo built > "$2/f"'
+kf="$(keyof foreign)"
+mkdir -p "$FDIR/$kf.lock"; echo "otherhost:1" > "$FDIR/$kf.lock/holder"
+t0="$(date +%s)"
+rc=0; ( SHIPYARD_FIXTURE_WAIT=2; export SHIPYARD_FIXTURE_WAIT; fx foreign ) > "$W/o" 2> "$W/e" || rc=$?
+t1="$(date +%s)"
+check foreign-lock-rc1 same_ "$rc" 1
+check foreign-lock-named has "$W/e" otherhost:1
+check foreign-lock-prompt [ "$((t1 - t0))" -le 5 ]
+check foreign-lock-not-broken exists "$FDIR/$kf.lock"
+check foreign-lock-not-built same_ "$(runs)" 0
+
+# spec: scripts/lib/input-key.sh fixture_path -- case evict-age
+wipe
+mkdir -p "$FDIR/aaaa" "$FDIR/bbbb.lock" "$FDIR/cccc.tmp.x" "$FDIR/dddd"
+echo content > "$FDIR/aaaa/f"
+for d in aaaa bbbb.lock cccc.tmp.x; do : > "$FDIR/$d/.used"; touch -t 202001010000 "$FDIR/$d/.used"; done
+: > "$FDIR/dddd/.used"
+chmod -R a-w "$FDIR/aaaa"
+mkfix age 'echo built > "$2/f"'
+pa="$(fx age)"
+check evict-age-old-entry-gone absent "$FDIR/aaaa"
+check evict-age-lock-kept exists "$FDIR/bbbb.lock"
+check evict-age-tmp-kept exists "$FDIR/cccc.tmp.x"
+check evict-age-fresh-kept exists "$FDIR/dddd"
+check evict-age-published-kept exists "$pa/f"
+
+# spec: scripts/lib/input-key.sh fixture_path -- case evict-cap
+wipe
+SHIPYARD_FIXTURE_MAX_AGE_DAYS=100000; export SHIPYARD_FIXTURE_MAX_AGE_DAYS
+for n in capa capb capc capd; do mkfix $n 'echo built > "$2/f"; dd if=/dev/zero of="$2/blob" bs=1024 count=64 2>/dev/null'; done
+pca="$(fx capa)"; touch -t 202101010000 "$pca/.used"
+pcb="$(fx capb)"; touch -t 202201010000 "$pcb/.used"
+SHIPYARD_FIXTURE_CAP_KB="$(size_kb)"; export SHIPYARD_FIXTURE_CAP_KB
+pcc="$(fx capc)"
+check evict-cap-oldest-gone absent "$pca"
+check evict-cap-next-kept exists "$pcb"
+check evict-cap-published-kept exists "$pcc"
+SHIPYARD_FIXTURE_CAP_KB=1
+pcd="$(fx capd)"
+check evict-cap-all-older-gone sh -c '[ ! -e "$1" ] && [ ! -e "$2" ]' sh "$pcb" "$pcc"
+check evict-cap-just-published-stays exists "$pcd/f"
+unset SHIPYARD_FIXTURE_CAP_KB SHIPYARD_FIXTURE_MAX_AGE_DAYS
+
+# spec: scripts/lib/input-key.sh fixture_path -- case no-cache
+wipe
+mkfix nc 'echo x >> "$COUNT"; echo built > "$2/f"'
+n1="$(SHIPYARD_NO_CACHE=1 fx nc)"; n2="$(SHIPYARD_NO_CACHE=1 fx nc)"
+check no-cache-fresh differ "$n1" "$n2"
+check no-cache-ran-twice same_ "$(runs)" 2
+check no-cache-built has "$n1/f" built
+check no-cache-cache-untouched absent "$CACHE/fixtures"
+
+# spec: scripts/lib/input-key.sh fixture_path -- case honesty
+wipe
+mkfix hok 'cat "$1/src/a.c" > "$2/copy"'
+mkfix hbad 'cat "$1/other.txt" > "$2/o"'
+rc=0; ho="$(SHIPYARD_FIXTURE_HONESTY=1 fx hok 2> "$W/e")" || rc=$?
+check honesty-ok-rc0 same_ "$rc" 0
+check honesty-ok-built exists "$ho/copy"
+rc=0; ( SHIPYARD_FIXTURE_HONESTY=1; export SHIPYARD_FIXTURE_HONESTY; fx hbad ) > "$W/o" 2> "$W/e" || rc=$?
+check honesty-undeclared-fails same_ "$rc" 1
+rc=0; hn="$(fx hbad 2> "$W/e")" || rc=$?
+check honesty-off-undeclared-succeeds same_ "$rc" 0
+check honesty-cache-untouched-by-honesty absent "$FDIR/$(keyof hok)"
+
+# spec: scripts/lib/input-key.sh fixture_path -- case ci
+wipe
+mkfix ci 'echo x >> "$COUNT"; echo built > "$2/f"'
+c1="$(CI=true fx ci)"; c2="$(CI=true fx ci)"
+check ci-reuses-within-run same_ "$c1" "$c2"
+check ci-ran-once same_ "$(runs)" 1
+
+# spec: scripts/lib/input-key.sh ik_cache_root, ik_repo_name -- shared with the pass records
+check cache-root-default same_ "$(unset SHIPYARD_CACHE_ROOT XDG_CACHE_HOME; HOME=/h; ik_cache_root)" /h/.cache/mavergreen
+check cache-root-xdg same_ "$(unset SHIPYARD_CACHE_ROOT; XDG_CACHE_HOME=/x; ik_cache_root)" /x/mavergreen
+mkdir -p "$W/Wt"
+(cd "$W/Wt" && git init -q . && git remote add origin 'git@example.com:org/Named.git') || exit 1
+check repo-name-remote same_ "$(cd "$W/Wt" && unset SHIPYARD_REPO_NAME; ik_repo_name)" Named
+mkdir -p "$W/Plain"
+(cd "$W/Plain" && git init -q .) || exit 1
+check repo-name-toplevel same_ "$(cd "$W/Plain" && unset SHIPYARD_REPO_NAME; ik_repo_name)" Plain
+check repo-name-env same_ "$(ik_repo_name)" fx
+
+[ "$fails" -eq 0 ]
