@@ -1,0 +1,1 @@
+The conventions check leaves workflow parsing, release concurrency, the macOS runner rules, modern-smoke's publish gate and the version rules to mavergreen-fleet check, so those findings now name fleet's rules.

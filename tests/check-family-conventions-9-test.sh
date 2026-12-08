@@ -3,7 +3,6 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/lib/conventions_fixture.sh"
-python3 -c 'import yaml' 2>/dev/null || { echo "SKIP: needs a python3 with PyYAML"; exit 77; }
 
 gate() {  # $1 = dir
   (cd "$1" && sh "$S" 2>&1)
@@ -15,16 +14,7 @@ fails() {  # $1 = label, $2 = dir, $3 = phrase
 passes() {  # $1 = label, $2 = dir
   out="$(gate "$2")" || { echo "FAIL: $1 must pass: $out"; exit 1; }
 }
-lacks() {  # $1 = label, $2 = dir, $3 = phrase the output must not carry
-  out="$(gate "$2")" || :
-  printf '%s\n' "$out" | grep -q -- "$3" && { echo "FAIL: $1 must not report '$3': $out"; exit 1; }
-  :
-}
 add() { (cd "$1" && git add -A) >/dev/null 2>&1; }
-rel() { printf '%s/.github/workflows/release.yml' "$1"; }
-edit() {  # $1 = dir, $2 = sed script applied to release.yml
-  sed "$2" "$(rel "$1")" > "$1/rel.tmp" && mv "$1/rel.tmp" "$(rel "$1")"
-}
 case_dir() { d="$work/$1"; mkrepo "$d"; }
 
 passes "baseline" "$work/ok"
@@ -39,91 +29,4 @@ printf '# Build ingredients\n\n## Versioning\n\n- calver\n\n## Conformance devia
 fails "check 40: an unknown scheme" "$d" 'versioning entry .*calver'
 fails "check 40: the fix names the grammar" "$d" 'fix the entry it names'
 
-# spec: SKILL.md "Family conventions" check 40b -- release.yml takes its version from release-version.sh.
-case_dir vsh
-printf '      - run: sh build/version.sh auto\n' >> "$(rel "$d")"; add "$d"
-fails "check 40b: build/version.sh" "$d" 'takes its version from version.sh'
-
-case_dir suv
-printf '      - run: sh "$SHIPYARD_SCRIPTS/self-upstream-version.sh"\n' >> "$(rel "$d")"; add "$d"
-fails "check 40b: self-upstream-version.sh" "$d" 'takes its version from self-upstream-version.sh'
-
-case_dir comment
-printf '      # sh "$SHIPYARD_SCRIPTS/resolve-version.sh" is retired\n' >> "$(rel "$d")"; add "$d"
-passes "check 40b: a comment naming resolve-version.sh" "$d"
-
-case_dir norv
-edit "$d" '/V="$(sh "$SHIPYARD_SCRIPTS\/release-version.sh"/d'; add "$d"
-fails "check 40b: no release-version.sh call" "$d" 'never calls release-version.sh or release-decision.sh'
-
-# spec: scripts/check-family-conventions.sh check 40b -- release-decision.sh derives the version with
-#       release-version.sh itself (QUEUE 230), so a release.yml that calls it derives its version once too
-case_dir decision
-edit "$d" 's|V="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product widget)"|V="$(sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product widget \| sed -n "s/^version=//p")"|'; add "$d"
-passes "check 40b: the version from release-decision.sh" "$d"
-
-# spec: SKILL.md "Family conventions" check 40c -- a Linux version-check job runs
-#       check-release-version.sh --publishing, and every macOS job and the publish job need it.
-case_dir novc
-edit "$d" 's/^  version-check:/  vcheck:/'; add "$d"
-fails "check 40c: no version-check job" "$d" 'no job named version-check'
-
-case_dir vcmac
-edit "$d" '/^  version-check:/,/^  [a-z]/s/ubuntu-latest/macos-26/'; add "$d"
-fails "check 40c: version-check on macOS" "$d" 'version-check version-check: .*ubuntu-'
-
-case_dir vcnopub
-edit "$d" 's/ --publishing yes//'; add "$d"
-fails "check 40c: version-check without --publishing" "$d" 'version-check version-check: .*--publishing'
-
-case_dir vcnomode
-edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode "$(sh "$SHIPYARD_SCRIPTS\/release-mode.sh")")/'; add "$d"
-fails "check 40c: release-version.sh takes --mode, check-release-version.sh --version does not" "$d" 'version-check version-check: release-version.sh there takes --mode but a check-release-version.sh --version call does not'
-
-case_dir vcmode
-edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode "$m")/'
-edit "$d" 's/ --publishing yes/ --mode "$m" --publishing yes/'; add "$d"
-lacks "check 40c: both calls take --mode" "$d" 'takes --mode'
-
-case_dir vcmodecont
-edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode=local)/'
-edit "$d" 's/ --publishing yes/ \\\
-            --publishing yes --mode local/'; add "$d"
-lacks "check 40c: --mode on a continuation line counts" "$d" 'takes --mode'
-
-case_dir vcshipmode
-edit "$d" 's/release-version.sh" --product widget)/release-version.sh" --product widget --mode "$m")/'
-edit "$d" 's/ --publishing yes/ --mode "$m" --publishing yes/'
-edit "$d" 's/^\(          V=.*\)$/\1\
-          p="$(sh "$SHIPYARD_SCRIPTS\/check-release-version.sh" --shipping --product widget --sha "$GITHUB_SHA")"/'; add "$d"
-lacks "check 40c: a --shipping call needs no --mode" "$d" 'takes --mode'
-
-LINT='  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - run: true'
-case_dir maclint
-printf '%s\n  mac:\n    runs-on: macos-26\n    needs: [lint]\n    steps:\n      - run: true\n' "$LINT" >> "$(rel "$d")"; add "$d"
-fails "check 40c: a macOS job that reaches only lint" "$d" 'version-check mac:'
-
-case_dir macchain
-printf '%s\n    needs: [version-check]\n  mac:\n    runs-on: macos-26\n    needs: [lint]\n    steps:\n      - run: true\n' "$LINT" >> "$(rel "$d")"; add "$d"
-lacks "check 40c: a macOS job reaching version-check through lint" "$d" 'version-check'
-
-case_dir pubno
-edit "$d" 's/needs: \[vm-test, version-check\]/needs: [vm-test]/'; add "$d"
-fails "check 40c: publish does not need version-check" "$d" 'version-check publish:'
-
-case_dir ghrelease
-printf '  extra:\n    runs-on: ubuntu-latest\n    needs: [version-check]\n    steps:\n      - uses: softprops/action-gh-release@v2\n' >> "$(rel "$d")"; add "$d"
-fails "check 40c: release.yml publishes through action-gh-release" "$d" 'version-check extra: .*publish-release.yml'
-
-case_dir ghcreate
-printf '  extra:\n    runs-on: ubuntu-latest\n    needs: [version-check]\n    steps:\n      - run: gh release create "v$V" dist/*\n' >> "$(rel "$d")"; add "$d"
-fails "check 40c: release.yml publishes with gh release create" "$d" 'version-check extra: .*publish-release.yml'
-
-case_dir ghview
-printf '  extra:\n    runs-on: ubuntu-latest\n    needs: [version-check]\n    steps:\n      - run: gh release view "v$V"\n' >> "$(rel "$d")"; add "$d"
-lacks "check 40c: gh release view publishes nothing" "$d" 'version-check extra'
-
-echo "PASS: check-family-conventions-9 (checks 40-40c)"
+echo "PASS: check-family-conventions-9 (check 40)"
