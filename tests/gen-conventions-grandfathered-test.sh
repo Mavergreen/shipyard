@@ -9,6 +9,7 @@ python3 -c 'import yaml' 2>/dev/null || { echo "SKIP: needs a python3 with PyYAM
 #       $FAKE_REPOS and clones from a local source repo, so the generator runs offline.
 mkdir -p "$work/bin" "$work/root" "$work/src"
 cp -R "$here/../scripts" "$work/root/scripts"; rm -f "$work/root/scripts/conventions-grandfathered"
+mkdir -p "$work/root/components" && cp -R "$here/../components/fleet" "$work/root/components/"
 G="$work/root/scripts/gen-conventions-grandfathered.sh"
 cat > "$work/bin/gh" <<'SH'
 #!/bin/sh
@@ -71,6 +72,10 @@ printf '<?xml version="1.0" encoding="utf-8"?>\n<installer-gui-script minSpecVer
 "$STEVEDORE" product --distribution "$work/rc.xml" --package "$work/rc.pkg" --mtime 1700000000 --out "$rr/recaulk-$rv.pkg" >/dev/null \
   || { echo "FAIL: stevedore could not build the Recaulk fixture pkg"; exit 1; }
 (cd "$rr" && shasum -a 256 "recaulk-$rv.pkg" > SHA256SUMS) || exit 1
+# platform: fetch_fleet.sh downloads fleet on Linux, so it runs before MAVERGREEN_RELEASES names the fixture's releases.
+MAVERGREEN_FLEET="$(sh "$here/../scripts/fetch_fleet.sh" "$here/../components/fleet")" \
+  || { echo "FAIL: cannot get the pinned mavergreen-fleet the generator runs"; exit 1; }
+export MAVERGREEN_FLEET
 MAVERGREEN_RELEASES="file://$work/rel"; MAVERGREEN_PKG_CACHE="$work/cache"; export MAVERGREEN_RELEASES MAVERGREEN_PKG_CACHE
 PATH="$work/bin:$PATH"; export PATH
 FAKE_REPOS="$work/repos"; FAKE_SRC="$work/src"; export FAKE_REPOS FAKE_SRC
@@ -180,6 +185,10 @@ mkdir "$work/foreign"; printf 'mine\n' > "$work/foreign/file"
 sh "$G" "$work/foreign" >/dev/null 2>&1 && { echo "FAIL: a non-empty directory without the sentinel must be refused"; exit 1; }
 [ "$(cat "$work/foreign/file")" = mine ] && [ ! -e "$work/foreign/.gen-conventions-grandfathered" ] \
   || { echo "FAIL: a refused directory must be left untouched"; exit 1; }
+
+mkdir "$work/nofleet"
+MAVERGREEN_FLEET="$work/bin/absent" sh "$G" "$work/nofleet" >/dev/null 2>"$work/err" && { echo "FAIL: with no mavergreen-fleet the generator must fail, not print a list without macos-runner and linux-gate"; exit 1; }
+grep -q 'cannot get the pinned mavergreen-fleet' "$work/err" || { echo "FAIL: the failure should name mavergreen-fleet: $(cat "$work/err")"; exit 1; }
 
 mkdir "$work/empty"; sh "$G" "$work/empty" >/dev/null 2>&1 || { echo "FAIL: an empty directory is the generator's to use"; exit 1; }
 
