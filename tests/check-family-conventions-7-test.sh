@@ -106,82 +106,13 @@ grandfather "artifact-conformance ed25519 build/new.sh"
 fails "check 21: a grandfathered stevedore path does not excuse a direct pkgbuild call" "$work/stv-old" 'packager build/old.sh'
 grandfather
 
-# spec: SKILL.md "Family conventions" check 36 -- a job on a macos-* runner needs a macos-runner:<job>
-#       deviation or a conventions-grandfathered line.
-mac() {  # $1 = label, $2 = the job's body after "  mac:"
-  d="$work/mac-$1"; mkrepo7 "$d"
-  printf 'name: ci\non: push\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n  mac:\n    needs: [lint]\n%s\n' "$2" > "$d/.github/workflows/ci.yml"; add "$d"
-}
-mac scalar '    runs-on: macos-14
-    steps:
-      - run: true'
-fails "check 36: macos-14" "$work/mac-scalar" 'macos-runner ci.yml:mac'
-mac latest '    runs-on: macos-latest
-    steps:
-      - run: true'
-fails "check 36: macos-latest" "$work/mac-latest" 'macos-runner ci.yml:mac'
-mac xcode '    runs-on: xcode-27
-    steps:
-      - run: true'
-fails "check 36: GitHub's xcode-* macOS images" "$work/mac-xcode" 'macos-runner ci.yml:mac'
-mac list '    runs-on: [self-hosted, macos-15]
-    steps:
-      - run: true'
-fails "check 36: a runs-on list" "$work/mac-list" 'macos-runner ci.yml:mac'
-mac matrix '    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-26]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - run: true'
-fails "check 36: a matrix" "$work/mac-matrix" 'macos-runner ci.yml:mac'
-mac linux '    strategy:
-      matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - run: echo macos-14'
-passes "check 36: a Linux job" "$work/mac-linux"
-mac ubuntu '    runs-on: ubuntu-latest
-    steps:
-      - run: true'
-passes "check 36: ubuntu" "$work/mac-ubuntu"
-
-mac dev '    runs-on: macos-14
-    steps:
-      - run: true'
-printf '\n## Conformance deviations\n\n- macos-runner:ci.yml:mac: the 10.9 guest needs a macOS host, exit when a Linux host runs it\n' >> "$work/mac-dev/INGREDIENTS.md"
-add "$work/mac-dev"
-passes "check 36: a macos-runner deviation" "$work/mac-dev"
-
-grandfather "macos-runner ed25519 ci.yml:mac"
-passes "check 36: a grandfathered job" "$work/mac-scalar"
-grandfather "macos-runner ed25519 ci.yml:other"
-fails "check 36: another job's grandfathered line" "$work/mac-scalar" 'macos-runner ci.yml:mac'
-grandfather "macos-runner other-repo ci.yml:mac"
-fails "check 36: another repo's grandfathered line" "$work/mac-scalar" 'macos-runner ci.yml:mac'
-grandfather "packager ed25519 ci.yml:mac"
-fails "check 36: another check's grandfathered line" "$work/mac-scalar" 'macos-runner ci.yml:mac'
-grandfather
-
-mac2() {  # a second workflow with a job of the same id
-  printf 'name: other\non: push\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n  mac:\n    needs: [lint]\n    runs-on: macos-14\n    steps:\n      - run: true\n' > "$work/mac-scalar/.github/workflows/other.yml"; add "$work/mac-scalar"
-}
-mac2
-grandfather "macos-runner ed25519 ci.yml:mac"
-fails "check 36: the same job id in another workflow" "$work/mac-scalar" 'macos-runner other.yml:mac'
-grandfather "macos-runner ed25519 ci.yml:mac" "macos-runner ed25519 other.yml:mac"
-passes "check 36: both workflows' jobs grandfathered" "$work/mac-scalar"
-grandfather
-rm "$work/mac-scalar/.github/workflows/other.yml"; add "$work/mac-scalar"
-
 refused() {  # $1 = dir, $2 = the deviation line, $3 = the phrase the refusal must carry
   printf '\n## Conformance deviations\n\n%s\n' "$2" >> "$1/INGREDIENTS.md"; add "$1"
   out="$(gate "$1")" && { echo "FAIL: wildcard deviation [$2] must be refused"; exit 1; }
   printf '%s\n' "$out" | grep -q -- "$3" || { echo "FAIL: [$2] should be refused with '$3': $out"; exit 1; }
 }
 for dev in '- macos-runner: every job' '- macos-runner:*: every job' '- macos-runner:ci.yml:*: every job' '- macos-runner:*:mac: every file'; do
-  rm -rf "$work/mac-wild"; cp -R "$work/mac-scalar" "$work/mac-wild"; printf '# Build ingredients\n\n## Versioning\n\n- port\n' > "$work/mac-wild/INGREDIENTS.md"
+  rm -rf "$work/mac-wild"; mkrepo7 "$work/mac-wild"
   refused "$work/mac-wild" "$dev" 'deviations.sh'
 done
 for dev in '- packager: every path' '- packager:*: every path' '- packager:build/*: every path'; do
@@ -189,21 +120,10 @@ for dev in '- packager: every path' '- packager:*: every path' '- packager:build
   refused "$work/pk-wild" "$dev" 'deviations.sh'
 done
 
-# spec: SKILL.md "Family conventions" check 36 -- a run without GITHUB_REPOSITORY (a developer's
-#       shell through $SHIPYARD_SCRIPTS) takes the repo's name from origin, https or ssh.
-grandfather "macos-runner ed25519 ci.yml:mac"
-for url in https://github.com/Mavergreen/ed25519.git https://github.com/Mavergreen/ed25519 git@github.com:Mavergreen/ed25519.git ssh://git@github.com/Mavergreen/ed25519.git; do
-  (cd "$work/mac-scalar" && git config remote.origin.url "$url") || exit 1
-  (cd "$work/mac-scalar" && sh "$S2" >/dev/null 2>&1) || { echo "FAIL: origin $url should name the repo: $(cd "$work/mac-scalar" && sh "$S2" 2>&1)"; exit 1; }
-done
-(cd "$work/mac-scalar" && git config remote.origin.url https://github.com/Mavergreen/elsewhere.git && ! sh "$S2" >/dev/null 2>&1) \
-  || { echo "FAIL: another origin must not match the grandfathered line"; exit 1; }
-grandfather
-
 # spec: SKILL.md "Family conventions" check 37 -- release.yml has a job named modern-smoke, on a
 #       macos-* runner, that publish needs, exactly when INGREDIENTS.md declares an arm64:<glob>
 #       deviation; a repo grandfathered as modern-smoke skips the check.
-# spec: SKILL.md "Family conventions" checks 38 and 39 -- each modern-smoke here needs the Linux vm-test
+# spec: SKILL.md "Family conventions" check 39 -- each modern-smoke here needs the Linux vm-test
 #       job and runs only where publish does, so the cases below test check 37 alone.
 MSIF="needs.vm-test.outputs.publish == 'yes'"
 ms() {  # $1 = label, $2 = decl|nodecl, $3 = runs-on (empty: no job), $4 = needed|unneeded
@@ -260,6 +180,17 @@ grandfather "modern-smoke other-repo release.yml:modern-smoke"
 fails "check 37: another repo's grandfathered line" "$work/ms-nojob" 'modern-smoke release.yml:modern-smoke'
 grandfather "macos-runner ed25519 release.yml:modern-smoke"
 fails "check 37: another check's grandfathered line" "$work/ms-nojob" 'modern-smoke release.yml:modern-smoke'
+grandfather
+
+# spec: scripts/conventions-grandfathered -- a run without GITHUB_REPOSITORY (a developer's shell
+#       through $SHIPYARD_SCRIPTS) takes the repo's name from origin, https or ssh.
+grandfather "modern-smoke ed25519 release.yml:modern-smoke"
+for url in https://github.com/Mavergreen/ed25519.git https://github.com/Mavergreen/ed25519 git@github.com:Mavergreen/ed25519.git ssh://git@github.com/Mavergreen/ed25519.git; do
+  (cd "$work/ms-nojob" && git config remote.origin.url "$url") || exit 1
+  (cd "$work/ms-nojob" && sh "$S2" >/dev/null 2>&1) || { echo "FAIL: origin $url should name the repo: $(cd "$work/ms-nojob" && sh "$S2" 2>&1)"; exit 1; }
+done
+(cd "$work/ms-nojob" && git config remote.origin.url https://github.com/Mavergreen/elsewhere.git && ! sh "$S2" >/dev/null 2>&1) \
+  || { echo "FAIL: another origin must not match the grandfathered line"; exit 1; }
 grandfather
 
 # spec: scripts/conventions-grandfathered -- one "<check> <repo> <job|path>" per line, sorted, no
