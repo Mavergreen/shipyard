@@ -41,28 +41,6 @@ else
   tracked() { git ls-files -- "$@" 2>/dev/null; }
 fi
 
-# spec: SKILL.md "Family conventions" check 1 -- release.yml must declare concurrency:; two publishes
-#       racing the same tag is a corrupt release, not a flaky build.
-grep -q '^concurrency:' "$REL" \
-  || fail "$REL declares no concurrency: — two publishes can race the same tag" \
-          "add a concurrency: block -- group keyed on github.run_id, cancel-in-progress naming pull_request"
-
-# spec: SKILL.md "Family conventions" check 1b -- a run that CAN PUBLISH must be alone in its
-#       concurrency group and cancellable by nothing. cancel-in-progress: false protects only the
-#       EXECUTING run, not a QUEUED one; the old shared-group shape discarded a mavericks-golang
-#       release silently, 13 seconds after the run that evicted it (2026-09-09).
-CONC="$(awk '/^concurrency:/{f=1;next} /^[^[:space:]#]/{f=0} f' "$REL")"
-GROUP="$(printf '%s\n' "$CONC" | awk '/^[[:space:]]*group:/{f=1;print;next} /^[[:space:]]*cancel-in-progress:/{f=0} f')"
-CANCEL="$(printf '%s\n' "$CONC" | awk '/^[[:space:]]*cancel-in-progress:/{f=1;print;next} /^[[:space:]]*group:/{f=0} f')"
-
-printf '%s\n' "$GROUP" | grep -q 'github\.run_id' \
-  || fail "$REL concurrency group is shared between runs that can publish — a queued one is evicted by the next arrival and its release silently never happens" \
-          "key the group per run: group: release-\${{ github.event_name == 'pull_request' && github.ref || github.run_id }}"
-
-printf '%s\n' "$CANCEL" | grep -q 'pull_request' \
-  || fail "$REL can cancel a run that publishes — cancel-in-progress must name pull_request, the only event that may supersede" \
-          "cancel-in-progress: \${{ github.event_name == 'pull_request' }}"
-
 # spec: SKILL.md "Family conventions" check 2 -- test files that exist must be run by something; hand
 #       enumeration is how a suite quietly stops running.
 if [ -d tests ] && [ -n "$(ls tests/*.sh tests/*.bats 2>/dev/null || true)" ]; then

@@ -26,11 +26,11 @@ chmod +x "$work/bin/clean"
 MAVERGREEN_FLEET="$work/bin/clean"
 gate "$work/ok"
 [ "$rc" -eq 0 ] || { echo "FAIL a clean fleet on a compliant repo must pass: exit $rc"; printf '%s\n' "$out" | sed 's/^/    | /'; fails=$((fails + 1)); }
-mkrepo "$work/c"; grep -v -e '^concurrency:' -e '^  group:' -e '^  cancel-in-progress:' \
-  "$work/ok/.github/workflows/release.yml" > "$work/c/.github/workflows/release.yml"
+mkrepo "$work/c"; printf '# Build ingredients\n\n## Conformance deviations\n\n- packager:build/package.sh: fixtures build pkgs with the system packager\n' > "$work/c/INGREDIENTS.md"
+(cd "$work/c" && git add -A) >/dev/null 2>&1 || exit 1
 gate "$work/c"
-if [ "$rc" -eq 0 ] || ! printf '%s\n' "$out" | grep -qi concurrency; then
-  echo "FAIL after a clean fleet the shell checks still run: a missing concurrency: must fail, exit $rc"; fails=$((fails + 1))
+if [ "$rc" -eq 0 ] || ! printf '%s\n' "$out" | grep -q 'declares no versioning scheme'; then
+  echo "FAIL after a clean fleet the shell checks still run: no ## Versioning must fail, exit $rc"; fails=$((fails + 1))
 fi
 
 MAVERGREEN_FLEET="$work/bin/absent"

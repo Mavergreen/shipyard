@@ -31,7 +31,7 @@ branches = ((on.get("push") or {}).get("branches")) or []
 if "main" not in branches:
     print("FAIL: release.yml must trigger on push to main; got %r" % (branches,)); sys.exit(1)
 
-# The publishing side must be alone in its concurrency group (check 1b).
+# The publishing side must be alone in its concurrency group (fleet's release-concurrency).
 grp = str((wf.get("concurrency") or {}).get("group", ""))
 if "github.run_id" not in grp:
     print("FAIL: concurrency group must be keyed per run: %r" % grp); sys.exit(1)

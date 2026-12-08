@@ -1078,7 +1078,7 @@ before you push to its `main` — in the left column, that push is a release.
   long before the `ver` step decides whether this one releases, so "cancel the build but not the publish"
   is not expressible — cancelling the run cancels the publish job with it. Worst case that leaves a
   half-uploaded release whose tag is already taken, which the publish guard then refuses to re-cut. Paying
-  for every main build is the cheaper mistake. `check-family-conventions.sh` check 1b enforces both
+  for every main build is the cheaper mistake. fleet's `release-concurrency` enforces both
   halves: the group must be keyed on `github.run_id`, and `cancel-in-progress` must name
   `pull_request`. Either one alone lets the old shape back in — it mentions `github.event_name`, so a
   gate that only asks "does the group distinguish events?" waves it straight through.
@@ -3407,11 +3407,10 @@ message and, where it needs to cite an authority, a `# spec: SKILL.md "Family co
 pointing back into the row below — so this table, not the script, is where a check number is defined.
 
 Checks ported to `mavergreen-fleet check` leave this table: the rule's message states the rule and
-the fix, and `mavergreen-fleet check --rule NAME` runs one. Ported so far: 8 (`workflow-parses`), 40d (`no-tag-trigger`).
+the fix, and `mavergreen-fleet check --rule NAME` runs one. Ported so far: 8 (`workflow-parses`), 40d (`no-tag-trigger`), 1 and 1b (`release-concurrency`).
 
 | Check | Why it is a gate |
 |---|---|
-| **1, 1b.** `release.yml` declares `concurrency:`, its group IS keyed on `github.run_id`, and `cancel-in-progress` names `pull_request` | A run that can publish must be alone in its group. `cancel-in-progress: false` protects the RUNNING job and not the QUEUED one, so a shared group silently discards releases — golang lost one 13 seconds after the run that evicted it. Both halves are checked, because either alone lets the old shape back in |
 | **2.** Test files exist ⇒ some workflow runs them, on a non-comment line | Nine unrun tests, two silently rotted, is what "we'll wire it up later" looks like — a commented-out `run-repo-tests.sh` line must not read as wired |
 | **3.** `INGREDIENTS.md` exists | An input nobody documented is an input nobody is watching |
 | **4.** No Renovate key the shared preset already sets | A local copy silently stops tracking the preset when the preset changes |
