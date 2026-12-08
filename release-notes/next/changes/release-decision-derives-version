@@ -1,0 +1,1 @@
+The conventions check accepts a release that takes its version from release-decision.sh, which derives it with release-version.sh itself.

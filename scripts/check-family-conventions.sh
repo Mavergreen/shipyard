@@ -1183,15 +1183,16 @@ EOF
 fi
 
 # spec: SKILL.md "Family conventions" check 40b -- release.yml derives its version with
-#       release-version.sh and with no other deriver.
+#       release-version.sh and with no other deriver; release-decision.sh, the one publish decision
+#       (QUEUE 230), calls release-version.sh itself (tests/check-family-conventions-9-test.sh "decision").
 _rel40="$(grep -v '^[[:space:]]*#' "$REL" || :)"
-_fix40b='derive the version once with sh "$SHIPYARD_SCRIPTS/release-version.sh" --product <short> --mode "$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")" and pass it to every job (see the conventions skill, check 40b)'
+_fix40b='decide once with sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product <short> (its version= line), or derive the version with sh "$SHIPYARD_SCRIPTS/release-version.sh" --product <short> --mode "$(sh "$SHIPYARD_SCRIPTS/release-mode.sh")", and pass it to every job (see the conventions skill, check 40b)'
 for _n in resolve-version self-upstream-version shipyard-version version; do
   printf '%s\n' "$_rel40" | grep -qE "(^|[^-[:alnum:]_])$_n\\.sh" \
     && fail "$REL takes its version from $_n.sh, not release-version.sh" "$_fix40b"
 done
-printf '%s\n' "$_rel40" | grep -qE '(^|[^-[:alnum:]_])release-version\.sh' \
-  || fail "$REL never calls release-version.sh" "$_fix40b"
+printf '%s\n' "$_rel40" | grep -qE '(^|[^-[:alnum:]_])release-(version|decision)\.sh' \
+  || fail "$REL never calls release-version.sh or release-decision.sh" "$_fix40b"
 
 # spec: SKILL.md "Family conventions" check 40c -- release.yml has a version-check job on an ubuntu-*
 #       runner that runs check-release-version.sh --publishing, and every job on a macos-* or xcode-*

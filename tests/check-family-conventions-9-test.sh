@@ -54,7 +54,13 @@ passes "check 40b: a comment naming resolve-version.sh" "$d"
 
 case_dir norv
 edit "$d" '/V="$(sh "$SHIPYARD_SCRIPTS\/release-version.sh"/d'; add "$d"
-fails "check 40b: no release-version.sh call" "$d" 'never calls release-version.sh'
+fails "check 40b: no release-version.sh call" "$d" 'never calls release-version.sh or release-decision.sh'
+
+# spec: scripts/check-family-conventions.sh check 40b -- release-decision.sh derives the version with
+#       release-version.sh itself (QUEUE 230), so a release.yml that calls it derives its version once too
+case_dir decision
+edit "$d" 's|V="$(sh "$SHIPYARD_SCRIPTS/release-version.sh" --product widget)"|V="$(sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product widget \| sed -n "s/^version=//p")"|'; add "$d"
+passes "check 40b: the version from release-decision.sh" "$d"
 
 # spec: SKILL.md "Family conventions" check 40c -- a Linux version-check job runs
 #       check-release-version.sh --publishing, and every macOS job and the publish job need it.
