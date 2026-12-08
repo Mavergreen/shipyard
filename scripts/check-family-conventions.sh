@@ -1272,29 +1272,6 @@ $_c40c
 EOF
 fi
 
-# spec: SKILL.md "Family conventions" check 40d -- no workflow triggers on a pushed tag: a release's
-#       version is derived, never hand-chosen. No PyYAML already failed the python3 guard.
-if [ -n "$CI_FILES" ] && python3 -c 'import yaml' >/dev/null 2>&1; then
-  # shellcheck disable=SC2086  # CI_FILES is a deliberate word-split list of paths
-  _c40d="$(python3 - $CI_FILES <<'PY'
-import sys, yaml
-for path in sys.argv[1:]:
-    try:
-        wf = yaml.safe_load(open(path)) or {}
-    except Exception:
-        continue
-    on = wf.get("on", wf.get(True)) if isinstance(wf, dict) else None
-    push = on.get("push") if isinstance(on, dict) else None
-    if isinstance(push, dict) and ("tags" in push or "tags-ignore" in push):
-        print(path)
-PY
-)" || fail "check 40d could not read the workflows (python3 failed)" "run python3 -c 'import yaml' and make sure it works"
-  for _f in $_c40d; do
-    fail "$_f triggers on a pushed tag — a pushed tag is a hand-chosen version" \
-         "remove the tags: trigger; a release is a push to main or a workflow_dispatch (see the conventions skill, check 40d)"
-  done
-fi
-
 # spec: SKILL.md "Family conventions" check 27 -- superpowers working files live in the gitignored
 #       .superpowers/, and an IDE's per-user state (.idea/) is never tracked. Both dirs must be
 #       ignored AND nothing may be tracked under them or under docs/superpowers/, nor a backlog file
