@@ -231,4 +231,35 @@ sleep 4
 [ ! -e "$work/survived" ] || { echo "FAIL: an interrupt must stop every running test file and what it started, but a grandchild ran to its end"; exit 1; }
 [ -z "$(ls "$work/tmp" | grep '^run-repo-tests\.')" ] || { echo "FAIL: an interrupted run must remove its results directory"; exit 1; }
 
+# spec: scripts/run-repo-tests.sh header -- however the runner stops, every file still running is
+#       stopped with all it started. start_files starts the runner on two files whose body is $1 and
+#       waits until both are running.
+start_files() {
+  fresh; mkdir -p tmp; rm -f "$work"/started.* "$work/survived"
+  for n in a b; do
+    printf "${host}touch \"$work/started.\$\$\"\n%s\n" "$1" > "tests/$n.sh"
+  done
+  MAVERICKS_TEST_JOBS=2 TMPDIR="$work/tmp/" sh "$S" >/dev/null 2>&1 &
+  runner=$!
+  waited=0
+  while [ "$(ls "$work" | grep -c '^started\.')" -lt 2 ]; do
+    waited=$((waited + 1)); [ "$waited" -lt 100 ] || { echo "FAIL: the two test files never started"; kill "$runner" 2>/dev/null || :; exit 1; }
+    sleep 0.1 2>/dev/null || sleep 1
+  done
+}
+
+start_files "trap '' TERM; sh -c 'sleep 6; touch \"$work/survived\"' & wait"
+t0="$(date +%s)"
+kill -TERM "$runner"
+rc=0; wait "$runner" || rc=$?
+[ "$(($(date +%s) - t0))" -le 5 ] || { echo "FAIL: a stopped runner must kill a file that ignores TERM after its grace period, not wait for it"; exit 1; }
+sleep 6
+[ "$rc" -ne 0 ] || { echo "FAIL: a stopped run must exit non-zero"; exit 1; }
+[ ! -e "$work/survived" ] || { echo "FAIL: a file that ignores TERM must be killed when the runner is stopped, but its grandchild ran to its end"; exit 1; }
+
+start_files "sh -c 'sleep 4; touch \"$work/survived\"' & wait"
+kill -KILL "$runner"; wait "$runner" 2>/dev/null || :
+sleep 6
+[ ! -e "$work/survived" ] || { echo "FAIL: when the runner is killed outright, each file's launcher must stop its group, but a grandchild ran to its end"; exit 1; }
+
 echo "PASS: run-repo-tests"

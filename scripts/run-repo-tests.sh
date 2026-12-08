@@ -15,6 +15,8 @@
 #          Each file that ran ends its PASS/FAIL/SKIP line with its wall time in whole seconds,
 #          " [<n>s]", and the run ends with a "ten slowest" block, "  <n>s <file>" slowest first.
 #          Seconds come from `date +%s`; a host whose date lacks it prints no seconds and no block.
+#          However the runner stops -- INT, TERM, HUP, or killed outright -- every file still running
+#          is stopped with all it started: TERM, then KILL 3 seconds on.
 #          A *.sh test whose own shell died on an expansion error (bash's "unbound variable",
 #          "parameter null or not set" or "bad substitution", from the file or a tests/lib helper it
 #          sources) FAILS whatever its exit status, and so does this runner if it dies that way.
@@ -95,6 +97,29 @@ fi
 have_perl=0
 command -v perl >/dev/null 2>&1 && have_perl=1
 [ "$have_perl" -eq 1 ] || jobs=1
+# platform: a runner killed outright (KILL, or a CI cancel that reaches only it) traps nothing, so
+#           the launcher supervises: it leads the file's process group, runs the file as its child,
+#           relays its exit status (128 + the signal, as a shell reports one), and, once the runner
+#           is gone (killed, or stopped by a signal it trapped), sends the group TERM and, 3 seconds on, KILL, so a
+#           file that ignores TERM does not outlive the run either (QUEUE 250). It ignores the
+#           signals the runner sends the group, so it outlives the file to report it.
+runner=$$
+supervise='
+use POSIX ":sys_wait_h";
+my ($runner, $grace, @cmd) = @ARGV;
+$SIG{INT} = $SIG{QUIT} = "DEFAULT";
+setpgrp(0, 0);
+my $pid = fork;
+defined $pid or die "run-repo-tests: fork: $!\n";
+if (!$pid) { exec @cmd or die "run-repo-tests: exec $cmd[0]: $!\n"; }
+$SIG{$_} = "IGNORE" for qw(INT QUIT TERM HUP);
+my $gone;
+while (1) {
+  if (waitpid($pid, WNOHANG) == $pid) { exit($? & 127 ? 128 + ($? & 127) : $? >> 8); }
+  if (!defined $gone && !kill(0, $runner)) { $gone = time; kill "TERM", -$$; }
+  if (defined $gone && time - $gone >= $grace) { kill "KILL", -$$; }
+  select(undef, undef, undef, 0.2);
+}'
 
 rdir="$(mktemp -d "${TMPDIR:-/tmp}/run-repo-tests.XXXXXX")"
 # platform: each file's pid is its perl launcher's, which made itself a process-group leader, so a
@@ -275,7 +300,7 @@ for t in tests/*.sh tests/*.bats; do
     #           killed runner finds the results directory gone.
     (
       t0="$(now)"
-      perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; setpgrp(0, 0); exec @ARGV or die "run-repo-tests: exec $ARGV[0]: $!\n"' -- "$@" > "$rdir/$i.log" 2>&1 < /dev/null &
+      perl -e "$supervise" -- "$runner" 3 "$@" > "$rdir/$i.log" 2>&1 < /dev/null &
       pid=$!
       {
         printf '%s\n' "$pid" > "$rdir/$i.pid"
