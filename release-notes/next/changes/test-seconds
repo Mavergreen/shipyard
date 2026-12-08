@@ -1,0 +1,1 @@
+Each test file's result line now shows how many seconds it took, and the run ends with the ten slowest files.

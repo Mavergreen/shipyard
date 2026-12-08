@@ -91,10 +91,13 @@ rc=0; sh "$S" --strict-host some-preset >/dev/null 2>&1 || rc=$?
 # spec: SKILL.md "Running a repo's tests" -- the runner starts up to MAVERICKS_TEST_JOBS files at
 #       once and still prints their results in file order. Each case gets a fresh tests/ directory.
 host='#!/bin/sh\n# platform: host-agnostic\n'
+# spec: scripts/run-repo-tests.sh header (seconds) -- a file's line ends with " [<n>s]"; the tests
+#       that compare whole lines drop it first.
+nosecs() { sed 's/ \[[0-9]*s\]$//'; }
 
 fresh; printf "${host}sleep 2\nexit 0\n" > tests/a.sh; printf "${host}exit 0\n" > tests/b.sh
 out="$(MAVERICKS_TEST_JOBS=2 sh "$S" 2>&1)" || { echo "FAIL parallel: both files pass, the run must exit 0: $out"; exit 1; }
-[ "$(printf '%s\n' "$out" | grep '^PASS')" = "PASS tests/a.sh
+[ "$(printf '%s\n' "$out" | grep '^PASS' | nosecs)" = "PASS tests/a.sh
 PASS tests/b.sh" ] || { echo "FAIL parallel: results must print in file order even when a later file finishes first: $out"; exit 1; }
 
 # spec: scripts/run-repo-tests.sh header (MAVERICKS_TEST_JOBS) -- a free slot is refilled the moment any
@@ -106,7 +109,7 @@ printf "${host}sleep 4\n[ -e \"$work/c.started\" ]\n" > tests/a.sh
 printf "${host}exit 0\n" > tests/b.sh
 printf "${host}touch \"$work/c.started\"\n" > tests/c.sh
 out="$(MAVERICKS_TEST_JOBS=2 sh "$S" 2>&1)" || { echo "FAIL refill: c.sh must start while the oldest file a.sh still runs, in the slot b.sh freed: $out"; exit 1; }
-[ "$(printf '%s\n' "$out" | grep '^PASS')" = "PASS tests/a.sh
+[ "$(printf '%s\n' "$out" | grep '^PASS' | nosecs)" = "PASS tests/a.sh
 PASS tests/b.sh
 PASS tests/c.sh" ] || { echo "FAIL refill: results must still print in file order: $out"; exit 1; }
 
@@ -121,13 +124,13 @@ MAVERICKS_TEST_JOBS=1 sh "$S" >/dev/null 2>&1 || { echo "FAIL serial: with 1 job
 fresh; printf "${host}echo boom\nexit 1\n" > tests/x.sh
 rc=0; out="$(MAVERICKS_TEST_JOBS=3 sh "$S" 2>&1)" || rc=$?
 [ "$rc" -eq 1 ] || { echo "FAIL parallel: a failing file must fail the run with exit 1, got $rc: $out"; exit 1; }
-printf '%s\n' "$out" | grep -q '^FAIL tests/x.sh (exit 1)$' || { echo "FAIL parallel: the failing file must be named: $out"; exit 1; }
+printf '%s\n' "$out" | grep -q '^FAIL tests/x.sh (exit 1) \[[0-9]*s\]$' || { echo "FAIL parallel: the failing file must be named: $out"; exit 1; }
 printf '%s\n' "$out" | grep -q '^    | boom$' || { echo "FAIL parallel: the failing file's log must print: $out"; exit 1; }
 
 fresh; printf "${host}sleep 2\nexit 0\n" > tests/a.sh; printf '#!/bin/sh\nexit 0\n' > tests/b.sh; printf "${host}exit 0\n" > tests/c.sh
 rc=0; out="$(MAVERICKS_TEST_JOBS=2 onlinux --strict-host 2>&1)" || rc=$?
 [ "$rc" -eq 1 ] || { echo "FAIL strict parallel: an undeclared file must fail the run, got $rc: $out"; exit 1; }
-[ "$(printf '%s\n' "$out" | grep -E '^(PASS|FAIL) ' | sed 's/ (.*//')" = "PASS tests/a.sh
+[ "$(printf '%s\n' "$out" | grep -E '^(PASS|FAIL) ' | sed 's/ (.*//; s/ \[[0-9]*s\]$//')" = "PASS tests/a.sh
 FAIL tests/b.sh
 PASS tests/c.sh" ] || { echo "FAIL strict parallel: a file decided before launch must keep its place in file order: $out"; exit 1; }
 
@@ -148,13 +151,45 @@ out="$(MAVERICKS_TEST_JOBS=64 sh "$S" 2>&1)" || { echo "FAIL: more jobs than fil
 #       files one at a time in the foreground, as it did before parallelism. The PATH holds only
 #       what the runner and the lock-taking files call, so it cannot find perl on any host.
 noperl="$work/noperl"; mkdir -p "$noperl"
-for c in sh dirname uname mktemp awk sed grep rm sleep mkdir rmdir; do ln -s "$(command -v "$c")" "$noperl/$c"; done
+for c in sh dirname uname mktemp awk sed grep rm sleep mkdir rmdir date sort head; do ln -s "$(command -v "$c")" "$noperl/$c"; done
 fresh; printf "$lockfile" > tests/a.sh; printf "$lockfile" > tests/b.sh
 PATH="$noperl" command -v perl >/dev/null 2>&1 && { echo "FAIL: the no-perl PATH still finds perl"; exit 1; }
 PATH="$noperl" MAVERICKS_TEST_JOBS=2 sh "$S" >/dev/null 2>&1 \
   || { echo "FAIL no perl: with no perl the files must run one at a time, so neither finds the lock taken"; exit 1; }
 rc=0; PATH="$noperl" MAVERICKS_TEST_JOBS=x sh "$S" >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL no perl: a bad MAVERICKS_TEST_JOBS is still a usage error (exit 2), got $rc"; exit 1; }
+
+# spec: scripts/run-repo-tests.sh header (seconds) -- each file that ran carries its wall time in
+#       whole seconds at the end of its PASS/FAIL/SKIP line, and the run ends with the ten slowest.
+#       The slow file is first in file order but the last to be listed fast, so a summary that is
+#       merely in file order fails; twelve fast files show the list stops at ten.
+fresh; printf "${host}sleep 3\nexit 0\n" > tests/a-slow.sh; printf "${host}exit 0\n" > tests/b-fast.sh
+printf "${host}exit 1\n" > tests/c-fails.sh; printf "${host}exit 77\n" > tests/d-skips.sh
+timing_cases() {
+  # spec: scripts/run-repo-tests.sh header (seconds) -- $1 labels the case; the run's output is in $out.
+  printf '%s\n' "$out" | grep -Eq '^PASS tests/a-slow.sh \[[3-9]s\]$' || { echo "FAIL timing ($1): the slow file's PASS line must end with its seconds: $out"; exit 1; }
+  printf '%s\n' "$out" | grep -Eq '^PASS tests/b-fast.sh \[[0-9]*s\]$' || { echo "FAIL timing ($1): the fast file's PASS line must end with its seconds: $out"; exit 1; }
+  printf '%s\n' "$out" | grep -Eq '^FAIL tests/c-fails.sh \(exit 1\) \[[0-9]*s\]$' || { echo "FAIL timing ($1): a FAIL line carries seconds too: $out"; exit 1; }
+  printf '%s\n' "$out" | grep -Eq '^SKIP tests/d-skips.sh \(unmet prerequisites\) \[[0-9]*s\]$' || { echo "FAIL timing ($1): a SKIP line carries seconds too: $out"; exit 1; }
+  printf '%s\n' "$out" | grep -q '^run-repo-tests: ten slowest$' || { echo "FAIL timing ($1): the run must end with a ten-slowest block: $out"; exit 1; }
+  slowest="$(printf '%s\n' "$out" | sed -n '/^run-repo-tests: ten slowest$/,$p' | sed 1d | head -1)"
+  case "$slowest" in
+    "  "[3-9]"s tests/a-slow.sh") ;;
+    *) echo "FAIL timing ($1): the slowest file must head the block as '  <n>s <file>', got '$slowest': $out"; exit 1 ;;
+  esac
+}
+rc=0; out="$(MAVERICKS_TEST_JOBS=2 sh "$S" 2>&1)" || rc=$?
+timing_cases perl
+rc=0; out="$(PATH="$noperl" MAVERICKS_TEST_JOBS=2 sh "$S" 2>&1)" || rc=$?
+timing_cases "no perl"
+printf '%s\n' "$out" | tail -n +"$(printf '%s\n' "$out" | grep -n '^run-repo-tests: ten slowest$' | cut -d: -f1)" | sed 1d | grep -vq '^  [0-9]*s tests/' && { echo "FAIL timing: every line of the block is '  <n>s <file>': $out"; exit 1; }
+fresh; n=0; while [ "$n" -lt 12 ]; do n=$((n + 1)); printf "${host}exit 0\n" > "tests/t$n.sh"; done
+out="$(MAVERICKS_TEST_JOBS=4 sh "$S" 2>&1)" || { echo "FAIL timing: twelve passing files: $out"; exit 1; }
+[ "$(printf '%s\n' "$out" | sed -n '/^run-repo-tests: ten slowest$/,$p' | grep -c '^  [0-9]*s tests/')" -eq 10 ] \
+  || { echo "FAIL timing: of twelve files the block lists exactly ten: $out"; exit 1; }
+fresh; printf "${mac}exit 1\n" > tests/m.sh
+out="$(onlinux 2>&1)"
+printf '%s\n' "$out" | grep -q 'ten slowest' && { echo "FAIL timing: a run in which nothing ran prints no block: $out"; exit 1; }
 
 if ! command -v perl >/dev/null 2>&1; then
   echo "no perl -- skipping the signal and interrupt cases, which need it to start the runner" >&2
