@@ -2,6 +2,7 @@
 # platform: host-agnostic
 #   usage: setup-family-repo.sh create NAME DESCRIPTION KIND SUBJECT...
 #          setup-family-repo.sh settle NAME [CHECK...]
+#          setup-family-repo.sh expected
 #          create makes Mavergreen/NAME, empty and public, with the family topics, the kind topic KIND
 #          and each SUBJECT topic (repo-topics.sh check refuses them, and nothing is created, unless
 #          they meet the rule), then settles it. settle writes the family's
@@ -13,20 +14,34 @@
 #          clone of the repo's main: the conventions job and each PR workflow's required gate. If that
 #          fails, settle dies. Prints what GitHub's API cannot set. Last, settle reads the repo's
 #          topics and exits 1, naming the fix, when repo-topics.sh check refuses them. Needs gh with
-#          admin on the repo.
+#          admin on the repo. expected prints, as one JSON object {"repo":{...},"workflow":{...}} and
+#          without gh or the network, the repo settings and Actions token permissions settle writes.
 # spec: SKILL.md "Creating a family repo"
 set -eu
 org=Mavergreen
 SELF="$(cd "$(dirname "$0")" && pwd)"
 die() { echo "setup-family-repo: $*" >&2; exit 1; }
-usage() { echo "usage: setup-family-repo.sh create NAME DESCRIPTION KIND SUBJECT... | settle NAME [CHECK...]" >&2; exit 2; }
+usage() { echo "usage: setup-family-repo.sh create NAME DESCRIPTION KIND SUBJECT... | settle NAME [CHECK...] | expected" >&2; exit 2; }
+json_string() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+
+expected_repo() {
+  printf '{"visibility":"public","has_issues":true,"has_projects":true,"has_wiki":false,'
+  printf '"allow_squash_merge":true,"allow_merge_commit":true,"allow_rebase_merge":true,'
+  printf '"allow_auto_merge":true,"delete_branch_on_merge":false}'
+}
+expected_workflow() {
+  printf '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}'
+}
+if [ "${1:-}" = expected ]; then
+  [ $# -eq 1 ] || usage
+  printf '{"repo":%s,"workflow":%s}\n' "$(expected_repo)" "$(expected_workflow)"
+  exit 0
+fi
 command -v gh >/dev/null 2>&1 || die "needs the gh CLI"
 [ $# -ge 2 ] || usage
 cmd=$1; name=$2; shift 2
 case "$name" in ''|*/*|.*) die "'$name' is not a repo name" ;; esac
 repo="$org/$name"
-
-json_string() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
 
 settle() {
   if gh api "repos/$repo/branches/main" --jq .name >/dev/null 2>&1; then main=yes; else main=no; fi
@@ -43,14 +58,10 @@ settle() {
       echo "setup-family-repo: moved $n open PRs from $old to main, so deleting $old closes none of them"
     fi
   fi
-  {
-    printf '{"visibility":"public","has_issues":true,"has_projects":true,"has_wiki":false,'
-    printf '"allow_squash_merge":true,"allow_merge_commit":true,"allow_rebase_merge":true,'
-    printf '"allow_auto_merge":true,"delete_branch_on_merge":false'
-    [ "$main" = no ] || printf ',"default_branch":"main"'
-    printf '}\n'
-  } | gh api -X PATCH "repos/$repo" --input - >/dev/null || die "could not write $repo's settings"
-  printf '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}\n' \
+  body="$(expected_repo)"
+  [ "$main" = no ] || body="${body%\}},\"default_branch\":\"main\"}"
+  printf '%s\n' "$body" | gh api -X PATCH "repos/$repo" --input - >/dev/null || die "could not write $repo's settings"
+  printf '%s\n' "$(expected_workflow)" \
     | gh api -X PUT "repos/$repo/actions/permissions/workflow" --input - >/dev/null \
     || die "could not write $repo's Actions token permissions"
   echo "setup-family-repo: $repo is public, with the family's merge, auto-merge and Actions settings"

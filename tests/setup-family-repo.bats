@@ -132,3 +132,34 @@ teardown() { rm -rf "$WORK"; }
   run sh "$HELPER" frobnicate newthing
   [ "$status" -eq 2 ]
 }
+
+@test "expected prints the repo and workflow settings as one JSON object, touching no gh" {
+  mkdir -p "$WORK/nogh"
+  printf '#!/bin/sh\necho "gh invoked: $*" >&2\nexit 99\n' > "$WORK/nogh/gh"
+  chmod +x "$WORK/nogh/gh"
+  PATH="$WORK/nogh:$PATH" run sh "$HELPER" expected
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" -eq 1 ]
+  case "$output" in '{"repo":{'*'},"workflow":{'*'}}') ;; *) false ;; esac
+  [[ "$output" == *'"has_issues":true'* ]] || false
+  [[ "$output" == *'"visibility":"public"'* ]] || false
+  [[ "$output" == *'"has_wiki":false'* ]] || false
+  [[ "$output" == *'"allow_auto_merge":true'* ]] || false
+  [[ "$output" == *'"default_workflow_permissions":"read"'* ]] || false
+  [[ "$output" == *'"can_approve_pull_request_reviews":false'* ]] || false
+  if command -v jq >/dev/null 2>&1; then
+    printf '%s' "$output" | jq -e '.repo.has_issues == true and .workflow.can_approve_pull_request_reviews == false' >/dev/null
+  fi
+}
+
+@test "settle sends exactly the repo and workflow objects expected prints" {
+  : > "$STUB/exists"; : > "$STUB/main"
+  run sh "$HELPER" expected
+  [ "$status" -eq 0 ]
+  repo="${output#'{"repo":'}"; repo="${repo%%,\"workflow\":*}"
+  workflow="${output#*,\"workflow\":}"; workflow="${workflow%\}}"
+  run sh "$HELPER" settle newthing build
+  [ "$status" -eq 0 ]
+  grep -qxF "PATCH repos/Mavergreen/newthing ${repo%\}},\"default_branch\":\"main\"}" "$STUB/log"
+  grep -qxF "PUT repos/Mavergreen/newthing/actions/permissions/workflow $workflow" "$STUB/log"
+}

@@ -1,0 +1,1 @@
+setup-family-repo.sh expected prints the repo settings and Actions permissions that settle writes, so they can be compared against a live repo.
