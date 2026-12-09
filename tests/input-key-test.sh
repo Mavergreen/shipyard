@@ -138,6 +138,41 @@ repo ml; echo 1 > "$W/ml/p"; echo 2 > "$W/ml/q"; decl ml 'p' 'q'
 e="$(explain ml)"
 check multi-line sh -c 'echo "$1" | grep -q "  p\$" && echo "$1" | grep -q "  q\$"' sh "$e"
 
+# spec: scripts/lib/input-key.sh ik_glob "dstar-zero" -- "**/" is zero or more directories, so a
+#       file directly under the static prefix is an input too; missing it keys a stale pass.
+repo dz; mkdir -p "$W/dz/a/b"; echo 1 > "$W/dz/a/x.c"; echo 2 > "$W/dz/a/b/y.c"; echo 3 > "$W/dz/x.c"
+decl dz 'a/**/*.c'; e="$(explain dz)"
+check dstar-zero-dirs sh -c 'echo "$1" | grep -q "  a/x.c\$" && echo "$1" | grep -q "  a/b/y.c\$"' sh "$e"
+check dstar-zero-dirs-not-top sh -c '! echo "$1" | grep -q "  x.c\$"' sh "$e"
+z1="$(key dz)"; echo changed > "$W/dz/a/x.c"; z2="$(key dz)"
+check dstar-zero-edit differ "$z1" "$z2"
+decl dz '**/*.c'; e="$(explain dz)"
+check dstar-zero-top sh -c 'echo "$1" | grep -q "  x.c\$" && echo "$1" | grep -q "  a/b/y.c\$"' sh "$e"
+
+# spec: scripts/lib/input-key.sh ik_toolpath "tools-one-word" -- only the first word of a
+#       multi-word tool variable could be keyed (ccache, not the clang it runs), so none is.
+repo tw; echo 1 > "$W/tw/f"; decl tw 'f'
+tool_multi() ( CC="$W/tool.bin $W/tool.bin"; failing tw 'CC has more than one word; set it to a single path' )
+check tools-multi-word tool_multi
+mkdir -p "$W/sp ace"; echo 'spaced' > "$W/sp ace/cc1"; chmod +x "$W/sp ace/cc1"
+tool_space() ( PATH="$W/sp ace:$PATH"; CC=cc1; failing tw 'CC is a path with a space' )
+check tools-path-space tool_space
+
+# spec: scripts/lib/input-key.sh ik_glob "bare-dir" -- a directory named without a glob matches no
+#       file, so the reason says what to write instead.
+repo bd; mkdir -p "$W/bd/src"; echo 1 > "$W/bd/src/x.c"; decl bd 'src'
+check bare-dir failing bd 'src is a directory; use src/**'
+
+# spec: scripts/lib/input-key.sh ik_lines_main "dotdot" -- an input outside the repo (or the $VAR
+#       tree) is refused like an absolute one.
+repo dd; mkdir -p "$W/dd/a/..x"; echo 1 > "$W/dd/a/x"; echo 1 > "$W/dd/a/..x/f"; echo 1 > "$W/outside"
+decl dd '../outside'; check dotdot-lead failing dd '.. in input ../outside'
+decl dd 'a/../a/x'; check dotdot-mid failing dd '.. in input a/../a/x'
+decl dd 'a/..'; check dotdot-tail failing dd '.. in input a/..'
+dotdot_var() ( FOO_DIR="$W/dd/a"; decl dd '$FOO_DIR/../outside'; failing dd '.. in input $FOO_DIR/../outside' )
+check dotdot-var dotdot_var
+decl dd 'a/..x/*'; check dotdot-name-ok is_hex64 "$(key dd)"
+
 # spec: tests/input-key-test.sh "pass-*" -- each case gets its own cache root, and the repo name is fixed so the layout is known.
 pass_env() { SHIPYARD_CACHE_ROOT="$W/$1"; SHIPYARD_REPO_NAME=passrepo; export SHIPYARD_CACHE_ROOT SHIPYARD_REPO_NAME; }
 # spec: tests/input-key-test.sh "pass-subset" -- refused CMD...: CMD must return exactly 1; a missing function returns 127 and must not pass as a refusal.

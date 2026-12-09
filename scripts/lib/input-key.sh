@@ -7,8 +7,9 @@
 #          declaring file, this library, the tools (CC CXX AR NM LIPO LD OTOOL, SHIPYARD_KEY_TOOLS),
 #          their macOS package receipts, the SDK and the host; input_key_explain prints those lines.
 #          Both run from the repo root. Return 1, naming the reason on stderr, when no key can be
-#          made: an unreadable input, a glob matching no file, an unset or malformed VAR, a symlink
-#          loop. INPUT_KEY_LIB names this file for the helper:input-key line when the shell cannot
+#          made: an unreadable input, a glob matching no file, a bare directory (write dir/**), a ..
+#          segment, an unset or malformed VAR, a symlink loop, a tool variable of more than one word
+#          or a tool path with a space. **/ matches zero or more directories. INPUT_KEY_LIB names this file for the helper:input-key line when the shell cannot
 #          (dash; bash finds it through BASH_SOURCE). Definitions only, like vercmp.sh.
 
 # spec: tests/input-key-test.sh -- a sourced file cannot learn its own path under dash, so bash's
@@ -122,20 +123,29 @@ ik_walk() (
 )
 
 # spec: tests/input-key-test.sh "glob-star" -- ik_glob BASE GLOB NAMEPFX ERRFILE CTX: expand GLOB (relative to BASE, or to the repo root when BASE
-#       is empty). Static prefix = up to the last / before the first * or ?; ** -> .*, * -> [^/]*,
-#       ? -> [^/], other regex characters escaped.
+#       is empty). Static prefix = up to the last / before the first * or ?; **/ -> (.*/)? (zero or
+#       more directories, "dstar-zero"), any other ** -> .*, * -> [^/]*, ? -> [^/], other regex
+#       characters escaped. A GLOB with no * or ? that names a directory matches no file, so it is
+#       refused with the glob to write instead ("bare-dir").
 ik_glob() (
   base=$1; glob=$2; pfx=$3; errf=$4; ctx=$5
+  root=${base:-.}
   case $glob in
     *[\*\?]*) head=${glob%%[*?]*}; case $head in */*) prefix=${head%/*};; *) prefix=;; esac;;
-    *) prefix=$glob;;
+    *) prefix=$glob
+       case $root in /) dir=$root$prefix;; *) dir=$root/$prefix;; esac
+       if [ -d "$dir" ]; then
+         echo "input-key: ${ctx%/} is a directory; use ${ctx%/}/**" >&2
+         return 1
+       fi;;
   esac
-  root=${base:-.}
   case $root in /) dir=$root$prefix;; *) dir=$root${prefix:+/$prefix};; esac
+  # platform: (.*/)? is a group with ?, which BSD awk, mawk and gawk all read as ERE.
   re="$(IK_GLOB="$glob" awk '
     BEGIN { g = ENVIRON["IK_GLOB"]; out = "^"; n = length(g)
       for (i = 1; i <= n; i++) { c = substr(g, i, 1)
-        if (c == "*") { if (substr(g, i + 1, 1) == "*") { out = out ".*"; i++ } else out = out "[^/]*" }
+        if (c == "*" && substr(g, i + 1, 2) == "*/") { out = out "(.*/)?"; i += 2 }
+        else if (c == "*") { if (substr(g, i + 1, 1) == "*") { out = out ".*"; i++ } else out = out "[^/]*" }
         else if (c == "?") out = out "[^/]"
         else if (index(".[]()+{}|^$\\", c)) out = out "\\" c
         else out = out c }
@@ -148,14 +158,20 @@ ik_validvar() {
   return 0
 }
 
-# spec: tests/input-key-test.sh "tools" -- ik_toolpath NAME VALUE: the file a tool variable names (first word; looked up when not a path).
-ik_toolpath() {
+# spec: tests/input-key-test.sh "tools", "tools-multi-word", "tools-path-space" -- ik_toolpath NAME
+#       VALUE: the file a tool variable names (looked up when not a path). A VALUE of more than one
+#       word ("ccache clang") or a file whose path has a space gives no key: keying one word would
+#       miss the tool that word runs, so the variable must be a single path without spaces.
+ik_toolpath() (
   set -f
+  # platform: word splitting is intended -- it counts VALUE's words, globbing off.
   set -- "$1" $2
+  [ $# -le 2 ] || { echo "input-key: $1 has more than one word; set it to a single path" >&2; return 1; }
   case $2 in */*) p=$2;; *) p="$(command -v "$2" 2>/dev/null)" || p=;; esac
   [ -n "$p" ] && [ -f "$p" ] && [ -r "$p" ] || { echo "input-key: cannot find tool $1=$2" >&2; return 1; }
+  case $p in *' '*) echo "input-key: $1 is a path with a space ($p); set it to a single path without spaces" >&2; return 1;; esac
   printf '%s\n' "$p"
-}
+)
 
 ik_lines_main() (
   decl=${1#./}; t=$2
@@ -163,6 +179,9 @@ ik_lines_main() (
   [ -f "$decl" ] && [ -r "$decl" ] || { echo "input-key: cannot read declaring file $decl" >&2; return 1; }
   ik_tokens "$decl" > "$t.tok"
   while IFS= read -r tok; do
+    # spec: tests/input-key-test.sh "dotdot-*" -- a .. segment leaves the repo or the $VAR tree,
+    #       like an absolute path; a name that merely starts with .. is fine.
+    case /$tok/ in */../*) echo "input-key: $decl: .. in input $tok (inputs stay inside the repo or a \$VAR tree)" >&2; return 1;; esac
     case $tok in
       '$'*)
         rest=${tok#\$}; var=${rest%%/*}
