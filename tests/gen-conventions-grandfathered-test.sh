@@ -139,10 +139,22 @@ mkprod() {  # $1 = name, $2 = yes: the release carries its standalone archive
 }
 mksrc india yes; mkprod india no
 mksrc juliet yes; mkprod juliet yes
-printf '.github\nalpha\nbravo\ncharlie\ndelta\necho\nfoxtrot\ngolf\nhotel\nindia\njuliet\n' > "$work/repos"
+# spec: scripts/gen-conventions-grandfathered.sh -- kilo has one finding of each kind fleet's newer rules
+#       grandfather: a test that spells out the upstream version, a step that runs one test file, a build
+#       script that names Apple's clang, and a vendored clone_pinned.sh.
+mksrc kilo yes; k="$work/src/kilo"; mkdir -p "$k/tests" "$k/build" "$k/scripts"
+printf '1.2.3\n' > "$k/UPSTREAM_VERSION"
+printf '#!/bin/sh\ngrep -qx 1.2.3 UPSTREAM_VERSION\n' > "$k/tests/version-test.sh"
+printf '      - run: sh tests/version-test.sh\n' >> "$k/.github/workflows/release.yml"
+printf '#!/bin/sh\n/usr/bin/clang -c x.c\n' > "$k/build/build.sh"
+printf '#!/bin/sh\n' > "$k/scripts/clone_pinned.sh"
+(cd "$k" && git add -A && git -c user.name=t -c user.email=t@t commit -q -m kinds) || exit 1
+printf '.github\nalpha\nbravo\ncharlie\ndelta\necho\nfoxtrot\ngolf\nhotel\nindia\njuliet\nkilo\n' > "$work/repos"
 
 out="$(sh "$G" "$work/clones" 2>"$work/err")" || { echo "FAIL: generator failed: $(cat "$work/err")"; exit 1; }
-want='cxxabi golf usr/local/mavergreen/golf/bin/throws
+want='apple-clang kilo build/build.sh
+clone-pinned kilo scripts/clone_pinned.sh
+cxxabi golf usr/local/mavergreen/golf/bin/throws
 linux-gate alpha release.yml:build
 linux-gate charlie release.yml:build
 linux-gate charlie release.yml:modern-smoke
@@ -153,6 +165,7 @@ linux-gate golf release.yml:build
 linux-gate hotel release.yml:build
 linux-gate india release.yml:build
 linux-gate juliet release.yml:build
+linux-gate kilo release.yml:build
 macos-runner alpha release.yml:build
 macos-runner charlie release.yml:build
 macos-runner charlie release.yml:modern-smoke
@@ -163,13 +176,16 @@ macos-runner golf release.yml:build
 macos-runner hotel release.yml:build
 macos-runner india release.yml:build
 macos-runner juliet release.yml:build
+macos-runner kilo release.yml:build
 modern-smoke charlie release.yml:modern-smoke
 modern-smoke delta release.yml:modern-smoke
 modern-smoke echo release.yml:modern-smoke
 modern-smoke golf release.yml:modern-smoke
 modern-smoke hotel release.yml:modern-smoke
-standalone india india'
-[ "$out" = "$want" ] || { echo "FAIL: a repo with no workflows must not swallow the repos after it; delta ships an undeclared arm64 tool, echo declares one with no job, foxtrot's arm64 is its updater's; the generator lists golf, whose latest release defines ___cxa_throw, and not hotel, which declares it; india ships its product with no standalone archive, juliet with one: got [$out]"; exit 1; }
+standalone india india
+tests-enumerated kilo .github/workflows/release.yml
+upstream-literal kilo tests/version-test.sh'
+[ "$out" = "$want" ] || { echo "FAIL: a repo with no workflows must not swallow the repos after it; delta ships an undeclared arm64 tool, echo declares one with no job, foxtrot's arm64 is its updater's; the generator lists golf, whose latest release defines ___cxa_throw, and not hotel, which declares it; india ships its product with no standalone archive, juliet with one; kilo has one line of each newer kind: got [$out]"; exit 1; }
 [ -f "$work/clones/.gen-conventions-grandfathered" ] || { echo "FAIL: the generator must mark the directory it owns"; exit 1; }
 
 out="$(sh "$G" "$work/clones" 2>"$work/err")" || { echo "FAIL: a rerun in an owned directory must refresh: $(cat "$work/err")"; exit 1; }
