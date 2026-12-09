@@ -10,7 +10,7 @@ LIB="$here/../scripts/lib/input-key.sh"
 # spec: scripts/lib/input-key.sh header -- a sourced library cannot name its own file under dash, so
 #       the caller says where it lives; the helper:input-key line hashes that file.
 INPUT_KEY_LIB="$LIB"; export INPUT_KEY_LIB
-unset CC CXX AR NM LIPO LD OTOOL SHIPYARD_KEY_TOOLS SDKROOT FOO_DIR || true
+unset CC CXX AR NM LIPO LD OTOOL SHIPYARD_KEY_TOOLS SDKROOT FOO_DIR CI SHIPYARD_TEST_DEPTH SHIPYARD_NO_CACHE || true
 . "$LIB"
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/input-key-test.XXXXXX")"
@@ -137,6 +137,67 @@ check helper sh -c 'echo "$1" | grep -q "  helper:input-key\$"' sh "$e"
 repo ml; echo 1 > "$W/ml/p"; echo 2 > "$W/ml/q"; decl ml 'p' 'q'
 e="$(explain ml)"
 check multi-line sh -c 'echo "$1" | grep -q "  p\$" && echo "$1" | grep -q "  q\$"' sh "$e"
+
+# spec: tests/input-key-test.sh "pass-*" -- each case gets its own cache root, and the repo name is fixed so the layout is known.
+pass_env() { SHIPYARD_CACHE_ROOT="$W/$1"; SHIPYARD_REPO_NAME=passrepo; export SHIPYARD_CACHE_ROOT SHIPYARD_REPO_NAME; }
+# spec: tests/input-key-test.sh "pass-subset" -- refused CMD...: CMD must return exactly 1; a missing function returns 127 and must not pass as a refusal.
+refused() { _rc=0; "$@" || _rc=$?; [ "$_rc" -eq 1 ]; }
+pass_roundtrip() (
+  pass_env rt
+  record_pass tests/t.sh keyA || return 1
+  pass_recorded tests/t.sh keyA || return 1
+  [ -f "$W/rt/passes/passrepo/keyA/t.sh" ] || return 1
+  # spec: tests/input-key-test.sh "pass-roundtrip" -- the mktemp file is renamed away, so the key directory holds only the record
+  [ "$(ls -A "$W/rt/passes/passrepo/keyA")" = t.sh ]
+)
+pass_other_key() (
+  pass_env ok
+  record_pass tests/t.sh keyA || return 1
+  refused pass_recorded tests/t.sh keyB || return 1
+  [ ! -e "$W/ok/passes/passrepo/keyB" ]
+)
+pass_subset() (
+  pass_env sub
+  SHIPYARD_TEST_DEPTH=subset
+  refused record_pass tests/t.sh keyA || return 1
+  # spec: tests/input-key-test.sh "pass-subset" -- the refusal comes before any directory is made, so the passes tree must not exist
+  [ ! -e "$W/sub/passes" ]
+)
+pass_depth_full() (
+  pass_env full
+  SHIPYARD_TEST_DEPTH=full
+  record_pass tests/t.sh keyA || return 1
+  [ -f "$W/full/passes/passrepo/keyA/t.sh" ]
+)
+pass_ci() (
+  pass_env ci
+  record_pass tests/t.sh keyA || return 1
+  CI=true
+  refused pass_recorded tests/t.sh keyA || return 1
+  refused record_pass tests/t.sh keyB || return 1
+  [ ! -e "$W/ci/passes/passrepo/keyB" ]
+)
+pass_ci_empty() (
+  pass_env cie
+  CI=
+  record_pass tests/t.sh keyA || return 1
+  pass_recorded tests/t.sh keyA
+)
+pass_no_cache() (
+  pass_env nc
+  record_pass tests/t.sh keyA || return 1
+  SHIPYARD_NO_CACHE=1
+  refused pass_recorded tests/t.sh keyA || return 1
+  refused record_pass tests/t.sh keyB || return 1
+  [ ! -e "$W/nc/passes/passrepo/keyB" ]
+)
+check pass-roundtrip pass_roundtrip
+check pass-other-key pass_other_key
+check pass-subset pass_subset
+check pass-depth-full pass_depth_full
+check pass-ci pass_ci
+check pass-ci-empty pass_ci_empty
+check pass-no-cache pass_no_cache
 
 if [ "$fails" -ne 0 ]; then echo "FAIL: input-key: $fails case(s)"; exit 1; fi
 echo "PASS: input-key"
