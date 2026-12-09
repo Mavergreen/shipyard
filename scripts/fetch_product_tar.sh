@@ -41,5 +41,5 @@ shipyard_lock_take "$DEST.lock" "${SHIPYARD_LOCK_WAIT:-900}" || { echo "fetch_pr
 trap 'shipyard_lock_release "$DEST.lock"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-python3 "$SELF/product-tar.py" "$CACHE/$ASSET" "$TOP" "$SHA" "$DEST"
+python3 "$SELF/product-tar.py" --top "$TOP" "$CACHE/$ASSET" "$SHA" "$DEST"
 printf '%s\n' "$DEST"

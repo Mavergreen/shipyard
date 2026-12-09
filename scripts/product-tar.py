@@ -175,6 +175,9 @@ if __name__ == '__main__':
     try:
         if sys.argv[1] == '--trusted':
             sys.exit(0 if trusted(Path(sys.argv[3]), sys.argv[2]) else 1)
-        install(Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]))
+        if sys.argv[1] == '--top':
+            install(Path(sys.argv[3]), sys.argv[2], sys.argv[4], Path(sys.argv[5]))
+        else:
+            install(Path(sys.argv[1]), f'opt/mavergreen/{sys.argv[2]}', sys.argv[3], Path(sys.argv[4]))
     except (OSError, ValueError, RuntimeError, tarfile.TarError) as error:
         sys.exit(f'product-tar: {error}')

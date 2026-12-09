@@ -117,25 +117,25 @@ PY
 }
 @test 'product-tar.py takes a destination beneath a symlinked ancestor' {
   fixture
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/direct"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/direct"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [ "$(cat "$WORK/direct/bin/tool")" = W ] && [ -L "$WORK/direct/bin/alias" ]
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/direct"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/direct"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
 @test 'product-tar.py refuses a symlinked destination and a symlink within the tree' {
   fixture
   mkdir "$WORK/real"
   ln -s real "$WORK/linked"
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/linked"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/linked"
   [ "$status" -ne 0 ]
   [[ "$output" == *"destination must not be a symlink"* ]] || { echo "$output"; return 1; }
   [ -z "$(ls "$WORK/real")" ]
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/direct"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/direct"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   mv "$WORK/direct/bin" "$WORK/direct/other"
   ln -s other "$WORK/direct/bin"
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/direct"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/direct"
   [ "$status" -ne 0 ]
   [[ "$output" == *": bin"* ]] || { echo "$output"; return 1; }
 }
@@ -169,4 +169,9 @@ PY
 @test 'an unknown platform, or --platform with no value, is a usage error' {
   run sh "$HELPER" --platform beos widget 1.0 "$DEST"; [ "$status" -eq 2 ]
   run sh "$HELPER" --platform; [ "$status" -eq 2 ]
+}
+@test 'product-tar.py ARCHIVE SHORT SHA DEST keeps meaning opt/mavergreen/SHORT, as release workflows call it' {
+  fixture
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/direct"
+  [ "$status" -eq 0 ] && [ "$(cat "$WORK/direct/bin/tool")" = W ]
 }
