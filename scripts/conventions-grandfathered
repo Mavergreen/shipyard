@@ -39,7 +39,6 @@ standalone ca-certs ca-certs
 standalone cctools cctools
 standalone cmake cmake
 standalone codex-cli codex-cli
-standalone ed25519 ed25519
 standalone fd fd
 standalone jdk-25 jdk25
 standalone longboat longboat
