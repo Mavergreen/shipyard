@@ -14,7 +14,8 @@
 #          or text file may then name /usr/local/mavergreen/S where S, a whole path component, is in
 #          its requires (SHORT or SHORT>=FLOOR, read by scripts/lib/requires.sh with fetch_stevedore.sh's
 #          stevedore); naming the archive's own SHORT is a self-reference, and any other S an
-#          undeclared dependency. A Mach-O or other binary file holding the string, and documentation
+#          undeclared dependency. /usr/local/mavergreen/etc/SHORT and var/SHORT, the product's own
+#          config and state homes that upgrades keep (QUEUE 260), are no finding; another product's are. A Mach-O or other binary file holding the string, and documentation
 #          naming it (under share/man, share/doc or share/info, or a README*, LICENSE*, NOTICE* or
 #          CHANGELOG* at any depth), is a warning on stdout, never a finding. DIR's (default .)
 #          INGREDIENTS.md, read by deviations.sh, may declare "- standalone-text:<glob>: <reason>": a
@@ -194,12 +195,19 @@ while IFS= read -r f; do
           S = ""
           if (c == "/") { match(substr(rest, 2), /^[A-Za-z0-9._+-]*/); S = substr(rest, 2, RLENGTH) }
           if (S != "" && index(" " reqs " ", " " S " ") > 0) continue
+          if (S == "etc" || S == "var") {
+            T = ""; r2 = substr(rest, 2 + RLENGTH)
+            if (substr(r2, 1, 1) == "/") { match(substr(r2, 2), /^[A-Za-z0-9._+-]*/); T = substr(r2, 2, RLENGTH) }
+            if (T == short) continue
+            S = S "/" T
+          }
           k = (S == short) ? "self" : "undeclared"
           if ((k SUBSEP S) in seen) continue
           seen[k SUBSEP S] = 1
           where = "line " ln ": " substr(s, 1, 120)
           if (k == "self") print r " names /usr/local/mavergreen/" S ", the product'"'"'s own prefix: a self-reference (relocation bug) (" where ")"
           else if (S == "") print r " names /usr/local/mavergreen itself: an undeclared dependency (" where ")"
+          else if (S ~ /^(etc|var)\//) print r " names /usr/local/mavergreen/" S ", which is not this product'"'"'s own " substr(S, 1, 3) " directory (" short "): an undeclared dependency (" where ")"
           else print r " names /usr/local/mavergreen/" S ": an undeclared dependency; add " S " to the requires or drop the path (" where ")"
         }
       }' > "$t/hits"
