@@ -40,10 +40,10 @@ ik_efile() {
   printf '%s  %s\n' "$ik_d" "$1"
 }
 
-# spec: tests/check-comments-test.sh "inputs_header" -- ik_header_end FILE: how many lines the file's leading comment header holds, on stdout.
+# spec: Mavergreen/fleet comments-cite -- ik_header_end FILE: how many lines the file's leading comment header holds, on stdout.
 #       The header is the comment block before the first line that does not start with "#" (a blank
-#       line ends it); a #! first line belongs to it. The one definition of "leading comment header",
-#       shared by ik_tokens and scripts/check-comments.sh so the two cannot drift.
+#       line ends it); a #! first line belongs to it. comments-cite reads an "# inputs:" line in that
+#       header as ik_tokens does: a directive, not a comment.
 ik_header_end() {
   awk '/^#/ { n = NR; next } { exit } END { print n + 0 }' "$1"
 }
