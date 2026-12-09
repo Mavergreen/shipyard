@@ -16,6 +16,9 @@ REASONS="$ROOT/comment-reasons"
 #       14 consumer repos green until each has swept; the path is the REPO's, never shipyard's
 #       installed prefix, since consumers run this script from there.
 [ -f "$REASONS" ] || exit 0
+# spec: tests/check-comments-test.sh "inputs_header" -- the leading comment header is input-key.sh's
+#       definition (ik_header_end), sourced rather than copied so the two cannot drift.
+. "$(dirname "$0")/lib/input-key.sh"
 alt="$(tr '\n' '|' < "$REASONS" | sed 's/|$//')"
 
 _tmp="${TMPDIR:-/tmp}"
@@ -60,7 +63,8 @@ fi
 rc=0
 while IFS= read -r f; do
   [ -f "$f" ] || continue
-  awk -v FNAME="$f" -v ALT="$alt" -v COUNTFILE="$countfile" '
+  hend="$(ik_header_end "$f")"
+  awk -v FNAME="$f" -v HEND="$hend" -v ALT="$alt" -v COUNTFILE="$countfile" '
     BEGIN { split(ALT, r, "|"); for (i in r) ok[r[i]] = 1 }
 
     # spec: SKILL.md "Comments cite a reason" -- counting occurrences of a
@@ -121,6 +125,9 @@ while IFS= read -r f; do
     !/^[ \t]*#/ { intag = 0; inusage = 0; next }
 
     /^[ \t]*#[ \t]*shellcheck/ { next }
+    # spec: tests/check-comments-test.sh "inputs_header" -- "# inputs:" inside the leading header is
+    #       a directive read by input-key.sh, not a reason; the same text lower down is prose.
+    FNR <= HEND && /^#[ \t]*inputs:/ { intag = 0; inusage = 0; next }
     # spec: SKILL.md "Comments cite a reason" -- a continuation is recognized by
     #       indentation of its content past the label, not by the column of the leading "#":
     #       that character sits in column 1 for every left-margin comment, tag line and

@@ -53,6 +53,40 @@ run_it
 exit 0
 EOF
 
+# spec: scripts/lib/input-key.sh ik_header_end -- an "# inputs:" line in the leading comment block is
+#       a directive for input-key.sh, not a reason; below the header it is prose and needs one.
+ok inputs_header <<'EOF'
+# platform: host-agnostic
+# inputs: scripts/foo.sh tests/data/**
+set -eu
+EOF
+
+ok inputs_header_after_shebang <<'EOF'
+#!/bin/sh
+# inputs: scripts/foo.sh "a name.txt"
+set -eu
+EOF
+
+bad inputs_below_header 'unknown reason "inputs"' <<'EOF'
+#!/bin/sh
+set -eu
+# inputs: scripts/foo.sh
+echo hi
+EOF
+
+bad inputs_after_blank_line 'unknown reason "inputs"' <<'EOF'
+# platform: host-agnostic
+
+# inputs: scripts/foo.sh
+echo hi
+EOF
+
+bad inputs_shebang_not_first 'unknown reason "inputs"' <<'EOF'
+echo hi
+#!/bin/sh
+# inputs: scripts/foo.sh
+EOF
+
 ok tagged_platform <<'EOF'
 #!/bin/sh
 # platform: 10.9's BSD mktemp rejects a bare -d

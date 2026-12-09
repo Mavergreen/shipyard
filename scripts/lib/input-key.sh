@@ -40,10 +40,20 @@ ik_efile() {
   printf '%s  %s\n' "$ik_d" "$1"
 }
 
-# spec: tests/input-key-test.sh "multi-line" -- ik_tokens FILE: the whitespace-split words of every "# inputs:" line in the header (the comment
-#       block before the first non-comment line; a #! first line is allowed), one per line.
+# spec: tests/check-comments-test.sh "inputs_header" -- ik_header_end FILE: how many lines the file's leading comment header holds, on stdout.
+#       The header is the comment block before the first line that does not start with "#" (a blank
+#       line ends it); a #! first line belongs to it. The one definition of "leading comment header",
+#       shared by ik_tokens and scripts/check-comments.sh so the two cannot drift.
+ik_header_end() {
+  awk '/^#/ { n = NR; next } { exit } END { print n + 0 }' "$1"
+}
+
+# spec: tests/input-key-test.sh "multi-line" -- ik_tokens FILE: the whitespace-split words of every "# inputs:" line in the header (see
+#       ik_header_end), one per line.
 ik_tokens() {
-  awk '
+  ik_he="$(ik_header_end "$1")" || return 1
+  awk -v HEND="$ik_he" '
+    NR > HEND { exit }
     NR == 1 && /^#!/ { next }
     /^#/ {
       if ($0 !~ /^#[ \t]*inputs:/) next
@@ -58,8 +68,7 @@ ik_tokens() {
       }
       if (has) print tok
       next
-    }
-    { exit }' "$1"
+    }' "$1"
 }
 
 # spec: tests/input-key-test.sh "symlink-loop-2" -- ik_loopchk R STACK DEPTH ERRFILE CTX: R is a
