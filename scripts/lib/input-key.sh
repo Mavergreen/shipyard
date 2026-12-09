@@ -280,36 +280,41 @@ ik_pass_off() {
   return 1
 }
 
-# spec: tests/input-key-test.sh "pass-roundtrip" -- ik_pass_path TEST KEY: the record's path, under the cache
-#       root and the repo name, so every worktree of one repo shares its passes.
+# spec: tests/input-key-test.sh "pass-roundtrip", "pass-bad-key", "pass-bad-test" -- ik_pass_path TEST KEY: the
+#       record's path, under the cache root and the repo name, so every worktree of one repo shares its
+#       passes. KEY must be one path component ([A-Za-z0-9._-], not . or ..) and TEST must have a
+#       basename that is not empty, . or .. ; otherwise 1, so nothing is written outside the passes tree.
 ik_pass_path() {
+  case $2 in ''|*[!A-Za-z0-9._-]*|.|..) return 1;; esac
+  case ${1##*/} in ''|.|..) return 1;; esac
   printf '%s/passes/%s/%s/%s\n' "$(ik_cache_root)" "$(ik_repo_name)" "$2" "${1##*/}"
 }
 
 # spec: tests/input-key-test.sh "pass-roundtrip", "pass-other-key" -- pass_recorded TEST KEY: 0 when the record
-#       for TEST at KEY exists; 1 when it does not, or when this run is off (ik_pass_off).
-pass_recorded() {
+#       for TEST at KEY exists; 1 when it does not, the names are invalid, or this run is off (ik_pass_off).
+pass_recorded() (
   ik_pass_off && return 1
-  ik_pp="$(ik_pass_path "$1" "$2")"
+  ik_pp="$(ik_pass_path "$1" "$2")" || return 1
   [ -f "$ik_pp" ]
-}
+)
 
 # spec: tests/input-key-test.sh "pass-subset", "pass-depth-full" -- record_pass TEST KEY: 1 with nothing
 #       created when this run is off or at subset depth (SHIPYARD_TEST_DEPTH=subset exactly; unset
-#       or full is full). Otherwise the key goes into a mktemp file beside the record, in the same
-#       directory so the mv is one rename, and the mv puts it in place: a reader sees the whole record or none.
+#       or full is full), or when the names are invalid. Otherwise the key goes into a mktemp file beside
+#       the record, in the same directory so the mv is one rename, and the mv puts it in place: a reader
+#       sees the whole record or none.
 # platform: 10.9's mktemp needs a template with trailing X's; a bare mktemp -d is refused.
-record_pass() {
+record_pass() (
   ik_pass_off && return 1
   [ "${SHIPYARD_TEST_DEPTH-}" = subset ] && return 1
-  ik_pp="$(ik_pass_path "$1" "$2")"
+  ik_pp="$(ik_pass_path "$1" "$2")" || return 1
   ik_pd="${ik_pp%/*}"
   mkdir -p "$ik_pd" || return 1
   ik_pt="$(mktemp "$ik_pd/${ik_pp##*/}.XXXXXX")" || return 1
   if printf '%s\n' "$2" > "$ik_pt" && mv "$ik_pt" "$ik_pp"; then return 0; fi
   rm -f "$ik_pt"
   return 1
-}
+)
 
 # spec: tests/input-key-fixture-test.sh "honesty-undeclared" -- ik_stage DECL DIR: copy the declaring
 #       file and every declared repo-relative input (no tool:, pkg:, sdk:, host:, helper:, decl: or

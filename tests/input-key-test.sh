@@ -191,6 +191,34 @@ pass_no_cache() (
   refused record_pass tests/t.sh keyB || return 1
   [ ! -e "$W/nc/passes/passrepo/keyB" ]
 )
+pass_no_cache_yes() (
+  pass_env ncy
+  record_pass tests/t.sh keyA || return 1
+  SHIPYARD_NO_CACHE=yes
+  refused pass_recorded tests/t.sh keyA || return 1
+  refused record_pass tests/t.sh keyB || return 1
+  [ ! -e "$W/ncy/passes/passrepo/keyB" ]
+)
+# spec: tests/input-key-test.sh "pass-bad-key" -- an empty, slash-bearing, dot or dotdot KEY is refused by both
+#       functions before any directory is made, so the cache root itself must not exist.
+pass_bad_key() (
+  pass_env bk
+  for k in '' '../x' '..' '.' 'a/b'; do
+    refused record_pass tests/t.sh "$k" || return 1
+    refused pass_recorded tests/t.sh "$k" || return 1
+  done
+  [ ! -e "$W/bk" ]
+)
+# spec: tests/input-key-test.sh "pass-bad-test" -- a TEST whose basename is empty, . or .. is refused by both
+#       functions before any directory is made, so the cache root itself must not exist.
+pass_bad_test() (
+  pass_env bt
+  for t in '' 'tests/' 'tests/..' '..'; do
+    refused record_pass "$t" keyA || return 1
+    refused pass_recorded "$t" keyA || return 1
+  done
+  [ ! -e "$W/bt" ]
+)
 check pass-roundtrip pass_roundtrip
 check pass-other-key pass_other_key
 check pass-subset pass_subset
@@ -198,6 +226,9 @@ check pass-depth-full pass_depth_full
 check pass-ci pass_ci
 check pass-ci-empty pass_ci_empty
 check pass-no-cache pass_no_cache
+check pass-no-cache-yes pass_no_cache_yes
+check pass-bad-key pass_bad_key
+check pass-bad-test pass_bad_test
 
 if [ "$fails" -ne 0 ]; then echo "FAIL: input-key: $fails case(s)"; exit 1; fi
 echo "PASS: input-key"
