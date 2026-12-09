@@ -8,8 +8,9 @@
 #          reference family-conventions.yml (the repos this gate runs in, registered or not), runs a
 #          copy of this gate with an empty grandfathered file in each (and the pinned mavergreen-fleet,
 #          whose rules find every line), and prints what the rules that consult it (no-system-packager's
-#          packager, macos-runner, artifact-conformance, modern-smoke, linux-gate, and shell-portability's
-#          unchecked-subshell, one line per path) find, as sorted
+#          packager, macos-runner, artifact-conformance, modern-smoke, linux-gate, shell-portability's
+#          unchecked-subshell, upstream-literal, tests-enumerated, apple-clang and clone-pinned, one line per
+#          path) find, as sorted
 #          "<check> <repo> <job|path>" lines (standalone's key is the product's short name). shipyard itself is read from this working tree,
 #          and the org's .github profile repo is skipped.
 #          modern-smoke, cxxabi and standalone are also found in what each repo last shipped: the latest release's pkgs and standalone archives,
@@ -68,6 +69,10 @@ while read -r repo; do
         -e "s|^[^ ]*: modern-smoke: .*|modern-smoke $repo release.yml:modern-smoke|p" \
         -e "s|^[^ ]*:[0-9]*: macos-needs-linux-first: \(linux-gate\) \([^ ]*\): .*|\1 $repo \2|p" \
         -e "s|^\([^ :]*\):[0-9]*: shell-portability: uses an unchecked subshell.*|unchecked-subshell $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: upstream-version-not-hardcoded: .*|upstream-literal $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: tests-not-enumerated: .*|tests-enumerated $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: apple-clang-declared: .*|apple-clang $repo \1|p" \
+        -e "s|^\([^ :]*\): no-vendored-clone-pinned: .*|clone-pinned $repo \1|p" \
         -e "s|.*builds a \.pkg (\([^ )]*\) via stevedore).*|artifact-conformance $repo \1|p"
   rc=0; view="$(gh release view --repo "Mavergreen/$repo" --json tagName,assets --jq '.tagName, (.assets[].name)' </dev/null 2>"$tmp/err")" || rc=$?
   if [ "$rc" -ne 0 ]; then
