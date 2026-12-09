@@ -294,7 +294,8 @@ exits when clang22's Linux archive ships a libc++ for Linux targets.
 
 **Apple's clang is a declared deviation, never a default** (fleet's `apple-clang-declared`): only a Mac
 has it, so a build that needs it cannot move to Linux, and it is allowed only where clang22 cannot do
-the job. The products that use it today are leftovers from before this rule, queued to move, not
+the job: declare it in INGREDIENTS.md as `- apple-clang:<path>: <reason>`, naming the shared fix that
+retires it. The products that use it today are leftovers from before this rule, queued to move, not
 exceptions to copy.
 
 ## The toolchain: one product, default target 10.9 x86_64
@@ -881,7 +882,7 @@ suffix** moves for a packaging-only re-release (recipe/patch/updater/CA change, 
   one file — declaring the whole file own-upstream skips every repackage, and declaring it not-own
   publishes twice (`-mavericks.1` from the push, `.2` from the dispatched repackage).
 - **A test that hardcodes the upstream version fails its own CI on the next Renovate bump** and blocks
-  the automerge (fleet's `upstream-version-not-hardcoded`).
+  the automerge; read it from `UPSTREAM_VERSION` (fleet's `upstream-version-not-hardcoded`).
 - **When upstream ships several concurrently-supported lines** users want independently (Go minors,
   Node majors), each line is its own REPO — never a track folded into one `UPSTREAM_VERSION`, and
   never a `lines/` directory either. See the next section.
@@ -2220,8 +2221,9 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   `sign_and_appcast.sh` feeds the key to `ed25519-sign -f -` with `printenv SPARKLE_PRIVATE_KEY |`, so
   the shell never expands it — neither `ps` nor `sh -x` can show it — and
   `tests/sign_and_appcast_key.bats` runs it under `sh -x` and fails on any 16-character piece of the
-  key. Anything of your own keeps it unexpanded too (fleet's `signing-key-unexpanded`), and never
-  decodes, slices, or writes it anywhere. Until 2026-09-10 the key was an argv to
+  key. In anything of your own, never expand `$SPARKLE_PRIVATE_KEY`, and never decode, slice, or write
+  the key anywhere; fleet's `signing-key-unexpanded` checks tracked shell scripts and workflow `run:`
+  text for an expansion. Until 2026-09-10 the key was an argv to
   `ed25519-sign -s`, beside a comment saying it never was.
 - **Every signing run proves its logs don't carry the key — before publishing.** A signing product's
   `release.yml` calls `scan-for-key.yml` between the job that signs and `publish-release.yml` (the
@@ -3622,10 +3624,11 @@ in the same commit.
   names the file, or a `tests/lib` helper it sources), the file FAILS. A child that died, and whose
   status the test checked, is not the test's death. The runner holds itself to the same rule. A test
   run by hand outside the runner has no such net: read its last line, not only its exit status.
-- **CI runs the suite** (fleet's `tests-not-enumerated`); a list left `macports-legacy-support` with nine
-  test files it had not run since each was written — two of which had rotted: one asserting Renovate's
-  pre-migration `fileMatch` key, one checking an `.icns` filename that changed when the repo was
-  renamed. Neither was a product bug; both were invisible because nothing ran them.
+- **Don't list test files in CI; run the suite** (fleet's `tests-not-enumerated`). A list is how
+  `macports-legacy-support` ended up with nine test files it had not run since each was written — two
+  of which had rotted: one asserting Renovate's pre-migration `fileMatch` key, one checking an `.icns`
+  filename that changed when the repo was renamed. Neither was a product bug; both were invisible
+  because nothing ran them.
 - **Declare a slow test's inputs, and key reuse by content.** Rule: work may be skipped only when
   its inputs are declared exactly. Put `# inputs: <glob> [<glob> ...]` in the test's header comment
   block (repeat the line as needed). Globs are repo-relative and follow symlinks. `*` and `?` stay
