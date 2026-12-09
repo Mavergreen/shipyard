@@ -113,6 +113,14 @@ with 1 "a wrapper naming its own prefix" "bin/tool names /usr/local/mavergreen/g
 go /usr/local/mavergreen/zig/bin/zig; mk go126-1.26.5-macos-x86_64.tar.gz
 with 1 "a wrapper naming an undeclared product" "bin/tool names /usr/local/mavergreen/zig.*undeclared dependency"
 grep -q 'clang22' "$w/out" && fail "a declared require is no finding: $(cat "$w/out")"
+go /usr/local/mavergreen/etc/go126/go.cnf.d; mk go126-1.26.5-macos-x86_64.tar.gz
+with 0 "a file naming its own etc config home" -
+go /usr/local/mavergreen/var/go126/cache; mk go126-1.26.5-macos-x86_64.tar.gz
+with 0 "a file naming its own var state home" -
+go /usr/local/mavergreen/etc/zig/zig.conf; mk go126-1.26.5-macos-x86_64.tar.gz
+with 1 "a file naming another product's etc home" "names /usr/local/mavergreen/etc/zig, which is not this product's own etc directory"
+go /usr/local/mavergreen/etc; mk go126-1.26.5-macos-x86_64.tar.gz
+with 1 "a file naming the bare etc directory" "names /usr/local/mavergreen/etc/, which is not"
 go /usr/local/mavergreen/clang22x/bin/cc; mk go126-1.26.5-macos-x86_64.tar.gz
 with 1 "a path component that only begins with a require" "/usr/local/mavergreen/clang22x.*undeclared dependency"
 go -; printf 'CC=/usr/local/mavergreen/clang22/bin/clang\nGOROOT_FINAL=/opt/go\n' > "$G/go.env"; mk go126-1.26.5-macos-x86_64.tar.gz

@@ -1,0 +1,1 @@
+The standalone archive check now accepts a product naming its own config and state directories under /usr/local/mavergreen/etc and var, and still refuses another product's.
