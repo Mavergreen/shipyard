@@ -9,8 +9,9 @@
 #          Both run from the repo root. Return 1, naming the reason on stderr, when no key can be
 #          made: an unreadable input, a glob matching no file, a bare directory (write dir/**), a ..
 #          segment, an unset or malformed VAR, a symlink loop, a tool variable of more than one word
-#          or a tool path with a space. **/ matches zero or more directories. INPUT_KEY_LIB names this file for the helper:input-key line when the shell cannot
-#          (dash; bash finds it through BASH_SOURCE). Definitions only, like vercmp.sh.
+#          or a tool path with a space. **/ matches zero or more directories. INPUT_KEY_LIB names
+#          this file for the helper:input-key line when the shell cannot (dash; bash finds it
+#          through BASH_SOURCE). Definitions only, like vercmp.sh.
 
 # spec: tests/input-key-test.sh -- a sourced file cannot learn its own path under dash, so bash's
 #       BASH_SOURCE is the default and INPUT_KEY_LIB the override.
@@ -457,16 +458,22 @@ ik_lock_break() {
 #       tests/fixtures/NAME.fixture.sh produced for the current input key (run from the repo root;
 #       the script gets SRC = the repo root and OUT = the new directory), building it only when no
 #       entry exists. Published entries are read-only, with a .used stamp each hit touches. A miss
-#       takes <key>.lock (holder "host:pid"), waits SHIPYARD_FIXTURE_WAIT seconds for another
+#       takes <key>.lock (holder "<uname -n>:pid"), waits SHIPYARD_FIXTURE_WAIT seconds for another
 #       holder, breaks a lock held by a dead process on this host, rechecks, builds in
 #       <key>.tmp.*, and moves the output into place. A failed build returns 1 and prints the log
 #       path (<key>.log beside the entries, or log in the scratch directory of the modes below).
 #       SHIPYARD_FIXTURE_HONESTY=1 builds against a copy holding only the declared inputs, and
 #       SHIPYARD_NO_CACHE=1 builds against the repo; both print a fresh directory and never touch
 #       the cache.
+# spec: tests/input-key-fixture-test.sh "no-inputs" -- a fixture with no "# inputs:" line would be
+#       keyed on nothing it reads and reused stale, so it is refused before anything is built.
 fixture_path() (
   name=$1
   decl=tests/fixtures/$name.fixture.sh
+  if [ -f "$decl" ] && [ -z "$(ik_tokens "$decl")" ]; then
+    echo "fixture $name: $decl declares no inputs; add a \"# inputs: <glob>...\" line to its header" >&2
+    return 1
+  fi
   key="$(input_key "$decl")" || return 1
   src="$(pwd)"
   if [ -n "${SHIPYARD_FIXTURE_HONESTY-}" ] || [ -n "${SHIPYARD_NO_CACHE-}" ]; then
@@ -487,7 +494,7 @@ fixture_path() (
   if [ -d "$final" ]; then touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
   mkdir -p "$fdir" || return 1
 
-  wait=${SHIPYARD_FIXTURE_WAIT:-7200}; waited=0; me="$(hostname)"
+  wait=${SHIPYARD_FIXTURE_WAIT:-7200}; waited=0; me="$(uname -n)"
   while :; do
     if mkdir "$lock" 2>/dev/null; then break; fi
     holder="$(cat "$lock/holder" 2>/dev/null)" || holder=

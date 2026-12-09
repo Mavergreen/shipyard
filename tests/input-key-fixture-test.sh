@@ -108,11 +108,35 @@ wipe
 mkfix stale 'echo x >> "$COUNT"; echo built > "$2/f"'
 ks="$(keyof stale)"
 sh -c 'exit 0' & dp=$!; wait "$dp" || true
-mkdir -p "$FDIR/$ks.lock"; echo "$(hostname):$dp" > "$FDIR/$ks.lock/holder"
+mkdir -p "$FDIR/$ks.lock"; echo "$(uname -n):$dp" > "$FDIR/$ks.lock/holder"
 rc=0; ps_="$(fx stale 2> "$W/e")" || rc=$?
 check stale-lock-rc0 same_ "$rc" 0
 check stale-lock-built same_ "$(runs)" 1
 check stale-lock-released absent "$FDIR/$ks.lock"
+
+# spec: scripts/lib/input-key.sh fixture_path -- case holder-uname: the host in a holder is
+#       uname -n (POSIX), never a hostname command that some hosts lack or answer differently, so a
+#       hostname on PATH that disagrees must not stop a dead holder's lock from being broken.
+wipe
+mkfix hun 'echo x >> "$COUNT"; echo built > "$2/f"'
+kh="$(keyof hun)"
+mkdir -p "$W/fakebin"; printf '#!/bin/sh\necho not-this-host\n' > "$W/fakebin/hostname"; chmod +x "$W/fakebin/hostname"
+sh -c 'exit 0' & dp=$!; wait "$dp" || true
+mkdir -p "$FDIR/$kh.lock"; echo "$(uname -n):$dp" > "$FDIR/$kh.lock/holder"
+rc=0; ( PATH="$W/fakebin:$PATH"; SHIPYARD_FIXTURE_WAIT=2; export PATH SHIPYARD_FIXTURE_WAIT; fx hun ) > "$W/o" 2> "$W/e" || rc=$?
+check holder-uname-broken same_ "$rc" 0
+check holder-uname-built same_ "$(runs)" 1
+
+# spec: scripts/lib/input-key.sh fixture_path -- case no-inputs: a fixture keyed on nothing it reads
+#       would be reused stale forever, so one with no "# inputs:" line is refused, unbuilt.
+wipe
+mkdir -p "$W/r/tests/fixtures"
+printf '#!/bin/sh\necho x >> "$COUNT"; echo built > "$2/f"\n' > "$W/r/tests/fixtures/noin.fixture.sh"
+rc=0; fx noin > "$W/o" 2> "$W/e" || rc=$?
+check no-inputs-rc1 same_ "$rc" 1
+check no-inputs-named has "$W/e" 'declares no inputs'
+check no-inputs-not-built same_ "$(runs)" 0
+check no-inputs-no-cache absent "$FDIR"
 
 # spec: scripts/lib/input-key.sh fixture_path -- case foreign-lock
 wipe
@@ -165,7 +189,7 @@ unset SHIPYARD_FIXTURE_CAP_KB SHIPYARD_FIXTURE_MAX_AGE_DAYS
 wipe
 mkfix part 'echo x >> "$COUNT"; echo built > "$2/f"'
 kp="$(keyof part)"
-mkdir -p "$FDIR/$kp.lock"; echo "$(hostname):" > "$FDIR/$kp.lock/holder"
+mkdir -p "$FDIR/$kp.lock"; echo "$(uname -n):" > "$FDIR/$kp.lock/holder"
 t0="$(date +%s)"
 rc=0; ( SHIPYARD_FIXTURE_WAIT=2; export SHIPYARD_FIXTURE_WAIT; fx part ) > "$W/o" 2> "$W/e" || rc=$?
 check partial-lock-fresh-is-waited-for same_ "$rc" 1
@@ -181,7 +205,7 @@ wipe
 mkfix brk 'echo x >> "$COUNT"; echo built > "$2/f"'
 kk="$(keyof brk)"
 sh -c 'exit 0' & dp=$!; wait "$dp" || true
-mkdir -p "$FDIR/$kk.lock" "$FDIR/$kk.tmp.brk"; echo "$(hostname):$dp" > "$FDIR/$kk.lock/holder"
+mkdir -p "$FDIR/$kk.lock" "$FDIR/$kk.tmp.brk"; echo "$(uname -n):$dp" > "$FDIR/$kk.lock/holder"
 rc=0; ( SHIPYARD_FIXTURE_WAIT=2; export SHIPYARD_FIXTURE_WAIT; fx brk ) > "$W/o" 2> "$W/e" || rc=$?
 check break-race-fresh-mutex-waited-for same_ "$rc" 1
 touch -t 202001010000 "$FDIR/$kk.tmp.brk"
@@ -190,10 +214,10 @@ check break-race-old-mutex-cleared same_ "$rc" 0
 check break-race-mutex-gone absent "$FDIR/$kk.tmp.brk"
 # spec: scripts/lib/input-key.sh ik_lock_break -- a lock that is live when the breaker looks again
 #       (it was retaken after the caller read a dead holder) must stay
-mkdir -p "$FDIR/live.lock"; echo "$(hostname):$$" > "$FDIR/live.lock/holder"
-(ik_lock_break "$FDIR/live.lock" "$(hostname):$dp" "$(hostname)") || true
+mkdir -p "$FDIR/live.lock"; echo "$(uname -n):$$" > "$FDIR/live.lock/holder"
+(ik_lock_break "$FDIR/live.lock" "$(uname -n):$dp" "$(uname -n)") || true
 check break-race-live-lock-kept exists "$FDIR/live.lock"
-(ik_lock_break "$FDIR/live.lock" "$(hostname):$$" "$(hostname)") || true
+(ik_lock_break "$FDIR/live.lock" "$(uname -n):$$" "$(uname -n)") || true
 check break-race-live-lock-still-kept exists "$FDIR/live.lock"
 rm -rf "$FDIR/live.lock"
 
