@@ -262,8 +262,6 @@ while IFS= read -r r; do
   done < "$t/namedevs"
   set +f
   own="/$pr"
-  # spec: a bundled requirement's files are installed by its own pkg. Keep its exact
-  #       LC_ID_DYLIB when both the manifest and bundled-list declare that ownership.
   if [ -n "$_ng" ] && [ -n "$reqs" ] && [ -f "$bundled" ]; then
     mapped=""
     while read -r dep dir extra || [ -n "$dep" ]; do
