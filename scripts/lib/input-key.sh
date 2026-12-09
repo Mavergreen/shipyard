@@ -506,8 +506,9 @@ ik_fx_where() {
 # spec: tests/input-key-fixture-test.sh "lookup-*" -- fixture_lookup NAME: print the published entry
 #       fixture_path NAME would return for the current key and return 0; else return 1, printing
 #       nothing on stdout (a key that cannot be made says why on stderr). It never builds, takes no
-#       lock, makes no directory and leaves .used alone, so a caller can ask whether a build exists
-#       without paying for one. Off (1) in CI and under SHIPYARD_NO_CACHE (ik_pass_off: nothing
+#       lock and makes no directory, so a caller can ask whether a build exists without paying for
+#       one. A hit stamps .used like fixture_path's: seeding a build from the entry is a use, and an
+#       unstamped entry would age out while every new worktree is seeded from it. Off (1) in CI and under SHIPYARD_NO_CACHE (ik_pass_off: nothing
 #       that run did not build is reused) and under SHIPYARD_FIXTURE_HONESTY (an entry built from the
 #       whole repo proves nothing about the declared inputs).
 fixture_lookup() (
@@ -515,6 +516,7 @@ fixture_lookup() (
   [ -z "${SHIPYARD_FIXTURE_HONESTY-}" ] || return 1
   ik_fx_where "$1" || return 1
   [ -d "$ik_fx_final" ] || return 1
+  touch "$ik_fx_final/.used" 2>/dev/null || true
   printf '%s\n' "$ik_fx_final"
 )
 

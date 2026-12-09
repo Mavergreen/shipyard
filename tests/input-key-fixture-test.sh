@@ -247,7 +247,8 @@ check orphan-counts-to-cap-scratch-kept exists "$FDIR/ffff.tmp.Build1/blob"
 unset SHIPYARD_FIXTURE_CAP_KB SHIPYARD_FIXTURE_MAX_AGE_DAYS
 
 # spec: scripts/lib/input-key.sh fixture_lookup -- case lookup-*: the published entry for the current
-#       key, or 1 and nothing; never a build, a lock, scratch or a .used stamp.
+#       key, or 1 and nothing; never a build, a lock or scratch. A hit stamps .used: seeding a build
+#       from the entry is a use, and an unstamped entry would age out while still being seeded from.
 wipe
 mkfix look 'echo x >> "$COUNT"; echo built > "$2/f"'
 kl="$(keyof look)"
@@ -268,7 +269,7 @@ touch -t 202001010000 "$pl/.used"
 rc=0; lh="$(lk look)" || rc=$?
 check lookup-hit-rc0 same_ "$rc" 0
 check lookup-hit-path same_ "$lh" "$pl"
-check lookup-hit-no-stamp sh -c '[ -n "$(find "$1" -mtime +1000)" ]' sh "$pl/.used"
+check lookup-stamps-used sh -c '[ -n "$(find "$1" -mmin -10)" ]' sh "$pl/.used"
 check lookup-hit-no-build same_ "$(runs)" 1
 for v in CI=true SHIPYARD_NO_CACHE=1 SHIPYARD_FIXTURE_HONESTY=1; do
   rc=0; lo="$( (export "$v"; lk look) )" || rc=$?

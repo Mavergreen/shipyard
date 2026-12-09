@@ -3795,7 +3795,7 @@ in the same commit.
   toward that cap, and scratch older than `SHIPYARD_FIXTURE_WAIT` (default 7200 seconds) is reclaimed
   unless a live process on this host holds its lock. With `SHIPYARD_NO_CACHE`
   set, `fixture_path` builds fresh and never touches the cache. `fixture_lookup NAME` prints the
-  published entry for the current key, or returns 1; it never builds, and it always returns 1 in
+  published entry for the current key (stamping it used), or returns 1; it never builds, and it always returns 1 in
   CI, under `SHIPYARD_NO_CACHE` and under `SHIPYARD_FIXTURE_HONESTY`. **Never put a module cache in a
   fixture.** A Clang module records the absolute path it was built at, so `mc`, `ModuleCache` and
   `*.pcm` are always excluded from keys, and each test keeps its own module cache outside every
