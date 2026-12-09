@@ -3771,16 +3771,18 @@ in the same commit.
   one library. A fixture is `tests/fixtures/<NAME>.fixture.sh`, with its own `# inputs:` lines; it
   gets `SRC` (the repo root, and its cwd) and `OUT` (the new directory) and builds into `OUT`. A test
   calls `fixture_path NAME` and uses the directory it prints. Entries live under the cache root
-  `${XDG_CACHE_HOME:-~/.cache}/mavergreen`, keyed by content, read-only once published, so every
+  `${XDG_CACHE_HOME:-~/.cache}/mavergreen` (`SHIPYARD_CACHE_ROOT` overrides it), keyed by content, read-only once published, so every
   worktree of a repo shares them. Eviction: entries unused for 7 days go first, then the
   least-recently-used until the cache is under 20 GB; `SHIPYARD_FIXTURE_MAX_AGE_DAYS` and
-  `SHIPYARD_FIXTURE_CAP_KB` override. **Never put a module cache in a fixture.** A Clang module
+  `SHIPYARD_FIXTURE_CAP_KB` override. With `SHIPYARD_NO_CACHE` set, `fixture_path` builds fresh and never touches the cache.
+  **Never put a module cache in a fixture.** A Clang module
   records the absolute path it was built at, so `mc`, `ModuleCache` and `*.pcm` are always excluded
   from keys, and each test keeps its own module cache outside every fixture.
 - **The release run does everything in full and proves declarations.** Rule: if inputs are declared
   rigorously, the release run catches the rest. Every test sees `SHIPYARD_TEST_DEPTH`: the caller's
-  value, else `subset` in CI and `full` elsewhere. At subset depth passes are never recorded. The
-  release run sets `SHIPYARD_TEST_DEPTH=full` and `SHIPYARD_FIXTURE_HONESTY=1`, which builds each
+  value, else `subset` in CI and `full` elsewhere. At subset depth passes are never recorded. A
+  repo's release run sets `SHIPYARD_TEST_DEPTH=full` and `SHIPYARD_FIXTURE_HONESTY=1` (each repo adopts
+  this in its release workflow); honesty mode builds each
   fixture from a copy holding only the declared repo inputs, so an undeclared input fails the
   build there instead of silently keying a stale pass. In CI the runner points the cache root at
   a directory inside the run's results, so fixtures are shared within a run and go with it.
