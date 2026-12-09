@@ -173,6 +173,16 @@ dotdot_var() ( FOO_DIR="$W/dd/a"; decl dd '$FOO_DIR/../outside'; failing dd '.. 
 check dotdot-var dotdot_var
 decl dd 'a/..x/*'; check dotdot-name-ok is_hex64 "$(key dd)"
 
+# spec: scripts/lib/input-key.sh ik_lines_main "key-no-inputs" -- a header naming no input would key
+#       only the declaring file and the host, so a change to whatever it reads would reuse a stale
+#       result; every caller of the key gets the refusal, not only fixture_path.
+repo ni; decl ni
+check key-no-inputs failing ni 'decl.sh declares no inputs'
+explain_refused() { if (cd "$W/ni" && input_key_explain decl.sh) >/dev/null 2>&1; then return 1; fi; return 0; }
+check key-no-inputs-explain explain_refused
+decl ni ''
+check key-no-inputs-empty-line failing ni 'declares no inputs'
+
 # spec: tests/input-key-test.sh "pass-*" -- each case gets its own cache root, and the repo name is fixed so the layout is known.
 pass_env() { SHIPYARD_CACHE_ROOT="$W/$1"; SHIPYARD_REPO_NAME=passrepo; export SHIPYARD_CACHE_ROOT SHIPYARD_REPO_NAME; }
 # spec: tests/input-key-test.sh "pass-subset" -- refused CMD...: CMD must return exactly 1; a missing function returns 127 and must not pass as a refusal.

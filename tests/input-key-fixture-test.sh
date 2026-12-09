@@ -184,6 +184,98 @@ check evict-cap-all-older-gone sh -c '[ ! -e "$1" ] && [ ! -e "$2" ]' sh "$pcb" 
 check evict-cap-just-published-stays exists "$pcd/f"
 unset SHIPYARD_FIXTURE_CAP_KB SHIPYARD_FIXTURE_MAX_AGE_DAYS
 
+# spec: scripts/lib/input-key.sh ik_evict -- case orphan-*: a build killed without its trap (SIGKILL,
+#       a power cut) leaves <key>.tmp.* and maybe <key>.tmp.brk behind; nothing else ever removes
+#       them. Old scratch is reclaimed unless its key's lock is held by a live process on this host.
+mkorphan() { # path, then "old" to date it 2020; the content is read-only, like a sealed build
+  mkdir -p "$1/out/sub"; echo partial > "$1/out/sub/f"; chmod -R a-w "$1/out"
+  if [ "${2-}" = old ]; then touch -t 202001010000 "$1"; fi
+}
+wipe
+mkdir -p "$FDIR"
+mkorphan "$FDIR/aaaa.tmp.Abc123" old
+mkdir "$FDIR/aaaa.tmp.brk"; touch -t 202001010000 "$FDIR/aaaa.tmp.brk"
+mkorphan "$FDIR/bbbb.tmp.Young1"
+mkorphan "$FDIR/cccc.tmp.Held01" old
+mkdir "$FDIR/cccc.lock"; echo "$(uname -n):$$" > "$FDIR/cccc.lock/holder"
+sh -c 'exit 0' & dp=$!; wait "$dp" || true
+mkorphan "$FDIR/dddd.tmp.Dead01" old
+mkdir "$FDIR/dddd.lock"; echo "$(uname -n):$dp" > "$FDIR/dddd.lock/holder"
+mkorphan "$FDIR/eeee.tmp.Fore01" old
+mkdir "$FDIR/eeee.lock"; echo "otherhost:$$" > "$FDIR/eeee.lock/holder"
+mkdir "$FDIR/ffff.tmp.brk"
+mkfix orph 'echo built > "$2/f"'
+po="$(fx orph)"
+check orphan-reclaimed absent "$FDIR/aaaa.tmp.Abc123"
+check orphan-reclaimed-brk absent "$FDIR/aaaa.tmp.brk"
+check orphan-young-kept exists "$FDIR/bbbb.tmp.Young1/out/sub/f"
+check orphan-young-brk-kept exists "$FDIR/ffff.tmp.brk"
+check orphan-held-kept exists "$FDIR/cccc.tmp.Held01/out/sub/f"
+check orphan-held-lock-kept exists "$FDIR/cccc.lock/holder"
+check orphan-dead-holder-reclaimed absent "$FDIR/dddd.tmp.Dead01"
+check orphan-foreign-holder-reclaimed absent "$FDIR/eeee.tmp.Fore01"
+check orphan-published-kept exists "$po/f"
+# spec: scripts/lib/input-key.sh ik_evict -- "old" is SHIPYARD_FIXTURE_WAIT, the time a waiter gives a
+#       holder, not a fixed age: with a wait longer than the scratch's age (2020) it stays.
+wipe
+mkdir -p "$FDIR"
+mkorphan "$FDIR/aaaa.tmp.Abc123" old
+mkfix orphw 'echo built > "$2/f"'
+pw="$( (SHIPYARD_FIXTURE_WAIT=1000000000; export SHIPYARD_FIXTURE_WAIT; fx orphw) )"
+check orphan-young-by-wait-kept exists "$FDIR/aaaa.tmp.Abc123/out/sub/f"
+check orphan-young-by-wait-published exists "$pw/f"
+
+# spec: scripts/lib/input-key.sh ik_evsize -- case orphan-counts-to-cap: scratch that is kept still
+#       takes disk, so it counts toward the cap, and published entries go oldest-used first to make
+#       room. CAP fits the three entries with half the scratch: over only when the scratch counts,
+#       and back under once the oldest entry goes.
+wipe
+SHIPYARD_FIXTURE_MAX_AGE_DAYS=100000; export SHIPYARD_FIXTURE_MAX_AGE_DAYS
+for n in toca tocb tocc; do mkfix $n 'echo built > "$2/f"; dd if=/dev/zero of="$2/blob" bs=1024 count=64 2>/dev/null'; done
+ptA="$(fx toca)"; touch -t 202101010000 "$ptA/.used"
+ptB="$(fx tocb)"; touch -t 202201010000 "$ptB/.used"
+mkdir -p "$FDIR/ffff.tmp.Build1"; dd if=/dev/zero of="$FDIR/ffff.tmp.Build1/blob" bs=1024 count=64 2>/dev/null
+kbT="$(du -sk "$FDIR/ffff.tmp.Build1" | awk '{print $1}')"
+kbE="$(du -sk "$ptA" | awk '{print $1}')"
+kbAB="$(du -sk "$ptA" "$ptB" | awk '{ s += $1 } END { print s }')"
+SHIPYARD_FIXTURE_CAP_KB=$((kbAB + kbE + kbT / 2)); export SHIPYARD_FIXTURE_CAP_KB
+ptC="$(fx tocc)"
+check orphan-counts-to-cap-oldest-gone absent "$ptA"
+check orphan-counts-to-cap-next-kept exists "$ptB/f"
+check orphan-counts-to-cap-published-kept exists "$ptC/f"
+check orphan-counts-to-cap-scratch-kept exists "$FDIR/ffff.tmp.Build1/blob"
+unset SHIPYARD_FIXTURE_CAP_KB SHIPYARD_FIXTURE_MAX_AGE_DAYS
+
+# spec: scripts/lib/input-key.sh fixture_lookup -- case lookup-*: the published entry for the current
+#       key, or 1 and nothing; never a build, a lock, scratch or a .used stamp.
+wipe
+mkfix look 'echo x >> "$COUNT"; echo built > "$2/f"'
+kl="$(keyof look)"
+lk() { (cd "$W/r" && fixture_lookup "$1"); }
+rc=0; lm="$(lk look 2> "$W/e")" || rc=$?
+check lookup-miss-rc1 same_ "$rc" 1
+check lookup-miss-silent same_ "$lm" ""
+check lookup-no-build same_ "$(runs)" 0
+check lookup-no-build-no-cache absent "$CACHE/fixtures"
+mkdir -p "$FDIR"
+rc=0; lm="$(lk look 2> "$W/e")" || rc=$?
+check lookup-miss-again-rc1 same_ "$rc" 1
+check lookup-no-build-no-lock absent "$FDIR/$kl.lock"
+check lookup-no-build-no-tmp sh -c 'for f in "$1".tmp.*; do [ -e "$f" ] && exit 1; done; exit 0' sh "$FDIR/$kl"
+check lookup-no-build-no-entry absent "$FDIR/$kl"
+pl="$(fx look)"
+touch -t 202001010000 "$pl/.used"
+rc=0; lh="$(lk look)" || rc=$?
+check lookup-hit-rc0 same_ "$rc" 0
+check lookup-hit-path same_ "$lh" "$pl"
+check lookup-hit-no-stamp sh -c '[ -n "$(find "$1" -mtime +1000)" ]' sh "$pl/.used"
+check lookup-hit-no-build same_ "$(runs)" 1
+for v in CI=true SHIPYARD_NO_CACHE=1 SHIPYARD_FIXTURE_HONESTY=1; do
+  rc=0; lo="$( (export "$v"; lk look) )" || rc=$?
+  check "lookup-off-${v%%=*}" sh -c '[ "$1" -eq 1 ] && [ -z "$2" ]' sh "$rc" "$lo"
+done
+check lookup-off-no-build same_ "$(runs)" 1
+
 
 # spec: scripts/lib/input-key.sh fixture_path -- case partial-lock
 wipe

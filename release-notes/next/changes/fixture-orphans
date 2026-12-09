@@ -1,0 +1,1 @@
+Shared test builds left by an interrupted run are now cleaned up, a build can be looked up without starting one, and a file declaring no inputs gets no key.

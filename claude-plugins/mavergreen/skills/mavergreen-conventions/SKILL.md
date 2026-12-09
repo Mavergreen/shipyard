@@ -3761,7 +3761,8 @@ in the same commit.
   `src/main.c`, and a bare `**` matches everything below. A glob that matches nothing means no key,
   and so does a bare directory (`src` names no file; write `src/**`). A name that starts `$VAR/`
   names a tree under the directory in that environment variable; an absolute path or a `..`
-  segment is refused. Any path segment named `mc` or `ModuleCache`, and any file ending `.pcm`, is
+  segment is refused, and a header that names no input gives no key. Any path segment named `mc`
+  or `ModuleCache`, and any file ending `.pcm`, is
   never keyed, so do not name a source directory `mc`. Source `"$INPUT_KEY_LIB"` for `input_key`
   and `input_key_explain`: the runner exports it. Outside the runner, set
   `INPUT_KEY_LIB="$SHIPYARD_SCRIPTS/lib/input-key.sh"` and source that. The key also covers,
@@ -3790,8 +3791,12 @@ in the same commit.
   `${XDG_CACHE_HOME:-~/.cache}/mavergreen` (`SHIPYARD_CACHE_ROOT` overrides it), keyed by content
   and read-only once published, so every worktree of a repo shares them. Eviction: entries unused
   for 7 days go first, then the least-recently-used until the cache is under 20 GB;
-  `SHIPYARD_FIXTURE_MAX_AGE_DAYS` and `SHIPYARD_FIXTURE_CAP_KB` override. With `SHIPYARD_NO_CACHE`
-  set, `fixture_path` builds fresh and never touches the cache. **Never put a module cache in a
+  `SHIPYARD_FIXTURE_MAX_AGE_DAYS` and `SHIPYARD_FIXTURE_CAP_KB` override. Build scratch counts
+  toward that cap, and scratch older than `SHIPYARD_FIXTURE_WAIT` (default 7200 seconds) is reclaimed
+  unless a live process on this host holds its lock. With `SHIPYARD_NO_CACHE`
+  set, `fixture_path` builds fresh and never touches the cache. `fixture_lookup NAME` prints the
+  published entry for the current key, or returns 1; it never builds, and it always returns 1 in
+  CI, under `SHIPYARD_NO_CACHE` and under `SHIPYARD_FIXTURE_HONESTY`. **Never put a module cache in a
   fixture.** A Clang module records the absolute path it was built at, so `mc`, `ModuleCache` and
   `*.pcm` are always excluded from keys, and each test keeps its own module cache outside every
   fixture.

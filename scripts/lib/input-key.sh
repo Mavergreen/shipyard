@@ -7,7 +7,8 @@
 #          declaring file, this library, the tools (CC CXX AR NM LIPO LD OTOOL, SHIPYARD_KEY_TOOLS),
 #          their macOS package receipts, the SDK and the host; input_key_explain prints those lines.
 #          Both run from the repo root. Return 1, naming the reason on stderr, when no key can be
-#          made: an unreadable input, a glob matching no file, a bare directory (write dir/**), a ..
+#          made: a header naming no input ("declares no inputs"), an unreadable input, a glob
+#          matching no file, a bare directory (write dir/**), a ..
 #          segment, an unset or malformed VAR, a symlink loop, a tool variable of more than one word
 #          or a tool path with a space. **/ matches zero or more directories. INPUT_KEY_LIB names
 #          this file for the helper:input-key line when the shell cannot (dash; bash finds it
@@ -182,6 +183,12 @@ ik_lines_main() (
   export LC_ALL=C
   [ -f "$decl" ] && [ -r "$decl" ] || { echo "input-key: cannot read declaring file $decl" >&2; return 1; }
   ik_tokens "$decl" > "$t.tok"
+  # spec: tests/input-key-test.sh "key-no-inputs" -- a key over no declared input covers none of what
+  #       the file reads, so every caller (a pass record, a fixture) would reuse a stale result.
+  if [ ! -s "$t.tok" ]; then
+    echo "input-key: $decl declares no inputs; add a \"# inputs: <glob>...\" line to its header" >&2
+    return 1
+  fi
   while IFS= read -r tok; do
     # spec: tests/input-key-test.sh "dotdot-*" -- a .. segment leaves the repo or the $VAR tree,
     #       like an absolute path; a name that merely starts with .. is fine.
@@ -356,16 +363,32 @@ ik_stage() (
   rm -f "$dir.names"
 )
 
-# spec: tests/input-key-fixture-test.sh "evict-*" -- ik_evict FDIR KEEP: remove entries whose .used is
+# spec: tests/input-key-fixture-test.sh "evict-*", "orphan-*" -- ik_evict FDIR KEEP: reclaim orphaned
+#       scratch first: a <key>.tmp.* older than SHIPYARD_FIXTURE_WAIT seconds (the time a waiter
+#       gives a holder) whose <key>.lock is not held by a live process on this host, and a
+#       <key>.tmp.brk breaker mutex over a minute old (ik_lock_break's corpse rule). A build killed
+#       past its trap leaves these, and nothing else removes them. Then remove entries whose .used is
 #       older than SHIPYARD_FIXTURE_MAX_AGE_DAYS, then the oldest-used ones until FDIR is under
-#       SHIPYARD_FIXTURE_CAP_KB; KEEP (the entry just published) and any *.lock or *.tmp.* are never
-#       touched. Entries are read-only, so each removal makes them writable first. A victim that
-#       survives its removal (another user's, on a shared home) ends the loop rather than spinning.
+#       SHIPYARD_FIXTURE_CAP_KB; KEEP (the entry just published), any *.lock and the scratch left
+#       standing are never evicted. Entries and scratch are read-only, so each removal makes them
+#       writable first. A victim that survives its removal (another user's, on a shared home) ends
+#       the loop rather than spinning.
 ik_evict() (
   fdir=$1; keep=$2
   age=${SHIPYARD_FIXTURE_MAX_AGE_DAYS:-7}; cap=${SHIPYARD_FIXTURE_CAP_KB:-20971520}
+  wm=$(( (${SHIPYARD_FIXTURE_WAIT:-7200} + 59) / 60 )); me="$(uname -n)"
   cd "$fdir" || return 0
   work="$(mktemp "${TMPDIR:-/tmp}/input-key-evict.XXXXXX")" || return 1
+  # platform: find -mmin +N is "more than N minutes old" on BSD and GNU find (BSD rounds the age up
+  #           to whole minutes first), so N is the wait rounded up and nothing younger than it goes.
+  { find . -maxdepth 1 -name '*.tmp.brk' -mmin +1 -print
+    find . -maxdepth 1 -name '*.tmp.*' -mmin "+$wm" -print
+  } 2>/dev/null | sed 's|^\./||' > "$work" || true
+  while IFS= read -r o; do
+    case $o in *.tmp.brk) ;; *) if ik_held_here "${o%%.tmp.*}.lock" "$me"; then continue; fi;; esac
+    chmod -R u+w "$o" 2>/dev/null || true
+    rm -rf "$o"
+  done < "$work"
   # platform: find -mtime +N means "more than N whole days old" on both BSD and GNU find.
   find . -maxdepth 2 -name .used -type f -mtime "+$age" -print 2>/dev/null | sed 's|^\./||; s|/\.used$||' > "$work" || true
   while IFS= read -r k; do
@@ -389,18 +412,30 @@ ik_evict() (
   return 0
 )
 
-# spec: tests/input-key-fixture-test.sh "evict-cap" -- ik_evsize: the kilobytes held by published entries and
-#       their logs, run in the repo's fixture directory. The lock this process holds and any build
-#       in flight are not the cache and would make a cap just above the entries unreachable.
+# spec: tests/input-key-fixture-test.sh "evict-cap", "orphan-counts-to-cap" -- ik_evsize: the kilobytes held
+#       by published entries, their logs and the scratch left after reclaiming (builds in flight),
+#       run in the repo's fixture directory: scratch takes the same disk, and a multi-GB build
+#       must make room under the cap. Locks hold only a holder line and are not counted.
 ik_evsize() {
   ik_l=
   for ik_e in *; do
-    case $ik_e in \*|*.lock|*.tmp.*) continue;; esac
+    case $ik_e in \*|*.lock) continue;; esac
     ik_l="$ik_l $ik_e"
   done
   [ -n "$ik_l" ] || { echo 0; return 0; }
-  # platform: word splitting is intended, and safe: entries are hex keys and .log files.
-  du -sk $ik_l | awk '{ s += $1 } END { print s + 0 }'
+  # platform: word splitting is intended, and safe: entries are hex keys, .log files and
+  #           <key>.tmp.<mktemp suffix> scratch. Scratch another build removes mid-count is gone, not an error.
+  du -sk $ik_l 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'
+}
+
+# spec: tests/input-key-fixture-test.sh "orphan-held-kept" -- ik_held_here LOCK HOST: 0 when LOCK's
+#       holder is "HOST:pid" and that pid is alive, so its scratch may still be building. A holder
+#       elsewhere cannot be checked and has had the whole wait, like a waiter gives it.
+ik_held_here() {
+  ik_hh="$(cat "$1/holder" 2>/dev/null)" || return 1
+  [ "${ik_hh%:*}" = "$2" ] || return 1
+  case ${ik_hh##*:} in ''|*[!0-9]*) return 1;; esac
+  kill -0 "${ik_hh##*:}" 2>/dev/null
 }
 
 ik_evictable() {
@@ -457,6 +492,32 @@ ik_lock_break() {
   return 0
 }
 
+# spec: tests/input-key-fixture-test.sh "lookup-hit" -- ik_fx_where NAME: set ik_fx_decl (the fixture
+#       script), ik_fx_key, ik_fx_dir (the repo's fixture directory) and ik_fx_final (the entry for
+#       that key), so fixture_path and fixture_lookup name one entry for one key. Return 1 with the
+#       key's reason on stderr when no key can be made.
+ik_fx_where() {
+  ik_fx_decl=tests/fixtures/$1.fixture.sh
+  ik_fx_key="$(input_key "$ik_fx_decl")" || return 1
+  ik_fx_dir="$(ik_cache_root)/fixtures/$(ik_repo_name)"
+  ik_fx_final=$ik_fx_dir/$ik_fx_key
+}
+
+# spec: tests/input-key-fixture-test.sh "lookup-*" -- fixture_lookup NAME: print the published entry
+#       fixture_path NAME would return for the current key and return 0; else return 1, printing
+#       nothing on stdout (a key that cannot be made says why on stderr). It never builds, takes no
+#       lock, makes no directory and leaves .used alone, so a caller can ask whether a build exists
+#       without paying for one. Off (1) in CI and under SHIPYARD_NO_CACHE (ik_pass_off: nothing
+#       that run did not build is reused) and under SHIPYARD_FIXTURE_HONESTY (an entry built from the
+#       whole repo proves nothing about the declared inputs).
+fixture_lookup() (
+  ik_pass_off && return 1
+  [ -z "${SHIPYARD_FIXTURE_HONESTY-}" ] || return 1
+  ik_fx_where "$1" || return 1
+  [ -d "$ik_fx_final" ] || return 1
+  printf '%s\n' "$ik_fx_final"
+)
+
 # spec: tests/input-key-fixture-test.sh -- fixture_path NAME: print the directory a build of
 #       tests/fixtures/NAME.fixture.sh produced for the current input key (run from the repo root;
 #       the script gets SRC = the repo root and OUT = the new directory), building it only when no
@@ -469,15 +530,11 @@ ik_lock_break() {
 #       SHIPYARD_NO_CACHE=1 builds against the repo; both print a fresh directory and never touch
 #       the cache.
 # spec: tests/input-key-fixture-test.sh "no-inputs" -- a fixture with no "# inputs:" line would be
-#       keyed on nothing it reads and reused stale, so it is refused before anything is built.
+#       keyed on nothing it reads and reused stale; input_key refuses it, before anything is built.
 fixture_path() (
   name=$1
-  decl=tests/fixtures/$name.fixture.sh
-  if [ -f "$decl" ] && [ -z "$(ik_tokens "$decl")" ]; then
-    echo "fixture $name: $decl declares no inputs; add a \"# inputs: <glob>...\" line to its header" >&2
-    return 1
-  fi
-  key="$(input_key "$decl")" || return 1
+  ik_fx_where "$name" || return 1
+  decl=$ik_fx_decl; key=$ik_fx_key
   src="$(pwd)"
   if [ -n "${SHIPYARD_FIXTURE_HONESTY-}" ] || [ -n "${SHIPYARD_NO_CACHE-}" ]; then
     d="$(mktemp -d "${TMPDIR:-/tmp}/fixture-$name.XXXXXX")" || return 1
@@ -492,8 +549,7 @@ fixture_path() (
     return 1
   fi
 
-  fdir="$(ik_cache_root)/fixtures/$(ik_repo_name)"
-  final=$fdir/$key; lock=$fdir/$key.lock; log=$fdir/$key.log
+  fdir=$ik_fx_dir; final=$ik_fx_final; lock=$fdir/$key.lock; log=$fdir/$key.log
   if [ -d "$final" ]; then touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
   mkdir -p "$fdir" || return 1
 
