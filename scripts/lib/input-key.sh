@@ -91,6 +91,9 @@ ik_walk() (
   # platform: 10.9's find -L follows a directory symlink back into a directory it is already inside
   #           without an error (it lists the files once and exits 0), so cycles of any length are
   #           looked for directly, on physical paths.
+  # spec: tests/run-repo-tests-cache-test.sh "no-key-said" -- a missing prefix is a glob matching
+  #       nothing, said so, not find's complaint about a directory.
+  if [ ! -e "$dir" ]; then echo "input-key: no file matches $ctx" >&2; return 1; fi
   if [ -d "$dir" ]; then
     phys="$(cd "$dir" && pwd -P)"
     ik_loopchk "$phys" "$phys" 0 "$errf" "$ctx" || return 1

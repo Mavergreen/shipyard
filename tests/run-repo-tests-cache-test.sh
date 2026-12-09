@@ -113,6 +113,27 @@ rrt --strict-host; [ "$rc" -eq 0 ] || fail "strict-host: a CACHED host-agnostic 
 has '^CACHED tests/t.sh' || fail "strict-host: run 2 is not CACHED: $out"
 has ' 1 host-agnostic suites run' || fail "strict-host: a CACHED host-agnostic test counts as run: $out"
 
+# spec: scripts/run-repo-tests.sh header (CACHED) -- case "no-key-said": a test that declares inputs
+#       but gets no key runs, and its result line says why, so the declaration gets fixed.
+fresh; mk t.sh 'nope/*' 0; mk n.sh '' 0
+rrt; [ "$rc" -eq 0 ] || fail "no-key-said: exited $rc: $out"
+line="$(printf '%s\n' "$out" | grep '^PASS tests/t.sh')" || fail "no-key-said: no PASS line: $out"
+case "$line" in *" (no input key: no file matches nope/*)") ;; *) fail "no-key-said: the PASS line lacks the reason: '$line'" ;; esac
+printf '%s\n' "$out" | grep '^PASS tests/n.sh' | grep -q 'no input key' && fail "no-key-said: a test with no '# inputs:' has nothing to say: $out"
+fresh; mk t.sh 'nope/*' 1
+rrt; line="$(printf '%s\n' "$out" | grep '^FAIL tests/t.sh')" || fail "no-key-said: no FAIL line: $out"
+case "$line" in *" (no input key: no file matches nope/*)") ;; *) fail "no-key-said: the FAIL line lacks the reason: '$line'" ;; esac
+
+# spec: scripts/run-repo-tests.sh header (INPUT_KEY_LIB) -- case "ctest-lib": a ctest preset's
+#       tests source the library through INPUT_KEY_LIB too, so it is exported before the exec.
+fresh; mkdir -p bin
+printf 'add_test(NAME x COMMAND true)\n' > CMakeLists.txt
+printf '#!/bin/sh\nprintf "%%s\\n" "${INPUT_KEY_LIB-unset}" > root\n' > bin/shipyard-ctest; chmod +x bin/shipyard-ctest
+rc=0; out="$(PATH="$work/bin:$PATH" sh "$S" somepreset 2>&1)" || rc=$?
+r="$(cat root)"; rm -rf bin CMakeLists.txt
+[ "$rc" -eq 0 ] || fail "ctest-lib: exited $rc: $out"
+case "$r" in */lib/input-key.sh) [ -r "$r" ] || fail "ctest-lib: INPUT_KEY_LIB=$r is not readable" ;; *) fail "ctest-lib: shipyard-ctest saw INPUT_KEY_LIB=$r" ;; esac
+
 # spec: scripts/run-repo-tests.sh header (CACHED) -- case "depth-default".
 fresh; mk t.sh '' 0
 rrt; [ "$(cat depth)" = full ] || fail "depth-default: locally a test must see SHIPYARD_TEST_DEPTH=full, saw: $(cat depth)"

@@ -30,6 +30,9 @@
 #          Every test sees SHIPYARD_TEST_DEPTH: the caller's when set, else subset in CI and full
 #          elsewhere. In CI, SHIPYARD_CACHE_ROOT, unless the caller set it, is a directory inside
 #          this run's results directory, so fixtures are shared within the run and go with it.
+#          A test with an "# inputs:" line whose key cannot be made runs, and its result line ends
+#          " (no input key: <the library's first line of reason>)". Every test, a ctest preset's
+#          included, sees INPUT_KEY_LIB, the library's absolute path, to source.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Running a repo's
 #       tests" -- a newly added test file must run the day it lands, not wait for someone to remember
 #       a CI line (macports-legacy-support had 9 test files CI never ran; two had silently rotted).
@@ -63,6 +66,11 @@ if [ -z "${SHIPYARD_TEST_DEPTH+set}" ]; then
   export SHIPYARD_TEST_DEPTH
 fi
 
+# spec: scripts/lib/input-key.sh header -- under dash a sourced file cannot learn its own path, so
+#       the runner names it, before the ctest exec too: every test, a ctest preset's included,
+#       sources "$INPUT_KEY_LIB", and the same absolute path keys its fixture_path calls alike.
+INPUT_KEY_LIB="$SELF/lib/input-key.sh"; export INPUT_KEY_LIB
+
 if [ -n "$preset" ] && [ -f CMakeLists.txt ] && grep -q 'add_test' CMakeLists.txt; then
   # platform: shipyard-ctest, not ctest -- the tree under test was configured by shipyard-cmake, so
   #           its CTestTestfiles name that cmake's own generator. Guarded because install@v1 installs
@@ -82,9 +90,6 @@ fi
 
 [ -d tests ] || { echo "run-repo-tests: no tests/ directory — nothing to run"; exit 0; }
 
-# spec: scripts/lib/input-key.sh header -- under dash a sourced file cannot learn its own path, so
-#       the runner names it; the same absolute path keys a test's own fixture_path calls alike.
-INPUT_KEY_LIB="$SELF/lib/input-key.sh"; export INPUT_KEY_LIB
 . "$INPUT_KEY_LIB"
 
 if [ "${MAVERICKS_TEST_JOBS+set}" = set ]; then
@@ -201,6 +206,9 @@ drain_oldest() {
   tm=""; tms=""
   [ ! -f "$rdir/$di.secs" ] || IFS= read -r tm < "$rdir/$di.secs" || tm=""
   [ -z "$tm" ] || { tms=" [${tm}s]"; printf '%s %s\n' "$tm" "$dt" >> "$rdir/times"; }
+  # spec: scripts/run-repo-tests.sh header (no input key) -- a declared test that got no key says
+  #       why after its time, on whatever line it prints.
+  if [ -f "$rdir/$di.nokey" ]; then IFS= read -r nks < "$rdir/$di.nokey" || :; tms="$tms (no input key: $nks)"; fi
   log="$rdir/$di.log"
   # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Running a repo's tests" --
   #       under --strict-host a skip is the second kind, "broken", never the first, "needs a Mac":
@@ -328,13 +336,17 @@ for t in tests/*.sh tests/*.bats; do
   # spec: scripts/run-repo-tests.sh header (CACHED) -- decided here, before launch, so a CACHED test
   #       starts no process. Only a header with an "# inputs:" line (the library's own parser,
   #       ik_tokens) is eligible; ik_pass_off is the library's own CI / SHIPYARD_NO_CACHE rule. A key
-  #       that cannot be made just runs the test, which then records nothing.
+  #       that cannot be made just runs the test, which then records nothing, and the first line of
+  #       the library's reason, less its "input-key: ", goes in .nokey for the result line.
   if ! ik_pass_off && [ -n "$(ik_tokens "$t")" ]; then
-    if key="$(input_key "$t" 2>/dev/null)"; then
+    if key="$(input_key "$t" 2> "$rdir/$i.kerr")"; then
       if pass_recorded "$t" "$key"; then
         decide "CACHED $t (key $(printf '%.12s' "$key"))"; cached=$((cached + 1)); continue
       fi
       printf '%s\n' "$key" > "$rdir/$i.key"
+    else
+      nk="$(head -n 1 "$rdir/$i.kerr")"; nk=${nk#input-key: }
+      printf '%s\n' "${nk:-no reason given}" > "$rdir/$i.nokey"
     fi
   fi
   if [ "$have_perl" -eq 1 ]; then
