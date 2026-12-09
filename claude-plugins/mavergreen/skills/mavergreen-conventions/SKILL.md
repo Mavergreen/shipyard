@@ -54,8 +54,9 @@ on Linux in place of the job (see "Pure-Go arm64 slices are proven on Linux", be
 `MAVERICKS_VM_KEY` and `PINS_BOT_PRIVATE_KEY` are ORGANIZATION secrets, and every public Mavergreen
 repo already sees them; `gh api repos/Mavergreen/<repo>/actions/organization-secrets --jq
 '[.secrets[].name]'` shows it. Agents keep telling the maintainer to add them to a new repo; that is
-wrong. Never add a repo-level secret of those names either: it shadows the org one, so a key rotation
-would miss that repo. The repo must be public for them to arrive (see "Creating a family repo").
+wrong. A repo-level secret of those names shadows the org one, so a key rotation would miss that
+repo (`mavergreen-fleet audit`'s `secrets-not-shadowed`). The repo must be public for them to arrive
+(see "Creating a family repo").
 
 ## Canonical templates (copy these, not the others)
 
@@ -291,10 +292,10 @@ from the llvm-project release it is built from (`components/clang22/llvm-project
 <sha256 of llvm-project-<version>.src.tar.xz>`; it refuses a clang22 of another LLVM version), cached. It
 exits when clang22's Linux archive ships a libc++ for Linux targets.
 
-**Apple's clang is a declared deviation, never a default.** `/usr/bin/clang`, AppleClang, or a configure
-that keeps `RequireAppleClang`, is allowed only where clang22 cannot do the job. Its comment names that
-reason and the shared fix that would retire it, and INGREDIENTS.md declares it. The products that use it
-today are leftovers from before this rule, queued to move, not exceptions to copy.
+**Apple's clang is a declared deviation, never a default** (fleet's `apple-clang-declared`): only a Mac
+has it, so a build that needs it cannot move to Linux, and it is allowed only where clang22 cannot do
+the job. The products that use it today are leftovers from before this rule, queued to move, not
+exceptions to copy.
 
 ## The toolchain: one product, default target 10.9 x86_64
 
@@ -618,8 +619,14 @@ exits non-zero when a green bump could not merge.
 name, and the right one is a job that runs *on pull requests*. shipyard's own release job is named
 `build` but its workflow is push-only, so requiring `build` there would have blocked every PR
 forever. Its PR-visible check is `ci.yml`'s gate job, `required (ci)`, which needs `linux` and
-`package` (`sh scripts/required-checks.sh` prints it). Check first:
-`gh api repos/OWNER/REPO/commits/main/check-runs --jq '[.check_runs[].name]|unique'`
+`package` (`sh scripts/required-checks.sh` prints it). `mavergreen-fleet audit`'s
+`required-checks-real` reports a required context that no check-run on main's head carries.
+
+**Auditing the org's settings.** `mavergreen-fleet audit --shipyard DIR [REPO...]` (DIR is shipyard's
+`scripts`) compares every repo's live GitHub settings, or the named repos', with what
+`setup-family-repo.sh settle` writes, and checks required contexts and secrets as above. It only reads.
+It needs an admin token, so it runs from the maintainer's or the coordinator's shell, not from CI; a
+setting the token cannot read is a finding, never a pass.
 
 **Every build ingredient must be able to auto-update — wire a customManager when the standard managers
 don't reach it.** An ingredient nobody tracks goes stale silently and nothing reports it: swift-runtime
@@ -873,8 +880,8 @@ suffix** moves for a packaging-only re-release (recipe/patch/updater/CA change, 
   "pins.env:SWIFT_VERSION"`. Use it when a repo keeps its own-upstream pin and its ingredient pins in
   one file — declaring the whole file own-upstream skips every repackage, and declaring it not-own
   publishes twice (`-mavericks.1` from the push, `.2` from the dispatched repackage).
-- **A test that encodes the upstream version MUST read it from `UPSTREAM_VERSION`, never hardcode** — a
-  hardcoded version fails its own CI on the next Renovate bump and blocks the automerge.
+- **A test that hardcodes the upstream version fails its own CI on the next Renovate bump** and blocks
+  the automerge (fleet's `upstream-version-not-hardcoded`).
 - **When upstream ships several concurrently-supported lines** users want independently (Go minors,
   Node majors), each line is its own REPO — never a track folded into one `UPSTREAM_VERSION`, and
   never a `lines/` directory either. See the next section.
@@ -2063,7 +2070,7 @@ When you build from a **git clone** (not a checksummed tarball or a signed artif
 digest**, not just the tag — a git tag is mutable, so a tag-only pin trusts it not to move. Use the
 shared **`scripts/clone_pinned.sh REPO REF DIGEST DEST`** (bats-tested): it fetches the pinned source
 into a shared cache and fails closed unless the checkout is exactly `DIGEST` (moved/forced tag, MITM,
-wrong ref all bail). **Do not vendor your own `clone_pinned.sh`** — consume shipyard's.
+wrong ref all bail). A vendored copy misses every fix to shipyard's (fleet's `no-vendored-clone-pinned`).
 
 Renovate keeps `REF` + `DIGEST` in sync with a `git-refs`/`currentDigest` customManager, so a bump
 updates both and the pin auto-advances. The pin file carries both, e.g. `components/foo/version`:
@@ -2127,8 +2134,9 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   sets nothing.** It keeps being listed as a per-repo setup step; it is not one. A private repo gets it
   empty, on the org's free plan, though
   `gh api repos/Mavergreen/<repo>/actions/organization-secrets --jq '[.secrets[].name]'` lists it all
-  the same: so check the repo is public (see "Creating a family repo"). Never add a
-  repo-level secret of the same name: it shadows the org one, so a key rotation would miss that repo.
+  the same: so check the repo is public (see "Creating a family repo"). A repo-level secret of the
+  same name shadows the org one, so a key rotation would miss that repo (`mavergreen-fleet audit`'s
+  `secrets-not-shadowed`).
 - **An updater's identity is derived, never chosen.** From the product's registry line (`<short>
   <pkg identifier> <repo>`), `product-name.sh` derives the bundle id `<pkg identifier>.updater`, the app
   `Library/Application Support/Mavergreen/<short>-updater.app` (installed under `/`), the
@@ -2212,9 +2220,8 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   `sign_and_appcast.sh` feeds the key to `ed25519-sign -f -` with `printenv SPARKLE_PRIVATE_KEY |`, so
   the shell never expands it — neither `ps` nor `sh -x` can show it — and
   `tests/sign_and_appcast_key.bats` runs it under `sh -x` and fails on any 16-character piece of the
-  key. In anything of your own: never put `$SPARKLE_PRIVATE_KEY` in a command, not even
-  `[ -n "$SPARKLE_PRIVATE_KEY" ]` (a trace prints it — use `printenv SPARKLE_PRIVATE_KEY | grep -q .`),
-  and never decode, slice, or write it anywhere. Until 2026-09-10 the key was an argv to
+  key. Anything of your own keeps it unexpanded too (fleet's `signing-key-unexpanded`), and never
+  decodes, slices, or writes it anywhere. Until 2026-09-10 the key was an argv to
   `ed25519-sign -s`, beside a comment saying it never was.
 - **Every signing run proves its logs don't carry the key — before publishing.** A signing product's
   `release.yml` calls `scan-for-key.yml` between the job that signs and `publish-release.yml` (the
@@ -3615,7 +3622,7 @@ in the same commit.
   names the file, or a `tests/lib` helper it sources), the file FAILS. A child that died, and whose
   status the test checked, is not the test's death. The runner holds itself to the same rule. A test
   run by hand outside the runner has no such net: read its last line, not only its exit status.
-- **Never hand-enumerate test files in CI.** That is how `macports-legacy-support` ended up with nine
+- **CI runs the suite** (fleet's `tests-not-enumerated`); a list left `macports-legacy-support` with nine
   test files it had not run since each was written — two of which had rotted: one asserting Renovate's
   pre-migration `fileMatch` key, one checking an `.icns` filename that changed when the repo was
   renamed. Neither was a product bug; both were invisible because nothing ran them.
@@ -3700,8 +3707,9 @@ replaces those inputs with one, `force_publish` with a required reason, enforced
 **Don't change workflow files on main while a publishing release run is in flight.** A run's token
 can't create a tag on the older commit it built once main's workflows have changed under it: rust's
 1.99.1-mavericks.3 publish failed with a 403 because a PR that changed workflow files merged during the
-run (2026-10-18). Let the release finish first; if it already failed that way, dispatch it again
-from main (`cut-release.sh`), as publish-release's error says.
+run (2026-10-18). Run `mavergreen-fleet release-in-flight REPO` first, and let any release it lists
+finish; if it already failed that way, dispatch it again from main (`cut-release.sh`), as
+publish-release's error says.
 
 ## Creating a family repo
 
@@ -3736,6 +3744,8 @@ through `scripts/setup-family-repo.sh`, so every repo starts with the same setti
 
 `settle` is idempotent, so it also brings an existing repo back in line;
 `sh scripts/audit-repo-settings.sh` lists every repo that has drifted.
+`sh scripts/setup-family-repo.sh expected` prints the settings `settle` writes, which
+`mavergreen-fleet audit` compares against.
 
 ### Repository topics
 
