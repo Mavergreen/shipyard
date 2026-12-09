@@ -64,8 +64,8 @@ def trust(root, digest):
             pass
 
 
-def members(archive, short):
-    prefix = PurePosixPath('opt/mavergreen') / short
+def members(archive, top):
+    prefix = PurePosixPath(top)
     selected = {}
     seen = set()
     for m in archive.getmembers():
@@ -132,12 +132,12 @@ def compare(archive, root, entries):
     check_links(root, entries)
 
 
-def install(archive_path, short, digest, destination):
+def install(archive_path, top, digest, destination):
     if destination.is_symlink():
         raise ValueError('destination must not be a symlink')
     destination = Path(os.path.realpath(destination.parent)) / destination.name
     with tarfile.open(archive_path, 'r:gz') as archive:
-        entries = members(archive, short)
+        entries = members(archive, top)
         stamp = destination / STAMP
         if stamp.is_file() and not stamp.is_symlink() and stamp.read_text() == digest + '\n':
             compare(archive, destination, entries)

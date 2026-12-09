@@ -1,0 +1,1 @@
+fetch_product_tar.sh can fetch a product's macOS standalone archive with --platform, so a standalone archive can bundle its requirements from their own archives.

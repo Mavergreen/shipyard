@@ -117,25 +117,56 @@ PY
 }
 @test 'product-tar.py takes a destination beneath a symlinked ancestor' {
   fixture
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/direct"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/direct"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [ "$(cat "$WORK/direct/bin/tool")" = W ] && [ -L "$WORK/direct/bin/alias" ]
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/direct"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/direct"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
 @test 'product-tar.py refuses a symlinked destination and a symlink within the tree' {
   fixture
   mkdir "$WORK/real"
   ln -s real "$WORK/linked"
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/linked"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/linked"
   [ "$status" -ne 0 ]
   [[ "$output" == *"destination must not be a symlink"* ]] || { echo "$output"; return 1; }
   [ -z "$(ls "$WORK/real")" ]
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/direct"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/direct"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   mv "$WORK/direct/bin" "$WORK/direct/other"
   ln -s other "$WORK/direct/bin"
-  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/alias/direct"
+  run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" opt/mavergreen/widget "$SHA" "$WORK/alias/direct"
   [ "$status" -ne 0 ]
   [[ "$output" == *": bin"* ]] || { echo "$output"; return 1; }
+}
+macos_fixture() {
+  MASSET="$REL/widget-1.0-macos-x86_64.tar.gz"
+  python3 - "$MASSET" "${1:-safe}" <<'PY'
+import io,sys,tarfile
+p='widget-1.0/'
+with tarfile.open(sys.argv[1],'w:gz') as t:
+ for d in (p,p+'bin/'):
+  m=tarfile.TarInfo(d);m.type=tarfile.DIRTYPE;m.mode=0o755;t.addfile(m)
+ m=tarfile.TarInfo(p+'bin/tool');m.mode=0o755;m.size=1;t.addfile(m,io.BytesIO(b'M'))
+ if sys.argv[2]=='outside':
+  m=tarfile.TarInfo('stray');m.mode=0o644;m.size=1;t.addfile(m,io.BytesIO(b'S'))
+PY
+  MSHA="$(python3 -c 'import hashlib,pathlib,sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())' "$MASSET")"
+  printf '%s  %s\n' "$MSHA" "$(basename "$MASSET")" > "$REL/SHA256SUMS"
+}
+@test '--platform macos-x86_64 unpacks the standalone archive top directory into DEST' {
+  macos_fixture
+  out="$(sh "$HELPER" --platform macos-x86_64 widget 1.0 "$DEST" 2>/dev/null)"
+  [ "$out" = "$(cd "$DEST" && pwd -P)" ]
+  [ "$(cat "$DEST/bin/tool")" = M ] && [ -x "$DEST/bin/tool" ]
+  [ ! -e "$DEST/widget-1.0" ]
+}
+@test '--platform macos-x86_64 refuses an entry outside the top directory' {
+  macos_fixture outside
+  run sh "$HELPER" --platform macos-x86_64 widget 1.0 "$DEST"
+  [ "$status" -ne 0 ] && [ ! -e "$DEST" ]
+}
+@test 'an unknown platform, or --platform with no value, is a usage error' {
+  run sh "$HELPER" --platform beos widget 1.0 "$DEST"; [ "$status" -eq 2 ]
+  run sh "$HELPER" --platform; [ "$status" -eq 2 ]
 }

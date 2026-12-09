@@ -1,13 +1,18 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: fetch_product_tar.sh SHORT VERSION DEST
-#          The linux-x86_64 archive of a pinned Mavergreen release, unpacked to DEST and verified against that
+#   usage: fetch_product_tar.sh [--platform PLATFORM] SHORT VERSION DEST
+#          The PLATFORM archive (default linux-x86_64; macos-x86_64, macos-arm64 or macos-universal for a
+#          standalone archive) of a pinned Mavergreen release, unpacked to DEST and verified against that
 #          release's own SHA256SUMS, fetched afresh on every call; an archive SHA256SUMS does not list fails.
 #          A tree verified once carries a stamp of the pin's sha256 and the tree's identity (names, modes, sizes, mtimes); while both match, a call
-#          trusts it without re-hashing the archive or the tree.
+#          trusts it without re-hashing the archive or the tree. DEST holds the product prefix's contents: a
+#          linux archive's opt/mavergreen/SHORT/, a macOS standalone archive's top directory SHORT-VERSION/.
 # spec: README.md "Linux product archives" -- pinned user-owned toolchain caches
 set -eu
-[ $# -eq 3 ] || { echo 'usage: fetch_product_tar.sh SHORT VERSION DEST' >&2; exit 2; }
+usage='usage: fetch_product_tar.sh [--platform PLATFORM] SHORT VERSION DEST'
+PLATFORM=linux-x86_64
+if [ "${1-}" = --platform ]; then [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; PLATFORM=$2; shift 2; fi
+[ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
 SELF="$(cd "$(dirname "$0")" && pwd)"
 SHORT=$1; VERSION=$2; DEST=$3
 for value in "$SHORT" "$VERSION"; do
@@ -17,7 +22,12 @@ while [ "${DEST%/}" != "$DEST" ]; do DEST=${DEST%/}; done
 case "$DEST" in ''|.|..|/) echo 'fetch_product_tar: unsafe destination' >&2; exit 2 ;; esac
 REPO="$(sh "$SELF/product-name.sh" repo "$SHORT")"
 CACHE="${MAVERGREEN_TAR_CACHE:-$HOME/.cache/mavergreen-tars}/$REPO/$VERSION"
-ASSET="$SHORT-$VERSION-linux-x86_64.tar.gz"
+case "$PLATFORM" in
+  linux-x86_64) TOP="opt/mavergreen/$SHORT" ;;
+  macos-x86_64|macos-arm64|macos-universal) TOP="$SHORT-$VERSION" ;;
+  *) echo "fetch_product_tar: unknown platform '$PLATFORM'" >&2; exit 2 ;;
+esac
+ASSET="$SHORT-$VERSION-$PLATFORM.tar.gz"
 BASE="${MAVERGREEN_RELEASES:-https://github.com}/Mavergreen/$REPO/releases/download/$VERSION"
 . "$SELF/mavericks_fetch.sh"
 SHA="$(shipyard_release_sha "$BASE" "$ASSET")" || { echo "fetch_product_tar: no verified digest for $ASSET" >&2; exit 1; }
@@ -31,5 +41,5 @@ shipyard_lock_take "$DEST.lock" "${SHIPYARD_LOCK_WAIT:-900}" || { echo "fetch_pr
 trap 'shipyard_lock_release "$DEST.lock"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-python3 "$SELF/product-tar.py" "$CACHE/$ASSET" "$SHORT" "$SHA" "$DEST"
+python3 "$SELF/product-tar.py" "$CACHE/$ASSET" "$TOP" "$SHA" "$DEST"
 printf '%s\n' "$DEST"

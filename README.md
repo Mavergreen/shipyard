@@ -383,7 +383,9 @@ For a product that publishes a Linux x86_64 archive, use
 Pin only the version in the consuming repository. The helper uses the product registry
 to find its release, verifies the archive against that release's own `SHA256SUMS`
 (fetched afresh each call; an archive it does not list fails), verifies cached downloads and extracted
-files, and prints the user-owned prefix on stdout. It requires Python 3.9 or newer,
+files, and prints the user-owned prefix on stdout. `--platform macos-x86_64` (or `macos-arm64`,
+`macos-universal`) before SHORT fetches the product's macOS standalone archive instead; DEST then holds
+the contents of its `SHORT-VERSION/` top directory, which is how a standalone archive bundles a requirement. It requires Python 3.9 or newer,
 curl, and either shasum or sha256sum. Override `MAVERGREEN_TAR_CACHE` to choose a
 local-disk cache; no root installation is required.
 
