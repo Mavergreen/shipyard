@@ -3756,35 +3756,52 @@ in the same commit.
   renamed. Neither was a product bug; both were invisible because nothing ran them.
 - **Declare a slow test's inputs, and key reuse by content.** Rule: work may be skipped only when
   its inputs are declared exactly. Put `# inputs: <glob> [<glob> ...]` in the test's header comment
-  block (repeat the line as needed). Globs are repo-relative, follow symlinks and may use `**`; a
-  glob that matches nothing means no key. A name that starts `$VAR/` names a tree under the directory
-  in that environment variable. Source `scripts/lib/input-key.sh` for `input_key` and
-  `input_key_explain`. The key also covers, undeclared, the declaring file, the helper, the tools
-  (`CC CXX AR NM LIPO LD OTOOL` and any in `SHIPYARD_KEY_TOOLS`), their macOS package receipts, the
-  SDK and the host. A test is eligible for CACHED only if its header has an `# inputs:` line naming
-  at least one input. When its key already holds a full pass, the runner does not run it and prints
-  `CACHED <file> (key <12 hex>)`. **CACHED is never PASS or SKIP**: it is a third result, counted
-  and reported separately. A key that cannot be computed just runs the test. A bats file that
-  skipped any case records no pass. CI and `SHIPYARD_NO_CACHE` (any non-empty value) neither read
-  nor record passes, and `SHIPYARD_NO_CACHE=1` runs everything by hand.
+  block (repeat the line as needed). Globs are repo-relative and follow symlinks. `*` and `?` stay
+  inside one directory; `**/` matches zero or more directories, so `src/**/*.c` includes
+  `src/main.c`, and a bare `**` matches everything below. A glob that matches nothing means no key,
+  and so does a bare directory (`src` names no file; write `src/**`). A name that starts `$VAR/`
+  names a tree under the directory in that environment variable; an absolute path or a `..`
+  segment is refused. Any path segment named `mc` or `ModuleCache`, and any file ending `.pcm`, is
+  never keyed, so do not name a source directory `mc`. Source `"$INPUT_KEY_LIB"` for `input_key`
+  and `input_key_explain`: the runner exports it. Outside the runner, set
+  `INPUT_KEY_LIB="$SHIPYARD_SCRIPTS/lib/input-key.sh"` and source that. The key also covers,
+  undeclared, the declaring file, the helper, the tools (`CC CXX AR NM LIPO LD OTOOL` and any in
+  `SHIPYARD_KEY_TOOLS`), their macOS package receipts, the SDK and the host. Each tool variable
+  must be a single path without spaces: `CC="ccache clang"` gives no key, because keying `ccache`
+  would miss the `clang` it runs.
+- **A test declares everything it reads, build output included.** Rule: tests that read build
+  output must have that output in their key. A test that reads a fixture declares the fixture's
+  inputs (its `# inputs:` globs); one that reads another directory of build output declares
+  `$VAR/**` for the directory it reads. A `.sh` test that skips any case internally must not
+  declare `# inputs:`, or must exit 77 when it skips: its exit 0 would record a full pass it did
+  not earn.
+- **CACHED is a third result.** A test is eligible for CACHED only if its header has an `# inputs:`
+  line naming at least one input. When its key already holds a full pass, the runner does not run
+  it and prints `CACHED <file> (key <12 hex>)`. **CACHED is never PASS or SKIP**: it is counted and
+  reported separately. A key that cannot be computed just runs the test, whose result line ends
+  `(no input key: <reason>)`. A bats file that skipped any case records no pass. CI and
+  `SHIPYARD_NO_CACHE` (any non-empty value) neither read nor record passes, and
+  `SHIPYARD_NO_CACHE=1` runs everything by hand.
 - **Share a build between tests as a fixture.** Rule: one build, many readers, never six builds of
-  one library. A fixture is `tests/fixtures/<NAME>.fixture.sh`, with its own `# inputs:` lines; it
-  gets `SRC` (the repo root, and its cwd) and `OUT` (the new directory) and builds into `OUT`. A test
-  calls `fixture_path NAME` and uses the directory it prints. Entries live under the cache root
-  `${XDG_CACHE_HOME:-~/.cache}/mavergreen` (`SHIPYARD_CACHE_ROOT` overrides it), keyed by content, read-only once published, so every
-  worktree of a repo shares them. Eviction: entries unused for 7 days go first, then the
-  least-recently-used until the cache is under 20 GB; `SHIPYARD_FIXTURE_MAX_AGE_DAYS` and
-  `SHIPYARD_FIXTURE_CAP_KB` override. With `SHIPYARD_NO_CACHE` set, `fixture_path` builds fresh and never touches the cache.
-  **Never put a module cache in a fixture.** A Clang module
-  records the absolute path it was built at, so `mc`, `ModuleCache` and `*.pcm` are always excluded
-  from keys, and each test keeps its own module cache outside every fixture.
+  one library. A fixture is `tests/fixtures/<NAME>.fixture.sh`, with its own `# inputs:` lines (a
+  fixture with none is refused). It runs as `sh <script> SRC OUT`: `$1` is SRC, the repo root, `$2`
+  is OUT, the new directory to build into, and its working directory is SRC. A test calls
+  `fixture_path NAME` and uses the directory it prints. Entries live under the cache root
+  `${XDG_CACHE_HOME:-~/.cache}/mavergreen` (`SHIPYARD_CACHE_ROOT` overrides it), keyed by content
+  and read-only once published, so every worktree of a repo shares them. Eviction: entries unused
+  for 7 days go first, then the least-recently-used until the cache is under 20 GB;
+  `SHIPYARD_FIXTURE_MAX_AGE_DAYS` and `SHIPYARD_FIXTURE_CAP_KB` override. With `SHIPYARD_NO_CACHE`
+  set, `fixture_path` builds fresh and never touches the cache. **Never put a module cache in a
+  fixture.** A Clang module records the absolute path it was built at, so `mc`, `ModuleCache` and
+  `*.pcm` are always excluded from keys, and each test keeps its own module cache outside every
+  fixture.
 - **The release run does everything in full and proves declarations.** Rule: if inputs are declared
   rigorously, the release run catches the rest. Every test sees `SHIPYARD_TEST_DEPTH`: the caller's
   value, else `subset` in CI and `full` elsewhere. At subset depth passes are never recorded. A
-  repo's release run sets `SHIPYARD_TEST_DEPTH=full` and `SHIPYARD_FIXTURE_HONESTY=1` (each repo adopts
-  this in its release workflow); honesty mode builds each
-  fixture from a copy holding only the declared repo inputs, so an undeclared input fails the
-  build there instead of silently keying a stale pass. In CI the runner points the cache root at
+  repo's release run sets `SHIPYARD_TEST_DEPTH=full` and `SHIPYARD_FIXTURE_HONESTY=1` (each repo
+  adopts this in its release workflow); honesty mode builds each fixture from a copy holding only
+  the declared repo inputs, so an undeclared input fails the build there instead of silently
+  keying a stale pass. In CI the runner points the cache root at
   a directory inside the run's results, so fixtures are shared within a run and go with it.
 - **A test that needs macOS runs in the release run's 10.9 guest on a Linux host.** Rule: a
   macOS-only test that runs in no job proves nothing. A test that cannot run there stays a local
