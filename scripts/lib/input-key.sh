@@ -207,6 +207,7 @@ ik_lines_main() (
 
   if command -v pkgutil >/dev/null 2>&1; then
     while IFS= read -r p; do
+      # platform: guarded macOS-only call -- the enclosing `command -v pkgutil` test
       pkgutil --file-info "$p" 2>/dev/null | awk '
         /^pkgid:/ { id = $0; sub(/^pkgid:[ \t]*/, "", id) }
         /^pkg-version:/ { v = $0; sub(/^pkg-version:[ \t]*/, "", v); print id, v }'
