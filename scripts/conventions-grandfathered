@@ -35,15 +35,12 @@ sdk-names fleet internal/check/rules_sdk_test.go
 sdk-names shipyard scripts/product-names
 sdk-names shipyard tests/fetch-clang22-sdk-test.sh
 sdk-names shipyard tests/install-products-test.sh
-standalone avxemu avxemu
 standalone ca-certs ca-certs
 standalone cctools cctools
-standalone claude-code claude-code
 standalone cmake cmake
 standalone codex-cli codex-cli
 standalone ed25519 ed25519
 standalone fd fd
-standalone icu icu
 standalone jdk-25 jdk25
 standalone longboat longboat
 standalone longboat sdk10-9
@@ -54,7 +51,6 @@ standalone ninja ninja
 standalone nodejs-24 node24
 standalone openssh openssh
 standalone python-315 python315
-standalone rg rg
 standalone rust rust
 standalone rust rust-cross
 standalone shipyard shipyard
