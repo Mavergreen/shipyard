@@ -3792,14 +3792,15 @@ in the same commit.
   and read-only once published, so every worktree of a repo shares them. Eviction: entries unused
   for 7 days go first, then the least-recently-used until the cache is under 20 GB;
   `SHIPYARD_FIXTURE_MAX_AGE_DAYS` and `SHIPYARD_FIXTURE_CAP_KB` override. Build scratch counts
-  toward that cap, and scratch older than `SHIPYARD_FIXTURE_WAIT` (default 7200 seconds) is reclaimed
-  unless a live process on this host holds its lock. With `SHIPYARD_NO_CACHE`
-  set, `fixture_path` builds fresh and never touches the cache. `fixture_lookup NAME` prints the
-  published entry for the current key (stamping it used), or returns 1; it never builds, and it always returns 1 in
-  CI, under `SHIPYARD_NO_CACHE` and under `SHIPYARD_FIXTURE_HONESTY`. **Never put a module cache in a
-  fixture.** A Clang module records the absolute path it was built at, so `mc`, `ModuleCache` and
-  `*.pcm` are always excluded from keys, and each test keeps its own module cache outside every
-  fixture.
+  toward that cap, so a big build in flight makes the cap evict entries still in use more readily.
+  Scratch older than `SHIPYARD_FIXTURE_WAIT` (default 7200 seconds) is reclaimed unless a live
+  process on this host holds its lock, and a build whose scratch was reclaimed fails rather than
+  publish. With `SHIPYARD_NO_CACHE` set, `fixture_path` builds fresh and never touches the cache.
+  `fixture_lookup NAME` prints the published entry for the current key and stamps it used, or
+  returns 1. It never builds, and it always returns 1 in CI, under `SHIPYARD_NO_CACHE` and under
+  `SHIPYARD_FIXTURE_HONESTY`. **Never put a module cache in a fixture.** A Clang module records
+  the absolute path it was built at, so `mc`, `ModuleCache` and `*.pcm` are always excluded from
+  keys, and each test keeps its own module cache outside every fixture.
 - **The release run does everything in full and proves declarations.** Rule: if inputs are declared
   rigorously, the release run catches the rest. Every test sees `SHIPYARD_TEST_DEPTH`: the caller's
   value, else `subset` in CI and `full` elsewhere. At subset depth passes are never recorded. A

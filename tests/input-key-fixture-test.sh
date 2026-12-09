@@ -225,6 +225,63 @@ pw="$( (SHIPYARD_FIXTURE_WAIT=1000000000; export SHIPYARD_FIXTURE_WAIT; fx orphw
 check orphan-young-by-wait-kept exists "$FDIR/aaaa.tmp.Abc123/out/sub/f"
 check orphan-young-by-wait-published exists "$pw/f"
 
+# platform: date -r SECONDS is BSD's (10.9) and date -d @SECONDS GNU's; GNU reads -r as a file and
+#           fails, so it falls through. ago SECONDS prints that long ago in touch -t's local format.
+ago() {
+  _s=$(( $(date +%s) - $1 ))
+  date -r "$_s" +%Y%m%d%H%M.%S 2>/dev/null || date -d "@$_s" +%Y%m%d%H%M.%S
+}
+# spec: scripts/lib/input-key.sh ik_evict -- case orphan-brk-minutes: the breaker mutex has its own
+#       minute, not the wait, so one ten minutes old goes under the default two-hour wait.
+wipe
+mkdir -p "$FDIR/aaaa.tmp.brk"; touch -t "$(ago 600)" "$FDIR/aaaa.tmp.brk"
+mkorphan "$FDIR/bbbb.tmp.Ten001"; touch -t "$(ago 600)" "$FDIR/bbbb.tmp.Ten001"
+mkfix orphb 'echo built > "$2/f"'
+fx orphb > /dev/null
+check orphan-brk-minutes-reclaimed absent "$FDIR/aaaa.tmp.brk"
+check orphan-brk-minutes-scratch-kept exists "$FDIR/bbbb.tmp.Ten001/out/sub/f"
+# spec: scripts/lib/input-key.sh ik_evict -- case orphan-wait-rounding: the wait in seconds becomes
+#       whole minutes rounded up, so scratch younger than the wait is kept whatever find's rounding.
+wipe
+mkorphan "$FDIR/aaaa.tmp.Three1"; touch -t "$(ago 180)" "$FDIR/aaaa.tmp.Three1"
+mkfix orphr 'echo built > "$2/f"'
+rc=0; ( SHIPYARD_FIXTURE_WAIT=240; export SHIPYARD_FIXTURE_WAIT; fx orphr ) > /dev/null || rc=$?
+check orphan-wait-rounding-240-built same_ "$rc" 0
+check orphan-wait-rounding-240-kept exists "$FDIR/aaaa.tmp.Three1/out/sub/f"
+wipe
+mkorphan "$FDIR/bbbb.tmp.Three2"; touch -t "$(ago 190)" "$FDIR/bbbb.tmp.Three2"
+rc=0; ( SHIPYARD_FIXTURE_WAIT=200; export SHIPYARD_FIXTURE_WAIT; fx orphr ) > /dev/null || rc=$?
+check orphan-wait-rounding-200-built same_ "$rc" 0
+check orphan-wait-rounding-200-kept exists "$FDIR/bbbb.tmp.Three2/out/sub/f"
+
+# spec: scripts/lib/input-key.sh fixture_path -- case orphan-in-flight: a host that cannot see the
+#       builder (its holder is on another host) reclaims scratch still being built. The build must
+#       not publish what it writes after that (its out recreated by mkdir -p, holding only the rest),
+#       so it fails naming the reclaim and publishes nothing.
+wipe
+mkdir -p "$W/otherbin"; printf '#!/bin/sh\necho otherhost\n' > "$W/otherbin/uname"; chmod +x "$W/otherbin/uname"
+FLAG="$W/flag"; export FLAG; rm -f "$FLAG"
+mkfix fly 'echo early > "$2/early"; while [ ! -f "$FLAG" ]; do sleep 1; done; mkdir -p "$2/late"; echo late > "$2/late/f"'
+kfly="$(keyof fly)"
+fx fly > "$W/fly.o" 2> "$W/fly.e" & fp=$!
+i=0; while [ "$i" -lt 60 ]; do
+  set -- "$FDIR/$kfly".tmp.*/out/early
+  if [ -f "$1" ]; then break; fi
+  sleep 1; i=$((i + 1))
+done
+check orphan-in-flight-started exists "$1"
+for s in "$FDIR/$kfly".tmp.*; do touch -t 202001010000 "$s"; done
+( PATH="$W/otherbin:$PATH"; ik_evict "$FDIR" none ) || true
+check orphan-in-flight-reclaimed sh -c 'for f in "$1".tmp.*; do [ -e "$f" ] && exit 1; done; exit 0' sh "$FDIR/$kfly"
+: > "$FLAG"
+rc=0; wait "$fp" || rc=$?
+check orphan-in-flight-rc1 same_ "$rc" 1
+check orphan-in-flight-not-published absent "$FDIR/$kfly"
+check orphan-in-flight-named has "$W/fly.e" reclaimed
+check orphan-in-flight-no-tmp sh -c 'for f in "$1".tmp.*; do [ -e "$f" ] && exit 1; done; exit 0' sh "$FDIR/$kfly"
+check orphan-in-flight-lock-released absent "$FDIR/$kfly.lock"
+rm -f "$FLAG"
+
 # spec: scripts/lib/input-key.sh ik_evsize -- case orphan-counts-to-cap: scratch that is kept still
 #       takes disk, so it counts toward the cap, and published entries go oldest-used first to make
 #       room. CAP fits the three entries with half the scratch: over only when the scratch counts,

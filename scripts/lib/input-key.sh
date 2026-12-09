@@ -1,5 +1,6 @@
 # platform: host-agnostic
-#   usage: . scripts/lib/input-key.sh; input_key DECL; input_key_explain DECL
+#   usage: . scripts/lib/input-key.sh; input_key DECL; input_key_explain DECL; fixture_path NAME;
+#          fixture_lookup NAME; pass_recorded TEST KEY; record_pass TEST KEY
 #          DECL is a repo-relative file whose leading comment block holds "# inputs: <glob>..."
 #          lines (whitespace-separated; a space inside a name is written \  or the token is
 #          "double-quoted"; $VAR/rel names a tree under an environment directory). input_key prints
@@ -8,11 +9,11 @@
 #          their macOS package receipts, the SDK and the host; input_key_explain prints those lines.
 #          Both run from the repo root. Return 1, naming the reason on stderr, when no key can be
 #          made: a header naming no input ("declares no inputs"), an unreadable input, a glob
-#          matching no file, a bare directory (write dir/**), a ..
-#          segment, an unset or malformed VAR, a symlink loop, a tool variable of more than one word
-#          or a tool path with a space. **/ matches zero or more directories. INPUT_KEY_LIB names
-#          this file for the helper:input-key line when the shell cannot (dash; bash finds it
-#          through BASH_SOURCE). Definitions only, like vercmp.sh.
+#          matching no file, a bare directory (write dir/**), a .. segment, an unset or malformed
+#          VAR, a symlink loop, a tool variable of more than one word or a tool path with a space.
+#          **/ matches zero or more directories. INPUT_KEY_LIB names this file for the
+#          helper:input-key line when the shell cannot (dash; bash finds it through BASH_SOURCE).
+#          Definitions only, like vercmp.sh.
 
 # spec: tests/input-key-test.sh -- a sourced file cannot learn its own path under dash, so bash's
 #       BASH_SOURCE is the default and INPUT_KEY_LIB the override.
@@ -367,12 +368,15 @@ ik_stage() (
 #       scratch first: a <key>.tmp.* older than SHIPYARD_FIXTURE_WAIT seconds (the time a waiter
 #       gives a holder) whose <key>.lock is not held by a live process on this host, and a
 #       <key>.tmp.brk breaker mutex over a minute old (ik_lock_break's corpse rule). A build killed
-#       past its trap leaves these, and nothing else removes them. Then remove entries whose .used is
-#       older than SHIPYARD_FIXTURE_MAX_AGE_DAYS, then the oldest-used ones until FDIR is under
-#       SHIPYARD_FIXTURE_CAP_KB; KEEP (the entry just published), any *.lock and the scratch left
-#       standing are never evicted. Entries and scratch are read-only, so each removal makes them
-#       writable first. A victim that survives its removal (another user's, on a shared home) ends
-#       the loop rather than spinning.
+#       past its trap leaves these, and nothing else removes them. Each is first renamed into a
+#       fresh <name>.dead.* directory (still *.tmp.*, so the cap counts it until it is gone), one
+#       atomic step, so a build still writing there cannot publish into a half-removed tree or
+#       recreate a path the removal is walking; a rename that fails removes nothing. Then remove
+#       entries whose .used is older than SHIPYARD_FIXTURE_MAX_AGE_DAYS, then the oldest-used ones
+#       until FDIR is under SHIPYARD_FIXTURE_CAP_KB; KEEP (the entry just published), any *.lock
+#       and the scratch left standing are never evicted. Entries and scratch are read-only, so each
+#       removal makes them writable first. A victim that survives its removal (another user's, on a
+#       shared home) ends the loop rather than spinning.
 ik_evict() (
   fdir=$1; keep=$2
   age=${SHIPYARD_FIXTURE_MAX_AGE_DAYS:-7}; cap=${SHIPYARD_FIXTURE_CAP_KB:-20971520}
@@ -386,8 +390,13 @@ ik_evict() (
   } 2>/dev/null | sed 's|^\./||' > "$work" || true
   while IFS= read -r o; do
     case $o in *.tmp.brk) ;; *) if ik_held_here "${o%%.tmp.*}.lock" "$me"; then continue; fi;; esac
-    chmod -R u+w "$o" 2>/dev/null || true
-    rm -rf "$o"
+    d="$(mktemp -d "$o.dead.XXXXXX")" || continue
+    if mv "$o" "$d/x" 2>/dev/null; then
+      chmod -R u+w "$d" 2>/dev/null || true
+      rm -rf "$d"
+    else
+      rmdir "$d" 2>/dev/null || true
+    fi
   done < "$work"
   # platform: find -mtime +N means "more than N whole days old" on both BSD and GNU find.
   find . -maxdepth 2 -name .used -type f -mtime "+$age" -print 2>/dev/null | sed 's|^\./||; s|/\.used$||' > "$work" || true
@@ -412,10 +421,11 @@ ik_evict() (
   return 0
 )
 
-# spec: tests/input-key-fixture-test.sh "evict-cap", "orphan-counts-to-cap" -- ik_evsize: the kilobytes held
-#       by published entries, their logs and the scratch left after reclaiming (builds in flight),
-#       run in the repo's fixture directory: scratch takes the same disk, and a multi-GB build
-#       must make room under the cap. Locks hold only a holder line and are not counted.
+# spec: tests/input-key-fixture-test.sh "evict-cap", "orphan-counts-to-cap" -- ik_evsize: the
+#       kilobytes held by published entries, their logs and the scratch left after reclaiming
+#       (builds in flight), run in the repo's fixture directory: scratch takes the same disk, and a
+#       multi-GB build must make room under the cap. Counting it makes the cap evict entries still
+#       in use more readily while a big build runs. Locks hold only a holder line and are not counted.
 ik_evsize() {
   ik_l=
   for ik_e in *; do
@@ -424,7 +434,8 @@ ik_evsize() {
   done
   [ -n "$ik_l" ] || { echo 0; return 0; }
   # platform: word splitting is intended, and safe: entries are hex keys, .log files and
-  #           <key>.tmp.<mktemp suffix> scratch. Scratch another build removes mid-count is gone, not an error.
+  #           <key>.tmp.<mktemp suffix> scratch. Scratch another build removes mid-count is gone,
+  #           not an error.
   du -sk $ik_l 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'
 }
 
@@ -508,9 +519,10 @@ ik_fx_where() {
 #       nothing on stdout (a key that cannot be made says why on stderr). It never builds, takes no
 #       lock and makes no directory, so a caller can ask whether a build exists without paying for
 #       one. A hit stamps .used like fixture_path's: seeding a build from the entry is a use, and an
-#       unstamped entry would age out while every new worktree is seeded from it. Off (1) in CI and under SHIPYARD_NO_CACHE (ik_pass_off: nothing
-#       that run did not build is reused) and under SHIPYARD_FIXTURE_HONESTY (an entry built from the
-#       whole repo proves nothing about the declared inputs).
+#       unstamped entry would age out while every new worktree is seeded from it. Off (1) in CI and
+#       under SHIPYARD_NO_CACHE (ik_pass_off: nothing that run did not build is reused) and under
+#       SHIPYARD_FIXTURE_HONESTY (an entry built from the whole repo proves nothing about the
+#       declared inputs).
 fixture_lookup() (
   ik_pass_off && return 1
   [ -z "${SHIPYARD_FIXTURE_HONESTY-}" ] || return 1
@@ -585,6 +597,11 @@ fixture_path() (
   # spec: tests/input-key-fixture-test.sh "parallel" -- whoever waited finds the winner's entry.
   if [ -d "$final" ]; then touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
   tmp="$(mktemp -d "$fdir/$key.tmp.XXXXXX")" || return 1
+  # spec: tests/input-key-fixture-test.sh "orphan-in-flight" -- the sentinel beside OUT is how this
+  #       build knows its scratch is still the one it made: an evictor that could not see this holder
+  #       (another host, or a build longer than SHIPYARD_FIXTURE_WAIT) may have reclaimed it, and the
+  #       fixture's own mkdir -p would recreate OUT holding only what came after.
+  printf '%s\n' "$mine" > "$tmp/.mine" || return 1
   mkdir "$tmp/out" || return 1
   if ! ik_fx_run "$src/$decl" "$src" "$tmp/out" "$tmp/tmp" "$log"; then
     printf '%s\n' "$log" >&2
@@ -606,7 +623,18 @@ fixture_path() (
   # spec: tests/input-key-fixture-test.sh "parallel" -- mv would nest OUT inside an entry already in
   #       place, so an existing entry is a hit and ours is discarded.
   if [ -d "$final" ]; then touch "$final/.used" 2>/dev/null || true; printf '%s\n' "$final"; return 0; fi
-  mv "$tmp/out" "$final" || return 1
+  if [ "$(cat "$tmp/.mine" 2>/dev/null)" != "$mine" ]; then
+    echo "fixture $name: $tmp was reclaimed while building (by an evictor that could not see" \
+      "this build); not publishing" >&2
+    return 1
+  fi
+  # spec: tests/input-key-fixture-test.sh "orphan-in-flight" -- a reclaim between the look above and
+  #       this mv renames the scratch away first, so the mv finds no OUT and fails; it never moves a
+  #       half-removed tree.
+  if ! mv "$tmp/out" "$final" 2>/dev/null; then
+    echo "fixture $name: $tmp was reclaimed while publishing; not publishing" >&2
+    return 1
+  fi
   chmod a-w "$final"
   chmod -R u+w "$tmp" 2>/dev/null || true
   rm -rf "$tmp"
