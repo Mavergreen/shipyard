@@ -20,6 +20,16 @@
 #          A *.sh test whose own shell died on an expansion error (bash's "unbound variable",
 #          "parameter null or not set" or "bad substitution", from the file or a tests/lib helper it
 #          sources) FAILS whatever its exit status, and so does this runner if it dies that way.
+#          A test whose header has a "# inputs: <glob>..." line (scripts/lib/input-key.sh) and whose
+#          key already holds a full pass is not run: it prints "CACHED <file> (key <first 12 hex>)",
+#          neither PASS nor SKIP, and the run ends with "run-repo-tests: <n> CACHED (inputs unchanged
+#          since a full pass; SHIPYARD_NO_CACHE=1 runs them)". A test with such a line that exits 0
+#          (a bats file with no skipped case) records its pass under its key, unless
+#          SHIPYARD_TEST_DEPTH is subset. CI (set and non-empty) and SHIPYARD_NO_CACHE (non-empty)
+#          neither read nor record passes.
+#          Every test sees SHIPYARD_TEST_DEPTH: the caller's when set, else subset in CI and full
+#          elsewhere. In CI, SHIPYARD_CACHE_ROOT, unless the caller set it, is a directory inside
+#          this run's results directory, so fixtures are shared within the run and go with it.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Running a repo's
 #       tests" -- a newly added test file must run the day it lands, not wait for someone to remember
 #       a CI line (macports-legacy-support had 9 test files CI never ran; two had silently rotted).
@@ -47,6 +57,12 @@ os="$(uname -s)"
 : "${TMPDIR:=/tmp/}"
 export TMPDIR
 
+# spec: scripts/run-repo-tests.sh header -- the depth every test sees; a caller's own value stands.
+if [ -z "${SHIPYARD_TEST_DEPTH+set}" ]; then
+  if [ -n "${CI-}" ]; then SHIPYARD_TEST_DEPTH=subset; else SHIPYARD_TEST_DEPTH=full; fi
+  export SHIPYARD_TEST_DEPTH
+fi
+
 if [ -n "$preset" ] && [ -f CMakeLists.txt ] && grep -q 'add_test' CMakeLists.txt; then
   # platform: shipyard-ctest, not ctest -- the tree under test was configured by shipyard-cmake, so
   #           its CTestTestfiles name that cmake's own generator. Guarded because install@v1 installs
@@ -65,6 +81,11 @@ if [ -n "$preset" ] && [ -f CMakeLists.txt ] && grep -q 'add_test' CMakeLists.tx
 fi
 
 [ -d tests ] || { echo "run-repo-tests: no tests/ directory — nothing to run"; exit 0; }
+
+# spec: scripts/lib/input-key.sh header -- under dash a sourced file cannot learn its own path, so
+#       the runner names it; the same absolute path keys a test's own fixture_path calls alike.
+INPUT_KEY_LIB="$SELF/lib/input-key.sh"; export INPUT_KEY_LIB
+. "$INPUT_KEY_LIB"
 
 if [ "${MAVERICKS_TEST_JOBS+set}" = set ]; then
   jobs="$MAVERICKS_TEST_JOBS"
@@ -122,6 +143,12 @@ while (1) {
 }'
 
 rdir="$(mktemp -d "${TMPDIR:-/tmp}/run-repo-tests.XXXXXX")"
+# spec: scripts/run-repo-tests.sh header -- CI never reuses a fixture across runs: its cache root is
+#       this run's, removed with $rdir. An empty value is the library's default root, so it counts
+#       as unset here.
+if [ -n "${CI-}" ] && [ -z "${SHIPYARD_CACHE_ROOT-}" ]; then
+  SHIPYARD_CACHE_ROOT="$rdir/cache"; export SHIPYARD_CACHE_ROOT
+fi
 # platform: each file's pid is its perl launcher's, which made itself a process-group leader, so a
 #           signal to "-pid" reaches the file and everything it started, not just the shell running
 #           it. Closing a terminal sends HUP, which would otherwise orphan every running file. Each
@@ -146,7 +173,9 @@ stop_running() {
 #           and an EXIT trap then succeeds: the trap runs with $? 0 and that status stands. This runner
 #           dying so would report every file it never ran as nothing at all, and pass. It finishes
 #           only through the `rrt_done=1; exit` at its end (or an INT/TERM/HUP exit, which is non-zero).
-trap 'rrt_st=$?; rm -rf "$rdir"
+# spec: scripts/lib/input-key.sh fixture_path -- a published fixture is read-only, and a CI run's
+#       cache root is inside $rdir, so it is made writable before the removal.
+trap 'rrt_st=$?; [ ! -d "$rdir/cache" ] || chmod -R u+w "$rdir/cache" 2>/dev/null || :; rm -rf "$rdir"
       if [ "$rrt_st" = 0 ] && [ "${rrt_done:-}" != 1 ]; then
         echo "run-repo-tests: stopped before it finished (the shell error above) -- failing the run" >&2; exit 70
       fi' EXIT
@@ -191,6 +220,13 @@ drain_oldest() {
         echo "FAIL $dt (exit $rc, but its shell died: $died)$tms"; sed 's/^/    | /' "$log"; status=1; return 0
       fi ;;
   esac
+  # spec: scripts/run-repo-tests.sh header (CACHED) -- only a full pass is recorded: exit 0, a shell
+  #       that did not die (checked above), and no bats case skipped. record_pass itself refuses a
+  #       subset, CI or SHIPYARD_NO_CACHE run.
+  if [ "$rc" = 0 ] && [ -f "$rdir/$di.key" ] && ! grep -q '^ok [0-9][0-9]* .*# skip' "$log"; then
+    IFS= read -r dkey < "$rdir/$di.key"
+    record_pass "$dt" "$dkey" || :
+  fi
   case "$rc" in
     0)  echo "PASS $dt$tms" ;;
     77) echo "SKIP $dt (unmet prerequisites)$tms" ;;
@@ -261,7 +297,7 @@ decide() {
 }
 
 status=0
-ran=0; agnostic=0; macskip=0
+ran=0; agnostic=0; macskip=0; cached=0
 i=0; running=0; live=""; pending=""
 for t in tests/*.sh tests/*.bats; do
   [ -f "$t" ] || continue
@@ -289,6 +325,18 @@ for t in tests/*.sh tests/*.bats; do
       set -- bats "$t" ;;
     *) set -- sh "$t" ;;
   esac
+  # spec: scripts/run-repo-tests.sh header (CACHED) -- decided here, before launch, so a CACHED test
+  #       starts no process. Only a header with an "# inputs:" line (the library's own parser,
+  #       ik_tokens) is eligible; ik_pass_off is the library's own CI / SHIPYARD_NO_CACHE rule. A key
+  #       that cannot be made just runs the test, which then records nothing.
+  if ! ik_pass_off && [ -n "$(ik_tokens "$t")" ]; then
+    if key="$(input_key "$t" 2>/dev/null)"; then
+      if pass_recorded "$t" "$key"; then
+        decide "CACHED $t (key $(printf '%.12s' "$key"))"; cached=$((cached + 1)); continue
+      fi
+      printf '%s\n' "$key" > "$rdir/$i.key"
+    fi
+  fi
   if [ "$have_perl" -eq 1 ]; then
     while :; do
       print_ready; count_running
@@ -333,6 +381,7 @@ if [ -s "$rdir/times" ]; then
     printf '  %ss %s\n' "$ts" "$tn"
   done
 fi
+[ "$cached" -eq 0 ] || echo "run-repo-tests: $cached CACHED (inputs unchanged since a full pass; SHIPYARD_NO_CACHE=1 runs them)"
 if [ "$strict" -eq 1 ]; then
   echo "run-repo-tests: --strict-host on $os: $agnostic host-agnostic suites run, $macskip macOS-only not run"
   [ "$agnostic" -gt 0 ] || { echo "run-repo-tests: --strict-host ran no host-agnostic suite -- a gate that examined nothing has not passed"; status=1; }

@@ -37,6 +37,7 @@ out="$(sh "$S" 2>&1)" || fail "a test whose child died, as it meant, failed the 
 rm tests/a-unset.sh
 mkdir -p "$work/rrt"
 cp "$here/../scripts/host-of.sh" "$work/rrt/host-of.sh"
+mkdir -p "$work/rrt/lib"; cp "$here/../scripts/lib/input-key.sh" "$work/rrt/lib/input-key.sh"
 sed 's/^status=0$/: "$RRT_NEVER_SET_ANYWHERE"; status=0/' "$S" > "$work/rrt/run-repo-tests.sh"
 grep -q RRT_NEVER_SET_ANYWHERE "$work/rrt/run-repo-tests.sh" || fail "the runner copy has no unset expansion"
 if out="$(sh "$work/rrt/run-repo-tests.sh" 2>&1)"; then fail "a runner that died on an unset variable exited 0: $out"; fi
