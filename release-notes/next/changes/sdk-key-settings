@@ -1,0 +1,1 @@
+A cached test no longer reruns when only the SDK package's version label changes; the SDK's own settings files decide.
