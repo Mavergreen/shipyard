@@ -2733,6 +2733,12 @@ without building either:
   SHORT[>=FLOOR]]... [--pkg-only SRC=DEST]... STANDALONE_TREE BUNDLED_LIST OUT_TREE` also runs alone;
   a bundle that is not a declared requires, a bundled path the tree lacks, or a pkg-only path the tree
   already has fails, and a failed run leaves no output. codex-cli is the worked example.
+- **Bundle a requirement from its own standalone archive**, not its pkg: `sh
+  "$SHIPYARD_SCRIPTS/fetch_product_tar.sh" --platform <what it ships> SHORT VERSION DEST` (ed25519
+  ships `macos-universal`; there is no fallback between platforms). A bundled dylib that keeps its own
+  pkg's absolute install name passes when `standalone-bundled` maps it and a `standalone-install-name`
+  line declares it. A bundled static C++ ABI archive needs its own `cxxabi:` line, as recaulk's
+  `deps/recaulk/lib/librecaulk-cxxabi-exports.a` does in claude-code. claude-code is the worked example.
 - **New adopters go archive-first; a product already shipping pkg-first converts at its next
   release.** Until then pkg-first keeps working: `stage_standalone.sh STAGED_PKG_ROOT ...` reads the
   root `stage_product.sh` filled for the pkg, leaving out the manifest, the updater, its LaunchAgent
