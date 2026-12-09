@@ -255,7 +255,12 @@ ik_lines_main() (
     while read -r id ver; do ik_emit "pkg:$id" "$ver" || return 1; done < "$t.pkg"
   fi
 
-  for f in /usr/local/mavergreen/sdk*/mavergreen.plist; do
+  # spec: .superpowers/QUEUE.md 271 -- an installed SDK is keyed by the SDK's own settings files, which fetch_sdk.sh's
+  #       pinned bytes fix; its mavergreen.plist marker carries longboat's latest tag, which moves
+  #       several times a day without the SDK changing.
+  for f in "${SHIPYARD_KEY_MAVERGREEN:-/usr/local/mavergreen}"/sdk*/SDKs/*.sdk/SDKSettings.plist \
+           "${SHIPYARD_KEY_MAVERGREEN:-/usr/local/mavergreen}"/sdk*/SDKs/*.sdk/SDKSettings.json \
+           "${SHIPYARD_KEY_MAVERGREEN:-/usr/local/mavergreen}"/sdk*/SDKs/SDKSettings.json; do
     if [ -f "$f" ]; then ik_efile "sdk:$f" "$f" || return 1; fi
   done
   if [ -n "${SDKROOT-}" ] && [ -e "$SDKROOT/SDKSettings.plist" ]; then

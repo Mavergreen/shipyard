@@ -39,6 +39,18 @@ failing() {
 differ() { [ "$1" != "$2" ]; }
 same_() { [ "$1" = "$2" ]; }
 
+repo sk; echo 1 > "$W/sk/f"; decl sk 'f'
+mg="$W/mg"; mkdir -p "$mg/sdk10-9/SDKs/MacOSX10.9.sdk"
+echo '<plist>10.9 13F34</plist>' > "$mg/sdk10-9/SDKs/MacOSX10.9.sdk/SDKSettings.plist"
+echo '<version>20261202.11</version>' > "$mg/sdk10-9/mavergreen.plist"
+s1="$(SHIPYARD_KEY_MAVERGREEN="$mg" key sk)"
+echo '<version>20261202.12</version>' > "$mg/sdk10-9/mavergreen.plist"
+s2="$(SHIPYARD_KEY_MAVERGREEN="$mg" key sk)"
+check sdk-marker-tag-ignored same_ "$s1" "$s2"
+echo '<plist>10.9 13F1066</plist>' > "$mg/sdk10-9/SDKs/MacOSX10.9.sdk/SDKSettings.plist"
+s3="$(SHIPYARD_KEY_MAVERGREEN="$mg" key sk)"
+check sdk-settings-change differ "$s2" "$s3"
+
 repo same; mkdir "$W/same/a"; echo one > "$W/same/a/x.c"; decl same 'a/*.c'
 k1="$(key same)"; k2="$(key same)"
 check same is_hex64 "$k1"; check same-stable same_ "$k1" "$k2"
