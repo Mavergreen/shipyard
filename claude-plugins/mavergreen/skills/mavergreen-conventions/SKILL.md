@@ -2637,10 +2637,7 @@ refuses one outright, unread: the payload is ours, so a hook is never legitimate
 removal, with `MAVERGREEN_ROOT` set to the helper's root (`/` by default) and `MAVERGREEN_PRODUCT`
 set to the product; stdin, stdout and stderr are inherited, so it may prompt. Exit 0 lets the
 uninstall proceed; anything else stops it before anything is removed, naming the hook's path and
-its exit status. A real Ctrl-C at that prompt delivers `SIGINT` to the hook and the helper together
-(they share the terminal's process group); the helper ignores its own copy while the hook runs, so
-it survives to see the hook's signal-killed exit status (above 128) and reports the uninstall as
-cancelled rather than failed. The hook decides what applies to that root — the helper never skips
+its exit status; a Ctrl-C at its prompt is reported as cancelled. The hook decides what applies to that root — the helper never skips
 it for a non-`/` root — so work that only makes sense on the running system starts
 `[ "${MAVERGREEN_ROOT:-/}" = / ] || exit 0`. Like any tracked script it is host-declared on line 2,
 and it exits 0 when it has nothing to do.
@@ -2659,9 +2656,7 @@ share a repo (`clang-22` ships `clang22` and `libcxx22`). `check` also refuses a
 but one in `scripts/retiring-cross-names`, a list that only shrinks and is empty when zig merges
 (fleet's `registry-no-new-cross`). `check` also refuses a row without a
 repo, and, in a line repo (`<product>-<digits>`), an identifier other than
-`dev.mavergreen.<product>.<short name>`. Every lookup — `identifier`, `repo`, `updater-bundle-id`,
-`agent-label`, `updater-app`, `feed`, and `shorts <repo>` — refuses a reserved or malformed name even
-where a hand-edited registry lists it. **A registered tree path can be a contract.** `ca-certs` is
+`dev.mavergreen.<product>.<short name>`. **A registered tree path can be a contract.** `ca-certs` is
 registered ahead of its repo, and its tree path
 `/usr/local/mavergreen/ca-certs/etc/openssl/certs/ca-certificates.crt` is a contract, which nothing
 in code enforces: ca-certs installs its bundle exactly there, root-owned, and leaves out any root the
@@ -2694,10 +2689,6 @@ has nothing left to prune.
 | `replaces` | `--replaces /abs/path=tree/path`, repeatable | system-replace, below |
 | `outside` | **the stage itself** | every file or link staged outside the tree, collapsed to its enclosing `.app`, `.kext`, `.prefPane`, `.plugin`, `.bundle`, `.framework` or `.jdk` |
 | `generated` | `--generated REL`, repeatable | files the product creates at install time outside its tree, which no payload carries (a preset's materialized viewer app); same shape rules as `outside`, never required to exist |
-
-`outside` is read from whatever is staged when the manifest is rendered, which is why
-`stage_product.sh` renders it last, after the updater is staged. Every scalar value must read back
-exactly as written, or rendering fails: a manifest quietly missing its `name` is worse than a failed build.
 
 ### Groups, lines and selection
 
@@ -2744,23 +2735,12 @@ pass Installer's target volume rather than assuming `/`; with any other root it 
 | `slim apply <product>` | thins that product's `slim-host` files now (see "The toolchain: one product, default target 10.9 x86_64"); every postinstall calls it |
 | `version` | the helper's version |
 
-**`uninstall`** first refuses, exit 1 and nothing removed, while another installed product's tree (a directory under the prefix holding a `mavergreen.plist`) holds a symlink that resolves into this product's tree, relative or absolute and even if its target is missing; it prints why, then one `sudo mavergreen uninstall <dependent>` line per dependent product. Links inside the product's own tree never count. Then it runs the tree's `libexec/mavergreen/pre-uninstall` hook, if there is one, by its
-own shebang, with `MAVERGREEN_ROOT`/`MAVERGREEN_PRODUCT` set and stdin/stdout/stderr inherited; a
-hook that is a symlink, that exists but is not executable, that exits non-zero, or whose parent path
-resolves outside the target volume stops uninstall before anything is removed, naming the hook's
-path and its exit status (a status above 128 -- including one from a real Ctrl-C at the hook's own
-prompt, which the helper survives on purpose -- is reported as cancelled, not failed). Then it runs
-`system-restore` if the product
-has replaced system files, and **stops there if that fails**, removing nothing: the manifest
-survives, so a retry can finish the restore. Then it unlinks; removes each `outside` and `generated` entry (a `generated` entry that does not exist is not an error) — a file or link, or a whole bundle directory (`.app`,
-`.kext`, `.prefPane`, `.plugin`, `.bundle`, `.framework`, `.jdk`), unloading a launchd job first when the
-root is `/`; never a
-plain directory, and never an entry that is empty, absolute, ends in `/`, has an empty, `.` or `..` segment or lies under
-`usr/local/mavergreen/`; removes the tree and `var/<product>`; never removes an entry, the tree
-or `var/<product>` when its parent directory resolves (through symlinks) outside the target volume; re-selects (above); and forgets the
-receipt. Past the restore it is **best-effort-then-fail**: every step runs, each failure is reported,
-and it exits non-zero at the end — neither a silent success nor a half-uninstall that stopped at
-the first error.
+**`uninstall`** refuses while another installed product's tree links into this one, naming each
+dependent; then runs the pre-uninstall hook (above); then `system-restore`, and **stops there if that
+fails**, removing nothing, so a retry can finish the restore. Then it unlinks, removes each `outside`
+and `generated` entry, the tree and `var/<product>`, re-selects (above) and forgets the receipt. Past
+the restore it is **best-effort-then-fail**: every step runs, each failure is reported, and it exits
+non-zero at the end.
 
 ### System replacement (10.9 only)
 
@@ -2775,25 +2755,15 @@ fails unless the product is installed.
   failure. Reconsider when a modern-macOS use appears that does not need to write the system volume.
 - **Files and symlinks only**: a real directory on either side — the system path or the tree path
   — is refused.
-- **Everything is validated before anything changes** — each entry's shape (the key absolute, the
-  value tree-relative, no `.` or `..`), that the target exists in the tree, and that no path saved
-  once has since changed (that one says to run `system-restore` first). Then each original is saved
-  under `var/system-replace/<product>/` and replaced by a link into the tree.
-- **`system-restore` puts back what was saved**, and never clobbers: a path that is no longer our link
-  is reported and its saved original kept. The saved state is cleared only when everything came
-  back. `check` reports any replacement that has drifted.
+- Each original is saved under `var/system-replace/<product>/`; **`system-restore` puts back what
+  was saved**, and never clobbers.
 
 ### The base component, `dev.mavergreen.base`
 
 **Every product archive carries the helper, as the component `dev.mavergreen.base`, listed first**,
-so any single product installs on a clean box. `set_install_floor.sh` adds it — built by
-`build-base-component.sh` from the packaging shipyard's own copy of the helper, and versioned with
-that shipyard — checks that it came out first, and refuses `--identifier dev.mavergreen.base` for the
-product itself. First, for its postinstall: Installer lays down every payload before running any
-postinstall, then runs the postinstalls in Distribution order, so a base listed first has installed
-or upgraded `/usr/local/bin/mavergreen` before the product's postinstall runs it (a product's
-*preinstall* runs before the base's payload lands, so it uses the helper only if one is already
-installed). The product postinstall also falls back to the newest helper staged under `.base/`.
+so any single product installs on a clean box. `set_install_floor.sh` adds it, versioned with the
+packaging shipyard. A product's *preinstall* runs before the base's payload lands, so it uses the
+helper only if one is already installed.
 
 **A product over 4 GiB ships as several components in one archive**, since a component's BOM records
 its total size in 32 bits. `set_install_floor.sh` takes `--component` once per component, in order,
@@ -2818,37 +2788,18 @@ nothing in it; a product whose every file lives where the OS dictates still gets
 its manifest. It writes the manifest and both
 scripts:
 
-- **preinstall**: first, for every `--requires <short>` (repeatable), refuses to proceed — before
-  `mavergreen unlink`, before anything else — if `usr/local/mavergreen/<short>/mavergreen.plist` is
-  missing on the target volume, naming this product's display name, `<short>`, and its releases URL
-  (from the registry) on stderr, and exits 1 having changed nothing. `--requires <short>>=<version>`
-  also refuses when that manifest's `version` is older than `<version>`, or is missing or
-  unorderable (`1.0-rc1`), naming the minimum and the installed version; every unmet requirement
-  is reported before it exits. Then `mavergreen unlink
-  <product>` if a helper exists; then the product's
-  `--preinstall-hook`, which still sees the outgoing version's tree and bundles; then removes each
-  bundle directory (`.app`, `.kext`, `.prefPane`, `.plugin`, `.bundle`, `.framework`, `.jdk`) that the
-  installed manifest lists in `outside`, so a file the new version drops (from Sparkle, say) cannot
-  linger inside a bundle and break its code-signature seal; then removes
-  `/usr/local/mavergreen/<product>` (never `var/`). Listed files are left for the payload to
-  overwrite, and an entry the helper's uninstall would refuse (absolute, `.`/`..`, in the tree, a
-  symlink, or under a parent that resolves off the volume) is left alone. With no readable manifest,
-  no bundle is removed. A bundle or tree it cannot remove is reported, never failing the install:
-  files the new version dropped may linger.
+- **preinstall**: refuses an unmet `--requires`, changing nothing; then `mavergreen unlink <product>`
+  if a helper exists; then the product's `--preinstall-hook`, which still sees the outgoing version's
+  tree and bundles; then removes the bundle directories the installed manifest lists in `outside`
+  and `/usr/local/mavergreen/<product>` (never `var/`).
 - **postinstall**: `mavergreen link <product>`, failing the install if it fails; then, on the boot
   volume only, `mavergreen slim apply <product>`, whose failure prints `<product>: could not slim; the
   universal tree stays` and never fails the install; then the updater's agent load (`--updater-app`,
   whose place and label come from the registry); then the `--postinstall-hook`.
 
 `--requires` replaces a hand-written "is product X installed?" or "is it new enough?" check in a
-preinstall hook: 1password once checked for Porthole and Container Tools, signal-desktop only for
-Porthole, and Porthole for nothing, and the three drifted. Each `--requires <short>` must name a
-different, registered product (`scripts/product-names`); an unregistered or self-naming
-`--requires` fails staging (exit 2). A minimum (`--requires container-tools>=20261019.1`) is
-compared by `scripts/lib/vercmp.sh`, the family's one comparator, which the preinstall carries
-inline; a minimum it cannot order (empty, `1.0-rc1`, `abc`) fails staging (exit 2). It does no
-old-layout detection, and is stage_product-only: it never reaches `render-manifest.sh` or the
-manifest. `--requires-on-host ARCH:SHORT[>=VERSION]` is the same requirement for one host arch, and
+preinstall hook (hand-written ones drifted across 1password, signal-desktop and Porthole). Each
+`--requires <short>[>=<version>]` names a different, registered product. `--requires-on-host ARCH:SHORT[>=VERSION]` is the same requirement for one host arch, and
 `--slim-host GLOB` names the host payload slim may thin; both are in "The toolchain: one product,
 default target 10.9 x86_64".
 
@@ -2895,22 +2846,10 @@ The doctrine: **add exactly the declared bundle ids and nothing else, each at th
 own `CFBundleVersion`; remove them at uninstall; never touch any other key of Apple's file.** The
 facility does all three; no product edits the file itself.
 
-`stage_product.sh --boot-kext <bundle id>` (repeatable) names a kext staged anywhere under the stage;
-staging refuses an id no staged kext carries, an id two kexts carry, and a kext whose `Info.plist`
-is not XML or whose first `CFBundleVersion` is not its top-level one. Then:
-
-- the product's tree gets `libexec/mavergreen/kext-sig-exception` (shipyard's
-  `scripts/kext_sig_exception.sh`, `add PLIST ID VERSION` / `remove PLIST ID`, which changes only that
-  `<key>`/`<string>` pair and refuses a binary plist or one with no list) and a generated
-  `libexec/mavergreen/pre-uninstall` that removes each id from the target volume's list, so
-  uninstall needs no shipyard. A `pre-uninstall` the product staged itself is kept as
-  `pre-uninstall.product` and runs first; its failure stops the uninstall, as before.
-- the generated postinstall, right after `mavergreen link` and before the updater's agent and the
-  `--postinstall-hook`, lists each id at the installed kext's `CFBundleVersion` in the target
-  volume's list and, on the boot volume only, runs `launchctl stop com.apple.kextd` (launchd starts
-  it again). So a hook that loads the kext's LaunchDaemon runs after kextd has reread the list. A
-  failure is reported, naming `kext-dev-mode=1` as the fallback, and never fails the install; a
-  volume with no exclude list (not 10.9) is skipped quietly.
+`stage_product.sh --boot-kext <bundle id>` (repeatable) names a kext staged anywhere under the stage.
+The generated postinstall lists each id and restarts kextd before the `--postinstall-hook` runs, so a
+hook that loads the kext's LaunchDaemon sees the new list; the generated pre-uninstall removes them. A
+`pre-uninstall` the product staged itself is kept as `pre-uninstall.product` and runs first.
 
 Conformance enforces it from the pkg: a kext directly in `Library/Extensions` that loads other than
 as a dependency (a library kext declares `OSBundleCompatibleVersion` and no `IOKitPersonalities`)
