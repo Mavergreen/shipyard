@@ -589,43 +589,25 @@ waits for a green build. That only works if **your repo produces a CI status che
 - A repo with **no build to gate** must set `ignoreTests: true` locally (opt back into blind automerge)
   — this is the one legitimate use; shipyard itself does it.
 - **For a green-gated PR to merge *promptly*, native auto-merge needs BOTH** (either alone is inert):
-  1. the repo's **"Allow auto-merge"** enabled — off by GitHub default:
-     `gh api -X PATCH repos/OWNER/REPO -f allow_auto_merge=true`; and
+  1. the repo's **"Allow auto-merge"** enabled — off by GitHub default; and
   2. **branch protection on `main` requiring the PR build check** — GitHub only *arms* auto-merge when a
-     required check is pending. Set `strict:false` (no forced rebases) + `enforce_admins:false`
-     (maintainers keep direct-push):
-     ```sh
-     printf '{"required_status_checks":{"strict":false,"contexts":["build"]},"enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null}' \
-       | gh api -X PUT repos/OWNER/REPO/branches/main/protection --input -
-     ```
-  The context is the build **job name** (`build`, `build-macos`, or a job's `name:` string) — read the exact string from a real check-run first
-  (`gh api repos/OWNER/REPO/commits/main/check-runs --jq '[.check_runs[].name]|unique'`); a typo requires a
-  check that never reports and **blocks every merge**. Without the required check, `allow_auto_merge` is
+     required check is pending: `strict:false` (no forced rebases), `enforce_admins:false`
+     (maintainers keep direct-push).
+  `sh scripts/setup-family-repo.sh settle NAME` writes both, requiring the PR-visible checks
+  `scripts/required-checks.sh` prints. Without the required check, `allow_auto_merge` is
   inert and the PR merges only on Renovate's next scan (still gated, just not instant).
 
-**These two settings are the only conventions the gate cannot check — audit them.**
-`check-family-conventions.sh` reads a checkout, so every rule it enforces is file-shaped. "Allow
-auto-merge" and branch protection are GitHub repo state, reachable only through the API, and no
-`renovate.json` preset can set them. They drifted exactly that way: four repos created 2026-08-02 to
-08-04 had neither, so their Renovate bumps never merged — signal-desktop's Signal 8.26.0 sat green
-and unmerged for a month with nothing anywhere going red.
-
-Run `sh scripts/audit-repo-settings.sh` (needs `gh`, and admin — reading branch protection is
-admin-only, which is why this is not a CI gate). It prints both settings for every product repo and
-exits non-zero when a green bump could not merge.
-
-**Read the required context from a real check-run, never by analogy.** The context is the build job
-name, and the right one is a job that runs *on pull requests*. shipyard's own release job is named
-`build` but its workflow is push-only, so requiring `build` there would have blocked every PR
-forever. Its PR-visible check is `ci.yml`'s gate job, `required (ci)`, which needs `linux` and
-`package` (`sh scripts/required-checks.sh` prints it). `mavergreen-fleet audit`'s
-`required-checks-real` reports a required context that no check-run on main's head carries.
+**These two settings are the only conventions the gate cannot check — audit them.** They are GitHub
+repo state, reachable only through the API, so neither the gate, which reads a checkout, nor a
+`renovate.json` preset can reach them (four repos created without them never merged a bump, 2026-08).
 
 **Auditing the org's settings.** `mavergreen-fleet audit --shipyard DIR [REPO...]` (DIR is shipyard's
 `scripts`) compares every repo's live GitHub settings, or the named repos', with what
-`setup-family-repo.sh settle` writes, and checks required contexts and secrets as above. It only reads.
+`setup-family-repo.sh settle` writes; its `required-checks-real` reports a required context that no
+check-run on main's head carries, and it checks secrets as above. It only reads.
 It needs an admin token, so it runs from the maintainer's or the coordinator's shell, not from CI; a
-setting the token cannot read is a finding, never a pass.
+setting the token cannot read is a finding, never a pass. `sh scripts/audit-repo-settings.sh` covers
+what it does not: each repo's topics, and the 10.9 acceptance job among main's required checks.
 
 **Every build ingredient must be able to auto-update — wire a customManager when the standard managers
 don't reach it.** An ingredient nobody tracks goes stale silently and nothing reports it: swift-runtime
@@ -1027,13 +1009,7 @@ before you push to its `main` — in the left column, that push is a release.
 - **`concurrency` — a run that can publish is alone in its group and is cancelled by nothing**
   (fleet's `release-concurrency` gives the block). Only a `pull_request` supersedes, keyed on its ref, so
   a force-push replaces its own predecessor.
-  **`cancel-in-progress: false` was never the protection it looked like.** It protects the run that is
-  EXECUTING and not one that is QUEUED: GitHub keeps only the newest pending run per group and cancels the
-  rest. So the old shape — one shared group, `cancel-in-progress: false`, sold as a version-bump lock —
-  silently discarded runs. mavericks-golang lost one on 2026-09-09, 13 seconds after the run that evicted
-  it. Reproduced deliberately with a throwaway probe: two same-SHA dispatches merely queue, and the *third*
-  cancels the queued one while `cancel-in-progress` evaluates to `false`. A lock that only holds for two is
-  not a lock.
+  A shared group was once sold as a version-bump lock; GitHub keeps only the newest queued run per group.
 - **Nothing replaced that lock, and nothing needed to.** Two dispatches can now compute the same
   `-mavericks.(N+1)`; both build, and shipyard's `publish-release.yml` refuses the loser at publish time
   with a message naming the tag. A wasted build with a red X beats a release that silently never happened.
@@ -1065,15 +1041,9 @@ on macOS.
 **Pure-Go arm64 slices are proven on Linux; modern-smoke stays for everything else.** An arm64 slice
 whose install path `- arm64-pure-go:<install-path glob>: <who runs it on Apple Silicon, and why>`
 covers needs no `modern-smoke` job (fleet's `modern-smoke`): `check-artifact-conformance.sh` proves it statically
-from the pkg instead, reading each covered slice with `scripts/macho-pure-go.py` (python3, never
-`codesign`). The slice must be a Go binary whose build info records `CGO_ENABLED=0`, linked by Go's own
-linker (no `-linkmode=external`, no tool in `LC_BUILD_VERSION`); load only what Go's runtime loads
-without cgo (`/usr/lib/libSystem.B.dylib`, `/usr/lib/libresolv.9.dylib`, and the CoreFoundation and
-Security frameworks `crypto/x509` loads); carry an `LC_BUILD_VERSION` for macOS at the arm64 floor
-(above it only where an `sdk-pin` deviation already excuses the path, never below it); sit beside an
-x86_64 slice in the same fat file; and carry an ad-hoc SHA-256 CodeDirectory whose every page hash,
-recomputed up to its `codeLimit`, matches. Any finding fails the release, naming what failed; the fix
-is to drop the declaration and run `modern-smoke`.
+from the pkg instead (`scripts/macho-pure-go.py`). The slice must be a `CGO_ENABLED=0` Go binary linked by
+Go's own linker, beside an x86_64 slice in the same fat file. Any finding fails the release, naming what
+failed; the fix is to drop the declaration and run `modern-smoke`.
 Anything with cgo, C, Swift or other non-Go code keeps `- arm64:<glob>` and the
 job. **What is lost:** nothing shows that macOS actually launches the binary: a Go runtime bug on new
 macOS, a loader or Gatekeeper change, or a signature macOS rejects for a reason this reader does not
@@ -1136,21 +1106,16 @@ family already use, and hands their outputs on:
 A call to a shipyard reusable workflow counts as a Linux job, so `needs: [conventions]` alone passes
 the check; it does not run the notes, which is the failure the rule was written for, so a release
 workflow needs both. The macOS build still writes the notes it ships; the `ver` job's copy only proves
-they generate. **Why:** macfuse's release dispatch spent 3 macOS minutes failing only on a release-note
-sentence's word count, and recaulk's runs failed in Linux-checkable steps, on the same day
-(2026-11-24). **What it costs:** one more Linux job, and a few seconds of latency before the macOS job
+they generate. **Why:** macOS minutes were spent failing on Linux-checkable steps (macfuse, recaulk,
+2026-11-24). **What it costs:** one more Linux job, and a few seconds of latency before the macOS job
 queues. **Revisit when** GitHub changes macOS runner availability or pricing, or the family's last
 macOS job leaves.
 
 ### A Rust product builds on Linux
 
 **A Rust product's 10.9 binary is built by cargo on `ubuntu-latest`, with the environment
-`cargo-env.sh` prints.** It names the pinned Mavergreen/rust (`fetch_rust.sh components/rust`: an
-installed `/usr/local/mavergreen/rust` at the pin, else the release's `rust-<pin>-linux-x86_64.tar.gz`,
-verified and unpacked into `~/.cache/mavergreen-rust`, no root needed), shipyard's pinned clang22
-(`fetch_clang22.sh`) and the 10.9 SDK (`fetch_sdk.sh`). On Linux the rust's `rustc` wrapper adds the
-10.9 floor and hands `SDKROOT` to the link as `-isysroot`; clang22's `clang.cfg` links Recaulk, so the binary
-defines `_clock_gettime` and `_CCRandomGenerateBytes` itself. The build job:
+`cargo-env.sh` prints** from the pinned Mavergreen/rust, shipyard's pinned clang22 and the 10.9 SDK.
+The build job:
 
 ```yaml
   build:
@@ -1205,11 +1170,6 @@ swapfile at `/mnt/swapfile`) and puts the build root there, in place of the "Bui
 **Revisit when** GitHub's Linux runners have enough memory for the family's largest Rust build, a
 shared shipyard action replaces this recipe, or a family workflow proves a different recipe.
 
-Off macOS, shipyard's own Mach-O readers default to clang22's `llvm-*` even with none of those
-variables set, and never to the host's GNU `ar` or `nm`, which cannot read Mach-O and mangle Darwin
-archives whose members share a name. `cargo-env.sh --arch arm64` is the arm64 entry point ("arm64 is
-built on Linux", below); it waits on rust shipping the aarch64 standard library.
-
 **Why:** the rust release ships a Linux-hosted toolchain that targets 10.9, so a Rust product's
 macOS runner bought nothing a Linux one cannot do. ripgrep 16.0.0 built this way passes the compat
 guard and artifact conformance and runs on 10.9.5 (2026-11-24). **What it costs:** the Linux binary
@@ -1234,12 +1194,8 @@ A bare `cmake --preset` with `MAVERICKS_BUILD_ROOT` unset fails: as non-root, CM
 `/<checkout>-<arch>`; as root, the toolchain refuses after CMake creates it. `shipyard-cmake` is the entry
 point that works everywhere (see "Build OUT of the source tree").
 
-**arm64 must not link `/usr/lib/libc++.1.dylib` with mismatched headers.** Linux arm64 C and Objective-C
-compile with clang22 and `--no-default-config`; C++ and Objective-C++ also get `-nostdinc++ -isystem
-<SDK>/usr/include/c++/v1`, the 11.3 SDK's own libc++ 12 headers, which match the SDK's
-`/usr/lib/libc++.1.dylib` that 11.0 ships. An API beyond that floor then fails at compile time through
-the SDK's availability annotations (proven with `std::atomic::wait`) instead of at launch with a missing
-symbol. clang22's newer libc++ headers would compile and then break on 11.0.
+**arm64 C++ compiles against the 11.3 SDK's own libc++ headers**, so an API beyond 11.0's
+`/usr/lib/libc++.1.dylib` fails at compile time, not at launch.
 
 **Where it is smoked.** Pure-Go arm64 is proven statically, with no macOS ("Pure-Go arm64 slices are
 proven on Linux"). Every other arm64 slice keeps one late `modern-smoke` on a macOS arm64 runner, which
@@ -1248,9 +1204,7 @@ runs only in publishing runs (below).
 **Why:** the family's own toolchain targets arm64 from Linux, so the macOS runner bought only the
 launch, and that is the smoke's job. A scarce runner is spent once per release instead of once per
 build. **What it costs:** a Linux build is not proven to match a Mac build bit for bit; the smoke is the
-backstop. Fetch scripts also stamp a verified unpacked pin (`.mavergreen-tree-verified`, keyed on the pin
-sha256 plus the tree's identity) and trust it afterwards, which took a Linux three-language configure
-from 57-74 s to 3-4 s. **Revisit when** GitHub changes macOS arm64 runner availability or pricing;
+backstop. **Revisit when** GitHub changes macOS arm64 runner availability or pricing;
 clang22 gains a 10.9-hosted AArch64 backend (the universal toolchain has shipped); or a Linux-built
 arm64 binary fails `modern-smoke` in a way a Mac build would not have.
 
@@ -1289,9 +1243,7 @@ would have caught a day earlier.
 
 **A run that will not publish skips its build jobs when an earlier run of the same tree is already
 green; a publishing run always builds.** The `same-tree` action, called in the `version` job after
-`install@v1`, stamps the run `same-tree.<tree>.<workflow blob>.<shipyard version>`. A push or PR run
-that concluded success, carries that stamp and has every required job green is reused; a run that
-builds leaves the stamp as an artifact. Any doubt, an API error included, builds.
+`install@v1`, decides; any doubt, an API error included, builds.
 
 ```yaml
   version:
@@ -1339,8 +1291,7 @@ publish itself.
 
 ### A release is a declared state, not an event
 
-A release is the realisation of a declared state, not the side effect of an event. The design spec
-was a superpowers working file and is not tracked; this section is its durable form. It changes what "should this push
+A release is the realisation of a declared state, not the side effect of an event. It changes what "should this push
 publish" means: not "did something happen" but "does a release already carry this exact state" —
 which is why publishing is idempotent rather than triggered.
 
@@ -1369,13 +1320,8 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   ca-certs' `NSS_TAG`, ed25519's `UPSTREAM_COMMIT` — commits the pin, not `version.sh`'s input, so
   `upstream` may name that pin file even though it differs from `${MAVERICKS_UPSTREAM_FILE:-UPSTREAM_VERSION}`,
   **but only when `build/derive-upstream-version.sh` is tracked and its own text names BOTH files** —
-  the pin it reads and the file it writes. `release-state.sh` reads that script's tracked text (at
-  `--ref`, from that revision's tree, never the working tree's) to check this; if the script is
-  missing, or exists but never mentions the declared pin, it refuses exactly as it would for any
-  other mismatch. The no-drift property still holds because the version and the digest come from the
-  *same* pin, one hop apart: `derive-upstream-version.sh` turns the pin into `version.sh`'s input, so
-  a change to the pin moves both the version and the digest together, and a product can no longer
-  track one file for its digest while the version comes from an unrelated one.
+  the pin it reads and the file it writes (`release-state.sh` refuses otherwise), so the version and
+  the digest come from the same pin.
   **One list**: this section is authoritative for release identity, and is deliberately a SUBSET of
   the file's prose table above it, which documents everything baked in — including things that must
   never cut a release (bats; an SDK pinned by hash that will never move). `scripts/declared-state.sh`
@@ -1398,15 +1344,7 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   keeps them in agreement — `check-artifact-conformance.sh`'s `notes` check (see Release notes, "Three
   enforcement layers", above) now asserts that equality at package time. The reason stands regardless: a
   10.9 user's Sparkle update dialog should show the same notes the Release page shows, and a marker
-  added later would leave it one line short of that. **The marker is appended as its OWN paragraph —
-  the blank line above it is load-bearing, not cosmetic.** Markdown joins consecutive lines, so a
-  marker welded to the footer's last line renders in that same dialog as one run-on sentence ending in
-  a raw 64-character hash: `Requires Mac OS X 10.9.5 or later. All changes since 9.9p2-mavericks.5
-  Mavergreen-State: v1:sha256:3f78…`. And the marker's *shape* is read by one family rule
-  (`lib.sh`'s `state_marker`), never re-implemented per caller: while the reader and the writer
-  disagreed, an older-format marker was "nothing recorded" to `release-needed.sh` and "a CONFLICTING
-  record" to `release-state-record.sh`, which exits 3 — every migrated repo red, nightly, with no
-  self-healing path. `release-needed.sh --digest D --version V [--repo R]`
+  added later would leave it one line short of that. `release-needed.sh --digest D --version V [--repo R]`
   answers whether that state is already out — `PUBLISH`, `SKIP=already-released/<tag>`, or
   `SKIP=unreadable-marker/<tag>` when some release records a marker in a format this shipyard cannot
   read (see the wire-format rule below). Drafts are excluded; a `gh` failure is a failure, never a
@@ -1414,19 +1352,8 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   workflow when nothing realises the declared state — it reads and dispatches only
   (`contents: read`, `actions: write`) and never writes a release body. **Deliberately cheap**: a
   quiet night costs one API call per repo, not a build — a scheduled job that built each product to
-  check it would be fourteen macOS builds a night. **Idempotent only if the caller's `release.yml`
-  makes it so**: `reconcile.yml` dispatches unconditionally once `release-needed.sh` says `PUBLISH`;
-  nothing stops a second dispatch, or a reconcile run racing a push-triggered release, from also
-  answering `PUBLISH` before the first run's release lands. The dispatched run is safe from
-  double-publishing only when its own `release.yml` re-checks before it cuts a tag — gates its
-  publish decision on `release-needed.sh` (or an equivalent digest check) rather than on version.sh
-  alone. A `workflow_dispatch` mode that always cuts `N+1` (a `local_release=true` path whose
-  version.sh runs in `local` mode unconditionally, the way ed25519's does today) has no such gate:
-  it gets a new release on every dispatch, race or not, and "recomputes the same digest and stops"
-  does not hold for it. ca-certs shows the gated shape. Its `reconcile.yml` caller dispatches with
-  `dispatch-field: reconcile=true`, and `release.yml`'s `reconcile` input selects `local` mode and
-  then publishes only if `release-needed.sh` still says `PUBLISH`. A human's `local_release=true`
-  stays ungated, because choosing it by hand is the decision to publish.
+  check it would be fourteen macOS builds a night. A dispatched run is idempotent only because its
+  `release.yml` re-checks with `release-decision.sh` (below) before it cuts a tag.
 - **One decision: `release-decision.sh` (QUEUE 230).** A migrated `release.yml` asks it on every push
   and dispatch, and nothing else publishes (no repackage caller). On main it publishes when the
   declared state has no release, or when own code (`own-code-pathspecs.sh`) changed since the release
@@ -1440,19 +1367,14 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   hold (`- hold: <reason; until …>`) instead of relying on a manual bump.
 - **A version match is NEVER a state match, and `release-needed.sh` does not look at the version.**
   `version.sh auto` returns the *existing* tag's `N` whenever the upstream already has one, so it maps
-  every declared state of a given upstream to **one** version. An earlier cut inferred
-  "already released" from a version match and then backfilled the digest onto the release it had
-  guessed — cementing an unreleased ingredient bump as released, with no later reconcile ever looking
-  again. **To mark a release that predates this design**, compute its digest from the tree it
+  every declared state of a given upstream to **one** version. **To mark a release that predates this design**, compute its digest from the tree it
   published and record it once, by hand or in a migration workflow:
   `release-state-record.sh --tag T --digest "$(release-state.sh --ref T)" [--repo R]`. `--ref` renders
   the *current* declaration using *that revision's* values, which is exactly the question worth
   asking — a pre-migration tag has no `## Declared state` section of its own.
 - **Two rules an implementer otherwise gets wrong.** Every publish requires `refs/heads/main`,
-  a dispatch included — the digest says whether a state *should* be released, not whether it is
-  *declared*. A dispatch on another branch builds and tests but never publishes:
-  `release-needed.sh` answers `SKIP=not-main`, `check-release-version.sh --publishing yes` refuses,
-  and `publish-release.yml` refuses as the backstop. And the rendering is a **wire format**: changing it invalidates every recorded digest,
+  a dispatch included; a dispatch on another branch builds and tests but never publishes, and three
+  scripts refuse it. And the rendering is a **wire format**: changing it invalidates every recorded digest,
   so a format bump means recompute, never republish — recompute each affected release's digest with
   `--ref <tag>` and re-record it. Until then `release-needed.sh` refuses to publish rather than read
   an unreadable marker as an absent one.
