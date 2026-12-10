@@ -3047,16 +3047,6 @@ finding's ID is its slot, so a recorded decision holds until more repos join the
 are compared across every group, so a copy of a shipyard function shows up. The shipyard coordinator
 runs it weekly into `.superpowers/reports/drift-YYYY-MM-DD.md` and messages the maintainer.
 
-**"On a non-comment line" matters, and it is checked for, not assumed:** every presence question
-reads workflows with whole-line comments dropped first (a trailing inline comment on a line that also
-carries code still counts — dropping the whole line would also drop a real `--out`). Unfiltered, this
-family's own habit of documenting a rule right in the workflow it governs makes it wrong in both
-directions: an appended `# never: cp release-notes/README.md dist/RELEASE_NOTES.md` turned a correct
-openssh red, and magic-trackpad2's five comment-only mentions of `release-notes.sh` kept the gate
-printing "ok" after its one real invocation was replaced by `:`. A gate a maintainer reddens by
-writing the rule down is the build-output failure of 2026-09-09 again, and `@v1` carries either
-direction to twelve other repos within minutes.
-
 **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
 finding that predates fleet's `pkg-conformance` (widened), `no-system-packager`, `macos-runner-declared`, `modern-smoke`, `macos-needs-linux-first` and `toolchain-names`, conformance's `cxxabi` and `no-standalone`, and `shell-portability`'s unchecked subshell, under the check names `artifact-conformance`,
 `packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `toolchain-names`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names` and `release-decision` (fleet's `release-decision-used`); a line, like a declared deviation, excuses its finding. An
@@ -3070,17 +3060,11 @@ job check, and conformance warns about that repo's undeclared arm64 slices inste
 Conformance knows the repo only from `$GITHUB_REPOSITORY`, so a local conformance run without it fails a
 grandfathered repo's slices and paths rather than warning. A repo is its
 `$GITHUB_REPOSITORY`, else the name in `origin`'s URL (https or ssh), so a local run agrees with CI. It exists so moving `@v1` turns no repo red without a push per repo; converting a
-runner or a packager call deletes that repo's line. `tests/conventions-grandfathered-test.sh` asserts it
-is sorted, free of duplicates and well-formed (the repo set is every org repo whose workflows call `family-conventions.yml`, registered or not), and pins each check's line count as a
-ceiling that may only go down. Regenerate with `sh scripts/gen-conventions-grandfathered.sh <clones-dir> > scripts/conventions-grandfathered`
-(an empty or new `<clones-dir>`, which it marks and owns; it lists the org's repos with `gh`, clones or refreshes each, keeps those calling `family-conventions.yml`, runs the gate
-without the file in each). For `modern-smoke`, `cxxabi` and `standalone` it also downloads each repo's latest release's pkgs and standalone archives into
-`<clones-dir>/.releases/` and runs `artifact-facts.sh` and conformance on them, since a repo that ships an
-undeclared arm64 slice and has no `modern-smoke` job passes the gate, and `cxxabi` is found only in what
-shipped (each undeclared path with a `cxxabi-*` fact), as is `standalone` (each product conformance
-finds with no archive); that needs `lipo`, `otool` and `nm`
-(or `LIPO`, `OTOOL` and `NM`), and a release it cannot read fails the run. A new check that needs the
-treatment adds its name to that script, the test and this paragraph.
+runner or a packager call deletes that repo's line. Each check's line count is a ceiling that may only
+go down. Regenerate with `sh scripts/gen-conventions-grandfathered.sh <clones-dir> > scripts/conventions-grandfathered`
+(an empty or new `<clones-dir>`, which it marks and owns); for `modern-smoke`, `cxxabi` and `standalone`
+it also reads each repo's latest release, since those are found only in what shipped. A new check that needs the
+treatment adds its name to that script, `tests/conventions-grandfathered-test.sh` and this paragraph.
 
 **The required gate (checks 30-34, not landed yet; adopted per repo).** Branch protection requires one check
 per PR-triggered workflow, `required (<stem>)`, so a job added later is covered without touching the
@@ -3220,12 +3204,8 @@ a bare call after it:
 ```
 
 The assertion asks what the source tree looks like **after** a build, never how the build ran, so
-one mechanism covers all six build shapes in this family and a build system nobody has invented
-yet. The check requires the *call*, not a build location, and that is the whole point: the design
-it replaced inspected `CMakePresets.json`'s `binaryDir`, which would have silently exempted
-`clang` and `golang` — the two repos with the most in-tree build references — because they build
-from shell scripts, and would have exempted by default any future repo using meson, cargo or a
-Dockerfile. **Exempt-by-default is the opposite of a convention.** Forgetting `--record` makes the
+one mechanism covers every build shape, including one nobody has invented yet: the check requires
+the *call*, not a build location. **Exempt-by-default is the opposite of a convention.** Forgetting `--record` makes the
 assertion *stricter*, not weaker: with no manifest it falls back to "nothing untracked or ignored
 may exist outside the allowlist" and says so.
 
