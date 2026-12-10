@@ -1,0 +1,1 @@
+The install action takes an exact version, so a build split across jobs can keep every job on one release even when a new one lands mid-build.

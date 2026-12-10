@@ -244,11 +244,13 @@ import re, sys, yaml
 a = yaml.safe_load(open(sys.argv[1]))
 bad = []
 ins = a.get("inputs") or {}
-if set(ins) - {"products"}:
-    bad.append("install@v1 takes no input but an optional 'products': it installs the release its ref names, "
-               "and its source: build path for shipyard's own retired macOS test job is gone; got %r" % sorted(ins))
-if "products" in ins and (ins["products"].get("required") or ins["products"].get("default") not in ("", None)):
-    bad.append("install@v1's 'products' input must be optional with an empty default; got %r" % ins["products"])
+if set(ins) - {"products", "version"}:
+    bad.append("install@v1 takes no input but an optional 'products' and 'version': it installs the release its "
+               "ref (or 'version') names, and its source: build path for shipyard's own retired macOS test job is "
+               "gone; got %r" % sorted(ins))
+for n in ("products", "version"):
+    if n in ins and (ins[n].get("required") or ins[n].get("default") not in ("", None)):
+        bad.append("install@v1's '%s' input must be optional with an empty default; got %r" % (n, ins[n]))
 if "'build'" in open(sys.argv[1]).read():
     bad.append("install@v1 still has a source: build path; no workflow uses it")
 if "release-version" in (a.get("inputs") or {}) or "inputs.release-version" in open(sys.argv[1]).read():
@@ -324,8 +326,11 @@ else:
     if not any("GITHUB_ACTION_PATH" in c for c in rel_oth):
         bad.append("the non-macOS release path must stage shipyard from the action's OWN checkout "
                    "($GITHUB_ACTION_PATH/../../..), which is shipyard at the ref the consumer pinned")
-    if not any(re.search(r'^p="\$\(sh "\$root/scripts/install-shipyard-prefix\.sh" ', c) for c in rel_oth):
+    if not any(re.search(r'^p="\$\(sh "\$src/scripts/install-shipyard-prefix\.sh" ', c) for c in rel_oth):
         bad.append("the non-macOS release path must lay down the pkg's prefix with scripts/install-shipyard-prefix.sh")
+    if not any(c == 'src="$root"' for c in rel_oth):
+        bad.append("the non-macOS release path must install from the action's own checkout (src=\"$root\") "
+                   "unless 'version' names another release")
     if not any(re.search(r'^echo "\$\{p%/\*\}/bin" >> "\$GITHUB_PATH"$', c) for c in rel_oth):
         bad.append("the non-macOS release path must put the installed launchers' directory on GITHUB_PATH, as macOS does")
     # R-P1-23: find_package(MavericksShipyard) has to RESOLVE there too -- container-tools' two
@@ -354,14 +359,27 @@ cm_steps = [i for i, st in enumerate(steps)
             if "runner.os == 'macOS'" in str(st.get("if", "")) and "fetch-release-pkg.sh\" cmake " in (st.get("run") or "")]
 sy_steps = [i for i, st in enumerate(steps)
             if "runner.os == 'macOS'" in str(st.get("if", "")) and "fetch-release-pkg.sh\" shipyard " in (st.get("run") or "")]
-for pat, why in ((r'^v="\$\(cat "\$root/components/cmake/version"\)"$',
-                  "install@v1 never reads the cmake pin from its own checkout ($root/components/cmake/version)"),
+# spec: tests/install-action-version-test.sh -- the pin is the checkout's whenever 'version' is unset or
+#       names the ref's own release; only another release's pin is read from that release's tag.
+ver_steps = [i for i, st in enumerate(steps) if st.get("id") == "mav-mac-version"]
+vlines = [] if not ver_steps else [
+    " ".join(l.split()) for l in (steps[ver_steps[0]].get("run") or "").splitlines() if l.strip() and not l.lstrip().startswith("#")]
+try:
+    gi = vlines.index('if [ -z "$INPUT_VERSION" ] || [ "$INPUT_VERSION" = "$ver" ]; then')
+    own = vlines[gi + 1] == 'cm="$(cat "$root/components/cmake/version")"' and vlines[gi + 2] == "else"
+except ValueError:
+    own = False
+if not own:
+    bad.append("install@v1 never reads the cmake pin from its own checkout ($root/components/cmake/version) "
+               "when 'version' is unset or names the ref's release")
+for pat, why in ((r"^v='\$\{\{ steps\.mav-mac-version\.outputs\.cmake \}\}'$",
+                  "install@v1's cmake step never takes the pin the mav-mac-version step settled on"),
                  (r'^pkg="\$\(sh "\$root/scripts/fetch-release-pkg\.sh" cmake "\$v" "cmake-\$v\.pkg" "\$d"\)"$',
                   "install@v1 never fetches cmake-<pin>.pkg from the Mavergreen/cmake release <pin> through "
                   "fetch-release-pkg.sh (verified against that release's SHA256SUMS)")):
     if not any(re.search(pat, c) for c in rel_mac):
         bad.append(why)
-if len(cm_steps) != 1 or len(sy_steps) != 1 or cm_steps[0] > sy_steps[0]:
+if len(ver_steps) != 1 or len(cm_steps) != 1 or len(sy_steps) != 1 or not ver_steps[0] < cm_steps[0] < sy_steps[0]:
     bad.append("install@v1 must install the cmake product in one macOS step BEFORE the one that installs "
                "shipyard, whose pkg refuses to install without it")
 
