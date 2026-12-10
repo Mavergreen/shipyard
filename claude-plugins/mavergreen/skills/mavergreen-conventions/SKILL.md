@@ -2840,7 +2840,7 @@ own `CFBundleVersion`; remove them at uninstall; never touch any other key of Ap
 facility does all three; no product edits the file itself.
 
 `stage_product.sh --boot-kext <bundle id>` (repeatable) names a kext staged anywhere under the stage.
-The generated postinstall lists each id and restarts kextd before the `--postinstall-hook` runs, so a
+The generated postinstall lists each id and, on the boot volume, restarts kextd before the `--postinstall-hook` runs, so a
 hook that loads the kext's LaunchDaemon sees the new list; the generated pre-uninstall removes them. A
 `pre-uninstall` the product staged itself is kept as `pre-uninstall.product` and runs first.
 
