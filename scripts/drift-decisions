@@ -1,0 +1,5 @@
+# spec: tests/drift-decisions-test.sh -- the maintainer's answers to mavergreen-fleet drift, one per line:
+#       <id> <conform|declared|fine> <YYYY-MM-DD> <repo,repo,...|-> [note...]
+#       Each finding's "record:" line from mavergreen-fleet drift is ready to paste: choose the value,
+#       date it, and add a note. The repo list is the minority when decided ("-" for none). The last
+#       line for an ID wins.
