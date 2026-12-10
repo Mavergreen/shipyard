@@ -29,11 +29,11 @@ open(sys.argv[2], "w").write(off[0].get("run") or "")
 PY
 bad=0
 run() {  # $1 = github.action_ref  $2 = GITHUB_WORKSPACE
-  sed -e "s|\${{ github.action_ref }}|$1|g" -e "s|sh \"\$root/scripts/install-shipyard-prefix\.sh\"|sh \"$w/bin/install-stub\"|" \
+  sed -e "s|\${{ github.action_ref }}|$1|g" -e "s|sh \"\$src/scripts/install-shipyard-prefix.sh\"|sh \"$w/bin/install-stub\"|" \
     "$w/step" > "$w/step.sh"
-  grep -q install-stub "$w/step.sh" && ! grep -q install-shipyard-prefix "$w/step.sh" || { echo "FAIL: the off-macOS step no longer runs sh \"\$root/scripts/install-shipyard-prefix.sh\""; exit 1; }
+  grep -q install-stub "$w/step.sh" && ! grep -q 'sh "$src/scripts/install-shipyard-prefix.sh"' "$w/step.sh" || { echo "FAIL: the off-macOS step no longer runs sh \"\$src/scripts/install-shipyard-prefix.sh\""; exit 1; }
   : > "$w/env"; : > "$w/path"; : > "$w/stub-args"
-  env PATH="$w/bin:$PATH" GITHUB_ACTION_PATH="$root/.github/actions/install" GITHUB_ENV="$w/env" GITHUB_PATH="$w/path" \
+  env PATH="$w/bin:$PATH" GITHUB_ACTION_PATH="$root/.github/actions/install" GITHUB_ENV="$w/env" GITHUB_PATH="$w/path" GITHUB_OUTPUT="$w/output" INPUT_VERSION= \
     GITHUB_WORKSPACE="$2" bash "$w/step.sh" > "$w/out" 2>&1 \
     || { echo "FAIL: the off-macOS step failed (ref '$1'):"; sed 's/^/    | /' "$w/out"; bad=1; }
 }
@@ -55,7 +55,7 @@ grep -q "^MavericksShipyard_DIR=" "$w/env" || { echo "FAIL: the local checkout m
 tmprun() {  # $1 = what  $2 = the TMPDIR line wanted in GITHUB_ENV, or empty for none; the rest is env arguments
   _what="$1"; _want="$2"; shift 2
   : > "$w/env"
-  env "$@" PATH="$w/bin:$PATH" GITHUB_ACTION_PATH="$root/.github/actions/install" GITHUB_ENV="$w/env" GITHUB_PATH="$w/path" \
+  env "$@" PATH="$w/bin:$PATH" GITHUB_ACTION_PATH="$root/.github/actions/install" GITHUB_ENV="$w/env" GITHUB_PATH="$w/path" GITHUB_OUTPUT="$w/output" INPUT_VERSION= \
     GITHUB_WORKSPACE="$w/consumer" bash "$w/step.sh" > "$w/out" 2>&1 \
     || { echo "FAIL: $_what: the off-macOS step failed:"; sed 's/^/    | /' "$w/out"; bad=1; return 0; }
   _got="$(grep '^TMPDIR=' "$w/env" || :)"
