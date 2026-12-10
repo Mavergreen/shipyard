@@ -141,11 +141,13 @@ mksrc india yes; mkprod india no
 mksrc juliet yes; mkprod juliet yes
 # spec: scripts/gen-conventions-grandfathered.sh -- kilo has one finding of each kind fleet's newer rules
 #       grandfather: a test that spells out the upstream version, a step that runs one test file, a build
-#       script that names Apple's clang, and a vendored clone_pinned.sh.
+#       script that names Apple's clang, a vendored clone_pinned.sh, and a step that asks release-needed.sh
+#       itself.
 mksrc kilo yes; k="$work/src/kilo"; mkdir -p "$k/tests" "$k/build" "$k/scripts"
 printf '1.2.3\n' > "$k/UPSTREAM_VERSION"
 printf '#!/bin/sh\ngrep -qx 1.2.3 UPSTREAM_VERSION\n' > "$k/tests/version-test.sh"
 printf '      - run: sh tests/version-test.sh\n' >> "$k/.github/workflows/release.yml"
+printf '      - run: sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest x\n' >> "$k/.github/workflows/release.yml"
 printf '#!/bin/sh\n/usr/bin/clang -c x.c\n' > "$k/build/build.sh"
 printf '#!/bin/sh\n' > "$k/scripts/clone_pinned.sh"
 (cd "$k" && git add -A && git -c user.name=t -c user.email=t@t commit -q -m kinds) || exit 1
@@ -182,6 +184,7 @@ modern-smoke delta release.yml:modern-smoke
 modern-smoke echo release.yml:modern-smoke
 modern-smoke golf release.yml:modern-smoke
 modern-smoke hotel release.yml:modern-smoke
+release-decision kilo .github/workflows/release.yml
 standalone india india
 tests-enumerated kilo .github/workflows/release.yml
 upstream-literal kilo tests/version-test.sh'

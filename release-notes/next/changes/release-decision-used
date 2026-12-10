@@ -1,0 +1,1 @@
+The family gate now flags a product that decides its releases with release-needed.sh instead of release-decision.sh, and warns about a declared deviation that silences nothing.

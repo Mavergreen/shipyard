@@ -31,6 +31,12 @@ packager stevedore build/oracle-pkg.sh
 packager swift build.sh
 packager swift package-toolchain.sh
 packager swift package.sh
+release-decision avxemu .github/workflows/release.yml
+release-decision ca-certs .github/workflows/release.yml
+release-decision codex-cli .github/workflows/release.yml
+release-decision dmg-codecs .github/workflows/release.yml
+release-decision longboat .github/workflows/release.yml
+release-decision vintagefs .github/workflows/release.yml
 sdk-names fleet internal/check/rules_sdk_test.go
 sdk-names shipyard scripts/product-names
 sdk-names shipyard tests/fetch-clang22-sdk-test.sh
