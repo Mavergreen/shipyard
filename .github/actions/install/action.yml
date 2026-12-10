@@ -7,7 +7,10 @@ description: >
   Consumers configure with shipyard-cmake; on macOS MavericksShipyardConfig.cmake refuses any other
   cmake. The optional
   `products` input also installs named family products (SHORT@TAG) and their requires, on macOS
-  and Linux alike, each at /usr/local/mavergreen/SHORT.
+  and Linux alike, each at /usr/local/mavergreen/SHORT. The optional `version` input (X.Y.Z) installs
+  exactly that shipyard release instead of the ref's, so a workflow's later jobs can pass the first
+  job's `version` output and get the same shipyard even when a release lands mid-run; either way the
+  installed version is the `version` output and SHIPYARD_VERSION.
 
 inputs:
   products:
@@ -16,10 +19,31 @@ inputs:
       requires (for example go127-cross@1.27.4-mavericks.4), on any runner; empty installs none.
     required: false
     default: ''
+  version:
+    description: >
+      An exact shipyard release (X.Y.Z, for example 1.0.1059) to install instead of the one the
+      action's ref names; empty installs the ref's.
+    required: false
+    default: ''
+
+outputs:
+  version:
+    description: The shipyard version installed (X.Y.Z); empty for shipyard's own unreleased checkout.
+    value: ${{ steps.mav-mac-version.outputs.version || steps.mav-linux.outputs.version }}
 
 runs:
   using: composite
   steps:
+    # spec: tests/install-action-version-test.sh -- a malformed `version` fails before anything installs.
+    - if: inputs.version != ''
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -eu
+        [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+          || { echo "::error::version '$INPUT_VERSION' is not an exact shipyard release X.Y.Z"; exit 1; }
+
     # spec: tests/linux-prerequisites-test.sh -- every family Linux build needs the same tools, so
     #       this checks them all up front and installs the missing ones, or fails once naming them all.
     - if: runner.os == 'Linux'
@@ -76,25 +100,14 @@ runs:
         path: ~/Library/Caches/mavericks-sdk
         key: ${{ steps.mav-sdk-key.outputs.key }}
 
-    # spec: 2026-10-09 C4 -- shipyard's launchers run the cmake product beside shipyard, and shipyard's
-    #       pkg refuses to install without it, so it goes in first, at the pin this ref
-    #       carries.
-    - if: runner.os == 'macOS'
-      shell: bash
-      run: |
-        set -eu
-        root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
-        v="$(cat "$root/components/cmake/version")"
-        [ -n "$v" ] || { echo "::error::$root/components/cmake/version names no cmake release"; exit 1; }
-        d="$RUNNER_TEMP/cmake-pkg"; mkdir -p "$d"
-        pkg="$(sh "$root/scripts/fetch-release-pkg.sh" cmake "$v" "cmake-$v.pkg" "$d")"
-        sudo installer -pkg "$pkg" -target /
-        /usr/local/mavergreen/cmake/bin/cmake --version | head -1
-
-    - if: runner.os == 'macOS'
+    # spec: tests/install-action-version-test.sh -- the shipyard to install is `version` when set, else
+    #       the ref's; the cmake pin is the one that release's own source carries.
+    - id: mav-mac-version
+      if: runner.os == 'macOS'
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
+        INPUT_VERSION: ${{ inputs.version }}
       run: |
         set -eu
         # platform: this action is checked out at github.action_path = <repo>/.github/actions/install;
@@ -106,8 +119,48 @@ runs:
         #           <runner>/_actions/Mavergreen/shipyard/<ref>, so its basename is the ref we
         #           were actually checked out at, which is the one source always present.
         ref="${ref:-$(basename "$root")}"
-        ver="$(sh "$root/scripts/resolve-action-version.sh" "$ref")" \
-          || { echo "::error::'$ref' names no shipyard release -- pin Mavergreen/shipyard/.github/actions/install@v1 (or an exact @vX.Y.Z)"; exit 1; }
+        if [ -z "$INPUT_VERSION" ]; then
+          ver="$(sh "$root/scripts/resolve-action-version.sh" "$ref")" \
+            || { echo "::error::'$ref' names no shipyard release -- pin Mavergreen/shipyard/.github/actions/install@v1 (or an exact @vX.Y.Z)"; exit 1; }
+        else
+          ver="$(sh "$root/scripts/resolve-action-version.sh" "$ref" 2>/dev/null || :)"
+        fi
+        if [ -z "$INPUT_VERSION" ] || [ "$INPUT_VERSION" = "$ver" ]; then
+          cm="$(cat "$root/components/cmake/version")"
+        else
+          ver=$INPUT_VERSION
+          cm="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/Mavergreen/shipyard/contents/components/cmake/version?ref=v$ver")" \
+            || { echo "::error::cannot read components/cmake/version of shipyard v$ver"; exit 1; }
+          cm="$(printf '%s' "$cm" | tr -d '[:space:]')"
+        fi
+        [ -n "$cm" ] || { echo "::error::shipyard $ver's components/cmake/version names no cmake release"; exit 1; }
+        {
+          echo "version=$ver"
+          echo "cmake=$cm"
+        } >> "$GITHUB_OUTPUT"
+
+    # spec: 2026-10-09 C4 -- shipyard's launchers run the cmake product beside shipyard, and shipyard's
+    #       pkg refuses to install without it, so it goes in first, at the pin the installed
+    #       shipyard carries.
+    - if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        set -eu
+        root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        v='${{ steps.mav-mac-version.outputs.cmake }}'
+        d="$RUNNER_TEMP/cmake-pkg"; mkdir -p "$d"
+        pkg="$(sh "$root/scripts/fetch-release-pkg.sh" cmake "$v" "cmake-$v.pkg" "$d")"
+        sudo installer -pkg "$pkg" -target /
+        /usr/local/mavergreen/cmake/bin/cmake --version | head -1
+
+    - if: runner.os == 'macOS'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -eu
+        root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        ver='${{ steps.mav-mac-version.outputs.version }}'
         d="$RUNNER_TEMP/shipyard-pkg"; mkdir -p "$d"
         pkg="$(sh "$root/scripts/fetch-release-pkg.sh" shipyard "v$ver" "mavericks-shipyard-$ver.pkg" "$d")"
         sudo installer -pkg "$pkg" -target /
@@ -115,15 +168,21 @@ runs:
         /usr/local/mavergreen/bin/shipyard-cmake --version | head -1
         scripts=/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts
         [ -d "$scripts" ] || { echo "::error::the shipyard pkg installed no scripts dir at $scripts"; exit 1; }
-        echo "SHIPYARD_SCRIPTS=$scripts" >> "$GITHUB_ENV"
+        {
+          echo "SHIPYARD_SCRIPTS=$scripts"
+          echo "SHIPYARD_VERSION=$ver"
+        } >> "$GITHUB_ENV"
         echo "shipyard $ver installed; SHIPYARD_SCRIPTS=$scripts"
 
     # spec: tests/linux-shipyard-prefix-test.sh -- Linux gets the pkg's own prefix, staged from the
     #       action's checkout at the ref the consumer pinned by the staging the pkg uses, and its
     #       launchers on PATH through /usr/local/mavergreen/bin as on macOS, so a build step is the same
     #       `shipyard-cmake --preset x86_64` on both hosts.
-    - if: runner.os != 'macOS'
+    - id: mav-linux
+      if: runner.os != 'macOS'
       shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
       run: |
         set -eu
         root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
@@ -145,7 +204,24 @@ runs:
         fi
         ref="${ref:-$(basename "$root")}"
         ver=""
-        if [ "$local" = yes ]; then
+        src="$root"
+        if [ "$local" = no ] && [ -n "$INPUT_VERSION" ]; then
+          ver="$(sh "$root/scripts/resolve-action-version.sh" "$ref" 2>/dev/null || :)"
+        fi
+        if [ -n "$INPUT_VERSION" ] && [ "$INPUT_VERSION" != "$ver" ]; then
+          # spec: tests/install-action-version-test.sh -- another release is laid down from its own tag's
+          #       source by its own install-shipyard-prefix.sh, as install@vX.Y.Z of it would.
+          ver=$INPUT_VERSION
+          src="${RUNNER_TEMP:-$TMPDIR}/shipyard-src-$ver"
+          rm -rf "$src"
+          git clone -q --depth 1 --branch "v$ver" https://github.com/Mavergreen/shipyard "$src" \
+            || { echo "::error::cannot fetch shipyard v$ver's source"; exit 1; }
+          [ -f "$src/scripts/install-shipyard-prefix.sh" ] \
+            || { echo "::error::shipyard v$ver predates install-shipyard-prefix.sh, so install@v1 cannot install it on Linux"; exit 1; }
+          echo "SHIPYARD_VERSION=$ver" >> "$GITHUB_ENV"
+        elif [ -n "$INPUT_VERSION" ]; then
+          echo "SHIPYARD_VERSION=$ver" >> "$GITHUB_ENV"
+        elif [ "$local" = yes ]; then
           echo "shipyard's own checkout ($root) names no release, so SHIPYARD_VERSION is unset"
         elif ver="$(sh "$root/scripts/resolve-action-version.sh" "$ref")"; then
           echo "SHIPYARD_VERSION=$ver" >> "$GITHUB_ENV"
@@ -153,7 +229,8 @@ runs:
           ver=""
           echo "::warning::'$ref' names no shipyard release, so SHIPYARD_VERSION is unset and packaging a .pkg here will fail -- pin install@v1 or an exact @vX.Y.Z"
         fi
-        p="$(sh "$root/scripts/install-shipyard-prefix.sh" ${ver:+--version "$ver"})"
+        echo "version=$ver" >> "$GITHUB_OUTPUT"
+        p="$(sh "$src/scripts/install-shipyard-prefix.sh" ${ver:+--version "$ver"})"
         sd="$p/share/cmake/MavericksShipyard"
         {
           echo "SHIPYARD_SCRIPTS=$sd/scripts"
@@ -170,9 +247,14 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         PRODUCTS: ${{ inputs.products }}
+        INPUT_VERSION: ${{ inputs.version }}
       run: |
         set -eu
         root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        s="$root/scripts"
+        # spec: tests/install-action-version-test.sh -- with `version` set, the installed shipyard's
+        #       scripts install the products, not the action ref's.
+        [ -z "$INPUT_VERSION" ] || s="$SHIPYARD_SCRIPTS"
         echo "MAVERGREEN_INSTALLED=$RUNNER_TEMP/mavergreen-installed.txt" >> "$GITHUB_ENV"
         set -f
-        MAVERGREEN_INSTALLED="$RUNNER_TEMP/mavergreen-installed.txt" sh "$root/scripts/install-products.sh" $PRODUCTS
+        MAVERGREEN_INSTALLED="$RUNNER_TEMP/mavergreen-installed.txt" sh "$s/install-products.sh" $PRODUCTS

@@ -157,6 +157,11 @@ To install other family products in the job, name them: `with: { products: "go12
 (whitespace-separated `SHORT@TAG`). Each comes from its release, with whatever it requires, and macOS
 runners only; a non-empty `products` on any other runner fails.
 
+A workflow with several jobs should install the same shipyard in each: `@v1` resolves per job, so a
+release landing mid-run splits them. The action reports what it installed as its `version` output (and
+`SHIPYARD_VERSION`); publish it from the first job and pass it on with
+`with: { version: "${{ needs.build.outputs.shipyard_version }}" }` to install exactly that `X.Y.Z`.
+
 Then build, and test:
 
 ```sh
