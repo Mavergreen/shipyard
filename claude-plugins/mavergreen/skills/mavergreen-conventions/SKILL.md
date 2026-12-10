@@ -2612,7 +2612,7 @@ meant to excuse.
 to the file: `registry-read:<path>` (fleet's `no-user-package-registry`), `msc-template:<path>`
 (`msc-canonical`), `shipyard-cmake-only:<path>` (`launcher-only`), `rosetta:<path>` (`rosetta-declared`,
 "Rosetta", above), `renovate-path:<path>` (`renovate-config-path`), `unpinned:<path>` (`fetches-pinned`),
-`apple-clang:<path>` (`apple-clang-declared`), `toolchain-names:<path>`, `sdk-names:<path>`,
+`apple-clang:<path>` (`apple-clang-declared`), `toolchain-names:<path>` (`toolchain-names`), `sdk-names:<path>` (`sdk-names`),
 `release-decision:<workflow path>` (`release-decision-used`), `packager:<path>` (`no-system-packager`),
 `macos-runner:<workflow file>:<job>` (`macos-runner-declared`) and `macos-ungated:<workflow file>:<job>`
 (`macos-job-gated`); and, for the whole repo, `artifact-conformance` (`pkg-conformance`), `product-layout`
@@ -2620,12 +2620,12 @@ to the file: `registry-read:<path>` (fleet's `no-user-package-registry`), `msc-t
 `on-target-acceptance`), `staged-by:<library>` (`pkg-staged` only), `renovate-automerge-off`
 (`renovate-automerge-declared`) and a bare `on-target` (`on-target-acceptance`, "Acceptance on real
 10.9", above). `on-target:<part>` is the one scoped form no check acts on: it records a gap in the 10.9
-job's coverage. Fleet's `deviations-valid` fails an entry no checker would honour, and its message names
-the form each kind takes; an entry with no reason fails whatever its kind, since an exception without one
+job's coverage. Fleet's `deviations-valid` fails an entry that does not parse, or is wider than its kind
+allows, and its message names the form; an entry with no reason fails whatever its kind, since an exception without one
 is indistinguishable from drift. Fleet's `deviation-unused` warns, and only in a full run, when a
 declaration a rule consults silences nothing: it is stale, or it masks a rule that no longer runs.
 `artifact-facts.sh` puts every entry on the fact stream, and `check-artifact-conformance.sh` consults only
-its own checks' names there.
+its own checks' names there. Fleet's `consultedKeys` is authoritative; this list follows it.
 
 **Vendored upstream trees.** `- vendored:<path>: <component>: <reason>` declares `<path>` an
 unmodified upstream tree committed as plain files: pinned by `components/<component>/version`, which
@@ -3263,13 +3263,16 @@ failed" has thrown the comment's content away as surely as deleting it would hav
 
 **A comment that survives cites `# platform:` (an external fact about a platform or tool) or `# spec:`
 (where the decision lives), enforced by fleet's `comments-cite` once a repo commits `comment-reasons`.**
-The set is closed, and only Amitai extends it, so it cannot drift into a catch-all; the finding states the citation forms. The gate
+The set is closed, and only Amitai extends it; the finding states the citation forms. The gate
 checks that a reason is cited, never that it is true.
 
 **No budget, no density target.** There is no per-file cap, no ratio, no repo-wide ceiling. A cap
 rewards cramming several facts onto one line, and it makes deleting a *needed* comment the cheapest way
 to pass a count. Rarity is supposed to come from the friction of citing a real reason, plus review — not
 from a number.
+
+A trailing `cmd # …` comment, a `# usage:` block and a heredoc body sit outside the gate; none is a home
+for rationale that could not earn its own tag.
 
 ## Where superpowers working files go
 
