@@ -614,7 +614,8 @@ repo state, reachable only through the API, so neither the gate, which reads a c
 check-run on main's head carries, and it checks secrets as above. It only reads.
 It needs an admin token, so it runs from the maintainer's or the coordinator's shell, not from CI; a
 setting the token cannot read is a finding, never a pass. `sh scripts/audit-repo-settings.sh` covers
-what it does not: each repo's topics, and the 10.9 acceptance job among main's required checks.
+what it does not: each repo's topics, a protected main with no required check, and the 10.9
+acceptance job among main's required checks.
 
 **Every build ingredient must be able to auto-update — wire a customManager when the standard managers
 don't reach it.** An ingredient nobody tracks goes stale silently and nothing reports it: swift-runtime
@@ -1122,6 +1123,7 @@ macOS job leaves.
 
 **A Rust product's 10.9 binary is built by cargo on `ubuntu-latest`, with the environment
 `cargo-env.sh` prints** from the pinned Mavergreen/rust, shipyard's pinned clang22 and the 10.9 SDK.
+Never use the host's GNU `ar` or `nm` on Mach-O; shipyard's readers default to clang22's `llvm-*`.
 The build job:
 
 ```yaml
@@ -1360,7 +1362,8 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   (`contents: read`, `actions: write`) and never writes a release body. **Deliberately cheap**: a
   quiet night costs one API call per repo, not a build — a scheduled job that built each product to
   check it would be fourteen macOS builds a night. A dispatched run is idempotent only because its
-  `release.yml` re-checks with `release-decision.sh` (below) before it cuts a tag.
+  `release.yml` re-checks with `release-decision.sh` (below) before it cuts a tag; a repo still
+  grandfathered for `release-decision-used` gates its dispatched publish on `release-needed.sh`.
 - **One decision: `release-decision.sh` (QUEUE 230).** A migrated `release.yml` asks it on every push
   and dispatch, and nothing else publishes (no repackage caller). On main it publishes when the
   declared state has no release, or when own code (`own-code-pathspecs.sh`) changed since the release
@@ -1374,7 +1377,8 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   hold (`- hold: <reason; until …>`) instead of relying on a manual bump.
 - **A version match is NEVER a state match, and `release-needed.sh` does not look at the version.**
   `version.sh auto` returns the *existing* tag's `N` whenever the upstream already has one, so it maps
-  every declared state of a given upstream to **one** version. **To mark a release that predates this design**, compute its digest from the tree it
+  every declared state of a given upstream to **one** version. **To mark a release that predates
+  this design**, compute its digest from the tree it
   published and record it once, by hand or in a migration workflow:
   `release-state-record.sh --tag T --digest "$(release-state.sh --ref T)" [--repo R]`. `--ref` renders
   the *current* declaration using *that revision's* values, which is exactly the question worth
@@ -1560,7 +1564,8 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   are allowed to disagree on purpose.
 - **Every footer line gets a blank line BEFORE it, never after the line it follows.** `gen_appcast.sh`
   joins consecutive non-blank lines into one paragraph. The rule binds anything appended **after** the
-  generator hands the file off, in another repo's script.
+  generator hands the file off, in another repo's script; the separator is emitted only when something
+  precedes it.
 - **Release notes are files, not prose.** What a release says beyond the generated sections is a few
   small files, each one checkable fact or one checkable sentence; an agent may write them, a check that
   passes is the approval, and nothing in a release waits on a human. Today's layout:
@@ -1656,7 +1661,9 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   sweep.
 - **A split of "decide X" from "act on X already decided" needs one shared decision, never two
   independent parses of the same input** (`ingredient-pins.sh` once re-derived
-  `repackage-decision.sh`'s answer and got it wrong).
+  `repackage-decision.sh`'s answer and got it wrong). Likewise `comparison_key()` in
+  `scripts/lib/vercmp.sh` is the one version comparator, and `lib.sh`'s `state_marker` the one reader
+  of the state marker's shape.
 - **REQUIRED: every moved ingredient links to where its change is described.** `ingredient-notes.sh`
   ends each `### Build ingredients` bullet with a link, resolved per pin (the file plus its KEY). A pin
   links when a `KEY=VALUE` pin carries `REPO=https://github.com/<owner>/<repo>` beside its `REF`, `TAG`
@@ -2637,7 +2644,8 @@ refuses one outright, unread: the payload is ours, so a hook is never legitimate
 removal, with `MAVERGREEN_ROOT` set to the helper's root (`/` by default) and `MAVERGREEN_PRODUCT`
 set to the product; stdin, stdout and stderr are inherited, so it may prompt. Exit 0 lets the
 uninstall proceed; anything else stops it before anything is removed, naming the hook's path and
-its exit status; a Ctrl-C at its prompt is reported as cancelled. The hook decides what applies to that root — the helper never skips
+its exit status; a Ctrl-C at its prompt is reported as cancelled. The hook decides what applies to
+that root — the helper never skips
 it for a non-`/` root — so work that only makes sense on the running system starts
 `[ "${MAVERGREEN_ROOT:-/}" = / ] || exit 0`. Like any tracked script it is host-declared on line 2,
 and it exits 0 when it has nothing to do.
@@ -2799,7 +2807,8 @@ scripts:
 
 `--requires` replaces a hand-written "is product X installed?" or "is it new enough?" check in a
 preinstall hook (hand-written ones drifted across 1password, signal-desktop and Porthole). Each
-`--requires <short>[>=<version>]` names a different, registered product. `--requires-on-host ARCH:SHORT[>=VERSION]` is the same requirement for one host arch, and
+`--requires <short>[>=<version>]` names a different, registered product.
+`--requires-on-host ARCH:SHORT[>=VERSION]` is the same requirement for one host arch, and
 `--slim-host GLOB` names the host payload slim may thin; both are in "The toolchain: one product,
 default target 10.9 x86_64".
 
@@ -3046,6 +3055,10 @@ it does), `declared` (the minority declares its deviation) or `fine` (the differ
 finding's ID is its slot, so a recorded decision holds until more repos join the minority. Shell functions
 are compared across every group, so a copy of a shipyard function shows up. The shipyard coordinator
 runs it weekly into `.superpowers/reports/drift-YYYY-MM-DD.md` and messages the maintainer.
+
+**Every presence question reads workflows with whole-line comments dropped**, so documenting a rule in
+the workflow it governs neither satisfies nor breaks it; a trailing inline comment on a code line still
+counts.
 
 **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
 finding that predates fleet's `pkg-conformance` (widened), `no-system-packager`, `macos-runner-declared`, `modern-smoke`, `macos-needs-linux-first` and `toolchain-names`, conformance's `cxxabi` and `no-standalone`, and `shell-portability`'s unchecked subshell, under the check names `artifact-conformance`,
