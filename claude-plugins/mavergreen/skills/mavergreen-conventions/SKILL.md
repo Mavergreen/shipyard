@@ -1513,16 +1513,8 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   The generator `cd`s to the repo root before it runs, so **`--out` resolves against the repo root**,
   not the caller's cwd — a relative path from a subdirectory (a `build/` step, say) will not land where
   you typed it; pass an absolute path or one rooted at `$MAVERICKS_ROOT` from anywhere but the root.
-- **`release-notes-file.sh` is now legacy — no product repo calls it.** It was kept as a thin
-  back-compat wrapper (positional `<TAG> <FULL_VERSION> [PRODUCT_NAME]`, `MAVERICKS_NOTES_LINE`
-  forwarded to `--line`) specifically so the repos still on the old signature would get the standard
-  body before each migrated. The per-repo migration (2026-09-12) converted every remaining caller to
-  the direct form above; a repo-wide grep across all 13 product repos finds zero callers of
-  `release-notes-file.sh` left (shipyard itself still references it — in the wrapper, its test, and this doc — since it is not deleted; that is a separate decision). But a new or copied workflow that
+- **`release-notes-file.sh` is legacy — no product repo calls it.** A new or copied workflow that
   calls it is drift, not precedent: write the direct call instead.
-- **macho-tools is deliberately out of scope for this migration.** It has no release infrastructure at
-  all (no `release.yml`, no `.pkg`, no updater) to point at the generator; its own plan needs
-  correcting before any release-notes work applies to it.
 - **The per-repo `--product` noun is a DECISION, not a derivation.** The generator can't infer
   register or brand from a bare upstream name, so each repo's choice is recorded here — read it before
   re-litigating "Linux 1Password" or "Container Tools":
@@ -1547,17 +1539,8 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
 - **`--line` takes the prefix the TAGS carry, not the repo's own product id or any other per-repo
   identifier.** golang's product id is `126` (tree `/usr/local/mavergreen/go126`), but its release
   tags are `1.26.7-mavericks.N`, so `--line` must be `1.26` (derived in `release.yml` as
-  `printf '%s' "$VER" | cut -d. -f1,2`) — the identifier used elsewhere (`126`) matches nothing against
-  `previous-release-tag.sh`'s glob (it compares to real tags like `1.26.*-mavericks.*`). **An unmatched
-  glob is now fatal for a repackage**, not a silent drop: `release-notes.sh` refuses to ship a
-  repackage with no compare link and no ingredient section, naming the fix in the failure ("pass the
-  prefix the tags actually carry (1.26, not 126)") rather than publishing a body that only looks
-  complete because the title and `### What changed` are still there. (A brand-new upstream,
-  `-mavericks.1`, has no baseline to be missing and is unaffected.) clang's `--line 22`
-  (`${CLANG_LINE:-22}`) is correct only because its own tags happen to start `22.1.1-…` — the directory
-  name and the version prefix coincide there by chance, not by rule. This bit the migration plan itself
-  before it was corrected against the real tags; verify a line's actual tag shape, never assume it
-  matches its directory name.
+  `printf '%s' "$VER" | cut -d. -f1,2`). `release-notes.sh` refuses a repackage whose `--line` matches
+  no tag, naming the fix.
 - **`--min-os` must describe what the shipped `.pkg` actually declares, verified against the artifact
   — not assumed from a survey.** A survey got this wrong twice before each repo's real build was
   checked. As migrated:
@@ -1575,15 +1558,9 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   11.0+ (see Artifact conformance, "structure matters more than it looks") — the notes describe one
   product, the appcast enforces each product's own truth, and they
   are allowed to disagree on purpose.
-- **Every footer line gets a blank line BEFORE it, never after the line it follows.** `gen_appcast.sh`'s
-  `md_to_html` joins consecutive non-blank lines into one `<p>` — correct Markdown — so a compare link
-  written directly under the floor line renders in the Sparkle dialog as one run-on sentence whose
-  second half is a link (`Requires Mac OS X 10.9.5 or later. All changes since 9.9p2-mavericks.5`).
-  That shipped in every release from the generator's landing until it was fixed. The rule binds
-  anything appended **after** the generator hands the file off, in another repo's script — the
-  `Mavergreen-State:` marker above is the live case — and the separator is emitted only when
-  something already precedes it, since a footer that opens with a blank line renders an empty leading
-  `<p>`.
+- **Every footer line gets a blank line BEFORE it, never after the line it follows.** `gen_appcast.sh`
+  joins consecutive non-blank lines into one paragraph. The rule binds anything appended **after** the
+  generator hands the file off, in another repo's script.
 - **Release notes are files, not prose.** What a release says beyond the generated sections is a few
   small files, each one checkable fact or one checkable sentence; an agent may write them, a check that
   passes is the approval, and nothing in a release waits on a human. Today's layout:
@@ -1658,13 +1635,8 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
 
   `release-notes/` is not own code, so committing the notes does not move a date version.
 
-  **Legacy `.md` prose.** A tag is *minted* when it exists locally on a commit other than `HEAD`
-  (checkouts are fetch-depth 0; publish-release.yml mints the tag after the notes are built). A
-  `release-notes/<TAG>.md` for a tag not minted is refused, with a message naming the directory form.
-  For a minted tag it is published verbatim with no mark required, right after the title and before
-  `### Before you update`, with any `<!-- edited by a human -->` line stripped; a minted tag's
-  entries (or its historical `release-notes/<TAG>/`) render without the sentence check, so tightening the check never reddens the
-  regeneration of a published release. Old tags' `.md` files stay as they are.
+  **Legacy `.md` prose.** A `release-notes/<TAG>.md` is refused for a tag not yet minted and published
+  verbatim for a minted one; old tags' `.md` files stay as they are.
 
   **Writing rules** for the sentences, which the check cannot test (from the `i-have-adhd` skill, MIT;
   its file disables model invocation, so agents cannot load it):
@@ -1674,145 +1646,40 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   - Concrete: name the menu item, command or program; no "various", "some", "improvements".
   - No tangents, no reasons, no history; before → now when the old behaviour was visible.
 
-  Known limits, install steps and usage belong in the repo's README, not in a release. The human-edit
-  mark `<!-- edited by a human -->` is retired: `release-notes.sh` neither requires nor writes it, and
-  `check-release-notes.sh` still refuses a body that carries it.
-- **The shape, in order:** title; a minted tag's legacy `.md` prose; `### Before you update` when `requires/` or `rebuild` exists (one
-  `- Install <short> <min> or later first.` bullet per requirement, then the `rebuild` line); `### What
-  changed` (the `changes/` bullets first, then the generated upstream line, which with `changes/`
-  present never says "packaging changes only": a port's repackage that moved no pin and no patch
-  says `- Built on upstream <P> <UP> (no upstream change).`); `### Our patches` when one of our modifications
-  changed; `### Build ingredients` when a pin moved; then a footer (`notice` first, then the floor
-  line and a compare link). A release with no `next/` entries still says what changed.
-  `patch-notes.sh` finds "our patches" as any `*.patch`/`*.diff`, or anything under a `patches/` or
-  `overlays/` directory, at any depth (never `release-notes/`, and never a pin `ingredient-notes.sh`
-  already reports), changed since the previous tag — so a repackage that adds one (tailscale's
-  `darwin-exit-nodes.patch`) no longer claims "packaging changes only". **A minted legacy `.md` must
-  NOT carry its own title**: the generator emits the title itself and slots the prose verbatim after
-  it, so a note beginning with a heading produces two. **Two files still do** (historical, so a
-  regeneration of one of these exact tags would be a surprise without this list):
-  - clang: `22.1.1-mavericks.1.md` (own `## ` title)
-  - swift-toolchain: `6.3.3-mavericks.1.md` (own `# ` title — one level off, same defect)
+  Known limits, install steps and usage belong in the repo's README, not in a release.
+- **The shape** (title, `### Before you update`, `### What changed`, `### Our patches`,
+  `### Build ingredients`, footer) is the generator's; a release with no `next/` entries still says
+  what changed.
 
   The family's per-repo `release-notes/README.md` files still describe the old convention; each is
   replaced by one generated line pointing here in the migration of that repo's next release, not by a
   sweep.
-- **Three generator defects surfaced by this migration's family sweep, fixed before any product push**
-  (`f54a0cd`, `a566a06`, `26d6139`): `ingredient-notes.sh` dispatched per-key vs. opaque-blob rendering
-  by filename extension (`*.sh`), so a `KEY=VALUE` pin file under any other name (swift-toolchain's
-  `pins.env`) fell into the byte-delta fallback and reported a rewritten DERIVED expression as an
-  ingredient move that never happened; `ingredient-pins.sh` understood only a whole-path
-  `own-upstream-paths` entry, so `repackage-decision.sh`'s `path:KEY` form (`pins.env:SWIFT_VERSION`)
-  was silently ignored there, leaving the repackage trigger and the release notes free to disagree on
-  the swift repos' own-upstream bump; and the footer's `---` rule printed even with nothing after it.
-  Switching the first defect's dispatch from extension to content (does this file contain a
-  `KEY=VALUE` line?) then needed two more review rounds to hold: an uppercase-only key class still
-  matched a base64 CA-bundle padding line (`MK9=`) as a one-line "assignment", which would have
-  published base64 fragments as a build ingredient on golang's next CA-bundle refresh had the first
-  round shipped alone — caught before it ever reached a real release. **The shape worth remembering:
-  two scripts were answering the same question differently** — `repackage-decision.sh` decides
-  whether a pin is the repo's own upstream, and `ingredient-pins.sh` had to re-derive that same answer
-  from the same YAML and, until this fix, got it wrong. A future split of "decide X" from "act on X
-  already decided" needs one shared decision, never two independent parses of the same input.
+- **A split of "decide X" from "act on X already decided" needs one shared decision, never two
+  independent parses of the same input** (`ingredient-pins.sh` once re-derived
+  `repackage-decision.sh`'s answer and got it wrong).
 - **REQUIRED: every moved ingredient links to where its change is described.** `ingredient-notes.sh`
-  ends each `### Build ingredients` bullet with a link, resolved per pin (the file plus its KEY), the
-  first source that answers winning:
-  1. a `REF`, `TAG` or `VERSION` key in a `KEY=VALUE` pin that also carries
-     `REPO=https://github.com/<owner>/<repo>[.git]` links `<repo>/compare/<old>...<new>`. Only that key:
-     `BASE=` beside it in container-tools' `components/boot2docker/version` is a Debian image, and a
-     boot2docker compare would be a confidently wrong link for it;
-  2. the Renovate `customManager` that owns the pin — the repo's `.github/renovate.json` first, then
-     the shipyard preset it extends — where "owns" means its `managerFilePatterns` match the path and
-     its `matchStrings` put `currentValue` (or, with none, `currentDigest`) on that KEY's own line
-     (any line, for a whole-file pin). `github-releases` and `github-release-attachments` link
-     `https://github.com/<owner>/<repo>/releases/tag/<tag>`, `github-tags` links
-     `compare/<old tag>...<new tag>`; the tag is the version with `extractVersionTemplate`'s literal
-     text around `(?<version>…)` put back (`^v(?<version>.+)$` → `v<version>`,
-     `^swift-(?<version>.+)-RELEASE$` → `swift-<version>-RELEASE`), and `<owner>/<repo>` is
-     `packageNameTemplate`, else `depNameTemplate` when it has that shape. A template that is anything
-     but literal text around that one group — an optional `^v?`, alternation, a class — cannot say
-     which tag exists, so the manager owns the pin with no link rather than guess; so does a manager on
-     any other datasource (docker, git-refs). A manager whose upstream always tags with a `v` says
-     `^v`, not `^v?`;
-  3. this repo's own compare view, `https://github.com/<owner>/<repo>/compare/<prev tag>...<tag>`,
-     for a pin that is a whole file of this repo (our patch, script or template, a vendored blob like
-     `vendor/cacert.pem`, a TSV, a one-line version file no manager links), and for a KEY of a
-     `KEY=VALUE` pin that no manager owns (golang's `CA_SHA256` moving with `cacert.pem`, a config
-     literal like `MACOS_MIN`): the diff between the two releases is where its change is described.
-     A KEY a manager owns but cannot link (boot2docker's `BASE`, a `^v?` template) is not ours to
-     describe and goes on to 4. `<owner>/<repo>` is `GITHUB_REPOSITORY`, else the registry entry for
-     the lowercased product noun; with neither, this source does not apply;
-  4. otherwise a declared reason under `INGREDIENTS.md`'s `## Conformance deviations`:
-     `- unlinked:<pin path>[:KEY]: <reason>`, and the bullet ends `(no change notes: <reason>)`. The
-     scope is a shell glob matched against `<path>` or `<path>:<KEY>`, and `*` spans the colon: an
-     exact path does not cover a KEY in it, but a file glob does (`- unlinked:components/*: …` covers
-     every KEY of every file under `components/`). An unscoped `- unlinked: …` or `- unlinked:*: …`
-     would switch the rule off for the whole repo, so `deviations.sh` refuses it.
-
-  **One bump, one bullet:** in one pin file, when a key with a link moved or was added, every other
-  key of that file that moved or was added and has no owning manager of its own is part of that bump
-  — a `DIGEST` with its `REF`, python-315 sqlite's `SHA256` and `YEAR` with its `VERSION`, swift's
-  `*_SHA` and `*_TARBALL_SHA256` with their release keys, a new component file's `REPO` and `DIGEST`
-  with its `REF`, a `TARBALL_SHA256` added beside a moved `REF` — and gets no bullet. A key with its
-  own manager keeps its own bullet and link rule (boot2docker's `BASE`, which the docker manager owns,
-  still needs `unlinked:`). When no key in the file is linked, nothing folds: a `DIGEST` moving alone
-  is upstream re-tagging the same ref, and it links this repo's compare view like any unowned KEY.
+  ends each `### Build ingredients` bullet with a link, resolved per pin (the file plus its KEY). A pin
+  links when a `KEY=VALUE` pin carries `REPO=https://github.com/<owner>/<repo>` beside its `REF`, `TAG`
+  or `VERSION`; when a Renovate `customManager` on `github-releases`, `github-release-attachments` or
+  `github-tags` owns it and its `extractVersionTemplate` is literal text around one `(?<version>…)`
+  group (a manager whose upstream always tags with a `v` says `^v`, not `^v?`); or when it is a whole
+  file of this repo, or a KEY no manager owns, which links this repo's compare view. Otherwise
+  declare a reason under `INGREDIENTS.md`'s `## Conformance deviations`:
+  `- unlinked:<pin path>[:KEY]: <reason>`, and the bullet ends `(no change notes: <reason>)`. The
+  scope is a shell glob matched against `<path>` or `<path>:<KEY>`, and `*` spans the colon: an
+  exact path does not cover a KEY in it, but a file glob does (`- unlinked:components/*: …` covers
+  every KEY of every file under `components/`). An unscoped `- unlinked: …` or `- unlinked:*: …`
+  would switch the rule off for the whole repo, so `deviations.sh` refuses it.
 
   A bullet with none of these is bare, and **`check-release-notes.sh` refuses it**, naming the pin
-  and the fixes — so the generator's self-check stops the release (saying the fix is in the repo,
-  not the generator), and `publish-release.yml` stops a hand-rolled body. A `removed` or `still used, now computed` bullet moved nothing upstream
-  and needs no link. Reading Renovate's JSON takes python3 (`renovate-link.py`); release notes are
-  generated in CI only, and the shipyard pkg installs `default.json` beside its `scripts/` for it.
-  container-tools 20260727-mavericks.37's whole ingredient section was
-  `- **docker-cli / REF**: v29.9.0 -> v29.9.1`, with docker/cli's notes left for the reader to find.
-- **REQUIRED: a self-upstream release says why it was cut**, mirroring a port's repackage wording:
-  `- First release of <product> <version>.` with no earlier release; for a `YYYYMMDD.N` version on
-  the same date as the previous one, `- Rebuilt because build ingredients moved (below); no change to
-  <product> itself.` when a pin moved, else `- Repackage of <product> <date>; packaging changes only.`;
-  with `changes/` present, a pin that moved gives `- Rebuilt because build ingredients moved (below).`
-  (the changes say what changed in the product), and none gives the `New release` line below;
-  otherwise `- New release of <product> <version> (was <prev>).` and a
-  `[Changes since <prev>](https://github.com/<owner>/<repo>/compare/<prev tag>...<tag>)` line, the
-  repo from `GITHUB_REPOSITORY`, else the registry entry for the lowercased product noun; with
-  neither, the link line is left out rather than guessed. It used to say "Release of <product>
-  <version>." for every one, so an ingredient-only repackage read like new code. "First release" is
-  a claim, so a checkout with no tags at all stops instead of making it when the repo evidently has
-  earlier releases: a `YYYYMMDD.N` with N > 1, or, in CI, any release `gh release list` finds.
-  A port with `changes/` and no moved pin or patch says
-  `- Built on upstream <product> <upstream> (no upstream change).` instead.
-- **A self-upstream repo gets a real baseline too, via `--tag-glob`.**
-  `previous-release-tag.sh`'s default glob is `*-mavericks.*`, which never matches a self-upstream
-  repo's own tags — shipyard (`vX.Y.Z`), porthole (`YYYYMMDD.N`), magic-trackpad2 (`vX.Y.Z`) — so those
-  three used to get neither a compare link nor a `### Build ingredients` section, even where a real one
-  existed: porthole has four Renovate-tracked ingredient pins (skalibs, s6, the Debian base image,
-  xpra — see its `INGREDIENTS.md`) its own generated notes could never have named. `--tag-glob PATTERN`
-  takes a tag shape verbatim instead of the `<upstream>-mavericks.*` shape every ported repo carries.
-  **No repo passes it for notes**: `release-notes.sh` derives the glob from the tag being published
-  (`v*.*.*` for `vX.Y.Z`, `[0-9]*` for porthole's `YYYYMMDD.N`) and calls `previous-release-tag.sh`
-  itself, so all three got a baseline with no per-repo change. The `--tag-glob 'v*.*.*'` you will find
-  in shipyard's own `release.yml` is a different caller — `assert_appcast_upgradeable.sh`. A leading `v` is
-  stripped ONLY under `--tag-glob`, never unconditionally — legacysupport carries a stray
-  `v1.5.2-mavericks.1` tag beside the real `1.5.2-mavericks.1`, and stripping `v` on the default path
-  would let the two collide.
-- **A pin that stops being a literal is still a real ingredient — just no longer a movable one.**
-  swift-runtime's `build.sh` pin `SWIFT_TAG` used to be a literal `KEY=VALUE` line and is now a DERIVED
-  expression (`SWIFT_TAG="swift-${SWIFT_VERSION}-RELEASE"`), exactly what "derive, never repeat" (above)
-  asks for. That used to read in the notes as `removed` — the same false statement in the other
-  direction from the `pins.env` false-positive above. It now reads
-  `still used, now computed rather than pinned (was <old value>)`, and never opens a
-  `### Build ingredients` section by itself: a pure derive-refactor with no literal pin actually
-  moving must still produce no section and no "rebuilt because build ingredients moved" claim — only
-  a real move earns the section, and the derived-pin bullet rides along with it when one does.
-- **Every gap is FATAL, and names its cause.** Notes used to be prose that must never fail a release,
-  so every generated fragment was appended with `|| true` and `2>/dev/null` — which meant a broken
-  hook, an unreadable pin, or a shallow checkout produced a *shorter* body and a green run. openssh
-  never listed a moved ingredient in any release (its comparison key skipped every `9.9p2` tag —
-  see `comparison_key()` below), and signal-desktop shipped a new upstream with no link. Fatal now: no
-  visible tags when the version implies an earlier release exists (a shallow or tagless checkout
-  cannot decide new-upstream vs. repackage), a new upstream whose hook is missing (unless
-  `INGREDIENTS.md` declares `No upstream release notes: <reason>`) or broken, a repackage caller whose
-  ingredient pins cannot be read, an ambiguous caller (the conventional-path workflow isn't the one
-  calling `repackage-on-ingredient-bump.yml`, and more than one other workflow does), an empty result.
+  and the fixes.
+- **REQUIRED: a self-upstream release says why it was cut**, mirroring a port's repackage wording;
+  `release-notes.sh` writes the line.
+- **A self-upstream repo gets a real baseline too, via `--tag-glob`.** `release-notes.sh` derives the
+  glob from the tag it publishes, so no repo passes it for notes; shipyard's own `release.yml` passes it
+  to `assert_appcast_upgradeable.sh`.
+- **Every gap is FATAL, and names its cause**: `release-notes.sh` fails rather than publish a shorter
+  body. A new upstream with no hook needs `No upstream release notes: <reason>` in `INGREDIENTS.md`.
 - **Three enforcement layers, because each catches what the others structurally cannot.** The **gate**
   (fleet's `notes-shared`, run by `check-family-conventions.sh` on every PR) asks whether a repo's `release.yml` actually
   calls `release-notes.sh` — wiring, checked before anything ships, where a human can still fix it
@@ -1826,20 +1693,6 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   to publish "Automated release for Mac OS X 10.9 (Mavericks)." as their entire notes, tailscale shipped
   an empty body, and a 10.9 user's update dialog could quietly show different words than the Release
   page. Each layer sits at the one point in the pipeline where its failure is visible.
-- **`check-release-notes.sh <file> <version>`** is the publisher's shape check: a title naming this
-  exact version, a `### What changed`, no empty section, a non-empty body. **A leading `v` is not part
-  of the version** — shipyard tags `v1.0.209` but its generated title reads `## Shipyard 1.0.209` — so
-  the check strips a leading `v` before comparing (guarded against the degenerate case where the
-  version literally IS `v`, where stripping would leave an empty string that glob-matches anything).
-  The generator self-checks what it just wrote with it, and `publish-release.yml` calls it again at
-  release time — checked structurally (the call carries no `||`/`&&`/`;`/pipe fallback and no `set +e`
-  precedes it), not by grepping for a token list, so `|| true`, `|| exit 0`, or wrapping the call in
-  `set +e` are all caught the same as an outright missing call.
-- **`comparison_key()` in `lib/vercmp.sh` (sourced by `lib.sh`) is the one Sparkle-comparable-version derivation**
-  (`-mavericks.N` and `-mavergreen.N` → `.N`, and OpenSSH-portable's `9.9p2` → `9.9.2`), now shared by `gen_appcast.sh` and
-  `previous-release-tag.sh`. Its absence from the latter is why no openssh release ever listed a moved
-  ingredient — the appcast's `<sparkle:version>` folded `p2` and found a baseline; the notes generator's
-  own numeric comparison didn't, and silently found none.
 
 ### A new upstream links upstream's own notes
 
@@ -1850,18 +1703,10 @@ which prints ONE URL: upstream's notes for exactly that version (the bare upstre
 not the `-mavericks.N` tag).
 
 - **Shipyard turns it into a `### What changed` bullet; the repo only answers "where".**
-  `release-notes.sh` calls this hook through `upstream-notes.sh --url-only`, whose exit code says
-  whether a missing link is due (3 = a repackage), absent (4 = no hook) or broken (5 = tags unknowable
-  or the hook itself failed) — it decides whether a link is DUE before it even looks for the hook, so
-  a repackage never needs one to exist. Only 3 is benign; the generator turns 4 with no declared
-  reason, and 5, into a stopped release. A repo not yet calling the generator can still get the older
-  standalone `### Upstream` section by calling `sh "$SHIPYARD_SCRIPTS/upstream-notes.sh" "$VER"`
-  (no `--url-only`) and appending what it prints (tailscale's `release.yml`).
-- **Only for a NEW upstream.** `upstream-notes.sh` links when no *other* `<upstream>-mavericks.*` tag
-  exists, so a repackage gets nothing. It decides from the tags rather than the previous release,
-  because with parallel lines the previous release can be another line's. A shallow clone or a repo
-  whose tags it cannot list gets no section and a warning — never a false "new" — so the notes job
-  needs `fetch-depth: 0`.
+  `release-notes.sh` calls the hook through `upstream-notes.sh`, and stops the release when a due
+  link's hook is missing with no declared reason, or broken.
+- **Only for a NEW upstream** (no *other* `<upstream>-mavericks.*` tag), so a repackage needs no hook
+  and the notes job needs `fetch-depth: 0`.
 - **Usually one `printf`.** When upstream addresses its notes by version, that is the whole hook:
   ```sh
   #!/bin/sh
