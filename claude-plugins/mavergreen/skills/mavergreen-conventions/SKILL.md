@@ -443,10 +443,8 @@ run. This is the single cheapest speedup available to this family.
   created at `/` and the toolchain then refuses: `MAVERICKS_BUILD_ROOT is unset: set it, or configure
   through shipyard-cmake`. Either way, export `MAVERICKS_BUILD_ROOT` or use `shipyard-cmake`. Presets
   cannot express a default, so the launchers are the entry point that works everywhere.
-- **The old preset names are gone, with no stand-ins.** A consumer still inheriting
-  a preset shipyard removed on 2026-11-25 (`mavericks-native`, `mavericks-cross`) gets CMake's own "Could not find inherited preset" error;
-  inherit `mavericks-x86_64`. `MAVERICKS_EXPECTED_MODE` is gone: defining it anywhere stops the
-  configure, and a build directory from an older shipyard that cached it reconfigures with `--fresh`.
+- **The old toolchain names are gone, with no stand-ins (fleet's `toolchain-names`).** A stale name
+  fails loudly instead of configuring a build nobody asked for; the finding names each replacement.
 - **A script-driven repo (no CMake presets) reads `$MAVERICKS_BUILD_ROOT` from the
   environment directly**, with the same `${TMPDIR}/mm-build` fallback if it is unset.
 - **To move the build, export `MAVERICKS_BUILD_ROOT`, or repoint it in a gitignored
@@ -2610,20 +2608,24 @@ Scoping is the point: swift-toolchain republishing swift.org's `.pkg` must not l
 build-support tarball it *does* build to drift. An unscoped deviation quietly covers artifacts nobody
 meant to excuse.
 
-**The same block, and the same parser (`deviations.sh`), covers twelve of the family-conventions
-checks, under thirteen names** — name the check and scope it to the file: `registry-read:<path>` (check
-16), `msc-template:<path>` (fleet's `msc-canonical`), `shipyard-cmake-only:<path>` (fleet's `launcher-only`), `rosetta:<path>`
-(fleet's `rosetta-declared`, "Rosetta", above), `renovate-path:<path>` (fleet's `renovate-config-path`) and `unpinned:<path>` (fleet's `fetches-pinned`), `packager:<path>` (fleet's `no-system-packager`) and
-`macos-runner:<workflow file>:<job>` (fleet's `macos-runner-declared`), the last two refusing a wildcard; and, for the whole repo, `artifact-conformance` (fleet's `pkg-conformance`), `product-layout` (fleet's `pkg-staged` and `pkg-registered`), `pkg-builder-library` (fleet's `pkg-conformance`, `pkg-registered` and `on-target-acceptance`), `staged-by:<library>` (fleet's `pkg-staged` only) and a
-bare `on-target` (fleet's `on-target-acceptance`, "Acceptance on real 10.9", above). `on-target:<part>` is the one scoped
-form no check acts on: it records a gap in the 10.9 job's coverage, and `deviations.sh` refuses a glob
-there, so it can never pass for the bare form. `comments-cite`'s `comments` is the exception: the gate reads
-it with its own pattern, not `deviations.sh`, and refuses any scope. All of these are gate-only.
-`artifact-facts.sh` puts every entry on the fact stream, and `check-artifact-conformance.sh` consults
-only its own checks' names there, so it neither rejects these entries nor checks them against
-anything a pkg carries. No `explain` entry or id list describes any of them; this paragraph and the
-checks table are the record. An entry with no reason **fails** regardless of which check declares it:
-an exception without one is indistinguishable from drift.
+**The same block, and the same grammar, excuses fleet check's findings** — name the check and scope it
+to the file: `registry-read:<path>` (fleet's `no-user-package-registry`), `msc-template:<path>`
+(`msc-canonical`), `shipyard-cmake-only:<path>` (`launcher-only`), `rosetta:<path>` (`rosetta-declared`,
+"Rosetta", above), `renovate-path:<path>` (`renovate-config-path`), `unpinned:<path>` (`fetches-pinned`),
+`apple-clang:<path>` (`apple-clang-declared`), `toolchain-names:<path>`, `sdk-names:<path>`,
+`release-decision:<workflow path>` (`release-decision-used`), `packager:<path>` (`no-system-packager`),
+`macos-runner:<workflow file>:<job>` (`macos-runner-declared`) and `macos-ungated:<workflow file>:<job>`
+(`macos-job-gated`); and, for the whole repo, `artifact-conformance` (`pkg-conformance`), `product-layout`
+(`pkg-staged` and `pkg-registered`), `pkg-builder-library` (`pkg-conformance`, `pkg-registered` and
+`on-target-acceptance`), `staged-by:<library>` (`pkg-staged` only), `renovate-automerge-off`
+(`renovate-automerge-declared`) and a bare `on-target` (`on-target-acceptance`, "Acceptance on real
+10.9", above). `on-target:<part>` is the one scoped form no check acts on: it records a gap in the 10.9
+job's coverage. Fleet's `deviations-valid` fails an entry no checker would honour, and its message names
+the form each kind takes; an entry with no reason fails whatever its kind, since an exception without one
+is indistinguishable from drift. Fleet's `deviation-unused` warns, and only in a full run, when a
+declaration a rule consults silences nothing: it is stale, or it masks a rule that no longer runs.
+`artifact-facts.sh` puts every entry on the fact stream, and `check-artifact-conformance.sh` consults only
+its own checks' names there.
 
 **Vendored upstream trees.** `- vendored:<path>: <component>: <reason>` declares `<path>` an
 unmodified upstream tree committed as plain files: pinned by `components/<component>/version`, which
@@ -3259,48 +3261,15 @@ for a comment to justify, and the conversion for each:
 message, so it's still there the moment someone needs it — a test that fails with only "assertion
 failed" has thrown the comment's content away as surely as deleting it would have.
 
-**When a comment survives that question, it cites one of two reasons — the set is closed, and only
-Amitai extends it:**
-
-- **`# platform:`** — an external fact about the platform or a tool, and only that: BSD `mktemp` needs a
-  template, `lipo -archs` is absent on 10.9, Rosetta's `uname -m` lies, `gh release list --json` has no
-  `body` field. Free prose on the tag line. The *decision* such a fact justifies is not this comment —
-  it belongs in a `fail()`/FAIL message, its own separately-cited `# spec:`, or nowhere. Packing "…and
-  that's why we do X" onto the same line is exactly how a closed set drifts into a catch-all.
-- **`# spec:`** — a pointer to where a decision lives, and the **tag line itself must carry a locatable
-  citation**: a path, a filename with a known extension, a `YYYY-MM-DD` date, or a numbered
-  decision/check/ruling (`check 14`, `decision 3`). Continuation lines, indented under the tag, stay
-  free prose — only the first line is checked. This is enforced, not aspirational: a review found 111 of
-  202 `# spec:` tags under `tests/` were the original untagged comment with a four-character prefix
-  bolted on — the closed set drifting into the catch-all it exists to prevent — and the tag-line rule
-  closed it (2026-09-13).
+**A comment that survives cites `# platform:` (an external fact about a platform or tool) or `# spec:`
+(where the decision lives), enforced by fleet's `comments-cite` once a repo commits `comment-reasons`.**
+The set is closed, and only Amitai extends it, so it cannot drift into a catch-all; the finding states the citation forms. The gate
+checks that a reason is cited, never that it is true.
 
 **No budget, no density target.** There is no per-file cap, no ratio, no repo-wide ceiling. A cap
 rewards cramming several facts onto one line, and it makes deleting a *needed* comment the cheapest way
 to pass a count. Rarity is supposed to come from the friction of citing a real reason, plus review — not
 from a number.
-
-**Exempt, structurally: shebangs, machine directives, `# usage:` blocks, and heredoc bodies** — `#!`,
-`# shellcheck …`, a `# usage:` block, and the payload of a heredoc (`package-pkg.sh` writes a whole
-script inside one; a shell can't open a heredoc from inside a comment, so the scanner doesn't read one
-as commentary either). **These are limitations, not sanctioned homes for prose that would fail as a
-whole-line comment.** An inline trailing comment (`cmd # because…`) sits outside the gate for the same
-reason: finding a `#` reliably inside a shell line needs a parser, not a regex, and that gap is tolerated
-rather than offered as a place to move rationale that couldn't earn its own `# platform:`/`# spec:`
-line. `# usage:` blocks are exempt because they carry the *contract* a reader needs before running a
-script — what to pass, what comes back — not because they're a home for design rationale; a few have
-absorbed some anyway, and nothing mechanical catches it. Say it plainly: this is the one exemption
-nobody can police.
-
-**The gate checks that a reason is cited, never that it's true.** All three false claims that prompted
-this convention — a parser claim, a conformance-checker claim, a stale-marker claim, each wrong and each
-sounding authoritative — would have passed a citation check outright. Truth still costs a reviewer; this
-convention buys back volume, not correctness.
-
-**Enforced by fleet's `comments-cite`, opt-in by a repo-local `comment-reasons` file** (one
-recognised tag per line: `platform`, `spec`). The gate reaches every consumer through the moving `@v1`
-tag, so a rule that fired the day it landed would redden them all at once: a repo adopts by sweeping
-its own tree and committing its own `comment-reasons`.
 
 ## Where superpowers working files go
 
@@ -3353,6 +3322,15 @@ none of which anything detected. A convention that is not checked is a conventio
 Each rule's message states the rule and the fix; `mavergreen-fleet check --rule NAME .` reruns one,
 locally as in CI.
 
+**Drift.** `mavergreen-fleet drift --clones DIR` reports where family repos do the same job differently
+and no decision covers it: each finding names a slot (group, kind and name), its variants with the repos
+holding each, and the minority. Each gets one of three decisions in shipyard's `scripts/drift-decisions`,
+pasted from the finding's `record:` line: `conform` (the minority converges, and the finding stays until
+it does), `declared` (the minority declares its deviation) or `fine` (the difference is harmless). A
+finding's ID is its slot, so a recorded decision holds until more repos join the minority. Shell functions
+are compared across every group, so a copy of a shipyard function shows up. The shipyard coordinator
+runs it weekly into `.superpowers/reports/drift-YYYY-MM-DD.md` and messages the maintainer.
+
 **"On a non-comment line" matters, and it is checked for, not assumed:** every presence question
 reads workflows with whole-line comments dropped first (a trailing inline comment on a line that also
 carries code still counts — dropping the whole line would also drop a real `--out`). Unfiltered, this
@@ -3365,7 +3343,7 @@ direction to twelve other repos within minutes.
 
 **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
 finding that predates fleet's `pkg-conformance` (widened), `no-system-packager`, `macos-runner-declared`, `modern-smoke`, `macos-needs-linux-first` and `toolchain-names`, conformance's `cxxabi` and `no-standalone`, and `shell-portability`'s unchecked subshell, under the check names `artifact-conformance`,
-`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `toolchain-names`, `cxxabi`, `standalone`, `unchecked-subshell` and `sdk-names`; a line, like a declared deviation, excuses its finding. An
+`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `toolchain-names`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names` and `release-decision` (fleet's `release-decision-used`); a line, like a declared deviation, excuses its finding. An
 `unchecked-subshell` line is keyed per tracked path (`unchecked-subshell <repo> <path>`): that path's findings warn, and a new path fails, but a path already listed may gain one unnoticed. A
 `cxxabi` line is keyed per installed path (`cxxabi <repo> <path>`, spaces as `%20`), so a new path with a
 second runtime in a grandfathered repo still fails. A `standalone` line is keyed per product
