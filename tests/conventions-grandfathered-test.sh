@@ -20,22 +20,37 @@ MAX_TESTS_ENUMERATED=8
 MAX_APPLE_CLANG=18
 MAX_CLONE_PINNED=0
 MAX_RELEASE_DECISION=6
+MAX_DEVIATIONS_VALID=33
+MAX_LINUX_GATE_RUNS_NOTES=5
+MAX_CHECKOUT_FULL_HISTORY=0
+MAX_UPSTREAM_FILE_BOTH_PLACES=0
+MAX_STATE_RECORDED_BEFORE_APPCAST=0
+MAX_STATE_RECORDED=1
+MAX_RENOVATE_EXTRACT_LITERAL=2
+MAX_HOOK_NO_EXIT=3
+MAX_HOOK_ROOT_GUARD=1
+MAX_NO_HANDWRITTEN_REQUIRES=0
 [ -f "$GF" ] || { echo "FAIL: scripts/conventions-grandfathered is missing"; exit 1; }
 LC_ALL=C sort -c "$GF" 2>/dev/null || { echo "FAIL: scripts/conventions-grandfathered is not sorted"; exit 1; }
 [ -z "$(LC_ALL=C sort "$GF" | uniq -d)" ] || { echo "FAIL: scripts/conventions-grandfathered has duplicate lines"; exit 1; }
 grep -qx 'standalone drydock drydock' "$GF" && { echo "FAIL: drydock ships its standalone archive, so it has no standalone line"; exit 1; }
 while read -r c r k extra; do
   [ -n "$k" ] && [ -z "$extra" ] || { echo "FAIL: conventions-grandfathered line is not '<check> <repo> <job|path>': $c $r $k $extra"; exit 1; }
-  case "$c" in macos-runner|packager|artifact-conformance|modern-smoke|cxxabi|standalone|linux-gate|unchecked-subshell|sdk-names|upstream-literal|tests-enumerated|apple-clang|clone-pinned|release-decision) ;; *) echo "FAIL: conventions-grandfathered names an unknown check: $c"; exit 1 ;; esac
+  case "$c" in macos-runner|packager|artifact-conformance|modern-smoke|cxxabi|standalone|linux-gate|unchecked-subshell|sdk-names|upstream-literal|tests-enumerated|apple-clang|clone-pinned|release-decision|deviations-valid|linux-gate-runs-notes|checkout-full-history|upstream-file-both-places|state-recorded-before-appcast|state-recorded|renovate-extract-literal|hook-no-exit|hook-root-guard|no-handwritten-requires) ;; *) echo "FAIL: conventions-grandfathered names an unknown check: $c"; exit 1 ;; esac
   case "$c:$k" in
     macos-runner:*.yml:*|macos-runner:*.yaml:*|linux-gate:*.yml:*|linux-gate:*.yaml:*|packager:*|artifact-conformance:*|unchecked-subshell:*|sdk-names:*|upstream-literal:*|apple-clang:*|clone-pinned:*|tests-enumerated:.github/workflows/*|release-decision:.github/workflows/*|modern-smoke:release.yml:modern-smoke|cxxabi:usr/local/mavergreen/*|cxxabi:Applications/*|cxxabi:Library/*) ;;
+    linux-gate-runs-notes:*.yml:*|linux-gate-runs-notes:*.yaml:*|checkout-full-history:*.yml:*|checkout-full-history:*.yaml:*) ;;
+    upstream-file-both-places:.github/workflows/*|state-recorded-before-appcast:.github/workflows/*|state-recorded:.github/workflows/*) ;;
+    renovate-extract-literal:*renovate.json|renovate-extract-literal:*renovate.json5|renovate-extract-literal:*.renovaterc*) ;;
+    hook-no-exit:*|hook-root-guard:*|no-handwritten-requires:*) ;;
+    deviations-valid:*) case "$k" in *[!a-z0-9-]*) echo "FAIL: conventions-grandfathered deviations-valid key is not a deviation name: $c $r $k"; exit 1 ;; esac ;;
     standalone:*) [ "$(sh "$here/../scripts/product-name.sh" repo "$k" 2>/dev/null)" = "$r" ] \
                     || { echo "FAIL: conventions-grandfathered standalone line names $k, which scripts/product-names does not register to $r: $c $r $k"; exit 1; } ;;
-    *) echo "FAIL: conventions-grandfathered key is not <workflow file>:<job> (macos-runner, linux-gate), a workflow's path (tests-enumerated, release-decision), release.yml:modern-smoke (modern-smoke), an installed path (cxxabi), a short name of the repo (standalone) or a path: $c $r $k"; exit 1 ;;
+    *) echo "FAIL: conventions-grandfathered key is not <workflow file>:<job> (macos-runner, linux-gate, linux-gate-runs-notes, checkout-full-history), a workflow's path (tests-enumerated, release-decision, upstream-file-both-places, state-recorded-before-appcast, state-recorded), a Renovate config (renovate-extract-literal), a deviation name (deviations-valid), release.yml:modern-smoke (modern-smoke), an installed path (cxxabi), a short name of the repo (standalone) or a path: $c $r $k"; exit 1 ;;
   esac
 done < "$GF"
 count() { awk -v c="$1" '$1 == c { n++ } END { print n + 0 }' "$GF"; }
-for pair in "macos-runner:$MAX_MACOS_RUNNER" "packager:$MAX_PACKAGER" "artifact-conformance:$MAX_ARTIFACT_CONFORMANCE" "modern-smoke:$MAX_MODERN_SMOKE" "cxxabi:$MAX_CXXABI" "standalone:$MAX_STANDALONE" "linux-gate:$MAX_LINUX_GATE" "unchecked-subshell:$MAX_UNCHECKED_SUBSHELL" "sdk-names:$MAX_SDK_NAMES" "upstream-literal:$MAX_UPSTREAM_LITERAL" "tests-enumerated:$MAX_TESTS_ENUMERATED" "apple-clang:$MAX_APPLE_CLANG" "clone-pinned:$MAX_CLONE_PINNED" "release-decision:$MAX_RELEASE_DECISION"; do
+for pair in "macos-runner:$MAX_MACOS_RUNNER" "packager:$MAX_PACKAGER" "artifact-conformance:$MAX_ARTIFACT_CONFORMANCE" "modern-smoke:$MAX_MODERN_SMOKE" "cxxabi:$MAX_CXXABI" "standalone:$MAX_STANDALONE" "linux-gate:$MAX_LINUX_GATE" "unchecked-subshell:$MAX_UNCHECKED_SUBSHELL" "sdk-names:$MAX_SDK_NAMES" "upstream-literal:$MAX_UPSTREAM_LITERAL" "tests-enumerated:$MAX_TESTS_ENUMERATED" "apple-clang:$MAX_APPLE_CLANG" "clone-pinned:$MAX_CLONE_PINNED" "release-decision:$MAX_RELEASE_DECISION" "deviations-valid:$MAX_DEVIATIONS_VALID" "linux-gate-runs-notes:$MAX_LINUX_GATE_RUNS_NOTES" "checkout-full-history:$MAX_CHECKOUT_FULL_HISTORY" "upstream-file-both-places:$MAX_UPSTREAM_FILE_BOTH_PLACES" "state-recorded-before-appcast:$MAX_STATE_RECORDED_BEFORE_APPCAST" "state-recorded:$MAX_STATE_RECORDED" "renovate-extract-literal:$MAX_RENOVATE_EXTRACT_LITERAL" "hook-no-exit:$MAX_HOOK_NO_EXIT" "hook-root-guard:$MAX_HOOK_ROOT_GUARD" "no-handwritten-requires:$MAX_NO_HANDWRITTEN_REQUIRES"; do
   c="${pair%%:*}"; max="${pair#*:}"; n="$(count "$c")"
   [ "$n" -le "$max" ] || { echo "FAIL: conventions-grandfathered has $n $c lines; the ceiling is $max and may only go down"; exit 1; }
 done

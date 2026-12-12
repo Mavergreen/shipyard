@@ -141,8 +141,9 @@ mksrc india yes; mkprod india no
 mksrc juliet yes; mkprod juliet yes
 # spec: scripts/gen-conventions-grandfathered.sh -- kilo has one finding of each kind fleet's newer rules
 #       grandfather: a test that spells out the upstream version, a step that runs one test file, a build
-#       script that names Apple's clang, a vendored clone_pinned.sh, and a step that asks release-needed.sh
-#       itself.
+#       script that names Apple's clang, a vendored clone_pinned.sh, a step that asks release-needed.sh
+#       itself and records no state, a deviation no rule reads, a hook that exits, a macOS job the
+#       Linux gate does not run the notes for, and a Renovate template with an optional v.
 mksrc kilo yes; k="$work/src/kilo"; mkdir -p "$k/tests" "$k/build" "$k/scripts"
 printf '1.2.3\n' > "$k/UPSTREAM_VERSION"
 printf '#!/bin/sh\ngrep -qx 1.2.3 UPSTREAM_VERSION\n' > "$k/tests/version-test.sh"
@@ -150,6 +151,10 @@ printf '      - run: sh tests/version-test.sh\n' >> "$k/.github/workflows/releas
 printf '      - run: sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest x\n' >> "$k/.github/workflows/release.yml"
 printf '#!/bin/sh\n/usr/bin/clang -c x.c\n' > "$k/build/build.sh"
 printf '#!/bin/sh\n' > "$k/scripts/clone_pinned.sh"
+printf '# Build ingredients\n\n## Conformance deviations\n\n- no-such-check: a key no rule reads\n' > "$k/INGREDIENTS.md"
+printf '#!/bin/sh\nsh "$SHIPYARD_SCRIPTS/stage_product.sh" --postinstall-hook build/postinstall-hook.sh\n' > "$k/build/package.sh"
+printf '#!/bin/sh\nexit 0\n' > "$k/build/postinstall-hook.sh"
+printf '{"customManagers": [{"customType": "regex", "datasourceTemplate": "github-releases", "extractVersionTemplate": "^v?(?<version>.+)$"}]}\n' > "$k/.github/renovate.json"
 (cd "$k" && git add -A && git -c user.name=t -c user.email=t@t commit -q -m kinds) || exit 1
 printf '.github\nalpha\nbravo\ncharlie\ndelta\necho\nfoxtrot\ngolf\nhotel\nindia\njuliet\nkilo\n' > "$work/repos"
 
@@ -157,6 +162,8 @@ out="$(sh "$G" "$work/clones" 2>"$work/err")" || { echo "FAIL: generator failed:
 want='apple-clang kilo build/build.sh
 clone-pinned kilo scripts/clone_pinned.sh
 cxxabi golf usr/local/mavergreen/golf/bin/throws
+deviations-valid kilo no-such-check
+hook-no-exit kilo build/postinstall-hook.sh
 linux-gate alpha release.yml:build
 linux-gate charlie release.yml:build
 linux-gate charlie release.yml:modern-smoke
@@ -168,6 +175,17 @@ linux-gate hotel release.yml:build
 linux-gate india release.yml:build
 linux-gate juliet release.yml:build
 linux-gate kilo release.yml:build
+linux-gate-runs-notes alpha release.yml:build
+linux-gate-runs-notes charlie release.yml:build
+linux-gate-runs-notes charlie release.yml:modern-smoke
+linux-gate-runs-notes delta release.yml:build
+linux-gate-runs-notes echo release.yml:build
+linux-gate-runs-notes foxtrot release.yml:build
+linux-gate-runs-notes golf release.yml:build
+linux-gate-runs-notes hotel release.yml:build
+linux-gate-runs-notes india release.yml:build
+linux-gate-runs-notes juliet release.yml:build
+linux-gate-runs-notes kilo release.yml:build
 macos-runner alpha release.yml:build
 macos-runner charlie release.yml:build
 macos-runner charlie release.yml:modern-smoke
@@ -185,7 +203,9 @@ modern-smoke echo release.yml:modern-smoke
 modern-smoke golf release.yml:modern-smoke
 modern-smoke hotel release.yml:modern-smoke
 release-decision kilo .github/workflows/release.yml
+renovate-extract-literal kilo .github/renovate.json
 standalone india india
+state-recorded kilo .github/workflows/release.yml
 tests-enumerated kilo .github/workflows/release.yml
 upstream-literal kilo tests/version-test.sh'
 [ "$out" = "$want" ] || { echo "FAIL: a repo with no workflows must not swallow the repos after it; delta ships an undeclared arm64 tool, echo declares one with no job, foxtrot's arm64 is its updater's; the generator lists golf, whose latest release defines ___cxa_throw, and not hotel, which declares it; india ships its product with no standalone archive, juliet with one; kilo has one line of each newer kind: got [$out]"; exit 1; }

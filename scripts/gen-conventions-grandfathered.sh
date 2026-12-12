@@ -9,8 +9,10 @@
 #          copy of this gate with an empty grandfathered file in each (and the pinned mavergreen-fleet,
 #          whose rules find every line), and prints what the rules that consult it (no-system-packager's
 #          packager, macos-runner, artifact-conformance, modern-smoke, linux-gate, shell-portability's
-#          unchecked-subshell, upstream-literal, tests-enumerated, apple-clang, clone-pinned and
-#          release-decision, one line per path) find, as sorted
+#          unchecked-subshell, upstream-literal, tests-enumerated, apple-clang, clone-pinned,
+#          release-decision, and under their own names deviations-valid's unknown keys, linux-gate-runs-notes,
+#          checkout-full-history, upstream-file-both-places, state-recorded-before-appcast, state-recorded,
+#          renovate-extract-literal, hook-no-exit, hook-root-guard and no-handwritten-requires, one line per path) find, as sorted
 #          "<check> <repo> <job|path>" lines (standalone's key is the product's short name). shipyard itself is read from this working tree,
 #          and the org's .github profile repo is skipped.
 #          modern-smoke, cxxabi and standalone are also found in what each repo last shipped: the latest release's pkgs and standalone archives,
@@ -74,6 +76,16 @@ while read -r repo; do
         -e "s|^\([^ :]*\):[0-9]*: apple-clang-declared: .*|apple-clang $repo \1|p" \
         -e "s|^\([^ :]*\): no-vendored-clone-pinned: .*|clone-pinned $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: release-decision-used: .*|release-decision $repo \1|p" \
+        -e "s|^INGREDIENTS.md:[0-9]*: deviations-valid: \"\([^\"]*\)\" is no deviation any check reads.*|deviations-valid $repo \1|p" \
+        -e "s|^[^ ]*:[0-9]*: linux-gate-runs-notes: macOS job \([^ ]*\) starts .*|linux-gate-runs-notes $repo \1|p" \
+        -e "s|^[^ ]*:[0-9]*: checkout-full-history: job \([^ ]*\) runs .*|checkout-full-history $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: upstream-file-both-places: .*|upstream-file-both-places $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: state-recorded-before-appcast: .*|state-recorded-before-appcast $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: state-recorded: .*|state-recorded $repo \1|p" \
+        -e "s|^\([^ :]*\): renovate-extract-literal: extractVersionTemplate .*|renovate-extract-literal $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: hook-no-exit: .*|hook-no-exit $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: hook-root-guard: .*|hook-root-guard $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: no-handwritten-requires: .*|no-handwritten-requires $repo \1|p" \
         -e "s|.*builds a \.pkg (\([^ )]*\) via stevedore).*|artifact-conformance $repo \1|p"
   rc=0; view="$(gh release view --repo "Mavergreen/$repo" --json tagName,assets --jq '.tagName, (.assets[].name)' </dev/null 2>"$tmp/err")" || rc=$?
   if [ "$rc" -ne 0 ]; then
