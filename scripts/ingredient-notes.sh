@@ -258,6 +258,15 @@ for arg in "$@"; do
 
   [ "$(git rev-parse "$prev:$path")" = "$(git hash-object "$path")" ] && continue
 
+  # spec: tests/ingredient-notes-test.sh "digest" -- a digest beside a component's version is part of
+  #       that pin (own-code-pathspecs.sh), so when the version moved too it gets no bullet of its own.
+  case "$path" in
+    components/*/*sha256)
+      v="${path%/*}/version"
+      if [ -f "$v" ] && ! [ "$(git rev-parse "$prev:$v" 2>/dev/null)" = "$(git hash-object "$v")" ]; then continue; fi
+      ;;
+  esac
+
   case "$path" in
     *.patch)
       # spec: tests/ingredient-notes-test.sh -- a patch is an ingredient too, but a byte delta says
