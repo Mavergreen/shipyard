@@ -8,6 +8,10 @@ import json, re, sys
 c = json.load(open(sys.argv[1]))
 cms = c.get("customManagers", [])
 assert "mavericks-legacysupport" not in json.dumps(c) and "macports-legacy-support" not in json.dumps(c), "no repo pins macports-legacy-support any more; the preset must not track it"
+ip = c.get("ignorePaths", [])
+assert "**/testdata/**" in ip, "a test fixture's pins are not the repo's: Renovate must not bump them (fleet's drift fixtures failed a release 2026-12-12)"
+for d in ["**/node_modules/**", "**/bower_components/**", "**/test/**", "**/tests/**", "**/__tests__/**", "**/__fixtures__/**"]:
+    assert d in ip, "ignorePaths replaces Renovate's default list, so it must keep " + d
 assert "(?P<" not in json.dumps(cms), "managers must use Renovate (?<name>...) syntax, not Python (?P<name>...)"
 
 rc = [x for x in cms if x.get("managerFilePatterns") == ["/^components/recaulk/version$/"]]
