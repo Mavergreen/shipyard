@@ -1,0 +1,1 @@
+Updates to the clang that builds the Objective-C analyzer now link to the new clang release in the notes.
