@@ -12,7 +12,6 @@ w="$(mktemp -d "${_tmp%/}/apt-debs-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 fail=0
 bad() { echo "FAIL: $*"; fail=1; }
 
-# Each host is verified against the one shipped root its chain ends at, never the runner's store.
 root() { # FILE NAME SHA256
   fp="$(openssl x509 -in "$S/apt-roots/$1" -noout -fingerprint -sha256 | sed 's/.*=//')"
   [ "$fp" = "$3" ] || bad "apt-roots/$1 is not $2 (sha256 $fp)"
@@ -22,28 +21,23 @@ root isrg-root-x1.pem 'ISRG Root X1' 96:BC:EC:06:26:49:76:F3:74:60:77:9A:CF:28:C
 root digicert-global-root-g2.pem 'DigiCert Global Root G2' CB:3C:CB:B7:60:31:E5:E0:13:8F:8D:D3:9A:23:F9:DE:47:FF:C3:5E:43:C1:14:4C:EA:27:D4:6A:5A:B1:CB:5F
 [ "$(ls "$S/apt-roots" | wc -l | tr -d ' ')" = 2 ] || bad "apt-roots holds a root no host uses: $(ls "$S/apt-roots")"
 
-# apt-sources.sh writes to the image's /etc, so its rules are read, not run.
 for host in snapshot.ubuntu.com launchpad.net launchpadlibrarian.net; do
   grep -q "Acquire::https::$host::CaInfo" "$S/apt-sources.sh" || bad "apt-sources.sh does not pin TLS for $host"
 done
 grep -q 'Acquire::Retries' "$S/apt-sources.sh" || bad "apt-sources.sh does not make apt retry transient failures"
-# The rewrite is checked: a base image whose sources name the archive another way would otherwise
-# reach the live archive's index unnoticed.
 grep -q "! grep -E '^deb .*(archive|security)" "$S/apt-sources.sh" \
   || bad "apt-sources.sh does not refuse a sources.list that still names the live archive"
 grep -q 'https://snapshot.ubuntu.com/ubuntu/$1/' "$S/apt-sources.sh" || bad "apt-sources.sh does not name the snapshot by https"
 grep -iq 'Verify-Peer' "$S/apt-sources.sh" "$S/fetch-debs.sh" "$S/lock-debs.sh" && bad "a script turns off TLS peer verification"
-# A failed index fetch is only a warning to apt-get update by default; the install then fails far
-# from the cause, with every package "unable to locate" (2026-11-07).
+# platform: apt-get update only warns on a failed index fetch by default; the install then fails far
+#           from the cause, with every package "unable to locate" (2026-11-07).
 grep -q 'apt-get update .*--error-on=any' "$S/lock-debs.sh" || bad "lock-debs.sh's apt-get update does not fail on a failed fetch"
 usage() { s=$1; shift; rc=0; sh "$S/$s" "$@" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || bad "$s $*: bad usage must exit 2, got $rc"; }
 usage apt-sources.sh x; usage fetch-debs.sh x y; usage lock-debs.sh a b; usage stage-apt-debs.sh; usage check-apt-debs.sh
 
-# fetch-debs.sh: the hash, not the host, makes a file the locked one.
 mkdir "$w/bin"
 command -v sha256sum >/dev/null 2>&1 || { printf '#!/bin/sh\nexec shasum -a 256 "$@"\n' > "$w/bin/sha256sum"; chmod +x "$w/bin/sha256sum"; }
 printf 'good' > "$w/good"; sum="$(cd "$w" && PATH="$w/bin:$PATH" sha256sum good | cut -d' ' -f1)"
-# The fake helper serves the good bytes only from the host named in $w/serves, else fails or lies.
 cat > "$w/helper" <<HELPER
 #!/bin/sh
 echo "\$3" >> "$w/tried"
@@ -68,7 +62,6 @@ else
   [ -z "$(ls "$w/out")" ] || bad "fetch-debs.sh left a mismatched file behind"
 fi
 
-# stage-apt-debs.sh and check-apt-debs.sh, on a product's build context.
 c="$w/ctx"; mkdir "$c"
 sh "$S/stage-apt-debs.sh" "$c"
 for f in apt-sources.sh fetch-debs.sh isrg-root-x1.pem digicert-global-root-g2.pem; do

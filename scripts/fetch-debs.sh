@@ -5,10 +5,10 @@
 #          ("name=version pool-path sha256", lock-debs.sh's output) into OUT, each checked against its
 #          locked SHA256. Exit 1 if any .deb has no source serving that hash, 2 on bad usage.
 #          FETCH_DEBS_WAIT (default 30) is the base pause, in seconds, between rounds.
-# The live archive's pool, then Launchpad, which keeps every published .deb, then the snapshot, whose
-# old timestamps can spend minutes per file failing (2026-12-10: 30 minutes on one): the hash, not the
-# host, makes a file the locked one, so a source that is down or has dropped a version is only
-# skipped, and all three are tried again in up to three rounds.
+#          Sources, in order: the live archive's pool, Launchpad, the snapshot; a source that is down
+#          or lacks the file is skipped, and all three are tried again in up to three rounds.
+# platform: Launchpad keeps every published .deb; the live pool drops superseded ones; an old snapshot
+#           timestamp can spend minutes per file failing (2026-12-10: 30 minutes on one).
 set -eu
 [ $# -eq 3 ] || { echo 'usage: fetch-debs.sh SNAPSHOT DEBS OUT' >&2; exit 2; }
 helper=${FETCH_DEBS_HELPER:-/usr/lib/apt/apt-helper}  # tests substitute a fake

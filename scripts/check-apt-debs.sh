@@ -28,7 +28,6 @@ grep -q 'fetch-debs\.sh' "$D/Dockerfile" || bad "the Dockerfile does not fetch t
 grep -Eq 'apt-get install .*\.deb' "$D/Dockerfile" || bad "the Dockerfile does not install the checked .debs"
 grep -q 'apt-get update' "$D/Dockerfile" && bad "the Dockerfile reads an index; it must install only the checked .debs"
 grep -iq 'Verify-Peer' "$D/Dockerfile" && bad "the Dockerfile turns off TLS peer verification"
-# Staged copies are build-time only; one left from an older shipyard would install by stale rules.
 for f in apt-sources.sh fetch-debs.sh "$SELF"/apt-roots/*.pem; do
   f=${f##*/}; src="$SELF/$f"; [ -f "$src" ] || src="$SELF/apt-roots/$f"
   [ ! -e "$D/$f" ] || cmp -s "$src" "$D/$f" || bad "$f differs from shipyard's (restage with stage-apt-debs.sh)"

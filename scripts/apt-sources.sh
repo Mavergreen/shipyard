@@ -4,8 +4,8 @@
 #          Inside an Ubuntu build image (as root): point apt at Ubuntu's snapshot archive at SNAPSHOT
 #          (YYYYMMDDTHHMMSSZ), verify each https host against the one root in ROOTS_DIR its chain ends
 #          at (stage-apt-debs.sh puts them there), and make apt retry briefly. Exit 2 on bad usage.
-# The live archive's index drops a locked version on its next update; the snapshot keeps it. The base
-# image has no CA bundle, and the runner's store is never trusted.
+# platform: the live archive's index drops a locked version on its next update; the snapshot keeps
+#           it. The base image has no CA bundle.
 set -eu
 [ $# -eq 2 ] || { echo 'usage: apt-sources.sh SNAPSHOT ROOTS_DIR' >&2; exit 2; }
 {
@@ -20,4 +20,4 @@ set -eu
   echo 'Acquire::https::Timeout "60";'
 } > /etc/apt/apt.conf.d/99mavergreen
 sed -i -E "s#https?://(archive|security)\.ubuntu\.com/ubuntu/?#https://snapshot.ubuntu.com/ubuntu/$1/#" /etc/apt/sources.list
-! grep -E '^deb .*(archive|security)\.ubuntu\.com' /etc/apt/sources.list
+! grep -E '^deb .*(archive|security)\.ubuntu\.com' /etc/apt/sources.list || false
