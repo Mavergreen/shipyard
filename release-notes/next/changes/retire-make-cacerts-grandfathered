@@ -1,0 +1,1 @@
+The conventions check no longer excuses make's arm64 smoke or ca-certs' macOS trust-store test, which each repo now declares itself.

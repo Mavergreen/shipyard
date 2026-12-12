@@ -60,10 +60,8 @@ linux-gate-runs-notes iterm2 release.yml:export-check
 linux-gate-runs-notes longboat release.yml:native-tests
 linux-gate-runs-notes rust release.yml:modern-smoke
 linux-gate-runs-notes swift release.yml:on-apple-silicon
-macos-runner ca-certs release.yml:on-macos
 modern-smoke clang-22 release.yml:modern-smoke
 modern-smoke claude-code release.yml:modern-smoke
-modern-smoke make release.yml:modern-smoke
 modern-smoke python-315 release.yml:modern-smoke
 modern-smoke stevedore release.yml:modern-smoke
 modern-smoke swift release.yml:modern-smoke
