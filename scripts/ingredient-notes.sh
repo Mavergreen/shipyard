@@ -75,6 +75,16 @@ label_prefix_for() {
   esac
 }
 
+gomod_requires() {  # stdin = a go.mod; prints "module<TAB>version<TAB>direct|indirect" per require
+  awk '
+    /^[ \t]*require[ \t]*\($/ { inb = 1; next }
+    inb && /^[ \t]*\)/ { inb = 0; next }
+    { l = $0; if (!inb) { if (l !~ /^[ \t]*require[ \t]+[^(]/) next; sub(/^[ \t]*require[ \t]+/, "", l) }
+      sub(/^[ \t]+/, "", l); split(l, f, /[ \t]+/)
+      if (f[2] !~ /^v[0-9]/) next
+      printf "%s\t%s\t%s\n", f[1], f[2], (l ~ /\/\/[ \t]*indirect/) ? "indirect" : "direct" }'
+}
+
 patch_subject() {
   sed -n 's/^Subject:[[:space:]]*//p' | sed 's/^\[PATCH[^]]*\][[:space:]]*//' | head -1
 }
@@ -259,11 +269,25 @@ for arg in "$@"; do
   [ "$(git rev-parse "$prev:$path")" = "$(git hash-object "$path")" ] && continue
 
   # spec: tests/ingredient-notes-test.sh "digest" -- a digest beside a component's version is part of
-  #       that pin (own-code-pathspecs.sh), so when the version moved too it gets no bullet of its own.
+  #       that pin (own-code-pathspecs.sh), so when the version moved too it gets no bullet of its own;
+  #       likewise go.sum beside a go.mod that moved.
   case "$path" in
-    components/*/*sha256)
-      v="${path%/*}/version"
+    components/*/*sha256|go.sum|*/go.sum)
+      case "$path" in *sha256) v="${path%/*}/version" ;; */*) v="${path%/*}/go.mod" ;; *) v=go.mod ;; esac
       if [ -f "$v" ] && ! [ "$(git rev-parse "$prev:$v" 2>/dev/null)" = "$(git hash-object "$v")" ]; then continue; fi
+      ;;
+    # spec: tests/ingredient-notes-test.sh "gomod" -- each direct require that moved, else each indirect one
+    go.mod|*/go.mod)
+      git show "$prev:$path" | gomod_requires > "$tmp/old"
+      gomod_requires < "$path" > "$tmp/new"
+      awk -F'\t' 'NR == FNR { o[$1] = $2; next } ($1 in o) && o[$1] != $2 { print $3 "\t" $1 "\t" o[$1] "\t" $2 }' \
+        "$tmp/old" "$tmp/new" > "$tmp/moved"
+      if grep -q '^direct	' "$tmp/moved"; then grep '^direct	' "$tmp/moved" > "$tmp/moved.1"; else cp "$tmp/moved" "$tmp/moved.1"; fi
+      if [ -s "$tmp/moved.1" ]; then
+        sfx="$(suffix_for unowned "$path" "")"
+        while IFS='	' read -r _ m o n; do bullet "$m" "$o" "$n" "$path" "" "$sfx"; done < "$tmp/moved.1"
+        continue
+      fi
       ;;
   esac
 

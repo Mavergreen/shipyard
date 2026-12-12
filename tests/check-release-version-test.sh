@@ -216,6 +216,33 @@ pin_repo testdata ""
 at 2026-10-13T12:00:00Z internal/drift/testdata/r/.github/workflows/release.yml components/golang/version
 chk 0 "only pins moved since v1.0.920" "a testdata fixture is not own code" --product x --version v1.0.921 --sha HEAD --publishing yes
 
+gomod_repo() {   # $1 = case; a pin_repo whose tagged tree is a Go module
+  pin_repo "$1" ""
+  printf 'module example.com/x\n\ngo 1.27\n\nrequire (\n\tgolang.org/x/crypto v0.60.0\n)\n\nrequire golang.org/x/sys v0.50.0 // indirect\n' > "$R/go.mod"
+  printf 'golang.org/x/crypto v0.60.0 h1:a\n' > "$R/go.sum"
+  bump "go module"
+  git -C "$R" tag -f v1.0.920 >/dev/null
+}
+
+gomod_repo gomodbump
+sed 's/crypto v0.60.0/crypto v0.61.0/; s/sys v0.50.0/sys v0.51.0/' "$R/go.mod" > "$R/go.mod.new" && mv "$R/go.mod.new" "$R/go.mod"
+printf 'golang.org/x/crypto v0.61.0 h1:b\n' > "$R/go.sum"
+bump "bump crypto"
+chk 0 "only pins moved since v1.0.920" "a go.mod whose require versions alone moved is a pin, and go.sum with it" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
+gomod_repo gomodcode
+printf '\nreplace golang.org/x/crypto => ../crypto\n' >> "$R/go.mod"
+bump "replace crypto"
+chk 1 "own code changed since v1.0.920: go.mod" "a go.mod directive beyond a require version is own code" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
+gomod_repo gomodlang
+sed 's/^go 1.27$/go 1.28/' "$R/go.mod" > "$R/go.mod.new" && mv "$R/go.mod.new" "$R/go.mod"
+bump "go 1.28"
+chk 1 "own code changed since v1.0.920: go.mod" "the go directive is the module's language version, own code" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
 pin_repo keyedpin ""
 sed 's/LLVM_REF=abc/LLVM_REF=def/' "$R/pins.env" > "$R/pins.env.new" && mv "$R/pins.env.new" "$R/pins.env"
 bump "bump llvm"

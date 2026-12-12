@@ -15,11 +15,13 @@ printf '%s\n' '# Build ingredients' '' '## Declared state' '' '- upstream: pins.
 sh "$P" --root "$w/r" > "$w/out"
 [ "$(tail -n 2 "$w/out")" = ':(exclude,literal)pins.env
 :(exclude,glob)docs/**' ] || { echo "FAIL: the last two exclusions must be the declared file and the glob"; cat "$w/out"; exit 1; }
+grep -qxF ':(exclude,glob)**/go.sum' "$w/out" || { echo "FAIL: go.sum is never own code"; exit 1; }
+grep -qF 'go.mod' "$w/out" && { echo "FAIL: a go.mod stays own code until its diff is read"; exit 1; }
 [ "$(head -n 1 "$w/out")" = ':(exclude,glob)UPSTREAM_VERSION' ] || { echo "FAIL: the fixed list comes first"; exit 1; }
 
 sh "$P" --root "$w/r" --pins > "$w/out"
 grep -qxF ':(literal)pins.env' "$w/out" || { echo "FAIL: --pins must list the declared-state file"; cat "$w/out"; exit 1; }
-for s in ':(glob)UPSTREAM_VERSION' ':(glob)components/*/version' ':(glob)ingredients/**'; do
+for s in ':(glob)UPSTREAM_VERSION' ':(glob)components/*/version' ':(glob)components/*/*sha256' ':(glob)**/go.mod' ':(glob)**/go.sum' ':(glob)ingredients/**'; do
   grep -qxF "$s" "$w/out" || { echo "FAIL: --pins lacks $s"; exit 1; }
 done
 
