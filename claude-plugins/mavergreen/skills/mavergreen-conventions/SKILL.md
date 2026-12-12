@@ -940,8 +940,8 @@ a new line repo is warranted.
 
 ## Pushing is a request for CI feedback, not a save button
 
-Since no branch push supersedes another (see `concurrency` below), **every push you make builds to
-completion** across a family of macOS runners — and in the eight auto-cut repos a push to `main` may also
+Since no branch push supersedes another (see `concurrency` below; a queued push to `main` may yield to a
+newer one), **every push you make builds to completion** across a family of macOS runners — and in the eight auto-cut repos a push to `main` may also
 cut and publish a release. Pushing is therefore a decision, not a reflex.
 
 - **Push when you want the answer**, not every time you have a commit. A series of commits is one push.
@@ -1014,9 +1014,14 @@ before you push to its `main` — in the left column, that push is a release.
   `git tag`/push, **no PAT**. A `GITHUB_TOKEN`-created tag can't retrigger the workflow, so no
   second-hop/loop. No other workflow creates, uploads to or edits a release (fleet's
   `only-shared-publisher`).
-- **`concurrency` — a run that can publish is alone in its group and is cancelled by nothing**
+- **`concurrency` — a run that can publish is cancelled by nothing, and pushes to `main` queue**
   (fleet's `release-concurrency` gives the block). Only a `pull_request` supersedes, keyed on its ref, so
-  a force-push replaces its own predecessor.
+  a force-push replaces its own predecessor. A push to `main` shares one group keyed on its ref, with
+  cancel-in-progress off: two overlapping main pushes derived the same version and the later failed at
+  publish (pi, 2026-12-12). A queued main push evicted by a newer one loses nothing, since the newer
+  commit carries the older one's declared state. A dispatch keeps its own group, because one queued
+  behind a push could be evicted. **Revisit if** a main push must publish something its successor's
+  state does not.
   A shared group was once sold as a version-bump lock; GitHub keeps only the newest queued run per group.
 - **Nothing replaced that lock, and nothing needed to.** Two dispatches can now compute the same
   `-mavericks.(N+1)`; both build, and shipyard's `publish-release.yml` refuses the loser at publish time
@@ -3489,7 +3494,7 @@ search shows the family topics are not the ones people use.
    copy `build/release-notes-file.sh`, which is legacy with zero product callers.
 5. `release.yml`: pick a release model; three triggers; a `ver` step that takes the version from
    `release-version.sh` with the non-main guard; a `version-check` job on `ubuntu-latest`, in the
-   `needs:` of every macOS job and the publish job (fleet's `version-derived` and `version-check-job`); a `publish` job calling `publish-release.yml@v1`; the `concurrency:` block from "Release workflow" above — group keyed on `github.run_id`,
+   `needs:` of every macOS job and the publish job (fleet's `version-derived` and `version-check-job`); a `publish` job calling `publish-release.yml@v1`; the `concurrency:` block from "Release workflow" above — group keyed on `github.run_id`, but on `github.ref` for a push to `main`,
    `cancel-in-progress` naming `pull_request`.
 6. `build/upstream-release-notes-url.sh` (a port: where upstream's notes for a version live — see
    Release notes); no `release-notes/README.md`, since each change adds a
