@@ -202,6 +202,20 @@ at 2026-10-13T12:00:00Z tools.env
 chk 0 "only pins moved since v1.0.920" "a path the repackage caller watches is a pin" \
   --product x --version v1.0.921 --sha HEAD --publishing yes
 
+pin_repo digestpin ""
+at 2026-10-13T12:00:00Z components/clang22/version components/clang22/linux-sha256 components/clang22/sha256
+chk 0 "only pins moved since v1.0.920" "a digest beside a component's version is part of that pin" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
+pin_repo componentpatch ""
+at 2026-10-13T12:00:00Z components/linux-apfs/patches/0001-x.patch
+chk 1 "own code changed since v1.0.920: components/" "a component's patch is own code" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
+pin_repo testdata ""
+at 2026-10-13T12:00:00Z internal/drift/testdata/r/.github/workflows/release.yml components/golang/version
+chk 0 "only pins moved since v1.0.920" "a testdata fixture is not own code" --product x --version v1.0.921 --sha HEAD --publishing yes
+
 pin_repo keyedpin ""
 sed 's/LLVM_REF=abc/LLVM_REF=def/' "$R/pins.env" > "$R/pins.env.new" && mv "$R/pins.env.new" "$R/pins.env"
 bump "bump llvm"

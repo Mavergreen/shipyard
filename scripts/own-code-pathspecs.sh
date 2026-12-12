@@ -3,12 +3,13 @@
 #   usage: own-code-pathspecs.sh [--root DIR] [--pins]
 #          Prints, one per line, the git pathspecs that separate a repo's own code from its pins. By
 #          default the :(exclude,...) pathspecs removing everything that is not own code:
-#          UPSTREAM_VERSION, components/*/version, ingredients/**, .github/**, tests/**,
-#          release-notes/**, top-level *.md, each file declared-state.sh names, each ingredient-pins.sh
+#          UPSTREAM_VERSION, components/*/version, components/*/*sha256 (a digest beside a
+#          component's version is part of that pin), ingredients/**, .github/**, tests/**,
+#          **/testdata/**, release-notes/**, top-level *.md, each file declared-state.sh names, each ingredient-pins.sh
 #          path (run from DIR) but a "path:KEY" one, and each INGREDIENTS.md "## Conformance deviations"
 #          "- pin:<glob>: <reason>" and "- self-upstream-exclude:<glob>: <reason>". With --pins, the
 #          positive pathspecs of the pins instead: UPSTREAM_VERSION, components/*/version,
-#          ingredients/**, each declared-state file, each ingredient-pins.sh path, :KEY stripped, and
+#          components/*/*sha256, ingredients/**, each declared-state file, each ingredient-pins.sh path, :KEY stripped, and
 #          each pin: glob. A "path:KEY" file is a pin only where its diff moves literal assignments,
 #          which a pathspec cannot say: check-release-version.sh reads that diff.
 #          Exit 2 when declared-state.sh, deviations.sh or ingredient-pins.sh refuses.
@@ -52,7 +53,7 @@ if ! sh "$SELF/deviations.sh" "$ROOT" > "$work/devs" 2>"$work/err"; then
 fi
 
 if [ "$PINS" = 1 ]; then
-  printf '%s\n' ':(glob)UPSTREAM_VERSION' ':(glob)components/*/version' ':(glob)ingredients/**'
+  printf '%s\n' ':(glob)UPSTREAM_VERSION' ':(glob)components/*/version' ':(glob)components/*/*sha256' ':(glob)ingredients/**'
   cut -f2 "$work/decl" | sed 's/:.*//; s/^/:(literal)/'
   sed 's/:.*//; s/^/:(literal)/' "$work/ipins"
   while read -r check glob _; do
@@ -62,7 +63,7 @@ if [ "$PINS" = 1 ]; then
   exit 0
 fi
 
-for p in UPSTREAM_VERSION 'components/*/version' 'ingredients/**' '.github/**' 'tests/**' 'release-notes/**' '*.md'; do
+for p in UPSTREAM_VERSION 'components/*/version' 'components/*/*sha256' 'ingredients/**' '.github/**' 'tests/**' '**/testdata/**' 'release-notes/**' '*.md'; do
   printf ':(exclude,glob)%s\n' "$p"
 done
 cut -f2 "$work/decl" | sed 's/:.*//; s/^/:(exclude,literal)/'
