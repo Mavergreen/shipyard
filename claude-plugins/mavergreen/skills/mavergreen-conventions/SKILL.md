@@ -3278,7 +3278,7 @@ in the same commit.
   top-level `tests/*.sh` and `tests/*.bats` — or `ctest` where that is the driver — so a newly added
   test file runs the day it lands. Subdirectories are fixtures and sub-suites with their own entry
   points, not tests to run.
-- **The runner runs test files in parallel, one per CPU, and prints results in file order.** A test
+- **The runner runs test files in parallel, one per CPU in CI and two on a developer's machine, and prints results in file order.** A test
   file gets stdin from `/dev/null` and runs in its own process group. Parallelism needs `perl` (every
   macOS and Ubuntu runner has it); without it the runner runs files one at a time, as it used to.
   `MAVERICKS_TEST_JOBS=1` restores serial runs, for a repo whose tests share a fixed path. Any other

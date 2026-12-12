@@ -121,6 +121,13 @@ LOCK="$work/lock"; LOCKLIB="$here/../scripts/mavericks_fetch.sh"; export LOCK LO
 if MAVERICKS_TEST_JOBS=2 sh "$S" >/dev/null 2>&1; then echo "FAIL parallel: with 2 jobs the two files must overlap, so the second to take the lock fails"; exit 1; fi
 MAVERICKS_TEST_JOBS=1 sh "$S" >/dev/null 2>&1 || { echo "FAIL serial: with 1 job the files run one after another, so neither finds the lock taken"; exit 1; }
 
+# spec: scripts/run-repo-tests.sh header (MAVERICKS_TEST_JOBS) -- outside CI the default is 2 files at
+#       once: three files that each hold a slot for 2 s never see a third holder.
+slotfile='#!/bin/sh\n# platform: host-agnostic\nmkdir -p "$SLOTS"; touch "$SLOTS/$$"; sleep 2; n=$(ls "$SLOTS" | wc -l); rm -f "$SLOTS/$$"; [ "$n" -le 2 ]\n'
+fresh; printf "$slotfile" > tests/a.sh; printf "$slotfile" > tests/b.sh; printf "$slotfile" > tests/c.sh
+SLOTS="$work/slots"; export SLOTS
+out="$(env -u CI -u MAVERICKS_TEST_JOBS sh "$S" 2>&1)" || { echo "FAIL local default: outside CI at most 2 files run at once: $out"; exit 1; }
+
 fresh; printf "${host}echo boom\nexit 1\n" > tests/x.sh
 rc=0; out="$(MAVERICKS_TEST_JOBS=3 sh "$S" 2>&1)" || rc=$?
 [ "$rc" -eq 1 ] || { echo "FAIL parallel: a failing file must fail the run with exit 1, got $rc: $out"; exit 1; }

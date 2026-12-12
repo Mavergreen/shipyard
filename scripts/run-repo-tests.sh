@@ -10,8 +10,8 @@
 #          --strict-host is for a job that must prove the host-agnostic half works HERE: every test
 #          must declare its host, a host-agnostic one that skips (exit 77, or a bats "# skip") FAILS,
 #          and running no host-agnostic test at all fails.
-#          MAVERICKS_TEST_JOBS=<n> runs up to n test files at once (default: the CPU count; 1 = one
-#          after another). Results still print in file order, each file's log only if it fails.
+#          MAVERICKS_TEST_JOBS=<n> runs up to n test files at once (default: the CPU count in CI, where
+#          CI is set; 2 on a developer's machine, which many sessions share; 1 = one after another). Results still print in file order, each file's log only if it fails.
 #          Each file that ran ends its PASS/FAIL/SKIP line with its wall time in whole seconds,
 #          " [<n>s]", and the run ends with a "ten slowest" block, "  <n>s <file>" slowest first.
 #          Seconds come from `date +%s`; a host whose date lacks it prints no seconds and no block.
@@ -102,6 +102,8 @@ if [ "${MAVERICKS_TEST_JOBS+set}" = set ]; then
     echo "run-repo-tests: MAVERICKS_TEST_JOBS must be a positive integer, got '$MAVERICKS_TEST_JOBS'" >&2
     exit 2
   }
+elif [ -z "${CI-}" ]; then
+  jobs=2
 else
   # platform: no one command reports the CPU count everywhere -- getconf on Linux and modern macOS,
   #           sysctl on a 10.9 box without it, nproc on a minimal Linux image.
