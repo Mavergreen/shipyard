@@ -3067,7 +3067,7 @@ counts.
 
 **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
 finding that predates fleet's `pkg-conformance` (widened), `no-system-packager`, `macos-runner-declared`, `modern-smoke`, `macos-needs-linux-first` and `toolchain-names`, conformance's `cxxabi` and `no-standalone`, and `shell-portability`'s unchecked subshell, under the check names `artifact-conformance`,
-`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `toolchain-names`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names` and `release-decision` (fleet's `release-decision-used`); a line, like a declared deviation, excuses its finding. An
+`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `toolchain-names`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names`, `release-decision` (fleet's `release-decision-used`), `deviations-valid`, `linux-gate-runs-notes`, `checkout-full-history`, `upstream-file-both-places`, `state-recorded-before-appcast`, `state-recorded`, `renovate-extract-literal`, `hook-no-exit`, `hook-root-guard` and `no-handwritten-requires`; a line, like a declared deviation, excuses its finding. An
 `unchecked-subshell` line is keyed per tracked path (`unchecked-subshell <repo> <path>`): that path's findings warn, and a new path fails, but a path already listed may gain one unnoticed. A
 `cxxabi` line is keyed per installed path (`cxxabi <repo> <path>`, spaces as `%20`), so a new path with a
 second runtime in a grandfathered repo still fails. A `standalone` line is keyed per product
