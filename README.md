@@ -414,3 +414,32 @@ An absent or empty destination is accepted; populated directories and symlinks a
 with unresolved partitions, multiple APFS volumes, unsupported filesystems or reader warnings fail
 without publishing a partial tree. `fetch_7zz.sh` takes no arguments and prints the verified reader's
 absolute path; `SEVENZIP_CACHE` changes its cache directory.
+
+### Linux build images
+
+A product that builds in an Ubuntu container installs an exact package set, by hash, from any source.
+Its Docker build context holds `packages.lock` (`name=version` per line, as
+`dpkg-query -W -f='${binary:Package}=${Version}\n' | LC_ALL=C sort` prints it), `apt-snapshot` (one
+`YYYYMMDDTHHMMSSZ` timestamp of Ubuntu's snapshot archive) and `packages.debs`, which
+`sh "$SHIPYARD_SCRIPTS/lock-debs.sh" DIR > DIR/packages.debs` writes inside the base image with
+shipyard's scripts mounted: each locked version the base image lacks, with its pool path and the SHA-256
+the snapshot's signed index gives it. Before each image build,
+`sh "$SHIPYARD_SCRIPTS/stage-apt-debs.sh" DIR` copies in `apt-sources.sh`, `fetch-debs.sh` and the two
+TLS roots they trust (do not commit the copies). The Dockerfile then runs, with no `apt-get update`:
+
+```dockerfile
+COPY packages.lock packages.debs apt-snapshot isrg-root-x1.pem digicert-global-root-g2.pem \
+     apt-sources.sh fetch-debs.sh /tmp/
+RUN sh /tmp/apt-sources.sh "$(cat /tmp/apt-snapshot)" /tmp && \
+    sh /tmp/fetch-debs.sh "$(cat /tmp/apt-snapshot)" /tmp/packages.debs /tmp/debs && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/debs/*.deb && \
+    dpkg-query -W -f='${binary:Package}=${Version}\n' | LC_ALL=C sort > /tmp/actual.lock && \
+    diff -u /tmp/packages.lock /tmp/actual.lock && \
+    rm -rf /tmp/debs /var/lib/apt/lists/*
+```
+
+`fetch-debs.sh` tries the live archive's pool, then Launchpad (which keeps every published .deb), then
+the snapshot, in up to three rounds, and keeps only a file with the locked hash: a source that is down
+or has dropped a version is skipped. `sh "$SHIPYARD_SCRIPTS/check-apt-debs.sh" DIR`, in the product's
+tests, refuses a `packages.debs` that names a version `packages.lock` does not, a Dockerfile that reads
+an index, and a staged copy older than shipyard's.
