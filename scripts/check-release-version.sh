@@ -159,13 +159,26 @@ literal_moves() {   # $1 = a path:KEY pin file; true when its diff between B and
     END { exit bad }'
 }
 
-owned() {   # writes $work/owned: the own code changed between B and SHA, less each path:KEY pin file whose literal assignments alone moved
+require_moves() {   # $1 = a go.mod; true when its diff between B and SHA changes only require lines' versions
+  git -C "$ROOT" diff --no-color --no-ext-diff -U0 "refs/tags/$B" "$sha" -- ":(literal)$1" | awk '
+    /^@@/ { h = 1; next }
+    !h || !/^[-+]/ { next }
+    {
+      l = substr($0, 2); sub(/\r$/, "", l)
+      if (l !~ /^[ \t]*(require[ \t]+)?[^ \t()]+[ \t]+v[0-9][^ \t]*([ \t]*\/\/[ \t]*indirect)?[ \t]*$/) bad = 1
+    }
+    END { exit bad }'
+}
+
+owned() {   # writes $work/owned: the own code changed between B and SHA, less each path:KEY pin file whose literal assignments alone moved, and each go.mod whose require versions alone moved
   pathspecs own
   changed own > "$work/owned.all"
   (cd "$ROOT" && sh "$SELF/ingredient-pins.sh") > "$work/ipins" || refuse "ingredient-pins.sh failed in $ROOT"
   : > "$work/owned"
   while IFS= read -r _f; do
     if grep -q ":" "$work/ipins" && sed -n 's/:.*//p' "$work/ipins" | grep -qxF -- "$_f" && literal_moves "$_f"; then continue; fi
+    # spec: tests/check-release-version-test.sh "gomodbump" -- a Renovate Go module bump releases on its own
+    case "$_f" in go.mod|*/go.mod) if require_moves "$_f"; then continue; fi ;; esac
     printf '%s\n' "$_f" >> "$work/owned"
   done < "$work/owned.all"
 }

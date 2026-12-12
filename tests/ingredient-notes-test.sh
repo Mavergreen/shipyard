@@ -955,4 +955,26 @@ printf '%s\n' "$out" | grep -q -- '^- \*\*components/clang22/linux-sha256\*\*' \
   || { echo "FAIL digest: a digest that moved alone keeps its bullet: $out"; exit 1; }
 cd "$work"; rm -rf "$work26"
 
+# spec: scripts/check-release-version.sh "gomodbump" -- a go.mod bump says which modules moved: each
+#       direct require that moved, or each indirect one when no direct one did; go.sum beside it is
+#       part of that bump.
+work27="$(mktemp -d "${TMPDIR:-/tmp}/ingredient-notes-tes.XXXXXX")"; cd "$work27"
+git init -q -b main .
+git config user.email t@example.com; git config user.name tester
+printf 'module example.com/x\n\ngo 1.27\n\nrequire (\n\tgolang.org/x/crypto v0.60.0\n\tgithub.com/a/b v1.0.0\n)\n\nrequire golang.org/x/sys v0.50.0 // indirect\n' > go.mod
+echo sum1 > go.sum
+git add -A; git commit -qm base; git tag base
+sed 's/crypto v0.60.0/crypto v0.61.0/; s/sys v0.50.0/sys v0.51.0/' go.mod > go.mod.new && mv go.mod.new go.mod
+echo sum2 > go.sum
+out="$(sh "$S" --repo Mavergreen/x --tag next base go.mod go.sum)"
+printf '%s\n' "$out" | grep -qx -- '- \*\*golang.org/x/crypto\*\*: v0.60.0 -> v0.61.0 (\[diff\](https://github.com/Mavergreen/x/compare/base...next))' \
+  || { echo "FAIL gomod: the direct module's bullet: $out"; exit 1; }
+[ "$(printf '%s\n' "$out" | grep -c '^- ')" = 1 ] || { echo "FAIL gomod: one bullet, no indirect or go.sum: $out"; exit 1; }
+git checkout -q -- go.mod go.sum
+sed 's/sys v0.50.0/sys v0.51.0/' go.mod > go.mod.new && mv go.mod.new go.mod
+out="$(sh "$S" --repo Mavergreen/x --tag next base go.mod go.sum)"
+printf '%s\n' "$out" | grep -q -- '^- \*\*golang.org/x/sys\*\*: v0.50.0 -> v0.51.0' \
+  || { echo "FAIL gomod: an indirect module when no direct one moved: $out"; exit 1; }
+cd "$work"; rm -rf "$work27"
+
 echo "PASS: ingredient-notes"
