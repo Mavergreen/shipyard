@@ -110,7 +110,6 @@ standalone swift swift-toolchain-cross
 standalone wezterm wezterm
 standalone zig zig
 standalone zig zig-cross
-state-recorded clang-22 .github/workflows/release.yml
 tests-enumerated clang-22 .github/workflows/release.yml
 tests-enumerated iterm2 .github/workflows/candidate.yml
 tests-enumerated jdk-25 .github/workflows/release.yml
