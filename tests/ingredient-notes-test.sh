@@ -934,4 +934,25 @@ printf '%s\n' "$out" | grep -qx -- '- \*\*lazydocker / REF\*\*: added (v0.25.2) 
 [ "$(printf '%s\n' "$out" | grep -c '^- ')" = 2 ] || { echo "FAIL I2: two bullets: $out"; exit 1; }
 cd "$work"; rm -rf "$work25"
 
+# spec: scripts/own-code-pathspecs.sh -- a digest beside a component's version is part of that pin: when
+#       the version moved too, the digest gets no bullet of its own; alone, it keeps one.
+work26="$(mktemp -d "${TMPDIR:-/tmp}/ingredient-notes-tes.XXXXXX")"; cd "$work26"
+git init -q -b main .
+git config user.email t@example.com; git config user.name tester
+mkdir -p components/clang22
+echo 22.1.0-mavericks.1 > components/clang22/version
+printf '%064d\n' 1 > components/clang22/linux-sha256
+git add -A; git commit -qm base; git tag base
+echo 22.1.0-mavericks.2 > components/clang22/version
+printf '%064d\n' 2 > components/clang22/linux-sha256
+out="$(sh "$S" base components/clang22/version components/clang22/linux-sha256)"
+printf '%s\n' "$out" | grep -q -- '^- \*\*clang22\*\*: 22.1.0-mavericks.1 -> 22.1.0-mavericks.2' \
+  || { echo "FAIL digest: the version bullet: $out"; exit 1; }
+printf '%s\n' "$out" | grep -q 'sha256' && { echo "FAIL digest: a digest beside a moved version is part of that bump: $out"; exit 1; }
+git checkout -q -- components/clang22/version
+out="$(sh "$S" base components/clang22/version components/clang22/linux-sha256)"
+printf '%s\n' "$out" | grep -q -- '^- \*\*components/clang22/linux-sha256\*\*' \
+  || { echo "FAIL digest: a digest that moved alone keeps its bullet: $out"; exit 1; }
+cd "$work"; rm -rf "$work26"
+
 echo "PASS: ingredient-notes"
