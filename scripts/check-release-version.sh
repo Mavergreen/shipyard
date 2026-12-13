@@ -211,7 +211,9 @@ echo_moves() {   # $1 = a path; true when its diff between B and SHA only echoes
 pinvalues() {   # writes $work/pinold and $work/pinnew: the tokens the moved pin files that are not own code lost and gained since B
   pathspecs pins
   set --
-  while IFS= read -r _s; do grep -qxF -- "$_s" "$work/owned.all" || set -- "$@" ":(literal)$_s"; done <<EOF_PINS
+  while IFS= read -r _s; do
+    if [ -n "$_s" ] && ! grep -qxF -- "$_s" "$work/owned.all"; then set -- "$@" ":(literal)$_s"; fi
+  done <<EOF_PINS
 $(changed pins)
 EOF_PINS
   : > "$work/pinold"; : > "$work/pinnew"
