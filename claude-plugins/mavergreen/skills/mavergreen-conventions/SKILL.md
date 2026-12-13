@@ -277,6 +277,17 @@ network on first use, cached, unless `STEVEDORE` names a binary of the pinned ve
 A release tagged before its repo moved to them rebuilds only against a shipyard that still had them:
 rebuild a tag with the shipyard version it was built with, never the newest.
 
+**Apple-signed pkgs verify on Linux.** `verify-apple-pkg.sh <pkg> <pinned-signer>` checks an installer
+the way pkgutil would, with python3 and openssl only, so a Linux pins bot can vouch for one before
+recording its hash: the table of contents against its heap checksum, the RSA signature over it, the
+leaf's chain to Apple Root CA through Developer ID Certification Authority (both pinned by SHA-256 in
+the script, never the host's trust store), Apple's installer marker and key usage on the leaf, its CN
+against the pinned signer, and every file's archived checksum. Exit 0 verified, 1 refused with one line,
+2 unreadable. It is stricter than `pkgutil --check-signature`, which passes a pkg whose RSA signature is
+corrupt when its CMS signature holds (swift-6.4.2-RELEASE-osx.pkg, 2026-12-13); both refuse a changed
+payload. Revisit if an installer arrives signed by Developer ID Certification Authority G2, or with a CMS
+signature alone: both are refused today.
+
 **`MAVERGREEN_PROGRESS=1` makes the fetch scripts report progress.** Set it and `mavericks_fetch.sh`
 (and so `fetch_sdk.sh`, `fetch_pinned_source.sh`, `fetch_sparkle_framework.sh`) say what they are
 doing on stderr: downloading, verifying and unpacking. At a terminal the download shows curl's progress

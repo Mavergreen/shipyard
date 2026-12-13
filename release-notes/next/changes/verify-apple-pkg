@@ -1,0 +1,1 @@
+A new check verifies that a downloaded Apple installer really comes from its expected signer, on Linux as on a Mac.
