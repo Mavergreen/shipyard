@@ -1,0 +1,1 @@
+The build tools copied into the Mac OS X 10.9 test machine now know their own version, so projects no longer pass it in by hand.

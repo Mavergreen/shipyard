@@ -169,6 +169,25 @@ fails 2 "not a revision" "unknown ref" --root "$R" --product x --ref nonesuch
 fails 2 "usage:" "no --product" --root "$R"
 fails 2 "not a git repository" "not a repo" --root "$w" --product x
 
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Copied scripts know their version"
+#       ("scripts-carry-version")
+G="$w/guest/.shipyard-scripts"; mkdir -p "$w/guest"; cp -R "$here/../scripts" "$G"
+fails 2 "not a git repository" "no shipyard-version file, no git: still refused" --root "$G/.." --product shipyard
+printf '1.0.1099\n' > "$G/shipyard-version"
+_o="$(sh "$G/release-version.sh" --product shipyard --root "$G/.." 2>"$w/err")" || { echo "FAIL: the guest's copy must answer from shipyard-version"; sed 's/^/    | /' "$w/err"; exit 1; }
+[ "$_o" = v1.0.1099 ] || { echo "FAIL: the guest's copy must print v1.0.1099, got '$_o'"; exit 1; }
+stderr_has "the version the installed shipyard scripts carry"
+_rc=0; sh "$G/release-version.sh" --product x --root "$G/.." >"$w/out" 2>&1 || _rc=$?
+[ "$_rc" = 2 ] || { echo "FAIL: another product's version is not shipyard's file: exit $_rc"; exit 1; }
+_rc=0; sh "$G/release-version.sh" --product shipyard --root "$G/.." --previous >"$w/out" 2>&1 || _rc=$?
+[ "$_rc" = 2 ] || { echo "FAIL: --previous needs the tags, which the file does not carry: exit $_rc"; exit 1; }
+SHIPYARD_VERSION= sh "$G/build-base-component.sh" --emit-postinstall "$w/post" \
+  || { echo "FAIL: build-base-component in the guest's copy must find its version with no SHIPYARD_VERSION"; exit 1; }
+grep -q 1.0.1099 "$w/post" || { echo "FAIL: build-base-component in the guest's copy must take 1.0.1099"; exit 1; }
+printf 'garbage\n' > "$G/shipyard-version"
+_rc=0; sh "$G/release-version.sh" --product shipyard --root "$G/.." >"$w/out" 2>&1 || _rc=$?
+[ "$_rc" = 2 ] && grep -q "names no version" "$w/out" || { echo "FAIL: a shipyard-version that is no version is refused: exit $_rc"; exit 1; }
+
 empty nodecl
 at 2026-10-12T12:00:00Z src/main.c
 fails 1 "declares no versioning scheme" "no declaration" --root "$R" --product x

@@ -194,6 +194,10 @@ configure_file(MavericksShipyardConfigVersion.cmake.in
   "${CMAKE_CURRENT_BINARY_DIR}/MavericksShipyardConfigVersion.cmake" @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/MavericksShipyardConfigVersion.cmake"
   DESTINATION "${_dest}")
+# spec: tests/release-version-test.sh "scripts-carry-version" -- a copy of the installed scripts (the 10.9
+#       guest's .shipyard-scripts) has no git and no parent config, so the scripts carry their own version
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/shipyard-version" "${PROJECT_VERSION}\n")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/shipyard-version" DESTINATION "${_dest}/scripts")
 
 # Self-tests for the shared shell helpers.
 # `shipyard-cmake -S . -B build && shipyard-ctest --test-dir build`.

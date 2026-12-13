@@ -81,6 +81,11 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   a run; when GitHub cannot say, it warns and installs the latest. `with: { version: X.Y.Z }` still
   wins. Revisit if one run's jobs report different `$SHIPYARD_VERSION`s with no such warning.
 
+  **Copied scripts know their version.** The installed scripts directory carries `shipyard-version`,
+  so a copy of it (`cp -R "$SHIPYARD_SCRIPTS" .shipyard-scripts` for the 10.9 guest) answers
+  `release-version.sh --product shipyard`, and so `build-base-component.sh`, with no git: a guest step
+  needs no `SHIPYARD_VERSION` in its `envs:`. Revisit if the guest ever gets git.
+
   **Linux build: the same steps as on macOS, nothing product-specific.**
 
   ```yaml

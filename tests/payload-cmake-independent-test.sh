@@ -26,6 +26,9 @@ major="${want%%.*}"
 sed -e "s/@PROJECT_VERSION@/$want/g" -e "s/@PROJECT_VERSION_MAJOR@/$major/g" \
   "$root/MavericksShipyardConfigVersion.cmake.in" | cmp -s - "$cv" \
   || fail "the version file is not MavericksShipyardConfigVersion.cmake.in configured with $want"
+[ "$(cat "$w/b/shipyard-version")" = "$want" ] || fail "the scripts' shipyard-version is not $want"
+code | grep -q 'install(FILES "${CMAKE_CURRENT_BINARY_DIR}/shipyard-version" DESTINATION "${_dest}/scripts")' \
+  || fail "CMakeLists.txt must install shipyard-version beside the scripts, so a copy of them knows its version"
 
 probe() {  # $1 = the version find_package asks for (a range is X...Y or X...<Y); prints COMPATIBLE EXACT
   _r="$1"; _min="${_r%%...*}"; _max=""; _end=INCLUDE

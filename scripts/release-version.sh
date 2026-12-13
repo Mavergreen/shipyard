@@ -43,6 +43,17 @@ done
 [ -n "$PRODUCT" ] || usage
 case "$MODE" in auto|local) : ;; *) echo "release-version: --mode must be auto or local" >&2; usage ;; esac
 
+# spec: tests/release-version-test.sh "scripts-carry-version" -- installed shipyard scripts, and any copy of
+#       them, have no git: shipyard's own version is the shipyard-version file the install wrote beside them
+if [ "$PRODUCT" = shipyard ] && [ "$PREVIOUS" = no ] && [ "$REF" = HEAD ] && [ -f "$SELF/shipyard-version" ] \
+  && ! git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 \
+  && [ "$(cd "$ROOT" 2>/dev/null && pwd -P)" = "$(cd "$SELF/.." && pwd -P)" ]; then
+  _v="$(tr -d '[:space:]' < "$SELF/shipyard-version")"
+  case "$_v" in [0-9]*.[0-9]*.[0-9]*) : ;; *) echo "release-version: $SELF/shipyard-version names no version ('$_v')" >&2; exit 2 ;; esac
+  echo "v$_v"
+  echo "release-version: v$_v: the version the installed shipyard scripts carry ($SELF/shipyard-version)" >&2
+  exit 0
+fi
 git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || {
   echo "release-version: $ROOT is not a git repository" >&2
   exit 2
