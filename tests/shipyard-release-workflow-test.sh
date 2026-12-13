@@ -246,11 +246,11 @@ import re, sys, yaml
 a = yaml.safe_load(open(sys.argv[1]))
 bad = []
 ins = a.get("inputs") or {}
-if set(ins) - {"products", "version"}:
-    bad.append("install@v1 takes no input but an optional 'products' and 'version': it installs the release its "
+if set(ins) - {"products", "pins", "version"}:
+    bad.append("install@v1 takes no input but an optional 'products', 'pins' and 'version': it installs the release its "
                "ref (or 'version') names, and its source: build path for shipyard's own retired macOS test job is "
                "gone; got %r" % sorted(ins))
-for n in ("products", "version"):
+for n in ("products", "pins", "version"):
     if n in ins and (ins[n].get("required") or ins[n].get("default") not in ("", None)):
         bad.append("install@v1's '%s' input must be optional with an empty default; got %r" % (n, ins[n]))
 if "'build'" in open(sys.argv[1]).read():
