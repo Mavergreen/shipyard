@@ -268,7 +268,6 @@ upstream-literal icu tests/renovate-config-test.sh
 upstream-literal iterm2 tests/build-inputs-test.sh
 upstream-literal iterm2 tests/bundle-inputs-test.sh
 upstream-literal iterm2 tests/target-settings-test.sh
-upstream-literal linuxfs tests/derive-upstream-version-test.sh
 upstream-literal macfuse tests/skeleton-test.sh
 upstream-literal macfuse tests/stage-test.sh
 upstream-literal macfuse tests/takeover-test.sh
@@ -276,11 +275,4 @@ upstream-literal ninja tests/check-release-test.sh
 upstream-literal ninja tests/pin-source-tarball-test.sh
 upstream-literal ninja tests/pins-bot-test.sh
 upstream-literal ninja tests/skeleton-test.sh
-upstream-literal openssl-35 tests/package-dist-test.sh
-upstream-literal python-315 tests/build-deps-test.sh
-upstream-literal rust tests/linux-manifest-test.sh
-upstream-literal rust tests/recover-release-test.py
-upstream-literal sdl3 tests/renovate-test.sh
-upstream-literal sdl3 tests/version-test.sh
-upstream-literal swift tests/build-toolchain-host-test.sh
 upstream-literal zig tests/fetch-zig-src-test.sh
