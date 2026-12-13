@@ -3143,12 +3143,24 @@ reconcile run, tag taken):
 
 ```yaml
   retry:
-    needs: [publish]
-    if: always() && needs.publish.result == 'failure'
+    needs: [ver, publish]
+    if: always() && (needs.publish.result == 'failure' || (needs.publish.result == 'skipped' && needs.ver.outputs.publish == 'yes'))
     permissions: { contents: read, actions: write }
     uses: Mavergreen/shipyard/.github/workflows/retry-release.yml@v1
-    with: { version: <the same expression publish gets> }
+    with:
+      version: <the same expression publish gets>
+      publish-result: ${{ needs.publish.result }}
+      publishing: ${{ needs.ver.outputs.publish }}
 ```
+
+**A gate job no runner took is retried once.** When publish was skipped in a run that would have
+published because a gate job ended `cancelled` with no step run (no runner ever took it; openssl35
+48325516090), the retry warns "no runner", waits 10 minutes, and re-dispatches the release on `main`
+(`runner-retry-decision.sh`). It does not dispatch if `main` moved past the run's commit, since that
+commit's own run publishes, or if another run of the release for the commit is queued or running
+(`runner-retry-still-due.sh`, checked after the wait). A run the retry dispatched is never retried again.
+Fleet's `retry-covers-runner-loss` warns on a caller without the block above. Revisit if runner
+losses outlast one retry, or if GitHub starts re-queuing them itself.
 
 **The settled check (coalesced ingredient bumps).** A repo whose ingredients are products of other
 family repos would otherwise merge a bump of X before the product between them has taken X. A repo

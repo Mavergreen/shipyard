@@ -32,8 +32,8 @@ if not dec: fail("no decide step")
 if "retry-decision.sh" not in dec[0].get("run", ""): fail("decide step does not run retry-decision.sh")
 if "github.event.inputs.reconcile" not in str(dec[0].get("env", {})): fail("decide step is not given github.event.inputs.reconcile")
 
-disp = [s for s in steps if "gh workflow run" in (s.get("run") or "")]
-if len(disp) != 1: fail("expected exactly one dispatch step")
+disp = [s for s in steps if "gh workflow run" in (s.get("run") or "") and "steps.decide." in (s.get("if") or "")]
+if len(disp) != 1: fail("expected exactly one tag-race dispatch step")
 d = disp[0]
 cond = d.get("if") or ""
 if "steps.decide.outputs.answer" not in cond or "'RETRY'" not in cond:
@@ -48,6 +48,22 @@ if steps.index(d) < steps.index(dec[0]): fail("dispatch runs before the decision
 for s in steps:
     if "${{ inputs." in (s.get("run") or "") or "${{ github.event.inputs." in (s.get("run") or ""):
         fail("an input is interpolated into a run: script")
-print("ok: retry-release dispatches only on RETRY, with reconcile=true")
+pr = inputs.get("publish-result") or fail("no publish-result input")
+if pr.get("default") != "failure" or pr.get("required"): fail("publish-result must be optional, defaulting to failure, the tag-race path")
+if "publishing" not in inputs or inputs["publishing"].get("required"): fail("publishing must be an optional input")
+if dec[0].get("if") != "inputs.publish-result == 'failure'": fail("the tag-race decision must run only on a failed publish")
+by = {s.get("id"): s for s in steps}
+lost = by.get("lost") or fail("no runner-loss decision step (id lost)")
+if lost.get("if") != "inputs.publish-result == 'skipped' && inputs.publishing == 'yes'":
+    fail("the runner-loss decision must run only on a skipped publish that would have published")
+if "runner-retry-decision.sh" not in lost.get("run", ""): fail("lost step does not run runner-retry-decision.sh")
+rd = [s for s in steps if "gh workflow run" in (s.get("run") or "") and "steps.lost." in (s.get("if") or "")]
+if len(rd) != 1: fail("expected exactly one runner-loss dispatch step")
+r = rd[0]["run"]
+if not (r.find("sleep 600") >= 0 and r.find("sleep 600") < r.find("runner-retry-still-due.sh") < r.find("gh workflow run")):
+    fail("the runner-loss re-check must come after the wait and before the dispatch")
+if "-f reconcile" in r: fail("a runner-loss retry is a fresh release run, not a reconcile")
+if "::warning title=no runner::" not in r: fail("the runner-loss retry must warn 'no runner'")
+print("ok: retry-release dispatches only on RETRY, with reconcile=true; a lost runner re-dispatches once, re-checked")
 PY
 echo "PASS: retry-release-workflow"

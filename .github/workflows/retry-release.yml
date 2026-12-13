@@ -12,6 +12,16 @@ on:
         type: string
         required: false
         default: "release.yml"
+      publish-result:
+        description: "needs.publish.result. 'failure' retries a tag race; 'skipped' retries a gate job no runner took."
+        type: string
+        required: false
+        default: "failure"
+      publishing:
+        description: "needs.ver.outputs.publish: only a run that would publish is retried for a lost runner."
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -24,6 +34,7 @@ jobs:
       - uses: Mavergreen/shipyard/.github/actions/install@v1
 
       - id: decide
+        if: inputs.publish-result == 'failure'
         env:
           VERSION: ${{ inputs.version }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
@@ -45,3 +56,40 @@ jobs:
           set -eu
           echo "::notice::$VERSION was tagged by another run; re-dispatching $RELEASE_WORKFLOW with reconcile=true"
           gh workflow run "$RELEASE_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main -f reconcile=true
+
+      # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A gate job no runner took is retried once"
+      - id: lost
+        if: inputs.publish-result == 'skipped' && inputs.publishing == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          EVENT: ${{ github.event_name }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -eu
+          jobs="$RUNNER_TEMP/runner-retry-jobs"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" --jq '.jobs[]' > "$jobs"
+          answer="$(sh "$SHIPYARD_SCRIPTS/runner-retry-decision.sh" "$jobs" "$GITHUB_REF" "$EVENT" "$ACTOR")"
+          echo "$answer"
+          echo "answer=$answer" >> "$GITHUB_OUTPUT"
+
+      - name: Re-dispatch once, after a wait, if the commit is still main's and nothing else runs it
+        if: startsWith(steps.lost.outputs.answer, 'RETRY=')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANSWER: ${{ steps.lost.outputs.answer }}
+          RELEASE_WORKFLOW: ${{ inputs.release-workflow }}
+          RUN_ID: ${{ github.run_id }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          echo "::warning title=no runner::${ANSWER#RETRY=} cancelled with no runner; re-dispatching $RELEASE_WORKFLOW once in 10 minutes"
+          sleep 600
+          main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          runs="$RUNNER_TEMP/runner-retry-runs"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$RELEASE_WORKFLOW/runs?head_sha=$HEAD_SHA&per_page=100" \
+            --jq '.workflow_runs[] | {id, status}' > "$runs"
+          due="$(sh "$SHIPYARD_SCRIPTS/runner-retry-still-due.sh" "$HEAD_SHA" "$main" "$runs" "$RUN_ID")"
+          if [ "$due" != GO ]; then echo "::notice title=no runner::${due#SKIP=}"; exit 0; fi
+          gh workflow run "$RELEASE_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main
