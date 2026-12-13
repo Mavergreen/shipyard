@@ -2688,13 +2688,12 @@ repo, and, in a line repo (`<product>-<digits>`), an identifier other than
 `dev.mavergreen.<product>.<short name>`. **A registered tree path can be a contract.** `ca-certs` is
 registered ahead of its repo, and its tree path
 `/usr/local/mavergreen/ca-certs/etc/openssl/certs/ca-certificates.crt` is a contract, which nothing
-in code enforces: ca-certs installs its bundle exactly there, root-owned, and leaves out any root the
-running Mac's admin trust settings deny for TLS. golang-127's keychain-union patch (`0008`) already
-lists that file among the roots it trusts; golang-126's patch lists only its own bundle and the system
-paths, not this one. That's a union with the keychain, in which a
-keychain deny vetoes a root found anywhere, not a search order. The family's rule for trust on a Mac
-is that every consumer reaches the keychain's verdict: a consumer that can read the keychain takes
-its verdict, and the bundle serves those that can't.
+in code enforces: ca-certs installs its bundle exactly there, root-owned. The family's trust on a Mac
+has two words. **compiler**: ca-certs compiles the family's trust from the keychain and the bundle into
+files under `var/trust`; consumers read its outputs and compute nothing of their own. **keychain-union**:
+a consumer reads the compiled trust (`keychain-anchors.pem` and `bundle-anchors.pem`, never anything in
+`deny`) instead of computing it. The contract the outputs keep is ca-certs'
+`share/ca-certs/trust-cases/CONSUMER.md`, and its rows run on any host.
 **Adding a product means adding its line there and pushing shipyard**:
 `render-manifest.sh` reads the registry beside it and refuses an unregistered name, so the product
 cannot package until it builds with a shipyard release that carries its line. Anything packaged separately is a product of its own (`libcxx22`).
