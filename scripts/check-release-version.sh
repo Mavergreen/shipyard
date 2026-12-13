@@ -7,8 +7,9 @@
 #               A publishing run's GITHUB_REF, when set, is refs/heads/main.
 #            2. V is the version release-version.sh derives (D) under MODE, else it says why D differs,
 #               and names the --mode to pass when the other mode derives V.
-#            3. --publishing no passes here, after step 5's notes-directory and edited-entry checks:
-#               notes are only required of a publishing run.
+#            3. --publishing no passes here, after step 5's notes-directory, edited-entry and note-name
+#               checks: notes are only required of a publishing run. On a pull_request (GITHUB_EVENT_NAME)
+#               steps 6 to 8 run too, and a refusal there is a ::warning:: and exit 0.
 #            4. A publishing run's D is not a tag on another commit: that release is already out.
 #            5. No directory under NR (NR is release-notes/, or release-notes/SHORT/ when that exists) names
 #               a version that is not a tag: move its entries into NR/next/. NR/next/'s entries for this
@@ -42,7 +43,14 @@ usage() {
   echo "       check-release-version.sh --shipping --product SHORT --sha SHA [--mode auto|local] [--root DIR]" >&2
   exit 2
 }
-refuse() { echo "check-release-version: $1" >&2; exit 1; }
+ADVISE=no
+refuse() {
+  if [ "$ADVISE" = yes ]; then
+    echo "::warning title=release notes::check-release-version: $1 (main's release after this merges refuses it)"
+    exit 0
+  fi
+  echo "check-release-version: $1" >&2; exit 1
+}
 
 ROOT="."; MODE="auto"; PRODUCT=""; V=""; SHA=""; PUBLISHING=""; NOTES=""; SHIPPING=no
 while [ $# -gt 0 ]; do
@@ -229,15 +237,29 @@ for _e in "$nr"/*; do
 done
 sh "$SELF/release-notes-entries.sh" --root "$ROOT" --notes "$NR" --base "$B" --rev "$sha" > "$work/entries" 2>"$work/err" \
   || refuse "$(sed -n '1s/^release-notes-entries: //p' "$work/err")"
+# spec: QUEUE 282 -- a note whose name the release skips is named, not reported as "no release notes"
+while IFS= read -r _e; do
+  case "$_e" in
+    changes/*) printf '%s\n' "${_e#changes/}" | grep -qxE '[a-z0-9-]+' \
+      || refuse "$NR/next/$_e: a note's name must match [a-z0-9-]+, or the release skips it — git mv it to a lowercase name" ;;
+  esac
+done < "$work/entries"
 
+# spec: QUEUE 280 -- a pull request learns what main's release will refuse: its notes are checked as a
+#       publish would check them, on the merge commit, and reported as a warning
 if [ "$PUBLISHING" = no ]; then
-  echo "check-release-version: ok — $V (not publishing, so notes are not required)"
-  exit 0
+  if [ "${GITHUB_EVENT_NAME:-}" != pull_request ]; then
+    echo "check-release-version: ok — $V (not publishing, so notes are not required)"
+    exit 0
+  fi
+  ADVISE=yes
 fi
 
-_t="$(git -C "$ROOT" rev-parse -q --verify "refs/tags/$D^{commit}" 2>/dev/null)" || _t=""
-[ -z "$_t" ] || [ "$_t" = "$sha" ] \
-  || refuse "$D is already tagged on another commit ($_t), so this run would republish a release — derive the next version with release-version.sh --mode local"
+if [ "$PUBLISHING" = yes ]; then
+  _t="$(git -C "$ROOT" rev-parse -q --verify "refs/tags/$D^{commit}" 2>/dev/null)" || _t=""
+  [ -z "$_t" ] || [ "$_t" = "$sha" ] \
+    || refuse "$D is already tagged on another commit ($_t), so this run would republish a release — derive the next version with release-version.sh --mode local"
+fi
 
 if [ "$scheme" = semver ] && ! grep -qx kind "$work/entries"; then
   refuse "semver release $D has no kind — write major, minor or patch to $NR/next/kind"

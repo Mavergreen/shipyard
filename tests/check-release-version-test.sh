@@ -10,7 +10,7 @@ w="$(mktemp -d "${_tmp%/}/check-release-version-test.XXXXXX")"; trap 'rm -rf "$w
 n=0
 GIT_CEILING_DIRECTORIES="$w"; export GIT_CEILING_DIRECTORIES
 TZ=PST8PDT; export TZ
-unset GITHUB_REF
+unset GITHUB_REF GITHUB_EVENT_NAME
 
 empty() {   # $1 = name; R becomes a new repo with no commits
   R="$w/$1"
@@ -97,6 +97,30 @@ chk 1 "no release notes for 20261124.1 — add release-notes/next/changes/<slug>
   "notes" --product x --version 20261124.1 --sha HEAD --publishing yes
 at 2026-11-24T14:00:00Z release-notes/next/changes/stop-stays
 chk 0 "check-release-version: ok — 20261124.1" "committed notes pass" --product x --version 20261124.1 --sha HEAD --publishing yes
+
+# spec: QUEUE 280 -- a pull request is told, as a warning, what main's release would refuse
+selfdate_repo prnotes
+at 2026-11-24T12:00:00Z payload/x
+GITHUB_EVENT_NAME=pull_request; export GITHUB_EVENT_NAME
+chk 0 "::warning title=release notes::check-release-version: no release notes for 20261124.1 — add release-notes/next/changes/<slug> (own code changed since 20261025.19: payload/) (main's release after this merges refuses it)" \
+  "a pull request without notes is warned" --product x --version 20261124.1 --sha HEAD --publishing no
+at 2026-11-24T13:00:00Z release-notes/next/changes/payload-fix
+chk 0 "check-release-version: ok — 20261124.1 (committed notes in release-notes/next/changes/)" \
+  "a pull request with notes passes" --product x --version 20261124.1 --sha HEAD --publishing no
+grep -qF "::warning" "$w/out" && { echo "FAIL: a pull request with notes was warned"; cat "$w/out"; exit 1; }
+printf 'see `foo`\n' > "$R/release-notes/next/changes/payload-fix"; git -C "$R" commit -qam "backticks"
+chk 0 "::warning title=release notes::check-release-version: release-notes/next/changes/payload-fix:" \
+  "a pull request with a bad sentence is warned" --product x --version 20261124.1 --sha HEAD --publishing no
+unset GITHUB_EVENT_NAME
+chk 0 "not publishing, so notes are not required" "a push that does not publish is not asked for notes" \
+  --product x --version 20261124.1 --sha HEAD --publishing no
+
+# spec: QUEUE 282 -- a note whose name the release would skip is named, on every run
+selfdate_repo badslug
+at 2026-11-24T12:00:00Z payload/x release-notes/next/changes/linux-libLTO
+chk 1 "release-notes/next/changes/linux-libLTO: a note's name must match [a-z0-9-]+, or the release skips it — git mv it to a lowercase name" \
+  "an uppercase note name is refused by name" --product x --version 20261124.1 --sha HEAD --publishing no
+chk 1 "linux-libLTO: a note's name must match" "and refused when publishing" --product x --version 20261124.1 --sha HEAD --publishing yes
 
 # spec: SKILL.md "Release notes" -- a publishing run refuses at version-check the sentences
 #       release-notes.sh would refuse at the build's notes step.

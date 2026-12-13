@@ -1,0 +1,1 @@
+A pull request now warns when merging it would leave the next release without the notes it needs, and a misnamed note is reported by its name.

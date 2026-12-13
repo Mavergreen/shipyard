@@ -1579,7 +1579,8 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
 
   ```
   release-notes/next/
-    changes/<slug>      one per user-visible change; <slug> is [a-z0-9-]+ and orders them by ls
+    changes/<slug>      one per user-visible change; <slug> is [a-z0-9-]+ (any other name is
+                        refused by name) and orders them by ls
                         line 1: one sentence; no other lines
     rebuild             OPTIONAL: present means users must rebuild something; line 1 says what
     requires/<short>    OPTIONAL: a dependency newly required or raised; <short> is a registered
@@ -1598,7 +1599,11 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
 
   **Every published version adds a `release-notes/next/changes/<slug>`**, at least one, checked by
   `check-release-version.sh` in `version-check` and again in `publish-release.yml`. Only a run that
-  publishes needs them; a feedback push does not. The one exception is a **pins-only release**: since
+  publishes needs them; a feedback push does not. A pull request's `version-check` runs the same
+  checks on its merge commit and reports a refusal as a warning, so a merge that would leave main
+  unable to release says so before it lands (QUEUE 280: ca-certs #11 merged with no note and every
+  release failed for two days). Revisit, making it an error, once open pull requests rarely trip it.
+  The one exception is a **pins-only release**: since
   the last release tag no own code changed (`own-code-pathspecs.sh`'s list, with the declared upstream
   file excluded), at least one pin did (for `port`, `UPSTREAM_VERSION` and the declared upstream file;
   `components/*/version`, `ingredients/**`, a declared-state file, an ingredient pin, a
