@@ -188,6 +188,8 @@ if "canary" in jobs:
     bad.append("release.yml still has a canary job; shipyard runs no macOS job, and @v1 moves once publish succeeds")
 if sorted((jobs.get("major-tag") or {}).get("needs") or []) != ["publish", "version-check"]:
     bad.append("major-tag must need exactly [version-check, publish], so @v1 never names a release that did not publish")
+if "needs.publish.outputs.published == 'yes'" not in str((jobs.get("major-tag") or {}).get("if", "")):
+    bad.append("major-tag must run only when needs.publish.outputs.published == 'yes', so @v1 never names a state publish left to main's newer run")
 if sorted((jobs.get("publish") or {}).get("needs") or []) != ["build", "linux", "scan", "version-check"]:
     bad.append("publish must need exactly [version-check, build, linux, scan]")
 if "version-check" not in (build.get("needs") or []):

@@ -206,7 +206,7 @@ jobs:
 
   major-tag:
     needs: [version-check, publish]
-    if: needs.version-check.outputs.publishing == 'yes'
+    if: needs.version-check.outputs.publishing == 'yes' && needs.publish.outputs.published == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -1483,8 +1483,8 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   with only a red run to show for it. So `publish-release.yml` makes three attempts, deleting this
   tag's draft before each retry (`delete-draft-release.sh`: drafts of exactly this tag, never a
   published release), and deletes it after the last failure too. **Recovery is "Re-run failed jobs"**
-  — the build artifacts are kept and the tag is still free — unless the caller's `main` gained a
-  workflow change since the run started (the tag then 403s; re-dispatch).
+  — the build artifacts are kept and the tag is still free. (A run whose `main` gained a workflow
+  change since it started never tries: see "A run that main has moved past" below.)
   **The final cleanup step must key on the FIRST attempt's outcome, not the last.** If it checked
   `steps.publish3.outcome == 'failure'` instead, a failure in an *intermediate* step (the
   draft-delete-and-sleep between attempts, not the publish attempt itself) leaves `publish3` at
@@ -3405,12 +3405,13 @@ loses the ref shipyard's install action reads, so fix and cut again instead. The
 replaces those inputs with one, `force_publish` with a required reason, enforced by the gate;
 `cut-release.sh` then takes the reason.
 
-**Don't change workflow files on main while a publishing release run is in flight.** A run's token
-can't create a tag on the older commit it built once main's workflows have changed under it: rust's
-1.99.1-mavericks.3 publish failed with a 403 because a PR that changed workflow files merged during the
-run (2026-10-18). Run `mavergreen-fleet release-in-flight REPO` first, and let any release it lists
-finish; if it already failed that way, dispatch it again from main (`cut-release.sh`), as
-publish-release's error says.
+**A run that main has moved past with a workflow change leaves its release to main's newer run.**
+A run's token can't create a tag on a commit whose `.github/workflows/` differ from main's (403: rust
+1.99.1-mavericks.3, 2026-10-18; packer v0.20261105.20, 2026-12-12). So `publish-release.yml` checks
+first (`publish-superseded.sh`), ends with a notice instead of publishing, and sets its `published`
+output to `no`, so nothing after it moves a major tag. Nothing is lost: no release carries that state,
+so main's newer push decides to publish it. `mavergreen-fleet release-in-flight REPO` still says
+whether a workflow push will supersede a release in flight.
 
 ## Creating a family repo
 
@@ -3647,9 +3648,9 @@ it here.** A silently dropped increment is how the family drifted in the first p
 - Adding a PR trigger without the `rel=no unless main` guard → a PR build tries to publish.
 - Building assuming `VERSION` exists → it's gitignored and workflow-written.
 - Reaching for a PAT to create the release tag → `publish-release.yml` mints it under `GITHUB_TOKEN`.
-- Pushing a workflow change to a product while one of its release runs is in flight → that run's
-  publish fails `403 Resource not accessible by integration` creating the release. `GITHUB_TOKEN`
-  may not create a tag on a commit whose `.github/workflows/` differ from the default branch's, and
-  your push just made them differ. Nothing is published and no tag is left; re-dispatch from the new
-  `main`. (openssh 9.9p2-mavericks.4, 2026-09-11: re-running the failed job fails the same way.)
+- Pushing a workflow change to a product while one of its release runs is in flight → that run
+  publishes nothing, because `GITHUB_TOKEN` may not tag a commit whose `.github/workflows/` differ
+  from the default branch's, and your push's own run publishes the state instead. Before
+  `publish-superseded.sh` that run failed `403 Resource not accessible by integration` (openssh
+  9.9p2-mavericks.4, 2026-09-11: re-running the failed job fails the same way).
 - Vendoring shipyard or pinning its action to a SHA → consume `@v1` via the install action.

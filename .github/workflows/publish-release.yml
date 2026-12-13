@@ -48,9 +48,16 @@ on:
         required: false
         default: v1
 
+    outputs:
+      published:
+        description: "yes when this run published the release; no when main's newer run publishes the state instead."
+        value: ${{ jobs.publish.outputs.published }}
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.superseded.outputs.superseded == 'yes' && 'no' || 'yes' }}
     permissions:
       contents: write
     steps:
@@ -173,8 +180,17 @@ jobs:
           fi
           sh .shipyard/scripts/check-readme-reviewed.sh first-release-readme.md
 
+      # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A release is a declared state, not an event" -- a superseded state is main's newer run's to publish
+      - name: Leave a state main has moved past with a workflow change to main's newer run
+        id: superseded
+        env:
+          SHA: ${{ inputs.target-commitish || github.sha }}
+          REPO: ${{ github.repository }}
+        run: sh .shipyard/scripts/publish-superseded.sh "$SHA" "https://github.com/$REPO" --root .caller >> "$GITHUB_OUTPUT"
+
       - name: Publish
         id: publish1
+        if: steps.superseded.outputs.superseded != 'yes'
         continue-on-error: true
         uses: softprops/action-gh-release@v3
         with:
