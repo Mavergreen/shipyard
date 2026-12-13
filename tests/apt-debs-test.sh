@@ -85,11 +85,13 @@ refuses() { # WHAT EXPECTED-TEXT -- after the caller breaks $c
 cp -R "$c" "$w/keep"
 echo 'x=2 pool/main/x/x_2_all.deb '"$sum" >> "$c/packages.debs"; refuses "a stale packages.debs" 'packages.lock does not'
 rm -rf "$c"; cp -R "$w/keep" "$c"; echo latest > "$c/apt-snapshot"; refuses "a moving snapshot" 'not one snapshot timestamp'
+rm -rf "$c"; cp -R "$w/keep" "$c"; echo 'x=1 pool/main/x/x_1_all.deb abc' >> "$c/packages.debs"; refuses "a line without a sha256" 'are not'
 rm -rf "$c"; cp -R "$w/keep" "$c"; echo 'RUN apt-get update' >> "$c/Dockerfile"; refuses "an index read" 'reads an index'
 rm -rf "$c"; cp -R "$w/keep" "$c"; echo '# old' >> "$c/fetch-debs.sh"; refuses "a stale staged script" 'fetch-debs.sh differs'
 rm -rf "$c"; cp -R "$w/keep" "$c"; rm "$c/packages.debs"; refuses "a missing packages.debs" 'no packages.debs'
 rm -rf "$c"; cp -R "$w/keep" "$c"; rm "$c"/*.sh "$c"/*.pem
 sh "$S/check-apt-debs.sh" "$c" >/dev/null || bad "check-apt-debs.sh requires the staged copies, which are build-time only"
 
+grep -Eq "awk .*\{[0-9]" "$S/check-apt-debs.sh" "$S/lock-debs.sh" && bad "a regex interval in awk matches nothing under mawk, Ubuntu's awk"
 [ "$fail" = 0 ] && echo "PASS: apt-debs: locked .debs by hash from any source; contexts checked"
 exit "$fail"

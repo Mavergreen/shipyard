@@ -19,8 +19,9 @@ done
 [ "$fail" = 0 ] || exit 1
 grep -Eqx '[0-9]{8}T[0-9]{6}Z' "$D/apt-snapshot" \
   || bad "apt-snapshot is not one snapshot timestamp (YYYYMMDDTHHMMSSZ): $(cat "$D/apt-snapshot")"
-awk 'NF != 3 || $1 !~ /=/ || $2 !~ /^pool\/.*\.deb$/ || $3 !~ /^[0-9a-f]{64}$/ { print; bad = 1 } END { exit bad }' \
-  "$D/packages.debs" || bad "packages.debs has lines that are not 'name=version pool/....deb sha256'"
+# platform: mawk, Ubuntu 22.04's awk, has no {n} interval in a regex: it matched no line (2026-12-12).
+grep -Evx '[^ =]+=[^ ]+ pool/[^ ]+\.deb [0-9a-f]{64}' "$D/packages.debs" \
+  && bad "packages.debs has the lines above that are not 'name=version pool/....deb sha256'"
 stale="$(cut -d' ' -f1 "$D/packages.debs" | while read -r e; do grep -qxF "$e" "$D/packages.lock" || echo "$e"; done)"
 [ -z "$stale" ] || bad "packages.debs names versions packages.lock does not (rerun lock-debs.sh): $(echo $stale)"
 grep -q 'apt-sources\.sh' "$D/Dockerfile" || bad "the Dockerfile does not point apt at the snapshot with apt-sources.sh"

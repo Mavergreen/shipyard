@@ -1,0 +1,1 @@
+The check of a Linux build image's package list now works with the awk Ubuntu ships, instead of refusing every line.
