@@ -1621,10 +1621,8 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   publishes needs them; a feedback push does not. A pull request's `version-check` runs the same
   checks on its merge commit, so a merge that would leave main unable to release says so before it
   lands (QUEUE 280: ca-certs #11 merged with no note and every release failed for two days). A missing
-  note or `kind` is a warning, since the merge may not publish; a note that is there but that
-  `release-notes.sh` would refuse (its sentence, its length) fails the job, since nothing about the
-  merge excuses it (openssl-35 #12 merged a 40-word note and main's release stopped). Revisit, making
-  the warning an error too, once open pull requests rarely trip it.
+  note or `kind` is a warning, since the merge may not publish; a note `release-notes.sh` would refuse
+  fails the job (openssl-35 #12). Revisit, making the warning an error too, once pull requests rarely trip it.
   The one exception is a **pins-only release**: since
   the last release tag no own code changed (`own-code-pathspecs.sh`'s list, with the declared upstream
   file excluded), at least one pin did (for `port`, `UPSTREAM_VERSION` and the declared upstream file;
