@@ -252,6 +252,13 @@ updaters, signing, or compat checks:**
 | `fetch_product_pkg.sh` | one component of a pinned Mavergreen release's `.pkg` (`librecaulk.a` out of Recaulk's, say), verified against that release's `SHA256SUMS`, picked by the identifier the registry gives its short name, extracted afresh through `pkg_read.sh`; runs on 10.9 and Linux | `pkgutil --expand-full` (absent on 10.9), or a per-repo copy of this fetch |
 | `cc-env.sh [--sh] [--arch ARCH] [CLANG22_PIN_DIR]` | one arch's C/C++ cross environment for a script-driven build: clang22's `CC`, `CXX` and llvm- tools, `SDKROOT` (`fetch_sdk.sh --arch`), `MACOSX_DEPLOYMENT_TARGET` (`shipyard_sdk_floor`), and `CFLAGS`/`CXXFLAGS`/`LDFLAGS` carrying `--target`, the floor and `-isysroot` (arm64 also `--no-default-config`, lld and the SDK's libc++ headers); refuses an arch `sdk-pins.sh` has no rule for, and arm64 on 10.9 | hand-written `--target`, floor or `-isysroot` flags for an upstream `Configure` or Makefile |
 
+**Caches evict.** A cache that keeps one tree per release version, `fetch_clang22.sh`'s and the
+`mavergreen-pkgs` cache that `fetch_product_pkg.sh` and `install-products.sh` fill, stamps
+`VERSION/.last-used` whenever a run uses a version, and that run removes the cache's other versions
+unused for 3 days (`MAVERGREEN_CACHE_DAYS`), keeping the newest 2 and any whose `VERSION.lock` a
+fetch holds (`cache-versions.sh`). Without it one Mac held 24 GB of clang22 trees (2026-12-13).
+Revisit if a build that outlives its fetch by 3 days loses its tree.
+
 **Seam hosts.** `build_component_pkg.sh`, `set_install_floor.sh`, `build-base-component.sh`,
 `package-system-replace.sh` and the pkg readers (`artifact-facts.sh`, `fetch_product_pkg.sh`)
 run on any host, through stevedore, the C packager that `fetch_stevedore.sh` fetches at the version

@@ -7,6 +7,9 @@
 #            Takes PARENT/VERSION.lock (waiting up to SHIPYARD_LOCK_WAIT seconds, default 900), stamps
 #            PARENT/VERSION/.last-used, and holds the lock until shipyard_cache_done, so no prune
 #            removes a version while it is being fetched or unpacked.
+#          shipyard_cache_stamp PARENT VERSION
+#            Stamps PARENT/VERSION/.last-used and takes no lock: for a run that reads several versions
+#            and keeps none of them past its own end.
 #          shipyard_cache_done
 #            Releases the lock shipyard_cache_use took, if any; call it from an EXIT trap.
 #          shipyard_cache_prune PARENT VERSION
@@ -27,6 +30,10 @@ shipyard_cache_use() {
   }
   shipyard_cache_held="$1/$2.lock"
   : > "$1/$2/.last-used"
+}
+
+shipyard_cache_stamp() {
+  mkdir -p "$1/$2" && : > "$1/$2/.last-used"
 }
 
 shipyard_cache_done() {

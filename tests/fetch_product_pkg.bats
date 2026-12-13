@@ -206,3 +206,17 @@ DIST
   [[ "$output" != *"lib/._libwidget.a"* ]] || false
   [ ! -e "$DEST" ]
 }
+
+@test "a fetch stamps its version in the pkg cache and evicts the repo's versions unused for 3 days, keeping the newest 2" {
+  serve widget-1.0.pkg
+  C="$MAVERGREEN_PKG_CACHE/widget-repo"
+  for v in 0.9:10 0.8:100 0.7:200; do
+    mkdir -p "$C/${v%%:*}"; : > "$C/${v%%:*}/.last-used"
+    python3 -c 'import os,sys,time; t=time.time()-float(sys.argv[2])*3600; os.utime(sys.argv[1],(t,t))' "$C/${v%%:*}/.last-used" "${v##*:}"
+  done
+  sh "$HELPER" widget 1.0 "$DEST" 2>"$WORK/err" >/dev/null
+  [ -f "$C/1.0/.last-used" ] && [ ! -e "$C/1.0.lock" ]
+  [ -d "$C/0.9" ]
+  [ ! -e "$C/0.8" ] && [ ! -e "$C/0.7" ] || { ls "$C"; return 1; }
+  grep -qF "cache: removing 0.8, unused for 3 days or more" "$WORK/err"
+}

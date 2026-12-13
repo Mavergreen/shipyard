@@ -7,7 +7,8 @@
 #          component's pkg identifier, so a caller cannot disagree with the registry. VERSION is the
 #          release tag. NAME is the release asset, default SHORT-VERSION.pkg; pass it where a product's
 #          pkg is named otherwise. The pkg is fetched once into
-#          ${MAVERGREEN_PKG_CACHE:-$HOME/Library/Caches/mavergreen-pkgs}/REPO/VERSION and verified by
+#          ${MAVERGREEN_PKG_CACHE:-$HOME/Library/Caches/mavergreen-pkgs}/REPO/VERSION (stamped, locked while
+#          fetched, and REPO's versions unused for 3 days evicted but the newest 2: cache-versions.sh) and verified by
 #          mavericks_fetch.sh's shipyard_fetch_verified against the release's SHA256SUMS, which is fetched
 #          afresh on every call; an asset SHA256SUMS does not list fails. The component is picked by its
 #          PackageInfo identifier, never by position (a product archive lists dev.mavergreen.base first).
@@ -47,6 +48,7 @@ lookup identifier; ID=$_v
 BASE="${MAVERGREEN_RELEASES:-https://github.com}/Mavergreen/$REPO/releases/download/$VERSION"
 CACHE="${MAVERGREEN_PKG_CACHE:-$HOME/Library/Caches/mavergreen-pkgs}/$REPO/$VERSION"
 . "$SELF/mavericks_fetch.sh"
+. "$SELF/cache-versions.sh"
 
 mkdir -p "$CACHE" "$(dirname "$DEST")"
 DEST="$(cd "$(dirname "$DEST")" && pwd -P)/$(basename "$DEST")"
@@ -55,6 +57,7 @@ cleanup() {
   if [ -n "$old" ] && [ -e "$old/dest" ] && [ ! -e "$DEST" ]; then mv "$old/dest" "$DEST"; fi
   rm -rf ${tmp:+"$tmp"} ${old:+"$old"}
   [ -z "$locked" ] || shipyard_lock_release "$DEST.lock"
+  shipyard_cache_done
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -76,6 +79,8 @@ if [ -d "$DEST" ] && [ "$(cat "$DEST.stamp" 2>/dev/null || :)" = "$stamp" ]; the
   printf '%s\n' "$DEST"; exit 0
 fi
 rm -f "$DEST.stamp"
+shipyard_cache_use "${CACHE%/*}" "$VERSION" || exit 1
+shipyard_cache_prune "${CACHE%/*}" "$VERSION"
 shipyard_fetch_verified "$BASE/$ASSET" "$SHA" "$CACHE" "$ASSET" || {
   echo "fetch_product_pkg: could not fetch and verify $BASE/$ASSET${shipyard_fetch_why:+: $shipyard_fetch_why}" >&2; exit 1; }
 

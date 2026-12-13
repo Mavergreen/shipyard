@@ -58,6 +58,7 @@
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/mavericks_fetch.sh"
+. "$SELF/cache-versions.sh"
 . "$SELF/lib/vercmp.sh"
 . "$SELF/lib/requires.sh"
 . "$SELF/lib/host-arch.sh"
@@ -181,6 +182,7 @@ manifest() {
     fi
     _cache="${MAVERGREEN_PKG_CACHE:-$HOME/Library/Caches/mavergreen-pkgs}/$2/$3"
   fi
+  shipyard_cache_stamp "${_cache%/*}" "$3"; shipyard_cache_prune "${_cache%/*}" "$3"
   reg feed "$1"; _xml="${_rv##*/}"
   if listed "$_w/SHA256SUMS" "$_xml"; then
     shipyard_fetch_verified "$_base/$_xml" "$_ls" "$_cache" "$_xml" || die "$1 $3: could not fetch and verify $_base/$_xml${shipyard_fetch_why:+: $shipyard_fetch_why}"
