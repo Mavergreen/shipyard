@@ -267,6 +267,47 @@ bump "go 1.28"
 chk 1 "own code changed since v1.0.920: go.mod" "the go directive is the module's language version, own code" \
   --product x --version v1.0.921 --sha HEAD --publishing yes
 
+echo_repo() {   # $1 = case; a pin_repo with an openssh pin, a golden listing that echoes it and a test with a derived digest
+  pin_repo "$1" ""
+  mkdir -p "$R/components/openssh" "$R/internal/golden"
+  printf '10.6p2-mavericks.16\n' > "$R/components/openssh/version"
+  printf 'component:openssh\t10.6p2-mavericks.16\npayload\tabsent\n' > "$R/internal/golden/listing.txt"
+  printf 'package pins\n\nconst want = "%s"\n' "$(printf a%.0s $(seq 64))" > "$R/internal/pins_test.go"
+  bump "openssh .16"
+  git -C "$R" tag -f v1.0.920 >/dev/null
+}
+echo_bump() {   # moves the openssh pin and regenerates what echoes it
+  printf '10.6p2-mavericks.18\n' > "$R/components/openssh/version"
+  sed 's/mavericks\.16/mavericks.18/' "$R/internal/golden/listing.txt" > "$R/l.new" && mv "$R/l.new" "$R/internal/golden/listing.txt"
+  sed "s/\"a*\"/\"$(printf b%.0s $(seq 64))\"/" "$R/internal/pins_test.go" > "$R/p.new" && mv "$R/p.new" "$R/internal/pins_test.go"
+}
+
+echo_repo pinecho
+echo_bump
+bump "openssh .18"
+chk 0 "only pins moved since v1.0.920" "a golden that echoes the moved pin, and a test's derived digest, are not own code" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
+echo_repo pinechomore
+echo_bump
+printf 'payload\tpresent\n' >> "$R/internal/golden/listing.txt"
+bump "openssh .18 and a listing change"
+chk 1 "own code changed since v1.0.920: internal/" "a regenerated file that also changes anything else is own code" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
+echo_repo pinechoword
+echo_bump
+sed 's/component:openssh/component:sshd/' "$R/internal/golden/listing.txt" > "$R/l.new" && mv "$R/l.new" "$R/internal/golden/listing.txt"
+bump "openssh .18, renamed"
+chk 1 "own code changed since v1.0.920: internal/" "another token changed on an echo line is own code" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
+echo_repo hexnopin
+sed "s/\"a*\"/\"$(printf c%.0s $(seq 64))\"/" "$R/internal/pins_test.go" > "$R/p.new" && mv "$R/p.new" "$R/internal/pins_test.go"
+bump "a new digest, no pin moved"
+chk 1 "own code changed since v1.0.920: internal/" "a digest swap with no pin moved is own code" \
+  --product x --version v1.0.921 --sha HEAD --publishing yes
+
 pin_repo keyedpin ""
 sed 's/LLVM_REF=abc/LLVM_REF=def/' "$R/pins.env" > "$R/pins.env.new" && mv "$R/pins.env.new" "$R/pins.env"
 bump "bump llvm"

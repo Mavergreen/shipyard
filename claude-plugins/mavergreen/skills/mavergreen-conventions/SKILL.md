@@ -1611,7 +1611,11 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   file excluded), at least one pin did (for `port`, `UPSTREAM_VERSION` and the declared upstream file;
   `components/*/version`, `ingredients/**`, a declared-state file, an ingredient pin, a
   `- pin:<glob>: <reason>` file, an action's ref), and the generated notes say what moved
-  (`### Build ingredients`, `### Pinned actions` or `- New upstream: `). `release-notes.sh` writes
+  (`### Build ingredients`, `### Pinned actions` or `- New upstream: `). A file the pin move
+  regenerated is no own code either when each changed line differs from its old one only by a moved
+  pin's old value turned new, or by one hex digest of 40 or more digits turned another as long
+  (packer-plugin-macosx's golden listings and its test's ingredient digest); anything else on the
+  line counts. Revisit if a golden ever carries behaviour beyond pin echoes. `release-notes.sh` writes
   `### Build ingredients` for every such pin but an upstream, with or without a repackage caller, so
   `version-check` and the publish gate agree. A repo declares pins outside that list under
   `## Conformance deviations` as `- pin:<glob>: <reason>` (shipyard: `scripts/*.pin`). Outside `port`,

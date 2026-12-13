@@ -178,15 +178,61 @@ require_moves() {   # $1 = a go.mod; true when its diff between B and SHA change
     END { exit bad }'
 }
 
+# spec: tests/check-release-version-test.sh "pinecho" -- a file a pin move regenerated (a golden listing
+#       the new version, a test's derived digest) is not own code when every changed line differs from its
+#       old one only by an old pin value turned new, or one 40+ hex digest turned another of the same length
+echo_moves() {   # $1 = a path; true when its diff between B and SHA only echoes the pin values that moved
+  [ -s "$work/pinold" ] || return 1
+  git -C "$ROOT" diff --no-color --no-ext-diff -U0 "refs/tags/$B" "$sha" -- ":(literal)$1" | awk -v O="$work/pinold" -v N="$work/pinnew" '
+    function tok(l, t,   n, s) {
+      n = 0; s = ""
+      while (match(l, /[A-Za-z0-9._+-]+/)) { s = s substr(l, 1, RSTART - 1) "\001"; t[++n] = substr(l, RSTART, RLENGTH); l = substr(l, RSTART + RLENGTH) }
+      t[0] = s l; return n
+    }
+    function hex(x) { return length(x) >= 40 && x !~ /[^0-9a-f]/ }
+    function flush(   i, j, n, m, a, b) {
+      if (nm != np) bad = 1
+      for (i = 1; i <= nm && !bad; i++) {
+        n = tok(mi[i], a); m = tok(pl[i], b)
+        if (n != m || a[0] != b[0]) { bad = 1; break }
+        for (j = 1; j <= n; j++)
+          if (a[j] != b[j] && !(a[j] in old && b[j] in new) && !(hex(a[j]) && hex(b[j]) && length(a[j]) == length(b[j]))) bad = 1
+      }
+      nm = np = 0
+    }
+    BEGIN { while ((getline x < O) > 0) old[x] = 1; while ((getline x < N) > 0) new[x] = 1 }
+    /^@@/ { if (h) flush(); h = 1; next }
+    !h { next }
+    /^-/ { l = substr($0, 2); sub(/\r$/, "", l); mi[++nm] = l; next }
+    /^\+/ { l = substr($0, 2); sub(/\r$/, "", l); pl[++np] = l; next }
+    END { if (h) flush(); exit bad || !h }'
+}
+
+pinvalues() {   # writes $work/pinold and $work/pinnew: the tokens the moved pin files that are not own code lost and gained since B
+  pathspecs pins
+  set --
+  while IFS= read -r _s; do grep -qxF -- "$_s" "$work/owned.all" || set -- "$@" ":(literal)$_s"; done <<EOF_PINS
+$(changed pins)
+EOF_PINS
+  : > "$work/pinold"; : > "$work/pinnew"
+  [ $# -gt 0 ] || return 0
+  git -C "$ROOT" diff --no-color --no-ext-diff -U0 "refs/tags/$B" "$sha" -- "$@" | awk -v O="$work/pinold" -v N="$work/pinnew" '
+    /^(---|\+\+\+) / { next }
+    /^[-+]/ { l = substr($0, 2); while (match(l, /[A-Za-z0-9._+-]+/)) { w = substr(l, RSTART, RLENGTH); if (/^-/) m[w] = 1; else p[w] = 1; l = substr(l, RSTART + RLENGTH) } }
+    END { for (w in m) if (!(w in p)) print w > O; for (w in p) if (!(w in m)) print w > N; close(O); close(N) }'
+}
+
 owned() {   # writes $work/owned: the own code changed between B and SHA, less each path:KEY pin file whose literal assignments alone moved, and each go.mod whose require versions alone moved
   pathspecs own
   changed own > "$work/owned.all"
   (cd "$ROOT" && sh "$SELF/ingredient-pins.sh") > "$work/ipins" || refuse "ingredient-pins.sh failed in $ROOT"
   : > "$work/owned"
+  pinvalues
   while IFS= read -r _f; do
     if grep -q ":" "$work/ipins" && sed -n 's/:.*//p' "$work/ipins" | grep -qxF -- "$_f" && literal_moves "$_f"; then continue; fi
     # spec: tests/check-release-version-test.sh "gomodbump" -- a Renovate Go module bump releases on its own
     case "$_f" in go.mod|*/go.mod) if require_moves "$_f"; then continue; fi ;; esac
+    if echo_moves "$_f"; then continue; fi
     printf '%s\n' "$_f" >> "$work/owned"
   done < "$work/owned.all"
 }
