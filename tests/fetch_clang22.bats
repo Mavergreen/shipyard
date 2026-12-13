@@ -196,3 +196,27 @@ unwritable_prefix() {
   run sh "$HELPER" "$PIN"
   [ "$status" -eq 2 ]
 }
+old_version() {   # $1 = a version in the cache, $2 = hours since its last use
+  mkdir -p "$WORK/clang22/$1/linux"; : > "$WORK/clang22/$1/.last-used"
+  python3 -c 'import os,sys,time; t=time.time()-float(sys.argv[2])*3600; os.utime(sys.argv[1],(t,t))' "$WORK/clang22/$1/.last-used" "$2"
+}
+@test 'a fetch into the cache stamps its version and evicts versions unused for 3 days, keeping the newest 2' {
+  old_version 22.1.8-mavericks.97 10
+  old_version 22.1.8-mavericks.96 100
+  old_version 22.1.8-mavericks.95 200
+  : > "$WORK/clang22/22.1.8-mavericks.95.lock"
+  run env CLANG22_HOST=linux sh "$HELPER" "$PIN"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ -f "$WORK/clang22/22.1.8-mavericks.99/.last-used" ]
+  [ ! -e "$WORK/clang22/22.1.8-mavericks.99.lock" ] || { echo "the run's lock outlived it"; return 1; }
+  [ -d "$WORK/clang22/22.1.8-mavericks.97" ]
+  [ ! -e "$WORK/clang22/22.1.8-mavericks.96" ] || { ls "$WORK/clang22"; return 1; }
+  [ -d "$WORK/clang22/22.1.8-mavericks.95" ] || { echo "a version whose lock is held was removed"; return 1; }
+  [[ "$output" == *"cache: removing 22.1.8-mavericks.96, unused for 3 days or more"* ]] || { echo "$output"; return 1; }
+}
+@test 'a fetch waits for another run that holds its version, and gives up naming the lock' {
+  mkdir -p "$WORK/clang22"; : > "$WORK/clang22/22.1.8-mavericks.99.lock"
+  run env CLANG22_HOST=linux SHIPYARD_LOCK_WAIT=1 sh "$HELPER" "$PIN"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"22.1.8-mavericks.99.lock is still held after 1s"* ]] || { echo "$output"; return 1; }
+}

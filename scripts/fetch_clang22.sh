@@ -21,7 +21,9 @@
 #          against the release's SHA256SUMS; an installed /usr/local/mavergreen/clang22-cross (clang22 on
 #          10.9) at that release is used instead, and CLANG22_INSTALLED replaces that path. A Mac fetch
 #          is unpacked once into ${MAVERGREEN_CLANG22_CACHE:-~/Library/Caches/mavergreen-clang22}/VERSION
-#          and kept, so a CI cache of that directory skips the download. CLANG22_HOST (linux, mac or
+#          and kept, so a CI cache of that directory skips the download. A run that fetches into the cache
+#          stamps VERSION/.last-used and holds VERSION.lock while it runs, and removes the cache's other
+#          versions unused for 3 days, keeping the newest 2 (cache-versions.sh). CLANG22_HOST (linux, mac or
 #          mac109) replaces the host's own answer. Whatever the path, the printed prefix holds each SDK
 #          its bin/clang.cfg and bin/clang++.cfg name as -isysroot <CFGDIR>/../SDKs/NAME: an installed
 #          prefix with no SDKs links it to ../SHORT/SDKs, SHORT the SDK product beside it that
@@ -71,6 +73,13 @@ can_make() {
   { [ -d "$_a" ] && [ -w "$_a" ]; } || sudo_works
 }
 . "$S/sdk-pins.sh"
+. "$S/mavericks_fetch.sh"
+. "$S/cache-versions.sh"
+trap shipyard_cache_done EXIT
+cached() {   # stamps and locks $W for this run, and evicts versions of the cache no run used lately
+  shipyard_cache_use "${W%/*}" "$V" || exit 1
+  shipyard_cache_prune "${W%/*}" "$V"
+}
 wire_sdk() {
   _ws=""
   for _wa in x86_64 arm64; do
@@ -124,6 +133,7 @@ from_pkg() {
     hand_back "$inst"
   fi
   d="$W/$1"
+  cached
   sh "$S/fetch_product_pkg.sh" --asset "$2" "$1" "$V" "$d" >/dev/null || die "could not fetch and verify $2"
 }
 case "$host" in
@@ -166,6 +176,7 @@ case "$host" in
     fi
     if [ -n "${MAVERGREEN_CLANG22_CACHE:-}" ]; then
       d="$W/linux"
+      cached
       sh "$S/fetch_product_tar.sh" clang22 "$V" "$d" >/dev/null || die "could not fetch and verify $asset"
     fi ;;
   mac109) from_pkg clang22 "mavericks-clang-22-native-$V.pkg" ;;
