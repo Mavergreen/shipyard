@@ -152,7 +152,7 @@ EOF
     # spec: SKILL.md "Release notes" -- the kind is next/kind when a commit since the
     #       newest tag; one left from an earlier release is that release's, and a directory named for a
     #       step is refused by check-release-version.sh.
-    tag="$step_patch"; why="no kind declared, so the patch step from $base; a publishing run refuses it"
+    tag="$step_patch"; why="no kind declared, so the patch step from $base; a publishing run refuses it unless only ingredients moved"
     sh "$SELF/release-notes-entries.sh" --root "$ROOT" --notes "$rel" --base "$tb" --rev "$rev" > "$work/entries" || exit 1
     if grep -qx kind "$work/entries"; then
       word="$(git -C "$ROOT" show "$rev:$rel/next/kind" | awk '

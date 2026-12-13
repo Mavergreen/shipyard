@@ -1631,7 +1631,10 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   2026-12-13). `rebuild` and `requires/<short>` repeat the same way. Revisit if a touch that was not
   a declaration (a mass reformat of `next/`) ships a stale kind. The agent writing the notes classifies from the diff
   since that tag: removed or changed public behaviour is `major`; new behaviour is `minor`; fixes only is
-  `patch`. It may be wrong; it may not skip. A semver release with no `kind` is refused.
+  `patch`. It may be wrong; it may not skip. A semver release with no `kind` is refused, unless no
+  own code changed since that tag: an ingredient-only release (a Renovate bump) has no interface
+  change to declare, so it is the patch step, and a declared `kind` still wins. Revisit if a semver
+  product's ingredient bump needs `minor` or `major` more than once.
 
   A repo that tags products separately (swift) nests the same under `release-notes/<short>/`, `notice`
   included, and passes `--short <short>` to `release-notes.sh`; given it, and when that directory

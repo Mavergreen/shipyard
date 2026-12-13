@@ -261,7 +261,9 @@ if [ "$PUBLISHING" = yes ]; then
     || refuse "$D is already tagged on another commit ($_t), so this run would republish a release — derive the next version with release-version.sh --mode local"
 fi
 
-if [ "$scheme" = semver ] && ! grep -qx kind "$work/entries"; then
+# spec: tests/check-release-version-test.sh "semverpinonly" -- with no own code changed since B, only
+#       ingredients moved, so there is no interface change to declare: the release is the patch step
+if [ "$scheme" = semver ] && ! grep -qx kind "$work/entries" && { [ -z "$B" ] || { owned; [ -s "$work/owned" ]; }; }; then
   refuse "semver release $D has no kind — write major, minor or patch to $NR/next/kind (to repeat the kind the last release shipped, git rm it in one commit and add it back in the next)"
 fi
 

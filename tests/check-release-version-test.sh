@@ -401,6 +401,14 @@ chk 1 "semver release v1.2.6 has no kind — write major, minor or patch to rele
   --product x --version v1.2.6 --sha HEAD --publishing yes
 chk 0 "" "semverkind, not publishing" --product x --version v1.2.6 --sha HEAD --publishing no
 
+semver_repo semverpinonly
+at 2026-10-13T12:00:00Z components/cctools/version
+chk 0 "ok — v1.2.6" "an ingredient-only release has no API change to declare, so it is the patch step without a kind" \
+  --product x --version v1.2.6 --sha HEAD --publishing yes
+mkdir -p "$R/release-notes/next"; printf 'minor\n' > "$R/release-notes/next/kind"
+bump "kind"
+chk 0 "ok — v1.3.0" "a declared kind still wins over an ingredient-only release" --product x --version v1.3.0 --sha HEAD --publishing yes
+
 ships() {   # $1 = yes or no, $2 = what it proves; further args, run in $R
   _want="$1"; _why="$2"; shift 2
   _rc=0; (cd "$R" && sh "$C" --shipping --product x --sha HEAD "$@") >"$w/out" 2>&1 || _rc=$?
