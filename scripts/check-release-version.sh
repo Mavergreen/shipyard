@@ -237,7 +237,7 @@ for _e in "$nr"/*; do
 done
 sh "$SELF/release-notes-entries.sh" --root "$ROOT" --notes "$NR" --base "$B" --rev "$sha" > "$work/entries" 2>"$work/err" \
   || refuse "$(sed -n '1s/^release-notes-entries: //p' "$work/err")"
-# spec: QUEUE 282 -- a note whose name the release skips is named, not reported as "no release notes"
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Release notes" -- a note whose name the release skips is named, not reported as "no release notes"
 while IFS= read -r _e; do
   case "$_e" in
     changes/*) printf '%s\n' "${_e#changes/}" | grep -qxE '[a-z0-9-]+' \
@@ -245,7 +245,7 @@ while IFS= read -r _e; do
   esac
 done < "$work/entries"
 
-# spec: QUEUE 280 -- a pull request learns what main's release will refuse: its notes are checked as a
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Release notes" -- a pull request learns what main's release will refuse: its notes are checked as a
 #       publish would check them, on the merge commit, and reported as a warning
 if [ "$PUBLISHING" = no ]; then
   if [ "${GITHUB_EVENT_NAME:-}" != pull_request ]; then

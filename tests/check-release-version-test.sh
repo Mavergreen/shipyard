@@ -98,7 +98,7 @@ chk 1 "no release notes for 20261124.1 — add release-notes/next/changes/<slug>
 at 2026-11-24T14:00:00Z release-notes/next/changes/stop-stays
 chk 0 "check-release-version: ok — 20261124.1" "committed notes pass" --product x --version 20261124.1 --sha HEAD --publishing yes
 
-# spec: QUEUE 280 -- a pull request is told, as a warning, what main's release would refuse
+# spec: SKILL.md "Release notes" -- a pull request is told, as a warning, what main's release would refuse
 selfdate_repo prnotes
 at 2026-11-24T12:00:00Z payload/x
 GITHUB_EVENT_NAME=pull_request; export GITHUB_EVENT_NAME
@@ -115,7 +115,7 @@ unset GITHUB_EVENT_NAME
 chk 0 "not publishing, so notes are not required" "a push that does not publish is not asked for notes" \
   --product x --version 20261124.1 --sha HEAD --publishing no
 
-# spec: QUEUE 282 -- a note whose name the release would skip is named, on every run
+# spec: SKILL.md "Release notes" -- a note whose name the release would skip is named, on every run
 selfdate_repo badslug
 at 2026-11-24T12:00:00Z payload/x release-notes/next/changes/linux-libLTO
 chk 1 "release-notes/next/changes/linux-libLTO: a note's name must match [a-z0-9-]+, or the release skips it — git mv it to a lowercase name" \
