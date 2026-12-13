@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- stevedore reads the pkgs and manifests; the installer and provisioner commands run where it does
-#   usage: install-products.sh [--root DIR] [--dry-run] SHORT@TAG...
+#   usage: install-products.sh [--root DIR] [--dry-run] [--pin SHORT@TAG]... SHORT@TAG...
 #          Installs each named Mavergreen product at exactly its release TAG and, first, everything it
 #          requires, transitively. A product's requires are the `requires` array of the mavergreen.plist
 #          in its release pkg (SHORT or SHORT>=FLOOR); a require already installed under DIR (default /)
@@ -49,6 +49,12 @@
 #          (hw.optional.arm64, never uname -m, which Rosetta translates; MAVERGREEN_HOST_ARCH replaces it);
 #          on Linux, none.
 #          INSTALL_PRODUCTS_HOST (linux or mac) replaces the host's own answer from uname -s.
+#          --pin SHORT@TAG (repeatable) holds a product the named ones require, at any depth, at exactly
+#          TAG instead of its latest release, without naming it for install: it is installed only if
+#          something requires it, kept when already installed at that version, and must meet every floor,
+#          as a named product must. A pin nothing requires is reported on stderr and ignored. A product
+#          resolved to its latest release is reported on stderr once the requires settle, one line each,
+#          with the --pin that would hold it there, so a run log records every floating version.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/mavericks_fetch.sh"
@@ -65,11 +71,12 @@ requires_arch() {
 [ -z "${INSTALL_PRODUCTS_SOURCE_ONLY:-}" ] || return 0
 usage() { echo "usage: install-products.sh [--root DIR] [--dry-run] SHORT@TAG..." >&2; exit 2; }
 die() { echo "install-products: $*" >&2; exit 1; }
-ROOT=/; DRY=""
+ROOT=/; DRY=""; PINS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) [ $# -ge 2 ] && [ -n "$2" ] || usage; ROOT=$2; shift 2 ;;
     --dry-run) DRY=1; shift ;;
+    --pin) [ $# -ge 2 ] && [ -n "$2" ] || usage; PINS="$PINS $2"; shift 2 ;;
     --) shift; break ;;
     -*) usage ;;
     *) break ;;
@@ -77,7 +84,9 @@ while [ $# -gt 0 ]; do
 done
 [ $# -gt 0 ] || usage
 seen=" "
-for p in "$@"; do
+# spec: tests/install-products-test.sh "pin" -- a --pin is checked as a named product is, and the two
+#       may not disagree about one product's tag
+for p in $PINS "$@"; do
   s="${p%%@*}"; t="${p#*@}"
   case "$p" in *@*) : ;; *) echo "install-products: '$p' is not SHORT@TAG" >&2; usage ;; esac
   case "$s" in ''|-*|*[!a-z0-9-]*) echo "install-products: '$p' names no product" >&2; usage ;; esac
@@ -101,7 +110,10 @@ trap 'rm -rf "$T" ${stg:+"$stg"} ${lk:+"$lk"}' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$T/pin" "$T/carry" "$T/m" "$T/w" "$T/pkg" "$T/tag"
-for p in "$@"; do printf '%s\n' "${p#*@}" > "$T/pin/${p%%@*}"; done
+mkdir "$T/pinonly" "$T/float"
+for p in $PINS; do printf '%s\n' "${p#*@}" > "$T/pin/${p%%@*}"; : > "$T/pinonly/${p%%@*}"; done
+for p in "$@"; do printf '%s\n' "${p#*@}" > "$T/pin/${p%%@*}"; rm -f "$T/pinonly/${p%%@*}"; done
+pinned() { if [ -f "$T/pinonly/$1" ]; then echo pinned; else echo named; fi; }
 
 reg() {
   _rv="$(sh "$SELF/product-name.sh" "$1" "$2")" && return 0
@@ -239,7 +251,7 @@ resolve() {
   if [ -f "$T/done/$s" ]; then
     v="$(cat "$T/done/$s")"
     if [ -z "$fl" ] || [ "$v" = - ] || ge "$v" "$fl" "$s"; then return 0; fi
-    [ ! -f "$T/pin/$s" ] || die "$s is named at $(cat "$T/pin/$s") (version $v), below $s>=$fl${by:+ required by $by}"
+    [ ! -f "$T/pin/$s" ] || die "$s is $(pinned "$s") at $(cat "$T/pin/$s") (version $v), below $s>=$fl${by:+ required by $by}"
     printf '%s\n' "$fl" > "$T/carry/$s"
     exit 3
   fi
@@ -266,7 +278,7 @@ resolve() {
     manifest "$s" "$repo" "$tag" "$id"; src=$_mf; cp "${_mf%.plist}.pkgpath" "$T/pkg/$s"
     printf '%s\n' "$tag" > "$T/tag/$s"
     mver "$src" "$s"; v=$_v
-    [ -z "$fl" ] || ge "$v" "$fl" "$s" || die "$s is named at $tag (version $v), below $s>=$fl${by:+ required by $by}"
+    [ -z "$fl" ] || ge "$v" "$fl" "$s" || die "$s is $(pinned "$s") at $tag (version $v), below $s>=$fl${by:+ required by $by}"
     if [ "$inst" = "$v" ]; then act=keep; else act=install; fi
   elif [ -n "$inst" ] && { [ -z "$fl" ] || ge "$inst" "$fl" "$s"; }; then
     act=keep; v=$inst; src=$ip
@@ -280,6 +292,7 @@ resolve() {
     mver "$src" "$s"; v=$_v
     [ -z "$fl" ] || ge "$v" "$fl" "$s" \
       || die "$s>=$fl${by:+ (required by $by)} cannot be met: the latest release of Mavergreen/$repo is $tag, version $v"
+    printf '%s %s\n' "$tag" "$by" > "$T/float/$s"
     act=install
   fi
   if [ -n "$src" ]; then
@@ -304,7 +317,7 @@ pass=0
 while :; do
   pass=$((pass + 1))
   [ "$pass" -le 50 ] || die "the requires did not settle after 50 passes: $(cd "$T/carry" && for f in *; do printf '%s>=%s ' "$f" "$(cat "$f")"; done)"
-  rm -rf "$T/done" "$T/floor"; mkdir "$T/done"; cp -R "$T/carry" "$T/floor"; : > "$T/plan"
+  rm -rf "$T/done" "$T/floor" "$T/float"; mkdir "$T/done" "$T/float"; cp -R "$T/carry" "$T/floor"; : > "$T/plan"
   rc=0
   for p in "$@"; do
     ( resolve "${p%%@*}" "" "" ) || { rc=$?; break; }
@@ -312,6 +325,15 @@ while :; do
   [ "$rc" -eq 3 ] || break
 done
 [ "$rc" -eq 0 ] || exit 1
+for f in "$T/float"/*; do
+  [ -f "$f" ] || continue
+  read -r _ft _fb < "$f"; _fs="${f##*/}"
+  echo "install-products: $_fs is at its latest release, $_ft${_fb:+ (required by $_fb)}; --pin $_fs@$_ft holds it there" >&2
+done
+for f in "$T/pinonly"/*; do
+  [ -f "$f" ] || continue
+  [ -f "$T/done/${f##*/}" ] || echo "install-products: --pin ${f##*/}@$(cat "$T/pin/${f##*/}"): nothing here requires ${f##*/}, so the pin is unused" >&2
+done
 if [ -n "$DRY" ]; then cat "$T/plan"; exit 0; fi
 
 record() { [ -z "${MAVERGREEN_INSTALLED:-}" ] || printf '%s %s\n' "$1" "$2" >> "$MAVERGREEN_INSTALLED"; }
@@ -402,8 +424,7 @@ while read -r act s rest; do
       v=$rest; pkg="$(cat "$T/pkg/$s")"
       if [ "$HOST" = linux ]; then linux_install "$s" "$v"; record "$s" "$v"; continue; fi
       echo "install-products: installing $s $v from $pkg into ${ROOT:-/}" >&2
-      # shellcheck disable=SC2086
-      $INSTALLER -pkg "$pkg" -target "${ROOT:-/}" < /dev/null >&2 || die "$s $v: the installer failed on $pkg"
+            $INSTALLER -pkg "$pkg" -target "${ROOT:-/}" < /dev/null >&2 || die "$s $v: the installer failed on $pkg"
       ;;
     provision)
       cmd="${rest#via }"
@@ -413,8 +434,7 @@ while read -r act s rest; do
         linux_sdk "$s"
       else
         before=""; [ ! -f "$pm" ] || before="$(cksum < "$pm")"
-        # shellcheck disable=SC2086
-        $SUDO $cmd < /dev/null >&2 || die "$s: '$cmd' failed"
+                $SUDO $cmd < /dev/null >&2 || die "$s: '$cmd' failed"
         [ -f "$pm" ] || die "$s: '$cmd' left no $pm"
         sdkarch "$s"
         if [ -f "$T/stale.$s" ]; then

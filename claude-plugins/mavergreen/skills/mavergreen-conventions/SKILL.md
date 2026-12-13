@@ -112,7 +112,9 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   The package test runs in full on Linux, uninstall included: export `STEVEDORE` (from `fetch_stevedore.sh`) and the pkg's postinstall and `$ROOT/usr/local/bin/mavergreen --root "$ROOT" uninstall SHORT` read the manifest with it.
 
   To install another family product, pass `with: { products: "SHORT@TAG ..." }`: its requires come
-  with it, so never hand-roll a `gh release download` plus `installer`. On Linux each product lands at
+  with it, so never hand-roll a `gh release download` plus `installer`. A require nobody pins floats to
+  its latest release, and the run log names each one; to hold one, pass `pins: "SHORT@TAG ..."`
+  (`install-products.sh --pin`), which installs nothing by itself. On Linux each product lands at
   the same `/usr/local/mavergreen/SHORT` as its pkg, owned by the runner user and marked by the pkg's
   own `mavergreen.plist`: its release's `SHORT-TAG-linux-x86_64.tar.gz` when it has one, else its pkg's
   host-neutral payload, and `sdk10-9`/`sdk11-3` from `fetch_sdk.sh`; `fetch_clang22.sh` uses that same

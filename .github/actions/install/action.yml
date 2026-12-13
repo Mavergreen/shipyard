@@ -19,6 +19,13 @@ inputs:
       requires (for example go127-cross@1.27.4-mavericks.4), on any runner; empty installs none.
     required: false
     default: ''
+  pins:
+    description: >
+      Whitespace-separated SHORT@TAG versions to hold what `products` requires at, at any depth, in
+      place of each one's latest release (install-products.sh --pin): a pin installs nothing by itself,
+      and one nothing requires is reported and ignored. With `version` set, that shipyard must have --pin.
+    required: false
+    default: ''
   version:
     description: >
       An exact shipyard release (X.Y.Z, for example 1.0.1059) to install instead of the one the
@@ -247,6 +254,7 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         PRODUCTS: ${{ inputs.products }}
+        PINS: ${{ inputs.pins }}
         INPUT_VERSION: ${{ inputs.version }}
       run: |
         set -eu
@@ -257,4 +265,6 @@ runs:
         [ -z "$INPUT_VERSION" ] || s="$SHIPYARD_SCRIPTS"
         echo "MAVERGREEN_INSTALLED=$RUNNER_TEMP/mavergreen-installed.txt" >> "$GITHUB_ENV"
         set -f
-        MAVERGREEN_INSTALLED="$RUNNER_TEMP/mavergreen-installed.txt" sh "$s/install-products.sh" $PRODUCTS
+        pinargs=()
+        for p in ${PINS:-}; do pinargs+=(--pin "$p"); done
+        MAVERGREEN_INSTALLED="$RUNNER_TEMP/mavergreen-installed.txt" sh "$s/install-products.sh" ${pinargs[@]+"${pinargs[@]}"} $PRODUCTS

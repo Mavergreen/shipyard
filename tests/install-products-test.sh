@@ -133,6 +133,46 @@ fresh; abc; latest b 3; release d 1 'b>=3'
 plan a@1 d@1 b@2
 [ "$rc" -eq 1 ] && has "b" && has ">=3" || fail "a named pin below a require's floor fails, naming both"
 
+# spec: scripts/install-products.sh --pin -- a pin holds a require below its latest without naming it
+fresh; abc; latest b 3
+plan_stdout --pin b@2 a@1
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'install b 2' 'provision c via b setup c --now' 'install a 1')" ] \
+  || fail "pin: --pin b@2 holds b at 2, below its latest 3"
+plan --pin b@2 a@1
+has "b is at its latest" && fail "pin: a pinned b is not reported as floating"
+
+fresh; abc; latest b 3
+plan a@1
+[ "$rc" -eq 0 ] && has "install-products: b is at its latest release, 3 (required by a); --pin b@3 holds it there" \
+  || fail "pin: an unpinned require at its latest is reported once, with the pin that holds it"
+[ "$(printf '%s\n' "$out" | grep -c 'b is at its latest')" -eq 1 ] || fail "pin: the floating report is printed once"
+
+fresh; abc; latest b 3; installed b 2
+plan_stdout --pin b@2 a@1
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'keep b 2' 'provision c via b setup c --now' 'install a 1')" ] \
+  || fail "pin: b installed at the pinned version is kept"
+
+fresh; abc; latest b 3
+plan --pin b@1 a@1
+[ "$rc" -eq 1 ] && has "b is pinned at 1 (version 1), below b>=2 required by a" \
+  || fail "pin: a pin below a require's floor fails, saying pinned, not named"
+
+fresh; abc; latest b 3; release x 1
+plan_stdout --pin x@1 a@1
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'install b 3' 'provision c via b setup c --now' 'install a 1')" ] \
+  || fail "pin: an unused pin installs nothing"
+plan --pin x@1 a@1
+has "--pin x@1: nothing here requires x, so the pin is unused" || fail "pin: an unused pin is reported"
+
+fresh; abc; latest b 3
+plan --pin b@2 a@1 b@3
+[ "$rc" -eq 2 ] && has "b is named at two tags" || fail "pin: a pin and a named product disagreeing on b is a usage error"
+plan_stdout --pin b@3 a@1 b@3
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'install b 3' 'provision c via b setup c --now' 'install a 1')" ] \
+  || fail "pin: a pin that agrees with a named product is fine"
+plan --pin b a@1
+[ "$rc" -eq 2 ] || fail "pin: --pin without @TAG is a usage error"
+
 fresh; release a 1 b; release x 1; release x 5; latest x 5; installed x 1
 release b 3 x; latest b 3; release d 1 'b>=3'
 installed b 1 '  <key>requires</key>\n  <array>\n    <string>x&gt;=5</string>\n  </array>\n'

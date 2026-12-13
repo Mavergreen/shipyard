@@ -2,7 +2,8 @@
 # platform: host-agnostic
 #   usage: install-action-products-test.sh
 #          install@v1's optional `products` input installs named products and their requires on every
-#          runner, after shipyard on macOS. Exit 0 clean, 1 on failure.
+#          runner, after shipyard on macOS, and `pins` holds their requires at chosen tags. Exit 0 clean,
+#          1 on failure.
 # spec: tests/install-products-test.sh
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -38,6 +39,14 @@ if prod and shipyard:
         bad.append("the products step must run only when products is non-empty")
     if "runner.os" in (m.get("if") or ""):
         bad.append("the products step must run on every runner, Linux included")
+    # spec: scripts/install-products.sh --pin -- `pins` reaches the script through env, one --pin each
+    if "inputs.pins" not in str(m.get("env")):
+        bad.append("pins must reach the script through env, not interpolated into the script")
+    if "--pin" not in run(m):
+        bad.append("the products step must pass each pin as --pin")
+pin = (a.get("inputs") or {}).get("pins")
+if pin is None or pin.get("required") or pin.get("default") != "":
+    bad.append("`pins` must be an optional input defaulting to the empty string")
 if [s for s in steps if "needs a macOS runner" in run(s)]:
     bad.append("no step may refuse products on a non-macOS runner")
 if bad:
