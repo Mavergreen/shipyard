@@ -8,9 +8,10 @@ description: >
   cmake. The optional
   `products` input also installs named family products (SHORT@TAG) and their requires, on macOS
   and Linux alike, each at /usr/local/mavergreen/SHORT. The optional `version` input (X.Y.Z) installs
-  exactly that shipyard release instead of the ref's, so a workflow's later jobs can pass the first
-  job's `version` output and get the same shipyard even when a release lands mid-run; either way the
-  installed version is the `version` output and SHIPYARD_VERSION.
+  exactly that shipyard release instead of the ref's. Without it, @v1 installs the newest release
+  published by the time the run was created, so every job of a run, and a re-run, gets the same
+  shipyard however many releases land meanwhile. Either way the installed version is the `version`
+  output and SHIPYARD_VERSION.
 
 inputs:
   products:
@@ -50,6 +51,27 @@ runs:
         set -eu
         [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
           || { echo "::error::version '$INPUT_VERSION' is not an exact shipyard release X.Y.Z"; exit 1; }
+
+    # spec: tests/install-action-run-version-test.sh -- with no `version`, a moving ref (@v1) installs
+    #       the newest release published by the run's created_at, which a re-run keeps, so a release
+    #       mid-run cannot split a run; when GitHub cannot say, it warns and installs the ref's.
+    - id: mav-run-version
+      if: inputs.version == ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -eu
+        root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        ref='${{ github.action_ref }}'
+        ref="${ref:-$(basename "$root")}"
+        [[ "$ref" =~ ^v[0-9]+$ ]] || exit 0
+        if v="$(sh "$root/scripts/resolve-run-version.sh" "${ref#v}" 2>"$RUNNER_TEMP/run-version.err")"; then
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "shipyard $v: the newest release published when this run was created"
+        else
+          echo "::warning::cannot tell which shipyard this run started with ($(tr '\n' ' ' < "$RUNNER_TEMP/run-version.err")); installing the latest $ref, so a release landing mid-run can give this run's jobs different shipyards"
+        fi
 
     # spec: tests/linux-prerequisites-test.sh -- every family Linux build needs the same tools, so
     #       this checks them all up front and installs the missing ones, or fails once naming them all.
@@ -114,7 +136,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_VERSION: ${{ inputs.version || steps.mav-run-version.outputs.version }}
       run: |
         set -eu
         # platform: this action is checked out at github.action_path = <repo>/.github/actions/install;
@@ -189,7 +211,7 @@ runs:
       if: runner.os != 'macOS'
       shell: bash
       env:
-        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_VERSION: ${{ inputs.version || steps.mav-run-version.outputs.version }}
       run: |
         set -eu
         root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
@@ -255,7 +277,7 @@ runs:
         GH_TOKEN: ${{ github.token }}
         PRODUCTS: ${{ inputs.products }}
         PINS: ${{ inputs.pins }}
-        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_VERSION: ${{ inputs.version || steps.mav-run-version.outputs.version }}
       run: |
         set -eu
         root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"

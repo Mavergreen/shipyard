@@ -76,12 +76,10 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   (`/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts`). Consume the CMake
   side with `find_package` — **no `CMAKE_PREFIX_PATH`, no vendored copy, no hand-run `--install`.**
 
-  **Multi-job workflows pass the first job's shipyard version to later jobs.** Each job resolves `@v1`
-  on its own, so a shipyard release mid-run gives later jobs different scripts (Recaulk's
-  fixture-honesty check caught it). The first job exports the action's `version` output (also
-  `$SHIPYARD_VERSION`, on macOS and Linux) as a job output; each later job passes it as
-  `with: { version: ... }`, which installs exactly that release (on Linux from its tag's own source).
-  Revisit when GitHub lets `uses:` take an expression.
+  **Every job in a run installs the same shipyard.** With no `version`, `@v1` installs the newest
+  release published by the run's `created_at` (a re-run keeps it), so a release mid-run cannot split
+  a run; when GitHub cannot say, it warns and installs the latest. `with: { version: X.Y.Z }` still
+  wins. Revisit if one run's jobs report different `$SHIPYARD_VERSION`s with no such warning.
 
   **Linux build: the same steps as on macOS, nothing product-specific.**
 
