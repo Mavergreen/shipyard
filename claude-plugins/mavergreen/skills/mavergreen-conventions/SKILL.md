@@ -1332,11 +1332,9 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   and `release-state.sh` **exits 2 naming both paths** when it does not. Otherwise a product could
   track one file for its digest while the version came from another, and then publish `N+1` of the
   *previous* upstream carrying the new upstream's contents. So a product whose upstream is not
-  `UPSTREAM_VERSION` — container-tools and tailscale (`components/<name>/version`) — must set
-  `$MAVERICKS_UPSTREAM_FILE` in **both** places it renders
-  state: wherever it calls `version.sh`, *and* wherever it calls `release-state.sh` (in `release.yml`,
-  and via `reconcile.yml`'s `upstream-file` input, which sets it for that workflow's state step).
-  Setting it in only one is the drift the check exists to catch.
+  `UPSTREAM_VERSION` — container-tools and tailscale (`components/<name>/version`) — sets
+  `$MAVERICKS_UPSTREAM_FILE` everywhere it renders state. `mavergreen-fleet check`
+  (`upstream-file-both-places`) enforces this.
   **One exception: a derived pin.** A repo whose upstream is DERIVED from a committed pin —
   ca-certs' `NSS_TAG`, ed25519's `UPSTREAM_COMMIT` — commits the pin, not `version.sh`'s input, so
   `upstream` may name that pin file even though it differs from `${MAVERICKS_UPSTREAM_FILE:-UPSTREAM_VERSION}`,
@@ -1690,7 +1688,7 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   links when a `KEY=VALUE` pin carries `REPO=https://github.com/<owner>/<repo>` beside its `REF`, `TAG`
   or `VERSION`; when a Renovate `customManager` on `github-releases`, `github-release-attachments` or
   `github-tags` owns it and its `extractVersionTemplate` is literal text around one `(?<version>…)`
-  group (a manager whose upstream always tags with a `v` says `^v`, not `^v?`); or when it is a whole
+  group (`renovate-extract-literal` enforces it); or when it is a whole
   file of this repo, or a KEY no manager owns, which links this repo's compare view. Otherwise
   declare a reason under `INGREDIENTS.md`'s `## Conformance deviations`:
   `- unlinked:<pin path>[:KEY]: <reason>`, and the bullet ends `(no change notes: <reason>)`. The
@@ -2859,10 +2857,8 @@ outgoing version is relinked; if that relink fails, the preinstall says so and n
 `mavergreen link <product>` as the remedy. A failing postinstall hook fails the install, but
 Installer does not roll back: the product stays installed and linked, and whatever the hook did
 before it failed stays done. So a best-effort step ends `|| true`, and an essential one records its
-failure: the hook starts `_rc=0`, the step ends `|| _rc=1`, and the hook ends `[ "$_rc" -eq 0 ]`. A
-guard is written as `if [ -z "$ROOT" ]; then …; fi`, never as `[ -z "$ROOT" ] && …` on the last line
-(that line is false on another volume). A hook contains no `exit` and no `set -e`: the subshell sits
-left of `||`, so `set -e` inside it is silently ignored, not enforced.
+failure. `mavergreen-fleet check` (`hook-no-exit`, `hook-root-guard`) enforces this, and its findings
+give the `_rc` recipe and the guard's spelling.
 
 ### Kexts that load at boot
 
@@ -3570,13 +3566,12 @@ search shows the family topics are not the ones people use.
 13. Declare release state (see "A release is a declared state, not an event" above): add a
     `## Declared state` section to `INGREDIENTS.md` (`- upstream: UPSTREAM_VERSION`, or the version
     file the product commits if it is its own source); call `release-state-record.sh --notes-file
-    dist/RELEASE_NOTES.md --digest "$(release-state.sh)"` in the build job, BEFORE
-    `sign_and_appcast.sh` — never at publish time; mark the repo's existing release once, with
+    dist/RELEASE_NOTES.md --digest "$(release-state.sh)"` in the build job
+    (`state-recorded-before-appcast` enforces the order); mark the repo's existing release once, with
     `release-state-record.sh --tag T --digest "$(release-state.sh --ref T)"`, so the backstop's first
     night finds it (a version match will NOT be inferred on your behalf); **if the upstream is not
-    `UPSTREAM_VERSION`** (container-tools, tailscale, golang), set `$MAVERICKS_UPSTREAM_FILE` in
-    **both** places state is rendered — the `release.yml` step that calls `release-state.sh`, and the
-    `reconcile.yml` caller's `upstream-file:` input — because `release-state.sh` exits 2 when the
+    `UPSTREAM_VERSION`** (container-tools, tailscale, golang), set `$MAVERICKS_UPSTREAM_FILE`
+    everywhere state is rendered (`upstream-file-both-places` enforces it) — because `release-state.sh` exits 2 when the
     declared `upstream` is not the file `version.sh` reads, so setting it for `version.sh` alone
     hard-fails the backstop nightly from its first run (the one alternative: a repo whose upstream
     is a committed pin `version.sh` never reads directly — ca-certs, ed25519 — declares `upstream`
