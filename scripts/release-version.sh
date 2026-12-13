@@ -149,7 +149,7 @@ EOF
     step_major="$pfx$((bx + 1)).0.0"; step_minor="$pfx$bx.$((by + 1)).0"; step_patch="$pfx$bx.$by.$((bz + 1))"
     nr="$ROOT/release-notes"; [ ! -d "$nr/$PRODUCT" ] || nr="$nr/$PRODUCT"
     rel="${nr#"$ROOT"/}"
-    # spec: SKILL.md "Release notes" -- the kind is next/kind when it was added or changed since the
+    # spec: SKILL.md "Release notes" -- the kind is next/kind when a commit since the
     #       newest tag; one left from an earlier release is that release's, and a directory named for a
     #       step is refused by check-release-version.sh.
     tag="$step_patch"; why="no kind declared, so the patch step from $base; a publishing run refuses it"

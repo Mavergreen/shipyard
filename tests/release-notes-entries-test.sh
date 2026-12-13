@@ -63,6 +63,21 @@ changes/from-branch-b
 rebuild
 requires/zlib" --shipped --base v1.1.0 --rev HEAD
 
+# spec: SKILL.md "Release notes" -- kind, rebuild and requires repeat when a commit since the tag touched them
+(cd "$R" && git tag v1.1.1) || exit 1
+want "a kind, rebuild and requires no commit since the tag touched do not ship" "" --base v1.1.1 --rev HEAD
+(cd "$R" && git rm -q release-notes/next/kind release-notes/next/rebuild release-notes/next/requires/zlib && git commit -qm shipped) || exit 1
+put kind "patch"
+put rebuild "Rebuild everything."
+put requires/zlib "1.3"
+want "removed and added back unchanged, they ship again" "kind
+rebuild
+requires/zlib" --base v1.1.1 --rev HEAD
+want "--shipped leaves them out" "changes/from-branch-a
+changes/from-branch-b" --shipped --base v1.1.1 --rev HEAD
+(cd "$R" && git tag v1.1.2) || exit 1
+want "and stop shipping once the next tag holds them" "" --base v1.1.2 --rev HEAD
+
 mkdir -p "$R/release-notes/widget/next/changes" && printf 'Nested.\n' > "$R/release-notes/widget/next/changes/nested"
 (cd "$R" && git add -A && git commit -qm nested) || exit 1
 _rc=0; _got="$(sh "$E" --root "$R" --notes release-notes/widget --base v1.1.0 --rev HEAD)" || _rc=$?

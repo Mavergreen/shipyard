@@ -262,7 +262,7 @@ if [ "$PUBLISHING" = yes ]; then
 fi
 
 if [ "$scheme" = semver ] && ! grep -qx kind "$work/entries"; then
-  refuse "semver release $D has no kind — write major, minor or patch to $NR/next/kind"
+  refuse "semver release $D has no kind — write major, minor or patch to $NR/next/kind (to repeat the kind the last release shipped, git rm it in one commit and add it back in the next)"
 fi
 
 ALLOW=""; [ "$PRODUCT" != shipyard ] || ALLOW="--allow shipyard"

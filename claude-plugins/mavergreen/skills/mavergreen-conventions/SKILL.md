@@ -1591,7 +1591,7 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
 
   **A release's notes are the entries under `next/` added since the previous release tag**, read from
   git history by `release-notes-entries.sh` (`kind`, `rebuild` and `requires/<short>` also count when
-  changed). No branch names the version it will ship as, so branches in flight never collide and a
+  a commit since that tag touched them). No branch names the version it will ship as, so branches in flight never collide and a
   release that lands first never strands another's notes. Shipped entries stay in `next/` until
   fleet's `notes-shipped` warns, then go with `git rm`; a shipped `changes/<slug>` is never edited (a
   new sentence is a new slug), and deleting one ships nothing. A directory named for a released tag is
@@ -1621,8 +1621,12 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   users notice ships with no committed note.
 
   **semver writes `release-notes/next/kind`**: one word, `major`, `minor` or `patch`, and the version is
-  exactly that step from the newest semver tag. A `kind` unchanged since that tag is the last release's,
-  so it is the patch step and a publishing run refuses it. The agent writing the notes classifies from the diff
+  exactly that step from the newest semver tag. A `kind` no commit since that tag touched is the last
+  release's, so it is the patch step and a publishing run refuses it. To declare the same kind again,
+  `git rm` it in one commit and add it back in a later one: a file byte-identical to the tag's shows
+  in no diff, so only its history says it was declared (magic-trackpad2, two patches in a row,
+  2026-12-13). `rebuild` and `requires/<short>` repeat the same way. Revisit if a touch that was not
+  a declaration (a mass reformat of `next/`) ships a stale kind. The agent writing the notes classifies from the diff
   since that tag: removed or changed public behaviour is `major`; new behaviour is `minor`; fixes only is
   `patch`. It may be wrong; it may not skip. A semver release with no `kind` is refused.
 

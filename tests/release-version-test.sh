@@ -201,6 +201,23 @@ stderr_has "no kind declared"
 kind next/kind 'minor\n'
 want v2.1.0 "a next/kind changed since the last release is this one's" --product x
 
+# spec: SKILL.md "Release notes" -- the same kind twice in a row: git rm it, then add it back
+semver_repo twopatch v0.7.0
+kind next/kind 'patch\n'
+want v0.7.1 "the first patch" --product x
+git -C "$R" tag v0.7.1
+at 2026-10-14T12:00:00Z src/main.c
+want v0.7.2 "a patch kind no commit since v0.7.1 touched is not declared" --product x
+stderr_has "no kind declared"
+git -C "$R" rm -q release-notes/next/kind; git -C "$R" commit -qm "kind shipped"
+kind next/kind 'patch\n'
+want v0.7.2 "a patch kind removed and added back since v0.7.1 is declared" --product x
+stderr_has "per release-notes/next/kind"
+git -C "$R" tag v0.7.2
+at 2026-10-15T12:00:00Z src/main.c
+want v0.7.3 "the re-declared kind, untouched since v0.7.2 shipped it, is stale again" --product x
+stderr_has "no kind declared"
+
 semver_repo semverstepdir v1.2.5
 kind v1.3.0/kind 'minor\n'
 want v1.2.6 "a directory named for a step is not read" --product x
