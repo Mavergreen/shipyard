@@ -109,8 +109,13 @@ chk 0 "check-release-version: ok — 20261124.1 (committed notes in release-note
   "a pull request with notes passes" --product x --version 20261124.1 --sha HEAD --publishing no
 grep -qF "::warning" "$w/out" && { echo "FAIL: a pull request with notes was warned"; cat "$w/out"; exit 1; }
 printf 'see `foo`\n' > "$R/release-notes/next/changes/payload-fix"; git -C "$R" commit -qam "backticks"
-chk 0 "::warning title=release notes::check-release-version: release-notes/next/changes/payload-fix:" \
-  "a pull request with a bad sentence is warned" --product x --version 20261124.1 --sha HEAD --publishing no
+chk 1 "check-release-version: release-notes/next/changes/payload-fix:" \
+  "prsentence: a pull request with a bad sentence fails" --product x --version 20261124.1 --sha HEAD --publishing no
+grep -qF "::warning" "$w/out" && { echo "FAIL: a bad sentence fails a pull request, not a warning"; cat "$w/out"; exit 1; }
+printf '%s\n' "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty thirty-one." \
+  > "$R/release-notes/next/changes/payload-fix"; git -C "$R" commit -qam "31 words"
+chk 1 "release-notes/next/changes/payload-fix:" "prsentence: a pull request with a 31-word note fails" \
+  --product x --version 20261124.1 --sha HEAD --publishing no
 unset GITHUB_EVENT_NAME
 chk 0 "not publishing, so notes are not required" "a push that does not publish is not asked for notes" \
   --product x --version 20261124.1 --sha HEAD --publishing no

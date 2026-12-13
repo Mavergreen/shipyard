@@ -51,6 +51,9 @@ refuse() {
   fi
   echo "check-release-version: $1" >&2; exit 1
 }
+# spec: tests/check-release-version-test.sh "prsentence" -- a note that is there but that release-notes.sh
+#       would refuse fails a pull request too: unlike a missing note, nothing about the merge excuses it
+refuse_always() { ADVISE=no; refuse "$1"; }
 
 ROOT="."; MODE="auto"; PRODUCT=""; V=""; SHA=""; PUBLISHING=""; NOTES=""; SHIPPING=no
 while [ $# -gt 0 ]; do
@@ -294,7 +297,8 @@ while IFS= read -r _e; do
 done < "$work/entries"
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Release notes" -- a pull request learns what main's release will refuse: its notes are checked as a
-#       publish would check them, on the merge commit, and reported as a warning
+#       publish would check them, on the merge commit: a missing note or kind is a warning (the merge may
+#       not publish), a note release-notes.sh would refuse fails the job
 if [ "$PUBLISHING" = no ]; then
   if [ "${GITHUB_EVENT_NAME:-}" != pull_request ]; then
     echo "check-release-version: ok — $V (not publishing, so notes are not required)"
@@ -324,7 +328,7 @@ done < "$work/entries"
 for _e in "$@"; do
   # shellcheck disable=SC2086  # ALLOW is empty or one flag and its word
   (cd "$ROOT" && sh "$SELF/check-release-sentence.sh" $ALLOW "$_e") 2>"$work/sentence" \
-    || refuse "$(sed -n '1s/^check-release-sentence: //p' "$work/sentence") — release-notes.sh would refuse it; see SKILL.md \"Release notes\""
+    || refuse_always "$(sed -n '1s/^check-release-sentence: //p' "$work/sentence") — release-notes.sh would refuse it; see SKILL.md \"Release notes\""
 done
 
 if grep -qE '^changes/[a-z0-9-]+$' "$work/entries"; then
