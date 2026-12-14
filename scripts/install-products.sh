@@ -1,6 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic -- stevedore reads the pkgs and manifests; the installer and provisioner commands run where it does
 #   usage: install-products.sh [--root DIR] [--dry-run] [--pin SHORT@TAG]... SHORT@TAG...
+#          install-products.sh --fetch-to DEST [--pin SHORT@TAG]... SHORT@TAG...
 #          Installs each named Mavergreen product at exactly its release TAG and, first, everything it
 #          requires, transitively. A product's requires are the `requires` array of the mavergreen.plist
 #          in its release pkg (SHORT or SHORT>=FLOOR); a require already installed under DIR (default /)
@@ -55,6 +56,11 @@
 #          as a named product must. A pin nothing requires is reported on stderr and ignored. A product
 #          resolved to its latest release is reported on stderr once the requires settle, one line each,
 #          with the --pin that would hold it there, so a run log records every floating version.
+#          --fetch-to DEST installs nothing: it plans for a fresh x86_64 Mac OS X 10.9 guest (nothing
+#          installed, a Mac's pkgs, the x86_64 requires-on-host entries) on any host, prints the plan as
+#          --dry-run does, copies each install line's verified pkg into DEST, and writes
+#          DEST/install-order, one pkg file name per line in install order, for a VM job to install in
+#          turn. A provisioned product in the plan fails the run, naming it; so does --root or --dry-run.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/mavericks_fetch.sh"
@@ -67,16 +73,18 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 #       every one for a volume other than /, else the entries for the host's hardware arch.
 requires_arch() {
   [ "$2" != linux ] || return 0
+  [ -z "${FETCH:-}" ] || { mavergreen_host_arch; return; }
   case "$1" in ''|/) mavergreen_host_arch ;; *) echo all ;; esac
 }
 [ -z "${INSTALL_PRODUCTS_SOURCE_ONLY:-}" ] || return 0
-usage() { echo "usage: install-products.sh [--root DIR] [--dry-run] SHORT@TAG..." >&2; exit 2; }
+usage() { echo "usage: install-products.sh [--root DIR] [--dry-run] SHORT@TAG... | --fetch-to DEST SHORT@TAG..." >&2; exit 2; }
 die() { echo "install-products: $*" >&2; exit 1; }
-ROOT=/; DRY=""; PINS=""
+ROOT=/; DRY=""; PINS=""; FETCH=""; rooted=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --root) [ $# -ge 2 ] && [ -n "$2" ] || usage; ROOT=$2; shift 2 ;;
+    --root) [ $# -ge 2 ] && [ -n "$2" ] || usage; ROOT=$2; rooted=1; shift 2 ;;
     --dry-run) DRY=1; shift ;;
+    --fetch-to) [ $# -ge 2 ] && [ -n "$2" ] || usage; FETCH=$2; shift 2 ;;
     --pin) [ $# -ge 2 ] && [ -n "$2" ] || usage; PINS="$PINS $2"; shift 2 ;;
     --) shift; break ;;
     -*) usage ;;
@@ -84,6 +92,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ $# -gt 0 ] || usage
+[ -z "$FETCH" ] || { [ -z "$DRY" ] && [ -z "$rooted" ]; } || usage
 seen=" "
 # spec: tests/install-products-test.sh "pin" -- a --pin is checked as a named product is, and the two
 #       may not disagree about one product's tag
@@ -104,6 +113,7 @@ if [ -z "$HOST" ]; then
   case "$(uname -s)" in Linux) HOST=linux ;; *) HOST=mac ;; esac
 fi
 case "$HOST" in linux|mac) : ;; *) echo "install-products: INSTALL_PRODUCTS_HOST is '$HOST', not linux or mac" >&2; exit 2 ;; esac
+if [ -n "$FETCH" ]; then HOST=mac; MAVERGREEN_HOST_ARCH=x86_64; fi
 STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")" || die "no stevedore to read the pkgs with"
 T="$(mktemp -d "${TMPDIR:-/tmp}/install-products.XXXXXX")"
 stg=""; lk=""
@@ -112,6 +122,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$T/pin" "$T/carry" "$T/m" "$T/w" "$T/pkg" "$T/tag"
 mkdir "$T/pinonly" "$T/float"
+if [ -n "$FETCH" ]; then mkdir "$T/guest"; ROOT="$T/guest"; fi
 for p in $PINS; do printf '%s\n' "${p#*@}" > "$T/pin/${p%%@*}"; : > "$T/pinonly/${p%%@*}"; done
 for p in "$@"; do printf '%s\n' "${p#*@}" > "$T/pin/${p%%@*}"; rm -f "$T/pinonly/${p%%@*}"; done
 pinned() { if [ -f "$T/pinonly/$1" ]; then echo pinned; else echo named; fi; }
@@ -337,6 +348,21 @@ for f in "$T/pinonly"/*; do
   [ -f "$T/done/${f##*/}" ] || echo "install-products: --pin ${f##*/}@$(cat "$T/pin/${f##*/}"): nothing here requires ${f##*/}, so the pin is unused" >&2
 done
 if [ -n "$DRY" ]; then cat "$T/plan"; exit 0; fi
+if [ -n "$FETCH" ]; then
+  cat "$T/plan"
+  mkdir -p "$FETCH" || die "cannot make $FETCH"
+  rm -f "$FETCH/install-order"
+  : > "$T/order"
+  while read -r act s rest; do
+    case "$act" in
+      install) pkg="$(cat "$T/pkg/$s")"; cp "$pkg" "$FETCH/" || die "$s: cannot copy $pkg to $FETCH"; printf '%s\n' "${pkg##*/}" >> "$T/order" ;;
+      provision) die "$s is provisioned ${rest}, which --fetch-to cannot fetch" ;;
+      *) die "$s: a fresh guest has nothing to $act" ;;
+    esac
+  done < "$T/plan"
+  mv "$T/order" "$FETCH/install-order" || die "cannot write $FETCH/install-order"
+  exit 0
+fi
 
 record() { [ -z "${MAVERGREEN_INSTALLED:-}" ] || printf '%s %s\n' "$1" "$2" >> "$MAVERGREEN_INSTALLED"; }
 if [ "$(id -u)" -eq 0 ] || ! command -v sudo > /dev/null 2>&1; then _sudo=""; _inst=installer; else _sudo=sudo; _inst="sudo installer"; fi

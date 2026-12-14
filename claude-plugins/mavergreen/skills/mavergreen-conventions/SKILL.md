@@ -2356,6 +2356,15 @@ satisfies it, since publish needs it.
 openssh's `on-mavericks` is the model: download the dist artifact, install the pkg, run
 `tests/smoke-mavericks.sh` in the guest, fail on 77, and publish needs it.
 
+**The guest installs the closure, never a hand list.** A pkg's preinstall refuses an absent require,
+so other Mavergreen products the guest needs (deps, or the run's own pkg's requires) come from
+`install-products.sh --fetch-to deps [--pin SHORT@TAG]... SHORT@TAG...` on the runner: it plans for a
+fresh x86_64 10.9 guest on any host, fetches every pkg of the closure verified, and writes
+`deps/install-order`, requires first. The guest installs them in that order, then the run's own pkg:
+`while read -r p; do sudo installer -pkg "deps/$p" -target /; done < deps/install-order`. A hand list
+of deps broke pi's main when node24 gained a require (2026-12-14). **Revisit when** a product must test
+a deliberately partial install.
+
 **Known traps on stock 10.9:** there is no `python3`; `git` is a CLT stub, so no `git ls-files`; and
 a test that needs arguments only ctest passes must exit 77 without them, not 1, since
 `run-repo-tests.sh` runs every `tests/*.sh` bare. The `mavergreen` helper is

@@ -668,4 +668,37 @@ rc=0; out="$(PATH="$nosudo" sh "$S" --root "$w/root" b@1 2>&1)" || rc=$?
 [ "$rc" -eq 0 ] && [ "$(pget b version)" = 1 ] && [ "$(cat "$w/installed")" = "b 1" ] \
   || fail "linux_writable_no_sudo: a writable usr/local/mavergreen needs no sudo"
 
+# spec: .superpowers/QUEUE.md 307 -- --fetch-to DEST fetches a fresh x86_64 10.9 guest's whole closure
+#       as verified pkgs, requires first, and writes DEST/install-order, whatever the runner has or is.
+fetchto() { rc=0; out="$(INSTALL_PRODUCTS_HOST=linux MAVERGREEN_HOST_ARCH=arm64 sh "$S" --fetch-to "$w/deps" "$@" 2>&1)" || rc=$?; }
+fresh; release a 1 'b>=2' @x86_64:d @arm64:x; release b 1; release b 2; release b 3; release d 1; release x 1
+latest b 3; latest d 1; latest x 1
+mkdir -p "$w/deps"; echo stale.pkg > "$w/deps/install-order"
+fetchto a@1
+[ "$rc" -eq 0 ] && [ "$(cat "$w/deps/install-order")" = "$(lines b-3.pkg d-1.pkg a-1.pkg)" ] \
+  || fail "fetch_to_closure: requires first, the guest's x86_64 requires-on-host only, on a Linux arm64 runner: $(cat "$w/deps/install-order" 2>&1)"
+for f in b-3.pkg d-1.pkg a-1.pkg; do
+  t="${f#*-}"; t="${t%.pkg}"
+  cmp -s "$w/deps/$f" "$w/rel/Mavergreen/${f%%-*}repo/releases/download/$t/$f" || fail "fetch_to_closure: $f is not the release's pkg"
+done
+[ ! -e "$w/deps/x-1.pkg" ] || fail "fetch_to_closure: an arm64-only require is not the guest's"
+has "install a 1" || fail "fetch_to_closure: the plan is printed"
+
+fresh; release a 1 'b>=2'; release b 2; release b 3; latest b 3; installed b 3; installed a 1
+fetchto --pin b@2 a@1
+[ "$rc" -eq 0 ] && [ "$(cat "$w/deps/install-order")" = "$(lines b-2.pkg a-1.pkg)" ] \
+  || fail "fetch_to_pin_fresh: a --pin holds a require, and nothing installed anywhere is kept: $out"
+
+fresh; release a 1 c; release b 3; latest b 3
+mkdir -p "$w/deps"; echo stale.pkg > "$w/deps/install-order"
+fetchto a@1
+[ "$rc" -eq 1 ] && has "c is provisioned via b setup c --now, which --fetch-to cannot fetch" && [ ! -e "$w/deps/install-order" ] \
+  || fail "fetch_to_provisioned: a provisioned require fails, naming it, and leaves no install-order, not even an old one: $out"
+
+fresh; release a 1
+rc=0; out="$(sh "$S" --root "$w/root" --fetch-to "$w/deps" a@1 2>&1)" || rc=$?
+[ "$rc" -eq 2 ] || fail "fetch_to_root: --fetch-to plans for a fresh guest, so --root is a usage error: $out"
+rc=0; out="$(sh "$S" --dry-run --fetch-to "$w/deps" a@1 2>&1)" || rc=$?
+[ "$rc" -eq 2 ] || fail "fetch_to_dry: --fetch-to with --dry-run is a usage error: $out"
+
 echo "PASS: install-products"
