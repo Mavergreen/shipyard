@@ -1397,7 +1397,9 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   read (see the wire-format rule below). Drafts are excluded; a `gh` failure is a failure, never a
   decision. `reconcile.yml` is the nightly backstop that calls both and dispatches the real release
   workflow when nothing realises the declared state — it reads and dispatches only
-  (`contents: read`, `actions: write`) and never writes a release body. **Deliberately cheap**: a
+  (`contents: read`, `actions: write`) and never writes a release body. It dispatches nothing while a
+  release run for the commit is queued or running, since that run publishes (`runner-retry-still-due.sh`;
+  openssl-35 d5323ff). **Deliberately cheap**: a
   quiet night costs one API call per repo, not a build — a scheduled job that built each product to
   check it would be fourteen macOS builds a night. A dispatched run is idempotent only because its
   `release.yml` re-checks with `release-decision.sh` (below) before it cuts a tag; a repo still

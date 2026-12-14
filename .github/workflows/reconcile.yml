@@ -104,11 +104,23 @@ jobs:
                    "the very thing that blocked publishing. Nothing publishes until then." ;;
           esac
 
+      # spec: tests/reconcile-workflow-test.sh "running" -- a release run already queued or running for this
+      #       commit publishes it; a second one loses the tag (openssl-35 d5323ff, 49177293868)
       - name: Dispatch the release run
+        id: dispatch
         if: startsWith(steps.needed.outputs.answer, 'PUBLISH')
         env:
           GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.state.outputs.digest }}
+          RELEASE_WORKFLOW: ${{ inputs.release-workflow }}
+          DISPATCH_FIELD: ${{ inputs.dispatch-field }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           set -eu
-          echo "::notice::no release realises ${{ steps.state.outputs.digest }}; dispatching ${{ inputs.release-workflow }}"
-          gh workflow run '${{ inputs.release-workflow }}' --ref main -f '${{ inputs.dispatch-field }}'
+          runs="$RUNNER_TEMP/reconcile-release-runs"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$RELEASE_WORKFLOW/runs?head_sha=$GITHUB_SHA&per_page=100" \
+            --jq '.workflow_runs[] | {id, status}' > "$runs"
+          due="$(sh "$SHIPYARD_SCRIPTS/runner-retry-still-due.sh" "$GITHUB_SHA" "$GITHUB_SHA" "$runs" "$RUN_ID")"
+          if [ "$due" != GO ]; then echo "::notice::not dispatching $RELEASE_WORKFLOW: ${due#SKIP=}; that run publishes"; exit 0; fi
+          echo "::notice::no release realises $DIGEST; dispatching $RELEASE_WORKFLOW"
+          gh workflow run "$RELEASE_WORKFLOW" --ref main -f "$DISPATCH_FIELD"

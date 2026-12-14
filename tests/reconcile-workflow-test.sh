@@ -192,4 +192,38 @@ if fail:
 print("ok: state step simulation (tracked derive runs before version.sh; version.sh's failure is not swallowed)")
 PY
 
+
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "dispatches nothing while a release run"
+w="$(mktemp -d "${TMPDIR:-/tmp}/reconcile-workflow.XXXXXX")"; trap 'rm -rf "$w"' EXIT
+python3 - "$root/.github/workflows/reconcile.yml" "$w/step" <<'PY'
+import sys, yaml
+s = [s for s in yaml.safe_load(open(sys.argv[1]))["jobs"]["reconcile"]["steps"] if s.get("id") == "dispatch"]
+if len(s) != 1: print("FAIL: expected one dispatch step (id dispatch)"); sys.exit(1)
+if "${{" in s[0]["run"]: print("FAIL: the dispatch step interpolates an expression into run:"); sys.exit(1)
+open(sys.argv[2], "w").write(s[0]["run"])
+PY
+mkdir -p "$w/bin"
+cat > "$w/bin/gh" <<'S'
+#!/bin/sh
+case "$1" in
+  api) case "$2" in *"workflows/release.yml/runs?head_sha=abc123&"*) cat "$RUNS_JSON" ;; *) echo "unexpected gh api $2" >&2; exit 1 ;; esac ;;
+  workflow) echo "$*" >> "$DISPATCHED" ;;
+  *) exit 1 ;;
+esac
+S
+chmod +x "$w/bin/gh"
+dispatch() {   # $1 = the release runs the API lists for the commit
+  printf '%s\n' "$1" > "$w/runs.json"; : > "$w/dispatched"
+  env PATH="$w/bin:$PATH" RUNS_JSON="$w/runs.json" DISPATCHED="$w/dispatched" RUNNER_TEMP="$w" \
+    SHIPYARD_SCRIPTS="$root/scripts" GITHUB_REPOSITORY=Mavergreen/x GITHUB_SHA=abc123 RUN_ID=900 \
+    DIGEST=d1 RELEASE_WORKFLOW=release.yml DISPATCH_FIELD=local_release=true GH_TOKEN=t \
+    sh "$w/step" > "$w/out" 2>&1
+}
+dispatch '{"id":41,"status":"in_progress"}' || { echo "FAIL: running: the step failed"; cat "$w/out"; exit 1; }
+[ ! -s "$w/dispatched" ] || { echo "FAIL: running: dispatched while run 41 for the commit is in progress"; exit 1; }
+grep -q '::notice::not dispatching release.yml: run 41 for abc123 is in_progress' "$w/out" \
+  || { echo "FAIL: running: no notice naming the running run"; cat "$w/out"; exit 1; }
+dispatch '{"id":40,"status":"completed"}' || { echo "FAIL: running: the step failed"; cat "$w/out"; exit 1; }
+grep -qx 'workflow run release.yml --ref main -f local_release=true' "$w/dispatched" \
+  || { echo "FAIL: running: with only a completed run for the commit, the release must be dispatched"; cat "$w/out"; exit 1; }
 echo "PASS: reconcile-workflow"
