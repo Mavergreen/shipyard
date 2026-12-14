@@ -15,7 +15,11 @@
 #          archive in the dist used; and a `standalone-flow` fact per archive,
 #          archive-first when the repo root declares packaging/SHORT.standalone-bundled (the list
 #          derive_pkg_tree.sh derives SHORT's pkg with), else pkg-first. kext-facts.sh adds each pkg's
-#          kext, kext-exception and excludelist-script facts.
+#          kext, kext-exception and excludelist-script facts. A pkg with a manifest gets `linkage <pkg>
+#          ok`, or one `linkage <pkg> fail|buildpath <installed path> <finding>` (both %20-encoded, the
+#          finding led by its arches) per finding of check-pkg-linkage.sh, given every component, the
+#          manifest, its line and --repo the repo root; a finding naming a build-machine path is
+#          buildpath. A `linkage-upstream-unused` fact names each macho-upstream-path no pkg used.
 # platform: runs at PACKAGE TIME, on any host that has the artifacts; stevedore reads the pkgs and plists.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Artifact
 #       conformance (checked at package time)" -- distinct in scope from the conventions gate, which
@@ -62,6 +66,7 @@ trap 'rm -rf "$sa_tmp" ${cxxabi_tmp:+"$cxxabi_tmp"}' EXIT
 : > "$sa_tmp/archives"
 : > "$sa_tmp/used"
 : > "$sa_tmp/nameused"
+: > "$sa_tmp/lkused"
 cxxabi_allowlist() {  # the allow-list, fetched at most once per run, into $cxxabi_tmp/allow as "<name> <visible|hidden>". Non-zero, the reason in _mf_why, when unavailable.
   [ ! -f "$cxxabi_tmp/allow" ] || return 0
   _al="$(sh "$SELF/cxxabi-allowlist.sh" 2>"$cxxabi_tmp/err")" || {
@@ -158,7 +163,8 @@ fat_host_macho() {
   done
 }
 payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a payload cannot be read, or the registry cannot answer (why in _pf_why).
-  _pf_why=""
+  _pf_why=""; _lk_pkg="$1"; _lk_plist=""; _lk_line=""
+  : > "$sa_tmp/parts"
   for _pl in $(find "$2" -name Payload -type f | sed 's/ /%20/g'); do
     _pl="$(printf '%s' "$_pl" | sed 's/%20/ /g')"
     _dir="${_pl%/Payload}"
@@ -172,6 +178,7 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
     ( cd "$_root" && cpio -id < "$_dir.cpio" 2>/dev/null ) || return 1
     rm -f "$_dir.cpio"
     macho_facts "$1" "$_root" "$(printf '%s' "$_loc" | enc)" || { _pf_why="$_mf_why"; return 1; }
+    printf '%s=%s\n' "${_loc%/}" "$_root" >> "$sa_tmp/parts"
     ( cd "$_root" && find . \( -type f -o -type l \) ) | sed 's|^\./||' | enc \
       | awk -v pkg="$1" -v loc="$(printf '%s' "$_loc" | enc)" '{ print "installs " pkg " " loc $0 }'
     ( cd "$_root" && find . -type d \( -name '*.app' -o -name '*.prefPane' -o -name '*.kext' -o -name '*.bundle' \
@@ -231,6 +238,7 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
       done
       _dv="${_dv# }"
       _ml="$("$STEVEDORE" plist get "$_mf" line 2>/dev/null)" || _ml=""
+      [ -n "$_lk_plist" ] || { _lk_plist="$sa_tmp/$(basename "$(dirname "$_mf")").plist"; _lk_line="$_ml"; }
       _ma="$("$STEVEDORE" plist get "$_mf" appcast 2>/dev/null)" || _ma=""
       _mp="$(printf '%s' "${_mp:-none}" | tr -s '[:space:]' '_')"
       printf 'manifest %s %s %s %s\n' "$1" "$_mp" "$(printf '%s' "${_mi:-none}" | tr -s '[:space:]' '_')" "$_dir"
@@ -263,7 +271,24 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
       printf 'manifest-fat-host %s %s\n' "$1" "$_fh"
     done
   done
-  return 0
+  linkage_facts
+}
+linkage_facts() {  # the pkg in _lk_pkg, its manifest in _lk_plist, its components in $sa_tmp/parts. Non-zero, why in _pf_why, when it cannot be judged.
+  [ -n "$_lk_plist" ] || return 0
+  set -- --plist "$_lk_plist" --repo "$root" --defer-unused
+  [ -z "$_lk_line" ] || set -- "$@" --line "$_lk_line"
+  while IFS= read -r _lk_p; do set -- "$@" "$_lk_p"; done < "$sa_tmp/parts"
+  _lk_rc=0; _lk_out="$(sh "$SELF/check-pkg-linkage.sh" "$@" 2>&1 < /dev/null)" || _lk_rc=$?
+  printf '%s\n' "$_lk_out" | sed -n 's|^check-pkg-linkage: macho-upstream-path used: ||p' >> "$sa_tmp/lkused"
+  case "$_lk_rc" in
+    0) printf 'linkage %s ok\n' "$_lk_pkg" ;;
+    1) printf '%s\n' "$_lk_out" | sed -n "s|^check-pkg-linkage: /*\\(.*\\) (\\([a-z0-9_,-]*\\)): \\(.*\\)\$|\\1$TAB(\\2) \\3|p" \
+         | while IFS="$TAB" read -r _lk_f _lk_m; do
+             case "$_lk_m" in *"build-machine path"*) _lk_k=buildpath ;; *) _lk_k=fail ;; esac
+             printf 'linkage %s %s %s %s\n' "$_lk_pkg" "$_lk_k" "$(printf '%s' "$_lk_f" | enc)" "$(printf '%s' "$_lk_m" | enc)"
+           done ;;
+    *) _pf_why="check-pkg-linkage.sh cannot judge $_lk_pkg: $(printf '%s\n' "$_lk_out" | tail -1)"; return 1 ;;
+  esac
 }
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Conformance
@@ -427,6 +452,9 @@ if [ -n "${_devs:-}" ]; then
   done
   printf '%s\n' "$_devs" | awk '$1 == "standalone-install-name" { print $2 }' | while IFS= read -r _g; do
     grep -qxF "$_g" "$sa_tmp/nameused" || printf 'standalone-install-name-unused %s\n' "$_g"
+  done
+  printf '%s\n' "$_devs" | awk '$1 == "macho-upstream-path" { print $2 }' | while IFS= read -r _g; do
+    grep -qxF "$_g" "$sa_tmp/lkused" || printf 'linkage-upstream-unused %s\n' "$_g"
   done
 fi
 

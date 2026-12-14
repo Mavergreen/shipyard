@@ -106,6 +106,11 @@ sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" | awk '
       print "deviations.sh: \"standalone-install-name\" names the archive paths whose install name it excuses: \"- standalone-install-name:<archive-path glob>: <reason>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }
+    # spec: tests/check-pkg-linkage-test.sh -- macho-upstream-path names one installed symlink, an absolute path.
+    if (check == "macho-upstream-path" && (!scoped || glob !~ /^\/./ || glob ~ /[*?[]/)) {
+      print "deviations.sh: \"macho-upstream-path\" names one installed symlink: \"- macho-upstream-path:<absolute path>: <reason>\", never a wildcard" > "/dev/stderr"
+      bad = 1; next
+    }
     # spec: Mavergreen/fleet pkg-staged -- the gate verifies staged-by against
     #       components/<library>/version, so the scope is one repo name, never a path or a glob.
     if (check == "staged-by" && (!scoped || glob !~ /^[A-Za-z0-9._-]+$/)) {
