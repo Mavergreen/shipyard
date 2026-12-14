@@ -2362,8 +2362,9 @@ openssh's `on-mavericks` is the model: download the dist artifact, install the p
 so other Mavergreen products the guest needs (deps, or the run's own pkg's requires) come from
 `install-products.sh --fetch-to deps [--pin SHORT@TAG]... SHORT@TAG...` on the runner: it plans for a
 fresh x86_64 10.9 guest on any host, fetches every pkg of the closure verified, and writes
-`deps/install-order`, requires first. The guest installs them in that order, then the run's own pkg:
-`while read -r p; do sudo installer -pkg "deps/$p" -target /; done < deps/install-order`. A hand list
+`deps/install.sh`, the plan in order: each pkg's install, and a provisioned require's provider command
+(`longboat sdk install 10.9` before clang22) in its place. The guest runs `sh deps/install.sh || exit 1`,
+then installs the run's own pkg. A hand list
 of deps broke pi's main when node24 gained a require (2026-12-14). **Revisit when** a product must test
 a deliberately partial install.
 
