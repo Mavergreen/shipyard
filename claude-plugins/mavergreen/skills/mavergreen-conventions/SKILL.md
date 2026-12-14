@@ -3371,7 +3371,10 @@ in the same commit.
   of every step that runs in the guest (`uses: Mavergreen/mavericks-vm`, or `shell: mavericks`).
   It passes one that is followed by `||`, `&&`, `|` or `&`, is an `if`/`while`/`until` condition
   or negated, is followed by a command that reads `$?`, is a function's body or last command, or
-  is the last command of a subshell, a `$( )` or the script; its message gives the fix. Ordinary `run:` steps are not read: a GitHub runner's bash is 4 or
+  is the last command of a subshell, a `$( )` or the script; its message gives the fix. The same holds for a
+  pipeline whose last command is a `while`, `for`, `{ }`, `if` or `case` that runs `exit` or `return`, or
+  calls a function in the file that exits (`… | while read -r l; do refuse; done` carries on): feed the
+  loop from a heredoc of captured output instead. Ordinary `run:` steps are not read: a GitHub runner's bash is 4 or
   later and runs them `-e -o pipefail`, and the family has no 10.9 runner. Findings that predate
   the rule are grandfathered per path (`unchecked-subshell <repo> <path>`, below) and warn.
   **Revisit when** the 10.9 guest's `/bin/sh` is no longer Apple's bash 3.2.53, or a masked failure

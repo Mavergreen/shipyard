@@ -115,6 +115,7 @@ unchecked-subshell 1password tests/test_pkg.bats
 unchecked-subshell avxemu contrib/extract-libavxemu.sh
 unchecked-subshell avxemu test/lowcpu.sh
 unchecked-subshell avxemu test/prepare-linux-ci.sh
+unchecked-subshell brig build/third-party-licenses.sh
 unchecked-subshell cctools build/build-release.sh
 unchecked-subshell clang-22 build/build-cross.sh
 unchecked-subshell clang-22 build/check-linux-manifest.sh
@@ -138,6 +139,7 @@ unchecked-subshell codex-cli tests/objc-gate-test.sh
 unchecked-subshell codex-cli tests/objc-provider.bats
 unchecked-subshell codex-cli tests/rusty-v8.bats
 unchecked-subshell container-tools tests/docker_common_test.sh
+unchecked-subshell drydock scripts/objc-reference-set.sh
 unchecked-subshell drydock tests/check_runs_gate_test.sh
 unchecked-subshell drydock tests/objc/objc-provider-test.sh
 unchecked-subshell drydock tests/objc/objc-resolve-test.sh
@@ -174,6 +176,8 @@ unchecked-subshell jdk-25 tests/fetch-previous-release-test.sh
 unchecked-subshell jdk-25 tests/package-manifest-test.sh
 unchecked-subshell jdk-25 tests/pin-jtreg-test.sh
 unchecked-subshell jdk-25 tests/pin-source-tarballs-test.sh
+unchecked-subshell macfuse build/fetch-sources.sh
+unchecked-subshell macfuse scripts/pin-sources.sh
 unchecked-subshell make tests/fetch-make-test.sh
 unchecked-subshell make tests/package-manifest-test.sh
 unchecked-subshell mavericks-vm scripts/build.sh
@@ -200,6 +204,7 @@ unchecked-subshell python-315 build/merge.sh
 unchecked-subshell python-315 build/package-pkg.sh
 unchecked-subshell python-315 tests/merge-test.sh
 unchecked-subshell python-315 tests/package-manifest-test.sh
+unchecked-subshell recaulk build/build-tree.sh
 unchecked-subshell recaulk build/fetch-drydock.sh
 unchecked-subshell recaulk tests/apsl-notices.sh
 unchecked-subshell recaulk tests/forward-derivation.sh
@@ -231,6 +236,7 @@ unchecked-subshell stevedore tests/product-test.sh
 unchecked-subshell stevedore tests/xar-test.sh
 unchecked-subshell swift tests/pin-source-tarballs-test.sh
 unchecked-subshell swift tests/self-host-lib-test.sh
+unchecked-subshell swift tests/stage-toolchain-test.sh
 unchecked-subshell zig build/build-native.sh
 unchecked-subshell zig tests/lib/staged-zig.sh
 upstream-literal icu tests/fetch-icu-test.sh

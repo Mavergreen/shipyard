@@ -22,10 +22,14 @@ STEVEDORE="$(sh "$(dirname "$0")/fetch_stevedore.sh")"
 "$STEVEDORE" expand "$PKG" "$T/x" >/dev/null 2>&1 \
   || { echo "updater_pubkey: cannot expand $PKG as a pkg" >&2; exit 1; }
 mkdir "$T/p"
-find "$T/x" -type f -name Payload | while IFS= read -r payload; do
+payloads="$(find "$T/x" -type f -name Payload)"
+while IFS= read -r payload; do
+  [ -n "$payload" ] || continue
   ( cd "$T/p" && gunzip -c "$payload" | cpio -id '*.app/Contents/Info.plist' 2>/dev/null ) \
     || { echo "updater_pubkey: cannot read the payload $payload" >&2; exit 1; }
-done
+done <<EOF_PAYLOADS
+$payloads
+EOF_PAYLOADS
 
 pairs="$(find "$T/p" -type f -path '*.app/Contents/Info.plist' | while IFS= read -r plist; do
   key="$("$STEVEDORE" plist get "$plist" SUPublicEDKey 2>/dev/null)" || continue
