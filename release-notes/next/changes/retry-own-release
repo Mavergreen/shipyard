@@ -1,0 +1,1 @@
+A release that already succeeded is no longer retried, and a retry that cannot run now says which setting the project is missing.

@@ -40,10 +40,12 @@ jobs:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
           REF: ${{ github.ref }}
           RECONCILE: ${{ github.event.inputs.reconcile }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -eu
-          answer="$(sh "$SHIPYARD_SCRIPTS/retry-decision.sh" "$VERSION" "$REPO_URL" "$REF" "$RECONCILE")"
+          answer="$(sh "$SHIPYARD_SCRIPTS/retry-decision.sh" --head "$HEAD_SHA" "$VERSION" "$REPO_URL" "$REF" "$RECONCILE")"
           echo "$answer"
+          [ "$answer" != SKIP=own-release ] || echo "::notice::$VERSION is tagged on this run's own commit $HEAD_SHA: the release exists; nothing to retry"
           echo "answer=$answer" >> "$GITHUB_OUTPUT"
 
       - name: Re-dispatch the release, gated
@@ -52,8 +54,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_WORKFLOW: ${{ inputs.release-workflow }}
           VERSION: ${{ inputs.version }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -eu
+          wf="$RUNNER_TEMP/release-workflow.yml"
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows/$RELEASE_WORKFLOW?ref=$HEAD_SHA" --jq .content | base64 -d > "$wf"
+          rc=0; sh "$SHIPYARD_SCRIPTS/workflow-declares-input.sh" "$wf" reconcile 2>"$RUNNER_TEMP/declares.err" || rc=$?
+          if [ "$rc" = 2 ]; then
+            echo "::error::cannot tell whether $RELEASE_WORKFLOW declares the reconcile input: $(cat "$RUNNER_TEMP/declares.err")"
+            exit 1
+          fi
+          if [ "$rc" != 0 ]; then
+            echo "::error::$VERSION was tagged by another run, but $RELEASE_WORKFLOW declares no workflow_dispatch input reconcile, so it cannot be re-dispatched to reconcile; add it (SKILL \"The required gate\")"
+            exit 1
+          fi
           echo "::notice::$VERSION was tagged by another run; re-dispatching $RELEASE_WORKFLOW with reconcile=true"
           gh workflow run "$RELEASE_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main -f reconcile=true
 

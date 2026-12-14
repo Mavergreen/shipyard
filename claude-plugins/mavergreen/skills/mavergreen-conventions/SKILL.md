@@ -3153,7 +3153,10 @@ and an empty one is a misconfiguration (exit 2). `required-checks.sh [DIR]` prin
 protection must require, read from its workflows, and `setup-family-repo.sh settle` uses it. A
 release workflow's `publish` job gets a caller of `retry-release.yml`, which re-dispatches the release,
 gated, when publish lost its tag to another run (`retry-decision.sh` decides: on `main`, not already a
-reconcile run, tag taken):
+reconcile run, tag taken; a tag on the run's own commit is the release, and it stops there). The
+re-dispatch passes `reconcile=true`, so the release workflow declares that `workflow_dispatch` input
+(`reconcile: { type: boolean, default: false }`); without it the retry fails naming the input, and
+fleet's `retry-reconcile-input` warns (nodejs-24 49169168490):
 
 ```yaml
   retry:

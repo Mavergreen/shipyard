@@ -76,3 +76,55 @@ decide() { sh "$ROOT/scripts/retry-decision.sh" "$@"; }
   run decide 1.0.0-mavericks.2 https://example.invalid/r refs/heads/main maybe
   [ "$status" -eq 1 ]
 }
+
+@test "own-release: a tag on this run's own commit is the release, not a race" {
+  stub_tags 1.0.0-mavericks.4
+  run decide --head abc123 1.0.0-mavericks.4 https://example.invalid/r refs/heads/main ""
+  [ "$status" -eq 0 ]
+  [ "$output" = "SKIP=own-release" ]
+}
+
+@test "own-release: a tag on another commit still retries" {
+  stub_tags 1.0.0-mavericks.4
+  run decide --head def456 1.0.0-mavericks.4 https://example.invalid/r refs/heads/main ""
+  [ "$output" = "RETRY" ]
+}
+
+@test "own-release: an annotated tag is compared by the commit it peels to" {
+  stub_git 'printf "tagobj\trefs/tags/1.0.0-mavericks.4\nabc123\trefs/tags/1.0.0-mavericks.4^{}\n"'
+  run decide --head abc123 1.0.0-mavericks.4 https://example.invalid/r refs/heads/main ""
+  [ "$output" = "SKIP=own-release" ]
+  run decide --head tagobj 1.0.0-mavericks.4 https://example.invalid/r refs/heads/main ""
+  [ "$output" = "RETRY" ]
+}
+
+@test "own-release: --head without a value is a usage error" {
+  run decide --head
+  [ "$status" -eq 1 ]
+}
+
+@test "declared: a dispatch input the release workflow declares, and one it does not" {
+  printf 'on:\n  push:\n  workflow_dispatch:\n    inputs:\n      reconcile:\n        type: boolean\n' > "$BATS_TEST_TMPDIR/r.yml"
+  run sh "$ROOT/scripts/workflow-declares-input.sh" "$BATS_TEST_TMPDIR/r.yml" reconcile
+  [ "$status" -eq 0 ]
+  printf 'on:\n  push:\n  workflow_dispatch:\n' > "$BATS_TEST_TMPDIR/n.yml"
+  run sh "$ROOT/scripts/workflow-declares-input.sh" "$BATS_TEST_TMPDIR/n.yml" reconcile
+  [ "$status" -eq 1 ]
+  printf 'on: [push, workflow_dispatch]\n' > "$BATS_TEST_TMPDIR/l.yml"
+  run sh "$ROOT/scripts/workflow-declares-input.sh" "$BATS_TEST_TMPDIR/l.yml" reconcile
+  [ "$status" -eq 1 ]
+  run sh "$ROOT/scripts/workflow-declares-input.sh" "$BATS_TEST_TMPDIR/missing.yml" reconcile
+  [ "$status" -eq 2 ]
+}
+
+@test "declared: no PyYAML is unreadable (exit 2, naming it), never not-declared" {
+  printf 'on:\n  workflow_dispatch:\n' > "$BATS_TEST_TMPDIR/n.yml"
+  mkdir -p "$BATS_TEST_TMPDIR/noyaml"
+  printf 'raise ImportError("No module named yaml")\n' > "$BATS_TEST_TMPDIR/noyaml/yaml.py"
+  py="$(command -v python3)"
+  printf '#!/bin/sh\nPYTHONPATH="%s" exec "%s" "$@"\n' "$BATS_TEST_TMPDIR/noyaml" "$py" > "$STUBS/python3"
+  chmod +x "$STUBS/python3"
+  run sh "$ROOT/scripts/workflow-declares-input.sh" "$BATS_TEST_TMPDIR/n.yml" reconcile
+  [ "$status" -eq 2 ]
+  printf "%s" "$output" | grep -q "PyYAML is not installed"
+}

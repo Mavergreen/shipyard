@@ -44,6 +44,14 @@ if "--repo" not in d["run"] and "GH_REPO" not in str(d.get("env", {})):
 if "--ref main" not in d["run"]: fail("dispatch must use --ref main")
 if "::notice::" not in d["run"]: fail("dispatch must say which version it lost")
 if steps.index(d) < steps.index(dec[0]): fail("dispatch runs before the decision")
+if "--head \"$HEAD_SHA\"" not in dec[0]["run"] or dec[0].get("env", {}).get("HEAD_SHA") != "${{ github.sha }}":
+    fail("the decision must be given this run's own commit (--head), so a tag on it is not a race")
+if "SKIP=own-release" not in dec[0]["run"] or "::notice::" not in dec[0]["run"]: fail("an own-release answer must say so as a notice")
+r = d["run"]
+if not (0 <= r.find("workflow-declares-input.sh") < r.find("gh workflow run")): fail("the dispatch must first check the workflow declares reconcile")
+if "::error::" not in r: fail("a workflow without the reconcile input must be an error naming it")
+if '[ "$rc" = 2 ]' not in r or r.find('[ "$rc" = 2 ]') > r.find("declares no workflow_dispatch input"):
+    fail("an unreadable workflow (no PyYAML) must be its own error, before the not-declared one")
 
 for s in steps:
     if "${{ inputs." in (s.get("run") or "") or "${{ github.event.inputs." in (s.get("run") or ""):
