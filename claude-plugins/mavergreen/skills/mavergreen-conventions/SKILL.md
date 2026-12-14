@@ -1112,6 +1112,13 @@ the build, not a property of the product. **Revisit when** a product's build can
 in principle: it declares that as its `macos-runner` deviation, with the reason, and this rule names
 the exception.
 
+**A test harness or supervisor that SIGTERMs a child on 10.9 sends SIGTERM once more if the child is not
+reaped within about a second.** With more than one vCPU, 10.9's kernel loses a SIGTERM that arrives while
+the child is exec'ing (an exec/psignal race in its xnu, unpatchable; QUEUE 241): about 1 in 300 children on
+GitHub's AWS-hosted Xeon 6975P-C, never at 1 vCPU, never SIGKILL, and the second SIGTERM landed 1,066 times
+of 1,066 (mavericks-vm run 49265133123; `tools/reap-stress.c` there measures it). **Revisit when** a user
+reports a lost SIGTERM on a real multi-core 10.9 Mac: shipped products then need the resend too.
+
 **Book macOS runner time with the shipyard session first.** A session asks the shipyard session (the
 family's coordinator) before anything that starts a `macos-*` job: a push to a branch or to `main` whose
 workflows run one, a workflow dispatch, or a re-run. It names the repo, the commit, the jobs and their
