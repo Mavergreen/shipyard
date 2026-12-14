@@ -85,6 +85,8 @@ lk="$wd/lock"
 stg="$(mktemp -d "$wd/stage.XXXXXX")" || die "cannot stage in $wd"
 cp -R "$T/tree" "$stg/tree" || die "cannot copy the staged tree into $stg"
 chmod 755 "$stg/tree" || die "cannot open the staged tree to every user"
+find "$stg/tree" ! -type l \( -perm -020 -o -perm -002 \) -exec chmod go-w {} + \
+  || die "cannot take group and world write off the staged tree, as build_component_pkg.sh does"
 if [ -e "$P" ] || [ -h "$P" ]; then $ps mv "$P" "$stg/old" || die "cannot move the old $P aside"; fi
 if ! $ps mv "$stg/tree" "$P"; then
   [ ! -e "$stg/old" ] || $ps mv "$stg/old" "$P" || :

@@ -199,7 +199,7 @@ fetch_capture() {   # fetch_capture NAME SCRIPT FUNC SHA [ENV=VAL...]
 BAD0=0000000000000000000000000000000000000000000000000000000000000000
 
 @test "default mismatch output is byte-identical to the original script's, but for the shipyard_fetch: prefix" {
-  git -C "$BATS_TEST_DIRNAME/.." show a5c3e3d:scripts/mavericks_fetch.sh > "$WORK/orig.sh"
+  cp "$BATS_TEST_DIRNAME/fixtures/mavericks_fetch/a5c3e3d.sh" "$WORK/orig.sh"
   fetch_capture old "$WORK/orig.sh" mav_fetch_extract "$BAD0" -u MAVERGREEN_PROGRESS
   fetch_capture new "$BATS_TEST_DIRNAME/../scripts/mavericks_fetch.sh" shipyard_fetch_extract "$BAD0" -u MAVERGREEN_PROGRESS
   sed 's/^mav_fetch: /shipyard_fetch: /' "$WORK/old/err.n" > "$WORK/old/err.renamed" && mv "$WORK/old/err.renamed" "$WORK/old/err.n"

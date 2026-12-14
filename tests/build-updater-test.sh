@@ -17,6 +17,7 @@ _tmp="${TMPDIR:-/tmp}"
 T="$(mktemp -d "${_tmp%/}/build-updater.XXXXXX")"; trap 'rm -rf "$T"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 CL="$(sh "$ROOT/scripts/fetch_clang22.sh" "$ROOT/components/clang22")"
+CLANG22_INSTALLED="$CL"; export CLANG22_INSTALLED
 SD="$(sh "$ROOT/scripts/fetch_stevedore.sh")"
 # platform: fetch_clang22.sh resolves its own product through the same registry as the updater.
 cat "$ROOT/scripts/product-names" > "$T/names"

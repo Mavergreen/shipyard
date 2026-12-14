@@ -3,6 +3,11 @@
 SHARED="${BATS_TEST_DIRNAME}/.."
 . "$SHARED/tests/lib/objc-cmake-args.sh"
 
+setup_file() {
+  CLANG22_INSTALLED="$(sh "$SHARED/scripts/fetch_clang22.sh" "$SHARED/components/clang22")"
+  export CLANG22_INSTALLED
+}
+
 mk() {
   d="$(mktemp -d "${TMPDIR:-/tmp}/updgen.XXXXXX")"
   mkdir -p "$d/Fake.framework"
