@@ -65,12 +65,6 @@ modern-smoke python-315 release.yml:modern-smoke
 modern-smoke stevedore release.yml:modern-smoke
 modern-smoke swift release.yml:modern-smoke
 packager stevedore build/oracle-pkg.sh
-release-decision avxemu .github/workflows/release.yml
-release-decision ca-certs .github/workflows/release.yml
-release-decision codex-cli .github/workflows/release.yml
-release-decision dmg-codecs .github/workflows/release.yml
-release-decision longboat .github/workflows/release.yml
-release-decision vintagefs .github/workflows/release.yml
 renovate-extract-literal drydock .github/renovate.json
 renovate-extract-literal nodejs-24 .github/renovate.json
 sdk-names fleet internal/check/rules_sdk_test.go

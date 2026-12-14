@@ -1016,15 +1016,17 @@ Two release models — **pick by how you publish**:
   (`steps.ver.outputs.release`). Use this when Renovate merging the bump should *itself* release.
 - **Deliberate publish** — build and gate on every push/PR, but publish only from an explicit
   `workflow_dispatch`. Use this when a human decides when to cut, or the build is too heavy or too risky
-  to release unattended.
+  to release unattended. The ver step still asks `release-decision.sh` what and whether, then adds
+  `[ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || pub=no` for when, so a dispatch after a script-only
+  change publishes.
 
-**Which repo is which** (checked 2026-09-22; a repo's `release.yml` **`ver`/version step is the
+**Which repo is which** (checked 2026-12-13; a repo's `release.yml` **`ver`/version step is the
 authority, not its header comment** — a header can drift out of sync with what the step actually does,
 as clang's did):
 
 | auto-cut on a push to `main` | publishes only from a dispatch (or a legacy tag trigger) |
 |---|---|
-| golang, openssh, 1password, signal-desktop, swift, ed25519, clang, ca-certs | macho-tools, container-tools, tailscale, porthole, magic-trackpad2, recaulk |
+| golang, openssh, 1password, signal-desktop, swift, ed25519, clang, ca-certs | macho-tools, container-tools, tailscale, porthole, magic-trackpad2, recaulk, avxemu, codex-cli |
 
 tailscale's `release.yml` has no `push: branches:[main]` trigger at all — only tags and
 `workflow_dispatch` — but a push to its `main` that moves `components/**` is still a release:
