@@ -313,7 +313,7 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   [ "$(cat "$WORK/x.tar")" = "the body" ]
   [ -z "$(ls "$WORK" | grep '^x\.tar\.part')" ]
   [ ! -s "$WORK/out" ]
-  printf 'shipyard_curl: %s: curl exit 56; retry 1 of 5 in 2s\nshipyard_curl: %s: curl exit 56; retry 2 of 5 in 4s\n' "$SURL" "$SURL" > "$WORK/want"
+  printf 'shipyard_curl: %s: curl exit 56; retry 1 of 7 in 2s\nshipyard_curl: %s: curl exit 56; retry 2 of 7 in 4s\n' "$SURL" "$SURL" > "$WORK/want"
   cmp "$WORK/want" "$WORK/err"
   [ "$(calls)" -eq 3 ]
   grep -qE -- "-fL -sS --connect-timeout 20 --speed-limit 1024 --speed-time 60 -H Cache-Control: no-cache -w %\\{http_code\\} %\\{url_effective\\} -o $WORK/x.tar.part.[A-Za-z0-9]+ $SURL\$" "$WORK/stub/calls"
@@ -343,19 +343,34 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   [ -z "$(ls "$WORK" | grep '^x\.tar\.part')" ]
 }
 
-@test "shipyard_curl: a reset five times fails after five tries, backing off 2, 4, 8, 16s" {
-  stub_curl "56 000" "56 000" "56 000" "56 000" "56 000" "0 200"
+@test "shipyard_curl: a reset seven times fails after seven tries, backing off 2, 4, 8, 16, 32, 60s" {
+  stub_curl "56 000" "56 000" "56 000" "56 000" "56 000" "56 000" "56 000" "0 200"
   sc -- "$SURL" "$WORK/x.tar"
   [ "$rc" -eq 56 ]
-  [ "$(calls)" -eq 5 ]
-  for n in 1 2 3 4; do
-    w=$((1 << n))
-    grep -qx "shipyard_curl: $SURL: curl exit 56; retry $n of 5 in ${w}s" "$WORK/err"
+  [ "$(calls)" -eq 7 ]
+  n=0
+  for w in 2 4 8 16 32 60; do
+    n=$((n + 1))
+    grep -qx "shipyard_curl: $SURL: curl exit 56; retry $n of 7 in ${w}s" "$WORK/err"
   done
-  [ "$(tail -n 1 "$WORK/err")" = "shipyard_curl: $SURL: curl exit 56; giving up after 5 tries" ]
-  [ "$(wc -l < "$WORK/err" | tr -d ' ')" -eq 5 ]
+  [ "$(tail -n 1 "$WORK/err")" = "shipyard_curl: $SURL: curl exit 56; giving up after 7 tries" ]
+  [ "$(wc -l < "$WORK/err" | tr -d ' ')" -eq 7 ]
   [ ! -e "$WORK/x.tar" ]
   [ -z "$(ls "$WORK" | grep '^x\.tar\.part')" ]
+}
+
+@test "shipyard_curl: six 504s then a 200 passes; seven 504s fail" {
+  stub_curl "22 504" "22 504" "22 504" "22 504" "22 504" "22 504" "0 200"
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  [ "$(calls)" -eq 7 ]
+  [ "$(cat "$WORK/x.tar")" = "the body" ]
+  stub_curl "22 504" "22 504" "22 504" "22 504" "22 504" "22 504" "22 504" "0 200"
+  sc -- "$SURL" "$WORK/x.tar.2"
+  [ "$rc" -eq 22 ]
+  [ "$(calls)" -eq 7 ]
+  [ "$(tail -n 1 "$WORK/err")" = "shipyard_curl: $SURL: HTTP 504; giving up after 7 tries" ]
+  [ ! -e "$WORK/x.tar.2" ]
 }
 
 @test "shipyard_curl: SHIPYARD_FETCH_TRIES bounds the attempts" {
@@ -372,8 +387,8 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   sc -- "$SURL" "$WORK/x.tar"
   [ "$rc" -eq 0 ]
   [ "$(calls)" -eq 3 ]
-  grep -qx "shipyard_curl: $SURL: HTTP 503; retry 1 of 5 in 2s" "$WORK/err"
-  grep -qx "shipyard_curl: $SURL: HTTP 429; retry 2 of 5 in 4s" "$WORK/err"
+  grep -qx "shipyard_curl: $SURL: HTTP 503; retry 1 of 7 in 2s" "$WORK/err"
+  grep -qx "shipyard_curl: $SURL: HTTP 429; retry 2 of 7 in 4s" "$WORK/err"
   [ "$(cat "$WORK/x.tar")" = "the body" ]
 }
 
@@ -382,8 +397,8 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   sc -- "$SURL" "$WORK/x.tar"
   [ "$rc" -eq 0 ]
   [ "$(calls)" -eq 3 ]
-  grep -qx "shipyard_curl: $SURL: HTTP 618; retry 1 of 5 in 2s" "$WORK/err"
-  grep -qx "shipyard_curl: $SURL: HTTP 408; retry 2 of 5 in 4s" "$WORK/err"
+  grep -qx "shipyard_curl: $SURL: HTTP 618; retry 1 of 7 in 2s" "$WORK/err"
+  grep -qx "shipyard_curl: $SURL: HTTP 408; retry 2 of 7 in 4s" "$WORK/err"
   [ "$(cat "$WORK/x.tar")" = "the body" ]
 }
 
@@ -403,7 +418,7 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   sc -- "$SURL" "$WORK/x.tar"
   [ "$rc" -eq 0 ]
   [ "$(calls)" -eq 2 ]
-  grep -qx "shipyard_curl: $SURL: curl exit 92; retry 1 of 5 in 2s" "$WORK/err"
+  grep -qx "shipyard_curl: $SURL: curl exit 92; retry 1 of 7 in 2s" "$WORK/err"
 }
 
 @test "shipyard_curl: a stalled transfer (exit 28) is retried" {
@@ -411,7 +426,7 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   sc -- "$SURL" "$WORK/x.tar"
   [ "$rc" -eq 0 ]
   [ "$(calls)" -eq 2 ]
-  grep -qx "shipyard_curl: $SURL: curl exit 28; retry 1 of 5 in 2s" "$WORK/err"
+  grep -qx "shipyard_curl: $SURL: curl exit 28; retry 1 of 7 in 2s" "$WORK/err"
 }
 
 @test "shipyard_curl: an exit it does not know (37) is not retried" {
@@ -469,7 +484,7 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
     2>"$WORK/err" || rc=$?
   [ "$rc" -eq 0 ]
   [ "$(calls)" -eq 2 ]
-  [ "$(head -n 1 "$WORK/err")" = "shipyard_curl: $SURL: curl exit 56; retry 1 of 5 in 2s" ]
+  [ "$(head -n 1 "$WORK/err")" = "shipyard_curl: $SURL: curl exit 56; retry 1 of 7 in 2s" ]
   [ "$(wc -l < "$WORK/err" | tr -d ' ')" -eq 2 ]
   [ -f "$CACHE/x.tar" ]
 }
@@ -563,6 +578,25 @@ SH
   [ "$(cat "$WORK/n")" = 4 ]
 }
 
+latest_504s() {   # latest_504s N: shipyard_latest_tag under N 504s, then the redirect
+  mkdir -p "$WORK/bin"
+  printf '#!/bin/sh\nn=$(cat "$CURL_N" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$CURL_N"\nif [ "$n" -gt %s ]; then printf "302 https://github.com/Mavergreen/longboat/releases/tag/20261027.15"; else printf "504 "; fi\n' "$1" > "$WORK/bin/curl"
+  chmod +x "$WORK/bin/curl"
+  rm -f "$WORK/n"
+  SHIPYARD_FETCH_BACKOFF=0 CURL_N="$WORK/n" PATH="$WORK/bin:$PATH" MAVERGREEN_RELEASES=https://github.com run shipyard_latest_tag longboat
+}
+
+@test "shipyard_latest_tag: six 504s then the redirect passes; seven 504s fail, as shipyard_curl" {
+  latest_504s 6
+  [ "$status" -eq 0 ]; [ "${lines[${#lines[@]}-1]}" = 20261027.15 ]
+  [ "$(cat "$WORK/n")" = 7 ]
+  [[ "$output" == *"HTTP 504; retry 6 of 7 in 60s"* ]] || false
+  latest_504s 7
+  [ "$status" -eq 1 ]
+  [ "$(cat "$WORK/n")" = 7 ]
+  [[ "$output" == *"HTTP 504; giving up after 7 tries"* ]] || false
+}
+
 @test "shipyard_latest_tag: an https 429 that never clears names the status" {
   mkdir -p "$WORK/bin"
   printf '#!/bin/sh\nprintf "429 "\n' > "$WORK/bin/curl"; chmod +x "$WORK/bin/curl"
@@ -610,7 +644,7 @@ good_sha() { printf 'good\n' | shasum -a 256 | awk '{print $1}'; }
   [ "$rc" -eq 0 ]
   [ "$(cat "$CACHE/x.tar")" = good ]
   grep -q "^shipyard_fetch: $M1: curl exit 28" "$WORK/err"
-  [ "$(grep -c "mirror-one" "$WORK/stub/calls")" -eq 5 ]
+  [ "$(grep -c "mirror-one" "$WORK/stub/calls")" -eq 7 ]
   [ "$(grep -c "mirror-two" "$WORK/stub/calls")" -eq 1 ]
   [ ! -s "$WORK/why" ]
 }

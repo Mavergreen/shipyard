@@ -114,7 +114,7 @@ live_release() {  # KEY
   chmod +x "$T/stub/curl"
   PATH="$T/stub:$PATH" SHIPYARD_FETCH_BACKOFF=0 run --separate-stderr trusted "$T/new.pkg" "signed-by:$KOLD"
   [ "$status" -eq 0 ]
-  [[ "$stderr" == *"shipyard_curl: $FEED: HTTP 503; retry 1 of 5 in 2s"* ]] || false
+  [[ "$stderr" == *"shipyard_curl: $FEED: HTTP 503; retry 1 of 7 in 2s"* ]] || false
   [[ "$stderr" == *"the key installed updaters trust"* ]] || false
 }
 
@@ -125,7 +125,7 @@ live_release() {  # KEY
   mkpkg "$T/new.pkg" "$KNEW" "https://example.invalid/appcast.xml" TestUpdater
   PATH="$T/stub:$PATH" SHIPYARD_FETCH_BACKOFF=0 run --separate-stderr trusted "$T/new.pkg" "signed-by:$KNEW"
   [ "$status" -eq 1 ]
-  [[ "$stderr" == *"HTTP 503"*"giving up after 5 tries"* ]] || false
+  [[ "$stderr" == *"HTTP 503"*"giving up after 7 tries"* ]] || false
 }
 
 @test "a live feed that offers no enclosure fails closed" {

@@ -49,7 +49,7 @@ plan "22 618" "0 200" "0 200"
 pkg
 [ "$rc" -eq 0 ] || fail "an HTTP 618 once, then success: exit $rc"
 [ "$(calls)" -eq 3 ] || fail "an HTTP 618 once: $(calls) curl calls, want 3"
-grep -qx "shipyard_curl: $SUMS: HTTP 618; retry 1 of 5 in 2s" "$work/err" || fail "an HTTP 618 once: no retry line"
+grep -qx "shipyard_curl: $SUMS: HTTP 618; retry 1 of 7 in 2s" "$work/err" || fail "an HTTP 618 once: no retry line"
 [ "$(sed -n 1p "$work/calls")" = "$SUMS" ] && [ "$(sed -n 2p "$work/calls")" = "$SUMS" ] \
   || fail "the retry of an HTTP 618 does not restart from the release URL"
 
@@ -57,7 +57,7 @@ plan "0 200" "56 000" "0 200"
 pkg
 [ "$rc" -eq 0 ] || fail "a reset once, then success: exit $rc"
 [ "$(calls)" -eq 3 ] || fail "a reset once: $(calls) curl calls, want 3"
-grep -qx "shipyard_curl: $PKG: curl exit 56; retry 1 of 5 in 2s" "$work/err" || fail "a reset once: no retry line"
+grep -qx "shipyard_curl: $PKG: curl exit 56; retry 1 of 7 in 2s" "$work/err" || fail "a reset once: no retry line"
 
 plan "0 200" "22 404" "0 200"
 pkg
@@ -73,14 +73,14 @@ pkg
 grep -qx "fetch-release-pkg: could not fetch $SUMS: curl exit 22, HTTP 403" "$work/err" \
   || fail "a 403 on SHA256SUMS does not name its cause"
 
-plan "22 618" "22 618" "22 618" "22 618" "22 618"
+plan "22 618" "22 618" "22 618" "22 618" "22 618" "22 618" "22 618"
 pkg
 [ "$rc" -eq 1 ] || fail "an HTTP 618 that never clears: exit $rc, want 1"
-[ "$(calls)" -eq 5 ] || fail "an HTTP 618 that never clears: $(calls) curl calls, want 5"
+[ "$(calls)" -eq 7 ] || fail "an HTTP 618 that never clears: $(calls) curl calls, want 7"
 grep -qx "fetch-release-pkg: could not fetch $SUMS: curl exit 22, HTTP 618" "$work/err" \
   || fail "an HTTP 618 that never clears does not name its cause"
 
-plan "22 618" "22 618" "22 618" "22 618" "22 618"
+plan "22 618" "22 618" "22 618" "22 618" "22 618" "22 618" "22 618"
 FAKE_AT='https://objects.example.invalid/x-1.pkg?jwt=secret'; export FAKE_AT; pkg; unset FAKE_AT
 grep -qx "fetch-release-pkg: could not fetch $SUMS: curl exit 22, HTTP 618, at https://objects.example.invalid/x-1.pkg" "$work/err" \
   || fail "a failure after a redirect does not name where it ended, without the query"
@@ -104,7 +104,7 @@ DURL="$REL/Mavergreen/drydock/releases/download/v9.9.9"
 plan "0 200" "22 618" "0 200"
 drydock
 [ "$rc" -eq 0 ] || fail "fetch_drydock, an HTTP 618 once on the archive: exit $rc"
-grep -qx "shipyard_curl: $DURL/$asset: HTTP 618; retry 1 of 5 in 2s" "$work/err" || fail "fetch_drydock: no retry line for an HTTP 618"
+grep -qx "shipyard_curl: $DURL/$asset: HTTP 618; retry 1 of 7 in 2s" "$work/err" || fail "fetch_drydock: no retry line for an HTTP 618"
 
 plan "0 200" "22 403"
 drydock
@@ -113,7 +113,7 @@ drydock
 grep -qx "fetch_drydock: could not fetch and verify $DURL/$asset: curl exit 22, HTTP 403" "$work/err" \
   || fail "fetch_drydock: a 403 on the archive does not name its cause"
 
-plan "7 000" "7 000" "7 000" "7 000" "7 000"
+plan "7 000" "7 000" "7 000" "7 000" "7 000" "7 000" "7 000"
 drydock
 [ "$rc" -eq 1 ] || fail "fetch_drydock, SHA256SUMS unreachable: exit $rc, want 1"
 grep -qx "shipyard_fetch: could not fetch $DURL/SHA256SUMS: curl exit 7, HTTP 000" "$work/err" \

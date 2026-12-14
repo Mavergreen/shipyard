@@ -1,0 +1,1 @@
+Downloads now keep retrying a busy or failing server for about two minutes before giving up, instead of thirty seconds.

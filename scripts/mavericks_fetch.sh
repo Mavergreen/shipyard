@@ -17,7 +17,7 @@
 #          retries a transient failure -- curl exits 6, 7, 16, 18, 28, 35, 52, 55, 56 and 92, and any
 #          HTTP status but 2xx, 3xx and a 4xx other than 408 and 429 -- from scratch at URL itself, so
 #          with Cache-Control: no-cache, so a redirect to a signed link that expired is followed afresh,
-#          up to SHIPYARD_FETCH_TRIES attempts (default 5), waiting 2, 4, 8, then 16s between them,
+#          up to SHIPYARD_FETCH_TRIES attempts (default 7), waiting 2, 4, 8, 16, 32, then 60s between them,
 #          one stderr line per retry and one when it gives up. Any other failure, a 404 or 403 say, is not
 #          retried. On failure it returns non-zero (the last curl exit status when an attempt failed)
 #          and leaves no OUT.part.XXXXXX. The last attempt's HTTP code (000 for file://) is in
@@ -62,7 +62,7 @@
 #          shipyard_latest_tag prints the tag https://github.com/Mavergreen/REPO/releases/latest redirects to,
 #          read from the redirect's Location with no API call. MAVERGREEN_RELEASES replaces https://github.com;
 #          a file:// root is read as ROOT/Mavergreen/REPO/releases/latest, one line holding the tag.
-#          The https read retries like shipyard_curl (same curl exits and HTTP statuses, SHIPYARD_FETCH_TRIES, backoff) and
+#          The https read retries like shipyard_curl (same curl exits and HTTP statuses, the same tries and waits) and
 #          gives up after 60s per attempt. It returns 1 when the tag is empty or cannot be found.
 #          shipyard_lock_take holds LOCK, a regular file, once this call creates it; it tries again once a
 #          second for up to SECONDS seconds, then returns 1. $shipyard_lock_waited is the seconds it waited.
@@ -97,8 +97,23 @@ _shipyard_transient_http() {
   return 0
 }
 
+_shipyard_retry_start() {
+  _sr_n=1; _sr_wait=2; _sr_tries="${SHIPYARD_FETCH_TRIES:-7}"
+}
+
+_shipyard_retry_next() {
+  if [ "$_sr_n" -ge "$_sr_tries" ]; then
+    echo "$1: $2: $3; giving up after $_sr_n tries" >&2
+    return 1
+  fi
+  echo "$1: $2: $3; retry $_sr_n of $_sr_tries in ${_sr_wait}s" >&2
+  [ "${SHIPYARD_FETCH_BACKOFF:-}" = 0 ] || sleep "$_sr_wait"
+  _sr_n=$((_sr_n + 1))
+  _sr_wait=$((_sr_wait * 2))
+  [ "$_sr_wait" -le 60 ] || _sr_wait=60
+}
+
 _shipyard_curl_to() {
-  _sc_n=1; _sc_wait=2
   while :; do
     _sc_rc=0
     _sc_part="$(mktemp "$2.part.XXXXXX")" || { shipyard_curl_why="cannot create $2.part.XXXXXX"; return 1; }
@@ -120,14 +135,7 @@ _shipyard_curl_to() {
       _shipyard_transient_exit "$_sc_rc" || return "$_sc_rc"
       _sc_why="curl exit $_sc_rc"
     fi
-    if [ "$_sc_n" -ge "$_sc_tries" ]; then
-      echo "shipyard_curl: $1: $_sc_why; giving up after $_sc_n tries" >&2
-      return "$_sc_rc"
-    fi
-    echo "shipyard_curl: $1: $_sc_why; retry $_sc_n of $_sc_tries in ${_sc_wait}s" >&2
-    [ "${SHIPYARD_FETCH_BACKOFF:-}" = 0 ] || sleep "$_sc_wait"
-    _sc_n=$((_sc_n + 1))
-    [ "$_sc_wait" -ge 16 ] || _sc_wait=$((_sc_wait * 2))
+    _shipyard_retry_next shipyard_curl "$1" "$_sc_why" || return "$_sc_rc"
   done
 }
 
@@ -141,10 +149,10 @@ shipyard_curl() {
   esac
   [ "$#" -eq 2 ] && [ -n "$1" ] && [ -n "$2" ] \
     || { shipyard_curl_why="usage error"; echo "usage: shipyard_curl [--quiet|--progress-bar] URL OUT|-" >&2; return 2; }
-  _sc_tries="${SHIPYARD_FETCH_TRIES:-5}"
-  case "$_sc_tries" in
+  _shipyard_retry_start
+  case "$_sr_tries" in
     ''|*[!0-9]*|0) shipyard_curl_why="bad SHIPYARD_FETCH_TRIES"
-      echo "shipyard_curl: SHIPYARD_FETCH_TRIES must be a positive integer, not '$_sc_tries'" >&2; return 2 ;;
+      echo "shipyard_curl: SHIPYARD_FETCH_TRIES must be a positive integer, not '$_sr_tries'" >&2; return 2 ;;
   esac
   if [ "$2" != - ]; then
     _shipyard_curl_to "$1" "$2" || return $?
@@ -269,7 +277,8 @@ shipyard_latest_tag() {
   _lt_url="$_lt_root/Mavergreen/$1/releases/latest"
   case "$_lt_root" in
     file://*) _lt_tag="$(head -n 1 "${_lt_url#file://}" 2>/dev/null)" || _lt_tag="" ;;
-    *) _lt_loc=""; _lt_http=""; _lt_n=1; _lt_wait=2
+    *) _lt_loc=""; _lt_http=""
+       _shipyard_retry_start
        while :; do
          _lt_rc=0
          _lt_loc="$(curl -sS --connect-timeout 20 --max-time 60 -o /dev/null -w '%{http_code} %{redirect_url}' "$_lt_url")" || _lt_rc=$?
@@ -282,13 +291,7 @@ shipyard_latest_tag() {
            _lt_why="curl exit $_lt_rc"
          fi
          _lt_loc=""
-         if [ "$_lt_n" -ge "${SHIPYARD_FETCH_TRIES:-5}" ]; then
-           echo "shipyard_latest_tag: $_lt_url: $_lt_why; giving up after $_lt_n tries" >&2; break
-         fi
-         echo "shipyard_latest_tag: $_lt_url: $_lt_why; retry $_lt_n of ${SHIPYARD_FETCH_TRIES:-5} in ${_lt_wait}s" >&2
-         [ "${SHIPYARD_FETCH_BACKOFF:-}" = 0 ] || sleep "$_lt_wait"
-         _lt_n=$((_lt_n + 1))
-         [ "$_lt_wait" -ge 16 ] || _lt_wait=$((_lt_wait * 2))
+         _shipyard_retry_next shipyard_latest_tag "$_lt_url" "$_lt_why" || break
        done
        _lt_tag="${_lt_loc##*/releases/tag/}"
        [ "$_lt_tag" != "$_lt_loc" ] || _lt_tag="" ;;
