@@ -5,6 +5,7 @@
 #          shipyard_fetch_pinned URL SHA256 CACHE_DIR TARBALL_NAME [tar-member...]
 #          shipyard_release_sha RELEASE_URL ASSET
 #          shipyard_fetch_verified URL SHA256 CACHE_DIR TARBALL_NAME
+#          shipyard_fetch_verified_any SHA256 DEST URL...
 #          shipyard_fetch_extract URL SHA256 CACHE_DIR TARBALL_NAME [tar-member...]
 #          shipyard_fetch_publish CACHE_DIR EXTRACT_DIR
 #          shipyard_lock_take LOCK SECONDS
@@ -38,6 +39,11 @@
 #          caller's `set -e` state, since this is a supply-chain integrity boundary. A mismatch is
 #          never retried. After a failed download, and only then, $shipyard_fetch_why holds
 #          shipyard_curl's $shipyard_curl_why, for the caller to name the cause.
+#          shipyard_fetch_verified_any is shipyard_fetch_verified of DEST (its directory and name) from each URL
+#          in turn under the one SHA256, stopping at the first that verifies; a URL whose download fails or
+#          whose file is not SHA256 gets one stderr line naming it, and the next is tried, so a mirror serving
+#          the wrong file never wins. When none verifies it returns 1 with a line naming every URL, and
+#          $shipyard_fetch_why holds the last URL's cause. It returns 2 on a usage error.
 #          shipyard_fetch_extract is shipyard_fetch_verified plus an extract into a fresh CACHE_DIR/.mav-extract.XXXXXX;
 #          it prints that directory's path, and on failure returns 1 and leaves no directory behind. A failed
 #          download it reports itself, with its cause, since it runs in the caller's command substitution.
@@ -201,6 +207,25 @@ shipyard_fetch_verified() {
     rm -f "$_chk"; return 1; }
   [ "${MAVERGREEN_PROGRESS:-}" != 1 ] || echo "shipyard_fetch: verified $_tarball" >&2
   [ "$_chk" = "$_tb" ] || mv -f "$_chk" "$_tb" || { rm -f "$_chk"; return 1; }
+}
+
+shipyard_fetch_verified_any() {
+  [ "$#" -ge 3 ] && [ -n "$1" ] && [ -n "$2" ] || {
+    shipyard_fetch_why="usage error"; echo "usage: shipyard_fetch_verified_any SHA256 DEST URL..." >&2; return 2; }
+  _fa_sha=$1; _fa_dest=$2; shift 2
+  _fa_dir="$(dirname "$_fa_dest")"; _fa_name="$(basename "$_fa_dest")"
+  _fa_why=; _fa_tried=
+  for _fa_url do
+    if shipyard_fetch_verified "$_fa_url" "$_fa_sha" "$_fa_dir" "$_fa_name"; then
+      shipyard_fetch_why=; return 0
+    fi
+    _fa_why="${shipyard_fetch_why:-it did not verify}"
+    _fa_tried="$_fa_tried $_fa_url"
+    echo "shipyard_fetch: $_fa_url: $_fa_why" >&2
+  done
+  shipyard_fetch_why=$_fa_why
+  echo "shipyard_fetch: no URL gave $_fa_name with sha256 $_fa_sha; tried$_fa_tried" >&2
+  return 1
 }
 
 shipyard_fetch_extract() {

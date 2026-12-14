@@ -569,3 +569,92 @@ SH
   SHIPYARD_FETCH_BACKOFF=0 SHIPYARD_FETCH_TRIES=2 PATH="$WORK/bin:$PATH" MAVERGREEN_RELEASES=https://github.com run shipyard_latest_tag longboat
   [ "$status" -eq 1 ]; [[ "$output" == *"HTTP 429"* ]]
 }
+
+stub_curl_by_url() {   # stub_curl_by_url "<url> <exit> <http> <body>"...: each URL's every answer
+  mkdir -p "$WORK/stub"
+  printf '%s\n' "$@" > "$WORK/stub/plan"
+  : > "$WORK/stub/calls"
+  cat > "$WORK/stub/curl" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >> "$STUB_DIR/calls"
+out=
+while [ $# -gt 1 ]; do
+  case $1 in -o) out=$2; shift ;; esac
+  shift
+done
+line=$(awk -v u="$1" '$1 == u' "$STUB_DIR/plan")
+set -- $line
+if [ "$2" = 0 ]; then printf '%s\n' "$4" > "$out"; else printf 'partial' > "$out"; fi
+printf '%s' "$3"
+exit "$2"
+STUB
+  chmod +x "$WORK/stub/curl"
+}
+
+M1=https://mirror-one.invalid/x.tar
+M2=https://mirror-two.invalid/x.tar
+M3=https://mirror-three.invalid/x.tar
+
+fva() {   # fva ARGS: shipyard_fetch_verified_any ARGS under sh; sets rc, $WORK/err and $WORK/why
+  rc=0
+  env PATH="$WORK/stub:$PATH" STUB_DIR="$WORK/stub" WORK="$WORK" SHIPYARD_FETCH_BACKOFF=0 \
+    sh -c '. "$1"; shift; shipyard_fetch_verified_any "$@"; r=$?; printf "%s" "$shipyard_fetch_why" > "$WORK/why"; exit $r' \
+    x "$BATS_TEST_DIRNAME/../scripts/mavericks_fetch.sh" "$@" 2>"$WORK/err" || rc=$?
+}
+
+good_sha() { printf 'good\n' | shasum -a 256 | awk '{print $1}'; }
+
+@test "shipyard_fetch_verified_any: a mirror that times out gives way to the next" {
+  stub_curl_by_url "$M1 28 000 -" "$M2 0 200 good"
+  fva "$(good_sha)" "$CACHE/x.tar" "$M1" "$M2"
+  [ "$rc" -eq 0 ]
+  [ "$(cat "$CACHE/x.tar")" = good ]
+  grep -q "^shipyard_fetch: $M1: curl exit 28" "$WORK/err"
+  [ "$(grep -c "mirror-one" "$WORK/stub/calls")" -eq 5 ]
+  [ "$(grep -c "mirror-two" "$WORK/stub/calls")" -eq 1 ]
+  [ ! -s "$WORK/why" ]
+}
+
+@test "shipyard_fetch_verified_any: when every URL fails it names them all and keeps the last cause" {
+  stub_curl_by_url "$M1 28 000 -" "$M2 22 404 -" "$M3 22 403 -"
+  fva "$(good_sha)" "$CACHE/x.tar" "$M1" "$M2" "$M3"
+  [ "$rc" -eq 1 ]
+  grep -q "^shipyard_fetch: $M1: curl exit 28" "$WORK/err"
+  grep -q "^shipyard_fetch: $M2: curl exit 22, HTTP 404" "$WORK/err"
+  grep -q "tried $M1 $M2 $M3\$" "$WORK/err"
+  [ "$(cat "$WORK/why")" = "curl exit 22, HTTP 403" ]
+  [ -z "$(find "$CACHE" -mindepth 1)" ]
+}
+
+@test "shipyard_fetch_verified_any: a mirror serving the wrong file never wins" {
+  stub_curl_by_url "$M1 0 200 evil" "$M2 0 200 good" "$M3 0 200 evil"
+  fva "$(good_sha)" "$CACHE/x.tar" "$M1" "$M2" "$M3"
+  [ "$rc" -eq 0 ]
+  [ "$(cat "$CACHE/x.tar")" = good ]
+  grep -q "^shipyard_fetch: $M1: it did not verify" "$WORK/err"
+  [ "$(grep -c "mirror-three" "$WORK/stub/calls")" -eq 0 ]
+  stub_curl_by_url "$M1 0 200 evil" "$M3 0 200 evil"
+  rm -f "$CACHE/x.tar"
+  fva "$(good_sha)" "$CACHE/x.tar" "$M1" "$M3"
+  [ "$rc" -eq 1 ]
+  [ -z "$(find "$CACHE" -mindepth 1)" ]
+}
+
+@test "shipyard_fetch_verified_any: a verified DEST is not downloaded, a corrupt one is replaced" {
+  stub_curl_by_url "$M1 0 200 good"
+  mkdir -p "$CACHE"; printf 'good\n' > "$CACHE/x.tar"
+  fva "$(good_sha)" "$CACHE/x.tar" "$M1"
+  [ "$rc" -eq 0 ]
+  [ "$(calls)" -eq 0 ]
+  printf 'rot\n' > "$CACHE/x.tar"
+  fva "$(good_sha)" "$CACHE/x.tar" "$M1" "$M1"
+  [ "$rc" -eq 0 ]
+  [ "$(cat "$CACHE/x.tar")" = good ]
+}
+
+@test "shipyard_fetch_verified_any: no URL is a usage error" {
+  stub_curl_by_url
+  fva "$(good_sha)" "$CACHE/x.tar"
+  [ "$rc" -eq 2 ]
+  grep -q "^usage: shipyard_fetch_verified_any SHA256 DEST URL" "$WORK/err"
+}

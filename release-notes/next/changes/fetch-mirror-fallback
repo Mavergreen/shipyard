@@ -1,0 +1,1 @@
+A source download now falls back to its next listed mirror when one times out or serves the wrong file, so one slow server no longer fails a build.
