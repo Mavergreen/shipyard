@@ -175,15 +175,21 @@ runs:
     # spec: 2026-10-09 C4 -- shipyard's launchers run the cmake product beside shipyard, and shipyard's
     #       pkg refuses to install without it, so it goes in first, at the pin the installed
     #       shipyard carries.
+    # spec: tests/install-action-cmake-closure-test.sh -- with what it requires (openssl35, ca-certs),
+    #       through install-products.sh; the consumer's pins hold those requires.
     - if: runner.os == 'macOS'
       shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CMAKE_PIN: ${{ steps.mav-mac-version.outputs.cmake }}
+        PINS: ${{ inputs.pins }}
       run: |
         set -eu
         root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
-        v='${{ steps.mav-mac-version.outputs.cmake }}'
-        d="$RUNNER_TEMP/cmake-pkg"; mkdir -p "$d"
-        pkg="$(sh "$root/scripts/fetch-release-pkg.sh" cmake "$v" "cmake-$v.pkg" "$d")"
-        sudo installer -pkg "$pkg" -target /
+        set -f
+        pinargs=()
+        for p in ${PINS:-}; do pinargs+=(--pin "$p"); done
+        sh "$root/scripts/install-products.sh" ${pinargs[@]+"${pinargs[@]}"} "cmake@$CMAKE_PIN"
         /usr/local/mavergreen/cmake/bin/cmake --version | head -1
 
     - if: runner.os == 'macOS'

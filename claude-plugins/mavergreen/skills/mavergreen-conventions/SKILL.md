@@ -70,7 +70,8 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
 ## shipyard: consume its facilities, never hand-roll them
 
 - Install via its **action**: `uses: Mavergreen/shipyard/.github/actions/install@v1`. On a macOS
-  runner it verifies and installs the pinned cmake product first, then shipyard's released `.pkg`.
+  runner it installs the pinned cmake product first, with everything it requires (through
+  `install-products.sh`, so the consumer's `pins` hold those too), then shipyard's released `.pkg`.
   It adds `/usr/local/mavergreen/bin` to `$GITHUB_PATH` (a
   job's steps are not login shells, so `paths.d` never reaches them) and exports `SHIPYARD_SCRIPTS`
   (`/usr/local/mavergreen/shipyard/share/cmake/MavericksShipyard/scripts`). Consume the CMake
@@ -182,9 +183,10 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   CMake.app (`cmake-gui`) uses its own bundled CMake and cannot be pointed at the launcher.
   It can open a build directory first configured with `shipyard-cmake`.
 
-  **The cmake product has no HTTPS downloader.** `file(DOWNLOAD https://…)` and HTTPS
-  `FetchContent` fail with "Unsupported protocol". Its [README](https://github.com/Mavergreen/cmake#readme)
-  documents the limit and offline FetchContent pattern. Fetch with `mavericks_fetch.sh`
+  **The cmake product's HTTPS comes with its `openssl35` release.** Up to it, `file(DOWNLOAD https://…)`
+  and HTTPS `FetchContent` fail with "Unsupported protocol"; from it, the bundled curl links openssl35
+  and trusts what ca-certs compiles, like every family TLS client. Its [README](https://github.com/Mavergreen/cmake#readme)
+  says which release. A build's own sources are still fetched pinned, HTTPS or not: `mavericks_fetch.sh`
   (tarball, pinned SHA-256), `clone_pinned.sh` (git, pinned digest), or `fetch_pinned_source.sh`
   (a commit's tarball, pinned SHA-256).
 

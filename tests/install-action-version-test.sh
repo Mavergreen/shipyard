@@ -33,7 +33,7 @@ pick = {
     "macver": [s for s in steps if s.get("id") == "mav-mac-version"],
     "macpkg": [s for s in steps if "mavericks-shipyard-" in run(s)],
     "linux": [s for s in steps if "runner.os != 'macOS'" in iff(s) and "install-shipyard-prefix" in run(s)],
-    "products": [s for s in steps if "install-products.sh" in run(s)],
+    "products": [s for s in steps if "install-products.sh" in run(s) and "inputs.products" in (s.get("if") or "")],
 }
 for k, v in pick.items():
     if len(v) != 1:

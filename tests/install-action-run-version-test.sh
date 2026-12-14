@@ -28,7 +28,7 @@ else:
     want = "${{ inputs.version || steps.mav-run-version.outputs.version }}"
     for sid, pred in (("mav-mac-version", lambda s: s.get("id") == "mav-mac-version"),
                       ("mav-linux", lambda s: s.get("id") == "mav-linux"),
-                      ("products", lambda s: "install-products.sh" in (s.get("run") or ""))):
+                      ("products", lambda s: "install-products.sh" in (s.get("run") or "") and "inputs.products" in (s.get("if") or ""))):
         m = [s for s in steps if pred(s)]
         if len(m) != 1 or (m[0].get("env") or {}).get("INPUT_VERSION") != want:
             bad.append("%s must take INPUT_VERSION from %s" % (sid, want))

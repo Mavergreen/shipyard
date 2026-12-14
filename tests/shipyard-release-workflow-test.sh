@@ -356,9 +356,11 @@ for c in cmds(lambda c: True):
 
 # spec: 2026-10-09 C4 -- shipyard's launchers run the cmake product, and shipyard's pkg refuses to
 #       install without it, so on macOS install@v1 installs the cmake product first, at the pin the
-#       action's own checkout carries, verified against that release's SHA256SUMS.
+#       action's own checkout carries, with what it requires, through install-products.sh (which
+#       verifies each pkg against its release's SHA256SUMS).
 cm_steps = [i for i, st in enumerate(steps)
-            if "runner.os == 'macOS'" in str(st.get("if", "")) and "fetch-release-pkg.sh\" cmake " in (st.get("run") or "")]
+            if "runner.os == 'macOS'" in str(st.get("if", "")) and "install-products.sh" in (st.get("run") or "")
+            and "cmake@" in (st.get("run") or "")]
 sy_steps = [i for i, st in enumerate(steps)
             if "runner.os == 'macOS'" in str(st.get("if", "")) and "fetch-release-pkg.sh\" shipyard " in (st.get("run") or "")]
 # spec: tests/install-action-version-test.sh -- the pin is the checkout's whenever 'version' is unset or
@@ -374,13 +376,11 @@ except ValueError:
 if not own:
     bad.append("install@v1 never reads the cmake pin from its own checkout ($root/components/cmake/version) "
                "when 'version' is unset or names the ref's release")
-for pat, why in ((r"^v='\$\{\{ steps\.mav-mac-version\.outputs\.cmake \}\}'$",
-                  "install@v1's cmake step never takes the pin the mav-mac-version step settled on"),
-                 (r'^pkg="\$\(sh "\$root/scripts/fetch-release-pkg\.sh" cmake "\$v" "cmake-\$v\.pkg" "\$d"\)"$',
-                  "install@v1 never fetches cmake-<pin>.pkg from the Mavergreen/cmake release <pin> through "
-                  "fetch-release-pkg.sh (verified against that release's SHA256SUMS)")):
-    if not any(re.search(pat, c) for c in rel_mac):
-        bad.append(why)
+if not cm_steps or "steps.mav-mac-version.outputs.cmake" not in str(steps[cm_steps[0]].get("env", {}).get("CMAKE_PIN", "")):
+    bad.append("install@v1's cmake step never takes the pin the mav-mac-version step settled on")
+if not any(re.search(r'install-products\.sh" .*"cmake@\$CMAKE_PIN"$', c) for c in rel_mac):
+    bad.append("install@v1 never installs cmake@<pin> with its requires through install-products.sh "
+               "(verified against each release's SHA256SUMS)")
 if len(ver_steps) != 1 or len(cm_steps) != 1 or len(sy_steps) != 1 or not ver_steps[0] < cm_steps[0] < sy_steps[0]:
     bad.append("install@v1 must install the cmake product in one macOS step BEFORE the one that installs "
                "shipyard, whose pkg refuses to install without it")
