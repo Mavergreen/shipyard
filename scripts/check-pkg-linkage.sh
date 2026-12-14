@@ -203,7 +203,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
   function markused(n,   i) { for (i = 1; i <= nd; i++) if (n == dc[i] || index(n, dc[i] "/") == 1) used[dc[i]] = 1 }
   function prefixok(x, k) { return x != "" && ((x in isreq) || (linkonly(k) && (x in isreg))) }
   function tryp(P, k,   n, x, c) {
-    n = norm(P); markused(n); RT = ""
+    n = norm(P); markused(n); RESOLVED = ""
     if (isbuild(n)) { WHY = "it leads to " n ", a build-machine path"; return 0 }
     if (n ~ /^\/(usr\/lib|System)\//) return 1
     x = mgprod(n)
@@ -211,7 +211,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
     c = canon(P)
     if (c != "" && (c in typ) && typ[c] == "f") {
       if (!viaok()) { WHY = "it resolves only through the payload symlink " BADVIA ", which INGREDIENTS.md does not declare as macho-upstream-path:" BADVIA; return 0 }
-      RT = c; return 1
+      RESOLVED = c; return 1
     }
     if (x != "" && x != own) WHY = "it leads into /usr/local/mavergreen/" x "/, " (linkonly(k) ? "a product shipyard does not register" : "a product neither this one (" own ") nor a declared require")
     else WHY = "it leads to " n ", which the payload does not have"
@@ -242,12 +242,12 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
   }
   function sibling(k, v, name,   m, g) {
     g = grp(npath[k])
-    for (m = 1; m <= nn; m++) if (id[nodes[m]] == v && grp(npath[nodes[m]]) == g) { RT = npath[nodes[m]]; return 1 }
-    if (linkonly(k)) for (m = 1; m <= nn; m++) if (grp(npath[nodes[m]]) == g && substr(npath[nodes[m]], length(npath[nodes[m]]) - length(name)) == "/" name) { RT = npath[nodes[m]]; return 1 }
+    for (m = 1; m <= nn; m++) if (id[nodes[m]] == v && grp(npath[nodes[m]]) == g) { RESOLVED = npath[nodes[m]]; return 1 }
+    if (linkonly(k)) for (m = 1; m <= nn; m++) if (grp(npath[nodes[m]]) == g && substr(npath[nodes[m]], length(npath[nodes[m]]) - length(name)) == "/" name) { RESOLVED = npath[nodes[m]]; return 1 }
     return 0
   }
   function resolve(k, v,   F, name, ch, nc, i, j, xp, ne, e, ex) {
-    F = npath[k]; RT = ""; WHY = ""
+    F = npath[k]; RESOLVED = ""; WHY = ""
     if (v ~ /^\//) {
       if (linkonly(k)) {
         markused(norm(v))
@@ -273,7 +273,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
         for (e = 1; e <= ne; e++) if (tryp(xp[e] "/" name, k)) return 1
       }
       if ((linkonly(k) || (npar[k] == 0 && !isexe(k))) && sibling(k, v, name)) return 1
-      RT = ""
+      RESOLVED = ""
       WHY = "no rpath of this file" (linkonly(k) ? "" : " or of the files loading it") " leads to " name
       if (linkonly(k)) WHY = WHY ", and no target slice provides it"
       else if (npar[k] == 0 && !isexe(k)) WHY = WHY ", and no file in the payload has the install name " v
@@ -281,7 +281,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
     }
     WHY = "it is neither absolute nor @rpath, @loader_path or @executable_path"; return 0
   }
-  function out(k, msg) { print "F" FS npath[k] FS narch[k] FS msg }
+  function report(k, msg) { print "F" FS npath[k] FS narch[k] FS msg }
   BEGIN {
     nb = split("/home/runner /Users/runner /private/var/folders /var/folders /tmp /private/tmp /var/tmp", bm, " ")
     n = split(reqs, rq, " "); for (i = 1; i <= n; i++) isreq[rq[i]] = 1
@@ -317,30 +317,30 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
           if ((k, j) in done) continue
           if (!resolve(k, ld[k, j])) continue
           done[k, j] = 1
-          if (RT == "") continue
-          tk = RT SUBSEP narch[k]
-          if ((tk in isnode) && grp(RT) == grp(npath[k]) && !((tk, k) in edge)) { edge[tk, k] = 1; par[tk, ++npar[tk]] = k; changed = 1 }
+          if (RESOLVED == "") continue
+          tk = RESOLVED SUBSEP narch[k]
+          if ((tk in isnode) && grp(RESOLVED) == grp(npath[k]) && !((tk, k) in edge)) { edge[tk, k] = 1; par[tk, ++npar[tk]] = k; changed = 1 }
         }
       }
     }
     for (i = 1; i <= nn; i++) {
       k = nodes[i]
       if (npath[k] in pinned) continue
-      if ((k in id) && isbuild(id[k])) out(k, "install name " id[k] " is a build-machine path")
+      if ((k in id) && isbuild(id[k])) report(k, "install name " id[k] " is a build-machine path")
       for (j = 1; j <= nld[k]; j++) {
         v = ld[k, j]
-        if (isbuild(v)) { out(k, "load " v " is a build-machine path"); continue }
-        if (!resolve(k, v)) out(k, "load " v " does not resolve: " WHY)
+        if (isbuild(v)) { report(k, "load " v " is a build-machine path"); continue }
+        if (!resolve(k, v)) report(k, "load " v " does not resolve: " WHY)
       }
       split("", seen)
       for (j = 1; j <= nrp[k]; j++) {
         r = rp[k, j]
-        if (isbuild(r)) { out(k, "rpath " r " is a build-machine path"); continue }
-        if (r in seen) { out(k, "rpath " r " appears more than once"); continue }
+        if (isbuild(r)) { report(k, "rpath " r " is a build-machine path"); continue }
+        if (r in seen) { report(k, "rpath " r " appears more than once"); continue }
         seen[r] = 1
         split("", xp)
         ne = expand(k, r, xp)
-        if (ne == 0) { out(k, "rpath " r " is dead: " (r ~ /^@executable_path/ ? "no executable loads this file, directly or through others, and no enclosing bundle has one" : "it is neither absolute nor @loader_path or @executable_path")); continue }
+        if (ne == 0) { report(k, "rpath " r " is dead: " (r ~ /^@executable_path/ ? "no executable loads this file, directly or through others, and no enclosing bundle has one" : "it is neither absolute nor @loader_path or @executable_path")); continue }
         live = 0; und = ""; bp = ""; bv = ""; to = ""
         for (e = 1; e <= ne; e++) {
           n = norm(xp[e]); markused(n); if (to == "") to = n
@@ -351,11 +351,11 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
           c = canon(xp[e])
           if (c != "" && (c in typ) && typ[c] == "d") { if (viaok()) live = 1; else bv = BADVIA }
         }
-        if (bp != "") out(k, "rpath " r " leads to " bp ", a build-machine path")
+        if (bp != "") report(k, "rpath " r " leads to " bp ", a build-machine path")
         else if (live) continue
-        else if (und != "") out(k, "rpath " r " leads into /usr/local/mavergreen/" und "/, " (linkonly(k) ? "a product shipyard does not register" : "a product neither this one (" own ") nor a declared require"))
-        else if (bv != "") out(k, "rpath " r " leads to a directory only through the payload symlink " bv ", which INGREDIENTS.md does not declare as macho-upstream-path:" bv)
-        else out(k, "rpath " r " is dead: it leads to " to ", no directory in the payload and no declared require'"'"'s prefix")
+        else if (und != "") report(k, "rpath " r " leads into /usr/local/mavergreen/" und "/, " (linkonly(k) ? "a product shipyard does not register" : "a product neither this one (" own ") nor a declared require"))
+        else if (bv != "") report(k, "rpath " r " leads to a directory only through the payload symlink " bv ", which INGREDIENTS.md does not declare as macho-upstream-path:" bv)
+        else report(k, "rpath " r " is dead: it leads to " to ", no directory in the payload and no declared require'"'"'s prefix")
       }
     }
     for (i = 1; i <= nd; i++) {
