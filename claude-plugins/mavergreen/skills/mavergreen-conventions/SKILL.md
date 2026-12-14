@@ -2772,13 +2772,22 @@ repo, and, in a line repo (`<product>-<digits>`), an identifier other than
 `dev.mavergreen.<product>.<short name>`. **A registered tree path can be a contract.** `ca-certs` is
 registered ahead of its repo, and its tree path
 `/usr/local/mavergreen/ca-certs/etc/openssl/certs/ca-certificates.crt` is a contract, which nothing
-in code enforces: ca-certs installs its bundle exactly there, root-owned. The family's trust on a Mac
-has two words. **compiler**: ca-certs compiles the family's trust from the keychain and the bundle into
-files under `var/trust`; consumers read its outputs and compute nothing of their own. **keychain-union**:
-a consumer reads the compiled trust (`keychain-anchors.pem` and `bundle-anchors.pem`, never anything in
-`deny`) instead of computing it. The contract the outputs keep is ca-certs'
-`share/ca-certs/trust-cases/CONSUMER.md`, and its rows run on any host.
-**Adding a product means adding its line there and pushing shipyard**:
+in code enforces: ca-certs installs its bundle exactly there, root-owned.
+**Every product that verifies TLS or X.509 follows ca-certs' consumer contract**,
+`share/ca-certs/trust-cases/CONSUMER.md` (formats 1 and 2, its rule-5 rulings), and proves it with
+ca-certs' consumer table, directly or through a compliant library (openssl35, the family's Go, zig).
+ca-certs is the **compiler**: it compiles the family's trust from the keychain and the bundle into
+files under `var/trust`, and consumers read those outputs and compute nothing of their own.
+`INGREDIENTS.md`'s `## Trust` says how, in exactly one line (fleet's `trust-line`):
+`- trust: mavergreen-trust <formats>: <test>` (formats `1`, `2` or `1 and 2`, so ca-certs' switch to
+format 2 can wait on every reader of 2; the test a tracked file);
+`- trust: system-verifier: <reason>` (validates only through Security.framework: it gets ca-certs'
+roots and denials through the keychain, not the bundle half or format-2 denials, and no product-side
+reader can add them); `- trust: deviates: QUEUE <n>: <reason>` (the item ends in compliance); or
+`- trust: none: <reason>` (no X.509 path validation). `keychain-union` is the legacy word, refused;
+today's other lines are grandfathered until each owner restates its own. Revisit when ca-certs can
+feed the keychain fully (system-verifier becomes compliance) or Apple's verifier can read our outputs.
+**Adding a product means adding its line to the registry and pushing shipyard**:
 `render-manifest.sh` reads the registry beside it and refuses an unregistered name, so the product
 cannot package until it builds with a shipyard release that carries its line. Anything packaged separately is a product of its own (`libcxx22`).
 
@@ -3614,6 +3623,7 @@ search shows the family topics are not the ones people use.
    writing file headers explaining what the code does and sweeping them out later; it starts with the
    file in place and fleet's `comments-cite` already green.
 3. `INGREDIENTS.md` `## Versioning` declaring the product's scheme (fleet's `versioning-declared`; see "Versioning");
+   `## Trust` with its one `- trust:` line (fleet's `trust-line`; see "Every product that verifies TLS or X.509");
    `UPSTREAM_VERSION` (bare); `/VERSION` in `.gitignore`, and `.superpowers/` and `.idea/` there too (fleet's `superpowers-ignored`;
    see "Where superpowers working files go").
 4. `build/lib.sh` (`upstream_version()`), `build/version.sh` — copy from golang; call
