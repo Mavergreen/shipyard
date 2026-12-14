@@ -1,0 +1,86 @@
+name: Commit carried Objective-C evidence
+
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Renovate carries reviewed Objective-C evidence"
+# platform: a push made with GITHUB_TOKEN starts no workflow, so the commit is pushed with the pins-bot App's
+#           token (org variable PINS_BOT_CLIENT_ID, org secret PINS_BOT_PRIVATE_KEY), whose push starts CI on the
+#           new head like any push. This job reads no upstream byte: only the JSON the objc-refresh action uploaded.
+
+on:
+  workflow_call:
+    inputs:
+      tracked-lock:
+        description: "A Cargo.lock the repo itself tracks, whose diff every repinned crate must appear in."
+        type: string
+        required: false
+        default: ""
+    secrets:
+      PINS_BOT_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  commit:
+    if: startsWith(github.head_ref || github.ref_name, 'renovate/') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - id: get
+        uses: actions/download-artifact@v8
+        with:
+          pattern: objc-refresh-*
+          path: ${{ runner.temp }}/objc-refresh
+        continue-on-error: true
+
+      - id: any
+        env:
+          DIR: ${{ runner.temp }}/objc-refresh
+        run: |
+          set -eu
+          if [ -d "$DIR" ] && find "$DIR" -name '*-reviewed-evidence.json' | grep -q .; then echo "any=yes" >> "$GITHUB_OUTPUT"
+          else echo "objc-refresh-commit: nothing was carried"; fi
+
+      - name: A pins-bot App token, contents write on this repository alone
+        if: steps.any.outputs.any == 'yes'
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.PINS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.PINS_BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - if: steps.any.outputs.any == 'yes'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+
+      - if: steps.any.outputs.any == 'yes'
+        uses: Mavergreen/shipyard/.github/actions/install@v1
+
+      - name: Check, commit and push what was carried, only onto the head the build ran on
+        if: steps.any.outputs.any == 'yes'
+        env:
+          DIR: ${{ runner.temp }}/objc-refresh
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          RAN_ON: ${{ github.event.pull_request.head.sha || github.sha }}
+          TRACKED_LOCK: ${{ inputs.tracked-lock }}
+        run: |
+          set -eu
+          head=$(git rev-parse HEAD)
+          [ "$head" = "$RAN_ON" ] || { echo "::notice::$BRANCH moved to $head since the build; its own run refreshes"; exit 0; }
+          git fetch -q --no-tags origin main
+          for d in "$DIR"/objc-refresh-*/; do
+            set -- --base origin/main
+            [ -z "$TRACKED_LOCK" ] || set -- "$@" --tracked-lock "$TRACKED_LOCK"
+            paths=$(sh "$SHIPYARD_SCRIPTS/objc-refresh-accept.sh" "$@" "$d")
+            for p in $paths; do cp "$d/$p" "$p"; git add "$p"; done
+          done
+          git diff --cached --quiet && { echo "objc-refresh-commit: nothing to commit"; exit 0; }
+          git -c user.name='mavergreen-pins-bot[bot]' -c user.email='342268518+mavergreen-pins-bot[bot]@users.noreply.github.com' \
+            commit -q -m "chore(objc): carry reviewed evidence to the bumped crates"
+          git push origin "HEAD:refs/heads/$BRANCH"

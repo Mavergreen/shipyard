@@ -536,6 +536,18 @@ shipyard's facilities rather than trusting the runner:
     `- objc-api:<glob>: evidence=<file>#<record id> <reason>` deviation; not opted in, an analyzer knob fails
     rather than be ignored. The default flips once every family product's binaries have been measured, with
     today's findings grandfathered (maintainer, 2026-11-07).
+
+    **Renovate carries reviewed Objective-C evidence.** A crate bump that moves no cited byte keeps its
+    review without a hand refresh. The build job runs `Mavergreen/shipyard/.github/actions/objc-refresh@v1`
+    after its evidence step (`if: failure()`); on this repo's `renovate/*` branches only, it runs
+    `drydock-objc refresh` (`scripts/objc-refresh.sh`), re-runs the product's own evidence command on the
+    result, and uploads what passes. A job calling `objc-refresh-commit.yml` (`needs:` the build,
+    `if: always()`) commits that as the pins bot onto the head the build ran on, after
+    `scripts/objc-refresh-accept.sh` checks it: every commit since `main` is Renovate's or the pins bot's, the
+    refresh ran on this tree, each file is existing reviewed evidence whose report is carried, and, for a
+    `tracked-lock`, each repinned crate is one that lock's diff moved. A finding that needs review is an
+    error line and a row in the job summary of the build, which stays red; nothing posts on the PR.
+    Revisit if a carried refresh ever hides a changed send, or Drydock's report schema changes.
   - **`MAVERICKS_REQUIRE_DEFINED_SYMBOLS` is product-specific — do NOT copy golang's blindly.** The guard
     already denies the common post-10.9 symbols (`_clock_gettime`, `_os_unfair_lock_*`, `_os_log*`, …) as
     *undefined imports* by default. `REQUIRE_DEFINED` is the opposite assertion — "this symbol MUST be

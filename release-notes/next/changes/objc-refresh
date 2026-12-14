@@ -1,0 +1,1 @@
+Reviewed checks of the Mac system calls a program makes now carry over on their own when an update changes no code they cover.

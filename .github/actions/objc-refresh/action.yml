@@ -1,0 +1,75 @@
+name: Carry reviewed Objective-C evidence across a Renovate crate bump
+description: >
+  On a Renovate branch of this repository, carries each reviewed-evidence file to the crate versions the
+  build locked (drydock-objc refresh), re-runs the product's evidence on the result, and uploads what
+  passes as the objc-refresh-<name> artifact for objc-refresh-commit.yml. Needs-review findings go to the
+  job summary and the log as errors. Elsewhere it does nothing. It never changes the job's outcome.
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Renovate carries reviewed Objective-C evidence"
+inputs:
+  name:
+    description: "Artifact suffix, one per build host (objc-refresh-<name>)."
+    required: true
+  pairs:
+    description: "One REVIEWED=ARTIFACT a line: objc/<triple>/<name>-reviewed-evidence.json and the binary its rows bind."
+    required: true
+  lock:
+    description: "The Cargo.lock the build compiled."
+    required: true
+  crate-sources:
+    description: "The crate sources the build compiled, as NAME-VERSION/."
+    required: true
+  source-root:
+    description: "The prepared source tree tree: cites are under."
+    required: false
+    default: ""
+  sdk-root:
+    description: "The SDK sdk: cites are under."
+    required: false
+    default: ""
+  evidence:
+    description: "The product's command that rebuilds and checks its evidence from the reviewed files in the tree."
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: refresh
+      shell: bash
+      env:
+        HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        FROM_HERE: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        PAIRS: ${{ inputs.pairs }}
+        LOCK: ${{ inputs.lock }}
+        CRATES: ${{ inputs.crate-sources }}
+        SRC: ${{ inputs.source-root }}
+        SDK: ${{ inputs.sdk-root }}
+        EVIDENCE: ${{ inputs.evidence }}
+      run: |
+        set -eu
+        case "$HEAD_REF" in renovate/*) : ;; *) echo "objc-refresh: $HEAD_REF is not a Renovate branch; nothing to do"; exit 0 ;; esac
+        [ "$FROM_HERE" = true ] || { echo "objc-refresh: a fork's branch; nothing to do"; exit 0; }
+        git fetch -q --no-tags origin main
+        out="$RUNNER_TEMP/objc-refresh"
+        set -- --lock "$LOCK" --crate-sources "$CRATES" --base origin/main --out "$out"
+        [ -z "$SRC" ] || set -- "$@" --source-root "$SRC"
+        [ -z "$SDK" ] || set -- "$@" --sdk-root "$SDK"
+        while IFS= read -r p; do [ -z "$p" ] || set -- "$@" "$p"; done <<EOF_PAIRS
+        $PAIRS
+        EOF_PAIRS
+        rc=0; sh "$GITHUB_ACTION_PATH/../../../scripts/objc-refresh.sh" "$@" || rc=$?
+        [ "$rc" = 0 ] || { echo "::error::objc-refresh exited $rc; nothing is offered for commit"; exit 0; }
+        offered=$(cd "$out" && find objc -name '*-reviewed-evidence.json' 2>/dev/null | sort)
+        [ -n "$offered" ] || { echo "objc-refresh: nothing moved"; exit 0; }
+        for f in $offered; do cp "$f" "$f.objc-refresh-old"; cp "$out/$f" "$f"; done
+        erc=0; sh -c "$EVIDENCE" || erc=$?
+        for f in $offered; do mv "$f.objc-refresh-old" "$f"; done
+        [ "$erc" = 0 ] || { echo "::error::the carried evidence fails the product's evidence ($erc); nothing is offered for commit"; exit 0; }
+        echo "offer=yes" >> "$GITHUB_OUTPUT"
+        echo "dir=$out" >> "$GITHUB_OUTPUT"
+
+    - if: steps.refresh.outputs.offer == 'yes'
+      uses: actions/upload-artifact@v7
+      with:
+        name: objc-refresh-${{ inputs.name }}
+        path: ${{ steps.refresh.outputs.dir }}
+        include-hidden-files: false
+        retention-days: 3
