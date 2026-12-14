@@ -1,0 +1,171 @@
+#!/bin/sh
+# platform: host-agnostic -- sh, tar, gzip, find, stat, cmp and readlink, so it runs on 10.9 with no python3
+#   usage: product-tar.sh --top TOP ARCHIVE SHA DEST
+#          product-tar.sh ARCHIVE SHORT SHA DEST      (TOP is opt/mavergreen/SHORT)
+#          product-tar.sh --trusted SHA DEST
+#          Unpacks TOP's contents from ARCHIVE, a pinned product archive whose sha256 the caller has
+#          verified to be SHA, into DEST, replacing DEST whole and only once the new tree checks out.
+#          Refused, leaving DEST as it was: an absolute or .. entry, an entry listed twice, one outside
+#          TOP (TOP's own parent directories excepted), anything but a file, directory or symlink, a
+#          setuid, setgid or sticky bit, an entry beneath a symlink, a symlink that is absolute,
+#          dangling or leads out of TOP, and a DEST that is a symlink. DEST already stamped with SHA
+#          is kept, other files and all, once every entry of the archive matches it: type, file mode
+#          and contents, link target, and no parent turned symlink. A tree that checks out is stamped
+#          with SHA and its identity (each entry's name, mode, size, mtime, inode, ctime and link
+#          target); --trusted exits 0 while both still match, reading no file's contents. A tree that
+#          cannot be stamped still installs. Exit 1 on a refusal, 2 on a usage error.
+# spec: tests/fetch_product_tar.bats, tests/fetch-verify-stamp-test.sh
+set -eu
+STAMP=.mavergreen-archive-sha256
+TRUST=.mavergreen-tree-verified
+usage='usage: product-tar.sh --top TOP ARCHIVE SHA DEST | product-tar.sh ARCHIVE SHORT SHA DEST | product-tar.sh --trusted SHA DEST'
+die() { echo "product-tar: $*" >&2; exit 1; }
+tab="$(printf '\t')"
+
+identity() {  # $1 = root: its entries, below it and less the trust stamp, one line each, sorted
+  if stat -c %i / >/dev/null 2>&1; then set -- "$1" -c '%n|%f|%s|%Y|%i|%Z'; else set -- "$1" -f '%N|%p|%z|%m|%i|%c'; fi
+  (cd "$1" && find . -mindepth 1 ! -path "./$TRUST*" -exec stat "$2" "$3" {} + \
+    && find . -type l -exec sh -c 'for l; do printf "%s -> %s\n" "$l" "$(readlink "$l")"; done' x {} +) | LC_ALL=C sort
+}
+
+trusted() {  # $1 = digest, $2 = root
+  [ -d "$2" ] && [ ! -L "$2" ] && [ -f "$2/$TRUST" ] && [ ! -L "$2/$TRUST" ] || return 1
+  { printf '%s\n' "$1"; identity "$2"; } | cmp -s - "$2/$TRUST"
+}
+
+trust() {  # $1 = digest, $2 = root; a tree that cannot be stamped stays unstamped
+  _tn="$(identity "$2" | awk -F'|' '$6 + 0 > n { n = $6 + 0 } END { print n + 0 }')" || return 0
+  [ "$_tn" -lt "$(date +%s)" ] || sleep 1
+  { { printf '%s\n' "$1"; identity "$2"; } > "$2/$TRUST.$$" && mv -f "$2/$TRUST.$$" "$2/$TRUST"; } 2>/dev/null \
+    || rm -f "$2/$TRUST.$$" 2>/dev/null || :
+}
+
+inside() {  # $1 = physical root, $2 = path: 0 when $2, every link followed, is an entry within $1
+  _ip="$2"; _in=0
+  while [ -L "$_ip" ]; do
+    _in=$((_in + 1)); [ "$_in" -le 40 ] || return 1
+    _it="$(readlink "$_ip")" || return 1
+    case "$_it" in /*) return 1 ;; esac
+    _ip="$(dirname "$_ip")/$_it"
+  done
+  [ -e "$_ip" ] || return 1
+  if [ -d "$_ip" ]; then _ir="$(cd -P "$_ip" && pwd -P)" || return 1
+  else _ir="$(cd -P "$(dirname "$_ip")" && pwd -P)/${_ip##*/}" || return 1; fi
+  case "$_ir" in "$1"|"$1"/*) return 0 ;; esac
+  return 1
+}
+
+if [ "${1-}" = --trusted ]; then
+  [ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
+  trusted "$2" "$3"; exit
+fi
+if [ "${1-}" = --top ]; then
+  [ $# -eq 5 ] || { echo "$usage" >&2; exit 2; }
+  TOP="$2"; shift 2
+else
+  [ $# -eq 4 ] || { echo "$usage" >&2; exit 2; }
+  TOP="opt/mavergreen/$2"; set -- "$1" "$3" "$4"
+fi
+ARCHIVE="$1"; SHA="$2"; DEST="$3"
+while [ "${DEST%/}" != "$DEST" ]; do DEST="${DEST%/}"; done
+[ -n "$DEST" ] || { echo "$usage" >&2; exit 2; }
+[ -f "$ARCHIVE" ] || die "no archive: $ARCHIVE"
+ARCHIVE="$(cd "$(dirname "$ARCHIVE")" && pwd -P)/${ARCHIVE##*/}"
+[ ! -L "$DEST" ] || die 'destination must not be a symlink'
+_dp="$(cd -P "$(dirname "$DEST")" 2>/dev/null && pwd -P)" || die "no parent directory for $DEST"
+DEST="$_dp/${DEST##*/}"
+
+tmp="$(mktemp -d "$_dp/${DEST##*/}.tmp.XXXXXX")" || die "cannot make a scratch directory beside $DEST"
+trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+tar -tzf "$ARCHIVE" > "$tmp/names" 2> "$tmp/err" || die "cannot list $ARCHIVE: $(head -1 "$tmp/err")"
+tar -tvzf "$ARCHIVE" 2> "$tmp/err" | awk '{ print $1 }' > "$tmp/modes" || die "cannot list $ARCHIVE: $(head -1 "$tmp/err")"
+[ "$(wc -l < "$tmp/names")" -eq "$(wc -l < "$tmp/modes")" ] || die "the archive's listings disagree (a name with a newline?)"
+awk -v top="$TOP" -v stamp="$STAMP" -v out="$tmp/entries" '
+  function norm(s) {
+    while (sub(/^\.\//, "", s)) {}
+    while (sub(/\/\.\//, "/", s)) {}
+    while (sub(/\/\/+/, "/", s)) {}
+    sub(/\/\.$/, "", s); sub(/\/$/, "", s)
+    return s
+  }
+  function no(msg) { print msg; bad = 1; exit 1 }
+  NR == FNR { mode[FNR] = $0; next }
+  {
+    raw = $0; n = norm(raw); m = mode[FNR]; ty = substr(m, 1, 1)
+    if (n ~ /^\// || ("/" n "/") ~ /\/\.\.\//) no("unsafe or duplicate archive entry: " raw)
+    if (n in seen) no("unsafe or duplicate archive entry: " raw)
+    seen[n] = 1
+    if (ty == "d" && n != top && index(top "/", n "/") == 1) next
+    if (n == top) rel = "."
+    else if (index(n, top "/") == 1) rel = substr(n, length(top) + 2)
+    else no("entry outside product prefix: " raw)
+    if (rel == "." && ty != "d") no("product prefix is not a directory")
+    if (rel == stamp || (ty != "-" && ty != "d" && ty != "l")) no("unsupported archive entry: " raw)
+    if (substr(m, 4, 1) ~ /[sS]/ || substr(m, 7, 1) ~ /[sS]/ || substr(m, 10, 1) ~ /[tT]/) no("special permission bits: " raw)
+    sel[n] = ty; rels[++k] = rel; types[k] = ty; modes[k] = m; names[k] = n
+  }
+  END {
+    if (bad) exit 1
+    if (k == 0) { print "empty product archive"; exit 1 }
+    for (i = 1; i <= k; i++) {
+      p = names[i]
+      while (sub(/\/[^\/]*$/, "", p)) if (sel[p] == "l") { print "entry beneath a symlink: " names[i]; exit 1 }
+      print types[i] "\t" modes[i] "\t" rels[i] > out
+    }
+  }' "$tmp/modes" "$tmp/names" > "$tmp/why" || die "$(head -1 "$tmp/why")"
+
+mkdir "$tmp/x"
+(cd "$tmp/x" && tar -xzf "$ARCHIVE") 2> "$tmp/err" || die "cannot unpack $ARCHIVE: $(head -1 "$tmp/err")"
+new="$tmp/x/$TOP"
+[ -d "$new" ] && [ ! -L "$new" ] || die 'product prefix is not a directory'
+while IFS="$tab" read -r ty mo rel; do
+  [ "$ty" = - ] || continue
+  chmod "$(printf '%s\n' "$mo" | awk '{ s = ""; split("u g o", w, " "); for (i = 0; i < 3; i++) { b = substr($0, 2 + 3 * i, 3); gsub(/-/, "", b); s = s (i ? "," : "") w[i + 1] "=" b } print s }')" "$new/$rel"
+done < "$tmp/entries"
+
+links() {  # $1 = root: every archive symlink in it is relative, resolves, and stays within it
+  _lr="$(cd -P "$1" && pwd -P)"
+  while IFS="$tab" read -r ty mo rel; do
+    [ "$ty" = l ] || continue
+    case "$(readlink "$1/$rel")" in /*) die "absolute symlink: $rel" ;; esac
+    inside "$_lr" "$1/$rel" || die "symlink escapes product: $rel"
+  done < "$tmp/entries"
+}
+
+compare() {  # $1 = cached tree: every archive entry in it matches the unpacked archive
+  _cr="$(cd -P "$1" && pwd -P)"
+  while IFS="$tab" read -r ty mo rel; do
+    [ "$rel" != . ] || continue
+    p="$1/$rel"; q="${rel%/*}"
+    while [ "$q" != "$rel" ] && [ -n "$q" ]; do
+      [ ! -L "$1/$q" ] || die "cached parent became a symlink: $rel"
+      case "$q" in */*) q="${q%/*}" ;; *) break ;; esac
+    done
+    case "$ty" in
+      l) [ -L "$p" ] && [ "$(readlink "$p")" = "$(readlink "$new/$rel")" ] || die "cached link changed: $rel" ;;
+      d) [ -d "$p" ] && [ ! -L "$p" ] || die "cached directory changed: $rel" ;;
+      -) [ -f "$p" ] && [ ! -L "$p" ] && [ "$(ls -ld "$p" | cut -c1-10)" = "$(ls -ld "$new/$rel" | cut -c1-10)" ] \
+           || die "cached file type/mode changed: $rel"
+         inside "$_cr" "$p" || die "cached parent escapes product: $rel"
+         cmp -s "$new/$rel" "$p" || die "cached file contents changed: $rel" ;;
+    esac
+  done < "$tmp/entries"
+  links "$1"
+}
+
+links "$new"
+if [ -f "$DEST/$STAMP" ] && [ ! -L "$DEST/$STAMP" ] && [ "$(cat "$DEST/$STAMP")" = "$SHA" ]; then
+  compare "$DEST"
+  trust "$SHA" "$DEST"
+  exit 0
+fi
+printf '%s\n' "$SHA" > "$new/$STAMP"
+if [ -e "$DEST" ]; then mv "$DEST" "$tmp/old" || die "cannot move $DEST aside"; fi
+if ! mv "$new" "$DEST"; then
+  [ ! -e "$tmp/old" ] || mv "$tmp/old" "$DEST"
+  die "cannot move the new tree to $DEST"
+fi
+trust "$SHA" "$DEST"

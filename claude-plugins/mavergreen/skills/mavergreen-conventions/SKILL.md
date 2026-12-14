@@ -2626,6 +2626,10 @@ without building either:
 - **AppleDouble files are refused, never stripped.** `stage_standalone.sh` fails on a `._*` file in the
   tree or a staged app, `check-standalone-archive.sh` on a `._*` entry, and `fetch_product_pkg.sh` on a
   pkg whose Payload holds one, each naming the first.
+- **No two paths differ only by case.** A default Mac volume is case-insensitive, so it unpacks them as
+  one and loses one, the user's own tar included; `check-standalone-archive.sh` refuses the pair, and the
+  product drops or renames one (QUEUE 310). Revisit if an upstream needs case-distinct names: ship them
+  under a declared rename.
 - **Nothing in a payload is group- or world-writable.** `build_component_pkg.sh` clears group and world
   write on every entry but a symlink, keeping setuid and setgid (macfuse ships setuid helpers), and
   makes the payload root 0755, so a umask-002 stage (Ubuntu's default) cannot make the installer chmod

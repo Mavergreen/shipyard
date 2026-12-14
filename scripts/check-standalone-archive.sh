@@ -5,7 +5,7 @@
 #          arm64; SHORT runs to the first hyphen before a digit). Findings, each on its own line:
 #          an entry outside the one top directory SHORT-VERSION/; the pkg's manifest
 #          (mavergreen.plist), an updater (*-updater.app), a launchd job, or pkg install scripts or
-#          metadata at the top; an AppleDouble entry; a symlink into /usr/local/mavergreen; a script
+#          metadata at the top; an AppleDouble entry; two paths that differ only by case; a symlink into /usr/local/mavergreen; a script
 #          (#!) or other text file naming /usr/local/mavergreen; a Mach-O whose loads, rpaths or
 #          install name are not under /usr/lib, /System, @rpath, @loader_path or @executable_path,
 #          whatever --plist declares; a Mach-O slice, a static archive's too, that does not record its
@@ -128,6 +128,18 @@ awk -v top="$top" '
   r ~ /(^|\/)Library\/Launch(Agents|Daemons)\// { print "it holds a launchd job, " e ": LaunchAgents and LaunchDaemons are the pkg'"'"'s" }
   n == 1 && (base == "preinstall" || base == "postinstall" || base == "Scripts" || base == "PackageInfo" || base == "Bom" || base == "Payload" || base == "Distribution") {
     print "it holds a pkg install script or package metadata at its top: " e
+  }' "$t/list" >> "$t/findings"
+awk '
+  { e = $0; sub(/\/$/, "", e); n = split(e, c, "/"); p = "" }
+  {
+    for (i = 1; i <= n; i++) {
+      p = (i == 1) ? c[1] : p "/" c[i]; k = tolower(p)
+      if (!(k in first)) first[k] = p
+      else if (first[k] != p && !((k, p) in said)) {
+        said[k, p] = 1
+        print first[k] " and " p " differ only by case: a case-insensitive volume, the default on a Mac, unpacks them as one, so one is lost or tar fails"
+      }
+    }
   }' "$t/list" >> "$t/findings"
 entries="$(wc -l < "$t/list" | tr -d ' ')"
 [ -n "$(awk -v top="$top" '{ e = $0; sub(/\/$/, "", e) } e == top || index(e, top "/") == 1 { print; exit }' "$t/list")" ] \

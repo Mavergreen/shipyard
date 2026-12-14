@@ -19,17 +19,30 @@ p='opt/mavergreen/widget/'
 with tarfile.open(sys.argv[1],'w:gz') as t:
  def file(n,data=b'W'):
   m=tarfile.TarInfo(n);m.mode=0o755;m.size=len(data);t.addfile(m,io.BytesIO(data))
- for d in ('opt/','opt/mavergreen/',p,p+'bin/'):
+ kind=sys.argv[2]
+ if kind=='top-link':
+  m=tarfile.TarInfo('opt/mavergreen');m.type=tarfile.SYMTYPE;m.linkname='/tmp';t.addfile(m)
+ dirs=() if kind=='implicit' else ('opt/','opt/mavergreen/',p,p+'bin/') if kind!='top-link' else (p,p+'bin/')
+ for d in dirs:
   m=tarfile.TarInfo(d);m.type=tarfile.DIRTYPE;m.mode=0o755;t.addfile(m)
  file(p+'bin/tool')
  m=tarfile.TarInfo(p+'bin/alias');m.type=tarfile.SYMTYPE;m.linkname='tool';t.addfile(m)
- kind=sys.argv[2]
  if kind=='absolute':file('/tmp/escaped')
  if kind=='traversal':file(p+'../../escaped')
  if kind=='duplicate':file(p+'bin/tool',b'bad')
  if kind=='escape':
   m=tarfile.TarInfo(p+'outside');m.type=tarfile.SYMTYPE;m.linkname='../../../../tmp';t.addfile(m)
  if kind=='parent-link':file(p+'bin/alias/overwrite')
+ if kind=='abslink':
+  m=tarfile.TarInfo(p+'bin/abs');m.type=tarfile.SYMTYPE;m.linkname='/bin/sh';t.addfile(m)
+ if kind=='setgid':
+  m=tarfile.TarInfo(p+'bin/sgid');m.mode=0o2755;m.size=1;t.addfile(m,io.BytesIO(b'S'))
+ if kind=='sticky':
+  m=tarfile.TarInfo(p+'bin/stck');m.mode=0o1755;m.size=1;t.addfile(m,io.BytesIO(b'S'))
+ if kind=='groupw':
+  m=tarfile.TarInfo(p+'bin/shared');m.mode=0o664;m.size=1;t.addfile(m,io.BytesIO(b'G'))
+ if kind=='setuid':
+  m=tarfile.TarInfo(p+'bin/suid');m.mode=0o4755;m.size=1;t.addfile(m,io.BytesIO(b'S'))
  if kind=='special':
   m=tarfile.TarInfo(p+'device');m.type=tarfile.FIFOTYPE;t.addfile(m)
 PY
@@ -139,6 +152,30 @@ PY
   [ "$status" -ne 0 ]
   [[ "$output" == *": bin"* ]] || { echo "$output"; return 1; }
 }
+@test 'product-tar.sh takes a destination beneath a symlinked ancestor' {
+  fixture
+  run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" widget "$SHA" "$WORK/alias/direct"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(cat "$WORK/direct/bin/tool")" = W ] && [ -L "$WORK/direct/bin/alias" ]
+  run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" widget "$SHA" "$WORK/alias/direct"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+}
+@test 'product-tar.sh refuses a symlinked destination and a symlink within the tree' {
+  fixture
+  mkdir "$WORK/real"
+  ln -s real "$WORK/linked"
+  run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" widget "$SHA" "$WORK/alias/linked"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"destination must not be a symlink"* ]] || { echo "$output"; return 1; }
+  [ -z "$(ls "$WORK/real")" ]
+  run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" widget "$SHA" "$WORK/alias/direct"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  mv "$WORK/direct/bin" "$WORK/direct/other"
+  ln -s other "$WORK/direct/bin"
+  run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" widget "$SHA" "$WORK/alias/direct"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"cached directory changed: bin"* ]] || { echo "$output"; return 1; }
+}
 macos_fixture() {
   MASSET="$REL/widget-1.0-macos-x86_64.tar.gz"
   python3 - "$MASSET" "${1:-safe}" <<'PY'
@@ -174,4 +211,52 @@ PY
   fixture
   run python3 "$BATS_TEST_DIRNAME/../scripts/product-tar.py" "$ASSET" widget "$SHA" "$WORK/direct"
   [ "$status" -eq 0 ] && [ "$(cat "$WORK/direct/bin/tool")" = W ]
+}
+
+@test 'product-tar.sh ARCHIVE SHORT SHA DEST keeps meaning opt/mavergreen/SHORT, as release workflows call it' {
+  fixture
+  run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" widget "$SHA" "$WORK/direct"
+  [ "$status" -eq 0 ] && [ "$(cat "$WORK/direct/bin/tool")" = W ]
+}
+@test 'product-tar.sh refuses each unsafe archive by its own check, leaving DEST as it was' {
+  while IFS=: read -r kind why; do
+    fixture "$kind"
+    mkdir -p "$WORK/direct"; echo kept > "$WORK/direct/marker"
+    run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" widget "$SHA" "$WORK/direct"
+    [ "$status" -eq 1 ] || { echo "$kind: $status $output"; return 1; }
+    [[ "$output" == *"$why"* ]] || { echo "$kind should say $why: $output"; return 1; }
+    [ "$(cat "$WORK/direct/marker")" = kept ] || { echo "$kind changed DEST"; return 1; }
+  done <<'EOF'
+absolute:unsafe or duplicate archive entry: /tmp/escaped
+traversal:unsafe or duplicate archive entry: opt/mavergreen/widget/../../escaped
+duplicate:unsafe or duplicate archive entry: opt/mavergreen/widget/bin/tool
+escape:symlink escapes product: outside
+abslink:absolute symlink: bin/abs
+parent-link:entry beneath a symlink: opt/mavergreen/widget/bin/alias/overwrite
+special:unsupported archive entry: opt/mavergreen/widget/device
+setuid:special permission bits: opt/mavergreen/widget/bin/suid
+setgid:special permission bits: opt/mavergreen/widget/bin/sgid
+sticky:special permission bits: opt/mavergreen/widget/bin/stck
+top-link:entry outside product prefix: opt/mavergreen
+EOF
+}
+@test 'product-tar.sh refuses a cached implicit parent replaced with a symlink, naming it' {
+  fixture implicit
+  run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" widget "$SHA" "$WORK/direct"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  mv "$WORK/direct/bin" "$WORK/direct/other"; ln -s other "$WORK/direct/bin"
+  run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" widget "$SHA" "$WORK/direct"
+  [ "$status" -eq 1 ] && [[ "$output" == *"cached parent became a symlink: bin/"* ]] || { echo "$output"; return 1; }
+}
+@test 'product-tar.sh refuses an entry outside the top directory by name' {
+  macos_fixture outside
+  run sh "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" --top widget-1.0 "$MASSET" "$MSHA" "$WORK/direct"
+  [ "$status" -eq 1 ] && [[ "$output" == *"entry outside product prefix: stray"* ]] || { echo "$output"; return 1; }
+}
+@test 'product-tar.sh sets each file to its archive mode, whatever the umask' {
+  fixture groupw
+  run sh -c 'umask 022; exec sh "$1" "$2" widget "$3" "$4"' x "$BATS_TEST_DIRNAME/../scripts/product-tar.sh" "$ASSET" "$SHA" "$WORK/direct"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(ls -l "$WORK/direct/bin/tool" | cut -c1-10)" = -rwxr-xr-x ] && [ "$(ls -l "$WORK/direct/bin/shared" | cut -c1-10)" = -rw-rw-r-- ] \
+    || { ls -l "$WORK/direct/bin"; return 1; }
 }

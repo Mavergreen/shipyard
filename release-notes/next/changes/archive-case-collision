@@ -1,0 +1,1 @@
+A Mac standalone archive is now refused when two of its paths differ only by case, which a default Mac volume cannot hold.

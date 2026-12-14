@@ -34,12 +34,12 @@ SHA="$(shipyard_release_sha "$BASE" "$ASSET")" || { echo "fetch_product_tar: no 
 mkdir -p "$(dirname "$DEST")"
 DEST="$(cd "$(dirname "$DEST")" && pwd -P)/$(basename "$DEST")"
 case "$(basename "$DEST")" in .|..) echo 'fetch_product_tar: unsafe destination' >&2; exit 2 ;; esac
-if python3 "$SELF/product-tar.py" --trusted "$SHA" "$DEST"; then printf '%s\n' "$DEST"; exit 0; fi
+if sh "$SELF/product-tar.sh" --trusted "$SHA" "$DEST"; then printf '%s\n' "$DEST"; exit 0; fi
 shipyard_fetch_verified "$BASE/$ASSET" "$SHA" "$CACHE" "$ASSET" || {
   echo "fetch_product_tar: could not fetch and verify $BASE/$ASSET${shipyard_fetch_why:+: $shipyard_fetch_why}" >&2; exit 1; }
 shipyard_lock_take "$DEST.lock" "${SHIPYARD_LOCK_WAIT:-900}" || { echo "fetch_product_tar: lock timeout: $DEST.lock" >&2; exit 1; }
 trap 'shipyard_lock_release "$DEST.lock"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-python3 "$SELF/product-tar.py" --top "$TOP" "$CACHE/$ASSET" "$SHA" "$DEST"
+sh "$SELF/product-tar.sh" --top "$TOP" "$CACHE/$ASSET" "$SHA" "$DEST"
 printf '%s\n' "$DEST"

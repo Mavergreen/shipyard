@@ -16,6 +16,7 @@ for t in shasum sha256sum openssl; do
   printf '#!/bin/sh\necho x >> "%s/calls"\nexec "%s" "$@"\n' "$w" "$real" > "$w/shim/$t"
   chmod +x "$w/shim/$t"
 done
+printf '#!/bin/sh\necho "python3 $*" >> "%s/python3-calls"\nexit 127\n' "$w" > "$w/shim/python3"; chmod +x "$w/shim/python3"
 printf 'widget dev.mavergreen.widget widget-repo\n' > "$w/names"
 printf 'W\n' > "$w/src/opt/mavergreen/widget/bin/tool"; chmod 755 "$w/src/opt/mavergreen/widget/bin/tool"
 printf 'data\n' > "$w/src/opt/mavergreen/widget/data"
@@ -64,4 +65,11 @@ fetch || fail "a tree that cannot be stamped must still fetch"
 fetch || fail "an unstampable tree must keep fetching"
 [ "$(calls)" -ge 1 ] || fail "an unstampable tree must keep re-verifying"
 chmod u+w "$w/out/widget"
+rm -rf "$w/out"
+fetch || fail "a fresh unpack for the same-second rewrite must succeed"
+touch -r "$w/out/widget/data" "$w/mtime-ref"
+printf 'ATAD\n' > "$w/out/widget/data"
+touch -r "$w/mtime-ref" "$w/out/widget/data"
+if fetch; then fail "a same-size rewrite in the second the tree was stamped must not pass"; fi
+[ ! -e "$w/python3-calls" ] || fail "fetch_product_tar.sh must run with no python3, as on 10.9: $(cat "$w/python3-calls")"
 echo PASS

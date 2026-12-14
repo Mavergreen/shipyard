@@ -61,6 +61,25 @@ fresh w-1.0; printf '#!/bin/sh\n' > "$w/t/w-1.0/postinstall"; mk w-1.0-macos-x86
 fails "a pkg install script" "install script"
 fresh w-1.0; printf 'x\n' > "$w/t/w-1.0/share/._README"; mk w-1.0-macos-x86_64.tar.gz
 fails "an AppleDouble entry" "AppleDouble"
+mkcase() {  # $1 $2 = two paths under w-1.0/ that differ only by case, put in a fresh archive by renaming in tar
+  fresh w-1.0; mkdir -p "$w/t/one" "$w/t/two"; printf '1\n' > "$w/t/one/f"; printf '2\n' > "$w/t/two/f"
+  n=$((n + 1)); d="$w/a$n"; mkdir "$d"; A="$d/w-1.0-macos-x86_64.tar.gz"
+  if tar --version 2>/dev/null | grep -q GNU; then
+    (cd "$w/t" && tar -czf "$A" --transform "s|^one/f\$|w-1.0/$1|" --transform "s|^two/f\$|w-1.0/$2|" w-1.0 one/f two/f)
+  else
+    (cd "$w/t" && COPYFILE_DISABLE=1 tar -czf "$A" -s "|^one/f\$|w-1.0/$1|" -s "|^two/f\$|w-1.0/$2|" w-1.0 one/f two/f)
+  fi || fail "tar could not build a case-colliding archive"
+}
+mkcase share/man/man3/OPENSSL_VERSION_MAJOR.3ossl share/man/man3/OPENSSL_version_major.3ossl
+tar -tzf "$A" | grep -q 'man3/OPENSSL_version_major' || fail "the case fixture lost an entry: $(tar -tzf "$A")"
+fails "two files differing only by case" "share/man/man3/OPENSSL_VERSION_MAJOR.3ossl and w-1.0/share/man/man3/OPENSSL_version_major.3ossl"
+grep -q 'case-insensitive' "$w/out" || fail "a case collision says why it matters: $(cat "$w/out")"
+mkcase share/Doc/a share/doc/b
+fails "a directory differing only by case from another" "differ only by case"
+grep -q "w-1.0/share/[Dd]oc and w-1.0/share/[Dd]oc differ" "$w/out" || fail "a directory collision names both directories: $(cat "$w/out")"
+[ "$(grep -c 'differ only by case' "$w/out")" -eq 1 ] || fail "one finding a colliding pair: $(cat "$w/out")"
+mkcase share/doc/A share/doc/B
+passes "distinct names under one directory"
 fresh w-1.0; printf '#!/usr/local/mavergreen/w/bin/interp\n' > "$w/t/w-1.0/bin/tool"; mk w-1.0-macos-x86_64.tar.gz
 fails "a shebang into /usr/local/mavergreen" "bin/tool"
 fresh w-1.0; printf '#!/bin/sh\nexec /usr/local/mavergreen/w/libexec/real "$@"\n' > "$w/t/w-1.0/bin/tool"; mk w-1.0-macos-x86_64.tar.gz
