@@ -1,0 +1,1 @@
+Test jobs on Mac OS X 10.9 now also set up the SDK that a compiler they install needs, in the right order.

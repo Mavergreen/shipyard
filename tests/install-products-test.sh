@@ -669,31 +669,56 @@ rc=0; out="$(PATH="$nosudo" sh "$S" --root "$w/root" b@1 2>&1)" || rc=$?
   || fail "linux_writable_no_sudo: a writable usr/local/mavergreen needs no sudo"
 
 # spec: .superpowers/QUEUE.md 307 -- --fetch-to DEST fetches a fresh x86_64 10.9 guest's whole closure
-#       as verified pkgs, requires first, and writes DEST/install-order, whatever the runner has or is.
+#       as verified pkgs and writes DEST/install.sh, the plan's steps in order, whatever the runner has or is.
 fetchto() { rc=0; out="$(INSTALL_PRODUCTS_HOST=linux MAVERGREEN_HOST_ARCH=arm64 sh "$S" --fetch-to "$w/deps" "$@" 2>&1)" || rc=$?; }
+guest() {   # guest: runs deps/install.sh as the guest would, sudo keeping only a system PATH; sets grc, $w/glog
+  g="$w/guest"; rm -rf "$g"; mkdir -p "$g/bin" "$g/sys" "$g/root/usr/local/mavergreen/bin"; : > "$w/glog"
+  printf '#!/bin/sh\nPATH="%s:/usr/bin:/bin" exec "$@"\n' "$g/sys" > "$g/bin/sudo"
+  printf '#!/bin/sh\n[ "$1 $3 $4" = "-pkg -target %s" ] || exit 9\necho "installer ${2##*/}" >> "%s"\n[ "${2##*/}" != "${FAIL_PKG:-}" ]\n' "$g/root" "$w/glog" > "$g/sys/installer"
+  printf '#!/bin/sh\necho "b $*" >> "%s"\n[ -n "${NO_PLIST:-}" ] || { mkdir -p "%s/usr/local/mavergreen/c" && : > "%s/usr/local/mavergreen/c/mavergreen.plist"; }\n[ -z "${PROV_FAILS:-}" ]\n' "$w/glog" "$g/root" "$g/root" > "$g/root/usr/local/mavergreen/bin/b"
+  chmod +x "$g/bin/sudo" "$g/sys/installer" "$g/root/usr/local/mavergreen/bin/b"
+  grc=0; gout="$(cd "$g" && MAVERGREEN_ROOT="$g/root" PATH="$g/bin:$PATH" sh "$w/deps/install.sh" 2>&1)" || grc=$?
+}
 fresh; release a 1 'b>=2' @x86_64:d @arm64:x; release b 1; release b 2; release b 3; release d 1; release x 1
 latest b 3; latest d 1; latest x 1
-mkdir -p "$w/deps"; echo stale.pkg > "$w/deps/install-order"
+mkdir -p "$w/deps"; echo stale > "$w/deps/install.sh"
 fetchto a@1
-[ "$rc" -eq 0 ] && [ "$(cat "$w/deps/install-order")" = "$(lines b-3.pkg d-1.pkg a-1.pkg)" ] \
-  || fail "fetch_to_closure: requires first, the guest's x86_64 requires-on-host only, on a Linux arm64 runner: $(cat "$w/deps/install-order" 2>&1)"
+[ "$rc" -eq 0 ] || fail "fetch_to_closure: exit $rc"
 for f in b-3.pkg d-1.pkg a-1.pkg; do
   t="${f#*-}"; t="${t%.pkg}"
   cmp -s "$w/deps/$f" "$w/rel/Mavergreen/${f%%-*}repo/releases/download/$t/$f" || fail "fetch_to_closure: $f is not the release's pkg"
 done
 [ ! -e "$w/deps/x-1.pkg" ] || fail "fetch_to_closure: an arm64-only require is not the guest's"
 has "install a 1" || fail "fetch_to_closure: the plan is printed"
+guest
+[ "$grc" -eq 0 ] && [ "$(cat "$w/glog")" = "$(lines 'installer b-3.pkg' 'installer d-1.pkg' 'installer a-1.pkg')" ] \
+  || fail "fetch_to_closure: install.sh installs requires first, the guest's x86_64 requires-on-host only, on a Linux arm64 runner: $gout $(cat "$w/glog")"
+! grep -Eq '(^|[^|])\|([^|]|$)|\bwhile\b|\bfor\b' "$w/deps/install.sh" || fail "fetch_to_closure: install.sh has a loop or a pipe, which 10.9's sh does not stop on: $(cat "$w/deps/install.sh")"
+export FAIL_PKG=d-1.pkg; guest; unset FAIL_PKG
+[ "$grc" -ne 0 ] && [ "$(cat "$w/glog")" = "$(lines 'installer b-3.pkg' 'installer d-1.pkg')" ] \
+  || fail "fetch_to_closure: a failed install stops install.sh: $gout $(cat "$w/glog")"
 
 fresh; release a 1 'b>=2'; release b 2; release b 3; latest b 3; installed b 3; installed a 1
 fetchto --pin b@2 a@1
-[ "$rc" -eq 0 ] && [ "$(cat "$w/deps/install-order")" = "$(lines b-2.pkg a-1.pkg)" ] \
-  || fail "fetch_to_pin_fresh: a --pin holds a require, and nothing installed anywhere is kept: $out"
+guest
+[ "$rc" -eq 0 ] && [ "$(cat "$w/glog")" = "$(lines 'installer b-2.pkg' 'installer a-1.pkg')" ] \
+  || fail "fetch_to_pin_fresh: a --pin holds a require, and nothing installed anywhere is kept: $out $(cat "$w/glog")"
 
 fresh; release a 1 c; release b 3; latest b 3
-mkdir -p "$w/deps"; echo stale.pkg > "$w/deps/install-order"
 fetchto a@1
-[ "$rc" -eq 1 ] && has "c is provisioned via b setup c --now, which --fetch-to cannot fetch" && [ ! -e "$w/deps/install-order" ] \
-  || fail "fetch_to_provisioned: a provisioned require fails, naming it, and leaves no install-order, not even an old one: $out"
+guest
+[ "$rc" -eq 0 ] && [ "$grc" -eq 0 ] && [ "$(cat "$w/glog")" = "$(lines 'installer b-3.pkg' 'b setup c --now' 'installer a-1.pkg')" ] \
+  || fail "fetch_to_provisioned: a provisioned require runs its provider's command in its place: $out $gout $(cat "$w/glog")"
+export PROV_FAILS=1; guest; unset PROV_FAILS
+[ "$grc" -ne 0 ] && [ "$(cat "$w/glog")" = "$(lines 'installer b-3.pkg' 'b setup c --now')" ] \
+  || fail "fetch_to_provisioned: a provider command that fails stops install.sh, manifest or not: $gout $(cat "$w/glog")"
+export NO_PLIST=1; guest; unset NO_PLIST
+[ "$grc" -ne 0 ] && [ "$(cat "$w/glog")" = "$(lines 'installer b-3.pkg' 'b setup c --now')" ] && case "$gout" in *"left no "*"/usr/local/mavergreen/c/mavergreen.plist"*) true ;; *) false ;; esac \
+  || fail "fetch_to_provisioned: a provider that leaves no manifest stops install.sh, naming it: $gout $(cat "$w/glog")"
+
+fresh; mkdir -p "$w/deps"; echo stale > "$w/deps/install.sh"
+fetchto z@1
+[ "$rc" -ne 0 ] && [ ! -e "$w/deps/install.sh" ] || fail "fetch_to_failed: a failed fetch leaves no install.sh, not even an old one: $out"
 
 fresh; release a 1
 rc=0; out="$(sh "$S" --root "$w/root" --fetch-to "$w/deps" a@1 2>&1)" || rc=$?

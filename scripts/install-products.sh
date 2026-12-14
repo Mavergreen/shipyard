@@ -58,9 +58,12 @@
 #          with the --pin that would hold it there, so a run log records every floating version.
 #          --fetch-to DEST installs nothing: it plans for a fresh x86_64 Mac OS X 10.9 guest (nothing
 #          installed, a Mac's pkgs, the x86_64 requires-on-host entries) on any host, prints the plan as
-#          --dry-run does, copies each install line's verified pkg into DEST, and writes
-#          DEST/install-order, one pkg file name per line in install order, for a VM job to install in
-#          turn. A provisioned product in the plan fails the run, naming it; so does --root or --dry-run.
+#          --dry-run does, copies each install line's verified pkg into DEST, and writes DEST/install.sh,
+#          which the guest runs (`sh DEST/install.sh`) to carry out the plan in order, one line a step:
+#          `sudo installer -pkg` for a pkg, and for a provisioned product its provider's command under
+#          sudo, with install.sh's PATH, after which its mavergreen.plist must exist. install.sh reads MAVERGREEN_ROOT (default
+#          /) and runs /usr/local/mavergreen/bin first on PATH; its first failing step stops it. A run
+#          that fails leaves no DEST/install.sh. --root and --dry-run are usage errors with it.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/mavericks_fetch.sh"
@@ -113,7 +116,7 @@ if [ -z "$HOST" ]; then
   case "$(uname -s)" in Linux) HOST=linux ;; *) HOST=mac ;; esac
 fi
 case "$HOST" in linux|mac) : ;; *) echo "install-products: INSTALL_PRODUCTS_HOST is '$HOST', not linux or mac" >&2; exit 2 ;; esac
-if [ -n "$FETCH" ]; then HOST=mac; MAVERGREEN_HOST_ARCH=x86_64; fi
+if [ -n "$FETCH" ]; then HOST=mac; MAVERGREEN_HOST_ARCH=x86_64; rm -f "$FETCH/install.sh"; fi
 STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")" || die "no stevedore to read the pkgs with"
 T="$(mktemp -d "${TMPDIR:-/tmp}/install-products.XXXXXX")"
 stg=""; lk=""
@@ -351,16 +354,22 @@ if [ -n "$DRY" ]; then cat "$T/plan"; exit 0; fi
 if [ -n "$FETCH" ]; then
   cat "$T/plan"
   mkdir -p "$FETCH" || die "cannot make $FETCH"
-  rm -f "$FETCH/install-order"
-  : > "$T/order"
+  {
+    printf '%s\n' '#!/bin/sh' "# Written by shipyard's install-products.sh --fetch-to; the guest runs it with sh." \
+      'd="$(cd "$(dirname "$0")" && pwd)" || exit 1' 'r="${MAVERGREEN_ROOT:-}"' \
+      'PATH="$r/usr/local/mavergreen/bin:$PATH"; export PATH'
+  } > "$T/install.sh"
   while read -r act s rest; do
     case "$act" in
-      install) pkg="$(cat "$T/pkg/$s")"; cp "$pkg" "$FETCH/" || die "$s: cannot copy $pkg to $FETCH"; printf '%s\n' "${pkg##*/}" >> "$T/order" ;;
-      provision) die "$s is provisioned ${rest}, which --fetch-to cannot fetch" ;;
+      install) pkg="$(cat "$T/pkg/$s")"; cp "$pkg" "$FETCH/" || die "$s: cannot copy $pkg to $FETCH"
+        printf 'sudo installer -pkg "$d/%s" -target "${r:-/}" || exit 1\n' "${pkg##*/}" >> "$T/install.sh" ;;
+      provision) cmd="${rest#via }"
+        printf 'sudo env PATH="$PATH" %s || exit 1\n' "$cmd" >> "$T/install.sh"
+        printf '[ -f "$r/usr/local/mavergreen/%s/mavergreen.plist" ] || { echo "install.sh: %s left no $r/usr/local/mavergreen/%s/mavergreen.plist" >&2; exit 1; }\n' "$s" "$cmd" "$s" >> "$T/install.sh" ;;
       *) die "$s: a fresh guest has nothing to $act" ;;
     esac
   done < "$T/plan"
-  mv "$T/order" "$FETCH/install-order" || die "cannot write $FETCH/install-order"
+  mv "$T/install.sh" "$FETCH/install.sh" || die "cannot write $FETCH/install.sh"
   exit 0
 fi
 
