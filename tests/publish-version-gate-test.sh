@@ -51,8 +51,9 @@ if len(gate) != 1:
     fail("want exactly one step calling check-release-version.sh with --publishing yes, --notes-file "
          "and --root .caller (got %d)" % len(gate))
 g = gate[0]
-if "if" in steps[g] and steps[g]["if"] not in (None, True):
-    fail("the version gate step has an if:")
+# spec: tests/publish-already-done-test.sh -- the one skip: another run already published this version from this commit
+if "if" in steps[g] and steps[g]["if"] not in (None, True, "steps.already.outputs.already != 'yes'"):
+    fail("the version gate step has an if: other than the already-published skip")
 if str(steps[g].get("continue-on-error", "")).lower() == "true":
     fail("the version gate step is continue-on-error")
 

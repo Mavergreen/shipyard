@@ -50,14 +50,18 @@ on:
 
     outputs:
       published:
-        description: "yes when this run published the release; no when main's newer run publishes the state instead."
+        description: "yes when this run published the release; no when main's newer run publishes the state instead, or another run already published it."
         value: ${{ jobs.publish.outputs.published }}
+      already-published:
+        description: "yes when another run already published this version from this commit, so this run published nothing and is not a failure."
+        value: ${{ jobs.publish.outputs.already-published }}
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     outputs:
-      published: ${{ steps.superseded.outputs.superseded == 'yes' && 'no' || 'yes' }}
+      published: ${{ (steps.already.outputs.already == 'yes' || steps.superseded.outputs.superseded == 'yes') && 'no' || 'yes' }}
+      already-published: ${{ steps.already.outputs.already == 'yes' && 'yes' || 'no' }}
     permissions:
       contents: write
     steps:
@@ -73,12 +77,25 @@ jobs:
           ref: ${{ inputs.shipyard-ref }}
           path: .shipyard
 
+      # spec: scripts/publish-already-done.sh -- QUEUE 300: a dispatch that raced main's push run for the same
+      #       commit finds the release it would cut already out, and stops green instead of refusing N+1
+      - name: Stop if another run published this version from this commit
+        id: already
+        env:
+          VER: ${{ inputs.version }}
+          SHA: ${{ inputs.target-commitish || github.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh .shipyard/scripts/publish-already-done.sh "$VER" "$SHA" "$REPO" >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v8
+        if: steps.already.outputs.already != 'yes'
         with:
           name: ${{ inputs.artifact }}
           path: dist
 
       - name: Check out the caller (for check-release-version.sh)
+        if: steps.already.outputs.already != 'yes'
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository }}
@@ -92,6 +109,7 @@ jobs:
       #           pattern that matches nothing downloads nothing, and require_key_scan.sh below
       #           decides whether that absence is acceptable.
       - name: Look for the signing-key scan
+        if: steps.already.outputs.already != 'yes'
         uses: actions/download-artifact@v8
         with:
           pattern: sparkle-key-scan
@@ -99,9 +117,11 @@ jobs:
           path: .keyscan
 
       - name: A signed release must have been scanned for the signing key
+        if: steps.already.outputs.already != 'yes'
         run: sh .shipyard/scripts/require_key_scan.sh dist .keyscan
 
       - name: Select assets, verify the notes, checksum
+        if: steps.already.outputs.already != 'yes'
         id: assets
         env:
           NOTES: ${{ inputs.notes-file }}
@@ -133,6 +153,7 @@ jobs:
           { echo 'files<<EOF'; printf '%s\n' "$files"; echo 'EOF'; } >> "$GITHUB_OUTPUT"
 
       - name: The version follows the declared scheme, with its notes
+        if: steps.already.outputs.already != 'yes'
         env:
           PRODUCT: ${{ inputs.product }}
           VERSION: ${{ inputs.version }}
@@ -145,6 +166,7 @@ jobs:
             --notes-file "dist/$NOTES"
 
       - name: Refuse an already-taken tag
+        if: steps.already.outputs.already != 'yes'
         env:
           VER: ${{ inputs.version }}
           REPO: ${{ github.repository }}
@@ -152,6 +174,7 @@ jobs:
           sh .shipyard/scripts/assert_tag_publishable.sh "$VER" "https://github.com/$REPO"
 
       - name: A first release needs a README a human has read
+        if: steps.already.outputs.already != 'yes'
         env:
           REPO: ${{ github.repository }}
           SHA: ${{ inputs.target-commitish || github.sha }}
@@ -182,6 +205,7 @@ jobs:
 
       # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A release is a declared state, not an event" -- a superseded state is main's newer run's to publish
       - name: Leave a state main has moved past with a workflow change to main's newer run
+        if: steps.already.outputs.already != 'yes'
         id: superseded
         env:
           SHA: ${{ inputs.target-commitish || github.sha }}
@@ -190,7 +214,7 @@ jobs:
 
       - name: Publish
         id: publish1
-        if: steps.superseded.outputs.superseded != 'yes'
+        if: steps.superseded.outputs.superseded != 'yes' && steps.already.outputs.already != 'yes'
         continue-on-error: true
         uses: softprops/action-gh-release@v3
         with:

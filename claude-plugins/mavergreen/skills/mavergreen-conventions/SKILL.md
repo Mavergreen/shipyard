@@ -3482,6 +3482,13 @@ output to `no`, so nothing after it moves a major tag. Nothing is lost: no relea
 so main's newer push decides to publish it. `mavergreen-fleet release-in-flight REPO` still says
 whether a workflow push will supersede a release in flight.
 
+**A run that lost a publish race to another run for the same commit stops green.** A reconcile or
+person's dispatch can decide the same version as main's push run still building (jdk-25 .14,
+openssl-35 .6, nodejs-24 .4, 2026-12-13). `publish-already-done.sh` stops the loser before the version
+check when the tag peels to its commit and a published release carries it: `published=no`,
+`already-published=yes`, a notice naming both runs. A tag on another commit, or one with no release,
+still refuses.
+
 ## Creating a family repo
 
 An agent may create the GitHub repo, with the maintainer's permission for that repo, and only
