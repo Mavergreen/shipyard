@@ -6,8 +6,11 @@ command -v "$SC" >/dev/null 2>&1 || { echo "SKIP: no cmake"; exit 77; }
 SRC="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 T=$(mktemp -d "${TMPDIR:-/tmp}/umbrella-langs.XXXXXX"); trap 'rm -rf "$T"' EXIT
 # platform: /usr/bin/clang is present on 10.9 and modern macOS alike.
-CC=/usr/bin/clang
+CC="${UMBRELLA_LANGS_CC:-/usr/bin/clang}"
 [ -x "$CC" ] || { echo "SKIP: no Apple clang at $CC"; exit 77; }
+printf 'int x;\n' > "$T/probe.c"
+"$CC" -arch arm64 -mmacosx-version-min=12.0 -c "$T/probe.c" -o "$T/probe.o" >/dev/null 2>&1 \
+  || { echo "FAIL: this compiler ($CC) cannot target arm64 macOS 12.0, which the multi-arch case needs -- run it on Golden Gate (tests/maintainer-tests)"; exit 1; }
 
 cfg() { # $1=langs  $2...=extra -D
   langs=$1; shift

@@ -6,7 +6,10 @@
 #          declaring `add_test`, drives ctest (container-tools, tailscale); otherwise runs every
 #          top-level tests/*.sh and tests/*.bats. Subdirectories are fixtures and sub-suites with
 #          their own entry points, not tests to run here. Exit 77 = SKIP. A test whose header
-#          declares "# platform: macOS-only -- <why>" is not run off macOS, and says so.
+#          declares "# platform: macOS-only -- <why>" is not run off macOS, and says so. On a Mac, a
+#          macOS-only test that tests/maintainer-tests lists ("<box> <test>") runs only on a box it names:
+#          10.9 (macOS 10.9.x) or golden-gate (an arm64 Mac); elsewhere it is a SKIP naming the box it
+#          needs and the box this Mac is. Host-agnostic tests run everywhere, listed or not.
 #          --strict-host is for a job that must prove the host-agnostic half works HERE: every test
 #          must declare its host, a host-agnostic one that skips (exit 77, or a bats "# skip") FAILS,
 #          and running no host-agnostic test at all fails.
@@ -51,6 +54,14 @@ if [ "$strict" -eq 1 ] && [ -n "$preset" ]; then
   exit 2
 fi
 os="$(uname -s)"
+box=
+if [ "$os" = Darwin ]; then
+  # platform: guarded macOS-only call -- only when uname says Darwin
+  case "$(sw_vers -productVersion 2>/dev/null)" in
+    10.9|10.9.*) box=10.9 ;;
+    *) if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then box=golden-gate; fi ;;
+  esac
+fi
 
 # platform: every real macOS session -- every GitHub runner, every 10.9 box with a login shell --
 #           sets TMPDIR with a trailing slash. A box running with TMPDIR unset falls back to a clean
@@ -323,6 +334,14 @@ for t in tests/*.sh tests/*.bats; do
   fi
   if [ "$host" = macOS-only ] && [ "$os" != Darwin ]; then
     decide "SKIP $t (macOS-only)"; macskip=$((macskip + 1)); continue
+  fi
+  if [ "$host" = macOS-only ] && [ -f tests/maintainer-tests ]; then
+    boxes="$(awk -v t="$t" '$2 == t { printf "%s%s", sep, $1; sep = " or " }' tests/maintainer-tests)"
+    case " $boxes " in
+      "  "|*" $box "*) ;;
+      *) decide "SKIP $t (tests/maintainer-tests runs it on $boxes; this Mac is ${box:-neither 10.9 nor golden-gate})"
+         macskip=$((macskip + 1)); continue ;;
+    esac
   fi
   [ "$host" != host-agnostic ] || agnostic=$((agnostic + 1))
   printf '%s\n' "$host" > "$rdir/$i.host"

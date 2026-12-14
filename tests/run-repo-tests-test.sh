@@ -64,6 +64,43 @@ out="$(onlinux --strict-host 2>&1)" || { echo "FAIL strict: one passing host-agn
 printf '%s\n' "$out" | grep -q 'SKIP tests/m.sh (macOS-only)' || { echo "FAIL strict: a macOS-only suite must be named as not run: $out"; exit 1; }
 printf '%s\n' "$out" | grep -q '1 host-agnostic suites run, 1 macOS-only not run' || { echo "FAIL strict: the count must be printed: $out"; exit 1; }
 
+# spec: .superpowers/QUEUE.md 306 -- on a Mac, tests/maintainer-tests' box column says where a listed
+#       macOS-only test runs; uname, sw_vers and sysctl are stubbed to fake each box.
+onbox() {   # onbox VERSION ARM64 ARGS...: the runner on a fake Mac
+  bstub="$work/box"; rm -rf "$bstub"; mkdir -p "$bstub"
+  printf '#!/bin/sh\necho Darwin\n' > "$bstub/uname"
+  printf '#!/bin/sh\necho %s\n' "$1" > "$bstub/sw_vers"
+  printf '#!/bin/sh\necho %s\n' "$2" > "$bstub/sysctl"
+  chmod +x "$bstub/uname" "$bstub/sw_vers" "$bstub/sysctl"
+  shift 2
+  PATH="$bstub:$PATH" sh "$S" "$@"
+}
+fresh; printf "${mac}exit 1\n" > tests/g.sh; printf "${mac}exit 0\n" > tests/n.sh; printf "${mac}exit 0\n" > tests/m.sh
+printf "${agn}exit 0\n" > tests/a.sh
+printf '10.9 tests/n.sh\ngolden-gate tests/g.sh\n10.9 tests/a.sh\n' > tests/maintainer-tests
+out="$(onbox 10.9.5 0 2>&1)" || { echo "FAIL: on the 10.9 box a golden-gate-only test must be skipped, not run: $out"; exit 1; }
+printf '%s\n' "$out" | grep -qx 'SKIP tests/g.sh (tests/maintainer-tests runs it on golden-gate; this Mac is 10.9)' \
+  || { echo "FAIL: the skip must name the box the test needs and this Mac's: $out"; exit 1; }
+printf '%s\n' "$out" | grep -q 'PASS tests/n.sh' || { echo "FAIL: a 10.9-listed test must run on the 10.9 box: $out"; exit 1; }
+printf '%s\n' "$out" | grep -q 'PASS tests/m.sh' || { echo "FAIL: an unlisted macOS-only test still runs on any Mac: $out"; exit 1; }
+if out="$(onbox 27.0 1 2>&1)"; then echo "FAIL: on Golden Gate a golden-gate test must run (and this one fails): $out"; exit 1; fi
+printf '%s\n' "$out" | grep -q 'FAIL tests/g.sh' || { echo "FAIL: the golden-gate test must run on Golden Gate: $out"; exit 1; }
+printf '%s\n' "$out" | grep -qx 'SKIP tests/n.sh (tests/maintainer-tests runs it on 10.9; this Mac is golden-gate)' \
+  || { echo "FAIL: a 10.9-only test must be skipped on Golden Gate: $out"; exit 1; }
+printf '%s\n' "$out" | grep -q 'PASS tests/a.sh' || { echo "FAIL: a host-agnostic test runs everywhere, listed or not: $out"; exit 1; }
+out="$(onbox 15.1 0 2>&1)" || { echo "FAIL: on a Mac that is neither box its listed tests are skipped: $out"; exit 1; }
+printf '%s\n' "$out" | grep -qx 'SKIP tests/g.sh (tests/maintainer-tests runs it on golden-gate; this Mac is neither 10.9 nor golden-gate)' \
+  || { echo "FAIL: a Mac that is neither box must say so: $out"; exit 1; }
+printf '10.9 tests/g.sh\ngolden-gate tests/g.sh\n' > tests/maintainer-tests; printf "${mac}exit 0\n" > tests/g.sh
+out="$(onbox 27.0 1 2>&1)" && printf '%s\n' "$out" | grep -q 'PASS tests/g.sh' \
+  || { echo "FAIL: a test listed for both boxes runs on either: $out"; exit 1; }
+out="$(onbox 10.9.5 0 2>&1)" && printf '%s\n' "$out" | grep -q 'PASS tests/g.sh' \
+  || { echo "FAIL: a test listed for both boxes runs on either: $out"; exit 1; }
+out="$(onbox 15.1 0 2>&1)" && printf '%s\n' "$out" | grep -qx 'SKIP tests/g.sh (tests/maintainer-tests runs it on 10.9 or golden-gate; this Mac is neither 10.9 nor golden-gate)' \
+  || { echo "FAIL: a test listed for both boxes, on neither, must name both: $out"; exit 1; }
+out="$(onlinux 2>&1)" && printf '%s\n' "$out" | grep -q 'PASS tests/a.sh' \
+  || { echo "FAIL: off a Mac the box column does not apply to a host-agnostic test: $out"; exit 1; }
+
 fresh; printf "${mac}exit 1\n" > tests/m.sh
 onlinux >/dev/null 2>&1 || { echo "FAIL: WITHOUT --strict-host a declared macOS-only suite is still not run off macOS"; exit 1; }
 
