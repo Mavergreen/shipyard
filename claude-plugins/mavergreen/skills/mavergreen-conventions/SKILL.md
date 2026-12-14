@@ -2641,6 +2641,21 @@ without building either:
   `--version` from a relocated copy. `artifact-facts.sh` runs it on every `*-macos-<arch>.tar.gz` in
   the dist (a `standalone` fact); conformance fails a refused archive, and a product pkg with no
   archive beside it (check `no-standalone`). The publish step's `SHA256SUMS` lists every asset.
+- **A pkg's Mach-O linkage resolves.** `check-pkg-linkage.sh` judges every Mach-O slice of every
+  payload component at its installed path, against the requires of the pkg's `mavergreen.plist`: each
+  load resolves, through its own rpaths and those of the payload files that load it, to a payload
+  file, into `/usr/local/mavergreen/<require>/`, or to `/usr/lib` or `/System`; absolute and `@` forms
+  are equally fine when they resolve. An rpath leads to a payload directory or a require's prefix; one
+  into another product's prefix, one leading nowhere and a repeated one fail. Upstream absolute paths a
+  payload makes real with a symlink out of `/usr/local/mavergreen` (macfuse's `/usr/local/lib/libfuse*`)
+  are declared `- macho-upstream-path:<absolute path>: <reason>`; a missing symlink or an unused entry
+  fails. A cross toolchain's target slices are a payload of their own, link-only on a `cross` line,
+  where any registered product's prefix stands. The pinned Sparkle is recognised by its bytes alone.
+  A build-machine path (`/home/runner`, `/Users/runner`, `/tmp`, `/var/folders` and kin) always fails;
+  no deviation or grandfather line excuses it. `artifact-facts.sh` emits `linkage` facts; conformance
+  warns on a path grandfathered as `macho-linkage <repo> <path>`. Revisit when Sparkle is re-signed by
+  us or replaced by the Mavergreen manager, when a product must load another product's file through
+  an upstream path (linuxfs's libfuse3), or when a grandfather line outlives its product's next release.
 - **Standalone means no install of the product itself; its requires stay dependencies.** Given the
   pkg's `mavergreen.plist` (`--plist`, which `artifact-facts.sh` passes, and `stage_pkg_from_archive.sh`
   writes from its `--requires`), scripts and text files may

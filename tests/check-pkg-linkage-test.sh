@@ -1,0 +1,227 @@
+#!/bin/sh
+# platform: host-agnostic
+#   usage: check-pkg-linkage-test.sh
+#          scripts/check-pkg-linkage.sh on payloads of Mach-O fixtures built at test time with the
+#          pinned clang22 and 10.9 SDK: system loads, @rpath loads through the file's own rpath, its
+#          loading chain's or a sibling's install name, @executable_path in a bundle and hashed names
+#          pass; an unresolved load, a dead, repeated or undeclared-product rpath, and an absolute load
+#          the payload lacks fail; rpaths into declared requires pass; macho-upstream-path passes a
+#          declared symlink and fails a missing or unused one; target slices do not use host rpaths,
+#          and with --line cross trust registered products' prefixes; the pinned Sparkle's bytes are
+#          not judged while a changed copy is; build-machine paths always fail; artifact-facts.sh
+#          turns findings into linkage facts. Without clang22: SKIP, exit 77.
+set -eu
+here="$(cd "$(dirname "$0")" && pwd)"
+C="$here/../scripts/check-pkg-linkage.sh"
+w="$(cd -P "$(mktemp -d "${TMPDIR:-/tmp}/check-pkg-linkage.XXXXXX")" && pwd)"; trap 'chmod -R u+w "$w" 2>/dev/null; rm -rf "$w"' EXIT
+fail() { echo "FAIL: check-pkg-linkage: $*"; exit 1; }
+plist() {  # $1 = file, then each require
+  _f="$1"; shift
+  { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n  <key>product</key>\n  <string>w</string>\n'
+    printf '  <key>identifier</key>\n  <string>dev.mavergreen.w</string>\n  <key>version</key>\n  <string>1.0-mavericks.1</string>\n'
+    if [ $# -gt 0 ]; then
+      printf '  <key>requires</key>\n  <array>\n'
+      for _r in "$@"; do printf '    <string>%s</string>\n' "$_r"; done
+      printf '  </array>\n'
+    fi
+    printf '</dict>\n</plist>\n'; } > "$_f"
+}
+P="$w/mavergreen.plist"; plist "$P"
+mkdir -p "$w/empty"
+repo() {  # $1 = directory, then each deviation line
+  _d="$1"; shift; rm -rf "$_d"; mkdir -p "$_d"; printf '# x\n## Conformance deviations\n' > "$_d/INGREDIENTS.md"
+  for _e in "$@"; do printf -- '- %s\n' "$_e" >> "$_d/INGREDIENTS.md"; done
+}
+R="$w/empty"
+judge() {  # $1 = expected exit, $2 = label, $3 = phrase (or -), then extra arguments; the payload is $w/p at /
+  _want="$1"; _l="$2"; _ph="$3"; shift 3
+  rc=0; sh "$C" --plist "$P" --repo "$R" "$@" "=$w/p" > "$w/out" 2>&1 || rc=$?
+  [ "$rc" -eq "$_want" ] || fail "$_l: exit $rc, want $_want: $(cat "$w/out")"
+  [ "$_ph" = - ] || grep -q -- "$_ph" "$w/out" || fail "$_l: should say '$_ph': $(cat "$w/out")"
+}
+
+rc=0; sh "$C" > /dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || fail "no argument: exit $rc, want 2"
+rc=0; sh "$C" "=$w/empty" > /dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || fail "no --plist: exit $rc, want 2"
+rc=0; sh "$C" --plist "$P" "$w/empty" > /dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || fail "a part with no LOC=: exit $rc, want 2"
+rc=0; sh "$C" --plist "$P" "=$w/none" > /dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || fail "a part that is no directory: exit $rc, want 2"
+rc=0; sh "$C" --plist "$w/none.plist" "=$w/empty" > /dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || fail "a missing manifest: exit $rc, want 2"
+repo "$w/r-bad" "macho-upstream-path:*: everything"
+rc=0; sh "$C" --plist "$P" --repo "$w/r-bad" "=$w/empty" > /dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || fail "a refused deviation: exit $rc, want 2"
+rc=0; sh "$C" --plist "$P" "=$w/empty" > "$w/out" 2>&1 || rc=$?; [ "$rc" -eq 0 ] || fail "a payload with no Mach-O: exit $rc: $(cat "$w/out")"
+echo "ok: usage"
+
+CL="$(sh "$here/../scripts/fetch_clang22.sh" "$here/../components/clang22" 2>/dev/null)" || { echo "SKIP: no clang22"; exit 77; }
+SDK="$(sh "$here/../scripts/fetch_sdk.sh" 2>/dev/null)" || fail "no pinned 10.9 SDK"
+OTOOL="$CL/bin/llvm-otool"; LIPO="$CL/bin/llvm-lipo"; NM="$CL/bin/llvm-nm"; export OTOOL LIPO NM
+cc() { "$CL/bin/clang" --no-default-config -target x86_64-apple-macos10.9 -isysroot "$SDK" "$@" 2> "$w/ccerr" || fail "cc $*: $(cat "$w/ccerr")"; }
+printf 'int lib(void) { return 0; }\n' > "$w/lib.c"
+printf 'int lib(void);\nint liby(void) { return lib(); }\n' > "$w/liby.c"
+printf 'int lib(void);\nint main(void) { return lib(); }\n' > "$w/main.c"
+printf 'int main(void) { return 0; }\n' > "$w/plain.c"
+W=usr/local/mavergreen/w
+fresh() { chmod -R u+w "$w/p" 2>/dev/null || :; rm -rf "$w/p"; mkdir -p "$w/p/$W/bin" "$w/p/$W/lib"; }
+lib() {  # $1 = payload path, $2 = install name, then extra args
+  _o="$1"; _i="$2"; shift 2; mkdir -p "$(dirname "$w/p/$_o")"
+  cc -dynamiclib -install_name "$_i" "$w/lib.c" -o "$w/p/$_o" "$@"
+}
+tool() {  # $1 = payload path, then link args
+  _o="$1"; shift; mkdir -p "$(dirname "$w/p/$_o")"
+  cc "$w/main.c" -o "$w/p/$_o" "$@"
+}
+
+fresh; cc "$w/plain.c" -o "$w/p/$W/bin/tool"
+judge 0 "a tool loading only the system" "Mach-O files read"
+printf '\312\376\272\276\000\000\000\002\001\000\000\007\000\000\000\000' > "$w/p/$W/lib/notmacho"
+judge 0 "a file with the fat magic that lipo cannot read is not Mach-O" "1 Mach-O files read"
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib
+judge 0 "an @rpath load through the file's own rpath" -
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+judge 1 "an executable's @rpath load with no rpath" "$W/bin/tool (x86_64): load @rpath/libx.dylib does not resolve"
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib
+cc -dynamiclib -install_name @rpath/liby.dylib "$w/liby.c" "$w/p/$W/lib/libx.dylib" -o "$w/p/$W/lib/liby.dylib"
+printf 'int liby(void);\nint main(void) { return liby(); }\n' > "$w/mainy.c"
+cc "$w/mainy.c" "$w/p/$W/lib/liby.dylib" -Wl,-rpath,@loader_path/../lib -o "$w/p/$W/bin/tool"
+judge 0 "an @rpath load through the loading chain's rpath" -
+rm "$w/p/$W/bin/tool"
+judge 0 "a library for others loading an @rpath sibling the payload ships" -
+rm "$w/p/$W/lib/libx.dylib"
+judge 1 "a library for others loading an @rpath name nothing ships" "lib/liby.dylib (x86_64): load @rpath/libx.dylib does not resolve: .*no file in the payload has the install name"
+fresh; lib $W/lib/libstd-0123456789abcdef.dylib @rpath/libstd-0123456789abcdef.dylib
+tool $W/bin/tool "$w/p/$W/lib/libstd-0123456789abcdef.dylib" -Wl,-rpath,@loader_path/../lib
+judge 0 "a hashed name, read as -H., resolves to its file" -
+fresh; lib w.app/Contents/Frameworks/libx.dylib @executable_path/../Frameworks/libx.dylib; tool w.app/Contents/MacOS/w "$w/p/w.app/Contents/Frameworks/libx.dylib"
+judge 0 "@executable_path in a bundle's executable" -
+fresh; lib w.app/Contents/Frameworks/libx.dylib @executable_path/../Frameworks/libx.dylib
+cc -dynamiclib -install_name @rpath/liby.dylib "$w/liby.c" "$w/p/w.app/Contents/Frameworks/libx.dylib" -o "$w/p/w.app/Contents/Frameworks/liby.dylib"
+mkdir -p "$w/p/w.app/Contents/MacOS"; cc "$w/plain.c" -o "$w/p/w.app/Contents/MacOS/w"
+judge 0 "@executable_path in a dylib nothing loads resolves against its bundle's executables" -
+rm -rf "$w/p/w.app/Contents/MacOS"
+judge 1 "@executable_path with no executable at all" "load @executable_path/../Frameworks/libx.dylib does not resolve: no executable"
+echo "ok: loads resolve through rpaths, loading chains, siblings and bundles"
+
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../nowhere
+judge 1 "a dead rpath" "rpath @loader_path/../nowhere is dead: it leads to /$W/nowhere"
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../liQ
+perl -0777 -pi -e 's{\@loader_path/\.\./liQ}{\@loader_path/../lib}g' "$w/p/$W/bin/tool" || fail "perl could not repeat the rpath"
+judge 1 "a repeated rpath" "rpath @loader_path/../lib appears more than once"
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,/usr/local/mavergreen/clang22/lib
+plist "$P" 'clang22>=22.1'
+judge 0 "an rpath into a declared require" "requires clang22"
+plist "$P"
+judge 1 "an rpath into an undeclared product" "rpath /usr/local/mavergreen/clang22/lib leads into /usr/local/mavergreen/clang22/, a product neither this one (w) nor a declared require"
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../../clang22/lib
+plist "$P" clang22
+judge 0 "a relative rpath into a declared require" -
+plist "$P"
+fresh; lib $W/lib/libx.dylib /$W/lib/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+judge 0 "an absolute load into the payload" -
+fresh; lib $W/lib/libx.dylib /$W/lib/libgone.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+judge 1 "an absolute load the payload lacks" "load /$W/lib/libgone.dylib does not resolve: it leads to /$W/lib/libgone.dylib, which the payload does not have"
+fresh; lib $W/lib/libx.dylib /usr/local/mavergreen/clang22/lib/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+plist "$P" clang22
+judge 0 "an absolute load into a declared require" -
+plist "$P"
+judge 1 "an absolute load into an undeclared product" "leads into /usr/local/mavergreen/clang22/, a product neither"
+echo "ok: rpaths lead into the payload or a declared require, once each"
+
+U=/usr/local/lib/libx.dylib
+upstream() {  # $1 = yes to place the payload's symlink at $U
+  fresh; lib $W/lib/libx.dylib $U; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+  [ "$1" != yes ] || { mkdir -p "$w/p/usr/local/lib"; ln -s ../mavergreen/w/lib/libx.dylib "$w/p$U"; }
+}
+upstream yes; R="$w/r-up"; repo "$R" "macho-upstream-path:$U: libfuse's upstream ABI path"
+judge 0 "a declared upstream path with its symlink" -
+rc=0; sh "$C" --plist "$P" --repo "$R" --defer-unused "=$w/p" > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] && grep -qx "check-pkg-linkage: macho-upstream-path used: $U" "$w/out" || fail "--defer-unused names a used declaration: exit $rc: $(cat "$w/out")"
+R="$w/empty"
+judge 1 "an undeclared upstream path through a payload symlink" "resolves only through the payload symlink $U, which INGREDIENTS.md does not declare as macho-upstream-path:$U"
+upstream no; R="$w/r-up"
+judge 1 "a declared upstream path without its symlink" "$U (-): macho-upstream-path:$U is declared, but the payload has no symlink at $U"
+fresh; cc "$w/plain.c" -o "$w/p/$W/bin/tool"
+judge 1 "a declared upstream path nothing uses" "macho-upstream-path:$U is reached by no load or rpath"
+rc=0; sh "$C" --plist "$P" --repo "$R" --defer-unused "=$w/p" > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || fail "--defer-unused: an unused declaration is no finding here: exit $rc: $(cat "$w/out")"
+grep -q 'used' "$w/out" && fail "--defer-unused: an unused declaration is not named used: $(cat "$w/out")"
+R="$w/empty"
+echo "ok: macho-upstream-path declares a payload symlink at an upstream path"
+
+T=$W/lib/swift/macosx
+fresh; lib $W/lib/libh.dylib @rpath/libh.dylib
+mkdir -p "$w/p/$T"; cc -dynamiclib -install_name @rpath/libt.dylib "$w/liby.c" "$w/p/$W/lib/libh.dylib" -o "$w/p/$T/libt.dylib"
+printf 'int liby(void);\nint lib(void);\nint main(void) { return liby() + lib(); }\n' > "$w/mainty.c"
+cc "$w/mainty.c" "$w/p/$T/libt.dylib" "$w/p/$W/lib/libh.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../lib/swift/macosx -o "$w/p/$W/bin/tool"
+judge 1 "a target slice does not use its host loader's rpaths" "$T/libt.dylib (x86_64): load @rpath/libh.dylib does not resolve"
+grep -q "bin/tool" "$w/out" && fail "the host tool's own loads resolve: $(cat "$w/out")"
+fresh; mkdir -p "$w/p/$T"; lib $T/libh.dylib @rpath/libh.dylib
+cc -dynamiclib -install_name @rpath/libt.dylib "$w/liby.c" "$w/p/$T/libh.dylib" -o "$w/p/$T/libt.dylib"
+judge 0 "a target slice loading a target sibling" -
+mkdir -p "$w/cxx"; cc -dynamiclib -install_name @rpath/libc++.1.dylib "$w/lib.c" -o "$w/cxx/libc++.1.dylib"
+cross() {  # $1 = the product the rpath climbs into
+  fresh; mkdir -p "$w/p/$T"
+  cc -dynamiclib -install_name @rpath/libt.dylib "$w/liby.c" "$w/cxx/libc++.1.dylib" -Wl,-rpath,@loader_path/../../../../../mavergreen/$1/lib -o "$w/p/$T/libt.dylib"
+}
+cross libcxx22
+judge 0 "a cross line's link-only target slice trusts a registered product's prefix" "line cross" --line cross
+judge 1 "the same target slice judged by (a) and (b) without --line cross" "rpath @loader_path/../../../../../mavergreen/libcxx22/lib leads into /usr/local/mavergreen/libcxx22/, a product neither"
+judge 1 "the same target slice on another line" "does not resolve" --line 22
+cross zzunregistered
+judge 1 "a cross line's target slice climbing into an unregistered product" "leads into /usr/local/mavergreen/zzunregistered/, a product shipyard does not register" --line cross
+grep -q "load @rpath/libc++.1.dylib does not resolve" "$w/out" || fail "its @rpath load does not resolve either: $(cat "$w/out")"
+echo "ok: target slices are their own payload, and link-only on a cross line"
+
+fw="$w/sp/Sparkle.framework"; mkdir -p "$fw/Versions/A"
+cc -dynamiclib -install_name @rpath/Sparkle.framework/Versions/A/Sparkle "$w/lib.c" -Wl,-rpath,@loader_path/Frameworks -o "$fw/Versions/A/Sparkle"
+ln -s A "$fw/Versions/Current"; ln -s Versions/Current/Sparkle "$fw/Sparkle"
+(cd "$w/sp" && tar -czf "$w/sparkle.tar" ./Sparkle.framework) || fail "tar could not build the pinned Sparkle"
+MT2_SPARKLE_CACHE="$w/spc"; MAVERICKS_SPARKLE_URL="file://$w/sparkle.tar"
+MAVERICKS_SPARKLE_SHA256="$(shasum -a 256 "$w/sparkle.tar" | awk '{ print $1 }')"; export MT2_SPARKLE_CACHE MAVERICKS_SPARKLE_URL MAVERICKS_SPARKLE_SHA256
+UP="Library/Application Support/Mavergreen"
+updater() {
+  fresh; chmod -R u+w "$w/p2" 2>/dev/null || :; rm -rf "$w/p2"; mkdir -p "$w/p2/w-updater.app/Contents/Frameworks" "$w/p2/w-updater.app/Contents/MacOS"
+  cp -R "$fw" "$w/p2/w-updater.app/Contents/Frameworks/"
+  printf 'int lib(void);\nint main(void) { return lib(); }\n' > "$w/u.c"
+  cc "$w/u.c" "$fw/Versions/A/Sparkle" -Wl,-rpath,@executable_path/../Frameworks -o "$w/p2/w-updater.app/Contents/MacOS/w-updater"
+}
+updater
+rc=0; sh "$C" --plist "$P" "=$w/p" "$UP=$w/p2" > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || fail "the pinned Sparkle's bytes are not judged: exit $rc: $(cat "$w/out")"
+printf 'x' >> "$w/p2/w-updater.app/Contents/Frameworks/Sparkle.framework/Versions/A/Sparkle"
+rc=0; sh "$C" --plist "$P" "=$w/p" "$UP=$w/p2" > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 1 ] && grep -q "/$UP/w-updater.app/Contents/Frameworks/Sparkle.framework/Versions/A/Sparkle (x86_64): rpath @loader_path/Frameworks is dead" "$w/out" \
+  || fail "a changed Sparkle is judged like anything else: exit $rc: $(cat "$w/out")"
+unset MT2_SPARKLE_CACHE MAVERICKS_SPARKLE_URL MAVERICKS_SPARKLE_SHA256
+echo "ok: the pinned Sparkle is recognised by its bytes alone"
+
+for b in /home/runner /Users/runner /private/var/folders /var/folders /tmp /private/tmp /var/tmp; do
+  fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,$b/work/lib
+  judge 1 "an rpath under $b" "rpath $b/work/lib is a build-machine path"
+done
+fresh; lib $W/lib/libx.dylib /home/runner/work/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+judge 1 "a build-machine install name and load" "lib/libx.dylib (x86_64): install name /home/runner/work/libx.dylib is a build-machine path"
+grep -q "bin/tool (x86_64): load /home/runner/work/libx.dylib is a build-machine path" "$w/out" || fail "the load is its own finding: $(cat "$w/out")"
+fresh; lib $W/lib/libx.dylib /tmp/x/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+mkdir -p "$w/p/tmp"; ln -s ../$W/lib "$w/p/tmp/x"
+R="$w/r-tmp"; repo "$R" "macho-upstream-path:/tmp/x: a declaration cannot excuse a build-machine path"
+judge 1 "a declaration does not excuse a build-machine path" "load /tmp/x/libx.dylib is a build-machine path"
+R="$w/empty"
+echo "ok: build-machine paths always fail"
+
+ST="$(sh "$here/../scripts/fetch_stevedore.sh")" || fail "no stevedore"
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib
+plist "$w/p/$W/mavergreen.plist"; mkdir -p "$w/dist" "$w/repo"
+"$ST" component --root "$w/p" --identifier dev.mavergreen.w --version 1.0-mavericks.1 --install-location / --mtime 1700000000 --out "$w/dist/w-1.0-mavericks.1.pkg" > /dev/null \
+  || fail "stevedore could not build the pkg"
+facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1.0-mavericks.1 "$w/repo" 2> "$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
+printf '%s\n' "$facts" | grep -qx 'linkage w-1.0-mavericks.1.pkg ok' || fail "artifact-facts.sh judges a pkg's linkage ok: $facts"
+tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,/home/runner/lib -Wl,-rpath,@loader_path/../gone
+"$ST" component --root "$w/p" --identifier dev.mavergreen.w --version 1.0-mavericks.1 --install-location / --mtime 1700000000 --out "$w/dist/w-1.0-mavericks.1.pkg" > /dev/null \
+  || fail "stevedore could not build the pkg"
+printf '# x\n## Conformance deviations\n- macho-upstream-path:/usr/local/lib/libnone.dylib: nothing uses it\n' > "$w/repo/INGREDIENTS.md"
+facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1.0-mavericks.1 "$w/repo" 2> "$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
+printf '%s\n' "$facts" | grep -q "^linkage w-1.0-mavericks.1.pkg fail $W/bin/tool (x86_64)%20rpath%20@loader_path/../gone%20is%20dead" || fail "a finding is a linkage fail fact: $facts"
+printf '%s\n' "$facts" | grep -q "^linkage w-1.0-mavericks.1.pkg buildpath $W/bin/tool (x86_64)%20rpath%20/home/runner/lib%20is%20a%20build-machine%20path" || fail "a build-machine path is a linkage buildpath fact: $facts"
+printf '%s\n' "$facts" | grep -qx 'linkage-upstream-unused /usr/local/lib/libnone.dylib' || fail "an unused declaration is a linkage-upstream-unused fact: $facts"
+printf '%s\n' "$facts" | grep -q '^linkage w-1.0-mavericks.1.pkg ok' && fail "a pkg with findings is not ok: $facts"
+echo "ok: artifact-facts.sh carries each pkg's linkage"
+
+echo "PASS: check-pkg-linkage"

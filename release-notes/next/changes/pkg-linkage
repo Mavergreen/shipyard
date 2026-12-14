@@ -1,0 +1,1 @@
+Packages are now checked that every library they load and every library search path they record resolves, and that none names a build machine.

@@ -360,6 +360,27 @@ _gfo="$(printf 'cxxabi-defines %s %s/bin/go arm64 ___cxa_throw visible\n' "$SA" 
   || { echo "FAIL: a pkg-terms grandfathered cxxabi line covers the archive entry the pkg installs there: $_gfo"; exit 1; }
 printf '%s\n' "$_gfo" | grep -q "^::warning::conformance: cxxabi: $SA installs $ST/bin/go .*(grandfathered: cxxabi golang-127 usr/local/mavergreen/go127-cross/bin/go)$" \
   || { echo "FAIL: an archive entry excused by a pkg-terms grandfathered line warns naming that line: $_gfo"; exit 1; }
+# spec: scripts/check-pkg-linkage.sh -- a linkage fail fact fails unless grandfathered as macho-linkage, then warns;
+#       a buildpath fact always fails; an unused macho-upstream-path fails.
+LK='linkage p.pkg fail usr/local/mavergreen/go126/bin/go (x86_64)%20rpath%20@loader_path/../nowhere%20is%20dead'
+ok "a pkg whose linkage passed" "$GOOD
+linkage p.pkg ok"
+no "a linkage finding fails" "macho-linkage: p.pkg installs /usr/local/mavergreen/go126/bin/go, (x86_64) rpath @loader_path/../nowhere is dead" "$GOOD
+$LK"
+_gfo="$(printf '%s\n' "$LK" | gfrun 'macho-linkage golang-126 usr/local/mavergreen/go126/bin/go' golang-126)" \
+  || { echo "FAIL: a grandfathered linkage finding warns and passes: $_gfo"; exit 1; }
+printf '%s\n' "$_gfo" | grep -q '^::warning::conformance: macho-linkage: p.pkg installs /usr/local/mavergreen/go126/bin/go, .*(grandfathered: macho-linkage golang-126 usr/local/mavergreen/go126/bin/go)$' \
+  || { echo "FAIL: a grandfathered linkage finding is a ::warning:: naming its line: $_gfo"; exit 1; }
+_gfo="$(printf '%s\n' "$LK" | gfrun 'macho-linkage golang-127 usr/local/mavergreen/go126/bin/go' golang-126)" \
+  && { echo "FAIL: another repo's macho-linkage line excuses nothing here: $_gfo"; exit 1; }
+_gfo="$(printf '%s\n' "$LK" | gfrun 'cxxabi golang-126 usr/local/mavergreen/go126/bin/go' golang-126)" \
+  && { echo "FAIL: another check's grandfathered line excuses no linkage finding: $_gfo"; exit 1; }
+_gfo="$(printf 'linkage p.pkg buildpath usr/local/mavergreen/go126/bin/go (x86_64)%%20rpath%%20/home/runner/lib%%20is%%20a%%20build-machine%%20path\n' | gfrun 'macho-linkage golang-126 usr/local/mavergreen/go126/bin/go' golang-126)" \
+  && { echo "FAIL: a build-machine path is never grandfathered: $_gfo"; exit 1; }
+printf '%s\n' "$_gfo" | grep -q 'macho-linkage: p.pkg installs /usr/local/mavergreen/go126/bin/go, (x86_64) rpath /home/runner/lib is a build-machine path -- a build-machine path is never grandfathered' \
+  || { echo "FAIL: a build-machine path names itself: $_gfo"; exit 1; }
+no "an unused macho-upstream-path fails" "macho-upstream-path:/usr/local/lib/libfuse.2.dylib is reached by no load or rpath" "$GOOD
+linkage-upstream-unused /usr/local/lib/libfuse.2.dylib"
 rm -rf "$_gfs"
 
 no "pkg version disagrees with the tag" "version" 'expected 1.26.5-mavericks.5

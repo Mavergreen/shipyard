@@ -29,6 +29,8 @@
 #            macho         <artifact> <path> <arch> <filetype> <minos> <sdk> <sha256>  one per shipped Mach-O slice
 #            cxxabi-defines <artifact> <path> <arch> <symbol> <visible|hidden>  one per C++ runtime symbol a slice defines beyond Recaulk's back-fills
 #            cxxabi-loads  <artifact> <path> <arch> <load-path>   one per libc++abi a slice loads other than /usr/lib's or libcxx22's (%20-encoded)
+#            linkage       <file> ok|fail|buildpath [<path> <finding>]  one per pkg, or per finding of check-pkg-linkage.sh (%20-encoded)
+#            linkage-upstream-unused <path>                      a macho-upstream-path deviation no pkg used
 #            pure-go       <artifact> <path> <arch> <cgo> <linker> <loads> <platform> <minos> <codesig>
 #                                                                 one per arm64 slice an arm64-pure-go deviation covers (macho-pure-go.py)
 #            go-trimpath   <artifact> <path> <arch> yes|no|unreadable  one per slice of every Go binary: does its build info record -trimpath=true
@@ -691,6 +693,31 @@ done < "$tmp/cxxabi"
 [ "$cxx_fail" -le 20 ] || echo "conformance: cxxabi: and $((cxx_fail - 20)) more files with a second C++ runtime" >&2
 nmacho="$(grep -c '^macho ' "$facts" || :)"
 [ "$nmacho" -eq 0 ] || echo "conformance: cxxabi: checked $nmacho Mach-O slices"
+
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Standalone archive" -- a pkg's
+#       Mach-O loads and rpaths resolve (check-pkg-linkage.sh); a path grandfathered as macho-linkage for this
+#       repo is warned, and a build-machine path never is.
+lk_fail=0
+while read -r kind file verdict path why; do
+  if [ "$kind" = linkage-upstream-unused ]; then
+    echo "conformance: macho-linkage: INGREDIENTS.md's macho-upstream-path:$file is reached by no load or rpath of any pkg of this release -- drop it" >&2; status=1; continue
+  fi
+  [ "$kind" = linkage ] || continue
+  case "$verdict" in
+    fail)
+      msg="$file installs /$(dec "$path"), $(dec "$why")"
+      if [ -n "$repository" ] && [ -f "$SELF/conventions-grandfathered" ] && grep -qxF "macho-linkage ${repository#*/} $path" "$SELF/conventions-grandfathered"; then
+        echo "::warning::conformance: macho-linkage: $msg (grandfathered: macho-linkage ${repository#*/} $path)"
+      else
+        status=1; lk_fail=$((lk_fail + 1))
+        [ "$lk_fail" -gt 20 ] || echo "conformance: macho-linkage: $msg -- every load and rpath resolves in the payload, a declared require or the system" >&2
+      fi ;;
+    buildpath)
+      status=1; lk_fail=$((lk_fail + 1))
+      [ "$lk_fail" -gt 20 ] || echo "conformance: macho-linkage: $file installs /$(dec "$path"), $(dec "$why") -- a build-machine path is never grandfathered; build with the path out of the binary" >&2 ;;
+  esac
+done < "$facts"
+[ "$lk_fail" -le 20 ] || echo "conformance: macho-linkage: and $((lk_fail - 20)) more findings" >&2
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Kexts that load at boot" -- a
 #       kext in Library/Extensions that loads other than as a dependency is listed through

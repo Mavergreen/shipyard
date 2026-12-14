@@ -172,6 +172,14 @@ for line in '- standalone-install-name: every dylib' '- standalone-install-name:
 done
 printf '## Conformance deviations\n- standalone-install-name:*/libcxx22/lib/libc++abi.1.dylib: one libc++abi per process\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qxF 'standalone-install-name */libcxx22/lib/libc++abi.1.dylib one libc++abi per process' || { echo "FAIL: an archive-path glob is a standalone-install-name scope; got: $(sh "$S" "$w" 2>&1)"; exit 1; }
+# spec: tests/check-pkg-linkage-test.sh -- macho-upstream-path names one installed symlink by its absolute path.
+for line in '- macho-upstream-path: every path' '- macho-upstream-path:usr/local/lib/libfuse.dylib: relative' '- macho-upstream-path:/usr/local/lib/*: a glob'; do
+  printf '## Conformance deviations\n%s\n' "$line" > "$w/INGREDIENTS.md"
+  if out="$(sh "$S" "$w" 2>&1)"; then echo "FAIL: [$line] must be refused"; exit 1; fi
+  printf '%s\n' "$out" | grep -q -- '- macho-upstream-path:<absolute path>: <reason>' || { echo "FAIL: refusing [$line] names the form: $out"; exit 1; }
+done
+printf '## Conformance deviations\n- macho-upstream-path:/usr/local/lib/libfuse.2.dylib: upstream ABI path\n' > "$w/INGREDIENTS.md"
+sh "$S" "$w" | grep -qxF 'macho-upstream-path /usr/local/lib/libfuse.2.dylib upstream ABI path' || { echo "FAIL: an absolute path is a macho-upstream-path scope; got: $(sh "$S" "$w" 2>&1)"; exit 1; }
 # spec: Mavergreen/fleet pkg-staged -- staged-by names the pinned library whose release
 #       stages the pkg; the gate reads components/<library>/version, so the scope is one repo name.
 for line in '- staged-by: the library stages it' '- staged-by:*: every library' '- staged-by:golang-*: a glob' '- staged-by:components/golang-port: a path'; do
