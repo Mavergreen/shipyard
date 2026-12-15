@@ -1,10 +1,15 @@
 #!/bin/sh
-# platform: host-agnostic -- sh, tar, gzip, find, stat, cmp and readlink, so it runs on 10.9 with no python3
-#   usage: product-tar.sh --top TOP ARCHIVE SHA DEST
+# platform: host-agnostic -- sh, tar, gzip, find, stat, cmp and readlink, so it runs on 10.9 with no python3 (--thin adds od and LIPO)
+#   usage: product-tar.sh --top TOP [--thin ARCH] ARCHIVE SHA DEST
 #          product-tar.sh ARCHIVE SHORT SHA DEST      (TOP is opt/mavergreen/SHORT)
 #          product-tar.sh --trusted SHA DEST
 #          Unpacks TOP's contents from ARCHIVE, a pinned product archive whose sha256 the caller has
 #          verified to be SHA, into DEST, replacing DEST whole and only once the new tree checks out.
+#          SHA is what the stamps record: the digest, or one line beginning with it that also names
+#          whatever else the tree depends on, such as a --thin arch. --thin ARCH (x86_64 or arm64), with
+#          LIPO set, makes each unpacked file that is Mach-O with more than one arch (shipyard_mach_kind
+#          and LIPO -info) ARCH alone (LIPO -thin) before the tree is compared or stamped; one without
+#          ARCH is refused, naming it.
 #          Refused, leaving DEST as it was: an absolute or .. entry, an entry listed twice, one outside
 #          TOP (TOP's own parent directories excepted), anything but a file, directory or symlink, a
 #          setuid, setgid or sticky bit, an entry beneath a symlink, a symlink that is absolute,
@@ -18,7 +23,7 @@
 set -eu
 STAMP=.mavergreen-archive-sha256
 TRUST=.mavergreen-tree-verified
-usage='usage: product-tar.sh --top TOP ARCHIVE SHA DEST | product-tar.sh ARCHIVE SHORT SHA DEST | product-tar.sh --trusted SHA DEST'
+usage='usage: product-tar.sh --top TOP [--thin ARCH] ARCHIVE SHA DEST | product-tar.sh ARCHIVE SHORT SHA DEST | product-tar.sh --trusted SHA DEST'
 die() { echo "product-tar: $*" >&2; exit 1; }
 tab="$(printf '\t')"
 
@@ -59,9 +64,17 @@ if [ "${1-}" = --trusted ]; then
   [ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
   trusted "$2" "$3"; exit
 fi
+THIN=
 if [ "${1-}" = --top ]; then
-  [ $# -eq 5 ] || { echo "$usage" >&2; exit 2; }
+  [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
   TOP="$2"; shift 2
+  if [ "${1-}" = --thin ]; then
+    [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
+    case "$2" in x86_64|arm64) THIN="$2" ;; *) echo "product-tar: --thin takes x86_64 or arm64, not '$2'" >&2; exit 2 ;; esac
+    [ -n "${LIPO:-}" ] || { echo "product-tar: --thin needs LIPO" >&2; exit 2; }
+    shift 2
+  fi
+  [ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
 else
   [ $# -eq 4 ] || { echo "$usage" >&2; exit 2; }
   TOP="opt/mavergreen/$2"; set -- "$1" "$3" "$4"
@@ -121,6 +134,20 @@ mkdir "$tmp/x"
 (cd "$tmp/x" && tar -xzf "$ARCHIVE") 2> "$tmp/err" || die "cannot unpack $ARCHIVE: $(head -1 "$tmp/err")"
 new="$tmp/x/$TOP"
 [ -d "$new" ] && [ ! -L "$new" ] || die 'product prefix is not a directory'
+if [ -n "$THIN" ]; then
+  . "$(cd "$(dirname "$0")" && pwd)/lib/mach-interface.sh"
+  while IFS="$tab" read -r ty mo rel; do
+    [ "$ty" = - ] && [ "$(shipyard_mach_kind "$new/$rel")" = fat ] || continue
+    _ta="$("$LIPO" -info "$new/$rel" 2> "$tmp/err")" || die "$LIPO -info cannot read $rel: $(head -1 "$tmp/err")"
+    _ta="$(printf '%s\n' "$_ta" | sed -n 's/.*: //p')"
+    set -- $_ta
+    [ $# -gt 1 ] || continue
+    case " $_ta " in *" $THIN "*) ;; *) die "$rel has no $THIN slice, only $*" ;; esac
+    "$LIPO" "$new/$rel" -thin "$THIN" -output "$tmp/thin" 2> "$tmp/err" || die "$LIPO -thin $THIN failed on $rel: $(head -1 "$tmp/err")"
+    chmod u+w "$new/$rel" && cat "$tmp/thin" > "$new/$rel" || die "cannot thin $rel in place"
+    rm -f "$tmp/thin"
+  done < "$tmp/entries"
+fi
 while IFS="$tab" read -r ty mo rel; do
   [ "$ty" = - ] || continue
   chmod "$(printf '%s\n' "$mo" | awk '{ s = ""; split("u g o", w, " "); for (i = 0; i < 3; i++) { b = substr($0, 2 + 3 * i, 3); gsub(/-/, "", b); s = s (i ? "," : "") w[i + 1] "=" b } print s }')" "$new/$rel"

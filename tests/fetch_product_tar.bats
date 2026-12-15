@@ -260,3 +260,51 @@ EOF
   [ "$(ls -l "$WORK/direct/bin/tool" | cut -c1-10)" = -rwxr-xr-x ] && [ "$(ls -l "$WORK/direct/bin/shared" | cut -c1-10)" = -rw-rw-r-- ] \
     || { ls -l "$WORK/direct/bin"; return 1; }
 }
+release() {  # $1 = tag, $2 = bin/tool's contents: a linux archive named for the bare version
+  r="$WORK/releases/Mavergreen/widget-repo/releases/download/$1"; s="$WORK/src-$1/opt/mavergreen/widget/bin"
+  mkdir -p "$r" "$s"
+  printf '%s\n' "$2" > "$s/tool"
+  (cd "$WORK/src-$1" && tar -czf "$r/widget-1.0-linux-x86_64.tar.gz" opt) || return 1
+  printf '%s  widget-1.0-linux-x86_64.tar.gz\n' "$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$r/widget-1.0-linux-x86_64.tar.gz")" > "$r/SHA256SUMS"
+}
+@test 'a pin with no v finds the release tagged with one, naming that tag in the stamp' {
+  rmdir "$REL"; release v1.0 tagged
+  run sh "$HELPER" widget 1.0 "$DEST"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(cat "$DEST/bin/tool")" = tagged ]
+  [[ "$(cat "$DEST/.mavergreen-archive-sha256")" == *" tag=v1.0" ]] || { cat "$DEST/.mavergreen-archive-sha256"; return 1; }
+}
+@test 'a pin with a v finds the release tagged without one, the asset named for the bare version' {
+  rmdir "$REL"; release 1.0 bare
+  run sh "$HELPER" widget v1.0 "$DEST"
+  [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+  [ "$(cat "$DEST/bin/tool")" = bare ]
+  [[ "$(cat "$DEST/.mavergreen-archive-sha256")" == *" tag=1.0" ]] || { cat "$DEST/.mavergreen-archive-sha256"; return 1; }
+}
+@test 'the tag as the pin gives it wins when both forms exist' {
+  release 1.0 plain; release v1.0 vee
+  run sh "$HELPER" widget 1.0 "$DEST"; [ "$status" -eq 0 ] && [ "$(cat "$DEST/bin/tool")" = plain ] || { echo "$output"; return 1; }
+  run sh "$HELPER" widget v1.0 "$DEST"; [ "$status" -eq 0 ] && [ "$(cat "$DEST/bin/tool")" = vee ] || { echo "$output"; return 1; }
+  run sh "$HELPER" widget 1.0 "$DEST"; [ "$status" -eq 0 ] && [ "$(cat "$DEST/bin/tool")" = plain ] || { echo "$output"; return 1; }
+}
+@test 'a release missing under both tags fails naming both' {
+  rmdir "$REL"
+  run sh "$HELPER" widget 1.0 "$DEST"
+  [ "$status" -eq 1 ] && [[ "$output" == *"no release 1.0 or v1.0"* ]] || { echo "$output"; return 1; }
+  run sh "$HELPER" widget v1.0 "$DEST"
+  [ "$status" -eq 1 ] && [[ "$output" == *"no release v1.0 or 1.0"* ]] || { echo "$output"; return 1; }
+  [ ! -e "$DEST" ]
+}
+@test 'a found release whose SHA256SUMS does not list the asset fails, not falling back to the other tag' {
+  release 1.0 plain; release v1.0 vee
+  printf '%064d  other.tar.gz\n' 0 > "$REL/SHA256SUMS"
+  run sh "$HELPER" widget 1.0 "$DEST"
+  [ "$status" -eq 1 ] && [[ "$output" == *"in widget-repo's release 1.0"* ]] || { echo "$output"; return 1; }
+  [ ! -e "$DEST" ]
+}
+@test '--thin takes x86_64 or arm64 only, and a value' {
+  run sh "$HELPER" --thin i386 widget 1.0 "$DEST"; [ "$status" -eq 2 ] || { echo "$output"; return 1; }
+  run sh "$HELPER" --thin x86_64h --platform macos-universal widget 1.0 "$DEST"; [ "$status" -eq 2 ]
+  run sh "$HELPER" --platform macos-universal --thin; [ "$status" -eq 2 ]
+  [ ! -e "$DEST" ]
+}

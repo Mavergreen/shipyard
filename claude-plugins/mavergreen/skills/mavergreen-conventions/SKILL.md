@@ -2603,6 +2603,9 @@ without building either:
   pkg's absolute install name passes when `standalone-bundled` maps it and a `standalone-install-name`
   line declares it. A bundled static C++ ABI archive needs its own `cxxabi:` line, as recaulk's
   `deps/recaulk/lib/librecaulk-cxxabi-exports.a` does in claude-code. claude-code is the worked example.
+  A consumer bundles another product's binary, drydock's `drydock-macho-rewrite` say, with
+  `fetch_product_tar.sh --platform macos-universal --thin x86_64 SHORT VERSION DEST`, not a copied fetch
+  script; VERSION may carry drydock's leading `v` or not.
 - **New adopters go archive-first; a product already shipping pkg-first converts at its next
   release.** Until then pkg-first keeps working: `stage_standalone.sh STAGED_PKG_ROOT ...` reads the
   root `stage_product.sh` filled for the pkg, leaving out the manifest, the updater, its LaunchAgent
