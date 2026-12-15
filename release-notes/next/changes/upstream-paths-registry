@@ -1,0 +1,1 @@
+A program may now load a library another installed product provides at its usual system path, when it declares that product as a requirement.

@@ -23,8 +23,13 @@
 #          <reason>"; a declared path the payload has no such symlink for, or whose target the
 #          payload lacks, is a finding once a load or rpath reaches it, and one nothing reaches is a
 #          finding unless --defer-unused, which names each one used on stdout instead,
-#          "macho-upstream-path used: <path>". Target slices, Mach-O at the paths a cross toolchain
-#          ships for its target (the pattern list below), form a payload of their own: a host
+#          "macho-upstream-path used: <path>". An absolute load or rpath at or under a path that
+#          scripts/upstream-paths (or $MAVERGREEN_UPSTREAM_PATHS), "<short> <path>" per line,
+#          registers to a declared require resolves; one registered to a product the pkg does not
+#          require is a finding naming that product. The paths it registers to the product itself
+#          must be exactly its macho-upstream-path declarations, either side alone a finding, and
+#          each registered declaration counts as used. Target slices, Mach-O at the paths a cross
+#          toolchain ships for its target (the pattern list below), form a payload of their own: a host
 #          Mach-O loading one is no part of its loading chain, and its @rpath siblings are target
 #          slices. With --line cross they are link-only: an rpath leading under the prefix of any
 #          product scripts/product-names registers is fine, an @rpath/NAME load resolves when a
@@ -36,10 +41,10 @@
 #          "build-machine path". Findings go to stderr, one per line, "check-pkg-linkage: <installed
 #          path> (<arch>[,<arch>...]|-): <finding>". With no OTOOL, LIPO or NM set and no installed
 #          clang22, the pinned one comes from fetch_clang22.sh.
-#          Exit 0 with no findings, 1 with any, 2 on a usage error, a PLIST or DIR that cannot be read,
-#          a deviation deviations.sh refuses, no pinned Sparkle to compare with, or a Mach-O that
-#          cannot be read; a file with the fat magic that lipo -info cannot read is not Mach-O, as
-#          macho-slices.sh has it.
+#          Exit 0 with no findings, 1 with any, 2 on a usage error, a PLIST, DIR or registry that
+#          cannot be read, a deviation deviations.sh refuses, no pinned Sparkle to compare with, or a
+#          Mach-O that cannot be read; a file with the fat magic that lipo -info cannot read is not
+#          Mach-O, as macho-slices.sh has it.
 # spec: tests/check-pkg-linkage-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
@@ -74,6 +79,9 @@ mavergreen_requires "$STEVEDORE" "$plist" "$t/err" all > "$t/requires" \
 reqs="$(sed 's/>=.*//' "$t/requires" | tr '\n' ' ' | sed 's/ $//')"
 _devs="$(sh "$SELF/deviations.sh" "$repo")" || { echo "check-pkg-linkage: $repo/INGREDIENTS.md declares an entry deviations.sh refuses" >&2; exit 2; }
 printf '%s\n' "$_devs" | awk '$1 == "macho-upstream-path" { print $2 }' > "$t/decls"
+upaths="${MAVERGREEN_UPSTREAM_PATHS:-$SELF/upstream-paths}"
+[ -f "$upaths" ] && [ -r "$upaths" ] || { echo "check-pkg-linkage: cannot read the upstream-paths registry $upaths" >&2; exit 2; }
+sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$upaths" > "$t/upaths" || { echo "check-pkg-linkage: cannot read the upstream-paths registry $upaths" >&2; exit 2; }
 unreadable() {
   sed 's/^/  /' "$t/err" >&2
   echo "check-pkg-linkage: $1" >&2
@@ -161,7 +169,7 @@ fi
 target_re='/lib/swift[^/]*/macosx/|/lib/clang/[^/]+/lib/darwin/|/sysroot/|[.]sdk/'
 
 awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v target_re="$target_re" \
-    -v fdecls="$t/decls" -v fentries="$t/entries" -v freg="$t/registered" '
+    -v fdecls="$t/decls" -v fentries="$t/entries" -v freg="$t/registered" -v fup="$t/upaths" '
   function isbuild(p,   i) { for (i = 1; i <= nb; i++) if (p == bm[i] || index(p, bm[i] "/") == 1) return 1; return 0 }
   function dirn(p) { sub(/\/[^\/]*$/, "", p); return p == "" ? "/" : p }
   function up(p) { sub(/\/[^\/]*$/, "", p); return p }
@@ -201,11 +209,14 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
     return BADVIA == ""
   }
   function markused(n,   i) { for (i = 1; i <= nd; i++) if (n == dc[i] || index(n, dc[i] "/") == 1) used[dc[i]] = 1 }
+  function reqpub(n,   i) { for (i = 1; i <= nrqp; i++) if (n == rqp[i] || index(n, rqp[i] "/") == 1) return 1; return 0 }
+  function othpub(n,   i) { for (i = 1; i <= nop; i++) if (n == opp[i] || index(n, opp[i] "/") == 1) return ops[i]; return "" }
   function prefixok(x, k) { return x != "" && ((x in isreq) || (linkonly(k) && (x in isreg))) }
   function tryp(P, k,   n, x, c) {
     n = norm(P); markused(n); RESOLVED = ""
     if (isbuild(n)) { WHY = "it leads to " n ", a build-machine path"; return 0 }
     if (n ~ /^\/(usr\/lib|System)\//) return 1
+    if (reqpub(n)) return 1
     x = mgprod(n)
     if (prefixok(x, k)) return 1
     c = canon(P)
@@ -214,6 +225,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
       RESOLVED = c; return 1
     }
     if (x != "" && x != own) WHY = "it leads into /usr/local/mavergreen/" x "/, " (linkonly(k) ? "a product shipyard does not register" : "a product neither this one (" own ") nor a declared require")
+    else if (othpub(n) != "") WHY = "it leads to " n ", registered to " othpub(n) ", which this pkg does not require"
     else WHY = "it leads to " n ", which the payload does not have"
     return 0
   }
@@ -252,7 +264,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
       if (linkonly(k)) {
         markused(norm(v))
         if (isbuild(norm(v))) { WHY = "it is a build-machine path"; return 0 }
-        if (norm(v) ~ /^\/(usr\/lib|System)\// || prefixok(mgprod(norm(v)), k)) return 1
+        if (norm(v) ~ /^\/(usr\/lib|System)\// || prefixok(mgprod(norm(v)), k) || reqpub(norm(v))) return 1
         WHY = "a link-only target slice loads only /usr/lib, /System or a registered product'"'"'s prefix"; return 0
       }
       return tryp(v, k)
@@ -287,6 +299,12 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
     n = split(reqs, rq, " "); for (i = 1; i <= n; i++) isreq[rq[i]] = 1
     while ((getline l < fdecls) > 0) if (l != "") { dc[++nd] = l; isdecl[l] = 1 }
     while ((getline l < freg) > 0) if (l != "") isreg[l] = 1
+    while ((getline l < fup) > 0) {
+      if (split(l, u, " ") != 2) continue
+      if (u[1] == own) ownreg[u[2]] = 1
+      else if (u[1] in isreq) rqp[++nrqp] = u[2]
+      else { opp[++nop] = u[2]; ops[nop] = u[1] }
+    }
     h = ""; for (i = 0; i < 16; i++) h = h "[0-9a-f]"
     while ((getline l < fentries) > 0) {
       split(l, cf, "\t"); typ[cf[2]] = cf[1]; if (cf[1] == "l") tgt[cf[2]] = cf[3]
@@ -341,28 +359,32 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
         split("", xp)
         ne = expand(k, r, xp)
         if (ne == 0) { report(k, "rpath " r " is dead: " (r ~ /^@executable_path/ ? "no executable loads this file, directly or through others, and no enclosing bundle has one" : "it is neither absolute nor @loader_path or @executable_path")); continue }
-        live = 0; und = ""; bp = ""; bv = ""; to = ""
+        live = 0; und = ""; bp = ""; bv = ""; to = ""; ob = ""
         for (e = 1; e <= ne; e++) {
           n = norm(xp[e]); markused(n); if (to == "") to = n
           if (isbuild(n)) { bp = n; continue }
           x = mgprod(n)
-          if (prefixok(x, k)) { live = 1; continue }
+          if (prefixok(x, k) || reqpub(n)) { live = 1; continue }
           if (x != "" && x != own) { und = x; continue }
+          if (othpub(n) != "") ob = n
           c = canon(xp[e])
           if (c != "" && (c in typ) && typ[c] == "d") { if (viaok()) live = 1; else bv = BADVIA }
         }
         if (bp != "") report(k, "rpath " r " leads to " bp ", a build-machine path")
         else if (live) continue
         else if (und != "") report(k, "rpath " r " leads into /usr/local/mavergreen/" und "/, " (linkonly(k) ? "a product shipyard does not register" : "a product neither this one (" own ") nor a declared require"))
+        else if (ob != "") report(k, "rpath " r " leads to " ob ", registered to " othpub(ob) ", which this pkg does not require")
         else if (bv != "") report(k, "rpath " r " leads to a directory only through the payload symlink " bv ", which INGREDIENTS.md does not declare as macho-upstream-path:" bv)
         else report(k, "rpath " r " is dead: it leads to " to ", no directory in the payload and no declared require'"'"'s prefix")
       }
     }
+    for (p in ownreg) if (!(p in isdecl)) print "F" FS p FS "-" FS "shipyard'"'"'s scripts/upstream-paths registers " p " to " own ", but INGREDIENTS.md does not declare macho-upstream-path:" p
     for (i = 1; i <= nd; i++) {
       D = dc[i]
       bad = !((D in typ) && typ[D] == "l")
       if (!bad) { c = canon(D); bad = !(c != "" && (c in typ)) }
-      if (D in used) {
+      if (!(D in ownreg)) print "F" FS D FS "-" FS "macho-upstream-path:" D " is declared, but shipyard'"'"'s scripts/upstream-paths does not register it to " own
+      if ((D in used) || (D in ownreg)) {
         if (bad) print "F" FS D FS "-" FS "macho-upstream-path:" D " is declared, but the payload has no symlink at " D " whose target it has"
         if (defer == "yes") print "U" FS D
       } else if (defer != "yes") print "F" FS D FS "-" FS "INGREDIENTS.md'"'"'s macho-upstream-path:" D " is reached by no load or rpath of this payload; drop it"

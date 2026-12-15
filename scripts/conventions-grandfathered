@@ -120,8 +120,6 @@ linux-gate-runs-notes swift release.yml:on-apple-silicon
 macho-linkage jdk-25 usr/local/mavergreen/jdk25/lib/libawt.dylib
 macho-linkage jdk-25 usr/local/mavergreen/jdk25/lib/libjava.dylib
 macho-linkage jdk-25 usr/local/mavergreen/jdk25/lib/libnet.dylib
-macho-linkage linuxfs Library/PrivilegedHelperTools/dev.mavergreen.linuxfs.d/lklfuse
-macho-linkage linuxfs usr/local/mavergreen/linuxfs/libexec/lklfuse
 macho-linkage macfuse usr/local/mavergreen/macfuse/Frameworks/macFUSE.framework/Versions/A/macFUSE
 macho-linkage macfuse usr/local/mavergreen/macfuse/lib/libfuse.2.dylib
 macho-linkage macfuse usr/local/mavergreen/macfuse/lib/libfuse3.4.dylib

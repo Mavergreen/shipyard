@@ -6,7 +6,10 @@
 #          loading chain's or a sibling's install name, @executable_path in a bundle and hashed names
 #          pass; an unresolved load, a dead, repeated or undeclared-product rpath, and an absolute load
 #          the payload lacks fail; rpaths into declared requires pass; macho-upstream-path passes a
-#          declared symlink and fails a missing or unused one; target slices do not use host rpaths,
+#          declared symlink and fails a missing or unused one; scripts/upstream-paths passes a load
+#          or rpath at or under a declared require's registered path, fails one registered to a
+#          product not required, naming it, and holds a product's own lines equal to its
+#          declarations, which count as used; target slices do not use host rpaths,
 #          and with --line cross trust registered products' prefixes; the pinned Sparkle's bytes are
 #          not judged while a changed copy is; build-machine paths always fail; artifact-facts.sh
 #          turns findings into linkage facts. Without clang22: SKIP, exit 77.
@@ -27,6 +30,7 @@ plist() {  # $1 = file, then each require
     printf '</dict>\n</plist>\n'; } > "$_f"
 }
 P="$w/mavergreen.plist"; plist "$P"
+printf '# none\n' > "$w/up-none"; MAVERGREEN_UPSTREAM_PATHS="$w/up-none"; export MAVERGREEN_UPSTREAM_PATHS
 mkdir -p "$w/empty"
 repo() {  # $1 = directory, then each deviation line
   _d="$1"; shift; rm -rf "$_d"; mkdir -p "$_d"; printf '# x\n## Conformance deviations\n' > "$_d/INGREDIENTS.md"
@@ -48,6 +52,8 @@ rc=0; sh "$C" --plist "$w/none.plist" "=$w/empty" > /dev/null 2>&1 || rc=$?; [ "
 repo "$w/r-bad" "macho-upstream-path:*: everything"
 rc=0; sh "$C" --plist "$P" --repo "$w/r-bad" "=$w/empty" > /dev/null 2>&1 || rc=$?; [ "$rc" -eq 2 ] || fail "a refused deviation: exit $rc, want 2"
 rc=0; sh "$C" --plist "$P" "=$w/empty" > "$w/out" 2>&1 || rc=$?; [ "$rc" -eq 0 ] || fail "a payload with no Mach-O: exit $rc: $(cat "$w/out")"
+rc=0; MAVERGREEN_UPSTREAM_PATHS="$w/none" sh "$C" --plist "$P" "=$w/empty" > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] && grep -q "cannot read the upstream-paths registry" "$w/out" || fail "a missing upstream-paths registry: exit $rc, want 2: $(cat "$w/out")"
 echo "ok: usage"
 
 CL="$(sh "$here/../scripts/fetch_clang22.sh" "$here/../components/clang22" 2>/dev/null)" || { echo "SKIP: no clang22"; exit 77; }
@@ -129,21 +135,58 @@ upstream() {  # $1 = yes to place the payload's symlink at $U
   fresh; lib $W/lib/libx.dylib $U; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
   [ "$1" != yes ] || { mkdir -p "$w/p/usr/local/lib"; ln -s ../mavergreen/w/lib/libx.dylib "$w/p$U"; }
 }
+UPW="$w/up-w"; printf 'w %s\n' "$U" > "$UPW"
 upstream yes; R="$w/r-up"; repo "$R" "macho-upstream-path:$U: libfuse's upstream ABI path"
-judge 0 "a declared upstream path with its symlink" -
+MAVERGREEN_UPSTREAM_PATHS="$UPW"
+judge 0 "a declared, registered upstream path with its symlink" -
 rc=0; sh "$C" --plist "$P" --repo "$R" --defer-unused "=$w/p" > "$w/out" 2>&1 || rc=$?
 [ "$rc" -eq 0 ] && grep -qx "check-pkg-linkage: macho-upstream-path used: $U" "$w/out" || fail "--defer-unused names a used declaration: exit $rc: $(cat "$w/out")"
+MAVERGREEN_UPSTREAM_PATHS="$w/up-none"
+judge 1 "a declaration the registry lacks" "$U (-): macho-upstream-path:$U is declared, but shipyard's scripts/upstream-paths does not register it to w"
 R="$w/empty"
 judge 1 "an undeclared upstream path through a payload symlink" "resolves only through the payload symlink $U, which INGREDIENTS.md does not declare as macho-upstream-path:$U"
+MAVERGREEN_UPSTREAM_PATHS="$UPW"
+judge 1 "a registered path INGREDIENTS.md does not declare" "$U (-): shipyard's scripts/upstream-paths registers $U to w, but INGREDIENTS.md does not declare macho-upstream-path:$U"
 upstream no; R="$w/r-up"
 judge 1 "a declared upstream path without its symlink" "$U (-): macho-upstream-path:$U is declared, but the payload has no symlink at $U"
+upstream yes; cc "$w/plain.c" -o "$w/p/$W/bin/tool"
+judge 0 "a registered declaration nothing in its own payload loads is published, not unused" -
+rc=0; sh "$C" --plist "$P" --repo "$R" --defer-unused "=$w/p" > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] && grep -qx "check-pkg-linkage: macho-upstream-path used: $U" "$w/out" || fail "--defer-unused names a registered declaration used: exit $rc: $(cat "$w/out")"
+MAVERGREEN_UPSTREAM_PATHS="$w/up-none"
 fresh; cc "$w/plain.c" -o "$w/p/$W/bin/tool"
 judge 1 "a declared upstream path nothing uses" "macho-upstream-path:$U is reached by no load or rpath"
 rc=0; sh "$C" --plist "$P" --repo "$R" --defer-unused "=$w/p" > "$w/out" 2>&1 || rc=$?
-[ "$rc" -eq 0 ] || fail "--defer-unused: an unused declaration is no finding here: exit $rc: $(cat "$w/out")"
-grep -q 'used' "$w/out" && fail "--defer-unused: an unused declaration is not named used: $(cat "$w/out")"
+grep -q 'reached by no load' "$w/out" && fail "--defer-unused: an unused declaration is no finding here: $(cat "$w/out")"
+grep -q 'used:' "$w/out" && fail "--defer-unused: an unused declaration is not named used: $(cat "$w/out")"
 R="$w/empty"
-echo "ok: macho-upstream-path declares a payload symlink at an upstream path"
+echo "ok: macho-upstream-path declares a payload symlink at an upstream path, registered to the product"
+
+mkdir -p "$w/ext"; MF=/Library/Filesystems/macfuse.fs
+cc -dynamiclib -install_name /usr/local/lib/libfuse3.4.dylib "$w/lib.c" -o "$w/ext/libfuse.dylib"
+cc -dynamiclib -install_name $MF/Contents/Frameworks/MFMount.framework/Versions/A/MFMount "$w/lib.c" -o "$w/ext/MFMount"
+cc -dynamiclib -install_name ${MF}x/libx.dylib "$w/lib.c" -o "$w/ext/libnear.dylib"
+printf 'macfuse %s\nmacfuse /usr/local/lib/libfuse3.4.dylib\n' "$MF" > "$w/up-macfuse"
+MAVERGREEN_UPSTREAM_PATHS="$w/up-macfuse"
+fresh; tool $W/bin/tool "$w/ext/libfuse.dylib"
+plist "$P" macfuse
+judge 0 "a load at a path a declared require registers" "requires macfuse"
+plist "$P" clang22
+judge 1 "a load at a path registered to a product not required" "load /usr/local/lib/libfuse3.4.dylib does not resolve: it leads to /usr/local/lib/libfuse3.4.dylib, registered to macfuse, which this pkg does not require"
+fresh; tool $W/bin/tool "$w/ext/MFMount" -Wl,-rpath,$MF/Contents/Frameworks
+plist "$P" macfuse
+judge 0 "a load and an rpath under a path a declared require registers" -
+plist "$P"
+judge 1 "an rpath under a path registered to a product not required" "rpath $MF/Contents/Frameworks leads to $MF/Contents/Frameworks, registered to macfuse, which this pkg does not require"
+grep -q "load $MF/Contents/Frameworks/MFMount.framework/Versions/A/MFMount does not resolve: .*registered to macfuse" "$w/out" || fail "the load is refused too, naming macfuse: $(cat "$w/out")"
+fresh; tool $W/bin/tool "$w/ext/libnear.dylib"
+plist "$P" macfuse
+judge 1 "a path beside a registered one is not under it" "load ${MF}x/libx.dylib does not resolve: it leads to ${MF}x/libx.dylib, which the payload does not have"
+printf 'macfuse /tmp/x\n' > "$w/up-tmp"; MAVERGREEN_UPSTREAM_PATHS="$w/up-tmp"
+fresh; lib $W/lib/libx.dylib /tmp/x/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+judge 1 "a registered path does not excuse a build-machine path" "load /tmp/x/libx.dylib is a build-machine path"
+plist "$P"; MAVERGREEN_UPSTREAM_PATHS="$w/up-none"
+echo "ok: scripts/upstream-paths publishes a product's upstream paths to the pkgs requiring it"
 
 T=$W/lib/swift/macosx
 fresh; lib $W/lib/libh.dylib @rpath/libh.dylib
@@ -167,6 +210,12 @@ judge 1 "the same target slice on another line" "does not resolve" --line 22
 cross zzunregistered
 judge 1 "a cross line's target slice climbing into an unregistered product" "leads into /usr/local/mavergreen/zzunregistered/, a product shipyard does not register" --line cross
 grep -q "load @rpath/libc++.1.dylib does not resolve" "$w/out" || fail "its @rpath load does not resolve either: $(cat "$w/out")"
+fresh; mkdir -p "$w/p/$T"; cc -dynamiclib -install_name @rpath/libt.dylib "$w/liby.c" "$w/ext/libfuse.dylib" -o "$w/p/$T/libt.dylib"
+MAVERGREEN_UPSTREAM_PATHS="$w/up-macfuse"; plist "$P" macfuse
+judge 0 "a link-only target slice loading a path a declared require registers" "line cross" --line cross
+plist "$P"
+judge 1 "a link-only target slice loading a path registered to a product not required" "load /usr/local/lib/libfuse3.4.dylib does not resolve: a link-only target slice loads only" --line cross
+MAVERGREEN_UPSTREAM_PATHS="$w/up-none"
 echo "ok: target slices are their own payload, and link-only on a cross line"
 
 fw="$w/sp/Sparkle.framework"; mkdir -p "$fw/Versions/A"

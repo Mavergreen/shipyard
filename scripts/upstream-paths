@@ -1,0 +1,5 @@
+# spec: tests/upstream-paths-test.sh -- one line per upstream path a product's pkg makes real with a payload symlink:
+#       <short name> <absolute path>. A pkg requiring that product may load or rpath at or under the path.
+macfuse /Library/Filesystems/macfuse.fs
+macfuse /usr/local/lib/libfuse.2.dylib
+macfuse /usr/local/lib/libfuse3.4.dylib

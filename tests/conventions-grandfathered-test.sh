@@ -35,7 +35,7 @@ MAX_MACOS_LONG=2
 MAX_MACOS_UNSCOPED=1
 MAX_JOB_NAME=58
 MAX_TRUST_LINE=13
-MAX_MACHO_LINKAGE=21
+MAX_MACHO_LINKAGE=19
 [ -f "$GF" ] || { echo "FAIL: scripts/conventions-grandfathered is missing"; exit 1; }
 LC_ALL=C sort -c "$GF" 2>/dev/null || { echo "FAIL: scripts/conventions-grandfathered is not sorted"; exit 1; }
 [ -z "$(LC_ALL=C sort "$GF" | uniq -d)" ] || { echo "FAIL: scripts/conventions-grandfathered has duplicate lines"; exit 1; }

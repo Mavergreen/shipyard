@@ -105,6 +105,7 @@ printf 'go127 dev.mavergreen.go127 golang-127\n' > "$w/lined-id"
 MAVERGREEN_PRODUCT_NAMES="$w/lined-id" sh "$S" check 2>/dev/null \
   && fail "a product in a line repo is identified dev.mavergreen.<product>.<short name>"
 printf '# none\n' > "$w/no-prov"
+printf '# none\n' > "$w/no-up"; MAVERGREEN_UPSTREAM_PATHS="$w/no-up"; export MAVERGREEN_UPSTREAM_PATHS
 printf '# comment\n\ngo127 dev.mavergreen.golang.go127 golang-127\nx dev.mavergreen.x one\ny dev.mavergreen.y one\n' > "$w/good"
 MAVERGREEN_PRODUCT_NAMES="$w/good" MAVERGREEN_PRODUCT_PROVISIONERS="$w/no-prov" sh "$S" check \
   || fail "comments, blank lines, a lined identifier and many short names in one repo are all allowed"

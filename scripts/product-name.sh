@@ -10,6 +10,10 @@
 #        provisioner prints the rest of the short name's line in scripts/product-provisioners (or
 #        $MAVERGREEN_PRODUCT_PROVISIONERS): the command that sets the product up, whose first word is
 #        the registered product providing it. Exit 1 when the product has none.
+#        check also checks scripts/upstream-paths (or $MAVERGREEN_UPSTREAM_PATHS), read by
+#        check-pkg-linkage.sh: <short name> <absolute path>, sorted, each path once, its product
+#        registered, no . or .. component, no wildcard, nothing under /usr/local/mavergreen or a
+#        build-machine path.
 #        A lookup exits 1 when the name (for shorts, the repo) is not registered, and 2 when the
 #        registry cannot answer: it is unreadable, the name's row names no valid repo, or the call
 #        is malformed.
@@ -106,6 +110,22 @@ case "${1:-}" in
       !($3 in reg) { print "product-provisioners: " $2 ": provider is not a registered product: " $3 > "/dev/stderr"; bad = 1 }
       ($2 in p) { print "product-provisioners: duplicate provisioner for " $2 > "/dev/stderr"; bad = 1 }
       { p[$2] = 1 }
+      END { exit bad }' || exit 1
+    UP="${MAVERGREEN_UPSTREAM_PATHS:-$(cd "$(dirname "$0")" && pwd)/upstream-paths}"
+    [ -f "$UP" ] && [ -r "$UP" ] || { echo "product-name.sh: cannot read the upstream paths $UP" >&2; exit 2; }
+    _ue="$(sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$UP")" || { echo "product-name.sh: cannot read the upstream paths $UP" >&2; exit 2; }
+    { entries | awk '{ print "N " $1 }'; printf '%s\n' "$_ue" | awk 'NF { print "U " $0 }'; } | awk '
+      BEGIN { nb = split("/home/runner /Users/runner /private/var/folders /var/folders /tmp /private/tmp /var/tmp /usr/local/mavergreen", bm, " ") }
+      $1 == "N" { reg[$2] = 1; next }
+      NF != 3 { print "upstream-paths: not <name> <absolute path>: " substr($0, 3) > "/dev/stderr"; bad = 1; next }
+      { l = $2 " " $3 }
+      !($2 in reg) { print "upstream-paths: not a registered product: " $2 > "/dev/stderr"; bad = 1 }
+      $3 !~ /^(\/[^\/]+)+$/ || $3 ~ /\/\.\.?(\/|$)/ { print "upstream-paths: " $2 ": not an absolute path without . or .. components: " $3 > "/dev/stderr"; bad = 1 }
+      index($3, "*") || index($3, "?") || index($3, "[") { print "upstream-paths: " $2 ": a wildcard in " $3 > "/dev/stderr"; bad = 1 }
+      { for (i = 1; i <= nb; i++) if ($3 == bm[i] || index($3, bm[i] "/") == 1) { print "upstream-paths: " $2 ": " $3 " is under " bm[i] (i == nb ? ", the family'"'"'s own tree" : ", a build-machine path") > "/dev/stderr"; bad = 1 } }
+      ($3 in path) { print "upstream-paths: duplicate path: " $3 > "/dev/stderr"; bad = 1 }
+      prev != "" && l <= prev && !($3 in path) { print "upstream-paths: not sorted (LC_ALL=C): " l " after " prev > "/dev/stderr"; bad = 1 }
+      { path[$3] = 1; prev = l }
       END { exit bad }' ;;
   *) usage ;;
 esac

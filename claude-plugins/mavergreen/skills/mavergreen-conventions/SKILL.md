@@ -2652,13 +2652,15 @@ without building either:
   into another product's prefix, one leading nowhere and a repeated one fail. Upstream absolute paths a
   payload makes real with a symlink out of `/usr/local/mavergreen` (macfuse's `/usr/local/lib/libfuse*`)
   are declared `- macho-upstream-path:<absolute path>: <reason>`; a missing symlink or an unused entry
-  fails. A cross toolchain's target slices are a payload of their own, link-only on a `cross` line,
+  fails. Shipyard's `scripts/upstream-paths` (`<short> <path>`) publishes them: a pkg requiring that
+  product may load or rpath at or under one, a pkg not requiring it fails naming it, and a product's
+  own lines equal its declarations, each counted used. Revisit the registry when more than a handful
+  of products provide paths, or the Mavergreen manager owns install paths. A cross toolchain's target slices are a payload of their own, link-only on a `cross` line,
   where any registered product's prefix stands. The pinned Sparkle is recognised by its bytes alone.
   A build-machine path (`/home/runner`, `/Users/runner`, `/tmp`, `/var/folders` and kin) always fails;
   no deviation or grandfather line excuses it. `artifact-facts.sh` emits `linkage` facts; conformance
   warns on a path grandfathered as `macho-linkage <repo> <path>`. Revisit when Sparkle is re-signed by
-  us or replaced by the Mavergreen manager, when a product must load another product's file through
-  an upstream path (linuxfs's libfuse3), or when a grandfather line outlives its product's next release.
+  us or replaced by the Mavergreen manager, or when a grandfather line outlives its product's next release.
 - **Standalone means no install of the product itself; its requires stay dependencies.** Given the
   pkg's `mavergreen.plist` (`--plist`, which `artifact-facts.sh` passes, and `stage_pkg_from_archive.sh`
   writes from its `--requires`), scripts and text files may
