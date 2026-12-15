@@ -138,7 +138,6 @@ macho-linkage swift usr/local/mavergreen/swift-toolchain/lib/swift/macosx/libswi
 macho-linkage swift usr/local/mavergreen/swift-toolchain/lib/swift/macosx/libswiftDispatch.dylib
 macho-linkage swift usr/local/mavergreen/swift-toolchain/lib/swift/macosx/libswiftFoundation.dylib
 macho-linkage swift usr/local/mavergreen/swift-toolchain/lib/swift/macosx/libswiftObjectiveC.dylib
-macos-long drydock release.yml:modern-smoke
 macos-long iterm2 release.yml:export-check
 macos-long packer-plugin-macosx ci.yml:go-macos
 macos-unscoped packer-plugin-macosx ci.yml:go-macos
