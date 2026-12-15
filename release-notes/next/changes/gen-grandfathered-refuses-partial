@@ -1,0 +1,1 @@
+Regenerating the exemption list now refuses a partial checkout, which would make needed exemptions look unused.

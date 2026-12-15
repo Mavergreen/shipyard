@@ -4,7 +4,7 @@
 #          Lists the org's unarchived repos (gh repo list Mavergreen), clones each into <clones-dir>
 #          or refreshes an existing clone to origin's default branch (<clones-dir> is owned by this
 #          script: new or empty, or marked by a sentinel file; it refuses anything else, and a
-#          clone whose origin is not Mavergreen/<name>), keeps those whose workflows
+#          clone whose origin is not Mavergreen/<name>, or that hides tracked files from the reset), keeps those whose workflows
 #          reference family-conventions.yml (the repos this gate runs in, registered or not), runs a
 #          copy of this gate with an empty grandfathered file in each (and the pinned mavergreen-fleet,
 #          whose rules find every line), and prints what the rules that consult it (no-system-packager's
@@ -60,6 +60,9 @@ while read -r repo; do
       esac
       git -C "$dir" fetch -q --depth 1 origin HEAD </dev/null >&2
       git -C "$dir" reset -q --hard FETCH_HEAD </dev/null >&2
+      if git -C "$dir" ls-files -v </dev/null | grep -q '^[Sa-z]'; then
+        echo "gen-conventions-grandfathered: $dir hides tracked files (sparse, skip-worktree or assume-unchanged) a reset cannot restore, so a line it needs would read as unused; remove it yourself" >&2; exit 2
+      fi
     else
       gh repo clone "Mavergreen/$repo" "$dir" </dev/null -- --depth 1 >&2
     fi

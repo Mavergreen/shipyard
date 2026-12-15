@@ -3176,7 +3176,9 @@ grandfathered repo's slices and paths rather than warning. A repo is its
 runner or a packager call deletes that repo's line. Each check's line count is a ceiling that may only
 go down. Regenerate with `sh scripts/gen-conventions-grandfathered.sh <clones-dir> > scripts/conventions-grandfathered`
 (an empty or new `<clones-dir>`, which it marks and owns); for `modern-smoke`, `cxxabi`, `standalone` and `macho-linkage`
-it also reads each repo's latest release, since those are found only in what shipped. A new check that needs the
+it also reads each repo's latest release, since those are found only in what shipped. A line leaves only by
+regenerating: a hand scan reads a line unused wherever its file is absent from the clone, and v1.0.1135
+turned nine mains red that way; the script refuses a clone that hides tracked files. A new check that needs the
 treatment adds its name to that script, `tests/conventions-grandfathered-test.sh` and this paragraph.
 **A new rule or deviation key reaches owners last**: fleet releases it, shipyard's main pins that
 release, and only then are owners told; a key declared before the pin knows it fails `deviations-valid`.

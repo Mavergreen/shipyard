@@ -320,6 +320,16 @@ grep -q 'cannot get the pinned mavergreen-fleet' "$work/err" || { echo "FAIL: th
 
 mkdir "$work/empty"; sh "$G" "$work/empty" >/dev/null 2>&1 || { echo "FAIL: an empty directory is the generator's to use"; exit 1; }
 
+git -C "$work/clones/alpha" sparse-checkout set --no-cone /nothing >/dev/null 2>&1
+sh "$G" "$work/clones" >/dev/null 2>"$work/err" && { echo "FAIL: a sparse clone must be refused, or its absent files' lines read as unused"; exit 1; }
+grep -q 'alpha hides tracked files' "$work/err" || { echo "FAIL: the refusal should name the clone: $(cat "$work/err")"; exit 1; }
+git -C "$work/clones/alpha" sparse-checkout disable >/dev/null 2>&1
+f="$(git -C "$work/clones/alpha" ls-files | head -1)"; git -C "$work/clones/alpha" update-index --assume-unchanged "$f"; rm -f "$work/clones/alpha/$f"
+sh "$G" "$work/clones" >/dev/null 2>"$work/err" && { echo "FAIL: a clone missing a tracked file the reset cannot restore must be refused"; exit 1; }
+grep -q 'alpha hides tracked files' "$work/err" || { echo "FAIL: the refusal should name the clone: $(cat "$work/err")"; exit 1; }
+git -C "$work/clones/alpha" update-index --no-assume-unchanged "$f"; git -C "$work/clones/alpha" checkout -q -- "$f"
+sh "$G" "$work/clones" >/dev/null 2>"$work/err" || { echo "FAIL: a restored clone must pass: $(cat "$work/err")"; exit 1; }
+
 git -C "$work/clones/alpha" remote set-url origin https://github.com/Somebody/alpha.git
 printf 'dirty\n' > "$work/clones/alpha/keep"
 sh "$G" "$work/clones" >/dev/null 2>"$work/err" && { echo "FAIL: a clone whose origin is not Mavergreen/<name> must be refused"; exit 1; }
