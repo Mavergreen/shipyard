@@ -3160,6 +3160,8 @@ go down. Regenerate with `sh scripts/gen-conventions-grandfathered.sh <clones-di
 (an empty or new `<clones-dir>`, which it marks and owns); for `modern-smoke`, `cxxabi` and `standalone`
 it also reads each repo's latest release, since those are found only in what shipped. A new check that needs the
 treatment adds its name to that script, `tests/conventions-grandfathered-test.sh` and this paragraph.
+**A new rule or deviation key reaches owners last**: fleet releases it, shipyard's main pins that
+release, and only then are owners told; a key declared before the pin knows it fails `deviations-valid`.
 
 **The required gate (checks 30-34, not landed yet; adopted per repo).** Branch protection requires one check
 per PR-triggered workflow, `required (<stem>)`, so a job added later is covered without touching the
