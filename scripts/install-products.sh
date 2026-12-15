@@ -53,7 +53,7 @@
 #          --pin SHORT@TAG (repeatable) holds a product the named ones require, at any depth, at exactly
 #          TAG instead of its latest release, without naming it for install: it is installed only if
 #          something requires it, kept when already installed at that version, and must meet every floor,
-#          as a named product must. A pin nothing requires is reported on stderr and ignored. A product
+#          as a named product must. A pin nothing requires is reported on stderr as an Actions ::warning:: and ignored. A product
 #          resolved to its latest release is reported on stderr once the requires settle, one line each,
 #          with the --pin that would hold it there, so a run log records every floating version.
 #          --fetch-to DEST installs nothing: it plans for a fresh x86_64 Mac OS X 10.9 guest (nothing
@@ -348,7 +348,7 @@ for f in "$T/float"/*; do
 done
 for f in "$T/pinonly"/*; do
   [ -f "$f" ] || continue
-  [ -f "$T/done/${f##*/}" ] || echo "install-products: --pin ${f##*/}@$(cat "$T/pin/${f##*/}"): nothing here requires ${f##*/}, so the pin is unused" >&2
+  [ -f "$T/done/${f##*/}" ] || echo "::warning::install-products: --pin ${f##*/}@$(cat "$T/pin/${f##*/}"): nothing here requires ${f##*/}, so the pin is unused" >&2
 done
 if [ -n "$DRY" ]; then cat "$T/plan"; exit 0; fi
 if [ -n "$FETCH" ]; then

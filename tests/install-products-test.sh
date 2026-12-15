@@ -162,7 +162,7 @@ plan_stdout --pin x@1 a@1
 [ "$rc" -eq 0 ] && [ "$out" = "$(lines 'install b 3' 'provision c via b setup c --now' 'install a 1')" ] \
   || fail "pin: an unused pin installs nothing"
 plan --pin x@1 a@1
-has "--pin x@1: nothing here requires x, so the pin is unused" || fail "pin: an unused pin is reported"
+has "::warning::install-products: --pin x@1: nothing here requires x, so the pin is unused" || fail "pin: an unused pin is reported as a warning Actions shows in the run summary"
 
 fresh; abc; latest b 3
 plan --pin b@2 a@1 b@3
