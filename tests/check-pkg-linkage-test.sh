@@ -188,6 +188,28 @@ judge 1 "a registered path does not excuse a build-machine path" "load /tmp/x/li
 plist "$P"; MAVERGREEN_UPSTREAM_PATHS="$w/up-none"
 echo "ok: scripts/upstream-paths publishes a product's upstream paths to the pkgs requiring it"
 
+cc -dynamiclib -install_name @rpath/libssl.dylib "$w/lib.c" -o "$w/ext/libssl.dylib"
+deps() {  # $1 = the target of the payload symlink $W/deps/openssl35, $2 = the rpath
+  fresh; mkdir -p "$w/p/$W/deps"; ln -s "$1" "$w/p/$W/deps/openssl35"; tool $W/bin/tool "$w/ext/libssl.dylib" -Wl,-rpath,"$2"
+}
+plist "$P" openssl35
+deps ../../openssl35 @executable_path/../deps/openssl35/lib
+judge 0 "an rpath through a relative payload symlink into a declared require's prefix" -
+plist "$P"
+judge 1 "the same symlink into a product not required" "load @rpath/libssl.dylib does not resolve"
+plist "$P" openssl35
+deps ../../nowhere @executable_path/../deps/openssl35/lib
+judge 1 "a dangling payload symlink" "rpath @executable_path/../deps/openssl35/lib is dead"
+fresh; mkdir -p "$w/p/$W/deps"; ln -s b "$w/p/$W/deps/a"; ln -s a "$w/p/$W/deps/b"; tool $W/bin/tool "$w/ext/libssl.dylib" -Wl,-rpath,@executable_path/../deps/a/lib
+judge 1 "a payload symlink loop" "rpath @executable_path/../deps/a/lib leads through a payload symlink loop"
+cc -dynamiclib -install_name /$W/deps/a/libssl.dylib "$w/lib.c" -o "$w/ext/libabs.dylib"
+fresh; mkdir -p "$w/p/$W/deps"; ln -s b "$w/p/$W/deps/a"; ln -s a "$w/p/$W/deps/b"; tool $W/bin/tool "$w/ext/libabs.dylib"
+judge 1 "an absolute load through a payload symlink loop" "load /$W/deps/a/libssl.dylib does not resolve: it leads through a payload symlink loop"
+deps ../../../../../../../../.. @executable_path/../deps/openssl35/usr/lib
+judge 1 "a payload symlink that climbs above /" "rpath @executable_path/../deps/openssl35/usr/lib leads through a payload symlink that climbs above /"
+plist "$P"
+echo "ok: payload symlinks resolve into a declared require's prefix, never through a loop or above /"
+
 T=$W/lib/swift/macosx
 fresh; lib $W/lib/libh.dylib @rpath/libh.dylib
 mkdir -p "$w/p/$T"; cc -dynamiclib -install_name @rpath/libt.dylib "$w/liby.c" "$w/p/$W/lib/libh.dylib" -o "$w/p/$T/libt.dylib"

@@ -183,15 +183,15 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
     return s == "" ? "/" : s
   }
   function canon(p,   hops, n, c, i, j, cur, nxt, tg, rest, again) {
-    VIA = ""; hops = 0
+    VIA = ""; CW = ""; hops = 0
     while (1) {
       n = split(p, c, "/"); cur = ""; again = 0
       for (i = 1; i <= n; i++) {
         if (c[i] == "" || c[i] == ".") continue
-        if (c[i] == "..") { cur = up(cur); continue }
+        if (c[i] == "..") { if (cur == "" && hops > 0) { CW = "a payload symlink that climbs above /"; return "" } cur = up(cur); continue }
         nxt = cur "/" c[i]
         if ((nxt in typ) && typ[nxt] == "l") {
-          if (++hops > 40) return ""
+          if (++hops > 40) { CW = "a payload symlink loop"; return "" }
           tg = tgt[nxt]
           if (index(nxt, "/usr/local/mavergreen/") != 1 && (tg ~ /^\// || tg ~ /(^|\/)\.\.(\/|$)/)) VIA = VIA "\n" nxt
           rest = ""; for (j = i + 1; j <= n; j++) rest = rest "/" c[j]
@@ -212,6 +212,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
   function reqpub(n,   i) { for (i = 1; i <= nrqp; i++) if (n == rqp[i] || index(n, rqp[i] "/") == 1) return 1; return 0 }
   function othpub(n,   i) { for (i = 1; i <= nop; i++) if (n == opp[i] || index(n, opp[i] "/") == 1) return ops[i]; return "" }
   function prefixok(x, k) { return x != "" && ((x in isreq) || (linkonly(k) && (x in isreg))) }
+  function outok(c, k) { return c ~ /^\/(usr\/lib|System)\// || reqpub(c) || prefixok(mgprod(c), k) }
   function tryp(P, k,   n, x, c) {
     n = norm(P); markused(n); RESOLVED = ""
     if (isbuild(n)) { WHY = "it leads to " n ", a build-machine path"; return 0 }
@@ -224,6 +225,11 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
       if (!viaok()) { WHY = "it resolves only through the payload symlink " BADVIA ", which INGREDIENTS.md does not declare as macho-upstream-path:" BADVIA; return 0 }
       RESOLVED = c; return 1
     }
+    if (c != "" && outok(c, k)) {
+      if (!viaok()) { WHY = "it resolves only through the payload symlink " BADVIA ", which INGREDIENTS.md does not declare as macho-upstream-path:" BADVIA; return 0 }
+      markused(c); return 1
+    }
+    if (c == "" && CW != "") { WHY = "it leads through " CW; return 0 }
     if (x != "" && x != own) WHY = "it leads into /usr/local/mavergreen/" x "/, " (linkonly(k) ? "a product shipyard does not register" : "a product neither this one (" own ") nor a declared require")
     else if (othpub(n) != "") WHY = "it leads to " n ", registered to " othpub(n) ", which this pkg does not require"
     else WHY = "it leads to " n ", which the payload does not have"
@@ -359,7 +365,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
         split("", xp)
         ne = expand(k, r, xp)
         if (ne == 0) { report(k, "rpath " r " is dead: " (r ~ /^@executable_path/ ? "no executable loads this file, directly or through others, and no enclosing bundle has one" : "it is neither absolute nor @loader_path or @executable_path")); continue }
-        live = 0; und = ""; bp = ""; bv = ""; to = ""; ob = ""
+        live = 0; und = ""; bp = ""; bv = ""; to = ""; ob = ""; cw = ""
         for (e = 1; e <= ne; e++) {
           n = norm(xp[e]); markused(n); if (to == "") to = n
           if (isbuild(n)) { bp = n; continue }
@@ -368,12 +374,14 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
           if (x != "" && x != own) { und = x; continue }
           if (othpub(n) != "") ob = n
           c = canon(xp[e])
-          if (c != "" && (c in typ) && typ[c] == "d") { if (viaok()) live = 1; else bv = BADVIA }
+          if (c != "" && (((c in typ) && typ[c] == "d") || outok(c, k))) { if (viaok()) { live = 1; markused(c) } else bv = BADVIA }
+          if (c == "" && CW != "") cw = CW
         }
         if (bp != "") report(k, "rpath " r " leads to " bp ", a build-machine path")
         else if (live) continue
         else if (und != "") report(k, "rpath " r " leads into /usr/local/mavergreen/" und "/, " (linkonly(k) ? "a product shipyard does not register" : "a product neither this one (" own ") nor a declared require"))
         else if (ob != "") report(k, "rpath " r " leads to " ob ", registered to " othpub(ob) ", which this pkg does not require")
+        else if (cw != "") report(k, "rpath " r " leads through " cw)
         else if (bv != "") report(k, "rpath " r " leads to a directory only through the payload symlink " bv ", which INGREDIENTS.md does not declare as macho-upstream-path:" bv)
         else report(k, "rpath " r " is dead: it leads to " to ", no directory in the payload and no declared require'"'"'s prefix")
       }
