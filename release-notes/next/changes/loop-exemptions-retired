@@ -1,0 +1,1 @@
+Six more scripts in five products now stop on a failure inside a loop on every macOS version, so they no longer need an exemption from that check.

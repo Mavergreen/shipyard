@@ -308,7 +308,6 @@ unchecked-subshell stevedore tests/product-test.sh
 unchecked-subshell stevedore tests/xar-test.sh
 unchecked-subshell swift tests/pin-source-tarballs-test.sh
 unchecked-subshell swift tests/self-host-lib-test.sh
-unchecked-subshell swift tests/stage-toolchain-test.sh
 unchecked-subshell zig build/build-native.sh
 unchecked-subshell zig tests/lib/staged-zig.sh
 upstream-literal icu tests/fetch-icu-test.sh
