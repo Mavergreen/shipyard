@@ -242,7 +242,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
   }
   function sibling(k, v, name,   m, g) {
     g = grp(npath[k])
-    for (m = 1; m <= nn; m++) if (id[nodes[m]] == v && grp(npath[nodes[m]]) == g) { RESOLVED = npath[nodes[m]]; return 1 }
+    for (m = 1; m <= nn; m++) if ((nodes[m] in id) && id[nodes[m]] == v && grp(npath[nodes[m]]) == g) { RESOLVED = npath[nodes[m]]; return 1 }
     if (linkonly(k)) for (m = 1; m <= nn; m++) if (grp(npath[nodes[m]]) == g && substr(npath[nodes[m]], length(npath[nodes[m]]) - length(name)) == "/" name) { RESOLVED = npath[nodes[m]]; return 1 }
     return 0
   }
@@ -297,7 +297,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
   $3 == "pinned" { pinned[$1] = 1; next }
   {
     k = $1 SUBSEP $2
-    if (!(k in isnode)) { isnode[k] = 1; nodes[++nn] = k; npath[k] = $1; narch[k] = $2 }
+    if (!(k in isnode)) { isnode[k] = 1; nodes[++nn] = k; npath[k] = $1; narch[k] = $2; nrp[k] = 0; nld[k] = 0; npar[k] = 0 }
     if ($3 == "id") id[k] = $6
     else if ($3 == "export") hasexp[k] = 1
     else if ($3 == "rpath") rp[k, ++nrp[k]] = $6
