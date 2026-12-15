@@ -1,0 +1,1 @@
+The family check now refuses a product's certificate trust line unless it takes one of the four accepted forms.
