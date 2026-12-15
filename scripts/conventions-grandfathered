@@ -113,6 +113,7 @@ linux-gate-runs-notes clang-22 release.yml:on-apple-silicon
 linux-gate-runs-notes iterm2 release.yml:export-check
 linux-gate-runs-notes rust release.yml:modern-smoke
 linux-gate-runs-notes swift release.yml:on-apple-silicon
+macos-long drydock release.yml:modern-smoke
 macos-long golang-126 release.yml:modern-smoke
 macos-long golang-127 release.yml:modern-smoke
 macos-long iterm2 release.yml:export-check
