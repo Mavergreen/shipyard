@@ -390,7 +390,12 @@ to find its release, verifies the archive against that release's own `SHA256SUMS
 (fetched afresh each call; an archive it does not list fails), verifies cached downloads and extracted
 files, and prints the user-owned prefix on stdout. `--platform macos-x86_64` (or `macos-arm64`,
 `macos-universal`) before SHORT fetches the product's macOS standalone archive instead; DEST then holds
-the contents of its `SHORT-VERSION/` top directory, which is how a standalone archive bundles a requirement. It requires Python 3.9 or newer,
+the contents of its `SHORT-VERSION/` top directory, which is how a standalone archive bundles a requirement.
+VERSION may be given with or without a leading `v`: the release tagged as given is used, and only when
+it has no `SHA256SUMS` the other form (drydock tags `v0.13.0`); the asset is always named for the bare
+version. `--thin x86_64` (or `arm64`) leaves every Mach-O file of more than one arch in DEST with that
+arch alone, through `LIPO` or the pinned clang22's `llvm-lipo`, so a consumer bundles another product's
+binary with `fetch_product_tar.sh --platform macos-universal --thin x86_64 SHORT VERSION DEST`. It requires Python 3.9 or newer,
 curl, and either shasum or sha256sum. Override `MAVERGREEN_TAR_CACHE` to choose a
 local-disk cache; no root installation is required.
 

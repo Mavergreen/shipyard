@@ -6,9 +6,8 @@
 #          components/drydock. MAVERGREEN_DRYDOCK_PREFIX, when set, is that prefix instead: it is checked for
 #          bin/drydock-objc, and nothing is fetched. On x86_64 Linux: the release's
 #          drydock-X.Y.Z-linux-x86_64.tar.gz, verified against the release's SHA256SUMS,
-#          fetched afresh on every call. fetch_product_tar.sh cannot take it -- its asset is named for the tag and its
-#          root must be opt/mavergreen/SHORT, while Drydock's tag has a v and its archive's root is
-#          drydock-X.Y.Z/ -- so the archive is fetched with mavericks_fetch.sh's shipyard_fetch_verified, the
+#          fetched afresh on every call. fetch_product_tar.sh cannot take it -- a linux-x86_64 archive's root must
+#          be opt/mavergreen/SHORT, while Drydock's is drydock-X.Y.Z/ -- so the archive is fetched with mavericks_fetch.sh's shipyard_fetch_verified, the
 #          downloader fetch_product_tar.sh uses, and unpacked here. On a Mac: an installed
 #          /usr/local/mavergreen/drydock at that release (MAVERGREEN_DRYDOCK_INSTALLED replaces the path), else
 #          the release's drydock-X.Y.Z.pkg through fetch_product_pkg.sh and stevedore, verified against the
