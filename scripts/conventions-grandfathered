@@ -1,6 +1,7 @@
 apple-clang ca-certs build/build-updater.sh
 apple-clang clang-22 build/build-cross.sh
 apple-clang clang-22 build/build-native.sh
+apple-clang container-tools cmake/demo_osinit_guard.sh
 apple-clang drydock scripts/objc-reference-set.sh
 apple-clang golang-port build/build-native.sh
 apple-clang icu build/build-icu.sh
@@ -49,7 +50,10 @@ deviations-valid sdl3 hidden-recaulk
 deviations-valid stevedore linux
 deviations-valid stevedore self-pin
 deviations-valid wezterm version-form
+hook-no-exit 1password packaging/macos/postinstall-hook.sh
 hook-no-exit openssl-35 build/postinstall-hook.sh
+hook-no-exit signal-desktop packaging/macos/postinstall-hook.sh
+hook-root-guard linuxfs packaging/postinstall-hook
 job-name avxemu release.yml:linux
 job-name brig ci.yml:test
 job-name brig release.yml:ver
@@ -146,6 +150,7 @@ modern-smoke swift release.yml:modern-smoke
 packager stevedore build/oracle-pkg.sh
 renovate-extract-literal drydock .github/renovate.json
 renovate-extract-literal nodejs-24 .github/renovate.json
+sdk-names fleet internal/check/rules_sdk_test.go
 sdk-names shipyard scripts/product-names
 sdk-names shipyard tests/fetch-clang22-sdk-test.sh
 sdk-names shipyard tests/install-products-test.sh
@@ -197,11 +202,17 @@ trust-line tailscale INGREDIENTS.md
 trust-line wezterm INGREDIENTS.md
 unchecked-subshell 1password tests/test_1password.bats
 unchecked-subshell 1password tests/test_pkg.bats
+unchecked-subshell avxemu contrib/extract-libavxemu.sh
+unchecked-subshell avxemu test/lowcpu.sh
+unchecked-subshell avxemu test/prepare-linux-ci.sh
 unchecked-subshell cctools build/build-release.sh
 unchecked-subshell clang-22 build/build-cross.sh
 unchecked-subshell clang-22 build/check-linux-manifest.sh
+unchecked-subshell clang-22 native-bootstrap/build.sh
+unchecked-subshell clang-22 native-bootstrap/lldb.sh
 unchecked-subshell clang-22 tests/package-manifest-test.sh
 unchecked-subshell clang-22 tests/target/profile.sh
+unchecked-subshell claude-code packaging/postinstall-hook.sh
 unchecked-subshell claude-code tests/install-test.sh
 unchecked-subshell claude-code tests/packaging-test.sh
 unchecked-subshell cmake tests/build-cmake-test.sh
@@ -271,6 +282,8 @@ unchecked-subshell nodejs-24 build/startup-snapshot.sh
 unchecked-subshell nodejs-24 tests/linux-pin-test.sh
 unchecked-subshell openssh build/build-libressl.sh
 unchecked-subshell openssh build/build-openssh.sh
+unchecked-subshell packer-plugin-macosx assets/guest/firstboot.sh
+unchecked-subshell packer-plugin-macosx assets/privops/assemble.sh
 unchecked-subshell packer-plugin-macosx tests/release.bats
 unchecked-subshell pi tests/install-test.sh
 unchecked-subshell python-315 build/merge.sh
