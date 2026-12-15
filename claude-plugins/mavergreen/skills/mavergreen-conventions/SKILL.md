@@ -1643,6 +1643,8 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   fleet's `notes-shipped` warns, then go with `git rm`; a shipped `changes/<slug>` is never edited (a
   new sentence is a new slug), and deleting one ships nothing. A directory named for a released tag is
   history and stays.
+  To declare the same kind as the last release, change `next/kind`'s whitespace (add or remove a
+  trailing blank line); a kind file unchanged since the newest tag is that release's leftover (QUEUE 326).
 
   **Every published version adds a `release-notes/next/changes/<slug>`**, at least one, checked by
   `check-release-version.sh` in `version-check` and again in `publish-release.yml`. Only a run that
