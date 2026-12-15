@@ -20,10 +20,15 @@ while read -r entry path sum; do
     for url in "http://archive.ubuntu.com/ubuntu/$path" \
                "https://launchpad.net/ubuntu/+archive/primary/+files/$file" \
                "https://snapshot.ubuntu.com/ubuntu/$1/$path"; do
-      if "$helper" -q download-file "$url" "$3/$file" "SHA256:$sum" >/dev/null 2>&1 &&
-         [ "$(sha256sum "$3/$file" | cut -d' ' -f1)" = "$sum" ]; then got=$url; break; fi
+      if out="$("$helper" -q download-file "$url" "$3/$file" "SHA256:$sum" 2>&1)"; then
+        [ "$(sha256sum "$3/$file" | cut -d' ' -f1)" = "$sum" ] && { got=$url; break; }
+        why="its sha256 is not the locked one"
+      else
+        why="$(printf '%s\n' "$out" | sed -n 's/^E: Failed to fetch [^ ]*  *//p' | tail -n 1)"
+        [ -n "$why" ] || why="$(printf '%s\n' "$out" | grep . | tail -n 1)"
+      fi
       rm -f "$3/$file"
-      echo "fetch-debs: $entry: round $round: no matching file from $url" >&2
+      echo "fetch-debs: $entry: round $round: no matching file from $url (${why:-apt-helper failed, saying nothing})" >&2
     done
     round=$((round + 1))
   done
