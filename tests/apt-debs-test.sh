@@ -41,7 +41,7 @@ printf 'good' > "$w/good"; sum="$(cd "$w" && PATH="$w/bin:$PATH" sha256sum good 
 cat > "$w/helper" <<HELPER
 #!/bin/sh
 echo "\$3" >> "$w/tried"
-case "\$3" in *"\$(cat "$w/serves")"*) cp "$w/good" "\$4" ;; *archive.ubuntu.com*) exit 100 ;; *) printf wrong > "\$4" ;; esac
+case "\$3" in *"\$(cat "$w/serves")"*) cp "$w/good" "\$4" ;; *archive.ubuntu.com*) printf 'Err:1 %s\\n  404  Not Found\\nE: Failed to fetch %s  404  Not Found [IP: 1.2.3.4 80]\\nE: Download Failed\\n' "\$3" "\$3" >&2; exit 100 ;; *) printf wrong > "\$4" ;; esac
 HELPER
 chmod +x "$w/helper"
 printf 'x=1 pool/main/x/x_1_all.deb %s\n' "$sum" > "$w/debs"
@@ -58,6 +58,8 @@ rm -rf "$w/out" "$w/tried"; echo nowhere > "$w/serves"
 if fetch; then bad "fetch-debs.sh accepted a .deb whose sha256 is not the locked one"
 else
   grep -q 'no source serves' "$w/err" || bad "fetch-debs.sh failed without naming the unmatched .deb"
+  grep -q 'archive.ubuntu.com/.*_all.deb (404  Not Found \[IP: 1.2.3.4 80\])$' "$w/err" || bad "fetch-debs.sh hid apt-helper's reason for a failed fetch: $(cat "$w/err")"
+  grep -q 'launchpad.net/.*(its sha256 is not the locked one)$' "$w/err" || bad "fetch-debs.sh did not say a served file had the wrong sha256: $(cat "$w/err")"
   [ "$(wc -l < "$w/tried" | tr -d ' ')" = 9 ] || bad "fetch-debs.sh did not try all three sources in three rounds"
   [ -z "$(ls "$w/out")" ] || bad "fetch-debs.sh left a mismatched file behind"
 fi
