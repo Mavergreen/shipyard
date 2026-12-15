@@ -39,6 +39,7 @@ printf 'Non-fat file: %s is architecture: arm64\n' "$2"
 SH
 cat > "$work/bin/otool" <<'SH'
 #!/bin/sh
+case "$1:$2" in -l:*/dangle) printf '%s:\nLoad command 0\n          cmd LC_LOAD_DYLIB\n         name @rpath/libgone.dylib (offset 24)\n' "$2"; exit 0 ;; esac
 [ "$1" = -hv ] || exit 0
 printf '%s:\nMach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\nMH_MAGIC_64   ARM64        ALL  0x00     EXECUTE     0          0 0x00000000\n' "$2"
 SH
@@ -96,10 +97,12 @@ mksrc() {  # $1 = name, $2 = yes: has a release workflow that calls the gate and
 #       static finding, and the latest release's pkgs read by artifact-facts.sh and the conformance
 #       checker, since a repo that ships an undeclared arm64 slice and has no modern-smoke job passes
 #       the static half.
-mkrel() {  # $1 = name, $2 = tool|throws|updater|none: where the pkg's arm64 Mach-O is (throws: one that defines ___cxa_throw)
+mkrel() {  # $1 = name, $2 = tool|throws|dangle|updater|none: where the pkg's arm64 Mach-O is (throws: one that defines ___cxa_throw; dangle: one, beside its manifest, that loads a library nothing provides)
   r="$work/src/$1.release"; st="$work/stage-$1"; mkdir -p "$r" "$st"; printf 'v1\n' > "$r/.tag"
   case "$2" in
     tool|throws) mkdir -p "$st/usr/local/mavergreen/$1/bin"; m="$st/usr/local/mavergreen/$1/bin/$2" ;;
+    dangle) mkdir -p "$st/usr/local/mavergreen/$1/bin"; m="$st/usr/local/mavergreen/$1/bin/$2"
+      printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>identifier</key><string>dev.mavergreen.%s</string><key>product</key><string>%s</string></dict></plist>\n' "$1" "$1" > "$st/usr/local/mavergreen/$1/mavergreen.plist" ;;
     updater)
       a="$st/Library/Application Support/Mavergreen/$1-updater.app/Contents"; mkdir -p "$a/MacOS"
       printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.mavergreen.%s.updater</string><key>SUFeedURL</key><string>https://github.com/Mavergreen/%s/releases/latest/download/%s.xml</string></dict></plist>\n' "$1" "$1" "$1" > "$a/Info.plist"
@@ -123,6 +126,7 @@ mksrc foxtrot yes; mkrel foxtrot updater
 #       line per undeclared path; a cxxabi:<glob> declaration keeps a path off the list.
 mksrc golf yes; mkrel golf throws
 mksrc hotel yes cxxdecl; mkrel hotel throws
+mksrc lima yes; mkrel lima dangle
 # spec: scripts/gen-conventions-grandfathered.sh -- standalone is found in the latest release: india's pkg
 #       installs its product with no standalone archive beside it; juliet's carries one.
 { cat "$here/../scripts/product-names"; printf 'india dev.mavergreen.india india\njuliet dev.mavergreen.juliet juliet\n'; } > "$work/product-names"
@@ -146,7 +150,9 @@ mksrc juliet yes; mkprod juliet yes
 #       Linux gate does not run the notes for, a Renovate template with an optional v, a preinstall
 #       hook that checks for another product by hand and runs launchctl outside the root guard, and a
 #       workflow that reads tags from a shallow checkout, sets MAVERICKS_UPSTREAM_FILE in one job but
-#       not another, and records state after sign_and_appcast.sh.
+#       not another, and records state after sign_and_appcast.sh; a job named ver, a macOS job with no
+#       timeout on push, a guest job that installs a registered product's pkg by hand, and no ## Trust.
+#       lima ships a tool that loads a library nothing provides.
 mksrc kilo yes; k="$work/src/kilo"; mkdir -p "$k/tests" "$k/build" "$k/scripts"
 printf '1.2.3\n' > "$k/UPSTREAM_VERSION"
 printf '#!/bin/sh\ngrep -qx 1.2.3 UPSTREAM_VERSION\n' > "$k/tests/version-test.sh"
@@ -177,8 +183,27 @@ jobs:
 YML
 printf '#!/bin/sh\nexit 0\n' > "$k/build/postinstall-hook.sh"
 printf '{"customManagers": [{"customType": "regex", "datasourceTemplate": "github-releases", "extractVersionTemplate": "^v?(?<version>.+)$"}]}\n' > "$k/.github/renovate.json"
+cat > "$k/.github/workflows/shape.yml" <<'YML'
+name: shape
+on: push
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo
+  mac:
+    runs-on: macos-15
+    steps:
+      - run: echo
+  on-mavericks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Mavergreen/mavericks-vm@v1
+        with:
+          run: sudo installer -pkg deps/cmake-1.pkg -target /
+YML
 (cd "$k" && git add -A && git -c user.name=t -c user.email=t@t commit -q -m kinds) || exit 1
-printf '.github\nalpha\nbravo\ncharlie\ndelta\necho\nfoxtrot\ngolf\nhotel\nindia\njuliet\nkilo\n' > "$work/repos"
+printf '.github\nalpha\nbravo\ncharlie\ndelta\necho\nfoxtrot\ngolf\nhotel\nindia\njuliet\nkilo\nlima\n' > "$work/repos"
 
 out="$(sh "$G" "$work/clones" 2>"$work/err")" || { echo "FAIL: generator failed: $(cat "$work/err")"; exit 1; }
 want='apple-clang kilo build/build.sh
@@ -188,6 +213,7 @@ cxxabi golf usr/local/mavergreen/golf/bin/throws
 deviations-valid kilo no-such-check
 hook-no-exit kilo build/postinstall-hook.sh
 hook-root-guard kilo build/preinstall-hook.sh
+job-name kilo shape.yml:ver
 linux-gate alpha release.yml:build
 linux-gate charlie release.yml:build
 linux-gate charlie release.yml:modern-smoke
@@ -199,6 +225,8 @@ linux-gate hotel release.yml:build
 linux-gate india release.yml:build
 linux-gate juliet release.yml:build
 linux-gate kilo release.yml:build
+linux-gate kilo shape.yml:mac
+linux-gate lima release.yml:build
 linux-gate-runs-notes alpha release.yml:build
 linux-gate-runs-notes charlie release.yml:build
 linux-gate-runs-notes charlie release.yml:modern-smoke
@@ -210,6 +238,21 @@ linux-gate-runs-notes hotel release.yml:build
 linux-gate-runs-notes india release.yml:build
 linux-gate-runs-notes juliet release.yml:build
 linux-gate-runs-notes kilo release.yml:build
+linux-gate-runs-notes lima release.yml:build
+macho-linkage lima usr/local/mavergreen/lima/bin/dangle
+macos-long alpha release.yml:build
+macos-long charlie release.yml:build
+macos-long charlie release.yml:modern-smoke
+macos-long delta release.yml:build
+macos-long echo release.yml:build
+macos-long foxtrot release.yml:build
+macos-long golf release.yml:build
+macos-long hotel release.yml:build
+macos-long india release.yml:build
+macos-long juliet release.yml:build
+macos-long kilo release.yml:build
+macos-long kilo shape.yml:mac
+macos-long lima release.yml:build
 macos-runner alpha release.yml:build
 macos-runner charlie release.yml:build
 macos-runner charlie release.yml:modern-smoke
@@ -221,11 +264,27 @@ macos-runner hotel release.yml:build
 macos-runner india release.yml:build
 macos-runner juliet release.yml:build
 macos-runner kilo release.yml:build
+macos-runner kilo shape.yml:mac
+macos-runner lima release.yml:build
+macos-unscoped alpha release.yml:build
+macos-unscoped charlie release.yml:build
+macos-unscoped charlie release.yml:modern-smoke
+macos-unscoped delta release.yml:build
+macos-unscoped echo release.yml:build
+macos-unscoped foxtrot release.yml:build
+macos-unscoped golf release.yml:build
+macos-unscoped hotel release.yml:build
+macos-unscoped india release.yml:build
+macos-unscoped juliet release.yml:build
+macos-unscoped kilo release.yml:build
+macos-unscoped kilo shape.yml:mac
+macos-unscoped lima release.yml:build
 modern-smoke charlie release.yml:modern-smoke
 modern-smoke delta release.yml:modern-smoke
 modern-smoke echo release.yml:modern-smoke
 modern-smoke golf release.yml:modern-smoke
 modern-smoke hotel release.yml:modern-smoke
+modern-smoke lima release.yml:modern-smoke
 no-handwritten-requires kilo build/preinstall-hook.sh
 release-decision kilo .github/workflows/release.yml
 renovate-extract-literal kilo .github/renovate.json
@@ -233,8 +292,12 @@ standalone india india
 state-recorded kilo .github/workflows/release.yml
 state-recorded-before-appcast kilo .github/workflows/publish.yml
 tests-enumerated kilo .github/workflows/release.yml
+trust-line echo INGREDIENTS.md
+trust-line hotel INGREDIENTS.md
+trust-line kilo INGREDIENTS.md
 upstream-file-both-places kilo .github/workflows/publish.yml
-upstream-literal kilo tests/version-test.sh'
+upstream-literal kilo tests/version-test.sh
+vm-hand-list kilo .github/workflows/shape.yml'
 [ "$out" = "$want" ] || { echo "FAIL: a repo with no workflows must not swallow the repos after it; delta ships an undeclared arm64 tool, echo declares one with no job, foxtrot's arm64 is its updater's; the generator lists golf, whose latest release defines ___cxa_throw, and not hotel, which declares it; india ships its product with no standalone archive, juliet with one; kilo has one line of each newer kind: got [$out]"; exit 1; }
 [ -f "$work/clones/.gen-conventions-grandfathered" ] || { echo "FAIL: the generator must mark the directory it owns"; exit 1; }
 

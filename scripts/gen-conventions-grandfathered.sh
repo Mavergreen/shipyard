@@ -12,13 +12,16 @@
 #          unchecked-subshell, upstream-literal, tests-enumerated, apple-clang, clone-pinned,
 #          release-decision, and under their own names deviations-valid's unknown keys, linux-gate-runs-notes,
 #          checkout-full-history, upstream-file-both-places, state-recorded-before-appcast, state-recorded,
-#          renovate-extract-literal, hook-no-exit, hook-root-guard and no-handwritten-requires, one line per path) find, as sorted
+#          renovate-extract-literal, hook-no-exit, hook-root-guard, no-handwritten-requires, vm-installs-closure's
+#          vm-hand-list, macos-job-shape's macos-long and macos-unscoped, job-names' job-name and trust-line,
+#          one line per path) find, as sorted
 #          "<check> <repo> <job|path>" lines (standalone's key is the product's short name). shipyard itself is read from this working tree,
 #          and the org's .github profile repo is skipped.
-#          modern-smoke, cxxabi and standalone are also found in what each repo last shipped: the latest release's pkgs and standalone archives,
+#          modern-smoke, cxxabi, standalone and macho-linkage are found in what each repo last shipped: the latest release's pkgs and standalone archives,
 #          downloaded into <clones-dir>/.releases/<repo>/<tag> (kept until the tag moves), read by
 #          artifact-facts.sh and that copy of check-artifact-conformance.sh; cxxabi is one line per
-#          installed path (%20-encoded) with a cxxabi fact and no cxxabi:<glob> declaration; standalone is one line per
+#          installed path (%20-encoded) with a cxxabi fact and no cxxabi:<glob> declaration; macho-linkage is one
+#          line per installed path with a linkage fail fact (never a buildpath one); standalone is one line per
 #          product a pkg installs with no standalone archive beside it and no no-standalone declaration. A release that cannot
 #          be read fails the run; a repo with no release, or none carrying a pkg, ships nothing.
 #          Needs gh, a python3 with PyYAML first on PATH, and lipo, otool and nm (or LIPO, OTOOL and NM).
@@ -86,6 +89,10 @@ while read -r repo; do
         -e "s|^\([^ :]*\):[0-9]*: hook-no-exit: .*|hook-no-exit $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: hook-root-guard: .*|hook-root-guard $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: no-handwritten-requires: .*|no-handwritten-requires $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: vm-installs-closure: .*|vm-hand-list $repo \1|p" \
+        -e "s|^[^ ]*:[0-9]*: macos-job-shape: .* declare - \(macos-[a-z]*\):\([^ :]*:[^ :]*\): .*|\1 $repo \2|p" \
+        -e "s|^[^ ]*:[0-9]*: job-names: .* declare - job-name:\([^ :]*:[^ :]*\): .*|job-name $repo \1|p" \
+        -e "s|^\(INGREDIENTS.md\): trust-line: .*|trust-line $repo \1|p" \
         -e "s|.*builds a \.pkg (\([^ )]*\) via stevedore).*|artifact-conformance $repo \1|p"
   rc=0; view="$(gh release view --repo "Mavergreen/$repo" --json tagName,assets --jq '.tagName, (.assets[].name)' </dev/null 2>"$tmp/err")" || rc=$?
   if [ "$rc" -ne 0 ]; then
@@ -110,6 +117,7 @@ while read -r repo; do
     [ -n "$(shipyard_deviation_reason "$tmp/devs" cxxabi "$(printf '%s' "$p" | sed -e 's/%20/ /g' -e 's/%25/%/g')")" ] \
       || echo "cxxabi $repo $p"
   done
+  awk '$1 == "linkage" && $3 == "fail" { print "macho-linkage '"$repo"' " $4 }' "$tmp/facts"
   sh "$tmp/scripts/check-artifact-conformance.sh" < "$tmp/facts" > /dev/null 2> "$tmp/conf" || :
   if grep -q '^conformance: arm64: .* with an arm64 slice' "$tmp/conf"; then
     echo "modern-smoke $repo release.yml:modern-smoke"

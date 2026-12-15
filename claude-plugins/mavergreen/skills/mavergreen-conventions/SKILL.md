@@ -3162,7 +3162,7 @@ counts.
 
 **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
 finding that predates fleet's `pkg-conformance` (widened), `no-system-packager`, `macos-runner-declared`, `modern-smoke`, `macos-needs-linux-first` and `toolchain-names`, conformance's `cxxabi` and `no-standalone`, and `shell-portability`'s unchecked subshell, under the check names `artifact-conformance`,
-`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `toolchain-names`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names`, `release-decision` (fleet's `release-decision-used`), `deviations-valid`, `linux-gate-runs-notes`, `checkout-full-history`, `upstream-file-both-places`, `state-recorded-before-appcast`, `state-recorded`, `renovate-extract-literal`, `hook-no-exit`, `hook-root-guard` and `no-handwritten-requires`; a line, like a declared deviation, excuses its finding. An
+`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `toolchain-names`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names`, `release-decision` (fleet's `release-decision-used`), `deviations-valid`, `linux-gate-runs-notes`, `checkout-full-history`, `upstream-file-both-places`, `state-recorded-before-appcast`, `state-recorded`, `renovate-extract-literal`, `hook-no-exit`, `hook-root-guard`, `no-handwritten-requires`, `vm-hand-list` (fleet's `vm-installs-closure`), `macos-long` and `macos-unscoped` (fleet's `macos-job-shape`), `job-name` (fleet's `job-names`), `trust-line` and `macho-linkage`; a line, like a declared deviation, excuses its finding. An
 `unchecked-subshell` line is keyed per tracked path (`unchecked-subshell <repo> <path>`): that path's findings warn, and a new path fails, but a path already listed may gain one unnoticed. A
 `cxxabi` line is keyed per installed path (`cxxabi <repo> <path>`, spaces as `%20`), so a new path with a
 second runtime in a grandfathered repo still fails. A `standalone` line is keyed per product
@@ -3175,7 +3175,7 @@ grandfathered repo's slices and paths rather than warning. A repo is its
 `$GITHUB_REPOSITORY`, else the name in `origin`'s URL (https or ssh), so a local run agrees with CI. It exists so moving `@v1` turns no repo red without a push per repo; converting a
 runner or a packager call deletes that repo's line. Each check's line count is a ceiling that may only
 go down. Regenerate with `sh scripts/gen-conventions-grandfathered.sh <clones-dir> > scripts/conventions-grandfathered`
-(an empty or new `<clones-dir>`, which it marks and owns); for `modern-smoke`, `cxxabi` and `standalone`
+(an empty or new `<clones-dir>`, which it marks and owns); for `modern-smoke`, `cxxabi`, `standalone` and `macho-linkage`
 it also reads each repo's latest release, since those are found only in what shipped. A new check that needs the
 treatment adds its name to that script, `tests/conventions-grandfathered-test.sh` and this paragraph.
 **A new rule or deviation key reaches owners last**: fleet releases it, shipyard's main pins that
