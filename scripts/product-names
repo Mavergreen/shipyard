@@ -76,6 +76,7 @@ sdk15-5 dev.mavergreen.longboat.sdk15-5 longboat
 sdk26-0 dev.mavergreen.longboat.sdk26-0 longboat
 sdk26-1 dev.mavergreen.longboat.sdk26-1 longboat
 cmake dev.mavergreen.cmake cmake
+curl dev.mavergreen.curl curl
 stevedore dev.mavergreen.stevedore stevedore
 jdk25 dev.mavergreen.jdk.jdk25 jdk-25
 zig dev.mavergreen.zig.zig zig

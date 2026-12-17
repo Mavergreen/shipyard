@@ -10,7 +10,7 @@ sh "$S" check || fail "the committed registry must be valid"
   || fail "shipyard must be registered to the pkg identifier its receipt carries"
 [ "$(sh "$S" identifier node24)" = dev.mavergreen.nodejs.node24 ] \
   || fail "node24 must be registered to the pkg identifier its receipt carries"
-for product in brotli libpng harfbuzz freetype openal-soft shaderc minecraft; do
+for product in brotli libpng harfbuzz freetype openal-soft shaderc minecraft curl; do
   [ "$(sh "$S" identifier "$product")" = "dev.mavergreen.$product" ] || fail "$product package identifier"
   [ "$(sh "$S" repo "$product")" = "$product" ] || fail "$product repository"
 done
