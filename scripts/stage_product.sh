@@ -2,12 +2,14 @@
 # platform: host-agnostic -- stevedore reads the updater's identity; the generated preinstall's PlistBuddy text runs on the target
 #   usage: stage_product.sh --stage ROOT --product P --name N --version V --scripts-out DIR
 #            [--group G] [--line L] [--exclude REL|DIR/]... [--replaces ABS=REL]... [--generated REL]...
-#            [--requires SHORT[>=VERSION]]... [--requires-on-host ARCH:SHORT[>=VERSION]]... [--slim-host GLOB]... [--updater-app P-updater.app] [--preinstall-hook FILE]
+#            [--requires SHORT[>=VERSION]]... [--requires-on-host ARCH:SHORT[>=VERSION]]... [--slim-host GLOB]... [--updater-app P-updater.app] [--preflight-hook FILE] [--preinstall-hook FILE]
 #            [--postinstall-hook FILE] [--boot-kext BUNDLE_ID]...
 #          The one way a product pkg gets its install scripts and manifest. The caller has already
 #          staged its files under ROOT/usr/local/mavergreen/P/ (and anything the OS dictates elsewhere).
 #          The updater's place, label and feed are P's, from scripts/product-names: an updater built
 #          for anything else is refused, and so are --appcast, --app-dir and --agent-label.
+#          --preflight-hook FILE runs a read-only sh check in a subshell with ROOT set after
+#          requirements and before unlink. A nonzero exit refuses installation without relinking.
 #          --requires SHORT (repeatable) makes the generated preinstall refuse to run, before
 #          anything is removed, when SHORT's product is not installed on the target volume. SHORT
 #          must be a different, registered product; stage_product refuses otherwise. With
@@ -40,11 +42,11 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 nl='
 '
 shq() { printf '%s' "$1" | sed "s/'/'\\\\''/g"; }
-ST=""; P=""; SCR=""; APP=""; PREH=""; POSTH=""; NAME=""; REQ=""; REQH=""; KX=""
+ST=""; P=""; SCR=""; APP=""; PREFLIGHT=""; PREH=""; POSTH=""; NAME=""; REQ=""; REQH=""; KX=""
 set -- "$@" --end
 while [ "$1" != --end ]; do
   case "$1" in
-    --stage|--product|--scripts-out|--updater-app|--preinstall-hook|--postinstall-hook|--name|--version|--group|--line|--exclude|--replaces|--generated|--requires|--requires-on-host|--slim-host|--boot-kext)
+    --stage|--product|--scripts-out|--updater-app|--preflight-hook|--preinstall-hook|--postinstall-hook|--name|--version|--group|--line|--exclude|--replaces|--generated|--requires|--requires-on-host|--slim-host|--boot-kext)
       [ $# -ge 2 ] && [ "$2" != --end ] || { echo "stage_product: $1 needs a value" >&2; exit 2; } ;;
   esac
   case "$1" in
@@ -52,6 +54,9 @@ while [ "$1" != --end ]; do
     --product) P="$2"; set -- "$@" "$1" "$2"; shift 2 ;;
     --scripts-out) SCR="$2"; shift 2 ;;
     --updater-app) APP="$2"; shift 2 ;;
+    --preflight-hook)
+      [ -s "$2" ] && [ -f "$2" ] || { echo "stage_product: $1 needs a nonempty file" >&2; exit 2; }
+      PREFLIGHT="$2"; shift 2 ;;
     --preinstall-hook) PREH="$2"; shift 2 ;;
     --postinstall-hook) POSTH="$2"; shift 2 ;;
     --name) NAME="$2"; set -- "$@" "$1" "$2"; shift 2 ;;
@@ -109,7 +114,7 @@ for r in $REQH; do
   IFS="$nl"
 done
 IFS="$_ifs"
-for h in "$PREH" "$POSTH"; do
+for h in "$PREFLIGHT" "$PREH" "$POSTH"; do
   if [ -n "$h" ]; then
     sh -n "$h" || { echo "stage_product: hook $h is not valid sh; refusing to stage" >&2; exit 1; }
   fi
@@ -185,7 +190,9 @@ fi
 sh "$SELF/render-manifest.sh" "$@"
 {
   printf '#!/bin/sh\n'
-  printf '[ -n "${3:-}" ] || { echo "%s: preinstall got no target volume; removing nothing" >&2; exit 0; }\n' "$P"
+  no_target_status=0
+  if [ -n "$PREFLIGHT" ]; then no_target_status=1; fi
+  printf '[ -n "${3:-}" ] || { echo "%s: preinstall got no target volume; removing nothing" >&2; exit %s; }\n' "$P" "$no_target_status"
   printf 'ROOT="${3%%/}"\n'
   if [ -n "$REQ$REQH" ]; then
     printf '_reqs_missing=0\n'
@@ -251,6 +258,10 @@ READER
     done
     IFS="$_ifs"
     printf '[ "$_reqs_missing" -eq 0 ] || exit 1\n'
+  fi
+  if [ -n "$PREFLIGHT" ]; then
+    printf '(\nset -e\n'; cat < "$PREFLIGHT"; printf '\n)\n'
+    printf 'if [ "$?" -ne 0 ]; then echo "%s: preflight hook failed" >&2; exit 1; fi\n' "$P"
   fi
   printf 'if [ -x "$ROOT/usr/local/bin/mavergreen" ]; then "$ROOT/usr/local/bin/mavergreen" --root "$ROOT/" unlink %s 2>/dev/null || true; fi\n' "$P"
   if [ -n "$PREH" ]; then
@@ -336,6 +347,6 @@ HELPERPICK
 } > "$SCR/postinstall"
 rm -f "$SCR/.agent-load"
 for g in "$SCR/preinstall" "$SCR/postinstall"; do
-  sh -n "$g" || { echo "stage_product: generated $g is not valid sh (hooks: ${PREH:-none} ${POSTH:-none}); refusing to stage" >&2; exit 1; }
+  sh -n "$g" || { echo "stage_product: generated $g is not valid sh (hooks: ${PREFLIGHT:-none} ${PREH:-none} ${POSTH:-none}); refusing to stage" >&2; exit 1; }
 done
 chmod +x "$SCR/preinstall" "$SCR/postinstall"

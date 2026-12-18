@@ -17,7 +17,9 @@
 #          scripts/lib/mach-interface.sh prints it, matching the payload file it stands for. An rpath
 #          must lead to a payload directory or under a declared require's prefix: one leading under
 #          /usr/local/mavergreen/X/ for an X neither the product nor a require, one leading nowhere,
-#          and one a slice repeats are findings. A payload symlink outside /usr/local/mavergreen whose
+#          and one a slice repeats are findings. A direct /Applications/NAME.app/Contents/Resources/REQ
+#          link to /usr/local/mavergreen/REQ for a declared require permits paths into that require
+#          without .. or another link. Otherwise a payload symlink outside /usr/local/mavergreen whose
 #          target is absolute or climbs with .. resolves a load or rpath only when DIR's (default .)
 #          INGREDIENTS.md, read by deviations.sh, declares "- macho-upstream-path:<its path>:
 #          <reason>"; a declared path the payload has no such symlink for, or whose target the
@@ -182,7 +184,13 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
     s = ""; for (i = 1; i <= m; i++) s = s "/" st[i]
     return s == "" ? "/" : s
   }
-  function canon(p,   hops, n, c, i, j, cur, nxt, tg, rest, again) {
+  function apprequire(link, dest,   req) {
+    if (link !~ /^\/Applications\/[^\/]+[.]app\/Contents\/Resources\/[^\/]+$/) return 0
+    req = link; sub(/^.*\//, "", req)
+    return (req in isreq) && tgt[link] == "/usr/local/mavergreen/" req && mgprod(dest) == req
+  }
+  function canon(p,   hops, n, c, i, j, cur, nxt, tg, rest, again, direct) {
+    direct = p !~ /(^|\/)\.\.(\/|$)/
     VIA = ""; CW = ""; hops = 0
     while (1) {
       n = split(p, c, "/"); cur = ""; again = 0
@@ -200,7 +208,10 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
         }
         cur = nxt
       }
-      if (!again) return cur == "" ? "/" : cur
+      if (!again) {
+        if (direct && hops == 1 && apprequire(substr(VIA, 2), cur)) VIA = ""
+        return cur == "" ? "/" : cur
+      }
     }
   }
   function viaok(   n, v, i) {

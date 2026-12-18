@@ -210,6 +210,34 @@ judge 1 "a payload symlink that climbs above /" "rpath @executable_path/../deps/
 plist "$P"
 echo "ok: payload symlinks resolve into a declared require's prefix, never through a loop or above /"
 
+appdep() {  # $1 = resource directory, $2 = link target, $3 = rpath
+  fresh; mkdir -p "$w/p/$1"; ln -s "$2" "$w/p/$1/openssl35"
+  tool "$1/tool" "$w/ext/libssl.dylib" -Wl,-rpath,"$3"
+}
+resources="Applications/Test App.app/Contents/Resources"
+prefix=/usr/local/mavergreen/openssl35
+rp=@loader_path/openssl35/lib
+plist "$P" openssl35
+appdep "$resources" "$prefix" "$rp"
+judge 0 "an app resource link to its namesake require serves both rpath and load" -
+plist "$P"
+judge 1 "an app resource link needs a declared require" "load @rpath/libssl.dylib does not resolve"
+grep -q "rpath $rp is dead" "$w/out" || fail "undeclared app resource rpath passed"
+plist "$P" openssl35 clang22
+appdep "$resources" /usr/local/mavergreen/clang22 "$rp"
+judge 1 "the app resource must name its require" "only through the payload symlink"
+appdep "$resources" "$prefix/lib" "$rp"
+judge 1 "the app resource must point to the require root" "only through the payload symlink"
+appdep "$resources" "$prefix" @loader_path/openssl35/../clang22/lib
+judge 1 "an app resource cannot traverse into another require" "only through the payload symlink"
+appdep "$resources/nested" "$prefix" "$rp"
+judge 1 "only immediate app resources qualify" "only through the payload symlink"
+appdep "$resources" "$prefix" "$rp"
+mkdir -p "$w/p$prefix"; ln -s /usr/local/mavergreen/clang22/lib "$w/p$prefix/lib"
+judge 1 "an app resource cannot chain through a second link" "only through the payload symlink"
+plist "$P"
+echo "ok: direct app resource links lead only into the matching declared require"
+
 T=$W/lib/swift/macosx
 fresh; lib $W/lib/libh.dylib @rpath/libh.dylib
 mkdir -p "$w/p/$T"; cc -dynamiclib -install_name @rpath/libt.dylib "$w/liby.c" "$w/p/$W/lib/libh.dylib" -o "$w/p/$T/libt.dylib"

@@ -95,4 +95,24 @@ want 2 "an unknown option" --plist x "$A" "$L" "$w/root5"
 want 2 "a --repo with no value" --repo
 [ ! -e "$w/root5" ] || fail "a usage error stages nothing"
 
+res="Example Tool.app/Contents/Resources"
+mkdir -p "$R0/Applications/$res/openssl35/lib"
+echo dylib > "$R0/Applications/$res/openssl35/lib/libssl.dylib"
+echo keep > "$R0/Applications/$res/keep"
+printf 'openssl35 %s/openssl35\n' "$res" > "$w/app-list"
+sh "$S/stage_standalone.sh" "$R0" w 1.0 x86_64 "$A" > /dev/null 2> "$w/err" || fail "archive with app dependency"
+want 0 "drop an app dependency before installing the app" --repo "$w/repo" --requires openssl35 \
+  --pkg-only "$w/hooks/mavergreen/uninstall=$res/extra" "$A" "$w/app-list" "$w/root6"
+installed="$w/root6/Applications/$res"
+[ ! -e "$installed/openssl35" ] && [ -f "$installed/keep" ] && [ -x "$installed/extra" ] || fail "app derivation"
+[ ! -d "$w/root6/usr/local/mavergreen/w/Example Tool.app" ] || fail "duplicate app"
+
+for parent in Applications usr usr/local usr/local/mavergreen; do
+  root="$w/redirect-$parent"
+  mkdir -p "$root/$(dirname "$parent")" "$root/outside"
+  ln -s "$root/outside" "$root/$parent"
+  want 1 "reject a symlink at $parent" --repo "$w/repo" --requires openssl35 "$A" "$w/app-list" "$root"
+  [ -z "$(ls -A "$root/outside")" ] && [ ! -e "$root/usr/local/mavergreen/w" ] || fail "staged through $parent"
+done
+
 echo "PASS: stage-pkg-from-archive"

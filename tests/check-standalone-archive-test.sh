@@ -327,6 +327,13 @@ cc "$w/main.c" "$w/t/w-1.0/deps/audio/lib/libx.dylib" -o "$w/t/w-1.0/bin/tool"
 mk w-1.0-macos-x86_64.tar.gz
 judge_bundle 1 --plist "$P"
 grep -q 'bin/tool .*loads /usr/local/mavergreen/audio/lib/libx.dylib' "$w/out" || fail "absolute load was excused"
+bundled_id /usr/local/mavergreen/audio/lib/libx.dylib
+mv "$w/t/w-1.0/deps" "$w/t/w-1.0/Example Tool.app"
+repo "$w/r-bundled" "standalone-install-name:Example?Tool.app/audio/lib/libx.dylib: retain the bundled audio ID"
+echo 'audio Example Tool.app/audio' > "$w/r-bundled/packaging/w.standalone-bundled"
+mk w-1.0-macos-x86_64.tar.gz
+judge_bundle 0 --plist "$P"
+
 echo "ok: a bundled require retains its own canonical install ID alone"
 
 

@@ -51,6 +51,7 @@ P="$(printf '%s\n' "$top" | sed 's/-[0-9].*//')"
 case "$P" in ''|-*|*[!a-z0-9-]*) die "$b does not read as <short>-<version>" 2 ;; esac
 [ "$P" != "$top" ] || die "$b does not read as <short>-<version>" 2
 TP="$(shipyard_standalone_pkg_path "$P" "")"; T="$ROOT/$TP"
+shipyard_standalone_parents "$ROOT" "$TP"
 { [ -e "$T" ] || [ -L "$T" ]; } && die "$ROOT already holds $TP" 1
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/stage-pkg-from-archive.XXXXXX")"
@@ -77,14 +78,6 @@ mkdir "$work/x"
 tar -xpzf "$ARCHIVE" -C "$work/x"
 X="$work/x/$top"
 [ -d "$X" ] || die "$b holds no $top/" 1
-mkdir "$work/apps"
-for app in "$X"/*.app; do
-  [ -d "$app" ] && [ ! -L "$app" ] || continue
-  n="${app##*/}"; AP="$(shipyard_standalone_pkg_path "$P" "$n")"
-  { [ -e "$ROOT/$AP" ] || [ -L "$ROOT/$AP" ]; } && die "$ROOT already holds $AP" 1
-  mv "$app" "$work/apps/$n"
-done
-
 set --
 _ifs="$IFS"; IFS="$nl"
 for r in $REQ; do set -- "$@" --requires "$r"; done
@@ -93,6 +86,16 @@ IFS="$_ifs"
 rc=0; sh "$SELF/derive_pkg_tree.sh" "$@" "$X" "$LIST" "$work/tree" || rc=$?
 [ "$rc" -eq 0 ] || exit "$rc"
 
+mkdir "$work/apps"
+for app in "$work/tree"/*.app; do
+  [ -d "$app" ] && [ ! -L "$app" ] || continue
+  n="${app##*/}"; AP="$(shipyard_standalone_pkg_path "$P" "$n")"
+  shipyard_standalone_parents "$ROOT" "$AP"
+  { [ -e "$ROOT/$AP" ] || [ -L "$ROOT/$AP" ]; } && die "$ROOT already holds $AP" 1
+  mv "$app" "$work/apps/$n"
+done
+
+[ ! -L "$work/tree/bin" ] || die "bin is a symlink" 1
 if [ -d "$work/tree/bin" ]; then
   for l in "$work/tree"/bin/*; do
     [ -L "$l" ] || continue

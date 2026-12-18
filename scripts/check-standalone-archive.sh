@@ -276,10 +276,9 @@ while IFS= read -r r; do
   own="/$pr"
   if [ -n "$_ng" ] && [ -n "$reqs" ] && [ -f "$bundled" ]; then
     mapped=""
-    while read -r dep dir extra || [ -n "$dep" ]; do
-      [ -n "$dep" ] && [ -n "$dir" ] && [ -z "$extra" ] || continue
+    while read -r dep dir || [ -n "$dep" ]; do
+      [ -n "$dep" ] && shipyard_bundled_path "$dir" || continue
       case "$dep" in -*|*[!a-z0-9-]*) continue ;; esac
-      case "/$dir/" in *//*|*/./*|*/../*) continue ;; esac
       case " $reqs " in *" $dep "*) ;; *) continue ;; esac
       case "$r" in "$dir"/*)
         [ -z "$mapped" ] || { echo "check-standalone-archive: $r has overlapping bundled owners" >&2; exit 2; }

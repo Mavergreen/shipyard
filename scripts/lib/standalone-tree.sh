@@ -1,5 +1,9 @@
 # platform: host-agnostic
 #   usage: . scripts/lib/standalone-tree.sh
+#          shipyard_standalone_parents ROOT REL
+#                                              reject symlink parents from ROOT down to REL's parent
+#          shipyard_bundled_path PATH         accept a relative dependency path, allowing spaces
+#                                              only in a top-level app's name
 #          shipyard_standalone_top ARCHIVE     ARCHIVE's basename, SHORT-VERSION-macos-ARCH.tar.gz (ARCH
 #                                              universal, x86_64 or arm64; SHORT runs to the first hyphen
 #                                              before a digit), prints "TOP SHORT", TOP its one top directory
@@ -46,4 +50,25 @@ shipyard_standalone_entry_pkg_path() {
     "$_st_t"/?*) shipyard_standalone_pkg_path "${_st_ts#* }" "${2#"$_st_t"/}" ;;
     *) return 1 ;;
   esac
+}
+
+shipyard_bundled_path() {
+  case "/$1/" in *//*|*/./*|*/../*|*[[:cntrl:]]*) return 1 ;; esac
+  case "${1%%/*}" in
+    *.app) [ "$1" != "${1#*/}" ] || return 0
+           case "${1#*/}" in *' '*) return 1 ;; esac ;;
+    *) case "$1" in *' '*) return 1 ;; esac ;;
+  esac
+  return 0
+}
+
+# spec: tests/derive-pkg-tree-test.sh, tests/stage-pkg-from-archive-test.sh
+shipyard_standalone_parents() {
+  _st_base=$1 _st_rest=$2
+  while :; do
+    [ ! -L "$_st_base" ] || { echo "$2: symlink parent $_st_base" >&2; return 1; }
+    [ "${_st_rest#*/}" != "$_st_rest" ] || return 0
+    _st_base="$_st_base/${_st_rest%%/*}"
+    _st_rest=${_st_rest#*/}
+  done
 }
