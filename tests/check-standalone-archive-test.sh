@@ -262,10 +262,12 @@ mk w-1.0-macos-x86_64.tar.gz
 passes "a Mach-O holding the string"
 grep -q 'warning: bin/str holds the string /usr/local/mavergreen/w/share' "$w/out" || fail "a Mach-O's string is a warning: $(cat "$w/out")"
 mkdir -p "$w/noclang"
-rc=0; (unset OTOOL LIPO; NM=nm; export NM; SHIPYARD_MG_PREFIX="$w/noclang" sh "$C" "$A") > "$w/out" 2>&1 || rc=$?
-[ "$rc" -eq 2 ] || fail "a bare NM and no pinned llvm-otool: exit $rc, want 2: $(cat "$w/out")"
-tail -1 "$w/out" | grep -q '^check-standalone-archive: cannot read the Mach-O bin/[a-z]*: mach-interface: no pinned llvm-otool' \
-  || fail "the last line says why the Mach-O cannot be read, for a caller that keeps only it: $(cat "$w/out")"
+rc=0; (unset OTOOL LIPO; NM=nm; export NM; SHIPYARD_MG_PREFIX="$w/noclang" CLANG22_HOST=none sh "$C" "$A") > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || fail "a bare NM, no installed clang22 and no fetch: exit $rc, want 2: $(cat "$w/out")"
+tail -1 "$w/out" | grep -q "^check-standalone-archive: no Mach-O reader for OTOOL LIPO AR: .*: fetch_clang22: CLANG22_HOST is 'none'" \
+  || fail "the last line names the readers missing and why the fetch failed, for a caller that keeps only it: $(cat "$w/out")"
+rc=0; (unset NM LIPO; SHIPYARD_MG_PREFIX="$w/noclang" CLANG22_HOST=none sh "$C" "$A") > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || fail "an llvm-otool alone, no installed clang22, no fetch: exit $rc, want 0 (the rest are beside it): $(cat "$w/out")"
 echo "ok: Mach-O loads, rpaths and install names"
 
 anchored() {  # $1 = install name of lib/libx.dylib, alone in the tree

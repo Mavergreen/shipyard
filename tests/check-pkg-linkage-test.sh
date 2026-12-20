@@ -316,9 +316,22 @@ rc=0; ( unset NM LIPO AR; OTOOL="$w/own/otool" SHIPYARD_MG_PREFIX=/nonexistent; 
 rc=0; ( NM="$w/own/no-nm" SHIPYARD_MG_PREFIX=/nonexistent; export NM SHIPYARD_MG_PREFIX
   sh "$C" --plist "$P" --repo "$R" "=$w/p" ) > "$w/out" 2>&1 || rc=$?
 [ "$rc" -eq 2 ] || fail "an NM that does not run: exit $rc, want 2: $(cat "$w/out")"
-tail -n 1 "$w/out" | grep -q "cannot read the Mach-O /$W/.*: mach-interface: " \
-  || fail "the last line names the Mach-O and why it is unreadable, as a caller keeping only that line shows it: $(cat "$w/out")"
-echo "ok: readers resolve one by one, and an unreadable Mach-O says why on its last line"
+tail -n 1 "$w/out" | grep "cannot read the Mach-O /$W/.*: .*no-nm" | grep -qv 'mach-interface: cannot read' \
+  || fail "the last line names the Mach-O and the reader's own complaint, as a caller keeping only that line shows it: $(cat "$w/out")"
+rc=0; ( unset NM LIPO AR; OTOOL="$CL/bin/llvm-otool" SHIPYARD_MG_PREFIX=/nonexistent CLANG22_HOST=none
+  export OTOOL SHIPYARD_MG_PREFIX CLANG22_HOST; sh "$C" --plist "$P" --repo "$R" "=$w/p" ) > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || fail "an llvm-otool alone, no installed clang22, no fetch: exit $rc, want 0 (the rest are beside it): $(cat "$w/out")"
+rc=0; ( unset NM LIPO AR; OTOOL="$w/own/otool" SHIPYARD_MG_PREFIX=/nonexistent CLANG22_HOST=none
+  export OTOOL SHIPYARD_MG_PREFIX CLANG22_HOST; sh "$C" --plist "$P" --repo "$R" "=$w/p" ) > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || fail "readers missing and no fetch: exit $rc, want 2: $(cat "$w/out")"
+tail -n 1 "$w/out" | grep -q "no Mach-O reader for NM LIPO AR: .*: fetch_clang22: CLANG22_HOST is 'none'" \
+  || fail "the last line names the readers missing and why the fetch failed: $(cat "$w/out")"
+fresh; mkdir -p "$w/p/$W/lib"; printf '\312\376\272\276\000\000\000\001not a fat file\n' > "$w/p/$W/lib/fatmagic"
+printf '#!/bin/sh\nexit 1\n' > "$w/own/lipo"; chmod 755 "$w/own/lipo"
+rc=0; ( unset NM OTOOL AR; LIPO="$w/own/lipo" SHIPYARD_MG_PREFIX=/nonexistent CLANG22_HOST=none
+  export LIPO SHIPYARD_MG_PREFIX CLANG22_HOST; sh "$C" --plist "$P" --repo "$R" "=$w/p" ) > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || fail "a fat-magic file the given LIPO cannot read is not Mach-O, so nothing is fetched: exit $rc, want 0: $(cat "$w/out")"
+echo "ok: readers resolve one by one, beside an llvm- one given, and an unreadable Mach-O says why on its last line"
 
 ST="$(sh "$here/../scripts/fetch_stevedore.sh")" || fail "no stevedore"
 fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib

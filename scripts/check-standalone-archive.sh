@@ -32,8 +32,9 @@
 #          used: <glob>" with --defer-unused. "- sdk-pin:<glob>: <reason>" turns the SDK finding of a
 #          Mach-O into a warning when <glob> matches SHORT-VERSION/<path>, as conformance spells it, or
 #          the path the pkg installs it at. Mach-O is read by scripts/lib/mach-interface.sh and
-#          macho-slices.sh; with no OTOOL, LIPO or NM set and no installed clang22, the
-#          pinned one comes from fetch_clang22.sh. --run, on a Mac that runs ARCH natively, unpacks
+#          macho-slices.sh, through scripts/lib/mach-readers.sh: each reader the caller did not set,
+#          nor sits beside an llvm- one it did, nor an installed clang22 has, comes from the pinned
+#          clang22 fetch_clang22.sh gives. --run, on a Mac that runs ARCH natively, unpacks
 #          under a directory with a space and starts every bin/ entry with --version, finding any that
 #          dyld cannot start; elsewhere it says it did not run them.
 #          Exit 0 with no findings, 1 with any, 2 on a usage or naming error, a PLIST that cannot be
@@ -97,7 +98,7 @@ printf '%s\n' "$_devs" | awk '$1 == "standalone-install-name" { print ++n " " $2
 finding() { printf '%s\n' "$*" >> "$t/findings"; }
 unreadable() {
   sed 's/^/  /' "$t/err" >&2
-  _why="$(sed -n '/[^ ]/{s/^ *//;p;q;}' "$t/err")"
+  _why="$(shipyard_mach_why "$t/err")"
   echo "check-standalone-archive: $1${_why:+: $_why}" >&2
   exit 2
 }
@@ -167,6 +168,7 @@ mg_strings() {  # $1 = path within the archive
 }
 . "$SELF/lib/mach-nm.sh"
 . "$SELF/lib/mach-interface.sh"
+. "$SELF/lib/mach-readers.sh"
 : > "$t/machos"
 : > "$t/pinned"
 while IFS= read -r f; do
@@ -251,12 +253,10 @@ while read -r _en _eg; do
 done < "$t/textdevs"
 
 nmacho="$(wc -l < "$t/machos" | tr -d ' ')"
-if [ -s "$t/pinned" ] && [ -z "${OTOOL:-}${LIPO:-}${NM:-}" ] \
-  && [ ! -x "${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/clang22/bin/llvm-otool" ] \
-  && [ ! -x "${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/clang22-cross/bin/llvm-otool" ]; then
-  cl="$(sh "$SELF/fetch_clang22.sh" "$SELF/../components/clang22" 2> "$t/err")" \
-    || unreadable "no Mach-O reader: no OTOOL, no installed clang22, and fetch_clang22.sh could not fetch the pinned one"
-  OTOOL="$cl/bin/llvm-otool"; LIPO="$cl/bin/llvm-lipo"; NM="$cl/bin/llvm-nm"; export OTOOL LIPO NM
+shipyard_mach_readers_resolve
+if [ -s "$t/pinned" ] && [ -n "$SHIPYARD_MACH_UNRESOLVED" ]; then
+  shipyard_mach_readers_fetch "$SELF" "$t/err" \
+    || unreadable "no Mach-O reader for $SHIPYARD_MACH_UNRESOLVED: none set or beside one set, no installed clang22, and fetch_clang22.sh could not fetch the pinned one"
 fi
 while IFS= read -r r; do
   rc=0; shipyard_mach_interface "$X/$r" > "$t/mi" 2> "$t/err" || rc=$?

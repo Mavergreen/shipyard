@@ -204,6 +204,12 @@ printf 'rustc metadata\n' > "$w/lib.rmeta"
 mi="$(shipyard_mach_interface "$w/one.a")" || fail "interface of an archive: exit $?"
 [ "$mi" = "x86_64 export _f1
 x86_64 export _f2" ] || fail "an archive's interface is its members' exports and imports only: $mi"
+printf '#!/bin/sh\ncase "$1" in *N*) echo "ar: N: no such option" >&2; exit 1 ;; esac\nexec "%s" "$@"\n' "$CL/bin/llvm-ar" > "$w/apple-ar"
+chmod 755 "$w/apple-ar"
+for a in "$w/apple-ar" /usr/bin/false; do
+  m2="$(AR="$a" shipyard_mach_interface "$w/one.a")" || fail "AR=$a, not an llvm-ar, is ignored: exit $?"
+  [ "$m2" = "$mi" ] || fail "AR=$a, not an llvm-ar, is ignored: $m2"
+done
 pair one.a two.a libx.a; level "archive members reordered" bytes libx.a
 pair one.a three.a libx.a; level "archive member import" interface libx.a; detail "archive member import" "only in B: x86_64 import _puts"
 printf '\177ELF one\n' > "$w/e1.o"; printf '\177ELF two\n' > "$w/e2.o"
