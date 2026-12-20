@@ -305,6 +305,21 @@ judge 1 "a declaration does not excuse a build-machine path" "load /tmp/x/libx.d
 R="$w/empty"
 echo "ok: build-machine paths always fail"
 
+echo "-- each reader on its own: a caller's OTOOL alone, with no installed clang22"
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib
+mkdir -p "$w/own"; : > "$w/own/used"
+printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "$w/own/used" "$CL/bin/llvm-otool" > "$w/own/otool"; chmod 755 "$w/own/otool"
+rc=0; ( unset NM LIPO AR; OTOOL="$w/own/otool" SHIPYARD_MG_PREFIX=/nonexistent; export OTOOL SHIPYARD_MG_PREFIX
+  sh "$C" --plist "$P" --repo "$R" "=$w/p" ) > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 0 ] || fail "OTOOL set, NM, LIPO and AR unset, no installed clang22: exit $rc, want 0 (each unset reader comes from the pinned clang22): $(cat "$w/out")"
+[ -s "$w/own/used" ] || fail "the caller's OTOOL is set, but was never run"
+rc=0; ( NM="$w/own/no-nm" SHIPYARD_MG_PREFIX=/nonexistent; export NM SHIPYARD_MG_PREFIX
+  sh "$C" --plist "$P" --repo "$R" "=$w/p" ) > "$w/out" 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || fail "an NM that does not run: exit $rc, want 2: $(cat "$w/out")"
+tail -n 1 "$w/out" | grep -q "cannot read the Mach-O /$W/.*: mach-interface: " \
+  || fail "the last line names the Mach-O and why it is unreadable, as a caller keeping only that line shows it: $(cat "$w/out")"
+echo "ok: readers resolve one by one, and an unreadable Mach-O says why on its last line"
+
 ST="$(sh "$here/../scripts/fetch_stevedore.sh")" || fail "no stevedore"
 fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib
 plist "$w/p/$W/mavergreen.plist"; mkdir -p "$w/dist" "$w/repo"

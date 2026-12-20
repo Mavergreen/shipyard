@@ -21,7 +21,7 @@
 #          archive prints only its Mach-O members' export and import lines; other members are skipped.
 #          Readers: NM, else shipyard_mach_nm's llvm-nm; OTOOL and LIPO, else the llvm-otool and llvm-lipo
 #          beside the chosen llvm-otool or llvm-nm, else an installed clang22's or clang22-cross's
-#          (SHIPYARD_MG_PREFIX, default /usr/local/mavergreen); llvm-ar likewise. Never one from PATH.
+#          (SHIPYARD_MG_PREFIX, default /usr/local/mavergreen); AR, else llvm-ar likewise. Never one from PATH.
 #          Exit 0; 1 FILE is not Mach-O (an archive with no Mach-O member is not); 2 a reader is missing
 #          or cannot read FILE, which stderr names.
 
@@ -296,7 +296,7 @@ shipyard_mach_interface() (
   if [ -z "${NM:-}" ] && { [ "$_mi_N" = nm ] || [ "$_mi_N" = llvm-nm ]; }; then echo "mach-interface: no pinned llvm-nm (set NM, or install clang22 under ${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen})" >&2; exit 2; fi
   _mi_O="${OTOOL:-}"; [ -n "$_mi_O" ] || _mi_O="$(_mi_tool otool)" || exit 2
   _mi_L="${LIPO:-}"; [ -n "$_mi_L" ] || _mi_L="$(_mi_tool lipo)" || exit 2
-  _mi_A="$(_mi_tool ar)" || exit 2
+  _mi_A="${AR:-}"; [ -n "$_mi_A" ] || _mi_A="$(_mi_tool ar)" || exit 2
   _mi_t="$(mktemp -d "${TMPDIR:-/tmp}/mach-interface.XXXXXX")" || { echo "mach-interface: cannot make a temporary directory" >&2; exit 2; }
   trap 'rm -rf "$_mi_t"' EXIT
   : > "$_mi_t/err"

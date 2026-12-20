@@ -41,12 +41,13 @@
 #          install name, rpath or load at or under /home/runner, /Users/runner, /private/var/folders,
 #          /var/folders, /tmp, /private/tmp or /var/tmp is a finding no declaration excuses, saying
 #          "build-machine path". Findings go to stderr, one per line, "check-pkg-linkage: <installed
-#          path> (<arch>[,<arch>...]|-): <finding>". With no OTOOL, LIPO or NM set and no installed
-#          clang22, the pinned one comes from fetch_clang22.sh.
+#          path> (<arch>[,<arch>...]|-): <finding>". Each reader is chosen on its own: NM, OTOOL, LIPO
+#          and AR when set, else an installed clang22's or clang22-cross's llvm tool
+#          (SHIPYARD_MG_PREFIX), else the pinned clang22's, fetched once by fetch_clang22.sh.
 #          Exit 0 with no findings, 1 with any, 2 on a usage error, a PLIST, DIR or registry that
 #          cannot be read, a deviation deviations.sh refuses, no pinned Sparkle to compare with, or a
-#          Mach-O that cannot be read; a file with the fat magic that lipo -info cannot read is not
-#          Mach-O, as macho-slices.sh has it.
+#          Mach-O that cannot be read, whose last line names the file and the reader's first complaint;
+#          a file with the fat magic that lipo -info cannot read is not Mach-O, as macho-slices.sh has it.
 # spec: tests/check-pkg-linkage-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
@@ -115,13 +116,23 @@ printf 'd\t/\n' >> "$t/entries"
 while IFS="$TAB" read -r disk inst; do
   case "$(shipyard_mach_kind "$disk")" in thin|fat) printf '%s\t%s\n' "$disk" "$inst" >> "$t/machos" ;; esac
 done < "$t/files"
-if [ -s "$t/machos" ] && [ -z "${OTOOL:-}${LIPO:-}${NM:-}" ] \
-  && [ ! -x "${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/clang22/bin/llvm-otool" ] \
-  && [ ! -x "${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/clang22-cross/bin/llvm-otool" ]; then
+unresolved=""
+for tool in NM OTOOL LIPO AR; do
+  eval "v=\${$tool:-}"
+  [ -z "$v" ] || continue
+  llvm="llvm-$(printf '%s' "$tool" | tr 'A-Z' 'a-z')"
+  for d in clang22 clang22-cross; do
+    c="${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/$d/bin/$llvm"
+    if [ -x "$c" ]; then eval "$tool=\$c"; continue 2; fi
+  done
+  unresolved="$unresolved $tool"
+done
+if [ -s "$t/machos" ] && [ -n "$unresolved" ]; then
   cl="$(sh "$SELF/fetch_clang22.sh" "$SELF/../components/clang22" 2> "$t/err")" \
-    || unreadable "no Mach-O reader: no OTOOL, no installed clang22, and fetch_clang22.sh could not fetch the pinned one"
-  OTOOL="$cl/bin/llvm-otool"; LIPO="$cl/bin/llvm-lipo"; NM="$cl/bin/llvm-nm"; export OTOOL LIPO NM
+    || unreadable "no Mach-O reader for$unresolved: none set, no installed clang22, and fetch_clang22.sh could not fetch the pinned one"
+  for tool in $unresolved; do eval "$tool=\$cl/bin/llvm-$(printf '%s' "$tool" | tr 'A-Z' 'a-z')"; done
 fi
+for tool in NM OTOOL LIPO AR; do eval "[ -z \"\${$tool:-}\" ] || export $tool"; done
 
 : > "$t/pinned-sha"
 if cut -f2 "$t/machos" | grep -q '/Sparkle\.framework/'; then
@@ -141,7 +152,8 @@ while IFS="$TAB" read -r disk inst; do
     *)
       lp="${LIPO:-${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/clang22/bin/llvm-lipo}"
       [ "$(shipyard_mach_kind "$disk")" != fat ] || "$lp" -info "$disk" > /dev/null 2>&1 || continue
-      unreadable "cannot read the Mach-O $inst" ;;
+      why="$(sed -n '/[^ ]/{s/^ *//;p;q;}' "$t/err")"
+      unreadable "cannot read the Mach-O $inst${why:+: $why}" ;;
   esac
   awk -v p="$inst" -v OFS="$TAB" '
     { a = $1; k = $2; v = $0 }
