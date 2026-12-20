@@ -40,6 +40,17 @@ setup_file() {
     'int main(void){(void)[NSColor performSelector:@selector(tertiaryLabelColor)];(void)[NSColor labelColor];return 0;}' \
     > "$FIXTURES/sel_unprovided.m"
   cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -framework AppKit "$FIXTURES/sel_unprovided.m" -o "$FIXTURES/sel_unprovided"
+  # A provider's name the binary only imports (nm's U) is no linked provider.
+  printf '%s\n' '#import <AppKit/AppKit.h>' '#import <objc/runtime.h>' 'extern id __shipyard_test_color_tertiary(id, SEL);' \
+    'int main(void){return !class_addMethod(object_getClass([NSColor class]), @selector(tertiaryLabelColor),' \
+    '  (IMP)__shipyard_test_color_tertiary, "@16@0:8");}' > "$FIXTURES/sel_imported.m"
+  cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -framework AppKit -Wl,-undefined,dynamic_lookup "$FIXTURES/sel_imported.m" -o "$FIXTURES/sel_imported"
+  # A defined symbol whose name only begins with the provider's is not that provider.
+  printf '%s\n' '#import <AppKit/AppKit.h>' '#import <objc/runtime.h>' \
+    '__attribute__((visibility("hidden"))) id __shipyard_test_color_tertiary_x(id s, SEL c){return [NSColor grayColor];}' \
+    'int main(void){return !class_addMethod(object_getClass([NSColor class]), @selector(tertiaryLabelColor),' \
+    '  (IMP)__shipyard_test_color_tertiary_x, "@16@0:8");}' > "$FIXTURES/sel_nearmiss.m"
+  cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -framework AppKit "$FIXTURES/sel_nearmiss.m" -o "$FIXTURES/sel_nearmiss"
   # platform: Recaulk's installed manifest is pretty-printed with "key" : "value"; its source is "key": "value".
   printf '%s\n' '{' '  "schema" : 2,' '  "legacy_providers" : [ {' '    "class" : "NSWorkspace",' \
     '    "selector" : "isVoiceOverEnabled",' '    "implementation_symbol" : "__shipyard_test_voiceover"' '  } ],' \
@@ -52,6 +63,15 @@ setup_file() {
     '    ] } ]' '}' > "$FIXTURES/objc-providers.json"
   printf '{"schema": 2, "providers": [{"methods": [{"selector": "tertiaryLabelColor", "encoding": "@16@0:8"}]}]}\n' \
     > "$FIXTURES/objc-providers-broken.json"
+  # A method entry may carry other keys whose values are objects; they are not method entries.
+  printf '%s\n' '{"schema": 2, "providers": [{"class": "NSColor", "methods": [' \
+    '{"selector": "tertiaryLabelColor", "meta": {"x": 1}, "implementation_symbol": "__shipyard_test_color_tertiary"},' \
+    '{"meta": {"since": {"macos": "10.10"}}, "implementation_symbol": "__shipyard_test_color_quaternary", "selector": "quaternaryLabelColor"}' \
+    ']}]}' > "$FIXTURES/objc-providers-nested.json"
+  printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = --report ] && rep=$2; shift; done\n%s\n' \
+    'printf "{\"schema\": 1, \"mode\": \"strict\", \"complete_within_boundary\": true, \"findings\": []}\n" > "$rep"' \
+    > "$FIXTURES/objc-compat-clean"
+  chmod +x "$FIXTURES/objc-compat-clean"
   export FIXTURES GUARD CL S9 S11 LIPO OTOOL NM STRINGS
 }
 teardown_file() { rm -rf "$FIXTURES"; }
@@ -62,6 +82,8 @@ teardown_file() { rm -rf "$FIXTURES"; }
 setup() {
   WORK="$(mktemp -d "${TMPDIR:-/tmp}/compat_guard_test.XXXXXX")"
   cp -p "$FIXTURES"/* "$WORK"/
+  # Whatever Recaulk this host has installed is no input: a test names its default manifest, or has none.
+  SHIPYARD_DEFAULT_OBJC_PROVIDERS=; export SHIPYARD_DEFAULT_OBJC_PROVIDERS
 }
 teardown() { rm -rf "$WORK"; }
 
@@ -135,6 +157,60 @@ teardown() { rm -rf "$WORK"; }
   run env MAVERICKS_OBJC_PROVIDER_MANIFESTS="$WORK/objc-providers-broken.json" sh "$GUARD" "$WORK/sel_ok"
   [ "$status" -eq 4 ]
   [[ "$output" == *objc-providers-broken.json* ]] || false
+}
+
+@test "a provider symbol the binary only imports (nm's U) earns no credit" {
+  run env MAVERICKS_OBJC_PROVIDER_MANIFESTS="$WORK/objc-providers.json" sh "$GUARD" "$WORK/sel_imported"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *tertiaryLabelColor* ]] || false
+  [[ "$output" != *"is answered"* ]] || false
+}
+
+@test "a defined symbol that only begins with the provider's name earns no credit" {
+  run env MAVERICKS_OBJC_PROVIDER_MANIFESTS="$WORK/objc-providers.json" sh "$GUARD" "$WORK/sel_nearmiss"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *tertiaryLabelColor* ]] || false
+  [[ "$output" != *"is answered"* ]] || false
+}
+
+@test "an object nested in a method entry is skipped, not malformed" {
+  run env MAVERICKS_OBJC_PROVIDER_MANIFESTS="$WORK/objc-providers-nested.json" sh "$GUARD" "$WORK/sel_provided"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"tertiaryLabelColor is answered on 10.9 by the linked provider ___shipyard_test_color_tertiary"* ]] || false
+  [[ "$output" == *"quaternaryLabelColor is answered on 10.9 by the linked provider ___shipyard_test_color_quaternary"* ]] || false
+}
+
+@test "the installed Recaulk's manifest is the default, and credits its linked providers" {
+  run env SHIPYARD_DEFAULT_OBJC_PROVIDERS="$WORK/objc-providers.json" sh "$GUARD" "$WORK/sel_provided"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"by the linked provider ___shipyard_test_color_tertiary ($WORK/objc-providers.json)"* ]] || false
+}
+
+@test "a malformed installed manifest warns and credits nothing, and fails no clean binary" {
+  run env SHIPYARD_DEFAULT_OBJC_PROVIDERS="$WORK/objc-providers-broken.json" sh "$GUARD" "$WORK/sel_ok"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"WARNING: the installed Recaulk's $WORK/objc-providers-broken.json is no provider manifest"* ]] || false
+  run env SHIPYARD_DEFAULT_OBJC_PROVIDERS="$WORK/objc-providers-broken.json" sh "$GUARD" "$WORK/sel_provided"
+  [ "$status" -eq 1 ]
+  [[ "$output" != *"is answered"* ]] || false
+}
+
+@test "an installed manifest that cannot be read, or names nothing, warns and fails no clean binary" {
+  printf '{"schema": 2, "providers": []}\n' > "$WORK/empty.json"
+  run env SHIPYARD_DEFAULT_OBJC_PROVIDERS="$WORK/empty.json" sh "$GUARD" "$WORK/sel_ok"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"empty.json names no provided method"* ]] || false
+  mkdir "$WORK/dir.json"
+  run env SHIPYARD_DEFAULT_OBJC_PROVIDERS="$WORK/dir.json" sh "$GUARD" "$WORK/sel_ok"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"dir.json cannot be read"* ]] || false
+}
+
+@test "MAVERGREEN_OBJC_STRICT=1 reads no installed manifest, even a malformed one" {
+  run env MAVERGREEN_OBJC_STRICT=1 OBJC_COMPAT="$WORK/objc-compat-clean" \
+    SHIPYARD_DEFAULT_OBJC_PROVIDERS="$WORK/objc-providers-broken.json" sh "$GUARD" "$WORK/sel_ok"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *objc-providers-broken.json* ]] || false
 }
 
 @test "MAVERICKS_OBJC_PROVIDER_MANIFESTS under MAVERGREEN_OBJC_STRICT=1 is misuse" {

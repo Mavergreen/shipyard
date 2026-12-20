@@ -45,7 +45,10 @@
 #                                               provider was linked; the guard says which. A named
 #                                               manifest that cannot be read, or that pairs a
 #                                               selector with no implementation_symbol, is
-#                                               cannot-measure. Not opted in only.
+#                                               cannot-measure; the installed Recaulk's, so, is a
+#                                               warning and credits nothing. Not opted in only.
+#            SHIPYARD_DEFAULT_OBJC_PROVIDERS  where the installed Recaulk's manifest is looked for
+#                                               (tests; default under /usr/local/mavergreen/recaulk).
 #            MAVERGREEN_OBJC_STRICT             1: (2) is the strict analyzer. Unset or empty: the list.
 #          Opted in only (each is misuse otherwise, never silently ignored):
 #            MAVERGREEN_OBJC_ROOT               the shipped root the analyzer resolves each binary's
@@ -168,39 +171,48 @@ ALLOW_SEL="${MAVERICKS_ALLOW_SELECTORS:-}"
 # spec: Recaulk's build/objc-provider-manifest.sh writes share/recaulk/objc-providers.json from its own
 #       sources; a provider linked into the binary answers its selectors on 10.9, so the list does not
 #       count them as sends 10.9 cannot answer. Shipyard reads Recaulk's list and never keeps one.
-if [ "${MAVERICKS_OBJC_PROVIDER_MANIFESTS+set}" = set ]; then
+#       A manifest the caller named must be readable (cannot-measure otherwise); the installed one is only
+#       found, so a bad one warns and credits nothing: a binary that needed its credit still fails, and no
+#       other binary is failed by it. Under MAVERGREEN_OBJC_STRICT=1 no manifest is read at all.
+PROVIDER_MANIFESTS=""; DEFAULT_MANIFEST=""
+if [ -n "$OBJC_STRICT" ]; then
+  :
+elif [ "${MAVERICKS_OBJC_PROVIDER_MANIFESTS+set}" = set ]; then
   PROVIDER_MANIFESTS="$MAVERICKS_OBJC_PROVIDER_MANIFESTS"
   for _m in $PROVIDER_MANIFESTS; do
     [ -f "$_m" ] && [ -r "$_m" ] || shipyard_die "MAVERICKS_OBJC_PROVIDER_MANIFESTS names $_m, which cannot be read"
   done
 else
-  PROVIDER_MANIFESTS=""
-  _m="/usr/local/mavergreen/recaulk/share/recaulk/objc-providers.json"
-  if [ -f "$_m" ]; then
-    [ -r "$_m" ] || shipyard_die "the installed Recaulk's $_m cannot be read"
+  _m="${SHIPYARD_DEFAULT_OBJC_PROVIDERS-/usr/local/mavergreen/recaulk/share/recaulk/objc-providers.json}"
+  if [ -n "$_m" ] && [ -e "$_m" ]; then
+    DEFAULT_MANIFEST="$_m"
     PROVIDER_MANIFESTS="$_m"
   fi
 fi
 # spec: scripts/assert_binary_compatible.sh header -- prints "<selector> <implementation_symbol>" per
 #       provided method of the manifest $1, in BWK awk (10.9 has no python3), whatever its JSON spacing:
 #       the two keys of one JSON object, in either order (super_fallbacks name the implementation first).
-#       Strings are whole tokens, so a brace or an escaped quote inside an encoding is no structure.
+#       Strings are whole tokens, so a brace or an escaped quote inside an encoding is no structure. Each
+#       object keeps its own pair, so an object nested in a method entry (other keys' values) is skipped.
 shipyard_provided_methods() {
   awk '
-    function close_object() { if ((sel == "") != (imp == "")) bad = 1; sel = ""; imp = "" }
     { text = text $0 " " }
     END {
-      sel = ""; imp = ""; bad = 0
+      d = 0; sel[0] = ""; imp[0] = ""; bad = 0
       while (!bad && match(text, /"([^"\\]|\\.)*"[ \t]*:[ \t]*"([^"\\]|\\.)*"|"([^"\\]|\\.)*"|[{}]/)) {
         tok = substr(text, RSTART, RLENGTH); text = substr(text, RSTART + RLENGTH)
-        if (tok == "{" || tok == "}") { close_object(); continue }
+        if (tok == "{") { d++; sel[d] = ""; imp[d] = ""; continue }
+        if (tok == "}") {
+          if (d == 0 || (sel[d] == "") != (imp[d] == "")) { bad = 1; break }
+          d--; continue
+        }
         if (tok !~ /^"(selector|implementation_symbol)"[ \t]*:/) continue
         val = tok; sub(/^"[a-z_]*"[ \t]*:[ \t]*"/, "", val); sub(/"$/, "", val)
         if (val == "") { bad = 1; break }
-        if (tok ~ /^"selector"/) { if (sel != "") bad = 1; sel = val } else { if (imp != "") bad = 1; imp = val }
-        if (sel != "" && imp != "") { print sel, imp; sel = ""; imp = ""; seen = 1 }
+        if (tok ~ /^"selector"/) { if (sel[d] != "") bad = 1; sel[d] = val } else { if (imp[d] != "") bad = 1; imp[d] = val }
+        if (sel[d] != "" && imp[d] != "") { print sel[d], imp[d]; sel[d] = ""; imp[d] = "" }
       }
-      if (sel != "" || imp != "") bad = 1
+      if (d != 0 || sel[0] != "" || imp[0] != "") bad = 1
       if (bad) exit 3
     }' "$1"
 }
@@ -227,9 +239,17 @@ _tmp="${TMPDIR:-/tmp}"
 work="$(mktemp -d "${_tmp%/}/compat-guard.XXXXXX")"; trap 'rm -rf "$work"' EXIT
 : > "$work/provided"
 for _m in $PROVIDER_MANIFESTS; do
-  _p="$(shipyard_provided_methods "$_m")" \
-    || shipyard_die "$_m is no provider manifest this guard can read (a selector without its implementation_symbol)"
-  [ -n "$_p" ] || shipyard_die "$_m names no provided method"
+  _why=""
+  if ! [ -f "$_m" ] || ! [ -r "$_m" ]; then _why="cannot be read"
+  elif ! _p="$(shipyard_provided_methods "$_m")"; then
+    _why="is no provider manifest this guard can read (a selector without its implementation_symbol)"
+  elif [ -z "$_p" ]; then _why="names no provided method"
+  fi
+  if [ -n "$_why" ]; then
+    [ "$_m" = "$DEFAULT_MANIFEST" ] || shipyard_die "$_m $_why"
+    echo "compat guard: WARNING: the installed Recaulk's $_m $_why, so no provider is credited" >&2
+    continue
+  fi
   printf '%s\n' "$_p" | sed "s|\$| $_m|" >> "$work/provided"
 done
 
