@@ -518,7 +518,11 @@ shipyard's facilities rather than trusting the runner:
   project needs it (or an equivalent gate), since no 10.9 runner validates the output.
   - **Objective-C sends are measured, not listed (opt-in until every product is measured).** By default
     the guard's Objective-C check is a short selector list (`labelColor` and friends): it catches only what
-    it names, and Codex 0.165.0 aborted on 10.9 on a send no list held. A repo opts in with
+    it names, and Codex 0.165.0 aborted on 10.9 on a send no list held. A listed selector that a linked
+    Recaulk provider answers passes: the list reads the installed Recaulk's `share/recaulk/objc-providers.json`
+    (`MAVERICKS_OBJC_PROVIDER_MANIFESTS` names others) and counts a selector as answered when the binary
+    defines that method's `implementation_symbol`, saying so per selector. Recaulk makes the list; shipyard
+    keeps none (iTerm2 went red on Recaulk 20261220.1's colour providers, 2026-12-20). A repo opts in with
     `mavericks_assert_binary_compatible(<target> OBJC_STRICT)`, or `MAVERGREEN_OBJC_STRICT=1` for
     `assert_binary_compatible.sh`: the guard then runs the strict analyzer (`scripts/objc-compat.sh`, the pinned
     Drydock's `drydock-objc`) on each binary's x86_64 slice against that release's reference set

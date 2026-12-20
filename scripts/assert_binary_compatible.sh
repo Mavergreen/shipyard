@@ -35,6 +35,17 @@
 #                                               to deny. Not opted in only.
 #            MAVERICKS_ALLOW_SELECTORS         post-10.9 selectors the code guards with
 #                                               -respondsToSelector:. Not opted in only.
+#            MAVERICKS_OBJC_PROVIDER_MANIFESTS space-separated Objective-C provider manifests
+#                                               (Recaulk's share/recaulk/objc-providers.json) whose
+#                                               providers answer a listed selector on 10.9 (default:
+#                                               the installed Recaulk's, when there is one). A listed
+#                                               selector is answered, and passes, when a manifest
+#                                               names a method with that selector whose
+#                                               implementation_symbol the binary defines, i.e. that
+#                                               provider was linked; the guard says which. A named
+#                                               manifest that cannot be read, or that pairs a
+#                                               selector with no implementation_symbol, is
+#                                               cannot-measure. Not opted in only.
 #            MAVERGREEN_OBJC_STRICT             1: (2) is the strict analyzer. Unset or empty: the list.
 #          Opted in only (each is misuse otherwise, never silently ignored):
 #            MAVERGREEN_OBJC_ROOT               the shipped root the analyzer resolves each binary's
@@ -125,6 +136,9 @@ if [ -n "$OBJC_STRICT" ]; then
   MAVERGREEN_OBJC_STRICT=1: a selector string is not proof that a call is guarded. Unset it, and give each send
   that the analyzer blocks but your code guards a reviewed, scoped exception: an INGREDIENTS.md \"- objc-api:<artifact
   path>: evidence=<file>#<record id> <review reason>\" deviation whose evidence record names that finding."
+  [ -z "${MAVERICKS_OBJC_PROVIDER_MANIFESTS:-}" ] || shipyard_misuse "MAVERICKS_OBJC_PROVIDER_MANIFESTS belongs to the
+  selector list: under MAVERGREEN_OBJC_STRICT=1 the analyzer credits a provider through MAVERGREEN_OBJC_PROVIDER_PREFIX
+  and build evidence. Unset it."
 else
   for _k in MAVERGREEN_OBJC_ROOT MAVERGREEN_OBJC_REFERENCES MAVERGREEN_OBJC_BUILD_EVIDENCE MAVERGREEN_OBJC_PROVIDER_PREFIX \
             MAVERGREEN_OBJC_SOURCE_RECEIPT MAVERGREEN_OBJC_SOURCE_ROOT MAVERGREEN_OBJC_CRATE_SOURCES MAVERGREEN_OBJC_SDK_ROOT \
@@ -151,6 +165,45 @@ ALLOW_WEAK="${MAVERICKS_ALLOW_GUARDED_WEAK:-}"
 POST_10_9_SEL='labelColor|secondaryLabelColor|tertiaryLabelColor|quaternaryLabelColor|controlAccentColor'
 [ -n "${MAVERICKS_POST_10_9_SELECTORS:-}" ] && POST_10_9_SEL="$POST_10_9_SEL|$MAVERICKS_POST_10_9_SELECTORS"
 ALLOW_SEL="${MAVERICKS_ALLOW_SELECTORS:-}"
+# spec: Recaulk's build/objc-provider-manifest.sh writes share/recaulk/objc-providers.json from its own
+#       sources; a provider linked into the binary answers its selectors on 10.9, so the list does not
+#       count them as sends 10.9 cannot answer. Shipyard reads Recaulk's list and never keeps one.
+if [ "${MAVERICKS_OBJC_PROVIDER_MANIFESTS+set}" = set ]; then
+  PROVIDER_MANIFESTS="$MAVERICKS_OBJC_PROVIDER_MANIFESTS"
+  for _m in $PROVIDER_MANIFESTS; do
+    [ -f "$_m" ] && [ -r "$_m" ] || shipyard_die "MAVERICKS_OBJC_PROVIDER_MANIFESTS names $_m, which cannot be read"
+  done
+else
+  PROVIDER_MANIFESTS=""
+  _m="/usr/local/mavergreen/recaulk/share/recaulk/objc-providers.json"
+  if [ -f "$_m" ]; then
+    [ -r "$_m" ] || shipyard_die "the installed Recaulk's $_m cannot be read"
+    PROVIDER_MANIFESTS="$_m"
+  fi
+fi
+# spec: scripts/assert_binary_compatible.sh header -- prints "<selector> <implementation_symbol>" per
+#       provided method of the manifest $1, in BWK awk (10.9 has no python3), whatever its JSON spacing:
+#       the two keys of one JSON object, in either order (super_fallbacks name the implementation first).
+#       Strings are whole tokens, so a brace or an escaped quote inside an encoding is no structure.
+shipyard_provided_methods() {
+  awk '
+    function close_object() { if ((sel == "") != (imp == "")) bad = 1; sel = ""; imp = "" }
+    { text = text $0 " " }
+    END {
+      sel = ""; imp = ""; bad = 0
+      while (!bad && match(text, /"([^"\\]|\\.)*"[ \t]*:[ \t]*"([^"\\]|\\.)*"|"([^"\\]|\\.)*"|[{}]/)) {
+        tok = substr(text, RSTART, RLENGTH); text = substr(text, RSTART + RLENGTH)
+        if (tok == "{" || tok == "}") { close_object(); continue }
+        if (tok !~ /^"(selector|implementation_symbol)"[ \t]*:/) continue
+        val = tok; sub(/^"[a-z_]*"[ \t]*:[ \t]*"/, "", val); sub(/"$/, "", val)
+        if (val == "") { bad = 1; break }
+        if (tok ~ /^"selector"/) { if (sel != "") bad = 1; sel = val } else { if (imp != "") bad = 1; imp = val }
+        if (sel != "" && imp != "") { print sel, imp; sel = ""; imp = ""; seen = 1 }
+      }
+      if (sel != "" || imp != "") bad = 1
+      if (bad) exit 3
+    }' "$1"
+}
 ALLOW_ARCHS="$(printf '%s\n' ${MAVERICKS_ALLOW_ARCHS:-x86_64} | sort -u | xargs)"
 OBJC_REFS="${MAVERGREEN_OBJC_REFERENCES:-}"
 if [ -n "${MAVERGREEN_OBJC_BUILD_EVIDENCE:-}" ] && [ "$#" -ne 1 ]; then
@@ -172,6 +225,13 @@ case "${MAVERGREEN_OBJC_ROOT_KIND:-tree}" in
 esac
 _tmp="${TMPDIR:-/tmp}"
 work="$(mktemp -d "${_tmp%/}/compat-guard.XXXXXX")"; trap 'rm -rf "$work"' EXIT
+: > "$work/provided"
+for _m in $PROVIDER_MANIFESTS; do
+  _p="$(shipyard_provided_methods "$_m")" \
+    || shipyard_die "$_m is no provider manifest this guard can read (a selector without its implementation_symbol)"
+  [ -n "$_p" ] || shipyard_die "$_m names no provided method"
+  printf '%s\n' "$_p" | sed "s|\$| $_m|" >> "$work/provided"
+done
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "SDK pinning" -- the guard
 #       honours the same sdk-pin:<glob> exemptions as the package-time rule, parsed by the same
@@ -357,6 +417,25 @@ EOF
       sel_leak=$(printf '%s\n' "$sel_leak" | grep -vxE "($ALLOW_SEL)" || true)
     fi
     sel_leak=$(printf '%s\n' "$sel_leak" | grep -v '^$' || true)
+    if [ -n "$sel_leak" ] && [ -s "$work/provided" ]; then
+      # platform: a provider's implementation is a private external in Recaulk's archive, so a linked one is
+      #           a defined (local) symbol of the unstripped binary, spelled with C's leading underscore.
+      _nm_def="$("$NM" "$x" 2>"$work/reader.err")" || shipyard_reader_die "$NM could not read $b's symbols"
+      printf '%s\n' "$_nm_def" | grep -vE '^[[:space:]]*[Uu] ' | awk '{print $NF}' | sort -u > "$work/defined"
+      _left=""
+      for _s in $sel_leak; do
+        _by="$(awk -v s="$_s" '$1 == s { m = $0; sub(/^[^ ]* [^ ]* /, "", m); print "_" $2, m }' "$work/provided" | while read -r _sym _man; do
+          grep -qxF "$_sym" "$work/defined" && { echo "$_sym $_man"; break; }
+        done)" || true
+        if [ -n "$_by" ]; then
+          echo "compat guard: $b: $_s is answered on 10.9 by the linked provider ${_by%% *} (${_by#* })"
+        else
+          _left="$_left$_s
+"
+        fi
+      done
+      sel_leak=$(printf '%s' "$_left" | grep -v '^$' || true)
+    fi
     [ -z "$sel_leak" ] || { echo "compat guard: post-10.9 ObjC selector(s) sent in $b:" >&2; printf '%s\n' "$sel_leak" | sed 's/^/  /' >&2; fail=1; }
   fi
 

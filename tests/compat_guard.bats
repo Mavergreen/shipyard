@@ -26,6 +26,32 @@ setup_file() {
   cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -framework AppKit "$FIXTURES/sel_bad.m" -o "$FIXTURES/sel_bad"
   printf '#import <AppKit/AppKit.h>\nint main(void){(void)[NSColor blackColor];return 0;}\n' > "$FIXTURES/sel_ok.m"
   cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -framework AppKit "$FIXTURES/sel_ok.m" -o "$FIXTURES/sel_ok"
+  # spec: scripts/assert_binary_compatible.sh header, MAVERICKS_OBJC_PROVIDER_MANIFESTS -- the shape a linked
+  #       Recaulk provider leaves: a hidden implementation and its selector's name, registered at activation.
+  printf '%s\n' '#import <AppKit/AppKit.h>' '#import <objc/runtime.h>' \
+    '__attribute__((visibility("hidden"))) id __shipyard_test_color_tertiary(id s, SEL c){return [NSColor grayColor];}' \
+    '__attribute__((visibility("hidden"))) id __shipyard_test_color_quaternary(id s, SEL c){return [NSColor grayColor];}' \
+    'int main(void){Class m = object_getClass([NSColor class]);' \
+    '  return !class_addMethod(m, @selector(tertiaryLabelColor), (IMP)__shipyard_test_color_tertiary, "@16@0:8")' \
+    '    || !class_addMethod(m, @selector(quaternaryLabelColor), (IMP)__shipyard_test_color_quaternary, "@16@0:8");}' \
+    > "$FIXTURES/sel_provided.m"
+  cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -framework AppKit "$FIXTURES/sel_provided.m" -o "$FIXTURES/sel_provided"
+  printf '%s\n' '#import <AppKit/AppKit.h>' \
+    'int main(void){(void)[NSColor performSelector:@selector(tertiaryLabelColor)];(void)[NSColor labelColor];return 0;}' \
+    > "$FIXTURES/sel_unprovided.m"
+  cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -framework AppKit "$FIXTURES/sel_unprovided.m" -o "$FIXTURES/sel_unprovided"
+  # platform: Recaulk's installed manifest is pretty-printed with "key" : "value"; its source is "key": "value".
+  printf '%s\n' '{' '  "schema" : 2,' '  "legacy_providers" : [ {' '    "class" : "NSWorkspace",' \
+    '    "selector" : "isVoiceOverEnabled",' '    "implementation_symbol" : "__shipyard_test_voiceover"' '  } ],' \
+    '  "providers" : [ {' '    "class" : "NSColor",' '    "methods" : [' \
+    '      { "kind" : "+", "selector" : "tertiaryLabelColor", "encoding" : "@16@0:8", "implementation_symbol" : "__shipyard_test_color_tertiary" },' \
+    '      { "kind" : "+", "selector" : "labelColor", "encoding" : "@16@0:8", "implementation_symbol" : "__shipyard_test_color_label" },' \
+    '      { "kind" : "-", "selector" : "frame", "encoding" : "{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8", "implementation_symbol" : "__shipyard_test_frame" }' \
+    '    ],' '    "super_fallbacks" : [' \
+    '      { "implementation_symbol" : "__shipyard_test_color_quaternary", "selector" : "quaternaryLabelColor" }' \
+    '    ] } ]' '}' > "$FIXTURES/objc-providers.json"
+  printf '{"schema": 2, "providers": [{"methods": [{"selector": "tertiaryLabelColor", "encoding": "@16@0:8"}]}]}\n' \
+    > "$FIXTURES/objc-providers-broken.json"
   export FIXTURES GUARD CL S9 S11 LIPO OTOOL NM STRINGS
 }
 teardown_file() { rm -rf "$FIXTURES"; }
@@ -74,6 +100,47 @@ teardown() { rm -rf "$WORK"; }
 @test "MAVERICKS_ALLOW_SELECTORS allowlists a respondsToSelector-guarded selector" {
   run env MAVERICKS_ALLOW_SELECTORS=labelColor sh "$GUARD" "$WORK/sel_bad"
   [ "$status" -eq 0 ]
+}
+
+@test "a listed selector a linked Recaulk provider answers fails with no provider manifest (iTerm2, 2026-12-20)" {
+  run env MAVERICKS_OBJC_PROVIDER_MANIFESTS= sh "$GUARD" "$WORK/sel_provided"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *tertiaryLabelColor* ]] || false
+  [[ "$output" == *quaternaryLabelColor* ]] || false
+}
+
+@test "a listed selector a linked Recaulk provider answers passes, and the guard names the provider" {
+  run env MAVERICKS_OBJC_PROVIDER_MANIFESTS="$WORK/objc-providers.json" sh "$GUARD" "$WORK/sel_provided"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"tertiaryLabelColor is answered on 10.9 by the linked provider ___shipyard_test_color_tertiary"* ]] || false
+  # spec: Recaulk's manifest -- a super_fallbacks entry names its implementation before its selector.
+  [[ "$output" == *"quaternaryLabelColor is answered on 10.9 by the linked provider ___shipyard_test_color_quaternary"* ]] || false
+}
+
+@test "a manifest answers nothing for a provider the binary did not link" {
+  run env MAVERICKS_OBJC_PROVIDER_MANIFESTS="$WORK/objc-providers.json" sh "$GUARD" "$WORK/sel_unprovided"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *tertiaryLabelColor* ]] || false
+  [[ "$output" == *"  labelColor"* ]] || false
+  [[ "$output" != *"is answered"* ]] || false
+}
+
+@test "a named provider manifest that cannot be read is cannot-measure" {
+  run env MAVERICKS_OBJC_PROVIDER_MANIFESTS="$WORK/no-such.json" sh "$GUARD" "$WORK/sel_provided"
+  [ "$status" -eq 4 ]
+  [[ "$output" == *no-such.json* ]] || false
+}
+
+@test "a provider manifest with a selector but no implementation_symbol is cannot-measure" {
+  run env MAVERICKS_OBJC_PROVIDER_MANIFESTS="$WORK/objc-providers-broken.json" sh "$GUARD" "$WORK/sel_ok"
+  [ "$status" -eq 4 ]
+  [[ "$output" == *objc-providers-broken.json* ]] || false
+}
+
+@test "MAVERICKS_OBJC_PROVIDER_MANIFESTS under MAVERGREEN_OBJC_STRICT=1 is misuse" {
+  run env MAVERGREEN_OBJC_STRICT=1 MAVERICKS_OBJC_PROVIDER_MANIFESTS="$WORK/objc-providers.json" sh "$GUARD" "$WORK/sel_ok"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *MAVERICKS_OBJC_PROVIDER_MANIFESTS* ]] || false
 }
 
 need_arm64() { [ -n "$S11" ] || skip "this clang22 has no arm64 target (the 10.9 native build is x86_64 only)"; }
