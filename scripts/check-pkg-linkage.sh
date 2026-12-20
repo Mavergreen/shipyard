@@ -127,6 +127,14 @@ for tool in NM OTOOL LIPO AR; do
   done
   unresolved="$unresolved $tool"
 done
+if [ -n "${LIPO:-}" ] && [ -s "$t/machos" ]; then
+  : > "$t/machos.read"
+  while IFS="$TAB" read -r disk inst; do
+    [ "$(shipyard_mach_kind "$disk")" != fat ] || "$LIPO" -info "$disk" > /dev/null 2>&1 || continue
+    printf '%s\t%s\n' "$disk" "$inst" >> "$t/machos.read"
+  done < "$t/machos"
+  mv "$t/machos.read" "$t/machos"
+fi
 if [ -s "$t/machos" ] && [ -n "$unresolved" ]; then
   cl="$(sh "$SELF/fetch_clang22.sh" "$SELF/../components/clang22" 2> "$t/err")" \
     || unreadable "no Mach-O reader for$unresolved: none set, no installed clang22, and fetch_clang22.sh could not fetch the pinned one"
