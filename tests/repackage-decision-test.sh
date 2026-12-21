@@ -48,14 +48,22 @@ if out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='pins.env:SWIFT_VERSION' sh "$S"
 fi
 printf '%s\n' "$out" | grep -qi 'BEFORE' || { echo "FAIL should name BEFORE: $out"; exit 1; }
 
-# spec: scripts/repackage-decision.sh -- a port whose current upstream has no -mavericks tag yet is the
-#       push's own N=1 (release.yml's auto mode); a dispatched local repackage would race it for the same
+# spec: scripts/repackage-decision.sh -- with PUSH_PUBLISHES_FIRST_RELEASE=true, a port whose current
+#       upstream has no -mavericks tag yet is the push's own N=1 (release.yml's auto mode); a dispatched local repackage would race it for the same
 #       tag, as swift#34 did on 2026-12-21: two release runs, both for 6.4.3-mavericks.1.
 up="$work/up"; mkdir "$up"; cd "$up"
 git init -q . && git config user.email t@t && git config user.name t
 printf '# x\n\n## Versioning\n\n- port\n' > INGREDIENTS.md; printf '1.2\n' > UPSTREAM_VERSION
 printf 'CLANG22_VERSION="22.1.8-mavericks.46"\n' > pins.env
 git add -A && git commit -qm one
+out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='UPSTREAM_VERSION' sh "$S")"
+[ "$out" = "DISPATCH" ] || { echo "FAIL: without PUSH_PUBLISHES_FIRST_RELEASE an untagged upstream still dispatches, for a repo whose push never publishes: $out"; exit 1; }
+out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='UPSTREAM_VERSION' PUSH_PUBLISHES_FIRST_RELEASE=false sh "$S")"
+[ "$out" = "DISPATCH" ] || { echo "FAIL: PUSH_PUBLISHES_FIRST_RELEASE=false dispatches: $out"; exit 1; }
+if out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='UPSTREAM_VERSION' PUSH_PUBLISHES_FIRST_RELEASE=yes sh "$S" 2>&1)"; then
+  echo "FAIL: PUSH_PUBLISHES_FIRST_RELEASE=yes is neither true nor false and must be refused: $out"; exit 1
+fi
+PUSH_PUBLISHES_FIRST_RELEASE=true; export PUSH_PUBLISHES_FIRST_RELEASE
 out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='UPSTREAM_VERSION' sh "$S")"
 [ "$out" = "SKIP=upstream-unreleased" ] || { echo "FAIL: an ingredient bump on a port whose upstream 1.2 has no -mavericks tag is the push's N=1 to publish, not a repackage: $out"; exit 1; }
 git tag 1.2-mavericks.1
@@ -65,6 +73,7 @@ printf '# x\n\n## Versioning\n\n- rt: port rt/UPSTREAM_VERSION\n' > INGREDIENTS.
 git add -A && git commit -qm two
 out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='' sh "$S")"
 [ "$out" = "SKIP=upstream-unreleased" ] || { echo "FAIL: a named port product's declared upstream file (rt 1.3, untagged) decides too: $out"; exit 1; }
+unset PUSH_PUBLISHES_FIRST_RELEASE
 
 cd /
 echo "PASS: repackage-decision"
