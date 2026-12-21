@@ -150,7 +150,6 @@ sdk-names shipyard tests/fetch-clang22-sdk-test.sh
 sdk-names shipyard tests/install-products-test.sh
 standalone ca-certs ca-certs
 standalone cctools cctools
-standalone cmake cmake
 standalone codex-cli codex-cli
 standalone fd fd
 standalone jdk-25 jdk25
