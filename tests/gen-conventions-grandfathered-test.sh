@@ -40,8 +40,10 @@ SH
 cat > "$work/bin/otool" <<'SH'
 #!/bin/sh
 case "$1:$2" in -l:*/dangle) printf '%s:\nLoad command 0\n          cmd LC_LOAD_DYLIB\n         name @rpath/libgone.dylib (offset 24)\n' "$2"; exit 0 ;; esac
-[ "$1" = -hv ] || exit 0
-printf '%s:\nMach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\nMH_MAGIC_64   ARM64        ALL  0x00     EXECUTE     0          0 0x00000000\n' "$2"
+case "$1" in
+  -h) printf '%s:\nMach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\n 0xfeedfacf 16777228          0  0x00           2     0          0 0x00000000\n' "$2" ;;
+  -hv) printf '%s:\nMach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\nMH_MAGIC_64   ARM64        ALL  0x00     EXECUTE     0          0 0x00000000\n' "$2" ;;
+esac
 SH
 cat > "$work/bin/nm" <<'SH'
 #!/bin/sh
@@ -54,7 +56,7 @@ cat > "$work/bin/ar" <<'SH'
 #!/bin/sh
 case "$1" in
   t) echo recaulk.o ;;
-  x) printf '\317\372\355\376' > "$3" ;;
+  x) printf '\317\372\355\376\014\000\000\001\000\000\000\000' > "$3" ;;
 esac
 SH
 chmod +x "$work/bin/lipo" "$work/bin/otool" "$work/bin/nm" "$work/bin/ar"
