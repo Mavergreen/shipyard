@@ -16,6 +16,11 @@ on:
         type: string
         required: false
         default: "release.yml"
+      push-publishes-first-release:
+        description: "true when the caller's push itself publishes <upstream>-mavericks.1 for an untagged upstream: then an ingredient bump before that release dispatches nothing, instead of racing the push for the same tag."
+        type: boolean
+        required: false
+        default: false
       dispatch-field:
         description: "A -f key=value passed to the dispatched workflow to request a repackage."
         type: string
@@ -45,6 +50,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           DISPATCH_WORKFLOW: ${{ inputs.dispatch-workflow }}
           DISPATCH_FIELD: ${{ inputs.dispatch-field }}
+          PUSH_PUBLISHES_FIRST_RELEASE: ${{ inputs.push-publishes-first-release }}
         run: |
           set -eu
           SCR="$SHIPYARD_SCRIPTS"

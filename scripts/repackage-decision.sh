@@ -5,16 +5,21 @@
 #                   OWN_UPSTREAM_PATHS (newline/space-separated paths or path:KEY entries, may be
 #                   empty)
 #                   BEFORE (pre-push git rev) -- required only when a path:KEY entry's file changed
+#                   PUSH_PUBLISHES_FIRST_RELEASE (optional: true when the caller's push itself publishes
+#                   <upstream>-mavericks.1 for an untagged upstream; default false)
 #          stdout:  DISPATCH  or  SKIP=<reason>
 #          Decides whether a build-ingredient bump should DISPATCH a repackage: did the repo's OWN
 #          upstream ALSO change? If so it's a new-upstream (N=1), owned by the repo's own
 #          new-upstream path -> SKIP. Otherwise -> DISPATCH (workflow_dispatch computes N+1 and
 #          publishes inline). An entry may be a PATH ("components/tailscale/version") or a KEY INSIDE
-#          A PATH ("pins.env:SWIFT_VERSION"). An ingredient bump on a port product (versioning.sh, in
-#          the current directory's repo) whose current upstream has no -mavericks tag yet
+#          A PATH ("pins.env:SWIFT_VERSION"). With PUSH_PUBLISHES_FIRST_RELEASE=true, an ingredient bump
+#          on a port product (versioning.sh, in the current directory's repo) whose current upstream
+#          has no -mavericks tag yet
 #          (release-version.sh --mode auto names an untagged tag) -> SKIP=upstream-unreleased: the
 #          push itself publishes that N=1, and a dispatched repackage would race it for the same
-#          tag. A version it cannot derive leaves the decision as it was, saying so on stderr.
+#          tag. A version it cannot derive leaves the decision as it was, saying so on stderr. Unset,
+#          an untagged upstream still dispatches: a repo whose push never publishes (one released only
+#          by a dispatched upstream_release) needs that dispatch to ship N=1 at all.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Release notes" --
 #       the path:KEY form exists because the swift repos keep every pin in one shared file
 #       (pins.env), where path-level ownership cannot tell the upstream pin from an ingredient pin;
@@ -53,6 +58,11 @@ if [ -n "${OWN_UPSTREAM_PATHS:-}" ]; then
     esac
   done
 fi
+case "${PUSH_PUBLISHES_FIRST_RELEASE:-false}" in
+  true) ;;
+  false|'') echo "DISPATCH"; exit 0 ;;
+  *) echo "repackage-decision: PUSH_PUBLISHES_FIRST_RELEASE is '$PUSH_PUBLISHES_FIRST_RELEASE', not true or false" >&2; exit 2 ;;
+esac
 SELF="$(cd "$(dirname "$0")" && pwd)"
 TAB="$(printf '\t')"
 decl="$(sh "$SELF/versioning.sh" 2>/dev/null)" || decl=""
