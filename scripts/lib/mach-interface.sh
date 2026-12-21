@@ -19,7 +19,7 @@
 #          <kind> is the load command (version_min_macosx, or build_version <platform>). Symbols pass through
 #          shipyard_rust_sym_normalize; in dylib and id paths "-<16 lowercase hex>." reads "-H.". A static
 #          archive prints only its Mach-O members' export and import lines; other members are skipped.
-#          Readers: NM, else shipyard_mach_nm's llvm-nm; OTOOL and LIPO, else the llvm-otool and llvm-lipo
+#          Readers: NM, else shipyard_mach_nm's llvm-nm; OTOOL, else the llvm-otool
 #          beside the chosen llvm-otool or llvm-nm, else an installed clang22's or clang22-cross's
 #          (SHIPYARD_MG_PREFIX, default /usr/local/mavergreen); AR when it is an llvm-ar (Apple's ar refuses the
 #          x N this runs), else llvm-ar likewise. Never one from PATH.
@@ -211,18 +211,7 @@ _mi_thin() {
   [ -n "$_mi_ft" ] || _mi_die "$_mi_O -hv shows no Mach header"
   _mi_a="${3:-}"
   if [ -z "$_mi_a" ]; then
-    _mi_a="$(awk '$1 ~ /^MH_(MAGIC|CIGAM)/ { print $2 ":" $3; exit }' "$_mi_t/h")"
-    case "$_mi_a" in
-      I386:ALL) _mi_a=i386 ;;
-      X86_64:ALL) _mi_a=x86_64 ;;
-      X86_64:Haswell) _mi_a=x86_64h ;;
-      ARM64:ALL) _mi_a=arm64 ;;
-      ARM64:E) _mi_a=arm64e ;;
-      ARM64_32:*) _mi_a=arm64_32 ;;
-      ARM:ALL) _mi_a=arm ;;
-      ARM:V[0-9]*) _mi_a="armv$(printf '%s' "${_mi_a#ARM:V}" | tr 'A-Z' 'a-z')" ;;
-      *) _mi_die "$_mi_O -hv names cputype and cpusubtype $_mi_a, not i386, x86_64, x86_64h, arm64, arm64e, arm64_32 or an arm" ;;
-    esac
+    _mi_a="$(shipyard_mach_thin_arch "$1")" || _mi_die "no Mach header to name its arch"
   fi
   if [ "$2" = members ]; then _mi_syms "$1" "$_mi_a" yes; return 0; fi
   "$_mi_O" -l "$1" > "$_mi_t/l" 2> "$_mi_t/err" || _mi_die "$_mi_O -l"
@@ -276,18 +265,15 @@ _mi_file() {
     thin) _mi_thin "$1" "$2" ;;
     archive) _mi_archive "$1" ;;
     fat)
-      "$_mi_L" -archs "$1" > "$_mi_t/archs" 2> "$_mi_t/err" || _mi_die "$_mi_L -archs"
-      _mf_as="$(shipyard_lipo_archs < "$_mi_t/archs")"
-      [ -n "$_mf_as" ] || _mi_die "$_mi_L -archs names no architecture"
-      for _mf_a in $_mf_as; do
-        _mf_s="$(mktemp "$_mi_t/slice.XXXXXX")" || _mi_die "mktemp"
-        "$_mi_L" -thin "$_mf_a" "$1" -output "$_mf_s" 2> "$_mi_t/err" || _mi_die "$_mi_L -thin $_mf_a"
+      _mf_d="$(mktemp -d "$_mi_t/fat.XXXXXX")" || _mi_die "mktemp"
+      shipyard_fat_slices "$1" "$_mf_d" > "$_mf_d.list" 2> "$_mi_t/err" || _mi_die "its fat header"
+      while IFS="$(printf '\t')" read -r _mf_a _mf_s; do
         case "$(shipyard_mach_kind "$_mf_s"):$2" in
           thin:*) _mi_thin "$_mf_s" "$2" "$_mf_a" ;;
           archive:full) _mi_archive "$_mf_s" ;;
           *) _mi_die "its $_mf_a slice is neither Mach-O nor an archive" ;;
         esac
-      done ;;
+      done < "$_mf_d.list" ;;
     *) _mi_die "not Mach-O" ;;
   esac
 }
@@ -299,7 +285,6 @@ shipyard_mach_interface() (
   _mi_N="$(shipyard_mach_nm)"
   if [ -z "${NM:-}" ] && { [ "$_mi_N" = nm ] || [ "$_mi_N" = llvm-nm ]; }; then echo "mach-interface: no pinned llvm-nm (set NM, or install clang22 under ${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen})" >&2; exit 2; fi
   _mi_O="${OTOOL:-}"; [ -n "$_mi_O" ] || _mi_O="$(_mi_tool otool)" || exit 2
-  _mi_L="${LIPO:-}"; [ -n "$_mi_L" ] || _mi_L="$(_mi_tool lipo)" || exit 2
   _mi_A="${AR:-}"; case "${_mi_A##*/}" in *llvm-ar*) ;; *) _mi_A="$(_mi_tool ar)" || exit 2 ;; esac
   _mi_t="$(mktemp -d "${TMPDIR:-/tmp}/mach-interface.XXXXXX")" || { echo "mach-interface: cannot make a temporary directory" >&2; exit 2; }
   trap 'rm -rf "$_mi_t"' EXIT

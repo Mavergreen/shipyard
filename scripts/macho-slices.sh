@@ -3,7 +3,8 @@
 #   usage: [LIPO=<lipo>] [OTOOL=<otool>] macho-slices.sh FILE
 #          Prints one line per distinct (arch, filetype, minos, sdk) in FILE: "<arch> <filetype> <minos> <sdk>",
 #          "-" where a slice records no version load command (a kext), "?" for a missing field. <arch> is
-#          the name lipo -thin takes, the same from either lipo (armv7em, never llvm-lipo's thumbv7em). A static
+#          the name Apple's lipo prints (armv7em, never llvm-lipo's thumbv7em), or "cputype:cpusubtype" for a
+#          slice it has no name for; a fat file's slices are named and cut by its own header. A static
 #          archive yields one line per distinct pair across its members. Exit 0 with lines; 1 if FILE is
 #          not Mach-O; 2 on a usage error; 4 if a reader (LIPO or OTOOL) is missing or failed on a file
 #          the other reader already read, which a caller must not mistake for 1.
@@ -28,11 +29,13 @@ reader_died() { echo "macho-slices: $1 could not read $f" >&2; cat "$t/err" >&2;
 command -v "$LIPO" >/dev/null 2>&1 || reader_died "$LIPO (not found)"
 command -v "$OTOOL" >/dev/null 2>&1 || reader_died "$OTOOL (not found)"
 info="$("$LIPO" -info "$f" 2>/dev/null)" || exit 1
-archs="$(printf '%s\n' "$info" | sed -n 's/.*: //p' | shipyard_lipo_archs)"
-[ -n "$archs" ] || exit 1
-for a in $archs; do
-  s="$f"
-  case "$info" in Architectures*) "$LIPO" -thin "$a" "$f" -output "$t/$a" >/dev/null 2>"$t/err" || reader_died "$LIPO -thin $a"; s="$t/$a" ;; esac
+case "$info" in
+  Architectures*) shipyard_fat_slices "$f" "$t" > "$t/slices" 2>"$t/err" || reader_died "its fat header" ;;
+  *) hd="$("$OTOOL" -h "$f" 2>"$t/err")" || reader_died "$OTOOL -h"
+     a="$(printf '%s\n' "$hd" | shipyard_mach_header_arch)" || exit 1
+     printf '%s\t%s\n' "$a" "$f" > "$t/slices" ;;
+esac
+while IFS='	' read -r a s; do
   # platform: `otool -hv` prints the header table; the filetype is the 5th column of its data row. An
   #           archive prints one table per member, and every member of one arch shares a filetype.
   hv="$("$OTOOL" -hv "$s" 2>"$t/err")" || reader_died "$OTOOL -hv"
@@ -49,4 +52,4 @@ for a in $archs; do
     inv && kind == "LC_BUILD_VERSION" && $1 == "minos" { mn = $2; next }
     inv && $1 == "sdk" { sd = $2; next }
     END { flush(); if (!seen) print a, ft, "-", "-" }' | sort -u
-done
+done < "$t/slices"

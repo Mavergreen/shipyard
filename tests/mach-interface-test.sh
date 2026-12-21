@@ -217,17 +217,18 @@ printf '\177ELF one\n' > "$w/e1.o"; printf '\177ELF two\n' > "$w/e2.o"
 pair elf1.a elf2.a libe.a; level "archive without Mach-O members" bytes libe.a
 echo "ok: archives"
 
-armhdr() {  # $1 = cpusubtype as an octal byte (017 V7M, 020 V7EM), $2 = output: a header-only 32-bit ARM Mach-O object
-  printf "\316\372\355\376\014\000\000\000\\$1\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000" > "$2"
-}
-armhdr 017 "$w/armm.o"; armhdr 020 "$w/armem.o"
-"$CL/bin/llvm-ar" rcs "$w/armm.a" "$w/armm.o"; "$CL/bin/llvm-ar" rcs "$w/armem.a" "$w/armem.o"
-"$CL/bin/llvm-lipo" -create "$w/armem.a" "$w/armm.a" -output "$w/fatarm.a"
-"$CL/bin/llvm-lipo" -create "$w/armem.o" "$w/armm.o" -output "$w/fatarm.o"
-for f in fatarm.a fatarm.o armem.o; do
+. "$here/lib/fat-fixtures.sh"
+for st in 14 15 16 17 18; do thin32 12 "$st" "$w/s$st.o"; "$CL/bin/llvm-ar" rcs "$w/s$st.a" "$w/s$st.o"; done
+"$CL/bin/llvm-lipo" -create "$w/s14.a" "$w/s15.a" "$w/s16.a" "$w/s17.a" "$w/s18.a" -output "$w/fatarm.a"
+mkfat 32 "$w/fatarm.o" "$w/s14.o" "$w/s15.o" "$w/s16.o" "$w/s17.o" "$w/s18.o"
+thin64 16777223 3 "$w/x.o"; thin64 16777228 2 "$w/a.o"; mkfat 64 "$w/fat64.o" "$w/x.o" "$w/a.o"
+for f in fatarm.a fatarm.o fat64.o s17.o s18.o; do
   rc=0; ( shipyard_mach_interface "$w/$f" ) > /dev/null 2> "$w/err" || rc=$?
-  [ "$rc" -eq 0 ] || fail "Cortex-M $f (llvm-lipo calls its slices thumbv7em and thumbv7m, -thin takes armv): exit $rc: $(cat "$w/err")"
+  [ "$rc" -eq 0 ] || fail "Cortex-M or 64-bit fat $f (subtype 17 has no llvm-lipo name; 18 none anywhere): exit $rc: $(cat "$w/err")"
 done
+head -c 40 "$w/fatarm.o" > "$w/trunc.o"
+rc=0; ( shipyard_mach_interface "$w/trunc.o" ) > /dev/null 2> "$w/err" || rc=$?
+[ "$rc" -eq 2 ] && grep -q truncated "$w/err" || fail "a truncated fat header: exit $rc, want 2 naming it: $(cat "$w/err")"
 echo "ok: Cortex-M slices and members"
 
 dd if="$w/base.dylib" of="$w/trunc.dylib" bs=64 count=1 2>/dev/null; chmod +x "$w/trunc.dylib"
