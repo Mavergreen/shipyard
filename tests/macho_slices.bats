@@ -50,16 +50,16 @@ teardown() { [ -z "${WORK:-}" ] || rm -rf "$WORK"; }
 @test "fat Cortex-M files and archives: every slice named as Apple's lipo does, from the fat header, not lipo's names" {
   . "$BATS_TEST_DIRNAME/lib/fat-fixtures.sh"
   set --
-  for st in 14 15 16 17 18; do
+  for st in 14 15 16 17 20; do
     thin32 12 "$st" "$WORK/s$st.o"; "$CL/bin/llvm-ar" rcs "$WORK/s$st.a" "$WORK/s$st.o"
     set -- "$@" "$WORK/s$st"
   done
-  mkfat 32 "$WORK/fatarm.o" "$WORK/s14.o" "$WORK/s15.o" "$WORK/s16.o" "$WORK/s17.o" "$WORK/s18.o"
-  "$LIPO" -create "$WORK/s14.a" "$WORK/s15.a" "$WORK/s16.a" "$WORK/s17.a" "$WORK/s18.a" -output "$WORK/fatarm.a"
+  mkfat 32 "$WORK/fatarm.o" "$WORK/s14.o" "$WORK/s15.o" "$WORK/s16.o" "$WORK/s17.o" "$WORK/s20.o"
+  "$LIPO" -create "$WORK/s14.a" "$WORK/s15.a" "$WORK/s16.a" "$WORK/s17.a" "$WORK/s20.a" -output "$WORK/fatarm.a"
   for f in fatarm.o fatarm.a; do
     run sh "$S" "$WORK/$f"
     [ "$status" -eq 0 ]
-    [ "$(printf '%s\n' "$output" | LC_ALL=C sort | tr '\n' ' ')" = "12:18 OBJECT - - armv6m OBJECT - - armv7em OBJECT - - armv7m OBJECT - - armv8m.main OBJECT - - " ]
+    [ "$(printf '%s\n' "$output" | LC_ALL=C sort | tr '\n' ' ')" = "12:20 OBJECT - - armv6m OBJECT - - armv7em OBJECT - - armv7m OBJECT - - armv8m.main OBJECT - - " ]
   done
   thin64 16777228 2 "$WORK/a.o"; thin64 16777223 3 "$WORK/x.o"; mkfat 64 "$WORK/fat64.o" "$WORK/x.o" "$WORK/a.o"
   run sh "$S" "$WORK/fat64.o"

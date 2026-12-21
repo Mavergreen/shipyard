@@ -218,13 +218,13 @@ pair elf1.a elf2.a libe.a; level "archive without Mach-O members" bytes libe.a
 echo "ok: archives"
 
 . "$here/lib/fat-fixtures.sh"
-for st in 14 15 16 17 18; do thin32 12 "$st" "$w/s$st.o"; "$CL/bin/llvm-ar" rcs "$w/s$st.a" "$w/s$st.o"; done
-"$CL/bin/llvm-lipo" -create "$w/s14.a" "$w/s15.a" "$w/s16.a" "$w/s17.a" "$w/s18.a" -output "$w/fatarm.a"
-mkfat 32 "$w/fatarm.o" "$w/s14.o" "$w/s15.o" "$w/s16.o" "$w/s17.o" "$w/s18.o"
+for st in 14 15 16 17 20; do thin32 12 "$st" "$w/s$st.o"; "$CL/bin/llvm-ar" rcs "$w/s$st.a" "$w/s$st.o"; done
+"$CL/bin/llvm-lipo" -create "$w/s14.a" "$w/s15.a" "$w/s16.a" "$w/s17.a" "$w/s20.a" -output "$w/fatarm.a"
+mkfat 32 "$w/fatarm.o" "$w/s14.o" "$w/s15.o" "$w/s16.o" "$w/s17.o" "$w/s20.o"
 thin64 16777223 3 "$w/x.o"; thin64 16777228 2 "$w/a.o"; mkfat 64 "$w/fat64.o" "$w/x.o" "$w/a.o"
-for f in fatarm.a fatarm.o fat64.o s17.o s18.o; do
+for f in fatarm.a fatarm.o fat64.o s17.o s20.o; do
   rc=0; ( shipyard_mach_interface "$w/$f" ) > /dev/null 2> "$w/err" || rc=$?
-  [ "$rc" -eq 0 ] || fail "Cortex-M or 64-bit fat $f (subtype 17 has no llvm-lipo name; 18 none anywhere): exit $rc: $(cat "$w/err")"
+  [ "$rc" -eq 0 ] || fail "Cortex-M or 64-bit fat $f (subtype 17 has no llvm-lipo name; 20 none anywhere): exit $rc: $(cat "$w/err")"
 done
 head -c 40 "$w/fatarm.o" > "$w/trunc.o"
 rc=0; ( shipyard_mach_interface "$w/trunc.o" ) > /dev/null 2> "$w/err" || rc=$?

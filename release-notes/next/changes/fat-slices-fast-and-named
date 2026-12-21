@@ -1,0 +1,1 @@
+The Mach-O readers cut a large fat archive's slices in seconds, refuse an empty or overlapping slice, and name every architecture Apple's lipo names.
