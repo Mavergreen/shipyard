@@ -10,7 +10,11 @@
 #          upstream ALSO change? If so it's a new-upstream (N=1), owned by the repo's own
 #          new-upstream path -> SKIP. Otherwise -> DISPATCH (workflow_dispatch computes N+1 and
 #          publishes inline). An entry may be a PATH ("components/tailscale/version") or a KEY INSIDE
-#          A PATH ("pins.env:SWIFT_VERSION").
+#          A PATH ("pins.env:SWIFT_VERSION"). An ingredient bump on a port product (versioning.sh, in
+#          the current directory's repo) whose current upstream has no -mavericks tag yet
+#          (release-version.sh --mode auto names an untagged tag) -> SKIP=upstream-unreleased: the
+#          push itself publishes that N=1, and a dispatched repackage would race it for the same
+#          tag. A version it cannot derive leaves the decision as it was, saying so on stderr.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Release notes" --
 #       the path:KEY form exists because the swift repos keep every pin in one shared file
 #       (pins.env), where path-level ownership cannot tell the upstream pin from an ingredient pin;
@@ -49,4 +53,19 @@ if [ -n "${OWN_UPSTREAM_PATHS:-}" ]; then
     esac
   done
 fi
+SELF="$(cd "$(dirname "$0")" && pwd)"
+TAB="$(printf '\t')"
+decl="$(sh "$SELF/versioning.sh" 2>/dev/null)" || decl=""
+while IFS="$TAB" read -r short scheme _file; do
+  [ "$scheme" = port ] || continue
+  tag="$(sh "$SELF/release-version.sh" --product "$short" --mode auto 2>/dev/null)" || {
+    echo "repackage-decision: cannot derive $short's release tag, so whether the push publishes it is unknown" >&2
+    continue
+  }
+  if [ -n "$tag" ] && [ -z "$(git tag --list "$tag")" ]; then
+    echo "SKIP=upstream-unreleased"; exit 0
+  fi
+done <<EOF2
+$decl
+EOF2
 echo "DISPATCH"
