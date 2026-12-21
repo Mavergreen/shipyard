@@ -218,7 +218,10 @@ _mi_thin() {
       X86_64:Haswell) _mi_a=x86_64h ;;
       ARM64:ALL) _mi_a=arm64 ;;
       ARM64:E) _mi_a=arm64e ;;
-      *) _mi_die "$_mi_O -hv names cputype and cpusubtype $_mi_a, not i386, x86_64, x86_64h, arm64 or arm64e" ;;
+      ARM64_32:*) _mi_a=arm64_32 ;;
+      ARM:ALL) _mi_a=arm ;;
+      ARM:V[0-9]*) _mi_a="armv$(printf '%s' "${_mi_a#ARM:V}" | tr 'A-Z' 'a-z')" ;;
+      *) _mi_die "$_mi_O -hv names cputype and cpusubtype $_mi_a, not i386, x86_64, x86_64h, arm64, arm64e, arm64_32 or an arm" ;;
     esac
   fi
   if [ "$2" = members ]; then _mi_syms "$1" "$_mi_a" yes; return 0; fi
@@ -274,7 +277,7 @@ _mi_file() {
     archive) _mi_archive "$1" ;;
     fat)
       "$_mi_L" -archs "$1" > "$_mi_t/archs" 2> "$_mi_t/err" || _mi_die "$_mi_L -archs"
-      _mf_as="$(cat "$_mi_t/archs")"
+      _mf_as="$(shipyard_lipo_archs < "$_mi_t/archs")"
       [ -n "$_mf_as" ] || _mi_die "$_mi_L -archs names no architecture"
       for _mf_a in $_mf_as; do
         _mf_s="$(mktemp "$_mi_t/slice.XXXXXX")" || _mi_die "mktemp"

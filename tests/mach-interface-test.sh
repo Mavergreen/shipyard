@@ -217,6 +217,19 @@ printf '\177ELF one\n' > "$w/e1.o"; printf '\177ELF two\n' > "$w/e2.o"
 pair elf1.a elf2.a libe.a; level "archive without Mach-O members" bytes libe.a
 echo "ok: archives"
 
+armhdr() {  # $1 = cpusubtype as an octal byte (017 V7M, 020 V7EM), $2 = output: a header-only 32-bit ARM Mach-O object
+  printf "\316\372\355\376\014\000\000\000\\$1\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000" > "$2"
+}
+armhdr 017 "$w/armm.o"; armhdr 020 "$w/armem.o"
+"$CL/bin/llvm-ar" rcs "$w/armm.a" "$w/armm.o"; "$CL/bin/llvm-ar" rcs "$w/armem.a" "$w/armem.o"
+"$CL/bin/llvm-lipo" -create "$w/armem.a" "$w/armm.a" -output "$w/fatarm.a"
+"$CL/bin/llvm-lipo" -create "$w/armem.o" "$w/armm.o" -output "$w/fatarm.o"
+for f in fatarm.a fatarm.o armem.o; do
+  rc=0; ( shipyard_mach_interface "$w/$f" ) > /dev/null 2> "$w/err" || rc=$?
+  [ "$rc" -eq 0 ] || fail "Cortex-M $f (llvm-lipo calls its slices thumbv7em and thumbv7m, -thin takes armv): exit $rc: $(cat "$w/err")"
+done
+echo "ok: Cortex-M slices and members"
+
 dd if="$w/base.dylib" of="$w/trunc.dylib" bs=64 count=1 2>/dev/null; chmod +x "$w/trunc.dylib"
 pair base.dylib trunc.dylib
 [ "$rc" -eq 2 ] || fail "truncated Mach-O: exit $rc, want 2 (out: $out; err: $err)"

@@ -47,6 +47,22 @@ teardown() { [ -z "${WORK:-}" ] || rm -rf "$WORK"; }
   [[ "$output" == "x86_64 OBJECT 10.9 "* ]] || false
 }
 
+@test "a fat Cortex-M file and archive: llvm-lipo's thumbv7em and thumbv7m slices read by their armv names" {
+  for s in 017:m 020:em; do
+    printf "\316\372\355\376\014\000\000\000\\${s%%:*}\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000" > "$WORK/arm${s#*:}.o"
+    "$CL/bin/llvm-ar" rcs "$WORK/arm${s#*:}.a" "$WORK/arm${s#*:}.o"
+  done
+  "$LIPO" -create "$WORK/armem.o" "$WORK/armm.o" -output "$WORK/fatarm.o"
+  "$LIPO" -create "$WORK/armem.a" "$WORK/armm.a" -output "$WORK/fatarm.a"
+  "$LIPO" -info "$WORK/fatarm.a" | grep -q thumbv7em  # the fixture is only a test while llvm-lipo says thumbv7em
+  for f in fatarm.o fatarm.a; do
+    run sh "$S" "$WORK/$f"
+    [ "$status" -eq 0 ]
+    [ "$output" = "armv7m OBJECT - -
+armv7em OBJECT - -" ]
+  done
+}
+
 @test "not Mach-O: exit 1" {
   printf 'hello\n' > "$WORK/t"
   run sh "$S" "$WORK/t"

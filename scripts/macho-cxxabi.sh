@@ -66,7 +66,7 @@ read_slice() {
 read_member() {
 if _ma="$(thin_arch "$1")"; then read_slice "$1" "$_ma"; return; fi
   _mi="$("$LIPO" -info "$1" 2>"$t/err")" || reader_died "$LIPO -info"
-  _marchs="$(printf '%s\n' "$_mi" | sed -n 's/.*: //p' | xargs)"
+  _marchs="$(printf '%s\n' "$_mi" | sed -n 's/.*: //p' | shipyard_lipo_archs)"
   [ -n "$_marchs" ] || reader_died "$LIPO -info"
   for _ma in $_marchs; do
     _ms="$1"
@@ -97,7 +97,7 @@ if is_archive "$f"; then
   exit 0
 fi
 info="$("$LIPO" -info "$f" 2>/dev/null)" || exit 1
-archs="$(printf '%s\n' "$info" | sed -n 's/.*: //p' | xargs)"
+archs="$(printf '%s\n' "$info" | sed -n 's/.*: //p' | shipyard_lipo_archs)"
 [ -n "$archs" ] || exit 1
 for a in $archs; do
   s="$f"

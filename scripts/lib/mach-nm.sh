@@ -8,7 +8,11 @@
 #          name, never the host's: GNU ar and nm cannot read Mach-O, and GNU ar mangles Darwin archives
 #          whose members share a name. shipyard_mach_nm is shipyard_mach_tool nm. SHIPYARD_MACH_HOST
 #          replaces uname -s (test-only).
+#          shipyard_lipo_archs reads the arch names of lipo -info or -archs on stdin and prints them, on one
+#          line, as both lipos' -thin takes them: llvm-lipo prints a Cortex-M slice as thumbv7em, thumbv7m
+#          or thumbv6m, which its own -thin refuses, and Apple's lipo prints armv7em, armv7m or armv6m.
 shipyard_mach_nm() { shipyard_mach_tool nm; }
+shipyard_lipo_archs() { tr ' ' '\n' | sed -n 's/^thumbv/armv/; /./p' | xargs; }
 shipyard_mach_tool() {
   case "$1" in
     # platform: guarded macOS-only call -- a name, not a call: Apple's tool runs only where uname -s is Darwin

@@ -2,7 +2,8 @@
 # platform: host-agnostic
 #   usage: [LIPO=<lipo>] [OTOOL=<otool>] macho-slices.sh FILE
 #          Prints one line per distinct (arch, filetype, minos, sdk) in FILE: "<arch> <filetype> <minos> <sdk>",
-#          "-" where a slice records no version load command (a kext), "?" for a missing field. A static
+#          "-" where a slice records no version load command (a kext), "?" for a missing field. <arch> is
+#          the name lipo -thin takes, the same from either lipo (armv7em, never llvm-lipo's thumbv7em). A static
 #          archive yields one line per distinct pair across its members. Exit 0 with lines; 1 if FILE is
 #          not Mach-O; 2 on a usage error; 4 if a reader (LIPO or OTOOL) is missing or failed on a file
 #          the other reader already read, which a caller must not mistake for 1.
@@ -27,7 +28,7 @@ reader_died() { echo "macho-slices: $1 could not read $f" >&2; cat "$t/err" >&2;
 command -v "$LIPO" >/dev/null 2>&1 || reader_died "$LIPO (not found)"
 command -v "$OTOOL" >/dev/null 2>&1 || reader_died "$OTOOL (not found)"
 info="$("$LIPO" -info "$f" 2>/dev/null)" || exit 1
-archs="$(printf '%s\n' "$info" | sed -n 's/.*: //p' | xargs)"
+archs="$(printf '%s\n' "$info" | sed -n 's/.*: //p' | shipyard_lipo_archs)"
 [ -n "$archs" ] || exit 1
 for a in $archs; do
   s="$f"

@@ -74,3 +74,16 @@ chmod +x xnm/nm
 out="$(NM="$w/xnm/nm" sh "$MC" x86.a)" || fail "llvm-nm named nm: exit $?"
 [ "$out" = "x86_64 defines ___cxa_throw visible" ] || fail "llvm-nm named nm: got '$out'"
 echo "ok: an llvm-nm by any name skips embedded bitcode"
+
+armhdr() {  # $1 = cpusubtype as an octal byte (017 V7M, 020 V7EM), $2 = output: a header-only 32-bit ARM Mach-O object
+  printf "\316\372\355\376\014\000\000\000\\$1\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000" > "$2"
+}
+armhdr 017 armm.o; armhdr 020 armem.o; "$AR" rcs armm.a armm.o; "$AR" rcs armem.a armem.o
+"$LIPO" -create armem.a armm.a -output fatarm.a
+"$LIPO" -info fatarm.a | grep -q thumbv7em || fail "this llvm-lipo names armv7em as Apple's does; the fixture tests nothing: $("$LIPO" -info fatarm.a)"
+sh "$MC" fatarm.a > /dev/null 2> err && rc=0 || rc=$?
+[ "$rc" -eq 0 ] || fail "a fat archive of thumbv7em and thumbv7m slices: exit $rc, want 0: $(cat err)"
+"$LIPO" -create armem.o armm.o -output fatarm.o; "$AR" rcs fatmember.a fatarm.o
+sh "$MC" fatmember.a > /dev/null 2> err && rc=0 || rc=$?
+[ "$rc" -eq 0 ] || fail "an archive whose member is a fat thumbv7em and thumbv7m object: exit $rc, want 0: $(cat err)"
+echo "ok: llvm-lipo's thumbv slices are thinned by their armv names"
