@@ -48,9 +48,9 @@ if out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='pins.env:SWIFT_VERSION' sh "$S"
 fi
 printf '%s\n' "$out" | grep -qi 'BEFORE' || { echo "FAIL should name BEFORE: $out"; exit 1; }
 
-# A port whose current upstream has no -mavericks tag yet: the push itself publishes N=1 (release.yml's
-# auto mode), so a dispatched local repackage would race it for the same tag. swift#34, 2026-12-21:
-# a clang22 bump landing on a new, unreleased Swift started two release runs, both for 6.4.3-mavericks.1.
+# spec: scripts/repackage-decision.sh -- a port whose current upstream has no -mavericks tag yet is the
+#       push's own N=1 (release.yml's auto mode); a dispatched local repackage would race it for the same
+#       tag, as swift#34 did on 2026-12-21: two release runs, both for 6.4.3-mavericks.1.
 up="$work/up"; mkdir "$up"; cd "$up"
 git init -q . && git config user.email t@t && git config user.name t
 printf '# x\n\n## Versioning\n\n- port\n' > INGREDIENTS.md; printf '1.2\n' > UPSTREAM_VERSION
