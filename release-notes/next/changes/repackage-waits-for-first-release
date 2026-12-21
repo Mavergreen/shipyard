@@ -1,1 +1,1 @@
-A dependency bump on a port whose new upstream has not shipped yet no longer starts a second release run racing the push's own first release for the same tag.
+A repository whose push publishes a new upstream's first release can opt in to skip the dependency-bump release that would race it for the same tag.
