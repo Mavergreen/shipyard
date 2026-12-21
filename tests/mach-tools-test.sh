@@ -32,7 +32,4 @@ for t in lipo otool nm ar strip install-name-tool; do
     || fail "Linux, no clang22: the bare llvm-$t, never the host's $t"
 done
 if shipyard_mach_tool ranlib > /dev/null 2>&1; then fail "an unknown tool is refused"; fi
-[ "$(printf 'thumbv7em thumbv7m  x86_64\n' | shipyard_lipo_archs)" = "armv7em armv7m x86_64" ] \
-  || fail "llvm-lipo's thumbv names become the armv names -thin takes: '$(printf 'thumbv7em thumbv7m x86_64\n' | shipyard_lipo_archs)'"
-[ "$(printf 'armv6m arm64 i386\n' | shipyard_lipo_archs)" = "armv6m arm64 i386" ] || fail "other arch names pass unchanged"
 echo "PASS: mach-tools"

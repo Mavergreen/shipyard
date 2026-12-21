@@ -26,16 +26,7 @@ for _r in "$NM" "$LIPO" "$OTOOL"; do
   command -v "$_r" >/dev/null 2>&1 || reader_died "$_r (not found)"
 done
 is_archive() { [ "$(dd if="$1" bs=8 count=1 2>/dev/null)" = '!<arch>' ]; }
-thin_arch() {
-  set -- $(od -An -tx1 -N12 "$1")
-  [ "$#" -eq 12 ] || return 1
-  case "$1$2$3$4:$5$6$7$8" in
-    cffaedfe:07000001) if [ "$9" = 08 ]; then echo x86_64h; else echo x86_64; fi ;;
-    cffaedfe:0c000001) if [ "$9" = 02 ]; then echo arm64e; else echo arm64; fi ;;
-    cefaedfe:07000000) echo i386 ;;
-    *) return 1 ;;
-  esac
-}
+is_fat() { case "$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n')" in cafebabe|cafebabf) return 0 ;; esac; return 1; }
 is_bitcode() {
   case "$(od -An -tx1 -N4 "$1" 2>/dev/null | tr -d ' \n')" in 4243c0de|dec0170b) return 0 ;; esac
   return 1
@@ -64,15 +55,13 @@ read_slice() {
     }' "$t/l" | LC_ALL=C sort -u
 }
 read_member() {
-if _ma="$(thin_arch "$1")"; then read_slice "$1" "$_ma"; return; fi
-  _mi="$("$LIPO" -info "$1" 2>"$t/err")" || reader_died "$LIPO -info"
-  _marchs="$(printf '%s\n' "$_mi" | sed -n 's/.*: //p' | shipyard_lipo_archs)"
-  [ -n "$_marchs" ] || reader_died "$LIPO -info"
-  for _ma in $_marchs; do
-    _ms="$1"
-    case "$_mi" in Architectures*) "$LIPO" -thin "$_ma" "$1" -output "$t/mt.$_ma" >/dev/null 2>"$t/err" || reader_died "$LIPO -thin $_ma"; _ms="$t/mt.$_ma" ;; esac
-    read_slice "$_ms" "$_ma"
-  done
+  if ! is_fat "$1"; then
+    _ma="$(shipyard_mach_thin_arch "$1")" || { : > "$t/err"; reader_died "its Mach header (member $1)"; }
+    read_slice "$1" "$_ma"; return
+  fi
+  _md="$(mktemp -d "$t/mf.XXXXXX")"
+  shipyard_fat_slices "$1" "$_md" > "$_md.list" 2>"$t/err" || reader_died "the fat header of member $1"
+  while IFS='	' read -r _ma _ms; do read_slice "$_ms" "$_ma"; done < "$_md.list"
 }
 read_archive() {
   case "$1" in /*) _ar="$1" ;; *) _ar="$PWD/$1" ;; esac
@@ -97,10 +86,10 @@ if is_archive "$f"; then
   exit 0
 fi
 info="$("$LIPO" -info "$f" 2>/dev/null)" || exit 1
-archs="$(printf '%s\n' "$info" | sed -n 's/.*: //p' | shipyard_lipo_archs)"
-[ -n "$archs" ] || exit 1
-for a in $archs; do
-  s="$f"
-  case "$info" in Architectures*) "$LIPO" -thin "$a" "$f" -output "$t/$a" >/dev/null 2>"$t/err" || reader_died "$LIPO -thin $a"; s="$t/$a" ;; esac
+case "$info" in
+  Architectures*) shipyard_fat_slices "$f" "$t" > "$t/slices" 2>"$t/err" || reader_died "its fat header" ;;
+  *) a="$(shipyard_mach_thin_arch "$f")" || exit 1; printf '%s\t%s\n' "$a" "$f" > "$t/slices" ;;
+esac
+while IFS='	' read -r a s; do
   if is_archive "$s"; then _seen=0; read_archive "$s" > "$t/res"; [ "$_seen" -eq 1 ] || exit 1; LC_ALL=C sort -u "$t/res"; else read_slice "$s" "$a"; fi
-done
+done < "$t/slices"

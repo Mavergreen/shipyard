@@ -75,15 +75,20 @@ out="$(NM="$w/xnm/nm" sh "$MC" x86.a)" || fail "llvm-nm named nm: exit $?"
 [ "$out" = "x86_64 defines ___cxa_throw visible" ] || fail "llvm-nm named nm: got '$out'"
 echo "ok: an llvm-nm by any name skips embedded bitcode"
 
-armhdr() {  # $1 = cpusubtype as an octal byte (017 V7M, 020 V7EM), $2 = output: a header-only 32-bit ARM Mach-O object
-  printf "\316\372\355\376\014\000\000\000\\$1\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000" > "$2"
-}
-armhdr 017 armm.o; armhdr 020 armem.o; "$AR" rcs armm.a armm.o; "$AR" rcs armem.a armem.o
-"$LIPO" -create armem.a armm.a -output fatarm.a
-"$LIPO" -info fatarm.a | grep -q thumbv7em || fail "this llvm-lipo names armv7em as Apple's does; the fixture tests nothing: $("$LIPO" -info fatarm.a)"
+. "$here/lib/fat-fixtures.sh"
+for st in 14 15 16 17; do thin32 12 "$st" "s$st.o"; "$AR" rcs "s$st.a" "s$st.o"; done
+"$LIPO" -create s14.a s15.a s16.a s17.a -output fatarm.a
 sh "$MC" fatarm.a > /dev/null 2> err && rc=0 || rc=$?
-[ "$rc" -eq 0 ] || fail "a fat archive of thumbv7em and thumbv7m slices: exit $rc, want 0: $(cat err)"
-"$LIPO" -create armem.o armm.o -output fatarm.o; "$AR" rcs fatmember.a fatarm.o
+[ "$rc" -eq 0 ] || fail "a fat archive of Cortex-M slices, subtypes 14 to 17: exit $rc, want 0: $(cat err)"
+mkfat 32 fatarm.o s14.o s15.o s16.o s17.o; "$AR" rcs fatmember.a fatarm.o
 sh "$MC" fatmember.a > /dev/null 2> err && rc=0 || rc=$?
-[ "$rc" -eq 0 ] || fail "an archive whose member is a fat thumbv7em and thumbv7m object: exit $rc, want 0: $(cat err)"
-echo "ok: llvm-lipo's thumbv slices are thinned by their armv names"
+[ "$rc" -eq 0 ] || fail "an archive whose member is a fat Cortex-M object, subtypes 14 to 17: exit $rc, want 0: $(cat err)"
+sh "$MC" fatarm.o > /dev/null 2> err && rc=0 || rc=$?
+[ "$rc" -eq 0 ] || fail "a fat Cortex-M object, subtypes 14 to 17: exit $rc, want 0: $(cat err)"
+head -c 40 fatarm.o > trunc.o
+sh "$MC" trunc.o > /dev/null 2> err && rc=0 || rc=$?
+[ "$rc" -eq 1 ] || fail "a truncated fat file lipo -info refuses is not Mach-O, as before: exit $rc, want 1: $(cat err)"
+"$AR" rcS truncmember.a trunc.o
+sh "$MC" truncmember.a > /dev/null 2> err && rc=0 || rc=$?
+[ "$rc" -eq 4 ] && grep -q truncated err || fail "an archive member with a truncated fat header: exit $rc, want 4 naming it: $(cat err)"
+echo "ok: every fat slice is cut from its header, whatever lipo calls it"

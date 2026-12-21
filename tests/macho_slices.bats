@@ -47,20 +47,29 @@ teardown() { [ -z "${WORK:-}" ] || rm -rf "$WORK"; }
   [[ "$output" == "x86_64 OBJECT 10.9 "* ]] || false
 }
 
-@test "a fat Cortex-M file and archive: llvm-lipo's thumbv7em and thumbv7m slices read by their armv names" {
-  for s in 017:m 020:em; do
-    printf "\316\372\355\376\014\000\000\000\\${s%%:*}\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000" > "$WORK/arm${s#*:}.o"
-    "$CL/bin/llvm-ar" rcs "$WORK/arm${s#*:}.a" "$WORK/arm${s#*:}.o"
+@test "fat Cortex-M files and archives: every slice named as Apple's lipo does, from the fat header, not lipo's names" {
+  . "$BATS_TEST_DIRNAME/lib/fat-fixtures.sh"
+  set --
+  for st in 14 15 16 17 18; do
+    thin32 12 "$st" "$WORK/s$st.o"; "$CL/bin/llvm-ar" rcs "$WORK/s$st.a" "$WORK/s$st.o"
+    set -- "$@" "$WORK/s$st"
   done
-  "$LIPO" -create "$WORK/armem.o" "$WORK/armm.o" -output "$WORK/fatarm.o"
-  "$LIPO" -create "$WORK/armem.a" "$WORK/armm.a" -output "$WORK/fatarm.a"
-  "$LIPO" -info "$WORK/fatarm.a" | grep -q thumbv7em  # the fixture is only a test while llvm-lipo says thumbv7em
+  mkfat 32 "$WORK/fatarm.o" "$WORK/s14.o" "$WORK/s15.o" "$WORK/s16.o" "$WORK/s17.o" "$WORK/s18.o"
+  "$LIPO" -create "$WORK/s14.a" "$WORK/s15.a" "$WORK/s16.a" "$WORK/s17.a" "$WORK/s18.a" -output "$WORK/fatarm.a"
   for f in fatarm.o fatarm.a; do
     run sh "$S" "$WORK/$f"
     [ "$status" -eq 0 ]
-    [ "$output" = "armv7m OBJECT - -
-armv7em OBJECT - -" ]
+    [ "$(printf '%s\n' "$output" | LC_ALL=C sort | tr '\n' ' ')" = "12:18 OBJECT - - armv6m OBJECT - - armv7em OBJECT - - armv7m OBJECT - - armv8m.main OBJECT - - " ]
   done
+  thin64 16777228 2 "$WORK/a.o"; thin64 16777223 3 "$WORK/x.o"; mkfat 64 "$WORK/fat64.o" "$WORK/x.o" "$WORK/a.o"
+  run sh "$S" "$WORK/fat64.o"
+  [ "$status" -eq 0 ]
+  [ "$output" = "x86_64 OBJECT - -
+arm64e OBJECT - -" ]
+  # spec: scripts/macho-slices.sh -- a fat magic lipo -info refuses is still "not Mach-O", exit 1, as before
+  head -c 40 "$WORK/fatarm.o" > "$WORK/trunc.o"
+  run sh "$S" "$WORK/trunc.o"
+  [ "$status" -eq 1 ]
 }
 
 @test "not Mach-O: exit 1" {
@@ -82,7 +91,7 @@ armv7em OBJECT - -" ]
   [[ "$output" == *"x86_64 EXECUTE 10.9 10.9"* ]] || false
   [[ "$output" == *"arm64 EXECUTE 11.0 11.3"* ]] || false
   grep -qx 'lipo -info' "$WORK/readers.log"
-  grep -qx 'lipo -thin' "$WORK/readers.log"
+  [ "$(grep -c -- -thin "$WORK/readers.log")" -eq 0 ]
   grep -qx 'otool -hv' "$WORK/readers.log"
   grep -qx 'otool -l' "$WORK/readers.log"
 }

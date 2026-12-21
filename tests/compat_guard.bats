@@ -374,9 +374,9 @@ mk_fat() {
   run env LIPO="$WORK/readers/lipo" MAVERICKS_ALLOW_ARCHS="arm64 x86_64" sh "$GUARD" "$WORK/fatok"
   [ "$status" -eq 0 ]
   [ "$(grep -c '^lipo$' "$WORK/readers.log")" -ge 2 ]
-  # spec: scripts/macho-slices.sh -- thins each of the 2 slices first; only the guard's own thin, the
-  #       3rd, fails.
-  printf '#!/bin/sh\ncase "$1" in -thin) echo x >> "%s/thins"; [ "$(wc -l < "%s/thins")" -lt 3 ] || { echo "lipo: thin broke" >&2; exit 1; } ;; esac\nexec "%s" "$@"\n' "$WORK" "$WORK" "$LIPO" > "$WORK/readers/lipo-nothin"
+  # spec: scripts/macho-slices.sh -- cuts slices by the fat header and never runs -thin, so the guard's
+  #       own thin is the one that fails.
+  printf '#!/bin/sh\ncase "$1" in -thin) echo "lipo: thin broke" >&2; exit 1 ;; esac\nexec "%s" "$@"\n' "$LIPO" > "$WORK/readers/lipo-nothin"
   chmod +x "$WORK/readers/lipo-nothin"
   run env LIPO="$WORK/readers/lipo-nothin" MAVERICKS_ALLOW_ARCHS="arm64 x86_64" sh "$GUARD" "$WORK/fatok"
   [ "$status" -eq 4 ]
