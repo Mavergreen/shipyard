@@ -48,5 +48,23 @@ if out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='pins.env:SWIFT_VERSION' sh "$S"
 fi
 printf '%s\n' "$out" | grep -qi 'BEFORE' || { echo "FAIL should name BEFORE: $out"; exit 1; }
 
+# A port whose current upstream has no -mavericks tag yet: the push itself publishes N=1 (release.yml's
+# auto mode), so a dispatched local repackage would race it for the same tag. swift#34, 2026-12-21:
+# a clang22 bump landing on a new, unreleased Swift started two release runs, both for 6.4.3-mavericks.1.
+up="$work/up"; mkdir "$up"; cd "$up"
+git init -q . && git config user.email t@t && git config user.name t
+printf '# x\n\n## Versioning\n\n- port\n' > INGREDIENTS.md; printf '1.2\n' > UPSTREAM_VERSION
+printf 'CLANG22_VERSION="22.1.8-mavericks.46"\n' > pins.env
+git add -A && git commit -qm one
+out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='UPSTREAM_VERSION' sh "$S")"
+[ "$out" = "SKIP=upstream-unreleased" ] || { echo "FAIL: an ingredient bump on a port whose upstream 1.2 has no -mavericks tag is the push's N=1 to publish, not a repackage: $out"; exit 1; }
+git tag 1.2-mavericks.1
+out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='UPSTREAM_VERSION' sh "$S")"
+[ "$out" = "DISPATCH" ] || { echo "FAIL: once 1.2-mavericks.1 is tagged, an ingredient bump is a repackage: $out"; exit 1; }
+printf '# x\n\n## Versioning\n\n- rt: port rt/UPSTREAM_VERSION\n' > INGREDIENTS.md; mkdir rt; printf '1.3\n' > rt/UPSTREAM_VERSION
+git add -A && git commit -qm two
+out="$(CHANGED='pins.env' OWN_UPSTREAM_PATHS='' sh "$S")"
+[ "$out" = "SKIP=upstream-unreleased" ] || { echo "FAIL: a named port product's declared upstream file (rt 1.3, untagged) decides too: $out"; exit 1; }
+
 cd /
 echo "PASS: repackage-decision"
