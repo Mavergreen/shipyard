@@ -3191,7 +3191,7 @@ counts.
 
 **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
 finding that predates fleet's `pkg-conformance` (widened), `no-system-packager`, `macos-runner-declared`, `modern-smoke` and `macos-needs-linux-first`, conformance's `cxxabi` and `no-standalone`, and `shell-portability`'s unchecked subshell, under the check names `artifact-conformance`,
-`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names`, `release-decision` (fleet's `release-decision-used`), `deviations-valid`, `linux-gate-runs-notes`, `checkout-full-history`, `upstream-file-both-places`, `state-recorded-before-appcast`, `state-recorded`, `renovate-extract-literal`, `hook-no-exit`, `hook-root-guard`, `no-handwritten-requires`, `vm-hand-list` (fleet's `vm-installs-closure`), `macos-long` and `macos-unscoped` (fleet's `macos-job-shape`), `job-name` (fleet's `job-names`), `trust-line`, `macho-linkage` and `version-check-if-merged` (a warning until repos opt in); a line, like a declared deviation, excuses its finding. An
+`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names`, `release-decision` (fleet's `release-decision-used`), `deviations-valid`, `linux-gate-runs-notes`, `checkout-full-history`, `upstream-file-both-places`, `state-recorded-before-appcast`, `state-recorded`, `renovate-extract-literal`, `hook-no-exit`, `hook-root-guard`, `no-handwritten-requires`, `vm-hand-list` (fleet's `vm-installs-closure`), `macos-long` and `macos-unscoped` (fleet's `macos-job-shape`), `job-name` (fleet's `job-names`), `trust-line`, `macho-linkage` and `version-check-if-merged` (a warning until repos opt in) and `retry-release-called` (a warning while callers are added); a line, like a declared deviation, excuses its finding. An
 `unchecked-subshell` line is keyed per tracked path (`unchecked-subshell <repo> <path>`): that path's findings warn, and a new path fails, but a path already listed may gain one unnoticed. A
 `cxxabi` line is keyed per installed path (`cxxabi <repo> <path>`, spaces as `%20`), so a new path with a
 second runtime in a grandfathered repo still fails. A `standalone` line is keyed per product
@@ -3257,7 +3257,7 @@ commit's own run publishes, or if another run of the release for the commit is q
 (`runner-retry-still-due.sh`, checked after the wait). A run the retry dispatched is never retried again.
 The re-dispatch carries the original dispatch's inputs (`redispatch-release.sh`, from the run's own
 `github.event.inputs`): recaulk 51127646042 dropped `repackage=true`, so `release-decision.sh` held it.
-Fleet's `retry-covers-runner-loss` warns on a caller without the block above. Revisit if runner
+Fleet's `retry-covers-runner-loss` warns on a caller without the block above, and `retry-release-called` on a release workflow whose publish waits on a macOS job with no caller at all. Revisit if runner
 losses outlast one retry, or if GitHub starts re-queuing them itself.
 
 **The settled check (coalesced ingredient bumps).** A repo whose ingredients are products of other

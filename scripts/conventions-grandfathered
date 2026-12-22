@@ -131,6 +131,15 @@ modern-smoke swift release.yml:modern-smoke
 packager stevedore build/oracle-pkg.sh
 renovate-extract-literal drydock .github/renovate.json
 renovate-extract-literal nodejs-24 .github/renovate.json
+retry-release-called ca-certs .github/workflows/release.yml
+retry-release-called clang-22 .github/workflows/release.yml
+retry-release-called drydock .github/workflows/release.yml
+retry-release-called golang-126 .github/workflows/release.yml
+retry-release-called golang-127 .github/workflows/release.yml
+retry-release-called make .github/workflows/release.yml
+retry-release-called mandoc .github/workflows/release.yml
+retry-release-called stevedore .github/workflows/release.yml
+retry-release-called swift .github/workflows/release.yml
 sdk-names fleet internal/check/rules_sdk_test.go
 sdk-names shipyard scripts/product-names
 sdk-names shipyard tests/fetch-clang22-sdk-test.sh

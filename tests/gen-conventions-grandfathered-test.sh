@@ -135,6 +135,10 @@ mksrc foxtrot yes; mkrel foxtrot updater
 mksrc golf yes; mkrel golf throws archive
 mksrc hotel yes cxxdecl; mkrel hotel throws archive
 mksrc lima yes; mkrel lima dangle
+# spec: scripts/gen-conventions-grandfathered.sh -- lima's publish waits only on a job whose runs-on fleet cannot
+#       read, which fleet reports as an info: line, never grandfathered: no retry-release-called lima line.
+printf '  probe:\n    runs-on: ${{ needs.build.outputs.runner }}\n    steps:\n      - run: true\n  publish:\n    needs: [probe]\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n' >> "$work/src/lima/.github/workflows/release.yml"
+(cd "$work/src/lima" && git add -A && git -c user.name=t -c user.email=t@t commit -q -m probe) || exit 1
 # spec: scripts/gen-conventions-grandfathered.sh -- standalone is found in the latest release: india's pkg
 #       installs its product with no standalone archive beside it; juliet's carries one.
 { cat "$here/../scripts/product-names"; printf 'india dev.mavergreen.india india\njuliet dev.mavergreen.juliet juliet\n'; } > "$work/product-names"
@@ -160,7 +164,8 @@ mksrc juliet yes; mkprod juliet yes
 #       workflow that reads tags from a shallow checkout, sets MAVERICKS_UPSTREAM_FILE in one job but
 #       not another, and records state after sign_and_appcast.sh; a job named ver, a macOS job with no
 #       timeout on push, a guest job that installs a registered product's pkg by hand, no ## Trust, and a
-#       version check that never asks whether a merge publishes, and a script that names a retired SDK.
+#       version check that never asks whether a merge publishes, a script that names a retired SDK, and a
+#       publish that waits on a macOS job with no retry-release.yml caller (charlie's does too).
 #       lima ships a tool that loads a library nothing provides.
 mksrc kilo yes; k="$work/src/kilo"; mkdir -p "$k/tests" "$k/build" "$k/scripts"
 printf '1.2.3\n' > "$k/UPSTREAM_VERSION"
@@ -168,6 +173,7 @@ printf '#!/bin/sh\ngrep -qx 1.2.3 UPSTREAM_VERSION\n' > "$k/tests/version-test.s
 printf '      - run: sh tests/version-test.sh\n' >> "$k/.github/workflows/release.yml"
 printf '      - run: sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest x\n' >> "$k/.github/workflows/release.yml"
 printf '      - run: sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product kilo --version 1 --sha x --publishing no\n' >> "$k/.github/workflows/release.yml"
+printf '  publish:\n    needs: [build]\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n' >> "$k/.github/workflows/release.yml"
 printf '#!/bin/sh\n/usr/bin/clang -c x.c\n' > "$k/build/build.sh"
 printf '#!/bin/sh\n' > "$k/scripts/clone_pinned.sh"
 printf '#!/bin/sh\nls /usr/local/mavergreen/sdk%s\n' 109 > "$k/scripts/old-sdk.sh"
@@ -299,6 +305,8 @@ modern-smoke lima release.yml:modern-smoke
 no-handwritten-requires kilo build/preinstall-hook.sh
 release-decision kilo .github/workflows/release.yml
 renovate-extract-literal kilo .github/renovate.json
+retry-release-called charlie .github/workflows/release.yml
+retry-release-called kilo .github/workflows/release.yml
 sdk-names kilo scripts/old-sdk.sh
 standalone india india
 state-recorded kilo .github/workflows/release.yml
