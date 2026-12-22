@@ -185,6 +185,16 @@ chk 0 "::warning title=as-main shadow::as-main-shadow verdict=unknown reason=no 
 R="$w/shadow"; LOCAL_RELEASE=true; export LOCAL_RELEASE
 chk 0 "as-main-shadow verdict=unknown reason=release-decision: --as-main with LOCAL_RELEASE=true" \
   "shadow: a decision that cannot be asked is unknown, and the job still passes" --product x --version 20261124.1 --sha HEAD --publishing no
+unset LOCAL_RELEASE
+# spec: scripts/check-release-version.sh "as-main shadow" -- an unknown says the failing script's own headline and
+#       its first detail line, not whatever explanation line stderr happened to end on (ca-certs 51189190875)
+saved_releases="$MAVERICKS_RELEASES"; unset MAVERICKS_RELEASES
+printf '#!/bin/sh\necho "To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable." >&2\nexit 4\n' > "$w/nogh"
+chmod +x "$w/nogh"
+MAVERICKS_GH="$w/nogh"; export MAVERICKS_GH
+chk 0 "as-main-shadow verdict=unknown reason=release-needed: gh could not read repos/{owner}/{repo}/releases -- refusing to decide (To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.)" \
+  "shadow: a step with no token is unknown, and says why" --product x --version 20261124.1 --sha HEAD --publishing no
+unset MAVERICKS_GH; MAVERICKS_RELEASES="$saved_releases"; export MAVERICKS_RELEASES
 unset LOCAL_RELEASE GITHUB_EVENT_NAME
 chk 0 "not publishing" "shadow: only a pull request" --product x --version 20261124.1 --sha HEAD --publishing no
 grep -qF "as-main-shadow" "$w/out" && { echo "FAIL: a push printed the shadow"; cat "$w/out"; exit 1; }

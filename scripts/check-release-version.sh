@@ -115,7 +115,12 @@ if [ "$PUBLISHING" = no ] && [ -z "$IF_MERGED" ] && [ "${GITHUB_EVENT_NAME:-}" =
     shadow warning "unknown reason=no as-main decision for this repo"
   elif ! (cd "$ROOT" && sh "$SELF/release-decision.sh" --product "$PRODUCT" ${GITHUB_REPOSITORY:+--repo "$GITHUB_REPOSITORY"} --as-main) \
       > "$_sw/decision" 2> "$_sw/err"; then
-    shadow warning "unknown reason=$(tail -n 1 "$_sw/err")"
+    # spec: tests/check-release-version-test.sh "a step with no token" -- the family's scripts print a "name: " headline
+    #       with indented detail under it, so the reason is the last headline and its first detail line, else the tail
+    _why="$(awk '/^[a-z][a-z0-9-]*: / { h = $0; d = ""; next }
+      h != "" && d == "" && /^[ \t]/ { d = $0; sub(/^[ \t]+/, "", d) }
+      END { if (h == "") exit 1; if (d != "") h = h " (" d ")"; print h }' "$_sw/err")" || _why="$(tail -n 1 "$_sw/err")"
+    shadow warning "unknown reason=$_why"
   else
     _av="$(sed -n 's/^as_main_version=//p' "$_sw/decision")"; _am="$(sed -n 's/^as_main_mode=//p' "$_sw/decision")"
     _ar="$(sed -n 's/^as_main_reason=//p' "$_sw/decision")"
