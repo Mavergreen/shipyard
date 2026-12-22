@@ -18,7 +18,7 @@ mkdir -p "$DIR"
 
 rows="$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --paginate \
          --jq '.jobs[] | select(.status == "completed" and .conclusion != "skipped")
-               | [.id, (if .runner_id != null or ((.steps // []) | length) > 0 then "ran" else "never" end),
+               | [.id, (if (.runner_id // 0) != 0 or ((.steps // []) | length) > 0 then "ran" else "never" end),
                   (.conclusion // "none"), (.name // "")] | @tsv')" \
   || { echo "fetch_run_logs: cannot list the jobs of $REPO run $RUN" >&2; exit 1; }
 [ -n "$rows" ] || { echo "fetch_run_logs: run $RUN has no finished job -- nothing to scan is not a pass" >&2; exit 1; }
@@ -27,7 +27,8 @@ rows="$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --paginate \
 #           response at all ("the response contains terminal escape sequences") -- which is how
 #           openssh's first scan died. On a failure, gh's own stderr says why; guessing a reason here
 #           once sent the diagnosis the wrong way.
-# platform: a job with no runner and no steps never started and has no log: report it and skip it.
+# platform: a job with no runner and no steps never started and has no log: report it and skip it. GitHub
+#           reports such a job's runner_id as null or as 0 (drydock run 51113137932, job 157841111953).
 tab="$(printf '\t')"
 n=0
 while IFS="$tab" read -r id ran concl name; do
