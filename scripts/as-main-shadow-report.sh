@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: host-agnostic (a maintainer's or coordinator's tool: needs gh, never runs in a build)
+# platform: host-agnostic -- a maintainer's or coordinator's tool that needs gh; no build runs it
 #   usage: as-main-shadow-report.sh --since YYYY-MM-DD [--today YYYY-MM-DD] [--org ORG] [--job REGEX]
 #          Sweeps ORG's (default Mavergreen) pull_request runs created since --since for the as-main shadow
 #          lines check-release-version.sh writes, read as annotations of each run's version-check job (a job
@@ -43,7 +43,6 @@ while IFS= read -r repo; do
       printf '%s\n' "$name" | grep -qiE -- "$JOB" || continue
       gh_or_die api "repos/$ORG/$repo/check-runs/$job/annotations" \
         --jq '.[] | select(.message | startswith("as-main-shadow ")) | .message' > "$work/notes"
-      # as-main-shadow verdict=V [version=X] reason=R
       sed -n 's/^as-main-shadow verdict=\([^ ]*\) \(version=\([^ ]*\) \)\{0,1\}reason=\(.*\)$/\1	\3	\4/p' "$work/notes" \
         | while IFS= read -r l; do printf '%s\t%s\t%s\t%s\n' "$repo" "$pr" "$run" "$l"; done >> "$work/lines"
     done < "$work/jobs"

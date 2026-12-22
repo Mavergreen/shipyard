@@ -9,7 +9,7 @@ S="$here/../scripts/as-main-shadow-report.sh"
 _tmp="${TMPDIR:-/tmp}"
 w="$(mktemp -d "${_tmp%/}/as-main-shadow-report-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 mkdir -p "$w/bin"
-# A fake gh answers as gh would after its --jq: repos, a repo's pull_request runs, a run's jobs, a job's annotations.
+# spec: scripts/as-main-shadow-report.sh -- it reads gh only through --jq, so a fake gh answers with what each --jq prints
 cat > "$w/bin/gh" <<'GH'
 #!/bin/sh
 printf '%s\n' "$*" >> "$FAKE/calls"
