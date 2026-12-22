@@ -96,6 +96,9 @@ jobs:
           RELEASE_WORKFLOW: ${{ inputs.release-workflow }}
           RUN_ID: ${{ github.run_id }}
           HEAD_SHA: ${{ github.sha }}
+          # spec: scripts/redispatch-release.sh -- QUEUE 343: the retry carries the original dispatch's inputs
+          EVENT: ${{ github.event_name }}
+          DISPATCH_INPUTS: ${{ toJSON(github.event.inputs) }}
         run: |
           set -eu
           echo "::warning title=no runner::${ANSWER#RETRY=} cancelled with no runner; re-dispatching $RELEASE_WORKFLOW once in 10 minutes"
@@ -106,4 +109,4 @@ jobs:
             --jq '.workflow_runs[] | {id, status}' > "$runs"
           due="$(sh "$SHIPYARD_SCRIPTS/runner-retry-still-due.sh" "$HEAD_SHA" "$main" "$runs" "$RUN_ID")"
           if [ "$due" != GO ]; then echo "::notice title=no runner::${due#SKIP=}"; exit 0; fi
-          gh workflow run "$RELEASE_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main
+          sh "$SHIPYARD_SCRIPTS/redispatch-release.sh" "$RELEASE_WORKFLOW"

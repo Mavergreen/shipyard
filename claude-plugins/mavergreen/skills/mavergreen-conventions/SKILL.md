@@ -3255,6 +3255,8 @@ published because a gate job ended `cancelled` with no step run (no runner ever 
 (`runner-retry-decision.sh`). It does not dispatch if `main` moved past the run's commit, since that
 commit's own run publishes, or if another run of the release for the commit is queued or running
 (`runner-retry-still-due.sh`, checked after the wait). A run the retry dispatched is never retried again.
+The re-dispatch carries the original dispatch's inputs (`redispatch-release.sh`, from the run's own
+`github.event.inputs`): recaulk 51127646042 dropped `repackage=true`, so `release-decision.sh` held it.
 Fleet's `retry-covers-runner-loss` warns on a caller without the block above. Revisit if runner
 losses outlast one retry, or if GitHub starts re-queuing them itself.
 
