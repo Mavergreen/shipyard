@@ -114,6 +114,9 @@ mkrel() {  # $1 = name, $2 = tool|throws|dangle|updater|none: where the pkg's ar
   printf '\317\372\355\376\014\000\000\001\000\000\000\000\002\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000' > "$m"
   "$STEVEDORE" component --root "$st" --identifier "dev.mavergreen.$1" --version 1 --install-location / \
     --mtime 1700000000 --out "$r/$1-1.pkg" >/dev/null || { echo "FAIL: stevedore could not build $1's fixture pkg"; exit 1; }
+  [ "${3:-}" = archive ] || return 0
+  ta="$work/tar-$1"; mkdir -p "$ta/$1-1/bin"; cp "$m" "$ta/$1-1/bin/$2"
+  (cd "$ta" && tar -czf "$r/$1-1-macos-x86_64.tar.gz" "$1-1") || { echo "FAIL: could not build $1's fixture archive"; exit 1; }
 }
 mksrc alpha yes; mksrc bravo no; mksrc charlie yes
 # spec: scripts/gen-conventions-grandfathered.sh -- linux-gate comes from fleet's findings: every
@@ -125,9 +128,12 @@ mksrc delta yes; mkrel delta tool
 mksrc echo yes decl; mkrel echo none
 mksrc foxtrot yes; mkrel foxtrot updater
 # spec: scripts/gen-conventions-grandfathered.sh -- cxxabi is found in the latest release's pkgs, one
-#       line per undeclared path; a cxxabi:<glob> declaration keeps a path off the list.
-mksrc golf yes; mkrel golf throws
-mksrc hotel yes cxxdecl; mkrel hotel throws
+#       line per undeclared path; a cxxabi:<glob> declaration keeps a path off the list. A standalone
+#       archive's entry is named by the path its pkg installs, as check-artifact-conformance.sh looks it up
+#       (clang-22's libcxx22-22.1.8-mavericks.48/lib/libc++abi.1.dylib, 2026-12-22, was listed by its
+#       archive path), so golf's archive adds no line and hotel's declaration covers its archive too.
+mksrc golf yes; mkrel golf throws archive
+mksrc hotel yes cxxdecl; mkrel hotel throws archive
 mksrc lima yes; mkrel lima dangle
 # spec: scripts/gen-conventions-grandfathered.sh -- standalone is found in the latest release: india's pkg
 #       installs its product with no standalone archive beside it; juliet's carries one.
@@ -154,7 +160,7 @@ mksrc juliet yes; mkprod juliet yes
 #       workflow that reads tags from a shallow checkout, sets MAVERICKS_UPSTREAM_FILE in one job but
 #       not another, and records state after sign_and_appcast.sh; a job named ver, a macOS job with no
 #       timeout on push, a guest job that installs a registered product's pkg by hand, no ## Trust, and a
-#       version check that never asks whether a merge publishes.
+#       version check that never asks whether a merge publishes, and a script that names a retired SDK.
 #       lima ships a tool that loads a library nothing provides.
 mksrc kilo yes; k="$work/src/kilo"; mkdir -p "$k/tests" "$k/build" "$k/scripts"
 printf '1.2.3\n' > "$k/UPSTREAM_VERSION"
@@ -164,6 +170,7 @@ printf '      - run: sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest x\n' >> "
 printf '      - run: sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product kilo --version 1 --sha x --publishing no\n' >> "$k/.github/workflows/release.yml"
 printf '#!/bin/sh\n/usr/bin/clang -c x.c\n' > "$k/build/build.sh"
 printf '#!/bin/sh\n' > "$k/scripts/clone_pinned.sh"
+printf '#!/bin/sh\nls /usr/local/mavergreen/sdk%s\n' 109 > "$k/scripts/old-sdk.sh"
 printf '# Build ingredients\n\n## Conformance deviations\n\n- no-such-check: a key no rule reads\n' > "$k/INGREDIENTS.md"
 printf '#!/bin/sh\nsh "$SHIPYARD_SCRIPTS/stage_product.sh" --product kilo --preinstall-hook build/preinstall-hook.sh --postinstall-hook build/postinstall-hook.sh\n' > "$k/build/package.sh"
 printf '#!/bin/sh\n_rc=0\n[ -f "$ROOT/usr/local/mavergreen/lima/mavergreen.plist" ] || _rc=1\nlaunchctl load /Library/LaunchDaemons/kilo.plist || _rc=1\n[ "$_rc" -eq 0 ]\n' > "$k/build/preinstall-hook.sh"
@@ -292,6 +299,7 @@ modern-smoke lima release.yml:modern-smoke
 no-handwritten-requires kilo build/preinstall-hook.sh
 release-decision kilo .github/workflows/release.yml
 renovate-extract-literal kilo .github/renovate.json
+sdk-names kilo scripts/old-sdk.sh
 standalone india india
 state-recorded kilo .github/workflows/release.yml
 state-recorded-before-appcast kilo .github/workflows/publish.yml

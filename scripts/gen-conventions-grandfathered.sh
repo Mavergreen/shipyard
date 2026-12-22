@@ -10,7 +10,7 @@
 #          whose rules find every line), and prints what the rules that consult it (no-system-packager's
 #          packager, macos-runner, artifact-conformance, modern-smoke, linux-gate, shell-portability's
 #          unchecked-subshell, upstream-literal, tests-enumerated, apple-clang, clone-pinned,
-#          release-decision, version-check-if-merged, and under their own names deviations-valid's unknown keys, linux-gate-runs-notes,
+#          release-decision, version-check-if-merged, sdk-names, and under their own names deviations-valid's unknown keys, linux-gate-runs-notes,
 #          checkout-full-history, upstream-file-both-places, state-recorded-before-appcast, state-recorded,
 #          renovate-extract-literal, hook-no-exit, hook-root-guard, no-handwritten-requires, vm-installs-closure's
 #          vm-hand-list, macos-job-shape's macos-long and macos-unscoped, job-names' job-name and trust-line,
@@ -42,6 +42,7 @@ MAVERGREEN_FLEET="$(sh "$ROOT/scripts/fetch_fleet.sh" "$ROOT/components/fleet")"
   || { echo "gen-conventions-grandfathered: cannot get the pinned mavergreen-fleet, without which no macos-runner or linux-gate line is found" >&2; exit 1; }
 export MAVERGREEN_FLEET
 . "$tmp/scripts/deviation-reason.sh"
+. "$tmp/scripts/lib/standalone-tree.sh"
 { echo shipyard; gh repo list Mavergreen --no-archived --limit 500 --json name -q '.[].name' </dev/null; } | sort -u > "$tmp/repos"
 while read -r repo; do
   [ "$repo" != .github ] || continue
@@ -83,6 +84,7 @@ while read -r repo; do
         -e "s|^\([^ :]*\): no-vendored-clone-pinned: .*|clone-pinned $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: release-decision-used: .*|release-decision $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: version-check-if-merged: .*|version-check-if-merged $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: sdk-names: .*|sdk-names $repo \1|p" \
         -e "s|^INGREDIENTS.md:[0-9]*: deviations-valid: \"\([^\"]*\)\" is no deviation any check reads.*|deviations-valid $repo \1|p" \
         -e "s|^[^ ]*:[0-9]*: linux-gate-runs-notes: macOS job \([^ ]*\) starts .*|linux-gate-runs-notes $repo \1|p" \
         -e "s|^[^ ]*:[0-9]*: checkout-full-history: job \([^ ]*\) runs .*|checkout-full-history $repo \1|p" \
@@ -117,10 +119,13 @@ while read -r repo; do
     echo "gen-conventions-grandfathered: cannot read what Mavergreen/$repo $tag shipped: $(cat "$tmp/err")" >&2; exit 1
   fi
   grep '^deviation ' "$tmp/facts" > "$tmp/devs" || :
-  awk '$1 == "cxxabi-defines" || $1 == "cxxabi-loads" { print $3 }' "$tmp/facts" | LC_ALL=C sort -u | while read -r p; do
-    [ -n "$(shipyard_deviation_reason "$tmp/devs" cxxabi "$(printf '%s' "$p" | sed -e 's/%20/ /g' -e 's/%25/%/g')")" ] \
-      || echo "cxxabi $repo $p"
-  done
+  # spec: scripts/check-artifact-conformance.sh "cxxabi" -- a standalone archive's entry is looked up, and
+  #       declared, by the path its pkg installs, so it is listed by that path
+  awk '$1 == "cxxabi-defines" || $1 == "cxxabi-loads" { print $2, $3 }' "$tmp/facts" | LC_ALL=C sort -u | while read -r a p; do
+    d="$(printf '%s' "$p" | sed -e 's/%20/ /g' -e 's/%25/%/g')"
+    if m="$(shipyard_standalone_entry_pkg_path "$a" "$d" 2>/dev/null)"; then d="$m"; p="$(printf '%s' "$m" | sed 's/ /%20/g')"; fi
+    [ -n "$(shipyard_deviation_reason "$tmp/devs" cxxabi "$d")" ] || echo "cxxabi $repo $p"
+  done | LC_ALL=C sort -u
   awk '$1 == "linkage" && $3 == "fail" { print "macho-linkage '"$repo"' " $4 }' "$tmp/facts"
   sh "$tmp/scripts/check-artifact-conformance.sh" < "$tmp/facts" > /dev/null 2> "$tmp/conf" || :
   if grep -q '^conformance: arm64: .* with an arm64 slice' "$tmp/conf"; then
