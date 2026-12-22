@@ -319,13 +319,6 @@ while read -r _en _eg; do
   fi
   grep -qx "$_en" "$t/nameused" || finding "INGREDIENTS.md's standalone-install-name:$_eg excuses nothing in this archive; drop it"
 done < "$t/namedevs"
-for _d in clang22 clang22-cross; do
-  _b="${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/$_d/bin"
-  [ -n "${OTOOL:-}" ] || [ ! -x "$_b/llvm-otool" ] || OTOOL="$_b/llvm-otool"
-  [ -n "${LIPO:-}" ] || [ ! -x "$_b/llvm-lipo" ] || LIPO="$_b/llvm-lipo"
-done
-[ -z "${OTOOL:-}" ] || export OTOOL
-[ -z "${LIPO:-}" ] || export LIPO
 . "$SELF/sdk-pins.sh"
 . "$SELF/deviation-reason.sh"
 printf '%s\n' "$_devs" | shipyard_deviation_facts > "$t/devfacts"

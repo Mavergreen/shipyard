@@ -206,11 +206,14 @@ teardown() { rm -rf "$WORK"; }
   [[ "$output" == *"dir.json cannot be read"* ]] || false
 }
 
-@test "MAVERGREEN_OBJC_STRICT=1 reads no installed manifest, even a malformed one" {
+@test "SHIPYARD_DEFAULT_OBJC_PROVIDERS under MAVERGREEN_OBJC_STRICT=1 is misuse; empty, it is not" {
   run env MAVERGREEN_OBJC_STRICT=1 OBJC_COMPAT="$WORK/objc-compat-clean" \
-    SHIPYARD_DEFAULT_OBJC_PROVIDERS="$WORK/objc-providers-broken.json" sh "$GUARD" "$WORK/sel_ok"
+    SHIPYARD_DEFAULT_OBJC_PROVIDERS="$WORK/objc-providers.json" sh "$GUARD" "$WORK/sel_ok"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"SHIPYARD_DEFAULT_OBJC_PROVIDERS belongs to the selector list"* ]] || false
+  run env MAVERGREEN_OBJC_STRICT=1 OBJC_COMPAT="$WORK/objc-compat-clean" SHIPYARD_DEFAULT_OBJC_PROVIDERS= \
+    sh "$GUARD" "$WORK/sel_ok"
   [ "$status" -eq 0 ]
-  [[ "$output" != *objc-providers-broken.json* ]] || false
 }
 
 @test "MAVERICKS_OBJC_PROVIDER_MANIFESTS under MAVERGREEN_OBJC_STRICT=1 is misuse" {

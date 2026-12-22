@@ -10,7 +10,8 @@
 #          llvm- tool, fetched once with SCRIPTS/fetch_clang22.sh, whose stderr goes to ERRFILE; returns 1
 #          when the fetch fails.
 #          shipyard_mach_why ERRFILE: prints the reader's own complaint from a failed
-#          shipyard_mach_interface's stderr, its first indented line, else its first line.
+#          shipyard_mach_interface's stderr, its first indented line, else its first line; for a failed
+#          fetch, fetch_clang22.sh's die line (its last "fetch_clang22: " line), not a line it forwarded.
 
 shipyard_mach_readers_resolve() {
   _mr_sib=""
@@ -45,7 +46,8 @@ shipyard_mach_readers_fetch() {
 }
 
 shipyard_mach_why() {
-  _mr_w="$(sed -n '/^[ 	][ 	]*[^ 	]/{s/^[ 	]*//;p;q;}' "$1")"
+  _mr_w="$(sed -n '/^fetch_clang22: /h; ${x;s/^fetch_clang22: /&/p;}' "$1")"
+  [ -n "$_mr_w" ] || _mr_w="$(sed -n '/^[ 	][ 	]*[^ 	]/{s/^[ 	]*//;p;q;}' "$1")"
   [ -n "$_mr_w" ] || _mr_w="$(sed -n '/[^ 	]/{s/^[ 	]*//;p;q;}' "$1")"
   printf '%s\n' "$_mr_w"
 }

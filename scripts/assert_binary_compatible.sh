@@ -20,7 +20,7 @@
 #          the declared reason and a retirement condition (Drydock's src/objc/main.m "objc-api scoped
 #          deviations"); the finding stays in the report, and the guard says which deviation applied.
 #          Exit 0 clean, 1 a check failed, 2 misuse (MAVERGREEN_OBJC_STRICT neither 1 nor unset, an
-#          analyzer knob without it, a selector knob with it, evidence for more than one binary, a
+#          analyzer knob without it, a selector knob with it (SHIPYARD_DEFAULT_OBJC_PROVIDERS included), evidence for more than one binary, a
 #          source root without evidence, a binary outside MAVERGREEN_OBJC_ROOT), 4 cannot measure.
 #          Knobs:
 #            MAVERICKS_DEVIATIONS_ROOT         the repo whose INGREDIENTS.md declares the deviations
@@ -49,6 +49,7 @@
 #                                               warning and credits nothing. Not opted in only.
 #            SHIPYARD_DEFAULT_OBJC_PROVIDERS  where the installed Recaulk's manifest is looked for
 #                                               (tests; default under /usr/local/mavergreen/recaulk).
+#                                               Not opted in only; non-empty with it is misuse.
 #            MAVERGREEN_OBJC_STRICT             1: (2) is the strict analyzer. Unset or empty: the list.
 #          Opted in only (each is misuse otherwise, never silently ignored):
 #            MAVERGREEN_OBJC_ROOT               the shipped root the analyzer resolves each binary's
@@ -139,9 +140,11 @@ if [ -n "$OBJC_STRICT" ]; then
   MAVERGREEN_OBJC_STRICT=1: a selector string is not proof that a call is guarded. Unset it, and give each send
   that the analyzer blocks but your code guards a reviewed, scoped exception: an INGREDIENTS.md \"- objc-api:<artifact
   path>: evidence=<file>#<record id> <review reason>\" deviation whose evidence record names that finding."
-  [ -z "${MAVERICKS_OBJC_PROVIDER_MANIFESTS:-}" ] || shipyard_misuse "MAVERICKS_OBJC_PROVIDER_MANIFESTS belongs to the
-  selector list: under MAVERGREEN_OBJC_STRICT=1 the analyzer credits a provider through MAVERGREEN_OBJC_PROVIDER_PREFIX
-  and build evidence. Unset it."
+  for _k in MAVERICKS_OBJC_PROVIDER_MANIFESTS SHIPYARD_DEFAULT_OBJC_PROVIDERS; do
+    eval "_v=\${$_k:-}"
+    [ -z "$_v" ] || shipyard_misuse "$_k belongs to the selector list: under MAVERGREEN_OBJC_STRICT=1 the analyzer
+  credits a provider through MAVERGREEN_OBJC_PROVIDER_PREFIX and build evidence. Unset it."
+  done
 else
   for _k in MAVERGREEN_OBJC_ROOT MAVERGREEN_OBJC_REFERENCES MAVERGREEN_OBJC_BUILD_EVIDENCE MAVERGREEN_OBJC_PROVIDER_PREFIX \
             MAVERGREEN_OBJC_SOURCE_RECEIPT MAVERGREEN_OBJC_SOURCE_ROOT MAVERGREEN_OBJC_CRATE_SOURCES MAVERGREEN_OBJC_SDK_ROOT \
