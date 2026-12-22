@@ -10,7 +10,7 @@
 #          whose rules find every line), and prints what the rules that consult it (no-system-packager's
 #          packager, macos-runner, artifact-conformance, modern-smoke, linux-gate, shell-portability's
 #          unchecked-subshell, upstream-literal, tests-enumerated, apple-clang, clone-pinned,
-#          release-decision, and under their own names deviations-valid's unknown keys, linux-gate-runs-notes,
+#          release-decision, version-check-if-merged, and under their own names deviations-valid's unknown keys, linux-gate-runs-notes,
 #          checkout-full-history, upstream-file-both-places, state-recorded-before-appcast, state-recorded,
 #          renovate-extract-literal, hook-no-exit, hook-root-guard, no-handwritten-requires, vm-installs-closure's
 #          vm-hand-list, macos-job-shape's macos-long and macos-unscoped, job-names' job-name and trust-line,
@@ -82,6 +82,7 @@ while read -r repo; do
         -e "s|^\([^ :]*\):[0-9]*: apple-clang-declared: .*|apple-clang $repo \1|p" \
         -e "s|^\([^ :]*\): no-vendored-clone-pinned: .*|clone-pinned $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: release-decision-used: .*|release-decision $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: version-check-if-merged: .*|version-check-if-merged $repo \1|p" \
         -e "s|^INGREDIENTS.md:[0-9]*: deviations-valid: \"\([^\"]*\)\" is no deviation any check reads.*|deviations-valid $repo \1|p" \
         -e "s|^[^ ]*:[0-9]*: linux-gate-runs-notes: macOS job \([^ ]*\) starts .*|linux-gate-runs-notes $repo \1|p" \
         -e "s|^[^ ]*:[0-9]*: checkout-full-history: job \([^ ]*\) runs .*|checkout-full-history $repo \1|p" \

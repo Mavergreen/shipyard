@@ -153,13 +153,15 @@ mksrc juliet yes; mkprod juliet yes
 #       hook that checks for another product by hand and runs launchctl outside the root guard, and a
 #       workflow that reads tags from a shallow checkout, sets MAVERICKS_UPSTREAM_FILE in one job but
 #       not another, and records state after sign_and_appcast.sh; a job named ver, a macOS job with no
-#       timeout on push, a guest job that installs a registered product's pkg by hand, and no ## Trust.
+#       timeout on push, a guest job that installs a registered product's pkg by hand, no ## Trust, and a
+#       version check that never asks whether a merge publishes.
 #       lima ships a tool that loads a library nothing provides.
 mksrc kilo yes; k="$work/src/kilo"; mkdir -p "$k/tests" "$k/build" "$k/scripts"
 printf '1.2.3\n' > "$k/UPSTREAM_VERSION"
 printf '#!/bin/sh\ngrep -qx 1.2.3 UPSTREAM_VERSION\n' > "$k/tests/version-test.sh"
 printf '      - run: sh tests/version-test.sh\n' >> "$k/.github/workflows/release.yml"
 printf '      - run: sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest x\n' >> "$k/.github/workflows/release.yml"
+printf '      - run: sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product kilo --version 1 --sha x --publishing no\n' >> "$k/.github/workflows/release.yml"
 printf '#!/bin/sh\n/usr/bin/clang -c x.c\n' > "$k/build/build.sh"
 printf '#!/bin/sh\n' > "$k/scripts/clone_pinned.sh"
 printf '# Build ingredients\n\n## Conformance deviations\n\n- no-such-check: a key no rule reads\n' > "$k/INGREDIENTS.md"
@@ -299,6 +301,7 @@ trust-line hotel INGREDIENTS.md
 trust-line kilo INGREDIENTS.md
 upstream-file-both-places kilo .github/workflows/publish.yml
 upstream-literal kilo tests/version-test.sh
+version-check-if-merged kilo .github/workflows/release.yml
 vm-hand-list kilo .github/workflows/shape.yml'
 [ "$out" = "$want" ] || { echo "FAIL: a repo with no workflows must not swallow the repos after it; delta ships an undeclared arm64 tool, echo declares one with no job, foxtrot's arm64 is its updater's; the generator lists golf, whose latest release defines ___cxa_throw, and not hotel, which declares it; india ships its product with no standalone archive, juliet with one; kilo has one line of each newer kind: got [$out]"; exit 1; }
 [ -f "$work/clones/.gen-conventions-grandfathered" ] || { echo "FAIL: the generator must mark the directory it owns"; exit 1; }
