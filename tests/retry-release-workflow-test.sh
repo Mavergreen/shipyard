@@ -65,12 +65,17 @@ lost = by.get("lost") or fail("no runner-loss decision step (id lost)")
 if lost.get("if") != "inputs.publish-result == 'skipped' && inputs.publishing == 'yes'":
     fail("the runner-loss decision must run only on a skipped publish that would have published")
 if "runner-retry-decision.sh" not in lost.get("run", ""): fail("lost step does not run runner-retry-decision.sh")
-rd = [s for s in steps if "gh workflow run" in (s.get("run") or "") and "steps.lost." in (s.get("if") or "")]
-if len(rd) != 1: fail("expected exactly one runner-loss dispatch step")
+rd = [s for s in steps if "redispatch-release.sh" in (s.get("run") or "") and "steps.lost." in (s.get("if") or "")]
+if len(rd) != 1: fail("expected exactly one runner-loss dispatch step, through redispatch-release.sh")
 r = rd[0]["run"]
-if not (r.find("sleep 600") >= 0 and r.find("sleep 600") < r.find("runner-retry-still-due.sh") < r.find("gh workflow run")):
+if "gh workflow run" in r: fail("the runner-loss dispatch must go through redispatch-release.sh, which carries the original's inputs")
+if not (r.find("sleep 600") >= 0 and r.find("sleep 600") < r.find("runner-retry-still-due.sh") < r.find("redispatch-release.sh")):
     fail("the runner-loss re-check must come after the wait and before the dispatch")
 if "-f reconcile" in r: fail("a runner-loss retry is a fresh release run, not a reconcile")
+# spec: scripts/redispatch-release.sh -- QUEUE 343: recaulk 51127646042 lost its original's repackage=true
+env = rd[0].get("env", {})
+if env.get("DISPATCH_INPUTS") != "${{ toJSON(github.event.inputs) }}" or env.get("EVENT") != "${{ github.event_name }}":
+    fail("the runner-loss dispatch must be given the original run's event name and its inputs as JSON")
 if "::warning title=no runner::" not in r: fail("the runner-loss retry must warn 'no runner'")
 print("ok: retry-release dispatches only on RETRY, with reconcile=true; a lost runner re-dispatches once, re-checked")
 PY
