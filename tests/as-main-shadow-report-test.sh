@@ -19,7 +19,9 @@ case "$*" in
     printf '11\t5\n12\t6\n' ;;
   "api repos/Mavergreen/beta/actions/runs?event=pull_request&created=>=2026-12-20&per_page=100 "*)
     printf '21\t9\n' ;;
-  "api repos/Mavergreen/gamma/actions/runs?"*) : ;;
+  "api repos/Mavergreen/gamma/actions/runs?"*) printf '31\t2\n32\t3\n' ;;
+  "api repos/Mavergreen/gamma/actions/runs/31/jobs "*) printf '311\tversion-check\n' ;;
+  "api repos/Mavergreen/gamma/actions/runs/32/jobs "*) printf '321\tversion-check\n' ;;
   "api repos/Mavergreen/alpha/actions/runs/11/jobs "*) printf '111\tversion-check\n112\tbuild\n' ;;
   "api repos/Mavergreen/alpha/actions/runs/12/jobs "*) printf '121\tversion-check\n' ;;
   "api repos/Mavergreen/beta/actions/runs/21/jobs "*) printf '211\tVersion check\n' ;;
@@ -29,6 +31,10 @@ case "$*" in
     printf 'as-main-shadow verdict=would-pass version=1.2-mavericks.2 reason=committed notes in release-notes/next/changes/\n' ;;
   "api repos/Mavergreen/beta/check-runs/211/annotations "*)
     printf 'as-main-shadow verdict=unknown reason=no as-main decision for this repo\n' ;;
+  "api repos/Mavergreen/gamma/check-runs/311/annotations "*)
+    printf 'as-main-shadow verdict=unknown reason=release-needed: gh could not read repos/Mavergreen/gamma/releases -- refusing to decide (To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.)\n' ;;
+  "api repos/Mavergreen/gamma/check-runs/321/annotations "*)
+    printf 'as-main-shadow verdict=unknown reason=    which is how an expired token or a rate limit publishes a duplicate unattended\n' ;;
   *) echo "fake gh: unexpected: $*" >&2; exit 1 ;;
 esac
 GH
@@ -44,8 +50,12 @@ has "alpha	6	12	would-pass	1.2-mavericks.2	committed notes in release-notes/next
 has "beta	9	21	unknown		no as-main decision for this repo" "an unknown repo is listed, neither green nor red"
 grep -q '112' "$FAKE/calls" && fail "only a version-check job's annotations are read"
 echo "PASS only version-check jobs are read"
-has "decided runs 2/20 across 1/10 repos; would-fail 1, would-pass 1, unknown 1 (1 repo); day 2 of 7 since 2026-12-20" "the summary counts against the criterion"
+has "decided runs 2/20 across 1/10 repos; would-fail 1, would-pass 1, unknown 3 (2 repos); day 2 of 7 since 2026-12-20" "the summary counts against the criterion"
 has "criterion: not met" "two runs meet nothing"
+# spec: scripts/as-main-shadow-report.sh "no token" -- an unknown because gh could not read releases, in the
+#       shadow's headline form or the bare tail line older shipyards printed, names a repo whose
+#       version-check step needs GH_TOKEN before it can opt in
+has "no token: 2 unknowns in 1 repo (gamma); each needs GH_TOKEN on its version-check step before it can opt in" "the no-token unknowns are counted by repo"
 has "review each would-fail line" "a would-fail is a false positive only after review"
 
 run --since 2026-12-20 --today 2026-12-27 || fail "a week later"

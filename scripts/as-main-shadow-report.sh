@@ -7,7 +7,8 @@
 #          separated:  repo  PR  run  verdict  version  reason
 #          then a summary against the shadow's exit criterion: at least 20 decided runs (would-pass or
 #          would-fail) across at least 10 repos, with no would-fail a false positive, or 7 days since --since,
-#          whichever comes first. Whether a would-fail is a false positive is for a person to judge: the
+#          whichever comes first, and how many unknowns are runs whose gh could not read releases (no GH_TOKEN
+#          on the version-check step), by repo. Whether a would-fail is a false positive is for a person to judge: the
 #          summary says so. --today (default: today, UTC) is for the count of days.
 #          Exit 0 after a sweep, 1 when gh fails, 2 on a usage error.
 # spec: tests/as-main-shadow-report-test.sh
@@ -58,12 +59,19 @@ awk -F '\t' -v since="$SINCE" -v today="$TODAY" '
   }
   $4 == "would-fail" || $4 == "would-pass" { decided++; drepo[$1] = 1 }
   $4 == "would-fail" { fail++ }  $4 == "would-pass" { pass++ }  $4 == "unknown" { unk++; urepo[$1] = 1 }
+  # spec: tests/as-main-shadow-report-test.sh "no token" -- gh could not read releases: the headline, or the bare
+  #       tail line of the release-needed.sh explanation that older shipyards printed as the reason
+  $4 == "unknown" && ($6 ~ /gh could not read/ || $6 ~ /publishes a duplicate unattended$/) {
+    tok++; if (!($1 in trepo)) { trepo[$1] = 1; tlist = tlist (tlist == "" ? "" : " ") $1 } }
   END {
     nd = 0; for (r in drepo) nd++
     nu = 0; for (r in urepo) nu++
     day = days(today) - days(since)
     printf "decided runs %d/20 across %d/10 repos; would-fail %d, would-pass %d, unknown %d (%d repo%s); day %d of 7 since %s\n", \
       decided, nd, fail, pass, unk, nu, (nu == 1 ? "" : "s"), day, since
+    if (tok > 0) { nt = 0; for (r in trepo) nt++
+      printf "no token: %d unknown%s in %d repo%s (%s); each needs GH_TOKEN on its version-check step before it can opt in\n", \
+        tok, (tok == 1 ? "" : "s"), nt, (nt == 1 ? "" : "s"), tlist }
     if (day >= 7) print "criterion: met (7 days)"
     else if (decided >= 20 && nd >= 10) print "criterion: met (20 runs across 10 repos), if no would-fail line is a false positive"
     else print "criterion: not met"
