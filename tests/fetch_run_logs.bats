@@ -4,7 +4,8 @@ bats_require_minimum_version 1.5.0
 # fetch_run_logs.sh REPO RUN_ID DIR: every FINISHED job's log in this run, one file each, for
 # scan-for-key.yml to scan. A stand-in `gh` on PATH plays the GitHub API: it answers the jobs listing
 # from $T/jobs.txt ("<id> <status> [<conclusion> [never]]" per line; a completed job defaults to success;
-# "never" means no runner and no steps, a job cancelled before any runner took it) as
+# "never" means no runner and no steps, a job cancelled before any runner took it; "never0" is the same
+# job as GitHub also reports it, runner_id 0 rather than null) as
 # the real JSON shape, run through the script's own --jq filter by real jq -- so the filter itself is
 # under test, not a copy of it -- and each log from $T/logs/<id>. Like the real gh, it refuses to
 # print a response carrying terminal escape sequences -- which every colored build log does -- unless
@@ -22,7 +23,7 @@ case "\$2" in
     q=; prev=; for a in "\$@"; do [ "\$prev" = --jq ] && q="\$a"; prev="\$a"; done
     awk 'BEGIN { printf "{\"jobs\":[" }
          { c = \$3 != "" ? "\"" \$3 "\"" : (\$2 == "completed" ? "\"success\"" : "null")
-           r = \$4 == "never" ? "\"runner_id\":null,\"steps\":[]" : "\"runner_id\":7,\"steps\":[{\"name\":\"Run\"}]"
+           r = \$4 == "never" ? "\"runner_id\":null,\"steps\":[]" : (\$4 == "never0" ? "\"runner_id\":0,\"steps\":[]" : "\"runner_id\":7,\"steps\":[{\"name\":\"Run\"}]")
            printf "%s{\"id\":%s,\"name\":\"job %s\",\"status\":\"%s\",\"conclusion\":%s,%s}", (NR > 1 ? "," : ""), \$1, \$1, \$2, c, r }
          END { print "]}" }' "$T/jobs.txt" | jq -r "\$q" ;;
   repos/acme/widget/actions/jobs/*/logs)
@@ -70,6 +71,18 @@ fetch() { sh "$ROOT/scripts/fetch_run_logs.sh" acme/widget 42 "$T/out"; }
 @test "a job cancelled before any runner took it has no log: reported on stderr, skipped, scan succeeds" {
   # drydock run 45632944677: a modern-smoke cancelled in the queue; its log 404s.
   printf '101 completed success\n102 completed cancelled never\n' > "$T/jobs.txt"
+  echo 'build log' > "$T/logs/101"                                           # no $T/logs/102
+  run --separate-stderr fetch
+  [ "$status" -eq 0 ]
+  [ -e "$T/out/job-101.log" ]
+  [ ! -e "$T/out/job-102.log" ]
+  [[ "$stderr" == *"job 102 (job 102) has no log (cancelled): nothing to scan"* ]] || false
+}
+
+@test "a job no runner took, reported with runner_id 0 and no steps, has no log either: skipped, scan succeeds" {
+  # drydock run 51113137932: modern-smoke job 157841111953 never got a runner; GitHub gave it runner_id 0, not
+  # null, so it read as having run, its log 404'd and the scan failed as a knock-on.
+  printf '101 completed success\n102 completed cancelled never0\n' > "$T/jobs.txt"
   echo 'build log' > "$T/logs/101"                                           # no $T/logs/102
   run --separate-stderr fetch
   [ "$status" -eq 0 ]
