@@ -1,0 +1,1 @@
+A release no longer fails its secret-key scan when one of its jobs was cancelled before it started.
