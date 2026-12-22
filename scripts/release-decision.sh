@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: release-decision.sh --product SHORT [--repo OWNER/NAME]
+#   usage: release-decision.sh --product SHORT [--repo OWNER/NAME] [--as-main]
 #          env in: GITHUB_EVENT_NAME, GITHUB_REF, LOCAL_RELEASE (the workflow's local_release input),
 #                  GITHUB_TRIGGERING_ACTOR else GITHUB_ACTOR (who asked: a hold yields only to a person)
 #          The one publish decision a release.yml version-check makes, on a push and on a dispatch alike, so
@@ -17,32 +17,48 @@
 #            SKIP=...        release-needed.sh's SKIP, unchanged
 #            SKIP=held       release-hold.sh: a declared hold stops every path above but one:
 #            local-release-over-hold  a local_release dispatch by a person (not a *[bot] actor) publishes N+1
+#          --as-main  what a push of this checkout to main would decide, for a pull request's merge commit: the
+#                     same four answers, printed as as_main_version= as_main_publish= as_main_mode= as_main_reason=
+#                     so no release job reading publish= can take it. It refuses (exit 2) anything that could
+#                     publish: an event other than pull_request (unset is a developer's shell), a LOCAL_RELEASE,
+#                     or GITHUB_REF=refs/heads/main.
 #          Exit 2 on a usage error; a failing helper exits non-zero and decides nothing.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A release is a declared state, not an event"
 # spec: tests/release-decision-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
-usage() { echo "usage: release-decision.sh --product SHORT [--repo OWNER/NAME]" >&2; exit 2; }
-P=""; REPO=""
+usage() { echo "usage: release-decision.sh --product SHORT [--repo OWNER/NAME] [--as-main]" >&2; exit 2; }
+P=""; REPO=""; AS_MAIN=no
 while [ $# -gt 0 ]; do
   case "$1" in
     --product) [ $# -ge 2 ] || usage; P="$2"; shift 2 ;;
     --repo) [ $# -ge 2 ] || usage; REPO="$2"; shift 2 ;;
+    --as-main) AS_MAIN=yes; shift ;;
     *) usage ;;
   esac
 done
 [ -n "$P" ] || usage
+event="${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}"
+if [ "$AS_MAIN" = yes ]; then
+  # spec: tests/release-decision-test.sh "as-main refuses" -- a pull request's answer must never be one a release job acts on
+  refuse_as_main() { echo "release-decision: --as-main $1, and --as-main runs only where nothing publishes" >&2; exit 2; }
+  case "${GITHUB_EVENT_NAME:-}" in ''|pull_request) ;; *) refuse_as_main "with GITHUB_EVENT_NAME=$GITHUB_EVENT_NAME" ;; esac
+  [ -z "${LOCAL_RELEASE:-}" ] || refuse_as_main "with LOCAL_RELEASE=$LOCAL_RELEASE"
+  [ "${GITHUB_REF:-}" != refs/heads/main ] || refuse_as_main "with GITHUB_REF=refs/heads/main"
+  event=push:refs/heads/main
+  unset GITHUB_REF  # release-needed.sh reads it; a pull request's refs/pull/N/merge is main's commit once merged
+fi
 
 mode="$(sh "$SELF/release-mode.sh")"
 scheme="$(sh "$SELF/versioning.sh" --product "$P" | cut -f1)"
 full="$(sh "$SELF/release-version.sh" --product "$P" --mode "$mode")"
 rel=no
-case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
+case "$event" in
   push:refs/heads/main|workflow_dispatch:refs/heads/main)
     # spec: scripts/release-hold.sh -- QUEUE 245: reconcile and retry dispatch local_release as github-actions[bot]
     actor="${GITHUB_TRIGGERING_ACTOR:-${GITHUB_ACTOR:-}}"
     if sh "$SELF/release-hold.sh" > /dev/null; then
-      if [ "$mode" = local ] && [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ -n "$actor" ]; then
+      if [ "$mode" = local ] && [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] && [ -n "$actor" ]; then
         case "$actor" in *'[bot]') reason=SKIP=held ;; *) rel=yes; reason=local-release-over-hold ;; esac
       else
         reason=SKIP=held
@@ -64,4 +80,5 @@ case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
     fi ;;
   *) reason=not-main ;;
 esac
-printf 'version=%s\npublish=%s\nmode=%s\nreason=%s\n' "$full" "$rel" "$mode" "$reason"
+[ "$AS_MAIN" = no ] || pre=as_main_
+printf '%sversion=%s\n%spublish=%s\n%smode=%s\n%sreason=%s\n' "${pre:-}" "$full" "${pre:-}" "$rel" "${pre:-}" "$mode" "${pre:-}" "$reason"

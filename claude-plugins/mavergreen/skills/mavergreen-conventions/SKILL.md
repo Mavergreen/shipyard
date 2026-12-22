@@ -1658,7 +1658,17 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   checks on its merge commit, so a merge that would leave main unable to release says so before it
   lands (QUEUE 280: ca-certs #11 merged with no note and every release failed for two days). A missing
   note or `kind` is a warning, since the merge may not publish; a note `release-notes.sh` would refuse
-  fails the job (openssl-35 #12). Revisit, making the warning an error too, once pull requests rarely trip it.
+  fails the job (openssl-35 #12). The warning is becoming an error where the merge publishes (2026-12-22,
+  swift 6.4.4 and shipyard v1.0.1178 each merged green and failed on main): `release-decision.sh --as-main`
+  says what main's push would decide for the merge commit, under `as_main_` keys no release job reads (it
+  refuses a push, a dispatch, a `LOCAL_RELEASE` or main's ref), and `check-release-version.sh
+  --if-merged-publishes "$as_main_publish"`, given `as_main_version` and `as_main_mode`, fails the pull
+  request without notes when it is yes, and asks for none when it is no. Until a repo opts in, every
+  pull request's `version-check` prints an `as-main-shadow` annotation of what it would have answered
+  (`unknown` where no workflow calls `release-decision.sh`), and `as-main-shadow-report.sh --since DATE`
+  counts them across the family; fleet's `version-check-if-merged` warns where a repo has not opted in.
+  Repos opt in once the shadow has seen 20 pull request runs across 10 repos with no false positive,
+  or after 7 days.
   The one exception is a **pins-only release**: since
   the last release tag no own code changed (`own-code-pathspecs.sh`'s list, with the declared upstream
   file excluded), at least one pin did (for `port`, `UPSTREAM_VERSION` and the declared upstream file;

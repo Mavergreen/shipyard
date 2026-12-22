@@ -107,11 +107,11 @@ chk 0 "::warning title=release notes::check-release-version: no release notes fo
 at 2026-11-24T13:00:00Z release-notes/next/changes/payload-fix
 chk 0 "check-release-version: ok — 20261124.1 (committed notes in release-notes/next/changes/)" \
   "a pull request with notes passes" --product x --version 20261124.1 --sha HEAD --publishing no
-grep -qF "::warning" "$w/out" && { echo "FAIL: a pull request with notes was warned"; cat "$w/out"; exit 1; }
+grep -qF "::warning title=release notes" "$w/out" && { echo "FAIL: a pull request with notes was warned"; cat "$w/out"; exit 1; }
 printf 'see `foo`\n' > "$R/release-notes/next/changes/payload-fix"; git -C "$R" commit -qam "backticks"
 chk 1 "check-release-version: release-notes/next/changes/payload-fix:" \
   "prsentence: a pull request with a bad sentence fails" --product x --version 20261124.1 --sha HEAD --publishing no
-grep -qF "::warning" "$w/out" && { echo "FAIL: a bad sentence fails a pull request, not a warning"; cat "$w/out"; exit 1; }
+grep -qF "::warning title=release notes" "$w/out" && { echo "FAIL: a bad sentence fails a pull request, not a warning"; cat "$w/out"; exit 1; }
 printf '%s\n' "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty thirty-one." \
   > "$R/release-notes/next/changes/payload-fix"; git -C "$R" commit -qam "31 words"
 chk 1 "release-notes/next/changes/payload-fix:" "prsentence: a pull request with a 31-word note fails" \
@@ -119,6 +119,76 @@ chk 1 "release-notes/next/changes/payload-fix:" "prsentence: a pull request with
 unset GITHUB_EVENT_NAME
 chk 0 "not publishing, so notes are not required" "a push that does not publish is not asked for notes" \
   --product x --version 20261124.1 --sha HEAD --publishing no
+
+# spec: scripts/check-release-version.sh --if-merged-publishes -- a pull request whose merge publishes is held to
+#       the publish's notes checks and fails; one whose merge does not publish is not asked for notes
+asmain_repo() {   # $1 = name; a self-upstream-date repo with declared state, its release recorded in RELEASES
+  empty "$1"
+  mkdir -p "$R/components/foo" "$R/.github/workflows"
+  printf '1\n' > "$R/components/foo/version"; printf '2026.1\n' > "$R/UPSTREAM_VERSION"
+  printf '# x\n\n## Versioning\n\n- self-upstream-date\n\n## Declared state\n\n- upstream: UPSTREAM_VERSION\n- foo: components/foo/version\n' > "$R/INGREDIENTS.md"
+  at 2026-10-25T12:00:00Z payload/x
+  git -C "$R" tag 20261025.1
+  RELEASES="20261025.1$(printf '\t')$(cd "$R" && sh "$here/../scripts/release-state.sh")"
+  MAVERICKS_RELEASES="$RELEASES"; export MAVERICKS_RELEASES
+}
+asmain_repo ifmerged
+at 2026-11-24T12:00:00Z payload/x
+chk 2 "--if-merged-publishes" "if-merged: only a run that does not publish asks" \
+  --product x --version 20261124.1 --sha HEAD --publishing yes --if-merged-publishes yes
+chk 2 "--if-merged-publishes" "if-merged: yes or no" --product x --version 20261124.1 --sha HEAD --publishing no --if-merged-publishes maybe
+chk 2 "" "if-merged: not with --shipping" --product x --sha HEAD --shipping --if-merged-publishes yes
+GITHUB_EVENT_NAME=pull_request; export GITHUB_EVENT_NAME
+chk 1 "check-release-version: no release notes for 20261124.1 — add release-notes/next/changes/<slug> (own code changed since 20261025.1: payload/) — merging this publishes 20261124.1" \
+  "if-merged yes: a pull request whose merge publishes fails without notes" \
+  --product x --version 20261124.1 --sha HEAD --publishing no --if-merged-publishes yes
+grep -qF "::" "$w/out" && { echo "FAIL: if-merged yes is a failure, not an annotation"; cat "$w/out"; exit 1; }
+chk 0 "check-release-version: ok — 20261124.1 (merging this does not publish, so notes are not required)" \
+  "if-merged no: a pull request whose merge does not publish passes without notes" \
+  --product x --version 20261124.1 --sha HEAD --publishing no --if-merged-publishes no
+grep -qF "::" "$w/out" && { echo "FAIL: if-merged no annotated"; cat "$w/out"; exit 1; }
+unset GITHUB_EVENT_NAME
+chk 1 "merging this publishes 20261124.1" "if-merged yes: a developer's shell asks the same" \
+  --product x --version 20261124.1 --sha HEAD --publishing no --if-merged-publishes yes
+mkdir -p "$R/release-notes/next/changes"; printf 'see `foo`\n' > "$R/release-notes/next/changes/payload-fix"
+git -C "$R" add -A; git -C "$R" commit -qm "bad note"
+chk 1 "release-notes/next/changes/payload-fix:" "if-merged no: a bad sentence still fails" \
+  --product x --version 20261124.1 --sha HEAD --publishing no --if-merged-publishes no
+echo "Fixes the payload." > "$R/release-notes/next/changes/payload-fix"; git -C "$R" commit -qam "good note"
+chk 0 "check-release-version: ok — 20261124.1 (committed notes in release-notes/next/changes/)" \
+  "if-merged yes: committed notes pass" --product x --version 20261124.1 --sha HEAD --publishing no --if-merged-publishes yes
+
+# spec: scripts/check-release-version.sh "as-main shadow" -- with no --if-merged-publishes, a pull request also says
+#       what the check would have answered had its merge's publish decision been asked, and never fails for it
+asmain_repo shadow
+printf 'run: sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product x\n' > "$R/.github/workflows/release.yml"
+git -C "$R" add -A; git -C "$R" commit -qm workflow
+at 2026-11-24T12:00:00Z payload/x
+GITHUB_EVENT_NAME=pull_request; export GITHUB_EVENT_NAME
+chk 0 "::warning title=as-main shadow::as-main-shadow verdict=would-fail version=20261124.1 reason=no release notes for 20261124.1" \
+  "shadow: a merge that publishes without notes would fail" --product x --version 20261124.1 --sha HEAD --publishing no
+grep -qF "::warning title=release notes::" "$w/out" || { echo "FAIL: the shadow replaced the advisory warning"; cat "$w/out"; exit 1; }
+at 2026-11-24T13:00:00Z release-notes/next/changes/payload-fix
+chk 0 "::notice title=as-main shadow::as-main-shadow verdict=would-pass version=20261124.1 reason=committed notes" \
+  "shadow: a merge that publishes with notes would pass" --product x --version 20261124.1 --sha HEAD --publishing no
+asmain_repo shadowskip
+printf 'run: sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product x\n' > "$R/.github/workflows/release.yml"
+git -C "$R" add -A; git -C "$R" commit -qm workflow
+v="$(cd "$R" && sh "$here/../scripts/release-version.sh" --product x --mode auto 2>/dev/null)"
+chk 0 "::notice title=as-main shadow::as-main-shadow verdict=would-pass version=$v reason=merging this does not publish (SKIP=already-released/20261025.1)" \
+  "shadow: a merge that does not publish would pass" --product x --version "$v" --sha HEAD --publishing no
+asmain_repo shadowunknown
+at 2026-11-24T12:00:00Z payload/x
+chk 0 "::warning title=as-main shadow::as-main-shadow verdict=unknown reason=no as-main decision for this repo" \
+  "shadow: a repo whose workflows never ask release-decision.sh is unknown, not green or red" \
+  --product x --version 20261124.1 --sha HEAD --publishing no
+R="$w/shadow"; LOCAL_RELEASE=true; export LOCAL_RELEASE
+chk 0 "as-main-shadow verdict=unknown reason=release-decision: --as-main with LOCAL_RELEASE=true" \
+  "shadow: a decision that cannot be asked is unknown, and the job still passes" --product x --version 20261124.1 --sha HEAD --publishing no
+unset LOCAL_RELEASE GITHUB_EVENT_NAME
+chk 0 "not publishing" "shadow: only a pull request" --product x --version 20261124.1 --sha HEAD --publishing no
+grep -qF "as-main-shadow" "$w/out" && { echo "FAIL: a push printed the shadow"; cat "$w/out"; exit 1; }
+unset MAVERICKS_RELEASES
 
 # spec: SKILL.md "Release notes" -- a note whose name the release would skip is named, on every run
 selfdate_repo badslug

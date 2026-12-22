@@ -2,6 +2,7 @@
 # platform: host-agnostic
 #   usage: check-release-version.sh --product SHORT --version V --sha SHA --publishing yes|no
 #                                   [--mode auto|local] [--root DIR] [--notes-file FILE]
+#                                   [--if-merged-publishes yes|no]
 #          Exit 0 passes, 1 refuses, 2 is a usage or checkout error. In order:
 #            1. --publishing is yes or no, --mode auto or local, and the checkout at DIR is SHA.
 #               A publishing run's GITHUB_REF, when set, is refs/heads/main.
@@ -10,6 +11,15 @@
 #            3. --publishing no passes here, after step 5's notes-directory, edited-entry and note-name
 #               checks: notes are only required of a publishing run. On a pull_request (GITHUB_EVENT_NAME)
 #               steps 6 to 8 run too, and a refusal there is a ::warning:: and exit 0.
+#               --if-merged-publishes (only with --publishing no; pass --version and --mode from
+#               release-decision.sh --as-main) replaces that warning, on any event: yes runs steps 4 to 8
+#               as a publish would, and a refusal fails, saying "merging this publishes D"; no passes once
+#               step 7's sentences pass ("merging this does not publish").
+#               as-main shadow: on a pull_request without it, a ::notice:: or ::warning:: line
+#               "as-main-shadow verdict=would-pass|would-fail|unknown [version=V] reason=..." says what yes
+#               or no would have answered, from release-decision.sh --as-main when a workflow under
+#               DIR/.github/workflows names it (else unknown: "no as-main decision for this repo"). It never
+#               changes the exit; as-main-shadow-report.sh counts these lines across the family.
 #            4. A publishing run's D is not a tag on another commit: that release is already out.
 #            5. No directory under NR (NR is release-notes/, or release-notes/SHORT/ when that exists) names
 #               a version that is not a tag: move its entries into NR/next/. NR/next/'s entries for this
@@ -39,12 +49,17 @@ set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 
 usage() {
-  echo "usage: check-release-version.sh --product SHORT --version V --sha SHA --publishing yes|no [--mode auto|local] [--root DIR] [--notes-file FILE]" >&2
+  echo "usage: check-release-version.sh --product SHORT --version V --sha SHA --publishing yes|no [--mode auto|local] [--root DIR] [--notes-file FILE] [--if-merged-publishes yes|no]" >&2
   echo "       check-release-version.sh --shipping --product SHORT --sha SHA [--mode auto|local] [--root DIR]" >&2
   exit 2
 }
 ADVISE=no
 refuse() {
+  if [ "$ADVISE" = merge-skips ]; then
+    echo "check-release-version: ok — $V (merging this does not publish, so notes are not required)"
+    exit 0
+  fi
+  [ "$IF_MERGED" != yes ] || set -- "$1 — merging this publishes ${D:-$V}"
   if [ "$ADVISE" = yes ]; then
     echo "::warning title=release notes::check-release-version: $1 (main's release after this merges refuses it)"
     exit 0
@@ -55,7 +70,7 @@ refuse() {
 #       would refuse fails a pull request too: unlike a missing note, nothing about the merge excuses it
 refuse_always() { ADVISE=no; refuse "$1"; }
 
-ROOT="."; MODE="auto"; PRODUCT=""; V=""; SHA=""; PUBLISHING=""; NOTES=""; SHIPPING=no
+ROOT="."; MODE="auto"; PRODUCT=""; V=""; SHA=""; PUBLISHING=""; NOTES=""; SHIPPING=no; IF_MERGED=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --product) [ $# -ge 2 ] || usage; PRODUCT="$2"; shift 2 ;;
@@ -66,6 +81,7 @@ while [ $# -gt 0 ]; do
     --root) [ $# -ge 2 ] || usage; ROOT="${2%/}"; shift 2 ;;
     --notes-file) [ $# -ge 2 ] || usage; NOTES="$2"; shift 2 ;;
     --shipping) SHIPPING=yes; shift ;;
+    --if-merged-publishes) [ $# -ge 2 ] || usage; IF_MERGED="$2"; shift 2 ;;
     *) echo "check-release-version: unknown option $1" >&2; usage ;;
   esac
 done
@@ -77,6 +93,10 @@ else
   case "$PUBLISHING" in yes|no) : ;; *) echo "check-release-version: --publishing must be yes or no, got '$PUBLISHING'" >&2; usage ;; esac
 fi
 case "$MODE" in auto|local) : ;; *) echo "check-release-version: --mode must be auto or local, got '$MODE'" >&2; usage ;; esac
+if [ -n "$IF_MERGED" ]; then
+  [ "$PUBLISHING" = no ] || { echo "check-release-version: --if-merged-publishes goes with --publishing no: a run that publishes is held to its notes already" >&2; usage; }
+  case "$IF_MERGED" in yes|no) : ;; *) echo "check-release-version: --if-merged-publishes must be yes or no, got '$IF_MERGED'" >&2; usage ;; esac
+fi
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A release is a declared state, not an event" -- a release is cut only from main; an unset GITHUB_REF is a developer's shell
 if [ "$PUBLISHING" = yes ] && [ -n "${GITHUB_REF:-}" ] && [ "$GITHUB_REF" != refs/heads/main ]; then
   refuse "$GITHUB_REF is not refs/heads/main, and only main publishes — dispatch the release on main"
@@ -84,6 +104,37 @@ fi
 if [ -n "$NOTES" ] && [ ! -f "$NOTES" ]; then
   echo "check-release-version: --notes-file $NOTES does not exist" >&2
   exit 2
+fi
+
+# spec: tests/check-release-version-test.sh "shadow" -- before pull requests whose merge publishes fail, each says
+#       what it would have answered, so the family can count would-be reds before any repo opts in
+if [ "$PUBLISHING" = no ] && [ -z "$IF_MERGED" ] && [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
+  shadow() { printf '::%s title=as-main shadow::as-main-shadow verdict=%s\n' "$1" "$2"; }
+  _sw="$(mktemp -d "${TMPDIR:-/tmp}/check-release-version-shadow.XXXXXX")"
+  if ! grep -qs 'release-decision\.sh' "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; then
+    shadow warning "unknown reason=no as-main decision for this repo"
+  elif ! (cd "$ROOT" && sh "$SELF/release-decision.sh" --product "$PRODUCT" ${GITHUB_REPOSITORY:+--repo "$GITHUB_REPOSITORY"} --as-main) \
+      > "$_sw/decision" 2> "$_sw/err"; then
+    shadow warning "unknown reason=$(tail -n 1 "$_sw/err")"
+  else
+    _av="$(sed -n 's/^as_main_version=//p' "$_sw/decision")"; _am="$(sed -n 's/^as_main_mode=//p' "$_sw/decision")"
+    _ar="$(sed -n 's/^as_main_reason=//p' "$_sw/decision")"
+    if [ "$(sed -n 's/^as_main_publish=//p' "$_sw/decision")" != yes ]; then
+      shadow notice "would-pass version=$_av reason=merging this does not publish ($_ar)"
+    else
+      _rc=0
+      GITHUB_EVENT_NAME=pull_request sh "$SELF/check-release-version.sh" --product "$PRODUCT" --version "$_av" --sha "$SHA" \
+        --publishing no --mode "$_am" --root "$ROOT" ${NOTES:+--notes-file "$NOTES"} --if-merged-publishes yes \
+        > "$_sw/out" 2>&1 || _rc=$?
+      _why="$(sed -n 's/^check-release-version: //p' "$_sw/out" | tail -n 1)"
+      case "$_rc" in
+        0) shadow notice "would-pass version=$_av reason=$(printf '%s' "$_why" | sed 's/^ok — [^ ]* (\(.*\))$/\1/')" ;;
+        1) shadow warning "would-fail version=$_av reason=${_why% — merging this publishes *}" ;;
+        *) shadow warning "unknown version=$_av reason=$_why" ;;
+      esac
+    fi
+  fi
+  rm -rf "$_sw"
 fi
 
 # platform: these variables turn the :(exclude,glob) pathspec magic off.
@@ -300,6 +351,12 @@ done < "$work/entries"
 #       publish would check them, on the merge commit: a missing note or kind is a warning (the merge may
 #       not publish), a note release-notes.sh would refuse fails the job
 if [ "$PUBLISHING" = no ]; then
+  case "$IF_MERGED" in
+    yes) ADVISE=no ;;
+    no) ADVISE=merge-skips ;;
+  esac
+fi
+if [ "$PUBLISHING" = no ] && [ -z "$IF_MERGED" ]; then
   if [ "${GITHUB_EVENT_NAME:-}" != pull_request ]; then
     echo "check-release-version: ok — $V (not publishing, so notes are not required)"
     exit 0
@@ -307,7 +364,7 @@ if [ "$PUBLISHING" = no ]; then
   ADVISE=yes
 fi
 
-if [ "$PUBLISHING" = yes ]; then
+if [ "$PUBLISHING" = yes ] || [ "$IF_MERGED" = yes ]; then
   _t="$(git -C "$ROOT" rev-parse -q --verify "refs/tags/$D^{commit}" 2>/dev/null)" || _t=""
   [ -z "$_t" ] || [ "$_t" = "$sha" ] \
     || refuse "$D is already tagged on another commit ($_t), so this run would republish a release — derive the next version with release-version.sh --mode local"

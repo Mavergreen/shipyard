@@ -146,5 +146,53 @@ want "self-upstream-date: an own-code change publishes the auto version, dated b
 unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
 cd "$R"
 
+# spec: scripts/release-decision.sh --as-main -- a pull request learns what main's push would decide for its merge
+#       commit, under keys no release job reads, and --as-main refuses any input that could publish
+A="$w/am"; mkdir -p "$A/components/foo" "$A/build" && cd "$A"
+git init -q -b main .; git config user.email t@example.com; git config user.name tester
+printf '1.2\n' > UPSTREAM_VERSION; printf '1\n' > components/foo/version; printf 'echo\n' > build/b.sh
+printf '# x\n\n## Versioning\n\n- port\n\n## Declared state\n\n- upstream: UPSTREAM_VERSION\n- foo: components/foo/version\n' > INGREDIENTS.md
+git add -A; git commit -qm base; git tag 1.2-mavericks.1
+RELEASES="1.2-mavericks.1${TAB}$(sh "$SCR/release-state.sh")"
+asmain() {  # $1 = event or "" for a developer's shell, $2 = ref; prints the decision on one line
+  ( unset GITHUB_EVENT_NAME GITHUB_REF LOCAL_RELEASE; [ -z "$1" ] || export GITHUB_EVENT_NAME="$1"; [ -z "$2" ] || export GITHUB_REF="$2"
+    MAVERICKS_RELEASES="$RELEASES" sh "$S" --product x --as-main ) 2>"$w/err" | tr '\n' ' ' | sed 's/ $//'
+}
+wantam() {  # $1 = what it proves, $2 = expected, $3 = event, $4 = ref
+  _got="$(asmain "$3" "$4")" || { echo "FAIL: $1: exited non-zero: $(cat "$w/err")"; exit 1; }
+  [ "$_got" = "$2" ] || { echo "FAIL: $1"; echo "    want: $2"; echo "    got:  $_got"; cat "$w/err"; exit 1; }
+  echo "PASS $1"
+}
+wantam "as-main: a pull request changing nothing that ships would not publish" \
+  "as_main_version=1.2-mavericks.1 as_main_publish=no as_main_mode=auto as_main_reason=SKIP=already-released/1.2-mavericks.1" pull_request refs/pull/7/merge
+change components/foo/version 2
+wantam "as-main: a pull request moving an ingredient would publish N+1, as main's push does" \
+  "as_main_version=1.2-mavericks.2 as_main_publish=yes as_main_mode=local as_main_reason=PUBLISH" pull_request refs/pull/7/merge
+wantam "as-main: a developer's shell decides the same" \
+  "as_main_version=1.2-mavericks.2 as_main_publish=yes as_main_mode=local as_main_reason=PUBLISH" "" ""
+printf '1.3\n' > UPSTREAM_VERSION; git commit -qam "upstream 1.3"
+wantam "as-main: a new upstream would publish its -mavericks.1" \
+  "as_main_version=1.3-mavericks.1 as_main_publish=yes as_main_mode=auto as_main_reason=new-version" pull_request refs/pull/7/merge
+printf '\n## Conformance deviations\n\n- hold: 1.3 crashes at start; until the fix lands\n' >> INGREDIENTS.md; git commit -qam hold
+wantam "as-main: a held product's merge would publish nothing" \
+  "as_main_version=1.3-mavericks.1 as_main_publish=no as_main_mode=auto as_main_reason=SKIP=held" pull_request refs/pull/7/merge
+asmain pull_request refs/pull/7/merge | tr ' ' '\n' | grep -v '^as_main_' && { echo "FAIL: as-main printed a key a release job reads"; exit 1; }
+echo "PASS as-main: every key is as_main_"
+refusedam() {  # $1 = what it proves, then env assignments
+  _why="$1"; shift
+  _rc=0; env "$@" MAVERICKS_RELEASES="$RELEASES" sh "$S" --product x --as-main > "$w/out" 2> "$w/err" || _rc=$?
+  [ "$_rc" -eq 2 ] || { echo "FAIL: $_why: exit $_rc, want 2: $(cat "$w/out" "$w/err")"; exit 1; }
+  [ ! -s "$w/out" ] || { echo "FAIL: $_why: printed a decision: $(cat "$w/out")"; exit 1; }
+  grep -q -- "--as-main" "$w/err" || { echo "FAIL: $_why: stderr does not name --as-main: $(cat "$w/err")"; exit 1; }
+  echo "PASS $_why"
+}
+refusedam "as-main refuses a push run" GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main
+refusedam "as-main refuses a push to another branch" GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/try
+refusedam "as-main refuses a dispatch" GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main
+refusedam "as-main refuses LOCAL_RELEASE" GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/7/merge LOCAL_RELEASE=true
+refusedam "as-main refuses LOCAL_RELEASE=false too: a release input has no place in a pull request" GITHUB_EVENT_NAME=pull_request LOCAL_RELEASE=false
+refusedam "as-main refuses a pull_request claiming main's ref" GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/heads/main
+cd "$R"
+
 if sh "$S" > /dev/null 2>&1; then echo "FAIL: a missing --product must be a usage error"; exit 1; fi
 echo "PASS usage"
