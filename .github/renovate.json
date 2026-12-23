@@ -103,8 +103,24 @@
       "depNameTemplate": "ip7z/7zip",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The FreeBSD release each freebsd line of scripts/guest-images.pin boots (guest-vm.sh), read from download.freebsd.org's VM-IMAGES listing. Renovate moves the version; guest-pin-fill.yml then writes the image's SHA-256 beside it, from that release's CHECKSUM.SHA256, as the pins bot. The fetch verifies the pinned hash alone.",
+      "managerFilePatterns": ["/^scripts/guest-images\\.pin$/"],
+      "matchStrings": ["freebsd (?:amd64|arm64) (?<currentValue>\\d+\\.\\d+) [0-9a-f]{64}"],
+      "depNameTemplate": "freebsd",
+      "datasourceTemplate": "custom.freebsd-vm-images",
+      "extractVersionTemplate": "^(?<version>\\d+\\.\\d+)-RELEASE/?$",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
     }
   ],
+  "customDatasources": {
+    "freebsd-vm-images": {
+      "defaultRegistryUrlTemplate": "https://download.freebsd.org/releases/VM-IMAGES/",
+      "format": "html"
+    }
+  },
   "packageRules": [
     {
       "description": "A clang22 bump moves components/clang22/version and components/objc-receipt-clang/version; the Linux archive is verified against the release's own SHA256SUMS, so nothing else moves with it.",

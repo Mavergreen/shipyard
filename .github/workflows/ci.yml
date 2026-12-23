@@ -185,10 +185,90 @@ jobs:
             echo "$how: exit $rc in ${el}s; no guest process, no bind, no tree left"
           done
 
+  # spec: scripts/guest-vm.sh -- a FreeBSD VM end to end on a real runner: the pinned upstream image, KVM for
+  #       amd64 and TCG for arm64, a package installed with pkg, the workspace in and back, and for amd64 a
+  #       run killed by SIGKILL to its process group, which must leave no qemu and no copy of the image.
+  guest-freebsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
+      - run: printf 'from the host\n' > guest-in
+      - uses: ./.github/actions/guest
+        with:
+          os: freebsd
+          arch: ${{ matrix.arch }}
+          packages: jq
+          script: |
+            [ "$(uname -s)" = FreeBSD ]
+            [ "$GUEST_OS $GUEST_ARCH" = "freebsd ${{ matrix.arch }}" ]
+            jq --version > /dev/null
+            printf '#include <stdio.h>\nint main(void) { puts("cc ran"); return 0; }\n' > hello.c
+            cc -o hello hello.c
+            { cat guest-in; ./hello; uname -p; } > guest-out
+      - name: The guest's output came back
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          cat guest-out
+          grep -qx 'from the host' guest-out
+          grep -qx 'cc ran' guest-out
+          case "$ARCH" in (amd64) grep -qx amd64 guest-out ;; (arm64) grep -qx aarch64 guest-out ;; esac
+          [ "$(stat -c %U guest-out)" = "$(id -un)" ]
+      - name: A guest killed with its process group leaves no qemu and no copy of the image
+        if: matrix.arch == 'amd64'
+        run: |
+          set -eu
+          printf 'touch started\nexec sleep 300\n' > "$RUNNER_TEMP/killed.sh"
+          k="$RUNNER_TEMP/killed"; mkdir -p "$k"
+          setsid sh scripts/guest.sh run --os freebsd --arch amd64 --workspace "$k" "$RUNNER_TEMP/killed.sh" 2> "$RUNNER_TEMP/killed.err" &
+          pid=$!
+          i=0; until grep -q ' up under' "$RUNNER_TEMP/killed.err"; do i=$((i + 1)); [ "$i" -le 300 ] || { cat "$RUNNER_TEMP/killed.err"; exit 1; }; sleep 1; done
+          sleep 10
+          pgrep -f 'file=/tmp/guest\.' > /dev/null || { echo "::error::no qemu ran"; exit 1; }
+          t0="$(date +%s)"
+          env kill -KILL -- "-$pid"
+          wait "$pid" || :
+          i=0; while pgrep -f 'file=/tmp/guest\.' > /dev/null || ls -d /tmp/guest.* > /dev/null 2>&1; do
+            i=$((i + 1)); [ "$i" -le 20 ] || { echo "::error::a KILL to the group left qemu or the image's copy"; exit 1; }; sleep 1
+          done
+          echo "KILL to the group: no qemu and no copy left after $(($(date +%s) - t0))s"
+
+  # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org,
+  #       verified against the same pinned hash: 14.3 left it before 2026-12-23
+  guest-freebsd-archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
+      - name: Fetch an archived release
+        env:
+          GUEST_IMAGES_PIN: tests/fixtures/guest-images-archived.pin
+        run: |
+          set -eu
+          p="$(sh scripts/guest.sh fetch --os freebsd --arch amd64 2> "$RUNNER_TEMP/err")" || { cat "$RUNNER_TEMP/err"; exit 1; }
+          cat "$RUNNER_TEMP/err"
+          grep -qF 'https://download.freebsd.org/releases/VM-IMAGES/14.3-RELEASE/' "$RUNNER_TEMP/err"
+          [ -f "$p" ]
+          echo "14.3 came from the archive: $p"
+
   required:
     name: required (ci)
     if: always()
-    needs: [linux, package, guest-riscv64]
+    needs: [linux, package, guest-riscv64, guest-freebsd, guest-freebsd-archive]
     permissions:
       contents: read
     runs-on: ubuntu-latest

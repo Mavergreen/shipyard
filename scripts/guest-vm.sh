@@ -1,0 +1,193 @@
+#!/bin/sh
+# platform: host-agnostic -- run refuses (69) any host but Linux: so far it is rehearsed only under Linux's
+#   qemu-system (KVM on pet and GHA ubuntu-24.04); a Mac's qemu with hvf is QUEUE 349's to measure
+#   usage: guest-vm.sh setup|fetch|run OS ARCH VERSION PACKAGES WORKSPACE [SCRIPT]
+#          guest.sh's virtual-machine rows, freebsd amd64 and arm64; call guest.sh, not this. The image is
+#          FreeBSD's own BASIC-CLOUDINIT UFS qcow2.xz, fetched from upstream (guest_freebsd_mirrors:
+#          download.freebsd.org, then archive.freebsd.org, where an old release moves) and verified against
+#          the SHA-256 its guest-images.pin line pins, never against a checksum file read now; nothing is
+#          mirrored or redistributed. run boots a throwaway copy of it under qemu-system (KVM when the host
+#          is that arch and /dev/kvm is read-write for you, else TCG, said on stderr; arm64 boots through
+#          the host's qemu-efi-aarch64 firmware, GUEST_EFI overrides), configured by a NoCloud seed that
+#          carries a key pair made for this run alone and the guest's host key, so ssh to it is pinned;
+#          copies the workspace (DIR, else the current directory; never /) in at /ws, installs PKGs with
+#          pkg, runs SCRIPT (POSIX sh -e) there as the guest's root with GUEST_OS and GUEST_ARCH set, and
+#          copies /ws back over DIR: what the script made or changed arrives, owned by you; what it
+#          deleted is not deleted in DIR. The guest is a real VM, not the host's root, and needs no root:
+#          only setup does, to install qemu with apt-get. The exit status is the script's (255 when ssh
+#          itself fails). The VM is killed, and its copy removed, on every exit, and by a watcher once
+#          guest.sh is gone however it went (SIGKILL included). GUEST_DISK_GROW (default 10G) is added to
+#          the image's disk, which the guest grows into; GUEST_BOOT_TIMEOUT (default 900s) bounds the wait
+#          for ssh; GUEST_MEMORY (default 4096, MB) and GUEST_CPUS (default 4) size the VM.
+#          Exit 64 on a row or line this has no image for, 69 when the host cannot run it (naming what it
+#          needs), 1 when the image cannot be fetched verified or the VM does not come up.
+# spec: tests/guest-vm-test.sh
+set -eu
+SELF="$(cd "$(dirname "$0")" && pwd)"
+PIN="${GUEST_IMAGES_PIN:-$SELF/guest-images.pin}"
+die() { echo "guest: $*" >&2; exit "${2:-1}"; }
+[ $# -ge 6 ] || die "guest-vm.sh is guest.sh's: call guest.sh" 64
+cmd=$1 os=$2 arch=$3 version=$4 packages=$5 ws=$6; shift 6
+script=${1:-}
+. "$SELF/guest-lib.sh"
+case "$arch" in
+  (amd64) qemu=qemu-system-x86_64 hostarch=x86_64 apt_qemu=qemu-system-x86 ;;
+  (arm64) qemu=qemu-system-aarch64 hostarch=aarch64 apt_qemu="qemu-system-arm qemu-efi-aarch64" ;;
+  (*) die "no $os-$arch virtual machine" 64 ;;
+esac
+on_linux() { [ "$(uname -s)" = Linux ] || die "a $os guest is so far run only on a Linux host's qemu-system" 69; }
+
+if [ "$cmd" = setup ]; then
+  on_linux
+  command -v apt-get > /dev/null 2>&1 || die "setup installs qemu with apt-get, which this host lacks" 69
+  if [ "$(id -u)" -eq 0 ]; then S=""
+  elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then S="sudo -n"
+  else die "setup needs root, or sudo -n, to install qemu with apt-get" 69; fi
+  p="$apt_qemu qemu-utils xz-utils openssh-client genisoimage"
+  $S env DEBIAN_FRONTEND=noninteractive apt-get update -qq > /dev/null || die "apt-get update failed"
+  # spec: tests/guest-vm-test.sh -- word splitting of the package list is the point
+  $S env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $p > /dev/null || die "apt-get install $p failed"
+  echo "guest: installed $p" >&2
+  exit 0
+fi
+
+line="$(guest_pin_row "$PIN" "$os" "$arch" "$version")"
+[ -n "$line" ] || die "guest-images.pin has no $os $arch ${version:-image}" 64
+set -f; set -- $line; set +f
+[ $# -eq 4 ] || die "guest-images.pin's $os $arch line has $# fields, not OS ARCH VERSION SHA256" 64
+version=$3 sha=$4
+path="$(guest_freebsd_path "$version" "$arch")" || die "no $os $arch image path" 64
+mirrors="$(guest_freebsd_mirrors)"
+set -f; set --
+for m in $mirrors; do set -- "$@" "${m%/}/$path"; done
+set +f
+[ "$cmd" = fetch ] || {
+  on_linux
+  command -v "$qemu" > /dev/null 2>&1 || die "no $qemu: run guest.sh setup --os $os --arch $arch, or install it" 69
+  for c in qemu-img xz ssh ssh-keygen tar setsid; do
+    command -v "$c" > /dev/null 2>&1 || die "no $c: run guest.sh setup --os $os --arch $arch, or install it" 69
+  done
+  iso=
+  for c in genisoimage mkisofs xorriso; do command -v "$c" > /dev/null 2>&1 && { iso=$c; break; }; done
+  [ -n "$iso" ] || die "no genisoimage, mkisofs or xorriso to make the NoCloud seed: run guest.sh setup" 69
+}
+. "$SELF/mavericks_fetch.sh"
+cache="${MAVERGREEN_GUEST_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest}"
+image="$cache/$sha.qcow2.xz"
+shipyard_fetch_verified_any "$sha" "$image" "$@" || die "cannot fetch $os $arch $version verified from any of: $*"
+echo "guest: image $os $arch $version ($sha)" >&2
+if [ "$cmd" = fetch ]; then printf '%s\n' "$image"; exit 0; fi
+
+case "$packages" in (*[!A-Za-z0-9._+@/\ -]*) die "a package name may hold only letters, digits and ._+@/-: $packages" 64 ;; esac
+ws="${ws:-$PWD}"
+[ -d "$ws" ] || die "no workspace $ws" 64
+ws="$(cd "$ws" && pwd -P)"
+[ "$ws" != / ] || die "the workspace may not be /: it is copied back over" 64
+accel=tcg
+if [ "$(uname -m)" = "$hostarch" ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=kvm
+else echo "guest: $os $arch under TCG, not KVM: slower (KVM needs a $hostarch host and /dev/kvm read-write for you)" >&2; fi
+efi=
+if [ "$arch" = arm64 ]; then
+  for f in ${GUEST_EFI:-} /usr/share/qemu-efi-aarch64/QEMU_EFI.fd /usr/share/AAVMF/AAVMF_CODE.fd; do
+    [ -f "$f" ] && { efi=$f; break; }
+  done
+  [ -n "$efi" ] || die "no aarch64 UEFI firmware (qemu-efi-aarch64): run guest.sh setup --os $os --arch $arch, or set GUEST_EFI" 69
+fi
+
+_tmp="${TMPDIR:-/tmp}"
+T="$(mktemp -d "${_tmp%/}/guest.XXXXXX")" || die "cannot make a temporary directory"
+vpid=
+cleanup() {
+  # spec: tests/guest-vm-test.sh -- ignore signals first: a second one mid-cleanup would leave the VM's copy
+  trap '' HUP INT TERM
+  if [ -n "$vpid" ]; then kill -TERM "$vpid" 2>/dev/null || :; wait "$vpid" 2>/dev/null || :; fi
+  rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+# spec: tests/guest-vm-test.sh -- sh runs a trap only once its foreground command ends, so what may take
+#       minutes runs in the background and is waited for, which a signal interrupts; fd 3 carries the
+#       caller's stdin past dash, which gives an asynchronous command /dev/null before its own redirections
+bg() { { "$@" <&3 3<&- & _bg=$!; } 3<&0; wait "$_bg"; }
+
+bg xz -dc "$image" > "$T/disk.qcow2" || die "cannot unpack $image"
+qemu-img resize -q "$T/disk.qcow2" "+${GUEST_DISK_GROW:-10G}" || die "cannot grow the guest's disk by ${GUEST_DISK_GROW:-10G}"
+ssh-keygen -q -t ed25519 -N '' -C guest-client -f "$T/key" || die "cannot make the run's key"
+ssh-keygen -q -t ed25519 -N '' -C guest-host -f "$T/host" || die "cannot make the guest's host key"
+mkdir "$T/seed"
+printf 'instance-id: guest-%s\nlocal-hostname: guest\n' "$$" > "$T/seed/meta-data"
+# spec: FreeBSD libexec/nuageinit/nuageinit -- users: an existing user (root) only gains the key; ssh_keys
+#       writes /etc/ssh/ssh_host_ed25519_key{,.pub}; write_files append adds the line before sshd starts
+{
+  printf '#cloud-config\nusers:\n  - name: root\n    ssh_authorized_keys:\n      - %s\n' "$(cat "$T/key.pub")"
+  printf 'ssh_keys:\n  ed25519_private: |\n'
+  sed 's/^/    /' "$T/host"
+  printf '  ed25519_public: %s\n' "$(cat "$T/host.pub")"
+  printf 'write_files:\n  - path: /etc/ssh/sshd_config\n    append: true\n    content: |\n      PermitRootLogin prohibit-password\n'
+} > "$T/seed/user-data"
+case "$iso" in
+  (xorriso) xorriso -as mkisofs -quiet -output "$T/seed.iso" -volid cidata -joliet -rock "$T/seed/user-data" "$T/seed/meta-data" ;;
+  (*) "$iso" -quiet -output "$T/seed.iso" -volid cidata -joliet -rock "$T/seed/user-data" "$T/seed/meta-data" ;;
+esac || die "cannot make the NoCloud seed with $iso"
+rm -f "$T/host"
+bg tar -C "$ws" -cf "$T/in.tar" . || die "cannot pack the workspace $ws"
+
+if [ "$arch" = amd64 ]; then
+  if [ "$accel" = kvm ]; then set -- -machine q35 -accel kvm -cpu host; else set -- -machine q35 -accel tcg,thread=multi -cpu max; fi
+else
+  cp "$efi" "$T/efi.fd" && truncate -s 64M "$T/efi.fd" && truncate -s 64M "$T/vars.fd" || die "cannot stage the UEFI firmware $efi"
+  if [ "$accel" = kvm ]; then set -- -machine virt -accel kvm -cpu host; else set -- -machine virt -accel tcg,thread=multi -cpu max,pauth-impdef=on; fi
+  set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
+fi
+set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none -serial "file:$T/serial.log" \
+  -drive "if=virtio,format=qcow2,file=$T/disk.qcow2" -drive "if=virtio,format=raw,file=$T/seed.iso"
+# spec: tests/guest-vm-test.sh -- a port another process holds makes qemu exit at once, naming hostfwd;
+#       the next of five is tried, and the pinned host key keeps a process that holds it from posing as the guest;
+#       setsid puts the watcher and qemu in a session of their own, so a KILL to guest.sh's process group
+#       leaves the watcher to kill qemu and remove the VM's copy
+try=0 up= started="$(date +%s)" limit="${GUEST_BOOT_TIMEOUT:-900}"
+while [ -z "$up" ]; do
+  try=$((try + 1))
+  [ "$try" -le 5 ] || die "no free port for the guest's ssh after five tries: $(tail -3 "$T/qemu.err")"
+  port=$(( 20000 + ($$ * 7 + try * 1013) % 40000 ))
+  printf '[127.0.0.1]:%s %s\n' "$port" "$(cut -d' ' -f1,2 "$T/host.pub")" > "$T/known_hosts"
+  GUEST_WATCH_RM="$T" setsid sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" \
+    -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$port-:22" > /dev/null 2> "$T/qemu.err" &
+  vpid=$!
+  while :; do
+    if ssh -F /dev/null -i "$T/key" -p "$port" -o UserKnownHostsFile="$T/known_hosts" -o StrictHostKeyChecking=yes \
+         -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR root@127.0.0.1 true < /dev/null 2> "$T/ssh.err"; then
+      up=1; break
+    fi
+    if ! kill -0 "$vpid" 2>/dev/null; then
+      wait "$vpid" 2>/dev/null || :
+      vpid=
+      grep -q hostfwd "$T/qemu.err" && break
+      die "qemu exited before the guest came up: $(tail -5 "$T/qemu.err"; tail -20 "$T/serial.log" 2>/dev/null)"
+    fi
+    [ $(( $(date +%s) - started )) -lt "$limit" ] || die "no ssh to the guest after ${limit}s: $(tail -2 "$T/ssh.err"; tail -20 "$T/serial.log" 2>/dev/null)"
+    sleep 3
+  done
+done
+echo "guest: $os $arch $version up under $accel in $(( $(date +%s) - started ))s" >&2
+g() { ssh -F /dev/null -i "$T/key" -p "$port" -o UserKnownHostsFile="$T/known_hosts" -o StrictHostKeyChecking=yes \
+        -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o LogLevel=ERROR root@127.0.0.1 "$@"; }
+bg g 'mkdir -p /ws && tar -C /ws -xpf -' < "$T/in.tar" || die "cannot copy the workspace into the guest"
+bg g 'cat > /root/.guest-script' < "$script" || die "cannot copy $script into the guest"
+{
+  printf 'GUEST_OS=%s GUEST_ARCH=%s GUEST_PACKAGES="%s"; export GUEST_OS GUEST_ARCH GUEST_PACKAGES\n' "$os" "$arch" "$packages"
+  printf '%s\n' 'set -e; cd /ws'
+  printf '%s\n' 'if [ -n "$GUEST_PACKAGES" ]; then env ASSUME_ALWAYS_YES=yes pkg install -q -y $GUEST_PACKAGES > /dev/null; fi'
+  printf '%s\n' 'exec sh -e /root/.guest-script < /dev/null'
+} > "$T/runner"
+rc=0
+bg g 'sh -s' < "$T/runner" || rc=$?
+if bg g 'tar -C /ws -cf - .' < /dev/null > "$T/out.tar"; then
+  bg tar -C "$ws" -xf "$T/out.tar" --no-same-owner || die "cannot copy /ws back into $ws"
+else
+  echo "guest: cannot copy /ws back out of the guest" >&2
+  [ "$rc" -ne 0 ] || rc=1
+fi
+exit "$rc"

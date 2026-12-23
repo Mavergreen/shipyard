@@ -1,17 +1,19 @@
 name: Guest
 description: >
-  Runs a script in a guest of another OS or arch, with the workspace bind-mounted at /ws (the only mount, in a namespace of its own):
-  scripts/guest.sh, the same command a developer runs locally. Phase 1 has linux riscv64 (Ubuntu's
-  ubuntu-base under qemu-user, through binfmt_misc and chroot) on an ubuntu-24.04 runner. linux x86_64
-  and arm64 run on ubuntu-24.04 and ubuntu-24.04-arm themselves; the BSDs come with phase 2. Images are
-  pinned by SHA-256 in scripts/guest-images.pin. No third-party action or image is used.
+  Runs a script in a guest of another OS or arch, with the workspace at /ws: scripts/guest.sh, the same
+  command a developer runs locally. linux riscv64 is Ubuntu's ubuntu-base under qemu-user, through
+  binfmt_misc and chroot, with the workspace bind-mounted (the only mount, in a namespace of its own);
+  freebsd amd64 and arm64 are FreeBSD's own VM images under qemu-system (KVM for amd64, TCG for arm64),
+  with the workspace copied in and back. linux x86_64 and arm64 run on ubuntu-24.04 and ubuntu-24.04-arm
+  themselves. Images are pinned by SHA-256 in scripts/guest-images.pin. No third-party action or image
+  is used.
 
 inputs:
   os:
-    description: The guest's OS (linux).
+    description: The guest's OS (linux, freebsd).
     required: true
   arch:
-    description: The guest's arch (riscv64).
+    description: The guest's arch (riscv64 for linux; amd64 or arm64 for freebsd).
     required: true
   version:
     description: The image version from guest-images.pin; empty takes the newest pinned.
@@ -35,7 +37,16 @@ runs:
         SCRIPTS: ${{ github.action_path }}/../../../scripts
       run: |
         set -euo pipefail
-        if [ ! -f "/proc/sys/fs/binfmt_misc/qemu-$GUEST_ARCH_IN" ]; then
+        case "$GUEST_OS_IN-$GUEST_ARCH_IN" in
+          (freebsd-amd64) q=qemu-system-x86_64 ;;
+          (freebsd-arm64) q=qemu-system-aarch64 ;;
+          (*) q= ;;
+        esac
+        if [ -n "$q" ]; then
+          command -v "$q" > /dev/null && command -v genisoimage > /dev/null || sh "$SCRIPTS/guest.sh" setup --os "$GUEST_OS_IN" --arch "$GUEST_ARCH_IN"
+          # spec: scripts/guest-vm.sh -- a runner's /dev/kvm is root:kvm 0660 and the runner user is not in kvm
+          if [ -e /dev/kvm ] && ! [ -w /dev/kvm ] && sudo -n true 2> /dev/null; then sudo -n chmod 666 /dev/kvm; fi
+        elif [ ! -f "/proc/sys/fs/binfmt_misc/qemu-$GUEST_ARCH_IN" ]; then
           sh "$SCRIPTS/guest.sh" setup --os "$GUEST_OS_IN" --arch "$GUEST_ARCH_IN"
         fi
     - shell: bash

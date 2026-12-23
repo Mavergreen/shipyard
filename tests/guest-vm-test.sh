@@ -1,0 +1,150 @@
+#!/bin/sh
+# platform: host-agnostic -- the fetch cases run anywhere; the run cases only on Linux, with qemu, qemu-img,
+#   genisoimage and ssh stubbed (the stub ssh runs the guest's commands on this host, in a directory that
+#   stands for the guest's /), so no KVM and no image are needed
+#   usage: guest-vm-test.sh
+#          guest.sh's freebsd rows fetch the pinned image from the first mirror that serves it verified,
+#          falling back to the archive and never trusting a checksum a mirror serves; refuse a malformed
+#          line; boot it with a seed carrying the run's key and the guest's pinned host key, under KVM
+#          when /dev/kvm is usable and through UEFI for arm64; try another port when one is taken; copy
+#          the workspace in and back, with the script's status; and a run killed by TERM, by SIGKILL, or by
+#          SIGKILL to its process group leaves no qemu and no copy of the image.
+set -eu
+here="$(cd "$(dirname "$0")" && pwd)"
+G="$here/../scripts/guest.sh"
+w="$(mktemp -d "${TMPDIR:-/tmp}/guest-vm-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
+fail() { echo "FAIL: guest-vm: $*"; exit 1; }
+if command -v shasum > /dev/null 2>&1; then sha() { shasum -a 256 "$1" | cut -c1-64; }; else sha() { sha256sum "$1" | cut -c1-64; }; fi
+mkdir -p "$w/live/15.2-RELEASE/amd64/Latest" "$w/archive/15.2-RELEASE/amd64/Latest" "$w/cache" "$w/tmp"
+f=FreeBSD-15.2-RELEASE-amd64-BASIC-CLOUDINIT-ufs.qcow2.xz
+printf 'the image\n' > "$w/image"
+command -v xz > /dev/null 2>&1 && xz -c "$w/image" > "$w/image.xz" || printf 'not xz\n' > "$w/image.xz"
+good="$(sha "$w/image.xz")"
+cp "$w/image.xz" "$w/archive/15.2-RELEASE/amd64/Latest/$f"
+printf 'freebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\n' "$good" "$good" > "$w/pin"
+export GUEST_IMAGES_PIN="$w/pin" MAVERGREEN_GUEST_CACHE="$w/cache" SHIPYARD_FETCH_BACKOFF=0 SHIPYARD_FETCH_TRIES=1
+export GUEST_FREEBSD_MIRRORS="file://$w/live file://$w/archive"
+expect() {  # spec: $1 = label, $2 = exit status, $3 = phrase on stderr, the rest = guest.sh's arguments
+  l=$1 want=$2 phrase=$3; shift 3
+  rc=0; sh "$G" "$@" > "$w/out" 2> "$w/err" || rc=$?
+  [ "$rc" = "$want" ] || fail "$l: exit $rc, wanted $want: $(cat "$w/err")"
+  grep -qF -- "$phrase" "$w/err" || fail "$l: stderr lacks '$phrase': $(cat "$w/err")"
+}
+expect "a release only the archive has" 0 "live/15.2-RELEASE/amd64/Latest/$f" fetch --os freebsd --arch amd64
+[ "$(cat "$w/out")" = "$w/cache/$good.qcow2.xz" ] || fail "fetch printed '$(cat "$w/out")'"
+cmp -s "$w/cache/$good.qcow2.xz" "$w/image.xz" || fail "the archive's image is not what was cached"
+rm -f "$w/cache/$good.qcow2.xz"
+printf 'swapped\n' > "$w/live/15.2-RELEASE/amd64/Latest/$f"
+printf 'SHA256 (%s) = %s\n' "$f" "$(sha "$w/live/15.2-RELEASE/amd64/Latest/$f")" > "$w/live/15.2-RELEASE/amd64/Latest/CHECKSUM.SHA256"
+expect "a mirror serving swapped bytes, with a checksum file to match" 0 "not the pinned $good" fetch --os freebsd --arch amd64
+cmp -s "$w/cache/$good.qcow2.xz" "$w/image.xz" || fail "the swapped bytes were cached"
+rm -f "$w/cache/$good.qcow2.xz" "$w/archive/15.2-RELEASE/amd64/Latest/$f"
+expect "no mirror with the pinned bytes" 1 "cannot fetch freebsd amd64 15.2 verified" fetch --os freebsd --arch amd64
+cp "$w/image.xz" "$w/archive/15.2-RELEASE/amd64/Latest/$f"
+rm -f "$w/live/15.2-RELEASE/amd64/Latest/$f"
+echo "ok: a freebsd image comes verified from the first mirror that has the pinned bytes, the archive included"
+printf 'freebsd amd64 15.2 %s https://example/x\n' "$good" > "$w/pin5"
+# spec: tests/guest-vm-test.sh -- assigned apart, since an assignment before a function call outlives it in POSIX sh
+GUEST_IMAGES_PIN="$w/pin5"
+expect "a line with a URL" 64 "not OS ARCH VERSION SHA256" fetch --os freebsd --arch amd64
+GUEST_IMAGES_PIN="$w/pin"
+expect "no such version" 64 "has no freebsd amd64 15.0" fetch --os freebsd --arch amd64 --version 15.0
+expect "netbsd" 64 "Mavergreen/guest-images" run --os netbsd --arch amd64 "$w/pin"
+echo "ok: guest.sh refuses a freebsd line it cannot read, and the BSDs it has no image for"
+if [ "$(uname -s)" != Linux ]; then
+  expect "a Mac" 69 "only on a Linux host" run --os freebsd --arch amd64 "$w/pin"
+  echo "ok: a freebsd guest is so far run on Linux alone (the rest runs on Linux)"
+  exit 0
+fi
+command -v xz > /dev/null 2>&1 && command -v ssh-keygen > /dev/null 2>&1 && command -v setsid > /dev/null 2>&1 \
+  || { echo "ok: (skipped the run cases: this Linux lacks xz, ssh-keygen or setsid)"; exit 0; }
+
+mkdir -p "$w/bin" "$w/g/root" "$w/ws" "$w/seedcopy"
+cat > "$w/bin/qemu-system-x86_64" <<EOF
+#!/bin/sh
+n=\$(( \$(cat "$w/qemu.n" 2>/dev/null || echo 0) + 1 )); echo \$n > "$w/qemu.n"
+printf '%s\n' "\$*" > "$w/qemu.args.\$n"
+if [ -f "$w/busy" ] && [ \$n = 1 ]; then echo "qemu: -nic user,hostfwd=...: Could not set up host forwarding rule" >&2; exit 1; fi
+echo \$\$ > "$w/qemu.pid"
+exec sleep 600
+EOF
+cp "$w/bin/qemu-system-x86_64" "$w/bin/qemu-system-aarch64"
+printf '#!/bin/sh\nexit 0\n' > "$w/bin/qemu-img"
+cat > "$w/bin/genisoimage" <<EOF
+#!/bin/sh
+for a do case "\$a" in (*/user-data|*/meta-data) cp "\$a" "$w/seedcopy/" ;; esac; done
+for a do case "\$prev" in (-output) : > "\$a" ;; esac; prev=\$a; done
+EOF
+# platform: the stub ssh stands for the guest: it answers once qemu is "up", maps /ws and /root to $w/g, and
+#           dies, as ssh does, once qemu is gone
+cat > "$w/bin/ssh" <<EOF
+#!/bin/sh
+while [ \$# -gt 0 ]; do case "\$1" in (root@127.0.0.1) shift; break ;; (-F|-i|-p|-o) shift 2 ;; (*) shift ;; esac; done
+q=\$(cat "$w/qemu.pid" 2>/dev/null) || exit 255
+env kill -0 "\$q" 2>/dev/null || exit 255
+grep -q "hostfwd=tcp:127.0.0.1:" "$w/qemu.args.\$(cat "$w/qemu.n")" || exit 255
+c=\$(printf '%s' "\$*" | sed "s#/ws#$w/g/ws#g; s#/root#$w/g/root#g")
+if [ "\$c" = "sh -s" ]; then sed "s#/ws#$w/g/ws#g; s#/root#$w/g/root#g" > "$w/runner"; set -- "$w/runner"; else set -- -c "\$c"; fi
+{ setsid sh "\$@" <&3 3<&- & p=\$!; } 3<&0
+while env kill -0 "\$p" 2>/dev/null; do env kill -0 "\$q" 2>/dev/null || { env kill -KILL -- "-\$p"; exit 255; }; sleep 1; done
+wait "\$p"
+EOF
+chmod +x "$w/bin/"*
+PATH="$w/bin:$PATH"; export PATH TMPDIR="$w/tmp"
+reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy"; mkdir -p "$w/g/ws"; }
+printf 'from the host\n' > "$w/ws/in"
+printf 'cat in > out\necho "$GUEST_OS $GUEST_ARCH" > who\n' > "$w/s.sh"
+reset
+expect "a run" 0 "up under" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+[ "$(cat "$w/ws/out")" = "from the host" ] || fail "the workspace did not go in and come back"
+[ "$(cat "$w/ws/who")" = "freebsd amd64" ] || fail "GUEST_OS and GUEST_ARCH: $(cat "$w/ws/who")"
+if [ "$(uname -m)" = x86_64 ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then a=kvm; else a=tcg; fi
+grep -q -- "-accel $a" "$w/qemu.args.1" || fail "not under $a: $(cat "$w/qemu.args.1")"
+grep -q '^      - ssh-ed25519 ' "$w/seedcopy/user-data" || fail "the seed carries no client key: $(cat "$w/seedcopy/user-data")"
+grep -q 'BEGIN OPENSSH PRIVATE KEY' "$w/seedcopy/user-data" && grep -q '^  ed25519_public: ssh-ed25519 ' "$w/seedcopy/user-data" \
+  || fail "the seed carries no host key"
+grep -qx '      PermitRootLogin prohibit-password' "$w/seedcopy/user-data" || fail "the seed does not let root in by key"
+[ -z "$(ls -A "$w/tmp")" ] || fail "a run left $(ls "$w/tmp")"
+echo "ok: a freebsd run boots a seed with the run's keys, copies the workspace in and back, and leaves nothing"
+reset
+printf 'exit 7\n' > "$w/s7.sh"
+expect "a failing script" 7 "up under" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s7.sh"
+reset; : > "$w/busy"
+expect "a taken port" 0 "up under" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+p1=$(sed -n 's/.*hostfwd=tcp:127.0.0.1:\([0-9]*\)-.*/\1/p' "$w/qemu.args.1")
+p2=$(sed -n 's/.*hostfwd=tcp:127.0.0.1:\([0-9]*\)-.*/\1/p' "$w/qemu.args.2")
+[ -n "$p1" ] && [ -n "$p2" ] && [ "$p1" != "$p2" ] || fail "a taken port was not followed by another: $p1 $p2"
+reset
+printf 'efi\n' > "$w/efi.fd"
+export GUEST_EFI="$w/efi.fd"
+expect "arm64" 0 "up under" run --os freebsd --arch arm64 --workspace "$w/ws" "$w/s.sh"
+grep -q "if=pflash,format=raw,readonly=on,file=" "$w/qemu.args.1" && grep -q -- "-machine virt" "$w/qemu.args.1" \
+  || fail "arm64 does not boot through UEFI: $(cat "$w/qemu.args.1")"
+[ "$(cat "$w/ws/who")" = "freebsd arm64" ] || fail "arm64's GUEST_ARCH: $(cat "$w/ws/who")"
+echo "ok: a freebsd run returns the script's status, takes another port when one is taken, and boots arm64 through UEFI"
+printf 'echo started > started\nsleep 300\n' > "$w/slow.sh"
+gone() {  # spec: $1 = label; no stub qemu and no copy of the image within 10s
+  i=0
+  while { [ -f "$w/qemu.pid" ] && env kill -0 "$(cat "$w/qemu.pid")" 2>/dev/null; } || [ -n "$(ls -A "$w/tmp")" ]; do
+    i=$((i + 1)); [ "$i" -le 10 ] || fail "$1: qemu or $(ls "$w/tmp") is left"
+    sleep 1
+  done
+}
+started() { i=0; until [ -f "$w/g/ws/started" ]; do i=$((i + 1)); [ "$i" -le 30 ] || fail "$1: the script never started: $(cat "$w/err")"; sleep 1; done; }
+reset
+sh "$G" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/slow.sh" 2> "$w/err" &
+p=$!; started TERM
+env kill -TERM "$p"; rc=0; wait "$p" || rc=$?
+[ "$rc" = 143 ] || fail "TERM: exit $rc"
+gone TERM
+reset
+sh "$G" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/slow.sh" 2> "$w/err" &
+p=$!; started KILL
+env kill -KILL "$p"; wait "$p" 2>/dev/null || :
+gone KILL
+reset
+setsid sh -c 'echo $$ > "$1"; exec sh "$2" run --os freebsd --arch amd64 --workspace "$3" "$4" 2> "$5"' grp "$w/gpid" "$G" "$w/ws" "$w/slow.sh" "$w/err" &
+p=$!; started "KILL to the group"
+env kill -KILL -- "-$(cat "$w/gpid")"; wait "$p" 2>/dev/null || :
+gone "KILL to the group"
+echo "ok: a freebsd run killed by TERM, SIGKILL or SIGKILL to its group leaves no qemu and no copy of the image"

@@ -1127,9 +1127,19 @@ workspace; the `guest` action wraps it:
             ./<short>-<ver>/bin/<tool> --version
 ```
 
-- **The rows:** linux riscv64 today. freebsd, netbsd and openbsd, on amd64 and arm64, come with phase 2
-  (QUEUE 349), from images baked from official media in Mavergreen/guest-images. linux x86_64 and arm64
+- **The rows:** linux riscv64, and freebsd amd64 and arm64. netbsd and openbsd wait for
+  Mavergreen/guest-images (QUEUE 349), since upstream publishes no image to boot. linux x86_64 and arm64
   are no guests: they run on `ubuntu-24.04` and `ubuntu-24.04-arm` themselves.
+- **FreeBSD is a virtual machine, not a chroot** (`guest-vm.sh`, which `guest.sh` hands it to). It boots
+  FreeBSD's own BASIC-CLOUDINIT image, fetched from download.freebsd.org, or archive.freebsd.org once a
+  release has moved there, and nothing is mirrored or redistributed. It runs under qemu-system: KVM for
+  amd64 on an x86_64 host whose `/dev/kvm` you can write (the `guest` action makes a runner's so), else
+  TCG. A NoCloud seed carries a key pair made for the run and the guest's host key, so ssh to it is
+  pinned. The workspace is copied in at `/ws` and back: what the script made or changed arrives, owned by
+  you, and what it deleted stays. `--packages` installs with `pkg`. The guest is a real VM, so a run
+  needs no root; only `guest.sh setup` does, to install qemu. A watcher in a session of its own kills the
+  VM and removes its copy of the image once `guest.sh` is gone, however it went. A boot takes about 40s
+  on KVM and 3 to 4 minutes under TCG, and `pkg`'s first install about 2 minutes (measured 2026-12-23).
 - **Linux arches** run under qemu-user through binfmt_misc with the F flag, chrooted into Ubuntu's
   `ubuntu-base`. It is glibc, as the family's Linux archives are built. `guest.sh setup` installs the
   binfmt entry from the distro's qemu (`qemu-user-static`, or `qemu-user` and `qemu-user-binfmt` where
@@ -1151,14 +1161,20 @@ workspace; the `guest` action wraps it:
   `qemu-riscv64 -L <sysroot>` (the image unpacked as the sysroot). That is not CI's path: no chroot, no
   binfmt, so a child the binary spawns runs on the host, and there is no package install. It checks the
   binary, not the guest; the guest itself is rehearsed only where root and binfmt are, such as a CI run.
-- **Images** are pinned by SHA-256 in `scripts/guest-images.pin` and fetched verified. No third-party
-  action or image is used.
+- **Images** are pinned by SHA-256 in `scripts/guest-images.pin` and fetched verified, against the pin
+  alone: never against a checksum file read at fetch time, so bytes swapped upstream are refused. No
+  third-party action or image is used.
+- **Renovate moves a FreeBSD version, and the pins bot writes its hash.** A custom datasource reads
+  download.freebsd.org's listing. The hosted Renovate app runs none of our `postUpgradeTasks`, so
+  `guest-pin-fill.yml` does it instead: on a `renovate/*` PR whose every commit is Renovate's or the pins
+  bot's, it writes the SHA-256 from that release's `CHECKSUM.SHA256`, with main's scripts, and only
+  beside a version that moved. A version that did not move is never re-hashed.
 - **BSD arm64 runs emulated:** `ubuntu-24.04-arm` has no `/dev/kvm` (measured 2026-12-23), so an arm64
   BSD guest runs under TCG on either runner. That is fine for a smoke or tests, too slow to build a
   toolchain: build by cross-compiling on Linux, and run the result in the guest.
 - **Parity, plainly:** this is developer tooling for non-Mac targets, and it is not symmetric. It runs on
-  any Linux. On a modern Mac only the BSD guests run (phase 2, qemu-system with hvf); a Linux guest needs a
-  Linux host, since qemu-user is Linux-only. On 10.9 nothing runs: there is no qemu for 10.9, and none of
+  any Linux. A modern Mac could run the BSD guests (qemu-system with hvf), but that is not yet
+  measured, so they refuse there for now; a Linux guest needs a Linux host, since qemu-user is Linux-only. On 10.9 nothing runs: there is no qemu for 10.9, and none of
   these targets is darwin.
 - **clode** keeps its legs beyond these rows (sparc, solaris, haiku and others) as a declared deviation,
   retired when the guest grows the arch.

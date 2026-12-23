@@ -1,9 +1,12 @@
 #!/bin/sh
 # platform: host-agnostic -- it refuses (69) any host but Linux: a Linux guest of another arch runs under
-#   qemu-user through binfmt_misc, which only Linux has; there is no qemu for 10.9, and a modern Mac runs
-#   the BSD guests (phase 2) but not these
-#   usage: guest.sh setup --os linux --arch ARCH
+#   qemu-user through binfmt_misc, which only Linux has, and the BSD guests (guest-vm.sh) are so far
+#   rehearsed only under Linux's qemu-system; there is no qemu for 10.9
+#   usage: guest.sh setup --os OS --arch ARCH
+#          guest.sh fetch --os OS --arch ARCH [--version V]
 #          guest.sh run --os OS --arch ARCH [--version V] [--packages "PKG..."] [--workspace DIR] SCRIPT
+#          A freebsd row is a virtual machine, not a chroot: guest.sh hands it to guest-vm.sh, whose header
+#          says how it differs. fetch fetches the row's image verified and prints its cached path.
 #          Runs SCRIPT (a file, POSIX sh -e) inside a guest of OS-ARCH that guest-images.pin names, with
 #          the workspace (DIR, else the current directory) bind-mounted at /ws as the working directory:
 #          what the script writes or deletes there is written or deleted in DIR, and what it leaves owned
@@ -19,10 +22,12 @@
 #          group included, or a failure -- leaves a mount or a guest process behind; the trap removes the
 #          guest's tree on every exit it sees, and refuses to while anything is still mounted under it.
 #          Rows: linux riscv64 (Ubuntu's ubuntu-base, glibc, as the family's Linux archives are built,
-#          run with chroot under qemu-user). linux x86_64 and arm64 are not guests: they run on
-#          ubuntu-24.04 and ubuntu-24.04-arm. freebsd, netbsd and openbsd come with phase 2.
-#          guest-images.pin (GUEST_IMAGES_PIN overrides): one line per image, OS ARCH VERSION SHA256 URL;
-#          with no --version the last line for OS ARCH wins. Images are fetched verified into
+#          run with chroot under qemu-user); freebsd amd64 and arm64 (guest-vm.sh). linux x86_64 and arm64
+#          are not guests: they run on ubuntu-24.04 and ubuntu-24.04-arm. netbsd and openbsd wait for
+#          Mavergreen/guest-images (QUEUE 349).
+#          guest-images.pin (GUEST_IMAGES_PIN overrides): one line per image, OS ARCH VERSION SHA256 URL
+#          (a freebsd line has no URL: guest-vm.sh derives it from the version); with no --version the
+#          last line for OS ARCH wins. Images are fetched verified into
 #          MAVERGREEN_GUEST_CACHE (default ${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest).
 #          A Linux guest needs root (euid 0, or sudo -n; SUDO= overrides) for chroot, unshare and its mount, and the
 #          arch's binfmt_misc entry, enabled, with the F flag and a qemu at or above QEMU_FLOOR (8.2, Ubuntu
@@ -41,7 +46,7 @@ QEMU_FLOOR=8.2
 PIN="${GUEST_IMAGES_PIN:-$SELF/guest-images.pin}"
 BINFMT="${GUEST_BINFMT_DIR:-/proc/sys/fs/binfmt_misc}"
 usage() {
-  echo "usage: guest.sh setup --os linux --arch ARCH | run --os OS --arch ARCH [--version V] [--packages \"PKG...\"] [--workspace DIR] SCRIPT" >&2
+  echo "usage: guest.sh setup|fetch --os OS --arch ARCH [--version V] | run --os OS --arch ARCH [--version V] [--packages \"PKG...\"] [--workspace DIR] SCRIPT" >&2
   exit 64
 }
 die() { echo "guest: $*" >&2; exit "${2:-1}"; }
@@ -63,7 +68,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$os" ] && [ -n "$arch" ] || usage
 case "$cmd" in
-  (setup) [ $# -eq 0 ] || usage ;;
+  (setup|fetch) [ $# -eq 0 ] || usage ;;
   (run) [ $# -eq 1 ] || usage; script=$1; [ -f "$script" ] || die "no script $script" 64 ;;
   (*) usage ;;
 esac
@@ -72,10 +77,23 @@ case "$os-$arch" in
   (linux-riscv64) ;;
   (linux-x86_64|linux-amd64|linux-arm64|linux-aarch64)
     die "$os-$arch is not a guest: run it on ubuntu-24.04 (x86_64) or ubuntu-24.04-arm (arm64) itself" 64 ;;
-  (freebsd-*|netbsd-*|openbsd-*)
-    die "$os-$arch guests come with phase 2 (QUEUE 349): pinned KVM images from Mavergreen/guest-images" 64 ;;
-  (*) die "no $os-$arch guest: the rows are linux-riscv64, and freebsd, netbsd and openbsd on amd64 and arm64 (phase 2)" 64 ;;
+  (freebsd-amd64|freebsd-arm64)
+    exec sh "$SELF/guest-vm.sh" "$cmd" "$os" "$arch" "$version" "$packages" "$ws" ${script+"$script"} ;;
+  (netbsd-*|openbsd-*)
+    die "$os-$arch guests wait for Mavergreen/guest-images (QUEUE 349): their images are built, not published upstream" 64 ;;
+  (*) die "no $os-$arch guest: the rows are linux-riscv64, freebsd-amd64 and freebsd-arm64" 64 ;;
 esac
+. "$SELF/guest-lib.sh"
+if [ "$cmd" = fetch ]; then
+  line="$(guest_pin_row "$PIN" "$os" "$arch" "$version")"
+  [ -n "$line" ] || die "guest-images.pin has no $os $arch ${version:-image}" 64
+  set -f; set -- $line; set +f
+  . "$SELF/mavericks_fetch.sh"
+  cache="${MAVERGREEN_GUEST_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest}"
+  shipyard_fetch_verified "$5" "$4" "$cache" "$4.tar.gz" > /dev/null || die "cannot fetch $5 verified: ${shipyard_fetch_why:-}"
+  printf '%s\n' "$cache/$4.tar.gz"
+  exit 0
+fi
 [ "$(uname -s)" = Linux ] || die "a Linux $arch guest needs a Linux host: qemu-user and binfmt_misc are Linux-only" 69
 
 if [ "$(id -u)" -eq 0 ]; then S=""
@@ -114,7 +132,7 @@ lowest="$(printf '%s\n%s\n' "$QEMU_FLOOR" "$qv" | sort -t. -k1,1n -k2,2n -k3,3n 
 [ "$lowest" = "$QEMU_FLOOR" ] || die "$interp is qemu $qv, below the floor $QEMU_FLOOR" 69
 echo "guest: $os-$arch under qemu $qv ($interp, flags $flags)" >&2
 
-line="$(awk -v o="$os" -v a="$arch" -v v="$version" '$1 == o && $2 == a && (v == "" || $3 == v)' "$PIN" | tail -1)"
+line="$(guest_pin_row "$PIN" "$os" "$arch" "$version")"
 [ -n "$line" ] || die "guest-images.pin has no $os $arch ${version:-image}" 64
 set -f
 set -- $line
@@ -173,34 +191,9 @@ inner='set -e; set -f; cd /ws; if [ -n "$GUEST_PACKAGES" ]; then apt-get update 
 # spec: util-linux/unshare -- --propagation private keeps the bind out of the host's namespace; --kill-child
 #       kills the pid namespace's init, and so every guest process, when unshare dies, however it dies
 ns='mount --bind "$1" "$2/ws" || exit 69; shift 2; exec "$@"'
-# platform: sudo runs its command in a session of its own and unshare --fork does not end its child on
-#           TERM (GHA ubuntu-24.04, measured 2026-12-23), so neither a signal to guest.sh's process group
-#           nor one relayed through sudo reaches the guest; this watcher, as root, KILLs unshare (and so,
-#           through --kill-child, the guest) on HUP, INT or TERM, and once guest.sh ($1) is gone: its
-#           /proc stat says Z, or its start time (field 22, proc(5)) is not the one it had, since root's
-#           kill -0 succeeds on a zombie; the trap is set before the fork and kills $! until $u is set
-watch="$(cat <<'W'
-p=$1; shift
-stat_of() { s="$(cat "/proc/$p/stat" 2>/dev/null)" || return 1; s="${s##*) }"; set -f; set -- $s; set +f; echo "$1 ${20}"; }
-st="$(stat_of)" || exit 70
-st="${st#* }"
-alive() { now="$(stat_of)" || return 1; [ "${now%% *}" != Z ] && [ "${now#* }" = "$st" ]; }
-u=
-# spec: tests/guest-test.sh -- trap before the fork: a TERM between the fork and the trap would orphan unshare
-trap 't="${u:-$!}"; [ -z "$t" ] || { kill -KILL "$t" 2>/dev/null; wait "$t"; }; exit 143' HUP INT TERM
-"$@" &
-u=$!
-while kill -0 "$u" 2>/dev/null; do
-  alive || { kill -KILL "$u" 2>/dev/null; break; }
-  sleep 1 &
-  wait $!
-done
-wait "$u"
-W
-)"
 : > "$T/stamp"
 rc=0
-$S /bin/sh -c "$watch" guest-watch "$$" unshare --mount --propagation private --pid --fork --kill-child -- /bin/sh -c "$ns" guest-ns "$ws" "$R" \
+$S /bin/sh -c "$guest_watch" guest-watch "$$" unshare --mount --propagation private --pid --fork --kill-child -- /bin/sh -c "$ns" guest-ns "$ws" "$R" \
   env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
   GUEST_OS="$os" GUEST_ARCH="$arch" GUEST_PACKAGES="$packages" "${GUEST_CHROOT:-chroot}" "$R" /bin/sh -c "$inner" &
 gpid=$!

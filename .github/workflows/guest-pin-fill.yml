@@ -1,0 +1,71 @@
+name: Write a moved guest image's hash
+
+# spec: scripts/guest-pin-fill.sh -- Renovate moves a freebsd line's version in scripts/guest-images.pin; this
+#       writes the image's SHA-256 beside it as the pins bot, so the bump needs no human
+# platform: the hosted Renovate app runs no postUpgradeTasks of ours (docs.renovatebot.com/mend-hosted/hosted-apps-config,
+#           2026-12-23), so a job commits it, as objc-refresh-commit.yml does; a push made with GITHUB_TOKEN starts
+#           no workflow, so it pushes with the pins-bot App's token, whose push starts CI on the new head.
+#           The scripts it runs are main's, never the branch's: only the pin is read from the branch.
+
+on:
+  pull_request:
+    branches: [main]
+    paths: [scripts/guest-images.pin]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guest-pin-fill-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  fill:
+    if: startsWith(github.head_ref, 'renovate/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - name: A pins-bot App token, contents write on this repository alone
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.PINS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.PINS_BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Write the hash beside each moved version, only onto the head the PR names
+        env:
+          BRANCH: ${{ github.head_ref }}
+          RAN_ON: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          head=$(git rev-parse HEAD)
+          [ "$head" = "$RAN_ON" ] || { echo "::notice::$BRANCH moved to $head since this was queued; its own run fills it"; exit 0; }
+          git fetch -q --no-tags origin main
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools"
+          git archive origin/main scripts/guest-pin-fill.sh scripts/guest-lib.sh scripts/mavericks_fetch.sh | tar -x -C "$tools"
+          sh "$tools/scripts/guest-pin-fill.sh" --base origin/main scripts/guest-images.pin
+          git diff --quiet -- scripts/guest-images.pin && { echo "guest-pin-fill: nothing to write"; exit 0; }
+          git add scripts/guest-images.pin
+          git -c user.name='mavergreen-pins-bot[bot]' -c user.email='342268518+mavergreen-pins-bot[bot]@users.noreply.github.com' \
+            commit -q -m "chore(guest): pin the moved FreeBSD images' SHA-256"
+          git push origin "HEAD:refs/heads/$BRANCH"
+
+  required:
+    name: required (guest-pin-fill)
+    if: always()
+    needs: [fill]
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/required-gate
+        with:
+          needs: ${{ toJSON(needs) }}
