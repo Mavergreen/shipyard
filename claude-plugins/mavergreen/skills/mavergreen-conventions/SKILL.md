@@ -3676,7 +3676,9 @@ search shows the family topics are not the ones people use.
    untracked and why. No file-based ingredient pins → no caller (say that in `INGREDIENTS.md` too).
    A tool a build or test only installs (a test's compiler, longboat) is pinned the same way, with a
    Renovate manager but no repackage, and listed as CI only; fleet's `fetches-pinned` fails a fetch of whatever is
-   newest. Where a repackage trigger or a cache key watches `components/**`, exclude that pin
+   newest. A repo's own install one-liner, `https://github.com/Mavergreen/<this-repo>/releases/latest/download/install.sh`,
+   installs the newest release by design and needs no `unpinned:` deviation; another repo's URL, or another asset, still does.
+   Where a repackage trigger or a cache key watches `components/**`, exclude that pin
    (`'!components/longboat/**'`), or its every bump cuts a release and empties the cache (rust,
    2026-10-18).
    Wire `ingredient-notes.sh` into the notes step and `check-ingredient-pins.sh` into CI so releases
