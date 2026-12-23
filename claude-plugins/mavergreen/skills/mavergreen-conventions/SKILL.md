@@ -1664,7 +1664,8 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   git history by `release-notes-entries.sh` (`kind`, `rebuild` and `requires/<short>` also count when
   a commit since that tag touched them). No branch names the version it will ship as, so branches in flight never collide and a
   release that lands first never strands another's notes. Shipped entries stay in `next/` until
-  fleet's `notes-shipped` warns, then go with `git rm`; a shipped `changes/<slug>` is never edited (a
+  fleet's `notes-shipped` warns, then go with `sh "$SHIPYARD_SCRIPTS/prune-shipped-notes.sh"`, which
+  `git rm`s exactly the entries that warning counts (`--dry-run` lists them) and commits nothing; a shipped `changes/<slug>` is never edited (a
   new sentence is a new slug), and deleting one ships nothing. A directory named for a released tag is
   history and stays.
   To declare the same kind as the last release, change `next/kind`'s whitespace (add or remove a
