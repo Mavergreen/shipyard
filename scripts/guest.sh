@@ -105,7 +105,9 @@ else S=-; fi
 if [ "$cmd" = setup ]; then
   command -v apt-get > /dev/null 2>&1 || die "setup installs qemu's binfmt entries with apt-get, which this host lacks" 69
   $S env DEBIAN_FRONTEND=noninteractive apt-get update -qq > /dev/null || die "apt-get update failed"
-  if apt-cache show qemu-user-static > /dev/null 2>&1; then p=qemu-user-static; else p="qemu-user qemu-user-binfmt"; fi
+  # platform: Ubuntu 26.04 keeps qemu-user-static only as a purely virtual name: apt-cache show exits 0 for it,
+  #           and apt-get install finds no candidate (shipyard #188, 2026-12-23); madison lists only real versions
+  if [ -n "$(apt-cache madison qemu-user-static 2> /dev/null)" ]; then p=qemu-user-static; else p="qemu-user qemu-user-binfmt"; fi
   $S env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $p > /dev/null || die "apt-get install $p failed"
   echo "guest: installed $p" >&2
   exit 0
