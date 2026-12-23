@@ -3533,10 +3533,15 @@ fleet's `retry-reconcile-input` warns (nodejs-24 49169168490):
     permissions: { contents: read, actions: write }
     uses: Mavergreen/shipyard/.github/workflows/retry-release.yml@v1
     with:
-      version: <the same expression publish gets>
+      version: ${{ needs.ver.outputs.version }}
       publish-result: ${{ needs.publish.result }}
       publishing: ${{ needs.ver.outputs.publish }}
 ```
+
+`version` and `publishing` come from `ver` (or `version-check`), the job with no `needs:` that always runs, never from
+`build`, `collect` or `package`: a runner loss skips those, their outputs are empty, and the retry is
+handed no version in exactly the case it exists for (clang-22, when `on-apple-silicon` was cancelled).
+`publish-result` is publish's `result`, which a skip still sets.
 
 **A gate job no runner took is retried once.** When publish was skipped in a run that would have
 published because a gate job ended `cancelled` with no step run (no runner ever took it; openssl35
