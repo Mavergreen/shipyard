@@ -1,6 +1,6 @@
 name: Guest
 description: >
-  Runs a script in a guest of another OS or arch, with the workspace copied in at /ws and back out:
+  Runs a script in a guest of another OS or arch, with the workspace bind-mounted at /ws (the only mount, in a namespace of its own):
   scripts/guest.sh, the same command a developer runs locally. Phase 1 has linux riscv64 (Ubuntu's
   ubuntu-base under qemu-user, through binfmt_misc and chroot) on an ubuntu-24.04 runner. linux x86_64
   and arm64 run on ubuntu-24.04 and ubuntu-24.04-arm themselves; the BSDs come with phase 2. Images are

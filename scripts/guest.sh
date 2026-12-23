@@ -1,22 +1,30 @@
 #!/bin/sh
-# platform: Linux only -- a Linux guest of another arch runs under qemu-user through binfmt_misc, which only
-#   Linux has; there is no qemu for 10.9, and a modern Mac runs the BSD guests (phase 2) but not these
+# platform: host-agnostic -- it refuses (69) any host but Linux: a Linux guest of another arch runs under
+#   qemu-user through binfmt_misc, which only Linux has; there is no qemu for 10.9, and a modern Mac runs
+#   the BSD guests (phase 2) but not these
 #   usage: guest.sh setup --os linux --arch ARCH
 #          guest.sh run --os OS --arch ARCH [--version V] [--packages "PKG..."] [--workspace DIR] SCRIPT
 #          Runs SCRIPT (a file, POSIX sh -e) inside a guest of OS-ARCH that guest-images.pin names, with
-#          the workspace (DIR, else the current directory) copied in at /ws as the working directory and
-#          copied back out afterwards: what the script writes there comes back, a file it deletes does not
-#          go away. GUEST_OS and GUEST_ARCH are set inside; PKGs are installed with the guest's own package
-#          manager first. The exit status is the script's.
+#          the workspace (DIR, else the current directory) bind-mounted at /ws as the working directory:
+#          what the script writes or deletes there is written or deleted in DIR, and what it leaves owned
+#          by root is given back to the caller. GUEST_OS and GUEST_ARCH are set inside; PKGs are installed
+#          with the guest's own package manager first. The exit status is the script's.
+#          The workspace is the only mount: /dev holds device nodes made in the guest's own tree, and
+#          there is no /proc. The mount lives in a mount namespace of its own (unshare), with the guest's
+#          processes in a pid namespace whose init dies with unshare, so no exit -- a signal, SIGKILL
+#          included, or a failure -- leaves a mount behind; the trap removes the guest's tree on every
+#          exit it sees, and refuses to while anything is still mounted under it.
 #          Rows: linux riscv64 (Ubuntu's ubuntu-base, glibc, as the family's Linux archives are built,
 #          run with chroot under qemu-user). linux x86_64 and arm64 are not guests: they run on
 #          ubuntu-24.04 and ubuntu-24.04-arm. freebsd, netbsd and openbsd come with phase 2.
 #          guest-images.pin (GUEST_IMAGES_PIN overrides): one line per image, OS ARCH VERSION SHA256 URL;
 #          with no --version the last line for OS ARCH wins. Images are fetched verified into
 #          MAVERGREEN_GUEST_CACHE (default ${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest).
-#          A Linux guest needs root (euid 0, or sudo -n; SUDO= overrides) for chroot and mounts, and the
+#          A Linux guest needs root (euid 0, or sudo -n; SUDO= overrides) for chroot, unshare and its mount, and the
 #          arch's binfmt_misc entry, enabled, with the F flag and a qemu at or above QEMU_FLOOR (8.2, Ubuntu
-#          24.04's); the qemu version is logged. setup installs that entry with apt-get: qemu-user-static
+#          24.04's); the qemu version is logged, read from the binary the entry names (through its link,
+#          when it is Debian's NAME-binfmt-P, which takes its first argument as the program), else from the
+#          version of the dpkg package that owns it. setup installs that entry with apt-get: qemu-user-static
 #          where the distro has it, else qemu-user and qemu-user-binfmt.
 #          GUEST_CHROOT names another chroot (an absolute path: the guest's environment is reset), for tests.
 #          Exit 64 on a usage error or a row this has no image for, 69 when the host cannot run the guest
@@ -86,8 +94,17 @@ sed -n 1p "$entry" | grep -qx enabled || die "$entry is disabled" 69
 flags="$(sed -n 's/^flags: *//p' "$entry")"
 case "$flags" in (*F*) ;; (*) die "$entry has flags '$flags', not F: inside a chroot its interpreter must already be open (qemu-user-static, or qemu-user-binfmt)" 69 ;; esac
 interp="$(sed -n 's/^interpreter *//p' "$entry")"
-qv="$("$interp" --version 2>/dev/null | sed -n '1s/.* version \([0-9][0-9.]*\).*/\1/p')"
-[ -n "$qv" ] || die "cannot read the version of $interp" 69
+real="$(readlink -f "$interp" 2>/dev/null)" || real="$interp"
+qv=
+case "$real" in
+  (*-binfmt-P) ;;
+  (*) qv="$("$real" --version 2>/dev/null | sed -n '1s/.* version \([0-9][0-9.]*\).*/\1/p')" ;;
+esac
+if [ -z "$qv" ] && command -v dpkg-query > /dev/null 2>&1; then
+  pkg="$(dpkg-query -S "$real" 2>/dev/null | sed -n '1s/:.*//p')"
+  [ -z "$pkg" ] || qv="$(dpkg-query -W -f '${Version}' "$pkg" 2>/dev/null | sed -n 's/^\([0-9]*:\)\{0,1\}\([0-9][0-9.]*\).*/\2/p')"
+fi
+[ -n "$qv" ] || die "cannot read the version of $interp ($real): neither it nor a dpkg package that owns it says" 69
 lowest="$(printf '%s\n%s\n' "$QEMU_FLOOR" "$qv" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)"
 [ "$lowest" = "$QEMU_FLOOR" ] || die "$interp is qemu $qv, below the floor $QEMU_FLOOR" 69
 echo "guest: $os-$arch under qemu $qv ($interp, flags $flags)" >&2
@@ -104,34 +121,46 @@ echo "guest: image $os $arch $version ($sha)" >&2
 
 ws="${ws:-$PWD}"
 [ -d "$ws" ] || die "no workspace $ws" 64
+ws="$(cd "$ws" && pwd -P)"
+command -v unshare > /dev/null 2>&1 || die "a Linux guest needs unshare (util-linux) to keep its mount to itself" 69
 _tmp="${TMPDIR:-/tmp}"
 T="$(mktemp -d "${_tmp%/}/guest.XXXXXX")" || die "cannot make a temporary directory"
 R="$T/root"
 cleanup() {
-  for m in "$R/dev" "$R/proc"; do
-    if grep -q " $m " /proc/mounts 2>/dev/null; then $S umount "$m" 2>/dev/null || $S umount -l "$m" 2>/dev/null || :; fi
-  done
-  if grep -q " $R/" /proc/mounts 2>/dev/null; then
+  if [ -n "${gpid:-}" ]; then kill -TERM "$gpid" 2>/dev/null || :; wait "$gpid" 2>/dev/null || :; fi
+  if grep -qF " $T/" /proc/mounts 2>/dev/null; then
+    $S umount "$R/ws" 2>/dev/null || $S umount -l "$R/ws" 2>/dev/null || :
+  fi
+  if grep -qF " $T/" /proc/mounts 2>/dev/null; then
     echo "guest: left $T in place: something is still mounted under it" >&2
   else
     $S rm -rf --one-file-system "$T" 2>/dev/null || :
   fi
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$R"
-$S tar -xzpf "$image" -C "$R" --exclude='./dev/*' || die "cannot unpack $image"
-$S mkdir -p "$R/ws" "$R/dev" "$R/proc"
-$S cp -pR "$ws/." "$R/ws/" || die "cannot copy $ws into the guest"
+$S tar -xzpf "$image" -C "$R" --exclude='./dev/*' --exclude='./proc/*' || die "cannot unpack $image"
+$S mkdir -p "$R/ws" "$R/dev"
+for n in null:1:3 zero:1:5 full:1:7 random:1:8 urandom:1:9 tty:5:0; do
+  d="${n%%:*}" mm="${n#*:}"
+  $S mknod -m 666 "$R/dev/$d" c "${mm%:*}" "${mm#*:}" || die "cannot make $R/dev/$d" 69
+done
 $S cp "$script" "$R/.guest-script" || die "cannot copy $script into the guest"
 [ ! -f /etc/resolv.conf ] || $S cp -L /etc/resolv.conf "$R/etc/resolv.conf" 2>/dev/null || :
-$S mount --bind /dev "$R/dev" || die "cannot bind /dev into the guest" 69
-$S mount -t proc proc "$R/proc" || die "cannot mount /proc in the guest" 69
 inner='set -e; cd /ws; if [ -n "$GUEST_PACKAGES" ]; then apt-get update -qq > /dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $GUEST_PACKAGES > /dev/null; fi; exec sh -e /.guest-script'
+# spec: util-linux/unshare -- --propagation private keeps the bind out of the host's namespace; --kill-child
+#       kills the pid namespace's init, and so every guest process, when unshare dies, however it dies
+ns='mount --bind "$1" "$2/ws" || exit 69; shift 2; exec "$@"'
 rc=0
-$S env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
-  GUEST_OS="$os" GUEST_ARCH="$arch" GUEST_PACKAGES="$packages" "${GUEST_CHROOT:-chroot}" "$R" /bin/sh -c "$inner" || rc=$?
-$S chown -R "$(id -u):$(id -g)" "$R/ws" || die "cannot take back the guest's /ws"
-cp -pR "$R/ws/." "$ws/" || die "cannot copy the guest's /ws back to $ws"
+$S unshare --mount --propagation private --pid --fork --kill-child -- /bin/sh -c "$ns" guest-ns "$ws" "$R" \
+  env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
+  GUEST_OS="$os" GUEST_ARCH="$arch" GUEST_PACKAGES="$packages" "${GUEST_CHROOT:-chroot}" "$R" /bin/sh -c "$inner" &
+gpid=$!
+wait "$gpid" || rc=$?
+gpid=
+[ "$(id -u)" -eq 0 ] || $S find "$ws" -xdev -uid 0 -exec chown -h "$(id -u):$(id -g)" {} + \
+  || die "cannot give the guest's files in $ws back to $(id -un)"
 exit "$rc"

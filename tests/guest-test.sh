@@ -1,10 +1,12 @@
 #!/bin/sh
 # platform: host-agnostic -- the refusals run anywhere; the guest cases run only on Linux, with sudo,
-#   chroot, mount and qemu stubbed, so no root and no binfmt entry are needed
+#   chroot, mknod and qemu stubbed, so no root and no binfmt entry are needed
 #   usage: guest-test.sh
 #          guest.sh refuses rows it has no guest for, hosts that cannot run one and binfmt entries it
-#          cannot trust, picks its image from the pin, verifies it, and runs the script with the
-#          workspace copied in and back, returning the script's status.
+#          cannot trust, reads the version of a qemu behind Debian's binfmt-P wrapper, picks its image
+#          from the pin, verifies it, and runs the script in the workspace, bound at /ws, returning the
+#          script's status; a run killed by TERM, or KILL to its process group, leaves no guest process
+#          and no mount.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 G="$here/../scripts/guest.sh"
@@ -31,11 +33,39 @@ if [ "$(uname -s)" != Linux ]; then
   exit 0
 fi
 
-mkdir -p "$w/bin" "$w/binfmt" "$w/cache" "$w/img/bin" "$w/img/etc" "$w/img/dev" "$w/ws" "$w/tmp"
-printf '#!/bin/sh\nexec "$@"\n' > "$w/bin/fakesudo"
-printf '#!/bin/sh\necho "mount $*" >> "%s/calls"\n' "$w" > "$w/bin/mount"
-printf '#!/bin/sh\necho "umount $*" >> "%s/calls"\n' "$w" > "$w/bin/umount"
+
+mkdir -p "$w/bin" "$w/binfmt" "$w/cache" "$w/img/bin" "$w/img/etc" "$w/img/dev" "$w/img/proc" "$w/ws" "$w/tmp" "$w/libexec"
+# platform: where an unprivileged user namespace works (pet), unshare -r gives the guest's namespaces and
+#           its bind for real; where it does not (GHA 24.04's AppArmor), unshare and mount are stand-ins
+if unshare -r --mount --propagation private --pid --fork --kill-child true > /dev/null 2>&1; then real=1; else real=; fi
+cat > "$w/bin/fakesudo" <<'SH'
+#!/bin/sh
+case "$1" in (unshare) [ -z "$GUEST_TEST_REAL" ] || { shift; exec unshare -r "$@"; } ;; esac
+exec "$@"
+SH
+if [ -z "$real" ]; then
+  cat > "$w/bin/unshare" <<'SH'
+#!/bin/sh
+while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done
+shift
+exec "$@"
+SH
+  cat > "$w/bin/mount" <<'SH'
+#!/bin/sh
+[ "$1" = --bind ] || exit 99
+rmdir "$3" && ln -s "$2" "$3"
+SH
+fi
+printf '#!/bin/sh\ntouch "$3"\n' > "$w/bin/mknod"
 printf '#!/bin/sh\necho "qemu-riscv64 version ${QV:-8.2.2} (Debian 1:8.2.2+ds-0ubuntu1)"\n' > "$w/bin/qemu"
+printf '#!/bin/sh\necho "wrapper: no such program $1" >&2; exit 1\n' > "$w/libexec/riscv64-binfmt-P"
+cat > "$w/bin/dpkg-query" <<'SH'
+#!/bin/sh
+case "$1" in
+  (-S) [ -n "${DPKG_VERSION:-}" ] && echo "qemu-user-static: $2" ;;
+  (-W) [ -n "${DPKG_VERSION:-}" ] && printf '%s' "$DPKG_VERSION" ;;
+esac
+SH
 cat > "$w/bin/chroot" <<'SH'
 #!/bin/sh
 # spec: tests/guest-test.sh -- stands in for chroot R /bin/sh -c CMD by running CMD with / meaning R;
@@ -46,16 +76,16 @@ cmd="$(printf '%s' "$3" | sed "s|/ws|$R/ws|g; s|/\.guest-script|$R/.guest-script
 echo "chroot $R GUEST_OS=$GUEST_OS GUEST_ARCH=$GUEST_ARCH PATH=$PATH" >> "$(dirname "$(dirname "$(dirname "$R")")")/calls"
 exec /bin/sh -c "$cmd"
 SH
-chmod +x "$w/bin/"*
-entry() { printf '%s\ninterpreter %s\nflags: %s\noffset 0\n' "$1" "$w/bin/qemu" "$2" > "$w/binfmt/qemu-riscv64"; }
+chmod +x "$w/bin/"* "$w/libexec/"*
+entry() { printf '%s\ninterpreter %s\nflags: %s\noffset 0\n' "$1" "${3:-$w/bin/qemu}" "$2" > "$w/binfmt/qemu-riscv64"; }
 printf 'guest root\n' > "$w/img/etc/os-release"
-(cd "$w/img" && tar -czf "$w/image.tar.gz" .)
+(cd "$w/img" && tar -czf "$w/image.tar.gz" .) || exit 1
 if command -v sha256sum > /dev/null 2>&1; then sha="$(sha256sum < "$w/image.tar.gz" | cut -c1-64)"; else sha="$(shasum -a 256 < "$w/image.tar.gz" | cut -c1-64)"; fi
 cp "$w/image.tar.gz" "$w/cache/$sha.tar.gz"
 printf 'linux riscv64 24.04.4 %s https://example.invalid/old.tar.gz\nlinux riscv64 24.04.5 %s https://example.invalid/new.tar.gz\n' "$(printf '0%.0s' $(seq 64))" "$sha" > "$w/pin"
 PATH="$w/bin:$PATH" SUDO="$w/bin/fakesudo" GUEST_BINFMT_DIR="$w/binfmt" GUEST_IMAGES_PIN="$w/pin" \
-  MAVERGREEN_GUEST_CACHE="$w/cache" GUEST_CHROOT="$w/bin/chroot" TMPDIR="$w/tmp" CALLS="$w/calls"
-export PATH SUDO GUEST_BINFMT_DIR GUEST_IMAGES_PIN MAVERGREEN_GUEST_CACHE GUEST_CHROOT TMPDIR CALLS
+  MAVERGREEN_GUEST_CACHE="$w/cache" GUEST_CHROOT="$w/bin/chroot" TMPDIR="$w/tmp" GUEST_TEST_REAL="$real"
+export PATH SUDO GUEST_BINFMT_DIR GUEST_IMAGES_PIN MAVERGREEN_GUEST_CACHE GUEST_CHROOT TMPDIR GUEST_TEST_REAL
 
 if [ "$(id -u)" -ne 0 ]; then
   SUDO= expect "no root and no sudo" 69 "needs root" run --os linux --arch riscv64 "$w/s.sh"
@@ -64,29 +94,78 @@ expect "no binfmt entry" 69 "guest.sh setup --os linux --arch riscv64" run --os 
 entry disabled POF; expect "a disabled entry" 69 "is disabled" run --os linux --arch riscv64 "$w/s.sh"
 entry enabled PO; expect "no F flag" 69 "not F" run --os linux --arch riscv64 "$w/s.sh"
 entry enabled POF; QV=7.2.0 expect "an old qemu" 69 "below the floor 8.2" run --os linux --arch riscv64 "$w/s.sh"
-echo "ok: guest.sh refuses a host with no root, or no trustworthy binfmt entry"
+entry enabled POF "$w/libexec/riscv64-binfmt-P"
+expect "a binfmt-P wrapper no package owns" 69 "cannot read the version" run --os linux --arch riscv64 "$w/s.sh"
+DPKG_VERSION=1:7.2.0+ds-1 expect "a binfmt-P wrapper of an old package" 69 "qemu 7.2.0, below the floor" run --os linux --arch riscv64 "$w/s.sh"
+mkdir "$w/deb"; ln -s "$w/bin/qemu" "$w/deb/riscv64-binfmt-P"
+entry enabled POF "$w/deb/riscv64-binfmt-P"
+QV=9.1.0 expect "Debian's binfmt-P, a link to qemu" 64 "no workspace" run --os linux --arch riscv64 --workspace "$w/none" "$w/s.sh"
+grep -q "under qemu 9.1.0 ($w/deb/riscv64-binfmt-P" "$w/err" || fail "reads the version through the link: $(cat "$w/err")"
+entry enabled POF "$w/libexec/riscv64-binfmt-P"
+echo "ok: guest.sh refuses a host with no root, or no trustworthy binfmt entry, and reads a wrapped qemu's version"
 
-printf 'in\n' > "$w/ws/in"
+DPKG_VERSION=1:8.2.2+ds-0ubuntu1.20; export DPKG_VERSION
+printf 'in\n' > "$w/ws/in"; printf 'gone\n' > "$w/ws/old"
 cat > "$w/s.sh" <<'SH'
 cat in > out
 echo "$GUEST_OS $GUEST_ARCH" >> out
+rm old
 cat /etc/os-release > /dev/null
+[ -e /dev/null ]
 exit 3
 SH
 : > "$w/calls"
 expect "the guest runs" 3 "under qemu 8.2.2" run --os linux --arch riscv64 --workspace "$w/ws" "$w/s.sh"
 grep -q "image linux riscv64 24.04.5 ($sha)" "$w/err" || fail "the last pin line wins: $(cat "$w/err")"
 [ "$(cat "$w/ws/out")" = "in
-linux riscv64" ] || fail "the workspace goes in and comes back: $(cat "$w/ws/out" 2>&1)"
-grep -q "^mount --bind /dev .*/root/dev$" "$w/calls" && grep -q "^mount -t proc proc .*/root/proc$" "$w/calls" || fail "binds /dev and mounts /proc: $(cat "$w/calls")"
+linux riscv64" ] || fail "the workspace is the guest's /ws: $(cat "$w/ws/out" 2>&1)"
+[ ! -e "$w/ws/old" ] || fail "a file the guest deletes in /ws is deleted"
 grep -q "^chroot .*/root GUEST_OS=linux GUEST_ARCH=riscv64 PATH=/usr/local/sbin:" "$w/calls" || fail "chroots with a clean environment: $(cat "$w/calls")"
 [ -z "$(ls "$w/tmp")" ] || fail "leaves nothing in TMPDIR: $(ls "$w/tmp")"
-echo "ok: the script runs with the workspace in and out, and its status is returned"
+echo "ok: the script runs in the workspace, and its status is returned"
 
-rm "$w/ws/out"
+# platform: a killed run (env kill: dash's builtin takes no -PGID): TERM to guest.sh (its trap ends the
+#           guest), KILL to unshare alone (its pid namespace dies with it) and KILL to the whole process
+#           group (a cancelled job); none may leave a guest process or a mount, and the first two not the tree
+cat > "$w/s.sh" <<'SH'
+touch started
+exec sleep 47
+SH
+nomount() { ! grep -qF "$w/tmp/" /proc/mounts || fail "$1 leaves a mount: $(grep -F "$w/tmp/" /proc/mounts)"; }
+gone() {  # spec: $1 = label; waits up to 10s for the guest's sleep to end
+  i=0
+  while ps -eo args= | grep -qx 'sleep 47'; do
+    i=$((i + 1)); [ "$i" -le 20 ] || fail "$1 leaves the guest running"; sleep 0.5
+  done
+}
+started() { i=0; while [ ! -f "$w/ws/started" ]; do i=$((i + 1)); [ "$i" -le 40 ] || fail "the guest never started: $(cat "$w/err")"; sleep 0.25; done; }
+for sig in TERM unshare KILL; do
+  rm -f "$w/ws/started"
+  setsid sh "$G" run --os linux --arch riscv64 --workspace "$w/ws" "$w/s.sh" > /dev/null 2> "$w/err" &
+  pid=$!
+  started
+  [ -n "$real" ] && nomount "a running guest"
+  case "$sig" in
+    (TERM) kill -TERM "$pid" ;;
+    (unshare) kill -KILL $(ps -o pid= --ppid "$pid") ;;
+    (KILL) env kill -KILL -- "-$pid" ;;
+  esac
+  rc=0; wait "$pid" || rc=$?
+  gone "$sig"; nomount "$sig"
+  case "$sig" in (TERM) want=143 ;; (unshare) want=137 ;; (*) want= ;; esac
+  if [ -n "$want" ]; then
+    [ "$rc" = "$want" ] || fail "$sig exits $want, not $rc: $(cat "$w/err")"
+    [ -z "$(ls "$w/tmp")" ] || fail "$sig leaves the guest's tree: $(ls "$w/tmp")"
+  fi
+done
+[ -f "$w/ws/in" ] || fail "a killed run keeps the workspace"
+if [ -n "$real" ]; then echo "ok: a killed run leaves no guest, no mount (namespaces for real)"; else echo "ok: a killed run leaves no guest (namespaces stood in for: no unprivileged user namespace here)"; fi
+
+printf 'echo hi\n' > "$w/s.sh"
 expect "an older --version" 1 "cannot fetch https://example.invalid/old.tar.gz" run --os linux --arch riscv64 --version 24.04.4 --workspace "$w/ws" "$w/s.sh"
 expect "no such --version" 64 "no linux riscv64 24.04.9" run --os linux --arch riscv64 --version 24.04.9 --workspace "$w/ws" "$w/s.sh"
 printf 'tampered' > "$w/cache/$sha.tar.gz"
+rm -f "$w/ws/out"
 expect "a tampered image" 1 "cannot fetch" run --os linux --arch riscv64 --workspace "$w/ws" "$w/s.sh"
 [ ! -e "$w/ws/out" ] || fail "nothing runs from an unverified image"
 echo "ok: the image comes from the pin, verified"

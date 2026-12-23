@@ -150,6 +150,22 @@ jobs:
           cat guest-out
           grep -qx 'from the host' guest-out
           grep -q 'RISC-V' guest-out
+      - name: A killed guest leaves no guest process and no mount
+        run: |
+          set -eu
+          printf 'touch started\nexec sleep 47\n' > "$RUNNER_TEMP/killed.sh"
+          for how in TERM KILL; do
+            k="$RUNNER_TEMP/killed-$how"; mkdir -p "$k"
+            setsid sh scripts/guest.sh run --os linux --arch riscv64 --workspace "$k" "$RUNNER_TEMP/killed.sh" &
+            pid=$!
+            i=0; until [ -f "$k/started" ]; do i=$((i + 1)); [ "$i" -le 120 ] || exit 1; sleep 1; done
+            if ! grep -F /guest. /proc/mounts; then echo "$how: running, nothing mounted in the host's namespace"; fi
+            if [ "$how" = TERM ]; then kill -TERM "$pid"; else env kill -KILL -- "-$pid"; fi
+            wait "$pid" || echo "$how: guest.sh exited $?"
+            i=0; while pgrep -f 'sleep 47' > /dev/null; do i=$((i + 1)); [ "$i" -le 20 ] || { echo "::error::$how left the guest running"; exit 1; }; sleep 0.5; done
+            if grep -F /guest. /proc/mounts; then echo "::error::$how left a mount"; exit 1; fi
+            echo "$how: no guest process and no mount left"
+          done
 
   required:
     name: required (ci)

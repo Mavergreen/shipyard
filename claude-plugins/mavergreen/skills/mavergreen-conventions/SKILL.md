@@ -1110,7 +1110,8 @@ before you push to its `main` — in the left column, that push is a release.
 
 **A host that is neither 10.9, a Mac nor a Linux runner's own arch runs in shipyard's guest, the same way in
 CI and on a developer's Linux box.** `scripts/guest.sh run --os OS --arch ARCH [--packages "..."] SCRIPT`
-runs SCRIPT with the workspace copied in at `/ws` and back out; the `guest` action wraps it:
+runs SCRIPT with the workspace bind-mounted at `/ws`, so what it writes or deletes there happens in the
+workspace; the `guest` action wraps it:
 
 ```yaml
   on-host-riscv64:
@@ -1132,9 +1133,20 @@ runs SCRIPT with the workspace copied in at `/ws` and back out; the `guest` acti
 - **Linux arches** run under qemu-user through binfmt_misc with the F flag, chrooted into Ubuntu's
   `ubuntu-base`. It is glibc, as the family's Linux archives are built. `guest.sh setup` installs the
   binfmt entry from the distro's qemu (`qemu-user-static`, or `qemu-user` and `qemu-user-binfmt` where
-  that is gone). The qemu version is logged and refused below 8.2. A guest needs root (`sudo -n`) for
-  chroot and its mounts: GitHub's 24.04 runners refuse unprivileged user namespaces
-  (`kernel.apparmor_restrict_unprivileged_userns=1`), so bwrap cannot stand in. Measured 2026-12-23.
+  that is gone). The qemu version is logged and refused below 8.2; behind Debian's `NAME-binfmt-P`
+  wrapper it is read through the link, else from the owning package. A guest needs root (`sudo -n`) for
+  chroot, unshare and its mount, and refuses without, naming what it needs: GitHub's 24.04 runners refuse
+  unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns=1`), so bwrap cannot stand
+  in. Measured 2026-12-23.
+- **The workspace is the only mount.** `/dev` holds device nodes made in the guest's own tree, and there
+  is no `/proc`. The bind lives in a mount namespace of its own, and the guest in a pid namespace that
+  dies with unshare, so no exit, `SIGKILL` included, leaves a mount on the host or a guest process
+  running; the trap removes the guest's tree on every exit it sees. Files the guest leaves owned by root
+  in the workspace are given back to the caller.
+- **Rehearsing without root is another path.** A rootless box such as pet runs a riscv64 binary with
+  `qemu-riscv64 -L <sysroot>` (the image unpacked as the sysroot). That is not CI's path: no chroot, no
+  binfmt, so a child the binary spawns runs on the host, and there is no package install. It checks the
+  binary, not the guest; the guest itself is rehearsed only where root and binfmt are, such as a CI run.
 - **Images** are pinned by SHA-256 in `scripts/guest-images.pin` and fetched verified. No third-party
   action or image is used.
 - **BSD arm64 runs emulated:** `ubuntu-24.04-arm` has no `/dev/kvm` (measured 2026-12-23), so an arm64
