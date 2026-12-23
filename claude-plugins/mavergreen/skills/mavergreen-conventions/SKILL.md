@@ -654,7 +654,8 @@ waits for a green build. That only works if **your repo produces a CI status che
   (preferred; release-decision.sh `--as-main`) or on every `pull_request`; `- publish-needs-on-pr:<job>: <reason>`
   excuses one job. A job that passes on a need's `result == 'skipped'` keys that allowance on the need's
   own gate (fleet's `skipped-need-gated`): `needs.N.result == 'skipped' && !(<N's if:>)`, else a run where
-  the gate held, and N was skipped because a job it needs failed, passes without what N checks.
+  the gate held, and N was skipped because a job it needs failed, passes without what N checks. Main's run
+  need not pay for the PR's smoke again: see "Smoke a tree once".
 - A repo with **no build to gate** must set `ignoreTests: true` locally (opt back into blind automerge)
   — this is the one legitimate use; shipyard itself does it.
 - **For a green-gated PR to merge *promptly*, native auto-merge needs BOTH** (either alone is inert):
@@ -1375,6 +1376,76 @@ the tree (a newer runner image, toolchain releases fetched at build time), which
 does not publish. **Revisit when** a skipped run hides a failure that a full main build would have caught, or
 when codex's #20 (the build-twice proof) lands: then reconsider reusing a branch run's artifacts for the
 publish itself.
+
+### Smoke a tree once: main reuses its pull request's modern-smoke
+
+**Main's run skips `modern-smoke` when the pull request it merged passed `modern-smoke` on the same
+pkgs, built from the same tree.** Since a green PR means merging publishes, `modern-smoke` runs on the PR
+(`as_main_publish`), and main's push would pay the macOS runner again for one tree. The `smoke-reuse`
+action decides, in a Linux job; any doubt runs the smoke.
+
+```yaml
+  smoke-reuse:
+    needs: [version-check, build]
+    if: needs.version-check.outputs.publish == 'yes' || needs.version-check.outputs.as_main_publish == 'yes'
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read }
+    outputs:
+      key: ${{ steps.reuse.outputs.key }}
+      reuse: ${{ steps.reuse.outputs.reuse }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: mavergreen-<repo>, path: dist }
+      - id: reuse
+        uses: Mavergreen/shipyard/.github/actions/smoke-reuse@v1
+        with: { mode: check, pkgs: 'dist/*.pkg' }
+  modern-smoke:
+    needs: [version-check, build, smoke-reuse]
+    if: (needs.version-check.outputs.publish == 'yes' && needs.smoke-reuse.outputs.reuse != 'yes') || needs.version-check.outputs.as_main_publish == 'yes'
+    runs-on: macos-26
+    steps:
+      # ... install the pkgs and smoke them, as today ...
+      - uses: Mavergreen/shipyard/.github/actions/smoke-reuse@v1
+        with: { mode: record, key: '${{ needs.smoke-reuse.outputs.key }}' }
+  publish:
+    needs: [version-check, build, smoke-reuse, modern-smoke, <10.9 acceptance>, scan]
+    if: >-
+      !cancelled() && needs.version-check.outputs.publish == 'yes' && needs.smoke-reuse.result == 'success'
+      && (needs.modern-smoke.result == 'success' || (needs.modern-smoke.result == 'skipped'
+          && needs.smoke-reuse.outputs.reuse == 'yes' && needs.version-check.outputs.as_main_publish != 'yes'))
+      && ...
+```
+
+- **The key** is `smoke-key.sh` over the pkgs the smoke installs. It covers each pkg's metadata, its
+  payload listing and every file's bytes. Only metadata is normalised: the components' versions and bundle
+  versions in the Distribution and PackageInfo, an XML plist `<string>` that is exactly one of them, and
+  the base component's version directory. A binary that embeds `-mavericks.N` gets a new key every
+  release and smokes every time, which is safe. `SMOKE_KEY_LINES=FILE` writes what was hashed, to diff
+  two runs.
+- **The record:** the last step of a passing `modern-smoke` on a `pull_request` run uploads
+  `modern-smoke-passed-<key>`. On other runs it does nothing.
+- **The check** runs on a push or `workflow_dispatch` run. It accepts a record only if all of these hold:
+  - the artifact has not expired;
+  - its run is a `pull_request` run of this workflow file, in this repo (not a fork);
+  - that run's head commit has the tree of this run's commit.
+
+  The tree check is what makes the record trustworthy: a `pull_request` run executes the PR's own
+  `release.yml`, so only a head whose tree is the merged one ran the smoke the merged workflow says it
+  did. An API error, no or an expired record, a fork, another event or workflow, a changed tree, or a
+  key that could not be computed leaves `reuse` other than `yes`, and the smoke runs; `run` names the
+  reused pull request run.
+- **Permissions:** the `smoke-reuse` job needs `actions: read` (artifacts and runs) and
+  `contents: read` (the commits' trees). A job-level `permissions:` replaces the workflow's, so list
+  both.
+- **publish's skipped allowance keys on the gate that skipped the smoke** (fleet's
+  `skipped-need-gated`). The allowance is `reuse == 'yes' && as_main_publish != 'yes'`; `reuse == 'yes'`
+  alone would accept a skip in an as-main run.
+
+**What is lost:** main's run no longer launches its own pkgs on macOS. It relies on the PR run's launch
+of byte-identical payloads, which differ only in the metadata above. **Limits:** a record lives
+`retention-days` (90), so a PR merged later smokes again. A shipyard release between the PR run and the
+merge changes the base component's files, and so the key. **Revisit when** a reused smoke hides a
+failure that main's own smoke would have caught.
 
 ### A release is a declared state, not an event
 

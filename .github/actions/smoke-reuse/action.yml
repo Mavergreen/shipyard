@@ -1,0 +1,109 @@
+name: Smoke reuse
+description: >
+  Lets main's run skip modern-smoke when the pull request it merged already passed modern-smoke on the
+  same pkgs. In a Linux job `smoke-reuse` that needs the build and has the pkgs on disk, call it with
+  mode check: it outputs the pkgs' smoke-key.sh key and, on a push or workflow_dispatch run, reuse=yes
+  with the ID of a pull request run of this workflow, in this repo, whose head has this commit's tree and
+  whose modern-smoke passed on that key (else reuse=no, or empty on a pull_request run). The job needs `permissions: { actions: read, contents: read }`.
+  As the last step of modern-smoke, call it with mode record and that key: on a pull_request run it
+  uploads modern-smoke-passed-<key>. Any doubt leaves reuse other than yes, so the smoke runs.
+
+inputs:
+  mode:
+    description: check (in the smoke-reuse job) or record (the last step of modern-smoke).
+    required: true
+  pkgs:
+    description: check only. The pkgs modern-smoke installs, as shell globs separated by spaces.
+    required: false
+    default: ''
+  key:
+    description: record only. The smoke-reuse job's key output.
+    required: false
+    default: ''
+  retention-days:
+    description: record only. How long the record lives; a pull request merged later than this smokes again.
+    required: false
+    default: '90'
+
+outputs:
+  key:
+    description: check only. The pkgs' smoke-key.sh key, or empty when it could not be computed.
+    value: ${{ steps.key.outputs.key }}
+  reuse:
+    description: check only. yes when this run may skip modern-smoke; no, or empty on a pull_request run, otherwise.
+    value: ${{ steps.find.outputs.reuse }}
+  run:
+    description: check only. The ID of the pull request run whose modern-smoke is reused, or empty.
+    value: ${{ steps.find.outputs.run }}
+
+runs:
+  using: composite
+  steps:
+    - if: ${{ inputs.mode != 'check' && inputs.mode != 'record' }}
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+      run: |
+        echo "::error::smoke-reuse: mode must be check or record, not '$MODE'"
+        exit 1
+    - id: key
+      if: ${{ inputs.mode == 'check' }}
+      shell: bash
+      env:
+        PKGS: ${{ inputs.pkgs }}
+        SCRIPTS: ${{ github.action_path }}/../../../scripts
+      run: |
+        key=""
+        set -f
+        globs=($PKGS)
+        set +f
+        files=()
+        for g in "${globs[@]}"; do
+          for f in $g; do [ -f "$f" ] && files+=("$f"); done
+        done
+        if [ "${#files[@]}" -eq 0 ]; then
+          echo "::warning::smoke-reuse: no pkg matches '$PKGS', so modern-smoke runs"
+        else
+          key="$(sh "$SCRIPTS/smoke-key.sh" "${files[@]}")" || key=""
+          [ -n "$key" ] || echo "::warning::smoke-reuse: no key for ${files[*]}, so modern-smoke runs"
+        fi
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+    - id: find
+      if: ${{ inputs.mode == 'check' && steps.key.outputs.key != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        KEY: ${{ steps.key.outputs.key }}
+        SCRIPTS: ${{ github.action_path }}/../../../scripts
+        RUN_URL_BASE: ${{ github.server_url }}/${{ github.repository }}/actions/runs
+      run: |
+        run="$(sh "$SCRIPTS/smoke-reuse.sh" check "$GITHUB_REPOSITORY" "$KEY")" || run=""
+        case "$run" in (''|*[!0-9]*) run="" ;; esac
+        if [ -n "$run" ]; then
+          echo "Skipped modern-smoke: key $KEY passed in pull request run $RUN_URL_BASE/$run, whose head has this tree" >> "$GITHUB_STEP_SUMMARY"
+          echo "reuse=yes" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::smoke-reuse: no pull request run passed modern-smoke on key $KEY with this tree, so it runs"
+          echo "reuse=no" >> "$GITHUB_OUTPUT"
+        fi
+        echo "run=$run" >> "$GITHUB_OUTPUT"
+    - id: mark
+      if: ${{ inputs.mode == 'record' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+      run: |
+        case "$KEY" in
+          (*[!0-9a-f]*|'') echo "::warning::smoke-reuse: no key to record, so main's run smokes again"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0 ;;
+        esac
+        printf x > "$RUNNER_TEMP/modern-smoke-passed"
+        echo "ok=yes" >> "$GITHUB_OUTPUT"
+    - if: ${{ steps.mark.outputs.ok == 'yes' }}
+      uses: actions/upload-artifact@v7
+      continue-on-error: true
+      with:
+        name: modern-smoke-passed-${{ inputs.key }}
+        path: ${{ runner.temp }}/modern-smoke-passed
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: error
+        overwrite: true
