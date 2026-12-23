@@ -3680,6 +3680,8 @@ search shows the family topics are not the ones people use.
    Renovate manager but no repackage, and listed as CI only; fleet's `fetches-pinned` fails a fetch of whatever is
    newest. A repo's own install one-liner, `https://github.com/Mavergreen/<this-repo>/releases/latest/download/install.sh`,
    installs the newest release by design and needs no `unpinned:` deviation; another repo's URL, or another asset, still does.
+   Nor do the lines between the shared-launcher template's markers, which `shared-launcher-canonical` holds instead;
+   an unmatched marker exempts nothing.
    Where a repackage trigger or a cache key watches `components/**`, exclude that pin
    (`'!components/longboat/**'`), or its every bump cuts a release and empties the cache (rust,
    2026-10-18).

@@ -1,0 +1,1 @@
+Fleet's check now holds the shared launcher in each command-line installer byte for byte to its template, and no longer asks a repo to excuse the lines inside it.
