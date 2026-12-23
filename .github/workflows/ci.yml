@@ -122,10 +122,39 @@ jobs:
       - name: The build must not have written into the source tree
         run: sh scripts/assert-tree-clean.sh
 
+  # spec: scripts/guest.sh -- the guest action end to end on a real runner: binfmt from the distro's
+  #       qemu, the pinned ubuntu-base riscv64 image, a package installed in it, the workspace in and out.
+  guest-riscv64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
+      - run: printf 'from the host\n' > guest-in
+      - uses: ./.github/actions/guest
+        with:
+          os: linux
+          arch: riscv64
+          packages: file
+          script: |
+            [ "$(uname -m)" = riscv64 ]
+            [ "$GUEST_OS $GUEST_ARCH" = "linux riscv64" ]
+            cat guest-in > guest-out
+            file -b /bin/sh >> guest-out
+      - name: The guest's output came back
+        run: |
+          set -eu
+          cat guest-out
+          grep -qx 'from the host' guest-out
+          grep -q 'RISC-V' guest-out
+
   required:
     name: required (ci)
     if: always()
-    needs: [linux, package]
+    needs: [linux, package, guest-riscv64]
     permissions:
       contents: read
     runs-on: ubuntu-latest

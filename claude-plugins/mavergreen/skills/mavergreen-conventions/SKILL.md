@@ -1103,8 +1103,52 @@ before you push to its `main` — in the left column, that push is a release.
   `SPARKLE_PRIVATE_KEY` (they resolve `release=no`).
 - Build jobs run on Linux (`ubuntu-latest`); a macOS job (below) uses `macos-26` (fallback
   `macos-15`); `actions/*@v7` on new repos. A job that builds or tests a `linux-arm64` host archive runs
-  natively on `ubuntu-24.04-arm`, never under emulation; riscv64 and the BSDs run in QUEUE 349's guest
-  action, never a third-party VM action.
+  natively on `ubuntu-24.04-arm`, never under emulation; riscv64 and the BSDs run in shipyard's `guest`
+  action ("Guests: other OSes and arches"), never a third-party VM action.
+
+### Guests: other OSes and arches
+
+**A host that is neither 10.9, a Mac nor a Linux runner's own arch runs in shipyard's guest, the same way in
+CI and on a developer's Linux box.** `scripts/guest.sh run --os OS --arch ARCH [--packages "..."] SCRIPT`
+runs SCRIPT with the workspace copied in at `/ws` and back out; the `guest` action wraps it:
+
+```yaml
+  on-host-riscv64:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Mavergreen/shipyard/.github/actions/guest@v1
+        with:
+          os: linux
+          arch: riscv64
+          script: |
+            tar -xzf dist/<short>-<ver>-linux-riscv64.tar.gz
+            ./<short>-<ver>/bin/<tool> --version
+```
+
+- **The rows:** linux riscv64 today. freebsd, netbsd and openbsd, on amd64 and arm64, come with phase 2
+  (QUEUE 349), from images baked from official media in Mavergreen/guest-images. linux x86_64 and arm64
+  are no guests: they run on `ubuntu-24.04` and `ubuntu-24.04-arm` themselves.
+- **Linux arches** run under qemu-user through binfmt_misc with the F flag, chrooted into Ubuntu's
+  `ubuntu-base`. It is glibc, as the family's Linux archives are built. `guest.sh setup` installs the
+  binfmt entry from the distro's qemu (`qemu-user-static`, or `qemu-user` and `qemu-user-binfmt` where
+  that is gone). The qemu version is logged and refused below 8.2. A guest needs root (`sudo -n`) for
+  chroot and its mounts: GitHub's 24.04 runners refuse unprivileged user namespaces
+  (`kernel.apparmor_restrict_unprivileged_userns=1`), so bwrap cannot stand in. Measured 2026-12-23.
+- **Images** are pinned by SHA-256 in `scripts/guest-images.pin` and fetched verified. No third-party
+  action or image is used.
+- **BSD arm64 runs emulated:** `ubuntu-24.04-arm` has no `/dev/kvm` (measured 2026-12-23), so an arm64
+  BSD guest runs under TCG on either runner. That is fine for a smoke or tests, too slow to build a
+  toolchain: build by cross-compiling on Linux, and run the result in the guest.
+- **Parity, plainly:** this is developer tooling for non-Mac targets, and it is not symmetric. It runs on
+  any Linux. On a modern Mac only the BSD guests run (phase 2, qemu-system with hvf); a Linux guest needs a
+  Linux host, since qemu-user is Linux-only. On 10.9 nothing runs: there is no qemu for 10.9, and none of
+  these targets is darwin.
+- **clode** keeps its legs beyond these rows (sparc, solaris, haiku and others) as a declared deviation,
+  retired when the guest grows the arch.
+
+**Revisit when** a guest needs a newer qemu than the runner's distro ships (then a family qemu product),
+or a second product needs a row the guest lacks.
 
 ### A release builds on Linux; macOS keeps only the late modern-smoke
 

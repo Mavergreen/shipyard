@@ -1,0 +1,137 @@
+#!/bin/sh
+# platform: Linux only -- a Linux guest of another arch runs under qemu-user through binfmt_misc, which only
+#   Linux has; there is no qemu for 10.9, and a modern Mac runs the BSD guests (phase 2) but not these
+#   usage: guest.sh setup --os linux --arch ARCH
+#          guest.sh run --os OS --arch ARCH [--version V] [--packages "PKG..."] [--workspace DIR] SCRIPT
+#          Runs SCRIPT (a file, POSIX sh -e) inside a guest of OS-ARCH that guest-images.pin names, with
+#          the workspace (DIR, else the current directory) copied in at /ws as the working directory and
+#          copied back out afterwards: what the script writes there comes back, a file it deletes does not
+#          go away. GUEST_OS and GUEST_ARCH are set inside; PKGs are installed with the guest's own package
+#          manager first. The exit status is the script's.
+#          Rows: linux riscv64 (Ubuntu's ubuntu-base, glibc, as the family's Linux archives are built,
+#          run with chroot under qemu-user). linux x86_64 and arm64 are not guests: they run on
+#          ubuntu-24.04 and ubuntu-24.04-arm. freebsd, netbsd and openbsd come with phase 2.
+#          guest-images.pin (GUEST_IMAGES_PIN overrides): one line per image, OS ARCH VERSION SHA256 URL;
+#          with no --version the last line for OS ARCH wins. Images are fetched verified into
+#          MAVERGREEN_GUEST_CACHE (default ${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest).
+#          A Linux guest needs root (euid 0, or sudo -n; SUDO= overrides) for chroot and mounts, and the
+#          arch's binfmt_misc entry, enabled, with the F flag and a qemu at or above QEMU_FLOOR (8.2, Ubuntu
+#          24.04's); the qemu version is logged. setup installs that entry with apt-get: qemu-user-static
+#          where the distro has it, else qemu-user and qemu-user-binfmt.
+#          GUEST_CHROOT names another chroot (an absolute path: the guest's environment is reset), for tests.
+#          Exit 64 on a usage error or a row this has no image for, 69 when the host cannot run the guest
+#          (naming what it needs), 1 when an image cannot be fetched or verified; else the script's status.
+# spec: tests/guest-test.sh
+set -eu
+SELF="$(cd "$(dirname "$0")" && pwd)"
+QEMU_FLOOR=8.2
+PIN="${GUEST_IMAGES_PIN:-$SELF/guest-images.pin}"
+BINFMT="${GUEST_BINFMT_DIR:-/proc/sys/fs/binfmt_misc}"
+usage() {
+  echo "usage: guest.sh setup --os linux --arch ARCH | run --os OS --arch ARCH [--version V] [--packages \"PKG...\"] [--workspace DIR] SCRIPT" >&2
+  exit 64
+}
+die() { echo "guest: $*" >&2; exit "${2:-1}"; }
+
+[ $# -ge 1 ] || usage
+cmd=$1; shift
+os= arch= version= packages= ws=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    (--os) [ $# -ge 2 ] || usage; os=$2; shift 2 ;;
+    (--arch) [ $# -ge 2 ] || usage; arch=$2; shift 2 ;;
+    (--version) [ $# -ge 2 ] || usage; version=$2; shift 2 ;;
+    (--packages) [ $# -ge 2 ] || usage; packages=$2; shift 2 ;;
+    (--workspace) [ $# -ge 2 ] || usage; ws=$2; shift 2 ;;
+    (--) shift; break ;;
+    (-*) usage ;;
+    (*) break ;;
+  esac
+done
+[ -n "$os" ] && [ -n "$arch" ] || usage
+case "$cmd" in
+  (setup) [ $# -eq 0 ] || usage ;;
+  (run) [ $# -eq 1 ] || usage; script=$1; [ -f "$script" ] || die "no script $script" 64 ;;
+  (*) usage ;;
+esac
+
+case "$os-$arch" in
+  (linux-riscv64) ;;
+  (linux-x86_64|linux-amd64|linux-arm64|linux-aarch64)
+    die "$os-$arch is not a guest: run it on ubuntu-24.04 (x86_64) or ubuntu-24.04-arm (arm64) itself" 64 ;;
+  (freebsd-*|netbsd-*|openbsd-*)
+    die "$os-$arch guests come with phase 2 (QUEUE 349): pinned KVM images from Mavergreen/guest-images" 64 ;;
+  (*) die "no $os-$arch guest: the rows are linux-riscv64, and freebsd, netbsd and openbsd on amd64 and arm64 (phase 2)" 64 ;;
+esac
+[ "$(uname -s)" = Linux ] || die "a Linux $arch guest needs a Linux host: qemu-user and binfmt_misc are Linux-only" 69
+
+if [ "$(id -u)" -eq 0 ]; then S=""
+elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then S="sudo -n"
+else S=-; fi
+[ "$(id -u)" -eq 0 ] || [ "${SUDO+set}" != set ] || S="${SUDO:--}"
+[ "$S" != - ] || die "a Linux guest needs root for chroot and its mounts: run as root, or where sudo -n works" 69
+
+if [ "$cmd" = setup ]; then
+  command -v apt-get > /dev/null 2>&1 || die "setup installs qemu's binfmt entries with apt-get, which this host lacks" 69
+  $S env DEBIAN_FRONTEND=noninteractive apt-get update -qq > /dev/null || die "apt-get update failed"
+  if apt-cache show qemu-user-static > /dev/null 2>&1; then p=qemu-user-static; else p="qemu-user qemu-user-binfmt"; fi
+  $S env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $p > /dev/null || die "apt-get install $p failed"
+  echo "guest: installed $p" >&2
+  exit 0
+fi
+
+entry="$BINFMT/qemu-$arch"
+[ -f "$entry" ] || die "no binfmt_misc entry $entry: run guest.sh setup --os $os --arch $arch (as root or with sudo)" 69
+sed -n 1p "$entry" | grep -qx enabled || die "$entry is disabled" 69
+flags="$(sed -n 's/^flags: *//p' "$entry")"
+case "$flags" in (*F*) ;; (*) die "$entry has flags '$flags', not F: inside a chroot its interpreter must already be open (qemu-user-static, or qemu-user-binfmt)" 69 ;; esac
+interp="$(sed -n 's/^interpreter *//p' "$entry")"
+qv="$("$interp" --version 2>/dev/null | sed -n '1s/.* version \([0-9][0-9.]*\).*/\1/p')"
+[ -n "$qv" ] || die "cannot read the version of $interp" 69
+lowest="$(printf '%s\n%s\n' "$QEMU_FLOOR" "$qv" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)"
+[ "$lowest" = "$QEMU_FLOOR" ] || die "$interp is qemu $qv, below the floor $QEMU_FLOOR" 69
+echo "guest: $os-$arch under qemu $qv ($interp, flags $flags)" >&2
+
+line="$(awk -v o="$os" -v a="$arch" -v v="$version" '$1 == o && $2 == a && (v == "" || $3 == v)' "$PIN" | tail -1)"
+[ -n "$line" ] || die "guest-images.pin has no $os $arch ${version:-image}" 64
+set -- $line
+version=$3 sha=$4 url=$5
+. "$SELF/mavericks_fetch.sh"
+cache="${MAVERGREEN_GUEST_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest}"
+shipyard_fetch_verified "$url" "$sha" "$cache" "$sha.tar.gz" > /dev/null || die "cannot fetch $url verified: ${shipyard_fetch_why:-}"
+image="$cache/$sha.tar.gz"
+echo "guest: image $os $arch $version ($sha)" >&2
+
+ws="${ws:-$PWD}"
+[ -d "$ws" ] || die "no workspace $ws" 64
+_tmp="${TMPDIR:-/tmp}"
+T="$(mktemp -d "${_tmp%/}/guest.XXXXXX")" || die "cannot make a temporary directory"
+R="$T/root"
+cleanup() {
+  for m in "$R/dev" "$R/proc"; do
+    if grep -q " $m " /proc/mounts 2>/dev/null; then $S umount "$m" 2>/dev/null || $S umount -l "$m" 2>/dev/null || :; fi
+  done
+  if grep -q " $R/" /proc/mounts 2>/dev/null; then
+    echo "guest: left $T in place: something is still mounted under it" >&2
+  else
+    $S rm -rf --one-file-system "$T" 2>/dev/null || :
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+mkdir "$R"
+$S tar -xzpf "$image" -C "$R" --exclude='./dev/*' || die "cannot unpack $image"
+$S mkdir -p "$R/ws" "$R/dev" "$R/proc"
+$S cp -pR "$ws/." "$R/ws/" || die "cannot copy $ws into the guest"
+$S cp "$script" "$R/.guest-script" || die "cannot copy $script into the guest"
+[ ! -f /etc/resolv.conf ] || $S cp -L /etc/resolv.conf "$R/etc/resolv.conf" 2>/dev/null || :
+$S mount --bind /dev "$R/dev" || die "cannot bind /dev into the guest" 69
+$S mount -t proc proc "$R/proc" || die "cannot mount /proc in the guest" 69
+inner='set -e; cd /ws; if [ -n "$GUEST_PACKAGES" ]; then apt-get update -qq > /dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $GUEST_PACKAGES > /dev/null; fi; exec sh -e /.guest-script'
+rc=0
+$S env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
+  GUEST_OS="$os" GUEST_ARCH="$arch" GUEST_PACKAGES="$packages" "${GUEST_CHROOT:-chroot}" "$R" /bin/sh -c "$inner" || rc=$?
+$S chown -R "$(id -u):$(id -g)" "$R/ws" || die "cannot take back the guest's /ws"
+cp -pR "$R/ws/." "$ws/" || die "cannot copy the guest's /ws back to $ws"
+exit "$rc"

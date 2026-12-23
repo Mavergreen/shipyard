@@ -1,0 +1,58 @@
+name: Guest
+description: >
+  Runs a script in a guest of another OS or arch, with the workspace copied in at /ws and back out:
+  scripts/guest.sh, the same command a developer runs locally. Phase 1 has linux riscv64 (Ubuntu's
+  ubuntu-base under qemu-user, through binfmt_misc and chroot) on an ubuntu-24.04 runner. linux x86_64
+  and arm64 run on ubuntu-24.04 and ubuntu-24.04-arm themselves; the BSDs come with phase 2. Images are
+  pinned by SHA-256 in scripts/guest-images.pin. No third-party action or image is used.
+
+inputs:
+  os:
+    description: The guest's OS (linux).
+    required: true
+  arch:
+    description: The guest's arch (riscv64).
+    required: true
+  version:
+    description: The image version from guest-images.pin; empty takes the newest pinned.
+    required: false
+    default: ''
+  packages:
+    description: Packages to install in the guest first, named in its own package manager.
+    required: false
+    default: ''
+  script:
+    description: The script to run in the guest (POSIX sh -e), from /ws.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GUEST_OS_IN: ${{ inputs.os }}
+        GUEST_ARCH_IN: ${{ inputs.arch }}
+        SCRIPTS: ${{ github.action_path }}/../../../scripts
+      run: |
+        set -euo pipefail
+        if [ ! -f "/proc/sys/fs/binfmt_misc/qemu-$GUEST_ARCH_IN" ]; then
+          sh "$SCRIPTS/guest.sh" setup --os "$GUEST_OS_IN" --arch "$GUEST_ARCH_IN"
+        fi
+    - shell: bash
+      env:
+        GUEST_OS_IN: ${{ inputs.os }}
+        GUEST_ARCH_IN: ${{ inputs.arch }}
+        GUEST_VERSION_IN: ${{ inputs.version }}
+        GUEST_PACKAGES_IN: ${{ inputs.packages }}
+        GUEST_SCRIPT_IN: ${{ inputs.script }}
+        SCRIPTS: ${{ github.action_path }}/../../../scripts
+      run: |
+        set -euo pipefail
+        s="$(mktemp "$RUNNER_TEMP/guest-script.XXXXXX")"
+        printf '%s\n' "$GUEST_SCRIPT_IN" > "$s"
+        set -- run --os "$GUEST_OS_IN" --arch "$GUEST_ARCH_IN" --workspace "$GITHUB_WORKSPACE"
+        [ -z "$GUEST_VERSION_IN" ] || set -- "$@" --version "$GUEST_VERSION_IN"
+        [ -z "$GUEST_PACKAGES_IN" ] || set -- "$@" --packages "$GUEST_PACKAGES_IN"
+        rc=0; sh "$SCRIPTS/guest.sh" "$@" "$s" || rc=$?
+        rm -f "$s"
+        exit "$rc"
