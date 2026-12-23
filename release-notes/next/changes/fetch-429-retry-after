@@ -1,1 +1,0 @@
-A download rate-limited with HTTP 429 now waits the server's Retry-After, up to five minutes, or backs off for about 13 minutes before failing, not two.

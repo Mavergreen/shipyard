@@ -1,1 +1,0 @@
-A dependency update that only refreshes the recorded versions and checksums in test files no longer needs a hand-written release note.

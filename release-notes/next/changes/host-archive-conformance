@@ -1,1 +1,0 @@
-Release checks now warn when a Linux or BSD download is misnamed, or holds programs built for another system or processor.

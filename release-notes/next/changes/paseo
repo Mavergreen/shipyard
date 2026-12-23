@@ -1,1 +1,0 @@
-Installers can check prerequisites before changing command links, and app packages can share libraries that their standalone downloads bundle.

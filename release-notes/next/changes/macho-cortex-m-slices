@@ -1,1 +1,0 @@
-The Mach-O readers now read a fat file with Cortex-M slices, such as clang's embedded runtimes in Swift's own package, which llvm-lipo names thumbv7em and then refuses to extract.

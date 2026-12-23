@@ -1,1 +1,0 @@
-A pull request whose shadow verdict is unknown now names the failing script and its error, such as a missing GH_TOKEN, instead of a stray stderr line.

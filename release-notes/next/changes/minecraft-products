@@ -1,1 +1,0 @@
-The product registry now includes Minecraft and its six library products, and a package's install check can read a required product's version on Linux as well as on a Mac.

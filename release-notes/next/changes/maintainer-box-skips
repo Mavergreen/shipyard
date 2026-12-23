@@ -1,1 +1,0 @@
-Tests that need a particular Mac now skip on other Macs and name the one they need, instead of failing.

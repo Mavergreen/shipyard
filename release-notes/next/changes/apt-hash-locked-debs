@@ -1,1 +1,0 @@
-Linux build images can install an exact package set by hash from any of several archives, so an outage of one no longer fails the build.

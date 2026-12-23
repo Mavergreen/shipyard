@@ -1,1 +1,0 @@
-On a developer's machine, a repo's tests now run two files at a time by default, not one per processor, so parallel sessions no longer saturate it.

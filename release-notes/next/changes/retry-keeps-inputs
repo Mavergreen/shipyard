@@ -1,1 +1,0 @@
-When a release is retried after one of its jobs never started, the retry now keeps the choices the original release was started with.

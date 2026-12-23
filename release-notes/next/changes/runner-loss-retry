@@ -1,1 +1,0 @@
-When a release check is cancelled because no build machine was free, the release now tries again once, ten minutes later.

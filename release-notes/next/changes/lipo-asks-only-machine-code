@@ -1,1 +1,0 @@
-The Mach-O readers no longer ask lipo about archives whose members are not Mach-O or LLVM bitcode, such as wasm or ELF.

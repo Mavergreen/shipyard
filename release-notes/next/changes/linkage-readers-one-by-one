@@ -1,1 +1,0 @@
-The package and standalone-archive checks, given only some Mach-O readers, use the clang22 tools beside one given before fetching any, and an unreadable file's last line says why.

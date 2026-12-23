@@ -1,1 +1,0 @@
-Setting up the build tools on Linux no longer fails when an unrelated package source is briefly unavailable.

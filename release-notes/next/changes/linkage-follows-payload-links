@@ -1,1 +1,0 @@
-A package whose programs reach a required product through a relative link inside the package now passes the linkage check; a dangling, looping or escaping link still fails.

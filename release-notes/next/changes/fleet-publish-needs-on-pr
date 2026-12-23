@@ -1,1 +1,0 @@
-Fleet's check now warns on any job a release waits for that pull requests never run, with the 72 that do so excused until their repo's next change.

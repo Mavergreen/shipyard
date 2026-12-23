@@ -1,1 +1,0 @@
-Shipyard now runs fleet 20261222.1, which warns when a pull request's version check does not ask whether merging would publish, with today's repos grandfathered.

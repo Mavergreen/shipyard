@@ -1,1 +1,0 @@
-Fleet's check now fails a 10.9 acceptance job that pull requests never run, with the two repos that do so excused until their next change.

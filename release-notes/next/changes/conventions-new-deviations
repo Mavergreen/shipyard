@@ -1,1 +1,0 @@
-The family conventions check now catches unknown deviations, unsafe install hooks, unrecorded release state and other new problems, with existing cases listed as known exceptions.

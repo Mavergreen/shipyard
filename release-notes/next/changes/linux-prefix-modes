@@ -1,1 +1,0 @@
-A Linux install now strips group and world write as the macOS package does, so a group-writable checkout installs the same files.

@@ -1,1 +1,0 @@
-Reading an update's signing key now stops as soon as one of its payloads cannot be read, on Mac OS X 10.9 too.

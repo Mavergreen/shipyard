@@ -1,1 +1,0 @@
-The product registry now includes binary-backports, the recipes and resolver that let family products such as jdk-25 run newer binaries on Mac OS X 10.9 Mavericks.

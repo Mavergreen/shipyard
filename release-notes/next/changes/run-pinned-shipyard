@@ -1,1 +1,0 @@
-Every job of one automated build now installs the same release of these build tools, even when a new release lands while that build is under way.

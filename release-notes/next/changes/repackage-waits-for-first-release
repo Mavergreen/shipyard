@@ -1,1 +1,0 @@
-A repository whose push publishes a new upstream's first release can opt in to skip the dependency-bump release that would race it for the same tag.

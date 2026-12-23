@@ -1,1 +1,0 @@
-A pull request can now ask whether merging it would publish, and its version check then fails on missing notes instead of only warning.

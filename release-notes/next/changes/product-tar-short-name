@@ -1,1 +1,0 @@
-product-tar.py again accepts a product's short name, which v1.0.1054 broke for products that call it directly.

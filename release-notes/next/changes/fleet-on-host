@@ -1,1 +1,0 @@
-Fleet's check now fails a repo whose Linux download no release job runs on Linux first, with the ten repos that do so excused until their next change.

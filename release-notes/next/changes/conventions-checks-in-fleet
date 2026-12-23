@@ -1,1 +1,0 @@
-The conventions check leaves release file parsing, release concurrency, macOS build rules and version rules to mavergreen-fleet check, so fleet now names those findings.

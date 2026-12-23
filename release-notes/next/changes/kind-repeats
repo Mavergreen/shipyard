@@ -1,1 +1,0 @@
-A project can now ship two releases of the same size in a row, by removing and re-adding its declared kind.

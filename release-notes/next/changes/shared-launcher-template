@@ -1,1 +1,0 @@
-The installers for Claude Code, Codex CLI, Pi and Antigravity CLI can share one copy of their offer of a launcher for all users, which honours XDG_DATA_HOME.

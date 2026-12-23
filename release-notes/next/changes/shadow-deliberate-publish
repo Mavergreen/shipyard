@@ -1,1 +1,0 @@
-A repo that declares deliberate-publish now counts as a pull request that would pass, since its merge never publishes, not as unknown.

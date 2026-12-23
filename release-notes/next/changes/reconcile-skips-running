@@ -1,1 +1,0 @@
-The nightly check no longer starts a second release while one for the same change is already running.

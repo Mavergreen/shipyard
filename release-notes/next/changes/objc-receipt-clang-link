@@ -1,1 +1,0 @@
-Updates to the clang whose library reads Objective-C sources for the analyzer's receipt now link to the new clang release in the notes.

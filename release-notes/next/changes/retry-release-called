@@ -1,1 +1,0 @@
-Shipyard now runs fleet 20261222.2, which warns when a release waits on a Mac job but never retries a run whose Mac job could not start.

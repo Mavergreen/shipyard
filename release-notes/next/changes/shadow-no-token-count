@@ -1,1 +1,0 @@
-The as-main shadow report counts, by repo, the unknowns whose version-check step has no GH_TOKEN, since each such repo needs one before it can opt in.

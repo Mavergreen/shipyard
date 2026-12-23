@@ -1,1 +1,0 @@
-The compat guard refuses SHIPYARD_DEFAULT_OBJC_PROVIDERS under MAVERGREEN_OBJC_STRICT=1, and a failed clang22 fetch names fetch_clang22's own reason.
