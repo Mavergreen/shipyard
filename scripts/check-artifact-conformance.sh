@@ -733,7 +733,8 @@ nmacho="$(grep -c '^macho ' "$facts" || :)"
 #       dylib or bundle that is not a libc++ and carries its own libc++ under an exported std:: API fails (B); a C++
 #       image with no local symbol, so no readable guard, fails as cannot-measure where a copy could cross a
 #       boundary (coordinator ruling 2026-12-23): a dylib or bundle, or an image that links a C++ image of its own
-#       artifact or a family library (/usr/local/mavergreen/) another product ships; one linking only OS libraries passes.
+#       artifact, or any library that resolves to none of its images and is not the OS's (/usr/lib/, /System/); one
+#       linking only OS libraries passes. A grandfather line excuses B alone.
 awk 'function base(x) { sub(/.*\//, "", x); return x }
      function dir(x) { if (x !~ /\//) return ""; sub(/\/[^\/]*$/, "", x); return x }
      function norm(x,   n, i, o, parts) { n = split(x, parts, "/"); o = ""
@@ -759,7 +760,7 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
            for (j = 1; j <= nl; j++) { l = L[j]; q = resolve(k, p, l)
              if (q != "" && q != p && g[k, p] && g[k, q]) print "A", a, arch, p, q
              if (q != "" && q != p) out = 1
-             else if (q == "" && l ~ /^\/usr\/local\/mavergreen\//) out = 1 }
+             else if (q == "" && l !~ /^\/(usr\/lib|System)\//) out = 1 }
            lib = (ft[k, p] == "DYLIB" || ft[k, p] == "BUNDLE")
            if (lib && g[k, p] && ns[k, p] > 0 && base(id[k, p] == "-" ? p : id[k, p]) !~ /^libc\+\+(abi)?[.0-9]*dylib$/) print "B", a, arch, p, ns[k, p]
            if (!st[k, p] && (lib || out)) print "M", a, arch, p } } }' "$facts" | LC_ALL=C sort > "$tmp/libcxx"
@@ -769,7 +770,7 @@ while read -r kind file arch path other; do
   [ "$kind" = count ] && continue
   p="$(dec "$path")"
   gf=""
-  if [ -z "$(entry_deviation_reason libcxx-boundary "$file" "$p")" ] && [ -n "$repository" ] && [ -f "$SELF/conventions-grandfathered" ]; then
+  if [ "$kind" = B ] && [ -z "$(entry_deviation_reason libcxx-boundary "$file" "$p")" ] && [ -n "$repository" ] && [ -f "$SELF/conventions-grandfathered" ]; then
     for _gp in "$path" $(shipyard_standalone_entry_pkg_path "$file" "$p" 2>/dev/null | sed 's/ /%20/g'); do
       grep -qxF "libcxx-boundary ${repository#*/} $_gp" "$SELF/conventions-grandfathered" && { gf="libcxx-boundary ${repository#*/} $_gp"; break; }
     done

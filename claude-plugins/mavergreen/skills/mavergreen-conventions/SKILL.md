@@ -2776,15 +2776,18 @@ across a boundary with a system framework (which binds the system libc++), or wh
 
 - **Conformance enforces it (`libcxx-boundary`).** `macho-libcxx.sh` reads every C++ slice (one that
   defines or imports a `std::__1` or `__cxa_` symbol, or loads a libc++ or libc++abi), and
-  `artifact-facts.sh` emits `libcxx-image` and `libcxx-load` facts for each. Per artifact and arch, the
-  check fails: two images that each define the guard where one links the other; a dylib or bundle that is
-  not a libc++, defines the guard and exports non-weak `std::__1` symbols (a C++ API with its own libc++
+  `artifact-facts.sh` emits `libcxx-image` and `libcxx-load` facts for each. An image carries a libc++
+  when it defines `std::generic_category()` or its guard, which only a copy of libc++ does. Per artifact
+  and arch, the check fails: two images that each carry one where one links the other; a dylib or bundle that is
+  not a libc++, carries one and exports non-weak `std::__1` symbols (const members included) (a C++ API with its own libc++
   inside; a weak export is a template instantiation or typeinfo, as paseo's node-pty `pty.node` has);
   and, as cannot-measure, a C++ image with no local symbol, since the guard is always local, where a copy
-  could cross a boundary: a dylib or bundle, or an executable that links a C++ image of its own artifact or a
-  family library (`/usr/local/mavergreen/`) another product ships. An executable that links only OS libraries
+  could cross a boundary: a dylib or bundle, or an executable that links a C++ image of its own artifact or
+  any library that resolves to none of them and is not the OS's (`/usr/lib/`, `/System/`): an unresolved
+  load counts as a boundary, never as the OS. An executable that links only OS libraries
   has no boundary, so it passes, stripped or not (cctools' `ld`, `otool`, `ObjectDump` and `unwinddump`). A path is declared `- libcxx-boundary:<glob>: <reason>; exit:
-  <how it goes away>`, and a `libcxx-boundary <repo> <path>` grandfather line warns. The one line today is
+  <how it goes away>`, and a `libcxx-boundary <repo> <path>` grandfather line turns the std:: API finding alone into a
+  warning, never two copies linked together or cannot-measure. The one line today is
   clang-22's `usr/local/mavergreen/clang22/lib/libclang-cpp.dylib`: it goes when clang-22 builds standalone
   against llvm22 on libcxx22, and the first clang-22 release built on llvm22 drops it (QUEUE 357). Revisit
   when a family executable dlopens a family C++ bundle: no load command shows that, so only the bundle's side
