@@ -1,0 +1,1 @@
+Products can now name llvm22, the LLVM 22 libraries that clang-22 and other products will build against, as a requirement.
