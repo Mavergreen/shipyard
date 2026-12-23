@@ -34,6 +34,8 @@
 #            pure-go       <artifact> <path> <arch> <cgo> <linker> <loads> <platform> <minos> <codesig>
 #                                                                 one per arm64 slice an arm64-pure-go deviation covers (macho-pure-go.py)
 #            go-trimpath   <artifact> <path> <arch> yes|no|unreadable  one per slice of every Go binary: does its build info record -trimpath=true
+#            host-archive  <file> <short> <version|-> <os> <arch> <ext> <repo|none>  one per host archive (scripts/lib/host-archive.sh); repo is what scripts/product-names registers short to
+#            host-elf      <file> <path> <class> <osabi> <type> <machine>  one per ELF file a host archive carries, its header's EI_CLASS, EI_OSABI, e_type and e_machine (%20-encoded)
 #            notes-render  <notes-file> <sha256>                  digest of gen_appcast.sh --render-notes
 #            appcast-notes <appcast-file> [<sha256>]               digest of the appcast's <description> CDATA
 #            kext          <file> <path> <id> boot|library        one per kext a "/" payload carries (%20-encoded)
@@ -54,6 +56,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/deviation-reason.sh"
 . "$SELF/lib/standalone-tree.sh"
 . "$SELF/lib/vercmp.sh"
+. "$SELF/lib/host-archive.sh"
 
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/conformance.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT  # template: 10.9 BSD mktemp requires one
 facts="$tmp/facts"; cat > "$facts"
@@ -739,6 +742,38 @@ while read -r kind file script; do
   [ "$kind" = excludelist-script ] || continue
   echo "conformance: kext-exclude-list: $file's $script edits AppleKextExcludeList other than through stage_product.sh --boot-kext -- every other key of Apple's file is left alone, so declare the kext's id with --boot-kext and drop the hand-written edit" >&2
   status=1
+done < "$facts"
+
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- a host archive is
+#       named <short>-<version>-<os>-<arch>.tar.gz for a registered short of this repo, and its programs (ELF
+#       executables and shared objects under bin/ or libexec/, and any .so) are ELFCLASS64 for that os and
+#       arch. Warning-first: every finding warns, and a grandfathered archive says so.
+while read -r kind file short ver os arch ext reg; do
+  [ "$kind" = host-archive ] || continue
+  gf=""
+  [ -z "$repository" ] || [ ! -f "$SELF/conventions-grandfathered" ] \
+    || ! grep -qxF "host-archive ${repository#*/} $short-$os-$arch" "$SELF/conventions-grandfathered" \
+    || gf="host-archive ${repository#*/} $short-$os-$arch"
+  {
+    shipyard_host_archive_findings "$short" "$ver" "$os" "$arch" "$ext" "$expected" "$reg" "${repository#*/}"
+    abis="$(shipyard_host_archive_osabis "$os")"
+    if mach="$(shipyard_host_archive_machine "$arch")" && [ -n "$abis" ]; then
+      awk -v f="$file" -v m="$mach" -v ab=" $abis " -v want="$os-$arch" '
+        $1 == "host-elf" && $2 == f && ($6 == 2 || $6 == 3) && ($3 ~ /(^|\/)(bin|libexec)\// || $3 ~ /\.so(\.[0-9.]+)?$/) {
+          n++
+          if ($4 != 2 || $7 != m || index(ab, " " $5 " ") == 0) {
+            bad++
+            if (bad <= 5) print $3 " is ELF class " $4 ", OSABI " $5 ", machine " $7 "; a " want " program is class 2 (ELFCLASS64), OSABI " (split(ab, x, " ") > 1 ? "one of " : "") substr(ab, 2, length(ab) - 2) ", machine " m
+          }
+        }
+        END {
+          if (!n) print "it carries no " want " program: no ELF executable or shared object under bin/ or libexec/, nor a .so"
+          if (bad > 5) print "and " bad - 5 " more such files"
+        }' "$facts"
+    fi
+  } | while IFS= read -r m; do
+    echo "::warning::conformance: host-archive: $file: $(dec "$m")${gf:+ (grandfathered: $gf)}"
+  done
 done < "$facts"
 
 [ "$status" -eq 0 ] && echo "conformance: ok — $expected"

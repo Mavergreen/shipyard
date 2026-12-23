@@ -29,6 +29,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"   # siblings live here (deviations.sh)
 . "$SELF/lib/mach-nm.sh"; NM="$(shipyard_mach_nm)"
 . "$SELF/deviation-reason.sh"
 . "$SELF/registry-lookup.sh"
+. "$SELF/lib/host-archive.sh"
 dist="${1:?artifact-facts: dist directory required}"
 version="${2:?artifact-facts: version required}"
 root="${3:-$(pwd)}"
@@ -161,6 +162,24 @@ fat_host_macho() {
     case "$(od -An -tx1 -j $((0x$_fo)) -N 4 "$1" 2>/dev/null | tr -d ' \n')" in cffaedfe|cefaedfe) ;; *) return 1 ;; esac
     _fi=$((_fi + 1))
   done
+}
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- one fact per ELF
+#       file a host archive carries, its header read with od: EI_CLASS, EI_OSABI, e_type and e_machine,
+#       in the byte order EI_DATA names. Which files are judged is the checker's call.
+host_elf_facts() {  # $1 = archive name, $2 = its extracted tree. Non-zero, the reason in _he_why, on abort.
+  _he_a="$1"; _he_d="$2"
+  _he_l="$(mktemp "${TMPDIR:-/tmp}/host-elf-list.XXXXXX")"   # template: 10.9 BSD mktemp requires one
+  ( cd "$_he_d" && find . -type f ) | sed 's|^\./||' > "$_he_l"
+  while IFS= read -r _he_f; do
+    [ "$(head -c 4 "$_he_d/$_he_f" | od -An -tx1 | tr -d ' \n')" = 7f454c46 ] || continue
+    # platform: od -tu1 prints one decimal per byte, so the header's fields are words of one line.
+    set -- $(od -An -tu1 -N 20 "$_he_d/$_he_f" | tr '\n' ' ')
+    [ "$#" -eq 20 ] || { rm -f "$_he_l"; _he_why="cannot read the ELF header of $_he_a:$_he_f"; return 1; }
+    if [ "$6" = 2 ]; then _he_t=$((${17} * 256 + ${18})); _he_m=$((${19} * 256 + ${20}))
+    else _he_t=$((${18} * 256 + ${17})); _he_m=$((${20} * 256 + ${19})); fi
+    printf 'host-elf %s %s %s %s %s %s\n' "$_he_a" "$(printf '%s' "$_he_f" | enc)" "$5" "$8" "$_he_t" "$_he_m"
+  done < "$_he_l"
+  rm -f "$_he_l"
 }
 payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a payload cannot be read, or the registry cannot answer (why in _pf_why).
   _pf_why=""; _lk_pkg="$1"; _lk_plist=""; _lk_line=""
@@ -369,6 +388,14 @@ for f in "$dist"/*; do
       x="$(mktemp -d "${TMPDIR:-/tmp}/artifact-facts.XXXXXX")"   # template: 10.9 BSD mktemp requires one
       tar -xf "$f" -C "$x" 2>/dev/null || { rm -rf "$x"; abort "cannot extract $b"; }
       macho_facts "$b" "$x" "" || { rm -rf "$x"; abort "${_mf_why:-cannot read a Mach-O in $b}"; }
+      # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- a Mach-O
+      #       in a host archive is target payload, judged above as 10.9 output; its programs are ELF.
+      if _ha="$(shipyard_host_archive_parse "$b")"; then
+        _rc=0; registry_lookup repo "${_ha%% *}" || _rc=$?
+        case "$_rc" in 0) _har="$REG_V" ;; 1) _har=none ;; *) rm -rf "$x"; abort "cannot look up ${_ha%% *} in shipyard's registry: $(printf '%s' "$REG_WHY" | tr '\n' ' ')" ;; esac
+        printf 'host-archive %s %s %s\n' "$b" "$_ha" "$_har"
+        host_elf_facts "$b" "$x" || { rm -rf "$x"; abort "$_he_why"; }
+      fi
       rm -rf "$x"
       ;;
     RELEASE_NOTES.md)

@@ -25,6 +25,8 @@
 #          line per installed path with a linkage fail fact (never a buildpath one); standalone is one line per
 #          product a pkg installs with no standalone archive beside it and no no-standalone declaration. A release that cannot
 #          be read fails the run; a repo with no release, or none carrying a pkg, ships nothing.
+#          host-archive is one line per <short>-<os>-<arch> whose archive in the latest release has a name, version or
+#          short scripts/lib/host-archive.sh finds fault with, judged by name alone: its ELF headers are not read.
 #          Needs gh, a python3 with PyYAML first on PATH, and lipo, otool and nm (or LIPO, OTOOL and NM).
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
@@ -44,6 +46,18 @@ MAVERGREEN_FLEET="$(sh "$ROOT/scripts/fetch_fleet.sh" "$ROOT/components/fleet")"
 export MAVERGREEN_FLEET
 . "$tmp/scripts/deviation-reason.sh"
 . "$tmp/scripts/lib/standalone-tree.sh"
+. "$tmp/scripts/lib/host-archive.sh"
+# spec: scripts/check-artifact-conformance.sh "Host archives" -- judged by name, with the same reading the
+#       checker uses, so no archive is downloaded.
+host_archive_lines() {  # $1 = repo, $2 = release tag, $3 = a file of its asset names. Non-zero when the registry cannot answer.
+  while IFS= read -r _hn; do
+    _h="$(shipyard_host_archive_parse "$_hn")" || continue
+    set -- "$1" "$2" "$3" $_h
+    _hr=0; _hrepo="$(sh "$tmp/scripts/product-name.sh" repo "$4" 2>"$tmp/err")" || _hr=$?
+    case "$_hr" in 0) ;; 1) _hrepo=none ;; *) echo "gen-conventions-grandfathered: cannot look up $4 in the registry: $(cat "$tmp/err")" >&2; return 1 ;; esac
+    [ -z "$(shipyard_host_archive_findings "$4" "$5" "$6" "$7" "$8" "$2" "${_hrepo:-none}" "$1")" ] || echo "host-archive $1 $4-$6-$7"
+  done < "$3"
+}
 { echo shipyard; gh repo list Mavergreen --no-archived --limit 500 --json name -q '.[].name' </dev/null; } | sort -u > "$tmp/repos"
 while read -r repo; do
   [ "$repo" != .github ] || continue
@@ -110,6 +124,8 @@ while read -r repo; do
   fi
   tag="$(printf '%s\n' "$view" | head -1)"
   case "$tag" in ''|.*|*[!A-Za-z0-9._+-]*) echo "gen-conventions-grandfathered: refusing Mavergreen/$repo's release tag '$tag'" >&2; exit 2 ;; esac
+  printf '%s\n' "$view" | sed 1d > "$tmp/assets"
+  host_archive_lines "$repo" "$tag" "$tmp/assets" || exit 1
   printf '%s\n' "$view" | sed 1d | grep -q '\.pkg$' || continue
   rel="$clones/.releases/$repo"
   if [ ! -f "$rel/$tag/.complete" ]; then
