@@ -2576,6 +2576,25 @@ private externals, and it is still a second runtime.
   (each such program then fails until declared), or if a product needs a second runtime that no
   path-scoped declaration can describe.
 
+**One libc++ per C++-ABI boundary.** One libc++abi is not enough: libc++ keeps process-wide state of
+its own (the `generic_category()` and `system_category()` singletons, `locale::id`, the iostream
+globals, std type info), and every image that carries its own copy has its own. Under clang22's default
+per-image hidden libc++ (`--mavergreen-own-libcxx`), `std::error_code(ENOENT, generic_category()) ==
+errc::no_such_file_or_directory` is false across a dylib boundary, so llvm22's dylib build read ENOENT
+as some other error (QUEUE 357). So images that pass std objects to each other (a `std::string`, an
+`error_code`, an exception, a stream) all link libcxx22's `libc++.1.dylib`: by its full path with
+`-nostdlib++`, with an `@loader_path`-relative rpath that reaches libcxx22's `lib/`. llvm22's rebuild
+did this: all 113 images bind `@rpath/libc++.1.dylib`, none defines
+`__ZGVZNSt3__116generic_categoryEvE6helper` (the singleton's guard variable), and the repros pass. The
+system libc++ and libcxx22 may coexist in one process when only C or Objective-C crosses between the
+images that use them. clang22's own `lib/libc++.1.dylib` is a different file with the same install
+name, `@rpath/libc++.1.dylib`, so rpath order picks one of them; keep only libcxx22's `lib/` on such an
+image's rpaths. A check must read what each image binds, by its two-level-namespace library ordinals,
+never what is loaded: 10.9's dyld loads `/usr/lib/libc++.1.dylib` into every process through
+libkxld, so a check on "is it loaded" fails every program. Revisit when a product must pass std objects
+across a boundary with a system framework (which binds the system libc++), or when clang22's own
+`libc++.1.dylib` is retired for libcxx22's.
+
 **A product moving its build host proves equivalence with the tool (`build-equivalence`).** Run `sh "$SHIPYARD_SCRIPTS/build-equivalence.sh" [--repo DIR] A B`, where A and B are each a flat pkg or a staged payload tree, and `--repo DIR` is the directory whose `INGREDIENTS.md` supplies the entries (default `.`). A pkg's paths are relative to `/`, and each component's install scripts compare under `.pkg/<component identifier>/scripts/`; its PackageInfo and Distribution are not compared. The readers are the pinned clang22's `llvm-nm`, `llvm-otool` and `llvm-lipo`: `NM`, `OTOOL` and `LIPO` override them, else an installed clang22 or clang22-cross, else the tool fetches shipyard's pin with `fetch_clang22.sh`. It pairs files by path and compares two levels: `bytes` (the contents or the file mode differ; a mode difference prints `mode: A <octal>, B <octal>` beneath it) and `interface` (a Mach-O or archive whose exports, imports, linked dylibs, install name, rpaths, deployment target, SDK or section names differ). A `meta` difference (a symlink target or the executable bit) and a path in only one build (`only-a`, `only-b`) are never excusable. The product declares what remains in `INGREDIENTS.md`, under `## Conformance deviations`: `- build-equivalence:<glob>: <reason; revisit: ...>` excuses `bytes` differences on the matching paths, and `- build-equivalence-interface:<glob>: <reason; revisit: ...>` excuses `interface` differences too (and `bytes`). A glob is a shell `case` pattern over the normalised path relative to the install root, with `*` matching `/`: a `-<16 hex>.` in a file name reads `-H.` (`lib/libstd-H.rlib`), and in symbols rustc's `_rust_metadata_<crate>_<hash>` (1 to 16 hex digits, unpadded; the hash follows the last underscore) reads `_rust_metadata_<crate>_H`, LLVM's `_anon.<32 hex>.<n>` reads `_anon.H.<n>`, and LLVM's per-build `.llvm.<decimal>` suffix on any symbol reads `.llvm.N`; it cannot name a path holding a space or a colon (`deviations.sh` reads the glob as `[^ :]*`), so spell such a character `?` or `*`. A bare form, or a glob of nothing but wildcards, is refused. A broad `build-equivalence-interface:` glob excuses every interface change under it, so name the files it means. An entry that excuses nothing in the comparison **fails** as `unused`, so a fixed cause forces its entry out and each revisit trigger is mechanical. Crate-hash and legacy Rust symbol-hash normalisation can merge symbols from two versions of one crate, and `.llvm.N` two LLVM-promoted locals of one name; that is accepted. Revisit it when the weekly recurring reproduce check is designed (it calls this same tool), or when a difference arises that two levels cannot express.
 
 **A Linux move of an autoconf product diffs config.h against a native 10.9 configure and pins it.** A
