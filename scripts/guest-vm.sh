@@ -196,7 +196,9 @@ if [ "$arch" = amd64 ]; then
   if [ "$accel" = kvm ]; then set -- -machine q35 -accel kvm -cpu host; else set -- -machine q35 -accel tcg,thread=multi -cpu max; fi
 else
   cp "$efi" "$T/efi.fd" && truncate -s 64M "$T/efi.fd" && truncate -s 64M "$T/vars.fd" || die "cannot stage the UEFI firmware $efi"
-  if [ "$accel" = kvm ]; then set -- -machine virt -accel kvm -cpu host; else set -- -machine virt -accel tcg,thread=multi -cpu max,pauth-impdef=on; fi
+  # platform: qemu 10.2.1 with edk2 2025.11 (ubuntu-26.04) hangs the firmware after its banner under -cpu max,
+  #           with or without pauth-impdef; neoverse-n1 boots there and under 24.04's qemu 8.2 (2026-12-23)
+  if [ "$accel" = kvm ]; then set -- -machine virt -accel kvm -cpu host; else set -- -machine virt -accel tcg,thread=multi -cpu neoverse-n1; fi
   set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
 fi
 set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none -serial "file:$T/serial.log" \
