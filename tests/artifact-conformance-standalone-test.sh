@@ -137,6 +137,13 @@ printf '%s\n' "$facts" | grep -qx "standalone $SA ok" || fail "artifact-facts.sh
 printf '%s\n' "$facts" | grep -q '^standalone w-1.0-macos-arm64.tar.gz fail bin/w%20names%20/usr/local/mavergreen/zig:%20an%20undeclared%20dependency' \
   || fail "artifact-facts.sh carries an undeclared dependency: $facts"
 echo "ok: artifact-facts.sh judges each archive against its pkg's declared requires"
+# spec: scripts/artifact-facts.sh "bundled" -- one fact per bundled line: yes only for a product the pkg's
+#       mavergreen.plist requires, and the repo the registry gives it, none when it names no product.
+mkdir -p "$w/repo5/packaging"; printf 'clang22 deps/clang22\nnosuch-product deps/nosuch\n' > "$w/repo5/packaging/w.standalone-bundled"
+facts="$(sh "$w/scripts/artifact-facts.sh" "$w/dist2" 1.0-mavericks.1 "$w/repo5" 2>"$w/err")" || fail "artifact-facts.sh failed on a bundled list: $(cat "$w/err")"
+printf '%s\n' "$facts" | grep -qx 'bundled w clang22 deps/clang22 yes clang-22' || fail "a bundled declared require is yes, with its repo: $facts"
+printf '%s\n' "$facts" | grep -qx 'bundled w nosuch-product deps/nosuch no none' || fail "a bundled product not required is no, and unregistered is none: $facts"
+echo "ok: artifact-facts.sh names each bundled line, whether it is a declared require and its repo"
 mkdir -p "$w/dist3" "$w/repo3"; cp "$w/dist2/w-1.0-macos-arm64.tar.gz" "$w/dist3/"
 printf '## Conformance deviations\n- standalone-text:bin/w: the wrapper names zig\n' > "$w/repo3/INGREDIENTS.md"
 facts="$(sh "$w/scripts/artifact-facts.sh" "$w/dist3" 1.0-mavericks.1 "$w/repo3" 2>"$w/err")" || fail "artifact-facts.sh failed on a declared standalone-text: $(cat "$w/err")"

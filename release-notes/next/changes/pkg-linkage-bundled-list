@@ -1,1 +1,1 @@
-An archive-first pkg whose programs keep the standalone archive's rpath to a bundled requirement now passes the linkage check: check-pkg-linkage.sh takes --bundled-list, and conformance passes the product's packaging/<short>.standalone-bundled to it.
+A product that bundles a required library in its archive now passes the package checks, which excuse that copy only when the library is declared and itself excused.

@@ -21,6 +21,8 @@
 #          manifest, its line, --repo the repo root and, when the repo declares
 #          packaging/<product>.standalone-bundled, --bundled-list that file; a finding naming a
 #          build-machine path is buildpath. A `linkage-upstream-unused` fact names each macho-upstream-path no pkg used.
+#          A `bundled <short> <bundled-short> <path> yes|no <repo|none>` fact names each line of
+#          packaging/<short>.standalone-bundled: yes when <short>'s mavergreen.plist requires it.
 # platform: runs at PACKAGE TIME, on any host that has the artifacts; stevedore reads the pkgs and plists.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Artifact
 #       conformance (checked at package time)" -- distinct in scope from the conventions gate, which
@@ -292,8 +294,8 @@ linkage_facts() {  # the pkg in _lk_pkg, its manifest in _lk_plist, its componen
   [ -n "$_lk_plist" ] || return 0
   set -- --plist "$_lk_plist" --repo "$root" --defer-unused
   [ -z "$_lk_line" ] || set -- "$@" --line "$_lk_line"
-  # An archive-first pkg's images keep the archive's rpaths into its bundled requires: judge them with the
-  # same list stage_pkg_from_archive.sh derived the pkg with.
+  # spec: tests/check-pkg-linkage-test.sh "bundled-list" -- an archive-first pkg's images keep the archive's
+  #       rpaths into its bundled requires, judged with the list stage_pkg_from_archive.sh derived the pkg with.
   _lk_short="$("$STEVEDORE" plist get "$_lk_plist" product 2>/dev/null || :)"
   [ -z "$_lk_short" ] || [ ! -f "$root/packaging/$_lk_short.standalone-bundled" ] \
     || set -- "$@" --bundled-list "$root/packaging/$_lk_short.standalone-bundled"
@@ -489,5 +491,25 @@ if [ -n "${_devs:-}" ]; then
     grep -qxF "$_g" "$sa_tmp/lkused" || printf 'linkage-upstream-unused %s\n' "$_g"
   done
 fi
+
+# spec: tests/artifact-facts-cxxabi-test.sh "bundled" -- one `bundled` fact per line of each
+#       packaging/<short>.standalone-bundled: whether <short>'s own mavergreen.plist declares the bundled
+#       product a require, and the repo the registry gives it, so conformance can excuse a cxxabi finding
+#       on a bundled copy only where the bundled product is itself excused for that file.
+. "$SELF/lib/requires.sh"
+for _bl in "$root"/packaging/*.standalone-bundled; do
+  [ -f "$_bl" ] || continue
+  _bo="${_bl##*/}"; _bo="${_bo%.standalone-bundled}"
+  : > "$sa_tmp/bundled-reqs"
+  [ ! -f "$sa_tmp/$_bo.plist" ] || mavergreen_requires "$STEVEDORE" "$sa_tmp/$_bo.plist" "$sa_tmp/bundled-err" \
+    | sed 's/>=.*//' > "$sa_tmp/bundled-reqs" || :
+  while read -r _bs _bp || [ -n "$_bs" ]; do
+    [ -n "$_bs" ] || continue
+    _br=no; grep -qxF "$_bs" "$sa_tmp/bundled-reqs" && _br=yes
+    _bg=none; _rc=0; registry_lookup repo "$_bs" || _rc=$?
+    [ "$_rc" -ne 0 ] || _bg="$REG_V"
+    printf 'bundled %s %s %s %s %s\n' "$_bo" "$_bs" "$(printf '%s' "${_bp%/}" | enc)" "$_br" "$_bg"
+  done < "$_bl"
+done
 
 printf 'end-of-facts\n'

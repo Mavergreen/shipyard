@@ -29,6 +29,7 @@
 #            macho         <artifact> <path> <arch> <filetype> <minos> <sdk> <sha256>  one per shipped Mach-O slice
 #            cxxabi-defines <artifact> <path> <arch> <symbol> <visible|hidden>  one per C++ runtime symbol a slice defines beyond Recaulk's back-fills
 #            cxxabi-loads  <artifact> <path> <arch> <load-path>   one per libc++abi a slice loads other than /usr/lib's or libcxx22's (%20-encoded)
+#            bundled       <short> <bundled-short> <path> yes|no <repo|none>  one per line of packaging/<short>.standalone-bundled: yes when <short> requires it (%20-encoded)
 #            linkage       <file> ok|fail|buildpath [<path> <finding>]  one per pkg, or per finding of check-pkg-linkage.sh (%20-encoded)
 #            linkage-upstream-unused <path>                      a macho-upstream-path deviation no pkg used
 #            pure-go       <artifact> <path> <arch> <cgo> <linker> <loads> <platform> <minos> <codesig>
@@ -674,18 +675,44 @@ awk 'function add(list, v) { return index(" " list " ", " " v " ") ? list : (lis
 cxx_report() {  # $1 = message; a grandfathered path ($gf) warns, anything else goes through fail()
   if [ -n "$gf" ]; then echo "::warning::conformance: cxxabi: $1 (grandfathered: $gf)"; else fail cxxabi "$1" "$p" "$file"; fi
 }
+# spec: tests/artifact-conformance-test.sh "bundled cxxabi" -- a copy an archive-first product bundles from
+#       a declared require (packaging/<short>.standalone-bundled) is that product's file, not this one's: it
+#       is excused only where the bundled product is grandfathered for the same file at its own install
+#       path. A bundled copy that is clean there carries no finding here, since the bytes are the same; one
+#       whose bytes differ, or that is not a declared require, still fails, so nothing launders into deps/.
+awk '$1 == "bundled" { print $2, $3, $4, $5, $6 }' "$facts" > "$tmp/bundled"
+cxx_bundled() {  # $file, $p; sets gf when a bundled line excuses it, cxx_why when one covers it but cannot
+  cxx_why=""
+  [ -s "$tmp/bundled" ] || return 0
+  _cq="$(shipyard_standalone_entry_pkg_path "$file" "$p" 2>/dev/null)" || _cq="$p"
+  while read -r _co _cs _cp _cr _cg; do
+    _cp="$(dec "$_cp")"
+    case "$_cq" in "usr/local/mavergreen/$_co/$_cp"/?*) ;; *) continue ;; esac
+    _cw="usr/local/mavergreen/$_cs/${_cq#"usr/local/mavergreen/$_co/$_cp"/}"
+    if [ "$_cr" != yes ]; then
+      cxx_why=" -- it is under $_cp, which the archive bundles from $_cs, but $_cs is not a declared require"
+    elif [ "$_cg" != none ] && [ -f "$SELF/conventions-grandfathered" ] \
+        && grep -qxF "cxxabi ${_cg#*/} $(printf '%s' "$_cw" | sed 's/ /%20/g')" "$SELF/conventions-grandfathered"; then
+      gf="cxxabi ${_cg#*/} $_cw, bundled from $_cs"; return 0
+    else
+      cxx_why=" -- it is under $_cp, which the archive bundles from $_cs, but $_cs is not itself excused for $_cw"
+    fi
+    return 0
+  done < "$tmp/bundled"
+}
 cxx_fail=0
 while read -r file path darches larches n loads syms; do
   p="$(dec "$path")"
-  gf=""
+  gf=""; cxx_why=""
   if [ -z "$(entry_deviation_reason cxxabi "$file" "$p")" ]; then
     [ -n "$repository" ] && [ -f "$SELF/conventions-grandfathered" ] \
       && for _gp in "$path" $(shipyard_standalone_entry_pkg_path "$file" "$p" 2>/dev/null | sed 's/ /%20/g'); do
            grep -qxF "cxxabi ${repository#*/} $_gp" "$SELF/conventions-grandfathered" && { gf="cxxabi ${repository#*/} $_gp"; break; }
          done
+    [ -n "$gf" ] || cxx_bundled
     if [ -z "$gf" ]; then cxx_fail=$((cxx_fail + 1)); [ "$cxx_fail" -le 20 ] || { status=1; continue; }; fi
   fi
-  how="link the family's runtime (libcxx22), or declare '- cxxabi:$p: <reason>; exit: <how it goes away>' under INGREDIENTS.md's ## Conformance deviations"
+  how="${cxx_why#" -- "}${cxx_why:+; }link the family's runtime (libcxx22), or declare '- cxxabi:$p: <reason>; exit: <how it goes away>' under INGREDIENTS.md's ## Conformance deviations"
   if [ "$n" -gt 0 ]; then
     more=""; [ "$n" -le 5 ] || more=" and $((n - 5)) more"
     cxx_report "$file installs $p ($darches), which defines C++ runtime machinery beyond Recaulk's back-fills: $syms$more -- one process gets one C++ runtime, hidden or not; $how"

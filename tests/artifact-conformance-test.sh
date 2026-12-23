@@ -89,6 +89,37 @@ cxxabi-defines $SA $ST/bin/go arm64 ___cxa_throw visible"
 no "an undeclared archive entry still fails cxxabi" "cxxabi: $SA installs $ST/bin/go" "$GOOD
 cxxabi-defines $SA $ST/bin/go arm64 ___cxa_throw visible"
 
+# spec: SKILL.md "Standalone archive" -- bundled cxxabi: a copy an archive-first archive bundles from a declared
+#       require is excused only where that product is itself grandfathered for the same file at its own path
+#       (scripts/conventions-grandfathered: cxxabi clang-22 usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib).
+LA=llvm22-22.1.8-mavericks.1-macos-x86_64.tar.gz
+LT=llvm22-22.1.8-mavericks.1
+LB="bundled llvm22 libcxx22 deps/libcxx22 yes clang-22"
+_bx="$(printf '%s\nend-of-facts\n' "$GOOD
+$LB
+cxxabi-defines $LA $LT/deps/libcxx22/lib/libc++abi.1.dylib x86_64 __ZTVN10__cxxabiv119__pointer_type_infoE visible" | sh "$S" 2>&1)" \
+  || { echo "FAIL a bundled copy the bundled product is grandfathered for is excused: $_bx"; exit 1; }
+printf '%s\n' "$_bx" | grep -q 'grandfathered: cxxabi clang-22 usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib, bundled from libcxx22' \
+  || { echo "FAIL a bundled excuse names the bundled product's grandfathering: $_bx"; exit 1; }
+ok "a bundled copy is excused in the pkg's terms too" "$GOOD
+$LB
+cxxabi-defines llvm22.pkg usr/local/mavergreen/llvm22/deps/libcxx22/lib/libc++abi.1.dylib x86_64 __ZTVN10__cxxabiv119__pointer_type_infoE visible"
+no "a bundled copy whose product is not a declared require fails" "but libcxx22 is not a declared require" "$GOOD
+bundled llvm22 libcxx22 deps/libcxx22 no clang-22
+cxxabi-defines $LA $LT/deps/libcxx22/lib/libc++abi.1.dylib x86_64 __ZTVN10__cxxabiv119__pointer_type_infoE visible"
+no "a bundled file the bundled product is not itself excused for fails" "but libcxx22 is not itself excused for usr/local/mavergreen/libcxx22/lib/libc++.1.dylib" "$GOOD
+$LB
+cxxabi-defines $LA $LT/deps/libcxx22/lib/libc++.1.dylib x86_64 ___cxa_throw visible"
+no "a file outside every bundled path is not excused" "cxxabi: $LA installs $LT/lib/libLLVM.dylib" "$GOOD
+$LB
+cxxabi-defines $LA $LT/lib/libLLVM.dylib x86_64 ___cxa_throw visible"
+no "a bundled product with no registered repo is not excused" "but libcxx22 is not itself excused" "$GOOD
+bundled llvm22 libcxx22 deps/libcxx22 yes none
+cxxabi-defines $LA $LT/deps/libcxx22/lib/libc++abi.1.dylib x86_64 __ZTVN10__cxxabiv119__pointer_type_infoE visible"
+no "another product's bundled list does not excuse this one's file" "cxxabi: $LA installs" "$GOOD
+bundled zig libcxx22 deps/libcxx22 yes clang-22
+cxxabi-defines $LA $LT/deps/libcxx22/lib/libc++abi.1.dylib x86_64 __ZTVN10__cxxabiv119__pointer_type_infoE visible"
+
 # spec: Mavergreen/fleet modern-smoke -- a pkg's arm64 slice is a declared deviation,
 #       '- arm64:<glob>: <reason>' matched against the install path; a Sparkle updater's slices are
 #       exempt, and a repo grandfathered as modern-smoke is warned rather than failed.
