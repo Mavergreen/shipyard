@@ -155,6 +155,9 @@ mkprod() {  # $1 = name, $2 = yes: the release carries its standalone archive
 }
 mksrc india yes; mkprod india no
 mksrc juliet yes; mkprod juliet yes
+# spec: scripts/gen-conventions-grandfathered.sh -- host-archive is judged by name alone: juliet's release
+#       carries a conforming Linux archive, one spelled amd64, and one whose short nothing registers.
+for n in juliet-1-linux-x86_64.tar.gz juliet-1-linux-amd64.tar.gz jdev-1-linux-x86_64.tar.gz; do : > "$work/src/juliet.release/$n"; done
 # spec: scripts/gen-conventions-grandfathered.sh -- kilo has one finding of each kind fleet's newer rules
 #       grandfather: a test that spells out the upstream version, a step that runs one test file, a build
 #       script that names Apple's clang, a vendored clone_pinned.sh, a step that asks release-needed.sh
@@ -233,6 +236,8 @@ cxxabi golf usr/local/mavergreen/golf/bin/throws
 deviations-valid kilo no-such-check
 hook-no-exit kilo build/postinstall-hook.sh
 hook-root-guard kilo build/preinstall-hook.sh
+host-archive juliet jdev-linux-x86_64
+host-archive juliet juliet-linux-amd64
 job-name kilo shape.yml:ver
 linux-gate alpha release.yml:build
 linux-gate charlie release.yml:build
@@ -323,7 +328,7 @@ upstream-file-both-places kilo .github/workflows/publish.yml
 upstream-literal kilo tests/version-test.sh
 version-check-if-merged kilo .github/workflows/release.yml
 vm-hand-list kilo .github/workflows/shape.yml'
-[ "$out" = "$want" ] || { echo "FAIL: a repo with no workflows must not swallow the repos after it; delta ships an undeclared arm64 tool, echo declares one with no job, foxtrot's arm64 is its updater's; the generator lists golf, whose latest release defines ___cxa_throw, and not hotel, which declares it; india ships its product with no standalone archive, juliet with one; kilo has one line of each newer kind: got [$out]"; exit 1; }
+[ "$out" = "$want" ] || { echo "FAIL: a repo with no workflows must not swallow the repos after it; delta ships an undeclared arm64 tool, echo declares one with no job, foxtrot's arm64 is its updater's; the generator lists golf, whose latest release defines ___cxa_throw, and not hotel, which declares it; india ships its product with no standalone archive, juliet with one, and two Linux archives misnamed; kilo has one line of each newer kind: got [$out]"; exit 1; }
 [ -f "$work/clones/.gen-conventions-grandfathered" ] || { echo "FAIL: the generator must mark the directory it owns"; exit 1; }
 
 out="$(sh "$G" "$work/clones" 2>"$work/err")" || { echo "FAIL: a rerun in an owned directory must refresh: $(cat "$work/err")"; exit 1; }

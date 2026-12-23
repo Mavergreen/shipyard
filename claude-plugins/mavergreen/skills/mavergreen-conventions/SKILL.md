@@ -1095,7 +1095,9 @@ before you push to its `main` — in the left column, that push is a release.
 - Sign/appcast and publish steps gate on `steps.ver.outputs.release == 'yes'`. Fork PRs never touch
   `SPARKLE_PRIVATE_KEY` (they resolve `release=no`).
 - Build jobs run on Linux (`ubuntu-latest`); a macOS job (below) uses `macos-26` (fallback
-  `macos-15`); `actions/*@v7` on new repos.
+  `macos-15`); `actions/*@v7` on new repos. A job that builds or tests a `linux-arm64` host archive runs
+  natively on `ubuntu-24.04-arm`, never under emulation; riscv64 and the BSDs run in QUEUE 349's guest
+  action, never a third-party VM action.
 
 ### A release builds on Linux; macOS keeps only the late modern-smoke
 
@@ -2596,6 +2598,32 @@ check** before consuming (`x="$(producer)" || abort …; [ -n "$x" ] || abort �
 `artifact-facts.sh` does not write `render-notes | shasum`: that would digest sha256-of-empty and
 pass) or **end the stream with a sentinel** the consumer refuses to do without. A check that can go
 quiet without going red is not a check.
+
+## Host archives
+
+**A program a release ships for a host other than the Mac is `<short>-<version>-<os>-<arch>.tar.gz`**:
+`<os>` is `linux`, `freebsd`, `netbsd` or `openbsd`, `<arch>` is `x86_64`, `arm64` or `riscv64`, `<short>`
+is registered to the repo in `scripts/product-names`, and `<version>` is the release's tag, with or
+without its leading `v`. A Mac archive is the standalone `-macos-<arch>.tar.gz` (below), never `darwin`;
+the arch is never `amd64` or `aarch64`.
+
+**Conformance reads every such archive** (`scripts/lib/host-archive.sh`, the one reading of the name).
+It warns on a name, version or short that departs from the above, and on programs that do not fit the
+name: every ELF executable or shared object under a `bin/` or `libexec/` directory, and every `.so`,
+must be ELFCLASS64 with the arch's `e_machine` (x86_64 62, arm64 183, riscv64 243) and an `EI_OSABI` the
+OS writes (Linux 0 or 3, FreeBSD 9, NetBSD 0 or 2, OpenBSD 0 or 12), and the archive must carry at least
+one. Other ELF files are not judged: go126-cross and go127-cross ship Go's own testdata, ELF for many
+arches and OSes, under `src/`.
+
+**A Mach-O in a host archive is target payload, judged as 10.9 output** like any shipped Mach-O
+("SDK pinning", the cxxabi and Go checks): clang22's compiler-rt, rust's `aarch64-apple-darwin` libstd and
+Recaulk's dylibs are what a Linux host builds 10.9 programs with, so they are held to the same rules as a
+pkg's.
+
+**Warning-first.** Every finding is a `::warning::` today, and an archive in `conventions-grandfathered`
+(`host-archive <repo> <short>-<os>-<arch>`, generated from each repo's latest release by name) says so.
+The findings fail once no ungrandfathered archive warns. **Revisit when** a release ships a host archive in
+another format, or for an OS or arch not listed here.
 
 ## Standalone archive
 
