@@ -102,8 +102,9 @@ shipyard_host_archive_elf() {
 
 shipyard_host_archive_program() {
   case "$2" in 2|3) ;; *) return 1 ;; esac
-  case "/$1" in */bin/*|*/libexec/*|*.so|*.so.[0-9]*) return 0 ;; esac
-  return 1
+  case "/$1" in */bin/*|*/libexec/*|*.so) return 0 ;; *.so.*) ;; *) return 1 ;; esac
+  _hp_v="${1##*.so.}"
+  case "$_hp_v" in ''|*[!0123456789.]*) return 1 ;; esac
 }
 
 shipyard_host_archive_program_finding() {

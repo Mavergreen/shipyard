@@ -58,6 +58,9 @@ clean "foreign testdata ELF outside bin/ is not judged" "$GOOD
 host-elf $A opt/mavergreen/go/src/debug/elf/testdata/gcc-386-freebsd-exec 1 9 2 3
 host-elf $A opt/mavergreen/go/src/runtime/pprof/testdata/test64be 2 0 2 21
 host-elf $A opt/mavergreen/go/src/debug/dwarf/testdata/issue57046-clang.elf5 2 0 3 183"
+clean "a file whose name only contains .so. is not a program" "$GOOD
+host-elf $A opt/mavergreen/fleet/share/x.so.1a 2 0 3 183
+host-elf $A opt/mavergreen/fleet/share/x.so.1/y 2 0 3 183"
 clean "a relocatable object under bin/ is not a program" "$GOOD
 host-elf $A opt/mavergreen/fleet/bin/x.o 2 9 1 183"
 clean "a Mach-O target payload is judged as 10.9 output, not as a program" "$GOOD
