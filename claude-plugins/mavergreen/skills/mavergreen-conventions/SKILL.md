@@ -1141,8 +1141,12 @@ workspace; the `guest` action wraps it:
 - **The workspace is the only mount.** `/dev` holds device nodes made in the guest's own tree, and there
   is no `/proc`. The bind lives in a mount namespace of its own, and the guest in a pid namespace that
   dies with unshare, so no exit, `SIGKILL` included, leaves a mount on the host or a guest process
-  running; the trap removes the guest's tree on every exit it sees. Files the guest leaves owned by root
-  in the workspace are given back to the caller.
+  running; the trap removes the guest's tree on every exit it sees. Files the run made or changed,
+  owned by root, are given back to the caller, and nothing else: the workspace must be the caller's,
+  and never `/`.
+- **The guest is the host's root, and the chroot is not a sandbox.** Run in it only what you would run
+  as root yourself: a product's own build or tests. Its packages' postinsts start no daemon
+  (`policy-rc.d` exits 101).
 - **Rehearsing without root is another path.** A rootless box such as pet runs a riscv64 binary with
   `qemu-riscv64 -L <sysroot>` (the image unpacked as the sysroot). That is not CI's path: no chroot, no
   binfmt, so a child the binary spawns runs on the host, and there is no package install. It checks the

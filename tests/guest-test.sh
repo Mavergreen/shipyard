@@ -56,6 +56,7 @@ rmdir "$3" && ln -s "$2" "$3"
 SH
 fi
 printf '#!/bin/sh\ntouch "$3"\n' > "$w/bin/mknod"
+printf '#!/bin/sh\nshift 2\nfor f in "$@"; do echo "${f##*/}"; done >> "%s/chowned"\n' "$w" > "$w/bin/chown"
 printf '#!/bin/sh\necho "qemu-riscv64 version ${QV:-8.2.2} (Debian 1:8.2.2+ds-0ubuntu1)"\n' > "$w/bin/qemu"
 printf '#!/bin/sh\necho "wrapper: no such program $1" >&2; exit 1\n' > "$w/libexec/riscv64-binfmt-P"
 cat > "$w/bin/dpkg-query" <<'SH'
@@ -72,6 +73,7 @@ cat > "$w/bin/chroot" <<'SH'
 R=$1; shift
 [ "$1" = /bin/sh ] && [ "$2" = -c ] || { echo "stub chroot: unexpected: $*" >&2; exit 99; }
 cmd="$(printf '%s' "$3" | sed "s|/ws|$R/ws|g; s|/\.guest-script|$R/.guest-script|g")"
+export GUEST_R="$R"
 echo "chroot $R GUEST_OS=$GUEST_OS GUEST_ARCH=$GUEST_ARCH PATH=$PATH" >> "$(dirname "$(dirname "$(dirname "$R")")")/calls"
 exec /bin/sh -c "$cmd"
 SH
@@ -104,11 +106,15 @@ entry enabled POF "$w/libexec/riscv64-binfmt-P"
 echo "ok: guest.sh refuses a host with no root, or no trustworthy binfmt entry, and reads a wrapped qemu's version"
 
 DPKG_VERSION=1:8.2.2+ds-0ubuntu1.20; export DPKG_VERSION
-printf 'in\n' > "$w/ws/in"; printf 'gone\n' > "$w/ws/old"
+GUEST_OWNER_UID="$(id -u)"; export GUEST_OWNER_UID
+printf 'in\n' > "$w/ws/in"; printf 'gone\n' > "$w/ws/old"; printf 'mine\n' > "$w/ws/keep"
+: > "$w/chowned"
 cat > "$w/s.sh" <<'SH'
 cat in > out
 echo "$GUEST_OS $GUEST_ARCH" >> out
 rm old
+"$GUEST_R/usr/sbin/policy-rc.d" && exit 9
+[ $? -eq 101 ] || exit 8
 cat /etc/os-release > /dev/null
 [ -e /dev/null ]
 exit 3
@@ -121,18 +127,29 @@ linux riscv64" ] || fail "the workspace is the guest's /ws: $(cat "$w/ws/out" 2>
 [ ! -e "$w/ws/old" ] || fail "a file the guest deletes in /ws is deleted"
 grep -q "^chroot .*/root GUEST_OS=linux GUEST_ARCH=riscv64 PATH=/usr/local/sbin:" "$w/calls" || fail "chroots with a clean environment: $(cat "$w/calls")"
 [ -z "$(ls "$w/tmp")" ] || fail "leaves nothing in TMPDIR: $(ls "$w/tmp")"
-echo "ok: the script runs in the workspace, and its status is returned"
+grep -qx out "$w/chowned" || fail "gives back a file the guest made: $(cat "$w/chowned")"
+! grep -qx -e keep -e in "$w/chowned" || fail "gives back only what the run made or changed, never a file it left alone: $(cat "$w/chowned")"
+echo "ok: the script runs in the workspace, and its status is returned; only what it made is given back"
+
+expect "the workspace /" 64 "may not be /" run --os linux --arch riscv64 --workspace / "$w/s.sh"
+if [ "$(id -u)" -ne 0 ]; then
+  expect "a workspace not the caller's" 64 "is not $(id -un)'s" run --os linux --arch riscv64 --workspace /usr "$w/s.sh"
+fi
+echo "ok: the workspace must be the caller's, and not /"
 
 # platform: a killed run (env kill: dash's builtin takes no -PGID): TERM to guest.sh (its trap ends the
 #           guest), KILL to unshare alone (its pid namespace dies with it) and KILL to guest.sh's process
-#           group (a cancelled job; the guest, in fakesudo's session, outlives it but for the watcher);
+#           group (a cancelled job; the guest, in fakesudo's session, outlives it but for the watcher), and
+#           KILL to guest.sh alone, left unreaped (a zombie, which root's kill -0 would call alive);
 #           none may leave a guest process or a mount, and the first two not the tree; each ends in 10s,
 #           not when the guest's sleep would
 cat > "$w/s.sh" <<'SH'
 touch started
 exec sleep 47
 SH
-nomount() { ! grep -qF "$w/tmp/" /proc/mounts || fail "$1 leaves a mount: $(grep -F "$w/tmp/" /proc/mounts)"; }
+# platform: the bind is in the guest's own mount namespace, so it shows only in its processes' mountinfo
+binds() { cat /proc/[0-9]*/mountinfo 2>/dev/null | grep -cF "$w/tmp/" || :; }
+nomount() { [ "$(binds)" -eq 0 ] || fail "$1 leaves a mount in some namespace"; }
 gone() {  # spec: $1 = label; waits up to 10s for the guest's sleep to end
   i=0
   while ps -eo args= | grep -qx 'sleep 47'; do
@@ -140,16 +157,30 @@ gone() {  # spec: $1 = label; waits up to 10s for the guest's sleep to end
   done
 }
 started() { i=0; while [ ! -f "$w/ws/started" ]; do i=$((i + 1)); [ "$i" -le 40 ] || fail "the guest never started: $(cat "$w/err")"; sleep 0.25; done; }
-for sig in TERM unshare KILL; do
+for sig in TERM unshare zombie KILL; do
   rm -f "$w/ws/started"
-  setsid sh "$G" run --os linux --arch riscv64 --workspace "$w/ws" "$w/s.sh" > /dev/null 2> "$w/err" &
-  pid=$!
-  started
-  [ -n "$real" ] && nomount "a running guest"
+  if [ "$sig" = zombie ]; then
+    # platform: dash reaps a background child whenever it forks another, so a zombie needs a parent
+    #           that never waits: this one execs sleep
+    setsid sh -c 'sh "$1" run --os linux --arch riscv64 --workspace "$2" "$3" > /dev/null 2> "$4" & echo $! > "$5"; exec sleep 30' \
+      guest-parent "$G" "$w/ws" "$w/s.sh" "$w/err" "$w/gpid" &
+    parent=$!
+    started
+    pid="$(cat "$w/gpid")"
+  else
+    setsid sh "$G" run --os linux --arch riscv64 --workspace "$w/ws" "$w/s.sh" > /dev/null 2> "$w/err" &
+    pid=$!
+    started
+  fi
+  [ -z "$real" ] || [ "$(binds)" -gt 0 ] || fail "a running guest's bind shows in its mountinfo"
   case "$sig" in
     (TERM) kill -TERM "$pid" ;;
     (unshare) wp="$(ps -o pid= --ppid "$pid")"
       kill -KILL $(ps -o pid=,args= --ppid $wp | awk '$0 !~ / sleep 1$/ { print $1 }') ;;
+    (zombie) env kill -KILL "$pid"; sleep 0.5
+      [ "$(ps -o stat= -p "$pid" | cut -c1)" = Z ] || fail "the zombie case has no zombie"
+      gone "a guest.sh left a zombie"; nomount "a guest.sh left a zombie"
+      kill "$parent"; pid=$parent ;;
     (KILL) env kill -KILL -- "-$pid" ;;
   esac
   t0="$(date +%s)"

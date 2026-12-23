@@ -7,8 +7,11 @@
 #          Runs SCRIPT (a file, POSIX sh -e) inside a guest of OS-ARCH that guest-images.pin names, with
 #          the workspace (DIR, else the current directory) bind-mounted at /ws as the working directory:
 #          what the script writes or deletes there is written or deleted in DIR, and what it leaves owned
-#          by root is given back to the caller. GUEST_OS and GUEST_ARCH are set inside; PKGs are installed
-#          with the guest's own package manager first. The exit status is the script's.
+#          by root and made or changed by the run is given back to the caller. The workspace must be the
+#          caller's and not /. The guest is the host's root: the chroot is no sandbox, and it runs only
+#          what you would run as root yourself. GUEST_OS and GUEST_ARCH are set inside; PKGs are
+#          installed with the guest's own package manager first, and their postinsts start no daemon
+#          (policy-rc.d). The exit status is the script's.
 #          The workspace is the only mount: /dev holds device nodes made in the guest's own tree, and
 #          there is no /proc. The mount lives in a mount namespace of its own (unshare), with the guest's
 #          processes in a pid namespace whose init dies with unshare, and a watcher, as root, KILLs unshare
@@ -27,7 +30,8 @@
 #          when it is Debian's NAME-binfmt-P, which takes its first argument as the program), else from the
 #          version of the dpkg package that owns it. setup installs that entry with apt-get: qemu-user-static
 #          where the distro has it, else qemu-user and qemu-user-binfmt.
-#          GUEST_CHROOT names another chroot (an absolute path: the guest's environment is reset), for tests.
+#          GUEST_CHROOT names another chroot (an absolute path: the guest's environment is reset), and
+#          GUEST_OWNER_UID the host uid the guest's files have (default 0), for tests.
 #          Exit 64 on a usage error or a row this has no image for, 69 when the host cannot run the guest
 #          (naming what it needs), 1 when an image cannot be fetched or verified; else the script's status.
 # spec: tests/guest-test.sh
@@ -112,7 +116,9 @@ echo "guest: $os-$arch under qemu $qv ($interp, flags $flags)" >&2
 
 line="$(awk -v o="$os" -v a="$arch" -v v="$version" '$1 == o && $2 == a && (v == "" || $3 == v)' "$PIN" | tail -1)"
 [ -n "$line" ] || die "guest-images.pin has no $os $arch ${version:-image}" 64
+set -f
 set -- $line
+set +f
 version=$3 sha=$4 url=$5
 . "$SELF/mavericks_fetch.sh"
 cache="${MAVERGREEN_GUEST_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest}"
@@ -123,16 +129,23 @@ echo "guest: image $os $arch $version ($sha)" >&2
 ws="${ws:-$PWD}"
 [ -d "$ws" ] || die "no workspace $ws" 64
 ws="$(cd "$ws" && pwd -P)"
+[ "$ws" != / ] || die "the workspace may not be /: the guest runs as root on it" 64
+[ "$(stat -c %u "$ws")" = "$(id -u)" ] || die "the workspace $ws is not $(id -un)'s: the guest runs as root on it, so it must be yours" 64
 command -v unshare > /dev/null 2>&1 || die "a Linux guest needs unshare (util-linux) to keep its mount to itself" 69
 _tmp="${TMPDIR:-/tmp}"
 T="$(mktemp -d "${_tmp%/}/guest.XXXXXX")" || die "cannot make a temporary directory"
 R="$T/root"
+# platform: /proc/mounts writes a space in a path as \040, a tab as \011 and a backslash as \134
+Tm="$(printf '%s' "$T" | sed 's/\\/\\134/g; s/ /\\040/g; s/	/\\011/g')"
 cleanup() {
+  trap '' HUP INT TERM
   if [ -n "${gpid:-}" ]; then kill -TERM "$gpid" 2>/dev/null || :; wait "$gpid" 2>/dev/null || :; fi
-  if grep -qF " $T/" /proc/mounts 2>/dev/null; then
+  # spec: tests/guest-test.sh -- the bind lives in the guest's own mount namespace, which is what keeps
+  #       rm off the workspace; this host-namespace check is a backstop that should never fire
+  if grep -qF " $Tm/" /proc/mounts 2>/dev/null; then
     $S umount "$R/ws" 2>/dev/null || $S umount -l "$R/ws" 2>/dev/null || :
   fi
-  if grep -qF " $T/" /proc/mounts 2>/dev/null; then
+  if grep -qF " $Tm/" /proc/mounts 2>/dev/null; then
     echo "guest: left $T in place: something is still mounted under it" >&2
   else
     $S rm -rf --one-file-system "$T" 2>/dev/null || :
@@ -143,35 +156,47 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$R"
-$S tar -xzpf "$image" -C "$R" --exclude='./dev/*' --exclude='./proc/*' || die "cannot unpack $image"
+$S tar -xzpf "$image" -C "$R" --exclude='./dev/*' --exclude='dev/*' --exclude='./proc/*' --exclude='proc/*' || die "cannot unpack $image"
 $S mkdir -p "$R/ws" "$R/dev"
 for n in null:1:3 zero:1:5 full:1:7 random:1:8 urandom:1:9 tty:5:0; do
   d="${n%%:*}" mm="${n#*:}"
   $S mknod -m 666 "$R/dev/$d" c "${mm%:*}" "${mm#*:}" || die "cannot make $R/dev/$d" 69
 done
+# spec: Debian/invoke-rc.d -- policy-rc.d exiting 101 forbids every service action, so a package's
+#       postinst starts no daemon, which here would run as the host's root
+$S sh -c 'mkdir -p "${1%/*}" && printf "#!/bin/sh\nexit 101\n" > "$1" && chmod 755 "$1"' guest-policy "$R/usr/sbin/policy-rc.d" \
+  || die "cannot write the guest's policy-rc.d"
 $S cp "$script" "$R/.guest-script" || die "cannot copy $script into the guest"
 [ ! -f /etc/resolv.conf ] || $S cp -L /etc/resolv.conf "$R/etc/resolv.conf" 2>/dev/null || :
-inner='set -e; cd /ws; if [ -n "$GUEST_PACKAGES" ]; then apt-get update -qq > /dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $GUEST_PACKAGES > /dev/null; fi; exec sh -e /.guest-script'
+inner='set -e; set -f; cd /ws; if [ -n "$GUEST_PACKAGES" ]; then apt-get update -qq > /dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $GUEST_PACKAGES > /dev/null; fi; set +f; exec sh -e /.guest-script'
 # spec: util-linux/unshare -- --propagation private keeps the bind out of the host's namespace; --kill-child
 #       kills the pid namespace's init, and so every guest process, when unshare dies, however it dies
 ns='mount --bind "$1" "$2/ws" || exit 69; shift 2; exec "$@"'
 # platform: sudo runs its command in a session of its own and unshare --fork does not end its child on
 #           TERM (GHA ubuntu-24.04, measured 2026-12-23), so neither a signal to guest.sh's process group
 #           nor one relayed through sudo reaches the guest; this watcher, as root, KILLs unshare (and so,
-#           through --kill-child, the guest) on HUP, INT or TERM, and once guest.sh ($1) is gone
+#           through --kill-child, the guest) on HUP, INT or TERM, and once guest.sh ($1) is gone: its
+#           /proc stat says Z, or its start time (field 22, proc(5)) is not the one it had, since root's
+#           kill -0 succeeds on a zombie; the trap is set before the fork and kills $! until $u is set
 watch="$(cat <<'W'
 p=$1; shift
+stat_of() { s="$(cat "/proc/$p/stat" 2>/dev/null)" || return 1; s="${s##*) }"; set -f; set -- $s; set +f; echo "$1 ${20}"; }
+st="$(stat_of)" || exit 70
+st="${st#* }"
+alive() { now="$(stat_of)" || return 1; [ "${now%% *}" != Z ] && [ "${now#* }" = "$st" ]; }
+u=
+trap 't="${u:-$!}"; [ -z "$t" ] || { kill -KILL "$t" 2>/dev/null; wait "$t"; }; exit 143' HUP INT TERM
 "$@" &
 u=$!
-trap 'kill -KILL "$u" 2>/dev/null; wait "$u"; exit 143' HUP INT TERM
 while kill -0 "$u" 2>/dev/null; do
-  kill -0 "$p" 2>/dev/null || { kill -KILL "$u" 2>/dev/null; break; }
+  alive || { kill -KILL "$u" 2>/dev/null; break; }
   sleep 1 &
   wait $!
 done
 wait "$u"
 W
 )"
+: > "$T/stamp"
 rc=0
 $S /bin/sh -c "$watch" guest-watch "$$" unshare --mount --propagation private --pid --fork --kill-child -- /bin/sh -c "$ns" guest-ns "$ws" "$R" \
   env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
@@ -179,6 +204,6 @@ $S /bin/sh -c "$watch" guest-watch "$$" unshare --mount --propagation private --
 gpid=$!
 wait "$gpid" || rc=$?
 gpid=
-[ "$(id -u)" -eq 0 ] || $S find "$ws" -xdev -uid 0 -exec chown -h "$(id -u):$(id -g)" {} + \
+[ "$(id -u)" -eq 0 ] || $S find "$ws" -xdev -uid "${GUEST_OWNER_UID:-0}" -cnewer "$T/stamp" -exec chown -h "$(id -u):$(id -g)" {} + \
   || die "cannot give the guest's files in $ws back to $(id -un)"
 exit "$rc"

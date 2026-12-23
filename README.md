@@ -448,3 +448,12 @@ the snapshot, in up to three rounds, and keeps only a file with the locked hash:
 or has dropped a version is skipped. `sh "$SHIPYARD_SCRIPTS/check-apt-debs.sh" DIR`, in the product's
 tests, refuses a `packages.debs` that names a version `packages.lock` does not, a Dockerfile that reads
 an index, and a staged copy older than shipyard's.
+
+### Guests: other arches
+
+`sh "$SHIPYARD_SCRIPTS/guest.sh" run --os linux --arch riscv64 [--packages "PKG..."] SCRIPT`, or the
+`guest` action, runs SCRIPT in a pinned, verified Ubuntu riscv64 image under qemu-user, with the
+workspace (yours, and not `/`) bind-mounted at `/ws`. It needs root or `sudo -n`, and a Linux host
+with the arch's binfmt entry (`guest.sh setup`). **The guest is the host's root, and the chroot is not
+a sandbox**: run in it only what you would run as root yourself. Its packages start no daemon, and
+what it made in the workspace is given back to you.

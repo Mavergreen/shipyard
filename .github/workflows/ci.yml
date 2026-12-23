@@ -133,7 +133,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
-      - run: printf 'from the host\n' > guest-in
+      - run: printf 'from the host\n' > guest-in && sudo touch root-before
       - uses: ./.github/actions/guest
         with:
           os: linux
@@ -150,21 +150,39 @@ jobs:
           cat guest-out
           grep -qx 'from the host' guest-out
           grep -q 'RISC-V' guest-out
+      - name: Only what the guest made is given back
+        run: |
+          set -eu
+          [ "$(stat -c %U guest-out)" = "$(id -un)" ] || { echo "::error::guest-out is $(stat -c %U guest-out)'s, not $(id -un)'s"; exit 1; }
+          [ "$(stat -c %U root-before)" = root ] || { echo "::error::root-before, which the guest left alone, was given away"; exit 1; }
       - name: A killed guest leaves no guest process and no mount
         run: |
           set -eu
           printf 'touch started\nexec sleep 47\n' > "$RUNNER_TEMP/killed.sh"
-          for how in TERM KILL; do
+          binds() { sudo sh -c 'cat /proc/[0-9]*/mountinfo 2>/dev/null' | grep -cF /guest. || :; }
+          for how in TERM unshare KILL; do
             k="$RUNNER_TEMP/killed-$how"; mkdir -p "$k"
             setsid sh scripts/guest.sh run --os linux --arch riscv64 --workspace "$k" "$RUNNER_TEMP/killed.sh" &
             pid=$!
             i=0; until [ -f "$k/started" ]; do i=$((i + 1)); [ "$i" -le 120 ] || exit 1; sleep 1; done
-            if ! grep -F /guest. /proc/mounts; then echo "$how: running, nothing mounted in the host's namespace"; fi
-            if [ "$how" = TERM ]; then kill -TERM "$pid"; else env kill -KILL -- "-$pid"; fi
-            wait "$pid" || echo "$how: guest.sh exited $?"
+            [ "$(binds)" -gt 0 ] || { echo "::error::$how: the running guest's bind shows in no mountinfo"; exit 1; }
+            t0="$(date +%s)"
+            case "$how" in
+              (TERM) kill -TERM "$pid"; want=143 ;;
+              (unshare)
+                u="$(ps -eo pid=,args= | awk '$2 == "unshare" && $3 == "--mount" { print $1 }')"
+                [ "$(printf '%s\n' "$u" | grep -c .)" = 1 ] || { echo "::error::not one unshare: $u"; exit 1; }
+                sudo kill -KILL "$u"; want=137 ;;
+              (KILL) env kill -KILL -- "-$pid"; want=137 ;;
+            esac
+            rc=0; wait "$pid" || rc=$?
+            [ "$rc" = "$want" ] || { echo "::error::$how: guest.sh exited $rc, not $want"; exit 1; }
             i=0; while pgrep -f 'sleep 47' > /dev/null; do i=$((i + 1)); [ "$i" -le 20 ] || { echo "::error::$how left the guest running"; exit 1; }; sleep 0.5; done
-            if grep -F /guest. /proc/mounts; then echo "::error::$how left a mount"; exit 1; fi
-            echo "$how: no guest process and no mount left"
+            el=$(($(date +%s) - t0))
+            [ "$el" -le 10 ] || { echo "::error::$how took ${el}s: the guest ran out its sleep"; exit 1; }
+            [ "$(binds)" -eq 0 ] || { echo "::error::$how left a bind in some namespace"; exit 1; }
+            if [ "$how" != KILL ] && ls -d /tmp/guest.* > /dev/null 2>&1; then echo "::error::$how left the guest's tree"; exit 1; fi
+            echo "$how: exit $rc in ${el}s; no guest process, no bind, no tree left"
           done
 
   required:
