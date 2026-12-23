@@ -214,6 +214,16 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   that predates the install still works) where `find_package(MavericksShipyard)` lands — so a
   `CMAKE_PREFIX_PATH` dev override moves the scripts together with the modules. Fleet's `msc-canonical` holds your copy to the
   template byte for byte: eleven hand-kept copies had already drifted into three variants.
+- **An agent installer's shared launcher is a template too.** The offer of a `/usr/local/bin/<cmd>`
+  for all users (`shared_launcher`, the `sudo`/`perl` O_EXCL `shared_instructions`, and the four-way
+  PATH ending `report_path TARGET LINK SHARE`) is `$SHIPYARD_SCRIPTS/templates/shared-launcher.sh`,
+  spliced into the installer between its first and last lines by
+  `sh "$SHIPYARD_SCRIPTS/shared-launcher-splice.sh" install.sh`: an installer is fetched and run as one
+  file (`curl … | sh`), so it carries the region rather than sourcing it. The installer defines `note()`
+  and sets `mg_cmd`, `mg_name`, `mg_dir`, `mg_repo` (and optionally `mg_first_run`) before using it.
+  The launcher honours `XDG_DATA_HOME` (when absolute) and the installer must install there too.
+  Fleet's `shared-launcher-canonical` holds the region to the template byte for byte
+  (deviation key `shared-launcher-template`).
 - Reuse a sibling checkout of shipyard locally; don't duplicate its logic.
 - **A product that copies scripts out of shipyard copies their closure.** `sh "$SHIPYARD_SCRIPTS/script-closure.sh" NAME...`
   prints, sorted, every path under `scripts/` the named scripts need at run time (themselves, what they source
@@ -3321,7 +3331,8 @@ back to a line matcher; configure time still refuses a foreign cmake by name how
 A tracked executable with no `#!` that holds
 a NUL byte is compiled, not a script (drydock's Mach-O test fixture), and is not scanned: it can
 carry no declaration. `scripts/templates/` is skipped, because
-fleet's `msc-canonical` byte-compares `msc.sh` there against other repos (the other template, `base-postinstall.sh`,
+fleet's `msc-canonical` byte-compares `msc.sh` there against other repos (and `shared-launcher-canonical`
+the region `shared-launcher.sh` is, which a consumer splices into its installer) (the other template, `base-postinstall.sh`,
 is a template `build-base-component.sh` renders, filling in `@MAVERGREEN_VERSION@`, and never runs
 as itself), and so is any OTHER tracked file that is byte-identical to a template there -- a consumer's own copy of it
 (`build/msc.sh`, e.g.), which fleet's `msc-canonical` requires to stay byte-identical and which therefore cannot
