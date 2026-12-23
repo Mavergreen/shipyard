@@ -92,6 +92,24 @@ dir_fixture() {
   SHA="$(shasum -a 256 "$WORK/fixture.tar" | awk '{print $1}')"
 }
 
+@test "a verified fetch keeps the same bytes a concurrent fetch published first" {
+  mkdir -p "$CACHE"
+  shipyard_curl() { cp "${2#file://}" "$3"; cp "$WORK/fixture.tar" "$CACHE/fixture.tar"; ls -i "$CACHE/fixture.tar" | awk '{print $1}' > "$WORK/inode"; }
+  run shipyard_fetch_verified "$URL" "$SHA" "$CACHE" fixture.tar
+  [ "$status" -eq 0 ]
+  [ "$(ls -i "$CACHE/fixture.tar" | awk '{print $1}')" = "$(cat "$WORK/inode")" ]
+  [ -z "$(ls -A "$CACHE" | grep -v '^fixture.tar$')" ]
+}
+
+@test "a verified fetch replaces different bytes a concurrent fetch left first" {
+  mkdir -p "$CACHE"
+  shipyard_curl() { cp "${2#file://}" "$3"; echo corrupt > "$CACHE/fixture.tar"; }
+  run shipyard_fetch_verified "$URL" "$SHA" "$CACHE" fixture.tar
+  [ "$status" -eq 0 ]
+  cmp -s "$CACHE/fixture.tar" "$WORK/fixture.tar"
+  [ -z "$(ls -A "$CACHE" | grep -v '^fixture.tar$')" ]
+}
+
 @test "publish keeps an entry that appeared first" {
   dir_fixture
   mkdir -p "$CACHE/d"

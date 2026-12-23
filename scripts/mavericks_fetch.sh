@@ -33,8 +33,9 @@
 #          (a "*"-prefixed binary-mode name counts): an asset the file does not cover is never reported verified.
 #          shipyard_fetch_verified downloads URL through shipyard_curl to a unique mktemp file,
 #          CACHE_DIR/.TARBALL_NAME.XXXXXX, verifies it there against
-#          SHA256, and only then renames it to CACHE_DIR/TARBALL_NAME, so concurrent fetches never see a
-#          half-written tarball. A TARBALL_NAME already in CACHE_DIR is verified in place and not downloaded.
+#          SHA256, and only then publishes it as CACHE_DIR/TARBALL_NAME, so concurrent fetches never see a
+#          half-written tarball; a TARBALL_NAME a concurrent fetch published meanwhile, with the same bytes,
+#          is kept rather than replaced, so a caller copying it never sees it change under it. A TARBALL_NAME already in CACHE_DIR is verified in place and not downloaded.
 #          On a failed download or a checksum mismatch it returns non-zero, says which SHA-256 it
 #          got, and deletes only the file it checked, so the next run downloads again -- independent of the
 #          caller's `set -e` state, since this is a supply-chain integrity boundary. A mismatch is
@@ -241,7 +242,16 @@ shipyard_fetch_verified() {
     echo "shipyard_fetch: $_tb ($_url) is sha256 $($_hash < "$_chk" | cut -c1-64), not the pinned $_sha" >&2
     rm -f "$_chk"; return 1; }
   [ "${MAVERGREEN_PROGRESS:-}" != 1 ] || echo "shipyard_fetch: verified $_tarball" >&2
-  [ "$_chk" = "$_tb" ] || mv -f "$_chk" "$_tb" || { rm -f "$_chk"; return 1; }
+  [ "$_chk" != "$_tb" ] || return 0
+  # spec: tests/mavericks_fetch.bats -- publish without replacing: a concurrent fetch may have published
+  #       the same verified bytes first, and a caller copying that file must not see it replaced (GNU cp
+  #       9.4 refuses one "replaced while being copied", QUEUE 364); ln is atomic and never replaces, and
+  #       a file there that differs from the one just verified is replaced
+  if ln "$_chk" "$_tb" 2>/dev/null || { [ -f "$_tb" ] && cmp -s "$_chk" "$_tb"; }; then
+    rm -f "$_chk"
+  else
+    mv -f "$_chk" "$_tb" || { rm -f "$_chk"; return 1; }
+  fi
 }
 
 shipyard_fetch_verified_any() {
