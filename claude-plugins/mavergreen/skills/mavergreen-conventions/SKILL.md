@@ -2792,7 +2792,8 @@ across a boundary with a system framework (which binds the system libc++), or wh
   defines or imports a `std::__1` or `__cxa_` symbol, or loads a libc++ or libc++abi), and
   `artifact-facts.sh` emits `libcxx-image` and `libcxx-load` facts for each. Per artifact and arch, the
   check fails: two images that each define the guard where one links the other; a dylib or bundle that is
-  not a libc++, defines the guard and exports `std::__1` symbols (a C++ API with its own libc++ inside);
+  not a libc++, defines the guard and exports non-weak `std::__1` symbols (a C++ API with its own libc++
+  inside; a weak export is a template instantiation or typeinfo, as paseo's node-pty `pty.node` has);
   and, as cannot-measure, a C++ image with no local symbol, since the guard is always local, where a copy
   could cross a boundary: a dylib or bundle, or an executable that links a C++ image of its own artifact or a
   family library (`/usr/local/mavergreen/`) another product ships. An executable that links only OS libraries

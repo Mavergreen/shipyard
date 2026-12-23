@@ -28,6 +28,8 @@ build -dynamiclib -install_name @rpath/libc++.1.dylib libcxx.c -o src/lib/libc++
 printf '%s\n%s\n' "$G" "$STD" > liba.c
 build -dynamiclib -install_name @rpath/liba.dylib liba.c -o src/lib/liba.dylib
 printf '%s\nvoid b(void) {}\n' "$G" > libb.c
+printf '%s\n__attribute__((weak)) void _ZN1a1gENSt3__112basic_stringIcEE(void) {}\n' "$G" > libw.c
+build -dynamiclib -install_name @rpath/libw.dylib libw.c -o src/lib/libw.dylib
 build -dynamiclib -install_name @rpath/libb.dylib libb.c -o src/lib/libb.dylib
 printf '%s\nvoid _ZN1a1fENSt3__112basic_stringIcEE(void);\nint main(void) { _ZN1a1fENSt3__112basic_stringIcEE(); return 0; }\n' "$G" > usesa.c
 build usesa.c src/lib/liba.dylib -o src/bin/usesa
@@ -61,6 +63,7 @@ T=t-1.0.0-mavericks.1.tgz
 has "libcxx-image $T lib/liba.dylib x86_64 DYLIB @rpath/liba.dylib guard 1 symtab" "a dylib defining the guard with a std:: API"
 has "libcxx-image $T lib/libc++.1.dylib x86_64 DYLIB @rpath/libc++.1.dylib guard 2 symtab" "a libc++ is an image like any other"
 has "libcxx-image $T lib/libb.dylib x86_64 DYLIB @rpath/libb.dylib guard 0 symtab" "a guard with no std:: API"
+has "libcxx-image $T lib/libw.dylib x86_64 DYLIB @rpath/libw.dylib guard 0 symtab" "a weak std:: export (a template instantiation, typeinfo) is no API"
 has "libcxx-image $T bin/usesa x86_64 EXECUTE - guard 0 symtab" "a program with its own guard"
 has "libcxx-load $T bin/usesa x86_64 @rpath/liba.dylib" "a C++ image's loads"
 has "libcxx-image $T bin/shared x86_64 EXECUTE - no-guard 0 symtab" "a program that imports its std:: symbols"
@@ -77,6 +80,7 @@ want "bin/usesa (x86_64) and lib/liba.dylib each define" "A: two images with the
 want "lib/liba.dylib (x86_64), which exports 1 std:: symbol" "B: a dylib carrying its own libc++ under a std:: API"
 never "lib/libc++.1.dylib (x86_64), which exports" "B: a libc++ is the one image that may"
 never "lib/libb.dylib" "a guard with no std:: API that nothing links passes"
+never "lib/libw.dylib" "a library whose only std:: exports are weak passes (paseo's node-pty pty.node, 2026-12-23)"
 never "bin/solo" "a program with its own libc++ that links nothing passes"
 never "bin/shared" "a program that binds its std:: symbols from the dylib passes"
 never "bin/plaincxx" "a program on the shared libc++ passes"
@@ -84,7 +88,7 @@ want "lib/libstripped.dylib (x86_64), which is C++ with no local symbols" "canno
 want "bin/strippeda (x86_64), which is C++ with no local symbols" "cannot-measure: a stripped C++ program that loads a C++ dylib it ships fails"
 never "bin/strippedos" "an executable that links only OS libraries has no boundary, stripped or not"
 want "bin/strippedfam (x86_64), which is C++ with no local symbols" "cannot-measure: a stripped C++ program that links another family product's library fails"
-printf '%s\n' "$out" | grep -q '^conformance: libcxx-boundary: checked 11 C++ slices' || fail "the check says how many C++ slices it read: $out"
+printf '%s\n' "$out" | grep -q '^conformance: libcxx-boundary: checked 12 C++ slices' || fail "the check says how many C++ slices it read: $out"
 
 printf '# t\n\n## Conformance deviations\n- libcxx-boundary:lib/liba.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/usesa: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libstripped.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippeda: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippedfam: fixture; exit: keep local symbols\n' > "$w/INGREDIENTS.md"
 facts="$(MAVERGREEN_RELEASES="file://$w/no-releases" MAVERGREEN_PKG_CACHE="$w/no-cache" sh "$AF" "$w/dist" 1.0.0-mavericks.1 "$w" 2>"$w/err")" \
