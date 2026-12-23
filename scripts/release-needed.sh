@@ -54,6 +54,14 @@ work="$(mktemp -d "${_tmp%/}/release-needed.XXXXXX")"; trap 'rm -rf "$work"' EXI
 fetch_raw() {
   if [ -n "${MAVERICKS_RELEASES_RAW+x}" ]; then printf '%s\n' "$MAVERICKS_RELEASES_RAW"; return 0; fi
   if [ -n "$REPO" ]; then p="repos/$REPO/releases"; else p="repos/{owner}/{repo}/releases"; fi
+  # spec: tests/release-needed-test.sh "no GH_TOKEN" -- on GitHub Actions the real gh has no login, and its own
+  #       message names no step: say which variable this step lacks before gh runs
+  if [ -z "${MAVERICKS_GH:-}" ] && [ "${GITHUB_ACTIONS:-}" = true ] && [ -z "${GH_TOKEN:-}" ] && [ -z "${GITHUB_TOKEN:-}" ]; then
+    echo "release-needed: no GH_TOKEN on this step, so gh cannot read $p -- refusing to decide" >&2
+    echo '    set GH_TOKEN: ${{ github.token }} in the env of the step that runs release-decision.sh, or' >&2
+    echo "    check-release-version.sh, whose pull-request shadow asks it" >&2
+    return 1
+  fi
   "${MAVERICKS_GH:-gh}" api "$p?per_page=100" --paginate \
       --jq '.[] | [.tag_name, (.draft|tostring), (.body // "")] | @tsv' 2>"$work/gh-err" || {
     echo "release-needed: gh could not read $p -- refusing to decide" >&2

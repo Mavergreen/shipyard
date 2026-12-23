@@ -207,7 +207,17 @@ saved_repo="${GITHUB_REPOSITORY-}"; GITHUB_REPOSITORY=Mavergreen/x; export GITHU
 MAVERICKS_GH="$w/nogh"; export MAVERICKS_GH
 chk 0 "as-main-shadow verdict=unknown reason=release-needed: gh could not read repos/Mavergreen/x/releases -- refusing to decide (To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.)" \
   "shadow: a step with no token is unknown, and says why" --product x --version 20261124.1 --sha HEAD --publishing no
-unset MAVERICKS_GH; MAVERICKS_RELEASES="$saved_releases"; export MAVERICKS_RELEASES
+unset MAVERICKS_GH
+# spec: scripts/release-needed.sh "no GH_TOKEN" -- on GitHub Actions, a check step with no token is unknown for a
+#       reason that names the variable the step lacks, never gh's generic advice; the job still passes
+saved_ga="${GITHUB_ACTIONS-}"; saved_ght="${GH_TOKEN-}"; saved_gt="${GITHUB_TOKEN-}"
+GITHUB_ACTIONS=true; export GITHUB_ACTIONS; unset GH_TOKEN GITHUB_TOKEN
+chk 0 "as-main-shadow verdict=unknown reason=release-needed: no GH_TOKEN on this step, so gh cannot read repos/Mavergreen/x/releases -- refusing to decide (set GH_TOKEN: " \
+  "shadow: on Actions, a step with no GH_TOKEN says so" --product x --version 20261124.1 --sha HEAD --publishing no
+if [ -n "$saved_ga" ]; then GITHUB_ACTIONS="$saved_ga"; else unset GITHUB_ACTIONS; fi
+if [ -n "$saved_ght" ]; then GH_TOKEN="$saved_ght"; export GH_TOKEN; fi
+if [ -n "$saved_gt" ]; then GITHUB_TOKEN="$saved_gt"; export GITHUB_TOKEN; fi
+MAVERICKS_RELEASES="$saved_releases"; export MAVERICKS_RELEASES
 if [ -n "$saved_repo" ]; then GITHUB_REPOSITORY="$saved_repo"; else unset GITHUB_REPOSITORY; fi
 unset LOCAL_RELEASE GITHUB_EVENT_NAME
 chk 0 "not publishing" "shadow: only a pull request" --product x --version 20261124.1 --sha HEAD --publishing no

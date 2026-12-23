@@ -78,9 +78,10 @@ awk -F '\t' -v since="$SINCE" -v today="$TODAY" '
   }
   $4 == "would-fail" || $4 == "would-pass" { decided++; drepo[$1] = 1 }
   $4 == "would-fail" { fail++ }  $4 == "would-pass" { pass++ }  $4 == "unknown" { unk++; urepo[$1] = 1 }
-  # spec: tests/as-main-shadow-report-test.sh "no token" -- gh could not read releases: the headline, or the bare
-  #       tail line of the release-needed.sh explanation that older shipyards printed as the reason
-  $4 == "unknown" && ($6 ~ /gh could not read/ || $6 ~ /publishes a duplicate unattended$/) {
+  # spec: tests/as-main-shadow-report-test.sh "no token" -- gh could not read releases: the headline, the bare
+  #       tail line of the release-needed.sh explanation that older shipyards printed as the reason, or
+  #       the "no GH_TOKEN on this step" headline of release-needed.sh
+  $4 == "unknown" && ($6 ~ /gh could not read/ || $6 ~ /publishes a duplicate unattended$/ || $6 ~ /no GH_TOKEN on this step/) {
     tok++; if (!($1 in trepo)) { trepo[$1] = 1; tlist = tlist (tlist == "" ? "" : " ") $1 } }
   END {
     nd = 0; for (r in drepo) nd++

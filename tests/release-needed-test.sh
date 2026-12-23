@@ -147,6 +147,26 @@ case "$out" in
 esac
 grep -q 'Bad credentials' "$w/e16" || { echo "FAIL gh's own error was swallowed"; exit 1; }
 
+# spec: scripts/release-needed.sh "no GH_TOKEN" -- on GitHub Actions the real gh reads nothing without a token, and
+#       its own message names no step; so a step with neither GH_TOKEN nor GITHUB_TOKEN fails before gh runs,
+#       saying which variable the step lacks. Here, and only here, a gh on PATH records whether it ran.
+mkdir -p "$w/pathgh"; printf '%s\n' '#!/bin/sh' ': > "$GH_RAN"' 'exit 0' > "$w/pathgh/gh"; chmod +x "$w/pathgh/gh"
+notoken() { env -u GH_TOKEN -u GITHUB_TOKEN -u MAVERICKS_GH -u MAVERICKS_RELEASES -u MAVERICKS_RELEASES_RAW \
+  GH_RAN="$w/gh-ran" PATH="$w/pathgh:$PATH" "$@" sh "$S" --digest "$D1" --version 1.2.3-mavericks.1 --repo Mavergreen/x; }
+rm -f "$w/gh-ran"; rc=0
+out="$(notoken GITHUB_ACTIONS=true 2>"$w/e-tok")" || rc=$?
+[ "$rc" = 1 ] || { echo "FAIL no GH_TOKEN on Actions: want exit 1, got $rc"; cat "$w/e-tok"; exit 1; }
+[ -z "$out" ] || { echo "FAIL no GH_TOKEN on Actions printed an answer: '$out'"; exit 1; }
+grep -q '^release-needed: no GH_TOKEN on this step' "$w/e-tok" || { echo "FAIL no GH_TOKEN is not the headline"; cat "$w/e-tok"; exit 1; }
+grep -qF 'GH_TOKEN: ${{ github.token }}' "$w/e-tok" || { echo "FAIL no GH_TOKEN does not say what to set"; cat "$w/e-tok"; exit 1; }
+[ ! -e "$w/gh-ran" ] || { echo "FAIL no GH_TOKEN still ran gh"; exit 1; }
+got="$(notoken GITHUB_ACTIONS=true GH_TOKEN=t)"
+[ "$got" = PUBLISH ] && [ -e "$w/gh-ran" ] || { echo "FAIL GH_TOKEN set: gh must run and decide: got '$got'"; exit 1; }
+rm -f "$w/gh-ran"; got="$(notoken GITHUB_ACTIONS=true GITHUB_TOKEN=t)"
+[ "$got" = PUBLISH ] && [ -e "$w/gh-ran" ] || { echo "FAIL GITHUB_TOKEN set: gh reads it too: got '$got'"; exit 1; }
+rm -f "$w/gh-ran"; got="$(notoken GITHUB_ACTIONS=)"
+[ "$got" = PUBLISH ] && [ -e "$w/gh-ran" ] || { echo "FAIL off Actions, gh's own login decides: got '$got'"; exit 1; }
+
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$w/gh-empty"; chmod +x "$w/gh-empty"
 got="$(MAVERICKS_GH="$w/gh-empty" sh "$S" --digest "$D1" --version 1.2.3-mavericks.1)"
 [ "$got" = PUBLISH ] || { echo "FAIL: a fetch that SUCCEEDS with no output is a real answer though -- a repo with no releases yet: got '$got'"; exit 1; }

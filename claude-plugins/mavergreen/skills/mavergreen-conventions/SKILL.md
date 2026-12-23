@@ -1682,7 +1682,9 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   request without notes when it is yes, and asks for none when it is no. Until a repo opts in, every
   pull request's `version-check` prints an `as-main-shadow` annotation of what it would have answered
   (`unknown` where no workflow calls `release-decision.sh`), and `as-main-shadow-report.sh --since DATE`
-  counts them across the family. A repo that declares `deliberate-publish` is decided, not unknown: only a
+  counts them across the family. A step that runs either script needs `GH_TOKEN: ${{ github.token }}`, the
+  check step too, since its shadow asks `release-decision.sh`; without one on GitHub Actions, `release-needed.sh`
+  fails before gh runs, naming the variable, and the shadow reports that as its unknown. A repo that declares `deliberate-publish` is decided, not unknown: only a
   person's `local_release` dispatch publishes it, so `release-decision.sh` answers `SKIP=deliberate-publish`
   for any push, its merges would pass, and it never needs `--if-merged-publishes`; fleet's `version-check-if-merged` warns where a repo has not opted in.
   Repos opt in once the shadow has seen 20 pull request runs across 10 repos with no false positive,

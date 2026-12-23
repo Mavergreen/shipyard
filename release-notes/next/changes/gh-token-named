@@ -1,0 +1,1 @@
+On GitHub Actions, a release decision made in a step with no GH_TOKEN now fails naming the variable to set, instead of passing on the command line tool's generic advice.
