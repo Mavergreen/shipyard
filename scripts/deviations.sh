@@ -84,8 +84,8 @@ sed -n '/^## Conformance deviations/,/^## /p' "$root/INGREDIENTS.md" | awk '
       print "deviations.sh: \"go-trimpath\" names the install paths it covers: \"- go-trimpath:<install-path glob>: <reason>; exit: <how it goes away>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }
-    if (check == "cxxabi" && (!scoped || glob ~ /^[*?\/]+$/)) {
-      print "deviations.sh: \"cxxabi\" names the install paths it covers: \"- cxxabi:<install-path glob>: <reason>; exit: <how it goes away>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
+    if ((check == "cxxabi" || check == "libcxx-boundary") && (!scoped || glob ~ /^[*?\/]+$/)) {
+      print "deviations.sh: \"" check "\" names the install paths it covers: \"- " check ":<install-path glob>: <reason>; exit: <how it goes away>\", never a bare form or a glob of nothing but wildcards" > "/dev/stderr"
       bad = 1; next
     }
     # spec: SKILL.md "Conformance deviations" (build-equivalence) -- build-equivalence names the payload paths it excuses; a bare form
