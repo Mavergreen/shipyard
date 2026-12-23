@@ -1053,8 +1053,8 @@ as clang's did):
 |---|---|
 | golang, openssh, 1password, signal-desktop, swift, ed25519, clang, ca-certs | container-tools, tailscale, porthole, magic-trackpad2, recaulk, avxemu, codex-cli |
 
-tailscale's `release.yml` has no `push: branches:[main]` trigger at all — only tags and
-`workflow_dispatch` — but a push to its `main` that moves `components/**` is still a release:
+tailscale's `release.yml` builds on a push to `main` but publishes only from a `workflow_dispatch`,
+yet a push to its `main` that moves `components/**` is still a release:
 `release-on-bump.yml` dispatches it with
 `upstream_release=true` the moment `components/tailscale/version` moves, so a new upstream still ships
 automatically there; `repackage-on-ingredient-bump.yml` does the same for an ingredient-only bump.
