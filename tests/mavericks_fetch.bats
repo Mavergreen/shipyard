@@ -279,14 +279,17 @@ stub_curl() {   # stub_curl "<exit> <http>"...
 #!/bin/sh
 n=$(( $(wc -l < "$STUB_DIR/calls") + 1 ))
 printf '%s\n' "$*" >> "$STUB_DIR/calls"
-out=
+out=; hdr=
 while [ $# -gt 0 ]; do
-  case $1 in -o) out=$2; shift ;; esac
+  case $1 in -o) out=$2; shift ;; -D) hdr=$2; shift ;; esac
   shift
 done
 line=$(sed -n "${n}p" "$STUB_DIR/plan")
 rc=${line%% *}; http=${line#* }
 if [ "$rc" = 0 ]; then cat "$STUB_DIR/body" > "$out"; else printf 'partial' > "$out"; fi
+if [ -n "$hdr" ]; then
+  if [ -f "$STUB_DIR/hdr.$n" ]; then cat "$STUB_DIR/hdr.$n" > "$hdr"; else printf 'HTTP/1.1 %s\r\n\r\n' "$http" > "$hdr"; fi
+fi
 printf '%s' "$http"
 exit "$rc"
 STUB
@@ -316,7 +319,7 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   printf 'shipyard_curl: %s: curl exit 56; retry 1 of 7 in 2s\nshipyard_curl: %s: curl exit 56; retry 2 of 7 in 4s\n' "$SURL" "$SURL" > "$WORK/want"
   cmp "$WORK/want" "$WORK/err"
   [ "$(calls)" -eq 3 ]
-  grep -qE -- "-fL -sS --connect-timeout 20 --speed-limit 1024 --speed-time 60 -H Cache-Control: no-cache -w %\\{http_code\\} %\\{url_effective\\} -o $WORK/x.tar.part.[A-Za-z0-9]+ $SURL\$" "$WORK/stub/calls"
+  grep -qE -- "-fL -sS --connect-timeout 20 --speed-limit 1024 --speed-time 60 -H Cache-Control: no-cache -D $WORK/x.tar.hdr.[A-Za-z0-9]+ -w %\\{http_code\\} %\\{url_effective\\} -o $WORK/x.tar.part.[A-Za-z0-9]+ $SURL\$" "$WORK/stub/calls"
   run grep -c -- ' -C ' "$WORK/stub/calls"
   [ "$output" = 0 ]
 }
@@ -388,8 +391,96 @@ calls() { wc -l < "$WORK/stub/calls" | tr -d ' '; }
   [ "$rc" -eq 0 ]
   [ "$(calls)" -eq 3 ]
   grep -qx "shipyard_curl: $SURL: HTTP 503; retry 1 of 7 in 2s" "$WORK/err"
-  grep -qx "shipyard_curl: $SURL: HTTP 429; retry 2 of 7 in 4s" "$WORK/err"
+  grep -qx "shipyard_curl: $SURL: HTTP 429; retry 2 of 7 in 15s" "$WORK/err"
   [ "$(cat "$WORK/x.tar")" = "the body" ]
+}
+
+hdr() {   # hdr N LINE...: the response headers curl's attempt N dumps, one CRLF line each
+  _n=$1; shift
+  : > "$WORK/stub/hdr.$_n"
+  for _l in "$@"; do printf '%s\r\n' "$_l" >> "$WORK/stub/hdr.$_n"; done
+}
+
+@test "shipyard_curl: a 429 waits the seconds its Retry-After gives" {
+  stub_curl "22 429" "0 200"
+  hdr 1 "HTTP/1.1 429 Too Many Requests" "Retry-After: 42" ""
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  [ "$(calls)" -eq 2 ]
+  grep -qx "shipyard_curl: $SURL: HTTP 429, Retry-After 42s; retry 1 of 7 in 42s" "$WORK/err"
+  [ "$(cat "$WORK/x.tar")" = "the body" ]
+  [ -z "$(ls "$WORK" | grep '\.hdr\.')" ]
+}
+
+@test "shipyard_curl: a 429 with no Retry-After backs off from 15s, doubling" {
+  stub_curl "22 429" "22 429" "0 200"
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  printf 'shipyard_curl: %s: HTTP 429; retry 1 of 7 in 15s\nshipyard_curl: %s: HTTP 429; retry 2 of 7 in 30s\n' "$SURL" "$SURL" > "$WORK/want"
+  cmp "$WORK/want" "$WORK/err"
+}
+
+@test "shipyard_curl: a 429 that never clears waits 15, 30, 60, 120, 240 and 300s, then gives up" {
+  stub_curl "22 429" "22 429" "22 429" "22 429" "22 429" "22 429" "22 429"
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 22 ]
+  [ "$(calls)" -eq 7 ]
+  [ "$(grep -o 'in [0-9]*s$' "$WORK/err" | tr '\n' ' ')" = "in 15s in 30s in 60s in 120s in 240s in 300s " ]
+  grep -qx "shipyard_curl: $SURL: HTTP 429; giving up after 7 tries" "$WORK/err"
+}
+
+@test "shipyard_curl: a Retry-After above 300s waits 300s" {
+  stub_curl "22 429" "0 200"
+  hdr 1 "HTTP/1.1 429 Too Many Requests" "retry-after: 3600" ""
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  grep -qx "shipyard_curl: $SURL: HTTP 429, Retry-After 3600s; retry 1 of 7 in 300s" "$WORK/err"
+}
+
+@test "shipyard_curl: a Retry-After of 0 waits 1s" {
+  stub_curl "22 429" "0 200"
+  hdr 1 "HTTP/1.1 429 Too Many Requests" "Retry-After: 0" ""
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  grep -qx "shipyard_curl: $SURL: HTTP 429, Retry-After 0s; retry 1 of 7 in 1s" "$WORK/err"
+}
+
+@test "shipyard_curl: a Retry-After date is not read, so the 429 backs off from 15s" {
+  stub_curl "22 429" "0 200"
+  hdr 1 "HTTP/1.1 429 Too Many Requests" "Retry-After: Wed, 23 Dec 2026 07:00:00 GMT" ""
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  grep -qx "shipyard_curl: $SURL: HTTP 429; retry 1 of 7 in 15s" "$WORK/err"
+}
+
+@test "shipyard_curl: only the last response's Retry-After counts, not a redirect's" {
+  stub_curl "22 429" "22 429" "0 200"
+  hdr 1 "HTTP/1.1 302 Found" "Retry-After: 99" "Location: https://cdn.example.invalid/x.tar" "" \
+        "HTTP/1.1 429 Too Many Requests" ""
+  hdr 2 "HTTP/1.1 302 Found" "Location: https://cdn.example.invalid/x.tar" "" \
+        "HTTP/1.1 429 Too Many Requests" "Retry-After: 7" ""
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  grep -qx "shipyard_curl: $SURL: HTTP 429; retry 1 of 7 in 15s" "$WORK/err"
+  grep -qx "shipyard_curl: $SURL: HTTP 429, Retry-After 7s; retry 2 of 7 in 7s" "$WORK/err"
+}
+
+@test "shipyard_curl: a Retry-After on a 503 is not a 429, so it keeps the 2s schedule" {
+  stub_curl "22 503" "22 429" "22 503" "0 200"
+  hdr 1 "HTTP/1.1 503 Service Unavailable" "Retry-After: 120" ""
+  sc -- "$SURL" "$WORK/x.tar"
+  [ "$rc" -eq 0 ]
+  printf 'shipyard_curl: %s: HTTP 503; retry 1 of 7 in 2s\nshipyard_curl: %s: HTTP 429; retry 2 of 7 in 15s\nshipyard_curl: %s: HTTP 503; retry 3 of 7 in 4s\n' "$SURL" "$SURL" "$SURL" > "$WORK/want"
+  cmp "$WORK/want" "$WORK/err"
+}
+
+@test "shipyard_curl: a 429 to stdout honours Retry-After and prints the body once" {
+  stub_curl "22 429" "0 200"
+  hdr 1 "HTTP/1.1 429 Too Many Requests" "Retry-After: 5" ""
+  sc -- "$SURL" -
+  [ "$rc" -eq 0 ]
+  [ "$(cat "$WORK/out")" = "the body" ]
+  grep -qx "shipyard_curl: $SURL: HTTP 429, Retry-After 5s; retry 1 of 7 in 5s" "$WORK/err"
 }
 
 @test "shipyard_curl: HTTP 618 and 408 are retried, and then the download passes" {
@@ -576,6 +667,26 @@ SH
   SHIPYARD_FETCH_BACKOFF=0 CURL_N="$WORK/n" PATH="$WORK/bin:$PATH" MAVERGREEN_RELEASES=https://github.com run shipyard_latest_tag longboat
   [ "$status" -eq 0 ]; [ "${lines[${#lines[@]}-1]}" = 20261027.15 ]
   [ "$(cat "$WORK/n")" = 4 ]
+}
+
+@test "shipyard_latest_tag: a 429 honours Retry-After, else backs off from 15s" {
+  mkdir -p "$WORK/bin"
+  cat > "$WORK/bin/curl" <<'SH'
+#!/bin/sh
+n=$(cat "$CURL_N" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$CURL_N"
+hdr=
+while [ $# -gt 0 ]; do case $1 in -D) hdr=$2; shift ;; esac; shift; done
+case "$n" in
+  1) [ -z "$hdr" ] || printf 'HTTP/1.1 429 Too Many Requests\r\nRetry-After: 9\r\n\r\n' > "$hdr"; printf '429 ' ;;
+  2) [ -z "$hdr" ] || printf 'HTTP/1.1 429 Too Many Requests\r\n\r\n' > "$hdr"; printf '429 ' ;;
+  *) [ -z "$hdr" ] || printf 'HTTP/1.1 302 Found\r\n\r\n' > "$hdr"; printf '302 https://github.com/Mavergreen/longboat/releases/tag/20261027.15' ;;
+esac
+SH
+  chmod +x "$WORK/bin/curl"
+  SHIPYARD_FETCH_BACKOFF=0 CURL_N="$WORK/n" PATH="$WORK/bin:$PATH" MAVERGREEN_RELEASES=https://github.com run shipyard_latest_tag longboat
+  [ "$status" -eq 0 ]; [ "${lines[${#lines[@]}-1]}" = 20261027.15 ]
+  [[ "$output" == *"HTTP 429, Retry-After 9s; retry 1 of 7 in 9s"* ]] || false
+  [[ "$output" == *"HTTP 429; retry 2 of 7 in 15s"* ]] || false
 }
 
 latest_504s() {   # latest_504s N: shipyard_latest_tag under N 504s, then the redirect
