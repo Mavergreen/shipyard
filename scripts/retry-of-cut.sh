@@ -24,7 +24,7 @@ refuse() { echo "REFUSE=$1"; exit 1; }
 case "$ID" in ''|*[!0-9]*) refuse "retry_of '$ID' is not a run id" ;; esac
 [ -n "${GITHUB_SHA:-}" ] || refuse "this run has no GITHUB_SHA to compare"
 [ -n "${GITHUB_WORKFLOW_REF:-}" ] || refuse "this run has no GITHUB_WORKFLOW_REF to compare"
-# GITHUB_WORKFLOW_REF is OWNER/NAME/<path>@<ref>; a run's .path is <path>
+# platform: GITHUB_WORKFLOW_REF is OWNER/NAME/<path>@<ref>, and a run's .path is <path>
 wf="${GITHUB_WORKFLOW_REF%@*}"; wf="${wf#*/}"; wf="${wf#*/}"
 if [ -n "$REPO" ]; then base="repos/$REPO"; else base="repos/{owner}/{repo}"; fi
 gh="${MAVERICKS_GH:-gh}"

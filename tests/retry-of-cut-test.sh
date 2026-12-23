@@ -11,8 +11,6 @@ w="$(mktemp -d "${_tmp%/}/retry-of-cut-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 SHA=eff4e8990000000000000000000000000000beef
 TAB="$(printf '\t')"
 
-# The fake gh answers what each --jq would have printed. $w/run is the run's "event actor sha path" record,
-# $w/jobs its job ids, $w/ann-<job> each job's annotations as "title<TAB>message"; $w/fail-<what> makes that call fail.
 cat > "$w/gh" <<'GH'
 #!/bin/sh
 case "$2" in
