@@ -128,6 +128,8 @@ modern-smoke clang-22 release.yml:modern-smoke
 modern-smoke claude-code release.yml:modern-smoke
 modern-smoke stevedore release.yml:modern-smoke
 modern-smoke swift release.yml:modern-smoke
+on-target-on-pr mavericks-vm self-test
+on-target-on-pr paseo on-mavericks
 packager stevedore build/oracle-pkg.sh
 renovate-extract-literal drydock .github/renovate.json
 renovate-extract-literal nodejs-24 .github/renovate.json

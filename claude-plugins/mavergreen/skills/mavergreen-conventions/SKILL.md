@@ -2362,6 +2362,9 @@ hard failure, not just an undeclared one.
 
 **Every product that ships a `.pkg` is installed and run on real 10.9 before it publishes.** That the job exists and
 publish waits for it is fleet's `on-target-acceptance`; what the job covers is the convention below.
+It also runs on the pull request, since a green PR means merging publishes: a 10.9 job (or a job it needs) gated on
+`outputs.publish` also runs when `needs.version-check.outputs.as_main_publish == 'yes'` (preferred) or on every
+`pull_request` (`on-target-acceptance` again; `- on-target:<job>: <reason>` excuses one job).
 
 **The job.** A job in `.github/workflows/release.yml` whose steps run `uses: Mavergreen/mavericks-vm@v1`
 (any job name today: `vm-test`, `on-mavericks`, `e2e`; the flag day renames them all `on-target`). It
