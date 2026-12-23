@@ -3,8 +3,10 @@
 #   usage: guest-pin-fill-test.sh
 #          guest-pin-fill.sh writes the hash beside a version Renovate moved, read from the first mirror that
 #          serves the release's CHECKSUM.SHA256, leaves every line whose version did not move as it was
-#          (even when upstream's checksum for it changed), and refuses a branch with a commit by anyone
-#          else, a checksum file that names the image other than once, and a release no mirror has.
+#          (even when upstream's checksum for it changed), and refuses a branch with a commit GitHub does not
+#          vouch for as a verified commit by Renovate or the pins bot (a forged author name, an unverified
+#          one), a version that is not MAJOR.MINOR, a checksum file that names the image other than once,
+#          and a release no mirror has. A stub gh stands for GitHub's commits API.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 F="$here/../scripts/guest-pin-fill.sh"
@@ -23,6 +25,19 @@ sums "$w/live" 15.3 "$N" "$M"
 sums "$w/archive" 15.2 "$M" "$M"
 sums "$w/archive" 15.1 "$N" "$N"
 export GUEST_FREEBSD_MIRRORS="file://$w/live file://$w/archive" SHIPYARD_FETCH_BACKOFF=0 SHIPYARD_FETCH_TRIES=1
+# platform: the stub gh answers repos/R/commits/SHA as GitHub would, from the commit's author email:
+#           $w/logins maps an email to the account and verification GitHub would report
+mkdir -p "$w/bin"
+printf 'renovate@example renovate[bot] true\npins@example mavergreen-pins-bot[bot] true\nforger@example forger true\nunsigned@example renovate[bot] false\nsomeone@example someone true\n' > "$w/logins"
+cat > "$w/bin/gh" <<EOF
+#!/bin/sh
+[ "\$1" = api ] || exit 2
+sha="\${2##*/}"
+e="\$(git log -1 --format=%ae "\$sha" 2>/dev/null)" || { echo "HTTP 422: No commit found for SHA: \$sha" >&2; exit 1; }
+awk -v e="\$e" '\$1 == e { print \$2, \$3; f = 1 } END { if (!f) print "- false" }' "$w/logins"
+EOF
+chmod +x "$w/bin/gh"
+PATH="$w/bin:$PATH"; export PATH
 r="$w/repo"
 git init -q -b main "$r"
 cd "$r"
@@ -30,12 +45,12 @@ mkdir scripts
 printf 'linux riscv64 24.04.5 %s https://example/x.tar.gz\nfreebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\n' "$A" "$A" "$B" > scripts/guest-images.pin
 git add -A && git -c user.name=maintainer -c user.email=m@example commit -qm base
 git branch -q base
-bump() {  # spec: $1 = author, $2 = sed expression applied to the pin
-  sed "$2" scripts/guest-images.pin > "$w/p" && cp "$w/p" scripts/guest-images.pin
-  git -c user.name="$1" -c user.email=b@example commit -qam bump
+bump() {  # spec: $1 = author name, $2 = author email (which the stub gh maps to an account), $3 = sed expression applied to the pin
+  sed "$3" scripts/guest-images.pin > "$w/p" && cp "$w/p" scripts/guest-images.pin
+  git -c user.name="$1" -c user.email="$2" commit -qam bump
 }
-bump 'renovate[bot]' 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
-out="$(sh "$F" --base base 2> "$w/err")" || fail "a Renovate bump: $(cat "$w/err")"
+bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
+out="$(sh "$F" --base base --repo Mavergreen/shipyard 2> "$w/err")" || fail "a Renovate bump: $(cat "$w/err")"
 [ "$out" = "freebsd amd64 15.3 $N" ] || fail "a Renovate bump wrote '$out'"
 grep -qx "freebsd amd64 15.3 $N" scripts/guest-images.pin || fail "the moved line lacks the new hash: $(cat scripts/guest-images.pin)"
 grep -qx "freebsd arm64 15.2 $B" scripts/guest-images.pin || fail "a line whose version did not move was rewritten (upstream's 15.2 now says $M)"
@@ -43,31 +58,51 @@ grep -q "^linux riscv64 24.04.5 $A " scripts/guest-images.pin || fail "the linux
 echo "ok: guest-pin-fill writes the hash beside a moved version, and only there"
 git checkout -q -- scripts/guest-images.pin
 git reset -q --hard base
-bump 'renovate[bot]' 's/^freebsd arm64 15\.2 /freebsd arm64 15.1 /'
-out="$(sh "$F" --base base 2> "$w/err")" || fail "an archived release: $(cat "$w/err")"
+bump 'renovate[bot]' renovate@example 's/^freebsd arm64 15\.2 /freebsd arm64 15.1 /'
+out="$(sh "$F" --base base --repo Mavergreen/shipyard 2> "$w/err")" || fail "an archived release: $(cat "$w/err")"
 [ "$out" = "freebsd arm64 15.1 $N" ] || fail "an archived release wrote '$out'"
 grep -qF "live/15.1-RELEASE/aarch64/Latest/CHECKSUM.SHA256" "$w/err" || fail "the live mirror's miss was not named: $(cat "$w/err")"
 echo "ok: guest-pin-fill reads a release that left download.freebsd.org from the archive"
 git reset -q --hard base
-bump 'renovate[bot]' 's/^freebsd amd64 15\.2 /freebsd amd64 15.4 /'
-rc=0; sh "$F" --base base > /dev/null 2> "$w/err" || rc=$?
+bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.4 /'
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
 [ "$rc" = 1 ] && grep -qF "no mirror serves 15.4" "$w/err" || fail "a release no mirror has: exit $rc, $(cat "$w/err")"
 grep -qx "freebsd amd64 15.4 $A" scripts/guest-images.pin || fail "a refusal changed the pin"
 git reset -q --hard base
 sums "$w/live" 15.5 "$N" "$N"
 cat "$w/live/15.5-RELEASE/amd64/Latest/CHECKSUM.SHA256" "$w/live/15.5-RELEASE/amd64/Latest/CHECKSUM.SHA256" > "$w/twice"
 cp "$w/twice" "$w/live/15.5-RELEASE/amd64/Latest/CHECKSUM.SHA256"
-bump 'renovate[bot]' 's/^freebsd amd64 15\.2 /freebsd amd64 15.5 /'
-rc=0; sh "$F" --base base > /dev/null 2> "$w/err" || rc=$?
+bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.5 /'
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
 [ "$rc" = 1 ] && grep -qF "2 times, not once" "$w/err" || fail "an image named twice: exit $rc, $(cat "$w/err")"
 echo "ok: guest-pin-fill refuses a release no mirror has, and a checksum file naming the image twice"
 git reset -q --hard base
-bump 'renovate[bot]' 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
-bump 'someone' 's/x\.tar\.gz/y.tar.gz/'
-rc=0; sh "$F" --base base > /dev/null 2> "$w/err" || rc=$?
+bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
+bump 'someone' someone@example 's/x\.tar\.gz/y.tar.gz/'
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
 [ "$rc" = 1 ] && grep -qF "is by someone" "$w/err" || fail "a stranger's commit: exit $rc, $(cat "$w/err")"
 grep -qx "freebsd amd64 15.3 $A" scripts/guest-images.pin || fail "a refused branch's pin was written"
-echo "ok: guest-pin-fill refuses a branch with a commit by anyone but Renovate or the pins bot"
-rc=0; sh "$F" > /dev/null 2>&1 || rc=$?
+git reset -q --hard base
+bump 'renovate[bot]' forger@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && grep -qF "is by forger" "$w/err" || fail "a forged author name: exit $rc, $(cat "$w/err")"
+git reset -q --hard base
+bump 'renovate[bot]' unsigned@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && grep -qF "verified false" "$w/err" || fail "an unverified commit: exit $rc, $(cat "$w/err")"
+git reset -q --hard base
+bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
+bump 'mavergreen-pins-bot[bot]' pins@example 's/^freebsd arm64 15\.2 /freebsd arm64 15.1 /'
+out="$(sh "$F" --base base --repo Mavergreen/shipyard 2> "$w/err")" || fail "Renovate's and the pins bot's commits: $(cat "$w/err")"
+[ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 2 ] || fail "Renovate's and the pins bot's commits wrote '$out'"
+echo "ok: guest-pin-fill takes only GitHub's word that a commit is a verified one by Renovate or the pins bot"
+git reset -q --hard base
+bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3;x /'
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && grep -qF "a version is MAJOR.MINOR" "$w/err" || fail "a malformed version: exit $rc, $(cat "$w/err")"
+echo "ok: guest-pin-fill refuses a version that is not MAJOR.MINOR"
+rc=0; sh "$F" --repo Mavergreen/shipyard > /dev/null 2>&1 || rc=$?
 [ "$rc" = 2 ] || fail "no --base: exit $rc"
-echo "ok: guest-pin-fill wants --base"
+rc=0; sh "$F" --base base > /dev/null 2>&1 || rc=$?
+[ "$rc" = 2 ] || fail "no --repo: exit $rc"
+echo "ok: guest-pin-fill wants --base and --repo"

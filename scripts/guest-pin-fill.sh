@@ -1,40 +1,49 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: guest-pin-fill.sh --base REF [PIN]
+#   usage: guest-pin-fill.sh --base REF --repo OWNER/NAME [PIN]
 #          Writes the SHA-256 beside each version Renovate moved in PIN (default scripts/guest-images.pin,
-#          relative to the checkout), so a bump needs no human to paste a hash. Refuses unless every commit
-#          since the merge-base with REF is by renovate[bot] or mavergreen-pins-bot[bot]. Only a freebsd line
+#          relative to the checkout), so a bump needs no human to paste a hash. Refuses unless GitHub says,
+#          through its commits API (gh, with GH_TOKEN), that every commit since the merge-base with REF in
+#          OWNER/NAME is by the account renovate[bot] or mavergreen-pins-bot[bot] and verified: a commit's
+#          author name is whatever its maker typed, so the name alone vouches for nothing. Only a freebsd line
 #          whose OS ARCH VERSION the merge-base's PIN lacks is written: its hash is read from that
 #          release's CHECKSUM.SHA256, from the first of guest_freebsd_mirrors that serves it, and must name
-#          the image exactly once. A line whose version did not move is never rewritten, so bytes upstream
+#          the image exactly once; a version that is not MAJOR.MINOR in digits is refused before it reaches
+#          a URL or a pattern. A line whose version did not move is never rewritten, so bytes upstream
 #          swapped under a pinned version stay refused by the fetch, which checks the pinned hash alone.
 #          Prints each line it wrote, one a line. Exit 0 done (perhaps nothing), 1 refused or a checksum
 #          that cannot be read, 2 usage.
 # spec: tests/guest-pin-fill-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
-usage() { echo "usage: guest-pin-fill.sh --base REF [PIN]" >&2; exit 2; }
+usage() { echo "usage: guest-pin-fill.sh --base REF --repo OWNER/NAME [PIN]" >&2; exit 2; }
 refuse() { echo "guest-pin-fill: $*" >&2; exit 1; }
-BASE=""
+BASE="" REPO=""
 while [ $# -gt 0 ]; do
   case "$1" in
     (--base) [ $# -ge 2 ] || usage; BASE=$2; shift 2 ;;
+    (--repo) [ $# -ge 2 ] || usage; REPO=$2; shift 2 ;;
     (--*) usage ;;
     (*) break ;;
   esac
 done
-[ -n "$BASE" ] && [ $# -le 1 ] || usage
+[ -n "$BASE" ] && [ -n "$REPO" ] && [ $# -le 1 ] || usage
 PIN="${1:-scripts/guest-images.pin}"
 [ -f "$PIN" ] || refuse "no $PIN"
 . "$SELF/guest-lib.sh"
 . "$SELF/mavericks_fetch.sh"
 mb=$(git merge-base "$BASE" HEAD 2>/dev/null) || refuse "no merge-base with $BASE"
-git log --format='%an' "$mb..HEAD" > "${TMPDIR:-/tmp}/guest-pin-fill.$$" || refuse "cannot read the log since $BASE"
-other=$(grep -vxF -e 'renovate[bot]' -e 'mavergreen-pins-bot[bot]' "${TMPDIR:-/tmp}/guest-pin-fill.$$" | head -1) || :
-rm -f "${TMPDIR:-/tmp}/guest-pin-fill.$$"
-[ -z "$other" ] || refuse "a commit since $BASE is by $other, not Renovate or the pins bot"
 w="$(mktemp -d "${TMPDIR:-/tmp}/guest-pin-fill.XXXXXX")"
 trap 'rm -rf "$w"' EXIT
+git rev-list "$mb..HEAD" > "$w/commits" || refuse "cannot list the commits since $BASE"
+while IFS= read -r c; do
+  who="$(gh api "repos/$REPO/commits/$c" --jq '"\(.author.login // "-") \(.commit.verification.verified)"' 2> "$w/gh.err")" \
+    || refuse "GitHub cannot say who made $c in $REPO: $(head -1 "$w/gh.err")"
+  case "$who" in
+    ('renovate[bot] true'|'mavergreen-pins-bot[bot] true') ;;
+    (*) refuse "commit $c since $BASE is by ${who% *}, verified ${who##* }: not a verified commit by Renovate or the pins bot" ;;
+  esac
+done < "$w/commits"
 git show "$mb:$PIN" > "$w/old" 2>/dev/null || : > "$w/old"
 : > "$w/new"; : > "$w/wrote"
 while IFS= read -r line || [ -n "$line" ]; do
@@ -43,7 +52,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     printf '%s\n' "$line" >> "$w/new"; continue
   fi
   os=$1 arch=$2 v=$3
-  path="$(guest_freebsd_path "$v" "$arch")" || refuse "no FreeBSD image path for $arch"
+  path="$(guest_freebsd_path "$v" "$arch")" || refuse "no FreeBSD image for $arch $v: a version is MAJOR.MINOR, the arch amd64 or arm64"
   file="${path##*/}" sums=
   for m in $(guest_freebsd_mirrors); do
     sums="${m%/}/${path%/*}/CHECKSUM.SHA256"

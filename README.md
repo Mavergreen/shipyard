@@ -459,6 +459,7 @@ a sandbox**: run in it only what you would run as root yourself. Its packages st
 what it made in the workspace is given back to you.
 
 `--os freebsd --arch amd64` (or `arm64`) boots FreeBSD's own pinned VM image under qemu-system instead:
-KVM where `/dev/kvm` is yours to write, else TCG. The workspace is copied in at `/ws` and back, and the
-run needs no root (only `guest.sh setup`, which installs qemu, does). `guest.sh fetch` only fetches the
-image, verified.
+KVM where `/dev/kvm` is yours to write, else TCG. The workspace is copied in at `/ws` and back; a link
+out of it, or a `../` or absolute name, refuses the copy-back. The run needs no root and refuses it
+(only `guest.sh setup`, which installs qemu, takes it). `guest.sh fetch` only fetches the image,
+verified.

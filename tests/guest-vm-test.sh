@@ -70,19 +70,52 @@ exec sleep 600
 EOF
 cp "$w/bin/qemu-system-x86_64" "$w/bin/qemu-system-aarch64"
 printf '#!/bin/sh\nexit 0\n' > "$w/bin/qemu-img"
+for t in xz curl; do
+  real="$(command -v "$t")"
+  cat > "$w/bin/$t" <<EOF
+#!/bin/sh
+if [ -f "$w/hang" ]; then
+  o=; prev=; for a do [ "\$prev" != -o ] || o=\$a; prev=\$a; done
+  if [ -n "\$o" ]; then echo partial > "\$o"; else echo partial; fi
+  touch "$w/hanging"; exec sleep 300
+fi
+exec "$real" "\$@"
+EOF
+done
+real_id="$(command -v id)"
+cat > "$w/bin/id" <<EOF
+#!/bin/sh
+if [ -f "$w/root" ] && [ "\$1" = -u ]; then echo 0; else exec "$real_id" "\$@"; fi
+EOF
 cat > "$w/bin/genisoimage" <<EOF
 #!/bin/sh
 for a do case "\$a" in (*/user-data|*/meta-data) cp "\$a" "$w/seedcopy/" ;; esac; done
 for a do case "\$prev" in (-output) : > "\$a" ;; esac; prev=\$a; done
 EOF
 # platform: the stub ssh stands for the guest: it answers once qemu is "up", maps /ws and /root to $w/g, and
-#           dies, as ssh does, once qemu is gone
+#           dies, as ssh does, once qemu is gone; as ssh would, it trusts the guest only with
+#           StrictHostKeyChecking=yes and the host key the seed gave it pinned for that port in known_hosts;
+#           with $w/evil.tar present it serves that as the guest's /ws. The stub xz and curl hang, with a
+#           part written, while $w/hang exists; the stub id says root while $w/root exists
 cat > "$w/bin/ssh" <<EOF
 #!/bin/sh
-while [ \$# -gt 0 ]; do case "\$1" in (root@127.0.0.1) shift; break ;; (-F|-i|-p|-o) shift 2 ;; (*) shift ;; esac; done
+kh= strict= port=
+while [ \$# -gt 0 ]; do
+  case "\$1" in
+    (root@127.0.0.1) shift; break ;;
+    (-p) port=\$2; shift 2 ;;
+    (-o) case "\$2" in (UserKnownHostsFile=*) kh=\${2#*=} ;; (StrictHostKeyChecking=*) strict=\${2#*=} ;; esac; shift 2 ;;
+    (-F|-i) shift 2 ;;
+    (*) shift ;;
+  esac
+done
 q=\$(cat "$w/qemu.pid" 2>/dev/null) || exit 255
 env kill -0 "\$q" 2>/dev/null || exit 255
-grep -q "hostfwd=tcp:127.0.0.1:" "$w/qemu.args.\$(cat "$w/qemu.n")" || exit 255
+grep -q "hostfwd=tcp:127.0.0.1:\$port-" "$w/qemu.args.\$(cat "$w/qemu.n")" || exit 255
+hk=\$(sed -n 's/^  ed25519_public: \\([^ ]* [^ ]*\\).*/\\1/p' "$w/seedcopy/user-data")
+[ "\$strict" = yes ] && [ -n "\$kh" ] && [ -n "\$hk" ] && grep -qxF "[127.0.0.1]:\$port \$hk" "\$kh" \
+  || { echo "Host key verification failed." >&2; exit 255; }
+if [ -f "$w/evil.tar" ] && [ "\$*" = "tar -C /ws -cf - ." ]; then exec cat "$w/evil.tar"; fi
 c=\$(printf '%s' "\$*" | sed "s#/ws#$w/g/ws#g; s#/root#$w/g/root#g")
 if [ "\$c" = "sh -s" ]; then sed "s#/ws#$w/g/ws#g; s#/root#$w/g/root#g" > "$w/runner"; set -- "$w/runner"; else set -- -c "\$c"; fi
 { setsid sh "\$@" <&3 3<&- & p=\$!; } 3<&0
@@ -148,3 +181,73 @@ p=$!; started "KILL to the group"
 env kill -KILL -- "-$(cat "$w/gpid")"; wait "$p" 2>/dev/null || :
 gone "KILL to the group"
 echo "ok: a freebsd run killed by TERM, SIGKILL or SIGKILL to its group leaves no qemu and no copy of the image"
+reset
+: > "$w/root"
+expect "root" 69 "refuses root" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+rm -f "$w/root"
+echo "ok: a freebsd run refuses root"
+mkdir -p "$w/outside"
+evil() {  # spec: $1 = label, $2 = what python3 adds to the archive the guest gives back
+  reset; rm -f "$w/ws/pwn" "$w/outside/pwn"
+  python3 -I - "$w/evil.tar" "$w/outside" "$2" <<'PY'
+import io, sys, tarfile
+out, outside, kind = sys.argv[1:]
+def add(t, name, data=b"pwned\n", **kw):
+    i = tarfile.TarInfo(name); i.size = len(data)
+    for k, v in kw.items(): setattr(i, k, v)
+    t.addfile(i, io.BytesIO(data) if i.isreg() else None)
+with tarfile.open(out, "w") as t:
+    add(t, "./fine")
+    if kind == "dotdot": add(t, "../pwn")
+    if kind == "absolute": add(t, outside + "/pwn")
+    if kind == "symlink":
+        add(t, "./esc", b"", type=tarfile.SYMTYPE, linkname=outside)
+        add(t, "./esc/pwn")
+    if kind == "setuid": add(t, "./pwn", mode=0o4755)
+    if kind == "device": add(t, "./pwn", b"", type=tarfile.CHRTYPE, devmajor=1, devminor=3)
+PY
+  expect "$1" 1 "refused" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+  [ ! -e "$w/outside/pwn" ] && [ ! -e "$w/pwn" ] || fail "$1: the guest wrote outside the workspace"
+  rm -f "$w/evil.tar"
+}
+evil "a ../ name" dotdot
+evil "an absolute name" absolute
+evil "a symlink, then a write through it" symlink
+reset
+python3 -I - "$w/evil.tar" <<'PY'
+import io, sys, tarfile
+with tarfile.open(sys.argv[1], "w") as t:
+    i = tarfile.TarInfo("./suid"); i.size = 6; i.mode = 0o6755; t.addfile(i, io.BytesIO(b"pwned\n"))
+PY
+expect "a setuid file" 0 "up under" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+[ -f "$w/ws/suid" ] && [ -z "$(find "$w/ws/suid" -perm /6000)" ] || fail "a setuid file kept its bits: $(ls -l "$w/ws/suid")"
+rm -f "$w/evil.tar" "$w/ws/suid"
+evil "a device" device
+ln -s "$w/outside" "$w/ws/esc"
+reset
+python3 -I - "$w/evil.tar" <<'PY'
+import io, sys, tarfile
+with tarfile.open(sys.argv[1], "w") as t:
+    i = tarfile.TarInfo("./esc/pwn"); i.size = 6; t.addfile(i, io.BytesIO(b"pwned\n"))
+PY
+expect "a write through a symlink already in the workspace" 1 "refused" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+[ ! -e "$w/outside/pwn" ] || fail "the guest wrote through the workspace's own symlink"
+rm -f "$w/evil.tar" "$w/ws/esc"
+echo "ok: a guest's /ws with a ../ or absolute name, a link out or a device is refused whole, and a setuid bit is stripped"
+hang() {  # spec: $1 = label; SIGKILL guest.sh while the stub xz or curl hangs, and nothing may be left
+  reset; rm -f "$w/hanging"; : > "$w/hang"
+  sh "$G" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/slow.sh" 2> "$w/err" &
+  p=$!
+  i=0; until [ -f "$w/hanging" ]; do i=$((i + 1)); [ "$i" -le 30 ] || fail "$1: never reached the hang: $(cat "$w/err")"; sleep 1; done
+  env kill -KILL "$p"; wait "$p" 2>/dev/null || :
+  rm -f "$w/hang"
+  gone "$1"
+  i=0; while ls -A "$w/cache" | grep -qv "^$good.qcow2.xz$"; do
+    i=$((i + 1)); [ "$i" -le 10 ] || fail "$1: left in the cache: $(ls -A "$w/cache")"; sleep 1
+  done
+}
+hang "SIGKILL while unpacking"
+mv "$w/cache/$good.qcow2.xz" "$w/image.cached"
+hang "SIGKILL while fetching"
+mv "$w/image.cached" "$w/cache/$good.qcow2.xz"
+echo "ok: SIGKILL while fetching or unpacking leaves no copy, no stage and no half fetch"

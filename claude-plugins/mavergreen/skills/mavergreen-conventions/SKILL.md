@@ -1136,9 +1136,12 @@ workspace; the `guest` action wraps it:
   amd64 on an x86_64 host whose `/dev/kvm` you can write (the `guest` action makes a runner's so), else
   TCG. A NoCloud seed carries a key pair made for the run and the guest's host key, so ssh to it is
   pinned. The workspace is copied in at `/ws` and back: what the script made or changed arrives, owned by
-  you, and what it deleted stays. `--packages` installs with `pkg`. The guest is a real VM, so a run
-  needs no root; only `guest.sh setup` does, to install qemu. A watcher in a session of its own kills the
-  VM and removes its copy of the image once `guest.sh` is gone, however it went. A boot takes about 40s
+  you, and what it deleted stays. The copy-back goes through python3's tarfile `data` filter: an absolute
+  or `../` name, a link leading out of the workspace, or a device refuses it whole, and setuid bits are
+  dropped. `--packages` installs with `pkg`. The guest is a real VM, so a run needs no root and refuses
+  it; only `guest.sh setup` takes root, to install qemu. A watcher and a reaper, each in a session of its
+  own and started before the fetch, kill the VM and remove its copy and any half fetch once `guest.sh`
+  is gone, however it went. A boot takes about 40s
   on KVM and 3 to 4 minutes under TCG, and `pkg`'s first install about 2 minutes (measured 2026-12-23).
 - **Linux arches** run under qemu-user through binfmt_misc with the F flag, chrooted into Ubuntu's
   `ubuntu-base`. It is glibc, as the family's Linux archives are built. `guest.sh setup` installs the
@@ -1166,9 +1169,12 @@ workspace; the `guest` action wraps it:
   third-party action or image is used.
 - **Renovate moves a FreeBSD version, and the pins bot writes its hash.** A custom datasource reads
   download.freebsd.org's listing. The hosted Renovate app runs none of our `postUpgradeTasks`, so
-  `guest-pin-fill.yml` does it instead: on a `renovate/*` PR whose every commit is Renovate's or the pins
-  bot's, it writes the SHA-256 from that release's `CHECKSUM.SHA256`, with main's scripts, and only
-  beside a version that moved. A version that did not move is never re-hashed.
+  `guest-pin-fill.yml` does it instead. It runs on every PR, since its required gate is a check, and acts
+  only on a `renovate/*` PR that moved the pin and whose every commit GitHub's commits API calls a verified
+  one by `renovate[bot]` or the pins bot (an author name alone vouches for nothing). With main's scripts,
+  it writes the SHA-256 from that release's `CHECKSUM.SHA256`, only beside a version that moved, and
+  commits it through the contents API as the pins bot, so the commit is verified too; `gitIgnoredAuthors`
+  keeps Renovate rebasing the branch. A version that did not move is never re-hashed.
 - **BSD arm64 runs emulated:** `ubuntu-24.04-arm` has no `/dev/kvm` (measured 2026-12-23), so an arm64
   BSD guest runs under TCG on either runner. That is fine for a smoke or tests, too slow to build a
   toolchain: build by cross-compiling on Linux, and run the result in the guest.

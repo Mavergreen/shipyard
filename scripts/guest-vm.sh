@@ -13,10 +13,16 @@
 #          copies the workspace (DIR, else the current directory; never /) in at /ws, installs PKGs with
 #          pkg, runs SCRIPT (POSIX sh -e) there as the guest's root with GUEST_OS and GUEST_ARCH set, and
 #          copies /ws back over DIR: what the script made or changed arrives, owned by you; what it
-#          deleted is not deleted in DIR. The guest is a real VM, not the host's root, and needs no root:
-#          only setup does, to install qemu with apt-get. The exit status is the script's (255 when ssh
-#          itself fails). The VM is killed, and its copy removed, on every exit, and by a watcher once
-#          guest.sh is gone however it went (SIGKILL included). GUEST_DISK_GROW (default 10G) is added to
+#          deleted is not deleted in DIR. The copy-back goes through python3's tarfile data filter, which strips
+#          a setuid, setgid or sticky bit and group and other write; an
+#          absolute or ../ name, a link leading out of DIR, or a device or fifo refuses it whole. The
+#          guest is a real VM, not the host's root, and needs no root: run
+#          refuses it (69), and only setup takes it, to install qemu with apt-get. The exit status is the
+#          script's (255 when ssh itself fails). The VM is killed, and its copy and any half fetch
+#          removed, on every exit; once guest.sh is gone however it went (SIGKILL to it or its group
+#          included) a watcher kills the VM and a reaper, both in sessions of their own and started before
+#          the fetch, removes the rest. fetch has no reaper (it runs on a Mac too): a fetch killed
+#          outright leaves a stage directory the next fetch sweeps. GUEST_DISK_GROW (default 10G) is added to
 #          the image's disk, which the guest grows into; GUEST_BOOT_TIMEOUT (default 900s) bounds the wait
 #          for ssh; GUEST_MEMORY (default 4096, MB) and GUEST_CPUS (default 4) size the VM.
 #          Exit 64 on a row or line this has no image for, 69 when the host cannot run it (naming what it
@@ -64,7 +70,7 @@ set +f
 [ "$cmd" = fetch ] || {
   on_linux
   command -v "$qemu" > /dev/null 2>&1 || die "no $qemu: run guest.sh setup --os $os --arch $arch, or install it" 69
-  for c in qemu-img xz ssh ssh-keygen tar setsid; do
+  for c in qemu-img xz ssh ssh-keygen tar setsid python3; do
     command -v "$c" > /dev/null 2>&1 || die "no $c: run guest.sh setup --os $os --arch $arch, or install it" 69
   done
   iso=
@@ -74,34 +80,14 @@ set +f
 . "$SELF/mavericks_fetch.sh"
 cache="${MAVERGREEN_GUEST_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest}"
 image="$cache/$sha.qcow2.xz"
-shipyard_fetch_verified_any "$sha" "$image" "$@" || die "cannot fetch $os $arch $version verified from any of: $*"
-echo "guest: image $os $arch $version ($sha)" >&2
-if [ "$cmd" = fetch ]; then printf '%s\n' "$image"; exit 0; fi
-
-case "$packages" in (*[!A-Za-z0-9._+@/\ -]*) die "a package name may hold only letters, digits and ._+@/-: $packages" 64 ;; esac
-ws="${ws:-$PWD}"
-[ -d "$ws" ] || die "no workspace $ws" 64
-ws="$(cd "$ws" && pwd -P)"
-[ "$ws" != / ] || die "the workspace may not be /: it is copied back over" 64
-accel=tcg
-if [ "$(uname -m)" = "$hostarch" ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=kvm
-else echo "guest: $os $arch under TCG, not KVM: slower (KVM needs a $hostarch host and /dev/kvm read-write for you)" >&2; fi
-efi=
-if [ "$arch" = arm64 ]; then
-  for f in ${GUEST_EFI:-} /usr/share/qemu-efi-aarch64/QEMU_EFI.fd /usr/share/AAVMF/AAVMF_CODE.fd; do
-    [ -f "$f" ] && { efi=$f; break; }
-  done
-  [ -n "$efi" ] || die "no aarch64 UEFI firmware (qemu-efi-aarch64): run guest.sh setup --os $os --arch $arch, or set GUEST_EFI" 69
-fi
-
-_tmp="${TMPDIR:-/tmp}"
-T="$(mktemp -d "${_tmp%/}/guest.XXXXXX")" || die "cannot make a temporary directory"
-vpid=
+T= stage= vpid= reaper=
 cleanup() {
   # spec: tests/guest-vm-test.sh -- ignore signals first: a second one mid-cleanup would leave the VM's copy
   trap '' HUP INT TERM
   if [ -n "$vpid" ]; then kill -TERM "$vpid" 2>/dev/null || :; wait "$vpid" 2>/dev/null || :; fi
-  rm -rf "$T"
+  [ -z "$T" ] || rm -rf "$T"
+  [ -z "$stage" ] || rm -rf "$stage"
+  if [ -n "$reaper" ]; then kill -TERM "$reaper" 2>/dev/null || :; wait "$reaper" 2>/dev/null || :; fi
 }
 trap cleanup EXIT
 trap 'exit 129' HUP
@@ -111,6 +97,50 @@ trap 'exit 143' TERM
 #       minutes runs in the background and is waited for, which a signal interrupts; fd 3 carries the
 #       caller's stdin past dash, which gives an asynchronous command /dev/null before its own redirections
 bg() { { "$@" <&3 3<&- & _bg=$!; } 3<&0; wait "$_bg"; }
+
+if [ "$cmd" = run ]; then
+  [ "$(id -u)" -ne 0 ] || die "a $os run refuses root: it needs none, and root would extract the guest's /ws with the owners and modes the guest chose" 69
+  case "$packages" in (*[!A-Za-z0-9._+@/\ -]*) die "a package name may hold only letters, digits and ._+@/-: $packages" 64 ;; esac
+  ws="${ws:-$PWD}"
+  [ -d "$ws" ] || die "no workspace $ws" 64
+  ws="$(cd "$ws" && pwd -P)"
+  [ "$ws" != / ] || die "the workspace may not be /: it is copied back over" 64
+  accel=tcg
+  if [ "$(uname -m)" = "$hostarch" ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=kvm
+  else echo "guest: $os $arch under TCG, not KVM: slower (KVM needs a $hostarch host and /dev/kvm read-write for you)" >&2; fi
+  efi=
+  if [ "$arch" = arm64 ]; then
+    for f in ${GUEST_EFI:-} /usr/share/qemu-efi-aarch64/QEMU_EFI.fd /usr/share/AAVMF/AAVMF_CODE.fd; do
+      [ -f "$f" ] && { efi=$f; break; }
+    done
+    [ -n "$efi" ] || die "no aarch64 UEFI firmware (qemu-efi-aarch64): run guest.sh setup --os $os --arch $arch, or set GUEST_EFI" 69
+  fi
+  _tmp="${TMPDIR:-/tmp}"
+  T="$(mktemp -d "${_tmp%/}/guest.XXXXXX")" || die "cannot make a temporary directory"
+fi
+mkdir -p "$cache" || die "cannot make the cache $cache"
+# spec: tests/guest-vm-test.sh -- a fetch stages in a directory named for its pid, so a fetch killed outright
+#       (where no reaper runs: fetch on a Mac) leaves one a later fetch sweeps once that pid is gone
+for d in "$cache"/.stage.*; do
+  [ -d "$d" ] || continue
+  dp="${d#"$cache"/.stage.}"; dp="${dp%%.*}"
+  kill -0 "$dp" 2>/dev/null || rm -rf "$d"
+done
+stage="$(mktemp -d "$cache/.stage.$$.XXXXXX")" || die "cannot stage in $cache"
+if [ "$cmd" = run ]; then
+  # spec: tests/guest-vm-test.sh -- the reaper starts before anything large is written, in a session of its
+  #       own, so SIGKILL to guest.sh or its group, at any step, leaves neither the VM's copy nor a half fetch
+  GUEST_WATCH_RM="$T
+$stage" setsid sh -c "$guest_watch" guest-reap "$$" sleep 2147483647 &
+  reaper=$!
+fi
+if ! { [ -f "$image" ] && shipyard_fetch_verified "$1" "$sha" "$cache" "$sha.qcow2.xz"; }; then
+  bg shipyard_fetch_verified_any "$sha" "$stage/$sha.qcow2.xz" "$@" || die "cannot fetch $os $arch $version verified from any of: $*"
+  mv -f "$stage/$sha.qcow2.xz" "$image" || die "cannot move the image into $cache"
+fi
+rm -rf "$stage"; stage=
+echo "guest: image $os $arch $version ($sha)" >&2
+if [ "$cmd" = fetch ]; then printf '%s\n' "$image"; exit 0; fi
 
 bg xz -dc "$image" > "$T/disk.qcow2" || die "cannot unpack $image"
 qemu-img resize -q "$T/disk.qcow2" "+${GUEST_DISK_GROW:-10G}" || die "cannot grow the guest's disk by ${GUEST_DISK_GROW:-10G}"
@@ -146,7 +176,7 @@ set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none -se
 # spec: tests/guest-vm-test.sh -- a port another process holds makes qemu exit at once, naming hostfwd;
 #       the next of five is tried, and the pinned host key keeps a process that holds it from posing as the guest;
 #       setsid puts the watcher and qemu in a session of their own, so a KILL to guest.sh's process group
-#       leaves the watcher to kill qemu and remove the VM's copy; romfile= boots the NIC with no option ROM,
+#       leaves the watcher to kill qemu (and the reaper to remove the VM's copy); romfile= boots the NIC with no option ROM,
 #       which noble's qemu-system-arm lacks (efi-virtio.rom, GHA ubuntu-24.04, 2026-12-23) and UEFI does not need
 try=0 up= started="$(date +%s)" limit="${GUEST_BOOT_TIMEOUT:-900}"
 while [ -z "$up" ]; do
@@ -154,7 +184,7 @@ while [ -z "$up" ]; do
   [ "$try" -le 5 ] || die "no free port for the guest's ssh after five tries: $(tail -3 "$T/qemu.err")"
   port=$(( 20000 + ($$ * 7 + try * 1013) % 40000 ))
   printf '[127.0.0.1]:%s %s\n' "$port" "$(cut -d' ' -f1,2 "$T/host.pub")" > "$T/known_hosts"
-  GUEST_WATCH_RM="$T" setsid sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" \
+  setsid sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" \
     -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$port-:22" -device virtio-net-pci,netdev=n0,romfile= > /dev/null 2> "$T/qemu.err" &
   vpid=$!
   while :; do
@@ -186,7 +216,24 @@ bg g 'cat > /root/.guest-script' < "$script" || die "cannot copy $script into th
 rc=0
 bg g 'sh -s' < "$T/runner" || rc=$?
 if bg g 'tar -C /ws -cf - .' < /dev/null > "$T/out.tar"; then
-  bg tar -C "$ws" -xf "$T/out.tar" --no-same-owner || die "cannot copy /ws back into $ws"
+  # spec: https://docs.python.org/3/library/tarfile.html#tarfile.data_filter -- the guest wrote this archive,
+  #       so it is extracted with the data filter, after refusing an absolute name the filter would only
+  #       strip. An absolute or ../ name, a link leading out of the workspace (one already there, or one
+  #       earlier in the archive), or a device or fifo refuses the whole copy-back; a setuid, setgid or
+  #       sticky bit, and the owner, are dropped
+  bg python3 -I - "$ws" "$T/out.tar" > /dev/null <<'PY' || die "refused, or could not, copy /ws back into $ws"
+import sys, tarfile
+if not hasattr(tarfile, "data_filter"):
+    sys.exit("guest: this python3 has no tarfile data filter (3.12, or a 3.8.17+ backport, has one)")
+with tarfile.open(sys.argv[2]) as t:
+    for m in t.getmembers():
+        if m.name.startswith("/") or (m.islnk() and m.linkname.startswith("/")):
+            sys.exit("guest: refused /ws from the guest: %r is absolute" % (m.name if m.name.startswith("/") else m.linkname))
+    try:
+        t.extractall(sys.argv[1], filter="data")
+    except tarfile.FilterError as e:
+        sys.exit("guest: refused /ws from the guest: %s" % e)
+PY
 else
   echo "guest: cannot copy /ws back out of the guest" >&2
   [ "$rc" -ne 0 ] || rc=1

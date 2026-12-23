@@ -3,14 +3,16 @@ name: Write a moved guest image's hash
 # spec: scripts/guest-pin-fill.sh -- Renovate moves a freebsd line's version in scripts/guest-images.pin; this
 #       writes the image's SHA-256 beside it as the pins bot, so the bump needs no human
 # platform: the hosted Renovate app runs no postUpgradeTasks of ours (docs.renovatebot.com/mend-hosted/hosted-apps-config,
-#           2026-12-23), so a job commits it, as objc-refresh-commit.yml does; a push made with GITHUB_TOKEN starts
-#           no workflow, so it pushes with the pins-bot App's token, whose push starts CI on the new head.
-#           The scripts it runs are main's, never the branch's: only the pin is read from the branch.
+#           2026-12-23), so a job commits it, as objc-refresh-commit.yml does. It runs on every PR, with no
+#           paths filter, since required (guest-pin-fill) is a check: a PR it never ran on would wait for it
+#           forever. The scripts it runs are main's, never the branch's: only the pin is read from the
+#           branch. The checkout keeps no credential; the pins-bot App's token is minted only once the pin
+#           moved, and used only to write that one file through GitHub's contents API, which makes the
+#           commit as the App, verified, and starts CI on the new head as any push would.
 
 on:
   pull_request:
     branches: [main]
-    paths: [scripts/guest-images.pin]
 
 permissions:
   contents: read
@@ -24,21 +26,14 @@ jobs:
     if: startsWith(github.head_ref, 'renovate/') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
-      - name: A pins-bot App token, contents write on this repository alone
-        id: app
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ vars.PINS_BOT_CLIENT_ID }}
-          private-key: ${{ secrets.PINS_BOT_PRIVATE_KEY }}
-          permission-contents: write
-
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.head_ref }}
           fetch-depth: 0
-          token: ${{ steps.app.outputs.token }}
+          persist-credentials: false
 
-      - name: Write the hash beside each moved version, only onto the head the PR names
+      - name: Did the PR move the pin?
+        id: moved
         env:
           BRANCH: ${{ github.head_ref }}
           RAN_ON: ${{ github.event.pull_request.head.sha }}
@@ -47,15 +42,46 @@ jobs:
           head=$(git rev-parse HEAD)
           [ "$head" = "$RAN_ON" ] || { echo "::notice::$BRANCH moved to $head since this was queued; its own run fills it"; exit 0; }
           git fetch -q --no-tags origin main
+          if git diff --quiet origin/main...HEAD -- scripts/guest-images.pin; then echo "guest-pin-fill: the pin did not move"; exit 0; fi
+          echo "moved=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Write the hash beside each moved version, with main's scripts
+        if: steps.moved.outputs.moved == 'yes'
+        id: fill
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
           tools="$RUNNER_TEMP/tools"
           mkdir -p "$tools"
           git archive origin/main scripts/guest-pin-fill.sh scripts/guest-lib.sh scripts/mavericks_fetch.sh | tar -x -C "$tools"
-          sh "$tools/scripts/guest-pin-fill.sh" --base origin/main scripts/guest-images.pin
+          sh "$tools/scripts/guest-pin-fill.sh" --base origin/main --repo "$REPO" scripts/guest-images.pin
           git diff --quiet -- scripts/guest-images.pin && { echo "guest-pin-fill: nothing to write"; exit 0; }
-          git add scripts/guest-images.pin
-          git -c user.name='mavergreen-pins-bot[bot]' -c user.email='342268518+mavergreen-pins-bot[bot]@users.noreply.github.com' \
-            commit -q -m "chore(guest): pin the moved FreeBSD images' SHA-256"
-          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "write=yes" >> "$GITHUB_OUTPUT"
+
+      - name: A pins-bot App token, contents write on this repository alone
+        if: steps.fill.outputs.write == 'yes'
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.PINS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.PINS_BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Commit the pin as the pins bot, onto the head the PR names
+        if: steps.fill.outputs.write == 'yes'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          set -eu
+          blob=$(git rev-parse HEAD:scripts/guest-images.pin)
+          content=$(base64 -w0 scripts/guest-images.pin)
+          gh api -X PUT "repos/$REPO/contents/scripts/guest-images.pin" \
+            -f message="chore(guest): pin the moved FreeBSD images' SHA-256" \
+            -f content="$content" -f sha="$blob" -f branch="$BRANCH" --jq .commit.sha
 
   required:
     name: required (guest-pin-fill)
