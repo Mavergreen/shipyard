@@ -1,0 +1,1 @@
+Package checks now fail a release whose libraries and programs each carry their own copy of the C++ standard library while passing its objects to each other.
