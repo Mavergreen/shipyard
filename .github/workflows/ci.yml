@@ -143,7 +143,7 @@ jobs:
             [ "$(uname -m)" = riscv64 ]
             [ "$GUEST_OS $GUEST_ARCH" = "linux riscv64" ]
             cat guest-in > guest-out
-            file -b /bin/sh >> guest-out
+            file -bL /bin/sh >> guest-out
       - name: The guest's output came back
         run: |
           set -eu
