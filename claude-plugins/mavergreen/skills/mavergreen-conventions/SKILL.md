@@ -3480,7 +3480,7 @@ counts.
 
 **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
 finding that predates fleet's `pkg-conformance` (widened), `no-system-packager`, `macos-runner-declared`, `modern-smoke` and `macos-needs-linux-first`, conformance's `cxxabi` and `no-standalone`, and `shell-portability`'s unchecked subshell, under the check names `artifact-conformance`,
-`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names`, `release-decision` (fleet's `release-decision-used`), `deviations-valid`, `linux-gate-runs-notes`, `checkout-full-history`, `upstream-file-both-places`, `state-recorded-before-appcast`, `state-recorded`, `renovate-extract-literal`, `hook-no-exit`, `hook-root-guard`, `no-handwritten-requires`, `vm-hand-list` (fleet's `vm-installs-closure`), `macos-long` and `macos-unscoped` (fleet's `macos-job-shape`), `job-name` (fleet's `job-names`), `trust-line`, `macho-linkage` and `version-check-if-merged` (a warning until repos opt in), `retry-release-called` (a warning while callers are added) and `skipped-need` (fleet's `skipped-need-gated`, keyed `<job>.<need>`); a line, like a declared deviation, excuses its finding. An
+`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names`, `release-decision` (fleet's `release-decision-used`), `deviations-valid`, `linux-gate-runs-notes`, `checkout-full-history`, `upstream-file-both-places`, `state-recorded-before-appcast`, `state-recorded`, `renovate-extract-literal`, `hook-no-exit`, `hook-root-guard`, `no-handwritten-requires`, `vm-hand-list` (fleet's `vm-installs-closure`), `macos-long` and `macos-unscoped` (fleet's `macos-job-shape`), `job-name` (fleet's `job-names`), `trust-line`, `macho-linkage` and `version-check-if-merged` (a warning until repos opt in), `retry-release-called` (a warning while callers are added), `retry-inputs` (fleet's `retry-inputs-always-run`) and `skipped-need` (fleet's `skipped-need-gated`, keyed `<job>.<need>`); a line, like a declared deviation, excuses its finding. An
 `unchecked-subshell` line is keyed per tracked path (`unchecked-subshell <repo> <path>`): that path's findings warn, and a new path fails, but a path already listed may gain one unnoticed. A
 `cxxabi` line is keyed per installed path (`cxxabi <repo> <path>`, spaces as `%20`), so a new path with a
 second runtime in a grandfathered repo still fails. A `standalone` line is keyed per product
@@ -3541,7 +3541,8 @@ fleet's `retry-reconcile-input` warns (nodejs-24 49169168490):
 `version` and `publishing` come from `ver` (or `version-check`), the job with no `needs:` that always runs, never from
 `build`, `collect` or `package`: a runner loss skips those, their outputs are empty, and the retry is
 handed no version in exactly the case it exists for (clang-22, when `on-apple-silicon` was cancelled).
-`publish-result` is publish's `result`, which a skip still sets.
+`publish-result` is publish's `result`, which a skip still sets. Fleet's `retry-inputs-always-run` fails a caller
+whose `if:` or `with:` reads the outputs of a job that needs another and is not `always()`.
 
 **A gate job no runner took is retried once.** When publish was skipped in a run that would have
 published because a gate job ended `cancelled` with no step run (no runner ever took it; openssl35
