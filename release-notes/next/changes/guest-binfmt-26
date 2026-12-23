@@ -1,0 +1,1 @@
+Setting up a riscv64 guest now works on Ubuntu 26.04, which no longer ships the emulator package setup asked for.

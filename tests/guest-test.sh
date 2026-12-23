@@ -6,7 +6,8 @@
 #          cannot trust, reads the version of a qemu behind Debian's binfmt-P wrapper, picks its image
 #          from the pin, verifies it, and runs the script in the workspace, bound at /ws, returning the
 #          script's status; a run killed by TERM, or KILL to its process group, leaves no guest process
-#          and no mount.
+#          and no mount. setup installs qemu-user-static where the distro has a version of it, else
+#          qemu-user and qemu-user-binfmt (26.04 keeps qemu-user-static only as a virtual name).
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 G="$here/../scripts/guest.sh"
@@ -77,6 +78,19 @@ export GUEST_R="$R"
 echo "chroot $R GUEST_OS=$GUEST_OS GUEST_ARCH=$GUEST_ARCH PATH=$PATH" >> "$(dirname "$(dirname "$(dirname "$R")")")/calls"
 exec /bin/sh -c "$cmd"
 SH
+cat > "$w/bin/apt-get" <<'SH'
+#!/bin/sh
+[ "$1" = update ] || echo "apt-get $*" >> "$APT_LOG"
+SH
+cat > "$w/bin/apt-cache" <<'SH'
+#!/bin/sh
+# spec: tests/guest-test.sh -- show answers 0 for a purely virtual name, as 26.04's does for qemu-user-static
+case "$1" in
+  (show) exit 0 ;;
+  (madison) [ -n "${APT_STATIC:-}" ] && echo "$2 | $APT_STATIC | http://archive.ubuntu.com/ubuntu noble/universe amd64 Packages" ;;
+esac
+exit 0
+SH
 chmod +x "$w/bin/"* "$w/libexec/"*
 entry() { printf '%s\ninterpreter %s\nflags: %s\noffset 0\n' "$1" "${3:-$w/bin/qemu}" "$2" > "$w/binfmt/qemu-riscv64"; }
 printf 'guest root\n' > "$w/img/etc/os-release"
@@ -91,6 +105,13 @@ export PATH SUDO GUEST_BINFMT_DIR GUEST_IMAGES_PIN MAVERGREEN_GUEST_CACHE GUEST_
 if [ "$(id -u)" -ne 0 ]; then
   SUDO= expect "no root and no sudo" 69 "needs root" run --os linux --arch riscv64 "$w/s.sh"
 fi
+APT_LOG="$w/apt"; export APT_LOG
+APT_STATIC=1:8.2.2+ds-0ubuntu1 expect "setup where qemu-user-static has a version" 0 "installed qemu-user-static" setup --os linux --arch riscv64
+grep -qx "apt-get install -y -qq --no-install-recommends qemu-user-static" "$w/apt" || fail "setup on 24.04 installed: $(cat "$w/apt")"
+rm -f "$w/apt"
+expect "setup where qemu-user-static is only a virtual name" 0 "installed qemu-user qemu-user-binfmt" setup --os linux --arch riscv64
+grep -qx "apt-get install -y -qq --no-install-recommends qemu-user qemu-user-binfmt" "$w/apt" || fail "setup on 26.04 installed: $(cat "$w/apt")"
+echo "ok: setup installs qemu-user-static where it has a version, else qemu-user and qemu-user-binfmt"
 expect "no binfmt entry" 69 "guest.sh setup --os linux --arch riscv64" run --os linux --arch riscv64 "$w/s.sh"
 entry disabled POF; expect "a disabled entry" 69 "is disabled" run --os linux --arch riscv64 "$w/s.sh"
 entry enabled PO; expect "no F flag" 69 "not F" run --os linux --arch riscv64 "$w/s.sh"
