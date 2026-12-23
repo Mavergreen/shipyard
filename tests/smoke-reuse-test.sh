@@ -125,6 +125,14 @@ none "a smoke job named otherwise, by default"
 got="$(SMOKE_JOBS=on-apple-silicon sh "$S" check o/r "$KEY")"; [ "$got" = 101 ] || fail "SMOKE_JOBS names the smoke jobs, got '$got'"
 got="$(SMOKE_JOBS='on-apple-silicon
 modern-smoke' sh "$S" check o/r "$KEY")"; [ -z "$got" ] || fail "every SMOKE_JOBS name must have passed, got '$got'"
+jobs 101 "$(ms modern-smoke '"success"' failure | sed 's/"steps": \[/"steps": [{"name": "smoke-reuse record", "conclusion": "failure"}, /')"
+none "a failed smoke step beside the record's"
+jobs 101 '{"name": "modern-smoke", "conclusion": "success", "steps": [{"name": "smoke", "conclusion": "success"}, {"name": "smoke-reuse record", "conclusion": "failure"}]}'
+reused "a record step that failed is the record's business, not the smoke's"
+jobs 101 '{"name": "modern-smoke", "conclusion": "success", "steps": [{"name": "Run Mavergreen/shipyard/.github/actions/smoke-reuse@v1", "conclusion": "failure"}]}'
+reused "the record step under the action's default name"
+jobs 101 '{"name": "modern-smoke", "conclusion": "success", "steps": [{"name": "smoke-reuse recorder", "conclusion": "failure"}]}'
+none "a step whose name merely starts with the record's"
 echo "ok: every modern-smoke job of the latest attempt must have passed, with no failed step"
 
 setup 101 prhead 7 pull_request false T
@@ -132,6 +140,15 @@ echo '{"artifacts": [{"expired": false, "created_at": "2026-12-02T00:00:00Z", "w
 echo '{"head_repository": {"id": 7}, "event": "pull_request", "path": ".github/workflows/release.yml", "head_sha": "badhead"}' > "$GH_DIR/run-102"
 echo '{"tree": {"sha": "EDITED"}}' > "$GH_DIR/commit-badhead"
 reused "a newer refused hit falls through to an older good one"
+setup 101 prhead 7 pull_request false T
+echo "{\"artifacts\": [{\"name\": \"modern-smoke-passed-$KEY\"}, {\"name\": \"modern-smoke-merge-$M\"}, {\"name\": \"modern-smoke-passed-$KEY\"}, {\"name\": \"modern-smoke-merge-$M\"}]}" > "$GH_DIR/runart-101"
+echo '{"artifacts": [{"expired": false, "created_at": "2026-12-01T00:00:01Z", "workflow_run": {"id": 101, "head_sha": "prhead"}}, {"expired": false, "created_at": "2026-12-01T00:00:00Z", "workflow_run": {"id": 101, "head_sha": "prhead"}}]}' > "$GH_DIR/artifacts"
+: > "$GH_CALLS"
+reused "records two legs wrote, of one merge commit"
+jobs 101 "$(ms modern-smoke '"failure"' failure)"
+: > "$GH_CALLS"
+none "a refused run whose records repeat"
+[ "$(grep -c 'runs/101/jobs' "$GH_CALLS")" = 1 ] || fail "a run with repeated records is judged once: $(cat "$GH_CALLS")"
 echo "ok: each hit is judged on its own"
 
 setup 101 prhead 7 pull_request false T

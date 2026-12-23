@@ -44,6 +44,8 @@ if (f.get("env") or {}).get("GH_TOKEN") != "${{ github.token }}":
 if (f.get("env") or {}).get("SMOKE_JOBS") != "${{ inputs.smoke-jobs }}":
     bad.append("find must pass smoke-jobs as SMOKE_JOBS")
 m = by.get("mark") or {}
+if (m.get("env") or {}).get("JOB_INDEX") != "${{ strategy.job-index }}":
+    bad.append("mark must read strategy.job-index, so only a matrix's leg 0 records")
 if "github.event_name == 'pull_request'" not in (m.get("if") or "") or "inputs.mode == 'record'" not in (m.get("if") or ""):
     bad.append("the record must happen only in record mode on a pull_request run")
 ups = [s for s in steps if "actions/upload-artifact@v7" in (s.get("uses") or "")]
@@ -85,9 +87,13 @@ for case_ in "RUN_ID_OUT=" "RUN_ID_OUT=junk" "RUN_FAIL=1"; do
 done
 K=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 H=0123456789abcdef0123456789abcdef01234567
-mark() { : > "$w/out"; rm -f "$w/modern-smoke-passed"; GITHUB_OUTPUT="$w/out" RUNNER_TEMP="$w" KEY="$1" GITHUB_SHA="$2" bash "$w/mark.sh" > "$w/log" 2>&1; }
+mark() { : > "$w/out"; rm -f "$w/modern-smoke-passed"; GITHUB_OUTPUT="$w/out" RUNNER_TEMP="$w" KEY="$1" GITHUB_SHA="$2" JOB_INDEX="${3-0}" bash "$w/mark.sh" > "$w/log" 2>&1; }
 mark "$K" "$H"
 grep -qx 'ok=yes' "$w/out" && [ -f "$w/modern-smoke-passed" ] || { echo "FAIL: a well-formed key and merge commit are recorded: $(cat "$w/out" "$w/log")"; exit 1; }
+for ji in 1 ''; do
+  mark "$K" "$H" "$ji"
+  grep -qx 'ok=' "$w/out" && [ ! -f "$w/modern-smoke-passed" ] || { echo "FAIL: matrix leg '$ji' must not record: $(cat "$w/out")"; exit 1; }
+done
 for c in "|$H" "$K|" "zz|$H" "$K|$H$H" "abc|$H" "$K|${H%?}" "$K|$(echo "$H" | tr a G)"; do
   mark "${c%%|*}" "${c#*|}"
   grep -qx 'ok=' "$w/out" && [ ! -f "$w/modern-smoke-passed" ] && grep -q '::warning::' "$w/log" \

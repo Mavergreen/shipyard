@@ -1465,7 +1465,8 @@ action decides, in a Linux job; any doubt runs the smoke.
     runs-on: macos-26
     steps:
       # ... install the pkgs and smoke them, as today; no continue-on-error on any of these steps ...
-      - uses: Mavergreen/shipyard/.github/actions/smoke-reuse@v1
+      - name: smoke-reuse record
+        uses: Mavergreen/shipyard/.github/actions/smoke-reuse@v1
         with: { mode: record, key: '${{ needs.smoke-reuse.outputs.key }}' }
   publish:
     needs: [version-check, build, smoke-reuse, modern-smoke, <10.9 acceptance>, scan]
@@ -1485,10 +1486,14 @@ action decides, in a Linux job; any doubt runs the smoke.
   version still changes the key. A binary that embeds `-mavericks.N` gets a new key every release and
   smokes every time, which is safe. A file it cannot read, or a path holding a newline, gives no key.
   `SMOKE_KEY_LINES=FILE` writes what was hashed, to diff two runs.
-- **The record:** the last step of each passing smoke job on a `pull_request` run uploads
-  `modern-smoke-passed-<key>` and `modern-smoke-merge-<sha>`, naming the commit the run checked out. On
-  other runs it does nothing. A record is never overwritten: a second matrix leg's or a re-run's upload
-  fails, as a warning.
+- **The record:** the last step of each passing smoke job, named `smoke-reuse record`, uploads
+  `modern-smoke-passed-<key>` and `modern-smoke-merge-<sha>` on a `pull_request` run, naming the
+  commit the run checked out. Only a matrix's leg 0 (`strategy.job-index`) records; the jobs check
+  speaks for the other legs. On other runs it does nothing. upload-artifact@v7 keeps a second
+  artifact of one name rather than refusing it (measured 2026-12-23), so the check counts merge
+  records by name and judges each run once. The check leaves the record's own step out of its
+  failed-step count; a failure inside it under `continue-on-error` already reports the step as
+  success.
 - **The check** runs on a push or `workflow_dispatch` run. It accepts a record only if all of these hold:
   - the artifact has not expired;
   - its run is a `pull_request` run of this workflow file, in this repo (not a fork);
@@ -1508,6 +1513,9 @@ action decides, in a Linux job; any doubt runs the smoke.
   expired record, a fork, another event or workflow, a changed tree, a smoke job that did not pass, or a
   key that could not be computed leaves `reuse` other than `yes`, and the smoke runs; `run` names the
   reused pull request run.
+- **Only an up-to-date PR reuses.** A PR that was behind its base when its run started smoked a merge
+  whose tree is not the one main gets, so it never reuses. Reuse pays off where branch protection
+  requires PRs to be up to date before merging.
 - **Permissions:** the `smoke-reuse` job needs `actions: read` (artifacts and runs) and
   `contents: read` (the commits' trees). A job-level `permissions:` replaces the workflow's, so list
   both.

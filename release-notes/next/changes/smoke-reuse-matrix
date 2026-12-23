@@ -1,0 +1,1 @@
+Main's release run can now skip the macOS smoke test after a pull request whose smoke ran on several matrix legs.

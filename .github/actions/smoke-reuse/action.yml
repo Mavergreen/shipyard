@@ -6,9 +6,9 @@ description: >
   workflow_dispatch run, reuse=yes with the ID of a pull request run of this workflow, in this repo,
   whose head and merge commit both have this commit's tree and whose every smoke job passed on that key
   on its latest attempt (else reuse=no, or empty on a pull_request run). The job needs
-  `permissions: { actions: read, contents: read }`. As the last step of each smoke job, call it with
-  mode record and that key: on a pull_request run it uploads modern-smoke-passed-<key> and
-  modern-smoke-merge-<the merge commit>. Any doubt leaves reuse other than yes, so the smoke runs.
+  `permissions: { actions: read, contents: read }`. As the last step of each smoke job, named
+  `smoke-reuse record`, call it with mode record and that key: on a pull_request run, in a matrix's
+  leg 0 only, it uploads modern-smoke-passed-<key> and modern-smoke-merge-<the merge commit>. Any doubt leaves reuse other than yes, so the smoke runs.
 inputs:
   mode:
     description: check (in the smoke-reuse job) or record (the last step of modern-smoke).
@@ -102,7 +102,11 @@ runs:
       shell: bash
       env:
         KEY: ${{ inputs.key }}
+        JOB_INDEX: ${{ strategy.job-index }}
       run: |
+        if [ "$JOB_INDEX" != 0 ]; then
+          echo "::notice::smoke-reuse: matrix leg ${JOB_INDEX:-?} does not record; leg 0 does"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0
+        fi
         case "$KEY" in
           (*[!0-9a-f]*|'') echo "::warning::smoke-reuse: no key to record, so main's run smokes again"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0 ;;
         esac
