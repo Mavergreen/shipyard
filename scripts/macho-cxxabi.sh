@@ -87,6 +87,7 @@ if is_archive "$f"; then
 fi
 # spec: tests/macho-cxxabi-archive-test.sh "signal" -- a LIPO that refuses the file says it is not Mach-O (exit 1), but one that
 #       dies by a signal (status over 128) is a reader that died: apt's llvm-lipo 21.1.8 segfaults on LLVM IR members
+shipyard_lipo_should_ask "$f" || exit 1
 _li=0; info="$("$LIPO" -info "$f" 2>"$t/err")" || _li=$?
 if [ "$_li" -gt 128 ]; then reader_died "$LIPO -info (killed by signal $((_li - 128)))"; fi
 [ "$_li" -eq 0 ] || exit 1

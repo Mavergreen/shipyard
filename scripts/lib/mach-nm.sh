@@ -12,6 +12,9 @@
 #          (capability bits masked off), or "CPU:SUB" for one it has no name for, which a caller still reads.
 #          shipyard_mach_thin_arch FILE names a thin Mach-O from its own header; shipyard_mach_header_arch
 #          names the first header row of `otool -h` (an archive's first member) read on stdin.
+#          shipyard_lipo_should_ask FILE is true when lipo has something to read: the file, or for an ar
+#          archive any member, starts with a Mach-O, fat or LLVM bitcode magic (raw or wrapped); a thin
+#          archive is always asked. False means not Mach-O, so lipo need not be asked at all.
 #          shipyard_fat_slices FILE DIR cuts each slice of a fat file (32- or 64-bit fat header) into DIR
 #          and prints "<arch><TAB><path>" per slice, in header order. A header that is not fat, truncated,
 #          holds no slice or more than 44, or a slice that is empty, overlaps the header or another slice, or
@@ -160,6 +163,38 @@ shipyard_fat_slices() {
 $_fs_tab
 EOF_FS
   printf '%s' "$_fs_out"
+}
+# spec: tests/macho_slices.bats "LIPO is never asked" -- clang22's llvm-lipo aborts on swift's wasm64 embedded archive,
+#       and apt's segfaults on IR, so lipo reads only what it can: an archive of wasm, ELF or COFF members is not
+#       Mach-O without asking, while an IR one (librecaulk.a) is still asked, as lipo reads it as x86_64
+shipyard_lipo_magic() {   # $1 file, $2 byte offset: true when the 4 bytes there are Mach-O, fat or bitcode
+  case "$(dd if="$1" bs=1 skip="$2" count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')" in
+    feedface|cefaedfe|feedfacf|cffaedfe|cafebabe|cafebabf|bebafeca|bfbafeca|4243c0de|dec0170b) return 0 ;;
+  esac
+  return 1
+}
+shipyard_lipo_should_ask() {
+  case "$(dd if="$1" bs=8 count=1 2>/dev/null | od -An -c | tr -d ' \n')" in
+    '!<thin>\n') return 0 ;;
+    '!<arch>\n') : ;;
+    *) shipyard_lipo_magic "$1" 0; return ;;
+  esac
+  # platform: an ar member header is 60 bytes: name 16, then size at bytes 48-57; data follows, padded to an
+  #           even offset, and a BSD "#1/N" name puts N name bytes before it. A header that does not parse is asked.
+  _la_z="$(wc -c < "$1" | tr -d ' ')"; _la_o=8
+  while [ $((_la_o + 60)) -le "$_la_z" ]; do
+    _la_h="$(dd if="$1" bs=1 skip="$_la_o" count=60 2>/dev/null | tr -d '\000')"
+    _la_n="$(printf '%s' "$_la_h" | cut -c1-16 | sed 's/ *$//')"
+    _la_s="$(printf '%s' "$_la_h" | cut -c49-58 | tr -d ' ')"
+    case "$_la_s" in ''|*[!0-9]*) return 0 ;; esac
+    _la_d=$((_la_o + 60))
+    case "$_la_n" in
+      '#1/'*) _la_l="${_la_n#??/}"; case "$_la_l" in ''|*[!0-9]*) return 0 ;; esac; _la_d=$((_la_d + _la_l)) ;;
+    esac
+    shipyard_lipo_magic "$1" "$_la_d" && return 0
+    _la_o=$((_la_o + 60 + _la_s)); _la_o=$((_la_o + _la_o % 2))
+  done
+  return 1
 }
 shipyard_mach_tool() {
   case "$1" in

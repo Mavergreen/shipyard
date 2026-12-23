@@ -149,3 +149,64 @@ arm64e OBJECT - -" ]
   run env LIPO="$WORK/lipo-no" sh "$S" "$WORK/x109"
   [ "$status" -eq 1 ]
 }
+
+# spec: scripts/lib/mach-nm.sh "shipyard_lipo_should_ask" -- LIPO is asked only about a file, or an ar archive with a
+#       member, that is Mach-O, fat or LLVM bitcode by magic: clang22's lipo aborts on swift's wasm64 embedded archive,
+#       and an archive of only wasm, ELF or COFF members is not Mach-O without asking. IR is asked: librecaulk.a's
+#       members are IR, and lipo reads that archive as x86_64
+logging_lipo() {  # $1 = what it does after logging: exec the real lipo, or die by SIGSEGV
+  if [ "$1" = segv ]; then
+    printf '#!/bin/sh\necho "$*" >> "%s/lipo.log"\nkill -SEGV $$\n' "$WORK" > "$WORK/lipo-log"
+  else
+    printf '#!/bin/sh\necho "$*" >> "%s/lipo.log"\nexec "%s" "$@"\n' "$WORK" "$LIPO" > "$WORK/lipo-log"
+  fi
+  chmod +x "$WORK/lipo-log"; : > "$WORK/lipo.log"
+}
+@test "an archive of only wasm and ELF members is not Mach-O (exit 1), and LIPO is never asked" {
+  printf '\000asm\001\000\000\000' > "$WORK/a.o"; printf '\177ELF\002\001\001\000' > "$WORK/b.o"
+  "$CL/bin/llvm-ar" rcS --format=gnu "$WORK/wasm.a" "$WORK/a.o" "$WORK/b.o"
+  logging_lipo segv
+  run env LIPO="$WORK/lipo-log" sh "$S" "$WORK/wasm.a"
+  [ "$status" -eq 1 ]
+  [ ! -s "$WORK/lipo.log" ]
+}
+@test "an archive of LLVM IR, raw or wrapped, is asked, as librecaulk.a is" {
+  printf 'int f(void){return 1;}\n' > "$WORK/f.c"
+  "$CL/bin/clang" --no-default-config -target x86_64-apple-macos10.9 -emit-llvm -c "$WORK/f.c" -o "$WORK/f.bc"
+  "$CL/bin/llvm-ar" rcS --format=darwin "$WORK/ir.a" "$WORK/f.bc"
+  logging_lipo real
+  run env LIPO="$WORK/lipo-log" sh "$S" "$WORK/ir.a"
+  grep -q -- "-info $WORK/ir.a" "$WORK/lipo.log"
+  printf '\336\300\027\013\000\000\000\000' > "$WORK/w.o"; printf '\000asm\001\000\000\000' > "$WORK/a.o"
+  "$CL/bin/llvm-ar" rcS --format=gnu "$WORK/wrapped.a" "$WORK/a.o" "$WORK/w.o"
+  logging_lipo segv
+  run env LIPO="$WORK/lipo-log" sh "$S" "$WORK/wrapped.a"
+  [ "$status" -eq 4 ]
+  grep -q -- "-info $WORK/wrapped.a" "$WORK/lipo.log"
+}
+@test "an archive with a Mach-O member, behind a long BSD name, is asked; a crash on it is exit 4" {
+  printf 'int g(void){return 2;}\n' > "$WORK/g.c"
+  cc22 x86_64-apple-macos10.9 "$S9" 10.9 10.9 -c "$WORK/g.c" -o "$WORK/a_member_name_longer_than_sixteen.o"
+  printf '\000asm\001\000\000\000' > "$WORK/a.o"
+  "$CL/bin/llvm-ar" rcS --format=darwin "$WORK/mach.a" "$WORK/a_member_name_longer_than_sixteen.o"
+  logging_lipo real
+  run env LIPO="$WORK/lipo-log" sh "$S" "$WORK/mach.a"
+  [ "$status" -eq 0 ]
+  [[ "$output" == "x86_64 OBJECT 10.9"* ]] || false
+  grep -q -- "-info $WORK/mach.a" "$WORK/lipo.log"
+  # a wasm member first: the scan reads past it to the Mach-O one behind its long name
+  "$CL/bin/llvm-ar" rcS --format=darwin "$WORK/mixed.a" "$WORK/a.o" "$WORK/a_member_name_longer_than_sixteen.o"
+  logging_lipo segv
+  run env LIPO="$WORK/lipo-log" sh "$S" "$WORK/mixed.a"
+  [ "$status" -eq 4 ]
+  [[ "$output" == *"killed by signal 11"* ]] || false
+}
+@test "a lone wasm or ELF file is not Mach-O (exit 1) without asking LIPO" {
+  printf '\000asm\001\000\000\000' > "$WORK/a.wasm"; printf '\177ELF\002\001\001\000' > "$WORK/e.o"
+  logging_lipo segv
+  for x in a.wasm e.o; do
+    run env LIPO="$WORK/lipo-log" sh "$S" "$WORK/$x"
+    [ "$status" -eq 1 ]
+  done
+  [ ! -s "$WORK/lipo.log" ]
+}
