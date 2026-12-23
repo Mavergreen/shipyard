@@ -138,6 +138,7 @@ R="$T/root"
 # platform: /proc/mounts writes a space in a path as \040, a tab as \011 and a backslash as \134
 Tm="$(printf '%s' "$T" | sed 's/\\/\\134/g; s/ /\\040/g; s/	/\\011/g')"
 cleanup() {
+  # spec: tests/guest-test.sh -- ignore signals first: a second one mid-cleanup would exit with the tree still there
   trap '' HUP INT TERM
   if [ -n "${gpid:-}" ]; then kill -TERM "$gpid" 2>/dev/null || :; wait "$gpid" 2>/dev/null || :; fi
   # spec: tests/guest-test.sh -- the bind lives in the guest's own mount namespace, which is what keeps
@@ -185,6 +186,7 @@ st="$(stat_of)" || exit 70
 st="${st#* }"
 alive() { now="$(stat_of)" || return 1; [ "${now%% *}" != Z ] && [ "${now#* }" = "$st" ]; }
 u=
+# spec: tests/guest-test.sh -- trap before the fork: a TERM between the fork and the trap would orphan unshare
 trap 't="${u:-$!}"; [ -z "$t" ] || { kill -KILL "$t" 2>/dev/null; wait "$t"; }; exit 143' HUP INT TERM
 "$@" &
 u=$!
