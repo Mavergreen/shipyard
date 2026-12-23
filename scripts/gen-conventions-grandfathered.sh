@@ -22,7 +22,7 @@
 #          downloaded into <clones-dir>/.releases/<repo>/<tag> (kept until the tag moves), read by
 #          artifact-facts.sh and that copy of check-artifact-conformance.sh; cxxabi is one line per
 #          installed path (%20-encoded) with a cxxabi fact and no cxxabi:<glob> declaration; libcxx-boundary is one line per
-#          installed path its conformance check fails, undeclared; macho-linkage is one
+#          installed path its conformance check fails as a std:: API (B, the only finding a line excuses), undeclared; macho-linkage is one
 #          line per installed path with a linkage fail fact (never a buildpath one); standalone is one line per
 #          product a pkg installs with no standalone archive beside it and no no-standalone declaration. A release that cannot
 #          be read fails the run; a repo with no release, or none carrying a pkg, ships nothing.
@@ -163,8 +163,8 @@ while read -r repo; do
     echo "modern-smoke $repo release.yml:modern-smoke"
   fi
   sed -n "s/^conformance: no-standalone: \([a-z0-9][a-z0-9-]*\): .*/standalone $repo \1/p" "$tmp/conf"
-  # spec: scripts/check-artifact-conformance.sh "libcxx-boundary" -- one line per path it fails, named as for cxxabi
-  sed -n 's/^conformance: libcxx-boundary: \([^ ]*\) installs \(.*\) ([^ ()]*)[ ,].*/\1 \2/p' "$tmp/conf" | while read -r a d; do
+  # spec: scripts/check-artifact-conformance.sh "libcxx-boundary" -- one line per path it fails as a std:: API, named as for cxxabi
+  sed -n 's/^conformance: libcxx-boundary: \([^ ]*\) installs \(.*\) ([^ ()]*), which exports .*/\1 \2/p' "$tmp/conf" | while read -r a d; do
     if m="$(shipyard_standalone_entry_pkg_path "$a" "$d" 2>/dev/null)"; then d="$m"; fi
     echo "libcxx-boundary $repo $(printf '%s' "$d" | sed 's/ /%20/g')"
   done | LC_ALL=C sort -u
