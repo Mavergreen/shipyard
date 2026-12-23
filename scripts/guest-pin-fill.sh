@@ -6,10 +6,13 @@
 #          through its commits API (gh, with GH_TOKEN), that every commit since the merge-base with REF in
 #          OWNER/NAME is authored by the account renovate[bot] or mavergreen-pins-bot[bot], committed by one of
 #          them or by web-flow (GitHub's signer for API commits), and verified: a commit's author name is
-#          whatever its maker typed, so the name alone vouches for nothing. Only a freebsd line
+#          whatever its maker typed, so the name alone vouches for nothing. Only a freebsd or netbsd line
 #          whose OS ARCH VERSION the merge-base's PIN lacks is written: its hash is read from that
 #          release's CHECKSUM.SHA256, from the first of guest_freebsd_mirrors that serves it, and must name
-#          the image exactly once; a version that is not MAJOR.MINOR in digits is refused before it reaches
+#          the image exactly once. NetBSD publishes no SHA-256 and signs nothing, so a netbsd line's hash is
+#          the image's own: it is fetched from the first of guest_netbsd_mirrors whose release SHA512 names it
+#          once, must match that SHA512, and its SHA-256 is written; that pin is the trust anchor from then on.
+#          A version that is not MAJOR.MINOR in digits is refused before it reaches
 #          a URL or a pattern. A line whose version did not move is never rewritten, so bytes upstream
 #          swapped under a pinned version stay refused by the fetch, which checks the pinned hash alone.
 #          Prints each line it wrote, one a line. Exit 0 done (perhaps nothing), 1 refused or a checksum
@@ -54,10 +57,32 @@ git show "$mb:$PIN" > "$w/old" 2>/dev/null || : > "$w/old"
 : > "$w/new"; : > "$w/wrote"
 while IFS= read -r line || [ -n "$line" ]; do
   set -f; set -- $line; set +f
-  if [ $# -ne 4 ] || [ "$1" != freebsd ] || [ -n "$(guest_pin_row "$w/old" "$1" "$2" "$3")" ]; then
+  if [ $# -ne 4 ] || { [ "$1" != freebsd ] && [ "$1" != netbsd ]; } || [ -n "$(guest_pin_row "$w/old" "$1" "$2" "$3")" ]; then
     printf '%s\n' "$line" >> "$w/new"; continue
   fi
   os=$1 arch=$2 v=$3
+  if [ "$os" = netbsd ]; then
+    path="$(guest_netbsd_path "$v" "$arch")" || refuse "no NetBSD image for $arch $v: a version is MAJOR.MINOR, the arch amd64 or arm64"
+    file="${path##*/}" sha=
+    for m in $(guest_netbsd_mirrors); do
+      sums="${m%/}/${path%/*}/SHA512"
+      shipyard_curl --quiet "$sums" "$w/sums" || { echo "guest-pin-fill: $sums: ${shipyard_curl_why:-unreadable}" >&2; continue; }
+      n=$(grep -cF "SHA512 ($file) = " "$w/sums") || :
+      [ "$n" = 1 ] || refuse "$sums names $file $n times, not once"
+      want=$(sed -n "s/^SHA512 ($file) = \([0-9a-f]\{128\}\)\$/\1/p" "$w/sums")
+      [ "${#want}" -eq 128 ] || refuse "$sums gives $file no SHA-512"
+      shipyard_curl --quiet "${m%/}/$path" "$w/image" || refuse "${m%/}/$path: ${shipyard_curl_why:-unreadable}"
+      if command -v sha512sum > /dev/null 2>&1; then got=$(sha512sum < "$w/image" | cut -c1-128); else got=$(shasum -a 512 < "$w/image" | cut -c1-128); fi
+      [ "$got" = "$want" ] || refuse "${m%/}/$path does not match $sums"
+      if command -v sha256sum > /dev/null 2>&1; then sha=$(sha256sum < "$w/image" | cut -c1-64); else sha=$(shasum -a 256 < "$w/image" | cut -c1-64); fi
+      rm -f "$w/image"
+      break
+    done
+    [ -n "$sha" ] || refuse "no mirror serves $v's SHA512 for $arch"
+    printf '%s %s %s %s\n' "$os" "$arch" "$v" "$sha" >> "$w/new"
+    printf '%s %s %s %s\n' "$os" "$arch" "$v" "$sha" >> "$w/wrote"
+    continue
+  fi
   path="$(guest_freebsd_path "$v" "$arch")" || refuse "no FreeBSD image for $arch $v: a version is MAJOR.MINOR, the arch amd64 or arm64"
   file="${path##*/}" sums=
   for m in $(guest_freebsd_mirrors); do

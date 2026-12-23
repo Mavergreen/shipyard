@@ -2,7 +2,13 @@
 # platform: host-agnostic -- run refuses (69) any host but Linux: so far it is rehearsed only under Linux's
 #   qemu-system (KVM on pet and GHA ubuntu-24.04); a Mac's qemu with hvf is QUEUE 349's to measure
 #   usage: guest-vm.sh setup|fetch|run OS ARCH VERSION PACKAGES WORKSPACE [SCRIPT]
-#          guest.sh's virtual-machine rows, freebsd amd64 and arm64; call guest.sh, not this. The image is
+#          guest.sh's virtual-machine rows, freebsd amd64 and arm64 and netbsd amd64; call guest.sh, not this.
+#          netbsd boots NetBSD's own live image (an installed system), fetched from cdn.netbsd.org, then
+#          archive.netbsd.org, and verified against its pinned SHA-256 alone: NetBSD signs no checksum file,
+#          so the pin is the trust anchor. It boots through the host's OVMF (GUEST_OVMF names the code file;
+#          its VARS twin is copied), and with no seed: guest-console.py answers its boot menu on the
+#          serial console and, as root, which the image lets log in there with no password, writes the
+#          run's key and host key; packages come from pkgsrc's binary packages with pkg_add. The freebsd image is
 #          FreeBSD's own BASIC-CLOUDINIT UFS qcow2.xz, fetched from upstream (guest_freebsd_mirrors:
 #          download.freebsd.org, then archive.freebsd.org, where an old release moves) and verified against
 #          the SHA-256 its guest-images.pin line pins, never against a checksum file read now; nothing is
@@ -53,6 +59,7 @@ if [ "$cmd" = setup ]; then
   elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then S="sudo -n"
   else die "setup needs root, or sudo -n, to install qemu with apt-get" 69; fi
   p="$apt_qemu qemu-utils xz-utils openssh-client genisoimage"
+  [ "$os-$arch" != netbsd-amd64 ] || p="$p ovmf"
   $S env DEBIAN_FRONTEND=noninteractive apt-get update -qq > /dev/null || die "apt-get update failed"
   # spec: tests/guest-vm-test.sh -- word splitting of the package list is the point
   $S env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $p > /dev/null || die "apt-get install $p failed"
@@ -65,20 +72,27 @@ line="$(guest_pin_row "$PIN" "$os" "$arch" "$version")"
 set -f; set -- $line; set +f
 [ $# -eq 4 ] || die "guest-images.pin's $os $arch line has $# fields, not OS ARCH VERSION SHA256" 64
 version=$3 sha=$4
-path="$(guest_freebsd_path "$version" "$arch")" || die "no $os $arch image path" 64
-mirrors="$(guest_freebsd_mirrors)"
+case "$os" in
+  (freebsd) path="$(guest_freebsd_path "$version" "$arch")" || die "no $os $arch image path" 64
+            mirrors="$(guest_freebsd_mirrors)" ext=qcow2.xz unpack=xz fmt=qcow2 ;;
+  (netbsd) path="$(guest_netbsd_path "$version" "$arch")" || die "no $os $arch image path" 64
+           mirrors="$(guest_netbsd_mirrors)" ext=img.gz unpack=gzip fmt=raw ;;
+  (*) die "no $os virtual machine" 64 ;;
+esac
 set -f; set --
 for m in $mirrors; do set -- "$@" "${m%/}/$path"; done
 set +f
 [ "$cmd" = fetch ] || {
   on_linux
   command -v "$qemu" > /dev/null 2>&1 || die "no $qemu: run guest.sh setup --os $os --arch $arch, or install it" 69
-  for c in qemu-img xz ssh ssh-keygen tar setsid python3; do
+  for c in qemu-img "$unpack" ssh ssh-keygen tar setsid python3; do
     command -v "$c" > /dev/null 2>&1 || die "no $c: run guest.sh setup --os $os --arch $arch, or install it" 69
   done
   iso=
-  for c in genisoimage mkisofs xorriso; do command -v "$c" > /dev/null 2>&1 && { iso=$c; break; }; done
-  [ -n "$iso" ] || die "no genisoimage, mkisofs or xorriso to make the NoCloud seed: run guest.sh setup" 69
+  if [ "$os" = freebsd ]; then
+    for c in genisoimage mkisofs xorriso; do command -v "$c" > /dev/null 2>&1 && { iso=$c; break; }; done
+    [ -n "$iso" ] || die "no genisoimage, mkisofs or xorriso to make the NoCloud seed: run guest.sh setup" 69
+  fi
   # spec: https://www.cve.org/CVERecord?id=CVE-2025-4517 -- the copy-back reads the guest's archive with
   #       tarfile, so its python3 must carry the 2025-06 tarfile fixes: upstream 3.9.23, 3.10.18, 3.11.13,
   #       3.12.11, 3.13.4 or 3.14, or a distro build whose changelog names CVE-2025-4517 (Ubuntu's 3.12.3)
@@ -103,12 +117,13 @@ PY
 }
 . "$SELF/mavericks_fetch.sh"
 cache="${MAVERGREEN_GUEST_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest}"
-image="$cache/$sha.qcow2.xz"
-T= stage= vpid= reaper=
+image="$cache/$sha.$ext"
+T= stage= vpid= cpid= reaper=
 cleanup() {
   # spec: tests/guest-vm-test.sh -- ignore signals first: a second one mid-cleanup would leave the VM's copy
   trap '' HUP INT TERM
   if [ -n "$vpid" ]; then kill -TERM "$vpid" 2>/dev/null || :; wait "$vpid" 2>/dev/null || :; fi
+  if [ -n "$cpid" ]; then kill -TERM "$cpid" 2>/dev/null || :; wait "$cpid" 2>/dev/null || :; fi
   [ -z "$T" ] || rm -rf "$T"
   [ -z "$stage" ] || rm -rf "$stage"
   [ -z "${wstage:-}" ] || rm -rf "$wstage"
@@ -139,6 +154,13 @@ if [ "$cmd" = run ]; then
       [ -f "$f" ] && { efi=$f; break; }
     done
     [ -n "$efi" ] || die "no aarch64 UEFI firmware (qemu-efi-aarch64): run guest.sh setup --os $os --arch $arch, or set GUEST_EFI" 69
+  elif [ "$os" = netbsd ]; then
+    # spec: https://man.netbsd.org/boot.cfg.5 -- under OVMF efiboot's menu reads the serial console, which
+    #       the BIOS loader's does not; ovmf ships this pair on ubuntu-24.04 (2024.02) and 26.04 (2025.11)
+    for f in ${GUEST_OVMF:-} /usr/share/OVMF/OVMF_CODE_4M.fd; do
+      [ -f "$f" ] && [ -f "$(dirname "$f")/$(basename "$f" | sed 's/CODE/VARS/')" ] && { efi=$f; break; }
+    done
+    [ -n "$efi" ] || die "no OVMF firmware with its VARS file (ovmf): run guest.sh setup --os $os --arch $arch, or set GUEST_OVMF" 69
   fi
   _tmp="${TMPDIR:-/tmp}"
   T="$(mktemp -d "${_tmp%/}/guest.XXXXXX")" || die "cannot make a temporary directory"
@@ -162,18 +184,19 @@ $stage
 $wstage" setsid sh -c "$guest_watch" guest-reap "$$" sleep 2147483647 &
   reaper=$!
 fi
-if ! { [ -f "$image" ] && shipyard_fetch_verified "$1" "$sha" "$cache" "$sha.qcow2.xz"; }; then
-  bg shipyard_fetch_verified_any "$sha" "$stage/$sha.qcow2.xz" "$@" || die "cannot fetch $os $arch $version verified from any of: $*"
-  mv -f "$stage/$sha.qcow2.xz" "$image" || die "cannot move the image into $cache"
+if ! { [ -f "$image" ] && shipyard_fetch_verified "$1" "$sha" "$cache" "$sha.$ext"; }; then
+  bg shipyard_fetch_verified_any "$sha" "$stage/$sha.$ext" "$@" || die "cannot fetch $os $arch $version verified from any of: $*"
+  mv -f "$stage/$sha.$ext" "$image" || die "cannot move the image into $cache"
 fi
 rm -rf "$stage"; stage=
 echo "guest: image $os $arch $version ($sha)" >&2
 if [ "$cmd" = fetch ]; then printf '%s\n' "$image"; exit 0; fi
 
-bg xz -dc "$image" > "$T/disk.qcow2" || die "cannot unpack $image"
-qemu-img resize -q "$T/disk.qcow2" "+${GUEST_DISK_GROW:-10G}" || die "cannot grow the guest's disk by ${GUEST_DISK_GROW:-10G}"
+bg "$unpack" -dc "$image" > "$T/disk.$fmt" || die "cannot unpack $image"
+qemu-img resize -q -f "$fmt" "$T/disk.$fmt" "+${GUEST_DISK_GROW:-10G}" || die "cannot grow the guest's disk by ${GUEST_DISK_GROW:-10G}"
 ssh-keygen -q -t ed25519 -N '' -C guest-client -f "$T/key" || die "cannot make the run's key"
 ssh-keygen -q -t ed25519 -N '' -C guest-host -f "$T/host" || die "cannot make the guest's host key"
+if [ "$os" = freebsd ]; then
 mkdir "$T/seed"
 printf 'instance-id: guest-%s\nlocal-hostname: guest\n' "$$" > "$T/seed/meta-data"
 # spec: FreeBSD libexec/nuageinit/nuageinit -- users: an existing user (root) only gains the key; ssh_keys
@@ -190,10 +213,15 @@ case "$iso" in
   (*) "$iso" -quiet -output "$T/seed.iso" -volid cidata -joliet -rock "$T/seed/user-data" "$T/seed/meta-data" ;;
 esac || die "cannot make the NoCloud seed with $iso"
 rm -f "$T/host"
+fi
 bg tar -C "$ws" -cf "$T/in.tar" . || die "cannot pack the workspace $ws"
 
 if [ "$arch" = amd64 ]; then
   if [ "$accel" = kvm ]; then set -- -machine q35 -accel kvm -cpu host; else set -- -machine q35 -accel tcg,thread=multi -cpu max; fi
+  if [ "$os" = netbsd ]; then
+    cp "$efi" "$T/efi.fd" && cp "$(dirname "$efi")/$(basename "$efi" | sed 's/CODE/VARS/')" "$T/vars.fd" || die "cannot stage the UEFI firmware $efi"
+    set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
+  fi
 else
   cp "$efi" "$T/efi.fd" && truncate -s 64M "$T/efi.fd" && truncate -s 64M "$T/vars.fd" || die "cannot stage the UEFI firmware $efi"
   # platform: qemu 10.2.1 with edk2 2025.11 (ubuntu-26.04) hangs the firmware after its banner under -cpu max,
@@ -201,8 +229,9 @@ else
   if [ "$accel" = kvm ]; then set -- -machine virt -accel kvm -cpu host; else set -- -machine virt -accel tcg,thread=multi -cpu neoverse-n1; fi
   set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
 fi
-set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none -serial "file:$T/serial.log" \
-  -drive "if=virtio,format=qcow2,file=$T/disk.qcow2" -drive "if=virtio,format=raw,file=$T/seed.iso"
+set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none -drive "if=virtio,format=$fmt,file=$T/disk.$fmt"
+if [ "$os" = freebsd ]; then set -- "$@" -serial "file:$T/serial.log" -drive "if=virtio,format=raw,file=$T/seed.iso"
+else set -- "$@" -serial "unix:$T/console,server=on,wait=off"; fi
 # spec: tests/guest-vm-test.sh -- a port another process holds makes qemu exit at once, naming hostfwd;
 #       the next of five is tried, and the pinned host key keeps a process that holds it from posing as the guest;
 #       setsid puts the watcher and qemu in a session of their own, so a KILL to guest.sh's process group
@@ -214,17 +243,30 @@ while [ -z "$up" ]; do
   [ "$try" -le 5 ] || die "no free port for the guest's ssh after five tries: $(tail -3 "$T/qemu.err")"
   port=$(( 20000 + ($$ * 7 + try * 1013) % 40000 ))
   printf '[127.0.0.1]:%s %s\n' "$port" "$(cut -d' ' -f1,2 "$T/host.pub")" > "$T/known_hosts"
+  rm -f "$T/console"
   setsid sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" \
     -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$port-:22" -device virtio-net-pci,netdev=n0,romfile= > /dev/null 2> "$T/qemu.err" &
   vpid=$!
+  if [ "$os" != freebsd ]; then
+    # spec: scripts/guest-console.py -- it writes the run's keys over the console, then copies the console
+    #       to serial.log until qemu closes it, so it ends with qemu; ssh pinned to the host key it wrote
+    #       is the proof every line arrived
+    python3 -I "$SELF/guest-console.py" "$os" "$T/console" "$T/serial.log" "$T/key.pub" "$T/host" > /dev/null 2> "$T/console.err" &
+    cpid=$!
+  fi
   while :; do
     if ssh -F /dev/null -i "$T/key" -p "$port" -o UserKnownHostsFile="$T/known_hosts" -o StrictHostKeyChecking=yes \
          -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR root@127.0.0.1 true < /dev/null 2> "$T/ssh.err"; then
       up=1; break
     fi
+    if [ -n "$cpid" ] && ! kill -0 "$cpid" 2>/dev/null; then
+      crc=0; wait "$cpid" 2>/dev/null || crc=$?; cpid=
+      [ "$crc" -eq 0 ] || die "the guest's console did not take the run's keys: $(cat "$T/console.err")"
+    fi
     if ! kill -0 "$vpid" 2>/dev/null; then
       wait "$vpid" 2>/dev/null || :
       vpid=
+      if [ -n "$cpid" ]; then kill "$cpid" 2>/dev/null || :; wait "$cpid" 2>/dev/null || :; cpid=; fi
       grep -q hostfwd "$T/qemu.err" && break
       die "qemu exited before the guest came up: $(tail -5 "$T/qemu.err"; tail -20 "$T/serial.log" 2>/dev/null)"
     fi
@@ -233,6 +275,7 @@ while [ -z "$up" ]; do
   done
 done
 echo "guest: $os $arch $version up under $accel in $(( $(date +%s) - started ))s" >&2
+rm -f "$T/host"
 g() { ssh -F /dev/null -i "$T/key" -p "$port" -o UserKnownHostsFile="$T/known_hosts" -o StrictHostKeyChecking=yes \
         -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o LogLevel=ERROR root@127.0.0.1 "$@"; }
 # spec: tests/guest-vm-test.sh -- the stamp is made a second after the workspace lands, so what the script
@@ -242,7 +285,12 @@ bg g 'cat > /root/.guest-script' < "$script" || die "cannot copy $script into th
 {
   printf 'GUEST_OS=%s GUEST_ARCH=%s GUEST_PACKAGES="%s"; export GUEST_OS GUEST_ARCH GUEST_PACKAGES\n' "$os" "$arch" "$packages"
   printf '%s\n' 'set -e; cd /ws'
-  printf '%s\n' 'if [ -n "$GUEST_PACKAGES" ]; then env ASSUME_ALWAYS_YES=yes pkg install -q -y $GUEST_PACKAGES > /dev/null; fi'
+  case "$os" in
+    (freebsd) printf '%s\n' 'if [ -n "$GUEST_PACKAGES" ]; then env ASSUME_ALWAYS_YES=yes pkg install -q -y $GUEST_PACKAGES > /dev/null; fi' ;;
+    # spec: https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/ -- binary packages by uname -p and release
+    #       (x86_64/11.1, aarch64/11.1); pkg_add of jq took 4s on pet (2026-12-23)
+    (netbsd) printf '%s\n' 'if [ -n "$GUEST_PACKAGES" ]; then env PKG_PATH="https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -d_ -f1)/All" /usr/sbin/pkg_add $GUEST_PACKAGES > /dev/null; fi' ;;
+  esac
   printf '%s\n' 'exec sh -e /root/.guest-script < /dev/null'
 } > "$T/runner"
 rc=0

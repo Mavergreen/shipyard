@@ -464,3 +464,6 @@ regular files and directories come back: a link, a device, a `../` or absolute n
 refuses the copy-back, and a file arrives by rename, never written through a hardlink. The run needs no
 root and refuses it (only `guest.sh setup`, which installs qemu, takes it). `guest.sh fetch` only
 fetches the image, verified.
+
+`--os netbsd --arch amd64` boots NetBSD's own pinned live image the same way, through OVMF, and sets it
+up for the run over its serial console: nothing is built or redistributed. `--packages` uses `pkg_add`.

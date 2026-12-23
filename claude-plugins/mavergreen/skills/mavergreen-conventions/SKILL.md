@@ -1127,9 +1127,9 @@ workspace; the `guest` action wraps it:
             ./<short>-<ver>/bin/<tool> --version
 ```
 
-- **The rows:** linux riscv64, and freebsd amd64 and arm64. netbsd and openbsd wait for
-  Mavergreen/guest-images (QUEUE 349), since upstream publishes no image to boot. linux x86_64 and arm64
-  are no guests: they run on `ubuntu-24.04` and `ubuntu-24.04-arm` themselves.
+- **The rows:** linux riscv64, freebsd amd64 and arm64, and netbsd amd64. netbsd arm64 and openbsd
+  come next, the same way (QUEUE 349). linux x86_64 and arm64 are no guests: they run on `ubuntu-24.04`
+  and `ubuntu-24.04-arm` themselves.
 - **FreeBSD is a virtual machine, not a chroot** (`guest-vm.sh`, which `guest.sh` hands it to). It boots
   FreeBSD's own BASIC-CLOUDINIT image, fetched from download.freebsd.org, or archive.freebsd.org once a
   release has moved there, and nothing is mirrored or redistributed. It runs under qemu-system: KVM for
@@ -1146,6 +1146,15 @@ workspace; the `guest` action wraps it:
   own and started before the fetch, kill the VM and remove its copy and any half fetch once `guest.sh`
   is gone, however it went. A boot takes about 40s
   on KVM and 3 to 4 minutes under TCG, and `pkg`'s first install about 2 minutes (measured 2026-12-23).
+- **NetBSD boots its own media, set up per run over the serial console**, since NetBSD publishes no
+  cloud image. amd64 boots the release's live image (`NetBSD-V-amd64-live.img.gz`, an installed system)
+  from cdn.netbsd.org, or archive.netbsd.org once the release moves, through the host's OVMF, whose
+  efiboot reads the serial console. `guest-console.py` answers its boot menu (`consdev com0`), through the
+  reboot `resize_root` makes, logs in as root (the image has no console password) and writes the run's key,
+  its host key and sshd's lines; ssh pinned to that host key is the proof they arrived whole. Nothing is
+  built, mirrored or redistributed. `--packages` installs pkgsrc's binary packages with `pkg_add`. The
+  copy-in, copy-back, watcher and reaper are FreeBSD's. Up in about 36s on KVM, a run of a cc build
+  with jq about 140s (pet, 2026-12-23).
 - **Linux arches** run under qemu-user through binfmt_misc with the F flag, chrooted into Ubuntu's
   `ubuntu-base`. It is glibc, as the family's Linux archives are built. `guest.sh setup` installs the
   binfmt entry from the distro's qemu (`qemu-user-static`, or `qemu-user` and `qemu-user-binfmt` where
@@ -1169,14 +1178,17 @@ workspace; the `guest` action wraps it:
   binary, not the guest; the guest itself is rehearsed only where root and binfmt are, such as a CI run.
 - **Images** are pinned by SHA-256 in `scripts/guest-images.pin` and fetched verified, against the pin
   alone: never against a checksum file read at fetch time, so bytes swapped upstream are refused. No
-  third-party action or image is used.
-- **Renovate moves a FreeBSD version, and the pins bot writes its hash.** A custom datasource reads
-  download.freebsd.org's listing. The hosted Renovate app runs none of our `postUpgradeTasks`, so
+  third-party action or image is used. NetBSD signs no checksum file (its `SHA512` is plain text over
+  HTTPS), so for NetBSD the pinned SHA-256 is the trust anchor: the pins bot vouches for it once, by
+  matching the image to that `SHA512`, and every fetch after checks the pin alone.
+- **Renovate moves a FreeBSD or NetBSD version, and the pins bot writes its hash.** A custom datasource
+  reads download.freebsd.org's or cdn.netbsd.org's listing. The hosted Renovate app runs none of our `postUpgradeTasks`, so
   `guest-pin-fill.yml` does it instead. It runs on every PR, since its required gate is a check, and acts
   only on a `renovate/*` PR that moved the pin and whose every commit GitHub's commits API calls a verified
   one authored by `renovate[bot]` or the pins bot and committed by one of them or `web-flow`, GitHub's
   signer for API commits (an author name or email alone vouches for nothing). With main's scripts,
-  it writes the SHA-256 from that release's `CHECKSUM.SHA256`, only beside a version that moved, and
+  it writes the SHA-256 from that release's `CHECKSUM.SHA256` (for NetBSD, of the image it fetched and
+  matched to the release's `SHA512`), only beside a version that moved, and
   commits it through the contents API as the pins bot, so the commit is verified too; `gitIgnoredAuthors`
   keeps Renovate rebasing the branch. A version that did not move is never re-hashed.
 - **BSD arm64 runs emulated:** `ubuntu-24.04-arm` has no `/dev/kvm` (measured 2026-12-23), so an arm64

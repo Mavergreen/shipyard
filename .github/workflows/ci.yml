@@ -243,6 +243,39 @@ jobs:
           done
           echo "KILL to the group: no qemu and no copy left after $(($(date +%s) - t0))s"
 
+  # spec: scripts/guest-vm.sh -- netbsd amd64 on a real runner: NetBSD's own live image through OVMF, set up
+  #       over the serial console by guest-console.py, a pkgsrc package, cc, and the workspace in and back
+  guest-netbsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
+      - run: printf 'from the host\n' > guest-in
+      - uses: ./.github/actions/guest
+        with:
+          os: netbsd
+          arch: amd64
+          packages: jq
+          script: |
+            [ "$(uname -s)" = NetBSD ]
+            [ "$GUEST_OS $GUEST_ARCH" = "netbsd amd64" ]
+            jq --version > /dev/null
+            printf '#include <stdio.h>\nint main(void) { puts("cc ran"); return 0; }\n' > hello.c
+            cc -o hello hello.c
+            { cat guest-in; ./hello; uname -p; } > guest-out
+      - name: The guest's output came back
+        run: |
+          set -eu
+          cat guest-out
+          grep -qx 'from the host' guest-out
+          grep -qx 'cc ran' guest-out
+          grep -qx x86_64 guest-out
+          [ "$(stat -c %U guest-out)" = "$(id -un)" ]
+
   # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org,
   #       verified against the same pinned hash: 14.3 left it before 2026-12-23
   guest-freebsd-archive:
@@ -268,7 +301,7 @@ jobs:
   required:
     name: required (ci)
     if: always()
-    needs: [linux, package, guest-riscv64, guest-freebsd, guest-freebsd-archive]
+    needs: [linux, package, guest-riscv64, guest-freebsd, guest-freebsd-archive, guest-netbsd]
     permissions:
       contents: read
     runs-on: ubuntu-latest

@@ -1,6 +1,6 @@
 name: Write a moved guest image's hash
 
-# spec: scripts/guest-pin-fill.sh -- Renovate moves a freebsd line's version in scripts/guest-images.pin; this
+# spec: scripts/guest-pin-fill.sh -- Renovate moves a freebsd or netbsd line's version in scripts/guest-images.pin; this
 #       writes the image's SHA-256 beside it as the pins bot, so the bump needs no human
 # platform: the hosted Renovate app runs no postUpgradeTasks of ours (docs.renovatebot.com/mend-hosted/hosted-apps-config,
 #           2026-12-23), so a job commits it, as objc-refresh-commit.yml does. It runs on every PR, with no

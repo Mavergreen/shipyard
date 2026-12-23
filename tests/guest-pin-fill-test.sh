@@ -6,7 +6,9 @@
 #          (even when upstream's checksum for it changed), and refuses a branch with a commit GitHub does not
 #          vouch for as a verified commit by Renovate or the pins bot (a forged author name, an unverified
 #          one), a version that is not MAJOR.MINOR, a checksum file that names the image other than once,
-#          and a release no mirror has. A stub gh stands for GitHub's commits API.
+#          and a release no mirror has. A netbsd line gets the SHA-256 of the image itself, fetched and
+#          matched to the release's SHA512, from the archive when the cdn lacks it, and an image that
+#          does not match is refused. A stub gh stands for GitHub's commits API.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 F="$here/../scripts/guest-pin-fill.sh"
@@ -25,6 +27,13 @@ sums "$w/live" 15.3 "$N" "$M"
 sums "$w/archive" 15.2 "$M" "$M"
 sums "$w/archive" 15.1 "$N" "$N"
 export GUEST_FREEBSD_MIRRORS="file://$w/live file://$w/archive" SHIPYARD_FETCH_BACKOFF=0 SHIPYARD_FETCH_TRIES=1
+if command -v sha512sum > /dev/null 2>&1; then h512() { sha512sum < "$1" | cut -c1-128; }; else h512() { shasum -a 512 < "$1" | cut -c1-128; }; fi
+if command -v sha256sum > /dev/null 2>&1; then h256() { sha256sum < "$1" | cut -c1-64; }; else h256() { shasum -a 256 < "$1" | cut -c1-64; }; fi
+mkdir -p "$w/nbcdn" "$w/nbarchive/NetBSD-11.2/images"
+printf 'netbsd image\n' > "$w/nbarchive/NetBSD-11.2/images/NetBSD-11.2-amd64-live.img.gz"
+printf 'SHA512 (NetBSD-11.2-amd64-install.img.gz) = %s\nSHA512 (NetBSD-11.2-amd64-live.img.gz) = %s\n' "$A$A" \
+  "$(h512 "$w/nbarchive/NetBSD-11.2/images/NetBSD-11.2-amd64-live.img.gz")" > "$w/nbarchive/NetBSD-11.2/images/SHA512"
+export GUEST_NETBSD_MIRRORS="file://$w/nbcdn file://$w/nbarchive"
 # platform: the stub gh answers repos/R/commits/SHA as GitHub would, from the commit's author email:
 #           $w/logins maps an email to the author and committer accounts and the verification GitHub would report
 mkdir -p "$w/bin"
@@ -42,7 +51,7 @@ r="$w/repo"
 git init -q -b main "$r"
 cd "$r"
 mkdir scripts
-printf 'linux riscv64 24.04.5 %s https://example/x.tar.gz\nfreebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\n' "$A" "$A" "$B" > scripts/guest-images.pin
+printf 'linux riscv64 24.04.5 %s https://example/x.tar.gz\nfreebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\nnetbsd amd64 11.1 %s\n' "$A" "$A" "$B" "$A" > scripts/guest-images.pin
 git add -A && git -c user.name=maintainer -c user.email=m@example commit -qm base
 git branch -q base
 bump() {  # spec: $1 = author name, $2 = author email (which the stub gh maps to an account), $3 = sed expression applied to the pin
@@ -63,6 +72,20 @@ out="$(sh "$F" --base base --repo Mavergreen/shipyard 2> "$w/err")" || fail "an 
 [ "$out" = "freebsd arm64 15.1 $N" ] || fail "an archived release wrote '$out'"
 grep -qF "live/15.1-RELEASE/aarch64/Latest/CHECKSUM.SHA256" "$w/err" || fail "the live mirror's miss was not named: $(cat "$w/err")"
 echo "ok: guest-pin-fill reads a release that left download.freebsd.org from the archive"
+git reset -q --hard base
+bump 'renovate[bot]' renovate@example 's/^netbsd amd64 11\.1 /netbsd amd64 11.2 /'
+out="$(sh "$F" --base base --repo Mavergreen/shipyard 2> "$w/err")" || fail "a netbsd bump: $(cat "$w/err")"
+nb="$(h256 "$w/nbarchive/NetBSD-11.2/images/NetBSD-11.2-amd64-live.img.gz")"
+[ "$out" = "netbsd amd64 11.2 $nb" ] || fail "a netbsd bump wrote '$out'"
+grep -qx "netbsd amd64 11.2 $nb" scripts/guest-images.pin || fail "the netbsd line lacks the image's hash: $(cat scripts/guest-images.pin)"
+grep -qF "nbcdn/NetBSD-11.2/images/SHA512" "$w/err" || fail "the cdn's miss was not named: $(cat "$w/err")"
+git reset -q --hard base
+printf 'swapped\n' > "$w/nbarchive/NetBSD-11.2/images/NetBSD-11.2-amd64-live.img.gz"
+bump 'renovate[bot]' renovate@example 's/^netbsd amd64 11\.1 /netbsd amd64 11.2 /'
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && grep -qF "does not match" "$w/err" || fail "a netbsd image that does not match its SHA512: exit $rc, $(cat "$w/err")"
+grep -qx "netbsd amd64 11.2 $A" scripts/guest-images.pin || fail "a refused netbsd image was pinned"
+echo "ok: guest-pin-fill pins a netbsd image's own SHA-256 once it matches the release's SHA512, and refuses one that does not"
 git reset -q --hard base
 bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.4 /'
 rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?

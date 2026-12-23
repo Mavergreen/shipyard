@@ -3,12 +3,15 @@
 #   genisoimage and ssh stubbed (the stub ssh runs the guest's commands on this host, in a directory that
 #   stands for the guest's /), so no KVM and no image are needed
 #   usage: guest-vm-test.sh
-#          guest.sh's freebsd rows fetch the pinned image from the first mirror that serves it verified,
+#          guest.sh's freebsd and netbsd rows fetch the pinned image from the first mirror that serves it verified,
 #          falling back to the archive and never trusting a checksum a mirror serves; refuse a malformed
 #          line; boot it with a seed carrying the run's key and the guest's pinned host key, under KVM
 #          when /dev/kvm is usable and through UEFI for arm64; try another port when one is taken; copy
 #          the workspace in and back, refusing a hostile copy-back whole, with the script's status; and a run killed by TERM, by SIGKILL, or by
-#          SIGKILL to its process group leaves no qemu and no copy of the image.
+#          SIGKILL to its process group leaves no qemu and no copy of the image. A netbsd run boots through
+#          OVMF with no seed: guest-console.py answers a stand-in console's boot menu, through a reboot, and
+#          writes the run's keys there, and ssh is pinned to the host key that arrived; a console that
+#          does not restart sshd fails the run.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 G="$here/../scripts/guest.sh"
@@ -21,9 +24,14 @@ printf 'the image\n' > "$w/image"
 command -v xz > /dev/null 2>&1 && xz -c "$w/image" > "$w/image.xz" || printf 'not xz\n' > "$w/image.xz"
 good="$(sha "$w/image.xz")"
 cp "$w/image.xz" "$w/archive/15.2-RELEASE/amd64/Latest/$f"
-printf 'freebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\n' "$good" "$good" > "$w/pin"
+mkdir -p "$w/nbcdn/NetBSD-11.1/images" "$w/nbarchive/NetBSD-11.1/images"
+nbf=NetBSD-11.1/images/NetBSD-11.1-amd64-live.img.gz
+gzip -c "$w/image" > "$w/image.gz"
+nbgood="$(sha "$w/image.gz")"
+cp "$w/image.gz" "$w/nbarchive/$nbf"
+printf 'freebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\nnetbsd amd64 11.1 %s\n' "$good" "$good" "$nbgood" > "$w/pin"
 export GUEST_IMAGES_PIN="$w/pin" MAVERGREEN_GUEST_CACHE="$w/cache" SHIPYARD_FETCH_BACKOFF=0 SHIPYARD_FETCH_TRIES=1
-export GUEST_FREEBSD_MIRRORS="file://$w/live file://$w/archive"
+export GUEST_FREEBSD_MIRRORS="file://$w/live file://$w/archive" GUEST_NETBSD_MIRRORS="file://$w/nbcdn file://$w/nbarchive"
 expect() {  # spec: $1 = label, $2 = exit status, $3 = phrase on stderr, the rest = guest.sh's arguments
   l=$1 want=$2 phrase=$3; shift 3
   rc=0; sh "$G" "$@" > "$w/out" 2> "$w/err" || rc=$?
@@ -43,13 +51,20 @@ expect "no mirror with the pinned bytes" 1 "cannot fetch freebsd amd64 15.2 veri
 cp "$w/image.xz" "$w/archive/15.2-RELEASE/amd64/Latest/$f"
 rm -f "$w/live/15.2-RELEASE/amd64/Latest/$f"
 echo "ok: a freebsd image comes verified from the first mirror that has the pinned bytes, the archive included"
+printf 'swapped\n' > "$w/nbcdn/$nbf"
+expect "a netbsd release the cdn serves swapped and the archive has" 0 "nbcdn/$nbf" fetch --os netbsd --arch amd64
+[ "$(cat "$w/out")" = "$w/cache/$nbgood.img.gz" ] && cmp -s "$w/cache/$nbgood.img.gz" "$w/image.gz" \
+  || fail "netbsd fetch printed '$(cat "$w/out")'"
+rm -f "$w/nbcdn/$nbf"
+echo "ok: a netbsd image comes verified from cdn.netbsd.org, else the archive, against the pin alone"
 printf 'freebsd amd64 15.2 %s https://example/x\n' "$good" > "$w/pin5"
 # spec: tests/guest-vm-test.sh -- assigned apart, since an assignment before a function call outlives it in POSIX sh
 GUEST_IMAGES_PIN="$w/pin5"
 expect "a line with a URL" 64 "not OS ARCH VERSION SHA256" fetch --os freebsd --arch amd64
 GUEST_IMAGES_PIN="$w/pin"
 expect "no such version" 64 "has no freebsd amd64 15.0" fetch --os freebsd --arch amd64 --version 15.0
-expect "netbsd" 64 "Mavergreen/guest-images" run --os netbsd --arch amd64 "$w/pin"
+expect "openbsd" 64 "comes next" run --os openbsd --arch amd64 "$w/pin"
+expect "netbsd arm64" 64 "comes next" run --os netbsd --arch arm64 "$w/pin"
 echo "ok: guest.sh refuses a freebsd line it cannot read, and the BSDs it has no image for"
 if [ "$(uname -s)" != Linux ]; then
   expect "a Mac" 69 "only on a Linux host" run --os freebsd --arch amd64 "$w/pin"
@@ -66,9 +81,48 @@ n=\$(( \$(cat "$w/qemu.n" 2>/dev/null || echo 0) + 1 )); echo \$n > "$w/qemu.n"
 printf '%s\n' "\$*" > "$w/qemu.args.\$n"
 if [ -f "$w/busy" ] && [ \$n = 1 ]; then echo "qemu: -nic user,hostfwd=...: Could not set up host forwarding rule" >&2; exit 1; fi
 echo \$\$ > "$w/qemu.pid"
+sock=\$(printf '%s\n' "\$*" | sed -n 's/.*-serial unix:\([^,]*\),server.*/\1/p')
+[ -z "\$sock" ] || exec python3 -I "$w/console.py" "\$sock" "$w"
 exec sleep 600
 EOF
 cp "$w/bin/qemu-system-x86_64" "$w/bin/qemu-system-aarch64"
+# platform: the stand-in console plays NetBSD's efiboot menu twice (resize_root reboots once) and a root
+#           shell, records what was typed, and keeps the host key it was given for the stub ssh to pin
+cat > "$w/console.py" <<'PY'
+import base64, os, re, socket, sys
+sock, w = sys.argv[1:]
+srv = socket.socket(socket.AF_UNIX); srv.bind(sock); srv.listen(1)
+c, _ = srv.accept()
+def upto(tok):
+    b = b''
+    while not b.endswith(tok):
+        d = c.recv(1)
+        if not d:
+            sys.exit(0)
+        b += d
+    return b
+for _ in range(2):
+    c.sendall(b'Option 1 will be chosen in 5 seconds.\r\n'); upto(b' ')
+    c.sendall(b'Option: [1]:'); upto(b'3\r')
+    c.sendall(b'\r\n> '); upto(b'consdev com0\r'); upto(b'\r')
+    c.sendall(b'> '); upto(b'boot\r')
+c.sendall(b'\r\nNetBSD/amd64 (guest) (constty)\r\n\r\nlogin: '); upto(b'root\r')
+c.sendall(b'netbsd# ')
+lines = []
+while True:
+    l = upto(b'\r')[:-1].decode()
+    lines.append(l)
+    if l.startswith('/etc/rc.d/sshd restart'):
+        c.sendall(b'\r\nGUEST-SSHD-%d-DONE\r\nnetbsd# ' % (1 if os.path.exists(w + '/sshd-fails') else 0))
+        break
+    c.sendall(b'\r\nnetbsd# ')
+t = '\n'.join(lines)
+open(w + '/console-lines', 'w').write(t + '\n')
+k = os.open(w + '/console-hostkey', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+os.write(k, base64.b64decode(''.join(re.findall(r"printf '%s' '([A-Za-z0-9+/=]+)' >> /tmp/.guest-hk", t)))); os.close(k)
+while c.recv(4096):
+    pass
+PY
 printf '#!/bin/sh\nexit 0\n' > "$w/bin/qemu-img"
 for t in xz curl; do
   real="$(command -v "$t")"
@@ -112,7 +166,8 @@ done
 q=\$(cat "$w/qemu.pid" 2>/dev/null) || exit 255
 env kill -0 "\$q" 2>/dev/null || exit 255
 grep -q "hostfwd=tcp:127.0.0.1:\$port-" "$w/qemu.args.\$(cat "$w/qemu.n")" || exit 255
-hk=\$(sed -n 's/^  ed25519_public: \\([^ ]* [^ ]*\\).*/\\1/p' "$w/seedcopy/user-data")
+if [ -f "$w/console-hostkey" ]; then hk=\$(ssh-keygen -y -f "$w/console-hostkey" 2>/dev/null | cut -d' ' -f1,2)
+else hk=\$(sed -n 's/^  ed25519_public: \\([^ ]* [^ ]*\\).*/\\1/p' "$w/seedcopy/user-data"); fi
 [ "\$strict" = yes ] && [ -n "\$kh" ] && [ -n "\$hk" ] && grep -qxF "[127.0.0.1]:\$port \$hk" "\$kh" \
   || { echo "Host key verification failed." >&2; exit 255; }
 case "\$*" in ("cd /ws && find "*) [ ! -f "$w/evil.tar" ] || exec cat "$w/evil.tar" ;; esac
@@ -124,7 +179,7 @@ wait "\$p"
 EOF
 chmod +x "$w/bin/"*
 PATH="$w/bin:$PATH"; export PATH TMPDIR="$w/tmp"
-reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy"; mkdir -p "$w/g/ws"; }
+reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy" "$w/console-"* "$w/sshd-fails" "$w/seedcopy/"*; mkdir -p "$w/g/ws"; }
 printf 'from the host\n' > "$w/ws/in"
 printf 'cat in > out\necho "$GUEST_OS $GUEST_ARCH" > who\n' > "$w/s.sh"
 reset
@@ -155,6 +210,21 @@ grep -q "if=pflash,format=raw,readonly=on,file=" "$w/qemu.args.1" && grep -q -- 
   || fail "arm64 does not boot through UEFI: $(cat "$w/qemu.args.1")"
 [ "$(cat "$w/ws/who")" = "freebsd arm64" ] || fail "arm64's GUEST_ARCH: $(cat "$w/ws/who")"
 echo "ok: a freebsd run returns the script's status, takes another port when one is taken, and boots arm64 through UEFI"
+mkdir -p "$w/ovmf"; printf 'code\n' > "$w/ovmf/OVMF_CODE_4M.fd"; printf 'vars\n' > "$w/ovmf/OVMF_VARS_4M.fd"
+GUEST_OVMF="$w/ovmf/OVMF_CODE_4M.fd"; export GUEST_OVMF
+reset
+expect "netbsd" 0 "up under" run --os netbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+[ "$(cat "$w/ws/out")" = "from the host" ] && [ "$(cat "$w/ws/who")" = "netbsd amd64" ] || fail "netbsd: the workspace did not go in and come back"
+grep -q "if=pflash,format=raw,readonly=on,file=.*/efi.fd" "$w/qemu.args.1" && grep -q -- "-serial unix:" "$w/qemu.args.1" \
+  && grep -q "format=raw,file=.*/disk.raw" "$w/qemu.args.1" && ! grep -q seed.iso "$w/qemu.args.1" \
+  || fail "netbsd does not boot its raw disk through OVMF with a console and no seed: $(cat "$w/qemu.args.1")"
+grep -q "^printf '%s\\\\n' 'ssh-ed25519 [^']*' > /root/.ssh/authorized_keys\$" "$w/console-lines" \
+  && grep -qxF "printf '%s\\n' 'HostKey /etc/ssh/ssh_host_ed25519_key' 'PermitRootLogin prohibit-password' >> /etc/ssh/sshd_config" "$w/console-lines" \
+  || fail "the console was not given the run's key and sshd's lines: $(cat "$w/console-lines")"
+[ -z "$(ls -A "$w/tmp")" ] || fail "a netbsd run left $(ls "$w/tmp")"
+reset; : > "$w/sshd-fails"
+expect "a console where sshd does not restart" 1 "did not take the run's keys" run --os netbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+echo "ok: a netbsd run boots through OVMF, writes the run's keys over the console through a reboot, and pins ssh to them"
 printf 'echo started > started\nsleep 300\n' > "$w/slow.sh"
 gone() {  # spec: $1 = label; no stub qemu and no copy of the image within 10s
   i=0
@@ -273,7 +343,7 @@ hang() {  # spec: $1 = label; SIGKILL guest.sh while the stub xz or curl hangs, 
   env kill -KILL "$p"; wait "$p" 2>/dev/null || :
   rm -f "$w/hang"
   gone "$1"
-  i=0; while ls -A "$w/cache" | grep -qv "^$good.qcow2.xz$"; do
+  i=0; while ls -A "$w/cache" | grep -v "^$nbgood.img.gz$" | grep -qv "^$good.qcow2.xz$"; do
     i=$((i + 1)); [ "$i" -le 10 ] || fail "$1: left in the cache: $(ls -A "$w/cache")"; sleep 1
   done
 }

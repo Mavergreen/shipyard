@@ -40,10 +40,13 @@ runs:
         case "$GUEST_OS_IN-$GUEST_ARCH_IN" in
           (freebsd-amd64) q=qemu-system-x86_64 ;;
           (freebsd-arm64) q=qemu-system-aarch64 ;;
+          (netbsd-amd64) q=qemu-system-x86_64 ;;
           (*) q= ;;
         esac
         if [ -n "$q" ]; then
-          command -v "$q" > /dev/null && command -v genisoimage > /dev/null || sh "$SCRIPTS/guest.sh" setup --os "$GUEST_OS_IN" --arch "$GUEST_ARCH_IN"
+          { command -v "$q" > /dev/null && command -v genisoimage > /dev/null \
+            && { [ "$GUEST_OS_IN" != netbsd ] || [ -f /usr/share/OVMF/OVMF_CODE_4M.fd ]; }; } \
+            || sh "$SCRIPTS/guest.sh" setup --os "$GUEST_OS_IN" --arch "$GUEST_ARCH_IN"
           # spec: scripts/guest-vm.sh -- a runner's /dev/kvm is root:kvm 0660 and the runner user is not in kvm
           if [ -e /dev/kvm ] && ! [ -w /dev/kvm ] && sudo -n true 2> /dev/null; then sudo -n chmod 666 /dev/kvm; fi
         elif [ ! -f "/proc/sys/fs/binfmt_misc/qemu-$GUEST_ARCH_IN" ]; then

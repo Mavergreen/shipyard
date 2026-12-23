@@ -10,6 +10,11 @@
 #          guest_freebsd_mirrors prints the VM-IMAGES roots to try in order, one a line: GUEST_FREEBSD_MIRRORS
 #          (space-separated) when set, else download.freebsd.org's releases, then archive.freebsd.org's
 #          old-releases, where a release moves when it leaves the first.
+#          guest_netbsd_path VERSION ARCH prints a NetBSD image's path under a release root: amd64's live
+#          image (NetBSD-V/images/NetBSD-V-amd64-live.img.gz, an installed system), arm64's gzimg
+#          (NetBSD-V/evbarm-aarch64/binary/gzimg/arm64.img.gz); it refuses VERSION and ARCH as the freebsd
+#          one does. guest_netbsd_mirrors prints the release roots: GUEST_NETBSD_MIRRORS when set, else
+#          cdn.netbsd.org, then archive.netbsd.org's NetBSD-archive, where a release moves.
 #          $guest_watch is the watcher: sh -c "$guest_watch" NAME PID CMD... runs CMD, and KILLs it on HUP,
 #          INT or TERM, and once PID is gone; with GUEST_WATCH_RM set (paths, one a line), it then removes
 #          them, but only when PID is gone, since a living PID cleans up itself. With CMD a long sleep, it
@@ -25,6 +30,19 @@ guest_freebsd_path() {
     (arm64) printf '%s-RELEASE/aarch64/Latest/FreeBSD-%s-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-ufs.qcow2.xz\n' "$1" "$1" ;;
     (*) return 1 ;;
   esac
+}
+guest_netbsd_path() {
+  case "$1" in (''|*[!0-9.]*|.*|*.|*.*.*) return 1 ;; (*.*) ;; (*) return 1 ;; esac
+  case "$2" in
+    (amd64) printf 'NetBSD-%s/images/NetBSD-%s-amd64-live.img.gz\n' "$1" "$1" ;;
+    (arm64) printf 'NetBSD-%s/evbarm-aarch64/binary/gzimg/arm64.img.gz\n' "$1" ;;
+    (*) return 1 ;;
+  esac
+}
+guest_netbsd_mirrors() {
+  # spec: https://archive.netbsd.org/pub/NetBSD-archive/ -- a release cdn.netbsd.org drops is kept there,
+  #       path for path (10.1 and 11.0, measured 2026-12-23)
+  printf '%s\n' ${GUEST_NETBSD_MIRRORS:-https://cdn.netbsd.org/pub/NetBSD https://archive.netbsd.org/pub/NetBSD-archive}
 }
 guest_freebsd_mirrors() {
   # spec: https://www.freebsd.org/releases/ -- a release that reaches end of life leaves download.freebsd.org

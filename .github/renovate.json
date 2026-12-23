@@ -114,11 +114,25 @@
       "datasourceTemplate": "custom.freebsd-vm-images",
       "extractVersionTemplate": "^(?<version>\\d+\\.\\d+)-RELEASE/?$",
       "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The NetBSD release each netbsd line of scripts/guest-images.pin boots (guest-vm.sh), read from cdn.netbsd.org's release listing. Renovate moves the version; guest-pin-fill.yml then fetches the image, checks it against that release's SHA512 and writes its SHA-256 beside it, as the pins bot. The fetch verifies the pinned hash alone.",
+      "managerFilePatterns": ["/^scripts/guest-images\\.pin$/"],
+      "matchStrings": ["netbsd (?:amd64|arm64) (?<currentValue>\\d+\\.\\d+) [0-9a-f]{64}"],
+      "depNameTemplate": "netbsd",
+      "datasourceTemplate": "custom.netbsd-releases",
+      "extractVersionTemplate": "^NetBSD-(?<version>\\d+\\.\\d+)/?$",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
     }
   ],
   "customDatasources": {
     "freebsd-vm-images": {
       "defaultRegistryUrlTemplate": "https://download.freebsd.org/releases/VM-IMAGES/",
+      "format": "html"
+    },
+    "netbsd-releases": {
+      "defaultRegistryUrlTemplate": "https://cdn.netbsd.org/pub/NetBSD/",
       "format": "html"
     }
   },
