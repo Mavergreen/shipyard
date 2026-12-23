@@ -28,7 +28,6 @@ case "$last" in "# spec: shipyard scripts/templates/shared-launcher.sh end"*) ;;
 out="$(env -i PATH=/usr/bin:/bin sh -c ". '$T'" 2>&1)" || fail "sourcing the template with nothing set must succeed: $out"
 [ -z "$out" ] || fail "sourcing the template must only define functions; it printed: $out"
 
-# a demo product's installer around the region: its note(), its variables, and a command to run
 cat > "$w/run.sh" <<EOF
 set -eu
 note() { printf 'NOTE: %s\n' "\$*"; }
@@ -39,7 +38,7 @@ mg_first_run=\${MG_FIRST_RUN-}
 EOF
 run() { sh "$w/run.sh" "$@"; }
 
-# spec: the launcher -- the account's archive ($XDG_DATA_HOME when absolute, else ~/.local/share), then the pkg, then the install command
+# spec: scripts/templates/shared-launcher.sh shared_launcher -- the account's archive ($XDG_DATA_HOME when absolute, else ~/.local/share), then the pkg, then the install command
 run shared_launcher > "$w/launcher.raw"
 grep -q '^archive=\$data/demo-tool/current/bin/demo$' "$w/launcher.raw" || fail "the launcher must name the product's archive: $(cat "$w/launcher.raw")"
 grep -q "curl -fsSL https://github.com/Mavergreen/demo-tool/releases/latest/download/install.sh | sh" "$w/launcher.raw" \
@@ -54,7 +53,7 @@ launch() { env -i PATH=/usr/bin:/bin "$@" "$w/launcher" arg 2>&1; }
 [ "$(launch HOME="$w/home" XDG_DATA_HOME="$w/xdg")" = "xdg-archive arg" ] || fail "an absolute XDG_DATA_HOME's archive must run first"
 [ "$(launch HOME="$w/home")" = "home-archive arg" ] || fail "with no XDG_DATA_HOME, ~/.local/share's archive must run"
 [ "$(launch HOME="$w/home" XDG_DATA_HOME=rel/xdg)" = "home-archive arg" ] || fail "a relative XDG_DATA_HOME must be ignored"
-# spec: QUEUE 347 -- XDG_DATA_HOME set, the archive still under ~/.local/share from before: the pkg runs, else the install command, never silence
+# spec: QUEUE 347, ruling 1 -- XDG_DATA_HOME set, the archive still under ~/.local/share from before: the pkg runs, else the install command, never silence
 fake "$w/pkg/bin/demo" pkg
 [ "$(launch HOME="$w/home" XDG_DATA_HOME="$w/empty")" = "pkg arg" ] || fail "an archive outside XDG_DATA_HOME must fall through to the pkg"
 rm -rf "$w/pkg"
@@ -63,7 +62,7 @@ printf '%s' "$got" | grep -q 'releases/latest/download/install.sh | sh' || fail 
 if got="$(launch HOME=relative)"; then fail "no absolute HOME, XDG_DATA_HOME or pkg must exit nonzero"; fi
 printf '%s' "$got" | grep -q 'To install Demo Tool' || fail "a relative HOME must give the install message; got: $got"
 
-# spec: the instructions -- a command that creates /usr/local/bin/<cmd> exclusively, as root, holding the launcher
+# spec: scripts/templates/shared-launcher.sh shared_instructions -- a command that creates /usr/local/bin/<cmd> exclusively, as root, holding the launcher
 R="$w/root"; mkdir -p "$R"
 instr() { env -i PATH="${P:-/usr/bin:/bin}" HOME="$w/home" MAVERGREEN_INSTALL_ROOT="$R" MG_CMD="${MG_CMD:-demo}" sh "$w/run.sh" shared_instructions; }
 instr > "$w/i1"
@@ -89,7 +88,7 @@ if sh "$w/cmd.local" 2>/dev/null; then fail "the command must refuse a dangling 
 rm "$R/usr/local/bin/demo"
 MG_CMD=demo-x instr | sed -n '$p' | grep -qx 'DEMO_X' || fail "a command with a dash must end its here-document with DEMO_X"
 
-# spec: report_path TARGET LINK SHARE -- the four-way ending: the installation is what PATH finds, or the link is left alone, or the link is off PATH
+# spec: scripts/templates/shared-launcher.sh report_path TARGET LINK SHARE -- the four-way ending: the installation is what PATH finds, or the link is left alone, or the link is off PATH
 share="$w/home/.local/share/demo-tool"; target="$share/current/bin/demo"; link="$w/home/.local/bin/demo"
 mkdir -p "$(dirname "$link")"; ln -sfn "$target" "$link"
 rp() { env -i PATH="$1" HOME="$w/home" MAVERGREEN_INSTALL_ROOT="$R" MG_FIRST_RUN="${FR-}" sh "$w/run.sh" report_path "$target" "$link" "$share"; }
