@@ -6,6 +6,8 @@ RUST_PUB=1792972800
 DAY=86400
 
 setup() {
+  # spec: tests/ingredients-settled.bats "a caller's git environment" -- these override git -C (QUEUE 363)
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
   SCRIPT="$BATS_TEST_DIRNAME/../scripts/ingredients-settled.sh"
   WORK="$(cd -P "$(mktemp -d "${TMPDIR:-/tmp}/ingredients-settled-test.XXXXXX")" && pwd)"
   export GH_FIX="$WORK/gh" GH_LOG="$WORK/gh.log"
@@ -415,4 +417,33 @@ EOF2
   settled $((RECAULK_PUB + 3600))
   [ "$status" -eq 1 ]
   [[ "$output" == *"WAITING Mavergreen/porthole to take clang22 22.1.0-mavericks.4 (it carries recaulk 20261025.1)"* ]] || false
+}
+
+@test "a caller's git environment never reaches the caller's checkout" {
+  c="$WORK/caller"
+  mkdir -p "$c"
+  git -C "$c" init -q
+  git -C "$c" config user.email t@example.com
+  git -C "$c" config user.name t
+  echo a > "$c/f"
+  git -C "$c" add f
+  git -C "$c" commit -qm caller-base
+  echo staged > "$c/g"
+  git -C "$c" add g
+  echo unstaged > "$c/f"
+  head="$(git -C "$c" rev-parse HEAD)"
+  index="$(git -C "$c" ls-files -s | cksum)"
+  tree="$(cat "$c/f" "$c/g" | cksum)"
+  first="$WORK"
+  export GIT_DIR="$c/.git" GIT_WORK_TREE="$c" GIT_INDEX_FILE="$c/.git/index"
+  setup
+  recaulk_bump
+  settled $((RECAULK_PUB + 3600))
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  rm -rf "$first/repo"
+  [ "$(git -C "$c" rev-parse HEAD)" = "$head" ]
+  [ "$(git -C "$c" ls-files -s | cksum)" = "$index" ]
+  [ "$(cat "$c/f" "$c/g" | cksum)" = "$tree" ]
+  [ "$(git -C "$c" log --oneline | wc -l)" -eq 1 ]
+  rm -rf "$first"
 }

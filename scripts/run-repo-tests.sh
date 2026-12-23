@@ -36,10 +36,15 @@
 #          A test with an "# inputs:" line whose key cannot be made runs, and its result line ends
 #          " (no input key: <the library's first line of reason>)". Every test, a ctest preset's
 #          included, sees INPUT_KEY_LIB, the library's absolute path, to source.
+#          No test sees a git variable that points git elsewhere (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE
+#          and the like, as a hook or `git rebase --exec` exports them): they override `git -C`, so a
+#          test's own `git -C "$tmp" commit` would commit into the caller's checkout.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Running a repo's
 #       tests" -- a newly added test file must run the day it lands, not wait for someone to remember
 #       a CI line (macports-legacy-support had 9 test files CI never ran; two had silently rotted).
 set -eu
+# spec: tests/run-repo-tests-git-env-test.sh -- a leaked GIT_DIR made a test commit into the caller's checkout (QUEUE 363)
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_NAMESPACE GIT_PREFIX
 SELF="$(cd "$(dirname "$0")" && pwd)"
 preset=""; strict=0
 for a in "$@"; do

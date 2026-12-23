@@ -1,0 +1,1 @@
+Running a repo's tests from a git hook or rebase no longer changes your own checkout or sweeps up your staged edits.
