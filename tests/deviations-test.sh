@@ -141,6 +141,11 @@ for line in '- cxxabi: a bare cxxabi deviation; exit: never' '- cxxabi:*: every 
   if out="$(sh "$S" "$w" 2>&1)"; then echo "FAIL: a bare cxxabi deviation is refused: [$line] got: $out"; exit 1; fi
   printf '%s\n' "$out" | grep -q 'cxxabi:<install-path glob>' || { echo "FAIL: refusing [$line] names the form: $out"; exit 1; }
 done
+for line in '- libcxx-boundary: a bare deviation; exit: never' '- libcxx-boundary:*: every path; exit: never'; do
+  printf '## Conformance deviations\n%s\n' "$line" > "$w/INGREDIENTS.md"
+  if out="$(sh "$S" "$w" 2>&1)"; then echo "FAIL: a bare libcxx-boundary deviation is refused: [$line] got: $out"; exit 1; fi
+  printf '%s\n' "$out" | grep -q 'libcxx-boundary:<install-path glob>' || { echo "FAIL: refusing [$line] names the form: $out"; exit 1; }
+done
 printf '## Conformance deviations\n- cxxabi:usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib: the family runtime; exit: none, it is the runtime\n' > "$w/INGREDIENTS.md"
 sh "$S" "$w" | grep -qx 'cxxabi usr/local/mavergreen/libcxx22/lib/libc++abi.1.dylib the family runtime; exit: none, it is the runtime' || { echo "FAIL: an install-path glob is a cxxabi scope; got: $(sh "$S" "$w" 2>&1)"; exit 1; }
 # spec: SKILL.md "Conformance deviations" (build-equivalence) -- build-equivalence and build-equivalence-interface name the payload

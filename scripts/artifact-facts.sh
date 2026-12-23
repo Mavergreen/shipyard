@@ -5,7 +5,8 @@
 #          directory and the repo it came from. Deliberately thin: all judgement lives in the
 #          checker, so this can be read in one sitting and the interesting logic stays testable
 #          without fabricating .pkg files. Also emits a `macho` fact per Mach-O slice in every pkg
-#          payload and shipped tarball, and the `cxxabi-defines` and `cxxabi-loads` facts of each, and a
+#          payload and shipped tarball, and the `cxxabi-defines` and `cxxabi-loads` facts of each, the
+#          `libcxx-image` and `libcxx-load` facts of each C++ slice (macho-libcxx.sh), and a
 #          `standalone` fact per <short>-<version>-macos-<arch>.tar.gz, from check-standalone-archive.sh
 #          given --plist with the mavergreen.plist that SHORT's pkg in the dist installs, and --repo the
 #          repo root, whose standalone-text and standalone-install-name deviations it honours; a
@@ -100,6 +101,23 @@ cxxabi_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded). Non-
     esac
   done
 }
+libcxx_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded), $4 = its macho-slices.sh lines. Non-zero, the reason in _mf_why, on abort.
+  _lt="$(mktemp -d "${TMPDIR:-/tmp}/libcxx-facts.XXXXXX")"   # template: 10.9 BSD mktemp requires one
+  _lrc=0; sh "$SELF/macho-libcxx.sh" "$2" > "$_lt/out" 2>"$_lt/err" || _lrc=$?
+  if [ "$_lrc" -ne 0 ] && [ "$_lrc" -ne 1 ]; then
+    _mf_why="cannot read the libc++ facts of $1:$3 (macho-libcxx.sh exit $_lrc): $(sed -n 's/^macho-libcxx: //p' "$_lt/err" | head -1 | sed 's/ could not read .*//')"
+    rm -rf "$_lt"; return 1
+  fi
+  printf '%s\n' "$4" > "$_lt/sl"
+  while read -r _xa _xk _xi _xg _xn _xs; do
+    case "$_xk" in
+      image) _xf="$(awk -v a="$_xa" '$1 == a { print $2; exit }' "$_lt/sl")"
+        printf 'libcxx-image %s %s %s %s %s %s %s %s\n' "$1" "$3" "$_xa" "${_xf:-?}" "$(printf '%s' "$_xi" | enc)" "$_xg" "$_xn" "$_xs" ;;
+      loads) printf 'libcxx-load %s %s %s %s\n' "$1" "$3" "$_xa" "$(printf '%s' "$_xi" | enc)" ;;
+    esac
+  done < "$_lt/out"
+  rm -rf "$_lt"
+}
 # spec: Mavergreen/fleet modern-smoke -- an arm64 slice an '- arm64-pure-go:<glob>: <reason>'
 #       covers is read by macho-pure-go.py, with no codesign, so the checker can prove it on any host.
 pure_go_facts() {  # $1 = artifact name, $2 = file, $3 = its path (encoded), $4 = its macho-slices.sh lines. Non-zero, the reason in _mf_why, on abort.
@@ -146,6 +164,7 @@ macho_facts() {  # $1 = artifact name, $2 = root dir, $3 = path prefix (encoded,
       printf 'macho %s %s %s %s %s %s %s\n' "$1" "$_p" "$_a" "$_ft" "$_mn" "$_sd" "$_sha"
     done
     cxxabi_facts "$1" "$2/$_mf" "$_p" || { rm -f "$_ml"; return 1; }
+    libcxx_facts "$1" "$2/$_mf" "$_p" "$_sl" || { rm -f "$_ml"; return 1; }
     pure_go_facts "$1" "$2/$_mf" "$_p" "$_sl" || { rm -f "$_ml"; return 1; }
     go_trimpath_facts "$1" "$2/$_mf" "$_p" || { rm -f "$_ml"; return 1; }
   done < "$_ml"
