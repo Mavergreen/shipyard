@@ -211,7 +211,7 @@ change components/foo/version 2
     "as_main_version=1.3-mavericks.1 as_main_publish=no as_main_mode=auto as_main_reason=SKIP=deliberate-publish" pull_request refs/pull/7/merge
   GITHUB_ACTOR=a-maintainer LOCAL_RELEASE=true; export GITHUB_ACTOR LOCAL_RELEASE
   want "deliberate-publish: a person's local_release dispatch still publishes" \
-    "version=1.3-mavericks.1 publish=yes mode=local reason=local-release" workflow_dispatch refs/heads/main )
+    "version=1.3-mavericks.1 publish=yes mode=local reason=local-release" workflow_dispatch refs/heads/main ) || exit 1
 cd "$R"
 
 if sh "$S" > /dev/null 2>&1; then echo "FAIL: a missing --product must be a usage error"; exit 1; fi
