@@ -77,6 +77,10 @@ env = rd[0].get("env", {})
 if env.get("DISPATCH_INPUTS") != "${{ toJSON(github.event.inputs) }}" or env.get("EVENT") != "${{ github.event_name }}":
     fail("the runner-loss dispatch must be given the original run's event name and its inputs as JSON")
 if "::warning title=no runner::" not in r: fail("the runner-loss retry must warn 'no runner'")
+# spec: scripts/retry-of-cut.sh -- QUEUE 360: the retry names its original only where the caller declares retry_of
+if 'workflow-declares-input.sh' not in r or ' retry_of' not in r: fail("the runner-loss dispatch must ask whether the caller declares retry_of")
+if 'RETRY_OF="$RUN_ID"' not in r or r.find('RETRY_OF="$RUN_ID"') > r.find("redispatch-release.sh"):
+    fail("the runner-loss dispatch must set RETRY_OF to this run's id before redispatch-release.sh, when retry_of is declared")
 print("ok: retry-release dispatches only on RETRY, with reconcile=true; a lost runner re-dispatches once, re-checked")
 PY
 echo "PASS: retry-release-workflow"

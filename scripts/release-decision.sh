@@ -19,6 +19,8 @@
 #                            publishes, so an auto run (a push, or --as-main for a merge) publishes nothing
 #            SKIP=held       release-hold.sh: a declared hold stops every path above but one:
 #            local-release-over-hold  a local_release dispatch by a person (not a *[bot] actor) publishes N+1
+#            retry-of-cut/<run>  a *[bot] runner-loss retry whose RETRY_OF names that person's cut, vouched for by
+#                            retry-of-cut.sh (a person's dispatch, this sha and workflow, publish=yes); else held
 #          --as-main  what a push of this checkout to main would decide, for a pull request's merge commit: the
 #                     same four answers, printed as as_main_version= as_main_publish= as_main_mode= as_main_reason=
 #                     so no release job reading publish= can take it. It refuses (exit 2) anything that could
@@ -61,7 +63,20 @@ case "$event" in
     actor="${GITHUB_TRIGGERING_ACTOR:-${GITHUB_ACTOR:-}}"
     if sh "$SELF/release-hold.sh" > /dev/null; then
       if [ "$mode" = local ] && [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ] && [ -n "$actor" ]; then
-        case "$actor" in *'[bot]') reason=SKIP=held ;; *) rel=yes; reason=local-release-over-hold ;; esac
+        case "$actor" in
+          # spec: scripts/retry-of-cut.sh -- QUEUE 360: a bot's runner-loss retry finishes a person's cut only when
+          #       retry-of-cut.sh vouches for the run RETRY_OF names; any refusal, said on stderr, keeps the hold
+          *'[bot]')
+            reason=SKIP=held
+            if [ -n "${RETRY_OF:-}" ]; then
+              if vouch="$(sh "$SELF/retry-of-cut.sh" "$RETRY_OF" ${REPO:+--repo "$REPO"})"; then
+                rel=yes; reason="retry-of-cut/$RETRY_OF"
+              else
+                echo "release-decision: retry_of $RETRY_OF keeps the hold: ${vouch#REFUSE=}" >&2
+              fi
+            fi ;;
+          *) rel=yes; reason=local-release-over-hold ;;
+        esac
       else
         reason=SKIP=held
       fi

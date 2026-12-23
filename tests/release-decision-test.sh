@@ -97,6 +97,35 @@ GITHUB_TRIGGERING_ACTOR='github-actions[bot]' GITHUB_ACTOR=a-maintainer LOCAL_RE
 export GITHUB_TRIGGERING_ACTOR GITHUB_ACTOR LOCAL_RELEASE
 want "a bot's local_release dispatch (reconcile, a retry) does not override a hold" \
   "version=1.3-mavericks.2 publish=no mode=local reason=SKIP=held" workflow_dispatch refs/heads/main
+# spec: scripts/retry-of-cut.sh -- QUEUE 360: a runner-loss retry of a person's cut finishes it under the hold, but
+#       only when retry-of-cut.sh vouches for the run its retry_of names; every refusal keeps the hold
+mkdir -p "$w/r360"
+printf '%s\n' '#!/bin/sh' 'case "$2" in' \
+  '  */actions/runs/7) cat "$R360/run" ;;' '  */actions/runs/7/jobs) echo 71 ;;' \
+  '  */check-runs/71/annotations) printf "release decision\tversion=1.3-mavericks.2 publish=yes mode=local reason=local-release-over-hold \n" ;;' \
+  '  *) exit 1 ;;' 'esac' > "$w/r360/gh"
+chmod +x "$w/r360/gh"
+R360="$w/r360"; MAVERICKS_GH="$w/r360/gh"; GITHUB_SHA="$(git rev-parse HEAD)"
+GITHUB_WORKFLOW_REF="Mavergreen/x/.github/workflows/release.yml@refs/heads/main"
+export R360 MAVERICKS_GH GITHUB_SHA GITHUB_WORKFLOW_REF
+printf 'workflow_dispatch\ta-maintainer\t%s\t.github/workflows/release.yml\n' "$GITHUB_SHA" > "$w/r360/run"
+RETRY_OF=7; export RETRY_OF
+want "a bot's retry of a person's cut, vouched for, finishes it under the hold" \
+  "version=1.3-mavericks.2 publish=yes mode=local reason=retry-of-cut/7" workflow_dispatch refs/heads/main
+printf 'workflow_dispatch\tgithub-actions[bot]\t%s\t.github/workflows/release.yml\n' "$GITHUB_SHA" > "$w/r360/run"
+want "a bot's retry of a bot's dispatch stays held" \
+  "version=1.3-mavericks.2 publish=no mode=local reason=SKIP=held" workflow_dispatch refs/heads/main
+grep -qF "retry_of 7 keeps the hold: run 7 was dispatched by github-actions[bot], not a person" "$w/err" \
+  || { echo "FAIL: a refused retry_of does not say why"; cat "$w/err"; exit 1; }
+echo "PASS and says why"
+RETRY_OF=8; export RETRY_OF
+want "a retry_of that cannot be read stays held" \
+  "version=1.3-mavericks.2 publish=no mode=local reason=SKIP=held" workflow_dispatch refs/heads/main
+printf 'workflow_dispatch\ta-maintainer\t%s\t.github/workflows/release.yml\n' "$GITHUB_SHA" > "$w/r360/run"
+RETRY_OF=7; export RETRY_OF
+want "a retry_of never lifts the hold for a push" \
+  "version=1.3-mavericks.1 publish=no mode=auto reason=SKIP=held" push refs/heads/main
+unset RETRY_OF MAVERICKS_GH R360 GITHUB_SHA GITHUB_WORKFLOW_REF
 GITHUB_TRIGGERING_ACTOR=a-maintainer; export GITHUB_TRIGGERING_ACTOR
 want "a person's local_release dispatch overrides a hold" \
   "version=1.3-mavericks.2 publish=yes mode=local reason=local-release-over-hold" workflow_dispatch refs/heads/main

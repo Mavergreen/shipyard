@@ -3328,6 +3328,12 @@ commit's own run publishes, or if another run of the release for the commit is q
 (`runner-retry-still-due.sh`, checked after the wait). A run the retry dispatched is never retried again.
 The re-dispatch carries the original dispatch's inputs (`redispatch-release.sh`, from the run's own
 `github.event.inputs`): recaulk 51127646042 dropped `repackage=true`, so `release-decision.sh` held it.
+Under a hold, a bot's dispatch never publishes, so the retry of a person's cut names that cut: a release
+workflow that may be held declares a `retry_of` dispatch input and passes it to the decision step as
+`RETRY_OF: ${{ inputs.retry_of }}`, the retry sets it to the original run's id, and `release-decision.sh`
+publishes (`retry-of-cut/<run>`) only when `retry-of-cut.sh` finds that run was a person's
+`workflow_dispatch` on this head sha and workflow whose "release decision" annotation said publish=yes;
+anything else, an unreadable run included, stays held (recaulk 51319386031, QUEUE 360).
 Fleet's `retry-covers-runner-loss` warns on a caller without the block above, and `retry-release-called` on a release workflow whose publish waits on a macOS job with no caller at all. Revisit if runner
 losses outlast one retry, or if GitHub starts re-queuing them itself.
 

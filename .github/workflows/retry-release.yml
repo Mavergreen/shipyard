@@ -109,4 +109,14 @@ jobs:
             --jq '.workflow_runs[] | {id, status}' > "$runs"
           due="$(sh "$SHIPYARD_SCRIPTS/runner-retry-still-due.sh" "$HEAD_SHA" "$main" "$runs" "$RUN_ID")"
           if [ "$due" != GO ]; then echo "::notice title=no runner::${due#SKIP=}"; exit 0; fi
+          # spec: scripts/retry-of-cut.sh -- QUEUE 360: where the caller declares retry_of, the retry names this run,
+          #       so release-decision.sh can finish a person's cut under a hold; undeclared, it is not passed (a 422)
+          wf="$RUNNER_TEMP/release-workflow.yml"
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows/$RELEASE_WORKFLOW?ref=$HEAD_SHA" --jq .content | base64 -d > "$wf"
+          rc=0; sh "$SHIPYARD_SCRIPTS/workflow-declares-input.sh" "$wf" retry_of 2>"$RUNNER_TEMP/declares.err" || rc=$?
+          case "$rc" in
+            0) RETRY_OF="$RUN_ID"; export RETRY_OF ;;
+            1) : ;;
+            *) echo "::warning title=no runner::cannot tell whether $RELEASE_WORKFLOW declares retry_of ($(cat "$RUNNER_TEMP/declares.err")); retrying without it, so a held cut stays held" ;;
+          esac
           sh "$SHIPYARD_SCRIPTS/redispatch-release.sh" "$RELEASE_WORKFLOW"

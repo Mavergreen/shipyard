@@ -1,0 +1,1 @@
+When a release a person started under a hold is cut short by a lost build machine, its automatic retry now finishes it, once confirmed as that person's.

@@ -52,6 +52,28 @@ want "a reconcile=true original keeps reconcile" "$base
 reconcile=true"
 run workflow_dispatch '{}' || fail "an empty dispatch"
 want "a dispatch with no inputs passes none" "$base"
+# spec: scripts/retry-of-cut.sh -- QUEUE 360: given RETRY_OF (the caller declares a retry_of input), a dispatched
+#       original's retry also names the run it retries, replacing any retry_of the original carried
+RETRY_OF=51309696093; export RETRY_OF
+run workflow_dispatch '{"repackage":true}' || fail "a retry naming its original runs"
+want "RETRY_OF adds retry_of, sorted with the original's inputs" "$base
+-f
+repackage=true
+-f
+retry_of=51309696093"
+run workflow_dispatch '{"repackage":true,"retry_of":"1"}' || fail "a retry_of in the original"
+want "and replaces a retry_of the original carried" "$base
+-f
+repackage=true
+-f
+retry_of=51309696093"
+run push '' || fail "a push's retry with RETRY_OF"
+want "a push-triggered original gets no retry_of: only a dispatch is a cut" "$base"
+RETRY_OF=7x; export RETRY_OF
+run workflow_dispatch '{"repackage":true}' && fail "a RETRY_OF that is not a run id must fail"
+[ ! -e "$w/args" ] || fail "a bad RETRY_OF must dispatch nothing"
+echo "PASS a RETRY_OF that is not a run id dispatches nothing"
+unset RETRY_OF
 run workflow_dispatch 'not json' && fail "unreadable inputs must fail, not drop them"
 grep -q 'redispatch-release:' "$w/err" || fail "the failure names the script"
 [ ! -e "$w/args" ] || fail "unreadable inputs must dispatch nothing"
