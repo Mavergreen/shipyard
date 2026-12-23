@@ -184,7 +184,7 @@ printf '#!/bin/sh\ngrep -qx 1.2.3 UPSTREAM_VERSION\n' > "$k/tests/version-test.s
 printf '      - run: sh tests/version-test.sh\n' >> "$k/.github/workflows/release.yml"
 printf '      - run: sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest x\n' >> "$k/.github/workflows/release.yml"
 printf '      - run: sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product kilo --version 1 --sha x --publishing no\n' >> "$k/.github/workflows/release.yml"
-printf '  publish:\n    needs: [build]\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n' >> "$k/.github/workflows/release.yml"
+printf '  publish:\n    needs: [build, on-mavericks]\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n' >> "$k/.github/workflows/release.yml"
 printf '  on-mavericks:\n    needs: [build]\n    if: needs.build.outputs.publish == '"'yes'"'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: Mavergreen/mavericks-vm@v1\n' >> "$k/.github/workflows/release.yml"
 sed 's/^on: push$/on: [push, pull_request]/' "$k/.github/workflows/release.yml" > "$k/release.yml.tmp" && mv "$k/release.yml.tmp" "$k/.github/workflows/release.yml"
 printf '#!/bin/sh\n/usr/bin/clang -c x.c\n' > "$k/build/build.sh"
@@ -321,7 +321,7 @@ modern-smoke hotel release.yml:modern-smoke
 modern-smoke lima release.yml:modern-smoke
 no-handwritten-requires kilo build/preinstall-hook.sh
 on-host kilo linux-x86_64
-on-target-on-pr kilo on-mavericks
+publish-needs-on-pr kilo on-mavericks
 release-decision kilo .github/workflows/release.yml
 renovate-extract-literal kilo .github/renovate.json
 retry-release-called charlie .github/workflows/release.yml

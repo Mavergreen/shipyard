@@ -106,6 +106,26 @@ plant() {  # TEXT -- a log with TEXT on its third line
   [ "$status" -eq 2 ]
 }
 
+# spec: .github/workflows/scan-for-key.yml -- a pull request from a fork is given no secrets, so no job in its
+#       run had the key: exit 3 says "nothing to look for, and nothing could carry it", which the workflow
+#       records as not scanned. Anywhere else a missing key stays the usage error above.
+@test "no key on a pull request from a fork is exit 3, not a pass and not an error" {
+  run --separate-stderr env -i PATH="$PATH" SCAN_FORK_PR=yes python3 "$ROOT/scripts/scan_for_key.py" "$T/clean.log"
+  [ "$status" -eq 3 ]
+  [[ "$stderr" == *"fork"* ]] || false
+}
+
+@test "a fork pull request with a key is scanned as any run is" {
+  plant "$KEY"
+  run --separate-stderr env SCAN_FORK_PR=yes SPARKLE_PRIVATE_KEY="$KEY" python3 "$ROOT/scripts/scan_for_key.py" "$T/leak.log"
+  [ "$status" -eq 1 ]
+}
+
+@test "no key with SCAN_FORK_PR anything but yes is still a usage error" {
+  run --separate-stderr env -i PATH="$PATH" SCAN_FORK_PR=no python3 "$ROOT/scripts/scan_for_key.py" "$T/clean.log"
+  [ "$status" -eq 2 ]
+}
+
 @test "a file it cannot read is an error, not a pass" {
   run --separate-stderr scan "$T/no-such.log"
   [ "$status" -eq 2 ]

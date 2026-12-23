@@ -11,7 +11,7 @@
 #          packager, macos-runner, artifact-conformance, modern-smoke, linux-gate, shell-portability's
 #          unchecked-subshell, upstream-literal, tests-enumerated, apple-clang, clone-pinned,
 #          release-decision, version-check-if-merged, sdk-names, retry-release-called (never its info: lines), on-target-acceptance's
-#          on-target-on-pr (one line per 10.9 job a pull request never runs), on-host-acceptance's on-host (one line per <os>-<arch> host archive), and under their own names deviations-valid's unknown keys, linux-gate-runs-notes,
+#          publish-needs-on-pr (one line per job publish needs that a pull request never runs), on-host-acceptance's on-host (one line per <os>-<arch> host archive), and under their own names deviations-valid's unknown keys, linux-gate-runs-notes,
 #          checkout-full-history, upstream-file-both-places, state-recorded-before-appcast, state-recorded,
 #          renovate-extract-literal, hook-no-exit, hook-root-guard, no-handwritten-requires, vm-installs-closure's
 #          vm-hand-list, macos-job-shape's macos-long and macos-unscoped, job-names' job-name and trust-line,
@@ -110,7 +110,7 @@ while read -r repo; do
         -e "s|^\([^ :]*\):[0-9]*: sdk-names: .*|sdk-names $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: retry-release-called: warning: .*|retry-release-called $repo \1|p" \
         -e "s|^[^ ]*:[0-9]*: on-host-acceptance: this repo writes the \([a-z0-9_]*-[a-z0-9_]*\) host archive .*|on-host $repo \1|p" \
-        -e "s|^[^ ]*:[0-9]*: on-target-acceptance: the 10\.9 job \([^ ,]*\),* .*runs only when this run publishes.*|on-target-on-pr $repo \1|p" \
+        -e "s|^[^ ]*:[0-9]*: publish-needs-on-pr: \(warning: \)\{0,1\}the \([A-Za-z0-9.]* \)\{0,1\}job \([^ ]*\) (.*|publish-needs-on-pr $repo \3|p" \
         -e "s|^INGREDIENTS.md:[0-9]*: deviations-valid: \"\([^\"]*\)\" is no deviation any check reads.*|deviations-valid $repo \1|p" \
         -e "s|^[^ ]*:[0-9]*: linux-gate-runs-notes: macOS job \([^ ]*\) starts .*|linux-gate-runs-notes $repo \1|p" \
         -e "s|^[^ ]*:[0-9]*: checkout-full-history: job \([^ ]*\) runs .*|checkout-full-history $repo \1|p" \

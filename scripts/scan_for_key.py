@@ -6,7 +6,8 @@
 
 A directory is scanned file by file, all the way down: a release artifact is a tree (openssh's carries
 dist/pkg-scripts/). Exit 0 when no file carries any, 1 when one does, 2 when it cannot look (no key,
-an unreadable file).
+an unreadable file), 3 when there is no key because the run is a pull request from a fork
+(SCAN_FORK_PR=yes): GitHub gives such a run no secrets, so no job in it had the key to leak.
 
 GitHub masks the literal secret in a log, and nothing else: a trace, a slice, a hex dump or a
 re-encoding goes out as-is, and a public repo's logs are public. So this looks for every 12-byte
@@ -78,6 +79,11 @@ def files_under(paths):
 
 
 def main(argv):
+    if not os.environ.get("SPARKLE_PRIVATE_KEY", "").strip() and len(argv) >= 2 \
+            and os.environ.get("SCAN_FORK_PR") == "yes":
+        print("scan_for_key: a pull request from a fork is given no secrets, so no job in this run had the "
+              "signing key: nothing to look for", file=sys.stderr)
+        return 3
     if not os.environ.get("SPARKLE_PRIVATE_KEY", "").strip() or len(argv) < 2:
         print("scan_for_key: usage: SPARKLE_PRIVATE_KEY=... scan_for_key.py FILE... "
               "(with no key there is nothing to look for, which is not a pass)", file=sys.stderr)

@@ -649,6 +649,10 @@ waits for a green build. That only works if **your repo produces a CI status che
   job skipped there can merge a bump whose push then fails on main and silently does not release, which defeats
   the reason Renovate PRs exist. macOS runner cost is managed by grouping bumps and cancelling superseded runs,
   not by thinning PR gates. Revisit if macOS queue waits stay above about 2 hours for a week.
+  Fleet's `publish-needs-on-pr` holds this: a job publish needs, directly or through other jobs, whose `if:`
+  asks `needs.<v>.outputs.publish == 'yes'` also runs when `needs.<v>.outputs.as_main_publish == 'yes'`
+  (preferred; release-decision.sh `--as-main`) or on every `pull_request`; `- publish-needs-on-pr:<job>: <reason>`
+  excuses one job.
 - A repo with **no build to gate** must set `ignoreTests: true` locally (opt back into blind automerge)
   — this is the one legitimate use; shipyard itself does it.
 - **For a green-gated PR to merge *promptly*, native auto-merge needs BOTH** (either alone is inert):
@@ -2113,7 +2117,10 @@ at the fetch, naming the pin. GitHub's generated archives have been byte-stable 
   plus the files about to be released, for every 12-byte window of the key's secret half as raw
   bytes, hex, and standard/url-safe base64 at each byte alignment (`scan_for_key.py`, which reports
   where, never what). A hit stops the release; the key must then be treated as public. The job runs
-  under `always()` (plus the publish condition): a run that fails *after* signing left public logs
+  under `always()` (plus the publish condition, or the PR's as-main one: `needs.<v>.outputs.publish == 'yes' ||
+  needs.<v>.outputs.as_main_publish == 'yes'`, so a PR runs it as it runs every job publish needs; a PR whose
+  build uploads no artifact has its logs scanned alone, and a PR from a fork, given no secrets, is recorded as
+  not scanned and passes, since no job in it had the key): a run that fails *after* signing left public logs
   written while the key was in use, and they are scanned too — swift-runtime's first org-key bridge
   stopped on a missing notes file right after signing, and without `always()` nothing would have
   scanned it. It is a
@@ -2364,9 +2371,8 @@ hard failure, not just an undeclared one.
 
 **Every product that ships a `.pkg` is installed and run on real 10.9 before it publishes.** That the job exists and
 publish waits for it is fleet's `on-target-acceptance`; what the job covers is the convention below.
-It also runs on the pull request, since a green PR means merging publishes: a 10.9 job (or a job it needs) gated on
-`outputs.publish` also runs when `needs.version-check.outputs.as_main_publish == 'yes'` (preferred) or on every
-`pull_request` (`on-target-acceptance` again; `- on-target:<job>: <reason>` excuses one job).
+It also runs on the pull request, since a green PR means merging publishes, as every job publish needs does
+(`publish-needs-on-pr`, under "A green PR means merging it publishes").
 
 **The job.** A job in `.github/workflows/release.yml` whose steps run `uses: Mavergreen/mavericks-vm@v1`
 (any job name today: `vm-test`, `on-mavericks`, `e2e`; the flag day renames them all `on-target`). It

@@ -2,7 +2,7 @@
 #        no log or released file carries the signing key, and points here for the snippet:
 #        scan:
 #          needs: [build]
-#          if: always() && needs.build.outputs.publish == 'yes'
+#          if: always() && (needs.build.outputs.publish == 'yes' || needs.build.outputs.as_main_publish == 'yes')
 #          permissions: { actions: read, contents: read }   # actions: read = this run's job logs
 #          uses: Mavergreen/shipyard/.github/workflows/scan-for-key.yml@v1
 #          with: { artifact: <the artifact publish-release.yml publishes> }
@@ -65,6 +65,7 @@ jobs:
       - name: Scan the logs and the release files for the signing key
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          SCAN_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'yes' || 'no' }}
         run: |
           set -u
           set +e   # the step runs under bash -e; the scanner's exit status is the answer, not a crash
@@ -73,6 +74,10 @@ jobs:
           set -e
           case $rc in
             0) ;;
+            3) echo "::notice::a pull request from a fork is given no secrets, so no job in this run had the signing key: not scanned"
+               printf 'run %s is a pull request from a fork, given no secrets: not scanned, and nothing in it had the signing key\n' "$GITHUB_RUN_ID" > sparkle-key-scan.txt
+               cat sparkle-key-scan.txt
+               exit 0 ;;
             1) echo "::error::a piece of SPARKLE_PRIVATE_KEY is in this run's logs or release files (above: where, never what). Nothing will be published."
                echo "::error::Treat the key as public: rotate it, and delete this run's logs once it finishes -- gh api -X DELETE repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/logs"
                exit 1 ;;
