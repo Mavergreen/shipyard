@@ -371,8 +371,8 @@ with tarfile.open(sys.argv[1], "w:gz") as t:
     t.addfile(m, io.BytesIO(b"linux"))
     if len(sys.argv) > 3:
         t.add(sys.argv[3], "opt/mavergreen/%s/mavergreen.plist" % sys.argv[2])
-' "$_rel/$1-$2-linux-x86_64.tar.gz" "$1" ${3:+"$3"}
-  ( cd "$_rel" && shasum -a 256 "$1-$2-linux-x86_64.tar.gz" >> SHA256SUMS )
+' "$_rel/$1-${2#v}-linux-x86_64.tar.gz" "$1" ${3:+"$3"}
+  ( cd "$_rel" && shasum -a 256 "$1-${2#v}-linux-x86_64.tar.gz" >> SHA256SUMS )
 }
 mg() { printf '%s\n' "$w/root/usr/local/mavergreen/$1"; }
 noinstaller() { ! grep -q installer "$w/log"; }
@@ -389,6 +389,19 @@ run a@1
   || fail "linux_tarball: neither the archive digest nor the tree-verified stamp is installed"
 noinstaller && [ "$(cat "$w/installed")" = "a 1" ] || fail "linux_tarball: no installer runs, and a 1 is recorded"
 [ -f "$w/cache/arepo/1/a-1.pkg" ] || fail "linux_tarball: an archive with no mavergreen.plist falls back to the pkg's"
+
+# spec: scripts/lib/host-archive.sh shipyard_host_archive_name -- a v-tagged release's archive is named for
+#       its version without the v (drydock's tag v0.15.0 ships drydock-0.15.0-linux-x86_64.tar.gz).
+fresh; release a v1 --version 1; linuxtar a v1; linux
+run a@v1
+[ "$rc" -eq 0 ] || fail "linux_tarball_vtag: exit 0, got $rc: $out"
+[ "$(cat "$(mg a)/bin/tool")" = linux ] || fail "linux_tarball_vtag: a-1-linux-x86_64.tar.gz in release v1 is the archive installed: $out"
+fresh; release a v1 --version 1
+_rel="$w/rel/Mavergreen/arepo/releases/download/v1"; rm -f "$_rel/a-v1.pkg" "$_rel/a.xml"; : > "$_rel/SHA256SUMS"
+linuxtar a v1 "$w/stage/a-v1/root/usr/local/mavergreen/a/mavergreen.plist"; linux
+run a@v1
+[ "$rc" -eq 0 ] && [ "$(cat "$(mg a)/bin/tool")" = linux ] && [ -z "$(find "$w/cache/arepo" -type f 2>/dev/null)" ] \
+  || fail "linux_tarball_vtag_plist: a v-tagged release's archive gives the manifest, and no pkg is fetched: $out"
 
 path_without() {
   _pw="$top/without-$1"

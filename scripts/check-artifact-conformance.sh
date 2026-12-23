@@ -756,20 +756,17 @@ while read -r kind file short ver os arch ext reg; do
     || gf="host-archive ${repository#*/} $short-$os-$arch"
   {
     shipyard_host_archive_findings "$short" "$ver" "$os" "$arch" "$ext" "$expected" "$reg" "${repository#*/}"
-    abis="$(shipyard_host_archive_osabis "$os")"
-    if mach="$(shipyard_host_archive_machine "$arch")" && [ -n "$abis" ]; then
-      awk -v f="$file" -v m="$mach" -v ab=" $abis " -v want="$os-$arch" '
-        $1 == "host-elf" && $2 == f && ($6 == 2 || $6 == 3) && ($3 ~ /(^|\/)(bin|libexec)\// || $3 ~ /\.so(\.[0-9.]+)?$/) {
-          n++
-          if ($4 != 2 || $7 != m || index(ab, " " $5 " ") == 0) {
-            bad++
-            if (bad <= 5) print $3 " is ELF class " $4 ", OSABI " $5 ", machine " $7 "; a " want " program is class 2 (ELFCLASS64), OSABI " (split(ab, x, " ") > 1 ? "one of " : "") substr(ab, 2, length(ab) - 2) ", machine " m
-          }
-        }
-        END {
-          if (!n) print "it carries no " want " program: no ELF executable or shared object under bin/ or libexec/, nor a .so"
-          if (bad > 5) print "and " bad - 5 " more such files"
-        }' "$facts"
+    n=0; bad=0
+    while read -r k f p cls abi typ mch; do
+      [ "$k" = host-elf ] && [ "$f" = "$file" ] && shipyard_host_archive_program "$p" "$typ" || continue
+      n=$((n + 1))
+      m="$(shipyard_host_archive_program_finding "$os" "$arch" "$p" "$cls" "$abi" "$mch")"
+      [ -n "$m" ] || continue
+      bad=$((bad + 1)); [ "$bad" -gt 5 ] || printf '%s\n' "$m"
+    done < "$facts"
+    if shipyard_host_archive_machine "$arch" >/dev/null && [ -n "$(shipyard_host_archive_osabis "$os")" ]; then
+      [ "$n" -gt 0 ] || echo "it carries no $os-$arch program: no ELF executable or shared object under bin/ or libexec/, nor a .so"
+      [ "$bad" -le 5 ] || echo "and $((bad - 5)) more such files"
     fi
   } | while IFS= read -r m; do
     echo "::warning::conformance: host-archive: $file: $(dec "$m")${gf:+ (grandfathered: $gf)}"

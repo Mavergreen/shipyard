@@ -167,17 +167,12 @@ fat_host_macho() {
 #       file a host archive carries, its header read with od: EI_CLASS, EI_OSABI, e_type and e_machine,
 #       in the byte order EI_DATA names. Which files are judged is the checker's call.
 host_elf_facts() {  # $1 = archive name, $2 = its extracted tree. Non-zero, the reason in _he_why, on abort.
-  _he_a="$1"; _he_d="$2"
   _he_l="$(mktemp "${TMPDIR:-/tmp}/host-elf-list.XXXXXX")"   # template: 10.9 BSD mktemp requires one
-  ( cd "$_he_d" && find . -type f ) | sed 's|^\./||' > "$_he_l"
+  ( cd "$2" && find . -type f ) | sed 's|^\./||' > "$_he_l"
   while IFS= read -r _he_f; do
-    [ "$(head -c 4 "$_he_d/$_he_f" | od -An -tx1 | tr -d ' \n')" = 7f454c46 ] || continue
-    # platform: od -tu1 prints one decimal per byte, so the header's fields are words of one line.
-    set -- $(od -An -tu1 -N 20 "$_he_d/$_he_f" | tr '\n' ' ')
-    [ "$#" -eq 20 ] || { rm -f "$_he_l"; _he_why="cannot read the ELF header of $_he_a:$_he_f"; return 1; }
-    if [ "$6" = 2 ]; then _he_t=$((${17} * 256 + ${18})); _he_m=$((${19} * 256 + ${20}))
-    else _he_t=$((${18} * 256 + ${17})); _he_m=$((${20} * 256 + ${19})); fi
-    printf 'host-elf %s %s %s %s %s %s\n' "$_he_a" "$(printf '%s' "$_he_f" | enc)" "$5" "$8" "$_he_t" "$_he_m"
+    _he_rc=0; _he_h="$(shipyard_host_archive_elf "$2/$_he_f")" || _he_rc=$?
+    case "$_he_rc" in 0) ;; 1) continue ;; *) rm -f "$_he_l"; _he_why="cannot read the ELF header of $1:$_he_f"; return 1 ;; esac
+    printf 'host-elf %s %s %s\n' "$1" "$(printf '%s' "$_he_f" | enc)" "$_he_h"
   done < "$_he_l"
   rm -f "$_he_l"
 }

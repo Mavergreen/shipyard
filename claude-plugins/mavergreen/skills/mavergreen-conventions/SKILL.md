@@ -2607,6 +2607,13 @@ is registered to the repo in `scripts/product-names`, and `<version>` is the rel
 without its leading `v`. A Mac archive is the standalone `-macos-<arch>.tar.gz` (below), never `darwin`;
 the arch is never `amd64` or `aarch64`.
 
+**Write one with `stage_host_archive.sh TREE SHORT VERSION OS ARCH OUT.tar.gz`**, never by hand: TREE is
+the product prefix's contents, its `mavergreen.plist` included, and the archive holds it as
+`opt/mavergreen/SHORT/`, where `install-products.sh` and `fetch_product_tar.sh` look for it. It refuses a
+name the convention refuses, an OUT named otherwise, and a tree whose programs do not fit OS-ARCH (below),
+and writes the same bytes from one tree every run. Anything that needs an archive's name asks
+`shipyard_host_archive_name` in `scripts/lib/host-archive.sh` rather than spelling it.
+
 **Conformance reads every such archive** (`scripts/lib/host-archive.sh`, the one reading of the name).
 It warns on a name, version or short that departs from the above, and on programs that do not fit the
 name: every ELF executable or shared object under a `bin/` or `libexec/` directory, and every `.so`,

@@ -32,7 +32,7 @@
 #          and chowned to the caller's numeric uid:gid, or, with no sudo, made directly, failing with exit 1
 #          unless root or DIR/usr/local/mavergreen is writable) and then renamed into place, an older tree
 #          renamed aside first and removed after, so the prefix never holds a partial tree: a release whose SHA256SUMS lists
-#          SHORT-TAG-linux-x86_64.tar.gz installs that archive (fetch_product_tar.sh, on an x86_64 host),
+#          SHORT-VERSION-linux-x86_64.tar.gz (shipyard_host_archive_name: TAG without a leading v) installs that archive (fetch_product_tar.sh, on an x86_64 host),
 #          any other its pkg's usr/local/mavergreen/SHORT payload (fetch_product_pkg.sh), and either way
 #          the pkg's own mavergreen.plist marks it. An archive holding opt/mavergreen/SHORT/mavergreen.plist
 #          supplies that manifest itself, the version and requires included, and its pkg is never
@@ -71,6 +71,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/vercmp.sh"
 . "$SELF/lib/requires.sh"
 . "$SELF/lib/host-arch.sh"
+. "$SELF/lib/host-archive.sh"
 . "$SELF/sdk-pins.sh"
 # spec: tests/install-products-test.sh -- which requires-on-host entries a run takes: none on Linux,
 #       every one for a volume other than /, else the entries for the host's hardware arch.
@@ -180,7 +181,7 @@ manifest() {
   _w="$T/w/$1@$3"
   rm -rf "$_w"; mkdir -p "$_w" "$_cache" || die "$1 $3: cannot make $_w or $_cache"
   shipyard_curl --quiet "$_base/SHA256SUMS" "$_w/SHA256SUMS" || die "$1 $3: could not fetch $_base/SHA256SUMS: $shipyard_curl_why"
-  _tar="$1-$3-linux-x86_64.tar.gz"
+  _tar="$(shipyard_host_archive_name "$1" "$3" linux x86_64)" || die "$1 $3: no host archive name for this tag"
   if [ "$HOST" = linux ] && [ "$(uname -m)" = x86_64 ] && listed "$_w/SHA256SUMS" "$_tar"; then
     _tc="${MAVERGREEN_TAR_CACHE:-$HOME/.cache/mavergreen-tars}/$2/$3"
     shipyard_fetch_verified "$_base/$_tar" "$_ls" "$_tc" "$_tar" || die "$1 $3: could not fetch and verify $_base/$_tar${shipyard_fetch_why:+: $shipyard_fetch_why}"
@@ -422,7 +423,7 @@ commit() {
   rm -f "$lk"; lk=""
 }
 linux_install() {
-  _tag="$(cat "$T/tag/$1")"; _pkg="$(cat "$T/pkg/$1")"; _tar="$1-$_tag-linux-x86_64.tar.gz"
+  _tag="$(cat "$T/tag/$1")"; _pkg="$(cat "$T/pkg/$1")"; _tar="$(shipyard_host_archive_name "$1" "$_tag" linux x86_64)" || die "$1 $_tag: no host archive name for this tag"
   prefix "$1" "$2" || return 0
   if listed "$T/m/$1@$_tag.sums" "$_tar"; then
     [ "$(uname -m)" = x86_64 ] || die "$1 $2: the release's Linux archive is $_tar, and this host is $(uname -m)"

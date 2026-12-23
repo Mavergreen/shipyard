@@ -1,7 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: fetch_product_tar.sh [--platform PLATFORM] [--thin ARCH] SHORT VERSION DEST
-#          The PLATFORM archive (default linux-x86_64; macos-x86_64, macos-arm64 or macos-universal for a
+#          The PLATFORM archive (default linux-x86_64, else another OS-ARCH host archive; macos-x86_64, macos-arm64 or macos-universal for a
 #          standalone archive) of a pinned Mavergreen release, unpacked to DEST and verified against that
 #          release's own SHA256SUMS, fetched afresh on every call; an archive SHA256SUMS does not list fails.
 #          The release is the tag VERSION, or, only when that tag's SHA256SUMS cannot be fetched, VERSION with
@@ -38,11 +38,13 @@ while [ "${DEST%/}" != "$DEST" ]; do DEST=${DEST%/}; done
 case "$DEST" in ''|.|..|/) echo 'fetch_product_tar: unsafe destination' >&2; exit 2 ;; esac
 REPO="$(sh "$SELF/product-name.sh" repo "$SHORT")"
 case "$PLATFORM" in
-  linux-x86_64) TOP="opt/mavergreen/$SHORT" ;;
-  macos-x86_64|macos-arm64|macos-universal) TOP="$SHORT-$BARE" ;;
+  macos-x86_64|macos-arm64|macos-universal) TOP="$SHORT-$BARE"; ASSET="$SHORT-$BARE-$PLATFORM.tar.gz" ;;
+  *-*) TOP="opt/mavergreen/$SHORT"
+    . "$SELF/lib/host-archive.sh"
+    ASSET="$(shipyard_host_archive_name "$SHORT" "$BARE" "${PLATFORM%%-*}" "${PLATFORM#*-}" 2>/dev/null)" \
+      || { echo "fetch_product_tar: unknown platform '$PLATFORM'" >&2; exit 2; } ;;
   *) echo "fetch_product_tar: unknown platform '$PLATFORM'" >&2; exit 2 ;;
 esac
-ASSET="$SHORT-$BARE-$PLATFORM.tar.gz"
 . "$SELF/mavericks_fetch.sh"
 locked=
 w="$(mktemp -d "${TMPDIR:-/tmp}/fetch_product_tar.XXXXXX")" || { echo 'fetch_product_tar: cannot make a temporary directory' >&2; exit 1; }

@@ -1,0 +1,1 @@
+Linux and BSD downloads can now be packaged by one shared step, and installing a product whose release tag starts with v finds its Linux download.
