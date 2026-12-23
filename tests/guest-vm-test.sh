@@ -7,7 +7,7 @@
 #          falling back to the archive and never trusting a checksum a mirror serves; refuse a malformed
 #          line; boot it with a seed carrying the run's key and the guest's pinned host key, under KVM
 #          when /dev/kvm is usable and through UEFI for arm64; try another port when one is taken; copy
-#          the workspace in and back, with the script's status; and a run killed by TERM, by SIGKILL, or by
+#          the workspace in and back, refusing a hostile copy-back whole, with the script's status; and a run killed by TERM, by SIGKILL, or by
 #          SIGKILL to its process group leaves no qemu and no copy of the image.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -195,8 +195,9 @@ expect "root" 69 "refuses root" run --os freebsd --arch amd64 --workspace "$w/ws
 rm -f "$w/root"
 echo "ok: a freebsd run refuses root"
 mkdir -p "$w/outside"
-evil() {  # spec: $1 = label, $2 = what python3 adds to the archive the guest gives back
-  reset; rm -f "$w/ws/pwn" "$w/outside/pwn"
+snap() { find "$w/ws" "$w/outside" -exec ls -ldin --time-style=+%s.%N {} + | sort; find "$w/ws" "$w/outside" -type f -exec cat {} +; }
+evil() {  # spec: $1 = label, $2 = what python3 puts in the archive the guest gives back; nothing may change
+  reset
   python3 -I - "$w/evil.tar" "$w/outside" "$2" <<'PY'
 import io, sys, tarfile
 out, outside, kind = sys.argv[1:]
@@ -211,26 +212,32 @@ with tarfile.open(out, "w") as t:
     if kind == "symlink":
         add(t, "./esc", b"", type=tarfile.SYMTYPE, linkname=outside)
         add(t, "./esc/pwn")
-    if kind == "setuid": add(t, "./pwn", mode=0o4755)
+    if kind == "hardlink":
+        add(t, "./h", b"", type=tarfile.LNKTYPE, linkname="./linked")
+        add(t, "./h")
+    if kind == "twice":
+        add(t, "./kept", b"one\n"); add(t, "./kept", b"two\n")
     if kind == "device": add(t, "./pwn", b"", type=tarfile.CHRTYPE, devmajor=1, devminor=3)
+    if kind == "file-to-dir": add(t, "./kept/inner")
+    if kind == "dir-to-file": add(t, "./adir")
+    if kind == "stage": add(t, "./.guest-stage.1/x")
 PY
+  snap > "$w/before"
   expect "$1" 1 "refused" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
-  [ ! -e "$w/outside/pwn" ] && [ ! -e "$w/pwn" ] || fail "$1: the guest wrote outside the workspace"
+  snap > "$w/after"
+  cmp -s "$w/before" "$w/after" || fail "$1: a refused copy-back changed something: $(diff "$w/before" "$w/after" | head -5)"
   rm -f "$w/evil.tar"
 }
+printf 'mine\n' > "$w/ws/kept"; mkdir -p "$w/ws/adir"; printf 'outside\n' > "$w/outside/linked"; ln "$w/outside/linked" "$w/ws/linked"
 evil "a ../ name" dotdot
 evil "an absolute name" absolute
 evil "a symlink, then a write through it" symlink
-reset
-python3 -I - "$w/evil.tar" <<'PY'
-import io, sys, tarfile
-with tarfile.open(sys.argv[1], "w") as t:
-    i = tarfile.TarInfo("./suid"); i.size = 6; i.mode = 0o6755; t.addfile(i, io.BytesIO(b"pwned\n"))
-PY
-expect "a setuid file" 0 "up under" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
-[ -f "$w/ws/suid" ] && [ -z "$(find "$w/ws/suid" -perm /6000)" ] || fail "a setuid file kept its bits: $(ls -l "$w/ws/suid")"
-rm -f "$w/evil.tar" "$w/ws/suid"
+evil "a hardlink, then a write through it" hardlink
+evil "a name twice" twice
 evil "a device" device
+evil "a file the guest made a directory" file-to-dir
+evil "a directory the guest made a file" dir-to-file
+evil "a name in the copy-back's stage" stage
 ln -s "$w/outside" "$w/ws/esc"
 reset
 python3 -I - "$w/evil.tar" <<'PY'
@@ -238,10 +245,26 @@ import io, sys, tarfile
 with tarfile.open(sys.argv[1], "w") as t:
     i = tarfile.TarInfo("./esc/pwn"); i.size = 6; t.addfile(i, io.BytesIO(b"pwned\n"))
 PY
+snap > "$w/before"
 expect "a write through a symlink already in the workspace" 1 "refused" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
-[ ! -e "$w/outside/pwn" ] || fail "the guest wrote through the workspace's own symlink"
+snap > "$w/after"
+cmp -s "$w/before" "$w/after" || fail "a write through the workspace's own symlink changed something"
 rm -f "$w/evil.tar" "$w/ws/esc"
-echo "ok: a guest's /ws with a ../ or absolute name, a link out or a device is refused whole, and a setuid bit is stripped"
+echo "ok: a guest's /ws with a ../ or absolute name, a link, a device, a name twice or a changed kind is refused before anything is written"
+reset
+python3 -I - "$w/evil.tar" <<'PY'
+import io, sys, tarfile
+with tarfile.open(sys.argv[1], "w") as t:
+    i = tarfile.TarInfo("./linked"); i.size = 4; t.addfile(i, io.BytesIO(b"new\n"))
+    i = tarfile.TarInfo("./suid"); i.size = 6; i.mode = 0o6777; t.addfile(i, io.BytesIO(b"pwned\n"))
+PY
+expect "a file here hardlinked outside" 0 "up under" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+[ "$(cat "$w/outside/linked")" = outside ] || fail "the copy-back wrote through a hardlink to outside the workspace"
+[ "$(cat "$w/ws/linked")" = new ] || fail "the guest's change to a hardlinked file did not arrive"
+[ -f "$w/ws/suid" ] && [ -z "$(find "$w/ws/suid" -perm /6022)" ] || fail "a setuid file kept its bits: $(ls -l "$w/ws/suid")"
+[ -z "$(find "$w/ws" -maxdepth 1 -name '.guest-stage.*')" ] || fail "the copy-back left its stage"
+rm -rf "$w/evil.tar" "$w/ws/suid" "$w/ws/linked" "$w/ws/kept" "$w/ws/adir" "$w/outside"
+echo "ok: a changed file replaces its entry here, never writing through a hardlink, and arrives with no setuid or group/other write"
 hang() {  # spec: $1 = label; SIGKILL guest.sh while the stub xz or curl hangs, and nothing may be left
   reset; rm -f "$w/hanging"; : > "$w/hang"
   sh "$G" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/slow.sh" 2> "$w/err" &

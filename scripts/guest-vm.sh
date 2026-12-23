@@ -13,10 +13,13 @@
 #          copies the workspace (DIR, else the current directory; never /) in at /ws, installs PKGs with
 #          pkg, runs SCRIPT (POSIX sh -e) there as the guest's root with GUEST_OS and GUEST_ARCH set, and
 #          copies /ws back over DIR: what the script made or changed arrives, owned by you; what it
-#          deleted is not deleted in DIR. The copy-back goes through python3's tarfile data filter, which strips
-#          a setuid, setgid or sticky bit and group and other write; an
-#          absolute or ../ name, a link leading out of DIR, or a device or fifo refuses it whole. The
-#          guest is a real VM, not the host's root, and needs no root: run
+#          deleted is not deleted in DIR. Only regular files and directories come back, each under a plain
+#          relative name once: a link, a device, a fifo, an absolute or ../ name, a name twice, a path
+#          through a symlink in DIR, or a file the guest made a directory (or the reverse) refuses the copy
+#          back whole, before anything is written. A file arrives by rename(2) onto its entry, never written
+#          through one, with its mode masked to 0755 and no owner. The copy-back needs a python3 with the
+#          CVE-2025-4517 tarfile fixes (69 without). The guest is a real VM, not the host's root, and needs
+#          no root: run
 #          refuses it (69), and only setup takes it, to install qemu with apt-get. The exit status is the
 #          script's (255 when ssh itself fails). The VM is killed, and its copy and any half fetch
 #          removed, on every exit; once guest.sh is gone however it went (SIGKILL to it or its group
@@ -76,6 +79,27 @@ set +f
   iso=
   for c in genisoimage mkisofs xorriso; do command -v "$c" > /dev/null 2>&1 && { iso=$c; break; }; done
   [ -n "$iso" ] || die "no genisoimage, mkisofs or xorriso to make the NoCloud seed: run guest.sh setup" 69
+  # spec: https://www.cve.org/CVERecord?id=CVE-2025-4517 -- the copy-back reads the guest's archive with
+  #       tarfile, so its python3 must carry the 2025-06 tarfile fixes: upstream 3.9.23, 3.10.18, 3.11.13,
+  #       3.12.11, 3.13.4 or 3.14, or a distro build whose changelog names CVE-2025-4517 (Ubuntu's 3.12.3)
+  pyok="$(python3 -I - <<'PY' 2>&1
+import gzip, os, subprocess, sys, tarfile
+fixed = {(3, 9): 23, (3, 10): 18, (3, 11): 13, (3, 12): 11, (3, 13): 4}
+v = sys.version_info
+if v[:2] >= (3, 14) or v[2] >= fixed.get(v[:2], 1 << 30):
+    print("ok %d.%d.%d" % v[:3]); sys.exit(0)
+try:
+    pkg = subprocess.run(["dpkg-query", "-S", os.path.realpath(tarfile.__file__)], capture_output=True, text=True).stdout.split(":")[0]
+    log = "/usr/share/doc/%s/changelog.Debian.gz" % pkg
+    if pkg and "CVE-2025-4517" in gzip.open(log, "rt", errors="replace").read():
+        print("ok %d.%d.%d (%s names CVE-2025-4517)" % (v[:3] + (log,))); sys.exit(0)
+except (OSError, IndexError):
+    pass
+print("python3 %d.%d.%d lacks the CVE-2025-4517 tarfile fixes" % v[:3])
+sys.exit(1)
+PY
+)" || die "$pyok: the copy-back needs a python3 that has them" 69
+  echo "guest: python3 ${pyok#ok }" >&2
 }
 . "$SELF/mavericks_fetch.sh"
 cache="${MAVERGREEN_GUEST_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest}"
@@ -87,6 +111,7 @@ cleanup() {
   if [ -n "$vpid" ]; then kill -TERM "$vpid" 2>/dev/null || :; wait "$vpid" 2>/dev/null || :; fi
   [ -z "$T" ] || rm -rf "$T"
   [ -z "$stage" ] || rm -rf "$stage"
+  [ -z "${wstage:-}" ] || rm -rf "$wstage"
   if [ -n "$reaper" ]; then kill -TERM "$reaper" 2>/dev/null || :; wait "$reaper" 2>/dev/null || :; fi
 }
 trap cleanup EXIT
@@ -130,8 +155,11 @@ stage="$(mktemp -d "$cache/.stage.$$.XXXXXX")" || die "cannot stage in $cache"
 if [ "$cmd" = run ]; then
   # spec: tests/guest-vm-test.sh -- the reaper starts before anything large is written, in a session of its
   #       own, so SIGKILL to guest.sh or its group, at any step, leaves neither the VM's copy nor a half fetch
+  wstage="$ws/.guest-stage.$$"
+  [ ! -e "$wstage" ] || die "$wstage is in the way of the copy-back's stage"
   GUEST_WATCH_RM="$T
-$stage" setsid sh -c "$guest_watch" guest-reap "$$" sleep 2147483647 &
+$stage
+$wstage" setsid sh -c "$guest_watch" guest-reap "$$" sleep 2147483647 &
   reaper=$!
 fi
 if ! { [ -f "$image" ] && shipyard_fetch_verified "$1" "$sha" "$cache" "$sha.qcow2.xz"; }; then
@@ -219,38 +247,72 @@ rc=0
 bg g 'sh -s' < "$T/runner" || rc=$?
 out='cd /ws && find . ! -path . -cnewer /root/.guest-stamp -print0 > /root/.guest-changed && tar -cf - --no-recursion --null -T /root/.guest-changed'
 if bg g "$out" < /dev/null > "$T/out.tar"; then
-  # spec: https://docs.python.org/3/library/tarfile.html#tarfile.data_filter -- the guest wrote this archive,
-  #       so it is extracted with the data filter, after refusing an absolute name the filter would only
-  #       strip. An absolute or ../ name, a link leading out of the workspace (one already there, or one
-  #       earlier in the archive), or a device or fifo refuses the whole copy-back; a setuid, setgid or
-  #       sticky bit, and the owner, are dropped. Every member is checked before any is written, and a
-  #       file the guest changed replaces the one here (unlinked first, as tar does, so a read-only
-  #       file such as a git pack is replaced, not refused)
-  bg python3 -I - "$ws" "$T/out.tar" > /dev/null <<'PY' || die "refused, or could not, copy /ws back into $ws"
-import sys, tarfile
-if not hasattr(tarfile, "data_filter"):
-    sys.exit("guest: this python3 has no tarfile data filter (3.12, or a 3.8.17+ backport, has one)")
-import os
-dest = sys.argv[1]
-with tarfile.open(sys.argv[2]) as t:
-    ms = t.getmembers()
-    for m in ms:
-        if m.name.startswith("/") or (m.islnk() and m.linkname.startswith("/")):
-            sys.exit("guest: refused /ws from the guest: %r is absolute" % (m.name if m.name.startswith("/") else m.linkname))
-        try:
-            tarfile.data_filter(m, dest)
-        except tarfile.FilterError as e:
-            sys.exit("guest: refused /ws from the guest: %s" % e)
-    for m in ms:
-        if m.isdir():
-            continue
-        p = os.path.join(dest, m.name)
-        if os.path.lexists(p) and not os.path.isdir(p) or os.path.islink(p):
-            os.unlink(p)
-    try:
-        t.extractall(dest, members=ms, filter="data")
-    except tarfile.FilterError as e:
-        sys.exit("guest: refused /ws from the guest: %s" % e)
+  # spec: tests/guest-vm-test.sh -- the guest wrote this archive, so tarfile only reads it: nothing is
+  #       extracted through it. Every member must be a regular file or a directory under a relative name
+  #       with no .. and no duplicate, or the whole copy-back is refused before anything is written; so is
+  #       a member whose path here passes through a symlink, or that is a file where here is a directory or
+  #       the reverse. Files are written fresh into a stage in the workspace (rename(2) needs one
+  #       filesystem, so $T cannot hold it), with modes masked to 0755 and no owner, and each is then
+  #       renamed onto its target: a rename replaces the directory entry, so it never writes through a
+  #       file here hardlinked elsewhere, or a symlink, and nothing here is removed first
+  bg python3 -I - "$ws" "$T/out.tar" "$wstage" > /dev/null <<'PY' || die "refused, or could not, copy /ws back into $ws"
+import os, stat, sys, tarfile
+ws, archive, stage = sys.argv[1:]
+def refuse(why):
+    sys.exit("guest: refused /ws from the guest: %s" % why)
+with tarfile.open(archive) as t:
+    ms, seen = [], set()
+    for m in t.getmembers():
+        n = m.name
+        while n.startswith("./"):
+            n = n[2:]
+        n = n.rstrip("/")
+        parts = n.split("/")
+        if m.name.startswith("/"):
+            refuse("%r is absolute" % m.name)
+        if not n or any(c in ("", ".", "..") for c in parts):
+            refuse("%r is not a plain relative name" % m.name)
+        if parts[0].startswith(".guest-stage."):
+            refuse("%r would land in the copy-back's own stage" % m.name)
+        if not (m.isreg() or m.isdir()):
+            refuse("%r is not a regular file or a directory (a link, a device or a fifo)" % m.name)
+        if n in seen:
+            refuse("%r appears twice" % m.name)
+        seen.add(n)
+        ms.append((n, m))
+    for n, m in ms:
+        parts = n.split("/")
+        for k in range(1, len(parts) + (1 if m.isdir() else 0)):
+            q = os.path.join(ws, *parts[:k])
+            if os.path.islink(q):
+                refuse("%r passes through the symlink %s here" % (m.name, q))
+            if os.path.lexists(q) and not os.path.isdir(q):
+                refuse("%r needs %s to be a directory, and here it is a file" % (m.name, q))
+        q = os.path.join(ws, n)
+        if m.isreg() and os.path.isdir(q) and not os.path.islink(q):
+            refuse("%r is a file in the guest, and here %s is a directory" % (m.name, q))
+    os.mkdir(stage, 0o700)
+    for k, (n, m) in enumerate(ms):
+        if m.isreg():
+            src = t.extractfile(m)
+            f = os.path.join(stage, str(k))
+            with open(f, "xb") as out:
+                while True:
+                    b = src.read(1 << 20)
+                    if not b:
+                        break
+                    out.write(b)
+            os.chmod(f, (m.mode & 0o755) | 0o600)
+    for k, (n, m) in enumerate(ms):
+        q = os.path.join(ws, n)
+        parts = n.split("/")
+        for d in range(1, len(parts) + (1 if m.isdir() else 0)):
+            p = os.path.join(ws, *parts[:d])
+            if not os.path.isdir(p):
+                os.mkdir(p, 0o755)
+        if m.isreg():
+            os.rename(os.path.join(stage, str(k)), q)
+    os.rmdir(stage)
 PY
 else
   echo "guest: cannot copy /ws back out of the guest" >&2

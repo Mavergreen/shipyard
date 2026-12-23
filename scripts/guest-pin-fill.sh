@@ -4,8 +4,9 @@
 #          Writes the SHA-256 beside each version Renovate moved in PIN (default scripts/guest-images.pin,
 #          relative to the checkout), so a bump needs no human to paste a hash. Refuses unless GitHub says,
 #          through its commits API (gh, with GH_TOKEN), that every commit since the merge-base with REF in
-#          OWNER/NAME is by the account renovate[bot] or mavergreen-pins-bot[bot] and verified: a commit's
-#          author name is whatever its maker typed, so the name alone vouches for nothing. Only a freebsd line
+#          OWNER/NAME is authored by the account renovate[bot] or mavergreen-pins-bot[bot], committed by one of
+#          them or by web-flow (GitHub's signer for API commits), and verified: a commit's author name is
+#          whatever its maker typed, so the name alone vouches for nothing. Only a freebsd line
 #          whose OS ARCH VERSION the merge-base's PIN lacks is written: its hash is read from that
 #          release's CHECKSUM.SHA256, from the first of guest_freebsd_mirrors that serves it, and must name
 #          the image exactly once; a version that is not MAJOR.MINOR in digits is refused before it reaches
@@ -37,12 +38,17 @@ w="$(mktemp -d "${TMPDIR:-/tmp}/guest-pin-fill.XXXXXX")"
 trap 'rm -rf "$w"' EXIT
 git rev-list "$mb..HEAD" > "$w/commits" || refuse "cannot list the commits since $BASE"
 while IFS= read -r c; do
-  who="$(gh api "repos/$REPO/commits/$c" --jq '"\(.author.login // "-") \(.commit.verification.verified)"' 2> "$w/gh.err")" \
+  who="$(gh api "repos/$REPO/commits/$c" --jq '"\(.author.login // "-") \(.committer.login // "-") \(.commit.verification.verified)"' 2> "$w/gh.err")" \
     || refuse "GitHub cannot say who made $c in $REPO: $(head -1 "$w/gh.err")"
-  case "$who" in
-    ('renovate[bot] true'|'mavergreen-pins-bot[bot] true') ;;
-    (*) refuse "commit $c since $BASE is by ${who% *}, verified ${who##* }: not a verified commit by Renovate or the pins bot" ;;
-  esac
+  set -f; set -- $who; set +f
+  # spec: tests/guest-pin-fill-test.sh -- author.login is matched from the author email, which anyone may
+  #       type, and verified vouches for the committer's signature, so the committer counts too: Renovate's
+  #       commits and an App's contents-API commits are committed by web-flow, GitHub's own signer
+  #       (measured on Renovate's 248ca8b and e80811d in shipyard, 2026-12-23)
+  case "$1" in ('renovate[bot]'|'mavergreen-pins-bot[bot]') a=1 ;; (*) a= ;; esac
+  case "$2" in ('renovate[bot]'|'mavergreen-pins-bot[bot]'|web-flow) k=1 ;; (*) k= ;; esac
+  [ -n "$a" ] && [ -n "$k" ] && [ "$3" = true ] \
+    || refuse "commit $c since $BASE is authored by $1, committed by $2, verified $3: not a verified commit by Renovate or the pins bot"
 done < "$w/commits"
 git show "$mb:$PIN" > "$w/old" 2>/dev/null || : > "$w/old"
 : > "$w/new"; : > "$w/wrote"

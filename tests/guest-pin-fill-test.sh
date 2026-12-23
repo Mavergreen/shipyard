@@ -26,15 +26,15 @@ sums "$w/archive" 15.2 "$M" "$M"
 sums "$w/archive" 15.1 "$N" "$N"
 export GUEST_FREEBSD_MIRRORS="file://$w/live file://$w/archive" SHIPYARD_FETCH_BACKOFF=0 SHIPYARD_FETCH_TRIES=1
 # platform: the stub gh answers repos/R/commits/SHA as GitHub would, from the commit's author email:
-#           $w/logins maps an email to the account and verification GitHub would report
+#           $w/logins maps an email to the author and committer accounts and the verification GitHub would report
 mkdir -p "$w/bin"
-printf 'renovate@example renovate[bot] true\npins@example mavergreen-pins-bot[bot] true\nforger@example forger true\nunsigned@example renovate[bot] false\nsomeone@example someone true\n' > "$w/logins"
+printf 'renovate@example renovate[bot] web-flow true\npins@example mavergreen-pins-bot[bot] web-flow true\nforger@example forger forger true\nunsigned@example renovate[bot] web-flow false\nsomeone@example someone someone true\nspoof@example renovate[bot] someone true\n' > "$w/logins"
 cat > "$w/bin/gh" <<EOF
 #!/bin/sh
 [ "\$1" = api ] || exit 2
 sha="\${2##*/}"
 e="\$(git log -1 --format=%ae "\$sha" 2>/dev/null)" || { echo "HTTP 422: No commit found for SHA: \$sha" >&2; exit 1; }
-awk -v e="\$e" '\$1 == e { print \$2, \$3; f = 1 } END { if (!f) print "- false" }' "$w/logins"
+awk -v e="\$e" '\$1 == e { print \$2, \$3, \$4; f = 1 } END { if (!f) print "- - false" }' "$w/logins"
 EOF
 chmod +x "$w/bin/gh"
 PATH="$w/bin:$PATH"; export PATH
@@ -80,16 +80,20 @@ git reset -q --hard base
 bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
 bump 'someone' someone@example 's/x\.tar\.gz/y.tar.gz/'
 rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
-[ "$rc" = 1 ] && grep -qF "is by someone" "$w/err" || fail "a stranger's commit: exit $rc, $(cat "$w/err")"
+[ "$rc" = 1 ] && grep -qF "authored by someone" "$w/err" || fail "a stranger's commit: exit $rc, $(cat "$w/err")"
 grep -qx "freebsd amd64 15.3 $A" scripts/guest-images.pin || fail "a refused branch's pin was written"
 git reset -q --hard base
 bump 'renovate[bot]' forger@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
 rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
-[ "$rc" = 1 ] && grep -qF "is by forger" "$w/err" || fail "a forged author name: exit $rc, $(cat "$w/err")"
+[ "$rc" = 1 ] && grep -qF "authored by forger" "$w/err" || fail "a forged author name: exit $rc, $(cat "$w/err")"
 git reset -q --hard base
 bump 'renovate[bot]' unsigned@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
 rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
 [ "$rc" = 1 ] && grep -qF "verified false" "$w/err" || fail "an unverified commit: exit $rc, $(cat "$w/err")"
+git reset -q --hard base
+bump 'renovate[bot]' spoof@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && grep -qF "committed by someone" "$w/err" || fail "a commit whose author email is Renovate's, committed by someone else: exit $rc, $(cat "$w/err")"
 git reset -q --hard base
 bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.3 /'
 bump 'mavergreen-pins-bot[bot]' pins@example 's/^freebsd arm64 15\.2 /freebsd arm64 15.1 /'
