@@ -146,7 +146,8 @@ set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none -se
 # spec: tests/guest-vm-test.sh -- a port another process holds makes qemu exit at once, naming hostfwd;
 #       the next of five is tried, and the pinned host key keeps a process that holds it from posing as the guest;
 #       setsid puts the watcher and qemu in a session of their own, so a KILL to guest.sh's process group
-#       leaves the watcher to kill qemu and remove the VM's copy
+#       leaves the watcher to kill qemu and remove the VM's copy; romfile= boots the NIC with no option ROM,
+#       which noble's qemu-system-arm lacks (efi-virtio.rom, GHA ubuntu-24.04, 2026-12-23) and UEFI does not need
 try=0 up= started="$(date +%s)" limit="${GUEST_BOOT_TIMEOUT:-900}"
 while [ -z "$up" ]; do
   try=$((try + 1))
@@ -154,7 +155,7 @@ while [ -z "$up" ]; do
   port=$(( 20000 + ($$ * 7 + try * 1013) % 40000 ))
   printf '[127.0.0.1]:%s %s\n' "$port" "$(cut -d' ' -f1,2 "$T/host.pub")" > "$T/known_hosts"
   GUEST_WATCH_RM="$T" setsid sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" \
-    -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$port-:22" > /dev/null 2> "$T/qemu.err" &
+    -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$port-:22" -device virtio-net-pci,netdev=n0,romfile= > /dev/null 2> "$T/qemu.err" &
   vpid=$!
   while :; do
     if ssh -F /dev/null -i "$T/key" -p "$port" -o UserKnownHostsFile="$T/known_hosts" -o StrictHostKeyChecking=yes \
