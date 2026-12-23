@@ -65,7 +65,7 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
 | Copy from | For | Notes |
 |---|---|---|
 | **mavericks-golang** | the whole modern shape: `UPSTREAM_VERSION` + `build/version.sh`, green-gated `release.yml`, `.github/renovate.json` | most complete reference |
-| macho-tools, container-tools | the **deliberate-publish** release model (see below) | when you don't auto-cut on main |
+| avxemu, codex-cli | the **deliberate publish** release model (see below): `release-decision.sh`, then the `workflow_dispatch` gate | when you don't auto-cut on main |
 
 ## shipyard: consume its facilities, never hand-roll them
 
@@ -1051,7 +1051,7 @@ as clang's did):
 
 | auto-cut on a push to `main` | publishes only from a dispatch (or a legacy tag trigger) |
 |---|---|
-| golang, openssh, 1password, signal-desktop, swift, ed25519, clang, ca-certs | macho-tools, container-tools, tailscale, porthole, magic-trackpad2, recaulk, avxemu, codex-cli |
+| golang, openssh, 1password, signal-desktop, swift, ed25519, clang, ca-certs | container-tools, tailscale, porthole, magic-trackpad2, recaulk, avxemu, codex-cli |
 
 tailscale's `release.yml` has no `push: branches:[main]` trigger at all — only tags and
 `workflow_dispatch` — but a push to its `main` that moves `components/**` is still a release:
