@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- Mach-O is read with the pinned clang22's llvm tools
-#   usage: check-pkg-linkage.sh --plist PLIST [--repo DIR] [--line LINE] [--defer-unused] PART...
+#   usage: check-pkg-linkage.sh --plist PLIST [--repo DIR] [--line LINE] [--bundled-list FILE] [--defer-unused] PART...
 #          Judges the Mach-O linkage of a pkg's payload. Each PART is LOC=DIR, an expanded payload
 #          component DIR whose paths install under LOC ("" or relative, e.g. "=/x/root" or
 #          "Library/Application Support/Mavergreen=/x/root2"); every path below is the installed one.
@@ -38,6 +38,12 @@
 #          target slice provides NAME or the slice's own rpath leads under such a prefix, and an
 #          absolute load must be /usr/lib, /System or under such a prefix. A Mach-O whose bytes are
 #          a file of the pinned Sparkle.framework (fetch_sparkle_framework.sh) is not judged. An
+#          --bundled-list FILE, the packaging/<product>.standalone-bundled an archive-first pkg was
+#          derived with (stage_pkg_from_archive.sh's BUNDLED_LIST, "SHORT PATH" lines), excuses an rpath
+#          that leads to /usr/local/mavergreen/<product>/PATH, or under it, for a line whose SHORT is a
+#          declared require: the archive bundles SHORT there, the pkg installs it as that require, and
+#          the image's next rpath finds it (the pkg and the archive ship the same bytes). Such an rpath
+#          when SHORT is not a declared require is a finding; any other rpath is judged as without it.
 #          install name, rpath or load at or under /home/runner, /Users/runner, /private/var/folders,
 #          /var/folders, /tmp, /private/tmp or /var/tmp is a finding no declaration excuses, saying
 #          "build-machine path". Findings go to stderr, one per line, "check-pkg-linkage: <installed
@@ -52,14 +58,15 @@
 # spec: tests/check-pkg-linkage-test.sh
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
-usage='usage: check-pkg-linkage.sh --plist PLIST [--repo DIR] [--line LINE] [--defer-unused] PART...'
-plist=""; repo=.; defer=no; line=""
+usage='usage: check-pkg-linkage.sh --plist PLIST [--repo DIR] [--line LINE] [--bundled-list FILE] [--defer-unused] PART...'
+plist=""; repo=.; defer=no; line=""; bundled=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --defer-unused) defer=yes; shift ;;
     --plist) [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }; plist="$2"; shift 2 ;;
     --repo) [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }; repo="$2"; shift 2 ;;
     --line) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; line="$2"; shift 2 ;;
+    --bundled-list) [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }; bundled="$2"; shift 2 ;;
     --) shift; break ;;
     -*) echo "$usage" >&2; exit 2 ;;
     *) break ;;
@@ -68,6 +75,7 @@ done
 [ -n "$plist" ] && [ $# -ge 1 ] || { echo "$usage" >&2; exit 2; }
 [ -f "$plist" ] || { echo "check-pkg-linkage: no mavergreen.plist at $plist" >&2; exit 2; }
 [ -d "$repo" ] || { echo "check-pkg-linkage: --repo $repo is not a directory" >&2; exit 2; }
+[ -z "$bundled" ] || [ -f "$bundled" ] || { echo "check-pkg-linkage: no bundled list at $bundled" >&2; exit 2; }
 for p in "$@"; do
   case "$p" in *=*) ;; *) echo "$usage" >&2; exit 2 ;; esac
   [ -d "${p#*=}" ] || { echo "check-pkg-linkage: ${p#*=} is not a directory" >&2; exit 2; }
@@ -81,6 +89,16 @@ own="$("$STEVEDORE" plist get "$plist" product 2> "$t/err")" || { echo "check-pk
 mavergreen_requires "$STEVEDORE" "$plist" "$t/err" all > "$t/requires" \
   || { echo "check-pkg-linkage: $own$(cat "$t/err")" >&2; exit 2; }
 reqs="$(sed 's/>=.*//' "$t/requires" | tr '\n' ' ' | sed 's/ $//')"
+: > "$t/bundled"
+if [ -n "$bundled" ]; then
+  . "$SELF/lib/standalone-tree.sh"
+  while read -r _bs _bp || [ -n "$_bs" ]; do
+    [ -n "$_bs" ] || continue
+    case "$_bs" in -*|*[!a-z0-9-]*) echo "check-pkg-linkage: $bundled: '$_bs' is not a short name" >&2; exit 2 ;; esac
+    shipyard_bundled_path "$_bp" || { echo "check-pkg-linkage: $bundled: '$_bs $_bp' is not 'SHORT PATH'" >&2; exit 2; }
+    printf '%s\t/usr/local/mavergreen/%s/%s\n' "$_bs" "$own" "${_bp%/}" >> "$t/bundled"
+  done < "$bundled"
+fi
 _devs="$(sh "$SELF/deviations.sh" "$repo")" || { echo "check-pkg-linkage: $repo/INGREDIENTS.md declares an entry deviations.sh refuses" >&2; exit 2; }
 printf '%s\n' "$_devs" | awk '$1 == "macho-upstream-path" { print $2 }' > "$t/decls"
 upaths="${MAVERGREEN_UPSTREAM_PATHS:-$SELF/upstream-paths}"
@@ -181,7 +199,7 @@ fi
 target_re='/lib/swift[^/]*/macosx/|/lib/clang/[^/]+/lib/darwin/|/sysroot/|[.]sdk/'
 
 awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v target_re="$target_re" \
-    -v fdecls="$t/decls" -v fentries="$t/entries" -v freg="$t/registered" -v fup="$t/upaths" '
+    -v fdecls="$t/decls" -v fentries="$t/entries" -v freg="$t/registered" -v fup="$t/upaths" -v fbundled="$t/bundled" '
   function isbuild(p,   i) { for (i = 1; i <= nb; i++) if (p == bm[i] || index(p, bm[i] "/") == 1) return 1; return 0 }
   function dirn(p) { sub(/\/[^\/]*$/, "", p); return p == "" ? "/" : p }
   function up(p) { sub(/\/[^\/]*$/, "", p); return p }
@@ -324,6 +342,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
   BEGIN {
     nb = split("/home/runner /Users/runner /private/var/folders /var/folders /tmp /private/tmp /var/tmp", bm, " ")
     n = split(reqs, rq, " "); for (i = 1; i <= n; i++) isreq[rq[i]] = 1
+    while ((getline l < fbundled) > 0) { split(l, bf, "\t"); bsh[++nbun] = bf[1]; bpa[nbun] = bf[2] }
     while ((getline l < fdecls) > 0) if (l != "") { dc[++nd] = l; isdecl[l] = 1 }
     while ((getline l < freg) > 0) if (l != "") isreg[l] = 1
     while ((getline l < fup) > 0) {
@@ -404,7 +423,12 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
         else if (ob != "") report(k, "rpath " r " leads to " ob ", registered to " othpub(ob) ", which this pkg does not require")
         else if (cw != "") report(k, "rpath " r " leads through " cw)
         else if (bv != "") report(k, "rpath " r " leads to a directory only through the payload symlink " bv ", which INGREDIENTS.md does not declare as macho-upstream-path:" bv)
-        else report(k, "rpath " r " is dead: it leads to " to ", no directory in the payload and no declared require'"'"'s prefix")
+        else {
+          bi = 0; for (b = 1; b <= nbun; b++) if (to == bpa[b] || index(to, bpa[b] "/") == 1) { bi = b; break }
+          if (bi && (bsh[bi] in isreq)) continue
+          if (bi) report(k, "rpath " r " leads to " to ", where the archive bundles " bsh[bi] ", but " bsh[bi] " is not a declared require")
+          else report(k, "rpath " r " is dead: it leads to " to ", no directory in the payload and no declared require'"'"'s prefix")
+        }
       }
     }
     for (p in ownreg) if (!(p in isdecl)) print "F" FS p FS "-" FS "shipyard'"'"'s scripts/upstream-paths registers " p " to " own ", but INGREDIENTS.md does not declare macho-upstream-path:" p

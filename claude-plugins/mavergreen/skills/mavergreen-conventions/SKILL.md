@@ -2791,6 +2791,16 @@ without building either:
   SHORT[>=FLOOR]]... [--pkg-only SRC=DEST]... STANDALONE_TREE BUNDLED_LIST OUT_TREE` also runs alone;
   a bundle that is not a declared requires, a bundled path the tree lacks, or a pkg-only path the tree
   already has fails, and a failed run leaves no output. codex-cli is the worked example.
+- **A bundled require's rpath stays in the pkg, and the linkage check knows why.** An image in an
+  archive-first product carries an rpath into the archive's `deps/<require>` and one into the
+  require's installed prefix; the pkg derived from the archive drops `deps/`, but the bytes do not
+  change (no relinking, no re-signing, the pkg and the archive identical). So `check-pkg-linkage.sh
+  --bundled-list packaging/<short>.standalone-bundled`, the list `stage_pkg_from_archive.sh` derived
+  the pkg with, excuses an rpath to `/usr/local/mavergreen/<short>/<listed path>`, or under it, when
+  that line's product is a declared require; one whose product is not, and any other dead rpath,
+  still fail. Conformance passes the list itself: `artifact-facts.sh`'s linkage facts call
+  `check-pkg-linkage.sh --bundled-list "$root/packaging/<short>.standalone-bundled"` whenever the repo
+  declares that file. llvm22 (`deps/libcxx22`) is the worked example.
 - **Bundle a requirement from its own standalone archive**, not its pkg: `sh
   "$SHIPYARD_SCRIPTS/fetch_product_tar.sh" --platform <what it ships> SHORT VERSION DEST` (ed25519
   ships `macos-universal`; there is no fallback between platforms). A bundled dylib that keeps its own

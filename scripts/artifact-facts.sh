@@ -18,8 +18,9 @@
 #          kext, kext-exception and excludelist-script facts. A pkg with a manifest gets `linkage <pkg>
 #          ok`, or one `linkage <pkg> fail|buildpath <installed path> <finding>` (both %20-encoded, the
 #          finding led by its arches) per finding of check-pkg-linkage.sh, given every component, the
-#          manifest, its line and --repo the repo root; a finding naming a build-machine path is
-#          buildpath. A `linkage-upstream-unused` fact names each macho-upstream-path no pkg used.
+#          manifest, its line, --repo the repo root and, when the repo declares
+#          packaging/<product>.standalone-bundled, --bundled-list that file; a finding naming a
+#          build-machine path is buildpath. A `linkage-upstream-unused` fact names each macho-upstream-path no pkg used.
 # platform: runs at PACKAGE TIME, on any host that has the artifacts; stevedore reads the pkgs and plists.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Artifact
 #       conformance (checked at package time)" -- distinct in scope from the conventions gate, which
@@ -291,6 +292,11 @@ linkage_facts() {  # the pkg in _lk_pkg, its manifest in _lk_plist, its componen
   [ -n "$_lk_plist" ] || return 0
   set -- --plist "$_lk_plist" --repo "$root" --defer-unused
   [ -z "$_lk_line" ] || set -- "$@" --line "$_lk_line"
+  # An archive-first pkg's images keep the archive's rpaths into its bundled requires: judge them with the
+  # same list stage_pkg_from_archive.sh derived the pkg with.
+  _lk_short="$("$STEVEDORE" plist get "$_lk_plist" product 2>/dev/null || :)"
+  [ -z "$_lk_short" ] || [ ! -f "$root/packaging/$_lk_short.standalone-bundled" ] \
+    || set -- "$@" --bundled-list "$root/packaging/$_lk_short.standalone-bundled"
   while IFS= read -r _lk_p; do set -- "$@" "$_lk_p"; done < "$sa_tmp/parts"
   _lk_rc=0; _lk_out="$(sh "$SELF/check-pkg-linkage.sh" "$@" 2>&1 < /dev/null)" || _lk_rc=$?
   printf '%s\n' "$_lk_out" | sed -n 's|^check-pkg-linkage: macho-upstream-path used: ||p' >> "$sa_tmp/lkused"

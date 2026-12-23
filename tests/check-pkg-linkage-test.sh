@@ -5,7 +5,9 @@
 #          pinned clang22 and 10.9 SDK: system loads, @rpath loads through the file's own rpath, its
 #          loading chain's or a sibling's install name, @executable_path in a bundle and hashed names
 #          pass; an unresolved load, a dead, repeated or undeclared-product rpath, and an absolute load
-#          the payload lacks fail; rpaths into declared requires pass; macho-upstream-path passes a
+#          the payload lacks fail; rpaths into declared requires pass; with --bundled-list, an rpath into
+#          the archive's bundled path of a declared require passes, and one of an undeclared require, or
+#          not in the list, fails; macho-upstream-path passes a
 #          declared symlink and fails a missing or unused one; scripts/upstream-paths passes a load
 #          or rpath at or under a declared require's registered path, fails one registered to a
 #          product not required, naming it, and holds a product's own lines equal to its
@@ -107,6 +109,16 @@ echo "ok: loads resolve through rpaths, loading chains, siblings and bundles"
 
 fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../nowhere
 judge 1 "a dead rpath" "rpath @loader_path/../nowhere is dead: it leads to /$W/nowhere"
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../deps/clang22/lib
+printf 'clang22 deps/clang22\n' > "$w/bundled"; printf 'clang22 deps/other\n' > "$w/bundled-other"
+plist "$P" clang22
+judge 0 "--bundled-list: an rpath into the archive's bundled require, declared in the pkg" - --bundled-list "$w/bundled"
+judge 1 "the same rpath without --bundled-list" "rpath @loader_path/../deps/clang22/lib is dead: it leads to /$W/deps/clang22/lib"
+judge 1 "--bundled-list: a deps path the list does not name" "rpath @loader_path/../deps/clang22/lib is dead" --bundled-list "$w/bundled-other"
+plist "$P"
+judge 1 "--bundled-list: the bundled product is not a declared require" "rpath @loader_path/../deps/clang22/lib leads to /$W/deps/clang22/lib, where the archive bundles clang22, but clang22 is not a declared require" --bundled-list "$w/bundled"
+judge 2 "--bundled-list: no such file" "no bundled list at" --bundled-list "$w/nolist"
+printf 'Clang22 deps/x\n' > "$w/bundled-bad"; judge 2 "--bundled-list: a bad line" "is not a short name" --bundled-list "$w/bundled-bad"
 fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../liQ
 perl -0777 -pi -e 's{\@loader_path/\.\./liQ}{\@loader_path/../lib}g' "$w/p/$W/bin/tool" || fail "perl could not repeat the rpath"
 judge 1 "a repeated rpath" "rpath @loader_path/../lib appears more than once"
@@ -340,6 +352,16 @@ plist "$w/p/$W/mavergreen.plist"; mkdir -p "$w/dist" "$w/repo"
   || fail "stevedore could not build the pkg"
 facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1.0-mavericks.1 "$w/repo" 2> "$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
 printf '%s\n' "$facts" | grep -qx 'linkage w-1.0-mavericks.1.pkg ok' || fail "artifact-facts.sh judges a pkg's linkage ok: $facts"
+tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../deps/clang22/lib
+plist "$w/p/$W/mavergreen.plist" clang22
+"$ST" component --root "$w/p" --identifier dev.mavergreen.w --version 1.0-mavericks.1 --install-location / --mtime 1700000000 --out "$w/dist/w-1.0-mavericks.1.pkg" > /dev/null \
+  || fail "stevedore could not build the pkg"
+facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1.0-mavericks.1 "$w/repo" 2> "$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
+printf '%s\n' "$facts" | grep -q '^linkage w-1.0-mavericks.1.pkg fail .*deps/clang22/lib%20is%20dead' || fail "an archive's deps rpath with no bundled list is dead: $facts"
+mkdir -p "$w/repo/packaging"; printf 'clang22 deps/clang22\n' > "$w/repo/packaging/w.standalone-bundled"
+facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1.0-mavericks.1 "$w/repo" 2> "$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
+printf '%s\n' "$facts" | grep -qx 'linkage w-1.0-mavericks.1.pkg ok' || fail "artifact-facts.sh passes packaging/w.standalone-bundled to the linkage check: $facts"
+rm -rf "$w/repo/packaging"; plist "$w/p/$W/mavergreen.plist"
 tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,/home/runner/lib -Wl,-rpath,@loader_path/../gone
 "$ST" component --root "$w/p" --identifier dev.mavergreen.w --version 1.0-mavericks.1 --install-location / --mtime 1700000000 --out "$w/dist/w-1.0-mavericks.1.pkg" > /dev/null \
   || fail "stevedore could not build the pkg"
