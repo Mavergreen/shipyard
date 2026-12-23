@@ -26,7 +26,8 @@ run() {
 printf '!<arch>\n' > "$w/a.a"
 run sh "$S/macho-cxxabi.sh" "$w/a.a"
 grep -qx llvm-ar "$w/log" || fail "macho-cxxabi.sh read the archive with clang22's llvm-ar"
-printf 'not mach-o' > "$w/f"
+# spec: scripts/lib/mach-nm.sh "shipyard_lipo_should_ask" -- lipo is asked only about a Mach-O magic, so the file has one
+printf '\317\372\355\376not mach-o' > "$w/f"
 run sh "$S/macho-slices.sh" "$w/f"
 grep -qx llvm-lipo "$w/log" || fail "macho-slices.sh read the file with clang22's llvm-lipo"
 mkdir -p "$w/a" "$w/b"; printf a > "$w/a/x"; printf b > "$w/b/x"
