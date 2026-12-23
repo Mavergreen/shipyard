@@ -47,7 +47,7 @@ st="${st#* }"
 alive() { now="$(stat_of)" || return 1; [ "${now%% *}" != Z ] && [ "${now#* }" = "$st" ]; }
 u=
 # spec: tests/guest-test.sh -- trap before the fork: a TERM between the fork and the trap would orphan the command
-trap 't="${u:-$!}"; [ -z "$t" ] || { kill -KILL "$t" 2>/dev/null; wait "$t"; }; exit 143' HUP INT TERM
+trap 't="${u:-$!}"; [ -z "$t" ] || { kill -KILL "$t" 2>/dev/null; wait "$t" 2>/dev/null; }; exit 143' HUP INT TERM
 "$@" &
 u=$!
 gone=

@@ -205,7 +205,9 @@ done
 echo "guest: $os $arch $version up under $accel in $(( $(date +%s) - started ))s" >&2
 g() { ssh -F /dev/null -i "$T/key" -p "$port" -o UserKnownHostsFile="$T/known_hosts" -o StrictHostKeyChecking=yes \
         -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o LogLevel=ERROR root@127.0.0.1 "$@"; }
-bg g 'mkdir -p /ws && tar -C /ws -xpf -' < "$T/in.tar" || die "cannot copy the workspace into the guest"
+# spec: tests/guest-vm-test.sh -- the stamp is made a second after the workspace lands, so what the script
+#       creates or changes is -cnewer than it and what it leaves alone is not: only that comes back
+bg g 'mkdir -p /ws && tar -C /ws -xpf - && sleep 1 && touch /root/.guest-stamp' < "$T/in.tar" || die "cannot copy the workspace into the guest"
 bg g 'cat > /root/.guest-script' < "$script" || die "cannot copy $script into the guest"
 {
   printf 'GUEST_OS=%s GUEST_ARCH=%s GUEST_PACKAGES="%s"; export GUEST_OS GUEST_ARCH GUEST_PACKAGES\n' "$os" "$arch" "$packages"
@@ -215,22 +217,38 @@ bg g 'cat > /root/.guest-script' < "$script" || die "cannot copy $script into th
 } > "$T/runner"
 rc=0
 bg g 'sh -s' < "$T/runner" || rc=$?
-if bg g 'tar -C /ws -cf - .' < /dev/null > "$T/out.tar"; then
+out='cd /ws && find . ! -path . -cnewer /root/.guest-stamp -print0 > /root/.guest-changed && tar -cf - --no-recursion --null -T /root/.guest-changed'
+if bg g "$out" < /dev/null > "$T/out.tar"; then
   # spec: https://docs.python.org/3/library/tarfile.html#tarfile.data_filter -- the guest wrote this archive,
   #       so it is extracted with the data filter, after refusing an absolute name the filter would only
   #       strip. An absolute or ../ name, a link leading out of the workspace (one already there, or one
   #       earlier in the archive), or a device or fifo refuses the whole copy-back; a setuid, setgid or
-  #       sticky bit, and the owner, are dropped
+  #       sticky bit, and the owner, are dropped. Every member is checked before any is written, and a
+  #       file the guest changed replaces the one here (unlinked first, as tar does, so a read-only
+  #       file such as a git pack is replaced, not refused)
   bg python3 -I - "$ws" "$T/out.tar" > /dev/null <<'PY' || die "refused, or could not, copy /ws back into $ws"
 import sys, tarfile
 if not hasattr(tarfile, "data_filter"):
     sys.exit("guest: this python3 has no tarfile data filter (3.12, or a 3.8.17+ backport, has one)")
+import os
+dest = sys.argv[1]
 with tarfile.open(sys.argv[2]) as t:
-    for m in t.getmembers():
+    ms = t.getmembers()
+    for m in ms:
         if m.name.startswith("/") or (m.islnk() and m.linkname.startswith("/")):
             sys.exit("guest: refused /ws from the guest: %r is absolute" % (m.name if m.name.startswith("/") else m.linkname))
+        try:
+            tarfile.data_filter(m, dest)
+        except tarfile.FilterError as e:
+            sys.exit("guest: refused /ws from the guest: %s" % e)
+    for m in ms:
+        if m.isdir():
+            continue
+        p = os.path.join(dest, m.name)
+        if os.path.lexists(p) and not os.path.isdir(p) or os.path.islink(p):
+            os.unlink(p)
     try:
-        t.extractall(sys.argv[1], filter="data")
+        t.extractall(dest, members=ms, filter="data")
     except tarfile.FilterError as e:
         sys.exit("guest: refused /ws from the guest: %s" % e)
 PY

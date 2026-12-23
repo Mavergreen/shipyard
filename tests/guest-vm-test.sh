@@ -115,7 +115,7 @@ grep -q "hostfwd=tcp:127.0.0.1:\$port-" "$w/qemu.args.\$(cat "$w/qemu.n")" || ex
 hk=\$(sed -n 's/^  ed25519_public: \\([^ ]* [^ ]*\\).*/\\1/p' "$w/seedcopy/user-data")
 [ "\$strict" = yes ] && [ -n "\$kh" ] && [ -n "\$hk" ] && grep -qxF "[127.0.0.1]:\$port \$hk" "\$kh" \
   || { echo "Host key verification failed." >&2; exit 255; }
-if [ -f "$w/evil.tar" ] && [ "\$*" = "tar -C /ws -cf - ." ]; then exec cat "$w/evil.tar"; fi
+case "\$*" in ("cd /ws && find "*) [ ! -f "$w/evil.tar" ] || exec cat "$w/evil.tar" ;; esac
 c=\$(printf '%s' "\$*" | sed "s#/ws#$w/g/ws#g; s#/root#$w/g/root#g")
 if [ "\$c" = "sh -s" ]; then sed "s#/ws#$w/g/ws#g; s#/root#$w/g/root#g" > "$w/runner"; set -- "$w/runner"; else set -- -c "\$c"; fi
 { setsid sh "\$@" <&3 3<&- & p=\$!; } 3<&0
@@ -181,6 +181,14 @@ p=$!; started "KILL to the group"
 env kill -KILL -- "-$(cat "$w/gpid")"; wait "$p" 2>/dev/null || :
 gone "KILL to the group"
 echo "ok: a freebsd run killed by TERM, SIGKILL or SIGKILL to its group leaves no qemu and no copy of the image"
+reset
+printf 'old\n' > "$w/ws/kept"; printf 'old\n' > "$w/ws/changed"; chmod 444 "$w/ws/kept" "$w/ws/changed"
+printf 'chmod u+w changed && printf "new\\n" > changed && chmod 444 changed\nmkdir -p made/deep && echo made > made/deep/f\n' > "$w/s-ro.sh"
+expect "read-only files" 0 "up under" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s-ro.sh"
+[ "$(cat "$w/ws/kept")" = old ] && [ "$(cat "$w/ws/changed")" = new ] && [ "$(cat "$w/ws/made/deep/f")" = made ] \
+  || fail "read-only files: kept $(cat "$w/ws/kept"), changed $(cat "$w/ws/changed")"
+chmod 644 "$w/ws/kept" "$w/ws/changed"; rm -rf "$w/ws/kept" "$w/ws/changed" "$w/ws/made"
+echo "ok: only what the guest made or changed comes back, a read-only file it changed replaced, one it left alone untouched"
 reset
 : > "$w/root"
 expect "root" 69 "refuses root" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
