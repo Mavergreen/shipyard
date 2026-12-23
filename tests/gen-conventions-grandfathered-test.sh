@@ -175,7 +175,8 @@ mkdir -p "$work/ha/opt/mavergreen/juliet/bin" "$work/ha/juliet-1/bin"; : > "$wor
 #       timeout on push, a guest job that installs a registered product's pkg by hand, no ## Trust, and a
 #       version check that never asks whether a merge publishes, a script that names a retired SDK, and a
 #       publish that waits on a macOS job with no retry-release.yml caller (charlie's does too), and, run on
-#       pull requests too, a 10.9 guest job that runs only when the run publishes.
+#       pull requests too, a 10.9 guest job that runs only when the run publishes, and a Linux host archive
+#       no on-host job runs.
 #       lima ships a tool that loads a library nothing provides.
 mksrc kilo yes; k="$work/src/kilo"; mkdir -p "$k/tests" "$k/build" "$k/scripts"
 printf '1.2.3\n' > "$k/UPSTREAM_VERSION"
@@ -187,6 +188,7 @@ printf '  publish:\n    needs: [build]\n    runs-on: ubuntu-latest\n    steps:\n
 printf '  on-mavericks:\n    needs: [build]\n    if: needs.build.outputs.publish == '"'yes'"'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: Mavergreen/mavericks-vm@v1\n' >> "$k/.github/workflows/release.yml"
 sed 's/^on: push$/on: [push, pull_request]/' "$k/.github/workflows/release.yml" > "$k/release.yml.tmp" && mv "$k/release.yml.tmp" "$k/.github/workflows/release.yml"
 printf '#!/bin/sh\n/usr/bin/clang -c x.c\n' > "$k/build/build.sh"
+printf '#!/bin/sh\ntar -czf "dist/kilo-$VER-linux-x86_64.tar.gz" opt\n' > "$k/build/package-linux.sh"
 printf '#!/bin/sh\n' > "$k/scripts/clone_pinned.sh"
 printf '#!/bin/sh\nls /usr/local/mavergreen/sdk%s\n' 109 > "$k/scripts/old-sdk.sh"
 printf '# Build ingredients\n\n## Conformance deviations\n\n- no-such-check: a key no rule reads\n' > "$k/INGREDIENTS.md"
@@ -318,6 +320,7 @@ modern-smoke golf release.yml:modern-smoke
 modern-smoke hotel release.yml:modern-smoke
 modern-smoke lima release.yml:modern-smoke
 no-handwritten-requires kilo build/preinstall-hook.sh
+on-host kilo linux-x86_64
 on-target-on-pr kilo on-mavericks
 release-decision kilo .github/workflows/release.yml
 renovate-extract-literal kilo .github/renovate.json

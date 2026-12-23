@@ -2624,6 +2624,15 @@ OS writes (Linux 0 or 3, FreeBSD 9, NetBSD 0 or 2, OpenBSD 0 or 12), and the arc
 one. Other ELF files are not judged: go126-cross and go127-cross ship Go's own testdata, ELF for many
 arches and OSes, under `src/`.
 
+**A repo that writes a Linux host archive runs it on that host before it publishes** (fleet's
+`on-host-acceptance`): a `release.yml` job named `on-host` downloads the run's own archive, unpacks it and
+runs the product, one matrix row per archive; the publish job needs it, and it runs on the pull request too
+(a green PR means merging publishes). A `linux-arm64` row runs on `ubuntu-24.04-arm`. Rows for riscv64 and
+the BSDs wait on shipyard's guest action, so only Linux archives are judged. The rule finds an archive from a
+`stage_host_archive.sh` call or a literal name; a name whose short is a variable (golang's
+`go$GO_LINE-cross-…`) is not judged until that repo stages through `stage_host_archive.sh`.
+`- on-host:<os>-<arch>: <reason>` excuses one host.
+
 **A Mach-O in a host archive is target payload, judged as 10.9 output** like any shipped Mach-O
 ("SDK pinning", the cxxabi and Go checks): clang22's compiler-rt, rust's `aarch64-apple-darwin` libstd and
 Recaulk's dylibs are what a Linux host builds 10.9 programs with, so they are held to the same rules as a

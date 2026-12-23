@@ -134,6 +134,16 @@ modern-smoke clang-22 release.yml:modern-smoke
 modern-smoke claude-code release.yml:modern-smoke
 modern-smoke stevedore release.yml:modern-smoke
 modern-smoke swift release.yml:modern-smoke
+on-host cctools linux-x86_64
+on-host clang-22 linux-x86_64
+on-host drydock linux-x86_64
+on-host ed25519 linux-x86_64
+on-host fleet linux-x86_64
+on-host longboat linux-x86_64
+on-host mandoc linux-x86_64
+on-host recaulk linux-x86_64
+on-host rust linux-x86_64
+on-host stevedore linux-x86_64
 on-target-on-pr mavericks-vm self-test
 on-target-on-pr paseo on-mavericks
 packager stevedore build/oracle-pkg.sh
