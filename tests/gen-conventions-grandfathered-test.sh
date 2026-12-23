@@ -165,7 +165,8 @@ mksrc juliet yes; mkprod juliet yes
 #       not another, and records state after sign_and_appcast.sh; a job named ver, a macOS job with no
 #       timeout on push, a guest job that installs a registered product's pkg by hand, no ## Trust, and a
 #       version check that never asks whether a merge publishes, a script that names a retired SDK, and a
-#       publish that waits on a macOS job with no retry-release.yml caller (charlie's does too).
+#       publish that waits on a macOS job with no retry-release.yml caller (charlie's does too), and, run on
+#       pull requests too, a 10.9 guest job that runs only when the run publishes.
 #       lima ships a tool that loads a library nothing provides.
 mksrc kilo yes; k="$work/src/kilo"; mkdir -p "$k/tests" "$k/build" "$k/scripts"
 printf '1.2.3\n' > "$k/UPSTREAM_VERSION"
@@ -174,6 +175,8 @@ printf '      - run: sh tests/version-test.sh\n' >> "$k/.github/workflows/releas
 printf '      - run: sh "$SHIPYARD_SCRIPTS/release-needed.sh" --digest x\n' >> "$k/.github/workflows/release.yml"
 printf '      - run: sh "$SHIPYARD_SCRIPTS/check-release-version.sh" --product kilo --version 1 --sha x --publishing no\n' >> "$k/.github/workflows/release.yml"
 printf '  publish:\n    needs: [build]\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n' >> "$k/.github/workflows/release.yml"
+printf '  on-mavericks:\n    needs: [build]\n    if: needs.build.outputs.publish == '"'yes'"'\n    runs-on: ubuntu-latest\n    steps:\n      - uses: Mavergreen/mavericks-vm@v1\n' >> "$k/.github/workflows/release.yml"
+sed 's/^on: push$/on: [push, pull_request]/' "$k/.github/workflows/release.yml" > "$k/release.yml.tmp" && mv "$k/release.yml.tmp" "$k/.github/workflows/release.yml"
 printf '#!/bin/sh\n/usr/bin/clang -c x.c\n' > "$k/build/build.sh"
 printf '#!/bin/sh\n' > "$k/scripts/clone_pinned.sh"
 printf '#!/bin/sh\nls /usr/local/mavergreen/sdk%s\n' 109 > "$k/scripts/old-sdk.sh"
@@ -303,6 +306,7 @@ modern-smoke golf release.yml:modern-smoke
 modern-smoke hotel release.yml:modern-smoke
 modern-smoke lima release.yml:modern-smoke
 no-handwritten-requires kilo build/preinstall-hook.sh
+on-target-on-pr kilo on-mavericks
 release-decision kilo .github/workflows/release.yml
 renovate-extract-literal kilo .github/renovate.json
 retry-release-called charlie .github/workflows/release.yml
