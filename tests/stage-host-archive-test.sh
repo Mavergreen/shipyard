@@ -3,6 +3,7 @@
 # spec: scripts/stage_host_archive.sh -- names the archive by scripts/lib/host-archive.sh, refuses a tree
 #       whose programs do not fit, and writes the same bytes from one tree every run.
 set -eu
+unset GITHUB_REPOSITORY
 here="$(cd "$(dirname "$0")" && pwd)"
 S="$here/../scripts/stage_host_archive.sh"
 w="$(mktemp -d "${TMPDIR:-/tmp}/stage-host-archive-test.XXXXXX")"   # template: 10.9 BSD mktemp requires one
