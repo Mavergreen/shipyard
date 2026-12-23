@@ -152,8 +152,6 @@ renovate-extract-literal nodejs-24 .github/renovate.json
 retry-release-called ca-certs .github/workflows/release.yml
 retry-release-called clang-22 .github/workflows/release.yml
 retry-release-called drydock .github/workflows/release.yml
-retry-release-called golang-126 .github/workflows/release.yml
-retry-release-called golang-127 .github/workflows/release.yml
 retry-release-called make .github/workflows/release.yml
 retry-release-called mandoc .github/workflows/release.yml
 retry-release-called stevedore .github/workflows/release.yml
@@ -355,8 +353,6 @@ version-check-if-merged ed25519 .github/workflows/release.yml
 version-check-if-merged fd .github/workflows/release.yml
 version-check-if-merged fleet .github/workflows/release.yml
 version-check-if-merged gh .github/workflows/release.yml
-version-check-if-merged golang-126 .github/workflows/release.yml
-version-check-if-merged golang-127 .github/workflows/release.yml
 version-check-if-merged golang-port .github/workflows/release.yml
 version-check-if-merged icu .github/workflows/release.yml
 version-check-if-merged iterm2 .github/workflows/release.yml
