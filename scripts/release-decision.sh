@@ -15,6 +15,8 @@
 #                            (port: N+1, mode local; every other scheme: the auto version, which is
 #                            already the next one -- never a tag before it publishes)
 #            SKIP=...        release-needed.sh's SKIP, unchanged
+#            SKIP=deliberate-publish  a declared deliberate-publish: only a person's local_release dispatch
+#                            publishes, so an auto run (a push, or --as-main for a merge) publishes nothing
 #            SKIP=held       release-hold.sh: a declared hold stops every path above but one:
 #            local-release-over-hold  a local_release dispatch by a person (not a *[bot] actor) publishes N+1
 #          --as-main  what a push of this checkout to main would decide, for a pull request's merge commit: the
@@ -65,6 +67,10 @@ case "$event" in
       fi
     elif [ "$mode" = local ] && case "$actor" in *'[bot]') false ;; *) true ;; esac; then
       rel=yes; reason=local-release
+    # spec: tests/release-decision-test.sh "deliberate-publish" -- a declared deliberate-publish ships only from a person's
+    #       local_release dispatch, so a push, and so --as-main for a merge, publishes nothing, whatever moved
+    elif [ "$mode" = auto ] && sh "$SELF/deviations.sh" . | awk '$1 == "deliberate-publish" { f = 1 } END { exit !f }'; then
+      reason=SKIP=deliberate-publish
     elif [ "$mode" = auto ] && [ "$scheme" = port ] && ! git rev-parse -q --verify "refs/tags/$full" > /dev/null; then
       rel=yes; reason=new-version
     else

@@ -10,9 +10,12 @@
 #          whichever comes first, and how many unknowns are runs whose gh could not read releases (no GH_TOKEN
 #          on the version-check step), by repo. Whether a would-fail is a false positive is for a person to judge: the
 #          summary says so. --today (default: today, UTC) is for the count of days.
+#          An older run's "no as-main decision" from a repo whose main declares deliberate-publish is read as
+#          would-pass: its merge never publishes.
 #          Exit 0 after a sweep, 1 when gh fails, 2 on a usage error.
 # spec: tests/as-main-shadow-report-test.sh
 set -eu
+SELF="$(cd "$(dirname "$0")" && pwd)"
 usage() { echo "usage: as-main-shadow-report.sh --since YYYY-MM-DD [--today YYYY-MM-DD] [--org ORG] [--job REGEX]" >&2; exit 2; }
 SINCE=""; TODAY=""; ORG=Mavergreen; JOB=version
 while [ $# -gt 0 ]; do
@@ -49,6 +52,22 @@ while IFS= read -r repo; do
     done < "$work/jobs"
   done < "$work/runs"
 done < "$work/repos"
+# spec: tests/as-main-shadow-report-test.sh "deliberate-publish" -- a run older than the shadow's reading of deliberate-publish
+#       said "no as-main decision"; its repo's declaration on main decides it, read once per repo by the one parser
+printf '\n' > "$work/deliberate"   # a first line, so awk's NR == FNR never reads the lines as the list
+for repo in $(awk -F '\t' '$4 == "unknown" && $6 == "no as-main decision for this repo" { print $1 }' "$work/lines" | sort -u); do
+  mkdir -p "$work/ing/$repo"
+  gh api -H "Accept: application/vnd.github.raw" "repos/$ORG/$repo/contents/INGREDIENTS.md" \
+    > "$work/ing/$repo/INGREDIENTS.md" 2>/dev/null || rm -f "$work/ing/$repo/INGREDIENTS.md"
+  if sh "$SELF/deviations.sh" "$work/ing/$repo" 2>/dev/null | awk '$1 == "deliberate-publish" { f = 1 } END { exit !f }'; then
+    printf '%s\n' "$repo" >> "$work/deliberate"
+  fi
+done
+awk -F '\t' -v OFS='\t' 'NR == FNR { dp[$1] = 1; next }
+  $4 == "unknown" && $6 == "no as-main decision for this repo" && ($1 in dp) {
+    $4 = "would-pass"; $6 = "deliberate-publish: a merge never publishes (declared on main)" }
+  { print }' "$work/deliberate" "$work/lines" > "$work/decided"
+mv "$work/decided" "$work/lines"
 cat "$work/lines"
 
 awk -F '\t' -v since="$SINCE" -v today="$TODAY" '

@@ -182,6 +182,18 @@ at 2026-11-24T12:00:00Z payload/x
 chk 0 "::warning title=as-main shadow::as-main-shadow verdict=unknown reason=no as-main decision for this repo" \
   "shadow: a repo whose workflows never ask release-decision.sh is unknown, not green or red" \
   --product x --version 20261124.1 --sha HEAD --publishing no
+# spec: scripts/check-release-version.sh "deliberate-publish" -- a declared deliberate-publish is decided, not unknown:
+#       its merge never publishes, whether or not a workflow asks release-decision.sh
+asmain_repo shadowdp
+printf '\n## Conformance deviations\n\n- deliberate-publish: a person decides when this ships\n' >> "$R/INGREDIENTS.md"
+git -C "$R" add -A; git -C "$R" commit -qm deliberate
+at 2026-11-24T12:00:00Z payload/x
+chk 0 "::notice title=as-main shadow::as-main-shadow verdict=would-pass reason=deliberate-publish: a merge never publishes" \
+  "shadow: a deliberate-publish repo with no release-decision.sh would pass" --product x --version 20261124.1 --sha HEAD --publishing no
+printf 'run: sh "$SHIPYARD_SCRIPTS/release-decision.sh" --product x\n' > "$R/.github/workflows/release.yml"
+git -C "$R" add -A; git -C "$R" commit -qm workflow
+chk 0 "::notice title=as-main shadow::as-main-shadow verdict=would-pass reason=deliberate-publish: a merge never publishes" \
+  "shadow: so does one whose workflow asks release-decision.sh" --product x --version 20261124.1 --sha HEAD --publishing no
 R="$w/shadow"; LOCAL_RELEASE=true; export LOCAL_RELEASE
 chk 0 "as-main-shadow verdict=unknown reason=release-decision: --as-main with LOCAL_RELEASE=true" \
   "shadow: a decision that cannot be asked is unknown, and the job still passes" --product x --version 20261124.1 --sha HEAD --publishing no

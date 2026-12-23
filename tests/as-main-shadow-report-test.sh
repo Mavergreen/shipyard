@@ -14,7 +14,7 @@ cat > "$w/bin/gh" <<'GH'
 #!/bin/sh
 printf '%s\n' "$*" >> "$FAKE/calls"
 case "$*" in
-  "repo list Mavergreen "*) printf 'alpha\nbeta\ngamma\n' ;;
+  "repo list Mavergreen "*) printf 'alpha\nbeta\ngamma\ndelta\n' ;;
   "api repos/Mavergreen/alpha/actions/runs?event=pull_request&created=>=2026-12-20&per_page=100 "*)
     printf '11\t5\n12\t6\n' ;;
   "api repos/Mavergreen/beta/actions/runs?event=pull_request&created=>=2026-12-20&per_page=100 "*)
@@ -35,6 +35,15 @@ case "$*" in
     printf 'as-main-shadow verdict=unknown reason=release-needed: gh could not read repos/Mavergreen/gamma/releases -- refusing to decide (To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.)\n' ;;
   "api repos/Mavergreen/gamma/check-runs/321/annotations "*)
     printf 'as-main-shadow verdict=unknown reason=    which is how an expired token or a rate limit publishes a duplicate unattended\n' ;;
+  "api repos/Mavergreen/delta/actions/runs?"*) printf '41\t7\n' ;;
+  "api repos/Mavergreen/delta/actions/runs/41/jobs "*) printf '411\tversion-check\n' ;;
+  "api repos/Mavergreen/delta/check-runs/411/annotations "*)
+    printf 'as-main-shadow verdict=unknown reason=no as-main decision for this repo\n' ;;
+  "api -H Accept: application/vnd.github.raw repos/Mavergreen/delta/contents/INGREDIENTS.md")
+    [ -z "${NODP:-}" ] || exit 1
+    printf '# delta\n\n## Conformance deviations\n\n- deliberate-publish: a person decides when this ships\n' ;;
+  "api -H Accept: application/vnd.github.raw repos/Mavergreen/beta/contents/INGREDIENTS.md")
+    printf '# beta\n\n## Conformance deviations\n\n- hold: not this one\n' ;;
   *) echo "fake gh: unexpected: $*" >&2; exit 1 ;;
 esac
 GH
@@ -48,9 +57,12 @@ run --since 2026-12-20 --today 2026-12-22 || fail "a sweep exits 0"
 has "alpha	5	11	would-fail	1.2-mavericks.2	no release notes for 1.2-mavericks.2" "a would-be red names its repo, PR, run and reason"
 has "alpha	6	12	would-pass	1.2-mavericks.2	committed notes in release-notes/next/changes/" "a would-be green is listed"
 has "beta	9	21	unknown		no as-main decision for this repo" "an unknown repo is listed, neither green nor red"
+# spec: scripts/as-main-shadow-report.sh "deliberate-publish" -- a run that predates the shadow reading deliberate-publish
+#       is decided by the repo's declaration on main: its merge never publishes, so it would pass
+has "delta	7	41	would-pass		deliberate-publish: a merge never publishes (declared on main)" "a deliberate-publish repo's old unknown is decided"
 grep -q '112' "$FAKE/calls" && fail "only a version-check job's annotations are read"
 echo "PASS only version-check jobs are read"
-has "decided runs 2/20 across 1/10 repos; would-fail 1, would-pass 1, unknown 3 (2 repos); day 2 of 7 since 2026-12-20" "the summary counts against the criterion"
+has "decided runs 3/20 across 2/10 repos; would-fail 1, would-pass 2, unknown 3 (2 repos); day 2 of 7 since 2026-12-20" "the summary counts against the criterion"
 has "criterion: not met" "two runs meet nothing"
 # spec: scripts/as-main-shadow-report.sh "no token" -- an unknown because gh could not read releases, in the
 #       shadow's headline form or the bare tail line older shipyards printed, names a repo whose
@@ -58,6 +70,11 @@ has "criterion: not met" "two runs meet nothing"
 has "no token: 2 unknowns in 1 repo (gamma); each needs GH_TOKEN on its version-check step before it can opt in" "the no-token unknowns are counted by repo"
 has "review each would-fail line" "a would-fail is a false positive only after review"
 
+NODP=1; export NODP
+run --since 2026-12-20 --today 2026-12-22 || fail "a sweep with no deliberate-publish repo"
+has "delta	7	41	unknown		no as-main decision for this repo" "with no repo declaring deliberate-publish, every line is still listed"
+has "alpha	5	11	would-fail" "and the decided ones too"
+unset NODP
 run --since 2026-12-20 --today 2026-12-27 || fail "a week later"
 has "day 7 of 7" "the seventh day"
 has "criterion: met (7 days)" "seven days meet the criterion whatever the count"

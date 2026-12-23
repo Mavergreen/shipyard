@@ -111,7 +111,11 @@ fi
 if [ "$PUBLISHING" = no ] && [ -z "$IF_MERGED" ] && [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
   shadow() { printf '::%s title=as-main shadow::as-main-shadow verdict=%s\n' "$1" "$2"; }
   _sw="$(mktemp -d "${TMPDIR:-/tmp}/check-release-version-shadow.XXXXXX")"
-  if ! grep -qs 'release-decision\.sh' "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; then
+  # spec: tests/check-release-version-test.sh "deliberate-publish" -- a declared deliberate-publish is decided: its merge never
+  #       publishes, so it would pass, whether or not a workflow asks release-decision.sh
+  if sh "$SELF/deviations.sh" "$ROOT" 2>/dev/null | awk '$1 == "deliberate-publish" { f = 1 } END { exit !f }'; then
+    shadow notice "would-pass reason=deliberate-publish: a merge never publishes"
+  elif ! grep -qs 'release-decision\.sh' "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; then
     shadow warning "unknown reason=no as-main decision for this repo"
   elif ! (cd "$ROOT" && sh "$SELF/release-decision.sh" --product "$PRODUCT" ${GITHUB_REPOSITORY:+--repo "$GITHUB_REPOSITORY"} --as-main) \
       > "$_sw/decision" 2> "$_sw/err"; then

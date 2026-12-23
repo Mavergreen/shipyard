@@ -192,6 +192,26 @@ refusedam "as-main refuses a dispatch" GITHUB_EVENT_NAME=workflow_dispatch GITHU
 refusedam "as-main refuses LOCAL_RELEASE" GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/7/merge LOCAL_RELEASE=true
 refusedam "as-main refuses LOCAL_RELEASE=false too: a release input has no place in a pull request" GITHUB_EVENT_NAME=pull_request LOCAL_RELEASE=false
 refusedam "as-main refuses a pull_request claiming main's ref" GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/heads/main
+# spec: scripts/release-decision.sh "deliberate-publish" -- a product that declares deliberate-publish ships only when a
+#       person dispatches local_release, so no push, and so no merge, publishes it, even a new upstream or a moved ingredient
+D="$w/dp"; mkdir -p "$D/components/foo" "$D/build" && cd "$D"
+git init -q -b main .; git config user.email t@example.com; git config user.name tester
+printf '1.2\n' > UPSTREAM_VERSION; printf '1\n' > components/foo/version; printf 'echo\n' > build/b.sh
+printf '# x\n\n## Versioning\n\n- port\n\n## Declared state\n\n- upstream: UPSTREAM_VERSION\n- foo: components/foo/version\n\n## Conformance deviations\n\n- deliberate-publish: a person decides when this ships\n' > INGREDIENTS.md
+git add -A; git commit -qm base; git tag 1.2-mavericks.1
+RELEASES="1.2-mavericks.1${TAB}$(sh "$SCR/release-state.sh")"
+change components/foo/version 2
+( unset LOCAL_RELEASE GITHUB_TRIGGERING_ACTOR GITHUB_ACTOR
+  want "deliberate-publish: a push moving an ingredient publishes nothing" \
+    "version=1.2-mavericks.1 publish=no mode=auto reason=SKIP=deliberate-publish" push refs/heads/main
+  printf '1.3\n' > UPSTREAM_VERSION; git commit -qam "upstream 1.3"
+  want "deliberate-publish: a push of a new upstream publishes nothing" \
+    "version=1.3-mavericks.1 publish=no mode=auto reason=SKIP=deliberate-publish" push refs/heads/main
+  wantam "deliberate-publish: as-main says a merge would publish nothing" \
+    "as_main_version=1.3-mavericks.1 as_main_publish=no as_main_mode=auto as_main_reason=SKIP=deliberate-publish" pull_request refs/pull/7/merge
+  GITHUB_ACTOR=a-maintainer LOCAL_RELEASE=true; export GITHUB_ACTOR LOCAL_RELEASE
+  want "deliberate-publish: a person's local_release dispatch still publishes" \
+    "version=1.3-mavericks.1 publish=yes mode=local reason=local-release" workflow_dispatch refs/heads/main )
 cd "$R"
 
 if sh "$S" > /dev/null 2>&1; then echo "FAIL: a missing --product must be a usage error"; exit 1; fi
