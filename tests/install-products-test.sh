@@ -365,12 +365,15 @@ linux() {
 linuxtar() {
   _rel="$w/rel/Mavergreen/${1}repo/releases/download/$2"
   python3 -c '
-import io, sys, tarfile
+import io, os, sys, tarfile
+top = os.environ.get("LT_TOP") or "opt/mavergreen/" + sys.argv[2]
 with tarfile.open(sys.argv[1], "w:gz") as t:
-    m = tarfile.TarInfo("opt/mavergreen/%s/bin/tool" % sys.argv[2]); m.mode = 0o755; m.size = 5
+    m = tarfile.TarInfo(top + "/bin/tool"); m.mode = 0o755; m.size = 5
     t.addfile(m, io.BytesIO(b"linux"))
+    if os.environ.get("LT_STRAY"):
+        m = tarfile.TarInfo(os.environ["LT_STRAY"]); m.size = 1; t.addfile(m, io.BytesIO(b"x"))
     if len(sys.argv) > 3:
-        t.add(sys.argv[3], "opt/mavergreen/%s/mavergreen.plist" % sys.argv[2])
+        t.add(sys.argv[3], top + "/mavergreen.plist")
 ' "$_rel/$1-${2#v}-linux-x86_64.tar.gz" "$1" ${3:+"$3"}
   ( cd "$_rel" && shasum -a 256 "$1-${2#v}-linux-x86_64.tar.gz" >> SHA256SUMS )
 }
@@ -402,6 +405,18 @@ linuxtar a v1 "$w/stage/a-v1/root/usr/local/mavergreen/a/mavergreen.plist"; linu
 run a@v1
 [ "$rc" -eq 0 ] && [ "$(cat "$(mg a)/bin/tool")" = linux ] && [ -z "$(find "$w/cache/arepo" -type f 2>/dev/null)" ] \
   || fail "linux_tarball_vtag_plist: a v-tagged release's archive gives the manifest, and no pkg is fetched: $out"
+
+# spec: scripts/install-products.sh "a host archive is used only when laid out under opt/mavergreen/SHORT/" --
+#       drydock v0.15.0's drydock-0.15.0-linux-x86_64.tar.gz has drydock-0.15.0/ at its root, and its pkg installs.
+for t in 1 v1 stray; do
+  case $t in stray) t=1; export LT_TOP= LT_STRAY=README ;; *) export LT_TOP=a-1 LT_STRAY= ;; esac
+  fresh; release a $t --version 1; linuxtar a $t "$w/stage/a-$t/root/usr/local/mavergreen/a/mavergreen.plist"; linux
+  run a@$t
+  [ "$rc" -eq 0 ] && [ ! -e "$(mg a)/bin/tool" ] && [ -f "$w/cache/arepo/$t/a-$t.pkg" ] && [ "$(pget a version)" = 1 ] \
+    && has "a-1-linux-x86_64.tar.gz is not laid out under opt/mavergreen/a/" && has "from the payload of" \
+    || fail "linux_tarball_foreign_root ($t${LT_STRAY:+ and $LT_STRAY}): an archive with an entry outside opt/mavergreen/a/ is passed over for the pkg: rc=$rc $out"
+done
+unset LT_TOP LT_STRAY
 
 path_without() {
   _pw="$top/without-$1"

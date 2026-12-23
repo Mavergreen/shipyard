@@ -26,7 +26,8 @@
 #          product a pkg installs with no standalone archive beside it and no no-standalone declaration. A release that cannot
 #          be read fails the run; a repo with no release, or none carrying a pkg, ships nothing.
 #          host-archive is one line per <short>-<os>-<arch> whose archive in the latest release has a name, version or
-#          short scripts/lib/host-archive.sh finds fault with, judged by name alone: its ELF headers are not read.
+#          short scripts/lib/host-archive.sh finds fault with, or, its name passing, whose listing has an entry outside
+#          opt/mavergreen/<short>/ (the archive streamed through tar -t, never kept): its ELF headers are not read.
 #          Needs gh, a python3 with PyYAML first on PATH, and lipo, otool and nm (or LIPO, OTOOL and NM).
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
@@ -47,15 +48,22 @@ export MAVERGREEN_FLEET
 . "$tmp/scripts/deviation-reason.sh"
 . "$tmp/scripts/lib/standalone-tree.sh"
 . "$tmp/scripts/lib/host-archive.sh"
-# spec: scripts/check-artifact-conformance.sh "Host archives" -- judged by name, with the same reading the
-#       checker uses, so no archive is downloaded.
+# spec: scripts/check-artifact-conformance.sh "Host archives" -- judged by name, then by layout, with the same
+#       readings the checker uses; an archive whose name already has a finding is not downloaded.
 host_archive_lines() {  # $1 = repo, $2 = release tag, $3 = a file of its asset names. Non-zero when the registry cannot answer.
   while IFS= read -r _hn; do
     _h="$(shipyard_host_archive_parse "$_hn")" || continue
     set -- "$1" "$2" "$3" $_h
     _hr=0; _hrepo="$(sh "$tmp/scripts/product-name.sh" repo "$4" 2>"$tmp/err")" || _hr=$?
     case "$_hr" in 0) ;; 1) _hrepo=none ;; *) echo "gen-conventions-grandfathered: cannot look up $4 in the registry: $(cat "$tmp/err")" >&2; return 1 ;; esac
-    [ -z "$(shipyard_host_archive_findings "$4" "$5" "$6" "$7" "$8" "$2" "${_hrepo:-none}" "$1")" ] || echo "host-archive $1 $4-$6-$7"
+    if [ -n "$(shipyard_host_archive_findings "$4" "$5" "$6" "$7" "$8" "$2" "${_hrepo:-none}" "$1")" ]; then
+      echo "host-archive $1 $4-$6-$7"; continue
+    fi
+    rm -f "$tmp/hst"
+    { gh release download "$2" --repo "Mavergreen/$1" --pattern "$_hn" --output - </dev/null 2>"$tmp/err" || echo gh > "$tmp/hst"; } \
+      | { tar -tzf - > "$tmp/hl" 2>/dev/null || echo tar >> "$tmp/hst"; }
+    [ ! -f "$tmp/hst" ] || { echo "gen-conventions-grandfathered: cannot list Mavergreen/$1 $2's $_hn: $(cat "$tmp/err")" >&2; return 1; }
+    shipyard_host_archive_layout "$4" < "$tmp/hl" > /dev/null || echo "host-archive $1 $4-$6-$7"
   done < "$3"
 }
 { echo shipyard; gh repo list Mavergreen --no-archived --limit 500 --json name -q '.[].name' </dev/null; } | sort -u > "$tmp/repos"

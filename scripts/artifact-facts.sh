@@ -389,6 +389,10 @@ for f in "$dist"/*; do
         _rc=0; registry_lookup repo "${_ha%% *}" || _rc=$?
         case "$_rc" in 0) _har="$REG_V" ;; 1) _har=none ;; *) rm -rf "$x"; abort "cannot look up ${_ha%% *} in shipyard's registry: $(printf '%s' "$REG_WHY" | tr '\n' ' ')" ;; esac
         printf 'host-archive %s %s %s\n' "$b" "$_ha" "$_har"
+        if _st="$( (cd "$x" && find . -mindepth 1) | LC_ALL=C sort | shipyard_host_archive_layout "${_ha%% *}")"; then
+          printf 'host-root %s ok\n' "$b"
+        elif [ -n "$_st" ]; then printf 'host-root %s stray %s\n' "$b" "$(printf '%s' "$_st" | enc)"
+        else printf 'host-root %s empty\n' "$b"; fi
         host_elf_facts "$b" "$x" || { rm -rf "$x"; abort "$_he_why"; }
       fi
       rm -rf "$x"

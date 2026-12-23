@@ -35,6 +35,7 @@
 #                                                                 one per arm64 slice an arm64-pure-go deviation covers (macho-pure-go.py)
 #            go-trimpath   <artifact> <path> <arch> yes|no|unreadable  one per slice of every Go binary: does its build info record -trimpath=true
 #            host-archive  <file> <short> <version|-> <os> <arch> <ext> <repo|none>  one per host archive (scripts/lib/host-archive.sh); repo is what scripts/product-names registers short to
+#            host-root     <file> ok|empty|stray <path>  whether every entry is opt/mavergreen/<short>, beneath it or a parent of it: empty when none is beneath it, else the first that is not (%20-encoded)
 #            host-elf      <file> <path> <class> <osabi> <type> <machine>  one per ELF file a host archive carries, its header's EI_CLASS, EI_OSABI, e_type and e_machine (%20-encoded)
 #            notes-render  <notes-file> <sha256>                  digest of gen_appcast.sh --render-notes
 #            appcast-notes <appcast-file> [<sha256>]               digest of the appcast's <description> CDATA
@@ -745,7 +746,8 @@ while read -r kind file script; do
 done < "$facts"
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- a host archive is
-#       named <short>-<version>-<os>-<arch>.tar.gz for a registered short of this repo, and its programs (ELF
+#       named <short>-<version>-<os>-<arch>.tar.gz for a registered short of this repo, its entries lie under
+#       opt/mavergreen/<short>/, and its programs (ELF
 #       executables and shared objects under bin/ or libexec/, and any .so) are ELFCLASS64 for that os and
 #       arch. Warning-first: every finding warns, and a grandfathered archive says so.
 while read -r kind file short ver os arch ext reg; do
@@ -756,6 +758,13 @@ while read -r kind file short ver os arch ext reg; do
     || gf="host-archive ${repository#*/} $short-$os-$arch"
   {
     shipyard_host_archive_findings "$short" "$ver" "$os" "$arch" "$ext" "$expected" "$reg" "${repository#*/}"
+    while read -r k f r p; do
+      [ "$k" = host-root ] && [ "$f" = "$file" ] || continue
+      case "$r" in
+        stray) echo "$p is outside opt/mavergreen/$short/, where a host archive's entries belong; install-products.sh installs $short's pkg instead" ;;
+        empty) echo "it carries nothing under opt/mavergreen/$short/, where a host archive's entries belong; install-products.sh installs $short's pkg instead" ;;
+      esac
+    done < "$facts"
     n=0; bad=0
     while read -r k f p cls abi typ mch; do
       [ "$k" = host-elf ] && [ "$f" = "$file" ] && shipyard_host_archive_program "$p" "$typ" || continue

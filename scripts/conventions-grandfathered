@@ -55,9 +55,11 @@ hook-no-exit openssl-35 build/postinstall-hook.sh
 hook-no-exit signal-desktop packaging/macos/postinstall-hook.sh
 hook-root-guard linuxfs packaging/postinstall-hook
 host-archive brig brig-linux-x86_64
+host-archive cctools cctools-linux-x86_64
 host-archive clang-22 llvm22-dev-darwin-arm64
 host-archive clang-22 llvm22-dev-darwin-x86_64
 host-archive clang-22 llvm22-dev-linux-x86_64
+host-archive drydock drydock-linux-x86_64
 job-name avxemu release.yml:linux
 job-name brig ci.yml:test
 job-name brig release.yml:ver

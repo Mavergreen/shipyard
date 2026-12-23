@@ -26,8 +26,11 @@ case "$1 $2" in
     [ -d "$FAKE_SRC/$name.release" ] || { echo "release not found" >&2; exit 1; }
     cat "$FAKE_SRC/$name.release/.tag"; ls "$FAKE_SRC/$name.release" ;;
   "release download")
-    name="${5#Mavergreen/}"; dir=""; for a in "$@"; do [ "${prev:-}" != --dir ] || dir="$a"; prev="$a"; done; [ -n "$dir" ] || exit 1
+    name="${5#Mavergreen/}"; dir=""; out=""; pat=""
+    for a in "$@"; do [ "${prev:-}" != --dir ] || dir="$a"; [ "${prev:-}" != --output ] || out="$a"; [ "${prev:-}" != --pattern ] || pat="$a"; prev="$a"; done
     [ "$3" = "$(cat "$FAKE_SRC/$name.release/.tag")" ] || { echo "fake gh: no release $3" >&2; exit 1; }
+    if [ "$out" = - ]; then exec cat "$FAKE_SRC/$name.release/$pat"; fi
+    [ -n "$dir" ] || exit 1
     mkdir -p "$dir"; cp "$FAKE_SRC/$name.release/"*.pkg "$dir/"
     for t in "$FAKE_SRC/$name.release/"*-macos-*.tar.gz; do [ ! -f "$t" ] || cp "$t" "$dir/"; done ;;
   *) echo "fake gh: $*" >&2; exit 1 ;;
@@ -155,9 +158,12 @@ mkprod() {  # $1 = name, $2 = yes: the release carries its standalone archive
 }
 mksrc india yes; mkprod india no
 mksrc juliet yes; mkprod juliet yes
-# spec: scripts/gen-conventions-grandfathered.sh -- host-archive is judged by name alone: juliet's release
-#       carries a conforming Linux archive, one spelled amd64, and one whose short nothing registers.
-for n in juliet-1-linux-x86_64.tar.gz juliet-1-linux-amd64.tar.gz jdev-1-linux-x86_64.tar.gz; do : > "$work/src/juliet.release/$n"; done
+# spec: scripts/gen-conventions-grandfathered.sh -- host-archive is judged by name, then by layout: juliet's
+#       release carries a conforming Linux archive, one spelled amd64, one whose short nothing registers
+#       (neither of those two is downloaded: they are empty), and one rooted at juliet-1/, as drydock's is.
+for n in juliet-1-linux-amd64.tar.gz jdev-1-linux-x86_64.tar.gz; do : > "$work/src/juliet.release/$n"; done
+mkdir -p "$work/ha/opt/mavergreen/juliet/bin" "$work/ha/juliet-1/bin"; : > "$work/ha/opt/mavergreen/juliet/bin/j"; : > "$work/ha/juliet-1/bin/j"
+(cd "$work/ha" && tar -czf "$work/src/juliet.release/juliet-1-linux-x86_64.tar.gz" opt && tar -czf "$work/src/juliet.release/juliet-1-linux-arm64.tar.gz" juliet-1) || exit 1
 # spec: scripts/gen-conventions-grandfathered.sh -- kilo has one finding of each kind fleet's newer rules
 #       grandfather: a test that spells out the upstream version, a step that runs one test file, a build
 #       script that names Apple's clang, a vendored clone_pinned.sh, a step that asks release-needed.sh
@@ -238,6 +244,7 @@ hook-no-exit kilo build/postinstall-hook.sh
 hook-root-guard kilo build/preinstall-hook.sh
 host-archive juliet jdev-linux-x86_64
 host-archive juliet juliet-linux-amd64
+host-archive juliet juliet-linux-arm64
 job-name kilo shape.yml:ver
 linux-gate alpha release.yml:build
 linux-gate charlie release.yml:build

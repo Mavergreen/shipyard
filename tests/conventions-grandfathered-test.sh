@@ -39,7 +39,7 @@ MAX_MACHO_LINKAGE=15
 MAX_VERSION_CHECK_IF_MERGED=58
 MAX_RETRY_RELEASE_CALLED=9
 MAX_ON_TARGET_ON_PR=2
-MAX_HOST_ARCHIVE=4
+MAX_HOST_ARCHIVE=6
 [ -f "$GF" ] || { echo "FAIL: scripts/conventions-grandfathered is missing"; exit 1; }
 LC_ALL=C sort -c "$GF" 2>/dev/null || { echo "FAIL: scripts/conventions-grandfathered is not sorted"; exit 1; }
 [ -z "$(LC_ALL=C sort "$GF" | uniq -d)" ] || { echo "FAIL: scripts/conventions-grandfathered has duplicate lines"; exit 1; }

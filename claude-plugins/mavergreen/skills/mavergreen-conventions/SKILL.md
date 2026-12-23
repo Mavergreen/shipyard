@@ -120,7 +120,7 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   its latest release, and the run log names each one; to hold one, pass `pins: "SHORT@TAG ..."`
   (`install-products.sh --pin`), which installs nothing by itself. On Linux each product lands at
   the same `/usr/local/mavergreen/SHORT` as its pkg, owned by the runner user and marked by the pkg's
-  own `mavergreen.plist`: its release's `SHORT-TAG-linux-x86_64.tar.gz` when it has one, else its pkg's
+  own `mavergreen.plist`: its release's `SHORT-VERSION-linux-x86_64.tar.gz` when it has one laid out under `opt/mavergreen/SHORT/`, else its pkg's
   host-neutral payload, and `sdk10-9`/`sdk11-3` from `fetch_sdk.sh`; `fetch_clang22.sh` uses that same
   clang22 prefix. Path parity is the point (Go build IDs hash absolute toolchain paths). A prefix holds
   **one version**, and nothing swaps the version a caller already resolved: `install-products.sh`
@@ -2611,12 +2611,14 @@ the arch is never `amd64` or `aarch64`.
 the product prefix's contents, its `mavergreen.plist` included, and the archive holds it as
 `opt/mavergreen/SHORT/`, where `install-products.sh` and `fetch_product_tar.sh` look for it. It refuses a
 name the convention refuses, an OUT named otherwise, and a tree whose programs do not fit OS-ARCH (below),
-and writes the same bytes from one tree every run. Anything that needs an archive's name asks
+and writes the same bytes from one tree every run, on 10.9's bsdtar 2.8.3 and a modern Mac's alike (an
+mtree spec gives every entry 0:0 and the one mtime). Anything that needs an archive's name asks
 `shipyard_host_archive_name` in `scripts/lib/host-archive.sh` rather than spelling it.
 
 **Conformance reads every such archive** (`scripts/lib/host-archive.sh`, the one reading of the name).
-It warns on a name, version or short that departs from the above, and on programs that do not fit the
-name: every ELF executable or shared object under a `bin/` or `libexec/` directory, and every `.so`,
+It warns on a name, version or short that departs from the above, on an entry outside
+`opt/mavergreen/SHORT/` (`install-products.sh` installs such a release from its pkg, as drydock 0.15.0's
+`drydock-0.15.0/` and cctools' `cctools/` have it do), and on programs that do not fit the name: every ELF executable or shared object under a `bin/` or `libexec/` directory, and every `.so`,
 must be ELFCLASS64 with the arch's `e_machine` (x86_64 62, arm64 183, riscv64 243) and an `EI_OSABI` the
 OS writes (Linux 0 or 3, FreeBSD 9, NetBSD 0 or 2, OpenBSD 0 or 12), and the archive must carry at least
 one. Other ELF files are not judged: go126-cross and go127-cross ship Go's own testdata, ELF for many

@@ -38,6 +38,11 @@ host-archive $A fleet 1.0.0 linux x86_64 tar.gz fleet
 host-elf $A opt/mavergreen/fleet/bin/mavergreen-fleet 2 0 2 62"
 
 clean "a conforming host archive" "$GOOD"
+clean "every entry under opt/mavergreen/SHORT/" "$GOOD
+host-root $A ok"
+clean "another file's root is not this archive's" "$GOOD
+host-root $A ok
+host-root fleet-1.0.0-src.tar.gz stray fleet-1.0.0"
 clean "a v-prefixed release tag" "expected v1.0.0
 versioning * semver
 asset $A 4096
@@ -69,6 +74,14 @@ clean "a tarball that is not a host archive is left alone" "expected 1.0.0
 versioning * semver
 asset fleet-1.0.0-src.tar.gz 4096"
 
+# spec: SKILL.md "Host archives" -- drydock v0.15.0's archive has drydock-0.15.0/ at its root, so install-products.sh
+#       passes it over for the pkg.
+warns "an entry outside opt/mavergreen/SHORT/" "fleet-1.0.0 is outside opt/mavergreen/fleet/, where a host archive's entries belong; install-products.sh installs fleet's pkg instead" "$GOOD
+host-root $A stray fleet-1.0.0"
+warns "an entry with a space outside opt/mavergreen/SHORT/" "a b is outside opt/mavergreen/fleet/" "$GOOD
+host-root $A stray a%20b"
+warns "nothing under opt/mavergreen/SHORT/" "it carries nothing under opt/mavergreen/fleet/" "$GOOD
+host-root $A empty"
 warns "darwin" "darwin is not a host OS name" "expected 1.0.0
 versioning * semver
 asset fleet-1.0.0-darwin-x86_64.tar.gz 4096
@@ -170,10 +183,20 @@ printf '# Build ingredients\n\n## Versioning\n\n- semver\n' > "$w/repo/INGREDIEN
 (cd "$w/tree" && tar -czf "$w/dist/$A" opt) || exit 1
 (cd "$w/tree" && tar -czf "$w/dist/fleet-1.0.0-src.tar.gz" opt) || exit 1
 (cd "$w/tree" && tar -czf "$w/dist/llvm22-dev-1.0.0-darwin-arm64.tar.gz" opt) || exit 1
+mkdir -p "$w/stray/fleet-1.0.0/bin" "$w/empty/opt/mavergreen"; : > "$w/stray/fleet-1.0.0/bin/x"
+(cd "$w/stray" && tar -czf "$w/dist/fleet-1.0.0-linux-arm64.tar.gz" fleet-1.0.0) || exit 1
+(cd "$w/empty" && tar -czf "$w/dist/fleet-1.0.0-freebsd-x86_64.tar.gz" opt) || exit 1
+mkdir -p "$w/beside/opt/mavergreen/fleet" "$w/beside/opt/mavergreen/fleetx"; : > "$w/beside/opt/mavergreen/fleet/x"
+(cd "$w/beside" && tar -czf "$w/dist/fleet-1.0.0-netbsd-x86_64.tar.gz" opt) || exit 1
 facts="$(sh "$w/scripts/artifact-facts.sh" "$w/dist" 1.0.0 "$w/repo" 2>"$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
 printf '%s\n' "$facts" | grep -qx "host-archive $A fleet 1.0.0 linux x86_64 tar.gz fleet" || fail "the host-archive fact: $facts"
 printf '%s\n' "$facts" | grep -qx "host-archive llvm22-dev-1.0.0-darwin-arm64.tar.gz llvm22-dev 1.0.0 darwin arm64 tar.gz none" \
   || fail "an unregistered short is none: $facts"
+printf '%s\n' "$facts" | grep -qx "host-root $A ok" || fail "an archive under opt/mavergreen/fleet/: $facts"
+printf '%s\n' "$facts" | grep -qx "host-root fleet-1.0.0-linux-arm64.tar.gz stray fleet-1.0.0" || fail "an archive rooted elsewhere: $facts"
+printf '%s\n' "$facts" | grep -qx "host-root fleet-1.0.0-netbsd-x86_64.tar.gz stray opt/mavergreen/fleetx" || fail "a prefix that only begins with SHORT: $facts"
+printf '%s\n' "$facts" | grep -qx "host-root fleet-1.0.0-freebsd-x86_64.tar.gz empty" || fail "an archive with nothing under its prefix: $facts"
+printf '%s\n' "$facts" | grep -qx "host-root llvm22-dev-1.0.0-darwin-arm64.tar.gz stray opt/mavergreen/fleet" || fail "another short's prefix: $facts"
 printf '%s\n' "$facts" | grep -qx "host-elf $A opt/mavergreen/fleet/bin/mavergreen-fleet 2 0 2 62" || fail "a little-endian header: $facts"
 printf '%s\n' "$facts" | grep -qx "host-elf $A opt/mavergreen/fleet/bin/big%20endian 2 9 3 21" || fail "a big-endian header, its path encoded: $facts"
 printf '%s\n' "$facts" | grep -qx "host-elf $A opt/mavergreen/fleet/src/testdata/riscv 2 0 1 243" || fail "every ELF file is a fact: $facts"

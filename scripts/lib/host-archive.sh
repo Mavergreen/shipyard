@@ -100,6 +100,16 @@ shipyard_host_archive_elf() {
   else printf '%s %s %s %s\n' "$5" "$8" $((${18} * 256 + ${17})) $((${20} * 256 + ${19})); fi
 }
 
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- SHORT < LISTING: true when
+#       every entry is opt/mavergreen/SHORT, beneath it or one of its parents, and one is SHORT's own; prints the
+#       first entry that is none of these.
+shipyard_host_archive_layout() {
+  awk -v t="opt/mavergreen/$1" '{ n = $0; sub(/^\.\//, "", n); sub(/\/$/, "", n)
+    if (n == "" || n == "." || n == "opt" || n == "opt/mavergreen") next
+    if (n == t || index(n, t "/") == 1) { ok = 1; next }
+    print n; bad = 1; exit } END { exit !(ok && !bad) }'
+}
+
 shipyard_host_archive_program() {
   case "$2" in 2|3) ;; *) return 1 ;; esac
   case "/$1" in */bin/*|*/libexec/*|*.so) return 0 ;; *.so.*) ;; *) return 1 ;; esac
