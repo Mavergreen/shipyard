@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: host-agnostic -- GNU tar on Linux, bsdtar on macOS; 10.9's bsdtar 2.8 cannot record 0:0
+# platform: host-agnostic -- GNU tar, else bsdtar from an mtree spec, which 10.9's bsdtar 2.8.3 reads too
 #   usage: stage_host_archive.sh TREE SHORT VERSION OS ARCH OUT.tar.gz
 #          The host archive of a product's tree for OS-ARCH. OUT is named SHORT-VERSION-OS-ARCH.tar.gz
 #          (scripts/lib/host-archive.sh's shipyard_host_archive_name: VERSION without a leading v, OS linux,
@@ -8,7 +8,9 @@
 #          fetch_product_tar.sh look. Every program (an ELF executable or shared object under bin/ or
 #          libexec/, or any .so) must be built for OS-ARCH, and there must be one; a Mach-O is target payload
 #          and is left to conformance. Entries are sorted, owned by 0:0, stamped at source-date-epoch.sh's
-#          time, and gzipped without a name or time, so one tree gives the same bytes every run. Exit 1 when
+#          time, and gzipped without a name or time, so one tree gives the same bytes every run: on every
+#          bsdtar host alike (2.8.3 on 10.9 and 3.x write the same archive from one spec), on every GNU tar
+#          host alike, though a GNU tar archive and a bsdtar one differ in bytes. Exit 1 when
 #          TREE is missing, holds an AppleDouble file (._*), or its programs do not fit; 2 on a usage or
 #          naming error.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives"
@@ -50,15 +52,32 @@ find "$work/root/opt/mavergreen/$P" -name .DS_Store -exec rm -rf {} + 2>/dev/nul
 (cd "$work/root" && find opt | LC_ALL=C sort) > "$work/list" || exit 1
 mkdir -p "$(dirname "$OUT")"
 if tar --version 2>/dev/null | head -1 | grep -q 'GNU tar'; then
-  set -- --format=gnu --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH"
+  (cd "$work/root" && tar -c -f "$work/out.tar" --no-recursion --format=gnu --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" -T "$work/list") || exit 1
 else
-  set -- --uid 0 --gid 0 --uname root --gname root --no-mac-metadata
-  if ! (cd "$work/root" && COPYFILE_DISABLE=1 tar -c -f /dev/null --no-recursion "$@" opt) 2>/dev/null; then
-    echo "stage_host_archive: this tar ($(tar --version 2>&1 | head -1)) cannot record 0:0 or omit Mac metadata; the archive keeps this machine's owner" >&2
-    set --
-  fi
+  # spec: https://man.freebsd.org/cgi/man.cgi?query=mtree&sektion=5 -- bsdtar's --uid and --gid are 3.x's;
+  #       every bsdtar, 2.8.3 on 10.9 included, takes owner, mode and time per entry from an mtree spec
+  #       (tar -cf OUT @SPEC), names vis-encoded. 2.8.3 silently drops the entries after a contents= file,
+  #       so each entry names its own path and the spec is read in the staged copy.
+  # platform: a symlink's own mode is the builder's umask on macOS, so every link is written 0755.
+  grep -q "$(printf '\t')" "$work/list" && { echo "stage_host_archive: a path in $TREE holds a tab" >&2; exit 1; }
+  vis() { printf '%s\n' "$1" | sed -e 's/\\/\\134/g' -e 's/ /\\040/g' -e 's/#/\\043/g' -e 's/=/\\075/g'; }
+  {
+    echo '#mtree'
+    while IFS= read -r e; do
+      a="uid=0 gid=0 time=$EPOCH.0"
+      if [ -L "$work/root/$e" ]; then
+        printf '%s type=link %s mode=0755 link=%s\n' "$(vis "$e")" "$a" "$(vis "$(readlink "$work/root/$e")")"
+      elif [ -d "$work/root/$e" ]; then
+        printf '%s type=dir %s mode=%s\n' "$(vis "$e")" "$a" "$(stat -c %a "$work/root/$e" 2>/dev/null || stat -f %Lp "$work/root/$e")"
+      else
+        printf '%s type=file %s mode=%s\n' "$(vis "$e")" "$a" "$(stat -c %a "$work/root/$e" 2>/dev/null || stat -f %Lp "$work/root/$e")"
+      fi
+    done < "$work/list"
+  } > "$work/spec" || exit 1
+  (cd "$work/root" && COPYFILE_DISABLE=1 tar -c -f "$work/out.tar" "@$work/spec") || exit 1
+  [ $(($(tar -tf "$work/out.tar" | wc -l))) -eq $(($(wc -l < "$work/list"))) ] \
+    || { echo "stage_host_archive: this tar ($(tar --version 2>&1 | head -1)) wrote fewer entries than $work/spec names" >&2; exit 1; }
 fi
-(cd "$work/root" && COPYFILE_DISABLE=1 tar -c -f "$work/out.tar" --no-recursion "$@" -T "$work/list") || exit 1
 gzip -n -9 "$work/out.tar"
 mv "$work/out.tar.gz" "$OUT"
 echo "stage_host_archive: built $OUT"

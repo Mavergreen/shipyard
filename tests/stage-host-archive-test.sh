@@ -32,8 +32,10 @@ for e in opt/mavergreen/fleet/bin/tool opt/mavergreen/fleet/mavergreen.plist opt
   printf '%s\n' "$names" | grep -qx "$e" || fail "the archive holds $e: $names"
 done
 [ "$(printf '%s\n' "$names" | LC_ALL=C sort)" = "$names" ] || fail "entries are sorted: $names"
-python3 -I -c 'import sys, tarfile; sys.exit(any(m.uid or m.gid or m.mtime != 1700000000 for m in tarfile.open(sys.argv[1])))' \
-  "$w/d1/fleet-1.0.0-linux-x86_64.tar.gz" || fail "every entry is owned by 0:0 and stamped at SOURCE_DATE_EPOCH: $list"
+# platform: 10.9 has python 2.7 and no python3; tarfile reads the same in both.
+py() { if command -v python3 >/dev/null 2>&1; then python3 "$@"; else python "$@"; fi; }
+py -c 'import sys, tarfile; sys.exit(any(m.uid or m.gid or m.uname or m.gname or m.mtime != 1700000000 for m in tarfile.open(sys.argv[1])))' \
+  "$w/d1/fleet-1.0.0-linux-x86_64.tar.gz" || fail "every entry is owned by 0:0, with no owner names, and stamped at SOURCE_DATE_EPOCH: $list"
 run "$T" fleet v1.0.0 linux x86_64 "$w/d2/fleet-1.0.0-linux-x86_64.tar.gz"
 cmp -s "$w/d1/fleet-1.0.0-linux-x86_64.tar.gz" "$w/d2/fleet-1.0.0-linux-x86_64.tar.gz" || fail "one tree gives the same bytes every run"
 cp -pR "$T" "$w/mt"; mkdir -p "$w/mt/lib"; printf '\317\372\355\376payload\n' > "$w/mt/lib/darwin.dylib"
