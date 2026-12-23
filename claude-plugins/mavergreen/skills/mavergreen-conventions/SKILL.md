@@ -1380,7 +1380,7 @@ publish itself.
 ### Smoke a tree once: main reuses its pull request's modern-smoke
 
 **Main's run skips `modern-smoke` when the pull request it merged passed `modern-smoke` on the same
-pkgs, built from the same tree.** Since a green PR means merging publishes, `modern-smoke` runs on the PR
+build, from the same tree.** Since a green PR means merging publishes, `modern-smoke` runs on the PR
 (`as_main_publish`), and main's push would pay the macOS runner again for one tree. The `smoke-reuse`
 action decides, in a Linux job; any doubt runs the smoke.
 
@@ -1398,13 +1398,13 @@ action decides, in a Linux job; any doubt runs the smoke.
         with: { name: mavergreen-<repo>, path: dist }
       - id: reuse
         uses: Mavergreen/shipyard/.github/actions/smoke-reuse@v1
-        with: { mode: check, pkgs: 'dist/*.pkg' }
+        with: { mode: check, files: 'dist/*' }
   modern-smoke:
     needs: [version-check, build, smoke-reuse]
     if: (needs.version-check.outputs.publish == 'yes' && needs.smoke-reuse.outputs.reuse != 'yes') || needs.version-check.outputs.as_main_publish == 'yes'
     runs-on: macos-26
     steps:
-      # ... install the pkgs and smoke them, as today ...
+      # ... install the pkgs and smoke them, as today; no continue-on-error on any of these steps ...
       - uses: Mavergreen/shipyard/.github/actions/smoke-reuse@v1
         with: { mode: record, key: '${{ needs.smoke-reuse.outputs.key }}' }
   publish:
@@ -1416,22 +1416,36 @@ action decides, in a Linux job; any doubt runs the smoke.
       && ...
 ```
 
-- **The key** is `smoke-key.sh` over the pkgs the smoke installs. It covers each pkg's metadata, its
-  payload listing and every file's bytes. Only metadata is normalised: the components' versions and bundle
-  versions in the Distribution and PackageInfo, an XML plist `<string>` that is exactly one of them, and
-  the base component's version directory. A binary that embeds `-mavericks.N` gets a new key every
-  release and smokes every time, which is safe. `SMOKE_KEY_LINES=FILE` writes what was hashed, to diff
-  two runs.
-- **The record:** the last step of a passing `modern-smoke` on a `pull_request` run uploads
-  `modern-smoke-passed-<key>`. On other runs it does nothing.
+- **The key** is `smoke-key.sh` over every file of the build artifact the smoke uses (`files:`, globs).
+  A pkg is keyed by its metadata, its Distribution's resources, its payload listing and every file's
+  bytes; any other file by its bytes. Only version metadata is normalised: the `version`,
+  `CFBundleShortVersionString` and `CFBundleVersion` attributes and the `<title>` of the Distribution and
+  PackageInfo, an XML plist `<string>` under one of those three keys that is exactly the version, and the
+  base component's version directory. A minimum OS, a launchd argument or any other value equal to the
+  version still changes the key. A binary that embeds `-mavericks.N` gets a new key every release and
+  smokes every time, which is safe. A file it cannot read, or a path holding a newline, gives no key.
+  `SMOKE_KEY_LINES=FILE` writes what was hashed, to diff two runs.
+- **The record:** the last step of each passing smoke job on a `pull_request` run uploads
+  `modern-smoke-passed-<key>` and `modern-smoke-merge-<sha>`, naming the commit the run checked out. On
+  other runs it does nothing. A record is never overwritten: a second matrix leg's or a re-run's upload
+  fails, as a warning.
 - **The check** runs on a push or `workflow_dispatch` run. It accepts a record only if all of these hold:
   - the artifact has not expired;
   - its run is a `pull_request` run of this workflow file, in this repo (not a fork);
-  - that run's head commit has the tree of this run's commit.
+  - that run's head commit has the tree of this run's commit;
+  - the run carries one merge record, whose commit has the head as a parent and the tree of this run's
+    commit;
+  - on the run's latest attempt, every job named in `smoke-jobs` (default `modern-smoke`; a matrix leg
+    `NAME (...)` counts as `NAME`) exists, concluded success, and has no step that failed, was cancelled
+    or timed out.
 
-  The tree check is what makes the record trustworthy: a `pull_request` run executes the PR's own
-  `release.yml`, so only a head whose tree is the merged one ran the smoke the merged workflow says it
-  did. An API error, no or an expired record, a fork, another event or workflow, a changed tree, or a
+  A `pull_request` run executes `refs/pull/N/merge`, the head merged with the base of that moment, and
+  the API names only the head. The merge record says which commit ran, so the tree checks prove the
+  workflow that smoked, and recorded, is the merged one. The jobs check is what makes a record mean the
+  run's smoke passed, not one job of it: a matrix leg that failed, or a re-run whose smoke failed after
+  an earlier attempt recorded, refuses it. **So no smoke step may set `continue-on-error`**; the check
+  refuses a job with a failed step anyway, as a backstop. Every list is read as one page of 100; a run with more jobs refuses. An API error, no or an
+  expired record, a fork, another event or workflow, a changed tree, a smoke job that did not pass, or a
   key that could not be computed leaves `reuse` other than `yes`, and the smoke runs; `run` names the
   reused pull request run.
 - **Permissions:** the `smoke-reuse` job needs `actions: read` (artifacts and runs) and
@@ -1442,7 +1456,7 @@ action decides, in a Linux job; any doubt runs the smoke.
   alone would accept a skip in an as-main run.
 
 **What is lost:** main's run no longer launches its own pkgs on macOS. It relies on the PR run's launch
-of byte-identical payloads, which differ only in the metadata above. **Limits:** a record lives
+of byte-identical files, which differ only in the version metadata above. **Limits:** a record lives
 `retention-days` (90), so a PR merged later smokes again. A shipyard release between the PR run and the
 merge changes the base component's files, and so the key. **Revisit when** a reused smoke hides a
 failure that main's own smoke would have caught.

@@ -1,1 +1,1 @@
-Main's release run can skip the macOS smoke test when the merged pull request already passed it on byte-identical packages built from the same tree.
+Main's release run can skip the macOS smoke test when the merged pull request already passed it on byte-identical build files from the same tree.
