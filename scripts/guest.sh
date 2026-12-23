@@ -11,9 +11,10 @@
 #          with the guest's own package manager first. The exit status is the script's.
 #          The workspace is the only mount: /dev holds device nodes made in the guest's own tree, and
 #          there is no /proc. The mount lives in a mount namespace of its own (unshare), with the guest's
-#          processes in a pid namespace whose init dies with unshare, so no exit -- a signal, SIGKILL
-#          included, or a failure -- leaves a mount behind; the trap removes the guest's tree on every
-#          exit it sees, and refuses to while anything is still mounted under it.
+#          processes in a pid namespace whose init dies with unshare, and a watcher, as root, KILLs unshare
+#          when guest.sh is signalled or gone, so no exit -- a signal, SIGKILL to guest.sh or its process
+#          group included, or a failure -- leaves a mount or a guest process behind; the trap removes the
+#          guest's tree on every exit it sees, and refuses to while anything is still mounted under it.
 #          Rows: linux riscv64 (Ubuntu's ubuntu-base, glibc, as the family's Linux archives are built,
 #          run with chroot under qemu-user). linux x86_64 and arm64 are not guests: they run on
 #          ubuntu-24.04 and ubuntu-24.04-arm. freebsd, netbsd and openbsd come with phase 2.
@@ -154,8 +155,25 @@ inner='set -e; cd /ws; if [ -n "$GUEST_PACKAGES" ]; then apt-get update -qq > /d
 # spec: util-linux/unshare -- --propagation private keeps the bind out of the host's namespace; --kill-child
 #       kills the pid namespace's init, and so every guest process, when unshare dies, however it dies
 ns='mount --bind "$1" "$2/ws" || exit 69; shift 2; exec "$@"'
+# platform: sudo runs its command in a session of its own and unshare --fork does not end its child on
+#           TERM (GHA ubuntu-24.04, measured 2026-12-23), so neither a signal to guest.sh's process group
+#           nor one relayed through sudo reaches the guest; this watcher, as root, KILLs unshare (and so,
+#           through --kill-child, the guest) on HUP, INT or TERM, and once guest.sh ($1) is gone
+watch="$(cat <<'W'
+p=$1; shift
+"$@" &
+u=$!
+trap 'kill -KILL "$u" 2>/dev/null; wait "$u"; exit 143' HUP INT TERM
+while kill -0 "$u" 2>/dev/null; do
+  kill -0 "$p" 2>/dev/null || { kill -KILL "$u" 2>/dev/null; break; }
+  sleep 1 &
+  wait $!
+done
+wait "$u"
+W
+)"
 rc=0
-$S unshare --mount --propagation private --pid --fork --kill-child -- /bin/sh -c "$ns" guest-ns "$ws" "$R" \
+$S /bin/sh -c "$watch" guest-watch "$$" unshare --mount --propagation private --pid --fork --kill-child -- /bin/sh -c "$ns" guest-ns "$ws" "$R" \
   env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
   GUEST_OS="$os" GUEST_ARCH="$arch" GUEST_PACKAGES="$packages" "${GUEST_CHROOT:-chroot}" "$R" /bin/sh -c "$inner" &
 gpid=$!

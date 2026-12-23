@@ -36,14 +36,13 @@ fi
 
 mkdir -p "$w/bin" "$w/binfmt" "$w/cache" "$w/img/bin" "$w/img/etc" "$w/img/dev" "$w/img/proc" "$w/ws" "$w/tmp" "$w/libexec"
 # platform: where an unprivileged user namespace works (pet), unshare -r gives the guest's namespaces and
-#           its bind for real; where it does not (GHA 24.04's AppArmor), unshare and mount are stand-ins
+#           its bind for real; where it does not (GHA 24.04's AppArmor), unshare and mount are stand-ins;
+#           fakesudo starts its command in a session of its own, as sudo does
 if unshare -r --mount --propagation private --pid --fork --kill-child true > /dev/null 2>&1; then real=1; else real=; fi
-cat > "$w/bin/fakesudo" <<'SH'
-#!/bin/sh
-case "$1" in (unshare) [ -z "$GUEST_TEST_REAL" ] || { shift; exec unshare -r "$@"; } ;; esac
-exec "$@"
-SH
-if [ -z "$real" ]; then
+printf '#!/bin/sh\nexec setsid -w "$@"\n' > "$w/bin/fakesudo"
+if [ -n "$real" ]; then
+  printf '#!/bin/sh\nexec %s -r "$@"\n' "$(command -v unshare)" > "$w/bin/unshare"
+else
   cat > "$w/bin/unshare" <<'SH'
 #!/bin/sh
 while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done
@@ -125,8 +124,10 @@ grep -q "^chroot .*/root GUEST_OS=linux GUEST_ARCH=riscv64 PATH=/usr/local/sbin:
 echo "ok: the script runs in the workspace, and its status is returned"
 
 # platform: a killed run (env kill: dash's builtin takes no -PGID): TERM to guest.sh (its trap ends the
-#           guest), KILL to unshare alone (its pid namespace dies with it) and KILL to the whole process
-#           group (a cancelled job); none may leave a guest process or a mount, and the first two not the tree
+#           guest), KILL to unshare alone (its pid namespace dies with it) and KILL to guest.sh's process
+#           group (a cancelled job; the guest, in fakesudo's session, outlives it but for the watcher);
+#           none may leave a guest process or a mount, and the first two not the tree; each ends in 10s,
+#           not when the guest's sleep would
 cat > "$w/s.sh" <<'SH'
 touch started
 exec sleep 47
@@ -147,11 +148,14 @@ for sig in TERM unshare KILL; do
   [ -n "$real" ] && nomount "a running guest"
   case "$sig" in
     (TERM) kill -TERM "$pid" ;;
-    (unshare) kill -KILL $(ps -o pid= --ppid "$pid") ;;
+    (unshare) wp="$(ps -o pid= --ppid "$pid")"
+      kill -KILL $(ps -o pid=,args= --ppid $wp | awk '$0 !~ / sleep 1$/ { print $1 }') ;;
     (KILL) env kill -KILL -- "-$pid" ;;
   esac
+  t0="$(date +%s)"
   rc=0; wait "$pid" || rc=$?
   gone "$sig"; nomount "$sig"
+  [ $(($(date +%s) - t0)) -le 10 ] || fail "$sig took $(($(date +%s) - t0))s: the guest ran out its sleep"
   case "$sig" in (TERM) want=143 ;; (unshare) want=137 ;; (*) want= ;; esac
   if [ -n "$want" ]; then
     [ "$rc" = "$want" ] || fail "$sig exits $want, not $rc: $(cat "$w/err")"
