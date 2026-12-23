@@ -5,9 +5,10 @@
 #          loads a libc++ or libc++abi), one line
 #            "<arch> image <install name|-> <guard|no-guard> <std exports> <symtab|no-symtab>"
 #          and one "<arch> loads <path>" per dylib it loads or re-exports, its own install name aside.
-#          guard: the slice defines libc++'s generic_category guard (__ZGVZNSt3__116generic_categoryEvE6helper),
-#          which only a copy of libc++ does; std exports: how many non-weak exported symbols name std::__1
-#          (a weak one is a template instantiation or typeinfo, never an API);
+#          guard: the slice defines libc++'s generic_category (__ZNSt3__116generic_categoryEv) or its guard
+#          (__ZGVZNSt3__116generic_categoryEvE...), which only a copy of libc++ does; std exports: how many
+#          non-weak exported symbols name std::__1 (St3__1, so const members too; a weak one is a template
+#          instantiation or typeinfo, never an API);
 #          no-symtab: the slice keeps no local symbol, so a guard, always local, cannot be read.
 #          A slice that is not C++ prints nothing. Exit 0; 1 if FILE is not a Mach-O image (a static
 #          archive is not one); 2 on a usage error; 4 if a reader is missing or failed.
@@ -32,10 +33,10 @@ read_slice() {
   awk -v a="$_a" '
     FNR == NR {
       n = $0; sub(/ \(from [^)]*\)$/, "", n); sub(/ \(for [^)]*\)$/, "", n); sub(/.* /, "", n)
-      if (n ~ /NSt3__1/ || n ~ /^___cxa_/) cxx = 1
+      if (n ~ /St3__1/ || n ~ /^___cxa_/) cxx = 1
       if (/\(undefined\)/) next
-      if (n == "__ZGVZNSt3__116generic_categoryEvE6helper") guard = 1
-      if (n ~ /NSt3__1/ && / external / && !/non-external/ && !/private external/ && !/weak external/) nstd++
+      if (n ~ /^__ZGVZNSt3__116generic_categoryEvE/ || n == "__ZNSt3__116generic_categoryEv") guard = 1
+      if (n ~ /St3__1/ && / external / && !/non-external/ && !/private external/ && !/weak external/) nstd++
       next
     }
     $1 == "cmd" { c = $2; load = (c ~ /^LC_(LOAD|LOAD_WEAK|REEXPORT|LAZY_LOAD|LOAD_UPWARD)_DYLIB$/); if (c == "LC_SYMTAB") symtab = 1; next }
