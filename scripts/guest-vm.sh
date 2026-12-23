@@ -2,12 +2,12 @@
 # platform: host-agnostic -- run refuses (69) any host but Linux: so far it is rehearsed only under Linux's
 #   qemu-system (KVM on pet and GHA ubuntu-24.04); a Mac's qemu with hvf is QUEUE 349's to measure
 #   usage: guest-vm.sh setup|fetch|run OS ARCH VERSION PACKAGES WORKSPACE [SCRIPT]
-#          guest.sh's virtual-machine rows, freebsd amd64 and arm64 and netbsd amd64; call guest.sh, not this.
-#          netbsd boots NetBSD's own live image (an installed system), fetched from cdn.netbsd.org, then
+#          guest.sh's virtual-machine rows, freebsd and netbsd, amd64 and arm64; call guest.sh, not this.
+#          netbsd boots NetBSD's own live image (amd64) or arm64.img (an installed system either way), fetched from cdn.netbsd.org, then
 #          archive.netbsd.org, and verified against its pinned SHA-256 alone: NetBSD signs no checksum file,
-#          so the pin is the trust anchor. It boots through the host's OVMF (GUEST_OVMF names the code file;
-#          its VARS twin is copied), and with no seed: guest-console.py answers its boot menu on the
-#          serial console and, as root, which the image lets log in there with no password, writes the
+#          so the pin is the trust anchor. amd64 boots through the host's OVMF (GUEST_OVMF names the code file;
+#          its VARS twin is copied), arm64 through the firmware below, and with no seed: guest-console.py answers amd64's boot menu on the
+#          serial console (arm64's firmware console is serial already) and, as root, which the image lets log in there with no password, writes the
 #          run's key and host key; packages come from pkgsrc's binary packages with pkg_add. The freebsd image is
 #          FreeBSD's own BASIC-CLOUDINIT UFS qcow2.xz, fetched from upstream (guest_freebsd_mirrors:
 #          download.freebsd.org, then archive.freebsd.org, where an old release moves) and verified against
@@ -251,7 +251,8 @@ while [ -z "$up" ]; do
     # spec: scripts/guest-console.py -- it writes the run's keys over the console, then copies the console
     #       to serial.log until qemu closes it, so it ends with qemu; ssh pinned to the host key it wrote
     #       is the proof every line arrived
-    python3 -I "$SELF/guest-console.py" "$os" "$T/console" "$T/serial.log" "$T/key.pub" "$T/host" > /dev/null 2> "$T/console.err" &
+    native=; [ "$arch" = amd64 ] || native=serial-native
+    python3 -I "$SELF/guest-console.py" "$os" "$T/console" "$T/serial.log" "$T/key.pub" "$T/host" $native > /dev/null 2> "$T/console.err" &
     cpid=$!
   fi
   while :; do

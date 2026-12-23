@@ -1127,8 +1127,8 @@ workspace; the `guest` action wraps it:
             ./<short>-<ver>/bin/<tool> --version
 ```
 
-- **The rows:** linux riscv64, freebsd amd64 and arm64, and netbsd amd64. netbsd arm64 and openbsd
-  come next, the same way (QUEUE 349). linux x86_64 and arm64 are no guests: they run on `ubuntu-24.04`
+- **The rows:** linux riscv64, and freebsd and netbsd, amd64 and arm64. openbsd
+  comes next, the same way (QUEUE 349). linux x86_64 and arm64 are no guests: they run on `ubuntu-24.04`
   and `ubuntu-24.04-arm` themselves.
 - **FreeBSD is a virtual machine, not a chroot** (`guest-vm.sh`, which `guest.sh` hands it to). It boots
   FreeBSD's own BASIC-CLOUDINIT image, fetched from download.freebsd.org, or archive.freebsd.org once a
@@ -1154,7 +1154,9 @@ workspace; the `guest` action wraps it:
   its host key and sshd's lines; ssh pinned to that host key is the proof they arrived whole. Nothing is
   built, mirrored or redistributed. `--packages` installs pkgsrc's binary packages with `pkg_add`. The
   copy-in, copy-back, watcher and reaper are FreeBSD's. Up in about 36s on KVM, a run of a cc build
-  with jq about 140s (pet, 2026-12-23).
+  with jq about 140s (pet, 2026-12-23). arm64 boots the release's `arm64.img.gz` through the same
+  aarch64 firmware as FreeBSD's, whose console is serial already, so there is no menu to answer; under
+  TCG it is up in about 160s.
 - **Linux arches** run under qemu-user through binfmt_misc with the F flag, chrooted into Ubuntu's
   `ubuntu-base`. It is glibc, as the family's Linux archives are built. `guest.sh setup` installs the
   binfmt entry from the distro's qemu (`qemu-user-static`, or `qemu-user` and `qemu-user-binfmt` where

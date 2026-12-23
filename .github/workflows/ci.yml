@@ -243,11 +243,18 @@ jobs:
           done
           echo "KILL to the group: no qemu and no copy left after $(($(date +%s) - t0))s"
 
-  # spec: scripts/guest-vm.sh -- netbsd amd64 on a real runner: NetBSD's own live image through OVMF, set up
-  #       over the serial console by guest-console.py, a pkgsrc package, cc, and the workspace in and back
+  # spec: scripts/guest-vm.sh -- netbsd on a real runner: NetBSD's own image (amd64 through OVMF under KVM,
+  #       arm64 under TCG), set up over the serial console by guest-console.py, a pkgsrc package, cc, and
+  #       the workspace in and back
   guest-netbsd:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, uname_p: x86_64 }
+          - { arch: arm64, uname_p: aarch64 }
     permissions:
       contents: read
     steps:
@@ -258,11 +265,11 @@ jobs:
       - uses: ./.github/actions/guest
         with:
           os: netbsd
-          arch: amd64
+          arch: ${{ matrix.arch }}
           packages: jq
           script: |
             [ "$(uname -s)" = NetBSD ]
-            [ "$GUEST_OS $GUEST_ARCH" = "netbsd amd64" ]
+            [ "$GUEST_OS $GUEST_ARCH" = "netbsd ${{ matrix.arch }}" ]
             jq --version > /dev/null
             printf '#include <stdio.h>\nint main(void) { puts("cc ran"); return 0; }\n' > hello.c
             cc -o hello hello.c
@@ -273,7 +280,7 @@ jobs:
           cat guest-out
           grep -qx 'from the host' guest-out
           grep -qx 'cc ran' guest-out
-          grep -qx x86_64 guest-out
+          grep -qx '${{ matrix.uname_p }}' guest-out
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
 
   # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org,
