@@ -19,10 +19,12 @@
 #          ok`, or one `linkage <pkg> fail|buildpath <installed path> <finding>` (both %20-encoded, the
 #          finding led by its arches) per finding of check-pkg-linkage.sh, given every component, the
 #          manifest, its line, --repo the repo root and, when the repo declares
-#          packaging/<product>.standalone-bundled, --bundled-list that file; a finding naming a
+#          packaging/<product>.standalone-bundled and the dist ships that product's standalone archive,
+#          --bundled-list that file; a finding naming a
 #          build-machine path is buildpath. A `linkage-upstream-unused` fact names each macho-upstream-path no pkg used.
 #          A `bundled <short> <bundled-short> <path> yes|no <repo|none>` fact names each line of
-#          packaging/<short>.standalone-bundled: yes when <short>'s mavergreen.plist requires it.
+#          packaging/<short>.standalone-bundled, when the dist ships <short>'s standalone archive: yes
+#          when <short>'s mavergreen.plist plainly requires it (requires-on-host does not count).
 # platform: runs at PACKAGE TIME, on any host that has the artifacts; stevedore reads the pkgs and plists.
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Artifact
 #       conformance (checked at package time)" -- distinct in scope from the conventions gate, which
@@ -290,6 +292,15 @@ payload_facts() {  # $1 = pkg basename, $2 = its expanded tree. Non-zero when a 
   done
   linkage_facts
 }
+bundled_list_live() {  # $1 = short; 0 when the repo declares its bundled list AND the dist ships its standalone archive
+  # spec: tests/check-pkg-linkage-test.sh "stale bundled list" -- a list in a repo whose dist carries no
+  #       archive for that short is not archive-first, so it excuses nothing.
+  [ -f "$root/packaging/$1.standalone-bundled" ] || return 1
+  for _bla in "$dist/$1"-[0-9]*-macos-universal.tar.gz "$dist/$1"-[0-9]*-macos-x86_64.tar.gz "$dist/$1"-[0-9]*-macos-arm64.tar.gz; do
+    [ ! -f "$_bla" ] || return 0
+  done
+  return 1
+}
 linkage_facts() {  # the pkg in _lk_pkg, its manifest in _lk_plist, its components in $sa_tmp/parts. Non-zero, why in _pf_why, when it cannot be judged.
   [ -n "$_lk_plist" ] || return 0
   set -- --plist "$_lk_plist" --repo "$root" --defer-unused
@@ -297,7 +308,7 @@ linkage_facts() {  # the pkg in _lk_pkg, its manifest in _lk_plist, its componen
   # spec: tests/check-pkg-linkage-test.sh "bundled-list" -- an archive-first pkg's images keep the archive's
   #       rpaths into its bundled requires, judged with the list stage_pkg_from_archive.sh derived the pkg with.
   _lk_short="$("$STEVEDORE" plist get "$_lk_plist" product 2>/dev/null || :)"
-  [ -z "$_lk_short" ] || [ ! -f "$root/packaging/$_lk_short.standalone-bundled" ] \
+  [ -z "$_lk_short" ] || ! bundled_list_live "$_lk_short" \
     || set -- "$@" --bundled-list "$root/packaging/$_lk_short.standalone-bundled"
   while IFS= read -r _lk_p; do set -- "$@" "$_lk_p"; done < "$sa_tmp/parts"
   _lk_rc=0; _lk_out="$(sh "$SELF/check-pkg-linkage.sh" "$@" 2>&1 < /dev/null)" || _lk_rc=$?
@@ -500,6 +511,7 @@ fi
 for _bl in "$root"/packaging/*.standalone-bundled; do
   [ -f "$_bl" ] || continue
   _bo="${_bl##*/}"; _bo="${_bo%.standalone-bundled}"
+  bundled_list_live "$_bo" || continue
   : > "$sa_tmp/bundled-reqs"
   [ ! -f "$sa_tmp/$_bo.plist" ] || mavergreen_requires "$STEVEDORE" "$sa_tmp/$_bo.plist" "$sa_tmp/bundled-err" \
     | sed 's/>=.*//' > "$sa_tmp/bundled-reqs" || :

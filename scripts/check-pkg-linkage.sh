@@ -40,8 +40,8 @@
 #          a file of the pinned Sparkle.framework (fetch_sparkle_framework.sh) is not judged. An
 #          --bundled-list FILE, the packaging/<product>.standalone-bundled an archive-first pkg was
 #          derived with (stage_pkg_from_archive.sh's BUNDLED_LIST, "SHORT PATH" lines), excuses an rpath
-#          that leads to /usr/local/mavergreen/<product>/PATH, or under it, for a line whose SHORT is a
-#          declared require: the archive bundles SHORT there, the pkg installs it as that require, and
+#          every expansion of which leads to /usr/local/mavergreen/<product>/PATH, or under it, for a
+#          line whose SHORT is a plain declared require (requires, not requires-on-host): the archive bundles SHORT there, the pkg installs it as that require, and
 #          the image's next rpath finds it (the pkg and the archive ship the same bytes). Such an rpath
 #          when SHORT is not a declared require is a finding; any other rpath is judged as without it.
 #          install name, rpath or load at or under /home/runner, /Users/runner, /private/var/folders,
@@ -89,6 +89,11 @@ own="$("$STEVEDORE" plist get "$plist" product 2> "$t/err")" || { echo "check-pk
 mavergreen_requires "$STEVEDORE" "$plist" "$t/err" all > "$t/requires" \
   || { echo "check-pkg-linkage: $own$(cat "$t/err")" >&2; exit 2; }
 reqs="$(sed 's/>=.*//' "$t/requires" | tr '\n' ' ' | sed 's/ $//')"
+# spec: tests/check-pkg-linkage-test.sh "requires-on-host does not excuse" -- the bundled excuse takes plain
+#       requires only, as conformance's bundled fact does: an arch-scoped require holds on one host only.
+mavergreen_requires "$STEVEDORE" "$plist" "$t/err" > "$t/plain-requires" \
+  || { echo "check-pkg-linkage: $own$(cat "$t/err")" >&2; exit 2; }
+preqs="$(sed 's/>=.*//' "$t/plain-requires" | tr '\n' ' ' | sed 's/ $//')"
 : > "$t/bundled"
 if [ -n "$bundled" ]; then
   . "$SELF/lib/standalone-tree.sh"
@@ -198,7 +203,7 @@ fi
 # platform: target slices, judged as a payload of their own: swift's lib/swift*/macosx/, clang's lib/clang/<version>/lib/darwin/, a target sysroot or SDK.
 target_re='/lib/swift[^/]*/macosx/|/lib/clang/[^/]+/lib/darwin/|/sysroot/|[.]sdk/'
 
-awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v target_re="$target_re" \
+awk -F "$TAB" -v reqs="$reqs" -v preqs="$preqs" -v own="$own" -v defer="$defer" -v line="$line" -v target_re="$target_re" \
     -v fdecls="$t/decls" -v fentries="$t/entries" -v freg="$t/registered" -v fup="$t/upaths" -v fbundled="$t/bundled" '
   function isbuild(p,   i) { for (i = 1; i <= nb; i++) if (p == bm[i] || index(p, bm[i] "/") == 1) return 1; return 0 }
   function dirn(p) { sub(/\/[^\/]*$/, "", p); return p == "" ? "/" : p }
@@ -342,6 +347,7 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
   BEGIN {
     nb = split("/home/runner /Users/runner /private/var/folders /var/folders /tmp /private/tmp /var/tmp", bm, " ")
     n = split(reqs, rq, " "); for (i = 1; i <= n; i++) isreq[rq[i]] = 1
+    n = split(preqs, rq, " "); for (i = 1; i <= n; i++) ispreq[rq[i]] = 1
     while ((getline l < fbundled) > 0) { split(l, bf, "\t"); bsh[++nbun] = bf[1]; bpa[nbun] = bf[2] }
     while ((getline l < fdecls) > 0) if (l != "") { dc[++nd] = l; isdecl[l] = 1 }
     while ((getline l < freg) > 0) if (l != "") isreg[l] = 1
@@ -424,10 +430,17 @@ awk -F "$TAB" -v reqs="$reqs" -v own="$own" -v defer="$defer" -v line="$line" -v
         else if (cw != "") report(k, "rpath " r " leads through " cw)
         else if (bv != "") report(k, "rpath " r " leads to a directory only through the payload symlink " bv ", which INGREDIENTS.md does not declare as macho-upstream-path:" bv)
         else {
-          bi = 0; for (b = 1; b <= nbun; b++) if (to == bpa[b] || index(to, bpa[b] "/") == 1) { bi = b; break }
-          if (bi && (bsh[bi] in isreq)) continue
-          if (bi) report(k, "rpath " r " leads to " to ", where the archive bundles " bsh[bi] ", but " bsh[bi] " is not a declared require")
-          else report(k, "rpath " r " is dead: it leads to " to ", no directory in the payload and no declared require'"'"'s prefix")
+          # spec: tests/check-pkg-linkage-test.sh "every expansion" -- excused only when each dead expansion
+          #       is under a bundled path whose product is a plain declared require.
+          bundd = ""; bundn = ""; bundx = ""
+          for (e = 1; e <= ne && bundd == ""; e++) {
+            n = norm(xp[e]); bi = 0
+            for (b = 1; b <= nbun; b++) if (n == bpa[b] || index(n, bpa[b] "/") == 1) { bi = b; break }
+            if (!bi) bundd = n
+            else if (!(bsh[bi] in ispreq) && bundn == "") { bundn = bsh[bi]; bundx = n }
+          }
+          if (bundd != "") report(k, "rpath " r " is dead: it leads to " bundd ", no directory in the payload and no declared require'"'"'s prefix")
+          else if (bundn != "") report(k, "rpath " r " leads to " bundx ", where the archive bundles " bundn ", but " bundn " is not a declared require")
         }
       }
     }

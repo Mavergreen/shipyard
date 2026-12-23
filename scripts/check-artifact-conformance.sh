@@ -678,8 +678,9 @@ cxx_report() {  # $1 = message; a grandfathered path ($gf) warns, anything else 
 # spec: tests/artifact-conformance-test.sh "bundled cxxabi" -- a copy an archive-first product bundles from
 #       a declared require (packaging/<short>.standalone-bundled) is that product's file, not this one's: it
 #       is excused only where the bundled product is grandfathered for the same file at its own install
-#       path. A bundled copy that is clean there carries no finding here, since the bytes are the same; one
-#       whose bytes differ, or that is not a declared require, still fails, so nothing launders into deps/.
+#       path. The excuse is by path: byte identity rests on the pinned-sha256 fetch of the bundled product,
+#       not on this check (revisit when a product builds its bundled copy instead of fetching it). A copy
+#       whose product is not a declared require, or not excused for that file, still fails.
 awk '$1 == "bundled" { print $2, $3, $4, $5, $6 }' "$facts" > "$tmp/bundled"
 cxx_bundled() {  # $file, $p; sets gf when a bundled line excuses it, cxx_why when one covers it but cannot
   cxx_why=""

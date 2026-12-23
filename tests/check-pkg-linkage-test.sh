@@ -119,6 +119,26 @@ plist "$P"
 judge 1 "--bundled-list: the bundled product is not a declared require" "rpath @loader_path/../deps/clang22/lib leads to /$W/deps/clang22/lib, where the archive bundles clang22, but clang22 is not a declared require" --bundled-list "$w/bundled"
 judge 2 "--bundled-list: no such file" "no bundled list at" --bundled-list "$w/nolist"
 printf 'Clang22 deps/x\n' > "$w/bundled-bad"; judge 2 "--bundled-list: a bad line" "is not a short name" --bundled-list "$w/bundled-bad"
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../deps/clang22x/lib
+plist "$P" clang22
+judge 1 "--bundled-list: a sibling whose name only starts with the bundled path" "rpath @loader_path/../deps/clang22x/lib is dead: it leads to /$W/deps/clang22x/lib" --bundled-list "$w/bundled"
+# spec: scripts/check-pkg-linkage.sh "requires-on-host does not excuse" -- an arch-scoped require is not a
+#       plain declared require, so it never excuses a bundled path.
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../deps/clang22/lib
+{ printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n  <key>product</key>\n  <string>w</string>\n'
+  printf '  <key>identifier</key>\n  <string>dev.mavergreen.w</string>\n  <key>version</key>\n  <string>1.0-mavericks.1</string>\n'
+  printf '  <key>requires-on-host</key>\n  <array>\n    <string>x86_64:clang22</string>\n  </array>\n</dict>\n</plist>\n'; } > "$P"
+judge 1 "--bundled-list: requires-on-host x86_64:clang22 does not excuse" "where the archive bundles clang22, but clang22 is not a declared require" --bundled-list "$w/bundled"
+# spec: scripts/check-pkg-linkage.sh "every expansion" -- an @executable_path rpath expands once per executable
+#       that loads the image; it is excused only when every expansion is under a bundled path.
+fresh; mkdir -p "$w/p/$W/libexec/sub"
+lib $W/lib/libx.dylib /$W/lib/libx.dylib -Wl,-rpath,@executable_path/../deps/clang22/lib
+tool $W/bin/tool "$w/p/$W/lib/libx.dylib"; tool $W/libexec/sub/tool "$w/p/$W/lib/libx.dylib"
+plist "$P" clang22
+printf 'clang22 deps/clang22\nclang22 libexec/deps/clang22\n' > "$w/bundled-both"; printf 'clang22 libexec/deps/clang22\n' > "$w/bundled-second"
+judge 0 "--bundled-list: both expansions of an @executable_path rpath are bundled" - --bundled-list "$w/bundled-both"
+judge 1 "--bundled-list: one expansion of an @executable_path rpath is not bundled" "rpath @executable_path/../deps/clang22/lib is dead: it leads to /$W/libexec/deps/clang22/lib" --bundled-list "$w/bundled"
+judge 1 "--bundled-list: the other expansion is not bundled" "rpath @executable_path/../deps/clang22/lib is dead: it leads to /$W/deps/clang22/lib" --bundled-list "$w/bundled-second"
 fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../liQ
 perl -0777 -pi -e 's{\@loader_path/\.\./liQ}{\@loader_path/../lib}g' "$w/p/$W/bin/tool" || fail "perl could not repeat the rpath"
 judge 1 "a repeated rpath" "rpath @loader_path/../lib appears more than once"
@@ -359,9 +379,14 @@ plist "$w/p/$W/mavergreen.plist" clang22
 facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1.0-mavericks.1 "$w/repo" 2> "$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
 printf '%s\n' "$facts" | grep -q '^linkage w-1.0-mavericks.1.pkg fail .*deps/clang22/lib%20is%20dead' || fail "an archive's deps rpath with no bundled list is dead: $facts"
 mkdir -p "$w/repo/packaging"; printf 'clang22 deps/clang22\n' > "$w/repo/packaging/w.standalone-bundled"
+# spec: scripts/artifact-facts.sh "stale bundled list" -- a list with no standalone archive in the dist excuses nothing.
 facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1.0-mavericks.1 "$w/repo" 2> "$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
-printf '%s\n' "$facts" | grep -qx 'linkage w-1.0-mavericks.1.pkg ok' || fail "artifact-facts.sh passes packaging/w.standalone-bundled to the linkage check: $facts"
-rm -rf "$w/repo/packaging"; plist "$w/p/$W/mavergreen.plist"
+printf '%s\n' "$facts" | grep -q '^linkage w-1.0-mavericks.1.pkg fail .*deps/clang22/lib%20is%20dead' || fail "a stale bundled list, with no standalone archive in the dist, excuses nothing: $facts"
+mkdir -p "$w/sa/w-1.0-mavericks.1/bin"; printf 'w\n' > "$w/sa/w-1.0-mavericks.1/bin/README"
+(cd "$w/sa" && tar -czf "$w/dist/w-1.0-mavericks.1-macos-x86_64.tar.gz" w-1.0-mavericks.1) || fail "cannot build the standalone archive"
+facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/dist" 1.0-mavericks.1 "$w/repo" 2> "$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
+printf '%s\n' "$facts" | grep -qx 'linkage w-1.0-mavericks.1.pkg ok' || fail "artifact-facts.sh passes packaging/w.standalone-bundled to the linkage check when the dist ships w's standalone archive: $facts"
+rm -rf "$w/repo/packaging" "$w/dist/w-1.0-mavericks.1-macos-x86_64.tar.gz"; plist "$w/p/$W/mavergreen.plist"
 tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,/home/runner/lib -Wl,-rpath,@loader_path/../gone
 "$ST" component --root "$w/p" --identifier dev.mavergreen.w --version 1.0-mavericks.1 --install-location / --mtime 1700000000 --out "$w/dist/w-1.0-mavericks.1.pkg" > /dev/null \
   || fail "stevedore could not build the pkg"

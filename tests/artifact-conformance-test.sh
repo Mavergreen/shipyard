@@ -110,6 +110,11 @@ cxxabi-defines $LA $LT/deps/libcxx22/lib/libc++abi.1.dylib x86_64 __ZTVN10__cxxa
 no "a bundled file the bundled product is not itself excused for fails" "but libcxx22 is not itself excused for usr/local/mavergreen/libcxx22/lib/libc++.1.dylib" "$GOOD
 $LB
 cxxabi-defines $LA $LT/deps/libcxx22/lib/libc++.1.dylib x86_64 ___cxa_throw visible"
+no "a sibling whose name only starts with the bundled path is not excused" "cxxabi: $LA installs $LT/deps/libcxx22x/lib/libc++abi.1.dylib" "$GOOD
+$LB
+cxxabi-defines $LA $LT/deps/libcxx22x/lib/libc++abi.1.dylib x86_64 __ZTVN10__cxxabiv119__pointer_type_infoE visible"
+printf '%s\n' "$out" | grep -q 'which the archive bundles' \
+  && { echo "FAIL a sibling whose name only starts with the bundled path is not under it: $out"; exit 1; }
 no "a file outside every bundled path is not excused" "cxxabi: $LA installs $LT/lib/libLLVM.dylib" "$GOOD
 $LB
 cxxabi-defines $LA $LT/lib/libLLVM.dylib x86_64 ___cxa_throw visible"

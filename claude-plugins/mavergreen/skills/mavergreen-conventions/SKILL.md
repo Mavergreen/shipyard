@@ -2800,11 +2800,16 @@ without building either:
   that line's product is a declared require; one whose product is not, and any other dead rpath,
   still fail. Conformance passes the list itself: `artifact-facts.sh`'s linkage facts call
   `check-pkg-linkage.sh --bundled-list "$root/packaging/<short>.standalone-bundled"` whenever the repo
-  declares that file. The cxxabi check honours the same list: a finding on a file under a bundled
-  path is excused only when that line's product is a declared require and is itself grandfathered as
-  cxxabi for the same file at its own install path (a copy clean there carries no finding, the bytes
-  being the same), and it warns as that grandfathering does; anything else under `deps/` still fails,
-  so nothing launders into an archive. llvm22 (`deps/libcxx22`) is the worked example.
+  declares that file and the dist ships that product's standalone archive (a stale list in a repo
+  that is not archive-first excuses nothing). "Declared require" means a plain `requires` entry, in
+  both checks: a `requires-on-host` entry holds on one arch only and never excuses. An rpath is
+  excused only when every expansion of it is under a bundled path. The cxxabi check honours the same
+  list: a finding on a file under a bundled path is excused only when that line's product is a
+  declared require and is itself grandfathered as cxxabi for the same file at its own install path,
+  and it warns as that grandfathering does; anything else under `deps/` still fails. The excuse is by
+  path: byte identity rests on the pinned-sha256 fetch of the bundled product
+  (`fetch_product_pkg.sh`), not on this check. llvm22 (`deps/libcxx22`) is the worked example.
+  Revisit when a product builds its bundled copy instead of fetching the released one.
 - **Bundle a requirement from its own standalone archive**, not its pkg: `sh
   "$SHIPYARD_SCRIPTS/fetch_product_tar.sh" --platform <what it ships> SHORT VERSION DEST` (ed25519
   ships `macos-universal`; there is no fallback between platforms). A bundled dylib that keeps its own
