@@ -92,3 +92,13 @@ sh "$MC" trunc.o > /dev/null 2> err && rc=0 || rc=$?
 sh "$MC" truncmember.a > /dev/null 2> err && rc=0 || rc=$?
 [ "$rc" -eq 4 ] && grep -q truncated err || fail "an archive member with a truncated fat header: exit $rc, want 4 naming it: $(cat err)"
 echo "ok: every fat slice is cut from its header, whatever lipo calls it"
+
+# spec: scripts/macho-cxxabi.sh "fails closed" -- a LIPO that dies by a signal is a reader that died (exit 4), not a
+#       file that is not Mach-O (exit 1); a LIPO that only refuses the file is still exit 1
+printf '#!/bin/sh\necho "lipo: Stack dump:" >&2\nkill -SEGV $$\n' > lipo-segv; chmod +x lipo-segv
+printf '#!/bin/sh\nexit 1\n' > lipo-no; chmod +x lipo-no
+LIPO="$w/lipo-segv" sh "$MC" throw.o > /dev/null 2> err && rc=0 || rc=$?
+[ "$rc" -eq 4 ] && grep -q 'lipo-segv -info.*signal' err && grep -q 'Stack dump' err || fail "a LIPO killed by a signal: exit $rc, want 4 naming it: $(cat err)"
+LIPO="$w/lipo-no" sh "$MC" throw.o > /dev/null 2> err && rc=0 || rc=$?
+[ "$rc" -eq 1 ] || fail "a LIPO that refuses the file: exit $rc, want 1: $(cat err)"
+echo "ok: a reader killed by a signal fails closed"

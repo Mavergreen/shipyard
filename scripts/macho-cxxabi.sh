@@ -85,7 +85,12 @@ if is_archive "$f"; then
   LC_ALL=C sort -u "$t/res"
   exit 0
 fi
-info="$("$LIPO" -info "$f" 2>/dev/null)" || exit 1
+# spec: tests/macho-cxxabi-archive-test.sh "signal" -- a LIPO that refuses the file says it is not Mach-O (exit 1), but one that
+#       dies by a signal (status over 128) is a reader that died: apt's llvm-lipo 21.1.8 segfaults on LLVM IR members
+_li=0; info="$("$LIPO" -info "$f" 2>"$t/err")" || _li=$?
+if [ "$_li" -gt 128 ]; then reader_died "$LIPO -info (killed by signal $((_li - 128)))"; fi
+[ "$_li" -eq 0 ] || exit 1
+: > "$t/err"
 case "$info" in
   Architectures*) shipyard_fat_slices "$f" "$t" > "$t/slices" 2>"$t/err" || reader_died "its fat header" ;;
   *) a="$(shipyard_mach_thin_arch "$f")" || exit 1; printf '%s\t%s\n' "$a" "$f" > "$t/slices" ;;

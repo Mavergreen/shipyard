@@ -134,3 +134,18 @@ arm64e OBJECT - -" ]
   run sh "$S" "$WORK/t"
   [ "$status" -eq 1 ]
 }
+
+# spec: scripts/macho-slices.sh "fails closed" -- a LIPO that dies by a signal is a reader that died, not a file that is
+#       not Mach-O: apt's llvm-lipo 21.1.8 segfaults on librecaulk.a's LLVM IR members, and exit 1 read that as nothing
+@test "a LIPO killed by a signal fails closed (exit 4) naming it, not as not-Mach-O" {
+  printf '#!/bin/sh\necho "lipo: Stack dump:" >&2\nkill -SEGV $$\n' > "$WORK/lipo-segv"
+  chmod +x "$WORK/lipo-segv"
+  run env LIPO="$WORK/lipo-segv" sh "$S" "$WORK/x109"
+  [ "$status" -eq 4 ]
+  [[ "$output" == *"lipo-segv -info"*"signal"* ]] || false
+  [[ "$output" == *"lipo: Stack dump:"* ]] || false
+  printf '#!/bin/sh\nexit 1\n' > "$WORK/lipo-no"
+  chmod +x "$WORK/lipo-no"
+  run env LIPO="$WORK/lipo-no" sh "$S" "$WORK/x109"
+  [ "$status" -eq 1 ]
+}
