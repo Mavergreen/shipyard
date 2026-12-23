@@ -3331,10 +3331,10 @@ back to a line matcher; configure time still refuses a foreign cmake by name how
 A tracked executable with no `#!` that holds
 a NUL byte is compiled, not a script (drydock's Mach-O test fixture), and is not scanned: it can
 carry no declaration. `scripts/templates/` is skipped, because
-fleet's `msc-canonical` byte-compares `msc.sh` there against other repos (and `shared-launcher-canonical`
-the region `shared-launcher.sh` is, which a consumer splices into its installer) (the other template, `base-postinstall.sh`,
-is a template `build-base-component.sh` renders, filling in `@MAVERGREEN_VERSION@`, and never runs
-as itself), and so is any OTHER tracked file that is byte-identical to a template there -- a consumer's own copy of it
+fleet's `msc-canonical` byte-compares other repos' copies against `msc.sh` there, and `shared-launcher-canonical`
+byte-compares the region a consumer splices into its installer against `shared-launcher.sh` there; the other template,
+`base-postinstall.sh`, is one `build-base-component.sh` renders, filling in `@MAVERGREEN_VERSION@`, and it never runs
+as itself. Also skipped is any OTHER tracked file that is byte-identical to a template there -- a consumer's own copy of it
 (`build/msc.sh`, e.g.), which fleet's `msc-canonical` requires to stay byte-identical and which therefore cannot
 carry its own declaration.
 
