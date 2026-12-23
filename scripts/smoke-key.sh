@@ -124,7 +124,8 @@ pkg_key() {
       esac
       echo "extra $f $(filesha "$d/x/$f")"
     done < "$d/all"
-    printf '%s\n' "$facts" | awk '$1 == "component" && $3 == "version" { print $2 }' | while read -r id; do
+    printf '%s\n' "$facts" | awk '$1 == "component" && $3 == "version" { print $2 }' > "$d/ids"
+    while read -r id; do
       echo "component $id"
       lst="$(sh "$SELF/pkg_read.sh" list "$d/x" "$id")" || die "cannot list $id in $p"
       if [ "$id" = dev.mavergreen.base ] && [ -n "$base" ]; then
@@ -163,7 +164,7 @@ pkg_key() {
         walk "$s" -type f > "$d/scripts"
         while IFS= read -r f; do echo "script $id $f $(filesha "$s/$f")"; done < "$d/scripts"
       done
-    done
+    done < "$d/ids"
   } > "$d/lines"
   [ ! -e "$T/failed" ] || exit 1
   [ -z "${SMOKE_KEY_LINES:-}" ] || cat "$d/lines" >> "$SMOKE_KEY_LINES"

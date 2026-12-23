@@ -55,22 +55,22 @@ check() {
   repo_id="$(api "repos/$repo" -q .id)" || return 0
   tree="$(api "repos/$repo/git/commits/$GITHUB_SHA" -q .tree.sha)" || return 0
   [ -n "$tree" ] || return 0
-  printf '%s\n' "$hits" | while read -r id head; do
+  while read -r id head; do
     [ "$id" != "${GITHUB_RUN_ID:-}" ] || continue
-    facts="$(api "repos/$repo/actions/runs/$id" -q '"\(.head_repository.id) \(.event) \(.path) \(.head_sha)"')" || exit 0
+    facts="$(api "repos/$repo/actions/runs/$id" -q '"\(.head_repository.id) \(.event) \(.path) \(.head_sha)"')" || return 0
     [ "$facts" = "$repo_id pull_request $wfpath $head" ] || { note "$id" "not this repo's pull_request run of $wfpath at its artifact's head"; continue; }
-    t="$(api "repos/$repo/git/commits/$head" -q .tree.sha)" || exit 0
+    t="$(api "repos/$repo/git/commits/$head" -q .tree.sha)" || return 0
     [ "$t" = "$tree" ] || { note "$id" "its head $head has another tree"; continue; }
     merges="$(api "repos/$repo/actions/runs/$id/artifacts?per_page=100" \
-      -q '[.artifacts[] | select(.name | startswith("modern-smoke-merge-")) | .name] | .[]')" || exit 0
+      -q '[.artifacts[] | select(.name | startswith("modern-smoke-merge-")) | .name] | .[]')" || return 0
     [ "$(printf '%s\n' "$merges" | grep -c .)" -eq 1 ] || { note "$id" "has no one modern-smoke-merge record"; continue; }
     merge="${merges#modern-smoke-merge-}"
     hex40 "$merge" || { note "$id" "its merge record names no commit"; continue; }
-    m="$(api "repos/$repo/git/commits/$merge" -q '"\(.tree.sha) \([.parents[].sha] | join(","))"')" || exit 0
+    m="$(api "repos/$repo/git/commits/$merge" -q '"\(.tree.sha) \([.parents[].sha] | join(","))"')" || return 0
     case ",${m#* }," in (*",$head,"*) ;; (*) note "$id" "its merge commit $merge has not its head as a parent"; continue ;; esac
     [ "${m%% *}" = "$tree" ] || { note "$id" "its merge commit $merge has another tree"; continue; }
     jobs="$(api "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
-      -q '"total\t\(.total_count)", (.jobs[] | "\(.conclusion)\t\([.steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")] | length)\t\(.name)")')" || exit 0
+      -q '"total\t\(.total_count)", (.jobs[] | "\(.conclusion)\t\([.steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")] | length)\t\(.name)")')" || return 0
     total="$(printf '%s\n' "$jobs" | awk -F '\t' '$1 == "total" { print $2; exit }')"
     case "$total" in (''|*[!0-9]*) note "$id" "its jobs list has no count"; continue ;; esac
     [ "$total" -le 100 ] || { note "$id" "has $total jobs, more than the one page read"; continue; }
@@ -87,8 +87,10 @@ $smoke
 EOF
     [ "$ok" = 1 ] || continue
     echo "$id"
-    exit 0
-  done
+    return 0
+  done <<EOF
+$hits
+EOF
   return 0
 }
 

@@ -68,12 +68,12 @@ mkdir -p "$w/scripts" "$w/dist"
 printf '#!/bin/sh\necho "$*" > "%s/args"\n[ -z "${KEY_FAIL:-}" ] || exit 1\necho abc\n' "$w" > "$w/scripts/smoke-key.sh"
 : > "$w/dist/a 1.pkg"; : > "$w/dist/b.pkg"; : > "$w/dist/c.tar.gz"
 run() { GITHUB_OUTPUT="$w/out" SCRIPTS="$w/scripts" FILES="$1" bash "$w/key.sh" > "$w/log" 2>&1; }
-: > "$w/out"; (cd "$w" && run 'dist/*.pkg dist/*.tar.gz')
+: > "$w/out"; (cd "$w" && run 'dist/*.pkg dist/*.tar.gz') || exit 1
 grep -qx 'key=abc' "$w/out" || { echo "FAIL: the key step outputs the key: $(cat "$w/out")"; exit 1; }
 [ "$(cat "$w/args")" = "dist/a 1.pkg dist/b.pkg dist/c.tar.gz" ] || { echo "FAIL: the key step keys every matched file: $(cat "$w/args")"; exit 1; }
-: > "$w/out"; (cd "$w" && run 'none/*.pkg')
+: > "$w/out"; (cd "$w" && run 'none/*.pkg') || exit 1
 grep -qx 'key=' "$w/out" && grep -q '::warning::' "$w/log" || { echo "FAIL: no pkg leaves the key empty, warning"; exit 1; }
-: > "$w/out"; (cd "$w" && KEY_FAIL=1 run 'dist/b.pkg')
+: > "$w/out"; (cd "$w" && KEY_FAIL=1 run 'dist/b.pkg') || exit 1
 grep -qx 'key=' "$w/out" || { echo "FAIL: a failed key is empty: $(cat "$w/out")"; exit 1; }
 printf '#!/bin/sh\n[ -z "${RUN_FAIL:-}" ] || exit 1\necho "${RUN_ID_OUT:-}"\n' > "$w/scripts/smoke-reuse.sh"
 find_() { GITHUB_OUTPUT="$w/out" GITHUB_STEP_SUMMARY="$w/summary" SCRIPTS="$w/scripts" KEY=abc GITHUB_REPOSITORY=o/r RUN_URL_BASE=u bash "$w/find.sh" > "$w/log" 2>&1; }
