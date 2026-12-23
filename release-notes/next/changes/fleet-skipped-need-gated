@@ -1,0 +1,1 @@
+Release checks now warn when a job treats a skipped prerequisite as passing in a run where that prerequisite should have run.

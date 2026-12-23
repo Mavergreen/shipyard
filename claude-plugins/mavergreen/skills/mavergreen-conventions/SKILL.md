@@ -652,7 +652,9 @@ waits for a green build. That only works if **your repo produces a CI status che
   Fleet's `publish-needs-on-pr` holds this: a job publish needs, directly or through other jobs, whose `if:`
   asks `needs.<v>.outputs.publish == 'yes'` also runs when `needs.<v>.outputs.as_main_publish == 'yes'`
   (preferred; release-decision.sh `--as-main`) or on every `pull_request`; `- publish-needs-on-pr:<job>: <reason>`
-  excuses one job.
+  excuses one job. A job that passes on a need's `result == 'skipped'` keys that allowance on the need's
+  own gate (fleet's `skipped-need-gated`): `needs.N.result == 'skipped' && !(<N's if:>)`, else a run where
+  the gate held, and N was skipped because a job it needs failed, passes without what N checks.
 - A repo with **no build to gate** must set `ignoreTests: true` locally (opt back into blind automerge)
   — this is the one legitimate use; shipyard itself does it.
 - **For a green-gated PR to merge *promptly*, native auto-merge needs BOTH** (either alone is inert):
@@ -3260,7 +3262,7 @@ counts.
 
 **Grandfathered findings.** `scripts/conventions-grandfathered` holds one `<check> <repo> <job|path>` line per
 finding that predates fleet's `pkg-conformance` (widened), `no-system-packager`, `macos-runner-declared`, `modern-smoke` and `macos-needs-linux-first`, conformance's `cxxabi` and `no-standalone`, and `shell-portability`'s unchecked subshell, under the check names `artifact-conformance`,
-`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names`, `release-decision` (fleet's `release-decision-used`), `deviations-valid`, `linux-gate-runs-notes`, `checkout-full-history`, `upstream-file-both-places`, `state-recorded-before-appcast`, `state-recorded`, `renovate-extract-literal`, `hook-no-exit`, `hook-root-guard`, `no-handwritten-requires`, `vm-hand-list` (fleet's `vm-installs-closure`), `macos-long` and `macos-unscoped` (fleet's `macos-job-shape`), `job-name` (fleet's `job-names`), `trust-line`, `macho-linkage` and `version-check-if-merged` (a warning until repos opt in) and `retry-release-called` (a warning while callers are added); a line, like a declared deviation, excuses its finding. An
+`packager`, `macos-runner`, `modern-smoke`, `linux-gate`, `cxxabi`, `standalone`, `unchecked-subshell`, `sdk-names`, `release-decision` (fleet's `release-decision-used`), `deviations-valid`, `linux-gate-runs-notes`, `checkout-full-history`, `upstream-file-both-places`, `state-recorded-before-appcast`, `state-recorded`, `renovate-extract-literal`, `hook-no-exit`, `hook-root-guard`, `no-handwritten-requires`, `vm-hand-list` (fleet's `vm-installs-closure`), `macos-long` and `macos-unscoped` (fleet's `macos-job-shape`), `job-name` (fleet's `job-names`), `trust-line`, `macho-linkage` and `version-check-if-merged` (a warning until repos opt in), `retry-release-called` (a warning while callers are added) and `skipped-need` (fleet's `skipped-need-gated`, keyed `<job>.<need>`); a line, like a declared deviation, excuses its finding. An
 `unchecked-subshell` line is keyed per tracked path (`unchecked-subshell <repo> <path>`): that path's findings warn, and a new path fails, but a path already listed may gain one unnoticed. A
 `cxxabi` line is keyed per installed path (`cxxabi <repo> <path>`, spaces as `%20`), so a new path with a
 second runtime in a grandfathered repo still fails. A `standalone` line is keyed per product

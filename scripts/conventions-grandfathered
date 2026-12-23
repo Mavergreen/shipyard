@@ -230,6 +230,7 @@ sdk-names fleet internal/check/rules_sdk_test.go
 sdk-names shipyard scripts/product-names
 sdk-names shipyard tests/fetch-clang22-sdk-test.sh
 sdk-names shipyard tests/install-products-test.sh
+skipped-need clang-22 collect.build-linux-dev
 standalone cctools cctools
 standalone fd fd
 standalone jdk-25 jdk25
