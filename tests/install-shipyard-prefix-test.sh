@@ -11,6 +11,7 @@ w="$(mktemp -d "${TMPDIR:-/tmp}/install-shipyard-prefix.XXXXXX")"; trap 'rm -rf 
 fail() { echo "FAIL: $1"; exit 1; }
 fake="$w/scripts"; mkdir -p "$fake"
 cp "$here/../scripts/install-shipyard-prefix.sh" "$here/../scripts/mavericks_fetch.sh" "$fake/"
+mkdir "$fake/lib"; cp "$here/../scripts/lib/sudo-opt-in.sh" "$fake/lib/"
 cat > "$fake/stage-shipyard-prefix.sh" <<'EOF'
 #!/bin/sh
 set -eu

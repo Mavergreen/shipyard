@@ -29,5 +29,14 @@ rc=0; env -u CI -u MAVERGREEN_ALLOW_SUDO SUDO= sh -c '. "$1"; shipyard_sudo_unas
 [ "$rc" -ne 0 ] || fail "a caller's SUDO= is its own choice, not an unasked sudo"
 rc=0; env -u CI -u MAVERGREEN_ALLOW_SUDO -u SUDO sh -c '. "$1"; shipyard_sudo_unasked' sh "$here/../scripts/lib/sudo-opt-in.sh" || rc=$?
 [ "$rc" -eq 0 ] || fail "with no SUDO, no CI and no opt-in, sudo is unasked"
+# spec: https://docs.github.com/en/actions/reference/workflows-and-actions/variables -- every GitHub runner sets
+#       CI=true (and GITHUB_ACTIONS=true), so on one, the environment as the job hands it over asks for sudo -n
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  _f=$fails
+  [ "${CI:-}" = true ] || fail "this GitHub runner left CI unset ('${CI:-}'), so the opt-in library would treat it as outside CI"
+  rc=0; sh -c '. "$1"; shipyard_sudo_asked' sh "$here/../scripts/lib/sudo-opt-in.sh" || rc=$?
+  [ "$rc" -eq 0 ] || fail "on this GitHub runner, as the job hands it over, sudo -n must be asked for"
+  [ "$fails" -ne "$_f" ] || echo "ok: on this GitHub runner (CI=${CI:-}) the opt-in library asks for sudo -n, as before"
+fi
 [ "$fails" -eq 0 ] || { echo "FAIL: $fails case(s) in sudo-opt-in"; exit 1; }
 echo "PASS: sudo-opt-in"
