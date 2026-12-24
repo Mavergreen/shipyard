@@ -29,7 +29,10 @@ expect "an unknown row" 64 "the rows are linux-x86_64, linux-arm64 and linux-ris
 echo "ok: guest.sh refuses rows it has no guest for"
 if [ "$(uname -s)" != Linux ]; then
   expect "a Mac" 69 "needs a Linux host" run --os linux --arch riscv64 "$w/s.sh"
-  echo "ok: a Linux guest needs a Linux host (the rest runs on Linux)"
+  if [ "$(uname -s)" = Darwin ]; then
+    expect "a Linux row on a Mac" 69 "(QUEUE: Linux guest rows on macOS (small Linux VM)); the freebsd, netbsd and openbsd rows run here" run --os linux --arch x86_64 "$w/s.sh"
+  fi
+  echo "ok: a Linux guest needs a Linux host, and on a Mac says which item builds it (the rest runs on Linux)"
   exit 0
 fi
 

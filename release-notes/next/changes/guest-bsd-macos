@@ -1,0 +1,1 @@
+The FreeBSD, NetBSD and OpenBSD guests now run on a Mac too, using its own qemu, with hardware acceleration for guests of the Mac's own architecture.

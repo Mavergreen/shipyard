@@ -75,8 +75,9 @@ GUEST_IMAGES_PIN="$w/pin"
 expect "no such version" 64 "has no freebsd amd64 15.0" fetch --os freebsd --arch amd64 --version 15.0
 echo "ok: guest.sh refuses a freebsd line it cannot read"
 if [ "$(uname -s)" != Linux ]; then
-  expect "a Mac" 69 "only on a Linux host" run --os freebsd --arch amd64 "$w/pin"
-  echo "ok: a freebsd guest is so far run on Linux alone (the rest runs on Linux)"
+  # spec: .superpowers/QUEUE.md 365 -- the run cases stand in Linux's tools; a Mac's rows are proven by a real pass
+  [ "$(uname -s)" = Darwin ] || expect "another host" 69 "only on a Linux or macOS host" run --os freebsd --arch amd64 "$w/pin"
+  echo "ok: (the run cases run on Linux; a Mac's BSD rows are proven by a real pass)"
   exit 0
 fi
 command -v xz > /dev/null 2>&1 && command -v ssh-keygen > /dev/null 2>&1 && command -v setsid > /dev/null 2>&1 \
@@ -85,6 +86,7 @@ command -v xz > /dev/null 2>&1 && command -v ssh-keygen > /dev/null 2>&1 && comm
 mkdir -p "$w/bin" "$w/g/root" "$w/ws" "$w/seedcopy"
 cat > "$w/bin/qemu-system-x86_64" <<EOF
 #!/bin/sh
+if [ "\$1 \$2" = "-accel help" ]; then printf 'Accelerators supported in QEMU binary:\ntcg\n'; [ ! -f "$w/hvf" ] || echo hvf; exit 0; fi
 n=\$(( \$(cat "$w/qemu.n" 2>/dev/null || echo 0) + 1 )); echo \$n > "$w/qemu.n"
 printf '%s\n' "\$*" > "$w/qemu.args.\$n"
 if [ -f "$w/busy" ] && [ \$n = 1 ]; then echo "qemu: -nic user,hostfwd=...: Could not set up host forwarding rule" >&2; exit 1; fi
@@ -275,6 +277,23 @@ grep -q "if=pflash,format=raw,readonly=on,file=" "$w/qemu.args.1" && grep -q -- 
   || fail "arm64 does not boot through UEFI: $(cat "$w/qemu.args.1")"
 [ "$(cat "$w/ws/who")" = "freebsd arm64" ] || fail "arm64's GUEST_ARCH: $(cat "$w/ws/who")"
 echo "ok: a freebsd run returns the script's status, takes another port when one is taken, and boots arm64 through UEFI"
+# spec: scripts/guest-lib.sh guest_accel -- hvf when qemu lists it and the host is the guest's arch, after kvm
+if [ "$a" = tcg ] && [ "$(uname -m)" = x86_64 ]; then
+  reset; : > "$w/hvf"
+  expect "a run where qemu lists hvf" 0 "under hvf" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+  grep -q -- "-accel hvf -cpu host" "$w/qemu.args.1" || fail "not under hvf: $(cat "$w/qemu.args.1")"
+  reset; : > "$w/hvf"
+  expect "an arm64 run where qemu lists hvf, on x86_64" 0 "under TCG, not KVM or HVF" run --os freebsd --arch arm64 --workspace "$w/ws" "$w/s.sh"
+  grep -q -- "-accel tcg" "$w/qemu.args.1" || fail "hvf for another arch's guest: $(cat "$w/qemu.args.1")"
+  rm -f "$w/hvf"
+  echo "ok: hvf is picked when qemu lists it for a guest of the host's arch, and tcg for another arch"
+elif [ "$a" = kvm ]; then
+  reset; : > "$w/hvf"
+  expect "a run where qemu lists hvf, with KVM usable" 0 "under kvm" run --os freebsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+  grep -q -- "-accel kvm -cpu host" "$w/qemu.args.1" || fail "hvf before kvm: $(cat "$w/qemu.args.1")"
+  rm -f "$w/hvf"
+  echo "ok: kvm is picked before an hvf qemu lists, where /dev/kvm is usable"
+fi
 mkdir -p "$w/ovmf"; printf 'code\n' > "$w/ovmf/OVMF_CODE_4M.fd"; printf 'vars\n' > "$w/ovmf/OVMF_VARS_4M.fd"
 GUEST_OVMF="$w/ovmf/OVMF_CODE_4M.fd"; export GUEST_OVMF
 reset

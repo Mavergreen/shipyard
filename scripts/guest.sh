@@ -1,7 +1,8 @@
 #!/bin/sh
-# platform: host-agnostic -- it refuses (69) any host but Linux: a Linux guest of another arch runs under
-#   qemu-user through binfmt_misc, which only Linux has, and the BSD guests (guest-vm.sh) are so far
-#   rehearsed only under Linux's qemu-system; there is no qemu for 10.9
+# platform: host-agnostic -- a Linux row refuses (69) any host but Linux: a Linux guest of another arch runs under
+#   qemu-user through binfmt_misc, which only Linux has (on macOS it is QUEUE's "Linux guest rows on macOS
+#   (small Linux VM)"); the BSD rows (guest-vm.sh) run on a Linux or macOS host's qemu-system; there is no qemu
+#   for 10.9
 #   usage: guest.sh setup --os OS --arch ARCH
 #          guest.sh fetch --os OS --arch ARCH [--version V]
 #          guest.sh run --os OS --arch ARCH [--version V] [--packages "PKG..."] [--workspace DIR] SCRIPT
@@ -99,7 +100,11 @@ if [ "$cmd" = fetch ]; then
   printf '%s\n' "$cache/$4.tar.gz"
   exit 0
 fi
-[ "$(uname -s)" = Linux ] || die "a Linux $arch guest needs a Linux host: qemu-user and binfmt_misc are Linux-only" 69
+case "$(uname -s)" in
+  (Linux) ;;
+  (Darwin) die "a Linux $arch guest needs a Linux host: on macOS it would need a small Linux VM, not built yet (QUEUE: Linux guest rows on macOS (small Linux VM)); the freebsd, netbsd and openbsd rows run here" 69 ;;
+  (*) die "a Linux $arch guest needs a Linux host: qemu-user and binfmt_misc are Linux-only" 69 ;;
+esac
 case "$arch" in (x86_64) native=x86_64 ;; (arm64) native=aarch64 ;; (*) native= ;; esac
 [ -z "$native" ] || [ "$(uname -m)" = "$native" ] \
   || die "a linux-$arch row runs natively, on a $native Linux host (ubuntu-24.04 for x86_64, ubuntu-24.04-arm for arm64), not on $(uname -m)" 69

@@ -18,6 +18,18 @@
 #          guest_openbsd_path VERSION ARCH prints an OpenBSD install image's path under a release root
 #          (V/ARCH/installVV.img, VV the version without its dot), refusing VERSION and ARCH as the
 #          others do; guest_openbsd_mirrors prints GUEST_OPENBSD_MIRRORS when set, else cdn.openbsd.org.
+#          guest_accel GUESTARCH QEMU prints the accelerator for a guest of that arch (x86_64 or aarch64, as
+#          uname -m spells it): kvm on Linux when the host is that arch and /dev/kvm is read-write for you;
+#          else hvf when the host is that arch and QEMU -accel help lists it; else tcg.
+#          guest_firmware LIST [vars] prints the first file of LIST (space-separated) that exists; with vars,
+#          only one whose VARS file guest_ovmf_vars names and that exists too. guest_ovmf_vars CODE prints the
+#          VARS file beside an OVMF code file, by a table: edk2-x86_64-code.fd to edk2-i386-vars.fd (pkgsrc's
+#          names), else CODE to VARS in the name (OVMF_CODE_4M.fd to OVMF_VARS_4M.fd), or returns 1. $guest_efi_aarch64 and $guest_ovmf_x86_64 are the firmware
+#          searched, Debian's paths first, then pkgsrc's (/opt/pkg/share/qemu).
+#          guest_tar_flags prints the flags that keep a bsdtar (macOS's tar) from packing extended
+#          attributes and Mac metadata, which a guest's tar cannot restore, and nothing for another tar.
+#          $guest_stat_of defines stat_of, which prints the state and start time of process $p (Z for a
+#          zombie) through ps, or returns 1 when it is gone.
 #          $guest_watch is the watcher: sh -c "$guest_watch" NAME PID CMD... runs CMD, and KILLs it on HUP,
 #          INT or TERM, and once PID is gone; with GUEST_WATCH_RM set (paths, one a line), it then removes
 #          them, but only when PID is gone, since a living PID cleans up itself. With CMD a long sleep, it
@@ -66,12 +78,24 @@ guest_freebsd_mirrors() {
 #           TERM (GHA ubuntu-24.04, measured 2026-12-23), so neither a signal to guest.sh's process group
 #           nor one relayed through sudo reaches the guest; nor does SIGKILL to guest.sh reach a qemu it
 #           started, and noble's qemu 8.2 has no exit-with-parent. This watcher KILLs its command on HUP,
-#           INT or TERM, and once guest.sh ($1) is gone: its /proc stat says Z, or its start time (field
-#           22, proc(5)) is not the one it had, since root's kill -0 succeeds on a zombie; the trap is set
-#           before the fork and kills $! until $u is set
-guest_watch="$(cat <<'W'
+#           INT or TERM, and once guest.sh ($1) is gone: ps says its state is Z, or its start time is not the
+#           one it had, since root's kill -0 succeeds on a zombie; the trap is set before the fork and kills $!
+#           until $u is set. ps, not /proc, so it runs on macOS too; lstart is to the second, so a pid reused
+#           within the second it died in is missed, and the run's own trap still cleans up
+guest_stat_of="$(cat <<'W'
+stat_of() {
+  s="$(ps -o stat= -o lstart= -p "$p" 2>/dev/null)" || return 1
+  set -f; set -- $s; set +f
+  [ $# -ge 2 ] || return 1
+  z=$1; shift
+  case "$z" in (Z*) z=Z ;; esac
+  echo "$z $*"
+}
+W
+)"
+guest_watch="$guest_stat_of
+$(cat <<'W'
 p=$1; shift
-stat_of() { s="$(cat "/proc/$p/stat" 2>/dev/null)" || return 1; s="${s##*) }"; set -f; set -- $s; set +f; echo "$1 ${20}"; }
 st="$(stat_of)" || exit 70
 st="${st#* }"
 alive() { now="$(stat_of)" || return 1; [ "${now%% *}" != Z ] && [ "${now#* }" = "$st" ]; }
@@ -95,3 +119,34 @@ fi
 exit "$rc"
 W
 )"
+guest_accel() {
+  _m="$(uname -m)"; [ "$_m" != arm64 ] || _m=aarch64
+  if [ "$_m" = "$1" ]; then
+    if [ "$(uname -s)" = Linux ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then echo kvm; return 0; fi
+    if "$2" -accel help 2> /dev/null | grep -qx hvf; then echo hvf; return 0; fi
+  fi
+  echo tcg
+}
+guest_efi_aarch64="/usr/share/qemu-efi-aarch64/QEMU_EFI.fd /usr/share/AAVMF/AAVMF_CODE.fd /opt/pkg/share/qemu/edk2-aarch64-code.fd"
+guest_ovmf_x86_64="/usr/share/OVMF/OVMF_CODE_4M.fd /opt/pkg/share/qemu/edk2-x86_64-code.fd"
+guest_ovmf_vars() {
+  _d="$(dirname "$1")" _b="$(basename "$1")"
+  case "$_b" in
+    (edk2-x86_64-code.fd) echo "$_d/edk2-i386-vars.fd" ;;
+    (*CODE*) echo "$_d/$(printf '%s' "$_b" | sed 's/CODE/VARS/')" ;;
+    (*) return 1 ;;
+  esac
+}
+guest_firmware() {
+  for _f in $1; do
+    [ -f "$_f" ] || continue
+    if [ "${2:-}" = vars ]; then _v="$(guest_ovmf_vars "$_f")" && [ -f "$_v" ] || continue; fi
+    echo "$_f"; return 0
+  done
+  return 1
+}
+guest_tar_flags() {
+  # spec: https://man.freebsd.org/cgi/man.cgi?query=bsdtar -- --no-xattrs and --no-mac-metadata; macOS's tar
+  #       otherwise packs com.apple.provenance, which FreeBSD's tar cannot restore (2026-12-24)
+  case "$(tar --version 2> /dev/null)" in (*bsdtar*) echo "--no-xattrs --no-mac-metadata" ;; esac
+}

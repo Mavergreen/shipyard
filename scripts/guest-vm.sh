@@ -1,6 +1,7 @@
 #!/bin/sh
-# platform: host-agnostic -- run refuses (69) any host but Linux: so far it is rehearsed only under Linux's
-#   qemu-system (KVM on pet and GHA ubuntu-24.04); a Mac's qemu with hvf is QUEUE 349's to measure
+# platform: host-agnostic -- run needs a Linux or macOS host (69 on any other): rehearsed under Linux's
+#   qemu-system (KVM on pet and GHA ubuntu-24.04) and a Mac's (pkgsrc qemu, hvf for a guest of the host's arch,
+#   QUEUE 365); setup is Linux's alone, since it installs qemu with apt-get
 #   usage: guest-vm.sh setup|fetch|run OS ARCH VERSION PACKAGES WORKSPACE [SCRIPT]
 #          guest.sh's virtual-machine rows, freebsd, netbsd and openbsd, amd64 and arm64; call
 #          guest.sh, not this. openbsd installs per run from OpenBSD's own install image (installVV.img,
@@ -10,16 +11,18 @@
 #          from pkg_add, and /ws comes back through pax, which refuses a name with a newline.
 #          netbsd boots NetBSD's own live image (amd64) or arm64.img (an installed system either way), fetched from cdn.netbsd.org, then
 #          archive.netbsd.org, and verified against its pinned SHA-256 alone: NetBSD signs no checksum file,
-#          so the pin is the trust anchor. amd64 boots through the host's OVMF (GUEST_OVMF names the code file;
-#          its VARS twin is copied), arm64 through the firmware below, and with no seed: guest-console.py answers amd64's boot menu on the
+#          so the pin is the trust anchor. amd64 boots through the host's OVMF (else pkgsrc's edk2-x86_64-code.fd
+#          with edk2-i386-vars.fd; GUEST_OVMF names the code file, and its VARS twin is copied), arm64 through the firmware below, and with no seed: guest-console.py answers amd64's boot menu on the
 #          serial console (arm64's firmware console is serial already) and, as root, which the image lets log in there with no password, writes the
 #          run's key and host key; packages come from pkgsrc's binary packages with pkg_add. The freebsd image is
 #          FreeBSD's own BASIC-CLOUDINIT UFS qcow2.xz, fetched from upstream (guest_freebsd_mirrors:
 #          download.freebsd.org, then archive.freebsd.org, where an old release moves) and verified against
 #          the SHA-256 its guest-images.pin line pins, never against a checksum file read now; nothing is
 #          mirrored or redistributed. run boots a throwaway copy of it under qemu-system (KVM when the host
-#          is that arch and /dev/kvm is read-write for you, else TCG, said on stderr; arm64 boots through
-#          the host's qemu-efi-aarch64 firmware, GUEST_EFI overrides), configured by a NoCloud seed that
+#          is that arch and /dev/kvm is read-write for you, else HVF when the host is that arch and qemu's
+#          -accel help lists it, else TCG, said on stderr (guest_accel); the workspace is packed without
+#          a bsdtar's extended attributes and Mac metadata, which the guest's tar cannot restore; arm64 boots through
+#          the host's qemu-efi-aarch64 firmware, else pkgsrc's edk2-aarch64-code.fd; GUEST_EFI overrides), configured by a NoCloud seed that
 #          carries a key pair made for this run alone and the guest's host key, so ssh to it is pinned;
 #          copies the workspace (DIR, else the current directory; never /) in at /ws, installs PKGs with
 #          pkg, runs SCRIPT (POSIX sh -e) there as the guest's root with GUEST_OS and GUEST_ARCH set, and
@@ -56,7 +59,10 @@ case "$arch" in
   (arm64) qemu=qemu-system-aarch64 hostarch=aarch64 apt_qemu="qemu-system-arm qemu-efi-aarch64" ;;
   (*) die "no $os-$arch virtual machine" 64 ;;
 esac
-on_linux() { [ "$(uname -s)" = Linux ] || die "a $os guest is so far run only on a Linux host's qemu-system" 69; }
+on_linux() { [ "$(uname -s)" = Linux ] || die "setup installs qemu with apt-get, on Linux alone: on $(uname -s), install qemu yourself (pkgsrc's or Homebrew's)" 69; }
+vm_host() {
+  case "$(uname -s)" in (Linux|Darwin) ;; (*) die "a $os guest runs only on a Linux or macOS host's qemu-system, not on $(uname -s)" 69 ;; esac
+}
 
 if [ "$cmd" = setup ]; then
   on_linux
@@ -94,9 +100,9 @@ set -f; set --
 for m in $mirrors; do set -- "$@" "${m%/}/$path"; done
 set +f
 [ "$cmd" = fetch ] || {
-  on_linux
+  vm_host
   command -v "$qemu" > /dev/null 2>&1 || die "no $qemu: run guest.sh setup --os $os --arch $arch, or install it" 69
-  for c in qemu-img $unpack ssh ssh-keygen tar setsid python3; do
+  for c in qemu-img $unpack ssh ssh-keygen tar python3; do
     command -v "$c" > /dev/null 2>&1 || die "no $c: run guest.sh setup --os $os --arch $arch, or install it" 69
   done
   iso=
@@ -156,22 +162,19 @@ if [ "$cmd" = run ]; then
   [ -d "$ws" ] || die "no workspace $ws" 64
   ws="$(cd "$ws" && pwd -P)"
   [ "$ws" != / ] || die "the workspace may not be /: it is copied back over" 64
-  accel=tcg
-  if [ "$(uname -m)" = "$hostarch" ] && [ -r /dev/kvm ] && [ -w /dev/kvm ]; then accel=kvm
-  else echo "guest: $os $arch under TCG, not KVM: slower (KVM needs a $hostarch host and /dev/kvm read-write for you)" >&2; fi
+  accel="$(guest_accel "$hostarch" "$qemu")"
+  if [ "$accel" = tcg ]; then
+    echo "guest: $os $arch under TCG, not KVM or HVF: slower (either needs a $hostarch host: KVM with /dev/kvm read-write for you, HVF in qemu's -accel help)" >&2
+  else echo "guest: $os $arch under $accel" >&2; fi
   efi=
   if [ "$arch" = arm64 ]; then
-    for f in ${GUEST_EFI:-} /usr/share/qemu-efi-aarch64/QEMU_EFI.fd /usr/share/AAVMF/AAVMF_CODE.fd; do
-      [ -f "$f" ] && { efi=$f; break; }
-    done
+    efi="$(guest_firmware "${GUEST_EFI:-} $guest_efi_aarch64")" || efi=
     [ -n "$efi" ] || die "no aarch64 UEFI firmware (qemu-efi-aarch64): run guest.sh setup --os $os --arch $arch, or set GUEST_EFI" 69
   elif [ "$os" != freebsd ]; then
     # spec: https://man.netbsd.org/boot.cfg.5 -- under OVMF efiboot's menu reads the serial console, which
     #       the BIOS loader's does not (OpenBSD's BOOTX64 is answered there too); ovmf ships this pair on
     #       ubuntu-24.04 (2024.02) and 26.04 (2025.11)
-    for f in ${GUEST_OVMF:-} /usr/share/OVMF/OVMF_CODE_4M.fd; do
-      [ -f "$f" ] && [ -f "$(dirname "$f")/$(basename "$f" | sed 's/CODE/VARS/')" ] && { efi=$f; break; }
-    done
+    efi="$(guest_firmware "${GUEST_OVMF:-} $guest_ovmf_x86_64" vars)" || efi=
     [ -n "$efi" ] || die "no OVMF firmware with its VARS file (ovmf): run guest.sh setup --os $os --arch $arch, or set GUEST_OVMF" 69
   fi
   _tmp="${TMPDIR:-/tmp}"
@@ -193,7 +196,7 @@ if [ "$cmd" = run ]; then
   [ ! -e "$wstage" ] || die "$wstage is in the way of the copy-back's stage"
   GUEST_WATCH_RM="$T
 $stage
-$wstage" setsid sh -c "$guest_watch" guest-reap "$$" sleep 2147483647 &
+$wstage" python3 -I "$SELF/lib/setsid.py" sh -c "$guest_watch" guest-reap "$$" sleep 2147483647 &
   reaper=$!
 fi
 if ! { [ -f "$image" ] && shipyard_fetch_verified "$1" "$sha" "$cache" "$sha.$ext"; }; then
@@ -227,19 +230,20 @@ case "$iso" in
 esac || die "cannot make the NoCloud seed with $iso"
 rm -f "$T/host"
 fi
-bg tar -C "$ws" -cf "$T/in.tar" . || die "cannot pack the workspace $ws"
+# shellcheck disable=SC2046
+bg tar $(guest_tar_flags) -C "$ws" -cf "$T/in.tar" . || die "cannot pack the workspace $ws"
 
 if [ "$arch" = amd64 ]; then
-  if [ "$accel" = kvm ]; then set -- -machine q35 -accel kvm -cpu host; else set -- -machine q35 -accel tcg,thread=multi -cpu max; fi
+  if [ "$accel" != tcg ]; then set -- -machine q35 -accel "$accel" -cpu host; else set -- -machine q35 -accel tcg,thread=multi -cpu max; fi
   if [ "$os" != freebsd ]; then
-    cp "$efi" "$T/efi.fd" && cp "$(dirname "$efi")/$(basename "$efi" | sed 's/CODE/VARS/')" "$T/vars.fd" || die "cannot stage the UEFI firmware $efi"
+    cp "$efi" "$T/efi.fd" && cp "$(guest_ovmf_vars "$efi")" "$T/vars.fd" || die "cannot stage the UEFI firmware $efi"
     set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
   fi
 else
   cp "$efi" "$T/efi.fd" && truncate -s 64M "$T/efi.fd" && truncate -s 64M "$T/vars.fd" || die "cannot stage the UEFI firmware $efi"
   # platform: qemu 10.2.1 with edk2 2025.11 (ubuntu-26.04) hangs the firmware after its banner under -cpu max,
   #           with or without pauth-impdef; neoverse-n1 boots there and under 24.04's qemu 8.2 (2026-12-23)
-  if [ "$accel" = kvm ]; then set -- -machine virt -accel kvm -cpu host; else set -- -machine virt -accel tcg,thread=multi -cpu neoverse-n1; fi
+  if [ "$accel" != tcg ]; then set -- -machine virt -accel "$accel" -cpu host; else set -- -machine virt -accel tcg,thread=multi -cpu neoverse-n1; fi
   set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
 fi
 set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none
@@ -253,7 +257,7 @@ if [ "$os" = openbsd ]; then
   # platform: OpenBSD's installer names disks by PCI order, so the target is pinned before the media:
   #           sd0 and sd1, as its answers say (arm64's virt board enumerated them the other way, 2026-12-23)
   rm -f "$T/console"
-  setsid sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" -no-reboot -serial "unix:$T/console,server=on,wait=off" \
+  python3 -I "$SELF/lib/setsid.py" sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" -no-reboot -serial "unix:$T/console,server=on,wait=off" \
     -drive "if=none,id=target,format=$fmt,file=$T/disk.$fmt" -device virtio-blk-pci,drive=target,addr=0x4 \
     -drive "if=none,id=media,format=raw,readonly=on,file=$image" -device virtio-blk-pci,drive=media,addr=0x5 \
     -netdev user,id=n0 -device virtio-net-pci,netdev=n0,romfile= > /dev/null 2> "$T/qemu.err" &
@@ -288,7 +292,7 @@ while [ -z "$up" ]; do
   port=$(( 20000 + ($$ * 7 + try * 1013) % 40000 ))
   printf '[127.0.0.1]:%s %s\n' "$port" "$(cut -d' ' -f1,2 "$T/host.pub")" > "$T/known_hosts"
   rm -f "$T/console"
-  setsid sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" \
+  python3 -I "$SELF/lib/setsid.py" sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" \
     -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$port-:22" -device virtio-net-pci,netdev=n0,romfile= > /dev/null 2> "$T/qemu.err" &
   vpid=$!
   if [ "$os" != freebsd ]; then

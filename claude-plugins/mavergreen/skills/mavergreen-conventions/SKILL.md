@@ -1227,9 +1227,13 @@ workspace; the `guest` action wraps it:
   BSD guest runs under TCG on either runner. That is fine for a smoke or tests, too slow to build a
   toolchain: build by cross-compiling on Linux, and run the result in the guest.
 - **Parity, plainly:** this is developer tooling for non-Mac targets, and it is not symmetric. It runs on
-  any Linux. A modern Mac could run the BSD guests (qemu-system with hvf), but that is not yet
-  measured, so they refuse there for now; a Linux guest needs a Linux host, since qemu-user is Linux-only. On 10.9 nothing runs: there is no qemu for 10.9, and none of
-  these targets is darwin.
+  any Linux. A modern Mac runs the BSD guests too, under its own qemu (pkgsrc's, found by its edk2 firmware
+  paths): HVF for a guest of the Mac's arch when `qemu -accel help` lists it, else TCG. On an M1 (2026-12-24)
+  the arm64 rows were up in 24s (freebsd), 77s (openbsd) and 111s (netbsd), faster than CI's TCG; the amd64
+  rows, under TCG, in 67s to 467s, slower than CI's KVM. A Linux guest needs a Linux host, since qemu-user is
+  Linux-only; on a Mac it refuses, naming QUEUE's "Linux guest rows on macOS (small Linux VM)". No macOS CI
+  job runs a guest: a Mac's rows are proven by a pass by hand. On 10.9 nothing runs: there is no qemu for
+  10.9, and none of these targets is darwin.
 - **clode** keeps its legs beyond these rows (sparc, solaris, haiku and others) as a declared deviation,
   retired when the guest grows the arch.
 
@@ -2956,7 +2960,7 @@ a variable (golang's `go$GO_LINE-cross-…`) is not judged until that repo stage
 released before this rule are grandfathered by host (`on-host <repo> linux-x86_64`), never warned forever.
 `- on-host:<os>-<arch>: <reason>` excuses one host, here and in conformance, which fails an archive for a host no guest row runs ("no on-host runner
 exists for freebsd-riscv64") unless it is declared. **Revisit when** a Mac developer needs to reproduce an
-on-host row locally, or GitHub retires its Linux runners' KVM (guest.sh runs only on Linux).
+on-host row of a Linux host (a Mac runs only the BSD rows), or GitHub retires its Linux runners' KVM.
 
 **A Mach-O in a host archive is target payload, judged as 10.9 output** like any shipped Mach-O
 ("SDK pinning", the cxxabi and Go checks): clang22's compiler-rt, rust's `aarch64-apple-darwin` libstd and
