@@ -2831,11 +2831,18 @@ across a boundary with a system framework (which binds the system libc++), or wh
   are resolved): an unresolved
   load counts as a boundary, never as the OS. An executable that links only OS libraries
   has no boundary, so it passes, stripped or not (cctools' `ld`, `otool`, `ObjectDump` and `unwinddump`). A load that more
-  than one of the artifact's images could be, by basename, is cannot-measure too, stripped or not. A path is declared `- libcxx-boundary:<glob>: <reason>; exit:
-  <how it goes away>`, and a `libcxx-boundary <repo> <path>` grandfather line turns the std:: API finding alone into a
-  warning, never two copies linked together or cannot-measure. The one line today is
-  clang-22's `usr/local/mavergreen/clang22/lib/libclang-cpp.dylib`: it goes when clang-22 builds standalone
-  against llvm22 on libcxx22, and the first clang-22 release built on llvm22 drops it (QUEUE 357). Revisit
+  than one of the artifact's images could be, by basename, is cannot-measure too, stripped or not, when
+  the answer could matter: the loader and one of those images each carry a copy, since A needs one on
+  both sides. Otherwise it only counts as a boundary. A path is declared `- libcxx-boundary:<glob>: <reason>; exit:
+  <how it goes away>`, and a `libcxx-boundary <repo> <path>` grandfather line turns the std:: API finding into a
+  warning, and two copies linked together only while both are new.cpp's `std::__throw_bad_alloc()` and
+  `std::nothrow` alone (`stateless` in the facts), so it re-fires once either image carries any other
+  marker; never cannot-measure. The lines today: clang-22's
+  `usr/local/mavergreen/clang22/lib/libclang-cpp.dylib`, which goes when clang-22 builds standalone
+  against llvm22 on libcxx22, the first clang-22 release built on llvm22 dropping it; and jdk-25's
+  `usr/local/mavergreen/jdk25/lib/libjimage.dylib`: jdk-25's libjvm and libjimage each link libc++'s
+  new.cpp statically, and only the stateless bad_alloc thrower and nothrow tag are duplicated. Revisit it
+  when that marker set grows (the A then fails on its own) or jdk-25 changes how it links libc++ (QUEUE 357). Revisit
   when a family executable dlopens a family C++ bundle: no load command shows that, so only the bundle's side
   of the check (a bundle is always in scope) sees it.
 
