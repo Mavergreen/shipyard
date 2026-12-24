@@ -2886,23 +2886,27 @@ Rename it, or declare an asset republished under upstream's own name as `- host-
 **A repo that writes a host archive runs it on that host before it publishes** (fleet's
 `on-host-acceptance`): a `release.yml` job named `on-host`, with one matrix row per archive
 (`include: - { os: freebsd, arch: x86_64 }`, the arch as the archive spells it), each running
-`sh "$SHIPYARD_SCRIPTS/on-host-smoke.sh" --sums SUMS ARCHIVE -- COMMAND` in shipyard's guest action
-(`Mavergreen/shipyard/.github/actions/guest@v1`, `os` and `arch` from the row). The publish job needs it,
+`sh "$SHIPYARD_SCRIPTS/on-host-smoke.sh" --sums SUMS ARCHIVE -- COMMAND` in the `script:` of a step of
+shipyard's guest action (`Mavergreen/shipyard/.github/actions/guest@v1`) whose `os` and `arch` are
+`${{ matrix.os }}` and `${{ matrix.arch }}`, or literals: a row counts only as that step reads it, with the
+matrix's `exclude:` honoured, and a smoke in any other step counts for nothing. The publish job needs it,
 and it runs on the pull request too (a green PR means merging publishes). Every row is a guest:
 linux-x86_64 and linux-arm64 are the pinned ubuntu-base chrooted natively on `ubuntu-24.04` and
 `ubuntu-24.04-arm`, so a program never passes on the runner's own libraries; linux-riscv64 runs under
 qemu-user, and freebsd, netbsd and openbsd, x86_64 and arm64, in a VM. `on-host-smoke.sh` refuses a row whose
 host (`uname`) is not the archive's and an archive the sums do not vouch for; unpacks it at
 `/opt/mavergreen/SHORT` (in a guest or under CI; anywhere else only where nothing is); checks that every
-dynamic program resolves its libraries the way its OS can say so by exit status (measured on each: glibc's
+dynamic program (one with an interpreter or a `DT_NEEDED`, or a `.so` by name; a `.node` addon too)
+resolves its libraries the way its OS can say so by exit status (measured on each: glibc's
 and musl's loader `--list`, OpenBSD's `ldd`, NetBSD's `LD_TRACE_LOADED_OBJECTS` and FreeBSD's `ldd -f`
 paths for an executable, a `dlopen` probe for a BSD shared object; glibc's and the BSDs' `ldd` exit 0 with a
 library missing); then runs COMMAND. A developer runs the same line through `scripts/guest.sh` on a Linux
 box. The rule finds an archive from a `stage_host_archive.sh` call or a literal name; a name whose short is
 a variable (golang's `go$GO_LINE-cross-…`) is not judged until that repo stages through
-`stage_host_archive.sh`. For linux-x86_64 and linux-arm64, whose on-host jobs predate the guest, a missing
-guest, smoke or row warns; for riscv64 and the BSDs it fails. `- on-host:<os>-<arch>: <reason>` excuses one
-host, here and in conformance, which fails an archive for a host no guest row runs ("no on-host runner
+`stage_host_archive.sh`; a `stage_host_archive.sh` call whose OS and arch are variables fails on its own
+(`on-host:unspelled`), since which row it needs cannot be read. Every host fails alike; the Linux repos that
+released before this rule are grandfathered by host (`on-host <repo> linux-x86_64`), never warned forever.
+`- on-host:<os>-<arch>: <reason>` excuses one host, here and in conformance, which fails an archive for a host no guest row runs ("no on-host runner
 exists for freebsd-riscv64") unless it is declared. **Revisit when** a Mac developer needs to reproduce an
 on-host row locally, or GitHub retires its Linux runners' KVM (guest.sh runs only on Linux).
 

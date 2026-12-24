@@ -22,8 +22,10 @@
 #          shipyard_host_archive_elf_detail FILE
 #                                              an ELFCLASS64 FILE's program interpreter and notes, one line each:
 #                                              "interp PATH" for its PT_INTERP, "note OWNER TYPE" for every note
-#                                              in its PT_NOTE segments (an OWNER byte outside printable ASCII is
-#                                              ?); nothing for an ELFCLASS32 FILE; 2 when they cannot be read
+#                                              in its PT_NOTE segments (an OWNER byte outside printable ASCII, or a
+#                                              ',' or '/', which would read as another note, is ?), and "needed N"
+#                                              for the N DT_NEEDED entries of its PT_DYNAMIC, when it has any;
+#                                              nothing for an ELFCLASS32 FILE; 2 when they cannot be read
 #          shipyard_host_archive_program PATH TYPE
 #                                              0 when an ELF file of e_type TYPE at PATH (relative, %20-encoded or
 #                                              not) is one of the archive's programs: an executable or shared
@@ -155,7 +157,7 @@ shipyard_host_archive_elf_detail() {
   _hd_s="$(od -An -v -tu1 -j "$2" -N "$_hd_n" "$_hd_f" 2>/dev/null | tr '\n' ' ' \
     | LC_ALL=C awk -v le="$_hd_le" -v ent="$3" -v num="$4" "$_hd_w"'
       NF != ent * num { print "bad"; exit }
-      { for (i = 0; i < num; i++) { b = i * ent; t = w(b + 1, 4); if (t == 3 || t == 4) print t, w(b + 9, 8), w(b + 33, 8) } }')"
+      { for (i = 0; i < num; i++) { b = i * ent; t = w(b + 1, 4); if (t == 2 || t == 3 || t == 4) print t, w(b + 9, 8), w(b + 33, 8) } }')"
   case "$_hd_s" in *bad*) return 2 ;; esac
   printf '%s\n' "$_hd_s" | while read -r _hd_y _hd_o _hd_z; do
     [ -n "$_hd_y" ] || continue
@@ -163,13 +165,15 @@ shipyard_host_archive_elf_detail() {
     [ "$_hd_z" -gt 0 ] || continue
     od -An -v -tu1 -j "$_hd_o" -N "$_hd_z" "$_hd_f" 2>/dev/null | tr '\n' ' ' \
       | LC_ALL=C awk -v le="$_hd_le" -v typ="$_hd_y" -v sz="$_hd_z" "$_hd_w"'
-        function str(s, n,   r, i, c) { r = ""; for (i = 0; i < n; i++) { c = $(s + i); if (c == 0) break
-          r = r ((c > 32 && c < 127) ? sprintf("%c", c) : "?") } return r }
+        function str(s, n, own,   r, i, c) { r = ""; for (i = 0; i < n; i++) { c = $(s + i); if (c == 0) break
+          r = r ((c > 32 && c < 127 && !(own && (c == 44 || c == 47))) ? sprintf("%c", c) : "?") } return r }
         NF != sz { print "bad"; exit }
-        typ == 3 { print "interp " str(1, NF); exit }
+        typ == 3 { print "interp " str(1, NF, 0); exit }
+        typ == 2 { k = 0; for (p = 1; p + 15 <= NF; p += 16) { g = w(p, 8); if (g == 0) break; if (g == 1) k++ }
+          if (k > 0) print "needed " k; exit }
         { p = 1; while (p + 12 <= NF + 1) { ns = w(p, 4); ds = w(p + 4, 4); t = w(p + 8, 4)
             if (p + 12 + ns > NF + 1) { print "bad"; exit }
-            o = str(p + 12, ns); print "note " (o == "" ? "-" : o) " " t
+            o = str(p + 12, ns, 1); print "note " (o == "" ? "-" : o) " " t
             p += 12 + int((ns + 3) / 4) * 4 + int((ds + 3) / 4) * 4 } }'
   done | {
     _hd_out="$(cat)"
@@ -187,8 +191,13 @@ shipyard_host_archive_elf_detail() {
 _shipyard_ha_interp_ok() {  # OS INTERP
   case "$1:$2" in
     *:-) return 0 ;;
-    linux:/lib/ld-linux*.so.*|linux:/lib64/ld-linux*.so.*|linux:/lib/ld-musl-*.so.1) return 0 ;;
     freebsd:/libexec/ld-elf.so.1|netbsd:/usr/libexec/ld.elf_so|openbsd:/usr/libexec/ld.so) return 0 ;;
+    linux:/lib/*|linux:/lib64/*) ;;
+    *) return 1 ;;
+  esac
+  # platform: a case pattern's * matches /, so the loader's own name is matched apart from its directory
+  case "${2%/*}:${2##*/}" in
+    /lib:ld-linux*.so.*|/lib64:ld-linux*.so.*|/lib:ld-musl-*.so.1) return 0 ;;
   esac
   return 1
 }
