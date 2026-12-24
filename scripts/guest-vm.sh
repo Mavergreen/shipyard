@@ -60,7 +60,10 @@ on_linux() { [ "$(uname -s)" = Linux ] || die "a $os guest is so far run only on
 if [ "$cmd" = setup ]; then
   on_linux
   command -v apt-get > /dev/null 2>&1 || die "setup installs qemu with apt-get, which this host lacks" 69
+  # spec: scripts/guest.sh "A Linux guest needs root" -- sudo -n only under CI or when asked, as there
   if [ "$(id -u)" -eq 0 ]; then S=""
+  elif [ -z "${CI:-}" ] && [ "${GUEST_ALLOW_SUDO:-}" != 1 ]; then
+    die "setup installs qemu with apt-get as root, and outside CI runs sudo only when asked: run as root, or set GUEST_ALLOW_SUDO=1 to let it use sudo -n" 69
   elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then S="sudo -n"
   else die "setup needs root, or sudo -n, to install qemu with apt-get" 69; fi
   p="$apt_qemu qemu-utils xz-utils openssh-client genisoimage"
