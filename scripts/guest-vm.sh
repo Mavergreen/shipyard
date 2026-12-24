@@ -350,9 +350,13 @@ if bg g "$out" < /dev/null > "$T/out.tar"; then
   #       filesystem, so $T cannot hold it), with modes masked to 0755 and no owner, and each is then
   #       renamed onto its target: a rename replaces the directory entry, so it never writes through a
   #       file here hardlinked elsewhere, or a symlink, and nothing here is removed first
+  # platform: OpenBSD's pax -w -d given no names writes no bytes at all, not an empty archive (8.0, measured
+  #           2026-12-24 by a run that changed nothing in /ws), so an empty copy-back is nothing to copy
   bg python3 -I - "$ws" "$T/out.tar" "$wstage" > /dev/null <<'PY' || die "refused, or could not, copy /ws back into $ws"
 import os, stat, sys, tarfile
 ws, archive, stage = sys.argv[1:]
+if os.path.getsize(archive) == 0:
+    sys.exit(0)
 def refuse(why):
     sys.exit("guest: refused /ws from the guest: %s" % why)
 with tarfile.open(archive) as t:

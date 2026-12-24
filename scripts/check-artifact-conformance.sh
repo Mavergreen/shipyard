@@ -38,6 +38,9 @@
 #            host-archive  <file> <short> <version|-> <os> <arch> <ext> <repo|none>  one per host archive (scripts/lib/host-archive.sh); repo is what scripts/product-names registers short to
 #            host-root     <file> ok|empty|stray <path>  whether every entry is opt/mavergreen/<short>, beneath it or a parent of it: empty when none is beneath it, else the first that is not (%20-encoded)
 #            host-elf      <file> <path> <class> <osabi> <type> <machine>  one per ELF file a host archive carries, its header's EI_CLASS, EI_OSABI, e_type and e_machine (%20-encoded)
+#            host-interp   <file> <path> <interpreter>            one per program a host archive carries with a PT_INTERP (%20-encoded)
+#            host-note     <file> <path> <owner> <type>           one per note in a program's PT_NOTE segments (%20-encoded path)
+#            host-near-miss <file>                                one per asset named like a host archive that is not one (scripts/lib/host-archive.sh)
 #            notes-render  <notes-file> <sha256>                  digest of gen_appcast.sh --render-notes
 #            appcast-notes <appcast-file> [<sha256>]               digest of the appcast's <description> CDATA
 #            kext          <file> <path> <id> boot|library        one per kext a "/" payload carries (%20-encoded)
@@ -775,15 +778,25 @@ done < "$facts"
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- a host archive is
 #       named <short>-<version>-<os>-<arch>.tar.gz for a registered short of this repo, its entries lie under
-#       opt/mavergreen/<short>/, and its programs (ELF
-#       executables and shared objects under bin/ or libexec/, and any .so) are ELFCLASS64 for that os and
-#       arch. Warning-first: every finding warns, and a grandfathered archive says so.
+#       opt/mavergreen/<short>/, and its programs (ELF executables and shared objects under bin/ or libexec/,
+#       and any .so) are ELFCLASS64 for that os and arch, by machine, interpreter and notes. A freebsd,
+#       netbsd, openbsd or linux-riscv64 archive's findings fail, since none was released before they were
+#       checked; every other archive's warn (warning-first, and grandfathered ones say so).
 while read -r kind file short ver os arch ext reg; do
   [ "$kind" = host-archive ] || continue
   gf=""
   [ -z "$repository" ] || [ ! -f "$SELF/conventions-grandfathered" ] \
     || ! grep -qxF "host-archive ${repository#*/} $short-$os-$arch" "$SELF/conventions-grandfathered" \
     || gf="host-archive ${repository#*/} $short-$os-$arch"
+  case "$os-$arch" in freebsd-*|netbsd-*|openbsd-*|linux-riscv64) strict=yes; [ -z "$gf" ] || strict="" ;; *) strict="" ;; esac
+  # platform: one awk joins each program's host-elf, host-interp and host-note facts into one line:
+  #       path class osabi type machine interpreter notes, notes as OWNER/TYPE comma-separated.
+  awk -v f="$file" '
+    $2 != f { next }
+    $1 == "host-elf" { if (!($3 in seen)) { seen[$3] = 1; ord[++n] = $3 } h[$3] = $4 " " $5 " " $6 " " $7 }
+    $1 == "host-interp" { it[$3] = $4 }
+    $1 == "host-note" { nt[$3] = (nt[$3] == "" ? "" : nt[$3] ",") $4 "/" $5 }
+    END { for (i = 1; i <= n; i++) { q = ord[i]; print q, h[q], (q in it ? it[q] : "-"), (nt[q] == "" ? "-" : nt[q]) } }' "$facts" > "$tmp/progs"
   {
     shipyard_host_archive_findings "$short" "$ver" "$os" "$arch" "$ext" "$expected" "$reg" "${repository#*/}"
     while read -r k f r p; do
@@ -794,20 +807,39 @@ while read -r kind file short ver os arch ext reg; do
       esac
     done < "$facts"
     n=0; bad=0
-    while read -r k f p cls abi typ mch; do
-      [ "$k" = host-elf ] && [ "$f" = "$file" ] && shipyard_host_archive_program "$p" "$typ" || continue
+    while read -r p cls abi typ mch interp notes; do
+      shipyard_host_archive_program "$p" "$typ" || continue
       n=$((n + 1))
-      m="$(shipyard_host_archive_program_finding "$os" "$arch" "$p" "$cls" "$abi" "$mch")"
+      m="$(shipyard_host_archive_program_finding "$os" "$arch" "$p" "$cls" "$abi" "$mch" "$(dec "$interp")" "$notes")"
       [ -n "$m" ] || continue
       bad=$((bad + 1)); [ "$bad" -gt 5 ] || printf '%s\n' "$m"
-    done < "$facts"
+    done < "$tmp/progs"
     if shipyard_host_archive_machine "$arch" >/dev/null && [ -n "$(shipyard_host_archive_osabis "$os")" ]; then
       [ "$n" -gt 0 ] || echo "it carries no $os-$arch program: no ELF executable or shared object under bin/ or libexec/, nor a .so"
       [ "$bad" -le 5 ] || echo "and $((bad - 5)) more such files"
     fi
-  } | while IFS= read -r m; do
-    echo "::warning::conformance: host-archive: $file: $(dec "$m")${gf:+ (grandfathered: $gf)}"
-  done
+  } > "$tmp/hfind"
+  while IFS= read -r m; do
+    if [ -n "$strict" ]; then fail host-archive "$file: $(dec "$m")" "$file"
+    else echo "::warning::conformance: host-archive: $file: $(dec "$m")${gf:+ (grandfathered: $gf)}"; fi
+  done < "$tmp/hfind"
+  # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- an archive no
+  #       on-host row can run (no guest row in guest-images.pin) fails, unless "- on-host:<os>-<arch>: <reason>"
+  #       is declared, the same deviation that excuses fleet's on-host-acceptance.
+  if shipyard_host_archive_machine "$arch" >/dev/null && [ -n "$(shipyard_host_archive_osabis "$os")" ] \
+    && ! shipyard_host_archive_runner "$os" "$arch" "$SELF/guest-images.pin"; then
+    fail on-host "$file: no on-host runner exists for $os-$arch: scripts/guest-images.pin has no guest row for it, so nothing can unpack and run it before it publishes; declare '- on-host:$os-$arch: <reason>' under INGREDIENTS.md's ## Conformance deviations, or add the row to shipyard's guest action" "$os-$arch"
+  fi
+done < "$facts"
+
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- a name that looks
+#       like a host archive's but does not parse warns: it names no OS-ARCH reliably, so nothing about it is
+#       judged. "- host-archive-name:<asset glob>: <reason>" declares an upstream-named asset.
+while read -r kind file; do
+  [ "$kind" = host-near-miss ] || continue
+  reason="$(deviation_reason host-archive-name "$file")"
+  if [ -n "$reason" ]; then echo "conformance: host-archive-name: DECLARED DEVIATION ($file) -- $reason"
+  else echo "::warning::conformance: host-archive-name: $file looks like a host archive but is not named <short>-<version>-<os>-<arch>.tar.gz (os linux, freebsd, netbsd or openbsd; arch x86_64, arm64 or riscv64), so it is not checked as one; rename it, or declare '- host-archive-name:$file: <reason>'"; fi
 done < "$facts"
 
 [ "$status" -eq 0 ] && echo "conformance: ok — $expected"

@@ -22,9 +22,10 @@
 #          group included, or a failure -- leaves a mount or a guest process behind; the trap removes the
 #          guest's tree on every exit it sees, and refuses to while anything is still mounted under it.
 #          Rows: linux riscv64 (Ubuntu's ubuntu-base, glibc, as the family's Linux archives are built,
-#          run with chroot under qemu-user); freebsd, netbsd and openbsd, amd64 and arm64
-#          (guest-vm.sh). linux x86_64 and arm64 are not guests: they run on ubuntu-24.04 and
-#          ubuntu-24.04-arm.
+#          run with chroot under qemu-user); linux x86_64 and arm64 (the same ubuntu-base, run with chroot
+#          natively on a Linux host of that arch, ubuntu-24.04 or ubuntu-24.04-arm, so a program sees only
+#          the image's libraries, never the host's); freebsd, netbsd and openbsd, amd64 and arm64
+#          (guest-vm.sh), whose amd64 may also be spelled as an archive spells it, x86_64.
 #          guest-images.pin (GUEST_IMAGES_PIN overrides): one line per image, OS ARCH VERSION SHA256 URL
 #          (a freebsd or netbsd line has no URL: guest-vm.sh derives it from the version); with no --version the
 #          last line for OS ARCH wins. Images are fetched verified into
@@ -74,12 +75,14 @@ case "$cmd" in
 esac
 
 case "$os-$arch" in
-  (linux-riscv64) ;;
-  (linux-x86_64|linux-amd64|linux-arm64|linux-aarch64)
-    die "$os-$arch is not a guest: run it on ubuntu-24.04 (x86_64) or ubuntu-24.04-arm (arm64) itself" 64 ;;
+  (linux-riscv64|linux-x86_64|linux-arm64) ;;
+  (linux-amd64) die "spell the arch x86_64: the linux rows are named as the family's archives are" 64 ;;
+  (linux-aarch64) die "spell the arch arm64: the linux rows are named as the family's archives are" 64 ;;
+  (freebsd-x86_64|netbsd-x86_64|openbsd-x86_64) arch=amd64
+    exec sh "$SELF/guest-vm.sh" "$cmd" "$os" "$arch" "$version" "$packages" "$ws" ${script+"$script"} ;;
   (freebsd-amd64|freebsd-arm64|netbsd-amd64|netbsd-arm64|openbsd-amd64|openbsd-arm64)
     exec sh "$SELF/guest-vm.sh" "$cmd" "$os" "$arch" "$version" "$packages" "$ws" ${script+"$script"} ;;
-  (*) die "no $os-$arch guest: the rows are linux-riscv64, and freebsd, netbsd and openbsd, each amd64 or arm64" 64 ;;
+  (*) die "no $os-$arch guest: the rows are linux-x86_64, linux-arm64 and linux-riscv64, and freebsd, netbsd and openbsd, each amd64 or arm64" 64 ;;
 esac
 . "$SELF/guest-lib.sh"
 if [ "$cmd" = fetch ]; then
@@ -93,6 +96,9 @@ if [ "$cmd" = fetch ]; then
   exit 0
 fi
 [ "$(uname -s)" = Linux ] || die "a Linux $arch guest needs a Linux host: qemu-user and binfmt_misc are Linux-only" 69
+case "$arch" in (x86_64) native=x86_64 ;; (arm64) native=aarch64 ;; (*) native= ;; esac
+[ -z "$native" ] || [ "$(uname -m)" = "$native" ] \
+  || die "a linux-$arch row runs natively, on a $native Linux host (ubuntu-24.04 for x86_64, ubuntu-24.04-arm for arm64), not on $(uname -m)" 69
 
 if [ "$(id -u)" -eq 0 ]; then S=""
 elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then S="sudo -n"
@@ -100,6 +106,10 @@ else S=-; fi
 [ "$(id -u)" -eq 0 ] || [ "${SUDO+set}" != set ] || S="${SUDO:--}"
 [ "$S" != - ] || die "a Linux guest needs root for chroot and its mounts: run as root, or where sudo -n works" 69
 
+if [ "$cmd" = setup ] && [ -n "$native" ]; then
+  echo "guest: linux-$arch runs natively and needs no setup" >&2
+  exit 0
+fi
 if [ "$cmd" = setup ]; then
   command -v apt-get > /dev/null 2>&1 || die "setup installs qemu's binfmt entries with apt-get, which this host lacks" 69
   $S env DEBIAN_FRONTEND=noninteractive apt-get update -qq > /dev/null || die "apt-get update failed"
@@ -111,6 +121,9 @@ if [ "$cmd" = setup ]; then
   exit 0
 fi
 
+if [ -n "$native" ]; then
+  echo "guest: $os-$arch natively, on $(uname -m)" >&2
+else
 entry="$BINFMT/qemu-$arch"
 [ -f "$entry" ] || die "no binfmt_misc entry $entry: run guest.sh setup --os $os --arch $arch (as root or with sudo)" 69
 sed -n 1p "$entry" | grep -qx enabled || die "$entry is disabled" 69
@@ -131,6 +144,7 @@ fi
 lowest="$(printf '%s\n%s\n' "$QEMU_FLOOR" "$qv" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)"
 [ "$lowest" = "$QEMU_FLOOR" ] || die "$interp is qemu $qv, below the floor $QEMU_FLOOR" 69
 echo "guest: $os-$arch under qemu $qv ($interp, flags $flags)" >&2
+fi
 
 line="$(guest_pin_row "$PIN" "$os" "$arch" "$version")"
 [ -n "$line" ] || die "guest-images.pin has no $os $arch ${version:-image}" 64

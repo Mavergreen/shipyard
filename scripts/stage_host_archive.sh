@@ -40,7 +40,10 @@ while IFS= read -r f; do
   set -- $h
   shipyard_host_archive_program "$f" "$3" || continue
   n=$((n + 1))
-  shipyard_host_archive_program_finding "$OS" "$ARCH" "$f" "$1" "$2" "$4" >> "$work/bad"
+  d="$(shipyard_host_archive_elf_detail "$TREE/$f")" || { echo "stage_host_archive: cannot read the program headers of $TREE/$f" >&2; exit 1; }
+  i="$(printf '%s\n' "$d" | sed -n 's/^interp //p' | head -1)"
+  t="$(printf '%s\n' "$d" | awk '$1 == "note" { printf "%s%s/%s", (n++ ? "," : ""), $2, $3 }')"
+  shipyard_host_archive_program_finding "$OS" "$ARCH" "$f" "$1" "$2" "$4" "${i:--}" "${t:--}" >> "$work/bad"
 done < "$work/files"
 [ ! -s "$work/bad" ] || { sed 's/^/stage_host_archive: /' "$work/bad" >&2; exit 1; }
 [ "$n" -gt 0 ] || { echo "stage_host_archive: $TREE holds no $OS-$ARCH program: no ELF executable or shared object under bin/ or libexec/, nor a .so" >&2; exit 1; }
