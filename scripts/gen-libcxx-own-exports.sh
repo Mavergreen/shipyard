@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: host-agnostic, CI and maintainer hosts only -- python3, curl and clang22's llvm-cxxfilt; never run on 10.9
+# platform: host-agnostic -- CI and maintainer hosts only: python3, curl and clang22's llvm-cxxfilt; never run on 10.9
 #   usage: gen-libcxx-own-exports.sh [LLVM_TAG] > scripts/libcxx-own-exports.txt
 #          Prints the names macho-libcxx.sh takes as a sign that an image carries its own libc++: what
 #          libc++ itself exports and only its own .cpp files define. From libc++'s darwin ABI lists at
