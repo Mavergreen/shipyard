@@ -1,0 +1,1 @@
+An OpenBSD guest no longer hangs for an hour when its boot loader drops the first key of the single-user boot command.
