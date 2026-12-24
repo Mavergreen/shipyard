@@ -107,8 +107,8 @@ job-name tailscale release.yml:on-target
 job-name vintagefs release.yml:ver
 job-name vintagefs release.yml:vm-test
 job-name wezterm release.yml:vm-test
-libcxx-boundary clang-22 usr/local/mavergreen/clang22/lib/libclang-cpp.dylib
-libcxx-boundary jdk-25 usr/local/mavergreen/jdk25/lib/libjimage.dylib
+libcxx-boundary clang-22 B:usr/local/mavergreen/clang22/lib/libclang-cpp.dylib
+libcxx-boundary jdk-25 A-stateless:usr/local/mavergreen/jdk25/lib/libjimage.dylib
 linux-gate drydock nib-fixtures.yml:compile
 linux-gate-runs-notes clang-22 release.yml:on-apple-silicon
 linux-gate-runs-notes iterm2 release.yml:export-check
