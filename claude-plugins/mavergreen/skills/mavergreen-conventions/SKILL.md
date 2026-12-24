@@ -2813,15 +2813,25 @@ across a boundary with a system framework (which binds the system libc++), or wh
 - **Conformance enforces it (`libcxx-boundary`).** `macho-libcxx.sh` reads every C++ slice (one that
   defines or imports a `std::__1` or `__cxa_` symbol, or loads a libc++ or libc++abi), and
   `artifact-facts.sh` emits `libcxx-image` and `libcxx-load` facts for each. An image carries a libc++
-  when it defines `std::generic_category()` or its guard, which only a copy of libc++ does. Per artifact
+  when it defines `std::generic_category()` or its guard, or any name in `scripts/libcxx-own-exports.txt`:
+  what libc++ itself exports (its darwin ABI lists at the LLVM release clang22 is built from) and only its
+  own `.cpp` files define, every template instantiation dropped, since a header emits those into any image
+  that uses them. A static libc++ that never pulled `system_error.cpp` has no guard yet defines these.
+  `scripts/libcxx-own-exports-inline.txt` lists the few such names libc++'s headers define inline for
+  back-deployment, which are no sign of a copy: observed, not derived, each added only with the count
+  that found it; past about 20 names the marker needs rethinking (QUEUE 357). A copy that pulls only
+  template instantiations is not seen, a design limit a fixture holds; so is a partial strip of local
+  symbols that drops the guard. Per artifact
   and arch, the check fails: two images that each carry one where one links the other; a dylib or bundle that is
   not a libc++, carries one and exports non-weak `std::__1` symbols (const members included) (a C++ API with its own libc++
   inside; a weak export is a template instantiation or typeinfo, as paseo's node-pty `pty.node` has);
   and, as cannot-measure, a C++ image with no local symbol, since the guard is always local, where a copy
   could cross a boundary: a dylib or bundle, or an executable that links a C++ image of its own artifact or
-  any library that resolves to none of them and is not the OS's (`/usr/lib/`, `/System/`): an unresolved
+  any library that resolves to none of them and is not the OS's (`/usr/lib/`, `/System/`, after `..` and `.`
+  are resolved): an unresolved
   load counts as a boundary, never as the OS. An executable that links only OS libraries
-  has no boundary, so it passes, stripped or not (cctools' `ld`, `otool`, `ObjectDump` and `unwinddump`). A path is declared `- libcxx-boundary:<glob>: <reason>; exit:
+  has no boundary, so it passes, stripped or not (cctools' `ld`, `otool`, `ObjectDump` and `unwinddump`). A load that more
+  than one of the artifact's images could be, by basename, is cannot-measure too, stripped or not. A path is declared `- libcxx-boundary:<glob>: <reason>; exit:
   <how it goes away>`, and a `libcxx-boundary <repo> <path>` grandfather line turns the std:: API finding alone into a
   warning, never two copies linked together or cannot-measure. The one line today is
   clang-22's `usr/local/mavergreen/clang22/lib/libclang-cpp.dylib`: it goes when clang-22 builds standalone
