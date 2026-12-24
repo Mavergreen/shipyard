@@ -8,10 +8,16 @@
 #          them or by web-flow (GitHub's signer for API commits), and verified: a commit's author name is
 #          whatever its maker typed, so the name alone vouches for nothing. Only a freebsd, netbsd or openbsd line
 #          whose OS ARCH VERSION the merge-base's PIN lacks is written: its hash is read from that
-#          release's CHECKSUM.SHA256 (openbsd: SHA256), from the first of guest_freebsd_mirrors (guest_openbsd_mirrors) that serves it, and must name
+#          release's CHECKSUM.SHA256, from the first of guest_freebsd_mirrors that serves it, and must name
 #          the image exactly once. NetBSD publishes no SHA-256 and signs nothing, so a netbsd line's hash is
 #          the image's own: it is fetched from the first of guest_netbsd_mirrors whose release SHA512 names it
 #          once, must match that SHA512, and its SHA-256 is written; that pin is the trust anchor from then on.
+#          An openbsd line's hash is read from that release's SHA256.sig, whose signature must verify with
+#          the key the merge-base's own OpenBSD carries for it: guest.sh boots the merge-base's pinned openbsd
+#          amd64 image (verified against its pinned hash), reads /etc/signify/openbsd-VV-base.pub, VV the new
+#          version without its dot, which must be two lines, a comment and a key, and signify -V checks
+#          SHA256.sig with it (SIGNIFY names the tool, else signify-openbsd or signify). A release whose key
+#          that OpenBSD lacks (one more than a release ahead) is refused. GUEST_SH stands in for guest.sh.
 #          A version that is not MAJOR.MINOR in digits is refused before it reaches
 #          a URL or a pattern. A line whose version did not move is never rewritten, so bytes upstream
 #          swapped under a pinned version stay refused by the fetch, which checks the pinned hash alone.
@@ -85,7 +91,29 @@ while IFS= read -r line || [ -n "$line" ]; do
   fi
   if [ "$os" = openbsd ]; then
     path="$(guest_openbsd_path "$v" "$arch")" || refuse "no OpenBSD image for $arch $v: a version is MAJOR.MINOR, the arch amd64 or arm64"
-    mirrors="$(guest_openbsd_mirrors)" list=SHA256
+    mirrors="$(guest_openbsd_mirrors)" list=SHA256.sig
+    kname="openbsd-${v%.*}${v#*.}-base.pub"
+    if [ ! -f "$w/$kname" ]; then
+      # spec: https://man.openbsd.org/signify.1 -- each release's base set carries the next release's public
+      #       key in /etc/signify, so the pinned release vouches for its successor's SHA256.sig: OpenBSD's own
+      #       chain, rooted in the first pin (scripts/guest-images.pin says how that was checked)
+      kv=$(awk '$1 == "openbsd" && $2 == "amd64" { v = $3 } END { print v }' "$w/old")
+      [ -n "$kv" ] || refuse "no openbsd amd64 line at $BASE to take $kname from"
+      rm -rf "$w/kws"; mkdir "$w/kws"
+      printf 'f=/etc/signify/%s
+[ -f "$f" ] || exit 3
+cat "$f" > key
+' "$kname" > "$w/key.sh"
+      krc=0
+      GUEST_IMAGES_PIN="$w/old" sh "${GUEST_SH:-$SELF/guest.sh}" run --os openbsd --arch amd64 --version "$kv" \
+        --workspace "$w/kws" "$w/key.sh" > /dev/null 2> "$w/guest.err" || krc=$?
+      [ "$krc" -ne 3 ] || refuse "OpenBSD $kv carries no /etc/signify/$kname: bump openbsd one release at a time"
+      [ "$krc" -eq 0 ] || refuse "cannot boot OpenBSD $kv to read /etc/signify/$kname (exit $krc): $(tail -3 "$w/guest.err")"
+      [ "$(wc -l < "$w/kws/key" | tr -d ' ')" = 2 ] && head -1 "$w/kws/key" | grep -q '^untrusted comment: ' \
+        && sed -n 2p "$w/kws/key" | grep -Eqx '[A-Za-z0-9+/]{54,58}={0,2}' \
+        || refuse "OpenBSD $kv's /etc/signify/$kname is not a comment line and a key line"
+      cp "$w/kws/key" "$w/$kname"
+    fi
   else
     path="$(guest_freebsd_path "$v" "$arch")" || refuse "no FreeBSD image for $arch $v: a version is MAJOR.MINOR, the arch amd64 or arm64"
     mirrors="$(guest_freebsd_mirrors)" list=CHECKSUM.SHA256
@@ -93,7 +121,18 @@ while IFS= read -r line || [ -n "$line" ]; do
   file="${path##*/}" sums=
   for m in $mirrors; do
     sums="${m%/}/${path%/*}/$list"
-    if shipyard_curl --quiet "$sums" "$w/sums"; then break; fi
+    if shipyard_curl --quiet "$sums" "$w/sums"; then
+      if [ "$os" = openbsd ]; then
+        # platform: signify -V -e checks the signature over the checksum list and writes the list it vouches
+        #           for, so the hash is read from signed text without fetching the image (-C would hash it)
+        sig=${SIGNIFY:-}
+        [ -n "$sig" ] || { command -v signify-openbsd > /dev/null 2>&1 && sig=signify-openbsd; } || sig=signify
+        mv "$w/sums" "$w/sums.sig"
+        "$sig" -V -e -q -p "$w/$kname" -x "$w/sums.sig" -m "$w/sums" 2> "$w/sig.err" \
+          || refuse "$sums does not verify with $kname: $(head -1 "$w/sig.err")"
+      fi
+      break
+    fi
     echo "guest-pin-fill: $sums: ${shipyard_curl_why:-unreadable}" >&2
     sums=
   done

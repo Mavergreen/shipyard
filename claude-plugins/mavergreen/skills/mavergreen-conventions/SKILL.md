@@ -1197,15 +1197,20 @@ workspace; the `guest` action wraps it:
   alone: never against a checksum file read at fetch time, so bytes swapped upstream are refused. No
   third-party action or image is used. NetBSD signs no checksum file (its `SHA512` is plain text over
   HTTPS), so for NetBSD the pinned SHA-256 is the trust anchor: the pins bot vouches for it once, by
-  matching the image to that `SHA512`, and every fetch after checks the pin alone.
+  matching the image to that `SHA512`, and every fetch after checks the pin alone. OpenBSD's chain starts at
+  the first pin, 8.0: its `SHA256.sig` (amd64 and arm64) was verified by hand with signify against
+  `openbsd-80-base.pub` from OpenBSD's src tree on GitHub, a second source to the cdn, and lists exactly
+  the pinned hashes (2026-12-23).
 - **Renovate moves a FreeBSD, NetBSD or OpenBSD version, and the pins bot writes its hash.** A custom
   datasource reads download.freebsd.org's, cdn.netbsd.org's or cdn.openbsd.org's listing. The hosted Renovate app runs none of our `postUpgradeTasks`, so
   `guest-pin-fill.yml` does it instead. It runs on every PR, since its required gate is a check, and acts
   only on a `renovate/*` PR that moved the pin and whose every commit GitHub's commits API calls a verified
   one authored by `renovate[bot]` or the pins bot and committed by one of them or `web-flow`, GitHub's
   signer for API commits (an author name or email alone vouches for nothing). With main's scripts,
-  it writes the SHA-256 from that release's `CHECKSUM.SHA256` (OpenBSD's `SHA256`; for NetBSD, of the
-  image it fetched and matched to the release's `SHA512`), only beside a version that moved, and
+  it writes the SHA-256 from that release's `CHECKSUM.SHA256` (for NetBSD, of the image it fetched and
+  matched to the release's `SHA512`; for OpenBSD, from `SHA256.sig`, whose signature `signify -V` checks
+  with `/etc/signify/openbsd-VV-base.pub` read out of main's pinned OpenBSD, booted in the guest before
+  the App token exists, so each release vouches for the next and a bump two releases ahead is refused), only beside a version that moved, and
   commits it through the contents API as the pins bot, so the commit is verified too; `gitIgnoredAuthors`
   keeps Renovate rebasing the branch. A version that did not move is never re-hashed.
 - **BSD arm64 runs emulated:** `ubuntu-24.04-arm` has no `/dev/kvm` (measured 2026-12-23), so an arm64

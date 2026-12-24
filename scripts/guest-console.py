@@ -26,7 +26,7 @@ syspatch check), and stands in empty files for the keys nothing uses (isakmpd's 
 start, and sshd's other host keys, which sshd_config no longer names; ssh-keygen -A remakes an empty one), so rc makes none; it disables
 root's password and continues to multi-user.
 
-netbsd and openbsd both write PUBKEY as root's authorized key, HOSTKEY (a private ed25519 key) as the ssh
+netbsd and openbsd both check every step's status (PS1 shows it) and write PUBKEY as root's authorized key, HOSTKEY (a private ed25519 key) as the ssh
 host key, and sshd_config lines naming only that host key (netbsd: and allowing root by key alone). It
 then keeps copying the console to LOG until the guest closes it, and exits 0; it exits 1, naming what it
 waited for and the console's last bytes, when a step times out or the console closes first. guest-vm.sh
@@ -97,11 +97,30 @@ def main():
             log.write(d)
             buf[0] = (buf[0] + d)[-65536:]
 
+    def drain():
+        s.setblocking(False)
+        try:
+            while True:
+                d = s.recv(65536)
+                if not d:
+                    return
+                log.write(d)
+                buf[0] = (buf[0] + d)[-65536:]
+        except BlockingIOError:
+            pass
+        finally:
+            s.setblocking(True)
+
     def send(t):
-        # spec: scripts/guest-console.py -- a byte at a time: efiboot reads EFI ConIn, which drops a burst
+        # spec: scripts/guest-console.py -- a byte at a time: efiboot reads EFI ConIn, which drops a burst.
+        #       What the guest prints meanwhile is read as it comes: ksh redraws a long line for every key
+        #       (OpenBSD single-user), and unread, that output fills the socket, the guest blocks writing its
+        #       console and stops reading it, and the next byte never goes (arm64 under TCG, pet, 2026-12-23)
         for ch in t.encode():
+            s.settimeout(STEP)
             s.sendall(bytes([ch]))
             time.sleep(0.005)
+            drain()
 
     def menu():
         # spec: https://man.netbsd.org/boot.cfg.5 -- "3. Drop to boot prompt"; a space first stops the countdown,
@@ -126,9 +145,16 @@ def main():
             log.write(d)
 
     def run(cmds, tag, last):
-        for c in cmds:
+        # spec: https://pubs.opengroup.org/onlinepubs/9799919799/utilities/sh.html -- PS1 undergoes parameter
+        #       expansion, so each prompt carries the status of the command before it; the echo of this
+        #       line holds a literal $?, which the pattern's digits never match
+        send("PS1='GUEST-$?# '\r")
+        expect(r"GUEST-\d+# ", STEP)
+        for k, c in enumerate(cmds):
             send(c + "\r")
-            expect(r"# ", STEP)
+            st = expect(r"GUEST-(\d+)# ", STEP).group(1)
+            if st != b"0":
+                sys.exit("guest-console: step %d (%s) exited %s in the guest" % (k + 1, c.split(" ")[0], st.decode()))
         send("%s; echo GUEST-%s-$?-DONE\r" % (last, tag))
         if expect(r"GUEST-%s-(\d+)-DONE" % tag, STEP).group(1) != b"0":
             sys.exit("guest-console: %s failed in the guest" % last.split(" > ")[0])
@@ -166,6 +192,10 @@ def main():
         files = {"/disklabel": b"/ 4G-* 100%\nswap 512M\n"}
 
         class H(http.server.BaseHTTPRequestHandler):
+            # spec: https://docs.python.org/3/library/socketserver.html -- the request's socket timeout, and a
+            #       thread per request, so an idle connection to this port cannot stall the installer's
+            timeout = 30
+
             def do_GET(self):
                 b = files.get(self.path)
                 self.send_response(200 if b is not None else 404)
@@ -175,7 +205,7 @@ def main():
             def log_message(self, *args):
                 pass
 
-        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         port = srv.server_address[1]
         files["/install.conf"] = (conf % port).encode()
         threading.Thread(target=srv.serve_forever, daemon=True).start()

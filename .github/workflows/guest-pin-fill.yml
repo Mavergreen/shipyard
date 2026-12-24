@@ -55,7 +55,15 @@ jobs:
           set -eu
           tools="$RUNNER_TEMP/tools"
           mkdir -p "$tools"
-          git archive origin/main scripts/guest-pin-fill.sh scripts/guest-lib.sh scripts/mavericks_fetch.sh | tar -x -C "$tools"
+          git archive origin/main scripts/guest-pin-fill.sh scripts/guest-lib.sh scripts/mavericks_fetch.sh \
+            scripts/guest.sh scripts/guest-vm.sh scripts/guest-console.py | tar -x -C "$tools"
+          # spec: scripts/guest-pin-fill.sh -- a moved openbsd line is checked against the key main's pinned OpenBSD
+          #       carries: main's guest boots it, under KVM, and signify checks SHA256.sig, all before the App token
+          if git diff origin/main...HEAD -- scripts/guest-images.pin | grep -q '^+openbsd '; then
+            sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends signify-openbsd > /dev/null
+            sh "$tools/scripts/guest.sh" setup --os openbsd --arch amd64
+            sudo -n chmod 666 /dev/kvm
+          fi
           sh "$tools/scripts/guest-pin-fill.sh" --base origin/main --repo "$REPO" scripts/guest-images.pin
           git diff --quiet -- scripts/guest-images.pin && { echo "guest-pin-fill: nothing to write"; exit 0; }
           echo "write=yes" >> "$GITHUB_OUTPUT"
@@ -80,7 +88,7 @@ jobs:
           blob=$(git rev-parse HEAD:scripts/guest-images.pin)
           content=$(base64 -w0 scripts/guest-images.pin)
           gh api -X PUT "repos/$REPO/contents/scripts/guest-images.pin" \
-            -f message="chore(guest): pin the moved FreeBSD images' SHA-256" \
+            -f message="chore(guest): pin the moved BSD images' SHA-256" \
             -f content="$content" -f sha="$blob" -f branch="$BRANCH" --jq .commit.sha
 
   required:
