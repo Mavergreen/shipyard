@@ -100,8 +100,9 @@ cp "$w/bin/qemu-system-x86_64" "$w/bin/qemu-system-aarch64"
 #           for aarch64 the firmware's console is serial, so the menu answers itself, and a key typed
 #           into it is recorded in console-menu-typed. For openbsd it plays the installer, fetching the
 #           answers it is pointed at into console-install.conf and console-disklabel (unless
-#           $w/install-fails, when it closes first), then a single-user first boot. Once PS1 is set, each
-#           prompt shows the last status: 1 for a line starting with what $w/step-fails holds
+#           $w/install-fails, when it closes first), then a single-user first boot. A step that echoes
+#           GUEST-<k>-$?-DONE is answered with its number and status: 1 for a line starting with what
+#           $w/step-fails holds, after the step before's status again, as a redraw could show it
 cat > "$w/console.py" <<'PY'
 import base64, os, re, socket, sys
 sock, w, qarch, mode = sys.argv[1:]
@@ -148,21 +149,21 @@ else:
     c.sendall(b'\r\nNetBSD/amd64 (guest) (constty)\r\n\r\nlogin: '); upto(b'root\r')
 c.sendall(b'netbsd# ')
 lines = []
-st = None
 while True:
-    l = upto(b'\r')[:-1].decode()
+    raw = upto(b'\r')[:-1].decode()
+    m = re.fullmatch(r"(.*); echo GUEST-(\d+)-\$\?-DONE", raw)
+    l, k = (m.group(1), int(m.group(2))) if m else (raw, None)
     lines.append(l)
-    if l.startswith("PS1='GUEST-$?# '"):
-        st = 0
-    elif st is not None:
-        st = 1 if os.path.exists(w + '/step-fails') and l.startswith(open(w + '/step-fails').read().strip()) else 0
+    st = 1 if (os.path.exists(w + '/step-fails') and l.startswith(open(w + '/step-fails').read().strip())) \
+        or (os.path.exists(w + '/sshd-fails') and l.startswith('/etc/rc.d/sshd restart')) else 0
+    if k is not None and st:
+        c.sendall(b'\r\nGUEST-%d-0-DONE' % (k - 1))
+    c.sendall(b'\r\nnetbsd# ' if k is None else b'\r\nGUEST-%d-%d-DONE\r\nnetbsd# ' % (k, st))
     if l.startswith('/etc/rc.d/sshd restart'):
-        c.sendall(b'\r\nGUEST-SSHD-%d-DONE\r\nnetbsd# ' % (1 if os.path.exists(w + '/sshd-fails') else 0))
         break
-    if l.startswith('sync;'):
-        c.sendall(b'\r\nGUEST-SYNC-0-DONE\r\n# '); upto(b'exit\r')
+    if l == 'sync':
+        upto(b'exit\r')
         break
-    c.sendall(b'\r\nnetbsd# ' if st is None else b'\r\nGUEST-%d# ' % st)
 t = '\n'.join(lines)
 open(w + '/console-lines', 'w').write(t + '\n')
 k = os.open(w + '/console-hostkey', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

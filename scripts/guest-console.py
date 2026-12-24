@@ -26,7 +26,7 @@ syspatch check), and stands in empty files for the keys nothing uses (isakmpd's 
 start, and sshd's other host keys, which sshd_config no longer names; ssh-keygen -A remakes an empty one), so rc makes none; it disables
 root's password and continues to multi-user.
 
-netbsd and openbsd both check every step's status (PS1 shows it) and write PUBKEY as root's authorized key, HOSTKEY (a private ed25519 key) as the ssh
+netbsd and openbsd both check every step's status (each step echoes its number and status) and write PUBKEY as root's authorized key, HOSTKEY (a private ed25519 key) as the ssh
 host key, and sshd_config lines naming only that host key (netbsd: and allowing root by key alone). It
 then keeps copying the console to LOG until the guest closes it, and exits 0; it exits 1, naming what it
 waited for and the console's last bytes, when a step times out or the console closes first. guest-vm.sh
@@ -106,7 +106,7 @@ def main():
                     return
                 log.write(d)
                 buf[0] = (buf[0] + d)[-65536:]
-        except BlockingIOError:
+        except (BlockingIOError, ConnectionResetError):
             pass
         finally:
             s.setblocking(True)
@@ -118,7 +118,12 @@ def main():
         #       console and stops reading it, and the next byte never goes (arm64 under TCG, pet, 2026-12-23)
         for ch in t.encode():
             s.settimeout(STEP)
-            s.sendall(bytes([ch]))
+            try:
+                s.sendall(bytes([ch]))
+            except TimeoutError:
+                sys.exit("guest-console: the guest read none of its console input for %ds" % STEP)
+            except OSError as e:
+                sys.exit("guest-console: the console closed while typing to it (%s)" % e.strerror)
             time.sleep(0.005)
             drain()
 
@@ -139,25 +144,23 @@ def main():
     def copy_rest():
         s.settimeout(None)
         while True:
-            d = s.recv(65536)
+            try:
+                d = s.recv(65536)
+            except ConnectionResetError:
+                return
             if not d:
                 return
             log.write(d)
 
-    def run(cmds, tag, last):
-        # spec: https://pubs.opengroup.org/onlinepubs/9799919799/utilities/sh.html -- PS1 undergoes parameter
-        #       expansion, so each prompt carries the status of the command before it; the echo of this
-        #       line holds a literal $?, which the pattern's digits never match
-        send("PS1='GUEST-$?# '\r")
-        expect(r"GUEST-\d+# ", STEP)
-        for k, c in enumerate(cmds):
-            send(c + "\r")
-            st = expect(r"GUEST-(\d+)# ", STEP).group(1)
+    def run(cmds):
+        # spec: scripts/guest-console.py -- each step echoes its own number and status, so a status is never
+        #       read for another step (a prompt redrawn by ksh, or one left over, carries no number); the
+        #       echo of the typed line holds a literal $?, which the pattern's digits never match
+        for k, c in enumerate(cmds, 1):
+            send("%s; echo GUEST-%d-$?-DONE\r" % (c, k))
+            st = expect(r"GUEST-%d-(\d+)-DONE" % k, STEP).group(1)
             if st != b"0":
-                sys.exit("guest-console: step %d (%s) exited %s in the guest" % (k + 1, c.split(" ")[0], st.decode()))
-        send("%s; echo GUEST-%s-$?-DONE\r" % (last, tag))
-        if expect(r"GUEST-%s-(\d+)-DONE" % tag, STEP).group(1) != b"0":
-            sys.exit("guest-console: %s failed in the guest" % last.split(" > ")[0])
+                sys.exit("guest-console: step %d (%s) exited %s in the guest" % (k, c.split(" ")[0], st.decode()))
 
     keys = ["umask 077", "mkdir -p /root/.ssh",
             "printf '%s\\n' '" + pub + "' > /root/.ssh/authorized_keys", ": > /tmp/.guest-hk"]
@@ -242,7 +245,7 @@ def main():
             "usermod -p '*************' root",
             "echo library_aslr=NO >> /etc/rc.conf.local",
             "rm -f /var/db/kernel.SHA256 /etc/rc.firsttime"]
-        run(cmds, "SYNC", "sync")
+        run(cmds + ["sync"])
         send("exit\r")
         copy_rest()
         return
@@ -259,7 +262,7 @@ def main():
         "base64 -d < /tmp/.guest-hk > /etc/ssh/ssh_host_ed25519_key && rm -f /tmp/.guest-hk",
         "ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key > /etc/ssh/ssh_host_ed25519_key.pub",
         "printf '%s\\n' 'HostKey /etc/ssh/ssh_host_ed25519_key' 'PermitRootLogin prohibit-password' >> /etc/ssh/sshd_config"]
-    run(cmds, "SSHD", "/etc/rc.d/sshd restart > /dev/null 2>&1")
+    run(cmds + ["/etc/rc.d/sshd restart > /dev/null 2>&1"])
     copy_rest()
 
 

@@ -16,7 +16,7 @@
 #          the key the merge-base's own OpenBSD carries for it: guest.sh boots the merge-base's pinned openbsd
 #          amd64 image (verified against its pinned hash), reads /etc/signify/openbsd-VV-base.pub, VV the new
 #          version without its dot, which must be two lines, a comment and a key, and signify -V checks
-#          SHA256.sig with it (SIGNIFY names the tool, else signify-openbsd or signify). A release whose key
+#          SHA256.sig with it (SIGNIFY names the tool, else signify-openbsd: Debian's signify is a mail tool). A release whose key
 #          that OpenBSD lacks (one more than a release ahead) is refused. GUEST_SH stands in for guest.sh.
 #          A version that is not MAJOR.MINOR in digits is refused before it reaches
 #          a URL or a pattern. A line whose version did not move is never rewritten, so bytes upstream
@@ -96,7 +96,8 @@ while IFS= read -r line || [ -n "$line" ]; do
     if [ ! -f "$w/$kname" ]; then
       # spec: https://man.openbsd.org/signify.1 -- each release's base set carries the next release's public
       #       key in /etc/signify, so the pinned release vouches for its successor's SHA256.sig: OpenBSD's own
-      #       chain, rooted in the first pin (scripts/guest-images.pin says how that was checked)
+      #       chain, rooted in the first pin, whose check claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md
+      #       records ("OpenBSD's chain starts at the first pin", both arches' hashes)
       kv=$(awk '$1 == "openbsd" && $2 == "amd64" { v = $3 } END { print v }' "$w/old")
       [ -n "$kv" ] || refuse "no openbsd amd64 line at $BASE to take $kname from"
       rm -rf "$w/kws"; mkdir "$w/kws"
@@ -125,10 +126,8 @@ cat "$f" > key
       if [ "$os" = openbsd ]; then
         # platform: signify -V -e checks the signature over the checksum list and writes the list it vouches
         #           for, so the hash is read from signed text without fetching the image (-C would hash it)
-        sig=${SIGNIFY:-}
-        [ -n "$sig" ] || { command -v signify-openbsd > /dev/null 2>&1 && sig=signify-openbsd; } || sig=signify
         mv "$w/sums" "$w/sums.sig"
-        "$sig" -V -e -q -p "$w/$kname" -x "$w/sums.sig" -m "$w/sums" 2> "$w/sig.err" \
+        "${SIGNIFY:-signify-openbsd}" -V -e -q -p "$w/$kname" -x "$w/sums.sig" -m "$w/sums" 2> "$w/sig.err" \
           || refuse "$sums does not verify with $kname: $(head -1 "$w/sig.err")"
       fi
       break

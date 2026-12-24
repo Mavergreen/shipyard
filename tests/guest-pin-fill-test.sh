@@ -43,12 +43,18 @@ export GUEST_NETBSD_MIRRORS="file://$w/nbcdn file://$w/nbarchive"
 K1='RWSMSt0erHTctUxq2JDAgQRo64ztikp8JvQeiSPte3NZ0Geou0TkTEiE'
 mkdir -p "$w/obcdn/8.1/amd64" "$w/obcdn/8.1/arm64" "$w/etc/8.0"
 printf 'untrusted comment: openbsd 8.1 base public key\n%s\n' "$K1" > "$w/etc/8.0/openbsd-81-base.pub"
-for a in amd64 arm64; do
-  printf 'untrusted comment: verify with openbsd-81-base.pub\nSIG %s\nSHA256 (install81.iso) = %s\nSHA256 (install81.img) = %s\n' "$K1" "$M" "$N" > "$w/obcdn/8.1/$a/SHA256.sig"
-done
+printf 'untrusted comment: verify with openbsd-81-base.pub\nSIG %s\nSHA256 (install81.iso) = %s\nSHA256 (install81.img) = %s\n' "$K1" "$M" "$N" > "$w/obcdn/8.1/amd64/SHA256.sig"
+printf 'untrusted comment: verify with openbsd-81-base.pub\nSIG %s\nSHA256 (install81.iso) = %s\nSHA256 (install81.img) = %s\n' "$K1" "$N" "$B" > "$w/obcdn/8.1/arm64/SHA256.sig"
+# platform: the stand-in signify takes -V -e -p KEY -x SIG -m OUT (and -q) and nothing else, as the real one
+#           must be called to write the list it verified
 cat > "$w/signify" <<'EOF'
 #!/bin/sh
-while getopts Veqp:x:m: o; do case $o in (p) p=$OPTARG ;; (x) x=$OPTARG ;; (m) m=$OPTARG ;; (*) ;; esac; done
+V= e= p= x= m=
+while getopts Veqp:x:m: o; do
+  case $o in (V) V=1 ;; (e) e=1 ;; (q) ;; (p) p=$OPTARG ;; (x) x=$OPTARG ;; (m) m=$OPTARG ;; (*) echo "signify: bad usage" >&2; exit 2 ;; esac
+done
+shift $((OPTIND - 1))
+[ -n "$V" ] && [ -n "$e" ] && [ -n "$p" ] && [ -n "$x" ] && [ -n "$m" ] && [ $# -eq 0 ] || { echo "signify: not -V -e -p -x -m" >&2; exit 2; }
 [ "$(sed -n 2p "$x")" = "SIG $(sed -n 2p "$p")" ] || { echo "signify: signature verification failed" >&2; exit 1; }
 sed 1,2d "$x" > "$m"
 EOF
@@ -117,7 +123,7 @@ bump 'renovate[bot]' renovate@example 's/^openbsd amd64 8\.0 /openbsd amd64 8.1 
 rm -f "$w/guest.log"
 out="$(sh "$F" --base base --repo Mavergreen/shipyard 2> "$w/err")" || fail "an openbsd bump: $(cat "$w/err")"
 [ "$out" = "openbsd amd64 8.1 $N
-openbsd arm64 8.1 $N" ] || fail "an openbsd bump wrote '$out'"
+openbsd arm64 8.1 $B" ] || fail "an openbsd bump wrote '$out' (each arch's own SHA256.sig)"
 [ "$(wc -l < "$w/guest.log" | tr -d ' ')" = 1 ] && grep -q "^GUEST_IMAGES_PIN=.* run --os openbsd --arch amd64 --version 8.0 " "$w/guest.log" \
   || fail "the key was not read once from the base's pinned openbsd amd64: $(cat "$w/guest.log")"
 echo "ok: guest-pin-fill reads an openbsd hash from SHA256.sig, verified with the key the base's OpenBSD carries, booted once"

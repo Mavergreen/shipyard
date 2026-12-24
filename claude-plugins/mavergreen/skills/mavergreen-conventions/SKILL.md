@@ -1198,9 +1198,11 @@ workspace; the `guest` action wraps it:
   third-party action or image is used. NetBSD signs no checksum file (its `SHA512` is plain text over
   HTTPS), so for NetBSD the pinned SHA-256 is the trust anchor: the pins bot vouches for it once, by
   matching the image to that `SHA512`, and every fetch after checks the pin alone. OpenBSD's chain starts at
-  the first pin, 8.0: its `SHA256.sig` (amd64 and arm64) was verified by hand with signify against
+  the first pin, 8.0: its `SHA256.sig` (amd64 and arm64) was verified by hand with signify-openbsd against
   `openbsd-80-base.pub` from OpenBSD's src tree on GitHub, a second source to the cdn, and lists exactly
-  the pinned hashes (2026-12-23).
+  the pinned hashes: `install80.img` amd64
+  `f64311b5bb1078a47fe62f1dca269061906d7318c7f0a2db36b4c0171993d7df` and arm64
+  `941a21c43cf5b4f58435f97e34541c125dedcda1461553246b551e79ca9a693f` (2026-12-23).
 - **Renovate moves a FreeBSD, NetBSD or OpenBSD version, and the pins bot writes its hash.** A custom
   datasource reads download.freebsd.org's, cdn.netbsd.org's or cdn.openbsd.org's listing. The hosted Renovate app runs none of our `postUpgradeTasks`, so
   `guest-pin-fill.yml` does it instead. It runs on every PR, since its required gate is a check, and acts

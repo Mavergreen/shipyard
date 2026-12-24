@@ -59,7 +59,10 @@ jobs:
             scripts/guest.sh scripts/guest-vm.sh scripts/guest-console.py | tar -x -C "$tools"
           # spec: scripts/guest-pin-fill.sh -- a moved openbsd line is checked against the key main's pinned OpenBSD
           #       carries: main's guest boots it, under KVM, and signify checks SHA256.sig, all before the App token
-          if git diff origin/main...HEAD -- scripts/guest-images.pin | grep -q '^+openbsd '; then
+          # spec: scripts/guest-pin-fill.sh -- an added line whose first whitespace-split field is openbsd, as the
+          #       script reads it (set -- $line)
+          if git diff origin/main...HEAD -- scripts/guest-images.pin \
+            | awk '/^\+/ && !/^\+\+\+/ { sub(/^\+/, ""); if ($1 == "openbsd") f = 1 } END { exit !f }'; then
             sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends signify-openbsd > /dev/null
             sh "$tools/scripts/guest.sh" setup --os openbsd --arch amd64
             sudo -n chmod 666 /dev/kvm
