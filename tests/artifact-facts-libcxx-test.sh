@@ -19,6 +19,7 @@ LIPO="$CL/bin/llvm-lipo"; OTOOL="$CL/bin/llvm-otool"; NM="$CL/bin/llvm-nm"
 export LIPO OTOOL NM
 mkdir -p "$w/src/bin" "$w/src/lib" "$w/dist"
 cd "$w"
+buildxx() { "$CL/bin/clang++" --no-default-config -Wno-unused-command-line-argument -fuse-ld=lld --ld-path="$CL/bin/ld64.lld" -target x86_64-apple-macos10.9 -isysroot "$S9" -nostdinc++ -isystem "$CL/include/c++/v1" "$@" -nostdlib++ "$CL/lib/libc++.a" -lc++abi -Wl,-U,_aligned_alloc; }
 build() { "$CL/bin/clang" --no-default-config -Wno-unused-command-line-argument -fuse-ld=lld --ld-path="$CL/bin/ld64.lld" -target x86_64-apple-macos10.9 -isysroot "$S9" "$@"; }
 
 G='__attribute__((used)) static long _ZGVZNSt3__116generic_categoryEvE6helper;'
@@ -69,6 +70,22 @@ printf '%s\nvoid _ZNSt3__116generic_categoryEv(void) {}\n%s\n' "$L" "$STD" > lib
 build -dynamiclib -install_name @rpath/libold.dylib libold.c -o src/lib/libold.dylib
 printf '__attribute__((used)) static long _ZGVZNSt3__116generic_categoryEvE8instance;\n%s\n' "$STD" > libgv.c
 build -dynamiclib -install_name @rpath/libgv.dylib libgv.c -o src/lib/libgv.dylib
+mkdir -p src/lib/one src/lib/two
+printf '%s\n%s\n' "$L" "$STD" > libdup.c
+build -dynamiclib -install_name @rpath/one/libdup.dylib libdup.c -o src/lib/one/libdup.dylib
+build -dynamiclib -install_name @rpath/two/libdup.dylib libdup.c -o src/lib/two/libdup.dylib
+build -dynamiclib -install_name @rpath/libdup.dylib libdup.c -o stubs/libdup.dylib
+build usesa.c stubs/libdup.dylib -o src/bin/dupuser
+build -dynamiclib -install_name /usr/lib/../local/lib/libnorm.dylib oslib.c -o stubs/libnorm.dylib
+build -Wl,-x strippedos.c stubs/libnorm.dylib -o src/bin/strippednorm
+printf '#include <string>\nnamespace foo { struct W { std::string name(); }; }\nstd::string foo::W::name() { return std::string("w") + std::to_string(42); }\n' > repro.cpp
+buildxx -dynamiclib -install_name @rpath/librepro.dylib repro.cpp -o src/lib/librepro.dylib
+printf '#include <string>\nextern "C" const char *capi_name(void) { static std::string s = std::to_string(7); return s.c_str(); }\n' > capi.cpp
+buildxx -dynamiclib -install_name @rpath/libcapi.dylib capi.cpp -o src/lib/libcapi.dylib
+printf '%s\nvoid _ZNKSt3__115basic_stringbufIcNS_11char_traitsIcEENS_9allocatorIcEEE3strEv(void) {}\n' "$L" > libtmpl.c
+build -dynamiclib -install_name @rpath/libtmpl.dylib libtmpl.c -o src/lib/libtmpl.dylib
+printf '%s\n%s\nvoid _ZNSt3__117bad_function_callD1Ev(void) {}\n' "$L" "$STD" > libbfc.c
+build -dynamiclib -install_name @rpath/libbfc.dylib libbfc.c -o src/lib/libbfc.dylib
 printf 'int main(void) { return 0; }\n' > c.c
 build c.c -o src/bin/c
 
@@ -94,6 +111,8 @@ has "libcxx-load $T lib/libre.dylib x86_64 @rpath/libgr.dylib" "a re-export is a
 has "libcxx-image $T lib/libk.dylib x86_64 DYLIB @rpath/libk.dylib guard 1 symtab" "a const member (NKSt3__1) is a std:: export"
 has "libcxx-image $T lib/libold.dylib x86_64 DYLIB @rpath/libold.dylib guard 2 symtab" "a defined std::generic_category() marks a libc++, guard or not"
 has "libcxx-image $T lib/libgv.dylib x86_64 DYLIB @rpath/libgv.dylib guard 1 symtab" "any generic_category guard marks a libc++, whatever its helper's name"
+has "libcxx-image $T lib/libbfc.dylib x86_64 DYLIB @rpath/libbfc.dylib no-guard 2 symtab" "a name libc++ headers define inline for back-deployment is no sign of a copy"
+has "libcxx-image $T lib/libtmpl.dylib x86_64 DYLIB @rpath/libtmpl.dylib no-guard 1 symtab" "limit: a copy that defines only template instantiations is not seen"
 lacks "^libcxx-image $T bin/c " "a C program is not a C++ image"
 lacks "^libcxx-load $T lib/liba.dylib .*liba.dylib" "a dylib's own install name is not a load"
 has end-of-facts "a run that read every Mach-O ends its stream"
@@ -116,14 +135,20 @@ want "lib/libold.dylib (x86_64), which exports 2 std:: symbols" "B: a libc++ wit
 want "lib/libgv.dylib (x86_64), which exports 1 std:: symbol" "B: a guard under another helper's name"
 want "bin/strippedrp (x86_64), which is C++ with no local symbols" "cannot-measure: an unresolved load that is not the OS's counts as a boundary"
 never "bin/strippedsys" "a /System/ load is the OS's"
+want "bin/dupuser (x86_64), which loads @rpath/libdup.dylib, and more than one of its images has that name" "cannot-measure: a load whose basename two images share cannot be resolved"
+want "bin/strippednorm (x86_64), which is C++ with no local symbols" "a load path is normalized before it is taken for the OS's: /usr/lib/../local is not"
+want "lib/librepro.dylib (x86_64), which exports" "B: a static libc++ that never pulled system_error.cpp is still a copy (review of b3339583)"
+want "lib/libcapi.dylib (x86_64), which exports" "B: a C API over a static libc++ exports libc++'s own std:: symbols"
+never "lib/libbfc.dylib" "a back-deploy inline name is no copy"
+never "lib/libtmpl.dylib" "limit, tested: a copy of template instantiations alone passes"
 never "bin/plaincxx" "a program on the shared libc++ passes"
 want "lib/libstripped.dylib (x86_64), which is C++ with no local symbols" "cannot-measure: a stripped C++ dylib fails"
 want "bin/strippeda (x86_64), which is C++ with no local symbols" "cannot-measure: a stripped C++ program that loads a C++ dylib it ships fails"
 never "bin/strippedos" "an executable that links only OS libraries has no boundary, stripped or not"
 want "bin/strippedfam (x86_64), which is C++ with no local symbols" "cannot-measure: a stripped C++ program that links another family product's library fails"
-printf '%s\n' "$out" | grep -q '^conformance: libcxx-boundary: checked 22 C++ slices' || fail "the check says how many C++ slices it read: $out"
+printf '%s\n' "$out" | grep -q '^conformance: libcxx-boundary: checked 30 C++ slices' || fail "the check says how many C++ slices it read: $out"
 
-printf '# t\n\n## Conformance deviations\n- libcxx-boundary:lib/liba.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/usesa: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libstripped.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippeda: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippedfam: fixture; exit: keep local symbols\n- libcxx-boundary:bin/weaka: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libre.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libk.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libold.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libgv.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippedrp: fixture; exit: keep local symbols\n' > "$w/INGREDIENTS.md"
+printf '# t\n\n## Conformance deviations\n- libcxx-boundary:lib/liba.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/usesa: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libstripped.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippeda: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippedfam: fixture; exit: keep local symbols\n- libcxx-boundary:bin/weaka: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libre.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libk.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libold.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libgv.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippedrp: fixture; exit: keep local symbols\n- libcxx-boundary:bin/dupuser: fixture; exit: distinct install names\n- libcxx-boundary:bin/strippednorm: fixture; exit: keep local symbols\n- libcxx-boundary:lib/librepro.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libcapi.dylib: fixture; exit: link libcxx22\n' > "$w/INGREDIENTS.md"
 facts="$(MAVERGREEN_RELEASES="file://$w/no-releases" MAVERGREEN_PKG_CACHE="$w/no-cache" sh "$AF" "$w/dist" 1.0.0-mavericks.1 "$w" 2>"$w/err")" \
   || fail "artifact-facts failed: $(cat "$w/err")"
 out="$(printf '%s\n' "$facts" | sh "$S" 2>&1)" || :
@@ -147,5 +172,9 @@ printf '%s\n' "$out" | grep -q '^conformance: libcxx-boundary: .*libclang-cpp.dy
   || fail "the grandfather line excuses the std:: API alone, never two copies linked together: $out"
 printf '%s\n' "$out" | grep -q '^::warning::conformance: libcxx-boundary: .*libclang-cpp.dylib (x86_64), which exports' \
   || fail "beside an A, the grandfathered std:: API still only warns: $out"
+
+cp -R "$here/../scripts" "$w/noscripts"; rm "$w/noscripts/libcxx-own-exports.txt"
+rc=0; sh "$w/noscripts/macho-libcxx.sh" "$w/src/lib/liba.dylib" >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 4 ] || fail "macho-libcxx.sh with no marker list exits 4, never reads every image as copy-free: got $rc"
 
 echo "PASS: artifact-facts-libcxx"

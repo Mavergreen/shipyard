@@ -5,13 +5,20 @@
 #          loads a libc++ or libc++abi), one line
 #            "<arch> image <install name|-> <guard|no-guard> <std exports> <symtab|no-symtab>"
 #          and one "<arch> loads <path>" per dylib it loads or re-exports, its own install name aside.
-#          guard: the slice defines libc++'s generic_category (__ZNSt3__116generic_categoryEv) or its guard
-#          (__ZGVZNSt3__116generic_categoryEvE...), which only a copy of libc++ does; std exports: how many
+#          guard: the slice carries a copy of libc++: it defines libc++'s generic_category
+#          (__ZNSt3__116generic_categoryEv) or its guard (__ZGVZNSt3__116generic_categoryEvE...), or any symbol
+#          in libcxx-own-exports.txt that libcxx-own-exports-inline.txt does not list. libcxx-own-exports.txt
+#          is what libc++ itself exports and only its own .cpp files define: the names in
+#          libcxx/lib/abi/{x86_64,arm64}-apple-darwin.libcxxabi.v1.stable.exceptions.nonew.abilist at
+#          llvmorg-22.1.8 with is_defined True and a type other than I (libc++abi's, re-exported), less every
+#          template instantiation (its llvm-cxxfilt demangling has a '<': a header emits those into any image
+#          that uses them). A copy that pulls only template instantiations is not seen (a design limit);
+#          std exports: how many
 #          non-weak exported symbols name std::__1 (St3__1, so const members too; a weak one is a template
 #          instantiation or typeinfo, never an API);
 #          no-symtab: the slice keeps no local symbol, so a guard, always local, cannot be read.
 #          A slice that is not C++ prints nothing. Exit 0; 1 if FILE is not a Mach-O image (a static
-#          archive is not one); 2 on a usage error; 4 if a reader is missing or failed.
+#          archive is not one); 2 on a usage error; 4 if a reader or a marker list is missing, or a reader failed.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/lib/mach-nm.sh"
@@ -25,17 +32,22 @@ reader_died() { echo "macho-libcxx: $1 could not read $f" >&2; cat "$t/err" >&2;
 for _r in "$NM" "$LIPO" "$OTOOL"; do
   command -v "$_r" >/dev/null 2>&1 || reader_died "$_r (not found)"
 done
+for _d in libcxx-own-exports.txt libcxx-own-exports-inline.txt; do
+  [ -s "$SELF/$_d" ] || { echo "macho-libcxx: $SELF/$_d is missing or empty" >&2; exit 4; }
+done
 [ "$(dd if="$f" bs=8 count=1 2>/dev/null)" = '!<arch>' ] && exit 1
 read_slice() {
   _s="$1"; _a="$2"
   "$NM" -m "$_s" > "$t/nm" 2>"$t/err" || reader_died "$NM -m"
   "$OTOOL" -l "$_s" > "$t/l" 2>"$t/err" || reader_died "$OTOOL -l"
-  awk -v a="$_a" '
+  awk -v a="$_a" -v own="$SELF/libcxx-own-exports.txt" -v inl="$SELF/libcxx-own-exports-inline.txt" 'BEGIN {
+      while ((getline x < own) > 0) mark[x] = 1; close(own)
+      while ((getline x < inl) > 0) if (x !~ /^#/) delete mark[x]; close(inl) }
     FNR == NR {
       n = $0; sub(/ \(from [^)]*\)$/, "", n); sub(/ \(for [^)]*\)$/, "", n); sub(/.* /, "", n)
       if (n ~ /St3__1/ || n ~ /^___cxa_/) cxx = 1
       if (/\(undefined\)/) next
-      if (n ~ /^__ZGVZNSt3__116generic_categoryEvE/ || n == "__ZNSt3__116generic_categoryEv") guard = 1
+      if (n ~ /^__ZGVZNSt3__116generic_categoryEvE/ || n == "__ZNSt3__116generic_categoryEv" || (n in mark)) guard = 1
       if (n ~ /St3__1/ && / external / && !/non-external/ && !/private external/ && !/weak external/) nstd++
       next
     }
