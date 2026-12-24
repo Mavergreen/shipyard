@@ -729,20 +729,22 @@ nmacho="$(grep -c '^macho ' "$facts" || :)"
 [ "$nmacho" -eq 0 ] || echo "conformance: cxxabi: checked $nmacho Mach-O slices"
 
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "One libc++ per C++-ABI boundary" -- per artifact
-#       and arch: two images that each define libc++'s generic_category guard, one linking the other, fail (A); a
+#       and arch: two images that each carry their own copy of libc++ (macho-libcxx.sh's guard), one linking the other, fail (A); a
 #       dylib or bundle that is not a libc++ and carries its own libc++ under an exported std:: API fails (B); a C++
 #       image with no local symbol, so no readable guard, fails as cannot-measure where a copy could cross a
 #       boundary (coordinator ruling 2026-12-23): a dylib or bundle, or an image that links a C++ image of its own
 #       artifact, or any library that resolves to none of its images and is not the OS's (/usr/lib/, /System/); one
 #       linking only OS libraries passes. A load that more than one of the artifact's images could be (by
-#       basename) is cannot-measure too (R). A grandfather line excuses B alone.
+#       basename) is cannot-measure too (R) when the answer could matter: the loader and one of those images
+#       each carry a copy. Otherwise it counts as a boundary for the no-local-symbol case. A grandfather line excuses B, and an A only between two images whose copies are
+#       new.cpp's stateless pieces alone (macho-libcxx.sh's "stateless"), so it re-fires when either grows.
 awk 'function base(x) { sub(/.*\//, "", x); return x }
      function dir(x) { if (x !~ /\//) return ""; sub(/\/[^\/]*$/, "", x); return x }
      function norm(x,   n, i, o, parts) { n = split(x, parts, "/"); o = ""
        for (i = 1; i <= n; i++) { if (parts[i] == "" || parts[i] == ".") continue
          if (parts[i] == "..") { sub(/\/?[^\/]*$/, "", o); continue } o = (o == "" ? parts[i] : o "/" parts[i]) }
        return o }
-     $1 == "libcxx-image" { k = $2 SUBSEP $4; img[k, $3] = 1; ft[k, $3] = $5; id[k, $3] = $6; g[k, $3] = ($7 == "guard")
+     $1 == "libcxx-image" { k = $2 SUBSEP $4; img[k, $3] = 1; ft[k, $3] = $5; id[k, $3] = $6; g[k, $3] = ($7 == "guard" || $7 == "stateless"); sl[k, $3] = ($7 == "stateless")
        ns[k, $3] = $8; st[k, $3] = ($9 == "symtab"); paths[k] = paths[k] SUBSEP $3; arts[k] = 1; n++; next }
      $1 == "libcxx-load" { k = $2 SUBSEP $4; ld[k, $3] = ld[k, $3] SUBSEP $5; next }
      function resolve(k, p, l,   m, i, q, cand, hits) {
@@ -752,6 +754,9 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
        if (l ~ /^@(loader|executable)_path\//) { q = l; sub(/^@[a-z_]*\//, "", q); q = norm(dir(p) "/" q); return ((k, q) in img) ? q : "" }
        hits = ""; for (i = 1; i <= m; i++) if (base(cand[i]) == base(l)) { if (hits != "") return "?"; hits = cand[i] }
        return hits }
+     function anyg(k, l,   m, i, cand) { m = split(substr(paths[k], 2), cand, SUBSEP)
+       for (i = 1; i <= m; i++) if (base(cand[i]) == base(l) && g[k, cand[i]]) return 1
+       return 0 }
      END {
        print "count", n + 0
        for (k in arts) { split(k, ka, SUBSEP); a = ka[1]; arch = ka[2]
@@ -759,8 +764,8 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
          for (i = 1; i <= m; i++) { p = P[i]; out = 0
            nl = split(substr(ld[k, p], 2), L, SUBSEP)
            for (j = 1; j <= nl; j++) { l = L[j]; q = resolve(k, p, l)
-             if (q == "?") { print "R", a, arch, p, l; continue }
-             if (q != "" && q != p && g[k, p] && g[k, q]) print "A", a, arch, p, q
+             if (q == "?") { out = 1; if (g[k, p] && anyg(k, l)) print "R", a, arch, p, l; continue }
+             if (q != "" && q != p && g[k, p] && g[k, q]) print "A", a, arch, p, q, ((sl[k, p] && sl[k, q]) ? "stateless" : "")
              if (q != "" && q != p) out = 1
              else if (q == "" && (l !~ /^\// || ("/" norm(l)) !~ /^\/(usr\/lib|System)\//)) out = 1 }
            lib = (ft[k, p] == "DYLIB" || ft[k, p] == "BUNDLE")
@@ -768,18 +773,18 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
            if (!st[k, p] && (lib || out)) print "M", a, arch, p } } }' "$facts" | LC_ALL=C sort > "$tmp/libcxx"
 lcx_n="$(awk '$1 == "count" { print $2 }' "$tmp/libcxx")"
 lcx_how="link every image that passes std objects to another on libcxx22's libc++.1.dylib (by its full path, with -nostdlib++ and an @loader_path rpath), or declare"
-while read -r kind file arch path other; do
+while read -r kind file arch path other extra; do
   [ "$kind" = count ] && continue
   p="$(dec "$path")"
   gf=""
-  if [ "$kind" = B ] && [ -z "$(entry_deviation_reason libcxx-boundary "$file" "$p")" ] && [ -n "$repository" ] && [ -f "$SELF/conventions-grandfathered" ]; then
+  if { [ "$kind" = B ] || [ "$extra" = stateless ]; } && [ -z "$(entry_deviation_reason libcxx-boundary "$file" "$p")" ] && [ -n "$repository" ] && [ -f "$SELF/conventions-grandfathered" ]; then
     for _gp in "$path" $(shipyard_standalone_entry_pkg_path "$file" "$p" 2>/dev/null | sed 's/ /%20/g'); do
       grep -qxF "libcxx-boundary ${repository#*/} $_gp" "$SELF/conventions-grandfathered" && { gf="libcxx-boundary ${repository#*/} $_gp"; break; }
     done
   fi
   dev="'- libcxx-boundary:$p: <reason>; exit: <how it goes away>' under INGREDIENTS.md's ## Conformance deviations"
   case "$kind" in
-    A) msg="$file installs $p ($arch) and $(dec "$other") each define libc++'s generic_category, and the first links the second: each keeps its own std::error_code categories, locales and type info, so std objects passed between them compare wrong -- $lcx_how $dev" ;;
+    A) msg="$file installs $p ($arch) and $(dec "$other") each carry their own copy of libc++$([ "$extra" != stateless ] || echo " (only new.cpp's stateless std::__throw_bad_alloc() and std::nothrow)"), and the first links the second: each keeps its own std::error_code categories, locales and type info, so std objects passed between them compare wrong -- $lcx_how $dev" ;;
     B) msg="$file installs $p ($arch), which exports $other std:: symbol$([ "$other" -eq 1 ] || echo s) yet carries its own libc++: every C++ caller of that API gets a second copy of libc++'s state -- $lcx_how $dev" ;;
     R) msg="$file installs $p ($arch), which loads $(dec "$other"), and more than one of its images has that name, so which one it links, and so whether the two carry two libc++, cannot be read and it never passes -- give each image a distinct install name, or declare $dev" ;;
     M) msg="$file installs $p ($arch), which is C++ with no local symbols, so whether it carries its own libc++ cannot be read and it never passes -- keep its local symbols (strip -S at most, never strip or -x), or declare $dev" ;;
