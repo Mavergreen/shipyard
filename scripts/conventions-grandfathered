@@ -225,7 +225,6 @@ retry-inputs linuxfs .github/workflows/release.yml
 retry-inputs macfuse .github/workflows/release.yml
 retry-inputs recaulk .github/workflows/release.yml
 retry-release-called ca-certs .github/workflows/release.yml
-retry-release-called clang-22 .github/workflows/release.yml
 retry-release-called drydock .github/workflows/release.yml
 retry-release-called make .github/workflows/release.yml
 retry-release-called mandoc .github/workflows/release.yml
@@ -235,7 +234,6 @@ sdk-names fleet internal/check/rules_sdk_test.go
 sdk-names shipyard scripts/product-names
 sdk-names shipyard tests/fetch-clang22-sdk-test.sh
 sdk-names shipyard tests/install-products-test.sh
-skipped-need clang-22 collect.build-linux-dev
 standalone cctools cctools
 standalone fd fd
 standalone jdk-25 jdk25
@@ -277,7 +275,6 @@ unchecked-subshell avxemu contrib/extract-libavxemu.sh
 unchecked-subshell avxemu test/lowcpu.sh
 unchecked-subshell avxemu test/prepare-linux-ci.sh
 unchecked-subshell cctools build/build-release.sh
-unchecked-subshell clang-22 build/build-cross.sh
 unchecked-subshell clang-22 build/check-linux-manifest.sh
 unchecked-subshell clang-22 native-bootstrap/build.sh
 unchecked-subshell clang-22 native-bootstrap/lldb.sh
@@ -407,7 +404,6 @@ upstream-literal ninja tests/pin-source-tarball-test.sh
 upstream-literal ninja tests/pins-bot-test.sh
 upstream-literal ninja tests/skeleton-test.sh
 upstream-literal zig tests/fetch-zig-src-test.sh
-version-check-if-merged 1password .github/workflows/release.yml
 version-check-if-merged agent-command-shims .github/workflows/release.yml
 version-check-if-merged antigravity-cli .github/workflows/release.yml
 version-check-if-merged avxemu .github/workflows/release.yml
@@ -442,7 +438,6 @@ version-check-if-merged mandoc .github/workflows/release.yml
 version-check-if-merged mavericks-vm .github/workflows/release.yml
 version-check-if-merged ninja .github/workflows/release.yml
 version-check-if-merged nodejs-24 .github/workflows/release.yml
-version-check-if-merged openssh .github/workflows/release.yml
 version-check-if-merged openssl-35 .github/workflows/release.yml
 version-check-if-merged packer-plugin-macosx .github/workflows/release.yml
 version-check-if-merged paseo .github/workflows/release.yml
@@ -456,7 +451,6 @@ version-check-if-merged rg .github/workflows/release.yml
 version-check-if-merged rust .github/workflows/release.yml
 version-check-if-merged sdl3 .github/workflows/release.yml
 version-check-if-merged shipyard .github/workflows/release.yml
-version-check-if-merged signal-desktop .github/workflows/release.yml
 version-check-if-merged stevedore .github/workflows/release.yml
 version-check-if-merged swift .github/workflows/release.yml
 version-check-if-merged tailscale .github/workflows/release.yml
