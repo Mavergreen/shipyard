@@ -31,8 +31,8 @@
 #          last line for OS ARCH wins. Images are fetched verified into
 #          MAVERGREEN_GUEST_CACHE (default ${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest).
 #          A Linux guest needs root for chroot, unshare and its mount: euid 0; or SUDO=COMMAND (empty for none); or
-#          sudo -n, which guest.sh tries only under CI (CI set) or when asked (MAVERGREEN_ALLOW_SUDO=1, or
-#          GUEST_ALLOW_SUDO=1; scripts/lib/sudo-opt-in.sh), and otherwise
+#          sudo -n, which guest.sh tries only under CI (CI set) or when asked (MAVERGREEN_ALLOW_SUDO=1;
+#          scripts/lib/sudo-opt-in.sh), and otherwise
 #          refuses, exit 69, so a developer's sudo is never used unasked. It also needs the
 #          arch's binfmt_misc entry, enabled, with the F flag and a qemu at or above QEMU_FLOOR (8.2, Ubuntu
 #          24.04's); the qemu version is logged, read from the binary the entry names (through its link,

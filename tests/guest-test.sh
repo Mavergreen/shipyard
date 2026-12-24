@@ -109,7 +109,7 @@ if [ "$(id -u)" -ne 0 ]; then
   printf '#!/bin/sh\necho "$*" >> "%s/sudo-calls"\n[ "$1" = -n ] && shift\nexec "$@"\n' "$w" > "$w/sudobin/sudo"
   chmod +x "$w/sudobin/sudo"
   (
-    unset SUDO CI GUEST_ALLOW_SUDO MAVERGREEN_ALLOW_SUDO
+    unset SUDO CI MAVERGREEN_ALLOW_SUDO
     PATH="$w/sudobin:$PATH"; export PATH
     expect "a developer's sudo, unasked" 69 "set MAVERGREEN_ALLOW_SUDO=1 to let it use sudo -n" run --os linux --arch riscv64 "$w/s.sh"
     expect "setup, a developer's sudo, unasked" 69 "set MAVERGREEN_ALLOW_SUDO=1 to let it use sudo -n" setup --os linux --arch riscv64
@@ -120,10 +120,8 @@ if [ "$(id -u)" -ne 0 ]; then
     grep -qx -- "-n true" "$w/sudo-calls" || fail "asked, setup tries sudo -n: $(cat "$w/sudo-calls" 2> /dev/null)"
     grep -q -- "^-n .*apt-get install" "$w/sudo-calls" || fail "asked, setup installs through sudo -n: $(cat "$w/sudo-calls")"
     rm -f "$w/sudo-calls" "$w/apt-sudo"
-    APT_STATIC=1:8.2.2+ds-0ubuntu1 GUEST_ALLOW_SUDO=1 expect "setup, asked by guest.sh's first name" 0 "installed qemu-user-static" setup --os linux --arch riscv64
-    grep -qx -- "-n true" "$w/sudo-calls" || fail "asked as GUEST_ALLOW_SUDO, setup tries sudo -n: $(cat "$w/sudo-calls" 2> /dev/null)"
-    grep -q -- "^-n .*apt-get install" "$w/sudo-calls" || fail "asked as GUEST_ALLOW_SUDO, setup installs through sudo -n: $(cat "$w/sudo-calls")"
-    rm -f "$w/sudo-calls" "$w/apt-sudo"
+    GUEST_ALLOW_SUDO=1 expect "guest.sh's first name for asking, gone" 69 "set MAVERGREEN_ALLOW_SUDO=1 to let it use sudo -n" setup --os linux --arch riscv64
+    [ ! -e "$w/sudo-calls" ] || fail "GUEST_ALLOW_SUDO is gone, yet sudo ran: $(cat "$w/sudo-calls")"
     APT_STATIC=1:8.2.2+ds-0ubuntu1 CI=true expect "setup under CI" 0 "installed qemu-user-static" setup --os linux --arch riscv64
     grep -q -- "^-n .*apt-get install" "$w/sudo-calls" || fail "under CI, setup installs through sudo -n: $(cat "$w/sudo-calls" 2> /dev/null)"
     rm -f "$w/sudo-calls" "$w/apt-sudo"

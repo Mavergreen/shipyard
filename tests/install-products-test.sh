@@ -682,7 +682,7 @@ if [ "$(id -u)" -ne 0 ]; then
   mkdir -p "$top/oksudo"; printf '#!/bin/sh\necho "sudo $*" >> "$FAKE_LOG"\n[ "$1" = -n ] && shift\nexec "$@"\n' > "$top/oksudo/sudo"
   chmod +x "$top/oksudo/sudo"
   fresh; release b 1; linux; unset SUDO; chmod 555 "$w/root"
-  rc=0; out="$(env -u CI -u MAVERGREEN_ALLOW_SUDO -u GUEST_ALLOW_SUDO PATH="$top/oksudo:$PATH" sh "$S" --root "$w/root" b@1 2>&1)" || rc=$?
+  rc=0; out="$(env -u CI -u MAVERGREEN_ALLOW_SUDO PATH="$top/oksudo:$PATH" sh "$S" --root "$w/root" b@1 2>&1)" || rc=$?
   chmod 755 "$w/root"
   [ "$rc" -eq 1 ] && has "needs root, sudo, or a writable $w/root/usr/local/mavergreen; outside CI it tries sudo -n only when asked: set MAVERGREEN_ALLOW_SUDO=1" \
     && [ ! -s "$w/log" ] && [ ! -s "$w/installed" ] \
