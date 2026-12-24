@@ -1127,8 +1127,7 @@ workspace; the `guest` action wraps it:
             ./<short>-<ver>/bin/<tool> --version
 ```
 
-- **The rows:** linux riscv64, freebsd and netbsd, amd64 and arm64, and openbsd amd64. openbsd
-  arm64 comes next, the same way (QUEUE 349). linux x86_64 and arm64 are no guests: they run on `ubuntu-24.04`
+- **The rows:** linux riscv64, and freebsd, netbsd and openbsd, amd64 and arm64. linux x86_64 and arm64 are no guests: they run on `ubuntu-24.04`
   and `ubuntu-24.04-arm` themselves.
 - **FreeBSD is a virtual machine, not a chroot** (`guest-vm.sh`, which `guest.sh` hands it to). It boots
   FreeBSD's own BASIC-CLOUDINIT image, fetched from download.freebsd.org, or archive.freebsd.org once a
@@ -1167,7 +1166,11 @@ workspace; the `guest` action wraps it:
   keys of isakmpd, iked and sshd's other host types; root's password is disabled. `--packages` uses
   `pkg_add -I`. OpenBSD's tar has no `--null`, so `/ws` comes back through `pax -w -d`, and a name
   holding a newline refuses the copy-back. Installed in about 100s and up in about 120s on KVM (pet,
-  2026-12-23). The cdn keeps only the last four releases and OpenBSD has no archive, so a pin older
+  2026-12-23). arm64 boots through the aarch64 firmware, whose console is serial already, and takes
+  about 21 minutes under TCG (pet): the install, its kernel relink and set extraction, is most of it.
+  That is per-run provisioning's price, accepted with no disk cache; revisit a cache when the
+  `guest-openbsd` arm64 job on `ubuntu-24.04` passes 45 minutes, or a product runs OpenBSD arm64 on
+  every push. The cdn keeps only the last four releases and OpenBSD has no archive, so a pin older
   than that needs `GUEST_OPENBSD_MIRRORS`.
 - **Linux arches** run under qemu-user through binfmt_misc with the F flag, chrooted into Ubuntu's
   `ubuntu-base`. It is glibc, as the family's Linux archives are built. `guest.sh setup` installs the

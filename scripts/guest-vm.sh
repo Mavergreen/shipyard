@@ -2,9 +2,9 @@
 # platform: host-agnostic -- run refuses (69) any host but Linux: so far it is rehearsed only under Linux's
 #   qemu-system (KVM on pet and GHA ubuntu-24.04); a Mac's qemu with hvf is QUEUE 349's to measure
 #   usage: guest-vm.sh setup|fetch|run OS ARCH VERSION PACKAGES WORKSPACE [SCRIPT]
-#          guest.sh's virtual-machine rows, freebsd and netbsd, amd64 and arm64, and openbsd amd64; call
+#          guest.sh's virtual-machine rows, freebsd, netbsd and openbsd, amd64 and arm64; call
 #          guest.sh, not this. openbsd installs per run from OpenBSD's own install image (installVV.img,
-#          from cdn.openbsd.org, pinned whole by SHA-256), through OVMF: a first boot autoinstalls onto a
+#          from cdn.openbsd.org, pinned whole by SHA-256), through OVMF (arm64: the aarch64 firmware): a first boot autoinstalls onto a
 #          fresh disk, answered by guest-console.py openbsd-install, and a second boots the disk
 #          single-user, where guest-console.py writes the run's keys before multi-user; packages come
 #          from pkg_add, and /ws comes back through pax, which refuses a name with a newline.
@@ -242,7 +242,8 @@ set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none
 native=; [ "$arch" = amd64 ] || native=serial-native
 started="$(date +%s)" limit="${GUEST_BOOT_TIMEOUT:-900}"
 # spec: https://man.openbsd.org/autoinstall.8 -- OpenBSD's install answered over the console takes 76s to
-#       126s under KVM, 1005s under TCG (pet, 2026-12-23), so its budget, both boots, is 3600s
+#       126s under KVM, 1005s under TCG (pet, 2026-12-23), so its budget, both boots, is 3600s; arm64's
+#       whole run on GHA ubuntu-24.04 is measured by ci.yml's guest-openbsd job
 [ "$os" != openbsd ] || limit="${GUEST_BOOT_TIMEOUT:-3600}"
 if [ "$os" = openbsd ]; then
   # platform: OpenBSD's installer names disks by PCI order, so the target is pinned before the media:
