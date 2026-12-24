@@ -1,0 +1,16 @@
+# Defined inline by libc++ headers for back-deployment, so legitimately emitted into user images:
+# macho-libcxx.sh never takes one as a sign that an image carries its own libc++.
+# Observed data, not derived. A name is added only with the count evidence that found it (a C++
+# image that loads a libc++ dylib, has no generic_category guard, and defines the name). Past
+# about 20 names, stop and bring it to the coordinator: the marker then needs rethinking (QUEUE 357).
+# 2026-12-23, the 17 C++ repos' latest releases, 647 C++ slices: cmake's cmake, ctest and cpack (arm64)
+# and swift's swift-package and sourcekit-lsp (both arches) define bad_function_call's five;
+# rust's librustc_driver (x86_64) defines __hash_memory, __libcpp_verbose_abort and uncaught_exceptions.
+__ZNSt3__113__hash_memoryEPKvm
+__ZNSt3__117bad_function_callD0Ev
+__ZNSt3__117bad_function_callD1Ev
+__ZNSt3__122__libcpp_verbose_abortEPKcz
+__ZSt19uncaught_exceptionsv
+__ZTINSt3__117bad_function_callE
+__ZTSNSt3__117bad_function_callE
+__ZTVNSt3__117bad_function_callE
