@@ -743,19 +743,22 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
      function dir(x) { if (x !~ /\//) return ""; sub(/\/[^\/]*$/, "", x); return x }
      function norm(x,   n, i, o, parts) { n = split(x, parts, "/"); o = ""
        for (i = 1; i <= n; i++) { if (parts[i] == "" || parts[i] == ".") continue
-         if (parts[i] == "..") { if (o == "") return "\034"; sub(/\/?[^\/]*$/, "", o); continue } o = (o == "" ? parts[i] : o "/" parts[i]) }
+         if (parts[i] == "..") { sub(/\/?[^\/]*$/, "", o); continue } o = (o == "" ? parts[i] : o "/" parts[i]) }
        return o }
      $1 == "libcxx-image" { k = $2 SUBSEP $4; img[k, $3] = 1; ft[k, $3] = $5; id[k, $3] = $6; g[k, $3] = ($7 == "guard" || $7 == "stateless"); sl[k, $3] = ($7 == "stateless")
        ns[k, $3] = $8; st[k, $3] = ($9 == "symtab"); paths[k] = paths[k] SUBSEP $3; arts[k] = 1; n++; next }
      $1 == "libcxx-load" { k = $2 SUBSEP $4; ld[k, $3] = ld[k, $3] SUBSEP $5; next }
      function resolve(k, p, l,   m, i, q, cand, hits, nh) {
        m = split(substr(paths[k], 2), cand, SUBSEP); amb = ""
+       if (l ~ /^\//) q = norm(l)
+       else if (l ~ /^@(loader|executable)_path\//) { q = l; sub(/^@[a-z_]*\//, "", q); q = norm(dir(p) "/" q) }
+       else q = ""
+       if (q != "" && ((k, q) in img)) return q
        hits = ""; nh = 0; for (i = 1; i <= m; i++) if (id[k, cand[i]] == l) { hits = cand[i]; nh++; amb = amb SUBSEP cand[i] }
        if (nh > 1) return "?"
        if (nh == 1) return hits
        amb = ""
-       if (l ~ /^\//) { q = norm(l); return ((k, q) in img) ? q : "" }
-       if (l ~ /^@(loader|executable)_path\//) { q = l; sub(/^@[a-z_]*\//, "", q); q = norm(dir(p) "/" q); return ((k, q) in img) ? q : "" }
+       if (q != "") return ""
        hits = ""; nh = 0; for (i = 1; i <= m; i++) if (base(cand[i]) == base(l)) { hits = cand[i]; nh++; amb = amb SUBSEP cand[i] }
        return (nh > 1) ? "?" : hits }
      function anyg(k,   m, i, cand) { m = split(substr(amb, 2), cand, SUBSEP)

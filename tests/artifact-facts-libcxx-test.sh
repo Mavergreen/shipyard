@@ -116,10 +116,21 @@ build -dynamiclib -install_name @loader_path/../../lib/libq.dylib libdupstub.c -
 build usesa.c stubs/libq-slash.dylib -o src/bin/absq1
 build usesa.c stubs/libq-dotdot.dylib -o src/bin/absq2
 build usesa.c stubs/libq-pastroot.dylib -o src/bin/pastroot
+build -dynamiclib -install_name /../lib/libq.dylib libdupstub.c -o stubs/libq-rootdotdot.dylib
+build usesa.c stubs/libq-rootdotdot.dylib -o src/bin/absq3
+mkdir -p src/opt/lib src/x
+build -dynamiclib -install_name @rpath/libp.dylib guarded.c -o src/opt/lib/libp.dylib
+build -dynamiclib -install_name /opt/lib/libp.dylib noguard.c -o src/x/libz.dylib
+build -dynamiclib -install_name /opt/lib/libp.dylib libdupstub.c -o stubs/libp.dylib
+build usesa.c stubs/libp.dylib -o src/bin/pathwins
+build -dynamiclib -install_name @rpath/libr.dylib guarded.c -o src/lib/libr.dylib
+build -dynamiclib -install_name @loader_path/../lib/libr.dylib noguard.c -o src/x/libry.dylib
+build -dynamiclib -install_name @loader_path/../lib/libr.dylib libdupstub.c -o stubs/libr.dylib
+build usesa.c stubs/libr.dylib -o src/bin/lpwins
 printf 'int main(void) { return 0; }\n' > c.c
 build c.c -o src/bin/c
 
-( cd src && tar -czf "$w/dist/t-1.0.0-mavericks.1.tgz" bin lib ) || exit 1
+( cd src && tar -czf "$w/dist/t-1.0.0-mavericks.1.tgz" bin lib opt x ) || exit 1
 facts="$(MAVERGREEN_RELEASES="file://$w/no-releases" MAVERGREEN_PKG_CACHE="$w/no-cache" sh "$AF" "$w/dist" 1.0.0-mavericks.1 "$w" 2>"$w/err")" \
   || fail "artifact-facts failed: $(cat "$w/err")"
 has() { printf '%s\n' "$facts" | grep -qxF "$1" || fail "$2 -- want '$1' in: $(printf '%s\n' "$facts" | grep '^libcxx-')"; }
@@ -182,15 +193,18 @@ want "bin/sameid1 (x86_64), which loads @rpath/libd.dylib, and more than one of 
 want "bin/sameid2 (x86_64), which loads @rpath/libe.dylib, and more than one of its images has that name" "the same, the guarded copy listed first"
 want "bin/absq1 (x86_64) and lib/libq.dylib each carry" "A: an absolute load with // still resolves"
 want "bin/absq2 (x86_64) and lib/libq.dylib each carry" "A: an absolute load with .. still resolves"
-never "bin/pastroot" "a load whose .. climbs past the root resolves to nothing, never to a clamped path"
+want "bin/pastroot (x86_64) and lib/libq.dylib each carry" "A: a .. past the root stays at the root, as the kernel does (a pkg installs at /)"
+want "bin/absq3 (x86_64) and lib/libq.dylib each carry" "A: an absolute /../ stays at the root too"
+want "bin/lpwins (x86_64) and lib/libr.dylib each carry" "A: an @loader_path load is opened by path too, so the file there wins the same way"
+want "bin/pathwins (x86_64) and opt/lib/libp.dylib each carry" "A: dyld opens an absolute load by path, so the file at that path wins over an image whose install name is that path"
 never "bin/plaincxx" "a program on the shared libc++ passes"
 want "lib/libstripped.dylib (x86_64), which is C++ with no local symbols" "cannot-measure: a stripped C++ dylib fails"
 want "bin/strippeda (x86_64), which is C++ with no local symbols" "cannot-measure: a stripped C++ program that loads a C++ dylib it ships fails"
 never "bin/strippedos" "an executable that links only OS libraries has no boundary, stripped or not"
 want "bin/strippedfam (x86_64), which is C++ with no local symbols" "cannot-measure: a stripped C++ program that links another family product's library fails"
-printf '%s\n' "$out" | grep -q '^conformance: libcxx-boundary: checked 47 C++ slices' || fail "the check says how many C++ slices it read: $out"
+printf '%s\n' "$out" | grep -q '^conformance: libcxx-boundary: checked 54 C++ slices' || fail "the check says how many C++ slices it read: $out"
 
-printf '# t\n\n## Conformance deviations\n- libcxx-boundary:lib/liba.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/usesa: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libstripped.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippeda: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippedfam: fixture; exit: keep local symbols\n- libcxx-boundary:bin/weaka: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libre.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libk.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libold.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libgv.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippedrp: fixture; exit: keep local symbols\n- libcxx-boundary:bin/dupuser: fixture; exit: distinct install names\n- libcxx-boundary:bin/dupquiet: fixture; exit: keep local symbols\n- libcxx-boundary:bin/newuser: fixture; exit: link libcxx22\n- libcxx-boundary:bin/sameid1: fixture; exit: distinct install names\n- libcxx-boundary:bin/sameid2: fixture; exit: distinct install names\n- libcxx-boundary:bin/absq1: fixture; exit: link libcxx22\n- libcxx-boundary:bin/absq2: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippednorm: fixture; exit: keep local symbols\n- libcxx-boundary:lib/librepro.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libcapi.dylib: fixture; exit: link libcxx22\n' > "$w/INGREDIENTS.md"
+printf '# t\n\n## Conformance deviations\n- libcxx-boundary:lib/liba.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/usesa: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libstripped.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippeda: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippedfam: fixture; exit: keep local symbols\n- libcxx-boundary:bin/weaka: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libre.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libk.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libold.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libgv.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippedrp: fixture; exit: keep local symbols\n- libcxx-boundary:bin/dupuser: fixture; exit: distinct install names\n- libcxx-boundary:bin/dupquiet: fixture; exit: keep local symbols\n- libcxx-boundary:bin/newuser: fixture; exit: link libcxx22\n- libcxx-boundary:bin/sameid1: fixture; exit: distinct install names\n- libcxx-boundary:bin/sameid2: fixture; exit: distinct install names\n- libcxx-boundary:bin/absq1: fixture; exit: link libcxx22\n- libcxx-boundary:bin/absq2: fixture; exit: link libcxx22\n- libcxx-boundary:bin/absq3: fixture; exit: link libcxx22\n- libcxx-boundary:bin/pastroot: fixture; exit: link libcxx22\n- libcxx-boundary:bin/pathwins: fixture; exit: link libcxx22\n- libcxx-boundary:bin/lpwins: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippednorm: fixture; exit: keep local symbols\n- libcxx-boundary:lib/librepro.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libcapi.dylib: fixture; exit: link libcxx22\n' > "$w/INGREDIENTS.md"
 facts="$(MAVERGREEN_RELEASES="file://$w/no-releases" MAVERGREEN_PKG_CACHE="$w/no-cache" sh "$AF" "$w/dist" 1.0.0-mavericks.1 "$w" 2>"$w/err")" \
   || fail "artifact-facts failed: $(cat "$w/err")"
 out="$(printf '%s\n' "$facts" | sh "$S" 2>&1)" || :

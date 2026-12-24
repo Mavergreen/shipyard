@@ -2829,9 +2829,11 @@ across a boundary with a system framework (which binds the system libc++), or wh
   and, as cannot-measure, a C++ image with no local symbol, since the guard is always local, where a copy
   could cross a boundary: a dylib or bundle, or an executable that links a C++ image of its own artifact or
   any library that resolves to none of them and is not the OS's (`/usr/lib/`, `/System/`, after `..` and `.`
-  are resolved): an unresolved
+  are resolved, a `..` past the root staying at the root as the kernel does): an unresolved
   load counts as a boundary, never as the OS. An executable that links only OS libraries
-  has no boundary, so it passes, stripped or not (cctools' `ld`, `otool`, `ObjectDump` and `unwinddump`). A load that more
+  has no boundary, so it passes, stripped or not (cctools' `ld`, `otool`, `ObjectDump` and `unwinddump`). A load by path (absolute, or
+  `@loader_path`-relative) resolves first to the file at that path, as dyld opens it, and only then to
+  an image whose install name it is. A load that more
   than one of the artifact's images could be, by install name or basename, is cannot-measure too, stripped or not, when
   the answer could matter: the loader and one of those images each carry a copy, since A needs one on
   both sides. Otherwise it only counts as a boundary. A path is declared `- libcxx-boundary:<glob>: <reason>; exit:
