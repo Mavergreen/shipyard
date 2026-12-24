@@ -734,7 +734,8 @@ nmacho="$(grep -c '^macho ' "$facts" || :)"
 #       image with no local symbol, so no readable guard, fails as cannot-measure where a copy could cross a
 #       boundary (coordinator ruling 2026-12-23): a dylib or bundle, or an image that links a C++ image of its own
 #       artifact, or any library that resolves to none of its images and is not the OS's (/usr/lib/, /System/); one
-#       linking only OS libraries passes. A grandfather line excuses B alone.
+#       linking only OS libraries passes. A load that more than one of the artifact's images could be (by
+#       basename) is cannot-measure too (R). A grandfather line excuses B alone.
 awk 'function base(x) { sub(/.*\//, "", x); return x }
      function dir(x) { if (x !~ /\//) return ""; sub(/\/[^\/]*$/, "", x); return x }
      function norm(x,   n, i, o, parts) { n = split(x, parts, "/"); o = ""
@@ -749,7 +750,7 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
        for (i = 1; i <= m; i++) if (id[k, cand[i]] == l) return cand[i]
        if (l ~ /^\//) { q = substr(l, 2); return ((k, q) in img) ? q : "" }
        if (l ~ /^@(loader|executable)_path\//) { q = l; sub(/^@[a-z_]*\//, "", q); q = norm(dir(p) "/" q); return ((k, q) in img) ? q : "" }
-       hits = ""; for (i = 1; i <= m; i++) if (base(cand[i]) == base(l)) { if (hits != "") return ""; hits = cand[i] }
+       hits = ""; for (i = 1; i <= m; i++) if (base(cand[i]) == base(l)) { if (hits != "") return "?"; hits = cand[i] }
        return hits }
      END {
        print "count", n + 0
@@ -758,9 +759,10 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
          for (i = 1; i <= m; i++) { p = P[i]; out = 0
            nl = split(substr(ld[k, p], 2), L, SUBSEP)
            for (j = 1; j <= nl; j++) { l = L[j]; q = resolve(k, p, l)
+             if (q == "?") { print "R", a, arch, p, l; continue }
              if (q != "" && q != p && g[k, p] && g[k, q]) print "A", a, arch, p, q
              if (q != "" && q != p) out = 1
-             else if (q == "" && l !~ /^\/(usr\/lib|System)\//) out = 1 }
+             else if (q == "" && (l !~ /^\// || ("/" norm(l)) !~ /^\/(usr\/lib|System)\//)) out = 1 }
            lib = (ft[k, p] == "DYLIB" || ft[k, p] == "BUNDLE")
            if (lib && g[k, p] && ns[k, p] > 0 && base(id[k, p] == "-" ? p : id[k, p]) !~ /^libc\+\+(abi)?[.0-9]*dylib$/) print "B", a, arch, p, ns[k, p]
            if (!st[k, p] && (lib || out)) print "M", a, arch, p } } }' "$facts" | LC_ALL=C sort > "$tmp/libcxx"
@@ -779,6 +781,7 @@ while read -r kind file arch path other; do
   case "$kind" in
     A) msg="$file installs $p ($arch) and $(dec "$other") each define libc++'s generic_category, and the first links the second: each keeps its own std::error_code categories, locales and type info, so std objects passed between them compare wrong -- $lcx_how $dev" ;;
     B) msg="$file installs $p ($arch), which exports $other std:: symbol$([ "$other" -eq 1 ] || echo s) yet carries its own libc++: every C++ caller of that API gets a second copy of libc++'s state -- $lcx_how $dev" ;;
+    R) msg="$file installs $p ($arch), which loads $(dec "$other"), and more than one of its images has that name, so which one it links, and so whether the two carry two libc++, cannot be read and it never passes -- give each image a distinct install name, or declare $dev" ;;
     M) msg="$file installs $p ($arch), which is C++ with no local symbols, so whether it carries its own libc++ cannot be read and it never passes -- keep its local symbols (strip -S at most, never strip or -x), or declare $dev" ;;
   esac
   if [ -n "$gf" ]; then echo "::warning::conformance: libcxx-boundary: $msg (grandfathered: $gf)"; else fail libcxx-boundary "$msg" "$p" "$file"; fi
