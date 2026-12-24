@@ -283,11 +283,16 @@ jobs:
           grep -qx '${{ matrix.uname_p }}' guest-out
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
 
-  # spec: scripts/guest-vm.sh -- openbsd amd64 on a real runner: OpenBSD's own install image autoinstalled through
-  #       OVMF under KVM, the first boot set up single-user by guest-console.py, a package, cc, and the workspace
+  # spec: scripts/guest-vm.sh -- openbsd on a real runner: OpenBSD's own install image autoinstalled (amd64
+  #       through OVMF under KVM, arm64 under TCG), the first boot set up single-user by guest-console.py, a
+  #       package, cc, and the workspace
   guest-openbsd:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
     permissions:
       contents: read
     steps:
@@ -298,11 +303,11 @@ jobs:
       - uses: ./.github/actions/guest
         with:
           os: openbsd
-          arch: amd64
+          arch: ${{ matrix.arch }}
           packages: jq
           script: |
             [ "$(uname -s)" = OpenBSD ]
-            [ "$GUEST_OS $GUEST_ARCH" = "openbsd amd64" ]
+            [ "$GUEST_OS $GUEST_ARCH" = "openbsd ${{ matrix.arch }}" ]
             jq --version > /dev/null
             printf '#include <stdio.h>\nint main(void) { puts("cc ran"); return 0; }\n' > hello.c
             cc -o hello hello.c
@@ -313,7 +318,7 @@ jobs:
           cat guest-out
           grep -qx 'from the host' guest-out
           grep -qx 'cc ran' guest-out
-          grep -qx amd64 guest-out
+          grep -qx '${{ matrix.arch }}' guest-out
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
 
   # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org,

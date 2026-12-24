@@ -31,9 +31,9 @@ nbf=NetBSD-11.1/images/NetBSD-11.1-amd64-live.img.gz
 gzip -c "$w/image" > "$w/image.gz"
 nbgood="$(sha "$w/image.gz")"
 cp "$w/image.gz" "$w/nbarchive/$nbf"
-mkdir -p "$w/obcdn/8.0/amd64"
+mkdir -p "$w/obcdn/8.0/amd64" "$w/obcdn/8.0/arm64"
 obgood="$(sha "$w/image")"
-printf 'freebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\nnetbsd amd64 11.1 %s\nnetbsd arm64 11.1 %s\nopenbsd amd64 8.0 %s\n' "$good" "$good" "$nbgood" "$nbgood" "$obgood" > "$w/pin"
+printf 'freebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\nnetbsd amd64 11.1 %s\nnetbsd arm64 11.1 %s\nopenbsd amd64 8.0 %s\nopenbsd arm64 8.0 %s\n' "$good" "$good" "$nbgood" "$nbgood" "$obgood" "$obgood" > "$w/pin"
 export GUEST_IMAGES_PIN="$w/pin" MAVERGREEN_GUEST_CACHE="$w/cache" SHIPYARD_FETCH_BACKOFF=0 SHIPYARD_FETCH_TRIES=1
 export GUEST_FREEBSD_MIRRORS="file://$w/live file://$w/archive" GUEST_NETBSD_MIRRORS="file://$w/nbcdn file://$w/nbarchive" GUEST_OPENBSD_MIRRORS="file://$w/obcdn"
 expect() {  # spec: $1 = label, $2 = exit status, $3 = phrase on stderr, the rest = guest.sh's arguments
@@ -63,7 +63,7 @@ rm -f "$w/nbcdn/$nbf"
 echo "ok: a netbsd image comes verified from cdn.netbsd.org, else the archive, against the pin alone"
 printf 'swapped\n' > "$w/obcdn/8.0/amd64/install80.img"
 expect "an openbsd image the cdn serves swapped" 1 "not the pinned $obgood" fetch --os openbsd --arch amd64
-cp "$w/image" "$w/obcdn/8.0/amd64/install80.img"
+cp "$w/image" "$w/obcdn/8.0/amd64/install80.img"; cp "$w/image" "$w/obcdn/8.0/arm64/install80.img"
 expect "an openbsd image" 0 "image openbsd amd64 8.0" fetch --os openbsd --arch amd64
 [ "$(cat "$w/out")" = "$w/cache/$obgood.img" ] && cmp -s "$w/cache/$obgood.img" "$w/image" || fail "openbsd fetch printed '$(cat "$w/out")'"
 echo "ok: an openbsd install image comes verified from cdn.openbsd.org against the pin alone"
@@ -73,8 +73,7 @@ GUEST_IMAGES_PIN="$w/pin5"
 expect "a line with a URL" 64 "not OS ARCH VERSION SHA256" fetch --os freebsd --arch amd64
 GUEST_IMAGES_PIN="$w/pin"
 expect "no such version" 64 "has no freebsd amd64 15.0" fetch --os freebsd --arch amd64 --version 15.0
-expect "openbsd arm64" 64 "comes next" run --os openbsd --arch arm64 "$w/pin"
-echo "ok: guest.sh refuses a freebsd line it cannot read, and the BSDs it has no image for"
+echo "ok: guest.sh refuses a freebsd line it cannot read"
 if [ "$(uname -s)" != Linux ]; then
   expect "a Mac" 69 "only on a Linux host" run --os freebsd --arch amd64 "$w/pin"
   echo "ok: a freebsd guest is so far run on Linux alone (the rest runs on Linux)"
@@ -301,9 +300,14 @@ grep -qx 'echo library_aslr=NO >> /etc/rc.conf.local' "$w/console-lines" && grep
   && grep -qxF "usermod -p '*************' root" "$w/console-lines" \
   || fail "the first boot did not skip relinking and disable root's password: $(cat "$w/console-lines")"
 [ -z "$(ls -A "$w/tmp")" ] || fail "an openbsd run left $(ls "$w/tmp")"
+reset
+expect "openbsd arm64" 0 "up under" run --os openbsd --arch arm64 --workspace "$w/ws" "$w/s.sh"
+[ "$(cat "$w/ws/who")" = "openbsd arm64" ] || fail "openbsd arm64: the workspace did not go in and come back"
+grep -q -- "-machine virt" "$w/qemu.args.1" && grep -q "drive=target,addr=0x4" "$w/qemu.args.1" \
+  && grep -q "drive=media,addr=0x5" "$w/qemu.args.1" || fail "openbsd arm64 does not install onto a pinned target: $(cat "$w/qemu.args.1")"
 reset; : > "$w/install-fails"
 expect "an installer that stops short" 1 "did not take its answers" run --os openbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
-echo "ok: an openbsd run autoinstalls from its image with the answers it serves, then writes the run's keys single-user"
+echo "ok: an openbsd run, amd64 or arm64, autoinstalls from its image with the answers it serves, then writes the run's keys single-user"
 echo "ok: a netbsd run boots amd64 through OVMF and arm64 through UEFI, writes the run's keys over the console, and pins ssh to them"
 printf 'echo started > started\nsleep 300\n' > "$w/slow.sh"
 gone() {  # spec: $1 = label; no stub qemu and no copy of the image within 10s

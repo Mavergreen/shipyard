@@ -468,5 +468,5 @@ fetches the image, verified.
 `--os netbsd` boots NetBSD's own pinned image the same way (amd64's live image through OVMF, arm64's
 `arm64.img`), and sets it
 up for the run over its serial console: nothing is built or redistributed. `--packages` uses `pkg_add`.
-`--os openbsd --arch amd64` installs OpenBSD from its own pinned install image on every run (about two
-minutes under KVM), answering the installer over the serial console.
+`--os openbsd` installs OpenBSD from its own pinned install image on every run (about two minutes
+under KVM; arm64, emulated, about twenty), answering the installer over the serial console.
