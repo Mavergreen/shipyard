@@ -8,8 +8,10 @@
 #          one), a version that is not MAJOR.MINOR, a checksum file that names the image other than once,
 #          and a release no mirror has. A netbsd line gets the SHA-256 of the image itself, fetched and
 #          matched to the release's SHA512, from the archive when the cdn lacks it, and an image that
-#          does not match is refused; an openbsd line's comes from the release's SHA256. A stub gh stands
-#          for GitHub's commits API.
+#          does not match is refused; an openbsd line's comes from SHA256.sig, checked with the key the
+#          base's pinned OpenBSD carries (read once per release, through guest.sh), refusing a release whose
+#          key it lacks, a malformed key and a signature that does not verify. Stubs stand for gh (GitHub's
+#          commits API), guest.sh (GUEST_SH) and signify (SIGNIFY).
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 F="$here/../scripts/guest-pin-fill.sh"
@@ -35,9 +37,29 @@ printf 'netbsd image\n' > "$w/nbarchive/NetBSD-11.2/images/NetBSD-11.2-amd64-liv
 printf 'SHA512 (NetBSD-11.2-amd64-install.img.gz) = %s\nSHA512 (NetBSD-11.2-amd64-live.img.gz) = %s\n' "$A$A" \
   "$(h512 "$w/nbarchive/NetBSD-11.2/images/NetBSD-11.2-amd64-live.img.gz")" > "$w/nbarchive/NetBSD-11.2/images/SHA512"
 export GUEST_NETBSD_MIRRORS="file://$w/nbcdn file://$w/nbarchive"
-mkdir -p "$w/obcdn/8.1/amd64"
-printf 'SHA256 (install81.iso) = %s\nSHA256 (install81.img) = %s\n' "$M" "$N" > "$w/obcdn/8.1/amd64/SHA256"
-export GUEST_OPENBSD_MIRRORS="file://$w/obcdn"
+# platform: a stand-in signify: a key is a comment line and a key line, and SHA256.sig is a comment line,
+#           "SIG <key line>", and the list; -V -e writes the list when the key lines match. A stand-in guest.sh
+#           logs its arguments and runs the script with /etc/signify at $w/etc/VERSION
+K1='RWSMSt0erHTctUxq2JDAgQRo64ztikp8JvQeiSPte3NZ0Geou0TkTEiE'
+mkdir -p "$w/obcdn/8.1/amd64" "$w/obcdn/8.1/arm64" "$w/etc/8.0"
+printf 'untrusted comment: openbsd 8.1 base public key\n%s\n' "$K1" > "$w/etc/8.0/openbsd-81-base.pub"
+for a in amd64 arm64; do
+  printf 'untrusted comment: verify with openbsd-81-base.pub\nSIG %s\nSHA256 (install81.iso) = %s\nSHA256 (install81.img) = %s\n' "$K1" "$M" "$N" > "$w/obcdn/8.1/$a/SHA256.sig"
+done
+cat > "$w/signify" <<'EOF'
+#!/bin/sh
+while getopts Veqp:x:m: o; do case $o in (p) p=$OPTARG ;; (x) x=$OPTARG ;; (m) m=$OPTARG ;; (*) ;; esac; done
+[ "$(sed -n 2p "$x")" = "SIG $(sed -n 2p "$p")" ] || { echo "signify: signature verification failed" >&2; exit 1; }
+sed 1,2d "$x" > "$m"
+EOF
+cat > "$w/guest" <<EOF
+#!/bin/sh
+printf '%s\n' "GUEST_IMAGES_PIN=\$GUEST_IMAGES_PIN \$*" >> "$w/guest.log"
+v= ws=; while [ \$# -gt 1 ]; do case "\$1" in (--version) v=\$2; shift ;; (--workspace) ws=\$2; shift ;; esac; shift; done
+cd "\$ws" && sed "s#/etc/signify#$w/etc/\$v#" "\$1" > "$w/key-run.sh" && sh -e "$w/key-run.sh"
+EOF
+chmod +x "$w/signify" "$w/guest"
+export GUEST_OPENBSD_MIRRORS="file://$w/obcdn" SIGNIFY="$w/signify" GUEST_SH="$w/guest"
 # platform: the stub gh answers repos/R/commits/SHA as GitHub would, from the commit's author email:
 #           $w/logins maps an email to the author and committer accounts and the verification GitHub would report
 mkdir -p "$w/bin"
@@ -55,7 +77,7 @@ r="$w/repo"
 git init -q -b main "$r"
 cd "$r"
 mkdir scripts
-printf 'linux riscv64 24.04.5 %s https://example/x.tar.gz\nfreebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\nnetbsd amd64 11.1 %s\nopenbsd amd64 8.0 %s\n' "$A" "$A" "$B" "$A" "$A" > scripts/guest-images.pin
+printf 'linux riscv64 24.04.5 %s https://example/x.tar.gz\nfreebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\nnetbsd amd64 11.1 %s\nopenbsd amd64 8.0 %s\nopenbsd arm64 8.0 %s\n' "$A" "$A" "$B" "$A" "$A" "$A" > scripts/guest-images.pin
 git add -A && git -c user.name=maintainer -c user.email=m@example commit -qm base
 git branch -q base
 bump() {  # spec: $1 = author name, $2 = author email (which the stub gh maps to an account), $3 = sed expression applied to the pin
@@ -91,14 +113,32 @@ rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || 
 grep -qx "netbsd amd64 11.2 $A" scripts/guest-images.pin || fail "a refused netbsd image was pinned"
 echo "ok: guest-pin-fill pins a netbsd image's own SHA-256 once it matches the release's SHA512, and refuses one that does not"
 git reset -q --hard base
-bump 'renovate[bot]' renovate@example 's/^openbsd amd64 8\.0 /openbsd amd64 8.1 /'
+bump 'renovate[bot]' renovate@example 's/^openbsd amd64 8\.0 /openbsd amd64 8.1 /;s/^openbsd arm64 8\.0 /openbsd arm64 8.1 /'
+rm -f "$w/guest.log"
 out="$(sh "$F" --base base --repo Mavergreen/shipyard 2> "$w/err")" || fail "an openbsd bump: $(cat "$w/err")"
-[ "$out" = "openbsd amd64 8.1 $N" ] || fail "an openbsd bump wrote '$out'"
+[ "$out" = "openbsd amd64 8.1 $N
+openbsd arm64 8.1 $N" ] || fail "an openbsd bump wrote '$out'"
+[ "$(wc -l < "$w/guest.log" | tr -d ' ')" = 1 ] && grep -q "^GUEST_IMAGES_PIN=.* run --os openbsd --arch amd64 --version 8.0 " "$w/guest.log" \
+  || fail "the key was not read once from the base's pinned openbsd amd64: $(cat "$w/guest.log")"
+echo "ok: guest-pin-fill reads an openbsd hash from SHA256.sig, verified with the key the base's OpenBSD carries, booted once"
 git reset -q --hard base
 bump 'renovate[bot]' renovate@example 's/^openbsd amd64 8\.0 /openbsd amd64 8.2 /'
+mkdir -p "$w/obcdn/8.2/amd64"; cp "$w/obcdn/8.1/amd64/SHA256.sig" "$w/obcdn/8.2/amd64/SHA256.sig"
 rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
-[ "$rc" = 1 ] && grep -qF "no mirror serves 8.2's SHA256" "$w/err" || fail "an openbsd release the cdn lacks: exit $rc, $(cat "$w/err")"
-echo "ok: guest-pin-fill writes an openbsd install image's hash from the release's SHA256"
+[ "$rc" = 1 ] && grep -qF "carries no /etc/signify/openbsd-82-base.pub" "$w/err" || fail "a release two ahead: exit $rc, $(cat "$w/err")"
+git reset -q --hard base
+bump 'renovate[bot]' renovate@example 's/^openbsd amd64 8\.0 /openbsd amd64 8.1 /'
+printf 'SHA256 (install81.img) = %s\n' "$M" >> "$w/obcdn/8.1/amd64/SHA256.sig"
+sed -i.bak 's/^SIG .*/SIG RWSsomeoneelsesKeyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/' "$w/obcdn/8.1/amd64/SHA256.sig"
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && grep -qF "does not verify with openbsd-81-base.pub" "$w/err" || fail "a SHA256.sig signed by another key: exit $rc, $(cat "$w/err")"
+grep -qx "openbsd amd64 8.1 $A" scripts/guest-images.pin || fail "an unverified openbsd hash was written"
+git reset -q --hard base
+bump 'renovate[bot]' renovate@example 's/^openbsd amd64 8\.0 /openbsd amd64 8.1 /'
+printf 'untrusted comment: x\n%s\nextra\n' "$K1" > "$w/etc/8.0/openbsd-81-base.pub"
+rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?
+[ "$rc" = 1 ] && grep -qF "not a comment line and a key line" "$w/err" || fail "a malformed key: exit $rc, $(cat "$w/err")"
+echo "ok: guest-pin-fill refuses an openbsd release two ahead, a signature by another key, and a malformed key"
 git reset -q --hard base
 bump 'renovate[bot]' renovate@example 's/^freebsd amd64 15\.2 /freebsd amd64 15.4 /'
 rc=0; sh "$F" --base base --repo Mavergreen/shipyard > /dev/null 2> "$w/err" || rc=$?

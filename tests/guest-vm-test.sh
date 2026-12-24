@@ -100,7 +100,8 @@ cp "$w/bin/qemu-system-x86_64" "$w/bin/qemu-system-aarch64"
 #           for aarch64 the firmware's console is serial, so the menu answers itself, and a key typed
 #           into it is recorded in console-menu-typed. For openbsd it plays the installer, fetching the
 #           answers it is pointed at into console-install.conf and console-disklabel (unless
-#           $w/install-fails, when it closes first), then a single-user first boot
+#           $w/install-fails, when it closes first), then a single-user first boot. Once PS1 is set, each
+#           prompt shows the last status: 1 for a line starting with what $w/step-fails holds
 cat > "$w/console.py" <<'PY'
 import base64, os, re, socket, sys
 sock, w, qarch, mode = sys.argv[1:]
@@ -147,16 +148,21 @@ else:
     c.sendall(b'\r\nNetBSD/amd64 (guest) (constty)\r\n\r\nlogin: '); upto(b'root\r')
 c.sendall(b'netbsd# ')
 lines = []
+st = None
 while True:
     l = upto(b'\r')[:-1].decode()
     lines.append(l)
+    if l.startswith("PS1='GUEST-$?# '"):
+        st = 0
+    elif st is not None:
+        st = 1 if os.path.exists(w + '/step-fails') and l.startswith(open(w + '/step-fails').read().strip()) else 0
     if l.startswith('/etc/rc.d/sshd restart'):
         c.sendall(b'\r\nGUEST-SSHD-%d-DONE\r\nnetbsd# ' % (1 if os.path.exists(w + '/sshd-fails') else 0))
         break
     if l.startswith('sync;'):
         c.sendall(b'\r\nGUEST-SYNC-0-DONE\r\n# '); upto(b'exit\r')
         break
-    c.sendall(b'\r\nnetbsd# ')
+    c.sendall(b'\r\nnetbsd# ' if st is None else b'\r\nGUEST-%d# ' % st)
 t = '\n'.join(lines)
 open(w + '/console-lines', 'w').write(t + '\n')
 k = os.open(w + '/console-hostkey', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -232,7 +238,7 @@ EOF
 fi
 chmod +x "$w/bin/"*
 PATH="$w/bin:$PATH"; export PATH TMPDIR="$w/tmp"
-reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy" "$w/console-"* "$w/sshd-fails" "$w/install-fails" "$w/seedcopy/"*; mkdir -p "$w/g/ws"; }
+reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy" "$w/console-"* "$w/sshd-fails" "$w/install-fails" "$w/step-fails" "$w/seedcopy/"*; mkdir -p "$w/g/ws"; }
 printf 'from the host\n' > "$w/ws/in"
 printf 'cat in > out\necho "$GUEST_OS $GUEST_ARCH" > who\n' > "$w/s.sh"
 reset
@@ -305,6 +311,10 @@ expect "openbsd arm64" 0 "up under" run --os openbsd --arch arm64 --workspace "$
 [ "$(cat "$w/ws/who")" = "openbsd arm64" ] || fail "openbsd arm64: the workspace did not go in and come back"
 grep -q -- "-machine virt" "$w/qemu.args.1" && grep -q "drive=target,addr=0x4" "$w/qemu.args.1" \
   && grep -q "drive=media,addr=0x5" "$w/qemu.args.1" || fail "openbsd arm64 does not install onto a pinned target: $(cat "$w/qemu.args.1")"
+reset; printf 'usermod' > "$w/step-fails"
+expect "a first-boot step that fails" 1 "(usermod) exited 1" run --os openbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+reset; printf 'mkdir -p /root/.ssh' > "$w/step-fails"
+expect "a netbsd step that fails" 1 "(mkdir) exited 1" run --os netbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
 reset; : > "$w/install-fails"
 expect "an installer that stops short" 1 "did not take its answers" run --os openbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
 echo "ok: an openbsd run, amd64 or arm64, autoinstalls from its image with the answers it serves, then writes the run's keys single-user"
