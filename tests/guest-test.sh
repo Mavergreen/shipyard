@@ -103,6 +103,28 @@ export PATH SUDO GUEST_BINFMT_DIR GUEST_IMAGES_PIN MAVERGREEN_GUEST_CACHE GUEST_
 
 if [ "$(id -u)" -ne 0 ]; then
   SUDO= expect "no root and no sudo" 69 "needs root" run --os linux --arch riscv64 "$w/s.sh"
+  # spec: scripts/guest.sh "A Linux guest needs root" -- outside CI sudo -n is never tried unasked; a sudo that
+  #       would succeed records each call, so a refusal proves it never ran
+  mkdir -p "$w/sudobin"
+  printf '#!/bin/sh\necho "$*" >> "%s/sudo-calls"\n[ "$1" = -n ] && shift\nexec "$@"\n' "$w" > "$w/sudobin/sudo"
+  chmod +x "$w/sudobin/sudo"
+  (
+    unset SUDO CI GUEST_ALLOW_SUDO
+    PATH="$w/sudobin:$PATH"; export PATH
+    expect "a developer's sudo, unasked" 69 "set GUEST_ALLOW_SUDO=1 to let it use sudo -n" run --os linux --arch riscv64 "$w/s.sh"
+    expect "setup, a developer's sudo, unasked" 69 "set GUEST_ALLOW_SUDO=1 to let it use sudo -n" setup --os linux --arch riscv64
+    expect "a BSD setup, a developer's sudo, unasked" 69 "set GUEST_ALLOW_SUDO=1 to let it use sudo -n" setup --os freebsd --arch amd64
+    [ ! -e "$w/sudo-calls" ] || fail "sudo ran unasked: $(cat "$w/sudo-calls")"
+    APT_LOG="$w/apt-sudo"; export APT_LOG
+    APT_STATIC=1:8.2.2+ds-0ubuntu1 GUEST_ALLOW_SUDO=1 expect "setup, asked to use sudo" 0 "installed qemu-user-static" setup --os linux --arch riscv64
+    grep -qx -- "-n true" "$w/sudo-calls" || fail "asked, setup tries sudo -n: $(cat "$w/sudo-calls" 2> /dev/null)"
+    grep -q -- "^-n .*apt-get install" "$w/sudo-calls" || fail "asked, setup installs through sudo -n: $(cat "$w/sudo-calls")"
+    rm -f "$w/sudo-calls" "$w/apt-sudo"
+    APT_STATIC=1:8.2.2+ds-0ubuntu1 CI=true expect "setup under CI" 0 "installed qemu-user-static" setup --os linux --arch riscv64
+    grep -q -- "^-n .*apt-get install" "$w/sudo-calls" || fail "under CI, setup installs through sudo -n: $(cat "$w/sudo-calls" 2> /dev/null)"
+    rm -f "$w/sudo-calls" "$w/apt-sudo"
+  ) || exit 1
+  echo "ok: outside CI guest.sh uses sudo only when asked (GUEST_ALLOW_SUDO=1), and under CI as before"
 fi
 APT_LOG="$w/apt"; export APT_LOG
 APT_STATIC=1:8.2.2+ds-0ubuntu1 expect "setup where qemu-user-static has a version" 0 "installed qemu-user-static" setup --os linux --arch riscv64
