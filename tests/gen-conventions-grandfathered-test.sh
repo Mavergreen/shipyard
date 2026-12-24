@@ -270,8 +270,8 @@ host-archive juliet jdev-linux-x86_64
 host-archive juliet juliet-linux-amd64
 host-archive juliet juliet-linux-arm64
 job-name kilo shape.yml:ver
-libcxx-boundary lima usr/local/mavergreen/lima/lib/libji.dylib
-libcxx-boundary lima usr/local/mavergreen/lima/lib/libpub.dylib
+libcxx-boundary lima A-stateless:usr/local/mavergreen/lima/lib/libji.dylib
+libcxx-boundary lima B:usr/local/mavergreen/lima/lib/libpub.dylib
 linux-gate alpha release.yml:build
 linux-gate charlie release.yml:build
 linux-gate charlie release.yml:modern-smoke

@@ -735,27 +735,31 @@ nmacho="$(grep -c '^macho ' "$facts" || :)"
 #       boundary (coordinator ruling 2026-12-23): a dylib or bundle, or an image that links a C++ image of its own
 #       artifact, or any library that resolves to none of its images and is not the OS's (/usr/lib/, /System/); one
 #       linking only OS libraries passes. A load that more than one of the artifact's images could be (by
-#       basename) is cannot-measure too (R) when the answer could matter: the loader and one of those images
-#       each carry a copy. Otherwise it counts as a boundary for the no-local-symbol case. A grandfather line excuses B, and an A only between two images whose copies are
-#       new.cpp's stateless pieces alone (macho-libcxx.sh's "stateless"), so it re-fires when either grows.
+#       install name or basename) is cannot-measure too (R) when the answer could matter: the loader and one of those images
+#       each carry a copy. Otherwise it counts as a boundary for the no-local-symbol case. A grandfather line names the one kind it excuses: "B:<path>", or
+#       "A-stateless:<path>", an A only between two images whose copies are new.cpp's stateless pieces
+#       alone (macho-libcxx.sh's "stateless"), so it re-fires when either grows; never R or cannot-measure.
 awk 'function base(x) { sub(/.*\//, "", x); return x }
      function dir(x) { if (x !~ /\//) return ""; sub(/\/[^\/]*$/, "", x); return x }
      function norm(x,   n, i, o, parts) { n = split(x, parts, "/"); o = ""
        for (i = 1; i <= n; i++) { if (parts[i] == "" || parts[i] == ".") continue
-         if (parts[i] == "..") { sub(/\/?[^\/]*$/, "", o); continue } o = (o == "" ? parts[i] : o "/" parts[i]) }
+         if (parts[i] == "..") { if (o == "") return "\034"; sub(/\/?[^\/]*$/, "", o); continue } o = (o == "" ? parts[i] : o "/" parts[i]) }
        return o }
      $1 == "libcxx-image" { k = $2 SUBSEP $4; img[k, $3] = 1; ft[k, $3] = $5; id[k, $3] = $6; g[k, $3] = ($7 == "guard" || $7 == "stateless"); sl[k, $3] = ($7 == "stateless")
        ns[k, $3] = $8; st[k, $3] = ($9 == "symtab"); paths[k] = paths[k] SUBSEP $3; arts[k] = 1; n++; next }
      $1 == "libcxx-load" { k = $2 SUBSEP $4; ld[k, $3] = ld[k, $3] SUBSEP $5; next }
-     function resolve(k, p, l,   m, i, q, cand, hits) {
-       m = split(substr(paths[k], 2), cand, SUBSEP)
-       for (i = 1; i <= m; i++) if (id[k, cand[i]] == l) return cand[i]
-       if (l ~ /^\//) { q = substr(l, 2); return ((k, q) in img) ? q : "" }
+     function resolve(k, p, l,   m, i, q, cand, hits, nh) {
+       m = split(substr(paths[k], 2), cand, SUBSEP); amb = ""
+       hits = ""; nh = 0; for (i = 1; i <= m; i++) if (id[k, cand[i]] == l) { hits = cand[i]; nh++; amb = amb SUBSEP cand[i] }
+       if (nh > 1) return "?"
+       if (nh == 1) return hits
+       amb = ""
+       if (l ~ /^\//) { q = norm(l); return ((k, q) in img) ? q : "" }
        if (l ~ /^@(loader|executable)_path\//) { q = l; sub(/^@[a-z_]*\//, "", q); q = norm(dir(p) "/" q); return ((k, q) in img) ? q : "" }
-       hits = ""; for (i = 1; i <= m; i++) if (base(cand[i]) == base(l)) { if (hits != "") return "?"; hits = cand[i] }
-       return hits }
-     function anyg(k, l,   m, i, cand) { m = split(substr(paths[k], 2), cand, SUBSEP)
-       for (i = 1; i <= m; i++) if (base(cand[i]) == base(l) && g[k, cand[i]]) return 1
+       hits = ""; nh = 0; for (i = 1; i <= m; i++) if (base(cand[i]) == base(l)) { hits = cand[i]; nh++; amb = amb SUBSEP cand[i] }
+       return (nh > 1) ? "?" : hits }
+     function anyg(k,   m, i, cand) { m = split(substr(amb, 2), cand, SUBSEP)
+       for (i = 1; i <= m; i++) if (g[k, cand[i]]) return 1
        return 0 }
      END {
        print "count", n + 0
@@ -764,7 +768,7 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
          for (i = 1; i <= m; i++) { p = P[i]; out = 0
            nl = split(substr(ld[k, p], 2), L, SUBSEP)
            for (j = 1; j <= nl; j++) { l = L[j]; q = resolve(k, p, l)
-             if (q == "?") { out = 1; if (g[k, p] && anyg(k, l)) print "R", a, arch, p, l; continue }
+             if (q == "?") { out = 1; if (g[k, p] && anyg(k)) print "R", a, arch, p, l; continue }
              if (q != "" && q != p && g[k, p] && g[k, q]) print "A", a, arch, p, q, ((sl[k, p] && sl[k, q]) ? "stateless" : "")
              if (q != "" && q != p) out = 1
              else if (q == "" && (l !~ /^\// || ("/" norm(l)) !~ /^\/(usr\/lib|System)\//)) out = 1 }
@@ -777,9 +781,10 @@ while read -r kind file arch path other extra; do
   [ "$kind" = count ] && continue
   p="$(dec "$path")"
   gf=""
-  if { [ "$kind" = B ] || [ "$extra" = stateless ]; } && [ -z "$(entry_deviation_reason libcxx-boundary "$file" "$p")" ] && [ -n "$repository" ] && [ -f "$SELF/conventions-grandfathered" ]; then
+  gk=""; [ "$kind" != B ] || gk=B; [ "$kind" != A ] || [ "$extra" != stateless ] || gk=A-stateless
+  if [ -n "$gk" ] && [ -z "$(entry_deviation_reason libcxx-boundary "$file" "$p")" ] && [ -n "$repository" ] && [ -f "$SELF/conventions-grandfathered" ]; then
     for _gp in "$path" $(shipyard_standalone_entry_pkg_path "$file" "$p" 2>/dev/null | sed 's/ /%20/g'); do
-      grep -qxF "libcxx-boundary ${repository#*/} $_gp" "$SELF/conventions-grandfathered" && { gf="libcxx-boundary ${repository#*/} $_gp"; break; }
+      grep -qxF "libcxx-boundary ${repository#*/} $gk:$_gp" "$SELF/conventions-grandfathered" && { gf="libcxx-boundary ${repository#*/} $gk:$_gp"; break; }
     done
   fi
   dev="'- libcxx-boundary:$p: <reason>; exit: <how it goes away>' under INGREDIENTS.md's ## Conformance deviations"

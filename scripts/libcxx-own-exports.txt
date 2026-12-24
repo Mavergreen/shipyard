@@ -1,3 +1,6 @@
+# libc++ own exports, llvmorg-22.1.8: libcxx/lib/abi/{x86_64,arm64}-apple-darwin.libcxxabi.v1.stable.exceptions.nonew.abilist,
+# is_defined True and type other than I, less every name whose llvm-cxxfilt demangling has a '<'.
+# Regenerate with: sh scripts/gen-libcxx-own-exports.sh llvmorg-22.1.8 > scripts/libcxx-own-exports.txt
 __ZNKSt12bad_any_cast4whatEv
 __ZNKSt12experimental15fundamentals_v112bad_any_cast4whatEv
 __ZNKSt16nested_exception14rethrow_nestedEv

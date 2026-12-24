@@ -10,7 +10,7 @@
 #          in libcxx-own-exports.txt that libcxx-own-exports-inline.txt does not list. libcxx-own-exports.txt
 #          is what libc++ itself exports and only its own .cpp files define: the names in
 #          libcxx/lib/abi/{x86_64,arm64}-apple-darwin.libcxxabi.v1.stable.exceptions.nonew.abilist at
-#          llvmorg-22.1.8 with is_defined True and a type other than I (libc++abi's, re-exported), less every
+#          llvmorg-22.1.8 (gen-libcxx-own-exports.sh makes it) with is_defined True and a type other than I (libc++abi's, re-exported), less every
 #          template instantiation (its llvm-cxxfilt demangling has a '<': a header emits those into any image
 #          that uses them). A copy that pulls only template instantiations is not seen (a design limit).
 #          stateless: the only such names it defines are new.cpp's std::__throw_bad_alloc() and std::nothrow,
@@ -43,7 +43,7 @@ read_slice() {
   "$NM" -m "$_s" > "$t/nm" 2>"$t/err" || reader_died "$NM -m"
   "$OTOOL" -l "$_s" > "$t/l" 2>"$t/err" || reader_died "$OTOOL -l"
   awk -v a="$_a" -v own="$SELF/libcxx-own-exports.txt" -v inl="$SELF/libcxx-own-exports-inline.txt" 'BEGIN {
-      while ((getline x < own) > 0) mark[x] = 1; close(own)
+      while ((getline x < own) > 0) if (x !~ /^#/) mark[x] = 1; close(own)
       while ((getline x < inl) > 0) if (x !~ /^#/) delete mark[x]; close(inl) }
     FNR == NR {
       n = $0; sub(/ \(from [^)]*\)$/, "", n); sub(/ \(for [^)]*\)$/, "", n); sub(/.* /, "", n)
