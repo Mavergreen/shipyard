@@ -2909,23 +2909,53 @@ OS writes (Linux 0 or 3, FreeBSD 9, NetBSD 0 or 2, OpenBSD 0 or 12), and the arc
 one. Other ELF files are not judged: go126-cross and go127-cross ship Go's own testdata, ELF for many
 arches and OSes, under `src/`.
 
-**A repo that writes a Linux host archive runs it on that host before it publishes** (fleet's
-`on-host-acceptance`): a `release.yml` job named `on-host` downloads the run's own archive, unpacks it and
-runs the product, one matrix row per archive; the publish job needs it, and it runs on the pull request too
-(a green PR means merging publishes). A `linux-arm64` row runs on `ubuntu-24.04-arm`. Rows for riscv64 and
-the BSDs wait on shipyard's guest action, so only Linux archives are judged. The rule finds an archive from a
-`stage_host_archive.sh` call or a literal name; a name whose short is a variable (golang's
-`go$GO_LINE-cross-…`) is not judged until that repo stages through `stage_host_archive.sh`.
-`- on-host:<os>-<arch>: <reason>` excuses one host.
+**A program fits its OS by its notes and interpreter, not by `EI_OSABI` alone.** Conformance records every
+PT_NOTE (owner and type) and the PT_INTERP of each program. OSABI 0 alone cannot tell Linux from NetBSD
+or OpenBSD, and both of those kernels refuse a program without their own ABI note, whatever its OSABI. So a
+netbsd program must carry `NetBSD` type 1 and an openbsd program `OpenBSD` type 1, as their compilers and
+Go's linker write them (measured on NetBSD 11.1 and OpenBSD 8.0). A FreeBSD program is told by OSABI 9,
+which FreeBSD 15.2 runs with or without its note. A Linux program carries no BSD's note: `GNU` type 1 (the
+ABI tag) is Linux's, but Go's and musl's static programs carry none, and `GNU` type 3 is a build id that BSD
+programs carry too. An interpreter must be its OS's: `/lib*/ld-linux*.so.*` or `/lib/ld-musl-*.so.1`,
+`/libexec/ld-elf.so.1`, `/usr/libexec/ld.elf_so` or `/usr/libexec/ld.so`.
+
+**A name that looks like a host archive's but does not parse** (`FreeBSD`, `freebsd14`, `go1.27.5.linux-amd64`:
+an OS token and an arch token on a tar extension) warns, since nothing about it can be judged reliably.
+Rename it, or declare an asset republished under upstream's own name as `- host-archive-name:<asset glob>: <reason>`.
+
+**A repo that writes a host archive runs it on that host before it publishes** (fleet's
+`on-host-acceptance`): a `release.yml` job named `on-host`, with one matrix row per archive
+(`include: - { os: freebsd, arch: x86_64 }`, the arch as the archive spells it), each running
+`sh "$SHIPYARD_SCRIPTS/on-host-smoke.sh" --sums SUMS ARCHIVE -- COMMAND` in shipyard's guest action
+(`Mavergreen/shipyard/.github/actions/guest@v1`, `os` and `arch` from the row). The publish job needs it,
+and it runs on the pull request too (a green PR means merging publishes). Every row is a guest:
+linux-x86_64 and linux-arm64 are the pinned ubuntu-base chrooted natively on `ubuntu-24.04` and
+`ubuntu-24.04-arm`, so a program never passes on the runner's own libraries; linux-riscv64 runs under
+qemu-user, and freebsd, netbsd and openbsd, x86_64 and arm64, in a VM. `on-host-smoke.sh` refuses a row whose
+host (`uname`) is not the archive's and an archive the sums do not vouch for; unpacks it at
+`/opt/mavergreen/SHORT` (in a guest or under CI; anywhere else only where nothing is); checks that every
+dynamic program resolves its libraries the way its OS can say so by exit status (measured on each: glibc's
+and musl's loader `--list`, OpenBSD's `ldd`, NetBSD's `LD_TRACE_LOADED_OBJECTS` and FreeBSD's `ldd -f`
+paths for an executable, a `dlopen` probe for a BSD shared object; glibc's and the BSDs' `ldd` exit 0 with a
+library missing); then runs COMMAND. A developer runs the same line through `scripts/guest.sh` on a Linux
+box. The rule finds an archive from a `stage_host_archive.sh` call or a literal name; a name whose short is
+a variable (golang's `go$GO_LINE-cross-…`) is not judged until that repo stages through
+`stage_host_archive.sh`. For linux-x86_64 and linux-arm64, whose on-host jobs predate the guest, a missing
+guest, smoke or row warns; for riscv64 and the BSDs it fails. `- on-host:<os>-<arch>: <reason>` excuses one
+host, here and in conformance, which fails an archive for a host no guest row runs ("no on-host runner
+exists for freebsd-riscv64") unless it is declared. **Revisit when** a Mac developer needs to reproduce an
+on-host row locally, or GitHub retires its Linux runners' KVM (guest.sh runs only on Linux).
 
 **A Mach-O in a host archive is target payload, judged as 10.9 output** like any shipped Mach-O
 ("SDK pinning", the cxxabi and Go checks): clang22's compiler-rt, rust's `aarch64-apple-darwin` libstd and
 Recaulk's dylibs are what a Linux host builds 10.9 programs with, so they are held to the same rules as a
 pkg's.
 
-**Warning-first.** Every finding is a `::warning::` today, and an archive in `conventions-grandfathered`
-(`host-archive <repo> <short>-<os>-<arch>`, generated from each repo's latest release by name) says so.
-The findings fail once no ungrandfathered archive warns. **Revisit when** a release ships a host archive in
+**Warning-first for Linux x86_64 and arm64.** A finding for a linux-x86_64 or linux-arm64 archive is a
+`::warning::`, and an archive in `conventions-grandfathered` (`host-archive <repo> <short>-<os>-<arch>`,
+generated from each repo's latest release by name) says so; those fail once no ungrandfathered archive
+warns. A finding for a freebsd, netbsd, openbsd or linux-riscv64 archive fails now: no family release
+carried one before they were checked. **Revisit when** a release ships a host archive in
 another format, or for an OS or arch not listed here.
 
 ## Standalone archive
