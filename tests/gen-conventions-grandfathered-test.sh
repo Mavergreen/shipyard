@@ -46,8 +46,10 @@ case "$1:$2" in -l:*/dangle) printf '%s:\nLoad command 0\n          cmd LC_LOAD_
 case "$1:$2" in
   -l:*/libpub.dylib) printf '%s:\nLoad command 0\n          cmd LC_ID_DYLIB\n         name @rpath/libpub.dylib (offset 24)\nLoad command 1\n          cmd LC_SYMTAB\nLoad command 2\n          cmd LC_DYSYMTAB\n    nlocalsym 1\n' "$2"; exit 0 ;;
   -l:*/libpriv.dylib) printf '%s:\nLoad command 0\n          cmd LC_ID_DYLIB\n         name @rpath/libpriv.dylib (offset 24)\nLoad command 1\n          cmd LC_SYMTAB\nLoad command 2\n          cmd LC_DYSYMTAB\n    nlocalsym 0\n' "$2"; exit 0 ;;
-  -hv:*/libpub.dylib|-hv:*/libpriv.dylib) printf '%s:\nMach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\nMH_MAGIC_64   ARM64        ALL  0x00       DYLIB     0          0 0x00000000\n' "$2"; exit 0 ;;
-  -h:*/libpub.dylib|-h:*/libpriv.dylib) printf '%s:\nMach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\n 0xfeedfacf 16777228          0  0x00           6     0          0 0x00000000\n' "$2"; exit 0 ;;
+  -l:*/libji.dylib) printf '%s:\nLoad command 0\n          cmd LC_ID_DYLIB\n         name @rpath/libji.dylib (offset 24)\nLoad command 1\n          cmd LC_LOAD_DYLIB\n         name @rpath/libjv.dylib (offset 24)\nLoad command 2\n          cmd LC_SYMTAB\nLoad command 3\n          cmd LC_DYSYMTAB\n    nlocalsym 1\n' "$2"; exit 0 ;;
+  -l:*/libjv.dylib) printf '%s:\nLoad command 0\n          cmd LC_ID_DYLIB\n         name @rpath/libjv.dylib (offset 24)\nLoad command 1\n          cmd LC_SYMTAB\nLoad command 2\n          cmd LC_DYSYMTAB\n    nlocalsym 1\n' "$2"; exit 0 ;;
+  -hv:*/libpub.dylib|-hv:*/libpriv.dylib|-hv:*/libji.dylib|-hv:*/libjv.dylib) printf '%s:\nMach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\nMH_MAGIC_64   ARM64        ALL  0x00       DYLIB     0          0 0x00000000\n' "$2"; exit 0 ;;
+  -h:*/libpub.dylib|-h:*/libpriv.dylib|-h:*/libji.dylib|-h:*/libjv.dylib) printf '%s:\nMach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\n 0xfeedfacf 16777228          0  0x00           6     0          0 0x00000000\n' "$2"; exit 0 ;;
 esac
 case "$1" in
   -h) printf '%s:\nMach header\n      magic cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags\n 0xfeedfacf 16777228          0  0x00           2     0          0 0x00000000\n' "$2" ;;
@@ -60,6 +62,7 @@ case "$2" in
   */throws) printf '0000000100000f50 (__TEXT,__text) external ___cxa_throw\n' ;;
   */libpub.dylib) printf '0000000000002000 (__DATA,__bss) non-external __ZGVZNSt3__116generic_categoryEvE6helper\n00000000000003a0 (__TEXT,__text) external __ZN1a1fENSt3__112basic_stringIcEE\n' ;;
   */libpriv.dylib) printf '00000000000003a0 (__TEXT,__text) external __ZN1a1fENSt3__112basic_stringIcEE\n' ;;
+  */libji.dylib|*/libjv.dylib) printf '0000000000002000 (__TEXT,__text) non-external __ZSt17__throw_bad_allocv\n                 (undefined) external __ZNSt3__14coutE (from libc++)\n' ;;
   */recaulk.o) printf '0000000000000000 (__TEXT,__text) external ___cxa_uncaught_exceptions\n' ;;
 esac
 SH
@@ -148,10 +151,13 @@ mksrc hotel yes cxxdecl; mkrel hotel throws archive
 mksrc lima yes; mkrel lima dangle
 # spec: scripts/gen-conventions-grandfathered.sh -- libcxx-boundary is found in the latest release, one line per
 #       path conformance fails as a std:: API, the one finding a line excuses: lima's libpub.dylib carries its own
-#       libc++ under one; its libpriv.dylib, cannot-measure, fails conformance yet gets no line.
+#       libc++ under one; its libji.dylib links libjv.dylib, each over new.cpp's stateless pieces alone, the
+#       one A a line may excuse; its libpriv.dylib, cannot-measure, fails conformance yet gets no line.
 ls="$work/stage-lima-lib"; mkdir -p "$ls/usr/local/mavergreen/lima/lib"
 printf '\317\372\355\376\014\000\000\001\000\000\000\000\006\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000' > "$ls/usr/local/mavergreen/lima/lib/libpub.dylib"
 cp "$ls/usr/local/mavergreen/lima/lib/libpub.dylib" "$ls/usr/local/mavergreen/lima/lib/libpriv.dylib"
+cp "$ls/usr/local/mavergreen/lima/lib/libpub.dylib" "$ls/usr/local/mavergreen/lima/lib/libji.dylib"
+cp "$ls/usr/local/mavergreen/lima/lib/libpub.dylib" "$ls/usr/local/mavergreen/lima/lib/libjv.dylib"
 "$STEVEDORE" component --root "$ls" --identifier dev.mavergreen.lima.lib --version 1 --install-location / \
   --mtime 1700000000 --out "$work/src/lima.release/lima-lib-1.pkg" >/dev/null || { echo "FAIL: stevedore could not build lima's library pkg"; exit 1; }
 # spec: scripts/gen-conventions-grandfathered.sh -- lima's publish waits only on a job whose runs-on fleet cannot
@@ -264,6 +270,7 @@ host-archive juliet jdev-linux-x86_64
 host-archive juliet juliet-linux-amd64
 host-archive juliet juliet-linux-arm64
 job-name kilo shape.yml:ver
+libcxx-boundary lima usr/local/mavergreen/lima/lib/libji.dylib
 libcxx-boundary lima usr/local/mavergreen/lima/lib/libpub.dylib
 linux-gate alpha release.yml:build
 linux-gate charlie release.yml:build
