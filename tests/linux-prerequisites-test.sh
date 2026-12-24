@@ -39,6 +39,19 @@ if [ "$(id -u)" -ne 0 ]; then
   [ "$rc" -eq 1 ] && grep -qF "missing tool-b, tool-c, and this user is not root and has no working sudo -n" "$w/err" \
     || fail "with no root or sudo it must fail naming what is missing; got $rc: $(cat "$w/err")"
   [ ! -f "$w/apt.log" ] || fail "with no root or sudo it must not run apt-get"
+  # spec: scripts/lib/sudo-opt-in.sh -- outside CI sudo -n is tried only when asked; a sudo that would succeed
+  #       records each call, so a refusal proves it never ran
+  mkdir "$w/sudobin"
+  printf '#!/bin/sh\necho "$*" >> "%s/sudo-calls"\n[ "$1" = -n ] && shift\nexec "$@"\n' "$w" > "$w/sudobin/sudo"
+  chmod +x "$w/sudobin/sudo"
+  rc=0; env -u CI -u MAVERGREEN_ALLOW_SUDO -u GUEST_ALLOW_SUDO -u SUDO PATH="$w/sudobin:$w/bin:$PATH" sh "$S" > "$w/out" 2> "$w/err" || rc=$?
+  [ "$rc" -eq 1 ] && grep -qF "this user is not root, and outside CI it tries sudo -n only when asked: set MAVERGREEN_ALLOW_SUDO=1" "$w/err" \
+    || fail "unasked, a developer's sudo must not be used, and the message must say how to ask; got $rc: $(cat "$w/err")"
+  [ ! -e "$w/sudo-calls" ] && [ ! -f "$w/apt.log" ] || fail "unasked, sudo ran: $(cat "$w/sudo-calls" 2> /dev/null)"
+  rc=0; env -u CI -u GUEST_ALLOW_SUDO -u SUDO MAVERGREEN_ALLOW_SUDO=1 PATH="$w/sudobin:$w/bin:$PATH" sh "$S" > "$w/out" 2> "$w/err" || rc=$?
+  [ "$rc" -eq 0 ] && grep -qx -- "-n true" "$w/sudo-calls" && grep -q -- "^-n env DEBIAN_FRONTEND=noninteractive apt-get install" "$w/sudo-calls" \
+    || fail "asked, it must install through sudo -n; got $rc: $(cat "$w/err"; cat "$w/sudo-calls" 2> /dev/null)"
+  rm -f "$w/sudo-calls" "$w/apt.log" "$w/have/pkg-b"
 fi
 
 : > "$w/apt-fails"

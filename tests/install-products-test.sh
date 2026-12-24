@@ -673,10 +673,20 @@ if [ "$(id -u)" -ne 0 ]; then
     || fail "linux_no_sudo: with no sudo and no writable prefix, exit 1, saying what it needs"
 
   fresh; release b 1; linux; unset SUDO; chmod 555 "$w/root"
-  rc=0; out="$(PATH="$top/pw:$PATH" sh "$S" --root "$w/root" b@1 2>&1)" || rc=$?
+  rc=0; out="$(PATH="$top/pw:$PATH" MAVERGREEN_ALLOW_SUDO=1 sh "$S" --root "$w/root" b@1 2>&1)" || rc=$?
   chmod 755 "$w/root"
   [ "$rc" -eq 1 ] && has "needs root, sudo, or a writable" && [ "$(cat "$w/log")" = "sudo -n true" ] \
     || fail "linux_sudo_needs_password: a sudo that cannot run without a password is probed once and not used ($(cat "$w/log"))"
+
+  # spec: scripts/lib/sudo-opt-in.sh -- outside CI a developer's working sudo is never tried unasked
+  mkdir -p "$top/oksudo"; printf '#!/bin/sh\necho "sudo $*" >> "$FAKE_LOG"\n[ "$1" = -n ] && shift\nexec "$@"\n' > "$top/oksudo/sudo"
+  chmod +x "$top/oksudo/sudo"
+  fresh; release b 1; linux; unset SUDO; chmod 555 "$w/root"
+  rc=0; out="$(env -u CI -u MAVERGREEN_ALLOW_SUDO -u GUEST_ALLOW_SUDO PATH="$top/oksudo:$PATH" sh "$S" --root "$w/root" b@1 2>&1)" || rc=$?
+  chmod 755 "$w/root"
+  [ "$rc" -eq 1 ] && has "needs root, sudo, or a writable $w/root/usr/local/mavergreen; outside CI it tries sudo -n only when asked: set MAVERGREEN_ALLOW_SUDO=1" \
+    && [ ! -s "$w/log" ] && [ ! -s "$w/installed" ] \
+    || fail "linux_sudo_unasked: outside CI a working sudo is not tried unasked, and the message says how to ask ($(cat "$w/log"))"
 
   fresh; printf '%s\n' 'sdk10-9 dev.mavergreen.longboat.sdk10-9 lbrepo' 'lb dev.mavergreen.lb lbrepo' >> "$w/names"
   printf '%s\n' 'sdk10-9 lb sdk install 10.9' > "$w/provisioners"; latest lb 20261027.13

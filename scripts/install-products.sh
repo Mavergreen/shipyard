@@ -20,7 +20,8 @@
 #          otherwise each line is carried out and reported on stderr: install runs
 #          `$INSTALLER -pkg PKG -target DIR` on the verified cached pkg (default `installer`, under
 #          `sudo` unless root or no sudo is installed); provision runs COMMAND (under `sudo` likewise, and
-#          on Linux only when `sudo -n true` succeeds; SUDO= overrides) and then
+#          on Linux only when `sudo -n true` succeeds, tried outside CI only when asked, MAVERGREEN_ALLOW_SUDO=1,
+#          scripts/lib/sudo-opt-in.sh; SUDO= overrides) and then
 #          requires DIR/usr/local/mavergreen/SHORT/mavergreen.plist to exist. After each product, kept
 #          ones included, `SHORT VERSION` is appended to $MAVERGREEN_INSTALLED when set; the first
 #          failing step stops the run, so the file lists only what completed.
@@ -70,6 +71,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/mavericks_fetch.sh"
 . "$SELF/cache-versions.sh"
 . "$SELF/lib/vercmp.sh"
+. "$SELF/lib/sudo-opt-in.sh"
 . "$SELF/lib/requires.sh"
 . "$SELF/lib/host-arch.sh"
 . "$SELF/lib/host-archive.sh"
@@ -382,7 +384,10 @@ fi
 
 record() { [ -z "${MAVERGREEN_INSTALLED:-}" ] || printf '%s %s\n' "$1" "$2" >> "$MAVERGREEN_INSTALLED"; }
 if [ "$(id -u)" -eq 0 ] || ! command -v sudo > /dev/null 2>&1; then _sudo=""; _inst=installer; else _sudo=sudo; _inst="sudo installer"; fi
-if [ "${SUDO+set}" != set ] && [ -n "$_sudo" ] && [ "$HOST" = linux ] && ! sudo -n true > /dev/null 2>&1; then _sudo=""; fi
+_unasked=""
+if [ "${SUDO+set}" != set ] && [ -n "$_sudo" ] && [ "$HOST" = linux ] && ! shipyard_sudo_n; then
+  _sudo=""; shipyard_sudo_asked || _unasked="; $SHIPYARD_SUDO_HINT"
+fi
 SUDO="${SUDO-$_sudo}"; INSTALLER="${INSTALLER:-$_inst}"
 prefix() {
   P="$ROOT/usr/local/mavergreen/$1"; _wd="$ROOT/usr/local/mavergreen/.install-products/$1"
@@ -391,12 +396,12 @@ prefix() {
       $SUDO mkdir -p "$_wd" && $SUDO chown "$(id -u):$(id -g)" "$_wd" || die "$1: cannot make $_wd, owned by $(id -u):$(id -g)"
     else
       { mkdir -p "$_wd" 2> /dev/null && [ -w "$_wd" ]; } \
-        || die "$1: cannot make $P: install-products needs root, sudo, or a writable $ROOT/usr/local/mavergreen"
+        || die "$1: cannot make $P: install-products needs root, sudo, or a writable $ROOT/usr/local/mavergreen$_unasked"
     fi
   fi
   _ps=""
   if [ ! -w "${P%/*}" ] || { [ -d "$P" ] && [ ! -w "$P" ]; }; then
-    [ -n "$SUDO" ] || die "$1: cannot replace $P: install-products needs root, sudo, or a writable $ROOT/usr/local/mavergreen"
+    [ -n "$SUDO" ] || die "$1: cannot replace $P: install-products needs root, sudo, or a writable $ROOT/usr/local/mavergreen$_unasked"
     _ps=$SUDO
   fi
   _lf="$_wd/lock"; _wt=0

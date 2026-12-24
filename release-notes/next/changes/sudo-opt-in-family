@@ -1,0 +1,1 @@
+Installing tools, Clang or products on your own Linux machine no longer uses sudo unless you set MAVERGREEN_ALLOW_SUDO=1.

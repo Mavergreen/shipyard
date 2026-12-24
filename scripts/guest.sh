@@ -31,7 +31,8 @@
 #          last line for OS ARCH wins. Images are fetched verified into
 #          MAVERGREEN_GUEST_CACHE (default ${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest).
 #          A Linux guest needs root for chroot, unshare and its mount: euid 0; or SUDO=COMMAND (empty for none); or
-#          sudo -n, which guest.sh tries only under CI (CI set) or when asked (GUEST_ALLOW_SUDO=1), and otherwise
+#          sudo -n, which guest.sh tries only under CI (CI set) or when asked (MAVERGREEN_ALLOW_SUDO=1, or
+#          GUEST_ALLOW_SUDO=1; scripts/lib/sudo-opt-in.sh), and otherwise
 #          refuses, exit 69, so a developer's sudo is never used unasked. It also needs the
 #          arch's binfmt_misc entry, enabled, with the F flag and a qemu at or above QEMU_FLOOR (8.2, Ubuntu
 #          24.04's); the qemu version is logged, read from the binary the entry names (through its link,
@@ -87,6 +88,7 @@ case "$os-$arch" in
   (*) die "no $os-$arch guest: the rows are linux-x86_64, linux-arm64 and linux-riscv64, and freebsd, netbsd and openbsd, each amd64 or arm64" 64 ;;
 esac
 . "$SELF/guest-lib.sh"
+. "$SELF/lib/sudo-opt-in.sh"
 if [ "$cmd" = fetch ]; then
   line="$(guest_pin_row "$PIN" "$os" "$arch" "$version")"
   [ -n "$line" ] || die "guest-images.pin has no $os $arch ${version:-image}" 64
@@ -104,10 +106,10 @@ case "$arch" in (x86_64) native=x86_64 ;; (arm64) native=aarch64 ;; (*) native= 
 
 if [ "$(id -u)" -eq 0 ]; then S=""
 elif [ "${SUDO+set}" = set ]; then S="${SUDO:--}"
-elif [ -n "${CI:-}" ] || [ "${GUEST_ALLOW_SUDO:-}" = 1 ]; then
-  if command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then S="sudo -n"; else S=-; fi
+elif shipyard_sudo_asked; then
+  if shipyard_sudo_n; then S="sudo -n"; else S=-; fi
 else
-  die "a Linux guest needs root for chroot and its mounts, and outside CI guest.sh runs sudo only when asked: run as root, or set GUEST_ALLOW_SUDO=1 to let it use sudo -n" 69
+  die "a Linux guest needs root for chroot and its mounts, and outside CI guest.sh runs sudo only when asked: run as root, or set MAVERGREEN_ALLOW_SUDO=1 to let it use sudo -n" 69
 fi
 [ "$S" != - ] || die "a Linux guest needs root for chroot and its mounts: run as root, or where sudo -n works" 69
 
@@ -130,7 +132,7 @@ if [ -n "$native" ]; then
   echo "guest: $os-$arch natively, on $(uname -m)" >&2
 else
 entry="$BINFMT/qemu-$arch"
-[ -f "$entry" ] || die "no binfmt_misc entry $entry: run guest.sh setup --os $os --arch $arch (as root, or with GUEST_ALLOW_SUDO=1)" 69
+[ -f "$entry" ] || die "no binfmt_misc entry $entry: run guest.sh setup --os $os --arch $arch (as root, or with MAVERGREEN_ALLOW_SUDO=1)" 69
 sed -n 1p "$entry" | grep -qx enabled || die "$entry is disabled" 69
 flags="$(sed -n 's/^flags: *//p' "$entry")"
 case "$flags" in (*F*) ;; (*) die "$entry has flags '$flags', not F: inside a chroot its interpreter must already be open (qemu-user-static, or qemu-user-binfmt)" 69 ;; esac
