@@ -23,9 +23,9 @@ expect() {  # spec: $1 = label, $2 = exit status, $3 = phrase on stderr, the res
 expect "no arguments" 64 usage:
 expect "no os" 64 usage: run --arch riscv64 "$w/s.sh"
 expect "no script" 64 "no script" run --os linux --arch riscv64 "$w/none.sh"
-expect "linux-x86_64" 64 "ubuntu-24.04 (x86_64)" run --os linux --arch x86_64 "$w/s.sh"
-expect "linux-arm64" 64 "ubuntu-24.04-arm" run --os linux --arch arm64 "$w/s.sh"
-expect "an unknown row" 64 "the rows are linux-riscv64, and freebsd, netbsd and openbsd, each amd64 or arm64" run --os plan9 --arch mips "$w/s.sh"
+expect "linux-amd64" 64 "spell the arch x86_64" run --os linux --arch amd64 "$w/s.sh"
+expect "linux-aarch64" 64 "spell the arch arm64" run --os linux --arch aarch64 "$w/s.sh"
+expect "an unknown row" 64 "the rows are linux-x86_64, linux-arm64 and linux-riscv64, and freebsd, netbsd and openbsd, each amd64 or arm64" run --os plan9 --arch mips "$w/s.sh"
 echo "ok: guest.sh refuses rows it has no guest for"
 if [ "$(uname -s)" != Linux ]; then
   expect "a Mac" 69 "needs a Linux host" run --os linux --arch riscv64 "$w/s.sh"
@@ -124,6 +124,19 @@ QV=9.1.0 expect "Debian's binfmt-P, a link to qemu" 64 "no workspace" run --os l
 grep -q "under qemu 9.1.0 ($w/deb/riscv64-binfmt-P" "$w/err" || fail "reads the version through the link: $(cat "$w/err")"
 entry enabled POF "$w/libexec/riscv64-binfmt-P"
 echo "ok: guest.sh refuses a host with no root, or no trustworthy binfmt entry, and reads a wrapped qemu's version"
+
+# spec: scripts/guest.sh -- a linux x86_64 or arm64 row is the pinned ubuntu-base, chrooted natively: no binfmt
+#       entry, and only on a host of that arch
+case "$(uname -m)" in x86_64) na=x86_64 other=arm64 ;; aarch64) na=arm64 other=x86_64 ;; *) na= ;; esac
+if [ -n "$na" ]; then
+  printf 'linux %s 24.04.5 %s https://example.invalid/native.tar.gz\n' "$na" "$sha" >> "$w/pin"
+  rm -f "$w/binfmt/qemu-$na"
+  expect "a native row" 64 "no workspace" run --os linux --arch "$na" --workspace "$w/none" "$w/s.sh"
+  grep -qF "guest: linux-$na natively" "$w/err" || fail "a native row says so: $(cat "$w/err")"
+  expect "a native row needs no setup" 0 "runs natively and needs no setup" setup --os linux --arch "$na"
+  expect "another arch's native row" 69 "runs natively, on a" run --os linux --arch "$other" "$w/s.sh"
+  echo "ok: a linux $na row runs natively, with no binfmt entry, and only on a $na host"
+fi
 
 DPKG_VERSION=1:8.2.2+ds-0ubuntu1.20; export DPKG_VERSION
 GUEST_OWNER_UID="$(id -u)"; export GUEST_OWNER_UID

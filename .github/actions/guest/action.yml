@@ -4,8 +4,8 @@ description: >
   command a developer runs locally. linux riscv64 is Ubuntu's ubuntu-base under qemu-user, through
   binfmt_misc and chroot, with the workspace bind-mounted (the only mount, in a namespace of its own);
   freebsd amd64 and arm64 are FreeBSD's own VM images under qemu-system (KVM for amd64, TCG for arm64),
-  with the workspace copied in and back; netbsd amd64 and arm64 boot NetBSD's own images the same way, and openbsd amd64 and arm64 install from OpenBSD's own install image. linux x86_64 and arm64 run on ubuntu-24.04 and ubuntu-24.04-arm
-  themselves. Images are pinned by SHA-256 in scripts/guest-images.pin. No third-party action or image
+  with the workspace copied in and back; netbsd amd64 and arm64 boot NetBSD's own images the same way, and openbsd amd64 and arm64 install from OpenBSD's own install image. linux x86_64 and arm64 are the same ubuntu-base under chroot, natively on
+  ubuntu-24.04 and ubuntu-24.04-arm, so a program sees the image's libraries and never the runner's. Images are pinned by SHA-256 in scripts/guest-images.pin. No third-party action or image
   is used.
 
 inputs:
@@ -13,7 +13,7 @@ inputs:
     description: The guest's OS (linux, freebsd, netbsd, openbsd).
     required: true
   arch:
-    description: The guest's arch (riscv64 for linux; amd64 or arm64 for the BSDs).
+    description: The guest's arch (x86_64, arm64 or riscv64 for linux; amd64, also spelled x86_64, or arm64 for the BSDs).
     required: true
   version:
     description: The image version from guest-images.pin; empty takes the newest pinned.
@@ -38,17 +38,20 @@ runs:
       run: |
         set -euo pipefail
         case "$GUEST_OS_IN-$GUEST_ARCH_IN" in
-          (freebsd-amd64) q=qemu-system-x86_64 ;;
+          (freebsd-amd64|freebsd-x86_64) q=qemu-system-x86_64 ;;
           (freebsd-arm64) q=qemu-system-aarch64 ;;
-          (netbsd-amd64) q=qemu-system-x86_64 ;;
+          (netbsd-amd64|netbsd-x86_64) q=qemu-system-x86_64 ;;
           (netbsd-arm64) q=qemu-system-aarch64 ;;
-          (openbsd-amd64) q=qemu-system-x86_64 ;;
+          (openbsd-amd64|openbsd-x86_64) q=qemu-system-x86_64 ;;
           (openbsd-arm64) q=qemu-system-aarch64 ;;
+          (linux-x86_64|linux-arm64) q=native ;;
           (*) q= ;;
         esac
-        if [ -n "$q" ]; then
+        if [ "$q" = native ]; then
+          :
+        elif [ -n "$q" ]; then
           { command -v "$q" > /dev/null && command -v genisoimage > /dev/null \
-            && { [ "$GUEST_ARCH_IN" != amd64 ] || [ "$GUEST_OS_IN" = freebsd ] || [ -f /usr/share/OVMF/OVMF_CODE_4M.fd ]; }; } \
+            && { [ "$q" != qemu-system-x86_64 ] || [ "$GUEST_OS_IN" = freebsd ] || [ -f /usr/share/OVMF/OVMF_CODE_4M.fd ]; }; } \
             || sh "$SCRIPTS/guest.sh" setup --os "$GUEST_OS_IN" --arch "$GUEST_ARCH_IN"
           # spec: scripts/guest-vm.sh -- a runner's /dev/kvm is root:kvm 0660 and the runner user is not in kvm
           if [ -e /dev/kvm ] && ! [ -w /dev/kvm ] && sudo -n true 2> /dev/null; then sudo -n chmod 666 /dev/kvm; fi

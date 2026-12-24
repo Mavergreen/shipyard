@@ -150,6 +150,12 @@ jobs:
           cat guest-out
           grep -qx 'from the host' guest-out
           grep -q 'RISC-V' guest-out
+      - name: on-host-smoke.sh checks a program's libraries the way this OS can
+        uses: ./.github/actions/guest
+        with:
+          os: linux
+          arch: riscv64
+          script: sh tests/guest/on-host-smoke.sh
       - name: Only what the guest made is given back
         run: |
           set -eu
@@ -224,6 +230,12 @@ jobs:
           grep -qx 'cc ran' guest-out
           case "$ARCH" in (amd64) grep -qx amd64 guest-out ;; (arm64) grep -qx aarch64 guest-out ;; esac
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
+      - name: on-host-smoke.sh checks a program's libraries the way this OS can
+        uses: ./.github/actions/guest
+        with:
+          os: freebsd
+          arch: ${{ matrix.arch }}
+          script: sh tests/guest/on-host-smoke.sh
       - name: A guest killed with its process group leaves no qemu and no copy of the image
         if: matrix.arch == 'amd64'
         run: |
@@ -282,6 +294,12 @@ jobs:
           grep -qx 'cc ran' guest-out
           grep -qx '${{ matrix.uname_p }}' guest-out
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
+      - name: on-host-smoke.sh checks a program's libraries the way this OS can
+        uses: ./.github/actions/guest
+        with:
+          os: netbsd
+          arch: ${{ matrix.arch }}
+          script: sh tests/guest/on-host-smoke.sh
 
   # spec: scripts/guest-vm.sh -- openbsd on a real runner: OpenBSD's own install image autoinstalled (amd64
   #       through OVMF under KVM, arm64 under TCG), the first boot set up single-user by guest-console.py, a
@@ -322,6 +340,47 @@ jobs:
           grep -qx 'cc ran' guest-out
           grep -qx '${{ matrix.uname_p }}' guest-out
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
+      - name: on-host-smoke.sh checks a program's libraries the way this OS can
+        uses: ./.github/actions/guest
+        with:
+          os: openbsd
+          arch: ${{ matrix.arch }}
+          script: sh tests/guest/on-host-smoke.sh
+
+  # spec: scripts/guest.sh -- linux x86_64 and arm64 rows: the pinned ubuntu-base chrooted natively on the
+  #       runner of that arch, so a program sees the image's libraries and never the runner's; on-host-smoke.sh
+  #       checks libraries there with the image's own loader
+  guest-linux:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
+      - run: printf 'from the host\n' > guest-in
+      - uses: ./.github/actions/guest
+        with:
+          os: linux
+          arch: ${{ matrix.arch }}
+          script: |
+            [ "$GUEST_OS $GUEST_ARCH" = "linux ${{ matrix.arch }}" ]
+            grep -q 'Ubuntu 24.04' /etc/os-release
+            { cat guest-in; uname -m; } > guest-out
+            sh tests/guest/on-host-smoke.sh
+      - name: The guest's output came back
+        run: |
+          set -eu
+          cat guest-out
+          grep -qx 'from the host' guest-out
+          [ "$(stat -c %U guest-out)" = "$(id -un)" ]
 
   # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org,
   #       verified against the same pinned hash: 14.3 left it before 2026-12-23
@@ -348,7 +407,7 @@ jobs:
   required:
     name: required (ci)
     if: always()
-    needs: [linux, package, guest-riscv64, guest-freebsd, guest-freebsd-archive, guest-netbsd, guest-openbsd]
+    needs: [linux, package, guest-riscv64, guest-linux, guest-freebsd, guest-freebsd-archive, guest-netbsd, guest-openbsd]
     permissions:
       contents: read
     runs-on: ubuntu-latest
