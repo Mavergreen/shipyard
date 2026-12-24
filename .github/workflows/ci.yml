@@ -287,7 +287,7 @@ jobs:
   #       through OVMF under KVM, arm64 under TCG), the first boot set up single-user by guest-console.py, a
   #       package, cc, and the workspace
   guest-openbsd:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
