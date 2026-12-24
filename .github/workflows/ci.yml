@@ -292,7 +292,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [amd64, arm64]
+        include:
+          - { arch: amd64, uname_p: amd64 }
+          - { arch: arm64, uname_p: aarch64 }
     permissions:
       contents: read
     steps:
@@ -318,7 +320,7 @@ jobs:
           cat guest-out
           grep -qx 'from the host' guest-out
           grep -qx 'cc ran' guest-out
-          grep -qx '${{ matrix.arch }}' guest-out
+          grep -qx '${{ matrix.uname_p }}' guest-out
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
 
   # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org,
