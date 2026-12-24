@@ -19,7 +19,8 @@ guest reaches through qemu's user network as 10.0.2.2: root's authorized key is 
 random (disabled at first boot), the sets those on the install image less X, games and manuals, on one
 filesystem. Once the installer says it is done, it copies the console until the guest halts.
 
-openbsd: the installed disk's first boot. It boots single-user (boot -s) and, in that root shell, which
+openbsd: the installed disk's first boot. It boots single-user (boot -s, typed again, up to three times, when
+the loader drops a byte of it and prompts anew) and, in that root shell, which
 needs no password, also turns off library reordering (library_aslr=NO in rc.conf.local) and kernel
 relinking (no /var/db/kernel.SHA256, so reorder_kernel declines), removes rc.firsttime (fw_update and a
 syspatch check), and stands in empty files for the keys nothing uses (isakmpd's and iked's, which never
@@ -229,8 +230,15 @@ def main():
     if mode == "openbsd":
         # spec: https://man.openbsd.org/boot.8 -- boot -s: single-user, a root shell with no password
         expect(r"boot> ", BOOT)
-        send("boot -s\r")
-        expect(r"Enter pathname of shell or RETURN for sh: ", BOOT)
+        # platform: the loader can drop the first byte typed at its prompt (amd64 under TCG on a Mac's qemu
+        #           11.1, 2026-12-24: "boot> oot -s", then "No such file" and a new prompt), so a new prompt
+        #           is answered again
+        for _ in range(3):
+            send("boot -s\r")
+            if expect(r"(Enter pathname of shell or RETURN for sh: )|(\nboot> )", BOOT).group(1):
+                break
+        else:
+            sys.exit("guest-console: the boot loader took no boot -s in three tries: %r" % buf[0][-200:])
         send("\r")
         expect(r"# ", STEP)
         # spec: OpenBSD etc/rc -- reorder_libs returns when library_aslr is NO; make_keys and ssh-keygen -A

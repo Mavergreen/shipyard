@@ -100,7 +100,8 @@ cp "$w/bin/qemu-system-x86_64" "$w/bin/qemu-system-aarch64"
 #           for aarch64 the firmware's console is serial, so the menu answers itself, and a key typed
 #           into it is recorded in console-menu-typed. For openbsd it plays the installer, fetching the
 #           answers it is pointed at into console-install.conf and console-disklabel (unless
-#           $w/install-fails, when it closes first), then a single-user first boot. A step that echoes
+#           $w/install-fails, when it closes first), then a single-user first boot (dropping the b of the
+#           first boot -s, with a new prompt, while $w/boot-drops exists). A step that echoes
 #           GUEST-<k>-$?-DONE is answered with its number and status: 1 for a line starting with what
 #           $w/step-fails holds, after the step before's status again, as a redraw could show it
 cat > "$w/console.py" <<'PY'
@@ -134,7 +135,10 @@ if mode == 'openbsd-install':
     c.sendall(b'\r\nCONGRATULATIONS! Your OpenBSD install has been successfully completed!\r\nsyncing disks... done\r\n')
     sys.exit(0)
 elif mode == 'openbsd':
-    c.sendall(b'boot> '); upto(b'boot -s\r')
+    c.sendall(b'boot> ')
+    if os.path.exists(w + '/boot-drops'):
+        upto(b'boot -s\r'); c.sendall(b'\r\nbooting hd0a:oot: -s: open hd0a:oot: No such file or directory\r\n failed(2). will try /bsd\r\nboot> ')
+    upto(b'boot -s\r')
     c.sendall(b'\r\nEnter pathname of shell or RETURN for sh: '); upto(b'\r')
 elif qarch == 'aarch64':
     c.sendall(b'Option 1 will be chosen in 0 seconds.\r\n\r\nNetBSD/evbarm (guest) (constty)\r\n\r\nlogin: ')
@@ -240,7 +244,7 @@ if names:
 EOF
 chmod +x "$w/bin/"*
 PATH="$w/bin:$PATH"; export PATH TMPDIR="$w/tmp"
-reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy" "$w/console-"* "$w/sshd-fails" "$w/install-fails" "$w/step-fails" "$w/seedcopy/"*; mkdir -p "$w/g/ws"; }
+reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy" "$w/console-"* "$w/sshd-fails" "$w/install-fails" "$w/step-fails" "$w/boot-drops" "$w/seedcopy/"*; mkdir -p "$w/g/ws"; }
 printf 'from the host\n' > "$w/ws/in"
 printf 'cat in > out\necho "$GUEST_OS $GUEST_ARCH" > who\n' > "$w/s.sh"
 reset
@@ -317,6 +321,9 @@ expect "openbsd arm64" 0 "up under" run --os openbsd --arch arm64 --workspace "$
 [ "$(cat "$w/ws/who")" = "openbsd arm64" ] || fail "openbsd arm64: the workspace did not go in and come back"
 grep -q -- "-machine virt" "$w/qemu.args.1" && grep -q "drive=target,addr=0x4" "$w/qemu.args.1" \
   && grep -q "drive=media,addr=0x5" "$w/qemu.args.1" || fail "openbsd arm64 does not install onto a pinned target: $(cat "$w/qemu.args.1")"
+reset; : > "$w/boot-drops"
+expect "a loader that drops a byte of boot -s" 0 "up under" run --os openbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+echo "ok: an openbsd first boot types boot -s again at a new prompt when the loader dropped a byte of it"
 reset; printf 'usermod' > "$w/step-fails"
 expect "a first-boot step that fails" 1 "(usermod) exited 1" run --os openbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
 reset; printf 'mkdir -p /root/.ssh' > "$w/step-fails"
