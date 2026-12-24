@@ -37,6 +37,7 @@ if [ "$os" = linux ]; then
   cp "$z" "$w/libgood.so"
   cp "$w/good" "$w/needs"; breaks "$w/needs"
   cp "$w/libgood.so" "$w/libneeds.so"; breaks "$w/libneeds.so"
+  cp "$w/libgood.so" "$w/addon.node"
 else
   printf '#include <stdio.h>\nint main(void) { puts("ran"); return 0; }\n' > "$w/hello.c"
   printf 'int m348(void) { return 0; }\n' > "$w/lib.c"
@@ -44,6 +45,10 @@ else
   (cd "$w" && cc -o good hello.c && cc -static -o static hello.c && cc -shared -fPIC -o libgood.so lib.c \
     && cc -shared -fPIC -o libm348.so lib.c && cc -o needs main.c -L. -lm348 && cc -shared -fPIC -o libneeds.so main.c -L. -lm348 \
     && rm libm348.so) || fail "cc cannot build the probes"
+  # platform: OpenBSD's cc -shared names no libc in a library that calls none (measured on 8.0), so the addon
+  #           calls puts and names libc itself, and so has a library to resolve on every BSD
+  printf '#include <stdio.h>\nint m348_addon(void) { return puts("addon"); }\n' > "$w/addon.c"
+  (cd "$w" && cc -shared -fPIC -o addon.node addon.c -lc) || fail "cc cannot build the addon"
 fi
 
 pack "$w/good:bin/good" "$w/libgood.so:lib/libgood.so"
@@ -64,3 +69,25 @@ pack "$w/good:bin/good" "$w/libneeds.so:lib/libneeds.so"
 smoke true
 [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "lib/libneeds.so does not resolve its libraries on $os-$A" || fail "a shared object missing a library fails: $rc $out"
 echo "ok ($os-$A): a shared object whose library is missing fails"
+pack "$w/good:bin/good" "$w/addon.node:libexec/x.node"
+smoke true
+[ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qF "2 dynamic programs resolve their libraries" || fail "a .node addon is checked as a shared object, and passes: $rc $out"
+pack "$w/good:bin/good" "$w/libneeds.so:libexec/x.node"
+smoke true
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "libexec/x.node does not resolve its libraries on $os-$A" || fail "a .node addon missing a library fails: $rc $out"
+echo "ok ($os-$A): a shared object named other than .so is checked"
+case "$os" in
+  netbsd|freebsd)
+    # spec: scripts/on-host-smoke.sh -- the dlopen probe's failure to build is said, not swallowed with the
+    #       probe's own output; PATH holds every tool of the base system but cc
+    mkdir "$w/nocc"
+    for d in /bin /sbin /usr/bin /usr/sbin; do
+      for t in "$d"/*; do
+        n="${t##*/}"; [ "$n" = cc ] || [ -e "$w/nocc/$n" ] || ln -s "$t" "$w/nocc/$n"
+      done
+    done
+    pack "$w/good:bin/good" "$w/libgood.so:lib/libgood.so"
+    rc=0; out="$(PATH="$w/nocc" sh "$S" --sums "$w/dist/SHA256SUMS" "$w/dist/$N" -- true 2>&1)" || rc=$?
+    [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "this host has no cc to build the dlopen probe" || fail "no cc is said: $rc $out"
+    echo "ok ($os-$A): a host with no cc says so" ;;
+esac

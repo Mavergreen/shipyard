@@ -93,6 +93,33 @@ run "$w/nb" fleet 1.0.0 linux x86_64 "$w/d9/fleet-1.0.0-linux-x86_64.tar.gz"
 [ ! -e "$w/d9" ] || [ -z "$(ls "$w/d9")" ] || fail "a refused tree writes no archive"
 echo "ok: stage_host_archive.sh refuses a tree whose programs do not fit"
 
+# spec: scripts/lib/host-archive.sh "shipyard_host_archive_elf_detail" -- a ',' or '/' in a note's owner would read
+#       as another note in the comma-separated OWNER/TYPE list, so an owner of x,NetBSD cannot pass as NetBSD/1
+mkdir -p "$w/sp/bin"
+shipyard_test_elf64 "$w/sp/bin/tool" 0 2 62 /usr/libexec/ld.elf_so "x%2CNetBSD/1"
+. "$here/../scripts/lib/host-archive.sh"
+d="$(shipyard_host_archive_elf_detail "$w/sp/bin/tool")"
+printf '%s\n' "$d" | grep -qx 'note x?NetBSD 1' || fail "a ',' in a note owner reads as ?: $d"
+run "$w/sp" fleet 1.0.0 netbsd x86_64 "$w/d10/fleet-1.0.0-netbsd-x86_64.tar.gz"
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "carries no NetBSD ABI note" || fail "an owner of x,NetBSD does not pass as NetBSD's note: $rc $out"
+shipyard_test_elf64 "$w/sp/bin/tool" 0 2 62 /usr/libexec/ld.elf_so "NetBSD%2F1/7"
+d="$(shipyard_host_archive_elf_detail "$w/sp/bin/tool")"
+printf '%s\n' "$d" | grep -qx 'note NetBSD?1 7' || fail "a '/' in a note owner reads as ?: $d"
+shipyard_test_elf64 "$w/sp/bin/tool" 0 3 62 /lib64/ld-linux-x86-64.so.2 - 2
+d="$(shipyard_host_archive_elf_detail "$w/sp/bin/tool")"
+printf '%s\n' "$d" | grep -qx 'needed 2' || fail "a PT_DYNAMIC's DT_NEEDED entries are counted: $d"
+printf '%s\n' "$d" | grep -qx 'interp /lib64/ld-linux-x86-64.so.2' || fail "an interpreter keeps its slashes: $d"
+# spec: scripts/lib/host-archive.sh "_shipyard_ha_interp_ok" -- the loader is a file of /lib or /lib64 itself
+for i in /lib64/ld-linux-x86-64.so.2 /lib/ld-linux-aarch64.so.1 /lib/ld-musl-x86_64.so.1; do
+  f="$(shipyard_host_archive_program_finding linux x86_64 bin/t 2 0 62 "$i" -)"
+  [ -z "$f" ] || fail "$i is Linux's loader: $f"
+done
+for i in /lib/../tmp/ld-linux-x86-64.so.2 /lib64/x/ld-linux-x86-64.so.2 /lib/evil/ld-musl-x86_64.so.1 /lib/ld-linux.so.2/../../x; do
+  f="$(shipyard_host_archive_program_finding linux x86_64 bin/t 2 0 62 "$i" -)"
+  case "$f" in *"has the interpreter $i, not linux's"*) ;; *) fail "$i is no loader of /lib or /lib64: $f" ;; esac
+done
+echo "ok: a note owner cannot spoof another note, an interpreter is anchored, and DT_NEEDED is read"
+
 mkdir -p "$w/repo"; printf '# Build ingredients\n\n## Versioning\n\n- semver\n' > "$w/repo/INGREDIENTS.md"
 facts="$(sh "$here/../scripts/artifact-facts.sh" "$w/d1" v1.0.0 "$w/repo" 2>"$w/err")" || fail "artifact-facts.sh reads the archive: $(cat "$w/err")"
 printf '%s\n' "$facts" | grep -qx 'host-archive fleet-1.0.0-linux-x86_64.tar.gz fleet 1.0.0 linux x86_64 tar.gz fleet' || fail "the archive is a host archive: $facts"
