@@ -124,7 +124,7 @@ if [ "$(id -u)" -ne 0 ]; then
   mkdir -p "$w/sudobin" "$w/home2"
   printf '#!/bin/sh\necho "$*" >> "%s/sudo-calls"\n[ "$1" = -n ] && shift\nexec "$@"\n' "$w" > "$w/sudobin/sudo"; chmod +x "$w/sudobin/sudo"
   rc=0
-  env -u MAVERGREEN_USER_PREFIX -u SUDO -u CI -u MAVERGREEN_ALLOW_SUDO -u GUEST_ALLOW_SUDO PATH="$w/sudobin:$PATH" HOME="$w/home2" \
+  env -u MAVERGREEN_USER_PREFIX -u SUDO -u CI -u MAVERGREEN_ALLOW_SUDO PATH="$w/sudobin:$PATH" HOME="$w/home2" \
     sh "$S/install-shipyard-prefix.sh" --root "$w/ro" --version 1.2.3 > /dev/null 2> "$w/err2" || rc=$?
   [ "$rc" -eq 0 ] && [ ! -e "$w/sudo-calls" ] && grep -qF "install-shipyard-prefix: outside CI it tries sudo -n only when asked: set MAVERGREEN_ALLOW_SUDO=1" "$w/err2" \
     || { fail "unasked, a working sudo must not be tried, and it must install per user saying how to ask; exit $rc, sudo: $(cat "$w/sudo-calls" 2> /dev/null)"; sed 's/^/    | /' "$w/err2"; }
