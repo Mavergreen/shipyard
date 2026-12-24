@@ -2,7 +2,12 @@
 # platform: host-agnostic -- run refuses (69) any host but Linux: so far it is rehearsed only under Linux's
 #   qemu-system (KVM on pet and GHA ubuntu-24.04); a Mac's qemu with hvf is QUEUE 349's to measure
 #   usage: guest-vm.sh setup|fetch|run OS ARCH VERSION PACKAGES WORKSPACE [SCRIPT]
-#          guest.sh's virtual-machine rows, freebsd and netbsd, amd64 and arm64; call guest.sh, not this.
+#          guest.sh's virtual-machine rows, freebsd and netbsd, amd64 and arm64, and openbsd amd64; call
+#          guest.sh, not this. openbsd installs per run from OpenBSD's own install image (installVV.img,
+#          from cdn.openbsd.org, pinned whole by SHA-256), through OVMF: a first boot autoinstalls onto a
+#          fresh disk, answered by guest-console.py openbsd-install, and a second boots the disk
+#          single-user, where guest-console.py writes the run's keys before multi-user; packages come
+#          from pkg_add, and /ws comes back through pax, which refuses a name with a newline.
 #          netbsd boots NetBSD's own live image (amd64) or arm64.img (an installed system either way), fetched from cdn.netbsd.org, then
 #          archive.netbsd.org, and verified against its pinned SHA-256 alone: NetBSD signs no checksum file,
 #          so the pin is the trust anchor. amd64 boots through the host's OVMF (GUEST_OVMF names the code file;
@@ -59,7 +64,7 @@ if [ "$cmd" = setup ]; then
   elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then S="sudo -n"
   else die "setup needs root, or sudo -n, to install qemu with apt-get" 69; fi
   p="$apt_qemu qemu-utils xz-utils openssh-client genisoimage"
-  [ "$os-$arch" != netbsd-amd64 ] || p="$p ovmf"
+  [ "$arch" != amd64 ] || [ "$os" = freebsd ] || p="$p ovmf"
   $S env DEBIAN_FRONTEND=noninteractive apt-get update -qq > /dev/null || die "apt-get update failed"
   # spec: tests/guest-vm-test.sh -- word splitting of the package list is the point
   $S env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $p > /dev/null || die "apt-get install $p failed"
@@ -77,6 +82,8 @@ case "$os" in
             mirrors="$(guest_freebsd_mirrors)" ext=qcow2.xz unpack=xz fmt=qcow2 ;;
   (netbsd) path="$(guest_netbsd_path "$version" "$arch")" || die "no $os $arch image path" 64
            mirrors="$(guest_netbsd_mirrors)" ext=img.gz unpack=gzip fmt=raw ;;
+  (openbsd) path="$(guest_openbsd_path "$version" "$arch")" || die "no $os $arch image path" 64
+            mirrors="$(guest_openbsd_mirrors)" ext=img unpack= fmt=qcow2 ;;
   (*) die "no $os virtual machine" 64 ;;
 esac
 set -f; set --
@@ -85,7 +92,7 @@ set +f
 [ "$cmd" = fetch ] || {
   on_linux
   command -v "$qemu" > /dev/null 2>&1 || die "no $qemu: run guest.sh setup --os $os --arch $arch, or install it" 69
-  for c in qemu-img "$unpack" ssh ssh-keygen tar setsid python3; do
+  for c in qemu-img $unpack ssh ssh-keygen tar setsid python3; do
     command -v "$c" > /dev/null 2>&1 || die "no $c: run guest.sh setup --os $os --arch $arch, or install it" 69
   done
   iso=
@@ -154,9 +161,10 @@ if [ "$cmd" = run ]; then
       [ -f "$f" ] && { efi=$f; break; }
     done
     [ -n "$efi" ] || die "no aarch64 UEFI firmware (qemu-efi-aarch64): run guest.sh setup --os $os --arch $arch, or set GUEST_EFI" 69
-  elif [ "$os" = netbsd ]; then
+  elif [ "$os" != freebsd ]; then
     # spec: https://man.netbsd.org/boot.cfg.5 -- under OVMF efiboot's menu reads the serial console, which
-    #       the BIOS loader's does not; ovmf ships this pair on ubuntu-24.04 (2024.02) and 26.04 (2025.11)
+    #       the BIOS loader's does not (OpenBSD's BOOTX64 is answered there too); ovmf ships this pair on
+    #       ubuntu-24.04 (2024.02) and 26.04 (2025.11)
     for f in ${GUEST_OVMF:-} /usr/share/OVMF/OVMF_CODE_4M.fd; do
       [ -f "$f" ] && [ -f "$(dirname "$f")/$(basename "$f" | sed 's/CODE/VARS/')" ] && { efi=$f; break; }
     done
@@ -192,7 +200,8 @@ rm -rf "$stage"; stage=
 echo "guest: image $os $arch $version ($sha)" >&2
 if [ "$cmd" = fetch ]; then printf '%s\n' "$image"; exit 0; fi
 
-bg "$unpack" -dc "$image" > "$T/disk.$fmt" || die "cannot unpack $image"
+if [ -n "$unpack" ]; then bg "$unpack" -dc "$image" > "$T/disk.$fmt" || die "cannot unpack $image"
+else qemu-img create -q -f "$fmt" "$T/disk.$fmt" 6G || die "cannot make the guest's disk"; fi
 qemu-img resize -q -f "$fmt" "$T/disk.$fmt" "+${GUEST_DISK_GROW:-10G}" || die "cannot grow the guest's disk by ${GUEST_DISK_GROW:-10G}"
 ssh-keygen -q -t ed25519 -N '' -C guest-client -f "$T/key" || die "cannot make the run's key"
 ssh-keygen -q -t ed25519 -N '' -C guest-host -f "$T/host" || die "cannot make the guest's host key"
@@ -218,7 +227,7 @@ bg tar -C "$ws" -cf "$T/in.tar" . || die "cannot pack the workspace $ws"
 
 if [ "$arch" = amd64 ]; then
   if [ "$accel" = kvm ]; then set -- -machine q35 -accel kvm -cpu host; else set -- -machine q35 -accel tcg,thread=multi -cpu max; fi
-  if [ "$os" = netbsd ]; then
+  if [ "$os" != freebsd ]; then
     cp "$efi" "$T/efi.fd" && cp "$(dirname "$efi")/$(basename "$efi" | sed 's/CODE/VARS/')" "$T/vars.fd" || die "cannot stage the UEFI firmware $efi"
     set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
   fi
@@ -229,7 +238,37 @@ else
   if [ "$accel" = kvm ]; then set -- -machine virt -accel kvm -cpu host; else set -- -machine virt -accel tcg,thread=multi -cpu neoverse-n1; fi
   set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
 fi
-set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none -drive "if=virtio,format=$fmt,file=$T/disk.$fmt"
+set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none
+native=; [ "$arch" = amd64 ] || native=serial-native
+started="$(date +%s)" limit="${GUEST_BOOT_TIMEOUT:-900}"
+# spec: https://man.openbsd.org/autoinstall.8 -- OpenBSD's install answered over the console takes 76s to
+#       126s under KVM, 1005s under TCG (pet, 2026-12-23), so its budget, both boots, is 3600s
+[ "$os" != openbsd ] || limit="${GUEST_BOOT_TIMEOUT:-3600}"
+if [ "$os" = openbsd ]; then
+  # platform: OpenBSD's installer names disks by PCI order, so the target is pinned before the media:
+  #           sd0 and sd1, as its answers say (arm64's virt board enumerated them the other way, 2026-12-23)
+  rm -f "$T/console"
+  setsid sh -c "$guest_watch" guest-watch "$$" "$qemu" "$@" -no-reboot -serial "unix:$T/console,server=on,wait=off" \
+    -drive "if=none,id=target,format=$fmt,file=$T/disk.$fmt" -device virtio-blk-pci,drive=target,addr=0x4 \
+    -drive "if=none,id=media,format=raw,readonly=on,file=$image" -device virtio-blk-pci,drive=media,addr=0x5 \
+    -netdev user,id=n0 -device virtio-net-pci,netdev=n0,romfile= > /dev/null 2> "$T/qemu.err" &
+  vpid=$!
+  python3 -I "$SELF/guest-console.py" openbsd-install "$T/console" "$T/serial.log" "$T/key.pub" $native > /dev/null 2> "$T/console.err" &
+  cpid=$!
+  while kill -0 "$vpid" 2>/dev/null; do
+    if [ -n "$cpid" ] && ! kill -0 "$cpid" 2>/dev/null; then
+      crc=0; wait "$cpid" 2>/dev/null || crc=$?; cpid=
+      [ "$crc" -eq 0 ] || die "the installer did not take its answers: $(cat "$T/console.err")"
+    fi
+    [ $(( $(date +%s) - started )) -lt "$limit" ] || die "the install did not finish in ${limit}s: $(tail -20 "$T/serial.log" 2>/dev/null)"
+    sleep 3
+  done
+  wait "$vpid" 2>/dev/null || :; vpid=
+  if [ -n "$cpid" ]; then crc=0; wait "$cpid" 2>/dev/null || crc=$?; cpid=
+    [ "$crc" -eq 0 ] || die "the installer did not take its answers: $(cat "$T/console.err")"; fi
+  echo "guest: $os $arch $version installed in $(( $(date +%s) - started ))s" >&2
+fi
+set -- "$@" -drive "if=virtio,format=$fmt,file=$T/disk.$fmt"
 if [ "$os" = freebsd ]; then set -- "$@" -serial "file:$T/serial.log" -drive "if=virtio,format=raw,file=$T/seed.iso"
 else set -- "$@" -serial "unix:$T/console,server=on,wait=off"; fi
 # spec: tests/guest-vm-test.sh -- a port another process holds makes qemu exit at once, naming hostfwd;
@@ -237,7 +276,7 @@ else set -- "$@" -serial "unix:$T/console,server=on,wait=off"; fi
 #       setsid puts the watcher and qemu in a session of their own, so a KILL to guest.sh's process group
 #       leaves the watcher to kill qemu (and the reaper to remove the VM's copy); romfile= boots the NIC with no option ROM,
 #       which noble's qemu-system-arm lacks (efi-virtio.rom, GHA ubuntu-24.04, 2026-12-23) and UEFI does not need
-try=0 up= started="$(date +%s)" limit="${GUEST_BOOT_TIMEOUT:-900}"
+try=0 up=
 while [ -z "$up" ]; do
   try=$((try + 1))
   [ "$try" -le 5 ] || die "no free port for the guest's ssh after five tries: $(tail -3 "$T/qemu.err")"
@@ -251,7 +290,6 @@ while [ -z "$up" ]; do
     # spec: scripts/guest-console.py -- it writes the run's keys over the console, then copies the console
     #       to serial.log until qemu closes it, so it ends with qemu; ssh pinned to the host key it wrote
     #       is the proof every line arrived
-    native=; [ "$arch" = amd64 ] || native=serial-native
     python3 -I "$SELF/guest-console.py" "$os" "$T/console" "$T/serial.log" "$T/key.pub" "$T/host" $native > /dev/null 2> "$T/console.err" &
     cpid=$!
   fi
@@ -290,6 +328,8 @@ bg g 'cat > /root/.guest-script' < "$script" || die "cannot copy $script into th
     (freebsd) printf '%s\n' 'if [ -n "$GUEST_PACKAGES" ]; then env ASSUME_ALWAYS_YES=yes pkg install -q -y $GUEST_PACKAGES > /dev/null; fi' ;;
     # spec: https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/ -- binary packages by uname -p and release
     #       (x86_64/11.1, aarch64/11.1); pkg_add of jq took 4s on pet (2026-12-23)
+    # spec: https://man.openbsd.org/pkg_add.1 -- -I: no questions; the installer's /etc/installurl names the cdn
+    (openbsd) printf '%s\n' 'if [ -n "$GUEST_PACKAGES" ]; then /usr/sbin/pkg_add -I $GUEST_PACKAGES > /dev/null; fi' ;;
     (netbsd) printf '%s\n' 'if [ -n "$GUEST_PACKAGES" ]; then env PKG_PATH="https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -d_ -f1)/All" /usr/sbin/pkg_add $GUEST_PACKAGES > /dev/null; fi' ;;
   esac
   printf '%s\n' 'exec sh -e /root/.guest-script < /dev/null'
@@ -297,6 +337,9 @@ bg g 'cat > /root/.guest-script' < "$script" || die "cannot copy $script into th
 rc=0
 bg g 'sh -s' < "$T/runner" || rc=$?
 out='cd /ws && find . ! -path . -cnewer /root/.guest-stamp -print0 > /root/.guest-changed && tar -cf - --no-recursion --null -T /root/.guest-changed'
+# platform: OpenBSD's tar has neither --null nor --no-recursion (8.0, 2026-12-23); pax -w -d reads names a
+#           line each and does not descend, so a name holding a newline, counted apart, refuses the copy
+[ "$os" != openbsd ] || out='cd /ws && find . ! -path . -cnewer /root/.guest-stamp > /root/.guest-changed && n=$(find . ! -path . -cnewer /root/.guest-stamp -print0 | tr -cd "\000" | wc -c) && [ "$n" -eq "$(wc -l < /root/.guest-changed)" ] && pax -w -d < /root/.guest-changed'
 if bg g "$out" < /dev/null > "$T/out.tar"; then
   # spec: tests/guest-vm-test.sh -- the guest wrote this archive, so tarfile only reads it: nothing is
   #       extracted through it. Every member must be a regular file or a directory under a relative name

@@ -6,9 +6,9 @@
 #          through its commits API (gh, with GH_TOKEN), that every commit since the merge-base with REF in
 #          OWNER/NAME is authored by the account renovate[bot] or mavergreen-pins-bot[bot], committed by one of
 #          them or by web-flow (GitHub's signer for API commits), and verified: a commit's author name is
-#          whatever its maker typed, so the name alone vouches for nothing. Only a freebsd or netbsd line
+#          whatever its maker typed, so the name alone vouches for nothing. Only a freebsd, netbsd or openbsd line
 #          whose OS ARCH VERSION the merge-base's PIN lacks is written: its hash is read from that
-#          release's CHECKSUM.SHA256, from the first of guest_freebsd_mirrors that serves it, and must name
+#          release's CHECKSUM.SHA256 (openbsd: SHA256), from the first of guest_freebsd_mirrors (guest_openbsd_mirrors) that serves it, and must name
 #          the image exactly once. NetBSD publishes no SHA-256 and signs nothing, so a netbsd line's hash is
 #          the image's own: it is fetched from the first of guest_netbsd_mirrors whose release SHA512 names it
 #          once, must match that SHA512, and its SHA-256 is written; that pin is the trust anchor from then on.
@@ -57,7 +57,7 @@ git show "$mb:$PIN" > "$w/old" 2>/dev/null || : > "$w/old"
 : > "$w/new"; : > "$w/wrote"
 while IFS= read -r line || [ -n "$line" ]; do
   set -f; set -- $line; set +f
-  if [ $# -ne 4 ] || { [ "$1" != freebsd ] && [ "$1" != netbsd ]; } || [ -n "$(guest_pin_row "$w/old" "$1" "$2" "$3")" ]; then
+  if [ $# -ne 4 ] || { [ "$1" != freebsd ] && [ "$1" != netbsd ] && [ "$1" != openbsd ]; } || [ -n "$(guest_pin_row "$w/old" "$1" "$2" "$3")" ]; then
     printf '%s\n' "$line" >> "$w/new"; continue
   fi
   os=$1 arch=$2 v=$3
@@ -83,15 +83,21 @@ while IFS= read -r line || [ -n "$line" ]; do
     printf '%s %s %s %s\n' "$os" "$arch" "$v" "$sha" >> "$w/wrote"
     continue
   fi
-  path="$(guest_freebsd_path "$v" "$arch")" || refuse "no FreeBSD image for $arch $v: a version is MAJOR.MINOR, the arch amd64 or arm64"
+  if [ "$os" = openbsd ]; then
+    path="$(guest_openbsd_path "$v" "$arch")" || refuse "no OpenBSD image for $arch $v: a version is MAJOR.MINOR, the arch amd64 or arm64"
+    mirrors="$(guest_openbsd_mirrors)" list=SHA256
+  else
+    path="$(guest_freebsd_path "$v" "$arch")" || refuse "no FreeBSD image for $arch $v: a version is MAJOR.MINOR, the arch amd64 or arm64"
+    mirrors="$(guest_freebsd_mirrors)" list=CHECKSUM.SHA256
+  fi
   file="${path##*/}" sums=
-  for m in $(guest_freebsd_mirrors); do
-    sums="${m%/}/${path%/*}/CHECKSUM.SHA256"
+  for m in $mirrors; do
+    sums="${m%/}/${path%/*}/$list"
     if shipyard_curl --quiet "$sums" "$w/sums"; then break; fi
     echo "guest-pin-fill: $sums: ${shipyard_curl_why:-unreadable}" >&2
     sums=
   done
-  [ -n "$sums" ] || refuse "no mirror serves $v's CHECKSUM.SHA256 for $arch"
+  [ -n "$sums" ] || refuse "no mirror serves $v's $list for $arch"
   n=$(grep -cF "SHA256 ($file) = " "$w/sums") || :
   [ "$n" = 1 ] || refuse "$sums names $file $n times, not once"
   sha=$(sed -n "s/^SHA256 ($file) = \([0-9a-f]\{64\}\)\$/\1/p" "$w/sums")
