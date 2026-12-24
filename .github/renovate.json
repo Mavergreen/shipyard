@@ -124,6 +124,16 @@
       "datasourceTemplate": "custom.netbsd-releases",
       "extractVersionTemplate": "^NetBSD-(?<version>\\d+\\.\\d+)/?$",
       "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The OpenBSD release each openbsd line of scripts/guest-images.pin installs (guest-vm.sh), read from cdn.openbsd.org's release listing. Renovate moves the version; guest-pin-fill.yml then writes the install image's SHA-256 beside it, from that release's SHA256, as the pins bot. The fetch verifies the pinned hash alone.",
+      "managerFilePatterns": ["/^scripts/guest-images\\.pin$/"],
+      "matchStrings": ["openbsd (?:amd64|arm64) (?<currentValue>\\d+\\.\\d+) [0-9a-f]{64}"],
+      "depNameTemplate": "openbsd",
+      "datasourceTemplate": "custom.openbsd-releases",
+      "extractVersionTemplate": "^(?<version>\\d+\\.\\d+)/?$",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
     }
   ],
   "customDatasources": {
@@ -133,6 +143,10 @@
     },
     "netbsd-releases": {
       "defaultRegistryUrlTemplate": "https://cdn.netbsd.org/pub/NetBSD/",
+      "format": "html"
+    },
+    "openbsd-releases": {
+      "defaultRegistryUrlTemplate": "https://cdn.openbsd.org/pub/OpenBSD/",
       "format": "html"
     }
   },

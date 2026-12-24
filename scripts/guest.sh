@@ -22,9 +22,9 @@
 #          group included, or a failure -- leaves a mount or a guest process behind; the trap removes the
 #          guest's tree on every exit it sees, and refuses to while anything is still mounted under it.
 #          Rows: linux riscv64 (Ubuntu's ubuntu-base, glibc, as the family's Linux archives are built,
-#          run with chroot under qemu-user); freebsd and netbsd, amd64 and arm64 (guest-vm.sh).
-#          linux x86_64 and arm64 are not guests: they run on ubuntu-24.04 and ubuntu-24.04-arm. openbsd
-#          comes next, the same way (QUEUE 349).
+#          run with chroot under qemu-user); freebsd and netbsd, amd64 and arm64, and openbsd amd64
+#          (guest-vm.sh). linux x86_64 and arm64 are not guests: they run on ubuntu-24.04 and
+#          ubuntu-24.04-arm. openbsd arm64 comes next, the same way (QUEUE 349).
 #          guest-images.pin (GUEST_IMAGES_PIN overrides): one line per image, OS ARCH VERSION SHA256 URL
 #          (a freebsd or netbsd line has no URL: guest-vm.sh derives it from the version); with no --version the
 #          last line for OS ARCH wins. Images are fetched verified into
@@ -77,11 +77,11 @@ case "$os-$arch" in
   (linux-riscv64) ;;
   (linux-x86_64|linux-amd64|linux-arm64|linux-aarch64)
     die "$os-$arch is not a guest: run it on ubuntu-24.04 (x86_64) or ubuntu-24.04-arm (arm64) itself" 64 ;;
-  (freebsd-amd64|freebsd-arm64|netbsd-amd64|netbsd-arm64)
+  (freebsd-amd64|freebsd-arm64|netbsd-amd64|netbsd-arm64|openbsd-amd64)
     exec sh "$SELF/guest-vm.sh" "$cmd" "$os" "$arch" "$version" "$packages" "$ws" ${script+"$script"} ;;
-  (openbsd-*)
+  (openbsd-arm64)
     die "no $os-$arch guest yet: it comes next, from the project's own media (QUEUE 349)" 64 ;;
-  (*) die "no $os-$arch guest: the rows are linux-riscv64, freebsd-amd64, freebsd-arm64, netbsd-amd64 and netbsd-arm64" 64 ;;
+  (*) die "no $os-$arch guest: the rows are linux-riscv64, freebsd-amd64, freebsd-arm64, netbsd-amd64, netbsd-arm64 and openbsd-amd64" 64 ;;
 esac
 . "$SELF/guest-lib.sh"
 if [ "$cmd" = fetch ]; then

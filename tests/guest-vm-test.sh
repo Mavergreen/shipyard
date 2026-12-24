@@ -11,7 +11,9 @@
 #          SIGKILL to its process group leaves no qemu and no copy of the image. A netbsd run boots through
 #          OVMF with no seed: guest-console.py answers a stand-in console's boot menu, through a reboot, and
 #          writes the run's keys there, and ssh is pinned to the host key that arrived; a console that
-#          does not restart sshd fails the run.
+#          does not restart sshd fails the run. An openbsd run autoinstalls from its install image
+#          (pinned whole, raw) onto a fresh disk, with answers guest-console.py serves, then boots the
+#          disk single-user to write the run's keys; an installer that stops short fails the run.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 G="$here/../scripts/guest.sh"
@@ -29,9 +31,11 @@ nbf=NetBSD-11.1/images/NetBSD-11.1-amd64-live.img.gz
 gzip -c "$w/image" > "$w/image.gz"
 nbgood="$(sha "$w/image.gz")"
 cp "$w/image.gz" "$w/nbarchive/$nbf"
-printf 'freebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\nnetbsd amd64 11.1 %s\nnetbsd arm64 11.1 %s\n' "$good" "$good" "$nbgood" "$nbgood" > "$w/pin"
+mkdir -p "$w/obcdn/8.0/amd64"
+obgood="$(sha "$w/image")"
+printf 'freebsd amd64 15.2 %s\nfreebsd arm64 15.2 %s\nnetbsd amd64 11.1 %s\nnetbsd arm64 11.1 %s\nopenbsd amd64 8.0 %s\n' "$good" "$good" "$nbgood" "$nbgood" "$obgood" > "$w/pin"
 export GUEST_IMAGES_PIN="$w/pin" MAVERGREEN_GUEST_CACHE="$w/cache" SHIPYARD_FETCH_BACKOFF=0 SHIPYARD_FETCH_TRIES=1
-export GUEST_FREEBSD_MIRRORS="file://$w/live file://$w/archive" GUEST_NETBSD_MIRRORS="file://$w/nbcdn file://$w/nbarchive"
+export GUEST_FREEBSD_MIRRORS="file://$w/live file://$w/archive" GUEST_NETBSD_MIRRORS="file://$w/nbcdn file://$w/nbarchive" GUEST_OPENBSD_MIRRORS="file://$w/obcdn"
 expect() {  # spec: $1 = label, $2 = exit status, $3 = phrase on stderr, the rest = guest.sh's arguments
   l=$1 want=$2 phrase=$3; shift 3
   rc=0; sh "$G" "$@" > "$w/out" 2> "$w/err" || rc=$?
@@ -57,13 +61,19 @@ expect "a netbsd release the cdn serves swapped and the archive has" 0 "nbcdn/$n
   || fail "netbsd fetch printed '$(cat "$w/out")'"
 rm -f "$w/nbcdn/$nbf"
 echo "ok: a netbsd image comes verified from cdn.netbsd.org, else the archive, against the pin alone"
+printf 'swapped\n' > "$w/obcdn/8.0/amd64/install80.img"
+expect "an openbsd image the cdn serves swapped" 1 "not the pinned $obgood" fetch --os openbsd --arch amd64
+cp "$w/image" "$w/obcdn/8.0/amd64/install80.img"
+expect "an openbsd image" 0 "image openbsd amd64 8.0" fetch --os openbsd --arch amd64
+[ "$(cat "$w/out")" = "$w/cache/$obgood.img" ] && cmp -s "$w/cache/$obgood.img" "$w/image" || fail "openbsd fetch printed '$(cat "$w/out")'"
+echo "ok: an openbsd install image comes verified from cdn.openbsd.org against the pin alone"
 printf 'freebsd amd64 15.2 %s https://example/x\n' "$good" > "$w/pin5"
 # spec: tests/guest-vm-test.sh -- assigned apart, since an assignment before a function call outlives it in POSIX sh
 GUEST_IMAGES_PIN="$w/pin5"
 expect "a line with a URL" 64 "not OS ARCH VERSION SHA256" fetch --os freebsd --arch amd64
 GUEST_IMAGES_PIN="$w/pin"
 expect "no such version" 64 "has no freebsd amd64 15.0" fetch --os freebsd --arch amd64 --version 15.0
-expect "openbsd" 64 "comes next" run --os openbsd --arch amd64 "$w/pin"
+expect "openbsd arm64" 64 "comes next" run --os openbsd --arch arm64 "$w/pin"
 echo "ok: guest.sh refuses a freebsd line it cannot read, and the BSDs it has no image for"
 if [ "$(uname -s)" != Linux ]; then
   expect "a Mac" 69 "only on a Linux host" run --os freebsd --arch amd64 "$w/pin"
@@ -81,17 +91,20 @@ printf '%s\n' "\$*" > "$w/qemu.args.\$n"
 if [ -f "$w/busy" ] && [ \$n = 1 ]; then echo "qemu: -nic user,hostfwd=...: Could not set up host forwarding rule" >&2; exit 1; fi
 echo \$\$ > "$w/qemu.pid"
 sock=\$(printf '%s\n' "\$*" | sed -n 's/.*-serial unix:\([^,]*\),server.*/\1/p')
-[ -z "\$sock" ] || exec python3 -I "$w/console.py" "\$sock" "$w" "\${0##*-}"
+case "\$*" in (*-no-reboot*) m=openbsd-install ;; (*/disk.qcow2*) m=openbsd ;; (*) m=netbsd ;; esac
+[ -z "\$sock" ] || exec python3 -I "$w/console.py" "\$sock" "$w" "\${0##*-}" "\$m"
 exec sleep 600
 EOF
 cp "$w/bin/qemu-system-x86_64" "$w/bin/qemu-system-aarch64"
 # platform: the stand-in console plays NetBSD's efiboot menu twice (resize_root reboots once) and a root
 #           shell, records what was typed, and keeps the host key it was given for the stub ssh to pin;
 #           for aarch64 the firmware's console is serial, so the menu answers itself, and a key typed
-#           into it is recorded in console-menu-typed
+#           into it is recorded in console-menu-typed. For openbsd it plays the installer, fetching the
+#           answers it is pointed at into console-install.conf and console-disklabel (unless
+#           $w/install-fails, when it closes first), then a single-user first boot
 cat > "$w/console.py" <<'PY'
 import base64, os, re, socket, sys
-sock, w, qarch = sys.argv[1:]
+sock, w, qarch, mode = sys.argv[1:]
 srv = socket.socket(socket.AF_UNIX); srv.bind(sock); srv.listen(1)
 c, _ = srv.accept()
 def upto(tok):
@@ -102,7 +115,27 @@ def upto(tok):
             sys.exit(0)
         b += d
     return b
-if qarch == 'aarch64':
+if mode == 'openbsd-install':
+    import urllib.request
+    c.sendall(b'boot> ')
+    if qarch != 'aarch64':
+        upto(b'set tty com0\r'); c.sendall(b'\r\nboot> ')
+    upto(b'boot\r')
+    c.sendall(b'\r\n(I)nstall, (U)pgrade, (A)utoinstall or (S)hell? '); upto(b'a\r')
+    c.sendall(b'\r\nResponse file location? [http://10.0.2.2/install.conf] ')
+    url = upto(b'\r')[:-1].decode().replace('10.0.2.2', '127.0.0.1')
+    if os.path.exists(w + '/install-fails'):
+        sys.exit(0)
+    conf = urllib.request.urlopen(url).read().decode()
+    open(w + '/console-install.conf', 'w').write(conf)
+    dl = re.search(r'disklabel = (\S+)', conf).group(1).replace('10.0.2.2', '127.0.0.1')
+    open(w + '/console-disklabel', 'wb').write(urllib.request.urlopen(dl).read())
+    c.sendall(b'\r\nCONGRATULATIONS! Your OpenBSD install has been successfully completed!\r\nsyncing disks... done\r\n')
+    sys.exit(0)
+elif mode == 'openbsd':
+    c.sendall(b'boot> '); upto(b'boot -s\r')
+    c.sendall(b'\r\nEnter pathname of shell or RETURN for sh: '); upto(b'\r')
+elif qarch == 'aarch64':
     c.sendall(b'Option 1 will be chosen in 0 seconds.\r\n\r\nNetBSD/evbarm (guest) (constty)\r\n\r\nlogin: ')
     if upto(b'\r') != b'root\r':
         open(w + '/console-menu-typed', 'w').close()
@@ -120,6 +153,9 @@ while True:
     lines.append(l)
     if l.startswith('/etc/rc.d/sshd restart'):
         c.sendall(b'\r\nGUEST-SSHD-%d-DONE\r\nnetbsd# ' % (1 if os.path.exists(w + '/sshd-fails') else 0))
+        break
+    if l.startswith('sync;'):
+        c.sendall(b'\r\nGUEST-SYNC-0-DONE\r\n# '); upto(b'exit\r')
         break
     c.sendall(b'\r\nnetbsd# ')
 t = '\n'.join(lines)
@@ -183,9 +219,21 @@ if [ "\$c" = "sh -s" ]; then sed "s#/ws#$w/g/ws#g; s#/root#$w/g/root#g" > "$w/ru
 while env kill -0 "\$p" 2>/dev/null; do env kill -0 "\$q" 2>/dev/null || { env kill -KILL -- "-\$p"; exit 255; }; sleep 1; done
 wait "\$p"
 EOF
+# platform: OpenBSD's copy-back runs pax, which a Linux host may lack: this one does what pax -w -d does with
+#           names a line each on stdin (an archive of exactly those, no descent)
+if ! command -v pax > /dev/null 2>&1; then
+  cat > "$w/bin/pax" <<'EOF'
+#!/usr/bin/env python3
+import sys, tarfile
+assert sys.argv[1:] == ['-w', '-d'], sys.argv
+with tarfile.open(fileobj=sys.stdout.buffer, mode='w|', format=tarfile.USTAR_FORMAT) as t:
+    for n in sys.stdin.read().splitlines():
+        t.add(n, recursive=False)
+EOF
+fi
 chmod +x "$w/bin/"*
 PATH="$w/bin:$PATH"; export PATH TMPDIR="$w/tmp"
-reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy" "$w/console-"* "$w/sshd-fails" "$w/seedcopy/"*; mkdir -p "$w/g/ws"; }
+reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy" "$w/console-"* "$w/sshd-fails" "$w/install-fails" "$w/seedcopy/"*; mkdir -p "$w/g/ws"; }
 printf 'from the host\n' > "$w/ws/in"
 printf 'cat in > out\necho "$GUEST_OS $GUEST_ARCH" > who\n' > "$w/s.sh"
 reset
@@ -237,6 +285,25 @@ grep -q "if=pflash,format=raw,readonly=on,file=.*/efi.fd" "$w/qemu.args.1" && gr
   && grep -q -- "-serial unix:" "$w/qemu.args.1" && ! grep -q seed.iso "$w/qemu.args.1" \
   || fail "netbsd arm64 does not boot through UEFI with a console and no seed: $(cat "$w/qemu.args.1")"
 [ ! -e "$w/console-menu-typed" ] || fail "netbsd arm64: keys were typed into a menu its serial console answers itself"
+reset
+expect "openbsd" 0 "up under" run --os openbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+[ "$(cat "$w/ws/out")" = "from the host" ] && [ "$(cat "$w/ws/who")" = "openbsd amd64" ] || fail "openbsd: the workspace did not go in and come back"
+grep -q -- "-no-reboot" "$w/qemu.args.1" && grep -q "id=media,format=raw,readonly=on,file=$w/cache/$obgood.img" "$w/qemu.args.1" \
+  && grep -q "drive=target,addr=0x4" "$w/qemu.args.1" && grep -q "drive=media,addr=0x5" "$w/qemu.args.1" \
+  && grep -q "if=pflash,format=raw,readonly=on,file=.*/efi.fd" "$w/qemu.args.1" \
+  || fail "openbsd does not install from its image onto a pinned target through OVMF: $(cat "$w/qemu.args.1")"
+! grep -q -- "-no-reboot\|id=media" "$w/qemu.args.2" && grep -q "format=qcow2,file=.*/disk.qcow2" "$w/qemu.args.2" \
+  || fail "openbsd's first boot is not the installed disk alone: $(cat "$w/qemu.args.2")"
+grep -q '^Public ssh key for root account = ssh-ed25519 ' "$w/console-install.conf" \
+  && grep -qx 'Allow root ssh login = prohibit-password' "$w/console-install.conf" && grep -q '^/ ' "$w/console-disklabel" \
+  || fail "the installer was not served the run's answers: $(cat "$w/console-install.conf" "$w/console-disklabel")"
+grep -qx 'echo library_aslr=NO >> /etc/rc.conf.local' "$w/console-lines" && grep -qx 'rm -f /var/db/kernel.SHA256 /etc/rc.firsttime' "$w/console-lines" \
+  && grep -qxF "usermod -p '*************' root" "$w/console-lines" \
+  || fail "the first boot did not skip relinking and disable root's password: $(cat "$w/console-lines")"
+[ -z "$(ls -A "$w/tmp")" ] || fail "an openbsd run left $(ls "$w/tmp")"
+reset; : > "$w/install-fails"
+expect "an installer that stops short" 1 "did not take its answers" run --os openbsd --arch amd64 --workspace "$w/ws" "$w/s.sh"
+echo "ok: an openbsd run autoinstalls from its image with the answers it serves, then writes the run's keys single-user"
 echo "ok: a netbsd run boots amd64 through OVMF and arm64 through UEFI, writes the run's keys over the console, and pins ssh to them"
 printf 'echo started > started\nsleep 300\n' > "$w/slow.sh"
 gone() {  # spec: $1 = label; no stub qemu and no copy of the image within 10s
@@ -356,7 +423,7 @@ hang() {  # spec: $1 = label; SIGKILL guest.sh while the stub xz or curl hangs, 
   env kill -KILL "$p"; wait "$p" 2>/dev/null || :
   rm -f "$w/hang"
   gone "$1"
-  i=0; while ls -A "$w/cache" | grep -v "^$nbgood.img.gz$" | grep -qv "^$good.qcow2.xz$"; do
+  i=0; while ls -A "$w/cache" | grep -v "^$nbgood.img.gz$" | grep -v "^$obgood.img$" | grep -qv "^$good.qcow2.xz$"; do
     i=$((i + 1)); [ "$i" -le 10 ] || fail "$1: left in the cache: $(ls -A "$w/cache")"; sleep 1
   done
 }
