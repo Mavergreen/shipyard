@@ -10,10 +10,12 @@ w="$(mktemp -d "${TMPDIR:-/tmp}/stage-host-archive-test.XXXXXX")"   # template: 
 trap 'rm -rf "$w"' EXIT
 SOURCE_DATE_EPOCH=1700000000; export SOURCE_DATE_EPOCH
 fail() { echo "FAIL: $1"; exit 1; }
-elf() {  # $1 = file, $2.. = the header's 20 bytes, in octal
+elf() {  # $1 = file, $2.. = the header's 20 bytes, in octal; the rest of its 64 zero, so no program headers
   _f="$1"; shift; mkdir -p "$(dirname "$_f")"
-  : > "$_f"; for _b in "$@"; do printf "\\$_b" >> "$_f"; done; printf 'padding\n' >> "$_f"
+  : > "$_f"; for _b in "$@"; do printf "\\$_b" >> "$_f"; done
+  _i=0; while [ "$_i" -lt 44 ]; do printf '\000' >> "$_f"; _i=$((_i + 1)); done
 }
+. "$here/lib/elf-fixture.sh"
 X86="177 105 114 106 002 001 001 000 000 000 000 000 000 000 000 000 002 000 076 000"
 ARM="177 105 114 106 002 001 001 000 000 000 000 000 000 000 000 000 002 000 267 000"
 T="$w/tree"
@@ -74,6 +76,21 @@ run "$w/missing" fleet 1.0.0 linux x86_64 "$w/d6/fleet-1.0.0-linux-x86_64.tar.gz
 [ "$rc" -eq 1 ] || fail "a missing tree exits 1, got $rc"
 run "$T" fleet 1.0.0 linux x86_64
 [ "$rc" -eq 2 ] || fail "too few arguments exit 2, got $rc"
+# spec: scripts/lib/host-archive.sh "shipyard_host_archive_program_finding" -- NetBSD's and OpenBSD's kernels
+#       refuse a program without their ABI note, so the writer does too; a static Go or musl Linux program has
+#       none, and OSABI 0, which a NetBSD program may carry too.
+mkdir -p "$w/nb/bin" "$w/gl/bin"
+shipyard_test_elf64 "$w/nb/bin/tool" 0 2 62 /usr/libexec/ld.elf_so NetBSD/1,PaX/3
+shipyard_test_elf64 "$w/gl/bin/tool" 0 2 62 - Go/4
+run "$w/nb" fleet 1.0.0 netbsd x86_64 "$w/d8/fleet-1.0.0-netbsd-x86_64.tar.gz"
+[ "$rc" -eq 0 ] || fail "a NetBSD program with its note is archived: $out"
+run "$w/gl" fleet 1.0.0 netbsd x86_64 "$w/d9/fleet-1.0.0-netbsd-x86_64.tar.gz"
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "stage_host_archive: bin/tool carries no NetBSD ABI note" || fail "a static Go Linux program in a NetBSD archive is refused: $rc $out"
+run "$w/gl" fleet 1.0.0 openbsd x86_64 "$w/d9/fleet-1.0.0-openbsd-x86_64.tar.gz"
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "carries no OpenBSD ABI note" || fail "a static Go Linux program in an OpenBSD archive is refused: $rc $out"
+run "$w/nb" fleet 1.0.0 linux x86_64 "$w/d9/fleet-1.0.0-linux-x86_64.tar.gz"
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "bin/tool has the interpreter /usr/libexec/ld.elf_so, not linux's" || fail "a NetBSD program in a Linux archive is refused: $rc $out"
+[ ! -e "$w/d9" ] || [ -z "$(ls "$w/d9")" ] || fail "a refused tree writes no archive"
 echo "ok: stage_host_archive.sh refuses a tree whose programs do not fit"
 
 mkdir -p "$w/repo"; printf '# Build ingredients\n\n## Versioning\n\n- semver\n' > "$w/repo/INGREDIENTS.md"

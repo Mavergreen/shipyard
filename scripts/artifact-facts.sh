@@ -196,7 +196,20 @@ host_elf_facts() {  # $1 = archive name, $2 = its extracted tree. Non-zero, the 
   while IFS= read -r _he_f; do
     _he_rc=0; _he_h="$(shipyard_host_archive_elf "$2/$_he_f")" || _he_rc=$?
     case "$_he_rc" in 0) ;; 1) continue ;; *) rm -f "$_he_l"; _he_why="cannot read the ELF header of $1:$_he_f"; return 1 ;; esac
-    printf 'host-elf %s %s %s\n' "$1" "$(printf '%s' "$_he_f" | enc)" "$_he_h"
+    _he_e="$(printf '%s' "$_he_f" | enc)"
+    printf 'host-elf %s %s %s\n' "$1" "$_he_e" "$_he_h"
+    set -- "$1" "$2" $_he_h
+    if shipyard_host_archive_program "$_he_f" "$5"; then
+      _he_d="$(shipyard_host_archive_elf_detail "$2/$_he_f")" \
+        || { rm -f "$_he_l"; _he_why="cannot read the program headers of $1:$_he_f"; return 1; }
+      [ -z "$_he_d" ] || printf '%s\n' "$_he_d" | while read -r _he_k _he_v _he_t; do
+        case "$_he_k" in
+          interp) printf 'host-interp %s %s %s\n' "$1" "$_he_e" "$(printf '%s' "$_he_v" | enc)" ;;
+          note) printf 'host-note %s %s %s %s\n' "$1" "$_he_e" "$_he_v" "$_he_t" ;;
+        esac
+      done
+    fi
+    set -- "$1" "$2"
   done < "$_he_l"
   rm -f "$_he_l"
 }
@@ -423,6 +436,7 @@ for f in "$dist"/*; do
       macho_facts "$b" "$x" "" || { rm -rf "$x"; abort "${_mf_why:-cannot read a Mach-O in $b}"; }
       # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- a Mach-O
       #       in a host archive is target payload, judged above as 10.9 output; its programs are ELF.
+      if shipyard_host_archive_near_miss "$b"; then printf 'host-near-miss %s\n' "$b"; fi
       if _ha="$(shipyard_host_archive_parse "$b")"; then
         _rc=0; registry_lookup repo "${_ha%% *}" || _rc=$?
         case "$_rc" in 0) _har="$REG_V" ;; 1) _har=none ;; *) rm -rf "$x"; abort "cannot look up ${_ha%% *} in shipyard's registry: $(printf '%s' "$REG_WHY" | tr '\n' ' ')" ;; esac

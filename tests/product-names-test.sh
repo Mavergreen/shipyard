@@ -57,6 +57,8 @@ sh "$S" identifier legacysupport >/dev/null 2>&1 \
   || fail "icu's feed is icu.xml on its repo's latest release"
 [ "$(sh "$S" identifier cmake)" = dev.mavergreen.cmake ] || fail "cmake is identified dev.mavergreen.cmake"
 [ "$(sh "$S" repo cmake)" = cmake ] || fail "cmake lives in the cmake repo"
+[ "$(sh "$S" identifier remill)" = dev.mavergreen.remill ] && [ "$(sh "$S" repo remill)" = remill ] \
+  || fail "remill is registered to the remill repo, whose host archives are judged as its own"
 [ "$(sh "$S" feed cmake)" = https://github.com/Mavergreen/cmake/releases/latest/download/cmake.xml ] \
   || fail "cmake's feed is cmake.xml on its repo's latest release"
 [ "$(sh "$S" updater-bundle-id cmake)" = dev.mavergreen.cmake.updater ] \

@@ -225,18 +225,19 @@ if [ "\$c" = "sh -s" ]; then sed "s#/ws#$w/g/ws#g; s#/root#$w/g/root#g" > "$w/ru
 while env kill -0 "\$p" 2>/dev/null; do env kill -0 "\$q" 2>/dev/null || { env kill -KILL -- "-\$p"; exit 255; }; sleep 1; done
 wait "\$p"
 EOF
-# platform: OpenBSD's copy-back runs pax, which a Linux host may lack: this one does what pax -w -d does with
-#           names a line each on stdin (an archive of exactly those, no descent)
-if ! command -v pax > /dev/null 2>&1; then
-  cat > "$w/bin/pax" <<'EOF'
+# platform: OpenBSD's copy-back runs pax, which a Linux host may lack: this one does what OpenBSD 8.0's pax -w -d
+#           does with names a line each on stdin (an archive of exactly those, no descent), and with none (no
+#           bytes at all, not an empty archive)
+cat > "$w/bin/pax" <<'EOF'
 #!/usr/bin/env python3
 import sys, tarfile
 assert sys.argv[1:] == ['-w', '-d'], sys.argv
-with tarfile.open(fileobj=sys.stdout.buffer, mode='w|', format=tarfile.USTAR_FORMAT) as t:
-    for n in sys.stdin.read().splitlines():
-        t.add(n, recursive=False)
+names = sys.stdin.read().splitlines()
+if names:
+    with tarfile.open(fileobj=sys.stdout.buffer, mode='w|', format=tarfile.USTAR_FORMAT) as t:
+        for n in names:
+            t.add(n, recursive=False)
 EOF
-fi
 chmod +x "$w/bin/"*
 PATH="$w/bin:$PATH"; export PATH TMPDIR="$w/tmp"
 reset() { rm -rf "$w/g/ws" "$w/qemu."* "$w/busy" "$w/console-"* "$w/sshd-fails" "$w/install-fails" "$w/step-fails" "$w/seedcopy/"*; mkdir -p "$w/g/ws"; }
@@ -307,6 +308,10 @@ grep -qx 'echo library_aslr=NO >> /etc/rc.conf.local' "$w/console-lines" && grep
   && grep -qxF "usermod -p '*************' root" "$w/console-lines" \
   || fail "the first boot did not skip relinking and disable root's password: $(cat "$w/console-lines")"
 [ -z "$(ls -A "$w/tmp")" ] || fail "an openbsd run left $(ls "$w/tmp")"
+reset
+printf 'cat in > /dev/null\n' > "$w/still.sh"
+expect "an openbsd run that changes nothing in /ws" 0 "up under" run --os openbsd --arch amd64 --workspace "$w/ws" "$w/still.sh"
+[ "$(cat "$w/ws/out")" = "from the host" ] || fail "openbsd: a run that changed nothing changed the workspace"
 reset
 expect "openbsd arm64" 0 "up under" run --os openbsd --arch arm64 --workspace "$w/ws" "$w/s.sh"
 [ "$(cat "$w/ws/who")" = "openbsd arm64" ] || fail "openbsd arm64: the workspace did not go in and come back"
