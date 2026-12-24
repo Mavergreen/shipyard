@@ -10,6 +10,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 S="$here/../scripts/on-host-smoke.sh"
 [ "$(uname -s)" = Linux ] || { echo "SKIP: on-host-smoke.sh runs a Linux archive here; $(uname -s) is not Linux"; exit 77; }
 . "$here/../scripts/lib/host-archive.sh"
+. "$here/lib/elf-fixture.sh"
 case "$(uname -m)" in x86_64) A=x86_64 ;; aarch64) A=arm64 ;; riscv64) A=riscv64 ;; *) echo "SKIP: no archive arch for $(uname -m)"; exit 77 ;; esac
 w="$(mktemp -d "${TMPDIR:-/tmp}/on-host-smoke-test.XXXXXX")"   # template: 10.9 BSD mktemp requires one
 trap 'rm -rf "$w"' EXIT
@@ -68,3 +69,31 @@ run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- false
 [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "false exited 1" || fail "a command that fails, fails: $rc $out"
 [ ! -e "$w/root/opt/mavergreen/fleet" ] || fail "a failed run removes what it unpacked"
 echo "ok: on-host-smoke.sh fails a program whose libraries do not resolve, and a command that fails"
+
+case "$A" in x86_64) M=62 ;; arm64) M=183 ;; riscv64) M=243 ;; esac
+shipyard_test_elf64 "$w/fx/lostinterp" 0 3 "$M" /lib64/ld-linux-gone.so.2 -
+pack "$G" "$TRUE:bin/true" "$w/fx/lostinterp:bin/lostinterp"; sums
+run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- true
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "bin/lostinterp needs the interpreter /lib64/ld-linux-gone.so.2, which this host lacks" \
+  || fail "a program whose interpreter this host lacks fails: $rc $out"
+shipyard_test_elf64 "$w/fx/static" 0 2 "$M" - -
+pack "$G" "$TRUE:bin/true" "$w/fx/static:bin/static"; sums
+run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- true
+[ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qF "on-host-smoke: bin/static is static" || fail "a static Linux program passes: $rc $out"
+shipyard_test_elf64 "$w/fx/addon" 0 3 "$M" - - 1
+pack "$G" "$TRUE:bin/true" "$w/fx/addon:libexec/x.node"; sums
+run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- true
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "libexec/x.node does not resolve its libraries" \
+  || fail "a shared object with no interpreter that needs a library, named other than .so, is checked: $rc $out"
+shipyard_test_elf64 "$w/fx/spie" 0 3 "$M" - -
+pack "$G" "$TRUE:bin/true" "$w/fx/spie:libexec/spie"; sums
+run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- true
+[ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qF "on-host-smoke: libexec/spie is static" || fail "a static PIE (DYN, no interpreter, nothing needed) passes: $rc $out"
+echo "ok: on-host-smoke.sh fails a missing interpreter, passes a static program, and checks a .node addon"
+
+B="Fleet-1.0.0-linux-$A.tar.gz"
+pack "$B" "$TRUE:bin/true"; sums
+run --sums "$w/dist/SHA256SUMS" "$w/dist/$B" -- true
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "on-host-smoke: $B: " || fail "a short the convention refuses is refused before anything unpacks: $rc $out"
+[ ! -e "$w/root/opt/mavergreen/Fleet" ] || fail "a refused short unpacks nothing"
+echo "ok: on-host-smoke.sh refuses a short the convention refuses"
