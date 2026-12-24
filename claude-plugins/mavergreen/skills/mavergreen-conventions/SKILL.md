@@ -110,6 +110,14 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   on stderr. Revisit when the cmake product ships a Linux build, or a family Linux build needs a
   tool the list lacks (add it there, not to the product).
 
+  **Outside CI, a script uses your sudo only when asked.** `linux-prerequisites.sh`,
+  `install-shipyard-prefix.sh`, `install-products.sh`, `fetch_clang22.sh` and `guest.sh` try `sudo -n` by
+  themselves only under CI (`CI` set, as on every GitHub runner) or with `MAVERGREEN_ALLOW_SUDO=1`
+  (`scripts/lib/sudo-opt-in.sh`; `GUEST_ALLOW_SUDO=1` too). Otherwise each takes its no-sudo path (the
+  per-user prefix or cache) or refuses, and says how to ask. `SUDO=COMMAND` still wins. A developer's
+  passwordless sudo was used silently (pet-power-plant, 2026-12-24). Revisit if a CI other than GitHub's
+  leaves `CI` unset.
+
   The updater is no exception: `build_updater.sh` builds it on Linux, a modern Mac and 10.9 alike
   ("The updater builds with clang22"). Package tests read the pkg with `pkg_read.sh` (`list`, `facts`,
   `plist`, `payload`), never `pkgutil`, `lsbom` or PlistBuddy, so they run on Linux too.

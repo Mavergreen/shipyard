@@ -160,10 +160,21 @@ unwritable_prefix() {
   unwritable_prefix
   mkdir -p "$WORK/bin"
   printf '#!/bin/sh\necho "sudo $*" >> "%s/sudo.log"\nexit 1\n' "$WORK" > "$WORK/bin/sudo"; chmod 755 "$WORK/bin/sudo"
-  out="$(PATH="$WORK/bin:$PATH" CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
+  out="$(PATH="$WORK/bin:$PATH" MAVERGREEN_ALLOW_SUDO=1 CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
   chmod 755 "$WORK/ro"
   [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.8-mavericks.99/linux" ] || { echo "$out"; return 1; }
   [ "$(cat "$WORK/sudo.log")" = "sudo -n true" ] || { cat "$WORK/sudo.log"; return 1; }
+}
+@test 'linux: outside CI a working sudo is not tried unasked, and the message says how to ask' {
+  [ "$(id -u)" -ne 0 ] || skip 'root can always make the prefix'
+  unwritable_prefix
+  mkdir -p "$WORK/bin"
+  printf '#!/bin/sh\necho "sudo $*" >> "%s/sudo.log"\n[ "$1" = -n ] && shift\nexec "$@"\n' "$WORK" > "$WORK/bin/sudo"; chmod 755 "$WORK/bin/sudo"
+  out="$(env -u CI -u MAVERGREEN_ALLOW_SUDO -u GUEST_ALLOW_SUDO PATH="$WORK/bin:$PATH" CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
+  chmod 755 "$WORK/ro"
+  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.8-mavericks.99/linux" ] || { echo "$out"; return 1; }
+  [ ! -e "$WORK/sudo.log" ] || { cat "$WORK/sudo.log"; return 1; }
+  grep -qF 'fetch_clang22: outside CI it tries sudo -n only when asked: set MAVERGREEN_ALLOW_SUDO=1' "$WORK/err" || { cat "$WORK/err"; return 1; }
 }
 @test 'linux: with no sudo, a clang22 already at the pinned release in the prefix is used' {
   unwritable_prefix

@@ -50,6 +50,7 @@ die() { echo "guest: $*" >&2; exit "${2:-1}"; }
 cmd=$1 os=$2 arch=$3 version=$4 packages=$5 ws=$6; shift 6
 script=${1:-}
 . "$SELF/guest-lib.sh"
+. "$SELF/lib/sudo-opt-in.sh"
 case "$arch" in
   (amd64) qemu=qemu-system-x86_64 hostarch=x86_64 apt_qemu=qemu-system-x86 ;;
   (arm64) qemu=qemu-system-aarch64 hostarch=aarch64 apt_qemu="qemu-system-arm qemu-efi-aarch64" ;;
@@ -62,9 +63,9 @@ if [ "$cmd" = setup ]; then
   command -v apt-get > /dev/null 2>&1 || die "setup installs qemu with apt-get, which this host lacks" 69
   # spec: scripts/guest.sh "A Linux guest needs root" -- sudo -n only under CI or when asked, as there
   if [ "$(id -u)" -eq 0 ]; then S=""
-  elif [ -z "${CI:-}" ] && [ "${GUEST_ALLOW_SUDO:-}" != 1 ]; then
-    die "setup installs qemu with apt-get as root, and outside CI runs sudo only when asked: run as root, or set GUEST_ALLOW_SUDO=1 to let it use sudo -n" 69
-  elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then S="sudo -n"
+  elif ! shipyard_sudo_asked; then
+    die "setup installs qemu with apt-get as root, and outside CI runs sudo only when asked: run as root, or set MAVERGREEN_ALLOW_SUDO=1 to let it use sudo -n" 69
+  elif shipyard_sudo_n; then S="sudo -n"
   else die "setup needs root, or sudo -n, to install qemu with apt-get" 69; fi
   p="$apt_qemu qemu-utils xz-utils openssh-client genisoimage"
   [ "$arch" != amd64 ] || [ "$os" = freebsd ] || p="$p ovmf"

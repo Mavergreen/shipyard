@@ -8,7 +8,8 @@
 #          exports-exclude, where an entry bin/ excludes them all) are linked into
 #          DIR/usr/local/mavergreen/bin, as the mavergreen helper links them on a Mac. Prints the
 #          installed prefix on stdout.
-#          Writes as root, else under sudo (when `sudo -n true` succeeds; SUDO= overrides), else into
+#          Writes as root, else under sudo (when `sudo -n true` succeeds, tried outside CI only when asked,
+#          MAVERGREEN_ALLOW_SUDO=1, scripts/lib/sudo-opt-in.sh; SUDO= overrides), else into
 #          a writable DIR/usr/local/mavergreen; with none of those it installs into
 #          ${MAVERGREEN_USER_PREFIX:-$HOME/.local/mavergreen}/shipyard instead, saying so on stderr,
 #          and that prefix is the one its presets name. The tree is staged beside the prefix in
@@ -22,6 +23,7 @@
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/mavericks_fetch.sh"
+. "$SELF/lib/sudo-opt-in.sh"
 die() { echo "install-shipyard-prefix: $*" >&2; exit 1; }
 ROOT=/; V=""
 while [ $# -gt 0 ]; do
@@ -38,8 +40,9 @@ done
 ROOT="${ROOT%/}"
 
 if [ "$(id -u)" -eq 0 ]; then _sudo=""
-elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then _sudo=sudo
+elif shipyard_sudo_n; then _sudo=sudo
 else _sudo=""; fi
+_unasked=""; [ "$(id -u)" -eq 0 ] || ! shipyard_sudo_unasked || _unasked=1
 SUDO="${SUDO-$_sudo}"
 MG="$ROOT/usr/local/mavergreen"
 writable() {
@@ -52,6 +55,7 @@ if [ -z "$SUDO" ] && [ "$(id -u)" -ne 0 ] && ! writable "$MG"; then
   MG="${MAVERGREEN_USER_PREFIX:-$HOME/.local/mavergreen}"
   MG="${MG%/}"; AS="$MG/shipyard"
   echo "install-shipyard-prefix: no root, sudo or writable $ROOT/usr/local/mavergreen, so shipyard goes to $AS" >&2
+  [ -z "$_unasked" ] || echo "install-shipyard-prefix: $SHIPYARD_SUDO_HINT" >&2
 fi
 P="$MG/shipyard"
 

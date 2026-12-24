@@ -3,12 +3,14 @@
 #   usage: linux-prerequisites.sh [--check]
 #          The tools shipyard's scripts and a family Linux cross build need, checked at once: cmake,
 #          make, curl, git, tar, gzip, cpio, xz, python3 with PyYAML (or pip to get it), and the CA
-#          bundle. Missing ones are installed with apt-get as root or under `sudo -n` (SUDO= overrides).
+#          bundle. Missing ones are installed with apt-get as root or under `sudo -n` (SUDO= overrides),
+#          which it tries outside CI only when asked (MAVERGREEN_ALLOW_SUDO=1; scripts/lib/sudo-opt-in.sh).
 #          With --check, with no apt-get, or with neither root nor sudo, it installs nothing and exits 1,
 #          naming every missing tool and its package in one message. Exit 0 when all are present.
 #          LINUX_PREREQUISITES replaces the table (lines `NAME PACKAGE CHECK...`; test-only).
 # spec: tests/linux-prerequisites-test.sh
 set -eu
+. "$(cd "$(dirname "$0")" && pwd)/lib/sudo-opt-in.sh"
 CHECK=""
 case "${1:-}" in
   --check) CHECK=1 ;;
@@ -35,7 +37,7 @@ missing() {
 m="$(missing)"
 [ -n "$m" ] || { echo "linux-prerequisites: all present" >&2; exit 0; }
 if [ "$(id -u)" -eq 0 ]; then _s=""
-elif command -v sudo > /dev/null 2>&1 && sudo -n true > /dev/null 2>&1; then _s="sudo -n"
+elif shipyard_sudo_n; then _s="sudo -n"
 else _s=-; fi
 [ "$(id -u)" -eq 0 ] || [ "${SUDO+set}" != set ] || _s="${SUDO:--}"
 names="$(printf '%s\n' "$m" | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $1 }')"
@@ -43,6 +45,7 @@ pkgs="$(printf '%s\n' "$m" | awk '{ print $2 }' | sort -u | tr '\n' ' ' | sed 's
 why=""
 if [ -n "$CHECK" ]; then why="--check installs nothing"
 elif ! command -v apt-get > /dev/null 2>&1; then why="there is no apt-get"
+elif [ "$_s" = - ] && shipyard_sudo_unasked; then why="this user is not root, and $SHIPYARD_SUDO_HINT"
 elif [ "$_s" = - ]; then why="this user is not root and has no working sudo -n"
 fi
 if [ -z "$why" ]; then

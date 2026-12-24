@@ -9,7 +9,8 @@
 #          linux-x86_64 archive, verified against its SHA256SUMS, keeping its downloads
 #          in MAVERGREEN_TAR_CACHE and MAVERGREEN_PKG_CACHE (default ~/.cache/mavergreen-clang22 for
 #          both, so a CI cache of that directory skips them). With MAVERGREEN_CLANG22_CACHE set, or
-#          when this user is not root, has no working `sudo -n` and cannot write /usr/local/mavergreen,
+#          when this user is not root, has no working `sudo -n` (tried outside CI only when asked,
+#          MAVERGREEN_ALLOW_SUDO=1; scripts/lib/sudo-opt-in.sh) and cannot write /usr/local/mavergreen,
 #          Linux instead unpacks the archive once into
 #          ${MAVERGREEN_CLANG22_CACHE:-~/.cache/mavergreen-clang22}/VERSION/linux through
 #          fetch_product_tar.sh, saying on stderr in the second case that path parity is not in
@@ -64,7 +65,7 @@ manifest_version() {
 }
 sudo_works() {
   if [ "${SUDO+set}" = set ]; then [ -n "$SUDO" ]; return; fi
-  command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1
+  shipyard_sudo_n
 }
 can_make() {
   [ "$(id -u)" -ne 0 ] || return 0
@@ -73,6 +74,7 @@ can_make() {
   { [ -d "$_a" ] && [ -w "$_a" ]; } || sudo_works
 }
 . "$S/sdk-pins.sh"
+. "$S/lib/sudo-opt-in.sh"
 . "$S/mavericks_fetch.sh"
 . "$S/cache-versions.sh"
 trap shipyard_cache_done EXIT
@@ -156,6 +158,7 @@ case "$host" in
     root="${inst%/usr/local/mavergreen/clang22}"
     if [ -z "${MAVERGREEN_CLANG22_CACHE:-}" ] && ! can_make "${inst%/clang22}"; then
       echo "fetch_clang22: no root, sudo or writable ${inst%/clang22}, so clang22 $V goes to $W/linux, without path parity with $inst" >&2
+      ! shipyard_sudo_unasked || echo "fetch_clang22: $SHIPYARD_SUDO_HINT" >&2
       MAVERGREEN_CLANG22_CACHE="${W%/*}"
     fi
     if [ -z "${MAVERGREEN_CLANG22_CACHE:-}" ]; then
