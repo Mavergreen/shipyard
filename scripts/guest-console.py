@@ -2,39 +2,69 @@
 # platform: host-agnostic
 """Provision a booting BSD guest over its serial console, for guest-vm.sh. Run it with python3 -I.
 
-    guest-console.py OS SOCK LOG PUBKEY HOSTKEY [serial-native]
+    guest-console.py netbsd|openbsd SOCK LOG PUBKEY HOSTKEY [serial-native]
+    guest-console.py openbsd-install SOCK LOG PUBKEY [serial-native]
 
 Connects to qemu's serial console, a unix socket at SOCK (qemu -serial unix:SOCK,server=on,wait=off), and
-copies everything the guest prints to LOG. For OS netbsd it answers efiboot's menu (space, 3, then
-consdev com0 and boot) unless serial-native says the firmware's console is serial already (arm64), and
-answers it again if the guest reboots (resize_root does, on a disk larger than the image). At the login
-prompt it logs in as root, which NetBSD's own images let do with no password on the console, and writes
-PUBKEY as root's authorized key, HOSTKEY (a private ed25519 key) as the ssh host key, and sshd_config
-lines naming only that host key and allowing root by key alone, then restarts sshd. It then keeps
-copying the console to LOG until the guest closes it, and exits 0; it exits 1, naming what it waited for
-and the console's last bytes, when a step times out or the console closes first. guest-vm.sh treats ssh
-to the guest, pinned to HOSTKEY's public half, as the proof that every line arrived whole.
+copies everything the guest prints to LOG. serial-native says the firmware's console is serial already
+(arm64), so nothing is typed to move it there.
+
+netbsd: it answers efiboot's menu (space, 3, then consdev com0 and boot), and again if the guest reboots
+(resize_root does, on a disk larger than the image). At the login prompt it logs in as root, which
+NetBSD's own images let do with no password on the console.
+
+openbsd-install: it boots the install image's bsd.rd (set tty com0 first, unless serial-native) and
+answers (A)utoinstall with a response file it serves itself, on 127.0.0.1 at a port it picks, which the
+guest reaches through qemu's user network as 10.0.2.2: root's authorized key is PUBKEY, its password
+random (disabled at first boot), the sets those on the install image less X, games and manuals, on one
+filesystem. Once the installer says it is done, it copies the console until the guest halts.
+
+openbsd: the installed disk's first boot. It boots single-user (boot -s) and, in that root shell, which
+needs no password, also turns off library reordering (library_aslr=NO in rc.conf.local) and kernel
+relinking (no /var/db/kernel.SHA256, so reorder_kernel declines), removes rc.firsttime (fw_update and a
+syspatch check), and stands in empty files for the keys nothing uses (isakmpd's and iked's, which never
+start, and sshd's other host keys, which sshd_config no longer names; ssh-keygen -A remakes an empty one), so rc makes none; it disables
+root's password and continues to multi-user.
+
+netbsd and openbsd both write PUBKEY as root's authorized key, HOSTKEY (a private ed25519 key) as the ssh
+host key, and sshd_config lines naming only that host key (netbsd: and allowing root by key alone). It
+then keeps copying the console to LOG until the guest closes it, and exits 0; it exits 1, naming what it
+waited for and the console's last bytes, when a step times out or the console closes first. guest-vm.sh
+treats ssh to the guest, pinned to HOSTKEY's public half, as the proof that every line arrived whole.
 """
 import base64
+import http.server
 import re
+import secrets
 import socket
 import sys
+import threading
 import time
 
 # spec: scripts/guest-vm.sh -- the boot budget is GUEST_BOOT_TIMEOUT there; these bound single steps
 STEP = 60
 BOOT = 3600
+# spec: https://man.openbsd.org/autoinstall.8 -- an install, the installer's kernel relink included, took
+#       1005s on arm64 under TCG on pet (2026-12-23)
+INSTALL = 3600
+
+USAGE = ("usage: guest-console.py netbsd|openbsd SOCK LOG PUBKEY HOSTKEY [serial-native]\n"
+         "       guest-console.py openbsd-install SOCK LOG PUBKEY [serial-native]")
 
 
 def main():
-    if len(sys.argv) not in (6, 7) or sys.argv[1] != "netbsd":
-        sys.exit("usage: guest-console.py netbsd SOCK LOG PUBKEY HOSTKEY [serial-native]")
-    sock, logp, pubp, hkp = sys.argv[2:6]
-    native = sys.argv[6:] == ["serial-native"]
+    a = sys.argv[1:]
+    mode = a[0] if a else ""
+    n = 4 if mode == "openbsd-install" else 5
+    if mode not in ("netbsd", "openbsd", "openbsd-install") or len(a) not in (n, n + 1) \
+            or a[n:] not in ([], ["serial-native"]):
+        sys.exit(USAGE)
+    native = a[n:] == ["serial-native"]
+    sock, logp, pubp = a[1:4]
     pub = open(pubp).read().strip()
-    hk = base64.b64encode(open(hkp, "rb").read()).decode()
     if not re.fullmatch(r"ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?", pub):
         sys.exit("guest-console: %s is not one ed25519 public key" % pubp)
+    hk = base64.b64encode(open(a[4], "rb").read()).decode() if n == 5 else ""
     s = socket.socket(socket.AF_UNIX)
     for _ in range(300):
         try:
@@ -87,6 +117,106 @@ def main():
         expect(r"> ", STEP)
         send("boot\r")
 
+    def copy_rest():
+        s.settimeout(None)
+        while True:
+            d = s.recv(65536)
+            if not d:
+                return
+            log.write(d)
+
+    def run(cmds, tag, last):
+        for c in cmds:
+            send(c + "\r")
+            expect(r"# ", STEP)
+        send("%s; echo GUEST-%s-$?-DONE\r" % (last, tag))
+        if expect(r"GUEST-%s-(\d+)-DONE" % tag, STEP).group(1) != b"0":
+            sys.exit("guest-console: %s failed in the guest" % last.split(" > ")[0])
+
+    keys = ["umask 077", "mkdir -p /root/.ssh",
+            "printf '%s\\n' '" + pub + "' > /root/.ssh/authorized_keys", ": > /tmp/.guest-hk"]
+    keys += ["printf '%s' '" + hk[i:i + 100] + "' >> /tmp/.guest-hk" for i in range(0, len(hk), 100)]
+
+    if mode == "openbsd-install":
+        # spec: https://man.openbsd.org/autoinstall.8 -- each answer is matched by the question's text
+        conf = "\n".join([
+            "System hostname = guest",
+            "Password for root account = " + secrets.token_hex(16),
+            "Public ssh key for root account = " + pub,
+            "Start sshd(8) by default = yes",
+            "Allow root ssh login = prohibit-password",
+            "Do you expect to run the X Window System = no",
+            "Change the default console to com0 = yes",
+            "Which speed should com0 use = 115200",
+            "Setup a user = no",
+            "What timezone are you in = UTC",
+            "Which disk is the root disk = sd0",
+            "Use (W)hole disk MBR, whole disk (G)PT or (E)dit = G",
+            "URL to autopartitioning template for disklabel = http://10.0.2.2:%d/disklabel",
+            "Use (A)uto layout, (E)dit auto layout, or create (C)ustom layout = a",
+            "Location of sets = disk",
+            "Is the disk partition already mounted = no",
+            "Which disk contains the install media = sd1",
+            "Which sd1 partition has the install sets = a",
+            "Set name(s) = -x* -game* -man*",
+            # platform: the install image is pinned whole by SHA-256 (scripts/guest-images.pin), and its
+            #           sets directory carries no SHA256.sig
+            "Directory does not contain SHA256.sig. Continue without verification = yes",
+        ]) + "\n"
+        files = {"/disklabel": b"/ 4G-* 100%\nswap 512M\n"}
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                b = files.get(self.path)
+                self.send_response(200 if b is not None else 404)
+                self.end_headers()
+                self.wfile.write(b or b"")
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        port = srv.server_address[1]
+        files["/install.conf"] = (conf % port).encode()
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        expect(r"boot> ", BOOT)
+        if not native:
+            # spec: https://man.openbsd.org/boot.8 -- the installer's console follows the boot loader's tty
+            send("set tty com0\r")
+            expect(r"boot> ", STEP)
+        send("boot\r")
+        expect(r"\(I\)nstall, \(U\)pgrade, \(A\)utoinstall or \(S\)hell\? ", BOOT)
+        send("a\r")
+        expect(r"Response file location\?[^\n]*\] ", STEP)
+        send("http://10.0.2.2:%d/install.conf\r" % port)
+        expect(r"CONGRATULATIONS!", INSTALL)
+        copy_rest()
+        return
+
+    if mode == "openbsd":
+        # spec: https://man.openbsd.org/boot.8 -- boot -s: single-user, a root shell with no password
+        expect(r"boot> ", BOOT)
+        send("boot -s\r")
+        expect(r"Enter pathname of shell or RETURN for sh: ", BOOT)
+        send("\r")
+        expect(r"# ", STEP)
+        # spec: OpenBSD etc/rc -- reorder_libs returns when library_aslr is NO; make_keys and ssh-keygen -A
+        #       make only keys that are missing; libexec/reorder_kernel declines when /bsd does not match
+        #       /var/db/kernel.SHA256; rc.firsttime runs fw_update and a syspatch check once
+        cmds = ["mount -uw /"] + keys + [
+            "openssl base64 -d -A < /tmp/.guest-hk > /etc/ssh/ssh_host_ed25519_key && rm -f /tmp/.guest-hk",
+            "ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key > /etc/ssh/ssh_host_ed25519_key.pub",
+            "echo 'HostKey /etc/ssh/ssh_host_ed25519_key' >> /etc/ssh/sshd_config",
+            "for f in /etc/ssh/ssh_host_rsa_key /etc/ssh/ssh_host_ecdsa_key /etc/ssh/ssh_host_mldsa44_ed25519_key"
+            " /etc/isakmpd/private/local.key /etc/iked/private/local.key; do echo unused > $f; done",
+            "usermod -p '*************' root",
+            "echo library_aslr=NO >> /etc/rc.conf.local",
+            "rm -f /var/db/kernel.SHA256 /etc/rc.firsttime"]
+        run(cmds, "SYNC", "sync")
+        send("exit\r")
+        copy_rest()
+        return
+
     while True:
         m = expect(r"(login: |will be chosen)", BOOT)
         if m.group(1) == b"login: ":
@@ -95,24 +225,12 @@ def main():
             menu()
     send("root\r")
     expect(r"# ", STEP)
-    cmds = ["umask 077", "mkdir -p /root/.ssh",
-            "printf '%s\\n' '" + pub + "' > /root/.ssh/authorized_keys", ": > /tmp/.guest-hk"]
-    cmds += ["printf '%s' '" + hk[i:i + 100] + "' >> /tmp/.guest-hk" for i in range(0, len(hk), 100)]
-    cmds += ["base64 -d < /tmp/.guest-hk > /etc/ssh/ssh_host_ed25519_key && rm -f /tmp/.guest-hk",
-             "ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key > /etc/ssh/ssh_host_ed25519_key.pub",
-             "printf '%s\\n' 'HostKey /etc/ssh/ssh_host_ed25519_key' 'PermitRootLogin prohibit-password' >> /etc/ssh/sshd_config"]
-    for c in cmds:
-        send(c + "\r")
-        expect(r"# ", STEP)
-    send("/etc/rc.d/sshd restart > /dev/null 2>&1; echo GUEST-SSHD-$?-DONE\r")
-    if expect(r"GUEST-SSHD-(\d+)-DONE", STEP).group(1) != b"0":
-        sys.exit("guest-console: sshd did not restart with the run's host key")
-    s.settimeout(None)
-    while True:
-        d = s.recv(65536)
-        if not d:
-            return
-        log.write(d)
+    cmds = keys + [
+        "base64 -d < /tmp/.guest-hk > /etc/ssh/ssh_host_ed25519_key && rm -f /tmp/.guest-hk",
+        "ssh-keygen -y -f /etc/ssh/ssh_host_ed25519_key > /etc/ssh/ssh_host_ed25519_key.pub",
+        "printf '%s\\n' 'HostKey /etc/ssh/ssh_host_ed25519_key' 'PermitRootLogin prohibit-password' >> /etc/ssh/sshd_config"]
+    run(cmds, "SSHD", "/etc/rc.d/sshd restart > /dev/null 2>&1")
+    copy_rest()
 
 
 if __name__ == "__main__":
