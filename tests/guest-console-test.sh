@@ -104,7 +104,7 @@ t.join(10)
 for k, v in sorted(seen.items()):
     print("SEEN %s %s" % (k, str(v).splitlines()[0] if str(v) else ""))
 PY
-run() { rm -f "$w/console" "$w/log"; python3 -I "$w/t.py" "$D" "$w" "$1" > "$w/out" 2>&1 || :; }
+run() { rm -f "$w/console" "$w/log"; python3 -I -B "$w/t.py" "$D" "$w" "$1" > "$w/out" 2>&1 || :; }
 if [ "$(uname -s)" = Linux ]; then
   run drain
   grep -qx "EXIT 0" "$w/out" && grep -qx "SEEN done True" "$w/out" || fail "a guest that waits for its output to be read: $(cat "$w/out")"
