@@ -1,0 +1,1 @@
+A Linux guest run on your own machine no longer uses sudo unless you set GUEST_ALLOW_SUDO=1.
