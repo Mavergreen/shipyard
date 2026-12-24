@@ -12,7 +12,9 @@
 #          libcxx/lib/abi/{x86_64,arm64}-apple-darwin.libcxxabi.v1.stable.exceptions.nonew.abilist at
 #          llvmorg-22.1.8 with is_defined True and a type other than I (libc++abi's, re-exported), less every
 #          template instantiation (its llvm-cxxfilt demangling has a '<': a header emits those into any image
-#          that uses them). A copy that pulls only template instantiations is not seen (a design limit);
+#          that uses them). A copy that pulls only template instantiations is not seen (a design limit).
+#          stateless: the only such names it defines are new.cpp's std::__throw_bad_alloc() and std::nothrow,
+#          which keep no identity or state, so a boundary between two such copies may be grandfathered;
 #          std exports: how many
 #          non-weak exported symbols name std::__1 (St3__1, so const members too; a weak one is a template
 #          instantiation or typeinfo, never an API);
@@ -47,7 +49,9 @@ read_slice() {
       n = $0; sub(/ \(from [^)]*\)$/, "", n); sub(/ \(for [^)]*\)$/, "", n); sub(/.* /, "", n)
       if (n ~ /St3__1/ || n ~ /^___cxa_/) cxx = 1
       if (/\(undefined\)/) next
-      if (n ~ /^__ZGVZNSt3__116generic_categoryEvE/ || n == "__ZNSt3__116generic_categoryEv" || (n in mark)) guard = 1
+      if (n ~ /^__ZGVZNSt3__116generic_categoryEvE/ || n == "__ZNSt3__116generic_categoryEv") guard = 1
+      else if (n == "__ZSt17__throw_bad_allocv" || n == "__ZSt7nothrow") stateless = 1
+      else if (n in mark) guard = 1
       if (n ~ /St3__1/ && / external / && !/non-external/ && !/private external/ && !/weak external/) nstd++
       next
     }
@@ -61,7 +65,7 @@ read_slice() {
     }
     END {
       if (!cxx) exit
-      printf "%s image %s %s %d %s\n", a, (id == "" ? "-" : id), (guard ? "guard" : "no-guard"), nstd, ((symtab && nlocal > 0) ? "symtab" : "no-symtab")
+      printf "%s image %s %s %d %s\n", a, (id == "" ? "-" : id), (guard ? "guard" : stateless ? "stateless" : "no-guard"), nstd, ((symtab && nlocal > 0) ? "symtab" : "no-symtab")
       for (i = 1; i <= nl; i++) if (loads[i] != id) print a " loads " loads[i]
     }' "$t/nm" "$t/l"
 }
