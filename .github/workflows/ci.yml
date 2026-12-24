@@ -125,7 +125,7 @@ jobs:
   # spec: scripts/guest.sh -- the guest action end to end on a real runner: binfmt from the distro's
   #       qemu, the pinned ubuntu-base riscv64 image, a package installed in it, the workspace in and out.
   guest-riscv64:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -189,7 +189,7 @@ jobs:
   #       amd64 and TCG for arm64, a package installed with pkg, the workspace in and back, and for amd64 a
   #       run killed by SIGKILL to its process group, which must leave no qemu and no copy of the image.
   guest-freebsd:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -247,7 +247,7 @@ jobs:
   #       arm64 under TCG), set up over the serial console by guest-console.py, a pkgsrc package, cc, and
   #       the workspace in and back
   guest-netbsd:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -286,7 +286,7 @@ jobs:
   # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org,
   #       verified against the same pinned hash: 14.3 left it before 2026-12-23
   guest-freebsd-archive:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
