@@ -51,6 +51,15 @@ jobs:
 
       - uses: Mavergreen/shipyard/.github/actions/install@v1
 
+      # spec: scripts/fetch_pinned_source.sh "MAVERICKS_SOURCE_CACHE" -- the pinned sources derive-upstream-version.sh fetches
+      #       (linuxfs's 250 MB LKL tarball) are kept between nightly runs: uncached, codeload answered HTTP 429
+      #       three nights running (linuxfs 51604535245). A miss fetches as before; the tarball is verified either way.
+      - uses: actions/cache@v6
+        if: hashFiles('build/derive-upstream-version.sh') != ''
+        with:
+          path: ${{ runner.temp }}/reconcile-sources
+          key: reconcile-sources-${{ runner.os }}-${{ hashFiles('components/*/version') }}-${{ hashFiles('build/derive-upstream-version.sh') }}
+
       # spec: mavergreen-conventions SKILL.md, "A release is a declared state, not an event" --
       #       upstream must name the file version.sh reads; this is the reconcile.yml half of that.
       # spec: tests/reconcile-workflow-test.sh -- a repo whose upstream is a committed pin
@@ -60,6 +69,7 @@ jobs:
       - id: state
         env:
           MAVERICKS_UPSTREAM_FILE: ${{ inputs.upstream-file }}
+          MAVERICKS_SOURCE_CACHE: ${{ runner.temp }}/reconcile-sources
         run: |
           set -eu
           if git ls-files --error-unmatch build/derive-upstream-version.sh >/dev/null 2>&1; then

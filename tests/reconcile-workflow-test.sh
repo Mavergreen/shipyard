@@ -111,6 +111,24 @@ if "|" in version_line:
     fail.append("the line invoking version.sh still pipes it directly (its exit status would be "
                 "lost to the pipeline): %r" % version_line.strip())
 
+# spec: .github/workflows/reconcile.yml "the pinned sources derive-upstream-version.sh fetches" -- linuxfs's
+#       reconcile fetched LKL's 250 MB tarball uncached nightly until codeload answered 429 (51604535245)
+steps = [s for j in wf["jobs"].values() for s in j.get("steps", [])]
+cache = [s for s in steps if str(s.get("uses", "")).startswith("actions/cache@")]
+if len(cache) != 1:
+    fail.append("reconcile.yml must restore and save one actions/cache for derive-upstream-version.sh's sources")
+else:
+    c = cache[0]; w = c.get("with") or {}; key = str(w.get("key", ""))
+    for part in ("runner.os", "hashFiles('components/*/version')", "hashFiles('build/derive-upstream-version.sh')"):
+        if part not in key: fail.append("the source cache key must include %s: %r" % (part, key))
+    if "hashFiles('build/derive-upstream-version.sh') != ''" not in str(c.get("if", "")):
+        fail.append("the source cache must run only where the repo has build/derive-upstream-version.sh")
+    if state_steps and steps.index(c) > steps.index(state_steps[0]):
+        fail.append("the source cache must be restored before the state step")
+    menv = str((state_steps[0].get("env") or {}).get("MAVERICKS_SOURCE_CACHE", "")) if state_steps else ""
+    if not menv or str(w.get("path", "")) not in (menv, menv.replace("${{ runner.temp }}", "$RUNNER_TEMP")):
+        fail.append("the state step must set MAVERICKS_SOURCE_CACHE to the cached path: %r vs %r" % (menv, w.get("path")))
+
 if fail:
     for f in fail: print("FAIL: " + f)
     sys.exit(1)
