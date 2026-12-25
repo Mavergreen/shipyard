@@ -1,5 +1,5 @@
 #!/bin/sh
-# platform: host-agnostic -- stevedore expands the pkg and reads plists; gzip and cpio read each Payload
+# platform: host-agnostic -- stevedore expands the pkg, reads plists and decompresses each Payload; cpio unpacks it
 #   usage: pkg_read.sh expand PKG DIR
 #          pkg_read.sh payload PKG COMPONENT_ID DIR [PATTERN...]
 #          pkg_read.sh list PKG COMPONENT_ID
@@ -8,7 +8,8 @@
 #          Reads a family .pkg, a product archive or a flat component, the same way on Linux, a modern
 #          Mac and 10.9, with no pkgutil, lsbom or PlistBuddy. Every PKG may instead be a directory that
 #          `expand` (or pkgutil --expand) made, so a caller expands once and reads many times.
-#          A component is picked by the identifier in its PackageInfo, never by position.
+#          A component is picked by the identifier in its PackageInfo, never by position. A Payload is a
+#          gzip or bzip2 cpio (Apple's 10.9 update pkgs use bzip2), decompressed by stevedore decompress.
 #          expand: stevedore expand PKG into DIR, which must not exist.
 #          payload: unpack COMPONENT_ID's Payload into DIR (made when missing); PATTERNs are cpio
 #          patterns that limit it to the members they match.
@@ -28,8 +29,8 @@
 #            component ID install-location PATH
 #            component ID script NAME                 (one per file in the component's Scripts)
 #          A flat component has no distribution lines.
-#          Exit 1 on an unreadable pkg, a missing or repeated component, a failed gzip or cpio (named
-#          as such), a missing manifest or key; 2 on a usage error or a missing gzip or cpio.
+#          Exit 1 on an unreadable pkg, a missing or repeated component, a failed decompress or cpio
+#          (named as such), a missing manifest or key; 2 on a usage error or a missing cpio.
 set -eu
 LC_ALL=C; export LC_ALL
 SELF="$(cd "$(dirname "$0")" && pwd)"
@@ -50,9 +51,7 @@ case "$cmd" in
 esac
 case "$cmd" in
   payload|list|plist)
-    for tool in gzip cpio; do
-      command -v "$tool" > /dev/null 2>&1 || { echo "pkg_read: needs $tool to read a Payload; install the $tool package" >&2; exit 2; }
-    done ;;
+    command -v cpio > /dev/null 2>&1 || { echo "pkg_read: needs cpio to read a Payload; install the cpio package" >&2; exit 2; } ;;
 esac
 [ -e "$PKG" ] || die "no pkg $PKG"
 _tmp="${TMPDIR:-/tmp}"
@@ -110,11 +109,12 @@ component() {
 }
 cpio_from() {
   _id=$1; shift
-  rm -f "$T/gzip.rc" "$T/cpio.rc"
-  { if gzip -dc "$C/Payload"; then echo 0 > "$T/gzip.rc"; else echo $? > "$T/gzip.rc"; fi; } \
+  rm -f "$T/decompress.rc" "$T/cpio.rc"
+  stevedore --version > /dev/null || die "no stevedore to read $PKG with"
+  { if stevedore decompress < "$C/Payload"; then echo 0 > "$T/decompress.rc"; else echo $? > "$T/decompress.rc"; fi; } \
     | { if cpio "$@" 2>/dev/null; then echo 0 > "$T/cpio.rc"; else echo $? > "$T/cpio.rc"; fi; }
   [ "$(cat "$T/cpio.rc" 2>/dev/null || :)" = 0 ] || die "could not unpack the Payload of $_id in $PKG"
-  [ "$(cat "$T/gzip.rc" 2>/dev/null || :)" = 0 ] || die "could not decompress the Payload of $_id in $PKG"
+  [ "$(cat "$T/decompress.rc" 2>/dev/null || :)" = 0 ] || die "could not decompress the Payload of $_id in $PKG"
 }
 list_component() {
   cpio_from "$1" -itvn --quiet > "$T/tv"

@@ -1,0 +1,1 @@
+pkg_read.sh now reads Apple's bzip2 update packages, such as the 10.9.5 combo update, as well as family packages.

@@ -134,13 +134,28 @@ same 'payload with a pattern unpacks only what it matches' './usr/local/mavergre
   "$(cd "$W/q" && find . -type f | sort)"
 
 mkdir -p "$W/bad"
-printf '#!/bin/sh\nexit 1\n' > "$W/bad/gzip"; printf '#!/bin/sh\ncat > /dev/null\n' > "$W/bad/cpio"; chmod +x "$W/bad/gzip" "$W/bad/cpio"
-rc=0; PATH="$W/bad:$PATH" sh "$R" payload "$W/x" dev.mavergreen.widget "$W/r" 2> "$W/err" || rc=$?
-[ "$rc" -eq 1 ] && grep -q 'could not decompress the Payload of dev.mavergreen.widget' "$W/err" || fail "a failing gzip: exit $rc, $(cat "$W/err")"
-printf '#!/bin/sh\nexec dd if=/dev/zero bs=65536 count=256 2>/dev/null\n' > "$W/bad/gzip"; printf '#!/bin/sh\nexit 1\n' > "$W/bad/cpio"
-rc=0; PATH="$W/bad:$PATH" sh "$R" payload "$W/x" dev.mavergreen.widget "$W/r" 2> "$W/err" || rc=$?
+printf '#!/bin/sh\n[ "$1" = decompress ] && exec sh "%s/bad/decompress"\nexec "%s" "$@"\n' "$W" "$STEVEDORE" > "$W/bad/stevedore"
+printf '#!/bin/sh\ncat > /dev/null\n' > "$W/bad/cpio"; chmod +x "$W/bad/stevedore" "$W/bad/cpio"
+printf 'cat > /dev/null; exit 1\n' > "$W/bad/decompress"
+rc=0; STEVEDORE="$W/bad/stevedore" PATH="$W/bad:$PATH" sh "$R" payload "$W/x" dev.mavergreen.widget "$W/r" 2> "$W/err" || rc=$?
+[ "$rc" -eq 1 ] && grep -q 'could not decompress the Payload of dev.mavergreen.widget' "$W/err" || fail "a failing stevedore decompress: exit $rc, $(cat "$W/err")"
+printf 'exec dd if=/dev/zero bs=65536 count=256 2>/dev/null\n' > "$W/bad/decompress"; printf '#!/bin/sh\nexit 1\n' > "$W/bad/cpio"
+rc=0; STEVEDORE="$W/bad/stevedore" PATH="$W/bad:$PATH" sh "$R" payload "$W/x" dev.mavergreen.widget "$W/r" 2> "$W/err" || rc=$?
 [ "$rc" -eq 1 ] && grep -q 'could not unpack the Payload of dev.mavergreen.widget' "$W/err" && ! grep -q decompress "$W/err" \
-  || fail "a failing cpio is not blamed on the gzip it stops reading: exit $rc, $(cat "$W/err")"
+  || fail "a failing cpio is not blamed on the stevedore decompress it stops reading: exit $rc, $(cat "$W/err")"
+
+# platform: Apple's 10.9 update pkgs encode Bom and PackageInfo as bzip2 and store a bzip2 cpio as the Payload
+A="$ROOT/tests/fixtures/pkg-read/apple-bzip2.pkg"
+same 'facts of a bzip2 pkg shaped like Apple'"'"'s update pkgs' 'component test.bzip2 install-location /
+component test.bzip2 script postinstall
+component test.bzip2 version 1' "$(sh "$R" facts "$A")"
+same 'list of a bzip2 Payload' '.	40755	0	0
+./usr	40755	0	0
+./usr/lib	40755	0	0
+./usr/lib/libexample.dylib	100644	0	0' "$(sh "$R" list "$A" test.bzip2)"
+sh "$R" payload "$A" test.bzip2 "$W/a" || fail 'payload of a bzip2 Payload failed'
+same 'payload of a bzip2 Payload unpacks its every byte' '256 bytes 0-255' \
+  "$(wc -c < "$W/a/usr/lib/libexample.dylib" | tr -d ' ') bytes $(od -An -tu1 "$W/a/usr/lib/libexample.dylib" | awk '{ for (i = 1; i <= NF; i++) if ($i != n++) bad = 1 } END { print bad ? "out of order" : "0-" n - 1 }')"
 
 FD_TAG=10.5.0-mavericks.18
 FD="$(sh "$ROOT/scripts/fetch-release-pkg.sh" fd "$FD_TAG" "fd-$FD_TAG.pkg" "$W/fd")" || fail "could not fetch and verify fd-$FD_TAG.pkg"

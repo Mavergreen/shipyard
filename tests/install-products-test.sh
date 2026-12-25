@@ -454,19 +454,21 @@ rc=0; out="$(PATH="$(path_without cpio)" sh "$S" --root "$w/root" a@1 2>&1)" || 
 [ "$rc" -eq 1 ] && has "needs cpio" || fail "linux_plist_cached: a plist read from another pkg digest is not used"
 
 mkdir -p "$top/badgz"
-badgz() { rc=0; out="$(PATH="$top/badgz:$PATH" sh "$S" --root "$w/root" --dry-run a@1 2>&1)" || rc=$?; }
-badgz_nopipe() { rc=0; out="$(trap '' PIPE; PATH="$top/badgz:$PATH" sh "$S" --root "$w/root" --dry-run a@1 2>&1)" || rc=$?; }
+printf '#!/bin/sh\n[ "$1" = decompress ] && exec sh "%s/badgz/decompress"\nexec "%s" "$@"\n' "$top" "$SD" > "$top/badgz/stevedore"
+chmod +x "$top/badgz/stevedore"
+badgz() { rc=0; out="$(STEVEDORE="$top/badgz/stevedore" PATH="$top/badgz:$PATH" sh "$S" --root "$w/root" --dry-run a@1 2>&1)" || rc=$?; }
+badgz_nopipe() { rc=0; out="$(trap '' PIPE; STEVEDORE="$top/badgz/stevedore" PATH="$top/badgz:$PATH" sh "$S" --root "$w/root" --dry-run a@1 2>&1)" || rc=$?; }
 for how in badgz badgz_nopipe; do
   fresh; release a 1; linux
-  printf '#!/bin/sh\nexit 1\n' > "$top/badgz/gzip"; printf '#!/bin/sh\ncat > /dev/null\n' > "$top/badgz/cpio"
-  chmod +x "$top/badgz/gzip" "$top/badgz/cpio"
+  printf 'cat > /dev/null; exit 1\n' > "$top/badgz/decompress"; printf '#!/bin/sh\ncat > /dev/null\n' > "$top/badgz/cpio"
+  chmod +x "$top/badgz/cpio"
   $how
-  [ "$rc" -eq 1 ] && has "could not decompress the Payload of dev.mavergreen.a" || fail "$how: a failing gzip is named as the decompress"
+  [ "$rc" -eq 1 ] && has "could not decompress the Payload of dev.mavergreen.a" || fail "$how: a failing stevedore decompress is named as the decompress"
   fresh; release a 1; linux
-  printf '#!/bin/sh\nexec dd if=/dev/zero bs=65536 count=256 2>/dev/null\n' > "$top/badgz/gzip"; printf '#!/bin/sh\nexit 1\n' > "$top/badgz/cpio"
+  printf 'exec dd if=/dev/zero bs=65536 count=256 2>/dev/null\n' > "$top/badgz/decompress"; printf '#!/bin/sh\nexit 1\n' > "$top/badgz/cpio"
   $how
   [ "$rc" -eq 1 ] && has "could not unpack the Payload of dev.mavergreen.a" && ! has "decompress" \
-    || fail "$how: a failing cpio is not blamed on the gzip it stops reading"
+    || fail "$how: a failing cpio is not blamed on the stevedore decompress it stops reading"
 done
 
 fresh; release a 1 'b>=2'; release b 3; latest b 3

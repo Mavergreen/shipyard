@@ -12,7 +12,7 @@
 #          A release's pkg is the one its appcast SHORT.xml names, else the only .pkg in its SHA256SUMS;
 #          it is fetched into ${MAVERGREEN_PKG_CACHE:-$HOME/Library/Caches/mavergreen-pkgs}/REPO/TAG and
 #          verified against that SHA256SUMS. Reading the mavergreen.plist out of a pkg's Payload needs
-#          gzip and cpio, checked before the pkg is fetched; the plist is kept beside the pkg as
+#          cpio (stevedore decompresses it), checked before the pkg is fetched; the plist is kept beside the pkg as
 #          ASSET.SHORT.SHA256.mavergreen.plist, so a later run for that very pkg reads it there instead,
 #          and on Linux does not fetch the pkg at all. Versions compare with scripts/lib/vercmp.sh.
 #          The plan has one line per product in install order: `keep SHORT VERSION`,
@@ -243,9 +243,7 @@ manifest() {
     cp "$_w/SHA256SUMS" "${_mf%.plist}.sums" || die "$1 $3: cannot keep $_base/SHA256SUMS"
     rm -rf "$_w"; return 0
   fi
-  for _tool in gzip cpio; do
-    command -v "$_tool" > /dev/null 2>&1 || die "$1 $3: needs $_tool to read the mavergreen.plist in $_asset; install the $_tool package"
-  done
+  command -v cpio > /dev/null 2>&1 || die "$1 $3: needs cpio to read the mavergreen.plist in $_asset; install the cpio package"
   shipyard_fetch_verified "$_base/$_asset" "$_ls" "$_cache" "$_asset" \
     || die "$1 $3: could not fetch and verify $_base/$_asset${shipyard_fetch_why:+: $shipyard_fetch_why}"
   sh "$SELF/pkg_read.sh" expand "$_cache/$_asset" "$_w/x" || die "$1 $3: could not expand $_cache/$_asset"
