@@ -6,7 +6,7 @@
 #          checker, so this can be read in one sitting and the interesting logic stays testable
 #          without fabricating .pkg files. Also emits a `macho` fact per Mach-O slice in every pkg
 #          payload and shipped tarball, and the `cxxabi-defines` and `cxxabi-loads` facts of each, the
-#          `libcxx-image` and `libcxx-load` facts of each C++ slice (macho-libcxx.sh), and a
+#          `libcxx-image` and `libcxx-load` facts of each C++ slice (macho-libcxx.sh; a host archive's ELF programs through elf-libcxx.sh), and a
 #          `standalone` fact per <short>-<version>-macos-<arch>.tar.gz, from check-standalone-archive.sh
 #          given --plist with the mavergreen.plist that SHORT's pkg in the dist installs, and --repo the
 #          repo root, whose standalone-text and standalone-install-name deviations it honours; a
@@ -187,6 +187,21 @@ fat_host_macho() {
     _fi=$((_fi + 1))
   done
 }
+elf_libcxx_facts() {  # $1 = archive name, $2 = file, $3 = its path (encoded), $4 = EXECUTE or DYLIB. Non-zero, the reason in _he_why, on abort.
+  _el_t="$(mktemp -d "${TMPDIR:-/tmp}/elf-libcxx-facts.XXXXXX")"   # template: 10.9 BSD mktemp requires one
+  _el_rc=0; sh "$SELF/elf-libcxx.sh" "$2" > "$_el_t/out" 2>"$_el_t/err" || _el_rc=$?
+  if [ "$_el_rc" -ne 0 ] && [ "$_el_rc" -ne 1 ]; then
+    _he_why="cannot read the libc++ facts of $1:$3 (elf-libcxx.sh exit $_el_rc): $(sed -n 's/^elf-libcxx: //p' "$_el_t/err" | head -1 | sed 's/ could not read .*//')"
+    rm -rf "$_el_t"; return 1
+  fi
+  while read -r _el_a _el_k _el_i _el_g _el_n _el_s; do
+    case "$_el_k" in
+      image) printf 'libcxx-image %s %s %s %s %s %s %s %s\n' "$1" "$3" "$_el_a" "$4" "$(printf '%s' "$_el_i" | enc)" "$_el_g" "$_el_n" "$_el_s" ;;
+      loads) printf 'libcxx-load %s %s %s %s\n' "$1" "$3" "$_el_a" "$(printf '%s' "$_el_i" | enc)" ;;
+    esac
+  done < "$_el_t/out"
+  rm -rf "$_el_t"
+}
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Host archives" -- one fact per ELF
 #       file a host archive carries, its header read with od: EI_CLASS, EI_OSABI, e_type and e_machine,
 #       in the byte order EI_DATA names. Which files are judged is the checker's call.
@@ -208,6 +223,12 @@ host_elf_facts() {  # $1 = archive name, $2 = its extracted tree. Non-zero, the 
           note) printf 'host-note %s %s %s %s\n' "$1" "$_he_e" "$_he_v" "$_he_t" ;;
         esac
       done
+      # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "One libc++ per C++-ABI boundary" -- a
+      #       program's libc++ facts, as a Mach-O slice's: ET_EXEC, or ET_DYN with a PT_INTERP (a PIE), is EXECUTE;
+      #       any other ET_DYN is DYLIB
+      _he_ft=DYLIB
+      { [ "$5" = 2 ] || printf '%s\n' "$_he_d" | grep -q '^interp '; } && _he_ft=EXECUTE
+      elf_libcxx_facts "$1" "$2/$_he_f" "$_he_e" "$_he_ft" || { rm -f "$_he_l"; return 1; }
     fi
     set -- "$1" "$2"
   done < "$_he_l"

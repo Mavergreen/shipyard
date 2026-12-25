@@ -749,6 +749,8 @@ nmacho="$(grep -c '^macho ' "$facts" || :)"
 #       copies as findings, or if either limit of the proof is closed: under lld, input code with no symbol placed
 #       after other code has no start of its own (a libc++.a member built with strip -x or ld -r -x, unverified), and
 #       LTO can leave libc++ state, such as __new_handler, with no function start at all.
+#       A host archive's ELF programs are judged the same way (elf-libcxx.sh, QUEUE 380): a load is a DT_NEEDED soname,
+#       resolved to an image by soname or basename, and the C library's own sonames are the OS's.
 awk 'function base(x) { sub(/.*\//, "", x); return x }
      function dir(x) { if (x !~ /\//) return ""; sub(/\/[^\/]*$/, "", x); return x }
      function norm(x,   n, i, o, parts) { n = split(x, parts, "/"); o = ""
@@ -771,6 +773,9 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
        if (q != "") return ""
        hits = ""; nh = 0; for (i = 1; i <= m; i++) if (base(cand[i]) == base(l)) { hits = cand[i]; nh++; amb = amb SUBSEP cand[i] }
        return (nh > 1) ? "?" : hits }
+     # spec: scripts/elf-libcxx.sh "DT_NEEDED" -- an ELF program names a library by soname, with no path: the C
+     #       library, its loader and the pieces glibc and the BSDs split it into are the OS'"'"'s, as /usr/lib/ is a Mac'"'"'s
+     function oselfso(l) { return l !~ /\// && (l ~ /^(libc|libm|libpthread|libdl|librt|libutil|libresolv|libanl|libthr|libexecinfo|libgcc_s)\.so(\.[0-9]+)*$/ || l ~ /^ld-(linux|elf)[-a-z0-9_.]*\.so(\.[0-9]+)*$/) }
      function anyg(k,   m, i, cand) { m = split(substr(amb, 2), cand, SUBSEP)
        for (i = 1; i <= m; i++) if (g[k, cand[i]]) return 1
        return 0 }
@@ -785,9 +790,9 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
              if (q != "" && q != p && g[k, p] && g[k, q]) { aa[k, p] = 1
                print "A", a, arch, p, q, ((nh[k, p] || nh[k, q]) ? "possible" : (sl[k, p] && sl[k, q]) ? "stateless" : "") }
              if (q != "" && q != p) out = 1
-             else if (q == "" && (l !~ /^\// || ("/" norm(l)) !~ /^\/(usr\/lib|System)\//)) out = 1 }
+             else if (q == "" && !oselfso(l) && (l !~ /^\// || ("/" norm(l)) !~ /^\/(usr\/lib|System)\//)) out = 1 }
            lib = (ft[k, p] == "DYLIB" || ft[k, p] == "BUNDLE")
-           if (lib && g[k, p] && !nh[k, p] && ns[k, p] > 0 && base(id[k, p] == "-" ? p : id[k, p]) !~ /^libc\+\+(abi)?[.0-9]*dylib$/) print "B", a, arch, p, ns[k, p]
+           if (lib && g[k, p] && !nh[k, p] && ns[k, p] > 0 && base(id[k, p] == "-" ? p : id[k, p]) !~ /^libc\+\+(abi)?([.0-9]*dylib|\.so(\.[0-9]+)*)$/) print "B", a, arch, p, ns[k, p]
            if (!st[k, p] && (lib || out)) { if (!nh[k, p]) print "M", a, arch, p; else if (!aa[k, p]) print "S", a, arch, p } } } }' "$facts" | LC_ALL=C sort > "$tmp/libcxx"
 lcx_n="$(awk '$1 == "count" { print $2 }' "$tmp/libcxx")"
 lcx_how="link every image that passes std objects to another on libcxx22's libc++.1.dylib (by its full path, with -nostdlib++ and an @loader_path rpath), or declare"
@@ -802,11 +807,15 @@ while read -r kind file arch path other extra; do
     done
   fi
   dev="'- libcxx-boundary:$p: <reason>; exit: <how it goes away>' under INGREDIENTS.md's ## Conformance deviations"
+  how="$lcx_how"
+  if shipyard_host_archive_parse "$file" >/dev/null; then
+    how="link every program and library that passes std objects to another on one shared libc++.so.1 (and libc++abi.so.1), each NEEDing it, or declare"
+  fi
   case "$kind" in
     A) if [ "$extra" = possible ]; then
-         msg="$file installs $p ($arch) and $(dec "$other") may each carry a copy of libc++, and the first links the second: one of them has no local symbols, and no hidden function start was found in it, which rules out much but not every way a copy can hide, so whether it carries one cannot be read -- $lcx_how $dev"
-       else msg="$file installs $p ($arch) and $(dec "$other") each carry their own copy of libc++$([ "$extra" != stateless ] || echo " (only new.cpp's stateless std::__throw_bad_alloc() and std::nothrow)"), and the first links the second: each keeps its own std::error_code categories, locales and type info, so std objects passed between them compare wrong -- $lcx_how $dev"; fi ;;
-    B) msg="$file installs $p ($arch), which exports $other std:: symbol$([ "$other" -eq 1 ] || echo s) yet carries its own libc++: every C++ caller of that API gets a second copy of libc++'s state -- $lcx_how $dev" ;;
+         msg="$file installs $p ($arch) and $(dec "$other") may each carry a copy of libc++, and the first links the second: one of them has no local symbols, and no hidden function start was found in it, which rules out much but not every way a copy can hide, so whether it carries one cannot be read -- $how $dev"
+       else msg="$file installs $p ($arch) and $(dec "$other") each carry their own copy of libc++$([ "$extra" != stateless ] || echo " (only new.cpp's stateless std::__throw_bad_alloc() and std::nothrow)"), and the first links the second: each keeps its own std::error_code categories, locales and type info, so std objects passed between them compare wrong -- $how $dev"; fi ;;
+    B) msg="$file installs $p ($arch), which exports $other std:: symbol$([ "$other" -eq 1 ] || echo s) yet carries its own libc++: every C++ caller of that API gets a second copy of libc++'s state -- $how $dev" ;;
     R) msg="$file installs $p ($arch), which loads $(dec "$other"), and more than one of its images has that name, so which one it links, and so whether the two carry two libc++, cannot be read and it never passes -- give each image a distinct install name, or declare $dev" ;;
     S) msg="$file installs $p ($arch), which is C++ with no local symbols, and no hidden function start was found in it, which rules out much but not every way a copy can hide, so whether it carries its own libc++ cannot be read and it never passes -- keep its local symbols (strip -S at most, never strip or -x), or declare $dev" ;;
     M) msg="$file installs $p ($arch), which is C++ with no local symbols, so whether it carries its own libc++ cannot be read and it never passes -- keep its local symbols (strip -S at most, never strip or -x), or declare $dev" ;;
