@@ -3716,7 +3716,14 @@ published because a gate job ended `cancelled` with no step run (no runner ever 
 48325516090), the retry warns "no runner", waits 10 minutes, and re-dispatches the release on `main`
 (`runner-retry-decision.sh`). It does not dispatch if `main` moved past the run's commit, since that
 commit's own run publishes, or if another run of the release for the commit is queued or running
-(`runner-retry-still-due.sh`, checked after the wait). A run the retry dispatched is never retried again.
+(`runner-retry-still-due.sh`, checked after the wait). A run the retry dispatched is never retried again,
+with one exception. When every lost job's check run carries GitHub's annotation "The job was not acquired by
+Runner of type hosted even after multiple attempts", the hosted-runner allocator gave up after about 15
+minutes (ed25519's `macos-26` jobs, 2026-12-24, beside a notice of macOS arm64 capacity constraints). Then the retry
+waits 10, 30 and then 90 minutes, and stops after 3 retries (`runner-retry-decision.sh --capacity`). The 3 are counted
+from the bot's dispatches since the commit's last run that anyone else started, not from the clock. Past the cap
+the retry is an error that quotes the annotation, so a person sees why `main` is red. Annotations or runs it
+cannot read leave the single retry, never more.
 The re-dispatch carries the original dispatch's inputs (`redispatch-release.sh`, from the run's own
 `github.event.inputs`): recaulk 51127646042 dropped `repackage=true`, so `release-decision.sh` held it.
 Under a hold, a bot's dispatch never publishes, so the retry of a person's cut names that cut: a release
@@ -3726,7 +3733,8 @@ publishes (`retry-of-cut/<run>`) only when `retry-of-cut.sh` finds that run was 
 `workflow_dispatch` on this head sha and workflow whose "release decision" annotation said publish=yes;
 anything else, an unreadable run included, stays held (recaulk 51319386031, QUEUE 360).
 Fleet's `retry-covers-runner-loss` warns on a caller without the block above, and `retry-release-called` on a release workflow whose publish waits on a macOS job with no caller at all. Revisit if runner
-losses outlast one retry, or if GitHub starts re-queuing them itself.
+losses other than that annotation outlast one retry, if a capacity loss outlasts the 3, or if GitHub starts
+re-queuing them itself.
 
 **The settled check (coalesced ingredient bumps).** A repo whose ingredients are products of other
 family repos would otherwise merge a bump of X before the product between them has taken X. A repo

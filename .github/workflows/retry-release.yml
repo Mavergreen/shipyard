@@ -80,15 +80,37 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
           EVENT: ${{ github.event_name }}
           ACTOR: ${{ github.triggering_actor }}
+          RELEASE_WORKFLOW: ${{ inputs.release-workflow }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           set -eu
           jobs="$RUNNER_TEMP/runner-retry-jobs"
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" --jq '.jobs[]' > "$jobs"
-          answer="$(sh "$SHIPYARD_SCRIPTS/runner-retry-decision.sh" "$jobs" "$GITHUB_REF" "$EVENT" "$ACTOR")"
-          echo "$answer"
+          # spec: scripts/runner-retry-decision.sh "--capacity" -- a job GitHub never found a hosted runner for is
+          #       retried after 10, 30 and 90 minutes; any fetch that fails leaves the single retry, never more
+          ann="$RUNNER_TEMP/runner-retry-annotations"; runs="$RUNNER_TEMP/runner-retry-lineage"; : > "$ann"; capok=yes
+          for id in $(jq -r 'select(.conclusion == "cancelled" and ((.steps // []) | length) == 0) | .id' "$jobs"); do
+            gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations?per_page=100" \
+              --jq "{id: $id, annotations: [.[].message]}" >> "$ann" || capok=no
+          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$RELEASE_WORKFLOW/runs?head_sha=$HEAD_SHA&per_page=100" \
+            --jq '.workflow_runs[] | {id, event, triggering_actor: .triggering_actor.login, created_at}' > "$runs" || capok=no
+          if [ "$capok" = yes ]; then set -- --capacity "$ann" "$runs" "$RUN_ID"; else set --; echo "cannot read the annotations or runs: the single retry"; fi
+          out="$(sh "$SHIPYARD_SCRIPTS/runner-retry-decision.sh" "$@" "$jobs" "$GITHUB_REF" "$EVENT" "$ACTOR")"
+          echo "$out"
+          answer="$(printf '%s\n' "$out" | sed -n 1p)"
+          wait="$(printf '%s\n' "$out" | sed -n 's/^WAIT=//p')"
           echo "answer=$answer" >> "$GITHUB_OUTPUT"
+          echo "wait=$wait" >> "$GITHUB_OUTPUT"
 
-      - name: Re-dispatch once, after a wait, if the commit is still main's and nothing else runs it
+      - name: Say why main stays red when GitHub keeps finding no runner
+        if: startsWith(steps.lost.outputs.answer, 'SKIP=capacity-cap')
+        env:
+          ANSWER: ${{ steps.lost.outputs.answer }}
+        run: |
+          echo "::error title=no runner::not re-dispatched, ${ANSWER#SKIP=capacity-cap: }; dispatch the release again by hand once macOS runners are available"
+
+      - name: Re-dispatch, after a wait, if the commit is still main's and nothing else runs it
         if: startsWith(steps.lost.outputs.answer, 'RETRY=')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,10 +121,11 @@ jobs:
           # spec: scripts/redispatch-release.sh -- QUEUE 343: the retry carries the original dispatch's inputs
           EVENT: ${{ github.event_name }}
           DISPATCH_INPUTS: ${{ toJSON(github.event.inputs) }}
+          WAIT: ${{ steps.lost.outputs.wait || '600' }}
         run: |
           set -eu
-          echo "::warning title=no runner::${ANSWER#RETRY=} cancelled with no runner; re-dispatching $RELEASE_WORKFLOW once in 10 minutes"
-          sleep 600
+          echo "::warning title=no runner::${ANSWER#RETRY=} cancelled with no runner; re-dispatching $RELEASE_WORKFLOW in $((WAIT / 60)) minutes"
+          sleep "$WAIT"
           main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
           runs="$RUNNER_TEMP/runner-retry-runs"
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$RELEASE_WORKFLOW/runs?head_sha=$HEAD_SHA&per_page=100" \

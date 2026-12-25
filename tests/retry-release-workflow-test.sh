@@ -69,8 +69,20 @@ rd = [s for s in steps if "redispatch-release.sh" in (s.get("run") or "") and "s
 if len(rd) != 1: fail("expected exactly one runner-loss dispatch step, through redispatch-release.sh")
 r = rd[0]["run"]
 if "gh workflow run" in r: fail("the runner-loss dispatch must go through redispatch-release.sh, which carries the original's inputs")
-if not (r.find("sleep 600") >= 0 and r.find("sleep 600") < r.find("runner-retry-still-due.sh") < r.find("redispatch-release.sh")):
+if not (r.find('sleep "$WAIT"') >= 0 and r.find('sleep "$WAIT"') < r.find("runner-retry-still-due.sh") < r.find("redispatch-release.sh")):
     fail("the runner-loss re-check must come after the wait and before the dispatch")
+# spec: scripts/runner-retry-decision.sh "--capacity" -- the wait is the decision's WAIT, 10 minutes when it gives none
+if rd[0].get("env", {}).get("WAIT") != "${{ steps.lost.outputs.wait || '600' }}": fail("the wait must be the decision's WAIT, else 600")
+lr = lost["run"]
+if "--capacity" not in lr: fail("the runner-loss decision must be given --capacity")
+if "/check-runs/" not in lr or "/annotations" not in lr: fail("the lost jobs' check-run annotations must be fetched")
+if "triggering_actor" not in lr or "created_at" not in lr or "head_sha=" not in lr: fail("this commit's runs, with event, actor and time, must be fetched")
+if "set -- --capacity" not in lr or lr.find("capok=no") > lr.find("set -- --capacity"): fail("--capacity must be passed only when every fetch succeeded")
+if 'wait=' not in lr or 'answer=' not in lr: fail("the lost step must output the answer and the wait separately")
+if lost.get("env", {}).get("RELEASE_WORKFLOW") != "${{ inputs.release-workflow }}": fail("the lost step must know the release workflow, to list its runs")
+cap = [s for s in steps if "SKIP=capacity-cap" in (s.get("if") or "")]
+if len(cap) != 1 or "::error title=no runner::" not in cap[0].get("run", "") or cap[0].get("env", {}).get("ANSWER") != "${{ steps.lost.outputs.answer }}":
+    fail("a capacity cap must be an error naming GitHub's annotation, so a person sees why main is red")
 if "-f reconcile" in r: fail("a runner-loss retry is a fresh release run, not a reconcile")
 # spec: scripts/redispatch-release.sh -- QUEUE 343: recaulk 51127646042 lost its original's repackage=true
 env = rd[0].get("env", {})
@@ -81,6 +93,6 @@ if "::warning title=no runner::" not in r: fail("the runner-loss retry must warn
 if 'workflow-declares-input.sh' not in r or ' retry_of' not in r: fail("the runner-loss dispatch must ask whether the caller declares retry_of")
 if 'RETRY_OF="$RUN_ID"' not in r or r.find('RETRY_OF="$RUN_ID"') > r.find("redispatch-release.sh"):
     fail("the runner-loss dispatch must set RETRY_OF to this run's id before redispatch-release.sh, when retry_of is declared")
-print("ok: retry-release dispatches only on RETRY, with reconcile=true; a lost runner re-dispatches once, re-checked")
+print("ok: retry-release dispatches only on RETRY, with reconcile=true; a lost runner re-dispatches after the wait, re-checked")
 PY
 echo "PASS: retry-release-workflow"
