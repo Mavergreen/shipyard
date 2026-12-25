@@ -163,3 +163,27 @@ teardown() { rm -rf "$WORK"; }
   grep -qxF "PATCH repos/Mavergreen/newthing ${repo%\}},\"default_branch\":\"main\"}" "$STUB/log"
   grep -qxF "PUT repos/Mavergreen/newthing/actions/permissions/workflow $workflow" "$STUB/log"
 }
+
+@test "settle that cannot read main's checks writes nothing, and names the missing PyYAML" {
+  : > "$STUB/exists"; : > "$STUB/main"; echo first-push > "$STUB/default"; echo 7 > "$STUB/prs"
+  mkdir -p "$STUB/tree/.github/workflows"
+  printf 'on: pull_request\njobs:\n  build:\n    runs-on: x\n' > "$STUB/tree/.github/workflows/ci.yml"
+  run sh "$HELPER" settle newthing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"adopt the gate, or name the checks"* ]] || false
+  ! grep -Eq '^(PATCH|PUT|pr edit)' "$STUB/log" || false
+  rm -f "$STUB/log"
+  printf '#!/bin/sh\necho "No module named yaml" >&2; exit 1\n' > "$WORK/bin/python3"; chmod +x "$WORK/bin/python3"
+  run sh "$HELPER" settle newthing
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"PyYAML"* ]] || false
+  [ ! -e "$STUB/log" ]
+}
+
+@test "settle with named checks needs no PyYAML" {
+  : > "$STUB/exists"; : > "$STUB/main"
+  printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/python3"; chmod +x "$WORK/bin/python3"
+  run sh "$HELPER" settle newthing "required (ci)"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"main requires: required (ci)"* ]] || false
+}
