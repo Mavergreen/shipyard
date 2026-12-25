@@ -48,4 +48,27 @@ if GH_FAIL=1 sh "$S" o/r 1.26.8-mavericks.3 >/dev/null 2>&1; then
   echo "FAIL a failed listing should fail, not pass as nothing-to-clean"; exit 1
 fi
 
+# spec: scripts/delete-draft-release.sh "--run RUN_ID" -- QUEUE 387: a run's cleanup deletes only its own draft,
+#       never another run's in-flight one of the same tag (a reconcile dispatch and a push build one version)
+cat > "$work/pages" <<'JSON'
+[{"id": 21, "tag_name": "2.0", "draft": true, "body": "notes\n\n<!-- Mavergreen-Publish-Run: 555 -->\n"},
+ {"id": 22, "tag_name": "2.0", "draft": true, "body": "notes\n\n<!-- Mavergreen-Publish-Run: 5551 -->\n"},
+ {"id": 23, "tag_name": "2.0", "draft": true, "body": "notes, no marker"},
+ {"id": 24, "tag_name": "2.0", "draft": false, "body": "<!-- Mavergreen-Publish-Run: 555 -->"},
+ {"id": 25, "tag_name": "2.1", "draft": true, "body": "<!-- Mavergreen-Publish-Run: 555 -->"}]
+JSON
+: > "$GH_LOG"
+sh "$S" --run 555 o/r 2.0 >/dev/null
+[ "$(tr '\n' ' ' < "$GH_LOG")" = "repos/o/r/releases/21 " ] \
+  || { echo "FAIL: --run 555 must delete only run 555's own draft of 2.0 (21), not run 5551's, an unmarked one, a published one or another tag's: $(cat "$GH_LOG")"; exit 1; }
+: > "$GH_LOG"
+out="$(sh "$S" --run 777 o/r 2.0)"
+[ ! -s "$GH_LOG" ] || { echo "FAIL: a run with no draft of its own deletes nothing: $(cat "$GH_LOG")"; exit 1; }
+printf '%s\n' "$out" | grep -q 'no draft release' || { echo "FAIL: say there was no draft of this run's: $out"; exit 1; }
+: > "$GH_LOG"
+sh "$S" o/r 2.0 >/dev/null
+[ "$(tr '\n' ' ' < "$GH_LOG")" = "repos/o/r/releases/21 repos/o/r/releases/22 repos/o/r/releases/23 " ] \
+  || { echo "FAIL: without --run every draft of the tag still goes, as before: $(cat "$GH_LOG")"; exit 1; }
+if sh "$S" --run o/r 2.0 >/dev/null 2>&1; then echo "FAIL: --run with no id must be a usage error"; exit 1; fi
+
 echo "PASS: delete-draft-release"

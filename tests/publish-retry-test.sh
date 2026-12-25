@@ -16,13 +16,13 @@ def fail(msg):
 def cleans(s):
     return "delete-draft-release.sh" in (s.get("run") or "")
 
-pubs = [i for i, s in enumerate(steps) if "action-gh-release" in (s.get("uses") or "")]
+pubs = [i for i, s in enumerate(steps) if "publish-own-release.sh" in (s.get("run") or "")]
 if len(pubs) < 2:
     fail("one publish attempt: a failed upload strands a draft with no tag")
 first = steps[pubs[0]]
 for i in pubs:
     s = steps[i]
-    if s.get("with") != first.get("with"):
+    if s.get("env") != first.get("env") or s.get("run") != first.get("run"):
         fail("publish attempt %r has different inputs from the first" % s.get("name"))
     if not s.get("id"):
         fail("publish attempt %r has no id, so nothing can ask whether it failed" % s.get("name"))
@@ -40,6 +40,17 @@ for prev, cur in zip(pubs, pubs[1:]):
     if not any(cleans(s) and cond in (s.get("if") or "") for s in between):
         fail("no draft cleanup, gated on %r failing, before attempt %r" % (steps[prev]["id"], steps[cur].get("name")))
 
+# spec: scripts/delete-draft-release.sh "--run RUN_ID" -- QUEUE 387: a cleanup deletes only this run's own
+#       draft, never another run's in-flight one of the same version
+for s in steps:
+    if cleans(s) and ('--run "$RUN_ID"' not in s["run"] or (s.get("env") or {}).get("RUN_ID") != "${{ github.run_id }}"):
+        fail("cleanup %r must pass --run \"$RUN_ID\" with RUN_ID: ${{ github.run_id }}" % s.get("name"))
+for i in pubs:
+    e = steps[i].get("env") or {}
+    if e.get("RUN_ID") != "${{ github.run_id }}" or e.get("TARGET") != "${{ inputs.target-commitish || github.sha }}":
+        fail("publish attempt %r must be given RUN_ID and TARGET" % steps[i].get("name"))
+if any("action-gh-release" in (s.get("uses") or "") for s in steps):
+    fail("action-gh-release is back: it finds another run's release by tag and uploads over it (QUEUE 387)")
 after = steps[pubs[-1] + 1:]
 final = [s for s in after if cleans(s) and "failure()" in (s.get("if") or "")]
 if not final:

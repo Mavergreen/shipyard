@@ -75,7 +75,7 @@ for s in steps[i + 1:]:
     if cond in c or "failure" in c:
         continue
     print("FAIL: step %r runs after another run published: if: %r" % (s.get("name") or s.get("uses"), c)); sys.exit(1)
-first = [s for s in steps if "action-gh-release" in (s.get("uses") or "")][0]
+first = [s for s in steps if "publish-own-release.sh" in (s.get("run") or "")][0]
 if cond not in str(first.get("if", "")):
     print("FAIL: the first publish does not wait on the check"); sys.exit(1)
 out = job["outputs"]

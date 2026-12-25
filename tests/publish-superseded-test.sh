@@ -47,7 +47,7 @@ steps = []
 for job in yaml.safe_load(open(sys.argv[1]))["jobs"].values():
     steps += job.get("steps") or []
 guard = [i for i, s in enumerate(steps) if "publish-superseded.sh" in (s.get("run") or "")]
-pubs = [i for i, s in enumerate(steps) if "action-gh-release" in (s.get("uses") or "")]
+pubs = [i for i, s in enumerate(steps) if "publish-own-release.sh" in (s.get("run") or "")]
 if len(guard) != 1:
     print("FAIL: want one step running publish-superseded.sh, got %d" % len(guard)); sys.exit(1)
 g = steps[guard[0]]

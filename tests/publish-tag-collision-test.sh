@@ -28,7 +28,7 @@ for needle in ("assert_tag_publishable.sh",):
 
 # It must run BEFORE the publish, or it guards nothing.
 gi = steps.index(g)
-pi = next(i for i, s in enumerate(steps) if "action-gh-release" in (s.get("uses") or ""))
+pi = next(i for i, s in enumerate(steps) if "publish-own-release.sh" in (s.get("run") or ""))
 if gi > pi:
     print("FAIL: the guard runs after the publish step"); sys.exit(1)
 print("ok: publish is guarded by an existing-tag check at step %d, before publish at %d" % (gi, pi))

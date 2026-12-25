@@ -64,7 +64,7 @@ if not dl or g < dl[0]:
 tag = [i for i, s in enumerate(steps) if any("assert_tag_publishable.sh" in c for c in step_cmds(s))]
 if not tag or g > tag[0]:
     fail("the version gate does not run before the assert_tag_publishable.sh step")
-pubs = [i for i, s in enumerate(steps) if "action-gh-release" in (s.get("uses") or "")]
+pubs = [i for i, s in enumerate(steps) if "publish-own-release.sh" in (s.get("run") or "")]
 if not pubs or g > pubs[0]:
     fail("the version gate does not run before the first publish")
 if steps.index(co[0]) > g:

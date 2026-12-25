@@ -1789,15 +1789,33 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   an artifact that holds anything besides the notes. The default, `required`, is unchanged: an
   artifact with no assets still fails, because for every other product that is a broken build. Say
   so as a deviation in INGREDIENTS.md (`release-assets: none`, with its reason).
-- It publishes with `action-gh-release` (`tag_name` + `target_commitish`), which mints the tag inline.
-  The dispatch-cut repos need that: a `GITHUB_TOKEN`-pushed tag triggers nothing.
-- **A failed upload must not strand a draft.** `action-gh-release` creates the release as a *draft*,
-  uploads, and publishes (minting the tag) only once every upload succeeds — and it does not retry a
-  failed upload. golang's `1.26.8-mavericks.3` lost one `.pkg` to `other side closed` and sat as a
+- It publishes with `publish-own-release.sh` (`tag_name` + `target_commitish`): publishing the draft
+  mints the tag inline. The dispatch-cut repos need that: a `GITHUB_TOKEN`-pushed tag triggers nothing.
+- **A run publishes only its own release.** Two runs can publish one version: a reconcile dispatch and
+  a main push, or two overlapping pushes. Until 2026-12-25 the loser did not fail. `action-gh-release`
+  found the winner's release by its tag, drafts included, moved its `target_commitish` and re-uploaded
+  every asset over the winner's, and both runs went green. longboat 20261202.13 is tagged at a108e7c7
+  but carries fb6c1cc6's build (QUEUE 387, 388). So `publish-own-release.sh` works by release id only.
+  It refuses a published release of the version, and a draft of it that another run made or nobody
+  marked, naming it and leaving it alone. A draft that this same run made, in an earlier attempt or a
+  re-run after a partial upload, it deletes first. It then makes a draft whose body ends with
+  `<!-- Mavergreen-Publish-Run: <run_id> -->`, streams each asset to that id (`curl -T`), and checks
+  every asset's size and `sha256` digest against the file, twice: as each upload answers, and from a
+  fresh read before publishing. After publishing it fails red unless the release targets this run's
+  commit, the tag is at that commit, and no other published release carries the tag. Releases are not
+  immutable here, so these checks are all that stands between two runs. Dispatches keep their own
+  concurrency group: queueing them behind main pushes would let the next push silently evict a
+  person's dispatch. UNVERIFIED: GitHub refuses (422) to publish a draft whose tag another published
+  release already carries; until a sandbox measures it, the post-check is the backstop. **Revisit if**
+  red losers become frequent enough to be noise in the shadow sweep, or GitHub adds a native publish
+  lock.
+- **A failed upload must not strand a draft.** A release is made as a *draft*, its assets uploaded, and
+  it is published (minting the tag) only once every upload succeeds; an upload is not retried by itself. golang's `1.26.8-mavericks.3` lost one `.pkg` to `other side closed` and sat as a
   tagless draft: invisible to Renovate, the appcast and every sibling, its ingredient bump unshipped,
   with only a red run to show for it. So `publish-release.yml` makes three attempts, deleting this
-  tag's draft before each retry (`delete-draft-release.sh`: drafts of exactly this tag, never a
-  published release), and deletes it after the last failure too. **Recovery is "Re-run failed jobs"**
+  run's own draft before each retry (`delete-draft-release.sh --run`: drafts of exactly this tag that
+  this run marked, never a published release or another run's draft), and deletes it after the last
+  failure too. **Recovery is "Re-run failed jobs"**
   — the build artifacts are kept and the tag is still free. (A run whose `main` gained a workflow
   change since it started never tries: see "A run that main has moved past" below.)
   **The final cleanup step must key on the FIRST attempt's outcome, not the last.** If it checked
@@ -2147,7 +2165,7 @@ repo-local manager. Two things to wire deliberately:
   through the same content test rather than claiming this repo is wired up when it is not.
 - **In a committed-`VERSION` repo, derive the repackage's N from TAGS, not from `VERSION`.** A
   dispatch-cut version is published without being committed back (the tag is minted by
-  `action-gh-release` via `tag_name` + `target_commitish`), so reading N from the file recomputes the
+  `publish-own-release.sh` via `tag_name` + `target_commitish`), so reading N from the file recomputes the
   same N+1 on the next ingredient bump and **overwrites that release** instead of cutting the next one.
   Take the highest existing `<upstream>-mavericks.*` tag (needs `fetch-depth: 0`) — idempotent, no
   commit-back. Repos deriving from tags already (`version.sh local`) are fine by construction.

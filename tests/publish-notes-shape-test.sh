@@ -85,9 +85,9 @@ if "inputs.version" not in str(env.get("VERSION", "")):
 
 # ...and before the FIRST publish attempt, or it validates a body that may already have shipped.
 gi = steps.index(a)
-pubs = [i for i, s in enumerate(steps) if "action-gh-release" in (s.get("uses") or "")]
+pubs = [i for i, s in enumerate(steps) if "publish-own-release.sh" in (s.get("run") or "")]
 if not pubs:
-    fail("no step publishes with softprops/action-gh-release")
+    fail("no step publishes through publish-own-release.sh")
 if gi > pubs[0]:
     fail("the assets step runs after the first publish attempt")
 
