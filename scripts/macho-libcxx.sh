@@ -3,7 +3,7 @@
 #   usage: [NM=<nm>] [LIPO=<lipo>] [OTOOL=<otool>] macho-libcxx.sh FILE
 #          Prints, per slice of FILE that is C++ (it defines or imports a std::__1 or __cxa_ symbol, or
 #          loads a libc++ or libc++abi), one line
-#            "<arch> image <install name|-> <guard|no-guard> <std exports> <symtab|no-symtab>"
+#            "<arch> image <install name|-> <guard|stateless|no-guard> <std exports> <symtab|no-hidden-code|no-symtab>"
 #          and one "<arch> loads <path>" per dylib it loads or re-exports, its own install name aside.
 #          guard: the slice carries a copy of libc++: it defines libc++'s generic_category
 #          (__ZNSt3__116generic_categoryEv) or its guard (__ZGVZNSt3__116generic_categoryEvE...), or any symbol
@@ -19,6 +19,13 @@
 #          non-weak exported symbols name std::__1 (St3__1, so const members too; a weak one is a template
 #          instantiation or typeinfo, never an API);
 #          no-symtab: the slice keeps no local symbol, so a guard, always local, cannot be read.
+#          no-hidden-code: a slice with no local symbol whose code is all exported: it has LC_FUNCTION_STARTS
+#          with at least one entry, every entry is the address of a defined external symbol, and every
+#          section of code but the stubs (__stubs and the like, __stub_helper) starts at an entry. Every
+#          function a hidden libc++ would bring has its own entry (lld and ld64 both record one, for hand-written
+#          code and in a section of its own too; QUEUE 369), so such a slice carries no libc++ code. It may still
+#          carry libc++'s data alone (std::nothrow and the other tags), which no entry marks, so it is at most
+#          stateless: "no-guard" reads "stateless" beside it, and "guard" stays "guard".
 #          A slice that is not C++ prints nothing. Exit 0; 1 if FILE is not a Mach-O image (a static
 #          archive is not one); 2 on a usage error; 4 if a reader or a marker list is missing, or a reader failed.
 set -eu
@@ -42,7 +49,23 @@ read_slice() {
   _s="$1"; _a="$2"
   "$NM" -m "$_s" > "$t/nm" 2>"$t/err" || reader_died "$NM -m"
   "$OTOOL" -l "$_s" > "$t/l" 2>"$t/err" || reader_died "$OTOOL -l"
-  awk -v a="$_a" -v own="$SELF/libcxx-own-exports.txt" -v inl="$SELF/libcxx-own-exports-inline.txt" 'BEGIN {
+  # spec: tests/artifact-facts-libcxx-test.sh "no-hidden-code" -- LC_FUNCTION_STARTS's ULEB128 deltas, as decimal
+  #       bytes, read only where no local symbol is kept (dataoff and datasize are byte counts into this slice)
+  : > "$t/fs"
+  set -- $(awk '$1 == "cmd" { c = $2 } $1 == "nlocalsym" { nl = $2 + 0 }
+                c == "LC_FUNCTION_STARTS" && $1 == "dataoff" { o = $2 } c == "LC_FUNCTION_STARTS" && $1 == "datasize" { z = $2 }
+                END { if (!nl && o != "" && z + 0 > 0) print o, z }' "$t/l")
+  if [ "$#" -eq 2 ]; then
+    tail -c +"$(($1 + 1))" "$_s" | head -c "$2" | od -A n -v -t u1 > "$t/fs" 2>"$t/err" || reader_died "LC_FUNCTION_STARTS"
+  fi
+  awk -v a="$_a" -v own="$SELF/libcxx-own-exports.txt" -v inl="$SELF/libcxx-own-exports-inline.txt" '
+    # platform: hx -- mawk and 10.9 awk have no strtonum and no bitwise operators, so hex is read by hand and a
+    #           flag bit tested by division; addresses stay below 2^53, exact in a double
+    function hx(x,   i, v, d) { sub(/^0[xX]/, "", x); v = 0
+      for (i = 1; i <= length(x); i++) { d = index("0123456789abcdef", tolower(substr(x, i, 1))); if (!d) return -1; v = v * 16 + d - 1 }
+      return v }
+    function key(v) { return sprintf("%.0f", v) }
+    BEGIN { mul = 1
       while ((getline x < own) > 0) if (x !~ /^#/) mark[x] = 1; close(own)
       while ((getline x < inl) > 0) if (x !~ /^#/) delete mark[x]; close(inl) }
     FNR == NR {
@@ -53,9 +76,19 @@ read_slice() {
       else if (n == "__ZSt17__throw_bad_allocv" || n == "__ZSt7nothrow") stateless = 1
       else if (n in mark) guard = 1
       if (n ~ /St3__1/ && / external / && !/non-external/ && !/private external/ && !/weak external/) nstd++
+      if ($2 ~ /^\(__/ && / external / && !/non-external/ && !/private external/) ext[key(hx($1))] = 1
       next
     }
-    $1 == "cmd" { c = $2; load = (c ~ /^LC_(LOAD|LOAD_WEAK|REEXPORT|LAZY_LOAD|LOAD_UPWARD)_DYLIB$/); if (c == "LC_SYMTAB") symtab = 1; next }
+    FILENAME ~ /\/fs$/ { for (i = 1; i <= NF; i++) { b = $i + 0; acc += (b % 128) * mul; mul *= 128
+        if (b < 128) { if (acc == 0) fsend = 1; else if (!fsend) { off += acc; starts[++nfs] = off } acc = 0; mul = 1 } }
+      next }
+    $1 == "cmd" { c = $2; load = (c ~ /^LC_(LOAD|LOAD_WEAK|REEXPORT|LAZY_LOAD|LOAD_UPWARD)_DYLIB$/); if (c == "LC_SYMTAB") symtab = 1; sect = ""; next }
+    c ~ /^LC_SEGMENT/ && $1 == "segname" && sect == "" { seg = $2; next }
+    c ~ /^LC_SEGMENT/ && $1 == "vmaddr" && seg == "__TEXT" && sect == "" { textvm = hx($2); next }
+    c ~ /^LC_SEGMENT/ && $1 == "sectname" { sect = $2; ns++; sname[ns] = $2; next }
+    c ~ /^LC_SEGMENT/ && sect != "" && $1 == "addr" { saddr[ns] = hx($2); next }
+    c ~ /^LC_SEGMENT/ && sect != "" && $1 == "size" { ssize[ns] = hx($2); next }
+    c ~ /^LC_SEGMENT/ && sect != "" && $1 == "flags" { sflag[ns] = hx($2); next }
     $1 == "nlocalsym" { nlocal = $2 + 0; next }
     $1 == "name" && (load || c == "LC_ID_DYLIB") {
       p = $0; sub(/^[ \t]*name[ \t]+/, "", p); sub(/ \(offset [0-9]+\)$/, "", p)
@@ -65,9 +98,18 @@ read_slice() {
     }
     END {
       if (!cxx) exit
-      printf "%s image %s %s %d %s\n", a, (id == "" ? "-" : id), (guard ? "guard" : stateless ? "stateless" : "no-guard"), nstd, ((symtab && nlocal > 0) ? "symtab" : "no-symtab")
+      # spec: tests/artifact-facts-libcxx-test.sh "no-hidden-code" (QUEUE 369) -- every function start a defined
+      #       external, and every section of code headed by one; no entry, or none at all, proves nothing
+      nh = !(symtab && nlocal > 0) && nfs > 0
+      for (i = 1; nh && i <= nfs; i++) if (!(key(textvm + starts[i]) in ext)) nh = 0
+      for (i = 1; i <= nfs; i++) at[key(textvm + starts[i])] = 1
+      for (j = 1; nh && j <= ns; j++) {
+        f = sflag[j]; code = (int(f / 2147483648) % 2) || (int(f / 1024) % 2)
+        stubs = (f % 256 == 8) || sname[j] == "__stub_helper"
+        if (code && !stubs && ssize[j] > 0 && !(key(saddr[j]) in at)) nh = 0 }
+      printf "%s image %s %s %d %s\n", a, (id == "" ? "-" : id), (guard ? "guard" : (stateless || nh) ? "stateless" : "no-guard"), nstd, ((symtab && nlocal > 0) ? "symtab" : nh ? "no-hidden-code" : "no-symtab")
       for (i = 1; i <= nl; i++) if (loads[i] != id) print a " loads " loads[i]
-    }' "$t/nm" "$t/l"
+    }' "$t/nm" "$t/l" "$t/fs"
 }
 shipyard_lipo_should_ask "$f" || exit 1
 _li=0; info="$("$LIPO" -info "$f" 2>"$t/err")" || _li=$?
