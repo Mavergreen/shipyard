@@ -1932,6 +1932,12 @@ already baked into its pkg and appcast. Revisit if a release path that needs a t
   fails before gh runs, naming the variable, and the shadow reports that as its unknown. A repo that declares `deliberate-publish` is decided, not unknown: only a
   person's `local_release` dispatch publishes it, so `release-decision.sh` answers `SKIP=deliberate-publish`
   for any push, its merges would pass, and it never needs `--if-merged-publishes`; fleet's `version-check-if-merged` warns where a repo has not opted in.
+  A repo that opts in also builds what its merge would publish: where `as_main_publish` is yes, the pull
+  request's `version-check` hands `as_main_version` and `as_main_mode` to every job that reads its version
+  (the build, the notes, the 10.9 jobs, the key scan), and sets its own `publish` to no explicitly rather
+  than relying on `release-decision.sh` answering not-main, so the pull request tests the version main's
+  push will cut (QUEUE 385; Ghidra's `release.yml` is the worked example). It rides on the same opt-in as
+  `--if-merged-publishes`: a repo adopts both together, never one before the other.
   Repos opt in once the shadow has seen 20 pull request runs across 10 repos with no false positive,
   or after 7 days.
   The one exception is a **pins-only release**: since
