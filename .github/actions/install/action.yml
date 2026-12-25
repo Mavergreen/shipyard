@@ -269,6 +269,10 @@ runs:
           echo "::warning::'$ref' names no shipyard release, so SHIPYARD_VERSION is unset and packaging a .pkg here will fail -- pin install@v1 or an exact @vX.Y.Z"
         fi
         echo "version=$ver" >> "$GITHUB_OUTPUT"
+        # spec: scripts/own-mavergreen-prefix.sh -- the runner user owns the prefix, so nothing after this
+        #       step needs sudo, a build that scrubs CI from its environment included; the action's own
+        #       copy, since a pinned older release's source may predate it
+        sh "$root/scripts/own-mavergreen-prefix.sh"
         p="$(sh "$src/scripts/install-shipyard-prefix.sh" ${ver:+--version "$ver"})"
         sd="$p/share/cmake/MavericksShipyard"
         {

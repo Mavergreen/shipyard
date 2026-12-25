@@ -176,6 +176,43 @@ unwritable_prefix() {
   [ ! -e "$WORK/sudo.log" ] || { cat "$WORK/sudo.log"; return 1; }
   grep -qF 'fetch_clang22: outside CI it tries sudo -n only when asked: set MAVERGREEN_ALLOW_SUDO=1' "$WORK/err" || { cat "$WORK/err"; return 1; }
 }
+# spec: scripts/own-mavergreen-prefix.sh -- a build that scrubs its environment (env -i, as Recaulk's fixture-exec.sh)
+#       loses CI, so it never asks for sudo; on a runner whose prefix install@v1 made the runner user's it still
+#       provisions into the prefix, at the path the build that kept CI resolves (Recaulk run 51688822113)
+@test 'linux: a scrubbed environment provisions into the prefix install@v1 owns for the runner user, with no sudo, where a CI build does' {
+  [ "$(id -u)" -ne 0 ] || skip 'root can always make the prefix'
+  unwritable_prefix
+  export SOURCE_DATE_EPOCH=1700000000 SHIPYARD_FETCH_TRIES=1 SHIPYARD_FETCH_BACKOFF=0 MAVERGREEN_PKG_CACHE="$WORK/pkgs"
+  STEVEDORE="$(sh "$BATS_TEST_DIRNAME/../scripts/fetch_stevedore.sh")"; export STEVEDORE
+  clang22_pkg
+  mkdir -p "$WORK/bin"
+  # a recording sudo standing in for root, which may write under the unwritable $WORK/ro
+  cat > "$WORK/bin/sudo" <<SUDO
+#!/bin/sh
+echo "sudo \$*" >> "$WORK/sudo.log"
+[ "\$1" = -n ] && shift
+chmod 755 "$WORK/ro"; rc=0; "\$@" || rc=\$?; chmod 555 "$WORK/ro"; exit \$rc
+SUDO
+  chmod 755 "$WORK/bin/sudo"
+  mg="$WORK/ro/usr/local/mavergreen"
+  env CI=true PATH="$WORK/bin:$PATH" sh "$BATS_TEST_DIRNAME/../scripts/own-mavergreen-prefix.sh" --root "$WORK/ro" 2> "$WORK/err" \
+    || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
+  [ -O "$mg" ] && [ -O "$mg/.install-products" ] || { ls -ld "$mg" "$mg/.install-products"; chmod 755 "$WORK/ro"; return 1; }
+  grep -qx "sudo -n install -d -o $(id -u) -g $(id -g) $mg" "$WORK/sudo.log" || { cat "$WORK/sudo.log"; chmod 755 "$WORK/ro"; return 1; }
+  ! grep -q 'chown' "$WORK/sudo.log" || { cat "$WORK/sudo.log"; chmod 755 "$WORK/ro"; return 1; }
+  rm -f "$WORK/sudo.log"
+  out="$(env -i PATH="$WORK/bin:$PATH" HOME="$HOME" MAVERGREEN_PRODUCT_NAMES="$MAVERGREEN_PRODUCT_NAMES" \
+    MAVERGREEN_RELEASES="$MAVERGREEN_RELEASES" MAVERGREEN_TAR_CACHE="$MAVERGREEN_TAR_CACHE" MAVERGREEN_PKG_CACHE="$MAVERGREEN_PKG_CACHE" \
+    CLANG22_INSTALLED="$CLANG22_INSTALLED" SOURCE_DATE_EPOCH=1700000000 SHIPYARD_FETCH_TRIES=1 SHIPYARD_FETCH_BACKOFF=0 \
+    STEVEDORE="$STEVEDORE" CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
+  [ "$out" = "$CLANG22_INSTALLED" ] || { echo "$out"; cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
+  [ ! -e "$HOME/.cache/mavergreen-clang22" ] || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
+  [ ! -e "$WORK/sudo.log" ] || { cat "$WORK/sudo.log"; chmod 755 "$WORK/ro"; return 1; }
+  # the build that kept CI resolves the same clang22, so fixture-honesty compares like with like
+  ci="$(env CI=true PATH="$WORK/bin:$PATH" CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
+  chmod 755 "$WORK/ro"
+  [ "$ci" = "$out" ] || { echo "CI: $ci; scrubbed: $out"; return 1; }
+}
 @test 'linux: with no sudo, a clang22 already at the pinned release in the prefix is used' {
   unwritable_prefix
   chmod 755 "$WORK/ro"; tools_at "$CLANG22_INSTALLED" 22.1.8-mavericks.99; chmod 555 "$WORK/ro"

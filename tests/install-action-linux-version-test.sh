@@ -13,9 +13,11 @@ set -eu
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/install-linux-version.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 mkdir -p "$w/bin"; printf '#!/bin/sh\nexit 128\n' > "$w/bin/git"; chmod +x "$w/bin/git"
+printf '#!/bin/sh\necho own "$*" >> "%s/order"\n' "$w" > "$w/bin/own-stub"
 cat > "$w/bin/install-stub" <<EOF
 #!/bin/sh
 printf '%s\n' "\$*" > "$w/stub-args"
+echo install >> "$w/order"
 mkdir -p "$w/mg/bin"; printf '#!/bin/sh\necho stub cmake\n' > "$w/mg/bin/shipyard-cmake"; chmod +x "$w/mg/bin/shipyard-cmake"
 echo "$w/mg/shipyard"
 EOF
@@ -30,14 +32,17 @@ PY
 bad=0
 run() {  # $1 = github.action_ref  $2 = GITHUB_WORKSPACE
   sed -e "s|\${{ github.action_ref }}|$1|g" -e "s|sh \"\$src/scripts/install-shipyard-prefix.sh\"|sh \"$w/bin/install-stub\"|" \
-    "$w/step" > "$w/step.sh"
+    -e "s|sh \"\$root/scripts/own-mavergreen-prefix.sh\"|sh \"$w/bin/own-stub\"|" "$w/step" > "$w/step.sh"
+  grep -q own-stub "$w/step.sh" || { echo "FAIL: the off-macOS step no longer runs sh \"\$root/scripts/own-mavergreen-prefix.sh\""; exit 1; }
   grep -q install-stub "$w/step.sh" && ! grep -q 'sh "$src/scripts/install-shipyard-prefix.sh"' "$w/step.sh" || { echo "FAIL: the off-macOS step no longer runs sh \"\$src/scripts/install-shipyard-prefix.sh\""; exit 1; }
-  : > "$w/env"; : > "$w/path"; : > "$w/stub-args"
+  : > "$w/env"; : > "$w/path"; : > "$w/stub-args"; : > "$w/order"
   env PATH="$w/bin:$PATH" GITHUB_ACTION_PATH="$root/.github/actions/install" GITHUB_ENV="$w/env" GITHUB_PATH="$w/path" GITHUB_OUTPUT="$w/output" INPUT_VERSION= \
     GITHUB_WORKSPACE="$2" bash "$w/step.sh" > "$w/out" 2>&1 \
     || { echo "FAIL: the off-macOS step failed (ref '$1'):"; sed 's/^/    | /' "$w/out"; bad=1; }
 }
 run v1.2.3 "$w/consumer"
+[ "$(cat "$w/order")" = "$(printf 'own \ninstall')" ] \
+  || { echo "FAIL: the off-macOS step must hand the prefix to the runner user, with no arguments, before it installs shipyard into it; ran: $(cat "$w/order")"; bad=1; }
 grep -qx 'SHIPYARD_VERSION=1.2.3' "$w/env" || { echo "FAIL: an exact pin must export SHIPYARD_VERSION=1.2.3"; bad=1; }
 [ "$(cat "$w/stub-args")" = "--version 1.2.3" ] || { echo "FAIL: an exact pin must install shipyard --version 1.2.3; got '$(cat "$w/stub-args")'"; bad=1; }
 grep -qx "MavericksShipyard_DIR=$w/mg/shipyard/share/cmake/MavericksShipyard" "$w/env" || { echo "FAIL: MavericksShipyard_DIR must name the installed config's directory"; bad=1; }

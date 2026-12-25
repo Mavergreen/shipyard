@@ -118,6 +118,15 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   passwordless sudo was used silently (pet-power-plant, 2026-12-24). Revisit if a CI other than GitHub's
   leaves `CI` unset.
 
+  **On a Linux runner the prefix is the runner user's.** install@v1 first runs
+  `own-mavergreen-prefix.sh`, which makes `/usr/local/mavergreen` and its `.install-products` the runner
+  user's (`install -d -o`, those two directories only, never a recursive chown). So nothing after install
+  needs sudo, and a build that scrubs `CI` from its environment (`env -i`, as Recaulk's fixture-honesty build
+  does) still provisions into the prefix with path parity, as its own build job does. Without it, the two
+  provisioned to different places and their input keys differed (Recaulk run 51688822113). On a persistent
+  self-hosted runner the prefix stays that user's after the job, accepted. Revisit when input keys stop
+  reading whichever SDKs the host has installed (QUEUE 271).
+
   The updater is no exception: `build_updater.sh` builds it on Linux, a modern Mac and 10.9 alike
   ("The updater builds with clang22"). Package tests read the pkg with `pkg_read.sh` (`list`, `facts`,
   `plist`, `payload`), never `pkgutil`, `lsbom` or PlistBuddy, so they run on Linux too.

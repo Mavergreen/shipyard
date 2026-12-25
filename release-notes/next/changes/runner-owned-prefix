@@ -1,0 +1,1 @@
+In GitHub Actions on Linux, the install step now makes /usr/local/mavergreen yours, so a build with a cleaned environment finds Clang and SDKs where the rest of the job does.
