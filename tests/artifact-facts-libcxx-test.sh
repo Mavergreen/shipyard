@@ -155,14 +155,15 @@ for _ in range(ncmds):
     o += size
 open(sys.argv[1], 'wb').write(b)
 PY2
-# a std:: API no hidden start was found behind, loading a name two images with copies share: B and R need a copy read
+# spec: scripts/check-artifact-conformance.sh "no-hidden-code" -- B and R need a copy read, so a std:: API no hidden
+#       start was found behind, loading a name two images with copies share, gets neither
 printf 'void _ZNSt3__14coutE(void);\nvoid _ZN1a1fENSt3__112basic_stringIcEE(void) { _ZNSt3__14coutE(); }\n' > nhapi.c
 build -O2 -dynamiclib -install_name @rpath/libnhapi.dylib -Wl,-x nhapi.c stubs/oslibcxx.dylib stubs/libdup.dylib -o src/lib/libnhapi.dylib
-# a hidden function in a code section of its own
+# spec: scripts/macho-libcxx.sh "no-hidden-code" -- a hidden function in a code section of its own has a start too
 printf 'void _ZNSt3__14coutE(void);\n__attribute__((noinline, section("__TEXT,__mytext,regular,pure_instructions"))) static int hs(int x) { _ZNSt3__14coutE(); return x * 3; }\nint api(int x) { return hs(x) + 1; }\n' > sect.c
 build -O2 -dynamiclib -install_name @rpath/libsect.dylib -Wl,-x sect.c stubs/oslibcxx.dylib -o src/lib/libsect.dylib
-# an absolute external at a hidden function's start is no definition there: built twice, the second time with the
-# absolute symbol at the address the first build gave the hidden function
+# spec: scripts/macho-libcxx.sh "no-hidden-code" -- only a symbol defined in a section marks a function: an absolute
+#       external at a hidden function's start is none, so this is built twice, the second time with it at that address
 mkabs() { printf '\t.text\n\t.globl _api\n_api:\tcallq _hid\n\tretq\n_hid:\tmovl $3, %%eax\n\tretq\n\t.globl _abs\n_abs = %s\n' "$1" > abs.s
   build -dynamiclib -install_name @rpath/libabs.dylib -Wl,-x abs.s stubs/oslibcxx.dylib -o src/lib/libabs.dylib; }
 mkabs 0

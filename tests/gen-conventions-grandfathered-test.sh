@@ -160,7 +160,8 @@ printf '\317\372\355\376\014\000\000\001\000\000\000\000\006\000\000\000\000\000
 cp "$ls/usr/local/mavergreen/lima/lib/libpub.dylib" "$ls/usr/local/mavergreen/lima/lib/libpriv.dylib"
 cp "$ls/usr/local/mavergreen/lima/lib/libpub.dylib" "$ls/usr/local/mavergreen/lima/lib/libji.dylib"
 cp "$ls/usr/local/mavergreen/lima/lib/libpub.dylib" "$ls/usr/local/mavergreen/lima/lib/libjv.dylib"
-# LC_FUNCTION_STARTS at byte 32: one entry, ULEB128 0x3a0, then the terminator
+# spec: scripts/macho-libcxx.sh "no-hidden-code" -- the stub's LC_FUNCTION_STARTS is at byte 32: one entry, ULEB128
+#       0x3a0 (its export's address), then the terminator
 { cat "$ls/usr/local/mavergreen/lima/lib/libpub.dylib"; printf '\240\007\000\000'; } > "$ls/usr/local/mavergreen/lima/lib/libnhpub.dylib"
 "$STEVEDORE" component --root "$ls" --identifier dev.mavergreen.lima.lib --version 1 --install-location / \
   --mtime 1700000000 --out "$work/src/lima.release/lima-lib-1.pkg" >/dev/null || { echo "FAIL: stevedore could not build lima's library pkg"; exit 1; }
