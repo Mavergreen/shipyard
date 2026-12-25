@@ -15,7 +15,7 @@ w="$(mktemp -d "${TMPDIR:-/tmp}/guard-exempt-test.XXXXXX")"; trap 'rm -rf "$w"' 
 # spec: scripts/objc-reference-dir.sh header -- laid out as an install, with a staged reference set, so nothing is fetched.
 mkdir -p "$w/scripts/lib"; cp "$here/../scripts/lib/mach-nm.sh" "$w/scripts/lib/"
 mkdir -p "$w/scripts" "$w/bin" "$w/repo" "$w/build/bin" "$w/reference/objc"
-for s in assert_binary_compatible.sh sdk-pins.sh deviations.sh deviation-reason.sh objc-reference-dir.sh fetch_drydock.sh objc-compat.sh; do
+for s in assert_binary_compatible.sh sdk-pins.sh deviations.sh deviation-reason.sh objc-exceptions.sh objc-reference-dir.sh fetch_drydock.sh objc-compat.sh; do
   cp "$here/../scripts/$s" "$w/scripts/"
 done
 cat > "$w/scripts/macho-slices.sh" <<'EOF'

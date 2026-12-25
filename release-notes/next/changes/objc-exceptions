@@ -1,0 +1,1 @@
+A product's own Objective-C check now excuses exactly the reviewed exceptions that the compatibility check excuses.

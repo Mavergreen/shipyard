@@ -15,7 +15,8 @@
 #          cannot-measure. Each run measures afresh; no earlier report is an input. Opted in, a declared
 #          "- objc-api:<glob>: evidence=<file>#<record id> <review reason>" deviation whose glob matches
 #          the file's path RELATIVE TO MAVERGREEN_OBJC_ROOT hands that reviewed record (a plain file
-#          inside MAVERICKS_DEVIATIONS_ROOT) to the analyzer, which excuses the one blocking finding the
+#          inside MAVERICKS_DEVIATIONS_ROOT; scripts/objc-exceptions.sh prints the list, so a product's own
+#          strict run reads the same one) to the analyzer, which excuses the one blocking finding the
 #          record names exactly -- artifact, site, receiver, kind, selector, digests, basis, reviewer,
 #          the declared reason and a retirement condition (Drydock's src/objc/main.m "objc-api scoped
 #          deviations"); the finding stays in the report, and the guard says which deviation applied.
@@ -332,32 +333,15 @@ shipyard_objc() {  # $1 binary, $2 report
 }
 
 # spec: scripts/assert_binary_compatible.sh header -- the objc-api deviations whose declared glob matches the
-#       binary's path relative to the shipped root, through the common matcher, become the analyzer's
-#       --exceptions list, "EVIDENCE<TAB>RECORD_ID<TAB>REVIEW_REASON" per line, EVIDENCE the physical path of a
-#       plain file inside MAVERICKS_DEVIATIONS_ROOT. Any other evidence path is cannot-measure: an exception's
-#       proof lives in the repo that declares it.
+#       binary's path relative to the shipped root become the analyzer's --exceptions list, as
+#       scripts/objc-exceptions.sh prints it: the one list a product's own strict run reads too.
 shipyard_objc_exceptions() {  # $1 binary
   : > "$work/exceptions"
   _oe_root="$(cd "${MAVERGREEN_OBJC_ROOT:-$(dirname "$1")}" 2>/dev/null && pwd -P)" || return 0
   _oe_bin="$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"
   case "$_oe_bin" in "$_oe_root"/*) _oe_rel="${_oe_bin#"$_oe_root"/}" ;; *) return 0 ;; esac
-  _oe_devs="$(cd "$devs_root" && pwd -P)"
-  _oe_tab="$(printf '\t')"
-  shipyard_deviation_reasons "$work/devs" objc-api "$_oe_rel" > "$work/objc-api"
-  while IFS= read -r _oe_line; do
-    _oe_ref="${_oe_line%% *}"; _oe_ref="${_oe_ref#evidence=}"; _oe_why="${_oe_line#* }"
-    _oe_path="${_oe_ref%#*}"; _oe_id="${_oe_ref##*#}"
-    case "$_oe_path" in
-      /*|..|../*|*/..|*/../*) shipyard_die "objc-api:$_oe_rel names evidence $_oe_path outside $devs_root" ;;
-    esac
-    case "$_oe_line" in *"$_oe_tab"*) shipyard_die "objc-api:$_oe_rel: a tab in the declaration" ;; esac
-    _oe_file="$devs_root/$_oe_path"
-    [ -f "$_oe_file" ] && [ ! -L "$_oe_file" ] \
-      || shipyard_die "objc-api:$_oe_rel names evidence $_oe_path, which is not a plain file in $devs_root"
-    _oe_dir="$(cd "$(dirname "$_oe_file")" && pwd -P)"
-    case "$_oe_dir/" in "$_oe_devs"/*) ;; *) shipyard_die "objc-api:$_oe_rel names evidence $_oe_path, which resolves outside $devs_root" ;; esac
-    printf '%s\t%s\t%s\n' "$_oe_dir/$(basename "$_oe_file")" "$_oe_id" "$_oe_why" >> "$work/exceptions"
-  done < "$work/objc-api"
+  sh "$SELF/objc-exceptions.sh" "$devs_root" "$_oe_rel" > "$work/exceptions" \
+    || shipyard_die "the objc-api deviations for $_oe_rel cannot be read (objc-exceptions.sh said why above)"
 }
 
 fail=0; checked=0; excused=0; measured=0

@@ -571,8 +571,9 @@ shipyard's facilities rather than trusting the runner:
     resolve through the artifact's dSYM when `MAVERGREEN_OBJC_DSYM` names it. Opted in,
     `MAVERICKS_POST_10_9_SELECTORS` and `MAVERICKS_ALLOW_SELECTORS` fail when set (a selector string neither
     proves a send nor proves a guard), and a guarded send is excused only by a reviewed
-    `- objc-api:<glob>: evidence=<file>#<record id> <reason>` deviation; not opted in, an analyzer knob fails
-    rather than be ignored. The default flips once every family product's binaries have been measured, with
+    `- objc-api:<glob>: evidence=<file>#<record id> <reason>` deviation; a product's own strict run passes the
+    analyzer `--exceptions` from `sh "$SHIPYARD_SCRIPTS/objc-exceptions.sh" ROOT NAME`, the guard's own list,
+    never a copy of its parser. Not opted in, an analyzer knob fails rather than be ignored. The default flips once every family product's binaries have been measured, with
     today's findings grandfathered (maintainer, 2026-11-07).
 
     **Renovate carries reviewed Objective-C evidence.** A crate bump that moves no cited byte keeps its
