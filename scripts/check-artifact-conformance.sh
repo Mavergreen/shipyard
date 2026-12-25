@@ -775,7 +775,7 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
        return (nh > 1) ? "?" : hits }
      # spec: scripts/elf-libcxx.sh "DT_NEEDED" -- an ELF program names a library by soname, with no path: the C
      #       library, its loader and the pieces glibc and the BSDs split it into are the OS'"'"'s, as /usr/lib/ is a Mac'"'"'s
-     function oselfso(l) { return l !~ /\// && (l ~ /^(libc|libm|libpthread|libdl|librt|libutil|libresolv|libanl|libthr|libexecinfo|libgcc_s)\.so(\.[0-9]+)*$/ || l ~ /^ld-(linux|elf)[-a-z0-9_.]*\.so(\.[0-9]+)*$/) }
+     function oselfso(l) { return l !~ /\// && (l ~ /^(libc|libm|libpthread|libdl|librt|libutil|libresolv|libanl|libthr|libexecinfo|libgcc_s|libcxxrt)\.so(\.[0-9]+)*$/ || l ~ /^libc\.musl-[a-z0-9_]+\.so\.[0-9]+$/ || l ~ /^ld-(linux|elf|musl)[-a-z0-9_.]*\.so(\.[0-9]+)*$/) }
      function anyg(k,   m, i, cand) { m = split(substr(amb, 2), cand, SUBSEP)
        for (i = 1; i <= m; i++) if (g[k, cand[i]]) return 1
        return 0 }
@@ -808,7 +808,8 @@ while read -r kind file arch path other extra; do
   fi
   dev="'- libcxx-boundary:$p: <reason>; exit: <how it goes away>' under INGREDIENTS.md's ## Conformance deviations"
   how="$lcx_how"
-  if shipyard_host_archive_parse "$file" >/dev/null; then
+  # spec: scripts/elf-libcxx.sh "QUEUE 380" -- the ELF fix only for an ELF program: a host archive's Mach-O is 10.9 payload
+  if grep -q "^host-elf $file $path " "$facts"; then
     how="link every program and library that passes std objects to another on one shared libc++.so.1 (and libc++abi.so.1), each NEEDing it, or declare"
   fi
   case "$kind" in

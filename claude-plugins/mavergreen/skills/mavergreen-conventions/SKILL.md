@@ -2925,11 +2925,15 @@ across a boundary with a system framework (which binds the system libc++), or wh
   twin, reads each program a Linux or BSD host archive carries (an executable or shared object under `bin/` or
   `libexec/`, or any `.so`), and `artifact-facts.sh` emits the same facts for it: the same two lists, each name
   less its Mach-O underscore, in `.symtab` or `.dynsym`; std exports from `.dynsym`; each `DT_NEEDED` soname as a
-  load, resolved to an image by soname or basename; no `.symtab` as no local symbol. ELF has no function starts,
-  so there is no `no-hidden-code`. A `libc++.so` or `libc++abi.so` may export `std::`, and the C library's own
-  sonames (glibc's pieces and loader, `libgcc_s`, the BSDs' `libthr` and `libexecinfo`) are the OS's. An
-  `ET_EXEC`, or an `ET_DYN` with a `PT_INTERP`, is an executable; any other `ET_DYN` a library. A finding names
-  the ELF fix: one shared `libc++.so.1` and `libc++abi.so.1` that every image passing std objects NEEDs. The
+  load, resolved to an image by soname or basename; a `.dynsym` name less its `@version`. No local symbol means no
+  `.symtab`, or one `strip -x` left with its globals alone (the linker's own `_DYNAMIC` and the like do not count).
+  A C image imports the C library's own `__cxa_atexit`, `__cxa_finalize` and `__cxa_thread_atexit_impl` (crtbegin,
+  `atexit`, Rust's std), so those do not mark C++. ELF has no function starts, so there is no `no-hidden-code`. A
+  `libc++.so` or `libc++abi.so` may export `std::`, and the C library's own sonames (glibc's pieces and loader,
+  musl's, `libgcc_s`, the BSDs' `libthr`, `libexecinfo` and `libcxxrt`) are the OS's. A static libstdc++ defines
+  some of libc++'s own names, so it reads as a copy: a second C++ runtime all the same. An
+  `ET_EXEC`, or an `ET_DYN` with a `PT_INTERP`, is an executable; any other `ET_DYN` a library (so a static PIE
+  reads as one). An ELF program's finding names the ELF fix: one shared `libc++.so.1` and `libc++abi.so.1` that every image passing std objects NEEDs. The
   template-instantiation blind spot is the same, and a fixture holds it. llvm-22's
   `build/check-images-linux.sh` was the seed, and it calls this script instead of keeping its copy. Revisit
   if the family stops shipping Linux host archives.

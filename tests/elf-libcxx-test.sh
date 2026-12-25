@@ -12,9 +12,12 @@ fail() { echo "FAIL: $*"; bad=1; }
 CL="$(sh "$here/../scripts/fetch_clang22.sh" "$here/../components/clang22")"
 NM="$CL/bin/llvm-nm"; READOBJ="$CL/bin/llvm-readobj"; export NM READOBJ
 # spec: scripts/elf-libcxx.sh "stand-in" -- stand-in libraries carry the sonames, so no Linux sysroot is needed
+# spec: scripts/elf-libcxx.sh "no-symtab" -- every image a linker makes from real code keeps some local symbol; each
+#       fixture gets one, so only a strip removes it
 cc() { _a="$1"; shift; "$CL/bin/clang" --no-default-config "--target=$_a-unknown-linux-gnu" -fPIC -nostdlib -fuse-ld=lld \
-  "--ld-path=$CL/bin/ld.lld" "$@"; }
+  "--ld-path=$CL/bin/ld.lld" "$@" "$w/local.c"; }
 cd "$w"
+printf '__attribute__((used)) static int keep_local = 1;\n' > local.c
 for s in libc++.so.1 libc++abi.so.1; do
   printf 'int stub_%s;\n' "$(echo "$s" | tr -c 'a-z0-9\n' _)" > s.c; cc x86_64 -shared "-Wl,-soname,$s" s.c -o "$s"
 done
@@ -29,6 +32,9 @@ printf '__attribute__((visibility("hidden"))) int n __asm__("_ZSt7nothrow") = 0;
 printf 'int f(void) { return 1; }\n' > plain.c
 printf '%s\nvoid b(void) __asm__("_ZNSt3__117bad_function_callD1Ev"); void b(void) {}\n' "$API" > inline.c
 printf '__attribute__((weak)) void w(void) __asm__("_ZN1a1gENSt3__112basic_stringIcEE"); void w(void) {}\n' > weak.c
+printf 'extern __attribute__((weak)) void fin(void *) __asm__("__cxa_finalize");\nint at(void (*)(void *), void *, void *) __asm__("__cxa_atexit");\nstatic void d(void *p) { (void)p; }\nint f(void) { if (fin) fin(0); return at(d, 0, 0); }\n' > cimports.c
+printf 'int __gxx_personality_v0(void);\nint f(void) { return __gxx_personality_v0(); }\n' > pers.c
+printf 'V_1 { global: *; };\n' > v.map
 printf 'extern __attribute__((weak)) int gc __asm__("_ZNSt3__116generic_categoryEv");\nint f(void) { return &gc != 0; }\n' > weakref.c
 L="libc++.so.1 libc++abi.so.1"
 # shellcheck disable=SC2086
@@ -40,6 +46,13 @@ cc x86_64 -shared -Wl,-soname,libtmpl.so.1 tmpl.c $L -o libtmpl.so.1
 cc x86_64 -shared -Wl,-soname,libnothrow.so.1 nothrow.c $L -o libnothrow.so.1
 cc x86_64 -shared -Wl,-soname,libguard.so.1 -Wl,--strip-all guard.c $L -o libstripped.so.1
 cc x86_64 -shared -Wl,-soname,libplain.so.1 plain.c -o libplain.so.1
+"$CL/bin/clang" --no-default-config --target=x86_64-unknown-linux-gnu -fPIC -nostdlib -fuse-ld=lld "--ld-path=$CL/bin/ld.lld" \
+  -shared -Wl,-soname,libdynonly.so.1 clean.c $L -o libdynonly.so.1
+cc x86_64 -shared -Wl,-soname,libcimports.so.1 -Wl,--strip-all cimports.c -o libcimports.so.1
+cc x86_64 -shared -Wl,-soname,libpers.so.1 pers.c -o libpers.so.1
+cc x86_64 -shared -Wl,-soname,libguard.so.1 guard.c $L -o libguardx.so.1
+"$CL/bin/llvm-strip" -x libguardx.so.1
+cc x86_64 -shared -Wl,-soname,libown.so.1 -Wl,--version-script,v.map -Wl,--strip-all own.c $L -o libownv.so.1
 cc x86_64 -shared -Wl,-soname,libinline.so.1 inline.c $L -o libinline.so.1
 cc x86_64 -shared -Wl,-soname,libweak.so.1 weak.c $L -o libweak.so.1
 cc x86_64 -shared -Wl,-soname,libweakref.so.1 weakref.c $L -o libweakref.so.1
@@ -68,6 +81,14 @@ want libnothrow.so.1 "x86_64 image libnothrow.so.1 stateless 0 symtab|x86_64 loa
 want libstripped.so.1 "x86_64 image libguard.so.1 no-guard 1 no-symtab|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" \
   "with .symtab stripped the local guard cannot be read"
 want libplain.so.1 "" "an image that is not C++ prints nothing"
+want libdynonly.so.1 "x86_64 image libdynonly.so.1 no-guard 0 no-symtab|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" \
+  "the linker's own _DYNAMIC is no local symbol of the image's code"
+want libcimports.so.1 "" "a C library's own __cxa_atexit and __cxa_finalize (crtbegin, atexit) do not make an image C++"
+want libpers.so.1 "x86_64 image libpers.so.1 no-guard 0 symtab|" "__gxx_personality_v0 marks C++"
+want libguardx.so.1 "x86_64 image libguard.so.1 no-guard 1 no-symtab|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" \
+  "strip -x keeps .symtab with its globals alone: the guard cannot be read (review of 33f467a9)"
+want libownv.so.1 "x86_64 image libown.so.1 guard 1 no-symtab|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" \
+  "a versioned .dynsym export (name@@V_1) is read less its version"
 want libinline.so.1 "x86_64 image libinline.so.1 no-guard 2 symtab|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" \
   "a name libc++ headers define inline (libcxx-own-exports-inline.txt) is no sign of a copy"
 want libweak.so.1 "x86_64 image libweak.so.1 no-guard 0 symtab|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" \

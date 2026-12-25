@@ -6,7 +6,9 @@
 #          clang22's, else llvm-readobj on PATH.
 #          macho-libcxx.sh's twin for an ELF executable or shared object (QUEUE 380), so conformance's
 #          libcxx-boundary kinds judge a Linux or BSD host archive as they judge a pkg. When FILE is C++ (it
-#          defines or imports a std::__1 or __cxa_ symbol, or NEEDs a libc++.so or libc++abi.so), it prints
+#          defines or imports a std::__1 symbol, __gxx_personality_v0, or a __cxa_ symbol that is not the C library's own
+#          __cxa_atexit, __cxa_finalize or __cxa_thread_atexit(_impl), or NEEDs a libc++.so or libc++abi.so; a .dynsym
+#          name is read less its @version), it prints
 #            "<arch> image <soname|-> <guard|stateless|no-guard> <std exports> <symtab|no-symtab>"
 #          and one "<arch> loads <soname>" per DT_NEEDED entry, in order. arch is x86_64, arm64 or riscv64
 #          (e_machine 62, 183, 243), as conformance names them.
@@ -15,8 +17,12 @@
 #          generic_category or its guard, or one of those own exports, in .symtab or .dynsym; stateless, the
 #          only such names it defines are new.cpp's; std exports, its global non-weak defined .dynsym symbols
 #          that name St3__1. A copy that brought only template instantiations is not seen: the design limit
-#          macho-libcxx.sh states, shared.
-#          no-symtab: it has no .symtab, so a guard, always local, cannot be read. ELF has no
+#          macho-libcxx.sh states, shared. So is a stripped program that links libc++ and libc++abi statically with
+#          every C++ symbol hidden: it imports nothing that marks it C++. libstdc++ defines some of the same names
+#          (std::logic_error's constructors and the like), so a static libstdc++ reads as a copy: a second C++
+#          runtime all the same, under libc++'s name.
+#          no-symtab: it keeps no defined local symbol (no .symtab, or strip -x left its globals alone; the linker's own
+#          _DYNAMIC and the like aside), so a guard, always local, cannot be read. ELF has no
 #          LC_FUNCTION_STARTS, so there is no no-hidden-code here.
 #          Exit 0; 1 if FILE is not an ELF executable or shared object (a static archive or an object is not
 #          one); 2 on a usage error; 4 if a reader or a marker list is missing, or a reader failed.
@@ -41,7 +47,7 @@ if [ -z "${READOBJ:-}" ]; then
   fi
 fi
 _tmp="${TMPDIR:-/tmp}"
-t="$(mktemp -d "${_tmp%/}/elf-libcxx.XXXXXX")"; trap 'rm -rf "$t"' EXIT  # template: 10.9 BSD mktemp requires one
+t="$(mktemp -d "${_tmp%/}/elf-libcxx.XXXXXX")" || exit 4; trap 'rm -rf "$t"' EXIT  # template: 10.9 BSD mktemp requires one
 : > "$t/err"
 reader_died() { echo "elf-libcxx: $1 could not read $f" >&2; cat "$t/err" >&2; exit 4; }
 for _r in "$NM" "$READOBJ"; do
@@ -68,13 +74,17 @@ awk -v a="$a" -v own="$SELF/libcxx-own-exports.txt" -v inl="$SELF/libcxx-own-exp
   BEGIN { while ((getline x < own) > 0) if (x !~ /^#/) { sub(/^_/, "", x); mark[x] = 1 } close(own)
           while ((getline x < inl) > 0) if (x !~ /^#/) { sub(/^_/, "", x); delete mark[x] } close(inl) }
   FILENAME ~ /\/re$/ {
-    if ($0 ~ /^ *\[ *[0-9]*\] \.symtab /) symtab = 1
     if ($0 ~ /\((NEEDED|SONAME)\)/ && match($0, /\[.*\]$/)) {
       v = substr($0, RSTART + 1, RLENGTH - 2)
       if ($0 ~ /\(SONAME\)/) id = v; else { loads[++nl] = v; if (v ~ /^libc\+\+(abi)?\.so(\.[0-9]+)*$/) cxx = 1 } }
     next }
-  { n = $NF; t = (NF >= 3) ? $(NF - 1) : $1
-    if (n ~ /St3__1/ || n ~ /^__cxa_/) cxx = 1
+  { n = $NF; t = (NF >= 3) ? $(NF - 1) : $1; sub(/@.*/, "", n)
+    # spec: scripts/elf-libcxx.sh "C library" -- an ELF C image imports the C library'"'"'s own __cxa_ functions (crtbegin'"'"'s
+    #       __cxa_finalize, atexit'"'"'s __cxa_atexit, Rust'"'"'s __cxa_thread_atexit_impl), so only the others mark C++
+    if (n ~ /St3__1/ || n == "__gxx_personality_v0" || (n ~ /^__cxa_/ && n !~ /^__cxa_(atexit|finalize|thread_atexit(_impl)?)$/)) cxx = 1
+    # spec: scripts/elf-libcxx.sh "no-symtab" -- strip -x keeps .symtab with its globals alone: a guard is readable only
+    #       where a defined local symbol is kept, the linker'"'"'s own (_DYNAMIC and the like) aside
+    if (FILENAME ~ /\/sym$/ && t ~ /^[a-z]$/ && t != "w" && t != "v" && n !~ /^(_DYNAMIC|_GLOBAL_OFFSET_TABLE_|__GNU_EH_FRAME_HDR|_TLS_MODULE_BASE_|__dso_handle)$/) symtab = 1
     if (t == "U" || t == "w" || t == "v") next
     if (n ~ /^_ZGVZNSt3__116generic_categoryEvE/ || n == "_ZNSt3__116generic_categoryEv") guard = 1
     else if (n == "_ZSt17__throw_bad_allocv" || n == "_ZSt7nothrow") stateless = 1
