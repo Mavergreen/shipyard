@@ -1,0 +1,1 @@
+A build now warns when it uses a header or library from the build machine itself instead of one for Mac OS X 10.9.
