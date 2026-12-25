@@ -2937,8 +2937,10 @@ across a boundary with a system framework (which binds the system libc++), or wh
   reads as one). An ELF program's finding names the ELF fix: one shared `libc++.so.1` and `libc++abi.so.1` that every image passing std objects NEEDs. The
   template-instantiation blind spot is the same, and a fixture holds it. It reads with `NM` and `READOBJ`
   (clang22's `llvm-nm` and `llvm-readobj`) when given, else the ones beside an `llvm-` `NM` or in an installed
-  clang22; a job with none (a Go or C product's, a Mac's whose `nm` has no `llvm-readobj` beside it) gets
-  shipyard's own pinned clang22 through `fetch_clang22.sh`, and a fetch that fails stops the release. llvm-22's
+  clang22. Each reader a job neither gives nor has (a Go or C product's job; clang-22's `collect`, whose `NM` is an
+  `llvm-nm` alone in a directory; a Mac's, whose `nm` has no `llvm-readobj` beside it) comes from shipyard's own
+  pinned clang22 through `fetch_clang22.sh`. A given reader is never replaced, and a fetch that fails stops the
+  release. llvm-22's
   `build/check-images-linux.sh` was the seed, and it calls this script instead of keeping its copy. Revisit
   if the family stops shipping Linux host archives. Measured over the latest host archive of the 15 products that
   ship one (2026-12-25): no finding once `libstdc++` counted as the OS's.

@@ -3,9 +3,9 @@
 #   usage: [NM=<nm>] [READOBJ=<llvm-readobj>] elf-libcxx.sh FILE
 #          NM as scripts/lib/mach-nm.sh finds it; READOBJ (an llvm-readobj or llvm-readelf, run with
 #          --elf-output-style=GNU) when set, else the llvm-readobj beside an llvm- NM, else an installed
-#          clang22's, else llvm-readobj on PATH. With neither NM nor READOBJ given, and no llvm-nm and llvm-readobj
-#          found that way, it fetches shipyard's pinned clang22 (fetch_clang22.sh ../components/clang22) and
-#          reads with its tools; a fetch that fails exits 4.
+#          clang22's, else llvm-readobj on PATH. Each reader not given and not found that way (an NM that is no
+#          llvm-nm counts as not found) is taken from shipyard's pinned clang22, fetched once through
+#          fetch_clang22.sh ../components/clang22; a given NM or READOBJ is never replaced, and a failed fetch exits 4.
 #          macho-libcxx.sh's twin for an ELF executable or shared object (QUEUE 380), so conformance's
 #          libcxx-boundary kinds judge a Linux or BSD host archive as they judge a pkg. When FILE is C++ (it
 #          defines or imports a std::__1 symbol, __gxx_personality_v0, or a __cxa_ symbol that is not the C library's own
@@ -49,14 +49,20 @@ if [ -z "${READOBJ:-}" ]; then
     done
   fi
 fi
-# spec: scripts/elf-libcxx.sh "QUEUE 380" -- a release job need not have clang22 (a Go or C product's, a Mac's whose nm
-#       has no llvm-readobj beside it): with neither reader given and one not found, shipyard's own pinned clang22
-#       is fetched for them, never skipped
-if [ -z "$_ro_given" ] && [ -z "$_nm_given" ] \
-   && { ! command -v "$READOBJ" >/dev/null 2>&1 || ! command -v "$NM" >/dev/null 2>&1 || case "$NM" in *llvm-nm) false ;; *) true ;; esac; }; then
+# spec: scripts/elf-libcxx.sh "QUEUE 380" -- a release job need not have clang22 (a Go or C product's; clang-22's collect,
+#       whose NM is an llvm-nm alone in a directory; a Mac's, whose nm has no llvm-readobj beside it): each reader not
+#       given and not found is taken from shipyard's own pinned clang22, fetched at most once; a given one is never replaced
+_cl=""
+fetched() {
+  [ -n "$_cl" ] && return 0
   _cl="$(sh "$SELF/fetch_clang22.sh" "$SELF/../components/clang22")" \
-    || { echo "elf-libcxx: no llvm-nm and llvm-readobj, and fetch_clang22.sh could not fetch shipyard's clang22" >&2; exit 4; }
-  NM="$_cl/bin/llvm-nm"; READOBJ="$_cl/bin/llvm-readobj"
+    || { echo "elf-libcxx: no $1 found, and fetch_clang22.sh could not fetch shipyard's clang22" >&2; exit 4; }
+}
+if [ -z "$_nm_given" ] && { ! command -v "$NM" >/dev/null 2>&1 || case "$NM" in *llvm-nm) false ;; *) true ;; esac; }; then
+  fetched llvm-nm; NM="$_cl/bin/llvm-nm"
+fi
+if [ -z "$_ro_given" ] && ! command -v "$READOBJ" >/dev/null 2>&1; then
+  fetched llvm-readobj; READOBJ="$_cl/bin/llvm-readobj"
 fi
 _tmp="${TMPDIR:-/tmp}"
 t="$(mktemp -d "${_tmp%/}/elf-libcxx.XXXXXX")" || exit 4; trap 'rm -rf "$t"' EXIT  # template: 10.9 BSD mktemp requires one

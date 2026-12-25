@@ -103,6 +103,14 @@ want libc++.so.1 "" "a stand-in with no C++ symbol and no libc++ NEEDED is not C
 _o="$(env -u NM -u READOBJ PATH=/usr/bin:/bin SHIPYARD_MG_PREFIX="$w/none" sh "$E" libguard.so.1 2>"$w/err" | tr '\n' '|')" || :
 [ "$_o" = "x86_64 image libguard.so.1 guard 1 symtab|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" ] \
   || fail "with no reader given or found, shipyard's clang22 is fetched to read it: got '$_o': $(cat "$w/err")"
+# spec: scripts/elf-libcxx.sh "QUEUE 380" -- clang-22's collect: NM an llvm-nm alone in a directory, READOBJ unset, no installed
+#       clang22: the readobj alone is fetched, and the given NM kept
+mkdir -p "$w/nmonly"; cp "$NM" "$w/nmonly/llvm-nm"
+_o="$(env -u READOBJ NM="$w/nmonly/llvm-nm" PATH=/usr/bin:/bin SHIPYARD_MG_PREFIX="$w/none" sh "$E" libguard.so.1 2>"$w/err" | tr '\n' '|')" || :
+[ "$_o" = "x86_64 image libguard.so.1 guard 1 symtab|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" ] \
+  || fail "a given NM with no llvm-readobj beside it fetches only READOBJ: got '$_o': $(cat "$w/err")"
+_rc=0; env -u READOBJ NM="$w/nonesuch" PATH=/usr/bin:/bin SHIPYARD_MG_PREFIX="$w/none" sh "$E" libguard.so.1 >/dev/null 2>&1 || _rc=$?
+[ "$_rc" = 4 ] || fail "a given NM that is missing is never replaced: exit 4, got $_rc"
 _rc=0; sh "$E" guard.o >/dev/null 2>&1 || _rc=$?; [ "$_rc" = 1 ] || fail "a relocatable object is not an image: exit 1, got $_rc"
 printf 'not elf\n' > text
 _rc=0; sh "$E" text >/dev/null 2>&1 || _rc=$?; [ "$_rc" = 1 ] || fail "a file that is not ELF exits 1, got $_rc"
