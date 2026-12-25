@@ -99,6 +99,10 @@ want libarm.so.1 "arm64 image libarm.so.1 guard 1 symtab|" "an aarch64 image is 
 want exe "x86_64 image - no-guard 0 symtab|x86_64 loads libguard.so.1|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" \
   "a program has no soname"
 want libc++.so.1 "" "a stand-in with no C++ symbol and no libc++ NEEDED is not C++"
+# spec: scripts/elf-libcxx.sh "QUEUE 380" -- a job with no clang22 (no reader given or found) reads with shipyard's own, fetched
+_o="$(env -u NM -u READOBJ PATH=/usr/bin:/bin SHIPYARD_MG_PREFIX="$w/none" sh "$E" libguard.so.1 2>"$w/err" | tr '\n' '|')" || :
+[ "$_o" = "x86_64 image libguard.so.1 guard 1 symtab|x86_64 loads libc++.so.1|x86_64 loads libc++abi.so.1|" ] \
+  || fail "with no reader given or found, shipyard's clang22 is fetched to read it: got '$_o': $(cat "$w/err")"
 _rc=0; sh "$E" guard.o >/dev/null 2>&1 || _rc=$?; [ "$_rc" = 1 ] || fail "a relocatable object is not an image: exit 1, got $_rc"
 printf 'not elf\n' > text
 _rc=0; sh "$E" text >/dev/null 2>&1 || _rc=$?; [ "$_rc" = 1 ] || fail "a file that is not ELF exits 1, got $_rc"
