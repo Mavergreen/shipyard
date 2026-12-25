@@ -742,11 +742,13 @@ nmacho="$(grep -c '^macho ' "$facts" || :)"
 #       each carry a copy. Otherwise it counts as a boundary for the no-local-symbol case. A grandfather line names the one kind it excuses: "B:<path>", or
 #       "A-stateless:<path>", an A only between two images whose copies are new.cpp's stateless pieces
 #       alone (macho-libcxx.sh's "stateless"), so it re-fires when either grows; never R or cannot-measure.
-#       A slice macho-libcxx.sh proves holds no hidden code ("no-hidden-code", QUEUE 369) may still hold libc++'s data
-#       alone, so it is at most stateless (coordinator ruling 2026-12-25): it takes part in A as a possible copy, an A
-#       that is never the grandfathered A-stateless kind, and where cannot-measure would fail it, S fails it instead,
-#       so the proof narrows a finding and never makes a pass. Revisit if the family stops counting stateless copies
-#       as findings: such a slice is then no-guard.
+#       A slice in which macho-libcxx.sh finds no hidden function start ("no-hidden-code", QUEUE 369) is a possible copy
+#       (coordinator ruling 2026-12-25): it takes part in A as one, an A that is never the grandfathered A-stateless
+#       kind; B and R, which need a copy read, never name it; and where cannot-measure would fail it, S fails it
+#       instead, so the finding narrows and never becomes a pass. Revisit if the family stops counting stateless
+#       copies as findings, or if either limit of the proof is closed: under lld, input code with no symbol placed
+#       after other code has no start of its own (a libc++.a member built with strip -x or ld -r -x, unverified), and
+#       LTO can leave libc++ state, such as __new_handler, with no function start at all.
 awk 'function base(x) { sub(/.*\//, "", x); return x }
      function dir(x) { if (x !~ /\//) return ""; sub(/\/[^\/]*$/, "", x); return x }
      function norm(x,   n, i, o, parts) { n = split(x, parts, "/"); o = ""
@@ -779,13 +781,13 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
          for (i = 1; i <= m; i++) { p = P[i]; out = 0
            nl = split(substr(ld[k, p], 2), L, SUBSEP)
            for (j = 1; j <= nl; j++) { l = L[j]; q = resolve(k, p, l)
-             if (q == "?") { out = 1; if (g[k, p] && anyg(k)) print "R", a, arch, p, l; continue }
+             if (q == "?") { out = 1; if (g[k, p] && !nh[k, p] && anyg(k)) print "R", a, arch, p, l; continue }
              if (q != "" && q != p && g[k, p] && g[k, q]) { aa[k, p] = 1
                print "A", a, arch, p, q, ((nh[k, p] || nh[k, q]) ? "possible" : (sl[k, p] && sl[k, q]) ? "stateless" : "") }
              if (q != "" && q != p) out = 1
              else if (q == "" && (l !~ /^\// || ("/" norm(l)) !~ /^\/(usr\/lib|System)\//)) out = 1 }
            lib = (ft[k, p] == "DYLIB" || ft[k, p] == "BUNDLE")
-           if (lib && g[k, p] && ns[k, p] > 0 && base(id[k, p] == "-" ? p : id[k, p]) !~ /^libc\+\+(abi)?[.0-9]*dylib$/) print "B", a, arch, p, ns[k, p]
+           if (lib && g[k, p] && !nh[k, p] && ns[k, p] > 0 && base(id[k, p] == "-" ? p : id[k, p]) !~ /^libc\+\+(abi)?[.0-9]*dylib$/) print "B", a, arch, p, ns[k, p]
            if (!st[k, p] && (lib || out)) { if (!nh[k, p]) print "M", a, arch, p; else if (!aa[k, p]) print "S", a, arch, p } } } }' "$facts" | LC_ALL=C sort > "$tmp/libcxx"
 lcx_n="$(awk '$1 == "count" { print $2 }' "$tmp/libcxx")"
 lcx_how="link every image that passes std objects to another on libcxx22's libc++.1.dylib (by its full path, with -nostdlib++ and an @loader_path rpath), or declare"
@@ -802,11 +804,11 @@ while read -r kind file arch path other extra; do
   dev="'- libcxx-boundary:$p: <reason>; exit: <how it goes away>' under INGREDIENTS.md's ## Conformance deviations"
   case "$kind" in
     A) if [ "$extra" = possible ]; then
-         msg="$file installs $p ($arch) and $(dec "$other") may each carry a copy of libc++, and the first links the second: one of them has no local symbols and no hidden code, so it can carry no more than libc++'s stateless data, and whether it does cannot be read -- $lcx_how $dev"
+         msg="$file installs $p ($arch) and $(dec "$other") may each carry a copy of libc++, and the first links the second: one of them has no local symbols, and no hidden function start was found in it, which rules out much but not every way a copy can hide, so whether it carries one cannot be read -- $lcx_how $dev"
        else msg="$file installs $p ($arch) and $(dec "$other") each carry their own copy of libc++$([ "$extra" != stateless ] || echo " (only new.cpp's stateless std::__throw_bad_alloc() and std::nothrow)"), and the first links the second: each keeps its own std::error_code categories, locales and type info, so std objects passed between them compare wrong -- $lcx_how $dev"; fi ;;
     B) msg="$file installs $p ($arch), which exports $other std:: symbol$([ "$other" -eq 1 ] || echo s) yet carries its own libc++: every C++ caller of that API gets a second copy of libc++'s state -- $lcx_how $dev" ;;
     R) msg="$file installs $p ($arch), which loads $(dec "$other"), and more than one of its images has that name, so which one it links, and so whether the two carry two libc++, cannot be read and it never passes -- give each image a distinct install name, or declare $dev" ;;
-    S) msg="$file installs $p ($arch), which is C++ with no local symbols and no hidden code, so it can carry no more than libc++'s stateless data, and whether it does cannot be read, so it never passes -- keep its local symbols (strip -S at most, never strip or -x), or declare $dev" ;;
+    S) msg="$file installs $p ($arch), which is C++ with no local symbols, and no hidden function start was found in it, which rules out much but not every way a copy can hide, so whether it carries its own libc++ cannot be read and it never passes -- keep its local symbols (strip -S at most, never strip or -x), or declare $dev" ;;
     M) msg="$file installs $p ($arch), which is C++ with no local symbols, so whether it carries its own libc++ cannot be read and it never passes -- keep its local symbols (strip -S at most, never strip or -x), or declare $dev" ;;
   esac
   if [ -n "$gf" ]; then echo "::warning::conformance: libcxx-boundary: $msg (grandfathered: $gf)"; else fail libcxx-boundary "$msg" "$p" "$file"; fi

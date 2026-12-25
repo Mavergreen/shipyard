@@ -155,6 +155,21 @@ for _ in range(ncmds):
     o += size
 open(sys.argv[1], 'wb').write(b)
 PY2
+# a std:: API no hidden start was found behind, loading a name two images with copies share: B and R need a copy read
+printf 'void _ZNSt3__14coutE(void);\nvoid _ZN1a1fENSt3__112basic_stringIcEE(void) { _ZNSt3__14coutE(); }\n' > nhapi.c
+build -O2 -dynamiclib -install_name @rpath/libnhapi.dylib -Wl,-x nhapi.c stubs/oslibcxx.dylib stubs/libdup.dylib -o src/lib/libnhapi.dylib
+# a hidden function in a code section of its own
+printf 'void _ZNSt3__14coutE(void);\n__attribute__((noinline, section("__TEXT,__mytext,regular,pure_instructions"))) static int hs(int x) { _ZNSt3__14coutE(); return x * 3; }\nint api(int x) { return hs(x) + 1; }\n' > sect.c
+build -O2 -dynamiclib -install_name @rpath/libsect.dylib -Wl,-x sect.c stubs/oslibcxx.dylib -o src/lib/libsect.dylib
+# an absolute external at a hidden function's start is no definition there: built twice, the second time with the
+# absolute symbol at the address the first build gave the hidden function
+mkabs() { printf '\t.text\n\t.globl _api\n_api:\tcallq _hid\n\tretq\n_hid:\tmovl $3, %%eax\n\tretq\n\t.globl _abs\n_abs = %s\n' "$1" > abs.s
+  build -dynamiclib -install_name @rpath/libabs.dylib -Wl,-x abs.s stubs/oslibcxx.dylib -o src/lib/libabs.dylib; }
+mkabs 0
+hid="$("$CL/bin/llvm-objdump" --macho --function-starts src/lib/libabs.dylib | awk 'NR > 1 && /^[0-9a-f]+$/ { a = $1 } END { print a }')"
+mkabs "0x$hid"
+"$NM" -m src/lib/libabs.dylib | grep -q "^0*$(printf '%s' "$hid" | sed 's/^0*//') (absolute) external _abs$" \
+  || fail "the absolute symbol sits at the hidden function's start: $("$NM" -m src/lib/libabs.dylib)"
 
 ( cd src && tar -czf "$w/dist/t-1.0.0-mavericks.1.tgz" bin lib opt x ) || exit 1
 facts="$(MAVERGREEN_RELEASES="file://$w/no-releases" MAVERGREEN_PKG_CACHE="$w/no-cache" sh "$AF" "$w/dist" 1.0.0-mavericks.1 "$w" 2>"$w/err")" \
@@ -179,6 +194,9 @@ has "libcxx-image $T lib/libnofn.dylib x86_64 DYLIB @rpath/libnofn.dylib no-guar
 has "libcxx-image $T lib/libahead.dylib x86_64 DYLIB @rpath/libahead.dylib no-guard 0 no-symtab" "S1: code ahead of a section's first function start is unaccounted for"
 has "libcxx-image $T lib/libhidcopy.dylib x86_64 DYLIB @rpath/libhidcopy.dylib no-guard 0 no-symtab" "S1: a hidden static libc++ brings function starts that are no export"
 has "libcxx-image $T lib/liblocsym.dylib x86_64 DYLIB @rpath/liblocsym.dylib no-guard 0 no-symtab" "S1: a start at a symbol that is not external is hidden code"
+has "libcxx-image $T lib/libnhapi.dylib x86_64 DYLIB @rpath/libnhapi.dylib stateless 1 no-hidden-code" "S1: a std:: API with no hidden start is still a possible copy"
+has "libcxx-image $T lib/libsect.dylib x86_64 DYLIB @rpath/libsect.dylib no-guard 0 no-symtab" "S1: a hidden function in a code section of its own has a start that is no export"
+has "libcxx-image $T lib/libabs.dylib x86_64 DYLIB @rpath/libabs.dylib no-guard 0 no-symtab" "S1: only a symbol defined in a section marks a function, never an absolute one at its address"
 has "libcxx-image $T lib/libng.dylib x86_64 DYLIB @rpath/libng.dylib no-guard 1 symtab" "a std:: API with no libc++ inside"
 has "libcxx-load $T bin/weaka x86_64 @rpath/liba.dylib" "a weak load is a load"
 has "libcxx-load $T lib/libre.dylib x86_64 @rpath/libgr.dylib" "a re-export is a load"
@@ -235,16 +253,19 @@ want "lib/libstripped.dylib (x86_64), which is C++ with no local symbols" "canno
 want "bin/strippeda (x86_64) and lib/liba.dylib may each carry a copy of libc++" "A: a stripped program with no hidden code that loads a C++ dylib it ships with a copy fails, as at most stateless"
 never "bin/strippeda (x86_64), which is C++ with no local symbols" "the A names it once"
 want "lib/libnohid.dylib (x86_64) and lib/libc++.1.dylib may each carry a copy of libc++" "A: S1 narrows to stateless, never to a pass"
-want "lib/libnohidos.dylib (x86_64), which is C++ with no local symbols and no hidden code" "S: a dylib S1 clears still fails where cannot-measure did, as at most stateless"
-for _m in libnofs libnofn libahead libhidcopy liblocsym; do
+want "lib/libnohidos.dylib (x86_64), which is C++ with no local symbols, and no hidden function start was found in it" "S: a dylib S1 clears still fails where cannot-measure did"
+want "lib/libnhapi.dylib (x86_64), which is C++ with no local symbols, and no hidden function start was found in it" "S: a std:: API with no hidden start fails as S"
+never "lib/libnhapi.dylib (x86_64), which exports" "B needs a copy read, never a possible one, so no B: line is ever written for one"
+never "lib/libnhapi.dylib (x86_64), which loads" "R needs a copy read on the loader's side"
+for _m in libnofs libnofn libahead libhidcopy liblocsym libsect libabs; do
   want "lib/$_m.dylib (x86_64), which is C++ with no local symbols, so" "cannot-measure: $_m proves nothing"
 done
 printf '%s\n' "$out" | grep -F 'may each carry a copy of libc++' | grep -qF "only new.cpp's stateless" && fail "an A beside a slice S1 cleared is never the A-stateless kind, which may be grandfathered"
 never "bin/strippedos" "an executable that links only OS libraries has no boundary, stripped or not"
 want "bin/strippedfam (x86_64), which is C++ with no local symbols" "cannot-measure: a stripped C++ program that links another family product's library fails"
-printf '%s\n' "$out" | grep -q '^conformance: libcxx-boundary: checked 61 C++ slices' || fail "the check says how many C++ slices it read: $out"
+printf '%s\n' "$out" | grep -q '^conformance: libcxx-boundary: checked 64 C++ slices' || fail "the check says how many C++ slices it read: $out"
 
-printf '# t\n\n## Conformance deviations\n- libcxx-boundary:lib/liba.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/usesa: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libstripped.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippeda: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippedfam: fixture; exit: keep local symbols\n- libcxx-boundary:bin/weaka: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libre.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libk.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libold.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libgv.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippedrp: fixture; exit: keep local symbols\n- libcxx-boundary:bin/dupuser: fixture; exit: distinct install names\n- libcxx-boundary:bin/dupquiet: fixture; exit: keep local symbols\n- libcxx-boundary:bin/newuser: fixture; exit: link libcxx22\n- libcxx-boundary:bin/sameid1: fixture; exit: distinct install names\n- libcxx-boundary:bin/sameid2: fixture; exit: distinct install names\n- libcxx-boundary:bin/absq1: fixture; exit: link libcxx22\n- libcxx-boundary:bin/absq2: fixture; exit: link libcxx22\n- libcxx-boundary:bin/absq3: fixture; exit: link libcxx22\n- libcxx-boundary:bin/pastroot: fixture; exit: link libcxx22\n- libcxx-boundary:bin/pathwins: fixture; exit: link libcxx22\n- libcxx-boundary:bin/lpwins: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippednorm: fixture; exit: keep local symbols\n- libcxx-boundary:lib/librepro.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libcapi.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libnohid.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libnohidos.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libnofs.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libnofn.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libahead.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libhidcopy.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/liblocsym.dylib: fixture; exit: keep local symbols\n' > "$w/INGREDIENTS.md"
+printf '# t\n\n## Conformance deviations\n- libcxx-boundary:lib/liba.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/usesa: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libstripped.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippeda: fixture; exit: keep local symbols\n- libcxx-boundary:bin/strippedfam: fixture; exit: keep local symbols\n- libcxx-boundary:bin/weaka: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libre.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libk.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libold.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libgv.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippedrp: fixture; exit: keep local symbols\n- libcxx-boundary:bin/dupuser: fixture; exit: distinct install names\n- libcxx-boundary:bin/dupquiet: fixture; exit: keep local symbols\n- libcxx-boundary:bin/newuser: fixture; exit: link libcxx22\n- libcxx-boundary:bin/sameid1: fixture; exit: distinct install names\n- libcxx-boundary:bin/sameid2: fixture; exit: distinct install names\n- libcxx-boundary:bin/absq1: fixture; exit: link libcxx22\n- libcxx-boundary:bin/absq2: fixture; exit: link libcxx22\n- libcxx-boundary:bin/absq3: fixture; exit: link libcxx22\n- libcxx-boundary:bin/pastroot: fixture; exit: link libcxx22\n- libcxx-boundary:bin/pathwins: fixture; exit: link libcxx22\n- libcxx-boundary:bin/lpwins: fixture; exit: link libcxx22\n- libcxx-boundary:bin/strippednorm: fixture; exit: keep local symbols\n- libcxx-boundary:lib/librepro.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libcapi.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libnohid.dylib: fixture; exit: link libcxx22\n- libcxx-boundary:lib/libnohidos.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libnofs.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libnofn.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libahead.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libhidcopy.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/liblocsym.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libnhapi.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libsect.dylib: fixture; exit: keep local symbols\n- libcxx-boundary:lib/libabs.dylib: fixture; exit: keep local symbols\n' > "$w/INGREDIENTS.md"
 facts="$(MAVERGREEN_RELEASES="file://$w/no-releases" MAVERGREEN_PKG_CACHE="$w/no-cache" sh "$AF" "$w/dist" 1.0.0-mavericks.1 "$w" 2>"$w/err")" \
   || fail "artifact-facts failed: $(cat "$w/err")"
 out="$(printf '%s\n' "$facts" | sh "$S" 2>&1)" || :

@@ -19,13 +19,14 @@
 #          non-weak exported symbols name std::__1 (St3__1, so const members too; a weak one is a template
 #          instantiation or typeinfo, never an API);
 #          no-symtab: the slice keeps no local symbol, so a guard, always local, cannot be read.
-#          no-hidden-code: a slice with no local symbol whose code is all exported: it has LC_FUNCTION_STARTS
-#          with at least one entry, every entry is the address of a defined external symbol, and every
-#          section of code but the stubs (__stubs and the like, __stub_helper) starts at an entry. Every
-#          function a hidden libc++ would bring has its own entry (lld and ld64 both record one, for hand-written
-#          code and in a section of its own too; QUEUE 369), so such a slice carries no libc++ code. It may still
-#          carry libc++'s data alone (std::nothrow and the other tags), which no entry marks, so it is at most
-#          stateless: "no-guard" reads "stateless" beside it, and "guard" stays "guard".
+#          no-hidden-code: a slice with no local symbol in which no hidden function start is found: it has
+#          LC_FUNCTION_STARTS with at least one entry, every entry is the address of a defined external symbol,
+#          and every section of code but the stubs (__stubs and the like, __stub_helper) starts at an entry.
+#          A function a hidden libc++ brings with its symbol has its own entry (lld and ld64 both record one, for
+#          hand-written code and in a section of its own too; QUEUE 369). Its data alone (std::nothrow and the
+#          other tags) has none, and neither has input code with no symbol placed after other code, nor state
+#          LTO left with no function, so the slice is a possible copy: "no-guard" reads "stateless" beside it,
+#          and "guard" stays "guard".
 #          A slice that is not C++ prints nothing. Exit 0; 1 if FILE is not a Mach-O image (a static
 #          archive is not one); 2 on a usage error; 4 if a reader or a marker list is missing, or a reader failed.
 set -eu

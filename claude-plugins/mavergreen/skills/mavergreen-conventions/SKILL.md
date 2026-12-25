@@ -2859,17 +2859,20 @@ across a boundary with a system framework (which binds the system libc++), or wh
   are resolved, a `..` past the root staying at the root as the kernel does): an unresolved
   load counts as a boundary, never as the OS. An executable that links only OS libraries
   has no boundary, so it passes, stripped or not (cctools' `ld`, `otool`, `ObjectDump` and `unwinddump`).
-  A stripped image can still prove it holds no hidden code (`no-hidden-code` in the facts, QUEUE 369): it
-  has `LC_FUNCTION_STARTS` with at least one entry, every entry is a defined external symbol, and every
-  section of code but the stubs starts at one. Every function a hidden static libc++ brings has an entry
-  that is no export (lld and cctools' ld64 both record one, in hand-written code and a section of its own
-  too), so such an image carries no libc++ code. It may still carry libc++'s data alone (`std::nothrow`
-  and the other tags), which no entry marks, so it counts as at most stateless: it takes part in A as a
-  possible copy, an A that is never the grandfathered A-stateless kind, and where cannot-measure would
-  fail it, the narrower S finding does. The proof narrows a finding and never makes a pass (coordinator
-  ruling, 2026-12-25). It cleared 3 of 350 family C++ images stripped for the measurement, among them
-  llvm22's `libRemarks.dylib`, which ships so. Revisit if the family stops counting a stateless copy as a
-  finding: such an image is then no-guard. A load by path (absolute, or
+  A stripped image can still show that no hidden function start is found in it (`no-hidden-code` in the
+  facts, QUEUE 369): it has `LC_FUNCTION_STARTS` with at least one entry, every entry is a defined
+  external symbol, and every section of code but the stubs starts at one. A function a hidden static
+  libc++ brings with its symbol has an entry that is no export (lld and cctools' ld64 both record one, in
+  hand-written code and a section of its own too). That rules out much but not everything: libc++'s data
+  alone (`std::nothrow` and the other tags) has no entry, so the image counts as a possible copy: it takes
+  part in A as one, an A that is never the grandfathered A-stateless kind; B and R never name it; and
+  where cannot-measure would fail it, the narrower S finding does. The proof narrows a finding and never
+  makes a pass (coordinator ruling, 2026-12-25). It cleared 3 of 350 family C++ images stripped for the
+  measurement, among them llvm22's `libRemarks.dylib`, which ships so. Revisit if the family stops counting
+  a stateless copy as a finding (such an image is then no-guard), or when either known gap is closed:
+  under lld, input code with no symbol placed after other code has no start of its own (a libc++.a member
+  built with `strip -x` or `ld -r -x`, unverified), and LTO can leave libc++ state, such as
+  `__new_handler`, with no function start at all. A load by path (absolute, or
   `@loader_path`-relative) resolves first to the file at that path, as dyld opens it, and only then to
   an image whose install name it is. A load that more
   than one of the artifact's images could be, by install name or basename, is cannot-measure too, stripped or not, when

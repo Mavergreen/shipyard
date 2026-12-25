@@ -1,1 +1,1 @@
-A stripped C++ library whose code is all exported now gets a narrower libc++ finding that says it can hold at most libc++'s stateless data.
+A stripped C++ library whose code is all exported now gets a narrower libc++ finding.
