@@ -25,6 +25,7 @@ API='void api(void) __asm__("_ZN1a1fENSt3__112basic_stringIcEE"); void api(void)
 USE='void use(void) __asm__("_ZNSt3__14coutE");'
 printf 'int libc_stub;\n' > s.c
 cc -shared -Wl,-soname,libc.so.6 s.c -o stubs/libc.so.6
+cc -shared -Wl,-soname,libstdc++.so.6 s.c -o stubs/libstdc++.so.6
 printf '%s\n%s\nvoid cout(void) __asm__("_ZNSt3__14coutE"); void cout(void) {}\n' "$G" "$API" > libcxx.c
 cc -shared -Wl,-soname,libc++.so.1 libcxx.c -o "src/$R/lib/libc++.so.1"
 printf '%s\n%s\n' "$G" "$API" > guard.c
@@ -37,6 +38,7 @@ exe usesguard.c "src/$R/lib/libguard.so.1" -o "src/$R/bin/usesguard"
 exe -pie usesguard.c "src/$R/lib/libguard.so.1" -o "src/$R/bin/pie"
 printf '%s\nvoid _start(void) { use(); }\n' "$USE" > plain.c
 exe -Wl,--strip-all plain.c stubs/libc.so.6 -o "src/$R/bin/stripos"
+exe -Wl,--strip-all plain.c stubs/libstdc++.so.6 stubs/libc.so.6 -o "src/$R/bin/stripstdcxx"
 exe -Wl,--strip-all plain.c "src/$R/lib/libclean.so.1" -o "src/$R/bin/stripfam"
 # spec: scripts/check-artifact-conformance.sh "QUEUE 380" -- a host archive's Mach-O is 10.9 payload: its finding names libcxx22's fix
 S9="$(sh "$here/../scripts/fetch_sdk.sh")"
@@ -70,6 +72,7 @@ printf '%s\n' "$out" | grep -F "$R/lib/darwin/libmguard.dylib (x86_64), which ex
 never "$R/lib/libc++.so.1 (x86_64), which exports" "B: a libc++.so is the one image that may"
 want "$R/lib/libstripped.so.1 (x86_64), which is C++ with no local symbols" "M: a shared object with no .symtab"
 want "$R/bin/stripfam (x86_64), which is C++ with no local symbols" "M: a program with no .symtab that NEEDs one of the archive's C++ images"
+never "$R/bin/stripstdcxx" "a program with no .symtab that NEEDs only the distribution's libstdc++ and glibc passes (cctools' ld, measured 2026-12-25)"
 never "$R/bin/stripos" "a program with no .symtab that NEEDs only the OS's libraries (glibc's sonames) passes"
 never "$R/lib/libclean.so.1" "a C++ library with no copy passes"
 echo "PASS: artifact-facts-elf-libcxx"

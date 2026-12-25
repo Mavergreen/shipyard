@@ -774,8 +774,9 @@ awk 'function base(x) { sub(/.*\//, "", x); return x }
        hits = ""; nh = 0; for (i = 1; i <= m; i++) if (base(cand[i]) == base(l)) { hits = cand[i]; nh++; amb = amb SUBSEP cand[i] }
        return (nh > 1) ? "?" : hits }
      # spec: scripts/elf-libcxx.sh "DT_NEEDED" -- an ELF program names a library by soname, with no path: the C
-     #       library, its loader and the pieces glibc and the BSDs split it into are the OS'"'"'s, as /usr/lib/ is a Mac'"'"'s
-     function oselfso(l) { return l !~ /\// && (l ~ /^(libc|libm|libpthread|libdl|librt|libutil|libresolv|libanl|libthr|libexecinfo|libgcc_s|libcxxrt)\.so(\.[0-9]+)*$/ || l ~ /^libc\.musl-[a-z0-9_]+\.so\.[0-9]+$/ || l ~ /^ld-(linux|elf|musl)[-a-z0-9_.]*\.so(\.[0-9]+)*$/) }
+     #       library, its loader, the pieces glibc and the BSDs split it into, and the distribution'"'"'s own libstdc++ are
+     #       the OS'"'"'s, as /usr/lib/ is a Mac'"'"'s (cctools'"'"' stripped ld, ObjectDump and unwinddump NEED libstdc++.so.6 alone)
+     function oselfso(l) { return l !~ /\// && (l ~ /^(libc|libm|libpthread|libdl|librt|libutil|libresolv|libanl|libthr|libexecinfo|libgcc_s|libstdc\+\+|libcxxrt)\.so(\.[0-9]+)*$/ || l ~ /^libc\.musl-[a-z0-9_]+\.so\.[0-9]+$/ || l ~ /^ld-(linux|elf|musl)[-a-z0-9_.]*\.so(\.[0-9]+)*$/) }
      function anyg(k,   m, i, cand) { m = split(substr(amb, 2), cand, SUBSEP)
        for (i = 1; i <= m; i++) if (g[k, cand[i]]) return 1
        return 0 }
