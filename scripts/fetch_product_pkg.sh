@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: fetch_product_pkg.sh [--asset NAME] SHORT VERSION DEST
+#   usage: fetch_product_pkg.sh [--with-deps] [--asset NAME] SHORT VERSION DEST
 #          One component of a pinned Mavergreen release's .pkg, for a build that consumes another family
 #          product (librecaulk.a out of Recaulk's pkg, say). SHORT is a short name in the registry
 #          (scripts/product-names, or $MAVERGREEN_PRODUCT_NAMES), which supplies the repo and the
@@ -22,12 +22,26 @@
 #          Prints DEST on stdout; progress goes to stderr. Exit 1 on a failed fetch, checksum or
 #          extraction, or an AppleDouble member; 2 on a usage error, a missing cpio or gzip, or a
 #          registry that cannot answer.
+#          --with-deps also makes the tree's links to other products work. A pkg's programs may load a
+#          require's libraries through a link, deps/NAME -> ../../NAME, which resolves only where NAME's
+#          pkg is installed too; for each such link NAME's tree is put beside DEST, its own links followed
+#          likewise. (A deps/NAME of any other form is left alone.) NAME must be among the `requires` of
+#          DEST's mavergreen.plist. The release is install-products.sh --resolve's answer: NAME's latest,
+#          which must meet the floor that entry declares, if any. A NAME already beside DEST that meets the
+#          floor is kept, so a running build's libraries are not swapped. One below it is replaced if this
+#          script put it there (NAME.stamp), else refused. Without the flag DEST's links are left dangling.
 #          MAVERGREEN_RELEASES replaces https://github.com (the tests serve a file:// tree).
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
-usage() { echo "usage: fetch_product_pkg.sh [--asset NAME] SHORT VERSION DEST" >&2; exit 2; }
-ASSET=""
-if [ "${1:-}" = --asset ]; then [ $# -ge 2 ] || usage; ASSET=$2; shift 2; fi
+usage() { echo "usage: fetch_product_pkg.sh [--with-deps] [--asset NAME] SHORT VERSION DEST" >&2; exit 2; }
+ASSET=""; DEPS=""
+while :; do
+  case "${1:-}" in
+    --asset) [ $# -ge 2 ] || usage; ASSET=$2; shift 2 ;;
+    --with-deps) DEPS=1; shift ;;
+    *) break ;;
+  esac
+done
 [ $# -eq 3 ] || usage
 SHORT=$1; VERSION=$2; DEST=$3
 while [ "${DEST%/}" != "$DEST" ]; do DEST="${DEST%/}"; done
@@ -49,6 +63,52 @@ BASE="${MAVERGREEN_RELEASES:-https://github.com}/Mavergreen/$REPO/releases/downl
 CACHE="${MAVERGREEN_PKG_CACHE:-$HOME/Library/Caches/mavergreen-pkgs}/$REPO/$VERSION"
 . "$SELF/mavericks_fetch.sh"
 . "$SELF/cache-versions.sh"
+. "$SELF/lib/vercmp.sh"
+. "$SELF/lib/requires.sh"
+
+# spec: tests/fetch_product_pkg.bats "deps" -- DEST is whole and stamped by now, so a failure here leaves
+#       it for the next call, which comes back to its links.
+deps_die() { echo "fetch_product_pkg: $ID $VERSION: $*" >&2; exit 1; }
+with_deps() {
+  [ -n "$DEPS" ] || return 0
+  : > "$tmp/links"
+  for l in "$DEST/deps"/*; do
+    [ -L "$l" ] || continue
+    n="${l##*/}"
+    [ "$(readlink "$l")" != "../../$n" ] || printf '%s\n' "$n" >> "$tmp/links"
+  done
+  [ -s "$tmp/links" ] || return 0
+  STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")" || deps_die "no stevedore to read its requires with"
+  export STEVEDORE
+  mavergreen_requires "$STEVEDORE" "$DEST/mavergreen.plist" "$tmp/err" all > "$tmp/requires" || deps_die "$SHORT$(cat "$tmp/err")"
+  set --
+  while IFS= read -r n; do
+    spec=""
+    while IFS= read -r r; do [ "${r%%>=*}" != "$n" ] || { spec=$r; break; }; done < "$tmp/requires"
+    [ -n "$spec" ] || deps_die "deps/$n links to $n, which its mavergreen.plist does not require"
+    d="${DEST%/*}/$n"
+    if [ -e "$d" ] || [ -L "$d" ]; then
+      have="$("$STEVEDORE" plist get "$d/mavergreen.plist" version 2>/dev/null)" || have=""
+      met=""
+      if [ -n "$have" ]; then
+        case "$spec" in
+          *'>='*) c="$(mavergreen_vercmp "$have" "${spec#*>=}")" || deps_die "cannot order $n $have against $spec"
+            [ "$c" -lt 0 ] || met=1 ;;
+          *) met=1 ;;
+        esac
+      fi
+      if [ -n "$met" ]; then echo "$n $have kept beside $DEST: $d" >&2; continue; fi
+      [ -f "$d.stamp" ] || deps_die "needs $spec at $d, which holds ${have:-something else} that this script did not put there"
+    fi
+    set -- "$@" "$spec"
+  done < "$tmp/links"
+  [ $# -gt 0 ] || return 0
+  sh "$SELF/install-products.sh" --resolve "$@" > "$tmp/resolved" || deps_die "could not resolve $*"
+  while read -r n t a <&3; do
+    sh "$SELF/fetch_product_pkg.sh" --with-deps --asset "$a" "$n" "$t" "${DEST%/*}/$n" < /dev/null > /dev/null 3<&- \
+      || deps_die "could not put $n $t beside $DEST"
+  done 3< "$tmp/resolved"
+}
 
 mkdir -p "$CACHE" "$(dirname "$DEST")"
 DEST="$(cd "$(dirname "$DEST")" && pwd -P)/$(basename "$DEST")"
@@ -76,6 +136,7 @@ locked=1
 stamp="$ID $VERSION $SHA"
 if [ -d "$DEST" ] && [ "$(cat "$DEST.stamp" 2>/dev/null || :)" = "$stamp" ]; then
   echo "$ID $VERSION already extracted: $DEST" >&2
+  with_deps
   printf '%s\n' "$DEST"; exit 0
 fi
 rm -f "$DEST.stamp"
@@ -98,4 +159,5 @@ if [ -e "$DEST" ] || [ -L "$DEST" ]; then old="$(mktemp -d "$DEST.old.XXXXXX")";
 mv "$tree" "$DEST" || { echo "fetch_product_pkg: could not move the tree to $DEST" >&2; exit 1; }
 printf '%s\n' "$stamp" > "$DEST.stamp"
 echo "$ID $VERSION extracted: $DEST" >&2
+with_deps
 printf '%s\n' "$DEST"

@@ -220,3 +220,97 @@ DIST
   [ ! -e "$C/0.8" ] && [ ! -e "$C/0.7" ] || { ls "$C"; return 1; }
   grep -qF "cache: removing 0.8, unused for 3 days or more" "$WORK/err"
 }
+
+# product SHORT TAG [REQUIRE...]: a released product whose tree links deps/NAME for each LINKS name, as a
+# pkg derived from an archive does
+product() {
+  _s=$1; _t=$2; shift 2
+  _st="$WORK/stage/$_s-$_t"; _rel="$WORK/rel/Mavergreen/$_s-repo/releases/download/$_t"
+  mkdir -p "$_st/usr/local/mavergreen/$_s/lib" "$_rel"
+  printf '%s' "$_s $_t" > "$_st/usr/local/mavergreen/$_s/lib/id"
+  for _l in ${LINKS:-}; do
+    mkdir -p "$_st/usr/local/mavergreen/$_s/deps"; ln -s "../../$_l" "$_st/usr/local/mavergreen/$_s/deps/$_l"
+  done
+  _k=$#; while [ "$_k" -gt 0 ]; do set -- "$@" --requires "$1"; shift; _k=$((_k - 1)); done
+  sh "$BATS_TEST_DIRNAME/../scripts/render-manifest.sh" --stage "$_st" --product "$_s" --name "$_s" --version "$_t" "$@"
+  mkcomp "dev.mavergreen.$_s" "$_st" "$WORK/$_s.comp.pkg"
+  cat > "$WORK/dist.xml" <<DIST
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="1">
+  <pkg-ref id="dev.mavergreen.$_s" version="1.0">$_s.comp.pkg</pkg-ref>
+  <choices-outline><line choice="dev.mavergreen.$_s"/></choices-outline>
+  <choice id="dev.mavergreen.$_s"><pkg-ref id="dev.mavergreen.$_s"/></choice>
+</installer-gui-script>
+DIST
+  "$STEVEDORE" product --distribution "$WORK/dist.xml" --package "$WORK/$_s.comp.pkg" --mtime 1700000000 \
+    --out "$_rel/$_s-$_t.pkg" > /dev/null
+  ( cd "$_rel" && shasum -a 256 "$_s-$_t.pkg" > SHA256SUMS ) || false
+  echo "$_t" > "$WORK/rel/Mavergreen/$_s-repo/releases/latest"
+}
+deps_registry() {
+  printf '%s\n' 'tool dev.mavergreen.tool tool-repo' 'tls dev.mavergreen.tls tls-repo' 'certs dev.mavergreen.certs certs-repo' \
+    'huge dev.mavergreen.huge huge-repo' > "$WORK/product-names"
+  export SHIPYARD_FETCH_TRIES=1 SHIPYARD_FETCH_BACKOFF=0
+  DEST="$WORK/out/mac"
+}
+
+@test "deps: without --with-deps a link to another product dangles, and nothing is put beside DEST" {
+  deps_registry; product tls 2; LINKS=tls product tool 1 tls
+  run sh "$HELPER" tool 1 "$DEST"
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ -L "$DEST/deps/tls" ] && [ ! -e "$DEST/deps/tls" ] && [ ! -e "$WORK/out/tls" ]
+}
+
+@test "deps: --with-deps puts each linked require beside DEST, and its links' too; stdout is DEST only" {
+  deps_registry; product certs 5; LINKS=certs product tls 2 certs; LINKS=tls product tool 1 'tls>=2'
+  out="$(sh "$HELPER" --with-deps tool 1 "$DEST" 2> "$WORK/err")" || { cat "$WORK/err"; false; }
+  [ "$out" = "$DEST" ]
+  [ "$(cat "$DEST/deps/tls/lib/id")" = "tls 2" ]
+  [ "$(cat "$DEST/deps/tls/deps/certs/lib/id")" = "certs 5" ]
+}
+
+@test "deps: a require nothing links to is neither resolved nor fetched" {
+  deps_registry; product tls 2; LINKS=tls product tool 1 huge tls
+  run sh "$HELPER" --with-deps tool 1 "$DEST"
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ ! -e "$WORK/out/huge" ] && [ "$(cat "$DEST/deps/tls/lib/id")" = "tls 2" ]
+}
+
+@test "deps: a linked product that meets the floor is kept when a newer one is released" {
+  deps_registry; product tls 2; LINKS=tls product tool 1 'tls>=2'
+  run sh "$HELPER" --with-deps tool 1 "$DEST"; [ "$status" -eq 0 ] || { echo "$output"; false; }
+  product tls 3
+  run sh "$HELPER" --with-deps tool 1 "$DEST"; [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$(cat "$DEST/deps/tls/lib/id")" = "tls 2" ]
+}
+
+@test "deps: one this script extracted below the floor is replaced; one it did not is refused, untouched" {
+  deps_registry; product tls 2; LINKS=tls product tool 1 tls
+  run sh "$HELPER" --with-deps tool 1 "$DEST"; [ "$status" -eq 0 ] || { echo "$output"; false; }
+  product tls 3; LINKS=tls product tool 2 'tls>=3'
+  run sh "$HELPER" --with-deps tool 2 "$DEST"; [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$(cat "$DEST/deps/tls/lib/id")" = "tls 3" ]
+  rm -rf "$WORK/out/tls" "$WORK/out/tls.stamp"; mkdir "$WORK/out/tls"; echo mine > "$WORK/out/tls/file"
+  run sh "$HELPER" --with-deps tool 2 "$DEST"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"did not put there"* ]] || { echo "$output"; false; }
+  [ "$(cat "$WORK/out/tls/file")" = mine ]
+}
+
+@test "deps: a call without the flag, then one with it, still puts the links in place" {
+  deps_registry; product tls 2; LINKS=tls product tool 1 tls
+  run sh "$HELPER" tool 1 "$DEST"; [ "$status" -eq 0 ]
+  run sh "$HELPER" --with-deps tool 1 "$DEST"; [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$(cat "$DEST/deps/tls/lib/id")" = "tls 2" ]
+}
+
+@test "deps: a floor no release meets, or a link the manifest does not require, fails naming it" {
+  deps_registry; product tls 2; LINKS=tls product tool 1 'tls>=9'
+  run sh "$HELPER" --with-deps tool 1 "$DEST"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"tls>=9 cannot be met"* ]] || { echo "$output"; false; }
+  LINKS=tls product tool 2
+  run sh "$HELPER" --with-deps tool 2 "$DEST"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"deps/tls links to tls, which its mavergreen.plist does not require"* ]] || { echo "$output"; false; }
+}

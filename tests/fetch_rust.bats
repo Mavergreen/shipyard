@@ -17,8 +17,8 @@ setup() {
 import io, sys, tarfile
 with tarfile.open(sys.argv[1], 'w:gz') as t:
     for tool in ('cargo', 'rustc', 'rustc.bin', 'rustdoc'):
-        m = tarfile.TarInfo('opt/mavergreen/rust/bin/' + tool); m.mode = 0o755; m.size = 1
-        t.addfile(m, io.BytesIO(b'x'))
+        m = tarfile.TarInfo('opt/mavergreen/rust/bin/' + tool); m.mode = 0o755; body = b'#!/bin/sh\necho new\n'; m.size = len(body)
+        t.addfile(m, io.BytesIO(body))
 PY
   SHA="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$REL/$ASSET")"
   printf '%s  %s\n' "$SHA" "$ASSET" > "$REL/SHA256SUMS"
@@ -26,7 +26,7 @@ PY
 teardown() { rm -rf "$WORK"; }
 tools_at() {
   mkdir -p "$1/bin"
-  for t in cargo rustc rustdoc; do printf old > "$1/bin/$t"; chmod 755 "$1/bin/$t"; done
+  for t in cargo rustc rustdoc; do printf '#!/bin/sh\necho old\n' > "$1/bin/$t"; chmod 755 "$1/bin/$t"; done
   printf '<plist><dict>\n<key>version</key>\n<string>%s</string>\n</dict></plist>\n' "$2" > "$1/mavergreen.plist"
 }
 
@@ -60,7 +60,7 @@ tools_at() {
   tools_at "$RUST_INSTALLED" 1.99.1-mavericks.17
   out="$(RUST_HOST=linux sh "$HELPER" "$PIN")"
   [ "$out" = "$WORK/rust/1.99.1-mavericks.99/linux" ] || { echo "$out"; return 1; }
-  [ "$(cat "$RUST_INSTALLED/bin/cargo")" = old ] || false
+  [ "$("$RUST_INSTALLED/bin/cargo")" = old ] || false
 }
 @test 'a pin that is not a release tag is a usage error' {
   printf '../x\n' > "$PIN/version"
@@ -73,4 +73,18 @@ tools_at() {
   run env RUST_HOST=windows sh "$HELPER" "$PIN"
   [ "$status" -eq 2 ]
   [[ "$output" == *"not linux or mac"* ]] || { echo "$output"; return 1; }
+}
+@test 'a tool that is there but does not start is refused, with its own error, on a host that can run it' {
+  case "$(uname -s):$(uname -m)" in Linux:x86_64) h=linux o=mac ;; Darwin:x86_64) h=mac o=linux ;; *) skip "rust runs on x86_64 Linux and Macs" ;; esac
+  tools_at "$RUST_INSTALLED" 1.99.1-mavericks.99
+  printf '#!/bin/sh\necho "dyld: Library not loaded: @rpath/libssl.3.dylib" >&2\nexit 133\n' > "$RUST_INSTALLED/bin/cargo"
+  rm "$REL/SHA256SUMS"
+  run env RUST_HOST=$h sh "$HELPER" "$PIN"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"cargo --version failed:"*"dyld: Library not loaded"* ]] || { echo "$output"; return 1; }
+  out="$(RUST_HOST=$o sh "$HELPER" "$PIN")"
+  [ "$out" = "$RUST_INSTALLED" ] || { echo "$o, which cannot run here: $out"; return 1; }
+}
+@test 'mac: the pkg is fetched with the products its programs load beside it' {
+  grep -q 'fetch_product_pkg.sh" --with-deps --asset "rust-$V.pkg" rust' "$HELPER"
 }

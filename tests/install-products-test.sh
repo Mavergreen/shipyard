@@ -91,6 +91,19 @@ fresh; release a 1 @x86_64:b; release b 3; latest b 3
 rc=0; out="$(INSTALL_PRODUCTS_HOST=linux sh "$S" --root "$w/root" --dry-run a@1 2>/dev/null)" || rc=$?
 [ "$rc" -eq 0 ] && [ "$out" = "install a 1" ] || fail "linux_skips_it: a Linux plan never takes requires-on-host: $out"
 
+# spec: scripts/install-products.sh header "--resolve" -- requires entries to releases, installing nothing
+resolve_() { rc=0; out="$(sh "$S" --resolve "$@" 2>/dev/null)" || rc=$?; }
+fresh; abc; release d 7 'b>=3'; latest b 3; latest d 7; installed b 1
+resolve_ d 'b>=2'
+[ "$rc" -eq 0 ] && [ "$out" = "$(lines 'd 7 d-7.pkg' 'b 3 b-3.pkg')" ] || fail "resolve: each entry's release and pkg, in the order given, whatever is installed: $out"
+[ ! -e "$w/root/usr/local/mavergreen/d" ] || fail "resolve installs nothing"
+fresh; abc; latest b 3
+resolve_ 'b>=4'; [ "$rc" -eq 1 ] && [ -z "$out" ] || fail "resolve: a floor no release meets fails, printing nothing: $rc $out"
+resolve_ c; [ "$rc" -eq 1 ] && [ -z "$out" ] || fail "resolve: a provisioned product has no pkg: $rc $out"
+for bad in 'b>=' 'B' '>=3' 'b@3'; do resolve_ "$bad"; [ "$rc" -eq 2 ] || fail "resolve: '$bad' is a usage error, got $rc"; done
+resolve_ --root "$w/root" b; [ "$rc" -eq 2 ] || fail "resolve with --root is a usage error, got $rc"
+resolve_ --pin b@2 b; [ "$rc" -eq 0 ] && [ "$out" = 'b 2 b-2.pkg' ] || fail "resolve honours --pin: $rc $out"
+
 fresh; abc; latest b 3
 plan_stdout a@1
 [ "$rc" -eq 0 ] || fail "order: the plan must succeed, got $rc"
