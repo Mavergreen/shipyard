@@ -20,6 +20,7 @@ run=""
 if [ "${1:-}" = --run ]; then
   [ "$#" -eq 4 ] || { echo "usage: delete-draft-release.sh [--run RUN_ID] OWNER/REPO TAG" >&2; exit 2; }
   run="$2"; shift 2
+  [ -n "$run" ] || { echo "delete-draft-release: --run needs a run id; an empty one would match every draft" >&2; exit 2; }
 fi
 repo="${1:?usage: delete-draft-release.sh [--run RUN_ID] OWNER/REPO TAG}"
 tag="${2:?usage: delete-draft-release.sh [--run RUN_ID] OWNER/REPO TAG}"

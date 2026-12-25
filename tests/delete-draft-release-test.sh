@@ -70,5 +70,7 @@ sh "$S" o/r 2.0 >/dev/null
 [ "$(tr '\n' ' ' < "$GH_LOG")" = "repos/o/r/releases/21 repos/o/r/releases/22 repos/o/r/releases/23 " ] \
   || { echo "FAIL: without --run every draft of the tag still goes, as before: $(cat "$GH_LOG")"; exit 1; }
 if sh "$S" --run o/r 2.0 >/dev/null 2>&1; then echo "FAIL: --run with no id must be a usage error"; exit 1; fi
+: > "$GH_LOG"
+if sh "$S" --run "" o/r 2.0 >/dev/null 2>&1 || [ -s "$GH_LOG" ]; then echo "FAIL: an empty --run must be refused, deleting nothing: $(cat "$GH_LOG")"; exit 1; fi
 
 echo "PASS: delete-draft-release"

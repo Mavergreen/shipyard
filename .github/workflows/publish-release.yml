@@ -297,6 +297,17 @@ jobs:
           # shellcheck disable=SC2086
           sh .shipyard/scripts/publish-own-release.sh "$REPO" "$VER" "$TARGET" "dist/$NOTES" "$RUN_ID" $FILES
 
+      # spec: scripts/delete-draft-release.sh "--run RUN_ID" -- a cancelled or timed-out publish skips the cleanups
+      #       above, and its marked draft would block the version for every later run until a person deleted it
+      - name: Cancelled -- remove this run's draft
+        if: cancelled() && steps.already.outputs.already != 'yes' && steps.assets.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VER: ${{ inputs.version }}
+          RUN_ID: ${{ github.run_id }}
+        run: sh .shipyard/scripts/delete-draft-release.sh --run "$RUN_ID" "$REPO" "$VER"
+
       - name: Nothing was published -- remove the draft
         # spec: mavergreen-conventions SKILL.md, "A failed upload must not strand a draft" --
         #       keyed on the FIRST attempt's outcome, not the last, or an intermediate failure

@@ -1802,7 +1802,12 @@ ordinary commit moves no declared input, so it renders the same digest and publi
   `<!-- Mavergreen-Publish-Run: <run_id> -->`, streams each asset to that id (`curl -T`), and checks
   every asset's size and `sha256` digest against the file, twice: as each upload answers, and from a
   fresh read before publishing. After publishing it fails red unless the release targets this run's
-  commit, the tag is at that commit, and no other published release carries the tag. Releases are not
+  commit, the tag is at that commit, and no other published release carries the tag; those reads, and the
+  digests, are retried briefly, since GitHub's reads can lag its writes. An attempt that finds this run's
+  own release already published (an earlier attempt's publish applied but answered an error) only checks
+  it. A draft that blocks a version costs a person a delete: the error names it. A cancelled or timed-out
+  publish removes its own draft (`if: cancelled()`), so such a draft comes only from a run killed outright.
+  Asset names are compared exactly, so a name GitHub would rename (a space, say) fails red. Releases are not
   immutable here, so these checks are all that stands between two runs. Dispatches keep their own
   concurrency group: queueing them behind main pushes would let the next push silently evict a
   person's dispatch. UNVERIFIED: GitHub refuses (422) to publish a draft whose tag another published

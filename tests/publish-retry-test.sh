@@ -51,6 +51,8 @@ for i in pubs:
         fail("publish attempt %r must be given RUN_ID and TARGET" % steps[i].get("name"))
 if any("action-gh-release" in (s.get("uses") or "") for s in steps):
     fail("action-gh-release is back: it finds another run's release by tag and uploads over it (QUEUE 387)")
+if not any(cleans(s) and "cancelled()" in (s.get("if") or "") for s in steps[pubs[-1] + 1:]):
+    fail("nothing removes this run's draft when the publish is cancelled or times out: it would block the version")
 after = steps[pubs[-1] + 1:]
 final = [s for s in after if cleans(s) and "failure()" in (s.get("if") or "")]
 if not final:
