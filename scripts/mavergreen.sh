@@ -331,13 +331,15 @@ replace_drift() {
 unload() {
   [ -z "$R" ] || return 0
   command -v launchctl >/dev/null 2>&1 || return 0
+  # platform: never unload -w: launchd would keep the label disabled after its plist is gone, and a reinstalled
+  #           product's plain load would start nothing
   case "$1" in
     # platform: guarded macOS-only call -- unload returns first unless the root is / and launchctl exists
-    Library/LaunchDaemons/*.plist) launchctl unload -w "/$1" 2>/dev/null || true ;;
+    Library/LaunchDaemons/*.plist) launchctl unload "/$1" 2>/dev/null || true ;;
     Library/LaunchAgents/*.plist)
       _u="$(stat -f %Su /dev/console 2>/dev/null || echo root)"
       # platform: guarded macOS-only call -- unload returns first unless the root is / and launchctl exists
-      [ "$_u" = root ] || sudo -u "$_u" launchctl unload -w "/$1" 2>/dev/null || true ;;
+      [ "$_u" = root ] || sudo -u "$_u" launchctl unload "/$1" 2>/dev/null || true ;;
   esac
 }
 outside_shape_ok() {

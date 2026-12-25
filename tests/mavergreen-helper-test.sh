@@ -170,6 +170,20 @@ for p in part-2 part-13; do
 done
 [ "$(grep -c -- '--forget' "$w/calls")" -eq 3 ] || fail "uninstall forgets only the product and its .part-N receipts, never a look-alike: $(cat "$w/calls")"
 grep -q launchctl "$w/calls" && fail "uninstall on a non-boot volume must not touch launchd: $(cat "$w/calls")"
+# platform: launchctl unload -w records the label as disabled in launchd's overrides database, which outlives the plist, so a
+#           reinstalled product's plain load starts nothing (10.9's launchctl(1)). Only the boot volume reaches launchctl, and
+#           a test must not uninstall from this host's /, so unload() runs alone here, against stand-ins
+printf '#!/bin/sh\necho alice\n' > "$stub/stat"; chmod +x "$stub/stat"
+sed -n '/^unload() {$/,/^}$/p' "$MG" > "$w/unload.sh"
+grep -q launchctl "$w/unload.sh" || fail "the helper has no unload() to test"
+: > "$w/calls"
+for p in Library/LaunchDaemons/dev.x.plist Library/LaunchAgents/dev.y.plist; do
+  PATH="$stub:$PATH" sh -c 'R=; . "$1"; unload "$2"' sh "$w/unload.sh" "$p" || fail "unload $p failed"
+done
+rm -f "$stub/stat"
+[ "$(cat "$w/calls")" = "launchctl unload /Library/LaunchDaemons/dev.x.plist
+sudo -u alice launchctl unload /Library/LaunchAgents/dev.y.plist" ] \
+  || fail "uninstall must unload a daemon and an agent without leaving either disabled: $(cat "$w/calls")"
 [ "$(sh "$MG" version)" = "@MAVERGREEN_VERSION@" ] || fail "version prints the stamped version (unstamped in the source tree)"
 
 mkproduct widget widget "" bin/widget
