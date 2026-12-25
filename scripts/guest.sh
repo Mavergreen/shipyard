@@ -16,8 +16,11 @@
 #          what you would run as root yourself. GUEST_OS and GUEST_ARCH are set inside; PKGs are
 #          installed with the guest's own package manager first, and their postinsts start no daemon
 #          (policy-rc.d). The exit status is the script's.
-#          The workspace is the only mount: /dev holds device nodes made in the guest's own tree, and
-#          there is no /proc. The mount lives in a mount namespace of its own (unshare), with the guest's
+#          The guest has two mounts, the workspace and a /proc of its own, and /dev holds device nodes made in
+#          its own tree. glibc finds a running program's $ORIGIN through /proc/self/exe, so without /proc a program
+#          whose RUNPATH starts there cannot load its libraries. That /proc is of the guest's pid namespace, so it shows the
+#          guest's processes alone, and read-only, so a script does not change the host's kernel settings by accident;
+#          a host that refuses it gets no guest (69). Both mounts live in a mount namespace of the guest's own (unshare), with its
 #          processes in a pid namespace whose init dies with unshare, and a watcher, as root, KILLs unshare
 #          when guest.sh is signalled or gone, so no exit -- a signal, SIGKILL to guest.sh or its process
 #          group included, or a failure -- leaves a mount or a guest process behind; the trap removes the
@@ -31,7 +34,7 @@
 #          (a freebsd or netbsd line has no URL: guest-vm.sh derives it from the version); with no --version the
 #          last line for OS ARCH wins. Images are fetched verified into
 #          MAVERGREEN_GUEST_CACHE (default ${XDG_CACHE_HOME:-$HOME/.cache}/mavergreen-guest).
-#          A Linux guest needs root for chroot, unshare and its mount: euid 0; or SUDO=COMMAND (empty for none); or
+#          A Linux guest needs root for chroot, unshare and its mounts: euid 0; or SUDO=COMMAND (empty for none); or
 #          sudo -n, which guest.sh tries only under CI (CI set) or when asked (MAVERGREEN_ALLOW_SUDO=1;
 #          scripts/lib/sudo-opt-in.sh), and otherwise
 #          refuses, exit 69, so a developer's sudo is never used unasked. It also needs the
@@ -202,7 +205,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$R"
 $S tar -xzpf "$image" -C "$R" --exclude='./dev/*' --exclude='dev/*' --exclude='./proc/*' --exclude='proc/*' || die "cannot unpack $image"
-$S mkdir -p "$R/ws" "$R/dev"
+$S mkdir -p "$R/ws" "$R/dev" "$R/proc"
 for n in null:1:3 zero:1:5 full:1:7 random:1:8 urandom:1:9 tty:5:0; do
   d="${n%%:*}" mm="${n#*:}"
   $S mknod -m 666 "$R/dev/$d" c "${mm%:*}" "${mm#*:}" || die "cannot make $R/dev/$d" 69
@@ -214,9 +217,11 @@ $S sh -c 'mkdir -p "${1%/*}" && printf "#!/bin/sh\nexit 101\n" > "$1" && chmod 7
 $S cp "$script" "$R/.guest-script" || die "cannot copy $script into the guest"
 [ ! -f /etc/resolv.conf ] || $S cp -L /etc/resolv.conf "$R/etc/resolv.conf" 2>/dev/null || :
 inner='set -e; set -f; cd /ws; if [ -n "$GUEST_PACKAGES" ]; then apt-get update -qq > /dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $GUEST_PACKAGES > /dev/null; fi; set +f; exec sh -e /.guest-script'
-# spec: util-linux/unshare -- --propagation private keeps the bind out of the host's namespace; --kill-child
+# spec: util-linux/unshare -- --propagation private keeps the mounts out of the host's namespace; --kill-child
 #       kills the pid namespace's init, and so every guest process, when unshare dies, however it dies
-ns='mount --bind "$1" "$2/ws" || exit 69; shift 2; exec "$@"'
+ns='mount --bind "$1" "$2/ws" || exit 69
+mount -t proc -o ro,nosuid,nodev,noexec proc "$2/proc" || { echo "guest: cannot mount the guest'\''s /proc, which its programs need to find libraries beside them" >&2; exit 69; }
+shift 2; exec "$@"'
 : > "$T/stamp"
 rc=0
 $S /bin/sh -c "$guest_watch" guest-watch "$$" unshare --mount --propagation private --pid --fork --kill-child -- /bin/sh -c "$ns" guest-ns "$ws" "$R" \

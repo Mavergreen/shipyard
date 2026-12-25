@@ -134,6 +134,8 @@ jobs:
         with:
           fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
       - run: printf 'from the host\n' > guest-in && sudo touch root-before
+      - name: A host process the guest must not see
+        run: setsid sh -c 'sleep 1100; echo host-marker' > /dev/null 2>&1 &
       - uses: ./.github/actions/guest
         with:
           os: linux
@@ -156,6 +158,13 @@ jobs:
           os: linux
           arch: riscv64
           script: sh tests/guest/on-host-smoke.sh
+      - name: The guest has a /proc of its own
+        uses: ./.github/actions/guest
+        with:
+          os: linux
+          arch: riscv64
+          packages: patchelf
+          script: sh tests/guest/proc.sh
       - name: Only what the guest made is given back
         run: |
           set -eu
@@ -366,15 +375,19 @@ jobs:
         with:
           fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
       - run: printf 'from the host\n' > guest-in
+      - name: A host process the guest must not see
+        run: setsid sh -c 'sleep 1100; echo host-marker' > /dev/null 2>&1 &
       - uses: ./.github/actions/guest
         with:
           os: linux
           arch: ${{ matrix.arch }}
+          packages: patchelf
           script: |
             [ "$GUEST_OS $GUEST_ARCH" = "linux ${{ matrix.arch }}" ]
             grep -q 'Ubuntu 24.04' /etc/os-release
             { cat guest-in; uname -m; } > guest-out
             sh tests/guest/on-host-smoke.sh
+            sh tests/guest/proc.sh
       - name: The guest's output came back
         run: |
           set -eu

@@ -6,7 +6,8 @@
 #          cannot trust, reads the version of a qemu behind Debian's binfmt-P wrapper, picks its image
 #          from the pin, verifies it, and runs the script in the workspace, bound at /ws, returning the
 #          script's status; a run killed by TERM, or KILL to its process group, leaves no guest process
-#          and no mount. setup installs qemu-user-static where the distro has a version of it, else
+#          and no mount. The guest has a /proc of its own, read-only, and none means no guest (exit 69).
+#          setup installs qemu-user-static where the distro has a version of it, else
 #          qemu-user and qemu-user-binfmt (26.04 keeps qemu-user-static only as a virtual name).
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -41,7 +42,14 @@ mkdir -p "$w/bin" "$w/binfmt" "$w/cache" "$w/img/bin" "$w/img/etc" "$w/img/dev" 
 # platform: where an unprivileged user namespace works (pet), unshare -r gives the guest's namespaces and
 #           its bind for real; where it does not (GHA 24.04's AppArmor), unshare and mount are stand-ins;
 #           fakesudo starts its command in a session of its own, as sudo does
-if unshare -r --mount --propagation private --pid --fork --kill-child true > /dev/null 2>&1; then real=1; else real=; fi
+#           A container may allow the namespace and still refuse it a proc mount (its own /proc is masked); then
+#           both are stand-ins too, and the ok lines say which it was
+real= why="no unprivileged user namespace here"
+if unshare -r --mount --propagation private --pid --fork --kill-child true > /dev/null 2>&1; then
+  mkdir "$w/probe"
+  if unshare -r --mount --propagation private --pid --fork --kill-child mount -t proc proc "$w/probe" > /dev/null 2>&1; then real=1
+  else why="this host refuses a proc mount in an unprivileged user namespace"; fi
+fi
 printf '#!/bin/sh\nexec setsid -w "$@"\n' > "$w/bin/fakesudo"
 if [ -n "$real" ]; then
   printf '#!/bin/sh\nexec %s -r "$@"\n' "$(command -v unshare)" > "$w/bin/unshare"
@@ -54,8 +62,11 @@ exec "$@"
 SH
   cat > "$w/bin/mount" <<'SH'
 #!/bin/sh
-[ "$1" = --bind ] || exit 99
-rmdir "$3" && ln -s "$2" "$3"
+case "$1" in
+  (--bind) rmdir "$3" && ln -s "$2" "$3" ;;
+  (-t) [ "$2 $3 $4 $5" = "proc -o ro,nosuid,nodev,noexec proc" ] && [ -d "$6" ] || exit 99 ;;
+  (*) exit 99 ;;
+esac
 SH
 fi
 printf '#!/bin/sh\ntouch "$3"\n' > "$w/bin/mknod"
@@ -177,10 +188,18 @@ rm old
 [ $? -eq 101 ] || exit 8
 cat /etc/os-release > /dev/null
 [ -e /dev/null ]
+if [ -d "$GUEST_R/proc/self" ]; then
+  read -r p _ < "$GUEST_R/proc/self/stat"
+  echo "pid $p is $$" >> proc-seen
+  echo "marked $(cat "$GUEST_R"/proc/[0-9]*/cmdline | tr '\000' ' ' | grep -c 'sleep 4[7]47')" >> proc-seen
+  echo "mount $(grep -F "$GUEST_R/proc " "$GUEST_R/proc/self/mountinfo" | cut -d' ' -f6)" >> proc-seen
+fi
 exit 3
 SH
 : > "$w/calls"
+sleep 4747 & marker=$!
 expect "the guest runs" 3 "under qemu 8.2.2" run --os linux --arch riscv64 --workspace "$w/ws" "$w/s.sh"
+kill "$marker"
 grep -q "image linux riscv64 24.04.5 ($sha)" "$w/err" || fail "the last pin line wins: $(cat "$w/err")"
 [ "$(cat "$w/ws/out")" = "in
 linux riscv64" ] || fail "the workspace is the guest's /ws: $(cat "$w/ws/out" 2>&1)"
@@ -190,6 +209,25 @@ grep -q "^chroot .*/root GUEST_OS=linux GUEST_ARCH=riscv64 PATH=/usr/local/sbin:
 grep -qx out "$w/chowned" || fail "gives back a file the guest made: $(cat "$w/chowned")"
 ! grep -qx -e keep -e in "$w/chowned" || fail "gives back only what the run made or changed, never a file it left alone: $(cat "$w/chowned")"
 echo "ok: the script runs in the workspace, and its status is returned; only what it made is given back"
+if [ -n "$real" ]; then
+  # spec: scripts/guest.sh "a /proc of its own" -- the pid it shows is the guest's own, a host process is not in it,
+  #       and it is mounted read-only
+  [ -f "$w/ws/proc-seen" ] || fail "the guest has no /proc"
+  read -r _ p _ q < "$w/ws/proc-seen"
+  [ "$p" = "$q" ] || fail "the guest's /proc is not its own pid namespace's: $(cat "$w/ws/proc-seen")"
+  grep -qx 'marked 0' "$w/ws/proc-seen" || fail "the guest's /proc shows a host process: $(cat "$w/ws/proc-seen")"
+  grep -q '^mount ro,nosuid,nodev,noexec' "$w/ws/proc-seen" || fail "the guest's /proc is mounted ro,nosuid,nodev,noexec: $(cat "$w/ws/proc-seen")"
+  echo "ok: the guest's /proc is its own, read-only, and shows no host process"
+else
+  echo "SKIP: the guest's own /proc is not checked here: $why (CI checks it as root, tests/guest/proc.sh)"
+fi
+mkdir "$w/noproc"
+printf '#!/bin/sh\n[ "$1" != -t ] || { echo "mount: refused" >&2; exit 32; }\nPATH="%s"; exec mount "$@"\n' "$PATH" > "$w/noproc/mount"
+chmod +x "$w/noproc/mount"; rm -f "$w/ws/out"
+PATH="$w/noproc:$PATH" expect "a refused proc mount" 69 "cannot mount the guest's /proc" run --os linux --arch riscv64 --workspace "$w/ws" "$w/s.sh"
+[ ! -e "$w/ws/out" ] || fail "a guest with no /proc runs nothing"
+[ -z "$(ls "$w/tmp")" ] || fail "a refused proc mount leaves nothing in TMPDIR: $(ls "$w/tmp")"
+echo "ok: a guest that cannot have its /proc does not run"
 
 expect "the workspace /" 64 "may not be /" run --os linux --arch riscv64 --workspace / "$w/s.sh"
 if [ "$(id -u)" -ne 0 ]; then
@@ -233,6 +271,7 @@ for sig in TERM unshare zombie KILL; do
     started
   fi
   [ -z "$real" ] || [ "$(binds)" -gt 0 ] || fail "a running guest's bind shows in its mountinfo"
+  [ -z "$real" ] || cat /proc/[0-9]*/mountinfo 2>/dev/null | grep -F "$w/tmp/" | grep -q ' - proc ' || fail "a running guest's proc mount shows in its mountinfo, so nomount would see one left"
   case "$sig" in
     (TERM) kill -TERM "$pid" ;;
     (unshare) wp="$(ps -o pid= --ppid "$pid")"
@@ -254,7 +293,7 @@ for sig in TERM unshare zombie KILL; do
   fi
 done
 [ -f "$w/ws/in" ] || fail "a killed run keeps the workspace"
-if [ -n "$real" ]; then echo "ok: a killed run leaves no guest, no mount (namespaces for real)"; else echo "ok: a killed run leaves no guest (namespaces stood in for: no unprivileged user namespace here)"; fi
+if [ -n "$real" ]; then echo "ok: a killed run leaves no guest, no mount (namespaces for real)"; else echo "ok: a killed run leaves no guest (namespaces stood in for: $why)"; fi
 
 printf 'echo hi\n' > "$w/s.sh"
 expect "an older --version" 1 "cannot fetch https://example.invalid/old.tar.gz" run --os linux --arch riscv64 --version 24.04.4 --workspace "$w/ws" "$w/s.sh"

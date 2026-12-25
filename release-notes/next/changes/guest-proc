@@ -1,0 +1,1 @@
+Tests run in a Linux guest now see their own processes, so a program that finds its libraries beside itself runs there.

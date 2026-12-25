@@ -1200,11 +1200,16 @@ workspace; the `guest` action wraps it:
   binfmt entry from the distro's qemu (`qemu-user-static`, or `qemu-user` and `qemu-user-binfmt` where
   that is gone). The qemu version is logged and refused below 8.2; behind Debian's `NAME-binfmt-P`
   wrapper it is read through the link, else from the owning package. A guest needs root (`sudo -n`) for
-  chroot, unshare and its mount, and refuses without, naming what it needs: GitHub's 24.04 runners refuse
+  chroot, unshare and its mounts, and refuses without, naming what it needs: GitHub's 24.04 runners refuse
   unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns=1`), so bwrap cannot stand
   in. Measured 2026-12-23.
-- **The workspace is the only mount.** `/dev` holds device nodes made in the guest's own tree, and there
-  is no `/proc`. The bind lives in a mount namespace of its own, and the guest in a pid namespace that
+- **The workspace and a `/proc` are the only mounts.** `/dev` holds device nodes made in the guest's own
+  tree. `/proc` is the guest's own pid namespace's, mounted `ro,nosuid,nodev,noexec`: glibc finds a running
+  program's `$ORIGIN` through `/proc/self/exe`, so without it an archive whose `RUNPATH` starts at `$ORIGIN`
+  fails to load its libraries, though the loader's `--list` resolves them (llvm-22, 2026-12-25). It is
+  read-only because a guest is the host's root and `/proc/sys` is the host kernel's; a host that refuses the
+  mount gets no guest (exit 69). **Revisit when** a product's test must write there.
+  Both live in a mount namespace of the guest's own, and the guest in a pid namespace that
   dies with unshare, so no exit, `SIGKILL` included, leaves a mount on the host or a guest process
   running; the trap removes the guest's tree on every exit it sees. Files the run made or changed,
   owned by root, are given back to the caller, and nothing else: the workspace must be the caller's,
