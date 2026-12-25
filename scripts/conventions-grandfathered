@@ -22,7 +22,6 @@ deviations-valid brig release-assets
 deviations-valid brig sparkle-updater
 deviations-valid cmake static-cxx-runtime
 deviations-valid cmake system-cxx-runtime
-deviations-valid codex-cli builds-channel
 deviations-valid ed25519 linux
 deviations-valid jdk-25 link-opt
 deviations-valid jdk-25 linux-dtrace
@@ -162,7 +161,6 @@ publish-needs-on-pr clang-22 scan
 publish-needs-on-pr claude-code scan
 publish-needs-on-pr cmake modern-smoke
 publish-needs-on-pr cmake scan
-publish-needs-on-pr codex-cli scan
 publish-needs-on-pr computer-use-macosx scan
 publish-needs-on-pr container-tools scan
 publish-needs-on-pr curl scan
@@ -414,7 +412,6 @@ version-check-if-merged cctools .github/workflows/release.yml
 version-check-if-merged clang-22 .github/workflows/release.yml
 version-check-if-merged claude-code .github/workflows/release.yml
 version-check-if-merged cmake .github/workflows/release.yml
-version-check-if-merged codex-cli .github/workflows/release.yml
 version-check-if-merged computer-use-macosx .github/workflows/release.yml
 version-check-if-merged container-tools .github/workflows/release.yml
 version-check-if-merged curl .github/workflows/release.yml
