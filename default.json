@@ -7,6 +7,7 @@
     "'uses: Mavergreen/shipyard/...@v1' and Renovate's native github-actions manager tracks it",
     "-- no custom manager needed for it.",
     "This preset also tracks Recaulk releases for every consumer's components/recaulk/version (github-releases on Mavergreen/recaulk); consumers add no manager of their own.",
+    "It tracks Aqua WebKit (github-releases on Wowfunhappy/WebKit) for every consumer's components/aquawebkit/version, a VERSION= line and, where the dmg is fetched, a SHA256= line. Renovate moves VERSION only, so build the dmg's URL from VERSION and check it against SHA256: a bump then fails CI until the digest is updated. The loose versioning reads at most six numeric parts; a longer tag would be ignored.",
     "AUTOMERGE POLICY: if it builds and passes, it ships -- patch, minor AND major alike. ignoreTests",
     "is false, so a green build is the gate, and a consumer must produce a CI status check on Renovate",
     "PRs (a pull_request-triggered build, or push: branches ['**']). A repo with NO build to gate sets",
@@ -36,6 +37,19 @@
       "packageNameTemplate": "Mavergreen/recaulk",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "regex:^(?<major>\\d{8})\\.(?<minor>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^components/aquawebkit/version$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)VERSION=(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "aquawebkit",
+      "packageNameTemplate": "Wowfunhappy/WebKit",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "loose"
     }
   ],
   "packageRules": [

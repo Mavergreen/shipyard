@@ -2132,7 +2132,9 @@ A repo built WITH another MM product (e.g. the go126 toolchain) pins it in a **f
 e.g. `components/golang/version`, tracked by a Renovate customManager (`github-releases` on
 `Mavergreen/golang`). Renovate bumps the pin; the green-gated build rebuilds the product with the new
 toolchain and automerges. A pin on `components/recaulk/version` is tracked by the shared preset; add no
-repo-local manager. Two things to wire deliberately:
+repo-local manager. The same goes for Aqua WebKit in `components/aquawebkit/version` (`VERSION=`, and
+`SHA256=` where the dmg is fetched, checked against a URL built from `VERSION`, so a bump fails until the
+digest is updated). Never pin under `tests/`: the preset's `ignorePaths` hides it from Renovate. Two things to wire deliberately:
 
 - **Download the toolchain asset prefix-tolerantly.** golang's cross `.pkg` was renamed `go126-` →
   `golang-` at 1.26.5-mavericks.1. Read the pinned release's `SHA256SUMS` and accept EITHER prefix (try

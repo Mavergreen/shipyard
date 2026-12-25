@@ -24,6 +24,18 @@ assert rc["versioningTemplate"] == "regex:^(?<major>\\d{8})\\.(?<minor>\\d+)$", 
 rv = re.sub(r'\(\?<(?![=!])', '(?P<', rc["versioningTemplate"][len("regex:"):])
 assert re.match(rv, "20261005.1"), "the recaulk versioning regex must match 20261005.1"
 assert not re.match(rv, "1.5.2-mavericks.6"), "the recaulk versioning regex must not match 1.5.2-mavericks.6"
+aq = [x for x in cms if x.get("managerFilePatterns") == ["/^components/aquawebkit/version$/"]]
+assert len(aq) == 1, "consumers track components/aquawebkit/version through this one shared manager (contract), never a repo-local one"
+aq = aq[0]
+assert aq["packageNameTemplate"] == "Wowfunhappy/WebKit" and aq["datasourceTemplate"] == "github-releases", "Aqua WebKit is released on GitHub as Wowfunhappy/WebKit"
+assert aq["versioningTemplate"] == "loose", "Aqua WebKit tags have up to six numeric parts (9625.2.8.11.9.3); Renovate's regex versioning names five, so it calls that tag invalid and offers nothing"
+def aqua_value(text):
+    found = [m.group("currentValue") for ms in aq["matchStrings"] for m in re.finditer(re.sub(r'\(\?<(?![=!])', '(?P<', ms), text)]
+    return found
+sha = "SHA256=" + "b" * 64 + "\n"
+for text in ["VERSION=9625.2.8.11.9.3\n" + sha, sha + "VERSION=9625.2.8.11.9.3\n", "# why\nVERSION=9625.2.8.11.9.3\n"]:
+    assert aqua_value(text) == ["9625.2.8.11.9.3"], "the aquawebkit manager must read VERSION= on any line, and only it: " + repr(text)
+assert aqua_value("OLD_VERSION=1.2\n") == [], "the aquawebkit manager must not read a key that only ends in VERSION"
 import fnmatch
 gr = [x for x in c.get("packageRules", []) if x.get("groupName") == "Mavergreen ingredients"]
 assert len(gr) == 1, "one packageRule must group every Mavergreen update under groupName 'Mavergreen ingredients'"
