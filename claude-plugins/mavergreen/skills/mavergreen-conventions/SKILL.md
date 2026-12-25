@@ -1049,6 +1049,12 @@ cut and publish a release. Pushing is therefore a decision, not a reflex.
   `fsck_hfs` needing a device. None of those showed locally. (Maintainer, 2026-10-14: "this was the
   kind of work where I expected you to propose working on a branch so that testing the code in GitHub
   could happen without touching main until we were confident in it.")
+- **Never force-push, not even a pull request's own branch.** A rebased or squashed branch goes up
+  under a new name (`<name>-2`, `-3`, …). If a pull request is open, open a new one with the
+  maintainer's OK and close the old one as superseded. A force-push fires a fresh run and rewrites
+  history someone may be reading. Wait for a ruling rather than force-pushing to get ahead of it.
+  (2026-12-24: llvm-22 and ghidra each force-pushed a first-release branch before the ruling reached
+  them.)
 - This is also why an empty "probe" commit is a real cost. Use one when you genuinely need to see CI
   behave; delete the branch after.
 
