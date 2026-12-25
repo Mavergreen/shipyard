@@ -8,10 +8,13 @@
 #          release is used as it is. Otherwise, on Linux, the release's rust-VERSION-linux-x86_64.tar.gz,
 #          verified against its SHA256SUMS by fetch_product_tar.sh, is unpacked into
 #          ${MAVERGREEN_RUST_CACHE:-~/.cache/mavergreen-rust}/VERSION/linux, and on a Mac the release's
-#          rust-VERSION.pkg, through fetch_product_pkg.sh, into
+#          rust-VERSION.pkg, through fetch_product_pkg.sh --with-deps (cargo loads openssl35 beside it), into
 #          ${MAVERGREEN_RUST_CACHE:-~/Library/Caches/mavergreen-rust}/VERSION/mac. Neither needs root.
-#          RUST_HOST (linux or mac) replaces the host's own answer. Exit 1 on a failed fetch, a non-x86_64
-#          host, or a prefix lacking a tool; 2 on a usage error or a malformed pin.
+#          RUST_HOST (linux or mac) replaces the host's own answer. A prefix is printed only once its
+#          cargo, rustc and rustdoc each ran --version, or, where RUST_HOST names a host whose programs this
+#          one cannot run, once each is there. Exit 1 on a failed fetch, a non-x86_64
+#          host, or a prefix with a tool that is missing or does not run, whose own error is shown; 2 on a
+#          usage error or a malformed pin.
 set -eu
 S="$(cd "$(dirname "$0")" && pwd)"
 die() { echo "fetch_rust: $*" >&2; exit 1; }
@@ -34,8 +37,15 @@ case "$host" in
   mac) def="$HOME/Library/Caches/mavergreen-rust" ;;
   *) echo "fetch_rust: RUST_HOST is '$host', not linux or mac" >&2; exit 2 ;;
 esac
+runs=""
+case "$(uname -s):$(uname -m):$host" in Linux:x86_64:linux|Darwin:x86_64:mac) runs=1 ;; esac
+# platform: -x is not enough -- 10.9's dyld refuses a cargo whose openssl35 is absent only when it starts
 has_tools() {
-  for t in cargo rustc rustdoc; do [ -x "$1/bin/$t" ] || return 1; done
+  for t in cargo rustc rustdoc; do
+    [ -x "$1/bin/$t" ] || { echo "fetch_rust: $1 has no bin/$t" >&2; return 1; }
+    [ -n "$runs" ] || continue
+    _hv="$("$1/bin/$t" --version 2>&1)" || { printf 'fetch_rust: %s --version failed:\n%s\n' "$1/bin/$t" "$_hv" >&2; return 1; }
+  done
 }
 inst="${RUST_INSTALLED:-/usr/local/mavergreen/rust}"
 have="$(awk '/<key>version<\/key>/ { getline; sub(/.*<string>/, ""); sub(/<\/string>.*/, ""); print; exit }' "$inst/mavergreen.plist" 2>/dev/null || :)"
@@ -47,7 +57,7 @@ case "$host" in
     sh "$S/fetch_product_tar.sh" rust "$V" "$d" >/dev/null || die "could not fetch and verify rust-$V-linux-x86_64.tar.gz" ;;
   mac)
     d="$W/mac"
-    sh "$S/fetch_product_pkg.sh" --asset "rust-$V.pkg" rust "$V" "$d" >/dev/null || die "could not fetch and verify rust-$V.pkg" ;;
+    sh "$S/fetch_product_pkg.sh" --with-deps --asset "rust-$V.pkg" rust "$V" "$d" >/dev/null || die "could not fetch and verify rust-$V.pkg" ;;
 esac
-has_tools "$d" || die "$d lacks cargo, rustc or rustdoc"
+has_tools "$d" || die "$d has no working cargo, rustc and rustdoc"
 printf '%s\n' "$d"

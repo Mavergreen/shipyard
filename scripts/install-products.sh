@@ -2,6 +2,7 @@
 # platform: host-agnostic -- stevedore reads the pkgs and manifests; the installer and provisioner commands run where it does
 #   usage: install-products.sh [--root DIR] [--dry-run] [--pin SHORT@TAG]... SHORT@TAG...
 #          install-products.sh --fetch-to DEST [--pin SHORT@TAG]... SHORT@TAG...
+#          install-products.sh --resolve [--pin SHORT@TAG]... SHORT[>=FLOOR]...
 #          Installs each named Mavergreen product at exactly its release TAG and, first, everything it
 #          requires, transitively. A product's requires are the `requires` array of the mavergreen.plist
 #          in its release pkg (SHORT or SHORT>=FLOOR); a require already installed under DIR (default /)
@@ -66,6 +67,12 @@
 #          sudo, with install.sh's PATH, after which its mavergreen.plist must exist. install.sh reads MAVERGREEN_ROOT (default
 #          /) and runs /usr/local/mavergreen/bin first on PATH; its first failing step stops it. A run
 #          that fails leaves no DEST/install.sh. --root and --dry-run are usage errors with it.
+#          --resolve installs nothing: it takes `requires` entries rather than pinned products, resolves
+#          them for that same fresh guest as if one product required them all, and prints `SHORT TAG ASSET` for each,
+#          in the order given: the release it would install and that release's pkg. Each one's own requires
+#          are resolved too, so a floor among them counts and one that cannot be met fails. A provisioned
+#          product has no release, so naming one fails. fetch_product_pkg.sh --with-deps is its caller.
+#          --root, --dry-run and --fetch-to are usage errors with it.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/mavericks_fetch.sh"
@@ -80,17 +87,18 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 #       every one for a volume other than /, else the entries for the host's hardware arch.
 requires_arch() {
   [ "$2" != linux ] || return 0
-  [ -z "${FETCH:-}" ] || { mavergreen_host_arch; return; }
+  [ -z "${FETCH:-}${RESOLVE:-}" ] || { mavergreen_host_arch; return; }
   case "$1" in ''|/) mavergreen_host_arch ;; *) echo all ;; esac
 }
 [ -z "${INSTALL_PRODUCTS_SOURCE_ONLY:-}" ] || return 0
-usage() { echo "usage: install-products.sh [--root DIR] [--dry-run] SHORT@TAG... | --fetch-to DEST SHORT@TAG..." >&2; exit 2; }
+usage() { echo "usage: install-products.sh [--root DIR] [--dry-run] SHORT@TAG... | --fetch-to DEST SHORT@TAG... | --resolve SHORT[>=FLOOR]..." >&2; exit 2; }
 die() { echo "install-products: $*" >&2; exit 1; }
-ROOT=/; DRY=""; PINS=""; FETCH=""; rooted=""
+ROOT=/; DRY=""; PINS=""; FETCH=""; RESOLVE=""; rooted=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) [ $# -ge 2 ] && [ -n "$2" ] || usage; ROOT=$2; rooted=1; shift 2 ;;
     --dry-run) DRY=1; shift ;;
+    --resolve) RESOLVE=1; shift ;;
     --fetch-to) [ $# -ge 2 ] && [ -n "$2" ] || usage; FETCH=$2; shift 2 ;;
     --pin) [ $# -ge 2 ] && [ -n "$2" ] || usage; PINS="$PINS $2"; shift 2 ;;
     --) shift; break ;;
@@ -99,11 +107,20 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ $# -gt 0 ] || usage
-[ -z "$FETCH" ] || { [ -z "$DRY" ] && [ -z "$rooted" ]; } || usage
+[ -z "$FETCH$RESOLVE" ] || { [ -z "$DRY" ] && [ -z "$rooted" ]; } || usage
+if [ -n "$RESOLVE" ]; then
+  [ -z "$FETCH" ] || usage
+  for p in "$@"; do
+    mavergreen_require_short "$p" > /dev/null || { echo "install-products: '$p' names no product" >&2; usage; }
+    case "$p" in *'>=') echo "install-products: '$p' names no floor" >&2; usage ;; esac
+  done
+fi
 seen=" "
 # spec: tests/install-products-test.sh "pin" -- a --pin is checked as a named product is, and the two
 #       may not disagree about one product's tag
 for p in $PINS "$@"; do
+  # spec: tests/install-products-test.sh "resolve" -- its entries were checked above, and name no tag
+  case "$RESOLVE:$p" in 1:*@*|:*) : ;; *) continue ;; esac
   s="${p%%@*}"; t="${p#*@}"
   case "$p" in *@*) : ;; *) echo "install-products: '$p' is not SHORT@TAG" >&2; usage ;; esac
   case "$s" in ''|-*|*[!a-z0-9-]*) echo "install-products: '$p' names no product" >&2; usage ;; esac
@@ -120,7 +137,7 @@ if [ -z "$HOST" ]; then
   case "$(uname -s)" in Linux) HOST=linux ;; *) HOST=mac ;; esac
 fi
 case "$HOST" in linux|mac) : ;; *) echo "install-products: INSTALL_PRODUCTS_HOST is '$HOST', not linux or mac" >&2; exit 2 ;; esac
-if [ -n "$FETCH" ]; then HOST=mac; MAVERGREEN_HOST_ARCH=x86_64; rm -f "$FETCH/install.sh"; fi
+if [ -n "$FETCH$RESOLVE" ]; then HOST=mac; MAVERGREEN_HOST_ARCH=x86_64; [ -z "$FETCH" ] || rm -f "$FETCH/install.sh"; fi
 STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")" || die "no stevedore to read the pkgs with"
 T="$(mktemp -d "${TMPDIR:-/tmp}/install-products.XXXXXX")"
 stg=""; lk=""
@@ -129,9 +146,9 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$T/pin" "$T/carry" "$T/m" "$T/w" "$T/pkg" "$T/tag"
 mkdir "$T/pinonly" "$T/float"
-if [ -n "$FETCH" ]; then mkdir "$T/guest"; ROOT="$T/guest"; fi
+if [ -n "$FETCH$RESOLVE" ]; then mkdir "$T/guest"; ROOT="$T/guest"; fi
 for p in $PINS; do printf '%s\n' "${p#*@}" > "$T/pin/${p%%@*}"; : > "$T/pinonly/${p%%@*}"; done
-for p in "$@"; do printf '%s\n' "${p#*@}" > "$T/pin/${p%%@*}"; rm -f "$T/pinonly/${p%%@*}"; done
+[ -n "$RESOLVE" ] || for p in "$@"; do printf '%s\n' "${p#*@}" > "$T/pin/${p%%@*}"; rm -f "$T/pinonly/${p%%@*}"; done
 pinned() { if [ -f "$T/pinonly/$1" ]; then echo pinned; else echo named; fi; }
 
 reg() {
@@ -343,7 +360,9 @@ while :; do
   rm -rf "$T/done" "$T/floor" "$T/float"; mkdir "$T/done" "$T/float"; cp -R "$T/carry" "$T/floor"; : > "$T/plan"
   rc=0
   for p in "$@"; do
-    ( resolve "${p%%@*}" "" "" ) || { rc=$?; break; }
+    pf=""; pn="${p%%@*}"
+    if [ -n "$RESOLVE" ]; then pn="${p%%>=*}"; case "$p" in *'>='*) pf="${p#*>=}" ;; esac; fi
+    ( resolve "$pn" "$pf" "" ) || { rc=$?; break; }
   done
   [ "$rc" -eq 3 ] || break
 done
@@ -358,6 +377,15 @@ for f in "$T/pinonly"/*; do
   [ -f "$T/done/${f##*/}" ] || echo "::warning::install-products: --pin ${f##*/}@$(cat "$T/pin/${f##*/}"): nothing here requires ${f##*/}, so the pin is unused" >&2
 done
 if [ -n "$DRY" ]; then cat "$T/plan"; exit 0; fi
+if [ -n "$RESOLVE" ]; then
+  for p in "$@"; do
+    s="${p%%>=*}"
+    [ -f "$T/tag/$s" ] && [ "$(cat "$T/done/$s")" != - ] || die "$s is provisioned, not released, so it resolves to no pkg"
+    pkg="$(cat "$T/pkg/$s")"
+    printf '%s %s %s\n' "$s" "$(cat "$T/tag/$s")" "${pkg##*/}"
+  done > "$T/resolved"
+  cat "$T/resolved"; exit 0
+fi
 if [ -n "$FETCH" ]; then
   cat "$T/plan"
   mkdir -p "$FETCH" || die "cannot make $FETCH"
