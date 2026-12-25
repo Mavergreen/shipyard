@@ -42,6 +42,49 @@ if(NOT _mav_rc EQUAL 0)
   message(FATAL_ERROR "MavericksToolchain.cmake: fetch_sdk.sh --arch ${CMAKE_OSX_ARCHITECTURES} failed")
 endif()
 set(CMAKE_OSX_SYSROOT "${_mav_sdk}" CACHE PATH "the pinned SDK" FORCE)
+# spec: tests/toolchain-host-prefixes-test.sh -- find_path, find_library and find_package never search the
+#       build host's own prefixes, those PATH implies, their include and library directories, or the host's
+#       frameworks, on any host (shipyard QUEUE 398): what is there is the host's, never the target's
+#       (Linux's /usr/include/zstd.h, a Mac's /usr/local/lib/libfuse.dylib and macFUSE.framework). The
+#       pinned SDK and a product's CMAKE_PREFIX_PATH are searched as before. A product that must reach one
+#       removes it from CMAKE_SYSTEM_IGNORE_PREFIX_PATH or CMAKE_SYSTEM_IGNORE_PATH itself, after this file,
+#       and says why.
+# platform: CMake's own prefix comes from CMAKE_ROOT, never a name: pkgsrc's CMake adds /opt/pkg as a prefix
+#           and /opt/pkg/include and /opt/pkg/lib as directories (its patched Platform/UnixPaths.cmake),
+#           which a prefix alone does not cover; Linux's is /usr, the cmake product's its own prefix.
+get_filename_component(_mav_cmake_prefix "${CMAKE_ROOT}/../.." ABSOLUTE)
+foreach(_mav_p / /usr /usr/local /usr/X11R6 /usr/pkg /opt /sw /opt/local /opt/homebrew "${_mav_cmake_prefix}")
+  list(APPEND CMAKE_SYSTEM_IGNORE_PREFIX_PATH "${_mav_p}")
+  string(REGEX REPLACE "/$" "" _mav_p "${_mav_p}")
+  list(APPEND CMAKE_SYSTEM_IGNORE_PATH "${_mav_p}/include" "${_mav_p}/lib")
+endforeach()
+list(APPEND CMAKE_SYSTEM_IGNORE_PATH /usr/include/X11 /usr/lib/X11
+     ~/Library/Frameworks "$ENV{HOME}/Library/Frameworks" /Library/Frameworks /Network/Library/Frameworks
+     /System/Library/Frameworks /Library/Developer/CommandLineTools/Library/Frameworks)
+# platform: find_package also takes every PATH entry as a prefix, and the parent of one ending in bin or
+#           sbin, under any CMake: the family cmake found pkgsrc's expat, fmt and AOM through /opt/pkg/bin.
+#           find_program still searches PATH itself; only find_package's prefixes are ignored. A prefix the
+#           caller names in CMAKE_PREFIX_PATH (-D or the environment) is kept: an ignored prefix is ignored there too.
+string(REPLACE ":" ";" _mav_path "$ENV{PATH}")
+string(REPLACE ":" ";" _mav_keep "$ENV{CMAKE_PREFIX_PATH}")
+list(APPEND _mav_keep ${CMAKE_PREFIX_PATH})
+list(TRANSFORM _mav_keep REPLACE "/+$" "")
+foreach(_mav_p IN LISTS _mav_path)
+  string(REGEX REPLACE "/+$" "" _mav_p "${_mav_p}")
+  string(REGEX REPLACE "/s?bin$" "" _mav_q "${_mav_p}")
+  foreach(_mav_d "${_mav_p}" "${_mav_q}")
+    if(_mav_d AND NOT _mav_d IN_LIST _mav_keep)
+      list(APPEND CMAKE_SYSTEM_IGNORE_PREFIX_PATH "${_mav_d}")
+    endif()
+  endforeach()
+endforeach()
+# platform: pkg-config reads the host's own .pc files and hands find_* their directories as hints, which no
+#           ignore list covers (FindLibXml2 reached /opt/pkg/include/libxml2 that way), so its default search is
+#           the SDK's; PKG_CONFIG_PATH and the PkgConfig module's CMAKE_PREFIX_PATH entries still reach a
+#           product's own, and a PKG_CONFIG_LIBDIR the caller set is kept.
+if(NOT DEFINED ENV{PKG_CONFIG_LIBDIR})
+  set(ENV{PKG_CONFIG_LIBDIR} "${CMAKE_OSX_SYSROOT}/usr/lib/pkgconfig")
+endif()
 if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
   set(CMAKE_SYSTEM_NAME Darwin)
   set(CMAKE_SYSTEM_PROCESSOR "${CMAKE_OSX_ARCHITECTURES}")
