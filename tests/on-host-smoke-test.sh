@@ -102,7 +102,6 @@ echo "ok: on-host-smoke.sh refuses a short the convention refuses"
 #       it, fetched and verified as fetch_product_tar.sh does, before its programs are checked; a require that
 #       cannot be fetched, verified or met fails the smoke. Releases are served from file:// (MAVERGREEN_RELEASES)
 #       and the products from a registry of the test's own (MAVERGREEN_PRODUCT_NAMES).
-export STEVEDORE="${STEVEDORE:-$(sh "$here/../scripts/fetch_stevedore.sh")}" || fail "fetch_stevedore.sh failed"
 plist() {  # $1 = file, $2 = short, $3 = version, then requires
   _f="$1"; _s="$2"; _v="$3"; shift 3
   { printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0">' '<dict>'
@@ -114,6 +113,22 @@ plist() {  # $1 = file, $2 = short, $3 = version, then requires
     fi
     printf '%s\n' '</dict>' '</plist>'; } > "$_f"
 }
+rm -rf "$w/t"; mkdir -p "$w/t/opt/mavergreen/fleet/bin"; cp "$TRUE" "$w/t/opt/mavergreen/fleet/bin/true"
+plist "$w/t/opt/mavergreen/fleet/mavergreen.plist" fleet 1.0.0
+(cd "$w/t" && tar -czf "$w/dist/$G" opt) || exit 1; sums
+rc=0; out="$(STEVEDORE= STEVEDORE_RELEASES="file://$w/no-stevedore" STEVEDORE_CACHE="$w/sc" ON_HOST_SMOKE_ROOT="$w/root" \
+  sh "$S" --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- true 2>&1)" || rc=$?
+[ "$rc" -eq 0 ] || fail "an archive whose mavergreen.plist requires nothing needs no stevedore: $rc $out"
+[ ! -e "$w/sc" ] || fail "an archive whose mavergreen.plist requires nothing fetches nothing"
+echo "ok: on-host-smoke.sh lays down nothing, and fetches nothing, for an archive that requires nothing"
+if [ "$A" != x86_64 ]; then
+  plist "$w/t/opt/mavergreen/fleet/mavergreen.plist" fleet 1.0.0 dep
+  (cd "$w/t" && tar -czf "$w/dist/$G" opt) || exit 1; sums
+  run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- true
+  [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "lays requires down only on linux-x86_64" || fail "requires on a host stevedore does not serve fail by name: $rc $out"
+  echo "ok: on-host-smoke.sh names the hosts it can lay requires down on"; exit 0
+fi
+export STEVEDORE="${STEVEDORE:-$(sh "$here/../scripts/fetch_stevedore.sh")}" || fail "fetch_stevedore.sh failed"
 release() {  # $1 = short, $2 = version, then requires: publish SHORT-VERSION-linux-A.tar.gz under $w/rel
   _s="$1"; _v="$2"; shift 2; _d="$w/rel/Mavergreen/$_s-repo/releases"
   rm -rf "$w/r"; mkdir -p "$w/r/opt/mavergreen/$_s/bin" "$_d/download/$_v"
@@ -130,7 +145,7 @@ release dep 2.0.0 dep2
 rm -rf "$w/t"; mkdir -p "$w/t/opt/mavergreen/fleet/bin"; cp "$TRUE" "$w/t/opt/mavergreen/fleet/bin/true"
 plist "$w/t/opt/mavergreen/fleet/mavergreen.plist" fleet 1.0.0 'dep>=2.0.0'
 (cd "$w/t" && tar -czf "$w/dist/$G" opt) || exit 1; sums
-run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- sh -c "test -x '$w/root/opt/mavergreen/dep/bin/true' && test -x '$w/root/opt/mavergreen/dep2/bin/true'"
+run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- sh -c "test -x '$w/root/opt/mavergreen/dep/bin/true' && test -x '$w/root/opt/mavergreen/dep2/bin/true' && test ! -e '$w/root/opt/mavergreen/dep/.mavergreen-archive-sha256' && test ! -e '$w/root/opt/mavergreen/dep/.mavergreen-tree-verified'"
 [ "$rc" -eq 0 ] || fail "a requiring archive's requires, and theirs, are laid down before the command: $out"
 printf '%s\n' "$out" | grep -qF "on-host-smoke: dep 2.0.0 at $w/root/opt/mavergreen/dep (required by fleet)" || fail "the require is named: $out"
 printf '%s\n' "$out" | grep -qF "on-host-smoke: dep2 3.0.0 at $w/root/opt/mavergreen/dep2 (required by dep)" || fail "its own require is named: $out"
@@ -155,4 +170,15 @@ run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- true
 [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "cannot fetch and verify dep 2.0.0's linux-$A archive (required by fleet)" \
   || fail "a require whose digest does not match fails: $rc $out"
 [ ! -e "$w/root/opt/mavergreen/fleet" ] && [ ! -e "$w/root/opt/mavergreen/dep" ] || fail "a failed run removes what it laid down"
+plist "$w/t/opt/mavergreen/fleet/mavergreen.plist" fleet 1.0.0 sdk10-9
+(cd "$w/t" && tar -czf "$w/dist/$G" opt) || exit 1; sums
+run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- true
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "sdk10-9 (required by fleet): provisioned require not supported in on-host-smoke" \
+  || fail "a provisioned require fails by name: $rc $out"
+rm -rf "$w/tars"; release dep 2.0.0; release dep2 3.0.0 'dep>=9.0.0'
+plist "$w/t/opt/mavergreen/fleet/mavergreen.plist" fleet 1.0.0 dep dep2
+(cd "$w/t" && tar -czf "$w/dist/$G" opt) || exit 1; sums
+run --sums "$w/dist/SHA256SUMS" "$w/dist/$G" -- true
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "dep>=9.0.0 (required by dep2) cannot be met" \
+  || fail "a floor from a second product that requires a laid-down require is checked: $rc $out"
 echo "ok: on-host-smoke.sh fails a require it cannot resolve, verify or meet"

@@ -2977,9 +2977,16 @@ linux-x86_64 and linux-arm64 are the pinned ubuntu-base chrooted natively on `ub
 qemu-user, and freebsd, netbsd and openbsd, x86_64 and arm64, in a VM. `on-host-smoke.sh` refuses a row whose
 host (`uname`) is not the archive's and an archive the sums do not vouch for; unpacks it at
 `/opt/mavergreen/SHORT` (in a guest or under CI; anywhere else only where nothing is); lays down beside it
-each product its `mavergreen.plist` requires, and theirs, as install-products resolves them (the latest release,
-which must meet the floor), fetched and verified by `fetch_product_tar.sh`, so a guest step whose archive
-requires one installs `curl ca-certificates` with the guest action's `packages:` (QUEUE 377); checks that every
+each product its `mavergreen.plist` requires, and theirs, fetched and verified by `fetch_product_tar.sh`, so a
+guest step whose archive requires one installs `curl ca-certificates` with the guest action's `packages:`
+(QUEUE 377). It differs from install-products: it takes each require's latest release, never a pin or the
+version the archive was built against, because the smoke proves what a user installing today gets (**revisit
+when** an old release's smoke first flips because a newer require broke it); that release must meet the
+highest floor any laid-down product names, or the smoke fails (there is no older release to fall back to);
+a provisioned require (`scripts/product-provisioners`, or an SDK product) fails the smoke by name, with no
+pkg fallback; it lays requires down only on linux-x86_64, the one host `fetch_stevedore.sh` serves, and
+reads the plist for a `requires` key as text first, so an archive that requires nothing needs no stevedore
+and no network on any row. It checks that every
 dynamic program (one with an interpreter or a `DT_NEEDED`, or a `.so` by name; a `.node` addon too)
 resolves its libraries the way its OS can say so by exit status (measured on each: glibc's
 and musl's loader `--list`, OpenBSD's `ldd`, NetBSD's `LD_TRACE_LOADED_OBJECTS` and FreeBSD's `ldd -f`

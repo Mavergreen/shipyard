@@ -9,12 +9,15 @@
 #            2. the archive is the one FILE lists, by SHA-256;
 #            3. it unpacks at /opt/mavergreen/SHORT: in a guest (GUEST_OS set) or under CI (CI set) replacing what
 #               is there; anywhere else only where nothing is, and removed again on exit;
-#            3a. every product its mavergreen.plist requires, and theirs, each once, is laid down beside it at
-#               /opt/mavergreen/REQ (a program may reach a require's libraries there through its RUNPATH), by the
-#               same rules as step 3: REQ's repo's latest release (product-name.sh, shipyard_latest_tag), whose
-#               manifest version must meet the floor, its OS-ARCH archive fetched by fetch_product_tar.sh and
-#               verified against that release's SHA256SUMS; a require that cannot be resolved, fetched,
-#               verified or met fails the smoke. An archive with no mavergreen.plist requires nothing;
+#            3a. when its mavergreen.plist has a requires key (read as text, so an archive that requires
+#               nothing needs no stevedore and no network), every product it requires, and theirs, each once,
+#               is laid down beside it at /opt/mavergreen/REQ (a program may reach a require's libraries there
+#               through its RUNPATH), by the same rules as step 3: REQ's repo's latest release (product-name.sh,
+#               shipyard_latest_tag), its OS-ARCH archive fetched by fetch_product_tar.sh and verified against
+#               that release's SHA256SUMS, whose manifest version must meet the highest floor any product laid
+#               down names for it. Only on linux-x86_64, the one host fetch_stevedore.sh serves; a provisioned
+#               require (scripts/product-provisioners, or an SDK product) is not supported. A require that
+#               cannot be resolved, fetched, verified or met fails the smoke;
 #            4. every program (an ELF executable or shared object under bin/ or libexec/, or any .so) resolves
 #               its libraries on this host: one with no interpreter and no DT_NEEDED that is not a shared object
 #               by name (.so, or .so.<digits and dots>) is static and passes, static PIE (e_type DYN, as OpenBSD's
@@ -98,10 +101,29 @@ echo "on-host-smoke: $name at $P, on $hs-$hm" >&2
 
 # spec: tests/on-host-smoke-test.sh (QUEUE 377) -- a program may reach a require's libraries beside its prefix
 #       (llvm22's RUNPATH names ../../../libcxx22), so step 3a lays the requires down before step 4
-: > "$work/laid"
-if [ -f "$P/mavergreen.plist" ]; then
-  . "$SELF/lib/requires.sh"; . "$SELF/lib/vercmp.sh"; . "$SELF/mavericks_fetch.sh"
-  STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")" || die "no stevedore to read $short's mavergreen.plist with"
+: > "$work/laid"; mkdir -p "$work/ver"
+if [ -f "$P/mavergreen.plist" ] && grep -q '<key>requires</key>' "$P/mavergreen.plist"; then
+  # platform: fetch_stevedore.sh serves Linux only as x86_64 (and Darwin), so a guest of another OS or arch
+  #           has no stevedore to read the requires with
+  [ "$os-$arch" = linux-x86_64 ] \
+    || die "$short requires other products, and on-host-smoke lays requires down only on linux-x86_64, the one host fetch_stevedore.sh serves; this archive is for $os-$arch"
+  . "$SELF/lib/requires.sh"; . "$SELF/lib/vercmp.sh"; . "$SELF/mavericks_fetch.sh"; . "$SELF/sdk-pins.sh"
+  STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")" || die "cannot fetch stevedore to read $short's requires with"
+  provisioned() {  # $1 = short: 0 when install-products.sh would provision it rather than install a release
+    _prc=0; sh "$SELF/product-name.sh" provisioner "$1" > /dev/null 2>&1 || _prc=$?
+    case "$_prc" in 0) return 0 ;; 1) ;; *) die "the registry cannot look up the provisioner of $1" ;; esac
+    for _a in x86_64 arm64; do
+      _pin="$(shipyard_sdk_pin "$_a")" || continue
+      _sv="${_pin##* }"; _sv="${_sv#MacOSX}"; _sv="${_sv%.sdk}"
+      [ "$(shipyard_sdk_short "$_sv")" != "$1" ] && [ "sdk$(printf '%s' "$_sv" | tr -d .)" != "$1" ] || return 0
+    done
+    return 1
+  }
+  meets() {  # $1 = short, $2 = its version, $3 = floor, $4 = who requires it, $5 = its tag
+    [ -n "$3" ] || return 0
+    _c="$(mavergreen_vercmp "$2" "$3")" || die "$1: cannot order version $2 against $3"
+    [ "$_c" -ge 0 ] || die "$1>=$3 (required by $4) cannot be met: the latest release of $1 is $5, version $2"
+  }
   printf '%s %s\n' "$P" "$short" > "$work/queue"; qn=1; qi=0
   while [ "$qi" -lt "$qn" ]; do
     qi=$((qi + 1)); read -r qp qs <<EOF
@@ -111,23 +133,27 @@ EOF
     while IFS= read -r r; do
       rs="${r%%>=*}"; rf=""; case "$r" in *'>='*) rf="${r#*>=}" ;; esac
       [ "$rs" != "$short" ] || continue
-      ! grep -qx "$rs" "$work/laid" || continue
+      # spec: tests/on-host-smoke-test.sh -- every product's floor is checked against the one release laid
+      #       down, so the highest wins, as install-products.sh's resolve does
+      if grep -qx "$rs" "$work/laid"; then
+        read -r v tag < "$work/ver/$rs"; meets "$rs" "$v" "$rf" "$qs" "$tag"; continue
+      fi
+      ! provisioned "$rs" || die "$rs (required by $qs): provisioned require not supported in on-host-smoke (install-products.sh provisions it; there is no archive to lay down)"
       repo="$(sh "$SELF/product-name.sh" repo "$rs")" || die "$rs (required by $qs) is not a registered product"
       tag="$(shipyard_latest_tag "$repo")" || die "$rs (required by $qs): no latest release of Mavergreen/$repo"
       sh "$SELF/fetch_product_tar.sh" --platform "$os-$arch" "$rs" "$tag" "$work/req/$rs" >&2 \
         || die "cannot fetch and verify $rs $tag's $os-$arch archive (required by $qs)"
+      rm -f "$work/req/$rs/.mavergreen-archive-sha256" "$work/req/$rs/.mavergreen-tree-verified"
       v="$("$STEVEDORE" plist get "$work/req/$rs/mavergreen.plist" version 2> /dev/null)" \
         || die "$rs $tag's archive has no mavergreen.plist version (required by $qs)"
-      if [ -n "$rf" ]; then
-        c="$(mavergreen_vercmp "$v" "$rf")" || die "$rs: cannot order version $v against $rf"
-        [ "$c" -ge 0 ] || die "$rs>=$rf (required by $qs) cannot be met: the latest release of Mavergreen/$repo is $tag, version $v"
-      fi
+      meets "$rs" "$v" "$rf" "$qs" "$tag"
       D="$R/opt/mavergreen/$rs"
       if [ -n "${GUEST_OS:-}" ] || [ -n "${CI:-}" ]; then rm -rf "$D"
       elif [ -e "$D" ] || [ -L "$D" ]; then die "$D exists, and $short requires $rs: outside a guest or CI this installs only where nothing is"
       fi
       mv "$work/req/$rs" "$D" || die "cannot move $rs's tree to $D"
-      echo "$rs" >> "$work/laid"; echo "on-host-smoke: $rs $tag at $D (required by $qs)" >&2
+      echo "$rs" >> "$work/laid"; printf '%s %s\n' "$v" "$tag" > "$work/ver/$rs"
+      echo "on-host-smoke: $rs $tag at $D (required by $qs)" >&2
       printf '%s %s\n' "$D" "$rs" >> "$work/queue"; qn=$((qn + 1))
     done < "$work/rq"
   done
