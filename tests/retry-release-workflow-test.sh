@@ -22,6 +22,8 @@ if r.get("required"): fail("release-workflow must be optional")
 job = list(wf["jobs"].values())
 if len(job) != 1: fail("expected exactly one job")
 job = job[0]
+# spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "A gate job no runner took is retried once" -- these
+#       two read check-run annotations, the caller's own and another repo's: HTTP 200 (shipyard run 51768845955)
 perms = job.get("permissions", wf.get("permissions"))
 if perms != {"contents": "read", "actions": "write"}:
     fail("permissions must be contents: read, actions: write, got %r" % perms)
@@ -78,6 +80,7 @@ if "--capacity" not in lr: fail("the runner-loss decision must be given --capaci
 if "/check-runs/" not in lr or "/annotations" not in lr: fail("the lost jobs' check-run annotations must be fetched")
 if "triggering_actor" not in lr or "created_at" not in lr or "head_sha=" not in lr: fail("this commit's runs, with event, actor and time, must be fetched")
 if "set -- --capacity" not in lr or lr.find("capok=no") > lr.find("set -- --capacity"): fail("--capacity must be passed only when every fetch succeeded")
+if lr.count("::warning title=no runner::") < 2 or "-s \"$err\"" not in lr: fail("a fallback from the capacity path, a failed fetch or the decision's own, must be a warning, never silent")
 if 'wait=' not in lr or 'answer=' not in lr: fail("the lost step must output the answer and the wait separately")
 if lost.get("env", {}).get("RELEASE_WORKFLOW") != "${{ inputs.release-workflow }}": fail("the lost step must know the release workflow, to list its runs")
 cap = [s for s in steps if "SKIP=capacity-cap" in (s.get("if") or "")]

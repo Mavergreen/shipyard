@@ -95,8 +95,11 @@ jobs:
           done
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$RELEASE_WORKFLOW/runs?head_sha=$HEAD_SHA&per_page=100" \
             --jq '.workflow_runs[] | {id, event, triggering_actor: .triggering_actor.login, created_at}' > "$runs" || capok=no
-          if [ "$capok" = yes ]; then set -- --capacity "$ann" "$runs" "$RUN_ID"; else set --; echo "cannot read the annotations or runs: the single retry"; fi
-          out="$(sh "$SHIPYARD_SCRIPTS/runner-retry-decision.sh" "$@" "$jobs" "$GITHUB_REF" "$EVENT" "$ACTOR")"
+          if [ "$capok" = yes ]; then set -- --capacity "$ann" "$runs" "$RUN_ID"
+          else set --; echo "::warning title=no runner::cannot fetch the lost jobs' check-run annotations or this commit's runs, so the single retry: no 10/30/90-minute capacity retries"; fi
+          err="$RUNNER_TEMP/runner-retry-decision.err"
+          out="$(sh "$SHIPYARD_SCRIPTS/runner-retry-decision.sh" "$@" "$jobs" "$GITHUB_REF" "$EVENT" "$ACTOR" 2>"$err")" || { cat "$err" >&2; exit 1; }
+          if [ -s "$err" ]; then echo "::warning title=no runner::$(tr '\n' ' ' < "$err")"; fi
           echo "$out"
           answer="$(printf '%s\n' "$out" | sed -n 1p)"
           wait="$(printf '%s\n' "$out" | sed -n 's/^WAIT=//p')"

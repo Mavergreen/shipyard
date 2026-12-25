@@ -62,7 +62,10 @@ cat > "$w/jobs" <<'J'
 {"id":102,"name":"modern-smoke","conclusion":"cancelled","steps":[]}
 {"id":103,"name":"on-apple-silicon","conclusion":"cancelled","steps":[]}
 J
-capwant "SKIP=already-retried" "one loss without the annotation keeps the single retry for the run" "$w/cap" "$w/r1" 2 workflow_dispatch "$B"
+capwant "SKIP=already-retried" "annotations that omit a lost job fall back to the single retry" "$w/cap" "$w/r1" 2 workflow_dispatch "$B"
+grep -q "cannot read the annotations of on-apple-silicon" "$w/err" || { echo "FAIL: an omitted job must be named on stderr: $(cat "$w/err")"; bad=1; }
+printf '{"id":102,"name":"modern-smoke","annotations":["%s"]}\n{"id":103,"name":"on-apple-silicon","annotations":["The operation was canceled."]}\n' "$NA" > "$w/capmix"
+capwant "SKIP=already-retried" "one loss without the annotation keeps the single retry for the run" "$w/capmix" "$w/r1" 2 workflow_dispatch "$B"
 printf '{"id":102,"name":"modern-smoke","annotations":["%s"]}\n{"id":103,"name":"on-apple-silicon","annotations":["%s"]}\n' "$NA" "$NA" > "$w/cap2"
 capwant "RETRY=modern-smoke, on-apple-silicon|WAIT=1800" "every loss with the annotation" "$w/cap2" "$w/r1" 2 workflow_dispatch "$B"
 capwant "SKIP=already-retried" "annotations that cannot be read (an API error) fall back to the single retry, never more" "$w/none" "$w/r1" 2 workflow_dispatch "$B"
@@ -70,6 +73,10 @@ grep -q 'cannot read' "$w/err" || { echo "FAIL: the fallback says why on stderr:
 printf 'not json\n' > "$w/badruns"
 capwant "SKIP=already-retried" "runs that cannot be read fall back to the single retry" "$w/cap2" "$w/badruns" 2 workflow_dispatch "$B"
 capwant "SKIP=already-retried" "a run id the runs do not list falls back to the single retry" "$w/cap2" "$w/r1" 99 workflow_dispatch "$B"
+cp "$w/jobs" "$w/jobs.good"; printf 'not json\n' > "$w/jobs"
+capwant "SKIP=already-retried" "a bot run whose jobs cannot be read is not retried, with --capacity too" "$w/cap2" "$w/r1" 2 workflow_dispatch "$B"
+if sh "$S" --capacity "$w/cap2" "$w/r0" 1 "$w/jobs" refs/heads/main push someone >/dev/null 2>&1; then echo "FAIL: unreadable jobs on a first run must exit 1 with --capacity too"; bad=1; fi
+cp "$w/jobs.good" "$w/jobs"
 _o="$(sh "$S" --capacity "$w/cap2" "$w/r0" 1 "$w/jobs" refs/pull/3/merge pull_request someone 2>&1)" || :
 [ "$_o" = SKIP=not-main ] || { echo "FAIL: --capacity never retries off main: got '$_o'"; bad=1; }
 D="$here/../scripts/runner-retry-still-due.sh"

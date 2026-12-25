@@ -3723,7 +3723,8 @@ minutes (ed25519's `macos-26` jobs, 2026-12-24, beside a notice of macOS arm64 c
 waits 10, 30 and then 90 minutes, and stops after 3 retries (`runner-retry-decision.sh --capacity`). The 3 are counted
 from the bot's dispatches since the commit's last run that anyone else started, not from the clock. Past the cap
 the retry is an error that quotes the annotation, so a person sees why `main` is red. Annotations or runs it
-cannot read leave the single retry, never more.
+cannot read leave the single retry, never more, and say so as a warning. The callers' `{ contents: read,
+actions: write }` reads check-run annotations with no `checks: read` (HTTP 200, shipyard run 51768845955).
 The re-dispatch carries the original dispatch's inputs (`redispatch-release.sh`, from the run's own
 `github.event.inputs`): recaulk 51127646042 dropped `repackage=true`, so `release-decision.sh` held it.
 Under a hold, a bot's dispatch never publishes, so the retry of a person's cut names that cut: a release
