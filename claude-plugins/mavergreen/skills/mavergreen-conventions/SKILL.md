@@ -3725,6 +3725,9 @@ from the bot's dispatches since the commit's last run that anyone else started, 
 the retry is an error that quotes the annotation, so a person sees why `main` is red. Annotations or runs it
 cannot read leave the single retry, never more, and say so as a warning. The callers' `{ contents: read,
 actions: write }` reads check-run annotations with no `checks: read` (HTTP 200, shipyard run 51768845955).
+A person's re-run of a run created before v1.0.1262 installs that run's older scripts, which refuse
+`--capacity`, so its retry job fails loudly on a lost runner; that is accepted, and ages out. To prove a
+shipyard fix, dispatch a fresh run rather than re-running an old one.
 The re-dispatch carries the original dispatch's inputs (`redispatch-release.sh`, from the run's own
 `github.event.inputs`): recaulk 51127646042 dropped `repackage=true`, so `release-decision.sh` held it.
 Under a hold, a bot's dispatch never publishes, so the retry of a person's cut names that cut: a release
