@@ -42,6 +42,12 @@ if(NOT _mav_rc EQUAL 0)
   message(FATAL_ERROR "MavericksToolchain.cmake: fetch_sdk.sh --arch ${CMAKE_OSX_ARCHITECTURES} failed")
 endif()
 set(CMAKE_OSX_SYSROOT "${_mav_sdk}" CACHE PATH "the pinned SDK" FORCE)
+# spec: tests/toolchain-host-prefixes-test.sh -- find_path, find_library and find_package never search the
+#       build host's own prefixes, on any host (shipyard QUEUE 398): a header or library there is the host's,
+#       never the target's (Linux's /usr/include/zstd.h, a Mac's /usr/local/lib/libfuse.dylib). The pinned SDK
+#       and a product's CMAKE_PREFIX_PATH are searched as before. A product that must reach one sets
+#       CMAKE_SYSTEM_IGNORE_PREFIX_PATH itself, after this file, and says why.
+list(APPEND CMAKE_SYSTEM_IGNORE_PREFIX_PATH / /usr /usr/local /usr/X11R6 /usr/pkg /opt /sw /opt/local /opt/homebrew)
 if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
   set(CMAKE_SYSTEM_NAME Darwin)
   set(CMAKE_SYSTEM_PROCESSOR "${CMAKE_OSX_ARCHITECTURES}")

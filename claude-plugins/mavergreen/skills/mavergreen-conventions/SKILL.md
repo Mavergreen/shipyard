@@ -105,7 +105,12 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   `SHIPYARD_SCRIPTS` and `MavericksShipyard_DIR` into it. There the launchers run the host's
   `cmake` (a consumer's stand-in `cmake` must not exec `shipyard-cmake`: the launcher refuses the
   loop), and the toolchain file gives every compiler not named the pinned clang22 with its
-  `ld64.lld`. Never hand-roll `-DCMAKE_TOOLCHAIN_FILE`/`-DCMAKE_C_COMPILER` on Linux. Without root,
+  `ld64.lld`. Never hand-roll `-DCMAKE_TOOLCHAIN_FILE`/`-DCMAKE_C_COMPILER` on Linux. On every host the
+  toolchain file keeps `find_path`, `find_library` and `find_package` out of the build host's own prefixes
+  (`/usr`, `/usr/local`, `/opt/homebrew` and CMake's other defaults): a header or library there is the
+  host's, never the target's (Linux's `/usr/include/zstd.h`, a Mac's `/usr/local/lib/libfuse.dylib`), so
+  only the pinned SDK and `CMAKE_PREFIX_PATH` are searched. A product that must reach one sets
+  `CMAKE_SYSTEM_IGNORE_PREFIX_PATH` itself and says why. Without root,
   `sudo -n` or a writable `/usr/local/mavergreen`, the prefix is `~/.local/mavergreen/shipyard`, said
   on stderr. Revisit when the cmake product ships a Linux build, or a family Linux build needs a
   tool the list lacks (add it there, not to the product).
