@@ -316,7 +316,13 @@ mkdir -p "$w/beside/opt/mavergreen/fleet" "$w/beside/opt/mavergreen/fleetx"; : >
 (cd "$w/beside" && tar -czf "$w/dist/fleet-1.0.0-netbsd-x86_64.tar.gz" opt) || exit 1
 (cd "$w/nb" && tar -czf "$w/dist/fleet-1.0.0-openbsd-x86_64.tar.gz" opt) || exit 1
 (cd "$w/nb" && tar -czf "$w/dist/go1.27.5.linux-amd64.tar.gz" opt) || exit 1
-facts="$(sh "$w/scripts/artifact-facts.sh" "$w/dist" 1.0.0 "$w/repo" 2>"$w/err")" || fail "artifact-facts.sh failed: $(cat "$w/err")"
+# spec: scripts/elf-libcxx.sh "QUEUE 380" -- a program's libc++ facts need llvm-nm and llvm-readobj, which a strict host
+#       lacks; these headers carry no symbols or dynamic section, so readers that print nothing stand in, and
+#       tests/artifact-facts-elf-libcxx-test.sh reads real images with clang22's
+mkdir -p "$w/readers"; printf '#!/bin/sh\nexit 0\n' > "$w/readers/llvm-nm"; cp "$w/readers/llvm-nm" "$w/readers/llvm-readobj"
+chmod +x "$w/readers/llvm-nm" "$w/readers/llvm-readobj"
+facts="$(NM="$w/readers/llvm-nm" READOBJ="$w/readers/llvm-readobj" sh "$w/scripts/artifact-facts.sh" "$w/dist" 1.0.0 "$w/repo" 2>"$w/err")" \
+  || fail "artifact-facts.sh failed: $(cat "$w/err")"
 printf '%s\n' "$facts" | grep -qx "host-archive $A fleet 1.0.0 linux x86_64 tar.gz fleet" || fail "the host-archive fact: $facts"
 printf '%s\n' "$facts" | grep -qx "host-archive llvm22-dev-1.0.0-darwin-arm64.tar.gz llvm22-dev 1.0.0 darwin arm64 tar.gz none" \
   || fail "an unregistered short is none: $facts"
