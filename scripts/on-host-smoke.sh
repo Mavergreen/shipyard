@@ -9,6 +9,12 @@
 #            2. the archive is the one FILE lists, by SHA-256;
 #            3. it unpacks at /opt/mavergreen/SHORT: in a guest (GUEST_OS set) or under CI (CI set) replacing what
 #               is there; anywhere else only where nothing is, and removed again on exit;
+#            3a. every product its mavergreen.plist requires, and theirs, each once, is laid down beside it at
+#               /opt/mavergreen/REQ (a program may reach a require's libraries there through its RUNPATH), by the
+#               same rules as step 3: REQ's repo's latest release (product-name.sh, shipyard_latest_tag), whose
+#               manifest version must meet the floor, its OS-ARCH archive fetched by fetch_product_tar.sh and
+#               verified against that release's SHA256SUMS; a require that cannot be resolved, fetched,
+#               verified or met fails the smoke. An archive with no mavergreen.plist requires nothing;
 #            4. every program (an ELF executable or shared object under bin/ or libexec/, or any .so) resolves
 #               its libraries on this host: one with no interpreter and no DT_NEEDED that is not a shared object
 #               by name (.so, or .so.<digits and dots>) is static and passes, static PIE (e_type DYN, as OpenBSD's
@@ -69,7 +75,13 @@ R="${ON_HOST_SMOKE_ROOT:-}"
 P="$R/opt/mavergreen/$short"
 work="$(mktemp -d "${TMPDIR:-/tmp}/on-host-smoke.XXXXXX")" || die "cannot make a temporary directory"
 own=""
-cleanup() { rm -rf "$work"; [ -z "$own" ] || rm -rf "$P"; }
+cleanup() {
+  if [ -n "$own" ]; then
+    rm -rf "$P"
+    [ ! -f "$work/laid" ] || while IFS= read -r l; do rm -rf "$R/opt/mavergreen/$l"; done < "$work/laid"
+  fi
+  rm -rf "$work"
+}
 trap cleanup EXIT
 trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
 tar -xzf "$ARCHIVE" -C "$work" || die "cannot unpack $name"
@@ -83,6 +95,43 @@ mkdir -p "$R/opt/mavergreen" 2> /dev/null || die "cannot make $R/opt/mavergreen:
 own=yes
 mv "$work/opt/mavergreen/$short" "$P" || die "cannot move $short's tree to $P"
 echo "on-host-smoke: $name at $P, on $hs-$hm" >&2
+
+# spec: tests/on-host-smoke-test.sh (QUEUE 377) -- a program may reach a require's libraries beside its prefix
+#       (llvm22's RUNPATH names ../../../libcxx22), so step 3a lays the requires down before step 4
+: > "$work/laid"
+if [ -f "$P/mavergreen.plist" ]; then
+  . "$SELF/lib/requires.sh"; . "$SELF/lib/vercmp.sh"; . "$SELF/mavericks_fetch.sh"
+  STEVEDORE="$(sh "$SELF/fetch_stevedore.sh")" || die "no stevedore to read $short's mavergreen.plist with"
+  printf '%s %s\n' "$P" "$short" > "$work/queue"; qn=1; qi=0
+  while [ "$qi" -lt "$qn" ]; do
+    qi=$((qi + 1)); read -r qp qs <<EOF
+$(sed -n "${qi}p" "$work/queue")
+EOF
+    mavergreen_requires "$STEVEDORE" "$qp/mavergreen.plist" "$work/rqerr" > "$work/rq" || die "$qs$(cat "$work/rqerr")"
+    while IFS= read -r r; do
+      rs="${r%%>=*}"; rf=""; case "$r" in *'>='*) rf="${r#*>=}" ;; esac
+      [ "$rs" != "$short" ] || continue
+      ! grep -qx "$rs" "$work/laid" || continue
+      repo="$(sh "$SELF/product-name.sh" repo "$rs")" || die "$rs (required by $qs) is not a registered product"
+      tag="$(shipyard_latest_tag "$repo")" || die "$rs (required by $qs): no latest release of Mavergreen/$repo"
+      sh "$SELF/fetch_product_tar.sh" --platform "$os-$arch" "$rs" "$tag" "$work/req/$rs" >&2 \
+        || die "cannot fetch and verify $rs $tag's $os-$arch archive (required by $qs)"
+      v="$("$STEVEDORE" plist get "$work/req/$rs/mavergreen.plist" version 2> /dev/null)" \
+        || die "$rs $tag's archive has no mavergreen.plist version (required by $qs)"
+      if [ -n "$rf" ]; then
+        c="$(mavergreen_vercmp "$v" "$rf")" || die "$rs: cannot order version $v against $rf"
+        [ "$c" -ge 0 ] || die "$rs>=$rf (required by $qs) cannot be met: the latest release of Mavergreen/$repo is $tag, version $v"
+      fi
+      D="$R/opt/mavergreen/$rs"
+      if [ -n "${GUEST_OS:-}" ] || [ -n "${CI:-}" ]; then rm -rf "$D"
+      elif [ -e "$D" ] || [ -L "$D" ]; then die "$D exists, and $short requires $rs: outside a guest or CI this installs only where nothing is"
+      fi
+      mv "$work/req/$rs" "$D" || die "cannot move $rs's tree to $D"
+      echo "$rs" >> "$work/laid"; echo "on-host-smoke: $rs $tag at $D (required by $qs)" >&2
+      printf '%s %s\n' "$D" "$rs" >> "$work/queue"; qn=$((qn + 1))
+    done < "$work/rq"
+  done
+fi
 
 probe=""
 mkprobe() {  # the dlopen probe, built once with this host's cc; run outside a redirection, so its die is seen

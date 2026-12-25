@@ -2976,7 +2976,10 @@ linux-x86_64 and linux-arm64 are the pinned ubuntu-base chrooted natively on `ub
 `ubuntu-24.04-arm`, so a program never passes on the runner's own libraries; linux-riscv64 runs under
 qemu-user, and freebsd, netbsd and openbsd, x86_64 and arm64, in a VM. `on-host-smoke.sh` refuses a row whose
 host (`uname`) is not the archive's and an archive the sums do not vouch for; unpacks it at
-`/opt/mavergreen/SHORT` (in a guest or under CI; anywhere else only where nothing is); checks that every
+`/opt/mavergreen/SHORT` (in a guest or under CI; anywhere else only where nothing is); lays down beside it
+each product its `mavergreen.plist` requires, and theirs, as install-products resolves them (the latest release,
+which must meet the floor), fetched and verified by `fetch_product_tar.sh`, so a guest step whose archive
+requires one installs `curl ca-certificates` with the guest action's `packages:` (QUEUE 377); checks that every
 dynamic program (one with an interpreter or a `DT_NEEDED`, or a `.so` by name; a `.node` addon too)
 resolves its libraries the way its OS can say so by exit status (measured on each: glibc's
 and musl's loader `--list`, OpenBSD's `ldd`, NetBSD's `LD_TRACE_LOADED_OBJECTS` and FreeBSD's `ldd -f`
