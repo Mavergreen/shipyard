@@ -10,7 +10,7 @@
 #          whose rules find every line), and prints what the rules that consult it (no-system-packager's
 #          packager, macos-runner, artifact-conformance, modern-smoke, linux-gate, shell-portability's
 #          unchecked-subshell, upstream-literal, tests-enumerated, apple-clang, clone-pinned,
-#          release-decision, version-check-if-merged, sdk-names, retry-release-called (never its info: lines), retry-inputs-always-run's retry-inputs, on-target-acceptance's
+#          release-decision, version-check-if-merged, publish-conformance, sdk-names, retry-release-called (never its info: lines), retry-inputs-always-run's retry-inputs, on-target-acceptance's
 #          publish-needs-on-pr (one line per job publish needs that a pull request never runs), on-host-acceptance's on-host (one line per <os>-<arch> host archive), skipped-need-gated's skipped-need (one line per <job>.<need> allowance), and under their own names deviations-valid's unknown keys, linux-gate-runs-notes,
 #          checkout-full-history, upstream-file-both-places, state-recorded-before-appcast, state-recorded,
 #          renovate-extract-literal, hook-no-exit, hook-root-guard, no-handwritten-requires, vm-installs-closure's
@@ -108,6 +108,7 @@ while read -r repo; do
         -e "s|^\([^ :]*\): no-vendored-clone-pinned: .*|clone-pinned $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: release-decision-used: .*|release-decision $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: version-check-if-merged: .*|version-check-if-merged $repo \1|p" \
+        -e "s|^\([^ :]*\):[0-9]*: publish-conformance: .*|publish-conformance $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: sdk-names: .*|sdk-names $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: retry-release-called: warning: .*|retry-release-called $repo \1|p" \
         -e "s|^\([^ :]*\):[0-9]*: retry-inputs-always-run: job .*|retry-inputs $repo \1|p" \
