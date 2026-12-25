@@ -35,7 +35,6 @@ deviations-valid longboat linux
 deviations-valid longboat sparkle-updater
 deviations-valid macfuse native-build
 deviations-valid macfuse objc-measure
-deviations-valid mavericks-vm release-assets
 deviations-valid ninja static-cxx-runtime
 deviations-valid ninja system-cxx-runtime
 deviations-valid packer-plugin-macosx sparkle-updater
@@ -147,7 +146,6 @@ on-host rust linux-x86_64
 on-host stevedore linux-x86_64
 packager stevedore build/oracle-pkg.sh
 publish-conformance golang-port .github/workflows/release.yml
-publish-conformance mavericks-vm .github/workflows/release.yml
 publish-needs-on-pr 1password scan
 publish-needs-on-pr agent-command-shims scan
 publish-needs-on-pr antigravity-cli scan
