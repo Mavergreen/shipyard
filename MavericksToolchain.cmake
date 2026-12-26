@@ -42,6 +42,163 @@ if(NOT _mav_rc EQUAL 0)
   message(FATAL_ERROR "MavericksToolchain.cmake: fetch_sdk.sh --arch ${CMAKE_OSX_ARCHITECTURES} failed")
 endif()
 set(CMAKE_OSX_SYSROOT "${_mav_sdk}" CACHE PATH "the pinned SDK" FORCE)
+# spec: tests/toolchain-host-paths-test.sh -- at the end of a top-level configure, every cache entry that holds a
+#       header directory, library, framework or package directory found in the build host's own places is named
+#       in one warning, with its path and how to fix it (shipyard QUEUE 398): what is there is the host's, never
+#       the target's. The host's own places are everything outside the SDK, the source and build trees,
+#       /usr/local/mavergreen (~/.local/mavergreen on Linux without root) and every prefix the caller or the
+#       project named: CMAKE_PREFIX_PATH, CMAKE_FIND_ROOT_PATH, CMAKE_INCLUDE_PATH, CMAKE_LIBRARY_PATH,
+#       CMAKE_FRAMEWORK_PATH and <Pkg>_ROOT as variable or environment; a PKG_CONFIG_PATH entry's whole prefix;
+#       an environment <Pkg>_DIR that holds that package's config file; an explicit CMAKE_INSTALL_PREFIX other
+#       than /, /usr and /usr/local (which say where to install, not where to look); and any value given with -D
+#       or -C, on this configure or an earlier one. Programs never count; any existing directory in a PATH entry
+#       does, header or not (an APP_CONFDIR of /etc is reported). It only reads: no find is changed. It runs in
+#       every project this toolchain configures, MavericksShipyard loaded or not, and never in try_compile; CMake
+#       before 3.19 has no cmake_language(DEFER) and skips it, configuring as before. The list is also written to
+#       <build>/mavericks-host-paths.txt, one "VARIABLE<TAB>PATH" line each. A warning, not an error.
+#       Silence is not proof. It does not see: a path that never reaches the cache (a find result the project
+#       unsets, a hand-written -I); a configure that stops in FATAL_ERROR, which runs no deferred call; an
+#       upstream project a build script configures later, until that configure runs and its output is read; a
+#       find in the project's own cmake_language(DEFER) or a prefix named only in a subdirectory; a cache entry
+#       whose name holds an unbalanced bracket.
+# platform: what the caller set is read when this file first loads in a configure, before any find replaces a
+#           -D entry's "No help" text or type: on the first configure every entry then present came from -D or
+#           -C; on a later one, every entry whose value differs from the end of the configure before.
+function(_mavericks_host_paths_record_caller)
+  get_cmake_property(_cache CACHE_VARIABLES)
+  set(_named "$CACHE{_MAVERICKS_HOST_PATHS_NAMED}")
+  set(_seen "$CACHE{_MAVERICKS_HOST_PATHS_SEEN}")
+  foreach(_v IN LISTS _cache)
+    get_property(_type CACHE "${_v}" PROPERTY TYPE)
+    if(_v MATCHES "^(CMAKE_|_)" OR _type STREQUAL "INTERNAL" OR _type STREQUAL "STATIC")
+      continue()
+    endif()
+    string(MD5 _h "$CACHE{${_v}}")
+    if(NOT "${_v}=${_h}" IN_LIST _seen)
+      set(_val "$CACHE{${_v}}")
+      foreach(_p IN LISTS _val)
+        if(IS_ABSOLUTE "${_p}")
+          list(APPEND _named "${_p}")
+        endif()
+      endforeach()
+    endif()
+  endforeach()
+  list(REMOVE_DUPLICATES _named)
+  set(_MAVERICKS_HOST_PATHS_NAMED "${_named}" CACHE INTERNAL "MavericksToolchain.cmake: what -D and -C named")
+endfunction()
+function(_mavericks_host_paths_report)
+  set(_ok "${CMAKE_OSX_SYSROOT}" "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" /usr/local/mavergreen
+          "$ENV{HOME}/.local/mavergreen" $CACHE{_MAVERICKS_HOST_PATHS_NAMED})
+  foreach(_v CMAKE_PREFIX_PATH CMAKE_FIND_ROOT_PATH CMAKE_INCLUDE_PATH CMAKE_LIBRARY_PATH CMAKE_FRAMEWORK_PATH)
+    list(APPEND _ok ${${_v}})
+  endforeach()
+  # platform: CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT is set on the first configure only, so the default is
+  #           remembered in the cache
+  if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    set(_MAVERICKS_DEFAULT_INSTALL_PREFIX "${CMAKE_INSTALL_PREFIX}" CACHE INTERNAL
+        "MavericksToolchain.cmake: CMake's default CMAKE_INSTALL_PREFIX")
+  endif()
+  if(NOT CMAKE_INSTALL_PREFIX STREQUAL "$CACHE{_MAVERICKS_DEFAULT_INSTALL_PREFIX}"
+     AND NOT CMAKE_INSTALL_PREFIX MATCHES "^/+(usr(/+local)?)?/*$")
+    list(APPEND _ok "${CMAKE_INSTALL_PREFIX}")
+  endif()
+  get_cmake_property(_vars VARIABLES)
+  foreach(_v IN LISTS _vars)
+    if(_v MATCHES "_ROOT$" AND NOT _v MATCHES "^(CMAKE|_)")
+      list(APPEND _ok ${${_v}})
+    endif()
+  endforeach()
+  # platform: the environment's search variables, <Pkg>_ROOT among them, and a PKG_CONFIG_PATH entry's prefix;
+  #           [ ] and \ are made inert first, or an unbalanced one would hide every variable after it
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E environment OUTPUT_VARIABLE _env ERROR_QUIET)
+  string(REPLACE "\\" "<mav-bs>" _env "${_env}")
+  string(REPLACE "[" "<mav-lb>" _env "${_env}")
+  string(REPLACE "]" "<mav-rb>" _env "${_env}")
+  string(REPLACE ";" "<mav-sc>" _env "${_env}")
+  string(REPLACE "\n" ";" _env "${_env}")
+  foreach(_l IN LISTS _env)
+    # platform: an environment <Pkg>_DIR counts only where it holds that package's config file, as find_package
+    #           reads it: DEVELOPER_DIR names the Command Line Tools, whose frameworks are the host's.
+    if(_l MATCHES "^([A-Za-z0-9_]+)_DIR=(/.*)$")
+      string(TOLOWER "${CMAKE_MATCH_1}" _lc)
+      if(EXISTS "${CMAKE_MATCH_2}/${CMAKE_MATCH_1}Config.cmake" OR EXISTS "${CMAKE_MATCH_2}/${_lc}-config.cmake")
+        list(APPEND _ok "${CMAKE_MATCH_2}")
+      endif()
+    elseif(_l MATCHES "^(CMAKE_PREFIX_PATH|CMAKE_INCLUDE_PATH|CMAKE_LIBRARY_PATH|CMAKE_FRAMEWORK_PATH|[A-Za-z0-9_]+_ROOT|PKG_CONFIG_PATH)=(.*)$")
+      set(_n "${CMAKE_MATCH_1}")
+      string(REPLACE ":" ";" _vals "${CMAKE_MATCH_2}")
+      if(_n STREQUAL "PKG_CONFIG_PATH")
+        list(TRANSFORM _vals REPLACE "/(lib|share)/pkgconfig/*$" "")
+      endif()
+      list(APPEND _ok ${_vals})
+    endif()
+  endforeach()
+  get_cmake_property(_cache CACHE_VARIABLES)
+  set(_cand "")
+  set(_seen "")
+  foreach(_v IN LISTS _cache)
+    get_property(_type CACHE "${_v}" PROPERTY TYPE)
+    if(_v MATCHES "^(CMAKE_|_)")
+      continue()
+    endif()
+    if(NOT _type STREQUAL "INTERNAL" AND NOT _type STREQUAL "STATIC")
+      string(MD5 _h "$CACHE{${_v}}")
+      list(APPEND _seen "${_v}=${_h}")
+    endif()
+    if(_type STREQUAL "PATH"
+       OR (_type STREQUAL "FILEPATH" AND "$CACHE{${_v}}" MATCHES "(\\.(a|dylib|tbd|so(\\.[0-9]+)*|h|hh|hpp|hxx|cmake|pc)|\\.framework(/.*)?)$")
+       OR (_type STREQUAL "INTERNAL" AND _v MATCHES "_(INCLUDE_DIRS|INCLUDEDIR|LIBRARY_DIRS|LIBDIR|LINK_LIBRARIES)$"))
+      list(APPEND _cand "${_v}")
+    endif()
+  endforeach()
+  set(_MAVERICKS_HOST_PATHS_SEEN "${_seen}" CACHE INTERNAL "MavericksToolchain.cmake: the cache at the last configure's end")
+  set(_roots "")
+  foreach(_r IN LISTS _ok)
+    if(IS_ABSOLUTE "${_r}" AND NOT _r MATCHES "<mav-")
+      get_filename_component(_r "${_r}" REALPATH)
+      list(APPEND _roots "${_r}")
+    endif()
+  endforeach()
+  set(_found "")
+  set(_lines "")
+  foreach(_v IN LISTS _cand)
+    set(_val "$CACHE{${_v}}")
+    list(REMOVE_DUPLICATES _val)
+    foreach(_p IN LISTS _val)
+      if(NOT IS_ABSOLUTE "${_p}" OR _p MATCHES "-NOTFOUND$" OR NOT EXISTS "${_p}")
+        continue()
+      endif()
+      get_filename_component(_rp "${_p}" REALPATH)
+      set(_mine FALSE)
+      foreach(_r IN LISTS _roots)
+        string(FIND "${_rp}/" "${_r}/" _at)
+        if(_at EQUAL 0 OR _r STREQUAL "/")
+          set(_mine TRUE)
+          break()
+        endif()
+      endforeach()
+      if(NOT _mine)
+        string(APPEND _found "  ${_v} = ${_p}\n")
+        string(APPEND _lines "${_v}\t${_p}\n")
+      endif()
+    endforeach()
+  endforeach()
+  file(WRITE "${CMAKE_BINARY_DIR}/mavericks-host-paths.txt" "${_lines}")
+  if(_found)
+    message(WARNING "MavericksToolchain.cmake: these were found on the build host itself, not in the Mac OS X SDK "
+      "or a prefix this build named, so they are the host's and may not be what a 10.9 Mac has:\n${_found}"
+      "To fix one, build it for 10.9 and name its prefix in CMAKE_PREFIX_PATH (or <Package>_ROOT), or find it "
+      "in the SDK. If the host's copy is meant, name its prefix in CMAKE_PREFIX_PATH and this says nothing. "
+      "The list is in ${CMAKE_BINARY_DIR}/mavericks-host-paths.txt (shipyard QUEUE 398).")
+  endif()
+endfunction()
+get_property(_mav_in_try GLOBAL PROPERTY IN_TRY_COMPILE)
+get_property(_mav_deferred GLOBAL PROPERTY _MAVERICKS_HOST_PATHS_DEFERRED)
+if(NOT CMAKE_VERSION VERSION_LESS 3.19 AND NOT _mav_in_try AND NOT _mav_deferred)
+  set_property(GLOBAL PROPERTY _MAVERICKS_HOST_PATHS_DEFERRED TRUE)
+  _mavericks_host_paths_record_caller()
+  cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _mavericks_host_paths_report)
+endif()
 if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
   set(CMAKE_SYSTEM_NAME Darwin)
   set(CMAKE_SYSTEM_PROCESSOR "${CMAKE_OSX_ARCHITECTURES}")
