@@ -401,6 +401,7 @@ upstream-literal ninja tests/pin-source-tarball-test.sh
 upstream-literal ninja tests/pins-bot-test.sh
 upstream-literal ninja tests/skeleton-test.sh
 upstream-literal zig tests/fetch-zig-src-test.sh
+version-check-as-main-version llvm-22 .github/workflows/release.yml
 version-check-if-merged agent-command-shims .github/workflows/release.yml
 version-check-if-merged antigravity-cli .github/workflows/release.yml
 version-check-if-merged avxemu .github/workflows/release.yml

@@ -1,0 +1,1 @@
+Checking a project now fails a pull request build that notes a different version from the one its merge would publish.
