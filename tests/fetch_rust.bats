@@ -5,7 +5,7 @@ setup() {
   WORK="$(mktemp -d "${TMPDIR:-/tmp}/fetch-rust.XXXXXX")"
   printf 'rust dev.mavergreen.rust.rust rust\n' > "$WORK/names"
   export MAVERGREEN_PRODUCT_NAMES="$WORK/names" MAVERGREEN_RELEASES="file://$WORK/releases"
-  export MAVERGREEN_TAR_CACHE="$WORK/tars" MAVERGREEN_RUST_CACHE="$WORK/rust"
+  export MAVERGREEN_TAR_CACHE="$WORK/tars" MAVERGREEN_PKG_CACHE="$WORK/pkgs" MAVERGREEN_RUST_CACHE="$WORK/rust"
   export RUST_INSTALLED="$WORK/installed" SHIPYARD_FETCH_TRIES=1 SHIPYARD_FETCH_BACKOFF=0
   PIN="$WORK/components/rust"
   mkdir -p "$PIN"
