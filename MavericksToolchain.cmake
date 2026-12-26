@@ -44,7 +44,7 @@ endif()
 set(CMAKE_OSX_SYSROOT "${_mav_sdk}" CACHE PATH "the pinned SDK" FORCE)
 # spec: tests/toolchain-host-paths-test.sh -- at the end of a top-level configure, every cache entry that holds a
 #       header directory, library, framework or package directory found in the build host's own places is named
-#       in one warning, with its path and how to fix it (shipyard QUEUE 398): what is there is the host's, never
+#       in one error, with its value (shipyard QUEUE 398): what is there is the host's, never
 #       the target's. The host's own places are everything outside the SDK, the source and build trees,
 #       /usr/local/mavergreen (~/.local/mavergreen on Linux without root) and every prefix the caller or the
 #       project named: CMAKE_PREFIX_PATH, CMAKE_FIND_ROOT_PATH, CMAKE_INCLUDE_PATH, CMAKE_LIBRARY_PATH,
@@ -58,7 +58,12 @@ set(CMAKE_OSX_SYSROOT "${_mav_sdk}" CACHE PATH "the pinned SDK" FORCE)
 #       the next configure that one directory counts as named. Programs never count; any existing directory in a PATH entry does, header or not (an APP_CONFDIR of /etc is reported). It only reads: no find is changed. It runs in
 #       every project this toolchain configures, MavericksShipyard loaded or not, and never in try_compile; CMake
 #       before 3.19 has no cmake_language(DEFER) and skips it, configuring as before. The list is also written to
-#       <build>/mavericks-host-paths.txt, one "VARIABLE<TAB>PATH" line each. A warning, not an error.
+#       <build>/mavericks-host-paths.txt, one "VARIABLE<TAB>PATH" line each. An error (SEND_ERROR: the configure
+#       goes on, so every one is named, and nothing is generated), with no switch to turn it off. For a host copy
+#       that is meant, the way out is each entry's own -D with its whole value, given to the project named (its
+#       source directory is printed: an ExternalProject child's configure takes it through CMAKE_ARGS, as the
+#       outer -D does not reach it); for one that is not, building it for 10.9, naming its prefix, and a fresh
+#       build directory, since the host's flags stay in the cache (pkg-config's <PREFIX>_CFLAGS).
 #       Silence is not proof. It does not see: a path that never reaches the cache (a find result the project
 #       unsets, a hand-written -I); a configure that stops in FATAL_ERROR, which runs no deferred call; an
 #       upstream project a build script configures later, until that configure runs and its output is read; a
@@ -163,10 +168,13 @@ function(_mavericks_host_paths_report)
   endforeach()
   set(_found "")
   set(_lines "")
+  set(_fix "")
   foreach(_v IN LISTS _cand)
     set(_val "$CACHE{${_v}}")
-    list(REMOVE_DUPLICATES _val)
-    foreach(_p IN LISTS _val)
+    set(_uniq "${_val}")
+    list(REMOVE_DUPLICATES _uniq)
+    set(_host FALSE)
+    foreach(_p IN LISTS _uniq)
       if(NOT IS_ABSOLUTE "${_p}" OR _p MATCHES "-NOTFOUND$" OR NOT EXISTS "${_p}")
         continue()
       endif()
@@ -182,16 +190,29 @@ function(_mavericks_host_paths_report)
       if(NOT _mine)
         string(APPEND _found "  ${_v} = ${_p}\n")
         string(APPEND _lines "${_v}\t${_p}\n")
+        set(_host TRUE)
       endif()
     endforeach()
+    # spec: tests/toolchain-host-paths-test.sh -- the way out is the entry's own -D, with its whole value, so it
+    #       changes nothing but makes the value the caller's; a prefix would not do (a project that sets
+    #       CMAKE_PREFIX_PATH itself, a library linked from outside its prefix, /etc giving "/", and other finds moved)
+    if(_host)
+      if(_val MATCHES "[; ]")
+        string(APPEND _fix "    \"-D${_v}=${_val}\"\n")
+      else()
+        string(APPEND _fix "    -D${_v}=${_val}\n")
+      endif()
+    endif()
   endforeach()
   file(WRITE "${CMAKE_BINARY_DIR}/mavericks-host-paths.txt" "${_lines}")
   if(_found)
-    message(WARNING "MavericksToolchain.cmake: these were found on the build host itself, not in the Mac OS X SDK "
+    message(SEND_ERROR "MavericksToolchain.cmake: these were found on the build host itself, not in the Mac OS X SDK "
       "or a prefix this build named, so they are the host's and may not be what a 10.9 Mac has:\n${_found}"
-      "To fix one, build it for 10.9 and name its prefix in CMAKE_PREFIX_PATH (or <Package>_ROOT), or find it "
-      "in the SDK. If the host's copy is meant, name its prefix in CMAKE_PREFIX_PATH and this says nothing. "
-      "The list is in ${CMAKE_BINARY_DIR}/mavericks-host-paths.txt (shipyard QUEUE 398).")
+      "If the host's copy is meant, configure the project in ${CMAKE_SOURCE_DIR} again with these, one argument "
+      "each (through ExternalProject_Add's CMAKE_ARGS, or the script that configures it, when another project "
+      "does):\n${_fix}"
+      "If not, build it for 10.9, name its prefix in CMAKE_PREFIX_PATH (or <Package>_ROOT), and configure in a "
+      "fresh build directory. The list is in ${CMAKE_BINARY_DIR}/mavericks-host-paths.txt (shipyard QUEUE 398).")
   endif()
 endfunction()
   cmake_policy(POP)
