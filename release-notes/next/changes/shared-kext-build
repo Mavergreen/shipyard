@@ -1,0 +1,1 @@
+Products can now share one kext build and one linker download instead of each keeping a copy.
