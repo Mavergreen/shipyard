@@ -105,7 +105,18 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   `SHIPYARD_SCRIPTS` and `MavericksShipyard_DIR` into it. There the launchers run the host's
   `cmake` (a consumer's stand-in `cmake` must not exec `shipyard-cmake`: the launcher refuses the
   loop), and the toolchain file gives every compiler not named the pinned clang22 with its
-  `ld64.lld`. Never hand-roll `-DCMAKE_TOOLCHAIN_FILE`/`-DCMAKE_C_COMPILER` on Linux. Without root,
+  `ld64.lld`. Never hand-roll `-DCMAKE_TOOLCHAIN_FILE`/`-DCMAKE_C_COMPILER` on Linux. At the end of every
+  configure, on any host, the toolchain file warns about each cache entry holding a header, library,
+  framework or package directory found on the build host itself, outside the SDK, the source and build
+  trees, `/usr/local/mavergreen` and any prefix the build named (a `-D` value counts; one a `-C` script
+  sets does not), and lists them in
+  `<build>/mavericks-host-paths.txt`: those are the host's, never the target's (pkgsrc's
+  `/opt/pkg/lib/libz.dylib` under LLVM's `find_package`). Fix one by building it for 10.9 and naming its
+  prefix in `CMAKE_PREFIX_PATH` or `<Package>_ROOT`, or by finding it in the SDK. A product that means the
+  host's copy names its prefix the same way, even when a `PATHS` argument already names its directory: the
+  cache cannot tell that from a default search. It is a warning; a quiet configure is no proof, since it
+  cannot see a path that never reaches the cache, a configure that stops in `FATAL_ERROR`, or an upstream
+  project's configure whose output nobody reads. Without root,
   `sudo -n` or a writable `/usr/local/mavergreen`, the prefix is `~/.local/mavergreen/shipyard`, said
   on stderr. Revisit when the cmake product ships a Linux build, or a family Linux build needs a
   tool the list lacks (add it there, not to the product).
