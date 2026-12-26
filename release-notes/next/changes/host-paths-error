@@ -1,0 +1,1 @@
+A configure through the Mavergreen toolchain now stops, instead of warning, when it finds a header or library on the build machine itself, and names the setting that fixes it.
