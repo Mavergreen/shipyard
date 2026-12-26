@@ -372,7 +372,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 linux() {
-  real; export INSTALL_PRODUCTS_HOST=linux MAVERGREEN_TAR_CACHE="$w/tars"
+  real; export INSTALL_PRODUCTS_HOST=linux MAVERGREEN_TAR_CACHE="$w/tars" MAVERGREEN_HOST_ARCH=x86_64
   export INSTALLER="$top/bin/logger-installer" FAKE_SUDO_INSTALLER="$top/bin/logger-installer"
 }
 linuxtar() {
@@ -394,6 +394,12 @@ mg() { printf '%s\n' "$w/root/usr/local/mavergreen/$1"; }
 noinstaller() { ! grep -q installer "$w/log"; }
 pget() { "$SD" plist get "$(mg "$1")/mavergreen.plist" "$2" 2>/dev/null; }
 
+# spec: scripts/install-products.sh linux_machine -- the Linux machine is MAVERGREEN_HOST_ARCH where given: an arm64 one refuses the
+#       x86_64 archive, by name, whatever machine runs this test
+fresh; release a 1; linuxtar a 1; linux
+MAVERGREEN_HOST_ARCH=arm64 run a@1
+[ "$rc" -ne 0 ] && printf '%s\n' "$out" | grep -q "the release's Linux archive is a-1-linux-x86_64.tar.gz, and this host is arm64" \
+  || fail "linux_tarball_arm64: an arm64 Linux host refuses the x86_64 archive, by name: rc=$rc $out"
 fresh; release a 1; linuxtar a 1; linux
 run a@1
 [ "$rc" -eq 0 ] || fail "linux_tarball: exit 0, got $rc"

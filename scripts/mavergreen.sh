@@ -28,7 +28,9 @@ MG="$R/usr/local/mavergreen"
 SEL="$MG/var/mavergreen/selections"
 
 die() { echo "mavergreen: $1" >&2; exit "${2:-1}"; }
-valid() { case "$1" in ''|-*|*[!a-z0-9-]*|var|bin|sbin|share|mavergreen|system-replace|base) return 1 ;; esac; }
+# platform: bash 3.2 (/bin/sh on 10.9 and on macOS) matches a range in a shell pattern by the locale's
+#           collation: under en_US.UTF-8, a-z holds A to Y and A-Z holds b to z, so one case is spelled out (QUEUE 408)
+valid() { case "$1" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*|var|bin|sbin|share|mavergreen|system-replace|base) return 1 ;; esac; }
 manifest() { printf '%s/%s/mavergreen.plist' "$MG" "$1"; }
 # spec: tests/mavergreen-helper-test.sh -- PlistBuddy prints its read error on stdout, so a failed read prints nothing.
 pl_get() {

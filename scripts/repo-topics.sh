@@ -48,11 +48,13 @@ subjects=0
 for t in "$@"; do
   if has "$RETIRED" "$t"; then fault "retired topic $t; the family topics cover it"; continue; fi
   case "$t" in
-    [a-z0-9]*) ;;
+    # platform: bash 3.2 (/bin/sh on 10.9 and on macOS) matches a range in a shell pattern by the locale's
+    #           collation: under en_US.UTF-8, a-z holds A to Y and A-Z holds b to z, so one case is spelled out (QUEUE 408)
+    [abcdefghijklmnopqrstuvwxyz0123456789]*) ;;
     *) fault "topic '$t' must start with a lowercase letter or digit"; continue ;;
   esac
   case "$t" in
-    *[!a-z0-9-]*) fault "topic '$t' may hold only a-z, 0-9 and -"; continue ;;
+    *[!abcdefghijklmnopqrstuvwxyz0-9-]*) fault "topic '$t' may hold only a-z, 0-9 and -"; continue ;;
   esac
   [ "${#t}" -le 50 ] || { fault "topic '$t' is longer than 50 characters"; continue; }
   has "$FAMILY $KINDS" "$t" || subjects=$((subjects + 1))

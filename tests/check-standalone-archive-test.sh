@@ -21,6 +21,16 @@ mk() {  # $1 = archive name; builds it from $w/t, whose one entry is the archive
   n=$((n + 1)); d="$w/a$n"; mkdir "$d"; A="$d/$1"
   (cd "$w/t" && set -- * && COPYFILE_DISABLE=1 tar -czf "$A" "$@") || fail "tar could not build $1"
 }
+# platform: macOS's bsdtar drops a ._ file from what it archives, even with COPYFILE_DISABLE (QUEUE 408);
+#           Python's tarfile keeps every name
+mk_kept() {  # $1 = archive name; as mk, every entry kept
+  n=$((n + 1)); d="$w/a$n"; mkdir "$d"; A="$d/$1"
+  (cd "$w/t" && python3 -c 'import sys, tarfile, os
+with tarfile.open(sys.argv[1], "w:gz") as t:
+    for top in sorted(os.listdir(".")): t.add(top)' "$A") || fail "python3 could not build $1"
+  python3 -c 'import sys, tarfile; sys.exit(not any("/._" in m.name for m in tarfile.open(sys.argv[1])))' "$A" \
+    || fail "$1 holds no ._ entry"
+}
 fresh() {  # $1 = top directory
   rm -rf "$w/t"; mkdir -p "$w/t/$1/bin" "$w/t/$1/share/doc"
   printf '#!/bin/sh\necho ok\n' > "$w/t/$1/bin/tool"; chmod 755 "$w/t/$1/bin/tool"
@@ -59,7 +69,7 @@ fresh w-1.0; mkdir -p "$w/t/w-1.0/Library/LaunchAgents"; printf 'x\n' > "$w/t/w-
 mk w-1.0-macos-x86_64.tar.gz; fails "a LaunchAgent" "LaunchAgents"
 fresh w-1.0; printf '#!/bin/sh\n' > "$w/t/w-1.0/postinstall"; mk w-1.0-macos-x86_64.tar.gz
 fails "a pkg install script" "install script"
-fresh w-1.0; printf 'x\n' > "$w/t/w-1.0/share/._README"; mk w-1.0-macos-x86_64.tar.gz
+fresh w-1.0; printf 'x\n' > "$w/t/w-1.0/share/._README"; mk_kept w-1.0-macos-x86_64.tar.gz
 fails "an AppleDouble entry" "AppleDouble"
 mkcase() {  # $1 $2 = two paths under w-1.0/ that differ only by case, put in a fresh archive by renaming in tar
   fresh w-1.0; mkdir -p "$w/t/one" "$w/t/two"; printf '1\n' > "$w/t/one/f"; printf '2\n' > "$w/t/two/f"
@@ -206,7 +216,7 @@ go -; mk go126-1.26.5-macos-x86_64.tar.gz
 withrepo 1 "a standalone-text entry excusing nothing" "standalone-text:$X509/root_keychainunion_darwin\*.go excuses nothing" "$w/r-x509"
 fresh go126-1.26.5; printf 'x\n' > "$w/t/go126-1.26.5/share/._README"; mkdir -p "$w/t/go126-1.26.5/Library/LaunchAgents"
 printf 'x\n' > "$w/t/go126-1.26.5/Library/LaunchAgents/dev.mavergreen.go126.plist"; printf '<plist/>\n' > "$w/t/go126-1.26.5/mavergreen.plist"
-mk go126-1.26.5-macos-x86_64.tar.gz
+mk_kept go126-1.26.5-macos-x86_64.tar.gz
 repo "$w/r-pkg" "standalone-text:share/*: AppleDouble" "standalone-text:Library/*: launchd" "standalone-text:mavergreen.plist?: manifest"
 withrepo 1 "standalone-text never excuses AppleDouble, launchd or manifest findings" "AppleDouble" "$w/r-pkg"
 grep -q 'LaunchAgents' "$w/out" && grep -q 'pkg manifest' "$w/out" || fail "launchd and manifest findings stay: $(cat "$w/out")"

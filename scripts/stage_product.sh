@@ -73,7 +73,9 @@ while [ "$1" != --end ]; do
 done
 shift
 [ -n "$ST" ] && [ -n "$P" ] && [ -n "$SCR" ] || { echo "stage_product: need --stage --product --scripts-out" >&2; exit 2; }
-case "$P" in ''|-*|*[!a-z0-9-]*) echo "stage_product: bad product name '$P'" >&2; exit 2 ;; esac
+# platform: bash 3.2 (/bin/sh on 10.9 and on macOS) matches a range in a shell pattern by the locale's
+#           collation: under en_US.UTF-8, a-z holds A to Y and A-Z holds b to z, so one case is spelled out (QUEUE 408)
+case "$P" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) echo "stage_product: bad product name '$P'" >&2; exit 2 ;; esac
 [ -n "$(find "$ST" \( -type f -o -type l \) 2>/dev/null | head -n 1)" ] || { echo "stage_product: nothing staged under $ST" >&2; exit 1; }
 validate_require() {
   _vr="$3"; _rs="${_vr%%>=*}"

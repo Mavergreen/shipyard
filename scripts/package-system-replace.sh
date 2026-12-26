@@ -29,7 +29,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$P" in
-  ''|-*|*[!a-z0-9-]*) echo "package-system-replace: not a product name: '$P'" >&2; exit 2 ;;
+  # platform: bash 3.2 (/bin/sh on 10.9 and on macOS) matches a range in a shell pattern by the locale's
+  #           collation: under en_US.UTF-8, a-z holds A to Y and A-Z holds b to z, so one case is spelled out (QUEUE 408)
+  ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) echo "package-system-replace: not a product name: '$P'" >&2; exit 2 ;;
 esac
 registry_need package-system-replace identifier "$P"; ID="$REG_V"
 emit() {
