@@ -1,1 +1,1 @@
-A build now warns when it finds a header or library on the build machine itself instead of one for Mac OS X 10.9.
+A configure through the Mavergreen toolchain now stops when it finds a header or library on the build machine itself, and names the setting that fixes it.

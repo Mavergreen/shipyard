@@ -106,7 +106,7 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   `cmake` (a consumer's stand-in `cmake` must not exec `shipyard-cmake`: the launcher refuses the
   loop), and the toolchain file gives every compiler not named the pinned clang22 with its
   `ld64.lld`. Never hand-roll `-DCMAKE_TOOLCHAIN_FILE`/`-DCMAKE_C_COMPILER` on Linux. At the end of every
-  configure, on any host, the toolchain file warns about each cache entry holding a header, library,
+  configure, on any host, the toolchain file fails the configure (nothing is generated) on each cache entry holding a header, library,
   framework or package directory found on the build host itself, outside the SDK, the source and build
   trees, `/usr/local/mavergreen` and any prefix the build named (a `-D` value counts; one a `-C` script
   sets does not), and lists them in
@@ -114,7 +114,9 @@ The family has an older/simpler variant and a current/mature variant. **Start fr
   `/opt/pkg/lib/libz.dylib` under LLVM's `find_package`). Fix one by building it for 10.9 and naming its
   prefix in `CMAKE_PREFIX_PATH` or `<Package>_ROOT`, or by finding it in the SDK. A product that means the
   host's copy names its prefix the same way, even when a `PATHS` argument already names its directory: the
-  cache cannot tell that from a default search. It is a warning; a quiet configure is no proof, since it
+  cache cannot tell that from a default search. The error gives the `-DCMAKE_PREFIX_PATH=` that names every
+  prefix it found, the caller's own kept; a found entry stays in the cache, so after building one for 10.9
+  remove it with `-U<VARIABLE>`. There is no switch to turn it off (coordinator, 2026-12-26). A quiet configure is no proof, since it
   cannot see a path that never reaches the cache, a configure that stops in `FATAL_ERROR`, or an upstream
   project's configure whose output nobody reads. Without root,
   `sudo -n` or a writable `/usr/local/mavergreen`, the prefix is `~/.local/mavergreen/shipyard`, said
