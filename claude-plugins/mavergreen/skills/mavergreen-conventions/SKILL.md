@@ -3180,7 +3180,9 @@ without building either:
 - **Judged by `check-standalone-archive.sh`**: the one top directory; no manifest, updater, launchd job,
   pkg scripts or AppleDouble entry; no symlink, `#!` script or text file naming `/usr/local/mavergreen`; every
   Mach-O's loads, rpaths and install name under `/usr/lib`, `/System`, `@rpath`, `@loader_path` or
-  `@executable_path`. `--run`, on a Mac that runs the arch natively, starts each `bin/` entry with
+  `@executable_path`. An rpath in the archive's own directory is written `@loader_path/` or
+  `@executable_path/`: 10.9's dyld ignores the form without the slash (measured on 10.9.5), so both this
+  check and `check-pkg-linkage.sh` refuse an x86_64 file that relies on it. `--run`, on a Mac that runs the arch natively, starts each `bin/` entry with
   `--version` from a relocated copy. `artifact-facts.sh` runs it on every `*-macos-<arch>.tar.gz` in
   the dist (a `standalone` fact); conformance fails a refused archive, and a product pkg with no
   archive beside it (check `no-standalone`). The publish step's `SHA256SUMS` lists every asset.

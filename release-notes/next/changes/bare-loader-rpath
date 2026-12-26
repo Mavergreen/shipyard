@@ -1,0 +1,1 @@
+Release checks now catch a library path that OS X 10.9 ignores, which kept a program from starting.

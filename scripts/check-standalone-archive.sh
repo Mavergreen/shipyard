@@ -8,7 +8,10 @@
 #          metadata at the top; an AppleDouble entry; two paths that differ only by case; a symlink into /usr/local/mavergreen; a script
 #          (#!) or other text file naming /usr/local/mavergreen; a Mach-O whose loads, rpaths or
 #          install name are not under /usr/lib, /System, @rpath, @loader_path or @executable_path,
-#          whatever --plist declares; a Mach-O slice, a static archive's too, that does not record its
+#          whatever --plist declares; an x86_64 file whose @rpath/NAME load only an rpath of its
+#          own that is @loader_path (or, in an executable, @executable_path) with no slash after it
+#          would find, since 10.9's dyld ignores that form (a dylib is judged alone, not by the rpaths
+#          of what loads it; check-pkg-linkage.sh reads those); a Mach-O slice, a static archive's too, that does not record its
 #          arch's pinned minos and SDK (scripts/sdk-pins.sh, read by macho-slices.sh), unless its bytes
 #          are a pinned third-party file. --plist PLIST is the product's staged mavergreen.plist: a script
 #          or text file may then name /usr/local/mavergreen/S where S, a whole path component, is in
@@ -258,6 +261,33 @@ if [ -s "$t/pinned" ] && [ -n "$SHIPYARD_MACH_UNRESOLVED" ]; then
   shipyard_mach_readers_fetch "$SELF" "$t/err" \
     || unreadable "no Mach-O reader for $SHIPYARD_MACH_UNRESOLVED: none set or beside one set, no installed clang22, and fetch_clang22.sh could not fetch the pinned one"
 fi
+bare_rpaths() {  # $1 = a Mach-O's path under $X; reads $t/mi
+  _d="$X/$(dirname "$1")"
+  for _a in $(awk '$1 ~ /^x86_64/ && $2 == "rpath" && NF == 4 && $4 ~ /^@(loader|executable)_path$/ && !s[$1]++ { print $1 }' "$t/mi"); do
+    awk -v a="$_a" '
+      function rest(k,   s, i) { s = ""; for (i = k; i <= NF; i++) s = s (s == "" ? "" : " ") $i; return s }
+      $1 != a { next }
+      $2 == "id" { lib = 1 }
+      $2 == "rpath" { rp[++n] = rest(4) }
+      $2 == "dylib" { p = rest(5); if (p ~ /^@rpath\//) ld[++m] = substr(p, 8) }
+      END {
+        for (i = 1; i <= n; i++) if (rp[i] ~ /^@loader_path(\/|$)/ || (!lib && rp[i] ~ /^@executable_path(\/|$)/)) {
+          x = rp[i]; k = (x ~ /\//) ? "R" : "B"; sub(/^@(loader|executable)_path/, "", x); print k, (k == "B" ? rp[i] : x)
+        }
+        for (i = 1; i <= m; i++) print "L", ld[i]
+      }' "$t/mi" > "$t/bare"
+    _b="$(sed -n 's/^B //p' "$t/bare" | head -1)"
+    [ -n "$_b" ] || continue
+    sed -n 's/^L //p' "$t/bare" > "$t/bareld"
+    sed -n 's/^R //p' "$t/bare" > "$t/barerp"
+    while IFS= read -r _l; do
+      [ -e "$_d/$_l" ] || continue
+      _found=no
+      while IFS= read -r _s; do [ ! -e "$_d$_s/$_l" ] || _found=yes; done < "$t/barerp"
+      [ "$_found" = yes ] || echo "$1 ($_a) loads @rpath/$_l, which only its rpath $_b would find, and 10.9's dyld ignores it; write $_b/" >> "$t/findings"
+    done < "$t/bareld"
+  done
+}
 while IFS= read -r r; do
   rc=0; shipyard_mach_interface "$X/$r" > "$t/mi" 2> "$t/err" || rc=$?
   case "$rc" in
@@ -311,6 +341,7 @@ while IFS= read -r r; do
   [ -z "$_nn" ] || ! grep -qx U "$t/mj" || echo "$_nn" >> "$t/nameused"
   sed -n 's/^F //p' "$t/mj" >> "$t/findings"
   sed -n 's/^W //p' "$t/mj" >> "$t/warnings"
+  bare_rpaths "$r"
 done < "$t/machos"
 while read -r _en _eg; do
   if [ "$defer" = yes ]; then

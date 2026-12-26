@@ -13,7 +13,8 @@
 #          executables of its nearest enclosing bundle's Contents/MacOS, else nothing; @rpath/NAME is
 #          tried under every rpath of the file and of each payload Mach-O that loads it, transitively,
 #          and, when nothing in the payload loads the file, resolves when a payload dylib has the
-#          install name @rpath/NAME. A dylib or id path reads "-H." for "-<16 hex>." as
+#          install name @rpath/NAME. An x86_64 rpath of @loader_path or @executable_path alone, with no
+#          slash after it, resolves nothing: 10.9's dyld ignores it. A dylib or id path reads "-H." for "-<16 hex>." as
 #          scripts/lib/mach-interface.sh prints it, matching the payload file it stands for. An rpath
 #          must lead to a payload directory or under a declared require's prefix: one leading under
 #          /usr/local/mavergreen/X/ for an X neither the product nor a require, one leading nowhere,
@@ -308,7 +309,7 @@ awk -F "$TAB" -v reqs="$reqs" -v preqs="$preqs" -v own="$own" -v defer="$defer" 
     if (linkonly(k)) for (m = 1; m <= nn; m++) if (grp(npath[nodes[m]]) == g && substr(npath[nodes[m]], length(npath[nodes[m]]) - length(name)) == "/" name) { RESOLVED = npath[nodes[m]]; return 1 }
     return 0
   }
-  function resolve(k, v,   F, name, ch, nc, i, j, xp, ne, e, ex) {
+  function resolve(k, v,   F, name, bare, own_bare, ch, nc, i, j, xp, ne, e, ex) {
     F = npath[k]; RESOLVED = ""; WHY = ""
     if (v ~ /^\//) {
       if (linkonly(k)) {
@@ -327,18 +328,22 @@ awk -F "$TAB" -v reqs="$reqs" -v preqs="$preqs" -v own="$own" -v defer="$defer" 
       return 1
     }
     if (v ~ /^@rpath\//) {
-      name = substr(v, 8)
+      name = substr(v, 8); bare = ""
       nc = linkonly(k) ? 1 : chain(k, ch)
       ch[1] = k
       for (i = 1; i <= nc; i++) for (j = 1; j <= nrp[ch[i]]; j++) {
+        if (narch[ch[i]] ~ /^x86_64/ && rp[ch[i], j] ~ /^@(loader|executable)_path$/) { bare = rp[ch[i], j]; continue }
         ne = expand(ch[i], rp[ch[i], j], xp)
         for (e = 1; e <= ne; e++) if (tryp(xp[e] "/" name, k)) return 1
       }
-      if ((linkonly(k) || (npar[k] == 0 && !isexe(k))) && sibling(k, v, name)) return 1
+      own_bare = 0
+      for (j = 1; j <= nrp[k]; j++) if (narch[k] ~ /^x86_64/ && rp[k, j] == "@loader_path" && tryp(dirn(F) "/" name, k)) own_bare = 1
+      if (!own_bare && (linkonly(k) || (npar[k] == 0 && !isexe(k))) && sibling(k, v, name)) return 1
       RESOLVED = ""
       WHY = "no rpath of this file" (linkonly(k) ? "" : " or of the files loading it") " leads to " name
       if (linkonly(k)) WHY = WHY ", and no target slice provides it"
       else if (npar[k] == 0 && !isexe(k)) WHY = WHY ", and no file in the payload has the install name " v
+      if (bare != "") WHY = WHY "; 10.9'"'"'s dyld ignores a bare " bare " rpath; write " bare "/"
       return 0
     }
     WHY = "it is neither absolute nor @rpath, @loader_path or @executable_path"; return 0

@@ -243,6 +243,24 @@ macho() {  # $1 = install name of lib/libx.dylib, $2 = the tool's rpath (or -), 
 macho @rpath/libx.dylib @loader_path/../lib; mk w-1.0-macos-x86_64.tar.gz
 passes "an @rpath install name and an @loader_path rpath"
 grep -q 'Mach-O' "$w/out" || fail "the report counts the Mach-O files it read: $(cat "$w/out")"
+beside() {  # $1 = install name of the libx.dylib beside bin/tool, then the tool's rpaths
+  _id="$1"; shift; fresh w-1.0; mkdir -p "$w/t/w-1.0/lib"
+  cc -dynamiclib -install_name "$_id" "$w/lib.c" -o "$w/t/w-1.0/bin/libx.dylib" || fail "cc could not build libx.dylib"
+  for _r in "$@"; do set -- "$@" "-Wl,-rpath,$_r"; shift; done
+  cc "$w/main.c" "$w/t/w-1.0/bin/libx.dylib" -o "$w/t/w-1.0/bin/tool" "$@" || fail "cc could not build the tool"
+}
+for r in loader executable; do
+  beside @rpath/libx.dylib "@${r}_path"; mk w-1.0-macos-x86_64.tar.gz
+  fails "a bare @${r}_path rpath a load needs" "bin/tool (x86_64) loads @rpath/libx.dylib, which only its rpath @${r}_path would find, and 10.9's dyld ignores it; write @${r}_path/"
+  for ok in "@${r}_path/" "@${r}_path/." "@${r}_path/./"  "@loader_path/../bin"; do
+    beside @rpath/libx.dylib "$ok" "@${r}_path"; mk w-1.0-macos-x86_64.tar.gz
+    passes "a bare @${r}_path rpath beside $ok"
+  done
+  macho @rpath/libx.dylib "@${r}_path" -Wl,-rpath,@loader_path/../lib; mk w-1.0-macos-x86_64.tar.gz
+  passes "a bare @${r}_path rpath when the library is elsewhere"
+  beside @loader_path/libx.dylib "@${r}_path"; mk w-1.0-macos-x86_64.tar.gz
+  passes "a bare @${r}_path rpath with no @rpath load"
+done
 macho @loader_path/../lib/libx.dylib -; mk w-1.0-macos-x86_64.tar.gz
 passes "an @loader_path install name"
 macho /usr/local/mavergreen/w/lib/libx.dylib -; mk w-1.0-macos-x86_64.tar.gz

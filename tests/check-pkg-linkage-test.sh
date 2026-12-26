@@ -105,6 +105,19 @@ mkdir -p "$w/p/w.app/Contents/MacOS"; cc "$w/plain.c" -o "$w/p/w.app/Contents/Ma
 judge 0 "@executable_path in a dylib nothing loads resolves against its bundle's executables" -
 rm -rf "$w/p/w.app/Contents/MacOS"
 judge 1 "@executable_path with no executable at all" "load @executable_path/../Frameworks/libx.dylib does not resolve: no executable"
+for r in loader executable; do
+  fresh; lib $W/bin/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/bin/libx.dylib" -Wl,-rpath,"@${r}_path"
+  judge 1 "a bare @${r}_path rpath alone" "load @rpath/libx.dylib does not resolve: .*10.9's dyld ignores a bare @${r}_path rpath; write @${r}_path/"
+  tool $W/bin/tool "$w/p/$W/bin/libx.dylib" -Wl,-rpath,"@${r}_path/"
+  judge 0 "an @${r}_path/ rpath" -
+  tool $W/bin/tool "$w/p/$W/bin/libx.dylib" -Wl,-rpath,"@${r}_path/." -Wl,-rpath,"@${r}_path"
+  judge 0 "a bare @${r}_path rpath beside one that works" -
+done
+fresh; lib $W/lib/libx.dylib @rpath/libx.dylib
+cc -dynamiclib -install_name @rpath/liby.dylib "$w/liby.c" "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path -o "$w/p/$W/lib/liby.dylib"
+judge 1 "a library nothing loads, with a bare rpath to its sibling" "lib/liby.dylib (x86_64): load @rpath/libx.dylib does not resolve: .*10.9's dyld ignores a bare @loader_path rpath"
+cc -dynamiclib -install_name @rpath/liby.dylib "$w/liby.c" "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/ -o "$w/p/$W/lib/liby.dylib"
+judge 0 "the same with the slash" -
 echo "ok: loads resolve through rpaths, loading chains, siblings and bundles"
 
 fresh; lib $W/lib/libx.dylib @rpath/libx.dylib; tool $W/bin/tool "$w/p/$W/lib/libx.dylib" -Wl,-rpath,@loader_path/../lib -Wl,-rpath,@loader_path/../nowhere
