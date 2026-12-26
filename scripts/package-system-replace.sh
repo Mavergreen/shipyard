@@ -29,7 +29,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$P" in
-  ''|-*|*[!a-z0-9-]*) echo "package-system-replace: not a product name: '$P'" >&2; exit 2 ;;
+  # spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+  ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) echo "package-system-replace: not a product name: '$P'" >&2; exit 2 ;;
 esac
 registry_need package-system-replace identifier "$P"; ID="$REG_V"
 emit() {

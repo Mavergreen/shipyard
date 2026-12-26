@@ -20,7 +20,7 @@
 set -eu
 usage() { echo "usage: publish-own-release.sh REPO TAG TARGET_SHA NOTES_FILE RUN_ID [FILE...]" >&2; exit 2; }
 [ "$#" -ge 5 ] || usage
-case "$3" in *[!0-9a-f]*|"") usage ;; esac
+case "$3" in *[!0123456789abcdef]*|"") usage ;; esac
 [ "${#3}" -eq 40 ] || { echo "publish-own-release: TARGET_SHA must be a full commit SHA, got '$3'" >&2; exit 2; }
 [ -r "$4" ] || { echo "publish-own-release: cannot read the notes $4" >&2; exit 2; }
 [ -n "${GH_TOKEN:-}" ] || { echo "publish-own-release: GH_TOKEN is unset" >&2; exit 2; }

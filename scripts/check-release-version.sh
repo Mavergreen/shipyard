@@ -349,9 +349,10 @@ done
 sh "$SELF/release-notes-entries.sh" --root "$ROOT" --notes "$NR" --base "$B" --rev "$sha" > "$work/entries" 2>"$work/err" \
   || refuse "$(sed -n '1s/^release-notes-entries: //p' "$work/err")"
 # spec: claude-plugins/mavergreen/skills/mavergreen-conventions/SKILL.md "Release notes" -- a note whose name the release skips is named, not reported as "no release notes"
+# platform: grep reads [a-z] by collation under cs_CZ on 10.9, so a name check runs it as C (tests/sh-pattern-ranges-test.sh)
 while IFS= read -r _e; do
   case "$_e" in
-    changes/*) printf '%s\n' "${_e#changes/}" | grep -qxE '[a-z0-9-]+' \
+    changes/*) printf '%s\n' "${_e#changes/}" | LC_ALL=C grep -qxE '[a-z0-9-]+' \
       || refuse "$NR/next/$_e: a note's name must match [a-z0-9-]+, or the release skips it — git mv it to a lowercase name" ;;
   esac
 done < "$work/entries"
@@ -397,7 +398,8 @@ for _e in "$@"; do
     || refuse_always "$(sed -n '1s/^check-release-sentence: //p' "$work/sentence") — release-notes.sh would refuse it; see SKILL.md \"Release notes\""
 done
 
-if grep -qE '^changes/[a-z0-9-]+$' "$work/entries"; then
+# platform: grep reads [a-z] by collation under cs_CZ on 10.9, so a name check runs it as C (tests/sh-pattern-ranges-test.sh)
+if LC_ALL=C grep -qE '^changes/[a-z0-9-]+$' "$work/entries"; then
   echo "check-release-version: ok — $D (committed notes in $NR/next/changes/)"
   exit 0
 fi

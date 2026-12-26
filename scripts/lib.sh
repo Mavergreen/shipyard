@@ -18,7 +18,7 @@ upstream_version() {
 #       future format bump would republish every product.
 state_digest_readable() {
   case "${1:-}" in
-    v1:sha256:*) case "${1#v1:sha256:}" in ''|*[!0-9a-f]*) return 1;; *) return 0;; esac ;;
+    v1:sha256:*) case "${1#v1:sha256:}" in ''|*[!0123456789abcdef]*) return 1;; *) return 0;; esac ;;
     *) return 1 ;;
   esac
 }

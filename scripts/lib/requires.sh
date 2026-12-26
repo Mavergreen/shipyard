@@ -12,7 +12,8 @@
 # spec: tests/requires-reader-test.sh, tests/install-products-test.sh, tests/check-standalone-archive-test.sh, tests/derive-pkg-tree-test.sh
 
 mavergreen_require_short() {
-  case "${1%%>=*}" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac
+  # spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+  case "${1%%>=*}" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) return 1 ;; esac
   printf '%s\n' "${1%%>=*}"
 }
 

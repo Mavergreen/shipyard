@@ -94,7 +94,7 @@ patch_subject() {
 shorten() {
   v="$1"
   case "$v" in
-    *[!0-9a-fA-F]*) printf '%s' "$v"; return ;;
+    *[!0123456789abcdefABCDEF]*) printf '%s' "$v"; return ;;
   esac
   if [ "${#v}" -ge 32 ]; then printf '%.12s...' "$v"; else printf '%s' "$v"; fi
 }

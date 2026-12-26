@@ -48,7 +48,7 @@ fi
 case "$DIGEST" in
   v1:sha256:*) rest="${DIGEST#v1:sha256:}"
     case "$rest" in
-      ''|*[!0-9a-f]*) echo "release-state-record: --digest is not v1:sha256:<lowercase hex>" >&2; exit 2;;
+      ''|*[!0123456789abcdef]*) echo "release-state-record: --digest is not v1:sha256:<lowercase hex>" >&2; exit 2;;
     esac ;;
   *) echo "release-state-record: --digest must start with v1:sha256:" >&2; exit 2;;
 esac

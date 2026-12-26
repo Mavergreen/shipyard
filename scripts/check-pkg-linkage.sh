@@ -100,7 +100,8 @@ if [ -n "$bundled" ]; then
   . "$SELF/lib/standalone-tree.sh"
   while read -r _bs _bp || [ -n "$_bs" ]; do
     [ -n "$_bs" ] || continue
-    case "$_bs" in -*|*[!a-z0-9-]*) echo "check-pkg-linkage: $bundled: '$_bs' is not a short name" >&2; exit 2 ;; esac
+    # spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+    case "$_bs" in -*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) echo "check-pkg-linkage: $bundled: '$_bs' is not a short name" >&2; exit 2 ;; esac
     shipyard_bundled_path "$_bp" || { echo "check-pkg-linkage: $bundled: '$_bs $_bp' is not 'SHORT PATH'" >&2; exit 2; }
     printf '%s\t/usr/local/mavergreen/%s/%s\n' "$_bs" "$own" "${_bp%/}" >> "$t/bundled"
   done < "$bundled"

@@ -108,10 +108,10 @@ runs:
           echo "::notice::smoke-reuse: matrix leg ${JOB_INDEX:-?} does not record; leg 0 does"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0
         fi
         case "$KEY" in
-          (*[!0-9a-f]*|'') echo "::warning::smoke-reuse: no key to record, so main's run smokes again"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          (*[!0123456789abcdef]*|'') echo "::warning::smoke-reuse: no key to record, so main's run smokes again"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0 ;;
         esac
         case "$GITHUB_SHA" in
-          (*[!0-9a-f]*|'') echo "::warning::smoke-reuse: no merge commit to record, so main's run smokes again"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          (*[!0123456789abcdef]*|'') echo "::warning::smoke-reuse: no merge commit to record, so main's run smokes again"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0 ;;
         esac
         if [ "${#KEY}" -ne 64 ] || [ "${#GITHUB_SHA}" -ne 40 ]; then
           echo "::warning::smoke-reuse: a malformed key or merge commit, so main's run smokes again"; echo "ok=" >> "$GITHUB_OUTPUT"; exit 0

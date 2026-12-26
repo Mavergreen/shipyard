@@ -182,7 +182,7 @@ fat_host_macho() {
   _fi=0
   while [ "$_fi" -lt "$_fn" ]; do
     _fo="$(od -An -tx1 -j $((16 + 20 * _fi)) -N 4 "$1" 2>/dev/null | tr -d ' \n')"
-    case "$_fo" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) return 1 ;; esac
+    case "$_fo" in [0123456789abcdef][0123456789abcdef][0123456789abcdef][0123456789abcdef][0123456789abcdef][0123456789abcdef][0123456789abcdef][0123456789abcdef]) ;; *) return 1 ;; esac
     case "$(od -An -tx1 -j $((0x$_fo)) -N 4 "$1" 2>/dev/null | tr -d ' \n')" in cffaedfe|cefaedfe) ;; *) return 1 ;; esac
     _fi=$((_fi + 1))
   done

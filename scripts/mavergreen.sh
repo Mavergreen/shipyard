@@ -28,7 +28,8 @@ MG="$R/usr/local/mavergreen"
 SEL="$MG/var/mavergreen/selections"
 
 die() { echo "mavergreen: $1" >&2; exit "${2:-1}"; }
-valid() { case "$1" in ''|-*|*[!a-z0-9-]*|var|bin|sbin|share|mavergreen|system-replace|base) return 1 ;; esac; }
+# spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+valid() { case "$1" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*|var|bin|sbin|share|mavergreen|system-replace|base) return 1 ;; esac; }
 manifest() { printf '%s/%s/mavergreen.plist' "$MG" "$1"; }
 # spec: tests/mavergreen-helper-test.sh -- PlistBuddy prints its read error on stdout, so a failed read prints nothing.
 pl_get() {
