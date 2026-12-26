@@ -73,7 +73,9 @@ esac
 top="${b%-macos-$arch.tar.gz}"
 short="$(printf '%s\n' "$top" | sed 's/-[0-9].*//')"
 ver="${top#"$short"-}"
-case "$short" in ''|-*|*[!a-z0-9-]*) short="" ;; esac
+# platform: bash 3.2 (/bin/sh on 10.9 and on macOS) matches a range in a shell pattern by the locale's
+#           collation: under en_US.UTF-8, a-z holds A to Y and A-Z holds b to z, so one case is spelled out (QUEUE 408)
+case "$short" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) short="" ;; esac
 [ -n "$short" ] && [ "$short" != "$top" ] && [ -n "$ver" ] \
   || { echo "check-standalone-archive: $b does not read as <short>-<version>: the short name is lowercase, and the version follows the first hyphen before a digit" >&2; exit 2; }
 
@@ -116,7 +118,12 @@ report() {
   fi
 }
 
-tar -tzf "$archive" > "$t/list" 2> "$t/err" || { finding "tar cannot list it: $(head -1 "$t/err")"; report; }
+# platform: macOS's bsdtar (libarchive 3) folds a ._NAME entry into NAME's metadata as it lists or unpacks, so an
+#           AppleDouble entry never shows; its '!mac-ext' option turns that off. GNU tar has no --options, and
+#           shows the entry anyway; so the option is used only where this tar accepts it (QUEUE 408)
+macext=""
+! tar --options '!mac-ext' -tzf "$archive" > /dev/null 2>&1 || macext='!mac-ext'
+tar ${macext:+--options "$macext"} -tzf "$archive" > "$t/list" 2> "$t/err" || { finding "tar cannot list it: $(head -1 "$t/err")"; report; }
 awk -v top="$top" '
   { e = $0; sub(/\/$/, "", e) }
   e != top && index(e, top "/") != 1 { print "it holds " e ", outside " top "/"; next }
@@ -151,7 +158,7 @@ entries="$(wc -l < "$t/list" | tr -d ' ')"
 
 u="$t/with space"
 mkdir "$u"
-tar -xzf "$archive" -C "$u" 2> "$t/err" || { finding "tar cannot unpack it: $(head -1 "$t/err")"; report; }
+tar ${macext:+--options "$macext"} -xzf "$archive" -C "$u" 2> "$t/err" || { finding "tar cannot unpack it: $(head -1 "$t/err")"; report; }
 X="$u/$top"
 if [ -d "$X" ]; then
   (cd "$X" && find . -type l | LC_ALL=C sort) > "$t/links" || exit 1
@@ -308,7 +315,7 @@ while IFS= read -r r; do
     mapped=""
     while read -r dep dir || [ -n "$dep" ]; do
       [ -n "$dep" ] && shipyard_bundled_path "$dir" || continue
-      case "$dep" in -*|*[!a-z0-9-]*) continue ;; esac
+      case "$dep" in -*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) continue ;; esac
       case " $reqs " in *" $dep "*) ;; *) continue ;; esac
       case "$r" in "$dir"/*)
         [ -z "$mapped" ] || { echo "check-standalone-archive: $r has overlapping bundled owners" >&2; exit 2; }

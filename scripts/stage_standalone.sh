@@ -21,7 +21,9 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 usage='usage: stage_standalone.sh STAGED_PKG_ROOT SHORT VERSION ARCH OUT.tar.gz'
 [ $# -eq 5 ] || { echo "$usage" >&2; exit 2; }
 ROOT="${1%/}" P="$2" V="$3" ARCH="$4" OUT="$5"
-case "$P" in ''|-*|*[!a-z0-9-]*) echo "stage_standalone: '$P' is not a short name" >&2; exit 2 ;; esac
+# platform: bash 3.2 (/bin/sh on 10.9 and on macOS) matches a range in a shell pattern by the locale's
+#           collation: under en_US.UTF-8, a-z holds A to Y and A-Z holds b to z, so one case is spelled out (QUEUE 408)
+case "$P" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) echo "stage_standalone: '$P' is not a short name" >&2; exit 2 ;; esac
 case "$V" in ''|.*|*[!A-Za-z0-9._+-]*) echo "stage_standalone: '$V' is not a version" >&2; exit 2 ;; esac
 case "$ARCH" in universal|x86_64|arm64) ;; *) echo "stage_standalone: ARCH is universal, x86_64 or arm64, not '$ARCH'" >&2; exit 2 ;; esac
 want="$P-$V-macos-$ARCH.tar.gz"
@@ -97,6 +99,12 @@ else
   if ! (cd "$work" && COPYFILE_DISABLE=1 tar -c -f /dev/null --no-recursion "$@" "$top") 2>/dev/null; then
     echo "stage_standalone: this tar ($(tar --version 2>&1 | head -1)) cannot record root:wheel or omit Mac metadata; the archive keeps this machine's owner" >&2
     set --
+  fi
+  # platform: macOS 27 tags every new file com.apple.provenance, and bsdtar stores such
+  #           extended attributes (LIBARCHIVE.xattr) unless told --no-xattrs, which
+  #           --no-mac-metadata does not imply; a tar that refuses the flag is left as it was (QUEUE 408)
+  if (cd "$work" && COPYFILE_DISABLE=1 tar -c -f /dev/null --no-recursion --no-xattrs "$top") 2>/dev/null; then
+    set -- "$@" --no-xattrs
   fi
 fi
 (cd "$work" && COPYFILE_DISABLE=1 tar -c -f out.tar --no-recursion "$@" -T list) || exit 1

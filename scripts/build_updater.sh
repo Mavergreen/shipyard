@@ -57,7 +57,9 @@ for v in product name title body pubkey version pin archs out; do
 done
 [ -n "$icon$generic" ] && { [ -z "$icon" ] || [ -z "$generic" ]; } \
   || { echo "build_updater: pass exactly one of --icon ICNS and --generic-icon" >&2; usage; }
-case "$product" in *[!a-z0-9-]*|-*) echo "build_updater: '$product' is not a product short name" >&2; usage ;; esac
+# platform: bash 3.2 (/bin/sh on 10.9 and on macOS) matches a range in a shell pattern by the locale's
+#           collation: under en_US.UTF-8, a-z holds A to Y and A-Z holds b to z, so one case is spelled out (QUEUE 408)
+case "$product" in *[!abcdefghijklmnopqrstuvwxyz0-9-]*|-*) echo "build_updater: '$product' is not a product short name" >&2; usage ;; esac
 [ -f "$pubkey" ] || die "no public key file $pubkey"
 [ -d "$pin" ] || die "no clang22 pin directory $pin"
 [ -z "$icon" ] || [ -f "$icon" ] || die "no icon $icon"

@@ -1,0 +1,1 @@
+Standalone archives made on a Mac no longer carry the Mac's own file tags, and the release check now sees Mac-only files hidden inside an archive.

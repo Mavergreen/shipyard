@@ -84,8 +84,10 @@ registry_need render-manifest identifier "$P"; ID="$REG_V"
 if [ -n "$HASUPD" ]; then
   registry_need render-manifest feed "$P"; AC="$REG_V"
 fi
-case "${G:-$P}" in *[!a-z0-9-]*|-*) echo "render-manifest: bad group ${G:-$P}" >&2; exit 2 ;; esac
-case "$L" in *[!0-9a-z.-]*) echo "render-manifest: bad line $L" >&2; exit 2 ;; esac
+# platform: bash 3.2 (/bin/sh on 10.9 and on macOS) matches a range in a shell pattern by the locale's
+#           collation: under en_US.UTF-8, a-z holds A to Y and A-Z holds b to z, so one case is spelled out (QUEUE 408)
+case "${G:-$P}" in *[!abcdefghijklmnopqrstuvwxyz0-9-]*|-*) echo "render-manifest: bad group ${G:-$P}" >&2; exit 2 ;; esac
+case "$L" in *[!0-9abcdefghijklmnopqrstuvwxyz.-]*) echo "render-manifest: bad line $L" >&2; exit 2 ;; esac
 T="$ST/usr/local/mavergreen/$P"; M="$T/mavergreen.plist"
 mkdir -p "$T"; rm -f "$M"
 {

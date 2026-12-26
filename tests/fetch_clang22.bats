@@ -79,6 +79,8 @@ clang22_pkg() {
 @test 'linux: with no MAVERGREEN_CLANG22_CACHE, install-products.sh installs the release at the prefix, marked' {
   unset MAVERGREEN_CLANG22_CACHE
   export SOURCE_DATE_EPOCH=1700000000 SHIPYARD_FETCH_TRIES=1 SHIPYARD_FETCH_BACKOFF=0 SUDO= MAVERGREEN_PKG_CACHE="$WORK/pkgs"
+  # spec: QUEUE 408 -- the Linux machine this stands for is x86_64, whatever machine runs the test
+  export MAVERGREEN_HOST_ARCH=x86_64
   export CLANG22_INSTALLED="$WORK/root/usr/local/mavergreen/clang22"
   clang22_pkg
   out="$(CLANG22_HOST=linux sh "$HELPER" "$PIN")"
@@ -201,10 +203,11 @@ SUDO
   grep -qx "sudo -n install -d -o $(id -u) -g $(id -g) $mg" "$WORK/sudo.log" || { cat "$WORK/sudo.log"; chmod 755 "$WORK/ro"; return 1; }
   ! grep -q 'chown' "$WORK/sudo.log" || { cat "$WORK/sudo.log"; chmod 755 "$WORK/ro"; return 1; }
   rm -f "$WORK/sudo.log"
+  # spec: QUEUE 408 -- the Linux machine this stands for is x86_64, whatever machine runs the test
   out="$(env -i PATH="$WORK/bin:$PATH" HOME="$HOME" MAVERGREEN_PRODUCT_NAMES="$MAVERGREEN_PRODUCT_NAMES" \
     MAVERGREEN_RELEASES="$MAVERGREEN_RELEASES" MAVERGREEN_TAR_CACHE="$MAVERGREEN_TAR_CACHE" MAVERGREEN_PKG_CACHE="$MAVERGREEN_PKG_CACHE" \
     CLANG22_INSTALLED="$CLANG22_INSTALLED" SOURCE_DATE_EPOCH=1700000000 SHIPYARD_FETCH_TRIES=1 SHIPYARD_FETCH_BACKOFF=0 \
-    STEVEDORE="$STEVEDORE" CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
+    STEVEDORE="$STEVEDORE" MAVERGREEN_HOST_ARCH=x86_64 CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
   [ "$out" = "$CLANG22_INSTALLED" ] || { echo "$out"; cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
   [ ! -e "$HOME/.cache/mavergreen-clang22" ] || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
   [ ! -e "$WORK/sudo.log" ] || { cat "$WORK/sudo.log"; chmod 755 "$WORK/ro"; return 1; }

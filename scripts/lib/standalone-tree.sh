@@ -26,7 +26,9 @@ shipyard_standalone_top() {
     *) return 1 ;;
   esac
   _st_short="$(printf '%s\n' "$_st_top" | sed 's/-[0-9].*//')"
-  case "$_st_short" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac
+  # platform: bash 3.2 (/bin/sh on 10.9 and on macOS) matches a range in a shell pattern by the locale's
+  #           collation: under en_US.UTF-8, a-z holds A to Y and A-Z holds b to z, so one case is spelled out (QUEUE 408)
+  case "$_st_short" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) return 1 ;; esac
   [ "$_st_short" != "$_st_top" ] || return 1
   printf '%s %s\n' "$_st_top" "$_st_short"
 }
