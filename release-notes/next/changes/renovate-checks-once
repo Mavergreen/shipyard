@@ -1,0 +1,1 @@
+Dependency update branches now run their checks once, as pull requests, instead of twice.

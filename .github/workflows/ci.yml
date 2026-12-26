@@ -2,7 +2,11 @@ name: CI
 
 on:
   push:
-    branches-ignore: [main]   # spec: tests/shipyard-workflow-coupling-test.sh (only one workflow may run the suite on main)
+    # spec: tests/shipyard-workflow-coupling-test.sh (only one workflow may run the suite on main)
+    # spec: default.json (Renovate opens a pull request for every branch, 2026-12-26) -- that run carries the
+    #       required check, so a renovate/** push run only doubled the jobs; our own branches keep their push
+    #       runs, to prove work with no PR
+    branches-ignore: [main, 'renovate/**']
   pull_request:
     branches: [main]
 
