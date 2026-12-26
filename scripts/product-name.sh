@@ -35,7 +35,8 @@ usage() {
 }
 safe_name() {
   case "$1" in
-    ''|-*|*[!a-z0-9-]*|var|bin|sbin|share|mavergreen|system-replace|base) return 1 ;;
+    # spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+    ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*|var|bin|sbin|share|mavergreen|system-replace|base) return 1 ;;
   esac
 }
 row_field() {
@@ -48,7 +49,7 @@ repo_of() {
   row_field "$1" 2 >/dev/null || return 1
   _r="$(row_field "$1" 3)" || _r=""
   case "$_r" in
-    ''|-*|*[!a-z0-9-]*) echo "product-name.sh: $1 is registered in $REG, but its row names no valid repo: '$_r'" >&2; exit 2 ;;
+    ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) echo "product-name.sh: $1 is registered in $REG, but its row names no valid repo: '$_r'" >&2; exit 2 ;;
   esac
   printf '%s\n' "$_r"
 }
@@ -72,7 +73,7 @@ case "${1:-}" in
     printf '%s\n' "$_p" ;;
   shorts)
     [ $# -eq 2 ] || usage
-    case "$2" in ''|-*|*[!a-z0-9-]*) exit 1 ;; esac
+    case "$2" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) exit 1 ;; esac
     _s="$(entries | awk -v r="$2" '$3 == r && $2 != "dev.mavergreen.base" && $1 ~ /^[a-z0-9][a-z0-9-]*$/ && $1 !~ /^(var|bin|sbin|share|mavergreen|system-replace|base)$/ { print $1 }')"
     [ -n "$_s" ] || exit 1
     printf '%s\n' "$_s" ;;

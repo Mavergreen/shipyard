@@ -169,7 +169,8 @@ ik_glob() (
 )
 
 ik_validvar() {
-  case $1 in ''|[!A-Z_]*|*[!A-Z0-9_]*) return 1;; esac
+  # spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+  case $1 in ''|[!ABCDEFGHIJKLMNOPQRSTUVWXYZ_]*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZ0-9_]*) return 1;; esac
   return 0
 }
 

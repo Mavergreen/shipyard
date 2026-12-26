@@ -35,14 +35,14 @@ case "$OWNER/$NAME" in
   */*/*|/*|*/) echo "fetch_pinned_source: '$REPO' is not a GitHub repository URL (https://github.com/OWNER/NAME)" >&2; exit 2 ;;
 esac
 case "$DIGEST" in
-  *[!0-9a-f]*|'') echo "fetch_pinned_source: '$DIGEST' is not a commit (40 hex digits)" >&2; exit 2 ;;
+  *[!0123456789abcdef]*|'') echo "fetch_pinned_source: '$DIGEST' is not a commit (40 hex digits)" >&2; exit 2 ;;
 esac
 [ "${#DIGEST}" -eq 40 ] || { echo "fetch_pinned_source: '$DIGEST' is not a commit (40 hex digits)" >&2; exit 2; }
 URL="${MAVERICKS_CODELOAD:-https://codeload.github.com}/$OWNER/$NAME/tar.gz/$DIGEST"
 if [ "$URL_ONLY" = 1 ]; then echo "$URL"; exit 0; fi
 SHA256=$3; DEST=$4
 case "$SHA256" in
-  *[!0-9a-f]*|'') echo "fetch_pinned_source: '$SHA256' is not a SHA-256 (64 hex digits)" >&2; exit 2 ;;
+  *[!0123456789abcdef]*|'') echo "fetch_pinned_source: '$SHA256' is not a SHA-256 (64 hex digits)" >&2; exit 2 ;;
 esac
 [ "${#SHA256}" -eq 64 ] || { echo "fetch_pinned_source: '$SHA256' is not a SHA-256 (64 hex digits)" >&2; exit 2; }
 while [ "${DEST%/}" != "$DEST" ]; do DEST="${DEST%/}"; done

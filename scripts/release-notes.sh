@@ -63,7 +63,8 @@ if [ -n "$STANDALONE" ]; then
     *) die "--standalone $STANDALONE is not named SHORT-$VER-macos-ARCH.tar.gz (ARCH universal, x86_64 or arm64), so it is not this release's standalone archive" ;;
   esac
   case "$sa_short" in
-    ''|-*|*[!a-z0-9-]*) die "--standalone $STANDALONE does not begin with a short name" ;;
+    # spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+    ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) die "--standalone $STANDALONE does not begin with a short name" ;;
   esac
   if [ "$SHORT_SET" = yes ] && [ "$sa_short" != "$SHORT" ]; then die "--standalone $STANDALONE is $sa_short's archive, not --short $SHORT's"; fi
   [ -f "$STANDALONE" ] && [ -r "$STANDALONE" ] || die "--standalone $STANDALONE cannot be read"
@@ -115,7 +116,7 @@ registry_complaint() {
 }
 if [ "$SHORT_SET" = yes ]; then
   case "$SHORT" in
-    ''|-*|*[!a-z0-9-]*) die "--short '$SHORT' is not a short name ([a-z0-9][a-z0-9-]*)" ;;
+    ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) die "--short '$SHORT' is not a short name ([a-z0-9][a-z0-9-]*)" ;;
   esac
   registered "$SHORT" || die "$(registry_complaint "--short '$SHORT'")"
 fi
@@ -307,7 +308,7 @@ if [ -d "$DIR" ]; then
       n=$((n + 1))
       [ -f "$e" ] || die "$e must be a file"
       if [ "$sub" = changes ]; then
-        case "$b" in *[!a-z0-9-]*) die "$e: a change's name is [a-z0-9-]+ (the names order the bullets)" ;; esac
+        case "$b" in *[!abcdefghijklmnopqrstuvwxyz0-9-]*) die "$e: a change's name is [a-z0-9-]+ (the names order the bullets)" ;; esac
         sentence "$e"
       else
         registered "$b" || die "$(registry_complaint "$e: $b")"

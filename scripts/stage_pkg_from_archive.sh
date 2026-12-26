@@ -48,7 +48,8 @@ case "$b" in
   *) die "$b is not named <short>-<version>-macos-<universal|x86_64|arm64>.tar.gz" 2 ;;
 esac
 P="$(printf '%s\n' "$top" | sed 's/-[0-9].*//')"
-case "$P" in ''|-*|*[!a-z0-9-]*) die "$b does not read as <short>-<version>" 2 ;; esac
+# spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+case "$P" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) die "$b does not read as <short>-<version>" 2 ;; esac
 [ "$P" != "$top" ] || die "$b does not read as <short>-<version>" 2
 TP="$(shipyard_standalone_pkg_path "$P" "")"; T="$ROOT/$TP"
 shipyard_standalone_parents "$ROOT" "$TP"

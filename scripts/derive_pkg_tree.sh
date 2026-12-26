@@ -57,7 +57,8 @@ SA="${1%/}" LIST="$2" OUT="${3%/}"
 
 while read -r short path || [ -n "$short" ]; do
   [ -n "$short" ] || continue
-  case "$short" in -*|*[!a-z0-9-]*) die "$LIST: '$short' is not a short name" 2 ;; esac
+  # spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+  case "$short" in -*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) die "$LIST: '$short' is not a short name" 2 ;; esac
   shipyard_bundled_path "$path" || die "$LIST: '$short $path' is not 'SHORT PATH'" 2
 done < "$LIST"
 n=0

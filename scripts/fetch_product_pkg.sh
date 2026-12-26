@@ -145,7 +145,7 @@ shipyard_curl "$BASE/SHA256SUMS" "$tmp/SHA256SUMS" || {
   echo "fetch_product_pkg: could not fetch $BASE/SHA256SUMS: $shipyard_curl_why" >&2; exit 1; }
 SHA="$(awk -v f="$ASSET" '$2 == f || $2 == "*" f { print $1 }' "$tmp/SHA256SUMS")"
 case "$SHA" in
-  *[!0-9a-f]*|'') echo "fetch_product_pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1 ;;
+  *[!0123456789abcdef]*|'') echo "fetch_product_pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1 ;;
 esac
 [ "${#SHA}" -eq 64 ] || { echo "fetch_product_pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1; }
 shipyard_lock_take "$DEST.lock" "${SHIPYARD_LOCK_WAIT:-900}" || {

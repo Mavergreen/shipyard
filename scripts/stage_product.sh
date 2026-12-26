@@ -73,7 +73,8 @@ while [ "$1" != --end ]; do
 done
 shift
 [ -n "$ST" ] && [ -n "$P" ] && [ -n "$SCR" ] || { echo "stage_product: need --stage --product --scripts-out" >&2; exit 2; }
-case "$P" in ''|-*|*[!a-z0-9-]*) echo "stage_product: bad product name '$P'" >&2; exit 2 ;; esac
+# spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+case "$P" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) echo "stage_product: bad product name '$P'" >&2; exit 2 ;; esac
 [ -n "$(find "$ST" \( -type f -o -type l \) 2>/dev/null | head -n 1)" ] || { echo "stage_product: nothing staged under $ST" >&2; exit 1; }
 validate_require() {
   _vr="$3"; _rs="${_vr%%>=*}"

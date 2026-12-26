@@ -26,7 +26,8 @@ shipyard_standalone_top() {
     *) return 1 ;;
   esac
   _st_short="$(printf '%s\n' "$_st_top" | sed 's/-[0-9].*//')"
-  case "$_st_short" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac
+  # spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+  case "$_st_short" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) return 1 ;; esac
   [ "$_st_short" != "$_st_top" ] || return 1
   printf '%s %s\n' "$_st_top" "$_st_short"
 }

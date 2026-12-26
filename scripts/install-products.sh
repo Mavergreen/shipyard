@@ -85,6 +85,12 @@ SELF="$(cd "$(dirname "$0")" && pwd)"
 . "$SELF/sdk-pins.sh"
 # spec: tests/install-products-test.sh -- which requires-on-host entries a run takes: none on Linux,
 #       every one for a volume other than /, else the entries for the host's hardware arch.
+# spec: tests/install-products-test.sh -- a Linux host's machine, for its x86_64-only archives: uname -m, or
+#       MAVERGREEN_HOST_ARCH where given, as on a Mac, so a test that stands a Mac in for Linux (INSTALL_PRODUCTS_HOST)
+#       says which machine it means rather than taking the Mac's (QUEUE 408)
+linux_machine() {
+  case "${MAVERGREEN_HOST_ARCH:-}" in x86_64|arm64) printf '%s\n' "$MAVERGREEN_HOST_ARCH" ;; *) uname -m ;; esac
+}
 requires_arch() {
   [ "$2" != linux ] || return 0
   [ -z "${FETCH:-}${RESOLVE:-}" ] || { mavergreen_host_arch; return; }
@@ -123,7 +129,8 @@ for p in $PINS "$@"; do
   case "$RESOLVE:$p" in 1:*@*|:*) : ;; *) continue ;; esac
   s="${p%%@*}"; t="${p#*@}"
   case "$p" in *@*) : ;; *) echo "install-products: '$p' is not SHORT@TAG" >&2; usage ;; esac
-  case "$s" in ''|-*|*[!a-z0-9-]*) echo "install-products: '$p' names no product" >&2; usage ;; esac
+  # spec: tests/sh-pattern-ranges-test.sh -- a shell pattern's letters are spelled out, never a range (QUEUE 408)
+  case "$s" in ''|-*|*[!abcdefghijklmnopqrstuvwxyz0-9-]*) echo "install-products: '$p' names no product" >&2; usage ;; esac
   case "$t" in ''|.|..|latest|*[!A-Za-z0-9._+-]*) echo "install-products: '$p' names no release tag" >&2; usage ;; esac
   case "$seen" in
     *" $s@$t "*) : ;;
@@ -167,7 +174,7 @@ mver() {
 }
 listed() {
   _ls="$(awk -v f="$2" '$2 == f || $2 == "*" f { print $1 }' "$1")"
-  case "$_ls" in *[!0-9a-f]*|'') return 1 ;; esac
+  case "$_ls" in *[!0123456789abcdef]*|'') return 1 ;; esac
   [ "${#_ls}" -eq 64 ]
 }
 enclosures() {
@@ -202,7 +209,7 @@ manifest() {
   rm -rf "$_w"; mkdir -p "$_w" "$_cache" || die "$1 $3: cannot make $_w or $_cache"
   shipyard_curl --quiet "$_base/SHA256SUMS" "$_w/SHA256SUMS" || die "$1 $3: could not fetch $_base/SHA256SUMS: $shipyard_curl_why"
   _tar="$(shipyard_host_archive_name "$1" "$3" linux x86_64)" || die "$1 $3: no host archive name for this tag"
-  if [ "$HOST" = linux ] && [ "$(uname -m)" = x86_64 ] && listed "$_w/SHA256SUMS" "$_tar"; then
+  if [ "$HOST" = linux ] && [ "$(linux_machine)" = x86_64 ] && listed "$_w/SHA256SUMS" "$_tar"; then
     _tc="${MAVERGREEN_TAR_CACHE:-$HOME/.cache/mavergreen-tars}/$2/$3"
     shipyard_fetch_verified "$_base/$_tar" "$_ls" "$_tc" "$_tar" || die "$1 $3: could not fetch and verify $_base/$_tar${shipyard_fetch_why:+: $shipyard_fetch_why}"
     mkdir "$_w/t" || die "$1 $3: cannot make $_w/t"
@@ -462,8 +469,8 @@ commit() {
 linux_install() {
   _tag="$(cat "$T/tag/$1")"; _pkg="$(cat "$T/pkg/$1")"; _tar="$(shipyard_host_archive_name "$1" "$_tag" linux x86_64)" || die "$1 $_tag: no host archive name for this tag"
   prefix "$1" "$2" || return 0
-  if listed "$T/m/$1@$_tag.sums" "$_tar" && [ "$(uname -m)" != x86_64 ]; then
-    die "$1 $2: the release's Linux archive is $_tar, and this host is $(uname -m)"
+  if listed "$T/m/$1@$_tag.sums" "$_tar" && [ "$(linux_machine)" != x86_64 ]; then
+    die "$1 $2: the release's Linux archive is $_tar, and this host is $(linux_machine)"
   elif [ -f "$T/m/$1@$_tag.tar" ]; then
     echo "install-products: installing $1 $2 from $_tar into $P" >&2
     sh "$SELF/fetch_product_tar.sh" "$1" "$_tag" "$stg/tree" > /dev/null || die "$1 $2: could not fetch, verify and unpack $_tar"

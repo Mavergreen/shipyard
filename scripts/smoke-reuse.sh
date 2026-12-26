@@ -40,11 +40,11 @@ api() {
   printf '%s\n' "$out"
 }
 
-hex40() { case "$1" in (*[!0-9a-f]*|'') return 1 ;; esac; [ "${#1}" -eq 40 ]; }
+hex40() { case "$1" in (*[!0123456789abcdef]*|'') return 1 ;; esac; [ "${#1}" -eq 40 ]; }
 
 check() {
   repo="$1"; key="$2"
-  case "$key" in (*[!0-9a-f]*|'') return 0 ;; esac
+  case "$key" in (*[!0123456789abcdef]*|'') return 0 ;; esac
   [ "${#key}" -eq 64 ] || return 0
   [ -n "${GITHUB_SHA:-}" ] || return 0
   wfpath="${GITHUB_WORKFLOW_REF:-}"

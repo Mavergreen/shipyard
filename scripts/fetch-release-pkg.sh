@@ -33,7 +33,7 @@ if [ "$rc" -ne 0 ]; then
 fi
 sha="$(awk -v f="$ASSET" '$2 == f || $2 == "*" f { print $1 }' "$sums")"
 case "$sha" in
-  *[!0-9a-f]*|'') echo "fetch-release-pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1 ;;
+  *[!0123456789abcdef]*|'') echo "fetch-release-pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1 ;;
 esac
 [ "${#sha}" -eq 64 ] || { echo "fetch-release-pkg: $ASSET is not listed (once) in $BASE/SHA256SUMS" >&2; exit 1; }
 shipyard_fetch_verified "$BASE/$ASSET" "$sha" "$DIR" "$ASSET" || {
