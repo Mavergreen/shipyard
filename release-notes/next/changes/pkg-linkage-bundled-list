@@ -1,1 +1,0 @@
-A product that bundles a required library in its archive now passes the package checks, which excuse that copy only when the library is declared and itself excused.

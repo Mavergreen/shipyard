@@ -1,1 +1,0 @@
-Checking a project now fails a release that publishes without first checking what it ships against the family's package rules.

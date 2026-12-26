@@ -1,1 +1,0 @@
-An emulated arm64 guest now boots on Ubuntu 26.04 hosts, where its firmware used to hang at startup.

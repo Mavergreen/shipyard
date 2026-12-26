@@ -1,1 +1,0 @@
-A Linux archive's smoke test now installs the products it requires beside it first, so a product built against another one's libraries passes.
