@@ -2,7 +2,7 @@
 # platform: host-agnostic
 # spec: MavericksToolchain.cmake -- at the end of a top-level configure, every cache entry holding a header directory,
 #       library, framework or package directory found in the build host's own places is named once in one warning and
-#       in <build>/mavericks-host-paths.txt; what the SDK, the source tree, or a prefix the caller or the project named
+#       in <build>/mavericks-host-paths.txt, and the configure fails, generating nothing; what the SDK, the source tree, or a prefix the caller or the project named
 #       holds is not, and neither is a program. No find changes (shipyard QUEUE 398).
 set -eu
 command -v cmake >/dev/null 2>&1 || { echo 'SKIP: toolchain-host-paths needs cmake'; exit 77; }
@@ -137,16 +137,24 @@ CMAKE
 
 unset PKG_CONFIG_LIBDIR CMAKE_PREFIX_PATH
 fail() { cat "$T/log"; echo "FAIL: toolchain-host-paths: $*"; exit 1; }
+at() { (d="$1"; shift; cd "$d" && "$@"); }  # DIR COMMAND...: the command, run in DIR
+bad() {  # WHAT COMMAND...: the command fails on host paths, and generates nothing
+  w="$1"; shift
+  ! "$@" || fail "$w did not fail"
+  grep -q 'these were found on the build host itself' "$T/log" || fail "$w failed, but not on host paths"
+  grep -q '^CMake Error' "$T/log" || fail "$w did not say so as an error"
+  ! grep -q '^-- Generating done' "$T/log" || fail "$w generated"
+}
 # platform: an environment *_DIR that is no package's (DEVELOPER_DIR) names no prefix: Unrelated398_DIR points at
 #           $T/onpath, which must still be reported
 configure() {  # the main project, first configure and reconfigure alike
   env HOME="$T/home" PATH="$T/onpath/bin:$T/late/bin:$PATH" 'AAA398=[' 'AAB398=x\' Bra398_ROOT="$T/bra" \
     Env398_ROOT="$T/envdep" Envdir398_DIR="$T/envdir/Envdir398" Unrelated398_DIR="$T/onpath" cmake "$@" > "$T/log" 2>&1
 }
-configure -S "$T/project" -B "$T/build" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
+bad "the configure" configure -S "$T/project" -B "$T/build" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
   -DCMAKE_PREFIX_PATH="$T/mine;$T/x/../dd" -DDep398_ROOT="$T/dep" -DCMAKE_INSTALL_PREFIX="$T/inst" \
   -DDirect398_DIR:PATH="$T/direct/lib/cmake/Direct398" -DUt398_LIB="$T/ut/lib/libut398.a" -DUt398_INC="$T/ut/include" \
-  -DCMAKE_FIND_ROOT_PATH="$T/stage" -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH || fail "the configure failed"
+  -DCMAKE_FIND_ROOT_PATH="$T/stage" -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH
 L="$T/build/mavericks-host-paths.txt"
 [ -f "$L" ] || fail "no $L"
 tab="$(printf '\t')"
@@ -162,14 +170,15 @@ checks() {
 }
 checks
 sort "$L" > "$T/first"
-[ "$(grep -c 'these were found on the build host itself' "$T/log")" -eq 1 ] || fail "not one warning"
-grep -q "Onpath398_DIR = $T/onpath/lib/cmake/Onpath398" "$T/log" || fail "the warning does not name Onpath398_DIR and its path"
-grep -q 'name its prefix in CMAKE_PREFIX_PATH' "$T/log" || fail "the warning does not say how to fix it"
+[ "$(grep -c 'these were found on the build host itself' "$T/log")" -eq 1 ] || fail "not one error"
+grep -q "Onpath398_DIR = $T/onpath/lib/cmake/Onpath398" "$T/log" || fail "the error does not name Onpath398_DIR and its path"
+grep -q "named by -DCMAKE_PREFIX_PATH=$T/onpath\$" "$T/log" || fail "the error does not name Onpath398_DIR's prefix"
+grep -q "\-DCMAKE_PREFIX_PATH=\"$T/mine;$T/x/../dd;.*$T/onpath" "$T/log" \
+  || fail "the error's -D does not keep the caller's prefixes and add the host's"
 # spec: MavericksToolchain.cmake -- a reconfigure reports what the first configure reported, -D values from it included
-configure "$T/build" || fail "the reconfigure failed"
+bad "the reconfigure" configure "$T/build"
 checks
 sort "$L" | cmp -s - "$T/first" || fail "the reconfigure's list differs: $(sort "$L" | diff "$T/first" -)"
-grep -q 'these were found on the build host itself' "$T/log" || fail "the reconfigure does not warn"
 
 # spec: MavericksToolchain.cmake -- a value given with -D on a later configure is the caller's from then on, and CMake's default
 #       install prefix (here a project's own default, through CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT) never
@@ -184,15 +193,15 @@ endif()
 find_path(DEF_H definst398.h PATHS "${T}/definst/include" NO_DEFAULT_PATH)
 set(Later398_INC "" CACHE PATH "a path a later configure gives")
 CMAKE
-re() { HOME="$T/home" cmake "$@" > "$T/log" 2>&1 || fail "configuring re failed: $*"; }
+re() { HOME="$T/home" cmake "$@" > "$T/log" 2>&1; }
 L="$T/build-re/mavericks-host-paths.txt"
-re -S "$T/re" -B "$T/build-re" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake"
+bad "configuring re" re -S "$T/re" -B "$T/build-re" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake"
 named DEF_H
-re "$T/build-re"
+bad "reconfiguring re" re "$T/build-re"
 named DEF_H
-re "$T/build-re" -DLater398_INC="$T/later/include"
+bad "reconfiguring re with Later398_INC" re "$T/build-re" -DLater398_INC="$T/later/include"
 named DEF_H; silent Later398_INC
-re "$T/build-re"
+bad "reconfiguring re again" re "$T/build-re"
 named DEF_H; silent Later398_INC
 
 # spec: MavericksToolchain.cmake -- an install prefix of /, /usr or /usr/local, even an explicit one, says where to install, not where
@@ -205,7 +214,7 @@ if [ -n "$h4" ]; then
   printf 'cmake_minimum_required(VERSION 3.24)\nproject(host_paths_sysinst NONE)\nfind_path(SYS_H %s)\n' "$h4" \
     > "$T/sysinst/CMakeLists.txt"
   L="$T/build-sysinst/mavericks-host-paths.txt"
-  re -S "$T/sysinst" -B "$T/build-sysinst" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
+  bad "configuring sysinst" re -S "$T/sysinst" -B "$T/build-sysinst" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
     -DCMAKE_INSTALL_PREFIX="$p4"
   named SYS_H
 fi
@@ -222,7 +231,8 @@ printf 'cmake_minimum_required(VERSION 3.16)\nset(CMAKE_VERSION 3.18.4)\nproject
 HOME="$T/home" cmake -S "$T/old" -B "$T/build-old" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
   > "$T/log" 2>&1 || fail "the configure as CMake 3.18 failed"
 [ ! -e "$T/build-old/mavericks-host-paths.txt" ] || fail "CMake 3.18 ran the detector"
-# spec: MavericksToolchain.cmake -- what -D named is kept even when that configure fails, and a later good configure still warns.
+# spec: MavericksToolchain.cmake -- what -D named is kept even when that configure fails, and a later configure still fails on
+#       what remains.
 cat > "$T/fe/CMakeLists.txt" <<'CMAKE'
 cmake_minimum_required(VERSION 3.24)
 project(host_paths_fe NONE)
@@ -236,11 +246,20 @@ fe() { env HOME="$T/home" PATH="$T/onpath/bin:$PATH" "$@" > "$T/log" 2>&1; }
 L="$T/build-fe/mavericks-host-paths.txt"
 ! fe FE398_FAIL=1 cmake -S "$T/fe" -B "$T/build-fe" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
   -DDirect398_DIR:PATH="$T/direct/lib/cmake/Direct398" || fail "the failing configure did not fail"
-fe cmake "$T/build-fe" || fail "the good configure after a failed one failed"
-grep -q 'these were found on the build host itself' "$T/log" || fail "the good configure after a failed one does not warn"
+bad "the configure after a failed one" fe cmake "$T/build-fe"
 named Onpath398_DIR; silent Direct398_DIR
+# spec: MavericksToolchain.cmake -- the -D the error gives is the fix: configured with it the project passes, generates, and lists
+#       nothing, and so does a reconfigure after it.
+d="$(grep -A2 'configure again with$' "$T/log" | sed -n 's/^ *\(-DCMAKE_PREFIX_PATH=\)"\([^"]*\)"$/\1\2/p')"
+[ "$d" = "-DCMAKE_PREFIX_PATH=$T/onpath" ] || fail "the error's -D is '$d', want -DCMAKE_PREFIX_PATH=$T/onpath"
+fe cmake "$T/build-fe" "$d" || fail "the configure with the error's -D failed"
+grep -q '^-- Generating done' "$T/log" || fail "the configure with the error's -D generated nothing"
+[ ! -s "$L" ] || fail "the configure with the error's -D still lists: $(cat "$L")"
+fe cmake "$T/build-fe" || fail "the reconfigure after the fix failed"
+grep -q '^-- Generating done' "$T/log" || fail "the reconfigure after the fix generated nothing"
+[ ! -s "$L" ] || fail "the reconfigure after the fix lists: $(cat "$L")"
 
-# spec: MavericksToolchain.cmake -- a tree first configured by a toolchain without the detector still warns once it has one.
+# spec: MavericksToolchain.cmake -- a tree first configured by a toolchain without the detector fails once it has one.
 mkdir -p "$T/shipyard-pre"
 cp -R "$T/shipyard/scripts" "$T/shipyard-pre/"
 sed 's/^if(NOT CMAKE_VERSION VERSION_LESS 3.19 AND NOT _mav_in_try AND NOT _mav_deferred)$/if(FALSE)/' \
@@ -254,8 +273,7 @@ fe cmake -S "$T/pre" -B "$T/build-pre" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard-pre/M
   || fail "the configure without the detector failed"
 [ ! -e "$L" ] || fail "the toolchain without the detector wrote a list"
 cp "$T/shipyard/MavericksToolchain.cmake" "$T/shipyard-pre/MavericksToolchain.cmake"
-fe cmake "$T/build-pre" || fail "the reconfigure with the detector failed"
-grep -q 'these were found on the build host itself' "$T/log" || fail "a tree first configured without the detector does not warn"
+bad "a tree first configured without the detector" fe cmake "$T/build-pre"
 named Onpath398_DIR
 
 # spec: MavericksToolchain.cmake -- -DCMAKE_STAGING_PREFIX and -DCMAKE_SYSTEM_PREFIX_PATH are named prefixes; a relative -D value
@@ -269,22 +287,21 @@ find_path(SYSP_H sysp398.h PATHS "${T}/sysp/include" NO_DEFAULT_PATH)
 find_path(REL_H rel398.h PATHS "${T}/rel/include" NO_DEFAULT_PATH)
 CMAKE
 L="$T/build-stg/mavericks-host-paths.txt"
-(cd "$T" && fe cmake -S "$T/stgp" -B "$T/build-stg" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake") \
-  || fail "the configure naming no prefix failed"
+bad "the configure naming no prefix" \
+  at "$T" fe cmake -S "$T/stgp" -B "$T/build-stg" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake"
 named STG_H; named SYSP_H; named REL_H
 rm -rf "$T/build-stg"
-(cd "$T" && fe cmake -S "$T/stgp" -B "$T/build-stg" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
-  -DCMAKE_STAGING_PREFIX="$T/stg" -DCMAKE_SYSTEM_PREFIX_PATH="$T/sysp" -DRel398_INC=rel/include) \
-  || fail "the configure naming the prefixes failed"
+bad "the configure naming the prefixes" at "$T" fe cmake -S "$T/stgp" -B "$T/build-stg" \
+  -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
+  -DCMAKE_STAGING_PREFIX="$T/stg" -DCMAKE_SYSTEM_PREFIX_PATH="$T/sysp" -DRel398_INC=rel/include
 silent STG_H; silent SYSP_H; named REL_H
-(cd "$T" && fe cmake "$T/build-stg") || fail "the reconfigure naming no prefix failed"
+bad "the reconfigure naming no prefix" at "$T" fe cmake "$T/build-stg"
 silent STG_H; silent SYSP_H; named REL_H
 rm -rf "$T/build-stg"
-(cd "$T" && fe cmake -S "$T/stgp" -B "$T/build-stg" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
-  -DSRC=../../..) || fail "the configure with -DSRC=../../.. failed"
+bad "the configure with -DSRC=../../.." at "$T" fe cmake -S "$T/stgp" -B "$T/build-stg" \
+  -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DSRC=../../..
 named STG_H
-(cd "$T/build-stg" && fe cmake .) || fail "the reconfigure from the build directory failed"
-grep -q 'these were found on the build host itself' "$T/log" || fail "-DSRC=../../.. reconfigured from the build directory does not warn"
+bad "-DSRC=../../.. reconfigured from the build directory" at "$T/build-stg" fe cmake .
 named STG_H; named REL_H
 
 # spec: MavericksToolchain.cmake -- a project's old policies change nothing: no cmake_minimum_required, 2.8.12 and 3.2, each configured
@@ -295,12 +312,17 @@ pol() {  # CMAKE MINIMUM
   { [ -z "$2" ] || printf 'cmake_minimum_required(VERSION %s)\n' "$2"
     printf 'project(host_paths_pol NONE)\nfind_package(Onpath398 CONFIG REQUIRED)\n'; } > "$T/pol/CMakeLists.txt"
   L="$T/build-pol/mavericks-host-paths.txt"
-  fe "$1" -S "$T/pol" -B "$T/build-pol" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
-    -DDirect398_DIR="$T/direct/lib/cmake/Direct398" || fail "$1 with minimum '${2:-none}' failed"
-  fe "$1" "$T/build-pol" || fail "$1 with minimum '${2:-none}' failed to reconfigure"
   case "$("$1" --version)" in
-    *' 3.1'[0-8].*|*' 3.'[0-9].*) [ ! -e "$L" ] || fail "$1 is before 3.19 and ran the detector" ;;
-    *) named Onpath398_DIR ;;
+    *' 3.1'[0-8].*|*' 3.'[0-9].*)
+      fe "$1" -S "$T/pol" -B "$T/build-pol" -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" \
+        -DDirect398_DIR="$T/direct/lib/cmake/Direct398" || fail "$1 with minimum '${2:-none}' failed"
+      fe "$1" "$T/build-pol" || fail "$1 with minimum '${2:-none}' failed to reconfigure"
+      [ ! -e "$L" ] || fail "$1 is before 3.19 and ran the detector" ;;
+    *)
+      bad "$1 with minimum '${2:-none}'" fe "$1" -S "$T/pol" -B "$T/build-pol" \
+        -DCMAKE_TOOLCHAIN_FILE="$T/shipyard/MavericksToolchain.cmake" -DDirect398_DIR="$T/direct/lib/cmake/Direct398"
+      bad "$1 with minimum '${2:-none}' reconfigured" fe "$1" "$T/build-pol"
+      named Onpath398_DIR; silent Direct398_DIR ;;
   esac
   echo "host-paths: $("$1" --version | sed -n 1p) with minimum '${2:-none}': configured twice"
 }

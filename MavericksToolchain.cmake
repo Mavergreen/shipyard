@@ -44,7 +44,7 @@ endif()
 set(CMAKE_OSX_SYSROOT "${_mav_sdk}" CACHE PATH "the pinned SDK" FORCE)
 # spec: tests/toolchain-host-paths-test.sh -- at the end of a top-level configure, every cache entry that holds a
 #       header directory, library, framework or package directory found in the build host's own places is named
-#       in one warning, with its path and how to fix it (shipyard QUEUE 398): what is there is the host's, never
+#       in one error, with its path and the -D that names its prefix (shipyard QUEUE 398): what is there is the host's, never
 #       the target's. The host's own places are everything outside the SDK, the source and build trees,
 #       /usr/local/mavergreen (~/.local/mavergreen on Linux without root) and every prefix the caller or the
 #       project named: CMAKE_PREFIX_PATH, CMAKE_FIND_ROOT_PATH, CMAKE_INCLUDE_PATH, CMAKE_LIBRARY_PATH,
@@ -58,7 +58,9 @@ set(CMAKE_OSX_SYSROOT "${_mav_sdk}" CACHE PATH "the pinned SDK" FORCE)
 #       the next configure that one directory counts as named. Programs never count; any existing directory in a PATH entry does, header or not (an APP_CONFDIR of /etc is reported). It only reads: no find is changed. It runs in
 #       every project this toolchain configures, MavericksShipyard loaded or not, and never in try_compile; CMake
 #       before 3.19 has no cmake_language(DEFER) and skips it, configuring as before. The list is also written to
-#       <build>/mavericks-host-paths.txt, one "VARIABLE<TAB>PATH" line each. A warning, not an error.
+#       <build>/mavericks-host-paths.txt, one "VARIABLE<TAB>PATH" line each. An error (SEND_ERROR: the configure
+#       goes on, so every one is named, and nothing is generated), with no switch to turn it off: naming the
+#       prefix is the way out, for a host copy that is meant as for one built for 10.9.
 #       Silence is not proof. It does not see: a path that never reaches the cache (a find result the project
 #       unsets, a hand-written -I); a configure that stops in FATAL_ERROR, which runs no deferred call; an
 #       upstream project a build script configures later, until that configure runs and its output is read; a
@@ -163,6 +165,7 @@ function(_mavericks_host_paths_report)
   endforeach()
   set(_found "")
   set(_lines "")
+  set(_fix "")
   foreach(_v IN LISTS _cand)
     set(_val "$CACHE{${_v}}")
     list(REMOVE_DUPLICATES _val)
@@ -180,17 +183,28 @@ function(_mavericks_host_paths_report)
         endif()
       endforeach()
       if(NOT _mine)
-        string(APPEND _found "  ${_v} = ${_p}\n")
+        if(_p MATCHES "^(.+)/(include|lib|lib64|share|Frameworks)(/.*)?$")
+          set(_pre "${CMAKE_MATCH_1}")
+        else()
+          get_filename_component(_pre "${_p}" DIRECTORY)
+        endif()
+        string(APPEND _found "  ${_v} = ${_p}\n    named by -DCMAKE_PREFIX_PATH=${_pre}\n")
         string(APPEND _lines "${_v}\t${_p}\n")
+        list(APPEND _fix "${_pre}")
       endif()
     endforeach()
   endforeach()
   file(WRITE "${CMAKE_BINARY_DIR}/mavericks-host-paths.txt" "${_lines}")
   if(_found)
-    message(WARNING "MavericksToolchain.cmake: these were found on the build host itself, not in the Mac OS X SDK "
+    list(REMOVE_DUPLICATES _fix)
+    if(DEFINED CACHE{CMAKE_PREFIX_PATH})
+      set(_fix $CACHE{CMAKE_PREFIX_PATH} ${_fix})
+    endif()
+    message(SEND_ERROR "MavericksToolchain.cmake: these were found on the build host itself, not in the Mac OS X SDK "
       "or a prefix this build named, so they are the host's and may not be what a 10.9 Mac has:\n${_found}"
-      "To fix one, build it for 10.9 and name its prefix in CMAKE_PREFIX_PATH (or <Package>_ROOT), or find it "
-      "in the SDK. If the host's copy is meant, name its prefix in CMAKE_PREFIX_PATH and this says nothing. "
+      "If the host's copy is meant, name its prefix: configure again with\n  -DCMAKE_PREFIX_PATH=\"${_fix}\"\n"
+      "If not, build it for 10.9, name that prefix in CMAKE_PREFIX_PATH (or <Package>_ROOT) and remove the "
+      "entry the host's copy left in the cache (-U<VARIABLE>), or find it in the SDK. "
       "The list is in ${CMAKE_BINARY_DIR}/mavericks-host-paths.txt (shipyard QUEUE 398).")
   endif()
 endfunction()
