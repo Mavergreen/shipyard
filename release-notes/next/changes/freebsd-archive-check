@@ -1,0 +1,1 @@
+Shipyard's own tests check that an end-of-life FreeBSD release still downloads by fetching its small checksum list, not the 877 MB image.

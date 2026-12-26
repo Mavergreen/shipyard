@@ -220,6 +220,28 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
+      # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org:
+      #       14.3 left it before 2026-12-23. The fixture pins the release's checksum list, not its 877 MB image,
+      #       which the archive took from 4 to over 15 minutes to send on 2026-12-26
+      - name: An archived release comes from the archive
+        if: matrix.arch == 'amd64'
+        run: |
+          set -eu
+          . scripts/guest-lib.sh
+          . scripts/mavericks_fetch.sh
+          row="$(guest_pin_row tests/fixtures/guest-images-archived.pin freebsd amd64)"
+          set -- $row
+          [ $# -eq 4 ]
+          version=$3 sha=$4
+          image="$(guest_freebsd_path "$version" amd64)"
+          set --
+          for m in $(guest_freebsd_mirrors); do set -- "$@" "$m/${image%/*}/CHECKSUM.SHA256"; done
+          d="$(mktemp -d)"
+          shipyard_fetch_verified_any "$sha" "$d/sums" "$@" 2> "$d/err" || { cat "$d/err"; exit 1; }
+          cat "$d/err"
+          grep -qF "shipyard_fetch: https://download.freebsd.org/releases/VM-IMAGES/$version-RELEASE/" "$d/err"
+          grep -qF "SHA256 (${image##*/}) = " "$d/sums"
+          echo "$version came from the archive"
       - run: printf 'from the host\n' > guest-in
       - uses: ./.github/actions/guest
         with:
@@ -399,32 +421,10 @@ jobs:
           grep -qx 'from the host' guest-out
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
 
-  # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org,
-  #       verified against the same pinned hash: 14.3 left it before 2026-12-23
-  guest-freebsd-archive:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
-      - name: Fetch an archived release
-        env:
-          GUEST_IMAGES_PIN: tests/fixtures/guest-images-archived.pin
-        run: |
-          set -eu
-          p="$(sh scripts/guest.sh fetch --os freebsd --arch amd64 2> "$RUNNER_TEMP/err")" || { cat "$RUNNER_TEMP/err"; exit 1; }
-          cat "$RUNNER_TEMP/err"
-          grep -qF 'https://download.freebsd.org/releases/VM-IMAGES/14.3-RELEASE/' "$RUNNER_TEMP/err"
-          [ -f "$p" ]
-          echo "14.3 came from the archive: $p"
-
   required:
     name: required (ci)
     if: always()
-    needs: [linux, package, guest-riscv64, guest-linux, guest-freebsd, guest-freebsd-archive, guest-netbsd, guest-openbsd]
+    needs: [linux, package, guest-riscv64, guest-linux, guest-freebsd, guest-netbsd, guest-openbsd]
     permissions:
       contents: read
     runs-on: ubuntu-latest
