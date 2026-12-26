@@ -67,6 +67,17 @@ out="$(CLANG22_INSTALLED="$inst" CLANG22_HOST=linux sh "$H" "$w/pin")" || fail "
 [ "$out" = "$inst" ] || fail "the installed prefix must be printed, got: $out"
 [ -L "$inst/SDKs" ] && [ "$(readlink "$inst/SDKs")" = ../sdk10-9/SDKs ] \
   || fail "an installed Linux prefix must link SDKs to the sdk10-9 product beside it, as its pkg does"
+# spec: scripts/fetch_clang22.sh wire_sdk -- a call that loses the race to make the link uses the winner's; the stub ln is the winner
+raced="$w/raced/usr/local/mavergreen/clang22"
+tools "$raced"; cp "$inst/mavergreen.plist" "$raced/mavergreen.plist"
+mkdir -p "$w/raced/usr/local/mavergreen/sdk10-9/SDKs/MacOSX10.9.sdk/usr/include" "$w/racebin"
+ln_real="$(command -v ln)"
+printf '#!/bin/sh\n"%s" -s ../sdk10-9/SDKs "%s/SDKs" && echo won >> "%s/race.log"\nexec "%s" "$@"\n' "$ln_real" "$raced" "$w" "$ln_real" > "$w/racebin/ln"
+chmod 755 "$w/racebin/ln"
+out="$(PATH="$w/racebin:$PATH" CLANG22_INSTALLED="$raced" CLANG22_HOST=linux sh "$H" "$w/pin" 2> "$w/err")" \
+  || fail "a call that finds the SDKs link just made by another must use it: $(cat "$w/err")"
+[ "$out" = "$raced" ] && [ "$(cat "$w/race.log")" = won ] || fail "the race must have been run once, and the prefix printed, got: $out"
+[ ! -L "$w/raced/usr/local/mavergreen/sdk10-9/SDKs/SDKs" ] || fail "losing the race must not leave a link inside the SDK product"
 old="$w/old/usr/local/mavergreen/clang22"
 tools "$old"
 printf '<plist><dict>\n<key>version</key>\n<string>%s</string>\n</dict></plist>\n' "$V" > "$old/mavergreen.plist"

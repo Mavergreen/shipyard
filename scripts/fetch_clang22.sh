@@ -99,7 +99,8 @@ wire_sdk() {
       [ -d "$1/../$_wprod/SDKs/$2" ] \
         || die "$1 has no SDKs/$2, which its clang.cfg names, and no $_wprod product beside it holds one: install $_wprod (install-products.sh $_wprod@TAG)"
       if [ ! -e "$1/SDKs" ] && [ ! -L "$1/SDKs" ]; then
-        ln -s "../$_wprod/SDKs" "$1/SDKs" 2>/dev/null \
+        # platform: another call may make the link first; -n stops ln following that link and adding one inside the SDK's own SDKs
+        ln -sn "../$_wprod/SDKs" "$1/SDKs" 2>/dev/null || [ -d "$1/SDKs/$2" ] \
           || die "$1 has no SDKs/$2, which its clang.cfg names, and cannot be written to link SDKs to ../$_wprod/SDKs"
       fi
       [ -d "$1/SDKs/$2" ] \

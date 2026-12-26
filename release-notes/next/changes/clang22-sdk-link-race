@@ -1,0 +1,1 @@
+Two builds setting up the C++ compiler at the same moment no longer make one of them fail.
