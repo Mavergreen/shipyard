@@ -39,10 +39,10 @@ pkg q.pkg 1.0-mavericks.1 10.9.5 dev.mavergreen.q
 $K boot
 kext-exception q.pkg dev.mavergreen.p.boot"
 ok "a declared deviation excuses its kext" "$GOOD
-deviation kext-sig-exception:dev.mavergreen.p.boot loaded only with kext-dev-mode=1, which its README requires
+deviation kext-sig-exception:dev.mavergreen.p.boot listed by hand, as its README says
 $K boot"
 no "and only that kext" "kext-sig-exception: p.pkg installs Library/Extensions/Other.kext" "$GOOD
-deviation kext-sig-exception:dev.mavergreen.p.boot loaded only with kext-dev-mode=1, which its README requires
+deviation kext-sig-exception:dev.mavergreen.p.boot listed by hand, as its README says
 $K boot
 kext p.pkg Library/Extensions/Other.kext dev.mavergreen.p.other boot"
 no "a deviation with no reason excuses nothing" "kext-sig-exception" "$GOOD

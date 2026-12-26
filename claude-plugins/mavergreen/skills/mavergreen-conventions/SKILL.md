@@ -3505,11 +3505,15 @@ give the `_rc` recipe and the guard's spelling.
 
 ### Kexts that load at boot
 
-**A family kext is unsigned, so stock 10.9 loads it only by exception.** Without
-`kext-dev-mode=1`, kextd refuses an unsigned kext in `/Library/Extensions` ("invalid signature for
+**A family kext is unsigned, so stock 10.9 loads it only by exception.** kextd refuses an unsigned
+kext in `/Library/Extensions` ("invalid signature for
 <id>, will not load") unless its bundle id is a key of `OSKextSigExceptionList` in
 `/System/Library/Extensions/AppleKextExcludeList.kext/Contents/Info.plist` (Wowfunhappy's mechanism,
-proven in Recaulk). kextd reads that list once, so it is restarted after the list changes.
+proven in Recaulk). kextd reads that list once, so it is restarted after the list changes. The boot
+argument `kext-dev-mode=1` is no way round it: 10.9.5 (13F1911) refuses the kext all the same. A change
+to the list also makes the next reboot rebuild the prelinked kernel: once, 322-337 s to answer ssh
+against about 53 s. (Both measured in a QEMU guest by Green Box, 2026-12-26: its `GATE-0.md`, "The
+unsigned-kext policy", and `tests/policy.bats`.)
 
 The doctrine: **add exactly the declared bundle ids and nothing else, each at the installed kext's
 own `CFBundleVersion`; remove them at uninstall; never touch any other key of Apple's file.** The
@@ -3526,8 +3530,8 @@ is listed through `--boot-kext` or declared `- kext-sig-exception:<id>: <reason>
 kext the pkg does not ship fails; and a pre- or postinstall that names `AppleKextExcludeList` or
 `OSKextSigExceptionList` outside the generated block fails, with no deviation.
 
-Revisit if an Apple update on 10.9 replaces or reshapes the exclude list (the tool then refuses and
-installs fall back to `kext-dev-mode=1`), or a product needs a broader change to that file than its
+Revisit if an Apple update on 10.9 replaces or reshapes the exclude list (the tool then refuses, the
+postinstall says so, and the kext does not load), or a product needs a broader change to that file than its
 own ids.
 
 ### Where a product may install

@@ -134,7 +134,7 @@ printf 'stop com.apple.kextd listed=1\nload /Library/LaunchDaemons/dev.mavergree
   || fail "on the boot volume the entry is written, then kextd restarts, then the hook loads its daemon: $(cat "$log")"
 volume "$V" "$st"; printf '<?xml version="1.0"?>\n<plist version="1.0"><dict/></plist>\n' > "$V/$XLREL"; : > "$log"
 PATH="$stubs:$PATH" sh "$w/scr/postinstall.r" /x.pkg / / 2>"$w/err" || fail "a refused exclude list does not fail the install"
-grep -q "kext-dev-mode" "$w/err" || fail "a refused exclude list is reported: $(cat "$w/err")"
+grep -q "10.9 will not load it" "$w/err" || fail "a refused exclude list is reported: $(cat "$w/err")"
 [ "$(grep -c kextd "$log" || :)" = 0 ] || fail "with nothing listed, kextd is not restarted: $(cat "$log")"
 
 echo "stage-product-boot-kext OK"
