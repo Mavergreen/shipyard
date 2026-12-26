@@ -220,7 +220,6 @@ publish-needs-on-pr zig scan
 renovate-extract-literal drydock .github/renovate.json
 renovate-extract-literal nodejs-24 .github/renovate.json
 retry-inputs linuxfs .github/workflows/release.yml
-retry-inputs macfuse .github/workflows/release.yml
 retry-inputs recaulk .github/workflows/release.yml
 retry-release-called ca-certs .github/workflows/release.yml
 retry-release-called drydock .github/workflows/release.yml
