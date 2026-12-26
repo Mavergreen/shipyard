@@ -148,5 +148,9 @@ guest_firmware() {
 guest_tar_flags() {
   # spec: https://man.freebsd.org/cgi/man.cgi?query=bsdtar -- --no-xattrs and --no-mac-metadata; macOS's tar
   #       otherwise packs com.apple.provenance, which FreeBSD's tar cannot restore (2026-12-24)
-  case "$(tar --version 2> /dev/null)" in (*bsdtar*) echo "--no-xattrs --no-mac-metadata" ;; esac
+  # platform: 10.9's tar (bsdtar 2.8.3) refuses both and spells the second --disable-copyfile (2026-12-26)
+  case "$(tar --version 2> /dev/null)" in
+    (*"bsdtar 2."*) echo "--disable-copyfile" ;;
+    (*bsdtar*) echo "--no-xattrs --no-mac-metadata" ;;
+  esac
 }

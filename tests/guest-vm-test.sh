@@ -311,6 +311,14 @@ expect "a console where sshd does not restart" 1 "did not take the run's keys" r
 reset
 expect "netbsd arm64" 0 "up under" run --os netbsd --arch arm64 --workspace "$w/ws" "$w/s.sh"
 [ "$(cat "$w/ws/who")" = "netbsd arm64" ] || fail "netbsd arm64: the workspace did not go in and come back"
+if [ "$(uname -m)" = x86_64 ]; then
+  grep -q -- "-smp 1 " "$w/qemu.args.1" || fail "an emulated netbsd guest has more than one CPU: $(cat "$w/qemu.args.1")"
+  reset
+  GUEST_CPUS=3; export GUEST_CPUS
+  expect "netbsd arm64 with GUEST_CPUS" 0 "up under" run --os netbsd --arch arm64 --workspace "$w/ws" "$w/s.sh"
+  unset GUEST_CPUS
+  grep -q -- "-smp 3 " "$w/qemu.args.1" || fail "GUEST_CPUS does not size an emulated netbsd guest: $(cat "$w/qemu.args.1")"
+fi
 grep -q "if=pflash,format=raw,readonly=on,file=.*/efi.fd" "$w/qemu.args.1" && grep -q -- "-machine virt" "$w/qemu.args.1" \
   && grep -q -- "-serial unix:" "$w/qemu.args.1" && ! grep -q seed.iso "$w/qemu.args.1" \
   || fail "netbsd arm64 does not boot through UEFI with a console and no seed: $(cat "$w/qemu.args.1")"
@@ -335,6 +343,9 @@ reset
 printf 'cat in > /dev/null\n' > "$w/still.sh"
 expect "an openbsd run that changes nothing in /ws" 0 "up under" run --os openbsd --arch amd64 --workspace "$w/ws" "$w/still.sh"
 [ "$(cat "$w/ws/out")" = "from the host" ] || fail "openbsd: a run that changed nothing changed the workspace"
+reset; printf 'from the host\n' > "$w/ws/out"
+expect "a netbsd run that changes nothing in /ws" 0 "up under" run --os netbsd --arch amd64 --workspace "$w/ws" "$w/still.sh"
+[ "$(cat "$w/ws/out")" = "from the host" ] || fail "netbsd: a run that changed nothing changed the workspace"
 reset
 expect "openbsd arm64" 0 "up under" run --os openbsd --arch arm64 --workspace "$w/ws" "$w/s.sh"
 [ "$(cat "$w/ws/who")" = "openbsd arm64" ] || fail "openbsd arm64: the workspace did not go in and come back"

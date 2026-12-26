@@ -1,0 +1,1 @@
+Booting a NetBSD test guest no longer fails now and then on a busy machine, and test guests now start on OS X 10.9.

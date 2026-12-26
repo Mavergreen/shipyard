@@ -90,6 +90,8 @@ echo "ok: firmware is found in order, Debian's then pkgsrc's, and a VARS file by
 # spec: scripts/guest-lib.sh guest_tar_flags
 printf '#!/bin/sh\necho "bsdtar 3.7.4 - libarchive 3.7.4"\n' > "$w/bin/tar"; chmod +x "$w/bin/tar"
 [ "$(PATH="$w/bin:$PATH" guest_tar_flags)" = "--no-xattrs --no-mac-metadata" ] || fail "a bsdtar gets no flags to keep its attributes out"
+printf '#!/bin/sh\necho "bsdtar 2.8.3 - libarchive 2.8.3"\n' > "$w/bin/tar"
+[ "$(PATH="$w/bin:$PATH" guest_tar_flags)" = "--disable-copyfile" ] || fail "10.9's bsdtar gets flags it refuses"
 printf '#!/bin/sh\necho "tar (GNU tar) 1.35"\n' > "$w/bin/tar"
 [ -z "$(PATH="$w/bin:$PATH" guest_tar_flags)" ] || fail "GNU tar gets bsdtar's flags"
 if [ "$(uname -s)" = Darwin ]; then

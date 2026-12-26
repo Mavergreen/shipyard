@@ -41,7 +41,7 @@
 #          the fetch, removes the rest. fetch has no reaper (it runs on a Mac too): a fetch killed
 #          outright leaves a stage directory the next fetch sweeps. GUEST_DISK_GROW (default 10G) is added to
 #          the image's disk, which the guest grows into; GUEST_BOOT_TIMEOUT (default 900s) bounds the wait
-#          for ssh; GUEST_MEMORY (default 4096, MB) and GUEST_CPUS (default 4) size the VM.
+#          for ssh; GUEST_MEMORY (default 4096, MB) and GUEST_CPUS (default 4; 1 for netbsd under TCG) size the VM.
 #          Exit 64 on a row or line this has no image for, 69 when the host cannot run it (naming what it
 #          needs), 1 when the image cannot be fetched verified or the VM does not come up.
 # spec: tests/guest-vm-test.sh
@@ -240,13 +240,18 @@ if [ "$arch" = amd64 ]; then
     set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
   fi
 else
-  cp "$efi" "$T/efi.fd" && truncate -s 64M "$T/efi.fd" && truncate -s 64M "$T/vars.fd" || die "cannot stage the UEFI firmware $efi"
+  # platform: 10.9 has no truncate(1); dd with an empty input sets the size and keeps what is there (10.9 and Linux, 2026-12-26)
+  cp "$efi" "$T/efi.fd" && dd if=/dev/null of="$T/efi.fd" bs=1048576 seek=64 2> /dev/null && dd if=/dev/null of="$T/vars.fd" bs=1048576 seek=64 2> /dev/null || die "cannot stage the UEFI firmware $efi"
   # platform: qemu 10.2.1 with edk2 2025.11 (ubuntu-26.04) hangs the firmware after its banner under -cpu max,
   #           with or without pauth-impdef; neoverse-n1 boots there and under 24.04's qemu 8.2 (2026-12-23)
   if [ "$accel" != tcg ]; then set -- -machine virt -accel "$accel" -cpu host; else set -- -machine virt -accel tcg,thread=multi -cpu neoverse-n1; fi
   set -- "$@" -drive "if=pflash,format=raw,readonly=on,file=$T/efi.fd" -drive "if=pflash,format=raw,file=$T/vars.fd"
 fi
-set -- "$@" -smp "${GUEST_CPUS:-4}" -m "${GUEST_MEMORY:-4096}" -display none
+# platform: NetBSD's kernel panics when one CPU sees another stand still for 15s ("cpu1: heart stopped beating"),
+#           which an emulated CPU does on a busy host (GHA run 51882717583, 17s into arm64's boot). One CPU has no
+#           other to watch, and under TCG boots sooner: 195s against 297s with four (10.9, 2026-12-26)
+cpus=4; [ "$os-$accel" != netbsd-tcg ] || cpus=1
+set -- "$@" -smp "${GUEST_CPUS:-$cpus}" -m "${GUEST_MEMORY:-4096}" -display none
 native=; [ "$arch" = amd64 ] || native=serial-native
 started="$(date +%s)" limit="${GUEST_BOOT_TIMEOUT:-900}"
 # spec: https://man.openbsd.org/autoinstall.8 -- OpenBSD's install answered over the console takes 76s to
@@ -345,7 +350,8 @@ bg g 'cat > /root/.guest-script' < "$script" || die "cannot copy $script into th
 } > "$T/runner"
 rc=0
 bg g 'sh -s' < "$T/runner" || rc=$?
-out='cd /ws && find . ! -path . -cnewer /root/.guest-stamp -print0 > /root/.guest-changed && tar -cf - --no-recursion --null -T /root/.guest-changed'
+# platform: NetBSD's tar fails on an empty list (11.1, a run that changed nothing in /ws, 2026-12-26), so none is made
+out='cd /ws && find . ! -path . -cnewer /root/.guest-stamp -print0 > /root/.guest-changed && { [ ! -s /root/.guest-changed ] || tar -cf - --no-recursion --null -T /root/.guest-changed; }'
 # platform: OpenBSD's tar has neither --null nor --no-recursion (8.0, 2026-12-23); pax -w -d reads names a
 #           line each and does not descend, so a name holding a newline, counted apart, refuses the copy
 [ "$os" != openbsd ] || out='cd /ws && find . ! -path . -cnewer /root/.guest-stamp > /root/.guest-changed && n=$(find . ! -path . -cnewer /root/.guest-stamp -print0 | tr -cd "\000" | wc -c) && [ "$n" -eq "$(wc -l < /root/.guest-changed)" ] && pax -w -d < /root/.guest-changed'
