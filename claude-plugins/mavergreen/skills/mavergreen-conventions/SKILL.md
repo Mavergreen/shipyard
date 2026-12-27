@@ -1,6 +1,6 @@
 ---
 name: mavergreen-conventions
-description: Use when creating or modifying a Mavergreen project — its release workflow, Renovate/automerge config, versioning, shipyard usage, or Sparkle updater — when deciding whether a deviation from the family conventions is warranted, or when asked to queue, track or note a work item, backlog entry, todo, bug or feature for later (it goes in .superpowers/QUEUE.md, never a GitHub issue).
+description: Use when creating or modifying a Mavergreen project — its release workflow, Renovate/automerge config, versioning, shipyard usage, Sparkle updater, or a filesystem mounted through macFUSE (FUSE) — when deciding whether a deviation from the family conventions is warranted, or when asked to queue, track or note a work item, backlog entry, todo, bug or feature for later (it goes in .superpowers/QUEUE.md, never a GitHub issue).
 ---
 
 # Mavergreen project conventions
@@ -3533,6 +3533,13 @@ kext the pkg does not ship fails; and a pre- or postinstall that names `AppleKex
 Revisit if an Apple update on 10.9 replaces or reshapes the exclude list (the tool then refuses, the
 postinstall says so, and the kext does not load), or a product needs a broader change to that file than its
 own ids.
+
+### FUSE filesystems
+
+**A product that mounts through macFUSE follows [fuse-filesystems.md](fuse-filesystems.md)**, beside this file: mount options that
+corrupt data without an error, what `fsync`, `sync` and eject must do, the tests that catch it, finding and unmounting volumes, and
+what Disk Utility and Finder do with them. Each rule cost linuxfs a bug. Read it before the first mount, not after.
+Revisit when macFUSE's kext moves to a new upstream version.
 
 ### Where a product may install
 
