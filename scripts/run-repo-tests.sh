@@ -20,6 +20,8 @@
 #          Seconds come from `date +%s`; a host whose date lacks it prints no seconds and no block.
 #          However the runner stops -- INT, TERM, HUP, or killed outright -- every file still running
 #          is stopped with all it started: TERM, then KILL 3 seconds on.
+#          A file whose result cannot be recorded (the rc write fails, as on a full disk) FAILS, saying so,
+#          and frees its slot; the runner never waits for a result that cannot come.
 #          A *.sh test whose own shell died on an expansion error (bash's "unbound variable",
 #          "parameter null or not set" or "bad substitution", from the file or a tests/lib helper it
 #          sources) FAILS whatever its exit status, and so does this runner if it dies that way.
@@ -217,8 +219,13 @@ drain_oldest() {
     [ ! -f "$rdir/$di.failed" ] || status=1
     return 0
   fi
+  if [ ! -f "$rdir/$di.rc" ]; then
+    echo "FAIL $dt (its result could not be recorded: the shell waiting for it ended without writing $di.rc, as a full disk makes it)"
+    sed 's/^/    | /' "$rdir/$di.log" 2>/dev/null || :; status=1; return 0
+  fi
   IFS= read -r dhost < "$rdir/$di.host"
-  IFS= read -r rc < "$rdir/$di.rc"
+  IFS= read -r rc < "$rdir/$di.rc" || rc=""
+  [ -n "$rc" ] || { echo "FAIL $dt (its result could not be recorded: $di.rc is empty, as a full disk leaves it)"; sed 's/^/    | /' "$rdir/$di.log" 2>/dev/null || :; status=1; return 0; }
   # spec: scripts/run-repo-tests.sh header (seconds) -- tm is the file's wall time in seconds (dt is its
   #       NAME), "" when no clock reading was possible; tms is the suffix appended to its line.
   tm=""; tms=""
@@ -276,15 +283,33 @@ own_death() {
 print_ready() {
   while [ -n "$pending" ]; do
     rest="${pending# }"; ri="${rest%% *}"
-    [ -f "$rdir/$ri.msg" ] || [ -f "$rdir/$ri.rc" ] || return 0
+    [ -f "$rdir/$ri.msg" ] || [ -f "$rdir/$ri.rc" ] || lost "$ri" || return 0
     drain_oldest
   done
+}
+
+# spec: tests/run-repo-tests-lost-result-test.sh -- a file whose waiting subshell is gone with no rc
+#       file will never get one (its write failed, QUEUE 427): it frees its slot and prints as a FAIL.
+# platform: kill -0 succeeds on a zombie, and a shell may leave a finished background job unreaped
+#           until its next wait, so a waiter ps calls Z is gone too. ps runs only once the file's
+#           launcher is gone, so a running file costs no process per check. Without a ps that
+#           answers, a waiter counts as alive, which is waiting as before.
+lost() {
+  eval "_lw=\${rrt_waiter_$1:-}"
+  [ -n "$_lw" ] && [ ! -f "$rdir/$1.rc" ] || return 1
+  _ll=""; [ ! -f "$rdir/$1.pid" ] || IFS= read -r _ll < "$rdir/$1.pid" || _ll=""
+  if [ -n "$_ll" ] && kill -0 "$_ll" 2>/dev/null; then return 1; fi
+  if kill -0 "$_lw" 2>/dev/null; then
+    case "$(ps -o stat= -p "$_lw" 2>/dev/null || :)" in Z*|' Z'*) ;; *) return 1 ;; esac
+  fi
+  [ ! -f "$rdir/$1.rc" ]
 }
 
 count_running() {
   running=0; still=""
   for r in $live; do
     [ ! -f "$rdir/$r.rc" ] || continue
+    ! lost "$r" || continue
     running=$((running + 1)); still="$still $r"
   done
   live="$still"
@@ -396,6 +421,7 @@ for t in tests/*.sh tests/*.bats; do
         mv "$rdir/$i.rc.tmp" "$rdir/$i.rc"
       } 2>/dev/null
     ) &
+    eval "rrt_waiter_$i=\$!"
     printf '%s\n' "$!" > "$rdir/$i.wpid"
     live="$live $i"
   else

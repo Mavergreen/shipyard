@@ -1,0 +1,1 @@
+Running a project's tests no longer waits forever when the disk fills; a test whose result could not be saved now fails, saying so.
