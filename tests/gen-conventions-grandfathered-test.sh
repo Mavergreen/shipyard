@@ -353,6 +353,7 @@ on-host kilo linux-x86_64
 publish-needs-on-pr kilo on-mavericks
 release-decision kilo .github/workflows/release.yml
 renovate-extract-literal kilo .github/renovate.json
+renovate-runs-once kilo .github/workflows/release.yml
 retry-release-called charlie .github/workflows/release.yml
 retry-release-called kilo .github/workflows/release.yml
 sdk-names kilo scripts/old-sdk.sh

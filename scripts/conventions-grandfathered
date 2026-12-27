@@ -219,6 +219,11 @@ publish-needs-on-pr zig modern-smoke
 publish-needs-on-pr zig scan
 renovate-extract-literal drydock .github/renovate.json
 renovate-extract-literal nodejs-24 .github/renovate.json
+renovate-runs-once avxemu .github/workflows/conventions.yml
+renovate-runs-once avxemu .github/workflows/release.yml
+renovate-runs-once computer-use-macosx .github/workflows/release.yml
+renovate-runs-once darkmode .github/workflows/release.yml
+renovate-runs-once purser .github/workflows/release.yml
 retry-inputs linuxfs .github/workflows/release.yml
 retry-inputs recaulk .github/workflows/release.yml
 retry-release-called ca-certs .github/workflows/release.yml
@@ -401,7 +406,6 @@ upstream-literal ninja tests/pin-source-tarball-test.sh
 upstream-literal ninja tests/pins-bot-test.sh
 upstream-literal ninja tests/skeleton-test.sh
 upstream-literal zig tests/fetch-zig-src-test.sh
-version-check-as-main-version llvm-22 .github/workflows/release.yml
 version-check-if-merged agent-command-shims .github/workflows/release.yml
 version-check-if-merged antigravity-cli .github/workflows/release.yml
 version-check-if-merged avxemu .github/workflows/release.yml
