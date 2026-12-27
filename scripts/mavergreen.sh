@@ -7,7 +7,8 @@
 #            select <group> [<product>]   show or change which member owns the bare names
 #            list                         installed products, groups, lines, selections
 #            check                        verify the farm's links and manifests; problems to stderr
-#            uninstall <product>          remove it, its farm links, and what its manifest lists as outside or generated
+#            uninstall <product>          remove it, its farm links, and what its manifest lists as outside or generated;
+#                                         refused while another product links into it or requires it
 #            system-replace <product>     swap the manifest's :replaces system paths for links into the tree (10.9 only)
 #            system-restore <product>     put those system paths back
 #            slim status|on|off           show or set thinning of installed products to this Mac's arches
@@ -445,16 +446,39 @@ $_li_links
 EOL
   return 1
 }
+# spec: scripts/stage_product.sh header (--requires-on-host) -- the preinstall takes every arch's entries on a
+#       volume other than /, and on / the host's hardware arch; a Linux install takes none of them.
+requires_on_host_arch() {
+  if [ -n "$R" ]; then echo all; return 0; fi
+  [ "$(uname -s)" = Darwin ] || return 0
+  slim_host_arch
+}
+# spec: tests/mavergreen-uninstall-requires-test.sh -- requires_of PRODUCT ARCH prints the SHORT of each
+#       `requires` entry and each `requires-on-host` entry for ARCH (all: every one; empty: none); SHORT>=FLOOR is SHORT.
+requires_of() {
+  for _ro in $(mf_array "$1" requires); do printf '%s\n' "${_ro%%>=*}"; done
+  [ -n "$2" ] || return 0
+  for _ro in $(mf_array "$1" requires-on-host); do
+    case "$2:$_ro" in all:*:*|"${_ro%%:*}:$_ro") _ro="${_ro#*:}"; printf '%s\n' "${_ro%%>=*}" ;; esac
+  done
+}
+# spec: shipyard .superpowers/QUEUE.md "425. `mavergreen uninstall` ignores a manifest's `requires`" -- a product
+#       another installed product links into, or whose manifest requires, stays; each dependent is named once.
 refuse_if_depended_on() {
   _real="$(phys_path "$MG/$1")" || return 0
+  _arch="$(requires_on_host_arch)" || die "cannot tell which requires-on-host entries apply here"
   _deps=""
   for _q in $(installed); do
     [ "$_q" != "$1" ] || continue
-    if links_into "$_q" "$_real"; then _deps="$_deps $_q"; fi
+    if links_into "$_q" "$_real"; then
+      echo "mavergreen: $_q links into $1" >&2; _deps="$_deps $_q"
+    elif requires_of "$_q" "$_arch" | grep -qxF -- "$1"; then
+      echo "mavergreen: $_q requires $1" >&2; _deps="$_deps $_q"
+    fi
   done
   [ -z "$_deps" ] && return 0
   {
-    echo "mavergreen: not uninstalling $1 -- other products link into it, and would be left dangling. Uninstall them first:"
+    echo "mavergreen: not uninstalling $1 -- the products above depend on it, and would be left broken. Uninstall them first:"
     for _q in $_deps; do echo "sudo mavergreen uninstall $_q"; done
   } >&2
   exit 1

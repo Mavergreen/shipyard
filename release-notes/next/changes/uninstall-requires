@@ -1,0 +1,1 @@
+Uninstalling a product now refuses while another installed product needs it, such as a driver that loads it, naming that product to remove first.

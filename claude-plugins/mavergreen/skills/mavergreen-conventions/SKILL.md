@@ -3405,8 +3405,9 @@ pass Installer's target volume rather than assuming `/`; with any other root it 
 | `slim apply <product>` | thins that product's `slim-host` files now (see "The toolchain: one product, default target 10.9 x86_64"); every postinstall calls it |
 | `version` | the helper's version |
 
-**`uninstall`** refuses while another installed product's tree links into this one, naming each
-dependent; then runs the pre-uninstall hook (above); then `system-restore`, and **stops there if that
+**`uninstall`** refuses while another installed product's tree links into this one, or its manifest
+requires this one (`requires`, or `requires-on-host` for the arches the preinstall would take: every
+one on a volume other than `/`), naming each dependent once; then runs the pre-uninstall hook (above); then `system-restore`, and **stops there if that
 fails**, removing nothing, so a retry can finish the restore. Then it unlinks, removes each `outside`
 and `generated` entry, the tree and `var/<product>`, re-selects (above) and forgets the receipt. Past
 the restore it is **best-effort-then-fail**: every step runs, each failure is reported, and it exits
