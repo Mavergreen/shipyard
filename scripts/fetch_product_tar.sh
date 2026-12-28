@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: fetch_product_tar.sh [--platform PLATFORM] [--thin ARCH | --clang22-siblings] SHORT VERSION DEST
+#   usage: fetch_product_tar.sh [--platform PLATFORM] [--thin ARCH | --clang22-siblings | --clang22-install PREFIX] SHORT VERSION DEST
 #          The PLATFORM archive (default linux-x86_64, else another OS-ARCH host archive; macos-x86_64, macos-arm64 or macos-universal for a
 #          standalone archive) of a pinned Mavergreen release, unpacked to DEST and verified against that
 #          release's own SHA256SUMS, fetched afresh on every call; an archive SHA256SUMS does not list fails.
@@ -14,15 +14,21 @@
 #          A tree verified once carries a stamp of the pin's sha256, its tag, its --thin arch and the tree's identity (names, modes, sizes, mtimes); while all match, a call
 #          trusts it without re-hashing the archive or the tree. DEST holds the product prefix's contents: a
 #          linux archive's opt/mavergreen/SHORT/, a macOS standalone archive's top directory SHORT-VERSION/.
+#          --clang22-install PREFIX is internal to install-products.sh. It checks Linux clang22
+#          links against the installed siblings in PREFIX while the compiler is still staged.
 # spec: README.md "Linux product archives" -- pinned user-owned toolchain caches
 set -eu
-usage='usage: fetch_product_tar.sh [--platform PLATFORM] [--thin ARCH | --clang22-siblings] SHORT VERSION DEST'
+usage='usage: fetch_product_tar.sh [--platform PLATFORM] [--thin ARCH | --clang22-siblings | --clang22-install PREFIX] SHORT VERSION DEST'
 PLATFORM=linux-x86_64
 THIN=
 SPLIT=
+INSTALL_PREFIX=
 while :; do
   case "${1-}" in
     --clang22-siblings) SPLIT=--clang22-siblings; shift ;;
+    --clang22-install)
+      [ -n "${2:-}" ] || { echo "$usage" >&2; exit 2; }
+      SPLIT=--clang22-install; INSTALL_PREFIX=$2; shift 2 ;;
     --platform) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; PLATFORM=$2; shift 2 ;;
     --thin) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; THIN=$2; shift 2
       case "$THIN" in x86_64|arm64) ;; *) echo "fetch_product_tar: --thin takes x86_64 or arm64, not '$THIN'" >&2; exit 2 ;; esac ;;
@@ -88,5 +94,5 @@ shipyard_fetch_verified "$BASE/$ASSET" "$SHA" "$CACHE" "$ASSET" || {
   echo "fetch_product_tar: could not fetch and verify $BASE/$ASSET${shipyard_fetch_why:+: $shipyard_fetch_why}" >&2; exit 1; }
 shipyard_lock_take "$DEST.lock" "${SHIPYARD_LOCK_WAIT:-900}" || { echo "fetch_product_tar: lock timeout: $DEST.lock" >&2; exit 1; }
 locked=1
-sh "$SELF/product-tar.sh" --top "$TOP" $SPLIT ${THIN:+--thin "$THIN"} "$CACHE/$ASSET" "$KEY" "$DEST"
+sh "$SELF/product-tar.sh" --top "$TOP" $SPLIT ${INSTALL_PREFIX:+"$INSTALL_PREFIX"} ${THIN:+--thin "$THIN"} "$CACHE/$ASSET" "$KEY" "$DEST"
 printf '%s\n' "$DEST"

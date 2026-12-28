@@ -405,8 +405,12 @@ All three products come from their own checked release assets. Every fetch check
 the release digests, the local tree identity and tool startup. A changed cache or
 release fails closed. Investigate the mismatch and retry with a fresh cache directory.
 The Linux compiler archive must contain the relative forwarders to its siblings.
-Only this fetch opts into the extractor's sibling mode. Ordinary product archives
-must keep their links inside the product.
+On Linux, `install-products.sh` also accepts these forwarders when clang22 declares
+version floors for both llvm22 and libcxx22. It resolves those requirements first,
+checks the libraries and forwarded tools at their final paths, and links the declared
+sdk10-9 before replacing the old compiler. Ordinary product archives must keep
+their links inside the product. Run `sh tests/clang22-install-test.sh` to exercise
+this path with a local release and disposable installation root.
 
 For private offline use on the same host type, run
 `sh "$SHIPYARD_SCRIPTS/archive-clang22.sh" components/clang22 local.tar.gz`
