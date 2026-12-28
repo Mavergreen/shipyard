@@ -16,6 +16,7 @@
 #          (NetBSD-V/evbarm-aarch64/binary/gzimg/arm64.img.gz); it refuses VERSION and ARCH as the freebsd
 #          one does. guest_netbsd_mirrors prints the release roots: GUEST_NETBSD_MIRRORS when set, else
 #          cdn.netbsd.org, then archive.netbsd.org's NetBSD-archive, where a release moves.
+#          guest_netbsd_pinned_mirrors adds a last resort for images with a known digest.
 #          guest_openbsd_path VERSION ARCH prints an OpenBSD install image's path under a release root
 #          (V/ARCH/installVV.img, VV the version without its dot), refusing VERSION and ARCH as the
 #          others do; guest_openbsd_mirrors prints GUEST_OPENBSD_MIRRORS when set, else cdn.openbsd.org.
@@ -66,6 +67,12 @@ guest_netbsd_mirrors() {
   # spec: https://archive.netbsd.org/pub/NetBSD-archive/ -- a release cdn.netbsd.org drops is kept there,
   #       path for path (10.1 and 11.0, measured 2026-12-23)
   printf '%s\n' ${GUEST_NETBSD_MIRRORS:-https://cdn.netbsd.org/pub/NetBSD https://archive.netbsd.org/pub/NetBSD-archive}
+}
+guest_netbsd_pinned_mirrors() {
+  guest_netbsd_mirrors
+  if [ -z "${GUEST_NETBSD_MIRRORS:-}" ]; then
+    printf '%s\n' https://ftp.fau.de/netbsd
+  fi
 }
 guest_openbsd_path() {
   case "$1" in (''|*[!0-9.]*|.*|*.|*.*.*) return 1 ;; (*.*) ;; (*) return 1 ;; esac

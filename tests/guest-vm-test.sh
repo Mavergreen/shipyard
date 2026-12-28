@@ -30,7 +30,14 @@ if command -v shasum > /dev/null 2>&1; then sha() { shasum -a 256 "$1" | cut -c1
 $extra" ] || fail "expected the extra archive last for pinned bytes"
   GUEST_FREEBSD_MIRRORS="first second"
   [ "$(guest_freebsd_pinned_mirrors)" = "$(printf 'first\nsecond')" ] || fail "mirror override ignored"
-) || fail "FreeBSD mirror policy"
+  unset GUEST_NETBSD_MIRRORS
+  official="$(guest_netbsd_mirrors)"
+  case "$official" in (*ftp.fau.de*) fail "a third party could set a new NetBSD pin" ;; esac
+  [ "$(guest_netbsd_pinned_mirrors)" = "$official
+https://ftp.fau.de/netbsd" ] || fail "expected the extra NetBSD mirror last for pinned bytes"
+  GUEST_NETBSD_MIRRORS="first second"
+  [ "$(guest_netbsd_pinned_mirrors)" = "$(printf 'first\nsecond')" ] || fail "NetBSD mirror override ignored"
+) || fail "guest mirror policy"
 mkdir -p "$w/live/15.2-RELEASE/amd64/Latest" "$w/archive/15.2-RELEASE/amd64/Latest" "$w/cache" "$w/tmp"
 f=FreeBSD-15.2-RELEASE-amd64-BASIC-CLOUDINIT-ufs.qcow2.xz
 printf 'the image\n' > "$w/image"

@@ -91,7 +91,7 @@ case "$os" in
   (freebsd) path="$(guest_freebsd_path "$version" "$arch")" || die "no $os $arch image path" 64
             mirrors="$(guest_freebsd_pinned_mirrors)" ext=qcow2.xz unpack=xz fmt=qcow2 ;;
   (netbsd) path="$(guest_netbsd_path "$version" "$arch")" || die "no $os $arch image path" 64
-           mirrors="$(guest_netbsd_mirrors)" ext=img.gz unpack=gzip fmt=raw ;;
+           mirrors="$(guest_netbsd_pinned_mirrors)" ext=img.gz unpack=gzip fmt=raw ;;
   (openbsd) path="$(guest_openbsd_path "$version" "$arch")" || die "no $os $arch image path" 64
             mirrors="$(guest_openbsd_mirrors)" ext=img unpack= fmt=qcow2 ;;
   (*) die "no $os virtual machine" 64 ;;
