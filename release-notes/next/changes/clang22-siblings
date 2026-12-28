@@ -1,0 +1,1 @@
+Fetching clang22 now also verifies and installs the matching llvm22 and libcxx22 when the compiler requires them. Older self-contained toolchains still work.
