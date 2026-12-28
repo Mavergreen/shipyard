@@ -381,6 +381,40 @@ claude plugin install mavergreen@mavergreen --scope user
 then turn on auto-update in `/plugin` → Marketplaces → mavergreen. The plugin carries no
 version, so every push to `main` is an update.
 
+### Split clang22
+
+Keep calling `sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22`. A directory with
+only `version` keeps the existing installed-prefix and single-product cache behavior.
+For a release built against separate LLVM and C++ runtime products, also put a single
+line in `components/clang22/siblings` with three whitespace-separated release tags in
+this order.
+
+```text
+CLANG22_VERSION LLVM22_VERSION LIBCXX22_VERSION
+```
+
+Copy the exact tested versions from the toolchain producer and update both files together.
+The first must equal `version`. All three must have the same 22.x.y upstream. The clang
+manifest must require llvm22 and libcxx22 with version floors, and LLVM must require
+libcxx22. Each pin must meet the corresponding floors. No published split pin is assumed.
+
+A split fetch always uses a private cache under
+`MAVERGREEN_CLANG22_CACHE/CLANG22_VERSION/HOST-LLVM22_VERSION-LIBCXX22_VERSION`, with the
+usual per-host default cache. It prints the path to `clang22` or `clang22-cross` there.
+All three products come from their own checked release assets. Every fetch checks
+the release digests, the local tree identity and tool startup. A changed cache or
+release fails closed. Investigate the mismatch and retry with a fresh cache directory.
+The Linux compiler archive must contain the relative forwarders to its siblings.
+Only this fetch opts into the extractor's sibling mode. Ordinary product archives
+must keep their links inside the product.
+
+For private offline use on the same host type, run
+`sh "$SHIPYARD_SCRIPTS/archive-clang22.sh" components/clang22 local.tar.gz`
+with a new output path. Extract into an empty directory with `tar -xzf local.tar.gz`.
+Keep the entire `toolchain/` directory together and use its compiler prefix directly.
+**Keep this snapshot private.** It includes the configured SDK for offline use.
+Published archives continue to use the separate SDK setup flow.
+
 ### Linux product archives
 
 For a product that publishes a Linux x86_64 archive, use

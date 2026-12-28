@@ -52,7 +52,9 @@ split_manifest() {
 
 split_probe() {
   prefix="$tree/$product"
-  has_tools "$prefix" || die "missing tools in $prefix"
+  for tool in clang ld64.lld llvm-lipo llvm-otool llvm-nm llvm-strings; do
+    [ -x "$prefix/bin/$tool" ] || die "missing $tool in $prefix"
+  done
   sub=
   case "$host" in
     linux) sub=/x86_64-unknown-linux-gnu; ext=so; suffix=so.1 ;;

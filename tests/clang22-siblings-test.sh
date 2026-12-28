@@ -122,6 +122,19 @@ for host in linux mac mac109; do
   test -x "$result/bin/llvm-lipo"
   test -f "$result/SDKs/MacOSX10.9.sdk/usr/lib/libSystem.tbd"
   test "$(fetch "$host")" = "$result"
+  CLANG22_HOST="$host" sh "$s/archive-clang22.sh" pin "$host.tar.gz" || fail "$host archive"
+  mkdir "$host-offline"
+  tar -xzf "$host.tar.gz" -C "$host-offline"
+  mv cache hidden
+  mv sdkcache hidden-sdk
+  moved="$host-offline/toolchain"
+  sh "$s/product-tar.sh" --check-tree "$moved"
+  test -f "$moved/$prod/SDKs/MacOSX10.9.sdk/usr/lib/libSystem.tbd"
+  "$moved/$prod/bin/clang" --version >/dev/null
+  "$moved/$prod/bin/llvm-nm" --version >/dev/null
+  test ! -e "$moved/$prod/.mavergreen-tree-verified"
+  mv hidden cache
+  mv hidden-sdk sdkcache
   touch stop
   reject "$host" 'probe'
   unlink stop
