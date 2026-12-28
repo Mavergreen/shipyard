@@ -72,8 +72,8 @@ split_probe() {
     "$prefix/bin/llvm-nm" --version >/dev/null || die "toolchain probe failed in $prefix"
 }
 
-# A restored Actions cache has new inodes. Keep a second inventory of names, modes,
-# link targets and file hashes to verify that restore before renewing the fast stamp.
+# spec: tests/clang22-siblings-test.sh -- A restored Actions cache has new inodes. Keep a second inventory of names, modes,
+#       link targets and file hashes to verify that restore before renewing the fast stamp.
 split_inventory() (
   cd "$tree" || exit 1
   if stat -c %i / >/dev/null 2>&1; then set -- -c '%n|%f'; else set -- -f '%N|%p'; fi
@@ -109,7 +109,7 @@ split_pins() (
     shipyard_fetch_verified "$base/siblings" "$digest" "$tmp" siblings || die "cannot verify siblings for $V"
     file="$tmp/siblings"
   fi
-  # All three versions travel together, so a stale file cannot silently follow a compiler bump.
+  # spec: tests/clang22-siblings-test.sh -- All three versions travel together, so a stale file cannot silently follow a compiler bump.
   awk 'NR != 1 || NF != 3 {exit 1}
     {for (i=1;i<=3;i++) if ($i !~ /^22\.[0-9]+\.[0-9]+-mavericks\.[0-9]+$/) exit 1; print $1,$2,$3 }' "$file"
 )

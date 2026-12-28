@@ -109,7 +109,7 @@ wire_sdk() {
       return 0 ;;
   esac
   _wsdk="$(MAVERICKS_SDK_SETTINGS_JSON='' sh "$S/fetch_sdk.sh" --arch "$_ws")" || die "fetch_sdk.sh --arch $_ws could not provide $2 for $1"
-  # A fetch can restore the directory a dangling SDK link already names.
+  # spec: tests/clang22-siblings-test.sh -- A fetch can restore the directory a dangling SDK link already names.
   [ ! -d "$1/SDKs/$2" ] || return 0
   if [ -L "$1/SDKs" ]; then
     _wt="$(readlink "$1/SDKs")"
@@ -146,7 +146,7 @@ from_pkg() {
   cached
   sh "$S/fetch_product_pkg.sh" --asset "$2" "$1" "$V" "$d" >/dev/null || die "could not fetch and verify $2"
 }
-# Version-only consumers follow the exact siblings published with split compiler releases.
+# spec: tests/clang22-siblings-test.sh -- Version-only consumers follow the exact siblings published with split compiler releases.
 . "$S/lib/vercmp.sh"
 if [ -e "$P/siblings" ] || [ -L "$P/siblings" ] ||
    { case "$V" in 22.*-mavericks.*) true ;; *) false ;; esac &&

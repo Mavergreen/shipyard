@@ -103,7 +103,7 @@ for host in linux mac mac109; do
   published="$w/releases/Mavergreen/clang-22/releases/download/$v"
   if [ "$host" = linux ]; then
     cp pin/siblings "$published/siblings"
-    (cd "$published" && shasum -a 256 siblings >> SHA256SUMS)
+    (cd "$published" && shasum -a 256 siblings >> SHA256SUMS) || exit 1
     mv pin/siblings explicit
     echo tampered > "$published/siblings"
     reject linux 'cannot verify siblings'

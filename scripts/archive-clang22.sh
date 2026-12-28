@@ -24,7 +24,7 @@ for name in "$product" llvm22 libcxx22; do
   cp -pR "$group/$name" "$tree/"
   rm -f "$tree/$name/.mavergreen-archive-sha256" "$tree/$name/.mavergreen-tree-verified"
 done
-# Materialize SDK roots only. Preserve their internal framework links and the pkg's SDKs link.
+# spec: tests/clang22-siblings-test.sh -- Materialize SDK roots only. Preserve their internal framework links and the pkg's SDKs link.
 if [ -L "$tree/$product/SDKs" ]; then mkdir -p "$tree/sdk10-9/SDKs"; fi
 for sdk in "$source_prefix"/SDKs/*.sdk; do
   [ -d "$sdk" ] || continue
@@ -33,7 +33,7 @@ for sdk in "$source_prefix"/SDKs/*.sdk; do
   if [ ! -d "$dest" ]; then
     mkdir "$dest"
     cp -pR "$sdk/." "$dest/"
-    # Older caches can contain an SDK link back to the SDK itself. Leave the cache intact.
+    # spec: tests/clang22-siblings-test.sh -- Older caches can contain an SDK link back to the SDK itself. Leave the cache intact.
     nested="$dest/${sdk##*/}"
     if [ -L "$nested" ] && [ "$nested" -ef "$sdk" ]; then unlink "$nested"; fi
   fi

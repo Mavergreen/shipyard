@@ -204,9 +204,14 @@ clang_link() {
   _owner=llvm22
   _triple=x86_64-unknown-linux-gnu
   case "$2" in
-    bin/lipo|bin/strip) _entry="$_triple/bin/llvm-${2#bin/}" ;;
     bin/*/*) return 1 ;;
-    bin/*|include/llvm|include/llvm-c|lib/libLTO.so|lib/libLLVM.so.22.1) _entry="$_triple/$2" ;;
+    bin/*)
+      if [ "$2" = bin/lipo ] || [ "$2" = bin/strip ]; then
+        _entry="$_triple/bin/llvm-${2#bin/}"
+      else
+        _entry="$_triple/$2"
+      fi ;;
+    include/llvm|include/llvm-c|lib/libLTO.so|lib/libLLVM.so.22.1) _entry="$_triple/$2" ;;
     lib/libc++.so.1|lib/libc++abi.so.1) _owner=libcxx22; _entry="lib/$_triple/${2#lib/}" ;;
     *) return 1 ;;
   esac
