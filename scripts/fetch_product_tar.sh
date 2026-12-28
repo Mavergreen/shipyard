@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic
-#   usage: fetch_product_tar.sh [--platform PLATFORM] [--thin ARCH] SHORT VERSION DEST
+#   usage: fetch_product_tar.sh [--platform PLATFORM] [--thin ARCH | --clang22-siblings] SHORT VERSION DEST
 #          The PLATFORM archive (default linux-x86_64, else another OS-ARCH host archive; macos-x86_64, macos-arm64 or macos-universal for a
 #          standalone archive) of a pinned Mavergreen release, unpacked to DEST and verified against that
 #          release's own SHA256SUMS, fetched afresh on every call; an archive SHA256SUMS does not list fails.
@@ -16,11 +16,13 @@
 #          linux archive's opt/mavergreen/SHORT/, a macOS standalone archive's top directory SHORT-VERSION/.
 # spec: README.md "Linux product archives" -- pinned user-owned toolchain caches
 set -eu
-usage='usage: fetch_product_tar.sh [--platform PLATFORM] [--thin ARCH] SHORT VERSION DEST'
+usage='usage: fetch_product_tar.sh [--platform PLATFORM] [--thin ARCH | --clang22-siblings] SHORT VERSION DEST'
 PLATFORM=linux-x86_64
 THIN=
+SPLIT=
 while :; do
   case "${1-}" in
+    --clang22-siblings) SPLIT=--clang22-siblings; shift ;;
     --platform) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; PLATFORM=$2; shift 2 ;;
     --thin) [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }; THIN=$2; shift 2
       case "$THIN" in x86_64|arm64) ;; *) echo "fetch_product_tar: --thin takes x86_64 or arm64, not '$THIN'" >&2; exit 2 ;; esac ;;
@@ -66,7 +68,10 @@ KEY="$SHA tag=$TAG${THIN:+ thin=$THIN}"
 mkdir -p "$(dirname "$DEST")"
 DEST="$(cd "$(dirname "$DEST")" && pwd -P)/$(basename "$DEST")"
 case "$(basename "$DEST")" in .|..) echo 'fetch_product_tar: unsafe destination' >&2; exit 2 ;; esac
-if sh "$SELF/product-tar.sh" --trusted "$KEY" "$DEST"; then printf '%s\n' "$DEST"; exit 0; fi
+if [ -n "$SPLIT" ]; then
+  [ "$SHORT:$PLATFORM:$THIN" = clang22:linux-x86_64: ] || { echo "$usage" >&2; exit 2; }
+  KEY="$KEY split"
+elif sh "$SELF/product-tar.sh" --trusted "$KEY" "$DEST"; then printf '%s\n' "$DEST"; exit 0; fi
 if [ -n "$THIN" ] && [ -z "${LIPO:-}" ]; then
   for d in clang22 clang22-cross; do
     b="${SHIPYARD_MG_PREFIX:-/usr/local/mavergreen}/$d/bin/llvm-lipo"
@@ -83,5 +88,5 @@ shipyard_fetch_verified "$BASE/$ASSET" "$SHA" "$CACHE" "$ASSET" || {
   echo "fetch_product_tar: could not fetch and verify $BASE/$ASSET${shipyard_fetch_why:+: $shipyard_fetch_why}" >&2; exit 1; }
 shipyard_lock_take "$DEST.lock" "${SHIPYARD_LOCK_WAIT:-900}" || { echo "fetch_product_tar: lock timeout: $DEST.lock" >&2; exit 1; }
 locked=1
-sh "$SELF/product-tar.sh" --top "$TOP" ${THIN:+--thin "$THIN"} "$CACHE/$ASSET" "$KEY" "$DEST"
+sh "$SELF/product-tar.sh" --top "$TOP" $SPLIT ${THIN:+--thin "$THIN"} "$CACHE/$ASSET" "$KEY" "$DEST"
 printf '%s\n' "$DEST"

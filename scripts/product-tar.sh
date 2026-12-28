@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- sh, tar, gzip, find, stat, cmp and readlink, so it runs on 10.9 with no python3 (--thin adds od and LIPO)
-#   usage: product-tar.sh --top TOP [--thin ARCH] ARCHIVE SHA DEST
+#   usage: product-tar.sh --top TOP [--thin ARCH | --clang22-siblings] ARCHIVE SHA DEST
 #          product-tar.sh ARCHIVE SHORT SHA DEST      (TOP is opt/mavergreen/SHORT)
 #          product-tar.sh --trusted SHA DEST
 #          Unpacks TOP's contents from ARCHIVE, a pinned product archive whose sha256 the caller has
@@ -19,11 +19,13 @@
 #          with SHA and its identity (each entry's name, mode, size, mtime, inode, ctime and link
 #          target); --trusted exits 0 while both still match, reading no file's contents. A tree that
 #          cannot be stamped still installs. Exit 1 on a refusal, 2 on a usage error.
+#          --clang22-siblings is for a fresh Linux clang22 beside verified llvm22 and libcxx22 only.
+#          It also accepts the relative forwarders listed in clang_link below.
 # spec: tests/fetch_product_tar.bats, tests/fetch-verify-stamp-test.sh
 set -eu
 STAMP=.mavergreen-archive-sha256
 TRUST=.mavergreen-tree-verified
-usage='usage: product-tar.sh --top TOP [--thin ARCH] ARCHIVE SHA DEST | product-tar.sh ARCHIVE SHORT SHA DEST | product-tar.sh --trusted SHA DEST'
+usage='usage: product-tar.sh --top TOP [--thin ARCH | --clang22-siblings] ARCHIVE SHA DEST | product-tar.sh ARCHIVE SHORT SHA DEST | product-tar.sh --trusted SHA DEST'
 die() { echo "product-tar: $*" >&2; exit 1; }
 tab="$(printf '\t')"
 
@@ -65,10 +67,14 @@ if [ "${1-}" = --trusted ]; then
   trusted "$2" "$3"; exit
 fi
 THIN=
+SPLIT=
 if [ "${1-}" = --top ]; then
   [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
   TOP="$2"; shift 2
-  if [ "${1-}" = --thin ]; then
+  if [ "${1-}" = --clang22-siblings ]; then
+    [ "$TOP" = opt/mavergreen/clang22 ] || die "expected the Linux clang22 prefix"
+    SPLIT=yes; shift
+  elif [ "${1-}" = --thin ]; then
     [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
     case "$2" in x86_64|arm64) THIN="$2" ;; *) echo "product-tar: --thin takes x86_64 or arm64, not '$2'" >&2; exit 2 ;; esac
     [ -n "${LIPO:-}" ] || { echo "product-tar: --thin needs LIPO" >&2; exit 2; }
@@ -87,6 +93,10 @@ ARCHIVE="$(cd "$(dirname "$ARCHIVE")" && pwd -P)/${ARCHIVE##*/}"
 [ ! -L "$DEST" ] || die 'destination must not be a symlink'
 _dp="$(cd -P "$(dirname "$DEST")" 2>/dev/null && pwd -P)" || die "no parent directory for $DEST"
 DEST="$_dp/${DEST##*/}"
+
+if [ -n "$SPLIT" ]; then
+  [ "$DEST" = "$_dp/clang22" ] && [ ! -e "$DEST" ] || die "expected a fresh clang22 destination"
+fi
 
 tmp="$(mktemp -d "$_dp/${DEST##*/}.tmp.XXXXXX")" || die "cannot make a scratch directory beside $DEST"
 trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
@@ -153,12 +163,28 @@ while IFS="$tab" read -r ty mo rel; do
   chmod "$(printf '%s\n' "$mo" | awk '{ s = ""; split("u g o", w, " "); for (i = 0; i < 3; i++) { b = substr($0, 2 + 3 * i, 3); gsub(/-/, "", b); s = s (i ? "," : "") w[i + 1] "=" b } print s }')" "$new/$rel"
 done < "$tmp/entries"
 
-links() {  # $1 = root: every archive symlink in it is relative, resolves, and stays within it
+# spec: tests/clang22-links-test.sh -- validate the final location while the new tree is still private
+clang_link() {
+  [ -n "$SPLIT" ] || return 1
+  _owner=llvm22
+  _triple=x86_64-unknown-linux-gnu
+  case "$2" in
+    bin/lipo|bin/strip) _entry="$_triple/bin/llvm-${2#bin/}" ;;
+    bin/*/*) return 1 ;;
+    bin/*|include/llvm|include/llvm-c|lib/libLTO.so|lib/libLLVM.so.22.1) _entry="$_triple/$2" ;;
+    lib/libc++.so.1|lib/libc++abi.so.1) _owner=libcxx22; _entry="lib/$_triple/${2#lib/}" ;;
+    *) return 1 ;;
+  esac
+  [ "$(readlink "$1/$2")" = "../../$_owner/$_entry" ] && [ ! -L "$_dp/$_owner" ] &&
+    inside "$_dp/$_owner" "$_dp/$_owner/$_entry"
+}
+
+links() {
   _lr="$(cd -P "$1" && pwd -P)"
   while IFS="$tab" read -r ty mo rel; do
     [ "$ty" = l ] || continue
     case "$(readlink "$1/$rel")" in /*) die "absolute symlink: $rel" ;; esac
-    inside "$_lr" "$1/$rel" || die "symlink escapes product: $rel"
+    inside "$_lr" "$1/$rel" || clang_link "$1" "$rel" || die "symlink escapes product: $rel"
   done < "$tmp/entries"
 }
 
