@@ -72,6 +72,27 @@ split_probe() {
     "$prefix/bin/llvm-nm" --version >/dev/null || die "toolchain probe failed in $prefix"
 }
 
+# A restored Actions cache has new inodes. Keep a second inventory of names, modes,
+# link targets and file hashes to verify that restore before renewing the fast stamp.
+split_inventory() (
+  cd "$tree" || exit 1
+  if stat -c %i / >/dev/null 2>&1; then set -- -c '%n|%f'; else set -- -f '%N|%p'; fi
+  {
+    printf '%s\n' "$key"
+    find . -mindepth 1 ! -path './.mavergreen-tree-verified*' -exec stat "$@" {} + || exit 1
+    find . -type l -exec sh -c 'for l; do printf "%s -> %s\n" "$l" "$(readlink "$l")"; done' x {} + || exit 1
+    if command -v sha256sum >/dev/null 2>&1; then set -- sha256sum; else set -- shasum -a 256; fi
+    find . -type f ! -path './.mavergreen-tree-verified*' -exec "$@" {} + || exit 1
+  } > "$scratch/unsorted"
+  LC_ALL=C sort "$scratch/unsorted" > "$scratch/inventory"
+)
+
+split_record() {
+  split_inventory || die "cannot inventory $tree"
+  mv "$scratch/inventory" "$tree/.mavergreen-tree-verified.contents"
+  sh "$S/product-tar.sh" --stamp-group "$key" "$tree" || die "cannot record verified group"
+}
+
 split_cleanup() {
   [ -z "${scratch:-}" ] || rm -rf "$scratch"
   shipyard_cache_done
@@ -89,6 +110,7 @@ fetch_siblings() {
   product=clang22
   [ "$host" != mac ] || product=clang22-cross
   cached
+case "$W" in /*) : ;; *) W="$PWD/$W" ;; esac
   scratch="$(mktemp -d "$W/.assembling.XXXXXX")"
   trap split_cleanup EXIT
   trap 'exit 130' INT
@@ -100,9 +122,18 @@ fetch_siblings() {
   group="$W/$host-$llvm-$runtime"
   tree="$group"
   if [ -e "$group" ] || [ -L "$group" ]; then
-    sh "$S/product-tar.sh" --trusted "$key" "$tree" || die "changed cache or release for $group"
+    [ -d "$tree" ] && [ ! -L "$tree" ] || die "invalid group $tree"
+    if ! sh "$S/product-tar.sh" --trusted "$key" "$tree"; then
+      split_inventory && cmp -s "$scratch/inventory" "$tree/.mavergreen-tree-verified.contents" ||
+        die "changed cache or release for $group"
+      sh "$S/product-tar.sh" --stamp-group "$key" "$tree" || die "cannot verify restored group"
+    fi
+    sdk_rewired=no
+    prepare_sdk "$tree/$product"
     split_probe
-    hand_back "$prefix"
+    if [ "$sdk_rewired" = yes ]; then split_record; fi
+    printf '%s\n' "$prefix"
+    return 0
   fi
   tree="$scratch/group"
   mkdir "$tree"
@@ -120,7 +151,7 @@ fetch_siblings() {
   split_manifest "$product" "$V" llvm22 libcxx22
   prepare_sdk "$tree/$product"
   split_probe
-  sh "$S/product-tar.sh" --stamp-group "$key" "$tree" || die "cannot record verified group"
+  split_record
   mv "$tree" "$group"
   printf '%s\n' "$group/$product"
 }

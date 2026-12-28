@@ -109,6 +109,8 @@ wire_sdk() {
       return 0 ;;
   esac
   _wsdk="$(MAVERICKS_SDK_SETTINGS_JSON='' sh "$S/fetch_sdk.sh" --arch "$_ws")" || die "fetch_sdk.sh --arch $_ws could not provide $2 for $1"
+  # A fetch can restore the directory a dangling SDK link already names.
+  [ ! -d "$1/SDKs/$2" ] || return 0
   if [ -L "$1/SDKs" ]; then
     _wt="$(readlink "$1/SDKs")"
     case "$_wt" in /*) : ;; *) _wt="$1/$_wt" ;; esac
@@ -122,6 +124,7 @@ wire_sdk() {
     { mkdir -p "$_wt" && ln -s "$_wsdk" "$_wt/$2"; } 2>/dev/null || :
   fi
   [ -d "$1/SDKs/$2" ] || die "$1 has no SDKs/$2, which its clang.cfg names, and $_wsdk could not be wired there"
+  sdk_rewired=yes
 }
 prepare_sdk() {
   for _n in $(cat "$1/bin/clang.cfg" "$1/bin/clang++.cfg" 2>/dev/null \

@@ -33,6 +33,9 @@ for sdk in "$source_prefix"/SDKs/*.sdk; do
   if [ ! -d "$dest" ]; then
     mkdir "$dest"
     cp -pR "$sdk/." "$dest/"
+    # Older caches can contain an SDK link back to the SDK itself. Leave the cache intact.
+    nested="$dest/${sdk##*/}"
+    if [ -L "$nested" ] && [ "$nested" -ef "$sdk" ]; then unlink "$nested"; fi
   fi
 done
 sh "$S/product-tar.sh" --check-tree "$tree"

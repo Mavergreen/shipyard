@@ -33,4 +33,9 @@ unlink "$llvm/llvm-ar"
 refuse --clang22-siblings
 ln -s ../../../test.tar.gz "$llvm/llvm-ar"
 refuse --clang22-siblings
+unlink "$llvm/llvm-ar"
+mkdir llvm22/bin
+touch llvm22/bin/llvm-ar
+ln -s ../../bin/llvm-ar "$llvm/llvm-ar"
+refuse --clang22-siblings
 echo 'clang22-links OK'

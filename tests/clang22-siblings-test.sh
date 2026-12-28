@@ -8,7 +8,7 @@ w="$(mktemp -d "${TMPDIR:-/tmp}/clang-siblings.XXXXXX")"
 trap 'rm -rf "$w"' EXIT
 cd "$w"
 export HOME="$w/home" MAVERGREEN_RELEASES="file://$w/releases" CLANG22_INSTALLED="$w/installed"
-export MAVERGREEN_CLANG22_CACHE="$w/cache" MAVERGREEN_PKG_CACHE="$w/pkg" MAVERGREEN_TAR_CACHE="$w/tar"
+export MAVERGREEN_CLANG22_CACHE=cache MAVERGREEN_PKG_CACHE="$w/pkg" MAVERGREEN_TAR_CACHE="$w/tar"
 export SOURCE_DATE_EPOCH=1700000000 SHIPYARD_FETCH_TRIES=1
 v=22.1.8-mavericks.53
 l=22.1.8-mavericks.5
@@ -122,7 +122,28 @@ for host in linux mac mac109; do
   test -x "$result/bin/llvm-lipo"
   test -f "$result/SDKs/MacOSX10.9.sdk/usr/lib/libSystem.tbd"
   test "$(fetch "$host")" = "$result"
+  if [ "$host" = mac ]; then
+    mv sdkcache old-sdk
+    fetch mac >/dev/null
+    [ ! -L sdkcache/MacOSX10.9.sdk/MacOSX10.9.sdk ] || echo nested-sdk >> failures
+    mv sdkcache restored-sdk
+    export MAVERICKS_SDK_CACHE="$w/new-sdk"
+    fetch mac >/dev/null
+    fetch mac >/dev/null || echo stale-stamp >> failures
+    mv cache original
+    cp -pR original cache
+    fetch mac >/dev/null || echo restored-cache >> failures
+    if [ -f failures ]; then cat failures; fail 'warm recovery'; fi
+    mv new-sdk sdkcache
+    export MAVERICKS_SDK_CACHE="$w/sdkcache"
+    fetch mac >/dev/null
+  fi
+  if [ "$host" = mac ]; then ln -s "$w/sdkcache/MacOSX10.9.sdk" sdkcache/MacOSX10.9.sdk/MacOSX10.9.sdk; fi
   CLANG22_HOST="$host" sh "$s/archive-clang22.sh" pin "$host.tar.gz" || fail "$host archive"
+  if [ "$host" = mac ]; then
+    test -L sdkcache/MacOSX10.9.sdk/MacOSX10.9.sdk
+    unlink sdkcache/MacOSX10.9.sdk/MacOSX10.9.sdk
+  fi
   mkdir "$host-offline"
   tar -xzf "$host.tar.gz" -C "$host-offline"
   mv cache hidden

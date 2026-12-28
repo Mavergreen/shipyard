@@ -192,8 +192,11 @@ clang_link() {
     lib/libc++.so.1|lib/libc++abi.so.1) _owner=libcxx22; _entry="lib/$_triple/${2#lib/}" ;;
     *) return 1 ;;
   esac
-  [ "$(readlink "$1/$2")" = "../../$_owner/$_entry" ] && [ ! -L "$_dp/$_owner" ] &&
-    inside "$_dp/$_owner" "$_dp/$_owner/$_entry"
+  _base="$_dp/$_owner/$_triple"
+  if [ "$_owner" = libcxx22 ]; then _base="$_dp/$_owner/lib/$_triple"; fi
+  [ "$(readlink "$1/$2")" = "../../$_owner/$_entry" ] &&
+    [ "$(cd -P "$_base" && pwd -P)" = "$_base" ] &&
+    inside "$_base" "$_dp/$_owner/$_entry"
 }
 
 links() {
