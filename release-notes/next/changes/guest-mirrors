@@ -1,0 +1,1 @@
+FreeBSD and NetBSD guests can fetch pinned files from additional mirrors when the usual servers are unavailable. NetBSD guest tests use ftp.jaist.ac.jp for packages.
