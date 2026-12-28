@@ -381,6 +381,45 @@ claude plugin install mavergreen@mavergreen --scope user
 then turn on auto-update in `/plugin` → Marketplaces → mavergreen. The plugin carries no
 version, so every push to `main` is an update.
 
+### Split clang22
+
+Keep calling `sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22`. A directory with
+only `version` keeps the existing behavior through 22.1.8-mavericks.52. Later clang22
+releases must publish a `siblings` file in SHA256SUMS. Shipyard verifies it before
+fetching the three products. To select an explicit tested set instead, put a single
+line in `components/clang22/siblings` with three whitespace-separated release tags in
+this order.
+
+```text
+CLANG22_VERSION LLVM22_VERSION LIBCXX22_VERSION
+```
+
+Copy the exact tested versions from the toolchain producer and update both files together.
+The first must equal `version`. All three must have the same 22.x.y upstream. The clang
+manifest must require llvm22 and libcxx22 with version floors, and LLVM must require
+libcxx22. Each pin must meet the corresponding floors.
+
+A split fetch always uses a private cache under
+`MAVERGREEN_CLANG22_CACHE/CLANG22_VERSION/HOST-LLVM22_VERSION-LIBCXX22_VERSION`, with the
+usual per-host default cache. It prints the path to `clang22` or `clang22-cross` there.
+All three products come from their own checked release assets. Every fetch checks
+the release digests, the local tree identity and tool startup. A changed cache or
+release fails closed. Investigate the mismatch and retry with a fresh cache directory.
+The Linux compiler archive must contain the relative forwarders to its siblings.
+On Linux, `install-products.sh` also accepts these forwarders when clang22 declares
+version floors for both llvm22 and libcxx22. It resolves those requirements first,
+checks the libraries and forwarded tools at their final paths, and links the declared
+sdk10-9 before replacing the old compiler. Ordinary product archives must keep
+their links inside the product. Run `sh tests/clang22-install-test.sh` to exercise
+this path with a local release and disposable installation root.
+
+For private offline use on the same host type, supply an explicit siblings file and run
+`sh "$SHIPYARD_SCRIPTS/archive-clang22.sh" components/clang22 local.tar.gz`
+with a new output path. Extract into an empty directory with `tar -xzf local.tar.gz`.
+Keep the entire `toolchain/` directory together and use its compiler prefix directly.
+**Keep this snapshot private.** It includes the configured SDK for offline use.
+Published archives continue to use the separate SDK setup flow.
+
 ### Linux product archives
 
 For a product that publishes a Linux x86_64 archive, use

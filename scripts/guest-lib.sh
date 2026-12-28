@@ -10,11 +10,13 @@
 #          guest_freebsd_mirrors prints the VM-IMAGES roots to try in order, one a line: GUEST_FREEBSD_MIRRORS
 #          (space-separated) when set, else download.freebsd.org's releases, then archive.freebsd.org's
 #          old-releases, where a release moves when it leaves the first.
+#          guest_freebsd_pinned_mirrors adds a last resort only when the caller already has a digest.
 #          guest_netbsd_path VERSION ARCH prints a NetBSD image's path under a release root: amd64's live
 #          image (NetBSD-V/images/NetBSD-V-amd64-live.img.gz, an installed system), arm64's gzimg
 #          (NetBSD-V/evbarm-aarch64/binary/gzimg/arm64.img.gz); it refuses VERSION and ARCH as the freebsd
 #          one does. guest_netbsd_mirrors prints the release roots: GUEST_NETBSD_MIRRORS when set, else
 #          cdn.netbsd.org, then archive.netbsd.org's NetBSD-archive, where a release moves.
+#          guest_netbsd_pinned_mirrors adds a last resort for images with a known digest.
 #          guest_openbsd_path VERSION ARCH prints an OpenBSD install image's path under a release root
 #          (V/ARCH/installVV.img, VV the version without its dot), refusing VERSION and ARCH as the
 #          others do; guest_openbsd_mirrors prints GUEST_OPENBSD_MIRRORS when set, else cdn.openbsd.org.
@@ -46,6 +48,13 @@ guest_freebsd_path() {
     (*) return 1 ;;
   esac
 }
+guest_freebsd_pinned_mirrors() {
+  guest_freebsd_mirrors
+  # spec: never let a third-party mirror supply new pins to guest-pin-fill.sh.
+  if [ -z "${GUEST_FREEBSD_MIRRORS:-}" ]; then
+    printf '%s\n' https://ftpmirror.your.org/pub/FreeBSD-Archive/old-releases/VM-IMAGES
+  fi
+}
 guest_netbsd_path() {
   case "$1" in (''|*[!0-9.]*|.*|*.|*.*.*) return 1 ;; (*.*) ;; (*) return 1 ;; esac
   case "$2" in
@@ -58,6 +67,21 @@ guest_netbsd_mirrors() {
   # spec: https://archive.netbsd.org/pub/NetBSD-archive/ -- a release cdn.netbsd.org drops is kept there,
   #       path for path (10.1 and 11.0, measured 2026-12-23)
   printf '%s\n' ${GUEST_NETBSD_MIRRORS:-https://cdn.netbsd.org/pub/NetBSD https://archive.netbsd.org/pub/NetBSD-archive}
+}
+# spec: https://www.netbsd.org/mirrors/ lists JAIST for pkgsrc. Package
+#       downloads have no image pin, so changing host requires explicit opt-in.
+guest_netbsd_pkgsrc_host() {
+  case "${GUEST_NETBSD_PKGSRC_HOST:-cdn.netbsd.org}" in
+    (cdn.netbsd.org) echo cdn.netbsd.org ;;
+    (ftp.jaist.ac.jp) echo ftp.jaist.ac.jp ;;
+    (*) return 1 ;;
+  esac
+}
+guest_netbsd_pinned_mirrors() {
+  guest_netbsd_mirrors
+  if [ -z "${GUEST_NETBSD_MIRRORS:-}" ]; then
+    printf '%s\n' https://ftp.fau.de/netbsd
+  fi
 }
 guest_openbsd_path() {
   case "$1" in (''|*[!0-9.]*|.*|*.|*.*.*) return 1 ;; (*.*) ;; (*) return 1 ;; esac

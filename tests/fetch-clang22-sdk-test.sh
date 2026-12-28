@@ -9,7 +9,7 @@ H="$here/../scripts/fetch_clang22.sh"
 _tmp="${TMPDIR:-/tmp}"
 w="$(mktemp -d "${_tmp%/}/fetch-clang22-sdk-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
-V=22.1.8-mavericks.99
+V=22.1.7-mavericks.99
 printf 'clang22 dev.mavergreen.clang.clang22 clang-22\nclang22-cross dev.mavergreen.clang.clang22-cross clang-22\n' > "$w/names"
 export MAVERGREEN_PRODUCT_NAMES="$w/names" MAVERGREEN_RELEASES="file://$w/releases" MAVERGREEN_TAR_CACHE="$w/tars"
 export HOME="$w/home" SHIPYARD_FETCH_TRIES=1 SHIPYARD_FETCH_BACKOFF=0

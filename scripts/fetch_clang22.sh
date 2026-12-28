@@ -1,6 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: fetch_clang22.sh PIN_DIR
+#          A PIN_DIR/siblings file opts into the exact three-product cache documented in README.md.
 #          Prints the root of the clang22 release PIN_DIR/version names, for this host: a prefix holding
 #          bin/clang, bin/ld64.lld and bin/llvm-{lipo,otool,nm,strings}. PIN_DIR is a product's
 #          components/clang22. On x86_64 Linux: the prefix /usr/local/mavergreen/clang22, where
@@ -108,6 +109,8 @@ wire_sdk() {
       return 0 ;;
   esac
   _wsdk="$(MAVERICKS_SDK_SETTINGS_JSON='' sh "$S/fetch_sdk.sh" --arch "$_ws")" || die "fetch_sdk.sh --arch $_ws could not provide $2 for $1"
+  # spec: tests/clang22-siblings-test.sh -- A fetch can restore the directory a dangling SDK link already names.
+  [ ! -d "$1/SDKs/$2" ] || return 0
   if [ -L "$1/SDKs" ]; then
     _wt="$(readlink "$1/SDKs")"
     case "$_wt" in /*) : ;; *) _wt="$1/$_wt" ;; esac
@@ -121,13 +124,17 @@ wire_sdk() {
     { mkdir -p "$_wt" && ln -s "$_wsdk" "$_wt/$2"; } 2>/dev/null || :
   fi
   [ -d "$1/SDKs/$2" ] || die "$1 has no SDKs/$2, which its clang.cfg names, and $_wsdk could not be wired there"
+  sdk_rewired=yes
 }
-hand_back() {
+prepare_sdk() {
   for _n in $(cat "$1/bin/clang.cfg" "$1/bin/clang++.cfg" 2>/dev/null \
     | awk '$1 == "-isysroot" && index($2, "<CFGDIR>/../SDKs/") == 1 { print substr($2, 18) }' | LC_ALL=C sort -u); do
     case "$_n" in ''|.|..|*/*) die "$1/bin/clang.cfg names SDKs/$_n, not an SDK directory" ;; esac
     [ -d "$1/SDKs/$_n" ] || wire_sdk "$1" "$_n"
   done
+}
+hand_back() {
+  prepare_sdk "$1"
   printf '%s\n' "$1"; exit 0
 }
 from_pkg() {
@@ -139,6 +146,15 @@ from_pkg() {
   cached
   sh "$S/fetch_product_pkg.sh" --asset "$2" "$1" "$V" "$d" >/dev/null || die "could not fetch and verify $2"
 }
+# spec: tests/clang22-siblings-test.sh -- Version-only consumers follow the exact siblings published with split compiler releases.
+. "$S/lib/vercmp.sh"
+if [ -e "$P/siblings" ] || [ -L "$P/siblings" ] ||
+   { case "$V" in 22.*-mavericks.*) true ;; *) false ;; esac &&
+     [ "$(mavergreen_vercmp "$V" 22.1.8-mavericks.52 || :)" = 1 ]; }; then
+  . "$S/lib/clang22-siblings.sh"
+  fetch_siblings
+  exit 0
+fi
 case "$host" in
   linux)
     asset="clang22-$V-linux-x86_64.tar.gz"

@@ -473,7 +473,17 @@ linux_install() {
     die "$1 $2: the release's Linux archive is $_tar, and this host is $(linux_machine)"
   elif [ -f "$T/m/$1@$_tag.tar" ]; then
     echo "install-products: installing $1 $2 from $_tar into $P" >&2
-    sh "$SELF/fetch_product_tar.sh" "$1" "$_tag" "$stg/tree" > /dev/null || die "$1 $2: could not fetch, verify and unpack $_tar"
+    # spec: tests/clang22-install-test.sh -- opt in only after resolving both pinned floors.
+    _split=
+    if [ "$1" = clang22 ] && grep -q '^llvm22>=[0-9]' "$T/req.$1" && grep -q '^libcxx22>=[0-9]' "$T/req.$1"; then
+      _split=${P%/*}
+    fi
+    sh "$SELF/fetch_product_tar.sh" ${_split:+--clang22-install "$_split"} "$1" "$_tag" "$stg/tree" > /dev/null || die "$1 $2: could not fetch, verify and unpack $_tar"
+    if [ -n "$_split" ] && grep -Eq '^sdk10-9(>=.*)?$' "$T/req.$1"; then
+      [ -f "$_split/sdk10-9/SDKs/MacOSX10.9.sdk/SDKSettings.json" ] &&
+        [ ! -e "$stg/tree/SDKs" ] && [ ! -L "$stg/tree/SDKs" ] &&
+        ln -s ../sdk10-9/SDKs "$stg/tree/SDKs" || die "cannot wire $1 to sdk10-9"
+    fi
     rm -f "$stg/tree/.mavergreen-archive-sha256" "$stg/tree/.mavergreen-tree-verified"
     cp "$T/m/$1@$_tag.plist" "$stg/tree/mavergreen.plist" || die "$1 $2: cannot copy its mavergreen.plist"
   else

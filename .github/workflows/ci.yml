@@ -220,7 +220,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
-      # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from archive.freebsd.org:
+      # spec: scripts/guest-lib.sh -- a release that left download.freebsd.org comes from an archive:
       #       14.3 left it before 2026-12-23. The fixture pins the release's checksum list, not its 877 MB image,
       #       which the archive took from 4 to over 15 minutes to send on 2026-12-26
       - name: An archived release comes from the archive
@@ -235,7 +235,7 @@ jobs:
           version=$3 sha=$4
           image="$(guest_freebsd_path "$version" amd64)"
           set --
-          for m in $(guest_freebsd_mirrors); do set -- "$@" "$m/${image%/*}/CHECKSUM.SHA256"; done
+          for m in $(guest_freebsd_pinned_mirrors); do set -- "$@" "$m/${image%/*}/CHECKSUM.SHA256"; done
           d="$(mktemp -d)"
           shipyard_fetch_verified_any "$sha" "$d/sums" "$@" 2> "$d/err" || { cat "$d/err"; exit 1; }
           cat "$d/err"
@@ -307,9 +307,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
+      - name: on-host-smoke.sh checks a program's libraries the way this OS can
+        uses: ./.github/actions/guest
+        with:
+          os: netbsd
+          arch: ${{ matrix.arch }}
+          script: sh tests/guest/on-host-smoke.sh
       - run: printf 'from the host\n' > guest-in
       - uses: ./.github/actions/guest
+        env:
+          GUEST_NETBSD_PKGSRC_HOST: ftp.jaist.ac.jp
         with:
           os: netbsd
           arch: ${{ matrix.arch }}
@@ -329,12 +338,6 @@ jobs:
           grep -qx 'cc ran' guest-out
           grep -qx '${{ matrix.uname_p }}' guest-out
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
-      - name: on-host-smoke.sh checks a program's libraries the way this OS can
-        uses: ./.github/actions/guest
-        with:
-          os: netbsd
-          arch: ${{ matrix.arch }}
-          script: sh tests/guest/on-host-smoke.sh
 
   # spec: scripts/guest-vm.sh -- openbsd on a real runner: OpenBSD's own install image autoinstalled (amd64
   #       through OVMF under KVM, arm64 under TCG), the first boot set up single-user by guest-console.py, a

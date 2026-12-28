@@ -1,6 +1,6 @@
 #!/bin/sh
 # platform: host-agnostic -- sh, tar, gzip, find, stat, cmp and readlink, so it runs on 10.9 with no python3 (--thin adds od and LIPO)
-#   usage: product-tar.sh --top TOP [--thin ARCH] ARCHIVE SHA DEST
+#   usage: product-tar.sh --top TOP [--thin ARCH | --clang22-siblings | --clang22-install PREFIX] ARCHIVE SHA DEST
 #          product-tar.sh ARCHIVE SHORT SHA DEST      (TOP is opt/mavergreen/SHORT)
 #          product-tar.sh --trusted SHA DEST
 #          Unpacks TOP's contents from ARCHIVE, a pinned product archive whose sha256 the caller has
@@ -19,11 +19,15 @@
 #          with SHA and its identity (each entry's name, mode, size, mtime, inode, ctime and link
 #          target); --trusted exits 0 while both still match, reading no file's contents. A tree that
 #          cannot be stamped still installs. Exit 1 on a refusal, 2 on a usage error.
+#          --clang22-siblings is for a fresh Linux clang22 beside verified llvm22 and libcxx22 only.
+#          It also accepts the relative forwarders listed in clang_link below.
+#          --clang22-install PREFIX is internal to install-products.sh. It checks Linux clang22
+#          links against the installed siblings in PREFIX while the compiler is still staged.
 # spec: tests/fetch_product_tar.bats, tests/fetch-verify-stamp-test.sh
 set -eu
 STAMP=.mavergreen-archive-sha256
 TRUST=.mavergreen-tree-verified
-usage='usage: product-tar.sh --top TOP [--thin ARCH] ARCHIVE SHA DEST | product-tar.sh ARCHIVE SHORT SHA DEST | product-tar.sh --trusted SHA DEST'
+usage='usage: product-tar.sh --top TOP [--thin ARCH | --clang22-siblings | --clang22-install PREFIX] ARCHIVE SHA DEST | product-tar.sh ARCHIVE SHORT SHA DEST | product-tar.sh --trusted SHA DEST'
 die() { echo "product-tar: $*" >&2; exit 1; }
 tab="$(printf '\t')"
 
@@ -60,15 +64,40 @@ inside() {  # $1 = physical root, $2 = path: 0 when $2, every link followed, is 
   return 1
 }
 
+# spec: tests/clang22-siblings-test.sh -- validate the whole group before wiring external SDKs.
+if [ "${1-}" = --check-tree ]; then
+  [ $# -eq 2 ] || exit 2
+  root="$(cd -P "$2" && pwd -P)"
+  list="$(mktemp "${TMPDIR:-/tmp}/clang-links.XXXXXX")"
+  trap 'rm -f "$list"' EXIT
+  find "$root" -type l > "$list"
+  while IFS= read -r link; do
+    inside "$root" "$link" || die "dangling or external link: $link"
+  done < "$list"
+  exit 0
+fi
+if [ "${1-}" = --stamp-group ]; then
+  [ $# -eq 3 ] || exit 2
+  trust "$2" "$3"
+  trusted "$2" "$3"; exit
+fi
 if [ "${1-}" = --trusted ]; then
   [ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
   trusted "$2" "$3"; exit
 fi
 THIN=
+SPLIT=
+INSTALL_PREFIX=
 if [ "${1-}" = --top ]; then
   [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
   TOP="$2"; shift 2
-  if [ "${1-}" = --thin ]; then
+  if [ "${1-}" = --clang22-siblings ]; then
+    [ "$TOP" = opt/mavergreen/clang22 ] || die "expected the Linux clang22 prefix"
+    SPLIT=yes; shift
+  elif [ "${1-}" = --clang22-install ]; then
+    [ "$TOP" = opt/mavergreen/clang22 ] && [ -n "${2:-}" ] || die "expected the Linux clang22 prefix"
+    SPLIT=yes; INSTALL_PREFIX=$2; shift 2
+  elif [ "${1-}" = --thin ]; then
     [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
     case "$2" in x86_64|arm64) THIN="$2" ;; *) echo "product-tar: --thin takes x86_64 or arm64, not '$2'" >&2; exit 2 ;; esac
     [ -n "${LIPO:-}" ] || { echo "product-tar: --thin needs LIPO" >&2; exit 2; }
@@ -87,6 +116,22 @@ ARCHIVE="$(cd "$(dirname "$ARCHIVE")" && pwd -P)/${ARCHIVE##*/}"
 [ ! -L "$DEST" ] || die 'destination must not be a symlink'
 _dp="$(cd -P "$(dirname "$DEST")" 2>/dev/null && pwd -P)" || die "no parent directory for $DEST"
 DEST="$_dp/${DEST##*/}"
+
+siblings=$_dp
+if [ -n "$INSTALL_PREFIX" ]; then
+  # spec: tests/clang22-install-test.sh -- links will resolve from PREFIX/clang22 after commit.
+  siblings="$(cd -P "$INSTALL_PREFIX" && pwd -P)" || die "no installation prefix"
+  [ "${_dp%/*}" = "$siblings/.install-products/clang22" ] && [ "$DEST" = "$_dp/tree" ] &&
+    [ ! -e "$DEST" ] || die "expected a fresh installer staging directory"
+  triple=x86_64-unknown-linux-gnu
+  for lib in "llvm22/$triple/lib/libLLVM.so" "libcxx22/lib/$triple/libc++.so.1" "libcxx22/lib/$triple/libc++abi.so.1"; do
+    dir="$siblings/${lib%/*}"
+    [ "$(cd -P "$dir" && pwd -P)" = "$dir" ] && inside "$dir" "$siblings/$lib" &&
+      [ -f "$siblings/$lib" ] && [ -s "$siblings/$lib" ] || die "missing or invalid installed $lib"
+  done
+elif [ -n "$SPLIT" ]; then
+  [ "$DEST" = "$_dp/clang22" ] && [ ! -e "$DEST" ] || die "expected a fresh clang22 destination"
+fi
 
 tmp="$(mktemp -d "$_dp/${DEST##*/}.tmp.XXXXXX")" || die "cannot make a scratch directory beside $DEST"
 trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
@@ -153,12 +198,41 @@ while IFS="$tab" read -r ty mo rel; do
   chmod "$(printf '%s\n' "$mo" | awk '{ s = ""; split("u g o", w, " "); for (i = 0; i < 3; i++) { b = substr($0, 2 + 3 * i, 3); gsub(/-/, "", b); s = s (i ? "," : "") w[i + 1] "=" b } print s }')" "$new/$rel"
 done < "$tmp/entries"
 
-links() {  # $1 = root: every archive symlink in it is relative, resolves, and stays within it
+# spec: tests/clang22-links-test.sh -- validate the final location while the new tree is still private
+clang_link() {
+  [ -n "$SPLIT" ] || return 1
+  _owner=llvm22
+  _triple=x86_64-unknown-linux-gnu
+  case "$2" in
+    bin/*/*) return 1 ;;
+    bin/*)
+      if [ "$2" = bin/lipo ] || [ "$2" = bin/strip ]; then
+        _entry="$_triple/bin/llvm-${2#bin/}"
+      else
+        _entry="$_triple/$2"
+      fi ;;
+    include/llvm|include/llvm-c|lib/libLTO.so|lib/libLLVM.so.22.1) _entry="$_triple/$2" ;;
+    lib/libc++.so.1|lib/libc++abi.so.1) _owner=libcxx22; _entry="lib/$_triple/${2#lib/}" ;;
+    *) return 1 ;;
+  esac
+  _base="$siblings/$_owner/$_triple"
+  if [ "$_owner" = libcxx22 ]; then _base="$siblings/$_owner/lib/$_triple"; fi
+  if [ -n "$INSTALL_PREFIX" ]; then
+    case "$2" in
+      bin/*) [ -f "$siblings/$_owner/$_entry" ] && [ -x "$siblings/$_owner/$_entry" ] || return 1 ;;
+    esac
+  fi
+  [ "$(readlink "$1/$2")" = "../../$_owner/$_entry" ] &&
+    [ "$(cd -P "$_base" && pwd -P)" = "$_base" ] &&
+    inside "$_base" "$siblings/$_owner/$_entry"
+}
+
+links() {
   _lr="$(cd -P "$1" && pwd -P)"
   while IFS="$tab" read -r ty mo rel; do
     [ "$ty" = l ] || continue
     case "$(readlink "$1/$rel")" in /*) die "absolute symlink: $rel" ;; esac
-    inside "$_lr" "$1/$rel" || die "symlink escapes product: $rel"
+    inside "$_lr" "$1/$rel" || clang_link "$1" "$rel" || die "symlink escapes product: $rel"
   done < "$tmp/entries"
 }
 

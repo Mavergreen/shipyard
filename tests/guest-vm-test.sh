@@ -20,6 +20,28 @@ G="$here/../scripts/guest.sh"
 w="$(mktemp -d "${TMPDIR:-/tmp}/guest-vm-test.XXXXXX")"; trap 'rm -rf "$w"' EXIT
 fail() { echo "FAIL: guest-vm: $*"; exit 1; }
 if command -v shasum > /dev/null 2>&1; then sha() { shasum -a 256 "$1" | cut -c1-64; }; else sha() { sha256sum "$1" | cut -c1-64; }; fi
+(
+  . "$here/../scripts/guest-lib.sh"
+  unset GUEST_FREEBSD_MIRRORS
+  official="$(guest_freebsd_mirrors)"
+  extra=https://ftpmirror.your.org/pub/FreeBSD-Archive/old-releases/VM-IMAGES
+  case "$official" in (*your.org*) fail "a third party could set a new pin" ;; esac
+  [ "$(guest_freebsd_pinned_mirrors)" = "$official
+$extra" ] || fail "expected the extra archive last for pinned bytes"
+  GUEST_FREEBSD_MIRRORS="first second"
+  [ "$(guest_freebsd_pinned_mirrors)" = "$(printf 'first\nsecond')" ] || fail "mirror override ignored"
+  unset GUEST_NETBSD_PKGSRC_HOST
+  [ "$(guest_netbsd_pkgsrc_host)" = cdn.netbsd.org ] || fail "changed default package source"
+  [ "$(GUEST_NETBSD_PKGSRC_HOST=ftp.jaist.ac.jp guest_netbsd_pkgsrc_host)" = ftp.jaist.ac.jp ] || fail "cannot select JAIST"
+  if GUEST_NETBSD_PKGSRC_HOST=unknown guest_netbsd_pkgsrc_host; then fail "unknown package source" ; fi
+  unset GUEST_NETBSD_MIRRORS
+  official="$(guest_netbsd_mirrors)"
+  case "$official" in (*ftp.fau.de*) fail "a third party could set a new NetBSD pin" ;; esac
+  [ "$(guest_netbsd_pinned_mirrors)" = "$official
+https://ftp.fau.de/netbsd" ] || fail "expected the extra NetBSD mirror last for pinned bytes"
+  GUEST_NETBSD_MIRRORS="first second"
+  [ "$(guest_netbsd_pinned_mirrors)" = "$(printf 'first\nsecond')" ] || fail "NetBSD mirror override ignored"
+) || fail "guest mirror policy"
 mkdir -p "$w/live/15.2-RELEASE/amd64/Latest" "$w/archive/15.2-RELEASE/amd64/Latest" "$w/cache" "$w/tmp"
 f=FreeBSD-15.2-RELEASE-amd64-BASIC-CLOUDINIT-ufs.qcow2.xz
 printf 'the image\n' > "$w/image"
