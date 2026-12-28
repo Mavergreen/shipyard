@@ -1,6 +1,7 @@
 #!/bin/sh
 # platform: host-agnostic
 #   usage: fetch_clang22.sh PIN_DIR
+#          A PIN_DIR/siblings file opts into the exact three-product cache documented in README.md.
 #          Prints the root of the clang22 release PIN_DIR/version names, for this host: a prefix holding
 #          bin/clang, bin/ld64.lld and bin/llvm-{lipo,otool,nm,strings}. PIN_DIR is a product's
 #          components/clang22. On x86_64 Linux: the prefix /usr/local/mavergreen/clang22, where
@@ -122,12 +123,15 @@ wire_sdk() {
   fi
   [ -d "$1/SDKs/$2" ] || die "$1 has no SDKs/$2, which its clang.cfg names, and $_wsdk could not be wired there"
 }
-hand_back() {
+prepare_sdk() {
   for _n in $(cat "$1/bin/clang.cfg" "$1/bin/clang++.cfg" 2>/dev/null \
     | awk '$1 == "-isysroot" && index($2, "<CFGDIR>/../SDKs/") == 1 { print substr($2, 18) }' | LC_ALL=C sort -u); do
     case "$_n" in ''|.|..|*/*) die "$1/bin/clang.cfg names SDKs/$_n, not an SDK directory" ;; esac
     [ -d "$1/SDKs/$_n" ] || wire_sdk "$1" "$_n"
   done
+}
+hand_back() {
+  prepare_sdk "$1"
   printf '%s\n' "$1"; exit 0
 }
 from_pkg() {
@@ -139,6 +143,11 @@ from_pkg() {
   cached
   sh "$S/fetch_product_pkg.sh" --asset "$2" "$1" "$V" "$d" >/dev/null || die "could not fetch and verify $2"
 }
+if [ -e "$P/siblings" ] || [ -L "$P/siblings" ]; then
+  . "$S/lib/clang22-siblings.sh"
+  fetch_siblings
+  exit 0
+fi
 case "$host" in
   linux)
     asset="clang22-$V-linux-x86_64.tar.gz"

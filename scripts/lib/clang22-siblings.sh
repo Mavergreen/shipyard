@@ -1,0 +1,124 @@
+# platform: host-agnostic
+# spec: tests/clang22-siblings-test.sh -- sourced by fetch_clang22.sh for explicit split pins.
+. "$S/lib/requires.sh"
+. "$S/lib/vercmp.sh"
+
+split_asset() {
+  case "$host:$1" in
+    linux:*) echo "$1-$2-linux-x86_64.tar.gz" ;;
+    mac:clang22-cross) echo "mavericks-clang-22-cross-$2.pkg" ;;
+    mac109:clang22) echo "mavericks-clang-22-native-$2.pkg" ;;
+    *) echo "$1-$2.pkg" ;;
+  esac
+}
+
+split_digest() {
+  repo="$(sh "$S/product-name.sh" repo "$1")" || exit 1
+  shipyard_release_sha "${MAVERGREEN_RELEASES:-https://github.com}/Mavergreen/$repo/releases/download/$2" "$(split_asset "$1" "$2")"
+}
+
+split_unpack() {
+  dest="$tree/$1"
+  if [ "$host" = linux ]; then
+    flag=
+    [ "$1" != clang22 ] || flag=--clang22-siblings
+    sh "$S/fetch_product_tar.sh" $flag "$1" "$2" "$dest" >/dev/null || die "cannot verify $1 $2"
+    stamp="$(cat "$dest/.mavergreen-archive-sha256")"
+    [ "$stamp" = "$3 tag=$2${flag:+ split}" ] || die "$1 release changed during fetch"
+  else
+    sh "$S/fetch_product_pkg.sh" --asset "$(split_asset "$1" "$2")" "$1" "$2" "$dest" >/dev/null || die "cannot verify $1 $2"
+    id="$(sh "$S/product-name.sh" identifier "$1")"
+    [ "$(cat "$dest.stamp")" = "$id $2 $3" ] || die "$1 release changed during fetch"
+  fi
+}
+
+split_manifest() {
+  plist="$tree/$1/mavergreen.plist"
+  [ -f "$plist" ] && [ ! -L "$plist" ] &&
+    [ "$("$sd" plist get "$plist" product)" = "$1" ] &&
+    [ "$("$sd" plist get "$plist" version)" = "$2" ] || die "wrong manifest for $1 $2"
+  shift 2
+  [ "$#" -gt 0 ] || return 0
+  mavergreen_requires "$sd" "$plist" "$scratch/err" > "$scratch/req" || die "$plist $(cat "$scratch/err")"
+  for dep; do
+    case "$dep" in llvm22) pin=$llvm ;; libcxx22) pin=$runtime ;; esac
+    floor="$(sed -n "s/^$dep>=//p" "$scratch/req")"
+    case "$(mavergreen_vercmp "$pin" "$floor")" in
+      0|1) : ;;
+      *) die "$plist requires $dep>=$floor, pinned $pin" ;;
+    esac
+  done
+}
+
+split_probe() {
+  prefix="$tree/$product"
+  has_tools "$prefix" || die "missing tools in $prefix"
+  sub=
+  case "$host" in
+    linux) sub=/x86_64-unknown-linux-gnu; ext=so; suffix=so.1 ;;
+    *) ext=dylib; suffix=1.dylib ;;
+  esac
+  for file in "llvm22$sub/lib/libLLVM.$ext" "libcxx22/lib$sub/libc++.$suffix" "libcxx22/lib$sub/libc++abi.$suffix"; do
+    [ -s "$tree/$file" ] || die "missing $file"
+  done
+  for tool in llvm-lipo llvm-otool llvm-nm llvm-strings; do
+    [ "$(readlink "$prefix/bin/$tool")" = "../../llvm22$sub/bin/$tool" ] || die "wrong forwarder for $tool"
+  done
+  target="$("$prefix/bin/clang" --no-default-config -print-target-triple)" &&
+    [ "$target" = x86_64-apple-macos10.9 ] &&
+    "$prefix/bin/ld64.lld" --version >/dev/null &&
+    "$prefix/bin/llvm-nm" --version >/dev/null || die "toolchain probe failed in $prefix"
+}
+
+split_cleanup() {
+  [ -z "${scratch:-}" ] || rm -rf "$scratch"
+  shipyard_cache_done
+}
+
+fetch_siblings() {
+  # All three versions travel together, so a stale file cannot silently follow a compiler bump.
+  pins="$(awk 'NR != 1 || NF != 3 {exit 1}
+    {for (i=1;i<=3;i++) if ($i !~ /^22\.[0-9]+\.[0-9]+-mavericks\.[0-9]+$/) exit 1; print $1,$2,$3}' "$P/siblings")" ||
+    die "invalid $P/siblings"
+  set -- $pins
+  [ "$#" = 3 ] && [ "$1" = "$V" ] && [ "${2%-*}" = "${V%-*}" ] && [ "${3%-*}" = "${V%-*}" ] ||
+    die "siblings must match clang22 $V and its upstream"
+  llvm=$2; runtime=$3
+  product=clang22
+  [ "$host" != mac ] || product=clang22-cross
+  cached
+  scratch="$(mktemp -d "$W/.assembling.XXXXXX")"
+  trap split_cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  cs="$(split_digest "$product" "$V")"
+  llvm_sha="$(split_digest llvm22 "$llvm")"
+  rs="$(split_digest libcxx22 "$runtime")"
+  key="$host $V $llvm $runtime $cs $llvm_sha $rs"
+  group="$W/$host-$llvm-$runtime"
+  tree="$group"
+  if [ -e "$group" ] || [ -L "$group" ]; then
+    sh "$S/product-tar.sh" --trusted "$key" "$tree" || die "changed cache or release for $group"
+    split_probe
+    hand_back "$prefix"
+  fi
+  tree="$scratch/group"
+  mkdir "$tree"
+  split_unpack libcxx22 "$runtime" "$rs"
+  split_unpack llvm22 "$llvm" "$llvm_sha"
+  split_unpack "$product" "$V" "$cs"
+  sd="$(sh "$S/fetch_stevedore.sh")"
+  if [ -L "$tree/$product/SDKs" ]; then
+    [ "$(readlink "$tree/$product/SDKs")" = ../sdk10-9/SDKs ] || die "unexpected SDKs link"
+    mkdir -p "$tree/sdk10-9/SDKs"
+  fi
+  sh "$S/product-tar.sh" --check-tree "$tree"
+  split_manifest libcxx22 "$runtime"
+  split_manifest llvm22 "$llvm" libcxx22
+  split_manifest "$product" "$V" llvm22 libcxx22
+  prepare_sdk "$tree/$product"
+  split_probe
+  sh "$S/product-tar.sh" --stamp-group "$key" "$tree" || die "cannot record verified group"
+  mv "$tree" "$group"
+  printf '%s\n' "$group/$product"
+}

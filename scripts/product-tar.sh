@@ -62,6 +62,23 @@ inside() {  # $1 = physical root, $2 = path: 0 when $2, every link followed, is 
   return 1
 }
 
+# spec: tests/clang22-siblings-test.sh -- validate the whole group before wiring external SDKs.
+if [ "${1-}" = --check-tree ]; then
+  [ $# -eq 2 ] || exit 2
+  root="$(cd -P "$2" && pwd -P)"
+  list="$(mktemp "${TMPDIR:-/tmp}/clang-links.XXXXXX")"
+  trap 'rm -f "$list"' EXIT
+  find "$root" -type l > "$list"
+  while IFS= read -r link; do
+    inside "$root" "$link" || die "dangling or external link: $link"
+  done < "$list"
+  exit 0
+fi
+if [ "${1-}" = --stamp-group ]; then
+  [ $# -eq 3 ] || exit 2
+  trust "$2" "$3"
+  trusted "$2" "$3"; exit
+fi
 if [ "${1-}" = --trusted ]; then
   [ $# -eq 3 ] || { echo "$usage" >&2; exit 2; }
   trusted "$2" "$3"; exit
