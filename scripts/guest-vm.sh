@@ -15,8 +15,8 @@
 #          with edk2-i386-vars.fd; GUEST_OVMF names the code file, and its VARS twin is copied), arm64 through the firmware below, and with no seed: guest-console.py answers amd64's boot menu on the
 #          serial console (arm64's firmware console is serial already) and, as root, which the image lets log in there with no password, writes the
 #          run's key and host key; packages come from pkgsrc's binary packages with pkg_add. The freebsd image is
-#          FreeBSD's own BASIC-CLOUDINIT UFS qcow2.xz, fetched from upstream (guest_freebsd_mirrors:
-#          download.freebsd.org, then archive.freebsd.org, where an old release moves) and verified against
+#          FreeBSD's own BASIC-CLOUDINIT UFS qcow2.xz, fetched from upstream (guest_freebsd_pinned_mirrors:
+#          download.freebsd.org, then archive.freebsd.org and its mirror) and verified against
 #          the SHA-256 its guest-images.pin line pins, never against a checksum file read now; nothing is
 #          mirrored or redistributed. run boots a throwaway copy of it under qemu-system (KVM when the host
 #          is that arch and /dev/kvm is read-write for you, else HVF when the host is that arch and qemu's
@@ -89,7 +89,7 @@ set -f; set -- $line; set +f
 version=$3 sha=$4
 case "$os" in
   (freebsd) path="$(guest_freebsd_path "$version" "$arch")" || die "no $os $arch image path" 64
-            mirrors="$(guest_freebsd_mirrors)" ext=qcow2.xz unpack=xz fmt=qcow2 ;;
+            mirrors="$(guest_freebsd_pinned_mirrors)" ext=qcow2.xz unpack=xz fmt=qcow2 ;;
   (netbsd) path="$(guest_netbsd_path "$version" "$arch")" || die "no $os $arch image path" 64
            mirrors="$(guest_netbsd_mirrors)" ext=img.gz unpack=gzip fmt=raw ;;
   (openbsd) path="$(guest_openbsd_path "$version" "$arch")" || die "no $os $arch image path" 64

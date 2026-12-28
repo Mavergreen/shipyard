@@ -10,6 +10,7 @@
 #          guest_freebsd_mirrors prints the VM-IMAGES roots to try in order, one a line: GUEST_FREEBSD_MIRRORS
 #          (space-separated) when set, else download.freebsd.org's releases, then archive.freebsd.org's
 #          old-releases, where a release moves when it leaves the first.
+#          guest_freebsd_pinned_mirrors adds a last resort only when the caller already has a digest.
 #          guest_netbsd_path VERSION ARCH prints a NetBSD image's path under a release root: amd64's live
 #          image (NetBSD-V/images/NetBSD-V-amd64-live.img.gz, an installed system), arm64's gzimg
 #          (NetBSD-V/evbarm-aarch64/binary/gzimg/arm64.img.gz); it refuses VERSION and ARCH as the freebsd
@@ -45,6 +46,13 @@ guest_freebsd_path() {
     (arm64) printf '%s-RELEASE/aarch64/Latest/FreeBSD-%s-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-ufs.qcow2.xz\n' "$1" "$1" ;;
     (*) return 1 ;;
   esac
+}
+guest_freebsd_pinned_mirrors() {
+  guest_freebsd_mirrors
+  # spec: never let a third-party mirror supply new pins to guest-pin-fill.sh.
+  if [ -z "${GUEST_FREEBSD_MIRRORS:-}" ]; then
+    printf '%s\n' https://ftpmirror.your.org/pub/FreeBSD-Archive/old-releases/VM-IMAGES
+  fi
 }
 guest_netbsd_path() {
   case "$1" in (''|*[!0-9.]*|.*|*.|*.*.*) return 1 ;; (*.*) ;; (*) return 1 ;; esac
