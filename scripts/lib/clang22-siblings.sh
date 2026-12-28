@@ -98,10 +98,24 @@ split_cleanup() {
   shipyard_cache_done
 }
 
-fetch_siblings() {
+split_pins() (
+  if [ -e "$P/siblings" ] || [ -L "$P/siblings" ]; then
+    file="$P/siblings"
+  else
+    base="${MAVERGREEN_RELEASES:-https://github.com}/Mavergreen/clang-22/releases/download/$V"
+    digest="$(shipyard_release_sha "$base" siblings)" || exit 1
+    tmp="$(mktemp -d "${TMPDIR:-/tmp}/clang22-pins.XXXXXX")" || exit 1
+    trap 'rm -rf "$tmp"' EXIT
+    shipyard_fetch_verified "$base/siblings" "$digest" "$tmp" siblings || die "cannot verify siblings for $V"
+    file="$tmp/siblings"
+  fi
   # All three versions travel together, so a stale file cannot silently follow a compiler bump.
-  pins="$(awk 'NR != 1 || NF != 3 {exit 1}
-    {for (i=1;i<=3;i++) if ($i !~ /^22\.[0-9]+\.[0-9]+-mavericks\.[0-9]+$/) exit 1; print $1,$2,$3}' "$P/siblings")" ||
+  awk 'NR != 1 || NF != 3 {exit 1}
+    {for (i=1;i<=3;i++) if ($i !~ /^22\.[0-9]+\.[0-9]+-mavericks\.[0-9]+$/) exit 1; print $1,$2,$3 }' "$file"
+)
+
+fetch_siblings() {
+  pins="$(split_pins)" ||
     die "invalid $P/siblings"
   set -- $pins
   [ "$#" = 3 ] && [ "$1" = "$V" ] && [ "${2%-*}" = "${V%-*}" ] && [ "${3%-*}" = "${V%-*}" ] ||

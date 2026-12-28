@@ -9,10 +9,10 @@ setup() {
   export CLANG22_INSTALLED="$WORK/installed"
   PIN="$WORK/components/clang22"
   mkdir -p "$PIN"
-  printf '22.1.8-mavericks.99\n' > "$PIN/version"
-  REL="$WORK/releases/Mavergreen/clang-22/releases/download/22.1.8-mavericks.99"
+  printf '22.1.7-mavericks.99\n' > "$PIN/version"
+  REL="$WORK/releases/Mavergreen/clang-22/releases/download/22.1.7-mavericks.99"
   mkdir -p "$REL"
-  ASSET=clang22-22.1.8-mavericks.99-linux-x86_64.tar.gz
+  ASSET=clang22-22.1.7-mavericks.99-linux-x86_64.tar.gz
   python3 - "$REL/$ASSET" <<'PY'
 import io, sys, tarfile
 with tarfile.open(sys.argv[1], 'w:gz') as t:
@@ -27,7 +27,7 @@ teardown() { rm -rf "$WORK"; }
 
 @test 'linux: the archive, verified against the release SHA256SUMS, is the printed root' {
   out="$(CLANG22_HOST=linux sh "$HELPER" "$PIN")"
-  [ "$out" = "$WORK/clang22/22.1.8-mavericks.99/linux" ] || { echo "$out"; return 1; }
+  [ "$out" = "$WORK/clang22/22.1.7-mavericks.99/linux" ] || { echo "$out"; return 1; }
   [ -x "$out/bin/ld64.lld" ]
 }
 @test 'linux: a binary-mode SHA256SUMS line (*name) is read too' {
@@ -36,17 +36,17 @@ teardown() { rm -rf "$WORK"; }
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
 }
 @test 'linux: an archive SHA256SUMS does not list fails, naming it' {
-  printf '%s  %s\n' "$SHA" clang22-22.1.8-mavericks.98-linux-x86_64.tar.gz > "$REL/SHA256SUMS"
+  printf '%s  %s\n' "$SHA" clang22-22.1.7-mavericks.98-linux-x86_64.tar.gz > "$REL/SHA256SUMS"
   run env CLANG22_HOST=linux sh "$HELPER" "$PIN"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"$ASSET is not listed"*"22.1.8-mavericks.99/SHA256SUMS"* ]] || { echo "$output"; return 1; }
-  [ ! -d "$WORK/clang22/22.1.8-mavericks.99/linux" ] || false
+  [[ "$output" == *"$ASSET is not listed"*"22.1.7-mavericks.99/SHA256SUMS"* ]] || { echo "$output"; return 1; }
+  [ ! -d "$WORK/clang22/22.1.7-mavericks.99/linux" ] || false
 }
 @test 'linux: a SHA256SUMS digest that does not match the archive is refused' {
   printf '%064d  %s\n' 0 "$ASSET" > "$REL/SHA256SUMS"
   run env CLANG22_HOST=linux sh "$HELPER" "$PIN"
   [ "$status" -ne 0 ]
-  [ ! -d "$WORK/clang22/22.1.8-mavericks.99/linux" ] || false
+  [ ! -d "$WORK/clang22/22.1.7-mavericks.99/linux" ] || false
 }
 tools_at() {
   mkdir -p "$1/bin"
@@ -56,7 +56,7 @@ tools_at() {
 @test 'linux: a clang22 installed at the prefix at the pinned release is used, with no fetch' {
   unset MAVERGREEN_CLANG22_CACHE
   export CLANG22_INSTALLED="$WORK/root/usr/local/mavergreen/clang22"
-  tools_at "$CLANG22_INSTALLED" 22.1.8-mavericks.99
+  tools_at "$CLANG22_INSTALLED" 22.1.7-mavericks.99
   rm "$REL/SHA256SUMS"
   out="$(CLANG22_HOST=linux sh "$HELPER" "$PIN")"
   [ "$out" = "$CLANG22_INSTALLED" ] || { echo "$out"; return 1; }
@@ -64,7 +64,7 @@ tools_at() {
 clang22_pkg() {
   SD="$(sh "$BATS_TEST_DIRNAME/../scripts/fetch_stevedore.sh")"
   st="$WORK/stage/root"; mkdir -p "$st/usr/local/mavergreen/clang22"; echo pkg > "$st/usr/local/mavergreen/clang22/from-pkg"
-  sh "$BATS_TEST_DIRNAME/../scripts/render-manifest.sh" --stage "$st" --product clang22 --name clang22 --version 22.1.8-mavericks.99
+  sh "$BATS_TEST_DIRNAME/../scripts/render-manifest.sh" --stage "$st" --product clang22 --name clang22 --version 22.1.7-mavericks.99
   sh "$BATS_TEST_DIRNAME/../scripts/build_component_pkg.sh" --root "$st" --identifier dev.mavergreen.clang.clang22 --version 1.0 \
     --install-location / --out "$WORK/stage/comp.pkg" > /dev/null 2>&1
   printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<installer-gui-script minSpecVersion="1">' \
@@ -72,7 +72,7 @@ clang22_pkg() {
     '  <choices-outline><line choice="dev.mavergreen.clang.clang22"/></choices-outline>' \
     '  <choice id="dev.mavergreen.clang.clang22"><pkg-ref id="dev.mavergreen.clang.clang22"/></choice>' \
     '</installer-gui-script>' > "$WORK/stage/dist.xml"
-  PKG=mavericks-clang-22-native-22.1.8-mavericks.99.pkg
+  PKG=mavericks-clang-22-native-22.1.7-mavericks.99.pkg
   "$SD" product --distribution "$WORK/stage/dist.xml" --package "$WORK/stage/comp.pkg" --mtime 1700000000 --out "$REL/$PKG" > /dev/null
   ( cd "$REL" && shasum -a 256 "$PKG" >> SHA256SUMS )
 }
@@ -87,7 +87,7 @@ clang22_pkg() {
   [ "$out" = "$CLANG22_INSTALLED" ] || { echo "$out"; return 1; }
   [ -x "$out/bin/ld64.lld" ] && [ "$(cat "$out/bin/clang")" = x ] && [ ! -e "$out/from-pkg" ]
   SD="$(sh "$BATS_TEST_DIRNAME/../scripts/fetch_stevedore.sh")"
-  [ "$("$SD" plist get "$out/mavergreen.plist" version)" = 22.1.8-mavericks.99 ]
+  [ "$("$SD" plist get "$out/mavergreen.plist" version)" = 22.1.7-mavericks.99 ]
   [ "$("$SD" plist get "$out/mavergreen.plist" identifier)" = dev.mavergreen.clang.clang22 ]
   [ ! -d "$WORK/clang22" ] || false
 }
@@ -100,18 +100,18 @@ clang22_pkg() {
   printf old > "$CLANG22_INSTALLED/bin/clang"
   clang22_pkg
   out="$(CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; return 1; }
-  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.8-mavericks.99/linux" ] || { echo "$out"; return 1; }
+  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.7-mavericks.99/linux" ] || { echo "$out"; return 1; }
   [ -x "$out/bin/ld64.lld" ] && [ "$(cat "$out/bin/clang")" = x ]
   [ "$(cat "$CLANG22_INSTALLED/bin/clang")" = old ] || false
   grep -q '<string>22.1.8-mavericks.25</string>' "$CLANG22_INSTALLED/mavergreen.plist"
   [ "$(grep -c 'fetch_clang22:' "$WORK/err")" = 1 ] || { cat "$WORK/err"; return 1; }
-  grep -q "fetch_clang22: .*$CLANG22_INSTALLED.*22.1.8-mavericks.25.*22.1.8-mavericks.99.*$out" "$WORK/err" || { cat "$WORK/err"; return 1; }
+  grep -q "fetch_clang22: .*$CLANG22_INSTALLED.*22.1.8-mavericks.25.*22.1.7-mavericks.99.*$out" "$WORK/err" || { cat "$WORK/err"; return 1; }
   ! grep -q 'install-products:' "$WORK/err" || { cat "$WORK/err"; return 1; }
 }
 @test 'linux: a prefix at the pinned release is reused even with sudo, and nothing is said' {
   unset MAVERGREEN_CLANG22_CACHE
   export SUDO= HOME="$WORK/home" CLANG22_INSTALLED="$WORK/root/usr/local/mavergreen/clang22"
-  tools_at "$CLANG22_INSTALLED" 22.1.8-mavericks.99
+  tools_at "$CLANG22_INSTALLED" 22.1.7-mavericks.99
   out="$(CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; return 1; }
   [ "$out" = "$CLANG22_INSTALLED" ] && [ ! -s "$WORK/err" ] && [ ! -d "$HOME/.cache" ] || { echo "$out"; cat "$WORK/err"; return 1; }
 }
@@ -135,10 +135,10 @@ nosudo_path() { path_without sudo; }
   mkdir -p "$HOME"
   clang22_pkg
   out="$(PATH="$(path_without cpio)" CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; return 1; }
-  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.8-mavericks.99/linux" ] || { echo "$out"; return 1; }
+  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.7-mavericks.99/linux" ] || { echo "$out"; return 1; }
   [ -x "$out/bin/ld64.lld" ]
   [ "$(grep -c 'fetch_clang22:' "$WORK/err")" = 1 ] && [ "$(grep -c 'install-products:' "$WORK/err")" = 1 ] || { cat "$WORK/err"; return 1; }
-  grep -q 'fetch_clang22: could not install clang22 22.1.8-mavericks.99 at .*(install-products: .*needs cpio.*), so .* without path parity' "$WORK/err" \
+  grep -q 'fetch_clang22: could not install clang22 22.1.7-mavericks.99 at .*(install-products: .*needs cpio.*), so .* without path parity' "$WORK/err" \
     || { cat "$WORK/err"; return 1; }
   [ ! -e "$CLANG22_INSTALLED/mavergreen.plist" ] || false
 }
@@ -152,7 +152,7 @@ unwritable_prefix() {
   unwritable_prefix
   out="$(PATH="$(nosudo_path)" CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
   chmod 755 "$WORK/ro"
-  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.8-mavericks.99/linux" ] || { echo "$out"; return 1; }
+  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.7-mavericks.99/linux" ] || { echo "$out"; return 1; }
   [ -x "$out/bin/ld64.lld" ]
   [ "$(grep -c 'without path parity with' "$WORK/err")" = 1 ] || { cat "$WORK/err"; return 1; }
   ! grep -q 'sudo:' "$WORK/err" || { cat "$WORK/err"; return 1; }
@@ -164,7 +164,7 @@ unwritable_prefix() {
   printf '#!/bin/sh\necho "sudo $*" >> "%s/sudo.log"\nexit 1\n' "$WORK" > "$WORK/bin/sudo"; chmod 755 "$WORK/bin/sudo"
   out="$(PATH="$WORK/bin:$PATH" MAVERGREEN_ALLOW_SUDO=1 CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
   chmod 755 "$WORK/ro"
-  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.8-mavericks.99/linux" ] || { echo "$out"; return 1; }
+  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.7-mavericks.99/linux" ] || { echo "$out"; return 1; }
   [ "$(cat "$WORK/sudo.log")" = "sudo -n true" ] || { cat "$WORK/sudo.log"; return 1; }
 }
 @test 'linux: outside CI a working sudo is not tried unasked, and the message says how to ask' {
@@ -174,7 +174,7 @@ unwritable_prefix() {
   printf '#!/bin/sh\necho "sudo $*" >> "%s/sudo.log"\n[ "$1" = -n ] && shift\nexec "$@"\n' "$WORK" > "$WORK/bin/sudo"; chmod 755 "$WORK/bin/sudo"
   out="$(env -u CI -u MAVERGREEN_ALLOW_SUDO PATH="$WORK/bin:$PATH" CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
   chmod 755 "$WORK/ro"
-  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.8-mavericks.99/linux" ] || { echo "$out"; return 1; }
+  [ "$out" = "$HOME/.cache/mavergreen-clang22/22.1.7-mavericks.99/linux" ] || { echo "$out"; return 1; }
   [ ! -e "$WORK/sudo.log" ] || { cat "$WORK/sudo.log"; return 1; }
   grep -qF 'fetch_clang22: outside CI it tries sudo -n only when asked: set MAVERGREEN_ALLOW_SUDO=1' "$WORK/err" || { cat "$WORK/err"; return 1; }
 }
@@ -218,29 +218,29 @@ SUDO
 }
 @test 'linux: with no sudo, a clang22 already at the pinned release in the prefix is used' {
   unwritable_prefix
-  chmod 755 "$WORK/ro"; tools_at "$CLANG22_INSTALLED" 22.1.8-mavericks.99; chmod 555 "$WORK/ro"
+  chmod 755 "$WORK/ro"; tools_at "$CLANG22_INSTALLED" 22.1.7-mavericks.99; chmod 555 "$WORK/ro"
   out="$(PATH="$(nosudo_path)" CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")" || { cat "$WORK/err"; chmod 755 "$WORK/ro"; return 1; }
   chmod 755 "$WORK/ro"
   [ "$out" = "$CLANG22_INSTALLED" ] && [ ! -s "$WORK/err" ] || { echo "$out"; cat "$WORK/err"; return 1; }
 }
 @test 'linux: MAVERGREEN_CLANG22_CACHE picks the cache with no word about path parity' {
   out="$(CLANG22_HOST=linux sh "$HELPER" "$PIN" 2> "$WORK/err")"
-  [ "$out" = "$WORK/clang22/22.1.8-mavericks.99/linux" ] && ! grep -q 'path parity' "$WORK/err"
+  [ "$out" = "$WORK/clang22/22.1.7-mavericks.99/linux" ] && ! grep -q 'path parity' "$WORK/err"
 }
 @test 'mac: an installed clang22-cross at the pinned release is used, with no fetch' {
   mkdir -p "$CLANG22_INSTALLED/bin"
   for t in clang ld64.lld llvm-lipo llvm-otool llvm-nm llvm-strings; do printf x > "$CLANG22_INSTALLED/bin/$t"; chmod 755 "$CLANG22_INSTALLED/bin/$t"; done
-  printf '<plist><dict>\n<key>version</key>\n<string>22.1.8-mavericks.99</string>\n</dict></plist>\n' > "$CLANG22_INSTALLED/mavergreen.plist"
+  printf '<plist><dict>\n<key>version</key>\n<string>22.1.7-mavericks.99</string>\n</dict></plist>\n' > "$CLANG22_INSTALLED/mavergreen.plist"
   out="$(CLANG22_HOST=mac sh "$HELPER" "$PIN")"
   [ "$out" = "$CLANG22_INSTALLED" ]
 }
 @test 'mac: an installed clang22-cross at another release is not used' {
   mkdir -p "$CLANG22_INSTALLED/bin"
   for t in clang ld64.lld llvm-lipo llvm-otool llvm-nm llvm-strings; do printf x > "$CLANG22_INSTALLED/bin/$t"; chmod 755 "$CLANG22_INSTALLED/bin/$t"; done
-  printf '<plist><dict>\n<key>version</key>\n<string>22.1.8-mavericks.98</string>\n</dict></plist>\n' > "$CLANG22_INSTALLED/mavergreen.plist"
+  printf '<plist><dict>\n<key>version</key>\n<string>22.1.7-mavericks.98</string>\n</dict></plist>\n' > "$CLANG22_INSTALLED/mavergreen.plist"
   run env CLANG22_HOST=mac sh "$HELPER" "$PIN"
   [ "$status" -ne 0 ]
-  [[ "$output" == *"mavericks-clang-22-cross-22.1.8-mavericks.99.pkg"* ]] || { echo "$output"; return 1; }
+  [[ "$output" == *"mavericks-clang-22-cross-22.1.7-mavericks.99.pkg"* ]] || { echo "$output"; return 1; }
 }
 @test 'a version that is not a release tag is a usage error' {
   printf '../x\n' > "$PIN/version"
@@ -252,22 +252,22 @@ old_version() {   # $1 = a version in the cache, $2 = hours since its last use
   python3 -c 'import os,sys,time; t=time.time()-float(sys.argv[2])*3600; os.utime(sys.argv[1],(t,t))' "$WORK/clang22/$1/.last-used" "$2"
 }
 @test 'a fetch into the cache stamps its version and evicts versions unused for 3 days, keeping the newest 2' {
-  old_version 22.1.8-mavericks.97 10
-  old_version 22.1.8-mavericks.96 100
-  old_version 22.1.8-mavericks.95 200
-  : > "$WORK/clang22/22.1.8-mavericks.95.lock"
+  old_version 22.1.7-mavericks.97 10
+  old_version 22.1.7-mavericks.96 100
+  old_version 22.1.7-mavericks.95 200
+  : > "$WORK/clang22/22.1.7-mavericks.95.lock"
   run env CLANG22_HOST=linux sh "$HELPER" "$PIN"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [ -f "$WORK/clang22/22.1.8-mavericks.99/.last-used" ]
-  [ ! -e "$WORK/clang22/22.1.8-mavericks.99.lock" ] || { echo "the run's lock outlived it"; return 1; }
-  [ -d "$WORK/clang22/22.1.8-mavericks.97" ]
-  [ ! -e "$WORK/clang22/22.1.8-mavericks.96" ] || { ls "$WORK/clang22"; return 1; }
-  [ -d "$WORK/clang22/22.1.8-mavericks.95" ] || { echo "a version whose lock is held was removed"; return 1; }
-  [[ "$output" == *"cache: removing 22.1.8-mavericks.96, unused for 3 days or more"* ]] || { echo "$output"; return 1; }
+  [ -f "$WORK/clang22/22.1.7-mavericks.99/.last-used" ]
+  [ ! -e "$WORK/clang22/22.1.7-mavericks.99.lock" ] || { echo "the run's lock outlived it"; return 1; }
+  [ -d "$WORK/clang22/22.1.7-mavericks.97" ]
+  [ ! -e "$WORK/clang22/22.1.7-mavericks.96" ] || { ls "$WORK/clang22"; return 1; }
+  [ -d "$WORK/clang22/22.1.7-mavericks.95" ] || { echo "a version whose lock is held was removed"; return 1; }
+  [[ "$output" == *"cache: removing 22.1.7-mavericks.96, unused for 3 days or more"* ]] || { echo "$output"; return 1; }
 }
 @test 'a fetch waits for another run that holds its version, and gives up naming the lock' {
-  mkdir -p "$WORK/clang22"; : > "$WORK/clang22/22.1.8-mavericks.99.lock"
+  mkdir -p "$WORK/clang22"; : > "$WORK/clang22/22.1.7-mavericks.99.lock"
   run env CLANG22_HOST=linux SHIPYARD_LOCK_WAIT=1 sh "$HELPER" "$PIN"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"22.1.8-mavericks.99.lock is still held after 1s"* ]] || { echo "$output"; return 1; }
+  [[ "$output" == *"22.1.7-mavericks.99.lock is still held after 1s"* ]] || { echo "$output"; return 1; }
 }

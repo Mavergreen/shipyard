@@ -19,7 +19,7 @@ for t in clang clang++ llvm-ar llvm-ranlib llvm-lipo llvm-otool llvm-nm llvm-str
   printf '#!/bin/sh\n' > "$w/cl/bin/$t"; chmod +x "$w/cl/bin/$t"
 done
 printf '1.99.1-mavericks.99\n' > "$w/pins/rust/version"
-printf '22.1.8-mavericks.99\n' > "$w/pins/clang22/version"
+printf '22.1.7-mavericks.99\n' > "$w/pins/clang22/version"
 want() {
   grep -qxF "$1" "$w/out" || fail "no line $1"
 }
@@ -91,7 +91,7 @@ want "CFLAGS_aarch64_apple_darwin=--no-default-config --target=arm64-apple-macos
 mkdir -p "$w/inst/rust/bin"; cp "$w/rust/bin/"* "$w/inst/rust/bin/"
 printf '<plist><dict>\n<key>version</key>\n<string>1.99.1-mavericks.99</string>\n</dict></plist>\n' > "$w/inst/rust/mavergreen.plist"
 mkdir -p "$w/inst/clang22"; cp -R "$w/cl/bin" "$w/inst/clang22/"
-printf '<plist><dict>\n<key>version</key>\n<string>22.1.8-mavericks.99</string>\n</dict></plist>\n' > "$w/inst/clang22/mavergreen.plist"
+printf '<plist><dict>\n<key>version</key>\n<string>22.1.7-mavericks.99</string>\n</dict></plist>\n' > "$w/inst/clang22/mavergreen.plist"
 RUST_INSTALLED="$w/inst/rust" CLANG22_INSTALLED="$w/inst/clang22" CLANG22_HOST=linux RUST_HOST=linux CARGO_ENV_HOST=Linux \
   sh "$E" --sdk "$w/sdk" "$w/pins/rust" "$w/pins/clang22" > "$w/out" || fail "the pinned rust and clang22 are fetched"
 want "RUSTC=$w/inst/rust/bin/rustc"

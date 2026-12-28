@@ -100,7 +100,15 @@ for host in linux mac mac109; do
   mkdir "$host-src"
   ln -s "$host-src" src
   fixtures
+  published="$w/releases/Mavergreen/clang-22/releases/download/$v"
   if [ "$host" = linux ]; then
+    cp pin/siblings "$published/siblings"
+    (cd "$published" && shasum -a 256 siblings >> SHA256SUMS)
+    mv pin/siblings explicit
+    echo tampered > "$published/siblings"
+    reject linux 'cannot verify siblings'
+    cp explicit "$published/siblings"
+    mv explicit pin/siblings
     old=22.1.8-mavericks.51
     asset libcxx22 "$old"
     pins "$old"
@@ -117,7 +125,9 @@ for host in linux mac mac109; do
     test ! -e "cache/$v/linux-$l-$c"
   fi
   unlink src
+  mv pin/siblings explicit
   result="$(fetch "$host")" || fail "$host cold"
+  mv explicit pin/siblings
   test "${result##*/}" = "$prod"
   test -x "$result/bin/llvm-lipo"
   test -f "$result/SDKs/MacOSX10.9.sdk/usr/lib/libSystem.tbd"

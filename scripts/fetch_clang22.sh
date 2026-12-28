@@ -146,7 +146,11 @@ from_pkg() {
   cached
   sh "$S/fetch_product_pkg.sh" --asset "$2" "$1" "$V" "$d" >/dev/null || die "could not fetch and verify $2"
 }
-if [ -e "$P/siblings" ] || [ -L "$P/siblings" ]; then
+# Version-only consumers follow the exact siblings published with split compiler releases.
+. "$S/lib/vercmp.sh"
+if [ -e "$P/siblings" ] || [ -L "$P/siblings" ] ||
+   { case "$V" in 22.*-mavericks.*) true ;; *) false ;; esac &&
+     [ "$(mavergreen_vercmp "$V" 22.1.8-mavericks.52 || :)" = 1 ]; }; then
   . "$S/lib/clang22-siblings.sh"
   fetch_siblings
   exit 0

@@ -384,8 +384,9 @@ version, so every push to `main` is an update.
 ### Split clang22
 
 Keep calling `sh "$SHIPYARD_SCRIPTS/fetch_clang22.sh" components/clang22`. A directory with
-only `version` keeps the existing installed-prefix and single-product cache behavior.
-For a release built against separate LLVM and C++ runtime products, also put a single
+only `version` keeps the existing behavior through 22.1.8-mavericks.52. Later clang22
+releases must publish a `siblings` file in SHA256SUMS. Shipyard verifies it before
+fetching the three products. To select an explicit tested set instead, put a single
 line in `components/clang22/siblings` with three whitespace-separated release tags in
 this order.
 
@@ -396,7 +397,7 @@ CLANG22_VERSION LLVM22_VERSION LIBCXX22_VERSION
 Copy the exact tested versions from the toolchain producer and update both files together.
 The first must equal `version`. All three must have the same 22.x.y upstream. The clang
 manifest must require llvm22 and libcxx22 with version floors, and LLVM must require
-libcxx22. Each pin must meet the corresponding floors. No published split pin is assumed.
+libcxx22. Each pin must meet the corresponding floors.
 
 A split fetch always uses a private cache under
 `MAVERGREEN_CLANG22_CACHE/CLANG22_VERSION/HOST-LLVM22_VERSION-LIBCXX22_VERSION`, with the
@@ -412,7 +413,7 @@ sdk10-9 before replacing the old compiler. Ordinary product archives must keep
 their links inside the product. Run `sh tests/clang22-install-test.sh` to exercise
 this path with a local release and disposable installation root.
 
-For private offline use on the same host type, run
+For private offline use on the same host type, supply an explicit siblings file and run
 `sh "$SHIPYARD_SCRIPTS/archive-clang22.sh" components/clang22 local.tar.gz`
 with a new output path. Extract into an empty directory with `tar -xzf local.tar.gz`.
 Keep the entire `toolchain/` directory together and use its compiler prefix directly.
