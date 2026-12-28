@@ -68,6 +68,15 @@ guest_netbsd_mirrors() {
   #       path for path (10.1 and 11.0, measured 2026-12-23)
   printf '%s\n' ${GUEST_NETBSD_MIRRORS:-https://cdn.netbsd.org/pub/NetBSD https://archive.netbsd.org/pub/NetBSD-archive}
 }
+# spec: https://www.netbsd.org/mirrors/ lists JAIST for pkgsrc. Package
+#       downloads have no image pin, so changing host requires explicit opt-in.
+guest_netbsd_pkgsrc_host() {
+  case "${GUEST_NETBSD_PKGSRC_HOST:-cdn.netbsd.org}" in
+    (cdn.netbsd.org) echo cdn.netbsd.org ;;
+    (ftp.jaist.ac.jp) echo ftp.jaist.ac.jp ;;
+    (*) return 1 ;;
+  esac
+}
 guest_netbsd_pinned_mirrors() {
   guest_netbsd_mirrors
   if [ -z "${GUEST_NETBSD_MIRRORS:-}" ]; then

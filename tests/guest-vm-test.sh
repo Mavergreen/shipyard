@@ -30,6 +30,10 @@ if command -v shasum > /dev/null 2>&1; then sha() { shasum -a 256 "$1" | cut -c1
 $extra" ] || fail "expected the extra archive last for pinned bytes"
   GUEST_FREEBSD_MIRRORS="first second"
   [ "$(guest_freebsd_pinned_mirrors)" = "$(printf 'first\nsecond')" ] || fail "mirror override ignored"
+  unset GUEST_NETBSD_PKGSRC_HOST
+  [ "$(guest_netbsd_pkgsrc_host)" = cdn.netbsd.org ] || fail "changed default package source"
+  [ "$(GUEST_NETBSD_PKGSRC_HOST=ftp.jaist.ac.jp guest_netbsd_pkgsrc_host)" = ftp.jaist.ac.jp ] || fail "cannot select JAIST"
+  if GUEST_NETBSD_PKGSRC_HOST=unknown guest_netbsd_pkgsrc_host; then fail "unknown package source" ; fi
   unset GUEST_NETBSD_MIRRORS
   official="$(guest_netbsd_mirrors)"
   case "$official" in (*ftp.fau.de*) fail "a third party could set a new NetBSD pin" ;; esac

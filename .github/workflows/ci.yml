@@ -307,9 +307,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0      # spec: tests/shipyard-workflow-coupling-test.sh (every ci.yml checkout is full)
+      - name: on-host-smoke.sh checks a program's libraries the way this OS can
+        uses: ./.github/actions/guest
+        with:
+          os: netbsd
+          arch: ${{ matrix.arch }}
+          script: sh tests/guest/on-host-smoke.sh
       - run: printf 'from the host\n' > guest-in
       - uses: ./.github/actions/guest
+        env:
+          GUEST_NETBSD_PKGSRC_HOST: ftp.jaist.ac.jp
         with:
           os: netbsd
           arch: ${{ matrix.arch }}
@@ -329,12 +338,6 @@ jobs:
           grep -qx 'cc ran' guest-out
           grep -qx '${{ matrix.uname_p }}' guest-out
           [ "$(stat -c %U guest-out)" = "$(id -un)" ]
-      - name: on-host-smoke.sh checks a program's libraries the way this OS can
-        uses: ./.github/actions/guest
-        with:
-          os: netbsd
-          arch: ${{ matrix.arch }}
-          script: sh tests/guest/on-host-smoke.sh
 
   # spec: scripts/guest-vm.sh -- openbsd on a real runner: OpenBSD's own install image autoinstalled (amd64
   #       through OVMF under KVM, arm64 under TCG), the first boot set up single-user by guest-console.py, a

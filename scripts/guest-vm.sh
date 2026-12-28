@@ -14,7 +14,8 @@
 #          so the pin is the trust anchor. amd64 boots through the host's OVMF (else pkgsrc's edk2-x86_64-code.fd
 #          with edk2-i386-vars.fd; GUEST_OVMF names the code file, and its VARS twin is copied), arm64 through the firmware below, and with no seed: guest-console.py answers amd64's boot menu on the
 #          serial console (arm64's firmware console is serial already) and, as root, which the image lets log in there with no password, writes the
-#          run's key and host key; packages come from pkgsrc's binary packages with pkg_add. The freebsd image is
+#          run's key and host key; pkg_add uses cdn.netbsd.org unless GUEST_NETBSD_PKGSRC_HOST selects ftp.jaist.ac.jp.
+#          The freebsd image is
 #          FreeBSD's own BASIC-CLOUDINIT UFS qcow2.xz, fetched from upstream (guest_freebsd_pinned_mirrors:
 #          download.freebsd.org, then archive.freebsd.org and its mirror) and verified against
 #          the SHA-256 its guest-images.pin line pins, never against a checksum file read now; nothing is
@@ -344,7 +345,9 @@ bg g 'cat > /root/.guest-script' < "$script" || die "cannot copy $script into th
     #       (x86_64/11.1, aarch64/11.1); pkg_add of jq took 4s on pet (2026-12-23)
     # spec: https://man.openbsd.org/pkg_add.1 -- -I: no questions; the installer's /etc/installurl names the cdn
     (openbsd) printf '%s\n' 'if [ -n "$GUEST_PACKAGES" ]; then /usr/sbin/pkg_add -I $GUEST_PACKAGES > /dev/null; fi' ;;
-    (netbsd) printf '%s\n' 'if [ -n "$GUEST_PACKAGES" ]; then env PKG_PATH="https://cdn.netbsd.org/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -d_ -f1)/All" /usr/sbin/pkg_add $GUEST_PACKAGES > /dev/null; fi' ;;
+    (netbsd)
+      pkgsrc_host="$(guest_netbsd_pkgsrc_host)" || die "unsupported GUEST_NETBSD_PKGSRC_HOST" 64
+      printf 'if [ -n "$GUEST_PACKAGES" ]; then env PKG_PATH="https://%s/pub/pkgsrc/packages/NetBSD/$(uname -p)/$(uname -r | cut -d_ -f1)/All" /usr/sbin/pkg_add $GUEST_PACKAGES > /dev/null; fi\n' "$pkgsrc_host" ;;
   esac
   printf '%s\n' 'exec sh -e /root/.guest-script < /dev/null'
 } > "$T/runner"
