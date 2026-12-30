@@ -47,7 +47,7 @@ if [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ]; then
       pass "the full build prints a prefix holding libc++.a and libc++abi.a"
       echo "ok: built prefix $out holds lib/libc++.a and lib/libc++abi.a"
       printf '%s\n' 'void f() { try { throw 1; } catch (int) {} }' >"$T/pic.cpp"
-      if "$CL/bin/clang++" --no-default-config -rtlib=libgcc --unwindlib=libgcc -fPIC -nostdinc++ -isystem "$out/include/c++/v1" \
+      if "$CL/bin/clang++" --no-default-config --target=x86_64-unknown-linux-gnu -rtlib=libgcc --unwindlib=libgcc -fPIC -nostdinc++ -isystem "$out/include/c++/v1" \
         -shared -fuse-ld=lld --ld-path="$CL/bin/ld.lld" -nostdlib++ "$T/pic.cpp" "$out/lib/libc++.a" "$out/lib/libc++abi.a" \
         -o "$T/pic.so" 2>"$T/err"; then
         pass "a shared object links the built libc++.a and libc++abi.a"

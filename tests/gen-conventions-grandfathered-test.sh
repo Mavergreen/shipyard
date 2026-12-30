@@ -67,15 +67,15 @@ case "$2" in
   */recaulk.o) printf '0000000000000000 (__TEXT,__text) external ___cxa_uncaught_exceptions\n' ;;
 esac
 SH
-cat > "$work/bin/ar" <<'SH'
+cat > "$work/bin/llvm-ar" <<'SH'
 #!/bin/sh
 case "$1" in
   t) echo recaulk.o ;;
   x) printf '\317\372\355\376\014\000\000\001\000\000\000\000' > "$3" ;;
 esac
 SH
-chmod +x "$work/bin/lipo" "$work/bin/otool" "$work/bin/nm" "$work/bin/ar"
-LIPO="$work/bin/lipo"; OTOOL="$work/bin/otool"; NM="$work/bin/nm"; AR="$work/bin/ar"; export LIPO OTOOL NM AR
+chmod +x "$work/bin/lipo" "$work/bin/otool" "$work/bin/nm" "$work/bin/llvm-ar"
+LIPO="$work/bin/lipo"; OTOOL="$work/bin/otool"; NM="$work/bin/nm"; AR="$work/bin/llvm-ar"; export LIPO OTOOL NM AR
 STEVEDORE="$(sh "$here/../scripts/fetch_stevedore.sh")" || { echo "FAIL: fetch_stevedore.sh failed -- the generator reads each repo's released pkgs with it"; exit 1; }
 export STEVEDORE
 chmod +x "$work/bin/gh"

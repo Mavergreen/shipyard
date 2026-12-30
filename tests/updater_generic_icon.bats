@@ -14,6 +14,9 @@ mk() {
   cat > "$d/CMakeLists.txt" <<EOF
 cmake_minimum_required(VERSION 3.16)
 project(t LANGUAGES OBJC)
+if(NOT "${MK_REGISTRY:-}" STREQUAL "")
+  set(ENV{MAVERGREEN_PRODUCT_NAMES} "${MK_REGISTRY:-}")
+endif()
 include("${SHARED}/MavericksSparkle.cmake")
 mavericks_add_updater_app(
   PRODUCT $1
@@ -23,7 +26,6 @@ mavericks_add_updater_app(
 ${3:-}
 EOF
   objc_cmake_args "$SHARED"
-  [ -z "${MK_REGISTRY:-}" ] || export MAVERGREEN_PRODUCT_NAMES="$MK_REGISTRY"
   run objc_cmake -S "$d" -B "$d/b"
 }
 
