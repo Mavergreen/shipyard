@@ -116,3 +116,4 @@ ghidra dev.mavergreen.ghidra ghidra
 remill dev.mavergreen.remill remill
 ringbuoy dev.mavergreen.ringbuoy ringbuoy
 junie dev.mavergreen.junie junie
+hypervisor dev.mavergreen.hypervisor hypervisor
