@@ -1,0 +1,1 @@
+Allow 10.9 kern/queue.h register declarations in C++ kernel extension sources by passing -Wno-deprecated-register after -Werror.
