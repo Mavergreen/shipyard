@@ -1,1 +1,1 @@
-- `build-kext.sh`: compile `.cpp` kext sources with `clang++` (`-fno-rtti -fno-exceptions -fapple-kext`) and link `-lkmodc++ -lcc_kext` (C-only callers unchanged).
+build-kext.sh compiles .cpp kext sources with clang++ (-fno-rtti -fno-exceptions -fapple-kext) and links -lkmodc++ -lcc_kext; C-only callers are unchanged.
