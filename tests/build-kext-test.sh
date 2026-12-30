@@ -28,6 +28,7 @@ done
 echo built >"$out"
 S
 chmod +x "$T/cl/bin/clang"
+ln -s clang "$T/cl/bin/clang++"
 printf '#!/bin/sh\n' >"$T/cct/bin/ld"; chmod +x "$T/cct/bin/ld"
 : >"$T/src/a.c"; : >"$T/src/b.c"
 printf '<string>@RELEASE@</string>\n<string>@BUNDLE_VERSION@</string>\n' >"$T/src/Info.plist.in"
@@ -57,9 +58,16 @@ if asked 2 -c && asked 2 -mkernel && asked 2 -nostdinc && asked 2 -fvisibility=h
    asked 2 "-I$T/inc" && asked 2 '-DDEMO_VERSION="2612.26.1"' && asked 2 -Werror; then
   pass 'each source is compiled freestanding for the kernel, with the version macro a string'
 fi
-if asked 1 "--ld-path=$T/cct/bin/ld" && asked 1 -Wl,-kext && asked 1 -nostdlib && asked 1 -lkmod && asked 2 "$T/out/obj/a.o" && asked 2 "$T/out/obj/b.o"; then
-  pass "cctools' ld links every object with -kext and libkmod"
+if asked 1 "--ld-path=$T/cct/bin/ld" && asked 1 -Wl,-kext && asked 1 -nostdlib && asked 1 -lkmod && asked 0 -lkmodc++ && asked 2 "$T/out/obj/a.o" && asked 2 "$T/out/obj/b.o"; then
+  pass "cctools' ld links every C object with -kext and libkmod only"
 fi
+
+: >"$T/src/c.cpp"
+build "$T/out"
+if [ "$rc" = 0 ] && [ -f "$T/out/obj/c.o" ] && asked 1 -fno-rtti && asked 1 -fno-exceptions && asked 1 -fapple-kext && asked 1 -lkmodc++ && asked 1 -lcc_kext; then
+  pass 'C++ sources compile with kernel C++ flags and link libkmodc++ and libcc_kext'
+else fail "cpp build: exit $rc"; fi
+rm "$T/src/c.cpp"
 
 rm "$T/src/b.c"
 build "$T/out" -- '-DPATH="/a b"' -DGATE=14
@@ -98,6 +106,6 @@ for o in --clang22:bin/clang --cctools:bin/ld --include:directory; do
 done
 mkdir -p "$T/empty"; cp "$T/src/Info.plist.in" "$T/empty/"
 build --src "$T/empty" "$T/out"
-[ "$rc" = 1 ] && [ ! -s "$T/log" ] && grep -q 'no .c files' "$T/err" && pass 'a source directory with no C files is refused' || fail "empty src: exit $rc, want 1"
+[ "$rc" = 1 ] && [ ! -s "$T/log" ] && grep -q 'no .c or .cpp files' "$T/err" && pass 'a source directory with no C or C++ files is refused' || fail "empty src: exit $rc, want 1"
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }
