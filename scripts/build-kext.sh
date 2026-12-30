@@ -8,7 +8,7 @@
 #          YYMM.DD.N, and MACRO is defined as the same string for the sources. DIR/Info.plist.in is the bundle's
 #          Info.plist, with @RELEASE@ and @BUNDLE_VERSION@ replaced. --clang22 is fetch_clang22.sh's prefix, --cctools
 #          fetch_cctools.sh's, and --sdk a 10.9 SDK (default: fetch_sdk.sh's). Each CFLAG goes to every compile.
-#          C++ sources compile with clang++ and -fno-rtti -fno-exceptions -fapple-kext, and link -lkmodc++ -lcc_kext.
+#          C++ sources compile with clang++ and -std=gnu++11 -fno-rtti -fno-exceptions -fapple-kext, and link -lkmodc++ -lcc_kext.
 #          The same inputs at the same paths give the same bytes: __FILE__ puts --src, as given, in a panic string.
 #          Exit 1 on a refused version or input or a failed build, 2 on a usage error.
 #          Callers: Recaulk (RecaulkKPI.kext) and Ringbuoy (Ringbuoy.kext), which are C, and hypervisor (IOKit C++).
@@ -78,7 +78,7 @@ for cpp in "$SRC"/*.cpp; do
   has_cpp=1
   o="${cpp##*/}"
   "$CL/bin/clang++" --no-default-config "--target=x86_64-apple-macos$FLOOR" "-mmacosx-version-min=$FLOOR" -isysroot "$SDK" \
-    -mkernel -nostdinc -fno-builtin -fno-common -fvisibility=hidden -fno-rtti -fno-exceptions -fapple-kext "-I$KH" "-I$INC" "$@" \
+    -mkernel -nostdinc -fno-builtin -fno-common -fvisibility=hidden -std=gnu++11 -fno-rtti -fno-exceptions -fapple-kext "-I$KH" "-I$INC" "$@" \
     -DKERNEL -D__APPLE_CC__=6000 "-D$MACRO=\"$BV\"" -Wall -Wextra -Werror -O2 -c "$cpp" -o "$OUT/obj/${o%.cpp}.o" || die "$cpp did not compile"
 done
 sed -e "s/@RELEASE@/$VERSION/" -e "s/@BUNDLE_VERSION@/$BV/" "$SRC/Info.plist.in" > "$K/Contents/Info.plist"

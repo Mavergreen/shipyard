@@ -1,0 +1,1 @@
+build-kext.sh compiles .cpp kext sources with -std=gnu++11 so 10.9 Kernel.framework headers do not fail on -Wregister under Clang 22.
