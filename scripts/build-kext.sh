@@ -78,7 +78,7 @@ for cpp in "$SRC"/*.cpp; do
   has_cpp=1
   o="${cpp##*/}"
   "$CL/bin/clang++" --no-default-config "--target=x86_64-apple-macos$FLOOR" "-mmacosx-version-min=$FLOOR" -isysroot "$SDK" \
-    -mkernel -nostdinc -fno-builtin -fno-common -fvisibility=hidden -std=gnu++11 -fno-rtti -fno-exceptions -fapple-kext "-I$KH" "-I$INC" "$@" \
+    -mkernel -nostdinc -fno-builtin -fno-common -fvisibility=hidden -std=gnu++11 -fno-rtti -fno-exceptions -fno-use-cxa-atexit -fno-threadsafe-statics -fapple-kext "-I$KH" "-I$INC" "$@" \
     -DKERNEL -D__APPLE_CC__=6000 "-D$MACRO=\"$BV\"" -Wall -Wextra -Werror -Wno-deprecated-register -O2 -c "$cpp" -o "$OUT/obj/${o%.cpp}.o" || die "$cpp did not compile"
 done
 sed -e "s/@RELEASE@/$VERSION/" -e "s/@BUNDLE_VERSION@/$BV/" "$SRC/Info.plist.in" > "$K/Contents/Info.plist"
