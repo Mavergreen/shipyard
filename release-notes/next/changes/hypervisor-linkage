@@ -1,0 +1,1 @@
+Packages that require hypervisor can now link to its installed Hypervisor.framework.
