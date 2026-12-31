@@ -1,0 +1,1 @@
+Replacing and restoring system files now refuse symlink escapes, conflicting claims from other products, and mismatched links, and boot-kext uninstall cleanup waits until restoration succeeds.
