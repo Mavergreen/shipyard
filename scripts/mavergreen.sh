@@ -244,7 +244,7 @@ norm_abs() {
   while [ "$_na" != / ] && [ "${_na%/}" != "$_na" ]; do _na="${_na%/}"; done
   printf '%s\n' "$_na"
 }
-# Lexical normalization collapsing //, /./, and /../ even when directories do not exist yet.
+# spec: tests/mavergreen-helper-test.sh -- collapse //, /./, and /../ even when directories do not exist yet.
 lex_abs() {
   _la_in="$(norm_abs "$1")"
   case "$_la_in" in /*) ;; *) _la_in="/$_la_in" ;; esac

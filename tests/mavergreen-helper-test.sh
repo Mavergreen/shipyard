@@ -565,7 +565,6 @@ grep -q 'left unselected' "$w/err" || fail "uninstall says the member left is un
 [ ! -L "$T/bin/rl" ] || fail "a member whose manifest cannot be read gets no bare links"
 rm -rf "$T/rl2"; rm -f "$T"/bin/rl-*
 
-# Queue 432 / Workstream E: system-replace and system-restore parent_in_root checks.
 mkproduct repescape repescape "" bin/re
 "$PB" -c "Add :replaces dict" -c "Add :replaces:/usr/repesc/re string bin/re" "$T/repescape/mavergreen.plist"
 mkdir -p "$w/outside-re"
@@ -689,8 +688,6 @@ grep -q 'outside' "$w/err" || fail "system-restore loop 2 refusal must explain p
   || fail "a refused loop 2 remove must leave the outside link and .replaced untouched"
 rm "$V/usr/rstl2"
 
-# Queue 432 / §12: for a --boot-kext wrapper beside system-replace, refuse_if_depended_on runs first,
-# then system-restore runs BEFORE pre-uninstall.product and kext-sig-exception remove.
 mkproduct kextrep kextrep "" bin/kr
 "$PB" -c "Add :replaces dict" -c "Add :replaces:/usr/bin/kr string bin/kr" "$T/kextrep/mavergreen.plist"
 echo apple-kr > "$V/usr/bin/kr"
@@ -750,7 +747,6 @@ grep -qx 'product-hook link=no' "$w/kr-order.log" \
   || fail "pre-uninstall.product must run after system-restore restored the original: $(cat "$w/kr-order.log")"
 [ "$(cat "$_xl")" = exception-removed ] || fail "boot-kext cleanup must still run after system-restore succeeds"
 
-# Queue 432 / Slice 2: cross-product path-claim refusal in do_system_replace (pass 1).
 mkproduct clalpha clalpha "" bin/shd
 "$PB" -c "Add :replaces dict" -c "Add :replaces:/usr/bin/shd string bin/shd" "$T/clalpha/mavergreen.plist"
 echo apple-shd > "$V/usr/bin/shd"
@@ -772,14 +768,12 @@ grep -qF 'clalpha' "$w/err" && grep -qF '/usr/bin/shd' "$w/err" || fail "claim r
 [ "$(readlink "$V/usr/bin/shd")" = /usr/local/mavergreen/clalpha/bin/shd ] \
   || fail "a refused cross-product claim must leave the owning product's link untouched"
 
-# Empty legacy .replaced marker must still refuse via manifest/backup.
 : > "$T/var/system-replace/clalpha/.replaced"
 rc=0; mg system-replace clbeta 2>"$w/err" || rc=$?
 [ "$rc" -ne 0 ] || fail "system-replace must refuse a path claimed by another product even with an empty .replaced"
 [ "$(cat "$V/usr/bin/oth")" = apple-oth ] && [ ! -e "$T/var/system-replace/clbeta" ] \
   || fail "empty-marker claim refusal must change nothing"
 
-# Symlinked foreign .replaced marker must fail closed.
 mkproduct clgamma clgamma "" bin/gm
 "$PB" -c "Add :replaces dict" -c "Add :replaces:/usr/bin/gm string bin/gm" "$T/clgamma/mavergreen.plist"
 echo apple-gm > "$V/usr/bin/gm"
@@ -793,7 +787,6 @@ grep -q 'symlink' "$w/err" || fail "symlinked foreign .replaced refusal must say
 [ "$(cat "$V/usr/bin/gm")" = apple-gm ] && [ ! -e "$T/var/system-replace/clgamma" ] \
   || fail "symlinked foreign .replaced refusal must change nothing"
 
-# Unreadable foreign .replaced marker must fail closed (skipped as root, where chmod 000 stays readable).
 if [ "$(id -u)" -ne 0 ]; then
   chmod 000 "$T/var/system-replace/clalpha/.replaced"
   rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
@@ -803,7 +796,6 @@ if [ "$(id -u)" -ne 0 ]; then
     || fail "unreadable foreign .replaced refusal must change nothing"
 fi
 
-# Symlinked foreign replacement directory must fail closed.
 mv "$T/var/system-replace/clalpha" "$w/alpha-sr-dir"
 ln -s "$w/alpha-sr-dir" "$T/var/system-replace/clalpha"
 rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
@@ -813,7 +805,6 @@ mv "$w/alpha-sr-dir" "$T/var/system-replace/clalpha"
 [ "$(cat "$V/usr/bin/gm")" = apple-gm ] && [ ! -e "$T/var/system-replace/clgamma" ] \
   || fail "symlinked foreign replacement dir refusal must change nothing"
 
-# Foreign /usr/local/mavergreen symlink (absolute, unnormalized, .., and relative) must be refused.
 mkproduct cllink cllink "" bin/lk
 "$PB" -c "Add :replaces dict" -c "Add :replaces:/usr/bin/lk string bin/lk" "$T/cllink/mavergreen.plist"
 for _badlink in \
@@ -831,7 +822,6 @@ for _badlink in \
 done
 rm "$V/usr/bin/lk"
 
-# Foreign .replaced without trailing newline, malformed entry, corrupt manifest, unreadable sr root, and backup-only entry.
 mkdir -p "$T/var/system-replace/clnonl"
 printf '/usr/bin/gm' > "$T/var/system-replace/clnonl/.replaced"
 rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
@@ -868,21 +858,18 @@ if [ "$(id -u)" -ne 0 ]; then
     || fail "unreadable var/system-replace root must fail closed: $(cat "$w/err")"
 fi
 
-# Non-canonical conflicting path (//) must still refuse.
 mkproduct clslash clslash "" bin/sl
 "$PB" -c "Add :replaces dict" -c "Add :replaces:/usr//bin/shd string bin/sl" "$T/clslash/mavergreen.plist"
 rc=0; mg system-replace clslash 2>"$w/err" || rc=$?
 [ "$rc" -ne 0 ] && grep -qF 'clalpha' "$w/err" \
   || fail "non-canonical duplicate-slash path must still refuse foreign claim: $(cat "$w/err")"
 
-# Clean up clalpha; verify clbeta can claim /usr/bin/shd once clalpha releases it.
 mg system-restore clalpha || fail "setup: restore clalpha"
 [ "$(cat "$V/usr/bin/shd")" = apple-shd ] || fail "clalpha restore puts original back"
 mg system-replace clbeta || fail "clbeta must be allowed to claim /usr/bin/shd once clalpha releases it"
 [ "$(readlink "$V/usr/bin/shd")" = /usr/local/mavergreen/clbeta/bin/shd ] || fail "clbeta link placed after clalpha release"
 mg system-restore clbeta || fail "cleanup: restore clbeta"
 
-# Queue 432 / Slice 2: exact-target link check in do_system_restore (before modifying target/backup).
 mkproduct exrest exrest "" bin/ex1 bin/ex2 bin/other
 "$PB" -c "Add :replaces dict" \
       -c "Add :replaces:/usr/bin/ex1 string bin/ex1" \
@@ -908,7 +895,6 @@ mg system-restore exrest || fail "system-restore succeeds once expected link tar
 [ "$(cat "$V/usr/bin/ex1")" = apple-ex1 ] && [ "$(cat "$V/usr/bin/ex2")" = apple-ex2 ] \
   || fail "system-restore puts both originals back"
 
-# Exact-target link check also covers loop 2 (manifest entry with no saved original).
 mkproduct exnoorig exnoorig "" bin/eo1 bin/eo2 bin/eoother
 "$PB" -c "Add :replaces dict" \
       -c "Add :replaces:/usr/bin/eo1 string bin/eo1" \
