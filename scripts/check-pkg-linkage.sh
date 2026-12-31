@@ -8,7 +8,9 @@
 #          requires (scripts/lib/requires.sh, read with fetch_stevedore.sh's stevedore) the declared
 #          requires. A load (load, weak, reexport, upward or lazy) must resolve, following payload
 #          symlinks, to a payload file, to a path under /usr/local/mavergreen/REQ/ for a declared
-#          require REQ, or to /usr/lib or /System. @loader_path is the loading file's directory;
+#          require REQ, or to /usr/lib or /System. A plain hypervisor requirement also permits
+#          the exact absolute install name of its Versions/A framework binary for host loads.
+#          @loader_path is the loading file's directory;
 #          @executable_path each payload executable whose loading chain reaches the file, else the
 #          executables of its nearest enclosing bundle's Contents/MacOS, else nothing; @rpath/NAME is
 #          tried under every rpath of the file and of each payload Mach-O that loads it, transitively,
@@ -319,6 +321,7 @@ awk -F "$TAB" -v reqs="$reqs" -v preqs="$preqs" -v own="$own" -v defer="$defer" 
         if (norm(v) ~ /^\/(usr\/lib|System)\// || prefixok(mgprod(norm(v)), k) || reqpub(norm(v))) return 1
         WHY = "a link-only target slice loads only /usr/lib, /System or a registered product'"'"'s prefix"; return 0
       }
+      if (("hypervisor" in ispreq) && v == "/Library/Frameworks/Hypervisor.framework/Versions/A/Hypervisor") return 1
       return tryp(v, k)
     }
     if (v ~ /^@loader_path(\/|$)/) return tryp(dirn(F) "/" substr(v, 13), k)

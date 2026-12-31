@@ -175,6 +175,21 @@ plist "$P"
 judge 1 "an absolute load into an undeclared product" "leads into /usr/local/mavergreen/clang22/, a product neither"
 echo "ok: rpaths lead into the payload or a declared require, once each"
 
+HV=/Library/Frameworks/Hypervisor.framework/Versions/A/Hypervisor
+fresh; lib $W/lib/libx.dylib "$HV"; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+plist "$P"
+judge 1 "undeclared Hypervisor" "load $HV does not resolve"
+plist "$P" x86_64:hypervisor
+sed 's/<key>requires<\/key>/<key>requires-on-host<\/key>/' "$P" > "$w/scoped"
+mv "$w/scoped" "$P"
+judge 1 "host-scoped Hypervisor" "load $HV does not resolve"
+plist "$P" hypervisor
+judge 0 "plain Hypervisor requirement" "requires hypervisor"
+fresh; lib $W/lib/libx.dylib "${HV}Other"; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
+judge 1 "a sibling of the required Hypervisor binary" "load ${HV}Other does not resolve"
+plist "$P"
+echo "ok: only the exact Hypervisor install name with a plain requirement"
+
 U=/usr/local/lib/libx.dylib
 upstream() {  # $1 = yes to place the payload's symlink at $U
   fresh; lib $W/lib/libx.dylib $U; tool $W/bin/tool "$w/p/$W/lib/libx.dylib"
