@@ -1,1 +1,1 @@
-Compile C++ kernel extension sources with -fno-use-cxa-atexit and -fno-threadsafe-statics so IOKit MetaClass objects do not reference ___cxa_atexit on 10.9.
+Compile C++ kernel extension sources without C++ atexit or thread-safe static guard calls so IOKit classes link cleanly on Mac OS X 10.9.
