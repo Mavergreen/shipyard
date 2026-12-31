@@ -64,7 +64,7 @@ fi
 
 : >"$T/src/c.cpp"
 build "$T/out"
-if [ "$rc" = 0 ] && [ -f "$T/out/obj/c.o" ] && asked 1 -std=gnu++11 && asked 1 -fno-rtti && asked 1 -fno-exceptions && asked 1 -fapple-kext && asked 1 -lkmodc++ && asked 1 -lcc_kext; then
+if [ "$rc" = 0 ] && [ -f "$T/out/obj/c.o" ] && asked 1 -std=gnu++11 && asked 1 -fno-rtti && asked 1 -fno-exceptions && asked 1 -fno-use-cxa-atexit && asked 1 -fno-threadsafe-statics && asked 1 -fapple-kext && asked 1 -disable-atexit-based-global-dtor-lowering && asked 1 -lkmodc++ && asked 1 -lcc_kext; then
   pass 'C++ sources compile with kernel C++ flags and link libkmodc++ and libcc_kext'
 else fail "cpp build: exit $rc"; fi
 rm "$T/src/c.cpp"

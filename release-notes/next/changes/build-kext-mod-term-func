@@ -1,0 +1,1 @@
+C++ kernel extensions now emit native Mach-O module terminator tables instead of lowering global destructors to unavailable atexit calls.
