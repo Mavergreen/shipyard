@@ -248,6 +248,8 @@ do_system_replace() {
     *) die "system-replace is 10.9-only; this volume is macOS ${_pv:-unknown}, where /usr/bin belongs to the sealed system volume" ;;
   esac
   _b="$MG/var/system-replace/$1"
+  parent_dir_in_root "$_b" || die "refusing system-replace for $1 -- backup parent resolves outside $ROOT"
+  [ ! -L "$_b" ] || die "refusing system-replace for $1 -- backup path $_b is a symlink"
   _entries="$(replaces "$1")"
   while IFS="	" read -r _abs _rel; do
     [ -n "$_abs" ] || continue
@@ -256,6 +258,8 @@ do_system_replace() {
     is_real_dir "$MG/$1/$_rel" \
       && die "$1 declares $_abs -> $_rel, but $_rel is a directory; system-replace swaps files and symlinks only"
     _want="/usr/local/mavergreen/$1/$_rel"; _cur="$R$_abs"
+    parent_dir_in_root "$_cur" || die "refusing to replace $_abs -- its parent directory resolves outside $ROOT"
+    parent_dir_in_root "$_b$_abs" || die "refusing to back up $_abs -- its backup parent resolves outside $ROOT"
     is_real_dir "$_cur" \
       && die "$1 declares $_abs -> $_rel, but $_abs is a directory; system-replace swaps files and symlinks only"
     if [ -L "$_cur" ] && [ "$(readlink "$_cur")" = "$_want" ]; then continue; fi
@@ -270,6 +274,10 @@ EOF
     [ -n "$_abs" ] || continue
     _want="/usr/local/mavergreen/$1/$_rel"; _cur="$R$_abs"
     if [ -L "$_cur" ] && [ "$(readlink "$_cur")" = "$_want" ]; then continue; fi
+    parent_dir_in_root "$_b" || die "refusing system-replace for $1 -- backup parent resolves outside $ROOT"
+    [ ! -L "$_b" ] || die "refusing system-replace for $1 -- backup path $_b is a symlink"
+    parent_dir_in_root "$_cur" || die "refusing to replace $_abs -- its parent directory resolves outside $ROOT"
+    parent_dir_in_root "$_b$_abs" || die "refusing to back up $_abs -- its backup parent resolves outside $ROOT"
     if [ -e "$_cur" ] || [ -L "$_cur" ]; then
       mkdir -p "$(dirname "$_b$_abs")"; mv "$_cur" "$_b$_abs"
     fi
@@ -282,6 +290,11 @@ do_system_restore() {
   need_product "$1"
   need_pb system-restore
   _b="$MG/var/system-replace/$1"
+  parent_dir_in_root "$_b" || { echo "mavergreen: refusing system-restore for $1 -- backup parent resolves outside $ROOT" >&2; return 1; }
+  if [ -L "$_b" ]; then
+    echo "mavergreen: refusing system-restore for $1 -- backup path $_b is a symlink" >&2
+    return 1
+  fi
   _entries="$(replaces "$1")"
   _want_prefix="/usr/local/mavergreen/$1/"
   _rfail=0
@@ -292,6 +305,26 @@ do_system_restore() {
   while IFS= read -r _relpath; do
     [ -n "$_relpath" ] || continue
     _abs="/$_relpath"; _cur="$R$_abs"
+    if ! replace_shape_ok "$_abs" "$_relpath"; then
+      echo "mavergreen: refusing to restore unsafe backup path '$_relpath'" >&2
+      _rfail=1
+      continue
+    fi
+    if [ -L "$_b$_abs" ] && [ -d "$_b$_abs" ]; then
+      echo "mavergreen: refusing to restore $_abs -- backup entry is a symlink to a directory" >&2
+      _rfail=1
+      continue
+    fi
+    if ! parent_dir_in_root "$_b$_abs"; then
+      echo "mavergreen: refusing to restore $_abs -- its backup parent resolves outside $ROOT" >&2
+      _rfail=1
+      continue
+    fi
+    if ! parent_dir_in_root "$_cur"; then
+      echo "mavergreen: refusing to restore $_abs -- its parent directory resolves outside $ROOT" >&2
+      _rfail=1
+      continue
+    fi
     if owns_replace_link "$_cur" "$_want_prefix"; then rm -f "$_cur" 2>/dev/null || true; fi
     if [ -e "$_cur" ] || [ -L "$_cur" ]; then
       echo "mavergreen: $_abs still exists after removing $1's link; keeping the saved original" >&2
@@ -312,6 +345,11 @@ EOF
       continue
     fi
     _cur="$R$_abs"
+    if ! parent_dir_in_root "$_cur"; then
+      echo "mavergreen: refusing to remove $_abs -- its parent directory resolves outside $ROOT" >&2
+      _rfail=1
+      continue
+    fi
     if owns_replace_link "$_cur" "$_want_prefix"; then
       rm -f "$_cur" || { echo "mavergreen: could not remove $_abs" >&2; _rfail=1; }
     fi
@@ -356,6 +394,26 @@ parent_in_root() {
   _pr_real="$(cd -P "$_pr_dir" 2>/dev/null && pwd -P)" || return 1
   _pr_root="$(cd -P "$R/" 2>/dev/null && pwd -P)" || return 1
   case "$_pr_real/" in "${_pr_root%/}/"*) return 0 ;; esac
+  return 1
+}
+parent_dir_in_root() {
+  _pdr_dir="$(dirname "$1")"
+  if [ -d "$_pdr_dir" ]; then
+    parent_in_root "$1"
+    return $?
+  fi
+  [ ! -L "$_pdr_dir" ] || return 1
+  _pdr_p="$_pdr_dir"
+  while [ -n "$_pdr_p" ] && [ "$_pdr_p" != / ] && [ ! -d "$_pdr_p" ]; do
+    [ ! -L "$_pdr_p" ] || return 1
+    case "$_pdr_p" in
+      */*) _pdr_p="${_pdr_p%/*}"; [ -n "$_pdr_p" ] || _pdr_p=/ ;;
+      *) return 1 ;;
+    esac
+  done
+  _pdr_real="$(cd -P "$_pdr_p" 2>/dev/null && pwd -P)" || return 1
+  _pdr_root="$(cd -P "$R/" 2>/dev/null && pwd -P)" || return 1
+  case "$_pdr_real/" in "${_pdr_root%/}/"*) return 0 ;; esac
   return 1
 }
 remove_outside() {
@@ -415,11 +473,16 @@ run_pre_uninstall_hook() {
   trap : INT
   MAVERGREEN_ROOT="$ROOT" MAVERGREEN_PRODUCT="$1" "$_puh" || _puh_rc=$?
   trap - INT
+  _puh_after="${2:-}"
+  _puh_note="uninstall stopped, nothing removed"
+  if [ "$_puh_after" = after-restore ]; then
+    _puh_note="system files were already restored; product not removed"
+  fi
   [ "$_puh_rc" -eq 0 ] || {
     if [ "$_puh_rc" -gt 128 ]; then
-      die "$1's pre-uninstall hook ($_puh) was cancelled (status $_puh_rc); uninstall stopped, nothing removed" "$_puh_rc"
+      die "$1's pre-uninstall hook ($_puh) was cancelled (status $_puh_rc); $_puh_note" "$_puh_rc"
     else
-      die "$1's pre-uninstall hook ($_puh) failed (status $_puh_rc); uninstall stopped, nothing removed" "$_puh_rc"
+      die "$1's pre-uninstall hook ($_puh) failed (status $_puh_rc); $_puh_note" "$_puh_rc"
     fi
   }
 }
@@ -483,14 +546,31 @@ refuse_if_depended_on() {
   } >&2
   exit 1
 }
+is_boot_kext_hook() {
+  _bkh="$MG/$1/libexec/mavergreen/pre-uninstall"
+  _bkh_pi=0; parent_in_root "$_bkh" || _bkh_pi=$?
+  [ "$_bkh_pi" -eq 0 ] || return 1
+  [ ! -L "$_bkh" ] && [ -f "$_bkh" ] && [ -x "$_bkh" ] || return 1
+  grep -qxF '# spec: shipyard scripts/stage_product.sh --boot-kext -- removes the ids it listed in OSKextSigExceptionList' "$_bkh" 2>/dev/null
+}
 do_uninstall() {
   need_product "$1"
   if [ -f "$MG/var/system-replace/$1/.replaced" ]; then need_pb "uninstalling a system-replaced product"; fi
   refuse_if_depended_on "$1"
-  run_pre_uninstall_hook "$1"
-  if [ -f "$MG/var/system-replace/$1/.replaced" ]; then
-    do_system_restore "$1" \
-      || die "system-restore failed for $1; uninstall stopped before removing anything else -- fix it, then retry"
+  if is_boot_kext_hook "$1"; then
+    if [ -f "$MG/var/system-replace/$1/.replaced" ]; then
+      do_system_restore "$1" \
+        || die "system-restore failed for $1; uninstall stopped before removing anything else -- fix it, then retry"
+      run_pre_uninstall_hook "$1" after-restore
+    else
+      run_pre_uninstall_hook "$1"
+    fi
+  else
+    run_pre_uninstall_hook "$1"
+    if [ -f "$MG/var/system-replace/$1/.replaced" ]; then
+      do_system_restore "$1" \
+        || die "system-restore failed for $1; uninstall stopped before removing anything else -- fix it, then retry"
+    fi
   fi
   _g="$(group_of "$1")"; _id="$(mf "$1" identifier)"
   _failed=0
