@@ -750,4 +750,182 @@ grep -qx 'product-hook link=no' "$w/kr-order.log" \
   || fail "pre-uninstall.product must run after system-restore restored the original: $(cat "$w/kr-order.log")"
 [ "$(cat "$_xl")" = exception-removed ] || fail "boot-kext cleanup must still run after system-restore succeeds"
 
+# Queue 432 / Slice 2: cross-product path-claim refusal in do_system_replace (pass 1).
+mkproduct clalpha clalpha "" bin/shd
+"$PB" -c "Add :replaces dict" -c "Add :replaces:/usr/bin/shd string bin/shd" "$T/clalpha/mavergreen.plist"
+echo apple-shd > "$V/usr/bin/shd"
+mg system-replace clalpha || fail "setup: system-replace clalpha must succeed"
+grep -qxF /usr/bin/shd "$T/var/system-replace/clalpha/.replaced" \
+  || fail "system-replace must record canonical replaced paths in .replaced"
+
+mkproduct clbeta clbeta "" bin/oth bin/shd
+"$PB" -c "Add :replaces dict" \
+      -c "Add :replaces:/usr/bin/oth string bin/oth" \
+      -c "Add :replaces:/usr/bin/shd string bin/shd" "$T/clbeta/mavergreen.plist"
+echo apple-oth > "$V/usr/bin/oth"
+rc=0; mg system-replace clbeta 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] || fail "system-replace must refuse a path already claimed by another product"
+grep -qF 'clalpha' "$w/err" && grep -qF '/usr/bin/shd' "$w/err" || fail "claim refusal must name owner and path: $(cat "$w/err")"
+[ "$(cat "$V/usr/bin/oth")" = apple-oth ] && [ ! -L "$V/usr/bin/oth" ] \
+  || fail "a refused cross-product claim must change no earlier target"
+[ ! -e "$T/var/system-replace/clbeta" ] || fail "a refused cross-product claim must leave no .replaced marker"
+[ "$(readlink "$V/usr/bin/shd")" = /usr/local/mavergreen/clalpha/bin/shd ] \
+  || fail "a refused cross-product claim must leave the owning product's link untouched"
+
+# Empty legacy .replaced marker must still refuse via manifest/backup.
+: > "$T/var/system-replace/clalpha/.replaced"
+rc=0; mg system-replace clbeta 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] || fail "system-replace must refuse a path claimed by another product even with an empty .replaced"
+[ "$(cat "$V/usr/bin/oth")" = apple-oth ] && [ ! -e "$T/var/system-replace/clbeta" ] \
+  || fail "empty-marker claim refusal must change nothing"
+
+# Symlinked foreign .replaced marker must fail closed.
+mkproduct clgamma clgamma "" bin/gm
+"$PB" -c "Add :replaces dict" -c "Add :replaces:/usr/bin/gm string bin/gm" "$T/clgamma/mavergreen.plist"
+echo apple-gm > "$V/usr/bin/gm"
+mv "$T/var/system-replace/clalpha/.replaced" "$w/alpha-replaced"
+ln -s "$w/alpha-replaced" "$T/var/system-replace/clalpha/.replaced"
+rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
+rm "$T/var/system-replace/clalpha/.replaced"
+mv "$w/alpha-replaced" "$T/var/system-replace/clalpha/.replaced"
+[ "$rc" -ne 0 ] || fail "system-replace must fail closed on a symlinked foreign .replaced marker"
+grep -q 'symlink' "$w/err" || fail "symlinked foreign .replaced refusal must say symlink: $(cat "$w/err")"
+[ "$(cat "$V/usr/bin/gm")" = apple-gm ] && [ ! -e "$T/var/system-replace/clgamma" ] \
+  || fail "symlinked foreign .replaced refusal must change nothing"
+
+# Unreadable foreign .replaced marker must fail closed (skipped as root, where chmod 000 stays readable).
+if [ "$(id -u)" -ne 0 ]; then
+  chmod 000 "$T/var/system-replace/clalpha/.replaced"
+  rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
+  chmod 644 "$T/var/system-replace/clalpha/.replaced"
+  [ "$rc" -ne 0 ] || fail "system-replace must fail closed on an unreadable foreign .replaced marker"
+  [ "$(cat "$V/usr/bin/gm")" = apple-gm ] && [ ! -e "$T/var/system-replace/clgamma" ] \
+    || fail "unreadable foreign .replaced refusal must change nothing"
+fi
+
+# Symlinked foreign replacement directory must fail closed.
+mv "$T/var/system-replace/clalpha" "$w/alpha-sr-dir"
+ln -s "$w/alpha-sr-dir" "$T/var/system-replace/clalpha"
+rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
+rm "$T/var/system-replace/clalpha"
+mv "$w/alpha-sr-dir" "$T/var/system-replace/clalpha"
+[ "$rc" -ne 0 ] || fail "system-replace must fail closed on a symlinked foreign replacement dir"
+[ "$(cat "$V/usr/bin/gm")" = apple-gm ] && [ ! -e "$T/var/system-replace/clgamma" ] \
+  || fail "symlinked foreign replacement dir refusal must change nothing"
+
+# Foreign /usr/local/mavergreen symlink (absolute, unnormalized, .., and relative) must be refused.
+mkproduct cllink cllink "" bin/lk
+"$PB" -c "Add :replaces dict" -c "Add :replaces:/usr/bin/lk string bin/lk" "$T/cllink/mavergreen.plist"
+for _badlink in \
+  /usr/local/mavergreen/clalpha/bin/shd \
+  /usr//local/mavergreen/clalpha/bin/shd \
+  /usr/local/mavergreen/../mavergreen/clalpha/bin/shd \
+  ../local/mavergreen/clalpha/bin/shd; do
+  rm -f "$V/usr/bin/lk"
+  ln -s "$_badlink" "$V/usr/bin/lk"
+  rc=0; mg system-replace cllink 2>"$w/err" || rc=$?
+  [ "$rc" -ne 0 ] || fail "system-replace must refuse foreign symlink $_badlink"
+  grep -qF '/usr/local/mavergreen/' "$w/err" || fail "foreign-symlink refusal for $_badlink must mention /usr/local/mavergreen/: $(cat "$w/err")"
+  [ "$(readlink "$V/usr/bin/lk")" = "$_badlink" ] && [ ! -e "$T/var/system-replace/cllink" ] \
+    || fail "refused foreign symlink $_badlink must remain intact with no .replaced marker"
+done
+rm "$V/usr/bin/lk"
+
+# Foreign .replaced without trailing newline, malformed entry, corrupt manifest, unreadable sr root, and backup-only entry.
+mkdir -p "$T/var/system-replace/clnonl"
+printf '/usr/bin/gm' > "$T/var/system-replace/clnonl/.replaced"
+rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] && grep -qF 'clnonl' "$w/err" \
+  || fail "foreign .replaced without trailing newline must still refuse claim: $(cat "$w/err")"
+rm -rf "$T/var/system-replace/clnonl"
+
+mkdir -p "$T/var/system-replace/clbadm"
+printf '/usr/bin/../evil\n' > "$T/var/system-replace/clbadm/.replaced"
+rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] && grep -q 'malformed' "$w/err" \
+  || fail "malformed foreign .replaced must fail closed: $(cat "$w/err")"
+rm -rf "$T/var/system-replace/clbadm"
+
+mkdir -p "$T/var/system-replace/clcorrupt" "$T/clcorrupt"
+printf 'NOT A PLIST\n' > "$T/clcorrupt/mavergreen.plist"
+rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] && grep -q 'cannot be parsed' "$w/err" \
+  || fail "corrupt foreign manifest must fail closed: $(cat "$w/err")"
+rm -rf "$T/var/system-replace/clcorrupt" "$T/clcorrupt"
+
+mkdir -p "$T/var/system-replace/clbkonly/usr/bin"
+echo saved-only > "$T/var/system-replace/clbkonly/usr/bin/gm"
+rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] && grep -qF 'clbkonly' "$w/err" \
+  || fail "foreign backup file without .replaced or manifest must still refuse claim: $(cat "$w/err")"
+rm -rf "$T/var/system-replace/clbkonly"
+
+if [ "$(id -u)" -ne 0 ]; then
+  chmod 000 "$T/var/system-replace"
+  rc=0; mg system-replace clgamma 2>"$w/err" || rc=$?
+  chmod 755 "$T/var/system-replace"
+  [ "$rc" -ne 0 ] && grep -qE 'unreadable|backup parent' "$w/err" \
+    || fail "unreadable var/system-replace root must fail closed: $(cat "$w/err")"
+fi
+
+# Non-canonical conflicting path (//) must still refuse.
+mkproduct clslash clslash "" bin/sl
+"$PB" -c "Add :replaces dict" -c "Add :replaces:/usr//bin/shd string bin/sl" "$T/clslash/mavergreen.plist"
+rc=0; mg system-replace clslash 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] && grep -qF 'clalpha' "$w/err" \
+  || fail "non-canonical duplicate-slash path must still refuse foreign claim: $(cat "$w/err")"
+
+# Clean up clalpha; verify clbeta can claim /usr/bin/shd once clalpha releases it.
+mg system-restore clalpha || fail "setup: restore clalpha"
+[ "$(cat "$V/usr/bin/shd")" = apple-shd ] || fail "clalpha restore puts original back"
+mg system-replace clbeta || fail "clbeta must be allowed to claim /usr/bin/shd once clalpha releases it"
+[ "$(readlink "$V/usr/bin/shd")" = /usr/local/mavergreen/clbeta/bin/shd ] || fail "clbeta link placed after clalpha release"
+mg system-restore clbeta || fail "cleanup: restore clbeta"
+
+# Queue 432 / Slice 2: exact-target link check in do_system_restore (before modifying target/backup).
+mkproduct exrest exrest "" bin/ex1 bin/ex2 bin/other
+"$PB" -c "Add :replaces dict" \
+      -c "Add :replaces:/usr/bin/ex1 string bin/ex1" \
+      -c "Add :replaces:/usr/bin/ex2 string bin/ex2" "$T/exrest/mavergreen.plist"
+echo apple-ex1 > "$V/usr/bin/ex1"
+echo apple-ex2 > "$V/usr/bin/ex2"
+mg system-replace exrest || fail "setup: system-replace exrest must succeed"
+rm "$V/usr/bin/ex2"
+ln -s /usr/local/mavergreen/exrest/bin/other "$V/usr/bin/ex2"
+rc=0; mg system-restore exrest 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] || fail "system-restore must refuse a symlink pointing to an unrelated file inside the same product"
+grep -q 'bin/other' "$w/err" && grep -q 'bin/ex2' "$w/err" \
+  || fail "exact-target refusal must name both actual and expected targets: $(cat "$w/err")"
+[ "$(readlink "$V/usr/bin/ex1")" = /usr/local/mavergreen/exrest/bin/ex1 ] \
+  && [ "$(readlink "$V/usr/bin/ex2")" = /usr/local/mavergreen/exrest/bin/other ] \
+  && [ -f "$T/var/system-replace/exrest/usr/bin/ex1" ] \
+  && [ -f "$T/var/system-replace/exrest/usr/bin/ex2" ] \
+  && [ -f "$T/var/system-replace/exrest/.replaced" ] \
+  || fail "exact-target refusal must stop before modifying any earlier target or backup"
+rm "$V/usr/bin/ex2"
+ln -s /usr/local/mavergreen/exrest/bin/ex2 "$V/usr/bin/ex2"
+mg system-restore exrest || fail "system-restore succeeds once expected link target is in place"
+[ "$(cat "$V/usr/bin/ex1")" = apple-ex1 ] && [ "$(cat "$V/usr/bin/ex2")" = apple-ex2 ] \
+  || fail "system-restore puts both originals back"
+
+# Exact-target link check also covers loop 2 (manifest entry with no saved original).
+mkproduct exnoorig exnoorig "" bin/eo1 bin/eo2 bin/eoother
+"$PB" -c "Add :replaces dict" \
+      -c "Add :replaces:/usr/bin/eo1 string bin/eo1" \
+      -c "Add :replaces:/usr/bin/eo2 string bin/eo2" "$T/exnoorig/mavergreen.plist"
+echo apple-eo1 > "$V/usr/bin/eo1"
+mg system-replace exnoorig || fail "setup: system-replace exnoorig must succeed"
+rm "$V/usr/bin/eo2"
+ln -s /usr/local/mavergreen/exnoorig/bin/eoother "$V/usr/bin/eo2"
+rc=0; mg system-restore exnoorig 2>"$w/err" || rc=$?
+[ "$rc" -ne 0 ] || fail "system-restore must refuse a no-backup entry pointing to an unrelated file inside the same product"
+[ "$(readlink "$V/usr/bin/eo1")" = /usr/local/mavergreen/exnoorig/bin/eo1 ] \
+  && [ "$(readlink "$V/usr/bin/eo2")" = /usr/local/mavergreen/exnoorig/bin/eoother ] \
+  && [ -f "$T/var/system-replace/exnoorig/usr/bin/eo1" ] \
+  && [ -f "$T/var/system-replace/exnoorig/.replaced" ] \
+  || fail "no-backup exact-target refusal must stop before modifying any earlier target or backup"
+rm "$V/usr/bin/eo2"
+ln -s /usr/local/mavergreen/exnoorig/bin/eo2 "$V/usr/bin/eo2"
+mg system-restore exnoorig || fail "system-restore succeeds once no-backup link matches expected target"
+
 echo "PASS: mavergreen-helper"

@@ -239,6 +239,156 @@ is_real_dir() {
   [ -d "$1" ] || return 1
   [ ! -L "$1" ]
 }
+norm_abs() {
+  _na="$(printf '%s' "$1" | sed -e 's|//*|/|g')"
+  while [ "$_na" != / ] && [ "${_na%/}" != "$_na" ]; do _na="${_na%/}"; done
+  printf '%s\n' "$_na"
+}
+# Lexical normalization collapsing //, /./, and /../ even when directories do not exist yet.
+lex_abs() {
+  _la_in="$(norm_abs "$1")"
+  case "$_la_in" in /*) ;; *) _la_in="/$_la_in" ;; esac
+  _la_out=""
+  _la_rest="${_la_in#/}"
+  while [ -n "$_la_rest" ]; do
+    case "$_la_rest" in
+      */*) _la_seg="${_la_rest%%/*}"; _la_rest="${_la_rest#*/}" ;;
+      *) _la_seg="$_la_rest"; _la_rest="" ;;
+    esac
+    case "$_la_seg" in
+      ''|.) continue ;;
+      ..)
+        case "$_la_out" in
+          */*) _la_out="${_la_out%/*}" ;;
+          *) _la_out="" ;;
+        esac ;;
+      *) _la_out="${_la_out}/$_la_seg" ;;
+    esac
+  done
+  printf '%s\n' "${_la_out:-/}"
+}
+is_mavergreen_symlink() {
+  _ims_cur="$1"
+  _ims_rl="$2"
+  _ims_mg_norm="$(lex_abs "$MG")"
+  _ims_mg_real="$(phys_path "$MG" 2>/dev/null || printf '%s' "$_ims_mg_norm")"
+  case "$_ims_rl" in
+    /*)
+      _ims_cand="$(lex_abs "$_ims_rl")"
+      case "$_ims_cand" in
+        /usr/local/mavergreen/*|"$_ims_mg_norm"/*|"$_ims_mg_real"/*) return 0 ;;
+      esac
+      _ims_rcand="$(lex_abs "$R$_ims_cand")"
+      case "$_ims_rcand" in
+        "$_ims_mg_norm"/*|"$_ims_mg_real"/*) return 0 ;;
+      esac
+      return 1 ;;
+    *)
+      _ims_base="$(dirname "$_ims_cur")"
+      _ims_cand="$(lex_abs "$_ims_base/$_ims_rl")"
+      case "$_ims_cand" in
+        /usr/local/mavergreen/*|"$_ims_mg_norm"/*|"$_ims_mg_real"/*) return 0 ;;
+      esac
+      _ims_pbase="$(phys_path "$_ims_base" 2>/dev/null || printf '%s' "$_ims_base")"
+      _ims_pcand="$(lex_abs "$_ims_pbase/$_ims_rl")"
+      case "$_ims_pcand" in
+        /usr/local/mavergreen/*|"$_ims_mg_norm"/*|"$_ims_mg_real"/*) return 0 ;;
+      esac
+      return 1 ;;
+  esac
+}
+entry_target() {
+  _et_want="$(lex_abs "$2")"
+  printf '%s\n' "$1" | while IFS="	" read -r _et_abs _et_rel; do
+    [ -n "$_et_abs" ] || continue
+    if [ "$(lex_abs "$_et_abs")" = "$_et_want" ]; then
+      printf '%s\n' "$_et_rel"
+      break
+    fi
+  done
+}
+check_foreign_replace_claims() {
+  _cf_self="$1"
+  _cf_entries="$2"
+  _cf_root="$MG/var/system-replace"
+  [ -e "$_cf_root" ] || [ -L "$_cf_root" ] || return 0
+  [ ! -L "$_cf_root" ] || die "refusing system-replace for $_cf_self -- $_cf_root is a symlink"
+  [ -d "$_cf_root" ] || die "refusing system-replace for $_cf_self -- $_cf_root is not a directory"
+  [ -r "$_cf_root" ] && [ -x "$_cf_root" ] || die "refusing system-replace for $_cf_self -- $_cf_root is unreadable"
+  _cf_claims=""
+  _cf_nl="$(printf '\nx')"; _cf_nl="${_cf_nl%x}"
+  for _cf_od in "$_cf_root"/*; do
+    [ -e "$_cf_od" ] || [ -L "$_cf_od" ] || continue
+    _cf_other="${_cf_od##*/}"
+    [ "$_cf_other" != "$_cf_self" ] || continue
+    [ ! -L "$_cf_od" ] || die "refusing system-replace for $_cf_self -- foreign replacement path $_cf_od is a symlink"
+    [ -d "$_cf_od" ] || die "refusing system-replace for $_cf_self -- foreign replacement path $_cf_od is not a directory"
+    _cf_mark="$_cf_od/.replaced"
+    [ ! -L "$_cf_mark" ] || die "refusing system-replace for $_cf_self -- foreign marker $_cf_mark is a symlink"
+    if [ -e "$_cf_mark" ]; then
+      [ -f "$_cf_mark" ] && [ -r "$_cf_mark" ] || die "refusing system-replace for $_cf_self -- foreign marker $_cf_mark is unreadable"
+      while IFS= read -r _cf_line || [ -n "$_cf_line" ]; do
+        [ -n "$_cf_line" ] || continue
+        replace_shape_ok "$_cf_line" x \
+          || die "refusing system-replace for $_cf_self -- foreign marker $_cf_mark has malformed entry '$_cf_line'"
+        _cf_claims="${_cf_claims}$(lex_abs "$_cf_line")	$_cf_other${_cf_nl}"
+      done < "$_cf_mark"
+    fi
+    _cf_saved="$(cd "$_cf_od" 2>/dev/null && find . -mindepth 1 \( -type f -o -type l \) ! -path ./.replaced 2>/dev/null)" \
+      || die "refusing system-replace for $_cf_self -- cannot inspect foreign backup directory $_cf_od"
+    while IFS= read -r _cf_rp; do
+      _cf_rp="${_cf_rp#./}"
+      [ -n "$_cf_rp" ] || continue
+      _cf_claims="${_cf_claims}$(lex_abs "/$_cf_rp")	$_cf_other${_cf_nl}"
+    done <<EOF
+$_cf_saved
+EOF
+    _cf_mf="$(manifest "$_cf_other")"
+    if [ -f "$_cf_mf" ] || [ -L "$_cf_mf" ]; then
+      [ ! -L "$_cf_mf" ] && [ -r "$_cf_mf" ] || die "refusing system-replace for $_cf_self -- foreign manifest $_cf_mf is unreadable or a symlink"
+      "$PB" -c "Print" "$_cf_mf" >/dev/null 2>&1 \
+        || die "refusing system-replace for $_cf_self -- foreign manifest $_cf_mf cannot be parsed"
+      _cf_re="$(replaces "$_cf_other")"
+      while IFS="	" read -r _cf_ra _; do
+        [ -n "$_cf_ra" ] || continue
+        _cf_claims="${_cf_claims}$(lex_abs "$_cf_ra")	$_cf_other${_cf_nl}"
+      done <<EOF
+$_cf_re
+EOF
+    fi
+  done
+  while IFS="	" read -r _cf_abs _; do
+    [ -n "$_cf_abs" ] || continue
+    _cf_norm="$(lex_abs "$_cf_abs")"
+    _cf_owner="$(printf '%s' "$_cf_claims" | while IFS="	" read -r _cf_p _cf_o; do
+      if [ "$_cf_p" = "$_cf_norm" ]; then printf '%s\n' "$_cf_o"; break; fi
+    done)"
+    [ -z "$_cf_owner" ] || die "refusing to replace $_cf_abs -- already claimed by $_cf_owner"
+  done <<EOF
+$_cf_entries
+EOF
+}
+write_replaced_marker() {
+  _wm_mark="$1/.replaced"
+  [ ! -L "$_wm_mark" ] || die "refusing to write $_wm_mark -- it is a symlink"
+  if [ -e "$_wm_mark" ]; then
+    [ -f "$_wm_mark" ] && [ -r "$_wm_mark" ] || die "refusing to overwrite unreadable marker $_wm_mark"
+  fi
+  _wm_tmp="$1/.replaced.new.$$"
+  {
+    if [ -f "$_wm_mark" ]; then
+      while IFS= read -r _wm_l || [ -n "$_wm_l" ]; do
+        [ -n "$_wm_l" ] || continue
+        lex_abs "$_wm_l"
+      done < "$_wm_mark"
+    fi
+    printf '%s\n' "$2" | while IFS="	" read -r _wm_a _; do
+      [ -n "$_wm_a" ] || continue
+      lex_abs "$_wm_a"
+    done
+  } | sort -u > "$_wm_tmp" || { rm -f "$_wm_tmp"; die "could not write $_wm_mark"; }
+  mv -f "$_wm_tmp" "$_wm_mark" || { rm -f "$_wm_tmp"; die "could not publish $_wm_mark"; }
+}
 do_system_replace() {
   need_product "$1"
   need_pb system-replace
@@ -251,6 +401,7 @@ do_system_replace() {
   parent_dir_in_root "$_b" || die "refusing system-replace for $1 -- backup parent resolves outside $ROOT"
   [ ! -L "$_b" ] || die "refusing system-replace for $1 -- backup path $_b is a symlink"
   _entries="$(replaces "$1")"
+  check_foreign_replace_claims "$1" "$_entries"
   while IFS="	" read -r _abs _rel; do
     [ -n "$_abs" ] || continue
     replace_shape_ok "$_abs" "$_rel" || die "$1 declares an unsafe replaces entry: '$_abs' -> '$_rel'"
@@ -262,14 +413,20 @@ do_system_replace() {
     parent_dir_in_root "$_b$_abs" || die "refusing to back up $_abs -- its backup parent resolves outside $ROOT"
     is_real_dir "$_cur" \
       && die "$1 declares $_abs -> $_rel, but $_abs is a directory; system-replace swaps files and symlinks only"
-    if [ -L "$_cur" ] && [ "$(readlink "$_cur")" = "$_want" ]; then continue; fi
+    if [ -L "$_cur" ]; then
+      _rl="$(readlink "$_cur")"
+      if [ "$_rl" = "$_want" ]; then continue; fi
+      if is_mavergreen_symlink "$_cur" "$_rl"; then
+        die "refusing to replace $_abs -- already a symlink into /usr/local/mavergreen/ ($_rl)"
+      fi
+    fi
     if [ -e "$_b$_abs" ] || [ -L "$_b$_abs" ]; then
       die "$_abs was already saved once and has since changed; run system-restore $1 first"
     fi
   done <<EOF
 $_entries
 EOF
-  mkdir -p "$_b"; : > "$_b/.replaced"
+  mkdir -p "$_b"; write_replaced_marker "$_b" "$_entries"
   while IFS="	" read -r _abs _rel; do
     [ -n "$_abs" ] || continue
     _want="/usr/local/mavergreen/$1/$_rel"; _cur="$R$_abs"
@@ -300,32 +457,76 @@ do_system_restore() {
   _rfail=0
   _saved=""
   if [ -d "$_b" ]; then
-    _saved="$(cd "$_b" && find . -mindepth 1 \( -type f -o -type l \) ! -name .replaced | sed 's|^\./||')"
+    _saved="$(cd "$_b" && find . -mindepth 1 \( -type f -o -type l \) ! -path ./.replaced)" \
+      || { echo "mavergreen: could not inspect backup directory $_b" >&2; return 1; }
   fi
   while IFS= read -r _relpath; do
+    _relpath="${_relpath#./}"
     [ -n "$_relpath" ] || continue
     _abs="/$_relpath"; _cur="$R$_abs"
     if ! replace_shape_ok "$_abs" "$_relpath"; then
       echo "mavergreen: refusing to restore unsafe backup path '$_relpath'" >&2
-      _rfail=1
-      continue
+      return 1
     fi
     if [ -L "$_b$_abs" ] && [ -d "$_b$_abs" ]; then
       echo "mavergreen: refusing to restore $_abs -- backup entry is a symlink to a directory" >&2
-      _rfail=1
-      continue
+      return 1
     fi
     if ! parent_dir_in_root "$_b$_abs"; then
       echo "mavergreen: refusing to restore $_abs -- its backup parent resolves outside $ROOT" >&2
-      _rfail=1
-      continue
+      return 1
     fi
     if ! parent_dir_in_root "$_cur"; then
       echo "mavergreen: refusing to restore $_abs -- its parent directory resolves outside $ROOT" >&2
-      _rfail=1
-      continue
+      return 1
     fi
-    if owns_replace_link "$_cur" "$_want_prefix"; then rm -f "$_cur" 2>/dev/null || true; fi
+    _exp_rel="$(entry_target "$_entries" "$_abs")"
+    if [ -n "$_exp_rel" ] && [ -L "$_cur" ]; then
+      _exp_want="/usr/local/mavergreen/$1/$_exp_rel"
+      _actual_rl="$(readlink "$_cur")"
+      if [ "$_actual_rl" != "$_exp_want" ] && owns_replace_link "$_cur" "$_want_prefix"; then
+        echo "mavergreen: refusing to restore $_abs -- points to $_actual_rl, expected $_exp_want; keeping backup" >&2
+        return 1
+      fi
+    fi
+  done <<EOF
+$_saved
+EOF
+  while IFS="	" read -r _abs _rel; do
+    [ -n "$_abs" ] || continue
+    if [ -e "$_b$_abs" ] || [ -L "$_b$_abs" ]; then continue; fi
+    if ! replace_shape_ok "$_abs" "$_rel"; then
+      echo "mavergreen: $1's replaces entry '$_abs' -> '$_rel' is unsafe; not touching it" >&2
+      return 1
+    fi
+    _cur="$R$_abs"
+    if ! parent_dir_in_root "$_cur"; then
+      echo "mavergreen: refusing to remove $_abs -- its parent directory resolves outside $ROOT" >&2
+      return 1
+    fi
+    _exp_want="/usr/local/mavergreen/$1/$_rel"
+    if [ -L "$_cur" ]; then
+      _actual_rl="$(readlink "$_cur")"
+      if [ "$_actual_rl" != "$_exp_want" ] && owns_replace_link "$_cur" "$_want_prefix"; then
+        echo "mavergreen: refusing to remove $_abs -- points to $_actual_rl, expected $_exp_want; keeping backup" >&2
+        return 1
+      fi
+    fi
+  done <<EOF
+$_entries
+EOF
+  while IFS= read -r _relpath; do
+    _relpath="${_relpath#./}"
+    [ -n "$_relpath" ] || continue
+    _abs="/$_relpath"; _cur="$R$_abs"
+    _exp_rel="$(entry_target "$_entries" "$_abs")"
+    if [ -n "$_exp_rel" ]; then
+      if [ -L "$_cur" ] && [ "$(readlink "$_cur")" = "/usr/local/mavergreen/$1/$_exp_rel" ]; then
+        rm -f "$_cur" 2>/dev/null || true
+      fi
+    elif owns_replace_link "$_cur" "$_want_prefix"; then
+      rm -f "$_cur" 2>/dev/null || true
+    fi
     if [ -e "$_cur" ] || [ -L "$_cur" ]; then
       echo "mavergreen: $_abs still exists after removing $1's link; keeping the saved original" >&2
       _rfail=1
@@ -339,18 +540,8 @@ EOF
   while IFS="	" read -r _abs _rel; do
     [ -n "$_abs" ] || continue
     if [ -e "$_b$_abs" ] || [ -L "$_b$_abs" ]; then continue; fi
-    if ! replace_shape_ok "$_abs" "$_rel"; then
-      echo "mavergreen: $1's replaces entry '$_abs' -> '$_rel' is unsafe; not touching it" >&2
-      _rfail=1
-      continue
-    fi
     _cur="$R$_abs"
-    if ! parent_dir_in_root "$_cur"; then
-      echo "mavergreen: refusing to remove $_abs -- its parent directory resolves outside $ROOT" >&2
-      _rfail=1
-      continue
-    fi
-    if owns_replace_link "$_cur" "$_want_prefix"; then
+    if [ -L "$_cur" ] && [ "$(readlink "$_cur")" = "/usr/local/mavergreen/$1/$_rel" ]; then
       rm -f "$_cur" || { echo "mavergreen: could not remove $_abs" >&2; _rfail=1; }
     fi
   done <<EOF
