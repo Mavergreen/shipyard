@@ -1,5 +1,6 @@
 10.9 tests/stage-product-test.sh
 10.9 tests/mavergreen-helper-test.sh
+10.9 tests/system-replace-sha256-test.sh
 10.9 tests/assert-installed-shipyard-test.sh
 10.9 tests/installed-updater-launch-test.sh
 10.9 tests/compat-guard-native-test.sh

@@ -9,7 +9,8 @@
 #            check                        verify the farm's links and manifests; problems to stderr
 #            uninstall <product>          remove it, its farm links, and what its manifest lists as outside or generated;
 #                                         refused while another product links into it or requires it
-#            system-replace <product>     swap the manifest's :replaces system paths for links into the tree (10.9 only)
+#            system-replace [--expect-sha256 FILE] <product>
+#                                         swap the manifest's :replaces system paths for links into the tree (10.9 only)
 #            system-restore <product>     put those system paths back
 #            slim status|on|off           show or set thinning of installed products to this Mac's arches
 #            slim apply <product>         thin one product's slim-host files now (every product's postinstall calls this)
@@ -389,6 +390,78 @@ write_replaced_marker() {
   } | sort -u > "$_wm_tmp" || { rm -f "$_wm_tmp"; die "could not write $_wm_mark"; }
   mv -f "$_wm_tmp" "$_wm_mark" || { rm -f "$_wm_tmp"; die "could not publish $_wm_mark"; }
 }
+# spec: tests/system-replace-sha256-test.sh
+# The trusted caller authenticates the mapping and serializes access to the
+# volume, manifest and inputs. This checks bytes only. TSV, no header:
+# absolute target, relative payload, original SHA-256, payload SHA-256.
+# Snapshot the mapping once. Unlike replaces(), refuse unparsed dict entries.
+expected_replacements() {
+  [ -f "$2" ] && [ ! -L "$2" ] || die "expected a regular SHA-256 file: $2"
+  tr -d '\000' < "$2" | cmp -s - "$2" || die "invalid SHA-256 file: $2"
+  _dict="$("$PB" -c 'Print :replaces' "$(manifest "$1")")" || die "cannot read $1 replacements"
+  REPLACE_DICT="$_dict" awk -F '\t' '
+    function digest(s) { return length(s) == 64 && s !~ /[^0123456789abcdefABCDEF]/ }
+    function invalid() { bad = 1; exit 1 }
+    {
+      if (NF != 4 || $1 !~ /^\// || $2 == "" || $2 ~ /^\// ||
+          $1 ~ /\/\/|\/$|[\001-\037\177]/ || $2 ~ /\/\/|\/$|[\001-\037\177]/ ||
+          seen[$1]++ || payload[$2]++ || !digest($3) || !digest($4)) invalid()
+      pins[$1] = $2 "\t" tolower($3) "\t" tolower($4)
+      path[$1] = $2
+    }
+    END {
+      if (bad || !NR) exit 1
+      n = split(ENVIRON["REPLACE_DICT"], lines, "\n")
+      if (lines[1] != "Dict {" || lines[n] != "}" || n != NR + 2) exit 1
+      for (i = 2; i < n; ++i) {
+        line = lines[i]
+        sub(/^[ ]*/, "", line)
+        sep = index(line, " = ")
+        target = substr(line, 1, sep - 1)
+        if (!sep || target ~ /[ =]/ || !(target in path) ||
+            (":" path[target]) != (":" substr(line, sep + 3))) exit 1
+        print target "\t" pins[target]
+        delete path[target]
+      }
+    }
+  ' < "$2" || die "invalid SHA-256 rows or mapping differs from $1 replacements"
+}
+read_replace_entry() {
+  if [ -n "$expected" ]; then
+    IFS="	" read -r _abs _rel _original _payload
+  else
+    IFS="	" read -r _abs _rel
+  fi
+}
+check_replace_digest() {
+  [ -f "$1" ] && [ ! -L "$1" ] || die "expected a regular file: $1"
+  parent_in_root "$1" || die "file parent resolves outside $ROOT: $1"
+  _hash="$(shasum -a 256 < "$1")" || die "cannot hash $1"
+  [ "${_hash%% *}" = "$2" ] || die "SHA-256 mismatch: $1"
+}
+check_replace_pair() {
+  check_replace_digest "$R$_abs" "$_original"
+  check_replace_digest "$MG/$1/$_rel" "$_payload"
+}
+# Different spellings can name the same file through a parent directory.
+# Check only after all paths have passed shape, containment and digest checks.
+check_replace_identities() {
+  while read_replace_entry; do
+    while IFS="	" read -r _other _source _rest; do
+      if [ "$R$_abs" -ef "$MG/$1/$_source" ]; then
+        die "replacement target $_abs aliases payload $_source"
+      fi
+      [ "$_abs" != "$_other" ] || continue
+      if [ "$R$_abs" -ef "$R$_other" ] || [ "$MG/$1/$_rel" -ef "$MG/$1/$_source" ]; then
+        die "replacement entries $_abs and $_other alias the same file"
+      fi
+    done <<EOF
+$_entries
+EOF
+  done <<EOF
+$_entries
+EOF
+}
 do_system_replace() {
   need_product "$1"
   need_pb system-replace
@@ -400,11 +473,20 @@ do_system_replace() {
   _b="$MG/var/system-replace/$1"
   parent_dir_in_root "$_b" || die "refusing system-replace for $1 -- backup parent resolves outside $ROOT"
   [ ! -L "$_b" ] || die "refusing system-replace for $1 -- backup path $_b is a symlink"
-  _entries="$(replaces "$1")"
+  if [ -n "$expected" ]; then
+    [ ! -e "$_b" ] || die "expected a fresh replacement batch for $1"
+    _entries="$(expected_replacements "$1" "$expected")"
+  else
+    _entries="$(replaces "$1")"
+  fi
   check_foreign_replace_claims "$1" "$_entries"
-  while IFS="	" read -r _abs _rel; do
+  while read_replace_entry; do
     [ -n "$_abs" ] || continue
     replace_shape_ok "$_abs" "$_rel" || die "$1 declares an unsafe replaces entry: '$_abs' -> '$_rel'"
+    if [ -n "$expected" ]; then
+      case "$_abs" in /usr/local/mavergreen/*) die "replacement target overlaps the product store: $_abs" ;; esac
+      check_replace_pair "$1"
+    fi
     [ -e "$MG/$1/$_rel" ] || die "$1 declares $_abs -> $_rel, but $_rel is not in its tree"
     is_real_dir "$MG/$1/$_rel" \
       && die "$1 declares $_abs -> $_rel, but $_rel is a directory; system-replace swaps files and symlinks only"
@@ -426,22 +508,35 @@ do_system_replace() {
   done <<EOF
 $_entries
 EOF
+  if [ -n "$expected" ]; then
+    check_replace_identities "$1"
+    # From here on even a failed run can leave a marker or moved originals.
+    trap 'echo "mavergreen: system-replace may be partial. Inspect $_b and the live targets before retrying." >&2' EXIT
+  fi
   mkdir -p "$_b"; write_replaced_marker "$_b" "$_entries"
-  while IFS="	" read -r _abs _rel; do
+  while read_replace_entry; do
     [ -n "$_abs" ] || continue
     _want="/usr/local/mavergreen/$1/$_rel"; _cur="$R$_abs"
-    if [ -L "$_cur" ] && [ "$(readlink "$_cur")" = "$_want" ]; then continue; fi
+    if [ -z "$expected" ] && [ -L "$_cur" ] && [ "$(readlink "$_cur")" = "$_want" ]; then continue; fi
     parent_dir_in_root "$_b" || die "refusing system-replace for $1 -- backup parent resolves outside $ROOT"
     [ ! -L "$_b" ] || die "refusing system-replace for $1 -- backup path $_b is a symlink"
     parent_dir_in_root "$_cur" || die "refusing to replace $_abs -- its parent directory resolves outside $ROOT"
     parent_dir_in_root "$_b$_abs" || die "refusing to back up $_abs -- its backup parent resolves outside $ROOT"
-    if [ -e "$_cur" ] || [ -L "$_cur" ]; then
+    if [ -n "$expected" ]; then
+      mkdir -p "$(dirname "$_b$_abs")"
+      check_replace_pair "$1"
+      [ ! -e "$_b$_abs" ] && [ ! -L "$_b$_abs" ] || die "backup appeared for $_abs"
+      mv "$_cur" "$_b$_abs"
+    elif [ -e "$_cur" ] || [ -L "$_cur" ]; then
       mkdir -p "$(dirname "$_b$_abs")"; mv "$_cur" "$_b$_abs"
     fi
-    mkdir -p "$(dirname "$_cur")"; ln -s "$_want" "$_cur"
+    mkdir -p "$(dirname "$_cur")"
+    if [ -n "$expected" ]; then check_replace_digest "$MG/$1/$_rel" "$_payload"; fi
+    ln -s "$_want" "$_cur"
   done <<EOF
 $_entries
 EOF
+  if [ -n "$expected" ]; then trap - EXIT; fi
 }
 do_system_restore() {
   need_product "$1"
@@ -958,7 +1053,14 @@ case "$cmd" in
   list) do_list ;;
   check) do_check ;;
   uninstall) [ $# -eq 1 ] || die "usage: mavergreen uninstall <product>" 2; do_uninstall "$1" ;;
-  system-replace) [ $# -eq 1 ] || die "usage: mavergreen system-replace <product>" 2; do_system_replace "$1" ;;
+  system-replace)
+    expected=""
+    if [ "${1:-}" = --expect-sha256 ]; then
+      [ "$#" -eq 3 ] && [ -n "$2" ] || die "usage: mavergreen system-replace --expect-sha256 FILE <product>" 2
+      expected="$2"; shift 2
+    fi
+    [ "$#" -eq 1 ] || die "usage: mavergreen system-replace [--expect-sha256 FILE] <product>" 2
+    do_system_replace "$1" ;;
   system-restore) [ $# -eq 1 ] || die "usage: mavergreen system-restore <product>" 2; do_system_restore "$1" ;;
   slim) do_slim "$@" ;;
   version) do_version ;;
