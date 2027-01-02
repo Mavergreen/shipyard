@@ -57,3 +57,29 @@ fi
 [ ! -d "$w/o3" ] || { echo "FAIL: failed arch validation must not leave OUT dir"; exit 1; }
 
 echo "PASS: lipo-merge-tree LIPO override"
+
+cp -R "$here/../scripts" "$w/scripts"
+cat > "$w/scripts/fetch_clang22.sh" <<'STUB'
+#!/bin/sh
+[ -n "${STUB_CL:-}" ] || { echo "fetch_clang22-stub: nothing to fetch" >&2; exit 1; }
+echo "$1" > "$STUB_CL/asked"; printf '%s\n' "$STUB_CL"
+STUB
+mkdir -p "$w/cl/bin" "$w/bare"; cp "$w/lipo dir/lipo-stub" "$w/cl/bin/llvm-lipo"
+for t in awk cat chmod cmp cp cut dd diff dirname find grep head mkdir mktemp mv od readlink rm sed sh sort tr uname wc; do
+  ln -s "$(command -v "$t")" "$w/bare/$t"
+done
+bare() {  # a Linux with no LIPO, no installed clang22 and no llvm-lipo on PATH
+  env -u LIPO -u OTOOL -u NM -u AR PATH="$w/bare" SHIPYARD_MACH_HOST=Linux SHIPYARD_MG_PREFIX="$w/none" "$@"
+}
+bare STUB_CL="$w/cl" sh "$w/scripts/lipo-merge-tree.sh" --a "$w/a" --b "$w/b" --out "$w/o3" \
+  --allow-differ App.app/Contents/Info.plist --require-archs "arm64 x86_64" >/dev/null \
+  || { echo "FAIL: off macOS with no LIPO and no installed clang22, the merge must use the pinned clang22 it fetches"; exit 1; }
+grep -q '/components/clang22$' "$w/cl/asked" || { echo "FAIL: the clang22 fetched must be the one shipyard pins"; exit 1; }
+if bare sh "$w/scripts/lipo-merge-tree.sh" --a "$w/a" --b "$w/b" --out "$w/o4" \
+  --allow-differ App.app/Contents/Info.plist >/dev/null 2>"$w/err"; then
+  echo "FAIL: with no lipo to be had, the merge must fail"; exit 1
+fi
+grep -q 'no lipo' "$w/err" || { echo "FAIL: a missing lipo must be named, not read as 'not Mach-O': $(cat "$w/err")"; exit 1; }
+mkdir "$w/c"; echo same > "$w/c/x"; cp -R "$w/c" "$w/d"
+bare sh "$w/scripts/lipo-merge-tree.sh" --a "$w/c" --b "$w/d" --out "$w/o5" >/dev/null 2>"$w/err" \
+  || { echo "FAIL: identical trees need no lipo: $(cat "$w/err")"; exit 1; }

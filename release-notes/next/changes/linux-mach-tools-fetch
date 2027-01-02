@@ -1,0 +1,1 @@
+Checking or merging Mac binaries on Linux works again with the newer split Clang packages, which are kept in a cache and not installed.

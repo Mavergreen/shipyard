@@ -183,6 +183,33 @@ standalone-flow $SA archive-first"
 printf '%s\n' "$out" | grep -q 'pkg-first' && fail "an archive-first archive draws no note: $out"
 echo "ok: artifact-facts.sh tells an archive-first product from a pkg-first one, and conformance names the pkg-first"
 
+mkdir "$w/nollvm"
+# platform: a hosted Ubuntu runner has no llvm-lipo on PATH; a developer's Linux may, so this hides PATH's llvm tools
+(IFS=:; for d in $PATH; do ln -s "$d"/* "$w/nollvm/" 2>/dev/null || :; done) || exit 1
+rm -f "$w/nollvm"/llvm-*
+cp -R "$w/scripts" "$w/scripts-nofetch"
+cat > "$w/scripts-nofetch/fetch_clang22.sh" <<'STUB'
+#!/bin/sh
+echo asked >> "$ASKED"; exit 1
+STUB
+lazy() {  # $1 = dist, read as on a Linux with no lipo and no installed clang22; sets rc
+  rc=0; rm -f "$w/asked"
+  (unset NM OTOOL LIPO AR; PATH="$w/nollvm"; ASKED="$w/asked"; SHIPYARD_MACH_HOST=Linux; SHIPYARD_MG_PREFIX="$w/noclang"
+    export PATH ASKED SHIPYARD_MACH_HOST SHIPYARD_MG_PREFIX
+    sh "$w/scripts-nofetch/artifact-facts.sh" "$1" 1.0 "$1" >/dev/null 2>"$w/err") || rc=$?
+}
+mkdir -p "$w/lazy/w-1.0/bin" "$w/dist6" "$w/dist7"
+printf 'text\n' > "$w/lazy/w-1.0/bin/w"
+(cd "$w/lazy" && COPYFILE_DISABLE=1 tar -czf "$w/dist6/w-1.0-macos-universal.tar.gz" w-1.0) || exit 1
+printf '\317\372\355\376' > "$w/lazy/w-1.0/bin/w"
+(cd "$w/lazy" && COPYFILE_DISABLE=1 tar -czf "$w/dist7/w-1.0-macos-universal.tar.gz" w-1.0) || exit 1
+lazy "$w/dist6"
+[ "$rc" -eq 0 ] && [ ! -e "$w/asked" ] || fail "a dist with no Mach-O needs no clang22 (exit $rc): $(cat "$w/err")"
+lazy "$w/dist7"
+[ -e "$w/asked" ] || fail "off macOS, a Mach-O and no lipo must fetch the pinned clang22: $(cat "$w/err")"
+[ "$rc" -ne 0 ] || fail "a Mach-O nothing here can read must fail"
+echo "ok: artifact-facts.sh fetches clang22 only when there is a Mach-O to read"
+
 if CL="$(sh "$w/scripts/fetch_clang22.sh" "$here/../components/clang22" 2>/dev/null)"; then
   U=w-1.0-macos-universal.tar.gz
   mkdir -p "$w/fat/w-1.0/bin" "$w/dist5" "$w/noclang" "$w/components"
@@ -199,8 +226,7 @@ if CL="$(sh "$w/scripts/fetch_clang22.sh" "$here/../components/clang22" 2>/dev/n
   fi
   (cd "$w/fat" && COPYFILE_DISABLE=1 tar -czf "$w/dist5/$U" w-1.0) || exit 1
   rc=0; facts="$(unset NM OTOOL LIPO
-    # platform: off macOS artifact-facts.sh reads Mach-O only through the LIPO and OTOOL its caller sets
-    [ "$(uname -s)" = Darwin ] || { LIPO="$CL/bin/llvm-lipo"; OTOOL="$CL/bin/llvm-otool"; export LIPO OTOOL; }
+    [ "$(uname -s)" = Darwin ] || { PATH="$w/nollvm"; export PATH; }
     SHIPYARD_MG_PREFIX="$w/noclang" sh "$w/scripts/artifact-facts.sh" "$w/dist5" 1.0 "$w/dist5" 2>"$w/err")" || rc=$?
   [ "$rc" -eq 0 ] || fail "artifact-facts.sh, as stand-in-feeds.sh calls it with no installed clang22, reads a universal archive's Mach-O: $(cat "$w/err")"
   printf '%s\n' "$facts" | grep -qx "standalone $U ok" || fail "a universal archive's Mach-O is judged with the reader check-standalone-archive.sh fetches: $facts"

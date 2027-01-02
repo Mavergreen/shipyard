@@ -8,6 +8,10 @@
 #          name, never the host's: GNU ar and nm cannot read Mach-O, and GNU ar mangles Darwin archives
 #          whose members share a name. shipyard_mach_nm is shipyard_mach_tool nm. SHIPYARD_MACH_HOST
 #          replaces uname -s (test-only).
+#          shipyard_mach_tools_fetch SCRIPTS, off macOS with no LIPO set and none installed or on PATH, exports
+#          LIPO as the llvm-lipo of the clang22 shipyard pins, fetched by SCRIPTS/fetch_clang22.sh; the tools
+#          above then come from beside it. A fetch that fails is named on stderr and returns 0, leaving the
+#          missing tool to fail where a Mach-O is read. Call it only once there is a Mach-O to read, before shipyard_mach_tool, never inside $( ).
 #          shipyard_mach_arch_name CPU SUB prints the arch Apple's lipo names for a cputype and cpusubtype
 #          (capability bits masked off), or "CPU:SUB" for one it has no name for, which a caller still reads.
 #          shipyard_mach_thin_arch FILE names a thin Mach-O from its own header; shipyard_mach_header_arch
@@ -219,4 +223,13 @@ shipyard_mach_tool() {
     done
   fi
   if [ "$_mt_h" = Darwin ]; then printf '%s\n' "$_mt_a"; else printf 'llvm-%s\n' "$1"; fi
+}
+shipyard_mach_tools_fetch() {
+  [ -z "${LIPO:-}" ] && [ "${SHIPYARD_MACH_HOST:-$(uname -s)}" != Darwin ] || return 0
+  command -v "$(shipyard_mach_tool lipo)" >/dev/null 2>&1 && return 0
+  if _mf_cl="$(sh "$1/fetch_clang22.sh" "$1/../components/clang22" < /dev/null)"; then
+    LIPO="$_mf_cl/bin/llvm-lipo"; export LIPO
+  else
+    echo "mach-nm: no lipo here, and fetch_clang22.sh could not fetch the pinned clang22's" >&2
+  fi
 }

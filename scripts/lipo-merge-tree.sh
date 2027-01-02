@@ -11,8 +11,8 @@
 # platform: a slice's minimum OS is per-arch -- arm64 has no 10.9 -- so the two slices are two
 #           builds, and this is where they become one.
 set -eu
-. "$(cd "$(dirname "$0")" && pwd)/lib/mach-nm.sh"
-LIPO="$(shipyard_mach_tool lipo)"
+SELF="$(cd "$(dirname "$0")" && pwd)"
+. "$SELF/lib/mach-nm.sh"
 A=""; B=""; OUT=""; ALLOW=""; ARCHS=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -30,7 +30,15 @@ done
 work="$(mktemp -d "${TMPDIR:-/tmp}/lipo-merge-tree.XXXXXX")"
 trap 'rm -rf "$work" "$OUT"' EXIT
 
-is_macho() { "$LIPO" -info "$1" >/dev/null 2>&1; }
+have_lipo=
+need_lipo() {
+  [ -z "$have_lipo" ] || return 0
+  shipyard_mach_tools_fetch "$SELF"
+  LIPO="$(shipyard_mach_tool lipo)"
+  command -v "$LIPO" >/dev/null 2>&1 || { echo "lipo-merge-tree: no lipo: $LIPO not found; set LIPO" >&2; exit 2; }
+  have_lipo=1
+}
+is_macho() { need_lipo; "$LIPO" -info "$1" >/dev/null 2>&1; }
 allowed() { printf '%s\n' "$ALLOW" | grep -Fqx -- "$1"; }
 # platform: lipo -info includes the PATH ("Non-fat file: path/to/bin/tool is architecture: x86_64",
 #           "Architectures in the fat file: path/to/bin/tool are: i386 x86_64"), so match exact

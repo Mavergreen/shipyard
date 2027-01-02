@@ -32,7 +32,7 @@
 #       reads a repo in seconds and gates every PR.
 set -eu
 SELF="$(cd "$(dirname "$0")" && pwd)"   # siblings live here (deviations.sh)
-. "$SELF/lib/mach-nm.sh"; NM="$(shipyard_mach_nm)"
+. "$SELF/lib/mach-nm.sh"
 . "$SELF/deviation-reason.sh"
 . "$SELF/registry-lookup.sh"
 . "$SELF/lib/host-archive.sh"
@@ -156,6 +156,7 @@ macho_facts() {  # $1 = artifact name, $2 = root dir, $3 = path prefix (encoded,
       cafebabe|cafebabf|213c6172) _strict=0 ;;
       *) continue ;;
     esac
+    shipyard_mach_tools_fetch "$SELF"; NM="$(shipyard_mach_nm)"
     _rc=0; _sl="$(sh "$SELF/macho-slices.sh" "$2/$_mf")" || _rc=$?
     # spec: scripts/macho-slices.sh -- exit 1 is "not Mach-O" (skipped for the ambiguous magics); exit 4 is a
     #       reader that is missing or failed, and any other status is unexpected: both abort, never vanish.
