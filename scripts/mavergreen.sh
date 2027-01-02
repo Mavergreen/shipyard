@@ -391,10 +391,9 @@ write_replaced_marker() {
   mv -f "$_wm_tmp" "$_wm_mark" || { rm -f "$_wm_tmp"; die "could not publish $_wm_mark"; }
 }
 # spec: tests/system-replace-sha256-test.sh
-# The trusted caller authenticates the mapping and serializes access to the
-# volume, manifest and inputs. This checks bytes only. TSV, no header:
-# absolute target, relative payload, original SHA-256, payload SHA-256.
-# Snapshot the mapping once. Unlike replaces(), refuse unparsed dict entries.
+#       The trusted caller authenticates the mapping and serializes access to the
+#       volume, manifest and inputs. This checks bytes only. TSV, no header:
+#       absolute target, relative payload, original SHA-256, payload SHA-256.
 expected_replacements() {
   [ -f "$2" ] && [ ! -L "$2" ] || die "expected a regular SHA-256 file: $2"
   tr -d '\000' < "$2" | cmp -s - "$2" || die "invalid SHA-256 file: $2"
@@ -443,8 +442,6 @@ check_replace_pair() {
   check_replace_digest "$R$_abs" "$_original"
   check_replace_digest "$MG/$1/$_rel" "$_payload"
 }
-# Different spellings can name the same file through a parent directory.
-# Check only after all paths have passed shape, containment and digest checks.
 check_replace_identities() {
   while read_replace_entry; do
     while IFS="	" read -r _other _source _rest; do
@@ -510,7 +507,6 @@ $_entries
 EOF
   if [ -n "$expected" ]; then
     check_replace_identities "$1"
-    # From here on even a failed run can leave a marker or moved originals.
     trap 'echo "mavergreen: system-replace may be partial. Inspect $_b and the live targets before retrying." >&2' EXIT
   fi
   mkdir -p "$_b"; write_replaced_marker "$_b" "$_entries"
