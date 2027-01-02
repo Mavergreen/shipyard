@@ -118,3 +118,4 @@ ringbuoy dev.mavergreen.ringbuoy ringbuoy
 junie dev.mavergreen.junie junie
 hypervisor dev.mavergreen.hypervisor hypervisor
 qemu dev.mavergreen.qemu qemu
+engine-room dev.mavergreen.engine-room engine-room
