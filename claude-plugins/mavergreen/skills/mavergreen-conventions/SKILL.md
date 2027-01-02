@@ -3444,11 +3444,16 @@ from the others and unregistered with the helper. `mavergreen uninstall` forgets
 receipts with the product's.
 Revisit trigger: 10.9's installer is shown to accept a component over 4 GiB.
 
-**The base never downgrades.** Its payload is only staged, under `.base/<version>/`; its postinstall
-installs the helper and the `paths.d`/`manpaths.d` entries only over a missing helper, a missing or malformed
-`installed-version`, or an older one, compared numerically (`1.0.10` is newer than `1.0.9`), and
-removes the staged copy either way. An old product installer run on a box with a newer helper keeps
-the newer helper. Reconsider if Installer turns out to refuse or mis-order a shared component across
+**The base never downgrades.** Its payload is only staged, under `.base/<version>/`. Its postinstall
+compares its own version numerically (`1.0.10` is newer than `1.0.9`) with the installed helper's
+`MAVERGREEN_VERSION` stamp, read without running the helper. A newer helper stays, even behind a
+symlink, when `installed-version` is missing, empty or older; a lost execute bit is restored, and the
+staged copy is removed. Otherwise the postinstall replaces
+`paths.d/mavergreen`, `manpaths.d/mavergreen`, the helper and then `installed-version`, each by rename and the
+marker last, so a failed run keeps the staged copy and a retry finishes it. It fails, changing
+nothing, on an executable helper whose stamp it cannot read, on a destination that is a directory, and on a malformed `installed-version` beside a newer
+helper (maintainer, 2027-01-02): that product's install fails until a base at least as new as the
+helper rewrites the marker. Reconsider if Installer turns out to refuse or mis-order a shared component across
 product archives.
 
 ### `stage_product.sh`: the one way to get install scripts

@@ -1,0 +1,1 @@
+Installing or retrying an older product package no longer replaces a newer Mavergreen command, and a damaged version record is reported.
