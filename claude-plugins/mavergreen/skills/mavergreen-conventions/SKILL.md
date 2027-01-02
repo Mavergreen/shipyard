@@ -3450,10 +3450,11 @@ compares its own version numerically (`1.0.10` is newer than `1.0.9`) with the i
 symlink, when `installed-version` is missing, empty or older; a lost execute bit is restored, and the
 staged copy is removed. Otherwise the postinstall replaces
 `paths.d/mavergreen`, `manpaths.d/mavergreen`, the helper and then `installed-version`, each by rename and the
-marker last, so a failed run keeps the staged copy and a retry finishes it. It fails, changing
-nothing, on an executable helper whose stamp it cannot read, on a destination that is a directory, and on a malformed `installed-version` beside a newer
-helper (maintainer, 2027-01-02): that product's install fails until a base at least as new as the
-helper rewrites the marker. Reconsider if Installer turns out to refuse or mis-order a shared component across
+marker last, so a failed run keeps the staged copy and a retry finishes it. A malformed
+`installed-version` beside a newer helper is reported, rewritten from that helper's stamp, and never
+fails the install (maintainer, 2027-01-02): on 10.9 Installer runs the product's preinstall first, so a
+base failure leaves the product unlinked. The postinstall still fails, changing nothing, on an
+executable helper whose stamp it cannot read and on a destination that is a directory. Reconsider if Installer turns out to refuse or mis-order a shared component across
 product archives.
 
 ### `stage_product.sh`: the one way to get install scripts

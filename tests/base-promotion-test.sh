@@ -103,12 +103,20 @@ post none || fail "newer helper without marker refused"
 cmp "$live" "$w/old" || fail "missing marker allowed downgrade"
 for bad in 1.0.x .1 1. 1..0 junk; do
   setup "malformed-marker-newer $bad" 1.0.11 "$bad"
-  if post none; then fail "malformed marker not reported"; fi
-  grep -qxF "mavergreen-base: malformed installed-version marker; preserving newer helper 1.0.11 (incoming $version)" "$w/err" \
+  post none || fail "a malformed marker beside a newer helper failed the install"
+  grep -qxF "mavergreen-base: malformed installed-version marker; keeping newer helper 1.0.11 (incoming $version)" "$w/err" \
     || fail "malformed marker not named"
-  cmp "$live" "$w/old" && [ "$(cat "$marker")" = "$bad" ] || fail "malformed marker changed the helper or marker"
+  cmp "$live" "$w/old" && [ "$(cat "$marker")" = 1.0.11 ] || fail "malformed marker not repaired from the kept helper"
   [ "$(cat "$paths")" = old-paths ] && [ "$(cat "$manpaths")" = old-manpaths ] || fail "malformed marker changed the paths"
-  [ -f "$stage/mavergreen" ] || fail "malformed marker lost the staged helper"
+  [ ! -e "$stage" ] || fail "malformed marker left the staged helper"
+done
+for fault in write-marker chmod-marker mv-marker; do
+  setup "malformed-marker-newer $fault" 1.0.11 junk
+  post "$fault" || fail "an unrepairable marker failed the install"
+  grep -qx "$fault" "$w/err" || fail "fault was not exercised"
+  grep -qxF "mavergreen-base: could not rewrite $vol/usr/local/mavergreen/.base/installed-version" "$w/err" || fail "unrepaired marker not reported"
+  cmp "$live" "$w/old" && [ "$(cat "$marker")" = junk ] && [ ! -e "$stage" ] || fail "unrepaired marker changed the helper"
+  [ -z "$(find "$vol" -name '*.new*' -print)" ] || fail "temporary output left behind"
 done
 setup empty-marker-newer 1.0.11 1.0.9
 : > "$marker"

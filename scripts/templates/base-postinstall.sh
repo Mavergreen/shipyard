@@ -46,7 +46,16 @@ if [ -f "$helper" ]; then
   fi
   if [ -n "$stamp" ] && newer "$stamp" "$V"; then
     case "$cur" in
-      *[!0-9.]*|.*|*.|*..*) fail "malformed installed-version marker; preserving newer helper $stamp (incoming $V)" ;;
+      *[!0-9.]*|.*|*.|*..*)
+        # spec: tests/base-promotion-test.sh -- never exit nonzero here: Installer has already run the
+        #       product's preinstall, so a failure leaves the product unlinked.
+        echo "mavergreen-base: malformed installed-version marker; keeping newer helper $stamp (incoming $V)" >&2
+        fixed=""
+        { fixed="$(mktemp "$marker.new.XXXXXX")" && printf '%s\n' "$stamp" > "$fixed" &&
+          chmod 644 "$fixed" && mv -f "$fixed" "$marker"; } || {
+          if [ -n "$fixed" ]; then rm -f "$fixed"; fi
+          echo "mavergreen-base: could not rewrite $marker" >&2
+        } ;;
     esac
     [ -x "$helper" ] || chmod 755 "$helper"
     rm -rf "$S"
