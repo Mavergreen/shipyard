@@ -43,4 +43,10 @@ echo "######## B2 retry after the marker is removed"
 sudo rm -f "$M"; inst "$NEW" B2; state B2-after
 echo "######## C released base, newer helper, malformed marker"
 setup 'garbage!'; state C-before; inst "$REL" C; state C-after
+echo "######## D candidate, older helper, a directory at paths.d/mavergreen"
+setup 9.0.0; sed 's/^MAVERGREEN_VERSION="[0-9.]*"$/MAVERGREEN_VERSION="1.0.1"/' /tmp/h9 | sudo tee "$H" >/dev/null; echo 1.0.1 | sudo tee "$M" >/dev/null
+sudo rm -f /etc/paths.d/mavergreen; sudo mkdir /etc/paths.d/mavergreen
+state D-before; inst "$NEW" D; state D-after; sudo rmdir /etc/paths.d/mavergreen
+echo "######## E candidate repairs a stale marker, then the released base must not downgrade"
+setup 1.0.9; state E-before; inst "$NEW" E; state E-after; inst "$REL" E2; state E2-after
 echo "ALL SCENARIOS RAN"
