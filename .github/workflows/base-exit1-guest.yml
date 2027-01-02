@@ -1,0 +1,26 @@
+name: base-exit1-guest
+on:
+  push:
+    branches: [scratch/base-exit1-guest]
+jobs:
+  guest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Fetch the released fd pkgs
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir pkgs
+          for n in 51 52; do gh release download "10.5.0-mavericks.$n" -R Mavergreen/fd -p '*.pkg' -D pkgs; done
+          cd pkgs && sha256sum -c ../pkgs.sha256
+      - name: Upgrade fd in a disposable 10.9 guest
+        uses: Mavergreen/mavericks-vm@v1
+        with:
+          image-key: ${{ secrets.MAVERICKS_VM_KEY }}
+          copyback: false
+          run: sh guest.sh
