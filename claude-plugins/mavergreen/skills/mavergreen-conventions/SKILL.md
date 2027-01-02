@@ -3447,14 +3447,15 @@ Revisit trigger: 10.9's installer is shown to accept a component over 4 GiB.
 **The base never downgrades.** Its payload is only staged, under `.base/<version>/`. Its postinstall
 compares its own version numerically (`1.0.10` is newer than `1.0.9`) with the installed helper's
 `MAVERGREEN_VERSION` stamp, read without running the helper. A newer helper stays, even behind a
-symlink, when `installed-version` is missing, empty or older; a lost execute bit is restored, and the
-staged copy is removed. Otherwise the postinstall replaces
-`paths.d/mavergreen`, `manpaths.d/mavergreen`, the helper and then `installed-version`, each by rename and the
-marker last, so a failed run keeps the staged copy and a retry finishes it. A malformed
-`installed-version` beside a newer helper is reported, rewritten from that helper's stamp, and never
-fails the install (maintainer, 2027-01-02): on 10.9 Installer runs the product's preinstall first, so a
-base failure leaves the product unlinked. The postinstall still fails, changing nothing, on an
-executable helper whose stamp it cannot read and on a destination that is a directory. Reconsider if Installer turns out to refuse or mis-order a shared component across
+symlink, and `installed-version` is rewritten to match it, because bases up to 1.0.1315 compare only
+that file. A helper with no readable stamp counts as the version `installed-version` gives, and is
+replaced if that gives none. Each file is replaced by rename.
+
+**The base fails only when it cannot install the helper** and the same version is not already there.
+Anything else, such as a malformed `installed-version` or an unwritable `paths.d/mavergreen`, is a warning in
+`install.log` and exit 0 (maintainer, 2027-01-02). On 10.9 Installer runs the product's preinstall before the
+base's postinstall (measured, Actions run 53342935649), so a failing base leaves the product
+unlinked; a retry finishes the install. Reconsider if Installer turns out to refuse or mis-order a shared component across
 product archives.
 
 ### `stage_product.sh`: the one way to get install scripts
