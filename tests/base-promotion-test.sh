@@ -2,6 +2,7 @@
 # platform: host-agnostic
 # spec: scripts/templates/base-postinstall.sh -- exercise the emitted script on disposable volumes.
 set -eu
+umask 022
 here="$(cd "$(dirname "$0")" && pwd)"
 w="$(mktemp -d "${TMPDIR:-/tmp}/base-promotion.XXXXXX")"
 trap 'rm -rf "$w"' EXIT
@@ -75,7 +76,6 @@ check_success() {
   [ ! -e "$stage" ] || fail "successful stage not cleared"
 }
 no_temp() { [ -z "$(find "$vol" -name '.*.new.*' -print)" ] || fail "temporary output left behind"; }
-# a kept helper: exit 0, unchanged, and the marker says $1, so a released base cannot downgrade it either
 check_kept() {
   cmp "$live" "$w/old" || fail "helper not kept"
   [ "$(cat "$marker")" = "$1" ] || fail "marker is not the kept helper's: $(cat "$marker")"
