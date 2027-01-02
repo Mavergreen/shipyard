@@ -16,8 +16,6 @@ snapshot() {
   (cd "$V" && find . -exec stat -f '%N %i %p %l %z %m %c %Y' {} + &&
     find . -type f -exec shasum -a 256 {} +) | sort
 }
-# Interpose only in the late-change cases. Whichever link comes first,
-# change the other file after the real ln succeeds.
 mkdir "$w/tools"
 cat > "$w/tools/ln" <<'EOF'
 #!/bin/sh
